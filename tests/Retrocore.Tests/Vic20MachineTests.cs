@@ -197,12 +197,12 @@ public class Vic20MachineTests
         Type(machine, "10 GOTO 10\rRUN\r");
         Type(machine, "\x93");
 
-        machine.Keyboard.Set(Vic20Key.Stop, pressed: true);
+        machine.Keyboard.Set(CommodoreKey.Stop, pressed: true);
         machine.Run(TimeSpan.FromSeconds(0.1));
         machine.Keyboard.Restore = true;
         machine.Run(TimeSpan.FromSeconds(0.1));
         machine.Keyboard.Restore = false;
-        machine.Keyboard.Set(Vic20Key.Stop, pressed: false);
+        machine.Keyboard.Set(CommodoreKey.Stop, pressed: false);
         machine.Run(TimeSpan.FromSeconds(1));
 
         string[] screen = machine.ReadTextScreen();

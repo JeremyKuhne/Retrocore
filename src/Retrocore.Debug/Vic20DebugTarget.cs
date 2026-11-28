@@ -5,6 +5,7 @@
 using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.Vic20;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -351,7 +352,7 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   PETSCII, as <see cref="Vic20Keyboard.Type(byte)"/> takes it: a letter of either case types its key
+    ///   PETSCII, as <see cref="CommodoreKeyboard.Type(byte)"/> takes it: a letter of either case types its key
     ///   unshifted; 3 is RUN/STOP, 19 HOME, 147 CLR and 133-140 f1-f8. Above them, <see cref="RestoreKey"/>,
     ///   <see cref="StopRestoreKey"/> and <see cref="CommodoreShiftKey"/> hold keys that type nothing for a tenth of a
     ///   second.
@@ -560,19 +561,19 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     // Presses or releases a key that types nothing.
     private void Hold(int code, bool pressed)
     {
-        Vic20Keyboard keyboard = _machine.Keyboard;
+        CommodoreKeyboard keyboard = _machine.Keyboard;
         switch (code)
         {
             case RestoreKey:
                 keyboard.Restore = pressed;
                 break;
             case StopRestoreKey:
-                keyboard.Set(Vic20Key.Stop, pressed);
+                keyboard.Set(CommodoreKey.Stop, pressed);
                 keyboard.Restore = pressed;
                 break;
             case CommodoreShiftKey:
-                keyboard.Set(Vic20Key.LeftShift, pressed);
-                keyboard.Set(Vic20Key.Commodore, pressed);
+                keyboard.Set(CommodoreKey.LeftShift, pressed);
+                keyboard.Set(CommodoreKey.Commodore, pressed);
                 break;
         }
     }

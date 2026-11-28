@@ -1,0 +1,420 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore.Serial;
+
+namespace Retrocore.Machines.Commodore.C64;
+
+/// <summary>
+///  The 64's memory map and I/O: the 6510's port, the PLA's banking, the VIC-II, the CIAs and the colour RAM.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The 6510's port is at <c>$00</c> (its data direction) and <c>$01</c> (its data). Bits 0-2 are LORAM, HIRAM and
+///   CHAREN, which pull-ups hold high while they are inputs; bit 3 is the cassette's write line, bit 4 its key sense
+///   (low while a key is down), and bit 5 its motor, which reads low as an input. Bits 6 and 7 are not connected: an
+///   input keeps the level it last drove for about 350,000 cycles before reading 0, as the 6510's pins hold their
+///   charge. A write to <c>$00</c> or <c>$01</c> also writes the RAM there with the byte the VIC-II left on the bus,
+///   since the 6510 does not drive its data lines for its own port.
+///  </para>
+///  <para>
+///   The I/O at <c>$D000</c>: the VIC-II at <c>$D000-$D3FF</c> (every 64 bytes), the SID at <c>$D400-$D7FF</c> (every
+///   32), the colour RAM's nybbles at <c>$D800-$DBFF</c>, CIA 1 at <c>$DC00</c> and CIA 2 at <c>$DD00</c> (every 16),
+///   and the expansion port's I/O 1 and I/O 2 at <c>$DE00</c> and <c>$DF00</c>. A read nothing answers sees the byte
+///   the VIC-II read in the cycle's first half, and so do a colour RAM read's top four bits. Until the SID is modelled
+///   (phase C1d) its registers keep what is written, its paddles read <c>$FF</c> and its other reads 0.
+///  </para>
+///  <para>
+///   CIA 1 (<c>$DC00</c>), whose interrupt is the IRQ with the VIC-II's: port A drives the keyboard's columns and port
+///   B reads its rows; FLAG is the cassette's read line. CIA 2 (<c>$DD00</c>), whose interrupt is the NMI with
+///   RESTORE: PA0 and PA1 choose the VIC-II's bank (inverted, so <c>%11</c> is <c>$0000</c>), PA3-PA5 drive the serial
+///   bus's ATN, CLK and DATA through inverters, and PA6 and PA7 read CLK and DATA. Both CIAs' TOD inputs take the
+///   mains: 60 Hz with an NTSC VIC-II, 50 Hz with the PAL one.
+///  </para>
+///  <para>
+///   While the VIC-II has the bus in both halves of a cycle, a read the stalled processor makes does not reach the
+///   I/O, so it clears no flags.
+///  </para>
+/// </remarks>
+public sealed class C64Bus : IProcessorBus, IVicIIMemory
+{
+    // How long bits 6 and 7 of the 6510's port hold their level as inputs, in cycles.
+    private const int FadeCycles = 350_000;
+
+    private readonly byte[] _ram = new byte[0x10000];
+    private readonly byte[] _colourRam = new byte[0x400];
+    private readonly byte[] _sid = new byte[0x20];
+    private readonly byte[] _basic;
+    private readonly byte[] _kernal;
+    private readonly byte[] _characters;
+    private readonly double _mainsHertz;
+    private byte _portDirection;
+    private byte _portData;
+    private byte _fadingBits;
+    private ulong _fadeEnd;
+    private ulong _cycles;
+    private int _lines = C64Pla.Standard;
+    private double _mainsPhase;
+    private bool _restore;
+    private int _restorePulse;
+
+    /// <summary>
+    ///  Creates the bus at power-on.
+    /// </summary>
+    /// <param name="roms">The ROMs.</param>
+    /// <param name="model">The VIC-II.</param>
+    internal C64Bus(C64Roms roms, VicIIModel model)
+    {
+        _basic = roms.Basic.ToArray();
+        _kernal = roms.Kernal.ToArray();
+        _characters = roms.Characters.ToArray();
+
+        // RAM comes up in runs of $00 and $FF, as MAME fills it: $FF, then 64 bytes of each in turn.
+        byte data = 0xFF;
+        for (int offset = 0; offset < _ram.Length; offset++)
+        {
+            _ram[offset] = data;
+            if (offset % 64 == 0)
+            {
+                data ^= 0xFF;
+            }
+        }
+
+        Vic = new(this, model);
+        _mainsHertz = model == VicIIModel.Mos6569 ? 50 : 60;
+        Keyboard = new(Vic.CpuHertz, CommodoreKeyboardLayout.C64);
+        SerialPort = Serial.Attach();
+        UpdateLines();
+        UpdateInputs();
+    }
+
+    /// <summary>
+    ///  Gets the VIC-II.
+    /// </summary>
+    public VicII Vic { get; }
+
+    /// <summary>
+    ///  Gets CIA 1, at <c>$DC00</c>: the keyboard, the jiffy timer and the cassette's read line.
+    /// </summary>
+    public Cia6526 Cia1 { get; } = new();
+
+    /// <summary>
+    ///  Gets CIA 2, at <c>$DD00</c>: the VIC-II's bank, the serial bus and the user port.
+    /// </summary>
+    public Cia6526 Cia2 { get; } = new();
+
+    /// <summary>
+    ///  Gets the keyboard.
+    /// </summary>
+    public CommodoreKeyboard Keyboard { get; }
+
+    /// <summary>
+    ///  Gets the serial bus.
+    /// </summary>
+    public SerialBus Serial { get; } = new();
+
+    /// <summary>
+    ///  Gets the 64's connection to the serial bus: CIA 2's PA3, PA4 and PA5 pull ATN, CLK and DATA through inverters.
+    /// </summary>
+    public SerialPort SerialPort { get; }
+
+    /// <summary>
+    ///  Gets the colour RAM's nybbles.
+    /// </summary>
+    public Span<byte> ColourRam => _colourRam;
+
+    /// <summary>
+    ///  Gets the PLA's inputs: LORAM, HIRAM and CHAREN as the 6510's port drives them, and GAME and EXROM.
+    /// </summary>
+    public int BankLines => _lines;
+
+    /// <summary>
+    ///  Gets the VIC-II's bank's address: <c>$0000</c>, <c>$4000</c>, <c>$8000</c> or <c>$C000</c>, as CIA 2's PA0 and
+    ///  PA1 choose, inverted.
+    /// </summary>
+    public int VideoBank => (~Cia2.PortAOutput & 3) << 14;
+
+    /// <summary>
+    ///  Gets whether CIA 1 or the VIC-II asserts IRQ.
+    /// </summary>
+    public bool InterruptRequested => Cia1.InterruptRequested || Vic.InterruptRequested;
+
+    /// <summary>
+    ///  Gets whether CIA 2 or RESTORE asserts NMI.
+    /// </summary>
+    public bool NonMaskableInterruptRequested => Cia2.InterruptRequested || _restorePulse > 0;
+
+    /// <inheritdoc/>
+    public byte Read(ushort address)
+    {
+        if (Vic.ProcessorOffBus)
+        {
+            return Peek(address);
+        }
+
+        return address < 2 ? ReadPort(address) : ReadMapped(address, sideEffects: true);
+    }
+
+    /// <summary>
+    ///  Reads without a read's side effects, such as clearing a CIA's interrupt flags, for the debugger.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The byte a read would return.</returns>
+    public byte Peek(ushort address) => address < 2 ? ReadPort(address) : ReadMapped(address, sideEffects: false);
+
+    /// <inheritdoc/>
+    public void Write(ushort address, byte value)
+    {
+        if (address < 2)
+        {
+            WritePort(address, value);
+            _ram[address] = Vic.LastFetch;
+            return;
+        }
+
+        switch (C64Pla.Processor(address, _lines, write: true))
+        {
+            case C64Bank.Ram:
+                _ram[address] = value;
+                break;
+            case C64Bank.Io:
+                WriteIo(address, value);
+                break;
+        }
+    }
+
+    /// <summary>
+    ///  Gets what backs an address, as the PLA maps it now.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The area.</returns>
+    public C64MemoryArea Area(ushort address)
+    {
+        if (address < 2)
+        {
+            return C64MemoryArea.ProcessorPort;
+        }
+
+        return C64Pla.Processor(address, _lines, write: false) switch
+        {
+            C64Bank.Ram => C64MemoryArea.Ram,
+            C64Bank.Basic => C64MemoryArea.Basic,
+            C64Bank.Kernal => C64MemoryArea.Kernal,
+            C64Bank.CharacterRom => C64MemoryArea.CharacterRom,
+            C64Bank.RomL or C64Bank.RomH => C64MemoryArea.Cartridge,
+            C64Bank.Io => (address >> 8) switch
+            {
+                < 0xD4 => C64MemoryArea.Vic,
+                < 0xD8 => C64MemoryArea.Sid,
+                < 0xDC => C64MemoryArea.ColourRam,
+                < 0xDE => C64MemoryArea.Cia,
+                _ => C64MemoryArea.ExpansionIo
+            },
+            _ => C64MemoryArea.None
+        };
+    }
+
+    /// <summary>
+    ///  Copies bytes into RAM, under whatever is mapped over it, for loading a program.
+    /// </summary>
+    /// <param name="address">The first address.</param>
+    /// <param name="bytes">The bytes.</param>
+    /// <exception cref="ArgumentException">The bytes run past <c>$FFFF</c>, or onto the 6510's port.</exception>
+    public void Load(ushort address, ReadOnlySpan<byte> bytes)
+    {
+        if (address < 2 || address + bytes.Length > 0x10000)
+        {
+            throw new ArgumentException("The bytes must fit in RAM from $0002 to $FFFF.", nameof(bytes));
+        }
+
+        bytes.CopyTo(_ram.AsSpan(address));
+    }
+
+    /// <inheritdoc/>
+    byte IVicIIMemory.Fetch(int address)
+    {
+        address &= 0x3FFF;
+        return C64Pla.Video(address, (Cia2.PortAOutput & 1) != 0, _lines) switch
+        {
+            C64Bank.CharacterRom => _characters[address & 0x0FFF],
+            C64Bank.RomH => Vic.LastFetch,
+            _ => _ram[VideoBank | address]
+        };
+    }
+
+    /// <inheritdoc/>
+    byte IVicIIMemory.FetchColour(int index) => _colourRam[index & 0x3FF];
+
+    /// <summary>
+    ///  Resets the CIAs and the 6510's port, as the RESET line does.
+    /// </summary>
+    internal void ResetDevices()
+    {
+        Cia1.Reset();
+        Cia2.Reset();
+        _portDirection = 0;
+        _portData = 0;
+        UpdateLines();
+        UpdateInputs();
+    }
+
+    /// <summary>
+    ///  Advances the devices one bus cycle.
+    /// </summary>
+    internal void Tick()
+    {
+        _cycles++;
+        Cia1.Tick();
+        Cia2.Tick();
+        _mainsPhase += _mainsHertz;
+        if (_mainsPhase >= Vic.CpuHertz)
+        {
+            _mainsPhase -= Vic.CpuHertz;
+            Cia1.TodTick();
+            Cia2.TodTick();
+        }
+
+        Vic.Tick();
+        Keyboard.Tick();
+        if (_restorePulse > 0)
+        {
+            _restorePulse--;
+        }
+
+        // RESTORE triggers a 556 timer, whose short pulse is the NMI.
+        if (_restore != Keyboard.Restore)
+        {
+            _restore = Keyboard.Restore;
+            if (_restore)
+            {
+                _restorePulse = 64;
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Sets the levels the CIAs read from outside: the keyboard's, through both of CIA 1's ports, and the serial
+    ///  bus's, after pulling its lines as CIA 2 drives them.
+    /// </summary>
+    internal void UpdateInputs()
+    {
+        Cia1.PortBInput = Keyboard.ReadRows(Cia1.PortAOutput);
+        Cia1.PortAInput = Keyboard.ReadColumns(Cia1.PortBOutput);
+        byte serial = Cia2.PortAOutput;
+        SerialPort.Pull(SerialLines.Atn, (serial & 0x08) != 0);
+        SerialPort.Pull(SerialLines.Clock, (serial & 0x10) != 0);
+        SerialPort.Pull(SerialLines.Data, (serial & 0x20) != 0);
+        int clock = Serial.High(SerialLines.Clock) ? 0x40 : 0;
+        int data = Serial.High(SerialLines.Data) ? 0x80 : 0;
+        Cia2.PortAInput = (byte)(0x3F | clock | data);
+    }
+
+    private byte ReadPort(ushort address)
+    {
+        if (address == 0)
+        {
+            return _portDirection;
+        }
+
+        // Inputs: bits 0-2 pulled up, the cassette's sense high with no key down, the motor low, and bits 6 and 7
+        // their fading charge.
+        int fading = _cycles < _fadeEnd ? _fadingBits : 0;
+        int inputs = 0x17 | fading;
+        return (byte)((_portData & _portDirection) | (inputs & ~_portDirection));
+    }
+
+    private void WritePort(ushort address, byte value)
+    {
+        if (address == 0)
+        {
+            // Bits 6 and 7 turned from outputs into inputs keep the level they drove.
+            int released = _portDirection & ~value & 0xC0;
+            if (released != 0)
+            {
+                _fadingBits = (byte)((_fadingBits & ~released) | (_portData & released));
+                _fadeEnd = _cycles + FadeCycles;
+            }
+
+            _portDirection = value;
+        }
+        else
+        {
+            _portData = value;
+        }
+
+        UpdateLines();
+    }
+
+    private void UpdateLines()
+    {
+        int port = (_portData & _portDirection) | (~_portDirection & 0x07);
+        _lines = (_lines & (C64Pla.Game | C64Pla.ExRom)) | (port & 7);
+    }
+
+    private byte ReadMapped(ushort address, bool sideEffects)
+    {
+        switch (C64Pla.Processor(address, _lines, write: false))
+        {
+            case C64Bank.Ram:
+                return _ram[address];
+            case C64Bank.Basic:
+                return _basic[address & 0x1FFF];
+            case C64Bank.Kernal:
+                return _kernal[address & 0x1FFF];
+            case C64Bank.CharacterRom:
+                return _characters[address & 0x0FFF];
+            case C64Bank.Io:
+                return ReadIo(address, sideEffects);
+            default:
+                return Vic.LastFetch;
+        }
+    }
+
+    private byte ReadIo(ushort address, bool sideEffects)
+    {
+        switch ((address >> 8) & 0xF)
+        {
+            case 0 or 1 or 2 or 3:
+                return sideEffects ? Vic.Read(address) : Vic.Peek(address);
+            case 4 or 5 or 6 or 7:
+                return (address & 0x1F) is 0x19 or 0x1A ? (byte)0xFF : (byte)0;
+            case 8 or 9 or 0xA or 0xB:
+                return (byte)((Vic.LastFetch & 0xF0) | _colourRam[address & 0x3FF]);
+            case 0xC:
+                UpdateInputs();
+                return sideEffects ? Cia1.Read((byte)address) : Cia1.Peek((byte)address);
+            case 0xD:
+                UpdateInputs();
+                return sideEffects ? Cia2.Read((byte)address) : Cia2.Peek((byte)address);
+            default:
+                return Vic.LastFetch;
+        }
+    }
+
+    private void WriteIo(ushort address, byte value)
+    {
+        switch ((address >> 8) & 0xF)
+        {
+            case 0 or 1 or 2 or 3:
+                Vic.Write(address, value);
+                break;
+            case 4 or 5 or 6 or 7:
+                _sid[address & 0x1F] = value;
+                break;
+            case 8 or 9 or 0xA or 0xB:
+                _colourRam[address & 0x3FF] = (byte)(value & 0x0F);
+                break;
+            case 0xC:
+                Cia1.Write((byte)address, value);
+                break;
+            case 0xD:
+                Cia2.Write((byte)address, value);
+                break;
+        }
+
+        UpdateInputs();
+    }
+}

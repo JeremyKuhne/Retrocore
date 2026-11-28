@@ -1,0 +1,248 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Commodore;
+using Retrocore.Machines.Commodore.C64;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The 64 on its own ROMs, which need the dumps: MAME's <c>c64</c> set, unzipped, in <c>RETROCORE_C64_ROMS</c> (a
+///  folder holding it as <c>c64</c>) or <c>%USERPROFILE%\Retrocore\c64-roms\extract</c>.
+/// </summary>
+[TestClass]
+public class C64MachineTests
+{
+    /// <summary>
+    ///  Gets the folder holding each MAME set's chips in a folder named for the set.
+    /// </summary>
+    internal static string RomRoot => Environment.GetEnvironmentVariable("RETROCORE_C64_ROMS")
+        ?? Path.Join(ExternalTestData.Root, "c64-roms", "extract");
+
+    /// <summary>
+    ///  Gets the folder of MAME's <c>c64</c> set, which <c>c64p</c> shares.
+    /// </summary>
+    internal static string RomDirectory => Path.Join(RomRoot, "c64");
+
+    /// <summary>
+    ///  Makes a machine at power-on, or marks the test inconclusive without the dumps.
+    /// </summary>
+    /// <param name="model">The VIC-II.</param>
+    /// <param name="kernalRevision">The kernal's revision.</param>
+    /// <returns>The machine.</returns>
+    internal static C64Machine Machine(VicIIModel model = VicIIModel.Mos6567R8, int kernalRevision = 3)
+    {
+        string[] chips = ["901226-01.u3", C64Roms.KernalFile(kernalRevision), "901225-01.u5"];
+        if (!chips.All(file => File.Exists(Path.Join(RomDirectory, file))))
+        {
+            Assert.Inconclusive("Set RETROCORE_C64_ROMS to a folder with MAME's c64 set unzipped as c64.");
+        }
+
+        return new(C64Roms.LoadFromDirectory(RomDirectory, kernalRevision), model);
+    }
+
+    /// <summary>
+    ///  Runs until the screen shows <c>READY.</c>, for up to ten emulated seconds.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>The screen.</returns>
+    internal static string[] RunToReady(C64Machine machine)
+    {
+        for (int tenth = 0; tenth < 100; tenth++)
+        {
+            machine.Run(TimeSpan.FromSeconds(0.1));
+            string[] screen = machine.ReadTextScreen();
+            if (screen.Any(line => line.StartsWith("READY.", StringComparison.Ordinal)))
+            {
+                return screen;
+            }
+        }
+
+        return machine.ReadTextScreen();
+    }
+
+    /// <summary>
+    ///  Types text and waits until the keyboard is done, and half a second more.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="text">The text, with carriage returns for RETURN.</param>
+    internal static void Type(C64Machine machine, string text)
+    {
+        foreach (char c in text)
+        {
+            machine.Keyboard.Type((byte)c).Should().BeTrue($"the 64 has a key for {c}");
+        }
+
+        while (machine.Keyboard.IsTyping)
+        {
+            machine.Run(TimeSpan.FromSeconds(0.05));
+        }
+
+        machine.Run(TimeSpan.FromSeconds(0.5));
+    }
+
+    /// <summary>
+    ///  Each VIC-II and kernal comes up to BASIC's banner, 38,911 bytes free and <c>READY.</c>.
+    /// </summary>
+    /// <param name="model">The VIC-II.</param>
+    /// <param name="kernalRevision">The kernal's revision.</param>
+    [TestMethod]
+    [DataRow(VicIIModel.Mos6567R8, 3)]
+    [DataRow(VicIIModel.Mos6567R56A, 3)]
+    [DataRow(VicIIModel.Mos6569, 3)]
+    [DataRow(VicIIModel.Mos6567R8, 2)]
+    [DataRow(VicIIModel.Mos6567R8, 1)]
+    public void BootsToReady(VicIIModel model, int kernalRevision)
+    {
+        C64Machine machine = Machine(model, kernalRevision);
+        string[] screen = RunToReady(machine);
+        string text = string.Join('\n', screen);
+        text.Should().Contain("**** COMMODORE 64 BASIC V2 ****");
+        text.Should().Contain("64K RAM SYSTEM  38911 BASIC BYTES FREE");
+        screen.Should().Contain(line => line.StartsWith("READY.", StringComparison.Ordinal));
+
+        // The kernal's colours: a light blue border, a blue background and light blue text, here through the banner's
+        // row, the window's second, whose third dot line is line 61 (the frame's first line is 16 on PAL, 28 on NTSC).
+        int banner = 61 - (model == VicIIModel.Mos6569 ? 16 : 28);
+        machine.Vic.ScannedColour(0, 0).Should().Be(14);
+        Enumerable.Range(32, 320).Select(x => machine.Vic.ScannedColour(x, banner)).Should()
+            .Contain(6).And.Contain(14).And.OnlyContain(colour => colour == 6 || colour == 14);
+    }
+
+    /// <summary>
+    ///  The 901227-02 and -03 kernals time the raster to tell a PAL VIC-II from an NTSC one, and keep the answer in
+    ///  <c>$02A6</c>.
+    /// </summary>
+    /// <param name="model">The VIC-II.</param>
+    /// <param name="pal">Whether the kernal should find PAL.</param>
+    [TestMethod]
+    [DataRow(VicIIModel.Mos6567R8, false)]
+    [DataRow(VicIIModel.Mos6567R56A, false)]
+    [DataRow(VicIIModel.Mos6569, true)]
+    public void KernalFindsTheVideoStandard(VicIIModel model, bool pal)
+    {
+        C64Machine machine = Machine(model);
+        RunToReady(machine);
+        machine.Bus.Peek(0x02A6).Should().Be(pal ? (byte)1 : (byte)0);
+    }
+
+    /// <summary>
+    ///  A line typed at <c>READY.</c> runs: the keyboard's matrix, CIA 1's scan and the jiffy interrupt work.
+    /// </summary>
+    [TestMethod]
+    public void TypedLineRuns()
+    {
+        C64Machine machine = Machine();
+        RunToReady(machine);
+        Type(machine, "PRINT 6*7\r");
+        machine.ReadTextScreen().Should().Contain(line => line.StartsWith(" 42 ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  The keyboard's matrix is the one the kernal decodes: each key's place in the 64's matrix holds its character
+    ///  in the kernal's unshifted table at <c>$EB81</c>.
+    /// </summary>
+    [TestMethod]
+    public void KeyboardMatrixMatchesTheKernalsTable()
+    {
+        string kernal = Path.Join(RomDirectory, C64Roms.KernalFile(3));
+        if (!File.Exists(kernal))
+        {
+            Assert.Inconclusive("Set RETROCORE_C64_ROMS to a folder with MAME's c64 set unzipped as c64.");
+        }
+
+        ReadOnlySpan<byte> table = File.ReadAllBytes(kernal).AsSpan(0xEB81 - 0xE000, 64);
+        HashSet<int> places = [];
+        foreach (CommodoreKey key in Enum.GetValues<CommodoreKey>())
+        {
+            int place = CommodoreKeyboard.C64Place(key);
+            places.Add(place).Should().BeTrue($"{key} has a place of its own");
+            table[place].Should().Be(Petscii(key), $"{key} is at {place}");
+        }
+
+        places.Should().HaveCount(64);
+    }
+
+    /// <summary>
+    ///  At power-on the 6510's port is all inputs, so the pull-ups map BASIC, the I/O and the kernal, and reading
+    ///  <c>$01</c> gives the pulled-up bits and the cassette's sense; the kernal then makes bits 0-5 outputs and
+    ///  writes <c>$37</c>.
+    /// </summary>
+    [TestMethod]
+    public void ProcessorPortMapsTheRoms()
+    {
+        C64Machine machine = Machine();
+        machine.Bus.Peek(0).Should().Be(0);
+        machine.Bus.Peek(1).Should().Be(0x17);
+        machine.Bus.Area(0xA000).Should().Be(C64MemoryArea.Basic);
+        machine.Bus.Area(0xD000).Should().Be(C64MemoryArea.Vic);
+        machine.Bus.Area(0xE000).Should().Be(C64MemoryArea.Kernal);
+        RunToReady(machine);
+        machine.Bus.Peek(0).Should().Be(0x2F);
+        machine.Bus.Peek(1).Should().Be(0x37);
+
+        // With HIRAM and LORAM low, RAM shows everywhere, and a write under a ROM reads back.
+        machine.Bus.Write(1, 0x34);
+        machine.Bus.Area(0xA000).Should().Be(C64MemoryArea.Ram);
+        machine.Bus.Area(0xD000).Should().Be(C64MemoryArea.Ram);
+        machine.Bus.Write(0xE123, 0x5A);
+        machine.Bus.Peek(0xE123).Should().Be(0x5A);
+        machine.Bus.Write(1, 0x33);
+        machine.Bus.Area(0xD000).Should().Be(C64MemoryArea.CharacterRom);
+        machine.Bus.Write(1, 0x37);
+        machine.Bus.Peek(0xE123).Should().NotBe(0x5A, "the kernal is back over the RAM");
+    }
+
+    /// <summary>
+    ///  Bits 6 and 7 of the 6510's port, which nothing drives, hold the level they last drove for a while after they
+    ///  become inputs, then read 0.
+    /// </summary>
+    [TestMethod]
+    public void UnconnectedPortBitsFade()
+    {
+        C64Machine machine = Machine();
+        machine.Bus.Write(0, 0xEF);
+        machine.Bus.Write(1, 0xC7);
+        machine.Bus.Write(0, 0x2F);
+        (machine.Bus.Peek(1) & 0xC0).Should().Be(0xC0);
+        machine.Run(100_000);
+        (machine.Bus.Peek(1) & 0xC0).Should().Be(0xC0);
+        machine.Run(300_000);
+        (machine.Bus.Peek(1) & 0xC0).Should().Be(0);
+    }
+
+    // The kernal's unshifted PETSCII for each key.
+    private static byte Petscii(CommodoreKey key) => key switch
+    {
+        _ when key.ToString().StartsWith("Digit", StringComparison.Ordinal) => (byte)key.ToString()[^1],
+        CommodoreKey.Delete => 0x14,
+        CommodoreKey.Return => 0x0D,
+        CommodoreKey.CursorRight => 0x1D,
+        CommodoreKey.CursorDown => 0x11,
+        CommodoreKey.F1 => 0x85,
+        CommodoreKey.F3 => 0x86,
+        CommodoreKey.F5 => 0x87,
+        CommodoreKey.F7 => 0x88,
+        CommodoreKey.LeftShift or CommodoreKey.RightShift => 0x01,
+        CommodoreKey.Commodore => 0x02,
+        CommodoreKey.Stop => 0x03,
+        CommodoreKey.Control => 0x04,
+        CommodoreKey.Home => 0x13,
+        CommodoreKey.Plus => (byte)'+',
+        CommodoreKey.Minus => (byte)'-',
+        CommodoreKey.Pound => 0x5C,
+        CommodoreKey.Asterisk => (byte)'*',
+        CommodoreKey.Equals => (byte)'=',
+        CommodoreKey.At => (byte)'@',
+        CommodoreKey.Colon => (byte)':',
+        CommodoreKey.Semicolon => (byte)';',
+        CommodoreKey.Comma => (byte)',',
+        CommodoreKey.Period => (byte)'.',
+        CommodoreKey.Slash => (byte)'/',
+        CommodoreKey.UpArrow => 0x5E,
+        CommodoreKey.LeftArrow => 0x5F,
+        CommodoreKey.Space => (byte)' ',
+        _ => (byte)key.ToString()[0]
+    };
+}

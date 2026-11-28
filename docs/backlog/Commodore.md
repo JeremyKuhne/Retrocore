@@ -525,6 +525,28 @@ later IRQ and its lost timer B flag) and the alarm comparing as it is written ar
 provisional until C1e's test programs check them. The PC handshake pin is not modelled: the 64 has it only on the
 user port, where a parallel cable for a drive would need it (Later).
 
+**C1b built 2026-11-28** after "Start C1b". `C64Machine`, `C64Bus`, `C64Roms`, `C64Pla` and `VicII` in
+`Retrocore.Machines.Commodore`'s `C64` folder, with MAME 0.264's `c64` set fetched into the container as the VIC-20's
+was. The VIC-20's keyboard became `CommodoreKeyboard` and `CommodoreKey`, which both machines share, the 64 wiring
+the keys to its own places (checked against the kernal's table at `$EB81`).
+
+- The 6510's port with its pull-ups, the cassette's sense and the fading of bits 6 and 7; the PLA's 32 configurations,
+  which match MAME's fuse map of the 906114-01 for every page, read and write, and for the VIC-II's reads
+  (`C64PlaTests`; the map shows its I10 is AEC inverted); colour RAM, the I/O pages, the CIAs on IRQ and NMI with the
+  TOD at the mains, the keyboard on CIA 1's two ports, RESTORE's pulse, and the serial bus's lines on CIA 2.
+- The VIC-II for the 6567R8, 6567R56A and 6569: the lines and cycles, VC, VCBASE, RC and VMLI, the display and idle
+  states, bad lines with BA (cycles 12-54) holding the processor's reads through RDY and AEC (15-54) keeping them off
+  the bus, raster interrupts, the vertical border flip-flop and CSEL and RSEL, and the five valid modes. Sprites, their
+  fetches, the light pen and the side-border tricks are C1c.
+- Every model and kernal reaches `READY.` with 38,911 bytes free, the kernal finds PAL on the 6569, and a typed line
+  runs. `C64OracleTests` matches MAME's `c64` and `c64p` instruction by instruction, with the registers, for three
+  seconds from power-on. MAME's VIC-II takes no cycles on bad lines (its beam moves as many cycles as the processor
+  runs, all through the trace), so only the kernal's wait for line 0 is left out; the bad lines' timing waits for
+  the VICE programs (C1e).
+- The traces found a CIA fix: a high-byte write to a stopped one-shot timer starts it, which the kernal's IOINIT
+  relies on.
+- The 64 runs about 23 times real time with an NTSC VIC-II and 25 with the PAL one, with the screen on.
+
 #### C2. Tape, cartridges and the 1541
 
 - The Datasette on the 6510's port and CIA 1's FLAG, and turbo tapes that time pulses themselves.

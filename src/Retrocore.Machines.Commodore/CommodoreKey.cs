@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-namespace Retrocore.Machines.Commodore.Vic20;
+namespace Retrocore.Machines.Commodore;
 
 /// <summary>
-///  The VIC-20's keys by their place in the 8 × 8 matrix: the value is the column (VIA 2's port B bit) times 8 plus
-///  the row (port A bit), the order of the kernal's key tables at <c>$EC5E</c>. RESTORE is not in the matrix.
+///  The keys of the VIC-20's and the 64's keyboards, which have the same 66 keys, by their place in the VIC-20's
+///  8 × 8 matrix: the value is the column (VIA 2's port B bit) times 8 plus the row (port A bit), the order of the
+///  VIC-20 kernal's key tables at <c>$EC5E</c>. The 64 wires the same keys to other places
+///  (<see cref="CommodoreKeyboardLayout.C64"/>). RESTORE is not in the matrix.
 /// </summary>
-public enum Vic20Key
+public enum CommodoreKey
 {
     /// <summary>
     ///  The 1 and ! key.

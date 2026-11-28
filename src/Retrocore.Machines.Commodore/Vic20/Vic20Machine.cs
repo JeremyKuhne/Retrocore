@@ -127,7 +127,7 @@ public sealed class Vic20Machine : IMachine
     /// <summary>
     ///  Gets the keyboard.
     /// </summary>
-    public Vic20Keyboard Keyboard => Bus.Keyboard;
+    public CommodoreKeyboard Keyboard => Bus.Keyboard;
 
     /// <inheritdoc/>
     /// <remarks>

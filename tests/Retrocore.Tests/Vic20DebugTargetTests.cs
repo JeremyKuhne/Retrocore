@@ -4,6 +4,7 @@
 
 using Retrocore.Basic;
 using Retrocore.Debug;
+using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.Vic20;
 using System.Text.Json.Nodes;
 
@@ -54,24 +55,24 @@ public sealed class Vic20DebugTargetTests
         target.MaximumKey.Should().Be(Vic20DebugTarget.CommodoreShiftKey);
         target.Key(Vic20DebugTarget.CommodoreShiftKey + 1).Should().BeFalse();
         target.Key(Vic20DebugTarget.CommodoreShiftKey).Should().BeTrue();
-        Vic20Keyboard keyboard = target.Machine.Keyboard;
-        keyboard.IsPressed(Vic20Key.LeftShift).Should().BeTrue();
-        keyboard.IsPressed(Vic20Key.Commodore).Should().BeTrue();
+        CommodoreKeyboard keyboard = target.Machine.Keyboard;
+        keyboard.IsPressed(CommodoreKey.LeftShift).Should().BeTrue();
+        keyboard.IsPressed(CommodoreKey.Commodore).Should().BeTrue();
 
         // Another such key lets go of the first.
         target.Key(Vic20DebugTarget.StopRestoreKey).Should().BeTrue();
-        keyboard.IsPressed(Vic20Key.Commodore).Should().BeFalse();
-        keyboard.IsPressed(Vic20Key.LeftShift).Should().BeFalse();
-        keyboard.IsPressed(Vic20Key.Stop).Should().BeTrue();
+        keyboard.IsPressed(CommodoreKey.Commodore).Should().BeFalse();
+        keyboard.IsPressed(CommodoreKey.LeftShift).Should().BeFalse();
+        keyboard.IsPressed(CommodoreKey.Stop).Should().BeTrue();
         keyboard.Restore.Should().BeTrue();
         target.RunCycles((target.ClockHertz / 10) + 1);
-        keyboard.IsPressed(Vic20Key.Stop).Should().BeFalse();
+        keyboard.IsPressed(CommodoreKey.Stop).Should().BeFalse();
         keyboard.Restore.Should().BeFalse();
 
         // RESTORE alone.
         target.Key(Vic20DebugTarget.RestoreKey).Should().BeTrue();
         keyboard.Restore.Should().BeTrue();
-        keyboard.IsPressed(Vic20Key.Stop).Should().BeFalse();
+        keyboard.IsPressed(CommodoreKey.Stop).Should().BeFalse();
         target.RunCycles((target.ClockHertz / 10) + 1);
         keyboard.Restore.Should().BeFalse();
     }

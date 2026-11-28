@@ -148,7 +148,7 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
     /// <summary>
     ///  Gets the keyboard.
     /// </summary>
-    public Vic20Keyboard Keyboard { get; }
+    public CommodoreKeyboard Keyboard { get; }
 
     /// <summary>
     ///  Gets or sets the joystick's switches.

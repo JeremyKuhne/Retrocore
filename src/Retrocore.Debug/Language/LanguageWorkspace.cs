@@ -426,14 +426,15 @@ internal sealed partial class LanguageWorkspace
         {
             // A fault in the analyses leaves the other diagnostics as published, without the analyses' last.
             Console.Error.WriteLine($"The static analysis of {root} failed: {exception}");
-            _analysisPublished.TryRemove(root, out _);
-            Send(analysis, published);
+            lock (_scheduling)
+            {
+                if (!Current(root, cancellation)) { return; }
+                _analysisPublished.TryRemove(root, out _);
+                Send(analysis, published);
+            }
+
             return;
         }
-
-        cancellation.ThrowIfCancellationRequested();
-        _analysisPublished[root] = found;
-        if (found.Count == 0 && last is not { Count: > 0 }) { return; }
 
         // New lists, as the client may still hold those already published.
         Dictionary<string, List<Diagnostic>> all = new(published, StringComparer.OrdinalIgnoreCase);
@@ -442,8 +443,23 @@ internal sealed partial class LanguageWorkspace
             all[path] = [.. all.TryGetValue(path, out List<Diagnostic>? existing) ? existing : [], .. list];
         }
 
-        Send(analysis, all);
+        // Kept and sent only while this is still the root's latest attempt: Schedule replaces it under the same lock,
+        // so a newer edit either comes after this send, or this attempt sees it and stops, and stale findings
+        // neither overwrite the newer attempt's nor reach the client after its diagnostics.
+        lock (_scheduling)
+        {
+            if (!Current(root, cancellation)) { return; }
+            _analysisPublished[root] = found;
+            if (found.Count == 0 && last is not { Count: > 0 }) { return; }
+            Send(analysis, all);
+        }
     }
+
+    // Whether an attempt is still a root's latest, and not canceled; called under _scheduling.
+    private bool Current(string root, CancellationToken cancellation) =>
+        !cancellation.IsCancellationRequested
+            && _inFlight.TryGetValue(root, out CancellationTokenSource? latest)
+            && latest.Token == cancellation;
 
     // Publishes an analysis's diagnostics but the static analyses', with those given to carry over, and returns them
     // by file without those.

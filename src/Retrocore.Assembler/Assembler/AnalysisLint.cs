@@ -28,6 +28,10 @@ internal sealed class AnalysisLint
 {
     private readonly ConcurrentDictionary<string, AnalysisRoutineCache> _caches = new(StringComparer.Ordinal);
 
+    // One check at a time: a check an edit canceled finishes its current routine before the next starts, so the two
+    // do not share the cache's record of what each took.
+    private readonly Lock _checking = new();
+
     /// <summary>
     ///  Gets the number of routines the last check took from the cache.
     /// </summary>
@@ -51,6 +55,18 @@ internal sealed class AnalysisLint
         DocumentationSet documentation,
         IEnumerable<DocumentationSet>? others = null,
         CancellationToken cancellation = default)
+    {
+        lock (_checking)
+        {
+            return CheckOne(result, documentation, others, cancellation);
+        }
+    }
+
+    private List<DocumentationDiagnostic> CheckOne(
+        AssemblyResult result,
+        DocumentationSet documentation,
+        IEnumerable<DocumentationSet>? others,
+        CancellationToken cancellation)
     {
         List<DocumentationDiagnostic> diagnostics = [];
         Reused = 0;

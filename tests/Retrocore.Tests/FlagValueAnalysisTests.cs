@@ -467,6 +467,32 @@ public class FlagValueAnalysisTests
         findings.Should().BeEmpty();
     }
 
+    /// <summary>
+    ///  A documented routine whose paths end at a break may come back, as an Apple III SOS call does, so its callers
+    ///  go on past the call.
+    /// </summary>
+    [TestMethod]
+    public void DocumentedRoutinesThatBreakMayReturn()
+    {
+        const string Source = """
+            ;; Makes a system call.
+            ;; Uses: A
+            SystemCall:
+                lda #0
+                brk
+
+            ;; Calls the system.
+            ;; Keeps: X
+            Caller:
+                jsr SystemCall
+                ldx #1
+                rts
+            """;
+
+        (List<string> findings, _) = Check(Source, "Mos6502");
+        findings.Should().ContainSingle().Which.Should().Contain("Keeps: X");
+    }
+
     private static AnalysisRoutineSummary Summary(AnalysisContracts contracts, ushort address) =>
         contracts.Analyzed(address) ?? throw new AssertFailedException($"No analysis at ${address:X4}.");
 

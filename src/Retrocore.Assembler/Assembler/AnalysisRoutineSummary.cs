@@ -80,6 +80,12 @@ internal sealed record AnalysisRoutineSummary
     public ushort IncompleteAt { get; init; }
 
     /// <summary>
+    ///  Gets whether a path ended at a break, which may come back, as an Apple III SOS call does, so a routine that
+    ///  does not return otherwise is not known never to.
+    /// </summary>
+    public bool Breaks { get; init; }
+
+    /// <summary>
     ///  Gets whether the summary comes from the routine's documentation rather than its code.
     /// </summary>
     public bool Documented { get; init; }

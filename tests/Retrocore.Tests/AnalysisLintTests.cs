@@ -133,6 +133,64 @@ public class AnalysisLintTests
     }
 
     /// <summary>
+    ///  Code a skip byte runs into is reached: <c>.byte $2C</c> runs as BIT over the next instruction, so of the code
+    ///  a branch never taken goes to, only that instruction is unreached.
+    /// </summary>
+    [TestMethod]
+    public void CodeASkipByteRunsIntoIsReached()
+    {
+        const string Source = """
+            .cpu Mos6502
+            .org $1000
+            ;; Stores three.
+            ;; Keeps: X
+            StoreThree:
+                lda #1
+                beq Skip
+                lda #3
+                .byte $2C
+            Skip:
+                lda #2
+                sta $0300
+                rts
+            """;
+
+        // Only the load the BIT skips over is the branch's own.
+        Lint(Source).Select(diagnostic => (diagnostic.Rule, diagnostic.Line, diagnostic.LastLine)).Should().Equal(
+            (DocumentationRules.NeverTaken, 6, (int?)null),
+            (DocumentationRules.Unreachable, 10, (int?)null));
+    }
+
+    /// <summary>
+    ///  A Z80 conditional return is a return: one never taken is named so, and the code after one always taken is
+    ///  unreached.
+    /// </summary>
+    [TestMethod]
+    public void ConditionalReturnsAreReturns()
+    {
+        const string Source = """
+            .cpu Z80
+            .org $1000
+            ;; Returns at once.
+            ;; Keeps: B
+            Early:
+                xor a
+                ret nz
+                ret z
+                ld b,1
+                ret
+            """;
+
+        List<DocumentationDiagnostic> diagnostics = Lint(Source, cpu: "Z80");
+        diagnostics.Select(diagnostic => (diagnostic.Rule, diagnostic.Line)).Should().Equal(
+            (DocumentationRules.NeverTaken, 6),
+            (DocumentationRules.Unreachable, 8));
+
+        diagnostics[0].Message.Should().StartWith("This return is never taken");
+        diagnostics[1].Message.Should().Be("This code never runs: the return before it is always taken.");
+    }
+
+    /// <summary>
     ///  A check again with nothing changed takes every routine's analysis from the cache and finds the same; after an
     ///  edit to one routine, that routine and the one that calls it are analyzed afresh, and the other is not.
     /// </summary>
@@ -201,12 +259,12 @@ public class AnalysisLintTests
         check.Should().Throw<OperationCanceledException>();
     }
 
-    private static List<DocumentationDiagnostic> Lint(string source, AnalysisLint? lint = null)
+    private static List<DocumentationDiagnostic> Lint(string source, AnalysisLint? lint = null, string cpu = "Mos6502")
     {
-        string path = Path.Join(AppContext.BaseDirectory, "AnalysisLint.asm");
+        string path = Path.Join(AppContext.BaseDirectory, $"AnalysisLint.{cpu}.asm");
         AssemblyResult result = new Retrocore.Assembler.Assembler().Assemble(
             new AssemblySource(source, path),
-            new AssemblyOptions("Mos6502", 0x1000, 0x100));
+            new AssemblyOptions(cpu, 0x1000, 0x100));
 
         result.Diagnostics.Should().BeEmpty();
         DocumentationSet documentation = DocumentationSet.Create([DocumentationParser.Parse(source, path)], result);

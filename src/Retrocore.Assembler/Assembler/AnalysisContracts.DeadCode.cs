@@ -39,8 +39,15 @@ internal sealed partial class AnalysisContracts
             if (topic.Value is { } value) { roots.Add((ushort)value); }
         }
 
+        // What the analyses followed is live too, as code a skip byte, .byte $2C, runs into after data.
         HashSet<ushort> live = [];
         Queue<ushort> work = [];
+        foreach (AnalysisRoutineSummary? analyzed in _analyzed.Values)
+        {
+            if (analyzed is null) { continue; }
+            roots.UnionWith(analyzed.Visited);
+        }
+
         foreach (ushort root in roots)
         {
             if (_instructionSet.Contains(root) && live.Add(root)) { work.Enqueue(root); }
@@ -62,12 +69,9 @@ internal sealed partial class AnalysisContracts
 
             // The way never gone: past a branch or return always taken, the code after it; a branch never taken,
             // its target. A call goes on after it either way, and its callee is entered as a routine of its own.
-            ushort? way = instruction.Flow switch
-            {
-                DisassemblyFlow.ConditionalBranch => taken ? next : instruction.DirectTarget,
-                DisassemblyFlow.Return when taken => next,
-                _ => null
-            };
+            ushort? way = instruction.Flow == DisassemblyFlow.ConditionalBranch
+                ? taken ? next : instruction.DirectTarget
+                : ConditionalReturn(instruction) && taken ? next : null;
 
             if (way is not { } start || !_instructionSet.Contains(start) || live.Contains(start)) { continue; }
             HashSet<ushort> reached = [start];
@@ -96,9 +100,9 @@ internal sealed partial class AnalysisContracts
         bool goesOn = instruction.Flow switch
         {
             DisassemblyFlow.Jump or DisassemblyFlow.IndirectJump or DisassemblyFlow.Break or DisassemblyFlow.Stop => false,
-            DisassemblyFlow.Return => instruction.Effects.ConditionFlags != 0 && decided != true,
+            DisassemblyFlow.Return => false,
             DisassemblyFlow.ConditionalBranch => decided != true,
-            _ => true
+            _ => !ConditionalReturn(instruction) || decided != true
         };
 
         if (goesOn && _instructionSet.Contains(next)) { yield return next; }
@@ -119,12 +123,8 @@ internal sealed partial class AnalysisContracts
     internal string ConditionKind(ushort at)
     {
         if (!_engine.TryDecode(at, out DisassembledInstruction instruction)) { return "branch"; }
-        return instruction.Flow switch
-        {
-            DisassemblyFlow.Call => "call",
-            DisassemblyFlow.Return => "return",
-            _ => "branch"
-        };
+        if (instruction.Flow == DisassemblyFlow.Call) { return "call"; }
+        return ConditionalReturn(instruction) ? "return" : "branch";
     }
 
     /// <summary>
@@ -133,4 +133,12 @@ internal sealed partial class AnalysisContracts
     /// <param name="at">The address.</param>
     /// <returns>The size.</returns>
     internal int SizeAt(ushort at) => _engine.TryDecode(at, out DisassembledInstruction instruction) ? instruction.Size : 1;
+
+    // Whether an instruction returns on a condition, as the Z80's RET NZ: it may pull and pulls nothing for sure, as
+    // the engine reads it.
+    private static bool ConditionalReturn(DisassembledInstruction instruction) =>
+        instruction.Flow == DisassemblyFlow.Next
+            && instruction.Effects.MayPull != 0
+            && instruction.Effects.Pulled == 0
+            && instruction.Effects.MayPush == 0;
 }

@@ -103,6 +103,7 @@ internal sealed class AnalysisRoutineCache
                 && first.StackAddresses == second.StackAddresses
                 && first.WritesThroughPointers == second.WritesThroughPointers
                 && first.Returns == second.Returns
+                && first.Breaks == second.Breaks
                 && (first.Incomplete is null) == (second.Incomplete is null)
                 && first.Documented == second.Documented);
 }

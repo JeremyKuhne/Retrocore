@@ -233,6 +233,7 @@ internal sealed partial class AnalysisContracts
     /// <returns>The findings, the routines checked, the items not verified, and the routines not followed.</returns>
     internal AnalysisContractReport Check()
     {
+        _engine.Cancellation = Cancellation;
         List<AnalysisContractFinding> findings = [];
         List<string> skipped = [];
         int count = 0;
@@ -855,15 +856,15 @@ internal sealed partial class AnalysisContracts
             unknown = _engine.Registers & ~kept;
         }
 
-        // A routine whose code, followed on every path, never returns, as one that raises an error, does not return
-        // for its contract either: its callers do not go on past the call.
+        // A routine whose code, followed on every path, never returns, as one that loops until reset, does not return
+        // for its contract either: its callers do not go on past the call. A break may come back, as a SOS call does.
         return new()
         {
             KeptRegisters = kept,
             KeptFlags = keptFlags,
             UnknownRegisters = unknown,
             UnknownFlags = unknownFlags,
-            Returns = Analyzed(address) is not { Returns: false, Incomplete: null },
+            Returns = Analyzed(address) is not { Returns: false, Incomplete: null, Breaks: false },
             Documented = true,
             ChangesCallerStack = Analyzed(address)?.ChangesCallerStack == true,
             StackAddresses = (Analyzed(address)?.StackAddresses ?? 0) & ~kept,

@@ -2,9 +2,10 @@
 
 Status: **survey, with item 4's groundwork done for every CPU (the 6502 family, the Z80, the MC6809, the 8080 and the
 8085), its first slice, [the Keeps and Uses check](#the-keeps-and-uses-check), and item 5's first slice,
-[flag values](#flag-values), in tests**. This note gathers what
-Retrocore already checks, what other assemblers and tools check, and where the two differ, as the starting point for
-a design. The [effects lines](#register-and-flag-effects) are decided; where the check runs is not.
+[flag values](#flag-values), in the editor as lint rules ([In the editor](#in-the-editor))**. This note gathers
+what Retrocore already checks, what other assemblers and tools check, and where the two differ, as the starting
+point for a design. The [effects lines](#register-and-flag-effects) are decided, and so is where the checks run:
+the language server, after its other diagnostics, with the assembler's warning tier still to come.
 
 ## What Retrocore has
 
@@ -497,7 +498,7 @@ and the documentation:
   callee may write into the caller's stack through the address it is given.
 - **Stores to a fixed address in the stack,** as the 6502's `STY $0104`, are not seen as writes into it, since
   where the stack pointer is at entry is not known.
-- Where the check runs, as for the other analyses, is the first open question below.
+- It runs in the editor: see [In the editor](#in-the-editor).
 
 ## Flag values
 
@@ -687,12 +688,119 @@ allocation, and a follow-up could cut them.
 - **What a caller passes:** `In:` sections such as `carry = set` could seed an entry's flags.
 - **Code no documented routine reaches** is not analyzed, so a fixed condition is fixed in the routines followed;
   item 6's reachability would say which code that is.
-- **Reporting:** branches never taken, and the code only they reach, are in the report test, not yet a lint;
-  where the analyses run is the first open question.
+- **Reporting:** branches never taken, and the code only they reach, are lint rules now: see
+  [In the editor](#in-the-editor).
+
+## In the editor
+
+The analyses are lint rules in the language server (`AnalysisLint`, in `Retrocore.Assembler` so that the assembler's
+warning tier can take it later). They are warnings and information under four rule IDs, so `ignore=`, its quick
+fixes, rule completion and hover work for them as for the others
+([DocComments.md](../DocComments.md#5-checked-contracts)):
+
+| ID | Severity | What it reports, and where |
+|---|---|---|
+| `keeps` | Warning | A register or flag `Keeps:` (or an entry's keeps clause) lists that a path to a return surely changes, at the instruction that changes it, named for the item (`keeps:X`), with the `;;` section as related information. Where the paths only disagree at a join, at the section. |
+| `uses` | Warning | A register a routine with `Uses:` surely changes that `Uses:`, `Out:` and `Keeps:` don't list, the same way (`uses:Y`). |
+| `never-taken` | Information | A conditional branch, call or return the known flags always decide against, faded as unnecessary. |
+| `unreachable` | Information | A run of code only the way a fixed condition never goes reaches, faded as unnecessary, with the condition as related information. |
+
+### How it is placed
+
+- **Language-server warnings, not assembler ones.** The editor is where the documentation lint already runs, with
+  exclusions, quick fixes and a CI gate over every source, and the analyses need what it has: the documentation
+  set, other modules' documentation for `Inherit:`, and the assembled image. The assembler's warning tier stays a
+  separate task.
+- **In code, excluded with the promise.** A finding is reported where the code breaks the promise, but the line is
+  often one with a comment of its own, which leaves no room for a trailing pragma, or in code another routine
+  shares. So a finding carries its `;;` section as its promise (`DocumentationDiagnostic.Promise`), and an
+  exclusion that covers that section's line covers the finding: `; retrocore: ignore=keeps:X -- why` on the plain
+  comment line above the routine's `;;` block, where the reason sits with the contract it qualifies. The quick fix
+  writes it there.
+- **Which code is unreachable.** Code is live where something may enter it (a routine followed, a call's target, a
+  documented definition, an exported label, an address a table or an operand names, a number the code or data
+  holds, and a label nothing jumps or branches to), and from there along every way but those fixed conditions never
+  go. A label only jumped or branched to is entered only that way. Code a condition's dead way reaches that is not
+  live is reported, so the 6502's `bne ... ; always` before a label other code goes to reports nothing.
+- **No memory map.** A source does not say yet what machine state it runs in, so the editor's check runs without
+  one: memory holds where values came from but no bits, and a ROM table decides no branch. Without maps the
+  report's findings were nearly the same (the MOS's 9 either way).
+- **Keeps: items not verified** are not reported: there is no rule off by default, and they are analysis limits, not
+  problems in the source.
+
+### How it runs
+
+- The workspace publishes the assembly's and the documentation's diagnostics as before, then runs the analyses in
+  the same background attempt and publishes again with theirs added. The documentation lint no longer runs the
+  analysis rules' exclusions (`DocumentationRules.NameRules`); the second pass checks those alone, so one is not
+  called unused before the analyses ran. They run once the SDK is indexed and only on an assembly without errors.
+- The next edit cancels them: the token is checked before each routine's analysis and every 4,096 steps of one,
+  and a root's checks run one at a time, so one canceled finishes its step before the next starts. Until they
+  run again, the root's publish carries what they found last, so their diagnostics do not flicker off with each
+  edit while typing; an assembly they will not run on, as one with errors, drops them.
+- **A cache per routine** (`AnalysisRoutineCache`) keeps each analysis from one check to the next, with the bytes of
+  the instructions it reached (and the bytes the CPU may read after them), which of those the source assembles and
+  which a store may change, and what it took of each callee. The next check takes it where all of those are the
+  same, comparing a callee's summary by what the engine takes of it. A routine an edit leaves alone, and that calls
+  nothing the edit changed, is not analyzed again. It works without a memory map only, as a map makes data
+  tables part of an analysis.
+
+### What it found
+
+CI's `EveryRepositorySourceIsCleanInTheEditor` runs the analyses over every source under `src`, `sample` and the
+templates. At first they reported 120 findings, all `keeps` and `uses`, and no `never-taken` or `unreachable`:
+
+- **Documentation errors, fixed in the `;;` blocks:** 52. Most were `Uses:` sections of Business BASIC's
+  arithmetic that left out A, X or Y (29); others were `Out:` lines the parser could not read as entries
+  (`X incremented`, `A = $AA and Y = 0`, a register inside another's meaning), routines that change a register
+  they say they keep (BASCALC1's A, FillBuffers' Y, Kaypro's SEKTRKCMP's A), the NFS's OSFIND, whose X and Y an
+  OSBYTE &77 that closes a *SPOOL or *EXEC file on the network overwrites, and calls to `Entry:` labels that keep
+  more than their routine does, which now say so with keeps clauses (KEYIN3, SET_ACIA_SPEED, CROUT).
+- **Analysis errors, fixed with soundness tests:** 27. The check read each section's bytes at the address it loads
+  at, not the one it assembles for, so the Apple III drivers' code after their `.logicalorg` read as the bytes 57
+  to 63 before it (26); it now places each statement's bytes at its own address. Pascal's interpreter has two
+  banks at `$D000-$DFFF`, and code in one ran into the other's bytes; where statements assemble different code, or
+  different data, for one address, neither is followed now (code over data stays, as a driver's code over its
+  comment record).
+- **Analysis limits, excluded with a reason:** 41, of kinds the limits above list: arithmetic that restores a value
+  (IsLetter's `sbc` pairs, Integer BASIC's INX and DEX in two routines), memory a callee saves (the NFS's NFS_CALL_XY,
+  HiResGraphics' KeptX), branches decided by memory or by what callers pass (TEXT_WINDOW_LEFT, every caller's nonzero
+  A), and a compare that proves A equal to the constant then loaded (READ_INPUT, QTSWC).
+
+Placing bytes where they assemble also made the check stricter elsewhere: AppleSoft assembles over the whole
+address space, and the 64K section's unassembled bytes read as zeros, which ran as `BRK` and ended paths. Those
+bytes are not assembled now, so the paths that reached them are followed in part, and 14 more findings came up in
+routines followed further or for the first time. Of those 14, 2 were documentation errors (the Enhanced firmware's
+ParseOperand changes A, the Atari 810's SEEK's `Out:`), 2 the original code's own branch never taken and code
+never reached in the Apple III Grafix and RAM drivers, each already marked so in a comment, which is now the
+exclusion's reason, 2 exclusions became unused and went, and 8 were limits: a loop the analysis cannot bound that
+falls into the data after it (NFS_ERROR's copy), calls that never return (SYSDEATH, Atari BASIC's error 14), two
+branches on one pushed status with a join between (the Grafix driver's PLOT_140 and READ_140), flags changed
+through A between a pull and a push (SIREXIT), a bit of memory the code knows (ROW_DOWN's ROW_A) and INX and DEX in
+two routines (PrintNumber). A documented routine whose code never
+returns on any path now does not return for its contract either, unless a path ends at a `BRK`, which may come
+back, as an Apple III SOS call does. The report test now gives 893 routines checked,
+21 findings and 121 `Keeps:` items not verified, and 10 conditions fixed without an `always` (AppleSoft's two went
+with the zero bytes).
+
+### What it costs
+
+COST_PLACEHOLDER
+
+### Limits and follow-ups
+
+- **The assembler's warning tier** can run `AnalysisLint` and print its diagnostics with their IDs.
+- **A memory map from the source or target**, so the editor's check knows ROM tables, as the report test does.
+- **Keeps: items not verified**, as an information rule a project turns on.
+- **Paths kept apart** through a join, for flags pushed and tested twice; **constants a compare proves**, as
+  `cmp #X` then `beq` then `lda #X`; **calls that never return** whose code the analysis cannot follow to its end.
 
 ## Open questions
 
-- Where analysis runs: the assembler, the language server alone, or both, and whether CI fails on warnings.
+- Where analysis runs: decided, see [In the editor](#in-the-editor). The language server runs the analyses as
+  lint rules, and CI fails on them through the editor's lint of every repository source; the assembler's warning
+  tier, for `retrocore build` and other assemblers' users, is a later task that can take the same rules and
+  `AnalysisLint`.
 - How a source says what the hints file says for disassembly: entry points, calls that never return or take inline
   bytes, data. Perhaps `;;` sections, which documentation already uses for `Entry:`.
 - How `.if` builds are analyzed: once per build, as the documentation lint resolves each build's topics.

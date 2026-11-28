@@ -10,8 +10,8 @@ namespace Retrocore.Machines.Chips;
 public enum Cia6526Revision
 {
     /// <summary>
-    ///  The original 6526, as the 64 shipped with until 1986: its IRQ pin falls one cycle after the interrupt's flag
-    ///  is set.
+    ///  The original 6526, the 64's first CIA: its IRQ pin falls one cycle after the interrupt's flag is set, and a
+    ///  read of the interrupt control register in the cycle timer B underflows loses timer B's flag.
     /// </summary>
     Mos6526,
 

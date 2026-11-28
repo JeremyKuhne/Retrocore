@@ -11,13 +11,20 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   Written from the 6526 data sheet. Each <see cref="Tick"/> is one φ2 cycle, after that cycle's register access.
 ///   A timer starts counting two cycles after the write that starts it and stops two cycles after the write that
-///   stops it, a forced load or a load from a high-byte write reaches the counter in the cycle after the write and
-///   that cycle does not count, and an underflow reloads the counter from its latch and holds it for one cycle, so
-///   a continuous timer with latch N underflows every N + 1 cycles (and a latch of 0 every 2).
+///   stops it, counting the write's own cycle as the first. A forced load, or a load from a high-byte write while
+///   the timer is stopped, reaches the counter in the cycle after the write, and that cycle does not count. A count
+///   while the counter is 0 is the underflow, which reloads the latch instead of counting, so a latch of N
+///   underflows every N + 1 counts: every cycle for a latch of 0, and every (A + 1) × (B + 1) cycles for timer B
+///   counting timer A's underflows.
 ///  </para>
 ///  <para>
-///   These delays and the revisions' IRQ difference are provisional: phase C1 checks them against the VICE CIA test
-///   programs and MAME's <c>c64</c> traces. The PC handshake pin is not modelled; the 64 leaves it on the user port.
+///   The original 6526 raises its IRQ pin a cycle after the flag, and loses timer B's flag when the interrupt
+///   control register is read in the cycle timer B underflows; the 8521 does neither.
+///  </para>
+///  <para>
+///   These delays, the revisions' differences, and the alarm comparing as its registers are written are
+///   provisional: phase C1 checks them against the VICE CIA test programs and MAME's <c>c64</c> traces. The PC
+///   handshake pin is not modelled; the 64 has it only on the user port.
 ///  </para>
 /// </remarks>
 public sealed class Cia6526
@@ -49,6 +56,7 @@ public sealed class Cia6526
     private byte _portBInput = 255;
     private bool _cnt = true;
     private bool _cntRose;
+    private bool _icrRead;
     private bool _flag = true;
     private byte _todTenths;
     private byte _todSeconds;
@@ -90,7 +98,8 @@ public sealed class Cia6526
     public bool InterruptRequested => _irq;
 
     /// <summary>
-    ///  Gets or sets the levels other devices put on PA's pins.
+    ///  Gets or sets what other devices do to PA's pins: a bit is 0 where a device pulls the pin low, as a key or a
+    ///  joystick does, and 1 where nothing does.
     /// </summary>
     public byte PortAInput
     {
@@ -99,7 +108,7 @@ public sealed class Cia6526
     }
 
     /// <summary>
-    ///  Gets or sets the levels other devices put on PB's pins.
+    ///  Gets or sets what other devices do to PB's pins: a bit is 0 where a device pulls the pin low.
     /// </summary>
     public byte PortBInput
     {
@@ -108,22 +117,25 @@ public sealed class Cia6526
     }
 
     /// <summary>
-    ///  Gets PA's pins: the output register where the data direction register makes a pin an output, else the input.
+    ///  Gets PA's pins, as a read of the port register returns them: what the port drives, pulled low wherever
+    ///  another device pulls, output pins included.
     /// </summary>
-    public byte PortA => (byte)((_pra & _ddra) | (_portAInput & ~_ddra));
+    public byte PortA => (byte)(PortAOutput & _portAInput);
 
     /// <summary>
-    ///  Gets PB's pins, with PB6 and PB7 carrying timer A's and timer B's outputs when their control registers say.
+    ///  Gets PB's pins, as a read of the port register returns them, with PB6 and PB7 carrying timer A's and timer B's
+    ///  outputs when their control registers say.
     /// </summary>
-    public byte PortB => MixPortB(_portBInput);
+    public byte PortB => (byte)(PortBOutput & _portBInput);
 
     /// <summary>
     ///  Gets what PA drives: the output register on output pins, and high on input pins, as pull-ups leave them.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The 64's keyboard and joysticks pull lines low between the two CIA 1 ports, so the machine combines each
-    ///   port's driven levels with the other's rather than reading <see cref="PortA"/>.
+    ///   The 64's keyboard joins CIA 1's two ports, so the machine works out each port's <see cref="PortAInput"/> and
+    ///   <see cref="PortBInput"/> from the other's driven levels. PB6 and PB7 can change in <see cref="Tick"/> when a
+    ///   timer drives them.
     ///  </para>
     /// </remarks>
     public byte PortAOutput => (byte)((_pra & _ddra) | ~_ddra);
@@ -132,31 +144,53 @@ public sealed class Cia6526
     ///  Gets what PB drives: the output register, or the timers' outputs on PB6 and PB7, on output pins, and high on
     ///  input pins.
     /// </summary>
-    public byte PortBOutput => MixPortB(255, drivenOnly: true);
-
-    /// <summary>
-    ///  Gets or sets the CNT pin. A rising edge counts for a timer counting CNT and, in input mode, shifts
-    ///  <see cref="SerialDataInput"/> into the shift register.
-    /// </summary>
-    public bool Cnt
+    public byte PortBOutput
     {
-        get => (_cra & 64) != 0 ? _cntOutput : _cnt;
-        set
+        get
         {
-            bool rose = !_cnt && value;
-            _cnt = value;
-            if (!rose)
+            int output = _prb;
+            int direction = _ddrb;
+            if ((_cra & PortBOutputOn) != 0)
             {
-                return;
+                output = (output & ~64) | (_timerA.Output(_cra) ? 64 : 0);
+                direction |= 64;
             }
 
-            _cntRose = true;
-            if ((_cra & 64) == 0)
+            if ((_crb & PortBOutputOn) != 0)
             {
-                ShiftIn();
+                output = (output & ~128) | (_timerB.Output(_crb) ? 128 : 0);
+                direction |= 128;
             }
+
+            return (byte)((output & direction) | ~direction);
         }
     }
+
+    /// <summary>
+    ///  Gets or sets what other devices do to the CNT pin: false where one pulls it low.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The pin is low when either another device or the CIA pulls it, so its level is this and
+    ///   <see cref="CntOutput"/> together. A rising level counts for a timer counting CNT and, in input mode, shifts
+    ///   <see cref="SerialDataInput"/> into the shift register.
+    ///  </para>
+    /// </remarks>
+    public bool Cnt
+    {
+        get => _cnt;
+        set
+        {
+            bool before = CntLevel;
+            _cnt = value;
+            CntChanged(before);
+        }
+    }
+
+    /// <summary>
+    ///  Gets what the CIA drives on the CNT pin: the shift register's clock while it shifts out, else high.
+    /// </summary>
+    public bool CntOutput => _cntOutput;
 
     /// <summary>
     ///  Gets or sets the SP pin as an input, which a rising CNT shifts in while the shift register is in input mode.
@@ -167,6 +201,8 @@ public sealed class Cia6526
     ///  Gets the SP pin as an output: the shift register's top bit while it shifts out, else high.
     /// </summary>
     public bool SerialDataOutput => !_shifting || (_shifter & 128) != 0;
+
+    private bool CntLevel => _cnt && _cntOutput;
 
     /// <summary>
     ///  Gets or sets the FLAG pin. A falling edge sets the FLAG interrupt.
@@ -213,6 +249,7 @@ public sealed class Cia6526
             case 13:
                 _icrFlags = 0;
                 _irq = _irqArming = false;
+                _icrRead = true;
                 break;
         }
 
@@ -303,9 +340,11 @@ public sealed class Cia6526
             case 14:
                 if (((_cra ^ value) & 64) != 0)
                 {
+                    bool before = CntLevel;
                     _shifting = _sdrWritten = false;
                     _shiftBits = 0;
                     _cntOutput = true;
+                    CntChanged(before);
                 }
 
                 _cra = WriteControl(_timerA, _cra, value);
@@ -317,8 +356,8 @@ public sealed class Cia6526
     }
 
     /// <summary>
-    ///  Completes one φ2 cycle: counts the timers, shifts the shift register on timer A's underflows, and raises the
-    ///  IRQ pin's interrupts.
+    ///  Completes one φ2 cycle: counts the timers, shifts the shift register on timer A's underflows, sets the
+    ///  interrupts' flags, and pulls the IRQ pin low when an enabled flag is set.
     /// </summary>
     public void Tick()
     {
@@ -330,7 +369,7 @@ public sealed class Cia6526
             0 => true,
             1 => cntRose,
             2 => underflowA,
-            _ => underflowA && _cnt
+            _ => underflowA && CntLevel
         };
 
         bool underflowB = _timerB.Tick(ref _crb, countB);
@@ -343,10 +382,12 @@ public sealed class Cia6526
             }
         }
 
-        if (underflowB)
+        if (underflowB && !(_icrRead && Revision == Cia6526Revision.Mos6526))
         {
             _icrFlags |= TimerBFlag;
         }
+
+        _icrRead = false;
 
         if ((_icrFlags & _icrMask) == 0)
         {
@@ -388,7 +429,7 @@ public sealed class Cia6526
     public void Reset()
     {
         _pra = _prb = _ddra = _ddrb = _cra = _crb = _icrFlags = _icrMask = 0;
-        _irq = _irqArming = false;
+        _irq = _irqArming = _icrRead = _cntRose = false;
         _timerA.Reset();
         _timerB.Reset();
         _todTenths = _todSeconds = _todMinutes = 0;
@@ -428,25 +469,18 @@ public sealed class Cia6526
 
     private static byte IncrementBcd(byte value) => (value & 15) == 9 ? (byte)((value & 0xF0) + 16) : (byte)(value + 1);
 
-    private byte MixPortB(byte input, bool drivenOnly = false)
+    private void CntChanged(bool before)
     {
-        int output = _prb;
-        int direction = _ddrb;
-        if ((_cra & PortBOutputOn) != 0)
+        if (before || !CntLevel)
         {
-            output = (output & ~64) | (_timerA.Output(_cra) ? 64 : 0);
-            direction |= 64;
+            return;
         }
 
-        if ((_crb & PortBOutputOn) != 0)
+        _cntRose = true;
+        if ((_cra & 64) == 0)
         {
-            output = (output & ~128) | (_timerB.Output(_crb) ? 128 : 0);
-            direction |= 128;
+            ShiftIn();
         }
-
-        return drivenOnly
-            ? (byte)((output & direction) | ~direction)
-            : (byte)((output & direction) | (input & ~direction));
     }
 
     private void WriteTod(int index, byte value)
@@ -572,7 +606,9 @@ public sealed class Cia6526
             return;
         }
 
+        bool before = CntLevel;
         _cntOutput = !_cntOutput;
+        CntChanged(before);
         if (!_cntOutput)
         {
             return;

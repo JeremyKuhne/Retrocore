@@ -10,9 +10,10 @@ namespace Retrocore.Machines.Chips;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A start or stop takes effect two cycles after the write, through <c>_started</c> and <c>_counting</c>. A load
-///   requested in one cycle reaches the counter in the next, which does not count. An underflow reloads the counter
-///   from the latch and holds it for the following cycle.
+///   A start or stop takes effect two cycles after the write, counting the write's own cycle as the first, through
+///   <c>_started</c> and <c>_counting</c>. A load requested in one cycle reaches the counter in the next, which does
+///   not count. A count while the counter is 0 is the underflow, which reloads it from the latch instead of counting,
+///   so the counter shows 0 for a cycle and a latch of N underflows every N + 1 counts.
 ///  </para>
 /// </remarks>
 internal sealed class Cia6526Timer
@@ -31,7 +32,6 @@ internal sealed class Cia6526Timer
     private bool _started;
     private bool _counting;
     private bool _loading;
-    private bool _holding;
     private bool _pulse;
 
     /// <summary>
@@ -55,7 +55,7 @@ internal sealed class Cia6526Timer
     public bool Toggle { get; set; }
 
     /// <summary>
-    ///  The timer's output on PB6 or PB7: the toggle, or a pulse high for the cycle after an underflow.
+    ///  The timer's output on PB6 or PB7: the toggle, or a pulse high for the underflow's cycle.
     /// </summary>
     /// <param name="control">The timer's control register.</param>
     /// <returns>The output's level.</returns>
@@ -72,10 +72,10 @@ internal sealed class Cia6526Timer
     /// <returns>Whether the counter underflowed.</returns>
     public bool Tick(ref byte control, bool source)
     {
-        bool count = _counting && source && !_holding;
+        bool count = _counting && source;
         _counting = _started;
         _started = (control & Start) != 0;
-        _holding = _pulse = false;
+        _pulse = false;
         if (_loading)
         {
             Counter = Latch;
@@ -89,13 +89,19 @@ internal sealed class Cia6526Timer
             LoadRequested = false;
         }
 
-        if (!count || (Counter != 0 && --Counter != 0))
+        if (!count)
         {
             return false;
         }
 
+        if (Counter != 0)
+        {
+            Counter--;
+            return false;
+        }
+
         Counter = Latch;
-        _holding = _pulse = true;
+        _pulse = true;
         Toggle = !Toggle;
         if ((control & OneShot) != 0)
         {
@@ -112,7 +118,7 @@ internal sealed class Cia6526Timer
     public void Reset()
     {
         Latch = Counter = ushort.MaxValue;
-        _started = _counting = _loading = _holding = _pulse = LoadRequested = false;
+        _started = _counting = _loading = _pulse = LoadRequested = false;
         Toggle = false;
     }
 }

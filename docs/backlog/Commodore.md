@@ -520,9 +520,10 @@ Commodore plan"):
 5. **C1e. The tests.** The joysticks, then Lorenz's suite and the chosen VICE VIC-II and CIA programs, each shown
    before it is fetched, and the fixes they find, including the CIA's delays.
 
-**C1a built 2026-11-28.** `Cia6526` and `Cia6526Tests`. The timer delays and the revisions' IRQ difference are
-written from the data sheet and are provisional until C1e's test programs check them; the PC handshake pin is not
-modelled, as the 64 leaves it on the user port.
+**C1a built 2026-11-28.** `Cia6526` and `Cia6526Tests`. The timer delays, the revisions' differences (the 6526's
+later IRQ and its lost timer B flag) and the alarm comparing as it is written are from the data sheet and are
+provisional until C1e's test programs check them. The PC handshake pin is not modelled: the 64 has it only on the
+user port, where a parallel cable for a drive would need it (Later).
 
 #### C2. Tape, cartridges and the 1541
 
@@ -610,7 +611,7 @@ joins it, and state the decision.
 - A closer model of the 6581's filter distortion, and the 8580's.
 - The 1581, the 64C (8580 SID, 251913-01's combined ROM), the SX-64, the VIC-1001, the 128D and 128DCR.
 - The 1700/1750 RAM expansion units, the 1351 mouse, the light pen, printers on the serial bus, and RS-232 on the
-  user port.
+  user port, and the CIA's PC handshake pin for user-port parallel cables.
 - [Disk speed](MediaSpeed.md) support for verified standard operations.
 
 ## Not planned

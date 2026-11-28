@@ -26,12 +26,13 @@ public class Cia6526Tests
     private const byte ControlB = 15;
 
     /// <summary>
-    ///  A continuous timer loaded by its high byte and started in the same cycle first underflows N + 2 cycles later,
-    ///  as the load and the start each wait, and then every N + 1 cycles.
+    ///  A continuous timer loaded by its high byte and started in the same cycle first underflows in the (N + 3)th
+    ///  cycle, as the load and the start each wait and the counter shows 0 for a cycle, and then every N + 1 cycles.
     /// </summary>
     /// <param name="timerB">Whether to test timer B rather than timer A.</param>
     /// <param name="latch">The latch.</param>
     [TestMethod]
+    [DataRow(false, 0)]
     [DataRow(false, 1)]
     [DataRow(false, 2)]
     [DataRow(false, 100)]
@@ -47,7 +48,7 @@ public class Cia6526Tests
         cia.Write(InterruptControl, (byte)(128 | flag));
         cia.Write(timerB ? ControlB : ControlA, 1);
 
-        Advance(cia, latch + 1);
+        Advance(cia, latch + 2);
         cia.Peek(InterruptControl).Should().Be(0);
         cia.InterruptRequested.Should().BeFalse();
         cia.Tick();
@@ -66,8 +67,8 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  The counter shows the load in the cycle after the write and counts from the cycle after that, and an
-    ///  underflow reloads it from the latch and holds it for a cycle, so it never reads zero.
+    ///  The counter shows the load in the cycle after the write and counts from the cycle after that, and shows 0
+    ///  for a cycle before the underflow reloads it.
     /// </summary>
     [TestMethod]
     public void CounterLoadsWaitsAndReloads()
@@ -84,7 +85,7 @@ public class Cia6526Tests
             counts.Add(cia.Peek(TimerALow));
         }
 
-        counts.Should().Equal(255, 3, 2, 1, 3, 3, 2, 1, 3, 3);
+        counts.Should().Equal(255, 3, 2, 1, 0, 3, 2, 1, 0, 3);
         cia.Peek(TimerAHigh).Should().Be(0);
     }
 
@@ -99,6 +100,8 @@ public class Cia6526Tests
         cia.Write(TimerAHigh, 0);
         cia.Write(ControlA, 9);
         Advance(cia, 7);
+        cia.Peek(InterruptControl).Should().Be(0);
+        cia.Tick();
         cia.Peek(InterruptControl).Should().Be(1);
         (cia.Peek(ControlA) & 1).Should().Be(0);
         cia.Read(InterruptControl);
@@ -149,7 +152,8 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  Timer B counts timer A's underflows, and in mode 3 only those while CNT is high.
+    ///  Timer B counts timer A's underflows, so it underflows every (A + 1) × (B + 1) cycles, and in mode 3 counts
+    ///  only those while CNT is high.
     /// </summary>
     [TestMethod]
     public void TimerBCountsTimerAUnderflows()
@@ -162,11 +166,16 @@ public class Cia6526Tests
         cia.Write(ControlA, 1);
         cia.Write(ControlB, 0x41);
 
-        // Timer A underflows at cycles 3, 6 and 9 from the writes, and timer B counts each.
-        Advance(cia, 9);
+        // Timer A underflows in the 5th cycle from the writes and every 3rd after, and timer B at timer A's 4th.
+        Advance(cia, 13);
         (cia.Peek(InterruptControl) & 2).Should().Be(0);
         cia.Tick();
         (cia.Peek(InterruptControl) & 2).Should().Be(2);
+        cia.Read(InterruptControl);
+        Advance(cia, 11);
+        (cia.Peek(InterruptControl) & 2).Should().Be(0);
+        cia.Tick();
+        (cia.Peek(InterruptControl) & 2).Should().Be(2, "every 3 × 4 cycles");
 
         cia.Read(InterruptControl);
         cia.Write(ControlB, 0x61);
@@ -191,7 +200,7 @@ public class Cia6526Tests
             cia.Write(TimerAHigh, 0);
             cia.Write(InterruptControl, 0x81);
             cia.Write(ControlA, 9);
-            Advance(cia, 6);
+            Advance(cia, 7);
             cia.Peek(InterruptControl).Should().Be(revision == Cia6526Revision.Mos8521 ? (byte)0x81 : (byte)1);
             cia.InterruptRequested.Should().Be(revision == Cia6526Revision.Mos8521);
             cia.Tick();
@@ -236,6 +245,8 @@ public class Cia6526Tests
         cia.Write(ControlA, 7);
         (cia.PortB & 64).Should().Be(64);
         Advance(cia, 3);
+        (cia.PortB & 64).Should().Be(64);
+        cia.Tick();
         (cia.PortB & 64).Should().Be(0, "the first underflow inverts it");
         Advance(cia, 2);
         (cia.PortB & 64).Should().Be(64);
@@ -249,7 +260,8 @@ public class Cia6526Tests
         }
 
         pulses.Should().Equal(0, 64, 0, 64, 0, 64);
-        (cia.PortBOutput & 64).Should().Be(64, "PB6 is driven though DDRB makes it an input");
+        cia.Tick();
+        (cia.PortBOutput & 64).Should().Be(0, "PB6 is driven low though DDRB makes it an input");
     }
 
     /// <summary>
@@ -314,7 +326,9 @@ public class Cia6526Tests
         cia.Write(Seconds, 0);
         cia.Write(Tenths, 2);
         cia.Write(ControlB, 0);
-        cia.Read(InterruptControl);
+
+        // The alarm compares as its registers are written, so the hours' write matched the reset clock's 1:00:00.0.
+        cia.Read(InterruptControl).Should().Be(4);
         ReadTime(cia).Should().Equal((byte[])[0x01, 0, 0, 0], "the alarm's writes leave the clock as reset");
         TodTicks(cia, 11);
         (cia.Peek(InterruptControl) & 4).Should().Be(0);
@@ -336,17 +350,17 @@ public class Cia6526Tests
         cia.Write(SerialData, 0xA5);
         int bits = 0;
         int sent = 0;
-        bool cnt = cia.Cnt;
-        for (int cycle = 0; cycle < 32; cycle++)
+        bool cnt = cia.CntOutput;
+        for (int cycle = 0; cycle < 33; cycle++)
         {
             cia.Tick();
-            if (cnt && !cia.Cnt)
+            if (cnt && !cia.CntOutput)
             {
                 sent = (sent << 1) | (cia.SerialDataOutput ? 1 : 0);
                 bits++;
             }
 
-            cnt = cia.Cnt;
+            cnt = cia.CntOutput;
             (cia.Peek(InterruptControl) & 8).Should().Be(0);
         }
 
@@ -354,7 +368,7 @@ public class Cia6526Tests
         (cia.Peek(InterruptControl) & 8).Should().Be(8);
         bits.Should().Be(8);
         sent.Should().Be(0xA5);
-        cia.Cnt.Should().BeTrue();
+        cia.CntOutput.Should().BeTrue();
         cia.SerialDataOutput.Should().BeTrue();
     }
 
@@ -377,20 +391,205 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  The ports mix their output registers and inputs by the data direction registers.
+    ///  A port drives its output register's bits where its data direction register says and pulls the rest high,
+    ///  and a read returns the pins, which another device can pull low, output pins included, as a joystick does
+    ///  CIA 1's port A.
     /// </summary>
     [TestMethod]
-    public void PortsFollowTheirDataDirection()
+    public void PortsReadThePins()
     {
         Cia6526 cia = new();
-        cia.PortAInput = 0x0F;
         cia.Write(0, 0xA0);
         cia.Write(2, 0xF0);
         cia.PortA.Should().Be(0xAF);
         cia.PortAOutput.Should().Be(0xAF);
-        cia.PortAInput = 0;
-        cia.Read(0).Should().Be(0xA0);
-        cia.PortAOutput.Should().Be(0xAF, "input pins are pulled high");
+        cia.PortAInput = 0x7E;
+        cia.Read(0).Should().Be(0x2E);
+        cia.PortAOutput.Should().Be(0xAF, "what the port drives does not change");
+
+        cia.Write(1, 0xFF);
+        cia.Write(3, 0xFF);
+        cia.PortBInput = 0xFB;
+        cia.Read(1).Should().Be(0xFB);
+        cia.Reset();
+        cia.PortBInput.Should().Be(0xFB, "a reset leaves what other devices do");
+        cia.Read(1).Should().Be(0xFB);
+    }
+
+    /// <summary>
+    ///  Timer A counting CNT counts its rising edges, after the same start delay.
+    /// </summary>
+    [TestMethod]
+    public void TimerACountsCntEdges()
+    {
+        Cia6526 cia = new();
+        cia.Write(TimerALow, 2);
+        cia.Write(TimerAHigh, 0);
+        cia.Write(ControlA, 0x21);
+        Advance(cia, 20);
+        cia.Peek(TimerALow).Should().Be(2, "nothing clocks CNT");
+        for (int edge = 0; edge < 2; edge++)
+        {
+            cia.Cnt = false;
+            cia.Tick();
+            cia.Cnt = true;
+            cia.Tick();
+            (cia.Peek(InterruptControl) & 1).Should().Be(0);
+        }
+
+        cia.Peek(TimerALow).Should().Be(0);
+        cia.Cnt = false;
+        cia.Cnt = true;
+        cia.Tick();
+        cia.Peek(InterruptControl).Should().Be(1, "the count after 0 is the underflow");
+        cia.Peek(TimerALow).Should().Be(2);
+    }
+
+    /// <summary>
+    ///  The original 6526 loses timer B's flag when the interrupt control register is read in the cycle timer B
+    ///  underflows; the 8521 keeps it.
+    /// </summary>
+    /// <param name="revision">The chip.</param>
+    [TestMethod]
+    [DataRow(Cia6526Revision.Mos6526)]
+    [DataRow(Cia6526Revision.Mos8521)]
+    public void ReadingAsTimerBUnderflowsLosesItsFlagOnTheOriginalChip(Cia6526Revision revision)
+    {
+        Cia6526 cia = new(revision);
+        cia.Write(TimerBLow, 4);
+        cia.Write(TimerBHigh, 0);
+        cia.Write(InterruptControl, 0x82);
+        cia.Write(ControlB, 9);
+        Advance(cia, 6);
+        cia.Read(InterruptControl).Should().Be(0);
+        cia.Tick();
+        (cia.Peek(InterruptControl) & 2).Should().Be(revision == Cia6526Revision.Mos6526 ? 0 : 2);
+        Advance(cia, 2);
+        cia.InterruptRequested.Should().Be(revision == Cia6526Revision.Mos8521);
+    }
+
+    /// <summary>
+    ///  Clearing an interrupt's mask bit after it pulled the IRQ pin low leaves the pin low until the register is
+    ///  read, and a write without bit 7 only clears mask bits.
+    /// </summary>
+    [TestMethod]
+    public void MaskClearLeavesTheIrqUntilRead()
+    {
+        Cia6526 cia = new(Cia6526Revision.Mos8521);
+        cia.Write(InterruptControl, 0x9F);
+        cia.Flag = false;
+        cia.Tick();
+        cia.InterruptRequested.Should().BeTrue();
+        cia.Write(InterruptControl, 0x7F);
+        Advance(cia, 3);
+        cia.InterruptRequested.Should().BeTrue();
+        cia.Read(InterruptControl).Should().Be(0x90);
+        cia.InterruptRequested.Should().BeFalse();
+        cia.Flag = true;
+        cia.Flag = false;
+        Advance(cia, 3);
+        cia.InterruptRequested.Should().BeFalse("every mask bit is clear");
+    }
+
+    /// <summary>
+    ///  Writing the alarm neither stops nor starts the clock, and an alarm of twelve o'clock keeps AM or PM as
+    ///  written.
+    /// </summary>
+    [TestMethod]
+    public void AlarmWritesLeaveTheClock()
+    {
+        Cia6526 cia = new();
+        cia.Write(ControlB, 128);
+        cia.Write(Hours, 0x12);
+        TodTicks(cia, 6);
+        cia.Peek(Tenths).Should().Be(1, "the clock still runs");
+        cia.Write(Tenths, 0);
+        cia.Write(ControlB, 0);
+        cia.Peek(Hours).Should().Be(1);
+        cia.Read(InterruptControl);
+        cia.Write(Hours, 0x12);
+        cia.Write(Tenths, 0);
+        cia.Peek(Hours).Should().Be(0x92);
+        cia.Peek(InterruptControl).Should().Be(0, "the alarm is 12:00:00.0 AM and the clock 12:00:00.0 PM");
+    }
+
+    /// <summary>
+    ///  PB7 carries timer B's toggle, which a start sets high and each underflow inverts.
+    /// </summary>
+    [TestMethod]
+    public void TimerBOutputsOnPb7()
+    {
+        Cia6526 cia = new();
+        cia.Write(TimerBLow, 1);
+        cia.Write(TimerBHigh, 0);
+        cia.Write(ControlB, 7);
+        (cia.PortBOutput & 128).Should().Be(128);
+        Advance(cia, 4);
+        (cia.PortBOutput & 128).Should().Be(0);
+        (cia.PortB & 128).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A byte written while one shifts out follows it without a gap, and each sets the flag.
+    /// </summary>
+    [TestMethod]
+    public void ShiftRegisterSendsBytesBackToBack()
+    {
+        Cia6526 cia = new();
+        cia.Write(TimerALow, 0);
+        cia.Write(TimerAHigh, 0);
+        cia.Write(ControlA, 0x41);
+        cia.Write(SerialData, 0x81);
+        Advance(cia, 4);
+        cia.Write(SerialData, 0x7E);
+        int sent = 0;
+        int bits = 0;
+        int flags = 0;
+        bool cnt = cia.CntOutput;
+        for (int cycle = 0; cycle < 40 && flags < 2; cycle++)
+        {
+            cia.Tick();
+            if (cnt && !cia.CntOutput)
+            {
+                sent = (sent << 1) | (cia.SerialDataOutput ? 1 : 0);
+                bits++;
+            }
+
+            cnt = cia.CntOutput;
+            if ((cia.Read(InterruptControl) & 8) != 0)
+            {
+                flags++;
+            }
+        }
+
+        flags.Should().Be(2);
+        bits.Should().Be(15, "the first byte's first bit went out before the loop");
+        sent.Should().Be(0x017E);
+        cia.CntOutput.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  The CNT pin is low when either side pulls it, and a rise the CIA makes counts for a timer counting CNT.
+    /// </summary>
+    [TestMethod]
+    public void CntJoinsBothSides()
+    {
+        Cia6526 cia = new();
+        cia.Cnt = false;
+        cia.Cnt.Should().BeFalse();
+        cia.CntOutput.Should().BeTrue();
+        cia.Cnt = true;
+
+        // Timer B counts CNT while timer A clocks the shift register out.
+        cia.Write(TimerALow, 1);
+        cia.Write(TimerAHigh, 0);
+        cia.Write(TimerBLow, 100);
+        cia.Write(TimerBHigh, 0);
+        cia.Write(ControlB, 0x21);
+        cia.Write(ControlA, 0x41);
+        cia.Write(SerialData, 0);
+        Advance(cia, 40);
+        cia.Peek(TimerBLow).Should().Be(92, "eight rises of the CIA's own CNT");
     }
 
     private static void SetTime(Cia6526 cia, byte hours, byte minutes, byte seconds, byte tenths)

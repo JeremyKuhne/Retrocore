@@ -1,4 +1,4 @@
-# Trains equal-cycle math, graphics, and active-stereo workloads before replacing the shipping profile.
+# Trains equal-cycle math, graphics, active-stereo, and active Disk II workloads.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$OutputDirectory,
@@ -13,7 +13,7 @@ if (Test-Path -LiteralPath $OutputDirectory) { throw 'Use a new corpus directory
 $null = New-Item -ItemType Directory -Path $OutputDirectory
 $output = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $profiles = [Collections.Generic.List[string]]::new()
-foreach ($workload in @('math', 'Graphics', 'Mockingboard')) {
+foreach ($workload in @('math', 'Graphics', 'Mockingboard', 'ActiveDisk')) {
     $trainingProfile = Join-Path $output "$workload.mibc"
     $arguments = @{
         OutputDirectory = Join-Path $output $workload
@@ -40,7 +40,7 @@ foreach ($trainingProfile in $profiles) { $mergeArguments += @('--input', $train
 if ($LASTEXITCODE -ne 0) { throw 'Merging the training corpus failed.' }
 & $PgoTool dump --input $merged --output (Join-Path $output 'merged.json')
 if ($LASTEXITCODE -ne 0) { throw 'Validating the merged profile failed.' }
-$destination = [IO.Path]::GetFullPath($OutputProfile)
+$destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputProfile)
 $null = New-Item -ItemType Directory -Path (Split-Path $destination) -Force
 Copy-Item -LiteralPath $merged -Destination $destination -Force
 [ordered]@{

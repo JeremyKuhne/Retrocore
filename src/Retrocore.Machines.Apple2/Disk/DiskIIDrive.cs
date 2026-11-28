@@ -11,6 +11,9 @@ namespace Retrocore.Machines.Apple2;
 /// </summary>
 internal sealed class DiskIIDrive
 {
+    private const ulong HalfClock = 1_000_000_000;
+    private const ulong ReadBitTime = 125UL * 2_041_000;
+
     private ulong _fraction;
     private uint _random = 0x6502D15C;
     private int _headWindow;
@@ -92,9 +95,23 @@ internal sealed class DiskIIDrive
         // Reading, a cell is the media's bit time, 4 µs or 8.16 sequencer clocks. Writing, the controller shifts a bit
         // out every 8 clocks, so a cell is made exactly 8: at 8.16 two bits would now and then fall in one cell and
         // be lost, where a real drive records them a little closer together.
-        ulong interval = (ulong)(Media?.OptimalBitTiming ?? 32) * (writing ? 250_000_000UL : 125UL * 2_041_000);
-        _fraction += 1_000_000_000;
+        ulong interval = (ulong)(Media?.OptimalBitTiming ?? 32) * (writing ? 250_000_000UL : ReadBitTime);
+        _fraction += HalfClock;
         return _fraction >= interval && AdvanceBits(writing, interval);
+    }
+
+    /// <summary>
+    ///  Advances two read half-clocks only if neither reaches a bit-cell boundary.
+    /// </summary>
+    /// <returns>Whether both clocks were advanced; otherwise no state changes.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool TryAdvanceReadPairWithoutBitCell()
+    {
+        ulong fraction = _fraction + (2 * HalfClock);
+        ulong interval = (ulong)(Media?.OptimalBitTiming ?? 32) * ReadBitTime;
+        if (fraction >= interval) { return false; }
+        _fraction = fraction;
+        return true;
     }
 
     private bool AdvanceBits(bool writing, ulong interval)

@@ -143,6 +143,7 @@ internal sealed class Ay38910
     /// <summary>
     ///  Advances one PSG input clock.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void Tick()
     {
         if (++_divider != 8)
@@ -151,6 +152,13 @@ internal sealed class Ay38910
         }
 
         _divider = 0;
+        TickGenerators();
+    }
+
+    // Keep the seven divider-only clocks small enough to inline into the card tick.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void TickGenerators()
+    {
         for (int channel = 0; channel < 3; channel++)
         {
             int period = _registers[channel * 2] | (_registers[(channel * 2) + 1] << 8);

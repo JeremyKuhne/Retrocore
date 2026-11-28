@@ -73,6 +73,61 @@ public sealed class DiskIISourceTests
     }
 
     /// <summary>
+    ///  Verifies paired clocks against individual clocks on the real sequencers, across pulses and latch modes.
+    /// </summary>
+    /// <param name="sectors">The sectors per track selected by the firmware.</param>
+    [TestMethod]
+    [DataRow(13)]
+    [DataRow(16)]
+    public void PairedReadClocksMatchIndividualClocks(int sectors)
+    {
+        DiskIIFirmware firmware = SdkModules.BuildDiskII(sectors, s_inputs);
+        DiskIIController paired = new();
+        DiskIIController single = new();
+        paired.SetFirmware(firmware);
+        single.SetFirmware(firmware);
+        WozDisk disk = Mount(paired);
+        WozDisk referenceDisk = Mount(single);
+        for (int cycle = 0; cycle < 12_000; cycle++)
+        {
+            if (cycle % 301 == 0)
+            {
+                byte offset = ((cycle / 301) % 4) switch
+                {
+                    0 => 12,
+                    1 => 13,
+                    2 => 15,
+                    _ => 14
+                };
+
+                byte value = (byte)cycle;
+                paired.Write(offset, value);
+                single.Write(offset, value);
+            }
+
+            if (cycle == 3_000) { disk.IsWriteProtected = referenceDisk.IsWriteProtected = true; }
+            if (cycle == 7_000) { disk.IsWriteProtected = referenceDisk.IsWriteProtected = false; }
+
+            paired.Tick();
+            single.HalfTick();
+            single.HalfTick();
+            Assert.AreEqual(single.DataLatch, paired.DataLatch, $"cycle {cycle}");
+            Assert.AreEqual(single.State(drive: 1), paired.State(drive: 1), $"cycle {cycle}");
+        }
+
+        disk.Export().Should().Equal(referenceDisk.Export());
+
+        static WozDisk Mount(DiskIIController controller)
+        {
+            WozDisk media = WozDisk.CreateBlank();
+            media.SetTrack(quarterTrack: 0, [0xAA, 0, 0, 0xA5, 0xFF, 0xC0], bitCount: 45);
+            controller.Mount(drive: 1, media);
+            controller.Read(offset: 9, floatingBus: 0);
+            return media;
+        }
+    }
+
+    /// <summary>
     ///  A IIe built entirely from the SDK, with its 16-sector Disk II, boots a disk: the boot scan finds slot six,
     ///  the boot ROM seeks to track 0 and reads sector 0 into $0800, and runs it with X = $60.
     /// </summary>

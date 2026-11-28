@@ -37,8 +37,33 @@ public class DiskControllerTests
         controller.DataLatch.Should().Be(0xA5);
         controller.Read(offset: 14, floatingBus: 0);
         controller.Read(offset: 12, floatingBus: 0);
+        controller.Read(offset: 9, floatingBus: 0);
         controller.Tick();
         controller.DataLatch.Should().Be((byte)expected);
+    }
+
+    /// <summary>
+    ///  The second spinning half clock uses both the state and latch produced by the first.
+    /// </summary>
+    [TestMethod]
+    public void ReadPairFeedsBackTheFirstClocksStateAndLatch()
+    {
+        byte[] prom = new byte[256];
+        for (int address = 0; address < prom.Length; address++)
+        {
+            prom[address] = (address & 12) == 12 ? (byte)11 : ((address & 0x82) == 0x82 ? (byte)9 : (byte)0x8D);
+        }
+
+        DiskIIController controller = new();
+        controller.SetFirmware(new(new byte[256], prom));
+        controller.Write(offset: 13, value: 0x40);
+        controller.Write(offset: 15, value: 0x40);
+        controller.Tick();
+        controller.Read(offset: 14, floatingBus: 0);
+        controller.Read(offset: 12, floatingBus: 0);
+        controller.Read(offset: 9, floatingBus: 0);
+        controller.Tick();
+        controller.DataLatch.Should().Be(0x02, "$40 shifts to $81, then state 8 and high QA select a shift without carry");
     }
 
     /// <summary>
@@ -69,12 +94,19 @@ public class DiskControllerTests
     public void MotorOffUsesExactlyOneSecondOfMachineClocks()
     {
         DiskIIController controller = Controller(operation: 8);
+        WozDisk disk = WozDisk.CreateBlank();
+        disk.SetTrack(quarterTrack: 0, new byte[17], bitCount: 131);
+        controller.Mount(drive: 1, disk);
         controller.Read(offset: 9, floatingBus: 0);
         controller.Read(offset: 8, floatingBus: 0);
         for (int cycle = 0; cycle < 1_020_499; cycle++) { controller.Tick(); }
         controller.State(drive: 1).Motor.Should().BeTrue();
+        controller.State(drive: 1).BitPosition.Should().Be(249_999 % 131);
         controller.Tick();
         controller.State(drive: 1).Motor.Should().BeFalse();
+        controller.State(drive: 1).BitPosition.Should().Be(250_000 % 131, "the last half clock completes the final bit cell");
+        controller.Tick();
+        controller.State(drive: 1).BitPosition.Should().Be(250_000 % 131, "rotation stops at the motor-off boundary");
         controller.Read(offset: 9, floatingBus: 0);
         controller.Read(offset: 11, floatingBus: 0);
         controller.State(drive: 1).Motor.Should().BeFalse();
@@ -222,14 +254,18 @@ public class DiskControllerTests
     }
 
     /// <summary>
-    ///  Checks a stopped controller keeps sampling externally changed write protection after its latch settles.
+    ///  Checks the controller keeps sampling externally changed write protection after its latch settles.
     /// </summary>
+    /// <param name="spinning">Whether the motor is running.</param>
     [TestMethod]
-    public void IdleSequencerObservesUnlatchedWriteProtection()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void SequencerObservesUnlatchedWriteProtection(bool spinning)
     {
         DiskIIController controller = Controller(operation: 10);
         WozDisk disk = WozDisk.CreateBlank();
         controller.Mount(drive: 1, disk);
+        if (spinning) { controller.Read(offset: 9, floatingBus: 0); }
         for (int clock = 0; clock < 16; clock++) { controller.Tick(); }
         controller.DataLatch.Should().Be(0);
         disk.IsWriteProtected = true;

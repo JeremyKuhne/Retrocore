@@ -72,7 +72,7 @@ try {
     $instrumentation = [regex]::Matches(($statistics -join "`n"), '# Methods with \d+-bit (?:edge|block) counts: (\d+)')
     $count = ($instrumentation | ForEach-Object { [int]$_.Groups[1].Value } | Measure-Object -Sum).Sum
     if ($count -le 0) { throw 'The profile contains no instrumented method counts.' }
-    $destination = [IO.Path]::GetFullPath($OutputProfile)
+    $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputProfile)
     $null = New-Item -ItemType Directory -Path (Split-Path $destination) -Force
     Copy-Item -LiteralPath $trainingProfile -Destination $destination -Force
     $assemblies = @{}

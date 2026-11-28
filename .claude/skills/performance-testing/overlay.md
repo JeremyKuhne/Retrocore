@@ -159,13 +159,16 @@ On Windows x64, from the repository root, build the converter if it is not alrea
 
 ```powershell
 .\tools\Build-PgoTool.ps1
-.\tools\Update-DesktopPgoCorpus.ps1 -PgoTool .\artifacts\pgo-tool\bin\dotnet-pgo.exe -OutputDirectory .\artifacts\pgo-training-new
+.\tools\Update-DesktopPgoCorpus.ps1 -PgoTool .\artifacts\pgo-tool\bin\dotnet-pgo.exe `
+    -OutputDirectory .\artifacts\pgo-training-new `
+    -OutputProfile .\artifacts\pgo-training-new\candidate\Apple2-win-x64-net11.mibc
 ```
 
-Use a new output directory. The scripts use pinned official runtime sources, train JIT builds on equal-cycle
-math/string, graphics, and active stereo Mockingboard workloads, and merge their profiles. Keep this corpus
-representative rather than tuning it to one favorable benchmark. Do not hand-edit the binary or provenance;
-retain both generated files together in `src/Retrocore.Desktop/Profiles`.
+Train to a new output directory and **stage the profile outside the shipping path**. The scripts use pinned
+official runtime sources, train JIT builds on equal-cycle math/string, graphics, active stereo Mockingboard, and
+motor-on Disk II workloads, and merge their profiles. Keep this corpus representative rather than tuning it to
+one favorable benchmark. Promote the generated binary and provenance together into `src/Retrocore.Desktop/Profiles`
+only after the product checks pass. Do not hand-edit either file.
 
 The instrumented trace needs `Microsoft-Windows-DotNETRuntime:0x1E000080018:5`: level 4 was insufficient
 for JIT-start events in the validated .NET 11 workflow. A CPU-sampling trace alone is not instrumented PGO.
@@ -175,6 +178,8 @@ The generator must find nonzero edge/block counts before replacing the profile.
 
 1. Retain the previous profile/build and compare old/new profiles against the same changed source and settings.
    `-p:RetrocorePgoProfile=` explicitly disables application PGO for an additional control.
+   If a refresh exposes a regression, also train the unchanged baseline with the same corpus. Comparing all four
+   source/profile combinations distinguishes a source change, a refresh alone, and an interaction between them.
 2. Verify the actual native compiler arguments include the intended `--mibc`, speed preference, and ISA.
    Do not accidentally apply the Windows profile or x64 baseline to ARM64/other-OS publishes.
 3. Use uninstrumented, interleaved Release application runs for performance acceptance. Separate JIT, R2R,

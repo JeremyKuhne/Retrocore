@@ -507,6 +507,75 @@ instrumented profiles, negative controls and machine-readable final measurements
 sources only when explicitly requested; ordinary builds use the final source tree. No shipping build
 settings or training workloads were changed. No commits or pull requests were created in this round.
 
+### Active devices at Max speed, 2026-11-28
+
+Visible Windows x64 Desktop Native AOT, Release .NET 11.0.100, Intel Core Ultra 7 270K Plus,
+affinity `0x50`, Fast Drives off, base `473544ce`. The disk workload keeps the motor running and
+polls the Disk II latch; the two controls are active stereo Mockingboard and AppleSoft math/string.
+The retention gate was at least 5% on the target without a greater than 3% control regression.
+
+| Candidate | Outcome |
+| --- | --- |
+| Cache the AY periods on register writes | Rejected: the two Mockingboard pairs were 26.856 → 26.664 and 26.920 → 25.683 MHz. |
+| Separate spinning Disk II from stopped-state bookkeeping | Rejected: 25.810 → 26.579 MHz (3.0%) in three pairs. |
+| Precompute the two Disk II read half-clocks when neither reaches a bit-cell boundary | Real disk win, not retained: the initial layout slowed the math control. Keeping the stopped path small fixed math, but the Mockingboard regression persisted even with freshly trained application PGO. |
+
+Final medians across three interleaved runs per build:
+
+| Workload | Main with bundled PGO | Paired Disk II with bundled PGO | Same change with fresh PGO |
+| --- | ---: | ---: | ---: |
+| Disk II motor on / latch reads | 26.641 MHz | 31.706 MHz | 32.085 MHz (+20.4% vs main) |
+| Active stereo Mockingboard | 26.983 MHz | 25.499 MHz | 25.948 MHz (−3.8%) |
+| Math/string | 54.932 MHz | 56.077 MHz | 56.567 MHz (+3.0%) |
+
+The paired path was limited to read clocks with neither an incoming pulse nor a cell due. Commands that
+sample live write protection or the input latch and all write clocks still ran the original sequencer.
+Native ETW captured the workloads but did not resolve AOT method names on this host. The separately
+profiled JIT run pointed to disk sequencing on the disk workload and the audio mixer and AY tick when
+Mockingboard was active. Investigate the mixer next, preserving exact stereo PCM and its sample phase;
+don't treat the disk-only gain as an overall emulator gain. Production code and the bundled profile
+were left unchanged in this round.
+
+A follow-up booted the same ten-line stereo program into ROM BASIC via slot 7, with no Disk II firmware,
+and repeated the DOS control using the same three saved AOT binaries. The diskless median was
+26.868 MHz on main, 26.927 MHz with the change and bundled PGO, and 25.694 MHz with refreshed PGO;
+the DOS control was 26.779, 26.364, and 25.865 MHz respectively. The refreshed build slows down
+without Disk II installed, ruling out the stopped sequencer as a necessary cause of that slowdown.
+The same-profile difference was smaller in this follow-up than in earlier runs, and the evidence
+does not identify the responsible native code site.
+
+#### Retained active-device optimization and PGO follow-up
+
+A four-way crossover on `473544ce` separated the code interaction from a refresh alone. Diskless stereo ran
+at 26.894 MHz on the bundled main build and 26.639 MHz on main with fresh PGO from the same three workloads.
+The disk patch alone ran at 26.923 MHz with bundled PGO, but 25.873 MHz with its own freshly trained profile.
+A refresh alone therefore does not account for the regression. Native ETW decoded with local matching PDBs
+showed cost moving among hot methods, not a steady-state call into a spinning or stopped sequencer.
+
+The retained source keeps the Disk II read-pair fast path and also inlines the AY's small input-clock divider.
+Only every eighth clock calls the unchanged tone, noise, and envelope code. Reset, IRQ timing, register writes,
+and PCM production are unchanged. The Disk II path advances two clocks together only when no pulse is pending,
+neither clock can reach a bit cell, and the PROM reads no live input. The original half-clock path still handles
+all other cases. Both 13- and 16-sector SDK sequencers produce identical latches, rotation and written media
+against individual clocks; stereo PCM is bit-identical against the old build at three rates.
+
+The three-workload refresh still missed the math control (−3.15%). Adding a fourth equal-cycle workload with
+genuine sustained Disk II activity to the existing math/graphics/stereo corpus passed the product gate.
+The shipping profile and provenance were refreshed together. Medians from three interleaved pairs in visible
+Windows x64 Native AOT Desktop at Max, Fast Drives off, affinity `0x50`:
+
+| Workload | Main | Retained build | Change |
+| --- | ---: | ---: | ---: |
+| Disk II motor on / latch reads | 26.609 MHz | 31.093 MHz | **+16.85%** |
+| Active stereo Mockingboard | 26.902 MHz | 26.547 MHz | −1.32% |
+| Stereo with no Disk II firmware | 27.035 MHz | 26.633 MHz | −1.49% |
+| Math/string | 55.018 MHz | 55.959 MHz | +1.71% |
+| Graphics | 51.452 MHz | 52.256 MHz | +1.56% |
+
+The controls are within the 3% limit; the result is a disk workload gain, not an overall speedup claim.
+Future profile refreshes should be staged first and evaluated independently from the source patch, with
+sustained active-device controls rather than idle BASIC alone.
+
 ### Candidates
 
 | Candidate | Exact? | Estimate | Cost |

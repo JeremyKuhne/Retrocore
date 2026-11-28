@@ -40,7 +40,7 @@ foreach ($trainingProfile in $profiles) { $mergeArguments += @('--input', $train
 if ($LASTEXITCODE -ne 0) { throw 'Merging the training corpus failed.' }
 & $PgoTool dump --input $merged --output (Join-Path $output 'merged.json')
 if ($LASTEXITCODE -ne 0) { throw 'Validating the merged profile failed.' }
-$destination = [IO.Path]::GetFullPath($OutputProfile)
+$destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputProfile)
 $null = New-Item -ItemType Directory -Path (Split-Path $destination) -Force
 Copy-Item -LiteralPath $merged -Destination $destination -Force
 [ordered]@{

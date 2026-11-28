@@ -1,0 +1,387 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Commodore BASIC",
+  "scopeName": "source.retrocore-cbmbasic",
+  "patterns": [
+    {
+      "include": "#pragma"
+    },
+    {
+      "match": "^\\s*(?:@[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*:)\\s*$",
+      "name": "entity.name.label.retrocore-cbmbasic"
+    },
+    {
+      "match": "^\\s*(\\d+)",
+      "captures": {
+        "1": {
+          "name": "entity.name.label.line-number.retrocore-cbmbasic"
+        }
+      }
+    },
+    {
+      "include": "#statements"
+    }
+  ],
+  "repository": {
+    "pragma": {
+      "match": "^\\s*(?:REM|')\\s*retrocore\\s+\\S+.*$",
+      "name": "comment.line.pragma.retrocore-cbmbasic"
+    },
+    "statements": {
+      "patterns": [
+        {
+          "include": "#remark"
+        },
+        {
+          "include": "#data"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        },
+        {
+          "match": "@[A-Za-z_][A-Za-z0-9_]*",
+          "name": "entity.name.label.retrocore-cbmbasic"
+        },
+        {
+          "match": "(?i:(END)|(FOR)|(NEXT)|(INPUT#)|(INPUT)|(DIM)|(READ)|(LET)|(G\\s*O\\s*T\\s*O)|(RUN)|(IF)|(RESTORE)|(GOSUB)|(RETURN)|(STOP)|(ON)|(WAIT)|(LOAD)|(SAVE)|(VERIFY)|(DEF)|(POKE)|(PRINT#)|(PRINT)|(CONT)|(LIST)|(CLR)|(CMD)|(SYS)|(OPEN)|(CLOSE)|(GET)|(NEW)|(TAB\\()|(TO)|(FN)|(SPC\\()|(THEN)|(NOT)|(STEP)|(\\+)|(-)|(\\*)|(/)|(\\^)|(AND)|(OR)|(>)|(=)|(<)|(SGN)|(INT)|(ABS)|(USR)|(FRE)|(POS)|(SQR)|(RND)|(LOG)|(EXP)|(COS)|(SIN)|(TAN)|(ATN)|(PEEK)|(LEN)|(STR\\$)|(VAL)|(ASC)|(CHR\\$)|(LEFT\\$)|(RIGHT\\$)|(MID\\$)|(GO)|(CONCAT)|(DOPEN)|(DCLOSE)|(RECORD)|(HEADER)|(COLLECT)|(BACKUP)|(COPY)|(APPEND)|(DSAVE)|(DLOAD)|(CATALOG)|(RENAME)|(SCRATCH)|(DIRECTORY))",
+          "captures": {
+            "1": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "2": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "3": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "4": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "5": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "6": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "7": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "8": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "9": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "10": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "11": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "12": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "13": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "14": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "15": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "16": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "17": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "18": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "19": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "20": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "21": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "22": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "23": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "24": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "25": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "26": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "27": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "28": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "29": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "30": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "31": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "32": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "33": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "34": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "35": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "36": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "37": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "38": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "39": {
+              "name": "keyword.operator.retrocore-cbmbasic"
+            },
+            "40": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "41": {
+              "name": "keyword.operator.retrocore-cbmbasic"
+            },
+            "42": {
+              "name": "keyword.operator.retrocore-cbmbasic"
+            },
+            "43": {
+              "name": "keyword.operator.retrocore-cbmbasic"
+            },
+            "44": {
+              "name": "keyword.operator.retrocore-cbmbasic"
+            },
+            "45": {
+              "name": "keyword.operator.retrocore-cbmbasic"
+            },
+            "46": {
+              "name": "keyword.operator.retrocore-cbmbasic"
+            },
+            "47": {
+              "name": "keyword.operator.retrocore-cbmbasic"
+            },
+            "48": {
+              "name": "keyword.operator.retrocore-cbmbasic"
+            },
+            "49": {
+              "name": "keyword.operator.retrocore-cbmbasic"
+            },
+            "50": {
+              "name": "keyword.operator.retrocore-cbmbasic"
+            },
+            "51": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "52": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "53": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "54": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "55": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "56": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "57": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "58": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "59": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "60": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "61": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "62": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "63": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "64": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "65": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "66": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "67": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "68": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "69": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "70": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "71": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "72": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "73": {
+              "name": "support.function.retrocore-cbmbasic"
+            },
+            "74": {
+              "name": "keyword.control.retrocore-cbmbasic"
+            },
+            "75": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "76": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "77": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "78": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "79": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "80": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "81": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "82": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "83": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "84": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "85": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "86": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "87": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "88": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            },
+            "89": {
+              "name": "keyword.other.retrocore-cbmbasic"
+            }
+          }
+        },
+        {
+          "match": "\\?",
+          "name": "keyword.other.retrocore-cbmbasic"
+        },
+        {
+          "match": "(?:\\d+\\.?\\d*|\\.\\d+)(?:[EeDd][+-]?\\d+)?",
+          "name": "constant.numeric.retrocore-cbmbasic"
+        },
+        {
+          "match": "[A-Za-z][0-9]*[$%!#]?",
+          "name": "variable.other.retrocore-cbmbasic"
+        },
+        {
+          "match": ":",
+          "name": "punctuation.separator.statement.retrocore-cbmbasic"
+        },
+        {
+          "match": "[;,]",
+          "name": "punctuation.separator.retrocore-cbmbasic"
+        }
+      ]
+    },
+    "remark": {
+      "match": "(?i:(REM)).*$",
+      "name": "comment.line.retrocore-cbmbasic",
+      "captures": {
+        "1": {
+          "name": "keyword.other.remark.retrocore-cbmbasic"
+        },
+        "2": {
+          "name": "keyword.other.remark.retrocore-cbmbasic"
+        }
+      }
+    },
+    "data": {
+      "begin": "(?i:(DATA))",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.retrocore-cbmbasic"
+        }
+      },
+      "end": "(?=:|$)",
+      "contentName": "string.unquoted.data.retrocore-cbmbasic",
+      "patterns": [
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "string": {
+      "begin": "\"",
+      "end": "\"|$",
+      "name": "string.quoted.double.retrocore-cbmbasic",
+      "patterns": [
+        {
+          "include": "#escape"
+        }
+      ]
+    },
+    "escape": {
+      "match": "\\{(?:\\{|\\$[0-9A-Fa-f]{2}|CTRL-.)\\}",
+      "name": "constant.character.escape.retrocore-cbmbasic"
+    }
+  }
+}

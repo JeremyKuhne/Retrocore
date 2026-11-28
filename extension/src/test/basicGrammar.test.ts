@@ -24,7 +24,7 @@ before(async () => {
         "source.retrocore-colorbasic": "colorbasic.tmLanguage.json",
         "source.retrocore-mbasic": "mbasic.tmLanguage.json",
         "source.retrocore-model100": "model100.tmLanguage.json",
-        "source.retrocore-petbasic": "petbasic.tmLanguage.json",
+        "source.retrocore-cbmbasic": "cbmbasic.tmLanguage.json",
         "source.retrocore-bbcbasic": "bbcbasic.tmLanguage.json",
         "source.retrocore-atari": "atari.tmLanguage.json"
     };
@@ -259,13 +259,13 @@ test("MBASIC finds reserved words only set apart from names", () => {
 });
 
 test("PET BASIC highlights its own words, BASIC 4's disk commands too, but not in strings, DATA or REM", () => {
-    assert.ok(has(scopes("petbasic", "10 INPUT#1,A$", "INPUT#"), "keyword"), "INPUT# is one word");
-    assert.ok(has(scopes("petbasic", "20 DOPEN#2,\"DATA\",D0", "DOPEN"), "keyword"));
-    assert.ok(has(scopes("petbasic", "30 DIRECTORY D0", "DIRECTORY"), "keyword"));
-    assert.ok(has(scopes("petbasic", "40 PRINT \"DIRECTORY\"", "DIRECTORY"), "string.quoted"));
-    assert.ok(has(scopes("petbasic", "50 DATA DOPEN, 2: END", "DOPEN"), "string.unquoted.data"));
-    assert.ok(has(scopes("petbasic", "50 DATA DOPEN, 2: END", "END"), "keyword.control"), "a colon ends DATA");
-    assert.ok(has(scopes("petbasic", "60 REM DIRECTORY", "DIRECTORY"), "comment.line"));
+    assert.ok(has(scopes("cbmbasic", "10 INPUT#1,A$", "INPUT#"), "keyword"), "INPUT# is one word");
+    assert.ok(has(scopes("cbmbasic", "20 DOPEN#2,\"DATA\",D0", "DOPEN"), "keyword"));
+    assert.ok(has(scopes("cbmbasic", "30 DIRECTORY D0", "DIRECTORY"), "keyword"));
+    assert.ok(has(scopes("cbmbasic", "40 PRINT \"DIRECTORY\"", "DIRECTORY"), "string.quoted"));
+    assert.ok(has(scopes("cbmbasic", "50 DATA DOPEN, 2: END", "DOPEN"), "string.unquoted.data"));
+    assert.ok(has(scopes("cbmbasic", "50 DATA DOPEN, 2: END", "END"), "keyword.control"), "a colon ends DATA");
+    assert.ok(has(scopes("cbmbasic", "60 REM DIRECTORY", "DIRECTORY"), "comment.line"));
 });
 
 test("Atari BASIC finds statement names where statements start, and operator and function words outside names", () => {

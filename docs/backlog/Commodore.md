@@ -2,7 +2,7 @@
 
 Status: **agreed 2026-11-25** ("Start phase V1"). Phases V1 to V6 are built: V5's DOS source builds the 1540's and
 every 1541 revision but 901229-04, which has no dump, and the drives run from it
-([Dos1541.md](../conversions/Dos1541.md)). The `cbmbasic` rename is still to do.
+([Dos1541.md](../conversions/Dos1541.md)). The dialect is `cbmbasic`, with `petbasic` kept as its alias.
 
 Commodore's three home computers after the PET share most of what they are made of: a 6502 family processor,
 Commodore BASIC 2 (7.0 on the 128), a kernal with the same jump table, the Datasette, and the serial bus with the
@@ -468,7 +468,9 @@ plan (#239).
 - **Done when** a kernal breakpoint and a BASIC line breakpoint both stop, Start Machine runs a `.bas` file on each
   expansion, and the DAP scripts pass.
 
-**Built 2026-11-27** after "Start phase V6", except the `cbmbasic` rename, which is its own change next.
+**Built 2026-11-27** after "Start phase V6". The `cbmbasic` rename followed on 2026-11-28: the dialect, its pragma
+and file extension (`.cbmbasic.bas`), and the extension's `retrocore-cbmbasic` language and grammar, with `petbasic`
+and `.petbasic.bas` still accepted everywhere and the `retrocore-petbasic` language id by the language server only.
 
 - `Vic20DebugTarget` (machine `vic20`): `video`, `ramExpansion`, `cartridge`, `sound`, `cassette` and the drives'
   `diskUnits`, `diskModel`, `disks` and `driveRomDirectory`; BASIC and the kernal at source level from the SDK's

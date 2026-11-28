@@ -76,7 +76,12 @@ internal static partial class LanguageHost
     internal const string Model100Id = "retrocore-model100";
 
     /// <summary>
-    ///  The VS Code language of Commodore PET BASIC documents, BASIC 2's words.
+    ///  The VS Code language of Commodore BASIC documents, the PET's and the VIC-20's, BASIC 4's words.
+    /// </summary>
+    internal const string CbmBasicId = "retrocore-cbmbasic";
+
+    /// <summary>
+    ///  The language Commodore BASIC documents had before it was <see cref="CbmBasicId"/>, which a client may still send.
     /// </summary>
     internal const string PetBasicId = "retrocore-petbasic";
 
@@ -113,6 +118,7 @@ internal static partial class LanguageHost
         or BbcBasicId
         or MbasicId
         or Model100Id
+        or CbmBasicId
         or PetBasicId
         or AtariBasicId
         or BasicId;

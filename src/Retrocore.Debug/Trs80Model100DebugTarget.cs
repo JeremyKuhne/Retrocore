@@ -228,6 +228,7 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
         if (_machine.Processor.IsInstructionBoundary && _instruction)
         {
             _instruction = false;
+            TrackBasic();
 
             // An INTR's acknowledge fetches the device's opcode; TRAP and RST 5.5-7.5 fetch nothing, but push the
             // program counter, which the call stack checks. A halted CPU's idle states do neither.
@@ -248,7 +249,12 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     /// <inheritdoc/>
     public void RunCycles(int cycles)
     {
-        for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
+        for (int count = 0; count < cycles; count++)
+        {
+            _machine.StepCycle();
+            if (_machine.Processor.IsInstructionBoundary) { TrackBasic(); }
+        }
+
         _calls.Reset();
         _instruction = false;
     }

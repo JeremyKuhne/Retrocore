@@ -60,8 +60,8 @@ public sealed partial class BasicVariables
     // The Model 100 keeps Level II's layout with the name's characters in order, and its numbers are BCD.
     private bool Model100 => _dialect == BasicDialect.Model100;
 
-    // Whether numbers are Microsoft's later formats: integers low byte first, floats with the exponent last (on the
-    // Model 100, BCD), and each letter's type set by DEFINT and the others.
+    // Whether numbers are Microsoft's later formats: integers low byte first, floats with the exponent last (the Model
+    // 100's are BCD, with it first), and each letter's type set by DEFINT and the others.
     private bool Typed => LevelTwo || Mbasic || Model100;
 
     // Level II's and the Model 100's: where the stack, and so string space's floor, starts.
@@ -703,7 +703,12 @@ public sealed partial class BasicVariables
             int top = Word(Pointers.StringBottom);
             int bottom = LevelTwo || Model100 ? Word(StackTop) : _dialect.StringFloorOf(_memory);
             place = top - text.Length - (linked ? 2 : 0);
-            if (place < bottom)
+
+            // The Model 100's GETSPA keeps FRETOP a byte below the lowest string, and fails only past STKTOP.
+            int lowest = place;
+            if (Model100) { place++; }
+
+            if (lowest < bottom)
             {
                 throw new InvalidOperationException(LevelTwo || Model100 || ColorBasic
                     ? "?OS ERROR: out of string space; CLEAR sets aside more."
@@ -713,7 +718,7 @@ public sealed partial class BasicVariables
             if (linked) { MarkGarbage(address); }
             Store(place, text);
             if (linked) { BasicProgram.WriteWord(_memory, place + text.Length, address); }
-            BasicProgram.WriteWord(_memory, Pointers.StringBottom, place);
+            BasicProgram.WriteWord(_memory, Pointers.StringBottom, lowest);
         }
         else if (linked)
         {

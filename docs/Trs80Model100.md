@@ -220,10 +220,12 @@ the menu, enters BASIC, writes the file's program over BASIC's and runs it, on a
 - The Variables view shows BASIC's variables, arrays and FOR loops, and can change them. Numbers are the ROM's BCD,
   double precision unless `DEFSNG`, `DEFINT` or a suffix says otherwise, so `B=2.5` is a double named `B`.
 - BASIC's errors stop at the statement that fails, with the ROM's message (`?UL Error in 10`); the exception filters
-  choose whether one an `ON ERROR GOTO` handler takes stops too, and whether STOP, END and BREAK do.
-- BASIC is at its prompt only while it is the program running: when no other program has set the error handler at
-  `$F652`, and the directory entry at `$FA8C`, of the program the menu started, is a `.BA` file's or BASIC's unsaved
-  program's.
+  choose whether an error that an `ON ERROR GOTO` handler takes stops too, and whether STOP, END and BREAK do.
+- BASIC is at its prompt only while it is the program running, which the debugger follows from where the CPU has
+  been: every program starts from the menu, through `MENU`, and BASIC's prompt and statements pass `READY`, `MAIN`
+  and `GONE`. When the source is added, it starts from memory: no other program has set the error handler at
+  `$F652`, and the directory entry at `$FA8C`, of the program BASIC has open, is a `.BA` file's or BASIC's unsaved
+  program's. Memory alone would take a `.CO` program the menu started for BASIC.
 
 ## Testing
 
@@ -244,9 +246,10 @@ the menu, enters BASIC, writes the file's program over BASIC's and runs it, on a
   byte. `Trs80Model100DebugTargetTests` check that the debugger maps the source onto either ROM and onto no other.
 - `Model100BasicTests` and `tools/Test-Trs80Model100BasicDap.mjs` debug BASIC: the BCD numbers and FOR entries the
   ROM stored (pinned), and with the ROM, the variables and loops a program leaves, a value written that `PRINT` reads
-  back, BASIC's prompt however BASIC starts, and through the debug adapter on both models, a file launched and
+  back, BASIC's prompt seen only in BASIC (`Trs80Model100DebugTargetTests` too, from where the CPU has been), and
+  through the debug adapter on both models, a file launched and
   stopped on entry, stepped through colons, stopped in a GOSUB, its variables, loops and program, an error with its
-  message, and one statement start for each pass though RST 7.5 interrupts it.
+  message, and one statement start for each pass through RST 7.5 interrupts it.
 - `Model100BasicTests`: the tokenizer against the bytes the ROM stored for typed lines (pinned, so they need no ROM),
   listings, renumbering, and with the ROM, its keyword table, typed lines read back, and a program written into RAM
   that BASIC runs.

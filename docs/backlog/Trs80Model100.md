@@ -439,7 +439,8 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   statement through colons, breakpoints go on BASIC's lines, and the call stack shows GOSUBs, read from the stack
   NEWSTT saved: a GOSUB's entry is 7 bytes (its token, two bytes, the line and the text pointer), a FOR's always 25.
   Errors stop with the ROM's own message, `?UL Error`, its two letters from `ERRTAB`; an `ON ERROR GOTO` handler
-  takes them unless asked to stop anyway. Putting BASIC at its prompt does what `STKINI` does.
+  takes them unless asked to stop anyway. Putting BASIC at its prompt does what `STKINI` does, its stack, string
+  temporaries, functions and output; Set Next Statement moves `SAVTXT` too, for RESUME and CONT.
 - **The variables.** Laid out as Level II's, with the name's two characters in order, and numbers in BCD: an
   exponent byte (the sign in bit 7, the power of ten plus `$40`) and two digits a byte, 6 digits in a single's 4
   bytes and 14 in a double's 8. A letter's type is in `DEFTBL` at `$FBBA`, double precision unless `DEF`'d, so `B`
@@ -447,12 +448,17 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
 - **The `basic` launch.** It boots to the menu, presses RETURN on its first entry, BASIC, writes the file's program
   over BASIC's and types RUN; the extension offers BASIC files on the Model 100 and the Tandy 102.
 - **A correction.** `$FDD9` is the menu's file-name buffer, not the running program's name: it holds a typed name,
-  and whatever the menu last formatted when a program is started with the cursor. BASIC is the program running when
-  no program has set the error handler at `$F652` (TEXT, TELCOM, ADDRSS, SCHEDL and the menu set their own; the menu
-  clears it to start a program) and the directory entry at `$FA8C`, of the program the menu started, is a `.BA`
-  file's, or BASIC's unsaved program's, as BASIC's entry sets it. The label is `MNUNAM` now.
+  and whatever the menu last formatted when a program is started with the cursor. Memory cannot say for certain that
+  BASIC is the program running, either: the menu clears the error handler at `$F652` to start any program (TEXT,
+  TELCOM, ADDRSS, SCHEDL and the menu set their own), and the directory entry at `$FA8C`, of the program BASIC has
+  open, is unchanged when it starts a `.CO` program. So the debugger follows the CPU: `MENU` says BASIC is not
+  running, `READY`, `MAIN` and `GONE` that it is, starting from memory's reading when the ROM's source is added. The
+  label is `MNUNAM` now.
+- **Writing a program** clears as the ROM's clear does: the variables, every letter's type back to double, and ON
+  ERROR GOTO. A string the debugger writes goes where `GETSPA` puts one, with `FRETOP` a byte below the lowest.
 - **Tests.** `Model100BasicTests` pin the BCD numbers and the FOR entries the ROM stored, and with the ROM read the
-  variables and loops a program leaves and write one PRINT reads back, and see BASIC's prompt however BASIC starts;
+  variables and loops a program leaves and write a number and a string BASIC reads back, and see BASIC's prompt only
+  in BASIC;
   `tools/Test-Trs80Model100BasicDap.mjs`, which CI runs, debugs a file on both models.
 
 ## Still open

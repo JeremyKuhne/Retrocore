@@ -66,9 +66,15 @@ public sealed partial class BasicEvaluator
     // MBASIC has Level II's types and suffixes, with ^ for powers.
     private bool Mbasic => _dialect == BasicDialect.Mbasic;
 
+    // The Model 100 has Level II's types and suffixes, MBASIC's operators and ^, and BCD doubles of 14 digits.
+    private bool Model100 => _dialect == BasicDialect.Model100;
+
+    // Whether ! and # are suffixes, for single and double precision.
+    private bool Typed => LevelTwo || Mbasic || Model100;
+
     // Level II, MBASIC, Color BASIC and the PET's BASIC take true as -1, and AND, OR and NOT bit by bit on 16-bit
     // integers.
-    private bool Bitwise => LevelTwo || Mbasic || _dialect is ColorBasicDialect or PetBasicDialect;
+    private bool Bitwise => Typed || _dialect is ColorBasicDialect or PetBasicDialect;
 
     private double True => Bitwise ? -1 : 1;
 
@@ -174,11 +180,12 @@ public sealed partial class BasicEvaluator
         }
 
         if (_dialect is BbcBasicDialect) { return BbcBasicExpression.Format(result.Value.Number); }
-        return BasicNumbers.Format(result.Value.Number, LevelTwo || Mbasic ? (result.Double ? 16 : 6) : 9);
+        int digits = Model100 ? (result.Double ? 14 : 6) : LevelTwo || Mbasic ? (result.Double ? 16 : 6) : 9;
+        return BasicNumbers.Format(result.Value.Number, digits);
     }
 
-    // MBASIC's logical operators below OR, at its precedences: IMP, then EQV, then XOR.
-    private BasicResult Or() => Mbasic ? Imp() : Disjunction();
+    // MBASIC's and the Model 100's logical operators below OR, at their precedences: IMP, then EQV, then XOR.
+    private BasicResult Or() => Mbasic || Model100 ? Imp() : Disjunction();
 
     private BasicResult Imp()
     {
@@ -270,8 +277,8 @@ public sealed partial class BasicEvaluator
         }
     }
 
-    // MBASIC's MOD and \ bind between + and *, MOD the looser.
-    private BasicResult AdditiveOperand() => Mbasic ? Modulus() : Term();
+    // MBASIC's and the Model 100's MOD and \ bind between + and *, MOD the looser.
+    private BasicResult AdditiveOperand() => Mbasic || Model100 ? Modulus() : Term();
 
     private BasicResult Modulus()
     {
@@ -425,7 +432,7 @@ public sealed partial class BasicEvaluator
             }
         }
 
-        if (_at < _bytes.Length && (LevelTwo || Mbasic) && _bytes[_at] is (byte)'#' or (byte)'!' or (byte)'%')
+        if (_at < _bytes.Length && Typed && _bytes[_at] is (byte)'#' or (byte)'!' or (byte)'%')
         {
             precise |= _bytes[_at] == '#';
             _at++;
@@ -465,9 +472,9 @@ public sealed partial class BasicEvaluator
         return Encoding.ASCII.GetString(_bytes, start, _at - start);
     }
 
-    // A type suffix: $ and %, and on Level II ! and # too.
+    // A type suffix: $ and %, and on Level II, MBASIC and the Model 100 ! and # too.
     private bool IsSuffix(byte value) =>
-        value is (byte)'$' or (byte)'%' || ((LevelTwo || Mbasic) && value is (byte)'!' or (byte)'#');
+        value is (byte)'$' or (byte)'%' || (Typed && value is (byte)'!' or (byte)'#');
 
     private BasicResult Variable(string name, List<int>? subscripts)
     {

@@ -184,7 +184,7 @@ public sealed class Model100BasicTests
     ///  runs; inconclusive without the user's ROM.
     /// </summary>
     [TestMethod]
-    public void BasicsPromptIsSeenHoweverBasicStarts()
+    public void BasicsPromptIsSeenOnlyInBasic()
     {
         Trs80Model100Machine machine = Trs80Model100RomTests.Boot("m100.bin");
         IBasicMemory memory = Model100FilesTests.Memory(machine);
@@ -220,7 +220,7 @@ public sealed class Model100BasicTests
         IBasicMemory memory = Model100FilesTests.Memory(machine);
         const string Program = """
             10 DEFSNG S:A%=-5:B=1.5:C=-0.001:D#=1/3:E$="HI":S=2.5:T!=123456:DIM F(3):F(1)=7
-            20 FOR I%=1 TO 9:FOR S=2 TO 8 STEP 2:FOR L=5 TO 1 STEP -1:STOP
+            20 FOR I%=1 TO 9:FOR S=2 TO 8.76543 STEP 0.123456:FOR L=5 TO 1 STEP -1:STOP
 
             """;
 
@@ -244,13 +244,20 @@ public sealed class Model100BasicTests
 
         int stack = BasicProgram.Word(memory, 0xFB9D);
         IReadOnlyList<BasicLoop> loops = variables.Loops(stack, 25, 7);
-        loops.Select(loop => (loop.Step, loop.Limit)).Should().Equal((-1.0, 1.0), (2.0, 8.0), (1.0, 9.0));
+        loops.Select(loop => (loop.Step, loop.Limit)).Should().Equal((-1.0, 1.0), (0.123456, 8.76543), (1.0, 9.0));
 
         BasicVariable b = variables.Find("B").Should().NotBeNull().And.Subject.As<BasicVariable>();
         variables.Write(b.Kind, b.ValueAddress, new BasicValue(12.5));
         Trs80Model100RomTests.Type(machine, "PRINT B\r");
         machine.RunSeconds(1);
         machine.ScreenText().Should().Contain(" 12.5");
+
+        // A string written goes where the ROM's own GETSPA would put it, so BASIC's next string does not overwrite it.
+        BasicVariable e = variables.Find("E$").Should().NotBeNull().And.Subject.As<BasicVariable>();
+        variables.Write(e.Kind, e.ValueAddress, BasicValue.Of("WORLD"u8.ToArray()));
+        Trs80Model100RomTests.Type(machine, "F$=\"AB\"+\"C\":PRINT E$;F$\r");
+        machine.RunSeconds(1);
+        machine.ScreenText().Should().Contain("WORLDABC");
     }
 
     /// <summary>
@@ -267,10 +274,15 @@ public sealed class Model100BasicTests
     [DataRow("00000000", 0.0)]
     [DataRow("4115000000000000", 1.5)]
     [DataRow("C110000000000000", -1.0)]
+    [DataRow("41230000", 2.3)]
+    [DataRow("41570000", 5.7)]
+    [DataRow("01100000", 1e-64)]
+    [DataRow("7F999999", 9.99999e62)]
+    [DataRow("4033333333333333", 0.33333333333333)]
     public void BcdNumbersAreTheRoms(string hex, double value)
     {
         byte[] bytes = Convert.FromHexString(hex);
-        Model100Numbers.Read(bytes).Should().BeApproximately(value, Math.Abs(value) * 1e-15);
+        Model100Numbers.Read(bytes).Should().Be(value, "the nearest double to the digits");
         Convert.ToHexString(Model100Numbers.Write(value, bytes.Length)).Should().Be(hex);
     }
 

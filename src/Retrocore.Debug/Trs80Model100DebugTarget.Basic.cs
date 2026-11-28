@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Basic;
 using Retrocore.Cpu.I8080;
 
 namespace Retrocore.Debug;
@@ -19,9 +20,10 @@ internal sealed partial class Trs80Model100DebugTarget
     private const ushort OnErrorLine = 0xFBA5;
     private const ushort InErrorHandler = 0xFBA7;
 
-    // What STKINI clears besides the stack: the user functions' and parameters' words, and two flags.
-    private static readonly ushort[] s_clearedWords = [0xFBD4, 0xFBD6, 0xFBDB, 0xFBE4];
-    private static readonly ushort[] s_clearedBytes = [0xFBE1, 0xFB96];
+    // What STKINI clears besides the stack: the user functions' and parameters' words, two flags, and through FINPRT
+    // the file output goes to (PTRFIL) and the printer flag (PRTFLG).
+    private static readonly ushort[] s_clearedWords = [0xFBD4, 0xFBD6, 0xFBDB, 0xFBE4, 0xFC8C];
+    private static readonly ushort[] s_clearedBytes = [0xFBE1, 0xFB96, 0xF675];
 
     // The stack's entries: FOR's, always 25 bytes; GOSUB's, its token, two bytes, the line and the text pointer.
     private const int ForEntrySize = 25;
@@ -30,10 +32,20 @@ internal sealed partial class Trs80Model100DebugTarget
     private const byte GosubToken = 0x8C;
     private const int MaximumStackEntries = 256;
 
-    // ERRTAB's two letters for each code, as ERRMOR finds them: codes 1-22, then the files' from 50.
-    private const int ErrorLetters = 0x031A;
+    // SAVTXT: the statement an error's RESUME and CONT go back to, which NEWSTT sets before GONE.
+    private const ushort SavedText = 0xFB9B;
 
     private BasicRom? _basicRom;
+
+    // ERRTAB's two letters for each code, as ERRMOR finds them, codes 1-22 and then the files' from 50; and the menu's
+    // and BASIC's command loop's entries, which say whether BASIC is the program running.
+    private int _errorLetters;
+    private ushort _menu;
+    private ushort _main;
+
+    // Whether BASIC is the program running, as the CPU last passed the menu or BASIC's command loop and statements,
+    // starting from memory's reading when the ROM's source is added; null without the source.
+    private bool? _inBasic;
 
     /// <inheritdoc/>
     public BasicRom? BasicRom => _basicRom;
@@ -48,6 +60,20 @@ internal sealed partial class Trs80Model100DebugTarget
 
     /// <inheritdoc/>
     public int BasicCurrentLine => Word(CurrentLine);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The current line is $FFFF at the menu and in every program it runs, so BASIC is at its prompt only while it is
+    ///   the program running. That is known from the CPU: every program is started from the menu, through MENU, and
+    ///   BASIC's prompt and statements pass READY, MAIN and GONE. It starts from the dialect's reading of memory when the
+    ///   ROM's source is added, as the launch leaves the machine at the menu or, from a RAM image, where it was; memory
+    ///   alone cannot tell a .CO program the menu started from BASIC.
+    ///  </para>
+    /// </remarks>
+    public bool BasicInDirectMode => _inBasic is { } known
+        ? known && BasicCurrentLine == 0xFFFF
+        : BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
 
     /// <inheritdoc/>
     public int BasicTextPointer => _machine.Processor.Registers.HL;
@@ -115,14 +141,22 @@ internal sealed partial class Trs80Model100DebugTarget
         };
 
         byte[] rom = _machine.Roms.Main;
-        string letters = $"{(char)rom[ErrorLetters + (index * 2)]}{(char)rom[ErrorLetters + (index * 2) + 1]}";
+        int at = _errorLetters + (index * 2);
+        string letters = $"{(char)rom[at]}{(char)rom[at + 1]}";
         bool handled = Word(OnErrorLine) != 0 && Peek(InErrorHandler) == 0;
         return (code, $"?{letters} Error", handled);
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   SAVTXT moves too, as NEWSTT would have set it, so an error in the new statement RESUMEs and CONTinues there.
+    ///  </para>
+    /// </remarks>
     public void SetBasicStatement(int line, int textPointer)
     {
+        Poke(SavedText, (byte)textPointer);
+        Poke((ushort)(SavedText + 1), (byte)(textPointer >> 8));
         Poke(CurrentLine, (byte)line);
         Poke((ushort)(CurrentLine + 1), (byte)(line >> 8));
         I8080Registers registers = _machine.Processor.Registers;
@@ -134,7 +168,8 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <remarks>
     ///  <para>
     ///   As STKINI does: the stack starts below STKTOP with a zero word at its base, which FNDFOR stops at, the string
-    ///   temporaries are freed and the user functions' state cleared; direct mode is marked.
+    ///   temporaries are freed, the user functions' state is cleared, and output goes back to the screen; direct mode
+    ///   is marked. READY then prints Ok, as after an error.
     ///  </para>
     /// </remarks>
     public void EnterBasicPrompt(BasicRom rom)
@@ -160,16 +195,53 @@ internal sealed partial class Trs80Model100DebugTarget
         registers.PC = rom.Prompt;
         _machine.Processor.Registers = registers;
         _calls.Reset();
+        _inBasic = true;
+    }
+
+    // Notes, at an instruction, whether BASIC is the program running: the menu's entry says not, BASIC's command loop
+    // and statements say so.
+    private void TrackBasic()
+    {
+        if (_basicRom is not { } rom) { return; }
+        ushort pc = _machine.Processor.Registers.PC;
+        if (pc == _menu)
+        {
+            _inBasic = false;
+        }
+        else if (pc == rom.Prompt || pc == _main || pc == rom.Gone)
+        {
+            _inBasic = true;
+        }
     }
 
     // The ROM's BASIC addresses. STOP and END reach CONSTP, BREAK between statements too, and Control-C in INPUT and
     // LINE INPUT enters at STPEND; ENDCON ends a program that runs off its last line.
-    private void AddBasic(AssemblyResult result) => _basicRom = BasicRom.From(
-        result.Symbols,
-        "READY",
-        run: "ST_RUN",
-        resume: "ST_CONT",
-        [("CONSTP", "STOP"), ("STPEND", "STOP"), ("ENDCON", "ENDCON")]);
+    private void AddBasic(AssemblyResult result)
+    {
+        IReadOnlyDictionary<string, long> symbols = result.Symbols;
+        if (!symbols.TryGetValue("MENU", out long menu)
+            || !symbols.TryGetValue("MAIN", out long main)
+            || !symbols.TryGetValue("ERRTAB", out long errors))
+        {
+            return;
+        }
+
+        _basicRom = BasicRom.From(
+            symbols,
+            "READY",
+            run: "ST_RUN",
+            resume: "ST_CONT",
+            [("CONSTP", "STOP"), ("STPEND", "STOP"), ("ENDCON", "ENDCON")]);
+
+        _menu = (ushort)menu;
+        _main = (ushort)main;
+
+        // ERRMOR finds a code's letters from ERRTAB-2, the first code being 1.
+        _errorLetters = (int)errors - 2;
+
+        // From here the CPU's movements say; until then, memory: at the menu, or at BASIC's prompt as a RAM image left it.
+        _inBasic = BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
+    }
 
     private int Word(int address) => Peek((ushort)address) | (Peek((ushort)(address + 1)) << 8);
 }

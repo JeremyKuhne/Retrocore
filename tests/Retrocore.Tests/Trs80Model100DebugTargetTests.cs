@@ -102,6 +102,38 @@ public sealed class Trs80Model100DebugTargetTests
     }
 
     /// <summary>
+    ///  BASIC's prompt is known from where the CPU has been: after RETURN on the menu starts BASIC it is there, and after
+    ///  MENU it is not, even with memory as a .CO program the menu starts leaves it, which looks like BASIC's.
+    /// </summary>
+    [TestMethod]
+    public void BasicsPromptFollowsTheCpu()
+    {
+        string folder = Folder();
+        try
+        {
+            Trs80Model100DebugTarget target = Launch(Path.Join(folder, "m100.ram"));
+            target.AddSdkModules(new(), directory: null);
+            target.BasicRom.Should().NotBeNull();
+            target.BasicInDirectMode.Should().BeFalse("the launch leaves the machine at the menu");
+            LookLikeBasic(target);
+            target.BasicInDirectMode.Should().BeFalse("a .CO program the menu started leaves memory so");
+
+            target.Key('\r').Should().BeTrue();
+            Step(target, 2);
+            target.BasicInDirectMode.Should().BeTrue("RETURN on the menu's first entry starts BASIC");
+            foreach (char key in "MENU\r") { target.Key(key); }
+            Step(target, 2);
+            target.BasicInDirectMode.Should().BeFalse("BASIC's MENU went to the menu");
+            LookLikeBasic(target);
+            target.BasicInDirectMode.Should().BeFalse("the CPU has not been back in BASIC");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  A RAM image that does not exist yet starts the machine cold and is written when the session ends; the next
     ///  session loads it, and the ROM carries on in BASIC where POWER OFF,RESUME left it, with its variables.
     ///  <c>coldStart</c> starts from empty RAM all the same.
@@ -454,5 +486,22 @@ public sealed class Trs80Model100DebugTargetTests
     {
         foreach (char character in text) { target.Key(character).Should().BeTrue(); }
         while (target.Machine.Keyboard.IsTyping) { target.Machine.Run(10_000); }
+    }
+
+    // Memory as BASIC's prompt leaves it, and as the menu leaves it to start a .CO program: no program's error handler,
+    // BASIC's unsaved program open and the direct mode's line.
+    private static void LookLikeBasic(Trs80Model100DebugTarget target)
+    {
+        foreach ((ushort address, byte value) in (ValueTuple<ushort, byte>[])[(0xF652, 0), (0xF653, 0), (0xFA8C, 0x99), (0xFA8D, 0xF9), (0xF67A, 0xFF), (0xF67B, 0xFF)])
+        {
+            target.Poke(address, value);
+        }
+    }
+
+    // Runs the target instruction by instruction, as the debugger does, for a time in seconds.
+    private static void Step(Trs80Model100DebugTarget target, double seconds)
+    {
+        ulong end = target.CycleCount + (ulong)(seconds * Trs80Model100Timing.ClockHertz);
+        while (target.CycleCount < end) { target.StepCycle(); }
     }
 }

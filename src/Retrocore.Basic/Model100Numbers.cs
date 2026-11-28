@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Globalization;
+using System.Text;
 
 namespace Retrocore.Basic;
 
@@ -30,18 +31,16 @@ internal static class Model100Numbers
     {
         int exponent = bytes[0] & ~Sign;
         if (exponent == 0) { return 0; }
-        decimal mantissa = 0;
-        decimal place = 0.1m;
+
+        // The digits as text, parsed once, so the double is the one nearest the decimal value.
+        StringBuilder text = new((bytes[0] & Sign) != 0 ? "-0." : "0.");
         for (int index = 1; index < bytes.Length; index++)
         {
-            mantissa += (bytes[index] >> 4) * place;
-            place /= 10;
-            mantissa += (bytes[index] & 0x0F) * place;
-            place /= 10;
+            text.Append((char)('0' + (bytes[index] >> 4))).Append((char)('0' + (bytes[index] & 0x0F)));
         }
 
-        double value = (double)mantissa * Math.Pow(10, exponent - Bias);
-        return (bytes[0] & Sign) != 0 ? -value : value;
+        text.Append('E').Append(exponent - Bias);
+        return double.Parse(text.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -61,7 +60,7 @@ internal static class Model100Numbers
         byte[] bytes = new byte[size];
         int digits = (size - 1) * 2;
 
-        // The digits, rounded, through the round-trip text, which holds every digit a double has.
+        // The digits, rounded to the format's from the double's exact value.
         string text = Math.Abs(value).ToString($"E{digits - 1}", CultureInfo.InvariantCulture);
         string mantissa = text[..text.IndexOf('E', StringComparison.Ordinal)].Replace(".", "", StringComparison.Ordinal);
         int power = int.Parse(text[(text.IndexOf('E', StringComparison.Ordinal) + 1)..], CultureInfo.InvariantCulture) + 1;

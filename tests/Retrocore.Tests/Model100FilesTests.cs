@@ -226,7 +226,7 @@ public sealed class Model100FilesTests
 
     /// <summary>
     ///  BASIC is at its prompt only when its current line is the direct mode's and BASIC is the program running: no
-    ///  program has set the error handler at $F652, and the directory entry at $FA8C, of the program the menu started,
+    ///  program has set the error handler at $F652, and the directory entry at $FA8C, of the program BASIC has open,
     ///  is a .BA file's or BASIC's unsaved program's; a program is written only over a .BA file or BASIC's unsaved
     ///  program.
     /// </summary>

@@ -102,7 +102,9 @@ internal sealed partial class AnalysisContracts
         // different bytes for one address, code takes the place of data, as the driver's code does of the record
         // it is copied over; code over other code, or data over other data, is two images, as two banks that share
         // their addresses, and neither is followed.
-        const byte None = 0, Data = 1, Code = 2, Both = 3;
+        // Data over other data is DataBoth, which code still takes the place of; code over other code is CodeBoth,
+        // which nothing does, whatever the order the statements come in.
+        const byte None = 0, Data = 1, Code = 2, DataBoth = 3, CodeBoth = 4;
         byte[] owner = new byte[0x10000];
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
@@ -116,14 +118,14 @@ internal sealed partial class AnalysisContracts
                 int address = (entry.Address + offset) & 0xFFFF;
                 byte value = bytes[entry.Offset + offset];
                 byte had = owner[address];
-                if (had == None || (had == Data && kind == Code) || (had == kind && _memory[address] == value))
+                if (had == None || (had is Data or DataBoth && kind == Code) || (had == kind && _memory[address] == value))
                 {
                     _memory[address] = value;
                     owner[address] = kind;
                 }
                 else if (had == kind)
                 {
-                    owner[address] = Both;
+                    owner[address] = kind == Code ? CodeBoth : DataBoth;
                 }
             }
         }
@@ -444,6 +446,7 @@ internal sealed partial class AnalysisContracts
         Dictionary<ushort, List<ushort>> predecessors = Predecessors();
         foreach (ushort at in conditions.Keys.ToArray())
         {
+            Cancellation.ThrowIfCancellationRequested();
             if (conditions[at] == 3) { continue; }
             HashSet<ushort> seen = [at];
             Queue<ushort> work = new([at]);

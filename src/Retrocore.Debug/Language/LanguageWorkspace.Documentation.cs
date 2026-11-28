@@ -149,21 +149,31 @@ internal sealed partial class LanguageWorkspace
             analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation),
             cancellation);
 
-        // Only the analysis rules' exclusions are checked here; the others were with the documentation.
+        // Only the analysis rules' exclusions are checked here; the others were with the documentation. One in a file
+        // other builds include too, as a shared BASIC source, is checked by the build the file belongs to, as the CI
+        // check of the repository's sources does, since another build's code may be what it is for.
         List<DocumentationDiagnostic> kept = DocumentationExclusions.Apply(
             found,
             analysis.Documentation.Files,
-            exclusion => DocumentationRules.AnalysisRules.Contains(exclusion.Rule));
+            exclusion => DocumentationRules.AnalysisRules.Contains(exclusion.Rule)
+                && string.Equals(RootOf(Path.GetFullPath(exclusion.Path)), analysis.Root, StringComparison.OrdinalIgnoreCase));
+
+        // Each file's lines read once, rather than for each diagnostic and place.
+        Dictionary<string, string[]> lines = [with(StringComparer.OrdinalIgnoreCase)];
+        LspRange Line(string file, int line)
+        {
+            string full = Path.GetFullPath(file);
+            if (!lines.TryGetValue(full, out string[]? text)) { lines[full] = text = LinesOf(full); }
+            int length = line >= 0 && line < text.Length ? text[line].Length : 0;
+            return new LspRange(line, 0, line, length);
+        }
 
         foreach (DocumentationDiagnostic diagnostic in kept)
         {
+            cancellation.ThrowIfCancellationRequested();
             string path = Path.GetFullPath(diagnostic.Path);
             if (!byFile.TryGetValue(path, out List<Diagnostic>? list)) { byFile[path] = list = []; }
-            list.Add(LintEditor.ToDiagnostic(
-                diagnostic,
-                LineRange(path, diagnostic.Line, 0),
-                replacement: null,
-                lineOf: (file, line) => LineRange(Path.GetFullPath(file), line, 0)));
+            list.Add(LintEditor.ToDiagnostic(diagnostic, Line(path, diagnostic.Line), replacement: null, lineOf: Line));
         }
 
         return byFile;

@@ -604,6 +604,29 @@ public class AnalysisSoundnessTests
         Analyze(Source, "Mos6502", map: null).Report.Findings.Should().BeEmpty();
     }
 
+    /// <summary>
+    ///  Code takes the place of data at one address whatever comes before it, two different tables among them: the
+    ///  routine there is followed, and its change of X found.
+    /// </summary>
+    [TestMethod]
+    public void CodeTakesThePlaceOfDataInAnyOrder()
+    {
+        const string Source = """
+                .byte $60
+            .logicalorg * - 1
+                .byte $EA
+            .logicalorg * - 1
+            ;; Changes X.
+            ;; Keeps: X
+            Code:
+                ldx #1
+                rts
+            """;
+
+        Analyze(Source, "Mos6502", map: null).Report.Findings.Should().ContainSingle()
+            .Which.ToString().Should().Contain("Keeps: X");
+    }
+
     // The routine at $1000 is not reported complete with the register kept.
     private static void NotKept(string source, string cpu, string register)
     {

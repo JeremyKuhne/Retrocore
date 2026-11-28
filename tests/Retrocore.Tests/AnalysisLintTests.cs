@@ -42,11 +42,12 @@ public class AnalysisLintTests
     }
 
     /// <summary>
-    ///  A <c>Keeps:</c> a routine inherits is the promise its findings break, so they point at the section where it
-    ///  is written, in the routine it comes from.
+    ///  A <c>Keeps:</c> a routine inherits is promised by the routine's own comment, which inherits it, so an exclusion
+    ///  above that block covers its findings, and one above the routine it comes from does not; the related
+    ///  information names the section where it is written.
     /// </summary>
     [TestMethod]
-    public void AnInheritedKeepsIsThePromise()
+    public void AnInheritedKeepsIsPromisedByTheRoutine()
     {
         const string Source = """
             .cpu Mos6502
@@ -68,7 +69,8 @@ public class AnalysisLintTests
         DocumentationDiagnostic diagnostic = Lint(Source).Should().ContainSingle().Subject;
         diagnostic.Line.Should().Be(11);
         diagnostic.Promise.Should().NotBeNull();
-        diagnostic.Promise?.Line.Should().Be(3);
+        diagnostic.Promise?.Line.Should().Be(8);
+        diagnostic.Related.Should().ContainSingle().Which.Line.Should().Be(3);
     }
 
     /// <summary>

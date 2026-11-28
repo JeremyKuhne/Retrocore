@@ -713,8 +713,9 @@ fixes, rule completion and hover work for them as for the others
   separate task.
 - **In code, excluded with the promise.** A finding is reported where the code breaks the promise, but the line is
   often one with a comment of its own, which leaves no room for a trailing pragma, or in code another routine
-  shares. So a finding carries its `;;` section as its promise (`DocumentationDiagnostic.Promise`), and an
-  exclusion that covers that section's line covers the finding: `; retrocore: ignore=keeps:X -- why` on the plain
+  shares. So a finding carries the routine's own `;;` block as its promise (`DocumentationDiagnostic.Promise`):
+  its section's line, or for a section it inherits, the start of its comment. An exclusion that covers that line
+  covers the finding: `; retrocore: ignore=keeps:X -- why` on the plain
   comment line above the routine's `;;` block, where the reason sits with the contract it qualifies. The quick fix
   writes it there.
 - **Which code is unreachable.** Code is live where something may enter it (a routine followed, a call's target, a
@@ -736,8 +737,10 @@ fixes, rule completion and hover work for them as for the others
   called unused before the analyses ran. They run once the SDK is indexed and only on an assembly without errors.
 - The next edit cancels them: the token is checked before each routine's analysis and every 4,096 steps of one,
   and a root's checks run one at a time, so one canceled finishes its step before the next starts. Until they
-  run again, the root's publish carries what they found last, so their diagnostics do not flicker off with each
-  edit while typing; an assembly they will not run on, as one with errors, drops them.
+  run again, the root's publish carries what they found last in the files whose lines an edit has not added or
+  removed, so their diagnostics do not flicker off with each edit while typing nor sit on lines that moved; an
+  assembly they will not run on, as one with errors, drops them, and closing a root's last open file frees its
+  cache.
 - **A cache per routine** (`AnalysisRoutineCache`) keeps each analysis from one check to the next, with the bytes of
   the instructions it reached (and the bytes the CPU may read after them), which of those the source assembles and
   which a store may change, and what it took of each callee. The next check takes it where all of those are the

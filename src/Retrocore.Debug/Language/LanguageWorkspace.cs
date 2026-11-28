@@ -30,7 +30,7 @@ internal sealed partial class LanguageWorkspace
     private readonly ConcurrentDictionary<string, HashSet<string>> _published = new(StringComparer.OrdinalIgnoreCase);
 
     // Each root's diagnostics from its last static analyses, by file, which its next publish carries until they run.
-    private readonly ConcurrentDictionary<string, Dictionary<string, List<Diagnostic>>> _analysisPublished =
+    private readonly ConcurrentDictionary<string, (Dictionary<string, List<Diagnostic>> Found, Dictionary<string, int> Lines)> _analysisPublished =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly SdkIndex _sdk;
     private volatile (string Folder, HashSet<string> Words)[] _unlinkedWords = [];
@@ -103,6 +103,14 @@ internal sealed partial class LanguageWorkspace
     internal void Close(string path)
     {
         _open.TryRemove(path, out _);
+
+        // A root with no open document left keeps no analyses for the next edit, which a new open makes afresh.
+        string closed = RootOf(path);
+        if (!_open.Keys.Any(open => string.Equals(RootOf(open), closed, StringComparison.OrdinalIgnoreCase)))
+        {
+            _lints.TryRemove(closed, out _);
+        }
+
         if (Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))
         {
             ConfigurationChanged(path);
@@ -419,8 +427,15 @@ internal sealed partial class LanguageWorkspace
         lock (_scheduling)
         {
             if (!Current(root, cancellation)) { return; }
-            if (!analyzing) { _analysisPublished.TryRemove(root, out _); }
-            else { _analysisPublished.TryGetValue(root, out last); }
+            if (!analyzing)
+            {
+                _analysisPublished.TryRemove(root, out _);
+            }
+            else if (_analysisPublished.TryGetValue(root, out var earlier))
+            {
+                last = Unmoved(analysis, earlier.Found, earlier.Lines);
+            }
+
             Send(analysis, Joined(published, last));
         }
 
@@ -453,10 +468,29 @@ internal sealed partial class LanguageWorkspace
         lock (_scheduling)
         {
             if (!Current(root, cancellation)) { return; }
-            _analysisPublished[root] = found;
+            _analysisPublished[root] = (found, found.Keys.ToDictionary(path => path, path => analysis.LinesOf(path).Length, StringComparer.OrdinalIgnoreCase));
             if (found.Count == 0 && last is not { Count: > 0 }) { return; }
             Send(analysis, all);
         }
+    }
+
+    // The analyses' last findings in the files whose lines an edit has not added or removed, so that none is carried
+    // to a line that has moved; the next analyses replace them all.
+    private static Dictionary<string, List<Diagnostic>> Unmoved(
+        SourceAnalysis analysis,
+        Dictionary<string, List<Diagnostic>> found,
+        Dictionary<string, int> lines)
+    {
+        Dictionary<string, List<Diagnostic>> unmoved = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach ((string path, List<Diagnostic> list) in found)
+        {
+            if (lines.TryGetValue(path, out int count) && analysis.LinesOf(path).Length == count)
+            {
+                unmoved[path] = list;
+            }
+        }
+
+        return unmoved;
     }
 
     // Whether an attempt is still a root's latest, and not canceled; called under _scheduling.

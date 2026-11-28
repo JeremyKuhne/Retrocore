@@ -75,7 +75,6 @@ internal sealed class AnalysisLint
 
         List<DocumentationSet> otherSets = others is null ? [] : [.. others];
         Dictionary<ushort, (string Path, int Line)> lines = Lines(result);
-        HashSet<string> files = [with(StringComparer.OrdinalIgnoreCase), .. documentation.Files.Select(file => Path.GetFullPath(file.Path))];
         HashSet<(string Rule, string Path, int Line, string Message)> seen = [];
         foreach (InstructionSet set in Sets(documentation))
         {
@@ -94,7 +93,7 @@ internal sealed class AnalysisLint
             Reused += cache.Reused;
             Made += cache.Made;
 
-            foreach (AnalysisContractFinding finding in report.Findings) { Add(Contract(finding, lines, files)); }
+            foreach (AnalysisContractFinding finding in report.Findings) { Add(Contract(finding, lines)); }
             foreach ((ushort at, bool taken) in report.FixedConditions.OrderBy(pair => pair.Key))
             {
                 if (!lines.TryGetValue(at, out (string Path, int Line) where)) { continue; }
@@ -139,10 +138,7 @@ internal sealed class AnalysisLint
     }
 
     // A Keeps: or Uses: finding, at the instruction that changes the item where there is one, else at its section.
-    private static DocumentationDiagnostic Contract(
-        AnalysisContractFinding finding,
-        Dictionary<ushort, (string Path, int Line)> lines,
-        HashSet<string> files)
+    private static DocumentationDiagnostic Contract(AnalysisContractFinding finding, Dictionary<ushort, (string Path, int Line)> lines)
     {
         bool keeps = finding.Kind == AnalysisContractProblem.NotKept;
         string sectionName = keeps ? finding.Entry is null ? "Keeps" : "Entry" : "Uses";
@@ -155,10 +151,11 @@ internal sealed class AnalysisLint
 
         DocumentationRelated related = new($"{finding.Routine}'s {sectionName}:", section.Path, section.Line);
 
-        // A section inherited from another module's file is no place for this build's exclusion, so the promise is the
-        // routine's own comment, which inherits it.
+        // The promise is the routine's own comment: its section, or where it inherits the section, the start of the
+        // comment that does, so an exclusion above the routine's block covers it, and one above a routine others inherit
+        // from does not cover theirs.
         DocumentationRelated anchor = related;
-        if (!files.Contains(Path.GetFullPath(section.Path)))
+        if (!Local(finding, section))
         {
             (string ownPath, int ownLine) = Own(finding);
             anchor = new(related.Message, ownPath, ownLine);
@@ -217,6 +214,13 @@ internal sealed class AnalysisLint
             return null;
         }
     }
+
+    // Whether a section's heading is in one of the routine's own comments.
+    private static bool Local(AnalysisContractFinding finding, (string Path, int Line) section) =>
+        finding.Topic?.Comments.Any(comment =>
+            string.Equals(comment.Path, section.Path, StringComparison.OrdinalIgnoreCase)
+                && comment.Line <= section.Line
+                && section.Line < comment.TargetLine) == true;
 
     // The start of the routine's own ;; comment, which an exclusion above it covers, or its definition without one.
     private static (string Path, int Line) Own(AnalysisContractFinding finding) =>

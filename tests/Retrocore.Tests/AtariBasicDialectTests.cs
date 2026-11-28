@@ -15,6 +15,15 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class AtariBasicDialectTests
 {
+    private const int DegreesFlag = 0xFB; // DEGFLG
+
+    private static readonly Lazy<AtariRoms> s_os = new(BuildOs);
+    private static readonly Lazy<ReadOnlyMemory<byte>> s_basic = new(
+        () => AtariBasicSourceTests.Assemble().Sections[0].Bytes);
+
+    private static readonly Lazy<(int TableStart, (int Address, byte[] Bytes)[] Segments)> s_evaluationState =
+        new(PrepareEvaluationState);
+
     // Lines that use every kind of statement and token: the implied LET, abbreviations, both forms of GOTO, strings,
     // arrays and substrings, constants that read differently, functions, and IF's THEN with a line or a statement.
     private static readonly string[] s_program =
@@ -40,20 +49,18 @@ public sealed class AtariBasicDialectTests
     private static BasicProgram Program(string text) =>
         BasicProgram.Parse(text, BasicDialect.AtariBasic).Program ?? throw new AssertFailedException("The program has errors.");
 
-    // An 800 at READY in the SDK's BASIC.
-    private static AtariMachine Machine()
-    {
-        byte[] image =
+    private static AtariRoms BuildOs() =>
+        new(
         [
             .. AtariFloatingPointSourceTests.Assemble().Sections[0].Bytes.Span,
             .. AtariOsSourceTests.Assemble().Sections[0].Bytes.Span
-        ];
+        ]);
 
-        AtariMachine machine = new(
-            new AtariRoms(image),
-            left: new AtariCartridge(AtariBasicSourceTests.Assemble().Sections[0].Bytes.Span));
-
-        AtariMachineTests.RunToReady(machine);
+    // An 800 at READY in the SDK's BASIC.
+    private static AtariMachine Machine()
+    {
+        AtariMachine machine = new(s_os.Value, left: new AtariCartridge(s_basic.Value.Span));
+        AtariMachineTests.RunToReady(machine).Should().Contain(line => line.Trim() == "READY");
         return machine;
     }
 
@@ -63,7 +70,7 @@ public sealed class AtariBasicDialectTests
     [TestMethod]
     public void TablesAreTheRoms()
     {
-        ReadOnlySpan<byte> rom = AtariBasicSourceTests.Assemble().Sections[0].Bytes.Span;
+        ReadOnlySpan<byte> rom = s_basic.Value.Span;
         int start = AtariBasicSyntax.TablesStart - 0xA000;
         rom.Slice(start, AtariBasicSyntax.Tables.Length).ToArray().Should().Equal(AtariBasicSyntax.Tables);
     }
@@ -212,7 +219,8 @@ public sealed class AtariBasicDialectTests
     }
 
     /// <summary>
-    ///  A string written longer than its DIM is cut to fit, as ASSIGN_STRING cuts it.
+    ///  A string written longer than its DIM is cut to fit, as ASSIGN_STRING cuts it. Mutating this machine's RAM
+    ///  and console keys leaves the next expression fixture unchanged.
     /// </summary>
     [TestMethod]
     public void LongStringsAreCut()
@@ -223,6 +231,12 @@ public sealed class AtariBasicDialectTests
         variables.Write(BasicVariableKind.String, a.ValueAddress, BasicValue.Of("ABCDEFGHIJKL"u8.ToArray()));
         variables.Read(BasicVariableKind.String, a.ValueAddress).Text.Should().Equal("ABCDEFGHI"u8.ToArray());
         Printed(machine, "A$").Should().Be("ABCDEFGHI", "BASIC reads the string as written");
+
+        machine.Keyboard.ConsoleKeys = AtariConsoleKeys.Option;
+        AtariMachine next = EvaluationMachine();
+        next.Keyboard.ConsoleKeys.Should().Be(AtariConsoleKeys.None);
+        Printed(next, "A$").Should().Be("HELLO", "each row starts with the original string");
+        machine.Keyboard.ConsoleKeys.Should().Be(AtariConsoleKeys.Option);
     }
 
     /// <summary>
@@ -347,14 +361,46 @@ public sealed class AtariBasicDialectTests
         Printed(machine, expression).Should().MatchRegex(@"^ERROR-\s+PRINT ", $"BASIC's grammar refuses PRINT {expression}");
     }
 
-    // An 800 with strings, arrays and DEG set, for the expression tests; D$ is in the variable table, with no DIM.
     private static AtariMachine EvaluationMachine()
+    {
+        (int tableStart, (int Address, byte[] Bytes)[] segments) = s_evaluationState.Value;
+        AtariMachine machine = Machine();
+        AtariBasicMemory memory = new(machine);
+        BasicProgram.Word(memory, AtariBasicDialect.Vntp).Should().Be(tableStart, "the tables use absolute addresses");
+
+        // Copy only BASIC's initialized data; keep this boot's CPU, screen editor and devices.
+        foreach ((int address, byte[] bytes) in segments)
+        {
+            for (int index = 0; index < bytes.Length; index++)
+            {
+                machine.Bus.Poke((ushort)(address + index), bytes[index]);
+            }
+        }
+
+        return machine;
+    }
+
+    // Let the ROM build the strings, arrays and DEG state once. D$ is in the variable table, with no DIM.
+    private static (int TableStart, (int Address, byte[] Bytes)[] Segments) PrepareEvaluationState()
     {
         AtariMachine machine = Machine();
         AtariMachineTests.Type(machine, "DIM A$(9),B(3,2),NOTA$(5),NOTD$(5):A$=\"HELLO\":B(2,0)=7:B(1,1)=1.5:NOTA$=\"N\":NOTD$=\"N\":DEG\r");
         AtariMachineTests.Type(machine, "10 D$=\"\"\r");
         AtariMachineTests.Type(machine, "DIM NOTASC(5)\r");
-        return machine;
+
+        AtariBasicMemory memory = new(machine);
+        int start = BasicProgram.Word(memory, AtariBasicDialect.Vntp);
+        int end = BasicProgram.Word(memory, AtariBasicDialect.BasicMemtop);
+        return (start,
+        [
+            CaptureRam(start, end - start),
+            CaptureRam(AtariBasicDialect.Vntp, AtariBasicDialect.BasicMemtop + 2 - AtariBasicDialect.Vntp),
+            CaptureRam(AtariBasicDialect.Appmhi, 2),
+            CaptureRam(DegreesFlag, 1)
+        ]);
+
+        (int Address, byte[] Bytes) CaptureRam(int address, int length) =>
+            (address, Enumerable.Range(address, length).Select(memory.Read).ToArray());
     }
 
     // The first row PRINT writes for an expression typed on the machine; an error has an empty row before it.

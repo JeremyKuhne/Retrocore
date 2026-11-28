@@ -234,7 +234,7 @@ public class Cia6526Tests
 
     /// <summary>
     ///  PB6 carries timer A's output when CRA's PBON bit is set: a toggle that a start sets high and each underflow
-    ///  inverts, or a pulse high for the cycle after each underflow.
+    ///  inverts, or a pulse high for each underflow's cycle.
     /// </summary>
     [TestMethod]
     public void TimerOutputsOnPortB()
@@ -327,7 +327,8 @@ public class Cia6526Tests
         cia.Write(Tenths, 2);
         cia.Write(ControlB, 0);
 
-        // The alarm compares as its registers are written, so the hours' write matched the reset clock's 1:00:00.0.
+        // The alarm compares as its registers are written (provisional until C1e), so the hours' write matched the
+        // reset clock's 1:00:00.0.
         cia.Read(InterruptControl).Should().Be(4);
         ReadTime(cia).Should().Equal((byte[])[0x01, 0, 0, 0], "the alarm's writes leave the clock as reset");
         TodTicks(cia, 11);
@@ -417,7 +418,7 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  Timer A counting CNT counts its rising edges, after the same start delay.
+    ///  Timer A counting CNT counts its rising edges, and the count after 0 is the underflow.
     /// </summary>
     [TestMethod]
     public void TimerACountsCntEdges()

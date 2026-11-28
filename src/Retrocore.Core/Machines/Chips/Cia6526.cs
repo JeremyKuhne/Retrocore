@@ -141,8 +141,9 @@ public sealed class Cia6526
     public byte PortAOutput => (byte)((_pra & _ddra) | ~_ddra);
 
     /// <summary>
-    ///  Gets what PB drives: the output register, or the timers' outputs on PB6 and PB7, on output pins, and high on
-    ///  input pins.
+    ///  Gets what PB drives: the output register on output pins and high on input pins, except that PB6 and PB7
+    ///  carry timer A's and timer B's outputs, whatever the data direction register says, while their control
+    ///  registers' PBON bits are set.
     /// </summary>
     public byte PortBOutput
     {

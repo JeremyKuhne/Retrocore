@@ -14,9 +14,12 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   of the chip's counters this follows: VC, VCBASE, RC and VMLI, the display and idle states, and the bad line
 ///   condition (a line from <c>$30</c> to <c>$F7</c> whose low three bits are YSCROLL's, in a frame whose line
 ///   <c>$30</c> had DEN set). On a bad line BA falls for cycles 12-54, holding the processor at its next read, and
-///   the chip takes the bus for both halves of cycles 15-54 to read the 40 characters and their colours (the
-///   c-accesses); in the first half of cycles 16-55 it reads the 40 bytes of graphics (the g-accesses), in idle state
-///   from <c>$3FFF</c> (<c>$39FF</c> with ECM). Cycles 11-15 refresh the DRAM, and the rest read <c>$3FFF</c>.
+///   three cycles after BA falls the chip takes the bus for both halves of the cycle, to cycle 54, to read the
+///   characters and their colours into the line buffer at VMLI from VC (the c-accesses); a c-access before then, when
+///   the condition comes late in a line, reads <c>$FF</c> and light grey. In the first half of cycles 16-55 it reads
+///   the graphics (the g-accesses), each drawn at its cycle's column; in display state they read the line buffer at
+///   VMLI and step VC and VMLI, and in idle state they read <c>$3FFF</c> (<c>$39FF</c> with ECM). Cycles 11-15
+///   refresh the DRAM, and the rest read <c>$3FFF</c>.
 ///  </para>
 ///  <para>
 ///   The raster counter reads the line, and in the first cycle of line 0 still the frame's last line. A raster
@@ -28,7 +31,8 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  <para>
 ///   A line is drawn at its end, from the bytes its g- and c-accesses read and the registers as they are then, in
 ///   standard, multicolour and extended colour text, and standard and multicolour bitmap; the invalid modes draw
-///   black. The sprites, their fetches and collisions, the light pen and opening the side borders are phase C1c.
+///   black. So a register written during a line changes all of it, and one written after its right border the line
+///   already shown; drawing each cycle's eight dots as the chip does comes with the sprites (phase C1c). The sprites, their fetches and collisions, the light pen and opening the side borders are phase C1c.
 ///   The sprites' pointer fetches are left out, so those cycles read <c>$3FFF</c>.
 ///  </para>
 /// </remarks>
@@ -57,8 +61,8 @@ public sealed class VicII : IVideoSource
     private readonly IVicIIMemory _memory;
     private readonly byte[] _registers = new byte[0x40];
     private readonly byte[] _frame;
-    private readonly byte[] _characters = new byte[40];
-    private readonly byte[] _colours = new byte[40];
+    private readonly byte[] _characters = new byte[64];
+    private readonly byte[] _colours = new byte[64];
     private readonly byte[] _graphics = new byte[40];
     private readonly byte[] _lineCharacters = new byte[40];
     private readonly byte[] _lineColours = new byte[40];
@@ -79,6 +83,7 @@ public sealed class VicII : IVideoSource
     private byte _refresh = 0xFF;
     private bool _verticalBorder = true;
     private bool _lineBorder = true;
+    private int _busUnavailableCycles;
     private byte _lastFetch;
 
     /// <summary>
@@ -93,12 +98,16 @@ public sealed class VicII : IVideoSource
         Model = model;
         (CyclesPerLine, LinesPerFrame, CpuHertz, _firstLine, Height) = model switch
         {
-            VicIIModel.Mos6567R8 => (65, 263, NtscCpuHertz, 28, 234),
-            VicIIModel.Mos6567R56A => (64, 262, NtscCpuHertz, 28, 234),
+            VicIIModel.Mos6567R8 => (65, 263, NtscCpuHertz, 41, 235),
+            VicIIModel.Mos6567R56A => (64, 262, NtscCpuHertz, 41, 234),
             _ => (63, 312, PalCpuHertz, 16, 272)
         };
 
         _frame = new byte[Width * Height];
+
+        // The first tick runs line 0's first cycle.
+        _line = LinesPerFrame - 1;
+        _cycle = CyclesPerLine - 1;
     }
 
     /// <summary>
@@ -132,7 +141,8 @@ public sealed class VicII : IVideoSource
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Lines 16-287 of the PAL frame, and 28-261 of the NTSC one.
+    ///   Lines 16-287 of the PAL frame, and of the NTSC one line 41 to the last and lines 0-12, past the vertical
+    ///   blank of lines 13-40.
     ///  </para>
     /// </remarks>
     public int Height { get; }
@@ -141,23 +151,23 @@ public sealed class VicII : IVideoSource
     public int CyclesPerFrame => CyclesPerLine * LinesPerFrame;
 
     /// <summary>
-    ///  Gets the line being drawn.
+    ///  Gets the line of the cycle the chip last ran, which the processor's access in that cycle sees.
     /// </summary>
     public int Line => _line;
 
     /// <summary>
-    ///  Gets the cycle of the line about to run, from 1.
+    ///  Gets the cycle the chip last ran, from 1.
     /// </summary>
     public int Cycle => _cycle + 1;
 
     /// <summary>
-    ///  Gets whether BA is low in the cycle about to run, so the processor stops at its next read.
+    ///  Gets whether BA is low in the cycle the chip last ran, so the processor stops at its next read.
     /// </summary>
     public bool BusUnavailable { get; private set; }
 
     /// <summary>
-    ///  Gets whether the chip has the bus in both halves of the cycle about to run, so the processor's accesses do not
-    ///  reach memory.
+    ///  Gets whether the chip has the bus in both halves of the cycle it last ran, which it takes three cycles after BA
+    ///  falls, so the processor's accesses do not reach memory.
     /// </summary>
     public bool ProcessorOffBus { get; private set; }
 
@@ -252,10 +262,21 @@ public sealed class VicII : IVideoSource
     }
 
     /// <summary>
-    ///  Runs one cycle: the chip's reads in both halves, its counters, and the line's drawing at its end.
+    ///  Runs the next cycle: its BA and AEC, the chip's reads in both halves, its counters, and at a line's end its
+    ///  drawing. The machine runs it before the processor's half of the cycle, which sees its BA, its first half's
+    ///  fetch on an open bus, and its registers; the processor's writes reach the chip from the next cycle.
     /// </summary>
     public void Tick()
     {
+        if (++_cycle == CyclesPerLine)
+        {
+            _cycle = 0;
+            if (++_line == LinesPerFrame)
+            {
+                _line = 0;
+            }
+        }
+
         int cycle = _cycle + 1;
         if (cycle == 1)
         {
@@ -273,6 +294,11 @@ public sealed class VicII : IVideoSource
             _display = true;
         }
 
+        // BA falls for the processor at once; the chip takes the bus three cycles later.
+        BusUnavailable = badLine && cycle is >= 12 and <= 54;
+        _busUnavailableCycles = BusUnavailable ? _busUnavailableCycles + 1 : 0;
+        ProcessorOffBus = BusUnavailable && cycle >= 15 && _busUnavailableCycles > 3;
+
         CompareRaster();
         if (cycle == 14)
         {
@@ -287,7 +313,7 @@ public sealed class VicII : IVideoSource
         // The first half: a g-access, a refresh, or an idle read.
         if (cycle is >= 16 and <= 55)
         {
-            ReadGraphics();
+            ReadGraphics(cycle - 16);
         }
         else if (cycle is >= 11 and <= 15)
         {
@@ -298,14 +324,12 @@ public sealed class VicII : IVideoSource
             _lastFetch = _memory.Fetch(0x3FFF);
         }
 
-        // The second half: on a bad line, a c-access.
+        // The second half: on a bad line, a c-access into the line buffer at VMLI, from VC. Until the chip has the bus
+        // it reads $FF, and light grey from colour RAM's lines.
         if (badLine && cycle is >= 15 and <= 54)
         {
-            // The g-accesses step VC and VMLI together from VCBASE, so this character's is VCBASE plus its index.
-            int index = cycle - 15;
-            int vc = (_vcBase + index) & 0x3FF;
-            _characters[index] = _memory.Fetch(ScreenAddress | vc);
-            _colours[index] = (byte)(_memory.FetchColour(vc) & 0x0F);
+            _characters[_vmli] = ProcessorOffBus ? _memory.Fetch(ScreenAddress | _vc) : (byte)0xFF;
+            _colours[_vmli] = ProcessorOffBus ? (byte)(_memory.FetchColour(_vc) & 0x0F) : (byte)0x0F;
         }
 
         if (cycle == 17)
@@ -336,18 +360,7 @@ public sealed class VicII : IVideoSource
         if (cycle == CyclesPerLine)
         {
             DrawLine();
-            _cycle = 0;
-            if (++_line == LinesPerFrame)
-            {
-                _line = 0;
-            }
         }
-        else
-        {
-            _cycle++;
-        }
-
-        PrepareBus();
     }
 
     /// <inheritdoc/>
@@ -436,20 +449,21 @@ public sealed class VicII : IVideoSource
         }
     }
 
-    private void ReadGraphics()
+    // A g-access, whose byte the sequencer draws at this cycle's column whatever VMLI is; in display state it reads
+    // the line buffer at VMLI and steps VC and VMLI.
+    private void ReadGraphics(int column)
     {
-        int index = _vmli;
         byte mode = _registers[0x11];
         bool extended = (mode & 0x40) != 0;
         if (!_display)
         {
-            _lineCharacters[index] = 0;
-            _lineColours[index] = 0;
-            _graphics[index] = _lastFetch = _memory.Fetch(extended ? 0x39FF : 0x3FFF);
+            _lineCharacters[column] = 0;
+            _lineColours[column] = 0;
+            _graphics[column] = _lastFetch = _memory.Fetch(extended ? 0x39FF : 0x3FFF);
         }
         else
         {
-            byte character = _characters[index];
+            byte character = _characters[_vmli];
             int address = (mode & 0x20) != 0
                 ? ((_registers[0x18] & 0x08) << 10) | ((_vc & 0x3FF) << 3) | _rc
                 : CharacterAddress | (character << 3) | _rc;
@@ -459,29 +473,18 @@ public sealed class VicII : IVideoSource
                 address &= 0x39FF;
             }
 
-            _lineCharacters[index] = character;
-            _lineColours[index] = _colours[index];
-            _graphics[index] = _lastFetch = _memory.Fetch(address);
+            _lineCharacters[column] = character;
+            _lineColours[column] = _colours[_vmli];
+            _graphics[column] = _lastFetch = _memory.Fetch(address);
             _vc = (_vc + 1) & 0x3FF;
+            _vmli = (_vmli + 1) & 63;
         }
-
-        _vmli = (_vmli + 1) % 40;
-    }
-
-    private void PrepareBus()
-    {
-        int line = _line;
-        int cycle = _cycle + 1;
-        bool enabled = _badLinesEnabled || (line == 0x30 && DisplayEnabled);
-        bool badLine = enabled && line is >= 0x30 and <= 0xF7 && (line & 7) == YScroll;
-        BusUnavailable = badLine && cycle is >= 12 and <= 54;
-        ProcessorOffBus = badLine && cycle is >= 15 and <= 54;
     }
 
     private void DrawLine()
     {
-        int row = _line - _firstLine;
-        if (row < 0 || row >= Height)
+        int row = (_line - _firstLine + LinesPerFrame) % LinesPerFrame;
+        if (row >= Height)
         {
             return;
         }
@@ -500,8 +503,8 @@ public sealed class VicII : IVideoSource
 
         byte background = (byte)(_registers[0x21] & 15);
         int scroll = _registers[0x16] & 7;
-        pixels.Slice(WindowLeft, scroll).Fill(background);
         int mode = ((_registers[0x11] >> 4) & 6) | ((_registers[0x16] >> 4) & 1);
+        pixels.Slice(WindowLeft, scroll).Fill(mode > 4 ? (byte)0 : background);
         for (int column = 0; column < 40; column++)
         {
             byte data = graphics[column];
@@ -574,7 +577,7 @@ public sealed class VicII : IVideoSource
         bool extended = (_registers[0x11] & 0x40) != 0;
         for (int row = 0; row < Height; row++)
         {
-            int line = row + _firstLine;
+            int line = (row + _firstLine) % LinesPerFrame;
             int y = line - 0x30 - YScroll;
             bool border = !DisplayEnabled || line < top || line >= bottom;
             if (!border)

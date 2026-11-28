@@ -39,18 +39,19 @@ public class C64PlaTests
         {
             for (int page = 0; page < 16; page++)
             {
-                foreach (bool write in (bool[])[false, true])
+                foreach ((bool write, int video) in Combinations())
                 {
-                    // CAS low for an access, VA14 high, BA high and I10 low for the processor.
-                    int input = ((lines & (C64Pla.LoRam | C64Pla.HiRam | C64Pla.CharEn)) << 1) | (1 << 4);
+                    // CAS low for an access and I10 low for the processor; VA14, VA13, VA12 and BA take every level,
+                    // which must not matter.
+                    int input = ((lines & (C64Pla.LoRam | C64Pla.HiRam | C64Pla.CharEn)) << 1) | (Bit(video, 0) << 4);
                     input |= Bit(page, 3) << 5 | Bit(page, 2) << 6 | Bit(page, 1) << 7 | Bit(page, 0) << 8;
-                    input |= (1 << 9) | ((write ? 0 : 1) << 11);
+                    input |= (Bit(video, 1) << 9) | ((write ? 0 : 1) << 11) | (Bit(video, 2) << 14) | (Bit(video, 3) << 15);
                     input |= Bit(lines, 4) << 12 | Bit(lines, 3) << 13;
                     C64Bank expected = Decode(Evaluate(fuses, input));
                     C64Bank actual = C64Pla.Processor(page << 12, lines, write);
                     if (expected != actual)
                     {
-                        differences.Add($"lines {lines:B5} page ${page:X}000 {(write ? "write" : "read")}: fuses {expected}, ours {actual}");
+                        differences.Add($"lines {lines:B5} page ${page:X}000 {(write ? "write" : "read")} VA14/BA/VA13/VA12 {video:B4}: fuses {expected}, ours {actual}");
                     }
                 }
             }
@@ -72,16 +73,20 @@ public class C64PlaTests
         {
             foreach (bool bankBit0 in (bool[])[false, true])
             {
-                for (int quarter = 0; quarter < 4; quarter++)
+                // The quarter of the bank, and LORAM, HIRAM, CHAREN and R/W at every level, which must not matter.
+                foreach ((int quarter, int port) in from quarter in Enumerable.Range(0, 4)
+                                                    from port in Enumerable.Range(0, 16)
+                                                    select (quarter, port))
                 {
-                    int input = ((bankBit0 ? 1 : 0) << 4) | (0xF << 5) | (1 << 9) | (1 << 10) | (1 << 11);
-                    input |= Bit(cartridge, 4) << 12 | Bit(cartridge, 3) << 13;
+                    int input = ((port & 7) << 1) | ((bankBit0 ? 1 : 0) << 4) | (0xF << 5) | (1 << 9) | (1 << 10);
+                    input |= Bit(port, 3) << 11 | Bit(cartridge, 4) << 12 | Bit(cartridge, 3) << 13;
                     input |= Bit(quarter, 1) << 14 | Bit(quarter, 0) << 15;
                     C64Bank expected = Decode(Evaluate(fuses, input));
-                    C64Bank actual = C64Pla.Video(quarter << 12, bankBit0, cartridge | C64Pla.LoRam | C64Pla.HiRam);
+                    C64Bank actual = C64Pla.Video(quarter << 12, bankBit0, cartridge | (port & 7));
                     if (expected != actual)
                     {
-                        differences.Add($"cartridge {cartridge:B5} PA0 {bankBit0} ${quarter:X}000: fuses {expected}, ours {actual}");
+                        differences.Add(
+                            $"cartridge {cartridge:B5} PA0 {bankBit0} ${quarter:X}000 port {port:B4}: fuses {expected}, ours {actual}");
                     }
                 }
             }
@@ -91,6 +96,29 @@ public class C64PlaTests
     }
 
     private static int Bit(int value, int bit) => (value >> bit) & 1;
+
+    // A read or write with each level of VA14, BA, VA13 and VA12, except a read with BA low: the processor is held
+    // then and reads again once BA is high, so C64Pla gives what that read selects. The PLA itself selects no I/O for
+    // a read while BA is low (ReadsWithBaLowSelectNoIo).
+    private static IEnumerable<(bool Write, int Video)> Combinations() =>
+        from write in (bool[])[false, true]
+        from video in Enumerable.Range(0, 16)
+        where write || (video & 2) != 0
+        select (write, video);
+
+    /// <summary>
+    ///  A read the held processor makes while BA is low gets RAM where the I/O would answer, so it clears no flags; the
+    ///  read it makes once BA is high gets the I/O.
+    /// </summary>
+    [TestMethod]
+    public void ReadsWithBaLowSelectNoIo()
+    {
+        bool[] fuses = Fuses();
+        // The standard configuration, a read of $D000 (A15, A14 and A12 high), VA14 high, no cartridge.
+        int read = (7 << 1) | (1 << 4) | (1 << 5) | (1 << 6) | (1 << 8) | (1 << 11) | (3 << 12);
+        Decode(Evaluate(fuses, read)).Should().Be(C64Bank.Ram);
+        Decode(Evaluate(fuses, read | (1 << 9))).Should().Be(C64Bank.Io);
+    }
 
     // What the active outputs select: CASRAM, BASIC, KERNAL, CHAROM, I/O, ROML or ROMH, or nothing.
     private static C64Bank Decode(int outputs)

@@ -71,7 +71,11 @@ public sealed class CommodoreKeyboard
     /// </summary>
     /// <param name="key">The key.</param>
     /// <returns>Whether it is pressed.</returns>
-    public bool IsPressed(CommodoreKey key) => (_columns[Place(key) >> 3] & (1 << (Place(key) & 7))) != 0;
+    public bool IsPressed(CommodoreKey key)
+    {
+        int place = Place(key);
+        return (_columns[place >> 3] & (1 << (place & 7))) != 0;
+    }
 
     /// <summary>
     ///  Gets a key's place in the 64's matrix: CIA 1's port A bit, the column, times 8 plus its port B bit, the row,
@@ -144,7 +148,8 @@ public sealed class CommodoreKeyboard
         CommodoreKey.Space => 60,
         CommodoreKey.Commodore => 61,
         CommodoreKey.Q => 62,
-        _ => 63
+        CommodoreKey.Stop => 63,
+        _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Not a key of the matrix.")
     };
 
     /// <summary>
@@ -175,10 +180,12 @@ public sealed class CommodoreKeyboard
     }
 
     /// <summary>
-    ///  Reads the rows: each bit low whose row has a pressed key in a column port B drives low.
+    ///  Reads the rows: each bit low whose row has a pressed key in a column driven low. The VIC-20 drives the columns
+    ///  from VIA 2's port B and reads the rows on its port A; the 64 drives them from CIA 1's port A and reads them on
+    ///  its port B.
     /// </summary>
-    /// <param name="columns">Port B's levels, a low bit selecting its column.</param>
-    /// <returns>Port A's levels.</returns>
+    /// <param name="columns">The columns' levels, a low bit driving its column.</param>
+    /// <returns>The rows' levels.</returns>
     internal byte ReadRows(byte columns)
     {
         int rows = 0;

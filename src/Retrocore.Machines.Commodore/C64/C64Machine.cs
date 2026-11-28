@@ -112,6 +112,7 @@ public sealed class C64Machine : IMachine
     /// </summary>
     public void StepCycle()
     {
+        Bus.TickVideo();
         bool irq = Bus.InterruptRequested;
         bool nmi = Bus.NonMaskableInterruptRequested;
         bool stall = Bus.Vic.BusUnavailable;

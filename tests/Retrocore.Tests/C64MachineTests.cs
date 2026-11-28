@@ -74,8 +74,9 @@ public class C64MachineTests
             machine.Keyboard.Type((byte)c).Should().BeTrue($"the 64 has a key for {c}");
         }
 
-        while (machine.Keyboard.IsTyping)
+        for (int wait = 0; machine.Keyboard.IsTyping; wait++)
         {
+            wait.Should().BeLessThan(600, "typing finishes within 30 emulated seconds");
             machine.Run(TimeSpan.FromSeconds(0.05));
         }
 
@@ -103,8 +104,8 @@ public class C64MachineTests
         screen.Should().Contain(line => line.StartsWith("READY.", StringComparison.Ordinal));
 
         // The kernal's colours: a light blue border, a blue background and light blue text, here through the banner's
-        // row, the window's second, whose third dot line is line 61 (the frame's first line is 16 on PAL, 28 on NTSC).
-        int banner = 61 - (model == VicIIModel.Mos6569 ? 16 : 28);
+        // row, the window's second, whose third dot line is line 61 (the frame's first line is 16 on PAL, 41 on NTSC).
+        int banner = 61 - (model == VicIIModel.Mos6569 ? 16 : 41);
         machine.Vic.ScannedColour(0, 0).Should().Be(14);
         Enumerable.Range(32, 320).Select(x => machine.Vic.ScannedColour(x, banner)).Should()
             .Contain(6).And.Contain(14).And.OnlyContain(colour => colour == 6 || colour == 14);
@@ -191,7 +192,9 @@ public class C64MachineTests
         machine.Bus.Write(1, 0x33);
         machine.Bus.Area(0xD000).Should().Be(C64MemoryArea.CharacterRom);
         machine.Bus.Write(1, 0x37);
-        machine.Bus.Peek(0xE123).Should().NotBe(0x5A, "the kernal is back over the RAM");
+        machine.Bus.Peek(0xE123).Should().Be(
+            File.ReadAllBytes(Path.Join(RomDirectory, C64Roms.KernalFile(3)))[0x123],
+            "the kernal is back over the RAM");
     }
 
     /// <summary>
@@ -210,6 +213,27 @@ public class C64MachineTests
         (machine.Bus.Peek(1) & 0xC0).Should().Be(0xC0);
         machine.Run(300_000);
         (machine.Bus.Peek(1) & 0xC0).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  On the 64 a key joins its column on CIA 1's port A to its row on port B, read either way; on the VIC-20 the
+    ///  same key is at its own place, a column on VIA 2's port B and a row on port A.
+    /// </summary>
+    [TestMethod]
+    public void KeyboardMatrixReadsBothWays()
+    {
+        CommodoreKeyboard c64 = new(1_000_000, CommodoreKeyboardLayout.C64);
+        c64.Set(CommodoreKey.A, pressed: true);
+        c64.IsPressed(CommodoreKey.A).Should().BeTrue();
+        c64.ReadRows(0xFD).Should().Be(0xFB, "A is column 1, row 2");
+        c64.ReadRows(0xFE).Should().Be(0xFF);
+        c64.ReadColumns(0xFB).Should().Be(0xFD);
+        c64.ReadColumns(0xF7).Should().Be(0xFF);
+
+        CommodoreKeyboard vic20 = new(1_000_000);
+        vic20.Set(CommodoreKey.A, pressed: true);
+        int place = (int)CommodoreKey.A;
+        vic20.ReadRows((byte)~(1 << (place >> 3))).Should().Be((byte)~(1 << (place & 7)));
     }
 
     // The kernal's unshifted PETSCII for each key.

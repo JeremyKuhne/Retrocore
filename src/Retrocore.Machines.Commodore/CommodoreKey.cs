@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Commodore;
 
 /// <summary>
-///  The keys of the VIC-20's and the 64's keyboards, which have the same 66 keys, by their place in the VIC-20's
+///  The 64 matrix keys of the VIC-20's and the 64's keyboards, which have the same keys, by their place in the VIC-20's
 ///  8 × 8 matrix: the value is the column (VIA 2's port B bit) times 8 plus the row (port A bit), the order of the
 ///  VIC-20 kernal's key tables at <c>$EC5E</c>. The 64 wires the same keys to other places
 ///  (<see cref="CommodoreKeyboardLayout.C64"/>). RESTORE is not in the matrix.

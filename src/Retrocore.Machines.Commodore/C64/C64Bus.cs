@@ -25,11 +25,12 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   32), the colour RAM's nybbles at <c>$D800-$DBFF</c>, CIA 1 at <c>$DC00</c> and CIA 2 at <c>$DD00</c> (every 16),
 ///   and the expansion port's I/O 1 and I/O 2 at <c>$DE00</c> and <c>$DF00</c>. A read nothing answers sees the byte
 ///   the VIC-II read in the cycle's first half, and so do a colour RAM read's top four bits. Until the SID is modelled
-///   (phase C1d) its registers keep what is written, its paddles read <c>$FF</c> and its other reads 0.
+///   (phase C1d) its writes are kept for it, its paddles read <c>$FF</c> and its other registers 0.
 ///  </para>
 ///  <para>
 ///   CIA 1 (<c>$DC00</c>), whose interrupt is the IRQ with the VIC-II's: port A drives the keyboard's columns and port
-///   B reads its rows; FLAG is the cassette's read line. CIA 2 (<c>$DD00</c>), whose interrupt is the NMI with
+///   B reads its rows; FLAG is the cassette's read line, which the Datasette drives from phase C2. CIA 2
+///   (<c>$DD00</c>), whose interrupt is the NMI with
 ///   RESTORE: PA0 and PA1 choose the VIC-II's bank (inverted, so <c>%11</c> is <c>$0000</c>), PA3-PA5 drive the serial
 ///   bus's ATN, CLK and DATA through inverters, and PA6 and PA7 read CLK and DATA. Both CIAs' TOD inputs take the
 ///   mains: 60 Hz with an NTSC VIC-II, 50 Hz with the PAL one.
@@ -54,7 +55,7 @@ public sealed class C64Bus : IProcessorBus, IVicIIMemory
     private byte _portDirection;
     private byte _portData;
     private byte _fadingBits;
-    private ulong _fadeEnd;
+    private readonly ulong[] _fadeEnd = new ulong[8];
     private ulong _cycles;
     private int _lines = C64Pla.Standard;
     private double _mainsPhase;
@@ -257,12 +258,18 @@ public sealed class C64Bus : IProcessorBus, IVicIIMemory
         Cia2.Reset();
         _portDirection = 0;
         _portData = 0;
+        _fadingBits = 0;
         UpdateLines();
         UpdateInputs();
     }
 
     /// <summary>
-    ///  Advances the devices one bus cycle.
+    ///  Runs the VIC-II's cycle, which comes before the processor's access in it.
+    /// </summary>
+    internal void TickVideo() => Vic.Tick();
+
+    /// <summary>
+    ///  Advances the other devices one bus cycle, after the processor's access in it.
     /// </summary>
     internal void Tick()
     {
@@ -277,7 +284,6 @@ public sealed class C64Bus : IProcessorBus, IVicIIMemory
             Cia2.TodTick();
         }
 
-        Vic.Tick();
         Keyboard.Tick();
         if (_restorePulse > 0)
         {
@@ -321,7 +327,15 @@ public sealed class C64Bus : IProcessorBus, IVicIIMemory
 
         // Inputs: bits 0-2 pulled up, the cassette's sense high with no key down, the motor low, and bits 6 and 7
         // their fading charge.
-        int fading = _cycles < _fadeEnd ? _fadingBits : 0;
+        int fading = 0;
+        for (int bit = 6; bit < 8; bit++)
+        {
+            if (_cycles < _fadeEnd[bit])
+            {
+                fading |= _fadingBits & (1 << bit);
+            }
+        }
+
         int inputs = 0x17 | fading;
         return (byte)((_portData & _portDirection) | (inputs & ~_portDirection));
     }
@@ -332,10 +346,13 @@ public sealed class C64Bus : IProcessorBus, IVicIIMemory
         {
             // Bits 6 and 7 turned from outputs into inputs keep the level they drove.
             int released = _portDirection & ~value & 0xC0;
-            if (released != 0)
+            _fadingBits = (byte)((_fadingBits & ~released) | (_portData & released));
+            for (int bit = 6; bit < 8; bit++)
             {
-                _fadingBits = (byte)((_fadingBits & ~released) | (_portData & released));
-                _fadeEnd = _cycles + FadeCycles;
+                if ((released & (1 << bit)) != 0)
+                {
+                    _fadeEnd[bit] = _cycles + FadeCycles;
+                }
             }
 
             _portDirection = value;

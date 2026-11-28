@@ -710,7 +710,7 @@ public sealed partial class BasicVariables
 
             if (lowest < bottom)
             {
-                string full = Mbasic ? "Out of string space." : "?OUT OF MEMORY: string space is full.";
+                string full = Mbasic ? "Out of string space" : "?OUT OF MEMORY: string space is full.";
                 throw new InvalidOperationException(LevelTwo || Model100 || ColorBasic
                     ? "?OS ERROR: out of string space; CLEAR sets aside more."
                     : full);

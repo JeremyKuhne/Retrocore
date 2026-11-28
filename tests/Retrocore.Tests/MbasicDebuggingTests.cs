@@ -49,6 +49,24 @@ public sealed class MbasicDebuggingTests
     }
 
     /// <summary>
+    ///  A string that does not fit between STREND and FRETOP gives MBASIC's own message, as its GETSPA does.
+    /// </summary>
+    [TestMethod]
+    public void AStringThatDoesNotFitIsRefused()
+    {
+        byte[] bytes = new byte[0x10000];
+        DelegateBasicMemory memory = DelegateBasicMemory.Of(bytes);
+        BasicProgram.WriteWord(memory, MbasicMemory.STREND, 0x8000);
+        BasicProgram.WriteWord(memory, MbasicMemory.FRETOP, 0x8004);
+        BasicVariables variables = new(Mbasic, memory);
+        FluentActions.Invoking(() => variables.Write(BasicVariableKind.String, 0x9000, BasicValue.Of("HELLO!"u8.ToArray())))
+            .Should().Throw<InvalidOperationException>().WithMessage("Out of string space");
+        variables.Write(BasicVariableKind.String, 0x9000, BasicValue.Of("HI"u8.ToArray()));
+        BasicProgram.Word(memory, MbasicMemory.FRETOP).Should().Be(0x8002, "FRETOP is a byte below the string");
+        BasicProgram.Word(memory, 0x9001).Should().Be(0x8003, "the string is a byte above FRETOP");
+    }
+
+    /// <summary>
     ///  Level II prints a single with six digits, as it did before MBASIC's dialect shared its formatting.
     /// </summary>
     [TestMethod]

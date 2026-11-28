@@ -351,6 +351,7 @@ public sealed class Model100BasicTests
         Convert.ToHexString(Model100Numbers.Write(0.001234, 4)).Should().Be("3E123400");
         Convert.ToHexString(Model100Numbers.Write(1.234565e-7, 4)).Should().Be("3A123457", "an exponent in the shortest form");
         Convert.ToHexString(Model100Numbers.Write(0.5, 4)).Should().Be("40500000", "fewer digits than the format");
+        Convert.ToHexString(Model100Numbers.Write(1.000025, 4)).Should().Be("41100003", "its double is just below the half");
         Convert.ToHexString(Model100Numbers.Write(1.5e20, 8)).Should().Be("5515000000000000");
         Convert.ToHexString(Model100Numbers.Write(0.999999999999995, 8)).Should().Be("4110000000000000", "a double's carry");
         ((Action)(() => Model100Numbers.Write(1e70, 8))).Should().Throw<OverflowException>();

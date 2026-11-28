@@ -410,16 +410,18 @@ internal sealed partial class LanguageWorkspace
         // Until the analyses run again, what they found last stays, so their diagnostics do not flicker off with each
         // edit while typing; an assembly they will not run on, as one with errors, drops them.
         bool analyzing = _sdkIndexed && analysis.Result.Success;
+
+        // Built outside the lock, as the documentation lint takes a while; the analyses' last findings are taken, or
+        // dropped, and the result sent under it, as below, so an attempt a newer edit replaced neither sends nor
+        // changes what the newer one carries.
+        Dictionary<string, List<Diagnostic>> published = Diagnostics(analysis);
         Dictionary<string, List<Diagnostic>>? last = null;
-        if (!analyzing) { _analysisPublished.TryRemove(root, out _); }
-        else { _analysisPublished.TryGetValue(root, out last); }
-        // Built outside the lock, as the documentation lint takes a while; sent under it, as below, so an attempt a
-        // newer edit replaced sends nothing.
-        (Dictionary<string, List<Diagnostic>> published, Dictionary<string, List<Diagnostic>> first) = Diagnostics(analysis, last);
         lock (_scheduling)
         {
             if (!Current(root, cancellation)) { return; }
-            Send(analysis, first);
+            if (!analyzing) { _analysisPublished.TryRemove(root, out _); }
+            else { _analysisPublished.TryGetValue(root, out last); }
+            Send(analysis, Joined(published, last));
         }
 
         // The static analyses come after, off the edit path: the next edit cancels them, and what they find joins
@@ -443,12 +445,7 @@ internal sealed partial class LanguageWorkspace
             return;
         }
 
-        // New lists, as the client may still hold those already published.
-        Dictionary<string, List<Diagnostic>> all = new(published, StringComparer.OrdinalIgnoreCase);
-        foreach ((string path, List<Diagnostic> list) in found)
-        {
-            all[path] = [.. all.TryGetValue(path, out List<Diagnostic>? existing) ? existing : [], .. list];
-        }
+        Dictionary<string, List<Diagnostic>> all = Joined(published, found);
 
         // Kept and sent only while this is still the root's latest attempt: Schedule replaces it under the same lock,
         // so a newer edit either comes after this send, or this attempt sees it and stops, and stale findings
@@ -468,10 +465,22 @@ internal sealed partial class LanguageWorkspace
             && _inFlight.TryGetValue(root, out CancellationTokenSource? latest)
             && latest.Token == cancellation;
 
-    // An analysis's diagnostics but the static analyses', by file: alone, and with those given to carry over.
-    private (Dictionary<string, List<Diagnostic>> Own, Dictionary<string, List<Diagnostic>> WithCarried) Diagnostics(
-        SourceAnalysis analysis,
-        Dictionary<string, List<Diagnostic>>? carried)
+    // Diagnostics by file with others added, in new lists, as the client may still hold those already published.
+    private static Dictionary<string, List<Diagnostic>> Joined(
+        Dictionary<string, List<Diagnostic>> diagnostics,
+        Dictionary<string, List<Diagnostic>>? more)
+    {
+        Dictionary<string, List<Diagnostic>> all = new(diagnostics, StringComparer.OrdinalIgnoreCase);
+        foreach ((string path, List<Diagnostic> list) in more ?? [])
+        {
+            all[path] = [.. all.TryGetValue(path, out List<Diagnostic>? existing) ? existing : [], .. list];
+        }
+
+        return all;
+    }
+
+    // An analysis's diagnostics but the static analyses', by file.
+    private Dictionary<string, List<Diagnostic>> Diagnostics(SourceAnalysis analysis)
     {
         Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string member in analysis.Members) { byFile[member] = []; }
@@ -507,13 +516,7 @@ internal sealed partial class LanguageWorkspace
             list.AddRange(InactiveHints(analysis, path));
         }
 
-        Dictionary<string, List<Diagnostic>> sent = new(byFile, StringComparer.OrdinalIgnoreCase);
-        foreach ((string path, List<Diagnostic> list) in carried ?? [])
-        {
-            sent[path] = [.. sent.TryGetValue(path, out List<Diagnostic>? own) ? own : [], .. list];
-        }
-
-        return (byFile, sent);
+        return byFile;
     }
 
     // Publishes diagnostics by file: on the files the analysis owns, and none on those it reported on before but no

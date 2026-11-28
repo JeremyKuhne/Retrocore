@@ -75,6 +75,7 @@ internal sealed class AnalysisLint
 
         List<DocumentationSet> otherSets = others is null ? [] : [.. others];
         Dictionary<ushort, (string Path, int Line)> lines = Lines(result);
+        HashSet<string> files = [with(StringComparer.OrdinalIgnoreCase), .. documentation.Files.Select(file => Path.GetFullPath(file.Path))];
         HashSet<(string Rule, string Path, int Line, string Message)> seen = [];
         foreach (InstructionSet set in Sets(documentation))
         {
@@ -93,7 +94,7 @@ internal sealed class AnalysisLint
             Reused += cache.Reused;
             Made += cache.Made;
 
-            foreach (AnalysisContractFinding finding in report.Findings) { Add(Contract(finding, lines)); }
+            foreach (AnalysisContractFinding finding in report.Findings) { Add(Contract(finding, lines, files)); }
             foreach ((ushort at, bool taken) in report.FixedConditions.OrderBy(pair => pair.Key))
             {
                 if (!lines.TryGetValue(at, out (string Path, int Line) where)) { continue; }
@@ -138,7 +139,10 @@ internal sealed class AnalysisLint
     }
 
     // A Keeps: or Uses: finding, at the instruction that changes the item where there is one, else at its section.
-    private static DocumentationDiagnostic Contract(AnalysisContractFinding finding, Dictionary<ushort, (string Path, int Line)> lines)
+    private static DocumentationDiagnostic Contract(
+        AnalysisContractFinding finding,
+        Dictionary<ushort, (string Path, int Line)> lines,
+        HashSet<string> files)
     {
         bool keeps = finding.Kind == AnalysisContractProblem.NotKept;
         string sectionName = keeps ? finding.Entry is null ? "Keeps" : "Entry" : "Uses";
@@ -150,13 +154,23 @@ internal sealed class AnalysisLint
                 : $"{finding.Routine}'s Uses:, Out: and Keeps: do not list it";
 
         DocumentationRelated related = new($"{finding.Routine}'s {sectionName}:", section.Path, section.Line);
+
+        // A section inherited from another module's file is no place for this build's exclusion, so the promise is the
+        // routine's own comment, which inherits it.
+        DocumentationRelated anchor = related;
+        if (!files.Contains(Path.GetFullPath(section.Path)))
+        {
+            (string ownPath, int ownLine) = Own(finding);
+            anchor = new(related.Message, ownPath, ownLine);
+        }
+
         if (finding.ChangedAt is { } at && lines.TryGetValue(at, out (string Path, int Line) where))
         {
             return new($"This changes {finding.Item} on a path to a return, but {promise}.", where.Path, where.Line, DocumentationSeverity.Warning, keeps ? DocumentationRules.Keeps : DocumentationRules.Uses)
             {
                 Name = finding.Item,
                 Related = [related],
-                Promise = related
+                Promise = anchor
             };
         }
 
@@ -164,15 +178,15 @@ internal sealed class AnalysisLint
             ? $"{finding.Routine}'s paths to a return leave {finding.Item} changed, but {promise}."
             : $"{finding.Routine}'s paths to a return leave {finding.Item} changed, but its Uses:, Out: and Keeps: do not list it.";
 
-        return new(message, section.Path, section.Line, DocumentationSeverity.Warning, keeps ? DocumentationRules.Keeps : DocumentationRules.Uses)
+        return new(message, anchor.Path, anchor.Line, DocumentationSeverity.Warning, keeps ? DocumentationRules.Keeps : DocumentationRules.Uses)
         {
             Name = finding.Item,
-            Promise = related
+            Promise = anchor
         };
     }
 
     // The heading of the section that made the promise: in the routine's own comments, else in those of the topic it
-    // inherits the section from; the routine's definition where neither has it.
+    // inherits the section from; the start of the routine's own comment where neither has it.
     private static (string Path, int Line) Section(AnalysisContractFinding finding, string name)
     {
         for (DocumentationTopic? topic = finding.Topic; topic is not null; topic = topic.InheritedFrom)
@@ -180,7 +194,7 @@ internal sealed class AnalysisLint
             if (Find(topic) is { } found) { return found; }
         }
 
-        return (finding.Path, finding.Line);
+        return Own(finding);
 
         (string Path, int Line)? Find(DocumentationTopic topic)
         {
@@ -203,6 +217,12 @@ internal sealed class AnalysisLint
             return null;
         }
     }
+
+    // The start of the routine's own ;; comment, which an exclusion above it covers, or its definition without one.
+    private static (string Path, int Line) Own(AnalysisContractFinding finding) =>
+        finding.Topic?.Comments.FirstOrDefault(comment => comment.Line < comment.TargetLine) is { } own
+            ? (own.Path, own.Line)
+            : (finding.Path, finding.Line);
 
     // The runs of unreached instructions, one after another in memory and in one file, as lines.
     private static IEnumerable<(string Path, int First, int Last)> Runs(

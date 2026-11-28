@@ -72,6 +72,53 @@ public class AnalysisLintTests
     }
 
     /// <summary>
+    ///  A <c>Keeps:</c> inherited from another module's file is no place for this build's exclusion, so the promise is
+    ///  the routine's own comment, which an exclusion above it covers; the related information still names the section.
+    /// </summary>
+    [TestMethod]
+    public void AKeepsFromAnotherModuleIsPromisedHere()
+    {
+        const string Other = """
+            .cpu Mos6502
+            .org $2000
+            ;; Clears A.
+            ;; Keeps: X
+            ClearA:
+                lda #0
+                rts
+            """;
+
+        const string Source = """
+            .cpu Mos6502
+            .org $1000
+            ;; Clears A another way.
+            ;; Inherit: <Other:ClearA>
+            ClearAToo:
+                ldx #0
+                txa
+                rts
+            """;
+
+        string otherPath = Path.Join(AppContext.BaseDirectory, "AnalysisLint.Other.asm");
+        AssemblyResult other = new Retrocore.Assembler.Assembler().Assemble(
+            new AssemblySource(Other, otherPath),
+            new AssemblyOptions("Mos6502", 0x2000, 0x100));
+
+        DocumentationSet otherSet = DocumentationSet.Create([DocumentationParser.Parse(Other, otherPath)], other, "Other");
+        string path = Path.Join(AppContext.BaseDirectory, "AnalysisLint.Here.asm");
+        AssemblyResult result = new Retrocore.Assembler.Assembler().Assemble(
+            new AssemblySource(Source, path),
+            new AssemblyOptions("Mos6502", 0x1000, 0x100));
+
+        DocumentationSet documentation = DocumentationSet.Create([DocumentationParser.Parse(Source, path)], result, "Here");
+        DocumentationDiagnostic diagnostic = new AnalysisLint().Check(result, documentation, [otherSet]).Should().ContainSingle().Subject;
+        diagnostic.Path.Should().Be(path);
+        diagnostic.Line.Should().Be(5);
+        diagnostic.Promise.Should().Be(new DocumentationRelated("ClearAToo's Keeps:", path, 2));
+        diagnostic.Related.Should().ContainSingle().Which.Should().Be(new DocumentationRelated("ClearAToo's Keeps:", otherPath, 3));
+    }
+
+    /// <summary>
     ///  A register changed that <c>Uses:</c>, <c>Out:</c> and <c>Keeps:</c> do not list is a warning at the change,
     ///  named for the register.
     /// </summary>

@@ -547,7 +547,9 @@ broken link.
   A `keeps` or `uses` warning is in code, but breaks a promise in a `;;` block: an exclusion that covers that
   block's `Keeps:`, `Uses:` or `Entry:` line covers the warning too, so the reason can sit with the promise, on the
   plain comment line above the block (`; retrocore: ignore=keeps:X -- INX in GetNumber and DEX in PushNoun`). The
-  warning's quick fixes write one there, as well as on its own line where that line has room.
+  warning's quick fixes write one there, as well as on its own line where that line has room. A section inherited
+  from another module's file is promised by the routine's own `;;` block, which inherits it, so the exclusion goes
+  above that.
 
   For terms that should remain plain throughout a workspace, set `retrocore.lint.unlinkedNameWords` to a list of
   case-sensitive names in VS Code's workspace or user settings. The editor combines the user, workspace and folder

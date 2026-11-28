@@ -446,6 +446,147 @@ public sealed class RecoveryJournalTests
         Offered(id).Should().NotBeNull("only a person's choice, or a session, ends the offer");
     }
 
+    /// <summary>
+    ///  A disk the journal kept whose launch image is gone shows in its drive on the machine while off, which is built
+    ///  with the drive empty for it, and saves over where its image was once asked; a gone image the journal keeps no
+    ///  disk of still fails the machine.
+    /// </summary>
+    [TestMethod]
+    public void AKeptDiskWhoseImageIsGoneShowsAndSavesWhileOff()
+    {
+        string id = Id();
+        FloppyDisk blank = new();
+        foreach (int number in Enumerable.Range(1, 10))
+        {
+            blank.Add(0, 0, new FloppySector(0, 0, (byte)number, new byte[256], doubleDensity: false));
+        }
+
+        string image = Path.Join(s_root, $"gone-{Guid.NewGuid():N}.dmk");
+        File.WriteAllBytes(image, DmkFormat.Write(blank));
+        JsonObject configuration = new()
+        {
+            ["machine"] = "trs80-model1",
+            ["disks"] = new JsonArray(image),
+            ["recoveryId"] = id,
+        };
+
+        Trs80DebugTarget running = Trs80DebugTarget.Launch((JsonObject)configuration.DeepClone());
+        FloppyDisk disk = running.Machine.Drives[0].Disk ?? throw new InvalidOperationException("The drive is empty.");
+        disk.Write(disk.Track(0, 0)[4], [.. Enumerable.Repeat((byte)0x42, 256)], 0xFB);
+        Stop(Open(id), running.Machine.Drives[0]);
+        File.Delete(image);
+
+        JsonObject describe = new() { ["configuration"] = configuration.DeepClone() };
+        JsonObject off = OffMachine.Describe(describe);
+        JsonObject media = Device(off, "disk0").Object("media") ?? throw new InvalidOperationException("The drive is empty while off.");
+        media.Bool("changed").Should().BeTrue();
+        media.Bool("kept").Should().BeTrue();
+        (media.Object("source")?.Bool("stale")).Should().BeTrue("its image is gone");
+        string problems = string.Join(" | ", off.Array("problems")?.Select(problem => problem?.GetValue<string>()) ?? []);
+        problems.Should().Contain($"{image} is gone", "the problems say the image is gone");
+
+        // Save asks first, as the file is not the one the disk was read from; agreeing writes it where it was.
+        JsonObject conflict = OffMachine.Change(Save(configuration, media.Int("generation")));
+        conflict.String("outcome").Should().Be("conflict");
+        conflict["current"].Should().BeNull("there is no file there now");
+        JsonObject again = Save(configuration, Device(conflict, "disk0").Object("media")?.Int("generation"));
+        (again["arguments"] as JsonObject)?.Add("overwrite", new JsonObject { ["sha256"] = null });
+        OffMachine.Change(again).String("outcome").Should().Be("saved");
+        DmkFormat.ReadSnapshot(File.ReadAllBytes(image)).Track(0, 0)[4].Data.ToArray().Should().AllBeEquivalentTo((byte)0x42);
+        Disks(id).Should().BeEmpty("a saved disk leaves the journal");
+
+        // With nothing kept of it, a gone image is the launch's to fail.
+        File.Delete(image);
+        JsonObject failing = new() { ["configuration"] = configuration.DeepClone() };
+        Action without = () => OffMachine.Describe(failing);
+        without.Should().Throw<IOException>();
+    }
+
+    /// <summary>
+    ///  A gone image is left out only where that empties a drive: null in a list; an Apple II's floppy
+    ///  <c>diskImage</c>, by either of the machine's names, keeping its Disk II and a <c>.d13</c>'s 13-sector card; not
+    ///  its block <c>diskImage</c>, which makes slot 7, nor an Atari's <c>executable</c>, nor an image still there.
+    /// </summary>
+    [TestMethod]
+    public void AGoneImageIsLeftOutOnlyWhereThatEmptiesADrive()
+    {
+        string gone = Path.Join(s_root, $"gone-{Guid.NewGuid():N}");
+        string here = Path.Join(s_root, $"here-{Guid.NewGuid():N}.dsk");
+        File.WriteAllBytes(here, []);
+        string[] kept = [gone + ".dsk", gone + ".d13", gone + ".po", gone + ".atr", here];
+
+        List<string> problems = [];
+        JsonObject listedLaunch = Launch("coco", "disks", new JsonArray(here, gone + ".dsk"));
+        JsonObject listed = OffMachine.WithoutGoneImages(listedLaunch, kept, problems);
+        JsonArray disks = listed["disks"] as JsonArray ?? [];
+        disks.Count.Should().Be(2);
+        disks[0]?.GetValue<string>().Should().Be(here);
+        disks[1].Should().BeNull("the drive is empty for the kept disk");
+        problems.Should().ContainSingle();
+
+        JsonObject floppyLaunch = Launch("apple2e", "diskImage", gone + ".dsk");
+        JsonObject floppy = OffMachine.WithoutGoneImages(floppyLaunch, kept, []);
+        floppy.ContainsKey("diskImage").Should().BeFalse();
+        floppy.String("diskController").Should().Be("diskII");
+        floppy.ContainsKey("diskSectors").Should().BeFalse();
+
+        JsonObject thirteenLaunch = Launch("apple2", "diskImage", gone + ".d13");
+        JsonObject thirteen = OffMachine.WithoutGoneImages(thirteenLaunch, kept, []);
+        thirteen.Int("diskSectors").Should().Be(13);
+
+        JsonObject blockLaunch = Launch("apple2", "diskImage", gone + ".po");
+        JsonObject block = OffMachine.WithoutGoneImages(blockLaunch, kept, []);
+        block.String("diskImage").Should().Be(gone + ".po", "slot 7 goes with its image");
+
+        JsonObject atariLaunch = Launch("atari800", "executable", gone + ".atr");
+        JsonObject atari = OffMachine.WithoutGoneImages(atariLaunch, kept, []);
+        atari.String("executable").Should().Be(gone + ".atr", "the executable makes its drive");
+
+        JsonObject slot7Launch = Launch("apple2", "diskImage", gone + ".dsk");
+        slot7Launch["diskController"] = "slot7";
+        JsonObject slot7 = OffMachine.WithoutGoneImages(slot7Launch, kept, []);
+        slot7.String("diskImage").Should().Be(gone + ".dsk", "the launch names its controller");
+        slot7.String("diskController").Should().Be("slot7");
+
+        JsonObject sharedLaunch = Launch("atari800", "disks", new JsonArray(gone + ".dsk"));
+        sharedLaunch["executable"] = here;
+        JsonObject shared = OffMachine.WithoutGoneImages(sharedLaunch, kept, []);
+        ((shared["disks"] as JsonArray)?[0]?.GetValue<string>()).Should().Be(gone + ".dsk", "drive 1 is the executable's to refuse");
+    }
+
+    // A launch of a machine that names one image or list of them.
+    private static JsonObject Launch(string machine, string name, JsonNode media)
+    {
+        JsonObject launch = new() { ["machine"] = machine };
+        launch[name] = media;
+        return launch;
+    }
+
+    // A save of a drive's disk on the machine while off.
+    private static JsonObject Save(JsonObject configuration, int? generation) => new()
+    {
+        ["configuration"] = configuration.DeepClone(),
+        ["request"] = "device",
+        ["arguments"] = new JsonObject
+        {
+            ["id"] = "disk0",
+            ["action"] = "save",
+            ["generation"] = generation,
+            ["supportsRetrocoreMedia"] = 1,
+        },
+    };
+
+    // A device of a machine described while off.
+    private static JsonObject Device(JsonObject machine, string id)
+    {
+        foreach (JsonObject device in (machine.Array("devices") ?? []).OfType<JsonObject>())
+        {
+            if (device.String("id") == id) { return device; }
+        }
+
+        throw new InvalidOperationException($"The machine has no {id}.");
+    }
+
     // What the host offers for a journal whose session did not end cleanly, or null.
     private static JsonObject? Offered(string id) =>
         RecoveryJournal.Unclean().OfType<JsonObject>().FirstOrDefault(journal => journal.String("id") == id);

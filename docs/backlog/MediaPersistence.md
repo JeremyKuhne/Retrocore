@@ -1021,9 +1021,21 @@ After the reviews:
      read-only, refused in place and saved as another file; a WOZ's and a JV3's lock-only change saved to the image, a
      2MG's a change and bare blocks' and a `.dsk`'s none; a restored choice no change, and saved only while it
      differs; a state from before), `Test-IIeDap.mjs`'s WOZ with its flag set, and `drives.test.ts`'s cache wording.
+   - **A kept disk whose launch image is gone (built).** The off machine builds the machine without a launch image
+     that is gone where the journal keeps a disk read from it and leaving it out only empties a drive
+     (`OffMachine.WithoutGoneImages`): null in a list of images, or the property left out, with `diskController:
+     "diskII"` (and `diskSectors: 13` for a `.d13`) for an Apple II's floppy `diskImage`, which installs the Disk II.
+     The journal puts the kept disk back in that drive, its image told as deleted at once, and it saves there as
+     another image or, once asked, over where it was, with `problems` saying the image is gone. Any other file the
+     launch needs that is gone still fails it, as the machine would not be the one that ran: a ROM, an image nothing
+     is kept of, an Apple II's block `diskImage` (slot 7) or one beside a controller the launch names, an Atari's
+     `executable` and the drive 1 it boots from, and a ProFile's `image`. Tests:
+     `RecoveryJournalTests` (a Model I's kept disk whose DMK is gone, shown changed and stale while off, its save a
+     `conflict` with no file and then written where it was, and the launch failing once nothing of it is kept; which
+     gone images are left out, by list, machine name and extension).
    - **Left for the next parts.** The machine's own eject is not yet tested through a running machine, as no test
-     program ejects a 3.5 disk. A kept disk whose launch image is gone cannot yet be shown or saved while off, as the
-     machine is not built without it. Then built disks (kept in the history once it is built, with a notice; until
+     program ejects a 3.5 disk. A launch whose image is gone still fails to start, though the machine while off shows
+     and saves its kept disk. Then built disks (kept in the history once it is built, with a notice; until
      then a built disk still loads locked), slot 7's device (which cannot be mounted again in a running machine, so it
      still loads locked, as the journal cannot keep it), Retrocore Desktop's journal, a library's lock (with
      [machine files](MachineFiles.md#libraries)), and the ATR's lock flag, which the Atari's disks do not read yet.

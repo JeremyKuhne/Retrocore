@@ -212,7 +212,11 @@ public sealed class MbasicOracleTests
         KayproTests.Screen(machine).Should().Contain("WORLDABC");
     }
 
-    private static KayproMachine StartMbasic()
+    /// <summary>
+    ///  Boots the Kaypro II's CP/M and starts MBASIC from the B: disk; inconclusive without the Kaypro disks.
+    /// </summary>
+    /// <returns>The machine, at MBASIC's Ok.</returns>
+    internal static KayproMachine StartMbasic()
     {
         KayproMachine machine = KayproTests.Boot("cpm22-rom149.img", "MBasic.img");
         KayproTests.RunUntil(machine, "A>", seconds: 10);
@@ -221,8 +225,12 @@ public sealed class MbasicOracleTests
         return machine;
     }
 
-    // Types a command and runs until MBASIC has taken it and had time to carry it out.
-    private static void Command(KayproMachine machine, string text)
+    /// <summary>
+    ///  Types a command and runs until MBASIC has taken it and had time to carry it out.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="text">The command, without its RETURN.</param>
+    internal static void Command(KayproMachine machine, string text)
     {
         KayproTests.Type(machine, text + "\r");
         while (machine.Bus.Keyboard.IsTyping) { machine.Run(KayproTiming.ClockHertz / 100); }

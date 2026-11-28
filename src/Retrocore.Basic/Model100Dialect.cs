@@ -31,6 +31,11 @@ internal sealed class Model100Dialect : BasicDialect
     /// </summary>
     internal const int StackTop = 0xF678;
 
+    /// <summary>
+    ///  TXTTAB: the first line of the program BASIC has open.
+    /// </summary>
+    internal const int ProgramStart = 0xF67C;
+
     // The error handler TEXT, TELCOM, ADDRSS, SCHEDL and the menu set, and the menu clears to start a program; and the
     // directory entry of the program BASIC has open, which the menu sets when it starts a .BA file, and BASIC when it
     // starts, LOADs or NEWs.
@@ -109,7 +114,7 @@ internal sealed class Model100Dialect : BasicDialect
     /// </remarks>
     public override BasicPointers Pointers { get; } = new()
     {
-        ProgramStart = 0xF67C,
+        ProgramStart = ProgramStart,
         Variables = 0xFBB2,
         Arrays = 0xFBB4,
         FreeStart = 0xFBB6,

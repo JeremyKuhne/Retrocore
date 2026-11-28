@@ -33,6 +33,11 @@ internal sealed class Level2Dialect : BasicDialect
     /// </summary>
     internal const int StackTop = 0x40A0;
 
+    /// <summary>
+    ///  TXTTAB: the program's first line.
+    /// </summary>
+    internal const int ProgramStart = 0x40A4;
+
     private const int StackRoom = 0x100;
 
     /// <summary>
@@ -85,7 +90,7 @@ internal sealed class Level2Dialect : BasicDialect
     /// <inheritdoc/>
     public override BasicPointers Pointers { get; } = new()
     {
-        ProgramStart = 0x40A4,
+        ProgramStart = ProgramStart,
         Variables = 0x40F9,
         Arrays = 0x40FB,
         FreeStart = 0x40FD,

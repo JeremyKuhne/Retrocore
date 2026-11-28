@@ -22,7 +22,7 @@ internal sealed partial class Trs80Model100DebugTarget
     private const ushort RamCode = 0xF5F0;
     private const int RamCodeSize = 0x90;
     private const ushort CurrentLine = 0xF67A;
-    private const ushort StackTop = 0xF678;
+    private const ushort StackTop = Model100Dialect.StackTop;
     private const ushort SavedStack = 0xFB9D;
     private const ushort TempPointer = 0xFB69;
     private const ushort FirstTemporary = 0xFB6B;
@@ -46,7 +46,7 @@ internal sealed partial class Trs80Model100DebugTarget
     private const ushort SavedText = 0xFB9B;
 
     // TXTTAB: the program's first line.
-    private const ushort TextStart = 0xF67C;
+    private const ushort TextStart = Model100Dialect.ProgramStart;
 
     private BasicRom? _basicRom;
 

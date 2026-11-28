@@ -349,6 +349,10 @@ public sealed class Model100BasicTests
         Convert.ToHexString(Model100Numbers.Write(9.999995, 4)).Should().Be("42100000", "the carry adds a digit");
         Convert.ToHexString(Model100Numbers.Write(1.5e10, 4)).Should().Be("4B150000");
         Convert.ToHexString(Model100Numbers.Write(0.001234, 4)).Should().Be("3E123400");
+        Convert.ToHexString(Model100Numbers.Write(1.234565e-7, 4)).Should().Be("3A123457", "an exponent in the shortest form");
+        Convert.ToHexString(Model100Numbers.Write(0.5, 4)).Should().Be("40500000", "fewer digits than the format");
+        Convert.ToHexString(Model100Numbers.Write(1.5e20, 8)).Should().Be("5515000000000000");
+        Convert.ToHexString(Model100Numbers.Write(0.999999999999995, 8)).Should().Be("4110000000000000", "a double's carry");
         ((Action)(() => Model100Numbers.Write(1e70, 8))).Should().Throw<OverflowException>();
         double.IsNaN(Model100Numbers.Read(Convert.FromHexString("411A0000"))).Should().BeTrue("$1A is not two digits");
         Model100Numbers.Write(1e-70, 8).Should().OnlyContain(value => value == 0);

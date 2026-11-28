@@ -704,15 +704,16 @@ public sealed partial class BasicVariables
 
             // The 8080 family's GETSPA (Level II's, MBASIC's and the Model 100's) moves FRETOP down by the length and
             // puts the string a byte above it, so FRETOP stays a byte below the lowest string; it fails below STKTOP,
-            // or MBASIC's STREND. The 6502's and the 6809's leave FRETOP on the string.
+            // or MBASIC's STREND. Color BASIC's does the same with STRTAB. The 6502's leaves FRETOP on the string.
             int lowest = place;
-            if (Typed) { place++; }
+            if (Typed || ColorBasic) { place++; }
 
             if (lowest < bottom)
             {
+                string full = Mbasic ? "Out of string space." : "?OUT OF MEMORY: string space is full.";
                 throw new InvalidOperationException(LevelTwo || Model100 || ColorBasic
                     ? "?OS ERROR: out of string space; CLEAR sets aside more."
-                    : "?OUT OF MEMORY: string space is full.");
+                    : full);
             }
 
             if (linked) { MarkGarbage(address); }

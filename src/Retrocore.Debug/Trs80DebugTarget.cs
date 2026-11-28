@@ -35,18 +35,18 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
 
     // Level II's stack and flags that its stack reset (STKINI) and READY use: the bottom of string space, the saved
     // stack for errors, the string temporaries, the last error, and the direct-mode line.
-    private const ushort StackTop = 0x40A0;
+    private const ushort StackTop = Level2Dialect.StackTop;
     private const ushort SavedStack = 0x40E8;
     private const ushort TempPointer = 0x40B3;
     private const ushort FirstTemporary = 0x40B5;
     private const ushort ErrorCode = 0x409A;
     private const ushort CurrentLine = 0x40A2;
-
-    // TXTTAB, the program's first line, and SAVTXT, the statement NEWSTT saved for errors, RESUME and CONT.
-    private const ushort TextStart = 0x40A4;
-    private const ushort SavedText = 0x40E6;
     private const ushort ErrorLine = 0x40F0;
     private const ushort InErrorHandler = 0x40F2;
+
+    // TXTTAB, the program's first line, and SAVTXT, the statement NEWSTT saved for errors, RESUME and CONT.
+    private const ushort TextStart = Level2Dialect.ProgramStart;
+    private const ushort SavedText = 0x40E6;
     private const int ForEntrySize = 17;
 
     // Level II's two-letter error codes, by the code ERROR is given in E, halved.

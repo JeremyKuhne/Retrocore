@@ -1,6 +1,7 @@
 {
-  "description": "The Apple III, sos: a SOS.INTERP on a SOS 1.3 boot disk, which calls SOS, and which SOS loads at $2000 in the system bank and starts at its first byte, with its own zero page at $1A00.",
+  "description": "The Apple III, sos: a SOS.INTERP on a SOS 1.3 boot disk, which calls SOS, and which SOS loads in the system bank, placed at the top of its bank to end at or below $9FFF, and starts at its first byte, with its own zero page at $1A00.",
   "load": "$2000",
+  "high": "$9FFF",
   "free": [
     { "start": "$2000", "end": "$B7FF" }
   ],

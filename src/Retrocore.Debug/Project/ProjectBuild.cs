@@ -52,18 +52,19 @@ internal static partial class ProjectBuild
     {
         target.RequireSupported();
 
-        // The configuration made from the memory map is written before the assembly, so it is there to read when the
-        // assembly or the memory check fails.
+        // The configuration made from the memory map is written before each link, so it is there to read when the
+        // assembly fails, and again with the map the program linked by last, before the memory check.
+        void WriteConfiguration(MemoryMap map) => File.WriteAllText(MadeConfigurationPath(target), map.LinkerConfiguration(target));
         if (target.LinkerConfiguration is null && target.MemoryMap(SdkModules.SdkDirectory) is { } map)
         {
             string made = MadeConfigurationPath(target);
             Directory.CreateDirectory(Path.GetDirectoryName(made) ?? target.Project.Intermediate);
-            File.WriteAllText(made, map.LinkerConfiguration(target));
+            WriteConfiguration(map);
         }
 
         List<StepResult> steps = ProjectSteps.Run(target.Project);
 
-        TargetBuild build = Assemble(target) with { Steps = steps };
+        TargetBuild build = Assemble(target, WriteConfiguration) with { Steps = steps };
         Write(build);
 
         // The record is written with the binary, then again with what the environment wrote: a failed environment
@@ -79,12 +80,16 @@ internal static partial class ProjectBuild
     }
 
     /// <summary>
-    ///  Assembles a target without writing anything.
+    ///  Assembles a target without writing anything itself.
     /// </summary>
     /// <param name="target">The target.</param>
+    /// <param name="placed">
+    ///  Called with the map before a map that places the program high links it again, and with the map it linked by
+    ///  last, before the check, so the build can write the configuration each link uses.
+    /// </param>
     /// <returns>The build, whose output paths are where <see cref="Build"/> would write.</returns>
     /// <exception cref="ProjectException">As <see cref="Build"/>.</exception>
-    internal static TargetBuild Assemble(ProjectTarget target)
+    internal static TargetBuild Assemble(ProjectTarget target, Action<MemoryMap>? placed = null)
     {
         target.RequireSupported();
         List<TargetSourceFile> files = target.SourceFiles();
@@ -98,12 +103,21 @@ internal static partial class ProjectBuild
         List<AssemblySource> sources =
             [.. files.Select(file => new AssemblySource(Read(target, file.Path, "source"), file.Path, file.Dialect))];
 
-        AssemblyParseResult parsed = Assembler.Assembler.Parse(sources, options);
-        if (!parsed.Success) { throw Errors(target, parsed.Diagnostics); }
-        CheckCpus(target, parsed.Project);
+        AssemblyResult result = Link(target, sources, options);
+        AssemblyResult Relink(MemoryMap at, AssemblyOptions relink)
+        {
+            // The configuration it links with again is there to read if that link fails.
+            placed?.Invoke(at);
+            return Link(target, sources, relink);
+        }
 
-        AssemblyResult result = new Assembler.Assembler().Assemble(parsed.Project, options);
-        if (!result.Success) { throw Errors(target, result.Diagnostics); }
+        if (Placed(target, new OverlayBaseResolver(OverlayBaseResolver.SdkFallback), result, Relink) is { } high)
+        {
+            (map, result) = high;
+        }
+
+        if (map is not null && target.LinkerConfiguration is null) { placed?.Invoke(map); }
+
         CheckReservedNames(target, result, sources);
         map?.Check(target, result);
 
@@ -136,6 +150,17 @@ internal static partial class ProjectBuild
         };
     }
 
+    // Parses and assembles a target's sources, checking the CPUs they name.
+    private static AssemblyResult Link(ProjectTarget target, List<AssemblySource> sources, AssemblyOptions options)
+    {
+        AssemblyParseResult parsed = Assembler.Assembler.Parse(sources, options);
+        if (!parsed.Success) { throw Errors(target, parsed.Diagnostics); }
+        CheckCpus(target, parsed.Project);
+
+        AssemblyResult result = new Assembler.Assembler().Assemble(parsed.Project, options);
+        return result.Success ? result : throw Errors(target, result.Diagnostics);
+    }
+
     /// <summary>
     ///  Gets the options a target assembles with: its CPU and load address, the native dialect, its headers' folders
     ///  on the SDK paths, its defines, the SDK's with the project's and its own, and its linker configuration, or one
@@ -149,6 +174,41 @@ internal static partial class ProjectBuild
     /// <exception cref="ProjectException">The target's memory map is missing for its RAM, or malformed.</exception>
     internal static AssemblyOptions Options(ProjectTarget target, IAssemblySourceResolver resolver, AssemblySource? linkerConfiguration) =>
         Options(target, resolver, linkerConfiguration, target.MemoryMap(SdkModules.SdkDirectory));
+
+    /// <summary>
+    ///  Links a target again where its memory map places its program high (<see cref="MemoryMap.HighLoad"/>). The
+    ///  build and the language server both do, so a source's addresses are the same in each.
+    /// </summary>
+    /// <param name="target">The target.</param>
+    /// <param name="resolver">Reads the sources' includes.</param>
+    /// <param name="result">The assembly linked at the map's load address.</param>
+    /// <param name="link">Parses and assembles the target's sources with the options given, for the map given.</param>
+    /// <returns>
+    ///  The map with the program's load address and the assembly linked there, failed when the link returns errors
+    ///  rather than throwing them; or null when the target
+    ///  has its own linker configuration, which places its program itself, its map does not place it high, it would go
+    ///  no higher, or linked there it grew past the map's <see cref="MemoryMap.High"/>, as a size taken from an
+    ///  address can (<c>.res &gt;Label</c>), so it stays at the load address.
+    /// </returns>
+    /// <exception cref="ProjectException">The target's memory map is malformed.</exception>
+    internal static (MemoryMap Map, AssemblyResult Result)? Placed(
+        ProjectTarget target,
+        IAssemblySourceResolver resolver,
+        AssemblyResult result,
+        Func<MemoryMap, AssemblyOptions, AssemblyResult> link)
+    {
+        if (target.LinkerConfiguration is not null
+            || target.MemoryMap(SdkModules.SdkDirectory) is not { } map
+            || map.High is not { } last
+            || map.HighLoad(result) is not { } high)
+        {
+            return null;
+        }
+
+        MemoryMap placed = map.At(high);
+        AssemblyResult relinked = link(placed, Options(target, resolver, linkerConfiguration: null, placed));
+        return !relinked.Success || placed.End(relinked) <= last ? (placed, relinked) : null;
+    }
 
     // The options, with the target's memory map, or null when its machine has none: the program loads at the map's
     // load address, and with no linker configuration of its own, links by the map's

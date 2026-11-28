@@ -427,7 +427,7 @@ and 4: BASIC 1's IEEE-488 bug stops disk drives) needs the
 by the SHA-1s MAME publishes (the plan said SHA-256; MAME's sets give SHA-1), in `bootImage`, the launch's
 `romDirectory`, `RETROCORE_PET_ROMS` and `RETROCORE_CACHE`. The disk is written even without them, as the writer is the host's. The adventure's `pet-basic`
 target plays both Pirate transcripts from its tape; `pet-disk` plays from the disk with the dumps, and the DAP test
-reports it skipped without them. `sos` writes the program as SOS.INTERP at `$2000` and a SOS 1.3 boot disk built from
+reports it skipped without them. `sos` writes the program as SOS.INTERP, placed at the top of the interpreter's bank to end at or below `$9FFF` (the map's `high`), and a SOS 1.3 boot disk built from
 the SDK's sources (`Apple3SdkModules.BuildSosBootDisk`), with the target's `files` as BIN files; SOS starts the
 interpreter at its first byte, which is the entry or a `JMP`. A launch boots the disk in `.D1`, and maps the program's
 lines in the memory SOS runs it in, the switched bank below `$A000` and the system RAM above, not bank 0. SOS leaves bits set in the interpreter's X-bytes (`$1600`), so a
@@ -665,6 +665,12 @@ media writers can go alongside them, each in its own change.
    SDK's first breaking change.
 7. **More environments.** `prodos`, `cpm`, `level2`, `trsdos`, `colorbasic` and `diskbasic`, and SOS interpreters that
    relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic` and `cpm` on the Kaypro II (as built under [media writers](#media-writers)).
+   SOS never relocates an interpreter: its loader loads SOS.INTERP at the address in its header, ending at or below
+   the kernel, and relocates only the drivers, into the memory below it. So the build places it: the `sos` map's
+   `high` links a program again at the top of the interpreter's bank, ending at or below `$9FFF`, leaving the memory
+   below it to the drivers. It stops at the bank's top, not the kernel's `$B800`, because SOS takes a buffer in
+   `$2000-$9FFF` as the bank, so one crossing `$A000` is read into the next bank (Pirate Adventure's game was); the
+   system RAM above is `SYSTEM_RAM`, the program's by address.
 8. **Portable macros.** A small `rc_` set (`rc_putchar`, `rc_getkey`, `rc_getline`, `rc_cls`, `rc_exit`) for every
    target, grown out of the adventure's console layer.
 9. **BASIC sources**, which load routines the same project assembles.
@@ -701,7 +707,7 @@ From walking through the open questions:
 - **Targets add sources, and platform folders are picked up by family and model**, a model's file replacing its
   family's.
 - **The Apple III starts with SOS**: a `SOS.INTERP` at a fixed address on a boot disk built from the SDK's SOS 1.3
-  sources, with relocation later.
+  sources. (SOS relocates only drivers; the build places an interpreter high instead, under phase 7.)
 - **The PET and BBC Micro are added before this plan begins**, in plans of their own. (Both have since landed.)
 - **The starting targets use each machine's usual way**: `wozmon` hex and tape on the Apple-1, a DOS 3.3 disk on the
   Apple II, a SOS disk on the Apple III, a PRG with a `SYS` line on the PET, and a DFS disk with `!BOOT` on the BBC

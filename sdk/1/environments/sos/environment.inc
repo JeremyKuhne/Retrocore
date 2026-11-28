@@ -1,15 +1,18 @@
 ; retrocore: style=strict
 ;; The sos environment: an Apple III program as SOS.INTERP on a SOS 1.3 boot disk, which SOS starts at its first byte
 ;;
-;; A project includes it as <environment.inc>. The build writes the program as SOS.INTERP, loaded at $2000 in the
-;; system bank, on a boot disk with the SDK's SOS 1.3 kernel and a SOS.DRIVER with the console's driver, and the
-;; target's files. SOS starts the program at its first byte, which is its entry or a JMP on to its start, with its own
+;; A project includes it as <environment.inc>. The build writes the program as SOS.INTERP, placed at the top of the
+;; interpreter's bank, ending at or below $9FFF, which leaves the memory below it to SOS's drivers. It goes on a boot
+;; disk with the SDK's SOS 1.3 kernel, a SOS.DRIVER with the console's driver, and the target's files. SOS
+;; starts the program at its first byte, which is its entry or a JMP on to its start, with its own
 ;; zero page at $1A00, all of it the program's to use, but not clear: SOS leaves bytes there and in the X-bytes of its
 ;; pointers, <EXTEND_PAGE>, some with bit 7 set, which sends a pointer's (zp),Y to another bank. A program that reads
 ;; its own memory through a zero-page pointer clears that pointer's X-byte first. The program calls SOS with <SosCall>:
 ;; BRK, the call's number, then the address of its parameter list, whose first byte is its count of parameters. SOS
 ;; returns with A the error, 0 when there is none, and Z set to match. A pointer in a parameter list is an address in
-;; $2000-$B7FF, in the system bank.
+;; $2000-$B7FF. A buffer starts and ends on the same side of $A000: SOS takes one from $2000-$9FFF as the interpreter's
+;; bank, which the system RAM at $A000 does not follow, so a READ past $9FFF writes another bank. The program's own
+;; memory above the bank is <SYSTEM_RAM>.
 
 .assert .defined(RC_ENV_SOS), "environment.inc for sos is for targets whose environment is sos."
 
@@ -17,6 +20,13 @@
 ;; is its zero page's ($1A00) with $0C00 flipped; SOS's listing calls it CXPAGE. With its bit 7 clear, (zp),Y and (zp,X)
 ;; read memory as an absolute address does; with it set, the bank it names.
 EXTEND_PAGE = $1600
+
+;; The system RAM above the interpreter's bank, $A000 to the kernel at $B800: the program's, as SOS gives the
+;; interpreter its memory up to the kernel, for data and buffers by address. The build places the program below it.
+SYSTEM_RAM = $A000
+
+;; How many bytes <SYSTEM_RAM> has.
+SYSTEM_RAM_SIZE = $1800
 
 ;; Makes a SOS call: BRK, then the call's number, its first argument, such as <OPEN_CALL>, then its second, the address
 ;; of the call's parameter list.

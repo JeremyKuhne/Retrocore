@@ -469,8 +469,8 @@ plan (#239).
   expansion, and the DAP scripts pass.
 
 **Built 2026-11-27** after "Start phase V6". The `cbmbasic` rename followed on 2026-11-28: the dialect, its pragma
-and file extension (`.cbmbasic.bas`), and the extension's `retrocore-cbmbasic` language and grammar, with `petbasic`,
-`.petbasic.bas` and the `retrocore-petbasic` language id still accepted.
+and file extension (`.cbmbasic.bas`), and the extension's `retrocore-cbmbasic` language and grammar, with `petbasic`
+and `.petbasic.bas` still accepted, and the `retrocore-petbasic` language id by the language server.
 
 - `Vic20DebugTarget` (machine `vic20`): `video`, `ramExpansion`, `cartridge`, `sound`, `cassette` and the drives'
   `diskUnits`, `diskModel`, `disks` and `driveRomDirectory`; BASIC and the kernal at source level from the SDK's

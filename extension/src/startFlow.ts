@@ -149,8 +149,13 @@ export function namedDialect(path: string): string | undefined {
 
     const first = text.split(/\r?\n/).find(line => line.trim().length !== 0);
     const pragma = first === undefined ? undefined : /^\s*\d*\s*(?:REM|')\s*retrocore\s+(\S+)/i.exec(first)?.[1];
-    if (pragma !== undefined) return pragma.toLowerCase();
-    return /\.([^.]+)\.bas$/i.exec(fileName(path))?.[1]?.toLowerCase();
+    const named = pragma ?? /\.([^.]+)\.bas$/i.exec(fileName(path))?.[1];
+    return named === undefined ? undefined : currentDialectName(named.toLowerCase());
+}
+
+/** A dialect's current name for one it was once called, as cbmbasic for petbasic, which the debug host still takes. */
+function currentDialectName(name: string): string {
+    return name === "petbasic" ? "cbmbasic" : name;
 }
 
 /**

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Basic;
+using Retrocore.Debug.Language;
 using System.Text;
 
 namespace Retrocore.Tests;
@@ -173,6 +174,23 @@ public sealed class PetBasicDialectTests
         BasicDialect dialect = BasicDialect.PetBasicVersion(version);
         byte[] bytes = Convert.FromHexString(hex);
         dialect.Tokenize(dialect.Detokenize(bytes)).Should().Equal(bytes);
+    }
+
+    /// <summary>
+    ///  The language server reads a Commodore BASIC document as BASIC 4 under its language id,
+    ///  <c>retrocore-cbmbasic</c>, and under the id it had before, <c>retrocore-petbasic</c>.
+    /// </summary>
+    [TestMethod]
+    public void LanguageIdsNameCommodoreBasic()
+    {
+        foreach (string id in new[] { LanguageHost.CbmBasicId, LanguageHost.PetBasicId })
+        {
+            LanguageHost.IsBasic(id).Should().BeTrue(id);
+            BasicDocuments.DialectOf(id).Should().BeSameAs(BasicDialect.PetBasic4, id);
+        }
+
+        LanguageHost.CbmBasicId.Should().Be("retrocore-cbmbasic");
+        LanguageHost.PetBasicId.Should().Be("retrocore-petbasic");
     }
 
     /// <summary>

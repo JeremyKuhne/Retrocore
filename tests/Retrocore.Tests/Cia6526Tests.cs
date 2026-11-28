@@ -111,8 +111,8 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  In one-shot mode, writing a stopped timer's high byte loads its counter and starts it, as the 64's kernal
-    ///  relies on; in continuous mode it only loads it.
+    ///  In one-shot mode, writing a stopped timer's high byte loads its counter and starts it, as MAME's 6526 does
+    ///  (provisional until phase C1e's CIA tests); in continuous mode it only loads it.
     /// </summary>
     [TestMethod]
     public void HighByteWriteStartsAOneShotTimer()

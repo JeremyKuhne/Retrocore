@@ -222,8 +222,8 @@ not the expansion port's 3K at `$0400`, which the Programmer's Reference Guide s
   - Where it differs from MAME, the class remarks say so: a row's screen address, the 6560's raster registers, which
     MAME counts 37 cycles ahead, and what an unanswered read sees.
 - **`Retrocore.Machines.Commodore.Vic20`** (in `Vic20/`):
-  - `Vic20Machine` (id `vic20`), `Vic20Bus`, `Vic20Keyboard`, `Vic20Key` (since C1b `CommodoreKeyboard` and `CommodoreKey`), `Vic20Roms`, `Vic20Expansion` and
-    `Vic20MemoryArea`. `CommodoreJoystick` is shared for the 64.
+  - `Vic20Machine` (id `vic20`), `Vic20Bus`, `Vic20Keyboard`, `Vic20Key`, `Vic20Roms`, `Vic20Expansion` and
+    `Vic20MemoryArea`; the keyboard and its keys became `CommodoreKeyboard` and `CommodoreKey` in C1b. `CommodoreJoystick` is shared for the 64.
   - The bus: RAM, the expansion blocks (3K, blocks 1, 2, 3 and 5, in any mix), the VIC's 16K view (its A13 is A15
     inverted), the colour RAM's nybbles, and the VIC at `$9000-$90FF`. A4 and A5 select the VIAs in
     `$9100-$93FF`.
@@ -543,13 +543,14 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
   and drawing each cycle's dots rather than each line at its end (so a split lands where it is written) are C1c.
 - The PLA's tests take VA14, VA13, VA12, BA and, for the VIC-II, the port's lines and R/W at every level; the map
   shows a read with BA low selects no I/O, which the held processor makes again once BA is high.
-- Every model reaches `READY.` with 38,911 bytes free on the 901227-03 kernal, and the 6567R8 on -01 and -02 too, the kernal finds PAL on the 6569, and a typed line
-  runs. `C64OracleTests` matches MAME's `c64` and `c64p` instruction by instruction, with the registers, for three
+- Every model reaches `READY.` with 38,911 bytes free on the 901227-03 kernal, and the 6567R8 on -01 and -02 too,
+  the kernal finds PAL on the 6569, and a typed line runs. `C64OracleTests` matches MAME's `c64` and `c64p` instruction by instruction, with the registers, for three
   seconds from power-on. MAME's VIC-II takes no cycles on bad lines (its beam moves as many cycles as the processor
   runs, all through the trace), so only the kernal's wait for line 0 is left out; the bad lines' timing waits for
   the VICE programs (C1e).
-- The traces found a CIA fix: a high-byte write to a stopped one-shot timer starts it, which the kernal's IOINIT
-  relies on.
+- The traces found a CIA difference: MAME's 6526 starts a stopped one-shot timer when its high byte is written,
+  which shows in the CRA the kernal reads back. The CIA does so too, provisionally: the data sheet says only that the
+  write loads the counter, and the 8520 is documented to start, so C1e's CIA programs settle it.
 - The 64 runs about 23 times real time with an NTSC VIC-II and 25 with the PAL one, with the screen on, measured by
   timing ten emulated seconds after boot on a four-core machine.
 

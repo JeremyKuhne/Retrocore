@@ -204,7 +204,7 @@ public class C64MachineTests
     [TestMethod]
     public void UnconnectedPortBitsFade()
     {
-        // At READY. the kernal has done with the port, whose reset writes it.
+        // The kernal's reset writes the port; at READY. it has done with it.
         C64Machine machine = Machine();
         RunToReady(machine);
         machine.Bus.Write(0, 0xEF);
@@ -259,32 +259,37 @@ public class C64MachineTests
     }
 
     /// <summary>
-    ///  A read the processor makes while BA is low, held on a bad line, does not reach the I/O, so it clears no CIA
-    ///  flags; the read it makes once BA is high does.
+    ///  The bus keeps a read made while BA is low, which the processor holds on a bad line, off the I/O: it gets the
+    ///  RAM under it, as the PLA selects, and clears no CIA flags. A read once BA is high reaches the CIA.
     /// </summary>
     [TestMethod]
-    public void HeldReadsLeaveTheIo()
+    public void BusKeepsHeldReadsOffTheIo()
     {
-        C64Machine machine = Machine(VicIIModel.Mos6569);
+        C64Machine machine = Machine();
         RunToReady(machine);
         machine.Cia1.Write(13, 0x7F);
         machine.Cia1.Read(13);
-        while (!machine.Vic.BusUnavailable)
-        {
-            machine.StepCycle();
-        }
-
+        StepWhile(machine, () => !machine.Vic.BusUnavailable);
         machine.Cia1.Flag = false;
-        machine.Bus.Read(0xDC0D).Should().Be(0x10, "a held read sees the flag");
-        machine.Cia1.Peek(13).Should().Be(0x10, "and leaves it set");
-        while (machine.Vic.BusUnavailable)
+        machine.Bus.Write(1, 0x34);
+        byte ram = machine.Bus.Peek(0xDC0D);
+        machine.Bus.Write(1, 0x37);
+        machine.Bus.Read(0xDC0D).Should().Be(ram, "a held read gets the RAM under the I/O");
+        (machine.Cia1.Peek(13) & 0x10).Should().Be(0x10, "and leaves the flag set");
+        StepWhile(machine, () => machine.Vic.BusUnavailable);
+        (machine.Bus.Read(0xDC0D) & 0x10).Should().Be(0x10);
+        (machine.Cia1.Peek(13) & 0x10).Should().Be(0);
+        machine.Cia1.Flag = true;
+    }
+
+    // Steps cycles while a condition holds, for at most a frame.
+    private static void StepWhile(C64Machine machine, Func<bool> condition)
+    {
+        for (int cycle = 0; condition(); cycle++)
         {
+            cycle.Should().BeLessThan(machine.Vic.CyclesPerFrame);
             machine.StepCycle();
         }
-
-        machine.Bus.Read(0xDC0D);
-        machine.Cia1.Peek(13).Should().Be(0);
-        machine.Cia1.Flag = true;
     }
 
     // The kernal's unshifted PETSCII for each key.

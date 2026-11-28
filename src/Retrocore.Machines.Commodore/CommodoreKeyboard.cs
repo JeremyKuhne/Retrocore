@@ -308,16 +308,18 @@ public sealed class CommodoreKeyboard
 
     private static readonly CommodoreKey[] s_letters =
     [
-        CommodoreKey.A, CommodoreKey.B, CommodoreKey.C, CommodoreKey.D, CommodoreKey.E, CommodoreKey.F, CommodoreKey.G, CommodoreKey.H, CommodoreKey.I,
-        CommodoreKey.J, CommodoreKey.K, CommodoreKey.L, CommodoreKey.M, CommodoreKey.N, CommodoreKey.O, CommodoreKey.P, CommodoreKey.Q, CommodoreKey.R,
-        CommodoreKey.S, CommodoreKey.T, CommodoreKey.U, CommodoreKey.V, CommodoreKey.W, CommodoreKey.X, CommodoreKey.Y, CommodoreKey.Z
+        CommodoreKey.A, CommodoreKey.B, CommodoreKey.C, CommodoreKey.D, CommodoreKey.E, CommodoreKey.F, CommodoreKey.G,
+        CommodoreKey.H, CommodoreKey.I, CommodoreKey.J, CommodoreKey.K, CommodoreKey.L, CommodoreKey.M, CommodoreKey.N,
+        CommodoreKey.O, CommodoreKey.P, CommodoreKey.Q, CommodoreKey.R, CommodoreKey.S, CommodoreKey.T, CommodoreKey.U,
+        CommodoreKey.V, CommodoreKey.W, CommodoreKey.X, CommodoreKey.Y, CommodoreKey.Z
     ];
 
     private static CommodoreKey Letter(char letter) => s_letters[letter - 'A'];
 
     private static CommodoreKey Digit(int digit) => digit switch
     {
-        0 => CommodoreKey.Digit0, 1 => CommodoreKey.Digit1, 2 => CommodoreKey.Digit2, 3 => CommodoreKey.Digit3, 4 => CommodoreKey.Digit4,
-        5 => CommodoreKey.Digit5, 6 => CommodoreKey.Digit6, 7 => CommodoreKey.Digit7, 8 => CommodoreKey.Digit8, _ => CommodoreKey.Digit9
+        0 => CommodoreKey.Digit0, 1 => CommodoreKey.Digit1, 2 => CommodoreKey.Digit2, 3 => CommodoreKey.Digit3,
+        4 => CommodoreKey.Digit4, 5 => CommodoreKey.Digit5, 6 => CommodoreKey.Digit6, 7 => CommodoreKey.Digit7,
+        8 => CommodoreKey.Digit8, _ => CommodoreKey.Digit9
     };
 }

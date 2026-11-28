@@ -13,7 +13,7 @@ namespace Retrocore.Machines.Chips;
 ///   A timer starts counting two cycles after the write that starts it and stops two cycles after the write that
 ///   stops it, counting the write's own cycle as the first. A forced load, or a load from a high-byte write while the
 ///   timer is stopped, reaches the counter in the cycle after the write, and that cycle does not count; in one-shot
-///   mode that high-byte write also starts the timer, though START is clear. A count while the counter is 0 is the
+///   mode that high-byte write also starts the timer, though START is clear, as MAME's does. A count while the counter is 0 is the
 ///   underflow, which reloads the latch instead of counting, so a latch of N underflows every N + 1 counts: every
 ///   cycle for a latch of 0, and every (A + 1) × (B + 1) cycles for timer B counting timer A's underflows.
 ///  </para>
@@ -445,8 +445,8 @@ public sealed class Cia6526
         _cntOutput = true;
     }
 
-    // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, as the kernal's IOINIT
-    // relies on.
+    // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, as MAME's 6526 does; the
+    // data sheet says only that it loads, so this is provisional until the CIA test programs (phase C1e) settle it.
     private static byte WriteLatchHigh(Cia6526Timer timer, byte control, byte value)
     {
         timer.Latch = (ushort)((value << 8) | (timer.Latch & 255));

@@ -171,27 +171,37 @@ internal sealed class AnalysisLint
         };
     }
 
-    // The heading of the section that made the promise, or the routine's definition where its comment has none, as
-    // for a section it inherits.
+    // The heading of the section that made the promise: in the routine's own comments, else in those of the topic it
+    // inherits the section from; the routine's definition where neither has it.
     private static (string Path, int Line) Section(AnalysisContractFinding finding, string name)
     {
-        foreach (DocumentationComment comment in finding.Topic?.Comments ?? [])
+        for (DocumentationTopic? topic = finding.Topic; topic is not null; topic = topic.InheritedFrom)
         {
-            foreach (DocumentationSection section in comment.Sections)
-            {
-                if (!section.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) { continue; }
-                if (finding.Entry is { } entry && name == "Entry")
-                {
-                    DocumentationEntry? named = section.Entries.FirstOrDefault(item => item.Name == entry);
-                    if (named is null) { continue; }
-                    return (comment.Path, named.Line);
-                }
-
-                return (comment.Path, section.Line);
-            }
+            if (Find(topic) is { } found) { return found; }
         }
 
         return (finding.Path, finding.Line);
+
+        (string Path, int Line)? Find(DocumentationTopic topic)
+        {
+            foreach (DocumentationComment comment in topic.Comments)
+            {
+                foreach (DocumentationSection section in comment.Sections)
+                {
+                    if (!section.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) { continue; }
+                    if (finding.Entry is { } entry && name == "Entry")
+                    {
+                        DocumentationEntry? named = section.Entries.FirstOrDefault(item => item.Name == entry);
+                        if (named is null) { continue; }
+                        return (comment.Path, named.Line);
+                    }
+
+                    return (comment.Path, section.Line);
+                }
+            }
+
+            return null;
+        }
     }
 
     // The runs of unreached instructions, one after another in memory and in one file, as lines.

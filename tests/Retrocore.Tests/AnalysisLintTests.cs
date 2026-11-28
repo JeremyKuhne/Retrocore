@@ -42,6 +42,36 @@ public class AnalysisLintTests
     }
 
     /// <summary>
+    ///  A <c>Keeps:</c> a routine inherits is the promise its findings break, so they point at the section where it
+    ///  is written, in the routine it comes from.
+    /// </summary>
+    [TestMethod]
+    public void AnInheritedKeepsIsThePromise()
+    {
+        const string Source = """
+            .cpu Mos6502
+            .org $1000
+            ;; Clears A.
+            ;; Keeps: X
+            ClearA:
+                lda #0
+                rts
+
+            ;; Clears A another way.
+            ;; Inherit: <ClearA>
+            ClearAToo:
+                ldx #0
+                txa
+                rts
+            """;
+
+        DocumentationDiagnostic diagnostic = Lint(Source).Should().ContainSingle().Subject;
+        diagnostic.Line.Should().Be(11);
+        diagnostic.Promise.Should().NotBeNull();
+        diagnostic.Promise?.Line.Should().Be(3);
+    }
+
+    /// <summary>
     ///  A register changed that <c>Uses:</c>, <c>Out:</c> and <c>Keeps:</c> do not list is a warning at the change,
     ///  named for the register.
     /// </summary>

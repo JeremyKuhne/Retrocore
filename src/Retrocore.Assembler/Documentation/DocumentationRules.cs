@@ -153,7 +153,7 @@ public static class DocumentationRules
         new(Keeps, "A routine keeps what its `Keeps:` lists on every path to its return. Narrow it to registers and flags: `keeps:X`.", TakesNames: true, Ignorable: true),
         new(Uses, "A routine with a `Uses:` section changes only what `Uses:`, `Out:` and `Keeps:` list. Narrow it to registers: `uses:Y`.", TakesNames: true, Ignorable: true),
         new(NeverTaken, "A conditional branch, call or return can go both ways: one whose flags are always the same there is never taken.", TakesNames: false, Ignorable: true),
-        new(Unreachable, "Code is reached: code that only a way a condition never goes leads to never runs.", TakesNames: false, Ignorable: true)
+        new(Unreachable, "Code runs: code that only the way a condition never goes leads to is unreachable.", TakesNames: false, Ignorable: true)
     ];
 
     /// <summary>

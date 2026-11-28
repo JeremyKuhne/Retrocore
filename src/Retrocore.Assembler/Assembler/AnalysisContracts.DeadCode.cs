@@ -55,6 +55,7 @@ internal sealed partial class AnalysisContracts
 
         while (work.TryDequeue(out ushort at))
         {
+            Cancellation.ThrowIfCancellationRequested();
             foreach (ushort next in Successors(at, fixedConditions))
             {
                 if (live.Add(next)) { work.Enqueue(next); }
@@ -64,6 +65,7 @@ internal sealed partial class AnalysisContracts
         Dictionary<ushort, IReadOnlyList<ushort>> dead = [];
         foreach ((ushort at, bool taken) in fixedConditions)
         {
+            Cancellation.ThrowIfCancellationRequested();
             if (!_engine.TryDecode(at, out DisassembledInstruction instruction)) { continue; }
             ushort next = (ushort)(at + instruction.Size);
 
@@ -78,6 +80,7 @@ internal sealed partial class AnalysisContracts
             work.Enqueue(start);
             while (work.TryDequeue(out ushort from))
             {
+                Cancellation.ThrowIfCancellationRequested();
                 foreach (ushort to in Successors(from, fixedConditions))
                 {
                     if (!live.Contains(to) && reached.Add(to)) { work.Enqueue(to); }

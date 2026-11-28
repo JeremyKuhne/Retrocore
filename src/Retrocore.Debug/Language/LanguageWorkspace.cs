@@ -413,7 +413,14 @@ internal sealed partial class LanguageWorkspace
         Dictionary<string, List<Diagnostic>>? last = null;
         if (!analyzing) { _analysisPublished.TryRemove(root, out _); }
         else { _analysisPublished.TryGetValue(root, out last); }
-        Dictionary<string, List<Diagnostic>> published = Publish(analysis, last);
+        // Built outside the lock, as the documentation lint takes a while; sent under it, as below, so an attempt a
+        // newer edit replaced sends nothing.
+        (Dictionary<string, List<Diagnostic>> published, Dictionary<string, List<Diagnostic>> first) = Diagnostics(analysis, last);
+        lock (_scheduling)
+        {
+            if (!Current(root, cancellation)) { return; }
+            Send(analysis, first);
+        }
 
         // The static analyses come after, off the edit path: the next edit cancels them, and what they find joins
         // what was published.
@@ -461,9 +468,10 @@ internal sealed partial class LanguageWorkspace
             && _inFlight.TryGetValue(root, out CancellationTokenSource? latest)
             && latest.Token == cancellation;
 
-    // Publishes an analysis's diagnostics but the static analyses', with those given to carry over, and returns them
-    // by file without those.
-    private Dictionary<string, List<Diagnostic>> Publish(SourceAnalysis analysis, Dictionary<string, List<Diagnostic>>? carried = null)
+    // An analysis's diagnostics but the static analyses', by file: alone, and with those given to carry over.
+    private (Dictionary<string, List<Diagnostic>> Own, Dictionary<string, List<Diagnostic>> WithCarried) Diagnostics(
+        SourceAnalysis analysis,
+        Dictionary<string, List<Diagnostic>>? carried)
     {
         Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string member in analysis.Members) { byFile[member] = []; }
@@ -505,8 +513,7 @@ internal sealed partial class LanguageWorkspace
             sent[path] = [.. sent.TryGetValue(path, out List<Diagnostic>? own) ? own : [], .. list];
         }
 
-        Send(analysis, sent);
-        return byFile;
+        return (byFile, sent);
     }
 
     // Publishes diagnostics by file: on the files the analysis owns, and none on those it reported on before but no

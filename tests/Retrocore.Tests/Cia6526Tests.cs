@@ -575,13 +575,9 @@ public class Cia6526Tests
     [TestMethod]
     public void CntJoinsBothSides()
     {
+        // Timer B counts CNT while timer A clocks the shift register out, with another device holding CNT low.
         Cia6526 cia = new();
         cia.Cnt = false;
-        cia.Cnt.Should().BeFalse();
-        cia.CntOutput.Should().BeTrue();
-        cia.Cnt = true;
-
-        // Timer B counts CNT while timer A clocks the shift register out.
         cia.Write(TimerALow, 1);
         cia.Write(TimerAHigh, 0);
         cia.Write(TimerBLow, 100);
@@ -590,7 +586,13 @@ public class Cia6526Tests
         cia.Write(ControlA, 0x41);
         cia.Write(SerialData, 0);
         Advance(cia, 40);
-        cia.Peek(TimerBLow).Should().Be(92, "eight rises of the CIA's own CNT");
+        cia.Peek(TimerBLow).Should().Be(100, "the pin stays low while the other device pulls it");
+        cia.CntOutput.Should().BeTrue("the byte has gone");
+
+        cia.Cnt = true;
+        cia.Write(SerialData, 0);
+        Advance(cia, 40);
+        cia.Peek(TimerBLow).Should().Be(91, "the release's rise, then eight rises of the CIA's own CNT");
     }
 
     private static void SetTime(Cia6526 cia, byte hours, byte minutes, byte seconds, byte tenths)

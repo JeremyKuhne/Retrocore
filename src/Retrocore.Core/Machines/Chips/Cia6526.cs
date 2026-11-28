@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Chips;
 ///   counting timer A's underflows.
 ///  </para>
 ///  <para>
-///   The original 6526 raises its IRQ pin a cycle after the flag, and loses timer B's flag when the interrupt
+///   The original 6526 pulls its IRQ pin low a cycle after the flag, and loses timer B's flag when the interrupt
 ///   control register is read in the cycle timer B underflows; the 8521 does neither.
 ///  </para>
 ///  <para>

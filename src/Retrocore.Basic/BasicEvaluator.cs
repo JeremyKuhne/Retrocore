@@ -456,8 +456,8 @@ public sealed partial class BasicEvaluator
         if (!Model100) { return new(new(number), precise); }
 
         // The Model 100's FIN makes a whole number in an integer's range an integer, as % does (truncating), and one
-        // whose mantissa has seven digits or more a double, as a D exponent or # does; zeros before the first other
-        // digit or the point do not count (L_3940).
+        // whose mantissa has seven digits or more a double, as a D exponent or # does. A zero before the point does
+        // not count while no other digit has (L_3940); zeros after the point do.
         bool whole = literal.AsSpan().IndexOfAny('.', 'E') < 0;
         bool integer = suffix == '%' || (suffix == '\0' && !precise && whole && number <= short.MaxValue);
         int mantissa = literal.AsSpan().IndexOfAny('E', 'D') is >= 0 and int end ? end : literal.Length;

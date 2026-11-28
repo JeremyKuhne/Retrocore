@@ -177,8 +177,8 @@ public static partial class BasicNumbers
     {
         if (value == 0) { return "0"; }
 
-        // A number that is no number, for every dialect: an infinity, or a NaN, as the Model 100's BCD with a digit past
-        // 9 reads.
+        // A value that is not finite, in any dialect: an infinity, or a NaN, which the Model 100's BCD with a digit past
+        // 9 reads as.
         if (!double.IsFinite(value)) { return value.ToString(CultureInfo.InvariantCulture); }
         string scientific = value.ToString($"E{digits - 1}", CultureInfo.InvariantCulture);
         double rounded = double.Parse(scientific, CultureInfo.InvariantCulture);

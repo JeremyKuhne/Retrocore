@@ -118,6 +118,9 @@ public sealed class Trs80Model100DebugTargetTests
             LookLikeBasic(target);
             target.BasicInDirectMode.Should().BeFalse("a .CO program the menu started leaves memory so");
 
+            // The menu, once it is drawn and reading keys.
+            Step(target, 3);
+            target.BasicInDirectMode.Should().BeFalse("the menu is running");
             target.Key('\r').Should().BeTrue();
             Step(target, 2);
             target.BasicInDirectMode.Should().BeTrue("RETURN on the menu's first entry starts BASIC");

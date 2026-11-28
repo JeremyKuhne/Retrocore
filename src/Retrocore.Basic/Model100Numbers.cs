@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using System.Globalization;
-using System.Text;
 
 namespace Retrocore.Basic;
 
@@ -33,14 +32,21 @@ internal static class Model100Numbers
         if (exponent == 0) { return 0; }
 
         // The digits as text, parsed once, so the double is the one nearest the decimal value.
-        StringBuilder text = new((bytes[0] & Sign) != 0 ? "-0." : "0.");
+        Span<char> text = stackalloc char[24];
+        int length = 0;
+        if ((bytes[0] & Sign) != 0) { text[length++] = '-'; }
+        text[length++] = '0';
+        text[length++] = '.';
         for (int index = 1; index < bytes.Length; index++)
         {
-            text.Append((char)('0' + (bytes[index] >> 4))).Append((char)('0' + (bytes[index] & 0x0F)));
+            text[length++] = (char)('0' + (bytes[index] >> 4));
+            text[length++] = (char)('0' + (bytes[index] & 0x0F));
         }
 
-        text.Append('E').Append(exponent - Bias);
-        return double.Parse(text.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture);
+        text[length++] = 'E';
+        (exponent - Bias).TryFormat(text[length..], out int written, provider: CultureInfo.InvariantCulture);
+        length += written;
+        return double.Parse(text[..length], NumberStyles.Float, CultureInfo.InvariantCulture);
     }
 
     /// <summary>

@@ -22,7 +22,8 @@ internal sealed class Apple3PascalReadSkip
     private const int SectorSize = 256;
     private const int TrackSize = 16 * SectorSize;
     private const byte Volume = 254;
-    private const string KernelHash = "6A8593274AF167B2BFD48CE556C907F5E30C0749EB1221BEE0970B3E19CB2F2D";
+    private const string Sos13KernelHash = "6A8593274AF167B2BFD48CE556C907F5E30C0749EB1221BEE0970B3E19CB2F2D";
+    private const string Pascal10KernelHash = "8FC5D966835AD1E1E08F9C9D4EC2B027401C5B7370BC74EBC81B92AB12A9A196";
     private const string BootHash = "370BE5F0C1B57B606D6C7312F99E5F6064BF405B22430AB53D9BEC9BCC0F7520";
     private const string SequencerHash = "E5E30615040567C1E7A2D21599681F8DAC820EDBDCDA177B816A64D74B3A12F2";
 
@@ -105,12 +106,23 @@ internal sealed class Apple3PascalReadSkip
         SosVolume volume = SosVolume.Read(system, proDosOrder: false);
         if (!volume.Files.Any(file => file.Name == "SOS.KERNEL")) { return null; }
         byte[] kernel = volume.ReadFile("SOS.KERNEL");
-        if (!Matches(kernel, KernelHash)) { return null; }
+        string kernelHash = Convert.ToHexString(SHA256.HashData(kernel));
+        if (kernelHash is not (Sos13KernelHash or Pascal10KernelHash)) { return null; }
         var sdk = Apple3SdkModules.AssembleSosKernel(Path.Join(sources, "Sos", "SosKernel.asm"));
-        if (!kernel.AsSpan().SequenceEqual(sdk.Sections[0].Bytes.Span)) { return null; }
 
         int Address(string name) => (int)sdk.Symbols[$"DISK3::{name}"];
-        int offset = (int)sdk.Symbols["BLADISK3"] - Apple3SdkModules.SosKernelOrigin - (int)sdk.Symbols["ORGDISK3"];
+        int driverStart = (int)sdk.Symbols["ORGDISK3"];
+        int driverOffset = (int)sdk.Symbols["BLADISK3"] - Apple3SdkModules.SosKernelOrigin;
+        int driverCodeLength = Address("PREVUNIT") - driverStart;
+        ReadOnlySpan<byte> expectedKernel = sdk.Sections[0].Bytes.Span;
+        // The 1.0 fixture has the same driver code and addresses, but different initial workspace bytes.
+        if (kernel.Length != expectedKernel.Length
+            || !kernel.AsSpan(driverOffset, driverCodeLength).SequenceEqual(expectedKernel.Slice(driverOffset, driverCodeLength)))
+        {
+            return null;
+        }
+
+        int offset = driverOffset - driverStart;
         int boundary = FindCall(kernel, offset, Address("FINDIT"), Address("SIOWRITE"), Address("FINDSECT"));
         int continuation = FindCall(kernel, offset, boundary + 3, Address("SIOWRITE"), Address("READ")) + 3;
         int first = FindCall(kernel, offset, Address("READREQ2"), Address("READOK"), Address("SECTORIO")) + 3;
@@ -267,16 +279,26 @@ internal sealed class Apple3PascalReadSkip
         SectorsRead++;
     }
 
-    private static int? BufferOffset(Apple3Bus bus)
+    /// <summary>
+    ///  Maps the decoder's 256-byte destination if it is contiguous RAM and does not alias SOS scratch space.
+    /// </summary>
+    /// <param name="bus">The Apple III bus at the decoder's entry.</param>
+    /// <returns>The physical RAM offset, or null when the ROM decoder must handle the destination.</returns>
+    internal static int? BufferOffset(Apple3Bus bus)
     {
         // STA ($9B),Y sees the X-byte for the high pointer byte, in SOS's extension page.
         int address = bus.Peek(0x9B) | (bus.Peek(0x9C) << 8);
-        if (address < 0x0400 || address + SectorSize > 0xB800) { return null; }
         byte extension = bus.Peek(0x149C);
-        int Offset(ushort at) => (extension & 0x80) != 0 ? bus.ExtendedOffset(extension, at) : bus.RamOffset(at);
+        bool extended = (extension & 0x80) != 0;
+        if (address < (extended ? 0x0100 : 0x0400) || address + SectorSize > 0xB800) { return null; }
+
+        int Offset(ushort at) => extended ? bus.ExtendedOffset(extension, at) : bus.RamOffset(at);
         int first = Offset((ushort)address);
         int last = Offset((ushort)(address + SectorSize - 1));
+        // Low logical addresses are admissible only when the X-byte maps them away from system scratch RAM.
+        bool lowSystemRam = address < 0x0400 && last >= bus.Ram.Length - 0x8000;
         if (last != first + SectorSize - 1
+            || lowSystemRam
             || Overlaps(bus.StackOffset)
             || Overlaps(bus.RamOffset(0))
             || Overlaps(bus.RamOffset(0x1400)))

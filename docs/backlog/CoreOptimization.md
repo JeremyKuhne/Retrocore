@@ -595,6 +595,31 @@ sustained active-device controls rather than idle BASIC alone.
 None of these replace the design changes under each core's Headroom (Z80 step programs, the 6502's per-fetch
 handler, the IIe's lazy AY and VIA catch-up): those are where the large gains are, on any runtime.
 
+## Apple III Pascal 1.2 self-rebuild
+
+Release .NET 11 JIT, Windows x64, Ryzen 9 9950X3D, affinity `0x50`. Control: `08f0d221`, with tools-disk Skip
+already enabled. Each run executes the full rebuild and compares its segments. All prototype outputs matched the
+unaccelerated compiler and intrinsic-unit files byte for byte.
+
+The SOS interpreter accounted for at least 72% of sampled guest cycles in the main compile. ETW placed 40% of
+sampled host CPU in the inlined stepping loop and 18% in Apple III bus advancement. The stepping bucket includes
+inlined machine code; it is not the cost of checking Skip.
+
+| Candidate | Standalone Release result | Decision |
+| --- | --- | --- |
+| Bypass SoftCard bookkeeping for stock machine cycles | One screen saved 3.14 s of command wall time, another 0.66 s; a separate pilot was slower than both controls. | No repeatable win; reverted. |
+| Update beam and blanking signals only at transition points | 66.89 s vs 64.51 s control. | Reverted. |
+| Fetch opcodes directly from ordinary RAM, bypassing the general bus read | 65.18 s vs 63.87 s control. | Reverted. |
+| Handle zero-page reads before checking the X-byte latch | 63.26 s vs 63.20 s with the other changes already applied. | Reverted. |
+| Allow verified low-address banked RAM for decoder Skip | Median test 62.91 -> 60.82 s; median command 63.87 -> 61.65 s. The three pairs ran the same 1.2 test and skipped 15,484 rather than 10,726 decodes. | Kept for the private harness. |
+
+The larger test-group opportunity was to extend the same shortcut to the 1.0 and 1.1 rebuilds. The 1.0 fixture has a
+different kernel hash but the same Disk III driver instructions. Standalone paired screens put whole-command wall
+time at 80.45 -> 60.53 s for 1.0 and 81.76 -> 59.49 s for 1.1, before the banked-decoder change was combined with
+them. Three interleaved commands selecting all three rebuilds with affinity `0x5555` measured 89.60 s median
+(88.84-89.68 s) before and 71.75 s median (70.42-72.12 s) after. This is a compiler-group measurement, not a
+solution-wide timing. The emulator cycle and PGO paths are unchanged.
+
 ## Not measured yet
 
 - The Model I's loop (`Trs80Machine.StepCycle`: the Z80 plus `Trs80Bus.Tick` per T-state).

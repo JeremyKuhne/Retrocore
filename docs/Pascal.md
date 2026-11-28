@@ -397,9 +397,10 @@ untyped VAR, a set's a set of its words, and a word an integer; and the variable
 (`UnVm`), with padding between. It is written beside the program as `NAME.UNITn.text`, is compiled first for its
 interface, which the program's `USES (*$U UNITn.CODE*) UNITn` reads, and is not linked, as the system has its code.
 Each Apple III Pascal Compiler so rebuilds from its decompiled source to the same segments
-(`Apple3PascalCompilerRoundTripTests`). The 1.2 self-rebuild opts in to skipping standard sector reads from its private
-tools disk (`.D2`) under the verified SOS 1.3 and boot ROM. Skip supplies already-decoded sectors to supported SOS
-RAM buffers; it runs the ROM decoder if the buffer or continuation is outside that scope. SOS still seeks, restores
+(`Apple3PascalCompilerRoundTripTests`). These rebuilds opt in to skipping standard sector reads from their private
+tools disks (`.D2`) under the verified kernels and boot ROM. Skip supplies already-decoded sectors to supported SOS
+RAM buffers, including low addresses mapped into a non-system bank by the X-byte. It runs the ROM decoder if the
+buffer or continuation is outside that scope. SOS still seeks, restores
 interrupts, and runs the full compiler. Intrinsic-unit compilation and output writes use the regular disk path.
 This is not a debugger Disk Speed mode: the shortcut doesn't reproduce rotation, decoder scratch writes, or
 intermediate interrupts during the skipped work.

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Machines.Apple3;
 
 namespace Retrocore.Tests;
@@ -403,6 +404,42 @@ public class Apple3BusTests
         bus.ExtendedBank.Should().Be(0x81);
         bus.DmaRead(0x3005).Should().Be(0xA5);
         bus.ExtendedBank.Should().Be(0x81, "the 6502's latch stays for its instruction");
+    }
+
+    /// <summary>
+    ///  Low decoder addresses are safe only when the X-byte moves the entire sector into banked RAM.
+    /// </summary>
+    /// <param name="address">The decoder's logical destination.</param>
+    /// <param name="extension">The extension byte of the SOS buffer pointer.</param>
+    /// <param name="supported">Whether to use Skip for the buffer.</param>
+    [TestMethod]
+    [DataRow(0x022A, 0x84, true)]
+    [DataRow(0x0300, 0x83, true)]
+    [DataRow(0x00FF, 0x84, false)]
+    [DataRow(0x0200, 0x8F, false)]
+    [DataRow(0x0200, 0x00, false)]
+    public void DecoderSkipUsesMappedRamBelow0400(int address, int extension, bool supported)
+    {
+        Apple3Bus bus = Bus();
+        SetEnvironment(bus, BaseEnvironment);
+        SetZeroPage(bus, 0x18);
+        bus.Write(0x9B, (byte)address);
+        bus.Write(0x9C, (byte)(address >> 8));
+        bus.Write(0x149C, (byte)extension);
+
+        int? destination = Apple3PascalReadSkip.BufferOffset(bus);
+        if (!supported)
+        {
+            destination.Should().BeNull();
+            return;
+        }
+
+        int offset = destination ?? throw new AssertFailedException("The decoder buffer should be mapped to banked RAM.");
+        _ = bus.Read(0x9C);
+        bus.Write((ushort)address, 0xA5);
+        bus.Write((ushort)(address + 255), 0x5A);
+        bus.Ram[offset].Should().Be(0xA5);
+        bus.Ram[offset + 255].Should().Be(0x5A);
     }
 
     private static Apple3Bus Bus(int ramKilobytes = 256) => new(Roms([0xA9]), ramKilobytes);

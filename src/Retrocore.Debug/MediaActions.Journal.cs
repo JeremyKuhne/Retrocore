@@ -201,6 +201,9 @@ internal static partial class MediaActions
                     CodecOf(source.Object("codec")),
                     FileRevision.FromJson(source.Object("baseline") ?? throw new InvalidDataException("It has no baseline.")));
 
+                // An image gone since is told at once, as the machine while off is built only for the request.
+                if (!File.Exists(from.Path)) { from.Check = new ImageCheck(Current: null, ReadOnly: false); }
+
                 string format = disk.String("format") ?? "";
                 KeptDisk? outside = null;
                 IMediumSlot? slot = null;

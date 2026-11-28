@@ -95,20 +95,25 @@ internal static class OffMachine
 
         lock (s_gate)
         {
-            // Slot 7's image comes from the launch: one the saved machine moved builds it, while the launch stays its own.
-            IDebugTarget target = Build(LaunchMedia.WithSaved(configuration, parameters["machineState"]));
-            RecoveryJournal? journal = null;
+            List<string> problems = [];
+
+            // A journal a running session has is its own; the off machine shows the disks only once it stops.
+            RecoveryJournal? journal = configuration.String("recoveryId") is { } id ? RecoveryJournal.Open(id, problems, claim: false) : null;
+            IDebugTarget? target = null;
             try
             {
-                List<string> problems = parameters["machineState"] is JsonObject saved
-                    ? MachineConfiguration.Restore(target, saved)
-                    : [];
-
-                // A journal a running session has is its own; the off machine shows the disks only once it stops.
-                if (configuration.String("recoveryId") is { } id && RecoveryJournal.Open(id, problems, claim: false) is { } opened)
+                // Slot 7's image comes from the launch: one the saved machine moved builds it, while the launch stays
+                // its own. A launch image that is gone, of a disk the journal kept, leaves its drive for the kept disk.
+                JsonObject launch = LaunchMedia.WithSaved(configuration, parameters["machineState"]);
+                target = Build(journal is null ? launch : WithoutGoneImages(launch, journal, problems));
+                if (parameters["machineState"] is JsonObject saved)
                 {
-                    journal = opened;
-                    s_snapshots = Snapshots(opened);
+                    problems.AddRange(MachineConfiguration.Restore(target, saved));
+                }
+
+                if (journal is not null)
+                {
+                    s_snapshots = Snapshots(journal);
                     problems.AddRange(MediaActions.Recover(target.Devices, journal));
                 }
 
@@ -136,6 +141,128 @@ internal static class OffMachine
             }
         }
     }
+
+    /// <summary>
+    ///  Gets a launch configuration without the images it names that are gone, where the recovery journal keeps a disk
+    ///  read from that image, so the machine is built with the drive empty for the kept disk to go back in.
+    /// </summary>
+    /// <param name="configuration">The launch configuration.</param>
+    /// <param name="journal">The machine's journal.</param>
+    /// <param name="problems">Where to say which images are gone.</param>
+    /// <returns>
+    ///  The configuration, or a copy without them
+    ///  (<see cref="WithoutGoneImages(JsonObject, IEnumerable{string}, List{string})"/>).
+    /// </returns>
+    internal static JsonObject WithoutGoneImages(JsonObject configuration, RecoveryJournal journal, List<string> problems)
+    {
+        List<string> kept = [];
+        foreach (JsonObject entry in journal.Kept)
+        {
+            if (entry.Object("source")?.String("path") is { } path) { kept.Add(path); }
+        }
+
+        return WithoutGoneImages(configuration, kept, problems);
+    }
+
+    /// <summary>
+    ///  Gets a launch configuration without the images it names that are gone, of the images kept disks were read from.
+    /// </summary>
+    /// <param name="configuration">The launch configuration.</param>
+    /// <param name="kept">The images the kept disks were read from, by their full paths.</param>
+    /// <param name="problems">Where to say which images are gone.</param>
+    /// <returns>
+    ///  The configuration, or a copy with each such image left out: as null in a list of images (an empty drive), or
+    ///  with the property gone. An Apple II's floppy <c>diskImage</c> also installs the Disk II, which the copy then
+    ///  asks for with <c>diskController</c>, and a <c>.d13</c> its 13-sector card, with <c>diskSectors</c>.
+    /// </returns>
+    /// <remarks>
+    ///  <para>
+    ///   Only an image a kept disk came from is left out, and only where leaving it out empties a drive: any other
+    ///   file a launch needs that is gone, such as a ROM, still fails it, as do an Atari's <c>executable</c>, which
+    ///   makes its drive, an Apple II's block <c>diskImage</c>, which makes slot 7, and a ProFile's <c>image</c>,
+    ///   as the machine would not be the one that ran.
+    ///  </para>
+    /// </remarks>
+    internal static JsonObject WithoutGoneImages(JsonObject configuration, IEnumerable<string> kept, List<string> problems)
+    {
+        StringComparer files = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        List<string> missing = [];
+        foreach (string path in kept)
+        {
+            if (Path.IsPathFullyQualified(path) && !File.Exists(path)) { missing.Add(Path.GetFullPath(path)); }
+        }
+
+        HashSet<string> gone = new(missing, files);
+        if (gone.Count == 0) { return configuration; }
+
+        bool Gone(JsonNode? node, out string path)
+        {
+            path = node is JsonValue value && value.TryGetValue(out string? text) && text.Length != 0 ? text : "";
+            if (path.Length == 0) { return false; }
+            try
+            {
+                return gone.Contains(Path.GetFullPath(path));
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return false;
+            }
+        }
+
+        string? machine;
+        try
+        {
+            machine = DebugMachines.Require(configuration.String("machine"));
+        }
+        catch (ArgumentException)
+        {
+            // A machine that is none is the build's to refuse.
+            return configuration;
+        }
+
+        bool apple2 = machine == DebugMachines.Apple2;
+        JsonObject without = (JsonObject)configuration.DeepClone();
+        foreach ((string name, JsonNode? node) in configuration)
+        {
+            if (node is JsonArray list)
+            {
+                JsonArray copy = without[name] as JsonArray ?? [];
+                for (int index = 0; index < list.Count; index++)
+                {
+                    // An Atari's executable boots from drive 1, which the launch refuses to share with disks.
+                    if (index == 0 && name == "disks" && configuration["executable"] is not null) { continue; }
+                    if (!Gone(list[index], out string path)) { continue; }
+                    copy[index] = null;
+                    problems.Add(GoneProblem(path));
+                }
+
+                continue;
+            }
+
+            if (name == "executable" || !Gone(node, out string gonePath)) { continue; }
+            bool block = Path.GetExtension(gonePath).ToLowerInvariant() is ".po" or ".hdv" or ".2mg";
+            if (apple2 && name == "diskImage")
+            {
+                // A block image makes slot 7, which goes with it; a floppy installs the Disk II, which stays. A
+                // controller the launch names is its own, so slot 7 with a floppy is still the build's to refuse.
+                string? controller = configuration.String("diskController");
+                if (controller is not (null or "diskII") || (controller is null && block)) { continue; }
+                without["diskController"] = "diskII";
+                if (Path.GetExtension(gonePath).Equals(".d13", StringComparison.OrdinalIgnoreCase) && configuration["diskSectors"] is null)
+                {
+                    without["diskSectors"] = 13;
+                }
+            }
+
+            without.Remove(name);
+            problems.Add(GoneProblem(gonePath));
+        }
+
+        return without;
+    }
+
+    private static string GoneProblem(string path) =>
+        $"{path} is gone, so the machine is built without it, for the disk kept from it in the last run.";
 
     // The snapshot of the kept disk in each drive, as the journal names it now.
     // An entry whose fields are not what they should be names nothing here, rather than failing the request.

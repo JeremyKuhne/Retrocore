@@ -59,6 +59,9 @@ internal sealed partial class AnalysisContracts
     // The addresses of exported labels, which programs outside the assembly may call with any values.
     private readonly HashSet<ushort> _exported = [];
 
+    // The addresses of labels (not equates).
+    private readonly HashSet<ushort> _labels = [];
+
     // The jumps and branches to each address, by their addresses.
     private readonly Dictionary<ushort, List<ushort>> _jumpSites = [];
     private const int MaximumCallStates = 16;
@@ -359,7 +362,12 @@ internal sealed partial class AnalysisContracts
         foreach (AssemblySymbol defined in result.SymbolDefinitions)
         {
             // A label is a way in; an equate, as CR = $0D, is a number, and an exported label one outside code calls.
-            if (!defined.IsConstant) { _entered.Add((ushort)defined.Value); }
+            if (!defined.IsConstant)
+            {
+                _entered.Add((ushort)defined.Value);
+                _labels.Add((ushort)defined.Value);
+            }
+
             if (defined.IsExported && !defined.IsConstant) { _exported.Add((ushort)defined.Value); }
         }
 
@@ -495,7 +503,8 @@ internal sealed partial class AnalysisContracts
     private static AnalysisContractFinding Finding(AnalysisContract contract, string item, AnalysisContractProblem kind, ushort? at) =>
         new(contract.Topic.Name, contract.Address, item, kind, at, contract.Topic.Path, contract.Topic.Line)
         {
-            Entry = contract.Entry
+            Entry = contract.Entry,
+            Topic = contract.Topic
         };
 
     /// <summary>
@@ -506,11 +515,96 @@ internal sealed partial class AnalysisContracts
     internal AnalysisRoutineSummary? Analyzed(ushort address)
     {
         if (_analyzed.TryGetValue(address, out AnalysisRoutineSummary? known)) { return known; }
+        Cancellation.ThrowIfCancellationRequested();
         _analyzed[address] = null;
         IReadOnlySet<ushort>? own = _contracts.TryGetValue(address, out AnalysisContract? contract) ? contract.Own : null;
-        AnalysisRoutineSummary summary = _engine.Analyze(address, own);
+
+        // An earlier check's analysis stands where the code it followed and what it took of its callees are the
+        // same; the cache holds analyses without a memory map only, as a map makes data tables part of them.
+        AnalysisRoutineCache? cache = _map is null ? Cache : null;
+        if (cache?.Find(address, own) is { } earlier && Unchanged(earlier))
+        {
+            _analyzed[address] = earlier.Summary;
+            cache.Keep(address, own, earlier, reused: true);
+            return earlier.Summary;
+        }
+
+        List<(bool Tail, ushort Address, AnalysisRoutineSummary? Summary)> callees = [];
+        _callees.Push(callees);
+        AnalysisRoutineSummary summary;
+        try
+        {
+            summary = _engine.Analyze(address, own);
+        }
+        finally
+        {
+            _callees.Pop();
+        }
+
         _analyzed[address] = summary;
+        if (cache is not null)
+        {
+            ushort[] visited = [.. summary.Visited.Order()];
+            cache.Keep(address, own, new(summary, visited, Snapshot(visited), callees), reused: false);
+        }
+
         return summary;
+    }
+
+    /// <summary>
+    ///  Gets or sets the analyses of an earlier check of the same program in the same instruction set, which this
+    ///  check takes where they still hold and adds its own to; null for none.
+    /// </summary>
+    internal AnalysisRoutineCache? Cache { get; init; }
+
+    /// <summary>
+    ///  Gets or sets what stops the check, between the analyses of routines.
+    /// </summary>
+    internal CancellationToken Cancellation { get; init; }
+
+    // The callees each analysis under way took, innermost last, for the cache.
+    private readonly Stack<List<(bool Tail, ushort Address, AnalysisRoutineSummary? Summary)>> _callees = [];
+
+    // Whether an earlier analysis still holds: the same bytes where it went, and the same of each callee it took.
+    private bool Unchanged(AnalysisRoutineCacheEntry earlier)
+    {
+        if (!Snapshot(earlier.Visited).AsSpan().SequenceEqual(earlier.Bytes)) { return false; }
+
+        // What the callees are now is no callee of the analysis that asked for this one.
+        _callees.Push([]);
+        try
+        {
+            foreach ((bool tail, ushort address, AnalysisRoutineSummary? taken) in earlier.Callees)
+            {
+                AnalysisRoutineSummary? now = tail ? RoutineAt(address) : Callee(address);
+                if (!AnalysisRoutineCache.SameToCallers(now, taken)) { return false; }
+            }
+        }
+        finally
+        {
+            _callees.Pop();
+        }
+
+        return true;
+    }
+
+    // The bytes an analysis read at each address it reached, with whether each is assembled and whether a store may
+    // change it.
+    private byte[] Snapshot(ushort[] visited)
+    {
+        byte[] bytes = new byte[visited.Length * AnalysisRoutineCache.Window * 2];
+        int at = 0;
+        foreach (ushort address in visited)
+        {
+            for (int offset = 0; offset < AnalysisRoutineCache.Window; offset++)
+            {
+                ushort read = (ushort)(address + offset);
+                bytes[at++] = _defined[read] ? _memory[read] : (byte)0;
+                bytes[at++] = (byte)((_defined[read] ? 1 : 0) | (_patched[read] ? 2 : 0));
+            }
+        }
+
+        return bytes;
     }
 
     // The start of the straight run of code an instruction is in: back over instructions that fall into the next,
@@ -701,12 +795,26 @@ internal sealed partial class AnalysisContracts
     }
 
     // A call takes the callee's contract where it has one, as its callers rely on it, or its code's analysis.
-    private AnalysisRoutineSummary? Callee(ushort address) =>
-        _contracts.TryGetValue(address, out AnalysisContract? contract) ? Documented(contract, address) : Analyzed(address);
+    private AnalysisRoutineSummary? Callee(ushort address)
+    {
+        AnalysisRoutineSummary? summary = _contracts.TryGetValue(address, out AnalysisContract? contract)
+            ? Documented(contract, address)
+            : Analyzed(address);
+
+        if (_callees.TryPeek(out var taken)) { taken.Add((false, address, summary)); }
+        return summary;
+    }
 
     // A branch, jump or fall-through to a documented routine's start is a tail call into it.
-    private AnalysisRoutineSummary? RoutineAt(ushort address) =>
-        _contracts.TryGetValue(address, out AnalysisContract? contract) && contract.Address == address ? Documented(contract, address) : null;
+    private AnalysisRoutineSummary? RoutineAt(ushort address)
+    {
+        AnalysisRoutineSummary? summary = _contracts.TryGetValue(address, out AnalysisContract? contract) && contract.Address == address
+            ? Documented(contract, address)
+            : null;
+
+        if (_callees.TryPeek(out var taken)) { taken.Add((true, address, summary)); }
+        return summary;
+    }
 
     // What a routine promises, entered at its start or an Entry: label: Keeps:, and where there is a Uses:, every
     // register it and Out: do not list; without Uses:, what its code from there is found to keep as well.

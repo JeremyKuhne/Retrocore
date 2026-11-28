@@ -154,6 +154,7 @@ internal sealed partial class LanguageWorkspace
         {
             _analyses.TryRemove(root, out _);
             _lastGood.TryRemove(root, out _);
+            _lints.TryRemove(root, out _);
             if (!_published.TryRemove(root, out HashSet<string>? published)) { continue; }
             lock (published)
             {
@@ -401,10 +402,37 @@ internal sealed partial class LanguageWorkspace
         }
 
         Release(root);
-        Publish(analysis);
+        Dictionary<string, List<Diagnostic>> published = Publish(analysis);
+
+        // The static analyses come after, off the edit path: the next edit cancels them, and what they find joins
+        // what was published.
+        Dictionary<string, List<Diagnostic>> found;
+        try
+        {
+            found = AnalysisDiagnostics(analysis, cancellation);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // A fault in the analyses leaves the other diagnostics as published.
+            Console.Error.WriteLine($"The static analysis of {root} failed: {exception}");
+            return;
+        }
+
+        if (found.Count != 0)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            foreach ((string path, List<Diagnostic> list) in found)
+            {
+                if (!published.TryGetValue(path, out List<Diagnostic>? existing)) { published[path] = existing = []; }
+                existing.AddRange(list);
+            }
+
+            Send(analysis, published);
+        }
     }
 
-    private void Publish(SourceAnalysis analysis)
+    // Publishes an analysis's diagnostics but the static analyses', and returns them by file.
+    private Dictionary<string, List<Diagnostic>> Publish(SourceAnalysis analysis)
     {
         Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string member in analysis.Members) { byFile[member] = []; }
@@ -439,6 +467,16 @@ internal sealed partial class LanguageWorkspace
         {
             list.AddRange(InactiveHints(analysis, path));
         }
+
+        Send(analysis, byFile);
+        return byFile;
+    }
+
+    // Publishes diagnostics by file: on the files the analysis owns, and none on those it reported on before but no
+    // longer includes.
+    private void Send(SourceAnalysis analysis, Dictionary<string, List<Diagnostic>> diagnostics)
+    {
+        Dictionary<string, List<Diagnostic>> byFile = new(diagnostics, StringComparer.OrdinalIgnoreCase);
 
         // A target reports only on the sources it owns, so a source two targets assemble shows its own target's.
         foreach (string path in byFile.Keys.Where(path => !analysis.Owns(path)).ToList()) { byFile.Remove(path); }

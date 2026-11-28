@@ -23,22 +23,57 @@ internal static class LintEditor
     ///  The name the preferred quick fix writes: a historical name's current name, or what a <c>.using</c> makes it.
     /// </param>
     /// <param name="alternative">A second name a quick fix may write, for a shadowed historical name.</param>
+    /// <param name="lineOf">
+    ///  The range of a line of a file, for a diagnostic that spans lines and for its related places; null to take
+    ///  each such line from its start.
+    /// </param>
     /// <returns>The editor's diagnostic.</returns>
     internal static Diagnostic ToDiagnostic(
         DocumentationDiagnostic diagnostic,
         LspRange lineRange,
         string? replacement,
-        string? alternative = null)
+        string? alternative = null,
+        Func<string, int, LspRange>? lineOf = null)
     {
         JsonObject data = [];
         if (diagnostic.Name is { } name) { data["name"] = name; }
         if (replacement is not null) { data["replacement"] = replacement; }
         if (alternative is not null) { data["alternative"] = alternative; }
+
+        // The ;; line whose promise the problem breaks, where an exclusion covers it too, when it is in the same file.
+        if (diagnostic.Promise is { } promise
+            && string.Equals(Path.GetFullPath(promise.Path), Path.GetFullPath(diagnostic.Path), StringComparison.OrdinalIgnoreCase))
+        {
+            data["promise"] = promise.Line;
+        }
+
+        LspRange Line(string path, int line) => lineOf?.Invoke(path, line) ?? new LspRange(line, 0, line, 0);
+        LspRange range = diagnostic.Column is int column
+            ? new LspRange(diagnostic.Line, column, diagnostic.Line, column + diagnostic.Length)
+            : lineRange;
+
+        // A run of lines, as unreached code, ends with its last line.
+        if (diagnostic.LastLine is int last && last > diagnostic.Line)
+        {
+            LspRange end = Line(diagnostic.Path, last);
+            range = new LspRange(range.Start.Line, range.Start.Character, end.End.Line, end.End.Character);
+        }
+
+        List<DiagnosticRelatedInformation> related = [.. diagnostic.Related.Select(place => new DiagnosticRelatedInformation
+        {
+            Location = new()
+            {
+                Uri = DocumentUri.FromFileSystemPath(Path.GetFullPath(place.Path)),
+                Range = Line(place.Path, place.Line)
+            },
+            Message = place.Message
+        })];
+
         return new Diagnostic
         {
-            Range = diagnostic.Column is int column
-                ? new LspRange(diagnostic.Line, column, diagnostic.Line, column + diagnostic.Length)
-                : lineRange,
+            Range = range,
+            IsUnnecessary = diagnostic.Unnecessary,
+            RelatedInformation = related.Count == 0 ? null : related,
             Severity = diagnostic.Severity switch
             {
                 DocumentationSeverity.Error => DiagnosticSeverity.Error,
@@ -106,6 +141,15 @@ internal static class LintEditor
             if (Here(lines, line, item) is { } here)
             {
                 actions.Add((JsonNode)Action($"Ignore {item} {here.Where}", uri, diagnostic, [here.Edit], preferred: false));
+            }
+
+            // A problem in code that breaks a ;; promise can be ignored with the promise, as for a routine's Keeps:.
+            if (diagnostic["data"]?["promise"] is JsonValue promised
+                && promised.TryGetValue(out int promise)
+                && promise != line
+                && Here(lines, promise, item) is { } documented)
+            {
+                actions.Add((JsonNode)Action($"Ignore {item} for the comment that promises it", uri, diagnostic, [documented.Edit], preferred: false));
             }
 
             actions.Add((JsonNode)Action($"Ignore {item} in this file", uri, diagnostic, [File(lines, item)], preferred: false));

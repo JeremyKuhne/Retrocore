@@ -30,6 +30,11 @@ internal sealed record AnalysisContractFinding(
     /// </summary>
     public string? Entry { get; init; }
 
+    /// <summary>
+    ///  Gets the routine's documentation, inheritance merged, whose sections made the promise.
+    /// </summary>
+    public Retrocore.Documentation.DocumentationTopic? Topic { get; init; }
+
     /// <inheritdoc/>
     public override string ToString()
     {

@@ -9,6 +9,10 @@ namespace Retrocore.Debug.Language;
 
 internal sealed partial class LanguageWorkspace
 {
+    // Each root's static analyses, which keep routines' analyses from one edit to the next.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, AnalysisLint> _lints =
+        new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     ///  Creates a resolver for an analysis's documentation, reaching the SDK's ROM sources as other modules.
     /// </summary>
@@ -109,12 +113,57 @@ internal sealed partial class LanguageWorkspace
         Dictionary<DocumentationDiagnostic, (string Name, string? Alternative)> replacements = [];
         List<DocumentationDiagnostic> own = [.. Deprecated(analysis), .. HistoricalNames(analysis, replacements)];
         Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
-        foreach (DocumentationDiagnostic diagnostic in ResolverFor(analysis).Lint(own, DocumentationRules.EditorRules))
+        foreach (DocumentationDiagnostic diagnostic in ResolverFor(analysis).Lint(own, DocumentationRules.NameRules))
         {
             string path = Path.GetFullPath(diagnostic.Path);
             if (!byFile.TryGetValue(path, out List<Diagnostic>? list)) { byFile[path] = list = []; }
             (string Name, string? Alternative)? fix = replacements.TryGetValue(diagnostic, out var found) ? found : null;
             list.Add(LintEditor.ToDiagnostic(diagnostic, LineRange(path, diagnostic.Line, 0), fix?.Name, fix?.Alternative));
+        }
+
+        return byFile;
+    }
+
+    /// <summary>
+    ///  Gets the static analyses' problems as editor diagnostics, by file, less what the files' <c>ignore=</c>
+    ///  exclusions turn off, with information for each exclusion of an analysis rule that turns nothing off.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   They run only once the SDK is indexed, as the documentation's do, for <c>Inherit:</c> from other modules, and
+    ///   only on an assembly without errors. The root's <see cref="AnalysisLint"/> keeps each routine's analysis for
+    ///   the next edit.
+    ///  </para>
+    /// </remarks>
+    /// <param name="analysis">The analysis.</param>
+    /// <param name="cancellation">Stops the analyses, as a newer edit does.</param>
+    /// <returns>The diagnostics by file; none when the analyses did not run.</returns>
+    internal Dictionary<string, List<Diagnostic>> AnalysisDiagnostics(SourceAnalysis analysis, CancellationToken cancellation)
+    {
+        Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
+        if (!_sdkIndexed || !analysis.Result.Success) { return byFile; }
+        AnalysisLint lint = _lints.GetOrAdd(analysis.Root, _ => new());
+        List<DocumentationDiagnostic> found = lint.Check(
+            analysis.Result,
+            analysis.Documentation,
+            analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation),
+            cancellation);
+
+        // Only the analysis rules' exclusions are checked here; the others were with the documentation.
+        List<DocumentationDiagnostic> kept = DocumentationExclusions.Apply(
+            found,
+            analysis.Documentation.Files,
+            exclusion => DocumentationRules.AnalysisRules.Contains(exclusion.Rule));
+
+        foreach (DocumentationDiagnostic diagnostic in kept)
+        {
+            string path = Path.GetFullPath(diagnostic.Path);
+            if (!byFile.TryGetValue(path, out List<Diagnostic>? list)) { byFile[path] = list = []; }
+            list.Add(LintEditor.ToDiagnostic(
+                diagnostic,
+                LineRange(path, diagnostic.Line, 0),
+                replacement: null,
+                lineOf: (file, line) => LineRange(Path.GetFullPath(file), line, 0)));
         }
 
         return byFile;

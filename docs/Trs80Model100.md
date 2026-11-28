@@ -198,8 +198,32 @@ for its words is still to come.
 
 While BASIC is at its prompt, **Retrocore: Open BASIC Program** edits the program BASIC has open as text: a `.BA`
 file after `LOAD`, or its unsaved program. Saving writes it back over that file, moving the files after it; at the
-menu, in TEXT or while a program runs, it is refused. Line-by-line BASIC stepping and a `basic` launch are not offered
-yet; they are next, now that the ROM is an SDK source.
+menu, in TEXT or while a program runs, it is refused.
+
+**Debugging BASIC.** With the ROM's source mapped (the US Model 100's or Tandy 102's ROM), a `basic` launch boots to
+the menu, enters BASIC, writes the file's program over BASIC's and runs it, on a BASIC thread beside the 80C85's:
+
+```json
+{
+    "type": "retrocore",
+    "request": "launch",
+    "name": "Model 100 BASIC",
+    "machine": "trs80-model100",
+    "romDirectory": "${userHome}/Retrocore/trs80m100-roms",
+    "basic": "${workspaceFolder}/game.model100.bas",
+    "stopOnEntry": true
+}
+```
+
+- Stepping goes statement by statement through colons, breakpoints go on the file's lines, and the call stack shows
+  each GOSUB below the line it called.
+- The Variables view shows BASIC's variables, arrays and FOR loops, and can change them. Numbers are the ROM's BCD,
+  double precision unless `DEFSNG`, `DEFINT` or a suffix says otherwise, so `B=2.5` is a double named `B`.
+- BASIC's errors stop at the statement that fails, with the ROM's message (`?UL Error in 10`); the exception filters
+  choose whether one an `ON ERROR GOTO` handler takes stops too, and whether STOP, END and BREAK do.
+- BASIC is at its prompt only while it is the program running: when no other program has set the error handler at
+  `$F652`, and the directory entry at `$FA8C`, of the program the menu started, is a `.BA` file's or BASIC's unsaved
+  program's.
 
 ## Testing
 
@@ -218,6 +242,11 @@ yet; they are next, now that the ROM is an SDK source.
 - `Trs80Model100RomSourceTests`: the ROM's source builds both models' ROMs, their digests pinned so no ROM is
   needed, with Microsoft's and Tandy's names where the ROM has them; with the ROMs, each build compares byte for
   byte. `Trs80Model100DebugTargetTests` check that the debugger maps the source onto either ROM and onto no other.
+- `Model100BasicTests` and `tools/Test-Trs80Model100BasicDap.mjs` debug BASIC: the BCD numbers and FOR entries the
+  ROM stored (pinned), and with the ROM, the variables and loops a program leaves, a value written that `PRINT` reads
+  back, BASIC's prompt however BASIC starts, and through the debug adapter on both models, a file launched and
+  stopped on entry, stepped through colons, stopped in a GOSUB, its variables, loops and program, an error with its
+  message, and one statement start for each pass though RST 7.5 interrupts it.
 - `Model100BasicTests`: the tokenizer against the bytes the ROM stored for typed lines (pinned, so they need no ROM),
   listings, renumbering, and with the ROM, its keyword table, typed lines read back, and a program written into RAM
   that BASIC runs.

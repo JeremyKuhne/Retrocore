@@ -62,7 +62,7 @@ NOTRNG:
     RC
     INR A
     XTHL
-    LXI H,$FBBA
+    LXI H,DEFTBL
     MVI B,$00
     DAD B
 

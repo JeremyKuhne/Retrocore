@@ -178,4 +178,138 @@ public sealed class Model100BasicTests
         screen.Should().Contain(" 7  14  21").And.Contain("DONE").And.Contain("KEPT");
         BasicProgram.Read(Dialect, memory).Lines.Select(line => line.Number).Should().Equal(10, 20, 30);
     }
+
+    /// <summary>
+    ///  BASIC is at its prompt after RETURN on the menu's first entry, and not at the menu, in TEXT or while a program
+    ///  runs; inconclusive without the user's ROM.
+    /// </summary>
+    [TestMethod]
+    public void BasicsPromptIsSeenHoweverBasicStarts()
+    {
+        Trs80Model100Machine machine = Trs80Model100RomTests.Boot("m100.bin");
+        IBasicMemory memory = Model100FilesTests.Memory(machine);
+        Dialect.InDirectMode(memory).Should().BeFalse("the menu is running");
+        Trs80Model100RomTests.Type(machine, "\r");
+        machine.RunSeconds(1);
+        Dialect.InDirectMode(memory).Should().BeTrue("RETURN on the menu's first entry starts BASIC");
+        Trs80Model100RomTests.Type(machine, "10 GOTO 10\rRUN\r");
+        machine.RunSeconds(1);
+        Dialect.InDirectMode(memory).Should().BeFalse("line 10 runs");
+        machine.Keyboard.Type(140).Should().BeTrue();
+        machine.RunSeconds(1);
+        Dialect.InDirectMode(memory).Should().BeTrue("BREAK stops the program");
+        Trs80Model100RomTests.Type(machine, "MENU\r");
+        machine.RunSeconds(1);
+        Dialect.InDirectMode(memory).Should().BeFalse("the menu is running again");
+        Trs80Model100RomTests.Type(machine, "TEXT\r");
+        machine.RunSeconds(1);
+        Dialect.InDirectMode(memory).Should().BeFalse("TEXT is running");
+    }
+
+    /// <summary>
+    ///  The debugger reads the variables and the FOR loop as the ROM leaves them, its numbers BCD and double precision
+    ///  unless DEF'd or suffixed, and a value it writes reads back through BASIC's own PRINT; inconclusive without the
+    ///  user's ROM.
+    /// </summary>
+    [TestMethod]
+    public void VariablesAreTheRoms()
+    {
+        Trs80Model100Machine machine = Trs80Model100RomTests.Boot("m100.bin");
+        Trs80Model100RomTests.Type(machine, "BASIC\r");
+        machine.RunSeconds(1);
+        IBasicMemory memory = Model100FilesTests.Memory(machine);
+        const string Program = """
+            10 DEFSNG S:A%=-5:B=1.5:C=-0.001:D#=1/3:E$="HI":S=2.5:T!=123456:DIM F(3):F(1)=7
+            20 FOR I%=1 TO 9:FOR S=2 TO 8 STEP 2:FOR L=5 TO 1 STEP -1:STOP
+
+            """;
+
+        Model100FilesTests.Parse(Program).Write(memory);
+        Trs80Model100RomTests.Type(machine, "RUN\r");
+        machine.RunSeconds(2);
+
+        BasicVariables variables = new(Dialect, memory);
+        Dictionary<string, BasicValue> values = variables.Simple().ToDictionary(variable => variable.Name, variable => variables.Read(variable.Kind, variable.ValueAddress));
+        values.Keys.Should().Equal("A%", "B", "C", "D", "E$", "S", "T!", "I%", "L");
+        values["A%"].Number.Should().Be(-5);
+        values["B"].Number.Should().Be(1.5);
+        values["C"].Number.Should().BeApproximately(-0.001, 1e-15);
+        values["D"].Number.Should().BeApproximately(1.0 / 3, 1e-14);
+        System.Text.Encoding.ASCII.GetString(values["E$"].Text ?? []).Should().Be("HI");
+        values["S"].Number.Should().Be(2);
+        values["T!"].Number.Should().Be(123456);
+        BasicArray array = variables.Arrays().Should().ContainSingle().Which;
+        array.Name.Should().Be("F");
+        variables.Read(array.Kind, array.ElementsAddress + array.ElementSize).Number.Should().Be(7);
+
+        int stack = BasicProgram.Word(memory, 0xFB9D);
+        IReadOnlyList<BasicLoop> loops = variables.Loops(stack, 25, 7);
+        loops.Select(loop => (loop.Step, loop.Limit)).Should().Equal((-1.0, 1.0), (2.0, 8.0), (1.0, 9.0));
+
+        BasicVariable b = variables.Find("B").Should().NotBeNull().And.Subject.As<BasicVariable>();
+        variables.Write(b.Kind, b.ValueAddress, new BasicValue(12.5));
+        Trs80Model100RomTests.Type(machine, "PRINT B\r");
+        machine.RunSeconds(1);
+        machine.ScreenText().Should().Contain(" 12.5");
+    }
+
+    /// <summary>
+    ///  The Model 100's BCD numbers read and write as the ROM stored them (pinned, so no ROM is needed): an exponent
+    ///  byte with the sign in bit 7 and the power of ten plus $40, then two digits a byte.
+    /// </summary>
+    /// <param name="hex">The bytes the ROM stored.</param>
+    /// <param name="value">Their value.</param>
+    [TestMethod]
+    [DataRow("41150000", 1.5)]
+    [DataRow("BE100000", -0.001)]
+    [DataRow("46123456", 123456.0)]
+    [DataRow("41200000", 2.0)]
+    [DataRow("00000000", 0.0)]
+    [DataRow("4115000000000000", 1.5)]
+    [DataRow("C110000000000000", -1.0)]
+    public void BcdNumbersAreTheRoms(string hex, double value)
+    {
+        byte[] bytes = Convert.FromHexString(hex);
+        Model100Numbers.Read(bytes).Should().BeApproximately(value, Math.Abs(value) * 1e-15);
+        Convert.ToHexString(Model100Numbers.Write(value, bytes.Length)).Should().Be(hex);
+    }
+
+    /// <summary>
+    ///  A third, the ROM's 1/3 as a double, rounds to its 14 digits, and a single to its 6; past the exponent's range is
+    ///  an overflow, and below it zero.
+    /// </summary>
+    [TestMethod]
+    public void BcdNumbersRound()
+    {
+        Convert.ToHexString(Model100Numbers.Write(1.0 / 3, 8)).Should().Be("4033333333333333");
+        Convert.ToHexString(Model100Numbers.Write(2.0 / 3, 4)).Should().Be("40666667");
+        ((Action)(() => Model100Numbers.Write(1e70, 8))).Should().Throw<OverflowException>();
+        Model100Numbers.Write(1e-70, 8).Should().OnlyContain(value => value == 0);
+    }
+
+    /// <summary>
+    ///  The FOR loops on BASIC's stack read as the ROM pushed them (pinned): a double's, a single's and an integer's,
+    ///  each 25 bytes, with a GOSUB's 7 above them.
+    /// </summary>
+    [TestMethod]
+    public void LoopsAreTheRoms()
+    {
+        byte[] ram = new byte[0x10000];
+        const int Stack = 0xF27D;
+        string[] entries =
+        [
+            "8C000064004180",
+            "816480FF05C11000000000000041100000000000000A003480",
+            "815D800101412041204120412041200000000041800A002480",
+            "81588001FFD700D700D700D700D7001680010009000A001680"
+        ];
+
+        Convert.FromHexString(string.Concat(entries)).CopyTo(ram, Stack);
+        BasicVariables variables = new(Dialect, DelegateBasicMemory.Of(ram));
+        IReadOnlyList<BasicLoop> loops = variables.Loops(Stack, 25, 7);
+        loops.Should().Equal(
+            new BasicLoop(0x8064, -1, 1, 10),
+            new BasicLoop(0x805D, 2, 8, 10),
+            new BasicLoop(0x8058, 1, 9, 10));
+    }
 }

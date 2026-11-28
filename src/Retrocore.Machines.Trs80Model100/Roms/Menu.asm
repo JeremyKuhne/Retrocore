@@ -73,7 +73,7 @@ L_5811:
 
 L_5823:
     SUB A
-    STA PRGNAM
+    STA MNUNAM
     STA D_FDEE
     MOV L,A
     CALL L_59E5
@@ -93,7 +93,7 @@ L_5837:
     CALL POSIT
     SUB A
     STA D_FDED
-    LXI H,PRGNAM
+    LXI H,MNUNAM
     INR A
 
 L_585A:
@@ -294,7 +294,7 @@ L_5975:
     POP H
     CALL L_59C9
     PUSH H
-    LXI H,PRGNAM
+    LXI H,MNUNAM
     PUSH H
     CALL L_59AD
     POP H
@@ -510,7 +510,7 @@ L_5AA6:
 
 CHKDC:
     MVI A,$08
-    LXI H,PRGNAM
+    LXI H,MNUNAM
     CALL L_5A62
 
 L_5AB1:
@@ -532,7 +532,7 @@ L_5AB6:
     CALL L_59AD
     POP H
     MVI C,$09
-    LXI D,PRGNAM
+    LXI D,MNUNAM
     CALL L_5A6D
     JNZ L_5AD8
     POP H

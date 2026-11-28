@@ -1,0 +1,85 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Globalization;
+
+namespace Retrocore.Basic;
+
+/// <summary>
+///  The Model 100's BCD numbers: an exponent byte, then the mantissa's digits two to a byte.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The exponent byte holds the sign in bit 7 and the power of ten, plus <c>$40</c>, in the rest; the mantissa is
+///   0.d1d2d3..., its first digit not zero, so <c>41 15 00 00</c> is 1.5 and <c>BE 10 00 00</c> is -0.001. Zero has
+///   an exponent byte of zero. A single takes 4 bytes, 6 digits; a double 8 bytes, 14 digits.
+///  </para>
+/// </remarks>
+internal static class Model100Numbers
+{
+    private const int Bias = 0x40;
+    private const byte Sign = 0x80;
+
+    /// <summary>
+    ///  Reads a number.
+    /// </summary>
+    /// <param name="bytes">Its 4 or 8 bytes.</param>
+    /// <returns>The value.</returns>
+    internal static double Read(ReadOnlySpan<byte> bytes)
+    {
+        int exponent = bytes[0] & ~Sign;
+        if (exponent == 0) { return 0; }
+        decimal mantissa = 0;
+        decimal place = 0.1m;
+        for (int index = 1; index < bytes.Length; index++)
+        {
+            mantissa += (bytes[index] >> 4) * place;
+            place /= 10;
+            mantissa += (bytes[index] & 0x0F) * place;
+            place /= 10;
+        }
+
+        double value = (double)mantissa * Math.Pow(10, exponent - Bias);
+        return (bytes[0] & Sign) != 0 ? -value : value;
+    }
+
+    /// <summary>
+    ///  Writes a number, rounded to the format's digits.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="size">4 for a single, 8 for a double.</param>
+    /// <returns>The bytes.</returns>
+    /// <exception cref="OverflowException">The value is past the format's range.</exception>
+    internal static byte[] Write(double value, int size)
+    {
+        if (!double.IsFinite(value))
+        {
+            throw new OverflowException("?OV Error: the number is not finite.");
+        }
+
+        byte[] bytes = new byte[size];
+        int digits = (size - 1) * 2;
+
+        // The digits, rounded, through the round-trip text, which holds every digit a double has.
+        string text = Math.Abs(value).ToString($"E{digits - 1}", CultureInfo.InvariantCulture);
+        string mantissa = text[..text.IndexOf('E', StringComparison.Ordinal)].Replace(".", "", StringComparison.Ordinal);
+        int power = int.Parse(text[(text.IndexOf('E', StringComparison.Ordinal) + 1)..], CultureInfo.InvariantCulture) + 1;
+        if (mantissa.All(digit => digit == '0')) { return bytes; }
+
+        // Too small to hold is zero, as BASIC's own underflow gives; too large is an overflow.
+        if (power + Bias <= 0) { return bytes; }
+        if (power + Bias > 0x7F)
+        {
+            throw new OverflowException("?OV Error: the number is too large for the Model 100.");
+        }
+
+        bytes[0] = (byte)((power + Bias) | (value < 0 ? Sign : 0));
+        for (int index = 0; index < digits; index += 2)
+        {
+            bytes[1 + (index / 2)] = (byte)(((mantissa[index] - '0') << 4) | (mantissa[index + 1] - '0'));
+        }
+
+        return bytes;
+    }
+}

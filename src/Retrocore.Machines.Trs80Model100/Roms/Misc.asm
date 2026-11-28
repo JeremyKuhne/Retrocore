@@ -59,7 +59,7 @@ L_3F2C:
 L_3F2F:
     CALL L_4009
     MVI B,$1A
-    LXI H,$FBBA
+    LXI H,DEFTBL
 
 L_3F37:
     MVI M,$08
@@ -82,10 +82,10 @@ L_3F37:
     CALL L_4E22
     LDA D_FCA7
     ANI $01
-    JNZ L_3F6D
+    JNZ STKINI
     STA D_FCA7
 
-L_3F6D:
+STKINI:
     POP B
     LHLD STKTOP
     DCX H
@@ -94,9 +94,9 @@ L_3F6D:
     INX H
     INX H
 
-L_3F78:
+STKERR:
     SPHL
-    LXI H,$FB6B
+    LXI H,TEMPST
     SHLD TEMPPT
     CALL L_4B92
     CALL FINPRT
@@ -336,7 +336,7 @@ ST_END:
 
 CONSTP:
     SHLD SAVTXT
-    LXI H,$FB6B
+    LXI H,TEMPST
     SHLD TEMPPT
     .byte $21                           ; LXI H,$FFF6: skips the next two bytes
 

@@ -27,8 +27,15 @@ namespace Retrocore.Basic;
 internal sealed class Model100Dialect : BasicDialect
 {
     private const int StackTop = 0xF678;
-    private const int RunningName = 0xFDD9;
-    private const int RunningNameLength = 9;
+
+    // The error handler TEXT, TELCOM, ADDRSS, SCHEDL and the menu set, and BASIC clears; and the directory entry of the
+    // program the menu started, which BASIC points at its own unsaved program.
+    private const int ErrorHook = 0xF652;
+    private const int RunningEntry = 0xFA8C;
+
+    // A .BA file's directory type, with or without the hidden flag BASIC's unsaved program has.
+    private const int BasicFileType = 0x80;
+    private const int HiddenFlag = 0x08;
     private const byte GotoToken = 0x88;
     private const byte ElseToken = 0x91;
     private const byte PrintToken = 0xA3;
@@ -176,8 +183,9 @@ internal sealed class Model100Dialect : BasicDialect
     /// <remarks>
     ///  <para>
     ///   The current line is $FFFF at the menu and in the ROM's other programs too, so BASIC is at its prompt only
-    ///   when it is also the program running: the name at <c>$FDD9</c> is BASIC's, or the <c>.BA</c> file it has
-    ///   open, where TEXT and TELCOM put theirs, ADDRSS <c>ADRS.DO</c>, and the menu a zero.
+    ///   when it is also the program running: no program has set the error handler at <c>$F652</c>, as TEXT, TELCOM,
+    ///   ADDRSS, SCHEDL and the menu do, and the directory entry at <c>$FA8C</c>, of the program the menu started, is a
+    ///   <c>.BA</c> file's, or BASIC's unsaved program's, as BASIC's entry sets it.
     ///  </para>
     /// </remarks>
     public override bool InDirectMode(IBasicMemory memory) => base.InDirectMode(memory) && InBasic(memory);
@@ -208,15 +216,9 @@ internal sealed class Model100Dialect : BasicDialect
     // Whether BASIC is the program running, by the name the ROM keeps for it.
     private static bool InBasic(IBasicMemory memory)
     {
-        Span<char> name = stackalloc char[RunningNameLength];
-        int length = 0;
-        while (length < RunningNameLength && memory.Read(RunningName + length) is var value and not 0)
-        {
-            name[length++] = (char)value;
-        }
-
-        ReadOnlySpan<char> running = name[..length];
-        return running.SequenceEqual("BASIC") || running.EndsWith(".BA", StringComparison.Ordinal);
+        if (BasicProgram.Word(memory, ErrorHook) != 0) { return false; }
+        int entry = BasicProgram.Word(memory, RunningEntry);
+        return (memory.Read(entry) & ~HiddenFlag) == BasicFileType;
     }
 
     /// <inheritdoc/>

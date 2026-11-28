@@ -91,7 +91,7 @@ L_7DBB:
     LHLD STKTOP
     SPHL
     CALL D_F5F6
-    CALL L_3F6D
+    CALL STKINI
     LXI H,MENU
     PUSH H
     .byte $F6                           ; ORI $AF: skips the next byte
@@ -168,7 +168,7 @@ L_7E43:
     MVI A,$01
     STA D_FBB3
     CALL L_7F2B
-    CALL L_3F6D
+    CALL STKINI
     LHLD D_FAC0
     XRA A
     MOV M,A

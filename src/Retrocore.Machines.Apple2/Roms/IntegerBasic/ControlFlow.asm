@@ -38,6 +38,7 @@
 .proc PrintNumber
     jsr GetNumber
 
+; retrocore: ignore=keeps:X -- Negate's PushNoun DEX, then PrintNumber's GetNumber INX, leave X as it was
 ;; Prints the number in <Accumulator>.
 ;; In: Accumulator = the number, Y = 0
 ;; Errors: >32767 for -32768, after the minus sign

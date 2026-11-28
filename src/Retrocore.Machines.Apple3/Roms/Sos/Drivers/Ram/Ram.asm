@@ -448,7 +448,7 @@ BUF_NORMALIZE_4:
     lda #RAM_XBYTE
     sta SXPAGE+BUFPTR+1
     bne BUF_NORMALIZE_5
-    lsr BUFPTR+1                        ; nothing comes here
+    lsr BUFPTR+1                        ; retrocore: ignore=unreachable -- nothing comes here, as in the original
     inc SXPAGE+BUFPTR+1
 BUF_NORMALIZE_5:
     rts

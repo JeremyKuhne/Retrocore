@@ -337,7 +337,7 @@ FP_READ_CHARACTER_ADVANCE:
 
 ;; Skips the spaces in INBUFF at CIX.
 ;; In: INBUFF = the text, CIX = where to start
-;; Out: CIX = Y = the first character that is not a space
+;; Out: Y, CIX = the first character that is not a space
 ;; Uses: A
 ;; Keeps: X
 FP_SKIP_SPACES:

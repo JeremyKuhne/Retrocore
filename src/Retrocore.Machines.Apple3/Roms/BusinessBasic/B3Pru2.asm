@@ -783,6 +783,7 @@ Digits:
 ; Digits, signs and rounding
 ; ---------------------------------------------------------------------------------------------------------------------
 
+; retrocore: ignore=keeps:X -- PowerToIndex (or NextDigit, for AtIndex) stores X in DigitPower, and Read loads it back
 ;; Returns the number's digit for a power of ten, in `ASCII`.
 ;;
 ;; Indexes up to 21 are read, two past the 20 digits from <DIGITS_START>, as the index from the first digit is
@@ -794,7 +795,7 @@ Digits:
 ;; Uses: DigitPower
 ;; Keeps: X, Y
 ;; Entry:
-;;   AtIndex = takes the digit's index from the first in A
+;;   AtIndex = takes the digit's index from the first in A, with X in <DigitPower>
 ;; See: <PowerToIndex>, <NextDigit>
 ;; Also: UGET10X (BB13)
 .proc DigitAtPower

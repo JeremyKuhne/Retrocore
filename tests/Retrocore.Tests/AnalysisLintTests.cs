@@ -132,6 +132,75 @@ public class AnalysisLintTests
         diagnostic.Message.Should().Be("This code never runs: the branch before it is always taken.");
     }
 
+    /// <summary>
+    ///  A check again with nothing changed takes every routine's analysis from the cache and finds the same; after an
+    ///  edit to one routine, that routine and the one that calls it are analyzed afresh, and the other is not.
+    /// </summary>
+    [TestMethod]
+    public void TheCacheKeepsWhatAnEditLeavesAlone()
+    {
+        const string Source = """
+            .cpu Mos6502
+            .org $1000
+            ;; Calls Inner.
+            ;; Keeps: Y
+            Outer:
+                jsr Inner
+                rts
+
+            ;; Loads A.
+            Inner:
+                lda #1
+                rts
+
+            ;; Stands apart.
+            ;; Keeps: Y
+            Apart:
+                ldx #2
+                rts
+            """;
+
+        AnalysisLint lint = new();
+        List<DocumentationDiagnostic> first = Lint(Source, lint);
+        int made = lint.Made;
+        made.Should().BePositive();
+        Lint(Source, lint).Select(diagnostic => diagnostic.Text).Should().Equal(first.Select(diagnostic => diagnostic.Text));
+        lint.Made.Should().Be(0);
+        lint.Reused.Should().Be(made);
+
+        // In LF, so the replacement finds its line in a checkout with CRLF endings.
+        string edited = Source.ReplaceLineEndings("\n").Replace("lda #1", "ldy #1", StringComparison.Ordinal);
+        List<DocumentationDiagnostic> after = Lint(edited, lint);
+        after.Should().ContainSingle().Which.Rule.Should().Be(DocumentationRules.Keeps);
+        lint.Made.Should().Be(2);
+        lint.Reused.Should().Be(made - 2);
+    }
+
+    /// <summary>
+    ///  A check stops when it is canceled, as by the next edit.
+    /// </summary>
+    [TestMethod]
+    public void ACanceledCheckStops()
+    {
+        const string Source = """
+            .cpu Mos6502
+            .org $1000
+            ;; Returns.
+            ;; Keeps: X
+            Plain:
+                rts
+            """;
+
+        string path = Path.Join(AppContext.BaseDirectory, "AnalysisLint.asm");
+        AssemblyResult result = new Retrocore.Assembler.Assembler().Assemble(
+            new AssemblySource(Source, path),
+            new AssemblyOptions("Mos6502", 0x1000, 0x100));
+
+        DocumentationSet documentation = DocumentationSet.Create([DocumentationParser.Parse(Source, path)], result);
+        Action check = () => new AnalysisLint().Check(result, documentation, cancellation: new CancellationToken(canceled: true));
+        check.Should().Throw<OperationCanceledException>();
+    }
+
     private static List<DocumentationDiagnostic> Lint(string source, AnalysisLint? lint = null)
     {
         string path = Path.Join(AppContext.BaseDirectory, "AnalysisLint.asm");

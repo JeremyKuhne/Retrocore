@@ -153,6 +153,7 @@ Done:
 ; Functions: ABS and SGN.
 .scope Functions continued
 
+; retrocore: ignore=keeps:X -- GetNumber's INX and Repush's DEX, or PushNoun's in Negate, leave X as it was
 ;; `ABS` (token $31): replaces a number with its absolute value.
 ;;
 ;; A number that is not negative stays as it is: the entry is pushed back (<Functions::Abs::Repush>) unchanged.
@@ -178,6 +179,7 @@ Done:
     rts
 .endproc
 
+; retrocore: ignore=keeps:X -- GetNumber's INX and PushNoun's DEX, or Abs::Repush's, leave X as it was
 ;; `SGN` (token $30): replaces a number with its sign: -1, 0 or 1.
 ;;
 ;; 0 stays as it is. Otherwise it pushes -1, and returns for a negative number; for a positive one it falls into

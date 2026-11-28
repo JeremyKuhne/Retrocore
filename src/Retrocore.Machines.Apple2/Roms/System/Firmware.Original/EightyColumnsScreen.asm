@@ -251,6 +251,7 @@ AtBottom:
     ; Falls into ScrollUp.
 .endproc
 
+; retrocore: ignore=keeps:X -- WindowWidth is never 0, so Scroll always gets to FinishScroll, whose PLA, TAX restore X
 ;; Control-W: scrolls the window up a line and clears its bottom line.
 ;; Keeps: X
 ;; Also: SCROLLUP (IIEROM82, IIETRM85), SCROLLUP80 (UNKN)
@@ -261,6 +262,7 @@ AtBottom:
     bne Scroll                      ; always: SCROLL_UP is not 0
 .endproc
 
+; retrocore: ignore=keeps:X -- WindowWidth is never 0, so Scroll always gets to FinishScroll, whose PLA, TAX restore X
 ;; Control-V: scrolls the window down a line and clears its top line.
 ;; Keeps: X
 ;; Also: SCROLLDN (IIEROM82, IIETRM85), SCROLLDN80 (UNKN)

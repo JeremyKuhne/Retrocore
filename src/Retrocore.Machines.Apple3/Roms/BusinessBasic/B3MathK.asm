@@ -345,7 +345,7 @@ Done:
 ;;
 ;; X is kept in <DecimalPointSeen>, which <Float::ReadNumber> uses for its decimal point; its own additions never
 ;; negate.
-;; Uses: DecimalPointSeen
+;; Uses: A, DecimalPointSeen
 ;; Keeps: X, Y
 ;; Also: NEGFCH (BB13)
 .proc ComplementMantissa

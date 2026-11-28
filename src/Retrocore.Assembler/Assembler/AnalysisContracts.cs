@@ -97,29 +97,43 @@ internal sealed partial class AnalysisContracts
         _set = set;
         _documentation = documentation;
         _map = map;
-        foreach (AssemblySection section in result.Sections)
+        // Each statement's bytes at the address it assembles for, which .logicalorg may set apart from where its
+        // section loads, as an Apple III driver's code runs past its comment record. Where statements assemble
+        // different bytes for one address, code takes the place of data, as the driver's code does of the record
+        // it is copied over; code over other code, or data over other data, is two images, as two banks that share
+        // their addresses, and neither is followed.
+        const byte None = 0, Data = 1, Code = 2, Both = 3;
+        byte[] owner = new byte[0x10000];
+        foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
-            ReadOnlySpan<byte> bytes = section.Bytes.Span;
-            for (int offset = 0; offset < bytes.Length; offset++)
+            if (entry.Size == 0 || entry.Section < 0 || entry.Section >= result.Sections.Count) { continue; }
+            bool code = entry.InstructionSet?.GetMnemonic(entry.Operation) >= 0;
+            if (code) { _instructions.Add((ushort)entry.Address); }
+            byte kind = code ? Code : Data;
+            ReadOnlySpan<byte> bytes = result.Sections[entry.Section].Bytes.Span;
+            for (int offset = 0; offset < entry.Size && entry.Offset + offset < bytes.Length; offset++)
             {
-                int address = (section.RunOrigin + offset) & 0xFFFF;
-                _memory[address] = bytes[offset];
-                _defined[address] = true;
+                int address = (entry.Address + offset) & 0xFFFF;
+                byte value = bytes[entry.Offset + offset];
+                byte had = owner[address];
+                if (had == None || (had == Data && kind == Code) || (had == kind && _memory[address] == value))
+                {
+                    _memory[address] = value;
+                    owner[address] = kind;
+                }
+                else if (had == kind)
+                {
+                    owner[address] = Both;
+                }
             }
         }
 
         // The bytes the source assembles as data, as tables: only those of ROM read as constants. Code there may run
         // elsewhere, as AppleSoft's character reader runs in page zero with its operand rewritten.
-        foreach (AssemblySourceMapEntry entry in result.SourceMap)
+        for (int address = 0; address < owner.Length; address++)
         {
-            if (entry.Size == 0) { continue; }
-            if (entry.InstructionSet?.GetMnemonic(entry.Operation) >= 0)
-            {
-                _instructions.Add((ushort)entry.Address);
-                continue;
-            }
-
-            for (int offset = 0; offset < entry.Size; offset++) { _data[(entry.Address + offset) & 0xFFFF] = true; }
+            _defined[address] = owner[address] is Data or Code;
+            _data[address] = owner[address] == Data;
         }
 
         _engine = new(set, _memory, _defined, Callee, RoutineAt, AnalysisEvaluator.For(set), map, _data, _patched)
@@ -841,13 +855,15 @@ internal sealed partial class AnalysisContracts
             unknown = _engine.Registers & ~kept;
         }
 
+        // A routine whose code, followed on every path, never returns, as one that raises an error, does not return
+        // for its contract either: its callers do not go on past the call.
         return new()
         {
             KeptRegisters = kept,
             KeptFlags = keptFlags,
             UnknownRegisters = unknown,
             UnknownFlags = unknownFlags,
-            Returns = true,
+            Returns = Analyzed(address) is not { Returns: false, Incomplete: null },
             Documented = true,
             ChangesCallerStack = Analyzed(address)?.ChangesCallerStack == true,
             StackAddresses = (Analyzed(address)?.StackAddresses ?? 0) & ~kept,

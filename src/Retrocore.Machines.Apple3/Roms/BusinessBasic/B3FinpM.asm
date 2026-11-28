@@ -102,7 +102,7 @@ FRACTION_DIGITS = 9
 ;; In: TextPointer = the number's first character
 ;; Out: Fac = the number, TextPointer = the first character after it, DigitsSeen = $FF when there were no digits
 ;; Errors: OVERFLOW = the number or its exponent is too large
-;; Uses: DigitCount, DecimalExponent, DecimalPointSeen, ExponentSign, InputSign, DigitsLeft, Arg
+;; Uses: A, X, Y, DigitCount, DecimalExponent, DecimalPointSeen, ExponentSign, InputSign, DigitsLeft, Arg
 ;; Entry:
 ;;   NextExponentCharacter = takes the exponent's next character
 ;; See: <Float::FormatFac>, <LongInteger::ReadNumber>
@@ -749,7 +749,7 @@ PowersOfTenEnd:
 ;; In: Arg = the base, Fac = the power, zero = set for a zero power
 ;; Out: Fac = the result
 ;; Errors: ILLEGAL QUANTITY = a negative base with a power that is not an integer, OVERFLOW = the result is too large
-;; Uses: FloatTemporary3, KeptY
+;; Uses: A, X, Y, FloatTemporary3, KeptY
 ;; See: <Functions::Exp>, <Functions::Log>, <Functions::Sqr>
 ;; Also: FPWRT (BB13)
 .proc RaiseArg

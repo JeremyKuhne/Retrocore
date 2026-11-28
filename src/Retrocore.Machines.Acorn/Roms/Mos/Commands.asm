@@ -1472,6 +1472,7 @@ READ_INPUT_CODE:
     tax
     ; Falls through into READ_INPUT.
 
+; retrocore: ignore=keeps:X -- after RESUME_RS423, ldx #BUFFER_RS423_INPUT gives back X, which cpx found equal to it
 ;; Reads the next character of input: from Econet, from a soft key being expanded, or from the input buffer.
 ;;
 ;; A character from the input buffer is interpreted: codes &80-&FF are taken as <INPUT_INTERPRETATION> and

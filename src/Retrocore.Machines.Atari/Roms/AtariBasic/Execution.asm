@@ -707,7 +707,7 @@ READ_OPERAND:
     rts                             ; an operator: carry set
 ;; Reads the numeric constant whose token is at Y in the line at STMCUR into FR0, as a number value.
 ;; In: Y = the TOKEN_NUMBER token's offset
-;; Out: VALUE_TYPE = 0, VALUE_NUMBER = 0, FR0 = the number, TOKEN_OFFSET = Y = past it, carry = clear
+;; Out: Y, TOKEN_OFFSET = past it, VALUE_TYPE = 0, VALUE_NUMBER = 0, FR0 = the number, carry = clear
 ;; Uses: A, X
 READ_NUMBER_CONSTANT:
     ldx #$00
@@ -729,7 +729,7 @@ READ_OPERAND_STRING:
 ;; Makes a string value of the characters after Y at the pointer at X: a DIMensioned string at its absolute address,
 ;; its length and its size both A.
 ;; In: A = the string's length, X = the address of a zero page pointer, Y = the string's offset from it, less 1
-;; Out: VALUE_TYPE..FR0+5 = the string's value, VALUE_NUMBER = 0, TOKEN_OFFSET = Y = past the string,
+;; Out: Y, TOKEN_OFFSET = past the string, VALUE_TYPE..FR0+5 = the string's value, VALUE_NUMBER = 0,
 ;;   carry = clear
 ;; Uses: A, X
 MAKE_STRING_VALUE:

@@ -326,7 +326,7 @@ WRIT:
 ;; It turns every phase off, remembers the drive's last position from <DRVOTRK>, seeks in half-tracks, and turns
 ;; the phases off again. <SEEK1> takes a half-track.
 ;; In: A = track, X = slot times 16
-;; Out: carry = clear, CURTRK = the track
+;; Out: carry = clear, CURTRK = the track, X = IBSLOT
 ;; Uses: A, Y
 ;; Entry: SEEK1 = A = half-track, GOSEEK = seeks from CURTRK to TRKN1 with the phases already off
 ;; See: <SEEK>, <SETTRK>, <ALLOFF>
@@ -345,7 +345,7 @@ GOSEEK:
 
 ;; Turns all four stepper phases off and halves <CURTRK> back to a track number.
 ;; In: X = slot times 16
-;; Out: carry = clear
+;; Out: carry = clear, X = IBSLOT
 ;; Uses: A, Y
 ;; See: <CLRPHASE>, <MYSEEK>
 ALLOFF:
@@ -411,7 +411,7 @@ DRVINDX:
 ;; the interrupt line until about 1 millisecond is left, and takes an interrupt (<SERVICE>) when the caller allowed
 ;; them, which ends the read with an error. The timing assumes 1 MHz, and the loops' branches must not cross a page.
 ;; In: X = slot times 16, the drive in read mode
-;; Out: carry = set on an error, A = $AA and Y = 0 on success, X = unchanged
+;; Out: carry = set on an error, A = $AA on success, Y = 0 on success, X = unchanged
 ;; Uses: CKSUM
 ;; See: <POSTNIB16>, <RDADR16>, <REGRWTS>
 READ16:
@@ -502,7 +502,7 @@ RDERR:
 ;; <CSSTV> and checks their checksum and the closing DE AA. It leaves interrupts disabled. The timing assumes 1 MHz,
 ;; and the loops' branches must not cross a page.
 ;; In: X = slot times 16, the drive in read mode
-;; Out: carry = set on an error, A = $AA and Y = 0 on success, X = unchanged, CSSTV..CSSTV+3 = the field
+;; Out: carry = set on an error, A = $AA on success, Y = 0 on success, X = unchanged, CSSTV..CSSTV+3 = the field
 ;; Uses: COUNT, LAST, CSUM
 ;; See: <READ16>, <REGRWTS>
 RDADR16:
@@ -2456,7 +2456,7 @@ NXTLIN:
 
 ;; Computes a line's base addresses in the $0400 and $0800 pages, <BAS4L> and <BAS8L>.
 ;; In: A = the line, 0-23
-;; Keeps: A
+;; Keeps: X, Y, P
 ;; Entry: CTRLRET = returns
 ;; See: <SETCV>
 BASCALC1:
@@ -2692,7 +2692,9 @@ RDKEY:
 ;; The cursor alternates with the character under it, using <TBAS4L>/<TBAS4H> to time the blink.
 ;; Out: A = the key, carry = set
 ;; Uses: X, Y
-;; Entry: KEYIN3 = reads the key at once, KEYIN4 = only clears the strobe
+;; Entry:
+;;   KEYIN3 = reads the key at once; keeps X, Y
+;;   KEYIN4 = only clears the strobe
 ;; See: <RDKEY>, <KEYWAIT>, <HOOKS>
 KEYIN:
     lda #$7F

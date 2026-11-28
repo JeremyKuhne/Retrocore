@@ -772,7 +772,8 @@ Done:
 ;; Finds the channel a secondary address reads: its number goes into <Channel>. Secondary address 15 reads the error
 ;; channel; addresses above 18 are taken modulo 16.
 ;; In: SecondaryAddress = the secondary address
-;; Out: carry = set when the address has no read channel; clear, with <Channel> and X = the channel, when it has
+;; Out: X = the channel, or the address's index in <SecondaryChannels> when it has none, carry = set when the
+;;   address has no read channel; clear, with <Channel> = the channel, when it has
 ;; Uses: A
 ;; Also: FNDRCH (D1541)
 .proc FindReadChannel
@@ -809,7 +810,8 @@ Done:
 ;; Finds the channel a secondary address writes: bit 7 of its entry in <SecondaryChannels> marks a write channel, and
 ;; bit 6 a relative file's, which is written too. Addresses above 18 are taken modulo 16.
 ;; In: SecondaryAddress = the secondary address
-;; Out: carry = set when the address has no write channel; clear, with <Channel> and X = the channel, when it has
+;; Out: X = the channel, or the address's index in <SecondaryChannels> when it has none, carry = set when the
+;;   address has no write channel; clear, with <Channel> = the channel, when it has
 ;; Uses: A, Y
 ;; Also: FNDWCH (D1541)
 .proc FindWriteChannel

@@ -777,9 +777,8 @@ Byte:
 ;; Fills the track's buffers (<FIRST_BUFFER> up to <END_BUFFER>) with the first pattern, from <FIRST_SEED>, so that
 ;; a read must come from the disk.
 ;; Entry:
-;;   Seed = fills them with the pattern that starts with Y
-;; Out: A = <END_BUFFER>
-;; Keeps: Y
+;;   Seed = fills them with the pattern that starts with Y; keeps Y
+;; Out: A = <END_BUFFER>, Y = <FIRST_SEED>
 .proc FillBuffers
     ldy #FIRST_SEED
 Seed:

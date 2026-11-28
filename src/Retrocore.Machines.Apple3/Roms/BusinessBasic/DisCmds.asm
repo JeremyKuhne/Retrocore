@@ -936,7 +936,7 @@ ToTypeMismatchError:
 ;; In: FileControlBlockIndex = the file's index in <FileControlBlocks>, A = the access bit when <CheckReadAccess> skips
 ;;   the LDA
 ;; Out: Y = <FileControlBlockIndex>
-;; Uses: Temporary
+;; Uses: A, Temporary
 ;; Keeps: X
 ;; See: <CheckReadAccess>
 ;; Also: TSTOUT (BB13)

@@ -561,6 +561,49 @@ public class AnalysisSoundnessTests
         claimed.Should().BeFalse("the stack under the return address changes, but the analysis returns normally");
     }
 
+    /// <summary>
+    ///  Code after a <c>.logicalorg</c> runs at the address it assembles for, not where its bytes load: an Apple III
+    ///  driver's code runs past its comment record, and the bytes there are the record's.
+    /// </summary>
+    [TestMethod]
+    public void CodeIsReadAtItsLogicalAddress()
+    {
+        const string Source = """
+                .byte $60
+            .logicalorg * - 1
+            ;; Changes X.
+            ;; Keeps: X
+            Code:
+                ldx #1
+                rts
+            """;
+
+        NotKept(Source, "Mos6502", "X");
+    }
+
+    /// <summary>
+    ///  Two images of code at one address, as two banks that share their addresses, are neither followed: which one
+    ///  runs is not in the source, so the routine that goes there neither keeps X nor surely changes it.
+    /// </summary>
+    [TestMethod]
+    public void CodeInTwoBanksIsNotFollowed()
+    {
+        const string Source = """
+            ;; Goes on into the shared bank.
+            ;; Keeps: X
+            Code:
+                jmp Shared
+            Shared:
+                rts
+            .logicalorg Shared
+                ldx #1
+                rts
+            """;
+
+        NotKept(Source, "Mos6502", "X");
+        Analyze(Source, "Mos6502", map: null).Report.Findings.Should().BeEmpty();
+    }
+
     // The routine at $1000 is not reported complete with the register kept.
     private static void NotKept(string source, string cpu, string register)
     {

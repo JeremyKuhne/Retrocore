@@ -957,7 +957,9 @@ START_TRANSMITTING:
 ;; Out: X = 0
 ;; Uses: A
 ;; Keeps: Y
-;; Entry: SET_ACIA_SPEED = sets the 6850 to A ORed with the tape speed, SET_ACIA = sets the 6850 to A
+;; Entry:
+;;   SET_ACIA_SPEED = sets the 6850 to A ORed with the tape speed; keeps X, Y
+;;   SET_ACIA = sets the 6850 to A; keeps X, Y
 START_RECEIVING:
     lda #CFS_ULA_MOTOR_OFF
     sta SERIAL_ULA

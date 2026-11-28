@@ -1041,7 +1041,7 @@ APPLY_STATE_9:
     lda a:FONT+2
     bne APPLY_STATE_10
     sta BITORDER                        ; the system set: from bit 0
-    bne APPLY_STATE_11                  ; never
+    bne APPLY_STATE_11                  ; retrocore: ignore=never-taken -- never: A is 0, as the original has it
     ldx #$07
     stx a:CHARWIDTH
     inx

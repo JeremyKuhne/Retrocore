@@ -179,7 +179,7 @@ DEL:
 ;; <FINDLINE> leaves <P3> after the line when it exists, and equal to <P2> when it does not, so then nothing moves.
 ;; In: ACC = the line number
 ;; Out: P1 = the line after it
-;; Uses: A, Y, P2, P3, PP
+;; Uses: A, X (one more, from FINDLINE), Y, P2, P3, PP
 DELLINE:
     jsr FINDLINE                    ; $E38A
     lda P3                          ; $E38D
@@ -240,6 +240,7 @@ ERRORMESS:
     lda ErrMsg00,y                  ; $E3C4
     bmi ERRORMESS_1                 ; $E3C7 the last character falls into COUT
 
+; retrocore: ignore=keeps:A -- from COUT, CROUT's code runs only when A is CR+$80, which its LDA #CR+$80 gives back
 ;; Prints the character in A on the terminal, counting the columns in <CH>.
 ;;
 ;; A return sets <CH> back to the start of the line. The terminal takes a character only as its beam passes the
@@ -247,7 +248,7 @@ ERRORMESS:
 ;; bit 7.
 ;; In: A = the character
 ;; Keeps: A, X, Y
-;; Entry: CROUT = prints a return
+;; Entry: CROUT = prints a return; keeps X, Y
 ;; See: <DSP>, <CH>
 COUT:
     cmp #CR+$80                     ; $E3C9

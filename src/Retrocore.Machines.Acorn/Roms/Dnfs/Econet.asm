@@ -877,6 +877,7 @@ RECEIVE_BROADCAST_TUBE:
     bne RECEIVE_BROADCAST_TUBE
     beq RECEIVE_BROADCAST_DONE
 
+; retrocore: ignore=keeps:X|Y -- TUBE_TRANSFER with A = &82 takes the release path, TUBE_RELEASE, which keeps X and Y
 ;; Releases the Tube, unless bit 7 of <ECONET_TUBE_GUARD> is set; either way clears that bit.
 ;;
 ;; Each frame sets the bit as it starts, and <SET_UP_TRANSFER> calls this once after claiming the Tube, which only

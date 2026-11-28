@@ -654,6 +654,7 @@ VDU_PRINTER_ON:
 VDU_DISABLE:
     eor #VDU_DISABLE_EOR
 
+; retrocore: ignore=keeps:X|Y -- callers pass a nonzero A, so the BNE never falls into VDU_PRINTER_OFF
 ;; Sets bits of <VDU_STATUS>.
 ;; In: A = the bits to set
 ;; Out: A = the new <VDU_STATUS>
@@ -704,6 +705,7 @@ VDU_TEXT_AT_TEXT_CURSOR:
     lda #~VDU_STATUS_GRAPHICS_TEXT & $FF
     bne CLEAR_VDU_STATUS            ; always
 
+; retrocore: ignore=uses:X -- SET_CURSOR_START returns zero clear, so the BNE never falls into VDU_BACKSPACE
 ;; VDU 5: sends text to the graphics cursor, and hides the text cursor. A mode without graphics ignores it.
 ;; Uses: A, Y
 VDU_TEXT_AT_GRAPHICS_CURSOR:
@@ -2244,6 +2246,7 @@ START_WINDOW_SCROLL:
     pla                             ; abandon the caller
     jmp SWAP_SAVED_TEXT_CURSOR
 
+; retrocore: ignore=keeps:X|Y -- TEXT_WINDOW_LEFT is 0-79, so the BPL never falls into COPY_ROW_BY_CHARACTER
 ;; Moves the text cursor to the left edge of the text window, without recalculating its address.
 ;; Out: carry = set
 ;; Keeps: X, Y
@@ -2509,6 +2512,7 @@ WRITE_TWO_COLOUR_CHARACTER:
     bpl WRITE_TWO_COLOUR_CHARACTER
     rts
 
+; retrocore: ignore=uses:X -- TELETEXT_CODES holds no zero, so the BNE never falls into WRITE_FOUR_COLOUR_CHARACTER
 ;; Stores a character at the text cursor in teletext, translating the three characters whose teletext codes differ.
 ;; In: A = the character, X = 0
 ;; Uses: A, Y

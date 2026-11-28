@@ -243,7 +243,7 @@ ENTRY:
 ;; Steps the bank register down until a 0 written to $2000 reads back.
 ;; In: BNKSW = one more than the first bank to try, X = 0
 ;; Out: BNKSW = the bank
-;; Uses: A
+;; Uses: A, X, Y (in READSOSDIR, which it goes on into)
 FINDBANK:
     dec BNKSW
     stx FIRSTPAGE

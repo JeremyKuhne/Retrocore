@@ -1432,6 +1432,7 @@ CLOSE_FILE:
     beq CLOSE_ALL_FILES
     jsr FIND_CHANNEL                       ; the channel's offset, or "Channel"
 
+; retrocore: ignore=keeps:X -- CHECK_CHANNEL_OPEN stores X in DFS_SAVED_X and the end loads it back
 ;; Closes the channel at an offset, if it is open.
 ;;
 ;; Its bit in DFS_OPEN_CHANNELS is cleared. When EXT has changed and DFS_CLOSE_MODE allows, the file's entry is found

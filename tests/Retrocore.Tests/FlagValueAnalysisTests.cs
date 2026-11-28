@@ -437,6 +437,36 @@ public class FlagValueAnalysisTests
         Summary(contracts, 0x1000).FixedConditions.Should().BeEmpty();
     }
 
+    /// <summary>
+    ///  A documented routine whose code never returns, as one that raises an error in a loop, does not return to its
+    ///  caller for its contract either, so the code after the call is not followed.
+    /// </summary>
+    [TestMethod]
+    public void DocumentedRoutinesThatNeverReturnStopTheirCallers()
+    {
+        const string Source = """
+            ;; Halts.
+            ;; Uses: A
+            Halt:
+                lda #0
+            Forever:
+                jmp Forever
+
+            ;; Halts when A is not zero.
+            ;; Keeps: X
+            Check:
+                cmp #0
+                beq Done
+                jsr Halt
+                ldx #1
+            Done:
+                rts
+            """;
+
+        (List<string> findings, _) = Check(Source, "Mos6502");
+        findings.Should().BeEmpty();
+    }
+
     private static AnalysisRoutineSummary Summary(AnalysisContracts contracts, ushort address) =>
         contracts.Analyzed(address) ?? throw new AssertFailedException($"No analysis at ${address:X4}.");
 

@@ -396,7 +396,7 @@ OperandBytes = SavedOutputY
 ;; In: X = the format position to start at, Y = the index in <InputBuffer>
 ;; Out: Format = the match bits, OperandBytes = the operand's length, Address2/Address2High = the number, Y = the index
 ;;     after the operand, X = $FF
-;; Uses: CommandPosition, Address1High
+;; Uses: A, CommandPosition, Address1High
 ;; Also: MINIOPND (UNKN), AMOD1 (IIETRM85)
 .proc ParseOperand
     ; The position's first character, then its second.

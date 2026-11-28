@@ -740,7 +740,7 @@ fixes, rule completion and hover work for them as for the others
   run again, the root's publish carries what they found last in the files whose lines an edit has not added or
   removed, so their diagnostics do not flicker off with each edit while typing nor sit on lines that moved; an
   assembly they will not run on, as one with errors, drops them, and closing a root's last open file frees its
-  cache.
+  cache and drops them too.
 - **A cache per routine** (`AnalysisRoutineCache`) keeps each analysis from one check to the next, with the bytes of
   the instructions it reached (and the bytes the CPU may read after them), which of those the source assembles and
   which a store may change, and what it took of each callee. The next check takes it where all of those are the

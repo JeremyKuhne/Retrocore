@@ -104,11 +104,13 @@ internal sealed partial class LanguageWorkspace
     {
         _open.TryRemove(path, out _);
 
-        // A root with no open document left keeps no analyses for the next edit, which a new open makes afresh.
+        // A root with no open document left keeps no analyses for the next edit, which a new open makes afresh, nor
+        // their last findings to carry, as the files may change on disk while closed.
         string closed = RootOf(path);
         if (!_open.Keys.Any(open => string.Equals(RootOf(open), closed, StringComparison.OrdinalIgnoreCase)))
         {
             _lints.TryRemove(closed, out _);
+            _analysisPublished.TryRemove(closed, out _);
         }
 
         if (Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))

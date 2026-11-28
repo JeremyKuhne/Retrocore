@@ -15,8 +15,8 @@ internal sealed partial class Trs80Model100DebugTarget
     // program and TEXT, TELCOM, ADDRSS, SCHEDL and MENU set.
     private const ushort ErrorHook = 0xF652;
 
-    // The ROM's end: whatever runs above it is a program in RAM.
-    private const ushort RomEnd = 0x8000;
+    // The first address of RAM, above the ROM: whatever runs there is a program in RAM, never BASIC.
+    private const ushort RamStart = 0x8000;
     private const ushort CurrentLine = 0xF67A;
     private const ushort StackTop = 0xF678;
     private const ushort SavedStack = 0xFB9D;
@@ -25,9 +25,9 @@ internal sealed partial class Trs80Model100DebugTarget
     private const ushort OnErrorLine = 0xFBA5;
     private const ushort InErrorHandler = 0xFBA7;
 
-    // What STKINI clears besides the stack: the user functions' and parameters' words, two flags, and through FINPRT
+    // What STKINI clears besides the stack, after the error hook, which the menu clears to start BASIC: the user functions' and parameters' words, two flags, and through FINPRT
     // the file output goes to ($FC8C, MBASIC's PTRFIL) and the printer flag (PRTFLG).
-    private static readonly ushort[] s_clearedWords = [0xFBD4, 0xFBD6, 0xFBDB, 0xFBE4, 0xFC8C];
+    private static readonly ushort[] s_clearedWords = [ErrorHook, 0xFBD4, 0xFBD6, 0xFBDB, 0xFBE4, 0xFC8C];
     private static readonly ushort[] s_clearedBytes = [0xFBE1, 0xFB96, 0xF675];
 
     // The stack's entries: FOR's, always 25 bytes; GOSUB's, its token, two bytes, the line and the text pointer.
@@ -70,15 +70,22 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <remarks>
     ///  <para>
     ///   The current line is $FFFF at the menu and in every program it runs, so BASIC is at its prompt only while it is
-    ///   the program running. That is known from the CPU: the menu's loop is entered through MENU, which every program
-    ///   the menu starts was started after, and BASIC's prompt and statements pass READY, MAIN and GONE. A program BASIC
-    ///   reaches by CALL, such as TEXT, passes none of these, but each of the ROM's sets the error hook, which BASIC
-    ///   leaves clear. Until the CPU has passed one of them, which is from when the ROM's source is added, memory says,
-    ///   with the PC in RAM read as a .CO program, since memory alone cannot tell one the menu started from BASIC.
+    ///   the program running. That is known from the CPU. The menu runs from MENU, the loop it starts every program
+    ///   from, and BASIC's prompt and statements pass READY, MAIN and GONE, all in the ROM. A program BASIC reaches by
+    ///   CALL passes none of these: one in RAM has the PC there, and the ROM's own (TEXT, TELCOM, ADDRSS and SCHEDL)
+    ///   each set the error hook, which BASIC leaves clear.
+    ///  </para>
+    ///  <para>
+    ///   Until the CPU passes MENU, READY, MAIN or GONE, from when the ROM's source is added, memory says, and it is
+    ///   false with the PC in RAM: a .CO program the menu started leaves memory as BASIC's prompt does. One stopped in
+    ///   the ROM's routines when a RAM image was saved still reads as BASIC until the CPU passes one of them.
     ///  </para>
     /// </remarks>
     public bool BasicInDirectMode => _inBasic is { } known
-        ? known && BasicCurrentLine == 0xFFFF && Word(ErrorHook) == 0
+        ? known
+            && _machine.Processor.Registers.PC < RamStart
+            && BasicCurrentLine == 0xFFFF
+            && Word(ErrorHook) == 0
         : BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
 
     /// <inheritdoc/>
@@ -247,7 +254,7 @@ internal sealed partial class Trs80Model100DebugTarget
 
         // From here the CPU's movements say; until then, memory: at the menu, or at BASIC's prompt as a RAM image left
         // it. A RAM image saved while a .CO program ran leaves memory as BASIC's prompt does, but the PC in RAM.
-        _inBasic = _machine.Processor.Registers.PC < RomEnd
+        _inBasic = _machine.Processor.Registers.PC < RamStart
             && BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
     }
 

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Basic;
+using Retrocore.Cpu.I8080;
 using Retrocore.Debug;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
@@ -130,6 +131,60 @@ public sealed class Trs80Model100DebugTargetTests
             target.BasicInDirectMode.Should().BeFalse("BASIC's MENU went to the menu");
             LookLikeBasic(target);
             target.BasicInDirectMode.Should().BeFalse("the CPU has not been back in BASIC");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Until the CPU has passed the menu or BASIC, memory says whether BASIC is at its prompt, but not with the PC in
+    ///  RAM, where a .CO program the menu started runs with memory as BASIC's prompt leaves it.
+    /// </summary>
+    [TestMethod]
+    public void BasicsPromptStartsFromMemory()
+    {
+        string folder = Folder();
+        try
+        {
+            Trs80Model100DebugTarget inRom = Launch(Path.Join(folder, "rom.ram"));
+            LookLikeBasic(inRom);
+            inRom.AddSdkModules(new(), directory: null);
+            inRom.BasicInDirectMode.Should().BeTrue("memory looks like BASIC's prompt with the PC in the ROM");
+
+            Trs80Model100DebugTarget inRam = Launch(Path.Join(folder, "ram.ram"));
+            LookLikeBasic(inRam);
+            I8080Registers registers = inRam.Machine.Processor.Registers;
+            registers.PC = 0x9000;
+            inRam.Machine.Processor.Registers = registers;
+            inRam.AddSdkModules(new(), directory: null);
+            inRam.BasicInDirectMode.Should().BeFalse("a program in RAM is running");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A program BASIC's CALL reaches is not BASIC: TEXT, at $5DEE, sets its error hook.
+    /// </summary>
+    [TestMethod]
+    public void BasicsCallLeavesTheBasicPrompt()
+    {
+        string folder = Folder();
+        try
+        {
+            Trs80Model100DebugTarget target = Launch(Path.Join(folder, "m100.ram"));
+            target.AddSdkModules(new(), directory: null);
+            Step(target, 3);
+            target.Key('\r').Should().BeTrue();
+            Step(target, 2);
+            target.BasicInDirectMode.Should().BeTrue("RETURN on the menu's first entry starts BASIC");
+            foreach (char key in "CALL 24046\r") { target.Key(key); }
+            Step(target, 2);
+            target.BasicInDirectMode.Should().BeFalse("TEXT is running");
         }
         finally
         {

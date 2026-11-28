@@ -1257,9 +1257,9 @@ A `basic` launch runs a Commodore BASIC file: `.cbmbasic.bas`, or a `.bas` whose
 line is `REM retrocore cbmbasic` (`petbasic`, the dialect's old name, still works in
 both). One dialect serves every PET and the VIC-20: the machine's ROMs decide, BASIC 1
 on a `pet2001`, BASIC 4 on a 4032 and BASIC 2 otherwise. The editor knows BASIC 4's
-words, `DLOAD`, `DIRECTORY` and the rest, which have hovers. Its language is now
-`retrocore-cbmbasic`; a `files.associations` entry or `[retrocore-petbasic]` settings
-block that names the old id needs the new one.
+words, `DLOAD`, `DIRECTORY` and the rest, which have hovers. These files' language id
+is now `retrocore-cbmbasic`; a `files.associations` entry or `[retrocore-petbasic]`
+settings block that names the old id needs the new one.
 
 The panel shows the 40x25 screen. **Escape** is STOP, **Home** HOME, the arrows the
 cursor keys, **Backspace** DEL, **Insert** INST and **Tab** the business keyboard's

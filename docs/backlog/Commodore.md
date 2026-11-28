@@ -504,6 +504,27 @@ and `.petbasic.bas` still accepted everywhere and the `retrocore-petbasic` langu
 - **Done when** NTSC and PAL reach `READY.` with 38,911 bytes free, traces match MAME's `c64` and `c64p` from
   power-on, Lorenz's CPU suite passes, and the chosen VICE VIC-II and CIA test programs pass.
 
+Built in steps, each a pull request reviewed before the next (started 2026-11-28 after "Start the next item in the
+Commodore plan"):
+
+1. **C1a. The CIA.** `Cia6526` in `Retrocore.Core`'s chips: the ports, both timers with their start, stop and load
+   delays and every timer B input, PB6 and PB7, the time-of-day clock and alarm, the shift register, FLAG, and the
+   interrupt control register, with the 6526's and 8521's IRQ timing as `Cia6526Revision`.
+2. **C1b. The machine to `READY.`** `C64Machine`, `C64Bus` and `C64Roms`: the 6510's port, the PLA's banking against
+   MAME's fuse map, colour RAM, the I/O pages, the keyboard and RESTORE, and the VIC-II's line timing, bad lines and
+   BA, text and bitmap modes and raster interrupts. Fetches MAME 0.264's `c64` and `c64p` sets into the container
+   as the VIC-20's were. Done when both standards reach `READY.` with 38,911 bytes free and traces match MAME's.
+3. **C1c. The VIC-II's sprites and borders.** Sprite fetches and their BA, the sprites, priorities and collisions,
+   the borders and opening them, and the light pen.
+4. **C1d. The SID**, and the paddles on it.
+5. **C1e. The tests.** The joysticks, then Lorenz's suite and the chosen VICE VIC-II and CIA programs, each shown
+   before it is fetched, and the fixes they find, including the CIA's delays.
+
+**C1a built 2026-11-28.** `Cia6526` and `Cia6526Tests`. The timer delays, the revisions' differences (the 6526's
+later IRQ and its lost timer B flag) and the alarm comparing as it is written are from the data sheet and are
+provisional until C1e's test programs check them. The PC handshake pin is not modelled: the 64 has it only on the
+user port, where a parallel cable for a drive would need it (Later).
+
 #### C2. Tape, cartridges and the 1541
 
 - The Datasette on the 6510's port and CIA 1's FLAG, and turbo tapes that time pulses themselves.
@@ -590,7 +611,7 @@ joins it, and state the decision.
 - A closer model of the 6581's filter distortion, and the 8580's.
 - The 1581, the 64C (8580 SID, 251913-01's combined ROM), the SX-64, the VIC-1001, the 128D and 128DCR.
 - The 1700/1750 RAM expansion units, the 1351 mouse, the light pen, printers on the serial bus, and RS-232 on the
-  user port.
+  user port, and the CIA's PC handshake pin for user-port parallel cables.
 - [Disk speed](MediaSpeed.md) support for verified standard operations.
 
 ## Not planned

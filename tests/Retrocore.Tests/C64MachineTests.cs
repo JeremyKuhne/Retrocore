@@ -204,7 +204,9 @@ public class C64MachineTests
     [TestMethod]
     public void UnconnectedPortBitsFade()
     {
+        // At READY. the kernal has done with the port, whose reset writes it.
         C64Machine machine = Machine();
+        RunToReady(machine);
         machine.Bus.Write(0, 0xEF);
         machine.Bus.Write(1, 0xC7);
         machine.Bus.Write(0, 0x2F);
@@ -234,6 +236,55 @@ public class C64MachineTests
         vic20.Set(CommodoreKey.A, pressed: true);
         int place = (int)CommodoreKey.A;
         vic20.ReadRows((byte)~(1 << (place >> 3))).Should().Be((byte)~(1 << (place & 7)));
+    }
+
+    /// <summary>
+    ///  Bits 6 and 7 of the 6510's port fade on their own: each holds its charge for its own time after it becomes an
+    ///  input.
+    /// </summary>
+    [TestMethod]
+    public void PortBitsFadeApart()
+    {
+        C64Machine machine = Machine();
+        RunToReady(machine);
+        machine.Bus.Write(0, 0xEF);
+        machine.Bus.Write(1, 0xC7);
+        machine.Bus.Write(0, 0x6F);
+        machine.Run(200_000);
+        machine.Bus.Write(0, 0x2F);
+        machine.Run(200_000);
+        (machine.Bus.Peek(1) & 0xC0).Should().Be(0x40, "bit 7 has faded, bit 6 has not");
+        machine.Run(200_000);
+        (machine.Bus.Peek(1) & 0xC0).Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A read the processor makes while BA is low, held on a bad line, does not reach the I/O, so it clears no CIA
+    ///  flags; the read it makes once BA is high does.
+    /// </summary>
+    [TestMethod]
+    public void HeldReadsLeaveTheIo()
+    {
+        C64Machine machine = Machine(VicIIModel.Mos6569);
+        RunToReady(machine);
+        machine.Cia1.Write(13, 0x7F);
+        machine.Cia1.Read(13);
+        while (!machine.Vic.BusUnavailable)
+        {
+            machine.StepCycle();
+        }
+
+        machine.Cia1.Flag = false;
+        machine.Bus.Read(0xDC0D).Should().Be(0x10, "a held read sees the flag");
+        machine.Cia1.Peek(13).Should().Be(0x10, "and leaves it set");
+        while (machine.Vic.BusUnavailable)
+        {
+            machine.StepCycle();
+        }
+
+        machine.Bus.Read(0xDC0D);
+        machine.Cia1.Peek(13).Should().Be(0);
+        machine.Cia1.Flag = true;
     }
 
     // The kernal's unshifted PETSCII for each key.

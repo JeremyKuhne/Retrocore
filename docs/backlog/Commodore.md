@@ -551,7 +551,7 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
 - The traces found a CIA fix: a high-byte write to a stopped one-shot timer starts it, which the kernal's IOINIT
   relies on.
 - The 64 runs about 23 times real time with an NTSC VIC-II and 25 with the PAL one, with the screen on, measured by
-  timing ten emulated seconds after boot on this session's four-core container.
+  timing ten emulated seconds after boot on a four-core machine.
 
 #### C2. Tape, cartridges and the 1541
 

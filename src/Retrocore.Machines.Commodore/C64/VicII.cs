@@ -18,8 +18,9 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   characters and their colours into the line buffer at VMLI from VC (the c-accesses); a c-access before then, when
 ///   the condition comes late in a line, reads <c>$FF</c> and light grey. In the first half of cycles 16-55 it reads
 ///   the graphics (the g-accesses), each drawn at its cycle's column; in display state they read the line buffer at
-///   VMLI and step VC and VMLI, and in idle state they read <c>$3FFF</c> (<c>$39FF</c> with ECM). Cycles 11-15
-///   refresh the DRAM, and the rest read <c>$3FFF</c>.
+///   VMLI and step VC and VMLI, and in idle state they read <c>$3FFF</c> (<c>$39FF</c> with ECM). So the first
+///   g-access of a bad line that comes late reads a slot no c-access has filled yet, which keeps what the last bad line
+///   left there, as on the chip. Cycles 11-15 refresh the DRAM, and the rest read <c>$3FFF</c>.
 ///  </para>
 ///  <para>
 ///   The raster counter reads the line, and in the first cycle of line 0 still the frame's last line. A raster
@@ -32,8 +33,9 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   A line is drawn at its end, from the bytes its g- and c-accesses read and the registers as they are then, in
 ///   standard, multicolour and extended colour text, and standard and multicolour bitmap; the invalid modes draw
 ///   black. So a register written during a line changes all of it, and one written after its right border the line
-///   already shown; drawing each cycle's eight dots as the chip does comes with the sprites (phase C1c). The sprites, their fetches and collisions, the light pen and opening the side borders are phase C1c.
-///   The sprites' pointer fetches are left out, so those cycles read <c>$3FFF</c>.
+///   already shown. Drawing each cycle's eight dots as the chip does, the sprites, their fetches and collisions, the
+///   light pen and opening the side borders are phase C1c; the sprites' pointer fetches are left out, so those cycles
+///   read <c>$3FFF</c>.
 ///  </para>
 /// </remarks>
 public sealed class VicII : IVideoSource

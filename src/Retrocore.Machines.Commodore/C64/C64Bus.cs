@@ -29,15 +29,14 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  </para>
 ///  <para>
 ///   CIA 1 (<c>$DC00</c>), whose interrupt is the IRQ with the VIC-II's: port A drives the keyboard's columns and port
-///   B reads its rows; FLAG is the cassette's read line, which the Datasette drives from phase C2. CIA 2
-///   (<c>$DD00</c>), whose interrupt is the NMI with
-///   RESTORE: PA0 and PA1 choose the VIC-II's bank (inverted, so <c>%11</c> is <c>$0000</c>), PA3-PA5 drive the serial
+///   B reads its rows; FLAG is the cassette's read line, which the Datasette drives from phase C2. CIA 2 (<c>$DD00</c>),
+///   whose interrupt is the NMI with RESTORE: PA0 and PA1 choose the VIC-II's bank (inverted, so <c>%11</c> is <c>$0000</c>), PA3-PA5 drive the serial
 ///   bus's ATN, CLK and DATA through inverters, and PA6 and PA7 read CLK and DATA. Both CIAs' TOD inputs take the
 ///   mains: 60 Hz with an NTSC VIC-II, 50 Hz with the PAL one.
 ///  </para>
 ///  <para>
-///   While the VIC-II has the bus in both halves of a cycle, a read the stalled processor makes does not reach the
-///   I/O, so it clears no flags.
+///   While BA is low, a read the held processor makes does not reach the I/O, as the PLA selects none for a read then,
+///   so it clears no flags; the processor reads again once BA is high.
 ///  </para>
 /// </remarks>
 public sealed class C64Bus : IProcessorBus, IVicIIMemory
@@ -151,7 +150,7 @@ public sealed class C64Bus : IProcessorBus, IVicIIMemory
     /// <inheritdoc/>
     public byte Read(ushort address)
     {
-        if (Vic.ProcessorOffBus)
+        if (Vic.BusUnavailable)
         {
             return Peek(address);
         }

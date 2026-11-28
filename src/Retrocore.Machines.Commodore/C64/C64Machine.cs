@@ -18,6 +18,11 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   whose port <see cref="C64Bus"/> keeps. CIA 1's and the VIC-II's interrupts are the IRQ, CIA 2's and RESTORE's
 ///   the NMI; the VIC-II's BA is the processor's RDY, which holds it at its next read on a bad line.
 ///  </para>
+///  <para>
+///   Each cycle the VIC-II runs first, then the processor, then the CIAs, so a raster interrupt reaches the processor
+///   in the cycle the chip raises it and a CIA's in the next. Which cycle each reaches the 6510 in is provisional until
+///   the VICE test programs check it (phase C1e).
+///  </para>
 /// </remarks>
 public sealed class C64Machine : IMachine
 {

@@ -97,9 +97,9 @@ public class C64PlaTests
 
     private static int Bit(int value, int bit) => (value >> bit) & 1;
 
-    // A read or write with each level of VA14, BA, VA13 and VA12, except a read with BA low: the processor is held
-    // then and reads again once BA is high, so C64Pla gives what that read selects. The PLA itself selects no I/O for
-    // a read while BA is low (ReadsWithBaLowSelectNoIo).
+    // A read or write with each level of VA14, BA, VA13 and VA12, except a read with BA low: C64Pla gives what the
+    // processor's read selects once BA is high, and the bus keeps a held read from the I/O
+    // (C64MachineTests.HeldReadsLeaveTheIo), as the PLA selects none then (ReadsWithBaLowSelectNoIo).
     private static IEnumerable<(bool Write, int Video)> Combinations() =>
         from write in (bool[])[false, true]
         from video in Enumerable.Range(0, 16)

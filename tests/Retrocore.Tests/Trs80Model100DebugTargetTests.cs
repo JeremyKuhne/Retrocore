@@ -152,8 +152,18 @@ public sealed class Trs80Model100DebugTargetTests
             LookLikeBasic(inRom);
             inRom.AddSdkModules(new(), directory: null);
             inRom.BasicInDirectMode.Should().BeTrue("memory looks like BASIC's prompt with the PC in the ROM");
-            SetPC(inRom, 0xF5FF);
-            inRom.BasicInDirectMode.Should().BeTrue("RST 7.5's hook is the ROM's code in RAM");
+            foreach (ushort pc in (ushort[])[0xF5F0, 0xF5FF, 0xF67F])
+            {
+                SetPC(inRom, pc);
+                inRom.BasicInDirectMode.Should().BeTrue($"${pc:X4} is in the ROM's block in RAM, where RST 7.5's hook is");
+            }
+
+            foreach (ushort pc in (ushort[])[0xF5EF, 0xF680])
+            {
+                SetPC(inRom, pc);
+                inRom.BasicInDirectMode.Should().BeFalse($"${pc:X4} is outside the ROM's block in RAM");
+            }
+
             SetPC(inRom, 0x9000);
             inRom.BasicInDirectMode.Should().BeFalse("a program in RAM is running");
 
@@ -192,11 +202,13 @@ public sealed class Trs80Model100DebugTargetTests
             foreach (char key in "CALL 36864\r") { target.Key(key); }
             Step(target, 2);
 
-            // Out of the interrupts, which run in the ROM.
+            // To the loop itself, between instructions: the interrupts run in the ROM, where a program in RAM reads as BASIC.
             for (int step = 0; step < 100_000 && target.Machine.Processor.Registers.PC != 0x9000; step++)
             {
                 target.StepCycle();
             }
+
+            while (!target.Machine.Processor.IsInstructionBoundary) { target.StepCycle(); }
 
             target.Machine.Processor.Registers.PC.Should().Be(0x9000, "the CALL reached the loop");
             target.BasicInDirectMode.Should().BeFalse("the program in RAM is running");

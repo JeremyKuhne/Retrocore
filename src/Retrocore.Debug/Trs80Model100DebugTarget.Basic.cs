@@ -15,8 +15,9 @@ internal sealed partial class Trs80Model100DebugTarget
     // program and TEXT, TELCOM, ADDRSS, SCHEDL and MENU set.
     private const ushort ErrorHook = 0xF652;
 
-    // The ROM's end, and the code the cold start copies from RAMIMG to RAM, which the ROM runs there (RST 7.5's hook,
-    // OUT's and INP's): BASIC runs only in these, so the PC anywhere else is another program.
+    // The ROM's end, and the block the cold start copies from RAMIMG to RAM, which holds the ROM's code that runs
+    // there (RST 7.5's hook, OUT's and INP's) among its variables: BASIC runs only in these, so the PC anywhere else is
+    // another program.
     private const ushort RomEnd = 0x8000;
     private const ushort RamCode = 0xF5F0;
     private const int RamCodeSize = 0x90;
@@ -76,14 +77,14 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   The current line is $FFFF at the menu and in every program it runs, so BASIC is at its prompt only while it is
     ///   the program running. That is known from the CPU. The menu runs from MENU, the loop it starts every program
     ///   from, and BASIC's prompt and statements pass READY, MAIN and GONE, all in the ROM. A program BASIC reaches by
-    ///   CALL passes none of these: one in RAM has the PC outside the ROM and the ROM's own code in RAM
-    ///   ($F5F0-$F67F), and the ROM's programs (TEXT, TELCOM, ADDRSS and SCHEDL) each set the error hook, which BASIC
+    ///   CALL passes none of these: one in RAM has the PC outside the ROM and the block of the ROM's code
+    ///   and variables in RAM ($F5F0-$F67F), and the ROM's programs (TEXT, TELCOM, ADDRSS and SCHEDL) each set the error hook, which BASIC
     ///   leaves clear. A program in RAM still reads as BASIC while it calls the ROM.
     ///  </para>
     ///  <para>
     ///   Until the CPU passes MENU, READY, MAIN or GONE, from when the ROM's source is added, memory says, and it is
     ///   false with the PC outside BASIC's code: a .CO program the menu started leaves memory as BASIC's prompt does.
-    ///   One stopped in the ROM's routines when a RAM image was saved still reads as BASIC until the CPU next passes
+    ///   One stopped in the ROM's routines or that block when a RAM image was saved still reads as BASIC until the CPU next passes
     ///   the menu or BASIC.
     ///  </para>
     /// </remarks>
@@ -263,7 +264,7 @@ internal sealed partial class Trs80Model100DebugTarget
         _inBasic = InBasicsCode() && BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
     }
 
-    // Whether the PC is where BASIC's code runs: the ROM, or the ROM's code in RAM.
+    // Whether the PC is where BASIC's code runs: the ROM, or the ROM's block in RAM.
     private bool InBasicsCode()
     {
         ushort pc = _machine.Processor.Registers.PC;

@@ -75,8 +75,6 @@ public sealed class Model100Files
     private const int VariableStart = 0xFBB2;
     private const int ArrayStart = 0xFBB4;
     private const int FreeStart = 0xFBB6;
-    private const int ProgramPointer = 0xF67C;
-    private const int StackTop = 0xF678;
     private const byte EndOfText = 0x1A;
 
     private readonly IBasicMemory _memory;
@@ -221,7 +219,7 @@ public sealed class Model100Files
     public void Delete(string name)
     {
         Model100File file = Find(name) ?? throw new FileNotFoundException($"There is no {name} in RAM.", name);
-        if (file.Type == Model100FileType.Basic && Word(ProgramPointer) == file.Address)
+        if (file.Type == Model100FileType.Basic && Word(Model100Dialect.ProgramStart) == file.Address)
         {
             throw new InvalidOperationException($"BASIC has {file.Name} open, and the ROM's KILL refuses it too; open another program first.");
         }
@@ -295,10 +293,10 @@ public sealed class Model100Files
         // String space lies above the stack top, up to the memory top, and the stack grows down from the stack top, so
         // keeping the files and variables a stack's room below the stack top keeps them out of the strings too.
         int end = Word(FreeStart);
-        if (delta > 0 && end + delta > Word(StackTop) - StackRoom)
+        if (delta > 0 && end + delta > Word(Model100Dialect.StackTop) - StackRoom)
         {
             throw new InvalidOperationException(
-                $"RAM has {Word(StackTop) - StackRoom - end} bytes free; {delta} more are needed.");
+                $"RAM has {Word(Model100Dialect.StackTop) - StackRoom - end} bytes free; {delta} more are needed.");
         }
 
         // The words that move: those pointing past the run, or at it when nothing is removed, but for the start of
@@ -328,7 +326,7 @@ public sealed class Model100Files
         bool clears;
         try
         {
-            int program = Word(ProgramPointer);
+            int program = Word(Model100Dialect.ProgramStart);
             clears = !HoldsProgram(program) || at < BasicEnd(_memory, program);
         }
         catch (InvalidDataException)
@@ -337,8 +335,8 @@ public sealed class Model100Files
         }
 
         int[] pointers = clears
-            ? [ProgramPointer, TextStart, MachineStart, VariableStart]
-            : [ProgramPointer, TextStart, MachineStart, VariableStart, ArrayStart, FreeStart];
+            ? [Model100Dialect.ProgramStart, TextStart, MachineStart, VariableStart]
+            : [Model100Dialect.ProgramStart, TextStart, MachineStart, VariableStart, ArrayStart, FreeStart];
 
         foreach (int pointer in pointers)
         {

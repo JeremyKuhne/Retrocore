@@ -193,7 +193,30 @@ public sealed class MbasicOracleTests
         variables.Read(array.Kind, array.ElementAddress([3])).Number.Should().Be(7);
     }
 
-    private static KayproMachine StartMbasic()
+    /// <summary>
+    ///  A string the debugger writes goes where MBASIC's own GETSPA would put it, a byte above FRETOP, so MBASIC's next
+    ///  string does not overwrite its first character.
+    /// </summary>
+    [TestMethod]
+    public void AWrittenStringIsKept()
+    {
+        KayproMachine machine = StartMbasic();
+        Command(machine, "E$=\"HI\"+\"\"");
+        BasicVariables variables = new(BasicDialect.Mbasic, new DelegateBasicMemory(
+            address => machine.Bus.PeekRam((ushort)address),
+            (address, value) => machine.Bus.PokeRam((ushort)address, value)));
+
+        BasicVariable e = variables.Find("E$") ?? throw new AssertFailedException("E$");
+        variables.Write(e.Kind, e.ValueAddress, BasicValue.Of("WORLD"u8.ToArray()));
+        Command(machine, "F$=\"AB\"+\"C\":PRINT E$;F$");
+        KayproTests.Screen(machine).Should().Contain("WORLDABC");
+    }
+
+    /// <summary>
+    ///  Boots the Kaypro II's CP/M and starts MBASIC from the B: disk; inconclusive without the Kaypro disks.
+    /// </summary>
+    /// <returns>The machine, at MBASIC's Ok.</returns>
+    internal static KayproMachine StartMbasic()
     {
         KayproMachine machine = KayproTests.Boot("cpm22-rom149.img", "MBasic.img");
         KayproTests.RunUntil(machine, "A>", seconds: 10);
@@ -202,8 +225,12 @@ public sealed class MbasicOracleTests
         return machine;
     }
 
-    // Types a command and runs until MBASIC has taken it and had time to carry it out.
-    private static void Command(KayproMachine machine, string text)
+    /// <summary>
+    ///  Types a command and runs until MBASIC has taken it and had time to carry it out.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="text">The command, without its RETURN.</param>
+    internal static void Command(KayproMachine machine, string text)
     {
         KayproTests.Type(machine, text + "\r");
         while (machine.Bus.Keyboard.IsTyping) { machine.Run(KayproTiming.ClockHertz / 100); }

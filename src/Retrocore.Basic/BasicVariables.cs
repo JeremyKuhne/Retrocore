@@ -22,10 +22,6 @@ public sealed partial class BasicVariables
     private const int AppleSoftEntry = 7;
     private const int MaximumEntries = 0x4000;
     private const byte High = 0x80;
-    private const int LevelTwoDefaultTypes = 0x4101;
-    private const int LevelTwoStackTop = 0x40A0;
-    private const int Model100StackTop = 0xF678;
-    private const int Model100DefaultTypes = 0xFBBA;
     private const int Model100ForSize = 25;
     private const int MbasicNameLength = 40;
     private const int MbasicWhileToken = 0xB4;
@@ -65,7 +61,7 @@ public sealed partial class BasicVariables
     private bool Typed => LevelTwo || Mbasic || Model100;
 
     // Level II's and the Model 100's: where the stack, and so string space's floor, starts.
-    private int StackTop => Model100 ? Model100StackTop : LevelTwoStackTop;
+    private int StackTop => Model100 ? Model100Dialect.StackTop : Level2Dialect.StackTop;
 
     // Color BASIC keeps AppleSoft's layout, but a string's descriptor has a spare byte before its address, and a
     // string array's elements are five bytes.
@@ -685,7 +681,9 @@ public sealed partial class BasicVariables
         KindOfType(_memory.Read(DefaultTypes + (first - 'A'))) ?? BasicVariableKind.Single;
 
     // Where each letter's default type is.
-    private int DefaultTypes => Mbasic ? MbasicMemory.DEFTBL : Model100 ? Model100DefaultTypes : LevelTwoDefaultTypes;
+    private int DefaultTypes => Mbasic
+        ? MbasicMemory.DEFTBL
+        : Model100 ? Model100Dialect.DefaultTypes : Level2Dialect.DefaultTypes;
 
     private void WriteString(int address, byte[] text)
     {
@@ -704,16 +702,18 @@ public sealed partial class BasicVariables
             int bottom = LevelTwo || Model100 ? Word(StackTop) : _dialect.StringFloorOf(_memory);
             place = top - text.Length - (linked ? 2 : 0);
 
-            // GETSPA leaves FRETOP a byte below the lowest string, and the Model 100's fails only past STKTOP. Level
-            // II's and MBASIC's do the same; their writes here have not caught up yet.
+            // The 8080 family's GETSPA (Level II's, MBASIC's and the Model 100's) moves FRETOP down by the length and
+            // puts the string a byte above it, so FRETOP stays a byte below the lowest string; it fails below STKTOP,
+            // or MBASIC's STREND. Color BASIC's does the same with STRTAB. The 6502's leaves FRETOP on the string.
             int lowest = place;
-            if (Model100) { place++; }
+            if (Typed || ColorBasic) { place++; }
 
             if (lowest < bottom)
             {
+                string full = Mbasic ? "Out of string space" : "?OUT OF MEMORY: string space is full.";
                 throw new InvalidOperationException(LevelTwo || Model100 || ColorBasic
                     ? "?OS ERROR: out of string space; CLEAR sets aside more."
-                    : "?OUT OF MEMORY: string space is full.");
+                    : full);
             }
 
             if (linked) { MarkGarbage(address); }

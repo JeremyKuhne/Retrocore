@@ -125,6 +125,28 @@ public sealed class BasicConformanceTests
         stored.Lines[0].Tokens.Span.IndexOf("DIR"u8).Should().Be(0, "DIR is not Extended BASIC's");
     }
 
+    /// <summary>
+    ///  A string the debugger writes goes where Color BASIC's own GETSPA would put it, a byte above STRTAB, so BASIC's
+    ///  next string does not overwrite its first character.
+    /// </summary>
+    [TestMethod]
+    public void ColorBasicKeepsAWrittenString()
+    {
+        CocoMachine machine = BootCoco(disk: 0);
+        CocoMachineTests.Type(machine, "E$=\"HI\"+\"\"\r");
+        BasicDialect dialect = BasicDialect.ColorBasicWith(extended: true, disk: 0);
+        DelegateBasicMemory memory = new(
+            address => machine.Bus.Peek((ushort)address),
+            (address, value) => machine.Bus.Write((ushort)address, value),
+            bigEndian: true);
+
+        BasicVariables variables = new(dialect, memory);
+        BasicVariable e = variables.Find("E$") ?? throw new AssertFailedException("E$");
+        variables.Write(e.Kind, e.ValueAddress, BasicValue.Of("WORLD"u8.ToArray()));
+        CocoMachineTests.Type(machine, "CLS:F$=\"AB\"+\"C\":PRINT E$;F$\r");
+        CocoMachineTests.Screen(machine).Should().Contain("WORLDABC");
+    }
+
     private static readonly string[] s_colorBasic =
     [
         "10 CLS",

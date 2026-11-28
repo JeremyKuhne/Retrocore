@@ -112,6 +112,29 @@ public sealed class BasicVariableTests
     }
 
     /// <summary>
+    ///  A string the debugger writes goes where Level II's own GETSPA would put it, a byte above FRETOP, so BASIC's next
+    ///  string does not overwrite its first character.
+    /// </summary>
+    /// <param name="revision">The Level II revision.</param>
+    [TestMethod]
+    [DataRow(12)]
+    [DataRow(13)]
+    public void Level2KeepsAWrittenString(int revision)
+    {
+        Trs80Machine machine = BasicMachines.BootLevel2(BasicMachines.Level2(revision));
+        BasicMachines.Type(machine, "CLEAR 100:E$=\"HI\"+\"\"\r");
+        DelegateBasicMemory memory = new(
+            address => machine.Bus.Peek((ushort)address),
+            (address, value) => machine.Bus.Write((ushort)address, value));
+
+        BasicVariables variables = new(BasicDialect.Level2, memory);
+        BasicVariable e = variables.Find("E$") ?? throw new AssertFailedException("E$");
+        variables.Write(e.Kind, e.ValueAddress, BasicValue.Of("WORLD"u8.ToArray()));
+        BasicMachines.Type(machine, "CLS:F$=\"AB\"+\"C\":PRINT E$;F$\r");
+        Level2Screen(machine).Should().Contain("WORLDABC");
+    }
+
+    /// <summary>
     ///  Level II and Color BASIC take true as -1, and AND, OR and NOT bit by bit; AppleSoft takes true as 1 and them
     ///  as logic.
     /// </summary>

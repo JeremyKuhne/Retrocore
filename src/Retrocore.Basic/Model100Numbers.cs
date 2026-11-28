@@ -57,6 +57,13 @@ internal static class Model100Numbers
     /// <summary>
     ///  Writes a number, rounded to the format's digits.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The digits are rounded from the shortest decimal that reads back as the value, half away from zero as CSNG
+    ///   rounds: the digits typed, for a value parsed from them, rather than the binary value nearest them, so
+    ///   <c>.1234565</c> is the single <c>.123457</c>, as BASIC's <c>B!=.1234565</c> stores it.
+    ///  </para>
+    /// </remarks>
     /// <param name="value">The value.</param>
     /// <param name="size">4 for a single, 8 for a double.</param>
     /// <returns>The bytes.</returns>
@@ -69,13 +76,37 @@ internal static class Model100Numbers
         }
 
         byte[] bytes = new byte[size];
+        if (value == 0) { return bytes; }
         int digits = (size - 1) * 2;
 
-        // The digits, rounded to the format's from the double's exact value.
-        string text = Math.Abs(value).ToString($"E{digits - 1}", CultureInfo.InvariantCulture);
-        string mantissa = text[..text.IndexOf('E', StringComparison.Ordinal)].Replace(".", "", StringComparison.Ordinal);
-        int power = int.Parse(text[(text.IndexOf('E', StringComparison.Ordinal) + 1)..], CultureInfo.InvariantCulture) + 1;
-        if (mantissa.All(digit => digit == '0')) { return bytes; }
+        // The shortest decimal that reads back as the value: its digits, and the power of ten above the first.
+        string shortest = Math.Abs(value).ToString("R", CultureInfo.InvariantCulture);
+        int at = shortest.IndexOf('E', StringComparison.Ordinal);
+        string mantissa = at < 0 ? shortest : shortest[..at];
+        int exponent = at < 0 ? 0 : int.Parse(shortest[(at + 1)..], CultureInfo.InvariantCulture);
+        int point = mantissa.IndexOf('.', StringComparison.Ordinal);
+        string whole = point < 0 ? mantissa : mantissa[..point];
+        string written = whole + (point < 0 ? "" : mantissa[(point + 1)..]);
+        string all = written.TrimStart('0');
+        int leadingZeros = written.Length - all.Length;
+        int power = whole.Length - leadingZeros + exponent;
+
+        // Rounded half away from zero to the format's digits, a carry past the first adding a digit.
+        char[] rounded = [.. all.PadRight(digits, '0')[..digits]];
+        if (all.Length > digits && all[digits] >= '5')
+        {
+            int index = digits - 1;
+            while (index >= 0 && rounded[index] == '9') { rounded[index--] = '0'; }
+            if (index >= 0)
+            {
+                rounded[index]++;
+            }
+            else
+            {
+                rounded = ['1', .. rounded[..^1]];
+                power++;
+            }
+        }
 
         // Too small to hold is zero, as BASIC's own underflow gives; too large is an overflow.
         if (power + Bias <= 0) { return bytes; }
@@ -87,7 +118,7 @@ internal static class Model100Numbers
         bytes[0] = (byte)((power + Bias) | (value < 0 ? Sign : 0));
         for (int index = 0; index < digits; index += 2)
         {
-            bytes[1 + (index / 2)] = (byte)(((mantissa[index] - '0') << 4) | (mantissa[index + 1] - '0'));
+            bytes[1 + (index / 2)] = (byte)(((rounded[index] - '0') << 4) | (rounded[index + 1] - '0'));
         }
 
         return bytes;

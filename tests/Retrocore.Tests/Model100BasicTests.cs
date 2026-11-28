@@ -299,6 +299,12 @@ public sealed class Model100BasicTests
         root.Should().HaveLength(15, "it has 14 digits");
         double basics = double.Parse(machine.ScreenText()[0].Trim(), System.Globalization.CultureInfo.InvariantCulture);
         double.Parse(root, System.Globalization.CultureInfo.InvariantCulture).Should().BeApproximately(basics, 1e-13);
+
+        // A single BASIC stores rounds from the digits typed, as the debugger's writes do.
+        Trs80Model100RomTests.Type(machine, "CLS:B!=.1234565:PRINT B!\r");
+        machine.RunSeconds(1);
+        machine.ScreenText()[0].Trim().Should().Be(".123457");
+        Model100Numbers.Read(Model100Numbers.Write(0.1234565, 4)).Should().Be(0.123457);
     }
 
     /// <summary>
@@ -336,6 +342,18 @@ public sealed class Model100BasicTests
     {
         Convert.ToHexString(Model100Numbers.Write(1.0 / 3, 8)).Should().Be("4033333333333333");
         Convert.ToHexString(Model100Numbers.Write(2.0 / 3, 4)).Should().Be("40666667");
+
+        // Rounded from the digits typed, as BASIC stores B!=.1234565, not from the binary value just below them.
+        Convert.ToHexString(Model100Numbers.Write(0.1234565, 4)).Should().Be("40123457");
+        Convert.ToHexString(Model100Numbers.Write(-0.1234565, 4)).Should().Be("C0123457");
+        Convert.ToHexString(Model100Numbers.Write(9.999995, 4)).Should().Be("42100000", "the carry adds a digit");
+        Convert.ToHexString(Model100Numbers.Write(1.5e10, 4)).Should().Be("4B150000");
+        Convert.ToHexString(Model100Numbers.Write(0.001234, 4)).Should().Be("3E123400");
+        Convert.ToHexString(Model100Numbers.Write(1.234565e-7, 4)).Should().Be("3A123457", "an exponent in the shortest form");
+        Convert.ToHexString(Model100Numbers.Write(0.5, 4)).Should().Be("40500000", "fewer digits than the format");
+        Convert.ToHexString(Model100Numbers.Write(1.000025, 4)).Should().Be("41100003", "its double is just below the half");
+        Convert.ToHexString(Model100Numbers.Write(1.5e20, 8)).Should().Be("5515000000000000");
+        Convert.ToHexString(Model100Numbers.Write(0.999999999999995, 8)).Should().Be("4110000000000000", "a double's carry");
         ((Action)(() => Model100Numbers.Write(1e70, 8))).Should().Throw<OverflowException>();
         double.IsNaN(Model100Numbers.Read(Convert.FromHexString("411A0000"))).Should().BeTrue("$1A is not two digits");
         Model100Numbers.Write(1e-70, 8).Should().OnlyContain(value => value == 0);

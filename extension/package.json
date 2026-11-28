@@ -547,7 +547,7 @@
               },
               "machineState": {
                 "type": "object",
-                "description": "Its cards and media, as the debugger saves them: { \"cards\": { \"5\": \"diskII16\" }, \"media\": { \"slot5disk1\": { \"path\": \"...\", \"writeProtected\": false } } }."
+                "description": "Its cards and media, as the debugger saves them: { \"cards\": { \"5\": \"diskII16\" }, \"media\": { \"slot5disk1\": { \"path\": \"...\", \"lock\": true } } }, where lock is a drive's choice that differs from the lock its disk loads with."
               }
             }
           }

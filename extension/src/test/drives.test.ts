@@ -81,6 +81,7 @@ test("the tooltip names the image, whether the disk changed, when the image chan
         "Not changed by the machine, but its image is not the file it was read from", "an image changed on disk is not the same");
     assert.equal(tooltipLines(drive(false, { stale: true, current: null }), now)[1], "Not changed by the machine; its image is gone");
     assert.ok(tooltipLines(drive(false, { readOnly: "file" }), now).includes("Read-only file: Save As saves the disk under another name"));
+    assert.ok(tooltipLines(drive(false, { readOnly: "cache" }), now).includes("In Retrocore's cache: Save As saves the disk under another name"));
     assert.ok(tooltipLines(drive(false, {}, true), now).includes("Locked: the machine cannot write it"));
 });
 
@@ -260,6 +261,9 @@ test("the questions a save asks say what is off and offer the way out the plan d
     assert.equal(file.message, "system.po is a read-only file");
     assert.deepEqual(file.buttons, ["Save As...", "Make Writable and Save"]);
     assert.deepEqual(readOnlyQuestion("old.imd", "Drive 0", "IMD", "format").buttons, ["Save As..."]);
+    const cached = readOnlyQuestion("master.dsk", "Drive 1", "DSK", "cache");
+    assert.equal(cached.message, "master.dsk is in Retrocore's cache");
+    assert.deepEqual(cached.buttons, ["Save As..."], "the cache keeps the SDK's boot media as they came");
     assert.equal(readOnlyQuestion(undefined, "Drive 1", undefined, "noImage").message, "The disk in Drive 1 has no image of its own");
 
     assert.equal(savedMessage("work.woz", "Drive 1", true), "$(check) Saved work.woz from Drive 1; the version it replaced is kept");

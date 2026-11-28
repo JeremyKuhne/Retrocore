@@ -469,7 +469,8 @@ try {
     media.write("WOZ2", 0, "ascii");
     media.set([255,10,13,10], 4);
     media.write("INFO", 12, "ascii"); media.writeUInt32LE(60, 16);
-    media[20] = 2; media[21] = 1; media[57] = 1; media[59] = 32;
+    // Its write-protection flag is set, so the disk loads locked, as a WOZ keeps its own lock.
+    media[20] = 2; media[21] = 1; media[22] = 1; media[57] = 1; media[59] = 32;
     media.write("TMAP", 80, "ascii"); media.writeUInt32LE(160, 84);
     media.fill(255, 88, 248); media[88] = media[89] = 0;
     media.write("TRKS", 248, "ascii"); media.writeUInt32LE(1792, 252);

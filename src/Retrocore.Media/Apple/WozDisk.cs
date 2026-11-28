@@ -11,7 +11,7 @@ namespace Retrocore.Media;
 ///  Specification: https://applesaucefdc.com/woz/reference2/ . Flux-stream WOZ 2.1 media is
 ///  explicitly unsupported; it must not be mistaken for a bitstream track.
 /// </summary>
-public sealed class WozDisk : IMedium
+public sealed class WozDisk : IImageLock
 {
     private readonly DiskTrack?[] _tracks = new DiskTrack?[160];
     private readonly byte[] _map = new byte[160];
@@ -41,8 +41,12 @@ public sealed class WozDisk : IMedium
             if (value == _writeProtected) { return; }
             _writeProtected = value;
             Version++;
+            if (LockInImage) { IsDirty = true; }
         }
     }
+
+    /// <inheritdoc/>
+    public bool LockInImage { get; set; }
 
     /// <summary>
     ///  Gets the WOZ version of the image the disk was loaded from: 1, 2 or 3, or 2 for a disk made here. An image is

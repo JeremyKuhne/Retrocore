@@ -288,7 +288,7 @@ public sealed class MediaUndoTests
         DiskIIController controller = new();
         controller.SetFirmware(new DiskIIFirmware(new byte[256], new byte[256]));
         Apple2FloppyDrive floppy = new(controller, drive: 1, "disk1", "Drive 1", "drive", "controller");
-        LoadedDisk loaded = DiskIIImage.Load(bytes, ".dsk");
+        LoadedDisk loaded = DiskIIImage.Load(bytes, ".dsk", writable: true);
         MediaActions.Register(loaded.Disk, dsk, loaded.Codec, bytes);
         floppy.Insert(loaded.Disk, dsk, "DSK");
         bytes[((17 * 16) + 3) * 256] = 1;

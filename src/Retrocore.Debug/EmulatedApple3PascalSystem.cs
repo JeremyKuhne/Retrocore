@@ -25,6 +25,12 @@ internal sealed class EmulatedApple3PascalSystem
     internal const string CommandLine = "Command: E(dit, R(un, F(ile";
 
     private readonly Apple3Machine _machine;
+    private readonly Apple3PascalReadSkip? _readSkip;
+
+    /// <summary>
+    ///  Gets the number of tools-disk sectors whose transfer and decoding were skipped.
+    /// </summary>
+    internal int SkippedToolSectors => _readSkip?.SectorsRead ?? 0;
 
     /// <summary>
     ///  Boots Pascal, to its command line.
@@ -40,22 +46,29 @@ internal sealed class EmulatedApple3PascalSystem
     ///  Whether to make /WORK the prefix with the Filer, for names without a volume; Apple III Pascal 1.0's Filer, on
     ///  its damaged first disk, cannot.
     /// </param>
+    /// <param name="skipToolReads">Whether to skip supported .D2 reads from the private tools image.</param>
     /// <exception cref="TimeoutException">The system never booted.</exception>
-    public EmulatedApple3PascalSystem(byte[] system, byte[] tools, byte[] work, string? roms, byte[]? output = null, bool prefix = true)
+    public EmulatedApple3PascalSystem(
+        byte[] system, byte[] tools, byte[] work, string? roms, byte[]? output = null, bool prefix = true, bool skipToolReads = false)
     {
         string sources = Apple3SdkModules.Directory(roms);
-        byte[] boot = Apple3SdkModules.AssembleBootRom(Path.Join(sources, "BootRom.asm")).Sections[0].Bytes.ToArray();
+        var boot = Apple3SdkModules.AssembleBootRom(Path.Join(sources, "BootRom.asm"));
         string sequencerSource = SdkModules.DiskIIPath("Sequencer16.asm", Path.GetDirectoryName(sources));
         if (!File.Exists(sequencerSource)) { sequencerSource = SdkModules.DiskIIPath("Sequencer16.asm"); }
         byte[] sequencer = SdkModules.AssembleDiskII(sequencerSource, origin: 0).Sections[0].Bytes.ToArray();
 
-        _machine = new(new Apple3Roms(boot, sequencer), ramKilobytes: 256);
+        _machine = new(new Apple3Roms(boot.Sections[0].Bytes.ToArray(), sequencer), ramKilobytes: 256);
         byte[][] disks = output is null ? [system, tools, work] : [system, tools, work, output];
         for (int drive = 0; drive < disks.Length; drive++)
         {
             WozDisk media = SectorDiskConverter.Convert(disks[drive], proDosOrder: false);
             media.IsWriteProtected = false;
             _machine.Drives[drive].Insert(media, $"DISK{drive + 1}", "DSK");
+        }
+
+        if (skipToolReads)
+        {
+            _readSkip = Apple3PascalReadSkip.Prepare(_machine, system, tools, boot, sequencer, sources);
         }
 
         if (WaitFor(["Based on  U.C.S.D. Pascal II.1"], seconds: 120) is null)
@@ -132,7 +145,12 @@ internal sealed class EmulatedApple3PascalSystem
     ///  Runs the machine.
     /// </summary>
     /// <param name="tenths">How long, in tenths of the machine's seconds.</param>
-    public void Run(int tenths) => _machine.Run(TimeSpan.FromSeconds(tenths / 10.0));
+    public void Run(int tenths)
+    {
+        TimeSpan duration = TimeSpan.FromSeconds(tenths / 10.0);
+        if (_readSkip is { } skip) { skip.Run(duration); }
+        else { _machine.Run(duration); }
+    }
 
     /// <summary>
     ///  Takes the work volume out of .D3, and reads it.

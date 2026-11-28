@@ -373,6 +373,22 @@ public class Trs80Model3OracleTests
 
     private static Trs80Model3Machine Create(Trs80Model3Variant variant, string? disk)
     {
+        if (disk is null) { return Create(variant, image: null, label: ""); }
+        (FloppyDisk image, string format) = Trs80DiskImage.Read(File.ReadAllBytes(disk), Path.GetExtension(disk));
+        return Create(variant, image, Path.GetFileName(disk), format);
+    }
+
+    /// <summary>
+    ///  Creates a Model III or 4 as MAME's is, from the SDK's ROM sources, with a disk in drive 0 and the controller
+    ///  fitted, or neither.
+    /// </summary>
+    /// <param name="variant">The model.</param>
+    /// <param name="image">The disk, or null for none.</param>
+    /// <param name="label">The disk's label.</param>
+    /// <param name="format">The disk's image format.</param>
+    /// <returns>The machine.</returns>
+    internal static Trs80Model3Machine Create(Trs80Model3Variant variant, FloppyDisk? image, string label, string format = "DMK")
+    {
         string roms = Path.Join(AppContext.BaseDirectory, "Inputs", "Trs80");
         int model = variant == Trs80Model3Variant.Model4 ? 4 : 3;
         byte[] system = Trs80SdkModules.AssembleModel3(Path.Join(roms, "Model3.asm"), model).Sections[0].Bytes.ToArray();
@@ -386,22 +402,22 @@ public class Trs80Model3OracleTests
         {
             Variant = variant,
             RamKilobytes = variant == Trs80Model3Variant.Model4 ? 64 : 48,
-            DiskController = disk is not null
+            DiskController = image is not null
         };
 
         Trs80Model3Machine machine = new(configuration, new Trs80Model3Roms(system, characters));
-        if (disk is not null)
-        {
-            (FloppyDisk image, string format) = Trs80DiskImage.Read(File.ReadAllBytes(disk), Path.GetExtension(disk));
-            machine.Drives[0].Insert(image, Path.GetFileName(disk), format);
-        }
-
+        if (image is not null) { machine.Drives[0].Insert(image, label, format); }
         return machine;
     }
 
-    // Runs the schedule in the devices' time, which counts 2 MHz T-states whether the Z80 runs at 2 or 4 MHz,
-    // typing each entry when its time comes.
-    private static void Run(Trs80Model3Machine machine, (double At, string Text)[] script, double finish)
+    /// <summary>
+    ///  Runs the schedule in the devices' time, which counts 2 MHz T-states whether the Z80 runs at 2 or 4 MHz,
+    ///  typing each entry when its time comes.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="script">Each entry's time in seconds and its keys.</param>
+    /// <param name="finish">The time in seconds to run to.</param>
+    internal static void Run(Trs80Model3Machine machine, (double At, string Text)[] script, double finish)
     {
         double time = 0;
         void RunTo(double seconds)

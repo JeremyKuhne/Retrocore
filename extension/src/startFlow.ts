@@ -121,6 +121,7 @@ function dialectName(dialect: string, machine: Machine): string {
         case "model100": return "Model 100 BASIC";
         // The PET's one dialect is the version its ROMs have: BASIC 1 on the 2001, BASIC 4 on the 4032, else BASIC 2;
         // the VIC-20's is BASIC 2.
+        case "cbmbasic":
         case "petbasic": {
             if (machine.configuration.machine === "vic20") return "Commodore BASIC 2 (VIC-20)";
             const model = String(machine.configuration.model ?? "");

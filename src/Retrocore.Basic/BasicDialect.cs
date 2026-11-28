@@ -127,8 +127,8 @@ public abstract partial class BasicDialect
     public static BasicDialect PetBasic1 => PetBasicDialect.Basic1;
 
     /// <summary>
-    ///  Gets the PET 4000 series' BASIC 4, which adds the disk commands; <c>petbasic</c> names it, since it has every
-    ///  word of the others.
+    ///  Gets the PET 4000 series' BASIC 4, which adds the disk commands; <c>cbmbasic</c> (or <c>petbasic</c>) names it,
+    ///  since it has every word of the others.
     /// </summary>
     public static BasicDialect PetBasic4 => PetBasicDialect.Basic4;
 
@@ -158,6 +158,12 @@ public abstract partial class BasicDialect
     ///  Gets the name to show, such as <c>AppleSoft</c>.
     /// </summary>
     public abstract string DisplayName { get; }
+
+    /// <summary>
+    ///  Gets the other names the dialect is known by, which <see cref="FromName"/> finds it by as well, such as
+    ///  <c>petbasic</c> for <c>cbmbasic</c>, its name before the VIC-20 shared it.
+    /// </summary>
+    public virtual IReadOnlyList<string> Aliases => [];
 
     /// <summary>
     ///  Gets the reserved words in token order: the first is token $80.
@@ -249,12 +255,13 @@ public abstract partial class BasicDialect
     internal virtual int StackGosubToken => FirstToken + Keywords.ToList().IndexOf("GOSUB");
 
     /// <summary>
-    ///  Finds a dialect by its <see cref="Name"/>.
+    ///  Finds a dialect by its <see cref="Name"/> or one of its <see cref="Aliases"/>.
     /// </summary>
     /// <param name="name">The name, in any case.</param>
     /// <returns>The dialect, or null when there is none of that name.</returns>
     public static BasicDialect? FromName(string? name) =>
-        s_named.FirstOrDefault(dialect => string.Equals(dialect.Name, name, StringComparison.OrdinalIgnoreCase));
+        s_named.FirstOrDefault(dialect => string.Equals(dialect.Name, name, StringComparison.OrdinalIgnoreCase)
+            || dialect.Aliases.Any(alias => string.Equals(alias, name, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
     ///  Gets the reserved word a token stands for.

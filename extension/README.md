@@ -1253,8 +1253,9 @@ at the prompt). Any other starts at its load address, or `entryAddress`. A plain
 or a `source`, loads at `$0800` by default. On BASIC 2 and 4, a `BRK` enters the
 machine-language monitor; ticking the Breakpoints view's BRK filter stops there first.
 
-A `basic` launch runs a Commodore BASIC file: `.petbasic.bas`, or a `.bas` whose first
-line is `REM retrocore petbasic`. One dialect serves every PET: the machine's ROMs
+A `basic` launch runs a Commodore BASIC file: `.cbmbasic.bas`, or a `.bas` whose first
+line is `REM retrocore cbmbasic` (`petbasic`, the dialect's old name, still works in both).
+One dialect serves every PET and the VIC-20: the machine's ROMs
 decide, BASIC 1 on a `pet2001`, BASIC 4 on a 4032 and BASIC 2 otherwise. The editor
 knows BASIC 4's words, `DLOAD`, `DIRECTORY` and the rest, which have hovers.
 
@@ -1319,8 +1320,8 @@ the prompt). Any other starts at its load address, or `entryAddress`. A plain bi
 a `source`, loads at `$1400` by default. A `BRK` goes to the kernal's warm start;
 ticking the Breakpoints view's BRK filter stops there first.
 
-A `basic` launch runs a Commodore BASIC file, `.petbasic.bas` or a `.bas` whose first
-line is `REM retrocore petbasic`, in the VIC-20's BASIC 2, wherever the expansion puts
+A `basic` launch runs a Commodore BASIC file, `.cbmbasic.bas` or a `.bas` whose first
+line is `REM retrocore cbmbasic` (or the old `petbasic`), in the VIC-20's BASIC 2, wherever the expansion puts
 its program.
 
 The panel shows the VIC's picture in colour. **Escape** is RUN/STOP, **Home** HOME,

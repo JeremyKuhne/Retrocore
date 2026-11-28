@@ -189,8 +189,19 @@ internal sealed class PetBasicDialect : BasicDialect
         if (LinksStrings) { memory.Write(DiskStatusDescriptor, 0); }
     }
 
+    // The name the PET gave the dialect before the VIC-20 shared it, which files and pragmas may still use.
+    private static readonly string[] s_aliases = ["petbasic"];
+
     /// <inheritdoc/>
-    public override string Name => "petbasic";
+    /// <remarks>
+    ///  <para>
+    ///   Commodore BASIC, which every version of it is: the PET's, the VIC-20's and the 64's.
+    ///  </para>
+    /// </remarks>
+    public override string Name => "cbmbasic";
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<string> Aliases => s_aliases;
 
     /// <inheritdoc/>
     public override string DisplayName { get; }

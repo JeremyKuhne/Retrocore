@@ -176,18 +176,23 @@ public sealed class PetBasicDialectTests
     }
 
     /// <summary>
-    ///  A text program takes the PET's BASIC from a pragma, keeps BASIC 1 when that is the dialect given, and stops at
-    ///  line 63999.
+    ///  A text program takes Commodore BASIC from a pragma or a file's name, <c>cbmbasic</c> or its old name
+    ///  <c>petbasic</c>, keeps BASIC 1 when that is the dialect given, and stops at line 63999.
     /// </summary>
     [TestMethod]
     public void TextProgramsParse()
     {
-        BasicParseResult parsed = BasicProgram.Parse("REM retrocore petbasic\n10 PRINT \"HI\"\n63999 END\n");
+        BasicParseResult parsed = BasicProgram.Parse("REM retrocore cbmbasic\n10 PRINT \"HI\"\n63999 END\n");
         parsed.Success.Should().BeTrue();
-        parsed.Dialect.Should().BeSameAs(BasicDialect.PetBasic4, "petbasic names BASIC 4, which has every word");
+        parsed.Dialect.Should().BeSameAs(BasicDialect.PetBasic4, "cbmbasic names BASIC 4, which has every word");
+        parsed.Dialect?.Name.Should().Be("cbmbasic");
         parsed.Program?.ToText().Should().Be("10 PRINT \"HI\"\n63999 END\n");
 
+        BasicProgram.Parse("REM retrocore petbasic\n10 PRINT\n").Dialect.Should().BeSameAs(BasicDialect.PetBasic4, "petbasic is the old name");
+        BasicDialect.FromName("PETBASIC").Should().BeSameAs(BasicDialect.PetBasic4);
+        BasicProgram.Parse("REM retrocore cbmbasic\n10 GO TO 10\n", BasicDialect.PetBasic1).Dialect.Should().BeSameAs(BasicDialect.PetBasic1);
         BasicProgram.Parse("REM retrocore petbasic\n10 GO TO 10\n", BasicDialect.PetBasic1).Dialect.Should().BeSameAs(BasicDialect.PetBasic1);
+        BasicProgram.Parse("10 END", path: "game.cbmbasic.bas").Dialect.Should().BeSameAs(BasicDialect.PetBasic4);
         BasicProgram.Parse("10 END", path: "game.petbasic.bas").Dialect.Should().BeSameAs(BasicDialect.PetBasic4);
         BasicProgram.Parse("64000 END", BasicDialect.PetBasic).Success.Should().BeFalse("64000 is past the last line");
 

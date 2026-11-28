@@ -18,7 +18,7 @@ namespace Retrocore.Tests;
 ///   <see cref="Apple3PascalTests"/>. Each Compiler, decompiled, compiles with <c>(*$S++*)</c>, its source split in two
 ///   to fit its volumes. 1.1's and 1.2's call intrinsic units of the system's, in <c>SYSTEM.PASCAL</c>, whose code
 ///   keeps no interface: the decompiler declares them from their calls, as units compiled first for their interfaces.
-///   Each takes a few minutes.
+///   The 1.2 self-rebuild skips supported physical reads of the tools disk, not compilation or output writes.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -55,10 +55,48 @@ public class Apple3PascalCompilerRoundTripTests
                 units[$"{unit.Name}.CODE"] = code;
             }
 
-            (byte[]? compiled, string compiling) = EmulatedPascalCompiler.Compile($"(*$S++*)\n{decompiled.Source}", system, tools, s_inputs, units);
+            bool skipToolReads = version == "1.2";
+            (byte[]? compiled, string compiling, _, int skipped) = EmulatedApple3PascalTools.Compile(
+                $"(*$S++*)\n{decompiled.Source}", system, tools, listing: null, s_inputs, units, skipToolReads);
+
             if (compiled is null) { Assert.Fail($"The Compiler stopped:\n{compiling}"); }
 
             PascalCodeComparison.Compare(PascalCodeFile.Read(original), PascalCodeFile.Read(compiled)).Should().BeEmpty();
+            if (skipToolReads)
+            {
+                Console.WriteLine($"Skipped {skipped:N0} .D2 sector transfers.");
+                skipped.Should().BeGreaterThan(0);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Both paths produce the same code file, and Skip really takes the tools-disk shortcut.
+    /// </summary>
+    [TestMethod]
+    public void SkippingToolsReadsPreservesTheCodeFile()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"Retrocore-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            (string system, string tools) = Disks("1.2", folder);
+            const string Source = "PROGRAM PROBE; BEGIN WRITELN(42) END.";
+            (byte[]? normal, string normalScreen, _, int normalSkipped) =
+                EmulatedApple3PascalTools.Compile(Source, system, tools, listing: null, s_inputs);
+
+            (byte[]? skip, string skipScreen, _, int skipped) =
+                EmulatedApple3PascalTools.Compile(Source, system, tools, listing: null, s_inputs, skipToolReads: true);
+
+            if (normal is null) { Assert.Fail($"The Compiler stopped in Normal:\n{normalScreen}"); }
+            if (skip is null) { Assert.Fail($"The Compiler stopped in Skip:\n{skipScreen}"); }
+            normalSkipped.Should().Be(0);
+            skipped.Should().BeGreaterThan(0);
+            skip.Should().Equal(normal);
         }
         finally
         {

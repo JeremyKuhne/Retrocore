@@ -78,8 +78,7 @@ internal static partial class EmulatedPascalCompiler
         // An Apple III Pascal system disk is SOS: its Compiler runs on an emulated Apple III.
         if (EmulatedApple3PascalTools.IsSos(bootDisk))
         {
-            (byte[]? compiled, string shown, string? listed) = EmulatedApple3PascalTools.Compile(source, bootDisk, compilerDisk, listing, roms, files);
-            if (compiled is not null) { RestoreAlignment(compiled, source); }
+            (byte[]? compiled, string shown, string? listed, _) = EmulatedApple3PascalTools.Compile(source, bootDisk, compilerDisk, listing, roms, files);
             return (compiled, shown, listed);
         }
 

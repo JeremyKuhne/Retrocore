@@ -49,15 +49,17 @@ internal static partial class EmulatedApple3PascalTools
     /// <param name="listing">A listing file's name to write on /WORK and read back, or null for none.</param>
     /// <param name="roms">The SDK's sources, or null for the copy beside the host.</param>
     /// <param name="files">Code files to put on /WORK beside the source, by name, such as the units it USES.</param>
-    /// <returns>The code file, or null on an error; the screen when it finished; and the listing, or null.</returns>
+    /// <param name="skipToolReads">Whether to skip supported physical sector reads from /PASCAL2.</param>
+    /// <returns>The code file, or null on an error; the final screen; the listing, or null; and skip count.</returns>
     /// <exception cref="TimeoutException">The system never booted, or the Compiler never finished.</exception>
-    internal static (byte[]? Code, string Screen, string? Listing) Compile(
+    internal static (byte[]? Code, string Screen, string? Listing, int SkippedToolSectors) Compile(
         string source,
         string systemDisk,
         string toolsDisk,
         string? listing,
         string? roms = null,
-        IReadOnlyDictionary<string, byte[]>? files = null)
+        IReadOnlyDictionary<string, byte[]>? files = null,
+        bool skipToolReads = false)
     {
         byte[] text = PascalTextFile.Write(source);
         IReadOnlyDictionary<string, byte[]> units = files ?? new Dictionary<string, byte[]>();
@@ -82,7 +84,8 @@ internal static partial class EmulatedApple3PascalTools
             work.Build(proDosOrder: false),
             roms,
             output,
-            prefix: files is { Count: > 0 });
+            prefix: files is { Count: > 0 },
+            skipToolReads: skipToolReads);
 
         system.Type("C");
         Expect(system, "Compile what text?", "The Compiler never asked for its text");
@@ -101,14 +104,16 @@ internal static partial class EmulatedApple3PascalTools
             ?? throw new TimeoutException($"The Compiler never finished:\n{system.Screen}");
 
         string screen = system.Screen;
-        if (ended != "Smallest available space") { return (null, screen, null); }
+        if (ended != "Smallest available space") { return (null, screen, null, system.SkippedToolSectors); }
 
         Expect(system, EmulatedApple3PascalSystem.CommandLine, "The system never came back from the Compiler");
         system.Run(tenths: 20);
         SosVolume volume = system.EjectWork();
         string? listed = listing is not null && Has(volume, listing) ? PascalTextFile.Read(volume.ReadFile(listing)) : null;
         SosVolume codes = large ? system.EjectOutput() : volume;
-        return (Has(codes, "HOST.CODE") ? codes.ReadFile("HOST.CODE") : null, screen, listed);
+        byte[]? compiled = Has(codes, "HOST.CODE") ? codes.ReadFile("HOST.CODE") : null;
+        if (compiled is not null) { EmulatedPascalCompiler.RestoreAlignment(compiled, source); }
+        return (compiled, screen, listed, system.SkippedToolSectors);
     }
 
     /// <summary>

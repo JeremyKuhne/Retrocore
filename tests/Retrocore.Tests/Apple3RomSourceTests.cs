@@ -3,9 +3,11 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Debug;
 using Retrocore.Debug.Language;
 using Retrocore.Documentation;
 using Retrocore.Machines.Apple3;
+using Retrocore.Perf;
 using System.Security.Cryptography;
 
 namespace Retrocore.Tests;
@@ -76,6 +78,44 @@ public sealed class Apple3RomSourceTests
             .Order()];
 
         problems.Should().BeEmpty($"the lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+    }
+
+    /// <summary>
+    ///  Verifies the disk shortcut returns the same status as the real ROM's successful read tail.
+    /// </summary>
+    /// <param name="mask">The caller's IRQ mask (IMASK).</param>
+    /// <param name="count">The remaining interrupt budget (SRVCNT).</param>
+    [TestMethod]
+    [DataRow(0x00, 0x05)]
+    [DataRow(0x80, 0x05)]
+    [DataRow(0x80, 0xFF)]
+    public void SkippedReadMatchesRomIrqHandoff(int mask, int count)
+    {
+        AssemblyResult rom = Assemble();
+        const ushort Return = 0x0400;
+        byte[] memory = new byte[65536];
+        rom.Sections[0].Bytes.Span.CopyTo(memory.AsSpan(BootRomOrigin));
+        memory[(int)rom.Symbols["IMASK"]] = (byte)mask;
+        memory[(int)rom.Symbols["SRVCNT"]] = (byte)count;
+        memory[0x01FE] = (Return - 1) & 0xFF;
+        memory[0x01FF] = (Return - 1) >> 8;
+        const StatusRegister Initial = StatusRegister.Unused | StatusRegister.IRQBDisable;
+        Processor<RamBus> cpu = new(new RamBus(memory));
+        cpu.Registers = new()
+        {
+            Accumulator = 0xAA,
+            StackPointer = 0xFD,
+            Status = Initial,
+            ProgramCounter = (ushort)rom.Symbols["CHKINT"]
+        };
+
+        for (int instruction = 0; instruction < 8 && cpu.Registers.ProgramCounter != Return; instruction++)
+        {
+            cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+        }
+
+        cpu.Registers.ProgramCounter.Should().Be(Return);
+        Apple3PascalReadSkip.ReadReturnStatus(Initial, (byte)mask, (byte)count).Should().Be(cpu.Registers.Status);
     }
 
     /// <summary>

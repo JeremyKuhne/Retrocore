@@ -796,13 +796,13 @@ typing in a comment, and after an operand changed (`lda #1` to `#2`, two version
 | AppleSoft | 158 ms, 79 MB | 14 ms, 8 MB | 10 ms, 7 MB | 10 ms, 7 MB |
 | Business BASIC | 251 ms, 134 MB | 150 ms, 132 MB | 24 ms, 16 MB | 23 ms, 16 MB |
 
-The edit path on main, with the same benchmark and the short job (3 runs, so wide error bars), was 104, 149 and
-202 ms against 123, 158 and 193 ms here, with the same allocations to the kilobyte (39.1, 78.8 and 133.6 MB): it
-does the same work. So typing waits no longer for its first diagnostics than before; the analyses' diagnostics follow 10 to 25 ms later
-once a root has been checked, and 15 to 150 ms on its first check. What a check with every routine cached still
-costs is the setup over the whole image (its scan for references and numbers), the conditions' walk and the dead
-code's, and checking each cached routine's bytes. An edit that moves code moves every routine after it, so those
-are analyzed again: the edit above changes no size.
+The edit path on main, with the same benchmark and the short job (3 runs, so wide error bars), was 104, 149 and 202 ms
+against 123, 158 and 193 ms here, allocating the same within 0.1 MB (39.1, 78.8 and 133.6 MB): it does the same work. So
+typing waits no longer for its first diagnostics than before; the analyses' diagnostics follow 10 to 25 ms later once a
+root has been checked, and 15 to 150 ms on its first check. What a check with every routine cached still costs is the
+setup over the whole image (its scan for references and numbers), the conditions' walk and the dead code's, and checking
+each cached routine's bytes. An edit that moves code moves every routine after it, so those are analyzed again: the edit
+above changes no size.
 
 ### Limits and follow-ups
 

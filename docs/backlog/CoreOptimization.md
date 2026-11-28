@@ -595,7 +595,7 @@ sustained active-device controls rather than idle BASIC alone.
 None of these replace the design changes under each core's Headroom (Z80 step programs, the 6502's per-fetch
 handler, the IIe's lazy AY and VIA catch-up): those are where the large gains are, on any runtime.
 
-## Apple III Pascal 1.2 self-rebuild
+## Apple III Pascal compiler self-rebuilds
 
 Release .NET 11 JIT, Windows x64, Ryzen 9 9950X3D, affinity `0x50`. Control: `08f0d221`, with tools-disk Skip
 already enabled. Each run executes the full rebuild and compares its segments. All prototype outputs matched the

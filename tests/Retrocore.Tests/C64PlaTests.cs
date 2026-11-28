@@ -58,7 +58,7 @@ public class C64PlaTests
 
                     if (expected != actual)
                     {
-                        differences.Add($"lines {lines:B5} page ${page:X}000 {(write ? "write" : "read")} VA14/BA/VA13/VA12 {video:B4}: fuses {expected}, ours {actual}");
+                        differences.Add($"lines {lines:B5} page ${page:X}000 {(write ? "write" : "read")} VA12/VA13/BA/VA14 {video:B4}: fuses {expected}, ours {actual}");
                     }
                 }
             }
@@ -107,7 +107,9 @@ public class C64PlaTests
     // A read or write with each level of VA14, BA, VA13 and VA12. A read with BA low, which the processor holds, gets
     // RAM where the I/O would answer, as C64Bus gives it (C64MachineTests.BusKeepsHeldReadsOffTheIo).
     private static IEnumerable<(bool Write, int Video)> Combinations() =>
-        from write in (bool[])[false, true] from video in Enumerable.Range(0, 16) select (write, video);
+        from write in (bool[])[false, true]
+        from video in Enumerable.Range(0, 16)
+        select (write, video);
 
     /// <summary>
     ///  A read the held processor makes while BA is low gets RAM where the I/O would answer, so it clears no flags; the

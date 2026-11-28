@@ -37,7 +37,7 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  <para>
 ///   While BA is low, a read the held processor makes at the I/O gets the RAM under it, as the PLA selects RAM for a
 ///   read then, so it clears no flags; the processor reads again once BA is high. A reset's reads, which the processor
-///   does not hold, also get the RAM and are not made again.
+///   does not hold, also get the RAM, and are not repeated.
 ///  </para>
 /// </remarks>
 public sealed class C64Bus : IProcessorBus, IVicIIMemory

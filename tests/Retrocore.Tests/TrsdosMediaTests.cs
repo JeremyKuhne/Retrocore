@@ -171,8 +171,9 @@ public sealed class TrsdosMediaTests
     /// <summary>
     ///  A program added to the DOS's disk as a load module runs when its name is typed at the DOS's prompt: under
     ///  LDOS 5.1.3 on the Model III, through the ROM's character output and back to LDOS at <c>@EXIT</c>, <c>$402D</c>;
-    ///  under TRSDOS 6 and LS-DOS 6.3 on the Model 4, through the <c>@DSPLY</c> and <c>@EXIT</c> SVCs. The DOS shows
-    ///  its prompt again after the program's line.
+    ///  under TRSDOS 6 and LS-DOS 6.3 on the Model 4, through the <c>@DSPLY</c> and <c>@EXIT</c> SVCs, after
+    ///  <c>@HIGH$</c> gives <c>$FFFF</c>, the top of the memory the program has. The DOS shows its prompt again after
+    ///  the program's line.
     /// </summary>
     /// <param name="variant">The model.</param>
     /// <param name="image">The disk's file name, in <c>trs80-disks</c>.</param>
@@ -206,7 +207,11 @@ public sealed class TrsdosMediaTests
             : LoadModule.Write(
                 0x3000,
                 [
-                    0x21, 0x0C, 0x30,       // ld hl,Message
+                    0x21, 0x00, 0x00,       // ld hl,0
+                    0x06, 0x00,             // ld b,0
+                    0x3E, 0x64, 0xEF,       // ld a,@HIGH$; rst $28
+                    0x22, 0x00, 0x31,       // ld ($3100),hl
+                    0x21, 0x17, 0x30,       // ld hl,Message
                     0x3E, 0x0A, 0xEF,       // ld a,@DSPLY; rst $28
                     0x21, 0x00, 0x00,       // ld hl,0
                     0x3E, 0x16, 0xEF,       // ld a,@EXIT; rst $28
@@ -224,6 +229,11 @@ public sealed class TrsdosMediaTests
         int shown = screen.IndexOf("HELLO FROM THE SDK", StringComparison.Ordinal);
         shown.Should().BeGreaterThan(0, "the program ran");
         screen.LastIndexOf(prompt, StringComparison.OrdinalIgnoreCase).Should().BeGreaterThan(shown, "the program went back to the DOS");
+        if (variant == Trs80Model3Variant.Model4)
+        {
+            // @HIGH$, with HL 0 and B 0, gives the top of the memory a program has, which the Model 4's map frees to.
+            (machine.Bus.Read(0x3100) | (machine.Bus.Read(0x3101) << 8)).Should().Be(0xFFFF, "HIGH$ is $FFFF with nothing loaded high");
+        }
     }
 
     private static FloppyDisk Load(string image) => Read(image).Disk;

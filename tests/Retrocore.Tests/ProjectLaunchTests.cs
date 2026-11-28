@@ -214,14 +214,14 @@ public sealed class ProjectLaunchTests
         Write("main.s", "stz $00");
         client.Fails("launch", Launch("iiplus")).Should().Contain("target iiplus:").And.Contain("main.s(1)");
 
-        // An environment that does not build yet fails the launch, as its build does.
+        // A machine an environment does not build for yet fails the launch, as its build does.
         string project = File.ReadAllText(Path.Join(_folder, "retrocore.json"));
         Write("main.s", "ret");
         Write("retrocore.json", """
-            { "sdk": "1", "cpu": "z80", "sources": ["main.s"], "targets": { "dos": { "machine": "trs80-model3", "environment": "trsdos" } } }
+            { "sdk": "1", "cpu": "z80", "sources": ["main.s"], "targets": { "dos": { "machine": "trs80-model1-level2", "environment": "trsdos" } } }
             """);
 
-        client.Fails("launch", Launch("dos")).Should().EndWith("the 'trsdos' environment is not yet supported; only 'bare', 'wozmon', 'dos33', 'dfs', 'basic', 'sos', 'prodos', 'level2', 'colorbasic', 'diskbasic' and 'cpm' build.");
+        client.Fails("launch", Launch("dos")).Should().EndWith("the 'trsdos' environment builds only for the Model III and the Model 4 yet, whose DOS disks the SDK lists; trs80-model1-level2 needs one of its own.");
         Write("retrocore.json", project);
 
         // The machine the launch names gives way to the target's.
@@ -782,6 +782,93 @@ public sealed class ProjectLaunchTests
 
         static bool Done(List<string> rows) =>
             rows.IndexOf("HELLO, WORLD!") is int greeting and >= 0 && rows.Count > greeting + 1 && rows[^1].StartsWith("A>", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///  A <c>trsdos</c> target's launch fits the disk controller, puts its disk, the DOS's disk with the program added,
+    ///  in drive 0, answers the DOS's date and time, types the program's name at its prompt, and stops at the
+    ///  program's entry: under LDOS on the Model III at <c>$5200</c>, under TRSDOS 6 on the Model 4 at <c>$3000</c>.
+    ///  Its target cannot give the disks. Without the DOS's disk the test is inconclusive.
+    /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="entry">Where the program loads and starts.</param>
+    [TestMethod]
+    [DataRow("trs80-model3", 0x5200)]
+    [DataRow("trs80-model4", 0x3000)]
+    public void TrsdosLaunchBootsItsDisk(string machine, int entry)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "hello", "cpu": "z80", "sources": ["src/*.s"], "entry": "START",
+              "targets": { "dos": { "machine": "{{machine}}", "environment": "trsdos" },
+                           "own": { "machine": "{{machine}}", "environment": "trsdos", "options": { "disks": ["x.dsk"] } } } }
+            """);
+
+        Write("src/main.s", "START:\n    JR START\n");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Fails("launch", Launch("own")).Should().EndWith(
+            "a trsdos target boots its own disk in drive 0 and types its program's name, so its options and its launch cannot give 'disks'.");
+
+        JsonObject dos = Launch("dos");
+        dos["diskSpeed"] = "skip";
+        JsonObject? launched = client.TryRequest("launch", dos, out string? failure);
+        if (launched is null)
+        {
+            failure.Should().Contain("was not found by its hash");
+            Assert.Inconclusive($"The DOS's disk was not found: {failure}");
+        }
+
+        (launched["project"]?["entry"]?.GetValue<int>()).Should().Be(entry);
+        launched["mediaSpeedResult"]?.String("kind").Should().Be("disk", "the DOS's boot and the program's load report their speed");
+        JsonObject pc = new() { ["expression"] = "PC" };
+        client.Request("evaluate", pc).String("result").Should().StartWith($"${entry:X4}");
+    }
+
+    /// <summary>
+    ///  The Z80 sample's <c>trsdos</c> targets boot their DOS, and the program shows its greeting, through the ROM under
+    ///  LDOS on the Model III and the display SVC under TRSDOS 6 on the Model 4, and goes back to the DOS's prompt.
+    ///  Without the DOS's disk the test is inconclusive.
+    /// </summary>
+    /// <param name="target">The sample's target.</param>
+    [TestMethod]
+    [DataRow("trs80-model3-trsdos")]
+    [DataRow("trs80-model4-trsdos")]
+    public void Z80SampleRunsUnderTrsdos(string target)
+    {
+        string sample = Path.Join(RepositoryRoot(), "sample", "z80");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject launch = new()
+        {
+            ["project"] = sample,
+            ["target"] = target,
+            ["stopOnEntry"] = false,
+            ["speed"] = "max"
+        };
+
+        if (client.TryRequest("launch", launch, out string? failure) is null)
+        {
+            failure.Should().Contain("was not found by its hash");
+            Assert.Inconclusive($"The DOS's disk was not found: {failure}");
+        }
+
+        client.Request("configurationDone", []);
+
+        // The display's rows, those that show something: the greeting, then the DOS's prompt below it.
+        List<string> Shown() => [.. (client.Request("retro/display", [])["rows"] as JsonArray ?? [])
+            .Select(row => row?.GetValue<string>()?.TrimEnd() ?? "")
+            .Where(row => row.Length != 0)];
+
+        for (DateTime end = DateTime.UtcNow.AddSeconds(30); !Done(Shown()); Thread.Sleep(200))
+        {
+            DateTime.UtcNow.Should().BeBefore(end, $"the sample shows its greeting and the DOS's prompt:\n{string.Join("\n", Shown())}");
+        }
+
+        static bool Done(List<string> rows)
+        {
+            int greeting = rows.IndexOf("HELLO, WORLD!");
+            return greeting >= 0 && rows.Skip(greeting + 1).Any(row => row.Contains("Ready", StringComparison.OrdinalIgnoreCase));
+        }
     }
 
     // The TRS-80's screen, 64 columns by 16 rows from $3C00, as rows of text with their trailing spaces left out. A

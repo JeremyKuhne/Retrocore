@@ -17,7 +17,7 @@ namespace Retrocore.Debug.Project;
 /// </remarks>
 internal abstract class TargetEnvironment
 {
-    private static readonly TargetEnvironment[] s_built = [new BareEnvironment(), new WozmonEnvironment(), new Dos33Environment(), new DfsEnvironment(), new BasicEnvironment(), new SosEnvironment(), new ProdosEnvironment(), new Level2Environment(), new ColorbasicEnvironment(), new DiskbasicEnvironment(), new CpmEnvironment()];
+    private static readonly TargetEnvironment[] s_built = [new BareEnvironment(), new WozmonEnvironment(), new Dos33Environment(), new DfsEnvironment(), new BasicEnvironment(), new SosEnvironment(), new ProdosEnvironment(), new Level2Environment(), new TrsdosEnvironment(), new ColorbasicEnvironment(), new DiskbasicEnvironment(), new CpmEnvironment()];
 
     /// <summary>
     ///  Gets the environment's name, one of <see cref="ProjectTarget.Environments"/>.

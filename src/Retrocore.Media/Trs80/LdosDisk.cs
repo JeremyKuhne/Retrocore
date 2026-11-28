@@ -312,13 +312,22 @@ public static class LdosDisk
     private static IEnumerable<int> Slots(LdosLayout layout) =>
         AllSlots(layout).Where(position => !((position >> 5) < 2 && (position & 0x1F) < 8));
 
+    /// <summary>
+    ///  Gets whether a file's name and extension are ones the SDK writes: a name of 1 to 8 capital letters and digits
+    ///  from a letter, and an extension of up to 3, also from a letter, or none.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="extension">The extension, or empty.</param>
+    /// <returns>Whether they are.</returns>
+    public static bool IsName(string name, string extension) => name.Length != 0 && IsPart(name, 8) && IsPart(extension, 3);
+
+    private static bool IsPart(string text, int most) =>
+        text.Length <= most
+            && (text.Length == 0 || char.IsAsciiLetterUpper(text[0]))
+            && text.All(character => char.IsAsciiLetterUpper(character) || char.IsAsciiDigit(character));
+
     private static byte[] Key(string name, string extension)
     {
-        static bool IsPart(string text, int most) =>
-            text.Length <= most
-                && (text.Length == 0 || char.IsAsciiLetterUpper(text[0]))
-                && text.All(character => char.IsAsciiLetterUpper(character) || char.IsAsciiDigit(character));
-
         if (name.Length == 0 || !IsPart(name, 8))
         {
             throw new ArgumentException($"'{name}' is not an LDOS file name: 1 to 8 capital letters and digits, from a letter.", nameof(name));

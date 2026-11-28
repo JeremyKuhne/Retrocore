@@ -1,0 +1,10 @@
+{
+  "description": "The TRS-80 Model 4, trsdos: a /CMD load module that TRSDOS 6 or LS-DOS 6.3 loads from its disk and starts at its entry when its name is typed at the DOS's prompt, which calls the DOS through its SVCs, RST $28, with the 64K the DOS gives a program all RAM.",
+  "load": "$3000",
+  "free": [
+    { "start": "$3000", "end": "$FFFF" }
+  ],
+  "reserved": [
+    { "start": "$0000", "end": "$2FFF", "why": "TRSDOS 6's resident system: its restart vectors and SVC table, its stack, which the program starts on, its drivers and filters, and its system overlay area, below user memory at $3000; HIGH$ is $FFFF with nothing loaded high" }
+  ]
+}

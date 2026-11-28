@@ -10,6 +10,8 @@
   "targets": {
     "trs80-level2": { "machine": "trs80-model1-level2", "environment": "level2" },
     "trs80-model3-level2": { "machine": "trs80-model3", "environment": "level2" },
+    "trs80-model3-trsdos": { "machine": "trs80-model3", "environment": "trsdos" },
+    "trs80-model4-trsdos": { "machine": "trs80-model4", "environment": "trsdos" },
     "kaypro-cpm": { "machine": "kaypro2", "environment": "cpm" }
   }
 }

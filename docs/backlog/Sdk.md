@@ -490,6 +490,19 @@ HIT. It works on the disk an image reads into, whatever its format; the tests us
 1.3's file system, on the Model III, is different and is not written yet, and no Model I DOS disk is in the cache to test
 with.
 
+The environment, `TrsdosEnvironment`, writes `<name>.cmd` and, with the machine's DOS disk found by its hash, `<name>.dmk`:
+the disk with the program added as `<NAME>/CMD` and the target's `files`. The Model III's disk is LDOS 5.1.3's; the
+Model 4's the first found of TRSDOS 6.0's (as DMK, then IMD), 6.2's and LS-DOS 6.3's. Its maps load a program at `$5200` on the Model III
+and `$3000` on the Model 4, each with free RAM to `$FFFF` (TRSDOS 6's `@HIGH$` gives `$FFFF` with nothing loaded high).
+Its header gives LDOS 5's exit and display routines at their fixed addresses on the Model III, and TRSDOS 6's SVCs, with
+an `Svc` macro, on the Model 4. A launch fits the disk controller, puts the disk in drive 0, answers the DOS's date and
+time half a second after each prompt shows (TRSDOS 6 clears keys typed ahead of its line input), and at its `Ready`
+types the program's name, reading the screen from the video RAM, as the Model 4's 80 columns are not in the address
+space under TRSDOS 6. The Z80 sample has `trs80-model3-trsdos` and `trs80-model4-trsdos` targets, with a console in
+`src/platform/trsdos/` that writes through the ROM on the Model III and the `@DSP` SVC on the Model 4. CI has none of
+the DOS disks, so there the launch tests (`TrsdosLaunchBootsItsDisk`, `Z80SampleRunsUnderTrsdos`) are inconclusive;
+they passed locally.
+
 ## Debugging in VS Code
 
 - **The active target** shows in the status bar (`adventure · apple2-dos ▾`) and in the Retrocore view. It is the
@@ -673,7 +686,8 @@ media writers can go alongside them, each in its own change.
 6. **Deprecation.** Deprecation warnings from `retrocore build`, and the previous-major support, needed before the
    SDK's first breaking change.
 7. **More environments.** `prodos`, `cpm`, `level2`, `trsdos`, `colorbasic` and `diskbasic`, and SOS interpreters that
-   relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic` and `cpm` on the Kaypro II (as built under [media writers](#media-writers)).
+   relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic`, `cpm` on the Kaypro II, and `trsdos` on the
+   Model III and 4 (as built under [media writers](#media-writers)).
    SOS never relocates an interpreter: its loader loads SOS.INTERP at the address in its header, ending at or below
    the kernel, and relocates only the drivers, into the memory below it. So the build places it: the `sos` map's
    `high` links a program again at the top of the interpreter's bank, ending at or below `$9FFF`, leaving the memory

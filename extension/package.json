@@ -441,7 +441,7 @@
             "atari"
           ],
           "default": "",
-          "markdownDescription": "The BASIC of a `.bas` file with no `REM retrocore` pragma and no dialect extension (such as `.applesoft.bas`). Empty uses the BASIC of the machine being debugged."
+          "markdownDescription": "The BASIC of a `.bas` file with no `REM retrocore` pragma and no dialect extension (such as `.applesoft.bas`). Empty uses the BASIC of the machine being debugged. `petbasic` is `cbmbasic`'s old name."
         },
         "retrocore.display.onSessionEnd": {
           "type": "string",

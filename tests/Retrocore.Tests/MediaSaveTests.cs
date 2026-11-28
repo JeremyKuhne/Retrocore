@@ -623,7 +623,7 @@ public sealed class MediaSaveTests
 
         // As the debug host's Apple2Loader.Insert does.
         byte[] bytes = File.ReadAllBytes(path);
-        LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path));
+        LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path), writable: true);
         MediaActions.Register(loaded.Disk, path, loaded.Codec, bytes);
         drive.Insert(loaded.Disk, path, loaded.Codec?.Format ?? "D13");
         return drive;

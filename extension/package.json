@@ -234,12 +234,14 @@
         }
       },
       {
-        "id": "retrocore-petbasic",
+        "id": "retrocore-cbmbasic",
         "aliases": [
-          "Commodore BASIC (PET)",
+          "Commodore BASIC",
+          "cbmbasic",
           "petbasic"
         ],
         "extensions": [
+          ".cbmbasic.bas",
           ".petbasic.bas"
         ],
         "configuration": "./basic-language-configuration.json",
@@ -358,9 +360,9 @@
         "path": "./syntaxes/mbasic.tmLanguage.json"
       },
       {
-        "language": "retrocore-petbasic",
-        "scopeName": "source.retrocore-petbasic",
-        "path": "./syntaxes/petbasic.tmLanguage.json"
+        "language": "retrocore-cbmbasic",
+        "scopeName": "source.retrocore-cbmbasic",
+        "path": "./syntaxes/cbmbasic.tmLanguage.json"
       },
       {
         "language": "retrocore-bbcbasic",
@@ -433,12 +435,13 @@
             "colorbasic",
             "mbasic",
             "model100",
+            "cbmbasic",
             "petbasic",
             "bbcbasic",
             "atari"
           ],
           "default": "",
-          "markdownDescription": "The BASIC of a `.bas` file with no `REM retrocore` pragma and no dialect extension (such as `.applesoft.bas`). Empty uses the BASIC of the machine being debugged."
+          "markdownDescription": "The BASIC of a `.bas` file with no `REM retrocore` pragma and no dialect extension (such as `.applesoft.bas`). Empty uses the BASIC of the machine being debugged. `petbasic` is `cbmbasic`'s old name."
         },
         "retrocore.display.onSessionEnd": {
           "type": "string",
@@ -547,7 +550,7 @@
               },
               "machineState": {
                 "type": "object",
-                "description": "Its cards and media, as the debugger saves them: { \"cards\": { \"5\": \"diskII16\" }, \"media\": { \"slot5disk1\": { \"path\": \"...\", \"writeProtected\": false } } }."
+                "description": "Its cards and media, as the debugger saves them: { \"cards\": { \"5\": \"diskII16\" }, \"media\": { \"slot5disk1\": { \"path\": \"...\", \"lock\": true } } }, where lock is a drive's choice that differs from the lock its disk loads with."
               }
             }
           }
@@ -592,7 +595,7 @@
         "language": "retrocore-model100"
       },
       {
-        "language": "retrocore-petbasic"
+        "language": "retrocore-cbmbasic"
       },
       {
         "language": "retrocore-bbcbasic"
@@ -1145,7 +1148,7 @@
         },
         {
           "command": "retrocore.basic.renumber",
-          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|mbasic|model100|petbasic|bbcbasic|atari|basic)$/"
+          "when": "editorLangId =~ /^retrocore-(applesoft|level2|level1|colorbasic|mbasic|model100|cbmbasic|bbcbasic|atari|basic)$/"
         },
         {
           "command": "retrocore.basic.openListing",
@@ -2379,7 +2382,7 @@
               },
               "basic": {
                 "type": "string",
-                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .petbasic.bas, .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program."
+                "description": "A BASIC file to load and RUN: .applesoft.bas, .integer.bas, .apple1.bas, .level2.bas, .level1.bas, .colorbasic.bas, .cbmbasic.bas (or .petbasic.bas), .bbcbasic.bas, .atari.bas, .model100.bas (the Model 100 and Tandy 102, with the ROM's source mapped), or a .bas whose first line names its dialect. Numbered lines, or lines with labels; the machine boots to BASIC's prompt first. Replaces source and program."
               },
               "run": {
                 "type": "boolean",

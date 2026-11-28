@@ -21,6 +21,12 @@ public interface IImageCodec
     string Format { get; }
 
     /// <summary>
+    ///  Gets whether the format keeps a medium's lock, as WOZ, 2MG, JV3 and DMK do, so that a change of lock is a change
+    ///  to save.
+    /// </summary>
+    bool KeepsLock => false;
+
+    /// <summary>
     ///  Writes a snapshot as an image.
     /// </summary>
     /// <param name="snapshot">The snapshot.</param>

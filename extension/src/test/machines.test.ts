@@ -128,14 +128,14 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.equal(pet?.choices[0].default, 8);
         assert.equal(pet?.choices[2].default, id === "pet2001", "snow by default only on the 2001 with BASIC 1, as the launch has it");
     }
-    assert.deepEqual(machineById("pet2001")?.basicDialects, ["petbasic"], "one dialect, whose version the ROMs pick");
-    assert.deepEqual(machineById("pet2001-basic2")?.basicDialects, ["petbasic"]);
+    assert.deepEqual(machineById("pet2001")?.basicDialects, ["cbmbasic"], "one dialect, whose version the ROMs pick");
+    assert.deepEqual(machineById("pet2001-basic2")?.basicDialects, ["cbmbasic"]);
     for (const id of ["pet4032", "pet4032-business"]) {
         const pet = machineById(id);
         assert.deepEqual(pet?.configuration, { machine: "pet", model: id });
         assert.deepEqual(pet?.diskFormats, ["d64", "g64"], "a disk goes in the 4040 the 4032 comes with");
         assert.deepEqual(pet?.tapeFormats, ["tap", "wav", "prg", "t64"]);
-        assert.deepEqual(pet?.basicDialects, ["petbasic"]);
+        assert.deepEqual(pet?.basicDialects, ["cbmbasic"]);
         assert.deepEqual(pet?.choices.map(choice => choice.option), ["ramKilobytes", "sound"], "the 4032's board has no snow");
         assert.equal(pet?.choices[0].default, 32);
     }
@@ -145,7 +145,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(vic20?.tapeFormats, ["tap", "wav", "prg", "t64"]);
     assert.equal(vic20?.tapeOption, undefined, "its one Datasette is cassette");
     assert.deepEqual(vic20?.programFormats, ["prg", "bin"]);
-    assert.deepEqual(vic20?.basicDialects, ["petbasic"]);
+    assert.deepEqual(vic20?.basicDialects, ["cbmbasic"]);
     assert.deepEqual(vic20?.cartridgeFormats, ["a0", "20", "40", "60", "70", "prg", "crt", "bin"]);
     assert.deepEqual(vic20?.choices.map(choice => choice.option), ["video", "ramExpansion", "sound"]);
     assert.deepEqual(vic20?.choices.map(choice => choice.default), ["ntsc", "none", "speaker"], "as the launch defaults them");

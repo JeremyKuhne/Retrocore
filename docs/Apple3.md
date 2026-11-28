@@ -23,7 +23,7 @@ names it with `"machine": "apple3"`:
 | Option | Meaning |
 | --- | --- |
 | `ramKilobytes` | 128, 256 (the default) or 512 (third-party upgrades). |
-| `disks` | Images for .D1, the built-in drive, then the external .D2-.D4: DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`) or WOZ. Disks load write-protected; **Unlock** in the Drives view lets the machine write one, in memory, and **Save** saves it. |
+| `disks` | Images for .D1, the built-in drive, then the external .D2-.D4: DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`) or WOZ. Disks load with their images' locks ([the default lock](Devices.md#the-default-lock)); the machine writes an unlocked one in memory, and **Save** saves it. |
 | `romDirectory` | MAME's `apple3` set (`apple3.rom`, `341-0028-a.rom`), or `RETROCORE_APPLE3_ROMS`. Without it the ROM comes from the SDK. |
 | `diskSpeed` | [Normal, Fast or Skip](Devices.md#media-speed). Fast is the default; Skip falls back to Fast. The older `fastDisk` boolean is still accepted. |
 | `sound` | `speaker` (the default) or `off`. |

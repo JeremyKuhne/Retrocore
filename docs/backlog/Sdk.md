@@ -427,7 +427,7 @@ and 4: BASIC 1's IEEE-488 bug stops disk drives) needs the
 by the SHA-1s MAME publishes (the plan said SHA-256; MAME's sets give SHA-1), in `bootImage`, the launch's
 `romDirectory`, `RETROCORE_PET_ROMS` and `RETROCORE_CACHE`. The disk is written even without them, as the writer is the host's. The adventure's `pet-basic`
 target plays both Pirate transcripts from its tape; `pet-disk` plays from the disk with the dumps, and the DAP test
-reports it skipped without them. `sos` writes the program as SOS.INTERP at `$2000` and a SOS 1.3 boot disk built from
+reports it skipped without them. `sos` writes the program as SOS.INTERP, placed at the top of the interpreter's bank to end at or below `$9FFF` (the map's `high`), and a SOS 1.3 boot disk built from
 the SDK's sources (`Apple3SdkModules.BuildSosBootDisk`), with the target's `files` as BIN files; SOS starts the
 interpreter at its first byte, which is the entry or a `JMP`. A launch boots the disk in `.D1`, and maps the program's
 lines in the memory SOS runs it in, the switched bank below `$A000` and the system RAM above, not bank 0. SOS leaves bits set in the interpreter's X-bytes (`$1600`), so a
@@ -480,6 +480,15 @@ until the SDK lists a CP/M system disk for each, which needs the user's yes to f
 `kaypro-cpm` target, with its console in `src/platform/cpm/`, as CP/M owns the console. CI has no Kaypro CP/M disk,
 so there the boot tests (`CpmLaunchBootsItsDisk`, `Z80SampleRunsUnderCpm`) are inconclusive, not passed, and the build
 writes the `.COM` alone; they passed locally with the disk.
+
+`trsdos` starts with its media, ahead of the environment. [`LoadModule`](../../src/Retrocore.Media/Trs80/LoadModule.cs)
+writes and reads a `/CMD` load module: a name record, load records of up to 253 bytes with their addresses, and the
+transfer record with the entry. [`LdosDisk`](../../src/Retrocore.Media/Trs80/LdosDisk.cs) adds files to, and reads
+them from, a single-sided disk in the file system LDOS 5, TRSDOS 6 and LS-DOS 6 share: the GAT and HIT on the
+directory's cylinder, which the boot sector names, entries with up to four extents of granules, names hashed into the
+HIT. It works on the disk an image reads into, whatever its format; the tests use JV3, DMK and IMD images. TRSDOS
+1.3's file system, on the Model III, is different and is not written yet, and no Model I DOS disk is in the cache to test
+with.
 
 ## Debugging in VS Code
 
@@ -626,7 +635,7 @@ Apple Pascal comes after BASIC, with its own [plan](ApplePascal.md).
 | CPU checks | A 65C02 opcode fails the 6502 targets and builds for the enhanced IIe; a Z80 opcode fails an 8080 project. |
 | Memory maps | A section in a reserved area fails with the target's name; a `memoryMap` override frees it; the generated linker configuration places a sample in free RAM on every target. As built in phase 7: the `level2`, `colorbasic`, `diskbasic` and `cpm` maps have no zero page and check a section from `$0000`. |
 | Boot media | A missing image fails with its name and hash; a library image with the right hash is found; a PET target without the 4040's dumps builds its tape and no disk. As built in phase 7: a `prodos` target without ProDOS 2.4.3's disk builds its binary and no disk, saying what it needs, and its launch fails naming the disk; with it, the disk boots on the II Plus and both IIe models. A `cpm` target does the same with the Kaypro II's CP/M disk. |
-| Media writers | Each writer's image reads back through the existing readers (`DosDisk`, `SosVolume`, the D64 and DFS readers, `TapFormat`, `UefFormat`) and boots under emulation: the DOS 3.3 disk on a II Plus as well as a IIe, the SOS disk with SOS 1.3 built from source, the DFS disk with `!BOOT`. As built in phase 7: the ProDOS disk reads back through `SosVolume` and boots on the II Plus and both IIe models; the SYSTEM tape reads back through `SystemTape.Read` and `CassetteFormat`, and loads with `SYSTEM` on the Model I (Level II 1.2 and 1.3) and the Model III; the Color Computer's cassette reads back through `CocoTape.Read` and loads with `CLOADM` on the CoCo 1, 2 and 3; the RS-DOS disk reads back through `RsDosDisk.Read` and loads with `LOADM` under Disk BASIC on the CoCo 1, 2 and 3; a file added to the Kaypro's CP/M disk reads back through `CpmDisk.Read`, which this phase adds with the writer, so the independent check is the CCP running it on the Kaypro II. |
+| Media writers | Each writer's image reads back through the existing readers (`DosDisk`, `SosVolume`, the D64 and DFS readers, `TapFormat`, `UefFormat`) and boots under emulation: the DOS 3.3 disk on a II Plus as well as a IIe, the SOS disk with SOS 1.3 built from source, the DFS disk with `!BOOT`. As built in phase 7: the ProDOS disk reads back through `SosVolume` and boots on the II Plus and both IIe models; the SYSTEM tape reads back through `SystemTape.Read` and `CassetteFormat`, and loads with `SYSTEM` on the Model I (Level II 1.2 and 1.3) and the Model III; the Color Computer's cassette reads back through `CocoTape.Read` and loads with `CLOADM` on the CoCo 1, 2 and 3; the RS-DOS disk reads back through `RsDosDisk.Read` and loads with `LOADM` under Disk BASIC on the CoCo 1, 2 and 3; a file added to the Kaypro's CP/M disk reads back through `CpmDisk.Read`, which this phase adds with the writer, so the independent check is the CCP running it on the Kaypro II; on LDOS 5.1.3's, TRSDOS 6.0's and 6.2's and LS-DOS 6.3's own disks, a file added reads back through `LdosDisk.Read` and every other file but the directory reads as before, each `/CMD` load module on them has its transfer record in the last sector its entry gives, and a `/CMD` load module added runs when its name is typed at the DOS's prompt, on the Model III under LDOS and the Model 4 under the others (`TrsdosMediaTests`, inconclusive without the disks). |
 | The Apple-1's RAM | 16K and 32K boot the Woz Monitor and run a program above `$1FFF`; other sizes are still rejected. |
 | Dialects | ca65 and Merlin samples include the native headers and build byte-identically to their native twin. |
 | The adventure | It builds for all five targets. A scripted walkthrough of the test adventure, and an opening of Pirate Adventure, run on each target under the debug adapter, in the style of the `tools/Test-*Dap.mjs` scripts, and each transcript must match the packer's reference engine. As built in phase 3: Pirate Adventure's win, from start to finish, and its death play on the bare Apple-1, PET, Apple II and BBC Micro, and the test game's three transcripts on a second Apple II target; the Apple III builds but is not played until it has a character set. As built in phase 4: both play on each machine's own environment too, from its disk or tape, or its hex as typed in (`apple1-wozmon`, `apple2-dos`, `apple3-sos`, `pet-basic`, `bbc-dfs`), loading the game from the disk on the Apple II, the Apple III and the BBC Micro; the bare Apple III is still not played, and `pet-disk` plays only with the 4040's dumps, reported as skipped without them. As built in phase 7: both play on `apple2-prodos`, from its ProDOS disk, reading the game through the MLI; reported as skipped without ProDOS 2.4.3, as in CI. |
@@ -665,6 +674,12 @@ media writers can go alongside them, each in its own change.
    SDK's first breaking change.
 7. **More environments.** `prodos`, `cpm`, `level2`, `trsdos`, `colorbasic` and `diskbasic`, and SOS interpreters that
    relocate. Built so far: `prodos`, `level2`, `colorbasic`, `diskbasic` and `cpm` on the Kaypro II (as built under [media writers](#media-writers)).
+   SOS never relocates an interpreter: its loader loads SOS.INTERP at the address in its header, ending at or below
+   the kernel, and relocates only the drivers, into the memory below it. So the build places it: the `sos` map's
+   `high` links a program again at the top of the interpreter's bank, ending at or below `$9FFF`, leaving the memory
+   below it to the drivers. It stops at the bank's top, not the kernel's `$B800`, because SOS takes a buffer in
+   `$2000-$9FFF` as the bank, so one crossing `$A000` is read into the next bank (Pirate Adventure's game was); the
+   system RAM above is `SYSTEM_RAM`, the program's by address.
 8. **Portable macros.** A small `rc_` set (`rc_putchar`, `rc_getkey`, `rc_getline`, `rc_cls`, `rc_exit`) for every
    target, grown out of the adventure's console layer.
 9. **BASIC sources**, which load routines the same project assembles.
@@ -701,7 +716,7 @@ From walking through the open questions:
 - **Targets add sources, and platform folders are picked up by family and model**, a model's file replacing its
   family's.
 - **The Apple III starts with SOS**: a `SOS.INTERP` at a fixed address on a boot disk built from the SDK's SOS 1.3
-  sources, with relocation later.
+  sources. (SOS relocates only drivers; the build places an interpreter high instead, under phase 7.)
 - **The PET and BBC Micro are added before this plan begins**, in plans of their own. (Both have since landed.)
 - **The starting targets use each machine's usual way**: `wozmon` hex and tape on the Apple-1, a DOS 3.3 disk on the
   Apple II, a SOS disk on the Apple III, a PRG with a `SYS` line on the PET, and a DFS disk with `!BOOT` on the BBC

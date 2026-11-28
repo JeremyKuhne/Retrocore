@@ -40,7 +40,7 @@ interface MediaAnswer {
     losses?: string[];
     notes?: string[];
     backup?: string;
-    reason?: "noImage" | "format" | "file" | "access";
+    reason?: "noImage" | "format" | "file" | "cache" | "access";
     path?: string;
     baseline?: { length: number; written: string; sha256: string } | null;
     current?: { length: number; written: string; sha256: string } | null;
@@ -132,6 +132,7 @@ export function details(device: Device): [string, string][] {
         if (source?.stale) rows.push(["Image", source.current === null ? "deleted since it was read" : "changed on disk since it was read"]);
         else if (source?.readOnly === "file") rows.push(["Image", "a read-only file"]);
         else if (source?.readOnly === "format") rows.push(["Image", `${device.media.format}, which can only be read`]);
+        else if (source?.readOnly === "cache") rows.push(["Image", "in Retrocore's cache, which saves only as another file"]);
     }
     if (device.head) {
         rows.push(["Motor", device.head.motor ? "on" : "off"]);

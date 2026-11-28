@@ -132,13 +132,13 @@ connects a 1541 or a 1540 there.
 BASIC and the kernal each debug against their source when the machine runs that source's build for its video
 standard, dumps included. BASIC's source covers its end in the kernal's chip.
 
-**BASIC programs.** VIC-20 BASIC programs have the BASIC thread, the program document and `basic` launches, as the
-PET's do; the [extension's README](../extension/README.md#basic-programs) describes them. The dialect is `petbasic`
-(files named `*.petbasic.bas`, or with `REM retrocore petbasic`), read and written on the machine with the VIC-20's
-BASIC 2: the PET's BASIC 2 with its page-zero pointers three bytes higher, from `TXTTAB` at `$2B`, and its program
-wherever the expansion puts it. The BASIC thread follows NEWSTT and GONE, with every page-zero address from the running
-BASIC's assembly. An error's message comes from BASIC's table of addresses, entry X for error X, which the kernal's
-errors 1 to 9 share.
+**BASIC programs.** VIC-20 BASIC programs have the BASIC thread, the program document and `basic` launches, as the PET's
+do; the [extension's README](../extension/README.md#basic-programs) describes them. The dialect is `cbmbasic` (files
+named `*.cbmbasic.bas`, or with `REM retrocore cbmbasic`; `petbasic`, its old name, still works), read and written on
+the machine with the VIC-20's BASIC 2: the PET's BASIC 2 with its page-zero pointers three bytes higher, from `TXTTAB`
+at `$2B`, and its program wherever the expansion puts it. The BASIC thread follows NEWSTT and GONE, with every page-zero
+address from the running BASIC's assembly. An error's message comes from BASIC's table of addresses, entry X for error
+X, which the kernal's errors 1 to 9 share.
 
 ## Testing
 

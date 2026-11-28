@@ -57,11 +57,10 @@ internal sealed class AssemblyAlsoNames
     /// <returns>The names by the line each definition is on, or null when the source gives none.</returns>
     internal static Dictionary<int, (string[] Names, bool Macro)>? Read(AssemblySource source)
     {
-        // Only a source with the heading on a ;; line needs its documentation parsed, and without the style checks,
-        // which the assembly does not need.
-        if (!HasHeading(source.Text)) { return null; }
+        if (!DocumentationParser.HasAlsoHeading(source.Text)) { return null; }
         Dictionary<int, (string[] Names, bool Macro)>? names = null;
-        foreach (DocumentationComment comment in DocumentationParser.Parse(source.Lines, source.Path, assembled: null, style: false).Comments)
+        foreach (DocumentationComment comment in DocumentationParser.Parse(
+            source.Lines, source.Path, assembled: null, style: false, historicalNamesOnly: true).Comments)
         {
             // A scope has no address of its own: its line is lowered to a hidden start label, which an old name
             // must not reach. A named type is a scope too.
@@ -90,21 +89,6 @@ internal sealed class AssemblyAlsoNames
     {
         bool known = _names.TryGetValue((location.Path, location.Line), out (string[] Names, bool Macro) found);
         return known && found.Macro == location.IsMacroExpansion ? found.Names : [];
-    }
-
-    // Whether a source has a line that starts ;; Also: in any case.
-    private static bool HasHeading(string text)
-    {
-        int at = 0;
-        while ((at = text.IndexOf("Also:", at, StringComparison.OrdinalIgnoreCase)) >= 0)
-        {
-            int start = text.LastIndexOf('\n', Math.Max(at - 1, 0)) + 1;
-            ReadOnlySpan<char> before = text.AsSpan(start, at - start).Trim();
-            if (before.Length >= 2 && before.StartsWith(";;".AsSpan()) && before[2..].Trim().IsEmpty) { return true; }
-            at += 5;
-        }
-
-        return false;
     }
 
     /// <summary>

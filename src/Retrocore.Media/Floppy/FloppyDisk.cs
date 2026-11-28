@@ -18,7 +18,7 @@ namespace Retrocore.Media.Floppy;
 ///   than any controller formats on a 5¼- or 8-inch disk. Cylinders run from 0 to 254 on sides 0 and 1.
 ///  </para>
 /// </remarks>
-public sealed class FloppyDisk : IMedium
+public sealed class FloppyDisk : IImageLock
 {
     /// <summary>
     ///  The most cylinders a disk has.
@@ -44,8 +44,12 @@ public sealed class FloppyDisk : IMedium
             if (value == _writeProtected) { return; }
             _writeProtected = value;
             Version++;
+            if (LockInImage) { IsDirty = true; }
         }
     }
+
+    /// <inheritdoc/>
+    public bool LockInImage { get; set; }
 
     /// <inheritdoc/>
     public long Version { get; private set; }

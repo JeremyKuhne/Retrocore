@@ -237,6 +237,25 @@ test("a BASIC file's pragma names its dialect before its name does, as the debug
     }
 });
 
+test("the PET and VIC-20 let a launch change the ROM for a file that names petbasic, cbmbasic's old name", () => {
+    const directory = mkdtempSync(path.join(tmpdir(), "retrocore-startflow-"));
+    try {
+        const named = path.join(directory, "game.petbasic.bas");
+        writeFileSync(named, "10 PRINT\n");
+        assert.equal(basicRomRefusal("M", named, { machine: "pet2001" }), undefined, "by its name");
+        assert.equal(basicRomRefusal("M", named, { machine: "vic20" }), undefined, "on the VIC-20 too");
+        const pragma = path.join(directory, "game.bas");
+        writeFileSync(pragma, "10 REM retrocore petbasic\n");
+        assert.equal(basicRomRefusal("M", pragma, { machine: "pet2001" }), undefined, "by its pragma");
+        writeFileSync(pragma, "10 REM retrocore PETBASIC\n");
+        assert.equal(basicRomRefusal("M", pragma, { machine: "pet2001" }), undefined, "in any case");
+        assert.match(basicRomRefusal("M", pragma, { machine: "trs80-model1" }) ?? "", /Level II BASIC cannot load it/,
+            "and still not on a machine whose BASIC is another");
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
 test("a Model I launch configuration's memory and ROM become its setup's options", () => {
     assert.deepEqual(setupFromConfiguration({ machine: "trs80-model1", rom: "level1", ramKilobytes: 16, cassette: "C:\\a.cas" }),
         { machineId: "trs80-model1-level1", kind: "tape", path: "C:\\a.cas", options: { ramKilobytes: 16 } });

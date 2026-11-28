@@ -36,7 +36,7 @@ public static partial class DocumentationParser
         {
             string text = raw.TrimEnd();
             string trimmed = text.Trim();
-            bool indented = LeadingWhiteSpace(text, text.Length) >= 2;
+            bool indented = IsIndented(text);
             if (trimmed.Length == 0)
             {
                 if (name is not null && DocumentationSections.IsFreeText(name))
@@ -106,8 +106,8 @@ public static partial class DocumentationParser
     /// </summary>
     private static (string Name, string Content)? Heading(string text, bool afterBlank)
     {
-        int colon = text.IndexOf(':');
-        if (colon > 0 && (colon + 1 == text.Length || text[colon + 1] is ' ' or '\t'))
+        int colon = HeadingColon(text);
+        if (colon >= 0)
         {
             string candidate = text[..colon].Trim();
             if (DocumentationSections.Canonical(candidate) is { } canonical)
@@ -118,6 +118,25 @@ public static partial class DocumentationParser
 
         bool plain = afterBlank && text.EndsWith(':') && text.Length > 1 && !text.Contains("://", StringComparison.Ordinal);
         return plain ? (text[..^1].Trim(), "") : null;
+    }
+
+    private static int HeadingColon(ReadOnlySpan<char> text)
+    {
+        int colon = text.IndexOf(':');
+        return colon > 0 && (colon + 1 == text.Length || text[colon + 1] is ' ' or '\t') ? colon : -1;
+    }
+
+    private static bool IsIndented(ReadOnlySpan<char> text) =>
+        text.Length >= 2 && char.IsWhiteSpace(text[0]) && char.IsWhiteSpace(text[1]);
+
+    private static bool IsAlsoHeading(ReadOnlySpan<char> comment)
+    {
+        ReadOnlySpan<char> body = CommentText(comment).TrimEnd();
+        if (IsIndented(body)) { return false; }
+        ReadOnlySpan<char> text = body.TrimStart();
+        if (!text.StartsWith("Also", StringComparison.OrdinalIgnoreCase)) { return false; }
+        int colon = HeadingColon(text);
+        return colon >= 0 && text[..colon].TrimEnd().Equals("Also", StringComparison.OrdinalIgnoreCase);
     }
 
     private static DocumentationSection Section(string name, int line, List<string> content, bool compact, List<int> depths)

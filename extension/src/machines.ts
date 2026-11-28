@@ -707,7 +707,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["tap", "wav", "prg", "t64"],
         tapeOption: "cassette1",
         programFormats: ["prg", "bin"],
-        basicDialects: ["petbasic"],
+        basicDialects: ["cbmbasic"],
         dos: false,
         choices: [petRam, petSound, petSnowOff]
     },
@@ -720,7 +720,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["tap", "wav", "prg", "t64"],
         tapeOption: "cassette1",
         programFormats: ["prg", "bin"],
-        basicDialects: ["petbasic"],
+        basicDialects: ["cbmbasic"],
         dos: false,
         choices: [petRam, petSound, petSnow]
     },
@@ -734,7 +734,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["tap", "wav", "prg", "t64"],
         tapeOption: "cassette1",
         programFormats: ["prg", "bin"],
-        basicDialects: ["petbasic"],
+        basicDialects: ["cbmbasic"],
         dos: false,
         choices: [pet4032Ram, petSound]
     },
@@ -747,7 +747,7 @@ export const machines: readonly Machine[] = [
         tapeFormats: ["tap", "wav", "prg", "t64"],
         tapeOption: "cassette1",
         programFormats: ["prg", "bin"],
-        basicDialects: ["petbasic"],
+        basicDialects: ["cbmbasic"],
         dos: false,
         choices: [pet4032Ram, petSound]
     },
@@ -761,7 +761,7 @@ export const machines: readonly Machine[] = [
         diskFormats: ["d64", "g64"],
         tapeFormats: ["tap", "wav", "prg", "t64"],
         programFormats: ["prg", "bin"],
-        basicDialects: ["petbasic"],
+        basicDialects: ["cbmbasic"],
         cartridgeFormats: ["a0", "20", "40", "60", "70", "prg", "crt", "bin"],
         dos: false,
         choices: [vic20Video, vic20Ram, vic20Sound]

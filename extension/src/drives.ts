@@ -18,7 +18,7 @@ export interface MediaSource {
     /** Whether the image's own format can be written back. */
     saves: boolean;
     /** Why the image cannot be saved over: format, an image that can only be read; file, a read-only file. */
-    readOnly?: "format" | "file" | null;
+    readOnly?: "format" | "file" | "cache" | null;
     /** Whether the file changed or went since the disk matched it. */
     stale?: boolean;
     /** While stale, the revision the disk matches. */
@@ -261,6 +261,7 @@ export function tooltipLines(device: Device, now: Date = new Date(), changes?: s
         }
         const medium = form(device) === "tape" ? "tape" : "disk";
         if (source?.readOnly === "file") lines.push(`Read-only file: Save As saves the ${medium} under another name`);
+        else if (source?.readOnly === "cache") lines.push(`In Retrocore's cache: Save As saves the ${medium} under another name`);
         else if (source?.readOnly === "format" || (source?.kind === "image" && !source.saves)) lines.push(`${media.format} can only be read: Save As saves the ${medium} as another image`);
         const recovery = recoveryLine(media, now);
         if (recovery !== undefined) lines.push(recovery);
@@ -345,8 +346,14 @@ export function conflictQuestion(file: string, drive: string, baseline: Revision
 
 /** Says why a disk or tape cannot be saved where it was asked, and what can be done instead. */
 export function readOnlyQuestion(file: string | undefined, drive: string, format: string | undefined,
-    reason: "noImage" | "format" | "file" | "access" | undefined, medium: "disk" | "tape" = "disk"): Question {
+    reason: "noImage" | "format" | "file" | "cache" | "access" | undefined, medium: "disk" | "tape" = "disk"): Question {
     switch (reason) {
+        case "cache":
+            return {
+                message: `${file ?? "The image"} is in Retrocore's cache`,
+                detail: `The cache keeps the SDK's boot media as they came. Save the ${medium} in ${drive} under another name.`,
+                buttons: ["Save As..."]
+            };
         case "file":
             return {
                 message: `${file ?? "The image"} is a read-only file`,

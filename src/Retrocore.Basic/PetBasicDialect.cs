@@ -53,6 +53,9 @@ internal sealed class PetBasicDialect : BasicDialect
         "DLOAD", "CATALOG", "RENAME", "SCRATCH", "DIRECTORY"
     ];
 
+    // The name the PET gave the dialect before the VIC-20 shared it, which files and pragmas may still use.
+    private static readonly string[] s_aliases = ["petbasic"];
+
     // BASIC 1 keeps its input buffer, BUF, in page zero ahead of its pointers.
     private static readonly BasicPointers s_basic1Pointers = new()
     {
@@ -190,7 +193,15 @@ internal sealed class PetBasicDialect : BasicDialect
     }
 
     /// <inheritdoc/>
-    public override string Name => "petbasic";
+    /// <remarks>
+    ///  <para>
+    ///   Commodore BASIC, which every version of it is: the PET's and the VIC-20's.
+    ///  </para>
+    /// </remarks>
+    public override string Name => "cbmbasic";
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<string> Aliases => s_aliases;
 
     /// <inheritdoc/>
     public override string DisplayName { get; }

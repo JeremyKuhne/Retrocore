@@ -447,15 +447,15 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   is a double. FOR loops show their step and limit, which ST_FOR stores at places that differ by type.
 - **The `basic` launch.** It boots to the menu, presses RETURN on its first entry, BASIC, writes the file's program
   over BASIC's and types RUN; the extension offers BASIC files on the Model 100 and the Tandy 102.
-- **A correction.** `$FDD9` is the menu's file-name buffer, not the running program's name: it holds a typed name,
-  and whatever the menu last formatted when a program is started with the cursor. Memory cannot say for certain that
-  BASIC is the program running, either: the menu clears the error handler at `$F652` to start any program (TEXT,
-  TELCOM, ADDRSS, SCHEDL and the menu set their own), and the directory entry at `$FA8C`, of the program BASIC has
-  open, is unchanged when it starts a `.CO` program. So the debugger follows the CPU: `MENU` says BASIC is not
-  running, `READY`, `MAIN` and `GONE` that it is, and a PC outside the ROM and its code in RAM, or a set error
-  handler, that a program BASIC reached by `CALL` is running. It starts from memory's reading when the ROM's source
-  is added, false with the PC outside BASIC's code; a `.CO` program stopped in the ROM's routines when a RAM image was
-  saved reads as BASIC until the CPU next passes the menu or BASIC. The label is `MNUNAM` now.
+- **A correction.** `$FDD9` is the menu's file-name buffer, not the running program's name: it holds a typed name, and
+  whatever the menu last formatted when a program is started with the cursor. Memory cannot say for certain that BASIC
+  is the program running, either: the menu clears the error handler at `$F652` to start any program (TEXT, TELCOM,
+  ADDRSS, SCHEDL and the menu set their own), and the directory entry at `$FA8C`, of the program BASIC has open, is
+  unchanged when it starts a `.CO` program. So the debugger follows the CPU: `MENU` says BASIC is not running,
+  `READY`, `MAIN` and `GONE` that it is, and a PC outside the ROM and its block of code and variables in RAM, or a set
+  error handler, that a program BASIC reached by `CALL` is running. It starts from memory's reading when the ROM's
+  source is added, false with the PC outside BASIC's code; a `.CO` program stopped in the ROM's routines when a RAM
+  image was saved reads as BASIC until the CPU next passes the menu or BASIC. The label is `MNUNAM` now.
 - **Writing a program** clears as the ROM's clear does: the variables, every letter's type back to double, and ON
   ERROR GOTO. A string the debugger writes goes where `GETSPA` puts one, with `FRETOP` a byte below the lowest.
 - **Tests.** `Model100BasicTests` pin the BCD numbers and the FOR entries the ROM stored, and with the ROM read the

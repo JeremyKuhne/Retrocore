@@ -224,7 +224,7 @@ the menu, enters BASIC, writes the file's program over BASIC's and runs it, on a
 - BASIC is at its prompt only while it is the program running, which the debugger follows from where the CPU has been:
   the menu runs from `MENU`, the loop it starts every program from, and BASIC's prompt and statements pass `READY`,
   `MAIN` and `GONE`, all in the ROM. A program BASIC reaches by `CALL` is not BASIC: one in RAM has the PC outside the
-  ROM and the block of its code and variables in RAM (`$F5F0`-`$F67F`), though it reads as BASIC while it calls the
+  ROM and the ROM's block of code and variables in RAM (`$F5F0`-`$F67F`), though it reads as BASIC while it calls the
   ROM; and TEXT, TELCOM, ADDRSS and SCHEDL set the error handler at `$F652`, which BASIC leaves clear. When the source
   is added, it starts from memory: no program has set that handler, and the directory entry at `$FA8C`, of the program
   BASIC has open, is a `.BA` file's or BASIC's unsaved program's. With the PC outside BASIC's code it is not BASIC,

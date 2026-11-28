@@ -139,8 +139,9 @@ public sealed class Trs80Model100DebugTargetTests
     }
 
     /// <summary>
-    ///  Until the CPU has passed the menu or BASIC, memory says whether BASIC is at its prompt, but not with the PC in
-    ///  RAM, where a .CO program the menu started runs with memory as BASIC's prompt leaves it.
+    ///  Until the CPU has passed the menu or BASIC, memory says whether BASIC is at its prompt, but not with the PC
+    ///  outside the ROM and its block in RAM: a .CO program the menu started runs there, with memory as BASIC's prompt
+    ///  leaves it.
     /// </summary>
     [TestMethod]
     public void BasicsPromptStartsFromMemory()

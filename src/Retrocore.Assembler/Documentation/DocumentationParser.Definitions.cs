@@ -278,7 +278,7 @@ public static partial class DocumentationParser
     }
 
     // Where a line's comment starts, as Split finds it, or the line's length when it has none.
-    private static int CodeLength(string line)
+    private static int CodeLength(ReadOnlySpan<char> line)
     {
         char quote = '\0';
         for (int index = 0; index < line.Length; index++)

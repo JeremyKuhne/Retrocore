@@ -99,6 +99,38 @@ public sealed partial class HistoricalNameTests
     }
 
     /// <summary>
+    ///  The alias-only parser skips prose and malformed headings, not just comments without the word "Also".
+    /// </summary>
+    [TestMethod]
+    public void HistoricalNameParsingSkipsProse()
+    {
+        const string Text = """
+            First = 1
+            ;; Also where the first value is stored.
+            Spare = 2
+            Tail = 3 ;; See Also: Spare
+            ;;   Also: TOO_INDENTED
+            Indented = 4
+            ;; Also:MISSING_SPACE
+            NoSpace = 5
+            ;; aLsO :
+            ;;   OLD_BLOCK
+            Block = 6
+            Value = 7 ;; aLsO : OLD_TAIL
+            """;
+
+        DocumentationFile full = DocumentationParser.Parse(Text, "aliases.asm");
+        DocumentationFile aliases = DocumentationParser.Parse(
+            DocumentationParser.Lines(Text), "aliases.asm", assembled: null, style: false, historicalNamesOnly: true);
+
+        full.Comments.Select(comment => comment.Name).Should().Contain(["Spare", "Tail", "Indented", "NoSpace"]);
+        aliases.Comments.Select(comment => comment.Name).Should().Equal("Block", "Value");
+        AssemblyResult result = Assemble(Text);
+        result.Diagnostics.Should().BeEmpty();
+        result.HistoricalNames.Keys.Should().BeEquivalentTo(["OLD_BLOCK", "OLD_TAIL"]);
+    }
+
+    /// <summary>
     ///  A historical name two definitions give is an error where code uses it, naming both.
     /// </summary>
     [TestMethod]

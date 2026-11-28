@@ -83,7 +83,7 @@ public static partial class DocumentationParser
                 bool candidate = !historicalNamesOnly || !codeSeen;
                 do
                 {
-                    candidate = candidate || lines[index].Contains("Also", StringComparison.OrdinalIgnoreCase);
+                    candidate = candidate || IsAlsoHeading(lines[index]);
                     index++;
                 }
                 while (index < lines.Length && IsDocumentationLine(lines[index]));
@@ -196,11 +196,11 @@ public static partial class DocumentationParser
             bool trailingMarker = codeLength + 1 < line.Length && line[codeLength + 1] == ';';
             if (trailingMarker
                 && trimmed.Length != 0
-                && (!historicalNamesOnly || line.AsSpan(codeLength).Contains("Also", StringComparison.OrdinalIgnoreCase)))
+                && (!historicalNamesOnly || IsAlsoHeading(line.AsSpan(codeLength))))
             {
                 if (Qualify(Define(line[..codeLength], containers), scopes) is { } definition)
                 {
-                    List<(int, string)> body = [(index, Strip(line[codeLength..]))];
+                    List<(int, string)> body = [(index, CommentText(line.AsSpan(codeLength)).ToString())];
                     comments.Add(Documented(path, lines, index, index, definition, body, conditions, dataMacros, isTrailing: true, tracker));
                 }
                 else
@@ -667,11 +667,36 @@ public static partial class DocumentationParser
         return null;
     }
 
-    // The text after ";;" and one space.
-    private static string Strip(string line)
+    /// <summary>
+    ///  Determines whether source text contains a possible <c>Also:</c> section without splitting the file.
+    /// </summary>
+    /// <param name="text">The original source text.</param>
+    /// <returns>Whether a documentation line has an <c>Also:</c> heading; placement is checked by the parser.</returns>
+    internal static bool HasAlsoHeading(ReadOnlySpan<char> text)
     {
-        string text = line.TrimStart();
-        text = text[Marker.Length..];
-        return text.StartsWith(' ') ? text[1..] : text;
+        int match;
+        while ((match = text.IndexOf("Also", StringComparison.OrdinalIgnoreCase)) >= 0)
+        {
+            int start = text[..match].LastIndexOf('\n') + 1;
+            int newline = text[match..].IndexOf('\n');
+            int end = newline < 0 ? text.Length : match + newline;
+            ReadOnlySpan<char> line = text[start..end];
+            int codeLength = CodeLength(line);
+            ReadOnlySpan<char> comment = line[codeLength..];
+            if (comment.StartsWith(Marker, StringComparison.Ordinal) && IsAlsoHeading(comment)) { return true; }
+            if (newline < 0) { break; }
+            text = text[(end + 1)..];
+        }
+
+        return false;
+    }
+
+    private static string Strip(string line) => CommentText(line).ToString();
+
+    // The text after ";;" and one space.
+    private static ReadOnlySpan<char> CommentText(ReadOnlySpan<char> line)
+    {
+        ReadOnlySpan<char> text = line.TrimStart()[Marker.Length..];
+        return !text.IsEmpty && text[0] == ' ' ? text[1..] : text;
     }
 }

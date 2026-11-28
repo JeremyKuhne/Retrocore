@@ -25,7 +25,7 @@ internal static class Model100Numbers
     ///  Reads a number.
     /// </summary>
     /// <param name="bytes">Its 4 or 8 bytes.</param>
-    /// <returns>The value.</returns>
+    /// <returns>The value, or NaN for a byte of the mantissa that is not two decimal digits.</returns>
     internal static double Read(ReadOnlySpan<byte> bytes)
     {
         int exponent = bytes[0] & ~Sign;
@@ -39,8 +39,13 @@ internal static class Model100Numbers
         text[length++] = '.';
         for (int index = 1; index < bytes.Length; index++)
         {
-            text[length++] = (char)('0' + (bytes[index] >> 4));
-            text[length++] = (char)('0' + (bytes[index] & 0x0F));
+            int high = bytes[index] >> 4;
+            int low = bytes[index] & 0x0F;
+
+            // A byte that is not two decimal digits is no number the ROM wrote.
+            if (high > 9 || low > 9) { return double.NaN; }
+            text[length++] = (char)('0' + high);
+            text[length++] = (char)('0' + low);
         }
 
         text[length++] = 'E';

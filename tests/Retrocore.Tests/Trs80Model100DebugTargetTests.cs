@@ -115,7 +115,7 @@ public sealed class Trs80Model100DebugTargetTests
             Trs80Model100DebugTarget target = Launch(Path.Join(folder, "m100.ram"));
             target.AddSdkModules(new(), directory: null);
             target.BasicRom.Should().NotBeNull();
-            target.BasicInDirectMode.Should().BeFalse("the launch leaves the machine at the menu");
+            target.BasicInDirectMode.Should().BeFalse("the machine has not started BASIC");
             LookLikeBasic(target);
             BasicDialect.Model100.InDirectMode(new TargetBasicMemory(target)).Should().BeTrue("memory looks like BASIC's prompt");
             target.BasicInDirectMode.Should().BeFalse("a .CO program the menu started leaves memory so");
@@ -123,9 +123,13 @@ public sealed class Trs80Model100DebugTargetTests
             // The menu, once it is drawn and reading keys.
             Step(target, 3);
             target.BasicInDirectMode.Should().BeFalse("the menu is running");
+            target.BasicPagedIn.Should().BeFalse("the menu has its error hook set");
+            target.PressesReturnForPrompt.Should().BeTrue("RETURN on the menu starts BASIC");
             target.Key('\r').Should().BeTrue();
             Step(target, 2);
             target.BasicInDirectMode.Should().BeTrue("RETURN on the menu's first entry starts BASIC");
+            target.BasicPagedIn.Should().BeTrue("BASIC is running");
+            target.PressesReturnForPrompt.Should().BeFalse("BASIC is at its prompt");
             foreach (char key in "MENU\r") { target.Key(key); }
             Step(target, 2);
             target.BasicInDirectMode.Should().BeFalse("BASIC's MENU went to the menu");
@@ -173,6 +177,8 @@ public sealed class Trs80Model100DebugTargetTests
             SetPC(inRam, 0x9000);
             inRam.AddSdkModules(new(), directory: null);
             inRam.BasicInDirectMode.Should().BeFalse("a program in RAM is running");
+            SetPC(inRam, 0x0000);
+            inRam.BasicInDirectMode.Should().BeFalse("the CPU was in RAM when the source was added, and not in BASIC since");
         }
         finally
         {
@@ -213,14 +219,56 @@ public sealed class Trs80Model100DebugTargetTests
 
             target.Machine.Processor.Registers.PC.Should().Be(0x9000, "the CALL reached the loop");
             target.BasicInDirectMode.Should().BeFalse("the program in RAM is running");
+            target.BasicPagedIn.Should().BeFalse("the program in RAM is running");
             target.EnterBasicPrompt(rom);
             Step(target, 1);
             target.BasicInDirectMode.Should().BeTrue("the debugger entered BASIC's prompt");
             foreach (char key in "CALL 24046\r") { target.Key(key); }
             Step(target, 2);
             target.BasicInDirectMode.Should().BeFalse("TEXT is running");
+            target.BasicPagedIn.Should().BeFalse("TEXT set its error hook");
+            target.PressesReturnForPrompt.Should().BeFalse("RETURN in TEXT would change the file");
             target.EnterBasicPrompt(rom);
             target.BasicInDirectMode.Should().BeTrue("entering BASIC's prompt clears TEXT's error hook");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Moving to a statement moves SAVTXT where NEWSTT would have put it, for RESUME and CONT: to the colon before a
+    ///  later statement, and to the zero that ends the line before for a line's first, whose text pointer is on the
+    ///  line number's high byte.
+    /// </summary>
+    [TestMethod]
+    public void SettingTheStatementMovesSavtxt()
+    {
+        string folder = Folder();
+        try
+        {
+            Trs80Model100DebugTarget target = Launch(Path.Join(folder, "m100.ram"));
+            target.AddSdkModules(new(), directory: null);
+            Step(target, 3);
+            target.Key('\r').Should().BeTrue();
+            Step(target, 2);
+            foreach (char key in "10 A=1\r300 B=2:C=3\r") { target.Key(key); }
+            Step(target, 2);
+
+            // The lines from the start of BASIC's text, each a link, its number and its text.
+            int start = target.Peek(0xF67C) | (target.Peek(0xF67D) << 8);
+            int line300 = target.Peek((ushort)start) | (target.Peek((ushort)(start + 1)) << 8);
+            (target.Peek((ushort)(line300 + 2)) | (target.Peek((ushort)(line300 + 3)) << 8)).Should().Be(300);
+            target.Peek((ushort)(line300 - 1)).Should().Be(0, "line 10 ends in a zero");
+
+            target.SetBasicStatement(300, line300 + 3);
+            int saved = target.Peek(0xFB9B) | (target.Peek(0xFB9C) << 8);
+            saved.Should().Be(line300 - 1, "NEWSTT leaves SAVTXT on line 10's zero");
+            int colon = line300 + 4;
+            while (target.Peek((ushort)colon) != ':') { colon++; }
+            target.SetBasicStatement(300, colon);
+            (target.Peek(0xFB9B) | (target.Peek(0xFB9C) << 8)).Should().Be(colon, "NEWSTT leaves SAVTXT on the colon");
         }
         finally
         {

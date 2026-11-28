@@ -438,9 +438,10 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   `ERROR`'s, and STOP, END, BREAK and running off the end pass `CONSTP`, `STPEND` and `ENDCON`. Stepping goes by
   statement through colons, breakpoints go on BASIC's lines, and the call stack shows GOSUBs, read from the stack
   NEWSTT saved: a GOSUB's entry is 7 bytes (its token, two bytes, the line and the text pointer), a FOR's always 25.
-  Errors stop with the ROM's own message, `?UL Error`, its two letters from `ERRTAB`; an `ON ERROR GOTO` handler
-  takes them unless asked to stop anyway. Putting BASIC at its prompt does what `STKINI` does, its stack, string
-  temporaries, functions and output; Set Next Statement moves `SAVTXT` too, for RESUME and CONT.
+  Errors stop with the ROM's own message, `?UL Error`, its two letters from `ERRTAB`; an `ON ERROR GOTO` handler takes
+  them unless asked to stop anyway. Putting BASIC at its prompt does what `STKINI` does, its stack, string
+  temporaries, functions and output; Set Next Statement moves `SAVTXT` too, for RESUME and CONT, where `NEWSTT` would
+  have left it: on the colon before the statement, or for a line's first on the zero that ends the line before.
 - **The variables.** Laid out as Level II's, with the name's two characters in order, and numbers in BCD: an
   exponent byte (the sign in bit 7, the power of ten plus `$40`) and two digits a byte, 6 digits in a single's 4
   bytes and 14 in a double's 8. A letter's type is in `DEFTBL` at `$FBBA`, double precision unless `DEF`'d, so `B`
@@ -452,10 +453,11 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   is the program running, either: the menu clears the error handler at `$F652` to start any program (TEXT, TELCOM,
   ADDRSS, SCHEDL and the menu set their own), and the directory entry at `$FA8C`, of the program BASIC has open, is
   unchanged when it starts a `.CO` program. So the debugger follows the CPU: `MENU` says BASIC is not running,
-  `READY`, `MAIN` and `GONE` that it is, and a PC outside the ROM and its block of code and variables in RAM, or a set
-  error handler, that a program BASIC reached by `CALL` is running. It starts from memory's reading when the ROM's
-  source is added, false with the PC outside BASIC's code; a `.CO` program stopped in the ROM's routines when a RAM
-  image was saved reads as BASIC until the CPU next passes the menu or BASIC. The label is `MNUNAM` now.
+  `READY`, `MAIN` and `GONE` that it is, and a PC outside the main ROM and its block of code and variables in RAM, or
+  a set error handler, that another program is, one BASIC reached by `CALL` or the option ROM's. Writing a program is
+  refused then, and that program's errors do not stop as BASIC's. It starts from memory's reading when the ROM's
+  source is added, at reset for a launch from a RAM image, where the boot stopped for one that places files or a
+  program. A `basic` launch presses RETURN only at the menu. The label is `MNUNAM` now.
 - **Writing a program** clears as the ROM's clear does: the variables, every letter's type back to double, and ON
   ERROR GOTO. A string the debugger writes goes where `GETSPA` puts one, with `FRETOP` a byte below the lowest.
 - **Tests.** `Model100BasicTests` pin the BCD numbers and the FOR entries the ROM stored, and with the ROM read the

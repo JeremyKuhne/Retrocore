@@ -262,6 +262,46 @@ public sealed class Model100BasicTests
     }
 
     /// <summary>
+    ///  The debugger's evaluator gives what BASIC's own PRINT does: a single's arithmetic and the functions in double
+    ///  precision, 14 digits; integers kept by + - and *; CINT truncating; the logical operators' precedences. Only
+    ///  the ROM's own square root and the like may differ, in the last digit. Inconclusive without the user's ROM.
+    /// </summary>
+    [TestMethod]
+    public void ExpressionsAreTheRoms()
+    {
+        string[] expressions =
+        [
+            "1/3", "SQR(4)", "1.5*.1", "1234567", "123456", "2+3", "7/2", "CINT(2.7)", "CINT(-2.5)", "7 MOD 3",
+            "5 EQV 3", "1 OR 2 XOR 3", "0 IMP 0", "2^10", "INT(-2.5)", "1.5+1", "30000+30000", "-1.5E3", "2.5#*2",
+            "100*100", "ABS(-1/3)"
+        ];
+
+        Trs80Model100Machine machine = Trs80Model100RomTests.Boot("m100.bin");
+        Trs80Model100RomTests.Type(machine, "BASIC\r");
+        machine.RunSeconds(1);
+        BasicEvaluator evaluator = new(Dialect, Model100FilesTests.Memory(machine));
+        List<string> differ = [];
+        foreach (string expression in expressions)
+        {
+            Trs80Model100RomTests.Type(machine, $"CLS:PRINT {expression}\r");
+            machine.RunSeconds(1);
+            string printed = machine.ScreenText()[0].Trim();
+            string ours = evaluator.Format(evaluator.Evaluate(expression));
+            if (ours != printed) { differ.Add($"{expression}: BASIC {printed}, the evaluator {ours}"); }
+        }
+
+        differ.Should().BeEmpty();
+
+        // The ROM's own square root is a digit off in the last place; the evaluator's is the double's.
+        Trs80Model100RomTests.Type(machine, "CLS:PRINT SQR(2)\r");
+        machine.RunSeconds(1);
+        string root = evaluator.Format(evaluator.Evaluate("SQR(2)"));
+        root.Should().HaveLength(15, "it has 14 digits");
+        double basics = double.Parse(machine.ScreenText()[0].Trim(), System.Globalization.CultureInfo.InvariantCulture);
+        double.Parse(root, System.Globalization.CultureInfo.InvariantCulture).Should().BeApproximately(basics, 1e-13);
+    }
+
+    /// <summary>
     ///  The Model 100's BCD numbers read and write as the ROM stored them (pinned, so no ROM is needed): an exponent
     ///  byte with the sign in bit 7 and the power of ten plus $40, then two digits a byte.
     /// </summary>
@@ -297,6 +337,7 @@ public sealed class Model100BasicTests
         Convert.ToHexString(Model100Numbers.Write(1.0 / 3, 8)).Should().Be("4033333333333333");
         Convert.ToHexString(Model100Numbers.Write(2.0 / 3, 4)).Should().Be("40666667");
         ((Action)(() => Model100Numbers.Write(1e70, 8))).Should().Throw<OverflowException>();
+        double.IsNaN(Model100Numbers.Read(Convert.FromHexString("411A0000"))).Should().BeTrue("$1A is not two digits");
         Model100Numbers.Write(1e-70, 8).Should().OnlyContain(value => value == 0);
     }
 

@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Basic;
 using Retrocore.Cpu.I8080;
+using Retrocore.Machines.Trs80Model100;
 
 namespace Retrocore.Debug;
 
@@ -15,10 +16,9 @@ internal sealed partial class Trs80Model100DebugTarget
     // program and TEXT, TELCOM, ADDRSS, SCHEDL and MENU set.
     private const ushort ErrorHook = 0xF652;
 
-    // The ROM's end, and the block the cold start copies from RAMIMG to RAM, which holds the ROM's code that runs
-    // there (RST 7.5's hook, OUT's and INP's) among its variables: BASIC runs only in these, so the PC anywhere else is
-    // another program.
-    private const ushort RomEnd = 0x8000;
+    // The block the cold start copies from RAMIMG to RAM, which holds the ROM's code that runs there (RST 7.5's hook,
+    // OUT's and INP's) among its variables: BASIC runs only in the main ROM and this, so the PC anywhere else, the
+    // option ROM included, is another program.
     private const ushort RamCode = 0xF5F0;
     private const int RamCodeSize = 0x90;
     private const ushort CurrentLine = 0xF67A;
@@ -53,6 +53,9 @@ internal sealed partial class Trs80Model100DebugTarget
     private ushort _menu;
     private ushort _main;
 
+    // The menu's error hook while it reads keys, set after the one MENU sets as it draws the menu.
+    private ushort _menuKeys;
+
     // Whether BASIC is the program running, as the CPU last passed the menu or BASIC's command loop and statements,
     // starting from memory's reading when the ROM's source is added; null without the source.
     private bool? _inBasic;
@@ -69,30 +72,45 @@ internal sealed partial class Trs80Model100DebugTarget
     public double BasicBootSeconds => 15;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Only while the menu runs, as its error hook says: a RAM image can start the machine in another program, such
+    ///   as TEXT on a file BASIC's EDIT opened, where RETURN would change the file.
+    ///  </para>
+    /// </remarks>
+    public bool PressesReturnForPrompt => _basicRom is null
+        || (_inBasic != true && Word(ErrorHook) is var hook && (hook == _menu || hook == _menuKeys));
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   BASIC is the program running: the CPU last passed BASIC rather than the menu, no program's error hook is set,
+    ///   and the PC is in the main ROM or the ROM's block in RAM. TEXT, TELCOM, ADDRSS, SCHEDL and the menu set the
+    ///   hook, and BASIC itself only while CLOAD reads the tape. A program in RAM or the option ROM has the PC there,
+    ///   though one in RAM reads as BASIC while it calls the main ROM.
+    ///  </para>
+    /// </remarks>
+    public bool BasicPagedIn => _inBasic != false && Word(ErrorHook) == 0 && InBasicsCode();
+
+    /// <inheritdoc/>
     public int BasicCurrentLine => Word(CurrentLine);
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The current line is $FFFF at the menu and in every program it runs, so BASIC is at its prompt only while it is
-    ///   the program running. That is known from the CPU. The menu runs from MENU, the loop it starts every program
-    ///   from, and BASIC's prompt and statements pass READY, MAIN and GONE, all in the ROM. A program BASIC reaches by
-    ///   CALL passes none of these: one in RAM has the PC outside the ROM and the block of the ROM's code and variables
-    ///   in RAM ($F5F0-$F67F), and the ROM's programs (TEXT, TELCOM, ADDRSS and SCHEDL) each set the error hook, which
-    ///   BASIC leaves clear. A program in RAM still reads as BASIC while it calls the ROM.
+    ///   the program running, as <see cref="BasicPagedIn"/> says. That is known from the CPU: the menu runs from MENU,
+    ///   the loop it starts every program from, and BASIC's prompt and statements pass READY, MAIN and GONE.
     ///  </para>
     ///  <para>
-    ///   Until the CPU passes MENU, READY, MAIN or GONE, from when the ROM's source is added, memory says, and it is
-    ///   false with the PC outside BASIC's code: a .CO program the menu started leaves memory as BASIC's prompt does.
-    ///   One stopped in the ROM's routines or that block when a RAM image was saved still reads as BASIC until the CPU
-    ///   next passes the menu or BASIC.
+    ///   Until the CPU passes one of them, from when the ROM's source is added, memory says. A launch from a RAM image
+    ///   adds it at reset, where memory says until the warm start reaches the menu or BASIC; a launch that boots first,
+    ///   to place files or a program, adds it where the boot stopped, and with the PC outside BASIC's code it is not
+    ///   BASIC, since a .CO program the menu started leaves memory as BASIC's prompt does.
     ///  </para>
     /// </remarks>
-    public bool BasicInDirectMode => _inBasic is { } known
-        ? known
-            && InBasicsCode()
-            && BasicCurrentLine == 0xFFFF
-            && Word(ErrorHook) == 0
+    public bool BasicInDirectMode => _inBasic is not null
+        ? BasicPagedIn && BasicCurrentLine == 0xFFFF
         : BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
 
     /// <inheritdoc/>
@@ -170,13 +188,17 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   SAVTXT moves too, as NEWSTT would have set it, so an error in the new statement RESUMEs and CONTinues there.
+    ///   SAVTXT moves too, as NEWSTT would have set it, so an error in the new statement RESUMEs and CONTinues there:
+    ///   to the colon before a statement, and for a line's first, which GONE reaches with the text pointer on the line
+    ///   number's high byte, to the zero that ends the line before, which RUN's start keeps before the first line.
     ///  </para>
     /// </remarks>
     public void SetBasicStatement(int line, int textPointer)
     {
-        Poke(SavedText, (byte)textPointer);
-        Poke((ushort)(SavedText + 1), (byte)(textPointer >> 8));
+        bool first = Word(textPointer - 1) == line && Peek((ushort)(textPointer - 4)) == 0;
+        int saved = first ? textPointer - 4 : textPointer;
+        Poke(SavedText, (byte)saved);
+        Poke((ushort)(SavedText + 1), (byte)(saved >> 8));
         Poke(CurrentLine, (byte)line);
         Poke((ushort)(CurrentLine + 1), (byte)(line >> 8));
         I8080Registers registers = _machine.Processor.Registers;
@@ -224,6 +246,7 @@ internal sealed partial class Trs80Model100DebugTarget
     {
         if (_basicRom is not { } rom) { return; }
         ushort pc = _machine.Processor.Registers.PC;
+        if (_machine.Bus.Area(pc) != Trs80Model100MemoryArea.Rom) { return; }
         if (pc == _menu)
         {
             _inBasic = false;
@@ -234,8 +257,9 @@ internal sealed partial class Trs80Model100DebugTarget
         }
     }
 
-    // The ROM's BASIC addresses. STOP and END reach CONSTP, BREAK between statements too, and Control-C in INPUT and
-    // LINE INPUT enters at STPEND; ENDCON ends a program that runs off its last line.
+    // The ROM's BASIC addresses. STOP and END reach CONSTP, BREAK between statements too, and BREAK in INPUT and LINE
+    // INPUT enters at STPEND, so each says BREAK unless the statement is STOP or END; ENDCON ends a program that runs
+    // off its last line.
     private void AddBasic(AssemblyResult result)
     {
         IReadOnlyDictionary<string, long> symbols = result.Symbols;
@@ -251,24 +275,25 @@ internal sealed partial class Trs80Model100DebugTarget
             "READY",
             run: "ST_RUN",
             resume: "ST_CONT",
-            [("CONSTP", "STOP"), ("STPEND", "STOP"), ("ENDCON", "ENDCON")]);
+            [("CONSTP", "CONSTP"), ("STPEND", "CONSTP"), ("ENDCON", "ENDCON")]);
 
         _menu = (ushort)menu;
         _main = (ushort)main;
+        _menuKeys = symbols.TryGetValue("L_5906", out long keys) ? (ushort)keys : _menu;
 
         // ERRMOR finds a code's letters from ERRTAB-2, the first code being 1.
         _errorLetters = (int)errors - 2;
 
         // From here the CPU's movements say; until then, memory: at the menu, or at BASIC's prompt as a RAM image left
-        // it. A RAM image saved while a .CO program ran leaves memory as BASIC's prompt does, but not the PC.
+        // it, read where the launch left the PC (BasicInDirectMode's remarks).
         _inBasic = InBasicsCode() && BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
     }
 
-    // Whether the PC is where BASIC's code runs: the ROM, or the ROM's block in RAM.
+    // Whether the PC is where BASIC's code runs: the main ROM, or the ROM's block in RAM.
     private bool InBasicsCode()
     {
         ushort pc = _machine.Processor.Registers.PC;
-        return pc < RomEnd || pc - RamCode is >= 0 and < RamCodeSize;
+        return _machine.Bus.Area(pc) == Trs80Model100MemoryArea.Rom || pc - RamCode is >= 0 and < RamCodeSize;
     }
 
     private int Word(int address) => Peek((ushort)address) | (Peek((ushort)(address + 1)) << 8);

@@ -140,6 +140,12 @@ internal sealed partial class DebugSession
         BasicRom? prompt = null;
         if (!Target.BasicInDirectMode)
         {
+            // A machine that knows another program is running, the Model 100 at its menu or in TEXT, refuses at once.
+            if (!Target.BasicPagedIn && Target.BasicAwayMessage is { } away)
+            {
+                throw new InvalidOperationException(away);
+            }
+
             prompt = Target.BasicRom is { } rom && _debug.Position(Target, rom.StatementStart) is not null
                 ? rom
                 : throw new InvalidOperationException(Target.BasicAwayMessage ?? NoPromptMessage);

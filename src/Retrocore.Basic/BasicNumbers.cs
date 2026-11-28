@@ -176,6 +176,9 @@ public static partial class BasicNumbers
     public static string Format(double value, int digits)
     {
         if (value == 0) { return "0"; }
+
+        // A number memory cannot hold, such as the Model 100's BCD with a digit past 9.
+        if (!double.IsFinite(value)) { return value.ToString(CultureInfo.InvariantCulture); }
         string scientific = value.ToString($"E{digits - 1}", CultureInfo.InvariantCulture);
         double rounded = double.Parse(scientific, CultureInfo.InvariantCulture);
         double magnitude = Math.Abs(rounded);

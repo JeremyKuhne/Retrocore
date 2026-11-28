@@ -704,7 +704,8 @@ public sealed partial class BasicVariables
             int bottom = LevelTwo || Model100 ? Word(StackTop) : _dialect.StringFloorOf(_memory);
             place = top - text.Length - (linked ? 2 : 0);
 
-            // The Model 100's GETSPA keeps FRETOP a byte below the lowest string, and fails only past STKTOP.
+            // GETSPA leaves FRETOP a byte below the lowest string, and the Model 100's fails only past STKTOP. Level
+            // II's and MBASIC's do the same; their writes here have not caught up yet.
             int lowest = place;
             if (Model100) { place++; }
 

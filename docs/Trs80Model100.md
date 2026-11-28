@@ -223,13 +223,17 @@ the menu, enters BASIC, writes the file's program over BASIC's and runs it, on a
   choose whether an error that an `ON ERROR GOTO` handler takes stops too, and whether STOP, END and BREAK do.
 - BASIC is at its prompt only while it is the program running, which the debugger follows from where the CPU has been:
   the menu runs from `MENU`, the loop it starts every program from, and BASIC's prompt and statements pass `READY`,
-  `MAIN` and `GONE`, all in the ROM. A program BASIC reaches by `CALL` is not BASIC: one in RAM has the PC outside the
-  ROM and the ROM's block of code and variables in RAM (`$F5F0`-`$F67F`), though it reads as BASIC while it calls the
-  ROM; and TEXT, TELCOM, ADDRSS and SCHEDL set the error handler at `$F652`, which BASIC leaves clear. When the source
-  is added, it starts from memory: no program has set that handler, and the directory entry at `$FA8C`, of the program
-  BASIC has open, is a `.BA` file's or BASIC's unsaved program's. With the PC outside BASIC's code it is not BASIC,
-  since a `.CO` program the menu started leaves memory as BASIC does; one stopped in the ROM's routines or that block
-  when a RAM image was saved reads as BASIC until the CPU next passes the menu or BASIC.
+  `MAIN` and `GONE`. A program BASIC reaches by `CALL`, and the option ROM's, are not BASIC either: one in RAM or the
+  option ROM has the PC there, outside the main ROM and the ROM's block of code and variables in RAM
+  (`$F5F0`-`$F67F`), though one in RAM reads as BASIC while it calls the main ROM; and TEXT, TELCOM, ADDRSS and SCHEDL
+  set the error handler at `$F652`, as the menu does, which BASIC sets only while `CLOAD` reads the tape. Their errors
+  do not stop as BASIC's. When the source is added, it starts from memory: no program has set that handler, and the
+  directory entry at `$FA8C`, of the program BASIC has open, is a `.BA` file's or BASIC's unsaved program's. A launch
+  from a RAM image adds the source at reset, so memory says until the warm start reaches the menu or BASIC; a launch
+  that boots first, to place files or a program, adds it where the boot stopped, and with the PC outside BASIC's code
+  it is not BASIC, since a `.CO` program the menu started leaves memory as BASIC's prompt does.
+- A `basic` launch presses RETURN only at the menu: from a RAM image that resumes in another program, such as TEXT on
+  a file BASIC's `EDIT` opened, it waits for BASIC's prompt and does not type into the program.
 
 ## Testing
 

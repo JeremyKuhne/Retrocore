@@ -77,15 +77,15 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   The current line is $FFFF at the menu and in every program it runs, so BASIC is at its prompt only while it is
     ///   the program running. That is known from the CPU. The menu runs from MENU, the loop it starts every program
     ///   from, and BASIC's prompt and statements pass READY, MAIN and GONE, all in the ROM. A program BASIC reaches by
-    ///   CALL passes none of these: one in RAM has the PC outside the ROM and the block of the ROM's code
-    ///   and variables in RAM ($F5F0-$F67F), and the ROM's programs (TEXT, TELCOM, ADDRSS and SCHEDL) each set the error hook, which BASIC
-    ///   leaves clear. A program in RAM still reads as BASIC while it calls the ROM.
+    ///   CALL passes none of these: one in RAM has the PC outside the ROM and the block of the ROM's code and variables
+    ///   in RAM ($F5F0-$F67F), and the ROM's programs (TEXT, TELCOM, ADDRSS and SCHEDL) each set the error hook, which
+    ///   BASIC leaves clear. A program in RAM still reads as BASIC while it calls the ROM.
     ///  </para>
     ///  <para>
     ///   Until the CPU passes MENU, READY, MAIN or GONE, from when the ROM's source is added, memory says, and it is
     ///   false with the PC outside BASIC's code: a .CO program the menu started leaves memory as BASIC's prompt does.
-    ///   One stopped in the ROM's routines or that block when a RAM image was saved still reads as BASIC until the CPU next passes
-    ///   the menu or BASIC.
+    ///   One stopped in the ROM's routines or that block when a RAM image was saved still reads as BASIC until the CPU
+    ///   next passes the menu or BASIC.
     ///  </para>
     /// </remarks>
     public bool BasicInDirectMode => _inBasic is { } known

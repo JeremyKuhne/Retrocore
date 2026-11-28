@@ -203,6 +203,7 @@ public sealed class Model100BasicTests
         Dialect.InDirectMode(memory).Should().BeFalse("the menu is running again");
         Trs80Model100RomTests.Type(machine, "TEXT\r");
         machine.RunSeconds(1);
+        BasicProgram.Word(memory, 0xF652).Should().Be(0x5DFB, "TEXT set its error hook");
         Dialect.InDirectMode(memory).Should().BeFalse("TEXT is running");
     }
 

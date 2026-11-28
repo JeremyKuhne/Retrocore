@@ -11,7 +11,12 @@ namespace Retrocore.Debug;
 // Model 100 BASIC: the BASIC thread, from the SDK's source of the ROM that is running.
 internal sealed partial class Trs80Model100DebugTarget
 {
-    // BASIC's variables, from the ROM's source (Equates.asm).
+    // BASIC's variables, from the ROM's source (Equates.asm), and the error hook, which the menu clears to start a
+    // program and TEXT, TELCOM, ADDRSS, SCHEDL and MENU set.
+    private const ushort ErrorHook = 0xF652;
+
+    // The ROM's end: whatever runs above it is a program in RAM.
+    private const ushort RomEnd = 0x8000;
     private const ushort CurrentLine = 0xF67A;
     private const ushort StackTop = 0xF678;
     private const ushort SavedStack = 0xFB9D;
@@ -21,7 +26,7 @@ internal sealed partial class Trs80Model100DebugTarget
     private const ushort InErrorHandler = 0xFBA7;
 
     // What STKINI clears besides the stack: the user functions' and parameters' words, two flags, and through FINPRT
-    // the file output goes to (PTRFIL) and the printer flag (PRTFLG).
+    // the file output goes to ($FC8C, MBASIC's PTRFIL) and the printer flag (PRTFLG).
     private static readonly ushort[] s_clearedWords = [0xFBD4, 0xFBD6, 0xFBDB, 0xFBE4, 0xFC8C];
     private static readonly ushort[] s_clearedBytes = [0xFBE1, 0xFB96, 0xF675];
 
@@ -65,14 +70,15 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <remarks>
     ///  <para>
     ///   The current line is $FFFF at the menu and in every program it runs, so BASIC is at its prompt only while it is
-    ///   the program running. That is known from the CPU: every program is started from the menu, through MENU, and
-    ///   BASIC's prompt and statements pass READY, MAIN and GONE. It starts from the dialect's reading of memory when the
-    ///   ROM's source is added, as the launch leaves the machine at the menu or, from a RAM image, where it was; memory
-    ///   alone cannot tell a .CO program the menu started from BASIC.
+    ///   the program running. That is known from the CPU: the menu's loop is entered through MENU, which every program
+    ///   the menu starts was started after, and BASIC's prompt and statements pass READY, MAIN and GONE. A program BASIC
+    ///   reaches by CALL, such as TEXT, passes none of these, but each of the ROM's sets the error hook, which BASIC
+    ///   leaves clear. Until the CPU has passed one of them, which is from when the ROM's source is added, memory says,
+    ///   with the PC in RAM read as a .CO program, since memory alone cannot tell one the menu started from BASIC.
     ///  </para>
     /// </remarks>
     public bool BasicInDirectMode => _inBasic is { } known
-        ? known && BasicCurrentLine == 0xFFFF
+        ? known && BasicCurrentLine == 0xFFFF && Word(ErrorHook) == 0
         : BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
 
     /// <inheritdoc/>
@@ -239,8 +245,10 @@ internal sealed partial class Trs80Model100DebugTarget
         // ERRMOR finds a code's letters from ERRTAB-2, the first code being 1.
         _errorLetters = (int)errors - 2;
 
-        // From here the CPU's movements say; until then, memory: at the menu, or at BASIC's prompt as a RAM image left it.
-        _inBasic = BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
+        // From here the CPU's movements say; until then, memory: at the menu, or at BASIC's prompt as a RAM image left
+        // it. A RAM image saved while a .CO program ran leaves memory as BASIC's prompt does, but the PC in RAM.
+        _inBasic = _machine.Processor.Registers.PC < RomEnd
+            && BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
     }
 
     private int Word(int address) => Peek((ushort)address) | (Peek((ushort)(address + 1)) << 8);

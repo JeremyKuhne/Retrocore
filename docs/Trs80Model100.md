@@ -222,10 +222,11 @@ the menu, enters BASIC, writes the file's program over BASIC's and runs it, on a
 - BASIC's errors stop at the statement that fails, with the ROM's message (`?UL Error in 10`); the exception filters
   choose whether an error that an `ON ERROR GOTO` handler takes stops too, and whether STOP, END and BREAK do.
 - BASIC is at its prompt only while it is the program running, which the debugger follows from where the CPU has
-  been: every program starts from the menu, through `MENU`, and BASIC's prompt and statements pass `READY`, `MAIN`
-  and `GONE`. When the source is added, it starts from memory: no other program has set the error handler at
-  `$F652`, and the directory entry at `$FA8C`, of the program BASIC has open, is a `.BA` file's or BASIC's unsaved
-  program's. Memory alone would take a `.CO` program the menu started for BASIC.
+  been: the menu's loop is entered through `MENU`, before it starts any program, and BASIC's prompt and statements
+  pass `READY`, `MAIN` and `GONE`. TEXT, TELCOM, ADDRSS and SCHEDL, which BASIC can reach by `CALL`, set the error
+  handler at `$F652`, which BASIC leaves clear. When the source is added, it starts from memory: no program has set
+  that handler, and the directory entry at `$FA8C`, of the program BASIC has open, is a `.BA` file's or BASIC's
+  unsaved program's; with the PC in RAM, it is a `.CO` program, which leaves memory as BASIC does.
 
 ## Testing
 

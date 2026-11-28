@@ -116,6 +116,7 @@ public sealed class Trs80Model100DebugTargetTests
             target.BasicRom.Should().NotBeNull();
             target.BasicInDirectMode.Should().BeFalse("the launch leaves the machine at the menu");
             LookLikeBasic(target);
+            BasicDialect.Model100.InDirectMode(new TargetBasicMemory(target)).Should().BeTrue("memory looks like BASIC's prompt");
             target.BasicInDirectMode.Should().BeFalse("a .CO program the menu started leaves memory so");
 
             // The menu, once it is drawn and reading keys.
@@ -495,7 +496,7 @@ public sealed class Trs80Model100DebugTargetTests
     // BASIC's unsaved program open and the direct mode's line.
     private static void LookLikeBasic(Trs80Model100DebugTarget target)
     {
-        foreach ((ushort address, byte value) in (ValueTuple<ushort, byte>[])[(0xF652, 0), (0xF653, 0), (0xFA8C, 0x99), (0xFA8D, 0xF9), (0xF67A, 0xFF), (0xF67B, 0xFF)])
+        foreach ((ushort address, byte value) in (ValueTuple<ushort, byte>[])[(0xF652, 0), (0xF653, 0), (0xFA8C, 0x99), (0xFA8D, 0xF9), (0xF999, 0x80), (0xF67A, 0xFF), (0xF67B, 0xFF)])
         {
             target.Poke(address, value);
         }

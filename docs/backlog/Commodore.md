@@ -470,7 +470,7 @@ plan (#239).
 
 **Built 2026-11-27** after "Start phase V6". The `cbmbasic` rename followed on 2026-11-28: the dialect, its pragma
 and file extension (`.cbmbasic.bas`), and the extension's `retrocore-cbmbasic` language and grammar, with `petbasic`
-and `.petbasic.bas` still accepted, and the `retrocore-petbasic` language id by the language server.
+and `.petbasic.bas` still accepted everywhere and the `retrocore-petbasic` language id by the language server only.
 
 - `Vic20DebugTarget` (machine `vic20`): `video`, `ramExpansion`, `cartridge`, `sound`, `cassette` and the drives'
   `diskUnits`, `diskModel`, `disks` and `driveRomDirectory`; BASIC and the kernal at source level from the SDK's

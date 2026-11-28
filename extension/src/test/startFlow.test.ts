@@ -237,7 +237,7 @@ test("a BASIC file's pragma names its dialect before its name does, as the debug
     }
 });
 
-test("a BASIC file that names petbasic, cbmbasic's old name, keeps the PET's and VIC-20's ROM changes", () => {
+test("the PET and VIC-20 let a launch change the ROM for a file that names petbasic, cbmbasic's old name", () => {
     const directory = mkdtempSync(path.join(tmpdir(), "retrocore-startflow-"));
     try {
         const named = path.join(directory, "game.petbasic.bas");
@@ -247,6 +247,8 @@ test("a BASIC file that names petbasic, cbmbasic's old name, keeps the PET's and
         const pragma = path.join(directory, "game.bas");
         writeFileSync(pragma, "10 REM retrocore petbasic\n");
         assert.equal(basicRomRefusal("M", pragma, { machine: "pet2001" }), undefined, "by its pragma");
+        writeFileSync(pragma, "10 REM retrocore PETBASIC\n");
+        assert.equal(basicRomRefusal("M", pragma, { machine: "pet2001" }), undefined, "in any case");
         assert.match(basicRomRefusal("M", pragma, { machine: "trs80-model1" }) ?? "", /Level II BASIC cannot load it/,
             "and still not on a machine whose BASIC is another");
     } finally {

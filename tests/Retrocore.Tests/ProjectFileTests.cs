@@ -331,11 +331,11 @@ public sealed class ProjectFileTests
             "target wozfiles: the 'wozmon' environment has no disk to put 'files' on; the 'wozmon' environment's image does not start from a template.");
 
         Write("retrocore.json", """
-            { "sdk": "1", "cpu": "z80", "targets": { "disk": { "machine": "trs80-model3", "environment": "trsdos" } } }
+            { "sdk": "1", "cpu": "z80", "targets": { "disk": { "machine": "trs80-model1-level2", "environment": "trsdos" } } }
             """);
 
         Error(RetrocoreProject.Load(_folder).Target("disk").RequireSupported).Should().EndWith(
-            "target disk: the 'trsdos' environment is not yet supported; only 'bare', 'wozmon', 'dos33', 'dfs', 'basic', 'sos', 'prodos', 'level2', 'colorbasic', 'diskbasic' and 'cpm' build.");
+            "target disk: the 'trsdos' environment builds only for the Model III and the Model 4 yet, whose DOS disks the SDK lists; trs80-model1-level2 needs one of its own.");
     }
 
     /// <summary>

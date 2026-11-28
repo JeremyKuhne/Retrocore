@@ -279,6 +279,9 @@ public sealed class MemoryMapTests
             // The TRS-80 Model I with Level II and the Model III, each at 3 sizes.
             ["level2"] = 6,
 
+            // The Model III with 48K, under LDOS, and the Model 4, under TRSDOS 6.
+            ["trsdos"] = 2,
+
             // Five map files: the CoCo 1 and 2 share the 16K and 64K ones, the CoCo 1 has a 32K one, and the CoCo 3 two.
             ["colorbasic"] = 5,
 

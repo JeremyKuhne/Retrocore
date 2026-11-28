@@ -77,6 +77,9 @@ internal sealed partial class DebugSession
             case Trs80DebugTarget model1:
                 BootLevel2(build, model1.BootDeck, model3: false, bytes, label);
                 return;
+            case Trs80Model3DebugTarget model3 when target.Environment == "trsdos":
+                BootTrsdos(build, model3, bytes, label);
+                return;
             case Trs80Model3DebugTarget { BootDeck: { } deck }:
                 BootLevel2(build, deck, model3: true, bytes, label);
                 return;
@@ -326,6 +329,46 @@ internal sealed partial class DebugSession
         }
 
         return count;
+    }
+
+    // Boots a Model III or 4 from a trsdos target's DOS disk in drive 0, as a user would: the DOS's date and time
+    // answered, and at its prompt the program's name, which the DOS loads from the disk and starts at its entry. The
+    // DOS's boot and the program's load both read drive 0, so the whole boot is the disk's load, paced and reported as
+    // the others are.
+    private void BootTrsdos(TargetBuild build, Trs80Model3DebugTarget model3, byte[] bytes, string label)
+    {
+        ProjectTarget target = build.Target;
+        Machines.Chips.FloppyDrive drive = model3.BootDrive ?? throw new ProjectException(
+            $"{target.Project.File}: target {target.Name}: a trsdos target boots its disk in drive 0, but the machine has no disk controller.");
+
+        FloppyDisk disk = DmkFormat.Read(bytes);
+        MediaActions.KeepReplaced(drive, $"the build's {build.Media.ImageKind} took its place");
+        drive.Insert(disk, label, "DMK");
+        ForgetBoundaries();
+        long booted = (long)model3.CycleCount;
+        MediaSpeed mode = MediaSpeedSettings.Boot(tape: false);
+        long began = Stopwatch.GetTimestamp();
+
+        // The boot is paced in the machine's time, as T-states of its normal clock, which the Model 4 doubles under
+        // TRSDOS 6; the run on to the entry at the clock it then runs at.
+        ImageBootPace pace = mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Machines.Trs80.Trs80Model3Timing.ClockHertz) : default;
+        double took;
+        try
+        {
+            took = model3.TypeAtDosPrompt(TrsdosEnvironment.ProgramName(target), target.Built?.BootSeconds ?? 0, cycles => pace.Wait(cycles, _transport));
+        }
+        catch (TimeoutException)
+        {
+            throw new ProjectException(
+                $"{target.Project.File}: target {target.Name}: booted from its {build.Media.ImageKind}, the DOS did not show its prompt within {target.Built?.BootSeconds} seconds; the disk did not boot, or the machine stopped at an error.");
+        }
+
+        // TypeAtDosPrompt runs in steps, so it may return a little past the boot's limit; the entry then has a cycle. The
+        // time left is in the machine's seconds, at the clock it now runs at, as the Model 4 runs fast under TRSDOS 6.
+        long left = (long)(((target.Built?.BootSeconds ?? 0) - took) * Target.ClockHertz);
+        ImageBootPace onward = mode == MediaSpeed.Normal ? new ImageBootPace(Stopwatch.GetTimestamp(), _speed, Target.ClockHertz) : default;
+        RunToEntry(build, Math.Max(1, left), onward);
+        RecordImageLoad(tape: false, mode, drive.Id, skipped: false, (ulong)booted, began);
     }
 
     // Boots a TRS-80 from a level2 target's SYSTEM tape in its cassette recorder, as a user would: the Model III's

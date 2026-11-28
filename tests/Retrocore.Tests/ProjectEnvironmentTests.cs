@@ -9,6 +9,7 @@ using Retrocore.Media;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -857,6 +858,80 @@ public sealed class ProjectEnvironmentTests
         Action builtIn = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("cpm"));
         builtIn.Should().Throw<ProjectException>().WithMessage(
             "*its program would be DIR.COM, which the CCP's own DIR command stands in for when its name is typed; give the project another 'name'.");
+    }
+
+    /// <summary>
+    ///  A <c>trsdos</c> target links at its map's load address, <c>$5200</c> under LDOS on the Model III, and writes its
+    ///  <c>/CMD</c> load module, which starts at its entry wherever that is; with the DOS's disk found by its hash, it
+    ///  writes that disk, as DMK, with the program and its files added, and without it, the module alone with a note
+    ///  naming the disk; the Model 4's links at <c>$3000</c> onto its own DOS's disk. A file on the disk keeps no load
+    ///  address, the program's name is not a DOS library command's, and only the Model III and 4 build yet.
+    /// </summary>
+    [TestMethod]
+    public void TrsdosWritesItsCommandAndDisk()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "space-adventure", "cpu": "z80", "sources": ["main.s"], "entry": "START",
+              "targets": { "dos": { "machine": "trs80-model3", "environment": "trsdos", "files": [{ "path": "data.bin", "name": "GAME/DAT" }] },
+                           "model4": { "machine": "trs80-model4", "environment": "trsdos" },
+                           "model1": { "machine": "trs80-model1-level2", "environment": "trsdos" },
+                           "address": { "machine": "trs80-model3", "environment": "trsdos", "files": [{ "path": "data.bin", "address": "$6000" }] },
+                           "badname": { "machine": "trs80-model3", "environment": "trsdos", "files": [{ "path": "data.bin", "name": "GAME-DATA/BIN" }] } } }
+            """);
+
+        Write("data.bin", "XYZ");
+        Write("main.s", "DATA:\n    .byte 1\nSTART:\n    RET\n");
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("dos"));
+        string output = Path.Join(_folder, "artifacts", "dos");
+        byte[] module = File.ReadAllBytes(Path.Join(output, "space-adventure.cmd"));
+        (List<(int Address, byte[] Bytes)> blocks, int entry) = LoadModule.Read(module);
+        blocks.Should().ContainSingle().Which.Should().BeEquivalentTo((0x5200, new byte[] { 1, 0xC9 }));
+        entry.Should().Be(0x5201, "the DOS starts a load module at its entry, past its first byte");
+        module[..10].Should().Equal([LoadModule.NameRecord, 8, .. "SPACEADV"u8]);
+        if (build.Media.Image is { } image)
+        {
+            // LDOS 5.1.3's disk was found.
+            FloppyDisk disk = DmkFormat.Read(File.ReadAllBytes(image));
+            LdosDisk.Read(disk, "SPACEADV", "CMD").Should().Equal(module);
+            LdosDisk.Read(disk, "GAME", "DAT").Should().Equal("XYZ"u8.ToArray());
+            LdosDisk.Files(disk).Should().Contain("SYS0/SYS", "the DOS's own files stay");
+        }
+        else
+        {
+            (build.Media.Note ?? "").Should().StartWith("no disk: LDOS 5.1.3's disk for the Model III (SMAL-LDOS), for a Model III trsdos target's disk,");
+        }
+
+        // A file's address and a name the SDK does not write are refused, with the DOS's disk found or not.
+        Action address = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("address"));
+        address.Should().Throw<ProjectException>().WithMessage("*DATA.BIN goes on the DOS's disk as a file, which keeps no load address, so it cannot give 'address'.");
+        Action badName = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("badname"));
+        badName.Should().Throw<ProjectException>().WithMessage(
+            "*'GAME-DATA/BIN' is not a name the SDK puts on a DOS disk, 1 to 8 capital letters and digits from a letter, then an extension of up to 3, also from a letter; give its file a 'name'.");
+
+        // The Model 4's program links at $3000, TRSDOS 6's user memory, onto its DOS's disk where one is found.
+        TargetBuild model4 = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("model4"));
+        LoadModule.Read(File.ReadAllBytes(Path.Join(_folder, "artifacts", "model4", "space-adventure.cmd"))).Entry.Should().Be(0x3001);
+        if (model4.Media.Image is { } model4Image)
+        {
+            FloppyDisk disk = DmkFormat.Read(File.ReadAllBytes(model4Image));
+            LdosDisk.Read(disk, "SPACEADV", "CMD").Should().Equal(File.ReadAllBytes(Path.Join(_folder, "artifacts", "model4", "space-adventure.cmd")));
+            LdosDisk.Files(disk).Should().Contain("SYS0/SYS", "the DOS's own files stay");
+        }
+        else
+        {
+            (model4.Media.Note ?? "").Should().StartWith("no disk: TRSDOS 6.0's disk for the Model 4, as a DMK image,").And.Contain("or instead, TRSDOS 6.0's disk for the Model 4, as an IMD image");
+        }
+
+        Action model1 = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("model1"));
+        model1.Should().Throw<ProjectException>().WithMessage("*the 'trsdos' environment builds only for the Model III and the Model 4 yet*");
+
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "dir", "cpu": "z80", "sources": ["main.s"], "targets": { "dos": { "machine": "trs80-model4", "environment": "trsdos" } } }
+            """);
+
+        Action library = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("dos"));
+        library.Should().Throw<ProjectException>().WithMessage(
+            "*its program would be DIR/CMD, which the DOS's own DIR command stands in for when its name is typed; give the project another 'name'.");
     }
 
     // A small ProDOS disk in ProDOS's order, as the build reads ProDOS 2.4.3's: its boot blocks, each filled with a

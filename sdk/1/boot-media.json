@@ -36,6 +36,56 @@
       "files": [
         { "name": "cpm22-rom149.img", "size": 204800, "sha1": "c37ed55160c3f01c90a5cb0f8e320ff6f99148fc" }
       ]
+    },
+    {
+      "id": "ldos513-model3",
+      "title": "LDOS 5.1.3's disk for the Model III (SMAL-LDOS)",
+      "for": "a Model III trsdos target's disk, which is that disk with the program added",
+      "source": "the Internet Archive's item os-m-3-smal-ldosv-513, a JV3 image, which the Model III's tests use as LDOS513.dsk in trs80-disks",
+      "folder": "trs80-disks",
+      "files": [
+        { "name": "LDOS513.dsk", "size": 188416, "sha1": "cb97f1cc8496d94e09cd1aec1b4f32fce5a2d572" }
+      ]
+    },
+    {
+      "id": "trsdos60-model4",
+      "title": "TRSDOS 6.0's disk for the Model 4, as a DMK image",
+      "for": "a Model 4 trsdos target's disk, which is that disk with the program added",
+      "source": "the Internet Archive's item model-4-trsdos-and-basic-interpreter-v-6.0-1983, which the Model 4's tests use as TRSDOS60.dmk in trs80-disks",
+      "folder": "trs80-disks",
+      "files": [
+        { "name": "TRSDOS60.dmk", "size": 256016, "sha1": "bc58539408f4e325bff2b7441f13048c5a9827bc" }
+      ]
+    },
+    {
+      "id": "trsdos60-model4-imd",
+      "title": "TRSDOS 6.0's disk for the Model 4, as an IMD image",
+      "for": "a Model 4 trsdos target's disk, when TRSDOS 6.0's DMK image is not found",
+      "source": "the same Internet Archive item's IMD copy, TRSDOS60.imd in trs80-disks",
+      "folder": "trs80-disks",
+      "files": [
+        { "name": "TRSDOS60.imd", "size": 185524, "sha1": "4c081979433a5204e02eaabe3a97f25e995e2a61" }
+      ]
+    },
+    {
+      "id": "trsdos62-model4",
+      "title": "TRSDOS 6.2's disk for the Model 4",
+      "for": "a Model 4 trsdos target's disk, when TRSDOS 6.0's is not found",
+      "source": "the Internet Archive's item cpm22_202207, its T80M4DOS.IMD, which the Model 4's tests use as TRSDOS62.imd in trs80-disks",
+      "folder": "trs80-disks",
+      "files": [
+        { "name": "TRSDOS62.imd", "size": 185828, "sha1": "1b1fc22d34266567f80355f9e71c467ef78ec6da" }
+      ]
+    },
+    {
+      "id": "lsdos63-model4",
+      "title": "LS-DOS 6.3.0 level J's disk for the Model 4",
+      "for": "a Model 4 trsdos target's disk, when neither TRSDOS 6.0's nor 6.2's is found; it has 3K free",
+      "source": "the Internet Archive's item cpm22_202207, its ldos63j.dsk, a JV3 image, which the Model 4's tests use as LSDOS63J.dsk in trs80-disks",
+      "folder": "trs80-disks",
+      "files": [
+        { "name": "LSDOS63J.dsk", "size": 193024, "sha1": "ed57e2a09ad0dce2b48391fc96885816a8fc71ae" }
+      ]
     }
   ]
 }

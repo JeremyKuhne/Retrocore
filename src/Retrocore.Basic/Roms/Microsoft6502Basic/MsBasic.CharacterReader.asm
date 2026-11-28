@@ -8,6 +8,7 @@
 ;; Emits the uppercase-letter test.
 .macro LetterTest
 
+    ; retrocore: ignore=keeps:A -- SBC #$5B then SEC and SBC #$A5 take $100 in all, leaving A as it was
     ;; Tests whether A holds an uppercase letter, $41 through $5A.
     ;;
     ;; The two subtractions take $5B and then $A5 from the character, $100 in all, so A comes back unchanged.

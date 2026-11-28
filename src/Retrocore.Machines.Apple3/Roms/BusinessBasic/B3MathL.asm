@@ -582,7 +582,7 @@ DivisionByZero:
 ;; make <FacMantissa4> 1, and clears <FacMantissa4> again, so the bytes stored are the same.
 ;; In: X = the address, low byte, Y = its high byte, A = the bank, 0 for BASIC's own
 ;; Out: X = the bank, Y = 0, FacExtension = 0
-;; Uses: Pointer1
+;; Uses: A, Pointer1
 ;; Entry:
 ;;   AtPointer = stores at the address and bank already in <Pointer1> and its X-byte, with the bank in A as well
 ;; See: <Float::Round>, <Float::RoundForVariable>
@@ -972,7 +972,7 @@ Equal:
 ;; <Fac> must be below 2^31 in size, an exponent below <Float::LONG_INTEGER_EXPONENT>: a larger one isn't checked, and
 ;; gives a wrong result. The exponent and sign are left as they were. The routine goes on in B3FinpM.asm.
 ;; Out: Y = 0
-;; Uses: ShiftFill
+;; Uses: A, X, ShiftFill
 ;; See: <Functions::Int>, <Float::ShiftRightFilled>
 ;; Also: QINT (BB13)
 .proc ToLongInteger

@@ -571,7 +571,7 @@ RWMOVE:
 ;; Compares SEKTRK with a track.
 ;; In: HL = the track's address
 ;; Out: zero = the same
-;; Uses: DE, HL
+;; Uses: A, DE, HL
 SEKTRKCMP:
     EX DE,HL
     LD HL,SEKTRK

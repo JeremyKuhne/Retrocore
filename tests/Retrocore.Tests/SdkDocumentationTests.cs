@@ -325,9 +325,15 @@ public class SdkDocumentationTests
             isDirective: name => DirectiveDocs.Describe(name) is not null,
             isInstruction: InstructionDocs.IsMnemonic);
 
+        // The static analyses, as the editor runs them after the documentation.
+        List<DocumentationDiagnostic> analyses = new AnalysisLint().Check(
+            analysis.Result,
+            analysis.Documentation,
+            analysis.OtherModules(others).Select(other => other.Documentation));
+
         string root = Path.GetFullPath(analysis.Root);
         string folder = Path.GetDirectoryName(root) ?? "";
-        return resolver.Lint()
+        return resolver.Lint(analyses, DocumentationRules.AnalysisRules)
             .Where(problem => Path.GetFullPath(problem.Path) == root || SourceIncludes.RootOf(Path.GetFullPath(problem.Path)) == root)
             .Select(problem => $"{label} {Path.GetRelativePath(folder, problem.Path)}:{problem.Line + 1}: {problem.Text}");
     }

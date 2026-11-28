@@ -689,6 +689,7 @@ ROW_STEP_6:
     sta ROW_B+1
     rts
 
+; retrocore: ignore=keeps:Y -- the ROR takes back bit 0 of ROW_A, which the ASL cleared, so the last BCC is taken
 ;; Moves <ROW_A> and <ROW_B> one screen row down.
 ;; Out: COLORDONE = bit 7 clear
 ;; Uses: A, X
@@ -1079,6 +1080,7 @@ PLOT_COLOR280_7:
     sty LASTCOL
     rts
 
+; retrocore: ignore=uses:Y -- both BNEs test the flags PHP saved, so a DEY is always undone by the INY
 ;; Mode 3: writes the dot's four color bits into its two bytes.
 ;; In: A = the color, Y = COLUMN, overflow = set to use the color operator table
 ;; Uses: A, X, PAGEA_BITS
@@ -1215,6 +1217,7 @@ READ_PIXEL_5:
     and #$0F
     rts
 
+; retrocore: ignore=uses:Y -- both BNEs test the flags PHP saved, so a DEY is always undone by the INY
 ;; Mode 3: reads the current dot's four color bits from its two bytes.
 ;; In: Y = COLUMN
 ;; Out: A = the color

@@ -124,7 +124,7 @@ SwapLoop:
 ;; x^(2 * degree + 1) down to x.
 ;; In: Fac = x, A = the table's low byte, Y = its high byte
 ;; Out: Fac = the polynomial's value
-;; Uses: FloatTemporary1, FloatTemporary2, PolynomialPointer, PolynomialDegree
+;; Uses: A, X, Y, FloatTemporary1, FloatTemporary2, PolynomialPointer, PolynomialDegree
 ;; See: <Float::EvaluatePolynomial>
 ;; Also: POLYX (BB13)
 .proc EvaluateOddPolynomial

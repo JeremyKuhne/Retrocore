@@ -111,6 +111,7 @@ SIREXIT1:
     plp
     rts
 
+; retrocore: ignore=keeps:interrupt -- SIREXIT's ORA sets only carry in the status PHP saved, which PLP restores
 ;; Releases system internal resources, all or none.
 ;;
 ;; Each resource must exist, be allocated, and have the ID byte its table entry gives; otherwise none is released.

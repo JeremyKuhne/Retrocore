@@ -39,20 +39,23 @@ public static class DocumentationExclusions
             bool ignorable = diagnostic.Severity != DocumentationSeverity.Error
                 && DocumentationRules.Find(diagnostic.Rule) is { Ignorable: true };
 
-            if (!ignorable
-                || byPath.Count == 0
-                || !byPath.TryGetValue(Path.GetFullPath(diagnostic.Path), out IReadOnlyList<DocumentationExclusion>? exclusions))
+            if (!ignorable || byPath.Count == 0)
             {
                 kept.Add(diagnostic);
                 continue;
             }
 
+            // An exclusion where the problem is, or where the promise it breaks is.
             bool covered = false;
-            foreach (DocumentationExclusion exclusion in exclusions)
+            foreach ((string path, int line) in Places(diagnostic))
             {
-                if (!exclusion.Covers(diagnostic)) { continue; }
-                used.Add(exclusion);
-                covered = true;
+                if (!byPath.TryGetValue(path, out IReadOnlyList<DocumentationExclusion>? exclusions)) { continue; }
+                foreach (DocumentationExclusion exclusion in exclusions)
+                {
+                    if (!exclusion.Covers(diagnostic, line)) { continue; }
+                    used.Add(exclusion);
+                    covered = true;
+                }
             }
 
             if (!covered) { kept.Add(diagnostic); }
@@ -74,5 +77,11 @@ public static class DocumentationExclusions
         }
 
         return kept;
+
+        static IEnumerable<(string Path, int Line)> Places(DocumentationDiagnostic diagnostic)
+        {
+            yield return (Path.GetFullPath(diagnostic.Path), diagnostic.Line);
+            if (diagnostic.Promise is { } promise) { yield return (Path.GetFullPath(promise.Path), promise.Line); }
+        }
     }
 }

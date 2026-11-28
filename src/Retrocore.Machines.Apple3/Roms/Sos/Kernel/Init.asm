@@ -245,6 +245,7 @@ BUFI010:
     clc
     rts
 
+; retrocore: ignore=keeps:X -- SYSDEATH pulls its return address and loops until reset; it never returns
 ;; Empties the memory manager's segment table and works out how much bank-switched memory there is.
 ;;
 ;; The segment table's entries are all linked into the free list. <VRT_LIM> becomes the number of pages of

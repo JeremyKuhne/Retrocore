@@ -33,9 +33,18 @@ public sealed record DocumentationExclusion(
     /// </summary>
     /// <param name="diagnostic">The diagnostic, already known to be in the same file.</param>
     /// <returns>Whether it covers it.</returns>
-    public bool Covers(DocumentationDiagnostic diagnostic) =>
+    public bool Covers(DocumentationDiagnostic diagnostic) => Covers(diagnostic, diagnostic.Line);
+
+    /// <summary>
+    ///  Gets whether the exclusion turns off a diagnostic by a line of its own file: the diagnostic's own, or the
+    ///  <see cref="DocumentationDiagnostic.Promise"/> it breaks.
+    /// </summary>
+    /// <param name="diagnostic">The diagnostic.</param>
+    /// <param name="line">The line, in the exclusion's file.</param>
+    /// <returns>Whether it covers it.</returns>
+    public bool Covers(DocumentationDiagnostic diagnostic, int line) =>
         diagnostic.Rule == Rule
             && (Name is null || string.Equals(diagnostic.Name, Name, StringComparison.Ordinal))
-            && diagnostic.Line >= FirstLine
-            && diagnostic.Line <= LastLine;
+            && line >= FirstLine
+            && line <= LastLine;
 }

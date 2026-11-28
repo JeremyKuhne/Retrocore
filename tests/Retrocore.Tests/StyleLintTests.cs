@@ -457,7 +457,8 @@ public sealed class StyleLintTests
         DocumentationRules.All.Select(rule => rule.Id).Should().Equal(
             "line-length", "ascii", "trailing-doc", "label-alone", "address-name", "column-zero", "indent",
             "comment-indent", "unlinked-name", "link", "ambiguous-link", "also", "sections", "historical-name",
-            "deprecated", "using-shadow", "undocumented-export", "placement", "exclusion");
+            "deprecated", "using-shadow", "undocumented-export", "placement", "exclusion", "keeps", "uses", "never-taken",
+            "unreachable");
 
         DocumentationRules.All.Where(rule => !rule.Ignorable).Select(rule => rule.Id).Should().Equal("placement", "exclusion");
 

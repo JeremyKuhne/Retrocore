@@ -28,6 +28,10 @@ internal sealed partial class LanguageWorkspace
     private readonly ConcurrentDictionary<string, string> _owners = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _pending = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, HashSet<string>> _published = new(StringComparer.OrdinalIgnoreCase);
+
+    // Each root's diagnostics from its last static analyses, by file, which its next publish carries until they run.
+    private readonly ConcurrentDictionary<string, (Dictionary<string, List<Diagnostic>> Found, Dictionary<string, int> Lines)> _analysisPublished =
+        new(StringComparer.OrdinalIgnoreCase);
     private readonly SdkIndex _sdk;
     private volatile (string Folder, HashSet<string> Words)[] _unlinkedWords = [];
 
@@ -99,6 +103,16 @@ internal sealed partial class LanguageWorkspace
     internal void Close(string path)
     {
         _open.TryRemove(path, out _);
+
+        // A root with no open document left keeps no analyses for the next edit, which a new open makes afresh, nor
+        // their last findings to carry, as the files may change on disk while closed.
+        string closed = RootOf(path);
+        if (!_open.Keys.Any(open => string.Equals(RootOf(open), closed, StringComparison.OrdinalIgnoreCase)))
+        {
+            _lints.TryRemove(closed, out _);
+            _analysisPublished.TryRemove(closed, out _);
+        }
+
         if (Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))
         {
             ConfigurationChanged(path);
@@ -154,6 +168,8 @@ internal sealed partial class LanguageWorkspace
         {
             _analyses.TryRemove(root, out _);
             _lastGood.TryRemove(root, out _);
+            _lints.TryRemove(root, out _);
+            _analysisPublished.TryRemove(root, out _);
             if (!_published.TryRemove(root, out HashSet<string>? published)) { continue; }
             lock (published)
             {
@@ -401,10 +417,106 @@ internal sealed partial class LanguageWorkspace
         }
 
         Release(root);
-        Publish(analysis);
+        // Until the analyses run again, what they found last stays, so their diagnostics do not flicker off with each
+        // edit while typing; an assembly they will not run on, as one with errors, drops them.
+        bool analyzing = _sdkIndexed && analysis.Result.Success;
+
+        // Built outside the lock, as the documentation lint takes a while; the analyses' last findings are taken, or
+        // dropped, and the result sent under it, as below, so an attempt a newer edit replaced neither sends nor
+        // changes what the newer one carries.
+        Dictionary<string, List<Diagnostic>> published = Diagnostics(analysis);
+        Dictionary<string, List<Diagnostic>>? last = null;
+        lock (_scheduling)
+        {
+            if (!Current(root, cancellation)) { return; }
+            if (!analyzing)
+            {
+                _analysisPublished.TryRemove(root, out _);
+            }
+            else if (_analysisPublished.TryGetValue(root, out var earlier))
+            {
+                last = Unmoved(analysis, earlier.Found, earlier.Lines);
+            }
+
+            Send(analysis, Joined(published, last));
+        }
+
+        // The static analyses come after, off the edit path: the next edit cancels them, and what they find joins
+        // what was published.
+        Dictionary<string, List<Diagnostic>> found;
+        try
+        {
+            found = AnalysisDiagnostics(analysis, cancellation);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // A fault in the analyses leaves the other diagnostics as published, without the analyses' last.
+            Console.Error.WriteLine($"The static analysis of {root} failed: {exception}");
+            lock (_scheduling)
+            {
+                if (!Current(root, cancellation)) { return; }
+                _analysisPublished.TryRemove(root, out _);
+                Send(analysis, published);
+            }
+
+            return;
+        }
+
+        Dictionary<string, List<Diagnostic>> all = Joined(published, found);
+
+        // Kept and sent only while this is still the root's latest attempt: Schedule replaces it under the same lock,
+        // so a newer edit either comes after this send, or this attempt sees it and stops, and stale findings
+        // neither overwrite the newer attempt's nor reach the client after its diagnostics.
+        lock (_scheduling)
+        {
+            if (!Current(root, cancellation)) { return; }
+            _analysisPublished[root] = (found, found.Keys.ToDictionary(path => path, path => analysis.LinesOf(path).Length, StringComparer.OrdinalIgnoreCase));
+            if (found.Count == 0 && last is not { Count: > 0 }) { return; }
+            Send(analysis, all);
+        }
     }
 
-    private void Publish(SourceAnalysis analysis)
+    // The analyses' last findings in the files whose lines an edit has not added or removed, so that none is carried
+    // to a line that has moved; the next analyses replace them all.
+    private static Dictionary<string, List<Diagnostic>> Unmoved(
+        SourceAnalysis analysis,
+        Dictionary<string, List<Diagnostic>> found,
+        Dictionary<string, int> lines)
+    {
+        Dictionary<string, List<Diagnostic>> unmoved = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach ((string path, List<Diagnostic> list) in found)
+        {
+            if (lines.TryGetValue(path, out int count) && analysis.LinesOf(path).Length == count)
+            {
+                unmoved[path] = list;
+            }
+        }
+
+        return unmoved;
+    }
+
+    // Whether an attempt is still a root's latest, and not canceled; called under _scheduling.
+    private bool Current(string root, CancellationToken cancellation) =>
+        !cancellation.IsCancellationRequested
+            && _inFlight.TryGetValue(root, out CancellationTokenSource? latest)
+            && latest.Token == cancellation;
+
+    // Diagnostics by file with others added, in new lists, as the client may still hold those already published.
+    private static Dictionary<string, List<Diagnostic>> Joined(
+        Dictionary<string, List<Diagnostic>> diagnostics,
+        Dictionary<string, List<Diagnostic>>? more)
+    {
+        Dictionary<string, List<Diagnostic>> all = new(diagnostics, StringComparer.OrdinalIgnoreCase);
+        foreach ((string path, List<Diagnostic> list) in more ?? [])
+        {
+            all[path] = [.. all.TryGetValue(path, out List<Diagnostic>? existing) ? existing : [], .. list];
+        }
+
+        return all;
+    }
+
+    // An analysis's diagnostics but the static analyses', by file.
+    private Dictionary<string, List<Diagnostic>> Diagnostics(SourceAnalysis analysis)
     {
         Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string member in analysis.Members) { byFile[member] = []; }
@@ -439,6 +551,15 @@ internal sealed partial class LanguageWorkspace
         {
             list.AddRange(InactiveHints(analysis, path));
         }
+
+        return byFile;
+    }
+
+    // Publishes diagnostics by file: on the files the analysis owns, and none on those it reported on before but no
+    // longer includes.
+    private void Send(SourceAnalysis analysis, Dictionary<string, List<Diagnostic>> diagnostics)
+    {
+        Dictionary<string, List<Diagnostic>> byFile = new(diagnostics, StringComparer.OrdinalIgnoreCase);
 
         // A target reports only on the sources it owns, so a source two targets assemble shows its own target's.
         foreach (string path in byFile.Keys.Where(path => !analysis.Owns(path)).ToList()) { byFile.Remove(path); }

@@ -91,7 +91,7 @@ NUMHI:
 ;; In: ACC = the line number
 ;; Out: P2 = the line found, or <HIMEM> if there is none, carry = clear if its number is ACC, set if not, P3 = the
 ;;   line after P2 when the number is ACC, otherwise P2
-;; Uses: A, Y
+;; Uses: A, X (one more: FINDP3POP's INX), Y
 ;; Entry: FINDP3POP = searches from P3 and takes an entry off the noun stack (INX), FINDFROMP3 = searches from P3
 FINDLINE:
     lda PP                          ; $E56D

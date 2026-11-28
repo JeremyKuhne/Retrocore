@@ -418,6 +418,7 @@ NotFound:
     rts
 .endproc
 
+; retrocore: ignore=keeps:Y -- FileBuffersAddress+1 is never 0, so the BNE never falls into Next, which uses Y
 ;; Points <WorkPointer> at the first file buffer, the one <FileBuffersAddress> gives.
 ;;
 ;; At $A792 where DOS runs.

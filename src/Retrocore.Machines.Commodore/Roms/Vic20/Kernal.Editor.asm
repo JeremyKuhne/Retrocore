@@ -205,6 +205,7 @@ REPEAT_JIFFIES = 4
     rts
 .endproc
 
+; retrocore: ignore=keeps:carry -- moving, carry comes clear, and PlaceCursor's sums stay below 256 for a valid column
 ;; The kernal call PLOT: reads the cursor's place, or moves the cursor.
 ;;
 ;; With carry clear the cursor moves to row X, column Y, which are not checked, and returns them as <Plot::Read>
@@ -651,6 +652,7 @@ NotPi:
     rts
 .endproc
 
+; retrocore: ignore=keeps:A -- the LDA #QUOTE_CHARACTER runs only when CMP found A is that character, so it gives A back
 ;; A quote turns quote mode on or off.
 ;; In:    A = the character
 ;; Out:   QuoteMode = toggled, for a quote

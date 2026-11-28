@@ -226,6 +226,7 @@ SEND_DATA_BLOCKS_TRANSMIT:
     jsr AWAIT_RECEPTION                       ; wait for the acknowledgement
     bne SEND_DATA_BLOCKS_LOOP       ; (always)
 
+; retrocore: ignore=keeps:Y -- Y is reloaded from NFS_CALL_XY+1, where NFS_FSC's SAVE_COMMAND_REGISTERS stored it
 ;; FSCV 1, EOF#: says whether an open file's pointer is at its end.
 ;;
 ;; A handle whose bit in NFS_EOF_FLAGS is clear is not at its end, and the file server is not asked. Otherwise it sends
@@ -363,6 +364,7 @@ NFS_OSFILE_READ_INFO_DATE:
 NFS_OSFILE_INFO_RETURN:
     bpl NFS_CALL_RETURN_A
 
+; retrocore: ignore=keeps:X|Y -- SAVE_CALL_REGISTERS stores X and Y in NFS_CALL_XY, and NFS_CALL_RETURN loads them back
 ;; ARGSV: OSARGS, reading or writing an open file's pointer or extent, or the filing system's own details.
 ;;
 ;; With Y = 0, A = 0 returns 5, the Econet filing system's number; A = 1 writes NFS_COMMAND_TAIL, the address of the
@@ -462,10 +464,13 @@ NFS_RETURN_ZERO:
 ;; To close, it sends NFS_FS_CLOSE with the handle's mask, or 0 to close every file, which first closes the
 ;; *SPOOL and *EXEC files with OSBYTE &77; the handle's bit is then set in NFS_EOF_FLAGS. An error the server returns
 ;; is raised.
+;;
+;; X and Y are returned as they came, from NFS_CALL_XY, but not after closing every file when OSBYTE &77 closed a
+;; *SPOOL or *EXEC file on the network: that file's own call here stores its X and Y there instead.
 ;; In:    A = 0 to close, &40 to open for input, &80 for output, &C0 for update; X, Y = the name's address to open,
 ;;          Y = the handle to close, or 0 for all
 ;; Out:   A = the new handle, or 0; A = 0 after closing
-;; Keeps: X, Y
+;; Uses:  X, Y (kept, but for closing every file, as above)
 NFS_OSFIND:
     jsr SAVE_COMMAND_REGISTERS
     sec
@@ -589,6 +594,7 @@ ADJUST_GBPB_FIELD_STORE:
     bne ADJUST_GBPB_FIELD_LOOP
     rts
 
+; retrocore: ignore=keeps:X|Y -- SAVE_CALL_REGISTERS stores X and Y in NFS_CALL_XY, and NFS_CALL_RETURN loads them back
 ;; GBPBV: OSGBPB, reading or writing a group of bytes of an open file, or reading the user's environment.
 ;;
 ;; A = 1-4 transfer data. It sends NFS_FS_PUT_BYTES (A = 1 or 2) or NFS_FS_GET_BYTES (A = 3 or 4) through

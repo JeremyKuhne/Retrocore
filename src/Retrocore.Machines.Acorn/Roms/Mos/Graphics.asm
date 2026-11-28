@@ -317,6 +317,7 @@ PLOT_BYTE:
 CURSOR_WINDOW_CODE:
     ldx #<GRAPHICS_CURSOR_INTERNAL
 
+; retrocore: ignore=keeps:X -- the two DEX before the second AXIS_WINDOW_CODE and the two INX after it leave X as it was
 ;; Finds a point's window code, which says where it lies against the graphics window: zero inside, or the bits
 ;; <OUTSIDE_LEFT>, <OUTSIDE_RIGHT>, <OUTSIDE_BELOW> and <OUTSIDE_ABOVE>.
 ;; In: X = the point's offset

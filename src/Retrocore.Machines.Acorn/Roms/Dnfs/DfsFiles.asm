@@ -912,6 +912,7 @@ SELECT_DFS_RUN:
 SELECT_DFS_OSCLI:
     jmp OSCLI
 
+; retrocore: ignore=keeps:X -- X is reloaded from ROMSEL_COPY, this ROM's number, which the MOS passes in X
 ;; The DFS's service call handler, which the NFS's handler passes each call to.
 ;;
 ;; It ignores every call when bits 0 and 1 of the 8271's status register, which always read 0 on an 8271, are not

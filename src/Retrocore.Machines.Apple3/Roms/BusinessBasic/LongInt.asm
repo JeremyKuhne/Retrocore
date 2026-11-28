@@ -55,7 +55,7 @@ RELATION_GREATER = 1
 ;; In: TextPointer = the number's first character
 ;; Out: Fac = the number, ValueType = <VALUE_TYPE_LONG_INTEGER>, TextPointer = the first character after it
 ;; Errors: <ERROR_OVERFLOW> = the number is out of range
-;; Uses: Arg, KeptY, SavedY, LongOperand1Pointer, LongOperand2Pointer, LongResultPointer
+;; Uses: A, X, Y, Arg, KeptY, SavedY, LongOperand1Pointer, LongOperand2Pointer, LongResultPointer
 ;; See: <Float::ReadNumber>, <LongInteger::FormatFac>
 ;; Also: LINP (BB13)
 .proc ReadNumber
@@ -182,7 +182,7 @@ ComplementLoop:
 ;; 9223372036854775807.5 up wraps to -(2^63) with no error.
 ;; Out: Fac = <Fac> + 1
 ;; Errors: <ERROR_OVERFLOW> = see above
-;; Uses: X
+;; Uses: A, X
 ;; Keeps: Y
 ;; Entry:
 ;;   ToOverflowError = ends with an overflow error; <LongInteger::MultiplyFacByTen> branches here
@@ -367,7 +367,7 @@ ClearLoop:
 
 ;; Stores <Fac> as a long integer in memory.
 ;; In: A = the address's low byte, Y = its high byte, X = its bank
-;; Uses: Pointer1, Pointer1XByte, Y
+;; Uses: A, Y, Pointer1, Pointer1XByte
 ;; Keeps: X
 ;; See: <LongInteger::LoadFac>
 ;; Also: STFACT (BB13)
@@ -525,7 +525,7 @@ Done:
 ;;
 ;; Multiplies the magnitudes a byte by a byte into <Result1>, skipping zero bytes, then gives the product its sign.
 ;; Errors: <ERROR_OVERFLOW> = the product is out of range
-;; Uses: Arg, Result1, Pointer1, KeptY, InputMode, LongOperand1Pointer, LongOperand2Pointer,
+;; Uses: A, X, Y, Arg, Result1, Pointer1, KeptY, InputMode, LongOperand1Pointer, LongOperand2Pointer,
 ;;   LongResultPointer
 ;; See: <LongInteger::MultiplyBytes>, <LongInteger::ReturnProduct>
 ;; Also: LMULT (BB13)
@@ -967,7 +967,7 @@ Done:
 ;;   number,
 ;;   FacSign = bit 7 set for a negative number
 ;; Errors: <ERROR_OVERFLOW> = <Fac> is -(2^56), from <LongInteger::NegateFac>
-;; Uses: Arg, KeptY
+;; Uses: A, X, Y, Arg, KeptY
 ;; See: <LongInteger::FormatFac>, <PrintUsing::UnpackDecimal>
 ;; Also: LUNPACK (BB13)
 .proc FacToDigits
@@ -1138,7 +1138,7 @@ FillLoop:
 ;; Loads a long integer from memory into <Fac>.
 ;; In: A = the address's low byte, Y = its high byte, X = its bank
 ;; Out: Fac = the number
-;; Uses: Y, Pointer1, Pointer1XByte
+;; Uses: A, Y, Pointer1, Pointer1XByte
 ;; Keeps: X
 ;; See: <LongInteger::StoreFac>
 ;; Also: LDFACT (BB13), DMOVFM (BB13)
@@ -1192,7 +1192,7 @@ LoadLoop:
 ;; stored.
 ;; Out: Fac = the real, ValueType = 0
 ;; Errors: <ERROR_OVERFLOW> = <Fac> is -(2^56), from <LongInteger::NegateFac>
-;; Uses: KeptY
+;; Uses: A, X, Y, KeptY
 ;; Entry:
 ;;   Done = returns; <Functions::Conv> branches here for a real
 ;; See: <Functions::ConvLong>
@@ -1258,7 +1258,7 @@ Done:
 ;; In: Fac = the value, ValueType = its type
 ;; Out: Fac = the long integer, ValueType = <VALUE_TYPE_LONG_INTEGER> (for an empty string, a real 0)
 ;; Errors: <ERROR_OVERFLOW> = a real of 2^63 or more in size
-;; Uses: Arg, SavedY
+;; Uses: A, X, Y, Arg, SavedY
 ;; See: <LongInteger::ReadNumber>, <LongInteger::ToReal>
 ;; Also: CONV2LNG (BB13)
 .proc ConvLong

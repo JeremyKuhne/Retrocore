@@ -1210,6 +1210,7 @@ NFS_BYTE_TRANSFER_DONE:
 NFS_CHECK_ESCAPE_DONE:
     rts
 
+; retrocore: ignore=uses:Y -- NFS_ERROR's copy ends at the message's zero; its BNE never falls into the data after it
 ;; Raises "Escape" if an ESCAPE condition is pending while NFS_ESCAPE_ENABLE allows it, acknowledging it first.
 ;; Uses: A
 ;; Errors: "Escape" (&11)

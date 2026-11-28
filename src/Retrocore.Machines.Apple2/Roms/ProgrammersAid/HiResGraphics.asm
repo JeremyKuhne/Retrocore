@@ -393,6 +393,7 @@ Right:
     bcs NewByte
 .endproc
 
+; retrocore: ignore=keeps:X -- the ROR in DownRotate takes bit 0 of LineBase, always clear, so BCC never falls into Line
 ;; Takes one step of a shape for <DrawInverted>: inverts the dot first when the vector plots, counting it in
 ;; <Collisions> when it was dark; then moves the point one dot in the vector's direction.
 ;;
@@ -917,6 +918,7 @@ NextShapeByte:
     rts
 .endproc
 
+; retrocore: ignore=keeps:X -- ReadX stores X in KeptX, and the end loads it back
 ;; POSN (CALL -11527): moves to (`X0`, `Y0`) in the color `COLR` without plotting.
 ;; Out: Y = the byte index
 ;; Keeps: X
@@ -943,6 +945,7 @@ NextShapeByte:
     jmp Plot::AtPosition
 .endproc
 
+; retrocore: ignore=keeps:X -- ReadX stores X in KeptX, and the end loads it back
 ;; LINE (CALL -11500): draws a line in the color `COLR` from the last point to (`X0`, `Y0`).
 ;; Keeps: X
 ;; Also: BLIN1 (PA1)
@@ -988,6 +991,7 @@ ToPoint:
     ; Falls into BasicDraw.
 .endproc
 
+; retrocore: ignore=keeps:X -- ShapeParameters stores X in KeptX, and the end loads it back
 ;; DRAW1 (CALL -11462): draws shape number `SHAPE` at the last point, rotated by `ROT` and scaled by `SCALE`.
 ;; Keeps: X
 ;; Also: BDRAW (PA1)
@@ -1007,6 +1011,7 @@ ToPoint:
     ; Falls into BasicDrawInverted.
 .endproc
 
+; retrocore: ignore=keeps:X -- ShapeParameters stores X in KeptX, and the end loads it back
 ;; Draws shape number `SHAPE` at the last point as <DrawInverted> does.
 ;; Keeps: X
 ;; Also: BXDRAW (PA1)

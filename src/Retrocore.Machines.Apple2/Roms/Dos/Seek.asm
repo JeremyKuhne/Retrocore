@@ -15,6 +15,7 @@
 ;; The four stepper phases: half-track n lines the head up under phase n mod 4.
 PHASE_MASK = 3
 
+; retrocore: ignore=keeps:X -- X is stored in SlotTimes16 first, and SetPhase's LDX (Settle's in DOS 3.2) loads it back
 ;; Moves the head from half-track CurrentTrack to half-track A, one half-track at a time.
 ;;
 ;; Each half-track lines the head up under one of the stepper's four phases, half-track n under phase n mod 4. A

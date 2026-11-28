@@ -770,7 +770,7 @@ Done:
 
 ;; Adds A to <Modules::WalkPointer>.
 ;; In: A = the count of bytes
-;; Uses: Temporary
+;; Uses: A, Temporary
 ;; Keeps: X, Y
 ;; Also: ADDPROC (BB13)
 .proc AddToWalkPointer

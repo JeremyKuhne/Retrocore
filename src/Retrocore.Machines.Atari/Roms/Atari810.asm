@@ -425,8 +425,7 @@ DELAY_LOOP:
 ;; 0 if not, so a caller sets it once to $80 for in or to a value from $00 for out and calls repeatedly. HEAD_TRACK
 ;; follows the head.
 ;; In: X = the direction, Y = the steps left
-;; Out: X incremented, Y decremented, zero = set and negative = clear when Y reaches 0, negative = set when it reaches
-;;      $FF
+;; Out: X = X + 1, Y = Y - 1, zero = set and negative = clear when Y reaches 0, negative = set when it reaches $FF
 ;; Uses: A, STEP_PHASES
 STEP:
     lda #STEP_TIME
@@ -1422,7 +1421,7 @@ RELEASE_LINE:
 
 ;; Sends SEND_BYTE on the serial data line, which DRIVE_LINE has taken: a start bit, the 8 bits from bit 0, and a stop
 ;; bit, 26 cycles each, for 19,200 baud.
-;; Out: X incremented, negative = set if X is $80 or more
+;; Out: X = X + 1, negative = set if X is $80 or more
 ;; Uses: A, Y, SEND_BYTE
 SEND_SERIAL:
     lda RIOT_PORTB
@@ -1576,7 +1575,7 @@ PUT_SECTOR_PROTECTED:
 ;; Steps the head Y times in X's direction, waiting each step's time but the last's, then waits 10 ms for it to
 ;; settle.
 ;; In: X = the direction, as STEP takes it, Y = the steps, zero = set if there are none
-;; Out: Y = 0, X incremented once a step
+;; Out: Y = 0, X = X plus the steps
 ;; Uses: A
 ;; See: <STEP>
 SEEK:

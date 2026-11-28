@@ -552,6 +552,7 @@ CHECK_SYNTAX_REPLACE:
     clc
 CHECK_SYNTAX_REPLACE_DONE:
     rts
+; retrocore: ignore=keeps:A -- only LINE_TOO_LONG_ERROR's path changes A, and it raises an error, not returning
 ;; Writes a token to the token output buffer at LOMEM.
 ;; In: A = the token, TOKEN_INDEX = its place
 ;; Out: TOKEN_INDEX = the next place, Y = the token's place

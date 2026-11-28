@@ -375,6 +375,7 @@ Advance:
     bcs SetEntryHigh                        ; always
 .endproc
 
+; retrocore: ignore=keeps:A -- each pair of sbc takes 256 in all, so A leaves as it came
 ;; Tells whether a character is a letter, upper or lower case.
 ;; In: A = the character
 ;; Out: carry = set for a letter

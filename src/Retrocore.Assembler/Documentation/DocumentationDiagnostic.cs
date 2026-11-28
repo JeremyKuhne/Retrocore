@@ -35,6 +35,29 @@ public sealed record DocumentationDiagnostic(
     public int Length { get; init; }
 
     /// <summary>
+    ///  Gets the zero-based last line of a problem that spans lines from <see cref="Line"/>, as a run of code; null
+    ///  for one line.
+    /// </summary>
+    public int? LastLine { get; init; }
+
+    /// <summary>
+    ///  Gets whether the problem is code that does nothing, which an editor fades.
+    /// </summary>
+    public bool Unnecessary { get; init; }
+
+    /// <summary>
+    ///  Gets the other places the problem involves, such as the <c>;;</c> section a change contradicts.
+    /// </summary>
+    public IReadOnlyList<DocumentationRelated> Related { get; init; } = [];
+
+    /// <summary>
+    ///  Gets the <c>;;</c> line whose promise the problem breaks, as a routine's <c>Keeps:</c>, for a problem
+    ///  reported in code: an exclusion that covers that line covers the problem too, so it can sit with the
+    ///  promise. Null for none.
+    /// </summary>
+    public DocumentationRelated? Promise { get; init; }
+
+    /// <summary>
     ///  Gets the message as it is printed outside the editor, with the rule's ID in brackets at its end:
     ///  <c>Line is over 120 columns. [line-length]</c>.
     /// </summary>

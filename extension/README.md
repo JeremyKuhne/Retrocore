@@ -287,6 +287,15 @@ includes and macros:
 - **Documentation checks** as warnings: `;;` comments that document nothing,
   links and `Inherit:` targets that don't resolve, unknown registers or symbols in
   `In:`/`Out:`/`Keeps:`, and uses of definitions marked `Deprecated:`.
+- **Static analysis** of each routine's documented contract, once the other
+  diagnostics are shown: a warning where a path to a return changes a register or
+  flag that `Keeps:` lists (`keeps`), or one that `Uses:`, `Out:` and `Keeps:` don't
+  list (`uses`), at the instruction that changes it, with the `;;` section as related
+  information; and, faded as unnecessary, a conditional branch that is never taken
+  (`never-taken`) and code that only the way it never goes reaches (`unreachable`).
+  The next edit cancels a check still running, and routines whose code and callees
+  an edit leaves alone are not analyzed again. `; retrocore: ignore=keeps:X` above
+  the routine's `;;` block turns a `keeps` warning off wherever its instruction is.
 - **Outline** of a file's labels, constants and macros, and **workspace symbol
   search** (Ctrl+T) across open assemblies and the SDK's ROM sources shipped beside
   the host, so `COUT` finds the Monitor's.

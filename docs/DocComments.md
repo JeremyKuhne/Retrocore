@@ -482,10 +482,11 @@ broken link.
   `Y` (on the 6502), `A`, `B`, `C`, `D`, `E`, `H`, `L`, `IX` or `IY` (on the Z80), `A`, `B`, `X`, `Y` or `U`
   (on the 6809), or `A`, `B`, `C`, `D`, `E`, `H` or `L` (on the 8080 and 8085) that the routine's `Uses:`,
   `Out:` and `Keeps:` sections don't mention is reported.
-- **Static contract analysis** ([`AnalysisContracts`](../src/Retrocore.Assembler/Assembler/AnalysisContracts.cs),
-  exercised in `ContractAnalysisSdkTests`) also checks documented `Keeps:` and `Uses:` register contracts across an
-  assembled program's control-flow paths without running the machine, using the instruction effects in each CPU's ISA
-  description.
+- **Static contract analysis** ([`AnalysisContracts`](../src/Retrocore.Assembler/Assembler/AnalysisContracts.cs))
+  also checks documented `Keeps:` and `Uses:` register contracts across an assembled program's control-flow paths
+  without running the machine, using the instruction effects in each CPU's ISA description. The language server
+  runs it after the other checks, off the edit path, and reports what it finds under `keeps`, `uses`,
+  `never-taken` and `unreachable` below ([StaticAnalysis.md](backlog/StaticAnalysis.md#in-the-editor)).
 - **The lint** (language server) checks:
   - section names and entries against section 2.1, and registers and flags against the routine's CPU
     (section 2.2);
@@ -526,16 +527,30 @@ broken link.
   | `undocumented-export` | An exported symbol with no `;;` documentation. |
   | `placement` | A `;;` block that documents nothing it can (section 1.2): errors only. |
   | `exclusion` | A problem with an exclusion itself: an unknown ID, a misplaced one, or one that turns nothing off. |
+  | `keeps` | A register or flag `Keeps:` (or an entry's keeps clause) lists that a path to a return surely changes, at the instruction that changes it. |
+  | `uses` | A register a routine with `Uses:` surely changes that `Uses:`, `Out:` and `Keeps:` don't list, at the instruction that changes it. |
+  | `never-taken` | Information on a conditional branch, call or return whose flags are the same on every path to it, so it is never taken; faded as unnecessary. |
+  | `unreachable` | Information on code that only the way a condition never goes reaches; faded as unnecessary. |
 
   The IDs are a public contract: a rule may be split, with its old ID still covering both, but not renamed.
 
   An `ignore=` exclusion (AssemblyStyle.md, [Turning a rule off](AssemblyStyle.md#turning-a-rule-off)) turns a
   rule off for a file, a line of code or a `;;` block, and `unlinked-name`, `link`, `ambiguous-link`,
-  `address-name`, `label-alone`, `historical-name`, `deprecated` and `using-shadow` can be narrowed to names
-  (`ignore=link:Nowhere`); another rule with a name is an error. Errors can't be ignored, so naming `placement` or
-  `exclusion` is an error. An unknown ID is a warning, and an exclusion that turns nothing off is information. That is reported
-  only where the lint looked: `historical-name`, `deprecated` and `using-shadow` run in the editor alone, and a `;;` block of a
-  definition another build assembles is checked by that build.
+  `address-name`, `label-alone`, `historical-name`, `deprecated`, `using-shadow`, `keeps` and `uses` can be narrowed
+  to names (`ignore=link:Nowhere`, `ignore=keeps:X|Y`); another rule with a name is an error. Errors can't be
+  ignored, so naming `placement` or `exclusion` is an error. An unknown ID is a warning, and an exclusion that turns
+  nothing off is information. That is reported only where the lint looked: `historical-name`, `deprecated`,
+  `using-shadow` and the four analysis rules run in the editor alone (and in the CI check of the repository's
+  sources), the analysis rules only on an assembly without errors, and a `;;` block of a definition another build
+  assembles is checked by that build.
+
+  A `keeps` or `uses` warning is in code, but breaks a promise in a `;;` block: an exclusion that covers that
+  block's `Keeps:`, `Uses:` or `Entry:` line covers the warning too, so the reason can sit with the promise, on the
+  plain comment line above the block (`; retrocore: ignore=keeps:X -- INX in GetNumber and DEX in PushNoun`). The
+  warning's quick fixes write one there, where the block is in the warning's file, as well as on its own line where
+  that line has room. A section a routine inherits is promised by the routine's own `;;` block, which inherits it, so
+  the exclusion goes above that block, not above the routine it comes from. In a file several builds include, as a
+  shared BASIC source, an analysis rule's exclusion is reported unused only by the build the file belongs to.
 
   For terms that should remain plain throughout a workspace, set `retrocore.lint.unlinkedNameWords` to a list of
   case-sensitive names in VS Code's workspace or user settings. The editor combines the user, workspace and folder

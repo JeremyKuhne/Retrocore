@@ -106,6 +106,27 @@ public static class DocumentationRules
     public const string Exclusion = "exclusion";
 
     /// <summary>
+    ///  A register or flag a routine's <c>Keeps:</c> lists that a path to its return surely changes.
+    /// </summary>
+    public const string Keeps = "keeps";
+
+    /// <summary>
+    ///  A register a routine with a <c>Uses:</c> section surely changes that <c>Uses:</c>, <c>Out:</c> and
+    ///  <c>Keeps:</c> do not list.
+    /// </summary>
+    public const string Uses = "uses";
+
+    /// <summary>
+    ///  A conditional branch, call or return that the flags it tests always decide against.
+    /// </summary>
+    public const string NeverTaken = "never-taken";
+
+    /// <summary>
+    ///  Code that only the way a condition never goes reaches.
+    /// </summary>
+    public const string Unreachable = "unreachable";
+
+    /// <summary>
     ///  Gets every rule, in the order the documentation lists them.
     /// </summary>
     public static IReadOnlyList<DocumentationRule> All { get; } =
@@ -128,14 +149,30 @@ public static class DocumentationRules
         new(UsingShadow, "Code does not use a historical name that a `.using` makes mean another definition there; it writes the name it means. Narrow it to names: `using-shadow:IBCMD`.", TakesNames: true, Ignorable: true),
         new(UndocumentedExport, "An exported name has `;;` documentation.", TakesNames: false, Ignorable: true),
         new(Placement, "A `;;` comment documents a definition directly below it. Its errors can't be ignored.", TakesNames: false, Ignorable: false),
-        new(Exclusion, "An `ignore=` exclusion names known rules and turns something off. Its diagnostics can't be ignored.", TakesNames: false, Ignorable: false)
+        new(Exclusion, "An `ignore=` exclusion names known rules and turns something off. Its diagnostics can't be ignored.", TakesNames: false, Ignorable: false),
+        new(Keeps, "A routine keeps what its `Keeps:` lists on every path to its return. Narrow it to registers and flags: `keeps:X`.", TakesNames: true, Ignorable: true),
+        new(Uses, "A routine with a `Uses:` section changes only what `Uses:`, `Out:` and `Keeps:` list. Narrow it to registers: `uses:Y`.", TakesNames: true, Ignorable: true),
+        new(NeverTaken, "A conditional branch, call or return can go both ways: one whose flags are always the same there is never taken.", TakesNames: false, Ignorable: true),
+        new(Unreachable, "Code runs: code that only the way a condition never goes leads to is unreachable.", TakesNames: false, Ignorable: true)
     ];
 
     /// <summary>
     ///  Gets the rules only the editor runs, on code rather than documentation: a caller of
     ///  <c>DocumentationResolver.Lint</c> passes their problems in.
     /// </summary>
-    public static IReadOnlyCollection<string> EditorRules { get; } = [HistoricalName, Deprecated, UsingShadow];
+    public static IReadOnlyCollection<string> EditorRules { get; } =
+        [HistoricalName, Deprecated, UsingShadow, Keeps, Uses, NeverTaken, Unreachable];
+
+    /// <summary>
+    ///  Gets the editor's rules on how code uses names, which it checks with the documentation.
+    /// </summary>
+    public static IReadOnlyCollection<string> NameRules { get; } = [HistoricalName, Deprecated, UsingShadow];
+
+    /// <summary>
+    ///  Gets the editor's rules from the static analysis of the assembled code, which it checks after the others, off
+    ///  the edit path (<c>AnalysisLint</c>).
+    /// </summary>
+    public static IReadOnlyCollection<string> AnalysisRules { get; } = [Keeps, Uses, NeverTaken, Unreachable];
 
     /// <summary>
     ///  Gets the rules the resolver checks in each topic's <c>;;</c> blocks, and so only in the build that assembles

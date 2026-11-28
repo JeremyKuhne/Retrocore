@@ -189,6 +189,11 @@ internal sealed class AnalysisRoutineEngine
     internal Action<ushort, ushort, AnalysisRoutineState>? CallObserver { get; set; }
 
     /// <summary>
+    ///  Gets or sets what stops an analysis, checked every few thousand steps, as a long routine's may take a while.
+    /// </summary>
+    internal CancellationToken Cancellation { get; set; }
+
+    /// <summary>
     ///  Analyzes the routine that starts at an address.
     /// </summary>
     /// <param name="entry">The routine's start.</param>
@@ -221,6 +226,7 @@ internal sealed class AnalysisRoutineEngine
         string? incomplete = null;
         ushort incompleteAt = 0;
         bool changesCallerStack = false;
+        bool breaks = false;
         int steps = 0;
 
         // Each conditional instruction's outcomes over every visit: bit 0 not taken, bit 1 taken.
@@ -228,6 +234,7 @@ internal sealed class AnalysisRoutineEngine
 
         while (work.TryDequeue(out ushort pc))
         {
+            if ((steps & 0xFFF) == 0) { Cancellation.ThrowIfCancellationRequested(); }
             if (++steps > MaximumSteps)
             {
                 Stop("the routine is too long to follow", pc);
@@ -253,6 +260,7 @@ internal sealed class AnalysisRoutineEngine
 
         return Summarize(exit, incomplete, incompleteAt, changesCallerStack) with
         {
+            Breaks = breaks,
             Conditions = outcomes,
             Visited = new HashSet<ushort>(states.Keys)
         };
@@ -294,7 +302,9 @@ internal sealed class AnalysisRoutineEngine
                     Stop("it jumps indirectly", pc);
                     return;
                 case DisassemblyFlow.Break or DisassemblyFlow.Stop:
-                    // A break or stop ends the path without returning.
+                    // A break or stop ends the path without returning. A break may come back, as an Apple III SOS
+                    // call does, so it is noted.
+                    breaks |= flow == DisassemblyFlow.Break;
                     return;
             }
 

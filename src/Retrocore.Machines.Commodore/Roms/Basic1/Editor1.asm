@@ -315,6 +315,7 @@ LOOP5_7:
 LOOP5_8:
     rts
 
+; retrocore: ignore=keeps:A -- the LDA #'"' runs only when CMP found A is a quotation mark, so it gives A back
 ;; Toggles quote mode when the character is a quotation mark.
 ;;
 ;; In: A = the character

@@ -15,6 +15,7 @@
     <InternalsVisibleTo Include="Retrocore.Tests" />
     <!-- DOS's sources ship beside the tool, which assembles them for each disk, with the IIe equates they include. -->
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\Dos\*.asm" Link="Dos\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\DiskII\Switches.asm" Link="DiskII\Switches.asm" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\IIeEquates.asm" Link="System\IIeEquates.asm" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\Retrocore.Machines.Apple2\Roms\System\MonitorEntries.asm" Link="System\MonitorEntries.asm" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

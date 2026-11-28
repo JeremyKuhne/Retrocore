@@ -1,4 +1,4 @@
-# Trains equal-cycle math, graphics, and active-stereo workloads before replacing the shipping profile.
+# Trains equal-cycle math, graphics, active-stereo, and active Disk II workloads.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$OutputDirectory,
@@ -13,7 +13,7 @@ if (Test-Path -LiteralPath $OutputDirectory) { throw 'Use a new corpus directory
 $null = New-Item -ItemType Directory -Path $OutputDirectory
 $output = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $profiles = [Collections.Generic.List[string]]::new()
-foreach ($workload in @('math', 'Graphics', 'Mockingboard')) {
+foreach ($workload in @('math', 'Graphics', 'Mockingboard', 'ActiveDisk')) {
     $trainingProfile = Join-Path $output "$workload.mibc"
     $arguments = @{
         OutputDirectory = Join-Path $output $workload

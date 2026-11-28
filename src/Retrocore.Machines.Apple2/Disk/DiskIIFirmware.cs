@@ -9,8 +9,10 @@ namespace Retrocore.Machines.Apple2;
 /// </summary>
 public sealed class DiskIIFirmware
 {
+    private const ushort Unpaired = ushort.MaxValue;
     private readonly byte[] _boot;
     private readonly byte[] _sequencer = new byte[256];
+    private readonly ushort[] _readPairs = new ushort[16 * 256];
 
     /// <summary>
     ///  Copies boot firmware and normalizes the specified P6 wiring to state/Q7/Q6/latch/pulse indexing.
@@ -38,6 +40,24 @@ public sealed class DiskIIFirmware
                 ? FromBootSocket(sequencer, source)
                 : sequencer[source];
         }
+
+        for (int state = 0; state < 256; state += 16)
+        {
+            for (int latch = 0; latch < 256; latch++)
+            {
+                byte first = NextWithoutPulse(state, latch);
+                int intermediate = ReadLatch(first, latch);
+                if (intermediate < 0)
+                {
+                    _readPairs[(state << 4) | latch] = Unpaired;
+                    continue;
+                }
+
+                byte second = NextWithoutPulse(first, intermediate);
+                int final = ReadLatch(second, intermediate);
+                _readPairs[(state << 4) | latch] = final < 0 ? Unpaired : (ushort)((second << 8) | final);
+            }
+        }
     }
 
     /// <summary>
@@ -63,4 +83,29 @@ public sealed class DiskIIFirmware
     ///  Gets normalized sequencer truth-table data.
     /// </summary>
     internal ReadOnlySpan<byte> Sequencer => _sequencer;
+
+    /// <summary>
+    ///  Gets the packed state and latch after two clocks with Q6/Q7 clear and no pulse.
+    ///  Live write protection and input-latch commands must use the ordinary path.
+    /// </summary>
+    /// <param name="state">The current sequencer state.</param>
+    /// <param name="latch">The current data latch.</param>
+    /// <param name="pair">The new state in the upper byte and the new latch in the lower byte.</param>
+    /// <returns>Whether both clocks are independent of live inputs.</returns>
+    internal bool TryGetReadPair(byte state, byte latch, out ushort pair)
+    {
+        pair = _readPairs[((state & 240) << 4) | latch];
+        return pair != Unpaired;
+    }
+
+    private byte NextWithoutPulse(int state, int latch) => _sequencer[(state & 240) | ((latch >> 6) & 2) | 1];
+
+    private static int ReadLatch(byte next, int latch) => (next & 15) switch
+    {
+        8 or 12 => latch,
+        9 => (latch << 1) & 255,
+        13 => ((latch << 1) | 1) & 255,
+        10 or 11 or 14 or 15 => -1,
+        _ => 0
+    };
 }

@@ -212,16 +212,30 @@ public sealed class DiskIIController
     public void Tick()
     {
         if (_firmware is not { } firmware) { return; }
-        if (!_idleStable)
+        if (!_idleStable) { TickUnstable(firmware); }
+        if (_motorOff > 0 && --_motorOff == 0) { _motor = false; }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void TickUnstable(DiskIIFirmware firmware)
+    {
+        if (_motor
+            && !_q7
+            && !_q6
+            && _pulse == 0
+            && firmware.TryGetReadPair(_state, _latch, out ushort pair)
+            && _drives[_selected].TryAdvanceReadPairWithoutBitCell())
         {
-            bool stopped = !_motor && _pulse == 0;
-            byte state = _state;
-            byte latch = _latch;
-            bool independent = HalfStep(firmware) & HalfStep(firmware);
-            _idleStable = stopped && independent && _state == state && _latch == latch && _pulse == 0;
+            _state = (byte)(pair >> 8);
+            _latch = (byte)pair;
+            return;
         }
 
-        if (_motorOff > 0 && --_motorOff == 0) { _motor = false; }
+        bool stopped = !_motor && _pulse == 0;
+        byte state = _state;
+        byte latch = _latch;
+        bool independent = HalfStep(firmware) & HalfStep(firmware);
+        _idleStable = stopped && independent && _state == state && _latch == latch && _pulse == 0;
     }
 
     /// <summary>

@@ -232,7 +232,7 @@ the menu, enters BASIC, writes the file's program over BASIC's and runs it, on a
   from a RAM image adds the source at reset, so memory says until the warm start reaches the menu or BASIC; a launch
   that boots first, to place files or a program, adds it where the boot stopped, and with the PC outside BASIC's code
   it is not BASIC, since a `.CO` program the menu started leaves memory as BASIC's prompt does.
-- A `basic` launch presses RETURN only at the menu: from a RAM image that resumes in another program, such as TEXT on
+- A `basic` launch presses RETURN only while the menu shows its files: from a RAM image that resumes in another program, such as TEXT on
   a file BASIC's `EDIT` opened, it waits for BASIC's prompt and does not type into the program.
 
 ## Testing

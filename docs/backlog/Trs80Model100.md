@@ -457,7 +457,7 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   a set error handler, that another program is, one BASIC reached by `CALL` or the option ROM's. Writing a program is
   refused then, and that program's errors do not stop as BASIC's. It starts from memory's reading when the ROM's
   source is added, at reset for a launch from a RAM image, where the boot stopped for one that places files or a
-  program. A `basic` launch presses RETURN only at the menu. The label is `MNUNAM` now.
+  program. A `basic` launch presses RETURN only while the menu shows its files. The label is `MNUNAM` now.
 - **Writing a program** clears as the ROM's clear does: the variables, every letter's type back to double, and ON
   ERROR GOTO. A string the debugger writes goes where `GETSPA` puts one, with `FRETOP` a byte below the lowest.
 - **Tests.** `Model100BasicTests` pin the BCD numbers and the FOR entries the ROM stored, and with the ROM read the

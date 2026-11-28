@@ -455,12 +455,13 @@ public sealed partial class BasicEvaluator
         if (!BasicNumbers.TryParse(literal, out double number)) { throw Syntax($"'{text}' is not a number"); }
         if (!Model100) { return new(new(number), precise); }
 
-        // The Model 100's FIN makes a whole number in an integer's range an integer, and one of seven digits or more a
-        // double, as a D exponent or # does.
+        // The Model 100's FIN makes a whole number in an integer's range an integer, as % does (truncating), and one
+        // whose mantissa has seven digits or more a double, as a D exponent or # does.
         bool whole = literal.AsSpan().IndexOfAny('.', 'E') < 0;
         bool integer = suffix == '%' || (suffix == '\0' && !precise && whole && number <= short.MaxValue);
-        precise |= suffix == '\0' && !integer && literal.Count(char.IsAsciiDigit) >= 7;
-        return new(new(number), precise && !integer, integer);
+        int mantissa = literal.AsSpan().IndexOfAny('E', 'D') is >= 0 and int end ? end : literal.Length;
+        precise |= suffix == '\0' && !integer && literal[..mantissa].Count(char.IsAsciiDigit) >= 7;
+        return new(new(integer ? Math.Truncate(number) : number), precise && !integer, integer);
     }
 
     // A variable or array element, named as BASIC names it: letters and digits, then a suffix.

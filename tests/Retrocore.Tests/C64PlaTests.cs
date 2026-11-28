@@ -48,7 +48,14 @@ public class C64PlaTests
                     input |= (Bit(video, 1) << 9) | ((write ? 0 : 1) << 11) | (Bit(video, 2) << 14) | (Bit(video, 3) << 15);
                     input |= Bit(lines, 4) << 12 | Bit(lines, 3) << 13;
                     C64Bank expected = Decode(Evaluate(fuses, input));
+
+                    // A read with BA low is held, and the bus gives it the RAM under the I/O.
                     C64Bank actual = C64Pla.Processor(page << 12, lines, write);
+                    if (!write && Bit(video, 1) == 0 && actual == C64Bank.Io)
+                    {
+                        actual = C64Bank.Ram;
+                    }
+
                     if (expected != actual)
                     {
                         differences.Add($"lines {lines:B5} page ${page:X}000 {(write ? "write" : "read")} VA14/BA/VA13/VA12 {video:B4}: fuses {expected}, ours {actual}");
@@ -97,21 +104,17 @@ public class C64PlaTests
 
     private static int Bit(int value, int bit) => (value >> bit) & 1;
 
-    // A read or write with each level of VA14, BA, VA13 and VA12, except a read with BA low, which the processor holds:
-    // C64Pla gives what its read selects once BA is high. The PLA selects RAM for the I/O while BA is low
-    // (ReadsWithBaLowSelectNoIo), which the bus does for a held read (C64MachineTests.BusKeepsHeldReadsOffTheIo).
+    // A read or write with each level of VA14, BA, VA13 and VA12. A read with BA low, which the processor holds, gets
+    // RAM where the I/O would answer, as C64Bus gives it (C64MachineTests.BusKeepsHeldReadsOffTheIo).
     private static IEnumerable<(bool Write, int Video)> Combinations() =>
-        from write in (bool[])[false, true]
-        from video in Enumerable.Range(0, 16)
-        where write || (video & 2) != 0
-        select (write, video);
+        from write in (bool[])[false, true] from video in Enumerable.Range(0, 16) select (write, video);
 
     /// <summary>
     ///  A read the held processor makes while BA is low gets RAM where the I/O would answer, so it clears no flags; the
     ///  read it makes once BA is high gets the I/O.
     /// </summary>
     [TestMethod]
-    public void ReadsWithBaLowSelectNoIo()
+    public void ReadsWithBaLowSelectRam()
     {
         bool[] fuses = Fuses();
         // The standard configuration, a read of $D000 (A15, A14 and A12 high), VA14 high, no cartridge.

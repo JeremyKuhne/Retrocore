@@ -42,18 +42,84 @@ internal static partial class MediaActions
     // Where each disk read from an image came from, by the disk itself, so it goes when the disk does.
     private static readonly ConditionalWeakTable<IMedium, DiskSource> s_sources = [];
 
+    // The lock each disk read from an image loaded with, which the machine's state records a drive's choice against.
+    private static readonly ConditionalWeakTable<IMedium, StrongBox<bool>> s_defaultLocks = [];
+
+    // The disks whose lock is the session's, not their image's, as slot 7's.
+    private static readonly ConditionalWeakTable<IMedium, object> s_sessionLocks = [];
+
     // Held while an image is checked, so checks run one at a time.
     private static readonly Lock s_rechecking = new();
 
     /// <summary>
-    ///  Records where a disk read from an image came from, as it goes in a drive.
+    ///  Records where a disk read from an image came from, as it goes in a drive, and gives it its default lock.
     /// </summary>
-    /// <param name="medium">The disk.</param>
+    /// <param name="medium">The disk, with the lock its image stores, or unlocked when it stores none.</param>
     /// <param name="path">The image's full path.</param>
     /// <param name="codec">The codec that writes the image back, or null for one that can only be read.</param>
     /// <param name="bytes">The image's bytes, as read.</param>
-    internal static void Register(IMedium medium, string path, IImageCodec? codec, ReadOnlySpan<byte> bytes) =>
-        Keep(medium, new DiskSource(Guid.NewGuid(), path, codec, FileRevision.Of(path, bytes)));
+    /// <remarks>
+    ///  <para>
+    ///   The default lock depends on the source: a disk from a read-only image (<see cref="IsReadOnlyImage"/>) loads
+    ///   locked, and any other with the lock its image stores. A tape keeps its own, as its deck plays or records it.
+    ///   The machine's saved state keeps a drive's choice, which wins over the default.
+    ///  </para>
+    /// </remarks>
+    internal static void Register(IMedium medium, string path, IImageCodec? codec, ReadOnlySpan<byte> bytes)
+    {
+        if (!IsTape(medium.GetType().Name) && IsReadOnlyImage(path)) { medium.IsWriteProtected = true; }
+        Keep(medium, new DiskSource(Guid.NewGuid(), path, codec, FileRevision.Of(path, bytes)), loaded: medium.IsWriteProtected);
+    }
+
+    /// <summary>
+    ///  Makes a disk's lock the session's rather than its image's, though its image could keep one, so changing it is
+    ///  never a change to save: slot 7's device, which loads locked whatever its image says.
+    /// </summary>
+    /// <param name="medium">The disk.</param>
+    internal static void KeepLockOutOfImage(IMedium medium)
+    {
+        s_sessionLocks.AddOrUpdate(medium, medium);
+        if (medium is IImageLock image) { image.LockInImage = false; }
+    }
+
+    /// <summary>
+    ///  Gets the lock a disk loads with from its image: the one it loaded with, or since a save or a recovery gave it
+    ///  its image, the one it would load with from there, by the lock the disk has (except for a disk whose lock is
+    ///  the session's, which loads as it did); or null for one no image gave.
+    /// </summary>
+    /// <param name="medium">The disk.</param>
+    /// <returns>Whether it loads locked, or null.</returns>
+    internal static bool? DefaultLock(IMedium medium) => s_defaultLocks.TryGetValue(medium, out StrongBox<bool>? locked) ? locked.Value : null;
+
+    /// <summary>
+    ///  Gets whether an image is one the host does not write in place: a file marked read-only, or one under
+    ///  <c>RETROCORE_CACHE</c> (<see cref="Project.BootMedia.CacheDirectory"/>), which the SDK's boot media come from.
+    /// </summary>
+    /// <param name="path">The image's full path.</param>
+    /// <returns>True when it is.</returns>
+    internal static bool IsReadOnlyImage(string path) => ImageCheck.IsReadOnly(path) || IsCached(path);
+
+    /// <summary>
+    ///  Gets whether an image is under <c>RETROCORE_CACHE</c>, which saves only as another file.
+    /// </summary>
+    /// <param name="path">The image's full path.</param>
+    /// <returns>True when it is.</returns>
+    internal static bool IsCached(string path)
+    {
+        try
+        {
+            string within = Path.GetRelativePath(Path.GetFullPath(Project.BootMedia.CacheDirectory), Path.GetFullPath(path));
+            // Outside, the relative path is the cache itself, climbs out of it, or is another drive's whole path.
+            if (within is "." or "..") { return false; }
+            if (within.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)) { return false; }
+            return !Path.IsPathFullyQualified(within);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            // A RETROCORE_CACHE that names no folder holds no image.
+            return false;
+        }
+    }
 
     /// <summary>
     ///  Occurs when an image a disk came from changes on disk, or is marked read-only or writable, as the device list
@@ -100,9 +166,27 @@ internal static partial class MediaActions
 
     // Keeps where a disk came from, and watches its image, which is checked once its watch settles, as the file may
     // have changed between being read and being watched; a check that cannot read it is tried again.
-    private static void Keep(IMedium medium, DiskSource source)
+    // The lock the disk loads with from there is the one it loaded with, or, when a save or a recovery gives it the
+    // image, the one it would: locked for a read-only image, else the lock the image keeps, else unlocked. A disk
+    // whose lock is the session's keeps the one it loaded with.
+    private static void Keep(IMedium medium, DiskSource source, bool? loaded = null)
     {
         s_sources.AddOrUpdate(medium, source);
+
+        // A disk whose lock is the session's loads as it did, whatever a save writes to its image.
+        bool session = s_sessionLocks.TryGetValue(medium, out _);
+        if (loaded is not null || !session)
+        {
+            bool defaultLock = loaded ?? (IsReadOnlyImage(source.Path) || (source.Codec?.KeepsLock == true && medium.IsWriteProtected));
+            s_defaultLocks.AddOrUpdate(medium, new StrongBox<bool>(defaultLock));
+        }
+
+        // A lock the image keeps is the medium's to save, so changing it is a change; one the image cannot keep is not.
+        if (medium is IImageLock image)
+        {
+            image.LockInImage = source.Codec?.KeepsLock == true && !session;
+        }
+
         ImageWatcher.Watch(source.Path, path => s_sources.Any(pair => SameFile(path, pair.Value.Path)), Recheck);
     }
 
@@ -320,6 +404,9 @@ internal static partial class MediaActions
         {
             return Answer(device, "saved", mine);
         }
+
+        // An image under the cache is the SDK's, which a save writes over only as another file.
+        if (mine is not null && IsCached(path)) { return ReadOnly(device, "cache"); }
 
         // 1. The snapshot, under the machine's lock, which the caller holds; 2. its encoding.
         EncodedImage encoded = codec.Encode(disk.Snapshot());

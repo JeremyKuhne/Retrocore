@@ -375,7 +375,7 @@ const outputs = [
     ["model100.tmLanguage.json", grammar("model100", "Model 100 BASIC", model100)],
     ["mbasic.tmLanguage.json", grammar("mbasic", "MBASIC", mbasic, { names: "[A-Za-z][A-Za-z0-9.]*[$%!#]?", business: true })],
     ["bbcbasic.tmLanguage.json", grammar("bbcbasic", "BBC BASIC", bbcBasic.words, { names: "@%|[A-Za-z_`][A-Za-z0-9_`]*[$%]?", starCommands: true, ignoreCase: false, wholeLineData: true, conditional: bbcBasic.conditional, nameFollows: bbcBasic.nameFollows, abbreviated: bbcBasic.abbreviations, hex: "&[0-9A-F]+", mnemonics: bbcMnemonics() })],
-    ["petbasic.tmLanguage.json", grammar("petbasic", "Commodore BASIC (PET)", petBasic)],
+    ["cbmbasic.tmLanguage.json", grammar("cbmbasic", "Commodore BASIC", petBasic)],
     ["atari.tmLanguage.json", atariGrammar(atari)],
     ["basic.tmLanguage.json", grammar("basic", "Retrocore BASIC", union)]
 ];

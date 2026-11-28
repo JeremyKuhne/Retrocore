@@ -33,7 +33,7 @@ Inserting media belongs to the concrete devices, since the image formats are the
 | Model I, III, 4, II, CoCo, Altair, BBC Micro, Kaypro II | Floppy drives | `disk0`-`disk3` (`disk0`-`disk1` on BBC Micro and Kaypro II) | Present when the machine's disk controller is fitted. Supports write-protect toggling and saving changed disks to their image or as supported formats (`.jv3`/`.dmk`/`.imd`/`.dsk`/`.jv1` on the Model I, III, 4, and 4P; `.imd`/`.dmk`/`.jv3` on the Model II family; `.dsk`/`.jvc`/`.dmk` on CoCo; `.dsk` on Altair; `.ssd`/`.dsd` on BBC Micro; `.img`/`.imd`/`.dmk` on Kaypro II, with an inserted `.dsk` also saving in place). On the Model I, drive 3 is single-sided since its select line is the other drives' side select. |
 | PET | Dual drives (4040, 2040) | `disk8-0`, `disk8-1` ... `disk15-1` | Two mechanisms per IEEE-488 unit (devices 8-15). Takes `.d64`, `.d67`, and `.g64` images; changed disks save back to their image or as `.g64` / `.d64` (4040) / `.d67` (2040). |
 | Atari | Disk drives (810 or SIO) | `d1`-`d4` | Up to four serial-bus drives, running the 810's firmware at the hardware level or answering SIO commands directly; reads and saves `.atr` and `.xfd` images. |
-| Apple II | Drive 1-2 | `disk1`, `disk2` (slot 6); `slotNdisk1`, `slotNdisk2` (other slots) | Present for each installed Disk II card: slot 6 from a floppy `diskImage`, `dos` or `diskController: "diskII"`, and any free slot via **Add Card**. Its ROMs are the SDK's 16- or 13-sector builds ([DiskII.md](DiskII.md)), or dumps given for slot 6 as `diskBootRom` and `diskSequencerRom`. Takes WOZ images, and DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`) or 13-sector (`.d13`) sector images converted to WOZ. A disk loads write-protected; taking the protection off lets the machine write it, in memory. The head reads while the motor turns and writes in the card's write mode; the track counts quarter tracks. |
+| Apple II | Drive 1-2 | `disk1`, `disk2` (slot 6); `slotNdisk1`, `slotNdisk2` (other slots) | Present for each installed Disk II card: slot 6 from a floppy `diskImage`, `dos` or `diskController: "diskII"`, and any free slot via **Add Card**. Its ROMs are the SDK's 16- or 13-sector builds ([DiskII.md](DiskII.md)), or dumps given for slot 6 as `diskBootRom` and `diskSequencerRom`. Takes WOZ images, and DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`) or 13-sector (`.d13`) sector images converted to WOZ. A disk loads with its lock as the [default lock](#the-default-lock) says (a WOZ keeps its own; a sector image keeps none and loads unlocked); the machine writes it in memory. The head reads while the motor turns and writes in the card's write mode; the track counts quarter tracks. |
 | Apple III | Built-in and external drives | `disk1`-`disk4` | Built-in `.D1` and three external Disk III 5¼-inch drives (`.D2`-`.D4`), taking WOZ, DOS-order, and ProDOS-order images with write protection and saving as on the Apple II. |
 | Apple II | 3.5 drive 1-2 | `disk35d1`, `disk35d2` | Present while the 3.5 disk controller is in a slot (`disk35`, or **Add Card**). SuperDrives: 400K and 800K Apple disks and 720K and 1440K MFM disks, from `.po`, `.2mg`, `.hdv`, `.img` and 3.5-inch `.dsk` images; write protection can be changed, and a changed disk saves to its image (a 2MG keeps its header, comment and creator data, and its locked flag is the lock) or as `.po`, `.2mg`, `.hdv` or `.img`. The head is where the last block was, its track, side and sector by the disk's layout; a block shows as reading or writing for a thirtieth of a second. A program's CONTROL eject takes the disk out. |
 | Apple II, Apple III | ProFile (slot N) | `slotNprofile` | Apple's ProFile hard disk on a ProFile card (`proFiles`, or **Add Card**). Takes ProDOS-order images (`.po`, `.hdv`, or a `.2mg` of them) of up to 65535 blocks, which the machine can write unless locked; inserting, ejecting, locking and saving (to its image, or as `.po`, `.hdv` or `.2mg`) are allowed. A ProFile has no write-protect tab, so a write to a locked image fails as a failed write does: an I/O error to ProDOS and SOS, which cannot be told why. A block it reads or writes shows as reading or writing for a thirtieth of a second. |
@@ -189,6 +189,20 @@ journal keeps it (below). A WAV save moves each change of level to its sample, w
 and says so in `notes`. The TRS-80's recorder holds the bits it hears until the motor stops, to find where bytes
 start; a save or a snapshot while it records takes the bytes those bits make so far, without stopping it.
 
+### The default lock
+
+A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only, or
+any image under `RETROCORE_CACHE` (by default `%USERPROFILE%\Retrocore`), where the SDK's boot media are kept as they
+came, which saves only as another file. Any other disk loads with the lock its image stores (a WOZ's write-protection
+flag, a 2MG's locked flag, a JV3's or DMK's), and unlocked when its format stores none. Slot 7's device, and a disk a
+launch builds, still load locked. The machine's saved state keeps a drive's choice, where it differs from that, and the
+choice wins; a disk put back from the recovery journal has the lock it had. For an image that keeps its lock, locking
+or unlocking the disk is a change to save, as a write is, except slot 7's, whose lock is the session's; a format that keeps none forgets it, though the machine's
+state keeps the drive's choice; restoring that choice is no change to the disk. A tape keeps its own lock, as its
+deck plays or records it.
+
+### Saving
+
 Disks the machine changes stay in memory, and `changed` shows that they differ from their images. An Apple drive's
 `save` writes its disk to its own image, in the format and sector order it was read in, or to `path`: a `.woz` keeps
 the disk's tracks as they are, lock included, and a `.dsk`, `.do` or `.po` reads them back as 35 to 40 tracks of
@@ -230,7 +244,7 @@ What a person decides on comes back as an answer beside the devices, not as an e
 | `changed` | An `eject`, an `insert` over a disk, or **Remove Card** would take out a disk with changes not saved (`device`, `label`, `medium`, `generation`) | Saves it (with that `generation`), or sends the action again with the disk's `{ device, generation }` added to `discards`; a card's next changed disk is asked about in turn |
 | `conflict` | The file at `path` is not the revision expected: it changed or went since the disk was read from it, or one is there that the person did not agree to replace (`baseline`, null for a save to another path, and `current`, null for no file: `length`, `written`, `sha256`) | Sends the save again with `overwrite.sha256` set to `current`'s and the `generation`, or saves as a new image |
 | `losses` | The image's `format` cannot hold all of the disk (`losses`) | Sends the save again with `acceptLosses: true` and the `generation`, and the disk stays changed, or saves as a new image |
-| `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
+| `readOnly` | The image cannot be written: `reason` is `file` (a read-only file), `cache` (an image under `RETROCORE_CACHE`), `access`, `noImage` (a disk a launch built) or `format` (an image that can only be read, as `.d13`) | Saves as a new image |
 
 Every answer gives the mount `generation` it is about (a number no other mount in the host has had, even in a drive
 whose card was put back in), and an answer holds only for that mount: a request whose `generation` is not the drive's
@@ -239,8 +253,8 @@ went in never saves or lets go of the new one. A client that does not send `supp
 eject, insert or card removal refused with a message, as the safe default, and a save that did not save (`losses`,
 `conflict` or `readOnly`) is an error with what to send instead; `discard: true` lets every changed disk the action
 takes out go. A drive's `media` also gives its `medium` id, mount `generation`, `version`, and `source`: `kind`
-`image` with its `path`, or `built`; whether it `saves`; `readOnly`, `format` for an image that can only be read or
-`file` for a file marked read-only, else null; and `stale`, true once the file changed or went since the disk matched
+`image` with its `path`, or `built`; whether it `saves`; `readOnly`, `format` for an image that can only be read,
+`cache` for one under `RETROCORE_CACHE` or `file` for a file marked read-only, else null; and `stale`, true once the file changed or went since the disk matched
 it, with its `baseline` revision and the `current` one (null for no file). The host watches each image a disk came
 from, and sends `retro/devices` when one changes, even while the machine is stopped.
 
@@ -361,8 +375,8 @@ machine write it"), **Save** for a changed disk, and eject. Its menu has **Save*
 seconds, and asks only when something is off: a format that cannot hold all of the disk lists what it would lose and
 offers **Save as WOZ...** (DMK, 2MG) or **Save Anyway**; an image changed on disk since the disk was read says when, and
 offers **Overwrite**, keeping the file's changes as a backup, or **Save As...** (the row's button says it will ask); a
-read-only file offers **Save As...** or **Make Writable and Save**; an image that can only be read, or a disk a launch
-built, offers **Save As...**, which is then the row's button. **Revert to Image** in the drive's menu, and in the
+read-only file offers **Save As...** or **Make Writable and Save**; an image in the cache, an image that can only be
+read, or a disk a launch built, offers **Save As...**, which is then the row's button. **Revert to Image** in the drive's menu, and in the
 prompt for an image changed on disk, reads the image again without asking, and a notification offers **Undo**,
 saying how many sectors or blocks were dropped; ejecting a changed disk, inserting over it or undoing over it asks
 **Save**, **Save As...** or **Discard**, saying what the machine changed, and a discard offers **Undo**. A changed

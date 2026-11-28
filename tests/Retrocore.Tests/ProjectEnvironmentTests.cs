@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug.Language;
 using Retrocore.Debug.Project;
 using Retrocore.Machines.Apple1;
 using Retrocore.Media;
@@ -428,7 +429,8 @@ public sealed class ProjectEnvironmentTests
     }
 
     /// <summary>
-    ///  A <c>sos</c> target writes its SOS.INTERP, loading at <c>$2000</c>, and a SOS boot disk named for the project
+    ///  A <c>sos</c> target writes its SOS.INTERP, placed at the top of the interpreter's bank to end at or below
+    ///  <c>$9FFF</c>, here at <c>$9F00</c>, and a SOS boot disk named for the project
     ///  with SOS.KERNEL, SOS.DRIVER, the interpreter and its files, each a BIN file whose aux type is its address. A
     ///  program whose entry is past its first byte starts with a <c>JMP</c>, or fails the build.
     /// </summary>
@@ -450,9 +452,9 @@ public sealed class ProjectEnvironmentTests
             Path.Join(output, "my-game.interp"), "SOS.INTERP", Path.Join(output, "my-game.dsk"), "SOS boot disk",
             "boot the disk in .D1, and SOS starts the program"));
 
-        byte[] program = [0x4C, 0x04, 0x20, 1, 0x60];
+        byte[] program = [0x4C, 0x04, 0x9F, 1, 0x60];
         SosInterpreterFile interpreter = SosInterpreterFile.Read(File.ReadAllBytes(Path.Join(output, "my-game.interp")));
-        (interpreter.LoadAddress, interpreter.Code.ToArray()).Should().BeEquivalentTo((0x2000, program));
+        (interpreter.LoadAddress, interpreter.Code.ToArray()).Should().BeEquivalentTo((0x9F00, program));
 
         SosVolume volume = SosVolume.Read(File.ReadAllBytes(Path.Join(output, "my-game.dsk")), proDosOrder: false);
         volume.Name.Should().Be("MYGAME");
@@ -465,7 +467,78 @@ public sealed class ProjectEnvironmentTests
         Project("DATA:\n    .byte 1\nSTART:\n    rts\n");
         Action late = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("sos"));
         late.Should().Throw<ProjectException>().WithMessage(
-            "*SOS starts an interpreter at its first byte, $2000, but the entry is $2001; start the program at its entry, or with jmp on to it.");
+            "*SOS starts an interpreter at its first byte, $9F00, but the entry is $9F01; start the program at its entry, or with jmp on to it.");
+    }
+
+    /// <summary>
+    ///  A <c>sos</c> program goes on the page boundary that ends it, its uninitialized data included, at or below
+    ///  <c>$9FFF</c>, the top of the interpreter's bank, so nothing it declares crosses <c>$A000</c>; its linker
+    ///  configuration is made for that address, and the editor's analysis assembles it there too. A target's
+    ///  <c>memoryMap</c> can end it elsewhere in free RAM with <c>high</c>, keep it at <c>$2000</c> with <c>high</c>
+    ///  false, or at the <c>load</c> it gives; a reserved area leaves it ending with the free RAM below. A program too
+    ///  large to go higher, or that grows where it is placed, stays at <c>$2000</c>.
+    /// </summary>
+    [TestMethod]
+    public void SosPlacesItsProgramHigh()
+    {
+        void Project(string memoryMap = "") => Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "high", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "sos": { "machine": "apple3", "environment": "sos", "image": false{{memoryMap}} } } }
+            """);
+
+        Project();
+        Write("main.s", ".section CODE\nStart:\n    jmp Start\n.section RODATA\nText:\n    .byte 1, 2\n.section BSS\nScratch:\n    .res $1FB\n");
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("sos"));
+        build.Result.Symbols["Start"].Should().Be(0x9E00, "5 bytes and $1FB of BSS, $200, end at $9FFF");
+        build.Result.Symbols["Text"].Should().Be(0x9E03);
+        build.Result.Symbols["Scratch"].Should().Be(0x9E05);
+        build.Map?.Load.Should().Be(0x9E00);
+        File.ReadAllText(Path.Join(_folder, "obj", "sos", "memory.cfg")).Should().Contain("RAM: start = $9E00,");
+        SosInterpreterFile.Read(File.ReadAllBytes(Path.Join(_folder, "artifacts", "sos", "high.interp")))
+            .Should().BeEquivalentTo(new SosInterpreterFile(0x9E00, [0x4C, 0x00, 0x9E, 1, 2], []));
+
+        SourceAnalysis analysis = SourceAnalysis.Assemble(ProjectSources.RootFor(RetrocoreProject.Load(_folder).Target("sos")), _ => null);
+        analysis.Result.Symbols["Start"].Should().Be(0x9E00, "the editor assembles the program where the build places it");
+
+        // One byte more of BSS takes the page below.
+        Write("main.s", ".section CODE\nStart:\n    jmp Start\n.section BSS\n    .res $1FE\n");
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("sos")).Result.Symbols["Start"].Should().Be(0x9D00);
+
+        Project(""", "memoryMap": { "high": "$B7FF" }""");
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("sos")).Result.Symbols["Start"].Should().Be(0xB500, "it may end below the kernel");
+        Project(""", "memoryMap": { "reserved": [{ "start": "$9000", "end": "$9FFF", "why": "a buffer" }] }""");
+        long split = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("sos")).Result.Symbols["Start"];
+        split.Should().Be(0x8D00, "the map's high ends with the free RAM the target's reserved area leaves");
+        Project(""", "memoryMap": { "high": false }""");
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("sos")).Result.Symbols["Start"].Should().Be(0x2000);
+        Project(""", "memoryMap": { "load": "$3000" }""");
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("sos")).Result.Symbols["Start"].Should().Be(0x3000);
+        Project(""", "memoryMap": { "load": "$3000", "high": "$9FFF" }""");
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("sos")).Result.Symbols["Start"].Should().Be(0x9D00, "with high, load is where it is sized");
+
+        // A link that fails where the program is placed leaves the configuration it used to read.
+        Project();
+        Write("main.s", ".section CODE\nStart:\n    jmp Start\n.assert Start < $9000, \"low\"\n");
+        Action failing = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("sos"));
+        failing.Should().Throw<ProjectException>().WithMessage("*low*");
+        File.ReadAllText(Path.Join(_folder, "obj", "sos", "memory.cfg")).Should().Contain("RAM: start = $9F00,");
+        Write("main.s", ".section CODE\nStart:\n    jmp Start\n.section BSS\n    .res $1FE\n");
+        Project(""", "memoryMap": { "high": 1 }""");
+        Action malformed = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("sos"));
+        malformed.Should().Throw<ProjectException>().WithMessage("*'memoryMap' 'high' must be an address such as \"$9FFF\", or false.");
+        Project(""", "memoryMap": { "high": "$1FFF" }""");
+        malformed.Should().Throw<ProjectException>().WithMessage(
+            "*target sos: its program is placed to end at $1FFF, which is not above its load address, $2000, in the same free RAM.");
+
+        Project();
+        Write("main.s", ".section CODE\nStart:\n    jmp Start\n    .res $7FFD\n");
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("sos")).Result.Symbols["Start"].Should().Be(0x2000, "it fills $2000-$9FFF");
+
+        // A program that grows where it is placed, past $9FFF, stays at $2000: $44 bytes there, $142 at $9F00.
+        Write("main.s", ".section CODE\nStart:\n    jmp Start\n    .res (>Start) * 2\n    rts\n");
+        ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("sos")).Result.Symbols["Start"].Should().Be(0x2000, "linked at $9F00 it would end at $A041");
+        SourceAnalysis.Assemble(ProjectSources.RootFor(RetrocoreProject.Load(_folder).Target("sos")), _ => null)
+            .Result.Symbols["Start"].Should().Be(0x2000, "the editor keeps it where the build does");
     }
 
     /// <summary>

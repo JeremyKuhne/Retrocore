@@ -28,25 +28,34 @@ public static class DiskIIImage
     public static IReadOnlyList<string> SaveFormats { get; } = ["WOZ", "DSK", "DO", "PO"];
 
     /// <summary>
-    ///  Reads an image into a disk, which comes in write-protected, as the Disk II's disks do.
+    ///  Reads an image into a disk: write-protected, unless writable says the lock is the image's own, which a WOZ
+    ///  keeps in its write-protection flag and a sector image does not keep at all.
     /// </summary>
     /// <param name="image">The image's bytes.</param>
     /// <param name="extension">Its extension, such as <c>dsk</c>, with or without the dot, in any case.</param>
+    /// <param name="writable">
+    ///  Whether the disk takes the image's lock (a WOZ's flag, and unlocked for a sector image) rather than coming in
+    ///  write-protected.
+    /// </param>
     /// <returns>The disk, and the codec that writes it back to the image as it was.</returns>
     /// <exception cref="InvalidDataException">The image is not a disk of its format.</exception>
-    public static LoadedDisk Load(ReadOnlySpan<byte> image, string extension)
+    public static LoadedDisk Load(ReadOnlySpan<byte> image, string extension, bool writable = false)
     {
         string format = Normalize(extension);
         switch (format)
         {
             case "WOZ":
-                WozDisk woz = WozDisk.Load(image);
+                WozDisk woz = WozDisk.Load(image, writable);
                 return new(woz, new WozCodec(woz.SourceVersion));
             case "D13":
-                return new(SectorDiskConverter.ConvertThirteenSector(image), Codec: null);
+                WozDisk thirteen = SectorDiskConverter.ConvertThirteenSector(image);
+                thirteen.IsWriteProtected = !writable;
+                return new(thirteen, Codec: null);
             default:
                 bool proDosOrder = format == "PO" || (format == "DSK" && IsProDosOrder(image));
-                return new(SectorDiskConverter.Convert(image, proDosOrder), new SectorImageCodec(format, proDosOrder));
+                WozDisk disk = SectorDiskConverter.Convert(image, proDosOrder);
+                disk.IsWriteProtected = !writable;
+                return new(disk, new SectorImageCodec(format, proDosOrder));
         }
     }
 

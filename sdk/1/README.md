@@ -120,7 +120,12 @@ The program does not fit: from $0300 its sections take 10658 bytes (CODE 4247, R
 
 **A target's `memoryMap`** changes its map: its `free` areas leave the reserved areas they overlap (a game that draws
 on hi-res page 1 frees it this way), its `reserved` areas leave free RAM, and its `load` and `zeroPage` replace the
-map's.
+map's. A map whose `high` gives an address places a program as high as it fits ending at or below it: the build links
+it at `load` to take its size, sections from `STARTUP` to `BSS`, then links it again on the page boundary that far
+below. A program too large for that, or that grows linked there, stays at `load`. A target's `memoryMap` gives its own
+`high`, turns it off with `high` false, or gives `load` without `high`, a fixed address; a map's `high` that the
+target's `reserved` areas leave outside the free RAM the program loads in ends with that RAM instead. A target with its
+own linker configuration places its program itself.
 
 The bare maps, from the ROM sources and the emulator (a test checks names from each `<machine.inc>` against them):
 
@@ -149,8 +154,12 @@ also reserves the DFS's workspace below PAGE, `$0E00-$18FF`, which a bare model 
 The `basic` maps, `pet-4k` to `-32k`, are the bare ones with the PRG's BASIC line reserved, `$0400-$040F` (the zero
 before BASIC's program, then `10 SYS` and the entry), and load at `$0410`, where the program follows the line.
 
-The `sos` map, `apple3`, loads at `$2000`, where SOS loads SOS.INTERP in the system bank, with free RAM to the kernel
-at `$B800`, all of the interpreter's own zero page (at `$1A00`), and SOS's low pages and kernel reserved.
+The `sos` map, `apple3`, has free RAM from `$2000`, the lowest an interpreter loads, to the kernel at `$B800`, and
+places a program at the top of the interpreter's bank, ending at or below `$9FFF` (`high`), which leaves the memory
+below it to SOS's drivers. Nothing the program declares then crosses `$A000`, which a buffer SOS reads or writes must
+not: SOS takes `$2000-$9FFF` as the bank, and the system RAM above does not follow it. That RAM, `$A000-$B7FF`, is
+the program's by address, `SYSTEM_RAM` in `environment.inc`. A program over 32K stays at `$2000` and runs on into that RAM.
+The map gives all of the interpreter's own zero page (at `$1A00`) and reserves SOS's low pages and kernel.
 
 The `level2` maps are `trs80-model1-level2-16k` to `-48k` and `trs80-model3-16k` to `-48k`, for the RAM from `$4000`.
 Each has no zero page and reserves the ROM, the keyboard's matrix at `$3800`, the video RAM at `$3C00`, and the ROM's
@@ -203,7 +212,7 @@ image beside them. `retrocore build` prints a line for each, and `obj/<target>/b
 | `wozmon` | `<name>.hex`, the Woz Monitor's hex: lines that store the bytes from `load`, then `<entry>R` | `<name>.wav`, an ACI tape of the bytes, which `C100R` and then `start.endR` read | loads the binary as if its hex had been typed, and starts at its entry as `R` would |
 | `dos33` | the binary, as the B file it is on the disk | `<name>.dsk`, a DOS 3.3 disk (DOS order) with DOS, `HELLO`, the program as a B file named for the project in capitals, and the target's `files` | boots the disk from slot 6, and `HELLO` starts the program: `BRUN` when its entry is its first byte, else `BLOAD` and `CALL` |
 | `basic` | `<name>.prg`, loading at `$0401`: the line `10 SYS<entry>`, zeros to `$0410`, then the program | `<name>.tap`, a TAP tape of the PRG, and `<name>.d64`, a 4040 disk (CBM DOS 2) with it as a program file, each under the project's name in capitals, its letters, digits, `-` and `.`, cut to 16 | puts the tape in cassette 1 with PLAY down, types `LOAD` at BASIC's prompt and `RUN` once the program is in; with `"image": { "boot": "disk" }`, boots the disk in unit 8 with `LOAD"<NAME>",8` instead, which needs the 4040's ROMs (below) |
-| `sos` | `<name>.interp`, the program as SOS.INTERP, loading at `$2000`: SOS starts it at its first byte, which is its entry or a `JMP` on to it | `<name>.dsk`, a SOS 1.3 boot disk from the SDK's sources (the boot loader, SOS.KERNEL, a SOS.DRIVER with the console's driver), the interpreter and the target's `files` as BIN files whose aux type is their `address` | boots the disk in `.D1`; SOS loads and starts the interpreter, and the launch maps its lines in the memory SOS runs it in: the switched bank SOS gives it below `$A000`, and the fixed system RAM above |
+| `sos` | `<name>.interp`, the program as SOS.INTERP, placed at the top of its bank, ending at or below `$9FFF`: SOS starts it at its first byte, which is its entry or a `JMP` on to it | `<name>.dsk`, a SOS 1.3 boot disk from the SDK's sources (the boot loader, SOS.KERNEL, a SOS.DRIVER with the console's driver), the interpreter and the target's `files` as BIN files whose aux type is their `address` | boots the disk in `.D1`; SOS loads and starts the interpreter, and the launch maps its lines in the memory SOS runs it in: the switched bank SOS gives it below `$A000`, and the fixed system RAM above |
 | `prodos` | the binary, as the system file `<NAME>.SYSTEM` it is on the disk (the project's name in capitals, its letters, digits and periods, cut to 8) | `<name>.po`, a ProDOS disk (ProDOS order) named for the project, with ProDOS 2.4.3's boot blocks and `PRODOS`, from its disk found by hash (below), then the program as a SYS file at `$2000`, and the target's `files` as BIN files whose aux type is their `address`; without ProDOS 2.4.3 the build writes the binary alone and says what it needs | boots the disk from slot 6; ProDOS runs the volume's first system file whose name ends `.SYSTEM`, the program, at its first byte, which is its entry or a `JMP` on to it, with the boot volume as its prefix |
 | `level2` | the binary | `<name>.cas`, a 500 baud SYSTEM tape (CAS) of the bytes from `load`, in blocks of 256, under the project's name in capitals, its letters and digits from a letter, cut to 6, and the entry address | puts the tape in the cassette recorder and boots with no disk, answering the Model III's `Cass?` with `L` and `MEMORY SIZE?` with Return, then types `SYSTEM`, the tape's name at the `*?` prompt, and `/` once the program has loaded, which starts it at its entry |
 | `colorbasic` | the binary | `<name>.cas`, a 1500 baud cassette of one machine-language file: a name block (the project's name in capitals, its letters and digits from a letter, cut to 8, type 2, the address EXEC starts and the load address), then the bytes from `load` in blocks of 255 | puts the tape in the cassette recorder and boots with no disk controller; at BASIC's `OK` it types `CLOADM"<NAME>"`, and once the program is in and `OK` is back, `EXEC`, which starts it at its entry |

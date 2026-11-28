@@ -645,6 +645,7 @@ internal sealed class MachinePane : ScrollViewer
                         "noImage" => $"The {medium} in {name} has no image of its own.",
                         "format" => $"The {medium} in {name} came from an image that can only be read.",
                         "file" => $"The image of the {medium} in {name} is read-only.",
+                        "cache" => $"The image of the {medium} in {name} is in Retrocore's cache, which keeps the SDK's boot media as they came.",
                         _ => $"The image of the {medium} in {name} cannot be written.",
                     };
 

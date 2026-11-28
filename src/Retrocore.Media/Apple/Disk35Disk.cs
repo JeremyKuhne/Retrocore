@@ -19,7 +19,7 @@ namespace Retrocore.Media;
 ///   header, comment and creator data, so a save rewraps them.
 ///  </para>
 /// </remarks>
-public sealed class Disk35Disk : IBlockDevice, IMedium
+public sealed class Disk35Disk : IBlockDevice, IImageLock
 {
     private const int BlockSize = 512;
 
@@ -61,8 +61,12 @@ public sealed class Disk35Disk : IBlockDevice, IMedium
             if (value == _writeProtected) { return; }
             _writeProtected = value;
             Version++;
+            if (LockInImage) { IsDirty = true; }
         }
     }
+
+    /// <inheritdoc/>
+    public bool LockInImage { get; set; }
 
     /// <summary>
     ///  Gets whether writes have changed the disk since it was loaded or last saved.

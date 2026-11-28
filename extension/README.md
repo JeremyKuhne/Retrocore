@@ -1262,10 +1262,13 @@ at the prompt). Any other starts at its load address, or `entryAddress`. A plain
 or a `source`, loads at `$0800` by default. On BASIC 2 and 4, a `BRK` enters the
 machine-language monitor; ticking the Breakpoints view's BRK filter stops there first.
 
-A `basic` launch runs a Commodore BASIC file: `.petbasic.bas`, or a `.bas` whose first
-line is `REM retrocore petbasic`. One dialect serves every PET: the machine's ROMs
-decide, BASIC 1 on a `pet2001`, BASIC 4 on a 4032 and BASIC 2 otherwise. The editor
-knows BASIC 4's words, `DLOAD`, `DIRECTORY` and the rest, which have hovers.
+A `basic` launch runs a Commodore BASIC file: `.cbmbasic.bas`, or a `.bas` whose first
+line is `REM retrocore cbmbasic` (`petbasic`, the dialect's old name, still works in
+both). One dialect serves every PET and the VIC-20: the machine's ROMs decide, BASIC 1
+on a `pet2001`, BASIC 4 on a 4032 and BASIC 2 otherwise. The editor knows BASIC 4's
+words, `DLOAD`, `DIRECTORY` and the rest, which have hovers. These files' language id
+is now `retrocore-cbmbasic`; a `files.associations` entry or `[retrocore-petbasic]`
+settings block that names the old id needs the new one.
 
 The panel shows the 40x25 screen. **Escape** is STOP, **Home** HOME, the arrows the
 cursor keys, **Backspace** DEL, **Insert** INST and **Tab** the business keyboard's
@@ -1328,9 +1331,9 @@ the prompt). Any other starts at its load address, or `entryAddress`. A plain bi
 a `source`, loads at `$1400` by default. A `BRK` goes to the kernal's warm start;
 ticking the Breakpoints view's BRK filter stops there first.
 
-A `basic` launch runs a Commodore BASIC file, `.petbasic.bas` or a `.bas` whose first
-line is `REM retrocore petbasic`, in the VIC-20's BASIC 2, wherever the expansion puts
-its program.
+A `basic` launch runs a Commodore BASIC file, `.cbmbasic.bas` or a `.bas` whose first
+line is `REM retrocore cbmbasic` (or the old `petbasic`), in the VIC-20's BASIC 2,
+wherever the expansion puts its program.
 
 The panel shows the VIC's picture in colour. **Escape** is RUN/STOP, **Home** HOME,
 the arrows the cursor keys, **Backspace** DEL and **Insert** INST; lowercase letters type
@@ -1582,13 +1585,14 @@ statement that called it; it shows **BASIC: ready** at the prompt.
 ### BASIC files
 
 `.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
-`.mbasic.bas`, `.model100.bas`, `.bbcbasic.bas` and `.atari.bas` files are AppleSoft, Integer BASIC, Apple-1 BASIC,
-Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, MBASIC (BASIC-80 5.21, the Kaypro II's CP/M BASIC), Model
-100 BASIC, BBC BASIC and Atari BASIC. Business BASIC and MBASIC take a reserved word only between separators, so their
-highlighting leaves `PRINTER` a name, and their names count in full, dots included (MBASIC's to 40 characters). A Color
-BASIC file may use every word of Disk Extended Color BASIC; a machine without those ROMs stores the words they add as
-letters. A plain `.bas` file takes its dialect from a first line such as `REM retrocore applesoft` or
-`' retrocore level2`, else the `retrocore.basic.dialect` setting, else the BASIC of the machine being debugged.
+`.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas` and `.atari.bas` files are AppleSoft, Integer BASIC,
+Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, MBASIC (BASIC-80 5.21, the Kaypro II's CP/M
+BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC and Atari BASIC. Business BASIC and MBASIC take a reserved word only
+between separators, so their highlighting leaves `PRINTER` a name, and their names count in full, dots included
+(MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC; a machine without those
+ROMs stores the words they add as letters. A plain `.bas` file takes its dialect from a first line such as
+`REM retrocore applesoft` or `' retrocore level2`, else the `retrocore.basic.dialect` setting, else the BASIC of the
+machine being debugged.
 
 A file may leave out line numbers and use labels: a line of its own, `name:` or
 `@name`, names the line after it, and `GOTO name`, `GOSUB @name`, `THEN name` and

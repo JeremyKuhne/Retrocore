@@ -31,6 +31,14 @@ public sealed class BlockImageCodec : IImageCodec
     /// </summary>
     public bool IsTwoImg { get; }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A 2MG keeps it in its locked flag; bare blocks keep none.
+    ///  </para>
+    /// </remarks>
+    public bool KeepsLock => IsTwoImg;
+
     /// <summary>
     ///  Gets the codec that writes a block image with an extension.
     /// </summary>

@@ -18,7 +18,7 @@ const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Commodore", "Roms");
 const folder = join(root, "artifacts", "vic20-basic-dap");
 mkdirSync(folder, { recursive: true });
-const file = join(folder, `loop-${process.pid}.petbasic.bas`);
+const file = join(folder, `loop-${process.pid}.cbmbasic.bas`);
 writeFileSync(file, [
     "10 A=1: B=2",
     "20 FOR I=1 TO 3: GOSUB 100: NEXT I",
@@ -76,7 +76,7 @@ async function session(video, ramExpansion) {
 
         // The program in memory reads as text, and writing text puts a new program in.
         const program = await request("retro/basic/program");
-        assert.equal(program.dialect, "petbasic");
+        assert.equal(program.dialect, "cbmbasic");
         assert.equal(program.text.split("\n")[0], "10 A=1: B=2");
         const written = await request("retro/basic/write", { text: "10 PRINT \"NEW\"\n20 GOTO 10\n" });
         assert.equal(written.success, true, JSON.stringify(written.diagnostics));

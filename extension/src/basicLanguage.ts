@@ -17,7 +17,9 @@ const dialects: Record<string, string> = {
     colorbasic: "retrocore-colorbasic",
     mbasic: "retrocore-mbasic",
     model100: "retrocore-model100",
-    petbasic: "retrocore-petbasic",
+    cbmbasic: "retrocore-cbmbasic",
+    // The dialect's name before the VIC-20 shared it, which a pragma or a setting may still give.
+    petbasic: "retrocore-cbmbasic",
     bbcbasic: "retrocore-bbcbasic",
     atari: "retrocore-atari"
 };
@@ -53,7 +55,7 @@ function sessionDialect(): string | undefined {
     if (session.configuration.machine === "trs80-model100") return "model100";
     // One dialect for the PETs and the VIC-20: the machine picks BASIC 1 (the 2001), BASIC 2 (the upgrade ROMs, the
     // default, and the VIC-20's) or BASIC 4.
-    if (session.configuration.machine === "pet" || session.configuration.machine === "vic20") return "petbasic";
+    if (session.configuration.machine === "pet" || session.configuration.machine === "vic20") return "cbmbasic";
     if (session.configuration.machine === "bbc") return "bbcbasic";
     if (session.configuration.machine === "atari800") return "atari";
     return undefined;

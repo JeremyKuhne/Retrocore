@@ -243,15 +243,15 @@ included. BASIC's source covers its end in the editor's chip, which the debugger
 
 **BASIC programs.** PET BASIC programs have the BASIC thread, the program document and `basic` launches, as AppleSoft
 and Color BASIC do; the [extension's README](../extension/README.md#basic-programs) describes them. The dialect is
-`petbasic` (files named `*.petbasic.bas`, or with `REM retrocore petbasic`), tokenized as each ROM's `Tokenize` (CRUNCH)
-does: BASIC 1 skips spaces inside reserved words and has no GO, BASIC 2 crunches `GO TO` as GO and TO, and BASIC 4 adds
-its fifteen disk commands after GO. A file's dialect is BASIC 4, which has every word; a running machine reads a program
-with its own version. Lowercase outside strings, DATA and REM is made capitals, the PET's unshifted letters. PETSCII
-that cannot be typed is written as escapes, such as `{$93}` for CLR. The BASIC thread follows `NextStatement` and
-`ExecuteStatement` (NEWSTT and GONE), as for AppleSoft: BASIC 1, 2 and 4 are the same Microsoft code, and every
-page-zero address comes from the running BASIC's assembly, as they keep page zero in different places. A GOSUB takes
-seven bytes of the stack, a FOR eighteen, and an error's message comes from BASIC's own error table. Comparisons give -1
-for true, and AND, OR and NOT work bit by bit, as on the PET.
+`cbmbasic` (files named `*.cbmbasic.bas`, or with `REM retrocore cbmbasic`; `petbasic`, its old name, still works),
+tokenized as each ROM's `Tokenize` (CRUNCH) does: BASIC 1 skips spaces inside reserved words and has no GO, BASIC 2
+crunches `GO TO` as GO and TO, and BASIC 4 adds its fifteen disk commands after GO. A file's dialect is BASIC 4, which
+has every word; a running machine reads a program with its own version. Lowercase outside strings, DATA and REM is made
+capitals, the PET's unshifted letters. PETSCII that cannot be typed is written as escapes, such as `{$93}` for CLR. The
+BASIC thread follows `NextStatement` and `ExecuteStatement` (NEWSTT and GONE), as for AppleSoft: BASIC 1, 2 and 4 are
+the same Microsoft code, and every page-zero address comes from the running BASIC's assembly, as they keep page zero in
+different places. A GOSUB takes seven bytes of the stack, a FOR eighteen, and an error's message comes from BASIC's own
+error table. Comparisons give -1 for true, and AND, OR and NOT work bit by bit, as on the PET.
 
 ## Testing
 

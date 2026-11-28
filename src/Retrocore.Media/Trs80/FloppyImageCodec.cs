@@ -34,6 +34,14 @@ public sealed class FloppyImageCodec : IImageCodec
     /// <inheritdoc/>
     public string Format { get; }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A JV3 keeps it in its last table byte and a DMK in its first byte; the other formats keep none.
+    ///  </para>
+    /// </remarks>
+    public bool KeepsLock => Format is "JV3" or "DMK";
+
     /// <summary>
     ///  Gets the header a JVC image was read with, which saving it back keeps; null for another format or a new image.
     /// </summary>

@@ -63,7 +63,7 @@ internal static class Apple2Loader
     internal static void Insert(Apple2FloppyDrive drive, string path)
     {
         byte[] bytes = File.ReadAllBytes(path);
-        LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path));
+        LoadedDisk loaded = DiskIIImage.Load(bytes, Path.GetExtension(path), writable: true);
         drive.Eject();
         MediaActions.Register(loaded.Disk, path, loaded.Codec, bytes);
         drive.Insert(loaded.Disk, path, loaded.Codec?.Format ?? "D13");
@@ -101,6 +101,10 @@ internal static class Apple2Loader
         BlockImageCodec? codec = BlockImageCodec.ForImage(bytes, Path.GetExtension(path));
         format = codec?.Format;
         MediaActions.Register(disk, path, codec, bytes);
+
+        // Its lock is the session's, not the image's: it loads locked whatever a 2MG says, so unlocking it is no
+        // change to save, before or after a save.
+        MediaActions.KeepLockOutOfImage(disk);
         return disk;
     }
 }

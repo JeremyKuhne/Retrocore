@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Devices;
+using Retrocore.Media;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
@@ -14,7 +16,10 @@ namespace Retrocore.Debug;
 /// <remarks>
 ///  <para>
 ///   The configuration is <c>{ "cards": { "4": "mockingboard", "5": "diskII16", ... }, "media": { "disk1":
-///   { "path": "...", "writeProtected": false }, "disk2": null } }</c>. A drive given as null is empty. Media the
+///   { "path": "...", "lock": false }, "disk2": null } }</c>. A drive given as null is empty. <c>lock</c> is the
+///   drive's choice, there only when it differs from the lock the disk loads with (<see cref="MediaActions.Register"/>);
+///   a configuration from before the default lock gives <c>writeProtected</c>, the lock the drive had, which is a
+///   choice except for a Disk II disk's lock, which every one loaded with. Media the
 ///   host cannot insert again, such as a disk a DOS launch built, is left out, so the launch's own stays; a tape being
 ///   recorded is its file, which goes back in to play. Slot 7's image, which comes from the launch, is kept too; the
 ///   launch takes it from there (<see cref="LaunchMedia"/>), and only its lock is restored here.
@@ -44,7 +49,10 @@ internal static class MachineConfiguration
             }
             else if (Reinsertable(state))
             {
-                media[device.Id] = new JsonObject { ["path"] = state.Label, ["writeProtected"] = state.WriteProtected };
+                JsonObject saved = new() { ["path"] = state.Label };
+                bool? loaded = device is IMediumSlot { Medium: { } medium } ? MediaActions.DefaultLock(medium) : null;
+                if (loaded != state.WriteProtected) { saved["lock"] = state.WriteProtected; }
+                media[device.Id] = saved;
             }
         }
 
@@ -152,7 +160,8 @@ internal static class MachineConfiguration
             target.DeviceAction(device, "insert", new JsonObject { ["path"] = path });
         }
 
-        bool writeProtected = saved?.Bool("writeProtected") ?? false;
+        // The drive's choice wins over the disk's default lock; with none, the disk keeps the lock it loaded with.
+        if (Lock(device, saved) is not { } writeProtected) { return; }
         if (device.Info.Operations.HasFlag(MediaOperations.WriteProtect) && device.Media?.WriteProtected != writeProtected)
         {
             // A saved machine is restored before it runs, so the lock is the one it starts with: slot 7's ROM says so.
@@ -162,8 +171,33 @@ internal static class MachineConfiguration
                 ["powerOn"] = true,
             };
 
-            target.DeviceAction(device, "writeProtect", lockArgs);
+            // The drive's choice is the machine's state, not a change to the disk, though its image keeps a lock.
+            IImageLock? image = (device as IMediumSlot)?.Medium as IImageLock;
+            bool inImage = image?.LockInImage == true;
+            image?.LockInImage = false;
+            try
+            {
+                target.DeviceAction(device, "writeProtect", lockArgs);
+            }
+            finally
+            {
+                image?.LockInImage = inImage;
+            }
         }
+    }
+
+    /// <summary>
+    ///  Gets a saved drive's choice of lock: its <c>lock</c>, or, from before the default lock, its
+    ///  <c>writeProtected</c>, which for a Disk II's locked disk is only the lock every disk loaded with then.
+    /// </summary>
+    /// <param name="device">The drive.</param>
+    /// <param name="saved">What the configuration saved for it.</param>
+    /// <returns>The lock chosen, or null for none, so the disk keeps the lock it loaded with.</returns>
+    internal static bool? Lock(IDevice device, JsonObject? saved)
+    {
+        if (saved?.Bool("lock") is { } chosen) { return chosen; }
+        bool? before = saved?.Bool("writeProtected");
+        return before == true && device is Apple2FloppyDrive ? null : before;
     }
 
     // An image the host inserted from a file that is still there. A tape's file is its image too, while it records: a

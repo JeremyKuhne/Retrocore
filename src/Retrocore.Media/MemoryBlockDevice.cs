@@ -14,7 +14,7 @@ namespace Retrocore.Media;
 ///   header, comment and creator data, so it saves back to any of the block formats.
 ///  </para>
 /// </remarks>
-public sealed class MemoryBlockDevice : IBlockDevice, IMedium
+public sealed class MemoryBlockDevice : IBlockDevice, IImageLock
 {
     private readonly byte[] _bytes;
     private readonly TwoImgContainer _container;
@@ -82,8 +82,12 @@ public sealed class MemoryBlockDevice : IBlockDevice, IMedium
             if (value == _writeProtected) { return; }
             _writeProtected = value;
             Version++;
+            if (LockInImage) { IsDirty = true; }
         }
     }
+
+    /// <inheritdoc/>
+    public bool LockInImage { get; set; }
 
     /// <inheritdoc/>
     public long Version { get; private set; }

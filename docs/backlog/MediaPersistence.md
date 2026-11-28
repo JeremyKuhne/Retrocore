@@ -160,9 +160,8 @@ Two things are kept apart:
 **The default lock depends on the source.** A read-only image loads locked, and so does any disk from a library set
 to load its disks locked, as one of master disks would be. Any other disk loads with the lock its image stores, and
 otherwise unlocked. Unlocking a read-only image is allowed: the machine writes its copy, which saves as a new file.
-The machine's state keeps each drive's choice, and it wins over the default. This replaces today's per-drive
-defaults, including the Disk II's loading every disk locked, once the recovery journal is in place
-([phase 4](#phases)).
+The machine's state keeps each drive's choice, and it wins over the default. This replaced the per-drive defaults,
+including the Disk II's loading every disk locked ([phase 4](#phases)).
 
 **Hard disks**, which have no tab:
 - A locked **ProFile** fails writes as the drive does when a write fails: the operation-failed bit in its status. That
@@ -1005,11 +1004,29 @@ After the reviews:
      and not written at the session's end), `Trs80Model100DebugTargetTests`, `drives.test.ts`, `Test-RecoveryDap.mjs`,
      where a Model I host killed while CSAVE records leaves its recording, which the off machine saves, and the Model
      I's, Apple-1's, Altair's and Model 100's DAP scripts, which save a recording before its eject.
+   - **The source-aware default lock (built).** The host gives each disk read from an image its lock as it records
+     where the disk came from (`MediaActions.Register`): a read-only image's disk loads locked, a file marked
+     read-only or one under `RETROCORE_CACHE`, and any other with the lock its image stores, unlocked when the format
+     stores none. A Disk II or Apple III floppy takes its WOZ's write-protection flag and a sector image loads
+     unlocked (`DiskIIImage.Load`'s `writable`), where every one loaded locked; the 3.5 drive's, the ProFile's and the
+     TRS-80's, Color Computer's and Kaypro's floppies already took their image's lock. An image under the cache saves
+     only as another file (`readOnly`, reason `cache`, worded in the Drives view and Retrocore Desktop). A codec says
+     whether its format keeps a lock (`IImageCodec.KeepsLock`: WOZ, 2MG, JV3, DMK), and a medium from such an image
+     (`IImageLock`) counts a change of lock as a change to save, so the lock joins `changed` as phase 1 left for here.
+     The machine's saved state keeps a drive's `lock` only where it differs from the lock the disk loads with (which a
+     save or a recovery that gives the disk another image updates), and wins, and restoring it is no change to the
+     disk; a state from before gives `writeProtected`, a choice except for a Disk II's locked disk, which every one
+     loaded as. Slot 7's lock stays the session's, as it loads locked whatever its image says. A tape keeps its own
+     lock. Tests: `DefaultLockTests` (a `.dsk` unlocked, a WOZ with its flag, a read-only file locked; the cache
+     read-only, refused in place and saved as another file; a WOZ's and a JV3's lock-only change saved to the image, a
+     2MG's a change and bare blocks' and a `.dsk`'s none; a restored choice no change, and saved only while it
+     differs; a state from before), `Test-IIeDap.mjs`'s WOZ with its flag set, and `drives.test.ts`'s cache wording.
    - **Left for the next parts.** The machine's own eject is not yet tested through a running machine, as no test
      program ejects a 3.5 disk. A kept disk whose launch image is gone cannot yet be shown or saved while off, as the
-     machine is not built without it. Then built disks (kept in the history once it is built, with a notice), slot
-     7's device (which cannot be mounted again in a running machine), Retrocore Desktop's journal, and the
-     source-aware default lock.
+     machine is not built without it. Then built disks (kept in the history once it is built, with a notice; until
+     then a built disk still loads locked), slot 7's device (which cannot be mounted again in a running machine, so it
+     still loads locked, as the journal cannot keep it), Retrocore Desktop's journal, a library's lock (with
+     [machine files](MachineFiles.md#libraries)), and the ATR's lock flag, which the Atari's disks do not read yet.
 5. **The history.** The chunk store with its lock and grace window, thinning to a target, the History rows, Compare,
    the clocks and gears. Done when the *History* tests pass and a disk restores to any version, running or off.
 6. **Machine files.** The `Unsaved\` mirror and machine ids, with [machine files](MachineFiles.md#phases)' fourth

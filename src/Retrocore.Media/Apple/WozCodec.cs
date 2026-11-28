@@ -16,6 +16,9 @@ public sealed class WozCodec(int sourceVersion = 2) : IImageCodec
     /// <inheritdoc/>
     public string Format => "WOZ";
 
+    /// <inheritdoc/>
+    public bool KeepsLock => true;
+
     /// <summary>
     ///  Gets the WOZ version of the image the disk came from.
     /// </summary>

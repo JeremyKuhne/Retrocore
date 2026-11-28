@@ -236,7 +236,8 @@ internal interface IDebugTarget : IDebugMemory
 
     /// <summary>
     ///  Gets whether BASIC's code is in memory now, so <see cref="BasicRom"/>'s addresses are BASIC's: always, but on a
-    ///  machine whose BASIC is a paged ROM, as the BBC Micro's is, only while it is paged in.
+    ///  machine whose BASIC is a paged ROM, as the BBC Micro's is, only while it is paged in, and on one whose ROM runs
+    ///  other programs, as the Model 100's does, only while BASIC is the program running.
     /// </summary>
     bool BasicPagedIn => true;
 
@@ -260,7 +261,8 @@ internal interface IDebugTarget : IDebugMemory
 
     /// <summary>
     ///  Gets what to do when BASIC is not in direct mode and the debugger cannot bring it there, for a target where
-    ///  that can mean more than a program running; null for the session's own message.
+    ///  that can mean more than a program running; null for the session's own message. A target that gives one is
+    ///  refused at once while <see cref="BasicPagedIn"/> is false.
     /// </summary>
     string? BasicAwayMessage => null;
 

@@ -98,7 +98,7 @@ L_5EBD:
     MOV H,A
     SHLD D_F652
     CALL L_1FF8
-    CALL L_3F6D
+    CALL STKINI
     LDA D_FACC
     STA D_F63D
     JMP L_6C5B

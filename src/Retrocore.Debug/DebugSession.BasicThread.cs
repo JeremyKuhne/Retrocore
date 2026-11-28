@@ -252,7 +252,9 @@ internal sealed partial class DebugSession
     private bool ErrorStops()
     {
         if (!BreaksOn(BasicErrorsFilter) && !BreaksOn(BasicHandledFilter)) { return false; }
-        if (ActiveBasic is null || BasicDirect) { return false; }
+        // Another program at BASIC's error entry, one the Model 100's menu, TEXT or TELCOM catches with its own error
+        // hook, or another ROM paged in, is not BASIC's error.
+        if (ActiveBasic is null || BasicDirect || !Target.BasicPagedIn) { return false; }
         (int code, string message, bool handled) = Target.BasicError();
         if (!BreaksOn(handled ? BasicHandledFilter : BasicErrorsFilter)) { return false; }
         string description = handled

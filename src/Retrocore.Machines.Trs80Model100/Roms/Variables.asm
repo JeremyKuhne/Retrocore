@@ -54,7 +54,7 @@ L_47CE:
     MOV E,A
     MVI D,$00
     PUSH H
-    LXI H,$FB79
+    LXI H,DEFTBL-'A'
     DAD D
     MOV D,M
     POP H

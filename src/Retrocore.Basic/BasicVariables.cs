@@ -24,6 +24,9 @@ public sealed partial class BasicVariables
     private const byte High = 0x80;
     private const int LevelTwoDefaultTypes = 0x4101;
     private const int LevelTwoStackTop = 0x40A0;
+    private const int Model100StackTop = 0xF678;
+    private const int Model100DefaultTypes = 0xFBBA;
+    private const int Model100ForSize = 25;
     private const int MbasicNameLength = 40;
     private const int MbasicWhileToken = 0xB4;
     private const int MbasicWhileSize = 7;
@@ -54,9 +57,15 @@ public sealed partial class BasicVariables
     // them, each with bit 7 set, and a FOR entry has a text pointer after its variable.
     private bool Mbasic => _dialect == BasicDialect.Mbasic;
 
-    // Whether numbers are Microsoft's later formats: integers low byte first, floats with the exponent last, and each
-    // letter's type set by DEFINT and the others.
-    private bool Typed => LevelTwo || Mbasic;
+    // The Model 100 keeps Level II's layout with the name's characters in order, and its numbers are BCD.
+    private bool Model100 => _dialect == BasicDialect.Model100;
+
+    // Whether numbers are Microsoft's later formats: integers low byte first, floats with the exponent last (the Model
+    // 100's are BCD, with it first), and each letter's type set by DEFINT and the others.
+    private bool Typed => LevelTwo || Mbasic || Model100;
+
+    // Level II's and the Model 100's: where the stack, and so string space's floor, starts.
+    private int StackTop => Model100 ? Model100StackTop : LevelTwoStackTop;
 
     // Color BASIC keeps AppleSoft's layout, but a string's descriptor has a spare byte before its address, and a
     // string array's elements are five bytes.
@@ -91,11 +100,14 @@ public sealed partial class BasicVariables
                 variables.Add(new(MbasicName(at, kind), function ? BasicVariableKind.Function : kind, at, at + header));
                 at += header + type;
             }
-            else if (LevelTwo)
+            else if (LevelTwo || Model100)
             {
                 int type = _memory.Read(at);
                 if (KindOfType(type) is not { } kind) { break; }
-                string name = Name((char)_memory.Read(at + 2), (char)_memory.Read(at + 1), kind);
+                string name = Model100
+                    ? Name((char)_memory.Read(at + 1), (char)_memory.Read(at + 2), kind)
+                    : Name((char)_memory.Read(at + 2), (char)_memory.Read(at + 1), kind);
+
                 variables.Add(new(name, kind, at, at + 3));
                 at += 3 + type;
             }
@@ -140,10 +152,12 @@ public sealed partial class BasicVariables
                 (kind, first, second, header) = (type, (char)_memory.Read(at + 1), (char)_memory.Read(at + 2), MbasicHeader(at));
                 full = MbasicName(at, kind);
             }
-            else if (LevelTwo)
+            else if (LevelTwo || Model100)
             {
                 if (KindOfType(_memory.Read(at)) is not { } type) { break; }
-                (kind, first, second, header) = (type, (char)_memory.Read(at + 2), (char)_memory.Read(at + 1), 3);
+                (kind, first, second, header) = Model100
+                    ? (type, (char)_memory.Read(at + 1), (char)_memory.Read(at + 2), 3)
+                    : (type, (char)_memory.Read(at + 2), (char)_memory.Read(at + 1), 3);
             }
             else
             {
@@ -205,7 +219,7 @@ public sealed partial class BasicVariables
             default:
                 byte[] value = new byte[ValueSize(kind)];
                 for (int index = 0; index < value.Length; index++) { value[index] = _memory.Read(address + index); }
-                return new(BasicNumbers.ReadFloat(value, exponentFirst: !Typed));
+                return new(Model100 ? Model100Numbers.Read(value) : BasicNumbers.ReadFloat(value, exponentFirst: !Typed));
         }
     }
 
@@ -277,7 +291,11 @@ public sealed partial class BasicVariables
             case BasicVariableKind.Function:
                 throw new ArgumentException("A function's value cannot be set.");
             default:
-                Store(address, BasicNumbers.WriteFloat(value.Number, ValueSize(kind), exponentFirst: !Typed));
+                byte[] number = Model100
+                    ? Model100Numbers.Write(value.Number, ValueSize(kind))
+                    : BasicNumbers.WriteFloat(value.Number, ValueSize(kind), exponentFirst: !Typed);
+
+                Store(address, number);
                 break;
         }
     }
@@ -364,11 +382,11 @@ public sealed partial class BasicVariables
         if (Level1Basic) { throw new ArgumentException($"'{name}' {BadName} Level I's are A to Z, A$ and B$."); }
         (char first, char second, BasicVariableKind kind) = Parse(name);
         byte[] rest = Mbasic ? MbasicRest(name) : [];
-        int header = Mbasic ? 4 + rest.Length : LevelTwo ? 3 : 2;
+        int header = Mbasic ? 4 + rest.Length : LevelTwo || Model100 ? 3 : 2;
         int size = Typed ? header + ValueSize(kind) : AppleSoftEntry;
         int start = Word(Pointers.Arrays);
         int end = Word(Pointers.FreeStart);
-        int limit = LevelTwo ? Word(LevelTwoStackTop) - StackRoom : _dialect.VariableLimit(_memory);
+        int limit = LevelTwo || Model100 ? Word(StackTop) - StackRoom : _dialect.VariableLimit(_memory);
         if (end + size > limit)
         {
             throw new InvalidOperationException("?OUT OF MEMORY: there is no room for another variable.");
@@ -383,6 +401,10 @@ public sealed partial class BasicVariables
         else if (LevelTwo)
         {
             Store(start, [(byte)ValueSize(kind), (byte)second, (byte)first]);
+        }
+        else if (Model100)
+        {
+            Store(start, [(byte)ValueSize(kind), (byte)first, (byte)second]);
         }
         else
         {
@@ -433,8 +455,8 @@ public sealed partial class BasicVariables
             }
 
             if (token != forToken) { break; }
-            loops.Add(Mbasic ? MbasicLoop(at) : LevelTwo ? LevelTwoLoop(at) : AppleSoftLoop(at));
-            at += forSize;
+            loops.Add(Mbasic ? MbasicLoop(at) : LevelTwo ? LevelTwoLoop(at) : Model100 ? Model100Loop(at) : AppleSoftLoop(at));
+            at += Model100 ? Model100ForSize : forSize;
         }
 
         return loops;
@@ -518,6 +540,35 @@ public sealed partial class BasicVariables
 
         double increment = BasicNumbers.ReadFloat(step, exponentFirst: false);
         return new(variable, increment, BasicNumbers.ReadFloat(limit, exponentFirst: false), line);
+    }
+
+    // The Model 100's FOR entry, always 25 bytes: the token, the variable, the step's sign, the type as GETYPE gives it
+    // ($FF integer, $01 single, $05 double), 16 bytes of step and limit, then the line and the text pointer. A double's
+    // step and limit fill the 16 bytes; a single's step is at +13 and its limit at +17, each as its registers pushed
+    // them (C B E D and E D C B); an integer's step is at +17 and its limit at +19.
+    private BasicLoop Model100Loop(int at)
+    {
+        int variable = Word(at + 1);
+        int line = Word(at + 21);
+        switch (_memory.Read(at + 4))
+        {
+            case 0xFF:
+                return new(variable, (short)Word(at + 17), (short)Word(at + 19), line);
+            case 0x01:
+                byte[] step = [_memory.Read(at + 13), _memory.Read(at + 14), _memory.Read(at + 15), _memory.Read(at + 16)];
+                byte[] limit = [_memory.Read(at + 19), _memory.Read(at + 20), _memory.Read(at + 17), _memory.Read(at + 18)];
+                return new(variable, Model100Numbers.Read(step), Model100Numbers.Read(limit), line);
+            default:
+                byte[] doubleStep = new byte[8];
+                byte[] doubleLimit = new byte[8];
+                for (int index = 0; index < 8; index++)
+                {
+                    doubleStep[index] = _memory.Read(at + 5 + index);
+                    doubleLimit[index] = _memory.Read(at + 13 + index);
+                }
+
+                return new(variable, Model100Numbers.Read(doubleStep), Model100Numbers.Read(doubleLimit), line);
+        }
     }
 
     // An MBASIC entry's header: the type, two characters and the count of the rest, then the rest.
@@ -634,7 +685,7 @@ public sealed partial class BasicVariables
         KindOfType(_memory.Read(DefaultTypes + (first - 'A'))) ?? BasicVariableKind.Single;
 
     // Where each letter's default type is.
-    private int DefaultTypes => Mbasic ? MbasicMemory.DEFTBL : LevelTwoDefaultTypes;
+    private int DefaultTypes => Mbasic ? MbasicMemory.DEFTBL : Model100 ? Model100DefaultTypes : LevelTwoDefaultTypes;
 
     private void WriteString(int address, byte[] text)
     {
@@ -650,11 +701,17 @@ public sealed partial class BasicVariables
         if (text.Length > 0)
         {
             int top = Word(Pointers.StringBottom);
-            int bottom = LevelTwo ? Word(LevelTwoStackTop) : _dialect.StringFloorOf(_memory);
+            int bottom = LevelTwo || Model100 ? Word(StackTop) : _dialect.StringFloorOf(_memory);
             place = top - text.Length - (linked ? 2 : 0);
-            if (place < bottom)
+
+            // GETSPA leaves FRETOP a byte below the lowest string, and the Model 100's fails only past STKTOP. Level
+            // II's and MBASIC's do the same; their writes here have not caught up yet.
+            int lowest = place;
+            if (Model100) { place++; }
+
+            if (lowest < bottom)
             {
-                throw new InvalidOperationException(LevelTwo || ColorBasic
+                throw new InvalidOperationException(LevelTwo || Model100 || ColorBasic
                     ? "?OS ERROR: out of string space; CLEAR sets aside more."
                     : "?OUT OF MEMORY: string space is full.");
             }
@@ -662,7 +719,7 @@ public sealed partial class BasicVariables
             if (linked) { MarkGarbage(address); }
             Store(place, text);
             if (linked) { BasicProgram.WriteWord(_memory, place + text.Length, address); }
-            BasicProgram.WriteWord(_memory, Pointers.StringBottom, place);
+            BasicProgram.WriteWord(_memory, Pointers.StringBottom, lowest);
         }
         else if (linked)
         {

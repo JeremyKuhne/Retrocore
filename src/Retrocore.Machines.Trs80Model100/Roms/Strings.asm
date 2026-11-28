@@ -202,7 +202,7 @@ FNDVAR:
     PUSH H
     LHLD STREND
     PUSH H
-    LXI H,$FB6B
+    LXI H,TEMPST
 
 TVAR:
     XCHG

@@ -563,7 +563,7 @@ export const machines: readonly Machine[] = [
         configuration: { machine: "trs80-model100", model: "100" },
         diskFormats: [],
         tapeFormats: ["wav"],
-        basicDialects: [],
+        basicDialects: ["model100"],
         dos: false,
         choices: [model100Ram, model100Sound]
     },
@@ -574,7 +574,7 @@ export const machines: readonly Machine[] = [
         configuration: { machine: "trs80-model100", model: "102" },
         diskFormats: [],
         tapeFormats: ["wav"],
-        basicDialects: [],
+        basicDialects: ["model100"],
         dos: false,
         choices: [model100Ram, model100Sound]
     },

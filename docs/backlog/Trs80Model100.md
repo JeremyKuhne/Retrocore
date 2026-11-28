@@ -2,8 +2,8 @@
 
 Status: **phases 1, 2 and 3 built (2026-11-27)**, with WAV tapes but not yet byte tapes, and **phase 5's first part
 (2026-11-28)**: the ROM as an SDK source, byte-identical for both models and mapped by the debugger, its names
-started. [The guide](../Trs80Model100.md) covers them. Phase 5 goes on with BASIC's debugging, then the modules'
-naming; phase 4, the serial port, the printer and the TPDD, follows.
+started. [The guide](../Trs80Model100.md) covers them. Phase 5's second part, BASIC's debugging, is built too
+(2026-11-28); the modules' naming comes next, and phase 4, the serial port, the printer and the TPDD, follows.
 
 ## Why the Model 100
 
@@ -386,8 +386,8 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   `$FBAC`, the variables, arrays and free memory at `$FBB2`-`$FBB6`, and the DATA pointer at `$FBB8`, each found by
   reading RAM after the ROM set them. After BASIC's `MENU`, before it draws the menu, the ROM fixes the
   directory's addresses and links every `.BA` file again; Retrocore does both as it moves the files. BASIC is at its
-  prompt when the current line is `$FFFF` and the name of the program running, at `$FDD9`, is BASIC's or a `.BA`
-  file's: the current line is `$FFFF` at the menu and in TEXT too.
+  prompt when the current line is `$FFFF` and BASIC is the program running (see phase 5, part 2, which corrected
+  how): the current line is `$FFFF` at the menu and in TEXT too.
 - **Files.** `Model100Files` lists, reads, writes and removes `.BA`, `.DO` and `.CO` files in RAM's directory, with
   the region rules the ROM keeps. Files written at the menu match the ROM's own `SAVE`, `SAVEM` and `OPEN` byte for
   byte, and the ROM runs and reads them. A program written through the debugger replaces the one BASIC has open,
@@ -431,6 +431,39 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   dump of the ROM gets no source.
 - **Not yet.** BASIC's debugging (part 2): stepping by BASIC's lines, BASIC's BCD variables, the `basic` launch and
   BASIC's errors and call stack. Then the modules' naming and documentation (part 3 on), and the style conversion.
+
+## Phase 5, part 2 (built 2026-11-28)
+
+- **The BASIC thread.** From the ROM's source: statements start at `GONE`, the command loop is `READY`, errors are
+  `ERROR`'s, and STOP, END, BREAK and running off the end pass `CONSTP`, `STPEND` and `ENDCON`. Stepping goes by
+  statement through colons, breakpoints go on BASIC's lines, and the call stack shows GOSUBs, read from the stack
+  NEWSTT saved: a GOSUB's entry is 7 bytes (its token, two bytes, the line and the text pointer), a FOR's always 25.
+  Errors stop with the ROM's own message, `?UL Error`, its two letters from `ERRTAB`; an `ON ERROR GOTO` handler takes
+  them unless asked to stop anyway. Putting BASIC at its prompt does what `STKINI` does, its stack, string
+  temporaries, functions and output; Set Next Statement moves `SAVTXT` too, for RESUME and CONT, where `NEWSTT` would
+  have left it: on the colon before the statement, or for a line's first on the zero that ends the line before.
+- **The variables.** Laid out as Level II's, with the name's two characters in order, and numbers in BCD: an
+  exponent byte (the sign in bit 7, the power of ten plus `$40`) and two digits a byte, 6 digits in a single's 4
+  bytes and 14 in a double's 8. A letter's type is in `DEFTBL` at `$FBBA`, double precision unless `DEF`'d, so `B`
+  is a double. FOR loops show their step and limit, which ST_FOR stores at places that differ by type.
+- **The `basic` launch.** It boots to the menu, presses RETURN on its first entry, BASIC, writes the file's program
+  over BASIC's and types RUN; the extension offers BASIC files on the Model 100 and the Tandy 102.
+- **A correction.** `$FDD9` is the menu's file-name buffer, not the running program's name: it holds a typed name, and
+  whatever the menu last formatted when a program is started with the cursor. Memory cannot say for certain that BASIC
+  is the program running, either: the menu clears the error handler at `$F652` to start any program (TEXT, TELCOM,
+  ADDRSS, SCHEDL and the menu set their own), and the directory entry at `$FA8C`, of the program BASIC has open, is
+  unchanged when it starts a `.CO` program. So the debugger follows the CPU: `MENU` says BASIC is not running,
+  `READY`, `MAIN` and `GONE` that it is, and a PC outside the main ROM and its block of code and variables in RAM, or
+  a set error handler, that another program is, one BASIC reached by `CALL` or the option ROM's. Writing a program is
+  refused then, and that program's errors do not stop as BASIC's. It starts from memory's reading when the ROM's
+  source is added, at reset for a launch from a RAM image, where the boot stopped for one that places files or a
+  program. A `basic` launch presses RETURN only while the menu shows its files. The label is `MNUNAM` now.
+- **Writing a program** clears as the ROM's clear does: the variables, every letter's type back to double, and ON
+  ERROR GOTO. A string the debugger writes goes where `GETSPA` puts one, with `FRETOP` a byte below the lowest.
+- **Tests.** `Model100BasicTests` pin the BCD numbers and the FOR entries the ROM stored, and with the ROM read the
+  variables and loops a program leaves and write a number and a string BASIC reads back, and see BASIC's prompt only
+  in BASIC;
+  `tools/Test-Trs80Model100BasicDap.mjs`, which CI runs, debugs a file on both models.
 
 ## Still open
 

@@ -66,9 +66,15 @@ public sealed partial class BasicEvaluator
     // MBASIC has Level II's types and suffixes, with ^ for powers.
     private bool Mbasic => _dialect == BasicDialect.Mbasic;
 
+    // The Model 100 has Level II's types and suffixes, MBASIC's operators and ^, and BCD doubles of 14 digits.
+    private bool Model100 => _dialect == BasicDialect.Model100;
+
+    // Whether ! and # are suffixes, for single and double precision.
+    private bool Typed => LevelTwo || Mbasic || Model100;
+
     // Level II, MBASIC, Color BASIC and the PET's BASIC take true as -1, and AND, OR and NOT bit by bit on 16-bit
     // integers.
-    private bool Bitwise => LevelTwo || Mbasic || _dialect is ColorBasicDialect or PetBasicDialect;
+    private bool Bitwise => Typed || _dialect is ColorBasicDialect or PetBasicDialect;
 
     private double True => Bitwise ? -1 : 1;
 
@@ -174,11 +180,12 @@ public sealed partial class BasicEvaluator
         }
 
         if (_dialect is BbcBasicDialect) { return BbcBasicExpression.Format(result.Value.Number); }
-        return BasicNumbers.Format(result.Value.Number, LevelTwo || Mbasic ? (result.Double ? 16 : 6) : 9);
+        int digits = Model100 ? (result.Double ? 14 : 6) : LevelTwo || Mbasic ? (result.Double ? 16 : 6) : 9;
+        return BasicNumbers.Format(result.Value.Number, digits);
     }
 
-    // MBASIC's logical operators below OR, at its precedences: IMP, then EQV, then XOR.
-    private BasicResult Or() => Mbasic ? Imp() : Disjunction();
+    // MBASIC's and the Model 100's logical operators below OR, at their precedences: IMP, then EQV, then XOR.
+    private BasicResult Or() => Mbasic || Model100 ? Imp() : Disjunction();
 
     private BasicResult Imp()
     {
@@ -256,12 +263,12 @@ public sealed partial class BasicEvaluator
                 BasicResult right = AdditiveOperand();
                 left = left.Value.IsString || right.Value.IsString
                     ? new(BasicValue.Of([.. Text(left), .. Text(right)]))
-                    : new(new(Number(left) + Number(right)), left.Double || right.Double);
+                    : Arithmetic(Number(left) + Number(right), left, right);
             }
             else if (Take("-"))
             {
                 BasicResult right = AdditiveOperand();
-                left = new(new(Number(left) - Number(right)), left.Double || right.Double);
+                left = Arithmetic(Number(left) - Number(right), left, right);
             }
             else
             {
@@ -270,8 +277,8 @@ public sealed partial class BasicEvaluator
         }
     }
 
-    // MBASIC's MOD and \ bind between + and *, MOD the looser.
-    private BasicResult AdditiveOperand() => Mbasic ? Modulus() : Term();
+    // MBASIC's and the Model 100's MOD and \ bind between + and *, MOD the looser.
+    private BasicResult AdditiveOperand() => Mbasic || Model100 ? Modulus() : Term();
 
     private BasicResult Modulus()
     {
@@ -279,7 +286,7 @@ public sealed partial class BasicEvaluator
         while (Take("MOD"))
         {
             (int dividend, int divisor) = IntegerOperands(left, IntegerQuotient());
-            left = new(new(dividend % divisor));
+            left = new(new(dividend % divisor), Integer: true);
         }
 
         return left;
@@ -291,7 +298,7 @@ public sealed partial class BasicEvaluator
         while (Take("\\"))
         {
             (int dividend, int divisor) = IntegerOperands(left, Term());
-            left = new(new(dividend / divisor));
+            left = new(new(dividend / divisor), Integer: true);
         }
 
         return left;
@@ -314,14 +321,14 @@ public sealed partial class BasicEvaluator
             if (Take("*"))
             {
                 BasicResult right = Unary();
-                left = new(new(Number(left) * Number(right)), left.Double || right.Double);
+                left = Arithmetic(Number(left) * Number(right), left, right);
             }
             else if (Take("/"))
             {
                 BasicResult right = Unary();
                 double divisor = Number(right);
                 if (divisor == 0) { throw new FormatException(Bitwise ? "?/0 ERROR." : "?DIVISION BY ZERO ERROR."); }
-                left = new(new(Number(left) / divisor), left.Double || right.Double);
+                left = Arithmetic(Number(left) / divisor, left, right, integers: false);
             }
             else
             {
@@ -330,12 +337,23 @@ public sealed partial class BasicEvaluator
         }
     }
 
+    // A result of + - * / or ^. The Model 100's math package works in double precision: a single operand is made a
+    // double and the result is one, and only an integer by an integer, for + - and *, stays an integer unless it
+    // overflows (Math2.asm's single routines through L_35C2; INTDIV makes / single, so double).
+    private BasicResult Arithmetic(double value, BasicResult left, BasicResult right, bool integers = true)
+    {
+        if (!Model100) { return new(new(value), left.Double || right.Double); }
+        return integers && left.Integer && right.Integer && value is >= short.MinValue and <= short.MaxValue
+            ? new(new(value), Integer: true)
+            : new(new(value), Double: true);
+    }
+
     private BasicResult Unary()
     {
         if (Take("-"))
         {
             BasicResult value = Unary();
-            return new(new(-Number(value)), value.Double);
+            return new(new(-Number(value)), value.Double, value.Integer);
         }
 
         return Take("+") ? Unary() : Power();
@@ -347,7 +365,7 @@ public sealed partial class BasicEvaluator
         while (Take(LevelTwo ? "[" : "^"))
         {
             BasicResult right = Unary();
-            left = new(new(Math.Pow(Number(left), Number(right))), left.Double || right.Double);
+            left = Arithmetic(Math.Pow(Number(left), Number(right)), left, right, integers: false);
         }
 
         return left;
@@ -425,15 +443,27 @@ public sealed partial class BasicEvaluator
             }
         }
 
-        if (_at < _bytes.Length && (LevelTwo || Mbasic) && _bytes[_at] is (byte)'#' or (byte)'!' or (byte)'%')
+        string literal = text.ToString().Replace(" ", "", StringComparison.Ordinal);
+        char suffix = '\0';
+        if (_at < _bytes.Length && Typed && _bytes[_at] is (byte)'#' or (byte)'!' or (byte)'%')
         {
-            precise |= _bytes[_at] == '#';
+            suffix = (char)_bytes[_at];
+            precise |= suffix == '#';
             _at++;
         }
 
-        return BasicNumbers.TryParse(text.ToString().Replace(" ", "", StringComparison.Ordinal), out double number)
-            ? new(new(number), precise)
-            : throw Syntax($"'{text}' is not a number");
+        if (!BasicNumbers.TryParse(literal, out double number)) { throw Syntax($"'{text}' is not a number"); }
+        if (!Model100) { return new(new(number), precise); }
+
+        // The Model 100's FIN makes a whole number in an integer's range an integer, as % does (truncating), and one
+        // whose mantissa has seven digits or more a double, as a D exponent or # does. A zero before the point does
+        // not count while no other digit has (L_3940); zeros after the point do.
+        bool whole = literal.AsSpan().IndexOfAny('.', 'E') < 0;
+        bool integer = suffix == '%' || (suffix == '\0' && !precise && whole && number <= short.MaxValue);
+        int mantissa = literal.AsSpan().IndexOfAny('E', 'D') is >= 0 and int end ? end : literal.Length;
+        int counted = literal[..mantissa].TrimStart('0').Count(char.IsAsciiDigit);
+        precise |= suffix == '\0' && !integer && counted >= 7;
+        return new(new(integer ? Math.Truncate(number) : number), precise && !integer, integer);
     }
 
     // A variable or array element, named as BASIC names it: letters and digits, then a suffix.
@@ -465,9 +495,9 @@ public sealed partial class BasicEvaluator
         return Encoding.ASCII.GetString(_bytes, start, _at - start);
     }
 
-    // A type suffix: $ and %, and on Level II ! and # too.
+    // A type suffix: $ and %, and on Level II, MBASIC and the Model 100 ! and # too.
     private bool IsSuffix(byte value) =>
-        value is (byte)'$' or (byte)'%' || ((LevelTwo || Mbasic) && value is (byte)'!' or (byte)'#');
+        value is (byte)'$' or (byte)'%' || (Typed && value is (byte)'!' or (byte)'#');
 
     private BasicResult Variable(string name, List<int>? subscripts)
     {
@@ -487,7 +517,10 @@ public sealed partial class BasicEvaluator
                 return name.EndsWith('$') ? new(BasicValue.Of([])) : new(new(0));
             }
 
-            return new(_variables.Read(variable.Kind, variable.ValueAddress), variable.Kind == BasicVariableKind.Double);
+            return new(
+                _variables.Read(variable.Kind, variable.ValueAddress),
+                variable.Kind == BasicVariableKind.Double,
+                variable.Kind == BasicVariableKind.Integer);
         }
 
         if (_variables.FindArray(name) is not { } array)
@@ -503,7 +536,10 @@ public sealed partial class BasicEvaluator
 
         try
         {
-            return new(_variables.Read(array.Kind, array.ElementAddress(subscripts)), array.Kind == BasicVariableKind.Double);
+            return new(
+                _variables.Read(array.Kind, array.ElementAddress(subscripts)),
+                array.Kind == BasicVariableKind.Double,
+                array.Kind == BasicVariableKind.Integer);
         }
         catch (ArgumentOutOfRangeException exception)
         {
@@ -555,23 +591,27 @@ public sealed partial class BasicEvaluator
         int Count(int index) => (int)Math.Truncate(Number(arguments[index]));
         return word switch
         {
-            "SGN" => Numeric(Math.Sign(First())),
-            "INT" => Numeric(Math.Floor(First())),
-            "ABS" => Numeric(Math.Abs(First())),
-            "SQR" => Numeric(Math.Sqrt(First())),
-            "LOG" => Numeric(Math.Log(First())),
-            "EXP" => Numeric(Math.Exp(First())),
-            "COS" => Numeric(Math.Cos(First())),
-            "SIN" => Numeric(Math.Sin(First())),
-            "TAN" => Numeric(Math.Tan(First())),
-            "ATN" => Numeric(Math.Atan(First())),
-            "FIX" => Numeric(Math.Truncate(First())),
-            "CINT" => Numeric(ToInteger(Math.Round(First(), MidpointRounding.AwayFromZero))),
+            "SGN" => Whole(Math.Sign(First())),
+            "INT" => Like(arguments[0], Math.Floor(First())),
+            "ABS" => Like(arguments[0], Math.Abs(First())),
+            "SQR" => Transcendental(Math.Sqrt(First())),
+            "LOG" => Transcendental(Math.Log(First())),
+            "EXP" => Transcendental(Math.Exp(First())),
+            "COS" => Transcendental(Math.Cos(First())),
+            "SIN" => Transcendental(Math.Sin(First())),
+            "TAN" => Transcendental(Math.Tan(First())),
+            "ATN" => Transcendental(Math.Atan(First())),
+            "FIX" => Like(arguments[0], Math.Truncate(First())),
+
+            // The Model 100's CINT truncates, as its other conversions to integers do (FN_CINT through L_35DE).
+            "CINT" => Whole(ToInteger(Model100
+                ? Math.Truncate(First())
+                : Math.Round(First(), MidpointRounding.AwayFromZero))),
             "CSNG" => Numeric(First()),
             "CDBL" => new(new(First()), Double: true),
-            "PEEK" => Numeric(_memory.Read(Count(0) & 0xFFFF)),
-            "LEN" => Numeric(Text0().Length),
-            "ASC" => Text0() is { Length: > 0 } text ? Numeric(text[0]) : throw new FormatException(EmptyAscii),
+            "PEEK" => Whole(_memory.Read(Count(0) & 0xFFFF)),
+            "LEN" => Whole(Text0().Length),
+            "ASC" => Text0() is { Length: > 0 } text ? Whole(text[0]) : throw new FormatException(EmptyAscii),
             "VAL" => Numeric(BasicNumbers.TryParse(Leading(Encoding.ASCII.GetString(Text0())), out double number) ? number : 0),
             "STR$" => new(BasicValue.Of(Encoding.ASCII.GetBytes((First() >= 0 ? " " : "") + Format(arguments[0])))),
             "CHR$" => new(BasicValue.Of([(byte)Count(0)])),
@@ -579,12 +619,23 @@ public sealed partial class BasicEvaluator
             "RIGHT$" => new(BasicValue.Of([.. Text0().Skip(Math.Max(0, Text0().Length - Count(1)))])),
             "MID$" => new(BasicValue.Of([.. Text0().Skip(Count(1) - 1).Take(arguments.Count > 2 ? Count(2) : 255)])),
             "STRING$" => Repeat(arguments),
-            "INSTR" => Numeric(Instr(arguments)),
+            "INSTR" => Whole(Instr(arguments)),
             _ => throw new FormatException($"{word} is not a function.")
         };
     }
 
     private static BasicResult Numeric(double value) => new(new(value));
+
+    // A function whose result is an integer.
+    private static BasicResult Whole(double value) => new(new(value), Integer: true);
+
+    // A function whose result has its argument's type, as INT, ABS and FIX keep it.
+    private BasicResult Like(BasicResult argument, double value) =>
+        Model100 ? new(new(value), argument.Double, argument.Integer) : Numeric(value);
+
+    // SQR, LOG, EXP and the trigonometry, which the Model 100 works in double precision (OKNORM makes the argument
+    // double with FN_CDBL).
+    private BasicResult Transcendental(double value) => Model100 ? new(new(value), Double: true) : Numeric(value);
 
     // STRING$(count, character): the character as a code or the first of a string.
     private static BasicResult Repeat(List<BasicResult> arguments)

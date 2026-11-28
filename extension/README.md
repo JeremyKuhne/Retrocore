@@ -1105,7 +1105,10 @@ supply: `rom` names its file, or it is found in `romDirectory` (or `RETROCORE_TR
 - `sound`: `speaker` (the buzzer) or `off`.
 
 Model 100 BASIC has `.model100.bas` source files, and `.ba` files open as listings. While BASIC is at its prompt,
-**Retrocore: Open BASIC Program** edits the program it has open. A program (`source` or `program`, loaded at `$E000` by
+**Retrocore: Open BASIC Program** edits the program it has open. With the US Model 100's or Tandy 102's ROM, the
+SDK's source of the ROM is mapped, so the debugger steps through the ROM by name, and `basic` launches a BASIC file
+on a BASIC thread: statements, breakpoints on its lines, GOSUBs on the call stack, the BCD variables and FOR loops,
+and BASIC's errors. A program (`source` or `program`, loaded at `$E000` by
 default) runs once the ROM has set up its RAM, and can print with `RST 4`. The display is the 240x64 LCD; its buttons
 are F1-F8, LABEL, PRINT, PASTE, PAUSE and BREAK, and Reset turns the machine back on after `POWER OFF`. [The Model 100
 guide](../docs/Trs80Model100.md) has the rest.

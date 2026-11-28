@@ -1,0 +1,95 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Globalization;
+
+namespace Retrocore.Basic;
+
+/// <summary>
+///  The Model 100's BCD numbers: an exponent byte, then the mantissa's digits two to a byte.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The exponent byte holds the sign in bit 7 and the power of ten, plus <c>$40</c>, in the rest; the mantissa is
+///   0.d1d2d3..., its first digit not zero, so <c>41 15 00 00</c> is 1.5 and <c>BE 10 00 00</c> is -0.001. Zero has
+///   an exponent byte of zero. A single takes 4 bytes, 6 digits; a double 8 bytes, 14 digits.
+///  </para>
+/// </remarks>
+internal static class Model100Numbers
+{
+    private const int Bias = 0x40;
+    private const byte Sign = 0x80;
+
+    /// <summary>
+    ///  Reads a number.
+    /// </summary>
+    /// <param name="bytes">Its 4 or 8 bytes.</param>
+    /// <returns>The value, or NaN for a byte of the mantissa that is not two decimal digits.</returns>
+    internal static double Read(ReadOnlySpan<byte> bytes)
+    {
+        int exponent = bytes[0] & ~Sign;
+        if (exponent == 0) { return 0; }
+
+        // The digits as text, parsed once, so the double is the one nearest the decimal value.
+        Span<char> text = stackalloc char[24];
+        int length = 0;
+        if ((bytes[0] & Sign) != 0) { text[length++] = '-'; }
+        text[length++] = '0';
+        text[length++] = '.';
+        for (int index = 1; index < bytes.Length; index++)
+        {
+            int high = bytes[index] >> 4;
+            int low = bytes[index] & 0x0F;
+
+            // A byte that is not two decimal digits is no number the ROM wrote.
+            if (high > 9 || low > 9) { return double.NaN; }
+            text[length++] = (char)('0' + high);
+            text[length++] = (char)('0' + low);
+        }
+
+        text[length++] = 'E';
+        (exponent - Bias).TryFormat(text[length..], out int written, provider: CultureInfo.InvariantCulture);
+        length += written;
+        return double.Parse(text[..length], NumberStyles.Float, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    ///  Writes a number, rounded to the format's digits.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="size">4 for a single, 8 for a double.</param>
+    /// <returns>The bytes.</returns>
+    /// <exception cref="OverflowException">The value is past the format's range.</exception>
+    internal static byte[] Write(double value, int size)
+    {
+        if (!double.IsFinite(value))
+        {
+            throw new OverflowException("?OV Error: the number is not finite.");
+        }
+
+        byte[] bytes = new byte[size];
+        int digits = (size - 1) * 2;
+
+        // The digits, rounded to the format's from the double's exact value.
+        string text = Math.Abs(value).ToString($"E{digits - 1}", CultureInfo.InvariantCulture);
+        string mantissa = text[..text.IndexOf('E', StringComparison.Ordinal)].Replace(".", "", StringComparison.Ordinal);
+        int power = int.Parse(text[(text.IndexOf('E', StringComparison.Ordinal) + 1)..], CultureInfo.InvariantCulture) + 1;
+        if (mantissa.All(digit => digit == '0')) { return bytes; }
+
+        // Too small to hold is zero, as BASIC's own underflow gives; too large is an overflow.
+        if (power + Bias <= 0) { return bytes; }
+        if (power + Bias > 0x7F)
+        {
+            throw new OverflowException("?OV Error: the number is too large for the Model 100.");
+        }
+
+        bytes[0] = (byte)((power + Bias) | (value < 0 ? Sign : 0));
+        for (int index = 0; index < digits; index += 2)
+        {
+            bytes[1 + (index / 2)] = (byte)(((mantissa[index] - '0') << 4) | (mantissa[index + 1] - '0'));
+        }
+
+        return bytes;
+    }
+}

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Basic;
+using Retrocore.Cpu.I8080;
 using Retrocore.Debug;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
@@ -94,6 +95,180 @@ public sealed class Trs80Model100DebugTargetTests
             DebugInfo none = new();
             patched.AddSdkModules(none, directory: null);
             none.Modules.Should().BeEmpty();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  BASIC's prompt is known from where the CPU has been: after RETURN on the menu starts BASIC it is there, and after
+    ///  MENU it is not, even with memory as a .CO program the menu starts leaves it, which looks like BASIC's.
+    /// </summary>
+    [TestMethod]
+    public void BasicsPromptFollowsTheCpu()
+    {
+        string folder = Folder();
+        try
+        {
+            Trs80Model100DebugTarget target = Launch(Path.Join(folder, "m100.ram"));
+            target.AddSdkModules(new(), directory: null);
+            target.BasicRom.Should().NotBeNull();
+            target.BasicInDirectMode.Should().BeFalse("the machine has not started BASIC");
+            LookLikeBasic(target);
+            BasicDialect.Model100.InDirectMode(new TargetBasicMemory(target)).Should().BeTrue("memory looks like BASIC's prompt");
+            target.BasicInDirectMode.Should().BeFalse("a .CO program the menu started leaves memory so");
+
+            // The menu, once it is drawn and reading keys.
+            Step(target, 3);
+            target.BasicInDirectMode.Should().BeFalse("the menu is running");
+            target.BasicPagedIn.Should().BeFalse("the menu has its error hook set");
+            target.PressesReturnForPrompt.Should().BeTrue("RETURN on the menu starts BASIC");
+            target.Key('\r').Should().BeTrue();
+            Step(target, 2);
+            target.BasicInDirectMode.Should().BeTrue("RETURN on the menu's first entry starts BASIC");
+            target.BasicPagedIn.Should().BeTrue("BASIC is running");
+            target.PressesReturnForPrompt.Should().BeFalse("BASIC is at its prompt");
+            foreach (char key in "MENU\r") { target.Key(key); }
+            Step(target, 2);
+            target.BasicInDirectMode.Should().BeFalse("BASIC's MENU went to the menu");
+            LookLikeBasic(target);
+            target.BasicInDirectMode.Should().BeFalse("the CPU has not been back in BASIC");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Until the CPU has passed the menu or BASIC, memory says whether BASIC is at its prompt, but not with the PC
+    ///  outside the ROM and its block in RAM: a .CO program the menu started runs there, with memory as BASIC's prompt
+    ///  leaves it.
+    /// </summary>
+    [TestMethod]
+    public void BasicsPromptStartsFromMemory()
+    {
+        string folder = Folder();
+        try
+        {
+            Trs80Model100DebugTarget inRom = Launch(Path.Join(folder, "rom.ram"));
+            LookLikeBasic(inRom);
+            inRom.AddSdkModules(new(), directory: null);
+            inRom.BasicInDirectMode.Should().BeTrue("memory looks like BASIC's prompt with the PC in the ROM");
+            foreach (ushort pc in (ushort[])[0xF5F0, 0xF5FF, 0xF67F])
+            {
+                SetPC(inRom, pc);
+                inRom.BasicInDirectMode.Should().BeTrue($"${pc:X4} is in the ROM's block in RAM, where RST 7.5's hook is");
+            }
+
+            foreach (ushort pc in (ushort[])[0xF5EF, 0xF680])
+            {
+                SetPC(inRom, pc);
+                inRom.BasicInDirectMode.Should().BeFalse($"${pc:X4} is outside the ROM's block in RAM");
+            }
+
+            SetPC(inRom, 0x9000);
+            inRom.BasicInDirectMode.Should().BeFalse("a program in RAM is running");
+
+            Trs80Model100DebugTarget inRam = Launch(Path.Join(folder, "ram.ram"));
+            LookLikeBasic(inRam);
+            SetPC(inRam, 0x9000);
+            inRam.AddSdkModules(new(), directory: null);
+            inRam.BasicInDirectMode.Should().BeFalse("a program in RAM is running");
+            SetPC(inRam, 0x0000);
+            inRam.BasicInDirectMode.Should().BeFalse("the CPU was in RAM when the source was added, and not in BASIC since");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A program BASIC's CALL reaches is not BASIC: one in RAM, here a jump to itself, and TEXT, at $5DEE, which sets
+    ///  its error hook. Entering BASIC's prompt from TEXT clears the hook as the menu does.
+    /// </summary>
+    [TestMethod]
+    public void BasicsCallLeavesTheBasicPrompt()
+    {
+        string folder = Folder();
+        try
+        {
+            Trs80Model100DebugTarget target = Launch(Path.Join(folder, "m100.ram"));
+            target.AddSdkModules(new(), directory: null);
+            BasicRom rom = target.BasicRom ?? throw new InvalidOperationException("The ROM's source has no BASIC.");
+            Step(target, 3);
+            target.Key('\r').Should().BeTrue();
+            Step(target, 2);
+            target.BasicInDirectMode.Should().BeTrue("RETURN on the menu's first entry starts BASIC");
+            target.Poke(0x9000, 0xC3);
+            target.Poke(0x9001, 0x00);
+            target.Poke(0x9002, 0x90);
+            foreach (char key in "CALL 36864\r") { target.Key(key); }
+            Step(target, 2);
+
+            // To the loop itself, between instructions: the interrupts run in the ROM, where a program in RAM reads as BASIC.
+            for (int step = 0; step < 100_000 && target.Machine.Processor.Registers.PC != 0x9000; step++)
+            {
+                target.StepCycle();
+            }
+
+            while (!target.Machine.Processor.IsInstructionBoundary) { target.StepCycle(); }
+
+            target.Machine.Processor.Registers.PC.Should().Be(0x9000, "the CALL reached the loop");
+            target.BasicInDirectMode.Should().BeFalse("the program in RAM is running");
+            target.BasicPagedIn.Should().BeFalse("the program in RAM is running");
+            target.EnterBasicPrompt(rom);
+            Step(target, 1);
+            target.BasicInDirectMode.Should().BeTrue("the debugger entered BASIC's prompt");
+            foreach (char key in "CALL 24046\r") { target.Key(key); }
+            Step(target, 2);
+            target.BasicInDirectMode.Should().BeFalse("TEXT is running");
+            target.BasicPagedIn.Should().BeFalse("TEXT set its error hook");
+            target.PressesReturnForPrompt.Should().BeFalse("RETURN in TEXT would change the file");
+            target.EnterBasicPrompt(rom);
+            target.BasicInDirectMode.Should().BeTrue("entering BASIC's prompt clears TEXT's error hook");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Moving to a statement moves SAVTXT where NEWSTT would have put it, for RESUME and CONT: to the colon before a
+    ///  later statement, and to the zero that ends the line before for a line's first, whose text pointer is on the
+    ///  line number's high byte.
+    /// </summary>
+    [TestMethod]
+    public void SettingTheStatementMovesSavtxt()
+    {
+        string folder = Folder();
+        try
+        {
+            Trs80Model100DebugTarget target = Launch(Path.Join(folder, "m100.ram"));
+            target.AddSdkModules(new(), directory: null);
+            Step(target, 3);
+            target.Key('\r').Should().BeTrue();
+            Step(target, 2);
+            foreach (char key in "10 A=1\r300 B=2:C=3\r") { target.Key(key); }
+            Step(target, 2);
+
+            // The lines from the start of BASIC's text, each a link, its number and its text.
+            int start = target.Peek(0xF67C) | (target.Peek(0xF67D) << 8);
+            int line300 = target.Peek((ushort)start) | (target.Peek((ushort)(start + 1)) << 8);
+            (target.Peek((ushort)(line300 + 2)) | (target.Peek((ushort)(line300 + 3)) << 8)).Should().Be(300);
+            target.Peek((ushort)(line300 - 1)).Should().Be(0, "line 10 ends in a zero");
+
+            target.SetBasicStatement(300, line300 + 3);
+            int saved = target.Peek(0xFB9B) | (target.Peek(0xFB9C) << 8);
+            saved.Should().Be(line300 - 1, "NEWSTT leaves SAVTXT on line 10's zero");
+            int colon = line300 + 4;
+            while (target.Peek((ushort)colon) != ':') { colon++; }
+            target.SetBasicStatement(300, colon);
+            (target.Peek(0xFB9B) | (target.Peek(0xFB9C) << 8)).Should().Be(colon, "NEWSTT leaves SAVTXT on the colon");
         }
         finally
         {
@@ -454,5 +629,31 @@ public sealed class Trs80Model100DebugTargetTests
     {
         foreach (char character in text) { target.Key(character).Should().BeTrue(); }
         while (target.Machine.Keyboard.IsTyping) { target.Machine.Run(10_000); }
+    }
+
+    // Memory as BASIC's prompt leaves it, and as the menu leaves it to start a .CO program: no program's error handler,
+    // BASIC's unsaved program open and the direct mode's line.
+    private static void LookLikeBasic(Trs80Model100DebugTarget target)
+    {
+        foreach ((ushort address, byte value) in (ValueTuple<ushort, byte>[])[(0xF652, 0), (0xF653, 0), (0xFA8C, 0x99), (0xFA8D, 0xF9), (0xF999, 0x80), (0xF67A, 0xFF), (0xF67B, 0xFF)])
+        {
+            target.Poke(address, value);
+        }
+    }
+
+    private static void SetPC(Trs80Model100DebugTarget target, ushort pc)
+    {
+        I8080Registers registers = target.Machine.Processor.Registers;
+        registers.PC = pc;
+        target.Machine.Processor.Registers = registers;
+    }
+
+    // Runs the target instruction by instruction, as the debugger does, for a time in seconds, ending between
+    // instructions.
+    private static void Step(Trs80Model100DebugTarget target, double seconds)
+    {
+        ulong end = target.CycleCount + (ulong)(seconds * Trs80Model100Timing.ClockHertz);
+        while (target.CycleCount < end) { target.StepCycle(); }
+        while (!target.Machine.Processor.IsInstructionBoundary) { target.StepCycle(); }
     }
 }

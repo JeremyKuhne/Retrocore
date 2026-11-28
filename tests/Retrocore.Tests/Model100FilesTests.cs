@@ -225,8 +225,10 @@ public sealed class Model100FilesTests
     }
 
     /// <summary>
-    ///  BASIC is at its prompt only when its current line is the direct mode's and BASIC is the program running, by
-    ///  the name the ROM keeps at $FDD9; a program is written only over a .BA file or BASIC's unsaved program.
+    ///  BASIC is at its prompt only when its current line is the direct mode's and BASIC is the program running: no
+    ///  program has set the error handler at $F652, and the directory entry at $FA8C, of the program BASIC has open,
+    ///  is a .BA file's or BASIC's unsaved program's; a program is written only over a .BA file or BASIC's unsaved
+    ///  program.
     /// </summary>
     [TestMethod]
     public void BasicIsAtItsPromptOnlyInBasic()
@@ -234,12 +236,17 @@ public sealed class Model100FilesTests
         byte[] ram = ColdStart();
         IBasicMemory memory = DelegateBasicMemory.Of(ram);
         BasicProgram.WriteWord(memory, 0xF67A, 0xFFFF);
-        foreach ((string running, bool prompt) in (ValueTuple<string, bool>[])[
-            ("", false), ("TEXT", false), ("TELCOM", false), ("ADRS.DO", false), ("BASIC", true), ("PROG.BA", true)])
+
+        // An entry of each type, in a spare corner of RAM, for $FA8C to point at.
+        const int Entry = 0xE000;
+        foreach ((int hook, int type, bool prompt) in (ValueTuple<int, int, bool>[])[
+            (0x5797, 0x88, false), (0x5DFB, 0x88, false), (0, 0x88, true), (0, 0x80, true), (0, 0xB0, false),
+            (0, 0xA0, false), (0, 0xC0, false)])
         {
-            Array.Clear(ram, 0xFDD9, 9);
-            System.Text.Encoding.ASCII.GetBytes(running).CopyTo(ram, 0xFDD9);
-            BasicDialect.Model100.InDirectMode(memory).Should().Be(prompt, "with {0} running", running);
+            BasicProgram.WriteWord(memory, 0xF652, hook);
+            ram[Entry] = (byte)type;
+            BasicProgram.WriteWord(memory, 0xFA8C, Entry);
+            BasicDialect.Model100.InDirectMode(memory).Should().Be(prompt, "with the hook at ${0:X4} and a type ${1:X2} running", hook, type);
         }
 
         BasicProgram.WriteWord(memory, 0xF67A, 10);

@@ -62,7 +62,7 @@ NOTRNG:
     RC
     INR A
     XTHL
-    LXI H,$FBBA
+    LXI H,DEFTBL
     MVI B,$00
     DAD B
 
@@ -324,10 +324,10 @@ LETCN6:
     RST 3
     POP D
     JNC DNTCPY
-    LXI H,$FB88
+    LXI H,DSCTMP-1
     RST 3
     JC L_0A1C
-    LXI H,$FB6A
+    LXI H,TEMPST-1
     RST 3
     JC DNTCPY
 

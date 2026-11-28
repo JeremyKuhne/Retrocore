@@ -175,7 +175,8 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     /// <remarks>
     ///  <para>
     ///   The program is the one BASIC has open, a <c>.BA</c> file or BASIC's unsaved program; writing it moves the
-    ///   files after it in RAM. Stepping by BASIC's lines waits for the ROM as an SDK source.
+    ///   files after it in RAM. Stepping by BASIC's lines, its call stack and its errors come from the SDK's source of
+    ///   the ROM, for the ROMs it builds.
     ///  </para>
     /// </remarks>
     public BasicDialect? Basic => BasicDialect.Model100;
@@ -227,6 +228,7 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
         if (_machine.Processor.IsInstructionBoundary && _instruction)
         {
             _instruction = false;
+            TrackBasic();
 
             // An INTR's acknowledge fetches the device's opcode; TRAP and RST 5.5-7.5 fetch nothing, but push the
             // program counter, which the call stack checks. A halted CPU's idle states do neither.
@@ -247,7 +249,12 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     /// <inheritdoc/>
     public void RunCycles(int cycles)
     {
-        for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
+        for (int count = 0; count < cycles; count++)
+        {
+            _machine.StepCycle();
+            if (_machine.Processor.IsInstructionBoundary) { TrackBasic(); }
+        }
+
         _calls.Reset();
         _instruction = false;
     }
@@ -303,7 +310,7 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     ///  <para>
     ///   The SDK's <c>Model100.asm</c> is added for the main ROM when the machine runs the US Model 100's or Tandy
     ///   102's ROM and the source builds that model's bytes; another dump, such as a regional or patched ROM, gets no
-    ///   source. The option ROM has none.
+    ///   source, and so no BASIC thread. The option ROM has none.
     ///  </para>
     /// </remarks>
     public void AddSdkModules(DebugInfo debug, string? directory)
@@ -314,6 +321,7 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
         AssemblyResult result = Trs80Model100SdkModules.Assemble(source, model);
         if (!result.Sections[0].Bytes.Span.SequenceEqual(rom)) { return; }
         debug.Add(new SourceMapModule(result, Trs80Model100MemoryArea.Rom));
+        AddBasic(result);
     }
 
     /// <inheritdoc/>

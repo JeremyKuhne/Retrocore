@@ -1,0 +1,270 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu;
+using Retrocore.Cpu.M6502;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
+
+namespace Retrocore.Machines.Commodore.C64;
+
+/// <summary>
+///  A caller-clocked Commodore 64, independent of UI and debugger protocols.
+/// </summary>
+/// <remarks>
+///  <para>
+///   A 6510 at 1.02 MHz (NTSC) or 0.99 MHz (PAL), the VIC-II, two 6526 CIAs and the PLA. The 6510 is an NMOS 6502
+///   whose port <see cref="C64Bus"/> keeps. CIA 1's and the VIC-II's interrupts are the IRQ, CIA 2's and RESTORE's
+///   the NMI; the VIC-II's BA is the processor's RDY, which holds it at its next read on a bad line.
+///  </para>
+///  <para>
+///   Each cycle the VIC-II runs first, then the processor, then the CIAs, so a raster interrupt reaches the processor
+///   in the cycle the chip raises it and a CIA's in the next. Which cycle each reaches the 6510 in is provisional until
+///   the VICE test programs check it (phase C1e).
+///  </para>
+/// </remarks>
+public sealed class C64Machine : IMachine
+{
+    private static readonly string[] s_memoryAreas = Enum.GetNames<C64MemoryArea>();
+
+    // The lines the machine drives: IRQ, NMI and RDY.
+    private const ProcessorSignals DrivenSignals = ProcessorSignals.InterruptRequest
+        | ProcessorSignals.NonMaskableInterrupt
+        | ProcessorSignals.ReadStall;
+
+    private bool _irq;
+    private bool _nmi;
+    private bool _stall;
+
+    /// <summary>
+    ///  Constructs a machine at power-on.
+    /// </summary>
+    /// <param name="roms">The ROMs.</param>
+    /// <param name="model">The VIC-II, which sets the video standard and the clock.</param>
+    public C64Machine(C64Roms roms, VicIIModel model = VicIIModel.Mos6567R8)
+    {
+        ArgumentNullException.ThrowIfNull(roms);
+        Model = model;
+        Bus = new(roms, model);
+        Processor = new(Bus, ProcessorVariant.Mos6502);
+        Processor.Reset();
+    }
+
+    /// <summary>
+    ///  Gets the VIC-II's model.
+    /// </summary>
+    public VicIIModel Model { get; }
+
+    /// <summary>
+    ///  Gets the bus clock in hertz.
+    /// </summary>
+    public double CpuHertz => Bus.Vic.CpuHertz;
+
+    /// <summary>
+    ///  Gets the memory and devices.
+    /// </summary>
+    public C64Bus Bus { get; }
+
+    /// <summary>
+    ///  Gets the 6510.
+    /// </summary>
+    public Processor<C64Bus> Processor { get; }
+
+    /// <summary>
+    ///  Gets the VIC-II.
+    /// </summary>
+    public VicII Vic => Bus.Vic;
+
+    /// <summary>
+    ///  Gets CIA 1.
+    /// </summary>
+    public Cia6526 Cia1 => Bus.Cia1;
+
+    /// <summary>
+    ///  Gets CIA 2.
+    /// </summary>
+    public Cia6526 Cia2 => Bus.Cia2;
+
+    /// <summary>
+    ///  Gets the keyboard.
+    /// </summary>
+    public CommodoreKeyboard Keyboard => Bus.Keyboard;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   None yet: the Datasette and the drives join in phase C2.
+    ///  </para>
+    /// </remarks>
+    public IReadOnlyList<IDevice> Devices => [];
+
+    /// <inheritdoc/>
+    public ProcessorCycle LastCycle => Processor.LastCycle;
+
+    /// <summary>
+    ///  Resets the 6510 and the CIAs, keeping RAM, as the reset line does.
+    /// </summary>
+    public void Reset()
+    {
+        Bus.ResetDevices();
+        Processor.Reset();
+    }
+
+    /// <summary>
+    ///  Advances the processor and the devices one cycle; <see cref="LastCycle"/> then describes the processor's bus
+    ///  activity.
+    /// </summary>
+    public void StepCycle()
+    {
+        Bus.TickVideo();
+        bool irq = Bus.InterruptRequested;
+        bool nmi = Bus.NonMaskableInterruptRequested;
+        bool stall = Bus.Vic.BusUnavailable;
+        if (irq != _irq || nmi != _nmi || stall != _stall)
+        {
+            ProcessorSignals signals = Processor.Signals & ~DrivenSignals;
+            if (irq)
+            {
+                signals |= ProcessorSignals.InterruptRequest;
+            }
+
+            if (nmi)
+            {
+                signals |= ProcessorSignals.NonMaskableInterrupt;
+            }
+
+            if (stall)
+            {
+                signals |= ProcessorSignals.ReadStall;
+            }
+
+            Processor.Signals = signals;
+            _irq = irq;
+            _nmi = nmi;
+            _stall = stall;
+        }
+
+        Processor.StepCycle();
+        Bus.Tick();
+    }
+
+    /// <summary>
+    ///  Runs an exact number of cycles.
+    /// </summary>
+    /// <param name="cycles">The cycles.</param>
+    public void Run(ulong cycles)
+    {
+        for (ulong index = 0; index < cycles; index++)
+        {
+            StepCycle();
+        }
+    }
+
+    /// <summary>
+    ///  Runs for a span of emulated time.
+    /// </summary>
+    /// <param name="duration">The time to run.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The duration is negative.</exception>
+    public void Run(TimeSpan duration)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(duration, TimeSpan.Zero);
+        Run((ulong)(duration.TotalSeconds * CpuHertz));
+    }
+
+    /// <summary>
+    ///  Finishes the current instruction, or runs one, within a cycle limit.
+    /// </summary>
+    /// <param name="maximumCycles">The most cycles to run, which a bad line's stall can take up.</param>
+    /// <returns>Why it stopped and the cycles it ran.</returns>
+    public ProcessorExecutionResult StepInstruction(int maximumCycles = 96)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
+        ulong start = Processor.CycleCount;
+        bool instruction = Processor.CurrentOpCode is not null;
+        for (int index = 0; index < maximumCycles; index++)
+        {
+            StepCycle();
+            instruction |= Processor.FetchedOpcode;
+            if (Processor.Status != ProcessorExecutionStatus.Running)
+            {
+                return new() { Status = Processor.Status, Cycles = Processor.CycleCount - start };
+            }
+
+            if (instruction && Processor.IsInstructionBoundary)
+            {
+                return new()
+                {
+                    Status = ProcessorExecutionStatus.InstructionComplete,
+                    Cycles = Processor.CycleCount - start
+                };
+            }
+        }
+
+        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = Processor.CycleCount - start };
+    }
+
+    /// <summary>
+    ///  Reads the screen as text, in the upper-case set: screen codes <c>$00-$1F</c> as <c>@A-Z[£]↑←</c> (£ as
+    ///  <c>\</c> and the arrows as <c>^</c> and <c>_</c>), <c>$20-$3F</c> as themselves, reversed characters as normal
+    ///  ones, and graphics as spaces.
+    /// </summary>
+    /// <returns>The 25 rows of 40 columns from the video matrix.</returns>
+    public string[] ReadTextScreen()
+    {
+        string[] lines = new string[25];
+        char[] line = new char[40];
+        IVicIIMemory memory = Bus;
+        for (int row = 0; row < 25; row++)
+        {
+            for (int column = 0; column < 40; column++)
+            {
+                int code = memory.Fetch(Vic.ScreenAddress + (row * 40) + column) & 0x7F;
+                line[column] = code switch
+                {
+                    < 0x20 => (char)(code + 0x40),
+                    < 0x40 => (char)code,
+                    _ => ' '
+                };
+            }
+
+            lines[row] = new string(line);
+        }
+
+        return lines;
+    }
+
+    /// <inheritdoc/>
+    string IMachine.Id => "c64";
+
+    /// <inheritdoc/>
+    ICpuDebugView IMachine.Cpu => Processor;
+
+    /// <inheritdoc/>
+    IVideoSource IMachine.Video => Vic;
+
+    /// <inheritdoc/>
+    IReadOnlyList<string> IMachine.MemoryAreas => s_memoryAreas;
+
+    /// <inheritdoc/>
+    byte IMachine.Peek(ushort address) => Bus.Peek(address);
+
+    /// <inheritdoc/>
+    int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMachine.AreaKind(int area) => (C64MemoryArea)area switch
+    {
+        C64MemoryArea.None => MemoryKind.None,
+        C64MemoryArea.Ram => MemoryKind.Ram,
+
+        C64MemoryArea.Basic or C64MemoryArea.Kernal => MemoryKind.Rom,
+        C64MemoryArea.CharacterRom or C64MemoryArea.Cartridge => MemoryKind.Rom,
+
+        // Colour RAM keeps four bits, so a byte stored does not read back.
+        _ => MemoryKind.Io
+    };
+
+    /// <inheritdoc/>
+    void IMachine.QueueKey(byte code) => Bus.Keyboard.Type(code);
+}

@@ -111,6 +111,34 @@ public class Cia6526Tests
     }
 
     /// <summary>
+    ///  In one-shot mode, writing a stopped timer's high byte loads its counter and starts it, as MAME's 6526 does
+    ///  (provisional until phase C1e's CIA tests); in continuous mode it only loads it.
+    /// </summary>
+    [TestMethod]
+    public void HighByteWriteStartsAOneShotTimer()
+    {
+        Cia6526 cia = new();
+        cia.Write(ControlA, 8);
+        cia.Write(TimerALow, 3);
+        cia.Write(TimerAHigh, 0);
+        cia.Peek(ControlA).Should().Be(9);
+        Advance(cia, 5);
+        cia.Peek(InterruptControl).Should().Be(0);
+        cia.Tick();
+        cia.Peek(InterruptControl).Should().Be(1);
+        (cia.Peek(ControlA) & 1).Should().Be(0);
+
+        cia.Write(ControlB, 0);
+        cia.Write(TimerBLow, 3);
+        cia.Write(TimerBHigh, 0);
+        cia.Peek(ControlB).Should().Be(0);
+        Advance(cia, 2);
+        cia.Peek(TimerBLow).Should().Be(3);
+        Advance(cia, 10);
+        cia.Peek(TimerBLow).Should().Be(3, "it is still stopped");
+    }
+
+    /// <summary>
     ///  A stop takes effect two cycles after its write, so the counter counts twice more.
     /// </summary>
     [TestMethod]

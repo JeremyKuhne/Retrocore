@@ -9,13 +9,13 @@ namespace Retrocore.Machines.Chips;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Written from the 6526 data sheet. Each <see cref="Tick"/> is one φ2 cycle, after that cycle's register access.
-///   A timer starts counting two cycles after the write that starts it and stops two cycles after the write that
-///   stops it, counting the write's own cycle as the first. A forced load, or a load from a high-byte write while
-///   the timer is stopped, reaches the counter in the cycle after the write, and that cycle does not count. A count
-///   while the counter is 0 is the underflow, which reloads the latch instead of counting, so a latch of N
-///   underflows every N + 1 counts: every cycle for a latch of 0, and every (A + 1) × (B + 1) cycles for timer B
-///   counting timer A's underflows.
+///   Written from the 6526 data sheet. Each <see cref="Tick"/> is one φ2 cycle, after that cycle's register access. A
+///   timer starts counting two cycles after the write that starts it and stops two cycles after the write that stops
+///   it, counting the write's own cycle as the first. A forced load, or a load from a high-byte write while the timer
+///   is stopped, reaches the counter in the cycle after the write, and that cycle does not count; in one-shot mode that
+///   high-byte write also starts the timer, though START is clear, as MAME's does. A count while the counter is 0 is
+///   the underflow, which reloads the latch instead of counting, so a latch of N underflows every N + 1 counts: every
+///   cycle for a latch of 0, and every (A + 1) × (B + 1) cycles for timer B counting timer A's underflows.
 ///  </para>
 ///  <para>
 ///   The original 6526 pulls its IRQ pin low a cycle after the flag, and loses timer B's flag when the interrupt
@@ -38,6 +38,7 @@ public sealed class Cia6526
     private const byte Start = Cia6526Timer.Start;
     private const byte PortBOutputOn = 2;
     private const byte ForceLoad = 16;
+    private const byte OneShot = 8;
 
     private readonly Cia6526Timer _timerA = new();
     private readonly Cia6526Timer _timerB = new();
@@ -307,13 +308,13 @@ public sealed class Cia6526
                 _timerA.Latch = (ushort)((_timerA.Latch & 0xFF00) | value);
                 break;
             case 5:
-                WriteLatchHigh(_timerA, _cra, value);
+                _cra = WriteLatchHigh(_timerA, _cra, value);
                 break;
             case 6:
                 _timerB.Latch = (ushort)((_timerB.Latch & 0xFF00) | value);
                 break;
             case 7:
-                WriteLatchHigh(_timerB, _crb, value);
+                _crb = WriteLatchHigh(_timerB, _crb, value);
                 break;
             case 8:
                 WriteTod(0, value);
@@ -444,13 +445,18 @@ public sealed class Cia6526
         _cntOutput = true;
     }
 
-    private static void WriteLatchHigh(Cia6526Timer timer, byte control, byte value)
+    // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, as MAME's 6526 does; the
+    // data sheet says only that it loads, so this is provisional until the CIA test programs (phase C1e) settle it.
+    private static byte WriteLatchHigh(Cia6526Timer timer, byte control, byte value)
     {
         timer.Latch = (ushort)((value << 8) | (timer.Latch & 255));
-        if ((control & Start) == 0)
+        if ((control & Start) != 0)
         {
-            timer.LoadRequested = true;
+            return control;
         }
+
+        timer.LoadRequested = true;
+        return (control & OneShot) != 0 ? WriteControl(timer, control, (byte)(control | Start)) : control;
     }
 
     private static byte WriteControl(Cia6526Timer timer, byte control, byte value)

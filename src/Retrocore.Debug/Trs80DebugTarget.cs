@@ -41,6 +41,10 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
     private const ushort FirstTemporary = 0x40B5;
     private const ushort ErrorCode = 0x409A;
     private const ushort CurrentLine = 0x40A2;
+
+    // TXTTAB, the program's first line, and SAVTXT, the statement NEWSTT saved for errors, RESUME and CONT.
+    private const ushort TextStart = 0x40A4;
+    private const ushort SavedText = 0x40E6;
     private const ushort ErrorLine = 0x40F0;
     private const ushort InErrorHandler = 0x40F2;
     private const int ForEntrySize = 17;
@@ -394,6 +398,12 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Level II's SAVTXT moves too, where NEWSTT would have left it, so an error in the new statement RESUMEs and
+    ///   CONTinues there.
+    ///  </para>
+    /// </remarks>
     public void SetBasicStatement(int line, int textPointer)
     {
         if (_level1 is { } level1)
@@ -402,12 +412,17 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
             return;
         }
 
+        int saved = MicrosoftSavedText.For(Word, Word(TextStart), textPointer);
+        Poke(SavedText, (byte)saved);
+        Poke((ushort)(SavedText + 1), (byte)(saved >> 8));
         Poke(CurrentLine, (byte)line);
         Poke((ushort)(CurrentLine + 1), (byte)(line >> 8));
         Z80Registers registers = _machine.Processor.Registers;
         registers.HL = (ushort)textPointer;
         _machine.Processor.Registers = registers;
     }
+
+    private int Word(int address) => Peek((ushort)address) | (Peek((ushort)(address + 1)) << 8);
 
     /// <inheritdoc/>
     /// <remarks>

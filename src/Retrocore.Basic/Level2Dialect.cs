@@ -27,9 +27,19 @@ internal sealed class Level2Dialect : BasicDialect
     private const byte ElseToken = 0x95;
     private const byte PrintToken = 0xB2;
     private const byte ApostropheToken = 0xFB;
-    private const int StackTop = 0x40A0;
+
+    /// <summary>
+    ///  STKTOP: the bottom of string space, which the stack sits below.
+    /// </summary>
+    internal const int StackTop = 0x40A0;
+
     private const int StackRoom = 0x100;
-    private const int DefaultTypes = 0x4101;
+
+    /// <summary>
+    ///  DEFTBL: each letter's type, as DEFINT, DEFSNG, DEFDBL and DEFSTR set it.
+    /// </summary>
+    internal const int DefaultTypes = 0x4101;
+
     private const int Letters = 26;
     private const byte SingleType = 4;
     private const int ErrorHandlerLine = 0x40F0;

@@ -26,7 +26,10 @@ namespace Retrocore.Basic;
 /// </remarks>
 internal sealed class Model100Dialect : BasicDialect
 {
-    private const int StackTop = 0xF678;
+    /// <summary>
+    ///  STKTOP: the bottom of string space, which the stack sits below.
+    /// </summary>
+    internal const int StackTop = 0xF678;
 
     // The error handler TEXT, TELCOM, ADDRSS, SCHEDL and the menu set, and the menu clears to start a program; and the
     // directory entry of the program BASIC has open, which the menu sets when it starts a .BA file, and BASIC when it
@@ -38,8 +41,12 @@ internal sealed class Model100Dialect : BasicDialect
     private const int BasicFileType = 0x80;
     private const int HiddenFlag = 0x08;
 
-    // DEFTBL, each letter's type, which the ROM's clear sets to double; and ON ERROR GOTO's line and its flag.
-    private const int DefaultTypes = 0xFBBA;
+    /// <summary>
+    ///  DEFTBL: each letter's type, which the ROM's clear sets to double.
+    /// </summary>
+    internal const int DefaultTypes = 0xFBBA;
+
+    // ON ERROR GOTO's line and its flag.
     private const int Letters = 26;
     private const byte DoubleType = 8;
     private const int OnErrorLine = 0xFBA5;

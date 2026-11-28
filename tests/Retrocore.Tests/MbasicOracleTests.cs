@@ -193,6 +193,25 @@ public sealed class MbasicOracleTests
         variables.Read(array.Kind, array.ElementAddress([3])).Number.Should().Be(7);
     }
 
+    /// <summary>
+    ///  A string the debugger writes goes where MBASIC's own GETSPA would put it, a byte above FRETOP, so MBASIC's next
+    ///  string does not overwrite its first character.
+    /// </summary>
+    [TestMethod]
+    public void AWrittenStringIsKept()
+    {
+        KayproMachine machine = StartMbasic();
+        Command(machine, "E$=\"HI\"+\"\"");
+        BasicVariables variables = new(BasicDialect.Mbasic, new DelegateBasicMemory(
+            address => machine.Bus.PeekRam((ushort)address),
+            (address, value) => machine.Bus.PokeRam((ushort)address, value)));
+
+        BasicVariable e = variables.Find("E$") ?? throw new AssertFailedException("E$");
+        variables.Write(e.Kind, e.ValueAddress, BasicValue.Of("WORLD"u8.ToArray()));
+        Command(machine, "F$=\"AB\"+\"C\":PRINT E$;F$");
+        KayproTests.Screen(machine).Should().Contain("WORLDABC");
+    }
+
     private static KayproMachine StartMbasic()
     {
         KayproMachine machine = KayproTests.Boot("cpm22-rom149.img", "MBasic.img");

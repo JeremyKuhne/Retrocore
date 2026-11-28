@@ -198,7 +198,7 @@ internal sealed partial class Trs80Model100DebugTarget
     /// </remarks>
     public void SetBasicStatement(int line, int textPointer)
     {
-        int saved = IsLineStart(textPointer - 3) ? textPointer - 4 : textPointer;
+        int saved = MicrosoftSavedText.For(Word, Word(TextStart), textPointer);
         Poke(SavedText, (byte)saved);
         Poke((ushort)(SavedText + 1), (byte)(saved >> 8));
         Poke(CurrentLine, (byte)line);
@@ -290,21 +290,6 @@ internal sealed partial class Trs80Model100DebugTarget
         // From here the CPU's movements say; until then, memory: at the menu, or at BASIC's prompt as a RAM image left
         // it, read where the launch left the PC (BasicInDirectMode's remarks).
         _inBasic = InBasicsCode() && BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
-    }
-
-    // Whether a line of the program starts at the address, from BASIC's text along the lines' links.
-    private bool IsLineStart(int address)
-    {
-        int at = Word(TextStart);
-        for (int count = 0; count < 0x10000 && at is > 0 and < 0xFFFF && Word(at) != 0; count++)
-        {
-            if (at == address) { return true; }
-            int next = Word(at);
-            if (next <= at) { return false; }
-            at = next;
-        }
-
-        return false;
     }
 
     // Whether the PC is where BASIC's code runs: the main ROM, or the ROM's block in RAM.

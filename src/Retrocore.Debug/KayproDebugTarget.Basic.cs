@@ -152,8 +152,17 @@ internal sealed partial class KayproDebugTarget
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   SAVTXT moves too, where NEWSTT would have left it, so an error in the new statement RESUMEs and CONTinues
+    ///   there.
+    ///  </para>
+    /// </remarks>
     public void SetBasicStatement(int line, int textPointer)
     {
+        int saved = MicrosoftSavedText.For(Word, Word(MbasicMemory.TXTTAB), textPointer);
+        BasicPoke(MbasicMemory.SAVTXT, (byte)saved);
+        BasicPoke(MbasicMemory.SAVTXT + 1, (byte)(saved >> 8));
         BasicPoke(MbasicMemory.CURLIN, (byte)line);
         BasicPoke(MbasicMemory.CURLIN + 1, (byte)(line >> 8));
         Z80Registers registers = _machine.Processor.Registers;

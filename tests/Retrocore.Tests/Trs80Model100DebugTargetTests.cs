@@ -152,12 +152,14 @@ public sealed class Trs80Model100DebugTargetTests
             LookLikeBasic(inRom);
             inRom.AddSdkModules(new(), directory: null);
             inRom.BasicInDirectMode.Should().BeTrue("memory looks like BASIC's prompt with the PC in the ROM");
+            SetPC(inRom, 0xF5FF);
+            inRom.BasicInDirectMode.Should().BeTrue("RST 7.5's hook is the ROM's code in RAM");
+            SetPC(inRom, 0x9000);
+            inRom.BasicInDirectMode.Should().BeFalse("a program in RAM is running");
 
             Trs80Model100DebugTarget inRam = Launch(Path.Join(folder, "ram.ram"));
             LookLikeBasic(inRam);
-            I8080Registers registers = inRam.Machine.Processor.Registers;
-            registers.PC = 0x9000;
-            inRam.Machine.Processor.Registers = registers;
+            SetPC(inRam, 0x9000);
             inRam.AddSdkModules(new(), directory: null);
             inRam.BasicInDirectMode.Should().BeFalse("a program in RAM is running");
         }
@@ -168,7 +170,8 @@ public sealed class Trs80Model100DebugTargetTests
     }
 
     /// <summary>
-    ///  A program BASIC's CALL reaches is not BASIC: TEXT, at $5DEE, sets its error hook.
+    ///  A program BASIC's CALL reaches is not BASIC: one in RAM, here a jump to itself, and TEXT, at $5DEE, which sets
+    ///  its error hook. Entering BASIC's prompt from TEXT clears the hook as the menu does.
     /// </summary>
     [TestMethod]
     public void BasicsCallLeavesTheBasicPrompt()
@@ -178,13 +181,33 @@ public sealed class Trs80Model100DebugTargetTests
         {
             Trs80Model100DebugTarget target = Launch(Path.Join(folder, "m100.ram"));
             target.AddSdkModules(new(), directory: null);
+            BasicRom rom = target.BasicRom ?? throw new InvalidOperationException("The ROM's source has no BASIC.");
             Step(target, 3);
             target.Key('\r').Should().BeTrue();
             Step(target, 2);
             target.BasicInDirectMode.Should().BeTrue("RETURN on the menu's first entry starts BASIC");
+            target.Poke(0x9000, 0xC3);
+            target.Poke(0x9001, 0x00);
+            target.Poke(0x9002, 0x90);
+            foreach (char key in "CALL 36864\r") { target.Key(key); }
+            Step(target, 2);
+
+            // Out of the interrupts, which run in the ROM.
+            for (int step = 0; step < 100_000 && target.Machine.Processor.Registers.PC != 0x9000; step++)
+            {
+                target.StepCycle();
+            }
+
+            target.Machine.Processor.Registers.PC.Should().Be(0x9000, "the CALL reached the loop");
+            target.BasicInDirectMode.Should().BeFalse("the program in RAM is running");
+            target.EnterBasicPrompt(rom);
+            Step(target, 1);
+            target.BasicInDirectMode.Should().BeTrue("the debugger entered BASIC's prompt");
             foreach (char key in "CALL 24046\r") { target.Key(key); }
             Step(target, 2);
             target.BasicInDirectMode.Should().BeFalse("TEXT is running");
+            target.EnterBasicPrompt(rom);
+            target.BasicInDirectMode.Should().BeTrue("entering BASIC's prompt clears TEXT's error hook");
         }
         finally
         {
@@ -557,10 +580,19 @@ public sealed class Trs80Model100DebugTargetTests
         }
     }
 
-    // Runs the target instruction by instruction, as the debugger does, for a time in seconds.
+    private static void SetPC(Trs80Model100DebugTarget target, ushort pc)
+    {
+        I8080Registers registers = target.Machine.Processor.Registers;
+        registers.PC = pc;
+        target.Machine.Processor.Registers = registers;
+    }
+
+    // Runs the target instruction by instruction, as the debugger does, for a time in seconds, ending between
+    // instructions.
     private static void Step(Trs80Model100DebugTarget target, double seconds)
     {
         ulong end = target.CycleCount + (ulong)(seconds * Trs80Model100Timing.ClockHertz);
         while (target.CycleCount < end) { target.StepCycle(); }
+        while (!target.Machine.Processor.IsInstructionBoundary) { target.StepCycle(); }
     }
 }

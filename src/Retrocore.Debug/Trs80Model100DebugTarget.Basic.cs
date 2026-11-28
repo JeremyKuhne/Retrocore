@@ -15,8 +15,11 @@ internal sealed partial class Trs80Model100DebugTarget
     // program and TEXT, TELCOM, ADDRSS, SCHEDL and MENU set.
     private const ushort ErrorHook = 0xF652;
 
-    // The first address of RAM, above the ROM: whatever runs there is a program in RAM, never BASIC.
-    private const ushort RamStart = 0x8000;
+    // The ROM's end, and the code the cold start copies from RAMIMG to RAM, which the ROM runs there (RST 7.5's hook,
+    // OUT's and INP's): BASIC runs only in these, so the PC anywhere else is another program.
+    private const ushort RomEnd = 0x8000;
+    private const ushort RamCode = 0xF5F0;
+    private const int RamCodeSize = 0x90;
     private const ushort CurrentLine = 0xF67A;
     private const ushort StackTop = 0xF678;
     private const ushort SavedStack = 0xFB9D;
@@ -25,8 +28,9 @@ internal sealed partial class Trs80Model100DebugTarget
     private const ushort OnErrorLine = 0xFBA5;
     private const ushort InErrorHandler = 0xFBA7;
 
-    // What STKINI clears besides the stack, after the error hook, which the menu clears to start BASIC: the user functions' and parameters' words, two flags, and through FINPRT
-    // the file output goes to ($FC8C, MBASIC's PTRFIL) and the printer flag (PRTFLG).
+    // What entering the prompt clears besides the stack: the error hook, as the menu's start of BASIC does; then as
+    // STKINI does, the user functions' and parameters' words and two flags; and as FINPRT does, the file output goes
+    // to ($FC8C, MBASIC's PTRFIL) and the printer flag (PRTFLG).
     private static readonly ushort[] s_clearedWords = [ErrorHook, 0xFBD4, 0xFBD6, 0xFBDB, 0xFBE4, 0xFC8C];
     private static readonly ushort[] s_clearedBytes = [0xFBE1, 0xFB96, 0xF675];
 
@@ -72,18 +76,20 @@ internal sealed partial class Trs80Model100DebugTarget
     ///   The current line is $FFFF at the menu and in every program it runs, so BASIC is at its prompt only while it is
     ///   the program running. That is known from the CPU. The menu runs from MENU, the loop it starts every program
     ///   from, and BASIC's prompt and statements pass READY, MAIN and GONE, all in the ROM. A program BASIC reaches by
-    ///   CALL passes none of these: one in RAM has the PC there, and the ROM's own (TEXT, TELCOM, ADDRSS and SCHEDL)
-    ///   each set the error hook, which BASIC leaves clear.
+    ///   CALL passes none of these: one in RAM has the PC outside the ROM and the ROM's own code in RAM
+    ///   ($F5F0-$F67F), and the ROM's programs (TEXT, TELCOM, ADDRSS and SCHEDL) each set the error hook, which BASIC
+    ///   leaves clear. A program in RAM still reads as BASIC while it calls the ROM.
     ///  </para>
     ///  <para>
     ///   Until the CPU passes MENU, READY, MAIN or GONE, from when the ROM's source is added, memory says, and it is
-    ///   false with the PC in RAM: a .CO program the menu started leaves memory as BASIC's prompt does. One stopped in
-    ///   the ROM's routines when a RAM image was saved still reads as BASIC until the CPU passes one of them.
+    ///   false with the PC outside BASIC's code: a .CO program the menu started leaves memory as BASIC's prompt does.
+    ///   One stopped in the ROM's routines when a RAM image was saved still reads as BASIC until the CPU next passes
+    ///   the menu or BASIC.
     ///  </para>
     /// </remarks>
     public bool BasicInDirectMode => _inBasic is { } known
         ? known
-            && _machine.Processor.Registers.PC < RamStart
+            && InBasicsCode()
             && BasicCurrentLine == 0xFFFF
             && Word(ErrorHook) == 0
         : BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
@@ -180,9 +186,9 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   As STKINI does: the stack starts below STKTOP with a zero word at its base, which FNDFOR stops at, the string
-    ///   temporaries are freed, the user functions' state is cleared, and output goes back to the screen; direct mode
-    ///   is marked. READY then prints Ok, as after an error.
+    ///   As the menu's start of BASIC clears the error hook, then as STKINI does: the stack starts below STKTOP with a
+    ///   zero word at its base, which FNDFOR stops at, the string temporaries are freed, the user functions' state is
+    ///   cleared, and output goes back to the screen; direct mode is marked. READY then prints Ok, as after an error.
     ///  </para>
     /// </remarks>
     public void EnterBasicPrompt(BasicRom rom)
@@ -253,9 +259,15 @@ internal sealed partial class Trs80Model100DebugTarget
         _errorLetters = (int)errors - 2;
 
         // From here the CPU's movements say; until then, memory: at the menu, or at BASIC's prompt as a RAM image left
-        // it. A RAM image saved while a .CO program ran leaves memory as BASIC's prompt does, but the PC in RAM.
-        _inBasic = _machine.Processor.Registers.PC < RamStart
-            && BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
+        // it. A RAM image saved while a .CO program ran leaves memory as BASIC's prompt does, but not the PC.
+        _inBasic = InBasicsCode() && BasicDialect.Model100.InDirectMode(new TargetBasicMemory(this));
+    }
+
+    // Whether the PC is where BASIC's code runs: the ROM, or the ROM's code in RAM.
+    private bool InBasicsCode()
+    {
+        ushort pc = _machine.Processor.Registers.PC;
+        return pc < RomEnd || pc - RamCode is >= 0 and < RamCodeSize;
     }
 
     private int Word(int address) => Peek((ushort)address) | (Peek((ushort)(address + 1)) << 8);

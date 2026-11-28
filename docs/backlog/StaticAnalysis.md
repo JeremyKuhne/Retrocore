@@ -785,7 +785,22 @@ with the zero bytes).
 
 ### What it costs
 
-COST_PLACEHOLDER
+`AnalysisLintBenchmarks` (Retrocore.Perf, Release, BenchmarkDotNet's default job, on the Linux container) times,
+for three large roots, the edit path that publishes the first diagnostics (the assembly and the documentation lint,
+which this change leaves as it was) and the analyses after it: from nothing, again with nothing changed, as after
+typing in a comment, and after an operand changed (`lda #1` to `#2`, two versions in turn):
+
+| Root | Edit path | Analyses, cold | Unchanged | After an edit |
+|---|---|---|---|---|
+| BBC MOS | 134 ms, 39 MB | 72 ms, 51 MB | 16 ms, 10 MB | 17 ms, 10 MB |
+| AppleSoft | 158 ms, 79 MB | 14 ms, 8 MB | 10 ms, 7 MB | 10 ms, 7 MB |
+| Business BASIC | 251 ms, 134 MB | 150 ms, 132 MB | 24 ms, 16 MB | 23 ms, 16 MB |
+
+So typing waits no longer for its first diagnostics than before; the analyses' diagnostics follow 10 to 25 ms later
+once a root has been checked, and 15 to 150 ms on its first check. What a check with every routine cached still
+costs is the setup over the whole image (its scan for references and numbers), the conditions' walk and the dead
+code's, and checking each cached routine's bytes. An edit that moves code moves every routine after it, so those
+are analyzed again: the edit above changes no size.
 
 ### Limits and follow-ups
 

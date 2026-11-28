@@ -13,9 +13,10 @@ namespace Retrocore.Debug.Project;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Its file, <c>&lt;name&gt;.interp</c>, is the program as SOS.INTERP: its header and the bytes from the map's load
-///   address, <c>$2000</c>, in the system bank. SOS starts an interpreter at its first byte, so the program's entry is
-///   its first byte, or its first byte is a <c>JMP</c>, which the build checks is there, not where it goes; the program
+///   Its file, <c>&lt;name&gt;.interp</c>, is the program as SOS.INTERP: its header and the bytes from its load
+///   address, which the map places at the top of the interpreter's bank, ending at or below <c>$9FFF</c>. SOS starts
+///   an interpreter at its first byte, so the program's entry is its first byte, or its first byte is a <c>JMP</c>,
+///   which the build checks is there, not where it goes; the program
 ///   goes on from it to its entry, where a launch stops, or the launch reports that it did not. The disk, <c>&lt;name&gt;.dsk</c> in DOS order,
 ///   holds the SDK's boot loader, SOS.KERNEL, a SOS.DRIVER with the console's driver, the program as SOS.INTERP, and
 ///   the target's <c>files</c>, each a BIN file (type <c>$06</c>) whose aux type is its <c>address</c>, or 0, for a
@@ -89,7 +90,7 @@ internal sealed class SosEnvironment : TargetEnvironment
         }
         catch (ArgumentException exception)
         {
-            // A target with its own linker configuration is not checked against the map, which keeps it in $2000-$B7FF.
+            // SOS loads an interpreter only in $2000-$B7FF; the writer refuses one outside it.
             throw new ProjectException($"{target.Project.File}: target {target.Name}: it is not a SOS interpreter: {exception.Message}");
         }
 

@@ -1066,9 +1066,9 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
-    ///  A <c>sos</c> program whose code runs past <c>$A000</c>, in the fixed system RAM above the switched bank SOS gives
-    ///  the interpreter below it, has its lines mapped there too: the launch stops at its entry there, and a breakpoint
-    ///  there stops.
+    ///  A <c>sos</c> program over 32K, which stays at <c>$2000</c> and whose code runs past <c>$A000</c>, in the fixed
+    ///  system RAM above the switched bank SOS gives the interpreter below it, has its lines mapped there too: the
+    ///  launch stops at its entry there, and a breakpoint there stops.
     /// </summary>
     [TestMethod]
     public void SosLaunchMapsLinesInEachBankTheProgramSpans()
@@ -1081,7 +1081,7 @@ public sealed class ProjectLaunchTests
         string main = Write("src/main.s", "    jmp START\n    .res $8000\nSTART:\n    lda #1\nLoop:\n    jmp Loop\n");
         using DapTestClient client = new();
         client.Request("initialize", []);
-        client.Request("launch", Launch("sos"))["project"]?["entry"]?.GetValue<int>().Should().Be(0xA003);
+        client.Request("launch", Launch("sos"))["project"]?["entry"]?.GetValue<int>().Should().Be(0xA003, "over 32K, the program stays at $2000");
         JsonObject set = client.Request("setBreakpoints", new JsonObject
         {
             ["source"] = new JsonObject { ["path"] = main },
@@ -1116,11 +1116,11 @@ public sealed class ProjectLaunchTests
         client.Fails("launch", Launch("disks")).Should().EndWith(
             "a sos target boots its own disk in .D1, so its options and its launch cannot give 'disks'.");
 
-        client.Request("launch", Launch("sos"))["project"]?["entry"]?.GetValue<int>().Should().Be(0x2003);
+        client.Request("launch", Launch("sos"))["project"]?["entry"]?.GetValue<int>().Should().Be(0x9F03, "the program is placed at the top of its bank, at $9F00");
         client.Request("evaluate", new JsonObject
         {
             ["expression"] = "PC"
-        }).String("result").Should().StartWith("$2003");
+        }).String("result").Should().StartWith("$9F03");
 
         JsonObject set = client.Request("setBreakpoints", new JsonObject
         {

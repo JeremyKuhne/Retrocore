@@ -528,6 +528,21 @@ internal sealed partial class SourceAnalysis
             ? new Assembler.Assembler().Assemble(parsed.Project, options)
             : Assembler.Assembler.Failed(parsed);
 
+        // A map that places the program high links it again there, as the build does.
+        AssemblyParseResult reparsed = parsed;
+        AssemblyResult Link(MemoryMap _, AssemblyOptions placed)
+        {
+            reparsed = Assembler.Assembler.Parse(sources, placed);
+            return reparsed.Success
+                ? new Assembler.Assembler().Assemble(reparsed.Project, placed)
+                : Assembler.Assembler.Failed(reparsed);
+        }
+
+        if (result.Success && ProjectBuild.Placed(target, resolver, result, Link) is { } high)
+        {
+            (parsed, result) = (reparsed, high.Result);
+        }
+
         return new(
             root,
             result,

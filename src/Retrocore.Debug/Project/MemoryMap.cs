@@ -30,18 +30,26 @@ namespace Retrocore.Debug.Project;
 ///   (<see cref="With"/>): its <c>free</c> areas leave the reserved areas they overlap, its <c>reserved</c> areas
 ///   leave free RAM, and its <c>load</c> and <c>zeroPage</c> replace the map's.
 ///  </para>
+///  <para>
+///   A map that gives <c>high</c>, an address in its load area, places a program as high as it fits ending at or below
+///   it (<see cref="HighLoad"/>): the build links it at <c>load</c> to take its size, then again on the page boundary
+///   that far below <c>high</c>, as <c>sos</c> places an interpreter at the top of its bank. A program too large for
+///   that, or that grows linked there, stays at <c>load</c>. A target's <c>memoryMap</c> gives its own <c>high</c>,
+///   turns it off with <c>high</c> false, or gives <c>load</c> without <c>high</c>, a fixed address; a map's
+///   <c>high</c> that the target's areas leave outside the free RAM the program loads in ends with that RAM instead.
+///  </para>
 /// </remarks>
 internal sealed class MemoryMap
 {
     /// <summary>
     ///  The fields a map file gives.
     /// </summary>
-    internal static readonly string[] Fields = ["description", "load", "free", "zeroPage", "reserved"];
+    internal static readonly string[] Fields = ["description", "load", "high", "free", "zeroPage", "reserved"];
 
     /// <summary>
     ///  The fields a target's <c>memoryMap</c> can give.
     /// </summary>
-    internal static readonly string[] OverrideFields = ["load", "free", "zeroPage", "reserved"];
+    internal static readonly string[] OverrideFields = ["load", "high", "free", "zeroPage", "reserved"];
 
     /// <summary>
     ///  The fields a memory area gives.
@@ -50,11 +58,12 @@ internal sealed class MemoryMap
 
     private const string Extension = ".map.json";
 
-    private MemoryMap(string file, string description, int load, List<MemoryArea> free, List<MemoryArea> zeroPage, List<MemoryArea> reserved)
+    private MemoryMap(string file, string description, int load, int? high, List<MemoryArea> free, List<MemoryArea> zeroPage, List<MemoryArea> reserved)
     {
         File = file;
         Description = description;
         Load = load;
+        High = high;
         Free = free;
         ZeroPage = zeroPage;
         Reserved = reserved;
@@ -74,6 +83,12 @@ internal sealed class MemoryMap
     ///  Gets where a program loads, in free RAM.
     /// </summary>
     internal int Load { get; }
+
+    /// <summary>
+    ///  Gets the last address a program the build places high may use, or null when it places the program at
+    ///  <see cref="Load"/>.
+    /// </summary>
+    internal int? High { get; }
 
     /// <summary>
     ///  Gets the free RAM, in address order.
@@ -154,10 +169,11 @@ internal sealed class MemoryMap
             ? Address(file, "'load'", loadNode)
             : throw new ProjectException($"{file}: the memory map must give 'load'.");
 
+        int? high = HighEnd(file, "'high'", json["high"]);
         List<MemoryArea> free = Areas(file, "'free'", json["free"], why: false);
         List<MemoryArea> zeroPage = ZeroPageAreas(file, "'zeroPage'", json["zeroPage"]);
         List<MemoryArea> reserved = Areas(file, "'reserved'", json["reserved"], why: true);
-        MemoryMap map = new(file, description, load, Sorted(Merged(free)), Sorted(zeroPage), Sorted(reserved));
+        MemoryMap map = new(file, description, load, high, Sorted(Merged(free)), Sorted(zeroPage), Sorted(reserved));
         map.Validate(file);
         return map;
     }
@@ -174,12 +190,13 @@ internal sealed class MemoryMap
     {
         if (node is not JsonObject json)
         {
-            throw new ProjectException($"{file}: {where}'s 'memoryMap' must be an object of load, free, zeroPage and reserved.");
+            throw new ProjectException($"{file}: {where}'s 'memoryMap' must be an object of load, high, free, zeroPage and reserved.");
         }
 
         string what = $"{where}'s 'memoryMap'";
         Check(file, what, json, OverrideFields);
         if (json["load"] is { } load) { _ = Address(file, $"{what} 'load'", load); }
+        _ = HighEnd(file, $"{what} 'high'", json["high"]);
         _ = Areas(file, $"{what} 'free'", json["free"], why: false);
         _ = ZeroPageAreas(file, $"{what} 'zeroPage'", json["zeroPage"]);
         _ = Areas(file, $"{what} 'reserved'", json["reserved"], why: true);
@@ -215,16 +232,76 @@ internal sealed class MemoryMap
 
         List<MemoryArea> zeroPage = json["zeroPage"] is { } zero ? ZeroPageAreas(file, $"{what} 'zeroPage'", zero) : [.. ZeroPage];
         int load = json["load"] is { } loadNode ? Address(file, $"{what} 'load'", loadNode) : Load;
-        MemoryMap map = new(File, Description, load, Sorted(Merged(free)), Sorted(zeroPage), Sorted(reserved));
+        int? high = json["high"] is { } highNode ? HighEnd(file, $"{what} 'high'", highNode) : json["load"] is null ? High : null;
+        MemoryMap map = new(File, Description, load, high, Sorted(Merged(free)), Sorted(zeroPage), Sorted(reserved));
         if (!map.Free.Any(area => area.Contains(load)))
         {
             throw new ProjectException(
                 $"{file}: target {target.Name}: its program loads at ${load:X4}, which its memory map does not give as free RAM.");
         }
 
+        if (map.High is { } end && !map.HighFits(end))
+        {
+            if (json["high"] is not null)
+            {
+                throw new ProjectException(
+                    $"{file}: target {target.Name}: its program is placed to end at ${end:X4}, which is not above its load address, ${load:X4}, in the same free RAM.");
+            }
+
+            // The map's own high, which the target's areas leave outside the free RAM its program loads in, ends with
+            // that RAM instead.
+            int top = Math.Min(end, map.LoadArea.End);
+            map = new(File, Description, load, top > load ? top : null, [.. map.Free], [.. map.ZeroPage], [.. map.Reserved]);
+        }
+
         map.Validate($"{file}: {what}");
         return map;
     }
+
+    /// <summary>
+    ///  Gets where a program goes when the map places it high: the page boundary below <see cref="High"/> by the size
+    ///  it took linked at <see cref="Load"/>, from the load address to the end of the last section that runs on from
+    ///  it, its uninitialized data included.
+    /// </summary>
+    /// <param name="result">The assembly linked at <see cref="Load"/>.</param>
+    /// <returns>
+    ///  The address, or null when the map does not place a program high, no section starts at the load address, or
+    ///  the program would go no higher.
+    /// </returns>
+    internal int? HighLoad(AssemblyResult result)
+    {
+        if (High is not { } last || End(result) < Load) { return null; }
+        int load = (last + 1 - (End(result) - Load + 1)) & ~0xFF;
+        return load > Load ? load : null;
+    }
+
+    /// <summary>
+    ///  Gets the last address a program takes from <see cref="Load"/>: the end of the last section that runs on from
+    ///  it, its uninitialized data included.
+    /// </summary>
+    /// <param name="result">The assembly.</param>
+    /// <returns>The address, or the one below <see cref="Load"/> when no section starts there.</returns>
+    internal int End(AssemblyResult result)
+    {
+        int end = Load - 1;
+        foreach (AssemblySection section in result.Sections.Where(section => section.Size > 0 && section.Origin >= Load).OrderBy(section => section.Origin))
+        {
+            if (section.Origin > end + 1) { break; }
+            end = Math.Max(end, section.Origin + section.Size - 1);
+        }
+
+        return end;
+    }
+
+    // Whether a program placed high may end at an address: above the load address, in the same free RAM.
+    private bool HighFits(int end) => end > Load && LoadArea.Contains(end);
+
+    /// <summary>
+    ///  Gets the map with a program placed at an address in its load area, no longer placed high.
+    /// </summary>
+    /// <param name="load">The address.</param>
+    /// <returns>The map.</returns>
+    internal MemoryMap At(int load) => new(File, Description, load, high: null, [.. Free], [.. ZeroPage], [.. Reserved]);
 
     /// <summary>
     ///  Gets the linker configuration the build uses when a target gives none: <c>STARTUP</c>, <c>CODE</c>,
@@ -370,6 +447,11 @@ internal sealed class MemoryMap
         {
             throw new ProjectException($"{file}: the load address ${Load:X4} is not in free RAM.");
         }
+
+        if (High is { } end && !HighFits(end))
+        {
+            throw new ProjectException($"{file}: 'high', ${end:X4}, is not above the load address in the same free RAM.");
+        }
     }
 
     private static List<MemoryArea> Areas(string file, string what, JsonNode? node, bool why)
@@ -468,6 +550,14 @@ internal sealed class MemoryMap
             && int.TryParse(text.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out address)
             && address is >= 0 and <= 0xFFFF;
     }
+
+    // A 'high': the last address a program placed high may use, or null for none or false.
+    private static int? HighEnd(string file, string what, JsonNode? node) =>
+        node is null || (node is JsonValue value && value.TryGetValue(out bool flag) && !flag)
+            ? null
+            : node.GetValueKind() == JsonValueKind.String && TryAddress(node.GetValue<string>(), out int address)
+                ? address
+                : throw new ProjectException($"{file}: {what} must be an address such as \"$9FFF\", or false.");
 
     private static string? Text(JsonNode? node) =>
         node is JsonValue value && value.GetValueKind() == JsonValueKind.String ? value.GetValue<string>() : null;

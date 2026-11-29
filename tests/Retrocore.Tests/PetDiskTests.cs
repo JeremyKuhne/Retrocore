@@ -3,7 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using System.IO.Compression;
+using Retrocore.Debug;
 using Retrocore.Machines.Commodore;
+using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
 
 namespace Retrocore.Tests;
@@ -16,6 +18,46 @@ namespace Retrocore.Tests;
 [TestClass]
 public class PetDiskTests
 {
+    /// <summary>
+    ///  Both mechanisms on either IEEE-488 unit unpace when their controller runs them.
+    /// </summary>
+    /// <param name="model">The dual-drive model.</param>
+    [TestMethod]
+    [DataRow("4040")]
+    [DataRow("2040")]
+    public void MediaSpeedTracksBothIeeeMechanisms(string model)
+    {
+        PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, Path.Join(BasicNames.Inputs, "Pet")), PetModel.Pet4032, 32);
+        Cbm4040 unit = machine.AddDisk(new Cbm4040Roms(new byte[0x3000], new byte[0x400], new byte[0x800], model), 8);
+        unit.Drive0.Insert(CommodoreDisk.Blank(), "zero", "D64");
+        unit.Drive1.Insert(CommodoreDisk.Blank(), "one", "D64");
+        MediaSpeedPolicy speed = new(new PetDebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        speed.Accelerated.Should().BeFalse();
+
+        unit.Via.Write(2, 0x30);
+        unit.Via.Write(0, 0x10);
+        unit.UpdateControllerOutputs();
+        unit.Drive0.Activity.Should().NotBe(DeviceActivity.Idle);
+        speed.Active(tape: false).Should().BeSameAs(unit.Drive0);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+
+        unit.Via.Write(0, 0x20);
+        unit.UpdateControllerOutputs();
+        unit.Drive0.Activity.Should().Be(DeviceActivity.Idle);
+        unit.Drive1.Activity.Should().NotBe(DeviceActivity.Idle);
+        speed.Active(tape: false).Should().BeSameAs(unit.Drive1);
+        speed.Accelerated.Should().BeTrue();
+        unit.Via.Write(0, 0x30);
+        unit.UpdateControllerOutputs();
+        speed.Active(tape: false).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
+    }
+
     private static string DemoZip => Path.Join(
         ExternalTestData.Root, "pet-media", "extract", "pet_flop", "pet_flop", "2040demo.zip");
 
@@ -66,12 +108,15 @@ public class PetDiskTests
     /// <returns>The screen.</returns>
     internal static string[] Command(PetMachine machine, string command, int seconds = 60)
     {
+        PetDebugTarget target = new(machine);
         foreach (char c in command + "\r")
         {
             machine.Keyboard.Type((byte)c).Should().BeTrue($"the PET has a key for {c}");
         }
 
-        while (machine.Keyboard.IsTyping) { machine.Run(TimeSpan.FromSeconds(0.05)); }
+        // These callers test the IEEE drive and its ROM, so retain the real disk path.
+        MediaRun.Until(target, () => !machine.Keyboard.IsTyping, (ulong)target.ClockHertz * (ulong)(command.Length + 1),
+            "PET disk command typing", disk: MediaSpeed.Normal);
 
         // A numbered line is stored and BASIC goes back to its input without a new READY., so it is done once typed.
         if (command.Length > 0 && char.IsAsciiDigit(command[0]))
@@ -82,18 +127,31 @@ public class PetDiskTests
 
         // A command longer than a row wraps, so the echo's last row holds only the command's last 40 or fewer.
         string tail = command[((command.Length - 1) / 40 * 40)..];
-        for (int tenth = 0; tenth < seconds * 10; tenth++)
+        MediaRun.Until(target, Ready, (ulong)target.ClockHertz * (ulong)seconds, "PET disk command", disk: MediaSpeed.Normal);
+        return machine.ReadTextScreen();
+
+        bool Ready()
         {
-            machine.Run(TimeSpan.FromSeconds(0.1));
             string[] screen = machine.ReadTextScreen();
             int line = Array.FindLastIndex(screen, text => text.TrimEnd().EndsWith(tail, StringComparison.Ordinal));
-            if (line >= 0 && screen.Skip(line + 1).Any(text => text.StartsWith("READY.", StringComparison.Ordinal)))
-            {
-                return screen;
-            }
+            return line >= 0 && screen.Skip(line + 1).Any(text => text.StartsWith("READY.", StringComparison.Ordinal));
         }
+    }
 
-        return machine.ReadTextScreen();
+    /// <summary>
+    ///  The command wait follows the SDK BASIC ROM's echo and fresh prompt.
+    /// </summary>
+    [TestMethod]
+    public void CommandWaitsForTheBasicPrompt()
+    {
+        PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, Path.Join(BasicNames.Inputs, "Pet")), PetModel.Pet4032, 32);
+        PetMachineTests.RunToReady(machine);
+        string[] screen = Command(machine, "PRINT 6*7");
+        screen.Should().Contain(line => line.TrimEnd() == " 42", string.Join('\n', screen));
+
+        Command(machine, "10 PRINT\"FROM BASIC\"");
+        screen = Command(machine, "RUN");
+        screen.Should().Contain(line => line.TrimEnd() == "FROM BASIC", string.Join('\n', screen));
     }
 
     /// <summary>
@@ -257,11 +315,9 @@ public class PetDiskTests
     private static void Answer(PetMachine machine, string command, string answer, int seconds = 60)
     {
         foreach (char c in command + "\r") { machine.Keyboard.Type((byte)c); }
-        for (int tenth = 0; tenth < 100; tenth++)
-        {
-            machine.Run(TimeSpan.FromSeconds(0.1));
-            if (machine.ReadTextScreen().Any(line => line.Contains("SURE", StringComparison.Ordinal))) { break; }
-        }
+        PetDebugTarget target = new(machine);
+        MediaRun.Until(target, () => machine.ReadTextScreen().Any(line => line.Contains("SURE", StringComparison.Ordinal)),
+            (ulong)target.ClockHertz * 10, "PET disk confirmation", disk: MediaSpeed.Normal);
 
         string[] screen = Command(machine, answer, seconds);
         screen.Should().Contain(line => line.StartsWith("READY.", StringComparison.Ordinal), string.Join('\n', screen));

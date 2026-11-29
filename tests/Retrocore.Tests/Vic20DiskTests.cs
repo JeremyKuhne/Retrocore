@@ -3,9 +3,11 @@
 // See LICENSE file in the project root for full license information
 
 using System.IO.Compression;
+using Retrocore.Debug;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Machines.Commodore.Vic20;
+using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
 
 namespace Retrocore.Tests;
@@ -23,6 +25,34 @@ namespace Retrocore.Tests;
 [TestClass]
 public class Vic20DiskTests
 {
+    /// <summary>
+    ///  Both serial drive models unpace only while the mounted mechanism runs.
+    /// </summary>
+    /// <param name="model">The drive model.</param>
+    [TestMethod]
+    [DataRow("1540")]
+    [DataRow("1541")]
+    public void MediaSpeedTracksTheSerialMechanism(string model)
+    {
+        Vic20Machine machine = new(new Vic20Roms(new byte[0x2000], new byte[0x2000], new byte[0x1000]));
+        Cbm1541 unit = machine.AddDisk(new Cbm1541Roms(new byte[0x2000], new byte[0x2000], model));
+        unit.Drive.Insert(CommodoreDisk.Blank(), "blank", "D64");
+        MediaSpeedPolicy speed = new(new Vic20DebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        speed.Accelerated.Should().BeFalse();
+        unit.Drive.Motor = true;
+        unit.Drive.Activity.Should().NotBe(DeviceActivity.Idle);
+        speed.Active(tape: false).Should().BeSameAs(unit.Drive);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        unit.Drive.Motor = false;
+        speed.Active(tape: false).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
+    }
+
     /// <summary>
     ///  Makes a machine with a drive as device 8, at power-on, or marks the test inconclusive without the dumps.
     /// </summary>

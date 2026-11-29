@@ -110,7 +110,7 @@ public sealed class SosBootDiskTests
         SosVolumeBuilder builder = KernelOnly(Apple3SdkModules.BuildSosBoot(SdkDirectory), Apple3SdkModules.BuildSosKernel(SdkDirectory));
         byte[] image = builder.Build(proDosOrder: false);
         machine.Drives[0].Insert(SectorDiskConverter.Convert(image, proDosOrder: false), "sdk", "DSK");
-        RunUntil(machine, "INTERPRETER FILE NOT FOUND", seconds: 30);
+        RunUntil(machine, "INTERPRETER FILE NOT FOUND", seconds: 30, disk: MediaSpeed.Normal);
     }
 
     /// <summary>
@@ -124,15 +124,12 @@ public sealed class SosBootDiskTests
     /// <param name="machine">The machine.</param>
     /// <param name="text">The text.</param>
     /// <param name="seconds">The emulated seconds to wait.</param>
-    internal static void RunUntil(Apple3Machine machine, string text, int seconds)
+    /// <param name="disk">The disk speed; boot-loader fidelity tests select Normal.</param>
+    internal static void RunUntil(Apple3Machine machine, string text, int seconds, MediaSpeed disk = MediaSpeed.Skip)
     {
-        for (int tenth = 0; tenth < seconds * 10; tenth++)
-        {
-            if (Screen(machine).Contains(text, StringComparison.Ordinal)) { return; }
-            machine.Run(TimeSpan.FromSeconds(0.1));
-        }
-
-        Screen(machine).Should().Contain(text);
+        Apple3DebugTarget target = new(machine);
+        MediaRun.Until(target, () => Screen(machine).Contains(text, StringComparison.Ordinal),
+            (ulong)target.ClockHertz * (ulong)seconds, $"SOS screen containing '{text}'", disk: disk);
     }
 
     private static string Screen(Apple3Machine machine) => string.Join('\n', machine.ReadTextScreen());

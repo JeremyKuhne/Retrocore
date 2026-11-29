@@ -25,6 +25,27 @@ public class CommodoreTapeImageTests
         CommodoreWave.Read(CommodoreWave.Write(pulses, rate: 1_000_000)).Pulses.Should().Equal(pulses);
 
     /// <summary>
+    ///  A pulse view cannot change the tape without going through its versioned recording operation.
+    /// </summary>
+    [TestMethod]
+    public void PulseViewCannotBypassTheMediaVersion()
+    {
+        CommodoreTape tape = new([352, 504]);
+        IReadOnlyList<int> view = tape.Pulses;
+        if (view is IList<int> list)
+        {
+            Action replace = () => list[0] = 123;
+            replace.Should().Throw<NotSupportedException>();
+        }
+
+        tape.Version.Should().Be(0);
+        tape.Pulses.Should().Equal(352, 504);
+        tape.Record(0, 123);
+        tape.Version.Should().Be(1);
+        view.Should().Equal((int[])[123], "a view obtained before recording still follows the tape");
+    }
+
+    /// <summary>
     ///  A pause longer than a TAP image holds stays whole in the tape's snapshot and its WAV file, and a TAP save lists
     ///  it as a loss rather than shortening it unsaid.
     /// </summary>

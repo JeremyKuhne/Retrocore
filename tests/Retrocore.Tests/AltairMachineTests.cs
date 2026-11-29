@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
+using Retrocore.Debug;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Chips;
 using Retrocore.Media.Altair;
@@ -423,8 +424,18 @@ public class AltairMachineTests
 
         AltairCassette cassette = machine.Bus.Cassette ?? throw new InvalidOperationException("The 88-ACR is missing.");
         machine.Devices.Should().ContainSingle().Which.Should().BeSameAs(cassette);
+        MediaSpeedPolicy speed = new(new AltairDebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        speed.Accelerated.Should().BeFalse();
         cassette.Play([0xD3, 0x00, 0x41, 0xFF], "test.tap");
         cassette.Activity.Should().Be(Machines.Devices.DeviceActivity.Reading);
+        speed.Active(tape: true).Should().BeSameAs(cassette);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: true, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: true, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        speed.TrySkip(out _).Should().BeFalse();
         RunToHalt(machine);
         byte[] read = [.. Enumerable.Range(0x2000, 4).Select(address => machine.Bus.Peek((ushort)address))];
         read.Should().Equal(0xD3, 0x00, 0x41, 0xFF);
@@ -433,6 +444,8 @@ public class AltairMachineTests
         ((long)machine.Processor.CycleCount).Should().BeGreaterThanOrEqualTo(4L * character);
         cassette.AtEnd.Should().BeTrue();
         cassette.Transport.Position.Should().Be(4);
+        speed.Active(tape: true).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
     }
 
     /// <summary>

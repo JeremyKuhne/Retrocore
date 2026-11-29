@@ -64,16 +64,33 @@ The display offers **Tape speed** and **Disk speed** for the kinds of drives ins
 - **Fast** runs every guest cycle but unthrottles the whole machine while the media is active.
 - **Skip** omits supported transfers. Other operations run at Fast speed without changing your selection.
 
+Unspecified tape and disk speeds both default to Fast, independently.
+
 On the Altair 88-DCDD, disk activity for pacing expires one revolution after the last controller access, unless a
 write is still pending or running. A loaded head alone does not keep the host unthrottled.
+On the BBC, CoCo and TRS-80 cassettes, stopping the tape restores pacing even if the motor relay remains on.
 
-Skip is supported for a project-generated PET 4032 BASIC cassette boot with the verified BASIC 4 ROMs, no
-connected disk unit and no second tape mounted. It plays the real header, takes the program data from the verified
-mounted tape, and lets BASIC finish `LOAD`. Skip preserves the program, load status, tape head and continuation,
-but not the skipped guest time, timer or tape phase, intermediate interrupts, writes or debugger stops.
-Interactive tape loads, other ROMs and tape formats, saves and all disk operations fall back to Fast.
+Skip supports project `LOAD` on cassette 1 and interactive `LOAD` on either cassette of a PET 4032 with the verified
+BASIC 4 ROMs (graphics or business keyboard) or a PET 2001 BASIC 2 with its verified ROMs. No disk unit or tape in the
+other cassette may be connected. The mounted tape must be clean and match the complete canonical single-program tape,
+with the program starting at `$0401`; a synthesized
+`.prg`, a single-program `.t64` and an unmodified canonical `.tap` are examples. The ROM reads the header and selects
+the file first; Skip verifies both copies and takes the program from the mounted tape, then lets the ROM finish
+`LOAD`. Named and unnamed direct-mode loads qualify; a `LOAD` run from a program uses the ROM. While the ROM reads
+the header of a tape that qualifies, and nothing above keeps the load on the ROM, the tape is not reported as falling
+back. That is a prediction: the transfer's boundary also checks the processor's and the tape chips' interrupt state,
+which the ROM sets as the header ends. If it refuses there, the fallback is reported once the data starts to play. Other tapes and
+ROMs, VERIFY, saves and all disk operations fall back to Fast. Writes and saves still run all guest cycles.
+
+Skip preserves the program, load status, tape head and continuation, but not the skipped guest time, timer or tape
+phase, intermediate interrupts, writes or debugger stops. A debugger breakpoint at the transfer boundary stops
+before Skip, and one at its destination stops afterward; breakpoints inside the skipped interval do not fire.
+Instruction stepping, data watchpoints, frozen-memory debugging and `retro/runUntil` automation execute the ROM
+instead.
+Pending keyboard input, including a queued Desktop paste, or any held key at the transfer boundary also leaves the
+load to the ROM.
 Fast PET project tape boots still run the firmware through the full tape load and keep its guest-cycle timing.
-To compare against the Normal path without throttling, choose machine speed `max`.
+For unthrottled but cycle-accurate tests, choose Normal and machine speed `max`.
 
 Skip is also supported for a `level2` project's SYSTEM tape boot on the Model I with Level II 1.2 or 1.3 and on the
 Model III, with the SDK's verified ROMs and the 500 baud tape the build wrote, loading at or above `$4300` and within

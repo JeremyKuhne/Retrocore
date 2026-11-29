@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Machines.Trs80;
 
 namespace Retrocore.Tests;
@@ -134,11 +135,11 @@ public class Trs80RomTests
         byte[] level2 = [.. Dump("rom-a.z1"), .. Dump("rom-b.z2"), .. Dump("rom-c.z3")];
         Trs80Machine machine = new(new() { Doubler = Trs80Doubler.Percom }, new(level2, Dump("mcm6670p.z29")));
         machine.Bus.Disks.Insert(0, Media.Trs80.Jv1Format.Read(File.ReadAllBytes(image)));
-        Run(machine, seconds: 8);
+        RunUntilPrompt(machine, "NEWDOS/80 READY", seconds: 8);
         Screen(machine).Should().Contain("NEWDOS/80 READY");
 
         Type(machine, "DIR 0\r");
-        Run(machine, seconds: 5);
+        RunUntilDisk(machine, () => Screen(machine).Contains("SUPERZAP/CMD", StringComparison.Ordinal), seconds: 5);
         Screen(machine).Should().Contain("80 TRKS").And.Contain("SUPERZAP/CMD");
     }
 
@@ -158,9 +159,9 @@ public class Trs80RomTests
         byte[] level2 = [.. Dump("rom-a.z1"), .. Dump("rom-b.z2"), .. Dump("rom-c.z3")];
         Trs80Machine machine = new(new() { Doubler = Trs80Doubler.Percom }, new(level2, Dump("mcm6670p.z29")));
         machine.Bus.Disks.Insert(0, Media.Trs80.Jv3Format.Read(jv3));
-        Run(machine, seconds: 8);
+        RunUntilPrompt(machine, "NEWDOS/80 READY", seconds: 8);
         Type(machine, "DIR 0\r");
-        Run(machine, seconds: 5);
+        RunUntilDisk(machine, () => Screen(machine).Contains("SUPERZAP/CMD", StringComparison.Ordinal), seconds: 5);
         Screen(machine).Should().Contain("NEWDOS/80 READY").And.Contain("SUPERZAP/CMD");
     }
 
@@ -182,8 +183,20 @@ public class Trs80RomTests
 
     private static void RunUntil(Trs80Machine machine, Func<bool> condition, double seconds)
     {
-        for (int step = 0; step < seconds * 100 && !condition(); step++) { machine.Run(Trs80Timing.ClockHertz / 100); }
-        condition().Should().BeTrue($"within {seconds} seconds");
+        MediaRun.Until(new Trs80DebugTarget(machine, revision: null), condition, (ulong)(seconds * Trs80Timing.ClockHertz),
+            "Model I cassette motor", tape: MediaSpeed.Normal, checkInterval: Trs80Timing.ClockHertz / 100);
+    }
+
+    private static void RunUntilDisk(Trs80Machine machine, Func<bool> condition, double seconds) =>
+        MediaRun.Until(new Trs80DebugTarget(machine, revision: null), condition, (ulong)(seconds * Trs80Timing.ClockHertz),
+            "Model I disk command", checkInterval: Trs80Timing.ClockHertz / 100);
+
+    // Runs until the screen shows the prompt, then half a second more, as a person reads a prompt before typing. A DOS
+    // can draw its prompt before it reads the keyboard, as the Model 4's TRSDOS 6 and LS-DOS do.
+    private static void RunUntilPrompt(Trs80Machine machine, string prompt, double seconds)
+    {
+        RunUntilDisk(machine, () => Screen(machine).Contains(prompt, StringComparison.Ordinal), seconds);
+        machine.Run(Trs80Timing.ClockHertz / 2);
     }
 
     // Types each character, running until the keyboard has pressed and released it.

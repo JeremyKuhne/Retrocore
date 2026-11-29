@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Debug;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Security.Cryptography;
 
@@ -98,10 +99,10 @@ public sealed class Apple2Disk35Tests
         Apple2Machine machine = Machine();
         machine.Bus.Disk35.Drives[0].Insert(BootDisk(Disk35Format.Gcr800), "boot", "PO");
         machine.Reset();
-        for (int second = 0; second < 5 && machine.Bus.Peek(0x07) != 0xA5; second++)
-        {
-            machine.Run(BasicMachines.IIeClock);
-        }
+        // This checks the card's real boot firmware, not a shortcut around it.
+        MediaRun.Until(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced),
+            () => machine.Bus.Peek(0x07) == 0xA5, 5UL * BasicMachines.IIeClock, "3.5-inch boot block",
+            disk: MediaSpeed.Normal);
 
         machine.Bus.Peek(0x07).Should().Be(0xA5, "the boot block ran");
         machine.Bus.Peek(0x06).Should().Be(0x50, "the boot passes slot * 16 in X");
@@ -201,6 +202,31 @@ public sealed class Apple2Disk35Tests
         SmartPort(machine, command: 2, [3, 2, Buffer & 0xFF, Buffer >> 8, 0, 0, 0]).Accumulator.Should().Be(0x2B);
         SmartPort(machine, command: 1, [2, 2, Buffer & 0xFF, Buffer >> 8, 0, 0, 0]).Accumulator.Should().Be(0x04);
         SmartPort(machine, command: 0x0C, [3, 2, Buffer & 0xFF, Buffer >> 8, 0]).Accumulator.Should().Be(0x01);
+    }
+
+    /// <summary>
+    ///  A 3.5-inch block transfer unpaces until its activity indication expires.
+    /// </summary>
+    [TestMethod]
+    public void MediaSpeedTracksThe35Drive()
+    {
+        Apple2Machine machine = Machine();
+        Apple2Disk35Drive drive = machine.Bus.Disk35.Drives[1];
+        drive.Insert(Disk35Disk.Blank(Disk35Format.Gcr800), "data", "PO");
+        MediaSpeedPolicy speed = new(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        speed.Accelerated.Should().BeFalse();
+        SmartPort(machine, command: 1, [3, 2, Buffer & 0xFF, Buffer >> 8, 0, 0, 0]).Accumulator.Should().Be(0);
+        drive.Activity.Should().Be(DeviceActivity.Reading);
+        speed.Active(tape: false).Should().BeSameAs(drive);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        for (int i = 0; i < 50_000; i++) { machine.Bus.Tick(); }
+        speed.Active(tape: false).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
     }
 
     /// <summary>
@@ -326,10 +352,8 @@ public sealed class Apple2Disk35Tests
         machine.Bus.Disk35.Drives[0].Insert(Disk35Disk.Load(File.ReadAllBytes(path), writeProtected: true), path, "PO");
         machine.Bus.Disk35.Drives[1].Insert(Disk35Disk.Blank(Disk35Format.Gcr800), "blank", "PO");
         machine.Reset();
-        for (int tenth = 0; tenth < 50 && !DeviceList(machine).Contains((byte)0xD0); tenth++)
-        {
-            machine.Run(BasicMachines.IIeClock / 10);
-        }
+        MediaRun.Until(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced),
+            () => DeviceList(machine).Contains((byte)0xD0), 5UL * BasicMachines.IIeClock, "ProDOS device list");
 
         DeviceList(machine).Should().Contain((byte[])[0x50, 0xD0]);
     }

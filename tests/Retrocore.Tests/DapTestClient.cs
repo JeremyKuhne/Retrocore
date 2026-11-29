@@ -100,6 +100,7 @@ internal sealed class DapTestClient : DisposableBase
 
     private JsonObject Send(string command, JsonObject arguments)
     {
+        if (command == "launch") { arguments = WithDefaultMediaSpeeds(arguments); }
         int seq = ++_sequence;
         byte[] json = Encoding.UTF8.GetBytes(new JsonObject
         {
@@ -118,6 +119,26 @@ internal sealed class DapTestClient : DisposableBase
 
         response.Int("request_seq").Should().Be(seq);
         return response;
+    }
+
+    /// <summary>
+    ///  Defaults unspecified test media speeds to Skip without overriding a launch or legacy preference.
+    /// </summary>
+    /// <param name="arguments">The launch arguments.</param>
+    /// <returns>A copy with test defaults.</returns>
+    internal static JsonObject WithDefaultMediaSpeeds(JsonObject arguments)
+    {
+        JsonObject launch = arguments.DeepClone().AsObject();
+        if (launch["mediaSpeedDefaults"] is not null and not JsonObject) { return launch; }
+        if (launch["mediaSpeedDefaults"] is not JsonObject defaults)
+        {
+            defaults = [];
+            launch["mediaSpeedDefaults"] = defaults;
+        }
+
+        defaults["tape"] ??= "skip";
+        defaults["disk"] ??= "skip";
+        return launch;
     }
 
     /// <summary>

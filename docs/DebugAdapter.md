@@ -128,15 +128,22 @@ start a new stream.
 ## Media speed
 
 `tapeSpeed` and `diskSpeed` launch arguments accept `normal`, `fast` or `skip`. They are independent of machine
-`speed` and keyboard/peripheral `ioMode`. `retro/mediaSpeed` with `{ "kind": "tape", "mode": "skip" }` changes the
+`speed` and keyboard/peripheral `ioMode`. Each unspecified kind defaults to `fast`; an explicit legacy
+`fastCassette: false` or `fastDisk: false` selects `normal`. `retro/mediaSpeed` with
+`{ "kind": "tape", "mode": "skip" }` changes the
 requested mode; omit both arguments to read the current settings. The response and launch body's `mediaSpeed`
 have `tape` and `disk` values (`null` for a kind not installed).
 
 A project-image launch returns `mediaSpeedResult` with `kind`, `device`, `requested`, `effective`, and `reason`,
 plus `cycles` and `elapsedMilliseconds` for the boot media phase. `effective: "skip"` means a shortcut actually
 ran. `requested: "skip"` with `effective: "fast"` and `reason: "unsupportedOperation"` means real guest cycles ran
-unthrottled. During ordinary execution, `retro/mediaSpeed` reports fallback when a device is seen active in status
-sampling. This is live telemetry, not a transfer log: short or adjacent operations may not produce separate events.
+unthrottled. During ordinary execution, `retro/mediaSpeed` reports an actual Skip transition as `effective: "skip"`
+and reports fallback when a device is seen active in status sampling, except a PET tape that qualifies while the ROM
+reads its header. That exception predicts the transfer: one refused at its boundary is reported as the data plays. Fallback is live telemetry, not a transfer
+log: short or adjacent operations may not produce separate events. Breakpoints at the transfer boundary stop before
+Skip, and the destination boundary is checked afterward; breakpoints inside the omitted interval do not fire.
+Instruction stepping, data watchpoints, frozen-memory debugging and `retro/runUntil` automation run the real
+firmware.
 The requested setting does not change. A DAP `cancel` request naming a pending launch's `requestId`
 can interrupt its project-image boot. Avoid filling the request queue during a paced launch: a full queue pauses
 reading, so cancellation sent behind that backlog waits until the queue can drain.

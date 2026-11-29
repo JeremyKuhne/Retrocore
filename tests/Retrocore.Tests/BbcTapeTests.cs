@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.IO.Compression;
+using Retrocore.Debug;
 using Retrocore.Machines.Acorn;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Acorn;
@@ -18,6 +19,41 @@ public class BbcTapeTests
     // 10 PRINT "BUILT", tokenized: a line is &0D, its number high and low, its length, then its text.
     private static readonly byte[] s_program =
         [0x0D, 0x00, 0x0A, 0x0C, 0xF1, 0x22, (byte)'B', (byte)'U', (byte)'I', (byte)'L', (byte)'T', 0x22, 0x0D, 0xFF];
+
+    /// <summary>
+    ///  Fast and unsupported Skip follow the cassette motor on both BBC models.
+    /// </summary>
+    /// <param name="model">The BBC model.</param>
+    [TestMethod]
+    [DataRow(BbcModel.ModelA)]
+    [DataRow(BbcModel.ModelB)]
+    public void MediaSpeedTracksTheCassette(BbcModel model)
+    {
+        BbcMachine machine = new(new BbcRoms(new byte[BbcRoms.RomSize], new byte[BbcRoms.CharacterRomSize]), model);
+        MediaSpeedPolicy speed = new(new BbcDebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        machine.Cassette.Insert(new AcornTape(), "test.uef");
+        machine.Cassette.Play();
+        speed.Accelerated.Should().BeFalse();
+
+        machine.Bus.SerialUla.Write(0x80);
+        speed.Active(tape: true).Should().BeSameAs(machine.Cassette);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: true, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: true, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        speed.TrySkip(out _).Should().BeFalse();
+
+        machine.Cassette.Stop();
+        speed.Active(tape: true).Should().BeNull();
+        speed.Accelerated.Should().BeFalse("a closed relay does not make a stopped tape active");
+        machine.Cassette.Play();
+        speed.Accelerated.Should().BeTrue();
+        machine.Bus.SerialUla.Write(0);
+        speed.Active(tape: true).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
+    }
 
     /// <summary>
     ///  Gets the Welcome tape from MAME's software list, or marks the test inconclusive.

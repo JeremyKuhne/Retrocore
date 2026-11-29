@@ -441,8 +441,10 @@ public sealed class TapeMediaTests
 
     private static void RunUntil(Trs80Machine machine, Func<bool> condition, double seconds)
     {
-        for (int step = 0; step < seconds * 100 && !condition(); step++) { machine.Run(Trs80Timing.ClockHertz / 100); }
-        condition().Should().BeTrue($"within {seconds} seconds");
+        // Recovery and recording checks inspect intermediate tape state, so they execute real cycles.
+        MediaRun.Until(new Trs80DebugTarget(machine, revision: null), condition,
+            (ulong)(seconds * Trs80Timing.ClockHertz), "TRS-80 tape transport", tape: MediaSpeed.Normal,
+            checkInterval: Trs80Timing.ClockHertz / 100);
     }
 
     // Types each character, running until the keyboard has pressed and released it.

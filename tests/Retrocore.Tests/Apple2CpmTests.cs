@@ -68,13 +68,10 @@ public sealed class Apple2CpmTests
 
     private static void RunUntil(Apple2Machine machine, string text, int seconds)
     {
-        for (int tenth = 0; tenth < seconds * 10; tenth++)
-        {
-            if (Screen(machine).Contains(text, StringComparison.Ordinal)) { return; }
-            machine.Run(BasicMachines.IIeClock / 10);
-        }
-
-        Assert.Fail($"No \"{text}\" after {seconds} seconds. The screen:\n{Screen(machine)}");
+        Apple2DebugTarget target = new(machine, machine.Bus.Model);
+        MediaRun.Until(target, () => Screen(machine).Contains(text, StringComparison.Ordinal),
+            (ulong)seconds * BasicMachines.IIeClock, $"CP/M screen containing '{text}'",
+            checkInterval: BasicMachines.IIeClock / 10);
     }
 
     private static void Type(Apple2Machine machine, string text)

@@ -25,12 +25,13 @@ public sealed class CommodoreTape : IMedium
     public const string SnapshotKind = "commodore-tape-pulses";
 
     private readonly List<int> _pulses;
+    private readonly IReadOnlyList<int> _pulseView;
     private bool _writeProtected;
 
     /// <summary>
     ///  Creates a blank tape.
     /// </summary>
-    public CommodoreTape() => _pulses = [];
+    public CommodoreTape() : this([]) { }
 
     /// <summary>
     ///  Creates a tape of pulses.
@@ -43,12 +44,14 @@ public sealed class CommodoreTape : IMedium
         {
             throw new ArgumentException("A pulse lasts at least 1 µs.", nameof(pulses));
         }
+
+        _pulseView = _pulses.AsReadOnly();
     }
 
     /// <summary>
-    ///  Gets the pulses, in microseconds.
+    ///  Gets a read-only view of the pulses, in microseconds, including later recordings.
     /// </summary>
-    public IReadOnlyList<int> Pulses => _pulses;
+    public IReadOnlyList<int> Pulses => _pulseView;
 
     /// <summary>
     ///  Gets the tape's length in microseconds.

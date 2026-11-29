@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
@@ -19,6 +20,40 @@ public class Trs80DiskTests
     private const ushort TrackRegister = 0x37ED;
     private const ushort SectorRegister = 0x37EE;
     private const ushort DataRegister = 0x37EF;
+
+    /// <summary>
+    ///  Each selected Model I disk unpaces during a real controller command, then returns to pacing.
+    /// </summary>
+    /// <param name="drive">The installed drive number.</param>
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void MediaSpeedTracksEachDrive(int drive)
+    {
+        Trs80Machine machine = Trs80MachineTests.Create(new());
+        machine.Drives[drive].Insert(Jv1(35), "test", "JV1");
+        MediaSpeedPolicy speed = new(new Trs80DebugTarget(machine, revision: null));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        speed.HasDisk.Should().BeTrue();
+        speed.Accelerated.Should().BeFalse();
+
+        machine.Bus.Write(0x37E1, (byte)(1 << drive));
+        machine.Bus.Write(SectorRegister, 3);
+        machine.Bus.Write(Command, 0x88);
+        machine.Bus.Tick();
+        speed.Active(tape: false).Should().BeSameAs(machine.Drives[drive]);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        speed.TrySkip(out _).Should().BeFalse();
+        machine.Bus.Write(Command, 0xD0);
+        speed.Active(tape: false).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
+    }
 
     /// <summary>
     ///  Restore and seek move the head; read sector returns the sector's bytes through DRQ.

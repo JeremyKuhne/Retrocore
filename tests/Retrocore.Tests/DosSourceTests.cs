@@ -154,12 +154,12 @@ public sealed class DosSourceTests
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs));
         machine.Bus.DiskII.SetFirmware(SdkModules.BuildDiskII(sectors: 16, s_inputs));
         machine.Drives[0].Insert(SectorDiskConverter.Convert(disk, proDosOrder: false), "DOS 3.3", "DSK");
-        for (int second = 0; second < 15 && !HasPrompt(machine); second++)
-        {
-            machine.Run(BasicMachines.IIeClock);
-        }
+        MediaRun.Until(
+            new Apple2DebugTarget(machine, machine.Bus.Model),
+            () => HasPrompt(machine),
+            15UL * BasicMachines.IIeClock,
+            "AppleSoft's prompt after DOS loads");
 
-        HasPrompt(machine).Should().BeTrue("DOS loaded and AppleSoft is waiting at its prompt");
         AssertMapped(machine, "DiskII::ReadAddressField", "ReadAddress.asm", "RDADR16");
         AssertMapped(machine, "CallFileManager::ForDos", "FileManagerEntry.asm", "DOSENT");
     }

@@ -49,19 +49,29 @@ internal sealed partial class DebugSession
         NotifyMediaSpeed(tape: false, MediaSpeedSettings.Disk, ref _diskSpeedFallback);
     }
 
+    private void NotifyMediaSkip(IDevice device)
+    {
+        _tapeSpeedFallback = null;
+        Notify("retro/mediaSpeed", WithIdentity(MediaSpeedPolicy.Outcome(
+            tape: true, MediaSpeed.Skip, MediaSpeed.Skip, device.Id)));
+    }
+
+    // Frozen bytes and queued input can affect the loader; automation observes every instruction, and a watchpoint every
+    // write, so a transfer doesn't skip while any of them is there.
+    private bool HostAllowsMediaSkip => _frozen.Count == 0 && _interaction is null && _typing.Count == 0 && _watches.Count == 0;
+
     private JsonObject MediaSpeedFrame()
     {
         JsonObject state = MediaSpeedSettings.ToJson();
         state["boot"] = _bootMediaSpeed?.DeepClone();
-        state["tapeFallback"] = MediaSpeedSettings.Tape == MediaSpeed.Skip && MediaSpeedSettings.Active(tape: true) is not null;
-        state["diskFallback"] = MediaSpeedSettings.Disk == MediaSpeed.Skip && MediaSpeedSettings.Active(tape: false) is not null;
+        state["tapeFallback"] = MediaSpeedSettings.FallBack(tape: true, HostAllowsMediaSkip) is not null;
+        state["diskFallback"] = MediaSpeedSettings.FallBack(tape: false) is not null;
         return state;
     }
 
     private void NotifyMediaSpeed(bool tape, MediaSpeed requested, ref string? lastDevice)
     {
-        IDevice? active = requested == MediaSpeed.Skip ? MediaSpeedSettings.Active(tape) : null;
-        string? device = active?.Id;
+        string? device = MediaSpeedSettings.FallBack(tape, HostAllowsMediaSkip)?.Id;
         if (device == lastDevice) { return; }
         lastDevice = device;
         if (device is not null)

@@ -519,8 +519,10 @@ internal sealed partial class DebugSession
             if (skip is not null && Target.ProgramCounter == skip.Boundary && Target.IsInstructionBoundary)
             {
                 _transport?.ThrowIfLaunchCancelled();
+                // A transient refusal, such as an interrupt due on this instruction, leaves the deck at the header's
+                // end; the ROM's next arrival at the entry, after the interrupt returns, tries again.
                 skipped = skip.TryComplete();
-                skip = null;
+                if (skipped || skip.Expired) { skip = null; }
             }
 
             used += StepMachineTime();

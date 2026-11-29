@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Machines.Coco;
 using Retrocore.Media.Trs80;
 
@@ -24,14 +25,14 @@ public class CocoPeripheralTests
         CassetteImage tape = new();
         machine.Cassette.Record(tape, "test");
         CocoMachineTests.Type(machine, "csave \"prog\"\r");
-        RunSeconds(machine, 8);
+        RunSeconds(machine, 8, MediaSpeed.Normal);
         tape.Bytes.Count.Should().BeGreaterThan(128 + 3 + 10, "the leader, header and program reached the tape");
         machine.Cassette.Eject();
 
         CocoMachineTests.Type(machine, "new\r");
         machine.Cassette.Play(tape, "test");
         CocoMachineTests.Type(machine, "cload\r");
-        RunSeconds(machine, 8);
+        RunSeconds(machine, 8, MediaSpeed.Normal);
         CocoMachineTests.Type(machine, "run\r");
         CocoMachineTests.Screen(machine).Should().Contain("F PROG").And.Contain("TAPED");
     }
@@ -48,7 +49,7 @@ public class CocoPeripheralTests
         CocoMachine machine = Boot();
         machine.Cassette.Play(new CassetteImage(CocoTape.Write("U55", 0x3000, program, 0x3000)), "test");
         CocoMachineTests.Type(machine, "cloadm\r");
-        RunSeconds(machine, 8);
+        RunSeconds(machine, 8, MediaSpeed.Normal);
         CocoMachineTests.Screen(machine).Should().Contain("F U55").And.NotContain("I/O ERROR");
         Enumerable.Range(0, program.Length).Select(offset => machine.Bus.Peek((ushort)(0x3000 + offset))).Should().Equal(program);
     }
@@ -120,4 +121,12 @@ public class CocoPeripheralTests
 
     private static void RunSeconds(CocoMachine machine, double seconds) =>
         machine.Run((ulong)(seconds * CocoTiming.ClockHertz));
+
+    private static void RunSeconds(CocoMachine machine, double seconds, MediaSpeed tape)
+    {
+        CocoDebugTarget target = new(machine);
+        ulong start = target.CycleCount;
+        ulong cycles = (ulong)(seconds * CocoTiming.ClockHertz);
+        MediaRun.Until(target, () => target.CycleCount - start >= cycles, cycles, "CoCo cassette fidelity", tape: tape);
+    }
 }

@@ -277,17 +277,15 @@ public class Apple2PascalTests
 
     private static void RunUntil(Apple2Machine machine, string text, int seconds, string? orElse = null)
     {
-        for (int tenth = 0; tenth < seconds * 10; tenth++)
+        Apple2DebugTarget target = new(machine, machine.Bus.Model);
+        MediaRun.Until(target, Done, (ulong)seconds * BasicMachines.IIeClock,
+            $"Apple II Pascal screen containing '{text}'", checkInterval: BasicMachines.IIeClock / 10);
+
+        bool Done()
         {
             string screen = Screen(machine);
-            if (screen.Contains(text, StringComparison.OrdinalIgnoreCase) || (orElse is not null && screen.Contains(orElse, StringComparison.OrdinalIgnoreCase)))
-            {
-                return;
-            }
-
-            machine.Run(cycles: 102_048);
+            return screen.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || (orElse is not null && screen.Contains(orElse, StringComparison.OrdinalIgnoreCase));
         }
-
-        Screen(machine).Should().ContainEquivalentOf(text);
     }
 }

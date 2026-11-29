@@ -9,8 +9,18 @@ import * as path from "node:path";
 import { after, test } from "node:test";
 import { fingerprint } from "../hardware";
 import { activeTargetParams, findTarget, inProject, loadTargets, parseJsonc, projectLaunch, projectTargetKey, qualifiedName, savedLabel, savedName, splitSavedName, withProjectMachine } from "../project";
+import { withTestMediaDefaults } from "./mediaDefaults";
 
 const sample = path.resolve(__dirname, "..", "..", "..", "sample", "project");
+
+test("editor test media defaults preserve choices and accept independent overrides", () => {
+    assert.deepEqual(withTestMediaDefaults({}, {}), { mediaSpeedDefaults: { tape: "skip", disk: "skip" } });
+    assert.deepEqual(withTestMediaDefaults({ tapeSpeed: "normal", fastDisk: false, mediaSpeedDefaults: { disk: "fast" } },
+        { RETROCORE_DAP_TAPE_SPEED: "fast" }), {
+        tapeSpeed: "normal", fastDisk: false, mediaSpeedDefaults: { tape: "fast", disk: "fast" }
+    });
+    assert.throws(() => withTestMediaDefaults({}, { RETROCORE_DAP_DISK_SPEED: "invalid" }), /must be normal, fast or skip/);
+});
 
 const scratches: string[] = [];
 after(() => { for (const root of scratches) fs.rmSync(root, { recursive: true, force: true }); });

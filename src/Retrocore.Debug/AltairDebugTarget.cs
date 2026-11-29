@@ -211,9 +211,9 @@ internal sealed class AltairDebugTarget : IDebugTarget
         FastCassette && _machine.Bus.Cassette?.Activity is DeviceActivity.Reading or DeviceActivity.Writing;
 
     /// <summary>
-    ///  Gets whether disk I/O, rather than a parked loaded head, is keeping the disk busy.
+    ///  Gets the drive doing disk I/O, rather than one whose loaded head is parked.
     /// </summary>
-    internal bool DiskBusy => _machine.Bus.Disk?.IsBusy == true;
+    internal AltairDiskDrive? ActiveDisk => _machine.Bus.Disk is { IsBusy: true } disk ? disk.Selected : null;
 
     /// <inheritdoc/>
     public IDebugCallStack CallStack => _calls;

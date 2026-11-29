@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
 
@@ -86,12 +87,9 @@ public class Apple3EmulationTests
 
     private static void RunUntil(Apple3Machine machine, string text, int seconds)
     {
-        for (int tenth = 0; tenth < seconds * 10; tenth++)
-        {
-            if (Screen(machine).Contains(text, StringComparison.Ordinal)) { return; }
-            machine.Run(TimeSpan.FromSeconds(0.1));
-        }
-
-        Screen(machine).Should().Contain(text);
+        Apple3DebugTarget target = new(machine);
+        MediaRun.Until(target, () => Screen(machine).Contains(text, StringComparison.Ordinal),
+            (ulong)seconds * (ulong)target.ClockHertz, $"Apple III emulation screen containing '{text}'",
+            checkInterval: target.ClockHertz / 10);
     }
 }

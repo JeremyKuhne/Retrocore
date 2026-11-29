@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Basic;
+using Retrocore.Debug;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
 
@@ -44,7 +45,7 @@ public class Apple3SosTests
         Type(machine, "\r");
         machine.Run(TimeSpan.FromSeconds(1));
         Type(machine, "TEST\r");
-        RunUntil(machine, "Formatting successful", seconds: 60);
+        RunUntil(machine, "Formatting successful", seconds: 60, disk: MediaSpeed.Normal);
 
         Type(machine, "\u001B");
         RunUntil(machine, "Device Handling Commands Menu", seconds: 10);
@@ -57,7 +58,7 @@ public class Apple3SosTests
         Type(machine, "\r");
         RunUntil(machine, "Destroy old /TEST", seconds: 20);
         Type(machine, "Y");
-        RunUntil(machine, "Copy successful", seconds: 120);
+        RunUntil(machine, "Copy successful", seconds: 120, disk: MediaSpeed.Normal);
 
         WozDisk copy = machine.Drives[1].Eject() ?? throw new InvalidOperationException("The copy left the drive.");
         Apple3Machine second = Apple3MachineTests.Machine();
@@ -86,7 +87,7 @@ public class Apple3SosTests
         Type(machine, ".PROFILE\r");
         machine.Run(TimeSpan.FromSeconds(1));
         Type(machine, "HARD\r");
-        RunUntil(machine, "Formatting successful", seconds: 60);
+        RunUntil(machine, "Formatting successful", seconds: 60, disk: MediaSpeed.Normal);
 
         Type(machine, "\u001B");
         RunUntil(machine, "Device Handling Commands Menu", seconds: 10);
@@ -99,7 +100,7 @@ public class Apple3SosTests
         Type(machine, "SOS.KERNEL\r");
         machine.Run(TimeSpan.FromSeconds(1));
         Type(machine, "/HARD/SOS.KERNEL\r");
-        RunUntil(machine, "---> /HARD/SOS.KERNEL", seconds: 60);
+        RunUntil(machine, "---> /HARD/SOS.KERNEL", seconds: 60, disk: MediaSpeed.Normal);
 
         Type(machine, "\u001B");
         RunUntil(machine, "File Handling Commands Menu", seconds: 10);
@@ -142,7 +143,7 @@ public class Apple3SosTests
         typed.ToText().Should().Be("10 PRINT 6*7;\"!\"\n");
 
         Type(machine, "UNLOCK RENUMBER.DOC\rDELETE RENUMBER.DOC\rSAVE SIX\rCATALOG\r");
-        RunUntil(machine, "BLOCKS FREE", seconds: 30);
+        RunUntil(machine, "BLOCKS FREE", seconds: 30, disk: MediaSpeed.Normal);
         Screen(machine).Should().Contain(" SIX ");
     }
 
@@ -248,14 +249,10 @@ public class Apple3SosTests
 
     private static string Screen(Apple3Machine machine) => string.Join('\n', machine.ReadTextScreen());
 
-    private static void RunUntil(Apple3Machine machine, string text, int seconds)
+    private static void RunUntil(Apple3Machine machine, string text, int seconds, MediaSpeed disk = MediaSpeed.Skip)
     {
-        for (int tenth = 0; tenth < seconds * 10; tenth++)
-        {
-            if (Screen(machine).Contains(text, StringComparison.Ordinal)) { return; }
-            machine.Run(TimeSpan.FromSeconds(0.1));
-        }
-
-        Screen(machine).Should().Contain(text);
+        Apple3DebugTarget target = new(machine);
+        MediaRun.Until(target, () => Screen(machine).Contains(text, StringComparison.Ordinal),
+            (ulong)target.ClockHertz * (ulong)seconds, $"Apple III screen containing '{text}'", disk: disk);
     }
 }

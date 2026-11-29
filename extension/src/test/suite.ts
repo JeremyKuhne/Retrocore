@@ -27,10 +27,16 @@ import { testProjectLaunch } from "./projectLaunch";
 import { testNoLaunchJson } from "./noLaunch";
 import { testNewProject } from "./newProject";
 import { testTargetDimming } from "./targetDimming";
+import { withTestMediaDefaults } from "./mediaDefaults";
 
 export async function run(): Promise<void> {
     const workspace = vscode.workspace.workspaceFolders?.[0];
     if (workspace === undefined) throw new Error("M1 tests need the project workspace.");
+    vscode.debug.registerDebugConfigurationProvider("retrocore", {
+        resolveDebugConfigurationWithSubstitutedVariables(_folder, configuration) {
+            return withTestMediaDefaults(configuration);
+        }
+    });
     if (process.env.RETROCORE_TEST_PROJECT_ONLY === "1") {
         await testNoLaunchJson(workspace);
         await testNewProject(workspace);
@@ -89,6 +95,7 @@ export async function run(): Promise<void> {
         assert.equal(await vscode.debug.startDebugging(workspace, {
             type: "retrocore", request: "launch", name: "M1 integration",
             machine: "apple2", ...(romDirectory === undefined ? {} : { romDirectory }), stopOnEntry: true, model: "iie-enhanced",
+            tapeSpeed: "normal", diskSpeed: "normal",
             debugHost: path.join(root, "artifacts", "AnyCPU", "Release", "Retrocore.Debug", "net11.0", "Retrocore.Debug.dll"),
             program: path.join(root, "artifacts", "iie-sample", "main.bin"),
             debugFile: path.join(root, "artifacts", "iie-sample", "main.dbg"), loadAddress: 0x6000

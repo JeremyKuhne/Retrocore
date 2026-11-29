@@ -316,6 +316,46 @@ try {
     // JSR 6, CharacterOut's JMP 5, STA 4 and RTS 6, with the 11 cycles the 6502 waited while the Z80 had the bus.
     assert.equal(handedOff.find(entry => entry.path === print.location.path && entry.line === print.line)?.cycles, 32);
 
+    // A reset, or a new card for the one taken out, while the Z80 is in a call drops the call uncounted: the Z80 starts
+    // again from zero with SP at $FFFF. The 6502's warm start at $0300 gives it the bus, a JP at zero goes back to the
+    // program, and its call counts afresh.
+    const bumpCall = async () => (await request("retro/cycles")).calls
+        .find(entry => entry.path === source && entry.line === line("call bump"))?.cycles;
+    for (const swap of [false, true]) {
+        events.length = 0;
+        await request("launch", { machine: "apple2", model: "iiplus", softCard: 4, source, stopOnEntry: true, speed: "max" });
+        await request("configurationDone");
+        await stoppedOn("entry", 4);
+        await request("writeMemory", { memoryReference: "0x0300", data: Buffer.from([0x8D, 0x00, 0xC4, 0x4C, 0x00, 0x03]).toString("base64") });
+        await request("writeMemory", { memoryReference: "0x03F2", data: Buffer.from([0x00, 0x03, 0x03 ^ 0xA5]).toString("base64") });
+        await request("writeMemory", { memoryReference: "z80:0x0000", data: Buffer.from([0xC3, 0x00, 0x01]).toString("base64") });
+        await request("next", { threadId: 4 });
+        await stoppedOn("step", 4);
+        await request("next", { threadId: 4 });
+        await stoppedOn("step", 4);
+        await request("stepIn", { threadId: 4 });
+        assert.equal((await stoppedOn("step", 4)).line, line("inc a"));
+        if (swap) {
+            await request("retro/hardware", { id: "slot4", action: "removeCard" });
+            await request("retro/hardware", { id: "slot4", action: "addSoftCard" });
+        } else {
+            await request("retro/reset", {});
+        }
+
+        await request("setInstructionBreakpoints", { breakpoints: [{ instructionReference: "z80:0x0000" }] });
+        await request("continue", { threadId: 1 });
+        await stoppedOn("instruction breakpoint", 4);
+        await request("setInstructionBreakpoints", { breakpoints: [] });
+        await request("next", { threadId: 4, granularity: "instruction" });
+        await stoppedOn("step", 4);
+        assert.equal(await bumpCall(), undefined, swap ? "a new card" : "a reset");
+        await request("setBreakpoints", { source: { path: source }, breakpoints: [{ line: line("ld [$E400],a") }] });
+        await request("continue", { threadId: 4 });
+        await stoppedOn("breakpoint", 4);
+        await request("setBreakpoints", { source: { path: source }, breakpoints: [] });
+        assert.equal(await bumpCall(), 31, swap ? "a new card" : "a reset");
+    }
+
     // A source is the Z80's when a build for the 6502 would make it Z80 code, as .ifp02 around its .cpu does, and it
     // builds as that build would: code under the same .ifp02 is there.
     writeFileSync(second, ["        .ifp02", "        .cpu Z80", "start:  ld a,$12", "spin:   jr spin", "        .endif"]

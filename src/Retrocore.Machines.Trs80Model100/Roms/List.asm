@@ -27,7 +27,7 @@ L_114A:
     MOV A,B
     ORA C
     JZ L_1195
-    CALL L_421A
+    CALL ISFLIO
     CZ L_13F3
     PUSH B
     MOV C,M

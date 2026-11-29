@@ -162,12 +162,12 @@ L_1A96:
 
 ST_COM:
     PUSH H
-    LXI H,$F944
+    LXI H,TRPTBL
     JMP L_1AA9
 
 L_1AA5:
     PUSH H
-    LXI H,$F947
+    LXI H,TRPTBL+3
 
 L_1AA9:
     CALL L_1AEA
@@ -204,10 +204,10 @@ L_1AC6:
 
 L_1AD4:
     MVI D,$00
-    LXI H,$F62F
+    LXI H,KEYTRP-1
     DAD D
     PUSH H
-    LXI H,$F947
+    LXI H,TRPTBL+3
     DAD D
     DAD D
     DAD D
@@ -220,11 +220,11 @@ L_1AD4:
 
 L_1AEA:
     CPI $97
-    JZ L_3FA0
+    JZ TRPON
     CPI $CB
-    JZ L_3FB2
+    JZ TRPOFF
     CPI $8F
-    JZ L_3FB9
+    JZ TRPSTP
     JMP SNERR
 
 L_1AFC:
@@ -316,8 +316,8 @@ L_1B72:
     JNZ L_1B72
     ORA M
     JNZ L_1B8C
-    LXI H,$F947
-    CALL L_3FD2
+    LXI H,TRPTBL+3
+    CALL TRPREQ
     .byte $3E                           ; MVI A,$AF: skips the next byte
 
 L_1B88:
@@ -767,12 +767,12 @@ L_1D9B:
 
 L_1DB2:
     PUSH H
-    LDA D_FC82
+    LDA MAXFIL
     JMP L_1D95
 
 L_1DB9:
     PUSH H
-    LHLD D_F5F4
+    LHLD HIMEM
     CALL L_37DB
     POP H
     RST 2
@@ -952,8 +952,8 @@ L_1E91:
 L_1EBA:
     POP PSW
     STA D_FCA7
-    JC L_3F28
-    CALL L_3F28
+    JC RUNC
+    CALL RUNC
     JMP READY
 
 L_1EC7:
@@ -1026,7 +1026,7 @@ ST_FILES:
     PUSH H
     CALL L_1F42
     POP H
-    JMP L_4BB8
+    JMP CRDONZ
 
 L_1F42:
     LXI H,$F957
@@ -1173,7 +1173,7 @@ L_2005:
     POP H
     JZ FCERR
     CALL L_2017
-    CALL L_3F2C
+    CALL CLEARC
     JMP READY
 
 L_2017:
@@ -1360,7 +1360,7 @@ L_20FF:
     SHLD D_FAD8
     LXI H,$FFFF
     SHLD D_F62E
-    JMP L_3F28
+    JMP RUNC
 
 L_212D:
     LHLD D_FABA

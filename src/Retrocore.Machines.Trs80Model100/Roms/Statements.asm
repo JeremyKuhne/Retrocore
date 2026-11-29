@@ -191,12 +191,12 @@ POPHSR:
 ;; In:    A = the character after RUN, zero = set for the end of the statement, carry = set for a digit,
 ;;   HL = the text at it
 ST_RUN:
-    JZ L_3F28                           ; no argument: clear and run from the start
+    JZ RUNC                           ; no argument: clear and run from the start
     JNC L_4D6E                          ; a file name
 
 ;; Clears the variables and the stack, then goes to the line number at HL, returning to NEWSTT.
 CONRUN:
-    CALL L_3F2C                         ; clear, keeping HL
+    CALL CLEARC                         ; clear, keeping HL
     LXI B,NEWSTT
     JMP RUNC2
 
@@ -252,7 +252,7 @@ ULERR:
 ;; Makes the GOSUB of an ON COM (or MDM), ON KEY or ON TIME$ trap: stacks its entry with the trap's in place of
 ;; GOSUB's zero word, and runs the trap's line.
 ;;
-;; Remarks: RETURN turns the trap back on from the word (L_3FC7).
+;; Remarks: RETURN turns the trap back on from the word (TRPRST).
 ;;
 ;; In:    HL = the text after the statement it interrupts, DE = the trap's line, BC = the trap's entry
 TRPGOS:
@@ -272,7 +272,7 @@ TRPGOS:
 
 ;; RETURN: pops the stack to the latest GOSUB entry and goes on after that GOSUB, or gives RETURN without GOSUB.
 ;;
-;; Remarks: A trap's RETURN turns its trap back on (L_3FC7). D_FB97, which the ROM never sets (EDENT clears it),
+;; Remarks: A trap's RETURN turns its trap back on (TRPRST). D_FB97, which the ROM never sets (EDENT clears it),
 ;; would end a RETURN to direct mode at Ok.
 ;;
 ;; In:    zero = set for the end of the statement
@@ -296,7 +296,7 @@ ST_RETURN_1:
     JZ ST_RETURN_2
     MOV A,M
     ANI $01
-    CNZ L_3FC7                          ; turn the trap back on
+    CNZ TRPRST                          ; turn the trap back on
 
 ST_RETURN_2:
     POP H
@@ -761,7 +761,7 @@ PRINTC:
 ;;
 ;; In:    D_FC1A = the string's descriptor, the text pointer on the stack
 STRDON:
-    CALL L_421A                         ; a file has no line length to check
+    CALL ISFLIO                         ; a file has no line length to check
     JNZ LINCH2
     LHLD D_FC1A                         ; HL = the descriptor, its length first
     LDA PRTFLG
@@ -809,7 +809,7 @@ COMPRT:
     LXI B,$0008                         ; the column's offset in a file's block
     LHLD PTRFIL
     DAD B                               ; HL = the file's column
-    CALL L_421A
+    CALL ISFLIO
     MOV A,M
     JNZ MORCOM                          ; a file: from its own column
     LDA PRTFLG
@@ -850,7 +850,7 @@ TABER:
     LXI B,$0008
     LHLD PTRFIL
     DAD B
-    CALL L_421A
+    CALL ISFLIO
     MOV A,M                             ; a file's column
     JNZ DOSIZT
     LDA PRTFLG
@@ -1090,7 +1090,7 @@ LOPDAT:
 ;; Remarks: A file's values are read by FILIND. A string may be quoted; an unquoted one ends at a comma, and for
 ;; READ at a colon too.
 DATBK:
-    CALL L_421A                         ; a file has its own rules
+    CALL ISFLIO                         ; a file has its own rules
     JNZ FILIND
     RST 5                               ; GETYPE: the variable's type
     PUSH PSW
@@ -1157,9 +1157,9 @@ TRMOK:
     LDA FLGINP
     ORA A
     XCHG                                ; HL = the data, DE = the text
-    JNZ L_4095                          ; READ: keep the data pointer
+    JNZ RESFIN                          ; READ: keep the data pointer
     PUSH D                              ; INPUT
-    CALL L_421A
+    CALL ISFLIO
     JNZ TRMOK_1                         ; a file's extra data is left
     MOV A,M
     ORA A

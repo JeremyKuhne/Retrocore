@@ -202,7 +202,7 @@ L_7152:
     ANA L
     INR A
     JZ L_7180
-    LXI H,$F630
+    LXI H,KEYTRP
     DAD B
     MOV A,M
     ORA A
@@ -434,7 +434,7 @@ BRKCHK:
     DAD B
     DAD B
     DAD B
-    CALL L_3FD2
+    CALL TRPREQ
     POP B
     POP H
     XRA A

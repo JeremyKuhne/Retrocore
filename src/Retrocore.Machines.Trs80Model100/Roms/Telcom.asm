@@ -927,5 +927,5 @@ D_5786:
     .byte "Disconnect", $00
 
 L_5791:
-    CALL L_4BB8
+    CALL CRDONZ
     JMP STROUT

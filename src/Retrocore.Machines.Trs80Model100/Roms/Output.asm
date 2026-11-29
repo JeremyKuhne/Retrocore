@@ -5,7 +5,7 @@
 LCD:
     PUSH PSW
     PUSH H
-    CALL L_421A
+    CALL ISFLIO
     JNZ L_4E52
     POP H
     LDA PRTFLG
@@ -84,7 +84,7 @@ L_4BAA:
     POP PSW
     RET
 
-L_4BB8:
+CRDONZ:
     LDA CSRX
     DCR A
     RZ
@@ -92,7 +92,7 @@ L_4BB8:
 
 L_4BC0:
     MVI M,$00
-    CALL L_421A
+    CALL ISFLIO
     LXI H,BUFMIN
     JNZ L_4BD1
 
@@ -103,7 +103,7 @@ CRDO:
     RST 4
 
 L_4BD1:
-    CALL L_421A
+    CALL ISFLIO
     JZ L_4BD9
     XRA A
     RET
@@ -232,7 +232,7 @@ L_4C81:
 
 L_4C84:
     MOV L,A
-    LDA D_FC82
+    LDA MAXFIL
     CMP L
     JC BNERR
     MVI H,$00

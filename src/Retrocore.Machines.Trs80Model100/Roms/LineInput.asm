@@ -3,7 +3,7 @@
 ;; Runs at $4644-$478A. Model100.asm describes the ROM as a whole and how it is named.
 
 INLIN:
-    CALL L_421A
+    CALL ISFLIO
     JNZ L_4703
     LDA CSRX
     STA D_FACA
@@ -210,7 +210,7 @@ L_4759:
     LDA D_FC92
     ANA A
     JZ L_477C
-    CALL L_3F28
+    CALL RUNC
     JMP NEWSTT
 
 L_477C:

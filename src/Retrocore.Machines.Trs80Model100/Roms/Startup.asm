@@ -162,7 +162,7 @@ L_7E43:
     MVI A,$3A
     STA KBUF-1
     LXI H,$FBD4
-    SHLD D_FBD9
+    SHLD PRMPRV
     SHLD STKTOP
     SHLD MEMSIZ
     MVI A,$01
@@ -275,12 +275,12 @@ ST_MAX:
     CALL L_4E22
     POP PSW
     CALL L_7F2B
-    CALL L_3F2F
+    CALL CLEARC_1
     JMP NEWSTT
 
 L_7F2B:
     PUSH PSW
-    LHLD D_F5F4
+    LHLD HIMEM
     LXI D,$FEF5
 
 L_7F32:
@@ -310,7 +310,7 @@ L_7F32:
     RST 3
     JNC OMERR
     POP PSW
-    STA D_FC82
+    STA MAXFIL
     MOV L,E
     MOV H,D
     SHLD D_FC83
@@ -330,7 +330,7 @@ L_7F32:
     POP B
     SPHL
     PUSH B
-    LDA D_FC82
+    LDA MAXFIL
     MOV L,A
     INR L
     MVI H,$00

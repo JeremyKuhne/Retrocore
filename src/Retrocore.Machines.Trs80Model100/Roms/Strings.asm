@@ -294,7 +294,7 @@ GARBAG:
 ;; Compacts string space: moves every string in use up to MEMSIZ, leaving the free space below FRETOP.
 ;;
 ;; Remarks: each pass looks through the string temporaries, the simple variables, the parameter blocks chained from
-;; D_FBD9 (on the Model 100, which has no DEF FN, one block of length 0, at D_FBD4) and the string arrays for the
+;; PRMPRV (on the Model 100, which has no DEF FN, one block of length 0, at PRMSTK) and the string arrays for the
 ;; string highest below FRETOP, keeping the best so far and its descriptor on the stack (DVARS). GRBPAS moves that
 ;; string up to FRETOP, points its descriptor at it, and starts another pass with FRETOP below it. Strings below
 ;; STREND, in the program's text, are left alone. The pass that finds none ends the collection.
@@ -319,7 +319,7 @@ TVAR:
     RST 3                               ; COMPAR
     LXI B,TVAR                          ; DVARS returns to TVAR for the next
     JNZ DVAR2
-    LXI H,D_FBD9                        ; the parameter blocks' chain: one empty block
+    LXI H,PRMPRV                        ; the parameter blocks' chain: one empty block
     SHLD TEMP9
     LHLD ARYTAB                         ; the simple variables end at the arrays
     SHLD ARYTA2
@@ -467,7 +467,7 @@ GRBPAS:
     MOV B,H                             ; BC = its last character
     MOV C,L
     LHLD FRETOP
-    CALL L_3EF3                         ; move it up to end at FRETOP, BC = its new start
+    CALL BLTUC                         ; move it up to end at FRETOP, BC = its new start
     POP H
     MOV M,C                             ; the descriptor's new address
     INX H

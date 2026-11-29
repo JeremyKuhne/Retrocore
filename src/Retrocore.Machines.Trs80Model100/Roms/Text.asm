@@ -70,7 +70,7 @@ L_5E82:
 
 L_5E94:
     CALL L_2146
-    CALL L_4009
+    CALL TRPINI
     LHLD D_F9B0
     MOV A,M
     CPI $1A

@@ -593,6 +593,13 @@ internal sealed partial class Trs80Model3DebugTarget : IDebugTarget
         }
 
         rows.Add(new(
+            "printer",
+            "Printer",
+            "Centronics parallel port",
+            "The printer sends to a file named with Record, and holds what it gets until there is one.",
+            [_machine.Bus.Printer.Id]));
+
+        rows.Add(new(
             "disk",
             "Disk controller",
             _machine.Bus.HasDiskController ? "FD1793" : "none",

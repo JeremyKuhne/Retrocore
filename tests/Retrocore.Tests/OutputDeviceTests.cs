@@ -1,0 +1,342 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Text.Json.Nodes;
+using Retrocore.Debug;
+using Retrocore.Machines.Devices;
+using Retrocore.Machines.Kaypro;
+using Retrocore.Machines.Trs80;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Printers and serial ports send what the machine sends to a file the host names, and hold it, none lost, while
+///  there is none.
+/// </summary>
+[TestClass]
+public sealed class OutputDeviceTests
+{
+    /// <summary>
+    ///  With a file, a long run of output goes to it as it comes, so what is held stays small.
+    /// </summary>
+    [TestMethod]
+    public void SustainedOutputWithAFileStaysBounded()
+    {
+        OutputDevice printer = Printer();
+        using MemoryStream file = new();
+        printer.Attach(file, "out.txt", "TXT");
+        byte[] sent = new byte[1024 * 1024];
+        for (int index = 0; index < sent.Length; index++)
+        {
+            sent[index] = (byte)index;
+            printer.Send(sent[index]);
+            printer.Held.Length.Should().BeLessThan(OutputDevice.FlushThreshold);
+        }
+
+        printer.Flush();
+        printer.Held.Length.Should().Be(0);
+        printer.Written.Should().Be(sent.Length);
+        file.ToArray().Should().Equal(sent);
+    }
+
+    /// <summary>
+    ///  What the machine sent before there was a file goes into the file first, and its store is let go.
+    /// </summary>
+    [TestMethod]
+    public void AttachWritesWhatIsHeldFirst()
+    {
+        OutputDevice printer = Printer();
+        for (int index = 0; index < 3 * OutputDevice.FlushThreshold; index++) { printer.Send((byte)'A'); }
+        printer.Media.Should().BeNull();
+        printer.Held.Length.Should().Be(3 * OutputDevice.FlushThreshold, "nothing is lost while there is no file");
+
+        using MemoryStream file = new();
+        printer.Attach(file, @"C:\out.txt", "TXT");
+        printer.Held.Length.Should().Be(0);
+        printer.Written.Should().Be(3 * OutputDevice.FlushThreshold);
+        printer.Media.Should().Be(new MediaState(@"C:\out.txt", "TXT", WriteProtected: false, Changed: false));
+
+        printer.Send((byte)'B');
+        printer.Flush();
+        file.ToArray().Should().HaveCount((3 * OutputDevice.FlushThreshold) + 1).And.EndWith((byte)'B');
+        FluentActions.Invoking(() => printer.Attach(new MemoryStream(), "other.txt", "TXT"))
+            .Should().Throw<InvalidOperationException>();
+    }
+
+    /// <summary>
+    ///  Ejecting writes what is held and closes the file; what comes after is held for the next one.
+    /// </summary>
+    [TestMethod]
+    public void DetachClosesTheFileAndHoldsWhatComesAfter()
+    {
+        OutputDevice printer = Printer();
+        MemoryStream file = new();
+        printer.Attach(file, "out.txt", "TXT");
+        printer.Send((byte)'A');
+        printer.Detach();
+
+        file.ToArray().Should().Equal((byte)'A');
+        file.CanWrite.Should().BeFalse("the device closed the file it owned");
+        printer.Media.Should().BeNull();
+        printer.Written.Should().Be(0);
+
+        printer.Send((byte)'B');
+        printer.Held.ToArray().Should().Equal((byte)'B');
+        printer.Detach();
+        printer.Held.ToArray().Should().Equal((byte)'B');
+    }
+
+    /// <summary>
+    ///  A file that cannot be written keeps every byte held, says why, and lets another file take them.
+    /// </summary>
+    [TestMethod]
+    public void AFileThatCannotBeWrittenKeepsTheBytes()
+    {
+        OutputDevice printer = Printer();
+        FailingStream failing = new();
+        printer.Attach(failing, "full.txt", "TXT");
+        printer.Send((byte)'A');
+        printer.Send((byte)'B');
+        printer.Flush();
+
+        failing.Disposed.Should().BeTrue();
+        printer.Media?.Label.Should().Be("full.txt");
+        printer.Media?.Warning.Should().Contain("could not be written").And.Contain("disk full");
+        printer.Held.ToArray().Should().Equal((byte)'A', (byte)'B');
+
+        // The failure already shows, so eject lets the file go without another try.
+        printer.Send((byte)'C');
+        printer.Detach();
+        printer.Media.Should().BeNull();
+
+        using MemoryStream file = new();
+        printer.Attach(file, "out.txt", "TXT");
+        file.ToArray().Should().Equal((byte)'A', (byte)'B', (byte)'C');
+    }
+
+    /// <summary>
+    ///  An eject whose last write fails says so, keeps the bytes and the failed file shown, and a second eject lets it
+    ///  go.
+    /// </summary>
+    [TestMethod]
+    public void DetachThatCannotWriteThrowsAndKeepsTheBytes()
+    {
+        OutputDevice printer = Printer();
+        printer.Attach(new FailingStream(), "full.txt", "TXT");
+        printer.Send((byte)'A');
+
+        FluentActions.Invoking(printer.Detach).Should().Throw<IOException>().WithMessage("*disk full*");
+        printer.Media?.Warning.Should().NotBeNull();
+        printer.Held.ToArray().Should().Equal((byte)'A');
+
+        printer.Detach();
+        printer.Media.Should().BeNull();
+        printer.Held.ToArray().Should().Equal((byte)'A');
+    }
+
+    /// <summary>
+    ///  A file that cannot take what is held is not attached, and the bytes stay held.
+    /// </summary>
+    [TestMethod]
+    public void AttachThatCannotWriteLeavesTheDeviceAsItWas()
+    {
+        OutputDevice printer = Printer();
+        printer.Send((byte)'A');
+        using FailingStream failing = new();
+        FluentActions.Invoking(() => printer.Attach(failing, "full.txt", "TXT")).Should().Throw<IOException>();
+
+        printer.Media.Should().BeNull();
+        printer.Held.ToArray().Should().Equal((byte)'A');
+        failing.Disposed.Should().BeFalse("the caller still owns a file that was not attached");
+    }
+
+    /// <summary>
+    ///  The Kaypro's printer takes the general-purpose PIO's port A on the strobe's rising edge and its serial port
+    ///  what the SIO's channel A sends; channel B still goes to the keyboard. A reset keeps what was sent.
+    /// </summary>
+    [TestMethod]
+    public void KayproPrinterAndSerialPortAreDevices()
+    {
+        KayproMachine machine = KayproTests.Create();
+        KayproBus bus = machine.Bus;
+        machine.Devices.Should().Contain([bus.Printer, bus.Serial]);
+        bus.Printer.Kind.Should().Be(DeviceKind.Printer);
+        bus.Serial.Kind.Should().Be(DeviceKind.SerialPort);
+
+        // Port A of the general-purpose PIO and the system port in output mode, then a byte strobed out.
+        bus.Out(0x09, 0x0F);
+        bus.Out(0x1D, 0x0F);
+        bus.Out(0x1C, 0x40);
+        foreach (byte value in "OK"u8)
+        {
+            bus.Out(0x08, value);
+            bus.Out(0x1C, 0x40);
+            bus.Out(0x1C, 0x50);
+        }
+
+        bus.Out(0x04, (byte)'S');
+        bus.Out(0x05, KayproKeyboard.BellCode);
+
+        bus.Printer.Held.ToArray().Should().Equal("OK"u8.ToArray());
+        bus.Serial.Held.ToArray().Should().Equal((byte)'S');
+        bus.Keyboard.Bells.Should().Be(1);
+
+        machine.Reset();
+        bus.Printer.Held.ToArray().Should().Equal("OK"u8.ToArray(), "a reset does not unprint the paper");
+    }
+
+    /// <summary>
+    ///  The Model II's printer takes the PIO's port B, and its serial ports what the SIO's channels send.
+    /// </summary>
+    [TestMethod]
+    public void Model2PrinterAndSerialPortsAreDevices()
+    {
+        Trs80Model2Machine machine = Trs80Model2Tests.Create(new());
+        Trs80Model2Bus bus = machine.Bus;
+        machine.Devices.Select(device => device.Id).Should().EndWith(["printer", "serialA", "serialB"]);
+
+        bus.Out(0xE3, 0x0F);
+        bus.Out(0xE1, (byte)'P');
+        bus.Out(0xF4, (byte)'A');
+        bus.Out(0xF6, (byte)'B');
+
+        bus.Printer.Held.ToArray().Should().Equal((byte)'P');
+        bus.SerialA.Held.ToArray().Should().Equal((byte)'A');
+        bus.SerialB.Held.ToArray().Should().Equal((byte)'B');
+    }
+
+    /// <summary>
+    ///  The Model III's printer takes both its memory-mapped address and its ports; the Model I's is the Expansion
+    ///  Interface's.
+    /// </summary>
+    [TestMethod]
+    public void Trs80PrintersAreDevices()
+    {
+        Trs80Model3Machine model3 = Trs80Model3Tests.Create(new() { DiskController = false });
+        model3.Bus.Write(0x37E8, (byte)'M');
+        model3.Bus.Out(0xF8, (byte)'P');
+        model3.Bus.Printer.Held.ToArray().Should().Equal((byte)'M', (byte)'P');
+        model3.Devices.Should().Contain(model3.Bus.Printer);
+
+        Trs80Machine model1 = Trs80MachineTests.Create(new());
+        model1.Bus.Write(0x37E8, (byte)'1');
+        model1.Bus.Printer.Held.ToArray().Should().Equal((byte)'1');
+    }
+
+    /// <summary>
+    ///  Record sends what is held to the file named, replacing it, and eject closes it; the device list gives the
+    ///  printer's kind, file and counts. As the session ends, bytes that went to no file are said.
+    /// </summary>
+    [TestMethod]
+    public void RecordAndEjectThroughTheHost()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        try
+        {
+            string path = Path.Join(folder, "listing.txt");
+            File.WriteAllText(path, "an older listing");
+            printer.Send((byte)'H');
+            printer.Send((byte)'I');
+
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = path }).Should().NotBeNull(
+                "the host acted, so the machine is not asked");
+
+            printer.Send((byte)'!');
+            MediaActions.FlushOutput([printer]);
+            JsonObject json = DeviceJson.Write(printer);
+            json["kind"]?.GetValue<string>().Should().Be("printer");
+            json["media"]?["label"]?.GetValue<string>().Should().Be(path);
+            json["media"]?["format"]?.GetValue<string>().Should().Be("TXT");
+            json["output"]?["held"]?.GetValue<int>().Should().Be(0);
+            json["output"]?["written"]?.GetValue<long>().Should().Be(3);
+            ReadWhileOpen(path).Should().Be("HI!", "the file can be read while it is written");
+
+            // Recording to another file closes the first.
+            string next = Path.Join(folder, "next");
+            MediaActions.Device(printer, "record", new JsonObject { ["path"] = next });
+            printer.Send((byte)'2');
+            MediaActions.Device(printer, "eject", []);
+            File.ReadAllText(next).Should().Be("2");
+            printer.Media.Should().BeNull();
+
+            FluentActions.Invoking(() => MediaActions.Device(printer, "insert", new JsonObject { ["path"] = path }))
+                .Should().Throw<ArgumentException>();
+
+            printer.Send((byte)'X');
+            MediaActions.CloseOutput([printer]).Should().ContainSingle().Which.Should().Contain("1 byte the machine sent went to no file");
+        }
+        finally
+        {
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Recording to another file when the current one cannot take what is held fails with the reason and keeps the
+    ///  bytes; recording again lets the old file go and gives the new one every byte.
+    /// </summary>
+    [TestMethod]
+    public void RecordAfterAFailedFileGivesTheNextFileEveryByte()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        try
+        {
+            printer.Attach(new FailingStream(), "full.txt", "TXT");
+            printer.Send((byte)'O');
+            printer.Send((byte)'K');
+            string next = Path.Join(folder, "next.txt");
+            JsonObject args = new() { ["path"] = next };
+
+            FluentActions.Invoking(() => MediaActions.Device(printer, "record", args))
+                .Should().Throw<IOException>().WithMessage("*disk full*");
+
+            printer.Media?.Label.Should().Be("full.txt", "the failed file shows its warning until it is let go");
+            printer.Held.ToArray().Should().Equal((byte)'O', (byte)'K');
+
+            MediaActions.Device(printer, "record", args);
+            printer.Media?.Label.Should().Be(next);
+            printer.Detach();
+            File.ReadAllText(next).Should().Be("OK");
+        }
+        finally
+        {
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A failure a frame's flush met is still said as the session closes the file, with the bytes it left held.
+    /// </summary>
+    [TestMethod]
+    public void CloseOutputSaysAFailureAFlushAlreadyMet()
+    {
+        OutputDevice printer = Printer();
+        printer.Attach(new FailingStream(), "full.txt", "TXT");
+        printer.Send((byte)'A');
+        MediaActions.FlushOutput([printer]);
+        printer.Media?.Warning.Should().NotBeNull();
+
+        List<string> said = MediaActions.CloseOutput([printer]);
+
+        said.Should().HaveCount(2);
+        said[0].Should().Contain("full.txt").And.Contain("disk full");
+        said[1].Should().Contain("1 byte the machine sent went to no file");
+        printer.Media.Should().BeNull();
+    }
+
+    private static string ReadWhileOpen(string path)
+    {
+        using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using StreamReader reader = new(stream);
+        return reader.ReadToEnd();
+    }
+
+    private static OutputDevice Printer() => OutputDevice.Printer("Centronics parallel printer", "Test port");
+}

@@ -47,7 +47,7 @@ public sealed class Trs80Model2Machine : IMachine
         }
 
         Drives = drives;
-        Devices = [.. drives];
+        Devices = [.. drives, Bus.Printer, Bus.SerialA, Bus.SerialB];
     }
 
     private static DeviceInfo DriveInfo(int drive, Trs80Model2Variant variant) => new()

@@ -44,6 +44,7 @@ internal static class Codicon
         ["info"] = '\uEA74',
         ["keyboard"] = '\uEA65',
         ["lock"] = '\uEA75',
+        ["output"] = '\uEB9D',
         ["play"] = '\uEB2C',
         ["plug"] = '\uEB2D',
         ["record"] = '\uEBA7',

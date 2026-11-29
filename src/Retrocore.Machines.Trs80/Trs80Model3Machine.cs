@@ -78,6 +78,7 @@ public sealed class Trs80Model3Machine : IMachine
 
         Drives = drives;
         devices.AddRange(drives);
+        devices.Add(Bus.Printer);
         Devices = devices;
     }
 

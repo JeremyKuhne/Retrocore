@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Trs80;
 
@@ -53,8 +54,8 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
         Video = new(roms.CharacterGenerator);
         Disks = new(Trs80Model2Timing.ClockHertz, wd179x: true, eightInch: true);
         Ctc = new();
-        Sio = new();
-        Pio = new(PortA, () => 0xFF, PrinterOutput.Add);
+        Sio = new(Transmitted);
+        Pio = new(PortA, () => 0xFF, Printer.Send);
         Dma = new(Read, Write, port => In(port), (port, value) => Out(port, value));
         DaisyChain = [Ctc, Sio, Dma, Pio];
     }
@@ -95,9 +96,27 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
     public Z80Dma Dma { get; }
 
     /// <summary>
-    ///  Gets the bytes sent to the printer, through the PIO's port B.
+    ///  Gets the printer, which takes the PIO's port B.
     /// </summary>
-    public List<byte> PrinterOutput { get; } = [];
+    public OutputDevice Printer { get; } = OutputDevice.Printer("Centronics parallel printer", "Z80 PIO port B");
+
+    /// <summary>
+    ///  Gets serial port A, which takes what the SIO's channel A sends.
+    /// </summary>
+    public OutputDevice SerialA { get; } = OutputDevice.SerialPort(
+        "serialA",
+        "Serial port A",
+        "RS-232 serial port",
+        "Z80 SIO channel A");
+
+    /// <summary>
+    ///  Gets serial port B, which takes what the SIO's channel B sends.
+    /// </summary>
+    public OutputDevice SerialB { get; } = OutputDevice.SerialPort(
+        "serialB",
+        "Serial port B",
+        "RS-232 serial port",
+        "Z80 SIO channel B");
 
     /// <summary>
     ///  Gets the interrupt daisy chain, highest priority first.
@@ -315,4 +334,6 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
     }
 
     private int Physical(ushort address) => address < 0x8000 ? address : (_bank << 15) | (address & 0x7FFF);
+
+    private void Transmitted(int channel, byte value) => (channel == 0 ? SerialA : SerialB).Send(value);
 }

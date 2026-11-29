@@ -15,8 +15,8 @@ images you supply. This guide covers what it emulates and how to debug on it, MB
 | Video RAM | `$3000`-`$3FFF`, while banked in | 24 lines of 80 characters, each line 128 bytes apart. |
 | RAM | `$0000`-`$FFFF` | 64K. The ROM and video RAM bank over its first 16K while the system port's bit 7 is set. |
 | Baud rate generators | Ports `$00` (serial), `$0C` (keyboard) | The rates are kept; the serial lines run as fast as the program reads them. |
-| Z80 SIO | Ports `$04`-`$07` | Channel A the RS-232 port (what it sends is captured), channel B the keyboard. Data at `$04`/`$05`, control at `$06`/`$07`. |
-| General-purpose PIO | Ports `$08`-`$0B` | Port A the Centronics printer's data. |
+| Z80 SIO | Ports `$04`-`$07` | Channel A the RS-232 port, the `serial` device, channel B the keyboard. Data at `$04`/`$05`, control at `$06`/`$07`. |
+| General-purpose PIO | Ports `$08`-`$0B` | Port A the Centronics printer's data, which the `printer` device takes as bit 4 of the system port strobes it. |
 | FD1793 | Ports `$10`-`$13` | Status and command, track, sector and data. |
 | System PIO | Ports `$1C`-`$1F` | Port A the system port. |
 

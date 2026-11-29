@@ -1702,6 +1702,13 @@ says what its tape holds, a Level I tape, a Level II BASIC program or a Level II
 tape, and a tape the machine's ROM cannot read, such as a Level I tape in Level II, is
 marked ⚠ with the reason in its tooltip, and in the debug console as it goes in.
 
+A printer or serial port (the TRS-80s' and the Kaypro's) is listed with the drives. **Record to...** names a file
+for what it gets: what it held goes in first, then each byte as the machine sends it, and other programs can read
+the file meanwhile. Its row says the file, the bytes written and any held; with no file the bytes are held, none
+dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
+**Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
+held for no file.
+
 The machine's row has a heart, running or off. Empty, the machine is not in your
 favorites, and clicking it saves it at once, named for the machine (such as **Apple II
 Plus**), with its settings, what it runs, and its cards and disks; the note that follows

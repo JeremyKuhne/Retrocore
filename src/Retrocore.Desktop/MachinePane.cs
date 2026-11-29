@@ -100,6 +100,7 @@ internal sealed class MachinePane : ScrollViewer
             [[new(Icon: null, "Start Machine...", () => _ = StartMachine()), new(Icon: null, "Reset Saved Machine...", () => _ = ResetSaved())]]);
 
         _machine.SetMessage(_session.Problems.Count == 0 ? null : $"{_session.Name} could not be fully set up: {string.Join(" ", _session.Problems)}");
+        foreach (string note in _session.TakeOutputNotes()) { _window.Notify($"Retrocore: {note}", "warning"); }
 
         // The badge counts the disks and tapes changed in the machine and not yet saved to their images, in drives or
         // ejected.
@@ -312,8 +313,11 @@ internal sealed class MachinePane : ScrollViewer
     private TreeNode DriveRow(DeviceState device)
     {
         bool running = _session.Running;
-        string tooltip = $"**{Tip.Escape(device.Info.Name)}**: {Tip.Escape(device.Info.Description)}\n\n"
-            + string.Join("\n", device.Details.Select(row => $"- {row.Detail}: {Tip.Escape(row.Value)}"));
+        // An output device's warning is long, so it goes in the tip, as the extension has it, not a row that would
+        // widen the pane over the screen.
+        string warning = device.Output is not null && device.Media?.Warning is { } text ? $"\n\n⚠ {Tip.Escape(text)}" : "";
+        string details = string.Join("\n", device.Details.Select(row => $"- {row.Detail}: {Tip.Escape(row.Value)}"));
+        string tooltip = $"**{Tip.Escape(device.Info.Name)}**: {Tip.Escape(device.Info.Description)}\n\n{details}{warning}";
 
         // While the machine is off, a tape cannot record and nothing has changed a disk to save.
         List<TreeAction> inline = [];
@@ -333,7 +337,8 @@ internal sealed class MachinePane : ScrollViewer
         }
         else if (running && device.Can(MediaOperations.Record))
         {
-            inline.Add(new("record", "Record to...", () => _ = Record(device)));
+            string record = device.Kind is DeviceKind.Printer or DeviceKind.SerialPort ? "Send to File..." : "Record to...";
+            inline.Add(new("record", record, () => _ = Record(device)));
         }
 
         if (device.Media is not null && device.Can(MediaOperations.Eject))
@@ -375,6 +380,8 @@ internal sealed class MachinePane : ScrollViewer
             {
                 DeviceKind.TapeDrive => "record-keys",
                 DeviceKind.BlockStorage => "database",
+                DeviceKind.Printer => "output",
+                DeviceKind.SerialPort => "plug",
                 _ => "save"
             },
             IconColour = device.Activity switch
@@ -804,10 +811,11 @@ internal sealed class MachinePane : ScrollViewer
 
     private async Task Record(DeviceState device)
     {
+        bool output = device.Kind is DeviceKind.Printer or DeviceKind.SerialPort;
         IStorageFile? file = await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = $"Record from {device.Info.Name} to",
-            FileTypeChoices = Filters($"{device.Info.Name} images", RecordFormats(device)),
+            Title = output ? $"Send what {device.Info.Name} gets to" : $"Record from {device.Info.Name} to",
+            FileTypeChoices = Filters(output ? $"{device.Info.Name} output" : $"{device.Info.Name} images", RecordFormats(device)),
         });
 
         if (file?.TryGetLocalPath() is { } path) { Act(device, "record", new JsonObject { ["path"] = path }); }

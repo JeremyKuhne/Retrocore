@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Kaypro;
 
@@ -59,7 +60,7 @@ public sealed class KayproBus : IProcessorBus, IIoBus
         _rom = roms.Monitor.ToArray();
         Video = new(roms.CharacterGenerator);
         Disks = new(KayproTiming.ClockHertz, wd179x: true);
-        Sio = new() { Transmit = Transmitted };
+        Sio = new(Transmitted);
         Keyboard = new(Sio);
         SystemPio = new(SystemInput, () => 0xFF);
         GeneralPio = new(() => 0xFF, () => 0xFF);
@@ -99,14 +100,20 @@ public sealed class KayproBus : IProcessorBus, IIoBus
     public Z80Pio GeneralPio { get; }
 
     /// <summary>
-    ///  Gets what the printer has printed.
+    ///  Gets the printer, which takes the general-purpose PIO's port A on the strobe's rising edge.
     /// </summary>
-    public List<byte> PrinterOutput { get; } = [];
+    public OutputDevice Printer { get; } = OutputDevice.Printer(
+        "Centronics parallel printer",
+        "General-purpose PIO port A, strobed by the system port's bit 4");
 
     /// <summary>
-    ///  Gets what the serial port has sent.
+    ///  Gets the serial port, which takes what the SIO's channel A sends.
     /// </summary>
-    public List<byte> SerialOutput { get; } = [];
+    public OutputDevice Serial { get; } = OutputDevice.SerialPort(
+        "serial",
+        "Serial port",
+        "RS-232 serial port",
+        "Z80 SIO channel A");
 
     /// <summary>
     ///  Gets the system port's outputs.
@@ -275,7 +282,7 @@ public sealed class KayproBus : IProcessorBus, IIoBus
     private void Transmitted(int channel, byte value)
     {
         if (channel == 1) { Keyboard.Receive(value); }
-        else { SerialOutput.Add(value); }
+        else { Serial.Send(value); }
     }
 
     // The system port's input pins: the printer ready, and the rest pulled up.
@@ -294,7 +301,7 @@ public sealed class KayproBus : IProcessorBus, IIoBus
         // The printer takes a byte on the strobe's rising edge.
         if ((value & StrobeBit) != 0 && (previous & StrobeBit) == 0)
         {
-            PrinterOutput.Add(GeneralPio.Peek(0));
+            Printer.Send(GeneralPio.Peek(0));
         }
     }
 

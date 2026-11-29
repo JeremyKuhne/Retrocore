@@ -22,5 +22,15 @@ public enum DeviceKind : byte
     /// <summary>
     ///  Storage addressed by block number, such as a hard disk or a ProDOS block device.
     /// </summary>
-    BlockStorage
+    BlockStorage,
+
+    /// <summary>
+    ///  A printer: bytes the machine prints, which the host sends to a file (<see cref="IOutputDevice"/>).
+    /// </summary>
+    Printer,
+
+    /// <summary>
+    ///  A serial port's output: bytes the machine sends, which the host sends to a file (<see cref="IOutputDevice"/>).
+    /// </summary>
+    SerialPort
 }

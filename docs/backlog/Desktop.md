@@ -216,7 +216,11 @@ What the extension's views and panel do, the desktop app does, with the extensio
 `--tour folder` walks the window through these (running, a row selected, off, Switch Machine, a setting, a card
 added, a dialog, a notification, the light theme, the settings and a TRS-80) and saves a picture of the window at
 each, so the look can be checked without a person at the keyboard; `--tour-disk image` adds a disk inserted, booted
-from and stopped. The smoke run also lists the Machine and Drives sections' rows.
+from and stopped. On the TRS-80 it checks the printer's file lifecycle as Send to File... drives it: Level II's
+`LPRINT` reaches the open file as the frames run, a file locked by another handle (on Windows) shows on the row as
+not written and the next file named gets those bytes, eject closes the file with its bytes, and stopping the machine
+says the bytes held for no file in a notification. A failed check ends the tour with exit code 1. The smoke run also
+lists the Machine and Drives sections' rows.
 
 Not yet here, each needing more than these views:
 

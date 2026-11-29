@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Trs80;
 
@@ -21,7 +22,7 @@ namespace Retrocore.Machines.Trs80;
 public sealed class Trs80Bus : IProcessorBus, IIoBus
 {
     private const ushort Latches = 0x37E0;
-    private const ushort Printer = 0x37E8;
+    private const ushort PrinterAddress = 0x37E8;
     private const ushort Controller = 0x37EC;
     private const ushort KeyboardStart = 0x3800;
     private const ushort VideoStart = 0x3C00;
@@ -83,9 +84,11 @@ public sealed class Trs80Bus : IProcessorBus, IIoBus
     public WesternDigitalFloppyDiskController Disks { get; }
 
     /// <summary>
-    ///  Gets the bytes sent to the printer.
+    ///  Gets the printer, which takes a write to <c>$37E8</c>-<c>$37EB</c> with the Expansion Interface.
     /// </summary>
-    public List<byte> PrinterOutput { get; } = [];
+    public OutputDevice Printer { get; } = OutputDevice.Printer(
+        "Centronics parallel printer",
+        "The Expansion Interface's printer port, $37E8");
 
     /// <summary>
     ///  Gets whether the Expansion Interface requests an interrupt: its clock or the disk controller.
@@ -108,7 +111,7 @@ public sealed class Trs80Bus : IProcessorBus, IIoBus
             return latch;
         }
 
-        if (address is >= Printer and < Controller) { return PrinterIdle; }
+        if (address is >= PrinterAddress and < Controller) { return PrinterIdle; }
         return _controller && address < Controller + 4 ? Disks.Read(address - Controller) : (byte)0xFF;
     }
 
@@ -132,9 +135,9 @@ public sealed class Trs80Bus : IProcessorBus, IIoBus
         {
             SelectDrive(value);
         }
-        else if (address is >= Printer and < Controller)
+        else if (address is >= PrinterAddress and < Controller)
         {
-            PrinterOutput.Add(value);
+            Printer.Send(value);
         }
         else if (_controller && address < Controller + 4)
         {

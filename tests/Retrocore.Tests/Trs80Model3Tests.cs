@@ -491,7 +491,10 @@ public class Trs80Model3Tests
     {
         Trs80Model3Machine model3 = Create(new() { DiskController = false });
         model3.Id.Should().Be("trs80-model3");
-        ((IMachine)model3).Devices.Should().HaveCount(1, "the cassette, and no drives without the controller");
+        ((IMachine)model3).Devices.Select(device => device.Id).Should().Equal(
+            ["cassette", "printer"],
+            "the cassette and printer, and no drives without the controller");
+
         Trs80Model3Machine model4 = Create(new()
         {
             Variant = Trs80Model3Variant.Model4,
@@ -500,7 +503,7 @@ public class Trs80Model3Tests
         });
 
         model4.Id.Should().Be("trs80-model4");
-        model4.Devices.Should().HaveCount(5);
+        model4.Devices.Should().HaveCount(6);
         FluentActions.Invoking(() => Create(new() { Variant = Trs80Model3Variant.Model4, RamKilobytes = 48 }))
             .Should().Throw<ArgumentException>();
     }
@@ -520,7 +523,13 @@ public class Trs80Model3Tests
         return result.Sections[0].Bytes.ToArray();
     }
 
-    private static Trs80Model3Machine Create(Trs80Model3Configuration configuration, byte[]? rom = null)
+    /// <summary>
+    ///  Creates a Model III with a test ROM and a patterned character generator.
+    /// </summary>
+    /// <param name="configuration">The machine's configuration.</param>
+    /// <param name="rom">The system ROM, or <see langword="null"/> for the test ROM.</param>
+    /// <returns>The machine, not yet reset.</returns>
+    internal static Trs80Model3Machine Create(Trs80Model3Configuration configuration, byte[]? rom = null)
     {
         byte[] font = new byte[Trs80Model3Roms.CharacterGeneratorSize];
         for (int index = 0; index < font.Length; index++) { font[index] = (byte)(index >> 3); }

@@ -14,8 +14,9 @@ namespace Retrocore.Desktop;
 /// <summary>
 ///  Walks the window through what the side pane does, a step a second, and saves a picture of the window at each:
 ///  running, a row selected, stopped and off with its settings, Switch Machine's quick pick, a card added with its
-///  drives, a dialog, a notification, the light theme, the settings, and fitted screens at zoom and resize extremes.
-///  Checks fitted pictures stay within their viewports: <c>--tour folder</c>.
+///  drives, a dialog, a notification, the light theme, the settings, a TRS-80 printing to files, and fitted screens at
+///  zoom and resize extremes. Checks the printer's file lifecycle and that fitted pictures stay within their
+///  viewports, and ends with exit code 1 when a check fails: <c>--tour folder</c>.
 /// </summary>
 internal static class Tour
 {
@@ -31,6 +32,10 @@ internal static class Tour
     {
         Directory.CreateDirectory(folder);
         string Drive() => session.Host.DeviceStates().FirstOrDefault()?.Id ?? "";
+        string printed = Path.Join(folder, "printer.txt");
+        string unwritable = Path.Join(folder, "printer-locked.txt");
+        string recovered = Path.Join(folder, "printer-next.txt");
+        FileStream? locker = null;
         List<(string Name, Action Act)> steps =
         [
             ("01-running", () => { }),
@@ -72,6 +77,73 @@ internal static class Tour
                 window.ShowView(settings: false);
                 if (Application.Current is { } application) { application.RequestedThemeVariant = ThemeVariant.Dark; }
                 session.Switch(MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "trs80-model1-level2")), saved: null);
+                session.Start();
+            }),
+
+            // The Expansion Interface's printer, through the session as the pane's Send to File... reaches it once its
+            // picker names a file: Level II's LPRINT goes to the file, which a frame's flush writes while it is open;
+            // a file that cannot be written shows on the row and the next file named gets every byte; eject closes
+            // the file; and stopping the machine says the bytes held for no file in a notification.
+            ("11a-booted", () => { }),
+            ("11a2-printer-ready", () => Type(session, "")),
+            ("11a3-sizing", () => { }),
+            ("11a4-basic", () => { }),
+            ("11b-printer-file", () =>
+            {
+                session.Device("printer", "record", new JsonObject { ["path"] = printed });
+                Type(session, "LPRINT 111*111");
+                window.Pane.DriveTree.SelectRow("printer");
+            }),
+            ("11b2-printer-typed", () => { }),
+            ("11c-printer-written", () =>
+            {
+                Expect(ReadWhileOpen(printed).Contains("12321", StringComparison.Ordinal), "LPRINT reached the open file as the frames ran");
+                Expect(PrinterRow(window).Contains("bytes written", StringComparison.Ordinal), "the printer's row counts the bytes written");
+                if (!OperatingSystem.IsWindows()) { return; }
+                session.Device("printer", "record", new JsonObject { ["path"] = unwritable });
+
+                // A lock over the file from another handle makes the printer's writes to it fail.
+                locker = new FileStream(unwritable, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                locker.Lock(0, 1 << 30);
+                Type(session, "LPRINT 2*2121");
+            }),
+            ("11c2-printer-typed", () => { }),
+            ("11d-printer-unwritable", () =>
+            {
+                if (!OperatingSystem.IsWindows()) { return; }
+                Expect(PrinterRow(window).Contains("could not be written", StringComparison.Ordinal), "the printer's row says its file could not be written");
+                window.Pane.DriveTree.Expand("printer");
+            }),
+            ("11d2-printer-recovered", () =>
+            {
+                if (!OperatingSystem.IsWindows()) { return; }
+                session.Device("printer", "record", new JsonObject { ["path"] = recovered });
+                locker?.Dispose();
+            }),
+            ("11e-printer-ejected", () =>
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    Expect(ReadWhileOpen(recovered).Contains("4242", StringComparison.Ordinal), "the next file got what the unwritable one could not take");
+                }
+
+                session.Device("printer", "eject");
+                Expect(File.ReadAllText(printed).Contains("12321", StringComparison.Ordinal), "the first file was closed with its bytes");
+                if (OperatingSystem.IsWindows())
+                {
+                    Expect(File.ReadAllText(recovered).Contains("4242", StringComparison.Ordinal), "eject closed the file with its bytes");
+                }
+
+                Type(session, "LPRINT 7*11");
+            }),
+            ("11e2-printer-typed", () => { }),
+            ("11f-printer-stopped", () =>
+            {
+                Expect(PrinterRow(window).Contains("bytes held", StringComparison.Ordinal), "with no file the printer's row counts the bytes held");
+                session.Stop();
+                Expect(window.Notifications.Any(message => message?.Contains("went to no file", StringComparison.Ordinal) == true),
+                    "stopping the machine says the bytes held for no file");
+
                 session.Start();
             }),
             ("12-fit", () =>
@@ -140,11 +212,45 @@ internal static class Tour
                 return;
             }
 
-            steps[step].Act();
+            try
+            {
+                steps[step].Act();
+            }
+            catch (Exception exception) when (exception is TourCheckException or IOException)
+            {
+                Console.Error.WriteLine($"{steps[step].Name}: {exception.Message}");
+                timer.Stop();
+                locker?.Dispose();
+                desktop.Shutdown(1);
+                return;
+            }
+
             step++;
         };
 
         timer.Start();
+    }
+
+    // A check the tour makes; one that fails ends it with exit code 1.
+    private static void Expect(bool passed, string what)
+    {
+        if (!passed) { throw new TourCheckException($"Expected that {what}."); }
+        Console.Out.WriteLine($"checked: {what}");
+    }
+
+    // A line typed at the machine and entered, at the pace a paste goes in so the keyboard takes every key.
+    private static void Type(MachineSession session, string line) => session.Host.Type(line + "\n");
+
+    // The printer row's summary in the Drives view.
+    private static string PrinterRow(MainWindow window) =>
+        window.Pane.DriveTree.Shown.FirstOrDefault(row => row.Label == "Printer").Description ?? "";
+
+    // A file another program could read while the printer still writes it.
+    private static string ReadWhileOpen(string path)
+    {
+        using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using StreamReader reader = new(stream);
+        return reader.ReadToEnd();
     }
 
     // The window as it draws itself now, at its own scale.

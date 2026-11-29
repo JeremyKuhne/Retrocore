@@ -108,8 +108,8 @@ The IDs are M100.
 - M100-14. The debugger looks up `NEWSTT`, `GONE`, `READY`, `MAIN`, `ERROR`, `ERRTAB`, `MENU`, `L_5906`, `ST_RUN`,
   `ST_CONT`, `CONSTP`, `STPEND` and `ENDCON`
   ([the Model 100's BASIC thread](../../src/Retrocore.Debug/Trs80Model100DebugTarget.Basic.cs) and
-  [BasicRom](../../src/Retrocore.Debug/BasicRom.cs), which it calls), and the ROM source's tests pin these and more
-  names, `LCD` among them. A naming that renames one changes the debugger or the tests too.
+  [BasicRom](../../src/Retrocore.Debug/BasicRom.cs), which it calls), and the ROM source's tests pin most of these and
+  more names, `LCD` among them. A naming that renames one changes the debugger or the tests too.
 
 ## Names that are not Microsoft's or Tandy's
 

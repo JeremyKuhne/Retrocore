@@ -10,12 +10,13 @@
 ;;   RESUME and CONT, then runs the ON ERROR GOTO line, or prints ?XX Error from ERRTAB's two letters. An error
 ;;   in direct mode is never trapped.
 ;; - READY prints Ok and falls into MAIN, the command loop. MAIN reads a line and crunches it (EDENT). A line
-;;   without a number runs at once (DIRDO); one with a number replaces the program line with that number, or is
-;;   inserted before the next higher one, moving the RAM files after the program with it (INONLY to FINI).
+;;   without a number runs at once (DIRDO), unless a LOAD is reading a file, when it is ?DS; one with a number
+;;   replaces the program line with that number, or is inserted before the next higher one, moving the RAM files
+;;   after the program with it (INONLY to FINI).
 ;; - CHEAD (and LINKER, from the start) rebuilds the lines' links. SCNLIN reads a line range for LIST and
 ;;   DELETE, and FNDLIN finds a line by its number.
 ;; - CRUNCH tokenizes a line into KBUF: each reserved word in RESLST becomes its one-byte token. Numbers, strings,
-;;   DATA and remarks stay as typed.
+;;   DATA and remarks stay as typed, but for DATA's characters with bit 7 set.
 ;; - FOR builds its 25-byte stack entry; NEWSTT runs a statement at a time, checking for ON COM (or MDM), ON KEY and
 ;;   ON TIME$ traps and for BREAK, and GONE dispatches each statement through STMDSP. CHRGTR reads the text,
 ;;   skipping blanks.
@@ -141,8 +142,8 @@ TMERR:
 ;; (DOT) for LIST . and EDIT .
 ;;
 ;; In:    E = the error code
-;; Entry: ERRESM = leaves ERRLIN and DOT as they are, ERESET = resets the stack and goes on at BC instead of
-;;   ERRMOR
+;; Entry: ERRESM = skips VAL's byte, ERRVEC and the setting of ERRLIN and DOT, ERESET = resets the stack and goes on
+;;   at BC instead of ERRMOR
 ERROR:
     XRA A
     STA D_FCA7
@@ -252,7 +253,7 @@ LEPSKP:
     LXI H,ERRMSG                        ; " Error"
     PUSH H
     LHLD ERRLIN
-    XTHL                                ; the error's line under the message
+    XTHL                                ; HL = the message, the error's line on the stack
 
 ;; Prints the message at HL, then " in " and the error's line unless in direct mode, then Ok.
 ;;
@@ -328,7 +329,7 @@ EDENT:
     POP D
     POP PSW                             ; carry = the line has a number
     SHLD SAVTXT                         ; for resuming a direct statement
-    JNC L_4F1C                          ; DIRDO: none, run it
+    JNC L_4F1C                          ; DIRDO: none, run it, or ?DS during a LOAD
     PUSH D                              ; the line number
     PUSH B                              ; and the length
     XRA A
@@ -501,10 +502,12 @@ FNDLN1:
 
 ;; Finds the program line whose number is in DE.
 ;;
+;; In:    DE = the line number
 ;; Out:   carry = set when found: BC = the line, HL = the next line; else BC = the first line with a higher
 ;;   number, HL = the line after that, or, past the program's end (zero = set), BC = HL = its zero link
 ;; Entry: LOOP = searches from the line at HL
-;; Uses:  A, BC, HL
+;; Uses:  A
+;; Keeps: DE
 FNDLIN:
     LHLD TXTTAB
 
@@ -542,7 +545,7 @@ LOOP:
 ;; letter, so GO TO is GOTO. A question mark is PRINT. A colon goes before ELSE, and an apostrophe is stored as
 ;; :REM'. Strings, the rest of a DATA statement up to a colon, and the rest of the line after REM or an
 ;; apostrophe are copied as typed. Numbers stay as text: digits, the colon and the semicolon are copied as they
-;; are. A character with bit 7 set is dropped everywhere but in a string, even in DATA and remarks. This is Level
+;; are. A character with bit 7 set is dropped everywhere but in a string and a remark, DATA included. This is Level
 ;; II's CRUNCH; the dropped characters are the Model 100's, and so is the route by which the text after an
 ;; apostrophe's :REM' is copied as typed (STUFFH and NODATT).
 ;;

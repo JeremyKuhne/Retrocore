@@ -12,7 +12,8 @@
 ;; - DATA and REM skip text; LET assigns, copying a string into string space where it must.
 ;; - ON ERROR GOTO, the traps' ON ... GOSUB, and ON n GOTO and GOSUB; RESUME and ERROR; IF.
 ;; - PRINT and LPRINT, with their print zones and TAB(; FINPRT sends output back to the screen.
-;; - LINE INPUT, INPUT and READ, which share the assignment of each value (LOPDAT to TRMOK).
+;; - LINE INPUT, INPUT and READ: INPUT and READ share the assignment of each value (LOPDAT to TRMOK), and LINE
+;;   INPUT assigns through LETCN2.
 ;;
 ;; Runs at $0872-$0DA8. Model100.asm describes the ROM as a whole and how it is named.
 
@@ -356,7 +357,7 @@ REMER:
     MOV D,A
     JMP REMER
 
-;; Assigns the FAC to the variable on the stack, with GETYPE's result in A less 3 (<LETCN2>).
+;; Assigns the FAC to the variable on the stack, with the type less 3 pushed above it (<LETCN2>).
 LETCON:
     POP PSW
     ADI $03
@@ -365,7 +366,7 @@ LETCON:
 ;; LET, and an assignment without it: assigns the value to the variable.
 ;;
 ;; In:    HL = the text, at the variable
-;; Out:   DE = the variable's address, HL = the text after the value
+;; Out:   DE = the variable's address for a number, HL = the text after the value
 ;; Errors: Syntax error, Type mismatch
 ST_LET:
     CALL L_4790                         ; PTRGET: DE = the variable
@@ -387,7 +388,7 @@ ST_LET:
 ;; program, and a temporary's string in string space, are used where they are.
 ;;
 ;; In:    A = the variable's type, HL = the text
-;; Out:   DE = the variable's address, HL = the text
+;; Out:   DE = the variable's address for a number, HL = the text
 ;; Entry: INPCOM = with the variable's address in HL and the text on the stack, LETCN4 = with no conversion
 LETCN2:
     XTHL                                ; HL = the variable, stack the text
@@ -456,7 +457,7 @@ DNTCPY:
 ;; Copies the value or descriptor at DE into the variable at HL, and gets back the text pointer.
 COPNUM:
     CALL L_3465                         ; VALTYP bytes from DE to HL
-    POP D                               ; DE = the variable's address, for FOR
+    POP D                               ; DE = a number's variable, for FOR
     POP H                               ; HL = the text
     RET
 
@@ -730,7 +731,7 @@ ST_PRINT:
 NEWCHR:
     DCX H                               ; fetch the character again
     RST 2                               ; CHRGTR
-    CZ L_4BCB                           ; CRDO: PRINT alone prints an empty line
+    CZ L_4BCB                           ; CRDO: the statement's end, without ; or , ends the line
 
 PRINTC:
     JZ FINPRT                           ; the statement ended
@@ -1128,7 +1129,7 @@ DOASIG:
 
 ;; Converts the number in the data at HL into the FAC, then assigns it (<DOASIG>).
 NUMINS:
-    RST 2                               ; CHRGTR: skip blanks before it
+    RST 2                               ; CHRGTR: the number, past the byte before it
     LXI B,DOASIG
     PUSH B
     JMP L_3840                          ; FIN

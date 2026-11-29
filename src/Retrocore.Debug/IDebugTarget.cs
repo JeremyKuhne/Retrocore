@@ -142,6 +142,16 @@ internal interface IDebugTarget : IDebugMemory
     double MachineHertz => ClockHertz;
 
     /// <summary>
+    ///  Gets whether machine time has a separate counter from debugger cycles.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Different rates imply separate clocks, but a target whose counters diverge at the same rate must say so.
+    ///  </para>
+    /// </remarks>
+    bool HasOwnMachineClock => MachineHertz != ClockHertz;
+
+    /// <summary>
     ///  Estimates how many CPU cycles fit in a number of machine ticks, as for <see cref="RunCycles"/>: at least one,
     ///  as a cycle cannot be split, and at most <paramref name="maximum"/>.
     /// </summary>

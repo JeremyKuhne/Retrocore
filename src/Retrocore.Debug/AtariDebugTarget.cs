@@ -172,6 +172,9 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     public ulong MachineTicks => (ulong)_machine.Bus.Cycles;
 
     /// <inheritdoc/>
+    public bool HasOwnMachineClock => true;
+
+    /// <inheritdoc/>
     public int ClockHertz => AtariTiming.CpuHertz(_machine.Bus.Standard);
 
     /// <inheritdoc/>

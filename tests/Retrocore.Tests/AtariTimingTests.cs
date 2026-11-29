@@ -4,6 +4,7 @@
 
 using Retrocore.Debug;
 using Retrocore.Machines.Atari;
+using System.Reflection;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -32,6 +33,19 @@ public class AtariTimingTests
         for (int i = 0; i < 7; i++) { machine.StepCycle(); }
         return machine;
     }
+
+    private static DebugSession Session(IDebugTarget target)
+    {
+        DebugSession session = new();
+        (typeof(DebugSession).GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new AssertFailedException("No target field."))
+            .SetValue(session, target);
+
+        return session;
+    }
+
+    private static object? Invoke(DebugSession session, string name, params object[] args) =>
+        (typeof(DebugSession).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new AssertFailedException($"No {name} method."))
+            .Invoke(session, args);
 
     /// <summary>
     ///  Both host paths use the target's machine clock, even when ANTIC takes cycles from the processor.
@@ -138,6 +152,39 @@ public class AtariTimingTests
         machine.Keyboard.ConsoleKeys.Should().NotHaveFlag(AtariConsoleKeys.Start);
         target.RunCycles(20);
         target.MachineTicks.Should().BeGreaterThan(before);
+    }
+
+    /// <summary>
+    ///  The shared launch boot counts DMA even when the CPU and machine clock rates match.
+    /// </summary>
+    [TestMethod]
+    public void SharedBootUsesMachineClockWhenRatesMatch()
+    {
+        AtariDebugTarget target = new(Synthetic());
+        DebugSession session = Session(target);
+        ulong start = target.MachineTicks;
+        Invoke(session, "Boot", 0.0201);
+        ulong expected = (ulong)(0.0201 * target.ClockHertz);
+        (target.MachineTicks - start).Should().BeInRange(expected, expected + 128);
+    }
+
+    /// <summary>
+    ///  The shared image-boot step reports the DMA time preceding each CPU cycle.
+    /// </summary>
+    [TestMethod]
+    public void SharedStepReportsEachDmaTickWhenRatesMatch()
+    {
+        AtariDebugTarget target = new(Synthetic());
+        DebugSession session = Session(target);
+        ulong start = target.MachineTicks;
+        long elapsed = 0;
+        for (int i = 0; i < 200; i++)
+        {
+            elapsed += (long)(Invoke(session, "StepMachineTime") ?? throw new AssertFailedException("No step time."));
+        }
+
+        elapsed.Should().Be((long)(target.MachineTicks - start));
+        elapsed.Should().BeGreaterThan(200);
     }
 
     /// <summary>

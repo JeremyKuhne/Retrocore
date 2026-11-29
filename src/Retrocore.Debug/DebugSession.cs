@@ -977,7 +977,7 @@ internal sealed partial class DebugSession
             ulong due = Target.MachineTicks + (ulong)(seconds * Target.MachineHertz);
             while (Target.MachineTicks < due)
             {
-                Target.RunCycles(Target.CyclesWithin(due - Target.MachineTicks, 4096));
+                Target.RunWithinMachineTicks(due - Target.MachineTicks, 4096);
             }
         }
 
@@ -985,12 +985,12 @@ internal sealed partial class DebugSession
         Target.CallStack.Reset();
     }
 
-    // Whether machine time runs apart from the CPU clock, as the CoCo's slow and fast cycles do. Launch loops on other
-    // targets count each step as one cycle, as they always have, even where the bus stretches cycles, as the BBC
-    // Micro's does.
-    private bool HasOwnMachineClock => Target.MachineHertz != Target.ClockHertz;
+    // Whether machine time runs apart from debugger cycles, as the CoCo's speed changes and Atari DMA do. Launch
+    // loops on other targets count each step as one cycle, as they always have, even where the bus stretches cycles,
+    // as the BBC Micro's does.
+    private bool HasOwnMachineClock => Target.HasOwnMachineClock;
 
-    // Steps one cycle and returns the machine time it took: one on a target whose machine time is its CPU clock.
+    // Steps one cycle and returns its launch time: one where the target has no separate machine clock.
     private long StepMachineTime()
     {
         if (!HasOwnMachineClock)

@@ -151,18 +151,37 @@ public class CocoTimingTests
         IDebugTarget target = new CocoDebugTarget(machine);
         if (fast) { machine.Bus.Sam.Write(0xFFD9); }
         DebugSession session = Session(target);
-        Invoke(session, "Boot", 0.02);
-        double seconds = target.MachineTicks / target.MachineHertz;
-        seconds.Should().BeApproximately(0.02, 0.00008);
-        double expected = target.ClockHertz * 0.02 * (fast ? 2 : 1);
-        ((double)target.CycleCount).Should().BeApproximately(expected, 64);
+
+        // 35,974 ticks: not a whole number of slow batches, so a tick budget run as cycles would overshoot.
+        ulong due = (ulong)(0.0201 * target.MachineHertz);
+        Invoke(session, "Boot", 0.0201);
+        target.MachineTicks.Should().BeInRange(due, due + 16, "only the last cycle and instruction may pass the boot's end");
+        double expected = target.ClockHertz * 0.0201 * (fast ? 2 : 1);
+        ((double)target.CycleCount).Should().BeApproximately(expected, 8);
 
         // The launch's own boot, before a program loads, counts the same machine time.
         ulong ticks = target.MachineTicks;
         ulong cycles = target.CycleCount;
-        ((CocoDebugTarget)target).Boot(0.02);
-        ((target.MachineTicks - ticks) / target.MachineHertz).Should().BeApproximately(0.02, 0.00008);
-        ((double)(target.CycleCount - cycles)).Should().BeApproximately(expected, 64);
+        ((CocoDebugTarget)target).Boot(0.0201);
+        (target.MachineTicks - ticks).Should().BeInRange(due, due + 16);
+        ((double)(target.CycleCount - cycles)).Should().BeApproximately(expected, 8);
+    }
+
+    /// <summary>
+    ///  A machine-tick budget becomes CPU cycles that cannot outrun it at the slow rate; other targets keep one to one.
+    /// </summary>
+    [TestMethod]
+    public void CycleBudgetsFitTheirMachineTicks()
+    {
+        IDebugTarget coco = new CocoDebugTarget(Create(CocoModel.Coco2));
+        coco.CyclesWithin(255, 256).Should().Be(127);
+        coco.CyclesWithin(512, 256).Should().Be(255);
+        coco.CyclesWithin(10_000, 256).Should().Be(256);
+        coco.CyclesWithin(1, 256).Should().Be(1);
+
+        IDebugTarget bbc = new BbcDebugTarget(new BbcMachine(new BbcRoms(new byte[0x4000], new byte[960])));
+        bbc.CyclesWithin(255, 256).Should().Be(255);
+        bbc.CyclesWithin(0, 256).Should().Be(1);
     }
 
     /// <summary>

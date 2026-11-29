@@ -977,7 +977,7 @@ internal sealed partial class DebugSession
             ulong due = Target.MachineTicks + (ulong)(seconds * Target.MachineHertz);
             while (Target.MachineTicks < due)
             {
-                Target.RunCycles((int)Math.Min(256UL, due - Target.MachineTicks));
+                Target.RunCycles(Target.CyclesWithin(due - Target.MachineTicks, 4096));
             }
         }
 

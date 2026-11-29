@@ -336,7 +336,10 @@ public sealed class AcornDfsDiskTests
         BbcMachine machine = new(s_diskRoms.Value);
         machine.Drives[0].Insert(disk.ToDisk(), "sdk.ssd", "SSD");
         machine.Keyboard.HoldShift(BbcMachine.ShiftBreakCycles);
-        machine.Run(TimeSpan.FromSeconds(6));
+        BbcDebugTarget target = new(machine);
+        MediaRun.Until(target, () => machine.ReadTextScreen().Any(line => line.TrimEnd() == "PROGRAM RAN OK"),
+            (ulong)target.ClockHertz * 6, "DNFS boot program", disk: MediaSpeed.Normal);
+
         string[] screen = machine.ReadTextScreen();
         screen.Should().Contain(line => line.TrimEnd() == "PROGRAM RAN OK", string.Join('\n', screen));
     }
@@ -410,7 +413,10 @@ public sealed class AcornDfsDiskTests
         machine.Cassette.Insert(tape, "hello.uef");
         machine.Cassette.Play();
         BbcMachineTests.Type(machine, "*RUN HELLO\r");
-        machine.Run(TimeSpan.FromSeconds(15));
+        BbcDebugTarget target = new(machine);
+        MediaRun.Until(target, () => machine.ReadTextScreen().Any(line => line.TrimEnd() == "PROGRAM RAN OK"),
+            (ulong)target.ClockHertz * 15, "MOS tape program", tape: MediaSpeed.Normal);
+
         string[] screen = machine.ReadTextScreen();
         screen.Should().Contain(line => line.TrimEnd() == "PROGRAM RAN OK", string.Join('\n', screen));
     }

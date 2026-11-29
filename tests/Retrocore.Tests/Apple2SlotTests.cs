@@ -30,10 +30,10 @@ public sealed class Apple2SlotTests
         machine.Reset();
 
         machine.Bus.Peek(0xC5FF).Should().Be(0x00, "the 16-sector boot ROM is in slot five");
-        for (int second = 0; second < 5 && machine.Bus.Peek(0x07) != 0xA5; second++)
-        {
-            machine.Run(BasicMachines.IIeClock);
-        }
+        // The boot ROM and its slot selection are the behavior under test.
+        MediaRun.Until(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced),
+            () => machine.Bus.Peek(0x07) == 0xA5, 5UL * BasicMachines.IIeClock,
+            "slot five boot sector", disk: MediaSpeed.Normal);
 
         machine.Bus.Peek(0x07).Should().Be(0xA5, "the boot sector ran");
         machine.Bus.Peek(0x06).Should().Be(0x50, "the boot ROM passes slot * 16 in X");
@@ -47,6 +47,8 @@ public sealed class Apple2SlotTests
     {
         Apple2Machine machine = Machine();
         DiskIIController card = machine.Bus.InstallDiskII(slot: 2, Firmware());
+        MediaSpeedPolicy speed = new(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced));
+        speed.Accelerated.Should().BeFalse();
         machine.Bus.Peek(0xC2FF).Should().Be(0x00);
         machine.Bus.Peek(0xC6FF).Should().Be(0xFF, "slot six is empty");
 
@@ -54,6 +56,13 @@ public sealed class Apple2SlotTests
         card.State(drive: 1).Motor.Should().BeFalse("slot six's motor switch is not this card's");
         machine.Bus.Read(0xC0A9);
         card.State(drive: 1).Motor.Should().BeTrue("$C0A9 turns slot two's motor on");
+        speed.Accelerated.Should().BeTrue("the legacy Fast setting also unpaces an empty spinning Disk II");
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        machine.DrivesIn(2)[0].Insert(SectorDiskConverter.Convert(BootImage(), proDosOrder: false), "boot", "DSK");
+        speed.Active(tape: false).Should().BeSameAs(machine.DrivesIn(2)[0]);
         machine.Bus.ReadArea(0xC280).Should().Be(Apple2MemoryArea.Slot2Rom);
         machine.Bus.PeekArea(Apple2MemoryArea.Slot2Rom, 0xC2FF, out byte value).Should().BeTrue();
         value.Should().Be(0x00);

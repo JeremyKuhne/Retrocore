@@ -151,10 +151,9 @@ public sealed class DiskIISourceTests
         machine.Drives[0].Insert(SectorDiskConverter.Convert(image, proDosOrder: false), "boot", "DSK");
 
         machine.Bus.Peek(0xC6FF).Should().Be(0x00, "the 16-sector boot ROM is in slot six");
-        for (int second = 0; second < 5 && machine.Bus.Peek(0x07) != 0xA5; second++)
-        {
-            machine.Run(BasicMachines.IIeClock);
-        }
+        MediaRun.Until(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced),
+            () => machine.Bus.Peek(0x07) == 0xA5, 5UL * BasicMachines.IIeClock,
+            "Disk II boot sector", disk: MediaSpeed.Normal);
 
         machine.Bus.Peek(0x07).Should().Be(0xA5, "the boot sector ran");
         machine.Bus.Peek(0x06).Should().Be(0x60, "the boot ROM passes slot * 16 in X");
@@ -174,10 +173,9 @@ public sealed class DiskIISourceTests
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs));
         machine.Bus.DiskII.SetFirmware(SdkModules.BuildDiskII(sectors: 13, s_inputs));
         machine.Drives[0].Insert(WozDisk.Load(File.ReadAllBytes(path)), "DOS 3.2", "WOZ");
-        for (int second = 0; second < 15 && !HasPrompt(machine); second++)
-        {
-            machine.Run(BasicMachines.IIeClock);
-        }
+        MediaRun.Until(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced),
+            () => HasPrompt(machine), 15UL * BasicMachines.IIeClock,
+            "DOS 3.2 prompt", disk: MediaSpeed.Normal);
 
         machine.Bus.Peek(0xC6FF).Should().Be(0xFF, "the 13-sector boot ROM is in slot six");
         machine.Bus.Peek(0x0300).Should().Be(0x99, "the boot sector was read");

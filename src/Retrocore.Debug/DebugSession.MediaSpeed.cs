@@ -49,6 +49,13 @@ internal sealed partial class DebugSession
         NotifyMediaSpeed(tape: false, MediaSpeedSettings.Disk, ref _diskSpeedFallback);
     }
 
+    private void NotifyMediaSkip(IDevice device)
+    {
+        _tapeSpeedFallback = null;
+        Notify("retro/mediaSpeed", WithIdentity(MediaSpeedPolicy.Outcome(
+            tape: true, MediaSpeed.Skip, MediaSpeed.Skip, device.Id)));
+    }
+
     private JsonObject MediaSpeedFrame()
     {
         JsonObject state = MediaSpeedSettings.ToJson();

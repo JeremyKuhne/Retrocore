@@ -775,6 +775,7 @@ internal sealed class MainWindow : Window
         {
             parts.Add($"{host.MeasuredHertz / 1_000_000:0.00} MHz");
             if (host.MediaSpeedFellBack(tape: true)) { parts.Add("tape: Fast (Skip not supported)"); }
+            else if (host.TapeRecentlySkipped) { parts.Add("last tape: Skip"); }
             if (host.MediaSpeedFellBack(tape: false)) { parts.Add("disk: Fast (Skip not supported)"); }
             if (host.Accelerated) { parts.Add("fast media"); }
             parts.Add($"{_screen.Stats.FramesPerSecond} fps");

@@ -452,7 +452,7 @@ public sealed class FloppyMediaSaveTests
         FloppyDrive drive = machine.Bus.DiskController?.Drives[0] ?? throw new InvalidOperationException("No disk controller.");
         FloppyMedia.Insert(drive, path, FloppyFamily.Coco);
         CocoMachineTests.Type(machine, "10 print \"saved\";6*7\rsave \"hello\"\r");
-        CocoDiskTests.WaitForOk(machine, limit: 10);
+        CocoDiskTests.WaitForOk(machine, limit: 10, disk: MediaSpeed.Normal);
         drive.Media?.Changed.Should().BeTrue();
 
         MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
@@ -468,7 +468,7 @@ public sealed class FloppyMediaSaveTests
             CocoMachine again = CocoDiskTests.Create(CocoModel.Coco2);
             FloppyMedia.Insert(again.Bus.DiskController?.Drives[0] ?? throw new InvalidOperationException(), image, FloppyFamily.Coco);
             CocoMachineTests.Type(again, "load \"hello\"\r");
-            CocoDiskTests.WaitForOk(again, limit: 10);
+            CocoDiskTests.WaitForOk(again, limit: 10, disk: MediaSpeed.Normal);
             CocoMachineTests.Type(again, "run\r");
             CocoMachineTests.Screen(again).Should().Contain("SAVED 42", image);
         }

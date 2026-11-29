@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
 using Retrocore.Pascal;
@@ -257,17 +258,13 @@ public class Apple3PascalTests
 
     private static void RunUntil(Apple3Machine machine, string text, int seconds, string? orElse = null)
     {
-        for (int tenth = 0; tenth < seconds * 10; tenth++)
+        Apple3DebugTarget target = new(machine);
+        MediaRun.Until(target, Done, (ulong)target.ClockHertz * (ulong)seconds, $"Apple III Pascal screen containing '{text}'");
+
+        bool Done()
         {
             string screen = Screen(machine);
-            if (screen.Contains(text, StringComparison.Ordinal) || (orElse is not null && screen.Contains(orElse, StringComparison.Ordinal)))
-            {
-                return;
-            }
-
-            machine.Run(TimeSpan.FromSeconds(0.1));
+            return screen.Contains(text, StringComparison.Ordinal) || (orElse is not null && screen.Contains(orElse, StringComparison.Ordinal));
         }
-
-        Screen(machine).Should().Contain(text);
     }
 }

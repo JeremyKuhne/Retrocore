@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Machines.Atari;
+using Retrocore.Machines.Devices;
 using Retrocore.Media.Atari;
 
 namespace Retrocore.Tests;
@@ -23,16 +25,88 @@ public class AtariTapeTests
 {
     private static string Text(string[] screen) => string.Join('\n', screen.Select(line => line.TrimEnd()));
 
+    /// <summary>
+    ///  Fast and unsupported Skip follow the 410's motor on both Atari models.
+    /// </summary>
+    /// <param name="model">The Atari model.</param>
+    [TestMethod]
+    [DataRow(AtariModel.Atari400)]
+    [DataRow(AtariModel.Atari800)]
+    public void MediaSpeedTracksThe410(AtariModel model)
+    {
+        AtariMachine machine = new(new AtariRoms(new byte[AtariRoms.Size]), model);
+        MediaSpeedPolicy speed = new(new AtariDebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        machine.Cassette.Insert(new AtariTape());
+        machine.Cassette.Play();
+        speed.Accelerated.Should().BeFalse();
+
+        machine.Bus.Write(0xD302, 0x34);
+        machine.Cassette.Tick();
+        machine.Cassette.Activity.Should().Be(DeviceActivity.Reading);
+        speed.Active(tape: true).Should().BeSameAs(machine.Cassette);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: true, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: true, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        speed.TrySkip(out _).Should().BeFalse();
+
+        machine.Cassette.Stop();
+        machine.Cassette.Tick();
+        speed.Active(tape: true).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
+        machine.Cassette.Play();
+        machine.Cassette.Tick();
+        speed.Accelerated.Should().BeTrue();
+        machine.Cassette.Eject();
+        machine.Cassette.Play();
+        machine.Cassette.Tick();
+        speed.Active(tape: true).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
+
+        machine.Cassette.Insert(new AtariTape());
+        machine.Cassette.Play();
+        machine.Cassette.Tick();
+        speed.Accelerated.Should().BeTrue();
+        machine.Bus.Write(0xD302, 0x3C);
+        machine.Cassette.Tick();
+        speed.Active(tape: true).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
+    }
+
     // Runs until the motor has stopped and BASIC is READY, for up to some emulated seconds.
     private static void RunToReady(AtariMachine machine, int seconds = 60)
     {
-        for (int tenth = 0; tenth < seconds * 4; tenth++)
+        AtariDebugTarget target = new(machine);
+        bool started = machine.Cassette.Motor;
+        MediaRun.Until(target, () =>
         {
-            machine.Run(TimeSpan.FromSeconds(0.25));
+            if (machine.Cassette.Motor) { started = true; }
             string[] screen = machine.ReadTextScreen();
             bool ready = screen[^2].Trim() == "READY" || screen[^1].Trim() == "READY";
-            if (ready && !machine.Cassette.Motor) { return; }
+            return started && ready && !machine.Cassette.Motor && !machine.Keyboard.IsTyping;
+        }, (ulong)target.ClockHertz * (ulong)seconds, "Atari tape command", tape: MediaSpeed.Normal,
+            checkInterval: target.ClockHertz / 4);
+    }
+
+    /// <summary>
+    ///  An old READY prompt cannot finish a tape wait before the motor has started.
+    /// </summary>
+    [TestMethod]
+    public void StaleReadyDoesNotFinishATapeCommand()
+    {
+        AtariMachine machine = new(new AtariRoms(new byte[AtariRoms.Size]));
+        machine.Bus.Write(0x58, 0x00);
+        machine.Bus.Write(0x59, 0x20);
+        for (int i = 0; i < "READY".Length; i++)
+        {
+            machine.Bus.Write((ushort)(0x2000 + (23 * 40) + i), (byte)("READY"[i] - 0x20));
         }
+
+        machine.ReadTextScreen()[^1].Trim().Should().Be("READY");
+        FluentActions.Invoking(() => RunToReady(machine, seconds: 1)).Should().Throw<AssertFailedException>()
+            .WithMessage("*Atari tape command*");
     }
 
     // Types a tape command and presses RETURN at the OS's beep, as the C: handler asks.
@@ -179,7 +253,11 @@ public class AtariTapeTests
         machine.Run(TimeSpan.FromSeconds(2));
         machine.Keyboard.ConsoleKeys = AtariConsoleKeys.None;
         AtariMachineTests.Type(machine, "\r");
-        machine.Run(TimeSpan.FromSeconds(30));
+        AtariDebugTarget target = new(machine);
+        MediaRun.Until(target, () => machine.Bus.Peek(0x0600) == 0x55
+            && machine.Processor.Registers.ProgramCounter is >= 0x3015 and <= 0x3017,
+            (ulong)target.ClockHertz * 30, "tape boot's DOSVEC", tape: MediaSpeed.Normal);
+
         machine.Bus.Peek(0x0600).Should().Be(0x55, "the boot code ran");
         machine.Processor.Registers.ProgramCounter.Should().BeInRange((ushort)0x3015, (ushort)0x3017, "DOSVEC runs");
     }

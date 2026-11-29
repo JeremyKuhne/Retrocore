@@ -4,8 +4,10 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.Z80;
+using Retrocore.Debug;
 using Retrocore.Machines;
 using Retrocore.Machines.Trs80;
+using Retrocore.Media.Trs80;
 using NativeAssembler = Retrocore.Assembler.Assembler;
 
 namespace Retrocore.Tests;
@@ -74,6 +76,33 @@ public class Trs80MachineTests
         machine.Run(200);
         machine.Bus.Peek(0x4000).Should().Be(0x02, "A is row 0, bit 1");
         machine.Processor.CycleCount.Should().Be(start + (ulong)(Trs80Timing.CyclesPerTick * 10) + 200);
+    }
+
+    /// <summary>
+    ///  The Model I stops unthrottling when the tape stops, even if its relay stays closed.
+    /// </summary>
+    [TestMethod]
+    public void MediaSpeedTracksTheCassetteTransport()
+    {
+        Trs80Machine machine = Create(new());
+        MediaSpeedPolicy speed = new(new Trs80DebugTarget(machine, revision: null));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        machine.Cassette.Play(new CassetteImage([0xFF, 0xFF]), "test");
+        machine.Bus.Out(0xFF, 0x04);
+        speed.Active(tape: true).Should().BeSameAs(machine.Cassette);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: true, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: true, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        speed.TrySkip(out _).Should().BeFalse();
+        machine.Bus.Cassette.Stop();
+        speed.Active(tape: true).Should().BeNull();
+        speed.Accelerated.Should().BeFalse("a closed relay does not make a stopped tape active");
+        machine.Cassette.Play(new CassetteImage([0xFF, 0xFF]), "test");
+        speed.Accelerated.Should().BeTrue();
+        machine.Bus.Out(0xFF, 0);
+        speed.Accelerated.Should().BeFalse();
     }
 
     /// <summary>

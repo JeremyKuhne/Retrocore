@@ -4,6 +4,7 @@
 
 using Retrocore.Debug;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Security.Cryptography;
 
@@ -94,6 +95,30 @@ public sealed class Apple2ProFileTests
     }
 
     /// <summary>
+    ///  A ProFile read unpaces until its activity indication expires.
+    /// </summary>
+    [TestMethod]
+    public void MediaSpeedTracksTheProFile()
+    {
+        (Apple2Machine machine, _) = Machine(Apple2Model.IIeEnhanced, slot: 5);
+        ProFileDrive drive = Drive(machine, 5);
+        MediaSpeedPolicy speed = new(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        speed.Accelerated.Should().BeFalse();
+        Call(machine, command: 1, unit: 0x50, block: 1).Accumulator.Should().Be(0);
+        drive.Activity.Should().Be(DeviceActivity.Reading);
+        speed.Active(tape: false).Should().BeSameAs(drive);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        for (int i = 0; i < 50_000; i++) { machine.Bus.Tick(); }
+        speed.Active(tape: false).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  FORMAT succeeds and does nothing; a block past the end, a read-only image's write and a slot with no
     ///  ProFile cabled each answer with ProDOS's error.
     /// </summary>
@@ -135,10 +160,10 @@ public sealed class Apple2ProFileTests
         machine.Bus.InstallProFile(5).Drive.Insert(new MemoryBlockDevice(blocks), "boot", "PO");
         machine.Reset();
 
-        for (int second = 0; second < 5 && machine.Bus.Peek(0x07) != 0xA5; second++)
-        {
-            machine.Run(BasicMachines.IIeClock);
-        }
+        // This checks the card's real boot firmware, not a shortcut around it.
+        MediaRun.Until(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced),
+            () => machine.Bus.Peek(0x07) == 0xA5, 5UL * BasicMachines.IIeClock, "ProFile boot block",
+            disk: MediaSpeed.Normal);
 
         machine.Bus.Peek(0x07).Should().Be(0xA5, "block 0 ran");
         machine.Bus.Peek(0x06).Should().Be(0x50, "the firmware passes slot * 16 in X");
@@ -168,10 +193,10 @@ public sealed class Apple2ProFileTests
         machine.Drives[0].Insert(SectorDiskConverter.Convert(image, proDosOrder: false), "boot", "DSK");
         machine.Reset();
 
-        for (int second = 0; second < 5 && machine.Bus.Peek(0x07) != 0xA5; second++)
-        {
-            machine.Run(BasicMachines.IIeClock);
-        }
+        // The firmware's failed-boot scan and the Disk II boot are the behavior under test.
+        MediaRun.Until(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced),
+            () => machine.Bus.Peek(0x07) == 0xA5, 5UL * BasicMachines.IIeClock, "Disk II boot after empty ProFile",
+            disk: MediaSpeed.Normal);
 
         machine.Bus.Peek(0x07).Should().Be(0xA5, "the Disk II's boot sector ran");
         machine.Bus.Peek(0x06).Should().Be(0x60, "slot 6 booted");
@@ -192,7 +217,9 @@ public sealed class Apple2ProFileTests
         machine.Reset();
 
         // ProDOS's global page: a JMP at $BF00 and the device list at $BF32, which ProDOS fills from the slots' ROMs.
-        for (int second = 0; second < 10 && !Listed(machine); second++) { machine.Run(BasicMachines.IIeClock); }
+        MediaRun.Until(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced),
+            () => Listed(machine), 10UL * BasicMachines.IIeClock, "ProDOS lists the ProFile");
+
         machine.Bus.Peek(0xBF00).Should().Be(0x4C, "ProDOS is in memory");
         Listed(machine).Should().BeTrue("ProDOS lists slot 7, drive 1");
         Drive(machine, 7).LastBlock.Should().BeGreaterThan(1, "ProDOS read on past the boot block");

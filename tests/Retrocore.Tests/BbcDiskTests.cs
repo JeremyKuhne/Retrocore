@@ -3,8 +3,10 @@
 // See LICENSE file in the project root for full license information
 
 using System.IO.Compression;
+using Retrocore.Debug;
 using Retrocore.Machines.Acorn;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Floppy;
@@ -17,6 +19,35 @@ namespace Retrocore.Tests;
 [TestClass]
 public class BbcDiskTests
 {
+    /// <summary>
+    ///  The installed 8271 unpaces only an active disk command, including an unsupported Skip request.
+    /// </summary>
+    [TestMethod]
+    public void MediaSpeedTracksThe8271()
+    {
+        BbcMachine machine = new(new BbcRoms(new byte[BbcRoms.RomSize], new byte[BbcRoms.CharacterRomSize]));
+        Intel8271 controller = machine.Bus.DiskController ?? throw new AssertFailedException("No 8271.");
+        machine.Drives[0].Insert(AcornDiskImage.Blank(40), "blank", "SSD");
+        MediaSpeedPolicy speed = new(new BbcDebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        speed.Accelerated.Should().BeFalse();
+
+        Send(controller, 0x35, 0x10, 0xFF, 0xFF, 0);
+        Send(controller, 0x69, 1);
+        controller.IsBusy.Should().BeTrue();
+        machine.Drives[0].Activity.Should().Be(DeviceActivity.Seeking);
+        speed.Active(tape: false).Should().BeSameAs(machine.Drives[0]);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        RunWhileBusy(controller);
+        controller.IsBusy.Should().BeFalse();
+        speed.Active(tape: false).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
+    }
+
     /// <summary>
     ///  Gets the Welcome disk from MAME's software list, or marks the test inconclusive.
     /// </summary>

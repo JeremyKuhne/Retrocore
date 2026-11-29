@@ -235,8 +235,9 @@ public class Trs80TapeContentsTests
 
     private static void RunUntil(Trs80Machine machine, Func<bool> condition, double seconds)
     {
-        for (int step = 0; step < seconds * 100 && !condition(); step++) { machine.Run(Trs80Timing.ClockHertz / 100); }
-        condition().Should().BeTrue($"within {seconds} seconds");
+        MediaRun.Until(new Trs80DebugTarget(machine, revision: null), condition,
+            (ulong)(seconds * Trs80Timing.ClockHertz), "Level I recording motor", tape: MediaSpeed.Normal,
+            checkInterval: Trs80Timing.ClockHertz / 100);
     }
 
     // Types each character, running until the keyboard has pressed and released it.

@@ -257,6 +257,30 @@ internal sealed partial class PetDebugTarget : IDebugTarget
     public void RunCycles(int cycles)
     {
         for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
+        FinishUntrackedRun();
+    }
+
+    /// <summary>
+    ///  Runs untracked cycles while checking a possible cassette Skip boundary.
+    /// </summary>
+    /// <param name="cycles">The cycles to run.</param>
+    /// <param name="speed">The media policy.</param>
+    /// <returns>The device whose transfer was skipped, or null.</returns>
+    internal IDevice? RunMediaCycles(int cycles, MediaSpeedPolicy speed)
+    {
+        IDevice? skipped = null;
+        for (int count = 0; count < cycles; count++)
+        {
+            if (speed.TrySkip(out IDevice? device)) { skipped = device; }
+            _machine.StepCycle();
+        }
+
+        FinishUntrackedRun();
+        return skipped;
+    }
+
+    private void FinishUntrackedRun()
+    {
         _calls.Reset();
         _returnedFromInterrupt = false;
         if (_machine.Processor.Status != ProcessorExecutionStatus.Running)

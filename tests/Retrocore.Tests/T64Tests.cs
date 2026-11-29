@@ -240,11 +240,11 @@ public sealed class T64Tests
                 PetMachine machine = petTarget.Machine;
                 PetMachineTests.RunToReady(machine);
                 PetMachineTests.Type(machine, "LOAD \"FIRST\",2\r");
-                PetTapeTests.WaitForReady(machine);
+                PetTapeTests.WaitForReady(machine, MediaSpeed.Normal);
                 machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND FIRST");
 
                 PetMachineTests.Type(machine, "LOAD \"SECOND\",2\r");
-                PetTapeTests.WaitForReady(machine);
+                PetTapeTests.WaitForReady(machine, MediaSpeed.Normal);
                 machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND SECOND");
             }
             else if (target is Vic20DebugTarget vicTarget)
@@ -252,11 +252,11 @@ public sealed class T64Tests
                 Vic20Machine machine = vicTarget.Machine;
                 Vic20MachineTests.RunToReady(machine);
                 Vic20MachineTests.Type(machine, "LOAD \"FIRST\"\r");
-                Vic20TapeTests.WaitForReady(machine);
+                Vic20TapeTests.WaitForReady(machine, MediaSpeed.Normal);
                 machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND FIRST");
 
                 Vic20MachineTests.Type(machine, "LOAD \"SECOND\"\r");
-                Vic20TapeTests.WaitForReady(machine);
+                Vic20TapeTests.WaitForReady(machine, MediaSpeed.Normal);
                 machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND SECOND");
             }
 
@@ -322,7 +322,7 @@ public sealed class T64Tests
             target = pet;
             PetMachineTests.RunToReady(pet.Machine);
             PetMachineTests.Type(pet.Machine, "LOAD\r");
-            PetTapeTests.WaitForReady(pet.Machine);
+            PetTapeTests.WaitForReady(pet.Machine, MediaSpeed.Normal);
             pet.Machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND AUTOSTART-PET-NO");
         }
         else
@@ -331,7 +331,7 @@ public sealed class T64Tests
             target = vic;
             Vic20MachineTests.RunToReady(vic.Machine);
             Vic20MachineTests.Type(vic.Machine, "LOAD\r");
-            Vic20TapeTests.WaitForReady(vic.Machine);
+            Vic20TapeTests.WaitForReady(vic.Machine, MediaSpeed.Normal);
             vic.Machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND AUTOSTART-VIC20-");
         }
 

@@ -81,13 +81,8 @@ public class Apple2DosTests
     // Runs until the screen shows what is wanted, failing after 30 seconds of the machine's time.
     private static void Run(Apple2Machine machine, Func<string, bool> until)
     {
-        for (int second = 0; second < 300; second++)
-        {
-            machine.Run(cycles: 102_048);
-            if (until(Screen(machine))) { return; }
-        }
-
-        Assert.Fail($"The screen never showed what was wanted:\n{Screen(machine)}");
+        Apple2DebugTarget target = new(machine, machine.Bus.Model);
+        MediaRun.Until(target, () => until(Screen(machine)), 300UL * 102_048, "Apple II DOS screen");
     }
 
     // The last character before the cursor (a flashing space, shown here as `) on the last line that has one: the

@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
+using Retrocore.Debug;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.Vic20;
@@ -29,6 +30,36 @@ public class Vic20TapeTests
     private const string Program = "10 PRINT \"TAPE\";6*7\r";
 
     /// <summary>
+    ///  Fast and unsupported Skip unpace the Datasette only while it moves.
+    /// </summary>
+    /// <param name="standard">The video standard.</param>
+    [TestMethod]
+    [DataRow(VicVideoStandard.Ntsc)]
+    [DataRow(VicVideoStandard.Pal)]
+    public void MediaSpeedTracksTheDatasette(VicVideoStandard standard)
+    {
+        Vic20Machine machine = new(new Vic20Roms(new byte[0x2000], new byte[0x2000], new byte[0x1000]), standard);
+        MediaSpeedPolicy speed = new(new Vic20DebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        machine.Cassette.Insert(new CommodoreTape([1000]), "test.tap", "TAP");
+        machine.Cassette.Play();
+        speed.Accelerated.Should().BeFalse();
+
+        machine.Cassette.Tick(motor: true, write: false);
+        speed.Active(tape: true).Should().BeSameAs(machine.Cassette);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: true, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: true, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        speed.TrySkip(out _).Should().BeFalse();
+
+        machine.Cassette.Tick(motor: false, write: false);
+        speed.Active(tape: true).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  A program saved to tape loads back, runs, and VERIFY finds it the same, at both standards' clocks.
     /// </summary>
     /// <param name="standard">The video standard.</param>
@@ -45,14 +76,14 @@ public class Vic20TapeTests
         machine.Cassette.Rewind();
         machine.Cassette.Play();
         Vic20MachineTests.Type(machine, "LOAD \"PROG\"\r");
-        WaitForReady(machine);
+        WaitForReady(machine, MediaSpeed.Normal);
         machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND PROG", Screen(machine));
         Vic20MachineTests.Type(machine, "RUN\r");
         machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "TAPE 42", Screen(machine));
 
         machine.Cassette.Rewind();
         Vic20MachineTests.Type(machine, "VERIFY \"PROG\"\r");
-        WaitForReady(machine);
+        WaitForReady(machine, MediaSpeed.Normal);
         machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "OK", Screen(machine));
         tape.Pulses.Count.Should().BeGreaterThan(20_000, "a file is a header and a program, each written twice");
     }
@@ -76,7 +107,7 @@ public class Vic20TapeTests
         machine.Cassette.Insert(tape, "prog.tap", "TAP");
         machine.Cassette.Play();
         Vic20MachineTests.Type(machine, "LOAD\r");
-        WaitForReady(machine);
+        WaitForReady(machine, MediaSpeed.Normal);
         Vic20MachineTests.Type(machine, "RUN\r");
         machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "TAPE 42", Screen(machine));
     }
@@ -98,7 +129,7 @@ public class Vic20TapeTests
         machine.Cassette.Insert(CommodoreTapeBuilder.FromPrg("built", prg), "built.prg", "PRG");
         machine.Cassette.Play();
         Vic20MachineTests.Type(machine, "LOAD\r");
-        WaitForReady(machine);
+        WaitForReady(machine, MediaSpeed.Normal);
         machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND BUILT", Screen(machine));
 
         Vic20MachineTests.Type(machine, "RUN\r");
@@ -147,7 +178,7 @@ public class Vic20TapeTests
         machine.Cassette.Insert(tape, name, codec.Format);
         machine.Cassette.Play();
         Vic20MachineTests.Type(machine, "LOAD\r");
-        WaitForReady(machine);
+        WaitForReady(machine, MediaSpeed.Normal);
 
         string[] screen = machine.ReadTextScreen();
         screen.Should().Contain(line => line.TrimEnd().StartsWith(found, StringComparison.Ordinal), Screen(machine));
@@ -275,14 +306,17 @@ public class Vic20TapeTests
     ///  Runs until the cursor waits at a fresh <c>READY.</c>, the last thing on the screen, for up to five minutes.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    internal static void WaitForReady(Vic20Machine machine)
+    /// <param name="speed">The tape speed; decoder and recording tests select Normal.</param>
+    internal static void WaitForReady(Vic20Machine machine, MediaSpeed speed = MediaSpeed.Skip)
     {
-        for (int tenth = 0; tenth < 3000; tenth++)
+        Vic20DebugTarget target = new(machine);
+        MediaRun.Until(target, Ready, (ulong)target.ClockHertz * 300, "VIC-20 READY", tape: speed);
+        bool Ready()
         {
-            machine.Run(TimeSpan.FromSeconds(0.1));
+            if (machine.Keyboard.IsTyping) { return false; }
             string[] screen = machine.ReadTextScreen();
             int last = Array.FindLastIndex(screen, line => line.Trim().Length != 0);
-            if (last >= 0 && screen[last].StartsWith("READY.", StringComparison.Ordinal)) { return; }
+            return last >= 0 && screen[last].StartsWith("READY.", StringComparison.Ordinal);
         }
     }
 
@@ -294,7 +328,7 @@ public class Vic20TapeTests
         Vic20MachineTests.Type(machine, Program);
         machine.Cassette.Record();
         Vic20MachineTests.Type(machine, "SAVE \"PROG\"\r");
-        WaitForReady(machine);
+        WaitForReady(machine, MediaSpeed.Normal);
         machine.Cassette.Stop();
         return tape;
     }

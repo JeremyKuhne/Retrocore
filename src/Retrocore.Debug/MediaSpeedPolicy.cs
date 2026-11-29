@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
+using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Debug;
@@ -13,8 +14,8 @@ namespace Retrocore.Debug;
 /// <param name="target">The machine with the media devices.</param>
 internal sealed class MediaSpeedPolicy(IDebugTarget target)
 {
-    private MediaSpeed? _tape;
-    private MediaSpeed? _disk;
+    private MediaSpeed _tape = MediaSpeed.Fast;
+    private MediaSpeed _disk = MediaSpeed.Fast;
 
     /// <summary>
     ///  Gets whether the machine has a tape drive.
@@ -29,19 +30,19 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     /// <summary>
     ///  Gets the requested tape speed.
     /// </summary>
-    internal MediaSpeed Tape => _tape ?? Default(tape: true);
+    internal MediaSpeed Tape => _tape;
 
     /// <summary>
     ///  Gets the requested disk speed.
     /// </summary>
-    internal MediaSpeed Disk => _disk ?? Default(tape: false);
+    internal MediaSpeed Disk => _disk;
 
     /// <summary>
     ///  Gets the image boot policy, retaining unthrottled legacy project launches.
     /// </summary>
     /// <param name="tape">Whether the boot uses tape rather than disk.</param>
     /// <returns>The requested boot policy.</returns>
-    internal MediaSpeed Boot(bool tape) => (tape ? _tape : _disk) ?? MediaSpeed.Fast;
+    internal MediaSpeed Boot(bool tape) => tape ? _tape : _disk;
 
     /// <summary>
     ///  Gets whether current media work calls for unthrottled execution.
@@ -51,12 +52,8 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
         get
         {
             if (target.Accelerated) { return true; }
-            if (_disk is (MediaSpeed.Fast or MediaSpeed.Skip) && target is AltairDebugTarget { DiskBusy: true })
-            {
-                return true;
-            }
-
-            if ((_tape is null or MediaSpeed.Normal) && (_disk is null or MediaSpeed.Normal)) { return false; }
+            if (_disk != MediaSpeed.Normal && target is AltairDebugTarget { ActiveDisk: not null }) { return true; }
+            if (_tape == MediaSpeed.Normal && _disk == MediaSpeed.Normal) { return false; }
             IReadOnlyList<IDevice> devices = target.Devices;
             for (int i = 0; i < devices.Count; i++)
             {
@@ -108,8 +105,8 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     /// <param name="settings">The tape and disk choices, if supplied.</param>
     internal void Apply((MediaSpeed? Tape, MediaSpeed? Disk) settings)
     {
-        if (settings.Tape is { } tape) { Set(tape: true, tape); }
-        if (settings.Disk is { } disk) { Set(tape: false, disk); }
+        Set(tape: true, settings.Tape ?? MediaSpeed.Fast);
+        Set(tape: false, settings.Disk ?? MediaSpeed.Fast);
     }
 
     /// <summary>
@@ -119,9 +116,14 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     /// <returns>The tape and disk choices, if supplied.</returns>
     internal static (MediaSpeed? Tape, MediaSpeed? Disk) LaunchModes(JsonObject args)
     {
+        if (args["mediaSpeedDefaults"] is not null and not JsonObject)
+        {
+            throw new ArgumentException("mediaSpeedDefaults must be an object.", nameof(args));
+        }
+
         JsonObject? defaults = args["mediaSpeedDefaults"] as JsonObject;
-        return (LaunchMode(args, tape: true) ?? Read(defaults?["tape"]),
-            LaunchMode(args, tape: false) ?? Read(defaults?["disk"]));
+        return (LaunchMode(args, tape: true) ?? (defaults?["tape"] is { } tape ? Parse(tape) : null),
+            LaunchMode(args, tape: false) ?? (defaults?["disk"] is { } disk ? Parse(disk) : null));
     }
 
     /// <summary>
@@ -156,10 +158,87 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     /// </summary>
     /// <param name="tape">Whether to look for tape rather than disk.</param>
     /// <returns>The first busy device, or null.</returns>
-    internal IDevice? Active(bool tape) => !tape && target is AltairDebugTarget { DiskBusy: false }
-        ? null
-        : target.Devices.FirstOrDefault(device =>
-            (tape ? device is ITapeDrive : IsDisk(device)) && device.Activity != DeviceActivity.Idle);
+    internal IDevice? Active(bool tape)
+    {
+        if (!tape && target is AltairDebugTarget altair) { return altair.ActiveDisk; }
+        IReadOnlyList<IDevice> devices = target.Devices;
+        for (int i = 0; i < devices.Count; i++)
+        {
+            IDevice device = devices[i];
+            if ((tape ? device is ITapeDrive : IsDisk(device)) && device.Activity != DeviceActivity.Idle)
+            {
+                return device;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///  Gets whether the currently mounted media may reach a supported live Skip boundary.
+    /// </summary>
+    internal bool MaySkip =>
+        _tape == MediaSpeed.Skip
+            && target is PetDebugTarget pet
+            && (DeckMaySkip(pet.Machine.Bus.Cassette1) || DeckMaySkip(pet.Machine.Bus.Cassette2));
+
+    private static bool DeckMaySkip(CommodoreDatasette deck) =>
+        deck.Mode == TapeMode.Playing && deck.Tape is not null && deck.Position <= PetTapeSkip.HeaderEnd;
+
+    /// <summary>
+    ///  Attempts a supported transfer at the machine's current instruction boundary.
+    /// </summary>
+    /// <param name="device">The device whose transfer completed, when one ran.</param>
+    /// <returns>Whether a transfer was skipped.</returns>
+    internal bool TrySkip(out IDevice? device)
+    {
+        device = null;
+        if (_tape != MediaSpeed.Skip
+            || target is not PetDebugTarget pet
+            || !pet.IsInstructionBoundary
+            || pet.ProgramCounter != PetTapeSkip.BoundaryFor(pet.Machine.Model)
+            || PetTapeSkip.Prepare(pet.Machine) is not { } transfer
+            || !transfer.TryComplete())
+        {
+            return false;
+        }
+
+        device = transfer.Drive;
+        return true;
+    }
+
+    /// <summary>
+    ///  Runs untracked cycles, checking supported Skip boundaries when a batch might reach one.
+    /// </summary>
+    /// <param name="cycles">The cycles to run.</param>
+    /// <param name="allowSkip">Whether the host has no pending input that needs real guest time.</param>
+    /// <returns>The device whose transfer was skipped, or null.</returns>
+    internal IDevice? RunCycles(int cycles, bool allowSkip = true)
+    {
+        if (allowSkip && _tape == MediaSpeed.Skip && target is PetDebugTarget pet && NeedsPetCheck(pet, cycles))
+        {
+            return pet.RunMediaCycles(cycles, this);
+        }
+
+        target.RunCycles(cycles);
+        return null;
+    }
+
+    private static bool NeedsPetCheck(PetDebugTarget pet, int cycles)
+    {
+        return NeedsPetCheck(pet.Machine.Bus.Cassette1, cycles) || NeedsPetCheck(pet.Machine.Bus.Cassette2, cycles);
+    }
+
+    private static bool NeedsPetCheck(CommodoreDatasette deck, int cycles)
+    {
+        if (deck.Mode != TapeMode.Playing || deck.Tape is not { } tape || deck.Position > PetTapeSkip.HeaderEnd)
+        {
+            return false;
+        }
+
+        int next = deck.Position + 1;
+        return next >= PetTapeSkip.HeaderEnd || next >= tape.Pulses.Count || tape.Pulses[next] < cycles;
+    }
 
     /// <summary>
     ///  Builds a protocol result for a media operation.
@@ -214,25 +293,4 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     };
 
     private static bool IsDisk(IDevice device) => device is IDiskDrive or IBlockStorage;
-
-    private MediaSpeed Default(bool tape) => LegacyFast(tape) == true ? MediaSpeed.Fast : MediaSpeed.Normal;
-
-    private bool? LegacyFast(bool tape) => target switch
-    {
-        Apple2DebugTarget apple when !tape => apple.FastDisk,
-        Apple3DebugTarget apple when !tape => apple.FastDisk,
-        Trs80Model2DebugTarget trs when !tape => trs.FastDisk,
-        KayproDebugTarget kaypro when !tape => kaypro.FastDisk,
-        Apple1DebugTarget apple when tape => apple.FastCassette,
-        CocoDebugTarget coco when tape => coco.FastCassette,
-        PetDebugTarget pet when tape => pet.FastCassette,
-        Vic20DebugTarget vic when tape => vic.FastCassette,
-        Trs80DebugTarget trs when tape => trs.FastCassette,
-        Trs80Model3DebugTarget trs when tape => trs.FastCassette,
-        AltairDebugTarget altair when tape => altair.FastCassette,
-        BbcDebugTarget bbc when tape => bbc.FastCassette,
-        AtariDebugTarget atari when tape => atari.FastCassette,
-        Trs80Model100DebugTarget trs when tape => trs.FastCassette,
-        _ => null
-    };
 }

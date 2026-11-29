@@ -4,6 +4,7 @@
 
 using Retrocore.Debug;
 using Retrocore.Machines.Commodore;
+using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
 
 namespace Retrocore.Tests;
@@ -136,7 +137,7 @@ public class PetSysProgramTests
         machine.Bus.Cassette1.Insert(tape, "sysok.tap", "TAP");
         machine.Bus.Cassette1.Play();
         PetMachineTests.Type(machine, "LOAD\r");
-        PetTapeTests.WaitForReady(machine);
+        PetTapeTests.WaitForReady(machine, MediaSpeed.Normal);
         machine.ReadTextScreen().Should().Contain(line => line.TrimEnd() == "FOUND SYSOK", Screen(machine));
 
         PetMachineTests.Type(machine, "RUN\r");
@@ -228,6 +229,516 @@ public class PetSysProgramTests
         PetTapeSkip.Prepare(target, "SYSOK", prg).Should().BeNull();
         machine.Bus.Cassette1.Position.Should().Be(0);
         machine.Processor.CycleCount.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The live, batched runner loads an independently framed tape like the ROM, and reports a real transfer.
+    /// </summary>
+    /// <param name="model">The PET ROM family.</param>
+    /// <param name="command">The BASIC load command.</param>
+    /// <param name="port">The cassette port.</param>
+    [TestMethod]
+    [DataRow(PetModel.Pet4032, "LOAD\r", 1)]
+    [DataRow(PetModel.Pet4032, "LOAD\"SYSOK\",1\r", 1)]
+    [DataRow(PetModel.Pet4032Business, "LOAD\r", 1)]
+    [DataRow(PetModel.Pet4032Business, "LOAD\"SYSOK\",1\r", 1)]
+    [DataRow(PetModel.Pet2001Basic2, "LOAD\r", 1)]
+    [DataRow(PetModel.Pet2001Basic2, "LOAD\"SYSOK\",1\r", 1)]
+    [DataRow(PetModel.Pet4032, "LOAD\"SYSOK\",2\r", 2)]
+    [DataRow(PetModel.Pet4032, "LOAD\"\",2\r", 2)]
+    [DataRow(PetModel.Pet4032Business, "LOAD\"SYSOK\",2\r", 2)]
+    [DataRow(PetModel.Pet2001Basic2, "LOAD\"SYSOK\",2\r", 2)]
+    public void LiveTapeSkipMatchesRomLoad(PetModel model, string command, int port)
+    {
+        byte[] prg = Program(0);
+        var (normalScreen, normalCycles, normalPosition) = Load(MediaSpeed.Normal);
+        var (skipScreen, skipCycles, skipPosition) = Load(MediaSpeed.Skip);
+        skipScreen.Should().Equal(normalScreen);
+        skipPosition.Should().Be(normalPosition);
+        skipCycles.Should().BeLessThan(normalCycles);
+
+        (string[] Screen, ulong Cycles, int Position) Load(MediaSpeed mode)
+        {
+            PetMachine machine = new(PetSdkModules.BuildRoms(model, PetSources), model, 32);
+            PetDebugTarget target = new(machine);
+            target.SetFastIo(enabled: true);
+            machine.Run(7);
+            while (!target.ShowsReady)
+            {
+                machine.Processor.CycleCount.Should().BeLessThan(3_000_000);
+                machine.Run(4096);
+            }
+
+            CommodoreTape tape = KnownTape(prg);
+            CommodoreDatasette deck = port == 1 ? machine.Bus.Cassette1 : machine.Bus.Cassette2;
+            deck.Insert(tape, "known.tap", "TAP");
+            deck.Play();
+            foreach (char key in command) { target.Key(key).Should().BeTrue(); }
+            ulong start = machine.Processor.CycleCount;
+            bool Done()
+            {
+                if (deck.Position < tape.Pulses.Count - 78) { return false; }
+                string[] screen = machine.ReadTextScreen();
+                int last = Array.FindLastIndex(screen, line => line.Trim().Length != 0);
+                return last >= 0 && screen[last].StartsWith("READY.", StringComparison.Ordinal);
+            }
+
+            int skips = mode == MediaSpeed.Normal
+                ? MediaRun.Until(target, Done, 40_000_000, "PET LOAD", tape: MediaSpeed.Normal)
+                : MediaRun.Until(target, Done, 40_000_000, "PET LOAD");
+
+            skips.Should().Be(mode == MediaSpeed.Skip ? 1 : 0, "a fallback is not a Skip pass");
+            machine.Bus.Ram.Slice(0x401, prg.Length - 2).ToArray().Should().Equal(prg.AsSpan(2).ToArray());
+            deck.Motor.Should().BeFalse();
+            return (machine.ReadTextScreen(), machine.Processor.CycleCount - start, deck.Position);
+        }
+    }
+
+    /// <summary>
+    ///  A prepared transfer rechecks mutable devices, media and CPU state before changing the machine.
+    /// </summary>
+    /// <param name="model">The PET model.</param>
+    /// <param name="port">The cassette port.</param>
+    [TestMethod]
+    [DataRow(PetModel.Pet4032, 1)]
+    [DataRow(PetModel.Pet4032, 2)]
+    [DataRow(PetModel.Pet4032Business, 1)]
+    [DataRow(PetModel.Pet4032Business, 2)]
+    public void LiveTapeSkipRechecksItsBoundary(PetModel model, int port)
+    {
+        byte[] prg = Program(0);
+        (PetMachine machine, CommodoreTape tape) = LiveBoundary(prg, port == 1 ? "LOAD\r" : "LOAD\"SYSOK\",2\r", model, port);
+        CommodoreDatasette deck = port == 1 ? machine.Bus.Cassette1 : machine.Bus.Cassette2;
+        CommodoreDatasette other = port == 1 ? machine.Bus.Cassette2 : machine.Bus.Cassette1;
+        PetTapeSkip transfer = PetTapeSkip.Prepare(machine) ?? throw new AssertFailedException("Tape was not prepared.");
+        other.Insert(new CommodoreTape([352]), "other.tap", "TAP");
+        Refused("another cassette was mounted");
+        other.Eject();
+        other.Tick(motor: true, write: false);
+        Refused("the other cassette's motor is running");
+        other.Tick(motor: false, write: false);
+
+        if (port == 2)
+        {
+            machine.Bus.Via.CB1 = false;
+            machine.Bus.Via.CB1 = true;
+            (machine.Bus.Via.Peek(13) & 0x10).Should().Be(0x10);
+            Refused("cassette 2's VIA read-line flag is pending");
+            machine.Bus.Via.Write(13, 0x10);
+        }
+        else
+        {
+            (machine.Bus.Pia1.ControlA & 0x80).Should().Be(0);
+            machine.Bus.Pia1.CA1 = false;
+            machine.Bus.Pia1.CA1 = true;
+            (machine.Bus.Pia1.ControlA & 0x80).Should().Be(0x80);
+            Refused("cassette 1's PIA read-line flag is pending");
+            machine.Bus.Pia1.Read(0);
+        }
+
+        tape.MarkChanged();
+        Refused("the tape became dirty without a version change");
+        tape.MarkSaved();
+        tape.IsWriteProtected = true;
+        Refused("the media version changed");
+        tape.IsWriteProtected = false;
+        transfer = PetTapeSkip.Prepare(machine) ?? throw new AssertFailedException("Tape was not prepared again.");
+
+        ProcessorSnapshot snapshot = machine.Processor.CaptureState();
+        ProcessorExecutionState pending = snapshot.State;
+        pending.PendingNmi = true;
+        machine.Processor.RestoreState(new(snapshot.Variant, pending));
+        Refused("an NMI edge was already latched");
+        pending = snapshot.State;
+        pending.IrqPolled = pending.IrqPending = true;
+        machine.Processor.RestoreState(new(snapshot.Variant, pending));
+        Refused("an IRQ was already sampled");
+        machine.Processor.RestoreState(snapshot);
+
+        byte expected = machine.Bus.Ram[0xD4];
+        machine.Bus.Ram[0xD4] = (byte)(port == 1 ? 2 : 1);
+        Refused("the ROM's selected device changed");
+        machine.Bus.Ram[0xD4] = expected;
+
+        if (machine.Keyboard.Business) { machine.Keyboard.Set(PetBusinessKey.Q, pressed: true); }
+        else { machine.Keyboard.Set(PetKey.Q, pressed: true); }
+        Refused("a physical key is held");
+        if (machine.Keyboard.Business) { machine.Keyboard.Set(PetBusinessKey.Q, pressed: false); }
+        else { machine.Keyboard.Set(PetKey.Q, pressed: false); }
+
+        if (machine.Keyboard.Business) { machine.Keyboard.Set(PetBusinessKey.Stop, pressed: true); }
+        else { machine.Keyboard.Set(PetKey.Stop, pressed: true); }
+        Refused("STOP is held before the ROM has scanned it");
+        if (machine.Keyboard.Business) { machine.Keyboard.Set(PetBusinessKey.Stop, pressed: false); }
+        else { machine.Keyboard.Set(PetKey.Stop, pressed: false); }
+        machine.Keyboard.Type(3).Should().BeTrue();
+        Refused("STOP is queued for the keyboard");
+        machine.Keyboard.Clear();
+
+        machine.AddDisk(new Cbm4040Roms(new byte[0x3000], new byte[0x400], new byte[0x800]), 8);
+        Refused("a disk was connected after preparation");
+        machine.RemoveDisk(8).Should().BeTrue();
+
+        deck.Eject();
+        deck.Insert(tape, "known.tap", "TAP");
+        deck.Play();
+        Refused("the same tape was remounted");
+
+        void Refused(string because)
+        {
+            byte[] ram = machine.Bus.Ram.ToArray();
+            var registers = machine.Processor.Registers;
+            int position = deck.Position;
+            transfer.TryComplete().Should().BeFalse(because);
+            machine.Bus.Ram.ToArray().Should().Equal(ram, because);
+            machine.Processor.Registers.Should().Be(registers, because);
+            deck.Position.Should().Be(position, because);
+        }
+    }
+
+    /// <summary>
+    ///  An untracked host can defer Skip while it has input left to deliver.
+    /// </summary>
+    /// <param name="allowSkip">Whether the host has finished delivering input.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void LiveTapeSkipWaitsForHostInput(bool allowSkip)
+    {
+        byte[] prg = Program(0);
+        (PetMachine machine, _) = LiveBoundary(prg, "LOAD\r");
+        CommodoreDatasette deck = machine.Bus.Cassette1;
+        MediaSpeedPolicy speed = new(new PetDebugTarget(machine));
+        speed.Apply((MediaSpeed.Skip, MediaSpeed.Fast));
+        ulong before = machine.Processor.CycleCount;
+
+        IDevice? skipped = speed.RunCycles(1, allowSkip);
+        machine.Processor.CycleCount.Should().Be(before + 1);
+        if (allowSkip)
+        {
+            skipped.Should().BeSameAs(deck);
+            deck.Position.Should().BeGreaterThan(PetTapeSkip.HeaderEnd);
+            machine.Bus.Ram.Slice(0x401, prg.Length - 2).ToArray().Should().Equal(prg.AsSpan(2).ToArray());
+        }
+        else
+        {
+            skipped.Should().BeNull();
+            deck.Position.Should().Be(PetTapeSkip.HeaderEnd);
+        }
+    }
+
+    /// <summary>
+    ///  STOP held at the transfer boundary remains the ROM's decision instead of becoming a successful load.
+    /// </summary>
+    /// <param name="model">The PET ROM family.</param>
+    /// <param name="port">The cassette port.</param>
+    [TestMethod]
+    [DataRow(PetModel.Pet4032, 1)]
+    [DataRow(PetModel.Pet4032Business, 1)]
+    [DataRow(PetModel.Pet2001Basic2, 1)]
+    [DataRow(PetModel.Pet4032, 2)]
+    [DataRow(PetModel.Pet4032Business, 2)]
+    [DataRow(PetModel.Pet2001Basic2, 2)]
+    public void LiveTapeSkipLetsTheRomHandleStop(PetModel model, int port)
+    {
+        byte[] prg = Program(0);
+        var (normalScreen, normalRam, normalPosition) = Load(MediaSpeed.Normal);
+        var (skipScreen, skipRam, skipPosition) = Load(MediaSpeed.Skip);
+        skipScreen.Should().Equal(normalScreen);
+        skipRam.Should().Equal(normalRam);
+        skipPosition.Should().Be(normalPosition);
+        string.Join('\n', skipScreen).Should().Contain("BREAK");
+
+        (string[] Screen, byte[] Ram, int Position) Load(MediaSpeed speed)
+        {
+            (PetMachine machine, _) = LiveBoundary(prg, port == 1 ? "LOAD\r" : "LOAD\"SYSOK\",2\r", model, port);
+            if (machine.Keyboard.Business) { machine.Keyboard.Set(PetBusinessKey.Stop, pressed: true); }
+            else { machine.Keyboard.Set(PetKey.Stop, pressed: true); }
+            PetDebugTarget target = new(machine);
+            MediaRun.Until(target,
+                () => machine.ReadTextScreen().Any(line => line.Contains("BREAK", StringComparison.Ordinal)),
+                5_000_000, "PET LOAD interrupted by STOP", tape: speed).Should().Be(0);
+
+            CommodoreDatasette deck = port == 1 ? machine.Bus.Cassette1 : machine.Bus.Cassette2;
+            return (machine.ReadTextScreen(), machine.Bus.Ram.Slice(0x401, prg.Length - 2).ToArray(),
+                deck.Position);
+        }
+    }
+
+    /// <summary>
+    ///  At the ROM's actual return, registers, stack, transfer state and deck match the real read.
+    /// </summary>
+    /// <param name="model">The PET ROM family.</param>
+    /// <param name="command">The BASIC load command.</param>
+    /// <param name="checksumBit">Changes the payload's checksum without running it.</param>
+    /// <param name="port">The cassette port.</param>
+    [TestMethod]
+    [DataRow(PetModel.Pet4032, "LOAD\r", false, 1)]
+    [DataRow(PetModel.Pet4032, "LOAD\"SYSOK\",1\r", true, 1)]
+    [DataRow(PetModel.Pet4032Business, "LOAD\r", false, 1)]
+    [DataRow(PetModel.Pet4032Business, "LOAD\"SYSOK\",1\r", true, 1)]
+    [DataRow(PetModel.Pet2001Basic2, "LOAD\r", false, 1)]
+    [DataRow(PetModel.Pet2001Basic2, "LOAD\"SYSOK\",1\r", true, 1)]
+    [DataRow(PetModel.Pet4032, "LOAD\"SYSOK\",2\r", false, 2)]
+    [DataRow(PetModel.Pet4032, "LOAD\"SYSOK\",2\r", true, 2)]
+    [DataRow(PetModel.Pet4032Business, "LOAD\"SYSOK\",2\r", false, 2)]
+    [DataRow(PetModel.Pet2001Basic2, "LOAD\"SYSOK\",2\r", true, 2)]
+    public void LiveTapeSkipMatchesTheRomReturn(PetModel model, string command, bool checksumBit, int port)
+    {
+        byte[] prg = Program(0);
+        if (checksumBit) { prg[^1] ^= 1; }
+        var (normalRegisters, normalBytes, normalPosition) = Read(skip: false);
+        var (skipRegisters, skipBytes, skipPosition) = Read(skip: true);
+        skipRegisters.Should().Be(normalRegisters);
+        skipBytes.Should().Equal(normalBytes);
+        skipPosition.Should().Be(normalPosition);
+
+        (ProcessorRegisters Registers, byte[] Bytes, int Position) Read(bool skip)
+        {
+            (PetMachine machine, CommodoreTape tape) = LiveBoundary(prg, command, model, port);
+            CommodoreDatasette deck = port == 1 ? machine.Bus.Cassette1 : machine.Bus.Cassette2;
+            machine.Bus.Ram[0x400] = 0x5A;
+            machine.Bus.Ram[0x401 + prg.Length - 2] = 0xA5;
+            if (skip)
+            {
+                MediaSpeedPolicy speed = new(new PetDebugTarget(machine));
+                speed.Apply((MediaSpeed.Skip, MediaSpeed.Fast));
+                speed.TrySkip(out var skipped).Should().BeTrue();
+                skipped.Should().BeSameAs(deck);
+            }
+            else
+            {
+                while (deck.Position < tape.Pulses.Count - 80)
+                {
+                    machine.Run(256);
+                    machine.Processor.CycleCount.Should().BeLessThan(40_000_000);
+                }
+
+                ushort tapeReturn = model == PetModel.Pet2001Basic2 ? (ushort)0xF8E5 : (ushort)0xF92A;
+                while (!machine.Processor.IsInstructionBoundary || machine.Processor.Registers.ProgramCounter != tapeReturn)
+                {
+                    machine.StepCycle();
+                    machine.Processor.CycleCount.Should().BeLessThan(40_000_000);
+                }
+            }
+
+            machine.Bus.InterruptRequested.Should().BeFalse();
+            machine.Processor.Signals.Should().Be(ProcessorSignals.None);
+            deck.Motor.Should().BeFalse();
+            deck.Read.Should().BeTrue();
+            int stack = machine.Processor.Registers.StackPointer;
+            int end = 0x401 + prg.Length - 2;
+            byte[] ram = machine.Bus.Ram.ToArray();
+            int header = port == 1 ? 0x27A : 0x33A;
+            byte[] state =
+            [
+                .. ram[0x90..0x92], ram[0x96], ram[0x9D], ram[0xC3], .. ram[0xC7..0xCB],
+                ram[0xD1], ram[0xD4], ram[0xD9], ram[0xDD], ram[0xDF], .. ram[0xFB..0xFD],
+                .. ram[header..(header + 5)],
+                .. ram[(0x101 + stack)..(0x103 + stack)], ram[0x400], .. ram[0x401..end], ram[end],
+                machine.Bus.Pia1.ControlA, machine.Bus.Pia1.ControlB, machine.Bus.Via.Peek(14),
+                (byte)(machine.Bus.Via.Peek(13) & 0x10)
+            ];
+
+            return (machine.Processor.Registers, state, deck.Position);
+        }
+    }
+
+    /// <summary>
+    ///  Damaged, truncated, dirty and other-model media cannot be prepared as a live transfer.
+    /// </summary>
+    /// <param name="port">The cassette port.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void LiveTapeSkipFallsBackForUnsupportedMedia(int port)
+    {
+        byte[] prg = Program(0);
+        PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, PetSources), PetModel.Pet4032, 32);
+        machine.Bus.Ram[0xD4] = (byte)port;
+        CommodoreDatasette deck = port == 1 ? machine.Bus.Cassette1 : machine.Bus.Cassette2;
+        deck.Insert(KnownTape(prg), "known.tap", "TAP");
+        PetTapeSkip.Prepare(machine).Should().NotBeNull("the clean tape is eligible before it is damaged");
+        int[] pulses = KnownTape(prg).Pulses.ToArray();
+        pulses[^100]++;
+        deck.Insert(new CommodoreTape(pulses), "damaged.tap", "TAP");
+        PetTapeSkip.Prepare(machine).Should().BeNull();
+        deck.Insert(new CommodoreTape(pulses[..100]), "short.tap", "TAP");
+        PetTapeSkip.Prepare(machine).Should().BeNull();
+        deck.Insert(KnownTape(prg), "dirty.tap", "TAP", changed: true);
+        PetTapeSkip.Prepare(machine).Should().BeNull();
+
+        PetMachine other = new(PetSdkModules.BuildRoms(PetModel.Pet2001, PetSources), PetModel.Pet2001);
+        other.Bus.Ram[0xD4] = (byte)port;
+        (port == 1 ? other.Bus.Cassette1 : other.Bus.Cassette2).Insert(KnownTape(prg), "other.tap", "TAP");
+        PetTapeSkip.Prepare(other).Should().BeNull();
+
+        PetRoms roms = PetSdkModules.BuildRoms(PetModel.Pet2001Basic2, PetSources);
+        byte[] altered = roms.Image.ToArray();
+        altered[0xE100 - PetRoms.Base] ^= 1;
+        PetMachine differentEditor = new(new PetRoms(altered, roms.Characters), PetModel.Pet2001Basic2, 32);
+        differentEditor.Bus.Ram[0xD4] = (byte)port;
+        (port == 1 ? differentEditor.Bus.Cassette1 : differentEditor.Bus.Cassette2).Insert(KnownTape(prg), "other.tap", "TAP");
+        PetTapeSkip.Prepare(differentEditor).Should().BeNull("BASIC 2 also occupies the editor chip");
+
+        roms = PetSdkModules.BuildRoms(PetModel.Pet4032Business, PetSources);
+        altered = roms.Image.ToArray();
+        altered[0xE100 - PetRoms.Base] ^= 1;
+        differentEditor = new(new PetRoms(altered, roms.Characters), PetModel.Pet4032Business, 32);
+        differentEditor.Bus.Ram[0xD4] = (byte)port;
+        (port == 1 ? differentEditor.Bus.Cassette1 : differentEditor.Bus.Cassette2).Insert(KnownTape(prg), "other.tap", "TAP");
+        PetTapeSkip.Prepare(differentEditor).Should().BeNull("the business keyboard has a different editor");
+    }
+
+    /// <summary>
+    ///  Damaged copies follow the real ROM's repair and error paths even when Skip was requested.
+    /// </summary>
+    /// <param name="bothCopies">Whether both copies have a parity error.</param>
+    /// <param name="port">The cassette port.</param>
+    [TestMethod]
+    [DataRow(false, 1)]
+    [DataRow(true, 1)]
+    [DataRow(false, 2)]
+    [DataRow(true, 2)]
+    public void DamagedLiveTapeFallsBackToTheRom(bool bothCopies, int port)
+    {
+        byte[] prg = Program(0);
+        var (normalScreen, normalRam, normalPosition) = Load(MediaSpeed.Normal);
+        var (skipScreen, skipRam, skipPosition) = Load(MediaSpeed.Skip);
+        skipScreen.Should().Equal(normalScreen);
+        skipRam.Should().Equal(normalRam);
+        skipPosition.Should().Be(normalPosition);
+        string screen = string.Join('\n', skipScreen);
+        if (bothCopies) { screen.Should().Contain("LOAD ERROR"); }
+        else
+        {
+            screen.Should().NotContain("LOAD ERROR");
+            skipRam.AsSpan(0, prg.Length - 2).ToArray().Should().Equal(prg.AsSpan(2).ToArray());
+        }
+
+        (string[] Screen, byte[] Ram, int Position) Load(MediaSpeed mode)
+        {
+            PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, PetSources), PetModel.Pet4032, 32);
+            PetDebugTarget target = new(machine);
+            machine.Run(7);
+            while (!target.ShowsReady)
+            {
+                machine.Processor.CycleCount.Should().BeLessThan(3_000_000);
+                machine.Run(4096);
+            }
+
+            int[] pulses = KnownTape(prg).Pulses.ToArray();
+            int first = PetTapeSkip.HeaderEnd + 78 + 0x1500 + (9 * 20);
+            int second = first + ((prg.Length - 2 + 1) * 20) + 81 + (9 * 20);
+            DamageParity(first);
+            if (bothCopies) { DamageParity(second); }
+            CommodoreTape tape = new(pulses);
+            CommodoreDatasette deck = port == 1 ? machine.Bus.Cassette1 : machine.Bus.Cassette2;
+            deck.Insert(tape, "damaged.tap", "TAP");
+            deck.Play();
+            foreach (char key in port == 1 ? "LOAD\r" : "LOAD\"SYSOK\",2\r") { target.Key(key).Should().BeTrue(); }
+            bool Done()
+            {
+                if (deck.Position < tape.Pulses.Count - 78) { return false; }
+                string[] lines = machine.ReadTextScreen();
+                int last = Array.FindLastIndex(lines, line => line.Trim().Length != 0);
+                return last >= 0 && lines[last].StartsWith("READY.", StringComparison.Ordinal);
+            }
+
+            MediaRun.Until(target, Done, 40_000_000, "damaged PET LOAD", tape: mode).Should().Be(0);
+            return (machine.ReadTextScreen(), machine.Bus.Ram.Slice(0x401, prg.Length - 2).ToArray(), deck.Position);
+
+            void DamageParity(int start) => (pulses[start + 18], pulses[start + 19]) = (pulses[start + 19], pulses[start + 18]);
+        }
+    }
+
+    private static (PetMachine Machine, CommodoreTape Tape) LiveBoundary(byte[] prg, string command, PetModel model = PetModel.Pet4032, int port = 1)
+    {
+        PetMachine machine = new(PetSdkModules.BuildRoms(model, PetSources), model, 32);
+        PetDebugTarget target = new(machine);
+        target.SetFastIo(enabled: true);
+        machine.Run(7);
+        while (!target.ShowsReady) { machine.Run(4096); }
+        CommodoreTape tape = KnownTape(prg);
+        CommodoreDatasette deck = port == 1 ? machine.Bus.Cassette1 : machine.Bus.Cassette2;
+        deck.Insert(tape, "known.tap", "TAP");
+        deck.Play();
+        foreach (char key in command) { target.Key(key).Should().BeTrue(); }
+        while (deck.Position < PetTapeSkip.HeaderEnd - 2)
+        {
+            machine.Run(256);
+            machine.Processor.CycleCount.Should().BeLessThan(30_000_000);
+        }
+
+        while (!machine.Processor.IsInstructionBoundary || machine.Processor.Registers.ProgramCounter != PetTapeSkip.BoundaryFor(model))
+        {
+            machine.StepCycle();
+            machine.Processor.CycleCount.Should().BeLessThan(30_000_000);
+        }
+
+        return (machine, tape);
+    }
+
+    // A standalone vector authored from the tape framing: it does not call the production tape builder.
+    private static CommodoreTape KnownTape(byte[] prg)
+    {
+        int end = 0x0401 + prg.Length - 2;
+        byte[] header = Enumerable.Repeat((byte)0x20, 192).ToArray();
+        header[0] = 1;
+        header[1] = 1;
+        header[2] = 4;
+        header[3] = (byte)end;
+        header[4] = (byte)(end >> 8);
+        "SYSOK"u8.CopyTo(header.AsSpan(5));
+        List<int> pulses = [];
+        Block(0x6A00, header);
+        Block(0x1500, prg[2..]);
+        return new(pulses);
+
+        void Block(int leader, byte[] bytes)
+        {
+            pulses.AddRange(Enumerable.Repeat(352, leader));
+            for (int copy = 0; copy < 2; copy++)
+            {
+                for (int sync = 9; sync > 0; sync--) { Byte((byte)(sync | (copy == 0 ? 0x80 : 0))); }
+                byte checksum = 0;
+                foreach (byte value in bytes)
+                {
+                    Byte(value);
+                    checksum ^= value;
+                }
+
+                Byte(checksum);
+                if (copy == 0)
+                {
+                    pulses.Add(672);
+                    pulses.Add(352);
+                }
+
+                pulses.AddRange(Enumerable.Repeat(352, copy == 0 ? 79 : 80));
+            }
+        }
+
+        void Byte(byte value)
+        {
+            pulses.Add(672);
+            pulses.Add(504);
+            bool parity = true;
+            for (int bit = 0; bit < 8; bit++)
+            {
+                bool one = (value & (1 << bit)) != 0;
+                Bit(one);
+                parity ^= one;
+            }
+
+            Bit(parity);
+        }
+
+        void Bit(bool one)
+        {
+            pulses.Add(one ? 504 : 352);
+            pulses.Add(one ? 352 : 504);
+        }
     }
 
     // Code that prints the message through the kernal's CHROUT and returns to BASIC.

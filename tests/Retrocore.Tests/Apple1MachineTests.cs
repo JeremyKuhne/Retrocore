@@ -307,6 +307,31 @@ public sealed class Apple1MachineTests
     }
 
     /// <summary>
+    ///  Fast and unsupported Skip unpace the cassette while its tape moves, then return to pacing.
+    /// </summary>
+    [TestMethod]
+    public void MediaSpeedTracksTheCassette()
+    {
+        Apple1Machine machine = new(new(), Roms);
+        Apple1CassetteDrive drive = machine.CassetteDrive ?? throw new AssertFailedException("No cassette interface.");
+        MediaSpeedPolicy speed = new(new Apple1DebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        speed.Accelerated.Should().BeFalse();
+        drive.Play(new Apple1Tape([100, 100]), "test.wav");
+        speed.Active(tape: true).Should().BeSameAs(drive);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: true, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: true, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        speed.TrySkip(out _).Should().BeFalse();
+
+        machine.Run(200);
+        speed.Active(tape: true).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  The cassette interface writes memory to tape and reads it back, through a WAV file.
     /// </summary>
     [TestMethod]
@@ -321,7 +346,7 @@ public sealed class Apple1MachineTests
         drive.Activity.Should().Be(DeviceActivity.Writing);
         TypeLine(machine, "C100R");
         Screen(machine).Should().Contain("C100: A9*", "the Monitor examines C100 before running it");
-        TypeLine(machine, "300.30FW", seconds: 20);
+        TypeLine(machine, "300.30FW", seconds: 20, tape: MediaSpeed.Normal);
         drive.Eject().Should().BeSameAs(recording);
 
         // Leader, sync, then 16 bytes of two half cycles a bit.
@@ -335,7 +360,7 @@ public sealed class Apple1MachineTests
         TypeLine(machine, "300: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00");
         drive.Play(played, "test.wav");
         TypeLine(machine, "C100R");
-        TypeLine(machine, "300.30FR", seconds: 20);
+        TypeLine(machine, "300.30FR", seconds: 20, tape: MediaSpeed.Normal);
         Bytes(machine, 0x300, 16).Should().Equal(0x00, 0x01, 0x7F, 0x80, 0xFF, 0x55, 0xAA, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0, 0xC3);
     }
 
@@ -360,7 +385,7 @@ public sealed class Apple1MachineTests
         Apple1CassetteDrive drive = machine.CassetteDrive ?? throw new InvalidOperationException("No cassette interface.");
         drive.Play(Apple1Tape.FromData(data), "data");
         TypeLine(machine, "C100R");
-        TypeLine(machine, "E000.E03FR", seconds: 20);
+        TypeLine(machine, "E000.E03FR", seconds: 20, tape: MediaSpeed.Normal);
         Bytes(machine, 0xE000, 64).Should().Equal(data);
         Screen(machine).Last(line => line.Length > 0).Should().Be("\\", "Return in the cassette line goes back to the Monitor");
     }
@@ -382,13 +407,20 @@ public sealed class Apple1MachineTests
     /// <param name="machine">The machine.</param>
     /// <param name="line">The line, without its Return.</param>
     /// <param name="seconds">The most seconds to run for.</param>
-    internal static void TypeLine(Apple1Machine machine, string line, int seconds = 5)
+    /// <param name="tape">The tape speed; cassette-interface tests select Normal.</param>
+    internal static void TypeLine(Apple1Machine machine, string line, int seconds = 5, MediaSpeed tape = MediaSpeed.Skip)
     {
         machine.Keyboard.Type(line + "\n");
-        RunUntil(machine, () => machine.Keyboard.Pending == 0, seconds);
+        Apple1DebugTarget target = new(machine);
+        ulong budget = (ulong)seconds * Apple1Timing.ClockHertz;
+        MediaRun.Until(target, () => machine.Keyboard.Pending == 0, budget, "Apple-1 keys consumed",
+            tape: tape, checkInterval: Apple1Timing.CyclesPerLine);
 
         // The Monitor waits for a key in NEXTCHAR once the line has run.
-        RunUntil(machine, () => machine.Processor.Registers.ProgramCounter is >= 0xFF29 and < 0xFF2E or >= 0xC10D and < 0xC112, seconds);
+        MediaRun.Until(target,
+            () => machine.Processor.Registers.ProgramCounter is >= 0xFF29 and < 0xFF2E or >= 0xC10D and < 0xC112,
+            budget, "Apple-1 input prompt", tape: tape, checkInterval: Apple1Timing.CyclesPerLine);
+
         machine.Run(Apple1Timing.CyclesPerFrame * 2);
     }
 

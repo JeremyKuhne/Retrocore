@@ -71,17 +71,12 @@ public class Trs80Model2RomTests
         foreach (char character in text) { machine.Bus.Keyboard.Type((byte)character); }
     }
 
-    // Runs until the screen shows the text, ignoring case, checking every tenth of a second.
+    // Runs until the screen shows the text, ignoring case.
     private static void ShowsWithin(Trs80Model2Machine machine, string text, int seconds)
     {
-        for (int tenth = 0; tenth < seconds * 10; tenth++)
-        {
-            if (Screen(machine).Contains(text, StringComparison.OrdinalIgnoreCase)) { return; }
-            machine.Run(Trs80Model2Timing.ClockHertz / 10);
-        }
-
-        string screen = Screen(machine);
-        screen.Should().ContainEquivalentOf(text, $"the screen shows it within {seconds} seconds:\n{screen}");
+        Trs80Model2DebugTarget target = new(machine);
+        MediaRun.Until(target, () => Screen(machine).Contains(text, StringComparison.OrdinalIgnoreCase),
+            (ulong)target.ClockHertz * (ulong)seconds, $"Model II screen containing '{text}'");
     }
 
     // Video RAM as text, a line to a row, with control codes and graphics as dots.

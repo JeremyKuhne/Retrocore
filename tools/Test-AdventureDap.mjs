@@ -30,14 +30,14 @@ import assert from "node:assert/strict";
 const root = resolve(import.meta.dirname, "..");
 const sample = join(root, "sample", "adventure");
 const ioModeOverride = process.env.RETROCORE_DAP_IO_MODE;
-const tapeSpeed = process.env.RETROCORE_DAP_TAPE_SPEED;
-const diskSpeed = process.env.RETROCORE_DAP_DISK_SPEED;
+const tapeSpeed = process.env.RETROCORE_DAP_TAPE_SPEED ?? "skip";
+const diskSpeed = process.env.RETROCORE_DAP_DISK_SPEED ?? "skip";
 const inputBackend = process.env.RETROCORE_DAP_INPUT ?? "guestDemand";
 assert.ok(ioModeOverride === undefined || ioModeOverride === "realistic" || ioModeOverride === "fast",
     "RETROCORE_DAP_IO_MODE must be realistic or fast");
 assert.ok(inputBackend === "physical" || inputBackend === "guestDemand", "RETROCORE_DAP_INPUT must be physical or guestDemand");
-assert.ok(tapeSpeed === undefined || ["normal", "fast", "skip"].includes(tapeSpeed), "Invalid RETROCORE_DAP_TAPE_SPEED");
-assert.ok(diskSpeed === undefined || ["normal", "fast", "skip"].includes(diskSpeed), "Invalid RETROCORE_DAP_DISK_SPEED");
+assert.ok(["normal", "fast", "skip"].includes(tapeSpeed), "Invalid RETROCORE_DAP_TAPE_SPEED");
+assert.ok(["normal", "fast", "skip"].includes(diskSpeed), "Invalid RETROCORE_DAP_DISK_SPEED");
 
 // Transcripts are exact with either peripheral timing, so every target defaults to fast; realistic timing would pace
 // every Apple-1 byte through its beam-synchronized terminal at hardware speed. RETROCORE_DAP_IO_MODE=realistic checks
@@ -223,7 +223,7 @@ try {
                 break;
             }
 
-            if (target === "pet-basic" && tapeSpeed !== undefined) {
+            if (target === "pet-basic") {
                 const transfer = launched.mediaSpeedResult;
                 assert.equal(transfer?.kind, "tape");
                 assert.equal(transfer.requested, tapeSpeed);

@@ -3,14 +3,16 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using System.Numerics;
 using System.Security.Cryptography;
+using System.Text;
 using Retrocore.Machines.Commodore;
 using Retrocore.Media.Commodore;
 
 namespace Retrocore.Debug;
 
 /// <summary>
-///  Completes the data transfer of a verified SDK PET project tape.
+///  Completes the data transfer of a verified canonical PET tape.
 /// </summary>
 internal sealed class PetTapeSkip : ITapeSkip
 {
@@ -18,13 +20,17 @@ internal sealed class PetTapeSkip : ITapeSkip
     ///  The SDK PET 4032 BASIC 4 LD100 tail jump to TRD.
     /// </summary>
     internal const ushort Boundary = 0xF3FE;
-    private const ushort Continuation = 0xF418;
-    private const ushort TapeReturn = 0xF92A;
-    private const ushort EditorIrq = 0xE455;
     private const ushort ProgramStart = 0x0401;
-    // The verified ROM stops two pulses into the 80 short pulses at either block's tail.
-    private const int HeaderEnd = 35_299;
+
+    /// <summary>
+    ///  The pulse at which the ROM has accepted the header and stopped the motor, two into the block's 80-pulse tail.
+    /// </summary>
+    internal const int HeaderEnd = 35_299;
     private const int TailRemaining = 78;
+    private const int HeaderLeader = 0x6A00;
+    private const int ProgramLeader = 0x1500;
+    private const int SyncPulses = 9 * 20;
+    private const int HeaderPulses = HeaderEnd + TailRemaining;
 
     private readonly PetMachine _machine;
     private readonly CommodoreDatasette _deck;
@@ -56,6 +62,28 @@ internal sealed class PetTapeSkip : ITapeSkip
     public ulong EarliestCycle { get; }
 
     /// <summary>
+    ///  Gets the Datasette whose transfer was prepared.
+    /// </summary>
+    internal CommodoreDatasette Drive => _deck;
+
+    /// <summary>
+    ///  Gets the verified entry for this model's cassette data read.
+    /// </summary>
+    internal ushort Entry => BoundaryFor(_machine.Model);
+
+    /// <summary>
+    ///  Gets the entry address for a supported model.
+    /// </summary>
+    /// <param name="model">The PET model.</param>
+    /// <returns>The entry, or zero for an unsupported model.</returns>
+    internal static ushort BoundaryFor(PetModel model) => model switch
+    {
+        PetModel.Pet4032 or PetModel.Pet4032Business => Boundary,
+        PetModel.Pet2001Basic2 => 0xF3BF,
+        _ => 0
+    };
+
+    /// <summary>
     ///  Verifies the ROMs and both copies of the mounted tape before boot runs it.
     /// </summary>
     /// <param name="target">The fresh project machine.</param>
@@ -64,17 +92,38 @@ internal sealed class PetTapeSkip : ITapeSkip
     /// <returns>A prepared transfer if supported, otherwise null.</returns>
     internal static PetTapeSkip? Prepare(PetDebugTarget target, string name, byte[] prg)
     {
-        PetMachine machine = target.Machine;
-        CommodoreDatasette deck = target.BootDeck;
-        if (machine.Model != PetModel.Pet4032
-            || machine.Disks.Count != 0
-            || machine.Bus.Cassette2.Tape is not null
+        return Prepare(target.Machine, target.Machine.Bus.Cassette1, name, prg);
+    }
+
+    /// <summary>
+    ///  Verifies a mounted canonical tape without relying on a project or its original program file.
+    /// </summary>
+    /// <param name="machine">The machine with the tape.</param>
+    /// <returns>A prepared transfer if supported, otherwise null.</returns>
+    internal static PetTapeSkip? Prepare(PetMachine machine)
+    {
+        CommodoreDatasette? deck = machine.Bus.Ram[0xD4] switch
+        {
+            1 => machine.Bus.Cassette1,
+            2 => machine.Bus.Cassette2,
+            _ => null
+        };
+
+        return deck is not null && deck.Tape is { } tape && CanonicalProgram(tape, out string name, out byte[] prg)
+            ? Prepare(machine, deck, name, prg)
+            : null;
+    }
+
+    private static PetTapeSkip? Prepare(PetMachine machine, CommodoreDatasette deck, string name, byte[] prg)
+    {
+        CommodoreDatasette other = ReferenceEquals(deck, machine.Bus.Cassette1) ? machine.Bus.Cassette2 : machine.Bus.Cassette1;
+        if (machine.Disks.Count != 0
+            || other.Tape is not null
             || deck.Tape is not { IsDirty: false } tape
             || prg.Length < 3
             || Word(prg, 0) != ProgramStart
             || ProgramStart + prg.Length - 2 > machine.Bus.Ram.Length
-            || !RomMatches(machine.Bus, 0xB000, 0x3800, "F954EB647B6CE1DA88AD431C26F09D1360A71EA1E3E1776A4769EDD9580597C9")
-            || !RomMatches(machine.Bus, 0xF000, 0x1000, "7CF8678B748BDA1FFEDEE69EA54888FEB3F5EC66DCA8143375CBDF8C3DE4D573")
+            || !SupportedRom(machine)
             || !tape.Pulses.SequenceEqual(CommodoreTapeBuilder.FromPrg(name, prg).Pulses))
         {
             return null;
@@ -91,14 +140,23 @@ internal sealed class PetTapeSkip : ITapeSkip
     {
         PetBus bus = _machine.Bus;
         Processor<PetBus> cpu = _machine.Processor;
+        bool first = ReferenceEquals(_deck, bus.Cassette1);
+        CommodoreDatasette other = first ? bus.Cassette2 : bus.Cassette1;
         if (!cpu.IsInstructionBoundary
+            || cpu.Status != ProcessorExecutionStatus.Running
             || bus.InterruptRequested
             || cpu.Signals != ProcessorSignals.None
+            || cpu.HasLatchedInterrupt
+            || _machine.Disks.Count != 0
+            || other.Tape is not null
             || !ReferenceEquals(_deck.Tape, _tape)
             || _deck.MountGeneration != _mount
             || _tape.Version != _version
+            || _tape.IsDirty
             || _deck.Position != HeaderEnd
-            || bus.Cassette2.Motor)
+            || other.Motor
+            || _machine.Keyboard.IsTyping
+            || _machine.Keyboard.AnyPressed)
         {
             return false;
         }
@@ -106,26 +164,33 @@ internal sealed class PetTapeSkip : ITapeSkip
         ProcessorRegisters registers = cpu.Registers;
         Span<byte> ram = bus.Ram;
         int end = ProgramStart + _payload.Length;
-        if (registers.ProgramCounter != Boundary
+        bool basic2 = _machine.Model == PetModel.Pet2001Basic2;
+        ushort continuation = basic2 ? (ushort)0xF3D9 : (ushort)0xF418;
+        ushort tapeReturn = basic2 ? (ushort)0xF8E5 : (ushort)0xF92A;
+        ushort editorIrq = basic2 ? (ushort)0xE62E : (ushort)0xE455;
+        int header = first ? 0x27A : 0x33A;
+        if (registers.ProgramCounter != Entry
             || registers.StackPointer > 0xFD
-            || Word(ram, 0x101 + registers.StackPointer) != Continuation - 1
+            || Word(ram, 0x101 + registers.StackPointer) != continuation - 1
             || (registers.Status & (StatusRegister.IRQBDisable | StatusRegister.DecimalMode)) != 0
-            || Word(ram, 0x90) != EditorIrq
+            || Word(ram, 0x90) != editorIrq
             || ram[0x78] != 2
             || ram[0x96] != 0
             || ram[0x9B] != 0xFF
             || ram[0x9D] != 0
-            || ram[0xD1] != 0
-            || ram[0xD4] != 1
-            || ram[0x27A] != 1
-            || Word(ram, 0x27B) != ProgramStart
-            || Word(ram, 0x27D) != end
+            || ram[0xD1] > 16
+            || ram[0xD4] != (first ? 1 : 2)
+            || ram[header] != 1
+            || Word(ram, header + 1) != ProgramStart
+            || Word(ram, header + 3) != end
             || Word(ram, 0xFB) != ProgramStart
             || Word(ram, 0xC7) != ProgramStart
             || Word(ram, 0xC9) != end
             || (bus.Pia1.ControlA & 1) != 0
+            || (first && (bus.Pia1.ControlA & 0x80) != 0)
             || (bus.Pia1.ControlB & 1) == 0
             || (bus.Via.Peek(14) & 0x7F) != 0
+            || (!first && (bus.Via.Peek(13) & 0x10) != 0)
             || !_deck.TrySkipTo(_tape.Pulses.Count - TailRemaining))
         {
             return false;
@@ -134,15 +199,95 @@ internal sealed class PetTapeSkip : ITapeSkip
         _payload.CopyTo(ram[ProgramStart..]);
         BinaryPrimitives.WriteUInt16LittleEndian(ram[0xC7..], (ushort)end); // SAL after the final checksum scan
         ram[0xC3] = ram[0xDD] = ram[0xDF] = _checksum;
-        registers.Accumulator = EditorIrq >> 8;
+        ram[0xD9] = (byte)((BitOperations.PopCount(_checksum) & 1) == 0 ? 1 : 0);
+        registers.Accumulator = (byte)(editorIrq >> 8);
         registers.X = registers.Y = 0;
         registers.Status = (registers.Status & ~StatusRegister.Negative) | StatusRegister.Zero | StatusRegister.Carry;
-        registers.ProgramCounter = TapeReturn;
+        registers.ProgramCounter = tapeReturn;
         cpu.Registers = registers;
         return true;
     }
 
+    private static bool CanonicalProgram(CommodoreTape tape, out string name, out byte[] prg)
+    {
+        name = "";
+        prg = [];
+        IReadOnlyList<int> pulses = tape.Pulses;
+        Span<byte> header = stackalloc byte[21];
+        for (int i = 0; i < header.Length; i++)
+        {
+            if (!ReadByte(pulses, HeaderLeader + SyncPulses + (i * 20), out header[i])) { return false; }
+        }
+
+        int start = Word(header, 1);
+        int end = Word(header, 3);
+        if (header[0] != 1 || start != ProgramStart || end <= start || end > 0x8000) { return false; }
+        for (int i = 5; i < header.Length; i++)
+        {
+            if (header[i] >= 0x80) { return false; }
+        }
+
+        name = Encoding.ASCII.GetString(header[5..]);
+        prg = new byte[end - start + 2];
+        BinaryPrimitives.WriteUInt16LittleEndian(prg, (ushort)start);
+        int data = HeaderPulses + ProgramLeader + SyncPulses;
+        for (int i = 2; i < prg.Length; i++)
+        {
+            if (!ReadByte(pulses, data + ((i - 2) * 20), out prg[i])) { return false; }
+        }
+
+        return true;
+    }
+
+    private static bool ReadByte(IReadOnlyList<int> pulses, int start, out byte value)
+    {
+        value = 0;
+        if (start + 20 > pulses.Count
+            || pulses[start] != CommodoreTapeBuilder.Long
+            || pulses[start + 1] != CommodoreTapeBuilder.Medium)
+        {
+            return false;
+        }
+
+        for (int bit = 0; bit < 8; bit++)
+        {
+            int first = pulses[start + 2 + (bit * 2)];
+            int second = pulses[start + 3 + (bit * 2)];
+            if (first == CommodoreTapeBuilder.Medium && second == CommodoreTapeBuilder.Short)
+            {
+                value |= (byte)(1 << bit);
+            }
+            else if (first != CommodoreTapeBuilder.Short || second != CommodoreTapeBuilder.Medium)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static ushort Word(ReadOnlySpan<byte> bytes, int start) => BinaryPrimitives.ReadUInt16LittleEndian(bytes[start..]);
+
+    private static bool SupportedRom(PetMachine machine)
+    {
+        if (machine.Model == PetModel.Pet4032)
+        {
+            return RomMatches(machine.Bus, 0xB000, 0x3800, "F954EB647B6CE1DA88AD431C26F09D1360A71EA1E3E1776A4769EDD9580597C9")
+                && RomMatches(machine.Bus, 0xF000, 0x1000, "7CF8678B748BDA1FFEDEE69EA54888FEB3F5EC66DCA8143375CBDF8C3DE4D573");
+        }
+
+        if (machine.Model == PetModel.Pet4032Business)
+        {
+            return RomMatches(machine.Bus, 0xB000, 0x3000, "71BB94523F666FC10A2DA1B15790620D07EF0ED9696A37922CBEA28D8F468025")
+                && RomMatches(machine.Bus, 0xE000, 0x800, "D3B7B8FD3405055DF62B265E01141464532FD0500B907BB9B9164740B2210BAC")
+                && RomMatches(machine.Bus, 0xF000, 0x1000, "7CF8678B748BDA1FFEDEE69EA54888FEB3F5EC66DCA8143375CBDF8C3DE4D573");
+        }
+
+        return machine.Model == PetModel.Pet2001Basic2
+            && RomMatches(machine.Bus, 0xC000, 0x2000, "5B426B5C50350E5D50C4308A81288BB34F310D7384BCC43C66A0E18716A4CDBE")
+            && RomMatches(machine.Bus, 0xE000, 0x800, "5338B1DFFEBD695F6110C9995E16F7536BB63A909C2A0062B4789DE46904ADE9")
+            && RomMatches(machine.Bus, 0xF000, 0x1000, "056D5E84A6E4F2B5B40A4109F49515C2496A4BF99139A9F59ABE486DED5CD03D");
+    }
 
     private static bool RomMatches(PetBus bus, int start, int count, string sha256)
     {

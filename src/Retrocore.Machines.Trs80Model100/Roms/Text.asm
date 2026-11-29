@@ -1006,7 +1006,7 @@ L_6445:
     JZ L_646A
 
 L_645B:
-    CALL L_1BB1
+    CALL PWRRLD
     PUSH B
     LXI B,$0100
     CALL L_6488

@@ -398,9 +398,9 @@ NTERL:
     CPI TK_DAY
     JZ L_1955                           ; DAY$
     CPI TK_MAX
-    JZ L_1D9B                           ; MAXFILES and MAXRAM
+    JZ FN_MAX                           ; MAXFILES and MAXRAM
     CPI TK_HIMEM
-    JZ L_1DB9                           ; HIMEM
+    JZ FN_HIMEM                         ; HIMEM
     CPI TK_VARPTR
     JNZ NTVARP
     RST 2                               ; CHRGTR

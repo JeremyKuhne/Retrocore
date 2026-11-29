@@ -98,7 +98,7 @@ L_1358:
     MOV A,M
     ANA A
     JNZ L_13B5
-    CALL L_1BB1
+    CALL PWRRLD
     CALL KYREAD
     RNC
     SUI $0B
@@ -289,7 +289,7 @@ L_147F:
     PUSH PSW
     MVI A,$FF
     STA D_FACD
-    CALL L_1BB1
+    CALL PWRRLD
     POP PSW
     RET
 
@@ -378,7 +378,7 @@ L_14E5:
     CALL L_431F
 
 L_14EA:
-    CALL L_1BB1
+    CALL PWRRLD
 
 L_14ED:
     POP PSW
@@ -1158,7 +1158,7 @@ L_1904:
     JMP PUTNEW
 
 TIME:
-    CALL L_19A0
+    CALL GETCLK
     LXI D,$F928
     CALL L_1996
     MVI M,$3A
@@ -1178,7 +1178,7 @@ L_1924:
     JMP PUTNEW
 
 DATE:
-    CALL L_19A0
+    CALL GETCLK
     LXI D,$F92C
     LDAX D
     CPI $0A
@@ -1208,7 +1208,7 @@ L_1955:
     JMP PUTNEW
 
 DAY:
-    CALL L_19A0
+    CALL GETCLK
     LDA D_F92B
     MOV C,A
     ADD A
@@ -1246,7 +1246,10 @@ L_199A:
     INX H
     RET
 
-L_19A0:
+;; Reads the clock chip into the clock's buffer at $F923 (L_7329), with the 4 ms tick masked (L_765C).
+;;
+;; Keeps: HL
+GETCLK:
     PUSH H
     LXI H,$F923
     DI

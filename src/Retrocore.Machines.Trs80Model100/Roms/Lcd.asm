@@ -158,7 +158,7 @@ L_42E1:
 L_42ED:
     CZ L_4267
     POP H
-    CALL L_1BE0
+    CALL KEYTXT
     DAD B
     CALL EXTREV
     DCR E

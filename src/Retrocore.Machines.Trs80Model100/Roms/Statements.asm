@@ -499,10 +499,10 @@ RESTRP:
 ;; Sets the lines of ON COM GOSUB, ON KEY GOSUB and ON TIME$ GOSUB (ON MDM GOSUB is ON COM's): a list of lines, one
 ;; for each trap, a line 0 or a missing one leaving none.
 ;;
-;; Remarks: L_1AFC reads COM, MDM (COM's trap), KEY or TIME$, with B = the first trap's number and C = how many
-;; there are, or carry for none of them; L_1B22 stores trap A's line DE.
+;; Remarks: TRPSEL reads COM, MDM (COM's trap), KEY or TIME$, with B = the first trap's number and C = how many
+;; there are, or carry for none of them; TRPLIN stores trap A's line DE.
 ONTRAP:
-    CALL L_1AFC
+    CALL TRPSEL
     JC NTOERR                           ; not a trap: ON n
     PUSH B
     RST 2                               ; CHRGTR
@@ -532,7 +532,7 @@ ONTRAP_2:
     PUSH PSW
     ADD B                               ; A = the trap's number
     PUSH B
-    CALL L_1B22                         ; its line
+    CALL TRPLIN                         ; its line
     DCX H
     RST 2                               ; CHRGTR
     POP B
@@ -726,7 +726,7 @@ ST_PRINT:
     MVI C,$02                           ; the mode PRINT # needs: output
     CALL FILGET                         ; PRINT #n, sets the file to print to
     CPI '@'
-    CZ L_1D5F                           ; PRINT @: moves the cursor
+    CZ PRTAT                            ; PRINT @: moves the cursor
 
 NEWCHR:
     DCX H                               ; fetch the character again
@@ -904,7 +904,7 @@ FINPRT:
     POP H
     RET
 
-;; LINE: LINE INPUT, LINE INPUT # (L_4F5B) and the graphics LINE (L_1C6D).
+;; LINE: LINE INPUT, LINE INPUT # (L_4F5B) and the graphics LINE (GLINE).
 ;;
 ;; Remarks: LINE INPUT reads the whole line typed into a string variable, after an optional quoted prompt and
 ;; with no question mark.
@@ -913,7 +913,7 @@ FINPRT:
 ;; Errors: Illegal direct, Type mismatch, and BREAK stops the program (STPEND)
 ST_LINE:
     CPI TK_INPUT
-    JNZ L_1C6D                          ; the graphics LINE
+    JNZ GLINE                           ; the graphics LINE
     RST 2                               ; CHRGTR
     CPI '#'
     JZ L_4F5B                           ; LINE INPUT #

@@ -275,6 +275,42 @@ public sealed class OutputDeviceTests
         }
     }
 
+    /// <summary>
+    ///  Recording to another file when the current one cannot take what is held fails with the reason and keeps the
+    ///  bytes; recording again lets the old file go and gives the new one every byte.
+    /// </summary>
+    [TestMethod]
+    public void RecordAfterAFailedFileGivesTheNextFileEveryByte()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-output-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        OutputDevice printer = Printer();
+        try
+        {
+            printer.Attach(new FailingStream(), "full.txt", "TXT");
+            printer.Send((byte)'O');
+            printer.Send((byte)'K');
+            string next = Path.Join(folder, "next.txt");
+            JsonObject args = new() { ["path"] = next };
+
+            FluentActions.Invoking(() => MediaActions.Device(printer, "record", args))
+                .Should().Throw<IOException>().WithMessage("*disk full*");
+
+            printer.Media?.Label.Should().Be("full.txt", "the failed file shows its warning until it is let go");
+            printer.Held.ToArray().Should().Equal((byte)'O', (byte)'K');
+
+            MediaActions.Device(printer, "record", args);
+            printer.Media?.Label.Should().Be(next);
+            printer.Detach();
+            File.ReadAllText(next).Should().Be("OK");
+        }
+        finally
+        {
+            printer.Detach();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     private static string ReadWhileOpen(string path)
     {
         using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);

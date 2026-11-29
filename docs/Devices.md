@@ -213,7 +213,9 @@ A printer's or serial port's `record` sends what it gets to the file at `path`, 
 then each byte as the machine sends it, with the file flushed as the frames run and readable by other programs
 meanwhile. Another `record` closes the first file; `eject` closes it, and later bytes are held for the next. A file
 that cannot be written keeps its place with the reason as the media's `warning` and every byte held, so naming
-another file loses nothing; the session also says the warning in the debug console. When the session ends the file
+another file loses nothing; the session also says the warning in the debug console. A `record` or `eject` that finds
+the file cannot take what is held fails with the reason, leaving the warning and the bytes; asking again lets the
+file go, and a `record` then gives the new file every byte. When the session ends the file
 is closed, and bytes held for no file are said in the debug console, as they are not kept. Retrocore Desktop shows
 the warning on the device's row, and says the same things in a notification when it replaces the machine (stopping,
 restarting, switching or changing a setting); closing the window closes the files without a word. Off the machine a

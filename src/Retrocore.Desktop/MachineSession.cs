@@ -262,8 +262,8 @@ internal sealed class MachineSession : DisposableBase
         }
 
         Host = after;
-        _outputNotes.AddRange(before.CloseOutput());
         before.Dispose();
+        _outputNotes.AddRange(before.OutputNotes);
         Keep();
         OnChanged();
     }

@@ -1033,9 +1033,17 @@ After the reviews:
      `RecoveryJournalTests` (a Model I's kept disk whose DMK is gone, shown changed and stale while off, its save a
      `conflict` with no file and then written where it was, and the launch failing once nothing of it is kept; which
      gone images are left out, by list, machine name and extension).
+   - **A launch whose image is gone (built).** A launch leaves out the same gone images, by the same rules, before it
+     builds the machine, so it starts with the kept disk back in its drive and says in the Debug Console that the
+     image is gone. Only a launch that names a file that is not there opens the journal first, after the machine it
+     replaces has let it go; it holds it while it builds the machine, so no other session takes it meanwhile, and
+     claims it once the machine is built, as before, or lets it go if the launch fails. A journal another session has,
+     or local data that cannot be written, leaves the launch to fail as it did; a journal that cannot be read is set
+     aside as the launch looks, even when the launch then fails, and the Debug Console says so. Tests:
+     `RecoveryJournalTests` (a Model I launched through the debug adapter with its DMK gone, starting with the kept
+     disk changed and stale, and failing with a journal that keeps nothing of it).
    - **Left for the next parts.** The machine's own eject is not yet tested through a running machine, as no test
-     program ejects a 3.5 disk. A launch whose image is gone still fails to start, though the machine while off shows
-     and saves its kept disk. Then built disks (kept in the history once it is built, with a notice; until
+     program ejects a 3.5 disk. Then built disks (kept in the history once it is built, with a notice; until
      then a built disk still loads locked), slot 7's device (which cannot be mounted again in a running machine, so it
      still loads locked, as the journal cannot keep it), Retrocore Desktop's journal, a library's lock (with
      [machine files](MachineFiles.md#libraries)), and the ATR's lock flag, which the Atari's disks do not read yet.

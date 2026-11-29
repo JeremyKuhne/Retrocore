@@ -151,6 +151,9 @@ internal sealed partial class DebugSession
 
     // The machine's recovery journal, when its launch gave a recoveryId, and the timer that checkpoints it.
     private RecoveryJournal? _journal;
+
+    // The journal a launch looked at before building its machine, held until the launch takes it or fails.
+    private RecoveryJournal? _looked;
     private Timer? _checkpoints;
     private readonly Lock _checkpointing = new();
 
@@ -187,7 +190,7 @@ internal sealed partial class DebugSession
         transport.OnWithFollowUp("launch", args =>
         {
             bool configured = false;
-            JsonObject body = Reply(() => Launch(args, out configured));
+            JsonObject body = Reply(() => LaunchHolding(args, out configured));
             return (body, configured ? StartConfiguredLaunch : null);
         });
 
@@ -670,10 +673,12 @@ internal sealed partial class DebugSession
     {
         _journalFailing = false;
         if (args.String("recoveryId") is not { } id) { return; }
+        RecoveryJournal? looked = _looked;
+        _looked = null;
         List<string> problems = [];
         try
         {
-            _journal = RecoveryJournal.Open(id, problems, args.String("name"));
+            _journal = looked is not null ? looked.Claim(args.String("name")) : RecoveryJournal.Open(id, problems, args.String("name"));
             if (_journal is null)
             {
                 problems.Add("Another running session keeps this machine's recovery journal, so this one keeps none: "
@@ -687,6 +692,8 @@ internal sealed partial class DebugSession
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            // The journal a launch looked at is held until here, and nothing else would let it go once it is forgotten.
+            looked?.Release();
             _journal = null;
             problems.Add($"The recovery journal cannot be kept, so changed disks are not kept when the machine stops: {exception.Message}");
         }
@@ -1004,6 +1011,20 @@ internal sealed partial class DebugSession
     // The cards a launch's media options put in, which a saved machine and a target's cards leave to the launch.
     private static bool LaunchOwned(string card) => card.StartsWith("diskII", StringComparison.Ordinal) || card == "blockStorage";
 
+    // A launch that fails before taking the journal it looked at lets it go.
+    private JsonObject LaunchHolding(JsonObject args, out bool configured)
+    {
+        try
+        {
+            return Launch(args, out configured);
+        }
+        finally
+        {
+            _looked?.Release();
+            _looked = null;
+        }
+    }
+
     private JsonObject Launch(JsonObject args, out bool configured)
     {
         // The launch takes a configurationDone that came before it, even if it fails.
@@ -1061,6 +1082,12 @@ internal sealed partial class DebugSession
         _target = null;
         _mediaSpeed = null;
         ForgetBoundaries();
+
+        // A launch image that is gone, of a disk the journal kept, leaves its drive for the kept disk, as the machine
+        // while off does. The journal, once the old machine has let it go, is looked at here and held for OpenJournal.
+        List<string> gone = [];
+        args = OffMachine.WithoutGoneImages(args, gone, out _looked);
+        foreach (string problem in gone) { Say(problem); }
         _target = machine switch
         {
             DebugMachines.Trs80Model1 => LaunchModelI(args, loads),

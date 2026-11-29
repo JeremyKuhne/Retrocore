@@ -131,7 +131,8 @@ internal sealed partial class RecoveryJournal
     /// </param>
     /// <param name="claim">
     ///  Whether a session takes it, marking it not yet ended cleanly until its last commit; the off machine opens it
-    ///  only to show and save its disks, and leaves what its last session said.
+    ///  only to show and save its disks, and a launch only to look at it before it builds its machine
+    ///  (<see cref="Claim"/>), and each leaves what its last session said.
     /// </param>
     /// <returns>
     ///  The journal; or null when another session has it, after waiting a moment for one that is closing.
@@ -384,6 +385,22 @@ internal sealed partial class RecoveryJournal
         {
             _written.TryRemove(gone, out _);
         }
+    }
+
+    /// <summary>
+    ///  Takes a journal opened only to look at for a session, as <see cref="Open"/> does when it claims one: a launch
+    ///  looks at it before it builds its machine, and holds it, so no other session takes it meanwhile.
+    /// </summary>
+    /// <param name="name">The machine's name, as its launch configuration calls it.</param>
+    /// <returns>The journal.</returns>
+    /// <exception cref="IOException">Local data cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Local data cannot be written.</exception>
+    internal RecoveryJournal Claim(string? name)
+    {
+        _name = name;
+        WriteSession(clean: false);
+        _claimed = true;
+        return this;
     }
 
     /// <summary>

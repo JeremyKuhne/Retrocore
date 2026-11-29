@@ -322,9 +322,10 @@ a launch puts them (unless a running session has the journal); a change goes thr
 it out, and the journal then drops a disk saved or let go. A launch image that is gone, of a disk the journal kept,
 leaves its drive empty for the kept disk where leaving it out does (an image in a list such as `disks`, a tape's, or
 an Apple II's floppy `diskImage`, which keeps its Disk II); the disk shows its image as deleted and saves as another
-image or, once asked, over where it was, and `problems` says the image is gone. Any other gone image still fails the
-machine, as would a gone ROM: one the journal keeps nothing of, an Apple II's block `diskImage` (slot 7's), an
-Atari's `executable`, or a ProFile's. A disk let go of off has no Undo, as the
+image or, once asked, over where it was, and `problems` says the image is gone. A launch does the same, saying in the
+Debug Console that the image is gone, unless another running session has the journal. Any other gone image still
+fails the machine, as would a gone ROM: one the journal keeps nothing of, an Apple II's block `diskImage` (slot 7's),
+an Atari's `executable`, or a ProFile's. A disk let go of off has no Undo, as the
 machine is built for each request. Game controllers are not opened while off; the game port's row says they are read
 while it runs. `tools/Test-OffMachine.mjs` checks that each machine lists the same hardware and devices off as
 launched.

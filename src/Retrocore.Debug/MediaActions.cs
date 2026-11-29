@@ -208,7 +208,8 @@ internal static partial class MediaActions
     /// <summary>
     ///  Acts on a device's media where the host has a part: saves a disk, answers <c>changed</c> before a changed disk
     ///  is ejected or another inserted over it, reverts a disk to its image, puts back what a revert or discard
-    ///  dropped, and saves, puts back or lets go of a disk the machine ejected.
+    ///  dropped, and saves, puts back or lets go of a disk the machine ejected. A printer's or serial port's output it
+    ///  sends to the file <c>record</c> names, replacing it, until <c>eject</c>.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -234,6 +235,7 @@ internal static partial class MediaActions
     /// </exception>
     internal static JsonObject? Device(IDevice device, string action, JsonObject args, Action<string, JsonObject>? machine = null)
     {
+        if (device is OutputDevice output) { return Output(output, action, args); }
         if (args.Int("generation") is { } generation && device is IMediumSlot slot && slot.MountGeneration != generation)
         {
             throw new InvalidOperationException(

@@ -47,7 +47,7 @@ public sealed class KayproMachine : IMachine
         }
 
         Drives = drives;
-        Devices = [.. drives];
+        Devices = [.. drives, Bus.Printer, Bus.Serial];
     }
 
     private static DeviceInfo DriveInfo(int drive) => new()

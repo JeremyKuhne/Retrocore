@@ -12,15 +12,17 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Each device is an object with its <c>id</c>, <c>kind</c> (<c>floppyDrive</c>, <c>tapeDrive</c> or
-///   <c>blockStorage</c>), <c>name</c>, <c>description</c>, <c>controller</c>, <c>formats</c>, <c>operations</c>
+///   Each device is an object with its <c>id</c>, <c>kind</c> (<c>floppyDrive</c>, <c>tapeDrive</c>,
+///   <c>blockStorage</c>, <c>printer</c> or <c>serialPort</c>), <c>name</c>, <c>description</c>, <c>controller</c>,
+///   <c>formats</c>, <c>operations</c>
 ///   (<c>insert</c>, <c>eject</c>, <c>record</c>, <c>writeProtect</c>, <c>save</c>), <c>tracks</c> and <c>sides</c>; its
 ///   <c>media</c> (<c>label</c>, <c>format</c>, <c>writeProtected</c>, <c>changed</c>, and where the device can tell,
 ///   <c>contents</c> and <c>warning</c>) or null; its
 ///   <c>activity</c> (<c>idle</c>, <c>seeking</c>, <c>reading</c>, <c>writing</c>); and its kind's state:
 ///   <c>head</c> (<c>motor</c>, <c>selected</c>, <c>track</c>, <c>side</c>, <c>sector</c>), <c>transport</c>
-///   (<c>motor</c>, <c>mode</c>, <c>position</c>, <c>length</c>) or <c>blocks</c> (<c>count</c>,
-///   <c>last</c>).
+///   (<c>motor</c>, <c>mode</c>, <c>position</c>, <c>length</c>), <c>blocks</c> (<c>count</c>,
+///   <c>last</c>) or <c>output</c> (<c>held</c>, the bytes no file has taken yet, and <c>written</c>, those its file
+///   has).
 ///  </para>
 /// </remarks>
 internal static class DeviceJson
@@ -98,6 +100,14 @@ internal static class DeviceJson
                 {
                     ["count"] = storage.BlockCount,
                     ["last"] = storage.LastBlock is { } block ? block : null
+                };
+
+                break;
+            case IOutputDevice output:
+                result["output"] = new JsonObject
+                {
+                    ["held"] = output.Held.Length,
+                    ["written"] = output.Written
                 };
 
                 break;

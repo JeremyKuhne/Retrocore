@@ -836,6 +836,9 @@ internal sealed class MachineHost : DisposableBase
                 {
                     _frameWanted = false;
                     Publish();
+
+                    // Printers and serial ports write what they hold to their files as often as the screen is drawn.
+                    MediaActions.FlushOutput(_target.Devices);
                 }
 
                 // Queued under the gate, so that a change of speed, which clears the sound under it, never finds a
@@ -894,6 +897,20 @@ internal sealed class MachineHost : DisposableBase
         if (_thread.IsAlive) { _thread.Join(); }
         _audio.Dispose();
         _held.Dispose();
+
+        // The window has no console; the session took what a file could not take before the machine went.
+        MediaActions.CloseOutput(_target.Devices);
         (_target as IDisposable)?.Dispose();
+    }
+
+    /// <summary>
+    ///  Closes the files the printers and serial ports send to, as the machine is about to go.
+    /// </summary>
+    /// <returns>
+    ///  What to tell the person: a file that could not take its bytes, and bytes that went to no file.
+    /// </returns>
+    internal List<string> CloseOutput()
+    {
+        using (Gate()) { return MediaActions.CloseOutput(_target.Devices); }
     }
 }

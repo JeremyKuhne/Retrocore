@@ -21,6 +21,7 @@ namespace Retrocore.Desktop;
 /// <param name="Transport">A tape drive's transport, or null.</param>
 /// <param name="Blocks">Block storage's size and last block, or null.</param>
 /// <param name="Generation">The mount generation of a drive whose medium the host saves, or null.</param>
+/// <param name="Output">A printer's or serial port's bytes held for a file and written to it, or null.</param>
 internal sealed record DeviceState(
     string Id,
     DeviceKind Kind,
@@ -30,7 +31,8 @@ internal sealed record DeviceState(
     DiskHead? Head,
     TapeTransport? Transport,
     (long Count, long? Last)? Blocks,
-    int? Generation = null)
+    int? Generation = null,
+    (int Held, long Written)? Output = null)
 {
     /// <summary>
     ///  Reads a device.
@@ -46,7 +48,8 @@ internal sealed record DeviceState(
         device is IDiskDrive drive ? drive.Head : null,
         device is ITapeDrive tape ? tape.Transport : null,
         device is IBlockStorage storage ? (storage.BlockCount, storage.LastBlock) : null,
-        device is IMediumSlot slot ? slot.MountGeneration : null);
+        device is IMediumSlot slot ? slot.MountGeneration : null,
+        device is IOutputDevice output ? (output.Held.Length, output.Written) : null);
 
     /// <summary>
     ///  Gets whether the device can do an operation.
@@ -63,7 +66,7 @@ internal sealed record DeviceState(
     {
         get
         {
-            List<string> parts = [Media is { } media ? FileName(media) : "empty"];
+            List<string> parts = [Media is { } media ? FileName(media) : Output is null ? "empty" : "no file"];
             if (Head is { } head)
             {
                 string track = head.Track == Math.Floor(head.Track)
@@ -79,6 +82,13 @@ internal sealed record DeviceState(
             }
 
             if (Blocks is { Last: { } last }) { parts.Add($"block {last}"); }
+            if (Output is { } output)
+            {
+                if (output.Written != 0) { parts.Add($"{output.Written:N0} bytes written"); }
+                if (output.Held != 0) { parts.Add($"{output.Held:N0} bytes held"); }
+                if (Media?.Warning is not null) { parts.Add("⚠ the file could not be written"); }
+            }
+
             if (Media?.WriteProtected == true) { parts.Add("read-only"); }
             if (Media?.Changed == true) { parts.Add("changed"); }
             if (Activity != DeviceActivity.Idle)
@@ -103,11 +113,13 @@ internal sealed record DeviceState(
         {
             List<(string, string)> rows =
             [
-                ("Media", Media is { } media ? $"{media.Label} ({media.Format})" : "none"),
+                (Output is null ? "Media" : "File", Media is { } media ? $"{media.Label} ({media.Format})" : "none"),
                 ("Activity", Activity.ToString().ToLowerInvariant()),
             ];
 
-            if (Media is { } loaded)
+            if (Output is not null && Media?.Warning is { } warning) { rows.Add(("Warning", warning)); }
+
+            if (Media is { } loaded && Output is null)
             {
                 rows.Add(("Write protected", loaded.WriteProtected ? "yes" : "no"));
                 rows.Add(("Changed", loaded.Changed ? "yes, not saved to the image" : "no"));
@@ -133,6 +145,12 @@ internal sealed record DeviceState(
             {
                 rows.Add(("Blocks", blocks.Count.ToString("N0", CultureInfo.CurrentCulture)));
                 rows.Add(("Last block", blocks.Last is { } last ? last.ToString(CultureInfo.CurrentCulture) : "none yet"));
+            }
+
+            if (Output is { } sent)
+            {
+                rows.Add(("Written", $"{sent.Written:N0} bytes"));
+                rows.Add(("Held", $"{sent.Held:N0} bytes, for the next file"));
             }
 
             rows.Add(("Device", Info.Description));

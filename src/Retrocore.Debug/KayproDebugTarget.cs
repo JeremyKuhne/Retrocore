@@ -358,7 +358,12 @@ internal sealed partial class KayproDebugTarget : IDebugTarget
         new("model", "Kaypro II", "Z80 at 2.5 MHz", "Non-Linear Systems' Kaypro II (1982), with 81-149C ROM."),
         new("rom", "ROM", "Monitor ROM 81-149C (2K)", "The SDK's source, or the dumps in romDirectory."),
         new("memory", "Memory", "64 KB, with 4 KB of video RAM", "The ROM and video RAM bank over $0000-$3FFF while the system port's bit 7 is set."),
-        new("chips", "Peripherals", "Z80 SIO and two Z80 PIOs", "The keyboard is on the SIO's channel B; the serial and printer ports capture what is sent."),
+        new(
+            "chips",
+            "Peripherals",
+            "Z80 SIO and two Z80 PIOs",
+            "The keyboard is on the SIO's channel B. The serial port (channel A) and the printer send to a file named with Record, and hold what they get until there is one.",
+            [_machine.Bus.Printer.Id, _machine.Bus.Serial.Id]),
         new(
             "disk",
             "Disk controller",

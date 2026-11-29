@@ -62,7 +62,7 @@ export interface MediaRecovery {
 /** A device as the debug host's retro/devices describes it. */
 export interface Device {
     id: string;
-    kind: "floppyDrive" | "tapeDrive" | "blockStorage";
+    kind: "floppyDrive" | "tapeDrive" | "blockStorage" | "printer" | "serialPort";
     name: string;
     description: string;
     controller: string;
@@ -77,6 +77,8 @@ export interface Device {
     head?: { motor: boolean; selected: boolean; track: number; side: number; sector: number | null };
     transport?: { motor: boolean; mode: "stopped" | "playing" | "recording"; position: number; length: number };
     blocks?: { count: number; last: number | null };
+    /** A printer's or serial port's bytes: held, sent while there was no file to take them; written, to its file. */
+    output?: { held: number; written: number };
     /** The disk the drive's Undo puts back: the last one a revert or discard dropped. */
     undo?: KeptDisk;
     /** The changed disks the machine ejected from the drive, which the host keeps until they are saved or let go. */
@@ -110,12 +112,14 @@ export function keptSummary(kept: KeptDisk, now: Date = new Date()): string {
 }
 
 /** The picture a drive is drawn with. */
-export type Form = "floppy525" | "floppy35" | "hardDisk" | "tape";
+export type Form = "floppy525" | "floppy35" | "hardDisk" | "tape" | "printer" | "serial";
 
 /** The picture for a kind of drive: a 3.5-inch drive is a floppy drive that takes 3.5-inch images. */
 export function form(device: Device): Form {
     if (device.kind === "tapeDrive") return "tape";
     if (device.kind === "blockStorage") return "hardDisk";
+    if (device.kind === "printer") return "printer";
+    if (device.kind === "serialPort") return "serial";
     return device.formats.includes("2mg") || device.formats.includes("hdv") ? "floppy35" : "floppy525";
 }
 
@@ -126,9 +130,18 @@ export function form(device: Device): Form {
 export function iconName(device: Device): string {
     const picture = form(device);
     if (device.media === null) return `${picture}-empty`;
-    if (picture === "tape") return `tape-${device.activity}`;
+    if (!hasLock(picture)) return `${picture}-${device.activity}`;
     return `${picture}-${device.media.writeProtected ? "locked" : "unlocked"}-${device.activity}`;
 }
+
+/** Whether a picture carries a disk's padlock badge: a tape, a printer and a serial port do not. */
+const hasLock = (picture: string): boolean => picture !== "tape" && picture !== "printer" && picture !== "serial";
+
+/** Whether a device sends what the machine sends to a file: a printer or a serial port. */
+export const isOutput = (device: Device): boolean => device.kind === "printer" || device.kind === "serialPort";
+
+/** A count of bytes, as a person reads it: 1 byte, 4,096 bytes. */
+const bytes = (count: number): string => `${count.toLocaleString()} byte${count === 1 ? "" : "s"}`;
 
 /**
  * Whether a device is a tape deck with keys, as the PET's Datasettes are: PLAY, RECORD, STOP and REWIND pressed on the
@@ -153,10 +166,11 @@ export function isReadOnlyImage(device: Device): boolean {
 
 /**
  * The mark at the row's end, as Git marks a file: changed, a disk with changes not saved; stale, its image changed on
- * disk; conflict, both; unreadable, media the machine cannot read, such as a tape for the other Level's ROM.
+ * disk; conflict, both; unreadable, media the machine cannot read, such as a tape for the other Level's ROM;
+ * unwritable, a printer's or serial port's file that could not take what the machine sent.
  */
-export function mark(device: Device): "changed" | "stale" | "conflict" | "behind" | "unreadable" | undefined {
-    if (device.media?.warning !== undefined) return "unreadable";
+export function mark(device: Device): "changed" | "stale" | "conflict" | "behind" | "unreadable" | "unwritable" | undefined {
+    if (device.media?.warning !== undefined) return isOutput(device) ? "unwritable" : "unreadable";
     if (!saves(device)) return undefined;
     const changed = device.media?.changed === true;
     const stale = isStale(device);
@@ -176,6 +190,7 @@ function imageState(device: Device): string | undefined {
 
 /** The one-line summary after a device's name: its media, where it is, the image's state and what it is doing. */
 export function summary(device: Device): string {
+    if (isOutput(device)) return outputSummary(device);
     const parts: string[] = [device.media ? path.basename(device.media.label) || device.media.format : "empty"];
     if (device.head) {
         const track = Number.isInteger(device.head.track) ? String(device.head.track) : device.head.track.toFixed(2);
@@ -191,6 +206,14 @@ export function summary(device: Device): string {
     if (state !== undefined) parts.push(state);
     if (device.activity !== "idle") parts.push(device.activity);
     else if (device.head?.motor || device.transport?.motor) parts.push("motor on");
+    return parts.join(" · ");
+}
+
+/** A printer's or serial port's summary: its file, or no file, then what it wrote and what it holds. */
+function outputSummary(device: Device): string {
+    const parts = [device.media ? path.basename(device.media.label) || device.media.format : "no file"];
+    if (device.media && device.output) parts.push(`${bytes(device.output.written)} written`);
+    if (device.output && device.output.held > 0) parts.push(`${bytes(device.output.held)} held`);
     return parts.join(" · ");
 }
 
@@ -243,6 +266,7 @@ function position(device: Device): string | undefined {
  */
 export function tooltipLines(device: Device, now: Date = new Date(), changes?: string): string[] {
     const media = device.media;
+    if (isOutput(device)) return outputTooltipLines(device);
     if (media === null) return ["Empty"];
     const source = media.source;
     const lines = [source?.path !== undefined ? `${path.basename(media.label)} (${media.format}), ${source.path}` : `${media.label} (${media.format})`];
@@ -269,6 +293,18 @@ export function tooltipLines(device: Device, now: Date = new Date(), changes?: s
     if (device.operations.includes("writeProtect") || form(device) !== "tape") lines.push(lockState(media));
     const where = position(device);
     if (where !== undefined) lines.push(where[0].toUpperCase() + where.slice(1));
+    return lines;
+}
+
+/** A printer's or serial port's tooltip lines: its file and what it wrote, or that what it gets is held for one. */
+function outputTooltipLines(device: Device): string[] {
+    const media = device.media;
+    const lines = media === null
+        ? ["No file: what the machine sends is held until Record to... names one"]
+        : [`${media.label} (${media.format})`];
+    if (media?.warning !== undefined) lines.push(`⚠ ${media.warning}`);
+    if (media !== null && device.output) lines.push(`Written: ${bytes(device.output.written)}`);
+    if (device.output && device.output.held > 0) lines.push(`Held: ${bytes(device.output.held)}`);
     return lines;
 }
 
@@ -544,13 +580,13 @@ export function savedMessage(file: string, drive: string, backup: boolean): stri
 export function iconSvg(name: string, dark: boolean): string {
     const [picture, ...rest] = name.split("-");
     const empty = rest[0] === "empty";
-    const activity = picture === "tape" ? rest[0] : rest[1];
+    const activity = hasLock(picture) ? rest[1] : rest[0];
     const foreground = empty ? (dark ? "#6F6F6F" : "#A0A0A0") : dark ? "#C5C5C5" : "#424242";
     const colours: Record<string, [string, string]> = {
         reading: ["#388A34", "#89D185"], writing: ["#E51400", "#F48771"], seeking: ["#BF8803", "#CCA700"]
     };
     const lit = colours[activity ?? ""]?.[dark ? 1 : 0];
-    const stroke = picture === "tape" && lit !== undefined ? lit : foreground;
+    const stroke = !hasLock(picture) && lit !== undefined ? lit : foreground;
     const shapes: Record<string, string> = {
         // A 5.25-inch disk: its jacket, hub hole and head window.
         floppy525: `<rect x="1.5" y="1.5" width="11" height="11" rx="0.5"/><circle cx="7" cy="7" r="2"/><path d="M6 10v2.5M8 10v2.5"/>`,
@@ -559,11 +595,15 @@ export function iconSvg(name: string, dark: boolean): string {
         // A hard disk: a stack of platters.
         hardDisk: `<ellipse cx="7" cy="3.5" rx="5.5" ry="2"/><path d="M1.5 3.5v7c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-7M1.5 7c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2"/>`,
         // A cassette: its shell, two reels and the tape window.
-        tape: `<rect x="1.5" y="3.5" width="13" height="9" rx="1"/><circle cx="5.5" cy="7.5" r="1.5"/><circle cx="10.5" cy="7.5" r="1.5"/><path d="M4 12.5l1-2h6l1 2"/>`
+        tape: `<rect x="1.5" y="3.5" width="13" height="9" rx="1"/><circle cx="5.5" cy="7.5" r="1.5"/><circle cx="10.5" cy="7.5" r="1.5"/><path d="M4 12.5l1-2h6l1 2"/>`,
+        // A printer: its paper in, its body, and the page coming out.
+        printer: `<path d="M4 5.5v-4h6v4"/><rect x="1.5" y="5.5" width="11" height="5" rx="0.5"/><path d="M4 9.5h6v4h-6z"/>`,
+        // A serial plug: its shell, pins and cable.
+        serial: `<path d="M2 4.5h10l-1.5 5h-7z"/><path d="M4.5 6.5h0.01M7 6.5h0.01M9.5 6.5h0.01M7 9.5v4"/>`
     };
     const body = `<g fill="none" stroke="${stroke}" stroke-width="1">${shapes[picture] ?? shapes.floppy525}</g>`;
     let badge = "";
-    if (!empty && picture !== "tape") {
+    if (!empty && hasLock(picture)) {
         const colour = lit ?? foreground;
         const background = dark ? "#252526" : "#FFFFFF";
         // The padlock in the bottom-right corner: its body, and its shackle closed or swung open.
@@ -583,6 +623,6 @@ export function iconNames(): string[] {
         names.push(`${picture}-empty`);
         for (const lock of ["locked", "unlocked"]) for (const activity of activities) names.push(`${picture}-${lock}-${activity}`);
     }
-    names.push("tape-empty", ...activities.map(activity => `tape-${activity}`));
+    for (const picture of ["tape", "printer", "serial"]) names.push(`${picture}-empty`, ...activities.map(activity => `${picture}-${activity}`));
     return names;
 }

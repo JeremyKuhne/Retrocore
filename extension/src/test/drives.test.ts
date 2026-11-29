@@ -43,7 +43,7 @@ test("each kind of drive has its own picture, and a disk its lock as a badge col
         for (const dark of [false, true]) {
             const svg = iconSvg(name, dark);
             assert.match(svg, /^<svg [^>]*viewBox="0 0 16 16">.*<\/svg>$/);
-            assert.equal(svg.includes("<rect x=\"9\" y=\"10.5\""), !name.endsWith("-empty") && !name.startsWith("tape"), `${name}'s badge`);
+            assert.equal(svg.includes("<rect x=\"9\" y=\"10.5\""), !name.endsWith("-empty") && !/^(tape|printer|serial)-/.test(name), `${name}'s badge`);
         }
     }
     assert.notEqual(iconSvg("floppy525-locked-idle", false), iconSvg("floppy525-unlocked-idle", false), "the shackle opens");
@@ -356,4 +356,33 @@ test("a tape says what it holds, and warns when the machine's ROM cannot read it
     assert.equal(mark(right), undefined);
     assert.equal(summary(tape()), "elizal1r.cas · 0 of 2,048 bytes", "a tape of unknown format says nothing of it");
     assert.equal(tooltipLines(tape()).some(line => line.startsWith("⚠")), false);
+});
+
+test("a printer says its file and what it wrote, or what it holds for one, and a file it could not write", () => {
+    const listing = path.resolve(path.sep, "out", "listing.txt");
+    const printer = (file: boolean, held: number, written: number, warning?: string): Device => ({
+        id: "printer", kind: "printer", name: "Printer", description: "Centronics parallel printer", controller: "the PIO",
+        formats: [], saveFormats: ["txt", "prn"], operations: ["record", "eject"], tracks: 0, sides: 0,
+        media: file ? { label: listing, format: "TXT", writeProtected: false, changed: false, warning } : null,
+        activity: "idle", output: { held, written }
+    });
+    const none = printer(false, 1, 0);
+    assert.equal(form(none), "printer");
+    assert.equal(iconName(none), "printer-empty");
+    assert.equal(iconName(printer(true, 0, 0)), "printer-idle", "a printer has no lock");
+    assert.equal(form({ ...none, kind: "serialPort" }), "serial");
+    assert.equal(summary(none), "no file · 1 byte held");
+    assert.deepEqual(tooltipLines(none), ["No file: what the machine sends is held until Record to... names one", "Held: 1 byte"]);
+    assert.deepEqual(contextWords(none, true), ["device", "empty", "record"]);
+
+    const writing = printer(true, 0, 4096);
+    assert.equal(summary(writing), "listing.txt · 4,096 bytes written");
+    assert.deepEqual(tooltipLines(writing), [`${listing} (TXT)`, "Written: 4,096 bytes"], "no lock or image lines");
+    assert.equal(mark(writing), undefined);
+    assert.deepEqual(contextWords(writing, true), ["device", "loaded", "record", "eject"]);
+
+    const failed = printer(true, 2, 0, "The file could not be written (disk full).");
+    assert.equal(summary(failed), "listing.txt · 0 bytes written · 2 bytes held");
+    assert.equal(tooltipLines(failed)[1], "⚠ The file could not be written (disk full).");
+    assert.equal(mark(failed), "unwritable");
 });

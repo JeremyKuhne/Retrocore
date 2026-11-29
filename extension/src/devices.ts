@@ -21,7 +21,7 @@ import type { SavedMachines } from "./savedMachine";
 import { bankDetail, type MemoryBank } from "./memory";
 import { languageRequest } from "./languageClient";
 import {
-    changeWords, conflictQuestion, contextWords, discardedMessage, iconName, iconSvg, keptSummary, leaveQuestion,
+    changeWords, conflictQuestion, contextWords, discardedMessage, iconName, iconSvg, isOutput, keptSummary, leaveQuestion,
     lockState, lossless, lossyQuestion, mark, readOnlyQuestion, revertedMessage, savedMessage, stoppedMessage, summary,
     tooltipLines, unsavedDisks, unsavedTapes, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, type Device, type Differences, type KeptDisk, type Question
 } from "./drives";
@@ -514,7 +514,7 @@ function keptItem(kept: KeptDisk, device: Device): vscode.TreeItem {
 /** The scheme of the drives' rows, which the drive decorations mark. */
 const driveScheme = "retrocore-drive";
 
-/** A drive row's resource, whose query is the mark it gets: changed, stale, conflict, behind, unreadable or none. */
+/** A drive row's resource, whose query is the mark it gets: changed, stale, conflict, behind, unreadable, unwritable or none. */
 const driveUri = (device: Device): vscode.Uri => vscode.Uri.from({ scheme: driveScheme, path: `/${device.id}`, query: mark(device) ?? "" });
 
 /** The marks at the end of the drive rows, as Git marks a changed file: ● changed, ⚠ an image changed on disk. */
@@ -532,6 +532,8 @@ class DriveDecorations implements vscode.FileDecorationProvider {
                 return { badge: "⚠", tooltip: "Changed, and its recovery copy is behind", color: new vscode.ThemeColor("list.warningForeground") };
             case "unreadable":
                 return { badge: "⚠", tooltip: "The machine cannot read it, as its tooltip says", color: new vscode.ThemeColor("list.warningForeground") };
+            case "unwritable":
+                return { badge: "⚠", tooltip: "Its file could not be written, as its tooltip says", color: new vscode.ThemeColor("list.warningForeground") };
             default:
                 return undefined;
         }
@@ -1060,7 +1062,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     };
     // Record offers the formats the deck saves its tapes as, or, on a deck that writes the recording itself, the ones
     // it takes. An Atari's .xex goes in but is not written.
-    const filters = (device: Device): Record<string, string[]> =>
+    const recordFilters = (device: Device): Record<string, string[]> =>
         ({ [`${device.name} images`]: device.saveFormats?.length ? device.saveFormats : device.formats });
 
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.insert", async (node?: Node) => {
@@ -1079,7 +1081,10 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.recordKey", (node?: Node) => act(node, "record")));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.record", async (node?: Node) => {
         if (node === undefined || !("device" in node)) return;
-        const file = await vscode.window.showSaveDialog({ title: `Record from ${node.device.name} to`, filters: filters(node.device) });
+        const output = isOutput(node.device);
+        const title = output ? `Send what ${node.device.name} gets to` : `Record from ${node.device.name} to`;
+        const filters = output ? { [`${node.device.name} output`]: node.device.saveFormats ?? [] } : recordFilters(node.device);
+        const file = await vscode.window.showSaveDialog({ title, filters });
         if (file) await act(node, "record", { path: file.fsPath });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.eject", (node?: Node) => act(node, "eject")));

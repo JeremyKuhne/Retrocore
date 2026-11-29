@@ -55,7 +55,7 @@ public sealed class Trs80Machine : IMachine
 
         Drives = drives;
 
-        Devices = [Cassette, .. Drives];
+        Devices = configuration.ExpansionInterface ? [Cassette, .. Drives, Bus.Printer] : [Cassette, .. Drives];
     }
 
     // The Expansion Interface's drives, by the controller and doubler it has.

@@ -10,7 +10,7 @@ sources, and how to debug on it.
 | Area | Addresses | Emulated |
 | --- | --- | --- |
 | ROM | $0000-$2FFF (Level I $0000-$0FFF) | Level II 1.2 or 1.3, or Level I. |
-| Expansion Interface | $37E0-$37FF | The interrupt latch ($37E0: bit 7 the 40 Hz clock, which a read clears; bit 6 the disk controller), drive select ($37E1), cassette select, the printer ($37E8) and the FD1771 ($37EC-$37EF). |
+| Expansion Interface | $37E0-$37FF | The interrupt latch ($37E0: bit 7 the 40 Hz clock, which a read clears; bit 6 the disk controller), drive select ($37E1), cassette select, the printer ($37E8, the `printer` device) and the FD1771 ($37EC-$37EF). |
 | Keyboard | $3800-$3BFF | The 8x8 matrix; address bits 0-7 select rows. |
 | Video | $3C00-$3FFF | 64x16 text, or 32x16 in wide mode, with 2x3 block graphics for codes $80-$BF. |
 | RAM | from $4000 | 4K to 48K; more than 16K needs the Expansion Interface. |

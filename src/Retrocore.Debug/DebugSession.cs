@@ -859,9 +859,15 @@ internal sealed partial class DebugSession
     });
 
     // Saves what the target keeps in a file of its own (the Model 100's RAM image), then disposes it. The save comes
-    // first and can be retried, since disposing happens only once: if it fails, the target is left as it was.
+    // first and can be retried, since disposing happens only once: if it fails, the target is left as it was. Its
+    // printers' and serial ports' files are closed first, with what they held written.
     private void ReleaseTarget()
     {
+        if (_target is { } target)
+        {
+            foreach (string said in MediaActions.CloseOutput(target.Devices)) { Say(said); }
+        }
+
         (_target as IRecordingTarget)?.SaveRecordings();
         (_target as IDisposable)?.Dispose();
     }
@@ -2596,6 +2602,7 @@ internal sealed partial class DebugSession
     private void NotifyStatus()
     {
         foreach ((string name, JsonObject body) in Target.StatusEvents()) { Notify(name, body); }
+        MediaActions.FlushOutput(Target.Devices);
         NotifyDevices();
         NotifyMediaSpeed();
         NotifyHits();

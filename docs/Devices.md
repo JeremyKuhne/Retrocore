@@ -19,10 +19,12 @@ without side effects, so a debugger can show it at any time, even mid-instructio
 | `IDiskDrive` | A floppy drive. Its `Head` gives the motor, whether the controller has selected it, the track (with a fraction for a drive that steps in quarter tracks), the side, and the sector the controller is working on. |
 | `ITapeDrive` | A tape drive. Its `Transport` gives the motor, the mode (stopped, playing or recording), and the bytes played or recorded and the tape's length. |
 | `IBlockStorage` | Storage addressed by block, with its `BlockCount` and the `LastBlock` the machine read or wrote. |
+| `IOutputDevice` | A printer or serial port, whose bytes go to a file the host names: what it holds, `Held`, sent while there was no file to take it, and the bytes `Written` to the file it has. Its `Media` is that file, null without one. |
 
 Inserting media belongs to the concrete devices, since the image formats are the machine's own:
 `FloppyDrive.Insert(FloppyDisk, label, format)`, `Trs80CassetteDrive.Play` and `Record`, and
-`Apple2FloppyDrive.Insert(WozDisk, label, format)`.
+`Apple2FloppyDrive.Insert(WozDisk, label, format)`. `OutputDevice.Attach(stream, label, format)` gives a printer or
+serial port the file it sends to, first writing what it holds.
 
 Device lists describe the current hardware; an earlier list remains a snapshot of device references, not live
 topology. Apple II drive wrappers stay with their Disk II controller. Slot 6 reuses its controller and wrappers
@@ -51,6 +53,8 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Apple II | 3.5 drive 1-2 | `disk35d1`, `disk35d2` | Present while the 3.5 disk controller is in a slot (`disk35`, or **Add Card**). SuperDrives: 400K and 800K Apple disks and 720K and 1440K MFM disks, from `.po`, `.2mg`, `.hdv`, `.img` and 3.5-inch `.dsk` images; write protection can be changed, and a changed disk saves to its image (a 2MG keeps its header, comment and creator data, and its locked flag is the lock) or as `.po`, `.2mg`, `.hdv` or `.img`. The head is where the last block was, its track, side and sector by the disk's layout; a block shows as reading or writing for a thirtieth of a second. A program's CONTROL eject takes the disk out. |
 | Apple II, Apple III | ProFile (slot N) | `slotNprofile` | Apple's ProFile hard disk on a ProFile card (`proFiles`, or **Add Card**). Takes ProDOS-order images (`.po`, `.hdv`, or a `.2mg` of them) of up to 65535 blocks, which the machine can write unless locked; inserting, ejecting, locking and saving (to its image, or as `.po`, `.hdv` or `.2mg`) are allowed. A ProFile has no write-protect tab, so a write to a locked image fails as a failed write does: an I/O error to ProDOS and SOS, which cannot be told why. A block it reads or writes shows as reading or writing for a thirtieth of a second. |
 | Apple II | Slot 7 disk | `slot7` | The ProDOS block device given at launch (a `.po`, `.hdv` or `.2mg` `diskImage`, unless `diskController: "diskII"` asks for the Disk II). Its media is fixed and loads locked, as it always has; unlocked, the machine writes it and it saves (to its image, or as `.po`, `.hdv` or `.2mg`). The lock refuses writes at once (ProDOS's write-protected error, $2B); the slot's ROM, which ProDOS reads as it starts, says whether the device writes from the next reset. A block command shows as reading or writing for a thirtieth of a second. |
+| Model I (with the Expansion Interface), III, 4, II, Kaypro II | Printer | `printer` | The parallel printer port: the bytes the machine prints go to the file **Record** names (`.txt` or `.prn`), as they come. With no file they are held, none dropped, and go into the next file named first. A reset leaves them; ejecting closes the file. |
+| Model II, Kaypro II | Serial ports | `serialA`, `serialB` (Model II); `serial` (Kaypro II, channel A) | What the SIO's channels send, to a file as the printer's are (`.txt` or `.bin`). The Kaypro's channel B is its keyboard, not a port. Nothing is received yet. |
 
 ## Media speed
 
@@ -104,7 +108,8 @@ An explicit new setting wins. Project boot remains unpaced unless Normal is sele
 ```
 
 A tape drive has `transport` (`motor`, `mode`, `position`, `length`) instead of `head`, and block storage has
-`blocks` (`count`, `last`).
+`blocks` (`count`, `last`). A printer (`kind` `printer`) or serial port (`serialPort`) has `output` (`held`, the bytes
+waiting for a file, and `written`, those written to the one it has); its `media` is the file, null without one.
 
 Where a drive can tell, its `media` also has `contents`, what the media holds, and `warning`, why the machine
 cannot read it. The TRS-80 cassettes give both, for a tape recorded for the other Level's ROM; the Drives view marks
@@ -130,7 +135,7 @@ option, empty ones included. Each row names the devices on it, by id:
 | IIe | `model`, `memory`, `builtIn`, `gamePort` (the game controllers driving it), `auxiliary` (the extended 80-column card, always installed), `slot1` to `slot7` (4 the Mockingboard, 6 the Disk II and 7 block storage when the launch or Add Card installs them, and any of them the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard) |
 | II, II Plus | `model`, `memory`, `builtIn`, `gamePort`, `d0Socket` (the II only: Programmer's Aid #1 or empty, as the launch's `programmersAid` says), `slot0` (the language card, a firmware card with the other BASIC, or empty, as the launch's `slot0` says), `slot1` to `slot7` (as the IIe's, and slot 3 takes a card too) |
 | Apple III | `model`, `memory`, `rom`, `disk` (the built-in controller with its four drives), `environment`, `slot1` to `slot4` (a ProFile card, the SoftCard ///, or empty) |
-| Model I | `model`, `rom`, `memory`, `cassette`, `expansion`, `disk` (the controller and its doubler, with its drives), `lowercase` |
+| Model I | `model`, `rom`, `memory`, `cassette`, `expansion` (with the printer port when installed), `disk` (the controller and its doubler, with its drives), `lowercase` |
 
 An empty slot's `value` is `empty`, and its `description` says what installs something there. A row's `actions`
 say what `retro/hardware` can do to it: `addCard` on a free IIe slot (1, 2, 4 and 5, 6 without a Disk II, and 7
@@ -198,9 +203,21 @@ exists is reported in the Debug Console and skipped.
 { "id": "slot5profile", "action": "save", "path": "hard.2mg" }
 { "id": "disk2", "action": "eject", "discards": [{ "device": "disk2", "generation": 3 }] }
 { "id": "disk2", "action": "eject", "discard": true }
+{ "id": "printer", "action": "record", "path": "listing.txt" }
+{ "id": "printer", "action": "eject" }
 ```
 
 An action the device does not support is an error.
+
+A printer's or serial port's `record` sends what it gets to the file at `path`, replacing it: what it held goes in first,
+then each byte as the machine sends it, with the file flushed as the frames run and readable by other programs
+meanwhile. Another `record` closes the first file; `eject` closes it, and later bytes are held for the next. A file
+that cannot be written keeps its place with the reason as the media's `warning` and every byte held, so naming
+another file loses nothing; the session also says the warning in the debug console. When the session ends the file
+is closed, and bytes held for no file are said in the debug console, as they are not kept. Retrocore Desktop shows
+the warning on the device's row, and says the same things in a notification when it replaces the machine (stopping,
+restarting, switching or changing a setting); closing the window closes the files without a word. Off the machine a
+printer cannot be given a file, as there is nothing to send to it.
 
 A recording is a changed tape. The recorders without keys (the Apple-1's, the TRS-80s', the Model 100's, the Color
 Computer's and the Altair's) write the recording's file blank when `record` starts, so the file is the tape's image:

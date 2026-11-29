@@ -23,19 +23,28 @@ public class DeviceModelTests
     private const ushort DataRegister = 0x37EF;
 
     /// <summary>
-    ///  A Model I lists its cassette and, with the disk controller, four drives.
+    ///  A Model I lists its cassette and, with the disk controller, four drives, then the Expansion Interface's
+    ///  printer.
     /// </summary>
     [TestMethod]
     public void ModelIListsItsDevices()
     {
         Trs80Machine machine = Trs80MachineTests.Create(new() { Doubler = Trs80Doubler.Tandy });
-        machine.Devices.Select(device => device.Id).Should().Equal("cassette", "disk0", "disk1", "disk2", "disk3");
+        machine.Devices.Select(device => device.Id).Should().Equal(
+            "cassette",
+            "disk0",
+            "disk1",
+            "disk2",
+            "disk3",
+            "printer");
+
         machine.Devices.Select(device => device.Kind).Should().Equal(
             DeviceKind.TapeDrive,
             DeviceKind.FloppyDrive,
             DeviceKind.FloppyDrive,
             DeviceKind.FloppyDrive,
-            DeviceKind.FloppyDrive);
+            DeviceKind.FloppyDrive,
+            DeviceKind.Printer);
 
         DeviceInfo drive = machine.Drives[0].Info;
         drive.Name.Should().Be("Drive 0");
@@ -48,7 +57,9 @@ public class DeviceModelTests
         machine.Drives.Should().AllSatisfy(candidate => candidate.Media.Should().BeNull());
 
         Trs80Machine bare = Trs80MachineTests.Create(new() { DiskController = false });
-        bare.Devices.Select(device => device.Id).Should().Equal("cassette");
+        bare.Devices.Select(device => device.Id).Should().Equal("cassette", "printer");
+        Trs80Machine keyboardOnly = Trs80MachineTests.Create(new() { ExpansionInterface = false, RamKilobytes = 16 });
+        keyboardOnly.Devices.Select(device => device.Id).Should().Equal("cassette");
     }
 
     /// <summary>

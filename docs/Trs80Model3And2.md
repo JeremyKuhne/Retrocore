@@ -41,7 +41,7 @@ The ports are:
 | `$EC`-`$EF` | Acknowledges the clock | Bit 1 cassette motor, 2 wide characters, 3 alternate characters, 6 the Model 4's 4 MHz |
 | `$F0`-`$F3` | The FD1793 | The FD1793 |
 | `$F4`-`$F7` | | Drive select: bits 0-3 the drive, 4 the side, 6 wait, 7 double density |
-| `$F8`-`$FB` | Printer status | Printer |
+| `$F8`-`$FB` | Printer status | Printer, the `printer` device |
 | `$FC`-`$FF` | Cassette: bit 7 the 500 baud latch, bit 0 the 1500 baud signal's level; acknowledges the edge interrupts | Cassette output |
 | `$84`-`$87` | | Model 4: the memory map, 80x24, inverse video, paging and the video page |
 | `$88`-`$89` | | Model 4: the 6845 (only the start address changes the picture) |
@@ -86,10 +86,10 @@ The Model 4P has no cassette port.
 | Video | `$F800`-`$FFFF` | 2K of video RAM, while port `$FF` bit 7 maps it; an MC6845 at `$FC`-`$FD` shows 80x24 (or 40x24 with bit 4), with bit 7 of a code inverse and the 6845's cursor. Bit 6 blanks it. |
 | Keyboard | `$FC` | The keyboard's codes, latched; the latch raises the CTC's channel 3 trigger. |
 | Clock | `$FE` | Each vertical sync toggles it; with `$FF` bit 5 it raises an NMI 30 times a second, which reading `$FE` acknowledges. |
-| PIO | `$E0`-`$E3` | Port A reads the disk controller's INTRQ and a two-sided disk; port B is the printer. |
+| PIO | `$E0`-`$E3` | Port A reads the disk controller's INTRQ and a two-sided disk; port B is the printer, the `printer` device. |
 | FD1791 | `$E4`-`$E7`, drive select `$EF` | 8-inch drives at 360 rpm, both densities. Drive select: bits 0-3 the drive (active low), bit 6 clear side 1, bit 7 double density. |
 | CTC | `$F0`-`$F3` | Four counter/timer channels in timer and counter modes. |
-| SIO | `$F4`-`$F7` | Two serial channels with nothing connected. |
+| SIO | `$F4`-`$F7` | Two serial channels, whose sending the `serialA` and `serialB` devices take; nothing is received. |
 | Hard disk board | `$C0`-`$CF` | Not fitted: the ports read zero, which the boot ROMs that boot from a hard disk take as no board. |
 | DMA | `$F8` | A Z80 DMA, ready on the disk controller's DRQ: memory and I/O ports, end-of-block interrupts and auto restart. It models what moves rather than its bus cycles, so its byte, burst and continuous modes act alike ([bus timing](#bus-timing-and-reti)). With status affecting the vector, an end-of-block interrupt's vector has bits 1-2 set to 10, as Zilog's DMA gives them. |
 

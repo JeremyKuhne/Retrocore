@@ -25,6 +25,7 @@ internal sealed class MachineSession : DisposableBase
 {
     private readonly DesktopSettings _settings;
     private readonly bool _keep;
+    private readonly List<string> _outputNotes = [];
 
     /// <summary>
     ///  Sets up a machine, off, with the cards and media kept for it.
@@ -74,6 +75,18 @@ internal sealed class MachineSession : DisposableBase
     ///  Gets what of the saved cards and media could not be put back, the last time any were.
     /// </summary>
     internal IReadOnlyList<string> Problems { get; private set; } = [];
+
+    /// <summary>
+    ///  Takes what the printers and serial ports of the machines put away since the last call could not send to a
+    ///  file: bytes held for none, and files that could not be written.
+    /// </summary>
+    /// <returns>The notes, each to tell the person once.</returns>
+    internal List<string> TakeOutputNotes()
+    {
+        List<string> notes = [.. _outputNotes];
+        _outputNotes.Clear();
+        return notes;
+    }
 
     /// <summary>
     ///  Starts the machine, if it is off.
@@ -249,6 +262,7 @@ internal sealed class MachineSession : DisposableBase
         }
 
         Host = after;
+        _outputNotes.AddRange(before.CloseOutput());
         before.Dispose();
         Keep();
         OnChanged();

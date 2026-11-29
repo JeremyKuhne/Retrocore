@@ -29,8 +29,8 @@ display, drives, the extension's and Desktop's machine entries, and MBASIC as a 
 - **CP/M disks as a file system.** List, extract and add files on Kaypro disks (`--cpm`, like `--dos`), and the
   Drives view's file listing.
 - **MBASIC's double precision.** FIN's scaling of a double by powers of ten, to the bit, and FOUT for LIST.
-- **The rest of the hardware.** The keyboard's bell as sound; the serial port and printer as devices that save what
-  they get; SIO and PIO interrupts, if any software uses them; the 81-232 ROM and the Kaypro 4's double-sided
+- **The rest of the hardware.** The keyboard's bell as sound; the serial port receiving from a host file or pipe;
+  SIO and PIO interrupts, if any software uses them; the 81-232 ROM and the Kaypro 4's double-sided
   drives.
 - **Performance.** The Kaypro runs through the Z80 core's general path; measure it with the Desktop's PGO workloads
   once a Kaypro workload exists.

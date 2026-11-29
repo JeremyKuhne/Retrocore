@@ -360,7 +360,12 @@ internal sealed partial class Trs80Model2DebugTarget : IDebugTarget
                 "Memory",
                 $"{configuration.RamKilobytes} KB",
                 "The launch's ramKilobytes option: 32 to 512 KB in 32K banks, selected at $8000 through port $FF."),
-            new("chips", "Peripherals", "Z80 CTC, PIO, SIO and DMA", "The SIO's serial ports have nothing connected."),
+            new(
+                "chips",
+                "Peripherals",
+                "Z80 CTC, PIO, SIO and DMA",
+                "The SIO's serial ports and the printer on the PIO's port B send to a file named with Record, and hold what they get until there is one.",
+                [_machine.Bus.Printer.Id, _machine.Bus.SerialA.Id, _machine.Bus.SerialB.Id]),
             new(
                 "disk",
                 "Disk controller",

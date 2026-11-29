@@ -77,6 +77,13 @@ internal static class OffMachine
             }
 
             IDevice device = target.Devices.FirstOrDefault(device => device.Id == id) ?? throw new ArgumentException($"There is no device '{id}'.");
+
+            // The machine is built for each request, so a file it sent to would be left open.
+            if (device is IOutputDevice)
+            {
+                throw new ArgumentException($"{device.Info.Name} sends to a file only while the machine runs.");
+            }
+
             JsonObject? answer = MediaActions.Device(device, action, arguments, (what, with) => target.DeviceAction(device, what, with));
             if (answer is null) { target.DeviceAction(device, action, arguments); }
 

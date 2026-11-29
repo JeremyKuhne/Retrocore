@@ -21,17 +21,20 @@ public sealed class Z80Sio : IZ80DaisyDevice
     private readonly byte[,] _registers = new byte[2, 8];
     private readonly byte[] _received = new byte[2];
     private readonly bool[] _receiveFull = new bool[2];
+    private readonly Action<int, byte> _transmit;
 
     /// <summary>
-    ///  Gets the bytes each channel transmitted.
+    ///  Creates the SIO.
     /// </summary>
-    public List<byte>[] Transmitted { get; } = [[], []];
-
-    /// <summary>
-    ///  Gets or sets what takes each character a channel transmits, in place of <see cref="Transmitted"/>: the
-    ///  channel, 0 for A or 1 for B, and the character.
-    /// </summary>
-    public Action<int, byte>? Transmit { get; set; }
+    /// <param name="transmit">
+    ///  What takes each character a channel transmits: the channel, 0 for A or 1 for B, and the character, such as a
+    ///  serial port's <see cref="Devices.OutputDevice"/>, or the keyboard on the Kaypro's channel B.
+    /// </param>
+    public Z80Sio(Action<int, byte> transmit)
+    {
+        ArgumentNullException.ThrowIfNull(transmit);
+        _transmit = transmit;
+    }
 
     /// <summary>
     ///  Gets whether a channel's received character is still waiting to be read.
@@ -86,8 +89,7 @@ public sealed class Z80Sio : IZ80DaisyDevice
         int channel = (register >> 1) & 1;
         if ((register & 1) == 0)
         {
-            if (Transmit is { } transmit) { transmit(channel, value); }
-            else { Transmitted[channel].Add(value); }
+            _transmit(channel, value);
             return;
         }
 

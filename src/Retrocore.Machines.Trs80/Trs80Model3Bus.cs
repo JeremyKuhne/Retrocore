@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Trs80;
 
@@ -116,9 +117,11 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
     public WesternDigitalFloppyDiskController Disks { get; }
 
     /// <summary>
-    ///  Gets the bytes sent to the printer.
+    ///  Gets the printer, which takes a write to <c>$37E8</c> or ports <c>$F8</c>-<c>$FB</c>.
     /// </summary>
-    public List<byte> PrinterOutput { get; } = [];
+    public OutputDevice Printer { get; } = OutputDevice.Printer(
+        "Centronics parallel printer",
+        "The printer port: $37E8 and ports $F8-$FB");
 
     /// <summary>
     ///  Gets whether the Model 4 runs at 4 MHz (port <c>$EC</c> bit 6).
@@ -187,7 +190,7 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
         }
 
         if (Area(address) == Trs80Model3MemoryArea.Video) { Video.Write(VideoOffset(address), value); }
-        else if (Area(address) == Trs80Model3MemoryArea.Printer) { PrinterOutput.Add(value); }
+        else if (Area(address) == Trs80Model3MemoryArea.Printer) { Printer.Send(value); }
     }
 
     /// <summary>
@@ -295,7 +298,7 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
                 DriveSelect(value);
                 break;
             case >= 0xF8 and <= 0xFB:
-                PrinterOutput.Add(value);
+                Printer.Send(value);
                 break;
             case >= 0xFC:
                 if (_model4P) { Speaker = (value & 1) != 0; }

@@ -553,7 +553,12 @@ public class Trs80Model2Tests
         Trs80DiskImage.Read(image, ".dmk").Disk.Track(0, 0).Single().CrcError.Should().BeTrue("a data byte no longer matches the CRC");
     }
 
-    private static Trs80Model2Machine Create(Trs80Model2Configuration configuration)
+    /// <summary>
+    ///  Creates a Model II with a test boot ROM and a blank character generator.
+    /// </summary>
+    /// <param name="configuration">The machine's configuration.</param>
+    /// <returns>The machine, not yet reset.</returns>
+    internal static Trs80Model2Machine Create(Trs80Model2Configuration configuration)
     {
         AssemblyResult result = new NativeAssembler().Assemble(
             new AssemblySource(TestRom, "boot.asm"),

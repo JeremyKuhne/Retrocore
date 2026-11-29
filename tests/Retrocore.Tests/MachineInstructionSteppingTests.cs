@@ -307,7 +307,8 @@ public class MachineInstructionSteppingTests
         machine.StepInstruction().Cycles.Should().Be(11);
         machine.Processor.Registers.PC.Should().Be(0x66);
 
-        ulong deviceCycles = machine.Bus.Video.Frames * (ulong)machine.Bus.Video.CyclesPerFrame
+        // The video counts 2 MHz device ticks; its CyclesPerFrame is in CPU cycles, doubled at 4 MHz.
+        ulong deviceCycles = machine.Bus.Video.Frames * (ulong)Trs80Model3Timing.CyclesPerFrame
             + (ulong)machine.Bus.Video.CycleInFrame;
 
         deviceCycles.Should().Be(machine.Processor.CycleCount / 2);

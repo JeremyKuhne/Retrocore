@@ -87,7 +87,7 @@ public sealed class Trs80Model3Video : IVideoSource, ICharacterSet
     public int StartAddress { get; private set; }
 
     /// <summary>
-    ///  Gets the T-state within the frame.
+    ///  Gets the device tick within the frame, at 2.02752 MHz; at 4 MHz the CPU runs two T-states per tick.
     /// </summary>
     public int CycleInFrame { get; private set; }
 

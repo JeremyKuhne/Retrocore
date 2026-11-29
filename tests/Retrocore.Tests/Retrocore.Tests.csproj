@@ -97,4 +97,18 @@
     <None Include="..\..\sample\iie\link.cfg" Link="Inputs\IIe\link.cfg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- MSTest's command-line MethodLevel queue follows discovery order. Emit ZEXALL's type first so its
+       longest rows overlap the rest of the suite instead of keeping a worker busy at the end. -->
+  <Target Name="CompileZ80ExerciserTestsFirst" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_ExerciserCompile Include="@(Compile->WithMetadataValue('Identity', 'Z80ExerciserTests.cs'))" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_ExerciserCompile)' != ''">
+      <_RemainingCompile Include="@(Compile)" Exclude="@(_ExerciserCompile)" />
+      <Compile Remove="@(Compile)" />
+      <Compile Include="@(_ExerciserCompile)" />
+      <Compile Include="@(_RemainingCompile)" />
+    </ItemGroup>
+  </Target>
+
 </Project>

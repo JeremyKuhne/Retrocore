@@ -66,6 +66,28 @@ and storing a record every cycle cost the Z80 about 30%. Keep new cores and loop
 | Merge `Execute`'s operation and step dispatch into one jump per machine cycle | Yes | 10–20% | A large mechanical rewrite of `Execute`. |
 | Instruction at once, then replay its bus activity per T-state | **No**: reads land up to 20 T-states early, WAIT cannot stretch an access already made, RESET and NMI cannot land mid-instruction | Over 1 G T-states/s | Breaks the core's exactness promise and the per-cycle tests. Not recommended. |
 
+### Packed cycle phase (2026-11-28, not kept)
+
+The Tier 1 ZEXALL loop combines the machine-cycle kind and T-state offset before each dispatch.
+Storing that key directly in one byte removes the shift and OR from the hot path. The first prototype
+treated only zero as an idle cycle and could miss the next opcode fetch when an I/O callback reset the
+CPU during an access. The corrected version checks the cycle-kind bits, as the original core did.
+
+Release .NET 11.0.0 on a Core Ultra 7 270K Plus, pinned to two P-cores (`0xC00`):
+
+| Workload | Control | Packed phase |
+| --- | ---: | ---: |
+| `Z80Benchmarks.StepCycles`, median of three short jobs | 1.789 ns/T-state | 1.640 ns/T-state |
+| ZEXALL row 5, median of seven interleaved pairs | 38.61 s (38.27-39.51) | 36.53 s (36.11-51.67) |
+
+The candidate was faster in four of seven ZEXALL pairs but took over 51 seconds in the other three.
+One matched 1 ms ETW capture per arm recorded 52,468 vs. 51,481 scoped CPU samples, not enough to
+establish a steady-state win on the exerciser. Moving instruction-boundary handling into the phase
+switch or executing the first fetch T-state at that boundary did not improve on packing alone.
+All timed runs produced the same CRC result and 20,006,916,096 rounded T-states. The corrected prototype
+passed the full Z80 exactness gate, including opt-in ZEXDOC. The unstable exerciser latency did not
+justify a full-suite comparison or a change to the core.
+
 ## 8080/8085 machine-cycle dispatch (2026-11-27)
 
 **Kept:** Dispatch on the machine-cycle kind and T-state together, as the Z80 does. This removes the separate

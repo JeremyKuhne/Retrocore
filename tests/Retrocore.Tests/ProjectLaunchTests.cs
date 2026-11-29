@@ -366,16 +366,18 @@ public sealed class ProjectLaunchTests
     ///  A <c>level2</c> target's launch puts its SYSTEM tape in the cassette recorder and boots the machine with no
     ///  disk: it answers the ROM's start-up questions, types SYSTEM, the tape's name and then <c>/</c>, and stops at the
     ///  entry, on the Model I with Level II 1.3 and 1.2, whose MEMORY SIZE? differ, and on the Model III, which asks
-    ///  Cass? first. The program, 4K, plays for over a minute of the machine's time. It then shows its line, and a
-    ///  breakpoint in its source stops.
+    ///  Cass? first. The program, 4K, plays for over a minute of the machine's time, which a tapeSpeed of skip passes
+    ///  over once the ROM has matched the tape's name. It then shows its line, and a breakpoint in its source stops.
     /// </summary>
     /// <param name="machine">The catalog machine.</param>
     /// <param name="options">The target's options, as JSON.</param>
+    /// <param name="tapeSpeed">The launch's tapeSpeed, skip or fast, which loads the whole tape.</param>
     [TestMethod]
-    [DataRow("trs80-model1-level2", "{}")]
-    [DataRow("trs80-model1-level2", "{ \"revision\": \"1.2\" }")]
-    [DataRow("trs80-model3", "{}")]
-    public void Level2LaunchBootsItsTape(string machine, string options)
+    [DataRow("trs80-model1-level2", "{}", "skip")]
+    [DataRow("trs80-model1-level2", "{ \"revision\": \"1.2\" }", "skip")]
+    [DataRow("trs80-model3", "{}", "skip")]
+    [DataRow("trs80-model1-level2", "{}", "fast")]
+    public void Level2LaunchBootsItsTape(string machine, string options, string tapeSpeed)
     {
         Write("retrocore.json", $$"""
             { "sdk": "1", "name": "hello", "cpu": "z80", "sources": ["src/*.s"], "entry": "START",
@@ -414,11 +416,12 @@ public sealed class ProjectLaunchTests
 
         int start = machine == "trs80-model3" ? 0x4400 : 0x4300;
         JsonObject launch = Launch("tape");
-        launch["tapeSpeed"] = "skip";
+        launch["tapeSpeed"] = tapeSpeed;
         JsonObject started = client.Request("launch", launch);
         started["project"]?["entry"]?.GetValue<int>().Should().Be(start + 18);
         started["mediaSpeedResult"]?.String("kind").Should().Be("tape");
-        started["mediaSpeedResult"]?.String("effective").Should().Be("fast");
+        started["mediaSpeedResult"]?.String("effective").Should().Be(tapeSpeed);
+        started["mediaSpeedResult"]?["reason"].Should().BeNull();
         string entry = "$" + (start + 18).ToString("X4", System.Globalization.CultureInfo.InvariantCulture);
         client.Request("evaluate", new JsonObject
         {

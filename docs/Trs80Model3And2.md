@@ -27,6 +27,10 @@ is remembered to give them rather than as its ROM sends them ([the Model II](#th
 The Model 4's memory maps (port `$84` bits 0-1) are 0, the Model III's; 1, which writes RAM under the ROM; 2, RAM to
 `$F3FF` with the keyboard at `$F400` and video at `$F800`; and 3, all RAM.
 
+Video stays at 60 frames a second at either CPU speed: 33,792 CPU T-states per frame at 2.02752 MHz, or 67,584 at
+4.05504 MHz. `IVideoSource.CyclesPerFrame` follows the selected CPU speed; the beam's `CycleInFrame` still counts
+device ticks at 2.02752 MHz. A Model III ignores the fast bit.
+
 The ports are:
 
 | Port | Read | Write |

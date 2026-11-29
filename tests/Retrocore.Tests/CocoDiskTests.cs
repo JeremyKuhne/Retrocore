@@ -14,6 +14,153 @@ namespace Retrocore.Tests;
 [TestClass]
 public class CocoDiskTests
 {
+    private const int ControllerClock = (int)(2 * CocoTiming.ClockHertz);
+    private const int CyclesPerMillisecond = ControllerClock / 1000;
+
+    /// <summary>
+    ///  The 1 MHz WD1793's Type I rates do not change when the control latch selects FM instead of MFM.
+    /// </summary>
+    /// <param name="doubleDensity">The density.</param>
+    /// <param name="rate">The command's rate bits.</param>
+    /// <param name="milliseconds">The step interval.</param>
+    [TestMethod]
+    [DataRow(false, 0, 6)]
+    [DataRow(false, 1, 12)]
+    [DataRow(false, 2, 20)]
+    [DataRow(false, 3, 30)]
+    [DataRow(true, 0, 6)]
+    [DataRow(true, 1, 12)]
+    [DataRow(true, 2, 20)]
+    [DataRow(true, 3, 30)]
+    public void TypeOneUsesWd1793Rates(bool doubleDensity, int rate, int milliseconds)
+    {
+        CocoDiskController controller = new(new byte[CocoRoms.BasicSize]);
+        controller.Write(0xFF40, 0x29);
+        if (!doubleDensity)
+        {
+            controller.Reset();
+            controller.Chip.DoubleDensity.Should().BeFalse("reset selects FM, not an FD1771");
+            controller.Write(0xFF40, 0x09);
+        }
+
+        controller.Write(0xFF48, (byte)(0x50 | rate));
+        controller.Tick(milliseconds * CyclesPerMillisecond - 1);
+        controller.Chip.IsBusy.Should().BeTrue();
+        controller.Chip.InterruptRequest.Should().BeFalse();
+        controller.Tick(1);
+        controller.Chip.IsBusy.Should().BeFalse();
+        controller.Chip.InterruptRequest.Should().BeTrue();
+        controller.Chip.Cylinder(0).Should().Be(1);
+        controller.Chip.Track.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A missing ID ends the WD1793's read sector or read address at the fifth index edge, in either density.
+    /// </summary>
+    /// <param name="doubleDensity">The selected density, opposite the disk's.</param>
+    /// <param name="command">Read sector or read address.</param>
+    [TestMethod]
+    [DataRow(false, 0x80)]
+    [DataRow(false, 0xC0)]
+    [DataRow(true, 0x80)]
+    [DataRow(true, 0xC0)]
+    public void MissingIdWaitsForFiveIndexPulses(bool doubleDensity, int command)
+    {
+        CocoDiskController controller = new(new byte[CocoRoms.BasicSize]);
+        FloppyDisk disk = new();
+        disk.Add(0, 0, new(0, 0, 1, new byte[128], !doubleDensity));
+        controller.Chip.Insert(0, disk);
+        controller.Write(0xFF40, doubleDensity ? (byte)0xA9 : (byte)0x89);
+        controller.Write(0xFF4A, 1);
+
+        // Begin outside the initial index pulse, so all five counted edges are unambiguous.
+        int indexWidth = 4 * CyclesPerMillisecond;
+        int revolution = 200 * CyclesPerMillisecond;
+        controller.Tick(indexWidth);
+        controller.Write(0xFF48, (byte)command);
+        controller.Tick(revolution - indexWidth);
+        for (int pulse = 1; pulse <= 4; pulse++)
+        {
+            controller.Chip.IsBusy.Should().BeTrue($"index pulse {pulse} is not the fifth");
+            controller.Chip.InterruptRequest.Should().BeFalse();
+            controller.Chip.DataRequest.Should().BeFalse("the other density's ID is not readable");
+            if (pulse < 4) { controller.Tick(revolution); }
+        }
+
+        controller.Tick(revolution - 1);
+        controller.Chip.IsBusy.Should().BeTrue("the fifth index edge has not arrived");
+        controller.Tick(1);
+        controller.Chip.IsBusy.Should().BeFalse();
+        controller.Chip.InterruptRequest.Should().BeTrue();
+        controller.Chip.Peek(0).Should().Be(0x10, "record not found, not lost data or not ready");
+        controller.Halt.Should().BeFalse("INTRQ clears halt enable even in FM");
+        controller.NonMaskableInterrupt.Should().Be(doubleDensity, "bit 5 gates NMI");
+        controller.Read(0xFF48, 0).Should().Be(0x10);
+        controller.Chip.InterruptRequest.Should().BeFalse();
+        controller.NonMaskableInterrupt.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  FM and MFM keep their byte rates, but both use the WD1793's deleted-record status and write mark.
+    /// </summary>
+    /// <param name="doubleDensity">The density.</param>
+    /// <param name="mark">The initial record mark.</param>
+    [TestMethod]
+    [DataRow(false, 0xFB)]
+    [DataRow(false, 0xF8)]
+    [DataRow(true, 0xFB)]
+    [DataRow(true, 0xF8)]
+    public void TransfersUseWd1793RecordMarks(bool doubleDensity, int mark)
+    {
+        CocoDiskController controller = new(new byte[CocoRoms.BasicSize]);
+        byte[] data = [.. Enumerable.Range(0, 128).Select(index => (byte)index)];
+        FloppyDisk disk = new();
+        FloppySector sector = new(0, 0, 1, data, doubleDensity, (byte)mark);
+        disk.Add(0, 0, sector);
+        controller.Chip.Insert(0, disk);
+        byte control = doubleDensity ? (byte)0xA9 : (byte)0x89;
+        controller.Write(0xFF40, control);
+        controller.Write(0xFF4A, 1);
+        controller.Write(0xFF48, 0x80);
+        controller.Halt.Should().BeTrue();
+        List<byte> read = [];
+        int previous = -1;
+        int byteCycles = ControllerClock / (doubleDensity ? 31250 : 15625);
+        for (int cycle = 0; cycle < ControllerClock && controller.Chip.IsBusy; cycle++)
+        {
+            controller.Tick(1);
+            if (!controller.Chip.DataRequest) { continue; }
+            controller.Halt.Should().BeFalse("DRQ releases HALT");
+            if (previous >= 0) { (cycle - previous).Should().Be(byteCycles); }
+            previous = cycle;
+            read.Add(controller.Read(0xFF4B, 0));
+        }
+
+        controller.Chip.IsBusy.Should().BeFalse();
+        read.Should().Equal(data);
+        controller.Chip.Peek(0).Should().Be(mark == 0xFB ? (byte)0 : (byte)0x20);
+        controller.NonMaskableInterrupt.Should().Be(doubleDensity);
+        controller.Halt.Should().BeFalse();
+        controller.Read(0xFF48, 0);
+
+        controller.Write(0xFF40, control);
+        controller.Write(0xFF48, 0xA1);
+        int written = 0;
+        for (int cycle = 0; cycle < ControllerClock && controller.Chip.IsBusy; cycle++)
+        {
+            controller.Tick(1);
+            if (!controller.Chip.DataRequest) { continue; }
+            controller.Write(0xFF4B, 0x55);
+            written++;
+        }
+
+        controller.Chip.IsBusy.Should().BeFalse();
+        written.Should().Be(data.Length);
+        controller.Chip.Peek(0).Should().Be(0);
+        sector.DataAddressMark.Should().Be(0xF8, "WD1793 a0 selects $F8, not FD1771's $FA");
+        sector.Data.ToArray().Should().OnlyContain(value => value == 0x55);
+    }
+
     /// <summary>
     ///  Disk BASIC formats a blank disk, saves a program, lists the directory and loads the program back.
     /// </summary>

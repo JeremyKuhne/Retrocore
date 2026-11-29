@@ -8,8 +8,8 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Coco;
 
 /// <summary>
-///  The Color Computer's disk controller cartridge (26-3022 and the FD-502's): a WD1793, the drive control
-///  register, and Disk Extended Color BASIC's ROM in the cartridge slot.
+///  The Color Computer's disk controller cartridge: the 26-3022's WD1793 command model, the drive control
+///  register, and Disk Extended Color BASIC's ROM in the cartridge slot. Later cartridges use a WD1773.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -47,7 +47,7 @@ public sealed class CocoDiskController
         Rom = new(diskBasic, autostart: false);
 
         // The WD1793 is clocked at 1 MHz; the time units are twice the CPU's slow clock, about 1.79 MHz.
-        Chip = new((int)(2 * CocoTiming.ClockHertz));
+        Chip = new((int)(2 * CocoTiming.ClockHertz), wd179x: true);
         FloppyDrive[] drives = new FloppyDrive[WesternDigitalFloppyDiskController.DriveCount];
         for (int drive = 0; drive < drives.Length; drive++) { drives[drive] = new(Chip, drive, Info(drive)); }
         Drives = drives;

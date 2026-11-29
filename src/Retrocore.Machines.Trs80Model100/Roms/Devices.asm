@@ -1246,8 +1246,7 @@ L_199A:
     INX H
     RET
 
-;; Reads the clock chip into the clock's buffer at $F923 (L_7329), with the 4 ms tick masked
-;; (L_765C).
+;; Reads the clock chip into the clock's buffer at $F923 (L_7329), with the 4 ms tick masked (L_765C).
 ;;
 ;; Keeps: HL
 GETCLK:

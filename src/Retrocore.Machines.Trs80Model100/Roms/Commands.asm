@@ -854,7 +854,8 @@ GETXY_1:
 ;;
 ;; In:    HL = the text at the @
 ;; Out:   HL = the text after the comma
-;; Errors: Illegal function call for a column or row off the screen; the row is counted in 8 bits
+;; Errors: Illegal function call for a column or row off the screen; the row is
+;;   counted in 8 bits, so one of 256 or more wraps
 PRTAT:
     CALL GETINT                         ; the position
     RST 1
@@ -1011,7 +1012,7 @@ ST_CALL:
     JZ ST_CALL_2
     RST 1
     .byte ','                           ; SYNCHR
-    CPI ','                             ; no A
+    CPI ','                             ; no A follows
     JZ ST_CALL_1
     CALL GETBYT                         ; A
     JZ ST_CALL_2
@@ -1053,7 +1054,7 @@ ST_SCREEN:
 
 ;; Sets the screen: 0, the LCD, 40 by 8 with the cursor where it was (D_F640). Any other is set back to 0 and
 ;; goes to RST 7's hook $3E, for an external screen; by default the hook is FCERR. A hook that returns has it
-;; set to 40 by 8 with CLMLST 0.
+;; set to 40 by 8, with CLMLST the A it leaves, 0 on entry.
 ;;
 ;; In:    A = the screen
 ;; Keeps: HL
@@ -1078,7 +1079,8 @@ SETSCR_1:
     POP H
     RET
 
-;; LCOPY: prints the screen's 8 lines of 40 characters on the printer; the PRINT key comes here too (Devices.asm).
+;; LCOPY: prints the screen's 8 lines of 40 characters on the printer; a special key's code
+;; from KYREAD comes here too (Devices.asm).
 ;;
 ;; Keeps: HL
 PRTLCD:

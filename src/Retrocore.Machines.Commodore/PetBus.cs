@@ -199,11 +199,11 @@ public sealed class PetBus : IProcessorBus
                 : address < 0x8000 ? address < _ram.Length ? _ram[address] : (byte)0 : _rom[address - PetRoms.Base];
         }
 
-        UpdateInputs();
+        var inputs = InputLevels();
         byte data = 0xFF;
-        if ((address & 0x10) != 0) { data &= Pia1.Peek(address & 3); }
-        if ((address & 0x20) != 0) { data &= Pia2.Peek(address & 3); }
-        if ((address & 0x40) != 0) { data &= Via.Peek((byte)(address & 0xF)); }
+        if ((address & 0x10) != 0) { data &= Pia1.Peek(address & 3, inputs.Pia1A, inputs.Pia1B); }
+        if ((address & 0x20) != 0) { data &= Pia2.Peek(address & 3, inputs.Pia2A, Pia2.PortBInput); }
+        if ((address & 0x40) != 0) { data &= Via.Peek((byte)(address & 0xF), Via.PortAInput, inputs.ViaB); }
         return data;
     }
 
@@ -355,22 +355,27 @@ public sealed class PetBus : IProcessorBus
     // The levels the chips read from outside.
     private void UpdateInputs()
     {
-        // PA4 and PA5 sense the cassettes' keys, low while one is down; PA6 is EOI; PA7: no diagnostic jumper.
-        int eoi = Ieee.High(Ieee488Lines.Eoi) ? 0x40 : 0;
-        Pia1.PortAInput = (byte)(0x80 | eoi | (Cassette1.KeyDown ? 0 : 0x10) | (Cassette2.KeyDown ? 0 : 0x20));
-        Pia1.PortBInput = Keyboard.Read(Pia1.PortAOutput & 0x0F);
-
-        Pia2.PortAInput = Ieee.Data;
+        var inputs = InputLevels();
+        Pia1.PortAInput = inputs.Pia1A;
+        Pia1.PortBInput = inputs.Pia1B;
+        Pia2.PortAInput = inputs.Pia2A;
         bool atn = Ieee.High(Ieee488Lines.Atn);
         if (Pia2.CA1 != atn) { Pia2.CA1 = atn; }
         bool srq = Ieee.High(Ieee488Lines.Srq);
         if (Pia2.CB1 != srq) { Pia2.CB1 = srq; }
+        Via.PortBInput = inputs.ViaB;
+    }
 
+    private (byte Pia1A, byte Pia1B, byte Pia2A, byte ViaB) InputLevels()
+    {
+        // PA4 and PA5 sense the cassettes' keys, low while one is down; PA6 is EOI; PA7: no diagnostic jumper.
+        int eoi = Ieee.High(Ieee488Lines.Eoi) ? 0x40 : 0;
+        byte pia1A = (byte)(0x80 | eoi | (Cassette1.KeyDown ? 0 : 0x10) | (Cassette2.KeyDown ? 0 : 0x20));
         // PB0 NDAC, PB6 NRFD, PB7 DAV; PB1-PB4 are outputs, which read as MAME's zeros when made inputs.
         int ndac = Ieee.High(Ieee488Lines.Ndac) ? 0x01 : 0;
         int nrfd = Ieee.High(Ieee488Lines.Nrfd) ? 0x40 : 0;
         int dav = Ieee.High(Ieee488Lines.Dav) ? 0x80 : 0;
-        Via.PortBInput = (byte)(ndac | nrfd | dav | (VideoOn ? 0x20 : 0));
+        return (pia1A, Keyboard.Read(Pia1.PortAOutput & 0x0F), Ieee.Data, (byte)(ndac | nrfd | dav | (VideoOn ? 0x20 : 0)));
     }
 
     private void UpdateOutputs()

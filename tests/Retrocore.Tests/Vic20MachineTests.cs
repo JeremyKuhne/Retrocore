@@ -4,7 +4,9 @@
 
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
+using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Machines.Commodore.Vic20;
+using Retrocore.Media.Commodore;
 
 namespace Retrocore.Tests;
 
@@ -241,5 +243,99 @@ public class Vic20MachineTests
         machine.Run(TimeSpan.FromSeconds(0.2));
         machine.Vic.FlushAudio();
         sink.Peak.Should().BeGreaterThan(0.1f);
+    }
+
+    /// <summary>
+    ///  Full debugger sweeps preserve pending and unsampled inputs, counters, handshakes and serial drivers.
+    /// </summary>
+    /// <param name="standard">The VIC revision.</param>
+    /// <param name="expansion">The RAM mapping.</param>
+    /// <param name="tick">Whether execution next samples inputs by ticking rather than reading.</param>
+    [TestMethod]
+    [DataRow(VicVideoStandard.Ntsc, Vic20Expansion.None, false)]
+    [DataRow(VicVideoStandard.Pal, Vic20Expansion.All, true)]
+    public void PeekSweepPreservesViaState(VicVideoStandard standard, Vic20Expansion expansion, bool tick)
+    {
+        Vic20Machine machine = new(new Vic20Roms(new byte[0x2000], new byte[0x2000], new byte[0x1000]), standard, expansion);
+        Vic20Bus bus = machine.Bus;
+        bus.Write(0x9113, 0);
+        bus.Write(0x9122, 0x7F);
+        bus.Write(0x9120, 0xFE);
+        bus.Write(0x912C, 0x80);
+        bus.Write(0x9120, 0xFE);
+        bus.Write(0x912E, 0xD2);
+        bus.Write(0x9124, 0x34);
+        bus.Write(0x9125, 0x12);
+        bus.Write(0x9128, 0x78);
+        bus.Write(0x9129, 0x56);
+        bus.Via2.CA1 = false;
+        bus.Via1.CA1 = false;
+        bus.Via1.Write(14, 0x82);
+        bus.Via2.CB2Output.Should().BeFalse();
+        SerialPort peripheral = bus.Serial.Attach();
+        peripheral.Pull(SerialLines.Srq | SerialLines.Clock | SerialLines.Data, low: true);
+        bus.Joystick = CommodoreJoystick.Up | CommodoreJoystick.Fire | CommodoreJoystick.Right;
+        bus.Keyboard.Set(CommodoreKey.Digit1, pressed: true);
+        bus.Cassette.Insert(new CommodoreTape(), "test", "TAP");
+        bus.Cassette.Play();
+        byte[] via1 = [.. Enumerable.Range(0, 16).Select(r => bus.Via1.Peek((byte)r))];
+        byte[] via2 = [.. Enumerable.Range(0, 16).Select(r => bus.Via2.Peek((byte)r))];
+        var inputs = (bus.Via1.PortAInput, bus.Via2.PortAInput, bus.Via2.PortBInput, bus.Via2.CB1);
+        SerialLines driven = bus.SerialPort.Low;
+        ulong cycles = machine.Processor.CycleCount;
+        bus.Peek(0x9111).Should().Be(0x98, "serial, cassette sense, up and fire are low");
+        bus.Peek(0x9121).Should().Be(0xFE, "column zero's first key is down");
+        bus.Peek(0x9120).Should().Be(0x7E, "PB7 reads joystick right while the other bits are outputs");
+        bus.Peek(0x9131).Should().Be(0x98, "both selected VIA bytes are ANDed");
+        for (int address = 0; address <= ushort.MaxValue; address++) { _ = bus.Peek((ushort)address); }
+        bus.Via2.Peek(13).Should().Be(via2[13]);
+        bus.Via2.CB2Output.Should().BeFalse();
+        Enumerable.Range(0, 16).Select(r => bus.Via1.Peek((byte)r)).Should().Equal(via1);
+        Enumerable.Range(0, 16).Select(r => bus.Via2.Peek((byte)r)).Should().Equal(via2);
+        (bus.Via1.PortAInput, bus.Via2.PortAInput, bus.Via2.PortBInput, bus.Via2.CB1).Should().Be(inputs);
+        bus.SerialPort.Low.Should().Be(driven);
+        bus.Via2.CB2Output.Should().BeFalse();
+        machine.Processor.CycleCount.Should().Be(cycles);
+        bus.Cassette.Position.Should().Be(0);
+        if (tick) { machine.StepCycle(); }
+        else { bus.Read(0x912D); }
+        (bus.Via2.Peek(13) & 0x10).Should().Be(0x10);
+        bus.Via2.CB2Output.Should().BeTrue();
+        bus.Read(0x9120).Should().Be(0x7E);
+        (bus.Via2.Peek(13) & 0x10).Should().Be(0, "real port reads still acknowledge");
+    }
+
+    /// <summary>
+    ///  Inspecting SRQ transitions cannot clock the external shift register; real reads still do.
+    /// </summary>
+    /// <param name="mode">External shift input or output.</param>
+    [TestMethod]
+    [DataRow(3)]
+    [DataRow(7)]
+    public void PeekDoesNotClockSerialShift(int mode)
+    {
+        Vic20Machine machine = new(new Vic20Roms(new byte[0x2000], new byte[0x2000], new byte[0x1000]));
+        Vic20Bus bus = machine.Bus;
+        bus.Write(0x912B, (byte)(mode << 2));
+        bus.Write(0x912A, 0xA5);
+        SerialPort peripheral = bus.Serial.Attach();
+        for (int edge = 0; edge < 16; edge++)
+        {
+            byte shift = bus.Via2.Peek(10);
+            byte flags = bus.Via2.Peek(13);
+            bool cb1 = bus.Via2.CB1;
+            peripheral.Pull(SerialLines.Srq, low: (edge & 1) == 0);
+            bus.Peek(0x912A).Should().Be(shift);
+            bus.Via2.Peek(13).Should().Be(flags);
+            bus.Via2.CB1.Should().Be(cb1);
+            bus.Read(0x912D);
+            if (edge == (mode == 7 ? 0 : 1))
+            {
+                bus.Via2.Peek(10).Should().Be(0x4B, "the first real clock shifts one bit");
+            }
+        }
+
+        (bus.Via2.Peek(13) & 4).Should().Be(4, "eight real external clocks complete the shift");
+        bus.Via2.Peek(10).Should().Be(mode == 7 ? (byte)0xA5 : (byte)0xFF);
     }
 }

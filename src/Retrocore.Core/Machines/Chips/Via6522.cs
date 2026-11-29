@@ -287,6 +287,21 @@ public sealed class Via6522
     };
 
     /// <summary>
+    ///  Inspects a register with current external pin levels without sampling edges or changing stored inputs.
+    ///  Enabled input latches and timer-controlled PB7 still take precedence.
+    /// </summary>
+    /// <param name="register">The register number; low four bits are decoded.</param>
+    /// <param name="portAInput">The external PA levels.</param>
+    /// <param name="portBInput">The external PB levels.</param>
+    /// <returns>The current register data.</returns>
+    public byte Peek(byte register, byte portAInput, byte portBInput) => (register & 15) switch
+    {
+        0 => MixPortB((_acr & 2) != 0 ? _latchedB : portBInput),
+        1 or 15 => (byte)((_ora & _ddra) | (((_acr & 1) != 0 ? _latchedA : portAInput) & ~_ddra)),
+        _ => Peek(register)
+    };
+
+    /// <summary>
     ///  Writes a register without advancing the cycle clock.
     /// </summary>
     /// <param name="register">The register number; low four bits are decoded.</param>

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Commodore;
+using Retrocore.Media.Commodore;
 
 namespace Retrocore.Tests;
 
@@ -221,5 +222,112 @@ public class PetMachineTests
         }
 
         crossings.Should().BeInRange(115, 130);
+    }
+
+    /// <summary>
+    ///  Inspecting every address sees live inputs but neither consumes edges nor acknowledges pending flags.
+    /// </summary>
+    /// <param name="model">The board and keyboard variant.</param>
+    [TestMethod]
+    [DataRow(PetModel.Pet2001)]
+    [DataRow(PetModel.Pet2001Basic2)]
+    [DataRow(PetModel.Pet4032)]
+    [DataRow(PetModel.Pet4032Business)]
+    public void PeekSweepPreservesEdgesHandshakesAndTimers(PetModel model)
+    {
+        PetMachine machine = new(new PetRoms(new byte[0x7000], new byte[0x800]), model);
+        PetBus bus = machine.Bus;
+        bus.Write(0xE810, 0x0F);
+        bus.Write(0xE811, 0x05);
+        bus.Write(0xE810, 0);
+        bus.Write(0xE813, 0x05);
+        bus.Write(0xE821, 0x25);
+        bus.Write(0xE823, 0x25);
+        bus.Pia2.Read(0);
+        bus.Pia2.Write(2, 0);
+        bus.Pia2.CA2Output.Should().BeFalse();
+        bus.Pia2.CB2Output.Should().BeFalse();
+        bus.Via.Write(11, 0x20);
+        bus.Via.Write(14, 0xE2);
+        bus.Via.Write(4, 0x34);
+        bus.Via.Write(5, 0x12);
+        bus.Via.Write(8, 0);
+        bus.Via.Write(9, 0);
+        bus.Via.CA1 = false;
+        bus.Pia1.CB1 = true;
+        bus.Pia1.CB1 = false;
+
+        Ieee488Port peripheral = bus.Ieee.Attach();
+        peripheral.Data = 0xA5;
+        peripheral.Low = Ieee488Lines.Atn | Ieee488Lines.Srq | Ieee488Lines.Nrfd | Ieee488Lines.Eoi;
+        if (model == PetModel.Pet4032Business) { bus.Keyboard.Set(PetBusinessKey.Digit2, pressed: true); }
+        else { bus.Keyboard.Set(PetKey.Exclamation, pressed: true); }
+        bus.Cassette1.Insert(new CommodoreTape(), "test", "TAP");
+        bus.Cassette1.Play();
+
+        byte[] pia1 = [.. Enumerable.Range(0, 4).Select(bus.Pia1.Peek)];
+        byte[] pia2 = [.. Enumerable.Range(0, 4).Select(bus.Pia2.Peek)];
+        byte[] via = [.. Enumerable.Range(0, 16).Select(r => bus.Via.Peek((byte)r))];
+        var inputs = (bus.Pia1.PortAInput, bus.Pia1.PortBInput, bus.Pia2.PortAInput, bus.Via.PortBInput);
+        int frame = bus.FrameCycle;
+        bus.Peek(0xE810).Should().Be(0xA0, "cassette sense and EOI are low, and row zero is driven");
+        bus.Peek(0xE812).Should().Be(0xFE, "the selected keyboard's first key is down");
+        bus.Peek(0xE820).Should().Be(0xA5);
+        (bus.Peek(0xE840) & 0x40).Should().Be(0, "live NRFD is low");
+        bus.Peek(0xE870).Should().Be((byte)(0xA0 & 0xA5 & bus.Peek(0xE840)), "all selected chips are ANDed");
+        for (int address = 0; address <= ushort.MaxValue; address++) { _ = bus.Peek((ushort)address); }
+        bus.Pia2.ControlA.Should().Be(pia2[1]);
+        bus.Pia2.ControlB.Should().Be(pia2[3]);
+        bus.Via.Peek(8).Should().Be(via[8]);
+        bus.Via.Peek(9).Should().Be(via[9]);
+        bus.Via.Peek(13).Should().Be(via[13]);
+        Enumerable.Range(0, 4).Select(bus.Pia1.Peek).Should().Equal(pia1);
+        Enumerable.Range(0, 4).Select(bus.Pia2.Peek).Should().Equal(pia2);
+        Enumerable.Range(0, 16).Select(r => bus.Via.Peek((byte)r)).Should().Equal(via);
+        (bus.Pia1.PortAInput, bus.Pia1.PortBInput, bus.Pia2.PortAInput, bus.Via.PortBInput).Should().Be(inputs);
+        bus.Pia2.CA1.Should().BeTrue();
+        bus.Pia2.CB1.Should().BeTrue();
+        bus.Pia2.CA2Output.Should().BeFalse();
+        bus.Pia2.CB2Output.Should().BeFalse();
+        bus.FrameCycle.Should().Be(frame);
+        bus.Cassette1.Position.Should().Be(0);
+
+        bus.Read(0xE823);
+        bus.Pia2.ControlA.Should().Be(0xA5);
+        bus.Pia2.ControlB.Should().Be(0xA5);
+        bus.Pia2.CA2Output.Should().BeTrue();
+        bus.Pia2.CB2Output.Should().BeTrue();
+        bus.Via.Peek(8).Should().Be(0xFF, "the real read samples the pending falling PB6 edge once");
+        bus.Via.Peek(9).Should().Be(0xFF);
+        (bus.Via.Peek(13) & 0x22).Should().Be(0x22);
+        bus.Read(0xE823);
+        bus.Via.Peek(8).Should().Be(0xFF, "a stable level is not another pulse");
+        bus.Read(0xE820).Should().Be(0xA5);
+        (bus.Pia2.ControlA & 0x80).Should().Be(0, "a real data read still acknowledges");
+    }
+
+    /// <summary>
+    ///  A peek does not consume an IEEE edge before the next device tick.
+    /// </summary>
+    /// <param name="rising">Whether ATN's active edge is rising.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void PeekLeavesIeeeEdgesForTheNextTick(bool rising)
+    {
+        PetMachine machine = new(new PetRoms(new byte[0x7000], new byte[0x800]));
+        PetBus bus = machine.Bus;
+        Ieee488Port peripheral = bus.Ieee.Attach();
+        peripheral.Drive(Ieee488Lines.Atn, high: !rising);
+        bus.Read(0xE820);
+        byte control = rising ? (byte)0x27 : (byte)0x25;
+        bus.Write(0xE821, control);
+        bus.Read(0xE820);
+        peripheral.Drive(Ieee488Lines.Atn, high: rising);
+        bus.Peek(0xE821).Should().Be(control);
+        bus.Pia2.CA2Output.Should().BeFalse();
+        machine.StepCycle();
+        bus.Pia2.ControlA.Should().Be((byte)(control | 0x80));
+        bus.Pia2.CA2Output.Should().BeTrue();
     }
 }

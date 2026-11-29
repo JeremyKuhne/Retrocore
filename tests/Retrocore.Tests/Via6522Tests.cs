@@ -13,6 +13,41 @@ namespace Retrocore.Tests;
 public class Via6522Tests
 {
     /// <summary>
+    ///  Live inspection respects DDRs, captured inputs and timer PB7 without counting PB6 transitions.
+    /// </summary>
+    /// <param name="latch">Whether edge-captured inputs are selected.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void PeekWithLivePinsPreservesCapturedInputsAndPulseCount(bool latch)
+    {
+        Via6522 via = new();
+        via.PortAInput = 0x5A;
+        via.PortBInput = 0xE5;
+        via.Write(3, 0xF0);
+        via.Write(2, 0x8F);
+        via.Write(1, 0xC3);
+        via.Write(0, 0x3C);
+        via.Write(11, latch ? (byte)0xA3 : (byte)0xA0);
+        via.CA1 = false;
+        via.CB1 = false;
+        via.Write(4, 1);
+        via.Write(5, 0);
+        via.Write(8, 1);
+        via.Write(9, 0);
+        byte flags = via.Peek(13);
+        via.Peek(1, 0xFF, 0xBF).Should().Be(latch ? (byte)0xCA : (byte)0xCF);
+        via.Peek(15, 0xFF, 0xBF).Should().Be(latch ? (byte)0xCA : (byte)0xCF);
+        via.Peek(0, 0xFF, 0xBF).Should().Be(latch ? (byte)0x6C : (byte)0x3C, "T1 overrides PB7 in both paths");
+        via.PortAInput.Should().Be(0x5A);
+        via.PortBInput.Should().Be(0xE5);
+        via.Peek(8).Should().Be(1);
+        via.Peek(13).Should().Be(flags);
+        via.PortBInput = 0xBF;
+        via.Peek(8).Should().Be(0, "inspection left the falling PB6 edge for real input sampling");
+    }
+
+    /// <summary>
     ///  Verifies timed one-shots expire at N+2 and remain masked until enabled.
     /// </summary>
     /// <param name="timer">The timer number.</param>

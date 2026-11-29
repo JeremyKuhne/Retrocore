@@ -26,6 +26,11 @@ This guide covers what it emulates, its ROMs and their sources, and how to debug
 
 What nothing answers reads as the byte the VIC fetched last, as on the real machine.
 
+Debugger memory inspection reads current keyboard, joystick, cassette sense and serial pin levels without driving
+serial lines or sampling VIA edges. It does not acknowledge flags, release handshakes, clock the shift register
+or advance timers; normal CPU reads and device ticks retain those effects. Enabled VIA input latches still read
+their captured values.
+
 **CPU.** The 6502 runs at the VIC's dot clock divided by four: 1,022,727 Hz on NTSC (the 14.318 MHz crystal divided by
 14) and about 1,108,404 Hz on PAL (4.434 MHz divided by 4). The VIC fetches in the half of each cycle the 6502 does
 not use, so it never stops the processor.

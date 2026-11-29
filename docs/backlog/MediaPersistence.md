@@ -1042,8 +1042,13 @@ After the reviews:
      aside as the launch looks, even when the launch then fails, and the Debug Console says so. Tests:
      `RecoveryJournalTests` (a Model I launched through the debug adapter with its DMK gone, starting with the kept
      disk changed and stale, and failing with a journal that keeps nothing of it).
-   - **Left for the next parts.** The machine's own eject is not yet tested through a running machine, as no test
-     program ejects a 3.5 disk. Then built disks (kept in the history once it is built, with a notice; until
+   - **The machine's own eject, through a running machine (built).** A program on an enhanced IIe, launched through
+     the debug adapter, writes a block of the 3.5 drive's disk and ejects it with SmartPort's CONTROL eject; the
+     journal keeps the ejected disk under its drive while the machine runs, well before the 30-second checkpoint, and
+     the next launch puts it back among the drive's ejected disks, changed, with the drive's image as it was. Tests:
+     `RecoveryJournalTests` (`ADiskTheProgramEjectsIsKeptAsTheMachineRuns`, which fails if the host waits for the
+     checkpoint).
+   - **Left for the next parts.** Built disks (kept in the history once it is built, with a notice; until
      then a built disk still loads locked), slot 7's device (which cannot be mounted again in a running machine, so it
      still loads locked, as the journal cannot keep it), Retrocore Desktop's journal, a library's lock (with
      [machine files](MachineFiles.md#libraries)), and the ATR's lock flag, which the Atari's disks do not read yet.

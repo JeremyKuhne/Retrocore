@@ -127,14 +127,24 @@ public class PetDiskTests
 
         // A command longer than a row wraps, so the echo's last row holds only the command's last 40 or fewer.
         string tail = command[((command.Length - 1) / 40 * 40)..];
+        bool echoed = false;
         MediaRun.Until(target, Ready, (ulong)target.ClockHertz * (ulong)seconds, "PET disk command", disk: MediaSpeed.Normal);
         return machine.ReadTextScreen();
 
+        // A long listing scrolls the echo away, so once the echo has been seen a READY. on the last line with text
+        // ends the command too.
         bool Ready()
         {
             string[] screen = machine.ReadTextScreen();
             int line = Array.FindLastIndex(screen, text => text.TrimEnd().EndsWith(tail, StringComparison.Ordinal));
-            return line >= 0 && screen.Skip(line + 1).Any(text => text.StartsWith("READY.", StringComparison.Ordinal));
+            if (line >= 0 && screen.Skip(line + 1).Any(text => text.StartsWith("READY.", StringComparison.Ordinal)))
+            {
+                return true;
+            }
+
+            echoed |= line >= 0;
+            string last = screen.LastOrDefault(text => text.Trim().Length != 0) ?? "";
+            return echoed && line < 0 && last.StartsWith("READY.", StringComparison.Ordinal);
         }
     }
 

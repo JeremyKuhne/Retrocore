@@ -71,12 +71,15 @@ public class Trs80Model2RomTests
         foreach (char character in text) { machine.Bus.Keyboard.Type((byte)character); }
     }
 
-    // Runs until the screen shows the text, ignoring case.
+    // Runs until the screen shows the text, ignoring case, then half a second more: a DOS can draw its prompt
+    // before it reads the keyboard.
     private static void ShowsWithin(Trs80Model2Machine machine, string text, int seconds)
     {
         Trs80Model2DebugTarget target = new(machine);
         MediaRun.Until(target, () => Screen(machine).Contains(text, StringComparison.OrdinalIgnoreCase),
             (ulong)target.ClockHertz * (ulong)seconds, $"Model II screen containing '{text}'");
+
+        machine.Run(Trs80Model2Timing.ClockHertz / 2);
     }
 
     // Video RAM as text, a line to a row, with control codes and graphics as dots.

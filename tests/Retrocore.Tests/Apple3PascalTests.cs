@@ -158,9 +158,11 @@ public class Apple3PascalTests
         {
             machine.StepInstruction();
             ushort pc = machine.Processor.Registers.ProgramCounter;
-            fetch ??= PascalInterpreter.IsFetch(machine.Bus.Peek, pc) ? pc : null;
-            if (pc == fetch)
+
+            // Pascal 1.2's interpreter has more than one fetch, so the frame is read at whichever one runs.
+            if (PascalInterpreter.IsFetch(machine.Bus.Peek, pc))
             {
+                fetch = pc;
                 top = PascalMachine.Top(memory, new PascalInterpreter("III", pc, 0x1A00, Extended: true));
             }
         }

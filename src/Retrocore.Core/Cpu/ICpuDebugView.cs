@@ -60,8 +60,8 @@ public interface ICpuDebugView
     /// </summary>
     /// <param name="name">The name, in any case.</param>
     /// <param name="value">The value, which must fit the register.</param>
-    /// <returns>Whether the CPU has the register.</returns>
+    /// <returns>False for unknown names, regardless of the value; otherwise true.</returns>
     /// <exception cref="InvalidOperationException">Execution is not at a running instruction boundary.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The value does not fit the register.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A recognized register cannot hold the value.</exception>
     bool TrySetRegister(string name, int value);
 }

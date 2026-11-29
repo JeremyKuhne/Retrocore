@@ -48,6 +48,7 @@ public sealed partial class I8080Processor<TBus> : ICpuDebugView
     bool ICpuDebugView.TrySetRegister(string name, int value)
     {
         string register = name.ToUpperInvariant();
+        if (!((ICpuDebugView)this).TryGetRegister(register, out _)) { return false; }
         bool wide = register.Length > 1;
         I8080Registers r = _state.Registers;
         ArgumentOutOfRangeException.ThrowIfNegative(value);

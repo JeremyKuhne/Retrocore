@@ -20,6 +20,11 @@ internal sealed class DapTestClient : DisposableBase
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
+    // A launch that boots a project target's image answers only once the machine is at the program's entry, and a
+    // Debug build emulates that boot unoptimized: a level2 tape of over a minute of the machine's time takes 14 s of a
+    // Debug launch on its own, and twice that while the rest of the suite runs.
+    private static readonly TimeSpan s_launchTimeout = TimeSpan.FromSeconds(120);
+
     private readonly AnonymousPipeServerStream _toHost = new(PipeDirection.Out);
     private readonly AnonymousPipeClientStream _hostInput;
     private readonly AnonymousPipeServerStream _fromHost = new(PipeDirection.In);
@@ -106,7 +111,7 @@ internal sealed class DapTestClient : DisposableBase
 
         _toHost.Write([.. Encoding.ASCII.GetBytes($"Content-Length: {json.Length}\r\n\r\n"), .. json]);
         _toHost.Flush();
-        if (!_responses.TryTake(out JsonObject? response, s_timeout))
+        if (!_responses.TryTake(out JsonObject? response, command == "launch" ? s_launchTimeout : s_timeout))
         {
             throw new AssertFailedException($"{command} has no response.");
         }

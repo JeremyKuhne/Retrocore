@@ -75,13 +75,13 @@ internal sealed partial class DebugSession
                 BootPet(build, pet, bytes, label);
                 return;
             case Trs80DebugTarget model1:
-                BootLevel2(build, model1.BootDeck, model3: false, bytes, label);
+                BootLevel2(build, model1.BootDeck, model3: false, bytes, label, model1.RunTapeBootCycles);
                 return;
             case Trs80Model3DebugTarget model3 when target.Environment == "trsdos":
                 BootTrsdos(build, model3, bytes, label);
                 return;
-            case Trs80Model3DebugTarget { BootDeck: { } deck }:
-                BootLevel2(build, deck, model3: true, bytes, label);
+            case Trs80Model3DebugTarget { BootDeck: { } deck } model3:
+                BootLevel2(build, deck, model3: true, bytes, label, model3.RunTapeBootCycles);
                 return;
             case KayproDebugTarget kaypro:
                 // Drive A, which CP/M boots, and once its prompt shows, the program's name, which the CCP runs.
@@ -189,7 +189,7 @@ internal sealed partial class DebugSession
             build, () => drive.Activity == Machines.Devices.DeviceActivity.Idle && Loaded(start, program),
             "the program loaded", limit, ref used, skip,
             mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.ClockHertz, used) : default,
-            fastPetTape: cassette && mode == MediaSpeed.Fast ? pet : null);
+            fastTape: cassette && mode == MediaSpeed.Fast ? pet.RunTapeBootCycles : null);
 
         RecordImageLoad(cassette, mode, drive.Id, skipped, before, began);
         foreach (char key in "RUN\r") { pet.Key(key); }
@@ -375,8 +375,10 @@ internal sealed partial class DebugSession
     // Boots a TRS-80 from a level2 target's SYSTEM tape in its cassette recorder, as a user would: the Model III's
     // Cass? answered L, for the tape's 500 baud, MEMORY SIZE? (or MEM SIZE?) with Return, SYSTEM at BASIC's READY, the
     // tape's name at the *? prompt, and once the program is in memory and the prompt is back, a bare /, which jumps to
-    // the tape's entry.
-    private void BootLevel2(TargetBuild build, Machines.Trs80.Trs80CassetteDrive deck, bool model3, byte[] bytes, string label)
+    // the tape's entry. A fast load, and a skipped one, which falls back to fast, runs the tape in the target's slices
+    // (fastTape), as the load is most of a minute of the machine's time for each 3K the program has.
+    private void BootLevel2(
+        TargetBuild build, Machines.Trs80.Trs80CassetteDrive deck, bool model3, byte[] bytes, string label, Action<int> fastTape)
     {
         ProjectTarget target = build.Target;
         MediaActions.KeepReplaced(deck, $"the build's {build.Media.ImageKind} took its place");
@@ -409,11 +411,12 @@ internal sealed partial class DebugSession
         Type($"{Level2Environment.ProgramName(target)}\r");
         RunUntil(
             build,
-            () => Loaded(start, program) && deck.Activity == Machines.Devices.DeviceActivity.Idle && Trs80ScreenCount("*?") == 2,
+            () => deck.Activity == Machines.Devices.DeviceActivity.Idle && Loaded(start, program) && Trs80ScreenCount("*?") == 2,
             "the program loaded and SYSTEM's *? prompt again",
             limit,
             ref used,
-            pace: mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.ClockHertz, used) : default);
+            pace: mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.ClockHertz, used) : default,
+            fastTape: mode == MediaSpeed.Normal ? null : fastTape);
 
         RecordImageLoad(tape: true, mode, deck.Id, skipped: false, before, began);
         Type("/\r");
@@ -447,10 +450,11 @@ internal sealed partial class DebugSession
 
     // Runs the machine until a condition holds at an instruction's start, counting the machine ticks it
     // takes against the boot's limit. The condition, which may read the screen or the program's bytes, is tested every
-    // 4,096 ticks, about 4 ms of a 1 MHz machine's time, not at every instruction.
+    // 4,096 ticks, about 4 ms of a 1 MHz machine's time, not at every instruction. A fast tape's load runs in the
+    // target's slices between the tests (fastTape), which keep its call stack with less work than a cycle at a time.
     private bool RunUntil(
         TargetBuild build, Func<bool> done, string what, long limit, ref long used,
-        PetTapeSkip? skip = null, ImageBootPace pace = default, PetDebugTarget? fastPetTape = null)
+        PetTapeSkip? skip = null, ImageBootPace pace = default, Action<int>? fastTape = null)
     {
         const int Interval = 4096;
         bool skipped = false;
@@ -476,13 +480,13 @@ internal sealed partial class DebugSession
                 nextPoll = used + Interval;
             }
 
-            if (fastPetTape is not null && used - tested < Interval)
+            if (fastTape is not null && used - tested < Interval)
             {
                 // Stop at the earlier of the next probe, cancellation poll or boot limit.
                 long untilCheck = Math.Min(Interval - (used - tested), limit - used);
                 int untilPoll = (int)(nextPoll - used);
                 int count = (int)Math.Min(untilCheck, untilPoll);
-                fastPetTape.RunTapeBootCycles(count);
+                fastTape(count);
                 used += count;
                 continue;
             }

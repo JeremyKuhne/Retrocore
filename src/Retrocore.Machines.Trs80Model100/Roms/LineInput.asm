@@ -7,10 +7,10 @@
 
 ;; Reads a line into BUF, ending it with a zero: from the keyboard, or from the file a LOAD is reading.
 ;;
-;; Remarks: The characters are echoed as typed, from the column where the line starts (INLCOL). Backspace,
-;; left arrow and DEL erase the last character; Control-U and Control-X erase the line; Tab is kept; Control-C
-;; ends with carry set; Return ends the line. Other control characters are ignored, and past 254 characters the
-;; beeper sounds. On the Tandy 102, L_7FFA also puts a comma at BUFMIN at Return.
+;; Remarks: The characters are echoed as typed, from the column where the line starts (INLCOL). Backspace, left
+;; arrow and DEL erase the last character; Control-U and Control-X erase the line; Tab is kept; Control-C ends with
+;; carry set (one that stops a paste is only skipped); Return ends the line. Other control characters are ignored,
+;; and past 254 characters the beeper sounds. On the Tandy 102, L_7FFA also puts a comma at BUFMIN at Return.
 ;;
 ;; Out:   HL = BUFMIN, BUF less 1, carry = set for Control-C
 INLIN:
@@ -25,7 +25,7 @@ INLIN:
 ;;
 ;; In:    DE = the next place in BUF, B = the count of characters in it, plus one
 INLINC:
-    CALL CHGET                          ; A = the key; carry: Control-C ended a paste
+    CALL CHGET                          ; carry: Control-C ended a paste, skipped
     LXI H,INLINC                        ; each key returns here
     PUSH H
     RC

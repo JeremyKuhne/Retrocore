@@ -874,7 +874,7 @@ UPRTSP:
 
 ;; Prints a plus sign when D is nonzero, for PRINT USING's + flag.
 ;;
-;; In:    D = nonzero when the + flag is pending
+;; In:    D = the field's flags so far: $08 when a + is pending, else 0
 ;; Keeps: A
 PLSPRT:
     PUSH PSW

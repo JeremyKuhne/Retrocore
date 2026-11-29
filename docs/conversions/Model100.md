@@ -118,14 +118,14 @@ The IDs are M100.
   with Level II's `EATEM` and `FINPTR` where MBASIC's labels are for its long names. `ERSFIN`, and the jumps for ERASE
   on zero, stay, though nothing reaches them: there is no ERASE, and nothing sets SUBFLG to 1 (MN8).
 - M100-16. Misc.asm, DIMCON, and List.asm's BUFLIN and DEL follow Level II, and take its names, with MBASIC's
-  `BGNRST`, `ISFLIO`, `FRMQNT` and `FRQINT`, which Level II lacks; LIST is MBASIC's form, with its `NOSPAL` label. BUFLIN is
-  the Model III's, which watches for quotes, DATA and remarks (`CPATC1` to `RESEXP` in Level2.asm, for the Model III).
-  STKERR still clears MBASIC's user function words, so they take MBASIC's names (`PRMLEN`, `NOFUNS`, `PRMLN2`,
-  `FUNACT`, `PRMSTK`), as does `PRMPRV`, the chain GARBA2 follows, though the Model 100 has no DEF FN. A `JMP FCERR`
-  before ISLET, which nothing reaches, loses its label, and so does MBASIC's `MORLN1`: BUFLIN follows Level II, which
-  has no label on that instruction, and nothing jumps to it. Microsoft's routines in other modules take their names
-  where these modules use them: `POPHRT`, `UMULT`, `PUFOUT`, `CHKSTR`, `CRDO`, `CRDONZ`, `FINLPT`, `ISCNTC`, `LINPRT`
-  and `DCXBRT`.
+  `BGNRST`, `ISFLIO`, `FRMQNT` and `FRQINT`, which Level II lacks; LIST is MBASIC's form, with its `NOSPAL` label.
+  BUFLIN is the Model III's, which watches for quotes, DATA and remarks (`CPATC1` to `RESEXP` in Level2.asm, for the
+  Model III). STKERR still clears MBASIC's user function words, so they take MBASIC's names (`PRMLEN`, `NOFUNS`,
+  `PRMLN2`, `FUNACT`, `PRMSTK`), as does `PRMPRV`, the chain GARBA2 follows, though the Model 100 has no DEF FN. A
+  `JMP FCERR` before ISLET, which nothing reaches, loses its label, and so does MBASIC's `MORLN1`: BUFLIN follows
+  Level II, which has no label on that instruction, and nothing jumps to it. Microsoft's routines in other modules
+  take their names where these modules use them: `POPHRT`, `UMULT`, `PUFOUT`, `CHKSTR`, `CRDO`, `CRDONZ`, `FINLPT`,
+  `ISCNTC`, `LINPRT` and `DCXBRT`.
 - M100-17. The Model 100's own code in these modules is named in Microsoft's style (SDK): the ON COM, ON KEY and ON
   TIME$ traps' states (`TRPON` to `TRPRUN`, `TRPTBL`, `TRPCNT`, `KEYTRP`), INLIN's editor (`INLBRK`, `INLBS`,
   `INLTAB`, `INLPOS`, `INLFIL`, `INLCOL`, with MBASIC's `INLINC`, `GOODCH` and `INLEND`, whose jobs are the same,

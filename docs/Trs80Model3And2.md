@@ -111,9 +111,9 @@ TRSDOS-II, and not TRS-XENIX.
 
 The DMA here copies a byte at once, on a T-state the CPU is also using, at most once in four T-states, and the CPU
 never gives up the bus; [`Z80PeripheralBusTests`](../tests/Retrocore.Tests/Z80PeripheralBusTests.cs) shows a copy on
-a T-state of an opcode fetch. On a real Model II, the DMA asks for the bus with BUSREQ, which the Z80 samples on the
-last clock of every machine cycle, not only at the end of an instruction; on the next clock it floats its address,
-data and control lines, and BUSACK answers (Zilog's
+a T-state of an opcode fetch, with the same timing in byte, continuous and burst modes. On a real Model II, the DMA
+asks for the bus with BUSREQ, which the Z80 samples on the last clock of every machine cycle, not only at the end of
+an instruction; on the next clock it floats its address, data and control lines, and BUSACK answers (Zilog's
 [Z80 CPU User Manual](https://archive.org/details/bitsavers_zilogz80UMCPUUserManual2004_1942140),
 UM008004-1204: BUSREQ, page 8, and the Bus Request/Acknowledge Cycle, pages 15-16 and Figure 8). The DMA then reads
 and writes in cycles of its own, with programmable timing. In byte mode it gives the bus back after each byte, in
@@ -338,7 +338,7 @@ has Level I's, as [above](#level-i).
 | `Trs80Model3RomTests` | The real ROMs, built from source: the Model III and Model 4 boot through `Cass?` and `Memory Size?` to BASIC and run a statement; the 4P, with no disk, says the drive is not ready; versions 1, 2, 3 and 5 of the Model II's boot ROM ask for a diskette; the Model 4 ROM's clock counting the interrupts at 2 and 4 MHz; the Model 4's function keys' codes, with and without shift; `CSAVE` and `CLOAD` at 1500 and 500 baud, a hand-written 1500 baud CAS image loading; Level I booting to `READY`, taking a statement typed in lowercase, and saving and loading at 250 baud; and, with the [DOS images](#doses), each DOS booting to its prompt and listing its directory, and the Model 4's DOSes showing typed text in the case it was typed. |
 | `Trs80Model2Tests` | Banked RAM; the CTC's mode 2 keyboard interrupt with `RETI`, and an NMI's ignored fetch reading as `RETI`; the clock NMI; the 6845; the DMA reading a sector, and its end-of-block vector with and without status affecting it; the PIO showing a two-sided disk; IMD and DMK images. |
 | `Trs80Model2RomTests` | The boot ROM, built from source, booting TRSDOS 1.2, 2.0a and 2.0b from the [DOS images](#doses), taking the date and time and listing their directories. |
-| `Z80PeripheralBusTests` | On the Model II and the Kaypro, which opcode fetches of `ED` and `4D` end an interrupt's service, beside what the CPU does with them, and that an acknowledgment's vector does not; the Model II's DMA copying on a T-state of an opcode fetch ([bus timing](#bus-timing-and-reti)). |
+| `Z80PeripheralBusTests` | On the Model II and the Kaypro, which opcode fetches of `ED` and `4D` end an interrupt's service, beside what the CPU does with them, and that an acknowledgment's vector does not; the Model II's DMA copying on a T-state of an opcode fetch, alike in its three modes ([bus timing](#bus-timing-and-reti)). |
 | `Trs80Model3OracleTests` | Against MAME 0.289, video RAM cell for cell after the same keystrokes on the same ROMs: Model III and Model 4 BASIC running a program; the Model 4's function keys and its clock's count at 2 MHz; with the [DOS images](#doses), TRSDOS 1.3 and 6.0 from their DMK and IMD images, LDOS 5.1.3, TRSDOS 6.2 and LS-DOS 6.3 booting, taking the date and listing their directories; the Model II's boot ROMs, versions 1, 2, 3 and 5, asking for a diskette; and TRSDOS 1.2, 2.0a and 2.0b on the Model II booting and taking the date and time. See [Comparing with MAME](#comparing-with-mame). |
 | [`tools/Test-Trs80Model3Dap.mjs`](../tools/Test-Trs80Model3Dap.mjs) | Each machine launching from stand-in dumps it writes, and the Model III and II from the SDK's sources, with source in the stack trace; the missing-dump error, threads, hardware rows, and the Model II's reset stop. |
 

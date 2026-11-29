@@ -145,20 +145,25 @@ public sealed class Z80PeripheralBusTests
     }
 
     /// <summary>
-    ///  The Model II's DMA copies a byte on a T-state in which the CPU fetches an opcode: it models what moves, not
-    ///  the bus, so it never takes the bus from the CPU with BUSREQ.
+    ///  The Model II's DMA copies a byte on a T-state in which the CPU fetches an opcode, and the next four T-states
+    ///  later, whatever its mode: it models what moves, not the bus, so it never takes the bus from the CPU with
+    ///  BUSREQ, and its byte, continuous and burst modes act alike.
     /// </summary>
+    /// <param name="wr4">WR4 in byte ($8D), continuous ($AD) or burst ($CD) mode; port B's address follows.</param>
     [TestMethod]
-    public void DmaCopiesWhileTheCpuFetches()
+    [DataRow(0x8D)]
+    [DataRow(0xAD)]
+    [DataRow(0xCD)]
+    public void DmaCopiesWhileTheCpuFetches(int wr4)
     {
         Trs80Model2Machine machine = Model2();
         machine.Bus.Write(0x2100, 0xA5);
         machine.Bus.Write(0x2101, 0x5A);
 
-        // Reset; A to B, port A $2100, length 1 (two bytes); A and B memory, incrementing; byte mode, port B $3000;
+        // Reset; A to B, port A $2100, length 1 (two bytes); A and B memory, incrementing; the mode, port B $3000;
         // RDY active low, stopping at the end; load; force ready.
         foreach (byte value in (byte[])[
-            0xC3, 0x7D, 0x00, 0x21, 0x01, 0x00, 0x14, 0x10, 0x8D, 0x00, 0x30, 0x92, 0xCF, 0xB3])
+            0xC3, 0x7D, 0x00, 0x21, 0x01, 0x00, 0x14, 0x10, (byte)wr4, 0x00, 0x30, 0x92, 0xCF, 0xB3])
         {
             machine.Bus.Out(0xF8, value);
         }
@@ -175,8 +180,17 @@ public sealed class Z80PeripheralBusTests
         machine.LastCycle.Operation.Should().Be(BusOperation.Read);
         machine.Bus.Dma.Counter.Should().Be(1);
         machine.Bus.Read(0x3000).Should().Be(0xA5);
-        machine.Bus.Read(0x3001).Should().Be(0, "the second byte waits four T-states");
-        machine.Bus.Dma.Enabled.Should().BeTrue("the block has a second byte");
+
+        for (int cycle = 1; cycle < 4; cycle++)
+        {
+            machine.StepCycle();
+            machine.Bus.Dma.Counter.Should().Be(1, "the second byte waits four T-states");
+        }
+
+        machine.StepCycle();
+        machine.Bus.Dma.Counter.Should().Be(2);
+        machine.Bus.Read(0x3001).Should().Be(0x5A);
+        machine.Bus.Dma.Enabled.Should().BeFalse("the block ended");
     }
 
     private static void FinishInstruction<TBus>(

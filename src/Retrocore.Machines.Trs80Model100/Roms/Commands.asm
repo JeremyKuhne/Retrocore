@@ -1118,10 +1118,12 @@ PRTLCD_2:
 ;; LOAD "RAM:name" for Disk.asm's LOAD: makes a BA file the program, or loads a DO file as text.
 ;;
 ;; Remarks: A name without an extension, or with BA, is looked for as a BA file; found, it becomes the program
-;; where it is (PRGDIR, TXTTAB), and LOAD ...,R runs it. MERGE of a BA file is an Illegal function call. Otherwise
-;; the file is opened as a DO file and read as text (L_4D8D), its extension blank if none was given.
+;; where it is (PRGDIR, TXTTAB). LOAD ...,R runs it with the files kept open (D_FCA7 = $80), and RUN "name", which
+;; comes here with carry set, runs it with them closed. MERGE of a BA file is an Illegal function call. Otherwise
+;; the file is read as text (L_4D8D), with its extension as given, or blank.
 ;;
-;; In:    HL = the text after the name, FILNAM = the name; on the stack, LOAD's flags (zero for MERGE)
+;; In:    HL = the text after the name, FILNAM = the name; on the stack, LOAD's flags (zero for MERGE, carry for
+;;   RUN)
 ;; Errors: Illegal function call for MERGE of a BA file, and L_4D8D's
 LODRAM:
     PUSH H
@@ -1157,7 +1159,7 @@ LODRAM_1:
     RST 1
     .byte 'R'                           ; SYNCHR
     POP PSW
-    MVI A,$80                           ; for D_FCA7: run it
+    MVI A,$80                           ; D_FCA7 negative: the files stay open
     STC
     PUSH PSW
 
@@ -1183,7 +1185,7 @@ LODRAM_3:
 ;; SAVE "RAM:name" for Disk.asm's SAVE: saves the program as a BA file, or as text with ,A or a DO name.
 ;;
 ;; Remarks: The extension picks the form: DO is text; BA, or none, is the program, unless ,A follows, which makes
-;; it text. Text goes through L_4E0B, the file routines' output.
+;; it text. Text is LIST's output to the file, through L_4E0B.
 ;;
 ;; In:    HL = the text after the name, FILNAM = the name
 ;; Errors: Bad file name for another extension or ,A with BA
@@ -1217,7 +1219,7 @@ SAVRAM_1:
     DCR B                               ; ,A with DO is fine
     JZ NMERR                            ; with BA it isn't
 
-;; Saves the program as text: opens the RAM file for output through L_4E0B.
+;; Saves the program as text: opens the RAM file for output and LISTs to it (L_4E0B, which ends in ST_LIST).
 SAVASC:
     XRA A
     LXI D,$F802                         ; RAM:'s code and output
@@ -1225,7 +1227,8 @@ SAVASC:
     JMP L_4E0B
 
 ;; Saves the program as a BA file: replaces any BA file of the name, makes it a directory entry at the
-;; program's place, and starts a new, empty unsaved program after it (NEWBAS).
+;; program's place, and makes a new, empty unsaved program after it (NEWBAS); the saved file stays the one
+;; running.
 ;;
 ;; Remarks: Only the unsaved program ($F999's entry) can be saved so; a program loaded from a BA file is already
 ;; one.
@@ -1234,7 +1237,7 @@ SAVASC:
 SAVBA:
     POP B
     DCR B
-    JM SAVASC                           ; DO, or ,A: text
+    JM SAVASC                           ; DO: text
     CALL ISUNSV                         ; the unsaved program?
     JNZ FCERR
     CALL FNDBA                          ; a BA file of the name
@@ -1327,7 +1330,8 @@ DIRLST_4:
 ;; the program that is running. Another device goes to RST 7's hook $58, FCERR unless a program sets it.
 ;;
 ;; In:    HL = the text after KILL
-;; Errors: File not found, Illegal function call for the running program, Syntax error
+;; Errors: File not found, Bad file name, Illegal function call for the running program or another device,
+;;   Syntax error
 ST_KILL:
     CALL FILARG                         ; D = the device
     DCX H
@@ -1342,7 +1346,7 @@ ST_KILL:
 ST_KILL_1:
     PUSH H
     XRA A
-    STA D_FCA7                          ; no LOAD to finish
+    STA D_FCA7                          ; zero: L_4E22 closes the files
     CALL L_4E22                         ; close the files
     CALL LNKFIL
     CALL FNDFIL                         ; A = the flags
@@ -1354,14 +1358,15 @@ ST_KILL_1:
     ANI $40                             ; bit 6: DO; neither: BA
     JZ KILBA
 
-;; Deletes a DO file: clears its directory entry, deletes its text up to and with its $1A, and relinks the
-;; directory (LNKFIL). Tandy's KILASC (M100TR).
+;; Deletes a DO file: clears its directory entry, deletes its text up to and with its $1A, moves the FOR entries'
+;; text pointers with it (L_18DD), and relinks the directory (LNKFIL). Tandy's KILASC (M100TR).
 ;;
-;; Remarks: It ends with POP H and RET, so a word must be on the stack under nothing else: ST_KILL's text, which it
-;; pushed, or KILASC_1's push of HL. KILASC itself pushes nothing.
+;; Remarks: It ends with POP H and RET, so a word must be on top of the stack, under the return: ST_KILL's text,
+;; or KILASC_1's push of HL. KILASC itself pushes nothing, so a CALL KILASC returns to its caller's caller, with
+;; HL = the caller's return.
 ;;
 ;; In:    HL = the directory entry, DE = the file's start
-;; Entry: KILASC_1 = pushes HL first, KILASC_3 = only relinks
+;; Entry: KILASC_1 = pushes HL first, KILASC_3 = only moves the FOR entries (L_18DD) and relinks
 KILASC:
     .byte $3E                           ; MVI A,$E5: skips the PUSH
 
@@ -1438,16 +1443,16 @@ KILBA:
 
 ;; Deletes the BA file at DE, through its links' end (CHEAD), moving TXTTAB down if the file was below it.
 ;;
-;; Remarks: The program's links must be right: CHEAD walks them to the file's end.
+;; Remarks: CHEAD finds the file's end by its lines' zero bytes, relinking them, up to its zero link.
 ;;
 ;; In:    HL = the directory entry, DE = the file's start
 DELBA:
     MVI M,$00                           ; the entry is free
     LHLD TXTTAB
-    RST 3                               ; the file below the program?
+    RST 3                               ; carry: the file above the program
     PUSH PSW
     PUSH D
-    CALL CHEAD                          ; HL = the file's end
+    CALL CHEAD                          ; HL = its zero link
     POP D
     INX H
     CALL DELBLK                         ; delete it
@@ -1467,7 +1472,8 @@ DELBA:
 ;; Remarks: L_224C swaps FILNAM with the second name at FILNAM+9. Another device goes to RST 7's hook $5A.
 ;;
 ;; In:    HL = the text after NAME
-;; Errors: Illegal function call for a new name that exists, a different extension or two devices; File not found
+;; Errors: Illegal function call for a new name that exists, a different extension or two devices; File not
+;;   found; Bad file name; Syntax error without AS
 ST_NAME:
     CALL FILARG
     PUSH D
@@ -1496,7 +1502,7 @@ ST_NAME_1:
     PUSH H
     LHLD FILNAM+6                       ; the old extension
     XCHG
-    LHLD FILNAM+15                      ; the new
+    LHLD FILNAM+9+6                     ; the new
     RST 3
     JNZ FCERR                           ; must be the same
     POP H
@@ -1510,7 +1516,8 @@ ST_NAME_1:
 
 ;; Reads a file name and its device, RAM: if none is given (L_4C0F).
 ;;
-;; Out:   D = the device's code, $F8 for RAM:, FILNAM = the name
+;; Out:   D = the device's code, $F8 for RAM:, FILNAM = the name, HL = the text after it
+;; Errors: Bad file name, Type mismatch
 FILARG:
     CALL L_4C0F                         ; the name, D = the device; zero if none
     RNZ
@@ -1638,7 +1645,8 @@ FREDIR_1:
 
 ;; NEW: makes the program the unsaved one, empty, deleting its old text, and clears the variables.
 ;;
-;; Remarks: A program loaded from a BA file stays in its file; NEWPGM relinks the directory first.
+;; Remarks: A program loaded from a BA file stays in its file; NEWPGM relinks the directory first, for a
+;; program loaded from a BA file.
 ;;
 ;; Entry: NEWPGM = for other modules, without the end-of-statement test
 ST_NEW:
@@ -1695,15 +1703,18 @@ DELBLK:
 ;; Relinks the directory: gives each file its address after files have moved, walking the file area from its
 ;; start in the order of the files' old addresses.
 ;;
-;; Remarks: The BA files come first, then the DO files from DOSTRT, then the CO files from COSTRT; SKPFIL steps over
-;; each by its kind (D_F809: 0, 1, 2). Bit 0 of an entry's flags marks it done, and is cleared at the end. The
-;; entries searched start at $F999, after the ROM's programs.
+;; Remarks: The BA files come first, then the DO files from DOSTRT, then the CO files from COSTRT; NXTFIL steps over
+;; each by its kind (D_F809: 0, 1, 2). Bit 0 of an entry's flags marks it done, and is cleared at the end, and on
+;; the Tandy 102 at the start too (L_6C42); the 102's L_1B8F reads a $F0 entry as done. The entries searched
+;; start at $F999, after the ROM's programs.
+;;
+;; Entry: LNKFIL_4 = clears the done marks only, for the 102's L_6C42
 LNKFIL:
     XRA A
 
 .if MODEL = 100
     STA D_F809                          ; walk the BA files first
-    LHLD D_FAC0                         ; the file area's start
+    LHLD D_FAC0                         ; the byte before the file area
     INX H
 
 LNKFIL_1:
@@ -1714,7 +1725,7 @@ LNKFIL_1:
 LNKFIL_2:
     CALL NXTDIR
 .else
-    CALL L_6C42                         ; walk the BA files first
+    CALL L_6C42                         ; the BA files first, the marks cleared
     LHLD D_FAC0
     INX H
 
@@ -1765,7 +1776,7 @@ LNKFIL_3:
     INX H
     MOV M,D
     XCHG
-    CALL SKPFIL                         ; HL = past the file
+    CALL NXTFIL                         ; HL = past the file
     JMP LNKFIL_1
 
 LNKFIL_4:
@@ -1782,11 +1793,11 @@ LNKFIL_5:
 ;;
 ;; In:    HL = the file's start, D_F809 = 0 for BA, 1 for DO, 2 for CO
 ;; Out:   HL = the next file's start
-SKPFIL:
+NXTFIL:
     LDA D_F809
-    DCR A                               ; $FF: BA
-    JM SKPFIL_3                         ; 0: DO
-    JZ SKPFIL_1
+    DCR A
+    JM NXTFIL_3                         ; D_F809 was 0: BA
+    JZ NXTFIL_1                         ; 1: DO
     INX H
     INX H
     MOV E,M                             ; CO: the length in the header
@@ -1798,13 +1809,13 @@ SKPFIL:
     DAD D                               ; and the 6-byte header
     RET
 
-SKPFIL_1:
+NXTFIL_1:
     MVI A,$1A                           ; DO: the end mark
 
-SKPFIL_2:
+NXTFIL_2:
     CMP M
     INX H
-    JNZ SKPFIL_2
+    JNZ NXTFIL_2
     XCHG
     LHLD COSTRT
     XCHG
@@ -1814,7 +1825,7 @@ SKPFIL_2:
     STA D_F809
     RET
 
-SKPFIL_3:
+NXTFIL_3:
     XCHG
     CALL CHEAD                          ; BA: to the zero link
     INX H
@@ -1827,16 +1838,16 @@ SKPFIL_3:
     STA D_F809
     RET
 
-;; Starts a new, empty unsaved program just below DOSTRT, after SAVE has made the program a BA file.
+;; Makes a new, empty unsaved program at DOSTRT, after SAVE has made the program a BA file.
 ;;
-;; Remarks: The unsaved program's entry ($F999) gets the new address; two zero bytes, its end, are opened with
-;; L_6B7F; the variables are cleared.
+;; Remarks: The unsaved program's entry ($F999) gets DOSTRT less 1, which sorts before the DO files, so LNKFIL
+;; gives it DOSTRT's old place, where L_6B7F opens two zero bytes, its link; the variables are cleared.
 NEWBAS:
     LHLD VARTAB                         ; clear the variables
     SHLD ARYTAB
     SHLD STREND
     LHLD DOSTRT
-    DCX H                               ; the new program's place
+    DCX H                               ; for now: LNKFIL sets it
     SHLD D_F99A                         ; in the unsaved entry
     INX H
     LXI B,$0002                         ; two bytes
@@ -1868,11 +1879,12 @@ NAMLEN_1:
     POP H
     RET
 
-;; Reads the file name at HL, of E characters (NAMLEN), into FILNAM (L_4C0B), for TEXT and TELCOM; it goes on in
-;; Files.asm.
+;; Reads the file name at HL, of E characters (NAMLEN), into FILNAM (L_4C0B), and falls into Files.asm's MAKTXT,
+;; which finds or makes the DO file, for TEXT and TELCOM.
 ;;
-;; Errors: Syntax error for a bad name
-GETFNM:
+;; Out:   HL = the file, DE = its entry, carry = set if it existed
+;; Errors: Syntax error for a name with a device, Bad file name, Directory full, Out of memory
+NAMTXT:
     CALL NAMLEN
     CALL L_4C0B
     JNZ SNERR

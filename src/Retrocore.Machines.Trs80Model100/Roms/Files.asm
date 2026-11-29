@@ -804,8 +804,8 @@ L_26E6:
     XCHG
     CALL L_5791
     XRA A
-    STA FILNAM+15
-    LXI H,$FC9C
+    STA FILNAM+9+6                      ; a zero after the 6-character name
+    LXI H,FILNAM+9
     CALL STROUT
     JMP ERAEOL
 

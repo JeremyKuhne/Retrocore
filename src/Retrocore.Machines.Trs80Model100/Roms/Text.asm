@@ -18,7 +18,7 @@ L_5DFB:
     RST 2
     ANA A
     JZ MENU
-    CALL GETFNM
+    CALL NAMTXT
     JMP L_5F65
 
 D_5E15:

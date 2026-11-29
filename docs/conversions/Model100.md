@@ -138,13 +138,14 @@ The IDs are M100.
   `TRPSEL`, `TRPLIN`), the 4 ms interrupt (`TICK`, `PWRRLD`), the function keys' listing (`KEYPRT`, `KEYTXT`), the
   graphics (`PSETC`, `GLINE`, `DRWLIN`, `GETXY`), PRINT @ (`PRTAT`), SCREEN's `SETSCR`, CSRLIN's `CSRLN1`, and the
   functions MAXFILES and MAXRAM (`FN_MAX`) and HIMEM (`FN_HIMEM`), by MN2. The RAM files' part follows (M100-19).
-- M100-19. Commands.asm's RAM files' part takes Tandy's `KILASC` and `FILNAM` (M100TR) and SDK names: LOAD's and
-  SAVE's RAM parts (`LODRAM`, `SAVRAM`, `SAVASC`, `SAVBA`), FILES' `DIRLST`, the deletes (`KILCO`, `KILEDT`,
-  `KILBA`, `DELBA`, `DELBLK`, `DELLST`), the directory's search (`FNDFIL`, `FNDBA`, `FNDDO`, `FNDCO`, `FNDEXT`,
-  `NXTDIR`, `FREDIR`), its relinking (`LNKFIL`, `SKPFIL`), NEW's `NEWPGM` and `NEWBAS`, and `FILARG`, `ISUNSV`,
-  `PRGDIR` (the running program's entry), `NAMLEN` and `GETFNM`. FILNAM's extension and the second name's are
-  written `FILNAM+6` and `FILNAM+15`. The Technical Reference says MASDEL keeps BC; it returns minus the count
-  deleted, which DELBLK relies on.
+- M100-19. Commands.asm's RAM files' part documents Tandy's `KILASC` (M100TR) and takes SDK names: LOAD's and SAVE's
+  RAM parts (`LODRAM`, `SAVRAM`, `SAVASC`, `SAVBA`), FILES' `DIRLST`, the deletes (`KILCO`, `KILEDT`, `KILBA`,
+  `DELBA`, `DELBLK`, `DELLST`), the directory's search (`FNDFIL`, `FNDBA`, `FNDDO`, `FNDCO`, `FNDEXT`, `NXTDIR`,
+  `FREDIR`), its relinking (`LNKFIL`, `NXTFIL`), NEW's `NEWPGM`, SAVE's `NEWBAS`, and `FILARG`, `ISUNSV`, `PRGDIR`
+  (the running program's entry), `NAMLEN` and `NAMTXT`, which reads a name for MAKTXT. FILNAM's extension and the
+  second name's are written `FILNAM+6` and `FILNAM+9+6`. `GETFNM` and `SKPFIL`, the first names given, are MBASIC's
+  and Level II's for other routines, so they were not kept. The Technical Reference says MASDEL keeps BC; it returns
+  minus the count deleted, which DELBLK relies on.
 
 ## Names that are not Microsoft's or Tandy's
 
@@ -162,7 +163,7 @@ The IDs are M100.
 | `TRPON` to `TRPRUN`, `TRPTBL`, `TRPCNT`, `KEYTRP` | The ON COM, ON KEY and ON TIME$ traps' states and the routines that keep them (M100-17). |
 | `INLBRK`, `INLBS`, `INLTAB`, `INLPOS`, `INLFIL`, `INLCOL` | INLIN's line editor and its reading of a LOADed file (M100-17). |
 | `SETTIM`, `CLKARG` to `CLKDIG`, `GETCLK` (Devices.asm), `TIMCMD`, `TRPSET` to `TRPLIN`, `TICK`, `PWRRLD`, `KEYPRT`, `KEYTXT`, `PSETC`, `GLINE`, `DRWLIN`, `GETXY`, `PRTAT`, `SETSCR`, `CSRLN1` | Commands.asm's statements and the 4 ms interrupt (M100-18). |
-| `LODRAM` to `GETFNM`, `PRGDIR` | Commands.asm's RAM files: LOAD, SAVE, FILES, KILL, NAME and NEW's parts, and the directory's routines (M100-19). |
+| `LODRAM`, `SAVRAM`, `SAVASC`, `SAVBA`, `DIRLST`, `KILCO`, `KILEDT`, `KILBA`, `DELBA`, `FILARG`, `ISUNSV`, `FNDCO`, `FNDDO`, `FNDBA`, `FNDEXT`, `FNDFIL`, `NXTDIR`, `FREDIR`, `NEWPGM`, `DELLST`, `DELBLK`, `LNKFIL`, `NXTFIL`, `NEWBAS`, `NAMLEN`, `NAMTXT`, `PRGDIR` | Commands.asm's RAM files: LOAD, SAVE, FILES, KILL, NAME and NEW's parts, and the directory's routines (M100-19). |
 | `DBLNXT`, `LSTEND`, `HIMEM` | NEXT's double-precision step, LIST's end, and the top of BASIC's memory ($F5F4). |
 | `STKTOP` | Level II's name (Level2.asm) for the bottom of string space, which the stack sits below: MENU sets it from `MEMSIZ`, and CLEAR, the stack and string space are bounded by it. |
 

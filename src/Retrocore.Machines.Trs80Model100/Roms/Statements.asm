@@ -9,9 +9,9 @@ ST_DEF:
     JNZ L_088C
     RST 2
     RST 1
-    .byte $42                           ; SYNCHR: 'B'
+    .byte 'B'                           ; SYNCHR
     RST 1
-    .byte $4C                           ; SYNCHR: 'L'
+    .byte 'L'                           ; SYNCHR
     MVI E,$08
     JMP DEFCON
 
@@ -22,20 +22,20 @@ L_0886:
 
 L_088C:
     RST 1
-    .byte $53                           ; SYNCHR: 'S'
+    .byte 'S'                           ; SYNCHR
     CPI $4E
     JNZ L_089B
     RST 2
     RST 1
-    .byte $47                           ; SYNCHR: 'G'
+    .byte 'G'                           ; SYNCHR
     MVI E,$04
     JMP DEFCON
 
 L_089B:
     RST 1
-    .byte $54                           ; SYNCHR: 'T'
+    .byte 'T'                           ; SYNCHR
     RST 1
-    .byte $52                           ; SYNCHR: 'R'
+    .byte 'R'                           ; SYNCHR
     MVI E,$03
 
 DEFCON:
@@ -86,7 +86,7 @@ INTID2:
     RP
 
 FCERR:
-    MVI E,$05
+    MVI E,ERR_FC
     JMP ERROR
 
 LINSPC:
@@ -176,7 +176,7 @@ L_0939:
     RC
 
 L_094D:
-    MVI E,$08
+    MVI E,ERR_UL
     JMP ERROR
 
 L_0952:
@@ -205,7 +205,7 @@ ST_RETURN:
 L_0972:
     SPHL
     SHLD SAVSTK
-    MVI E,$03
+    MVI E,ERR_RG
     JNZ ERROR
     POP H
     MOV A,H
@@ -224,7 +224,7 @@ L_0987:
     JNZ L_0998
     LDA D_FB97
     ORA A
-    JNZ L_0501
+    JNZ STPRDY
 
 L_0998:
     LXI H,NEWSTT
@@ -271,9 +271,9 @@ LETCON:
 ST_LET:
     CALL L_4790
     RST 1
-    .byte $DD                           ; SYNCHR: the = token
+    .byte TK_EQUAL                      ; SYNCHR
     XCHG
-    SHLD D_FB99
+    SHLD TEMP
     XCHG
     PUSH D
     LDA VALTYP
@@ -355,7 +355,7 @@ ST_ON:
     JNZ L_0A5B
     RST 2
     RST 1
-    .byte $88                           ; SYNCHR: the GOTO token
+    .byte TK_GOTO                       ; SYNCHR
     CALL LINGET
     MOV A,D
     ORA E
@@ -385,7 +385,7 @@ L_0A5B:
     PUSH B
     RST 2
     RST 1
-    .byte $8C                           ; SYNCHR: the GOSUB token
+    .byte TK_GOSUB                      ; SYNCHR
     XRA A
 
 L_0A66:
@@ -419,7 +419,7 @@ L_0A7E:
     PUSH B
     PUSH D
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     POP PSW
     INR A
     JMP L_0A66
@@ -431,7 +431,7 @@ NTOERR:
     CPI $8C
     JZ ISGOSU
     RST 1
-    .byte $88                           ; SYNCHR: the GOTO token
+    .byte TK_GOTO                       ; SYNCHR
     DCX H
 
 ISGOSU:
@@ -525,7 +525,7 @@ ST_IF:
     CPI $88
     JZ OKGOTO
     RST 1
-    .byte $CD                           ; SYNCHR: the THEN token
+    .byte TK_THEN                       ; SYNCHR
     DCX H
 
 OKGOTO:
@@ -629,7 +629,7 @@ L_0BC6:
 
 COMPRT:
     LXI B,$0008
-    LHLD D_FC8C
+    LHLD PTRFIL
     DAD B
     CALL L_421A
     MOV A,M
@@ -660,11 +660,11 @@ MORCOM:
 L_0C01:
     CALL GTBYTC
     RST 1
-    .byte $29                           ; SYNCHR: ')'
+    .byte ')'                           ; SYNCHR
     DCX H
     PUSH H
     LXI B,$0008
-    LHLD D_FC8C
+    LHLD PTRFIL
     DAD B
     CALL L_421A
     MOV A,M
@@ -704,7 +704,7 @@ FINPRT:
     PUSH H
     MOV H,A
     MOV L,A
-    SHLD D_FC8C
+    SHLD PTRFIL
     POP H
     RET
 
@@ -773,7 +773,7 @@ QTINP:
 
 NTICMA:
     RST 1
-    .byte $3B                           ; SYNCHR: ';'
+    .byte ';'                           ; SYNCHR
 
 INPCMA:
     PUSH H
@@ -810,7 +810,7 @@ L_0CDE:
 
 LOPDT2:
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
 
 LOPDAT:
     CALL L_4790
@@ -916,7 +916,7 @@ DATLOP:
     MOV A,M
     INX H
     ORA M
-    MVI E,$04
+    MVI E,ERR_OD
     JZ ERROR
     INX H
     MOV E,M
@@ -934,5 +934,5 @@ NOWLIN:
 
 L_0DA4:
     RST 1
-    .byte $DD                           ; SYNCHR: the = token
+    .byte TK_EQUAL                      ; SYNCHR
     JMP FRMEVL

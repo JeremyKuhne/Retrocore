@@ -16,7 +16,7 @@ L_5152:
 L_515B:
     CALL L_5D53
     LXI H,L_5152
-    SHLD D_F652
+    SHLD ERRVEC
     LXI H,D_517C
     CALL L_5791
     CALL INLIN
@@ -98,7 +98,7 @@ L_51FE:
 
 L_520A:
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CALL GETBYT
     CPI $14
     JZ L_521A
@@ -492,7 +492,7 @@ L_5468:
 L_548F:
     CALL L_5D5D
     LXI H,L_54EF
-    SHLD D_F652
+    SHLD ERRVEC
     LDA D_FF42
     ANA A
     JZ L_54AA
@@ -661,7 +661,7 @@ D_5595:
 
 L_559D:
     LXI H,L_56EF
-    SHLD D_F652
+    SHLD ERRVEC
     PUSH H
     LDA D_FAC2
     ANA A
@@ -791,7 +791,7 @@ L_567E:
     STA D_FAC2
     JZ L_56BF
     LXI H,L_56E2
-    SHLD D_F652
+    SHLD ERRVEC
     PUSH H
     LXI H,D_5760
     CALL L_5791

@@ -64,7 +64,7 @@ L_47DC:
     MOV A,D
     STA VALTYP
     RST 2
-    LDA D_FB96
+    LDA SUBFLG
     DCR A
     JZ L_48BC
     JP L_47F6
@@ -76,7 +76,7 @@ L_47DC:
 
 L_47F6:
     XRA A
-    STA D_FB96
+    STA SUBFLG
     PUSH H
     LHLD VARTAB
     JMP L_481A
@@ -397,7 +397,7 @@ L_4991:
 .endif
 
     RST 1
-    .byte $3B                           ; SYNCHR: ';'
+    .byte ';'                           ; SYNCHR
     XCHG
     LHLD D_FC1A
     JMP L_49A9

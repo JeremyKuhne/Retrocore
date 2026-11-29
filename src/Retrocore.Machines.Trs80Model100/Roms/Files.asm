@@ -94,9 +94,9 @@ L_2288:
     RST 2
     JZ L_2298
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     RST 1
-    .byte $41                           ; SYNCHR: 'A'
+    .byte 'A'                           ; SYNCHR
     MVI E,$02
     ANA A
     PUSH PSW
@@ -115,7 +115,7 @@ L_2298:
     DCX H
     MOV A,H
     ORA L
-    JZ L_0501
+    JZ STPRDY
     SHLD D_FAD0
     PUSH H
     CALL L_260B
@@ -135,7 +135,7 @@ L_22BB:
     ORA E
     JNZ L_22BB
     CALL L_2635
-    JMP L_0501
+    JMP STPRDY
 
 L_22CC:
     RST 2
@@ -180,7 +180,7 @@ L_22F4:
     MOV B,H
     MOV C,L
     LHLD VARTAB
-    SHLD D_FB99
+    SHLD TEMP
     CNC MAKHOL
     JC L_3F17
     XCHG
@@ -194,7 +194,7 @@ L_22F4:
     POP H
     MVI A,$A0
     XCHG
-    LHLD D_FB99
+    LHLD TEMP
     XCHG
     CALL L_2239
     CALL L_2146
@@ -230,7 +230,7 @@ L_2346:
 
 L_2372:
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     JMP FRMQNT
 
 ST_CLOAD:
@@ -258,9 +258,9 @@ L_2391:
     CMC
     JZ L_23A6
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     RST 1
-    .byte $52                           ; SYNCHR: 'R'
+    .byte 'R'                           ; SYNCHR
     JNZ SNERR
     POP PSW
     STC
@@ -303,7 +303,7 @@ L_23BD:
     CALL MAKHOL
     JC L_3F17
     LXI H,L_2426
-    SHLD D_F652
+    SHLD ERRVEC
     LHLD DOSTRT
     DAD B
     SHLD DOSTRT
@@ -314,7 +314,7 @@ L_23BD:
     JNZ L_2426
     MOV L,A
     MOV H,A
-    SHLD D_F652
+    SHLD ERRVEC
     CALL CTOFF
     CALL L_4BB8
     CALL LINKER
@@ -343,7 +343,7 @@ L_2415:
 L_2426:
     CALL L_20FF
     LXI H,$0000
-    SHLD D_F652
+    SHLD ERRVEC
     JMP L_1491
 
 L_2432:
@@ -354,7 +354,7 @@ L_2432:
     INX H
     MOV H,M
     MOV L,A
-    SHLD D_FC8C
+    SHLD PTRFIL
     MVI M,$01
     INX H
     INX H
@@ -487,7 +487,7 @@ L_251A:
     LHLD D_FAD2
     SHLD D_F661
     CALL D_F660
-    LHLD D_FB99
+    LHLD TEMP
     JMP NEWSTT
 
 L_2531:

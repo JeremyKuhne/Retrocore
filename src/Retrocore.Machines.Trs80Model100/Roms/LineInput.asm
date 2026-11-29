@@ -144,7 +144,7 @@ L_4701:
     RET
 
 L_4703:
-    LHLD D_FC8C
+    LHLD PTRFIL
     PUSH H
     INX H
     INX H
@@ -155,7 +155,7 @@ L_4703:
     JNZ L_4728
     MOV L,A
     MOV H,A
-    SHLD D_FC8C
+    SHLD PTRFIL
     LXI H,$FAC4
     INR M
     MOV A,M
@@ -167,7 +167,7 @@ L_4703:
 
 L_4728:
     POP H
-    SHLD D_FC8C
+    SHLD PTRFIL
     MVI B,$00
     LXI H,BUF
 
@@ -217,11 +217,11 @@ L_477C:
     LDA D_F651
     ANA A
     JNZ L_5EBA
-    JMP L_0501
+    JMP STPRDY
 
 L_4786:
     DCX H
     RST 2
     RZ
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR

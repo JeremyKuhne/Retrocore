@@ -493,14 +493,14 @@ FINBCK:
 FN_STRING:
     RST 2
     RST 1
-    .byte $28                           ; SYNCHR: '('
+    .byte '('                           ; SYNCHR
     CALL GETBYT
     PUSH D
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CALL FRMEVL
     RST 1
-    .byte $29                           ; SYNCHR: ')'
+    .byte ')'                           ; SYNCHR
     XTHL
     PUSH H
     RST 5
@@ -626,9 +626,9 @@ FN_VAL:
     PUSH H
     DAD D
     MOV B,M
-    SHLD D_F67E
+    SHLD VALPTR
     MOV A,B
-    STA D_FBE6
+    STA VALCHR
     MOV M,D
     XTHL
     PUSH B
@@ -636,7 +636,7 @@ FN_VAL:
     RST 2
     CALL L_3840
     LXI H,$0000
-    SHLD D_F67E
+    SHLD VALPTR
     POP B
     POP H
     MOV M,B
@@ -645,7 +645,7 @@ FN_VAL:
 PREAM:
     XCHG
     RST 1
-    .byte $29                           ; SYNCHR: ')'
+    .byte ')'                           ; SYNCHR
 
 PREAM2:
     POP B
@@ -667,19 +667,19 @@ FN_INSTR:
     JZ FCERR
     PUSH PSW
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CALL FRMEVL
     CALL L_35D9
 
 WUZSTR:
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     PUSH H
     LHLD D_FC1A
     XTHL
     CALL FRMEVL
     RST 1
-    .byte $29                           ; SYNCHR: ')'
+    .byte ')'                           ; SYNCHR
     PUSH H
     CALL FRESTR
     XCHG
@@ -772,7 +772,7 @@ OHWELL:
 
 LHSMID:
     RST 1
-    .byte $28                           ; SYNCHR: '('
+    .byte '('                           ; SYNCHR
     CALL L_4790
     CALL L_35D9
     PUSH H
@@ -799,7 +799,7 @@ NCPMID:
     POP H
     XTHL
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CALL GETBYT
     ORA A
     JZ FCERR
@@ -871,10 +871,10 @@ MIDRST:
     CPI $29
     JZ MID2
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CALL GETBYT
 
 MID2:
     RST 1
-    .byte $29                           ; SYNCHR: ')'
+    .byte ')'                           ; SYNCHR
     RET

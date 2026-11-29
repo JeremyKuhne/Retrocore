@@ -226,9 +226,9 @@ ST_POWER:
     RST 2
     JZ L_1451
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     RST 1
-    .byte $95                           ; SYNCHR: the RESUME token
+    .byte TK_RESUME                     ; SYNCHR
     JNZ SNERR
     JMP L_143F
 
@@ -302,7 +302,7 @@ L_1491:
     CALL CTOFF
 
 L_1494:
-    MVI E,$12
+    MVI E,ERR_IO
     JMP ERROR
 
 L_1499:
@@ -366,7 +366,7 @@ L_14D8:
     JNZ NMERR
 
 L_14DE:
-    SHLD D_FC8C
+    SHLD PTRFIL
     MOV M,E
     POP PSW
     POP H

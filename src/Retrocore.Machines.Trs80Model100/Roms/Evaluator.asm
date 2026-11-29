@@ -4,7 +4,7 @@
 
 FRMPRN:
     RST 1
-    .byte $28                           ; SYNCHR: '('
+    .byte '('                           ; SYNCHR
 
 FRMEVL:
     DCX H
@@ -297,7 +297,7 @@ L_0F60:
     JNZ L_0FA3
     RST 2
     RST 1
-    .byte $28                           ; SYNCHR: '('
+    .byte '('                           ; SYNCHR
     CPI $23
     JNZ NVRFIL
     CALL GTBYTC
@@ -312,7 +312,7 @@ NVRFIL:
 
 VARRET:
     RST 1
-    .byte $29                           ; SYNCHR: ')'
+    .byte ')'                           ; SYNCHR
     PUSH H
     XCHG
     MOV A,H
@@ -341,7 +341,7 @@ L_0FA3:
 PARCHK:
     CALL FRMPRN
     RST 1
-    .byte $29                           ; SYNCHR: ')'
+    .byte ')'                           ; SYNCHR
     RET
 
 DOMIN:
@@ -389,7 +389,7 @@ NTMRND:
     JC OKNORM
     CALL FRMPRN
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CALL L_35D9
     XCHG
     LHLD D_FC1A
@@ -585,7 +585,7 @@ ERRDIR:
     ORA L
     POP H
     RNZ
-    MVI E,$0C
+    MVI E,ERR_ID
     JMP ERROR
 
 L_10F4:
@@ -627,7 +627,7 @@ SETIO:
     STA D_F66B
     STA D_F668
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     JMP GETBYT
 
 GTBYTC:

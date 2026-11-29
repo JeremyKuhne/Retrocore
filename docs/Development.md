@@ -81,8 +81,9 @@ For working on the VS Code extension itself, `tools\Install-Extension.ps1` packa
 Test coverage spans:
 
 - **CPUs** against reference suites: Tom Harte's SingleStepTests (per-cycle / per-T-state bus activity), Klaus
-  Dormann's 6502 functional tests, ZEXALL (all 67 exerciser groups run in parallel as individual test cases; ZEXDOC
-  optional), FUSE Z80 tests, Motorola 6809 tests, and Intel 8080/8085 exercisers;
+  Dormann's 6502 functional tests, ZEXALL (all 67 exerciser groups are individual test cases; the command-line
+  suite queues them early to overlap the longest groups with other tests; ZEXDOC is optional), FUSE Z80 tests,
+  Motorola 6809 tests, and Intel 8080/8085 exercisers;
 - **Machines** against their ROMs, Apple2TS (for IIe ProDOS boot and double hi-res video), and MAME oracles (for the
   Model I, Model III, Apple III, Color Computer, PET and 4040/2040 drives, VIC-20 and 1540/1541 drives, BBC Micro,
   Atari, and SoftCard);

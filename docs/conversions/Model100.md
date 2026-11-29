@@ -132,11 +132,11 @@ The IDs are M100.
   and `INLCAN`, which erases the typed text where MBASIC's starts the line over), NEXT's double-precision step
   (`DBLNXT`), LIST's end (`LSTEND`) and `HIMEM`, the top of BASIC's memory that CLEAR sets.
 - M100-18. Commands.asm is Tandy's own code, with no Microsoft source to follow, so its names are SDK names in
-  Microsoft's style: the clock's arguments and its write (`CLKARG`, `TIMARG`, `TIMPAR`, `CLKDIG`, `SETTIM`,
-  `GETCLK`), the trap statements (`TRPSET`, `TRPCMD`, `TIMCMD`, `KEYCMD`, `KEYALL`, `KEYTRS`, `TRPSEL`, `TRPLIN`),
+  Microsoft's style: the clock's arguments, its write and its read (`CLKARG`, `TIMARG`, `TIMPAR`, `CLKDIG`,
+  `SETTIM`, `GETCLK`), the trap statements (`TRPSET`, `TRPCMD`, `TIMCMD`, `KEYCMD`, `KEYALL`, `KEYTRS`, `TRPSEL`, `TRPLIN`),
   the 4 ms interrupt (`TICK`, `PWRRLD`), the function keys' listing (`KEYPRT`, `KEYTXT`), the graphics (`PSETC`,
-  `GLINE`, `DRWLIN`, `GETXY`), PRINT @ (`PRTAT`), SCREEN's `SETSCR`, and the functions MAXFILES and MAXRAM
-  (`FN_MAX`) and HIMEM (`FN_HIMEM`), by MN2. The RAM files' part of the module, from L_1E7B on, comes next.
+  `GLINE`, `DRWLIN`, `GETXY`), PRINT @ (`PRTAT`), SCREEN's `SETSCR`, CSRLIN's `CSRLN1`, and the functions MAXFILES and
+  MAXRAM (`FN_MAX`) and HIMEM (`FN_HIMEM`), by MN2. The RAM files' part of the module, from L_1E7B on, comes next.
 
 ## Names that are not Microsoft's or Tandy's
 
@@ -153,7 +153,7 @@ The IDs are M100.
 | `VALPTR`, `VALCHR`, `ERRVEC`, `OUTSUB`, `INPSUB`, `FAC` | The byte VAL zeroes and its old value, the vector a program's own error routine sets ($F652), the OUT and IN instructions in the RAM code's block, and the FAC (M100-5). `OUTPRT` and `INPORT`, their port bytes, are MBASIC's SDK names. |
 | `TRPON` to `TRPRUN`, `TRPTBL`, `TRPCNT`, `KEYTRP` | The ON COM, ON KEY and ON TIME$ traps' states and the routines that keep them (M100-17). |
 | `INLBRK`, `INLBS`, `INLTAB`, `INLPOS`, `INLFIL`, `INLCOL` | INLIN's line editor and its reading of a LOADed file (M100-17). |
-| `CLKARG` to `SETTIM`, `TRPSET` to `TRPLIN`, `TICK`, `PWRRLD`, `KEYPRT`, `KEYTXT`, `PSETC`, `GLINE`, `DRWLIN`, `GETXY`, `PRTAT`, `SETSCR`, `CSRLN1` | Commands.asm's statements and the 4 ms interrupt (M100-18). |
+| `SETTIM`, `CLKARG` to `CLKDIG`, `GETCLK`, `TIMCMD`, `TRPSET` to `TRPLIN`, `TICK`, `PWRRLD`, `KEYPRT`, `KEYTXT`, `PSETC`, `GLINE`, `DRWLIN`, `GETXY`, `PRTAT`, `SETSCR`, `CSRLN1` | Commands.asm's statements and the 4 ms interrupt (M100-18). |
 | `DBLNXT`, `LSTEND`, `HIMEM` | NEXT's double-precision step, LIST's end, and the top of BASIC's memory ($F5F4). |
 | `STKTOP` | Level II's name (Level2.asm) for the bottom of string space, which the stack sits below: MENU sets it from `MEMSIZ`, and CLEAR, the stack and string space are bounded by it. |
 

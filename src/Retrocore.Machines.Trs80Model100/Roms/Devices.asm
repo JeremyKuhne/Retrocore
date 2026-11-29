@@ -1246,6 +1246,9 @@ L_199A:
     INX H
     RET
 
+;; Reads the clock chip into the clock's buffer at $F923 (L_7329), with interrupts off.
+;;
+;; Keeps: HL
 GETCLK:
     PUSH H
     LXI H,$F923

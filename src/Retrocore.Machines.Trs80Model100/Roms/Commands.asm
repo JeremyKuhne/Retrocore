@@ -1,5 +1,6 @@
-;; MODEL 100 ROM: THE MODEL 100'S OWN STATEMENTS: TIME$, DATE$, DAY$, IPL, COM, MDM, KEY, PSET, PRESET, SOUND,
-;; MOTOR, CALL, SCREEN, LCOPY, FILES, KILL, NAME AND NEW
+;; MODEL 100 ROM: THE MODEL 100'S OWN STATEMENTS: TIME$, DATE$, DAY$, IPL, COM, MDM, KEY, THE 4 MS INTERRUPT,
+;; PSET, PRESET, LINE, PRINT @, CSRLIN, MAX, HIMEM, WIDTH, SOUND, MOTOR, CALL, SCREEN, LCOPY, FILES, KILL, NAME AND
+;; NEW
 ;;
 ;; Runs at $19AB-$220E. Model100.asm describes the ROM as a whole and how it is named.
 
@@ -11,7 +12,8 @@
 ;; not set keep their values.
 ;;
 ;; In:    HL = the text after TIME$, A = the character there
-;; Errors: Syntax error for a time not of the form hh:mm:ss, or an hour, minute or second out of range
+;; Errors: Syntax error for a time not of the form hh:mm:ss, or a first digit above 2 for the hour or above 5 for
+;;   the minutes and seconds (25:00:00 is taken)
 ST_TIME:
     CPI TK_EQUAL                        ; TIME$ =
     JNZ TIMCMD                          ; or TIME$ ON, OFF or STOP
@@ -30,7 +32,7 @@ SETTIM:
 ;; DATE$ = "mm/dd/yy": sets the clock's month, day and year.
 ;;
 ;; Remarks: The month is read as a number (GETBYT, on the string's text), 1 to 12; the day's first digit must be
-;; below 4. D_F655, the month TICK last saw, is cleared.
+;; below 4. D_F655, the month the Model 100's TICK last saw, is cleared.
 ;;
 ;; In:    HL = the text after DATE$
 ;; Errors: Syntax error for a date not of the form mm/dd/yy
@@ -103,7 +105,7 @@ ST_DAY_3:
     JNZ ST_DAY_1
     JMP SNERR                           ; none matched
 
-;; Reads = and a string for TIME$, DATE$ or DAY$, after reading the clock into its buffer.
+;; Reads = and a string for TIME$, DATE$ or DAY$, then reads the clock into its buffer.
 ;;
 ;; Remarks: The text pointer after the expression is stacked under the return address, for SETTIM's POP H.
 ;;
@@ -136,6 +138,7 @@ CLKAR2:
 ;; and second's first below 6.
 ;;
 ;; In:    HL = the text, at the =
+;; Out:   DE = $F923; the text after the string is stacked under the return address
 ;; Errors: Syntax error for a string not of the form hh:mm:ss
 TIMARG:
     CALL CLKARG
@@ -180,12 +183,13 @@ CLKDIG:
     STAX D                              ; store it
     RET
 
-;; IPL "name": sets the program the menu runs at power on, or IPL alone forgets it.
+;; IPL "name": sets the program the menu runs at power on; IPL alone, or an empty name, forgets it.
 ;;
 ;; Remarks: The name, at most 9 characters, goes to $FAAF with a carriage return and a zero after it.
 ;;
 ;; In:    HL = the text after IPL, zero = set at the end of the statement
 ;; Errors: Illegal function call for a name of 10 or more characters
+;; Entry: ST_IPL_2 = forgets it, with A = 0 (Startup.asm's cold start)
 ST_IPL:
     JZ ST_IPL_2                         ; IPL alone forgets it
     CALL CLKAR2                         ; the name
@@ -225,7 +229,8 @@ TIMCMD:
     PUSH H
     LXI H,TRPTBL+3                      ; TIME$'s state
 
-;; Turns the trap at HL on, off or stopped, then goes on at NEWSTT_1, which checks for a trap to run at once.
+;; Turns the trap at HL on, off or stopped, then goes on at NEWSTT_1, past NEWSTT's trap checks, so no trap runs
+;; before the next statement.
 ;;
 ;; In:    HL = the trap's state, A = the ON, OFF or STOP token; the text on the stack, then NEWSTT's return
 TRPSET:
@@ -235,7 +240,7 @@ TRPSET_1:
     POP H                               ; HL = the text
     POP PSW                             ; drop NEWSTT's return
     RST 2                               ; past the token
-    JMP NEWSTT_1                        ; go on, checking for a trap at once
+    JMP NEWSTT_1                        ; go on, past the trap checks
 
 ;; KEY(n) ON, OFF or STOP: sets function key n's trap.
 ;;
@@ -305,7 +310,8 @@ TRPCMD:
 ;; Reads the event an ON ... GOSUB names: COM or MDM, KEY, or TIME$ = "hh:mm:ss", the time stored as the alarm.
 ;;
 ;; In:    A = the token after ON, HL = the text there
-;; Out:   B = the first trap's number, C = how many there are, carry = set for none of them
+;; Out:   B = the first trap's number, C = how many there are, carry = set for none of them; HL = the text, at
+;;   the time string's last character for TIME$
 TRPSEL:
     CPI TK_COM
     LXI B,$0001                         ; trap 0, one of them
@@ -340,7 +346,7 @@ TRPLIN:
     ADD B
     MOV L,A
     MVI H,$00
-    LXI B,$F945                         ; TRPTBL+1: the traps' lines
+    LXI B,TRPTBL+1                      ; the traps' lines
     DAD B
     MOV M,E
     INX H
@@ -348,14 +354,15 @@ TRPLIN:
     POP H
     RET
 
-;; The RST 7.5 interrupt, every 4 ms: counts the half seconds, the power-off timer and the alarm, then scans the
-;; keyboard.
+;; The RST 7.5 interrupt, every 4 ms: counts the half seconds, the power-off timer and the alarm, then goes on to
+;; the cursor's blink and the keyboard's scan.
 ;;
 ;; Remarks: Every 125 ticks, half a second, it reads the clock into $F933 and compares it with the alarm at $F93D,
 ;; recording ON TIME$'s event once (D_F943); every 12 of those, 6 seconds, it counts the power-off timer at $F931
 ;; down, setting $F932 to $FF when it runs out, but reloads it from D_F657 while a program runs. On the Model 100 a
-;; new month below the last one (D_F655) counts the year up. It goes on at L_7682 and L_7391, the keyboard's scan.
-;; D_F5FF is a hook in RAM, called first.
+;; new month below the last one (D_F655) counts the year up. Every tick goes on at L_7391, the cursor's blink, which
+;; returns through L_7055, the keyboard's scan; each half second first calls L_7682, LcdDriver.asm's routine for the
+;; device on ports $80-$83. D_F5FF is a hook in RAM, called first.
 TICK:
     CALL D_F5FF                         ; the RAM hook
     PUSH H
@@ -418,7 +425,7 @@ TICK_3:
 .if MODEL = 100
 TICK_4:
     LDA D_F93C                          ; the clock's month
-    LXI H,$F655
+    LXI H,D_F655
     CMP M
     MOV M,A
     JNC TICK_5                          ; not below the last: the same year
@@ -447,8 +454,8 @@ L_1B8F:
     INR A
     RET
 
-;; The Tandy 102's start of TEXT's editing for EDIT: keeps the cursor in D_F6E7, makes L_66E6 the error routine
-;; (ERRVEC), and goes on at L_659B.
+;; The Tandy 102's start of TEXT's FIND (Control-N, L_6551): keeps the cursor in D_F6E7, makes L_66E6 the error
+;; routine (ERRVEC), and goes on at L_659B.
 L_1B98:
     LHLD CSRY
     SHLD D_F6E7
@@ -465,7 +472,7 @@ L_1BA8:
 .endif
 
 TICK_5:
-    CALL L_7682                         ; the keyboard scan
+    CALL L_7682                         ; the device on ports $80-$83
 
 TICK_6:
     JMP L_7391
@@ -478,7 +485,8 @@ PWRRLD:
 
 ;; KEY LIST, KEY(n) ON/OFF/STOP, KEY ON/OFF/STOP, or KEY n, "text": lists or sets the function keys.
 ;;
-;; Remarks: The keys' texts are 16 bytes each at $F789; a text has at most 15 characters, a zero after it.
+;; Remarks: The keys' texts are 16 bytes each at $F789; a longer text than 15 characters is cut short, a zero
+;; after it.
 ;;
 ;; In:    HL = the text after KEY, A = the character there
 ;; Errors: Illegal function call for a key not 1 to 8 or a text with a zero byte
@@ -502,7 +510,7 @@ ST_KEY_1:
 ;; Prints a key's 16 characters and 3 spaces.
 ;;
 ;; In:    HL = the key's text
-;; Out:   HL = past it
+;; Out:   HL = past it, B = 0
 KEYPRT:
     MVI B,$10                           ; 16 characters
     CALL KEYTXT
@@ -514,9 +522,9 @@ KEYPRT_1:
     JNZ KEYPRT_1
     RET
 
-;; Prints B characters at HL, each control character and DEL as a space.
+;; Prints B characters at HL, each control character and DEL as a space, for KEY LIST and the function keys' line.
 ;;
-;; Out:   A = a space, HL = past them
+;; Out:   A = a space, B = 0, HL = past them
 KEYTXT:
     MOV A,M
     CPI $7F
@@ -535,8 +543,8 @@ KEYTXT_2:
     MVI A,' '
     RET
 
-;; KEY n, "text": stores the text, then shows the function keys' line and calls L_6C93, which copies the
-;; texts between $F789 and $F80A.
+;; KEY(n) and KEY ON, OFF or STOP go to KEYCMD and KEYALL; KEY n, "text" stores the text, then shows the function
+;; keys' line (FNKSB, when it is on) and calls L_6C93, which copies the 128 bytes at $F789 to $F80A.
 ST_KEY_2:
     CPI '('                             ; KEY(n)
     JZ KEYCMD
@@ -722,7 +730,7 @@ GLINE_6:
 
 ;; Draws the line from H, L to D, E, a point at a time through D_F660.
 ;;
-;; Remarks: Bresenham's way: the step along the longer axis and the one along the shorter are INR or DCR opcodes
+;; Remarks: Bresenham's way: the step along the shorter axis and the one along the longer are INR or DCR opcodes
 ;; stored in the RAM routines at D_F663 and D_F665.
 ;;
 ;; In:    H = x1, L = y1, D = x2, E = y2
@@ -733,7 +741,7 @@ DRWLIN:
     PUSH B
     MOV A,L
     SUB E
-    JNC DRWLIN_1                        ; x2 above x1?
+    JNC DRWLIN_1                        ; y1 not below y2: no swap
     XCHG                                ; otherwise swap the points
     CMA
     INR A
@@ -746,7 +754,7 @@ DRWLIN_1:
     JNC DRWLIN_2
     CMA
     INR A
-    INR C                               ; DCR D for y going down
+    INR C                               ; DCR D for x going left
 
 DRWLIN_2:
     CMP B
@@ -763,9 +771,9 @@ DRWLIN_3:
     MVI C,$1C
 
 DRWLIN_4:
-    STA D_F663                          ; the step along the longer axis
+    STA D_F663                          ; the step along the shorter axis
     MOV A,C
-    STA D_F665                          ; along the shorter
+    STA D_F665                          ; along the longer
     MOV B,H
     INR B
     MOV A,H
@@ -804,7 +812,7 @@ DRWLIN_7:
 ;; Remarks: The point is kept in D_F64E, as LINE's next start.
 ;;
 ;; In:    HL = the text, at the (
-;; Out:   D = x, E = y, A = the colour, HL = the text after the )
+;; Out:   D = x, E = y, A = the colour, HL = the text after the ), zero = set at the end of the statement
 ;; Errors: Illegal function call for a point off the screen
 GETXY:
     RST 1
@@ -843,7 +851,7 @@ GETXY_1:
 
 ;; Moves the cursor for PRINT @: the position is the row times the line's length plus the column.
 ;;
-;; In:    HL = the text after the @
+;; In:    HL = the text at the @
 ;; Out:   HL = the text after the comma
 ;; Errors: Illegal function call for a position off the screen
 PRTAT:
@@ -876,7 +884,7 @@ PRTAT_1:
     CALL POSIT                          ; move the cursor
     MOV A,H
     DCR A
-    STA TTYPOS                          ; TTYPOS, PRINT's column
+    STA TTYPOS                          ; PRINT's column
     POP H
     RET
 
@@ -886,7 +894,7 @@ FN_CSRLIN:
     LDA CSRY
     DCR A                               ; from 0
 
-;; Returns A as an integer in the FAC, skipping the character after the function.
+;; Returns A as an integer in the FAC, with HL past the function's last token.
 CSRLN1:
     CALL L_340A                         ; A as an integer
     POP H
@@ -1039,7 +1047,7 @@ ST_SCREEN:
     RET
 
 ;; Sets the screen: 0, the LCD, 40 by 8 with the cursor where it was (D_F640). Any other is set back to 0 and
-;; goes to RST 7's hook $3E first, for an external screen.
+;; goes to RST 7's hook $3E first, for an external screen, then is set to 40 by 8 with CLMLST 0.
 ;;
 ;; In:    A = the screen
 ;; Keeps: HL
@@ -1069,7 +1077,7 @@ SETSCR_1:
 ;; Keeps: HL
 PRTLCD:
     PUSH H
-    CALL L_4BA0                         ; end any line on the printer
+    CALL L_4BA0                         ; a carriage return to the printer
     LXI H,BEGLCD                        ; the screen's text
     MVI E,$08                           ; 8 lines
 

@@ -420,7 +420,7 @@ NTERL:
 ;; In:    HL = the text at the variable
 ;; Entry: VARRET = returns the address in DE as an integer
 NVRFIL:
-    CALL PTRGTN                         ; DE = the variable, 0 if there is none
+    CALL PTRGTN                         ; DE = the variable, 0 for a missing simple one
 
 VARRET:
     RST 1

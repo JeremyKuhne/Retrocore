@@ -449,7 +449,11 @@ ZERITA:
 
 ;; Works out the address of the element the stacked subscripts give.
 ;;
-;; Remarks: The offset is built a dimension at a time, then multiplied by the element's size: 2, 3, 4 or 8.
+;; Remarks: The offset is built a dimension at a time, then multiplied by the element's size: 2, 3, 4 or 8. Each
+;; pass leaves the pointer to the next dimension's size on the stack (XTHL), so the last leaves the first element's
+;; address, which DONMUL pops. Each
+;; pass leaves the pointer to the next dimension's size on the stack (XTHL), so the last leaves the first element's
+;; address, which DONMUL pops.
 ;;
 ;; In:    HL = the array's dimension count, A = 0; on the stack, the subscripts, then PTRGET's return
 ;; Out:   DE = the element's address, HL = the text after the subscripts, from TEMP2

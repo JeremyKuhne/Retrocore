@@ -113,13 +113,13 @@ The IDs are M100.
   ([the Model 100's BASIC thread](../../src/Retrocore.Debug/Trs80Model100DebugTarget.Basic.cs) and
   [BasicRom](../../src/Retrocore.Debug/BasicRom.cs), which it calls), and the ROM source's tests pin most of these and
   more names, `LCD` among them. A naming that renames one changes the debugger or the tests too.
-- M100-15. Variables.asm is MBASIC's PTRGET with names of two characters, as Level II's are: in MBASIC's
-  registers, the first in C and the second in B, and an entry the type, then the first and the second. It takes
-  MBASIC's names, with Level II's `EATEM` and `FINPTR` where MBASIC's labels are for its long names. `ERSFIN`, and the jumps for ERASE on zero,
-  stay, though nothing reaches them: there is no ERASE, and nothing sets SUBFLG to 1 (MN8).
+- M100-15. Variables.asm is MBASIC's PTRGET with names of two characters, as Level II's are: in MBASIC's registers,
+  the first in C and the second in B, and an entry the type, then the first and the second. It takes MBASIC's names,
+  with Level II's `EATEM` and `FINPTR` where MBASIC's labels are for its long names. `ERSFIN`, and the jumps for ERASE
+  on zero, stay, though nothing reaches them: there is no ERASE, and nothing sets SUBFLG to 1 (MN8).
 - M100-16. Misc.asm, DIMCON, and List.asm's LIST, BUFLIN and DEL follow Level II, and take its names, with
   MBASIC's `BGNRST`, `ISFLIO`, `FRMQNT` and `FRQINT`, which Level II lacks. BUFLIN is the Model III's, which
-  watches for quotes, DATA and remarks (`CPATC1` to `RESEXP` in Level2.asm, under MODEL = 3). STKERR still clears
+  watches for quotes, DATA and remarks (`CPATC1` to `RESEXP` in Level2.asm, for the Model III). STKERR still clears
   MBASIC's user function words, so they take MBASIC's names (`PRMLEN`, `NOFUNS`, `PRMLN2`, `FUNACT`, `PRMSTK`), as
   does `PRMPRV`, the chain GARBA2 follows, though the Model 100 has no DEF FN. A `JMP FCERR` before ISLET, which
   nothing reaches, loses its label, and so does MBASIC's `MORLN1` on an instruction BUFLIN never jumps to

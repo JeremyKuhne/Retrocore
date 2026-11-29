@@ -1,8 +1,8 @@
 ;; MODEL 100 ROM: LIST AND LLIST, PEEK AND POKE
 ;;
-;; Microsoft's LIST and BUFLIN, in Level II's form (Level2.asm): BUFLIN is the Model III's (MODEL = 3 there), which
-;; watches for quotes, DATA and remarks. Then DEL, which deletes lines, PEEK and POKE, and FRMQNT and FRQINT, which
-;; read an address from -32768 to 65535, as MBASIC's do (Mbasic/List.asm).
+;; Microsoft's LIST and BUFLIN, in Level II's form (Level2.asm): BUFLIN is the Model III's, which watches for
+;; quotes, DATA and remarks. Then DEL, which deletes lines, PEEK and POKE, and FRMQNT and FRQINT, which read an
+;; address from -32768 to 65535, as MBASIC's do (Mbasic/List.asm).
 ;;
 ;; Runs at $113B-$12CA. Model100.asm describes the ROM as a whole and how it is named.
 
@@ -77,7 +77,7 @@ NOSPAL:
     JMP LIST4
 
 LIST4_1:
-    POP B                               ; drop the next line's link
+    POP B                               ; drop this line's link to the next
 
 ;; Ends LIST: goes to L_5E82 when D_F651, EDIT's flag, is set; otherwise sends $1A, the end mark of a file LIST
 ;; writes, and goes to Ok.
@@ -106,7 +106,7 @@ LISPRT:
 ;; Remarks: At most 255 characters are stored; a longer line is cut short. DORES says where the line is: bit 0 =
 ;; inside quotes, bit 1 = inside DATA, bit 2 = inside a remark. A token inside any of them is copied as it is,
 ;; and a colon outside quotes ends DATA. CRUNCH's :REM before an apostrophe, and its colon before ELSE, are taken
-;; back. This is the Model III's BUFLIN (CPATC1 to RESEXP in Level2.asm, under MODEL = 3).
+;; back. This is the Model III's BUFLIN (CPATC1 to RESEXP in Level2.asm, for the Model III).
 ;;
 ;; In:    HL = the line's text, after its link and number
 ;; Out:   BUF = the line, ending in a zero unless it is cut short

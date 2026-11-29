@@ -25,7 +25,7 @@ INLIN:
 ;;
 ;; In:    DE = the next place in BUF, B = the count of characters in it, plus one
 INLINC:
-    CALL CHGET                          ; A = the key; carry: none to store
+    CALL CHGET                          ; A = the key; carry: skip it
     LXI H,INLINC                        ; each key returns here
     PUSH H
     RC
@@ -183,8 +183,8 @@ INLPOS_4:
 ;;
 ;; Remarks: For a RAM file (byte 4 of its control block is $F8, RAM:'s code), it prints a carriage return and
 ;; " Wait " (D_5593, which runs into D_5595), in reverse video every other line, as each line is read. At the file's end
-;; with no characters it closes the file, then runs the program when D_FC92, which LOAD sets for ,R (from its
-;; caller's carry), is nonzero; otherwise it goes to L_5EBA when D_F651, EDIT's flag, is nonzero, or to Ok.
+;; with no characters it closes the file, then runs the program when D_FC92, which LOAD sets for ,R, is nonzero;
+;; otherwise it goes to L_5EBA when D_F651, EDIT's flag, is nonzero, or to Ok.
 ;;
 ;; Out:   HL = BUFMIN
 INLFIL:

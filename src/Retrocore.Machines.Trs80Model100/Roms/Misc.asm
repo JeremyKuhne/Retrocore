@@ -41,9 +41,8 @@ BLTLOP:
 
 ;; Checks that 2*C bytes fit above the arrays and below the stack (REASON).
 ;;
-;; Out:   B = 0
-;;
 ;; In:    C = the number of words needed
+;; Out:   B = 0
 ;; Errors: Out of memory
 ;; Keeps: C, DE, HL
 GETSTK:
@@ -637,7 +636,7 @@ ST_CLEAR_2:
 ;;
 ;; Remarks: Each variable of a comma list is stepped in turn. Without a variable, the innermost FOR is stepped. The
 ;; FOR entry is ST_FOR's: the sign of the STEP, the type less 3, then padding (8 bytes for a single, 12 for an
-;; integer), the STEP and the limit in the type's size, the FOR's line and its text pointer.
+;; integer, none for a double), the STEP and the limit in the type's size, the FOR's line and its text pointer.
 ;;
 ;; In:    HL = the text after NEXT, zero = set if no variable follows
 ;; Errors: NEXT without FOR, Overflow for a variable that leaves its type's range, and PTRGET's errors

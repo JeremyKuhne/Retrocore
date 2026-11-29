@@ -45,11 +45,6 @@ internal sealed class Z80CtcChannel
     public bool Pending { get; set; }
 
     /// <summary>
-    ///  Gets or sets whether the channel's interrupt is being serviced.
-    /// </summary>
-    public bool InService { get; set; }
-
-    /// <summary>
     ///  Gets or sets the CLK/TRG input's level.
     /// </summary>
     public bool Input { get; set; }

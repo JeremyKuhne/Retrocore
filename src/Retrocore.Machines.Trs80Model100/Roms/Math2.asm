@@ -1178,7 +1178,7 @@ L_39C7:
 
 L_39CC:
     PUSH H
-    LXI H,$03F1
+    LXI H,INTXT
     CALL STROUT
     POP H
 

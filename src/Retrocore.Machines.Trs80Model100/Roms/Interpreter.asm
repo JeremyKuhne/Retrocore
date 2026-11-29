@@ -273,7 +273,7 @@ READY:
     CALL L_4B92                         ; FINPRT: output goes back to the screen
     CALL L_4F45                         ; close the file a LOAD was reading
     CALL L_4BB8                         ; start a new line if the cursor is not at its start
-    LXI H,$03F6                         ; "Ok"
+    LXI H,REDDY
     CALL STROUT
 
 ;; The command loop: reads a line and crunches it, running it at once or putting it into the program.

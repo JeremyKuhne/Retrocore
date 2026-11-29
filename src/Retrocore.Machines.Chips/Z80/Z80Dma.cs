@@ -18,6 +18,12 @@ namespace Retrocore.Machines.Chips;
 ///   0-2 <c>010</c>) RDY's polarity (bit 3 active high) and auto restart (bit 5); WR6 (bits 0-1 <c>11</c>) commands.
 ///   A block moves one byte more than its length, as Zilog's chip does.
 ///  </para>
+///  <para>
+///   It models what moves, not the bus: each tick, at most one in four clocks, reads a byte and writes it at once,
+///   while the CPU keeps the bus. There is no BUSREQ or BUSACK, the mode is kept but does not decide when the DMA
+///   would hold the bus, and the read and write cycles have no programmable timing. A length of 0 moves one byte
+///   here, where Zilog's manual has its chip move 65,537.
+///  </para>
 /// </remarks>
 public sealed class Z80Dma : IZ80DaisyDevice
 {

@@ -125,9 +125,10 @@ public sealed class Trs80Model2Machine : IMachine
         }
         else if (cycle.IsOpcodeFetch && cycle.Operation == BusOperation.Read)
         {
-            // RETI is ED 4D; the devices watch for it to end the service of the highest-priority interrupt. Like the
-            // Z80's peripherals, which watch the data bus during opcode fetches, this sees an NMI's ignored opcode
-            // fetch too: an NMI taken before an ED-prefixed instruction, whose handler starts with 4D, reads as RETI.
+            // RETI is ED 4D; the devices watch for it to end the service of the highest-priority interrupt. As the
+            // chips' manuals describe, this pairs a fetch of ED with the next opcode fetch, an NMI's ignored fetch
+            // among them; what the chips do with an ED and 4D that are not one RETI is unverified (see
+            // docs/Trs80Model3And2.md).
             if (_afterEd && cycle.Value == 0x4D) { ReturnFromInterrupt(); }
             _afterEd = cycle.Value == 0xED;
         }

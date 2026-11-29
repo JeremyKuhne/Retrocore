@@ -125,7 +125,9 @@ public sealed class KayproMachine : IMachine
         }
         else if (cycle.IsOpcodeFetch && cycle.Operation == BusOperation.Read)
         {
-            // RETI is ED 4D; the devices watch for it to end the service of the highest-priority interrupt.
+            // RETI is ED 4D; the devices watch for it to end the service of the highest-priority interrupt. As on the
+            // Model II, what the chips do with an ED and 4D that are not one RETI is unverified (see
+            // docs/Trs80Model3And2.md).
             if (_afterEd && cycle.Value == 0x4D) { ReturnFromInterrupt(); }
             _afterEd = cycle.Value == 0xED;
         }

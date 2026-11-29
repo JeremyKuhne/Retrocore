@@ -748,6 +748,7 @@ SPLP:
 ;; In:    DE = the text, at the ")", SP = at the return address, the count (in E), the string's descriptor
 ;; Out:   D_FC1A = the result's temporary descriptor, VALTYP = 3 (a string)
 ;; Entry: LEFT3 = RIGHT$, with the offset of the first character in A
+;;   LEFTUS = for PRINT USING: B characters from offset C of the string whose descriptor is at HL, HL kept
 FN_LEFT:
     CALL PREAM
     XRA A                               ; from the first character

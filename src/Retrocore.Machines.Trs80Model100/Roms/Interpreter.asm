@@ -862,6 +862,8 @@ SNGFOR:
 
 ;; Finishes the FOR entry: the step (and an integer loop's padding), the type and sign word, the variable and the
 ;; token, then goes on to the next statement.
+;;
+;; Entry: PUTFID = stacks only the FOR token's byte, the rest of the entry stacked
 STPSGN:
     POP H                               ; HL = the text
 
@@ -896,6 +898,7 @@ PUTFID:
 ;; statement after a colon, or the next line.
 ;;
 ;; In:    HL = the text after the last statement
+;; Entry: NEWSTT_1 = without the trap checks, GONE4 = runs the line whose link is at HL
 NEWSTT:
     CALL RCVX                           ; nonzero: RS-232 has a character
     CNZ L_4028                          ; ON COM's trap
@@ -936,6 +939,8 @@ NOTTRC:
 ;; Gets the first character of a statement and runs it, returning to NEWSTT afterwards.
 ;;
 ;; In:    HL = the text, just before the statement
+;; Entry: GONE3 = with the statement's first character fetched (A and the flags from CHRGTR), NEWSTT already
+;;   stacked, GONE2 = the same, the character not the end
 GONE:
     RST 2                               ; CHRGTR: A = the statement's first character
     LXI D,NEWSTT                        ; NEWSTT is every statement's return address

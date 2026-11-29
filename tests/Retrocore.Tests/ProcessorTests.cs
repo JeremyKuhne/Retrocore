@@ -795,7 +795,7 @@ public class ProcessorTests
         StatefulBus bus = cpu.Bus;
         cpu.Run(cycleBudget: 3);
         cpu.RestoreState(snapshot);
-        cpu.Bus = bus;
+        cpu.RestoreBus(bus);
         cpu.Run(cycleBudget: 3);
         reads.Should().Equal(1, 2, 3, 4, 5, 6, 4, 5, 6);
         cpu.CycleCount.Should().Be(6);

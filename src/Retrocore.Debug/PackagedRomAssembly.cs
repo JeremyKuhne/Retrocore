@@ -28,7 +28,7 @@ internal sealed class PackagedRomAssembly(string directory, IAssemblySourceResol
     {
         _built = null;
         _inputs.Clear();
-        _canReuse = AssemblySourcePaths.IsWithin(directory, root.Path) && Native(root);
+        _canReuse = AssemblySourcePaths.IsWithin(directory, root.Path);
         _inputs.Add(root);
         AssemblyResult result = assemble(this);
         if (result.Success && _canReuse) { _built = result; }
@@ -81,7 +81,7 @@ internal sealed class PackagedRomAssembly(string directory, IAssemblySourceResol
             // A fallback does not qualify: a higher-priority file could appear before source-map setup.
             string direct = AssemblySourcePaths.Resolve(fromPath, request);
             bool inside = AssemblySourcePaths.IsWithin(directory, source.Path);
-            _canReuse = inside && Native(source) && string.Equals(direct, source.Path, StringComparison.Ordinal);
+            _canReuse = inside && string.Equals(direct, source.Path, StringComparison.Ordinal);
             _inputs.Add(source);
         }
 
@@ -97,9 +97,9 @@ internal sealed class PackagedRomAssembly(string directory, IAssemblySourceResol
         return false;
     }
 
-    private static bool Native(AssemblySource source)
-    {
-        if (source.Dialect is not (null or AssemblyDialect.Native)) { return false; }
-        return !source.Text.Contains("dialect=", StringComparison.OrdinalIgnoreCase);
-    }
+    /// <summary>
+    ///  Excludes builds that selected a non-native dialect, which can read the build timestamp.
+    /// </summary>
+    /// <param name="dialect">The source's effective dialect.</param>
+    internal void SourceDialectSelected(AssemblyDialect dialect) => _canReuse &= dialect == AssemblyDialect.Native;
 }

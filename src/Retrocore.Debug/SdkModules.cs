@@ -650,6 +650,7 @@ internal static class SdkModules
             AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
             {
                 SourceResolver = sourceResolver,
+                SourceDialectSelected = launchAssembly is null ? null : launchAssembly.SourceDialectSelected,
                 PredefinedSymbols = predefined
             };
 

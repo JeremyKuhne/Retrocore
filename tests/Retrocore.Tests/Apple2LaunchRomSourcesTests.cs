@@ -120,6 +120,23 @@ public sealed class Apple2LaunchRomSourcesTests
     }
 
     /// <summary>
+    ///  A definition-expanded dialect override can introduce a build-time dependency from an unchanged file.
+    /// </summary>
+    [TestMethod]
+    public void DoesNotReuseAssemblyWithDefinitionExpandedDialect()
+    {
+        InSdk((folder, path, include) =>
+        {
+            File.WriteAllText(path, ".define D dialect\n.include \"Body.asm\" D=ca65\n");
+            File.WriteAllText(include, ".dword .time\n");
+            Apple2LaunchRomSources sources = new(folder, Model, autostart: true);
+            AssemblyResult boot = SdkModules.AssembleAppleSoft(path, Model, sources.AppleSoft);
+
+            Assert.AreNotSame(boot, SdkModules.AssembleAppleSoft(path, Model, sources.AppleSoft));
+        });
+    }
+
+    /// <summary>
     ///  The same Monitor path is reusable for the matching variant, not for the II's other Monitor.
     /// </summary>
     [TestMethod]

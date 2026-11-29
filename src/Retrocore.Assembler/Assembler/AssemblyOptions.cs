@@ -136,6 +136,11 @@ public sealed class AssemblyOptions
     public IAssemblySourceResolver? SourceResolver { get; init; }
 
     /// <summary>
+    ///  Observes the effective dialect of a preprocessed source after include overrides and source pragmas are applied.
+    /// </summary>
+    internal Action<AssemblyDialect>? SourceDialectSelected { get; init; }
+
+    /// <summary>
     ///  Gets quoted-include search paths, tried after the including document's directory.
     /// </summary>
     public IReadOnlyList<string> IncludePaths

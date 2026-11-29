@@ -56,8 +56,25 @@ WD1793 and four drives. `$FF40` selects the drive, side, motor and density, and 
 NMI and its DRQ release HALT, which Disk BASIC uses to move each sector's bytes. Disks are JVC images (`.dsk`,
 `.jvc`): 35 tracks of 18 256-byte sectors, with an optional header for other geometries; or DMK images (`.dmk`, or a
 `.dsk` whose DMK header gives its length). A changed disk saves to its image, keeping a JVC's header, or as `.dsk`,
-`.jvc` or `.dmk` ([Devices.md](Devices.md#the-debug-protocol)). The WD1793 is the Model I's controller, shared with the
-TRS-80's code.
+`.jvc` or `.dmk` ([Devices.md](Devices.md#the-debug-protocol)). The implementation is shared with the TRS-80's code,
+but the CoCo always uses the 179x command model, not the Model I's single-density FD1771.
+
+The [26-3022 service manual](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Color%20Computer%20Disk%20Interface%20Service%20Manual%20(Cat.%2026-3022)%20(Tandy).pdf)
+specifies a WD1793 clocked at 1 MHz. Control bit 5 selects FM when clear and MFM when set (the chip's DDEN input
+has the opposite polarity); it also gates INTRQ to NMI. It does not select a different chip. The
+[FD179x data sheet](https://archive.org/details/Western_Digital_FD179X_Data_Sheets_19xx_Western_Digital)
+specifies 6, 12, 20 and 30 ms Type I step rates at 1 MHz in either density, and a five-index-pulse ID search
+timeout. Sector bytes arrive every 64 microseconds in FM and 32 in MFM. Write-sector bit 0 selects `$FB` or
+the deleted mark `$F8`; read-sector status bit 5 reports a deleted mark.
+
+Later cartridges, including the FD-502, use a WD1773;
+[MAME's independently authored CoCo controller](https://github.com/mamedev/mame/blob/master/src/devices/bus/coco/coco_fdc.cpp)
+also documents both chips and the density/NMI/HALT wiring. Retrocore uses the shared 179x command model, not a
+separate cycle-complete WD1773 implementation. Its sector-level model and existing READY, head-settle and
+rotation approximations are unchanged: for example, MAME forces READY true, whereas Retrocore currently requires
+a mounted disk and a running motor. These checks establish the chip-family distinction, not complete board
+fidelity. [`CocoDiskTests`](../tests/Retrocore.Tests/CocoDiskTests.cs) checks the density-dependent transfers,
+record marks, step-rate command boundaries and fifth-index timeout without external ROMs.
 
 ## ROMs
 

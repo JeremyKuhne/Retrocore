@@ -271,7 +271,7 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
         for (int count = 0; count < cycles; count++)
         {
             _machine.StepCycle();
-            if (_machine.Processor.IsInstructionBoundary) { TrackBasic(); }
+            if (_machine.Processor.IsInstructionBoundary && !_machine.IsPoweredOff) { TrackBasic(); }
         }
 
         _calls.Reset();

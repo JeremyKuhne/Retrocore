@@ -639,7 +639,15 @@ public class PetSysProgramTests
         speed.Active(tape: true).Should().BeSameAs(deck);
         speed.TapeSkipPending.Should().Be(!damaged);
         if (damaged) { speed.FallBack(tape: true).Should().BeSameAs(deck); }
-        else { speed.FallBack(tape: true).Should().BeNull("the header is read before the data is skipped"); }
+        else
+        {
+            speed.FallBack(tape: true).Should().BeNull("the header is read before the data is skipped");
+            machine.Bus.Cassette2.Insert(KnownTape(prg), "other.tap", "TAP");
+            speed.TapeSkipPending.Should().BeFalse("a tape in the other Datasette refuses the transfer");
+            speed.FallBack(tape: true).Should().BeSameAs(deck);
+            machine.Bus.Cassette2.Eject();
+            speed.TapeSkipPending.Should().BeTrue();
+        }
 
         speed.Set(tape: true, MediaSpeed.Fast);
         speed.TapeSkipPending.Should().BeFalse();

@@ -256,8 +256,14 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
             entry = cached.Value;
         }
 
-        // Another tape or a disk unit refuses the transfer at its boundary, not here.
-        return entry.Transfer is { } transfer && transfer.Describes(deck) ? transfer : null;
+        // A disk unit or a tape in the other Datasette, which can arrive after the tape was verified, refuses it too.
+        CommodoreDatasette other = port == 1 ? machine.Bus.Cassette2 : machine.Bus.Cassette1;
+        return entry.Transfer is { } transfer
+            && transfer.Describes(deck)
+            && machine.Disks.Count == 0
+            && other.Tape is null
+                ? transfer
+                : null;
     }
 
     /// <summary>

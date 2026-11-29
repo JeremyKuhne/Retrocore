@@ -49,7 +49,10 @@ an Apple II disk such as DOS 3.3 in the built-in drive (the **Drives** view's dr
 ## The hardware
 
 - **Processor.** A 6502A at 2 MHz, which drops to 1 MHz while the beam draws a visible line with video on, or
-  always when the environment register asks. The Service Reference Manual gives 1.4 MHz on average.
+  always when the environment register asks. The Service Reference Manual gives 1.4 MHz on average. Since the
+  speed changes, the emulator paces the III, and the debugger counts its time and runs its deadlines, by the
+  14.318 MHz master clock, in ticks of the slots' 1.02 MHz (14.318 MHz / 14), the clock the VIAs and the sound
+  run at. Cycle counts, cycle budgets and breakpoints stay in the 6502's own cycles.
 - **Memory.** 32K banks. The last is the system bank, at `$0000-$1FFF` and `$A000-$FFFF`; the bank register
   (`$FFEF`) picks the one at `$2000-$9FFF`. Bank number 7 (15 with 512K) is bank 0, with the system RAM, as the
   memory board decodes it.

@@ -185,11 +185,32 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The III's clock changes with the environment register and the beam, so pacing uses the 1.4 MHz the Service
-    ///   Reference Manual gives as its average.
+    ///   The 1.4 MHz the Service Reference Manual gives as the III's average, which cycle budgets, typing and
+    ///   throughput count in. The 6502 runs at 1 or 2 MHz as the environment register and the beam allow, so pacing
+    ///   uses <see cref="MachineHertz"/>, and <see cref="CyclesWithin"/> counts from the master clock.
     ///  </para>
     /// </remarks>
     public int ClockHertz => 1_400_000;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The slot clock's ticks, which the VIAs and the sound run at.
+    ///  </para>
+    /// </remarks>
+    public ulong MachineTicks => _machine.SlotClockTicks;
+
+    /// <inheritdoc/>
+    public double MachineHertz => Apple3Machine.SlotClockHertz;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Counted from the master clock, as a 2 MHz cycle is shorter than a tick and <see cref="MachineTicks"/> leaves
+    ///   out the part of the current one already gone.
+    ///  </para>
+    /// </remarks>
+    public int CyclesWithin(ulong ticks, int maximum) => _machine.CyclesBefore(ticks, maximum);
 
     /// <inheritdoc/>
     public bool Accelerated => FastDisk && _machine.Drives.Any(drive => drive.Head.Motor);
@@ -530,8 +551,9 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   About 30 ms a key and 300 ms after a line, at the III's 2 MHz: SOS takes each key into its type-ahead buffer
-    ///   at once, which overflows if a pasted program comes faster than Apple III Pascal's Editor reads it.
+    ///   About 43 ms a key and 430 ms after a line by the master clock, whatever speed the 6502 runs at, as hosts count
+    ///   them at the 1.4 MHz <see cref="ClockHertz"/>: SOS takes each key into its type-ahead buffer at once, which
+    ///   overflows if a pasted program comes faster than Apple III Pascal's Editor reads it.
     ///  </para>
     /// </remarks>
     public (ulong Key, ulong Line)? TypingPace => _fastIo ? (30_000UL, 600_000UL) : (60_000UL, 600_000UL);

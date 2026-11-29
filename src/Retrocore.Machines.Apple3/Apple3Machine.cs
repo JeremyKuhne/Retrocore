@@ -28,8 +28,15 @@ namespace Retrocore.Machines.Apple3;
 /// </remarks>
 public sealed class Apple3Machine : IMachine
 {
+    /// <summary>
+    ///  The rate <see cref="SlotClockTicks"/> counts at: the slots' and VIAs' 14.318 MHz / 14, which is
+    ///  1,022,727 3/11 Hz.
+    /// </summary>
+    public const double SlotClockHertz = 11_250_000 / 11.0;
+
     private const int SlowCycle = 14_031;           // 912 / 65 dots
     private const int FastCycle = 7_516;
+    private const int SlotClockTick = 14_000;       // 14 dots
     private const int LineLength = 912_000;
     private const int VisibleLength = 560_000;
     private const int FrameLines = 262;
@@ -109,6 +116,30 @@ public sealed class Apple3Machine : IMachine
     ///  Gets the time since power-on, in thousandths of a 14.318 MHz dot.
     /// </summary>
     public long Time { get; private set; }
+
+    /// <summary>
+    ///  Gets the slot clock's ticks since power-on, at <see cref="SlotClockHertz"/>: the master clock's time, whatever
+    ///  speed the 6502 runs at, so a host paces on it. It goes on across RESET.
+    /// </summary>
+    public ulong SlotClockTicks => (ulong)(Time / SlotClockTick);
+
+    /// <summary>
+    ///  Gets how many cycles at the 6502's slowest rate fit before a number of slot clock ticks from now, counting from
+    ///  the master clock's time, so the part of the current tick already gone is not given again.
+    /// </summary>
+    /// <param name="ticks">The slot clock ticks left, to the tick a deadline falls on.</param>
+    /// <param name="maximum">The most cycles wanted.</param>
+    /// <returns>The cycles: at least one, as a cycle cannot be split, and at most <paramref name="maximum"/>.</returns>
+    public int CyclesBefore(ulong ticks, int maximum)
+    {
+        maximum = Math.Max(1, maximum);
+        if (ticks == 0) { return 1; }
+
+        // So many ticks hold more than the maximum, however much of the current one has gone.
+        if (ticks > 2 * (ulong)maximum) { return maximum; }
+        ulong left = ticks * SlotClockTick - (ulong)(Time % SlotClockTick);
+        return (int)Math.Clamp(left / SlowCycle, 1UL, (ulong)maximum);
+    }
 
     /// <summary>
     ///  Gets the cycles since power-on, which go on while the SoftCard /// holds the 6502.

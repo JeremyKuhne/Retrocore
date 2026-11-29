@@ -136,7 +136,7 @@ internal sealed partial class DebugSession
         MediaSpeed mode = MediaSpeedSettings.Boot(tape: false);
         ulong start = Target.CycleCount;
         long began = Stopwatch.GetTimestamp();
-        RunToEntry(build, pace: mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.ClockHertz) : default);
+        RunToEntry(build, pace: mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.MachineHertz) : default);
         RecordImageLoad(tape: false, mode, device, skipped: false, start, began);
     }
 

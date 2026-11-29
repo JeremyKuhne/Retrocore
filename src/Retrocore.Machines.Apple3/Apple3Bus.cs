@@ -85,6 +85,9 @@ public sealed class Apple3Bus : IOpcodeFetchBus
 
     // The Apple III's 14.318181 MHz master clock, in thousandths of a dot, the bus's unit of time.
     private const int ViaPeriod = 14_000;                // 14M / 14
+    // The master clock is 157.5 MHz / 11, so the VIAs tick 157,500,000 / 14 = 11,250,000 times every 11 seconds.
+    private const int ViaClocks = 11_250_000;
+    private const int ViaClockSeconds = 11;
     private const int PaddlePeriod = 15_072;             // the analog ramp's 950 kHz
     private const int BeepPeriod = 7_159_090;            // $C040's 2 kHz
     // The symbols typed with SHIFT on the III's keyboard.
@@ -186,9 +189,10 @@ public sealed class Apple3Bus : IOpcodeFetchBus
     public Mm58167 Clock { get; } = new();
 
     /// <summary>
-    ///  Gets the sound: the speaker (or bell) and VIA 1's 6-bit DAC, mixed at the VIAs' 1.02 MHz.
+    ///  Gets the sound: the speaker (or bell) and VIA 1's 6-bit DAC, mixed at the VIAs' 14.318 MHz / 14, which is
+    ///  exactly 11,250,000 ticks every 11 seconds (1,022,727 3/11 Hz).
     /// </summary>
-    public Apple2Audio Audio { get; } = new();
+    public Apple2Audio Audio { get; } = new(48000, ViaClocks, ViaClockSeconds);
 
     /// <summary>
     ///  Gets the smooth-scroll offset, 0-7: VA, VB and VC, set at <c>$C0E0-$C0E5</c> alongside the disk's phases.

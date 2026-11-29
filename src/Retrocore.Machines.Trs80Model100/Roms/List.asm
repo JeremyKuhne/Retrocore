@@ -251,7 +251,7 @@ ST_POKE:
     CALL FRMQNT
     PUSH D
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CALL GETBYT
     POP D
     STAX D

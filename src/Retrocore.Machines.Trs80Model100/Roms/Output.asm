@@ -277,7 +277,7 @@ L_4CB3:
 L_4CBF:
     CALL L_4C84
     JZ CFERR
-    SHLD D_FC8C
+    SHLD PTRFIL
     RST 7
     .byte $0C                           ; the hook's offset in the table at $FADA
     RET

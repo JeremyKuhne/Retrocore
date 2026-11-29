@@ -160,7 +160,7 @@ L_7E43:
     CALL L_1A96
     STA D_F932
     MVI A,$3A
-    STA D_F680
+    STA KBUF-1
     LXI H,$FBD4
     SHLD D_FBD9
     SHLD STKTOP
@@ -263,14 +263,14 @@ D_7F01:
 
 ST_MAX:
     RST 1
-    .byte $9D                           ; SYNCHR: the FILES token
+    .byte TK_FILES                      ; SYNCHR
     RST 1
-    .byte $DD                           ; SYNCHR: the = token
+    .byte TK_EQUAL                      ; SYNCHR
     CALL GETBYT
     JNZ SNERR
     CPI $10
     JNC FCERR
-    SHLD D_FB99
+    SHLD TEMP
     PUSH PSW
     CALL L_4E22
     POP PSW

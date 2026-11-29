@@ -26,14 +26,14 @@ ST_DATE:
     LXI D,$F92C
     STAX D
     RST 1
-    .byte $2F                           ; SYNCHR: '/'
+    .byte '/'                           ; SYNCHR
     DCX D
     CALL L_1A6A
     CPI $04
     JNC SNERR
     CALL L_1A6A
     RST 1
-    .byte $2F                           ; SYNCHR: '/'
+    .byte '/'                           ; SYNCHR
     LXI D,$F92F
     CALL L_1A6A
     CALL L_1A6A
@@ -82,7 +82,7 @@ L_1A1F:
 
 L_1A2C:
     RST 1
-    .byte $DD                           ; SYNCHR: the = token
+    .byte TK_EQUAL                      ; SYNCHR
 
 L_1A2E:
     CALL FRMEVL
@@ -113,10 +113,10 @@ L_1A42:
     JNC SNERR
     CALL L_1A6A
     RST 1
-    .byte $3A                           ; SYNCHR: ':'
+    .byte ':'                           ; SYNCHR
     CALL L_1A62
     RST 1
-    .byte $3A                           ; SYNCHR: ':'
+    .byte ':'                           ; SYNCHR
 
 L_1A62:
     CALL L_1A6A
@@ -176,7 +176,7 @@ L_1AAC:
     POP H
     POP PSW
     RST 2
-    JMP L_0811
+    JMP NEWSTT_1
 
 L_1AB2:
     CALL GETBYT
@@ -359,7 +359,7 @@ L_1B98:
     LHLD CSRY
     SHLD D_F6E7
     LXI H,L_66E6
-    SHLD D_F652
+    SHLD ERRVEC
     JMP L_659B
 
 L_1BA7:
@@ -451,7 +451,7 @@ L_1BF6:
     PUSH H
     XCHG
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CALL FRMEVL
     PUSH H
     CALL FRESTR
@@ -518,14 +518,14 @@ L_1C6D:
     CNZ L_1D2E
     PUSH D
     RST 1
-    .byte $D1                           ; SYNCHR: the - token
+    .byte TK_MINUS                      ; SYNCHR
     CALL L_1D2E
     PUSH D
     LXI D,PLOT
     JZ L_1C94
     PUSH D
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CALL GETBYT
     POP D
     RRC
@@ -542,12 +542,12 @@ L_1C94:
     XCHG
     JZ L_1CD2
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     RST 1
-    .byte $42                           ; SYNCHR: 'B'
+    .byte 'B'                           ; SYNCHR
     JZ L_1CBC
     RST 1
-    .byte $46                           ; SYNCHR: 'F'
+    .byte 'F'                           ; SYNCHR
     POP D
     XTHL
     MOV A,E
@@ -669,13 +669,13 @@ L_1D27:
 
 L_1D2E:
     RST 1
-    .byte $28                           ; SYNCHR: '('
+    .byte '('                           ; SYNCHR
     CALL GETBYT
     CPI $F0
     JNC FCERR
     PUSH PSW
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CALL GETBYT
     CPI $40
     JNC FCERR
@@ -694,10 +694,10 @@ L_1D2E:
 L_1D54:
     PUSH D
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CALL GETBYT
     RST 1
-    .byte $29                           ; SYNCHR: ')'
+    .byte ')'                           ; SYNCHR
     MOV A,E
     POP D
     RET
@@ -705,10 +705,10 @@ L_1D54:
 L_1D5F:
     CALL GETINT
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     PUSH H
     XCHG
-    LDA D_F63C
+    LDA LINLEN
     CMA
     INR A
     MOV C,A
@@ -720,7 +720,7 @@ L_1D6F:
     MOV D,L
     DAD B
     JC L_1D6F
-    LDA D_F63C
+    LDA LINLEN
     INR D
     CMP D
     JC FCERR
@@ -752,11 +752,11 @@ L_1D9B:
     CPI $9D
     JZ L_1DB2
     RST 1
-    .byte $52                           ; SYNCHR: 'R'
+    .byte 'R'                           ; SYNCHR
     RST 1
-    .byte $41                           ; SYNCHR: 'A'
+    .byte 'A'                           ; SYNCHR
     RST 1
-    .byte $4D                           ; SYNCHR: 'M'
+    .byte 'M'                           ; SYNCHR
     PUSH H
     RST 7
     .byte $02                           ; the hook's offset in the table at $FADA
@@ -793,7 +793,7 @@ ST_SOUND:
     JNZ FCERR
     PUSH D
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CALL GETBYT
     ANA A
     MOV B,A
@@ -814,7 +814,7 @@ ST_MOTOR:
     SUI $CB
     JZ L_1DF5
     RST 1
-    .byte $97                           ; SYNCHR: the ON token
+    .byte TK_ON                         ; SYNCHR
     DCX H
     MOV A,H
 
@@ -832,7 +832,7 @@ ST_CALL:
     RST 2
     JZ L_1E1B
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CPI $2C
     JZ L_1E14
     CALL GETBYT
@@ -841,7 +841,7 @@ ST_CALL:
 L_1E14:
     PUSH PSW
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CALL FRMQNT
     POP PSW
 
@@ -861,7 +861,7 @@ ST_SCREEN:
     RST 2
     RZ
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     CALL GETBYT
     PUSH H
     ANA A
@@ -886,7 +886,7 @@ L_1E52:
     SHLD CSRY
     XCHG
     SHLD D_F63B
-    STA D_F676
+    STA CLMLST
     POP H
     RET
 
@@ -943,7 +943,7 @@ L_1E91:
     JNZ L_1EBA
     RST 2
     RST 1
-    .byte $52                           ; SYNCHR: 'R'
+    .byte 'R'                           ; SYNCHR
     POP PSW
     MVI A,$80
     STC
@@ -990,9 +990,9 @@ L_1EF8:
     RST 2
     JZ L_1F10
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     RST 1
-    .byte $41                           ; SYNCHR: 'A'
+    .byte 'A'                           ; SYNCHR
     POP B
     DCR B
     JZ NMERR
@@ -1033,7 +1033,7 @@ L_1F42:
 
 L_1F45:
     MVI C,$03
-    LDA D_F63C
+    LDA LINLEN
     CPI $28
     JZ L_1F51
     MVI C,$06
@@ -1202,9 +1202,9 @@ ST_NAME:
     PUSH D
     CALL L_224C
     RST 1
-    .byte $41                           ; SYNCHR: 'A'
+    .byte 'A'                           ; SYNCHR
     RST 1
-    .byte $53                           ; SYNCHR: 'S'
+    .byte 'S'                           ; SYNCHR
     CALL L_207A
     MOV A,D
     POP D

@@ -4,7 +4,7 @@
 
 TEXT:
     LXI H,L_5DFB
-    SHLD D_F652
+    SHLD ERRVEC
     LXI H,D_5E22
     CALL STFNK
     XRA A
@@ -49,12 +49,12 @@ L_5E5A:
     LXI H,$2020
     SHLD D_FC99
     LXI H,L_5EDA
-    SHLD D_F652
+    SHLD ERRVEC
     LXI D,$F802
     LXI H,D_5F48
     CALL L_4D12
     LXI H,L_5ED5
-    SHLD D_F652
+    SHLD ERRVEC
     POP PSW
     POP H
     PUSH H
@@ -83,7 +83,7 @@ L_5E94:
 L_5EAB:
     XRA A
     LXI H,L_5EEB
-    SHLD D_F652
+    SHLD ERRVEC
     LXI H,D_5F48
     MVI D,$F8
     JMP L_4D9E
@@ -96,7 +96,7 @@ L_5EBD:
     STA D_F651
     MOV L,A
     MOV H,A
-    SHLD D_F652
+    SHLD ERRVEC
     CALL L_1FF8
     CALL STKINI
     LDA D_FACC
@@ -114,7 +114,7 @@ L_5EDA:
     STA D_F651
     MOV L,A
     MOV H,A
-    SHLD D_F652
+    SHLD ERRVEC
     CALL L_4F45
     POP D
     JMP ERROR
@@ -209,7 +209,7 @@ L_5F71:
 L_5F9F:
     LXI H,D_5E4F
     SHLD D_F88A
-    LDA D_F63C
+    LDA LINLEN
     STA D_F922
     MVI A,$80
     STA D_F650
@@ -238,7 +238,7 @@ L_5F9F:
 L_5FDD:
     CALL L_5D53
     LXI H,L_5FDD
-    SHLD D_F652
+    SHLD ERRVEC
     PUSH H
     LDA D_F6DF
     STA D_F6E0
@@ -307,7 +307,7 @@ L_6056:
     RNZ
     MOV L,A
     MOV H,A
-    SHLD D_F652
+    SHLD ERRVEC
     RST 7
     .byte $38                           ; the hook's offset in the table at $FADA
     CALL L_65B9
@@ -384,7 +384,7 @@ L_60E2:
 
 L_60E8:
     LHLD CSRY
-    LDA D_F63C
+    LDA LINLEN
     INR H
     CMP H
     JNC L_6175
@@ -461,7 +461,7 @@ L_615B:
     LHLD CSRY
     DCR H
     JNZ L_6175
-    LDA D_F63C
+    LDA LINLEN
     MOV H,A
 
 L_6166:
@@ -575,7 +575,7 @@ L_61EC:
     JMP L_61D1
 
 L_61FD:
-    LDA D_F63C
+    LDA LINLEN
     MOV H,A
     CALL POSIT
     CALL L_6AF9
@@ -1359,7 +1359,7 @@ L_667C:
 
 L_667E:
     MOV C,A
-    LDA D_F63C
+    LDA LINLEN
     SUI $09
     LXI H,CSRX
     CMP M
@@ -1374,7 +1374,7 @@ L_667E:
 L_6691:
     CALL L_6598
     LXI H,L_66F2
-    SHLD D_F652
+    SHLD ERRVEC
     PUSH H
     LHLD CSRY
     SHLD D_F6E7
@@ -1427,7 +1427,7 @@ L_66F2:
     JMP L_66E9
 
 L_66FE:
-    LDA D_F63C
+    LDA LINLEN
     STA D_F922
     XRA A
     STA PRTFLG
@@ -1462,7 +1462,7 @@ L_673E:
     PUSH D
     CALL L_6598
     LXI H,L_66F2
-    SHLD D_F652
+    SHLD ERRVEC
     LHLD CSRY
     SHLD D_F6E7
     POP H
@@ -1498,7 +1498,7 @@ L_6774:
     JZ L_66E6
     PUSH H
     LXI H,L_67CB
-    SHLD D_F652
+    SHLD ERRVEC
     LHLD D_FB62
     SHLD D_F6E7
     STA D_FAC6

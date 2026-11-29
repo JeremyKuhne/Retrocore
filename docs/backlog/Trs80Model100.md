@@ -3,7 +3,8 @@
 Status: **phases 1, 2 and 3 built (2026-11-27)**, with WAV tapes but not yet byte tapes, and **phase 5's first part
 (2026-11-28)**: the ROM as an SDK source, byte-identical for both models and mapped by the debugger, its names
 started. [The guide](../Trs80Model100.md) covers them. Phase 5's second part, BASIC's debugging, is built too
-(2026-11-28); the modules' naming comes next, and phase 4, the serial port, the printer and the TPDD, follows.
+(2026-11-28), and the modules' naming has begun with BASIC's core (2026-11-29); the rest of the modules come
+next, and phase 4, the serial port, the printer and the TPDD, follows.
 
 ## Why the Model 100
 
@@ -464,6 +465,18 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   variables and loops a program leaves and write a number and a string BASIC reads back, and see BASIC's prompt only
   in BASIC;
   `tools/Test-Trs80Model100BasicDap.mjs`, which CI runs, debugs a file on both models.
+
+
+## Phase 5, part 3: the modules' naming (begun 2026-11-29)
+
+- **BASIC's core**, the first round: Interpreter.asm, Statements.asm, Evaluator.asm, Strings.asm and Tables.asm
+  are named and documented, every routine with a doc block, by reading each beside MBASIC's and Level II's code
+  ([the naming log](../conversions/Model100.md), decisions M100-10 to M100-14). Tokens and error codes are `TK_`
+  and `ERR_` constants; the RAM the modules use is named where its use is clear (`PTRFIL`, `KBUF`, `SUBFLG`,
+  `TEMP`, `ERRVEC`, `FAC` and others). Both models assemble byte for byte, and
+  `SdkDocumentationTests.Trs80Model100DocumentationIsCleanInTheEditor` lints the source.
+- **Next.** Variables, Misc, LineInput and List; then Commands; then the devices, the math package and the ROM's
+  programs.
 
 ## Still open
 

@@ -54,7 +54,7 @@ L_3F28:
     DCX H
 
 L_3F2C:
-    SHLD D_FB99
+    SHLD TEMP
 
 L_3F2F:
     CALL L_4009
@@ -108,12 +108,12 @@ STKERR:
     SHLD D_FBDB
     SHLD D_FBE4
     SHLD D_FBD4
-    STA D_FB96
+    STA SUBFLG
     PUSH H
     PUSH B
 
 L_3F9C:
-    LHLD D_FB99
+    LHLD TEMP
     RET
 
 L_3FA0:
@@ -290,7 +290,7 @@ L_4054:
     POP D
     POP H
     POP PSW
-    JMP L_0952
+    JMP TRPGOS
 
 L_4075:
     LXI H,$F944
@@ -311,7 +311,7 @@ ST_RESTORE:
     MOV H,B
     MOV L,C
     POP D
-    JNC L_094D
+    JNC ULERR
 
 L_4094:
     DCX H
@@ -360,9 +360,9 @@ DIRIS:
     CALL L_4B92
     CALL L_4BB8
     POP PSW
-    LXI H,$03FB
-    JNZ L_04F6
-    JMP L_0501
+    LXI H,BRKTXT
+    JNZ ERRFIN
+    JMP STPRDY
 
 ST_CONT:
     LHLD OLDTXT
@@ -409,7 +409,7 @@ ST_CLEAR:
     JZ L_4140
     POP H
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     PUSH D
     CALL FRMQNT
     DCX H
@@ -463,7 +463,7 @@ L_4140:
     CALL L_3F2C
     LDA D_FC82
     CALL L_7F2B
-    LHLD D_FB99
+    LHLD TEMP
     JMP NEWSTT
 
 ST_NEXT:
@@ -471,7 +471,7 @@ ST_NEXT:
 
 L_4177:
     CNZ L_4790
-    SHLD D_FB99
+    SHLD TEMP
     CALL FNDFOR
     JNZ NFERR
     SPHL
@@ -550,7 +550,7 @@ L_41E4:
     SHLD CURLIN
     MOV L,C
     MOV H,B
-    JMP L_0800
+    JMP PUTFID
 
 L_41F6:
     CALL L_2B75
@@ -566,7 +566,7 @@ L_4208:
     SPHL
     SHLD SAVSTK
     XCHG
-    LHLD D_FB99
+    LHLD TEMP
     MOV A,M
     CPI $2C
     JNZ NEWSTT
@@ -575,7 +575,7 @@ L_4208:
 
 L_421A:
     PUSH H
-    LHLD D_FC8C
+    LHLD PTRFIL
     MOV A,H
     ORA L
     POP H

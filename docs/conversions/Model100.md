@@ -51,6 +51,15 @@ the first stage, where each name came from, and what is left.
    `.if MODEL = 100` block. Both models were checked byte for byte at every step. From here the source is
    maintained by hand.
 
+4. **The modules' naming (part 3 on).** Each module is named and documented by reading it beside MBASIC's and
+   Level II's code: a script assembles both sources for their symbols, aligns the instruction streams again, and
+   writes a working copy with each aligned instruction's MBASIC or Level II line beside it and each aligned
+   label's doc block above it. A routine whose code is the same takes Microsoft's name and its comments, rewritten
+   for the Model 100 where they differ (the 25-byte FOR entry, BCD numbers, string space down to STKTOP); the rest
+   is named and documented from its own code. Every routine gets a doc block; the bytes are checked on both
+   models after every step, and `SdkDocumentationTests.Trs80Model100DocumentationIsCleanInTheEditor` lints the
+   modules. The first round covers Interpreter.asm, Statements.asm, Evaluator.asm, Strings.asm and Tables.asm.
+
 ## Decisions
 
 The IDs are M100.
@@ -69,8 +78,9 @@ The IDs are M100.
   Model 100's file errors from code 50 (`IEERR` to `CFERR`) by the same rule. Code 20 is `RWERR`, for the Model
   100's RW (RESUME without error), where MBASIC has `REERR`.
 - M100-5. No names from MBASIC's math package: the Model 100's numbers are BCD, its math package other code, and the
-  alignment found nothing there. The floating accumulator's bytes keep their `D_` names. The math package does use
-  some of the interpreter's scratch variables, such as `TEMP3` and `TEMP8`, under those names.
+  alignment found nothing there. The floating accumulator's first byte is `FAC` ($FC18, the SDK's name after
+  Microsoft's term), which doc blocks name; its other bytes keep their `D_` names. The math package does use some of
+  the interpreter's scratch variables, such as `TEMP3` and `TEMP8`, under those names.
 - M100-6. One source for both machines, `MODEL` 100 or 102. 355 of the Tandy 102's bytes differ; counting differences
   with at most three equal bytes between them as one, and widening each to whole instructions in both ROMs, they make
   51 places, 30 of them in the font ($770B-$7D32), and places within 24 bytes of each other share a block, which
@@ -82,6 +92,26 @@ The IDs are M100.
   label: the ROM keeps the RS-232 port's state there, and the name would read wrong at those uses.
 - M100-9. The five bytes at $770B, first named `KEYTAB`, are a command the ROM sends to the device on ports
   $80-$83, not the keyboard's tables, which follow the character set at $7BF1; neither has a name yet.
+- M100-10. Tokens and error codes are `TK_` and `ERR_` constants in `Equates.asm`, as MBASIC's are (MN9): a word's
+  token by its spelling without `$` or `(`, the operators by MBASIC's names, except that `^` is `TK_EXPONENT`
+  because `TK_POWER` is the POWER statement's. Each error is named by its two letters (`ERR_UL`, `ERR_DV0` for
+  `/0`). SYNCHR's byte is written as its character or its token.
+- M100-11. CRUNCH is Level II's code, not MBASIC's, so its labels are Level II's (`KLOOP` to `CRDONE`), with
+  `KRNSTR` for Level II's `STR1`, which stays the string package's (MBASIC's MN4).
+- M100-12. A label inside a routine that no source names is the routine's name and a number (`ERROR_1`,
+  `STPSGN_2`), MBASIC's MN3. A label nothing references and no source names is dropped, and the code under it, if
+  nothing reaches it, commented as such (MBASIC's MN8, which keeps such a label when Microsoft named it): a
+  `JMP ERROR` after `ENDCNJ` and a `JMP SNERR` after `ISMID`.
+  Where neither MBASIC nor Level II has a routine, Microsoft's 6502 BASIC may: `OUTSPC`, a space through OUTDO,
+  is its name (m6502.asm).
+- M100-13. `D_FB97` stays unnamed: nothing in the ROM sets it, EDENT clears it, and RETURN and RESUME test it, so
+  its branches never run. `D_FAD8`, a pointer that moves with DOSTRT and COSTRT when a line is typed, and `D_FCA7`,
+  which ERROR clears, wait for the modules that use them most.
+- M100-14. The debugger looks up `NEWSTT`, `GONE`, `READY`, `MAIN`, `ERROR`, `ERRTAB`, `MENU`, `L_5906`, `ST_RUN`,
+  `ST_CONT`, `CONSTP`, `STPEND` and `ENDCON`
+  ([the Model 100's BASIC thread](../../src/Retrocore.Debug/Trs80Model100DebugTarget.Basic.cs) and
+  [BasicRom](../../src/Retrocore.Debug/BasicRom.cs), which it calls), and the ROM source's tests pin most of these and
+  more names, `LCD` among them. A naming that renames one changes the debugger or the tests too.
 
 ## Names that are not Microsoft's or Tandy's
 
@@ -94,12 +124,15 @@ The IDs are M100.
 | `BASIC`, `TEXT`, `TELCOM`, `ADDRSS`, `SCHEDL` | The ROM's programs, named as the menu shows them. |
 | `COLD` | The cold start. |
 | `DIRTBL`, `DOSTRT`, `COSTRT`, `MNUNAM` | The file directory, the starts of the DO and CO files, and the menu's file name: what is typed at Select:, each name it formats for the screen and the name CHKDC looks for. It was first `PRGNAM`, read as the running program's name, which it is only when a name is typed at Select:. |
+| `ST_DEF_1` to `ST_DEF_3`, `DBLFOR`, `PUTFID`, `GOTOLN`, `ULERR`, `TRPGOS`, `DATAPH`, `ONTRAP`, `PRINTS`, `EXTIGN`, `LETCN7` | Points in the Model 100's own statements: DEFINT to DEFSTR as DEF and a word, FOR's double-precision path, the push of FOR's token, GOTO's search for the line in DE, the Undefined line entry (by its letters, M100-4, where MBASIC has `USERR`), the GOSUB an event trap makes, the skip of a statement for an empty INPUT reply, ON COM (or MDM), KEY and TIME$ GOSUB, a string PRINT prints without the fit check, ?Extra ignored, and LET's copy. |
+| `VALPTR`, `VALCHR`, `ERRVEC`, `OUTSUB`, `INPSUB`, `FAC` | The byte VAL zeroes and its old value, the vector a program's own error routine sets ($F652), the OUT and IN instructions in the RAM code's block, and the FAC (M100-5). `OUTPRT` and `INPORT`, their port bytes, are MBASIC's SDK names. |
 | `STKTOP` | Level II's name (Level2.asm) for the bottom of string space, which the stack sits below: MENU sets it from `MEMSIZ`, and CLEAR, the stack and string space are bounded by it. |
 
 ## Open questions
 
-- Most of the ROM is not named yet: the Model 100's own code, from the device drivers to TEXT and TELCOM, and the
-  math package. That is the next stage, module by module, with every routine documented.
+- Most of the ROM is not named yet: Variables, Misc, LineInput and List next, then Commands, the device drivers,
+  the math package and the ROM's programs, from TEXT to TELCOM. That is the next stage, module by module, with
+  every routine documented.
 - Microsoft's names taken from blocks of four or five instructions are the likeliest to be wrong. They are in the
   interpreter and the string package, where the code follows MBASIC's closely; the modules' naming checks each.
 - The Technical Reference names only entry points. Covington's System ROM Map, which names much more of the ROM, was

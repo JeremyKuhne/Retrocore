@@ -11,31 +11,31 @@ ST_OPEN:
 
 L_4CD7:
     RST 1
-    .byte $81                           ; SYNCHR: the FOR token
+    .byte TK_FOR                        ; SYNCHR
     CPI $84
     MVI E,$01
     JZ L_4CFC
     CPI $96
     JZ L_4CF2
     RST 1
-    .byte $41                           ; SYNCHR: 'A'
+    .byte 'A'                           ; SYNCHR
     RST 1
-    .byte $50                           ; SYNCHR: 'P'
+    .byte 'P'                           ; SYNCHR
     RST 1
-    .byte $50                           ; SYNCHR: 'P'
+    .byte 'P'                           ; SYNCHR
     RST 1
-    .byte $80                           ; SYNCHR: the END token
+    .byte TK_END                        ; SYNCHR
     MVI E,$08
     JMP L_4CFD
 
 L_4CF2:
     RST 2
     RST 1
-    .byte $50                           ; SYNCHR: 'P'
+    .byte 'P'                           ; SYNCHR
     RST 1
-    .byte $55                           ; SYNCHR: 'U'
+    .byte 'U'                           ; SYNCHR
     RST 1
-    .byte $54                           ; SYNCHR: 'T'
+    .byte 'T'                           ; SYNCHR
     MVI E,$02
     .byte $3E                           ; MVI A,$D7: skips the next byte
 
@@ -44,9 +44,9 @@ L_4CFC:
 
 L_4CFD:
     RST 1
-    .byte $41                           ; SYNCHR: 'A'
+    .byte 'A'                           ; SYNCHR
     RST 1
-    .byte $53                           ; SYNCHR: 'S'
+    .byte 'S'                           ; SYNCHR
     PUSH D
     MOV A,M
     CPI $23
@@ -95,7 +95,7 @@ L_4D38:
 L_4D45:
     CALL L_4C84
     JZ L_4D5D
-    SHLD D_FC8C
+    SHLD PTRFIL
     PUSH H
     MVI A,$02
     JC L_5123
@@ -114,7 +114,7 @@ L_4D5D:
     MOV M,A
     MOV H,A
     MOV L,A
-    SHLD D_FC8C
+    SHLD PTRFIL
     POP H
     ADD M
     MVI M,$00
@@ -155,7 +155,7 @@ L_4D8D:
     JNZ L_4D9F
     RST 2
     RST 1
-    .byte $52                           ; SYNCHR: 'R'
+    .byte 'R'                           ; SYNCHR
     POP PSW
     STC
 
@@ -169,7 +169,7 @@ L_4D9F:
     CALL L_4D12
 
 L_4DA6:
-    LHLD D_FC8C
+    LHLD PTRFIL
     LXI B,$0007
     DAD B
     POP PSW
@@ -210,9 +210,9 @@ ST_SAVE:
     STC
     JZ L_4DF9
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     RST 1
-    .byte $41                           ; SYNCHR: 'A'
+    .byte 'A'                           ; SYNCHR
     ORA A
     MVI E,$02
 
@@ -291,7 +291,7 @@ L_4E52:
     PUSH D
     PUSH B
     PUSH PSW
-    LHLD D_FC8C
+    LHLD PTRFIL
     MVI A,$04
     CALL L_4E65
     RST 7
@@ -318,7 +318,7 @@ L_4E7A:
     PUSH B
     PUSH H
     PUSH D
-    LHLD D_FC8C
+    LHLD PTRFIL
     MVI A,$06
     CALL L_4E65
     RST 7
@@ -334,14 +334,14 @@ L_4E8A:
 FN_INPUT:
     RST 2
     RST 1
-    .byte $24                           ; SYNCHR: '$'
+    .byte '$'                           ; SYNCHR
     RST 1
-    .byte $28                           ; SYNCHR: '('
+    .byte '('                           ; SYNCHR
     PUSH H
-    LHLD D_FC8C
+    LHLD PTRFIL
     PUSH H
     LXI H,$0000
-    SHLD D_FC8C
+    SHLD PTRFIL
     POP H
     XTHL
     CALL GETBYT
@@ -364,7 +364,7 @@ L_4EB8:
 L_4EBB:
     PUSH PSW
     RST 1
-    .byte $29                           ; SYNCHR: ')'
+    .byte ')'                           ; SYNCHR
     POP PSW
     XTHL
     PUSH PSW
@@ -394,7 +394,7 @@ L_4ED9:
     POP H
     RST 7
     .byte $10                           ; the hook's offset in the table at $FADA
-    SHLD D_FC8C
+    SHLD PTRFIL
     PUSH B
     JMP PUTNEW
 
@@ -431,7 +431,7 @@ L_4F0B:
     RET
 
 L_4F12:
-    LHLD D_FC8C
+    LHLD PTRFIL
     LXI D,$0009
     DAD D
     RET
@@ -456,7 +456,7 @@ FILGET:
     PUSH B
     CALL GTBYTC
     RST 1
-    .byte $2C                           ; SYNCHR: ','
+    .byte ','                           ; SYNCHR
     MOV A,E
     PUSH H
     CALL L_4CBF
@@ -596,7 +596,7 @@ ICASLF:
     JZ NOSKCR
 
 BAKUPT:
-    LHLD D_FC8C
+    LHLD PTRFIL
     MOV C,A
     MVI A,$08
     CALL L_4E65
@@ -641,39 +641,39 @@ STRCHR:
     JMP QUIT2B
 
 NMERR:
-    MVI E,$37
+    MVI E,ERR_NM
     .byte $01                           ; LXI B,$351E: skips the next two bytes
 
 AOERR:
-    MVI E,$35
+    MVI E,ERR_AO
     .byte $01                           ; LXI B,$381E: skips the next two bytes
 
 DSERR:
-    MVI E,$38
+    MVI E,ERR_DS
     .byte $01                           ; LXI B,$341E: skips the next two bytes
 
 FFERR:
-    MVI E,$34
+    MVI E,ERR_FF
     .byte $01                           ; LXI B,$3A1E: skips the next two bytes
 
 CFERR:
-    MVI E,$3A
+    MVI E,ERR_CF
     .byte $01                           ; LXI B,$331E: skips the next two bytes
 
 BNERR:
-    MVI E,$33
+    MVI E,ERR_BN
     .byte $01                           ; LXI B,$321E: skips the next two bytes
 
 IEERR:
-    MVI E,$32
+    MVI E,ERR_IE
     .byte $01                           ; LXI B,$361E: skips the next two bytes
 
 EFERR:
-    MVI E,$36
+    MVI E,ERR_EF
     .byte $01                           ; LXI B,$391E: skips the next two bytes
 
 FLERR:
-    MVI E,$39
+    MVI E,ERR_FL
     JMP ERROR
 
 FN_LOF:

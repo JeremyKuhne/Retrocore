@@ -1,4 +1,17 @@
-;; MODEL 100 ROM: THE RESTARTS AND THE INTERPRETER'S TABLES: FUNCTIONS, RESERVED WORDS, STATEMENTS, OPERATORS, ERRORS, THE RAM IMAGE AND THE MESSAGES
+;; MODEL 100 ROM: THE RESTARTS AND THE INTERPRETER'S TABLES: FUNCTIONS, RESERVED WORDS, STATEMENTS, OPERATORS,
+;; ERRORS, THE RAM IMAGE AND THE MESSAGES
+;;
+;; The 8085's restarts and interrupt entries, then BASIC's tables:
+;;
+;; - The restarts, each BASIC's short call: RST 1 is SYNCHR, RST 2 CHRGTR, RST 3 COMPAR (DCOMPR), RST 4 OUTDO,
+;;   RST 5 GETYPE, RST 6 the FAC's sign and RST 7 a hook (HOOK). TRAP, RST 5.5, 6.5 and 7.5 are the interrupts:
+;;   TRAP is the power failure's, 7.5 the clock's every 4 ms, which scans the keyboard, 6.5 the serial port's
+;;   receiver's and 5.5 the bar code reader's.
+;; - FUNDSP, the functions' routines from SGN; RESLST, the reserved words in token order, each with bit 7 set on
+;;   its first letter; STMDSP, the statements' routines from END; OPTAB, the operators' precedences; DECDSP, four
+;;   routines and an unused slot, and the types' dispatch tables, six each (+ - * / ^ and the comparison).
+;; - ERRTAB, two letters per error code; RAMIMG, the code and variables the cold start copies to $F5F0; and the
+;;   messages ERRMSG, INTXT, REDDY and BRKTXT.
 ;;
 ;; Runs at $0000-$0400. Model100.asm describes the ROM as a whole and how it is named.
 
@@ -6,6 +19,8 @@
 
 
 .if MODEL = 100
+;; The reset: the cold start (COLD) on the Model 100; on the Tandy 102, an entry that
+;; enters COLD with A = 0, so that COLD's first loop runs 256 times. The menu's name, MENU, follows.
 RESET:
     JMP COLD
 .else
@@ -15,6 +30,10 @@ RESET:
 
     .byte "MENU", $00
 
+;; RST 1: checks that the text's character is the byte after the RST, and fetches the next, else a Syntax error.
+;;
+;; In:    HL = the text
+;; Out:   HL = the text at the next character, A and the flags as CHRGTR gives them
 SYNCHR:
     MOV A,M
     XTHL
@@ -23,14 +42,21 @@ SYNCHR:
     INX H
     XTHL
 
+;; RST 2: CHRGTR, the next character of the text.
 CHRGET:
     JMP CHRGTR
 
+;; TEXT's: compares HL with the word at $F6EB (<DCOMPR>).
 L_0013:
     XCHG
     LHLD D_F6EB
     XCHG
 
+;; RST 3, COMPAR: compares HL with DE.
+;;
+;; Out:   zero = set when equal, carry = set when HL is lower
+;; Uses:  A
+;; Keeps: BC, DE, HL
 DCOMPR:
     MOV A,H
     SUB D
@@ -39,46 +65,56 @@ DCOMPR:
     SUB E
     RET
 
-L_001E:
-    MVI A,$20
+;; Prints a space (<OUTDO>).
+OUTSPC:
+    MVI A,' '
 
+;; RST 4: prints the character in A, to the screen, the printer or the file the output is going to.
 OUTDO:
     JMP LCD
 
     .byte $00
 
+;; The TRAP interrupt, the power failure's: through the hook at $F602, in the RAM code's block.
 TRAP:
     JMP D_F602
 
     .byte $00
 
+;; RST 5: the FAC's type's flags (<GETYPR>).
 GETYPE:
     JMP GETYPR
 
     .byte $00
 
+;; RST 5.5, the bar code reader's interrupt: through the hook at $F5F9.
 RST55:
     DI
     JMP D_F5F9
 
+;; RST 6: the FAC's sign.
 VSIGN:
     JMP L_33DC
 
     .byte $00
 
+;; RST 6.5, the serial port's interrupt, for a character received.
 RST65:
     DI
     JMP L_6DAC
 
+;; RST 7: the hook whose number is the byte after it (<HOOK>).
 RST38:
     JMP HOOK
 
     .byte $00
 
+;; RST 7.5, the interrupt every 4 ms: the keyboard's scan, the clock and the events ON TIME$ and ON KEY wait for.
 RST75:
     DI
     JMP L_1B32
 
+;; The functions' routines, from SGN ($DF), in token order.
 FUNDSP:
     .word FN_SGN                        ; $DF SGN
     .word FN_INT                        ; $E0 INT
@@ -113,6 +149,8 @@ FUNDSP:
     .word FN_RIGHT                      ; $FD RIGHT$
     .word FN_MID                        ; $FE MID$
 
+;; The reserved words, in token order from END ($80): each word's first letter has bit 7 set, and a $80 alone
+;; ends the list. The operators' entries are their characters with bit 7 set; their tokens are $D0-$DE.
 RESLST:
     KEYWORD "END"                       ; $80
     KEYWORD "FOR"                       ; $81
@@ -244,6 +282,7 @@ RESLST:
     .byte $A7                           ; $FF '
     .byte $80                           ; the end
 
+;; The statements' routines, from END ($80), in token order.
 STMDSP:
     .word ST_END                        ; $80 END
     .word ST_FOR                        ; $81 FOR
@@ -310,6 +349,7 @@ STMDSP:
     .word ST_SCREEN                     ; $BE SCREEN
     .word ST_NEW                        ; $BF NEW
 
+;; The operators' precedences, from + ($D0), in token order: the higher binds the tighter.
 OPTAB:
     .byte $79                           ; +
     .byte $79                           ; -
@@ -324,6 +364,7 @@ OPTAB:
     .byte $7A                           ; MOD
     .byte $7B                           ; \
 
+;; The conversions to each type, by the type's low three bits (DOCNVF).
 DECDSP:
     .word FN_CDBL                       ; to double
     .word 0                             ; (unused)
@@ -331,6 +372,7 @@ DECDSP:
     .word L_35D9                        ; string check
     .word FN_CSNG                       ; to single
 
+;; The double-precision operators: + - * / ^ and the comparison.
 DBLDSP:
     .word L_2B78                        ; double +
     .word L_2B69                        ; double -
@@ -339,6 +381,8 @@ DBLDSP:
     .word L_3D8E                        ; double ^
     .word L_34FA                        ; double compare
 
+;; The single-precision operators: + - * / ^ and the comparison. The arithmetic goes on in the double routines;
+;; the comparison gives its result in A, for DOCMP.
 SNGDSP:
     .word L_37F4                        ; single +
     .word L_37FD                        ; single -
@@ -347,6 +391,7 @@ SNGDSP:
     .word L_3D7F                        ; single ^
     .word L_3498                        ; single compare
 
+;; The integer operators: + - * / ^ and the comparison.
 INTDSP:
     .word L_3704                        ; integer +
     .word L_36F8                        ; integer -
@@ -355,6 +400,7 @@ INTDSP:
     .word L_3DF7                        ; integer ^
     .word L_34C2                        ; integer compare
 
+;; The errors' two letters, codes 1 to 22 and then 50 to 58 (ERRMOR).
 ERRTAB:
     .byte "NF"                          ; 1
     .byte "SN"                          ; 2
@@ -388,6 +434,8 @@ ERRTAB:
     .byte "FL"                          ; 57
     .byte "CF"                          ; 58
 
+;; The block the cold start copies to $F5F0, $90 bytes: the hooks and routines the ROM runs in RAM (the
+;; interrupts', INP's and OUT's among them) and their variables.
 RAMIMG:
     .byte $4D, $8A, $00, $00, $F0, $F5, $C9, $00, $00, $FB, $C9, $00, $C9, $00, $00, $C9
     .byte $00, $00, $C3, $31, $14, $3E, $01, $D3, $E8, $21, $40, $00, $11, $A4, $FA, $7E
@@ -413,6 +461,18 @@ RAMIMG:
     .byte $C3, $00, $00, $00, $C9, $00, $C9, $D3, $00, $C9, $DB, $00, $C9, $3A, $00, $00
     .byte $00, $00, $00, $00, $00, $00, $0E, $00, $15, $FD, $FE, $FF, $B2, $FC, $00, $00
 
+;; " Error", after an error's letters.
 ERRMSG:
-    .byte " Error", $00, " in ", $00, $4F, $6B, $0D, $0A
-    .byte $00, "Break", $00
+    .byte " Error", $00
+
+;; " in ", before an error's or a BREAK's line number.
+INTXT:
+    .byte " in ", $00
+
+;; "Ok", BASIC's prompt.
+REDDY:
+    .byte "Ok", $0D, $0A, $00
+
+;; "Break", when BREAK stops a program.
+BRKTXT:
+    .byte "Break", $00

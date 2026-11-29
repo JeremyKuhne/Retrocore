@@ -77,7 +77,7 @@ L_2BA2:
     POP PSW
     CALL L_2CAD
     LXI H,$FC69
-    LDA D_FC18
+    LDA FAC
     XRA M
     JM L_2BDB
     LDA D_FC71
@@ -714,9 +714,9 @@ L_2EE6:
 FN_COS:
     LXI H,D_32CE
     CALL L_31A3
-    LDA D_FC18
+    LDA FAC
     ANI $7F
-    STA D_FC18
+    STA FAC
     LXI H,D_328E
     CALL L_319A
     CALL L_33FD
@@ -727,7 +727,7 @@ FN_SIN:
     CALL L_31A3
 
 L_2F0F:
-    LDA D_FC18
+    LDA FAC
     ORA A
     CM L_31E3
     CALL L_3234
@@ -735,7 +735,7 @@ L_2F0F:
     CALL L_31B5
     CALL L_324B
     CALL L_2B69
-    LDA D_FC18
+    LDA FAC
     CPI $40
     JC L_2F52
     LDA D_FC19
@@ -770,7 +770,7 @@ FN_TAN:
     JMP OVERR
 
 FN_ATN:
-    LDA D_FC18
+    LDA FAC
     ORA A
     RZ
     CM L_31E3
@@ -872,7 +872,7 @@ FN_SQR:
     RZ
     JM FCERR
     CALL L_31B5
-    LDA D_FC18
+    LDA FAC
     ORA A
     RAR
     ACI $20
@@ -1248,10 +1248,10 @@ D_339B:
     .byte $33, $33, $31, $60, $41, $10, $00, $00, $00, $00, $00, $00
 
 L_33DC:
-    LDA D_FC18
+    LDA FAC
     ORA A
     RZ
-    LDA D_FC18
+    LDA FAC
     JMP L_33E8
 
 L_33E7:
@@ -1268,5 +1268,5 @@ L_33E9:
 
 L_33ED:
     XRA A
-    STA D_FC18
+    STA FAC
     RET

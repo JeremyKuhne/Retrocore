@@ -824,7 +824,7 @@ DBLFOR:
     PUSH H
     CALL FN_CDBL
     RST 6                               ; SIGN
-    LXI D,$FC18                         ; the FAC
+    LXI D,FAC
     POP H
 
 DBLFOR_1:

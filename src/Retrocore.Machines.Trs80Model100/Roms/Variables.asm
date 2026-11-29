@@ -175,7 +175,7 @@ L_4876:
     RET
 
 L_4879:
-    STA D_FC18
+    STA FAC
     MOV H,A
     MOV L,A
     SHLD D_FC1A

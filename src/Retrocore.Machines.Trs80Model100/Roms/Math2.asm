@@ -48,7 +48,7 @@ L_3422:
     LHLD D_FC1A
     XTHL
     PUSH H
-    LHLD D_FC18
+    LHLD FAC
     XTHL
     PUSH H
     XCHG
@@ -62,14 +62,14 @@ L_3432:
     SHLD D_FC1A
     MOV H,B
     MOV L,C
-    SHLD D_FC18
+    SHLD FAC
     XCHG
     RET
 
 L_343D:
     LHLD D_FC1A
     XCHG
-    LHLD D_FC18
+    LHLD FAC
     MOV C,L
     MOV B,H
     RET
@@ -302,7 +302,7 @@ L_3544:
     CALL L_35D4
     XCHG
     LXI H,$0000
-    SHLD D_FC18
+    SHLD FAC
     SHLD D_FC1A
     MOV A,D
     ORA E
@@ -341,7 +341,7 @@ L_356E:
     PUSH PSW
     MVI A,$40
     ADD B
-    STA D_FC18
+    STA FAC
     POP PSW
 
 L_358B:
@@ -472,7 +472,7 @@ L_360C:
     JNZ L_35FD
     LXI H,$8000
     RST 3
-    LDA D_FC18
+    LDA FAC
     RC
     JZ L_363D
     POP H
@@ -518,7 +518,7 @@ FN_INT:
     MVI C,$06
 
 L_3666:
-    LDA D_FC18
+    LDA FAC
     ORA A
     JM L_3688
     ANI $7F
@@ -857,9 +857,9 @@ L_380E:
     XCHG
     SHLD D_FC1A
     PUSH B
-    LHLD D_FC18
+    LHLD FAC
     XTHL
-    SHLD D_FC18
+    SHLD FAC
     POP B
     CALL L_3827
     CALL L_35C2
@@ -988,14 +988,14 @@ L_38CA:
 L_38D1:
     RST 5
     JM L_38E8
-    LDA D_FC18
+    LDA FAC
     ORA A
     JZ L_38E8
     MOV A,D
     SUB B
     ADD E
     ADI $40
-    STA D_FC18
+    STA FAC
     ORA A
     CM L_3901
 
@@ -1027,7 +1027,7 @@ L_3904:
     JNZ L_38D1
     JNC L_3917
     CALL L_3931
-    LDA D_FC18
+    LDA FAC
     ORA A
     JNZ L_3917
     MOV D,A
@@ -1133,7 +1133,7 @@ L_398D:
     POP B
     POP D
     JNZ L_39A1
-    LDA D_FC18
+    LDA FAC
     ORA A
     MVI A,$00
     JNZ L_39A1
@@ -1286,7 +1286,7 @@ L_3A6F:
     MOV D,B
     INR D
     LXI B,$0300
-    LDA D_FC18
+    LDA FAC
     SUI $3F
     JC L_3A89
     INR D
@@ -1440,7 +1440,7 @@ L_3B42:
     JC L_3BD2
     CALL L_3D04
     MOV D,B
-    LDA D_FC18
+    LDA FAC
     SUI $4F
     JC L_3B5E
     POP H
@@ -1597,7 +1597,7 @@ L_3C0B:
 
 L_3C31:
     POP PSW
-    LDA D_FC18
+    LDA FAC
     JZ L_3C3B
     ADD E
     SUB B
@@ -1791,7 +1791,7 @@ L_3D11:
     PUSH D
     CALL FN_CDBL
     LXI H,D_327E
-    LDA D_FC18
+    LDA FAC
     ANA A
     CZ L_31C4
     POP D
@@ -1838,10 +1838,10 @@ L_3D55:
     PUSH B
     PUSH H
     CALL L_3D04
-    LDA D_FC18
+    LDA FAC
     SUI $40
     SUB B
-    STA D_FC18
+    STA FAC
     POP H
     POP B
     ORA A
@@ -1880,7 +1880,7 @@ L_3D8E:
     ORA A
     JZ L_3DFC
     MOV H,A
-    LDA D_FC18
+    LDA FAC
     ORA A
     JZ L_3E07
     CALL L_3234
@@ -2054,7 +2054,7 @@ L_3E9E:
     POP B
 
 L_3EB1:
-    LDA D_FC18
+    LDA FAC
     ORA A
     JNZ L_3EC3
     LHLD TEMP8

@@ -403,7 +403,7 @@ LETCN4:
     LDA VALTYP
 
 LETCN5:
-    LXI D,$FC18                         ; where singles and doubles are, in the FAC
+    LXI D,FAC                           ; where singles and doubles are
     CPI $02
     JNZ LETCN6
     LXI D,$FC1A                         ; where integers are
@@ -757,7 +757,7 @@ PRINTC:
 ;;
 ;; Remarks: A file, and a console width of 255, never start a new line; the printer's line is 255 columns.
 ;;
-;; In:    $FC1A = the string's descriptor, the text pointer on the stack
+;; In:    D_FC1A = the string's descriptor, the text pointer on the stack
 STRDON:
     CALL L_421A                         ; a file has no line length to check
     JNZ LINCH2
@@ -997,7 +997,7 @@ QTINP:
 
 ;; Requires the semicolon after INPUT's prompt, then prints the prompt.
 ;;
-;; In:    HL = the text after the prompt, the FAC = the prompt string
+;; In:    HL = the text after the prompt, FAC = the prompt string
 ;; Out:   HL = the text after the semicolon
 ;; Errors: Syntax error if it is not a semicolon
 ;; Entry: INPCMA = prints the prompt

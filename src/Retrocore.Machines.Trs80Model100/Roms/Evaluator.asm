@@ -19,7 +19,7 @@
 ;; Requires an opening parenthesis, then evaluates the expression after it.
 ;;
 ;; In:    HL = the text, at the parenthesis
-;; Out:   HL = the text after the expression, the FAC = the value, VALTYP = its type
+;; Out:   HL = the text after the expression, FAC = the value, VALTYP = its type
 ;; Errors: Syntax error without the parenthesis
 FRMPRN:
     RST 1
@@ -28,7 +28,7 @@ FRMPRN:
 ;; Evaluates the expression at HL into the FAC.
 ;;
 ;; In:    HL = the text, at the character before the expression
-;; Out:   HL = the text after the expression, the FAC = the value, VALTYP = its type
+;; Out:   HL = the text after the expression, FAC = the value, VALTYP = its type
 ;; Errors: Missing operand without an operand, Syntax error, Type mismatch, Overflow, and the errors of the
 ;;   functions called
 ;; Entry: FRMCHK = HL at the expression's first character, already fetched, LPOPER = evaluates only the operators
@@ -113,7 +113,7 @@ NUMREL:
     LHLD D_FC1A
     PUSH H
     JM VPUSHD
-    LHLD D_FC18
+    LHLD FAC
     PUSH H
     JPO VPUSHD
     LHLD D_FC1E
@@ -328,7 +328,7 @@ FACSNG:
     CALL L_3543                         ; the left one single,
     CALL L_343D                         ; into BC and DE
     POP H                               ; the right one back into the FAC
-    SHLD D_FC18
+    SHLD FAC
     POP H
     SHLD D_FC1A
     JMP SNGDO
@@ -338,7 +338,7 @@ FACSNG:
 ;; Remarks: The single division gives a double, as every single routine does (L_380C).
 ;;
 ;; In:    DE = the dividend, HL = the divisor
-;; Out:   the FAC = the quotient
+;; Out:   FAC = the quotient
 INTDIV:
     PUSH H
     XCHG
@@ -351,7 +351,7 @@ INTDIV:
 ;; Evaluates one operand at HL into the FAC.
 ;;
 ;; In:    HL = the text before the operand
-;; Out:   HL = the text after the operand, the FAC = the value, VALTYP = its type
+;; Out:   HL = the text after the operand, FAC = the value, VALTYP = its type
 ;; Errors: Missing operand if there is no operand
 EVAL:
     RST 2                               ; CHRGTR
@@ -452,7 +452,7 @@ NTVARP:
 ;; Evaluates an expression in parentheses.
 ;;
 ;; In:    HL = the text at the opening parenthesis
-;; Out:   HL = the text after the closing one, the FAC = the value, VALTYP = its type
+;; Out:   HL = the text after the closing one, FAC = the value, VALTYP = its type
 ;; Errors: Syntax error without either parenthesis
 PARCHK:
     CALL FRMPRN
@@ -463,7 +463,7 @@ PARCHK:
 ;; Evaluates unary minus: the operand, at a precedence above everything but ^, then negates it.
 ;;
 ;; In:    HL = the text at the minus
-;; Out:   HL = the text after the operand, the FAC = the value
+;; Out:   HL = the text after the operand, FAC = the value
 ;; Entry: LABBCK = pops HL and returns, where the functions return
 DOMIN:
     MVI D,$7D                           ; below ^, above the rest
@@ -479,7 +479,7 @@ LABBCK:
 ;; Evaluates a variable: a number's value into the FAC, a string's descriptor address into $FC1A.
 ;;
 ;; In:    HL = the text at the name
-;; Out:   HL = the text after the name, the FAC = the value or descriptor
+;; Out:   HL = the text after the name, FAC = the value or descriptor
 ;; Entry: RETVAR = PTRGET's return address here
 ISVAR:
     CALL L_4790                         ; PTRGET: DE = the variable
@@ -516,7 +516,7 @@ MAKUPS:
 ;; stack; the others their argument in parentheses (OKNORM).
 ;;
 ;; In:    A = the function's number, HL = the text at its token
-;; Out:   HL = the text after the function, the FAC = the value
+;; Out:   HL = the text after the function, FAC = the value
 NTMRND:
     MVI B,$00
     RLC                                 ; BC = its offset in FUNDSP
@@ -543,7 +543,7 @@ NTMRND:
 ;; Evaluates a function's argument in parentheses, in double precision for SQR to ATN, and calls it.
 ;;
 ;; In:    HL = the text at the parenthesis, the function's offset on the stack
-;; Out:   HL = the text after the function, the FAC = the value
+;; Out:   HL = the text after the function, FAC = the value
 OKNORM:
     CALL PARCHK
     XTHL                                ; stack the text, HL = the offset
@@ -649,7 +649,7 @@ GETYPR:
 ;; 123 \.
 ;;
 ;; In:    B = the precedence, the left operand on the stack
-;; Out:   the FAC = the integer result
+;; Out:   FAC = the integer result
 DANDOR:
     MOV A,B
     PUSH PSW
@@ -734,7 +734,7 @@ NOTEQV:
 ;; Subtracts DE from HL and gives the result, unsigned, in the FAC.
 ;;
 ;; In:    HL, DE = the numbers
-;; Out:   the FAC = HL - DE
+;; Out:   FAC = HL - DE
 GIVDBL:
     MOV A,L
     SUB E
@@ -746,21 +746,21 @@ GIVDBL:
 
 ;; LPOS: the printer's column.
 ;;
-;; Out:   the FAC = the column, an integer
+;; Out:   FAC = the column, an integer
 FN_LPOS:
     LDA LPTPOS
     JMP SNGFLT
 
 ;; POS: the cursor's column.
 ;;
-;; Out:   the FAC = the column, an integer
+;; Out:   FAC = the column, an integer
 FN_POS:
     LDA TTYPOS
 
 ;; Returns the byte in A as an integer in the FAC.
 ;;
 ;; In:    A = the byte
-;; Out:   the FAC = the integer, VALTYP = 2
+;; Out:   FAC = the integer, VALTYP = 2
 ;; Entry: GIVINT = returns A and L as the high and low bytes
 SNGFLT:
     MOV L,A
@@ -773,7 +773,7 @@ GIVINT:
 ;; Converts the FAC to the type in A through DECDSP.
 ;;
 ;; In:    A = the type
-;; Out:   the FAC = the value, of that type
+;; Out:   FAC = the value, of that type
 ;; Errors: Type mismatch for a string to a number or a number to a string
 ;; Keeps: HL
 DOCNVF:
@@ -816,14 +816,14 @@ ISMID:
 
 ;; INP: reads the port given, through the IN instruction at $F66A whose port byte it sets.
 ;;
-;; Out:   the FAC = the byte read, an integer
+;; Out:   FAC = the byte read, an integer
 FN_INP:
     CALL CONINT                         ; the port
     STA INPORT
     CALL INPSUB
     JMP SNGFLT
 
-;; OUT: writes the value to the port, through the OUT instruction at $F667 whose port byte SETIO sets.
+;; Runs OUT: writes the value to the port, through the OUT instruction at $F667 whose port byte SETIO sets.
 ST_OUT:
     CALL SETIO                          ; A = the value
     JMP OUTSUB

@@ -948,7 +948,7 @@ GONE2:
     SUI $80
     JC ST_LET                           ; not a token: an assignment
     CPI $40
-    JNC L_10F4                          ; past the statements: maybe a MID$ assignment
+    JNC ISMID                          ; past the statements: maybe a MID$ assignment
     RLC                                 ; two bytes per entry of STMDSP
     MOV C,A
     MVI B,$00

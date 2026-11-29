@@ -50,7 +50,7 @@ L_224C:
     PUSH H
     MVI B,$09
     LXI D,FILNAM
-    LXI H,$FC9C
+    LXI H,FILNAM+9
 
 L_2255:
     MOV C,M
@@ -725,7 +725,7 @@ L_2667:
 
 L_267C:
     PUSH PSW
-    LXI H,$FC9C
+    LXI H,FILNAM+9
     LXI D,$0602
     MVI C,$00
 
@@ -758,7 +758,7 @@ L_26A9:
 
 L_26B5:
     LXI D,FILNAM
-    LXI H,$FC9C
+    LXI H,FILNAM+9
     MVI B,$06
 
 L_26BD:

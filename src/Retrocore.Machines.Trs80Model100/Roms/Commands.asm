@@ -1188,7 +1188,7 @@ LODRAM_3:
 ;; it text. Text is LIST's output to the file, through L_4E0B.
 ;;
 ;; In:    HL = the text after the name, FILNAM = the name
-;; Errors: Bad file name for another extension or ,A with BA
+;; Errors: Bad file name for another extension or ,A with BA, Syntax error for anything but ,A
 SAVRAM:
     PUSH H
     LHLD FILNAM+6                       ; the extension
@@ -1359,14 +1359,16 @@ ST_KILL_1:
     JZ KILBA
 
 ;; Deletes a DO file: clears its directory entry, deletes its text up to and with its $1A, moves the FOR entries'
-;; text pointers with it (L_18DD), and relinks the directory (LNKFIL). Tandy's KILASC (M100TR).
+;; loop-variable addresses down with the variables (L_18DD), and relinks the directory (LNKFIL). Tandy's KILASC
+;; (M100TR).
 ;;
-;; Remarks: It ends with POP H and RET, so a word must be on top of the stack, under the return: ST_KILL's text,
-;; or KILASC_1's push of HL. KILASC itself pushes nothing, so a CALL KILASC returns to its caller's caller, with
-;; HL = the caller's return.
+;; Remarks: It ends with POP H and RET, so the word its POP H takes must be on top of the stack, with the return
+;; under it: ST_KILL's text, or KILASC_1's push of HL. KILASC itself pushes nothing, so a CALL KILASC returns to its
+;; caller's caller, with HL = the caller's return.
 ;;
 ;; In:    HL = the directory entry, DE = the file's start
-;; Entry: KILASC_1 = pushes HL first, KILASC_3 = only moves the FOR entries (L_18DD) and relinks
+;; Entry: KILASC_1 = pushes HL first, KILASC_3 = only moves the FOR entries' variables by BC, minus the bytes
+;;   deleted (L_18DD), and relinks
 KILASC:
     .byte $3E                           ; MVI A,$E5: skips the PUSH
 
@@ -1452,7 +1454,7 @@ DELBA:
     RST 3                               ; carry: the file above the program
     PUSH PSW
     PUSH D
-    CALL CHEAD                          ; HL = its zero link
+    CALL CHEAD                          ; HL = its zero link's second byte
     POP D
     INX H
     CALL DELBLK                         ; delete it
@@ -1645,9 +1647,10 @@ FREDIR_1:
 
 ;; NEW: makes the program the unsaved one, empty, deleting its old text, and clears the variables.
 ;;
-;; Remarks: A program loaded from a BA file stays in its file; NEWPGM relinks the directory first, for a
-;; program loaded from a BA file.
+;; Remarks: A program loaded from a BA file stays in its file, the directory relinked first. NEWPGM has the role of
+;; MBASIC's SCRTCH, which LOAD calls too, in other code.
 ;;
+;; In:    zero = set at the end of the statement
 ;; Entry: NEWPGM = for other modules, without the end-of-statement test
 ST_NEW:
     RNZ                                 ; NEW takes no argument
@@ -1708,7 +1711,7 @@ DELBLK:
 ;; the Tandy 102 at the start too (L_6C42); the 102's L_1B8F reads a $F0 entry as done. The entries searched
 ;; start at $F999, after the ROM's programs.
 ;;
-;; Entry: LNKFIL_4 = clears the done marks only, for the 102's L_6C42
+;; Entry: LNKFIL_4 = clears the done marks only, as LNKFIL ends and for the 102's L_6C42
 LNKFIL:
     XRA A
 
@@ -1841,7 +1844,7 @@ NXTFIL_3:
 ;; Makes a new, empty unsaved program at DOSTRT, after SAVE has made the program a BA file.
 ;;
 ;; Remarks: The unsaved program's entry ($F999) gets DOSTRT less 1, which sorts before the DO files, so LNKFIL
-;; gives it DOSTRT's old place, where L_6B7F opens two zero bytes, its link; the variables are cleared.
+;; gives it DOSTRT's old place, where L_6B7F opens two bytes for its zero link; the variables are cleared.
 NEWBAS:
     LHLD VARTAB                         ; clear the variables
     SHLD ARYTAB

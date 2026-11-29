@@ -145,7 +145,7 @@ The IDs are M100.
   (the running program's entry), `NAMLEN` and `NAMTXT`, which reads a name for MAKTXT. FILNAM's extension and the
   second name's are written `FILNAM+6` and `FILNAM+9+6`. `GETFNM` and `SKPFIL`, the first names given, are MBASIC's
   and Level II's for other routines, so they were not kept. The Technical Reference says MASDEL keeps BC; it returns
-  minus the count deleted, which DELBLK relies on.
+  minus the count deleted, which DELBLK, NEWPGM and KILASC_3 (through L_18DD) rely on.
 
 ## Names that are not Microsoft's or Tandy's
 

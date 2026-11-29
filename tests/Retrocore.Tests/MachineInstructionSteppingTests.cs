@@ -280,6 +280,40 @@ public class MachineInstructionSteppingTests
     }
 
     /// <summary>
+    ///  At 4 MHz, a Model 4 halted wakeup still ticks the 2 MHz devices on every other T-state.
+    /// </summary>
+    [TestMethod]
+    public void ModelFourFastHaltWakeupKeepsDeviceTime()
+    {
+        byte[] rom = new byte[Trs80Model3Roms.SystemSize];
+        rom[0] = 0x76;
+        rom[0x38] = 0x76;
+        Trs80Model3Machine machine = new(
+            new() { Variant = Trs80Model3Variant.Model4, RamKilobytes = 64 },
+            new(rom, new byte[Trs80Model3Roms.CharacterGeneratorSize]));
+
+        machine.Processor.Registers = machine.Processor.Registers with { SP = 0x5000, Iff1 = true, InterruptMode = 1 };
+        machine.Bus.Out(0xEC, 0x40); // 4 MHz
+        machine.Bus.Out(0xE0, 0x04); // Clock interrupt enabled
+        machine.Bus.Fast.Should().BeTrue();
+        machine.StepInstruction();
+        while (!machine.Bus.InterruptRequested) { machine.Run(1); }
+        while (!machine.Processor.IsInstructionBoundary) { machine.Run(1); }
+        machine.StepInstruction().Cycles.Should().Be(13);
+        machine.Processor.Registers.PC.Should().Be(0x38);
+        machine.StepInstruction();
+        machine.Processor.IsHalted.Should().BeTrue();
+        machine.Reset();
+        machine.StepInstruction().Cycles.Should().Be(11);
+        machine.Processor.Registers.PC.Should().Be(0x66);
+
+        ulong deviceCycles = machine.Bus.Video.Frames * (ulong)machine.Bus.Video.CyclesPerFrame
+            + (ulong)machine.Bus.Video.CycleInFrame;
+
+        deviceCycles.Should().Be(machine.Processor.CycleCount / 2);
+    }
+
+    /// <summary>
     ///  A masked Model II daisy-chain interrupt leaves HALT waiting.
     /// </summary>
     [TestMethod]

@@ -113,16 +113,17 @@ The DMA here copies a byte at once, on a T-state the CPU is also using, at most 
 never gives up the bus; [`Z80PeripheralBusTests`](../tests/Retrocore.Tests/Z80PeripheralBusTests.cs) shows a copy on
 a T-state of an opcode fetch, with the same timing in byte, continuous and burst modes. On a real Model II, the DMA
 asks for the bus with BUSREQ, which the Z80 samples on the last clock of every machine cycle, not only at the end of
-an instruction; on the next clock it floats its address, data and control lines, and BUSACK answers (Zilog's
+an instruction; on the next clock it floats its address and data buses, MREQ, IORQ, RD and WR, but not M1, and
+BUSACK answers (Zilog's
 [Z80 CPU User Manual](https://archive.org/details/bitsavers_zilogz80UMCPUUserManual2004_1942140),
-UM008004-1204: BUSREQ, page 8, and the Bus Request/Acknowledge Cycle, pages 15-16 and Figure 8). The DMA then reads
-and writes in cycles of its own, with programmable timing. In byte mode it gives the bus back after each byte, in
-burst mode when RDY goes inactive, and in continuous mode it keeps the bus, idling while RDY is inactive, until the
-block ends or a match stops it (Zilog's
+UM008004-1204: BUSACK and BUSREQ, page 8, and the Bus Request/Acknowledge Cycle, pages 15-16 and Figure 8). The DMA
+then reads and writes in cycles of its own, with programmable timing. In byte mode it gives the bus back after each
+byte, in burst mode when RDY goes inactive, and in continuous mode it keeps the bus, idling while RDY is inactive,
+until the block ends or a match stops it (Zilog's
 [Z80 CPU Peripherals User Manual](https://archive.org/details/bitsavers_zilogz80UMipheralsUsersManual2001_2401861),
 UM008101-0601: the DMA's byte, burst and continuous modes, Figures 21-23, and its bus request and release, Figures
-65-69). The board also adds a wait state to every M1 fetch, and to every memory access while the boot ROM is
-enabled, which the Z80 here runs without (Radio Shack's
+65-69, where "M1 is not tristated"). The board also adds a wait state to every M1 fetch, and to every memory access
+while the boot ROM is enabled, which the Z80 here runs without (Radio Shack's
 [Model II Technical Reference Manual](https://archive.org/details/Model_II_Technical_Reference_Manual_1980_Radio_Shack_a),
 Wait State Generation Logic, page 20).
 

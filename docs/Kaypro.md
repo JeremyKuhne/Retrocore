@@ -22,9 +22,10 @@ images you supply. This guide covers what it emulates and how to debug on it, MB
 
 Each device answers in its group of four ports; every other port reads `$FF` and ignores writes.
 
-**Interrupts.** The SIO and the two PIOs share the Z80's daisy chain, and end an interrupt's service when the Z80
-fetches `ED` and then `4D` (RETI) as opcodes, as on the Model II. As there, what the chips do with an `ED` and a
-`4D` that are not one RETI is unverified ([the Model II's bus timing](Trs80Model3And2.md#bus-timing-and-reti)).
+**Interrupts.** The SIO and the two PIOs make up the Z80's daisy chain, though only the PIOs interrupt here, in bit
+control mode; the SIO never does. The machine ends the service of the highest-priority interrupt when the Z80 fetches
+`ED` and then `4D` (RETI) as opcodes, as on the Model II, and as there, what the chips do with an `ED` and a `4D`
+that are not one RETI is unverified ([the Model II's bus timing](Trs80Model3And2.md#bus-timing-and-reti)).
 
 **System port.** Bit 7 set banks the ROM and video RAM in, bit 6 set turns the drive motors off, bit 5 set selects
 single density, bit 4 strobes the printer, bit 3 reads set while the printer is ready, and bits 1 and 0 select drives

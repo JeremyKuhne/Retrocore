@@ -76,8 +76,9 @@ public sealed class ClockPacingTests
     }
 
     /// <summary>
-    ///  Powered-off device ticks leave the debug target's instruction state alone. The CPU's own power-off ends its
-    ///  OUT first, so the case that tells is the host turning the power off through the bus right after a fetch.
+    ///  Powered-off device ticks leave the debug target's instruction state alone, and abandon any instruction the
+    ///  power cut off. The CPU's own power-off ends its OUT first, so the case that tells is the host turning the
+    ///  power off through the bus right after a fetch.
     /// </summary>
     /// <param name="variant">The machine.</param>
     [TestMethod]
@@ -99,7 +100,11 @@ public sealed class ClockPacingTests
         machine.Bus.Out(0xBA, 0x10);
         ProcessorCycle last = target.LastCycle;
         DebugFrame frame = target.Frame;
-        for (int cycle = 0; cycle < 100; cycle++) { target.StepCycle().Should().BeFalse(); }
+        for (int cycle = 0; cycle < 100; cycle++)
+        {
+            target.StepCycle().Should().BeFalse();
+            target.InInstruction.Should().BeFalse("losing power abandons the instruction in flight");
+        }
 
         target.CycleCount.Should().Be(cycles);
         target.MachineTicks.Should().Be(ticks + 100);

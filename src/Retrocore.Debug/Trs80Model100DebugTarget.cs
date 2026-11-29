@@ -227,6 +227,8 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     {
         if (_machine.IsPoweredOff)
         {
+            // Losing power abandons any instruction in flight; power-on resets the CPU to a fresh boundary.
+            _instruction = false;
             _machine.StepCycle();
             return false;
         }

@@ -28,8 +28,14 @@ dotnet run -c Release --project tests/Retrocore.Perf -- --runtimes nativeaot11.0
 ```
 
 The CPU benchmarks are `ProcessorBenchmarks` and `ProcessorTraceBenchmarks` (6502, with `RamBus` and
-`CpuWorkload`) and `Z80Benchmarks` (with `Z80RamBus`). Their workloads validate the end state in
-`[GlobalCleanup]`; keep that when adding one.
+`CpuWorkload`), `Z80Benchmarks` and `I8080Benchmarks` (both with `Z80RamBus`). Their workloads validate the end
+state in `[GlobalCleanup]`; keep that when adding one.
+
+`MachineLoopBenchmarks` times each machine's untracked `RunCycles` idling at its prompt, booted from power-on
+as a launch builds it (`MachineLoopCase` lists them). Setup checks the prompt is on the screen and that running
+ends where debugger stepping ends; cleanup checks every cycle ran. Machines whose dumps or disks are missing are
+left out with a console message. Run them with `--filter *MachineLoopBenchmarks*`; set `RETROCORE_MACHINE_LOOPS`
+to a comma-separated list of names (`trs80-model1,pet`) to run only those.
 
 ## Emulator cores: the exactness gate
 

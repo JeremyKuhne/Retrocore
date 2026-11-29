@@ -1,0 +1,57 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Debug;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Perf;
+
+/// <summary>
+///  A machine the debugger runs, built from a launch configuration by <see cref="OffMachine"/>.
+/// </summary>
+/// <param name="configuration">The launch configuration.</param>
+internal sealed class DebugTargetLoop(JsonObject configuration) : MachineLoop
+{
+    private readonly IDebugTarget _target = OffMachine.Build(configuration);
+
+    /// <inheritdoc/>
+    internal override ulong CycleCount => _target.CycleCount;
+
+    /// <inheritdoc/>
+    internal override int ClockHertz => _target.ClockHertz;
+
+    /// <inheritdoc/>
+    internal override void Run(int cycles) => _target.RunCycles(cycles);
+
+    /// <inheritdoc/>
+    internal override void Step() => _target.StepCycle();
+
+    /// <inheritdoc/>
+    internal override void Key(char key)
+    {
+        if (!_target.Key(key)) { throw new InvalidOperationException($"The machine did not take the key {(int)key}."); }
+    }
+
+    /// <inheritdoc/>
+    internal override string[] Rows() =>
+        _target.DisplayState(running: false)["rows"] is JsonArray rows
+            ? [.. rows.Select(row => row?.GetValue<string>() ?? "")]
+            : throw new InvalidOperationException("The machine's display state has no text rows.");
+
+    /// <inheritdoc/>
+    internal override byte Peek(ushort address) => _target.Peek(address);
+
+    /// <inheritdoc/>
+    internal override void Poke(ushort address, byte value) => _target.Poke(address, value);
+
+    /// <inheritdoc/>
+    internal override byte[] Picture() => _target.RenderVideo().ToArray();
+
+    /// <inheritdoc/>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { (_target as IDisposable)?.Dispose(); }
+        base.Dispose(disposing);
+    }
+}

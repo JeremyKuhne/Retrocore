@@ -39,18 +39,53 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     ///  Initializes an MC6809 at an instruction boundary with reset condition-code masks (<c>I</c> and <c>F</c>).
     /// </summary>
     /// <param name="bus">The caller-owned memory bus. A struct bus is stored by value.</param>
+    /// <exception cref="ArgumentException">
+    ///  The bus implements <see cref="IOpcodeFetchBus"/>, which only the 6502 calls.
+    /// </exception>
     public M6809Processor(TBus bus)
     {
         ArgumentNullException.ThrowIfNull(bus);
+        if (bus is IOpcodeFetchBus)
+        {
+            throw new ArgumentException(
+                $"The 6809 does not report opcode fetches; only the 6502 calls {nameof(IOpcodeFetchBus)}.",
+                nameof(bus));
+        }
+
         _bus = bus;
         _state.Registers = new() { CC = (byte)(InterruptMask | FastInterruptMask) };
         _state.Status = ProcessorExecutionStatus.Running;
     }
 
     /// <summary>
-    ///  Gets a reference to the live bus, including mutable struct-bus state.
+    ///  Gets a read-only reference to the live bus, through which a struct bus's state can be read without a copy.
     /// </summary>
-    public ref TBus Bus => ref _bus;
+    /// <remarks>
+    ///  <para>
+    ///   The reference is read-only so the processor cannot be detached from its machine's bus. Calling a member of a
+    ///   struct bus that is not <see langword="readonly"/> through it acts on a copy; use <see cref="RestoreBus"/> to
+    ///   replace a struct bus's state.
+    ///  </para>
+    /// </remarks>
+    public ref readonly TBus Bus => ref _bus;
+
+    /// <summary>
+    ///  Replaces a struct bus's state, as when restoring it alongside a snapshot. The caller must synchronize access.
+    /// </summary>
+    /// <param name="bus">The struct bus state to run against from the next cycle.</param>
+    /// <exception cref="InvalidOperationException">
+    ///  <typeparamref name="TBus"/> is a class: a class bus holds its own state, and replacing it would detach the
+    ///  processor from the machine's bus.
+    /// </exception>
+    public void RestoreBus(TBus bus)
+    {
+        if (!typeof(TBus).IsValueType)
+        {
+            throw new InvalidOperationException("Only a struct bus's state can be replaced; a class bus holds its own.");
+        }
+
+        _bus = bus;
+    }
 
     /// <summary>
     ///  Gets or sets the architectural registers at a running instruction boundary.

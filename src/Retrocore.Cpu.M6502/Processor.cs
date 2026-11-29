@@ -27,12 +27,20 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
     /// </summary>
     /// <param name="bus">The caller-owned bus. A struct bus is stored by value.</param>
     /// <param name="variant">The processor variant.</param>
+    /// <exception cref="ArgumentException">The bus is a struct implementing <see cref="IOpcodeFetchBus"/>.</exception>
     public Processor(TBus bus, ProcessorVariant variant = ProcessorVariant.Mos6502)
     {
         ArgumentNullException.ThrowIfNull(bus);
         if (variant is < ProcessorVariant.Mos6502 or > ProcessorVariant.Rockwell65C02)
         {
             throw new ArgumentOutOfRangeException(nameof(variant));
+        }
+
+        if (typeof(TBus).IsValueType && typeof(IOpcodeFetchBus).IsAssignableFrom(typeof(TBus)))
+        {
+            throw new ArgumentException(
+                $"{typeof(TBus).Name} is a struct, and only a class bus is told its opcode fetches; make it a class.",
+                nameof(bus));
         }
 
         _bus = bus;
@@ -50,10 +58,34 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
     public ProcessorVariant Variant { get; }
 
     /// <summary>
-    ///  Gets a reference to the live bus, including mutable struct-bus state.
-    ///  The caller must synchronize access and restore bus state separately from CPU snapshots.
+    ///  Gets a read-only reference to the live bus, through which a struct bus's state can be read without a copy.
     /// </summary>
-    public ref TBus Bus => ref _bus;
+    /// <remarks>
+    ///  <para>
+    ///   The reference is read-only so the processor cannot be detached from its machine's bus. Calling a member of a
+    ///   struct bus that is not <see langword="readonly"/> through it acts on a copy; use <see cref="RestoreBus"/> to
+    ///   replace a struct bus's state.
+    ///  </para>
+    /// </remarks>
+    public ref readonly TBus Bus => ref _bus;
+
+    /// <summary>
+    ///  Replaces a struct bus's state, as when restoring it alongside a snapshot. The caller must synchronize access.
+    /// </summary>
+    /// <param name="bus">The struct bus state to run against from the next cycle.</param>
+    /// <exception cref="InvalidOperationException">
+    ///  <typeparamref name="TBus"/> is a class: a class bus holds its own state, and replacing it would detach the
+    ///  processor from the machine's bus.
+    /// </exception>
+    public void RestoreBus(TBus bus)
+    {
+        if (!typeof(TBus).IsValueType)
+        {
+            throw new InvalidOperationException("Only a struct bus's state can be replaced; a class bus holds its own.");
+        }
+
+        _bus = bus;
+    }
 
     /// <summary>
     ///  Gets this variant's instruction metadata without accessing the bus.

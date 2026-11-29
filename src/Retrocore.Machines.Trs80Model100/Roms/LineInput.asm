@@ -128,7 +128,7 @@ L_46E4:
     JNZ L_46E4
 
 L_46F2:
-    LDA D_F63C
+    LDA LINLEN
     CMP C
     JNC L_46FB
     MVI C,$01

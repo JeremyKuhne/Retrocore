@@ -290,7 +290,7 @@ L_4054:
     POP D
     POP H
     POP PSW
-    JMP L_0952
+    JMP TRPGOS
 
 L_4075:
     LXI H,$F944
@@ -311,7 +311,7 @@ ST_RESTORE:
     MOV H,B
     MOV L,C
     POP D
-    JNC L_094D
+    JNC ULERR
 
 L_4094:
     DCX H

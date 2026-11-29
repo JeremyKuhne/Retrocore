@@ -341,7 +341,7 @@ EDENT:
     JC INONLY                           ; it exists
     POP PSW
     PUSH PSW
-    JZ L_094D                           ; deleting a line that isn't there: Undefined line
+    JZ ULERR                           ; deleting a line that isn't there: Undefined line
     ORA A                               ; carry clear: nothing to delete
 
 ;; Deletes the old line, when carry says there is one, and moves the files after the program down with it.

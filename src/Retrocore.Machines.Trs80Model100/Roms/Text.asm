@@ -209,7 +209,7 @@ L_5F71:
 L_5F9F:
     LXI H,D_5E4F
     SHLD D_F88A
-    LDA D_F63C
+    LDA LINLEN
     STA D_F922
     MVI A,$80
     STA D_F650
@@ -384,7 +384,7 @@ L_60E2:
 
 L_60E8:
     LHLD CSRY
-    LDA D_F63C
+    LDA LINLEN
     INR H
     CMP H
     JNC L_6175
@@ -461,7 +461,7 @@ L_615B:
     LHLD CSRY
     DCR H
     JNZ L_6175
-    LDA D_F63C
+    LDA LINLEN
     MOV H,A
 
 L_6166:
@@ -575,7 +575,7 @@ L_61EC:
     JMP L_61D1
 
 L_61FD:
-    LDA D_F63C
+    LDA LINLEN
     MOV H,A
     CALL POSIT
     CALL L_6AF9
@@ -1359,7 +1359,7 @@ L_667C:
 
 L_667E:
     MOV C,A
-    LDA D_F63C
+    LDA LINLEN
     SUI $09
     LXI H,CSRX
     CMP M
@@ -1427,7 +1427,7 @@ L_66F2:
     JMP L_66E9
 
 L_66FE:
-    LDA D_F63C
+    LDA LINLEN
     STA D_F922
     XRA A
     STA PRTFLG

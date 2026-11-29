@@ -140,7 +140,7 @@ L_42C0:
     CALL EXTREV
 
 L_42D3:
-    LDA D_F63C
+    LDA LINLEN
     CPI $28
     LXI B,$040C
     JZ L_42E1
@@ -327,7 +327,7 @@ L_43FA:
 L_4411:
     DCR A
     STA D_F646
-    LDA D_F63C
+    LDA LINLEN
     LXI D,CSRX
     JZ L_4426
     LDA D_F63B
@@ -386,7 +386,7 @@ L_444A:
     RET
 
 L_4453:
-    LDA D_F63C
+    LDA LINLEN
     CMP H
     RZ
     INR H
@@ -400,7 +400,7 @@ L_445C:
 L_4461:
     CALL L_445C
     RNZ
-    LDA D_F63C
+    LDA LINLEN
     MOV H,A
 
 L_4469:

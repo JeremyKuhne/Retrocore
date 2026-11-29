@@ -708,7 +708,7 @@ L_1D5F:
     .byte ','                           ; SYNCHR
     PUSH H
     XCHG
-    LDA D_F63C
+    LDA LINLEN
     CMA
     INR A
     MOV C,A
@@ -720,7 +720,7 @@ L_1D6F:
     MOV D,L
     DAD B
     JC L_1D6F
-    LDA D_F63C
+    LDA LINLEN
     INR D
     CMP D
     JC FCERR
@@ -886,7 +886,7 @@ L_1E52:
     SHLD CSRY
     XCHG
     SHLD D_F63B
-    STA D_F676
+    STA CLMLST
     POP H
     RET
 
@@ -1033,7 +1033,7 @@ L_1F42:
 
 L_1F45:
     MVI C,$03
-    LDA D_F63C
+    LDA LINLEN
     CPI $28
     JZ L_1F51
     MVI C,$06

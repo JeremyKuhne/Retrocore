@@ -34,11 +34,6 @@ public sealed class Apple3Machine : IMachine
     /// </summary>
     public const double SlotClockHertz = 11_250_000 / 11.0;
 
-    /// <summary>
-    ///  The 6502's slowest rate, a 1 MHz cycle's: 14.318 MHz / (912 / 65), about 1,020,467.7 Hz, to the whole hertz below.
-    /// </summary>
-    public const int SlowCycleHertz = 1_020_467;
-
     private const int SlowCycle = 14_031;           // 912 / 65 dots
     private const int FastCycle = 7_516;
     private const int SlotClockTick = 14_000;       // 14 dots

@@ -185,11 +185,12 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The 1 MHz rate, the slowest the III's 6502 runs at; it runs up to 2 MHz as the environment register and the
-    ///   beam allow, so pacing uses <see cref="MachineHertz"/>.
+    ///   The 1.4 MHz the Service Reference Manual gives as the III's average, which cycle budgets, typing and
+    ///   throughput count in. The 6502 runs at 1 or 2 MHz as the environment register and the beam allow, so pacing
+    ///   uses <see cref="MachineHertz"/>, and <see cref="CyclesWithin"/> counts from the master clock.
     ///  </para>
     /// </remarks>
-    public int ClockHertz => Apple3Machine.SlowCycleHertz;
+    public int ClockHertz => 1_400_000;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -550,8 +551,9 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   About 30 ms a key and 300 ms after a line, at the III's 2 MHz: SOS takes each key into its type-ahead buffer
-    ///   at once, which overflows if a pasted program comes faster than Apple III Pascal's Editor reads it.
+    ///   About 43 ms a key and 430 ms after a line by the master clock, whatever speed the 6502 runs at, as hosts count
+    ///   them at the 1.4 MHz <see cref="ClockHertz"/>: SOS takes each key into its type-ahead buffer at once, which
+    ///   overflows if a pasted program comes faster than Apple III Pascal's Editor reads it.
     ///  </para>
     /// </remarks>
     public (ulong Key, ulong Line)? TypingPace => _fastIo ? (30_000UL, 600_000UL) : (60_000UL, 600_000UL);

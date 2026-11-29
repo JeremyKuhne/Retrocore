@@ -214,6 +214,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
     {
+        IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
         Span<uint> palette = stackalloc uint[16];
         CapturePalette(palette);

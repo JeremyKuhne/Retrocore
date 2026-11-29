@@ -374,10 +374,7 @@ public sealed class VicII : IVideoSource
     /// </remarks>
     public void Render(Span<byte> pixels, bool scanned)
     {
-        if (pixels.Length != Width * Height * 4)
-        {
-            throw new ArgumentException("The pixels must be Width × Height × 4 bytes.", nameof(pixels));
-        }
+        IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
         if (!scanned)
         {

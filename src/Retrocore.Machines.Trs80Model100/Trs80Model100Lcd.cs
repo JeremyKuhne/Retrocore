@@ -84,10 +84,7 @@ public sealed class Trs80Model100Lcd : IVideoSource
     /// <param name="scanned">Not used: the panel shows the drivers' RAM as it is, or nothing while it is blank.</param>
     public void Render(Span<byte> pixels, bool scanned)
     {
-        if (pixels.Length != Width * Height * 4)
-        {
-            throw new ArgumentException("The span is the wrong size.", nameof(pixels));
-        }
+        IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
         int offset = 0;
         for (int y = 0; y < Height; y++)

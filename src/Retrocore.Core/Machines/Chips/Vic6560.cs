@@ -308,10 +308,7 @@ public sealed class Vic6560 : IVideoSource
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
     {
-        if (pixels.Length != Width * Height * 4)
-        {
-            throw new ArgumentException($"Pixels must be {Width}×{Height} RGBA.", nameof(pixels));
-        }
+        IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
         if (!scanned)
         {

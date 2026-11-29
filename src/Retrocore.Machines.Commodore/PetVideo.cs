@@ -85,10 +85,7 @@ public sealed class PetVideo : IVideoSource, ICharacterSet
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
     {
-        if (pixels.Length != Width * Height * 4)
-        {
-            throw new ArgumentException("Pixels must be 320×200 RGBA.", nameof(pixels));
-        }
+        IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
         (byte red, byte green, byte blue) = Phosphor == PetPhosphor.Green ? ((byte)0, (byte)0xFF, (byte)0) : ((byte)0xFF, (byte)0xFF, (byte)0xFF);
         for (int y = 0; y < Lines; y++)

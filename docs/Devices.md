@@ -78,7 +78,8 @@ with the program starting at `$0401`; a synthesized
 the file first; Skip verifies both copies and takes the program from the mounted tape, then lets the ROM finish
 `LOAD`. Named and unnamed direct-mode loads qualify; a `LOAD` run from a program uses the ROM. While the ROM reads
 the header of a tape that qualifies, and nothing above keeps the load on the ROM, the tape is not reported as falling
-back. Other tapes and
+back. That is a prediction: the transfer's boundary also checks the processor's and the tape chips' interrupt state,
+which the ROM sets as the header ends. If it refuses there, the fallback is reported once the data starts to play. Other tapes and
 ROMs, VERIFY, saves and all disk operations fall back to Fast. Writes and saves still run all guest cycles.
 
 Skip preserves the program, load status, tape head and continuation, but not the skipped guest time, timer or tape

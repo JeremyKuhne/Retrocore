@@ -194,7 +194,7 @@ L_4DA6:
 ST_SAVE:
     CPI $4D
     JZ L_22CC
-    CALL L_3F2C
+    CALL CLEARC
     CALL L_4C0F
     JZ L_1ED9
     MOV A,D
@@ -255,7 +255,7 @@ L_4E22:
     XRA A
 
 ST_CLOSE:
-    LDA D_FC82
+    LDA MAXFIL
     JNZ L_4E3B
     PUSH H
 
@@ -441,7 +441,7 @@ L_4F1A:
     RET
 
 L_4F1C:
-    CALL L_421A
+    CALL ISFLIO
     JZ GONE
     XRA A
     CALL L_4D38
@@ -472,7 +472,7 @@ L_4F43:
     RET
 
 L_4F45:
-    LXI B,L_3F9C
+    LXI B,GTMPRT
     PUSH B
     XRA A
     JMP L_4D38
@@ -489,8 +489,8 @@ L_4F5B:
     LXI B,FINPRT
     PUSH B
     CALL FILINP
-    CALL L_4790
-    CALL L_35D9
+    CALL PTRGET
+    CALL CHKSTR
     PUSH D
     LXI B,LETCON
     XRA A

@@ -369,7 +369,7 @@ DECDSP:
     .word FN_CDBL                       ; to double
     .word 0                             ; (unused)
     .word FN_CINT                       ; to integer
-    .word L_35D9                        ; string check
+    .word CHKSTR                        ; string check
     .word FN_CSNG                       ; to single
 
 ;; The double-precision operators: + - * / ^ and the comparison.

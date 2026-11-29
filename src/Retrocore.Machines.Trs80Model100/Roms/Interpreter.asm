@@ -223,7 +223,7 @@ NOTRAP:
     XRA A
     MOV M,A                             ; no handler runs
     MOV E,C                             ; E = the error code
-    CALL L_4BB8                         ; start a new line if the cursor is not at its start
+    CALL CRDONZ                         ; start a new line if the cursor is not at its start
     MOV A,E
     CPI ERR_CF+1                        ; past the last file error
     JNC UPERR
@@ -273,9 +273,9 @@ STPRDY:
 
 ;; Finishes any printer and file output, prints Ok and enters <MAIN>.
 READY:
-    CALL L_4B92                         ; FINLPT: ends the printer's line, output to the screen
+    CALL FINLPT                         ; ends the printer's line, output to the screen
     CALL L_4F45                         ; close the file a LOAD was reading
-    CALL L_4BB8                         ; start a new line if the cursor is not at its start
+    CALL CRDONZ                         ; start a new line if the cursor is not at its start
     LXI H,REDDY
     CALL STROUT
 
@@ -299,7 +299,7 @@ NTAUTO:
     PUSH PSW                            ; carry = the line has a number
     CALL LINGET                         ; DE = the line number, 0 if none
     JNC NTAUTO_1
-    CALL L_421A                         ; zero when no file is being loaded
+    CALL ISFLIO                         ; zero when no file is being loaded
     JZ SNERR
 
 NTAUTO_1:
@@ -320,7 +320,7 @@ NTAUTO_1:
 ;; with that number, or is inserted before the next higher one. A number alone deletes its line, with an
 ;; Undefined line error when there is none. The DO and CO files, which follow the program in RAM, move with it:
 ;; DOSTRT, COSTRT and the word at $FAD8 grow or shrink by the change in length. The variables are cleared after
-;; (L_3F28), keeping PTRFIL, the file a LOAD is reading. It does not return: it ends in GONE or MAIN.
+;; (RUNC), keeping PTRFIL, the file a LOAD is reading. It does not return: it ends in GONE or MAIN.
 ;;
 ;; In:    HL = the line, past any line number, DE = the line number
 EDENT:
@@ -427,7 +427,7 @@ FINI:
     CALL CHEAD
     LHLD PTRFIL                         ; keep the file a LOAD is reading
     SHLD TEMP2
-    CALL L_3F28                         ; clear the variables
+    CALL RUNC                           ; clear the variables
     LHLD TEMP2
     SHLD PTRFIL
     JMP MAIN
@@ -907,13 +907,13 @@ PUTFID:
 ;; Entry: NEWSTT_1 = without the trap checks, GONE4 = runs the line whose link is at HL
 NEWSTT:
     CALL RCVX                           ; nonzero: RS-232 has a character
-    CNZ L_4028                          ; ON COM's trap
-    LDA D_F654                          ; nonzero: a function key or the clock has an event
+    CNZ TRPCOM                          ; ON COM's trap
+    LDA TRPCNT                          ; nonzero: a function key or the clock has an event
     ORA A
-    CNZ L_402B                          ; ON KEY's and ON TIME$'s traps
+    CNZ TRPCHK                          ; ON KEY's and ON TIME$'s traps
 
 NEWSTT_1:
-    CALL L_13F3                         ; BREAK stops, Control-S pauses
+    CALL ISCNTC                         ; BREAK stops, Control-S pauses
     SHLD SAVTXT                         ; where CONT and errors find the statement
     XCHG
     LXI H,$0000

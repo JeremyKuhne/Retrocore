@@ -65,7 +65,7 @@ ST_DEF_3:
 ;; In:    E = the type code (2 integer, 3 string, 4 single, 8 double), HL = the text, at the first letter
 ;; Errors: Syntax error
 DEFCON:
-    CALL L_40F1                         ; ISLET: carry when not a letter
+    CALL ISLET                          ; carry when not a letter
     LXI B,SNERR                         ; the return for an error
     PUSH B
     RC                                  ; a letter must start the range
@@ -76,7 +76,7 @@ DEFCON:
     CPI TK_MINUS
     JNZ NOTRNG
     RST 2                               ; CHRGTR
-    CALL L_40F1                         ; ISLET: a letter must end the range
+    CALL ISLET                          ; a letter must end the range
     RC
     SUI 'A'                             ; B = the last letter as an index
     MOV B,A
@@ -191,12 +191,12 @@ POPHSR:
 ;; In:    A = the character after RUN, zero = set for the end of the statement, carry = set for a digit,
 ;;   HL = the text at it
 ST_RUN:
-    JZ L_3F28                           ; no argument: clear and run from the start
+    JZ RUNC                             ; no argument: clear and run from the start
     JNC L_4D6E                          ; a file name
 
 ;; Clears the variables and the stack, then goes to the line number at HL, returning to NEWSTT.
 CONRUN:
-    CALL L_3F2C                         ; clear, keeping HL
+    CALL CLEARC                         ; clear, keeping HL
     LXI B,NEWSTT
     JMP RUNC2
 
@@ -252,7 +252,7 @@ ULERR:
 ;; Makes the GOSUB of an ON COM (or MDM), ON KEY or ON TIME$ trap: stacks its entry with the trap's in place of
 ;; GOSUB's zero word, and runs the trap's line.
 ;;
-;; Remarks: RETURN turns the trap back on from the word (L_3FC7).
+;; Remarks: RETURN turns the trap back on from the word (TRPRST).
 ;;
 ;; In:    HL = the text after the statement it interrupts, DE = the trap's line, BC = the trap's entry
 TRPGOS:
@@ -272,7 +272,7 @@ TRPGOS:
 
 ;; RETURN: pops the stack to the latest GOSUB entry and goes on after that GOSUB, or gives RETURN without GOSUB.
 ;;
-;; Remarks: A trap's RETURN turns its trap back on (L_3FC7). D_FB97, which the ROM never sets (EDENT clears it),
+;; Remarks: A trap's RETURN turns its trap back on (TRPRST). D_FB97, which the ROM never sets (EDENT clears it),
 ;; would end a RETURN to direct mode at Ok.
 ;;
 ;; In:    zero = set for the end of the statement
@@ -296,7 +296,7 @@ ST_RETURN_1:
     JZ ST_RETURN_2
     MOV A,M
     ANI $01
-    CNZ L_3FC7                          ; turn the trap back on
+    CNZ TRPRST                          ; turn the trap back on
 
 ST_RETURN_2:
     POP H
@@ -369,7 +369,7 @@ LETCON:
 ;; Out:   DE = the variable's address for a number, HL = the text after the value
 ;; Errors: Syntax error, Type mismatch
 ST_LET:
-    CALL L_4790                         ; PTRGET: DE = the variable
+    CALL PTRGET                         ; DE = the variable
     RST 1
     .byte TK_EQUAL                      ; SYNCHR
     XCHG
@@ -716,7 +716,7 @@ ST_LPRINT:
 ;; Remarks: Items are separated by commas, which move to the next 14-column zone, or by semicolons, which print
 ;; nothing. A number is printed with a space after it, on a new line if it would not fit on this one; a string
 ;; is printed as it is. A list that does not end in a comma or semicolon ends with a new line. PRINT USING is
-;; L_4991's.
+;; PRINUS's.
 ;;
 ;; In:    HL = the text after PRINT, A = its first character
 ;; Out:   HL = the end of the statement
@@ -731,12 +731,12 @@ ST_PRINT:
 NEWCHR:
     DCX H                               ; fetch the character again
     RST 2                               ; CHRGTR
-    CZ L_4BCB                           ; CRDO: the statement's end, without ; or , ends the line
+    CZ CRDO                             ; the statement's end, without ; or , ends the line
 
 PRINTC:
     JZ FINPRT                           ; the statement ended
     CPI TK_USING
-    JZ L_4991                           ; PRINT USING
+    JZ PRINUS                           ; PRINT USING
     CPI TK_TAB
     JZ TABER
     PUSH H                              ; keep the text pointer
@@ -761,7 +761,7 @@ PRINTC:
 ;;
 ;; In:    D_FC1A = the string's descriptor, the text pointer on the stack
 STRDON:
-    CALL L_421A                         ; a file has no line length to check
+    CALL ISFLIO                         ; a file has no line length to check
     JNZ LINCH2
     LHLD D_FC1A                         ; HL = the descriptor, its length first
     LDA PRTFLG
@@ -788,7 +788,7 @@ ISTTY:
 LINCHK:
     JC LINCH2                           ; it fits
     CZ L_4BD1                           ; just reaches the end
-    CNZ L_4BCB                          ; CRDO: a new line
+    CNZ CRDO                            ; a new line
 
 LINCH2:
     CALL STRPRT
@@ -809,7 +809,7 @@ COMPRT:
     LXI B,$0008                         ; the column's offset in a file's block
     LHLD PTRFIL
     DAD B                               ; HL = the file's column
-    CALL L_421A
+    CALL ISFLIO
     MOV A,M
     JNZ MORCOM                          ; a file: from its own column
     LDA PRTFLG
@@ -831,7 +831,7 @@ ISCTTY:
 ;; In:    carry = clear for a new line, A = the column, the text pointer on the stack
 ;; Entry: MORCOM = prints the spaces from the column in A
 CHKCOM:
-    CNC L_4BCB                          ; CRDO
+    CNC CRDO                            ; a new line
     JNC NOTABR                          ; a new line is already a zone's start
 
 MORCOM:
@@ -850,7 +850,7 @@ TABER:
     LXI B,$0008
     LHLD PTRFIL
     DAD B
-    CALL L_421A
+    CALL ISFLIO
     MOV A,M                             ; a file's column
     JNZ DOSIZT
     LDA PRTFLG
@@ -920,8 +920,8 @@ ST_LINE:
     CALL ERRDIR                         ; not in direct mode
     MOV A,M
     CALL QTINP                          ; print a quoted prompt
-    CALL L_4790                         ; PTRGET: DE = the variable
-    CALL L_35D9                         ; CHKSTR: which must be a string
+    CALL PTRGET                         ; DE = the variable
+    CALL CHKSTR                         ; which must be a string
     PUSH D
     PUSH H
     CALL INLIN                          ; read the line
@@ -1062,7 +1062,7 @@ LOPDT2:
     .byte ','                           ; SYNCHR
 
 LOPDAT:
-    CALL L_4790                         ; PTRGET: DE = the variable to fill
+    CALL PTRGET                         ; DE = the variable to fill
     XTHL                                ; stack the list, HL = the data
     PUSH D
     MOV A,M
@@ -1090,7 +1090,7 @@ LOPDAT:
 ;; Remarks: A file's values are read by FILIND. A string may be quoted; an unquoted one ends at a comma, and for
 ;; READ at a colon too.
 DATBK:
-    CALL L_421A                         ; a file has its own rules
+    CALL ISFLIO                         ; a file has its own rules
     JNZ FILIND
     RST 5                               ; GETYPE: the variable's type
     PUSH PSW
@@ -1157,9 +1157,9 @@ TRMOK:
     LDA FLGINP
     ORA A
     XCHG                                ; HL = the data, DE = the text
-    JNZ L_4095                          ; READ: keep the data pointer
+    JNZ RESFIN                          ; READ: keep the data pointer
     PUSH D                              ; INPUT
-    CALL L_421A
+    CALL ISFLIO
     JNZ TRMOK_1                         ; a file's extra data is left
     MOV A,M
     ORA A

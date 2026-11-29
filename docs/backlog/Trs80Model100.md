@@ -475,8 +475,10 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   and `ERR_` constants; the RAM the modules use is named where its use is clear (`PTRFIL`, `KBUF`, `SUBFLG`,
   `TEMP`, `ERRVEC`, `FAC` and others). Both models assemble byte for byte, and
   `SdkDocumentationTests.Trs80Model100DocumentationIsCleanInTheEditor` lints the source.
-- **Next.** Variables, Misc, LineInput and List; then Commands; then the devices, the math package and the ROM's
-  programs.
+- **The second round**: Variables.asm, Misc.asm, LineInput.asm and List.asm, with MBASIC's and Level II's names
+  and SDK names for the Model 100's own code (M100-15 to M100-17): the event traps, INLIN's editor, NEXT's
+  double-precision step, CLEAR's HIMEM.
+- **Next.** Commands; then the devices, the math package and the ROM's programs.
 
 ## Still open
 

@@ -1,218 +1,319 @@
-;; MODEL 100 ROM: BLTU AND GETSTK, THE ON COM AND ON TIME$ INTERRUPT STATES, RESTORE, STOP, END, CONT, CLEAR AND NEXT
+;; MODEL 100 ROM: BLTU AND GETSTK, THE ON COM, ON KEY AND ON TIME$ TRAPS, RESTORE, STOP, END, CONT, CLEAR AND
+;; NEXT
+;;
+;; Microsoft's memory checks, clears, stops and NEXT, in Level II's order and nearly its code (Level2.asm), with
+;; the Model 100's own trap states between them:
+;;
+;; - BLTU moves a block up; GETSTK and REASON check the room below the stack, and OMERR reports its lack.
+;; - RUNC and CLEARC clear the variables for RUN, NEW and CLEAR; STKINI and STKERR reset the stack.
+;; - TRPON to TRPINI keep the states of the ten traps, COM, TIME$ and the eight function keys, and TRPCNT, the
+;;   count NEWSTT tests; TRPCOM and TRPCHK start a trap's GOSUB.
+;; - RESTORE, STOP, END and CONT; ISLET; CLEAR; NEXT; and ISFLIO, which tests for file input or output.
 ;;
 ;; Runs at $3EF0-$4221. Model100.asm describes the ROM as a whole and how it is named.
 
+;; Checks that the destination leaves room below the stack (REASON), then moves a block up in memory (BLTUC).
+;;
+;; In:    HL = the destination of the block's top byte, DE = the block's first byte, BC = its top byte
+;; Out:   HL = DE, BC = the destination of the first byte
+;; Errors: Out of memory when there is no room
 BLTU:
-    CALL REASON
+    CALL REASON                         ; room below the stack?
 
-L_3EF3:
+;; Copies bytes downward from BC to HL until the source reaches DE, which moves a block up in memory.
+;;
+;; In:    BC = the block's top byte, HL = its destination, DE = the block's first byte
+;; Out:   HL = DE, BC = the destination of the first byte
+;; Keeps: DE
+BLTUC:
     PUSH B
-    XTHL
+    XTHL                                ; swap HL and BC
     POP B
 
-L_3EF6:
-    RST 3
+BLTLOP:
+    RST 3                               ; COMPAR: zero once the source reaches DE
     MOV A,M
     STAX B
     RZ
     DCX B
     DCX H
-    JMP L_3EF6
+    JMP BLTLOP
 
+;; Checks that 2*C bytes fit above the arrays and below the stack (REASON).
+;;
+;; In:    C = the number of words needed
+;; Out:   B = 0
+;; Errors: Out of memory
+;; Keeps: C, DE, HL
 GETSTK:
     PUSH H
-    LHLD STREND
+    LHLD STREND                         ; HL = the arrays' end
     MVI B,$00
     DAD B
-    DAD B
-    .byte $3E                           ; MVI A,$E5: skips the next byte
+    DAD B                               ; plus 2*C
+    .byte $3E                           ; MVI A,$E5: skips the PUSH
 
+;; Checks that HL is at least 120 bytes below the stack.
+;;
+;; In:    HL = the highest address that will be used
+;; Errors: Out of memory, through OMERR
+;; Keeps: BC, DE, HL
 REASON:
     PUSH H
-    MVI A,$88
+    MVI A,$88                           ; HL = $FF88 less the address, -120 less it
     SUB L
     MOV L,A
     MVI A,$FF
     SBB H
     MOV H,A
-    JC L_3F17
-    DAD SP
+    JC OMERR                            ; an address that high can never fit
+    DAD SP                              ; carry if SP is at least 120 above it
     POP H
-    RC
+    RC                                  ; room enough
 
-L_3F17:
-    CALL LINKER
+;; Reports Out of memory, after rebuilding the program's links, with SAVSTK at STKTOP less 2.
+;;
+;; Remarks: The error comes back through <ERROR> to a stack reset to SAVSTK, so every FOR and GOSUB is dropped.
+;;
+;; Errors: Out of memory
+OMERR:
+    CALL LINKER                         ; rebuild the program's links
     LHLD STKTOP
-    DCX H
+    DCX H                               ; SAVSTK = STKTOP less 2
     DCX H
     SHLD SAVSTK
-    LXI D,$0007
+    LXI D,ERR_OM
     JMP ERROR
 
-L_3F28:
+;; Clears the variables, strings and the DATA pointer, to run from the program's start.
+;;
+;; Remarks: The text pointer before the first line is left in TEMP, and comes back in HL.
+;;
+;; Out:   HL = the text pointer (TEMP)
+RUNC:
     LHLD TXTTAB
-    DCX H
+    DCX H                               ; before the first line
 
-L_3F2C:
-    SHLD TEMP
+;; Clears the variables, arrays, strings, traps and ON ERROR state, makes every letter double precision, closes
+;; the files, and resets the DATA pointer and the stack.
+;;
+;; Remarks: The Model 100's default type is double precision (8); Level II's is single. CLEARC_1 also clears the
+;; ON COM, ON KEY and ON TIME$ traps (TRPINI) and resets RND's seed (L_3182). L_4E22 closes the files unless
+;; D_FCA7 is negative, and D_FCA7 is cleared unless its bit 0 is set.
+;;
+;; In:    HL = the text pointer to hand back
+;; Out:   HL = the text pointer (TEMP)
+;; Entry: CLEARC_1 = with the text pointer already in TEMP
+CLEARC:
+    SHLD TEMP                           ; the text pointer to hand back
 
-L_3F2F:
-    CALL L_4009
-    MVI B,$1A
+CLEARC_1:
+    CALL TRPINI                         ; clear the traps
+    MVI B,$1A                           ; one type for each letter, A to Z
     LXI H,DEFTBL
 
-L_3F37:
-    MVI M,$08
+LOPDFT:
+    MVI M,$08                           ; 8 = double precision
     INX H
     DCR B
-    JNZ L_3F37
-    CALL L_3182
+    JNZ LOPDFT
+    CALL L_3182                         ; reset RND's seed
     XRA A
-    STA ONEFLG
+    STA ONEFLG                          ; not in an ON ERROR handler
     MOV L,A
     MOV H,A
-    SHLD ONELIN
-    SHLD OLDTXT
+    SHLD ONELIN                         ; no ON ERROR GOTO line
+    SHLD OLDTXT                         ; no statement to CONTinue at
     LHLD MEMSIZ
-    SHLD FRETOP
-    CALL ST_RESTORE
+    SHLD FRETOP                         ; string space is empty
+    CALL ST_RESTORE                     ; READ starts again at the first DATA
     LHLD VARTAB
-    SHLD ARYTAB
-    SHLD STREND
-    CALL L_4E22
+    SHLD ARYTAB                         ; no simple variables
+    SHLD STREND                         ; no arrays
+    CALL L_4E22                         ; close the files
     LDA D_FCA7
     ANI $01
     JNZ STKINI
     STA D_FCA7
 
+;; Resets the stack and the string temporaries, keeping the caller's return address.
+;;
+;; Remarks: The new stack starts at STKTOP with a zero word, so FNDFOR always stops at a non-FOR entry at its
+;; bottom; SAVSTK, where an error resets the stack, is STKTOP less 2.
+;;
+;; In:    TEMP = the value to return in HL
+;; Out:   HL = TEMP, A = 0
 STKINI:
-    POP B
+    POP B                               ; BC = the caller's return address
     LHLD STKTOP
     DCX H
     DCX H
-    SHLD SAVSTK
+    SHLD SAVSTK                         ; the stack an error recovers to
     INX H
     INX H
 
+;; Sets the stack pointer to HL and finishes STKINI's reset.
+;;
+;; Remarks: It also ends output to the printer or a file, clears MBASIC's user function words (PRMLEN, NOFUNS,
+;; PRMLN2, FUNACT, PRMSTK) and allows subscripts again.
+;;
+;; In:    HL = the new stack top, BC = the address to return to, TEMP = the value to return in HL
+;; Out:   HL = TEMP, A = 0
 STKERR:
     SPHL
     LXI H,TEMPST
-    SHLD TEMPPT
-    CALL L_4B92
-    CALL FINPRT
+    SHLD TEMPPT                         ; no string temporaries
+    CALL FINLPT                         ; end any line on the printer
+    CALL FINPRT                         ; output back to the screen
     XRA A
     MOV H,A
     MOV L,A
-    SHLD D_FBD6
-    STA D_FBE1
-    SHLD D_FBDB
-    SHLD D_FBE4
-    SHLD D_FBD4
-    STA SUBFLG
-    PUSH H
-    PUSH B
+    SHLD PRMLEN
+    STA NOFUNS
+    SHLD PRMLN2
+    SHLD FUNACT
+    SHLD PRMSTK
+    STA SUBFLG                          ; allow subscripts
+    PUSH H                              ; the zero word at the stack's bottom
+    PUSH B                              ; and the return address on the new stack
 
-L_3F9C:
+;; Loads HL from TEMP and returns.
+;;
+;; Out:   HL = TEMP
+;; Keeps: A, BC, DE
+GTMPRT:
     LHLD TEMP
     RET
 
-L_3FA0:
+;; Turns the trap whose state is at HL on: COM ON, KEY ON or TIME$ ON.
+;;
+;; Remarks: A trap's state is a byte: bit 0 = on, bit 1 = stopped, bit 2 = its event has happened. TRPCNT counts
+;; the traps whose state is 5, on with an event, that NEWSTT must run; each routine here keeps it right with
+;; interrupts off. The states are TRPTBL's: 3 bytes each, the state and the GOSUB's line, for COM, TIME$ and the
+;; eight function keys.
+;;
+;; In:    HL = the trap's state
+TRPON:
     DI
     MOV A,M
-    ANI $04
-    ORI $01
+    ANI $04                             ; keep the event, clear the stop
+    ORI $01                             ; on
     CMP M
     MOV M,A
-    JZ L_3FB0
-    ANI $04
-    JNZ L_3FE8
+    JZ TRPON_1                          ; no change
+    ANI $04                             ; an event waiting: one more to run
+    JNZ TRPINC
 
-L_3FB0:
+TRPON_1:
     EI
     RET
 
-L_3FB2:
+;; Turns the trap whose state is at HL off and forgets its event: COM OFF, KEY OFF or TIME$ OFF.
+;;
+;; In:    HL = the trap's state
+TRPOFF:
     DI
     MOV A,M
-    MVI M,$00
-    JMP L_3FC0
+    MVI M,$00                           ; off, without its event
+    JMP TRPSTP_1
 
-L_3FB9:
+;; Stops the trap whose state is at HL: its event is kept but not run, COM STOP, KEY STOP or TIME$ STOP, and
+;; while its GOSUB runs.
+;;
+;; In:    HL = the trap's state
+;; Entry: TRPSTP_1 = counts down for the old state in A
+TRPSTP:
     DI
     MOV A,M
     PUSH PSW
-    ORI $02
+    ORI $02                             ; stopped
     MOV M,A
     POP PSW
 
-L_3FC0:
-    XRI $05
-    JZ L_3FFC
+TRPSTP_1:
+    XRI $05                             ; was it 5, to run?
+    JZ TRPDEC                           ; one fewer to run
     EI
     RET
 
-L_3FC7:
+;; Restarts a stopped trap, for RETURN from its GOSUB: counts it if its event happened meanwhile.
+;;
+;; In:    HL = the trap's state
+TRPRST:
     DI
     MOV A,M
-    ANI $05
+    ANI $05                             ; clear the stop
     CMP M
     MOV M,A
-    JNZ L_3FE1
+    JNZ TRPREQ_1                        ; changed: count it if it is now 5
     EI
     RET
 
-L_3FD2:
+;; Records the event of the trap whose state is at HL, if the trap is on: a function key or the clock's alarm.
+;;
+;; In:    HL = the trap's state
+TRPREQ:
     DI
     MOV A,M
-    ANI $01
-    JZ L_3FE6
+    ANI $01                             ; off: ignore the event
+    JZ TRPREQ_2
     MOV A,M
-    ORI $04
+    ORI $04                             ; the event
     CMP M
-    JZ L_3FE6
+    JZ TRPREQ_2                         ; already recorded
     MOV M,A
 
-L_3FE1:
-    XRI $05
-    JZ L_3FE8
+TRPREQ_1:
+    XRI $05                             ; now 5, to run?
+    JZ TRPINC
 
-L_3FE6:
+TRPREQ_2:
     EI
     RET
 
-L_3FE8:
-    LDA D_F654
+;; Counts one more trap to run, and turns interrupts back on.
+TRPINC:
+    LDA TRPCNT
     INR A
-    STA D_F654
+    STA TRPCNT
     EI
     RET
 
-L_3FF1:
+;; Forgets the event of the trap whose state is at HL, as its GOSUB starts, counting one fewer to run.
+;;
+;; Remarks: The count down is right only for a state that was counted, 5, as TRPRUN's are.
+;;
+;; In:    HL = the trap's state
+TRPACK:
     DI
     MOV A,M
-    ANI $03
+    ANI $03                             ; clear the event
     CMP M
     MOV M,A
-    JNZ L_3FFC
+    JNZ TRPDEC                          ; changed: one fewer to run
 
-L_3FFA:
+TRPACK_1:
     EI
     RET
 
-L_3FFC:
-    LDA D_F654
+;; Counts one trap fewer to run, never below zero, and turns interrupts back on.
+TRPDEC:
+    LDA TRPCNT
     SUI $01
-    JC L_3FFA
-    STA D_F654
+    JC TRPACK_1                         ; none to count down
+    STA TRPCNT
     EI
     RET
 
-L_4009:
-    LXI H,$F944
+;; Clears the ten traps' states and lines, the function keys' ON flags (KEYTRP) and TRPCNT.
+;;
+;; Out:   A = 0
+TRPINI:
+    LXI H,TRPTBL                        ; ten traps of 3 bytes: COM, TIME$, KEY 1 to 8
     MVI B,$0A
     XRA A
 
-L_400F:
+TRPINI_1:
     MOV M,A
     INX H
     MOV M,A
@@ -220,360 +321,451 @@ L_400F:
     MOV M,A
     INX H
     DCR B
-    JNZ L_400F
-    LXI H,$F630
+    JNZ TRPINI_1
+    LXI H,KEYTRP                        ; the eight keys' ON flags
     MVI B,$08
 
-L_401E:
+TRPINI_2:
     MOV M,A
     INX H
     DCR B
-    JNZ L_401E
-    STA D_F654
+    JNZ TRPINI_2
+    STA TRPCNT
     RET
 
-L_4028:
-    MVI B,$02
+;; Runs ON COM's GOSUB, for NEWSTT when the serial port has received a character and the trap is on.
+;;
+;; Remarks: COM's state must be 1, on and not stopped; it has no event bit, since NEWSTT checks the port itself.
+;;
+;; In:    HL = the text
+TRPCOM:
+    MVI B,$02                           ; B = 2: COM's check
     .byte $11                           ; LXI D,$0106: skips the next two bytes
 
-L_402B:
-    MVI B,$01
+;; Runs the GOSUB of the first trap whose state is 5, TIME$'s then the function keys', for NEWSTT.
+;;
+;; Remarks: Nothing runs in an ON ERROR handler or in direct mode, or for a trap without a line. The trap is
+;; stopped while its GOSUB runs, and RETURN restarts it (TRPRST).
+;;
+;; In:    HL = the text
+TRPCHK:
+    MVI B,$01                           ; B = 1: the keys' and the clock's
     LDA ONEFLG
     ORA A
-    RNZ
+    RNZ                                 ; none in an ON ERROR handler
     PUSH H
     LHLD CURLIN
     MOV A,H
     ANA L
-    INR A
-    JZ L_4052
+    INR A                               ; zero in direct mode, line $FFFF
+    JZ TRPCHK_3                         ; none in direct mode
     DCR B
-    JNZ L_4075
-    LXI H,$F947
-    MVI B,$09
+    JNZ TRPCHK_4                        ; COM's check
+    LXI H,TRPTBL+3                      ; TIME$'s state, then the keys'
+    MVI B,$09                           ; nine traps
 
-L_4045:
+TRPCHK_1:
     MOV A,M
-    CPI $05
-    JZ L_4054
+    CPI $05                             ; on with an event, not stopped?
+    JZ TRPRUN
 
-L_404B:
+TRPCHK_2:
     INX H
     INX H
     INX H
     DCR B
-    JNZ L_4045
+    JNZ TRPCHK_1
 
-L_4052:
+TRPCHK_3:
     POP H
     RET
 
-L_4054:
+;; Starts a trap's GOSUB: forgets its event, stops it, and goes to TRPGOS with its line.
+;;
+;; In:    HL = the trap's state; on the stack, the text, then NEWSTT's return
+TRPRUN:
     PUSH B
     INX H
-    MOV E,M
+    MOV E,M                             ; DE = the trap's line
     INX H
     MOV D,M
     DCX H
     DCX H
     MOV A,D
-    ORA E
+    ORA E                               ; no line
     POP B
-    JZ L_404B
+    JZ TRPCHK_2
     PUSH D
     PUSH H
-    CALL L_3FF1
-    CALL L_3FB9
-    MVI C,$03
+    CALL TRPACK                         ; forget the event
+    CALL TRPSTP                         ; stop the trap while its GOSUB runs
+    MVI C,$03                           ; room for the GOSUB entry
     CALL GETSTK
-    POP B
-    POP D
-    POP H
-    POP PSW
+    POP B                               ; BC = the trap's state
+    POP D                               ; DE = the line
+    POP H                               ; HL = the text
+    POP PSW                             ; drop NEWSTT's return
     JMP TRPGOS
 
-L_4075:
-    LXI H,$F944
+TRPCHK_4:
+    LXI H,TRPTBL                        ; COM's state
     MOV A,M
-    DCR A
-    JZ L_4054
+    DCR A                               ; 1: on, not stopped
+    JZ TRPRUN
     POP H
     RET
 
+;; RESTORE: points the DATA pointer at the start of the program, or at the line given.
+;;
+;; In:    HL = the text after RESTORE, zero = set if no line number follows
+;; Out:   HL = the text after the statement
+;; Errors: Undefined line for a line that doesn't exist
 ST_RESTORE:
-    XCHG
+    XCHG                                ; keep the text pointer
     LHLD TXTTAB
-    JZ L_4094
+    JZ BGNRST                           ; no line number: the program's start
     XCHG
-    CALL LINGET
+    CALL LINGET                         ; DE = the line number
     PUSH H
-    CALL FNDLIN
+    CALL FNDLIN                         ; BC = the line, carry = set if found
     MOV H,B
     MOV L,C
-    POP D
-    JNC ULERR
+    POP D                               ; DE = the text pointer
+    JNC ULERR                           ; no such line
 
-L_4094:
+;; Sets DATPTR to HL less 1, just before a line, and returns with the text pointer in HL.
+;;
+;; In:    HL = the line READ starts at, DE = the text pointer
+;; Out:   HL = the text pointer, DE = the new DATPTR
+;; Entry: RESFIN = sets DATPTR to HL itself, for READ's end
+BGNRST:
     DCX H
 
-L_4095:
-    SHLD DATPTR
+RESFIN:
+    SHLD DATPTR                         ; READ's end comes here too
     XCHG
     RET
 
+;; STOP: stops the program with the Break message, ready for CONT.
+;;
+;; In:    zero = set at the end of the statement
 ST_STOP:
-    RNZ
-    INR A
+    RNZ                                 ; STOP takes no argument
+    INR A                               ; nonzero: the Break message
     JMP CONSTP
 
+;; END: stops the program without a message, ending any ON ERROR handler and closing the files.
+;;
+;; In:    zero = set at the end of the statement
 ST_END:
-    RNZ
+    RNZ                                 ; END takes no argument
     XRA A
-    STA ONEFLG
+    STA ONEFLG                          ; the ON ERROR handler ends
     PUSH PSW
-    CZ L_4E22
+    CZ L_4E22                           ; close the files
     POP PSW
 
+;; Keeps the text pointer for CONT and frees the string temporaries, then stops the program, dropping the return to
+;; NEWSTT.
+;;
+;; In:    HL = the text, zero = clear for the Break message
 CONSTP:
-    SHLD SAVTXT
+    SHLD SAVTXT                         ; where CONT goes on
     LXI H,TEMPST
-    SHLD TEMPPT
+    SHLD TEMPPT                         ; drop the string temporaries
     .byte $21                           ; LXI H,$FFF6: skips the next two bytes
 
+;; Stops the program with the Break message, dropping the return to NEWSTT.
 STPEND:
-    ORI $FF
-    POP B
+    ORI $FF                             ; nonzero: the Break message
+    POP B                               ; drop the return to NEWSTT
 
+;; Stops the program, remembering the line and statement for CONT unless in direct mode.
+;;
+;; In:    A = nonzero for the Break message; flags from it, SAVTXT = the statement CONT goes on at
 ENDCON:
     LHLD CURLIN
     PUSH H
-    PUSH PSW
+    PUSH PSW                            ; keep the message flag
     MOV A,L
     ANA H
-    INR A
-    JZ DIRIS
-    SHLD OLDLIN
+    INR A                               ; zero in direct mode, line $FFFF
+    JZ DIRIS                            ; a direct line can't be continued
+    SHLD OLDLIN                         ; the line for CONT
     LHLD SAVTXT
-    SHLD OLDTXT
+    SHLD OLDTXT                         ; and the statement
 
+;; Ends a stop: prints Break in the stopped line if the stacked flags are nonzero, else returns to Ok.
+;;
+;; Remarks: The stack holds the flags from ENDCON, then CURLIN for ERRFIN.
 DIRIS:
-    CALL L_4B92
-    CALL L_4BB8
+    CALL FINLPT                         ; end any line on the printer
+    CALL CRDONZ                         ; a new line, unless at a line's start
     POP PSW
     LXI H,BRKTXT
-    JNZ ERRFIN
-    JMP STPRDY
+    JNZ ERRFIN                          ; nonzero: Break in the stopped line
+    JMP STPRDY                          ; END: straight to Ok
 
+;; CONT: goes on at the statement where the program stopped.
+;;
+;; Out:   HL = the text to go on at, CURLIN = its line
+;; Errors: Can't continue when there is none
 ST_CONT:
     LHLD OLDTXT
     MOV A,H
-    ORA L
-    LXI D,$0011
+    ORA L                               ; zero: nothing to continue
+    LXI D,ERR_CN
     JZ ERROR
     XCHG
-    LHLD OLDLIN
+    LHLD OLDLIN                         ; back in the line that stopped
     SHLD CURLIN
     XCHG
     RET
 
-L_40EE:
-    JMP FCERR
+    JMP FCERR                           ; nothing reaches it
 
-L_40F1:
+;; Tests whether the character at HL, or in A at ISLET2, is a capital letter.
+;;
+;; In:    HL = the character (ISLET)
+;; Out:   A = the character, carry = set if it is not a letter
+;; Entry: ISLET2 = with the character in A
+;; Keeps: BC, DE, HL
+ISLET:
     MOV A,M
 
-L_40F2:
-    CPI $41
+ISLET2:
+    CPI 'A'
     RC
-    CPI $5B
-    CMC
+    CPI 'Z'+1
+    CMC                                 ; carry = set if not a letter
     RET
 
+;; CLEAR [string space[, high memory]]: clears the variables, and can set the string space's size and the top
+;; of BASIC's memory.
+;;
+;; Remarks: The high memory must be from $8000 to $F5F0. The file buffers, 267 bytes for each of MAXFIL+1 files, are
+;; below it; string space is below them, and the stack below string space, with more than 160 bytes between the
+;; program's end and the stack. Without arguments it only clears (CLEARC). L_2262 first deletes the text at D_F9A5,
+;; up to its end mark ($1A), through MASDEL; L_7F2B lays the file buffers out again below HIMEM, setting MEMSIZ
+;; (their start less 2), STKTOP and the stack from them, with another room check.
+;;
+;; In:    HL = the text after CLEAR
+;; Errors: Illegal function call for a high memory out of range, Out of memory for no room, Syntax error
 ST_CLEAR:
     PUSH H
-    CALL L_2262
+    CALL L_2262                         ; delete the text at D_F9A5
     POP H
     DCX H
-    RST 2
-    JZ L_3F2C
+    RST 2                               ; CHRGTR
+    JZ CLEARC                           ; no arguments: just clear
     RST 7
     .byte $00                           ; the hook's offset in the table at $FADA
-    CALL INTID2
+    CALL INTID2                         ; DE = the string space's size
     DCX H
     RST 2
     PUSH H
-    LHLD D_F5F4
+    LHLD HIMEM                          ; BC = HIMEM, kept
     MOV B,H
     MOV C,L
-    LHLD MEMSIZ
-    JZ L_4140
+    LHLD MEMSIZ                         ; HL = the strings' top, for now
+    JZ ST_CLEAR_2                       ; no high memory given
     POP H
     RST 1
     .byte ','                           ; SYNCHR
     PUSH D
-    CALL FRMQNT
+    CALL FRMQNT                         ; DE = the high memory
     DCX H
     RST 2
-    JNZ SNERR
+    JNZ SNERR                           ; nothing may follow
     XTHL
-    XCHG
+    XCHG                                ; HL = the high memory, DE = the size
     MOV A,H
     ANA A
-    JP FCERR
+    JP FCERR                            ; below $8000
     PUSH D
-    LXI D,$F5F1
+    LXI D,$F5F1                         ; $F5F1 and above
     RST 3
     JNC FCERR
     POP D
     PUSH H
-    LXI B,$FEF5
-    LDA D_FC82
+    LXI B,$FEF5                         ; -267: a file buffer
+    LDA MAXFIL                          ; one for each file, and file 0
 
-L_4139:
+ST_CLEAR_1:
     DAD B
     DCR A
-    JP L_4139
-    POP B
-    DCX H
+    JP ST_CLEAR_1
+    POP B                               ; BC = the new HIMEM
+    DCX H                               ; HL = the strings' top, for now
 
-L_4140:
+;; Sets STKTOP to the strings' top less their size, checks the room, and clears.
+;;
+;; In:    HL = the strings' top, DE = their size, BC = the new HIMEM; on the stack, the text
+ST_CLEAR_2:
     MOV A,L
-    SUB E
+    SUB E                               ; DE = the strings' top less their size
     MOV E,A
     MOV A,H
     SBB D
     MOV D,A
-    JC L_3F17
+    JC OMERR                            ; bigger than the memory
     PUSH H
-    LHLD VARTAB
+    LHLD VARTAB                         ; the variables' start
     PUSH B
-    LXI B,$00A0
+    LXI B,$00A0                         ; more than 160 bytes for the stack
     DAD B
     POP B
     RST 3
-    JNC L_3F17
+    JNC OMERR                           ; no room
     XCHG
-    SHLD STKTOP
+    SHLD STKTOP                         ; the stack's top, below string space
     MOV H,B
     MOV L,C
-    SHLD D_F5F4
+    SHLD HIMEM                          ; the top of BASIC's memory
     POP H
-    SHLD MEMSIZ
-    POP H
-    CALL L_3F2C
-    LDA D_FC82
-    CALL L_7F2B
+    SHLD MEMSIZ                         ; until L_7F2B sets it
+    POP H                               ; HL = the text
+    CALL CLEARC
+    LDA MAXFIL
+    CALL L_7F2B                         ; lay the file buffers out
     LHLD TEMP
     JMP NEWSTT
 
+;; NEXT: steps the loop variable, and loops back to the FOR unless it has passed its limit.
+;;
+;; Remarks: Each variable of a comma list is stepped in turn. Without a variable, the innermost FOR is stepped. The
+;; FOR entry is ST_FOR's: the sign of the STEP, the type less 3, then padding (8 bytes for a single, 12 for an
+;; integer, none for a double), the STEP and the limit in the type's size, the FOR's line and its text pointer.
+;;
+;; In:    HL = the text after NEXT, zero = set if no variable follows
+;; Errors: NEXT without FOR, Overflow for a variable that leaves its type's range, and PTRGET's errors
 ST_NEXT:
-    LXI D,$0000
+    LXI D,$0000                         ; no variable: any FOR matches
 
-L_4177:
-    CNZ L_4790
-    SHLD TEMP
-    CALL FNDFOR
+;; Steps the loop variable in DE, or the innermost one, and loops or drops the FOR entry.
+;;
+;; In:    HL = the text, DE = the variable or 0, zero = set if no variable follows
+NEXTC:
+    CNZ PTRGET                          ; DE = the named variable
+    SHLD TEMP                           ; the text after it, for LOOPDN
+    CALL FNDFOR                         ; HL = the variable's FOR entry
     JNZ NFERR
-    SPHL
-    PUSH D
-    MOV A,M
+    SPHL                                ; drop the inner FOR entries
+    PUSH D                              ; the variable
+    MOV A,M                             ; the sign of the STEP
     PUSH PSW
     INX H
     PUSH D
-    MOV A,M
+    MOV A,M                             ; the type less 3: negative for an integer
     INX H
     ORA A
-    JM L_41BB
-    DCR A
-    JNZ L_4197
-    LXI B,$0008
+    JM INTNXT
+    DCR A                               ; a single?
+    JNZ NEXTC_1
+    LXI B,$0008                         ; its 8 bytes of padding
     DAD B
 
-L_4197:
-    ADI $04
+;; Steps a single or double loop variable: the STEP into the FAC, added to the variable, then compared with
+;; the limit.
+NEXTC_1:
+    ADI $04                             ; A = the type: 4 or 8
     STA VALTYP
-    CALL L_347E
+    CALL L_347E                         ; FAC = the STEP
     XCHG
-    XTHL
+    XTHL                                ; keep the entry pointer, HL = the variable
     PUSH H
-    RST 5
-    JNC L_41F6
-    CALL L_3447
-    CALL L_37F4
+    RST 5                               ; GETYPE: carry clear for a double
+    JNC DBLNXT
+    CALL L_3447                         ; BCDE = the variable
+    CALL L_37F4                         ; FAC = the variable plus the STEP
     POP H
-    CALL L_3459
-    POP H
-    CALL L_3450
+    CALL L_3459                         ; store it in the variable
+    POP H                               ; the entry, at the limit
+    CALL L_3450                         ; BCDE = the limit
     PUSH H
-    CALL L_3498
-    JMP L_41E4
+    CALL L_3498                         ; A = the sign of the variable less the limit
+    JMP FINNXT
 
-L_41BB:
-    LXI B,$000C
+;; Steps an integer loop variable, giving Overflow if it leaves the integer range, and compares it with the
+;; limit.
+INTNXT:
+    LXI B,$000C                         ; skip the padding
     DAD B
-    MOV C,M
+    MOV C,M                             ; BC = the STEP
     INX H
     MOV B,M
     INX H
-    XTHL
-    MOV E,M
+    XTHL                                ; keep the entry pointer, HL = the variable
+    MOV E,M                             ; DE = its value
     INX H
     MOV D,M
     PUSH H
     MOV L,C
     MOV H,B
-    CALL L_3704
-    LDA VALTYP
+    CALL L_3704                         ; IADD: HL = the variable plus the STEP
+    LDA VALTYP                          ; single after an overflow
     CPI $02
     JNZ OVERR
-    XCHG
+    XCHG                                ; DE = the new value
     POP H
-    MOV M,D
+    MOV M,D                             ; store it
     DCX H
     MOV M,E
-    POP H
+    POP H                               ; the entry, at the limit
     PUSH D
-    MOV E,M
+    MOV E,M                             ; DE = the limit
     INX H
     MOV D,M
     INX H
-    XTHL
-    CALL L_34C2
+    XTHL                                ; keep the entry pointer, HL = the value
+    CALL L_34C2                         ; ICOMP: A = the sign of the value less the limit
 
-L_41E4:
-    POP H
-    POP B
-    SUB B
-    CALL L_3450
-    JZ L_4208
+;; Ends the loop if the variable has passed its limit, else goes on after the FOR statement.
+;;
+;; In:    A = the sign of the variable less the limit; on the stack, the entry past the limit, then the STEP's sign
+FINNXT:
+    POP H                               ; HL = the entry past the limit
+    POP B                               ; B = the sign of the STEP
+    SUB B                               ; zero when it has passed the limit; never for STEP 0
+    CALL L_3450                         ; DE = the FOR's line, BC = its text pointer
+    JZ LOOPDN                           ; the loop is done
     XCHG
-    SHLD CURLIN
-    MOV L,C
+    SHLD CURLIN                         ; back in the FOR's line
+    MOV L,C                             ; HL = the text after the FOR
     MOV H,B
-    JMP PUTFID
+    JMP PUTFID                          ; stack the FOR's token again, and go on
 
-L_41F6:
-    CALL L_2B75
+;; Steps a double precision loop variable and compares it with the limit.
+DBLNXT:
+    CALL L_2B75                         ; FAC = the variable plus the STEP
     POP H
-    CALL L_3487
-    POP H
-    CALL L_3461
-    PUSH D
-    CALL L_34D2
-    JMP L_41E4
+    CALL L_3487                         ; store it in the variable
+    POP H                               ; the entry, at the limit
+    CALL L_3461                         ; ARG = the limit
+    PUSH D                              ; the entry past the limit
+    CALL L_34D2                         ; A = the sign of the variable less the limit
+    JMP FINNXT
 
-L_4208:
-    SPHL
-    SHLD SAVSTK
+;; Drops the finished FOR entry and runs the next statement, or steps the next variable after a comma.
+;;
+;; In:    HL = the stack past the entry
+LOOPDN:
+    SPHL                                ; drop the FOR entry
+    SHLD SAVSTK                         ; the stack an error recovers to
     XCHG
-    LHLD TEMP
+    LHLD TEMP                           ; HL = the text after the variable
     MOV A,M
-    CPI $2C
+    CPI ','                             ; another variable?
     JNZ NEWSTT
-    RST 2
-    CALL L_4177
+    RST 2                               ; CHRGTR
+    CALL NEXTC                          ; never returns: the call is for FNDFOR's sake
 
-L_421A:
+;; Tests whether input or output is going to a file.
+;;
+;; Out:   zero = clear if it is, PTRFIL being nonzero
+;; Uses:  A
+;; Keeps: BC, DE, HL
+ISFLIO:
     PUSH H
     LHLD PTRFIL
     MOV A,H

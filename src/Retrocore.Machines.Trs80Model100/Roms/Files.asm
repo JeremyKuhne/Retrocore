@@ -14,7 +14,7 @@ MAKTXT:
     PUSH H
     MVI A,$1A
     CALL INSCHR
-    JC L_3F17
+    JC OMERR
     POP D
     POP H
     PUSH H
@@ -173,7 +173,7 @@ L_22F4:
     LHLD D_FAD0
     MOV A,H
     ORA L
-    JZ L_3F17
+    JZ OMERR
     PUSH H
     LXI B,$0006
     DAD B
@@ -182,7 +182,7 @@ L_22F4:
     LHLD VARTAB
     SHLD TEMP
     CNC MAKHOL
-    JC L_3F17
+    JC OMERR
     XCHG
     LXI H,$FACE
     CALL L_2540
@@ -301,7 +301,7 @@ L_23BD:
     LHLD TXTTAB
     PUSH H
     CALL MAKHOL
-    JC L_3F17
+    JC OMERR
     LXI H,L_2426
     SHLD ERRVEC
     LHLD DOSTRT
@@ -316,9 +316,9 @@ L_23BD:
     MOV H,A
     SHLD ERRVEC
     CALL CTOFF
-    CALL L_4BB8
+    CALL CRDONZ
     CALL LINKER
-    CALL L_3F28
+    CALL RUNC
     LDA D_FC92
     ANA A
     JNZ NEWSTT
@@ -348,7 +348,7 @@ L_2426:
 
 L_2432:
     CALL L_26E3
-    CALL L_4BB8
+    CALL CRDONZ
     LHLD D_FC83
     MOV A,M
     INX H
@@ -438,7 +438,7 @@ L_24B3:
 
 L_24CB:
     CALL L_2531
-    JC L_3F17
+    JC OMERR
     CALL L_26D1
     LHLD D_FAD0
     XCHG
@@ -470,7 +470,7 @@ L_24E7:
 
 L_2507:
     CALL L_2531
-    JC L_3F17
+    JC OMERR
     LHLD D_FAD0
     MOV B,H
     MOV C,L
@@ -482,8 +482,8 @@ L_2507:
 L_251A:
     POP H
     POP PSW
-    JNC L_3F2C
-    CALL L_3F2C
+    JNC CLEARC
+    CALL CLEARC
     LHLD D_FAD2
     SHLD D_F661
     CALL D_F660
@@ -494,7 +494,7 @@ L_2531:
     CALL L_25A4
 
 L_2534:
-    LHLD D_F5F4
+    LHLD HIMEM
     XCHG
     LHLD D_FACE
     RST 3
@@ -598,7 +598,7 @@ L_25CD:
     PUSH D
     CALL L_5791
     POP H
-    JMP L_39D4
+    JMP LINPRT
 
 D_25D5:
     .byte "Top: ", $00

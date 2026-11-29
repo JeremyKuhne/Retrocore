@@ -14,6 +14,10 @@ keyboard, sound on the VIA's CB2, two Datasettes and the IEEE-488 bus with 4040 
 
 This guide covers what it emulates, its ROMs and their sources, tapes and disks, and how to debug on it.
 
+Debugger memory inspection reads the current keyboard, cassette sense and IEEE-488 pin levels without sampling
+PIA/VIA edges, acknowledging interrupt flags, releasing handshakes or counting Timer 2 pulses. Normal CPU reads
+and device ticks retain their hardware side effects.
+
 ## The machine
 
 | Area | Addresses | Emulated |

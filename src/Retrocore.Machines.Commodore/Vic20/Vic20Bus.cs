@@ -243,8 +243,8 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
     }
 
     /// <summary>
-    ///  Reads without a read's side effects, such as clearing a VIA's interrupt flags, for the debugger. A read of
-    ///  the VIAs still brings their inputs up to date with the serial bus and the joystick, as a read does.
+    ///  Reads current pin levels for the debugger without sampling input edges, driving serial lines or changing
+    ///  the VIAs' interrupt flags, handshakes, timers or shifting.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The byte a read would return.</returns>
@@ -361,12 +361,20 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
                 return Vic.Read(address & 0xF);
             case 1 or 2 or 3:
                 if ((address & 0x30) == 0) { return Vic.LastFetch; }
-                UpdateInputs();
                 byte data = 0xFF;
                 byte register = (byte)(address & 0xF);
-                if ((address & 0x10) != 0) { data &= sideEffects ? Via1.Read(register) : Via1.Peek(register); }
-                if ((address & 0x20) != 0) { data &= sideEffects ? Via2.Read(register) : Via2.Peek(register); }
-                if (sideEffects) { UpdateInputs(); }
+                if (!sideEffects)
+                {
+                    var inputs = InputLevels();
+                    if ((address & 0x10) != 0) { data &= Via1.Peek(register, inputs.Via1A, Via1.PortBInput); }
+                    if ((address & 0x20) != 0) { data &= Via2.Peek(register, inputs.Via2A, inputs.Via2B); }
+                    return data;
+                }
+
+                UpdateInputs();
+                if ((address & 0x10) != 0) { data &= Via1.Read(register); }
+                if ((address & 0x20) != 0) { data &= Via2.Read(register); }
+                UpdateInputs();
                 return data;
             case 4 or 5 or 6 or 7:
                 return (byte)((Vic.LastFetch & 0xF0) | _colourRam[address & 0x3FF]);
@@ -393,13 +401,20 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
     /// </summary>
     internal void UpdateInputs()
     {
-        CommodoreJoystick joystick = Joystick;
         SerialPort.Pull(SerialLines.Atn, (Via1.PortAOutput & 0x80) != 0);
         SerialPort.Pull(SerialLines.Clock, Via2.CA2Output);
         SerialPort.Pull(SerialLines.Data, Via2.CB2Output);
         bool srq = Serial.High(SerialLines.Srq);
         if (Via2.CB1 != srq) { Via2.CB1 = srq; }
+        var inputs = InputLevels();
+        Via1.PortAInput = inputs.Via1A;
+        Via2.PortAInput = inputs.Via2A;
+        Via2.PortBInput = inputs.Via2B;
+    }
 
+    private (byte Via1A, byte Via2A, byte Via2B) InputLevels()
+    {
+        CommodoreJoystick joystick = Joystick;
         // VIA 1's port A: CLK and DATA as the bus has them, the joystick's switches low while closed, the cassette's
         // sense low while a key is down, and ATN out.
         int portA1 = (Clock ? 0x01 : 0) | (Data ? 0x02 : 0) | (Cassette.KeyDown ? 0 : 0x40) | 0x80;
@@ -407,10 +422,7 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
         if ((joystick & CommodoreJoystick.Down) == 0) { portA1 |= 0x08; }
         if ((joystick & CommodoreJoystick.Left) == 0) { portA1 |= 0x10; }
         if ((joystick & CommodoreJoystick.Fire) == 0) { portA1 |= 0x20; }
-        Via1.PortAInput = (byte)portA1;
-
         // VIA 2: the rows for the columns port B drives; PB7 reads joystick right.
-        Via2.PortAInput = Keyboard.ReadRows(Via2.PortBOutput);
-        Via2.PortBInput = (joystick & CommodoreJoystick.Right) != 0 ? (byte)0x7F : (byte)0xFF;
+        return ((byte)portA1, Keyboard.ReadRows(Via2.PortBOutput), (joystick & CommodoreJoystick.Right) != 0 ? (byte)0x7F : (byte)0xFF);
     }
 }

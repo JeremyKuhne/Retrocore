@@ -49,8 +49,13 @@ public sealed class Pia6821
     public byte PortAOutput => (byte)((_a.Output & _a.Direction) | ~_a.Direction);
 
     /// <summary>
-    ///  Gets what port B drives: the output register on output pins, and high on input pins.
+    ///  Gets the output register on output pins, and high (released) on three-state input pins.
     /// </summary>
+    /// <remarks>
+    ///  High on an input is a release sentinel, not an internal pull-up or a physical pin level. Use
+    ///  <see cref="PortBDirection"/> to distinguish driven pins. Port B inputs have no internal pull-ups
+    ///  (Motorola MC6821 data sheet, Peripheral Interface B).
+    /// </remarks>
     public byte PortBOutput => (byte)((_b.Output & _b.Direction) | ~_b.Direction);
 
     /// <summary>
@@ -181,6 +186,22 @@ public sealed class Pia6821
             ? _b.Direction
             : (byte)((_b.Output & _b.Direction) | (PortBInput & ~_b.Direction)),
         _ => _b.Control
+    };
+
+    /// <summary>
+    ///  Inspects a register with current external pin levels without sampling edges or changing stored inputs.
+    /// </summary>
+    /// <param name="register">The register select, 0-3.</param>
+    /// <param name="portAInput">The external port A levels.</param>
+    /// <param name="portBInput">The external port B levels.</param>
+    /// <returns>The value.</returns>
+    public byte Peek(int register, byte portAInput, byte portBInput) => (register & 3) switch
+    {
+        0 when (_a.Control & Pia6821Port.DataRegister) != 0 =>
+            (byte)((_a.Output & _a.Direction) | (portAInput & ~_a.Direction)),
+        2 when (_b.Control & Pia6821Port.DataRegister) != 0 =>
+            (byte)((_b.Output & _b.Direction) | (portBInput & ~_b.Direction)),
+        _ => Peek(register)
     };
 
     /// <summary>

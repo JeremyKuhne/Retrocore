@@ -69,15 +69,16 @@ mounted tape, and lets BASIC finish `LOAD`. Skip preserves the program, load sta
 but not the skipped guest time, timer or tape phase, intermediate interrupts, writes or debugger stops.
 Interactive tape loads, other ROMs and tape formats, saves and all disk operations fall back to Fast.
 Fast PET project tape boots still run the firmware through the full tape load and keep its guest-cycle timing.
+To compare against the Normal path without throttling, choose machine speed `max`.
 
 Skip is also supported for a `level2` project's SYSTEM tape boot on the Model I with Level II 1.2 or 1.3 and on the
-Model III, with the SDK's verified ROMs and the 500 baud tape the build wrote, loading at or above `$4300` and within the machine's RAM.
-The ROM plays the leader and matches the name as it does on a real load; at its loader's `GETDT`, before the first
-block, the blocks go into memory, the tape head moves on to the end block, keeping its place in the bit cell it had
-reached, and the registers and the blinking asterisk are set as the last block leaves them. The ROM then reads the
-entry address and stops the motor itself. Skip preserves memory, the screen, every register except R and where the
-tape stops, but not the skipped guest time. Other TRS-80 tapes, the Model 4 and 1500 baud fall back to Fast.
-To compare against the Normal path without throttling, choose machine speed `max`.
+Model III, with the SDK's verified ROMs and the 500 baud tape the build wrote, loading at or above `$4300` and within
+the machine's RAM. The ROM plays the leader and matches the name as it does on a real load; at its loader's `GETDT`,
+before the first block, the blocks go into memory, the tape head moves on to the end block, keeping its place in the
+bit cell it had reached, and the registers and the blinking asterisk are set as the last block leaves them. The ROM
+then reads the entry address and stops the motor itself. Skip preserves memory, the screen, every register except R
+and where the tape stops, but not the skipped guest time. Other TRS-80 tapes, the Model 4 and 1500 baud fall back to
+Fast.
 
 Use `tapeSpeed` and `diskSpeed` in a debug launch, with lower-case values. Existing `fastCassette` and `fastDisk`
 booleans are still accepted (`false` selects Normal; `true` selects Fast), including for project boots and Desktop.

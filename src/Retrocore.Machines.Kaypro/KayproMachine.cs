@@ -97,6 +97,13 @@ public sealed class KayproMachine : IMachine
     /// </summary>
     public void StepCycle()
     {
+        UpdateSignals();
+        Processor.StepCycle();
+        CompleteCycle();
+    }
+
+    private void UpdateSignals()
+    {
         Z80Signals signals = Processor.Signals & ~(Z80Signals.InterruptRequest | Z80Signals.NonMaskableInterrupt);
         _requester = Requester();
         if (_requester?.PendingVector is { } vector)
@@ -107,8 +114,10 @@ public sealed class KayproMachine : IMachine
 
         if (NmiRequested) { signals |= Z80Signals.NonMaskableInterrupt; }
         Processor.Signals = signals;
-        Processor.StepCycle();
+    }
 
+    private void CompleteCycle()
+    {
         ProcessorCycle cycle = Processor.LastCycle;
         if (cycle.Operation == BusOperation.InterruptAcknowledge)
         {
@@ -149,7 +158,8 @@ public sealed class KayproMachine : IMachine
     }
 
     /// <summary>
-    ///  Runs to the end of the instruction, or until the halted Z80 waits for an interrupt.
+    ///  Runs to the end of the instruction, or until the halted Z80 waits for an interrupt. A latched disk NMI
+    ///  still wakes it after the controller's request clears; maskable interrupts require IFF1.
     /// </summary>
     /// <param name="maximumCycles">The most T-states to run.</param>
     /// <returns>What happened.</returns>
@@ -159,12 +169,22 @@ public sealed class KayproMachine : IMachine
         ulong start = Processor.CycleCount;
         for (int index = 0; index < maximumCycles; index++)
         {
-            if (Processor.IsHalted && Processor.IsInstructionBoundary && !InterruptRequested && !Bus.DiskRequest)
+            if (Processor.IsHalted && Processor.IsInstructionBoundary)
             {
-                return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = Processor.CycleCount - start };
+                // A disk NMI can remain latched after the disk request clears.
+                UpdateSignals();
+                if (Processor.StepInstruction(1).Status == ProcessorExecutionStatus.Waiting)
+                {
+                    return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = Processor.CycleCount - start };
+                }
+
+                CompleteCycle();
+            }
+            else
+            {
+                StepCycle();
             }
 
-            StepCycle();
             if (Processor.IsInstructionBoundary)
             {
                 return new()

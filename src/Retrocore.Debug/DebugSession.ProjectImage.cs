@@ -377,8 +377,8 @@ internal sealed partial class DebugSession
     // tape's name at the *? prompt, and once the program is in memory and the prompt is back, a bare /, which jumps to
     // the tape's entry. A fast load runs the tape in the target's slices (fastTape), as the load is most of a minute of
     // the machine's time for each 3K the program has. A skipped one runs the same way until the tape could have played
-    // the name, then a cycle at a time, and once the ROM has matched the name, Trs80TapeSkip completes the transfer if
-    // it verified the ROM and the tape; otherwise it loads as fast.
+    // the name, then a cycle at a time, and once the ROM has matched the name, the transfer Trs80TapeSkip prepared
+    // completes if it verified the ROM and the tape; otherwise it loads as fast.
     private void BootLevel2(
         TargetBuild build, Machines.Trs80.Trs80CassetteDrive deck, bool model3, byte[] bytes, string label, Action<int> fastTape)
     {

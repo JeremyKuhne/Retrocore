@@ -161,7 +161,7 @@ public sealed class Trs80TapeSkipTests
     }
 
     /// <summary>
-    ///  A tape put in again after the skip was prepared, the same bytes in a new mount, is not skipped at the boundary,
+    ///  A tape put in again after the skip was prepared, the same tape in a new mount, is not skipped at the boundary,
     ///  which changes nothing, and the ROM loads it in full.
     /// </summary>
     [TestMethod]
@@ -170,11 +170,12 @@ public sealed class Trs80TapeSkipTests
         byte[] program = [0x18, 0xFE, 1, 2, 3];
         byte[] tape = SystemTape.Write("HELLO", 0x4400, program, 0x4400);
         Machine machine = Create(model3: false, "1.3");
-        machine.Deck.Play(new CassetteImage(tape), "test");
+        CassetteImage image = new(tape);
+        machine.Deck.Play(image, "test");
         Boot(machine, model3: false);
         ITapeSkip? transfer = machine.Prepare("HELLO", 0x4400, program);
         transfer.Should().NotBeNull();
-        machine.Deck.Play(new CassetteImage(tape), "again");
+        machine.Deck.Play(image, "again");
         Type(machine, "HELLO\r");
         bool tried = false;
         RunUntil(machine, () =>

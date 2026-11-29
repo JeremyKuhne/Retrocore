@@ -43,6 +43,19 @@ public class C64MachineTests
     }
 
     /// <summary>
+    ///  The unfinished 64 (no SID, sprites or devices, unknown to the debugger) stays out of the public API, so no host
+    ///  can pick it up as a supported machine.
+    /// </summary>
+    [TestMethod]
+    public void UnfinishedMachineIsNotPublic()
+    {
+        typeof(C64Machine).IsPublic.Should().BeFalse();
+        typeof(C64Bus).IsPublic.Should().BeFalse();
+        typeof(C64Roms).IsPublic.Should().BeFalse();
+        typeof(C64MemoryArea).IsPublic.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  Runs until the screen shows <c>READY.</c>, for up to ten emulated seconds.
     /// </summary>
     /// <param name="machine">The machine.</param>

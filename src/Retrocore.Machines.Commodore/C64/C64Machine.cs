@@ -23,8 +23,12 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   in the cycle the chip raises it and a CIA's in the next. Which cycle each reaches the 6510 in is provisional until
 ///   the VICE test programs check it (phase C1e).
 ///  </para>
+///  <para>
+///   The 64 is unfinished: it has no SID or sprites and no devices, and the debugger and Desktop do not offer it, so
+///   it stays internal, seen only by its friends (the tests, the debugger and the benchmarks), until it is offered.
+///  </para>
 /// </remarks>
-public sealed class C64Machine : IMachine
+internal sealed class C64Machine : IMachine
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<C64MemoryArea>();
 

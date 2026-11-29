@@ -7,7 +7,7 @@ namespace Retrocore.Machines.Commodore.C64;
 /// <summary>
 ///  What backs an address on the 64, as the PLA maps it now.
 /// </summary>
-public enum C64MemoryArea
+internal enum C64MemoryArea
 {
     /// <summary>
     ///  Nothing answers.

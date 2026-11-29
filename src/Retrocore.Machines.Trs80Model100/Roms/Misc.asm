@@ -67,7 +67,7 @@ REASON:
     SBB H
     MOV H,A
     JC OMERR                            ; an address that high can never fit
-    DAD SP                              ; carry if SP is 120 above the address
+    DAD SP                              ; carry if SP is at least 120 above it
     POP H
     RC                                  ; room enough
 
@@ -138,11 +138,10 @@ LOPDFT:
 
 ;; Resets the stack and the string temporaries, keeping the caller's return address.
 ;;
-;; In:    TEMP = the value to return in HL
-;;
 ;; Remarks: The new stack starts at STKTOP with a zero word, so FNDFOR always stops at a non-FOR entry at its
 ;; bottom; SAVSTK, where an error resets the stack, is STKTOP less 2.
 ;;
+;; In:    TEMP = the value to return in HL
 ;; Out:   HL = TEMP, A = 0
 STKINI:
     POP B                               ; BC = the caller's return address
@@ -400,7 +399,7 @@ TRPRUN:
     PUSH H
     CALL TRPACK                         ; forget the event
     CALL TRPSTP                         ; stop the trap while its GOSUB runs
-    MVI C,$03                           ; 6 bytes for the GOSUB entry
+    MVI C,$03                           ; room for the GOSUB entry
     CALL GETSTK
     POP B                               ; BC = the trap's state
     POP D                               ; DE = the line
@@ -483,7 +482,7 @@ STPEND:
 
 ;; Stops the program, remembering the line and statement for CONT unless in direct mode.
 ;;
-;; In:    A = nonzero for the Break message; flags from it
+;; In:    A = nonzero for the Break message; flags from it, SAVTXT = the statement CONT goes on at
 ENDCON:
     LHLD CURLIN
     PUSH H
@@ -501,7 +500,7 @@ ENDCON:
 ;; Remarks: The stack holds the flags from ENDCON, then CURLIN for ERRFIN.
 DIRIS:
     CALL FINLPT                         ; end any line on the printer
-    CALL CRDONZ                         ; a new line on the screen
+    CALL CRDONZ                         ; a new line, unless at a line's start
     POP PSW
     LXI H,BRKTXT
     JNZ ERRFIN                          ; nonzero: Break in the stopped line
@@ -550,7 +549,7 @@ ISLET2:
 ;; up to its end mark ($1A), through MASDEL; L_7F2B lays the file buffers out again below HIMEM, setting MEMSIZ
 ;; (their start less 2), STKTOP and the stack from them, with another room check.
 ;;
-;; In:    HL = the text after CLEAR, zero = set if nothing follows
+;; In:    HL = the text after CLEAR
 ;; Errors: Illegal function call for a high memory out of range, Out of memory for no room, Syntax error
 ST_CLEAR:
     PUSH H
@@ -727,7 +726,7 @@ INTNXT:
 FINNXT:
     POP H                               ; HL = the entry past the limit
     POP B                               ; B = the sign of the STEP
-    SUB B                               ; zero when the variable has passed the limit
+    SUB B                               ; zero when it has passed the limit; never for STEP 0
     CALL L_3450                         ; DE = the FOR's line, BC = its text pointer
     JZ LOOPDN                           ; the loop is done
     XCHG

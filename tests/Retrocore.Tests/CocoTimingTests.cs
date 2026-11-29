@@ -178,6 +178,9 @@ public class CocoTimingTests
         coco.CyclesWithin(512, 256).Should().Be(255);
         coco.CyclesWithin(10_000, 256).Should().Be(256);
         coco.CyclesWithin(1, 256).Should().Be(1);
+        coco.RunWithinMachineTicks(255, 256);
+        coco.CycleCount.Should().Be(127);
+        coco.MachineTicks.Should().Be(254);
 
         IDebugTarget bbc = new BbcDebugTarget(new BbcMachine(new BbcRoms(new byte[0x4000], new byte[960])));
         bbc.CyclesWithin(255, 256).Should().Be(255);

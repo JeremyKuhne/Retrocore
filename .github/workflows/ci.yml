@@ -108,6 +108,9 @@ jobs:
           node tools/Test-NewProjectDap.mjs
           node tools/Test-OffMachine.mjs
 
+      - name: Desktop benchmark parity
+        run: node tools/Test-DesktopBenchmark.mjs
+
       # The host packed as the .NET tool retrocore, installed from that package alone into a local folder (it is
       # published nowhere, and no other source may supply a package of its name), builds and debugs the project sample
       # as the host itself does, and makes a project with retrocore new from the templates it carries, builds it and runs

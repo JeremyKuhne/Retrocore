@@ -150,8 +150,8 @@ internal interface IDebugTarget : IDebugMemory
     /// <returns>The cycles.</returns>
     /// <remarks>
     ///  <para>
-    ///   A target with a separate clock gives ClockHertz as its slowest rate, so no cycle takes more machine time
-    ///   than <see cref="MachineHertz"/> / ClockHertz ticks.
+    ///   The default assumes no cycle takes more than <see cref="MachineHertz"/> / ClockHertz ticks.
+    ///   A target where contention can delay a cycle must give a conservative bound.
     ///  </para>
     /// </remarks>
     int CyclesWithin(ulong ticks, int maximum)
@@ -159,6 +159,13 @@ internal interface IDebugTarget : IDebugMemory
         ulong cycles = MachineHertz == ClockHertz ? ticks : (ulong)((double)ticks * ClockHertz / MachineHertz);
         return (int)Math.Clamp(cycles, 1UL, (ulong)Math.Max(1, maximum));
     }
+
+    /// <summary>
+    ///  Runs up to a cycle limit without tracking, stopping at a machine-tick budget. One cycle may cross the budget.
+    /// </summary>
+    /// <param name="ticks">The machine ticks available; at least one cycle runs.</param>
+    /// <param name="maximum">The maximum cycles to run, at least one.</param>
+    void RunWithinMachineTicks(ulong ticks, int maximum) => RunCycles(CyclesWithin(ticks, maximum));
 
     /// <summary>
     ///  Gets whether running may outpace the machine's clock now, such as while a tape loads.
@@ -411,7 +418,7 @@ internal interface IDebugTarget : IDebugMemory
     ///   ROM: it is a third or more faster than stepping, at the cost of what only a debugger shows.
     ///  </para>
     /// </remarks>
-    /// <param name="cycles">The cycles to run.</param>
+    /// <param name="cycles">The cycles to run; some machines can advance more clock cycles than requested.</param>
     /// <exception cref="InvalidOperationException">The CPU stopped.</exception>
     void RunCycles(int cycles)
     {

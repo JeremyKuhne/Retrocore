@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Machines.Atari;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -12,13 +14,244 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Each test but the Graphics 0 frame's takes the CPU from the OS just after reset, with interrupts masked and
-///   ANTIC's DMA off, and runs a program from <c>$2000</c>; that one counts the DMA of the OS's own screen.
+///   The tests run programs from <c>$2000</c>, using synthetic ROMs where possible. The Graphics 0 frame test counts
+///   the DMA of the OS's own screen.
 ///  </para>
 /// </remarks>
 [TestClass]
 public class AtariTimingTests
 {
+    private static AtariMachine Synthetic(AtariVideoStandard standard = AtariVideoStandard.Ntsc)
+    {
+        byte[] image = new byte[AtariRoms.Size];
+        image[0xFFFD - AtariRoms.Base] = 0x20;
+        AtariMachine machine = new(new AtariRoms(image), standard: standard);
+        machine.Bus.Poke(0x2000, 0x4C);
+        machine.Bus.Poke(0x2001, 0x00);
+        machine.Bus.Poke(0x2002, 0x20);
+        for (int i = 0; i < 7; i++) { machine.StepCycle(); }
+        return machine;
+    }
+
+    /// <summary>
+    ///  Both host paths use the target's machine clock, even when ANTIC takes cycles from the processor.
+    /// </summary>
+    /// <param name="standard">The video standard.</param>
+    /// <param name="display">Whether a text display list adds DMA to refresh.</param>
+    [TestMethod]
+    [DataRow(AtariVideoStandard.Ntsc, false)]
+    [DataRow(AtariVideoStandard.Ntsc, true)]
+    [DataRow(AtariVideoStandard.Pal, false)]
+    [DataRow(AtariVideoStandard.Pal, true)]
+    public void TargetClockCountsDmaInBothRunAndStep(AtariVideoStandard standard, bool display)
+    {
+        AtariMachine machine = Synthetic(standard);
+        if (display)
+        {
+            ushort address = 0x3000;
+            foreach (byte value in (byte[])[0x70, 0x70, 0x70, 0x42, 0x00, 0x40]) { machine.Bus.Poke(address++, value); }
+            for (int i = 1; i < 24; i++) { machine.Bus.Poke(address++, 0x02); }
+            foreach (byte value in (byte[])[0x41, 0x00, 0x30]) { machine.Bus.Poke(address++, value); }
+            machine.Bus.Write(0xD402, 0x00);
+            machine.Bus.Write(0xD403, 0x30);
+            machine.Bus.Write(0xD400, 0x22);
+        }
+
+        AtariDebugTarget target = new(machine);
+        IDebugTarget clock = target;
+        int hertz = AtariTiming.CpuHertz(standard);
+        target.ClockHertz.Should().Be(hertz);
+        clock.MachineHertz.Should().Be(hertz);
+        target.Key(AtariDebugTarget.StartKey).Should().BeTrue();
+        clock.RunWithinMachineTicks((ulong)(hertz / 10) - 64, hertz);
+        machine.Keyboard.ConsoleKeys.Should().HaveFlag(AtariConsoleKeys.Start);
+        clock.RunWithinMachineTicks(128, 128);
+        machine.Keyboard.ConsoleKeys.Should().NotHaveFlag(AtariConsoleKeys.Start);
+        ulong start = target.MachineTicks;
+        ulong cpu = target.CycleCount;
+        clock.RunWithinMachineTicks(10_000, 13);
+        (target.CycleCount - cpu).Should().Be(13, "the host's cycle limit still applies");
+        (target.MachineTicks - start).Should().BeLessThan(10_000);
+
+        start = target.MachineTicks;
+        target.RunCycles(clock.CyclesWithin(256, 256));
+        (target.MachineTicks - start).Should().BeLessThanOrEqualTo(256);
+        start = target.MachineTicks;
+        clock.RunWithinMachineTicks(256, 256);
+        (target.MachineTicks - start).Should().BeInRange(256, 319);
+
+        start = target.MachineTicks;
+        cpu = target.CycleCount;
+        int phase = (machine.Antic.Line * AtariTiming.CyclesPerLine) + machine.Antic.Cycle;
+        clock.RunWithinMachineTicks((ulong)hertz, hertz);
+        ulong elapsed = target.MachineTicks - start;
+        elapsed.Should().BeGreaterThanOrEqualTo((ulong)hertz);
+        elapsed.Should().BeLessThan((ulong)hertz + 64, "only the final CPU step can overshoot");
+        long cpuElapsed = (long)(target.CycleCount - cpu);
+        if (display) { cpuElapsed.Should().BeLessThan((long)elapsed * 80 / 100); }
+        else { cpuElapsed.Should().BeGreaterThan((long)elapsed * 85 / 100); }
+
+        int frameCycles = AtariTiming.CyclesPerFrame(standard);
+        long frames = (phase + (long)elapsed) / frameCycles;
+        long minimumFrames = standard == AtariVideoStandard.Ntsc ? 59 : 49;
+        frames.Should().BeInRange(minimumFrames, minimumFrames + 1);
+        int expectedPhase = (int)((phase + (long)elapsed) % frameCycles);
+        ((machine.Antic.Line * AtariTiming.CyclesPerLine) + machine.Antic.Cycle).Should().Be(expectedPhase);
+        target.MachineTicks.Should().Be((ulong)machine.Bus.Cycles);
+        clock.CycleCount.Should().Be(machine.Processor.CycleCount);
+        JsonObject state = target.DisplayState(running: false);
+        (state["cycles"]?.GetValue<ulong>()).Should().Be(target.CycleCount);
+        (state["video"]?["cycles"]?.GetValue<ulong>()).Should().Be(target.CycleCount);
+
+        start = target.MachineTicks;
+        cpu = target.CycleCount;
+        for (int i = 0; i < 200; i++) { target.StepCycle(); }
+        (target.CycleCount - cpu).Should().Be(200);
+        (target.MachineTicks - start).Should().BeGreaterThan(200, "a debugger step also crosses DMA cycles");
+
+        start = target.MachineTicks;
+        cpu = target.CycleCount;
+        target.RunCycles(200);
+        (target.CycleCount - cpu).Should().Be(200, "untracked runs still count CPU steps");
+        (target.MachineTicks - start).Should().BeGreaterThan(200);
+
+        start = target.MachineTicks;
+        target.Boot(0.0201);
+        ulong boot = target.MachineTicks - start;
+        ulong expectedBoot = (ulong)(0.0201 * hertz);
+        boot.Should().BeInRange(expectedBoot, expectedBoot + 128, "boot seconds are machine time");
+    }
+
+    /// <summary>
+    ///  WSYNC repeats the CPU's read, while PIA data, direction and control reads have different side effects.
+    /// </summary>
+    /// <param name="portB">Whether the access is to port B instead of A.</param>
+    /// <param name="data">Whether the data register is selected instead of the direction register.</param>
+    [TestMethod]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    public void WsyncRepeatsPiaReadsWithoutChangingTheirRegisterSemantics(bool portB, bool data)
+    {
+        AtariMachine machine = Synthetic();
+        AtariBus bus = machine.Bus;
+        ushort port = portB ? (ushort)0xD301 : (ushort)0xD300;
+        ushort control = portB ? (ushort)0xD303 : (ushort)0xD302;
+        bus.Poke(0x2000, 0xAD);
+        bus.Poke(0x2001, (byte)port);
+        bus.Poke(0x2002, (byte)(port >> 8));
+        bus.Write(control, (byte)(0x21 | (data ? 0x04 : 0)));
+        if (portB) { bus.Pia.CB1 = false; } else { bus.Pia.CA1 = false; }
+        bus.InterruptRequested.Should().BeTrue();
+        bus.Peek(port);
+        bus.Read(control);
+        bus.InterruptRequested.Should().BeTrue("peek and control reads do not clear a port's flags");
+
+        machine.StepCycle();
+        // Inject WSYNC here to exercise a held PIA data cycle, not the usual post-store instruction fetch.
+        bus.Write(0xD40A, 0);
+        machine.StepCycle();
+        machine.StepCycle();
+        machine.StepCycle();
+        machine.LastCycle.Address.Should().Be(port);
+        machine.LastCycle.IsStalled.Should().BeTrue();
+        bus.InterruptRequested.Should().Be(!data, "only a data read clears the flag");
+        bus.Pia.CA2Output.Should().Be(portB || !data, "only a port A data read strobes CA2");
+        bus.Pia.CB2Output.Should().BeTrue("a port B read does not strobe CB2");
+
+        if (portB) { bus.Pia.PortBInput = 0x5A; } else { bus.Pia.PortAInput = 0x5A; }
+        machine.StepCycle();
+        machine.LastCycle.Address.Should().Be(port);
+        machine.LastCycle.IsStalled.Should().BeTrue();
+        machine.LastCycle.Value.Should().Be(data ? (byte)0x5A : (byte)0x00);
+        for (int i = 0; i < AtariTiming.CyclesPerLine && machine.LastCycle.IsStalled; i++) { machine.StepCycle(); }
+        machine.LastCycle.IsStalled.Should().BeFalse("WSYNC releases within the scanline");
+        machine.Processor.Registers.Accumulator.Should().Be(data ? (byte)0x5A : (byte)0x00);
+    }
+
+    /// <summary>
+    ///  The adapter's source and call counts and timestamps keep their CPU-cycle semantics.
+    /// </summary>
+    [TestMethod]
+    public void AdapterCyclesAndTimestampsUseCpuCycles()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-atari-cycles-").FullName;
+        string program = Path.Join(folder, "program.bin");
+        string debug = Path.Join(folder, "program.dbg");
+        try
+        {
+            byte[] code = new byte[0x16];
+            ((byte[])[0x20, 0x10, 0x20, 0xEA]).CopyTo(code, 0);
+            ((byte[])[0xA2, 0x00, 0xCA, 0xD0, 0xFD, 0x60]).CopyTo(code, 0x10);
+            File.WriteAllBytes(program, code);
+            File.WriteAllText(debug, """
+                file id=0,name="program.txt"
+                seg id=0,start=0x2000
+                span id=0,seg=0,start=0,size=3
+                span id=1,seg=0,start=3,size=1
+                line file=0,line=1,span=0
+                line file=0,line=2,span=1
+                """);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new JsonObject
+            {
+                ["machine"] = "atari800",
+                ["basicCartridge"] = "none",
+                ["bootSeconds"] = 0,
+                ["program"] = program,
+                ["debugFile"] = debug,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            ulong start = client.Request("retro/input/status", [])["cycles"]?.GetValue<ulong>()
+                ?? throw new AssertFailedException("No cycle count.");
+
+            ulong cpuStart = client.Request("retro/cycles", [])["cycles"]?.GetValue<ulong>()
+                ?? throw new AssertFailedException("No total CPU cycle count.");
+
+            cpuStart.Should().Be(start);
+
+            client.Request("next", new JsonObject { ["threadId"] = 1, ["granularity"] = "instruction" });
+            client.Event("stopped");
+            client.Request("next", new JsonObject { ["threadId"] = 1, ["granularity"] = "instruction" });
+            client.Event("stopped");
+            ulong end = client.Request("retro/input/status", [])["cycles"]?.GetValue<ulong>()
+                ?? throw new AssertFailedException("No cycle count.");
+
+            ulong elapsed = end - start;
+            elapsed.Should().Be(1295, "timestamps count the call and following NOP, but not DMA");
+            JsonObject display = client.Request("retro/display", []);
+            (display["cycles"]?.GetValue<ulong>()).Should().Be(end);
+            (display["video"]?["cycles"]?.GetValue<ulong>()).Should().Be(end);
+            (client.Request("retro/video", [])["cycles"]?.GetValue<ulong>()).Should().Be(end);
+            JsonObject screen = client.Request("retro/snapshot", new JsonObject { ["surface"] = "screen" });
+            (screen["cycles"]?.GetValue<ulong>()).Should().Be(end);
+            (screen["video"]?["cycles"]?.GetValue<ulong>()).Should().Be(end);
+            JsonObject snapshot = client.Request("retro/cycles", []);
+            ulong cpuEnd = snapshot["cycles"]?.GetValue<ulong>()
+                ?? throw new AssertFailedException("No total CPU cycle count.");
+
+            cpuEnd.Should().Be(end);
+            (cpuEnd - cpuStart).Should().Be(1295, "the total includes the call and following NOP, but not DMA");
+            JsonArray calls = snapshot["calls"] as JsonArray ?? throw new AssertFailedException("No call counts.");
+            calls.Should().ContainSingle();
+            (calls[0]?["cycles"]?.GetValue<ulong>()).Should().Be(1293);
+            JsonArray lines = snapshot["lines"] as JsonArray ?? throw new AssertFailedException("No line counts.");
+            (lines.Single(line => line?["line"]?.GetValue<int>() == 1)?["cycles"]?.GetValue<ulong>()).Should().Be(6);
+        }
+        finally
+        {
+            File.Delete(program);
+            File.Delete(debug);
+            Directory.Delete(folder);
+        }
+    }
+
     // A machine with the program at $2000 and the CPU about to run it.
     private static AtariMachine Run(params byte[] code)
     {
@@ -43,7 +276,9 @@ public class AtariTimingTests
     public void WsyncReleasesOnCycle105()
     {
         // STA WSYNC; LDA #0; STA $80
-        AtariMachine machine = Run(0x8D, 0x0A, 0xD4, 0xA9, 0x00, 0x85, 0x80);
+        AtariMachine machine = Synthetic();
+        byte[] code = [0x8D, 0x0A, 0xD4, 0xA9, 0x00, 0x85, 0x80];
+        for (int i = 0; i < code.Length; i++) { machine.Bus.Poke((ushort)(0x2000 + i), code[i]); }
         int held = 0;
         int operand = -1;
         int next = -1;

@@ -1,94 +1,125 @@
-;; MODEL 100 ROM: THE MODEL 100'S OWN STATEMENTS: TIME$, DATE$, DAY$, IPL, COM, MDM, KEY, PSET, PRESET, SOUND, MOTOR, CALL, SCREEN, LCOPY, FILES, KILL, NAME AND NEW
+;; MODEL 100 ROM: THE MODEL 100'S OWN STATEMENTS: TIME$, DATE$, DAY$, IPL, COM, MDM, KEY, PSET, PRESET, SOUND,
+;; MOTOR, CALL, SCREEN, LCOPY, FILES, KILL, NAME AND NEW
 ;;
 ;; Runs at $19AB-$220E. Model100.asm describes the ROM as a whole and how it is named.
 
+;; TIME$ = "hh:mm:ss": sets the clock; or TIME$ ON, OFF or STOP, for ON TIME$ GOSUB's trap (TIMCMD).
+;;
+;; Remarks: The clock's buffer at $F923 holds, a digit a byte from the bottom, the seconds, minutes and hours, the
+;; day of the month, the day of the week ($F92B, 0 for Sunday), the month ($F92C, 1 to 12) and the year's two
+;; digits ($F92D and $F92E, ones first). GETCLK reads the clock chip into it first, so the fields a statement does
+;; not set keep their values.
+;;
+;; In:    HL = the text after TIME$, A = the character there
+;; Errors: Syntax error for a time not of the form hh:mm:ss, or an hour, minute or second out of range
 ST_TIME:
-    CPI $DD
-    JNZ L_1AA5
-    CALL L_1A42
+    CPI TK_EQUAL                        ; TIME$ =
+    JNZ TIMCMD                          ; or TIME$ ON, OFF or STOP
+    CALL TIMARG                         ; the time into the buffer
 
-L_19B3:
-    LXI H,$F923
+;; Writes the clock's buffer to the clock chip (L_732A), with interrupts off, and returns to the statement's
+;; caller with the text pointer stacked by CLKARG.
+SETTIM:
+    LXI H,$F923                         ; the clock's buffer
     DI
-    CALL L_732A
+    CALL L_732A                         ; write it to the clock chip
     EI
-    POP H
+    POP H                               ; HL = the text, stacked by CLKARG
     RET
 
+;; DATE$ = "mm/dd/yy": sets the clock's month, day and year.
+;;
+;; Remarks: The month is read as a number (GETBYT, on the string's text), 1 to 12; the day's first digit must be
+;; below 4. D_F655, the month TICK last saw, is cleared.
+;;
+;; In:    HL = the text after DATE$
+;; Errors: Syntax error for a date not of the form mm/dd/yy
 ST_DATE:
-    CALL L_1A2C
-    JNZ SNERR
-    CALL GETBYT
+    CALL CLKARG
+    JNZ SNERR                           ; 8 characters
+    CALL GETBYT                         ; the month, read as a number
     DCR A
-    CPI $0C
+    CPI $0C                             ; 1 to 12
     JNC SNERR
     INR A
-    LXI D,$F92C
+    LXI D,$F92C                         ; the month's byte
     STAX D
     RST 1
     .byte '/'                           ; SYNCHR
     DCX D
-    CALL L_1A6A
-    CPI $04
+    CALL CLKDIG                         ; the day's first digit
+    CPI $04                             ; below 4
     JNC SNERR
-    CALL L_1A6A
+    CALL CLKDIG
     RST 1
     .byte '/'                           ; SYNCHR
-    LXI D,$F92F
-    CALL L_1A6A
-    CALL L_1A6A
-    XRA A
+    LXI D,$F92F                         ; above the year's two digits
+    CALL CLKDIG
+    CALL CLKDIG
+    XRA A                               ; the month TICK last saw
     STA D_F655
-    JMP L_19B3
+    JMP SETTIM
 
+;; DAY$ = "ddd": sets the day of the week from its name, Sun to Sat in any case (D_1978).
+;;
+;; In:    HL = the text after DAY$
+;; Errors: Syntax error for a string not 3 characters or not a day's name
 ST_DAY:
-    CALL L_1A2C
-    CPI $03
+    CALL CLKARG
+    CPI $03                             ; 3 characters
     JNZ SNERR
-    LXI D,D_1978
-    MVI C,$07
+    LXI D,D_1978                        ; the days' names, Sun to Sat
+    MVI C,$07                           ; seven of them
 
-L_19FE:
+ST_DAY_1:
     PUSH H
     MVI B,$03
 
-L_1A01:
+ST_DAY_2:
     LDAX D
     PUSH D
-    CALL MAKUPS
+    CALL MAKUPS                         ; the name's letter, in capitals
     MOV E,A
-    CALL MAKUPL
+    CALL MAKUPL                         ; and the string's
     CMP E
     POP D
-    JNZ L_1A1F
+    JNZ ST_DAY_3
     INX D
     INX H
     DCR B
-    JNZ L_1A01
+    JNZ ST_DAY_2
     POP H
     MVI A,$07
-    SUB C
-    STA D_F92B
-    JMP L_19B3
+    SUB C                               ; the day: 0 for Sunday
+    STA D_F92B                          ; the day of the week
+    JMP SETTIM
 
-L_1A1F:
+ST_DAY_3:
     INX D
     DCR B
-    JNZ L_1A1F
+    JNZ ST_DAY_3
     POP H
     DCR C
-    JNZ L_19FE
-    JMP SNERR
+    JNZ ST_DAY_1
+    JMP SNERR                           ; none matched
 
-L_1A2C:
+;; Reads = and a string for TIME$, DATE$ or DAY$, after reading the clock into its buffer.
+;;
+;; Remarks: The text pointer after the expression is stacked under the return address, for SETTIM's POP H.
+;;
+;; In:    HL = the text, at the =
+;; Out:   HL = the string's characters, A = its length, zero = set if it is 8 characters
+;; Entry: CLKAR2 = without the =, for IPL
+;; Errors: Syntax error without the =, Type mismatch for a number
+CLKARG:
     RST 1
     .byte TK_EQUAL                      ; SYNCHR
 
-L_1A2E:
-    CALL FRMEVL
-    XTHL
+CLKAR2:
+    CALL FRMEVL                         ; the string
+    XTHL                                ; stack the text under the return address
     PUSH H
-    CALL L_19A0
+    CALL GETCLK                         ; the clock into its buffer
     CALL FRESTR
     MOV A,M
     INX H
@@ -96,168 +127,220 @@ L_1A2E:
     INX H
     MOV H,M
     MOV L,E
-    CPI $08
+    CPI 8                               ; zero for 8 characters
     RET
 
-L_1A42:
-    CALL L_1A2C
-    JNZ SNERR
-    XCHG
+;; Reads = "hh:mm:ss" into the clock's buffer, at $F923 to $F928, for TIME$ and ON TIME$.
+;;
+;; Remarks: The digits are stored downward from $F928, a digit a byte, the hour's first below 3 and each minute's
+;; and second's first below 6.
+;;
+;; In:    HL = the text, at the =
+;; Errors: Syntax error for a string not of the form hh:mm:ss
+TIMARG:
+    CALL CLKARG
+    JNZ SNERR                           ; 8 characters: hh:mm:ss
+    XCHG                                ; DE = the characters
     POP H
-    XTHL
+    XTHL                                ; the text back under the return address
     PUSH H
     XCHG
-    LXI D,$F929
-    CALL L_1A6A
-    CPI $03
+    LXI D,$F929                         ; above the hours
+    CALL CLKDIG
+    CPI $03                             ; the hour's first digit below 3
     JNC SNERR
-    CALL L_1A6A
+    CALL CLKDIG
     RST 1
     .byte ':'                           ; SYNCHR
-    CALL L_1A62
+    CALL TIMPAR
     RST 1
     .byte ':'                           ; SYNCHR
 
-L_1A62:
-    CALL L_1A6A
-    CPI $06
+;; Reads two digits, the first below 6, storing them down from DE.
+;;
+;; In:    HL = the characters, DE = one above where they go
+TIMPAR:
+    CALL CLKDIG
+    CPI $06                             ; below 6
     JNC SNERR
 
-L_1A6A:
+;; Reads one digit at HL into the byte below DE.
+;;
+;; In:    HL = the character, DE = one above where it goes
+;; Out:   A = the digit, HL = past it, DE = where it went
+;; Errors: Syntax error for a character that is not a digit
+CLKDIG:
     DCX D
-    MOV A,M
+    MOV A,M                             ; the character
     INX H
-    SUI $30
-    CPI $0A
+    SUI '0'
+    CPI $0A                             ; a digit?
     JNC SNERR
     ANI $0F
-    STAX D
+    STAX D                              ; store it
     RET
 
+;; IPL "name": sets the program the menu runs at power on, or IPL alone forgets it.
+;;
+;; Remarks: The name, at most 9 characters, goes to $FAAF with a carriage return and a zero after it.
+;;
+;; In:    HL = the text after IPL, zero = set at the end of the statement
+;; Errors: Illegal function call for a name of 10 or more characters
 ST_IPL:
-    JZ L_1A96
-    CALL L_1A2E
+    JZ ST_IPL_2                         ; IPL alone forgets it
+    CALL CLKAR2                         ; the name
     ANA A
-    JZ L_1A95
-    CPI $0A
+    JZ ST_IPL_1                         ; an empty name forgets it too
+    CPI 10
     JNC FCERR
     MOV B,A
     XCHG
-    LXI H,$FAAF
-    CALL L_3469
-    MVI M,$0D
+    LXI H,$FAAF                         ; the name's buffer
+    CALL L_3469                         ; copy B characters from DE
+    MVI M,$0D                           ; a carriage return after it
     INX H
-    MOV M,B
-    POP H
+    MOV M,B                             ; and a zero
+    POP H                               ; HL = the text
     RET
 
-L_1A95:
-    POP H
+ST_IPL_1:
+    POP H                               ; drop the text
 
-L_1A96:
+ST_IPL_2:
     XRA A
     STA D_FAAF
     STA D_FAB0
     RET
 
+;; COM ON, COM OFF or COM STOP (and MDM's, the same statement): sets ON COM GOSUB's trap.
+;;
+;; In:    HL = the text after COM, A = the ON, OFF or STOP token
 ST_COM:
     PUSH H
-    LXI H,TRPTBL
-    JMP L_1AA9
+    LXI H,TRPTBL                        ; COM's state
+    JMP TRPSET
 
-L_1AA5:
+;; TIME$ ON, OFF or STOP: sets ON TIME$ GOSUB's trap.
+TIMCMD:
     PUSH H
-    LXI H,TRPTBL+3
+    LXI H,TRPTBL+3                      ; TIME$'s state
 
-L_1AA9:
-    CALL L_1AEA
+;; Turns the trap at HL on, off or stopped, then goes on at NEWSTT_1, which checks for a trap to run at once.
+;;
+;; In:    HL = the trap's state, A = the ON, OFF or STOP token; the text on the stack, then NEWSTT's return
+TRPSET:
+    CALL TRPCMD                         ; on, off or stopped
 
-L_1AAC:
-    POP H
-    POP PSW
-    RST 2
-    JMP NEWSTT_1
+TRPSET_1:
+    POP H                               ; HL = the text
+    POP PSW                             ; drop NEWSTT's return
+    RST 2                               ; past the token
+    JMP NEWSTT_1                        ; go on, checking for a trap at once
 
-L_1AB2:
-    CALL GETBYT
+;; KEY(n) ON, OFF or STOP: sets function key n's trap.
+;;
+;; Remarks: GETBYT reads the parenthesized expression (n), leaving HL at the ON, OFF or STOP token.
+;;
+;; In:    HL = the text, at the (
+;; Errors: Illegal function call for a key not 1 to 8
+KEYCMD:
+    CALL GETBYT                         ; (n), with HL left at the token
     DCR A
-    CPI $08
+    CPI 8                               ; 1 to 8
     JNC FCERR
-    MOV A,M
+    MOV A,M                             ; A = the ON, OFF or STOP token
     PUSH H
-    CALL L_1AD4
-    JMP L_1AAC
+    CALL KEYTRS                         ; key E's trap
+    JMP TRPSET_1
 
-L_1AC3:
+;; KEY ON, OFF or STOP: sets all eight function keys' traps.
+;;
+;; In:    A = the ON, OFF or STOP token
+KEYALL:
     PUSH H
-    MVI E,$08
+    MVI E,$08                           ; all eight keys
 
-L_1AC6:
+KEYALL_1:
     PUSH D
     PUSH PSW
-    CALL L_1AD4
+    CALL KEYTRS
     POP PSW
     POP D
     DCR E
-    JNZ L_1AC6
-    JMP L_1AAC
+    JNZ KEYALL_1
+    JMP TRPSET_1
 
-L_1AD4:
+;; Sets the trap of function key E, and its ON flag in KEYTRP.
+;;
+;; In:    E = the key, 1 to 8, A = the ON, OFF or STOP token
+KEYTRS:
     MVI D,$00
-    LXI H,KEYTRP-1
+    LXI H,KEYTRP-1                      ; the keys' ON flags, from key 1
     DAD D
     PUSH H
-    LXI H,TRPTBL+3
+    LXI H,TRPTBL+3                      ; TIME$'s state, then the keys'
+    DAD D                               ; HL = key E's state
     DAD D
     DAD D
-    DAD D
-    CALL L_1AEA
+    CALL TRPCMD                         ; on, off or stopped
     MOV A,M
-    ANI $01
+    ANI $01                             ; bit 0: on
     POP H
-    MOV M,A
+    MOV M,A                             ; the key's ON flag
     RET
 
-L_1AEA:
-    CPI $97
+;; Turns the trap whose state is at HL on, off or stopped, by the token in A.
+;;
+;; In:    HL = the trap's state, A = the token
+;; Errors: Syntax error for any other token
+TRPCMD:
+    CPI TK_ON
     JZ TRPON
-    CPI $CB
+    CPI TK_OFF
     JZ TRPOFF
-    CPI $8F
+    CPI TK_STOP
     JZ TRPSTP
     JMP SNERR
 
-L_1AFC:
-    CPI $AD
-    LXI B,$0001
+;; Reads the event an ON ... GOSUB names: COM or MDM, KEY, or TIME$ = "hh:mm:ss", the time stored as the alarm.
+;;
+;; In:    A = the token after ON, HL = the text there
+;; Out:   B = the first trap's number, C = how many there are, carry = set for none of them
+TRPSEL:
+    CPI TK_COM
+    LXI B,$0001                         ; trap 0, one of them
     RZ
-    CPI $AE
+    CPI TK_MDM                          ; MDM is COM's trap
     RZ
-    CPI $AF
-    LXI B,$0208
+    CPI TK_KEY
+    LXI B,$0208                         ; traps 2 to 9, eight of them
     RZ
-    CPI $AA
-    STC
+    CPI TK_TIME
+    STC                                 ; none of them
     RNZ
     INX H
-    CALL L_1A42
-    LXI H,$F93D
-    MVI B,$06
+    CALL TIMARG                         ; the alarm's time into the buffer
+    LXI H,$F93D                         ; the alarm
+    MVI B,$06                           ; its 6 digits
     CALL L_3469
     POP H
     DCX H
-    LXI B,$0101
-    ANA A
+    LXI B,$0101                         ; trap 1, one of it
+    ANA A                               ; carry clear
     RET
 
-L_1B22:
+;; Stores the GOSUB line of trap A.
+;;
+;; In:    A = the trap's number, DE = the line
+;; Keeps: BC, DE, HL
+TRPLIN:
     PUSH H
     MOV B,A
-    ADD A
+    ADD A                               ; A times 3
     ADD B
     MOV L,A
     MVI H,$00
-    LXI B,$F945
+    LXI B,$F945                         ; TRPTBL+1: the traps' lines
     DAD B
     MOV M,E
     INX H
@@ -265,88 +348,97 @@ L_1B22:
     POP H
     RET
 
-L_1B32:
-    CALL D_F5FF
+;; The RST 7.5 interrupt, every 4 ms: counts the half seconds, the power-off timer and the alarm, then scans the
+;; keyboard.
+;;
+;; Remarks: Every 125 ticks, half a second, it reads the clock into $F933 and compares it with the alarm at $F93D,
+;; recording ON TIME$'s event once (D_F943); every 12 of those, 6 seconds, it counts the power-off timer at $F931
+;; down, setting $F932 to $FF when it runs out, but reloads it from D_F657 while a program runs. On the Model 100 a
+;; new month below the last one (D_F655) counts the year up. It goes on at L_7682 and L_7391, the keyboard's scan.
+;; D_F5FF is a hook in RAM, called first.
+TICK:
+    CALL D_F5FF                         ; the RAM hook
     PUSH H
     PUSH D
     PUSH B
     PUSH PSW
-    MVI A,$0D
+    MVI A,$0D                           ; the interrupt masks for the tick
     SIM
     EI
-    LXI H,$F92F
+    LXI H,$F92F                         ; ticks to the half second
     DCR M
-    JNZ L_1BAE
-    MVI M,$7D
+    JNZ TICK_6
+    MVI M,$7D                           ; 125 ticks: half a second
     INX H
-    DCR M
-    JNZ L_1B65
-    MVI M,$0C
-    INX H
+    DCR M                               ; half seconds to 6 seconds
+    JNZ TICK_1
+    MVI M,$0C                           ; 12: 6 seconds
+    INX H                               ; the power-off timer
     PUSH H
-    LHLD CURLIN
+    LHLD CURLIN                         ; a running program keeps the machine on
     INX H
     MOV A,H
     ORA L
     POP H
-    CNZ L_1BB1
-    MOV A,M
+    CNZ PWRRLD
+    MOV A,M                             ; 0: never off
     ANA A
-    JZ L_1B65
-    DCR M
-    JNZ L_1B65
+    JZ TICK_1
+    DCR M                               ; count down
+    JNZ TICK_1
     INX H
-    MVI M,$FF
+    MVI M,$FF                           ; run out: power off
 
-L_1B65:
-    LXI H,$F933
+TICK_1:
+    LXI H,$F933                         ; the clock's time, for the alarm
     PUSH H
-    CALL L_7329
+    CALL L_7329                         ; read the clock
     POP D
-    LXI H,$F93D
+    LXI H,$F93D                         ; the alarm
     MVI B,$06
 
-L_1B72:
+TICK_2:
     LDAX D
     SUB M
-    JNZ L_1B88
+    JNZ TICK_3                          ; not the alarm's time
     INX D
     INX H
     DCR B
-    JNZ L_1B72
+    JNZ TICK_2
     ORA M
-    JNZ L_1B8C
-    LXI H,TRPTBL+3
-    CALL TRPREQ
-    .byte $3E                           ; MVI A,$AF: skips the next byte
+    JNZ TICK_4                          ; already recorded
+    LXI H,TRPTBL+3                      ; TIME$'s state
+    CALL TRPREQ                         ; the alarm's event
+    .byte $3E                           ; MVI A,$AF: skips the XRA
 
-L_1B88:
+TICK_3:
     XRA A
-    STA D_F943
+    STA D_F943                          ; nonzero: recorded
 
 .if MODEL = 100
-L_1B8C:
-    LDA D_F93C
+TICK_4:
+    LDA D_F93C                          ; the clock's month
     LXI H,$F655
     CMP M
     MOV M,A
-    JNC L_1BAB
-    LXI H,$F92D
+    JNC TICK_5                          ; not below the last: the same year
+    LXI H,$F92D                         ; the year's ones digit
     INR M
     MOV A,M
-    SUI $0A
-    JNZ L_1BAB
+    SUI $0A                             ; past 9?
+    JNZ TICK_5
     MOV M,A
     INX H
-    INR M
+    INR M                               ; the tens
     MOV A,M
     SUI $0A
-    JNZ L_1BAB
+    JNZ TICK_5
     MOV M,A
 .else
-L_1B8C:
-    JMP L_1BAB
+TICK_4:
+    JMP TICK_5
 
+;; The Tandy 102's step to the next directory entry: as L_20D5, but an entry whose flags are $F0 reads as $F1.
 L_1B8F:
     CALL L_20D5
     RZ
@@ -355,6 +447,8 @@ L_1B8F:
     INR A
     RET
 
+;; The Tandy 102's start of TEXT's editing for EDIT: keeps the cursor in D_F6E7, makes L_66E6 the error routine
+;; (ERRVEC), and goes on at L_659B.
 L_1B98:
     LHLD CSRY
     SHLD D_F6E7
@@ -362,6 +456,7 @@ L_1B98:
     SHLD ERRVEC
     JMP L_659B
 
+;; The Tandy 102's reset: enters COLD with A = 0, so that COLD's first loop runs 256 times.
 L_1BA7:
     XRA A
 
@@ -369,271 +464,308 @@ L_1BA8:
     JMP COLD
 .endif
 
-L_1BAB:
-    CALL L_7682
+TICK_5:
+    CALL L_7682                         ; the keyboard scan
 
-L_1BAE:
+TICK_6:
     JMP L_7391
 
-L_1BB1:
+;; Reloads the power-off timer from the POWER setting (D_F657).
+PWRRLD:
     LDA D_F657
-    STA D_F931
+    STA D_F931                          ; the power-off timer
     RET
 
+;; KEY LIST, KEY(n) ON/OFF/STOP, KEY ON/OFF/STOP, or KEY n, "text": lists or sets the function keys.
+;;
+;; Remarks: The keys' texts are 16 bytes each at $F789; a text has at most 15 characters, a zero after it.
+;;
+;; In:    HL = the text after KEY, A = the character there
+;; Errors: Illegal function call for a key not 1 to 8 or a text with a zero byte
 ST_KEY:
-    CPI $A5
-    JNZ L_1BF6
+    CPI TK_LIST                         ; KEY LIST
+    JNZ ST_KEY_2
     RST 2
     PUSH H
-    LXI H,$F789
-    MVI C,$04
+    LXI H,$F789                         ; the keys' texts
+    MVI C,$04                           ; four lines of two
 
-L_1BC4:
-    CALL L_1BD3
-    CALL L_1BD3
+ST_KEY_1:
+    CALL KEYPRT
+    CALL KEYPRT
     CALL CRLF
     DCR C
-    JNZ L_1BC4
+    JNZ ST_KEY_1
     POP H
     RET
 
-L_1BD3:
-    MVI B,$10
-    CALL L_1BE0
-    MVI B,$03
+;; Prints a key's 16 characters and 3 spaces.
+;;
+;; In:    HL = the key's text
+;; Out:   HL = past it
+KEYPRT:
+    MVI B,$10                           ; 16 characters
+    CALL KEYTXT
+    MVI B,$03                           ; and 3 spaces
 
-L_1BDA:
-    RST 4
+KEYPRT_1:
+    RST 4                               ; OUTDO
     DCR B
-    JNZ L_1BDA
+    JNZ KEYPRT_1
     RET
 
-L_1BE0:
+;; Prints B characters at HL, each control character and DEL as a space.
+;;
+;; Out:   A = a space, HL = past them
+KEYTXT:
     MOV A,M
     CPI $7F
-    JZ L_1BEB
-    CPI $20
-    JNC L_1BED
+    JZ KEYTXT_1
+    CPI ' '
+    JNC KEYTXT_2
 
-L_1BEB:
-    MVI A,$20
+KEYTXT_1:
+    MVI A,' '
 
-L_1BED:
-    RST 4
+KEYTXT_2:
+    RST 4                               ; OUTDO
     INX H
     DCR B
-    JNZ L_1BE0
-    MVI A,$20
+    JNZ KEYTXT
+    MVI A,' '
     RET
 
-L_1BF6:
-    CPI $28
-    JZ L_1AB2
-    CPI $97
-    JZ L_1AC3
-    CPI $CB
-    JZ L_1AC3
-    CPI $8F
-    JZ L_1AC3
-    CALL GETBYT
+;; KEY n, "text": stores the text, then shows the function keys' line and calls L_6C93, which copies the
+;; texts between $F789 and $F80A.
+ST_KEY_2:
+    CPI '('                             ; KEY(n)
+    JZ KEYCMD
+    CPI TK_ON                           ; KEY ON, OFF or STOP
+    JZ KEYALL
+    CPI TK_OFF
+    JZ KEYALL
+    CPI TK_STOP
+    JZ KEYALL
+    CALL GETBYT                         ; KEY n
     DCR A
-    CPI $08
+    CPI 8                               ; 1 to 8
     JNC FCERR
     XCHG
     MOV L,A
     MVI H,$00
+    DAD H                               ; times 16
     DAD H
     DAD H
     DAD H
-    DAD H
-    LXI B,$F789
+    LXI B,$F789                         ; the keys' texts
     DAD B
     PUSH H
     XCHG
     RST 1
     .byte ','                           ; SYNCHR
-    CALL FRMEVL
+    CALL FRMEVL                         ; the text
     PUSH H
     CALL FRESTR
-    MOV B,M
+    MOV B,M                             ; B = its length
     INX H
-    MOV E,M
+    MOV E,M                             ; DE = its characters
     INX H
     MOV D,M
     POP H
     XTHL
-    MVI C,$0F
+    MVI C,$0F                           ; at most 15
     MOV A,B
     ANA A
-    JZ L_1C48
+    JZ ST_KEY_4
 
-L_1C38:
+ST_KEY_3:
     LDAX D
     ANA A
-    JZ FCERR
+    JZ FCERR                            ; a zero can't be in it
     MOV M,A
     INX D
     INX H
     DCR C
-    JZ L_1C4E
+    JZ ST_KEY_5
     DCR B
-    JNZ L_1C38
+    JNZ ST_KEY_3
 
-L_1C48:
-    MOV M,B
+ST_KEY_4:
+    MOV M,B                             ; pad with zeros
     INX H
     DCR C
-    JNZ L_1C48
+    JNZ ST_KEY_4
 
-L_1C4E:
-    MOV M,C
-    CALL FNKSB
-    CALL L_6C93
+ST_KEY_5:
+    MOV M,C                             ; the zero after it
+    CALL FNKSB                          ; show the keys' line
+    CALL L_6C93                         ; and copy the texts
     POP H
     RET
 
+;; PSET (x, y[, c]): sets the point, or clears it for an even c.
+;;
+;; In:    HL = the text after PSET
 ST_PSET:
-    CALL L_1D2E
+    CALL GETXY
 
-L_1C5A:
-    RRC
+;; Sets the point at D, E if bit 0 of A is set, else clears it.
+;;
+;; In:    D = x, E = y, A = the colour
+PSETC:
+    RRC                                 ; carry = bit 0, the colour
     PUSH H
     PUSH PSW
-    CC PLOT
+    CC PLOT                             ; set it
     POP PSW
-    CNC UNPLOT
+    CNC UNPLOT                          ; or clear it
     POP H
     RET
 
+;; PRESET (x, y[, c]): clears the point, or sets it for an even c.
 ST_PRESET:
-    CALL L_1D2E
-    CMA
-    JMP L_1C5A
+    CALL GETXY
+    CMA                                 ; the colour inverted
+    JMP PSETC
 
-L_1C6D:
-    CPI $D1
+;; LINE [(x1, y1)]-(x2, y2)[, c[, B[F]]]: draws a line, a box or a filled box, from the last point by default.
+;;
+;; Remarks: The routine for each point, PLOT or UNPLOT by c's bit 0, goes in the JMP at D_F660 that DRWLIN calls.
+;; D_F64E keeps the last point.
+;;
+;; In:    HL = the text after LINE, A = the character there
+GLINE:
+    CPI TK_MINUS                        ; no first point: from the last
     XCHG
     LHLD D_F64E
     XCHG
-    CNZ L_1D2E
+    CNZ GETXY                           ; the first point
     PUSH D
     RST 1
     .byte TK_MINUS                      ; SYNCHR
-    CALL L_1D2E
+    CALL GETXY                          ; the second
     PUSH D
-    LXI D,PLOT
-    JZ L_1C94
+    LXI D,PLOT                          ; PLOT for each point
+    JZ GLINE_2                          ; nothing more
     PUSH D
     RST 1
     .byte ','                           ; SYNCHR
-    CALL GETBYT
+    CALL GETBYT                         ; the colour
     POP D
-    RRC
-    JC L_1C92
-    LXI D,UNPLOT
+    RRC                                 ; an odd colour: PLOT
+    JC GLINE_1
+    LXI D,UNPLOT                        ; an even one: UNPLOT
 
-L_1C92:
+GLINE_1:
     DCX H
     RST 2
 
-L_1C94:
+GLINE_2:
     XCHG
-    SHLD D_F661
+    SHLD D_F661                         ; the routine for each point
     XCHG
-    JZ L_1CD2
+    JZ GLINE_6                          ; just the line
     RST 1
     .byte ','                           ; SYNCHR
     RST 1
     .byte 'B'                           ; SYNCHR
-    JZ L_1CBC
+    JZ GLINE_5                          ; B alone: a box
     RST 1
     .byte 'F'                           ; SYNCHR
     POP D
     XTHL
-    MOV A,E
+    MOV A,E                             ; the two rows' distance
     SUB L
-    JNC L_1CAF
+    JNC GLINE_3
     CMA
     INR A
-    MOV L,E
+    MOV L,E                             ; from the lower row
 
-L_1CAF:
+GLINE_3:
     MOV B,A
-    INR B
+    INR B                               ; B = the rows
 
-L_1CB1:
-    MOV E,L
-    CALL L_1CD9
+GLINE_4:
+    MOV E,L                             ; a row from the first x to the second
+    CALL DRWLIN
     INR L
     DCR B
-    JNZ L_1CB1
+    JNZ GLINE_4
     POP H
     RET
 
-L_1CBC:
+;; Draws a box: its four sides.
+GLINE_5:
     POP D
     XTHL
     PUSH D
     MOV E,L
-    CALL L_1CD9
+    CALL DRWLIN
     POP D
     PUSH D
     MOV D,H
-    CALL L_1CD9
+    CALL DRWLIN
     POP D
     PUSH H
     MOV H,D
-    CALL L_1CD9
+    CALL DRWLIN
     POP H
     MOV L,E
     .byte $01                           ; LXI B,$E3D1: skips the next two bytes
 
-L_1CD2:
+GLINE_6:
     POP D
     XTHL
-    CALL L_1CD9
+    CALL DRWLIN
     POP H
     RET
 
-L_1CD9:
+;; Draws the line from H, L to D, E, a point at a time through D_F660.
+;;
+;; Remarks: Bresenham's way: the step along the longer axis and the one along the shorter are INR or DCR opcodes
+;; stored in the RAM routines at D_F663 and D_F665.
+;;
+;; In:    H = x1, L = y1, D = x2, E = y2
+;; Keeps: BC, DE, HL
+DRWLIN:
     PUSH H
     PUSH D
     PUSH B
     MOV A,L
     SUB E
-    JNC L_1CE4
-    XCHG
+    JNC DRWLIN_1                        ; x2 above x1?
+    XCHG                                ; otherwise swap the points
     CMA
     INR A
 
-L_1CE4:
+DRWLIN_1:
     MOV B,A
-    MVI C,$14
+    MVI C,$14                           ; INR D, the step along x
     MOV A,H
     SUB D
-    JNC L_1CEF
+    JNC DRWLIN_2
     CMA
     INR A
-    INR C
+    INR C                               ; DCR D for y going down
 
-L_1CEF:
+DRWLIN_2:
     CMP B
-    JC L_1CFA
+    JC DRWLIN_3
     MOV H,A
     MOV L,B
-    MVI A,$1C
-    JMP L_1CFF
+    MVI A,$1C                           ; INR E
+    JMP DRWLIN_4
 
-L_1CFA:
+DRWLIN_3:
     MOV L,A
     MOV H,B
     MOV A,C
     MVI C,$1C
 
-L_1CFF:
-    STA D_F663
+DRWLIN_4:
+    STA D_F663                          ; the step along the longer axis
     MOV A,C
-    STA D_F665
+    STA D_F665                          ; along the shorter
     MOV B,H
     INR B
     MOV A,H
@@ -641,116 +773,133 @@ L_1CFF:
     RAR
     MOV C,A
 
-L_1D0C:
+DRWLIN_5:
     PUSH H
     PUSH D
     PUSH B
-    CALL D_F660
+    CALL D_F660                         ; the point
     POP B
     POP D
     POP H
-    CALL D_F665
+    CALL D_F665                         ; a step along the longer axis
     MOV A,C
     ADD L
     MOV C,A
-    JC L_1D22
+    JC DRWLIN_6
     CMP H
-    JC L_1D27
+    JC DRWLIN_7
 
-L_1D22:
+DRWLIN_6:
     SUB H
     MOV C,A
-    CALL D_F663
+    CALL D_F663                         ; a step along the shorter
 
-L_1D27:
+DRWLIN_7:
     DCR B
-    JNZ L_1D0C
-    JMP L_14EE
+    JNZ DRWLIN_5
+    JMP L_14EE                          ; POP B, D, H and return
 
-L_1D2E:
+;; Reads (x, y[, c]): x below 240 and y below 64, and the colour, 1 if not given.
+;;
+;; Remarks: The point is kept in D_F64E, as LINE's next start.
+;;
+;; In:    HL = the text, at the (
+;; Out:   D = x, E = y, A = the colour, HL = the text after the )
+;; Errors: Illegal function call for a point off the screen
+GETXY:
     RST 1
     .byte '('                           ; SYNCHR
-    CALL GETBYT
-    CPI $F0
+    CALL GETBYT                         ; x
+    CPI 240
     JNC FCERR
     PUSH PSW
     RST 1
     .byte ','                           ; SYNCHR
-    CALL GETBYT
-    CPI $40
+    CALL GETBYT                         ; y
+    CPI 64
     JNC FCERR
     POP PSW
     MOV D,A
     XCHG
-    SHLD D_F64E
+    SHLD D_F64E                         ; the last point
     XCHG
     MOV A,M
-    CPI $29
-    JNZ L_1D54
+    CPI ')'
+    JNZ GETXY_1
     RST 2
-    MVI A,$01
+    MVI A,$01                           ; colour 1
     RET
 
-L_1D54:
+GETXY_1:
     PUSH D
     RST 1
     .byte ','                           ; SYNCHR
-    CALL GETBYT
+    CALL GETBYT                         ; the colour
     RST 1
     .byte ')'                           ; SYNCHR
     MOV A,E
     POP D
     RET
 
-L_1D5F:
-    CALL GETINT
+;; Moves the cursor for PRINT @: the position is the row times the line's length plus the column.
+;;
+;; In:    HL = the text after the @
+;; Out:   HL = the text after the comma
+;; Errors: Illegal function call for a position off the screen
+PRTAT:
+    CALL GETINT                         ; the position
     RST 1
     .byte ','                           ; SYNCHR
     PUSH H
     XCHG
-    LDA LINLEN
+    LDA LINLEN                          ; -LINLEN
     CMA
     INR A
     MOV C,A
     MVI B,$FF
     MOV E,B
 
-L_1D6F:
-    INR E
+PRTAT_1:
+    INR E                               ; E counts the rows
     MOV D,L
-    DAD B
-    JC L_1D6F
+    DAD B                               ; less a line's length
+    JC PRTAT_1
     LDA LINLEN
     INR D
     CMP D
-    JC FCERR
-    LDA D_F63B
+    JC FCERR                            ; the column within the line
+    LDA D_F63B                          ; the screen's rows
     INR E
     CMP E
     JC FCERR
     XCHG
-    CALL POSIT
+    CALL POSIT                          ; move the cursor
     MOV A,H
     DCR A
-    STA TTYPOS
+    STA TTYPOS                          ; TTYPOS, PRINT's column
     POP H
     RET
 
+;; CSRLIN: the cursor's row, from 0.
 FN_CSRLIN:
     PUSH H
     LDA CSRY
-    DCR A
+    DCR A                               ; from 0
 
-L_1D95:
-    CALL L_340A
+;; Returns A as an integer in the FAC, skipping the character after the function.
+CSRLN1:
+    CALL L_340A                         ; A as an integer
     POP H
     RST 2
     RET
 
-L_1D9B:
+;; MAXFILES, the highest file number, or MAXRAM, the top of RAM ($F5F0).
+;;
+;; In:    HL = the text at the MAX token
+FN_MAX:
     RST 2
-    CPI $9D
-    JZ L_1DB2
+    CPI TK_FILES                        ; MAXFILES
+    JZ FN_MAX_1
     RST 1
     .byte 'R'                           ; SYNCHR
     RST 1
@@ -758,19 +907,20 @@ L_1D9B:
     RST 1
     .byte 'M'                           ; SYNCHR
     PUSH H
-    RST 7
+    RST 7                               ; MAXRAM's hook
     .byte $02                           ; the hook's offset in the table at $FADA
-    LXI H,$F5F0
-    CALL L_37DB
+    LXI H,$F5F0                         ; the top of RAM
+    CALL L_37DB                         ; HL as an unsigned number
     POP H
     RET
 
-L_1DB2:
+FN_MAX_1:
     PUSH H
     LDA MAXFIL
-    JMP L_1D95
+    JMP CSRLN1
 
-L_1DB9:
+;; HIMEM: the top of BASIC's memory.
+FN_HIMEM:
     PUSH H
     LHLD HIMEM
     CALL L_37DB
@@ -778,136 +928,163 @@ L_1DB9:
     RST 2
     RET
 
+;; WIDTH: only RST 7's hook $3A, for a display that has one; when the hook returns, it goes on into ST_SOUND.
 ST_WIDTH:
     RST 7
     .byte $3A                           ; the hook's offset in the table at $FADA
 
+;; SOUND pitch, length: plays a note; or SOUND ON or OFF, which sets D_FF44, which the cassette's routines test
+;; before L_7676.
+;;
+;; Remarks: The pitch is below $4000; a length of 0 plays nothing. MUSIC plays the note.
+;;
+;; In:    HL = the text after SOUND, A = the character there
+;; Errors: Illegal function call for a pitch too high
 ST_SOUND:
-    CPI $97
-    JZ L_1DE6
-    CPI $CB
-    JZ L_1DE5
-    CALL FRMQNT
+    CPI TK_ON
+    JZ ST_SOUND_2
+    CPI TK_OFF
+    JZ ST_SOUND_1
+    CALL FRMQNT                         ; the pitch
     MOV A,D
-    ANI $C0
+    ANI $C0                             ; below $4000
     JNZ FCERR
     PUSH D
     RST 1
     .byte ','                           ; SYNCHR
-    CALL GETBYT
+    CALL GETBYT                         ; the length
     ANA A
     MOV B,A
     POP D
-    JNZ MUSIC
+    JNZ MUSIC                           ; play it
     RET
 
-L_1DE5:
-    .byte $3E                           ; MVI A,$AF: skips the next byte
+ST_SOUND_1:
+    .byte $3E                           ; MVI A,$AF: skips the XRA; A nonzero: off
 
-L_1DE6:
-    XRA A
-    STA D_FF44
+ST_SOUND_2:
+    XRA A                               ; 0: on
+    STA D_FF44                          ; 0 for ON
     RST 2
     RET
 
+;; MOTOR ON or MOTOR OFF: the cassette's motor.
+;;
+;; In:    A = the token after MOTOR
 ST_MOTOR:
-    SUI $CB
-    JZ L_1DF5
+    SUI TK_OFF                          ; E = 0 for OFF
+    JZ ST_MOTOR_1
     RST 1
-    .byte TK_ON                         ; SYNCHR
+    .byte TK_ON                         ; or ON: E nonzero
     DCX H
     MOV A,H
 
-L_1DF5:
+ST_MOTOR_1:
     MOV E,A
     RST 2
-    JMP L_7043
+    JMP L_7043                          ; the motor's bit
 
+;; CALL address[, A[, HL]]: calls the machine-code routine with A and HL set.
+;;
+;; Remarks: The address goes in the JMP at D_F660.
+;;
+;; In:    HL = the text after CALL
 ST_CALL:
-    CALL FRMQNT
+    CALL FRMQNT                         ; the address
     XCHG
-    SHLD D_F661
+    SHLD D_F661                         ; in the JMP at D_F660
     XCHG
     DCX H
     RST 2
-    JZ L_1E1B
+    JZ ST_CALL_2
     RST 1
     .byte ','                           ; SYNCHR
     CPI $2C
-    JZ L_1E14
-    CALL GETBYT
-    JZ L_1E1B
+    JZ ST_CALL_1
+    CALL GETBYT                         ; A
+    JZ ST_CALL_2
 
-L_1E14:
+ST_CALL_1:
     PUSH PSW
     RST 1
     .byte ','                           ; SYNCHR
-    CALL FRMQNT
+    CALL FRMQNT                         ; HL
     POP PSW
 
-L_1E1B:
+ST_CALL_2:
     PUSH H
     XCHG
-    CALL D_F660
+    CALL D_F660                         ; the routine
     POP H
     RET
 
+;; SCREEN [mode][, keys]: picks the screen, 0 for the LCD, and shows or hides the function keys' line.
+;;
+;; In:    HL = the text after SCREEN, A = the character there
 ST_SCREEN:
-    CPI $2C
-    LDA D_F638
+    CPI ','                             ; no mode
+    LDA D_F638                          ; the screen as it is
     CNZ GETBYT
-    CALL L_1E3C
+    CALL SETSCR
     DCX H
     RST 2
     RZ
     RST 1
     .byte ','                           ; SYNCHR
-    CALL GETBYT
+    CALL GETBYT                         ; the keys' line: 0 hides it
     PUSH H
     ANA A
     CALL L_13AF
     POP H
     RET
 
-L_1E3C:
+;; Sets the screen: 0, the LCD, 40 by 8 with the cursor where it was (D_F640). Any other is set back to 0 and
+;; goes to RST 7's hook $3E first, for an external screen.
+;;
+;; In:    A = the screen
+;; Keeps: HL
+SETSCR:
     PUSH H
-    STA D_F638
+    STA D_F638                          ; the screen
     ANA A
-    LXI D,$2808
-    LHLD D_F640
-    MVI A,$0E
-    JZ L_1E52
+    LXI D,$2808                         ; 40 by 8
+    LHLD D_F640                         ; the LCD's cursor
+    MVI A,$0E                           ; CLMLST for 40 columns
+    JZ SETSCR_1
     XRA A
     STA D_F638
     RST 7
-    .byte $3E                           ; the hook's offset in the table at $FADA
+    .byte $3E                           ; the external screen's hook
 
-L_1E52:
-    SHLD CSRY
+SETSCR_1:
+    SHLD CSRY                           ; the cursor
     XCHG
-    SHLD D_F63B
+    SHLD D_F63B                         ; the rows and LINLEN
     STA CLMLST
     POP H
     RET
 
+;; LCOPY: prints the screen's 8 lines of 40 characters on the printer.
+;;
+;; Keeps: HL
 PRTLCD:
     PUSH H
-    CALL L_4BA0
-    LXI H,BEGLCD
-    MVI E,$08
+    CALL L_4BA0                         ; end any line on the printer
+    LXI H,BEGLCD                        ; the screen's text
+    MVI E,$08                           ; 8 lines
 
-L_1E67:
-    MVI D,$28
+PRTLCD_1:
+    MVI D,$28                           ; of 40
 
-L_1E69:
+PRTLCD_2:
     MOV A,M
-    CALL PNOTAB
+    CALL PNOTAB                         ; to the printer
     INX H
     DCR D
-    JNZ L_1E69
-    CALL L_4BA0
+    JNZ PRTLCD_2
+    CALL L_4BA0                         ; a carriage return
     DCR E
-    JNZ L_1E67
+    JNZ PRTLCD_1
     POP H
     RET
 

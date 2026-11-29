@@ -157,7 +157,7 @@ L_7E43:
     XRA A
     STA D_F787
     STA D_FCA7
-    CALL L_1A96
+    CALL ST_IPL_2
     STA D_F932
     MVI A,$3A
     STA KBUF-1

@@ -112,7 +112,7 @@ RST38:
 ;; RST 7.5, the interrupt every 4 ms: the keyboard's scan, the clock and the events ON TIME$ and ON KEY wait for.
 RST75:
     DI
-    JMP L_1B32
+    JMP TICK
 
 ;; The functions' routines, from SGN ($DF), in token order.
 FUNDSP:

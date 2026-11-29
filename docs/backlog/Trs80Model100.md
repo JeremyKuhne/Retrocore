@@ -478,7 +478,9 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
 - **The second round**: Variables.asm, Misc.asm, LineInput.asm and List.asm, with MBASIC's and Level II's names
   and SDK names for the Model 100's own code (M100-15 to M100-17): the event traps, INLIN's editor, NEXT's
   double-precision step, CLEAR's HIMEM.
-- **Next.** Commands; then the devices, the math package and the ROM's programs.
+- **The third round**: Commands.asm's statements, from TIME$ to LCOPY, and the 4 ms interrupt, with SDK names
+  (M100-18).
+- **Next.** The rest of Commands, the RAM files' part; then the devices, the math package and the ROM's programs.
 
 ## Still open
 

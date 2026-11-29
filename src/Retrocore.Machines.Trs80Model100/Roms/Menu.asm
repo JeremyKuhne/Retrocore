@@ -20,7 +20,7 @@ MENU:
     INR A
     STA D_F650
     STA D_FAAD
-    CALL L_1E3C
+    CALL SETSCR
     CALL L_5D4D
     LXI H,MENU
     SHLD ERRVEC
@@ -233,7 +233,7 @@ L_5921:
     CALL CLS
     CALL UNLOCK
     LDA D_FDFA
-    CALL L_1E3C
+    CALL SETSCR
     MVI A,$0C
     RST 4
     SUB A

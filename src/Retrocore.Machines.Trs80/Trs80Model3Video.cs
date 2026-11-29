@@ -112,8 +112,13 @@ public sealed class Trs80Model3Video : IVideoSource, ICharacterSet
     /// <inheritdoc/>
     public int Height => _model4 ? 240 : 192;
 
+    /// <summary>
+    ///  Gets whether the CPU runs two T-states per device tick.
+    /// </summary>
+    internal bool Fast { get; set; }
+
     /// <inheritdoc/>
-    public int CyclesPerFrame => Trs80Model3Timing.CyclesPerFrame;
+    public int CyclesPerFrame => Trs80Model3Timing.CyclesPerFrame * (Fast ? 2 : 1);
 
     /// <summary>
     ///  Reads video RAM.

@@ -141,6 +141,9 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     public ulong CycleCount => _machine.Processor.CycleCount;
 
     /// <inheritdoc/>
+    public ulong MachineTicks => _machine.ElapsedCycles;
+
+    /// <inheritdoc/>
     public int ClockHertz => Trs80Model100Timing.ClockHertz;
 
     /// <inheritdoc/>

@@ -283,6 +283,7 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
                 break;
             case >= 0xEC and <= 0xEF:
                 _options = value;
+                Video.Fast = Fast;
                 Video.WideCharacters = (value & 0x04) != 0;
                 Video.AlternateCharacters = (value & 0x08) != 0;
                 if (!_model4P) { Cassette.SetMotor((value & 0x02) != 0); }

@@ -91,6 +91,12 @@ public sealed class Trs80Model100Machine : IMachine
     /// </summary>
     public bool IsPoweredOff { get; private set; }
 
+    /// <summary>
+    ///  Gets elapsed machine ticks at <see cref="Trs80Model100Timing.ClockHertz"/>, including time powered off.
+    ///  Power-on and reset do not rewind this clock; CPU cycles remain in <see cref="Processor"/>.
+    /// </summary>
+    public ulong ElapsedCycles { get; private set; }
+
     /// <inheritdoc/>
     public IReadOnlyList<IDevice> Devices { get; }
 
@@ -119,6 +125,7 @@ public sealed class Trs80Model100Machine : IMachine
     {
         if (!IsPoweredOff) { Processor.StepCycle(); }
         Bus.Tick();
+        ElapsedCycles++;
         Bus.Cassette.Tick(Bus.CassetteMotor && !IsPoweredOff, Processor.Registers.SerialOutput);
         I8080Signals signals = Processor.Signals;
         I8080Signals next = Bus.Clock.TimingPulse ? signals | I8080Signals.Restart75 : signals & ~I8080Signals.Restart75;
@@ -127,7 +134,7 @@ public sealed class Trs80Model100Machine : IMachine
     }
 
     /// <summary>
-    ///  Runs a number of CPU cycles.
+    ///  Runs a number of machine ticks, including while the CPU is powered off.
     /// </summary>
     /// <param name="cycles">The cycles.</param>
     public void Run(ulong cycles)

@@ -913,7 +913,7 @@ NEWSTT:
     CNZ TRPCHK                          ; ON KEY's and ON TIME$'s traps
 
 NEWSTT_1:
-    CALL L_13F3                         ; BREAK stops, Control-S pauses
+    CALL ISCNTC                         ; BREAK stops, Control-S pauses
     SHLD SAVTXT                         ; where CONT and errors find the statement
     XCHG
     LXI H,$0000

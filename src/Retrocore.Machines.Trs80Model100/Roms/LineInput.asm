@@ -1,227 +1,276 @@
 ;; MODEL 100 ROM: INLIN, THE LINE EDITOR THAT READS TYPED LINES
 ;;
+;; The Model 100's own INLIN, not Microsoft's: it reads a typed line with its own editing keys, or a line of the
+;; file a LOAD is reading (INLFIL). DIMCON, DIM's comma check, follows it.
+;;
 ;; Runs at $4644-$478A. Model100.asm describes the ROM as a whole and how it is named.
 
+;; Reads a line into BUF, ending it with a zero: from the keyboard, or from the file a LOAD is reading.
+;;
+;; Remarks: The characters are echoed as typed, from the column where the line starts (INLCOL). Backspace,
+;; left arrow and DEL erase the last character; Control-U and Control-X erase the line; Tab is kept; Control-C
+;; ends with carry set; Return ends the line. Other control characters are ignored, and past 254 characters the
+;; beeper sounds. On the Tandy 102, L_7FFA also puts a comma at BUFMIN.
+;;
+;; Out:   HL = BUFMIN, BUF less 1, carry = set for Control-C
 INLIN:
-    CALL ISFLIO
-    JNZ L_4703
-    LDA CSRX
-    STA D_FACA
+    CALL ISFLIO                         ; a file to read?
+    JNZ INLFIL
+    LDA CSRX                            ; the column the line starts at
+    STA INLCOL
     LXI D,BUF
-    MVI B,$01
+    MVI B,$01                           ; B = the count plus one
 
-L_4655:
-    CALL CHGET
-    LXI H,L_4655
+;; Reads the next key and handles it, returning here after each.
+;;
+;; In:    DE = the next place in BUF, B = the count of characters in it, plus one
+INLINC:
+    CALL CHGET                          ; the key; carry for one INLIN ignores
+    LXI H,INLINC                        ; each key returns here
     PUSH H
     RC
-    CPI $7F
-    JZ L_46A0
-    CPI $20
-    JNC L_46CC
-    LXI H,$466D
-    MVI C,$07
-    JMP L_4378
+    CPI $7F                             ; DEL erases
+    JZ INLBS
+    CPI ' '
+    JNC GOODCH                          ; a printing character
+    LXI H,INLCTL-2                      ; the control keys
+    MVI C,$07                           ; seven of them
+    JMP L_4378                          ; the key's routine, if it has one
 
+;; INLIN's control keys and their routines, which L_4378 searches.
 INLCTL:
-    DISPATCH $03, L_4684
-    DISPATCH $08, L_46A0
-    DISPATCH $09, L_46CA
-    DISPATCH $0D, L_4696
-    DISPATCH $15, L_46C3
-    DISPATCH $18, L_46C3
-    DISPATCH $1D, L_46A0
+    DISPATCH $03, INLBRK
+    DISPATCH $08, INLBS
+    DISPATCH $09, INLTAB
+    DISPATCH $0D, INLEND
+    DISPATCH $15, INLCAN
+    DISPATCH $18, INLCAN
+    DISPATCH $1D, INLBS
 
-L_4684:
-    POP H
-    MVI A,$5E
+;; Ends the line at Control-C: prints ^C, empties BUF, and returns with carry set.
+;;
+;; Out:   HL = BUFMIN, carry = set
+INLBRK:
+    POP H                               ; drop the return to INLINC
+    MVI A,'^'
     RST 4
-    MVI A,$43
+    MVI A,'C'
     RST 4
     CALL CRLF
-    LXI H,BUF
+    LXI H,BUF                           ; an empty line
     MVI M,$00
-    DCX H
-    STC
+    DCX H                               ; HL = BUFMIN
+    STC                                 ; carry: Control-C
     RET
 
-L_4696:
-    POP H
+;; Ends the line at Return.
+;;
+;; Out:   HL = BUFMIN, carry = clear
+INLEND:
+    POP H                               ; drop the return to INLINC
     CALL CRLF
     XRA A
-    STAX D
+    STAX D                              ; the line's zero
 
 .if MODEL = 100
-    LXI H,BUFMIN
+    LXI H,BUFMIN                        ; carry clear
 .else
-    JMP L_7FFA
+    JMP L_7FFA                          ; a comma at BUFMIN, then HL = BUFMIN
 .endif
 
     RET
 
-L_46A0:
+;; Erases the last character: drops it from BUF, then backs the cursor up with DEL to the column it started at.
+;;
+;; Out:   carry = set if BUF is empty or the cursor reaches the screen's top left
+INLBS:
     MOV A,B
     DCR A
-    STC
+    STC                                 ; empty: nothing to erase
     RZ
     DCR B
-    DCX D
-    CALL L_46D8
+    DCX D                               ; drop the last character
+    CALL INLPOS                         ; A = the column it started at
 
-L_46A9:
+INLBS_1:
     PUSH PSW
-    MVI A,$7F
+    MVI A,$7F                           ; DEL backs the cursor up and erases
     RST 4
-    LHLD CSRY
+    LHLD CSRY                           ; L = the row, H = the column
     DCR L
     DCR H
     MOV A,H
     ORA L
-    JZ L_46C0
+    JZ INLBS_2                          ; the screen's top left
     LXI H,CSRX
     POP PSW
-    CMP M
-    JNZ L_46A9
+    CMP M                               ; back at the character's column?
+    JNZ INLBS_1
     RET
 
-L_46C0:
+INLBS_2:
     POP PSW
     STC
     RET
 
-L_46C3:
-    CALL L_46A0
-    JNC L_46C3
+;; Erases the whole line, for Control-U and Control-X.
+INLCAN:
+    CALL INLBS                          ; erase a character
+    JNC INLCAN                          ; until the line is empty
     RET
 
-L_46CA:
-    MVI A,$09
+;; Stores a Tab.
+INLTAB:
+    MVI A,$09                           ; a Tab
 
-L_46CC:
-    INR B
-    JZ L_46D4
-    RST 4
-    STAX D
+;; Stores and echoes the character in A, or sounds the beeper if BUF is full.
+;;
+;; In:    A = the character, DE = the next place in BUF, B = the count, plus one
+GOODCH:
+    INR B                               ; one more
+    JZ GOODCH_1                         ; B wraps: BUF is full
+    RST 4                               ; OUTDO: echo it
+    STAX D                              ; store it
     INX D
     RET
 
-L_46D4:
+GOODCH_1:
     DCR B
-    JMP ST_BEEP
+    JMP ST_BEEP                         ; sound the beeper
 
-L_46D8:
+;; Works out the column at which the line's first B-1 characters end, counting a Tab to the next multiple of 8
+;; and a wrap past LINLEN.
+;;
+;; In:    B = the count, plus one
+;; Out:   A = the column
+;; Keeps: BC, DE
+INLPOS:
     PUSH B
-    LDA D_FACA
+    LDA INLCOL                          ; the line's starting column
     DCR B
-    JZ L_4701
+    JZ INLPOS_4                         ; no characters
     MOV C,A
-    LXI H,BUF
+    LXI H,BUF                           ; the line's first character
 
-L_46E4:
-    INR C
+INLPOS_1:
+    INR C                               ; one column more
     MOV A,M
-    CPI $09
-    JNZ L_46F2
+    CPI $09                             ; a Tab?
+    JNZ INLPOS_2
     MOV A,C
     DCR A
-    ANI $07
-    JNZ L_46E4
+    ANI $07                             ; on to the next multiple of 8
+    JNZ INLPOS_1
 
-L_46F2:
-    LDA LINLEN
+INLPOS_2:
+    LDA LINLEN                          ; past the line's length?
     CMP C
-    JNC L_46FB
-    MVI C,$01
+    JNC INLPOS_3
+    MVI C,$01                           ; wrapped to the next line's first column
 
-L_46FB:
+INLPOS_3:
     INX H
     DCR B
-    JNZ L_46E4
+    JNZ INLPOS_1
     MOV A,C
 
-L_4701:
+INLPOS_4:
     POP B
     RET
 
-L_4703:
-    LHLD PTRFIL
+;; Reads a line from the file at PTRFIL, for LOAD, up to a carriage return, keeping Tabs and dropping other
+;; control characters.
+;;
+;; Remarks: For a RAM file (byte 4 of its control block is $F8, RAM:'s code), it prints a carriage return and a
+;; space, in reverse video every other line, as each line is read. At the file's end with no characters it closes
+;; the file, then runs the program when D_FC92, which LOAD sets from its caller's carry, is nonzero; otherwise it
+;; goes to L_5EBA when D_F651 is nonzero, or to Ok.
+;;
+;; Out:   HL = BUFMIN
+INLFIL:
+    LHLD PTRFIL                         ; the file's control block
     PUSH H
     INX H
     INX H
     INX H
     INX H
-    MOV A,M
-    SUI $F8
-    JNZ L_4728
+    MOV A,M                             ; its device
+    SUI $F8                             ; RAM:?
+    JNZ INLFIL_1
     MOV L,A
     MOV H,A
-    SHLD PTRFIL
+    SHLD PTRFIL                         ; output to the screen for now
     LXI H,$FAC4
-    INR M
+    INR M                               ; lines read
     MOV A,M
-    RRC
+    RRC                                 ; every other line
     CNC ENTREV
     LXI H,D_5593
-    CALL STROUT
+    CALL STROUT                         ; a carriage return and a space
     CALL EXTREV
 
-L_4728:
+INLFIL_1:
     POP H
-    SHLD PTRFIL
-    MVI B,$00
+    SHLD PTRFIL                         ; the file back
+    MVI B,$00                           ; B counts to 256
     LXI H,BUF
 
-L_4731:
+INLFIL_2:
     XRA A
     STA D_FAA2
     STA D_FAA3
-    CALL L_4E7A
-    JC L_4759
-    MOV M,A
-    CPI $0D
-    JZ L_4753
-    CPI $09
-    JZ L_474E
-    CPI $20
-    JC L_4731
+    CALL L_4E7A                         ; A = the next character, carry at the end
+    JC INLFIL_5
+    MOV M,A                             ; store it
+    CPI $0D                             ; a carriage return ends the line
+    JZ INLFIL_4
+    CPI $09                             ; Tabs are kept
+    JZ INLFIL_3
+    CPI ' '
+    JC INLFIL_2                         ; other control characters are dropped
 
-L_474E:
+INLFIL_3:
     INX H
     DCR B
-    JNZ L_4731
+    JNZ INLFIL_2
 
-L_4753:
+INLFIL_4:
     XRA A
-    MOV M,A
+    MOV M,A                             ; the line's zero
     LXI H,BUFMIN
     RET
 
-L_4759:
+INLFIL_5:
     MOV A,B
     ANA A
-    JNZ L_4753
+    JNZ INLFIL_4                        ; a last line without its carriage return
     LDA D_FCA7
-    ANI $80
+    ANI $80                             ; keep only bit 7
     STA D_FCA7
-    CALL L_4F45
+    CALL L_4F45                         ; close the file
     MVI A,$0D
     RST 4
-    CALL ERAEOL
-    LDA D_FC92
+    CALL ERAEOL                         ; erase to the end of the line
+    LDA D_FC92                          ; run it?
     ANA A
-    JZ L_477C
-    CALL RUNC
+    JZ INLFIL_6
+    CALL RUNC                           ; clear, and run it
     JMP NEWSTT
 
-L_477C:
-    LDA D_F651
+INLFIL_6:
+    LDA D_F651                          ; D_F651 set?
     ANA A
     JNZ L_5EBA
-    JMP STPRDY
+    JMP STPRDY                          ; Ok
 
+;; Goes on to DIM's next array after a comma, or returns at the end of the statement.
+;;
+;; Remarks: ST_DIM pushes it as the return address of each array it makes.
+;;
+;; In:    HL = the text after an array's dimensions
 DIMCON:
     DCX H
-    RST 2
-    RZ
+    RST 2                               ; CHRGTR
+    RZ                                  ; the end of the statement
     RST 1
     .byte ','                           ; SYNCHR

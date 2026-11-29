@@ -211,7 +211,7 @@ L_7EAC:
     MOV H,A
     LXI B,$FFF2
     DAD B
-    CALL L_39D4
+    CALL LINPRT
     LXI H,D_7F98
     JMP STROUT
 

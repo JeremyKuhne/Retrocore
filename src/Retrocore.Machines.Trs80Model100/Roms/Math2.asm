@@ -494,7 +494,7 @@ L_3641:
     STC
     RET
 
-L_3643:
+DCXBRT:
     DCX B
     RET
 
@@ -1182,7 +1182,7 @@ L_39CC:
     CALL STROUT
     POP H
 
-L_39D4:
+LINPRT:
     LXI B,STROUI
     PUSH B
     CALL L_3510

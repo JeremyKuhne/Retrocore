@@ -598,7 +598,7 @@ L_25CD:
     PUSH D
     CALL L_5791
     POP H
-    JMP L_39D4
+    JMP LINPRT
 
 D_25D5:
     .byte "Top: ", $00

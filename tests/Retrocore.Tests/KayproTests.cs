@@ -171,10 +171,43 @@ public sealed class KayproTests
     public void BootsCpm()
     {
         KayproMachine machine = Boot("cpm22-rom149.img");
-        RunUntil(machine, "A>", seconds: 10);
+        RunUntil(machine, "A>", seconds: 10, disk: MediaSpeed.Normal);
         Screen(machine).Should().Contain("KAYPRO II 64k CP/M vers 2.2");
         Type(machine, "DIR\r");
-        RunUntil(machine, "PIP", seconds: 10);
+        RunUntil(machine, "PIP", seconds: 10, disk: MediaSpeed.Normal);
+    }
+
+    /// <summary>
+    ///  Each Kaypro drive unpaces during a real controller command and stops unpacing when it ends.
+    /// </summary>
+    /// <param name="drive">The drive, A or B.</param>
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    public void MediaSpeedTracksEachDrive(int drive)
+    {
+        KayproMachine machine = Create();
+        MediaSpeedPolicy speed = new(new KayproDebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        speed.HasDisk.Should().BeTrue();
+        speed.Accelerated.Should().BeFalse();
+
+        (FloppyDisk disk, string format) = Trs80DiskImage.ReadKaypro(new byte[KayproFormat.SingleSidedLength], ".img");
+        machine.Drives[drive].Insert(disk, "test", format);
+        machine.Bus.Out(0x1D, 0xCF);
+        machine.Bus.Out(0x1D, 0x0C);
+        machine.Bus.Out(0x1C, (byte)(1 << drive));
+        machine.Bus.Out(0x12, 1);
+        machine.Bus.Out(0x10, 0x80);
+        speed.Active(tape: false).Should().BeSameAs(machine.Drives[drive]);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        machine.Bus.Out(0x10, 0xD0);
+        speed.Active(tape: false).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
     }
 
     /// <summary>
@@ -252,15 +285,11 @@ public sealed class KayproTests
     /// <param name="machine">The machine.</param>
     /// <param name="text">The text.</param>
     /// <param name="seconds">The most seconds of machine time to run.</param>
-    internal static void RunUntil(KayproMachine machine, string text, int seconds)
+    /// <param name="disk">The disk speed; boot fidelity tests select Normal.</param>
+    internal static void RunUntil(KayproMachine machine, string text, int seconds, MediaSpeed disk = MediaSpeed.Skip)
     {
-        for (int tenth = 0; tenth < seconds * 10; tenth++)
-        {
-            if (Screen(machine).Contains(text, StringComparison.Ordinal)) { return; }
-            machine.Run(KayproTiming.ClockHertz / 10);
-        }
-
-        Assert.Fail($"No \"{text}\" after {seconds} seconds. The screen:\n{Screen(machine)}");
+        MediaRun.Until(new KayproDebugTarget(machine), () => Screen(machine).Contains(text, StringComparison.Ordinal),
+            (ulong)KayproTiming.ClockHertz * (ulong)seconds, $"Kaypro screen text \"{text}\"", disk: disk);
     }
 
     /// <summary>

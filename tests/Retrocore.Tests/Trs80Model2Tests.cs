@@ -130,11 +130,19 @@ public class Trs80Model2Tests
     ///  The DMA, ready on the FD1791's DRQ, moves a sector from the controller's data port into memory and
     ///  stops after its block.
     /// </summary>
+    /// <param name="variant">The Model II family variant.</param>
     [TestMethod]
-    public void DmaReadsASector()
+    [DataRow(Trs80Model2Variant.Model2)]
+    [DataRow(Trs80Model2Variant.Model12)]
+    [DataRow(Trs80Model2Variant.Model16)]
+    public void DmaReadsASector(Trs80Model2Variant variant)
     {
-        Trs80Model2Machine machine = Create(new());
+        Trs80Model2Machine machine = Create(new() { Variant = variant });
         Trs80Model2Bus bus = machine.Bus;
+        MediaSpeedPolicy speed = new(new Trs80Model2DebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        speed.HasDisk.Should().BeTrue();
+        speed.Accelerated.Should().BeFalse();
         FloppyDisk disk = new();
         for (int sector = 1; sector <= 26; sector++)
         {
@@ -158,12 +166,20 @@ public class Trs80Model2Tests
         bus.Dma.Enabled.Should().BeTrue();
         bus.Out(0xE6, 2);
         bus.Out(0xE4, 0x88);
+        speed.Active(tape: false).Should().BeSameAs(machine.Drives[0]);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
         for (int cycle = 0; cycle < Trs80Model2Timing.ClockHertz && (bus.Disks.IsBusy || bus.Dma.Enabled); cycle++)
         {
             bus.Tick();
         }
 
         bus.Dma.Enabled.Should().BeFalse("the block ended");
+        speed.Active(tape: false).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
         bus.Dma.Counter.Should().Be(128);
         bus.Read(0x2000).Should().Be(6);
         bus.Read(0x207F).Should().Be(6 + 127);

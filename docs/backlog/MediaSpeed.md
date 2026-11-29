@@ -1,7 +1,7 @@
 # Backlog: tape and disk speed
 
-Status: **first implementation: PET BASIC project cassette load.** The same controls and Fast fallback work
-for other media before they acquire their own Skip paths. See [current support](../Devices.md#media-speed).
+Status: **PET 4032 BASIC 4 (both keyboards) and PET 2001 BASIC 2 canonical cassette loads, in project boot on cassette 1 and live execution on either port.**
+Other media use Fast fallback until they acquire their own verified Skip paths. See [current support](../Devices.md#media-speed).
 
 ## What the choices mean
 
@@ -31,8 +31,8 @@ loop. `ioMode` is separate and remains unchanged. On the PET it controls keyboar
 1. Use the same values (`normal`, `fast`, `skip`) for tape and disk in launch configuration, debugger requests and
    Desktop settings. Use one effective policy in the debug host and Desktop, not a separate implementation in each UI.
    The drive or firmware decides which operations qualify; the control only records the requested policy.
-2. Keep existing defaults where the old switches apply. Map `fastCassette`/`fastDisk` false to Normal and true to
-   Fast. Migrate the old Desktop `fastDrives` boolean to the two settings; a new explicit per-kind value wins over an
+2. Default each unspecified kind to Fast. Map `fastCassette`/`fastDisk` false to Normal and true to Fast.
+   Migrate the old Desktop `fastDrives` boolean to the two settings; a new explicit per-kind value wins over an
    old alias in the same configuration. Preserve legacy DAP requests and `--fast-drives on|off` as Normal/Fast aliases
    during migration. Do not silently turn any existing configuration into Skip. Keep global machine speed independent.
 3. Replace the Desktop [display controls and status](../../src/Retrocore.Desktop/MachinePane.cs), Desktop
@@ -51,13 +51,14 @@ loop. `ioMode` is separate and remains unchanged. On the PET it controls keyboar
    policy and a PET-specific hook. Don't invent a general system for rewriting firmware or restoring machine snapshots
    before a second use case proves what it needs to share.
 
-## First implementation: PET cassette 1
+## PET cassettes
 
 **Scope:** the [adventure's `pet-basic` target](../../sample/adventure/retrocore.json) on a fresh PET 4032 using the
-verified SDK BASIC 4 KERNAL/editor, a canonical project-generated tape and an unnamed direct-mode LOAD on cassette 1.
-Keep generating and mounting the complete TAP in this milestone. The project's PRG is a useful independent byte
-check, not authority to load bytes that aren't represented in the mounted tape. T64 support, arbitrary TAP/WAV
-decoding, interactive LOAD, cassette 2, VERIFY and SAVE are not prerequisites.
+verified BASIC 4 KERNAL and either verified editor, or a PET 2001 BASIC 2 using its verified ROMs, and a clean canonical
+single-program tape at `$0401`. The ROM chooses the header for an unnamed or named `LOAD`; project boots on cassette 1
+and ordinary debugger and Desktop runs on either cassette can then Skip its data.
+The complete tape is mounted, and the mounted pulses, not a project file, are the source of the bytes. Other ROMs,
+arbitrary TAP/WAV decoding, VERIFY and SAVE are not supported.
 
 The measured Release baseline at `b3f258642e91e7ad4b84798e61bf61a4bd477b44` reaches the adventure entry at about
 196 million guest cycles. An exact stepping probe reduced the 194.06-million-cycle LOAD phase from **6.42 s** to
@@ -70,6 +71,14 @@ fresh debugger launches per mode with machine speed `max`. The media phase's med
 194,059,869 to 11,812,587 cycles. The complete payload, status, BASIC pointers, IRQ vector, screen and tape position
 matched at entry. The separate adventure matrix verified both PET Skip hits and active disk fallback with exact
 transcripts; the 4040 remained untested because its ROMs were unavailable.
+
+A later five-pair interleaved run on a contended shared machine measured a 12.47 s Normal and 0.82 s Skip
+median for that same LOAD phase, with the same payload and guest-cycle counts. The later median did **not** meet
+the 0.50 s target; wall-clock comparisons under that contention do not establish a regression or gain.
+Three more interleaved pairs around the read-only pulse-view guard gave Normal medians of 13.243/13.150 s
+and Skip medians of 0.868/0.809 s. Each run loaded the same 10,142-byte payload (SHA-256
+`e995c0aa5c82b757a6fa37f6a23905a3fb2b97cd5f73050f3dafda8762448916`) with the same 194,059,869/11,812,587
+guest-cycle counts. The ranges overlapped and the later Skip median still missed 0.50 s.
 
 1. **Capture the real transition first.** For Normal at `max`, probe just before the `LD100` program-data
    `jmp TRD` and at the instruction after the enclosing `LOAD`'s `jsr LD15` in the
@@ -120,6 +129,14 @@ transcripts; the 4040 remained untested because its ROMs were unavailable.
   [Native AOT PGO profile](../../.claude/skills/performance-testing/overlay.md#native-aot-pgo-maintenance) if
   any shared stepping or Desktop hot path changes.
 
+The test-default migration is not complete. DAP and editor test launches apply independent Skip defaults, and
+adopted machine tests use bounded completion waits, but some direct BBC disk/tape, Atari tape and Model 100 cassette
+tests still run the machine directly rather than declaring a Skip or fidelity opt-out. Other
+remaining direct boot/load paths include DOS source-mapping, the SOS input-profile boot and SoftCard /// CP/M; the
+VIC-20 serial-disk command tests also need disk-specific fidelity opt-outs. This is not a complete file inventory.
+Several require external ROMs or media; adapt and validate those tests when their fixtures are available. Direct
+firmware, loader-timing and write tests must continue to exercise the realistic path.
+
 ## Backlog for additional drives
 
 All rows below start with Fast fallback in Skip mode. The candidates are separate follow-ups, not promises of Skip
@@ -127,7 +144,7 @@ support. Profile the existing exact path before committing to a shortcut.
 
 | Priority | Drive or workload | Candidate and gate |
 | --- | --- | --- |
-| Next | **PET other tapes / port 2 / BASIC 1 and 2** | Expand the cassette path one ROM/port or format at a time. Port 2 uses VIA CB1, not PIA CA1. Prove matching cleanup and recovery with a ROM SAVE fixture and real recordings before enabling it. An interactive version also needs explicit observer/STOP policy. Supported T64 archives play as a synthesized tape today; recognizing the archive alone does not accelerate LOAD. |
+| Next | **PET other tapes / BASIC 1** | Expand the cassette path one ROM or format at a time. Prove matching cleanup and recovery with a ROM SAVE fixture and real recordings before enabling it. Supported T64 archives play as a synthesized tape today; recognizing the archive alone does not accelerate LOAD. |
 | Next | **Apple II Disk II / DOS 3.3** | Profile the application data-read phase, then try a guarded standard-sector read at a verified RWTS boundary. Keep real boot initially. Preserve status, buffer, drive/head state, error/retry semantics and writes. Raw WOZ, nonstandard sectors, DOS 3.2 and custom loaders stay realistic until separately proven. Existing Disk II fixed-point and active-bit-cell work is already in the baseline. |
 | Next | **BBC DFS / Intel 8271** | Try command-level seek/rotation shortening before considering a complete read shortcut. The controller is already byte-level. Keep command/result semantics and data request/NMI pacing, overrun and error behavior; don't bypass DFS with a host file copy. |
 | Later | **Apple III built-in floppy / SOS** | The Pascal self-rebuilds opt in to a standard-sector read shortcut on their private `.D2` tools disks. General debugger Skip still needs media eligibility, fallback, and activity reporting; SOS is not Apple II RWTS even though the controllers share code. |

@@ -51,6 +51,29 @@ public sealed class DapTextTests
     }
 
     /// <summary>
+    ///  Test launches default each kind independently without changing explicit choices or their arguments.
+    /// </summary>
+    [TestMethod]
+    public void TestMediaDefaultsRespectPerKindPrecedence()
+    {
+        JsonObject launch = new()
+        {
+            ["fastCassette"] = false,
+            ["mediaSpeedDefaults"] = new JsonObject { ["disk"] = "fast" }
+        };
+
+        JsonObject defaults = DapTestClient.WithDefaultMediaSpeeds(launch);
+        MediaSpeedPolicy.LaunchModes(defaults).Should().Be((MediaSpeed.Normal, MediaSpeed.Fast));
+        launch["mediaSpeedDefaults"]?["tape"].Should().BeNull("the caller's configuration is unchanged");
+
+        defaults = DapTestClient.WithDefaultMediaSpeeds(new JsonObject { ["diskSpeed"] = "normal" });
+        MediaSpeedPolicy.LaunchModes(defaults).Should().Be((MediaSpeed.Skip, MediaSpeed.Normal));
+        MediaSpeedPolicy.LaunchModes(DapTestClient.WithDefaultMediaSpeeds([])).Should().Be((MediaSpeed.Skip, MediaSpeed.Skip));
+        defaults = DapTestClient.WithDefaultMediaSpeeds(new JsonObject { ["mediaSpeedDefaults"] = "invalid" });
+        defaults.String("mediaSpeedDefaults").Should().Be("invalid", "the helper must not rewrite a protocol test's input");
+    }
+
+    /// <summary>
     ///  An explicit media mode overrides the legacy flag and remains selected independently of machine speed.
     /// </summary>
     [TestMethod]
@@ -82,6 +105,30 @@ public sealed class DapTextTests
         }).Should().Contain("normal, fast or skip");
 
         client.Request("retro/mediaSpeed", []).String("tape").Should().Be("normal");
+    }
+
+    /// <summary>
+    ///  Malformed media defaults are rejected before replacing the running machine.
+    /// </summary>
+    /// <param name="invalidValue">Whether a value rather than the container is invalid.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void InvalidMediaDefaultsDoNotReplaceTheMachine(bool invalidValue)
+    {
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject launch = Apple1(textOnly: true);
+        launch["tapeSpeed"] = "skip";
+        client.Request("launch", launch);
+
+        JsonObject invalid = Apple1(textOnly: true);
+        invalid["mediaSpeedDefaults"] = invalidValue
+            ? JsonNode.Parse("""{"tape":"invalid"}""")
+            : JsonValue.Create("invalid");
+
+        client.Fails("launch", invalid).Should().Contain(invalidValue ? "Media speed must" : "mediaSpeedDefaults must be an object");
+        client.Request("retro/mediaSpeed", []).String("tape").Should().Be("skip");
     }
 
     /// <summary>
@@ -125,7 +172,9 @@ public sealed class DapTextTests
         client.Fails("launch", new JsonObject { ["machine"] = "pet", ["model"] = "unknown" }).Should().Contain("model");
         client.Fails("retro/mediaSpeed", []).Should().Contain("No machine has been launched");
 
-        client.Request("launch", Apple1(textOnly: true));
+        JsonObject fast = Apple1(textOnly: true);
+        fast["tapeSpeed"] = "fast";
+        client.Request("launch", fast);
         client.Request("retro/mediaSpeed", []).String("tape").Should().Be("fast");
     }
 

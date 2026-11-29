@@ -479,7 +479,7 @@ internal sealed partial class DebugSession
                 continue;
             }
 
-            if (skip is not null && Target.ProgramCounter == PetTapeSkip.Boundary && Target.IsInstructionBoundary)
+            if (skip is not null && Target.ProgramCounter == skip.Entry && Target.IsInstructionBoundary)
             {
                 _transport?.ThrowIfLaunchCancelled();
                 skipped = skip.TryComplete();

@@ -173,7 +173,7 @@ public sealed class Apple1BasicTests
         Apple1CassetteDrive drive = machine.CassetteDrive ?? throw new InvalidOperationException("No cassette interface.");
         drive.Play(Apple1Tape.FromData(Image), "basic");
         Apple1MachineTests.TypeLine(machine, "C100R");
-        Apple1MachineTests.TypeLine(machine, "E000.EFFFR", seconds: 60);
+        Apple1MachineTests.TypeLine(machine, "E000.EFFFR", seconds: 60, tape: MediaSpeed.Normal);
         Enumerable.Range(0xE000, Image.Length).Select(at => machine.Bus.Peek((ushort)at)).Should().Equal(Image);
         machine.Keyboard.Type("E000R\n");
         RunUntilPrompt(machine);

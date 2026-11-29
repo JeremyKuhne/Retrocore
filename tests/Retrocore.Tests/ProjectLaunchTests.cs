@@ -5,6 +5,7 @@
 using Retrocore.Debug;
 using Retrocore.Debug.Project;
 using Retrocore.Media;
+using Retrocore.Media.Commodore;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -997,6 +998,7 @@ public sealed class ProjectLaunchTests
     /// <param name="machine">The catalog machine.</param>
     [TestMethod]
     [DataRow("pet4032")]
+    [DataRow("pet4032-business")]
     [DataRow("pet2001-basic2")]
     [DataRow("pet2001")]
     public void BasicLaunchLoadsItsTape(string machine)
@@ -1009,7 +1011,10 @@ public sealed class ProjectLaunchTests
         Write("src/main.s", "DATA:\n    nop\nSTART:\n    lda #1\nLoop:\n    jmp Loop\n");
         using DapTestClient client = new();
         client.Request("initialize", []);
-        client.Request("launch", Launch("pet"))["project"]?["entry"]?.GetValue<int>().Should().Be(0x0411);
+        JsonObject launched = client.Request("launch", Launch("pet"));
+        launched["project"]?["entry"]?.GetValue<int>().Should().Be(0x0411);
+        launched["mediaSpeedResult"].String("requested").Should().Be("skip");
+        launched["mediaSpeedResult"].String("effective").Should().Be(machine == "pet2001" ? "fast" : "skip");
         client.Request("evaluate", new JsonObject
         {
             ["expression"] = "PC"
@@ -1060,6 +1065,227 @@ public sealed class ProjectLaunchTests
         result.String("requested").Should().Be("skip");
         result.String("effective").Should().Be("skip");
         result.Long("cycles").Should().Be(first.Long("cycles"));
+    }
+
+    /// <summary>
+    ///  A live Skip meets both boundary breakpoints; instruction stepping at the first runs the ROM instead.
+    /// </summary>
+    /// <param name="model">The PET model.</param>
+    /// <param name="step">Whether to step the boundary instead of continuing.</param>
+    /// <param name="entry">The data-read entry.</param>
+    /// <param name="tapeReturn">The ROM return.</param>
+    /// <param name="continuation">The calling continuation.</param>
+    /// <param name="port">The cassette port.</param>
+    [TestMethod]
+    [DataRow("pet4032", false, "F3FE", "F92A", "F418", 1)]
+    [DataRow("pet4032", true, "F3FE", "F92A", "F418", 1)]
+    [DataRow("pet4032-business", false, "F3FE", "F92A", "F418", 1)]
+    [DataRow("pet4032-business", true, "F3FE", "F92A", "F418", 1)]
+    [DataRow("pet2001-basic2", false, "F3BF", "F8E5", "F3D9", 1)]
+    [DataRow("pet2001-basic2", true, "F3BF", "F8E5", "F3D9", 1)]
+    [DataRow("pet4032", false, "F3FE", "F92A", "F418", 2)]
+    [DataRow("pet4032", true, "F3FE", "F92A", "F418", 2)]
+    [DataRow("pet4032-business", false, "F3FE", "F92A", "F418", 2)]
+    [DataRow("pet2001-basic2", false, "F3BF", "F8E5", "F3D9", 2)]
+    public void PetLiveTapeSkipRespectsDebuggerBoundaries(
+        string model, bool step, string entry, string tapeReturn, string continuation, int port)
+    {
+        string tape = Path.Join(_folder, "live.prg");
+        File.WriteAllBytes(tape, PetSysProgram.Build([0x60]));
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "pet",
+            ["model"] = model,
+            ["sdkRoms"] = BasicNames.Inputs,
+            ["diskUnits"] = new JsonArray(),
+            [$"cassette{port}"] = tape,
+            ["bootSeconds"] = 3,
+            ["ioMode"] = "fast",
+            ["speed"] = "max",
+            ["stopOnEntry"] = true,
+            ["textOnly"] = true,
+            ["tapeSpeed"] = "skip"
+        });
+
+        JsonObject breakpoints = client.Request("setInstructionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(
+                new JsonObject { ["instructionReference"] = $"0x{entry}" })
+        });
+
+        ((JsonArray?)breakpoints["breakpoints"]).Should().NotBeNull().And.HaveCount(1);
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("retro/type", new JsonObject { ["text"] = port == 1 ? "LOAD\r" : "LOAD\"\",2\r" });
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        Pc().Should().StartWith($"${entry}");
+
+        client.Request("setInstructionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(
+                new JsonObject { ["instructionReference"] = $"0x{entry}" },
+                new JsonObject { ["instructionReference"] = $"0x{tapeReturn}" },
+                new JsonObject { ["instructionReference"] = $"0x{continuation}" })
+        });
+
+        if (step)
+        {
+            client.Request("next", new JsonObject { ["threadId"] = 1, ["granularity"] = "instruction" });
+            client.Event("stopped").String("reason").Should().Be("step");
+            Pc().Should().NotStartWith($"${tapeReturn}", "single stepping executes the ROM rather than skipping it");
+            client.NoEvent("retro/mediaSpeed", TimeSpan.FromMilliseconds(100));
+            return;
+        }
+
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        JsonObject skipped = client.Event("retro/mediaSpeed");
+        skipped.String("requested").Should().Be("skip");
+        skipped.String("effective").Should().Be("skip");
+        skipped.String("device").Should().Be($"cassette{port}");
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        Pc().Should().StartWith($"${tapeReturn}", "the destination boundary is checked after the transfer");
+
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        Pc().Should().StartWith($"${continuation}");
+
+        string Pc() => client.Request("evaluate", new JsonObject { ["expression"] = "PC" }).String("result") ?? "";
+    }
+
+    /// <summary>
+    ///  Frozen memory and automation runs retain their instruction-by-instruction guarantees during a tape load.
+    /// </summary>
+    /// <param name="mode">The debugger condition requiring real firmware.</param>
+    [TestMethod]
+    [DataRow("freeze")]
+    [DataRow("scripted")]
+    [DataRow("live")]
+    public void PetLiveTapeSkipFallsBackForDebuggerObservers(string mode)
+    {
+        string tape = Path.Join(_folder, "live.prg");
+        File.WriteAllBytes(tape, PetSysProgram.Build([0x60]));
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "pet",
+            ["model"] = "pet4032",
+            ["sdkRoms"] = BasicNames.Inputs,
+            ["diskUnits"] = new JsonArray(),
+            ["cassette1"] = tape,
+            ["bootSeconds"] = 3,
+            ["ioMode"] = "fast",
+            ["speed"] = "max",
+            ["stopOnEntry"] = true,
+            ["textOnly"] = true,
+            ["tapeSpeed"] = "skip"
+        });
+
+        client.Request("setInstructionBreakpoints", new JsonObject
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0xF3FE" })
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("retro/type", new JsonObject { ["text"] = "LOAD\r" });
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+
+        byte[] jump = Read("0xF3FE", 3);
+        jump[0].Should().Be(0x4C, "the verified ROM enters the tape routine with a JMP");
+        int inside = jump[1] | (jump[2] << 8);
+        if (mode == "freeze")
+        {
+            client.Request("retro/memory/freeze", new JsonObject
+            {
+                ["memoryReference"] = "0x0401",
+                ["freeze"] = new JsonArray(new JsonObject { ["offset"] = 0, ["value"] = 0x5A })
+            });
+
+            client.Request("setInstructionBreakpoints", new JsonObject
+            {
+                ["breakpoints"] = new JsonArray(
+                    new JsonObject { ["instructionReference"] = $"0x{inside:X4}" },
+                    new JsonObject { ["instructionReference"] = "0xF92A" })
+            });
+
+            client.Request("continue", new JsonObject { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+            Pc().Should().StartWith($"${inside:X4}", "the ROM must execute while memory is frozen");
+            client.Request("setInstructionBreakpoints", new JsonObject
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0xF92A" })
+            });
+
+            client.Request("continue", new JsonObject { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+            Pc().Should().StartWith("$F92A");
+            Read("0x0401", 1).Should().Equal([0x5A], "the loader cannot replace a frozen byte");
+        }
+        else
+        {
+            client.Request("setInstructionBreakpoints", new JsonObject { ["breakpoints"] = new JsonArray() });
+            client.Request("retro/runUntil", new JsonObject
+            {
+                ["policy"] = mode,
+                ["stopOn"] = new JsonObject { ["kind"] = "instruction", ["address"] = inside },
+                ["maxCycles"] = 10_000
+            });
+
+            client.Event("retro/run/result").String("outcome").Should().Be("matched",
+                "automation must observe instructions inside the eligible transfer");
+        }
+
+        client.Request("retro/mediaSpeed", []).String("tape").Should().Be("skip");
+
+        string Pc() => client.Request("evaluate", new JsonObject { ["expression"] = "PC" }).String("result") ?? "";
+        byte[] Read(string address, int count) => Convert.FromBase64String(client.Request("readMemory", new JsonObject
+        {
+            ["memoryReference"] = address,
+            ["count"] = count
+        }).String("data") ?? "");
+    }
+
+    /// <summary>
+    ///  An unsupported live tape operation reports Fast without changing the requested Skip preference.
+    /// </summary>
+    [TestMethod]
+    public void PetUnsupportedLiveTapeReportsFast()
+    {
+        string tape = Path.Join(_folder, "live.prg");
+        File.WriteAllBytes(tape, PetSysProgram.Build([0x60]));
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "pet",
+            ["model"] = "pet2001",
+            ["sdkRoms"] = BasicNames.Inputs,
+            ["diskUnits"] = new JsonArray(),
+            ["cassette1"] = tape,
+            ["bootSeconds"] = 3,
+            ["ioMode"] = "fast",
+            ["speed"] = "max",
+            ["stopOnEntry"] = true,
+            ["textOnly"] = true,
+            ["tapeSpeed"] = "skip"
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("retro/type", new JsonObject { ["text"] = "LOAD\r" });
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        JsonObject fallback = client.Event("retro/mediaSpeed");
+        fallback.String("kind").Should().Be("tape");
+        fallback.String("requested").Should().Be("skip");
+        fallback.String("effective").Should().Be("fast");
+        fallback.String("device").Should().Be("cassette1");
+        fallback.String("reason").Should().Be("unsupportedOperation");
+        client.Request("retro/mediaSpeed", []).String("tape").Should().Be("skip");
     }
 
     /// <summary>

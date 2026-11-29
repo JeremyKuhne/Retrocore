@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Apple3;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;
@@ -60,6 +62,8 @@ public class DeviceModelTests
     {
         Trs80Machine machine = Trs80MachineTests.Create(new());
         Trs80Bus bus = machine.Bus;
+        MediaSpeedPolicy speed = new(new Trs80DebugTarget(machine, revision: null));
+        speed.Accelerated.Should().BeFalse();
         FloppyDisk disk = new();
         for (int track = 0; track < 3; track++)
         {
@@ -92,8 +96,15 @@ public class DeviceModelTests
         bus.Write(Command, 0x88);
         bus.Tick();
         drive.Activity.Should().Be(DeviceActivity.Reading);
+        speed.Active(tape: false).Should().BeSameAs(drive);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
         drive.Head.Sector.Should().Be(4);
         Run(bus);
+        speed.Accelerated.Should().BeFalse();
 
         // Write sector 5: the disk has changed.
         bus.Write(SectorRegister, 5);
@@ -121,6 +132,7 @@ public class DeviceModelTests
     {
         Trs80Machine machine = Trs80MachineTests.Create(new());
         Trs80CassetteDrive cassette = machine.Cassette;
+        MediaSpeedPolicy speed = new(new Trs80DebugTarget(machine, revision: null));
         cassette.Media.Should().BeNull();
         cassette.Transport.Mode.Should().Be(TapeMode.Stopped);
 
@@ -131,6 +143,12 @@ public class DeviceModelTests
 
         machine.Bus.Out(0xFF, 0x04);
         cassette.Activity.Should().Be(DeviceActivity.Reading);
+        speed.Active(tape: true).Should().BeSameAs(cassette);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: true, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: true, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
 
         // Each pulse waits until the program clears the latch, as the ROM does by writing the port.
         for (int cycle = 0; cycle < machine.Bus.Cassette.CellCycles * 8 * 2; cycle++)
@@ -228,16 +246,61 @@ public class DeviceModelTests
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, new(system, new byte[4096]), image);
         machine.Devices.Select(device => device.Id).Should().Equal("slot7");
         Apple2BlockStorage storage = machine.BlockStorage ?? throw new AssertFailedException("slot 7 is empty");
+        MediaSpeedPolicy speed = new(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced));
         storage.Label = "boot.po";
         storage.Media.Should().Be(new MediaState("boot.po", "PO", WriteProtected: false, Changed: false));
         storage.BlockCount.Should().Be(280);
         storage.LastBlock.Should().BeNull();
         storage.Activity.Should().Be(DeviceActivity.Idle);
+        speed.Accelerated.Should().BeFalse();
         storage.Info.Operations.Should().Be(MediaOperations.WriteProtect | MediaOperations.Save, "its image stays, and saves");
+
+        machine.Bus.SetRam(auxiliary: false, address: 0x42, value: 1);
+        machine.Bus.SetRam(auxiliary: false, address: 0x45, value: 8);
+        machine.Bus.Read(0xC0F0).Should().Be(0);
+        speed.Active(tape: false).Should().BeSameAs(storage);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        machine.Run(40_000);
+        speed.Accelerated.Should().BeFalse();
 
         machine.Drives.Select(drive => drive.Info.Name).Should().Equal("Drive 1", "Drive 2");
         machine.Drives[0].Media.Should().BeNull();
         new Apple2Machine(Apple2Model.IIeEnhanced, new(system, new byte[4096])).Devices.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  Each Apple III disk drive unpaces while selected and reading, including the three external drives.
+    /// </summary>
+    /// <param name="drive">The drive, from one.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    [DataRow(4)]
+    public void Apple3MediaSpeedTracksEachDrive(int drive)
+    {
+        Apple3Machine machine = new(new Apple3Roms(new byte[4096], new byte[256]));
+        MediaSpeedPolicy speed = new(new Apple3DebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        speed.HasDisk.Should().BeTrue();
+        speed.Accelerated.Should().BeFalse();
+        Apple2FloppyDrive selected = machine.Drives[drive - 1];
+        selected.Insert(SectorDiskConverter.Convert(new byte[35 * 4096], proDosOrder: false), "test", "DSK");
+        machine.Bus.Disk.SelectDrive(drive);
+        machine.Bus.Disk.Read(9, 0);
+        speed.Active(tape: false).Should().BeSameAs(selected);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        machine.Bus.Disk.Reset();
+        speed.Active(tape: false).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
     }
 
     // Runs until the controller finishes, moving data on each request as a DOS does.

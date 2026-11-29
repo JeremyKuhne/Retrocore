@@ -1922,7 +1922,7 @@ internal sealed partial class DebugSession
     // response, which counts as an instruction, and an indexed bit instruction together stay under 64.
     private const int InstructionCycleBudget = 64;
 
-    private bool Execute()
+    private bool Execute(bool allowMediaSkip = false)
     {
         Invalidate();
 
@@ -1963,6 +1963,17 @@ internal sealed partial class DebugSession
             }
 
             if (cpu.IsInstructionBoundary && (ResetStops() || !Observe(cpu))) { return false; }
+
+            if (allowMediaSkip
+                && cpu.IsInstructionBoundary
+                && IsMachineCpu(cpu)
+                && MediaSpeedSettings.TrySkip(out IDevice? skipped)
+                && skipped is not null)
+            {
+                LeaveFor(cpu, _instructionStart, _instructionStack, interrupt: false, met);
+                NotifyMediaSkip(skipped);
+                return true;
+            }
 
             // The Z80 finishes its instruction after giving the bus back, and the 6502 runs beside it: a step that
             // starts an Apple cycle may fetch the 6502's next opcode, so a breakpoint there stops first.
@@ -2152,6 +2163,8 @@ internal sealed partial class DebugSession
                         if (_frozen.Count != 0) { ApplyFreezes(); }
                         ulong due = _interaction?.Policy == "scripted" ? ulong.MaxValue : Due(ref paceTime, ref paceCycles);
 
+                        // Frozen bytes and queued input can affect the loader; automation observes every instruction.
+                        bool allowMediaSkip = _frozen.Count == 0 && _interaction is null && _typing.Count == 0 && MediaSpeedSettings.MaySkip;
                         for (int count = 0; !token.IsCancellationRequested; count++)
                         {
                             bool canAdvance = Target.CycleCount < due;
@@ -2211,7 +2224,7 @@ internal sealed partial class DebugSession
 
                             if (!canAdvance) { break; }
                             first = false;
-                            if (!Execute()) { return; }
+                            if (!Execute(allowMediaSkip)) { return; }
                         }
 
                         if (token.IsCancellationRequested) { return; }

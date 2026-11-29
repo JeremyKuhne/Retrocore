@@ -229,17 +229,17 @@ public sealed class CocoRomSourceTests
         CocoMachineTests.Screen(machine).Should().Contain($"DISK EXTENDED COLOR BASIC 1.{disk - 10}");
 
         CocoMachineTests.Type(machine, "10 print \"saved\";6*7\rsave \"hello\"\r");
-        CocoDiskTests.WaitForOk(machine, limit: 10);
+        CocoDiskTests.WaitForOk(machine, limit: 10, disk: MediaSpeed.Normal);
         CocoMachineTests.Type(machine, "new\rdir\r");
-        CocoDiskTests.WaitForOk(machine, limit: 10);
+        CocoDiskTests.WaitForOk(machine, limit: 10, disk: MediaSpeed.Normal);
         CocoMachineTests.Screen(machine).Should().Contain("HELLO").And.Contain("BAS");
         CocoMachineTests.Type(machine, "load \"hello\"\r");
-        CocoDiskTests.WaitForOk(machine, limit: 10);
+        CocoDiskTests.WaitForOk(machine, limit: 10, disk: MediaSpeed.Normal);
         CocoMachineTests.Type(machine, "run\r");
-        CocoDiskTests.WaitForOk(machine, limit: 10);
+        CocoDiskTests.WaitForOk(machine, limit: 10, disk: MediaSpeed.Normal);
         CocoMachineTests.Screen(machine).Should().Contain("SAVED 42");
         CocoMachineTests.Type(machine, "print free(0)\r");
-        CocoDiskTests.WaitForOk(machine, limit: 10);
+        CocoDiskTests.WaitForOk(machine, limit: 10, disk: MediaSpeed.Normal);
         CocoMachineTests.Screen(machine).Should().Contain(" 67 ");
     }
 

@@ -37,6 +37,10 @@ export async function testNoLaunchJson(workspace: vscode.WorkspaceFolder): Promi
         assert.equal(session.configuration.project, file);
         assert.equal(session.configuration.target, "hello/apple2-iie");
         assert.equal(session.configuration.model, "iie-enhanced");
+        assert.deepEqual(session.configuration.mediaSpeedDefaults, {
+            tape: process.env.RETROCORE_DAP_TAPE_SPEED ?? "skip",
+            disk: process.env.RETROCORE_DAP_DISK_SPEED ?? "skip"
+        }, "the generated launch gets the editor test's media defaults");
         console.log("Isolated VS Code passed: in sample/project with no launch.json, the status bar's target is picked and F5 builds and debugs it.");
     } finally {
         await vscode.debug.stopDebugging(session);

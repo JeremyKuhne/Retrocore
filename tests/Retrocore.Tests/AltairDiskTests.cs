@@ -128,14 +128,25 @@ public sealed class AltairDiskTests
     {
         AltairMachine machine = Machine();
         AltairDiskController disk = machine.Bus.Disk ?? throw new AssertFailedException("No disk controller.");
+        MediaSpeedPolicy speed = new(new AltairDebugTarget(machine));
+        speed.Accelerated.Should().BeFalse();
         machine.Bus.Out(Status, 0);
         machine.Bus.Out(Control, 4);
         disk.IsBusy.Should().BeTrue();
+        speed.Active(tape: false).Should().BeSameAs(Drives(machine)[0]);
+        speed.Accelerated.Should().BeTrue("the default Fast mode unpaces a busy controller");
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue("unsupported Skip still runs at Fast");
         machine.Run((ulong)(AltairDiskTiming.SectorCycles * AltairDisk.SectorsPerTrack));
         Drives(machine)[0].HeadLoaded.Should().BeTrue();
         disk.IsBusy.Should().BeFalse();
+        speed.Active(tape: false).Should().BeNull();
+        speed.Accelerated.Should().BeFalse("the loaded head alone is not an active operation");
         machine.Bus.In(Sector);
         disk.IsBusy.Should().BeTrue();
+        speed.Accelerated.Should().BeTrue();
     }
 
     /// <summary>

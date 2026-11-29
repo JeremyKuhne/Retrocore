@@ -144,7 +144,7 @@ public class Trs80Model3RomTests
         CassetteImage tape = new();
         machine.Bus.Cassette.Record(tape);
         Type(machine, "CSAVE \"A\"\r");
-        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60);
+        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60, tape: MediaSpeed.Normal);
         machine.Bus.Cassette.Stop();
         tape.Bytes.Should().NotBeEmpty();
         tape.Bytes[0].Should().Be((byte)leader);
@@ -160,7 +160,7 @@ public class Trs80Model3RomTests
         Type(machine, "NEW\r");
         machine.Bus.Cassette.Play(tape);
         Type(machine, "CLOAD \"A\"\r");
-        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60);
+        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60, tape: MediaSpeed.Normal);
         machine.Bus.Cassette.AtEnd.Should().BeTrue("CLOAD read the whole tape");
         machine.Run(Trs80Model3Timing.ClockHertz);
         Type(machine, "RUN\r");
@@ -189,7 +189,7 @@ public class Trs80Model3RomTests
         machine.Run(Trs80Model3Timing.ClockHertz * 2UL);
         machine.Bus.Cassette.Play(tape);
         Type(machine, "CLOAD \"A\"\r");
-        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 30);
+        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 30, tape: MediaSpeed.Normal);
         machine.Run(Trs80Model3Timing.ClockHertz);
         Type(machine, "RUN\r");
         Screen(machine).Should().Contain("HI 42");
@@ -212,11 +212,11 @@ public class Trs80Model3RomTests
         machine.Bus.Cassette.Record(tape);
         Type(machine, "10 PRINT \"FIRST\"\r");
         Type(machine, "CSAVE \"A\"\r");
-        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60);
+        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60, tape: MediaSpeed.Normal);
         Type(machine, "NEW\r");
         Type(machine, "10 PRINT \"HI\";6*7\r");
         Type(machine, "CSAVE \"B\"\r");
-        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60);
+        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60, tape: MediaSpeed.Normal);
         machine.Bus.Cassette.Stop();
 
         // The second recording's leader and sync byte follow the first's file.
@@ -229,7 +229,7 @@ public class Trs80Model3RomTests
         Type(machine, "NEW\r");
         machine.Bus.Cassette.Play(tape);
         Type(machine, "CLOAD \"B\"\r");
-        RunUntil(machine, () => machine.Bus.Cassette.AtEnd, seconds: 60);
+        RunUntil(machine, () => machine.Bus.Cassette.AtEnd, seconds: 60, tape: MediaSpeed.Normal);
         machine.Run(Trs80Model3Timing.ClockHertz);
         Type(machine, "RUN\r");
         Screen(machine).Should().Contain("HI 42");
@@ -266,7 +266,7 @@ public class Trs80Model3RomTests
         CassetteImage tape = new();
         machine.Bus.Cassette.Record(tape);
         Type(machine, "CSAVE\r");
-        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60);
+        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60, tape: MediaSpeed.Normal);
         machine.Bus.Cassette.Stop();
         int sync = tape.Bytes.ToList().IndexOf(0xA5);
         sync.Should().BePositive();
@@ -276,7 +276,7 @@ public class Trs80Model3RomTests
         machine.Run(Trs80Model3Timing.ClockHertz);
         machine.Bus.Cassette.Play(tape);
         Type(machine, "CLOAD\r");
-        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60);
+        RunUntil(machine, () => !machine.Bus.Cassette.MotorOn, seconds: 60, tape: MediaSpeed.Normal);
         machine.Run(Trs80Model3Timing.ClockHertz);
         Type(machine, "RUN\r");
         Screen(machine).Should().Contain("HI 42");
@@ -365,12 +365,12 @@ public class Trs80Model3RomTests
             FloppyDrive drive = machine.Drives[0];
             FloppyMedia.Insert(drive, path, FloppyFamily.Trs80);
             string format = drive.Media?.Format ?? throw new InvalidOperationException("The drive is empty.");
-            Boot(machine, ready);
+            Boot(machine, ready, disk: MediaSpeed.Normal);
             Type(machine, command + "\r");
             machine.Run(Trs80Model3Timing.ClockHertz * 20UL);
             Type(machine, "DIR\r");
             string verb = command.Split(' ')[0];
-            RunUntil(machine, () => Listed(machine, "SAVED", verb), seconds: 20);
+            RunUntil(machine, () => Listed(machine, "SAVED", verb), seconds: 20, disk: MediaSpeed.Normal);
             drive.Media?.Changed.Should().BeTrue();
 
             JsonObject answer = MediaActions.Save(drive, new() { ["supportsRetrocoreMedia"] = true });
@@ -387,9 +387,9 @@ public class Trs80Model3RomTests
 
             Trs80Model3Machine again = Model3(variant, diskController: true);
             FloppyMedia.Insert(again.Drives[0], path, FloppyFamily.Trs80);
-            Boot(again, ready);
+            Boot(again, ready, disk: MediaSpeed.Normal);
             Type(again, "DIR\r");
-            ShowsWithin(again, "SAVED", seconds: 20);
+            ShowsWithin(again, "SAVED", seconds: 20, disk: MediaSpeed.Normal);
         }
         finally
         {
@@ -490,12 +490,12 @@ public class Trs80Model3RomTests
         Text(machine).Split('\n').Any(line => line.Contains(text, StringComparison.Ordinal) && !line.Contains(verb, StringComparison.OrdinalIgnoreCase));
 
     // Boots a DOS from drive 0 to its prompt, giving it a date.
-    private static void Boot(Trs80Model3Machine machine, string ready)
+    private static void Boot(Trs80Model3Machine machine, string ready, MediaSpeed disk = MediaSpeed.Skip)
     {
-        ShowsWithin(machine, "Date", seconds: 20);
+        ShowsWithin(machine, "Date", seconds: 20, disk);
         Type(machine, "11/14/86\r");
         Type(machine, "\r");
-        ShowsWithin(machine, ready, seconds: 20);
+        ShowsWithin(machine, ready, seconds: 20, disk);
     }
 
     // Types the keys, waits until the keyboard has pressed them all, then lets the ROM act on the last.
@@ -511,22 +511,24 @@ public class Trs80Model3RomTests
     }
 
     // Runs, a tick at a time, until a condition holds, for at most some seconds of the machine's time.
-    private static void RunUntil(Trs80Model3Machine machine, Func<bool> done, int seconds)
+    private static void RunUntil(
+        Trs80Model3Machine machine,
+        Func<bool> done,
+        int seconds,
+        MediaSpeed tape = MediaSpeed.Skip,
+        MediaSpeed disk = MediaSpeed.Skip)
     {
         machine.Run(Trs80Model3Timing.CyclesPerTick * 3);
-        for (int ticks = 0; !done() && ticks < seconds * 30; ticks++) { machine.Run(Trs80Model3Timing.CyclesPerTick); }
-        done().Should().BeTrue($"it finished within {seconds} seconds");
+        Trs80Model3DebugTarget target = new(machine);
+        MediaRun.Until(target, done, (ulong)target.ClockHertz * (ulong)seconds, "Model III media operation", tape, disk);
     }
 
-    // Runs a second at a time until the screen shows the text, for at most some seconds of the machine's time.
-    private static void ShowsWithin(Trs80Model3Machine machine, string text, int seconds)
+    // Runs until the screen shows the text, for at most some seconds of the machine's time.
+    private static void ShowsWithin(Trs80Model3Machine machine, string text, int seconds, MediaSpeed disk = MediaSpeed.Skip)
     {
-        for (int second = 0; second < seconds && !Text(machine).Contains(text, StringComparison.Ordinal); second++)
-        {
-            machine.Run(Trs80Model3Timing.ClockHertz);
-        }
-
-        Text(machine).Should().Contain(text, $"it shows within {seconds} seconds");
+        Trs80Model3DebugTarget target = new(machine);
+        MediaRun.Until(target, () => Text(machine).Contains(text, StringComparison.Ordinal),
+            (ulong)target.ClockHertz * (ulong)seconds, $"Model III screen containing '{text}'", disk: disk);
     }
 
     // The screen as shown, 64x16 or 80x24, a line to a row.

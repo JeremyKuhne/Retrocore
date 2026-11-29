@@ -56,6 +56,7 @@ internal sealed class MachineHost : DisposableBase
     private volatile string? _stopped;
     private double _speed = 1;
     private bool _paceAgain = true;
+    private long _tapeSkippedAt;
 
     // The newest frame, which the window takes; written only by the run thread, under _frameLock.
     private readonly Lock _frameLock = new();
@@ -161,6 +162,7 @@ internal sealed class MachineHost : DisposableBase
         using (Gate())
         {
             _mediaSpeed.Set(tape, speed);
+            if (tape) { _tapeSkippedAt = 0; }
             _paceAgain = true;
         }
     }
@@ -175,6 +177,20 @@ internal sealed class MachineHost : DisposableBase
         using (Gate())
         {
             return (tape ? _mediaSpeed.Tape : _mediaSpeed.Disk) == MediaSpeed.Skip && _mediaSpeed.Active(tape) is not null;
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether a tape transfer was recently skipped.
+    /// </summary>
+    internal bool TapeRecentlySkipped
+    {
+        get
+        {
+            using (Gate())
+            {
+                return _tapeSkippedAt != 0 && Stopwatch.GetElapsedTime(_tapeSkippedAt).TotalSeconds < 2;
+            }
         }
     }
 
@@ -813,7 +829,11 @@ internal sealed class MachineHost : DisposableBase
                     {
                         // Pasted keys go in as the machine reaches each one's time.
                         if (_typing.Count != 0) { TypeNext(); }
-                        _target.RunCycles((int)Math.Min(BatchCycles, due - _target.CycleCount));
+                        if (_mediaSpeed.RunCycles(
+                            (int)Math.Min(BatchCycles, due - _target.CycleCount), allowSkip: _typing.Count == 0) is ITapeDrive)
+                        {
+                            _tapeSkippedAt = Stopwatch.GetTimestamp();
+                        }
                     }
                 }
                 catch (InvalidOperationException exception)

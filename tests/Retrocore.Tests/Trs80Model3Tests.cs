@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.Z80;
+using Retrocore.Debug;
 using Retrocore.Machines;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Floppy;
@@ -401,11 +402,32 @@ public class Trs80Model3Tests
     ///  drive select with wait holds the Z80 until the controller asks for data. INTRQ ends the wait, so the NMI
     ///  handler's read of the status, which clears INTRQ, is not held, as the ROM's boot needs.
     /// </summary>
+    /// <param name="variant">The model.</param>
+    /// <param name="drive">The installed drive number.</param>
     [TestMethod]
-    public void ReadsSectorsThroughTheFd1793()
+    [DataRow(Trs80Model3Variant.Model3, 0)]
+    [DataRow(Trs80Model3Variant.Model3, 1)]
+    [DataRow(Trs80Model3Variant.Model3, 2)]
+    [DataRow(Trs80Model3Variant.Model3, 3)]
+    [DataRow(Trs80Model3Variant.Model4, 0)]
+    [DataRow(Trs80Model3Variant.Model4P, 0)]
+    public void ReadsSectorsThroughTheFd1793(Trs80Model3Variant variant, int drive)
     {
-        Trs80Model3Machine machine = Create(new() { DiskController = true });
+        Trs80Model3Machine machine = Create(
+            new()
+            {
+                Variant = variant,
+                RamKilobytes = Trs80Model3Configuration.DefaultRam(variant),
+                DiskController = true
+            },
+            variant == Trs80Model3Variant.Model4P ? new byte[Trs80Model3Roms.BootSize] : null);
+
         Trs80Model3Bus bus = machine.Bus;
+        MediaSpeedPolicy speed = new(new Trs80Model3DebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        speed.HasDisk.Should().BeTrue();
+        speed.HasTape.Should().Be(variant != Trs80Model3Variant.Model4P);
+        speed.Accelerated.Should().BeFalse();
         FloppyDisk disk = new();
         for (int sector = 0; sector < 18; sector++)
         {
@@ -414,12 +436,18 @@ public class Trs80Model3Tests
             disk.Add(0, 0, new FloppySector(0, 0, (byte)sector, data, doubleDensity: true));
         }
 
-        machine.Drives[0].Insert(disk, "test", "JV3");
+        machine.Drives[drive].Insert(disk, "test", "JV3");
         bus.Out(0xE4, 0x80);
-        bus.Out(0xF4, 0x81);
+        bus.Out(0xF4, (byte)(0x80 | (1 << drive)));
         bus.Out(0xF2, 5);
         bus.Out(0xF0, 0x80);
-        bus.Out(0xF4, 0xC1);
+        speed.Active(tape: false).Should().BeSameAs(machine.Drives[drive]);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        bus.Out(0xF4, (byte)(0xC0 | (1 << drive)));
         bus.WaitRequested.Should().BeTrue("wait holds the Z80 until DRQ");
         List<byte> read = [];
         for (int cycle = 0; cycle < Trs80Model3Timing.ClockHertz && !bus.NmiRequested; cycle++)
@@ -433,6 +461,8 @@ public class Trs80Model3Tests
         }
 
         read.Should().HaveCount(256);
+        speed.Active(tape: false).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
         read[0].Should().Be(5);
         read[255].Should().Be(4);
         bus.NmiRequested.Should().BeTrue("INTRQ raises the NMI");
@@ -468,19 +498,44 @@ public class Trs80Model3Tests
     /// <summary>
     ///  The cassette's 500 baud input latch reads in port <c>$FF</c> bit 7, and port <c>$EC</c> bit 1 runs the motor.
     /// </summary>
+    /// <param name="variant">The model.</param>
     [TestMethod]
-    public void CassetteMotorIsOnPortEC()
+    [DataRow(Trs80Model3Variant.Model3)]
+    [DataRow(Trs80Model3Variant.Model4)]
+    public void CassetteMotorIsOnPortEC(Trs80Model3Variant variant)
     {
-        Trs80Model3Machine machine = Create(new());
-        (machine.Cassette ?? throw new InvalidOperationException()).Play(new CassetteImage([0xFF, 0xFF]), "tape");
+        Trs80Model3Machine machine = Create(new()
+        {
+            Variant = variant,
+            RamKilobytes = Trs80Model3Configuration.DefaultRam(variant)
+        });
+
+        MediaSpeedPolicy speed = new(new Trs80Model3DebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        speed.Accelerated.Should().BeFalse();
+        Trs80CassetteDrive cassette = machine.Cassette ?? throw new InvalidOperationException();
+        cassette.Play(new CassetteImage([0xFF, 0xFF]), "tape");
         machine.Bus.Out(0xEC, 0x02);
         machine.Bus.Cassette.MotorOn.Should().BeTrue();
+        speed.Active(tape: true).Should().BeSameAs(machine.Cassette);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: true, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: true, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
         machine.Bus.Tick();
         (machine.Bus.In(0xFF) & 0x80).Should().Be(0x80, "the first clock pulse");
         machine.Bus.Out(0xFF, 0x00);
         (machine.Bus.In(0xFF) & 0x80).Should().Be(0, "writing $FF clears the latch");
+        machine.Bus.Cassette.Stop();
+        speed.Active(tape: true).Should().BeNull();
+        speed.Accelerated.Should().BeFalse("a closed relay does not make a stopped tape active");
+        cassette.Play(new CassetteImage([0xFF, 0xFF]), "tape");
+        speed.Accelerated.Should().BeTrue();
         machine.Bus.Out(0xEC, 0x00);
         machine.Bus.Cassette.MotorOn.Should().BeFalse();
+        speed.Active(tape: true).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
     }
 
     /// <summary>

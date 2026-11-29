@@ -120,6 +120,11 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
     public bool IsTakingInterrupt => _state.Sequence == ProcessorSequence.Interrupt;
 
     /// <summary>
+    ///  Gets whether an NMI edge or an IRQ sampled by the preceding instruction is pending.
+    /// </summary>
+    public bool HasLatchedInterrupt => _state.PendingNmi || (_state.IrqPolled && _state.IrqPending);
+
+    /// <summary>
     ///  Gets the number of elapsed CPU cycles.
     /// </summary>
     public ulong CycleCount => _state.CycleCount;

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
 
@@ -14,6 +15,52 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class Trs80Model100CassetteTests
 {
+    /// <summary>
+    ///  Fast and unsupported Skip follow the Model 100's actual tape motion.
+    /// </summary>
+    [TestMethod]
+    public void MediaSpeedTracksTheCassette()
+    {
+        Trs80Model100Machine machine = new(new(), new(new byte[Trs80Model100Roms.RomSize]));
+        Trs80Model100CassetteDrive drive = machine.Bus.CassetteDrive;
+        MediaSpeedPolicy speed = new(new Trs80Model100DebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        drive.Play(new Trs80Model100Tape(startsHigh: true, [1000, 1000]), "test.wav");
+        speed.Accelerated.Should().BeFalse();
+
+        machine.Bus.Out(0xE0, 0x08);
+        machine.StepCycle();
+        speed.Active(tape: true).Should().BeSameAs(drive);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: true, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: true, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        speed.TrySkip(out _).Should().BeFalse();
+
+        machine.Bus.Out(0xE0, 0);
+        machine.StepCycle();
+        speed.Active(tape: true).Should().BeNull();
+        speed.Accelerated.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A media wait fails instead of spinning forever if the machine powers off.
+    /// </summary>
+    [TestMethod]
+    public void MediaWaitFailsWhenTheMachineCannotAdvance()
+    {
+        Trs80Model100Machine machine = new(new(), new(new byte[Trs80Model100Roms.RomSize]));
+        machine.Bus.Out(0xB0, 0x02);
+        machine.Bus.Out(0xB2, 0x10);
+        machine.StepCycle();
+        machine.IsPoweredOff.Should().BeTrue();
+
+        FluentActions.Invoking(() => MediaRun.Until(new Trs80Model100DebugTarget(machine),
+            () => false, 1_000, "Model 100 media"))
+            .Should().Throw<AssertFailedException>().WithMessage("*machine did not advance*");
+    }
+
     /// <summary>
     ///  A tape written as a WAV file reads back with the same level changes, each within a sample's time.
     /// </summary>

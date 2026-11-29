@@ -5,6 +5,7 @@
 using Retrocore.Basic;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;
 using System.Text.Json.Nodes;
 
@@ -136,12 +137,12 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
 
     /// <inheritdoc/>
     /// <remarks>
-    ///  The machine runs as fast as it can while the cassette motor runs, unless the launch asks not to.
+    ///  The machine runs as fast as it can while the cassette plays or records, unless the launch asks not to.
     /// </remarks>
-    public bool Accelerated => FastCassette && _machine.Bus.Cassette.MotorOn;
+    public bool Accelerated => FastCassette && _machine.Cassette.Activity != DeviceActivity.Idle;
 
     /// <summary>
-    ///  Gets or sets whether running outpaces the clock while the cassette motor runs.
+    ///  Gets or sets whether running outpaces the clock while the cassette plays or records.
     /// </summary>
     internal bool FastCassette { get; set; } = true;
 

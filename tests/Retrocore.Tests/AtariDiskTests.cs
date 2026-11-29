@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Machines.Atari;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Atari;
@@ -15,6 +16,50 @@ namespace Retrocore.Tests;
 [TestClass]
 public class AtariDiskTests
 {
+    /// <summary>
+    ///  Both drive implementations unpace a real command and return to pacing when it ends.
+    /// </summary>
+    /// <param name="kind">The drive implementation.</param>
+    [TestMethod]
+    [DataRow(AtariDiskDriveKind.Atari810)]
+    [DataRow(AtariDiskDriveKind.CommandLevel)]
+    public void MediaSpeedTracksBothDiskDriveImplementations(AtariDiskDriveKind kind)
+    {
+        AtariRoms roms = new(new byte[AtariRoms.Size], new byte[Atari810.RomSize]);
+        AtariMachine machine = new(roms, diskDrives: 1, driveKind: kind);
+        AtariDiskDrive drive = machine.Drives[0];
+        drive.Insert(AtariDisk.Create());
+        MediaSpeedPolicy speed = new(new AtariDebugTarget(machine));
+        speed.Apply((MediaSpeed.Fast, MediaSpeed.Fast));
+        speed.Accelerated.Should().BeFalse();
+
+        if (drive is Atari810 hardware)
+        {
+            hardware.Fdc.Control(0, 0, motor: true, doubleDensity: false);
+            hardware.Fdc.Write(2, 1);
+            hardware.Fdc.Write(0, 0x80);
+            hardware.Fdc.Tick();
+        }
+        else
+        {
+            IAtariSioDevice serial = (IAtariSioDevice)drive;
+            serial.Accept(0x52, 1).Should().Be(0);
+            serial.Execute(0x52, 1, [], machine.Bus.Cycles).Success.Should().BeTrue();
+        }
+
+        drive.Activity.Should().Be(DeviceActivity.Reading);
+        speed.Active(tape: false).Should().BeSameAs(drive);
+        speed.Accelerated.Should().BeTrue();
+        speed.Set(tape: false, MediaSpeed.Normal);
+        speed.Accelerated.Should().BeFalse();
+        speed.Set(tape: false, MediaSpeed.Skip);
+        speed.Accelerated.Should().BeTrue();
+        if (drive is Atari810 physical) { physical.Fdc.Write(0, 0xD0); }
+        else { machine.Run(TimeSpan.FromMilliseconds(50)); }
+        drive.Activity.Should().Be(DeviceActivity.Idle);
+        speed.Accelerated.Should().BeFalse();
+    }
+
     /// <summary>
     ///  Gets DOS 2.0S's master disk image, or marks the test inconclusive without it.
     /// </summary>
@@ -54,17 +99,77 @@ public class AtariDiskTests
 
     private static string Text(string[] screen) => string.Join('\n', screen.Select(line => line.TrimEnd()));
 
-    // Runs until the screen's last line with text is the given one: the command typed above it has finished.
-    private static string[] RunUntilLast(AtariMachine machine, string last, double seconds)
+    private static void TypeCommand(AtariMachine machine, string text, MediaSpeed disk = MediaSpeed.Skip)
     {
-        for (int tenth = 0; tenth < seconds * 10; tenth++)
-        {
-            machine.Run(TimeSpan.FromSeconds(0.1));
-            string[] screen = machine.ReadTextScreen();
-            if (screen.LastOrDefault(line => line.Trim().Length != 0)?.Trim() == last) { return screen; }
-        }
+        foreach (char c in text) { machine.Keyboard.Type((byte)c).Should().BeTrue($"the Atari has a key for {c}"); }
+        AtariDebugTarget target = new(machine);
+        MediaRun.Until(target, () => !machine.Keyboard.IsTyping, (ulong)target.ClockHertz * (ulong)Math.Max(1, text.Length),
+            "Atari disk command typing", disk: disk);
+    }
+
+    private static string[] RunUntil(AtariMachine machine, Func<string[], bool> match, double seconds, MediaSpeed disk = MediaSpeed.Skip)
+    {
+        AtariDebugTarget target = new(machine);
+        MediaRun.Until(target, () => match(machine.ReadTextScreen()), (ulong)(seconds * target.ClockHertz),
+            "Atari disk screen", disk: disk, checkInterval: target.ClockHertz / 10);
 
         return machine.ReadTextScreen();
+    }
+
+    // The prompt must follow this command's echo, not an earlier READY.
+    private static string[] RunUntilLast(AtariMachine machine, string command, string last, double seconds, MediaSpeed disk = MediaSpeed.Skip) =>
+        RunUntil(machine, screen =>
+        {
+            int echo = Array.FindLastIndex(screen, line => line.Trim() == command);
+            return echo >= 0 && screen.Skip(echo + 1).LastOrDefault(line => line.Trim().Length != 0)?.Trim() == last;
+        }, seconds, disk);
+
+    /// <summary>
+    ///  A disk command wait ignores an old READY but stops as soon as the command's own READY is visible.
+    /// </summary>
+    [TestMethod]
+    public void DiskCommandWaitRequiresItsOwnPrompt()
+    {
+        AtariMachine machine = new(new AtariRoms(new byte[AtariRoms.Size]));
+        machine.Bus.Write(0x58, 0x00);
+        machine.Bus.Write(0x59, 0x20);
+        WriteRow(23, "READY");
+        FluentActions.Invoking(() => RunUntilLast(machine, "LOAD \"D:TEST.BAS\"", "READY", seconds: 1))
+            .Should().Throw<AssertFailedException>().WithMessage("*Atari disk screen*");
+
+        WriteRow(22, "LOAD \"D:TEST.BAS\"");
+        ulong before = machine.Processor.CycleCount;
+        RunUntilLast(machine, "LOAD \"D:TEST.BAS\"", "READY", seconds: 1);
+        machine.Processor.CycleCount.Should().Be(before, "the completed command needs no fixed post-load run");
+
+        void WriteRow(int row, string text)
+        {
+            for (int i = 0; i < text.Length; i++)
+            {
+                machine.Bus.Write((ushort)(0x2000 + (row * 40) + i), (byte)(text[i] - 0x20));
+            }
+        }
+    }
+
+    /// <summary>
+    ///  The command wait recognizes the BASIC ROM's actual echo and prompt.
+    /// </summary>
+    [TestMethod]
+    public void DiskCommandWaitFollowsTheBasicEcho()
+    {
+        byte[] image =
+        [
+            .. AtariFloatingPointSourceTests.Assemble().Sections[0].Bytes.Span,
+            .. AtariOsSourceTests.Assemble().Sections[0].Bytes.Span
+        ];
+
+        AtariMachine machine = new(new AtariRoms(image),
+            left: new AtariCartridge(AtariBasicSourceTests.Assemble().Sections[0].Bytes.Span));
+
+        AtariMachineTests.RunToReady(machine);
+        TypeCommand(machine, "PRINT \"D:TEST.BAS\"\r", disk: MediaSpeed.Normal);
+        string[] screen = RunUntilLast(machine, "PRINT \"D:TEST.BAS\"", "READY", seconds: 20, disk: MediaSpeed.Normal);
+        screen.Should().Contain(line => line.Trim() == "D:TEST.BAS", Text(screen));
     }
 
     /// <summary>
@@ -77,12 +182,14 @@ public class AtariDiskTests
     public void DosBootsAndListsTheDirectory(AtariDiskDriveKind kind)
     {
         AtariMachine machine = Machine(kind: kind);
-        string[] screen = AtariMachineTests.RunUntil(machine, line => line.Contains("SELECT ITEM", StringComparison.Ordinal), seconds: 30);
+        string[] screen = RunUntil(machine, lines => lines.Any(line => line.Contains("SELECT ITEM", StringComparison.Ordinal)), seconds: 30);
         screen.Should().Contain(line => line.Trim() == "DISK OPERATING SYSTEM II VERSION 2.0S", Text(screen));
 
         AtariMachineTests.Type(machine, "A\r");
         AtariMachineTests.Type(machine, "\r");
-        screen = AtariMachineTests.RunUntil(machine, line => line.Contains("FREE SECTORS", StringComparison.Ordinal), seconds: 20);
+        screen = RunUntil(machine, lines => lines.Any(line => line.Contains("FREE SECTORS", StringComparison.Ordinal)), seconds: 20,
+            disk: MediaSpeed.Normal);
+
         string text = Text(screen);
         screen.Should().Contain(line => line.Trim() == "DOS     SYS 039", text);
         screen.Should().Contain(line => line.Trim() == "DUP     SYS 042", text);
@@ -100,19 +207,19 @@ public class AtariDiskTests
     public void BasicSavesAndLoadsFromDisk(AtariDiskDriveKind kind)
     {
         AtariMachine machine = Machine(basic: true, kind: kind);
-        AtariMachineTests.RunUntil(machine, line => line.Trim() == "READY", seconds: 30);
+        RunUntil(machine, lines => lines.Any(line => line.Trim() == "READY"), seconds: 30);
         machine.Bus.Peek(0x0C).Should().NotBe(0, "DOS set DOSINI");
 
         AtariMachineTests.Type(machine, "10 PRINT \"FROM DISK\"\r");
-        AtariMachineTests.Type(machine, "SAVE \"D:TEST.BAS\"\r");
-        RunUntilLast(machine, "READY", seconds: 20);
+        TypeCommand(machine, "SAVE \"D:TEST.BAS\"\r", disk: MediaSpeed.Normal);
+        RunUntilLast(machine, "SAVE \"D:TEST.BAS\"", "READY", seconds: 20, disk: MediaSpeed.Normal);
         machine.Drives[0].Disk?.IsDirty.Should().BeTrue();
 
         AtariMachineTests.Type(machine, "NEW\r");
-        AtariMachineTests.Type(machine, "LOAD \"D:TEST.BAS\"\r");
-        RunUntilLast(machine, "READY", seconds: 20);
-        AtariMachineTests.Type(machine, "RUN\r");
-        string[] screen = machine.ReadTextScreen();
+        TypeCommand(machine, "LOAD \"D:TEST.BAS\"\r", disk: MediaSpeed.Normal);
+        RunUntilLast(machine, "LOAD \"D:TEST.BAS\"", "READY", seconds: 20, disk: MediaSpeed.Normal);
+        TypeCommand(machine, "RUN\r", disk: MediaSpeed.Normal);
+        string[] screen = RunUntil(machine, lines => lines.Any(line => line.Trim() == "FROM DISK"), seconds: 20, disk: MediaSpeed.Normal);
         screen.Should().Contain(line => line.Trim() == "FROM DISK", Text(screen));
     }
 
@@ -126,10 +233,12 @@ public class AtariDiskTests
     public void WriteProtectedDiskRefusesASave(AtariDiskDriveKind kind)
     {
         AtariMachine machine = Machine(basic: true, writeProtected: true, kind: kind);
-        AtariMachineTests.RunUntil(machine, line => line.Trim() == "READY", seconds: 30);
+        RunUntil(machine, lines => lines.Any(line => line.Trim() == "READY"), seconds: 30);
         AtariMachineTests.Type(machine, "10 REM\r");
-        AtariMachineTests.Type(machine, "SAVE \"D:TEST.BAS\"\r");
-        string[] screen = AtariMachineTests.RunUntil(machine, line => line.Contains("ERROR", StringComparison.Ordinal), seconds: 20);
+        TypeCommand(machine, "SAVE \"D:TEST.BAS\"\r", disk: MediaSpeed.Normal);
+        string[] screen = RunUntil(machine, lines => lines.Any(line => line.Contains("ERROR", StringComparison.Ordinal)), seconds: 20,
+            disk: MediaSpeed.Normal);
+
         screen.Should().Contain(line => line.Trim() == "ERROR-   144", Text(screen));
         machine.Drives[0].Disk?.IsDirty.Should().BeFalse();
     }

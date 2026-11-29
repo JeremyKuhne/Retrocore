@@ -203,6 +203,9 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     public double MachineHertz => _host.MachineHertz;
 
     /// <inheritdoc/>
+    public int CyclesWithin(ulong ticks, int maximum) => _host.CyclesWithin(ticks, maximum);
+
+    /// <inheritdoc/>
     public bool Accelerated => _host.Accelerated;
 
     /// <inheritdoc/>

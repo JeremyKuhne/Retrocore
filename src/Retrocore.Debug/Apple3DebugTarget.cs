@@ -203,6 +203,15 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     public double MachineHertz => Apple3Machine.SlotClockHertz;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Counted from the master clock, as a 2 MHz cycle is shorter than a tick and <see cref="MachineTicks"/> leaves
+    ///   out the part of the current one already gone.
+    ///  </para>
+    /// </remarks>
+    public int CyclesWithin(ulong ticks, int maximum) => _machine.CyclesBefore(ticks, maximum);
+
+    /// <inheritdoc/>
     public bool Accelerated => FastDisk && _machine.Drives.Any(drive => drive.Head.Motor);
 
     /// <inheritdoc/>

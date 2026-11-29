@@ -82,6 +82,40 @@ public class Apple3ClockTests
     }
 
     /// <summary>
+    ///  Verifies the cycles a debug target fits in a number of machine ticks never run past the tick a deadline falls
+    ///  on, however much of the current tick has gone, at 1 MHz and at 2 MHz, where a cycle is shorter than a tick:
+    ///  unless one cycle is all it gives, as a cycle cannot be split.
+    /// </summary>
+    /// <param name="environment">The environment register: speed and video.</param>
+    /// <param name="cycle">The cycle's length in thousandths of a dot.</param>
+    [TestMethod]
+    [DataRow((byte)0xFF, 14_031, DisplayName = "1 MHz")]
+    [DataRow((byte)0x5F, 7_516, DisplayName = "2 MHz, video off")]
+    public void CyclesWithinTicksCountTheTickAlreadyGone(byte environment, int cycle)
+    {
+        (Apple3Machine machine, Apple3DebugTarget target) = Machine(environment);
+        IDebugTarget debug = target;
+
+        // A 1 MHz cycle moves the phase within a tick by 31, so 452 of them pass through every 31st.
+        for (int step = 0; step < 2_000; step++)
+        {
+            foreach (ulong ticks in (ulong[])[1, 2, 3, 4, 10, 1_000])
+            {
+                long deadline = (long)(debug.MachineTicks + ticks) * Tick;
+                int cycles = debug.CyclesWithin(ticks, int.MaxValue);
+                if (cycles > 1) { (machine.Time + (long)cycles * cycle).Should().BeLessThanOrEqualTo(deadline); }
+            }
+
+            long time = machine.Time;
+            debug.StepCycle();
+            (machine.Time - time).Should().Be(cycle);
+        }
+
+        // Unthrottled, a host asks for the batch whatever the ticks.
+        debug.CyclesWithin(ulong.MaxValue - debug.MachineTicks, 4_096).Should().Be(4_096);
+    }
+
+    /// <summary>
     ///  Verifies the III's sound makes 48,000 frames for each second of the master clock, at any speed, where the
     ///  IIe's 1,020,500 Hz clock would make about 0.2% more.
     /// </summary>

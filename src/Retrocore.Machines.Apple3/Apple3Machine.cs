@@ -129,6 +129,23 @@ public sealed class Apple3Machine : IMachine
     public ulong SlotClockTicks => (ulong)(Time / SlotClockTick);
 
     /// <summary>
+    ///  Gets how many cycles at the 6502's slowest rate fit before a number of slot clock ticks from now, counting from
+    ///  the master clock's time, so the part of the current tick already gone is not given again.
+    /// </summary>
+    /// <param name="ticks">The slot clock ticks left, to the tick a deadline falls on.</param>
+    /// <param name="maximum">The most cycles wanted.</param>
+    /// <returns>The cycles: at least one, as a cycle cannot be split, and at most <paramref name="maximum"/>.</returns>
+    public int CyclesBefore(ulong ticks, int maximum)
+    {
+        maximum = Math.Max(1, maximum);
+
+        // So many ticks hold more than the maximum, however much of the current one has gone.
+        if (ticks > 2 * (ulong)maximum) { return maximum; }
+        ulong left = ticks * SlotClockTick - (ulong)(Time % SlotClockTick);
+        return (int)Math.Clamp(left / SlowCycle, 1UL, (ulong)maximum);
+    }
+
+    /// <summary>
     ///  Gets the cycles since power-on, which go on while the SoftCard /// holds the 6502.
     /// </summary>
     public ulong Cycles { get; private set; }

@@ -7,7 +7,8 @@
 ;; - The error entries load an error code into E for ERROR. ERROR first puts back the byte VAL zeroed, then hands
 ;;   the error to the program running when it has set ERRVEC (TEXT, TELCOM, ADDRSS, SCHEDL and the menu do), and
 ;;   otherwise records the line for ERL, resets the stack and goes on in ERRMOR. ERRMOR records the error for ERR,
-;;   RESUME and CONT, then runs the ON ERROR GOTO line, or prints ?XX Error from ERRTAB's two letters.
+;;   RESUME and CONT, then runs the ON ERROR GOTO line, or prints ?XX Error from ERRTAB's two letters. An error
+;;   in direct mode is never trapped.
 ;; - READY prints Ok and falls into MAIN, the command loop. MAIN reads a line and crunches it (EDENT). A line
 ;;   without a number runs at once (DIRDO); one with a number replaces the program line with that number, or is
 ;;   inserted before the next higher one, moving the RAM files after the program with it (INONLY to FINI).
@@ -135,8 +136,9 @@ TMERR:
 ;; otherwise records its line for ERL, resets the stack and goes on in <ERRMOR>.
 ;;
 ;; Remarks: An error in VAL leaves a zero after VAL's string; ERROR puts the byte back (VALPTR, VALCHR). TEXT,
-;; TELCOM, ADDRSS, SCHEDL and the menu catch errors by setting ERRVEC, which ERROR jumps to with E still the
-;; code; BASIC leaves it clear. In a program, the line becomes the current line (DOT) for LIST . and EDIT .
+;; TELCOM, ADDRSS, SCHEDL and the menu catch errors by setting ERRVEC, which ERROR jumps to with E still the code;
+;; BASIC sets it too while CLOAD reads the tape and while EDIT runs. In a program, the line becomes the current line
+;; (DOT) for LIST . and EDIT .
 ;;
 ;; In:    E = the error code
 ;; Entry: ERRESM = leaves ERRLIN and DOT as they are, ERESET = resets the stack and goes on at BC instead of
@@ -178,14 +180,14 @@ ERESET:
 ;; Records the error for ERR, RESUME and CONT, then runs the ON ERROR GOTO handler, or prints ?XX Error and
 ;; returns to command level.
 ;;
-;; Remarks: Entered on the stack that STKERR has reset, with ERRVEC's word still on it. A handler takes the error
-;; unless one is running already (ONEFLG), when the error is fatal. Otherwise the letters come from ERRTAB, two to
-;; a code: codes 1 to 22 are the general errors, codes 50 to 58 the file errors, which follow them, and any
-;; other code is ?UE.
+;; Remarks: Entered on the stack that STKERR has reset, with STKERR's zero word on it. A handler takes the error
+;; unless one is running already (ONEFLG), when the error is fatal, or the error is in direct mode. Otherwise the
+;; letters come from ERRTAB, two to a code: codes 1 to 22 are the general errors, codes 50 to 58 the file errors,
+;; which follow them, and any other code is ?UE.
 ;;
 ;; In:    E = the error code
 ERRMOR:
-    POP B                               ; the zero word ERRVEC held
+    POP B                               ; the zero word STKERR left
     MOV A,E
     MOV C,E                             ; C keeps the code
     STA ERRFLG                          ; the code ERR returns
@@ -196,7 +198,7 @@ ERRMOR:
     MOV A,H
     ANA L
     INR A                               ; zero in direct mode, line $FFFF
-    JZ NTMDCN_1                         ; a direct line can't be continued
+    JZ NTMDCN_1                         ; direct mode: zero set, so no handler
     SHLD OLDLIN                         ; where CONT goes on
     XCHG
     SHLD OLDTXT
@@ -245,7 +247,7 @@ LEPSKP:
     RST 4                               ; OUTDO
     MOV A,M
     RST 4
-    RST 2                               ; CHRGTR: the second letter, which is not a digit or blank
+    RST 2                               ; CHRGTR: the second letter, as it is
     RST 4
     LXI H,ERRMSG                        ; " Error"
     PUSH H
@@ -270,7 +272,7 @@ STPRDY:
 
 ;; Finishes any printer and file output, prints Ok and enters <MAIN>.
 READY:
-    CALL L_4B92                         ; FINPRT: output goes back to the screen
+    CALL L_4B92                         ; FINLPT: ends the printer's line, output to the screen
     CALL L_4F45                         ; close the file a LOAD was reading
     CALL L_4BB8                         ; start a new line if the cursor is not at its start
     LXI H,REDDY
@@ -278,7 +280,7 @@ READY:
 
 ;; The command loop: reads a line and crunches it, running it at once or putting it into the program.
 ;;
-;; Remarks: In direct mode CURLIN is $FFFF, and SAVTXT is the colon at $F666's INP routine's end ($F66D), a
+;; Remarks: In direct mode CURLIN is $FFFF, and SAVTXT is the colon at $F66D, just after INPSUB's routine, a
 ;; statement's end. A line number too large for LINGET is a Syntax error, except in a file being loaded.
 MAIN:
     LXI H,$FFFF                         ; direct mode
@@ -348,7 +350,7 @@ EDENT:
 INONLY:
     PUSH B
     JNC INONLY_1
-    CALL DEL                            ; BC = the old line, DE = the line after it
+    CALL DEL                            ; BC = the new end, DE = the old end (VARTAB)
     MOV A,C                             ; BC = the old line's length, negative
     SUB E
     MOV C,A
@@ -377,7 +379,7 @@ INONLY_1:
 ;; Opens room for the new line at DE, moving the rest of the program and the files after it up, and copies the
 ;; crunched line in from KBUF.
 LEVFRE:
-    LHLD VARTAB                         ; the program's end
+    LHLD VARTAB                         ; the end of the program and the files after it
     XTHL                                ; HL = the length, in its place the end
     POP B                               ; BC = the old end
     PUSH H
@@ -537,11 +539,11 @@ LOOP:
 ;;
 ;; Remarks: The words are matched in RESLST's order, each against the text in uppercase, so a word inside a
 ;; variable's name is crunched too (TOTAL is TO and TAL). GOTO matches with blanks anywhere after its first
-;; letter, so GO TO is GOTO. A question mark is PRINT. ELSE is stored after a colon, and an apostrophe as a
-;; colon, REM and the apostrophe. Strings, the rest of a DATA statement up to a colon, and the rest of the line
-;; after REM or an apostrophe are copied as typed. Numbers stay as text: digits, the colon and the semicolon are
-;; copied as they are. Outside those, a character with bit 7 set is dropped. This is Level II's CRUNCH, with the
-;; dropped characters and the apostrophe's REM the Model 100's.
+;; letter, so GO TO is GOTO. A question mark is PRINT. A colon goes before ELSE, and an apostrophe is stored as
+;; :REM'. Strings, the rest of a DATA statement up to a colon, and the rest of the line after REM or an
+;; apostrophe are copied as typed. Numbers stay as text: digits, the colon and the semicolon are copied as they
+;; are. A character with bit 7 set is dropped everywhere but in a string, DATA included. This is Level II's
+;; CRUNCH, with the dropped characters and the way back from the apostrophe's REM the Model 100's.
 ;;
 ;; In:    HL = the line, ending in a zero byte
 ;; Out:   KBUF = the crunched line and three zero bytes, HL = KBUF-1, BC = the line's length in the program:
@@ -639,14 +641,14 @@ NOTLW1:
 FOUND:
     MOV C,B                             ; C = the token
     POP PSW                             ; drop the saved text
-    XCHG                                ; HL = the text after the word
+    XCHG                                ; HL = RESLST's pointer, DE = the word's last letter
     RET
 
 ;; Stores the word's token, or the character when no word matched, with a colon before ELSE and ':REM' before
 ;; an apostrophe.
 ;;
-;; In:    C = the token or the character, DE = the text after it; the count and the output pointer are on the
-;;   stack
+;; In:    C = the token or the character, DE = the text at the word's last letter or at the character; the count and
+;;   the output pointer are on the stack
 NOTRES:
     XCHG
     MOV A,C                             ; A = the token or the character
@@ -729,7 +731,7 @@ CRDONE:
 ;; loop's 25-byte entry.
 ;;
 ;; Remarks: The entry, from the top of the stack: the FOR token, the loop variable's address (TEMP, where LET
-;; left it), the step's sign, the variable's type, 16 bytes of step and limit, the FOR's line and the text
+;; left it), the step's sign, the variable's type less 3, 16 bytes of step and limit, the FOR's line and the text
 ;; pointer at the statement's end (ENDFOR). An integer loop's step and limit are the last 4 of the 16; a
 ;; single-precision loop's, 8; a double's take all 16. The sign is 1 or $FF, or 2 for a step of zero.
 ;;
@@ -860,15 +862,15 @@ SNGFOR:
     CALL L_343D                         ; BCDE = the step
     RST 6                               ; SIGN: A = the sign of the step
 
-;; Finishes the FOR entry: the step (and an integer loop's padding), the type and sign word, the variable and the
-;; token, then goes on to the next statement.
+;; Finishes the FOR entry: the step and padding (all padding for an integer loop), the type and sign word, the
+;; variable and the token, then goes on to the next statement.
 ;;
 ;; Entry: PUTFID = stacks only the FOR token's byte, the rest of the entry stacked
 STPSGN:
     POP H                               ; HL = the text
 
 STPSGN_1:
-    PUSH D                              ; the step, then padding to 16 bytes
+    PUSH D                              ; a single's step, then padding to 16 bytes
     PUSH B
     PUSH B
     PUSH B
@@ -883,7 +885,7 @@ STPSGN_2:
 STPSGN_3:
     MOV C,A                             ; C = the sign of the step
     RST 5                               ; GETYPE
-    MOV B,A                             ; B = the type
+    MOV B,A                             ; B = the type less 3
     PUSH B
     PUSH H
     LHLD TEMP                           ; the loop variable's address

@@ -376,7 +376,8 @@ TK_MID = $FE                            ;; MID$
 TK_APOSTROPHE = $FF                     ;; ', a remark, stored as :REM' after a colon
 
 ; Error codes, which ERROR takes in E. ERRTAB gives each its two letters, which BASIC prints as ?XX Error; codes 1-22
-; are Microsoft's, as MBASIC's are, and 50-58 the Model 100's file errors, named by their letters.
+; are Microsoft's, as MBASIC's are but for 18, an I/O error where MBASIC's is an undefined function, and 50-58 the
+; Model 100's file errors, named by their letters.
 ERR_NF = 1                              ;; NEXT without FOR
 ERR_SN = 2                              ;; Syntax error
 ERR_RG = 3                              ;; RETURN without GOSUB

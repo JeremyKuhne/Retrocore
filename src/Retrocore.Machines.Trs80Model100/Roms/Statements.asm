@@ -1,9 +1,10 @@
-;; MODEL 100 ROM: DEF, THE LINE-NUMBER SCANNER, RUN, GOSUB, GOTO, RETURN, DATA, LET, ON, RESUME, ERROR, IF, PRINT, LINE INPUT, INPUT AND READ
+;; MODEL 100 ROM: DEF, THE LINE-NUMBER SCANNER, RUN, GOSUB, GOTO, RETURN, DATA, LET, ON, RESUME, ERROR, IF, PRINT,
+;; LINE INPUT, INPUT AND READ
 ;;
-;; Microsoft's control and input-output statements, in MBASIC's order and mostly its code (Mbasic/Statements.asm
-;; and PrintInput.asm), with the Model 100's own: DEF sets types only (DEFINT, DEFSNG, DEFDBL and DEFSTR are DEF
-;; and the rest of the word), ON also sets ON COM, ON KEY and ON TIME$ traps, a trap's GOSUB is made by TRPGOS,
-;; and PRINT has PRINT @. In order:
+;; Microsoft's control and input-output statements, in MBASIC's order and mostly its code (Mbasic/Statements.asm and
+;; PrintInput.asm), with the Model 100's own: DEF sets types only (DEFINT, DEFSNG, DEFDBL and DEFSTR are DEF and the
+;; rest of the word), ON also sets ON COM, ON MDM, ON KEY and ON TIME$ traps, a trap's GOSUB is made by TRPGOS, and
+;; PRINT has PRINT @. In order:
 ;;
 ;; - ST_DEF and DEFCON set DEFTBL's types; INTIDX and FCERR; LINSPC and LINGET read line numbers.
 ;; - RUN, GOSUB, GOTO and RETURN. A GOSUB's stack entry is 7 bytes: the GOSUB token, a word that is zero for a
@@ -247,8 +248,8 @@ ULERR:
     MVI E,ERR_UL
     JMP ERROR
 
-;; Makes the GOSUB of an ON COM, ON KEY or ON TIME$ trap: stacks its entry with the trap's in place of GOSUB's zero
-;; word, and runs the trap's line.
+;; Makes the GOSUB of an ON COM, ON MDM, ON KEY or ON TIME$ trap: stacks its entry with the trap's in place of
+;; GOSUB's zero word, and runs the trap's line.
 ;;
 ;; Remarks: RETURN turns the trap back on from the word (L_3FC7).
 ;;
@@ -309,7 +310,7 @@ ST_RETURN_2:
 
 ST_RETURN_3:
     LXI H,NEWSTT
-    XTHL                                ; HL = the text after the GOSUB's line number
+    XTHL                                ; HL = the text at the GOSUB's line number
     .byte $3E                           ; MVI A,$E1: skips the next byte
 
 ;; Pops the text pointer and skips the rest of the statement (<ST_DATA>).
@@ -406,7 +407,7 @@ LETCN5:
     LXI D,FAC                           ; where singles and doubles are
     CPI $02
     JNZ LETCN6
-    LXI D,$FC1A                         ; where integers are
+    LXI D,D_FC1A                        ; where integers are
 
 LETCN6:
     PUSH H                              ; keep the variable's address
@@ -459,7 +460,7 @@ COPNUM:
     POP H                               ; HL = the text
     RET
 
-;; ON: ON ERROR GOTO sets or clears the error trap; ON COM, ON KEY and ON TIME$ GOSUB set their traps' lines;
+;; ON: ON ERROR GOTO sets or clears the error trap; ON COM, ON MDM, ON KEY and ON TIME$ GOSUB set their traps' lines;
 ;; ON n GOTO and ON n GOSUB go to the nth line.
 ;;
 ;; In:    A = the character after ON, HL = the text at it
@@ -494,10 +495,10 @@ RESTRP:
     MOV E,A
     JMP ERRESM
 
-;; Sets the lines of ON COM GOSUB, ON KEY GOSUB and ON TIME$ GOSUB: a list of lines, one for each trap, a line 0
-;; or a missing one leaving none.
+;; Sets the lines of ON COM GOSUB, ON MDM GOSUB, ON KEY GOSUB and ON TIME$ GOSUB: a list of lines, one for each
+;; trap, a line 0 or a missing one leaving none.
 ;;
-;; Remarks: L_1AFC reads COM, KEY or TIME$, with B = the first trap's number and C = how many there are, or carry
+;; Remarks: L_1AFC reads COM, MDM, KEY or TIME$, with B = the first trap's number and C = how many there are, or carry
 ;; for none of them; L_1B22 stores trap A's line DE.
 ONTRAP:
     CALL L_1AFC
@@ -984,7 +985,7 @@ ST_INPUT:
     LXI B,NOTQTI                        ; read the reply after the prompt
     PUSH B
 
-;; Prints the quoted prompt at HL and the semicolon after it, or returns at once if there is none.
+;; Prints the quoted prompt at HL, which must be followed by a semicolon, or returns at once if there is none.
 ;;
 ;; In:    HL = the text, A = the character there
 ;; Out:   HL = the text after the prompt

@@ -7,8 +7,9 @@
 ;;   operators after it through OPTAB's precedences, and APPLOP brings both operands to the wider type and
 ;;   dispatches through INTDSP, SNGDSP or DBLDSP. Relations, AND to IMP, MOD and \ have routines of their own.
 ;; - EVAL reads a number, a variable, a string, a parenthesized expression, a unary minus or NOT, and the
-;;   functions: ERR, ERL, TIME$, DATE$, DAY$, MAXFILES and MAXRAM, HIMEM, VARPTR, the functions written as
-;;   statements (INSTR, INKEY$, STRING$, INPUT$, CSRLIN, DSKI$), and the rest through FUNDSP.
+;;   functions: ERR, ERL, TIME$, DATE$, DAY$, MAXFILES and MAXRAM, HIMEM, VARPTR, the functions whose tokens
+;;   come before FUNDSP's (INPUT$, a statement's token, and INSTR, INKEY$, STRING$, CSRLIN and DSKI$, after the
+;;   statements'), and the rest through FUNDSP.
 ;; - LPOS, POS, INP and OUT, and the argument helpers GETINT and GETBYT.
 ;;
 ;; The FAC's value takes VALTYP's bytes: a single 4 bytes from $FC18, a double 8, an integer 2 at $FC1A, and a
@@ -27,11 +28,11 @@ FRMPRN:
 
 ;; Evaluates the expression at HL into the FAC.
 ;;
-;; In:    HL = the text, at the character before the expression
+;; In:    HL = the text, at the expression's first character
 ;; Out:   HL = the text after the expression, FAC = the value, VALTYP = its type
 ;; Errors: Missing operand without an operand, Syntax error, Type mismatch, Overflow, and the errors of the
 ;;   functions called
-;; Entry: FRMCHK = HL at the expression's first character, already fetched, LPOPER = evaluates only the operators
+;; Entry: FRMCHK = HL at the character before the expression, LPOPER = evaluates only the operators
 ;;   that bind tighter than the precedence in D
 FRMEVL:
     DCX H                               ; fetch the first character again
@@ -98,14 +99,15 @@ NTPLUS:
 
 ;; Pushes the FAC as an operator's left operand, then evaluates the right one and applies them at APPLOP.
 ;;
-;; Remarks: The value is pushed from its last word down: an integer's word, a single's two, a double's four;
-;; then the type and operator as one word.
+;; Remarks: The value is pushed a word at a time: the word at D_FC1A, all an integer has; then the FAC's first
+;; word, which completes a single; then the words at D_FC1E and D_FC1C, which complete a double; then the type
+;; and operator as one word.
 ;;
 ;; In:    D = the operator's precedence, E = the operator
 ;; Errors: Type mismatch for a string
 ;; Entry: VPUSHD = pushes the type and operator, with A the type less 3
 NUMREL:
-    LXI H,$FC1A
+    LXI H,D_FC1A
     LDA VALTYP
     SUI $03                             ; zero for a string,
     JZ TMERR
@@ -196,7 +198,7 @@ FINREL:
 ;;
 ;; Remarks: Both are brought to the wider of their types first. Integer routines get the left operand in DE and
 ;; the right in HL; single ones the left in BC and DE and the right in the FAC; double ones the left in the FAC
-;; and the right at $FC69 (L_3484 copies it there). The stack holds the left operand's type (B) and the operator
+;; and the right at D_FC69 (L_3484 copies it there). The stack holds the left operand's type (B) and the operator
 ;; (C) as a word, then the left operand.
 ;;
 ;; Errors: Type mismatch for a string on the right
@@ -432,7 +434,8 @@ VARRET:
     POP H
     RET
 
-;; Evaluates the functions CRUNCH writes as statement tokens, then the rest through FUNDSP.
+;; Evaluates the functions whose tokens come before FUNDSP's (INPUT$ is a statement's; INSTR, INKEY$, STRING$,
+;; CSRLIN and DSKI$ follow the statements), then the rest through FUNDSP.
 NTVARP:
     CPI TK_INSTR
     JZ FN_INSTR
@@ -610,7 +613,7 @@ DOCMP:
     CALL L_340A                         ; as an integer
     JMP RETAPG
 
-;; Evaluates NOT: its operand, at the precedence above the relations, complemented as an integer.
+;; Evaluates NOT: its operand, at precedence 90, below the relations and above AND, complemented as an integer.
 ;;
 ;; In:    HL = the text at the NOT
 NOTER:
@@ -834,7 +837,7 @@ ST_OUT:
 ;; Out:   DE = the integer, HL = the text after it, A = D, zero = set if it is 0-255, negative = set if it is
 ;;   negative
 ;; Errors: Overflow past the integer range
-;; Entry: GETIN2 = HL before the expression, INTFR2 = the value is in the FAC
+;; Entry: GETIN2 = HL at the expression's first character, INTFR2 = the value is in the FAC
 GETINT:
     RST 2                               ; CHRGTR
 
@@ -868,7 +871,7 @@ SETIO:
 ;; In:    HL = the text, at the character before the expression's
 ;; Out:   A, E = the byte, HL = the text after it, zero = set at the end of the statement
 ;; Errors: Illegal function call past 255
-;; Entry: GETBYT = HL before the expression, CONINT = the value is in the FAC
+;; Entry: GETBYT = HL at the expression's first character, CONINT = the value is in the FAC
 GTBYTC:
     RST 2                               ; CHRGTR
 

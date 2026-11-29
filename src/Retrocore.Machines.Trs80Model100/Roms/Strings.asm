@@ -14,7 +14,9 @@
 
 ;; Compares the string on the stack with the string in the FAC, for the relational operators.
 ;;
-;; It frees both strings first. The left string's descriptor is on the stack, under the return address.
+;; It frees both strings first. The left string's descriptor is on the stack's top, with the return to DOCMP
+;; under it.
+;;
 ;; In:    D_FC1A = the right string's descriptor
 ;; Out:   A = 0 if equal, 1 if the left string is less, $FF if greater
 STRCMP:
@@ -133,7 +135,7 @@ STRAD2:
 ;; Makes the text at HL, up to a zero or a quotation mark, a temporary string.
 ;;
 ;; The text is described in DSCTMP and PUTNEW copies it to a temporary. A closing quotation mark is skipped;
-;; an unquoted string that ends at a comma, as INPUT and READ scan them, drops its trailing spaces.
+;; an unquoted string, as INPUT and READ scan them, keeps its trailing spaces.
 ;;
 ;; In:    HL = the text
 ;; Out:   HL = the text after the string, A = the character there (flags not set from it), D_FC1A = the
@@ -291,11 +293,11 @@ GARBAG:
 
 ;; Compacts string space: moves every string in use up to MEMSIZ, leaving the free space below FRETOP.
 ;;
-;; Remarks: each pass looks through the string temporaries, the simple variables, the parameter blocks chained
-;; from $FBD9 (none on the Model 100, which has no DEF FN, as the chain is empty) and the string arrays for the string highest below FRETOP, keeping the best so
-;; far and its descriptor on the stack (DVARS). GRBPAS moves that string up to FRETOP, points its descriptor at
-;; it, and starts another pass with FRETOP below it. Strings below STREND, in the program's text, are left
-;; alone. The pass that finds none ends the collection.
+;; Remarks: each pass looks through the string temporaries, the simple variables, the parameter blocks chained from
+;; D_FBD9 (on the Model 100, which has no DEF FN, one block of length 0, at D_FBD4) and the string arrays for the
+;; string highest below FRETOP, keeping the best so far and its descriptor on the stack (DVARS). GRBPAS moves that
+;; string up to FRETOP, points its descriptor at it, and starts another pass with FRETOP below it. Strings below
+;; STREND, in the program's text, are left alone. The pass that finds none ends the collection.
 ;;
 ;; Out:   FRETOP = the bottom of the strings in use
 ;; Uses:  A, BC, DE, HL, TEMP8, ARYTA2, TEMP9
@@ -479,7 +481,7 @@ GRBPAS:
 ;;
 ;; The result is built in DSCTMP and made a temporary by PUTNEW, which returns into the evaluator at TSTOP.
 ;;
-;; In:    D_FC1A = the first string's descriptor, HL = the text after the +, BC = the operator's precedence
+;; In:    D_FC1A = the first string's descriptor, HL = the text at the +, B = the pending precedence
 ;; Out:   D_FC1A = the joined string's descriptor
 ;; Errors: String too long (15), Type mismatch, String formula too complex (16), Out of string space (14)
 CAT:
@@ -679,7 +681,7 @@ SETSTR:
     MOV M,E
 
 FINBCK:
-    POP B                               ; drop the function's return to the numeric check
+    POP B                               ; drop the function's return to LABBCK
     JMP PUTNEW
 
 ;; Runs STRING$(count, character), the character given by its code or as a string's first character.
@@ -745,7 +747,7 @@ SPLP:
 
 ;; Runs LEFT$(string, count), giving the string's first characters.
 ;;
-;; In:    DE = the text, at the ")", SP = at the return address, the count (in E), the string's descriptor
+;; In:    DE = the text, at the ")"; on the stack, the count (in E), then the string's descriptor
 ;; Out:   D_FC1A = the result's temporary descriptor, VALTYP = 3 (a string)
 ;; Entry: LEFT3 = RIGHT$, with the offset of the first character in A
 ;;   LEFTUS = for PRINT USING: B characters from offset C of the string whose descriptor is at HL, HL kept
@@ -794,7 +796,7 @@ ALLSTR:
 
 ;; Runs RIGHT$(string, count), giving the string's last characters.
 ;;
-;; In:    DE = the text, at the ")", SP = at the return address, the count (in E), the string's descriptor
+;; In:    DE = the text, at the ")"; on the stack, the count (in E), then the string's descriptor
 ;; Out:   D_FC1A = the result's temporary descriptor, VALTYP = 3 (a string)
 FN_RIGHT:
     CALL PREAM
@@ -809,7 +811,7 @@ FN_RIGHT:
 ;; Without a count, or with one past the end, it gives the rest of the string; with a start past the end,
 ;; an empty string. It returns into LEFT2 with the count and offset in B and C.
 ;;
-;; In:    DE = the text, after the start, SP = at the return address, the start (in E), the string's descriptor
+;; In:    DE = the text, after the start; on the stack, the start (in E), then the string's descriptor
 ;; Out:   D_FC1A = the result's temporary descriptor, VALTYP = 3 (a string)
 ;; Errors: Illegal function call (5), for a start of 0
 FN_MID:
@@ -1017,8 +1019,8 @@ OHWELL:
 ;; Runs the MID$ statement, MID$(variable, start[, count]) = string, replacing characters in place.
 ;;
 ;; A variable whose string is not in string space, a literal in the program, is copied there first, but not one
-;; below TXTTAB. The length never changes: the characters replaced are the
-;; fewest of the count, the replacement's length and the characters from the start to the end.
+;; below TXTTAB. The length never changes: the characters replaced are the fewest of the count, the replacement's
+;; length and the characters from the start to the end.
 ;;
 ;; In:    HL = the text, after the MID$ token
 ;; Out:   HL = the text after the statement

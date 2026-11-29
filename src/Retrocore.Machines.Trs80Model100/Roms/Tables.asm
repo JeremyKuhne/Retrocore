@@ -1,4 +1,5 @@
-;; MODEL 100 ROM: THE RESTARTS AND THE INTERPRETER'S TABLES: FUNCTIONS, RESERVED WORDS, STATEMENTS, OPERATORS, ERRORS, THE RAM IMAGE AND THE MESSAGES
+;; MODEL 100 ROM: THE RESTARTS AND THE INTERPRETER'S TABLES: FUNCTIONS, RESERVED WORDS, STATEMENTS, OPERATORS,
+;; ERRORS, THE RAM IMAGE AND THE MESSAGES
 ;;
 ;; The 8085's restarts and interrupt entries, then BASIC's tables:
 ;;
@@ -148,7 +149,7 @@ FUNDSP:
     .word FN_MID                        ; $FE MID$
 
 ;; The reserved words, in token order from END ($80): each word's first letter has bit 7 set, and a $80 alone
-;; ends the list. The operators' tokens are their characters with bit 7 set.
+;; ends the list. The operators' entries are their characters with bit 7 set; their tokens are $D0-$DE.
 RESLST:
     KEYWORD "END"                       ; $80
     KEYWORD "FOR"                       ; $81
@@ -379,7 +380,8 @@ DBLDSP:
     .word L_3D8E                        ; double ^
     .word L_34FA                        ; double compare
 
-;; The single-precision operators: + - * / ^ and the comparison, each giving a double.
+;; The single-precision operators: + - * / ^ and the comparison. The arithmetic goes on in the double routines;
+;; the comparison gives its result in A, for DOCMP.
 SNGDSP:
     .word L_37F4                        ; single +
     .word L_37FD                        ; single -

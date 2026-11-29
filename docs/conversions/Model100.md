@@ -99,15 +99,16 @@ The IDs are M100.
 - M100-11. CRUNCH is Level II's code, not MBASIC's, so its labels are Level II's (`KLOOP` to `CRDONE`), with
   `KRNSTR` for Level II's `STR1`, which stays the string package's (MBASIC's MN4).
 - M100-12. A label inside a routine that no source names is the routine's name and a number (`ERROR_1`,
-  `STPSGN_2`), MBASIC's MN3. A label nothing references is dropped, and the code under it, if nothing reaches it,
-  commented as such (MBASIC's MN8): a `JMP ERROR` after `ENDCNJ` and a `JMP SNERR` after `ISMID`.
+  `STPSGN_2`), MBASIC's MN3. A label nothing references and no source names is dropped, and the code under it, if nothing
+  reaches it, commented as such (MBASIC's MN8, which keeps such a label when Microsoft named it): a `JMP ERROR` after `ENDCNJ` and a `JMP SNERR` after `ISMID`.
 - M100-13. `D_FB97` stays unnamed: nothing in the ROM sets it, EDENT clears it, and RETURN and RESUME test it, so
   its branches never run. `D_FAD8`, a pointer that moves with DOSTRT and COSTRT when a line is typed, and `D_FCA7`,
   which ERROR clears, wait for the modules that use them most.
-- M100-14. The debugger looks up `NEWSTT`, `GONE`, `READY`, `MAIN`, `ERROR`, `ERRTAB`, `MENU`, `L_5906`, `ST_RUN`,
-  `ST_CONT`, `CONSTP`, `STPEND`, `ENDCON` and `LCD`
-  ([Trs80Model100DebugTarget](../../src/Retrocore.Debug/Trs80Model100DebugTarget.Basic.cs)); a naming that
-  renames one changes the debugger too.
+- M100-14. The debugger looks up `NEWSTT`, `GONE`, `READY`, `MAIN`, `ERRTAB`, `MENU`, `L_5906`, `ST_RUN`, `ST_CONT`,
+  `CONSTP`, `STPEND` and `ENDCON`
+  ([Trs80Model100DebugTarget](../../src/Retrocore.Debug/Trs80Model100DebugTarget.Basic.cs)), and `ERROR`
+  ([BasicRom](../../src/Retrocore.Debug/BasicRom.cs)); the ROM source's tests pin `LCD` too. A naming that renames
+  one changes the debugger or the tests too.
 
 ## Names that are not Microsoft's or Tandy's
 
@@ -126,11 +127,9 @@ The IDs are M100.
 
 ## Open questions
 
-- The rest of the modules: Variables, Misc, LineInput and List next, then Commands, the devices, the math package
-  and the ROM's programs.
-
-- Most of the ROM is not named yet: the Model 100's own code, from the device drivers to TEXT and TELCOM, and the
-  math package. That is the next stage, module by module, with every routine documented.
+- Most of the ROM is not named yet: Variables, Misc, LineInput and List next, then Commands, the device drivers,
+  the math package and the ROM's programs, from TEXT to TELCOM. That is the next stage, module by module, with
+  every routine documented.
 - Microsoft's names taken from blocks of four or five instructions are the likeliest to be wrong. They are in the
   interpreter and the string package, where the code follows MBASIC's closely; the modules' naming checks each.
 - The Technical Reference names only entry points. Covington's System ROM Map, which names much more of the ROM, was

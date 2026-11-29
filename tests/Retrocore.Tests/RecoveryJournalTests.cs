@@ -503,6 +503,75 @@ public sealed class RecoveryJournalTests
     }
 
     /// <summary>
+    ///  A launch whose image is gone, of a disk the journal kept, starts with the kept disk in its drive and says the
+    ///  image is gone; with nothing kept of it, the launch fails as before.
+    /// </summary>
+    [TestMethod]
+    public void ALaunchWhoseImageIsGoneStartsWithTheKeptDisk()
+    {
+        string id = Id();
+        FloppyDisk blank = new();
+        foreach (int number in Enumerable.Range(1, 10))
+        {
+            blank.Add(0, 0, new FloppySector(0, 0, (byte)number, new byte[256], doubleDensity: false));
+        }
+
+        string image = Path.Join(s_root, $"gone-{Guid.NewGuid():N}.dmk");
+        File.WriteAllBytes(image, DmkFormat.Write(blank));
+        JsonObject configuration = new()
+        {
+            ["machine"] = "trs80-model1",
+            ["disks"] = new JsonArray(image),
+            ["recoveryId"] = id,
+            ["stopOnEntry"] = true,
+        };
+
+        Trs80DebugTarget running = Trs80DebugTarget.Launch((JsonObject)configuration.DeepClone());
+        FloppyDisk disk = running.Machine.Drives[0].Disk ?? throw new InvalidOperationException("The drive is empty.");
+        disk.Write(disk.Track(0, 0)[4], [.. Enumerable.Repeat((byte)0x42, 256)], 0xFB);
+        Stop(Open(id), running.Machine.Drives[0]);
+        configuration["romDirectory"] = s_root;
+        OffMachine.WithoutGoneImages(configuration, [], out RecoveryJournal? untouched).Should().BeSameAs(configuration);
+        untouched.Should().BeNull("a launch whose files and folders are all there does not open the journal");
+        configuration.Remove("romDirectory");
+        File.Delete(image);
+
+        // The launch holds the journal it looked at until it claims it, so no other session takes it meanwhile.
+        JsonObject without = OffMachine.WithoutGoneImages(configuration, [], out RecoveryJournal? looked);
+        JsonArray left = without.Array("disks") ?? throw new InvalidOperationException("The launch lost its disks.");
+        left[0].Should().BeNull("the gone image leaves its drive empty");
+        RecoveryJournal held = looked ?? throw new InvalidOperationException("The journal was not looked at.");
+        RecoveryJournal.Open(id, [], claim: false).Should().BeNull("the launch holds it");
+        held.Release();
+
+        using (DapTestClient client = new())
+        {
+            client.Request("initialize", Speaking());
+            client.Request("launch", (JsonObject)configuration.DeepClone());
+            string said = "";
+            while (!said.Contains($"{image} is gone", StringComparison.Ordinal))
+            {
+                said = client.Event("output").String("output") ?? "";
+            }
+
+            JsonObject media = Device(client.Request("retro/devices", []), "disk0").Object("media") ?? throw new InvalidOperationException("The drive is empty.");
+            media.Bool("changed").Should().BeTrue("the kept disk is back in its drive");
+            (media.Object("source")?.Bool("stale")).Should().BeTrue("its image is gone");
+            client.Request("disconnect", []);
+        }
+
+        // A journal that keeps nothing of it leaves the gone image to fail the launch, which lets the journal go.
+        string empty = Id();
+        configuration["recoveryId"] = empty;
+        using DapTestClient failing = new();
+        failing.Request("initialize", Speaking());
+        failing.Fails("launch", (JsonObject)configuration.DeepClone()).Should().Contain(Path.GetFileName(image));
+        RecoveryJournal? free = RecoveryJournal.Open(empty, [], claim: false);
+        free.Should().NotBeNull("the failed launch let go of the journal it looked at");
+        free?.Release();
+    }
+
+    /// <summary>
     ///  A gone image is left out only where that empties a drive: null in a list; an Apple II's floppy
     ///  <c>diskImage</c>, by either of the machine's names, keeping its Disk II and a <c>.d13</c>'s 13-sector card; not
     ///  its block <c>diskImage</c>, which makes slot 7, nor an Atari's <c>executable</c>, nor an image still there.

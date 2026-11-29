@@ -143,6 +143,62 @@ internal static class OffMachine
     }
 
     /// <summary>
+    ///  Gets a launch configuration without the images it names that are gone, of disks the recovery journal its
+    ///  <c>recoveryId</c> names keeps, as a launch builds its machine. A configuration that names a file that is gone
+    ///  opens the journal, only to look at it, and gives it back still held, for the session to claim once the machine
+    ///  is built (<see cref="RecoveryJournal.Claim"/>), so no other session takes it meanwhile.
+    /// </summary>
+    /// <param name="configuration">The launch configuration.</param>
+    /// <param name="problems">Where to say which images are gone, and what was wrong with the journal.</param>
+    /// <param name="journal">The journal, held, not claimed, for the caller to claim or release; or null.</param>
+    /// <returns>
+    ///  The configuration, or a copy without them; the configuration as it is when it names no journal or no file that
+    ///  is gone, or the journal is another session's or cannot be opened, so a gone image still fails the launch.
+    /// </returns>
+    /// <exception cref="ArgumentException">The recovery id is not one.</exception>
+    internal static JsonObject WithoutGoneImages(JsonObject configuration, List<string> problems, out RecoveryJournal? journal)
+    {
+        journal = null;
+        if (configuration.String("recoveryId") is not { } id || !NamesGoneFile(configuration)) { return configuration; }
+        try
+        {
+            journal = RecoveryJournal.Open(id, problems, claim: false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            problems.Add($"The recovery journal cannot be opened, so a gone image is not left out for a disk it kept: {exception.Message}");
+            return configuration;
+        }
+
+        if (journal is null) { return configuration; }
+        try
+        {
+            return WithoutGoneImages(configuration, journal, problems);
+        }
+        catch
+        {
+            journal.Release();
+            journal = null;
+            throw;
+        }
+    }
+
+    // Whether a launch names a file, by its full path, alone or in a list, that is not there.
+    private static bool NamesGoneFile(JsonObject configuration)
+    {
+        foreach ((_, JsonNode? node) in configuration)
+        {
+            if (node is JsonArray list ? list.Any(Gone) : Gone(node)) { return true; }
+        }
+
+        return false;
+
+        // A folder that is there, such as a romDirectory, is not a file that is gone; a path that is not there at all
+        // may be either, and only costs a look at the journal.
+        static bool Gone(JsonNode? value) => value is JsonValue text && text.TryGetValue(out string? path) && Path.IsPathFullyQualified(path) && !File.Exists(path) && !Directory.Exists(path);
+    }
+
+    /// <summary>
     ///  Gets a launch configuration without the images it names that are gone, where the recovery journal keeps a disk
     ///  read from that image, so the machine is built with the drive empty for the kept disk to go back in.
     /// </summary>

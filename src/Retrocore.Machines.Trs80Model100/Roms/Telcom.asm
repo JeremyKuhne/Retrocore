@@ -666,7 +666,7 @@ L_559D:
     LDA D_FAC2
     ANA A
     RNZ
-    CALL L_2146
+    CALL LNKFIL
     LXI H,D_5751
     CALL L_5791
     CALL L_463E
@@ -674,10 +674,10 @@ L_559D:
     ANA A
     RZ
     STA D_FAC6
-    CALL L_21FA
+    CALL NAMLEN
     CALL L_4C0B
     RNZ
-    CALL L_208F
+    CALL FNDDO
     LXI H,D_577C
     JZ L_5791
     XCHG
@@ -785,7 +785,7 @@ L_5673:
     JMP L_5673
 
 L_567E:
-    CALL L_2146
+    CALL LNKFIL
     LDA D_FAC2
     XRI $FF
     STA D_FAC2
@@ -804,7 +804,7 @@ L_567E:
 
 L_56A3:
     PUSH H
-    CALL L_2206
+    CALL GETFNM
     JC L_56B7
     SHLD D_FAC4
     CALL L_6B2D
@@ -814,7 +814,7 @@ L_56A3:
 
 L_56B7:
     XCHG
-    CALL L_1FBF
+    CALL KILASC_1
     POP H
     JMP L_56A3
 

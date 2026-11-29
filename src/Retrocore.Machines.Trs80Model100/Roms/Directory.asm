@@ -148,7 +148,7 @@ L_6C37:
 
 L_6C42:
     STA D_F809
-    JMP L_218D
+    JMP LNKFIL_4
 .endif
 
     .byte $20
@@ -157,7 +157,7 @@ BASIC:
     CALL L_6C7F
     CALL L_7EA6
     LXI H,$F999
-    SHLD D_FA8C
+    SHLD PRGDIR
     LHLD D_F99A
     SHLD TXTTAB
 

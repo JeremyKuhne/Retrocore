@@ -480,7 +480,8 @@ and from a `CSAVE` MAME 0.264 recorded to WAV. No new downloads.
   double-precision step, CLEAR's HIMEM.
 - **The third round**: Commands.asm's statements, from TIME$ to LCOPY, and the 4 ms interrupt, with SDK names
   (M100-18).
-- **Next.** The rest of Commands, the RAM files' part; then the devices, the math package and the ROM's programs.
+- **The fourth round**: Commands.asm's RAM files' part, with Tandy's KILASC and SDK names (M100-19).
+- **Next.** The devices, the math package and the ROM's programs.
 
 ## Still open
 

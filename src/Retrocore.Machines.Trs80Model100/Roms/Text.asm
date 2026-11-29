@@ -18,7 +18,7 @@ L_5DFB:
     RST 2
     ANA A
     JZ MENU
-    CALL L_2206
+    CALL GETFNM
     JMP L_5F65
 
 D_5E15:
@@ -47,7 +47,7 @@ L_5E5A:
     XRA A
     STA D_FC95
     LXI H,$2020
-    SHLD D_FC99
+    SHLD FILNAM+6
     LXI H,L_5EDA
     SHLD ERRVEC
     LXI D,$F802
@@ -62,14 +62,14 @@ L_5E5A:
 
 L_5E82:
     CALL L_4F45
-    CALL L_212D
+    CALL DELLST
     LDA D_F63D
     STA D_FACC
     LXI H,$0000
     SHLD D_F6E7
 
 L_5E94:
-    CALL L_2146
+    CALL LNKFIL
     CALL TRPINI
     LHLD D_F9B0
     MOV A,M
@@ -97,7 +97,7 @@ L_5EBD:
     MOV L,A
     MOV H,A
     SHLD ERRVEC
-    CALL L_1FF8
+    CALL KILEDT
     CALL STKINI
     LDA D_FACC
     STA D_F63D
@@ -105,7 +105,7 @@ L_5EBD:
 
 L_5ED5:
     PUSH D
-    CALL L_1FF8
+    CALL KILEDT
     POP D
 
 L_5EDA:
@@ -1123,7 +1123,7 @@ L_64F9:
 L_6501:
     CALL L_628F
     CALL L_6383
-    CALL L_2146
+    CALL LNKFIL
     CALL L_6AF9
     SHLD D_F88C
     MOV A,H
@@ -1470,7 +1470,7 @@ L_673E:
     RST 2
     ANA A
     RZ
-    CALL L_21FA
+    CALL NAMLEN
     CALL L_4C0B
     JNZ L_6760
     MVI D,$FD

@@ -136,10 +136,10 @@ ST_MERGE:
     CPI $4D
     JZ L_2491
     CALL L_4C0F
-    JZ L_1E7B
+    JZ LODRAM
     MOV A,D
     CPI $F8
-    JZ L_1E7B
+    JZ LODRAM
     CPI $FD
     JZ L_2387
     RST 7
@@ -185,7 +185,7 @@ L_4DA6:
     ORA A
     JM L_4E1D
     POP PSW
-    CNZ L_20FF
+    CNZ NEWPGM
     CALL L_4E22
     XRA A
     CALL L_4CBF
@@ -196,10 +196,10 @@ ST_SAVE:
     JZ L_22CC
     CALL CLEARC
     CALL L_4C0F
-    JZ L_1ED9
+    JZ SAVRAM
     MOV A,D
     CPI $F8
-    JZ L_1ED9
+    JZ SAVRAM
     CPI $FD
     JZ L_2288
     RST 7

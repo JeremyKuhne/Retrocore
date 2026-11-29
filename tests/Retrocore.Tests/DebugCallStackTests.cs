@@ -4,6 +4,7 @@
 
 using Retrocore.Debug;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Commodore;
 
 namespace Retrocore.Tests;
 
@@ -121,6 +122,77 @@ public class DebugCallStackTests
         machine.Processor.Signals = ProcessorSignals.None;
         Advance(machine, stack);
         stack.Frames(M6502Frames.Of(machine.Processor.Registers)).Should().HaveCount(2);
+    }
+
+    /// <summary>
+    ///  Fast PET tape boot slices keep the state single stepping would expose, even across a split interrupt or jam.
+    /// </summary>
+    [TestMethod]
+    public void PetTapeBootSlicesRetainDebuggerStateAndStopOnTheJamCycle()
+    {
+        byte[] image = new byte[0x10000 - PetRoms.Base];
+        image[0xFFFD - PetRoms.Base] = 0x08; // Reset at $0800.
+        image[0xFFFB - PetRoms.Base] = 0x0A; // NMI at $0A00.
+        PetRoms roms = new(image, new byte[0x800]);
+        PetDebugTarget reference = CreatePet();
+        PetDebugTarget batched = CreatePet();
+
+        Compare(10, frames: 1); // Reset and the first three cycles of JSR.
+        Compare(3, frames: 2);
+        batched.BasicStatementStart(batched.ProgramCounter).Should().NotBeNull();
+
+        reference.Machine.Processor.Signals = ProcessorSignals.NonMaskableInterrupt;
+        batched.Machine.Processor.Signals = ProcessorSignals.NonMaskableInterrupt;
+        Compare(4, frames: 2); // The NMI is still stacking its return state.
+        Compare(3, frames: 3);
+        Compare(8, frames: 2); // NOP, then RTI back to GONE: no new BASIC statement began.
+        batched.BasicStatementStart(batched.ProgramCounter).Should().BeNull();
+        Compare(8, frames: 1); // NOP, then RTS to the JAM.
+
+        Action step = () =>
+        {
+            for (int i = 0; i < 32; i++) { reference.StepCycle(); }
+        };
+
+        Action run = () => batched.RunTapeBootCycles(32);
+        step.Should().Throw<InvalidOperationException>().WithMessage("CPU stopped: Jammed.");
+        run.Should().Throw<InvalidOperationException>().WithMessage("CPU stopped: Jammed.");
+        CompareState(frames: 1);
+
+        PetDebugTarget CreatePet()
+        {
+            PetDebugTarget target = new(new PetMachine(roms));
+            target.Load(0x0800, [0x20, 0x00, 0x09, 0x02]); // JSR $0900; JAM.
+            target.Load(0x0900, [0xEA, 0x60]); // NOP; RTS.
+            target.Load(0x0A00, [0xEA, 0x40]); // NOP; RTI.
+            target.SetBasicSymbols(new Dictionary<string, long>
+            {
+                ["GONE"] = 0x0900, ["NEWSTT"] = 0x0900, ["CURLIN"] = 0x20, ["TXTPTR"] = 0x22,
+                ["MAIN"] = 0x0800, ["RUN"] = 0x0801, ["CONT"] = 0x0802, ["ERROR"] = 0x0803,
+                ["STOP"] = 0x0804, ["END"] = 0x0805, ["ENDCON"] = 0x0806
+            });
+
+            return target;
+        }
+
+        void Compare(int cycles, int frames)
+        {
+            for (int i = 0; i < cycles; i++) { reference.StepCycle(); }
+            batched.RunTapeBootCycles(cycles);
+            CompareState(frames);
+        }
+
+        void CompareState(int frames)
+        {
+            batched.LastCycle.Should().Be(reference.LastCycle);
+            batched.IsInstructionBoundary.Should().Be(reference.IsInstructionBoundary);
+            batched.Machine.Processor.Registers.Should().Be(reference.Machine.Processor.Registers);
+            batched.Machine.Bus.FrameCycle.Should().Be(reference.Machine.Bus.FrameCycle);
+            ushort[] expected = reference.CallStack.Frames(reference.Frame).Select(frame => frame.ProgramCounter).ToArray();
+            expected.Should().HaveCount(frames);
+            batched.CallStack.Frames(batched.Frame).Select(frame => frame.ProgramCounter).Should().Equal(expected);
+            batched.CallStack.ReturnTarget().Should().Be(reference.CallStack.ReturnTarget());
+        }
     }
 
     private static Apple2Machine Create()

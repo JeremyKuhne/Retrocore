@@ -1011,6 +1011,14 @@ internal sealed partial class DebugSession
         _configured = false;
         _launchAttempted = true;
         _transport?.ThrowIfLaunchCancelled();
+
+        // Only a completed launch can pass its assembly results on. No machine or debug modules go with them.
+        Apple2LaunchRomSources? previousApple2Roms = null;
+        if (_launchReady && _target is Apple2DebugTarget previousApple2)
+        {
+            previousApple2Roms = previousApple2.TakeLaunchRomSources();
+        }
+
         _launchReady = false;
         // A project launch builds its target, as retrocore build does, and launches the target's machine with the
         // target's options, which the saved media then goes over as over any launch's.
@@ -1076,7 +1084,7 @@ internal sealed partial class DebugSession
             DebugMachines.Kaypro2 => LaunchKaypro(args),
             DebugMachines.Trs80Model100 => LaunchModel100(args, loads),
             DebugMachines.Atari => LaunchAtari(args, loads),
-            _ => Apple2DebugTarget.Launch(args)
+            _ => Apple2DebugTarget.Launch(args, prepareSdkModules: true, previousRomSources: previousApple2Roms)
         };
 
         ConfigureMediaSpeed(mediaSpeed);

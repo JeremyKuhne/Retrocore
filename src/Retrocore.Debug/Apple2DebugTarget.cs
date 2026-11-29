@@ -41,6 +41,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     private DebugAudioSink? _sound;
     private string _soundMode = "speaker";
     private BasicRom? _basicRom;
+    private Apple2LaunchRomSources? _launchRomSources;
 
     // AppleSoft's page-zero flags that its stack reset (STKINI) and MAIN set: the string temporaries, subscripts
     // allowed, the direct-mode line, and ONERR off.
@@ -149,9 +150,14 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments, such as <c>romDirectory</c>, <c>model</c> and <c>diskImage</c>.</param>
+    /// <param name="prepareSdkModules">Whether the caller will add SDK source maps after boot.</param>
+    /// <param name="previousRomSources">The previous successful launch's verified assemblies.</param>
     /// <returns>The target, reset and past its first cycles.</returns>
     /// <exception cref="ArgumentException">An argument is missing or invalid.</exception>
-    internal static Apple2DebugTarget Launch(JsonObject args)
+    internal static Apple2DebugTarget Launch(
+        JsonObject args,
+        bool prepareSdkModules = false,
+        Apple2LaunchRomSources? previousRomSources = null)
     {
         Apple2Model model = Model(args.String("model"));
         BasicSourceKind basicSource = args.String("basicSource") switch
@@ -195,8 +201,24 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
 
         bool autostart = model != Apple2Model.II || monitor == "autostart";
 
+        bool packagedSdk = sdk is null && SdkModules.DefaultDirectory is null;
+        bool nativeSdkRom = basicSource == BasicSourceKind.Native && string.IsNullOrWhiteSpace(dumps);
+        Apple2LaunchRomSources? launchSources = null;
+        if (prepareSdkModules && packagedSdk && nativeSdkRom)
+        {
+            string directory = SdkModules.RomDirectory;
+            if (previousRomSources?.Matches(directory, model, autostart, basicSource) == true)
+            {
+                launchSources = previousRomSources;
+            }
+            else
+            {
+                launchSources = new(directory, model, autostart);
+            }
+        }
+
         Apple2Roms roms = string.IsNullOrWhiteSpace(dumps)
-            ? SdkModules.BuildRoms(model, sdk, autostart, basicSource)
+            ? SdkModules.BuildRoms(model, sdk, autostart, basicSource, launchSources)
             : Apple2Roms.LoadFromDirectory(model, dumps, autostart);
 
         // Programmer's Aid #1 in the II's D0 socket, which is otherwise empty.
@@ -227,6 +249,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         machine.Bus.RamKilobytes = ram;
         Apple2DebugTarget target = new(machine, model)
         {
+            _launchRomSources = launchSources,
             SdkRoms = sdk,
             BasicSource = basicSource,
             Dos = dos,
@@ -1044,6 +1067,8 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     /// <inheritdoc/>
     public void AddSdkModules(DebugInfo debug, string? directory)
     {
+        if (directory is not null || SdkModules.DefaultDirectory is not null) { _launchRomSources = null; }
+
         _basicRom = BasicRom.From(
             SdkModules.AddTo(
                 debug,
@@ -1053,7 +1078,8 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
                 out Assembler.AssemblyResult? monitor,
                 out Assembler.AssemblyResult? firmware,
                 Autostart,
-                BasicSource)?.SymbolsWithHistoricalNames,
+                BasicSource,
+                _launchRomSources)?.SymbolsWithHistoricalNames,
             "MAIN",
             run: "RUN",
             resume: "CONT",
@@ -1061,6 +1087,17 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
 
         _integerRom = IntegerBasicRom(integer?.SymbolsWithHistoricalNames);
         AddInputFirmware(monitor, firmware);
+    }
+
+    /// <summary>
+    ///  Removes this launch's packaged assemblies for use by a compatible launch on the same connection.
+    /// </summary>
+    /// <returns>The verified builds, or null when the launch used other sources.</returns>
+    internal Apple2LaunchRomSources? TakeLaunchRomSources()
+    {
+        Apple2LaunchRomSources? sources = _launchRomSources;
+        _launchRomSources = null;
+        return sources;
     }
 
     /// <inheritdoc/>

@@ -218,6 +218,41 @@ internal sealed partial class PetDebugTarget : IDebugTarget
         return _machine.Processor.FetchedOpcode;
     }
 
+    /// <summary>
+    ///  Runs a bounded slice of a Fast project tape LOAD, retaining the state a failed boot can expose.
+    /// </summary>
+    /// <param name="cycles">The cycles to run before the next boot check.</param>
+    internal void RunTapeBootCycles(int cycles)
+    {
+        Processor<PetBus> cpu = _machine.Processor;
+        while (cycles > 0)
+        {
+            cycles--;
+            if (!StepCycle()) { continue; }
+
+            // After a real NMOS opcode fetch, the tracker has its caller registers already. It needs no
+            // further observations until the instruction completes; hardware IRQs start between instructions.
+            // A slice that starts mid-instruction or interrupt uses StepCycle until the next opcode fetch.
+            while (cycles > 0)
+            {
+                cycles--;
+                _machine.StepCycle();
+                bool completed = cpu.IsInstructionBoundary;
+                if (completed)
+                {
+                    _calls.Observe(cpu.LastCycle, before: default, cpu.Registers, wasBoundary: false, isBoundary: true);
+                }
+
+                if (cpu.Status != ProcessorExecutionStatus.Running)
+                {
+                    throw new InvalidOperationException($"CPU stopped: {cpu.Status}.");
+                }
+
+                if (completed) { break; }
+            }
+        }
+    }
+
     /// <inheritdoc/>
     public void RunCycles(int cycles)
     {

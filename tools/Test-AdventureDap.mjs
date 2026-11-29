@@ -96,23 +96,53 @@ function firstLine(consoleSource, routine) {
     return first + 1;
 }
 
-// Checks that a target's Woz Monitor hex stores, line by line, the bytes the launch loaded, and that its last line runs
-// the program at the entry the launch started at.
+// Checks every Woz Monitor store against the bytes the launch loaded, batching only consecutive stores with no address
+// gap or overlap. The last line must run the program at the entry the launch started at.
 async function checkHex(target, entry) {
     const lines = readFileSync(join(sample, "artifacts", target, "adventure.hex"), "utf8").split("\r\n").filter(line => line);
     const run = lines.pop();
+    assert.ok(lines.length > 0, `${target}: the hex has store records`);
+    const records = lines.map(line => {
+        const match = /^([0-9A-F]{4}): ([0-9A-F]{2}(?: [0-9A-F]{2}){0,39})$/i.exec(line);
+        assert.ok(match?.[0] === line, `${target}: invalid hex store line ${line}`);
+        const address = parseInt(match[1], 16);
+        const data = Buffer.from(match[2].replaceAll(" ", ""), "hex");
+        assert.ok(address + data.length <= 0x10000, `${target}: hex store crosses $FFFF: ${line}`);
+        return { address, data, line };
+    });
+
+    const maxReadBytes = 1024;
     let bytes = 0;
-    for (const line of lines) {
-        const [address, data] = line.split(": ");
-        const expected = data.split(" ").map(pair => parseInt(pair, 16));
-        const loaded = [...Buffer.from((await request("readMemory", {
-            memoryReference: `0x${address}`, count: expected.length
-        })).data, "base64")];
-        assert.deepEqual(loaded, expected, `${target}: the hex's line ${line} stores what the launch loaded`);
-        bytes += expected.length;
+    let reads = 0;
+    for (let first = 0; first < records.length;) {
+        const { address } = records[first];
+        let end = first + 1;
+        let count = records[first].data.length;
+        while (end < records.length && records[end].address === address + count
+            && count + records[end].data.length <= maxReadBytes) {
+            count += records[end++].data.length;
+        }
+
+        const memoryReference = `0x${address.toString(16)}`;
+        const reply = await request("readMemory", { memoryReference, count });
+        const context = `${target}: DAP read of ${count} bytes at ${memoryReference}`;
+        assert.equal(typeof reply?.data, "string", `${context} returns base64 data`);
+        assert.equal(Number(reply.address), address, `${context} starts at the requested address`);
+        assert.equal(reply.unreadableBytes ?? 0, 0, `${context} has no unreadable bytes`);
+        const loaded = Buffer.from(reply.data, "base64");
+        assert.equal(loaded.length, count, `${context} returns the requested byte count`);
+        assert.equal(loaded.toString("base64"), reply.data, `${context} returns valid base64`);
+        for (; first < end; first++) {
+            const record = records[first];
+            const offset = record.address - address;
+            assert.deepEqual(loaded.subarray(offset, offset + record.data.length), record.data,
+                `${target}: the hex's line ${record.line} stores what the launch loaded`);
+        }
+        bytes += count;
+        reads++;
     }
     assert.equal(run, `${entry.toString(16).toUpperCase().padStart(4, "0")}R`, `${target}: the hex's last line runs the program at its entry`);
-    console.log(`${target}: its hex stores the ${bytes} bytes the launch loaded, and ${run} runs them.`);
+    console.log(`${target}: its hex stores the ${bytes} bytes the launch loaded, and ${run} runs them. Verified in ${reads} DAP reads.`);
 }
 
 const { request, event, events, fail, close, failure, received } = startDap(root);

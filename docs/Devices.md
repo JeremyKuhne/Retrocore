@@ -55,7 +55,8 @@ connected disk unit and no second tape mounted. It plays the real header, takes 
 mounted tape, and lets BASIC finish `LOAD`. Skip preserves the program, load status, tape head and continuation,
 but not the skipped guest time, timer or tape phase, intermediate interrupts, writes or debugger stops.
 Interactive tape loads, other ROMs and tape formats, saves and all disk operations fall back to Fast.
-For unthrottled but cycle-accurate tests, choose Normal and machine speed `max`.
+Fast PET project tape boots still run the firmware through the full tape load and keep its guest-cycle timing.
+To compare against the Normal path without throttling, choose machine speed `max`.
 
 Use `tapeSpeed` and `diskSpeed` in a debug launch, with lower-case values. Existing `fastCassette` and `fastDisk`
 booleans are still accepted (`false` selects Normal; `true` selects Fast), including for project boots and Desktop.

@@ -175,7 +175,7 @@ ANDORD:
 ;; Pushes the left operand of a relation and evaluates the right one, comparing them at DOCMP.
 ;;
 ;; Remarks: Numbers go through APPLOP as operator 5, each type's comparison; strings push their descriptor for
-;; STRCMP. If the pending operator binds tighter, it returns at once, the relation unapplied.
+;; STRCMP. If the pending operator binds at least as tightly, it returns at once, the relation unapplied.
 ;;
 ;; In:    D = the relations' mask, B = the pending precedence
 FINREL:
@@ -335,9 +335,9 @@ FACSNG:
     SHLD D_FC1A
     JMP SNGDO
 
-;; Divides two integers with /, in single precision, so that 1/3 is not 0.
+;; Divides two integers with /, as singles, so that 1/3 is not 0.
 ;;
-;; Remarks: The single division gives a double, as every single routine does (L_380C).
+;; Remarks: The single division goes on in the double routine (L_380E), so the result is a double.
 ;;
 ;; In:    DE = the dividend, HL = the divisor
 ;; Out:   FAC = the quotient
@@ -602,7 +602,8 @@ MINPLS:
 
 ;; Turns a comparison's result into -1 for true or 0 for false, by the relations written.
 ;;
-;; In:    A = the comparison: 1 for less, 0 for equal, -1 for greater, the mask from DORELS on the stack
+;; In:    A = the comparison: 1 for less, 0 for equal, -1 for greater (carry set with -1), the mask from DORELS on
+;;   the stack
 DOCMP:
     INR A                               ; 1 2 4 for > = <
     ADC A
@@ -636,7 +637,7 @@ RETAPG:
 ;; Sets the flags for the FAC's type.
 ;;
 ;; Out:   A = the type less 3, carry = clear for a double, zero = set for a string, negative = set for an
-;;   integer
+;;   integer, parity = odd for a single
 ;; Keeps: BC, DE, HL
 GETYPR:
     LDA VALTYP

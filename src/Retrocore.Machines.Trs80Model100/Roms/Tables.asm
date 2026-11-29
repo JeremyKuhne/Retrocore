@@ -8,8 +8,8 @@
 ;;   TRAP is the power failure's, 7.5 the clock's every 4 ms, which scans the keyboard, 6.5 the serial port's
 ;;   receiver's and 5.5 the bar code reader's.
 ;; - FUNDSP, the functions' routines from SGN; RESLST, the reserved words in token order, each with bit 7 set on
-;;   its first letter; STMDSP, the statements' routines from END; OPTAB, the operators' precedences; DECDSP and the
-;;   types' dispatch tables, six routines each (+ - * / ^ and the comparison).
+;;   its first letter; STMDSP, the statements' routines from END; OPTAB, the operators' precedences; DECDSP, five
+;;   routines, and the types' dispatch tables, six each (+ - * / ^ and the comparison).
 ;; - ERRTAB, two letters per error code; RAMIMG, the code and variables the cold start copies to $F5F0; and the
 ;;   messages ERRMSG, INTXT, REDDY and BRKTXT.
 ;;
@@ -19,7 +19,8 @@
 
 
 .if MODEL = 100
-;; The reset: the cold start (COLD) on the Model 100, its own entry on the Tandy 102. The menu's name, MENU, follows.
+;; The reset: the cold start (COLD) on the Model 100, a short delay before it on the Tandy 102. The menu's name,
+;; MENU, follows.
 RESET:
     JMP COLD
 .else

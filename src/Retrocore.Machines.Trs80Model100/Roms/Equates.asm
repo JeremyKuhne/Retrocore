@@ -148,10 +148,10 @@ TEMP3 = $FB8E                           ; MBASIC
 TEMP8 = $FB90                           ; MBASIC
 ENDFOR = $FB92                          ; MBASIC
 DATLIN = $FB94                          ; MBASIC
-SUBFLG = $FB96                          ; Level2.asm
+SUBFLG = $FB96                          ; MBASIC
 D_FB97 = $FB97
 FLGINP = $FB98                          ; MBASIC
-TEMP = $FB99                            ; Level2.asm
+TEMP = $FB99                            ; MBASIC
 SAVTXT = $FB9B                          ; MBASIC
 SAVSTK = $FB9D                          ; MBASIC
 ERRLIN = $FB9F                          ; MBASIC
@@ -373,7 +373,7 @@ TK_SPACE = $FB                          ;; SPACE$
 TK_LEFT = $FC                           ;; LEFT$
 TK_RIGHT = $FD                          ;; RIGHT$
 TK_MID = $FE                            ;; MID$
-TK_APOSTROPHE = $FF                     ;; ', a remark, stored as :REM' after a colon
+TK_APOSTROPHE = $FF                     ;; ', a remark, stored as :REM'
 
 ; Error codes, which ERROR takes in E. ERRTAB gives each its two letters, which BASIC prints as ?XX Error; codes 1-22
 ; are Microsoft's, as MBASIC's are but for 18, an I/O error where MBASIC's is an undefined function, and 50-58 the

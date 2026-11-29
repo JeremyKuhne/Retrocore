@@ -77,7 +77,7 @@ FN_STR:
 STR1:
     CALL STRLIT
     CALL FREFAC                         ; HL = the literal's descriptor, freed
-    LXI B,FINBCK                        ; STRCPY returns into FINBCK, which drops a word and calls PUTNEW
+    LXI B,FINBCK                        ; STRCPY returns into FINBCK, which drops a word and jumps to PUTNEW
     PUSH B
 
 ;; Copies the string whose descriptor HL points at into new string space.
@@ -242,10 +242,10 @@ STRPR2:
 
 ;; Takes A bytes of string space, below FRETOP, collecting garbage if they don't fit.
 ;;
-;; Remarks: the zero flag on the stack says whether it has collected yet. A failed first try calls GARBAG and
-;; comes back to TRYGI2 with zero set; a second failure is the error.
+;; Remarks: the zero flag on the stack says whether it has collected yet. A failed first try jumps to GARBAG,
+;; which comes back to TRYGI2 with zero set; a second failure is the error.
 ;;
-;; In:    A = the length, not zero
+;; In:    A = the length, which may be 0
 ;; Out:   DE = the space, A = the length
 ;; Errors: Out of string space (14)
 ;; Uses:  BC, HL
@@ -319,7 +319,7 @@ TVAR:
     RST 3                               ; COMPAR
     LXI B,TVAR                          ; DVARS returns to TVAR for the next
     JNZ DVAR2
-    LXI H,$FBD9                         ; the parameter blocks' chain, empty
+    LXI H,D_FBD9                        ; the parameter blocks' chain: one empty block
     SHLD TEMP9
     LHLD ARYTAB                         ; the simple variables end at the arrays
     SHLD ARYTA2
@@ -407,7 +407,7 @@ DVAR2:
 ;; Checks the string descriptor at HL during garbage collection: keeps it if its string is the highest yet.
 ;;
 ;; Remarks: called with two words under its return address, the highest string address so far and the
-;; descriptor's end that goes with it. A string at or above FRETOP has been moved already.
+;; descriptor's end that goes with it. A string above FRETOP has been moved already.
 ;;
 ;; In:    HL = the descriptor
 ;; Out:   HL = past the descriptor
@@ -681,7 +681,7 @@ SETSTR:
     MOV M,E
 
 FINBCK:
-    POP B                               ; drop the function's return to LABBCK
+    POP B                               ; drop a return: LABBCK's, SPACE2's or SETSTR's
     JMP PUTNEW
 
 ;; Runs STRING$(count, character), the character given by its code or as a string's first character.
@@ -749,7 +749,7 @@ SPLP:
 ;;
 ;; In:    DE = the text, at the ")"; on the stack, the count (in E), then the string's descriptor
 ;; Out:   D_FC1A = the result's temporary descriptor, VALTYP = 3 (a string)
-;; Entry: LEFT3 = RIGHT$, with the offset of the first character in A
+;; Entry: LEFT3 = RIGHT$, with the offset of the first character in A,
 ;;   LEFTUS = for PRINT USING: B characters from offset C of the string whose descriptor is at HL, HL kept
 FN_LEFT:
     CALL PREAM

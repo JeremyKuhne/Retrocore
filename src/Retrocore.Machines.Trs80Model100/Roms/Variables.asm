@@ -424,7 +424,7 @@ NOTDIM:
     CALL REASON                         ; room for it?
     SHLD STREND
 
-;; Zeroes the elements, then stores the array's size, with its dimension count and dimensions.
+;; Zeroes the elements, then stores the array's size, which counts the dimension count and dimensions too.
 ZERITA:
     DCX H                               ; zero the elements
     MVI M,$00
@@ -451,11 +451,9 @@ ZERITA:
 ;;
 ;; Remarks: The offset is built a dimension at a time, then multiplied by the element's size: 2, 3, 4 or 8. Each
 ;; pass leaves the pointer to the next dimension's size on the stack (XTHL), so the last leaves the first element's
-;; address, which DONMUL pops. Each
-;; pass leaves the pointer to the next dimension's size on the stack (XTHL), so the last leaves the first element's
 ;; address, which DONMUL pops.
 ;;
-;; In:    HL = the array's dimension count, A = 0; on the stack, the subscripts, then PTRGET's return
+;; In:    HL = the array's dimension count's address, A = 0; on the stack, the subscripts, then PTRGET's return
 ;; Out:   DE = the element's address, HL = the text after the subscripts, from TEMP2
 ;; Errors: Subscript out of range for a subscript too large
 GETDEF:
@@ -876,6 +874,7 @@ UPRTSP:
 
 ;; Prints a plus sign when D is nonzero, for PRINT USING's + flag.
 ;;
+;; In:    D = the field's flags, nonzero when a + is pending
 ;; Keeps: A
 PLSPRT:
     PUSH PSW

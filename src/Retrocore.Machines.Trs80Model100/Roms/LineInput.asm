@@ -10,7 +10,7 @@
 ;; Remarks: The characters are echoed as typed, from the column where the line starts (INLCOL). Backspace,
 ;; left arrow and DEL erase the last character; Control-U and Control-X erase the line; Tab is kept; Control-C
 ;; ends with carry set; Return ends the line. Other control characters are ignored, and past 254 characters the
-;; beeper sounds. On the Tandy 102, L_7FFA also puts a comma at BUFMIN.
+;; beeper sounds. On the Tandy 102, L_7FFA also puts a comma at BUFMIN at Return.
 ;;
 ;; Out:   HL = BUFMIN, BUF less 1, carry = set for Control-C
 INLIN:
@@ -25,7 +25,7 @@ INLIN:
 ;;
 ;; In:    DE = the next place in BUF, B = the count of characters in it, plus one
 INLINC:
-    CALL CHGET                          ; A = the key; carry: skip it
+    CALL CHGET                          ; A = the key; carry: a special key, skipped
     LXI H,INLINC                        ; each key returns here
     PUSH H
     RC
@@ -113,10 +113,10 @@ INLBS_2:
     STC
     RET
 
-;; Erases the whole line, for Control-U and Control-X.
+;; Erases the whole line, for Control-U and Control-X, or back to the screen's top left.
 INLCAN:
     CALL INLBS                          ; erase a character
-    JNC INLCAN                          ; until the line is empty
+    JNC INLCAN                          ; until the line is empty or the screen's top
     RET
 
 ;; Stores a Tab.
@@ -139,7 +139,7 @@ GOODCH_1:
     JMP ST_BEEP                         ; sound the beeper
 
 ;; Works out the cursor's column after the line's first B-1 characters, where the next one starts, counting a Tab to
-;; the next multiple of 8 and a wrap past LINLEN.
+;; the column after the next multiple of 8 (9, 17, ...) and a wrap past LINLEN.
 ;;
 ;; In:    B = the count, plus one
 ;; Out:   A = the column
@@ -182,8 +182,8 @@ INLPOS_4:
 ;; dropping other control characters.
 ;;
 ;; Remarks: For a RAM file (byte 4 of its control block is $F8, RAM:'s code), it prints a carriage return and
-;; " Wait " (D_5593, which runs into D_5595), in reverse video every other line, as each line is read. At the file's end
-;; with no characters it closes the file, then runs the program when D_FC92, which LOAD sets for ,R, is nonzero;
+;; " Wait " (D_5593, which runs into D_5595), in reverse video every other line, as each line is read. At the file's
+;; end with no characters it closes the file, then runs the program when D_FC92, which LOAD sets for ,R, is nonzero;
 ;; otherwise it goes to L_5EBA when D_F651, EDIT's flag, is nonzero, or to Ok.
 ;;
 ;; Out:   HL = BUFMIN
@@ -245,7 +245,7 @@ INLFIL_5:
     ANA A
     JNZ INLFIL_4                        ; a last line without its carriage return
     LDA D_FCA7
-    ANI $80                             ; keep only bit 7
+    ANI $80                             ; clear bit 0, for the close that follows
     STA D_FCA7
     CALL L_4F45                         ; close the file
     MVI A,$0D

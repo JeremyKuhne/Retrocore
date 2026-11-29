@@ -194,8 +194,9 @@ public class Trs80RomTests
     // Runs until the listing shows the file and the DOS has printed its prompt again after it.
     private static void RunUntilListed(Trs80Machine machine, string file, double seconds) =>
         RunUntilDisk(machine, () => Screen(machine) is string screen
-            && screen.LastIndexOf("NEWDOS/80 READY", StringComparison.Ordinal) > screen.IndexOf(file, StringComparison.Ordinal)
-            && screen.Contains(file, StringComparison.Ordinal), seconds);
+            && screen.Contains(file, StringComparison.Ordinal)
+            && screen.LastIndexOf("NEWDOS/80 READY", StringComparison.Ordinal)
+                > screen.IndexOf(file, StringComparison.Ordinal), seconds);
 
     // Runs until the screen shows the prompt, then half a second more, as a person reads a prompt before typing. A DOS
     // can draw its prompt before it reads the keyboard, as the Model 4's TRSDOS 6 and LS-DOS do.

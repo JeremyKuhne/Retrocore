@@ -225,6 +225,14 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     /// <inheritdoc/>
     public bool StepCycle()
     {
+        if (_machine.IsPoweredOff)
+        {
+            // Losing power abandons any instruction in flight; power-on resets the CPU to a fresh boundary.
+            _instruction = false;
+            _machine.StepCycle();
+            return false;
+        }
+
         if (_machine.Processor.IsInstructionBoundary && !_instruction)
         {
             _beforeInstruction = Frame;
@@ -263,7 +271,7 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
         for (int count = 0; count < cycles; count++)
         {
             _machine.StepCycle();
-            if (_machine.Processor.IsInstructionBoundary) { TrackBasic(); }
+            if (_machine.Processor.IsInstructionBoundary && !_machine.IsPoweredOff) { TrackBasic(); }
         }
 
         _calls.Reset();

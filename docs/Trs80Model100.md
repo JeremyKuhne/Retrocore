@@ -66,6 +66,8 @@ RESET button both do: the CPU starts at `$0000` with the devices reset, the ROM 
 to the menu, or to where it was after `POWER OFF,RESUME`.
 While running at normal speed, Desktop and the debug host pace the continuing device clock even with the CPU
 powered off. Debugger cycle counts still count only CPU states; power-on does not rewind elapsed machine time.
+Powered-off device ticks do not fetch instructions or repeat the stopped CPU's instruction tracking; an instruction the
+power cuts off is abandoned, and power-on starts tracking afresh.
 
 ## Debugging
 

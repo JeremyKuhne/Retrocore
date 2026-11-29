@@ -132,11 +132,11 @@ The IDs are M100.
   and `INLCAN`, which erases the typed text where MBASIC's starts the line over), NEXT's double-precision step
   (`DBLNXT`), LIST's end (`LSTEND`) and `HIMEM`, the top of BASIC's memory that CLEAR sets.
 - M100-18. Commands.asm is Tandy's own code, with no Microsoft source to follow, so its names are SDK names in
-  Microsoft's style: the clock's arguments, its write and its read (`CLKARG`, `TIMARG`, `TIMPAR`, `CLKDIG`,
-  `SETTIM`, `GETCLK`), the trap statements (`TRPSET`, `TRPCMD`, `TIMCMD`, `KEYCMD`, `KEYALL`, `KEYTRS`, `TRPSEL`, `TRPLIN`),
-  the 4 ms interrupt (`TICK`, `PWRRLD`), the function keys' listing (`KEYPRT`, `KEYTXT`), the graphics (`PSETC`,
-  `GLINE`, `DRWLIN`, `GETXY`), PRINT @ (`PRTAT`), SCREEN's `SETSCR`, CSRLIN's `CSRLN1`, and the functions MAXFILES and
-  MAXRAM (`FN_MAX`) and HIMEM (`FN_HIMEM`), by MN2. The RAM files' part of the module, from L_1E7B on, comes next.
+  Microsoft's style: the clock's arguments, its write and its read (`CLKARG`, `TIMARG`, `TIMPAR`, `CLKDIG`, `SETTIM`,
+  `GETCLK`), the trap statements (`TRPSET`, `TRPCMD`, `TIMCMD`, `KEYCMD`, `KEYALL`, `KEYTRS`, `TRPSEL`, `TRPLIN`), the
+  4 ms interrupt (`TICK`, `PWRRLD`), the function keys' listing (`KEYPRT`, `KEYTXT`), the graphics (`PSETC`, `GLINE`,
+  `DRWLIN`, `GETXY`), PRINT @ (`PRTAT`), SCREEN's `SETSCR`, CSRLIN's `CSRLN1`, and the functions MAXFILES and MAXRAM
+  (`FN_MAX`) and HIMEM (`FN_HIMEM`), by MN2. The RAM files' part of the module, from L_1E7B on, comes next.
 
 ## Names that are not Microsoft's or Tandy's
 

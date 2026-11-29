@@ -122,10 +122,16 @@ internal sealed partial class CocoDebugTarget : IDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The slow rate's clock; the SAM's and GIME's double speed runs more cycles in the same time.
+    ///   The slow reference rate for cycle budgets; MachineHertz paces the SAM's and GIME's variable CPU speeds.
     ///  </para>
     /// </remarks>
     public int ClockHertz => (int)Math.Round(CocoTiming.ClockHertz);
+
+    /// <inheritdoc/>
+    public ulong MachineTicks => _machine.Bus.TimeUnits;
+
+    /// <inheritdoc/>
+    public double MachineHertz => CocoTiming.CrystalHertz / 8;
 
     /// <inheritdoc/>
     /// <remarks>

@@ -57,6 +57,61 @@ public class Coco3VideoTests
         gime.Palette(5).Should().Be(36);
     }
 
+    /// <summary>
+    ///  Palette writes affect the next captured line, never dots or lines already captured.
+    /// </summary>
+    /// <param name="rgb">The monitor's color decoding.</param>
+    /// <param name="mode">Native graphics, native text or compatible semigraphics.</param>
+    [TestMethod]
+    [DataRow(true, 0)]
+    [DataRow(false, 0)]
+    [DataRow(true, 1)]
+    [DataRow(true, 2)]
+    public void ScannedLinesKeepTheirPalette(bool rgb, int mode)
+    {
+        byte[] rom = new byte[0x8000];
+        CocoMachine machine = new(new() { Model = CocoModel.Coco3, RgbMonitor = rgb }, CocoRoms.ForCoco3(rom));
+        CocoBus bus = machine.Bus;
+        CocoGime gime = bus.Gime ?? throw new AssertFailedException("A CoCo 3 has a GIME.");
+        gime.Write(0xFF90, mode == 2 ? (byte)0x80 : (byte)0);
+        gime.Write(0xFF98, mode == 0 ? (byte)0x80 : (byte)3);
+        gime.Write(0xFF99, mode == 0 ? (byte)2 : (byte)0);
+        bus.Pia1.Write(3, 0);
+        bus.Pia1.Write(2, 0xF8);
+        bus.Pia1.Write(3, 4);
+        bus.Pia1.Write(2, 0);
+        bus.Ram.Fill(mode == 2 ? (byte)0x8F : (byte)0);
+        gime.Write(0xFFB0, 0);
+        Coco3Video video = bus.Coco3Video;
+        bus.Tick(25 * CocoTiming.UnitsPerLine);
+        int x = mode == 2 ? 64 : 0;
+        uint first = Pixel(Render(machine), x, 0);
+        first.Should().Be(0xFF000000);
+
+        bus.Tick(17);
+        gime.Write(0xFFB0, 63);
+        Pixel(Render(machine), x, 0).Should().Be(first);
+        Pixel(Render(machine, scanned: false), x, 0).Should().Be(0xFFFFFFFF);
+        bus.Tick(CocoTiming.UnitsPerLine - 17);
+        uint[] changed = Render(machine);
+        Pixel(changed, x, 0).Should().Be(first);
+        Pixel(changed, x, 1).Should().Be(0xFFFFFFFF);
+
+        // Finish the field; a late palette write must not change either captured line.
+        bus.Tick((262 - 26) * CocoTiming.UnitsPerLine);
+        video.Fields.Should().Be(1);
+        gime.Write(0xFFB0, 0);
+        uint[] boundary = Render(machine);
+        Pixel(boundary, x, 0).Should().Be(first);
+        Pixel(boundary, x, 1).Should().Be(0xFFFFFFFF);
+        bus.Tick(25 * CocoTiming.UnitsPerLine);
+        Pixel(Render(machine), x, 1).Should().Be(0xFFFFFFFF);
+        bus.Tick(CocoTiming.UnitsPerLine);
+        Pixel(Render(machine), x, 1).Should().Be(first);
+    }
+
+    private static uint Pixel(uint[] frame, int x, int line) => frame[((28 + line) * Width) + BorderX + x];
+
     private static CocoMachine Boot()
     {
         CocoMachine machine = new(
@@ -67,11 +122,11 @@ public class Coco3VideoTests
         return machine;
     }
 
-    private static uint[] Render(CocoMachine machine)
+    private static uint[] Render(CocoMachine machine, bool scanned = true)
     {
         Coco3Video video = machine.Bus.Coco3Video;
         byte[] pixels = new byte[video.Width * video.Height * 4];
-        video.Render(pixels, scanned: true);
+        video.Render(pixels, scanned);
         return MemoryMarshal.Cast<byte, uint>(pixels).ToArray();
     }
 

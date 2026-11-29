@@ -208,7 +208,7 @@ internal sealed partial class DebugSession
 
         (int start, byte[] program) = ProjectBuild.Image(build);
         ForgetBoundaries();
-        long limit = (long)(target.Built?.BootSeconds ?? 0) * Target.ClockHertz;
+        long limit = (long)((target.Built?.BootSeconds ?? 0) * Target.MachineHertz);
         long used = 0;
         RunUntil(build, () => CocoRowsStarting("OK") == 1, "BASIC's OK prompt", limit, ref used);
         string name = ColorbasicEnvironment.ProgramName(target);
@@ -225,7 +225,7 @@ internal sealed partial class DebugSession
             "the program loaded and BASIC's OK prompt again",
             limit,
             ref used,
-            pace: mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.ClockHertz, used) : default);
+            pace: mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.MachineHertz, used) : default);
 
         RecordImageLoad(tape: true, mode, deck.Id, skipped: false, before, began);
         TypeWhenReady(build, "EXEC\r", limit, ref used);
@@ -240,7 +240,7 @@ internal sealed partial class DebugSession
         ProjectTarget target = build.Target;
         (int start, byte[] program) = ProjectBuild.Image(build);
         ForgetBoundaries();
-        long limit = (long)(target.Built?.BootSeconds ?? 0) * Target.ClockHertz;
+        long limit = (long)((target.Built?.BootSeconds ?? 0) * Target.MachineHertz);
         long used = 0;
         RunUntil(build, () => CocoRowsStarting("OK") == 1, "BASIC's OK prompt", limit, ref used);
         TypeWhenReady(build, $"LOADM\"{DiskbasicEnvironment.ProgramName(target)}\"\r", limit, ref used);
@@ -253,7 +253,7 @@ internal sealed partial class DebugSession
             "LOADM's end and BASIC's OK prompt again",
             limit,
             ref used,
-            pace: mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.ClockHertz, used) : default);
+            pace: mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.MachineHertz, used) : default);
 
         RecordImageLoad(tape: false, mode, drive.Id, skipped: false, before, began);
 
@@ -271,7 +271,7 @@ internal sealed partial class DebugSession
     // and a key typed at once can be lost, as the first key of CLOADM was at start-up.
     private void TypeWhenReady(TargetBuild build, string keys, long limit, ref long used)
     {
-        for (long ready = used + (Target.ClockHertz / 4); used < ready; used++)
+        for (long ready = used + (long)(Target.MachineHertz / 4); used < ready;)
         {
             if (used >= limit)
             {
@@ -280,7 +280,7 @@ internal sealed partial class DebugSession
                     $"{target.Project.File}: target {target.Name}: booted from its {build.Media.ImageKind}, the machine did not reach BASIC's keyboard within {target.Built?.BootSeconds} seconds.");
             }
 
-            Target.StepCycle();
+            used += StepMachineTime();
         }
 
         foreach (char key in keys) { Target.Key(key); }
@@ -445,16 +445,17 @@ internal sealed partial class DebugSession
         return count;
     }
 
-    // Runs the machine until a condition holds at an instruction's start, counting the cycles it
+    // Runs the machine until a condition holds at an instruction's start, counting the machine ticks it
     // takes against the boot's limit. The condition, which may read the screen or the program's bytes, is tested every
-    // 4,096 cycles, about 4 ms of a 1 MHz machine's time, not at every instruction.
+    // 4,096 ticks, about 4 ms of a 1 MHz machine's time, not at every instruction.
     private bool RunUntil(
         TargetBuild build, Func<bool> done, string what, long limit, ref long used,
         PetTapeSkip? skip = null, ImageBootPace pace = default, PetDebugTarget? fastPetTape = null)
     {
         const int Interval = 4096;
         bool skipped = false;
-        for (long tested = used - Interval; ; used++)
+        long nextPoll = used;
+        for (long tested = used - Interval; ;)
         {
             if (used - tested >= Interval && Target.IsInstructionBoundary)
             {
@@ -469,16 +470,20 @@ internal sealed partial class DebugSession
                     $"{target.Project.File}: target {target.Name}: booted from its {build.Media.ImageKind}, the machine did not reach {what} within {target.Built?.BootSeconds} seconds.");
             }
 
-            if ((used & (Interval - 1)) == 0) { pace.Wait(used, _transport); }
+            if (used >= nextPoll)
+            {
+                pace.Wait(used, _transport);
+                nextPoll = used + Interval;
+            }
+
             if (fastPetTape is not null && used - tested < Interval)
             {
-                // The next probe is relative to the last instruction boundary tested, but cancellation is polled
-                // at multiples of Interval. Stop at the earlier of those cycles or the boot limit.
+                // Stop at the earlier of the next probe, cancellation poll or boot limit.
                 long untilCheck = Math.Min(Interval - (used - tested), limit - used);
-                int untilPoll = Interval - (int)(used & (Interval - 1));
+                int untilPoll = (int)(nextPoll - used);
                 int count = (int)Math.Min(untilCheck, untilPoll);
                 fastPetTape.RunTapeBootCycles(count);
-                used += count - 1;
+                used += count;
                 continue;
             }
 
@@ -488,7 +493,7 @@ internal sealed partial class DebugSession
                 long untilCheck = Math.Min(Interval - (used - tested), limit - used);
                 int count = (int)Math.Min((ulong)untilCheck, skip.EarliestCycle - Target.CycleCount);
                 Target.RunCycles(count);
-                used += count - 1;
+                used += count;
                 continue;
             }
 
@@ -499,30 +504,36 @@ internal sealed partial class DebugSession
                 skip = null;
             }
 
-            Target.StepCycle();
+            used += StepMachineTime();
         }
     }
 
     // Runs the machine until an instruction starts at the program's entry with its bytes in memory: from power-on, for
-    // as long as the environment takes to boot, or, after a boot's earlier steps, for the cycles they left it.
+    // as long as the environment takes to boot, or, after a boot's earlier steps, for the machine ticks they left it.
     private void RunToEntry(TargetBuild build, long? cycles = null, ImageBootPace pace = default)
     {
         (int start, byte[] bytes) = ProjectBuild.Image(build);
         if (cycles is null) { ForgetBoundaries(); }
-        long limit = cycles ?? ((long)(build.Target.Built?.BootSeconds ?? 0) * Target.ClockHertz);
-        long seconds = (limit + Target.ClockHertz - 1) / Target.ClockHertz;
-        for (long cycle = 0; ; cycle++)
+        long limit = cycles ?? (long)((build.Target.Built?.BootSeconds ?? 0) * Target.MachineHertz);
+        long seconds = (long)Math.Ceiling(limit / Target.MachineHertz);
+        long nextPoll = 0;
+        for (long cycle = 0; ;)
         {
             if (Target.IsInstructionBoundary && Target.ProgramCounter == build.Entry && Loaded(start, bytes)) { break; }
-            if (cycle == limit)
+            if (cycle >= limit)
             {
                 ProjectTarget target = build.Target;
                 throw new ProjectException(
                     $"{target.Project.File}: target {target.Name}: booted from its {build.Media.ImageKind}, the machine did not start the program at its entry, ${build.Entry:X4}, within the {seconds} seconds its boot had left.");
             }
 
-            if ((cycle & 4095) == 0) { pace.Wait(cycle, _transport); }
-            Target.StepCycle();
+            if (cycle >= nextPoll)
+            {
+                pace.Wait(cycle, _transport);
+                nextPoll = cycle + 4096;
+            }
+
+            cycle += StepMachineTime();
         }
 
         Target.CallStack.Reset();

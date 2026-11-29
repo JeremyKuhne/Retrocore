@@ -211,13 +211,13 @@ internal sealed partial class DebugSession
     private bool ReachStatement(BasicRom rom)
     {
         ForgetBoundaries();
-        ulong end = Target.CycleCount + (ulong)(Target.ClockHertz * StatementWaitSeconds);
+        ulong end = Target.MachineTicks + (ulong)(Target.MachineHertz * StatementWaitSeconds);
         while (true)
         {
             if (Target.IsInstructionBoundary)
             {
                 if (Target.ProgramCounter == rom.StatementStart && Target.BasicPagedIn) { return true; }
-                if (Target.CycleCount >= end) { return false; }
+                if (Target.MachineTicks >= end) { return false; }
             }
 
             Target.StepCycle();

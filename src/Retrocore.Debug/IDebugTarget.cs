@@ -126,9 +126,39 @@ internal interface IDebugTarget : IDebugMemory
     ulong CycleCount { get; }
 
     /// <summary>
-    ///  Gets the machine's clock: the cycles it runs each second at its real speed.
+    ///  Gets the reference cycle rate for cycle-based defaults and throughput, not elapsed-time pacing.
     /// </summary>
     int ClockHertz { get; }
+
+    /// <summary>
+    ///  Gets elapsed machine ticks for real-time pacing, independently of debugger cycle counts.
+    ///  Targets with a separate clock advance it on StepCycle and retain it across RESET.
+    /// </summary>
+    ulong MachineTicks => CycleCount;
+
+    /// <summary>
+    ///  Gets machine ticks per second. Variable CPU speeds must accumulate time at this fixed rate.
+    /// </summary>
+    double MachineHertz => ClockHertz;
+
+    /// <summary>
+    ///  Gets how many CPU cycles fit in a number of machine ticks without running past them, as for
+    ///  <see cref="RunCycles"/>: at least one, as a cycle cannot be split, and at most <paramref name="maximum"/>.
+    /// </summary>
+    /// <param name="ticks">The machine ticks left.</param>
+    /// <param name="maximum">The most cycles wanted.</param>
+    /// <returns>The cycles.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   A target with a separate clock gives ClockHertz as its slowest rate, so no cycle takes more machine time
+    ///   than <see cref="MachineHertz"/> / ClockHertz ticks.
+    ///  </para>
+    /// </remarks>
+    int CyclesWithin(ulong ticks, int maximum)
+    {
+        ulong cycles = MachineHertz == ClockHertz ? ticks : (ulong)((double)ticks * ClockHertz / MachineHertz);
+        return (int)Math.Clamp(cycles, 1UL, (ulong)Math.Max(1, maximum));
+    }
 
     /// <summary>
     ///  Gets whether running may outpace the machine's clock now, such as while a tape loads.
@@ -619,8 +649,8 @@ internal interface IDebugTarget : IDebugMemory
     bool SetFastIo(bool enabled) => !enabled;
 
     /// <summary>
-    ///  Gets how far apart pasted keys go, in the machine's cycles: between keys, and after a RETURN; null to queue
-    ///  them all at once, as the machine's keyboard holds them until a program takes each.
+    ///  Gets how far apart pasted keys go, in cycles at ClockHertz: between keys, and after a RETURN; hosts convert
+    ///  them to machine ticks. Null queues them all at once, as the keyboard holds them until a program takes each.
     /// </summary>
     /// <remarks>
     ///  <para>

@@ -26,6 +26,10 @@ emulates, its ROMs, and how to debug on it.
 fast rates. It passes the SingleStepTests at every cycle, with the undocumented opcodes, postbytes and transfers
 the [6809 references](backlog/M6809-CoCo.md) describe.
 
+Desktop and debugger pacing use accumulated eight-crystal-period machine ticks, not CPU cycles. Slow cycles
+take two ticks, fast cycles one, and address-dependent execution counts each access at its own rate. RESET
+keeps this elapsed clock. Debugger stepping, cycle budgets, traces and cycle counts remain CPU cycles.
+
 **Video.** The MC6847 VDG, or the MC6847T1 with true lowercase (the CoCo 2B's chip, `LowercaseVdg`), draws text,
 semigraphics 4 and 6, and the eight graphics modes, line by line as the beam reaches them. Two-color 256-dot
 graphics show composite artifact colors, blue-red by default. The frame is 320x240, the 256x192 picture in its
@@ -48,6 +52,11 @@ The GIME replaces the SAM and VDG. Its MMU maps 128 or 512 KB in 8 KB blocks, wi
 borders, keyboard and cartridge). Its video draws the CoCo 1 and 2's modes in compatible mode, and 32, 40 and
 80-column text with attributes and 16-color graphics up to 640 dots in its own, on a composite monitor or the
 CM-8 RGB monitor (`RgbMonitor`).
+
+Scanned video captures the active line's registers, bytes and palette at its start. Later palette writes do
+not recolor captured lines; a write within a line appears at the next line's capture. This is scanline fidelity,
+not dot-by-dot palette timing. Unscanned rendering uses current memory and palette; the outer border still
+uses the current border register. Captured lines are replaced as the next field scans them.
 
 ### The disk controller
 
@@ -145,7 +154,7 @@ The options are:
   dumps, built from the source) and `disks`, JVC or DMK images for drives 0-3;
 - `cassette` and `fastCassette` (on by default);
 - `sound`: `speaker` (the default) or `off`;
-- `speed`: `1` (the default) runs at 0.895 MHz, `2`, `4` or `8` that many times as fast, and `"max"` as fast as
+- `speed`: `1` (the default) runs at real machine speed (0.895 or 1.79 MHz as the guest selects), `2`, `4` or `8` that many times as fast, and `"max"` as fast as
   possible.
 
 The panel's key bar has **Break** (Esc), **Clear** (Home) and **Reset** (Ctrl+F12 or Ctrl+Break), which restarts
@@ -178,6 +187,7 @@ RETURN returns through. The CoCo 3's BASIC has no BASIC thread yet.
 | --- | --- |
 | `CocoMachineTests` | Each Color BASIC and Extended Color BASIC pairing boots, runs typed lines and counts TIMER; the CoCo 3 boots and changes width. |
 | `CocoVideoTests`, `Coco3VideoTests` | The VDG's and GIME's modes, pixel by pixel. |
+| `CocoTimingTests` | Slow, fast and address-dependent machine time, mixed-speed field boundaries, audio rate, and debugger pacing without changing CPU cycle counts. |
 | `CocoPeripheralTests` | A cassette round trip, joysticks, sound and a ROM pack. |
 | `CocoDiskTests` | DSKINI, SAVE, DIR and LOAD on a CoCo 2 and 3, and JVC images. |
 | `FloppyMediaSaveTests` | Floppy writes counted; DMK holding every kind of sector; what JV1, JV3 and JVC list as lost; a JVC header kept; saving through the host; and Disk BASIC's SAVE saved as JVC and DMK, pinned by digest, loading and running again. |

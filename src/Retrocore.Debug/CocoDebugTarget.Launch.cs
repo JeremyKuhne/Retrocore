@@ -160,7 +160,8 @@ internal sealed partial class CocoDebugTarget
     /// <param name="seconds">The emulated seconds.</param>
     internal void Boot(double seconds)
     {
-        _machine.Run((ulong)(seconds * CocoTiming.ClockHertz));
+        ulong due = _machine.Bus.TimeUnits + (ulong)(seconds * MachineHertz);
+        while (_machine.Bus.TimeUnits < due) { _machine.StepCycle(); }
 
         // A program loads between instructions.
         while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }

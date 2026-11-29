@@ -70,7 +70,7 @@ internal sealed class InteractionRun(long id, ulong start, ulong budget)
     internal InputBatch? Input { get; init; }
 
     /// <summary>
-    ///  Gets or sets the guest cycle of the last screen sample, if any.
+    ///  Gets or sets the machine tick of the last screen sample, if any.
     /// </summary>
     internal ulong? LastSample { get; set; }
 

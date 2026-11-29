@@ -17,6 +17,47 @@ public class Coco3VideoTests
     private const int BorderX = 32;
 
     /// <summary>
+    ///  Debugger text and both live and scanned graphics wrap from the top of physical RAM to its first byte.
+    /// </summary>
+    /// <param name="kilobytes">The CoCo 3 RAM size.</param>
+    [TestMethod]
+    [DataRow(128)]
+    [DataRow(512)]
+    public void TextAndGraphicsWrapAtTheTopOfPhysicalRam(int kilobytes)
+    {
+        CocoMachine machine = new(
+            new() { Model = CocoModel.Coco3, RamKilobytes = kilobytes, RgbMonitor = true },
+            CocoRoms.ForCoco3(new byte[CocoRoms.Coco3Size]));
+
+        CocoBus bus = machine.Bus;
+        CocoGime gime = bus.Gime ?? throw new AssertFailedException("A CoCo 3 has a GIME.");
+        int start = (kilobytes * 1024) - 8;
+        gime.Write(0xFF90, 0);
+        gime.Write(0xFF9D, (byte)(start >> 11));
+        gime.Write(0xFF9E, (byte)(start >> 3));
+        gime.Write(0xFF98, 3);
+        gime.Write(0xFF99, 0);
+        bus.Ram.Slice(start, 8).Fill((byte)'A');
+        bus.Ram[..24].Fill((byte)'B');
+        bus.TextRows()[0].Should().Be(new string('A', 8) + new string('B', 24));
+
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 2);
+        gime.Write(0xFFB1, 0);
+        gime.Write(0xFFB2, 63);
+        bus.Ram.Slice(start, 8).Fill(0x11);
+        bus.Ram[..8].Fill(0x22);
+        bus.Coco3Video.Reset();
+        bus.Tick(25 * CocoTiming.UnitsPerLine);
+        foreach (bool scanned in new[] { false, true })
+        {
+            uint[] frame = Render(machine, scanned);
+            Pixel(frame, 319, 0).Should().Be(0xFF000000);
+            Pixel(frame, 320, 0).Should().Be(0xFFFFFFFF);
+        }
+    }
+
+    /// <summary>
     ///  WIDTH 40 shows characters in two palette colors, sixteen dots wide each.
     /// </summary>
     [TestMethod]

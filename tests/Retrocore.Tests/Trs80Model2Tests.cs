@@ -278,6 +278,58 @@ public class Trs80Model2Tests
     }
 
     /// <summary>
+    ///  Vertical sync copies all rendering state without aliasing the live registers or allocating a new snapshot.
+    /// </summary>
+    [TestMethod]
+    public void VideoRegisterSnapshotIsIndependentAndDoesNotAllocate()
+    {
+        byte[] font = new byte[0x800];
+        for (int index = 0; index < font.Length; index++) { font[index] = (byte)(index * 37); }
+        Trs80Model2Video video = new(font);
+        for (int index = 0; index < 0x800; index++) { video.Write(index, (byte)index); }
+
+        void Register(int register, byte value)
+        {
+            video.CrtcWrite(data: false, (byte)register);
+            video.CrtcWrite(data: true, value);
+        }
+
+        Register(1, 40);
+        Register(6, 12);
+        Register(9, 11);
+        Register(10, 0);
+        Register(11, 11);
+        Register(12, 7);
+        Register(13, 0xF0);
+        Register(14, 7);
+        Register(15, 0xF1);
+        video.WideCharacters = true;
+        byte[] expected = new byte[video.Width * video.Height * 4];
+        byte[] actual = new byte[expected.Length];
+        video.Render(expected, scanned: false);
+        while (!video.Tick()) { }
+        for (int register = 0; register < 18; register++) { Register(register, 0); }
+        video.WideCharacters = false;
+        video.Blanked = true;
+        video.Write(0x7F0, 0xFF);
+        video.Render(actual, scanned: true);
+        actual.Should().Equal(expected, "the latched RAM, registers and flags must not alias the live state");
+
+        void Frame()
+        {
+            for (int cycle = 0; cycle < video.CyclesPerFrame; cycle++) { video.Tick(); }
+        }
+
+        Frame();
+        long allocated = Allocations.During(Frame);
+        Console.WriteLine($"Model II video snapshot: {allocated} bytes/frame");
+        allocated.Should().Be(0);
+        video.Render(actual, scanned: true);
+        video.Render(expected, scanned: false);
+        actual.Should().Equal(expected, "the next vertical sync must refresh the reused register snapshot");
+    }
+
+    /// <summary>
     ///  LS-DOS 6.3.1 boots from its DMK image with the SDK's version 5 boot ROM: its welcome screen, the date, its
     ///  prompt and a directory listing. The image is <c>M2LSDOS631.dmk</c> in <c>trs80-disks</c> under
     ///  <see cref="ExternalTestData.Root"/>; the test is inconclusive without it.

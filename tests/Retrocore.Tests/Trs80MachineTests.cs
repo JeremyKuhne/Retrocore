@@ -313,6 +313,37 @@ public class Trs80MachineTests
     }
 
     /// <summary>
+    ///  Signal updates preserve caller-owned pins and reconcile IRQ/NMI after direct edits and CPU restores.
+    /// </summary>
+    [TestMethod]
+    public void SignalUpdatesUseTheCurrentProcessorStateAfterRestore()
+    {
+        Trs80Machine machine = Create(new() { ExpansionInterface = false, RamKilobytes = 16 });
+        machine.Processor.Signals = Z80Signals.Wait | Z80Signals.InterruptRequest | Z80Signals.NonMaskableInterrupt;
+        Z80Snapshot asserted = machine.Processor.CaptureState();
+        machine.StepCycle();
+        machine.Processor.Signals.Should().Be(Z80Signals.Wait, "the machine owns IRQ and NMI, but not WAIT");
+        machine.Processor.RestoreState(asserted);
+        machine.StepCycle();
+        machine.Processor.Signals.Should().Be(Z80Signals.Wait, "restoring pins must not leave a change cache stale");
+
+        machine.Reset();
+        machine.StepCycle();
+        machine.Processor.Signals.Should().Be(Z80Signals.Wait | Z80Signals.NonMaskableInterrupt);
+        machine.Processor.Signals = Z80Signals.Wait;
+        machine.StepCycle();
+        machine.Processor.Signals.Should().Be(Z80Signals.Wait | Z80Signals.NonMaskableInterrupt,
+            "a direct pin edit must not suppress the held reset button");
+
+        machine.Processor.Reset();
+        machine.Run(3);
+        machine.Processor.Signals.Should().Be(Z80Signals.Wait, "NMI releases after four machine cycles");
+        machine.Reset();
+        machine.StepCycle();
+        machine.Processor.Signals.Should().Be(Z80Signals.Wait | Z80Signals.NonMaskableInterrupt);
+    }
+
+    /// <summary>
     ///  Assembles the test ROM into a 12K Level II-sized image.
     /// </summary>
     /// <param name="source">The ROM's source.</param>

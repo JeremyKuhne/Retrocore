@@ -15,7 +15,7 @@ public sealed partial class CocoBus
     /// </summary>
     /// <param name="address">The physical address.</param>
     /// <returns>The byte.</returns>
-    internal byte PhysicalRead(int address) => _ram[(int)((uint)address % (uint)_ram.Length)];
+    internal byte PhysicalRead(int address) => _ram[address & _ramMask];
 
     private byte ReadCoco3(ushort address)
     {
@@ -122,12 +122,12 @@ public sealed partial class CocoBus
         CocoGime gime = Gime3;
         if (address >= 0xFE00 && gime.ConstantVectorPage)
         {
-            return ((0x3F * 0x2000) + (address & 0x1FFF)) & (_ram.Length - 1);
+            return ((0x3F * 0x2000) + (address & 0x1FFF)) & _ramMask;
         }
 
         int block = gime.Block(address >> 13);
         if (block >= 0x3C && !Sam.MapType1) { return -1; }
-        return (int)((uint)((block * 0x2000) + (address & 0x1FFF)) % (uint)_ram.Length);
+        return ((block * 0x2000) + (address & 0x1FFF)) & _ramMask;
     }
 
     private bool IsCartridgeBlock(int block) => Gime3.RomMap == 3 || (Gime3.RomMap < 2 && block >= 0x3E);

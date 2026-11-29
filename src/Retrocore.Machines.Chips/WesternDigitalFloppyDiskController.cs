@@ -345,7 +345,20 @@ public sealed partial class WesternDigitalFloppyDiskController
     internal void Tick()
     {
         if (_motorCycles > 0 && !_motorHeld) { _motorCycles--; }
-        if (_motorCycles > 0) { _rotation = (_rotation + 1) % _rotationCycles; }
+        if (_motorCycles > 0)
+        {
+            // The revolution length is fixed at construction; density changes only the byte clock.
+            if (_rotationCycles > 0)
+            {
+                if (++_rotation == _rotationCycles) { _rotation = 0; }
+            }
+            else
+            {
+                // Preserve modulo behavior for unconstrained constructor inputs, including division by zero.
+                _rotation = (_rotation + 1) % _rotationCycles;
+            }
+        }
+
         bool index = Index;
         if (index && !_wasIndex) { _indexPulses++; }
         _wasIndex = index;

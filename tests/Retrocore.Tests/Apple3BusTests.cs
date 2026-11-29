@@ -258,6 +258,61 @@ public class Apple3BusTests
     }
 
     /// <summary>
+    ///  Every X-byte's bank pair keeps the original mapping across bank writes and resets.
+    /// </summary>
+    /// <param name="ramKilobytes">The installed RAM size.</param>
+    [TestMethod]
+    [DataRow(128)]
+    [DataRow(256)]
+    [DataRow(512)]
+    public void ExtendedBankPairsSurviveBankChangesAndReset(int ramKilobytes)
+    {
+        Apple3Bus bus = Bus(ramKilobytes);
+        int banks = (ramKilobytes / 32) - 1;
+        int mask = ramKilobytes == 512 ? 15 : 7;
+        int system = bus.Ram.Length - 0x8000;
+        ushort[] addresses = [0x0100, 0x1FFF, 0x2000, 0x7FFF, 0x8000, 0x9FFF, 0xA000, 0xFFFF];
+
+        void Check()
+        {
+            for (int x = 0; x < 16; x++)
+            {
+                int bank = x & mask;
+                foreach (ushort address in addresses)
+                {
+                    int expected = bank == mask
+                        ? address < 0x2000 ? system + address
+                            : address < 0xA000 ? address - 0x2000 : system + address - 0x8000
+                        : address < 0x8000 ? (bank % banks * 0x8000) + address
+                            : (((bank % banks) + 1) % banks * 0x8000) + address - 0x8000;
+
+                    bus.ExtendedOffset((byte)(0x80 | x), address).Should().Be(expected);
+                }
+            }
+        }
+
+        Check();
+        SetEnvironment(bus, BaseEnvironment);
+        SetBank(bus, banks - 1);
+        SetZeroPage(bus, 0x18);
+        bus.Ram[system + 0x1410] = (byte)(0x80 | (banks - 1));
+        bus.Ram[0x7FFF] = 0x35;
+        bus.Read(0x0010);
+        bus.Read(0xFFFF).Should().Be(0x35, "the upper partner of the last bank is bank zero");
+        bus.ReadOpcode(0xF000);
+        SetBank(bus, 0);
+        (bus.BankRegister & mask).Should().Be(0);
+        Check();
+        bus.ResetDevices();
+        Check();
+        bus.PowerOn();
+        Check();
+        SetEnvironment(bus, BaseEnvironment);
+        SetBank(bus, banks - 1);
+        Check();
+    }
+
+    /// <summary>
     ///  The processor tells the bus its opcode fetches, so <c>LDA ($20),Y</c> reads through the X-byte, and the next
     ///  instruction does not.
     /// </summary>

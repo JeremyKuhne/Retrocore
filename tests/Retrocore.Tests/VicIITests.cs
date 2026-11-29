@@ -348,6 +348,189 @@ public class VicIITests
         vic.ScannedColour(343, 35).Should().Be(14);
     }
 
+    /// <summary>
+    ///  Snapshot rendering preserves the legacy frame's bytes in every mode, including idle rows and both borders.
+    /// </summary>
+    /// <param name="model">The chip's visible frame geometry.</param>
+    [TestMethod]
+    [DataRow(VicIIModel.Mos6567R8)]
+    [DataRow(VicIIModel.Mos6567R56A)]
+    [DataRow(VicIIModel.Mos6569)]
+    public void SnapshotRenderMatchesLegacyFrame(VicIIModel model)
+    {
+        VicIITestMemory memory = SnapshotMemory();
+        VicII vic = new(memory, model);
+        byte[] registers = new byte[0x40];
+        byte[] actual = new byte[vic.Width * vic.Height * 4];
+        byte[] scanned = new byte[actual.Length];
+        vic.Write(0x11, 0x1B);
+        vic.Write(0x16, 0x08);
+        vic.Write(0x18, 0x14);
+        Advance(vic, vic.CyclesPerFrame * 2);
+        vic.Render(scanned, scanned: true);
+        byte lastFetch = vic.LastFetch;
+        for (int mode = 0; mode < 8; mode++)
+        {
+            for (int variant = 0; variant < 4; variant++)
+            {
+                int vertical = variant == 1 ? 7 : variant == 2 ? 8 : 11;
+                registers[0x11] = (byte)(((mode & 6) << 4) | (variant == 3 ? 0 : 0x10) | vertical);
+                registers[0x16] = (byte)(((mode & 1) << 4) | (variant == 1 ? 7 : variant == 2 ? 11 : 8));
+                registers[0x18] = variant == 2 ? (byte)0xF8 : (byte)0x14;
+                for (int colour = 0; colour < 5; colour++) { registers[0x20 + colour] = (byte)(14 - (colour * 2)); }
+                foreach (int register in new[] { 0x11, 0x16, 0x18, 0x20, 0x21, 0x22, 0x23, 0x24 })
+                {
+                    vic.Write(register, registers[register]);
+                }
+
+                actual.AsSpan().Fill(0xA5);
+                vic.Render(actual, scanned: false);
+                byte[] expected = new byte[actual.Length];
+                LegacySnapshot(vic, memory, registers, expected);
+                Assert.IsTrue(actual.AsSpan().SequenceEqual(expected), $"Model {model}, mode {mode}, variant {variant}");
+            }
+        }
+
+        vic.Render(actual, scanned: true);
+        Assert.IsTrue(actual.AsSpan().SequenceEqual(scanned), "Snapshot rendering must not replace the scanned frame.");
+        Assert.AreEqual(vic.LinesPerFrame - 1, vic.Line);
+        Assert.AreEqual(vic.CyclesPerLine, vic.Cycle);
+        Assert.AreEqual(lastFetch, vic.LastFetch);
+    }
+
+    /// <summary>
+    ///  Repeated renders into caller-owned storage allocate neither a frame nor character scratch arrays.
+    /// </summary>
+    [TestMethod]
+    public void SnapshotRenderAllocatesNoManagedMemory()
+    {
+        const int Frames = 8;
+        VicIITestMemory memory = SnapshotMemory();
+        VicII vic = new(memory, VicIIModel.Mos6569);
+        vic.Write(0x11, 0x1B);
+        vic.Write(0x16, 0x0B);
+        vic.Write(0x18, 0x14);
+        byte[] pixels = new byte[vic.Width * vic.Height * 4];
+        byte[] referencePixels = new byte[pixels.Length];
+        byte[] registers = new byte[0x40];
+        registers[0x11] = 0x1B;
+        registers[0x16] = 0x0B;
+        registers[0x18] = 0x14;
+        LegacyFrames();
+        OptimizedFrames();
+        Assert.IsTrue(pixels.AsSpan().SequenceEqual(referencePixels));
+        long legacyAllocated = Allocations.During(LegacyFrames);
+        long allocated = Allocations.During(OptimizedFrames);
+        Console.WriteLine($"VIC-II {vic.Model}: legacy {legacyAllocated / Frames} bytes/frame; optimized {allocated / Frames} bytes/frame.");
+        Assert.IsTrue(legacyAllocated > (long)Frames * vic.Width * vic.Height);
+        Assert.AreEqual(0L, allocated, "Eight warmed snapshot renders should allocate zero managed bytes.");
+        Assert.IsTrue(pixels.AsSpan().SequenceEqual(referencePixels));
+        Assert.AreEqual((byte)0xFF, pixels[^1]);
+
+        void LegacyFrames()
+        {
+            for (int frame = 0; frame < Frames; frame++) { LegacySnapshot(vic, memory, registers, referencePixels); }
+        }
+
+        void OptimizedFrames()
+        {
+            for (int frame = 0; frame < Frames; frame++) { vic.Render(pixels, scanned: false); }
+        }
+    }
+
+    private static VicIITestMemory SnapshotMemory()
+    {
+        VicIITestMemory memory = new();
+        for (int index = 0; index < memory.Bytes.Length; index++)
+        {
+            memory.Bytes[index] = (byte)((index * 73) ^ (index >> 3) ^ (index >> 8));
+        }
+
+        for (int index = 0; index < memory.Colours.Length; index++) { memory.Colours[index] = (byte)(index * 11); }
+        return memory;
+    }
+
+    // Independent scalar oracle for the pre-optimization indexed-frame renderer, not the chip's row helper.
+    private static void LegacySnapshot(VicII vic, VicIITestMemory memory, byte[] registers, Span<byte> pixels)
+    {
+        byte[] frame = new byte[vic.Width * vic.Height];
+        byte[] graphics = new byte[40];
+        byte[] characters = new byte[40];
+        byte[] colours = new byte[40];
+        int firstLine = vic.Model == VicIIModel.Mos6569 ? 16 : 41;
+        int mode = ((registers[0x11] >> 4) & 6) | ((registers[0x16] >> 4) & 1);
+        int top = (registers[0x11] & 8) != 0 ? 51 : 55;
+        int bottom = (registers[0x11] & 8) != 0 ? 251 : 247;
+        int windowStart = (registers[0x16] & 8) != 0 ? 32 : 39;
+        int windowEnd = (registers[0x16] & 8) != 0 ? 352 : 343;
+        for (int row = 0; row < vic.Height; row++)
+        {
+            int line = (row + firstLine) % vic.LinesPerFrame;
+            int y = line - 48 - (registers[0x11] & 7);
+            bool border = (registers[0x11] & 0x10) == 0 || line < top || line >= bottom;
+            if (!border)
+            {
+                bool shown = y is >= 0 and < 200;
+                for (int column = 0; column < 40; column++)
+                {
+                    int vc = ((y >> 3) * 40) + column;
+                    characters[column] = shown ? memory.Fetch(((registers[0x18] & 0xF0) << 6) | vc) : (byte)0;
+                    colours[column] = shown ? (byte)(memory.FetchColour(vc) & 15) : (byte)0;
+                    int address = !shown ? 0x3FFF : (mode & 2) != 0
+                        ? ((registers[0x18] & 8) << 10) | (vc << 3) | (y & 7)
+                        : ((registers[0x18] & 14) << 10) | (characters[column] << 3) | (y & 7);
+
+                    graphics[column] = memory.Fetch((mode & 4) != 0 ? address & 0x39FF : address);
+                }
+            }
+
+            for (int x = 0; x < vic.Width; x++)
+            {
+                byte colour = (byte)(registers[0x20] & 15);
+                if (!border && x >= windowStart && x < windowEnd)
+                {
+                    int dot = x - 32 - (registers[0x16] & 7);
+                    colour = mode > 4 ? (byte)0 : (byte)(registers[0x21] & 15);
+                    if (dot >= 0)
+                    {
+                        byte character = characters[dot >> 3];
+                        byte foreground = colours[dot >> 3];
+                        byte data = graphics[dot >> 3];
+                        bool set = (data & (0x80 >> (dot & 7))) != 0;
+                        int pair = (data >> (6 - (dot & 6))) & 3;
+                        colour = mode switch
+                        {
+                            0 => set ? foreground : (byte)(registers[0x21] & 15),
+                            1 when (foreground & 8) == 0 => set ? (byte)(foreground & 7) : (byte)(registers[0x21] & 15),
+                            1 => pair == 3 ? (byte)(foreground & 7) : (byte)(registers[0x21 + pair] & 15),
+                            2 => set ? (byte)(character >> 4) : (byte)(character & 15),
+                            3 => pair switch
+                            {
+                                0 => (byte)(registers[0x21] & 15),
+                                1 => (byte)(character >> 4),
+                                2 => (byte)(character & 15),
+                                _ => foreground
+                            },
+                            4 => set ? foreground : (byte)(registers[0x21 + (character >> 6)] & 15),
+                            _ => 0
+                        };
+                    }
+                }
+
+                frame[(row * vic.Width) + x] = colour;
+            }
+        }
+
+        for (int index = 0; index < frame.Length; index++)
+        {
+            uint rgb = VicII.Rgb(frame[index]);
+            pixels[index * 4] = (byte)(rgb >> 16);
+            pixels[(index * 4) + 1] = (byte)(rgb >> 8);
+            pixels[(index * 4) + 2] = (byte)rgb;
+            pixels[(index * 4) + 3] = 0xFF;
+        }
+    }
+
     private static void Advance(VicII vic, int cycles)
     {
         for (int cycle = 0; cycle < cycles; cycle++)

@@ -1,6 +1,6 @@
-;; MODEL 100 ROM: THE MODEL 100'S OWN STATEMENTS: TIME$, DATE$, DAY$, IPL, COM, MDM, KEY, THE 4 MS INTERRUPT,
-;; PSET, PRESET, LINE, PRINT @, CSRLIN, MAX, HIMEM, WIDTH, SOUND, MOTOR, CALL, SCREEN, LCOPY, FILES, KILL, NAME AND
-;; NEW
+;; MODEL 100 ROM: THE MODEL 100'S OWN STATEMENTS AND FUNCTIONS: TIME$, DATE$, DAY$, IPL, COM, MDM, KEY, THE 4 MS
+;; INTERRUPT, PSET, PRESET, LINE, PRINT @, CSRLIN, MAX, HIMEM, WIDTH, SOUND, MOTOR, CALL, SCREEN, LCOPY, FILES,
+;; KILL, NAME AND NEW
 ;;
 ;; Runs at $19AB-$220E. Model100.asm describes the ROM as a whole and how it is named.
 
@@ -19,8 +19,8 @@ ST_TIME:
     JNZ TIMCMD                          ; or TIME$ ON, OFF or STOP
     CALL TIMARG                         ; the time into the buffer
 
-;; Writes the clock's buffer to the clock chip (L_732A), with interrupts off, and returns to the statement's
-;; caller with the text pointer stacked by CLKARG.
+;; Writes the clock's buffer to the clock chip (L_732A), with the 4 ms tick masked (L_765C), and returns to the
+;; statement's caller with the text pointer stacked by CLKARG.
 SETTIM:
     LXI H,$F923                         ; the clock's buffer
     DI
@@ -189,7 +189,7 @@ CLKDIG:
 ;;
 ;; In:    HL = the text after IPL, zero = set at the end of the statement
 ;; Errors: Illegal function call for a name of 10 or more characters
-;; Entry: ST_IPL_2 = forgets it, with A = 0 (Startup.asm's cold start)
+;; Entry: ST_IPL_2 = forgets it, returning A = 0, which Startup.asm's cold start stores at D_F932
 ST_IPL:
     JZ ST_IPL_2                         ; IPL alone forgets it
     CALL CLKAR2                         ; the name
@@ -208,7 +208,7 @@ ST_IPL:
     RET
 
 ST_IPL_1:
-    POP H                               ; drop the text
+    POP H                               ; HL = the text
 
 ST_IPL_2:
     XRA A
@@ -233,6 +233,7 @@ TIMCMD:
 ;; before the next statement.
 ;;
 ;; In:    HL = the trap's state, A = the ON, OFF or STOP token; the text on the stack, then NEWSTT's return
+;; Entry: TRPSET_1 = with the trap already set, for KEYCMD and KEYALL
 TRPSET:
     CALL TRPCMD                         ; on, off or stopped
 
@@ -311,7 +312,7 @@ TRPCMD:
 ;;
 ;; In:    A = the token after ON, HL = the text there
 ;; Out:   B = the first trap's number, C = how many there are, carry = set for none of them; HL = the text, at
-;;   the time string's last character for TIME$
+;;   the token, or for TIME$ the byte before the text after the string, for CHRGTR
 TRPSEL:
     CPI TK_COM
     LXI B,$0001                         ; trap 0, one of them
@@ -687,7 +688,7 @@ GLINE_2:
     JNC GLINE_3
     CMA
     INR A
-    MOV L,E                             ; from the lower row
+    MOV L,E                             ; from the smaller y, the upper row
 
 GLINE_3:
     MOV B,A
@@ -853,7 +854,7 @@ GETXY_1:
 ;;
 ;; In:    HL = the text at the @
 ;; Out:   HL = the text after the comma
-;; Errors: Illegal function call for a position off the screen
+;; Errors: Illegal function call for a column or row off the screen; the row is counted in 8 bits
 PRTAT:
     CALL GETINT                         ; the position
     RST 1
@@ -936,7 +937,10 @@ FN_HIMEM:
     RST 2
     RET
 
-;; WIDTH: only RST 7's hook $3A, for a display that has one; when the hook returns, it goes on into ST_SOUND.
+;; WIDTH: only RST 7's hook $3A, for a display that has one. The cold start points hooks $3A to $5E at FCERR, so
+;; WIDTH is an Illegal function call until a program sets the hook; a hook that returns goes on into ST_SOUND.
+;;
+;; Errors: Illegal function call
 ST_WIDTH:
     RST 7
     .byte $3A                           ; the hook's offset in the table at $FADA
@@ -1007,7 +1011,7 @@ ST_CALL:
     JZ ST_CALL_2
     RST 1
     .byte ','                           ; SYNCHR
-    CPI $2C
+    CPI ','                             ; no A
     JZ ST_CALL_1
     CALL GETBYT                         ; A
     JZ ST_CALL_2
@@ -1029,6 +1033,7 @@ ST_CALL_2:
 ;; SCREEN [mode][, keys]: picks the screen, 0 for the LCD, and shows or hides the function keys' line.
 ;;
 ;; In:    HL = the text after SCREEN, A = the character there
+;; Errors: Illegal function call for a mode other than 0, through SETSCR's hook, until a program sets it
 ST_SCREEN:
     CPI ','                             ; no mode
     LDA D_F638                          ; the screen as it is
@@ -1047,7 +1052,8 @@ ST_SCREEN:
     RET
 
 ;; Sets the screen: 0, the LCD, 40 by 8 with the cursor where it was (D_F640). Any other is set back to 0 and
-;; goes to RST 7's hook $3E first, for an external screen, then is set to 40 by 8 with CLMLST 0.
+;; goes to RST 7's hook $3E, for an external screen; by default the hook is FCERR. A hook that returns has it
+;; set to 40 by 8 with CLMLST 0.
 ;;
 ;; In:    A = the screen
 ;; Keeps: HL
@@ -1072,7 +1078,7 @@ SETSCR_1:
     POP H
     RET
 
-;; LCOPY: prints the screen's 8 lines of 40 characters on the printer.
+;; LCOPY: prints the screen's 8 lines of 40 characters on the printer; the PRINT key comes here too (Devices.asm).
 ;;
 ;; Keeps: HL
 PRTLCD:

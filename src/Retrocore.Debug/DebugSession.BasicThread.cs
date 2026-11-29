@@ -156,7 +156,7 @@ internal sealed partial class DebugSession
             }
 
             // A pause's deadline holds even while another ROM, such as the DFS, is paged in where BASIC is.
-            if (goal.Step == BasicStep.Pause && Target.CycleCount >= goal.Deadline)
+            if (goal.Step == BasicStep.Pause && Target.MachineTicks >= goal.Deadline)
             {
                 Stopped("pause", threadId: BasicThread);
                 return true;
@@ -330,7 +330,7 @@ internal sealed partial class DebugSession
             return;
         }
 
-        ulong deadline = Target.CycleCount + (ulong)(Target.ClockHertz * PauseSeconds);
+        ulong deadline = Target.MachineTicks + (ulong)(Target.MachineHertz * PauseSeconds);
         _basicGoal = new(BasicStep.Pause, Depth: 0, CallsMachine: false, deadline);
     }
 

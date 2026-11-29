@@ -19,7 +19,8 @@ namespace Retrocore.Machines.Coco;
 ///  </para>
 ///  <para>
 ///   Each active line is captured as it starts: the GIME's video registers, PIA 1's VDG mode bits, the SAM's mode,
-///   the line within its character row, and the bytes it shows. Colors are the palette's 6-bit values, shown as a
+///   the line within its character row, the bytes it shows, and the palette. Changes within a line take effect at
+///   the next line's capture, not at individual dots. Colors are the palette's 6-bit values, shown as a
 ///   composite or an RGB monitor would show them. The frame is 640 dots wide inside a border; the compatible modes'
 ///   256 dots are doubled.
 ///  </para>
@@ -50,6 +51,8 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private readonly bool _rgb;
     private readonly LineState[] _lines = new LineState[MaximumLines];
     private readonly byte[] _lineBytes = new byte[MaximumLines * MaximumBytes];
+    private readonly uint[] _linePalettes = new uint[MaximumLines * 16];
+    private readonly bool[] _captured = new bool[MaximumLines];
     private int _unit;
     private int _line;
     private int _position;
@@ -213,7 +216,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     {
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
         Span<uint> palette = stackalloc uint[16];
-        for (int index = 0; index < 16; index++) { palette[index] = Color(_gime.Palette(index)); }
+        CapturePalette(palette);
 
         uint border = Color(_gime.CompatibleVideo ? (byte)0 : _gime.Border);
         output.Fill(border);
@@ -231,6 +234,8 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
             {
                 state = _lines[line];
                 _lineBytes.AsSpan(line * MaximumBytes, MaximumBytes).CopyTo(bytes);
+                if (_captured[line]) { _linePalettes.AsSpan(line * 16, 16).CopyTo(palette); }
+                else { CapturePalette(palette); }
             }
             else
             {
@@ -278,8 +283,15 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
             LineState state = Capture(_position, _lineInRow);
             _lines[active] = state;
             Fetch(state, _lineBytes.AsSpan(active * MaximumBytes, MaximumBytes));
+            CapturePalette(_linePalettes.AsSpan(active * 16, 16));
+            _captured[active] = true;
             Advance(state, ref _position, ref _lineInRow);
         }
+    }
+
+    private void CapturePalette(Span<uint> palette)
+    {
+        for (int index = 0; index < 16; index++) { palette[index] = Color(_gime.Palette(index)); }
     }
 
     /// <inheritdoc/>

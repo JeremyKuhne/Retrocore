@@ -378,9 +378,10 @@ internal sealed partial class DebugSession
 
         if (Target.TypingPace is { } pace)
         {
-            if (Target.CycleCount < _typingDue) { return; }
+            if (Target.MachineTicks < _typingDue) { return; }
             batch.DeliverPhysical(Target, out int code);
-            _typingDue = Target.CycleCount + (code == '\r' ? pace.Line : pace.Key);
+            _typingDue = Target.MachineTicks
+                + (ulong)((code == '\r' ? pace.Line : pace.Key) * Target.MachineHertz / Target.ClockHertz);
         }
         else
         {
@@ -436,9 +437,9 @@ internal sealed partial class DebugSession
         }
         else if (run.Condition == "screenContains" && run.Contains is { } text && (deadline
             || run.LastSample is not { } last
-            || cycles - last >= (ulong)Math.Max(1, Target.ClockHertz / 30)))
+            || Target.MachineTicks - last >= (ulong)Math.Max(1, Target.MachineHertz / 30)))
         {
-            run.LastSample = cycles;
+            run.LastSample = Target.MachineTicks;
             captured = Target.ReadTextSurface(run.Surface);
             bool matched = captured is not null && string.Join('\n', captured.Rows).Contains(text, StringComparison.Ordinal);
             if (matched && run.MatchArmed) { reason = "matched"; }

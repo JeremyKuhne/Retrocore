@@ -48,7 +48,7 @@ internal sealed class MachineHost : DisposableBase
     private ulong _holdAt = ulong.MaxValue;
     private readonly ManualResetEventSlim _held = new(initialState: false);
 
-    // Pasted keys waiting their turn, and the cycle the next one goes in at.
+    // Pasted keys waiting their turn, and the machine tick the next one goes in at.
     private readonly Queue<int> _typing = new();
     private ulong _typingDue;
 
@@ -265,18 +265,23 @@ internal sealed class MachineHost : DisposableBase
     internal ulong CycleCount => Volatile.Read(ref _publishedCycles);
 
     /// <summary>
-    ///  Samples the cycle count and host timestamp together while the machine cannot advance.
+    ///  Samples the cycle count, machine time and host timestamp while the machine cannot advance.
     /// </summary>
-    /// <returns>The machine cycles and matching stopwatch timestamp.</returns>
-    internal (ulong Cycles, long Timestamp) Sample()
+    /// <returns>The debugger cycles, machine ticks and matching stopwatch timestamp.</returns>
+    internal (ulong Cycles, ulong Ticks, long Timestamp) Sample()
     {
-        using (Gate()) { return (_target.CycleCount, Stopwatch.GetTimestamp()); }
+        using (Gate()) { return (_target.CycleCount, _target.MachineTicks, Stopwatch.GetTimestamp()); }
     }
 
     /// <summary>
     ///  Gets the machine's clock in cycles a second.
     /// </summary>
     internal int ClockHertz => _target.ClockHertz;
+
+    /// <summary>
+    ///  Gets the machine's real-time tick rate.
+    /// </summary>
+    internal double MachineHertz => _target.MachineHertz;
 
     /// <summary>
     ///  Gets the number of times the sound ran dry while the machine ran at its real speed.
@@ -717,15 +722,18 @@ internal sealed class MachineHost : DisposableBase
     // Types the next pasted key once its time has come, and sets the time of the one after: longer after a RETURN.
     private void TypeNext()
     {
-        if (_target.CycleCount < _typingDue) { return; }
+        if (_target.MachineTicks < _typingDue) { return; }
         int next = _typing.Dequeue();
         _target.Key(next);
 
         // Without a pace of its own, 30 keys a second and a quarter second for each line, which any of their
         // keyboard queues keeps up with.
-        ulong clock = (ulong)Math.Max(1, _target.ClockHertz);
-        (ulong key, ulong line) = _target.TypingPace is { } pace ? (pace.Key, pace.Line) : (clock / 30, clock / 4);
-        _typingDue = _target.CycleCount + (next == '\r' ? line : key);
+        double clock = _target.MachineHertz;
+        (ulong key, ulong line) = _target.TypingPace is { } pace
+            ? ((ulong)(pace.Key * clock / _target.ClockHertz), (ulong)(pace.Line * clock / _target.ClockHertz))
+            : ((ulong)(clock / 30), (ulong)(clock / 4));
+
+        _typingDue = _target.MachineTicks + (next == '\r' ? line : key);
     }
 
     // Takes the gate for the window, telling the run thread to let it in.
@@ -741,7 +749,7 @@ internal sealed class MachineHost : DisposableBase
     {
         long paceTime = 0;
         ulong paceCycles = 0;
-        int paceClock = 0;
+        double paceClock = 0;
         while (!_stopping)
         {
             bool ahead;
@@ -750,7 +758,7 @@ internal sealed class MachineHost : DisposableBase
                 if (_paceAgain)
                 {
                     paceTime = Stopwatch.GetTimestamp();
-                    paceCycles = _target.CycleCount;
+                    paceCycles = _target.MachineTicks;
                     _paceAgain = false;
                 }
 
@@ -759,11 +767,11 @@ internal sealed class MachineHost : DisposableBase
 
                 // A machine that changes its own clock, as the Model 4 does between 2 and 4 MHz, is paced from the
                 // change at its new clock: the old clock's time is not counted again at the new one.
-                int clock = _target.ClockHertz;
+                double clock = _target.MachineHertz;
                 if (clock != paceClock)
                 {
                     paceTime = slice;
-                    paceCycles = _target.CycleCount;
+                    paceCycles = _target.MachineTicks;
                     paceClock = clock;
                 }
 
@@ -773,13 +781,13 @@ internal sealed class MachineHost : DisposableBase
                 if (accelerated)
                 {
                     paceTime = slice;
-                    paceCycles = _target.CycleCount;
+                    paceCycles = _target.MachineTicks;
                 }
                 else if (_accelerated)
                 {
                     // Pacing starts from here: the last fast slice ran the machine well ahead of its start.
                     paceTime = slice;
-                    paceCycles = _target.CycleCount;
+                    paceCycles = _target.MachineTicks;
                     _audio.Clear();
                 }
 
@@ -793,27 +801,28 @@ internal sealed class MachineHost : DisposableBase
                 // Too far behind, as after the window was dragged, or too far ahead, as nothing else should leave it:
                 // keep time from here rather than racing to catch up or waiting for the clock.
                 ulong lag = (ulong)(clock * speed * MaximumLagSeconds);
-                if (speed != 0 && !accelerated && (due > _target.CycleCount + lag || due + lag < _target.CycleCount))
+                if (speed != 0 && !accelerated && (due > _target.MachineTicks + lag || due + lag < _target.MachineTicks))
                 {
                     paceTime = slice;
-                    paceCycles = _target.CycleCount;
+                    paceCycles = _target.MachineTicks;
                     due = paceCycles;
                 }
 
                 ulong holdAt = _holdAt;
-                due = Math.Min(due, holdAt);
 
                 // With no debugger attached, the machine runs without the debugger's tracking, in batches between
                 // looks at the clock.
                 try
                 {
                     while (_stopped is null
-                        && _target.CycleCount < due
+                        && _target.MachineTicks < due
+                        && _target.CycleCount < holdAt
                         && Stopwatch.GetElapsedTime(slice).TotalMilliseconds < SliceMilliseconds)
                     {
                         // Pasted keys go in as the machine reaches each one's time.
                         if (_typing.Count != 0) { TypeNext(); }
-                        _target.RunCycles((int)Math.Min(BatchCycles, due - _target.CycleCount));
+                        ulong budget = Math.Min(due - _target.MachineTicks, holdAt - _target.CycleCount);
+                        _target.RunCycles((int)Math.Min(BatchCycles, budget));
                     }
                 }
                 catch (InvalidOperationException exception)
@@ -822,7 +831,7 @@ internal sealed class MachineHost : DisposableBase
                     _stopped = exception.Message;
                 }
 
-                ahead = _stopped is not null || _target.CycleCount >= due;
+                ahead = _stopped is not null || _target.MachineTicks >= due || _target.CycleCount >= holdAt;
                 if (_frameWanted)
                 {
                     _frameWanted = false;

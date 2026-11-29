@@ -31,6 +31,7 @@ internal static class SmokeRun
         long started = Stopwatch.GetTimestamp();
         long measureStarted = 0;
         ulong measureCycles = 0;
+        ulong measureTicks = 0;
         bool settled = false;
         bool typed = false;
         int ticks = 0;
@@ -50,7 +51,7 @@ internal static class SmokeRun
             if (!settled && elapsed >= s_settle)
             {
                 settled = true;
-                (measureCycles, measureStarted) = host.Sample();
+                (measureCycles, measureTicks, measureStarted) = host.Sample();
                 window.Screen.Stats.Restart();
             }
 
@@ -64,9 +65,9 @@ internal static class SmokeRun
 
             if (!settled || Stopwatch.GetElapsedTime(measureStarted).TotalSeconds < seconds) { return; }
             timer.Stop();
-            (ulong cycles, long ended) = host.Sample();
+            (ulong cycles, ulong machineTicks, long ended) = host.Sample();
             Report(window, host, Stopwatch.GetElapsedTime(measureStarted, ended).TotalSeconds,
-                cycles - measureCycles, fast * 100 / Math.Max(1, ticks), busyUntil);
+                cycles - measureCycles, machineTicks - measureTicks, fast * 100 / Math.Max(1, ticks), busyUntil);
 
             desktop.Shutdown();
         };
@@ -74,12 +75,12 @@ internal static class SmokeRun
         timer.Start();
     }
 
-    private static void Report(MainWindow window, MachineHost host, double seconds, ulong cycles, int fastPercent, double busyUntil)
+    private static void Report(MainWindow window, MachineHost host, double seconds, ulong cycles, ulong machineTicks, int fastPercent, double busyUntil)
     {
         FrameStats stats = window.Screen.Stats;
         bool reached = host.ScreenText().Contains("42", StringComparison.Ordinal);
         double hertz = cycles / seconds;
-        double speed = hertz / host.ClockHertz;
+        double speed = machineTicks / seconds / host.MachineHertz;
         Console.Out.WriteLine($"machine: {host.Name}");
         Console.Out.WriteLine(FormattableString.Invariant($"seconds: {seconds:0.000}"));
         if (stats.FirstFrame is { } first)
@@ -89,7 +90,7 @@ internal static class SmokeRun
 
         Console.Out.WriteLine(FormattableString.Invariant($"display frames: {stats.Frames} ({stats.Frames / seconds:0.0} a second), pictures drawn: {stats.Drawn}"));
         Console.Out.WriteLine(FormattableString.Invariant($"frame time ms: median {stats.Percentile(50):0.00}, p99 {stats.Percentile(99):0.00}, max {stats.Percentile(100):0.00}"));
-        Console.Out.WriteLine(FormattableString.Invariant($"emulated speed: {speed:0.000}x of {host.ClockHertz} Hz"));
+        Console.Out.WriteLine(FormattableString.Invariant($"emulated speed: {speed:0.000}x of {host.MachineHertz} machine ticks/s"));
         Console.Out.WriteLine(FormattableString.Invariant($"emulated throughput: {hertz / 1e6:0.000} MHz, {cycles:N0} cycles"));
         Console.Out.WriteLine(FormattableString.Invariant(
             $"tape speed: {host.GetMediaSpeed(tape: true)}, disk speed: {host.GetMediaSpeed(tape: false)}, running fast {fastPercent}% of the time, drives last busy {busyUntil:0.0} s after start"));

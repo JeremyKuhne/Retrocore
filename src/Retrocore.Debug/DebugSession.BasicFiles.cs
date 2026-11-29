@@ -110,32 +110,32 @@ internal sealed partial class DebugSession
     private void ReachPrompt()
     {
         ForgetBoundaries();
-        ulong end = Target.CycleCount + (ulong)(Target.ClockHertz * Target.BasicBootSeconds);
-        ulong press = Target.CycleCount + (ulong)Target.ClockHertz;
+        ulong end = Target.MachineTicks + (ulong)(Target.MachineHertz * Target.BasicBootSeconds);
+        ulong press = Target.MachineTicks + (ulong)Target.MachineHertz;
         BasicRom? rom = Target.BasicRom;
-        ulong look = Target.CycleCount;
-        while (Target.CycleCount < end)
+        ulong look = Target.MachineTicks;
+        while (Target.MachineTicks < end)
         {
             // Once a second until the prompt, as the ROM may not be reading the keyboard yet.
-            if (Target.PressesReturnForPrompt && Target.CycleCount >= press)
+            if (Target.PressesReturnForPrompt && Target.MachineTicks >= press)
             {
                 Target.Key('\r');
-                press += (ulong)Target.ClockHertz;
+                press += (ulong)Target.MachineHertz;
             }
 
             // A BASIC loaded from disk is looked for each tenth of a second of the machine's time, as the check reads
             // memory.
-            if (rom is null && Target.IsInstructionBoundary && Target.CycleCount >= look)
+            if (rom is null && Target.IsInstructionBoundary && Target.MachineTicks >= look)
             {
                 rom = Target.BasicRom;
-                look += (ulong)(Target.ClockHertz / 10);
+                look += (ulong)(Target.MachineHertz / 10);
             }
 
             if (rom is not null && Target.IsInstructionBoundary && Target.ProgramCounter == rom.Prompt && Target.BasicPagedIn)
             {
                 // The prompt's own code sets up the line BASIC waits on; a little more and BASIC is waiting.
-                ulong settle = Target.CycleCount + (ulong)(Target.ClockHertz / 10);
-                while (Target.CycleCount < settle) { Target.StepCycle(); }
+                ulong settle = Target.MachineTicks + (ulong)(Target.MachineHertz / 10);
+                while (Target.MachineTicks < settle) { Target.StepCycle(); }
                 return;
             }
 

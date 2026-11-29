@@ -145,6 +145,11 @@ public sealed partial class CocoBus : IProcessorBus
     public CocoAudio Audio { get; } = new();
 
     /// <summary>
+    ///  Gets elapsed machine time in eight-crystal-period units, retained across RESET.
+    /// </summary>
+    public ulong TimeUnits { get; private set; }
+
+    /// <summary>
     ///  Gets or sets the ROM pack in the cartridge port, or null.
     /// </summary>
     public CocoCartridge? Cartridge { get; set; }
@@ -383,6 +388,7 @@ public sealed partial class CocoBus : IProcessorBus
     /// <param name="units">The cycle's time units.</param>
     internal void Tick(int units)
     {
+        TimeUnits += (ulong)units;
         if (_video3 is not null)
         {
             _video3.Tick(units);

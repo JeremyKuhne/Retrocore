@@ -91,11 +91,13 @@ internal sealed partial class DebugSession
     // Set when the speed changes, so the running loop paces again from where the machine is.
     private volatile bool _paceAgain;
 
-    // The measured speed, as a multiple of the clock: emulated cycles against the wall clock over about half a
+    // The measured speed, as a multiple of the clock: machine time against the wall clock over about half a
     // second of running, or NaN until a half second has run.
     private long _measureTime;
     private ulong _measureCycles;
+    private ulong _measureTicks;
     private double _measured = double.NaN;
+    private double _measuredHertz;
 
     // Each launch sends the initialized event and waits for its own configurationDone, so the breakpoints and
     // exception filters sent in answer to it are in place before the machine starts. A configurationDone that came
@@ -966,9 +968,40 @@ internal sealed partial class DebugSession
     {
         if (!(seconds is >= 0 and <= 60)) { throw new ArgumentException("bootSeconds must be from 0 to 60."); }
         ForgetBoundaries();
-        Target.RunCycles((int)(seconds * Target.ClockHertz));
+        if (!HasOwnMachineClock)
+        {
+            Target.RunCycles((int)(seconds * Target.ClockHertz));
+        }
+        else
+        {
+            ulong due = Target.MachineTicks + (ulong)(seconds * Target.MachineHertz);
+            while (Target.MachineTicks < due)
+            {
+                Target.RunCycles((int)Math.Min(256UL, due - Target.MachineTicks));
+            }
+        }
+
         while (!Target.IsInstructionBoundary) { Target.StepCycle(); }
         Target.CallStack.Reset();
+    }
+
+    // Whether machine time runs apart from the CPU clock, as the CoCo's slow and fast cycles do. Launch loops on other
+    // targets count each step as one cycle, as they always have, even where the bus stretches cycles, as the BBC
+    // Micro's does.
+    private bool HasOwnMachineClock => Target.MachineHertz != Target.ClockHertz;
+
+    // Steps one cycle and returns the machine time it took: one on a target whose machine time is its CPU clock.
+    private long StepMachineTime()
+    {
+        if (!HasOwnMachineClock)
+        {
+            Target.StepCycle();
+            return 1;
+        }
+
+        ulong before = Target.MachineTicks;
+        Target.StepCycle();
+        return (long)(Target.MachineTicks - before);
     }
 
     // Puts a project target's cards in the machine's slots, as a saved machine's go in: every one must, or the launch
@@ -2161,7 +2194,7 @@ internal sealed partial class DebugSession
 
                     // Sound made while stopped would play as a burst; the panel hears only what runs from here.
                     Target.TakeAudio();
-                    paceCycles = Target.CycleCount;
+                    paceCycles = Target.MachineTicks;
                     StartMeasuring();
                     _running = token;
                 }
@@ -2189,7 +2222,7 @@ internal sealed partial class DebugSession
 
                         for (int count = 0; !token.IsCancellationRequested; count++)
                         {
-                            bool canAdvance = Target.CycleCount < due;
+                            bool canAdvance = Target.MachineTicks < due;
                             InteractionRun? interaction = _interaction;
                             if (!canAdvance && interaction is null) { break; }
 
@@ -2251,7 +2284,7 @@ internal sealed partial class DebugSession
 
                         if (token.IsCancellationRequested) { return; }
                         bool backpressured = _transport is { Backpressured: true };
-                        ahead = backpressured || Target.CycleCount >= due;
+                        ahead = backpressured || Target.MachineTicks >= due;
 
                         // A disk the machine ejected is kept in the journal as it goes, not at the next checkpoint.
                         if (HasEjected()) { CheckpointSoon(); }
@@ -2345,7 +2378,7 @@ internal sealed partial class DebugSession
 
     private const double SliceMilliseconds = 10;
 
-    // The cycle count running should reach by now: the machine's clock since pacing started, or no limit when
+    // The machine tick running should reach by now: elapsed machine time since pacing started, or no limit when
     // unthrottled. Falling far behind starts the pacing over rather than racing to catch up.
     private ulong Due(ref long paceTime, ref ulong paceCycles)
     {
@@ -2354,24 +2387,24 @@ internal sealed partial class DebugSession
         {
             _paceAgain = false;
             paceTime = Stopwatch.GetTimestamp();
-            paceCycles = Target.CycleCount;
+            paceCycles = Target.MachineTicks;
         }
 
         if (MediaSpeedSettings.Accelerated)
         {
             // Pacing starts over once the acceleration ends, rather than waiting for the clock to catch up.
             paceTime = Stopwatch.GetTimestamp();
-            paceCycles = Target.CycleCount;
+            paceCycles = Target.MachineTicks;
             return ulong.MaxValue;
         }
 
-        double hertz = Target.ClockHertz * _speed;
+        double hertz = Target.MachineHertz * _speed;
         double seconds = Stopwatch.GetElapsedTime(paceTime).TotalSeconds;
         ulong due = paceCycles + (ulong)(seconds * hertz);
-        if (due > Target.CycleCount + (ulong)(hertz / 10))
+        if (due > Target.MachineTicks + (ulong)(hertz / 10))
         {
             paceTime = Stopwatch.GetTimestamp();
-            paceCycles = Target.CycleCount;
+            paceCycles = Target.MachineTicks;
             due = paceCycles + (ulong)(hertz / 100);
         }
 
@@ -2393,6 +2426,7 @@ internal sealed partial class DebugSession
     {
         _measureTime = Stopwatch.GetTimestamp();
         _measureCycles = Target.CycleCount;
+        _measureTicks = Target.MachineTicks;
         _measured = double.NaN;
     }
 
@@ -2402,9 +2436,11 @@ internal sealed partial class DebugSession
         long now = Stopwatch.GetTimestamp();
         double seconds = Stopwatch.GetElapsedTime(_measureTime, now).TotalSeconds;
         if (seconds < 0.5) { return; }
-        _measured = (Target.CycleCount - _measureCycles) / seconds / Target.ClockHertz;
+        _measured = (Target.MachineTicks - _measureTicks) / seconds / Target.MachineHertz;
+        _measuredHertz = (Target.CycleCount - _measureCycles) / seconds;
         _measureTime = now;
         _measureCycles = Target.CycleCount;
+        _measureTicks = Target.MachineTicks;
     }
 
     // A frame's speed: the setting, and while running the measured multiple and the clock it amounts to.
@@ -2418,7 +2454,7 @@ internal sealed partial class DebugSession
 
         bool measured = running && !double.IsNaN(_measured);
         speed["actual"] = measured ? Math.Round(_measured, 3) : null;
-        speed["hertz"] = measured ? Math.Round(_measured * Target.ClockHertz) : null;
+        speed["hertz"] = measured ? Math.Round(_measuredHertz) : null;
         return speed;
     }
 

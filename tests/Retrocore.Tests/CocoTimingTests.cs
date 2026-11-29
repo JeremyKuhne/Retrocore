@@ -1,0 +1,267 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Debug;
+using Retrocore.Machines.Acorn;
+using Retrocore.Machines.Coco;
+using System.Diagnostics;
+using System.Reflection;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Machine time stays independent of 6809 cycles across the SAM's speed modes.
+/// </summary>
+[TestClass]
+public class CocoTimingTests
+{
+    /// <summary>
+    ///  One second of machine time produces the same fields at either CPU speed.
+    /// </summary>
+    /// <param name="model">The board.</param>
+    /// <param name="fast">Whether every CPU cycle is fast.</param>
+    [TestMethod]
+    [DataRow(CocoModel.Coco1, false)]
+    [DataRow(CocoModel.Coco1, true)]
+    [DataRow(CocoModel.Coco2, false)]
+    [DataRow(CocoModel.Coco2, true)]
+    [DataRow(CocoModel.Coco3, false)]
+    [DataRow(CocoModel.Coco3, true)]
+    public void MachineSecondHasTheSameFieldRate(CocoModel model, bool fast)
+    {
+        CocoMachine machine = Create(model);
+        IDebugTarget target = new CocoDebugTarget(machine);
+        RecordingAudioTests audio = new();
+        machine.Bus.Audio.Sink = audio;
+        if (fast) { machine.Bus.Sam.Write(0xFFD9); }
+        ulong ticks = (ulong)target.MachineHertz;
+        ulong cycles = fast ? ticks : ticks / 2;
+        target.RunCycles((int)cycles);
+        target.CycleCount.Should().Be(cycles);
+        target.MachineTicks.Should().Be(cycles * (fast ? 1UL : 2UL));
+        double seconds = target.MachineTicks / target.MachineHertz;
+        seconds.Should().BeApproximately(1, 0.000002);
+        long fields = model == CocoModel.Coco3 ? machine.Bus.Coco3Video.Fields : machine.Bus.Video.Fields;
+        fields.Should().Be(59);
+        ((double)target.MachineTicks / (114 * 262)).Should().BeApproximately(59.923, 0.001);
+        target.ClockHertz.Should().Be(894_886);
+        machine.Bus.Audio.Flush();
+        audio.Frames.Should().Be(47_999);
+    }
+
+    /// <summary>
+    ///  A field with half slow and half fast execution ends at the same time, including the GIME's line timer.
+    /// </summary>
+    /// <param name="model">The board.</param>
+    [TestMethod]
+    [DataRow(CocoModel.Coco1)]
+    [DataRow(CocoModel.Coco2)]
+    [DataRow(CocoModel.Coco3)]
+    public void MixedSpeedFieldEndsAtItsMachineTimeBoundary(CocoModel model)
+    {
+        CocoMachine machine = Create(model);
+        IDebugTarget target = new CocoDebugTarget(machine);
+        CocoGime? gime = machine.Bus.Gime;
+        gime?.Write(0xFF92, CocoGime.TimerInterrupt);
+        gime?.Write(0xFF95, 5);
+        gime?.Write(0xFF94, 1);
+        int half = 114 * 262 / 2;
+        target.RunCycles(half / 2);
+        machine.Bus.Sam.Write(0xFFD9);
+        target.RunCycles(half - 1);
+        long Fields() => model == CocoModel.Coco3 ? machine.Bus.Coco3Video.Fields : machine.Bus.Video.Fields;
+        Fields().Should().Be(0);
+        gime?.PendingIrq.Should().Be(0);
+        target.StepCycle();
+        Fields().Should().Be(1);
+        target.MachineTicks.Should().Be(114UL * 262);
+        target.CycleCount.Should().Be((ulong)(half / 2 + half));
+        gime?.PendingIrq.Should().Be(CocoGime.TimerInterrupt);
+    }
+
+    /// <summary>
+    ///  Speed switches retain time already elapsed and RESET does not rewind the pacing clock.
+    /// </summary>
+    /// <param name="model">The board.</param>
+    [TestMethod]
+    [DataRow(CocoModel.Coco2)]
+    [DataRow(CocoModel.Coco3)]
+    public void MixedSpeedsAccumulateTimeWithoutChangingCycleCounts(CocoModel model)
+    {
+        CocoMachine machine = Create(model);
+        IDebugTarget target = new CocoDebugTarget(machine);
+        target.RunCycles(101);
+        target.MachineTicks.Should().Be(202);
+        machine.Bus.Sam.Write(0xFFD9);
+        target.RunCycles(203);
+        target.MachineTicks.Should().Be(405);
+        machine.Bus.Sam.Write(0xFFD8);
+        target.RunCycles(307);
+        target.MachineTicks.Should().Be(1019);
+        target.CycleCount.Should().Be(611);
+        machine.Reset();
+        target.MachineTicks.Should().Be(1019);
+        target.StepCycle();
+        target.MachineTicks.Should().Be(1021);
+    }
+
+    /// <summary>
+    ///  The address-dependent rate counts RAM reads slow on the CoCo 1 and 2; the CoCo 3 runs it all fast.
+    /// </summary>
+    /// <param name="model">The board.</param>
+    [TestMethod]
+    [DataRow(CocoModel.Coco1)]
+    [DataRow(CocoModel.Coco2)]
+    [DataRow(CocoModel.Coco3)]
+    public void AddressDependentExecutionCountsEachAccessTime(CocoModel model)
+    {
+        CocoMachine machine = Create(model);
+        machine.Bus.Sam.Write(0xFFD7);
+        IDebugTarget target = new CocoDebugTarget(machine);
+        ulong expected = 0;
+        int slow = 0;
+        for (int cycle = 0; cycle < 1000; cycle++)
+        {
+            target.StepCycle();
+            ProcessorCycle access = target.LastCycle;
+            bool ram = model != CocoModel.Coco3 && access.Operation != BusOperation.None && access.Address < 0x8000;
+            if (ram) { slow++; }
+            expected += ram ? 2UL : 1UL;
+        }
+
+        if (model == CocoModel.Coco3) { slow.Should().Be(0); }
+        else { slow.Should().BeGreaterThan(0).And.BeLessThan(1000); }
+
+        target.CycleCount.Should().Be(1000);
+        target.MachineTicks.Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  DebugSession's boot duration uses machine time, including a CPU speed switch.
+    /// </summary>
+    /// <param name="fast">Whether the CPU runs fast.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void DebugBootUsesMachineTime(bool fast)
+    {
+        CocoMachine machine = Create(CocoModel.Coco2);
+        IDebugTarget target = new CocoDebugTarget(machine);
+        if (fast) { machine.Bus.Sam.Write(0xFFD9); }
+        DebugSession session = Session(target);
+        Invoke(session, "Boot", 0.02);
+        double seconds = target.MachineTicks / target.MachineHertz;
+        seconds.Should().BeApproximately(0.02, 0.00008);
+        double expected = target.ClockHertz * 0.02 * (fast ? 2 : 1);
+        ((double)target.CycleCount).Should().BeApproximately(expected, 64);
+
+        // The launch's own boot, before a program loads, counts the same machine time.
+        ulong ticks = target.MachineTicks;
+        ulong cycles = target.CycleCount;
+        ((CocoDebugTarget)target).Boot(0.02);
+        ((target.MachineTicks - ticks) / target.MachineHertz).Should().BeApproximately(0.02, 0.00008);
+        ((double)(target.CycleCount - cycles)).Should().BeApproximately(expected, 64);
+    }
+
+    /// <summary>
+    ///  The debugger's due clock counts old and new speeds once, and its speed report keeps CPU hertz separate.
+    /// </summary>
+    [TestMethod]
+    public void DebugPacingAndMeasurementUseElapsedMachineTime()
+    {
+        CocoMachine machine = Create(CocoModel.Coco2);
+        IDebugTarget target = new CocoDebugTarget(machine);
+        DebugSession session = Session(target);
+        Invoke(session, "StartMeasuring");
+        Set(session, "_measureTime", Stopwatch.GetTimestamp() - Stopwatch.Frequency);
+        target.RunCycles(100_000);
+        machine.Bus.Sam.Write(0xFFD9);
+        target.RunCycles(100_000);
+        Invoke(session, "Measure");
+        JsonObject speed = (JsonObject)(Invoke(session, "SpeedJson", true) ?? throw new AssertFailedException("No speed report."));
+
+        double actual = speed["actual"]?.GetValue<double>() ?? throw new AssertFailedException("No measured speed.");
+        double hertz = speed["hertz"]?.GetValue<double>() ?? throw new AssertFailedException("No CPU hertz.");
+        (hertz / actual).Should().BeApproximately(200_000 * target.MachineHertz / 300_000, 5_000);
+
+        long origin = Stopwatch.GetTimestamp() - Stopwatch.Frequency / 20;
+        object[] args = [origin, target.MachineTicks];
+        ulong earliest = target.MachineTicks + (ulong)(Stopwatch.GetElapsedTime(origin).TotalSeconds * target.MachineHertz);
+        ulong due = (ulong)(Invoke(session, "Due", args) ?? throw new AssertFailedException("No due time."));
+        ulong latest = target.MachineTicks + (ulong)(Stopwatch.GetElapsedTime(origin).TotalSeconds * target.MachineHertz);
+        if ((long)args[0] != origin)
+        {
+            due.Should().Be(target.MachineTicks + (ulong)(target.MachineHertz / 100));
+        }
+        else
+        {
+            due.Should().BeInRange(earliest, latest);
+        }
+
+        target.RunCycles(1);
+        target.CycleCount.Should().Be(200_001);
+        target.MachineTicks.Should().Be(300_001);
+    }
+
+    /// <summary>
+    ///  A target whose machine time is its CPU clock keeps counting boot time in CPU steps, even where its bus
+    ///  stretches cycles, as the BBC Micro's 1 MHz devices do.
+    /// </summary>
+    [TestMethod]
+    public void DebugBootOnABbcStillCountsCpuSteps()
+    {
+        // LDA $FE40 (the system VIA, a stretched access) / JMP back.
+        byte[] mos = new byte[0x4000];
+        mos[0] = 0xAD;
+        mos[1] = 0x40;
+        mos[2] = 0xFE;
+        mos[3] = 0x4C;
+        mos[4] = 0x00;
+        mos[5] = 0xC0;
+        mos[0x3FFC] = 0x00;
+        mos[0x3FFD] = 0xC0;
+        BbcMachine machine = new(new BbcRoms(mos, new byte[960]));
+        BbcDebugTarget target = new(machine);
+        DebugSession session = Session(target);
+        ulong start = machine.Processor.CycleCount;
+        Invoke(session, "Boot", 0.01);
+        ulong steps = machine.Processor.CycleCount - start;
+        ulong expected = (ulong)(0.01 * target.ClockHertz);
+        steps.Should().BeInRange(expected, expected + 8);
+        target.CycleCount.Should().BeGreaterThan(steps + 1000);
+    }
+
+    private static DebugSession Session(IDebugTarget target)
+    {
+        DebugSession session = new();
+        Set(session, "_target", target);
+        MediaSpeedPolicy policy = new(target);
+        policy.Set(tape: true, MediaSpeed.Normal);
+        Set(session, "_mediaSpeed", policy);
+        return session;
+    }
+
+    private static void Set(DebugSession session, string name, object value) =>
+        (typeof(DebugSession).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new AssertFailedException($"No field {name}."))
+            .SetValue(session, value);
+
+    private static object? Invoke(DebugSession session, string name, params object[] args) =>
+        (typeof(DebugSession).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new AssertFailedException($"No method {name}."))
+            .Invoke(session, args);
+
+    private static CocoMachine Create(CocoModel model)
+    {
+        // LDA $00 / BRA back to LDA: independently supplied bus accesses, including a RAM read.
+        byte[] rom = new byte[model == CocoModel.Coco3 ? 0x8000 : 0x2000];
+        int code = model == CocoModel.Coco3 ? 0x2000 : 0;
+        rom[code] = 0x96;
+        rom[code + 1] = 0x00;
+        rom[code + 2] = 0x20;
+        rom[code + 3] = 0xFC;
+        rom[^2] = 0xA0;
+        CocoRoms roms = model == CocoModel.Coco3 ? CocoRoms.ForCoco3(rom) : CocoRoms.ForCoco12(rom, []);
+        return new(new() { Model = model, RamKilobytes = model == CocoModel.Coco3 ? 128 : 64 }, roms);
+    }
+}

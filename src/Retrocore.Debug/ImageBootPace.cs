@@ -12,13 +12,13 @@ namespace Retrocore.Debug;
 /// <param name="Began">The wall-clock origin.</param>
 /// <param name="Speed">The speed multiplier, or zero to run unthrottled.</param>
 /// <param name="Clock">The guest clock in hertz.</param>
-/// <param name="Start">The guest-cycle origin.</param>
-internal readonly record struct ImageBootPace(long Began, double Speed, int Clock, long Start = 0)
+/// <param name="Start">The guest-tick origin.</param>
+internal readonly record struct ImageBootPace(long Began, double Speed, double Clock, long Start = 0)
 {
     /// <summary>
     ///  Waits if media work is ahead of the selected speed.
     /// </summary>
-    /// <param name="cycles">The cycles run so far.</param>
+    /// <param name="cycles">The machine ticks run so far.</param>
     /// <param name="transport">The adapter that can cancel this launch.</param>
     internal void Wait(long cycles, DapTransport? transport)
     {

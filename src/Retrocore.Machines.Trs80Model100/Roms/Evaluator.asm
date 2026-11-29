@@ -7,9 +7,9 @@
 ;;   operators after it through OPTAB's precedences, and APPLOP brings both operands to the wider type and
 ;;   dispatches through INTDSP, SNGDSP or DBLDSP. Relations, AND to IMP, MOD and \ have routines of their own.
 ;; - EVAL reads a number, a variable, a string, a parenthesized expression, a unary minus or NOT, and the
-;;   functions: ERR, ERL, TIME$, DATE$, DAY$, MAXFILES and MAXRAM, HIMEM, VARPTR, the functions whose tokens
-;;   come before FUNDSP's (INPUT$, a statement's token, and INSTR, INKEY$, STRING$, CSRLIN and DSKI$, after the
-;;   statements'), and the rest through FUNDSP.
+;;   functions: ERR, ERL, TIME$, DATE$, DAY$, MAXFILES and MAXRAM, HIMEM, VARPTR, INPUT$ (INPUT's token and a
+;;   dollar sign), the functions whose tokens follow the statements' ($C6-$CA: STRING$, INSTR, DSKI$, INKEY$ and
+;;   CSRLIN), and the rest through FUNDSP.
 ;; - LPOS, POS, INP and OUT, and the argument helpers GETINT and GETBYT.
 ;;
 ;; The FAC's value takes VALTYP's bytes: a single 4 bytes from $FC18, a double 8, an integer 2 at $FC1A, and a
@@ -434,8 +434,8 @@ VARRET:
     POP H
     RET
 
-;; Evaluates the functions whose tokens come before FUNDSP's (INPUT$ is a statement's; INSTR, INKEY$, STRING$,
-;; CSRLIN and DSKI$ follow the statements), then the rest through FUNDSP.
+;; Evaluates INPUT$ (INPUT's token and a dollar sign) and the functions whose tokens follow the statements'
+;; ($C6-$CA), then the rest through FUNDSP.
 NTVARP:
     CPI TK_INSTR
     JZ FN_INSTR

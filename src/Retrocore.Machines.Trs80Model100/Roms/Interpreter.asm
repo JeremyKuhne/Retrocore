@@ -16,8 +16,8 @@
 ;;   DELETE, and FNDLIN finds a line by its number.
 ;; - CRUNCH tokenizes a line into KBUF: each reserved word in RESLST becomes its one-byte token. Numbers, strings,
 ;;   DATA and remarks stay as typed.
-;; - FOR builds its 25-byte stack entry; NEWSTT runs a statement at a time, checking for ON COM, ON KEY and ON
-;;   TIME$ traps and for BREAK, and GONE dispatches each statement through STMDSP. CHRGTR reads the text,
+;; - FOR builds its 25-byte stack entry; NEWSTT runs a statement at a time, checking for ON COM (or MDM), ON KEY and
+;;   ON TIME$ traps and for BREAK, and GONE dispatches each statement through STMDSP. CHRGTR reads the text,
 ;;   skipping blanks.
 ;;
 ;; Runs at $0401-$0871. Model100.asm describes the ROM as a whole and how it is named.
@@ -247,7 +247,7 @@ LEPSKP:
     RST 4                               ; OUTDO
     MOV A,M
     RST 4
-    RST 2                               ; CHRGTR: the second letter, as it is
+    RST 2                               ; CHRGTR: the second letter, which may be a digit
     RST 4
     LXI H,ERRMSG                        ; " Error"
     PUSH H
@@ -542,8 +542,9 @@ LOOP:
 ;; letter, so GO TO is GOTO. A question mark is PRINT. A colon goes before ELSE, and an apostrophe is stored as
 ;; :REM'. Strings, the rest of a DATA statement up to a colon, and the rest of the line after REM or an
 ;; apostrophe are copied as typed. Numbers stay as text: digits, the colon and the semicolon are copied as they
-;; are. A character with bit 7 set is dropped everywhere but in a string, DATA included. This is Level II's
-;; CRUNCH, with the dropped characters and the way back from the apostrophe's REM the Model 100's.
+;; are. A character with bit 7 set is dropped everywhere but in a string, even in DATA and remarks. This is Level
+;; II's CRUNCH; the dropped characters are the Model 100's, and so is the route by which the text after an
+;; apostrophe's :REM' is copied as typed (STUFFH and NODATT).
 ;;
 ;; In:    HL = the line, ending in a zero byte
 ;; Out:   KBUF = the crunched line and three zero bytes, HL = KBUF-1, BC = the line's length in the program:

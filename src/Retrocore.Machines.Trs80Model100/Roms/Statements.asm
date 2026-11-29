@@ -3,8 +3,8 @@
 ;;
 ;; Microsoft's control and input-output statements, in MBASIC's order and mostly its code (Mbasic/Statements.asm and
 ;; PrintInput.asm), with the Model 100's own: DEF sets types only (DEFINT, DEFSNG, DEFDBL and DEFSTR are DEF and the
-;; rest of the word), ON also sets ON COM, ON MDM, ON KEY and ON TIME$ traps, a trap's GOSUB is made by TRPGOS, and
-;; PRINT has PRINT @. In order:
+;; rest of the word), ON also sets ON COM (and ON MDM, the same trap), ON KEY and ON TIME$ traps, a trap's GOSUB is
+;; made by TRPGOS, and PRINT has PRINT @. In order:
 ;;
 ;; - ST_DEF and DEFCON set DEFTBL's types; INTIDX and FCERR; LINSPC and LINGET read line numbers.
 ;; - RUN, GOSUB, GOTO and RETURN. A GOSUB's stack entry is 7 bytes: the GOSUB token, a word that is zero for a
@@ -248,7 +248,7 @@ ULERR:
     MVI E,ERR_UL
     JMP ERROR
 
-;; Makes the GOSUB of an ON COM, ON MDM, ON KEY or ON TIME$ trap: stacks its entry with the trap's in place of
+;; Makes the GOSUB of an ON COM (or MDM), ON KEY or ON TIME$ trap: stacks its entry with the trap's in place of
 ;; GOSUB's zero word, and runs the trap's line.
 ;;
 ;; Remarks: RETURN turns the trap back on from the word (L_3FC7).
@@ -460,7 +460,7 @@ COPNUM:
     POP H                               ; HL = the text
     RET
 
-;; ON: ON ERROR GOTO sets or clears the error trap; ON COM, ON MDM, ON KEY and ON TIME$ GOSUB set their traps' lines;
+;; ON: ON ERROR GOTO sets or clears the error trap; ON COM (or MDM), ON KEY and ON TIME$ GOSUB set their traps' lines;
 ;; ON n GOTO and ON n GOSUB go to the nth line.
 ;;
 ;; In:    A = the character after ON, HL = the text at it
@@ -495,11 +495,11 @@ RESTRP:
     MOV E,A
     JMP ERRESM
 
-;; Sets the lines of ON COM GOSUB, ON MDM GOSUB, ON KEY GOSUB and ON TIME$ GOSUB: a list of lines, one for each
-;; trap, a line 0 or a missing one leaving none.
+;; Sets the lines of ON COM GOSUB, ON KEY GOSUB and ON TIME$ GOSUB (ON MDM GOSUB is ON COM's): a list of lines, one
+;; for each trap, a line 0 or a missing one leaving none.
 ;;
-;; Remarks: L_1AFC reads COM, MDM, KEY or TIME$, with B = the first trap's number and C = how many there are, or carry
-;; for none of them; L_1B22 stores trap A's line DE.
+;; Remarks: L_1AFC reads COM, MDM (COM's trap), KEY or TIME$, with B = the first trap's number and C = how many
+;; there are, or carry for none of them; L_1B22 stores trap A's line DE.
 ONTRAP:
     CALL L_1AFC
     JC NTOERR                           ; not a trap: ON n

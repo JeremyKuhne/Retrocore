@@ -48,6 +48,46 @@ public class Apple2AudioTests
     }
 
     /// <summary>
+    ///  Verifies an input clock that is not a whole number of hertz, the Apple III's 14.318 MHz / 14, keeps exact
+    ///  frame counts and phase over its whole period and at every tick past it, so it never drifts.
+    /// </summary>
+    /// <param name="rate">The output rate.</param>
+    [TestMethod]
+    [DataRow(48000)]
+    [DataRow(44100)]
+    public void RationalInputClockHasExactFractionalSampleAccounting(int rate)
+    {
+        const int Clocks = 11_250_000;
+        const int Seconds = 11;
+        AudioSampleClock clock = new(rate, Clocks, Seconds);
+        long frames = 0;
+        for (int tick = 0; tick < Clocks; tick++)
+        {
+            if (clock.Tick())
+            {
+                frames++;
+            }
+        }
+
+        frames.Should().Be((long)rate * Seconds);
+        clock.Phase.Should().Be(0);
+        for (int tick = 1; tick <= 113; tick++)
+        {
+            if (clock.Tick())
+            {
+                frames++;
+            }
+
+            long step = (long)rate * Seconds;
+            frames.Should().Be(((Clocks + tick) * step) / Clocks);
+            clock.Phase.Should().Be((int)((Clocks + tick) * step % Clocks));
+        }
+
+        clock.Advance(Clocks - 113);
+        clock.Phase.Should().Be(0);
+    }
+
+    /// <summary>
     ///  Verifies real mixer delivery, complete fixed blocks and flush's unchanged phase.
     /// </summary>
     /// <param name="rate">The output rate.</param>
@@ -181,16 +221,19 @@ public class Apple2AudioTests
     ///  Verifies muted cycles, including a complete clock period, preserve exact PCM after sink attachment.
     /// </summary>
     /// <param name="rate">The output sample rate.</param>
+    /// <param name="clocks">The input ticks every <paramref name="seconds"/> seconds.</param>
+    /// <param name="seconds">The seconds those ticks take.</param>
     [TestMethod]
-    [DataRow(44100)]
-    [DataRow(48000)]
-    [DataRow(1020500)]
-    public void MutedClockPreservesPcmPhaseWhenAttachingASink(int rate)
+    [DataRow(44100, 1_020_500, 1)]
+    [DataRow(48000, 1_020_500, 1)]
+    [DataRow(1020500, 1_020_500, 1)]
+    [DataRow(48000, 11_250_000, 11)]
+    public void MutedClockPreservesPcmPhaseWhenAttachingASink(int rate, int clocks, int seconds)
     {
-        Apple2Audio audio = new(rate);
-        Apple2Audio reference = new(rate) { Sink = new RecordingAudioTests() };
+        Apple2Audio audio = new(rate, clocks, seconds);
+        Apple2Audio reference = new(rate, clocks, seconds) { Sink = new RecordingAudioTests() };
         Mockingboard board = new();
-        for (int cycle = 0; cycle < AudioSampleClock.ClockRate + 113; cycle++)
+        for (int cycle = 0; cycle < clocks + 113; cycle++)
         {
             if ((cycle & 1) == 0) { audio.Tick(speaker: false, board); }
             else { audio.Tick(speaker: false, left: 0, right: 0); }
@@ -225,6 +268,23 @@ public class Apple2AudioTests
     public void InvalidSampleRatesAreRejected(int rate)
     {
         Action create = () => _ = new Apple2Audio(rate);
+        create.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>
+    ///  Verifies a rational input clock rejects more than one frame per tick and degenerate clocks.
+    /// </summary>
+    /// <param name="rate">The output rate.</param>
+    /// <param name="clocks">The input ticks.</param>
+    /// <param name="seconds">The seconds they take.</param>
+    [TestMethod]
+    [DataRow(1_022_728, 11_250_000, 11)]
+    [DataRow(48000, 0, 1)]
+    [DataRow(48000, 11_250_000, 0)]
+    [DataRow(1, int.MaxValue, 1)]
+    public void InvalidRationalClocksAreRejected(int rate, int clocks, int seconds)
+    {
+        Action create = () => _ = new Apple2Audio(rate, clocks, seconds);
         create.Should().Throw<ArgumentOutOfRangeException>();
     }
 

@@ -28,8 +28,20 @@ namespace Retrocore.Machines.Apple3;
 /// </remarks>
 public sealed class Apple3Machine : IMachine
 {
+    /// <summary>
+    ///  The rate <see cref="SlotClockTicks"/> counts at: the slots' and VIAs' 14.318 MHz / 14, which is
+    ///  1,022,727 3/11 Hz.
+    /// </summary>
+    public const double SlotClockHertz = 11_250_000 / 11.0;
+
+    /// <summary>
+    ///  The 6502's slowest rate, a 1 MHz cycle's: 14.318 MHz / (912 / 65), about 1,020,467.7 Hz, to the whole hertz below.
+    /// </summary>
+    public const int SlowCycleHertz = 1_020_467;
+
     private const int SlowCycle = 14_031;           // 912 / 65 dots
     private const int FastCycle = 7_516;
+    private const int SlotClockTick = 14_000;       // 14 dots
     private const int LineLength = 912_000;
     private const int VisibleLength = 560_000;
     private const int FrameLines = 262;
@@ -109,6 +121,12 @@ public sealed class Apple3Machine : IMachine
     ///  Gets the time since power-on, in thousandths of a 14.318 MHz dot.
     /// </summary>
     public long Time { get; private set; }
+
+    /// <summary>
+    ///  Gets the slot clock's ticks since power-on, at <see cref="SlotClockHertz"/>: the master clock's time, whatever
+    ///  speed the 6502 runs at, so a host paces on it. It goes on across RESET.
+    /// </summary>
+    public ulong SlotClockTicks => (ulong)(Time / SlotClockTick);
 
     /// <summary>
     ///  Gets the cycles since power-on, which go on while the SoftCard /// holds the 6502.

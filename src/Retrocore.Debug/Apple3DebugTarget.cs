@@ -185,11 +185,22 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The III's clock changes with the environment register and the beam, so pacing uses the 1.4 MHz the Service
-    ///   Reference Manual gives as its average.
+    ///   The 1 MHz rate, the slowest the III's 6502 runs at; it runs up to 2 MHz as the environment register and the
+    ///   beam allow, so pacing uses <see cref="MachineHertz"/>.
     ///  </para>
     /// </remarks>
-    public int ClockHertz => 1_400_000;
+    public int ClockHertz => Apple3Machine.SlowCycleHertz;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The slot clock's ticks, which the VIAs and the sound run at.
+    ///  </para>
+    /// </remarks>
+    public ulong MachineTicks => _machine.SlotClockTicks;
+
+    /// <inheritdoc/>
+    public double MachineHertz => Apple3Machine.SlotClockHertz;
 
     /// <inheritdoc/>
     public bool Accelerated => FastDisk && _machine.Drives.Any(drive => drive.Head.Motor);

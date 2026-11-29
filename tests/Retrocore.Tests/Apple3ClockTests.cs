@@ -1,0 +1,120 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Debug;
+using Retrocore.Machines.Apple3;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Apple III's clocks: a host paces it on the 14.318 MHz master clock, in the slots' 1.02 MHz ticks, whatever
+///  speed its 6502 runs at; the debugger's cycles stay the 6502's; and its sound is mixed at the VIAs' 14.318 MHz / 14.
+///  These run on a made-up ROM; no fixture is used.
+/// </summary>
+[TestClass]
+public class Apple3ClockTests
+{
+    // The master clock (157.5 MHz / 11) in thousandths of a dot: eleven seconds of it, and a slot clock tick.
+    private const long ElevenSeconds = 157_500_000_000;
+    private const int Tick = 14_000;
+
+    /// <summary>
+    ///  Verifies a debug target's machine ticks over its machine rate are the master clock's elapsed time at 1 MHz, at
+    ///  2 MHz, and at both as the beam draws with video on, while RunCycles and CycleCount stay in the 6502's cycles.
+    /// </summary>
+    /// <param name="environment">The environment register: speed and video.</param>
+    /// <param name="slow">Whether the 6502 runs at 1 MHz throughout.</param>
+    /// <param name="mixed">Whether it changes speed with the beam.</param>
+    [TestMethod]
+    [DataRow((byte)0xFF, true, false, DisplayName = "1 MHz")]
+    [DataRow((byte)0x5F, false, false, DisplayName = "2 MHz, video off")]
+    [DataRow((byte)0x7F, false, true, DisplayName = "2 MHz, video on")]
+    public void MachineTicksCountTheMasterClockAtAnySpeed(byte environment, bool slow, bool mixed)
+    {
+        (Apple3Machine machine, Apple3DebugTarget target) = Machine(environment);
+        machine.Bus.IsSlow.Should().Be(slow);
+        IDebugTarget debug = target;
+        debug.MachineHertz.Should().Be(11_250_000 / 11.0);
+
+        ulong cycles = debug.CycleCount;
+        ulong ticks = debug.MachineTicks;
+        long time = machine.Time;
+        const int Run = 100_000;
+        debug.RunCycles(Run);
+
+        (debug.CycleCount - cycles).Should().Be(Run);
+        debug.CycleCount.Should().Be(machine.Cycles);
+        debug.MachineTicks.Should().Be((ulong)(machine.Time / Tick));
+
+        // Ticks over the rate are the master clock's seconds, to within a tick.
+        long elapsed = machine.Time - time;
+        double seconds = elapsed * 11 / (double)ElevenSeconds;
+        ((debug.MachineTicks - ticks) / debug.MachineHertz).Should().BeApproximately(seconds, 1 / debug.MachineHertz);
+
+        double slowTime = Run * 14_031d;
+        double fastTime = Run * 7_516d;
+        if (slow) { ((double)elapsed).Should().Be(slowTime); }
+        else if (!mixed) { ((double)elapsed).Should().Be(fastTime); }
+        else { ((double)elapsed).Should().BeInRange(fastTime + 100_000_000, slowTime - 100_000_000); }
+    }
+
+    /// <summary>
+    ///  Verifies the cycles a debug target fits in a number of machine ticks never run past them, even at 1 MHz, the
+    ///  slowest, and that its machine ticks go on across RESET.
+    /// </summary>
+    [TestMethod]
+    public void CyclesWithinTicksNeverRunPastThem()
+    {
+        (Apple3Machine machine, Apple3DebugTarget target) = Machine(0xFF);
+        IDebugTarget debug = target;
+        // From two ticks, as one gets a whole cycle: a cycle cannot be split.
+        foreach (ulong ticks in (ulong[])[2, 450, 451, 100_000, 1_022_727])
+        {
+            long time = machine.Time;
+            debug.RunCycles(debug.CyclesWithin(ticks, int.MaxValue));
+            (machine.Time - time).Should().BeLessThanOrEqualTo((long)ticks * Tick);
+        }
+
+        ulong before = debug.MachineTicks;
+        machine.Reset();
+        debug.MachineTicks.Should().Be(before);
+    }
+
+    /// <summary>
+    ///  Verifies the III's sound makes 48,000 frames for each second of the master clock, at any speed, where the
+    ///  IIe's 1,020,500 Hz clock would make about 0.2% more.
+    /// </summary>
+    /// <param name="environment">The environment register: speed and video.</param>
+    [TestMethod]
+    [DataRow((byte)0xFF, DisplayName = "1 MHz")]
+    [DataRow((byte)0x7F, DisplayName = "2 MHz, video on")]
+    public void SoundIsMixedAtTheViaClock(byte environment)
+    {
+        (Apple3Machine machine, _) = Machine(environment);
+        RecordingAudioTests sink = new();
+        machine.Bus.Audio.Sink = sink;
+
+        // 2.2 seconds is a whole 2,250,000 VIA ticks, and 105,600 frames.
+        while (machine.Time < ElevenSeconds / 5) { machine.StepCycle(); }
+        machine.Bus.Audio.Flush();
+        long ticks = machine.Time / Tick;
+        sink.Frames.Should().Be(ticks * 48_000 * 11 / 11_250_000);
+        sink.Frames.Should().Be(105_600);
+    }
+
+    // A machine on a made-up ROM that loops at $F000, with the environment register set through VIA 0.
+    private static (Apple3Machine Machine, Apple3DebugTarget Target) Machine(byte environment)
+    {
+        byte[] rom = new byte[0x1000];
+        rom[0] = 0x4C;                           // JMP $F000
+        rom[2] = 0xF0;
+        rom[0xFFC] = 0x00;
+        rom[0xFFD] = 0xF0;
+        Apple3Machine machine = new(new Apple3Roms(rom, new byte[256]));
+        machine.Bus.Write(0xFFD3, 0xFF);         // VIA 0's port A drives the environment register
+        machine.Bus.Write(0xFFDF, environment);
+        machine.Bus.Environment.Should().Be(environment);
+        return (machine, new Apple3DebugTarget(machine));
+    }
+}

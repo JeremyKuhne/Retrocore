@@ -308,7 +308,7 @@ L_7F32:
     LHLD VARTAB
     DAD B
     RST 3
-    JNC L_3F17
+    JNC OMERR
     POP PSW
     STA D_FC82
     MOV L,E

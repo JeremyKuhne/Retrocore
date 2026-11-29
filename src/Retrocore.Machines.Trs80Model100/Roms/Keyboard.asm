@@ -547,7 +547,7 @@ L_731C:
     JMP L_731C
 .else
 L_7304:
-    CALL L_35D9
+    CALL CHKSTR
     PUSH H
     LHLD D_FC1A
     LXI D,$F5F0

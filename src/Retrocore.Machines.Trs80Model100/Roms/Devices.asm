@@ -675,7 +675,7 @@ L_1669:
     DAD B
     MVI M,$00
     CALL L_15A0
-    JMP L_3F17
+    JMP OMERR
 
 L_1675:
     PUSH D

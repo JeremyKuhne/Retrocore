@@ -359,7 +359,7 @@ EVAL:
     RST 2                               ; CHRGTR
     JZ MOERR                            ; nothing there
     JC L_3840                           ; FIN: a digit starts a number
-    CALL L_40F2                         ; ISLET2: a letter starts a variable
+    CALL ISLET2                         ; ISLET2: a letter starts a variable
     JNC ISVAR
     CPI TK_PLUS                         ; a unary plus is skipped
     JZ EVAL
@@ -420,7 +420,7 @@ NTERL:
 ;; In:    HL = the text at the variable
 ;; Entry: VARRET = returns the address in DE as an integer
 NVRFIL:
-    CALL L_482C                         ; PTRGTN
+    CALL PTRGTN                         ; PTRGTN
 
 VARRET:
     RST 1
@@ -485,7 +485,7 @@ LABBCK:
 ;; Out:   HL = the text after the name, FAC = the value or descriptor
 ;; Entry: RETVAR = PTRGET's return address here
 ISVAR:
-    CALL L_4790                         ; PTRGET: DE = the variable
+    CALL PTRGET                         ; PTRGET: DE = the variable
 
 RETVAR:
     PUSH H
@@ -532,7 +532,7 @@ NTMRND:
     CALL FRMPRN                         ; the string
     RST 1
     .byte ','                           ; SYNCHR
-    CALL L_35D9                         ; CHKSTR
+    CALL CHKSTR                         ; CHKSTR
     XCHG
     LHLD D_FC1A                         ; its descriptor
     XTHL                                ; under the offset

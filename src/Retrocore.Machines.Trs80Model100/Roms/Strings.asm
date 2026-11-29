@@ -491,7 +491,7 @@ CAT:
     XTHL                                ; stack the first string's descriptor
     CALL EVAL                           ; the second operand
     XTHL                                ; stack the text pointer, HL = the first's descriptor
-    CALL L_35D9                         ; the second must be a string
+    CALL CHKSTR                         ; the second must be a string
     MOV A,M
     PUSH H
     LHLD D_FC1A                         ; the second's descriptor
@@ -554,7 +554,7 @@ MOVLP:
 ;; Errors: Type mismatch
 ;; See:   <FRETMP>
 FRESTR:
-    CALL L_35D9
+    CALL CHKSTR
 
 ;; Frees the string in the FAC if it is the last temporary.
 ;;
@@ -896,7 +896,7 @@ PREAM2:
 ;; Runs INSTR([start,] string, substring), giving the position of the substring in the string.
 ;;
 ;; It gives 0 when the substring is not found or the start is past the string's end, and the start for an
-;; empty substring. The evaluator jumps here at the INSTR token; the result returns through SNGFLT and L_383E.
+;; empty substring. The evaluator jumps here at the INSTR token; the result returns through SNGFLT and POPHRT.
 ;;
 ;; In:    HL = the text, at the INSTR token
 ;; Out:   FAC = the position, an integer, HL = the text after the ")"
@@ -916,7 +916,7 @@ FN_INSTR:
     RST 1
     .byte ','                           ; SYNCHR
     CALL FRMEVL                         ; the string
-    CALL L_35D9
+    CALL CHKSTR
 
 WUZSTR:
     RST 1
@@ -934,7 +934,7 @@ WUZSTR:
     POP H                               ; HL = the string's descriptor
     POP PSW                             ; A = the start
     PUSH B
-    LXI B,L_383E                        ; restores the text pointer
+    LXI B,POPHRT                        ; restores the text pointer
     PUSH B
     LXI B,SNGFLT                        ; the result, from A
     PUSH B
@@ -1029,8 +1029,8 @@ OHWELL:
 LHSMID:
     RST 1
     .byte '('                           ; SYNCHR
-    CALL L_4790                         ; DE = the variable
-    CALL L_35D9
+    CALL PTRGET                         ; DE = the variable
+    CALL CHKSTR
     PUSH H
     PUSH D
     XCHG
@@ -1073,7 +1073,7 @@ NCPMID:
     MOV B,A                             ; B = the start
     XTHL                                ; stack the text pointer, HL = the variable's descriptor
     PUSH H
-    LXI H,L_383E                        ; restores the text pointer
+    LXI H,POPHRT                        ; restores the text pointer
     XTHL
     MOV A,C
     ORA A

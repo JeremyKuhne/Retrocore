@@ -35,12 +35,12 @@ REASON:
     MVI A,$FF
     SBB H
     MOV H,A
-    JC L_3F17
+    JC OMERR
     DAD SP
     POP H
     RC
 
-L_3F17:
+OMERR:
     CALL LINKER
     LHLD STKTOP
     DCX H
@@ -98,7 +98,7 @@ STKERR:
     SPHL
     LXI H,TEMPST
     SHLD TEMPPT
-    CALL L_4B92
+    CALL FINLPT
     CALL FINPRT
     XRA A
     MOV H,A
@@ -357,7 +357,7 @@ ENDCON:
     SHLD OLDTXT
 
 DIRIS:
-    CALL L_4B92
+    CALL FINLPT
     CALL L_4BB8
     POP PSW
     LXI H,BRKTXT
@@ -379,10 +379,10 @@ ST_CONT:
 L_40EE:
     JMP FCERR
 
-L_40F1:
+ISLET:
     MOV A,M
 
-L_40F2:
+ISLET2:
     CPI $41
     RC
     CPI $5B
@@ -443,7 +443,7 @@ L_4140:
     MOV A,H
     SBB D
     MOV D,A
-    JC L_3F17
+    JC OMERR
     PUSH H
     LHLD VARTAB
     PUSH B
@@ -451,7 +451,7 @@ L_4140:
     DAD B
     POP B
     RST 3
-    JNC L_3F17
+    JNC OMERR
     XCHG
     SHLD STKTOP
     MOV H,B
@@ -470,7 +470,7 @@ ST_NEXT:
     LXI D,$0000
 
 L_4177:
-    CNZ L_4790
+    CNZ PTRGET
     SHLD TEMP
     CALL FNDFOR
     JNZ NFERR

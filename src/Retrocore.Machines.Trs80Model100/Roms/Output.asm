@@ -57,7 +57,7 @@ L_4B88:
     RZ
     JMP PNOTAB
 
-L_4B92:
+FINLPT:
     XRA A
     STA PRTFLG
     LDA LPTPOS
@@ -88,7 +88,7 @@ L_4BB8:
     LDA CSRX
     DCR A
     RZ
-    JMP L_4BCB
+    JMP CRDO
 
 L_4BC0:
     MVI M,$00
@@ -96,7 +96,7 @@ L_4BC0:
     LXI H,BUFMIN
     JNZ L_4BD1
 
-L_4BCB:
+CRDO:
     MVI A,$0D
     RST 4
     MVI A,$0A

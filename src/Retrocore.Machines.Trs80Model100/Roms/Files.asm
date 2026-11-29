@@ -14,7 +14,7 @@ MAKTXT:
     PUSH H
     MVI A,$1A
     CALL INSCHR
-    JC L_3F17
+    JC OMERR
     POP D
     POP H
     PUSH H
@@ -173,7 +173,7 @@ L_22F4:
     LHLD D_FAD0
     MOV A,H
     ORA L
-    JZ L_3F17
+    JZ OMERR
     PUSH H
     LXI B,$0006
     DAD B
@@ -182,7 +182,7 @@ L_22F4:
     LHLD VARTAB
     SHLD TEMP
     CNC MAKHOL
-    JC L_3F17
+    JC OMERR
     XCHG
     LXI H,$FACE
     CALL L_2540
@@ -301,7 +301,7 @@ L_23BD:
     LHLD TXTTAB
     PUSH H
     CALL MAKHOL
-    JC L_3F17
+    JC OMERR
     LXI H,L_2426
     SHLD ERRVEC
     LHLD DOSTRT
@@ -438,7 +438,7 @@ L_24B3:
 
 L_24CB:
     CALL L_2531
-    JC L_3F17
+    JC OMERR
     CALL L_26D1
     LHLD D_FAD0
     XCHG
@@ -470,7 +470,7 @@ L_24E7:
 
 L_2507:
     CALL L_2531
-    JC L_3F17
+    JC OMERR
     LHLD D_FAD0
     MOV B,H
     MOV C,L

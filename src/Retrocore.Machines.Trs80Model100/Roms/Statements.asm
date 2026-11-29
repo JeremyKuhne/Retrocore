@@ -65,7 +65,7 @@ ST_DEF_3:
 ;; In:    E = the type code (2 integer, 3 string, 4 single, 8 double), HL = the text, at the first letter
 ;; Errors: Syntax error
 DEFCON:
-    CALL L_40F1                         ; ISLET: carry when not a letter
+    CALL ISLET                         ; ISLET: carry when not a letter
     LXI B,SNERR                         ; the return for an error
     PUSH B
     RC                                  ; a letter must start the range
@@ -76,7 +76,7 @@ DEFCON:
     CPI TK_MINUS
     JNZ NOTRNG
     RST 2                               ; CHRGTR
-    CALL L_40F1                         ; ISLET: a letter must end the range
+    CALL ISLET                         ; ISLET: a letter must end the range
     RC
     SUI 'A'                             ; B = the last letter as an index
     MOV B,A
@@ -369,7 +369,7 @@ LETCON:
 ;; Out:   DE = the variable's address for a number, HL = the text after the value
 ;; Errors: Syntax error, Type mismatch
 ST_LET:
-    CALL L_4790                         ; PTRGET: DE = the variable
+    CALL PTRGET                         ; PTRGET: DE = the variable
     RST 1
     .byte TK_EQUAL                      ; SYNCHR
     XCHG
@@ -716,7 +716,7 @@ ST_LPRINT:
 ;; Remarks: Items are separated by commas, which move to the next 14-column zone, or by semicolons, which print
 ;; nothing. A number is printed with a space after it, on a new line if it would not fit on this one; a string
 ;; is printed as it is. A list that does not end in a comma or semicolon ends with a new line. PRINT USING is
-;; L_4991's.
+;; PRINUS's.
 ;;
 ;; In:    HL = the text after PRINT, A = its first character
 ;; Out:   HL = the end of the statement
@@ -731,12 +731,12 @@ ST_PRINT:
 NEWCHR:
     DCX H                               ; fetch the character again
     RST 2                               ; CHRGTR
-    CZ L_4BCB                           ; CRDO: the statement's end, without ; or , ends the line
+    CZ CRDO                           ; CRDO: the statement's end, without ; or , ends the line
 
 PRINTC:
     JZ FINPRT                           ; the statement ended
     CPI TK_USING
-    JZ L_4991                           ; PRINT USING
+    JZ PRINUS                           ; PRINT USING
     CPI TK_TAB
     JZ TABER
     PUSH H                              ; keep the text pointer
@@ -788,7 +788,7 @@ ISTTY:
 LINCHK:
     JC LINCH2                           ; it fits
     CZ L_4BD1                           ; just reaches the end
-    CNZ L_4BCB                          ; CRDO: a new line
+    CNZ CRDO                          ; CRDO: a new line
 
 LINCH2:
     CALL STRPRT
@@ -831,7 +831,7 @@ ISCTTY:
 ;; In:    carry = clear for a new line, A = the column, the text pointer on the stack
 ;; Entry: MORCOM = prints the spaces from the column in A
 CHKCOM:
-    CNC L_4BCB                          ; CRDO
+    CNC CRDO                          ; CRDO
     JNC NOTABR                          ; a new line is already a zone's start
 
 MORCOM:
@@ -920,8 +920,8 @@ ST_LINE:
     CALL ERRDIR                         ; not in direct mode
     MOV A,M
     CALL QTINP                          ; print a quoted prompt
-    CALL L_4790                         ; PTRGET: DE = the variable
-    CALL L_35D9                         ; CHKSTR: which must be a string
+    CALL PTRGET                         ; PTRGET: DE = the variable
+    CALL CHKSTR                         ; CHKSTR: which must be a string
     PUSH D
     PUSH H
     CALL INLIN                          ; read the line
@@ -1062,7 +1062,7 @@ LOPDT2:
     .byte ','                           ; SYNCHR
 
 LOPDAT:
-    CALL L_4790                         ; PTRGET: DE = the variable to fill
+    CALL PTRGET                         ; PTRGET: DE = the variable to fill
     XTHL                                ; stack the list, HL = the data
     PUSH D
     MOV A,M

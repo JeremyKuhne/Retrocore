@@ -407,7 +407,7 @@ L_35D4:
 L_35D6:
     JMP L_3515
 
-L_35D9:
+CHKSTR:
     RST 5
     RZ
     JMP TMERR
@@ -601,7 +601,7 @@ L_36B7:
     SHLD D_FC69
     JMP L_2B78
 
-L_36D8:
+UMULT:
     PUSH H
     LXI H,$0000
     MOV A,B
@@ -611,13 +611,13 @@ L_36D8:
 
 L_36E3:
     DAD H
-    JC L_48F6
+    JC BSERR
     XCHG
     DAD H
     XCHG
     JNC L_36F1
     DAD B
-    JC L_48F6
+    JC BSERR
 
 L_36F1:
     DCR A
@@ -884,7 +884,7 @@ L_383C:
     DCX H
     RET
 
-L_383E:
+POPHRT:
     POP H
     RET
 
@@ -1008,7 +1008,7 @@ L_38E8:
     POP H
     RPE
     PUSH H
-    LXI H,L_383E
+    LXI H,POPHRT
     PUSH H
     CALL L_3519
     RET
@@ -1039,7 +1039,7 @@ L_391A:
     RST 2
     POP PSW
     PUSH H
-    LXI H,L_383E
+    LXI H,POPHRT
     PUSH H
     LXI H,FN_CINT
     PUSH H
@@ -1196,7 +1196,7 @@ L_39D4:
 L_39E8:
     XRA A
 
-L_39E9:
+PUFOUT:
     CALL L_3D11
     ANI $08
     JZ L_39F3

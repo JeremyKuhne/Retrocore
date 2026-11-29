@@ -219,7 +219,7 @@ L_477C:
     JNZ L_5EBA
     JMP STPRDY
 
-L_4786:
+DIMCON:
     DCX H
     RST 2
     RZ

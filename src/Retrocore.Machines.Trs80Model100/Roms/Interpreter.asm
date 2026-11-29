@@ -273,7 +273,7 @@ STPRDY:
 
 ;; Finishes any printer and file output, prints Ok and enters <MAIN>.
 READY:
-    CALL L_4B92                         ; FINLPT: ends the printer's line, output to the screen
+    CALL FINLPT                         ; FINLPT: ends the printer's line, output to the screen
     CALL L_4F45                         ; close the file a LOAD was reading
     CALL L_4BB8                         ; start a new line if the cursor is not at its start
     LXI H,REDDY

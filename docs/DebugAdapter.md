@@ -138,7 +138,8 @@ A project-image launch returns `mediaSpeedResult` with `kind`, `device`, `reques
 plus `cycles` and `elapsedMilliseconds` for the boot media phase. `effective: "skip"` means a shortcut actually
 ran. `requested: "skip"` with `effective: "fast"` and `reason: "unsupportedOperation"` means real guest cycles ran
 unthrottled. During ordinary execution, `retro/mediaSpeed` reports an actual Skip transition as `effective: "skip"`
-and reports fallback when a device is seen active in status sampling. Fallback is live telemetry, not a transfer
+and reports fallback when a device is seen active in status sampling, except a PET tape that qualifies while the ROM
+reads its header. Fallback is live telemetry, not a transfer
 log: short or adjacent operations may not produce separate events. Breakpoints at the transfer boundary stop before
 Skip, and the destination boundary is checked afterward; breakpoints inside the omitted interval do not fire.
 Instruction stepping, frozen-memory debugging and `retro/runUntil` automation run the real firmware.

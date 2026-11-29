@@ -74,9 +74,10 @@ Skip supports project `LOAD` on cassette 1 and interactive `LOAD` on either cass
 BASIC 4 ROMs (graphics or business keyboard) or a PET 2001 BASIC 2 with its verified ROMs. No disk unit or tape in the
 other cassette may be connected. The mounted tape must be clean and match the complete canonical single-program tape,
 with the program starting at `$0401`; a synthesized
-`.prg` and an unmodified canonical `.tap` are examples. The ROM reads the header and selects the file first;
-Skip verifies both copies and takes the
-program from the mounted tape, then lets the ROM finish `LOAD`. Named and unnamed loads qualify. Other tapes and
+`.prg`, a single-program `.t64` and an unmodified canonical `.tap` are examples. The ROM reads the header and selects
+the file first; Skip verifies both copies and takes the program from the mounted tape, then lets the ROM finish
+`LOAD`. Named and unnamed direct-mode loads qualify; a `LOAD` run from a program uses the ROM. While the ROM reads
+the header of a tape that qualifies, the tape is not reported as falling back. Other tapes and
 ROMs, VERIFY, saves and all disk operations fall back to Fast. Writes and saves still run all guest cycles.
 
 Skip preserves the program, load status, tape head and continuation, but not the skipped guest time, timer or tape

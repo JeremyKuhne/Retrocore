@@ -20,6 +20,18 @@ internal sealed class PetTapeSkip : ITapeSkip
     ///  The SDK PET 4032 BASIC 4 LD100 tail jump to TRD.
     /// </summary>
     internal const ushort Boundary = 0xF3FE;
+
+    // The BASIC 4 KERNAL's addresses, shared by both 4032 editors: the instruction after LOAD's jsr LD15, the
+    // tape read's return through TAPE_DONE, and the editor's IRQ entry (KEY) the tape routines put back in CINV.
+    private const ushort Basic4Continuation = 0xF418;
+    private const ushort Basic4TapeReturn = 0xF92A;
+    private const ushort Basic4EditorIrq = 0xE455;
+
+    // The PET 2001 BASIC 2 KERNAL's equivalents of the addresses above, and its LD100 tail jump to TRD.
+    private const ushort Basic2Boundary = 0xF3BF;
+    private const ushort Basic2Continuation = 0xF3D9;
+    private const ushort Basic2TapeReturn = 0xF8E5;
+    private const ushort Basic2EditorIrq = 0xE62E;
     private const ushort ProgramStart = 0x0401;
 
     /// <summary>
@@ -62,6 +74,27 @@ internal sealed class PetTapeSkip : ITapeSkip
     public ulong EarliestCycle { get; }
 
     /// <summary>
+    ///  Gets whether the transfer can no longer run: its tape changed or the deck moved past the header.
+    /// </summary>
+    internal bool Expired =>
+        !ReferenceEquals(_deck.Tape, _tape)
+            || _deck.MountGeneration != _mount
+            || _tape.Version != _version
+            || _deck.Position > HeaderEnd;
+
+    /// <summary>
+    ///  Gets whether the prepared tape and the deck it is in are unchanged since it was verified.
+    /// </summary>
+    /// <param name="deck">The Datasette to compare.</param>
+    /// <returns>Whether the verification still describes the deck's tape.</returns>
+    internal bool Describes(CommodoreDatasette deck) =>
+        ReferenceEquals(deck, _deck)
+            && ReferenceEquals(deck.Tape, _tape)
+            && deck.MountGeneration == _mount
+            && _tape.Version == _version
+            && !_tape.IsDirty;
+
+    /// <summary>
     ///  Gets the Datasette whose transfer was prepared.
     /// </summary>
     internal CommodoreDatasette Drive => _deck;
@@ -79,7 +112,7 @@ internal sealed class PetTapeSkip : ITapeSkip
     internal static ushort BoundaryFor(PetModel model) => model switch
     {
         PetModel.Pet4032 or PetModel.Pet4032Business => Boundary,
-        PetModel.Pet2001Basic2 => 0xF3BF,
+        PetModel.Pet2001Basic2 => Basic2Boundary,
         _ => 0
     };
 
@@ -109,10 +142,19 @@ internal sealed class PetTapeSkip : ITapeSkip
             _ => null
         };
 
-        return deck is not null && deck.Tape is { } tape && CanonicalProgram(tape, out string name, out byte[] prg)
+        return deck is null ? null : Prepare(machine, deck);
+    }
+
+    /// <summary>
+    ///  Verifies the canonical tape mounted in one Datasette without relying on a project or its program file.
+    /// </summary>
+    /// <param name="machine">The machine with the tape.</param>
+    /// <param name="deck">The Datasette holding the tape.</param>
+    /// <returns>A prepared transfer if supported, otherwise null.</returns>
+    internal static PetTapeSkip? Prepare(PetMachine machine, CommodoreDatasette deck) =>
+        BoundaryFor(machine.Model) != 0 && deck.Tape is { } tape && CanonicalProgram(tape, out string name, out byte[] prg)
             ? Prepare(machine, deck, name, prg)
             : null;
-    }
 
     private static PetTapeSkip? Prepare(PetMachine machine, CommodoreDatasette deck, string name, byte[] prg)
     {
@@ -165,9 +207,9 @@ internal sealed class PetTapeSkip : ITapeSkip
         Span<byte> ram = bus.Ram;
         int end = ProgramStart + _payload.Length;
         bool basic2 = _machine.Model == PetModel.Pet2001Basic2;
-        ushort continuation = basic2 ? (ushort)0xF3D9 : (ushort)0xF418;
-        ushort tapeReturn = basic2 ? (ushort)0xF8E5 : (ushort)0xF92A;
-        ushort editorIrq = basic2 ? (ushort)0xE62E : (ushort)0xE455;
+        ushort continuation = basic2 ? Basic2Continuation : Basic4Continuation;
+        ushort tapeReturn = basic2 ? Basic2TapeReturn : Basic4TapeReturn;
+        ushort editorIrq = basic2 ? Basic2EditorIrq : Basic4EditorIrq;
         int header = first ? 0x27A : 0x33A;
         if (registers.ProgramCounter != Entry
             || registers.StackPointer > 0xFD

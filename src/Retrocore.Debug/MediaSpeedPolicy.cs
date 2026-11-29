@@ -17,6 +17,11 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     private MediaSpeed _tape = MediaSpeed.Fast;
     private MediaSpeed _disk = MediaSpeed.Fast;
 
+    // The last verification of each PET Datasette's tape, kept until the tape or its mount changes, so neither the
+    // status sampling nor each arrival at the ROM's entry rebuilds the tape and hashes the ROMs again.
+    private (CommodoreDatasette Deck, int Mount, long Version, bool Dirty, PetTapeSkip? Transfer)? _cassette1;
+    private (CommodoreDatasette Deck, int Mount, long Version, bool Dirty, PetTapeSkip? Transfer)? _cassette2;
+
     /// <summary>
     ///  Gets whether the machine has a tape drive.
     /// </summary>
@@ -196,8 +201,9 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
         if (_tape != MediaSpeed.Skip
             || target is not PetDebugTarget pet
             || !pet.IsInstructionBoundary
-            || pet.ProgramCounter != PetTapeSkip.BoundaryFor(pet.Machine.Model)
-            || PetTapeSkip.Prepare(pet.Machine) is not { } transfer
+            || PetTapeSkip.BoundaryFor(pet.Machine.Model) is not (not 0 and var entry)
+            || pet.ProgramCounter != entry
+            || Prepared(pet.Machine, pet.Machine.Bus.Ram[0xD4]) is not { } transfer
             || !transfer.TryComplete())
         {
             return false;
@@ -205,6 +211,53 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
 
         device = transfer.Drive;
         return true;
+    }
+
+    /// <summary>
+    ///  Gets whether a Skip request is waiting for a supported transfer: a verified canonical tape is playing its header.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The ROM reads the header in real guest time before Skip takes the data, so tape activity then is not a fallback.
+    ///  </para>
+    /// </remarks>
+    internal bool TapeSkipPending =>
+        _tape == MediaSpeed.Skip
+            && target is PetDebugTarget pet
+            && ((DeckMaySkip(pet.Machine.Bus.Cassette1) && Prepared(pet.Machine, 1) is not null)
+                || (DeckMaySkip(pet.Machine.Bus.Cassette2) && Prepared(pet.Machine, 2) is not null));
+
+    /// <summary>
+    ///  Gets the device running a requested Skip at Fast speed because its operation is not supported.
+    /// </summary>
+    /// <param name="tape">Whether to look for tape rather than disk.</param>
+    /// <returns>The device, or null when there is no fallback.</returns>
+    internal IDevice? FallBack(bool tape) =>
+        (tape ? _tape : _disk) == MediaSpeed.Skip && Active(tape) is { } device && !(tape && TapeSkipPending)
+            ? device
+            : null;
+
+    private PetTapeSkip? Prepared(PetMachine machine, byte port)
+    {
+        ref (CommodoreDatasette Deck, int Mount, long Version, bool Dirty, PetTapeSkip? Transfer)? cached = ref _cassette1;
+        CommodoreDatasette deck;
+        if (port == 1) { deck = machine.Bus.Cassette1; }
+        else if (port == 2) { deck = machine.Bus.Cassette2; cached = ref _cassette2; }
+        else { return null; }
+
+        if (deck.Tape is not { } tape) { return null; }
+        if (cached is not { } entry
+            || !ReferenceEquals(entry.Deck, deck)
+            || entry.Mount != deck.MountGeneration
+            || entry.Version != tape.Version
+            || entry.Dirty != tape.IsDirty)
+        {
+            cached = (deck, deck.MountGeneration, tape.Version, tape.IsDirty, PetTapeSkip.Prepare(machine, deck));
+            entry = cached.Value;
+        }
+
+        // Another tape or a disk unit refuses the transfer at its boundary, not here.
+        return entry.Transfer is { } transfer && transfer.Describes(deck) ? transfer : null;
     }
 
     /// <summary>

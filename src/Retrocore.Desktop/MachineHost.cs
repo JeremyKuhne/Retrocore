@@ -176,7 +176,7 @@ internal sealed class MachineHost : DisposableBase
     {
         using (Gate())
         {
-            return (tape ? _mediaSpeed.Tape : _mediaSpeed.Disk) == MediaSpeed.Skip && _mediaSpeed.Active(tape) is not null;
+            return _mediaSpeed.FallBack(tape) is not null;
         }
     }
 

@@ -591,6 +591,62 @@ public class PetSysProgramTests
     }
 
     /// <summary>
+    ///  A single-program T64 synthesizes the canonical tape, so it qualifies as that tape does.
+    /// </summary>
+    [TestMethod]
+    public void SingleProgramT64QualifiesForLiveSkip()
+    {
+        byte[] image = T64Tests.TapeImage(0x04)[..0x62];
+        image[0x22] = 1;
+        image[0x24] = 1;
+        image[0x48] = 0x60;
+        PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, PetSources), PetModel.Pet4032, 32);
+        machine.Bus.Ram[0xD4] = 1;
+        machine.Bus.Cassette1.Insert(T64Format.Read(image), "single.t64", "T64");
+        PetTapeSkip.Prepare(machine).Should().NotBeNull();
+    }
+
+    /// <summary>
+    ///  While the ROM reads a qualifying tape's header, Skip is pending rather than falling back; an unsupported tape
+    ///  reports its fallback as soon as it plays.
+    /// </summary>
+    /// <param name="damaged">Whether the tape's data is damaged, so it cannot qualify.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void QualifyingHeaderIsNotReportedAsFallback(bool damaged)
+    {
+        byte[] prg = Program(0);
+        PetMachine machine = new(PetSdkModules.BuildRoms(PetModel.Pet4032, PetSources), PetModel.Pet4032, 32);
+        PetDebugTarget target = new(machine);
+        target.SetFastIo(enabled: true);
+        machine.Run(7);
+        while (!target.ShowsReady) { machine.Run(4096); }
+        int[] pulses = KnownTape(prg).Pulses.ToArray();
+        if (damaged) { pulses[^100]++; }
+        CommodoreDatasette deck = machine.Bus.Cassette1;
+        deck.Insert(new CommodoreTape(pulses), "known.tap", "TAP");
+        deck.Play();
+        MediaSpeedPolicy speed = new(target);
+        speed.Apply((MediaSpeed.Skip, MediaSpeed.Skip));
+        foreach (char key in "LOAD\r") { target.Key(key).Should().BeTrue(); }
+        while (deck.Position < 1000)
+        {
+            machine.Run(4096);
+            machine.Processor.CycleCount.Should().BeLessThan(30_000_000);
+        }
+
+        speed.Active(tape: true).Should().BeSameAs(deck);
+        speed.TapeSkipPending.Should().Be(!damaged);
+        if (damaged) { speed.FallBack(tape: true).Should().BeSameAs(deck); }
+        else { speed.FallBack(tape: true).Should().BeNull("the header is read before the data is skipped"); }
+
+        speed.Set(tape: true, MediaSpeed.Fast);
+        speed.TapeSkipPending.Should().BeFalse();
+        speed.FallBack(tape: true).Should().BeNull("Fast was requested");
+    }
+
+    /// <summary>
     ///  Damaged copies follow the real ROM's repair and error paths even when Skip was requested.
     /// </summary>
     /// <param name="bothCopies">Whether both copies have a parity error.</param>

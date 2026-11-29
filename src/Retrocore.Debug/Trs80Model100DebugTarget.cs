@@ -144,6 +144,14 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     public ulong MachineTicks => _machine.ElapsedCycles;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Machine ticks keep counting while the CPU is powered off, so they diverge from <see cref="CycleCount"/>.
+    ///  </para>
+    /// </remarks>
+    public bool HasOwnMachineClock => true;
+
+    /// <inheritdoc/>
     public int ClockHertz => Trs80Model100Timing.ClockHertz;
 
     /// <inheritdoc/>

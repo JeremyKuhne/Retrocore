@@ -8,7 +8,7 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  A 64's ROMs: BASIC at <c>$A000</c>, the kernal at <c>$E000</c>, and the character ROM, which the processor sees at
 ///  <c>$D000</c> and the VIC-II in two of its banks.
 /// </summary>
-public sealed class C64Roms
+internal sealed class C64Roms
 {
     private readonly byte[] _basic;
     private readonly byte[] _kernal;

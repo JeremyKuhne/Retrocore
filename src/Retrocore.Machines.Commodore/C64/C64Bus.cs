@@ -40,7 +40,7 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   does not hold, also get the RAM, and are not repeated.
 ///  </para>
 /// </remarks>
-public sealed class C64Bus : IProcessorBus, IVicIIMemory
+internal sealed class C64Bus : IProcessorBus, IVicIIMemory
 {
     // How long bits 6 and 7 of the 6510's port hold their level as inputs, in cycles.
     private const int FadeCycles = 350_000;

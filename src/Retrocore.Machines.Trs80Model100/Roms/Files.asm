@@ -3,12 +3,12 @@
 ;; Runs at $220F-$270B. Model100.asm describes the ROM as a whole and how it is named.
 
 MAKTXT:
-    CALL L_2146
-    CALL L_208F
+    CALL LNKFIL
+    CALL FNDDO
     XCHG
     STC
     RNZ
-    CALL L_20E4
+    CALL FREDIR
     PUSH H
     LHLD DOSTRT
     PUSH H
@@ -22,7 +22,7 @@ MAKTXT:
     MVI A,$C0
     DCX D
     CALL L_2239
-    CALL L_2146
+    CALL LNKFIL
     POP H
     POP D
     ANA A
@@ -50,7 +50,7 @@ L_224C:
     PUSH H
     MVI B,$09
     LXI D,FILNAM
-    LXI H,$FC9C
+    LXI H,FILNAM+9
 
 L_2255:
     MOV C,M
@@ -66,7 +66,7 @@ L_2255:
     RET
 
 L_2262:
-    CALL L_2146
+    CALL LNKFIL
     LXI H,$FFFF
     SHLD D_F62E
     MOV B,H
@@ -82,7 +82,7 @@ L_2273:
     JNZ L_2273
     POP H
     CALL MASDEL
-    JMP L_2146
+    JMP LNKFIL
 
 ST_CSAVE:
     CPI $4D
@@ -139,7 +139,7 @@ L_22BB:
 
 L_22CC:
     RST 2
-    CALL L_207A
+    CALL FILARG
     MOV A,D
     CPI $FD
     JZ L_22E1
@@ -163,10 +163,10 @@ L_22E1:
 
 L_22F4:
     CALL L_2346
-    CALL L_2146
-    CALL L_2089
-    CNZ L_1FD9
-    CALL L_20E4
+    CALL LNKFIL
+    CALL FNDCO
+    CNZ KILCO
+    CALL FREDIR
     PUSH H
     LHLD COSTRT
     PUSH H
@@ -197,7 +197,7 @@ L_22F4:
     LHLD TEMP
     XCHG
     CALL L_2239
-    CALL L_2146
+    CALL LNKFIL
     JMP READY
 
 L_2346:
@@ -293,7 +293,7 @@ L_23BD:
     SBB A
     STA D_FC92
     CALL L_26E3
-    CALL L_20FF
+    CALL NEWPGM
     LHLD D_FAD0
     PUSH H
     MOV B,H
@@ -341,7 +341,7 @@ L_2415:
     RET
 
 L_2426:
-    CALL L_20FF
+    CALL NEWPGM
     LXI H,$0000
     SHLD ERRVEC
     JMP L_1491
@@ -403,7 +403,7 @@ L_2491:
     POP PSW
     PUSH PSW
     JZ FCERR
-    CALL L_207A
+    CALL FILARG
     MOV A,D
     CPI $FD
     JZ L_24B3
@@ -450,8 +450,8 @@ L_24CB:
 
 L_24E7:
     PUSH H
-    CALL L_2146
-    CALL L_2089
+    CALL LNKFIL
+    CALL FNDCO
     JZ FFERR
     XCHG
     CALL L_253D
@@ -725,7 +725,7 @@ L_2667:
 
 L_267C:
     PUSH PSW
-    LXI H,$FC9C
+    LXI H,FILNAM+9
     LXI D,$0602
     MVI C,$00
 
@@ -758,7 +758,7 @@ L_26A9:
 
 L_26B5:
     LXI D,FILNAM
-    LXI H,$FC9C
+    LXI H,FILNAM+9
     MVI B,$06
 
 L_26BD:
@@ -804,8 +804,8 @@ L_26E6:
     XCHG
     CALL L_5791
     XRA A
-    STA D_FCA2
-    LXI H,$FC9C
+    STA FILNAM+9+6                      ; a zero after the 6-character name
+    LXI H,FILNAM+9
     CALL STROUT
     JMP ERAEOL
 

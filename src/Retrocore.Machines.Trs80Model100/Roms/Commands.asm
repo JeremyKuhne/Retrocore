@@ -2,6 +2,17 @@
 ;; INTERRUPT, PSET, PRESET, LINE, PRINT @, CSRLIN, MAX, HIMEM, WIDTH, SOUND, MOTOR, CALL, SCREEN, LCOPY, FILES,
 ;; KILL, NAME AND NEW
 ;;
+;; Tandy's statements, with no Microsoft code to follow:
+;;
+;; - TIME$, DATE$ and DAY$ set the clock through its buffer at $F923; TIME$, COM, MDM and KEY turn their traps on,
+;;   off or stopped; TRPSEL and TRPLIN are ON ... GOSUB's. TICK is the 4 ms interrupt: the clock, the alarm and
+;;   the power-off timer.
+;; - KEY sets and lists the function keys; PSET, PRESET and LINE draw; PRINT @, CSRLIN, MAXFILES, MAXRAM and
+;;   HIMEM; WIDTH, SOUND, MOTOR, CALL, SCREEN and LCOPY.
+;; - The RAM files: LOAD's and SAVE's part (LODRAM, SAVRAM), FILES, KILL (with Tandy's KILASC), NAME and NEW,
+;;   and the directory's routines: FNDFIL and its kinds, NXTDIR, FREDIR, and LNKFIL, which relinks the directory
+;;   after files move.
+;;
 ;; Runs at $19AB-$220E. Model100.asm describes the ROM as a whole and how it is named.
 
 ;; TIME$ = "hh:mm:ss": sets the clock; or TIME$ ON, OFF or STOP, for ON TIME$ GOSUB's trap (TIMCMD).
@@ -446,9 +457,9 @@ TICK_4:
 TICK_4:
     JMP TICK_5
 
-;; The Tandy 102's step to the next directory entry: as L_20D5, but an entry whose flags are $F0 reads as $F1.
+;; The Tandy 102's step to the next directory entry: as NXTDIR, but an entry whose flags are $F0 reads as $F1.
 L_1B8F:
-    CALL L_20D5
+    CALL NXTDIR
     RZ
     CPI $F0
     RNZ
@@ -1104,138 +1115,173 @@ PRTLCD_2:
     POP H
     RET
 
-L_1E7B:
+;; LOAD "RAM:name" for Disk.asm's LOAD: makes a BA file the program, or loads a DO file as text.
+;;
+;; Remarks: A name without an extension, or with BA, is looked for as a BA file; found, it becomes the program
+;; where it is (PRGDIR, TXTTAB). LOAD ...,R runs it with the files kept open (D_FCA7 = $80), and RUN "name", which
+;; comes here with carry set, runs it with them closed. MERGE of a BA file is an Illegal function call. Otherwise
+;; the file is read as text (L_4D8D), with its extension as given, or blank.
+;;
+;; In:    HL = the text after the name, FILNAM = the name; on the stack, LOAD's flags (zero for MERGE, carry for
+;;   RUN)
+;; Errors: Illegal function call for MERGE of a BA file, and L_4D8D's
+LODRAM:
     PUSH H
-    CALL L_2146
-    LHLD D_FC99
-    LXI D,$2020
+    CALL LNKFIL                         ; relink the directory
+    LHLD FILNAM+6                       ; the extension
+    LXI D,$2020                         ; blank: none given
     RST 3
-    PUSH PSW
-    JZ L_1E91
-    LXI D,$4142
+    PUSH PSW                            ; zero for none
+    JZ LODRAM_1
+    LXI D,$4142                         ; BA
     RST 3
-    JNZ L_1EC7
+    JNZ LODRAM_3                        ; another: text
 
-L_1E91:
-    CALL L_20A6
-    JZ L_1EC7
-    POP PSW
-    POP B
-    POP PSW
-    JZ FCERR
+LODRAM_1:
+    CALL FNDBA                          ; the BA file
+    JZ LODRAM_3                         ; none: text
+    POP PSW                             ; drop the extension's flags
+    POP B                               ; BC = the text
+    POP PSW                             ; LOAD's flags
+    JZ FCERR                            ; MERGE of a BA file
     MVI A,$00
     PUSH PSW
     PUSH B
-    SHLD D_FA8C
+    SHLD PRGDIR                         ; the running program's entry
     XCHG
-    SHLD TXTTAB
-    CALL LINKER
-    POP H
+    SHLD TXTTAB                         ; the program is the file
+    CALL LINKER                         ; its links
+    POP H                               ; HL = the text
     MOV A,M
-    CPI $2C
-    JNZ L_1EBA
+    CPI ','
+    JNZ LODRAM_2
     RST 2
     RST 1
     .byte 'R'                           ; SYNCHR
     POP PSW
-    MVI A,$80
+    MVI A,$80                           ; D_FCA7 negative: the files stay open
     STC
     PUSH PSW
 
-L_1EBA:
+LODRAM_2:
     POP PSW
     STA D_FCA7
-    JC RUNC
+    JC RUNC                             ; run it
     CALL RUNC
     JMP READY
 
-L_1EC7:
+;; Loads the file as text through L_4D8D, with RAM:'s code in D.
+LODRAM_3:
     POP PSW
     POP H
-    MVI D,$F8
-    JNZ L_4D8D
+    MVI D,$F8                           ; RAM:'s code
+    JNZ L_4D8D                          ; with an extension: as given
     PUSH H
-    LXI H,$2020
-    SHLD D_FC99
+    LXI H,$2020                         ; blank again, as FNDBA set BA
+    SHLD FILNAM+6
     POP H
     JMP L_4D8D
 
-L_1ED9:
+;; SAVE "RAM:name" for Disk.asm's SAVE: saves the program as a BA file, or as text with ,A or a DO name.
+;;
+;; Remarks: The extension picks the form: DO is text; BA, or none, is the program, unless ,A follows, which makes
+;; it text. Text is LIST's output to the file, through L_4E0B.
+;;
+;; In:    HL = the text after the name, FILNAM = the name
+;; Errors: Bad file name for another extension or ,A with BA, Syntax error for anything but ,A
+SAVRAM:
     PUSH H
-    LHLD D_FC99
-    LXI D,$4F44
+    LHLD FILNAM+6                       ; the extension
+    LXI D,$4F44                         ; DO: text
     RST 3
     MVI B,$00
-    JZ L_1EF8
-    LXI D,$4142
+    JZ SAVRAM_1
+    LXI D,$4142                         ; BA: the program
     RST 3
     MVI B,$01
-    JZ L_1EF8
-    LXI D,$2020
+    JZ SAVRAM_1
+    LXI D,$2020                         ; blank: the program
     RST 3
     MVI B,$02
     JNZ NMERR
 
-L_1EF8:
+SAVRAM_1:
     POP H
     PUSH B
     DCX H
     RST 2
-    JZ L_1F10
+    JZ SAVBA                            ; nothing more
     RST 1
     .byte ','                           ; SYNCHR
     RST 1
     .byte 'A'                           ; SYNCHR
     POP B
-    DCR B
-    JZ NMERR
+    DCR B                               ; ,A with DO is fine
+    JZ NMERR                            ; with BA it isn't
 
-L_1F08:
+;; Saves the program as text: opens the RAM file for output and LISTs to it (L_4E0B, which ends in ST_LIST).
+SAVASC:
     XRA A
-    LXI D,$F802
+    LXI D,$F802                         ; RAM:'s code and output
     PUSH PSW
     JMP L_4E0B
 
-L_1F10:
+;; Saves the program as a BA file: replaces any BA file of the name, makes it a directory entry at the
+;; program's place, and makes a new, empty unsaved program after it (NEWBAS); the saved file stays the one
+;; running.
+;;
+;; Remarks: Only the unsaved program ($F999's entry) can be saved so; a program loaded from a BA file is already
+;; one.
+;;
+;; Errors: Illegal function call for a program loaded from a BA file, Directory full
+SAVBA:
     POP B
     DCR B
-    JM L_1F08
-    CALL L_2081
+    JM SAVASC                           ; DO: text
+    CALL ISUNSV                         ; the unsaved program?
     JNZ FCERR
-    CALL L_20A6
-    CNZ L_2017
-    CALL L_2146
-    CALL L_20E4
-    SHLD D_FA8C
-    MVI A,$80
+    CALL FNDBA                          ; a BA file of the name
+    CNZ DELBA                           ; is replaced
+    CALL LNKFIL
+    CALL FREDIR                         ; HL = a free entry
+    SHLD PRGDIR                         ; the running program's entry
+    MVI A,$80                           ; BA's flags
     XCHG
     LHLD TXTTAB
     XCHG
-    CALL L_2239
-    CALL L_21D4
+    CALL L_2239                         ; fill the entry
+    CALL NEWBAS                         ; a new unsaved program
     JMP READY
 
+;; FILES: lists the RAM files.
+;;
+;; Keeps: HL
 ST_FILES:
     PUSH H
-    CALL L_1F42
+    CALL DIRLST
     POP H
     JMP CRDONZ
 
-L_1F42:
-    LXI H,$F957
+;; Lists the directory's visible files, three or six to a line by the screen's width, with a * after the
+;; program that is running.
+;;
+;; Remarks: The entries with bits 3 or 4 set (invisible, ROM) are left out. BREAK stops it and Control-S pauses
+;; it, after each line (ISCNTC).
+DIRLST:
+    LXI H,$F957                         ; before the first entry
 
-L_1F45:
-    MVI C,$03
+DIRLST_1:
+    MVI C,$03                           ; three to a line
     LDA LINLEN
-    CPI $28
-    JZ L_1F51
-    MVI C,$06
+    CPI 40
+    JZ DIRLST_2
+    MVI C,$06                           ; six on a wider screen
 
-L_1F51:
-    CALL L_20D5
+DIRLST_2:
+    CALL NXTDIR
     RZ
-    ANI $18
-    JNZ L_1F51
+    ANI $18                             ; invisible or ROM
+    JNZ DIRLST_2
     PUSH H
     INX H
     MOV E,M
@@ -1243,15 +1289,15 @@ L_1F51:
     MOV D,M
     INX H
     PUSH D
-    MVI B,$06
+    MVI B,$06                           ; the name's 6 characters
 
-L_1F63:
+DIRLST_3:
     MOV A,M
     RST 4
     INX H
     DCR B
-    JNZ L_1F63
-    MVI A,$2E
+    JNZ DIRLST_3
+    MVI A,'.'
     RST 4
     MOV A,M
     RST 4
@@ -1259,90 +1305,113 @@ L_1F63:
     MOV A,M
     RST 4
     POP D
-    LHLD TXTTAB
+    LHLD TXTTAB                         ; the running program?
     RST 3
-    MVI A,$2A
-    MVI B,$20
-    JZ L_1F7F
+    MVI A,'*'
+    MVI B,' '
+    JZ DIRLST_4
     MOV A,B
 
-L_1F7F:
+DIRLST_4:
     RST 4
     MOV A,B
     RST 4
     RST 4
     POP H
     DCR C
-    JNZ L_1F51
+    JNZ DIRLST_2
     CALL CRLF
-    CALL ISCNTC
-    JMP L_1F45
+    CALL ISCNTC                         ; BREAK stops, Control-S pauses
+    JMP DIRLST_1
 
+;; KILL "name": deletes a RAM file, closing the files first.
+;;
+;; Remarks: A DO file goes through KILASC, a CO file through KILCO, and a BA file through KILBA, which can't kill
+;; the program that is running. Another device goes to RST 7's hook $58, FCERR unless a program sets it.
+;;
+;; In:    HL = the text after KILL
+;; Errors: File not found, Bad file name, Illegal function call for the running program or another device,
+;;   Syntax error
 ST_KILL:
-    CALL L_207A
+    CALL FILARG                         ; D = the device
     DCX H
-    RST 2
+    RST 2                               ; nothing may follow
     JNZ SNERR
     MOV A,D
-    CPI $F8
-    JZ L_1FA1
+    CPI $F8                             ; RAM:
+    JZ ST_KILL_1
     RST 7
-    .byte $58                           ; the hook's offset in the table at $FADA
+    .byte $58                           ; the hook's offset in the table at $FADA: another device
 
-L_1FA1:
+ST_KILL_1:
     PUSH H
     XRA A
-    STA D_FCA7
-    CALL L_4E22
-    CALL L_2146
-    CALL L_20AF
+    STA D_FCA7                          ; zero: L_4E22 closes the files
+    CALL L_4E22                         ; close the files
+    CALL LNKFIL
+    CALL FNDFIL                         ; A = the flags
     JZ FFERR
     MOV B,A
-    ANI $20
-    JNZ L_1FDA
+    ANI $20                             ; bit 5: CO
+    JNZ KILCO_1
     MOV A,B
-    ANI $40
-    JZ L_2005
+    ANI $40                             ; bit 6: DO; neither: BA
+    JZ KILBA
 
+;; Deletes a DO file: clears its directory entry, deletes its text up to and with its $1A, moves the FOR entries'
+;; loop-variable addresses down with the variables (L_18DD), and relinks the directory (LNKFIL). Tandy's KILASC
+;; (M100TR).
+;;
+;; Remarks: It ends with POP H and RET, so the word its POP H takes must be on top of the stack, with the return
+;; under it: ST_KILL's text, or KILASC_1's push of HL. KILASC itself pushes nothing, so a CALL KILASC returns to its
+;; caller's caller, with HL = the return into the caller.
+;;
+;; In:    HL = the directory entry, DE = the file's start
+;; Entry: KILASC_1 = pushes HL first, KILASC_3 = only moves the FOR entries' loop-variable addresses by BC, minus
+;;   the bytes deleted (L_18DD), and relinks
 KILASC:
-    .byte $3E                           ; MVI A,$E5: skips the next byte
+    .byte $3E                           ; MVI A,$E5: skips the PUSH
 
-L_1FBF:
+KILASC_1:
     PUSH H
     LXI B,$0000
-    MOV M,C
-    MOV L,E
+    MOV M,C                             ; the entry is free
+    MOV L,E                             ; HL = the file
     MOV H,D
 
-L_1FC6:
+KILASC_2:
     LDAX D
     INX D
-    INX B
-    CPI $1A
-    JNZ L_1FC6
-    CALL MASDEL
+    INX B                               ; BC counts the bytes
+    CPI $1A                             ; through the end mark
+    JNZ KILASC_2
+    CALL MASDEL                         ; delete them
 
-L_1FD1:
+KILASC_3:
     CALL L_18DD
-    CALL L_2146
+    CALL LNKFIL                         ; relink the directory
     POP H
     RET
 
-L_1FD9:
+;; Deletes a CO file: its 6-byte header and the length in its header, keeping COSTRT.
+;;
+;; In:    HL = the directory entry, DE = the file's start
+;; Entry: KILCO_1 = with a word already stacked for KILASC_3's POP H
+KILCO:
     PUSH H
 
-L_1FDA:
-    MVI M,$00
+KILCO_1:
+    MVI M,$00                           ; the entry is free
     LHLD COSTRT
-    PUSH H
+    PUSH H                              ; keep COSTRT
     XCHG
     PUSH H
     INX H
     INX H
-    MOV C,M
+    MOV C,M                             ; BC = the length in the header
     INX H
     MOV B,M
-    LXI H,$0006
+    LXI H,$0006                         ; and the header's 6 bytes
     DAD B
     MOV B,H
     MOV C,L
@@ -1350,389 +1419,476 @@ L_1FDA:
     CALL MASDEL
     POP H
     SHLD COSTRT
-    JMP L_1FD1
+    JMP KILASC_3
 
-L_1FF8:
-    CALL L_2146
+;; Deletes EDIT's text file, the directory entry at $F9AF, as a DO file.
+KILEDT:
+    CALL LNKFIL
     LHLD D_F9B0
     XCHG
-    LXI H,$F9AF
-    JMP L_1FBF
+    LXI H,$F9AF                         ; EDIT's entry
+    JMP KILASC_1
 
-L_2005:
+;; Deletes a BA file other than the running program, then clears the variables and goes to Ok.
+;;
+;; In:    HL = the directory entry, DE = the file's start
+;; Errors: Illegal function call for the running program
+KILBA:
     PUSH H
     LHLD TXTTAB
-    RST 3
+    RST 3                               ; the running program?
     POP H
     JZ FCERR
-    CALL L_2017
-    CALL CLEARC
+    CALL DELBA
+    CALL CLEARC                         ; clear the variables
     JMP READY
 
-L_2017:
-    MVI M,$00
+;; Deletes the BA file at DE, through its links' end (CHEAD), moving TXTTAB down if the file was below it.
+;;
+;; Remarks: CHEAD finds the file's end by its lines' zero bytes, relinking them, up to its zero link.
+;;
+;; In:    HL = the directory entry, DE = the file's start
+DELBA:
+    MVI M,$00                           ; the entry is free
     LHLD TXTTAB
-    RST 3
+    RST 3                               ; carry: the file above the program
     PUSH PSW
     PUSH D
-    CALL CHEAD
+    CALL CHEAD                          ; HL = its zero link's second byte
     POP D
     INX H
-    CALL L_2134
+    CALL DELBLK                         ; delete it
     PUSH B
-    CALL L_2146
+    CALL LNKFIL
     POP B
     POP PSW
-    RZ
-    RC
+    RZ                                  ; the program itself
+    RC                                  ; above the program
     LHLD TXTTAB
-    DAD B
+    DAD B                               ; move TXTTAB down
     SHLD TXTTAB
     RET
 
+;; NAME "old" AS "new": renames a RAM file, keeping its extension.
+;;
+;; Remarks: L_224C swaps FILNAM with the second name at FILNAM+9. Another device goes to RST 7's hook $5A.
+;;
+;; In:    HL = the text after NAME
+;; Errors: Illegal function call for a new name that exists, a different extension or two devices; File not
+;;   found; Bad file name; Syntax error without AS
 ST_NAME:
-    CALL L_207A
+    CALL FILARG
     PUSH D
-    CALL L_224C
+    CALL L_224C                         ; keep the old name at FILNAM+9
     RST 1
     .byte 'A'                           ; SYNCHR
     RST 1
     .byte 'S'                           ; SYNCHR
-    CALL L_207A
+    CALL FILARG
     MOV A,D
     POP D
-    CMP D
+    CMP D                               ; one device for both
     JNZ FCERR
-    CPI $F8
-    JZ L_2052
+    CPI $F8                             ; RAM:
+    JZ ST_NAME_1
     RST 7
-    .byte $5A                           ; the hook's offset in the table at $FADA
+    .byte $5A                           ; the hook's offset in the table at $FADA: another device
 
-L_2052:
+ST_NAME_1:
     PUSH H
-    CALL L_20AF
-    JNZ FCERR
-    CALL L_224C
-    CALL L_20AF
-    JZ FFERR
+    CALL FNDFIL                         ; the new name
+    JNZ FCERR                           ; must not exist
+    CALL L_224C                         ; the old name back in FILNAM
+    CALL FNDFIL
+    JZ FFERR                            ; must exist
     PUSH H
-    LHLD D_FC99
+    LHLD FILNAM+6                       ; the old extension
     XCHG
-    LHLD D_FCA2
+    LHLD FILNAM+9+6                     ; the new
     RST 3
-    JNZ FCERR
+    JNZ FCERR                           ; must be the same
     POP H
-    CALL L_224C
+    CALL L_224C                         ; the new name back
+    INX H                               ; HL = the entry's name
     INX H
     INX H
-    INX H
-    CALL L_2241
+    CALL L_2241                         ; copy the new name in
     POP H
     RET
 
-L_207A:
-    CALL L_4C0F
+;; Reads a file name and its device, RAM: if none is given (L_4C0F).
+;;
+;; Out:   D = the device's code, $F8 for RAM:, FILNAM = the name, HL = the text after it
+;; Errors: Bad file name, Type mismatch
+FILARG:
+    CALL L_4C0F                         ; the name, D = the device; zero if none
     RNZ
-    MVI D,$F8
+    MVI D,$F8                           ; RAM:
     RET
 
-L_2081:
-    LHLD D_FA8C
-    LXI D,$F999
+;; Tests whether the running program is the unsaved one, $F999's entry.
+;;
+;; Out:   zero = set if it is
+;; Uses:  A, DE, HL
+ISUNSV:
+    LHLD PRGDIR
+    LXI D,$F999                         ; the unsaved program's entry
     RST 3
     RET
 
-L_2089:
-    LXI B,$434F
-    JMP L_20A9
+;; Looks the name in FILNAM up as a CO file.
+FNDCO:
+    LXI B,$434F                         ; CO
+    JMP FNDEXT
 
-L_208F:
-    LHLD D_FC99
-    LXI D,$2020
+;; Looks the name in FILNAM up as a DO file; its extension must be blank or DO.
+;;
+;; Errors: Bad file name for another extension
+FNDDO:
+    LHLD FILNAM+6
+    LXI D,$2020                         ; blank
     RST 3
-    JZ L_20A0
-    LXI D,$4F44
+    JZ FNDDO_1
+    LXI D,$4F44                         ; DO
     RST 3
     JNZ NMERR
 
-L_20A0:
-    LXI B,$444F
-    JMP L_20A9
+FNDDO_1:
+    LXI B,$444F                         ; DO
+    JMP FNDEXT
 
-L_20A6:
-    LXI B,$4241
+;; Looks the name in FILNAM up as a BA file.
+FNDBA:
+    LXI B,$4241                         ; BA
 
-L_20A9:
-    LXI H,$FC99
+;; Sets FILNAM's extension to B and C, then looks the name up (FNDFIL).
+FNDEXT:
+    LXI H,FILNAM+6
     MOV M,B
     INX H
     MOV M,C
 
-L_20AF:
-    LXI H,$F957
-    .byte $3E                           ; MVI A,$E1: skips the next byte
+;; Looks the 8 bytes of FILNAM, the name and its extension, up in the directory.
+;;
+;; Out:   zero = clear if found: A = the entry's flags, DE = the file's start, HL = the entry
+FNDFIL:
+    LXI H,$F957                         ; before the first entry
+    .byte $3E                           ; MVI A,$E1: skips the POP
 
-L_20B3:
+FNDFIL_1:
     POP H
-    CALL L_20D5
+    CALL NXTDIR
     RZ
     PUSH H
     INX H
     INX H
-    LXI D,$FC92
-    MVI B,$08
+    LXI D,FILNAM-1                      ; before FILNAM
+    MVI B,$08                           ; the name and extension
 
-L_20C0:
+FNDFIL_2:
     INX D
     INX H
     LDAX D
     CMP M
-    JNZ L_20B3
+    JNZ FNDFIL_1
     DCR B
-    JNZ L_20C0
+    JNZ FNDFIL_2
     POP H
-    MOV A,M
+    MOV A,M                             ; A = the flags
     INX H
-    MOV E,M
+    MOV E,M                             ; DE = the file
     INX H
     MOV D,M
     DCX H
     DCX H
-    ANA A
+    ANA A                               ; zero clear: found
     RET
 
-L_20D5:
+;; Steps HL to the directory's next entry in use (bit 7 of its flags set).
+;;
+;; Remarks: An entry is 11 bytes: the flags, the file's address and the name's 8 bytes; a flags byte of $FF ends
+;; the directory. Bit 6 is a DO file, bit 5 a CO file, bit 4 a ROM file, bit 3 invisible, bit 0 LNKFIL's mark.
+;;
+;; In:    HL = an entry
+;; Out:   HL = the next entry in use, A = its flags; or zero = set at the directory's end
+;; Keeps: BC, DE
+NXTDIR:
     PUSH B
-    LXI B,$000B
+    LXI B,$000B                         ; an entry's 11 bytes
     DAD B
     POP B
     MOV A,M
-    CPI $FF
+    CPI $FF                             ; the directory's end
     RZ
     ANA A
-    JP L_20D5
+    JP NXTDIR                           ; not in use
     RET
 
-L_20E4:
-    LDA D_F651
+;; Finds a free directory entry after $F9AF's, or gives EDIT's own entry, $F9AF, while EDIT runs (D_F651).
+;;
+;; Out:   HL = the entry
+;; Errors: Directory full
+FREDIR:
+    LDA D_F651                          ; in EDIT?
     ANA A
-    LXI H,$F9AF
+    LXI H,$F9AF                         ; EDIT's entry
     RNZ
     LXI H,$F9AF
-    LXI B,$000B
+    LXI B,$000B                         ; an entry's 11 bytes
 
-L_20F2:
+FREDIR_1:
     DAD B
     MOV A,M
-    CPI $FF
+    CPI $FF                             ; the directory's end
     JZ FLERR
     ADD A
-    JC L_20F2
+    JC FREDIR_1                         ; bit 7 set: in use
     RET
 
+;; NEW: makes the program the unsaved one, empty, deleting its old text, and clears the variables.
+;;
+;; Remarks: A program loaded from a BA file stays in its file, the directory relinked first. NEWPGM erases the
+;; program as MBASIC's SCRTCH does, in other code, but leaves the files open; LOAD (not MERGE) calls it, then closes
+;; them.
+;;
+;; In:    zero = set at the end of the statement
+;; Entry: NEWPGM = for other modules, without the end-of-statement test
 ST_NEW:
-    RNZ
+    RNZ                                 ; NEW takes no argument
 
-L_20FF:
-    CALL L_2081
-    CNZ L_2146
-    LXI H,$F999
-    SHLD D_FA8C
-    LHLD D_F99A
+NEWPGM:
+    CALL ISUNSV                         ; the unsaved program?
+    CNZ LNKFIL                          ; no: relink the directory first
+    LXI H,$F999                         ; the unsaved program's entry
+    SHLD PRGDIR
+    LHLD D_F99A                         ; its address
     SHLD TXTTAB
     XRA A
-    MOV M,A
+    MOV M,A                             ; a zero link: no lines
     INX H
     MOV M,A
     INX H
     XCHG
     LHLD DOSTRT
-    CALL L_2134
+    CALL DELBLK                         ; delete the old text up to DOSTRT
     LHLD D_FAD8
     DAD B
     SHLD D_FAD8
     LXI H,$FFFF
-    SHLD D_F62E
+    SHLD D_F62E                         ; no paste in progress
     JMP RUNC
 
-L_212D:
+;; Deletes the lines from D_FABA to D_FABC, LIST's first line and the next it had not listed.
+DELLST:
     LHLD D_FABA
     XCHG
     LHLD D_FABC
 
-L_2134:
+;; Deletes the bytes from DE up to HL (MASDEL), moving DOSTRT down with them.
+;;
+;; Remarks: MASDEL leaves BC negative, the bytes deleted, which DOSTRT's DAD subtracts.
+;;
+;; In:    DE = the first byte, HL = the byte after the last
+;; Out:   BC = minus the bytes deleted
+DELBLK:
     MOV A,L
     SUB E
-    MOV C,A
+    MOV C,A                             ; BC = HL less DE
     MOV A,H
     SBB D
     MOV B,A
     XCHG
-    CALL MASDEL
+    CALL MASDEL                         ; delete them; BC = minus their count
     LHLD DOSTRT
-    DAD B
+    DAD B                               ; DOSTRT moves down
     SHLD DOSTRT
     RET
 
-L_2146:
+;; Relinks the directory: gives each file its address after files have moved, walking the file area from its
+;; start in the order of the files' old addresses.
+;;
+;; Remarks: The BA files come first, then the DO files from DOSTRT, then the CO files from COSTRT; NXTFIL steps over
+;; each by its kind (D_F809: 0, 1, 2). Bit 0 of an entry's flags marks it done, and is cleared at the end, and on
+;; the Tandy 102 at the start too (L_6C42); the 102's L_1B8F reads a $F0 entry as done. The entries searched
+;; start at $F999, after the ROM's programs.
+;;
+;; Entry: LNKFIL_4 = clears the done marks only, as LNKFIL ends and for the 102's L_6C42
+LNKFIL:
     XRA A
 
 .if MODEL = 100
-    STA D_F809
-    LHLD D_FAC0
+    STA D_F809                          ; walk the BA files first
+    LHLD D_FAC0                         ; the byte before the file area
     INX H
 
-L_214E:
+LNKFIL_1:
     PUSH H
-    LXI H,$F98E
-    LXI D,$FFFF
+    LXI H,$F98E                         ; before $F999's entry
+    LXI D,$FFFF                         ; no file found yet
 
-L_2155:
-    CALL L_20D5
+LNKFIL_2:
+    CALL NXTDIR
 .else
-    CALL L_6C42
+    CALL L_6C42                         ; the BA files first, the marks cleared
     LHLD D_FAC0
     INX H
 
-L_214E:
+LNKFIL_1:
     PUSH H
     LXI H,$F98E
     LXI D,$FFFF
 
-L_2155:
+LNKFIL_2:
     CALL L_1B8F
 .endif
 
-    JZ L_2175
-    RRC
-    JC L_2155
+    JZ LNKFIL_3
+    RRC                                 ; bit 0: done already
+    JC LNKFIL_2
     PUSH H
     INX H
     MOV A,M
     INX H
     MOV H,M
     MOV L,A
-    RST 3
+    RST 3                               ; below the lowest so far?
     POP H
-    JNC L_2155
-    MOV B,H
+    JNC LNKFIL_2
+    MOV B,H                             ; BC = this entry
     MOV C,L
     INX H
-    MOV E,M
+    MOV E,M                             ; DE = its old address
     INX H
     MOV D,M
     DCX H
     DCX H
-    JMP L_2155
+    JMP LNKFIL_2
 
-L_2175:
+LNKFIL_3:
     MOV A,E
     ANA D
-    INR A
-    POP D
-    JZ L_218D
+    INR A                               ; none left
+    POP D                               ; DE = the file's new place
+    JZ LNKFIL_4
     MOV H,B
     MOV L,C
     MOV A,M
-    ORI $01
+    ORI $01                             ; done
     MOV M,A
     INX H
-    MOV M,E
+    MOV M,E                             ; its new address
     INX H
     MOV M,D
     XCHG
-    CALL L_219A
-    JMP L_214E
+    CALL NXTFIL                         ; HL = past the file
+    JMP LNKFIL_1
 
-L_218D:
+LNKFIL_4:
     LXI H,$F957
 
-L_2190:
-    CALL L_20D5
+LNKFIL_5:
+    CALL NXTDIR
     RZ
-    ANI $FE
+    ANI $FE                             ; clear the marks
     MOV M,A
-    JMP L_2190
+    JMP LNKFIL_5
 
-L_219A:
+;; Steps HL past the file there by the kind being walked, and moves on to the next kind at DOSTRT or COSTRT.
+;;
+;; In:    HL = the file's start, D_F809 = 0 for BA, 1 for DO, 2 for CO
+;; Out:   HL = the next file's start
+NXTFIL:
     LDA D_F809
     DCR A
-    JM L_21C2
-    JZ L_21AE
+    JM NXTFIL_3                         ; D_F809 was 0: BA
+    JZ NXTFIL_1                         ; 1: DO
     INX H
     INX H
-    MOV E,M
+    MOV E,M                             ; CO: the length in the header
     INX H
     MOV D,M
     INX H
     INX H
     INX H
-    DAD D
+    DAD D                               ; and the 6-byte header
     RET
 
-L_21AE:
-    MVI A,$1A
+NXTFIL_1:
+    MVI A,$1A                           ; DO: the end mark
 
-L_21B0:
+NXTFIL_2:
     CMP M
     INX H
-    JNZ L_21B0
+    JNZ NXTFIL_2
     XCHG
     LHLD COSTRT
     XCHG
-    RST 3
+    RST 3                               ; at the CO files?
     RNZ
-    MVI A,$02
+    MVI A,$02                           ; now walk them
     STA D_F809
     RET
 
-L_21C2:
+NXTFIL_3:
     XCHG
-    CALL CHEAD
+    CALL CHEAD                          ; BA: to the zero link
     INX H
     XCHG
     LHLD DOSTRT
     XCHG
-    RST 3
+    RST 3                               ; at the DO files?
     RNZ
-    MVI A,$01
+    MVI A,$01                           ; now walk them
     STA D_F809
     RET
 
-L_21D4:
-    LHLD VARTAB
+;; Makes a new, empty unsaved program at DOSTRT, after SAVE has made the program a BA file.
+;;
+;; Remarks: The unsaved program's entry ($F999) gets DOSTRT less 1, which sorts before the DO files, so LNKFIL
+;; gives it DOSTRT's old place, where L_6B7F opens two bytes for its zero link; the variables are cleared.
+NEWBAS:
+    LHLD VARTAB                         ; clear the variables
     SHLD ARYTAB
     SHLD STREND
     LHLD DOSTRT
-    DCX H
-    SHLD D_F99A
+    DCX H                               ; for now: LNKFIL sets it
+    SHLD D_F99A                         ; in the unsaved entry
     INX H
-    LXI B,$0002
+    LXI B,$0002                         ; two bytes
     XCHG
-    CALL L_6B7F
+    CALL L_6B7F                         ; open them
     XRA A
-    MOV M,A
+    MOV M,A                             ; a zero link
     INX H
     MOV M,A
     LHLD DOSTRT
-    DAD B
+    DAD B                               ; DOSTRT moves up
     SHLD DOSTRT
-    JMP L_2146
+    JMP LNKFIL                          ; relink the directory
 
-L_21FA:
+;; Counts the characters of the zero-terminated text at HL.
+;;
+;; Out:   E = the count
+;; Keeps: HL
+NAMLEN:
     PUSH H
-    MVI E,$FF
+    MVI E,$FF                           ; E counts
 
-L_21FD:
+NAMLEN_1:
     INR E
     MOV A,M
     INX H
     ANA A
-    JNZ L_21FD
+    JNZ NAMLEN_1
     POP H
     RET
 
-L_2206:
-    CALL L_21FA
+;; Reads the file name at HL, of E characters (NAMLEN), into FILNAM (L_4C0B), and falls into Files.asm's MAKTXT,
+;; which finds or makes the DO file, for TEXT and TELCOM.
+;;
+;; Out:   HL = the file, DE = its entry, carry = set if it existed
+;; Errors: Syntax error for a name with a device, Bad file name, Directory full, Out of memory
+NAMTXT:
+    CALL NAMLEN
     CALL L_4C0B
     JNZ SNERR

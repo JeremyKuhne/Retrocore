@@ -51,7 +51,7 @@ L_1300:
     PUSH H
     LDA D_FAA1
     CPI $0D
-    CZ L_2146
+    CZ LNKFIL
     LHLD D_F9A5
     POP D
     DAD D
@@ -459,7 +459,7 @@ L_1541:
     LDA D_F651
     ANA A
     LXI H,$F9AF
-    CZ L_208F
+    CZ FNDDO
     JZ FFERR
     XCHG
     CALL L_1675
@@ -476,8 +476,8 @@ L_155C:
     MVI E,$02
     PUSH D
     PUSH H
-    CALL L_2146
-    CALL L_208F
+    CALL LNKFIL
+    CALL FNDDO
     JZ L_1516
     MOV E,L
     MOV D,H
@@ -501,7 +501,7 @@ L_1580:
     ANI $02
     JNZ AOERR
     XCHG
-    CALL L_1FBF
+    CALL KILASC_1
     JMP L_1516
 
 L_158D:
@@ -555,7 +555,7 @@ L_15C4:
     RST 3
     PUSH PSW
     PUSH D
-    CNZ L_2146
+    CNZ LNKFIL
     POP H
     POP PSW
     LXI B,$FFF9
@@ -619,7 +619,7 @@ L_1621:
     XCHG
     LHLD D_FC87
     RST 3
-    CNZ L_2146
+    CNZ LNKFIL
     POP H
     DCX H
     MOV D,M
@@ -668,7 +668,7 @@ L_1658:
     LHLD D_FC87
     RST 3
     RZ
-    JMP L_2146
+    JMP LNKFIL
 
 L_1669:
     LXI B,$FFF7

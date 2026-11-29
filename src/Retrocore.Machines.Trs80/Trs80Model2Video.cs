@@ -38,7 +38,7 @@ public sealed class Trs80Model2Video : IVideoSource, ICharacterSet
     private readonly byte[] _scanned = new byte[0x800];
     private readonly byte[] _characterGenerator;
     private readonly byte[] _registers = new byte[18];
-    private byte[] _scannedRegisters = new byte[18];
+    private readonly byte[] _scannedRegisters = new byte[18];
     private bool _scannedWide;
     private bool _scannedBlank;
     private int _register;
@@ -54,7 +54,7 @@ public sealed class Trs80Model2Video : IVideoSource, ICharacterSet
         _registers[6] = 24;
         _registers[9] = 9;
         _registers[10] = 0x20;
-        _scannedRegisters = (byte[])_registers.Clone();
+        Array.Copy(_registers, _scannedRegisters, _registers.Length);
     }
 
     /// <summary>
@@ -177,7 +177,7 @@ public sealed class Trs80Model2Video : IVideoSource, ICharacterSet
             // The picture is latched as the beam leaves the active area, where vertical sync starts.
             if (CycleInFrame != VerticalSyncLine * Trs80Model2Timing.CyclesPerLine) { return false; }
             Array.Copy(_ram, _scanned, _ram.Length);
-            _scannedRegisters = (byte[])_registers.Clone();
+            Array.Copy(_registers, _scannedRegisters, _registers.Length);
             _scannedWide = WideCharacters;
             _scannedBlank = Blanked;
             return true;

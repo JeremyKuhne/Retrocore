@@ -379,7 +379,17 @@ public sealed class VicII : IVideoSource
             throw new ArgumentException("The pixels must be Width × Height × 4 bytes.", nameof(pixels));
         }
 
-        byte[] frame = scanned ? _frame : DrawFromMemory();
+        if (!scanned)
+        {
+            DrawFromMemory(pixels);
+            return;
+        }
+
+        ExpandRow(_frame, pixels);
+    }
+
+    private static void ExpandRow(ReadOnlySpan<byte> frame, Span<byte> pixels)
+    {
         for (int index = 0; index < frame.Length; index++)
         {
             uint rgb = s_palette[frame[index] & 15];
@@ -494,7 +504,12 @@ public sealed class VicII : IVideoSource
         DrawRow(_frame.AsSpan(row * Width, Width), _lineBorder, _graphics, _lineCharacters, _lineColours);
     }
 
-    private void DrawRow(Span<byte> pixels, bool border, byte[] graphics, byte[] characters, byte[] colours)
+    private void DrawRow(
+        Span<byte> pixels,
+        bool border,
+        ReadOnlySpan<byte> graphics,
+        ReadOnlySpan<byte> characters,
+        ReadOnlySpan<byte> colours)
     {
         byte borderColour = (byte)(_registers[0x20] & 15);
         if (border)
@@ -566,12 +581,12 @@ public sealed class VicII : IVideoSource
         pixels[windowEnd..].Fill(borderColour);
     }
 
-    private byte[] DrawFromMemory()
+    private void DrawFromMemory(Span<byte> pixels)
     {
-        byte[] frame = new byte[_frame.Length];
-        byte[] graphics = new byte[40];
-        byte[] characters = new byte[40];
-        byte[] colours = new byte[40];
+        Span<byte> frameRow = stackalloc byte[Width];
+        Span<byte> graphics = stackalloc byte[40];
+        Span<byte> characters = stackalloc byte[40];
+        Span<byte> colours = stackalloc byte[40];
         bool rows25 = (_registers[0x11] & 8) != 0;
         int top = rows25 ? 51 : 55;
         int bottom = rows25 ? 251 : 247;
@@ -600,9 +615,8 @@ public sealed class VicII : IVideoSource
                 }
             }
 
-            DrawRow(frame.AsSpan(row * Width, Width), border, graphics, characters, colours);
+            DrawRow(frameRow, border, graphics, characters, colours);
+            ExpandRow(frameRow, pixels.Slice(row * Width * 4, Width * 4));
         }
-
-        return frame;
     }
 }

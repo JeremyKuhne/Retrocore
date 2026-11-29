@@ -1,0 +1,146 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Chips;
+using Retrocore.Media.Floppy;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Rotation boundaries of the shared FD1771/WD179x controller, without firmware fixtures.
+/// </summary>
+[TestClass]
+public class WesternDigitalFloppyDiskControllerTests
+{
+    /// <summary>
+    ///  Accepted constructor inputs with a zero period still fail only when the motor advances.
+    /// </summary>
+    /// <param name="clockHertz">The tick rate.</param>
+    /// <param name="rpm">The requested speed.</param>
+    [TestMethod]
+    [DataRow(1, 0)]
+    [DataRow(1000, 60_001)]
+    public void ZeroRevolutionStillThrowsOnlyWhenTheMotorAdvances(int clockHertz, int rpm)
+    {
+        WesternDigitalFloppyDiskController controller = new(clockHertz, rotationsPerMinute: rpm);
+        controller.Tick();
+        controller.Control(0, 0, motor: true, doubleDensity: false);
+        Action tick = controller.Tick;
+        tick.Should().Throw<DivideByZeroException>();
+        tick.Should().Throw<DivideByZeroException>();
+        controller.Control(0, 0, motor: false, doubleDensity: false);
+        controller.Tick();
+    }
+
+    /// <summary>
+    ///  A negative requested RPM retains the original signed-divisor modulo rather than an unbounded angle.
+    /// </summary>
+    [TestMethod]
+    public void NegativeRevolutionRetainsModuloIndexBoundaries()
+    {
+        WesternDigitalFloppyDiskController controller = new(1000, rotationsPerMinute: -300);
+        controller.Insert(0, new FloppyDisk());
+        controller.Control(0, 0, motor: true, doubleDensity: false);
+        for (int cycle = 1; cycle <= 404; cycle++)
+        {
+            controller.Tick();
+            (controller.Peek(0) & 2).Should().Be((cycle % -200) < 4 ? 2 : 0);
+        }
+    }
+
+    /// <summary>
+    ///  The configured revolution wraps on its last cycle, retaining its angle through motor and density changes.
+    /// </summary>
+    /// <param name="clockHertz">The caller's controller tick rate.</param>
+    /// <param name="eightInch">Whether the drive uses the 8-inch default speed.</param>
+    /// <param name="rpm">An explicit speed, or the default.</param>
+    /// <param name="revolution">The existing, truncated revolution length.</param>
+    [TestMethod]
+    [DataRow(1_774_080, false, 0, 354_800)]
+    [DataRow(2_027_520, false, 0, 405_400)]
+    [DataRow(1_789_772, false, 0, 357_800)]
+    [DataRow(2_500_000, false, 0, 500_000)]
+    [DataRow(4_000_000, true, 0, 666_666)]
+    [DataRow(500_000, false, 288, 104_166)]
+    [DataRow(500_000, false, 360, 83_333)]
+    public void RotationWrapPreservesIndexAcrossMotorAndDensityChanges(int clockHertz, bool eightInch, int rpm, int revolution)
+    {
+        WesternDigitalFloppyDiskController controller = new(clockHertz, wd179x: true, eightInch, rpm);
+        controller.Insert(0, new FloppyDisk());
+        controller.Control(0, 0, motor: true, doubleDensity: false);
+        int indexWidth = 4 * (clockHertz / 1000);
+        for (int turn = 0; turn < 3; turn++)
+        {
+            (controller.Peek(0) & 2).Should().Be(2);
+            Tick(controller, indexWidth - 1);
+            (controller.Peek(0) & 2).Should().Be(2);
+            controller.Tick();
+            (controller.Peek(0) & 2).Should().Be(0);
+            Tick(controller, revolution - indexWidth - 1);
+            (controller.Peek(0) & 2).Should().Be(0);
+
+            controller.SetDensity((turn & 1) == 0);
+            controller.Control(0, 0, motor: false, controller.DoubleDensity);
+            Tick(controller, 17);
+            controller.Control(0, 0, motor: true, controller.DoubleDensity);
+            (controller.Peek(0) & 2).Should().Be(0, "stopping the motor retains the cycle before wrap");
+            controller.Tick();
+            (controller.Peek(0) & 2).Should().Be(2, "the next motor-on cycle is exactly the next revolution");
+        }
+    }
+
+    /// <summary>
+    ///  Timed motor expiration decrements before rotation, so its final tick does not advance the platter.
+    /// </summary>
+    [TestMethod]
+    public void TimedMotorExpirationRetainsTheCycleBeforeWrap()
+    {
+        WesternDigitalFloppyDiskController controller = new(1000);
+        controller.Insert(0, new FloppyDisk());
+        controller.SelectTimed(0, 0, doubleDensity: false);
+        Tick(controller, 2999);
+        controller.MotorOn.Should().BeTrue();
+        (controller.Peek(0) & 2).Should().Be(0);
+        controller.Tick();
+        controller.MotorOn.Should().BeFalse();
+        Tick(controller, 200);
+        controller.Control(0, 0, motor: true, doubleDensity: true);
+        (controller.Peek(0) & 2).Should().Be(0);
+        controller.Tick();
+        (controller.Peek(0) & 2).Should().Be(2);
+    }
+
+    /// <summary>
+    ///  The Atari 810's external index does not replace its 288 rpm angle when an ID field is searched.
+    /// </summary>
+    [TestMethod]
+    public void Atari810ReadAddressFindsTheIdAfterRotationWrap()
+    {
+        WesternDigitalFloppyDiskController controller = new(
+            500_000, rotationsPerMinute: 288, sensorsWired: false, fd1771At1Megahertz: true);
+
+        FloppyDisk disk = new();
+        disk.Add(0, 0, new(0, 0, 42, new byte[128], doubleDensity: false));
+        controller.Insert(0, disk);
+        controller.Control(0, 0, motor: true, doubleDensity: false);
+        Tick(controller, 104_165);
+        controller.Write(0, 0xC0);
+        controller.Tick();
+        controller.IndexPulse = true;
+        Tick(controller, 2000 + 32 - 1);
+        controller.DataRequest.Should().BeFalse();
+        controller.Tick();
+        controller.DataRequest.Should().BeTrue();
+        controller.Read(3).Should().Be(0);
+        Tick(controller, 32);
+        controller.Read(3).Should().Be(0);
+        Tick(controller, 32);
+        controller.Read(3).Should().Be(42);
+    }
+
+    private static void Tick(WesternDigitalFloppyDiskController controller, int cycles)
+    {
+        for (int cycle = 0; cycle < cycles; cycle++) { controller.Tick(); }
+    }
+}

@@ -101,6 +101,8 @@ public sealed class Apple3Bus : IOpcodeFetchBus
     private readonly int _switchableBanks;
     private readonly int _bankMask;
     private readonly int _system;
+    // X-byte pairs depend only on the installed RAM, not the current VIA bank register.
+    private readonly (int Lower, int Upper)[] _extendedBankBases = new (int, int)[16];
     private readonly Queue<(byte Code, bool Shifted, bool Control)> _keys = new();
 
     private int _zeroPageBase;
@@ -157,6 +159,12 @@ public sealed class Apple3Bus : IOpcodeFetchBus
         _switchableBanks = (_ram.Length / 0x8000) - 1;
         _bankMask = ramKilobytes == 512 ? 0x0F : 0x07;
         _system = _ram.Length - 0x8000;
+        for (int bank = 0; bank < _extendedBankBases.Length; bank++)
+        {
+            int wrapped = (bank & _bankMask) % _switchableBanks;
+            _extendedBankBases[bank] = (wrapped * 0x8000, ((wrapped + 1) % _switchableBanks) * 0x8000);
+        }
+
         Disk = new(drives: 4);
         Disk.SetFirmware(roms.Disk);
         PowerOn();
@@ -841,10 +849,10 @@ public sealed class Apple3Bus : IOpcodeFetchBus
         }
 
         // Bank N below $8000 and N + 1 above, the last switchable bank's partner wrapping to bank 0.
-        bank %= _switchableBanks;
+        (int lower, int upper) = _extendedBankBases[bank];
         return address < 0x8000
-            ? (bank * 0x8000) + address
-            : ((bank + 1) % _switchableBanks * 0x8000) + address - 0x8000;
+            ? lower + address
+            : upper + address - 0x8000;
     }
 
     private int ExtendedOffset(ushort address) => ExtendedOffset(_extendedBank, address);

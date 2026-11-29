@@ -126,7 +126,7 @@ public sealed class Trs80Machine : IMachine
             signals |= Z80Signals.NonMaskableInterrupt;
         }
 
-        Processor.Signals = signals;
+        if (Processor.Signals != signals) { Processor.Signals = signals; }
     }
 
     private void CompleteCycle()

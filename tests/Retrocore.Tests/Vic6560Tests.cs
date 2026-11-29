@@ -85,6 +85,192 @@ public class Vic6560Tests
         Dot(chip, 20, 151).Should().Be(Border, "line 151 took 2");
     }
 
+    /// <summary>
+    ///  Snapshot rendering preserves the legacy frame for clipped, empty, reversed and tall text windows.
+    /// </summary>
+    /// <param name="standard">The chip's geometry and palette.</param>
+    [TestMethod]
+    [DataRow(VicVideoStandard.Ntsc)]
+    [DataRow(VicVideoStandard.Pal)]
+    public void SnapshotRenderMatchesLegacyFrame(VicVideoStandard standard)
+    {
+        Vic20Machine machine = SnapshotMachine(standard);
+        IVicMemory memory = machine.Bus;
+        Vic6560 chip = machine.Vic;
+        byte[] actual = new byte[chip.Width * chip.Height * 4];
+        byte[] scanned = new byte[actual.Length];
+        chip.Write(0, 10);
+        chip.Write(1, 20);
+        chip.Write(2, 22);
+        chip.Write(3, 46);
+        chip.Write(5, 0xC1);
+        chip.Write(15, 0x6A);
+        for (int cycle = 0; cycle < chip.CyclesPerFrame * 2; cycle++) { chip.Tick(); }
+        chip.Render(scanned, scanned: true);
+        byte lastFetch = chip.LastFetch;
+        for (int variant = 0; variant < 8; variant++)
+        {
+            byte[] registers = new byte[16];
+            registers[0] = variant switch { 1 => 0, 2 => (byte)(chip.CyclesPerLine - 2), 3 => 127, _ => 10 };
+            registers[1] = variant switch { 1 => 0, 2 => 50, 3 => 127, 6 => 1, _ => 20 };
+            registers[2] = (byte)(0x80 | (variant == 4 ? 0 : variant == 1 ? 127 : variant == 2 ? 4 : 22));
+            registers[3] = variant == 5 ? (byte)0 : variant is 1 or 7 ? (byte)127 : (byte)46;
+            registers[5] = variant == 7 ? (byte)0xFF : (byte)0xC1;
+            registers[14] = 0xB0;
+            registers[15] = variant is 1 or 6 ? (byte)0x62 : (byte)0x6A;
+
+            for (int register = 0; register < registers.Length; register++)
+            {
+                chip.Write(register, registers[register]);
+            }
+
+            actual.AsSpan().Fill(0xA5);
+            chip.Render(actual, scanned: false);
+            byte[] expected = new byte[actual.Length];
+            LegacySnapshot(chip, memory, registers, expected);
+            Assert.IsTrue(actual.AsSpan().SequenceEqual(expected), $"Standard {standard}, variant {variant}");
+            Assert.AreEqual(lastFetch, chip.LastFetch, "Snapshot fetches must not change the scanned bus latch.");
+        }
+
+        chip.Render(actual, scanned: true);
+        Assert.IsTrue(actual.AsSpan().SequenceEqual(scanned), "Snapshot rendering must not replace the scanned frame.");
+        Assert.AreEqual(0, chip.Line);
+        Assert.AreEqual(0, chip.Cycle);
+    }
+
+    /// <summary>
+    ///  Repeated renders into caller-owned storage allocate no indexed frame.
+    /// </summary>
+    /// <param name="standard">The chip's geometry.</param>
+    [TestMethod]
+    [DataRow(VicVideoStandard.Ntsc)]
+    [DataRow(VicVideoStandard.Pal)]
+    public void SnapshotRenderAllocatesNoManagedMemory(VicVideoStandard standard)
+    {
+        const int Frames = 8;
+        Vic20Machine machine = SnapshotMachine(standard);
+        Vic6560 chip = machine.Vic;
+        chip.Write(0, 10);
+        chip.Write(1, 20);
+        chip.Write(2, 22);
+        chip.Write(3, 46);
+        chip.Write(5, 0xC1);
+        chip.Write(15, 0x6A);
+        byte[] pixels = new byte[chip.Width * chip.Height * 4];
+        byte[] referencePixels = new byte[pixels.Length];
+        byte[] registers = new byte[16];
+        registers[0] = 10;
+        registers[1] = 20;
+        registers[2] = 22;
+        registers[3] = 46;
+        registers[5] = 0xC1;
+        registers[15] = 0x6A;
+        LegacyFrames();
+        OptimizedFrames();
+        Assert.IsTrue(pixels.AsSpan().SequenceEqual(referencePixels));
+        long legacyAllocated = Allocations.During(LegacyFrames);
+        long allocated = Allocations.During(OptimizedFrames);
+        Console.WriteLine($"VIC {standard}: legacy {legacyAllocated / Frames} bytes/frame; optimized {allocated / Frames} bytes/frame.");
+        Assert.IsTrue(legacyAllocated > (long)Frames * chip.Width * chip.Height);
+        Assert.AreEqual(0L, allocated, "Eight warmed snapshot renders should allocate zero managed bytes.");
+        Assert.IsTrue(pixels.AsSpan().SequenceEqual(referencePixels));
+        Assert.AreEqual((byte)0xFF, pixels[^1]);
+
+        void LegacyFrames()
+        {
+            for (int frame = 0; frame < Frames; frame++)
+            {
+                LegacySnapshot(chip, machine.Bus, registers, referencePixels);
+            }
+        }
+
+        void OptimizedFrames()
+        {
+            for (int frame = 0; frame < Frames; frame++) { chip.Render(pixels, scanned: false); }
+        }
+    }
+
+    // Independent scalar oracle for the legacy indexed-frame path; it does not call DrawCycle or Fill.
+    private static void LegacySnapshot(Vic6560 chip, IVicMemory memory, byte[] registers, Span<byte> pixels)
+    {
+        byte[] frame = new byte[chip.Width * chip.Height];
+        int firstLine = chip.Standard == VicVideoStandard.Ntsc ? 12 : 14;
+        int firstDot = chip.Standard == VicVideoStandard.Ntsc ? 8 : 24;
+        int columns = Math.Min(registers[2] & 127, chip.Standard == VicVideoStandard.Ntsc ? 31 : 32);
+        int rows = (registers[3] >> 1) & 63;
+        int height = (registers[3] & 1) != 0 ? 16 : 8;
+        int screenBase = ((registers[5] & 0xF0) << 6) | ((registers[2] & 0x80) << 2);
+        for (int y = 0; y < chip.Height; y++)
+        {
+            int textY = y + firstLine - (registers[1] * 2);
+            for (int x = 0; x < chip.Width; x++)
+            {
+                int textX = x + firstDot - ((registers[0] & 127) * 4);
+                byte border = (byte)(registers[15] & 7);
+                byte colour = border;
+                if (textY >= 0 && textY < rows * height && textX >= 0 && textX < columns * 8)
+                {
+                    int screen = (screenBase + ((textY / height) * columns) + (textX / 8)) & 0x3FFF;
+                    byte code = memory.FetchVideo(screen);
+                    byte characterColour = (byte)(memory.FetchColour(screen & 0x3FF) & 15);
+                    byte dots = memory.FetchVideo(((registers[5] & 15) * 1024 + (code * height) + (textY % height)) & 0x3FFF);
+                    byte background = (byte)(registers[15] >> 4);
+                    byte foreground = (byte)(characterColour & 7);
+                    if ((characterColour & 8) != 0)
+                    {
+                        int pair = (dots >> (6 - (textX & 6))) & 3;
+                        colour = pair switch
+                        {
+                            0 => background,
+                            1 => border,
+                            2 => foreground,
+                            _ => (byte)(registers[14] >> 4)
+                        };
+                    }
+                    else
+                    {
+                        bool set = (dots & (0x80 >> (textX & 7))) != 0;
+                        if ((registers[15] & 8) == 0) { set = !set; }
+                        colour = set ? foreground : background;
+                    }
+                }
+
+                frame[(y * chip.Width) + x] = colour;
+            }
+        }
+
+        for (int index = 0; index < frame.Length; index++)
+        {
+            uint rgb = chip.Rgb(frame[index]);
+            pixels[index * 4] = (byte)(rgb >> 16);
+            pixels[(index * 4) + 1] = (byte)(rgb >> 8);
+            pixels[(index * 4) + 2] = (byte)rgb;
+            pixels[(index * 4) + 3] = 0xFF;
+        }
+    }
+
+    private static Vic20Machine SnapshotMachine(VicVideoStandard standard)
+    {
+        byte[] characters = new byte[0x1000];
+        for (int address = 0; address < characters.Length; address++)
+        {
+            characters[address] = (byte)((address * 73) ^ (address >> 3) ^ (address >> 8));
+        }
+
+        Vic20Machine machine = new(new Vic20Roms(new byte[0x2000], new byte[0x2000], characters), standard);
+        for (int address = 0; address < 0x2000; address++)
+        {
+            machine.Bus.Write((ushort)address, (byte)((address * 73) ^ (address >> 3) ^ (address >> 8)));
+        }
+
+        for (int address = 0; address < 0x400; address++)
+        {
+            machine.Bus.Write((ushort)(0x9400 + address), (byte)(address * 11));
+        }
+
+        return machine;
+    }
+
     // Ticks the chip to a line and cycle.
     private static void RunTo(Vic6560 chip, int line, int cycle)
     {

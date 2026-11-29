@@ -313,16 +313,27 @@ public sealed class Vic6560 : IVideoSource
             throw new ArgumentException($"Pixels must be {Width}×{Height} RGBA.", nameof(pixels));
         }
 
-        byte[] source = _frame;
         if (!scanned)
         {
-            source = new byte[_frame.Length];
+            Span<byte> row = stackalloc byte[Width];
             for (int line = _firstLine; line < _firstLine + Height; line++)
             {
-                for (int cycle = 0; cycle < CyclesPerLine; cycle++) { DrawCycle(line, cycle, source, fetch: false); }
+                for (int cycle = 0; cycle < CyclesPerLine; cycle++)
+                {
+                    DrawCycle(line, cycle, row, fetch: false, targetRow: line - _firstLine);
+                }
+
+                ExpandRow(row, pixels.Slice((line - _firstLine) * Width * 4, Width * 4));
             }
+
+            return;
         }
 
+        ExpandRow(_frame, pixels);
+    }
+
+    private void ExpandRow(ReadOnlySpan<byte> source, Span<byte> pixels)
+    {
         for (int index = 0; index < source.Length; index++)
         {
             uint rgb = _palette[source[index] & 15];
@@ -361,7 +372,7 @@ public sealed class Vic6560 : IVideoSource
     public uint Rgb(int colour) => _palette[colour & 15];
 
     // Draws the four dots of a cycle, with the registers as they are now, into a frame of colour numbers.
-    private void DrawCycle(int line, int cycle, byte[] target, bool fetch)
+    private void DrawCycle(int line, int cycle, Span<byte> target, bool fetch, int targetRow = 0)
     {
         int y = line - _firstLine;
         int x = (cycle * 4) - _firstDot;
@@ -377,7 +388,7 @@ public sealed class Vic6560 : IVideoSource
         if (textLine < 0 || textLine >= rows * height || textCycle < 0 || textCycle >= columns * 2)
         {
             if (fetch) { _fetchedInWindow = false; }
-            if (visible) { Fill(target, x, y, border, border, border, border); }
+            if (visible) { Fill(target, x, y - targetRow, border, border, border, border); }
             return;
         }
 
@@ -405,7 +416,7 @@ public sealed class Vic6560 : IVideoSource
             byte auxiliary = (byte)(_registers[14] >> 4);
             byte first = Multicolour(half >> 2);
             byte next = Multicolour(half & 3);
-            Fill(target, x, y, first, first, next, next);
+            Fill(target, x, y - targetRow, first, first, next, next);
 
             byte Multicolour(int pair) => pair switch
             {
@@ -423,25 +434,20 @@ public sealed class Vic6560 : IVideoSource
         Fill(
             target,
             x,
-            y,
+            y - targetRow,
             (half & 8) != 0 ? foreground : background,
             (half & 4) != 0 ? foreground : background,
             (half & 2) != 0 ? foreground : background,
             (half & 1) != 0 ? foreground : background);
     }
 
-    private void Fill(byte[] target, int x, int y, byte first, byte second, byte third, byte fourth)
+    private void Fill(Span<byte> target, int x, int y, byte first, byte second, byte third, byte fourth)
     {
         int row = y * Width;
-        Put(x, first);
-        Put(x + 1, second);
-        Put(x + 2, third);
-        Put(x + 3, fourth);
-
-        void Put(int dot, byte colour)
-        {
-            if ((uint)dot < (uint)Width) { target[row + dot] = colour; }
-        }
+        if ((uint)x < (uint)Width) { target[row + x] = first; }
+        if ((uint)(x + 1) < (uint)Width) { target[row + x + 1] = second; }
+        if ((uint)(x + 2) < (uint)Width) { target[row + x + 2] = third; }
+        if ((uint)(x + 3) < (uint)Width) { target[row + x + 3] = fourth; }
     }
 
     // Each voice's counter takes a step on each tick of its prescaled clock and from $7F reloads its frequency

@@ -29,6 +29,64 @@ the floor and the real workload is dispatch the branch predictor misses; the flo
 work. The Z80 splits about evenly between the two. The 6502 is nearly all fixed cost: NOPs run barely faster
 than Klaus.
 
+## Exact machine-loop housekeeping (2026-11-28)
+
+The emulator-core review's P-L1, P-L3, P-L4, P-L7, P-L8 and P-L9 remove repeated work without
+changing when devices run, CPU pins are sampled, memory is accessed or frames are latched:
+
+- WD rotation uses increment-and-wrap for positive revolution periods. The period is constructor-only:
+  density changes alter byte timing, not revolution length. Tests cover different clock/RPM periods,
+  motor pauses and density changes across the index boundary. The existing signed remainder and
+  divide-by-zero behavior is retained for nonpositive periods accepted by the internal constructor.
+  The shared users are Model I, III/4/4P, II, CoCo, Kaypro and Atari 810.
+- CoCo physical and CoCo 3 MMU offsets use the immutable RAM mask. All supported allocations
+  (4, 16, 32, 64, 128 and 512 KB) are powers of two dividing 2^32, so masking also preserves the
+  old unsigned remainder for negative physical addresses. MMU, constant-page and graphics/text
+  wrap tests include both CoCo 3 RAM sizes.
+- Apple III extended bank pairs are precomputed for all sixteen X-byte nibbles. Their only inputs
+  are the immutable installed RAM size and bank mask, not the VIA bank register or extended latch.
+  Bank writes, reset and power-on therefore do not invalidate the table. All three RAM sizes,
+  all bank nibbles and both partner-bank boundaries are checked against the original equations.
+  There is no bus snapshot restore API to refresh; restoring a CPU does not change these inputs.
+- Model I compares the combined pins with the processor's current signals before assigning them.
+  There is no separate cache to become stale after direct pin edits, processor reset or CPU restore.
+  IRQ/NMI ownership and caller-owned WAIT/RESET are unchanged.
+- VIC-II and VIC snapshot rendering expands one indexed row directly into caller-owned RGBA storage.
+  Separate legacy-renderer oracles check complete frames, borders and supported display modes;
+  scanned rendering retains its existing latches.
+- Model II copies all eighteen CRTC registers into its existing snapshot array at vertical sync
+  and construction. Tests check snapshot independence after live register/RAM/flag changes and
+  refresh at the following sync.
+
+Release .NET 11 allocation measurements use warmed calls and the tests' no-GC-region helper.
+The VIC baselines are the retained legacy renderer, excluding the caller's RGBA buffer; Model II's
+baseline was measured by temporarily restoring the old per-sync clone in the same test.
+
+| Operation | Before, bytes/frame | After, bytes/frame |
+| --- | ---: | ---: |
+| VIC-II MOS6569 snapshot render | 104,664 | 0 |
+| VIC PAL snapshot render | 66,328 | 0 |
+| VIC NTSC snapshot render | 49,624 | 0 |
+| Model II CRTC snapshot at vertical sync | 48 | 0 |
+
+No timing benchmark exists for the four arithmetic/signal changes in this round. Their cycle
+throughput, latency and effect on complete application workloads were not measured; no speedup
+is claimed for them. The allocation results do not establish faster rendering.
+
+All 39 focused cases passed. Deliberately wrapping WD one cycle early, masking away CoCo's upper
+RAM half, selecting Apple III's lower partner twice, suppressing changed Model I pins, shifting
+VIC-II rows, changing VIC borders and omitting the Model II register copy each failed its focused
+oracle, after which the mutations were removed. Reinstating Model II's clone also failed the zero
+allocation assertion. The broad machine/core gate initially passed 788 cases and skipped 451
+unavailable/opt-in fixtures; its only failure was the pre-existing Model 4 fast-HALT unit mismatch
+tracked in [#324](https://github.com/jeremykuhne/retrocore/issues/324). Missing external ROMs, disks,
+MAME and CPU fixtures are not passes.
+
+No Apple II PGO refresh is required: these changes do not alter the profiled Apple II CPU, bus,
+Disk II, audio/video, Desktop/debug-host paths, method identities, SDK or workload corpus. The
+WD controller is not the Apple II's Disk II controller. JIT/R2R/AOT throughput and shipping
+application-profile effectiveness were not measured for this round.
+
 ## The stepping convention
 
 Every core and machine steps with `void StepCycle()` and builds its `ProcessorCycle` record only when asked,

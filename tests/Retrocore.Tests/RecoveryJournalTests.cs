@@ -15,6 +15,7 @@ using Retrocore.Media.Altair;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -799,6 +800,148 @@ public sealed class RecoveryJournalTests
         drive.HasEjected.Should().BeTrue();
         MediaActions.Ejected(drive).Should().ContainSingle();
         drive.HasEjected.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A disk a running program changes and ejects, with SmartPort's CONTROL eject, is kept in the journal while the
+    ///  machine runs, rather than at the next checkpoint, and the next launch puts it back under its drive, changed.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void ADiskTheProgramEjectsIsKeptAsTheMachineRuns()
+    {
+        // A shorter checkpoint would keep the disk in time without the eject's own, and prove nothing.
+        if (int.TryParse(Environment.GetEnvironmentVariable("RETROCORE_CHECKPOINT_SECONDS"), out int seconds) && seconds > 0)
+        {
+            Assert.Inconclusive("RETROCORE_CHECKPOINT_SECONDS is set, so the checkpoint is not 30 seconds away.");
+        }
+
+        string id = Id();
+        string image = Path.Join(s_root, $"program-ejects-{Guid.NewGuid():N}.po");
+        File.WriteAllBytes(image, new byte[1600 * 512]);
+        const int Entry = 0x0300;
+        const int Results = 0x0340;
+        // The program, its lists, and the two errors it stores, $FF until it stores them.
+        byte[] program = new byte[0x42];
+        program[0x40] = program[0x41] = 0xFF;
+        byte[] code =
+        [
+            0xA9, 0x5A,             // lda #$5A
+            0x8D, 0x00, 0x20,       // sta $2000, the block's first byte
+            0x20, 0x1F, 0xC5,       // jsr $C51F, slot 5's SmartPort entry
+            0x02, 0x20, 0x03,       //   WRITE BLOCK, with its list at $0320
+            0x8D, 0x40, 0x03,       // sta $0340, its error
+            0x20, 0x1F, 0xC5,       // jsr $C51F
+            0x04, 0x28, 0x03,       //   CONTROL, with its list at $0328
+            0x8D, 0x41, 0x03,       // sta $0341, its error
+            0x4C, 0x17, 0x03        // jmp $0317, waiting
+        ];
+
+        code.CopyTo(program, 0);
+        byte[] write = [3, 1, 0x00, 0x20, 5, 0, 0];      // unit 1, the buffer at $2000, block 5
+        write.CopyTo(program, 0x20);
+        byte[] control = [3, 1, 0x30, 0x03, 4];          // unit 1, the control list at $0330, code 4: eject
+        control.CopyTo(program, 0x28);
+        string binary = Path.Join(s_root, $"program-ejects-{Guid.NewGuid():N}.bin");
+        File.WriteAllBytes(binary, program);
+
+        JsonObject configuration = new()
+        {
+            ["machine"] = "apple2",
+            ["model"] = "iie-enhanced",
+            ["sdkRoms"] = s_inputs,
+            ["controllers"] = false,
+            ["sound"] = "off",
+            ["speed"] = "max",
+            ["disk35"] = 5,
+            ["disk35Images"] = new JsonArray(image),
+            ["recoveryId"] = id,
+        };
+
+        string? keptId;
+        using (DapTestClient client = new())
+        {
+            JsonObject running = (JsonObject)configuration.DeepClone();
+            running["program"] = binary;
+            running["loadAddress"] = Entry;
+            running["stopOnEntry"] = false;
+            client.Request("initialize", Speaking());
+
+            // The checkpoint is 30 seconds after the launch, so a disk kept within 20 was kept as the machine ejected it.
+            Stopwatch waiting = Stopwatch.StartNew();
+            client.Request("launch", running);
+            client.Request("configurationDone", []);
+            JsonNode? kept = null;
+            while (kept is null && waiting.Elapsed < TimeSpan.FromSeconds(20))
+            {
+                // Read sharing delete, so a checkpoint can replace the journal meanwhile: one that could not would fail,
+                // and keep the disk only at the next checkpoint.
+                string journal = Path.Join(RecoveryJournal.Root, id, "journal.json");
+                try
+                {
+                    using FileStream stream = new(journal, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    kept = (JsonNode.Parse(stream)?["disks"] as JsonArray)?.FirstOrDefault(disk => disk?["ejected"] is not null);
+                }
+                catch (Exception missing) when (missing is IOException or UnauthorizedAccessException)
+                {
+                    // Not written yet, or being replaced as the reader opens it; the next look finds it.
+                }
+
+                if (kept is null)
+                {
+                    Thread.Sleep(100);
+                }
+            }
+
+            // The eject's error is stored just after it, so the program may not have stored it yet.
+            JsonObject read = new()
+            {
+                ["memoryReference"] = $"0x{Results:X4}",
+                ["count"] = 2,
+            };
+
+            byte[] errors = Convert.FromBase64String(client.Request("readMemory", read).String("data") ?? "");
+            kept.Should().NotBeNull(
+                "the journal keeps the ejected disk while the machine runs (the program's errors: {0}, after {1})",
+                Convert.ToHexString(errors),
+                waiting.Elapsed);
+
+            keptId = (string?)kept?["ejected"]?["id"];
+            keptId.Should().NotBeNullOrEmpty();
+            waiting.Restart();
+            while (errors is not [_, not 0xFF] && waiting.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                errors = Convert.FromBase64String(client.Request("readMemory", read).String("data") ?? "");
+                if (errors is not [_, not 0xFF])
+                {
+                    Thread.Sleep(50);
+                }
+            }
+
+            errors.Should().Equal([0, 0], "the program's WRITE BLOCK and CONTROL eject both succeed");
+            ((string?)kept?["drive"]).Should().Be("disk35d1");
+            ((string?)kept?["ejected"]?["why"]).Should().Be("ejected");
+
+            JsonObject drive = Device(client.Request("retro/devices", []), "disk35d1");
+            drive["media"].Should().BeNull("the program ejected the disk");
+            drive.Array("ejected").Should().ContainSingle("the host keeps the changed disk it ejected under its drive");
+            client.Request("disconnect", []);
+        }
+
+        // The next launch puts the kept disk back among the drive's ejected disks, and the drive has its image as it was.
+        File.ReadAllBytes(image).Should().AllBeEquivalentTo((byte)0, "nothing saved the disk to its image");
+        using DapTestClient next = new();
+        next.Request("initialize", Speaking());
+        JsonObject again = (JsonObject)configuration.DeepClone();
+        again["stopOnEntry"] = true;
+        next.Request("launch", again);
+        JsonObject back = Device(next.Request("retro/devices", []), "disk35d1");
+        (back.Object("media")?.Bool("changed")).Should().BeFalse("the drive has its image again");
+        JsonNode? ejected = back.Array("ejected").Should().ContainSingle("the disk the program ejected is back under its drive").Subject;
+        ejected.Should().NotBeNull();
+        ((string?)ejected?["id"]).Should().Be(keptId, "it keeps its ejected id");
+        ((bool?)ejected?["changed"]).Should().BeTrue("it is changed against its image");
+        next.Request("disconnect", []);
     }
 
     // Changes a Disk II disk, as a write does: a new version, changed against its image.

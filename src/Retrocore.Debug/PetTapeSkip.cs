@@ -12,7 +12,7 @@ namespace Retrocore.Debug;
 /// <summary>
 ///  Completes the data transfer of a verified SDK PET project tape.
 /// </summary>
-internal sealed class PetTapeSkip
+internal sealed class PetTapeSkip : ITapeSkip
 {
     /// <summary>
     ///  The SDK PET 4032 BASIC 4 LD100 tail jump to TRD.
@@ -47,10 +47,13 @@ internal sealed class PetTapeSkip
         for (int i = 0; i < HeaderEnd; i++) { EarliestCycle += (ulong)tape.Pulses[i]; }
     }
 
+    /// <inheritdoc/>
+    ushort ITapeSkip.Boundary => Boundary;
+
     /// <summary>
     ///  Gets the earliest cycle the deck could finish the header, even if its motor never stopped.
     /// </summary>
-    internal ulong EarliestCycle { get; }
+    public ulong EarliestCycle { get; }
 
     /// <summary>
     ///  Verifies the ROMs and both copies of the mounted tape before boot runs it.
@@ -84,7 +87,7 @@ internal sealed class PetTapeSkip
     ///  Completes the transfer only at the verified CALL and device boundary.
     /// </summary>
     /// <returns>Whether the transfer ran.</returns>
-    internal bool TryComplete()
+    public bool TryComplete()
     {
         PetBus bus = _machine.Bus;
         Processor<PetBus> cpu = _machine.Processor;

@@ -93,7 +93,17 @@ public sealed class AltairMachine : IMachine
     public void StepCycle()
     {
         Processor.StepCycle();
+        CompleteCycle();
+    }
+
+    private void CompleteCycle()
+    {
         Bus.Tick();
+        UpdateSignals();
+    }
+
+    private void UpdateSignals()
+    {
         bool interrupt = Bus.Interrupt;
         if (interrupt != ((Processor.Signals & I8080Signals.InterruptRequest) != 0))
         {
@@ -119,12 +129,22 @@ public sealed class AltairMachine : IMachine
         ulong start = Processor.CycleCount;
         for (int index = 0; index < maximumCycles; index++)
         {
-            if (Processor.IsHalted && Processor.IsInstructionBoundary && !Bus.Interrupt)
+            if (Processor.IsHalted && Processor.IsInstructionBoundary)
             {
-                return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = Processor.CycleCount - start };
+                // A bus request may have changed since the last CPU cycle; sample it before deciding to wait.
+                UpdateSignals();
+                if (Processor.StepInstruction(1).Status == ProcessorExecutionStatus.Waiting)
+                {
+                    return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = Processor.CycleCount - start };
+                }
+
+                CompleteCycle();
+            }
+            else
+            {
+                StepCycle();
             }
 
-            StepCycle();
             if (Processor.IsInstructionBoundary)
             {
                 return new()

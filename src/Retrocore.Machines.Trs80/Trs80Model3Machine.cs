@@ -131,23 +131,25 @@ public sealed class Trs80Model3Machine : IMachine
     /// </summary>
     public void StepCycle()
     {
+        UpdateSignals();
+        Processor.StepCycle();
+        CompleteCycle();
+    }
+
+    private void UpdateSignals()
+    {
         Z80Signals signals = Processor.Signals
             & ~(Z80Signals.InterruptRequest | Z80Signals.NonMaskableInterrupt | Z80Signals.Wait);
 
         if (Bus.InterruptRequested) { signals |= Z80Signals.InterruptRequest; }
         if (Bus.WaitRequested) { signals |= Z80Signals.Wait; }
-        if (_resetHeld > 0)
-        {
-            _resetHeld--;
-            signals |= Z80Signals.NonMaskableInterrupt;
-        }
-        else if (Bus.NmiRequested)
-        {
-            signals |= Z80Signals.NonMaskableInterrupt;
-        }
-
+        if (_resetHeld > 0 || Bus.NmiRequested) { signals |= Z80Signals.NonMaskableInterrupt; }
         Processor.Signals = signals;
-        Processor.StepCycle();
+    }
+
+    private void CompleteCycle()
+    {
+        if (_resetHeld > 0) { _resetHeld--; }
 
         // At 4 MHz the devices, which count 2 MHz T-states, advance every other T-state.
         if (Bus.Fast && (_halfCycle = !_halfCycle)) { return; }
@@ -178,7 +180,8 @@ public sealed class Trs80Model3Machine : IMachine
     }
 
     /// <summary>
-    ///  Finishes the current instruction, or runs one, within a T-state limit.
+    ///  Finishes the current instruction, or runs one, within a T-state limit. HALT waits unless the input pins or a
+    ///  latched NMI can wake it; interrupt entry starts only at an instruction boundary.
     /// </summary>
     /// <param name="maximumCycles">The most T-states to run.</param>
     /// <returns>Why it stopped and the T-states it ran.</returns>
@@ -188,12 +191,22 @@ public sealed class Trs80Model3Machine : IMachine
         ulong start = Processor.CycleCount;
         for (int index = 0; index < maximumCycles; index++)
         {
-            if (Processor.IsHalted && Processor.IsInstructionBoundary && !Bus.InterruptRequested && !Bus.NmiRequested)
+            if (Processor.IsHalted && Processor.IsInstructionBoundary)
             {
-                return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = Processor.CycleCount - start };
+                // Let the core decide from both the next pins and its latched edges, without spending idle cycles.
+                UpdateSignals();
+                if (Processor.StepInstruction(1).Status == ProcessorExecutionStatus.Waiting)
+                {
+                    return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = Processor.CycleCount - start };
+                }
+
+                CompleteCycle();
+            }
+            else
+            {
+                StepCycle();
             }
 
-            StepCycle();
             if (Processor.IsInstructionBoundary)
             {
                 return new()

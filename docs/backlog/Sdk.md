@@ -453,7 +453,8 @@ routine whose first instruction a program patches is no longer checked.
 
 `level2` writes `<name>.cas`, a 500 baud SYSTEM tape (`SystemTape` in the media layer, which also reads one back,
 more strictly than Level II's loader): the bytes from the load address in blocks of 256, under the project's name cut to 6, and the entry.
-A launch plays it fast with no disk controller, answers `MEMORY SIZE?` and the Model III's `Cass?`, types `SYSTEM`,
+A launch plays it fast with no disk controller (or, with `tapeSpeed` skip where it is supported, completes the transfer once the
+ROM has matched the name: [media speed](../Devices.md#media-speed)), answers `MEMORY SIZE?` and the Model III's `Cass?`, types `SYSTEM`,
 the name and `/`, on the Model I with Level II 1.3 or 1.2 and on the Model III. The TRS-80 has its first headers,
 `<cpu.inc>` for the Z80 and `<machine.inc>` over Level II's documented calls, and the maps gain a form for a CPU with no
 zero page, which accounts for every address from `$0000`. The Z80 sample, `sample/z80`, builds a hello world for both

@@ -821,8 +821,8 @@ internal sealed class MachineHost : DisposableBase
                     {
                         // Pasted keys go in as the machine reaches each one's time.
                         if (_typing.Count != 0) { TypeNext(); }
-                        int cycles = _target.CyclesWithin(due - _target.MachineTicks, BatchCycles);
-                        _target.RunCycles((int)Math.Min((ulong)cycles, holdAt - _target.CycleCount));
+                        int maximum = (int)Math.Min((ulong)BatchCycles, holdAt - _target.CycleCount);
+                        _target.RunWithinMachineTicks(due - _target.MachineTicks, maximum);
                     }
                 }
                 catch (InvalidOperationException exception)

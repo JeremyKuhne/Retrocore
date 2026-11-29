@@ -180,6 +180,8 @@ as a function breakpoint on `READY`.
 The reset button (**Reset** on the panel's key bar, **Ctrl+F12** or **Ctrl+Break**) raises the Z80's non-maskable interrupt, as
 it does with and without the Expansion Interface. Level II's handler, `NMI` at `$0066`, boots a disk when the disk
 controller answers and otherwise restarts BASIC with the program kept. **Machine reset** stops there.
+Instruction stepping also delivers the reset NMI while the Z80 is halted, even with maskable interrupts disabled.
+It finishes any HALT refresh already in progress before entering the handler; WAIT still stretches bus accesses.
 
 To debug a Z80 program, such as [the sample](../sample/trs80/hello.asm):
 

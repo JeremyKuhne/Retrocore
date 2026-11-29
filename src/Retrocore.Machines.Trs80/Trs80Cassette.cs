@@ -166,6 +166,36 @@ public sealed class Trs80Cassette : ICassetteRecorder
     public bool AtEnd => _tape is { } tape && !_recording && (_playingHighSpeed?.AtEnd ?? _byte >= tape.Bytes.Count);
 
     /// <summary>
+    ///  Moves a playing 500 or 250 baud tape's head from the end of one byte to the end of a later one, keeping where it
+    ///  is in the bit cell, as if the bytes between had played. The head must be in the last cell of the byte before
+    ///  <paramref name="from"/> with its data pulse past and read, or between that cell and the next.
+    /// </summary>
+    /// <param name="from">The byte the head would play next.</param>
+    /// <param name="to">The later byte it is to play next instead, before the tape's end.</param>
+    /// <returns>Whether the head was moved.</returns>
+    internal bool TrySkip(int from, int to)
+    {
+        if (!MotorOn
+            || _recording
+            || _playingHighSpeed is not null
+            || _tape is not { } tape
+            || _latch
+            || _dataPending
+            || from <= 0
+            || to <= from
+            || to >= tape.Bytes.Count)
+        {
+            return false;
+        }
+
+        bool lastCell = _byte == from - 1 && _bit == 7 && _cellStart >= 0 && _time - _cellStart > _cellCycles / 2;
+        bool betweenCells = _byte == from && _bit == 0 && _cellStart < 0;
+        if (!lastCell && !betweenCells) { return false; }
+        _byte += to - from;
+        return true;
+    }
+
+    /// <summary>
     ///  Reads port <c>$FF</c>: bit 7 is the input latch.
     /// </summary>
     /// <returns>The port's value.</returns>

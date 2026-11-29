@@ -190,7 +190,8 @@ internal sealed partial class AtariDebugTarget
     /// <param name="seconds">The emulated seconds.</param>
     internal void Boot(double seconds)
     {
-        RunCycles((int)(seconds * ClockHertz));
+        ulong end = MachineTicks + (ulong)(seconds * ClockHertz);
+        while (MachineTicks < end) { RunWithinMachineTicks(end - MachineTicks, 4096); }
         while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
     }
 

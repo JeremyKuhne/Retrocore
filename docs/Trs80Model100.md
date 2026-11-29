@@ -64,6 +64,8 @@ from a RAM image shows.
 stops, the panel goes blank, and RAM and the clock go on. The debugger's Reset does what the power switch and the
 RESET button both do: the CPU starts at `$0000` with the devices reset, the ROM finds RAM valid, and it comes back
 to the menu, or to where it was after `POWER OFF,RESUME`.
+While running at normal speed, Desktop and the debug host pace the continuing device clock even with the CPU
+powered off. Debugger cycle counts still count only CPU states; power-on does not rewind elapsed machine time.
 
 ## Debugging
 

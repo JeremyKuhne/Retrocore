@@ -22,7 +22,9 @@ This guide covers what it emulates, its ROMs, and how to debug on it.
 
 **CPU.** The NMOS 6502 runs at 1.79 MHz (NTSC) or 1.77 MHz (PAL). ANTIC takes whole cycles for its display and memory
 refresh DMA, and holds the CPU's RDY line from a write to `WSYNC` until cycle 105, of that line or, for a write on cycle
-104 or later, the next.
+104 or later, the next. The host paces machine time, including DMA, and uses it for timed input. The debugger's
+`retro/cycles` total, source-line and call counts and display, video and automation timestamps use CPU cycles,
+including held reads. During `WSYNC` the CPU repeats its held read, with the addressed device's read effects.
 
 **Video.** ANTIC runs its display list line by line, with every character and map mode, fine scrolling and display
 list interrupts; GTIA (or the earlier CTIA) draws the playfield, players and missiles as the beam reaches them. The

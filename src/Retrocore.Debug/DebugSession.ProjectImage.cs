@@ -375,8 +375,9 @@ internal sealed partial class DebugSession
     // Boots a TRS-80 from a level2 target's SYSTEM tape in its cassette recorder, as a user would: the Model III's
     // Cass? answered L, for the tape's 500 baud, MEMORY SIZE? (or MEM SIZE?) with Return, SYSTEM at BASIC's READY, the
     // tape's name at the *? prompt, and once the program is in memory and the prompt is back, a bare /, which jumps to
-    // the tape's entry. A fast load, and a skipped one, which falls back to fast, runs the tape in the target's slices
-    // (fastTape), as the load is most of a minute of the machine's time for each 3K the program has.
+    // the tape's entry. A fast load runs the tape in the target's slices (fastTape), as the load is most of a minute of
+    // the machine's time for each 3K the program has. A skipped one runs the same way to the name, and once the ROM has
+    // matched it, Trs80TapeSkip completes the transfer if it verified the ROM and the tape; otherwise it loads as fast.
     private void BootLevel2(
         TargetBuild build, Machines.Trs80.Trs80CassetteDrive deck, bool model3, byte[] bytes, string label, Action<int> fastTape)
     {
@@ -406,19 +407,28 @@ internal sealed partial class DebugSession
         Type("SYSTEM\r");
         RunUntil(build, () => Trs80ScreenCount("*?") == 1, "SYSTEM's *? prompt", limit, ref used);
         MediaSpeed mode = MediaSpeedSettings.Boot(tape: true);
+        string name = Level2Environment.ProgramName(target);
+        ITapeSkip? skip = mode != MediaSpeed.Skip ? null : Target switch
+        {
+            Trs80DebugTarget model1 => Trs80TapeSkip.Prepare(model1, name, start, program, build.Entry),
+            Trs80Model3DebugTarget model3Target => Trs80TapeSkip.Prepare(model3Target, name, start, program, build.Entry),
+            _ => null
+        };
+
         long began = Stopwatch.GetTimestamp();
         ulong before = Target.CycleCount;
-        Type($"{Level2Environment.ProgramName(target)}\r");
-        RunUntil(
+        Type($"{name}\r");
+        bool skipped = RunUntil(
             build,
             () => deck.Activity == Machines.Devices.DeviceActivity.Idle && Loaded(start, program) && Trs80ScreenCount("*?") == 2,
             "the program loaded and SYSTEM's *? prompt again",
             limit,
             ref used,
-            pace: mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.ClockHertz, used) : default,
-            fastTape: mode == MediaSpeed.Normal ? null : fastTape);
+            skip,
+            mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.ClockHertz, used) : default,
+            mode == MediaSpeed.Normal ? null : fastTape);
 
-        RecordImageLoad(tape: true, mode, deck.Id, skipped: false, before, began);
+        RecordImageLoad(tape: true, mode, deck.Id, skipped, before, began);
         Type("/\r");
         RunToEntry(build, limit - used);
     }
@@ -451,10 +461,11 @@ internal sealed partial class DebugSession
     // Runs the machine until a condition holds at an instruction's start, counting the machine ticks it
     // takes against the boot's limit. The condition, which may read the screen or the program's bytes, is tested every
     // 4,096 ticks, about 4 ms of a 1 MHz machine's time, not at every instruction. A fast tape's load runs in the
-    // target's slices between the tests (fastTape), which keep its call stack with less work than a cycle at a time.
+    // target's slices between the tests (fastTape), which keep its call stack with less work than a cycle at a time. A
+    // skip (skip) runs to its earliest cycle in those slices, or the target's, then a cycle at a time to its boundary.
     private bool RunUntil(
         TargetBuild build, Func<bool> done, string what, long limit, ref long used,
-        PetTapeSkip? skip = null, ImageBootPace pace = default, Action<int>? fastTape = null)
+        ITapeSkip? skip = null, ImageBootPace pace = default, Action<int>? fastTape = null)
     {
         const int Interval = 4096;
         bool skipped = false;
@@ -480,18 +491,20 @@ internal sealed partial class DebugSession
                 nextPoll = used + Interval;
             }
 
-            if (fastTape is not null && used - tested < Interval)
+            bool beforeSkip = skip is not null && Target.CycleCount < skip.EarliestCycle;
+            if (fastTape is not null && (skip is null || beforeSkip) && used - tested < Interval)
             {
-                // Stop at the earlier of the next probe, cancellation poll or boot limit.
+                // Stop at the earlier of the next probe, cancellation poll or boot limit, and the skip's earliest cycle.
                 long untilCheck = Math.Min(Interval - (used - tested), limit - used);
                 int untilPoll = (int)(nextPoll - used);
                 int count = (int)Math.Min(untilCheck, untilPoll);
+                if (skip is not null) { count = (int)Math.Min((ulong)count, skip.EarliestCycle - Target.CycleCount); }
                 fastTape(count);
                 used += count;
                 continue;
             }
 
-            if (skip is not null && Target.CycleCount < skip.EarliestCycle && used - tested < Interval)
+            if (skip is not null && beforeSkip && used - tested < Interval)
             {
                 _transport?.ThrowIfLaunchCancelled();
                 long untilCheck = Math.Min(Interval - (used - tested), limit - used);
@@ -501,7 +514,7 @@ internal sealed partial class DebugSession
                 continue;
             }
 
-            if (skip is not null && Target.ProgramCounter == PetTapeSkip.Boundary && Target.IsInstructionBoundary)
+            if (skip is not null && Target.ProgramCounter == skip.Boundary && Target.IsInstructionBoundary)
             {
                 _transport?.ThrowIfLaunchCancelled();
                 skipped = skip.TryComplete();

@@ -1,7 +1,8 @@
 # Backlog: tape and disk speed
 
-Status: **first implementation: PET BASIC project cassette load.** The same controls and Fast fallback work
-for other media before they acquire their own Skip paths. See [current support](../Devices.md#media-speed).
+Status: **implemented: the PET BASIC project cassette load and the TRS-80 `level2` project's SYSTEM tape (Model I
+Level II 1.2 and 1.3, Model III).** The same controls and Fast fallback work for other media before they acquire
+their own Skip paths. See [current support](../Devices.md#media-speed).
 
 ## What the choices mean
 
@@ -134,7 +135,7 @@ support. Profile the existing exact path before committing to a shortcut.
 | Later, fixtures first | **PET IEEE-488 4040/2040** | Obtain the matching drive ROMs and measure cold boot, file open and transfer separately; the adventure 4040 results were skipped, not measured. Investigate standard read transfers at the IEEE-488 boundary. Preserve addressing, channels, EOI, status/error channel and true-drive fallback; don't drop the drive CPUs for uploaded/custom code. |
 | Later, measure first | **Apple block devices / ProFile / 3.5-inch controllers; Atari SIO disks** | High-level devices may already avoid most physical work; separate cosmetic activity decay from guest-visible waits. Try only a measured, supported read command, preserving status, data and handshake; for Atari keep the real 810 drive variant separate from the SIO-command model. |
 | Later, measure first | **TRS-80 floppy family / CoCo / Kaypro / Altair disks** | Benchmark by controller, ROM and disk format. Keep DRQ/INTRQ and lost-data behavior, DMA on Model II, CoCo HALT/NMI signaling, real status/error paths, and raw track operations. A shared WD controller is not proof of a shared firmware contract. |
-| Later, measure first | **VIC-20, Apple-1, BBC, TRS-80, CoCo, Altair and Atari tapes** | Use verified ROM/loader receive boundaries with known image types, not a change to common waveform clocks. Preserve addresses, framing/checksums and status, transport and continuation. Distinguish variants such as TRS-80 250/500/1500 baud; test a real timing or unsupported-loader case for each. |
+| Later, measure first | **VIC-20, Apple-1, BBC, TRS-80, CoCo, Altair and Atari tapes** (the TRS-80 `level2` project's 500 baud SYSTEM tape is done: `Trs80TapeSkip`, completing at Level II's `GETDT`; `Trs80TapeSkipTests` compare it with the ROM's load) | Use verified ROM/loader receive boundaries with known image types, not a change to common waveform clocks. Preserve addresses, framing/checksums and status, transport and continuation. Distinguish variants such as TRS-80 250/500/1500 baud; test a real timing or unsupported-loader case for each. |
 | Depends on hardware work | **Commodore serial 1540/1541/1571** | Keep the [true-drive design](Commodore.md) for arbitrary drive programs. Consider Skip only for verified standard reads after real hardware emulation and baselines exist. Uploads and fast loaders continue to require the real drive path. |
 
 Parent measurements across six SOS/DOS/DFS launches were **2.19 s** in combined disk boot and program load and

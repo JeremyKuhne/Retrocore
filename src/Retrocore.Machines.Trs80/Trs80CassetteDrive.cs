@@ -95,6 +95,14 @@ public sealed class Trs80CassetteDrive : ITapeDrive, IMediumSlot
     public TapeTransport Transport => new(_cassette.MotorOn, _cassette.Mode, _cassette.Position, _cassette.Length);
 
     /// <summary>
+    ///  Gets the T-states of one of a 500 or 250 baud tape's bit cells.
+    /// </summary>
+    internal int CellCycles => _cassette.CellCycles;
+
+    /// <inheritdoc cref="Trs80Cassette.TrySkip(int, int)"/>
+    internal bool TrySkip(int from, int to) => _cassette.TrySkip(from, to);
+
+    /// <summary>
     ///  Loads a tape to play from the start.
     /// </summary>
     /// <param name="tape">The tape.</param>

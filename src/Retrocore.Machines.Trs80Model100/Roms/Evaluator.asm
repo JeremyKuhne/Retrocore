@@ -337,7 +337,7 @@ FACSNG:
 
 ;; Divides two integers with /, as singles, so that 1/3 is not 0.
 ;;
-;; Remarks: The single division goes on in the double routine (L_380E), so the result is a double.
+;; Remarks: The single division (L_380E) goes on in the double one (L_2DC7), so the result is a double.
 ;;
 ;; In:    DE = the dividend, HL = the divisor
 ;; Out:   FAC = the quotient
@@ -637,7 +637,7 @@ RETAPG:
 ;; Sets the flags for the FAC's type.
 ;;
 ;; Out:   A = the type less 3, carry = clear for a double, zero = set for a string, negative = set for an
-;;   integer, parity = odd for a single
+;;   integer, parity = clear (odd) for a single
 ;; Keeps: BC, DE, HL
 GETYPR:
     LDA VALTYP

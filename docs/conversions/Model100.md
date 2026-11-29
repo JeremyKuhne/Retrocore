@@ -102,6 +102,8 @@ The IDs are M100.
   `STPSGN_2`), MBASIC's MN3. A label nothing references and no source names is dropped, and the code under it, if
   nothing reaches it, commented as such (MBASIC's MN8, which keeps such a label when Microsoft named it): a
   `JMP ERROR` after `ENDCNJ` and a `JMP SNERR` after `ISMID`.
+  Where neither MBASIC nor Level II has a routine, Microsoft's 6502 BASIC may: `OUTSPC`, a space through OUTDO,
+  is its name (m6502.asm).
 - M100-13. `D_FB97` stays unnamed: nothing in the ROM sets it, EDENT clears it, and RETURN and RESUME test it, so
   its branches never run. `D_FAD8`, a pointer that moves with DOSTRT and COSTRT when a line is typed, and `D_FCA7`,
   which ERROR clears, wait for the modules that use them most.
@@ -122,7 +124,7 @@ The IDs are M100.
 | `BASIC`, `TEXT`, `TELCOM`, `ADDRSS`, `SCHEDL` | The ROM's programs, named as the menu shows them. |
 | `COLD` | The cold start. |
 | `DIRTBL`, `DOSTRT`, `COSTRT`, `MNUNAM` | The file directory, the starts of the DO and CO files, and the menu's file name: what is typed at Select:, each name it formats for the screen and the name CHKDC looks for. It was first `PRGNAM`, read as the running program's name, which it is only when a name is typed at Select:. |
-| `ST_DEF_1` to `ST_DEF_3`, `DBLFOR`, `PUTFID`, `GOTOLN`, `ULERR`, `TRPGOS`, `DATAPH`, `ONTRAP`, `PRINTS`, `EXTIGN`, `LETCN7` | Points in the Model 100's own statements: DEFINT to DEFSTR as DEF and a word, FOR's double-precision path, the push of FOR's token, GOTO's search for the line in DE, the Undefined line entry (by its letters, M100-4, where MBASIC has `USERR`), the GOSUB an event trap makes, the skip of a statement for an empty INPUT reply, ON COM (or MDM), KEY and TIME$ GOSUB, a string PRINT prints without the fit check, ?Extra ignored, and LET's copy. `OUTSPC`, a space through OUTDO, is Microsoft's name from the 6502 BASIC (m6502.asm). |
+| `ST_DEF_1` to `ST_DEF_3`, `DBLFOR`, `PUTFID`, `GOTOLN`, `ULERR`, `TRPGOS`, `DATAPH`, `ONTRAP`, `PRINTS`, `EXTIGN`, `LETCN7` | Points in the Model 100's own statements: DEFINT to DEFSTR as DEF and a word, FOR's double-precision path, the push of FOR's token, GOTO's search for the line in DE, the Undefined line entry (by its letters, M100-4, where MBASIC has `USERR`), the GOSUB an event trap makes, the skip of a statement for an empty INPUT reply, ON COM (or MDM), KEY and TIME$ GOSUB, a string PRINT prints without the fit check, ?Extra ignored, and LET's copy. |
 | `VALPTR`, `VALCHR`, `ERRVEC`, `OUTSUB`, `INPSUB`, `FAC` | The byte VAL zeroes and its old value, the vector a program's own error routine sets ($F652), the OUT and IN instructions in the RAM code's block, and the FAC (M100-5). `OUTPRT` and `INPORT`, their port bytes, are MBASIC's SDK names. |
 | `STKTOP` | Level II's name (Level2.asm) for the bottom of string space, which the stack sits below: MENU sets it from `MEMSIZ`, and CLEAR, the stack and string space are bounded by it. |
 

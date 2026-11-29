@@ -1129,7 +1129,7 @@ DOASIG:
 
 ;; Converts the number in the data at HL into the FAC, then assigns it (<DOASIG>).
 NUMINS:
-    RST 2                               ; CHRGTR: the number, past the byte before it
+    RST 2                               ; CHRGTR: past the byte before it and any blanks
     LXI B,DOASIG
     PUSH B
     JMP L_3840                          ; FIN

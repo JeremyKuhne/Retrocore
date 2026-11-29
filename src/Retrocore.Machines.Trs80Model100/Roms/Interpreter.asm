@@ -545,7 +545,7 @@ LOOP:
 ;; letter, so GO TO is GOTO. A question mark is PRINT. A colon goes before ELSE, and an apostrophe is stored as
 ;; :REM'. Strings, the rest of a DATA statement up to a colon, and the rest of the line after REM or an
 ;; apostrophe are copied as typed. Numbers stay as text: digits, the colon and the semicolon are copied as they
-;; are. A character with bit 7 set is dropped everywhere but in a string and a remark, DATA included. This is Level
+;; are. A character with bit 7 set is dropped except in a string or a remark; DATA keeps none. This is Level
 ;; II's CRUNCH; the dropped characters are the Model 100's, and so is the route by which the text after an
 ;; apostrophe's :REM' is copied as typed (STUFFH and NODATT).
 ;;

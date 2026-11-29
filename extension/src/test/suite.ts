@@ -232,17 +232,18 @@ export async function run(): Promise<void> {
         assert.ok(display.rows.join("\n").includes("MEM SIZE?"));
         assert.equal(Buffer.from(display.video.pixels, "base64").length, 384 * 192 * 4);
 
-        // The Machine and Drives views have the machine's devices from retro/devices: this configuration has no disk
-        // controller, so the cassette alone, empty and stopped.
+        // The Machine and Drives views have the machine's devices from retro/devices: this configuration has the
+        // Expansion Interface but no disk controller, so the cassette, empty and stopped, and the interface's printer.
         let listed: { id: string; media: unknown; transport?: { mode: string } }[] = [];
         for (let attempt = 0; attempt < 20 && listed.length === 0; attempt++) {
             await vscode.commands.executeCommand("retrocore.device.refresh");
             await new Promise(resolve => setTimeout(resolve, 150));
             listed = await vscode.commands.executeCommand("retrocore.device.list");
         }
-        assert.deepEqual(listed.map(device => device.id), ["cassette"]);
+        assert.deepEqual(listed.map(device => device.id), ["cassette", "printer"]);
         const installed: { id: string; value: string; devices: string[] }[] = await vscode.commands.executeCommand("retrocore.device.hardware");
         assert.deepEqual(installed.find(row => row.id === "cassette")?.devices, ["cassette"], "the cassette sits under its row");
+        assert.deepEqual(installed.find(row => row.id === "expansion")?.devices, ["printer"], "the printer sits under the Expansion Interface");
         assert.equal(installed.find(row => row.id === "disk")?.value, "none");
         assert.equal(listed[0].media, null);
         assert.equal(listed[0].transport?.mode, "stopped");

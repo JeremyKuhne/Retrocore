@@ -15,7 +15,7 @@
 ;; Checks that the destination leaves room below the stack (REASON), then moves a block up in memory (BLTUC).
 ;;
 ;; In:    HL = the destination of the block's top byte, DE = the block's first byte, BC = its top byte
-;; Out:   HL = DE, BC = the destination of the first byte, less one
+;; Out:   HL = DE, BC = the destination of the first byte
 ;; Errors: Out of memory when there is no room
 BLTU:
     CALL REASON                         ; room below the stack?
@@ -23,7 +23,7 @@ BLTU:
 ;; Copies bytes downward from BC to HL until the source reaches DE, which moves a block up in memory.
 ;;
 ;; In:    BC = the block's top byte, HL = its destination, DE = the block's first byte
-;; Out:   HL = DE, BC = the destination of the first byte, less one
+;; Out:   HL = DE, BC = the destination of the first byte
 ;; Keeps: DE
 BLTUC:
     PUSH B
@@ -40,6 +40,8 @@ BLTLOP:
     JMP BLTLOP
 
 ;; Checks that 2*C bytes fit above the arrays and below the stack (REASON).
+;;
+;; Out:   B = 0
 ;;
 ;; In:    C = the number of words needed
 ;; Errors: Out of memory
@@ -89,7 +91,6 @@ OMERR:
 ;; Remarks: The text pointer before the first line is left in TEMP, and comes back in HL.
 ;;
 ;; Out:   HL = the text pointer (TEMP)
-;; Entry: CLEARC = with the text pointer in HL, CLEARC_1 = with it already in TEMP
 RUNC:
     LHLD TXTTAB
     DCX H                               ; before the first line
@@ -103,6 +104,7 @@ RUNC:
 ;;
 ;; In:    HL = the text pointer to hand back
 ;; Out:   HL = the text pointer (TEMP)
+;; Entry: CLEARC_1 = with the text pointer already in TEMP
 CLEARC:
     SHLD TEMP                           ; the text pointer to hand back
 
@@ -136,6 +138,8 @@ LOPDFT:
     STA D_FCA7
 
 ;; Resets the stack and the string temporaries, keeping the caller's return address.
+;;
+;; In:    TEMP = the value to return in HL
 ;;
 ;; Remarks: The new stack starts at STKTOP with a zero word, so FNDFOR always stops at a non-FOR entry at its
 ;; bottom; SAVSTK, where an error resets the stack, is STKTOP less 2.
@@ -277,7 +281,9 @@ TRPINC:
     EI
     RET
 
-;; Forgets the event of the trap whose state is at HL, as its GOSUB starts.
+;; Forgets the event of the trap whose state is at HL, as its GOSUB starts, counting one fewer to run.
+;;
+;; Remarks: The count down is right only for a state that was counted, 5, as TRPRUN's are.
 ;;
 ;; In:    HL = the trap's state
 TRPACK:
@@ -338,7 +344,7 @@ TRPCOM:
     MVI B,$02                           ; B = 2: COM's check
     .byte $11                           ; LXI D,$0106: skips the next two bytes
 
-;; Runs the GOSUB of the first function key's or the clock's trap whose state is 5, for NEWSTT.
+;; Runs the GOSUB of the first trap whose state is 5, TIME$'s then the function keys', for NEWSTT.
 ;;
 ;; Remarks: Nothing runs in an ON ERROR handler or in direct mode, or for a trap without a line. The trap is
 ;; stopped while its GOSUB runs, and RETURN restarts it (TRPRST).
@@ -395,7 +401,7 @@ TRPRUN:
     PUSH H
     CALL TRPACK                         ; forget the event
     CALL TRPSTP                         ; stop the trap while its GOSUB runs
-    MVI C,$03                           ; room for the GOSUB entry
+    MVI C,$03                           ; 6 bytes for the GOSUB entry
     CALL GETSTK
     POP B                               ; BC = the trap's state
     POP D                               ; DE = the line
@@ -454,16 +460,17 @@ ST_STOP:
 ;;
 ;; In:    zero = set at the end of the statement
 ST_END:
-    RNZ                                 ; text after END: the syntax check's
+    RNZ                                 ; END takes no argument
     XRA A
     STA ONEFLG                          ; the ON ERROR handler ends
     PUSH PSW
     CZ L_4E22                           ; close the files
     POP PSW
 
-;; Keeps the text pointer for CONT and frees the string temporaries, then stops the program.
+;; Keeps the text pointer for CONT and frees the string temporaries, then stops the program, dropping the return to
+;; NEWSTT.
 ;;
-;; In:    HL = the text, A = nonzero for the Break message
+;; In:    HL = the text, zero = clear for the Break message
 CONSTP:
     SHLD SAVTXT                         ; where CONT goes on
     LXI H,TEMPST
@@ -490,7 +497,9 @@ ENDCON:
     LHLD SAVTXT
     SHLD OLDTXT                         ; and the statement
 
-;; Ends a stop: prints Break in the stopped line if A is nonzero, else returns to Ok.
+;; Ends a stop: prints Break in the stopped line if the stacked flags are nonzero, else returns to Ok.
+;;
+;; Remarks: The stack holds the flags from ENDCON, then CURLIN for ERRFIN.
 DIRIS:
     CALL FINLPT                         ; end any line on the printer
     CALL CRDONZ                         ; a new line on the screen
@@ -536,10 +545,11 @@ ISLET2:
 ;; CLEAR [string space[, high memory]]: clears the variables, and can set the string space's size and the top
 ;; of BASIC's memory.
 ;;
-;; Remarks: The high memory must be from $8000 to $F5F0. The file buffers, 267 bytes for each of MAXFIL+1
-;; files, are below it; string space is below them, and the stack below string space, with at least 160 bytes
-;; between the variables and the stack. Without arguments it only clears (CLEARC). L_2262 first deletes the text
-;; at D_F9A5, up to its end mark ($1A), through MASDEL; L_7F2B lays the file buffers out again below HIMEM.
+;; Remarks: The high memory must be from $8000 to $F5F0. The file buffers, 267 bytes for each of MAXFIL+1 files, are
+;; below it; string space is below them, and the stack below string space, with more than 160 bytes between the
+;; program's end and the stack. Without arguments it only clears (CLEARC). L_2262 first deletes the text at D_F9A5,
+;; up to its end mark ($1A), through MASDEL; L_7F2B lays the file buffers out again below HIMEM, setting MEMSIZ
+;; (their start less 2), STKTOP and the stack from them, with another room check.
 ;;
 ;; In:    HL = the text after CLEAR, zero = set if nothing follows
 ;; Errors: Illegal function call for a high memory out of range, Out of memory for no room, Syntax error
@@ -559,7 +569,7 @@ ST_CLEAR:
     LHLD HIMEM                          ; BC = HIMEM, kept
     MOV B,H
     MOV C,L
-    LHLD MEMSIZ                         ; HL = the strings' top
+    LHLD MEMSIZ                         ; HL = the strings' top, for now
     JZ ST_CLEAR_2                       ; no high memory given
     POP H
     RST 1
@@ -588,7 +598,7 @@ ST_CLEAR_1:
     DCR A
     JP ST_CLEAR_1
     POP B                               ; BC = the new HIMEM
-    DCX H                               ; HL = the strings' top
+    DCX H                               ; HL = the strings' top, for now
 
 ;; Sets STKTOP to the strings' top less their size, checks the room, and clears.
 ;;
@@ -604,7 +614,7 @@ ST_CLEAR_2:
     PUSH H
     LHLD VARTAB                         ; the variables' start
     PUSH B
-    LXI B,$00A0                         ; at least 160 bytes for the stack
+    LXI B,$00A0                         ; more than 160 bytes for the stack
     DAD B
     POP B
     RST 3
@@ -615,7 +625,7 @@ ST_CLEAR_2:
     MOV L,C
     SHLD HIMEM                          ; the top of BASIC's memory
     POP H
-    SHLD MEMSIZ                         ; the strings' top
+    SHLD MEMSIZ                         ; until L_7F2B sets it
     POP H                               ; HL = the text
     CALL CLEARC
     LDA MAXFIL
@@ -625,12 +635,12 @@ ST_CLEAR_2:
 
 ;; NEXT: steps the loop variable, and loops back to the FOR unless it has passed its limit.
 ;;
-;; Remarks: Each variable of a comma list is stepped in turn. Without a variable, the innermost FOR is stepped.
-;; The FOR entry is ST_FOR's: the sign of the STEP, the type less 3, then the STEP and the limit in the type's
-;; size, the FOR's line and its text pointer.
+;; Remarks: Each variable of a comma list is stepped in turn. Without a variable, the innermost FOR is stepped. The
+;; FOR entry is ST_FOR's: the sign of the STEP, the type less 3, then padding (8 bytes for a single, 12 for an
+;; integer), the STEP and the limit in the type's size, the FOR's line and its text pointer.
 ;;
 ;; In:    HL = the text after NEXT, zero = set if no variable follows
-;; Errors: NEXT without FOR, Overflow for an integer variable that leaves the integer range
+;; Errors: NEXT without FOR, Overflow for a variable that leaves its type's range, and PTRGET's errors
 ST_NEXT:
     LXI D,$0000                         ; no variable: any FOR matches
 
@@ -642,7 +652,7 @@ NEXTC:
     SHLD TEMP                           ; the text after it, for LOOPDN
     CALL FNDFOR                         ; HL = the variable's FOR entry
     JNZ NFERR
-    SPHL                                ; drop the inner FOR and GOSUB entries
+    SPHL                                ; drop the inner FOR entries
     PUSH D                              ; the variable
     MOV A,M                             ; the sign of the STEP
     PUSH PSW

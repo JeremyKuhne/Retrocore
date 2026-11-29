@@ -467,7 +467,7 @@ GRBPAS:
     MOV B,H                             ; BC = its last character
     MOV C,L
     LHLD FRETOP
-    CALL BLTUC                         ; move it up to end at FRETOP, BC = its new start
+    CALL BLTUC                          ; move it up to end at FRETOP, BC = its new start
     POP H
     MOV M,C                             ; the descriptor's new address
     INX H

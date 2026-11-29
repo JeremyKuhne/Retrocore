@@ -65,7 +65,7 @@ ST_DEF_3:
 ;; In:    E = the type code (2 integer, 3 string, 4 single, 8 double), HL = the text, at the first letter
 ;; Errors: Syntax error
 DEFCON:
-    CALL ISLET                         ; ISLET: carry when not a letter
+    CALL ISLET                          ; carry when not a letter
     LXI B,SNERR                         ; the return for an error
     PUSH B
     RC                                  ; a letter must start the range
@@ -76,7 +76,7 @@ DEFCON:
     CPI TK_MINUS
     JNZ NOTRNG
     RST 2                               ; CHRGTR
-    CALL ISLET                         ; ISLET: a letter must end the range
+    CALL ISLET                          ; a letter must end the range
     RC
     SUI 'A'                             ; B = the last letter as an index
     MOV B,A
@@ -191,7 +191,7 @@ POPHSR:
 ;; In:    A = the character after RUN, zero = set for the end of the statement, carry = set for a digit,
 ;;   HL = the text at it
 ST_RUN:
-    JZ RUNC                           ; no argument: clear and run from the start
+    JZ RUNC                             ; no argument: clear and run from the start
     JNC L_4D6E                          ; a file name
 
 ;; Clears the variables and the stack, then goes to the line number at HL, returning to NEWSTT.
@@ -369,7 +369,7 @@ LETCON:
 ;; Out:   DE = the variable's address for a number, HL = the text after the value
 ;; Errors: Syntax error, Type mismatch
 ST_LET:
-    CALL PTRGET                         ; PTRGET: DE = the variable
+    CALL PTRGET                         ; DE = the variable
     RST 1
     .byte TK_EQUAL                      ; SYNCHR
     XCHG
@@ -731,7 +731,7 @@ ST_PRINT:
 NEWCHR:
     DCX H                               ; fetch the character again
     RST 2                               ; CHRGTR
-    CZ CRDO                           ; CRDO: the statement's end, without ; or , ends the line
+    CZ CRDO                             ; the statement's end, without ; or , ends the line
 
 PRINTC:
     JZ FINPRT                           ; the statement ended
@@ -788,7 +788,7 @@ ISTTY:
 LINCHK:
     JC LINCH2                           ; it fits
     CZ L_4BD1                           ; just reaches the end
-    CNZ CRDO                          ; CRDO: a new line
+    CNZ CRDO                            ; a new line
 
 LINCH2:
     CALL STRPRT
@@ -831,7 +831,7 @@ ISCTTY:
 ;; In:    carry = clear for a new line, A = the column, the text pointer on the stack
 ;; Entry: MORCOM = prints the spaces from the column in A
 CHKCOM:
-    CNC CRDO                          ; CRDO
+    CNC CRDO                            ; a new line
     JNC NOTABR                          ; a new line is already a zone's start
 
 MORCOM:
@@ -920,8 +920,8 @@ ST_LINE:
     CALL ERRDIR                         ; not in direct mode
     MOV A,M
     CALL QTINP                          ; print a quoted prompt
-    CALL PTRGET                         ; PTRGET: DE = the variable
-    CALL CHKSTR                         ; CHKSTR: which must be a string
+    CALL PTRGET                         ; DE = the variable
+    CALL CHKSTR                         ; which must be a string
     PUSH D
     PUSH H
     CALL INLIN                          ; read the line
@@ -1062,7 +1062,7 @@ LOPDT2:
     .byte ','                           ; SYNCHR
 
 LOPDAT:
-    CALL PTRGET                         ; PTRGET: DE = the variable to fill
+    CALL PTRGET                         ; DE = the variable to fill
     XTHL                                ; stack the list, HL = the data
     PUSH D
     MOV A,M

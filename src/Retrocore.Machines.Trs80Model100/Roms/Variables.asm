@@ -1,11 +1,11 @@
 ;; MODEL 100 ROM: DIM, THE VARIABLE SEARCH AND PRINT USING
 ;;
 ;; Microsoft's DIM, PTRGET and PRINT USING, in MBASIC's order and mostly its code (Mbasic/Variables.asm and
-;; Console.asm), with names of two characters, as Level II's are, and no ERASE or user functions:
+;; Console.asm), with names of two characters, as Level II's are, and no ERASE statement or user functions:
 ;;
 ;; - ST_DIM and PTRGET: PTRGET reads a name and its type, then finds the simple variable (NOARYS to SMKVAR) or the
-;;   array element (ISARY to FINNOW), making either when it isn't there. PTRGTN is VARPTR's lookup, which makes
-;;   nothing.
+;;   array element (ISARY to FINNOW), making either when it isn't there. PTRGTN is VARPTR's lookup, which makes no
+;;   simple variable.
 ;; - PRINUS, PRINT USING: the format's fields are \...\ and ! for strings, and # with + - . , $$ ** and ^^^^ for
 ;;   numbers.
 ;;
@@ -17,7 +17,8 @@
 ;; The ORI's operand skips PTRGET's XRA, so DIMFLG is set.
 ;;
 ;; In:    HL = the text after DIM
-;; Errors: Syntax error for a bad name, Redimensioned array for an array that exists, Out of memory
+;; Errors: Syntax error for a bad name, Redimensioned array for an array that exists, Illegal function call for a
+;;   negative size, Subscript out of range for an array too big, Out of memory
 ST_DIM:
     LXI B,DIMCON                        ; back to DIMCON after each array
     PUSH B
@@ -34,7 +35,9 @@ ST_DIM:
 ;; In:    HL = the text, at the name
 ;; Out:   DE = the value's address, HL = the text after the name and any subscripts, VALTYP = the type: 2 integer,
 ;;   3 string, 4 single, 8 double
-;; Errors: Syntax error for a name that doesn't start with a letter, Subscript out of range, Out of memory
+;; Errors: Syntax error for a name that doesn't start with a letter or a bad subscript list, Illegal function call
+;;   for a negative subscript, Subscript out of range, Redimensioned array (for DIM), Out of memory, and the
+;;   subscripts' errors
 PTRGET:
     XRA A                               ; not DIM
     STA DIMFLG
@@ -156,12 +159,14 @@ LOPFND:
     JNZ LOPTOP
     JMP SMKVAR                          ; not found: make it
 
-;; Looks a variable up as PTRGET does, but gives DE = 0 instead of making it, for VARPTR.
+;; Looks a variable up as PTRGET does, but gives DE = 0 instead of making a simple variable, for VARPTR. An array
+;; is still made.
 ;;
 ;; Remarks: SMKVAR tells this caller by its return address, PTRGTR.
 ;;
 ;; In:    HL = the text, at the name
-;; Out:   DE = the value's address, or 0 with A = 0 if the variable does not exist, HL = the text after the name
+;; Out:   DE = the value's address, or 0 with A = 0 if the simple variable does not exist, HL = the text after the
+;;   name
 PTRGTN:
     CALL PTRGET
 
@@ -268,7 +273,8 @@ POPHR2:
 ;;
 ;; In:    HL = the text, at the ( or [, A = 0, C = the first character, B = the second
 ;; Out:   DE = the element's address, HL = the text after the subscripts
-;; Errors: Syntax error for a bad subscript list, Subscript out of range, Redimensioned array, Out of memory
+;; Errors: Syntax error for a bad subscript list, Illegal function call for a negative subscript, Subscript out of
+;;   range, Redimensioned array, Out of memory
 ISARY:
     PUSH H
     LHLD DIMFLG                         ; DIMFLG and VALTYP, kept for recursion
@@ -291,12 +297,12 @@ INDLOP:
     CPI ','                             ; another subscript
     JZ INDLOP
     CPI ')'
-    JZ SUBSOK
+    JZ DOCHRT
     CPI ']'
     JNZ SNERR
 
 ;; Puts DIMFLG and VALTYP back and searches the arrays, with the subscript count on the stack.
-SUBSOK:
+DOCHRT:
     RST 2                               ; CHRGTR: past the ) or ]
     SHLD TEMP2                          ; the text after the subscripts
     POP H
@@ -367,8 +373,8 @@ BSERR:
 ;;
 ;; In:    HL = STREND, C = the first character, B = the second; on the stack, the subscript count, then the
 ;;   subscripts
-;; Out:   DE = the element's address, HL = the text
-;; Errors: Out of memory
+;; Out:   DE = the element's address, unless DIM is making the array, HL = the text
+;; Errors: Subscript out of range for an array too big, Out of memory
 NOTFDD:
     LDA VALTYP                          ; the type
     MOV M,A
@@ -382,7 +388,7 @@ NOTFDD:
     MOV M,B
     INX H
     MOV C,A                             ; C = the number of dimensions
-    CALL GETSTK                         ; room for them on the stack
+    CALL GETSTK                         ; room for 2*C bytes above STREND
     INX H                               ; skip the size, stored last
     INX H
     SHLD TEMP3                          ; where the dimension count goes
@@ -445,8 +451,8 @@ ZERITA:
 ;;
 ;; Remarks: The offset is built a dimension at a time, then multiplied by the element's size: 2, 3, 4 or 8.
 ;;
-;; In:    HL = the array's dimension count, A = 0; on the stack, the subscripts, then the first element's address
-;; Out:   DE = the element's address, HL = TEMP2, the text after the subscripts
+;; In:    HL = the array's dimension count, A = 0; on the stack, the subscripts, then PTRGET's return
+;; Out:   DE = the element's address, HL = the text after the subscripts, from TEMP2
 ;; Errors: Subscript out of range for a subscript too large
 GETDEF:
     MOV B,A                             ; BC = the offset, 0
@@ -456,7 +462,7 @@ GETDEF:
     .byte $16                           ; MVI D,$E1: skips the POP
 
 INLPNM:
-    POP H                               ; HL = the next dimension's size
+    POP H                               ; HL = the next dimension's size's address
     MOV E,M                             ; DE = it
     INX H
     MOV D,M
@@ -465,7 +471,7 @@ INLPNM:
     PUSH PSW
     RST 3                               ; COMPAR: below the size?
     JNC BSERR
-    CALL UMULT                          ; HL = the offset times the size
+    CALL UMULT                          ; DE = the offset times the size
     DAD D                               ; plus the subscript
     POP PSW
     DCR A
@@ -502,14 +508,14 @@ FINNOW:
 ;;
 ;; Remarks: The format is scanned for fields; text between them is printed as it is. Each field's description is
 ;; built in registers: D = the flags ($80 formatted, $40 commas, $20 asterisk fill, $10 dollar sign, $08 a + sign,
-;; $04 a trailing sign, $01 exponential form), E = the digits before the point and C = those after it, B = the
-;; format characters left. The stack holds the format's descriptor, whether values remain, and the text pointer.
-;; FLGINP is MBASIC's USFLG here: whether a pass over the format printed a value. The fields are MBASIC's but for
-;; & and the underline, which the Model 100 lacks. On the Tandy 102, L_7304 also copies a format descriptor below
-;; $F5F0 to a temporary.
+;; $04 a trailing sign, $01 exponential form), E = the digits before the point and C = those after it, with the
+;; point, B = the format characters left. The stack holds the format's descriptor, whether values remain, and the
+;; text pointer. FLGINP, Microsoft's USFLG, is whether a pass over the format printed a value. The fields are
+;; MBASIC's but for & and the underline, which the Model 100 lacks. On the Tandy 102, L_7304 also copies a format
+;; descriptor below $F5F0 to a temporary.
 ;;
 ;; In:    HL = the text after USING
-;; Errors: Illegal function call for an empty format, a format without fields, or a field over 24 digits; Syntax
+;; Errors: Illegal function call for an empty format, a format without fields, or a field over 24 positions; Syntax
 ;;   error for a bad separator; Type mismatch for a format or string field's value that is not a string
 PRINUS:
     CALL FRMCHK                         ; the format string
@@ -578,7 +584,7 @@ LPSTRF:
 NOSTRF:
     POP H                               ; back to just after the backslash
     MOV B,E
-    MVI A,$5C                          ; print the backslash as text
+    MVI A,$5C                           ; print the backslash as text
 
 ;; Prints the format character in A as text, after any pending +, then scans for the next field.
 NEWUCH:
@@ -677,7 +683,7 @@ DOTNUM:
 
 ;; Counts the digits after the point.
 AFTDOT:
-    INR C                               ; a digit after the point
+    INR C                               ; the point, then each digit after it
     DCR B
     JZ ENDNUS                           ; the format ended within the field
     MOV A,M
@@ -746,7 +752,7 @@ SGNTRL:
 
 ;; Evaluates the next value and prints it in the numeric field just scanned.
 ;;
-;; Errors: Illegal function call for a field over 24 digits
+;; Errors: Illegal function call for a field over 24 positions
 ENDNUM:
     POP H                               ; HL = the text pointer
     POP PSW                             ; zero when no values remain
@@ -818,7 +824,7 @@ FINUSI:
 
 ;; Ends PRINT USING: a new line unless a separator ended the statement, then frees the format string.
 FLDFIN:
-    CC CRDO                             ; CRDO: a new line unless a separator ended it
+    CC CRDO                             ; a new line unless a separator ended it
     XTHL                                ; HL = the format's descriptor
     CALL FRETM2                         ; free the format string
     POP H                               ; HL = the text pointer

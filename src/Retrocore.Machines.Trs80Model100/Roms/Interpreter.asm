@@ -273,7 +273,7 @@ STPRDY:
 
 ;; Finishes any printer and file output, prints Ok and enters <MAIN>.
 READY:
-    CALL FINLPT                         ; FINLPT: ends the printer's line, output to the screen
+    CALL FINLPT                         ; ends the printer's line, output to the screen
     CALL L_4F45                         ; close the file a LOAD was reading
     CALL CRDONZ                         ; start a new line if the cursor is not at its start
     LXI H,REDDY
@@ -427,7 +427,7 @@ FINI:
     CALL CHEAD
     LHLD PTRFIL                         ; keep the file a LOAD is reading
     SHLD TEMP2
-    CALL RUNC                         ; clear the variables
+    CALL RUNC                           ; clear the variables
     LHLD TEMP2
     SHLD PTRFIL
     JMP MAIN

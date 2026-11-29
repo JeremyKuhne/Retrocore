@@ -25,7 +25,7 @@ INLIN:
 ;;
 ;; In:    DE = the next place in BUF, B = the count of characters in it, plus one
 INLINC:
-    CALL CHGET                          ; the key; carry for one INLIN ignores
+    CALL CHGET                          ; A = the key; carry: none to store
     LXI H,INLINC                        ; each key returns here
     PUSH H
     RC
@@ -138,8 +138,8 @@ GOODCH_1:
     DCR B
     JMP ST_BEEP                         ; sound the beeper
 
-;; Works out the column at which the line's first B-1 characters end, counting a Tab to the next multiple of 8
-;; and a wrap past LINLEN.
+;; Works out the cursor's column after the line's first B-1 characters, where the next one starts, counting a Tab to
+;; the next multiple of 8 and a wrap past LINLEN.
 ;;
 ;; In:    B = the count, plus one
 ;; Out:   A = the column
@@ -178,13 +178,13 @@ INLPOS_4:
     POP B
     RET
 
-;; Reads a line from the file at PTRFIL, for LOAD, up to a carriage return, keeping Tabs and dropping other
-;; control characters.
+;; Reads a line from the file at PTRFIL, for LOAD, up to a carriage return or 256 characters, keeping Tabs and
+;; dropping other control characters.
 ;;
-;; Remarks: For a RAM file (byte 4 of its control block is $F8, RAM:'s code), it prints a carriage return and a
-;; space, in reverse video every other line, as each line is read. At the file's end with no characters it closes
-;; the file, then runs the program when D_FC92, which LOAD sets from its caller's carry, is nonzero; otherwise it
-;; goes to L_5EBA when D_F651 is nonzero, or to Ok.
+;; Remarks: For a RAM file (byte 4 of its control block is $F8, RAM:'s code), it prints a carriage return and
+;; " Wait " (D_5593, which runs into D_5595), in reverse video every other line, as each line is read. At the file's end
+;; with no characters it closes the file, then runs the program when D_FC92, which LOAD sets for ,R (from its
+;; caller's carry), is nonzero; otherwise it goes to L_5EBA when D_F651, EDIT's flag, is nonzero, or to Ok.
 ;;
 ;; Out:   HL = BUFMIN
 INLFIL:
@@ -200,13 +200,13 @@ INLFIL:
     MOV L,A
     MOV H,A
     SHLD PTRFIL                         ; output to the screen for now
-    LXI H,$FAC4
+    LXI H,D_FAC4
     INR M                               ; lines read
     MOV A,M
     RRC                                 ; every other line
     CNC ENTREV
     LXI H,D_5593
-    CALL STROUT                         ; a carriage return and a space
+    CALL STROUT                         ; a carriage return and " Wait "
     CALL EXTREV
 
 INLFIL_1:
@@ -258,16 +258,18 @@ INLFIL_5:
     JMP NEWSTT
 
 INLFIL_6:
-    LDA D_F651                          ; D_F651 set?
+    LDA D_F651                          ; EDIT's flag
     ANA A
     JNZ L_5EBA
     JMP STPRDY                          ; Ok
 
 ;; Goes on to DIM's next array after a comma, or returns at the end of the statement.
 ;;
-;; Remarks: ST_DIM pushes it as the return address of each array it makes.
+;; Remarks: ST_DIM pushes it as the return address of each array it makes. After the comma it falls into ST_DIM,
+;; which Model100.asm includes next.
 ;;
 ;; In:    HL = the text after an array's dimensions
+;; Errors: Syntax error for anything but a comma
 DIMCON:
     DCX H
     RST 2                               ; CHRGTR

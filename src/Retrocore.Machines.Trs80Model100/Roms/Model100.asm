@@ -43,7 +43,7 @@
 ;; - Files.asm ($220F-$270B): making a text file, CSAVE and CLOAD.
 ;; - Strings.asm ($270C-$2B4B): the string package.
 ;; - Math1.asm and Math2.asm ($2B4C-$3EEF): FRE and the BCD math package.
-;; - Misc.asm ($3EF0-$4221): BLTU and GETSTK, the ON COM and ON TIME$ interrupt states, RESTORE, STOP, END, CONT,
+;; - Misc.asm ($3EF0-$4221): BLTU and GETSTK, the ON COM, ON KEY and ON TIME$ traps, RESTORE, STOP, END, CONT,
 ;;   CLEAR and NEXT.
 ;; - Lcd.asm ($4222-$4643): the screen's controls, its escape sequences and the function keys' line.
 ;; - LineInput.asm ($4644-$478A): INLIN, the line editor.

@@ -113,21 +113,23 @@ The IDs are M100.
   ([the Model 100's BASIC thread](../../src/Retrocore.Debug/Trs80Model100DebugTarget.Basic.cs) and
   [BasicRom](../../src/Retrocore.Debug/BasicRom.cs), which it calls), and the ROM source's tests pin most of these and
   more names, `LCD` among them. A naming that renames one changes the debugger or the tests too.
-- M100-15. Variables.asm is MBASIC's PTRGET with Level II's names of two characters: the first in C, the second in
-  B, and an entry the type, then the first and the second. It takes MBASIC's names, with Level II's `EATEM`,
-  `FINPTR` and `SUBSOK` where MBASIC's labels are for its long names. `ERSFIN`, and the jumps for ERASE on zero,
+- M100-15. Variables.asm is MBASIC's PTRGET with names of two characters, as Level II's are: in MBASIC's
+  registers, the first in C and the second in B, and an entry the type, then the first and the second. It takes
+  MBASIC's names, with Level II's `EATEM` and `FINPTR` where MBASIC's labels are for its long names. `ERSFIN`, and the jumps for ERASE on zero,
   stay, though nothing reaches them: there is no ERASE, and nothing sets SUBFLG to 1 (MN8).
-- M100-16. Misc.asm, DIMCON and List.asm follow Level II, and take its names; BUFLIN is the Model III's, which
-  watches for quotes, DATA and remarks (`CPATC1` to `RESEXP` in Level2.asm). STKERR still clears MBASIC's user
-  function words, so they take MBASIC's names (`PRMLEN`, `NOFUNS`, `PRMLN2`, `FUNACT`, `PRMSTK`, `PRMPRV`), though
-  the Model 100 has no DEF FN. A `JMP FCERR` before ISLET, which nothing reaches, loses its label (M100-12).
+- M100-16. Misc.asm, DIMCON, and List.asm's LIST, BUFLIN and DEL follow Level II, and take its names, with
+  MBASIC's `BGNRST`, `ISFLIO`, `FRMQNT` and `FRQINT`, which Level II lacks. BUFLIN is the Model III's, which
+  watches for quotes, DATA and remarks (`CPATC1` to `RESEXP` in Level2.asm, under MODEL = 3). STKERR still clears
+  MBASIC's user function words, so they take MBASIC's names (`PRMLEN`, `NOFUNS`, `PRMLN2`, `FUNACT`, `PRMSTK`), as
+  does `PRMPRV`, the chain GARBA2 follows, though the Model 100 has no DEF FN. A `JMP FCERR` before ISLET, which
+  nothing reaches, loses its label, and so does MBASIC's `MORLN1` on an instruction BUFLIN never jumps to
+  (M100-12). Microsoft's routines in other modules take their names where these modules use them: `POPHRT`,
+  `UMULT`, `PUFOUT`, `CHKSTR`, `CRDO`, `CRDONZ`, `FINLPT`, `ISCNTC`, `LINPRT` and `DCXBRT`.
 - M100-17. The Model 100's own code in these modules is named in Microsoft's style (SDK): the ON COM, ON KEY and ON
-  TIME$ traps' states (`TRPON` to `TRPCHK`, `TRPTBL`, `TRPCNT`, `KEYTRP`), INLIN's editor (`INLINC`, `INLBRK`,
-  `INLBS`, `INLTAB`, `INLPOS`, `INLFIL`, `INLCOL`, with MBASIC's `GOODCH`, `INLCAN` and `INLEND` where the job is
-  the same), NEXT's double-precision step (`DBLNXT`), LIST's end (`LSTEND`) and `HIMEM`, the top of BASIC's
-  memory that CLEAR sets. Routines other modules define take their names where these modules use them: `ISLET`,
-  `ISLET2`, `POPHRT`, `OMERR`, `UMULT`, `PUFOUT`, `CHKSTR`, `CRDO`, `CRDONZ`, `FINLPT`, `ISCNTC`, `LINPRT`,
-  `DCXBRT` and `ISFLIO`.
+  TIME$ traps' states (`TRPON` to `TRPRUN`, `TRPTBL`, `TRPCNT`, `KEYTRP`), INLIN's editor (`INLBRK`, `INLBS`,
+  `INLTAB`, `INLPOS`, `INLFIL`, `INLCOL`, with MBASIC's `INLINC`, `GOODCH` and `INLEND`, whose jobs are the same,
+  and `INLCAN`, which erases the typed text where MBASIC's starts the line over), NEXT's double-precision step
+  (`DBLNXT`), LIST's end (`LSTEND`) and `HIMEM`, the top of BASIC's memory that CLEAR sets.
 
 ## Names that are not Microsoft's or Tandy's
 
@@ -142,16 +144,15 @@ The IDs are M100.
 | `DIRTBL`, `DOSTRT`, `COSTRT`, `MNUNAM` | The file directory, the starts of the DO and CO files, and the menu's file name: what is typed at Select:, each name it formats for the screen and the name CHKDC looks for. It was first `PRGNAM`, read as the running program's name, which it is only when a name is typed at Select:. |
 | `ST_DEF_1` to `ST_DEF_3`, `DBLFOR`, `PUTFID`, `GOTOLN`, `ULERR`, `TRPGOS`, `DATAPH`, `ONTRAP`, `PRINTS`, `EXTIGN`, `LETCN7` | Points in the Model 100's own statements: DEFINT to DEFSTR as DEF and a word, FOR's double-precision path, the push of FOR's token, GOTO's search for the line in DE, the Undefined line entry (by its letters, M100-4, where MBASIC has `USERR`), the GOSUB an event trap makes, the skip of a statement for an empty INPUT reply, ON COM (or MDM), KEY and TIME$ GOSUB, a string PRINT prints without the fit check, ?Extra ignored, and LET's copy. |
 | `VALPTR`, `VALCHR`, `ERRVEC`, `OUTSUB`, `INPSUB`, `FAC` | The byte VAL zeroes and its old value, the vector a program's own error routine sets ($F652), the OUT and IN instructions in the RAM code's block, and the FAC (M100-5). `OUTPRT` and `INPORT`, their port bytes, are MBASIC's SDK names. |
-| `TRPON` to `TRPCHK`, `TRPTBL`, `TRPCNT`, `KEYTRP` | The ON COM, ON KEY and ON TIME$ traps' states and the routines that keep them (M100-17). |
-| `INLINC`, `INLBRK`, `INLBS`, `INLTAB`, `INLPOS`, `INLFIL`, `INLCOL` | INLIN's line editor and its reading of a LOADed file (M100-17). |
+| `TRPON` to `TRPRUN`, `TRPTBL`, `TRPCNT`, `KEYTRP` | The ON COM, ON KEY and ON TIME$ traps' states and the routines that keep them (M100-17). |
+| `INLBRK`, `INLBS`, `INLTAB`, `INLPOS`, `INLFIL`, `INLCOL` | INLIN's line editor and its reading of a LOADed file (M100-17). |
 | `DBLNXT`, `LSTEND`, `HIMEM` | NEXT's double-precision step, LIST's end, and the top of BASIC's memory ($F5F4). |
 | `STKTOP` | Level II's name (Level2.asm) for the bottom of string space, which the stack sits below: MENU sets it from `MEMSIZ`, and CLEAR, the stack and string space are bounded by it. |
 
 ## Open questions
 
 - Most of the ROM is not named yet: Commands next, then the device drivers, the math package and the ROM's
-  programs, from TEXT to TELCOM. That is the next stage, module by module, with
-  every routine documented.
+  programs, from TEXT to TELCOM. That is the next stage, module by module, with every routine documented.
 - Microsoft's names taken from blocks of four or five instructions are the likeliest to be wrong. They are in the
   interpreter and the string package, where the code follows MBASIC's closely; the modules' naming checks each.
 - The Technical Reference names only entry points. Covington's System ROM Map, which names much more of the ROM, was

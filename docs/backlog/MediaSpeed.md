@@ -82,6 +82,13 @@ and Skip medians of 0.868/0.809 s. Each run loaded the same 10,142-byte payload 
 `e995c0aa5c82b757a6fa37f6a23905a3fb2b97cd5f73050f3dafda8762448916`) with the same 194,059,869/11,812,587
 guest-cycle counts. The ranges overlapped and the later Skip median still missed 0.50 s.
 
+A controlled run of PR #327's head (`45916df2`) on a quiet Windows 11 Ryzen 7 9700X, the Release JIT debug host at
+affinity `0x50`, interleaved five Normal and five Skip runs of `node tools/Test-AdventureDap.mjs pet-basic`, alternating
+which mode went first. Each run launches twice, for `pirate-win` and then `pirate-die`, so each mode had ten LOAD
+phases. Normal at `max` took a median **5.741 s** (5.436–6.060 s) and Skip **0.258 s** (0.200–0.416 s). Every Skip
+phase **met the 0.50 s target**. The first launch of each run took 0.309–0.416 s and the second 0.200–0.208 s. Guest
+work was 194,059,869 against 11,812,587 cycles every time, and every run's transcripts matched.
+
 1. **Capture the real transition first.** For Normal at `max`, probe just before the `LD100` program-data
    `jmp TRD` and at the instruction after the enclosing `LOAD`'s `jsr LD15` in the
    [BASIC 4 KERNAL](../../src/Retrocore.Machines.Commodore/Roms/Basic4/Kernal4.asm). Capture destination RAM,
@@ -132,12 +139,14 @@ guest-cycle counts. The ranges overlapped and the later Skip median still missed
   any shared stepping or Desktop hot path changes.
 
 The test-default migration is not complete. DAP and editor test launches apply independent Skip defaults, and
-adopted machine tests use bounded completion waits, but some direct BBC disk/tape, Atari tape and Model 100 cassette
-tests still run the machine directly rather than declaring a Skip or fidelity opt-out. Other
-remaining direct boot/load paths include DOS source-mapping, the SOS input-profile boot and SoftCard /// CP/M; the
-VIC-20 serial-disk command tests also need disk-specific fidelity opt-outs. This is not a complete file inventory.
-Several require external ROMs or media; adapt and validate those tests when their fixtures are available. Direct
-firmware, loader-timing and write tests must continue to exercise the realistic path.
+adopted machine tests use bounded completion waits. The DOS 3.3 source-mapping boot (`BootedMasterDebugsAtItsLines`)
+and the SOS console input-profile boot (`RelocatedConsoleAcknowledgesThenAdmitsKeys`) now declare Skip through
+`MediaRun` and were validated on Windows with their fixtures. Some direct BBC disk/tape (`BbcTapeTests`,
+`BbcDiskTests`), Atari tape and Model 100 cassette tests, SoftCard /// CP/M, and the VIC-20 serial-disk command tests,
+which need disk-specific fidelity opt-outs, still run the machine directly. Their fixtures (MAME's `bbcb`, `a800`,
+`c1541` sets, the Model 100 ROM and the SoftCard /// master) were not available to validate a conversion, so convert
+them where the fixtures are. This is not a complete file inventory. Direct firmware, loader-timing and write tests
+must continue to exercise the realistic path.
 
 ## Backlog for additional drives
 

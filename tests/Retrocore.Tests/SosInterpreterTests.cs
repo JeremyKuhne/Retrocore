@@ -249,8 +249,14 @@ public sealed class SosInterpreterTests
         target.BootDrive.Insert(SectorDiskConverter.Convert(disk.Build(proDosOrder: false), proDosOrder: false), "sdk", "DSK");
         DebugInfo debug = new();
         target.AddSdkModules(debug, sdk);
-        RunWhile(() => target.ProgramCounter != LoadAddress, maxCycles: 70_000_000);
-        target.AddLoadedModules(debug).Should().BeTrue();
+        // The boot is a content load. The console's driver is mapped once SOS has loaded it, and only the interpreter
+        // reads the console, so its wait means the interpreter has started.
+        bool mapped = false;
+        MediaRun.Until(
+            target,
+            () => (mapped |= target.AddLoadedModules(debug)) && target.WaitingForInput() is not null,
+            70_000_000,
+            "the interpreter's console READ");
 
         const string Keys = "ABBA";
         InputBatch batch = new(1, [.. Keys.Select(key => (int)key)], 0, guestDemand: true);

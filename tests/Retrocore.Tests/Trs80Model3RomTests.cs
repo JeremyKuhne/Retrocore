@@ -523,12 +523,16 @@ public class Trs80Model3RomTests
         MediaRun.Until(target, done, (ulong)target.ClockHertz * (ulong)seconds, "Model III media operation", tape, disk);
     }
 
-    // Runs until the screen shows the text, for at most some seconds of the machine's time.
+    // Runs until the screen shows the text, for at most some seconds of the machine's time, then half a second more,
+    // as a person reads a prompt before typing. A prompt is shown before its DOS reads the keyboard: TRSDOS 6 and
+    // LS-DOS miss keys typed as soon as their date prompt appears.
     private static void ShowsWithin(Trs80Model3Machine machine, string text, int seconds, MediaSpeed disk = MediaSpeed.Skip)
     {
         Trs80Model3DebugTarget target = new(machine);
         MediaRun.Until(target, () => Text(machine).Contains(text, StringComparison.Ordinal),
             (ulong)target.ClockHertz * (ulong)seconds, $"Model III screen containing '{text}'", disk: disk);
+
+        machine.Run((ulong)target.ClockHertz / 2);
     }
 
     // The screen as shown, 64x16 or 80x24, a line to a row.

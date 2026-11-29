@@ -689,6 +689,26 @@ speaker and Mockingboard audio and typed `42`; one speaker run had no reported u
 reported 2–8. The bundled profile and provenance remain unchanged: repeat the complete product matrix on
 a quiet machine before accepting a staged refresh.
 
+On PR #327's head (`45916df2`), on a quiet Windows 11 Ryzen 7 9700X, the four-workload corpus trained 929/957/957/936
+instrumented methods (math, graphics, Mockingboard, active disk). The staged merged profile's SHA-256 is
+`978781943C34E3095C9D3CB648044779F25F7262E0499929EAAF4BCCB7E3CF38`. Both Native AOT Desktop builds of the same
+source were checked for `--mibc` (the bundled `76714CE9…` and the candidate), `--Ot` and `x86-64-v3`. Three
+interleaved `--benchmark 5` runs per build and workload at affinity `0x50` all reported that RunCycles ends where
+stepping does. Medians, bundled → candidate:
+
+| Workload | Host at max | Debug RunCycles | Debug StepCycle |
+| --- | ---: | ---: | ---: |
+| Math/string | 64.25 → 65.67 MHz (+2.2%) | 65.43 → 66.58 (+1.8%) | 35.85 → 35.61 (−0.7%) |
+| Graphics | 61.52 → 62.71 (+1.9%) | 63.23 → 62.90 (−0.5%) | 37.95 → 38.46 (+1.3%) |
+| Active stereo Mockingboard | 34.07 → 34.23 (+0.5%) | 34.05 → 34.51 (+1.4%) | 23.56 → 23.68 (+0.5%) |
+| Disk II motor on | 40.21 → 39.94 (−0.7%) | 40.17 → 40.47 (+0.7%) | 25.65 → 25.78 (+0.5%) |
+| PET 4032 at BASIC | 42.70 → 42.24 (−1.1%) | 43.11 → 41.38 (**−4.0%**) | 31.22 → 31.13 (−0.3%) |
+
+No Apple II gain reaches the 3% gate, and the PET's debug RunCycles path regresses 4.0%, with ranges that don't
+overlap. The PET lies outside the corpus. **The candidate was rejected**, and the bundled profile and provenance are
+unchanged. These are headless benchmark paths. Visible-window rendering, audio underruns and normal-speed input were not
+measured for this decision.
+
 ### Candidates
 
 | Candidate | Exact? | Estimate | Cost |

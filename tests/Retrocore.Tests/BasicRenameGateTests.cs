@@ -80,6 +80,9 @@ public sealed partial class BasicRenameGateTests
         // Lints the sources from its own copy of the inputs, not through BasicNames.
         ["SdkDocumentationTests.cs"] = "lints the sources",
 
+        // Uses synthetic ROM sources and symbols to test launch-cache reuse and invalidation.
+        ["Apple2LaunchRomSourcesTests.cs"] = "uses synthetic ROM sources, not SDK BASIC names",
+
         // Assemble only byte images, Microsoft's base or resolver paths, and look no BASIC name up.
         ["Apple2SourceTests.cs"] = "looks no name up",
         ["ContractAnalysisSdkTests.cs"] = "looks no name up",

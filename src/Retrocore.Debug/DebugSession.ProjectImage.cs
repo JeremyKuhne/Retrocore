@@ -188,7 +188,8 @@ internal sealed partial class DebugSession
         bool skipped = RunUntil(
             build, () => drive.Activity == Machines.Devices.DeviceActivity.Idle && Loaded(start, program),
             "the program loaded", limit, ref used, skip,
-            mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.ClockHertz, used) : default);
+            mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.ClockHertz, used) : default,
+            fastPetTape: cassette && mode == MediaSpeed.Fast ? pet : null);
 
         RecordImageLoad(cassette, mode, drive.Id, skipped, before, began);
         foreach (char key in "RUN\r") { pet.Key(key); }
@@ -444,12 +445,12 @@ internal sealed partial class DebugSession
         return count;
     }
 
-    // Runs the machine one cycle at a time until a condition holds at an instruction's start, counting the cycles it
+    // Runs the machine until a condition holds at an instruction's start, counting the cycles it
     // takes against the boot's limit. The condition, which may read the screen or the program's bytes, is tested every
     // 4,096 cycles, about 4 ms of a 1 MHz machine's time, not at every instruction.
     private bool RunUntil(
         TargetBuild build, Func<bool> done, string what, long limit, ref long used,
-        PetTapeSkip? skip = null, ImageBootPace pace = default)
+        PetTapeSkip? skip = null, ImageBootPace pace = default, PetDebugTarget? fastPetTape = null)
     {
         const int Interval = 4096;
         bool skipped = false;
@@ -469,6 +470,18 @@ internal sealed partial class DebugSession
             }
 
             if ((used & (Interval - 1)) == 0) { pace.Wait(used, _transport); }
+            if (fastPetTape is not null && used - tested < Interval)
+            {
+                // The next probe is relative to the last instruction boundary tested, but cancellation is polled
+                // at multiples of Interval. Stop at the earlier of those cycles or the boot limit.
+                long untilCheck = Math.Min(Interval - (used - tested), limit - used);
+                int untilPoll = Interval - (int)(used & (Interval - 1));
+                int count = (int)Math.Min(untilCheck, untilPoll);
+                fastPetTape.RunTapeBootCycles(count);
+                used += count - 1;
+                continue;
+            }
+
             if (skip is not null && Target.CycleCount < skip.EarliestCycle && used - tested < Interval)
             {
                 _transport?.ThrowIfLaunchCancelled();

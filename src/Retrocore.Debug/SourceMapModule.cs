@@ -24,7 +24,10 @@ internal sealed partial class SourceMapModule : IDebugModule
     private static readonly string[] s_internalMarkers = ["__retro_", "__merlin_", "__Merlin", "#"];
 
     private readonly Statement[] _statements;
-    private readonly Dictionary<ushort, int> _byAddress = [];
+
+    // Index covered addresses directly without allocating pages for gaps. Zero is not covered; other entries
+    // are the latest statement's index plus one. Whether the statement applies is always checked against memory.
+    private readonly int[]?[] _byAddress = new int[]?[256];
 
     // The earlier statements at an address that a later one also covers, as code assembled for where it is copied
     // overlaps code assembled where it is stored; the one whose bytes memory holds applies.
@@ -134,13 +137,15 @@ internal sealed partial class SourceMapModule : IDebugModule
             for (int offset = 0; offset < bytes.Length; offset++)
             {
                 ushort at = (ushort)(address + offset);
-                if (_byAddress.TryGetValue(at, out int earlier))
+                int[] page = _byAddress[at >> 8] ??= new int[256];
+                ref int entry = ref page[at & 0xFF];
+                if (entry != 0)
                 {
                     if (!_overlapped.TryGetValue(at, out List<int>? list)) { _overlapped[at] = list = []; }
-                    list.Add(earlier);
+                    list.Add(entry - 1);
                 }
 
-                _byAddress[at] = index;
+                entry = index + 1;
             }
         }
 
@@ -356,12 +361,13 @@ internal sealed partial class SourceMapModule : IDebugModule
         relocation: _relocation);
 
     /// <inheritdoc/>
-    public bool Covers(ushort address) => _byAddress.ContainsKey(address);
+    public bool Covers(ushort address) => IndexAt(address) >= 0;
 
     /// <inheritdoc/>
     public DebugPosition? Position(IDebugMemory memory, ushort address)
     {
-        if (!_byAddress.TryGetValue(address, out int index)) { return null; }
+        int index = IndexAt(address);
+        if (index < 0) { return null; }
         if (Applies(memory, index)) { return At(index, address); }
         if (!_overlapped.TryGetValue(address, out List<int>? earlier)) { return null; }
         for (int candidate = earlier.Count - 1; candidate >= 0; candidate--)
@@ -371,6 +377,9 @@ internal sealed partial class SourceMapModule : IDebugModule
 
         return null;
     }
+
+    private int IndexAt(ushort address) =>
+        _byAddress[address >> 8] is { } page ? page[address & 0xFF] - 1 : -1;
 
     // Whether a statement applies: memory holds its bytes, and for a whole image, every statement's.
     private bool Applies(IDebugMemory memory, int index)

@@ -155,6 +155,56 @@ public sealed partial class DebugModuleTests
     }
 
     /// <summary>
+    ///  A statement spanning a page boundary follows the live operand and the bank it is read from.
+    /// </summary>
+    [TestMethod]
+    public void SourceAcrossPagesFollowsLiveOverlayAndBank()
+    {
+        const ushort Opcode = 0x60FF;
+        const ushort Operand = 0x6100;
+        string main = Path.Join(AppContext.BaseDirectory, "main.s");
+        string auxiliary = Path.Join(AppContext.BaseDirectory, "auxiliary.s");
+        AssemblyOptions options = new(ProcessorVariant.Mos6502, Opcode, 0x100);
+        AssemblyResult mainCode = new NativeAssembler().Assemble(
+            new AssemblySource("lda #1\n.logicalorg $60FF\nlda #2", main), options);
+
+        AssemblyResult auxCode = new NativeAssembler().Assemble(new AssemblySource("lda #2", auxiliary), options);
+        mainCode.Diagnostics.Should().BeEmpty();
+        auxCode.Diagnostics.Should().BeEmpty();
+
+        Apple2Bus bus = new(new Apple2Roms(new byte[16384], new byte[4096]));
+        Apple2TestMemory memory = new(bus);
+        DebugInfo debug = new();
+        SourceMapModule mainModule = new(mainCode, Apple2MemoryArea.MainRam);
+        debug.Add(mainModule);
+        debug.Add(new SourceMapModule(auxCode, Apple2MemoryArea.AuxiliaryRam));
+        bus.SetRam(auxiliary: false, Opcode, 0xA9);
+        bus.SetRam(auxiliary: true, Opcode, 0xA9);
+        bus.SetRam(auxiliary: true, Operand, 2);
+
+        mainModule.Covers(Opcode - 1).Should().BeFalse();
+        mainModule.Covers(Opcode).Should().BeTrue();
+        mainModule.Covers(Operand).Should().BeTrue();
+        mainModule.Covers(Operand + 1).Should().BeFalse();
+        mainModule.Covers(0x6200).Should().BeFalse();
+
+        SourceLine? LineAt(ushort address) => debug.Position(memory, address)?.Chain[0];
+        bus.SetRam(auxiliary: false, Operand, 2);
+        LineAt(Opcode).Should().Be(new SourceLine(main, 3));
+        LineAt(Operand).Should().Be(new SourceLine(main, 3));
+        bus.SetRam(auxiliary: false, Operand, 1);
+        LineAt(Opcode).Should().Be(new SourceLine(main, 1));
+        LineAt(Operand).Should().Be(new SourceLine(main, 1));
+        bus.SetRam(auxiliary: false, Operand, 3);
+        LineAt(Opcode).Should().BeNull();
+        bus.SetRam(auxiliary: false, Operand, 2);
+        bus.Write(0xC003, 0);
+        LineAt(Opcode).Should().Be(new SourceLine(auxiliary, 1));
+        bus.Write(0xC002, 0);
+        LineAt(Opcode).Should().Be(new SourceLine(main, 3));
+    }
+
+    /// <summary>
     ///  The first module added that describes an address applies, including modules added after the address was
     ///  looked up.
     /// </summary>

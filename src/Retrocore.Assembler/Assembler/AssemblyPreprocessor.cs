@@ -285,6 +285,7 @@ internal sealed partial class AssemblyPreprocessor
     {
         _cancellation.ThrowIfCancellationRequested();
         AssemblyDialect dialect = explicitDialect ?? Pragma(source) ?? source.Dialect ?? inherited;
+        _options.SourceDialectSelected?.Invoke(dialect);
         if (dialect == AssemblyDialect.Merlin) { CollectMerlinEquates(source); }
 
         // The assembler gives definitions their Also: names in every dialect, so conditionals see them in every one.

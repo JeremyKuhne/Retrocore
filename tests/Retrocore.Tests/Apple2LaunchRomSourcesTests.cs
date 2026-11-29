@@ -1,0 +1,234 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Assembler;
+using Retrocore.Debug;
+using Retrocore.Documentation;
+using Retrocore.Machines.Apple2;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Checks the handoff from the installed ROM to the source map without assuming the SDK files stay unchanged.
+/// </summary>
+[TestClass]
+public sealed class Apple2LaunchRomSourcesTests
+{
+    private const Apple2Model Model = Apple2Model.IIeEnhanced;
+    private const ushort Entry = 0xD000;
+    private const string Source = ";; Returns.\n;; Keeps: X\nEntry:\n    rts\n";
+    private const string EditedSource = ";; Returns.\n;; Keeps: Y\nNewer:\n    rts\n";
+
+    /// <summary>
+    ///  The same successful assembly describes ROM, but not identical opcodes in language-card RAM.
+    /// </summary>
+    [TestMethod]
+    public void ReusesMatchingAssemblyWithoutChangingItsMemoryArea()
+    {
+        InSdk((folder, path, _) =>
+        {
+            Apple2LaunchRomSources sources = new(folder, Model, autostart: true);
+            AssemblyResult boot = SdkModules.AssembleAppleSoft(path, Model, sources.AppleSoft);
+            DebugInfo debug = new();
+            AssemblyResult? mapped = AddTo(debug, folder, sources);
+            Assert.AreSame(boot, mapped);
+            Assert.AreSame(boot, SdkModules.AssembleAppleSoft(path, Model, sources.AppleSoft));
+
+            byte[] rom = new byte[16384];
+            SdkModules.AppleSoftImage(boot).CopyTo(rom.AsMemory(start: 0x1000));
+            Apple2Machine machine = new(Model, new Apple2Roms(rom, new byte[4096]));
+            using Apple2DebugTarget target = new(machine, Model);
+            target.Peek(Entry).Should().Be(0x60);
+            debug.Position(target, Entry).Should().NotBeNull();
+
+            machine.Bus.Read(0xC083);
+            machine.Bus.Read(0xC083);
+            machine.Bus.Write(Entry, value: 0x60);
+            target.Peek(Entry).Should().Be(0x60);
+            debug.Position(target, Entry).Should().BeNull();
+        });
+    }
+
+    /// <summary>
+    ///  An include edit reports errors or replaces symbols and contracts, even with unchanged size and timestamp.
+    /// </summary>
+    [TestMethod]
+    public void ReassemblesChangedIncludeAndDoesNotKeepFailures()
+    {
+        InSdk((folder, path, include) =>
+        {
+            DateTime stamp = File.GetLastWriteTimeUtc(include);
+            Apple2LaunchRomSources sources = new(folder, Model, autostart: true);
+            SdkModules.AssembleAppleSoft(path, Model, sources.AppleSoft);
+            File.WriteAllText(include, ".error \"changed ROM include\"\n");
+            InvalidDataException failure = Assert.ThrowsExactly<InvalidDataException>(() => AddTo(new(), folder, sources));
+            failure.Message.Should().Contain("changed ROM include");
+
+            File.WriteAllText(include, Source);
+            AssemblyResult boot = SdkModules.AssembleAppleSoft(path, Model, sources.AppleSoft);
+            File.WriteAllText(include, EditedSource);
+            File.SetLastWriteTimeUtc(include, stamp);
+            DebugInfo debug = new();
+            AssemblyResult? mapped = AddTo(debug, folder, sources);
+            Assert.AreNotSame(boot, mapped);
+            debug.Resolve("Newer").Should().Be(Entry);
+            DocumentationResolver resolver = new(debug.Modules.Single().Documentation);
+            DebugRegisters registers = new(M6502Isa.Description);
+            DebugContract contract = DebugContracts.Build(resolver, "Enhanced", registers)[Entry];
+            contract.Registers.Should().Equal("Y");
+        });
+    }
+
+    /// <summary>
+    ///  The same source path does not allow an assembly with the Enhanced symbols to describe the original IIe.
+    /// </summary>
+    [TestMethod]
+    public void RebuildsForAnotherModel()
+    {
+        InSdk((folder, path, include) =>
+        {
+            File.WriteAllText(include, ".if ENHNCD\nEnhanced:\n    rts\n.else\nOriginal:\n    rts\n.endif\n");
+            Apple2LaunchRomSources sources = new(folder, Model, autostart: true);
+            SdkModules.AssembleAppleSoft(path, Model, sources.AppleSoft);
+
+            DebugInfo debug = new();
+            SdkModules.AddTo(debug, Apple2Model.IIe, folder, out _, out _, out _, autostart: true, launchSources: sources);
+            debug.Resolve("Original").Should().Be(Entry);
+        });
+    }
+
+    /// <summary>
+    ///  An assembly that found an include via fallback is not reused, even if the fallback file is unchanged.
+    /// </summary>
+    [TestMethod]
+    public void DoesNotReuseAssemblyWithFallbackInclude()
+    {
+        InSdk((folder, path, _) =>
+        {
+            string shared = Directory.CreateDirectory(Path.Join(folder, "Microsoft6502Basic")).FullName;
+            File.WriteAllText(Path.Join(shared, OverlayBaseResolver.BaseName), Source);
+            File.WriteAllText(path, $".org $D000\n.include \"{OverlayBaseResolver.BaseName}\"\n");
+            Apple2LaunchRomSources sources = new(folder, Model, autostart: true);
+            AssemblyResult boot = SdkModules.AssembleAppleSoft(path, Model, sources.AppleSoft);
+
+            DebugInfo debug = new();
+            AssemblyResult? mapped = AddTo(debug, folder, sources);
+            Assert.AreNotSame(boot, mapped);
+            debug.Resolve("Entry").Should().Be(Entry);
+        });
+    }
+
+    /// <summary>
+    ///  A definition-expanded dialect override can introduce a build-time dependency from an unchanged file.
+    /// </summary>
+    [TestMethod]
+    public void DoesNotReuseAssemblyWithDefinitionExpandedDialect()
+    {
+        InSdk((folder, path, include) =>
+        {
+            File.WriteAllText(path, ".define D dialect\n.include \"Body.asm\" D=ca65\n");
+            File.WriteAllText(include, ".dword .time\n");
+            Apple2LaunchRomSources sources = new(folder, Model, autostart: true);
+            AssemblyResult boot = SdkModules.AssembleAppleSoft(path, Model, sources.AppleSoft);
+
+            Assert.AreNotSame(boot, SdkModules.AssembleAppleSoft(path, Model, sources.AppleSoft));
+        });
+    }
+
+    /// <summary>
+    ///  The same Monitor path is reusable for the matching variant, not for the II's other Monitor.
+    /// </summary>
+    [TestMethod]
+    public void ReusesOnlyTheMatchingMonitorVariant()
+    {
+        InSdk((folder, _, _) =>
+        {
+            string system = Directory.CreateDirectory(Path.Join(folder, "System")).FullName;
+            string monitor = Path.Join(system, "Monitor.asm");
+            File.WriteAllText(monitor, ".if MONITOR = 1\nAutostart:\n    rts\n.else\nOriginal:\n    nop\n.endif\n");
+            Apple2LaunchRomSources sources = new(folder, Apple2Model.II, autostart: true);
+            AssemblyResult boot = SdkModules.AssembleSystem(
+                monitor,
+                SdkModules.MonitorOrigin,
+                SdkModules.MonitorSize,
+                Apple2Model.II,
+                autostart: true,
+                launchAssembly: sources.Monitor);
+
+            DebugInfo original = new();
+            SdkModules.AddTo(
+                original,
+                Apple2Model.II,
+                folder,
+                out _,
+                out AssemblyResult? originalImage,
+                out _,
+                launchSources: sources);
+
+            Assert.AreNotSame(boot, originalImage);
+            original.Resolve("Original").Should().Be(SdkModules.MonitorOrigin);
+
+            SdkModules.AddTo(
+                new(),
+                Apple2Model.II,
+                folder,
+                out _,
+                out AssemblyResult? autostartImage,
+                out _,
+                autostart: true,
+                launchSources: sources);
+
+            Assert.AreSame(boot, autostartImage);
+        });
+    }
+
+    /// <summary>
+    ///  Both DOS 3.3 revisions keep their own assemblies when rebuilding the SDK modules.
+    /// </summary>
+    [TestMethod]
+    public void ReusesSeparateDosRevisions()
+    {
+        InSdk((folder, _, _) =>
+        {
+            Directory.CreateDirectory(Path.Join(folder, "Dos"));
+            string path = SdkModules.DosPath("Dos33.asm", folder);
+            File.WriteAllText(path, ".if YEAR = 1983\nNewest:\n    rts\n.else\nOldest:\n    nop\n.endif\n");
+            Apple2LaunchRomSources sources = new(folder, Model, autostart: true);
+
+            AddTo(new(), folder, sources);
+            AssemblyResult newest = sources.Dos33From1983.Find(path) ?? throw new AssertFailedException("No 1983 DOS.");
+            AssemblyResult oldest = sources.Dos33From1980.Find(path) ?? throw new AssertFailedException("No 1980 DOS.");
+            DebugInfo debug = new();
+            AddTo(debug, folder, sources);
+
+            Assert.AreSame(newest, sources.Dos33From1983.Find(path));
+            Assert.AreSame(oldest, sources.Dos33From1980.Find(path));
+            debug.Resolve("Newest").Should().Be(SdkModules.DosOrigin);
+            debug.Resolve("Oldest").Should().Be(SdkModules.DosOrigin);
+        });
+    }
+
+    private static AssemblyResult? AddTo(DebugInfo debug, string folder, Apple2LaunchRomSources sources)
+    {
+        return SdkModules.AddTo(debug, Model, folder, out _, out _, out _, autostart: true, launchSources: sources);
+    }
+
+    private static void InSdk(Action<string, string, string> action)
+    {
+        string folder = Path.Join(AppContext.BaseDirectory, $"launch-roms-{Guid.NewGuid():N}");
+        string path = SdkModules.AppleSoftPath(folder);
+        string basic = Directory.CreateDirectory(Path.Join(folder, "AppleSoft")).FullName;
+        string include = Path.Join(basic, "Body.asm");
+        try
+        {
+            File.WriteAllText(path, ".org $D000\n.include \"Body.asm\"\n");
+            File.WriteAllText(include, Source);
+            action(folder, path, include);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+}

@@ -164,6 +164,7 @@ internal static class SdkModules
     /// <param name="firmwareImage">The assembly of the IIe firmware, when available.</param>
     /// <param name="autostart">For the II, whether its Monitor is the Autostart ROM.</param>
     /// <param name="basicSource">The AppleSoft listing used for debugger source maps.</param>
+    /// <param name="launchSources">The launch's system ROM assembly handoffs.</param>
     /// <returns>The AppleSoft assembly, for BASIC's addresses; null when its source is missing.</returns>
     internal static AssemblyResult? AddTo(
         DebugInfo debug,
@@ -173,12 +174,14 @@ internal static class SdkModules
         out AssemblyResult? monitorImage,
         out AssemblyResult? firmwareImage,
         bool autostart = false,
-        BasicSourceKind basicSource = BasicSourceKind.Native)
+        BasicSourceKind basicSource = BasicSourceKind.Native,
+        Apple2LaunchRomSources? launchSources = null)
     {
         AssemblyResult? basic = null;
         integer = null;
         monitorImage = firmwareImage = null;
         string roms = directory ?? RomDirectory;
+        if (launchSources?.Matches(roms, model, autostart, basicSource) != true) { launchSources = null; }
         string slot7 = Path.Join(roms, "Slot7.rom.asm");
         if (File.Exists(slot7)) { debug.Add(new SourceMapModule(AssembleRom(slot7), Apple2MemoryArea.Slot7Rom)); }
 
@@ -215,7 +218,7 @@ internal static class SdkModules
         string appleSoft = AppleSoftPath(roms, basicSource);
         if (File.Exists(appleSoft))
         {
-            basic = AssembleAppleSoft(appleSoft, model);
+            basic = AssembleAppleSoft(appleSoft, model, launchSources?.AppleSoft);
             debug.Add(new SourceMapModule(basic, Apple2MemoryArea.SystemRom, collapseSingleStatementMacros: true));
         }
 
@@ -225,20 +228,22 @@ internal static class SdkModules
         {
             foreach (int year in (ReadOnlySpan<int>)[1983, 1980])
             {
-                debug.Add(new SourceMapModule(AssembleDos(dos, master: false, year), Apple2MemoryArea.MainRam));
+                PackagedRomAssembly? assembly = year == 1983 ? launchSources?.Dos33From1983 : launchSources?.Dos33From1980;
+                debug.Add(new SourceMapModule(AssembleDos(dos, master: false, year, assembly), Apple2MemoryArea.MainRam));
             }
         }
 
         string dos32 = DosPath("Dos32.asm", roms);
         if (File.Exists(dos32))
         {
-            debug.Add(new SourceMapModule(AssembleDos(dos32, master: false), Apple2MemoryArea.MainRam));
+            AssemblyResult assembly = AssembleDos(dos32, master: false, launchAssembly: launchSources?.Dos32);
+            debug.Add(new SourceMapModule(assembly, Apple2MemoryArea.MainRam));
         }
 
         string monitor = Path.Join(roms, "System", "Monitor.asm");
         if (File.Exists(monitor))
         {
-            monitorImage = AssembleSystem(monitor, MonitorOrigin, MonitorSize, model, autostart);
+            monitorImage = AssembleSystem(monitor, MonitorOrigin, MonitorSize, model, autostart, launchAssembly: launchSources?.Monitor);
             debug.Add(new SourceMapModule(monitorImage, Apple2MemoryArea.SystemRom));
         }
 
@@ -292,6 +297,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the debug host.</param>
     /// <param name="autostart">For the II, whether its Monitor is the Autostart ROM.</param>
     /// <param name="basicSource">The AppleSoft listing used to build the ROM.</param>
+    /// <param name="launchSources">The launch's system ROM assembly handoffs.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="InvalidDataException">A source has errors.</exception>
     /// <exception cref="FileNotFoundException">A source is missing.</exception>
@@ -299,21 +305,24 @@ internal static class SdkModules
         Apple2Model model,
         string? directory = null,
         bool autostart = false,
-        BasicSourceKind basicSource = BasicSourceKind.Native)
+        BasicSourceKind basicSource = BasicSourceKind.Native,
+        Apple2LaunchRomSources? launchSources = null)
     {
         string roms = directory ?? RomDirectory;
+        if (launchSources?.Matches(roms, model, autostart, basicSource) != true) { launchSources = null; }
         if (!model.IsIIe())
         {
             AssemblyResult glyphs = AssembleCharacterGenerator(CharacterGeneratorPath(roms), model);
             return Apple2Roms.FromBoardChips(
-                BuildBoardSystem(model, autostart, roms, basicSource: basicSource),
+                BuildBoardSystem(model, autostart, roms, basicSource: basicSource, launchSources: launchSources),
                 glyphs.Sections[0].Bytes.Span);
         }
 
         byte[] system = new byte[SystemRomSize];
         Place(system, AssembleSystem(FirmwarePath(model, roms), FirmwareOrigin, FirmwareSize, model));
-        Place(system, AssembleSystem(Path.Join(roms, "System", "Monitor.asm"), MonitorOrigin, MonitorSize, model));
-        AppleSoftImage(AssembleAppleSoft(AppleSoftPath(roms, basicSource), model))
+        string monitor = Path.Join(roms, "System", "Monitor.asm");
+        Place(system, AssembleSystem(monitor, MonitorOrigin, MonitorSize, model, launchAssembly: launchSources?.Monitor));
+        AppleSoftImage(AssembleAppleSoft(AppleSoftPath(roms, basicSource), model, launchSources?.AppleSoft))
             .Span
             .CopyTo(system.AsSpan(AppleSoftOrigin - SystemRomOrigin));
 
@@ -331,6 +340,7 @@ internal static class SdkModules
     /// <param name="directory">The ROM source directory; by default the copy beside the debug host.</param>
     /// <param name="programmersAid">For the II, whether its D0 socket holds Programmer's Aid #1.</param>
     /// <param name="basicSource">The AppleSoft listing used to build the ROM.</param>
+    /// <param name="launchSources">The launch's system ROM assembly handoffs.</param>
     /// <returns>The 12 KiB.</returns>
     /// <exception cref="InvalidDataException">A source has errors.</exception>
     internal static byte[] BuildBoardSystem(
@@ -338,14 +348,16 @@ internal static class SdkModules
         bool autostart,
         string? directory = null,
         bool programmersAid = false,
-        BasicSourceKind basicSource = BasicSourceKind.Native)
+        BasicSourceKind basicSource = BasicSourceKind.Native,
+        Apple2LaunchRomSources? launchSources = null)
     {
         string roms = directory ?? RomDirectory;
+        if (launchSources?.Matches(roms, model, autostart, basicSource) != true) { launchSources = null; }
         byte[] system = new byte[BoardRomSize];
         system.AsSpan().Fill(0xFF);
         if (model == Apple2Model.IIPlus)
         {
-            AppleSoftImage(AssembleAppleSoft(AppleSoftPath(roms, basicSource), model))
+            AppleSoftImage(AssembleAppleSoft(AppleSoftPath(roms, basicSource), model, launchSources?.AppleSoft))
                 .Span
                 .CopyTo(system.AsSpan(AppleSoftOrigin - BoardRomOrigin));
         }
@@ -361,7 +373,8 @@ internal static class SdkModules
             }
         }
 
-        AssemblyResult monitor = AssembleSystem(Path.Join(roms, "System", "Monitor.asm"), MonitorOrigin, MonitorSize, model, autostart);
+        string monitorPath = Path.Join(roms, "System", "Monitor.asm");
+        AssemblyResult monitor = AssembleSystem(monitorPath, MonitorOrigin, MonitorSize, model, autostart, launchAssembly: launchSources?.Monitor);
         monitor.Sections[0].Bytes.Span.CopyTo(system.AsSpan(MonitorOrigin - BoardRomOrigin));
         return system;
     }
@@ -487,24 +500,20 @@ internal static class SdkModules
     ///  Whether to build the master's image, with its relocator, rather than the running copy.
     /// </param>
     /// <param name="year">1983 or 1980: which DOS 3.3 to build.</param>
+    /// <param name="launchAssembly">The launch's handoff for this assembly.</param>
     /// <returns>The assembly.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleDos(string path, bool master, int year = 1983)
+    internal static AssemblyResult AssembleDos(string path, bool master, int year = 1983, PackagedRomAssembly? launchAssembly = null)
     {
         string full = Path.GetFullPath(path);
-        AssemblyOptions options = new(
-            ProcessorVariant.Mos6502,
+        Dictionary<string, long> predefined = new() { ["MASTER"] = master ? 1 : 0, ["YEAR"] = year };
+        return AssembleRomText(
+            full,
             master ? DosMasterOrigin : DosOrigin,
-            master ? DosMasterSize : DosSize)
-        {
-            SourceResolver = new FileAssemblySourceResolver(),
-            PredefinedSymbols = new Dictionary<string, long> { ["MASTER"] = master ? 1 : 0, ["YEAR"] = year }
-        };
-
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(full), full), options);
-        return result.Success
-            ? result
-            : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
+            master ? DosMasterSize : DosSize,
+            new FileAssemblySourceResolver(),
+            predefined,
+            launchAssembly);
     }
 
     /// <summary>
@@ -568,6 +577,7 @@ internal static class SdkModules
     /// </param>
     /// <param name="autostart">For the II, whether its Monitor is the Autostart ROM; the II Plus's always is.</param>
     /// <param name="symbols">More predefined symbols, such as <c>FORFIX</c> for Integer BASIC.</param>
+    /// <param name="launchAssembly">The launch's handoff for this assembly.</param>
     /// <returns>The assembly, byte-identical to that part of the model's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleSystem(
@@ -576,7 +586,8 @@ internal static class SdkModules
         int size,
         Apple2Model model,
         bool autostart = false,
-        IReadOnlyDictionary<string, long>? symbols = null)
+        IReadOnlyDictionary<string, long>? symbols = null,
+        PackagedRomAssembly? launchAssembly = null)
     {
         string full = Path.GetFullPath(path);
         int monitor = model.IsIIe() ? 2 : model == Apple2Model.IIPlus || autostart ? 1 : 0;
@@ -592,16 +603,7 @@ internal static class SdkModules
             predefined[name] = value;
         }
 
-        AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
-        {
-            SourceResolver = new FileAssemblySourceResolver(),
-            PredefinedSymbols = predefined
-        };
-
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(full), full), options);
-        return result.Success
-            ? result
-            : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
+        return AssembleRomText(full, origin, size, new FileAssemblySourceResolver(), predefined, launchAssembly);
     }
 
     /// <summary>
@@ -615,23 +617,47 @@ internal static class SdkModules
     /// </remarks>
     /// <param name="path">The native <c>AppleSoft.asm</c> source or the legacy <c>applesoft.mac</c> overlay.</param>
     /// <param name="model">The model; <c>ENHNCD</c> selects the Enhanced IIe's changes.</param>
+    /// <param name="launchAssembly">The launch's handoff for this assembly.</param>
     /// <returns>The assembly.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
-    internal static AssemblyResult AssembleAppleSoft(string path, Apple2Model model)
+    internal static AssemblyResult AssembleAppleSoft(string path, Apple2Model model, PackagedRomAssembly? launchAssembly = null)
     {
         string full = Path.GetFullPath(path);
-        AssemblyOptions options = new(ProcessorVariant.Mos6502, 0, AddressSpaceSize)
+        string directory = Path.GetDirectoryName(full) ?? throw new InvalidDataException($"No directory for {full}.");
+        OverlayBaseResolver resolver = new(Path.Join(directory, "..", "Microsoft6502Basic"));
+        Dictionary<string, long> predefined = new()
         {
-            SourceResolver = new OverlayBaseResolver(
-                Path.Join(Path.GetDirectoryName(full) ?? throw new InvalidDataException($"No directory for {full}."), "..", "Microsoft6502Basic")),
-            PredefinedSymbols = new Dictionary<string, long>
-            {
-                ["ENHNCD"] = model == Apple2Model.IIeEnhanced ? 1 : 0,
-                ["APLPLS"] = model.IsIIe() ? 0 : 1
-            }
+            ["ENHNCD"] = model == Apple2Model.IIeEnhanced ? 1 : 0,
+            ["APLPLS"] = model.IsIIe() ? 0 : 1
         };
 
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(full), full), options);
+        return AssembleRomText(full, origin: 0, AddressSpaceSize, resolver, predefined, launchAssembly);
+    }
+
+    private static AssemblyResult AssembleRomText(
+        string path,
+        int origin,
+        int size,
+        IAssemblySourceResolver resolver,
+        IReadOnlyDictionary<string, long> predefined,
+        PackagedRomAssembly? launchAssembly)
+    {
+        if (launchAssembly?.Find(path) is { } cached) { return cached; }
+
+        AssemblySource source = new(File.ReadAllText(path), path);
+        AssemblyResult Assemble(IAssemblySourceResolver sourceResolver)
+        {
+            AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
+            {
+                SourceResolver = sourceResolver,
+                SourceDialectSelected = launchAssembly is null ? null : launchAssembly.SourceDialectSelected,
+                PredefinedSymbols = predefined
+            };
+
+            return new Assembler.Assembler().Assemble(source, options);
+        }
+
+        AssemblyResult result = launchAssembly is null ? Assemble(resolver) : launchAssembly.Assemble(source, Assemble);
         return result.Success
             ? result
             : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -670,7 +696,7 @@ internal static class SdkModules
     /// <summary>
     ///  Gets the ROM bytes of an AppleSoft II assembly.
     /// </summary>
-    /// <param name="result">An assembly from <see cref="AssembleAppleSoft(string, Apple2Model)"/>.</param>
+    /// <param name="result">An assembled AppleSoft listing.</param>
     /// <returns>The bytes at $D000-$F7FF.</returns>
     internal static ReadOnlyMemory<byte> AppleSoftImage(AssemblyResult result) =>
         result.Sections[0].Bytes.Slice(AppleSoftOrigin, AppleSoftSize);

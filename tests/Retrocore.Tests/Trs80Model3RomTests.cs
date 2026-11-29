@@ -510,7 +510,7 @@ public class Trs80Model3RomTests
         machine.Run(Trs80Model3Timing.ClockHertz);
     }
 
-    // Runs, a tick at a time, until a condition holds, for at most some seconds of the machine's time.
+    // Runs in media batches until a condition holds, for at most some seconds of the machine's time.
     private static void RunUntil(
         Trs80Model3Machine machine,
         Func<bool> done,

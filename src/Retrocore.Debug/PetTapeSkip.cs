@@ -22,7 +22,8 @@ internal sealed class PetTapeSkip : ITapeSkip
     internal const ushort Boundary = 0xF3FE;
 
     // The BASIC 4 KERNAL's addresses, shared by both 4032 editors: the instruction after LOAD's jsr LD15, the
-    // tape read's return through TAPE_DONE, and the editor's IRQ entry (KEY) the tape routines put back in CINV.
+    // tape read's return at the end of TAPE (TAPE_6), and the editor's IRQ entry (KEY) the tape routines put back in
+    // CINV.
     private const ushort Basic4Continuation = 0xF418;
     private const ushort Basic4TapeReturn = 0xF92A;
     private const ushort Basic4EditorIrq = 0xE455;
@@ -69,7 +70,9 @@ internal sealed class PetTapeSkip : ITapeSkip
     ushort ITapeSkip.Boundary => Entry;
 
     /// <summary>
-    ///  Gets the earliest cycle the deck could finish the header, even if its motor never stopped.
+    ///  Gets the earliest cycle the deck could finish the header, even if its motor never stopped, counted from a
+    ///  transfer prepared at the tape's start, as a project boot prepares it; one prepared mid-header gets a later
+    ///  bound.
     /// </summary>
     public ulong EarliestCycle { get; }
 

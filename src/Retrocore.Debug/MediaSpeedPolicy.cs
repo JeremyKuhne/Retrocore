@@ -43,7 +43,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     internal MediaSpeed Disk => _disk;
 
     /// <summary>
-    ///  Gets the image boot policy, retaining unthrottled legacy project launches.
+    ///  Gets the requested speed for an image boot from tape or disk.
     /// </summary>
     /// <param name="tape">Whether the boot uses tape rather than disk.</param>
     /// <returns>The requested boot policy.</returns>

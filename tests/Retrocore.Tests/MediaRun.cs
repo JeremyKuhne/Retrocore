@@ -53,15 +53,24 @@ internal static class MediaRun
                 Assert.Fail($"{description} was not reached within {budget:N0} guest cycles of machine time.");
             }
 
-            // The batch is in CPU cycles, as many as fit in the machine ticks left.
-            int work = target.CyclesWithin(ticks - elapsed, checkInterval);
-            int batch = speed.MaySkip ? 256 : work;
             ulong before = target.CycleCount;
-            while (work > 0)
+            if (!speed.MaySkip)
             {
-                int cycles = Math.Min(batch, work);
-                if (speed.RunCycles(cycles) is not null) { skipped++; }
-                work -= cycles;
+                // Up to checkInterval cycles, stopping at the machine ticks left: a target such as the Atari, whose
+                // cycle lengths are not known in advance, counts the ticks as it runs.
+                if (speed.RunWithinMachineTicks(ticks - elapsed, checkInterval) is not null) { skipped++; }
+            }
+            else
+            {
+                // Whether a run might reach a Skip boundary is decided per 256 cycles, in a batch of as many cycles
+                // as fit in the ticks left.
+                int work = target.CyclesWithin(ticks - elapsed, checkInterval);
+                while (work > 0)
+                {
+                    int cycles = Math.Min(256, work);
+                    if (speed.RunCycles(cycles) is not null) { skipped++; }
+                    work -= cycles;
+                }
             }
 
             if (target.CycleCount == before && !done())

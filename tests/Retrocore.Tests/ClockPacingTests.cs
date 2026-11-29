@@ -31,6 +31,7 @@ public sealed class ClockPacingTests
             new() { StartTime = start }, new(new byte[Trs80Model100Roms.RomSize]), variant);
 
         IDebugTarget target = new Trs80Model100DebugTarget(machine);
+        target.HasOwnMachineClock.Should().BeTrue();
         target.RunCycles(100);
         target.MachineTicks.Should().Be(100);
         target.CycleCount.Should().Be(100);

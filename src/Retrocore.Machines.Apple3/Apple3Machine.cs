@@ -138,6 +138,7 @@ public sealed class Apple3Machine : IMachine
     public int CyclesBefore(ulong ticks, int maximum)
     {
         maximum = Math.Max(1, maximum);
+        if (ticks == 0) { return 1; }
 
         // So many ticks hold more than the maximum, however much of the current one has gone.
         if (ticks > 2 * (ulong)maximum) { return maximum; }

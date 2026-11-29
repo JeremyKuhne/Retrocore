@@ -111,8 +111,10 @@ public class Apple3ClockTests
             (machine.Time - time).Should().Be(cycle);
         }
 
-        // Unthrottled, a host asks for the batch whatever the ticks.
+        // Unthrottled, a host asks for the batch whatever the ticks; with none left, one cycle still runs.
         debug.CyclesWithin(ulong.MaxValue - debug.MachineTicks, 4_096).Should().Be(4_096);
+        (machine.Time % Tick).Should().NotBe(0);
+        debug.CyclesWithin(0, 4_096).Should().Be(1);
     }
 
     /// <summary>

@@ -225,6 +225,12 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     /// <inheritdoc/>
     public bool StepCycle()
     {
+        if (_machine.IsPoweredOff)
+        {
+            _machine.StepCycle();
+            return false;
+        }
+
         if (_machine.Processor.IsInstructionBoundary && !_instruction)
         {
             _beforeInstruction = Frame;

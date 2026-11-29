@@ -76,6 +76,46 @@ public sealed class ClockPacingTests
     }
 
     /// <summary>
+    ///  Powered-off device ticks leave the debug target's instruction state alone. The CPU's own power-off ends its
+    ///  OUT first, so the case that tells is the host turning the power off through the bus right after a fetch.
+    /// </summary>
+    /// <param name="variant">The machine.</param>
+    [TestMethod]
+    [DataRow(Trs80Model100Variant.Model100)]
+    [DataRow(Trs80Model100Variant.Tandy102)]
+    public void PoweredOffTicksDoNotFetchInstructions(Trs80Model100Variant variant)
+    {
+        Trs80Model100Machine machine = new(
+            new(), new(new byte[Trs80Model100Roms.RomSize]), variant);
+
+        IDebugTarget target = new Trs80Model100DebugTarget(machine);
+        bool fetched = false;
+        for (int cycle = 0; cycle < 4 && !fetched; cycle++) { fetched = target.StepCycle(); }
+
+        fetched.Should().BeTrue();
+        ulong cycles = target.CycleCount;
+        ulong ticks = target.MachineTicks;
+        machine.Bus.Out(0xB8, 3);
+        machine.Bus.Out(0xBA, 0x10);
+        ProcessorCycle last = target.LastCycle;
+        DebugFrame frame = target.Frame;
+        for (int cycle = 0; cycle < 100; cycle++) { target.StepCycle().Should().BeFalse(); }
+
+        target.CycleCount.Should().Be(cycles);
+        target.MachineTicks.Should().Be(ticks + 100);
+        target.LastCycle.Should().Be(last);
+        for (int index = 0; index < DebugFrame.Capacity; index++) { target.Frame[index].Should().Be(frame[index]); }
+
+        machine.PowerOn();
+        fetched = false;
+        for (int cycle = 0; cycle < 4 && !fetched; cycle++) { fetched = target.StepCycle(); }
+
+        fetched.Should().BeTrue();
+        target.CycleCount.Should().BeGreaterThan(cycles);
+        target.MachineTicks.Should().Be(ticks + 100 + target.CycleCount - cycles);
+    }
+
+    /// <summary>
     ///  The frame budget is in CPU T-states, while the beam always completes 60 frames a second.
     /// </summary>
     /// <param name="variant">The machine.</param>
@@ -118,7 +158,14 @@ public sealed class ClockPacingTests
     /// <summary>
     ///  Normal-speed DAP running must not produce seconds of audio in milliseconds after software power-off.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The bounds are on wall-clock time, so the test runs apart from the parallel tests, which would otherwise
+    ///   take the host CPU the run loop needs.
+    ///  </para>
+    /// </remarks>
     [TestMethod]
+    [DoNotParallelize]
     public void PoweredOffDapAudioStaysInRealTime()
     {
         string folder = Path.Join(Path.GetTempPath(), $"retrocore-clock-{Guid.NewGuid():N}");

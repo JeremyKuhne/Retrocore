@@ -86,10 +86,7 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
     {
-        if (pixels.Length != Width * Height * 4)
-        {
-            throw new ArgumentException("Pixels must be 560×192 RGBA.", nameof(pixels));
-        }
+        IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
         Apple3VideoLine now = Capture();
         for (int y = 0; y < Lines; y++)

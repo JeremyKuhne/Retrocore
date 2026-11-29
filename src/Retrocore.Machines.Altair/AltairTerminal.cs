@@ -225,10 +225,7 @@ public sealed class AltairTerminal : IVideoSource
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
     {
-        if (pixels.Length != Width * Height * 4)
-        {
-            throw new ArgumentException("The frame buffer is the wrong size.", nameof(pixels));
-        }
+        IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
         ReadOnlySpan<byte> font = AltairTerminalFont.Glyphs;
         bool cursor = Frames / BlinkFrames % 2 == 0;

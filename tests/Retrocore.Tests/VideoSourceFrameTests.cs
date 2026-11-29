@@ -1,0 +1,114 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Debug;
+using Retrocore.Machines;
+using Retrocore.Machines.Acorn;
+using Retrocore.Machines.Altair;
+using Retrocore.Machines.Apple1;
+using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Apple3;
+using Retrocore.Machines.Atari;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Coco;
+using Retrocore.Machines.Commodore;
+using Retrocore.Machines.Commodore.C64;
+using Retrocore.Machines.Kaypro;
+using Retrocore.Machines.Trs80;
+using Retrocore.Machines.Trs80Model100;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Every <see cref="IVideoSource"/> takes exactly one frame, <c>Width × Height × 4</c> bytes, and rejects any other
+///  length with the same exception.
+/// </summary>
+[TestClass]
+public class VideoSourceFrameTests
+{
+    private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
+
+    private static readonly Dictionary<Type, Func<IVideoSource>> s_sources = new()
+    {
+        [typeof(Vic6560)] = () => new Vic6560(new BlankVicMemory(), VicVideoStandard.Ntsc),
+        [typeof(BbcVideo)] = () => new BbcVideo(new byte[0x8000], new byte[BbcRoms.CharacterRomSize]),
+        [typeof(AltairTerminal)] = () => new AltairTerminal(new AltairSio(0x10, 1)),
+        [typeof(Apple1Terminal)] = () => new Apple1Terminal(new byte[0x200], new Machines.Apple1.Pia6821()),
+        [typeof(Apple2Video)] = () =>
+            new Apple2Bus(SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs)).Video,
+        [typeof(Apple3Video)] = () => new Apple3Video(new Apple3Bus(new Apple3Roms(new byte[0x1000], new byte[256]))),
+        [typeof(AtariMachine)] = () => new AtariMachine(new AtariRoms(new byte[AtariRoms.Size])),
+        [typeof(CocoVideo)] = () =>
+            new CocoMachine(new(), CocoRoms.ForCoco12(new byte[CocoRoms.BasicSize], [])).Bus.Video,
+        [typeof(Coco3Video)] = () =>
+            new CocoMachine(new() { Model = CocoModel.Coco3 }, CocoRoms.ForCoco3(new byte[CocoRoms.Coco3Size]))
+                .Bus.Coco3Video,
+        [typeof(VicII)] = () => new VicII(new VicIITestMemory(), VicIIModel.Mos6567R8),
+        [typeof(PetVideo)] = () => new PetVideo(new byte[0x400], new byte[0x800]),
+        [typeof(KayproVideo)] = () => new KayproVideo(new byte[0x1000]),
+        [typeof(Trs80Model2Video)] = () => new Trs80Model2Video(new byte[0x1000]),
+        [typeof(Trs80Model3Video)] = () => new Trs80Model3Video(new byte[0x1000], model4: false),
+        [typeof(Trs80Video)] = () => new Trs80Video(new byte[0x1000], lowercase: false),
+        [typeof(Trs80Model100Lcd)] = () => new Trs80Model100Lcd(),
+    };
+
+    /// <summary>
+    ///  Gets each video source's type name, for the data-driven test.
+    /// </summary>
+    public static IEnumerable<object[]> Sources => s_sources.Keys.Select(type => new object[] { type.Name });
+
+    /// <summary>
+    ///  A frame renders; a byte short, a byte over, a pixel over and an empty span each throw an
+    ///  <see cref="ArgumentException"/> naming <c>pixels</c> and the frame's size.
+    /// </summary>
+    /// <param name="name">The video source's type name.</param>
+    [TestMethod]
+    [DynamicData(nameof(Sources))]
+    public void RenderTakesExactlyOneFrame(string name)
+    {
+        IVideoSource source = s_sources.Single(pair => pair.Key.Name == name).Value();
+        int frame = source.Width * source.Height * 4;
+        frame.Should().BePositive();
+
+        source.Render(new byte[frame], scanned: false);
+        source.Render(new byte[frame], scanned: true);
+
+        foreach (int length in (int[])[frame - 1, frame + 1, frame + 4, 0])
+        {
+            foreach (bool scanned in (bool[])[false, true])
+            {
+                Action render = () => source.Render(new byte[length], scanned);
+                render.Should().Throw<ArgumentException>()
+                    .Which.Should().Match<ArgumentException>(exception =>
+                        exception.GetType() == typeof(ArgumentException)
+                            && exception.ParamName == "pixels"
+                            && exception.Message.StartsWith(
+                                $"The frame is {source.Width}x{source.Height} RGBA, {frame} bytes, not {length}.",
+                                StringComparison.Ordinal),
+                        $"{name} given {length} bytes");
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Every video source in the Retrocore assemblies the test run loads from is in the test above, so a new one
+    ///  cannot skip the contract.
+    /// </summary>
+    [TestMethod]
+    public void EveryVideoSourceIsCovered()
+    {
+        // The runtime's own list, not the output folder, which can hold a removed project's stale dll.
+        string trusted = AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string ?? "";
+        Type[] implementations = trusted.Split(Path.PathSeparator)
+            .Where(path => Path.GetFileName(path).StartsWith("Retrocore.", StringComparison.Ordinal)
+                && path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+            .Select(path => System.Reflection.AssemblyName.GetAssemblyName(path))
+            .Select(System.Reflection.Assembly.Load)
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type => !type.IsInterface && !type.IsAbstract && typeof(IVideoSource).IsAssignableFrom(type))
+            .ToArray();
+
+        implementations.Should().BeEquivalentTo(s_sources.Keys);
+    }
+}

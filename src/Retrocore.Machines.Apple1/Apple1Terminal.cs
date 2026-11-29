@@ -248,10 +248,7 @@ public sealed class Apple1Terminal : IVideoSource, ICharacterSet
     public void Render(Span<byte> pixels, bool scanned)
     {
         int width = Width;
-        if (pixels.Length < width * Height * 4)
-        {
-            throw new ArgumentException("The pixel buffer is too small.", nameof(pixels));
-        }
+        IVideoSource.ThrowIfNotFrame(pixels, width, Height);
 
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
         int cursor = CursorShown ? (CursorRow * Columns) + CursorColumn : -1;

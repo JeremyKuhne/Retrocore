@@ -160,10 +160,7 @@ public sealed class BbcVideo : IVideoSource
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
     {
-        if (pixels.Length != _scanned.Length)
-        {
-            throw new ArgumentException("Pixels must be 704×576 RGBA.", nameof(pixels));
-        }
+        IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
         if (scanned)
         {

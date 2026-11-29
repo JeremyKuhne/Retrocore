@@ -184,10 +184,7 @@ public sealed class Trs80Video : IVideoSource, ICharacterSet
     public void Render(Span<byte> pixels, bool scanned)
     {
         int width = Width;
-        if (pixels.Length < width * Height * 4)
-        {
-            throw new ArgumentException("The pixel buffer is too small.", nameof(pixels));
-        }
+        IVideoSource.ThrowIfNotFrame(pixels, width, Height);
 
         Span<uint> output = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(pixels);
         byte[] source = scanned ? _scanned : _ram;

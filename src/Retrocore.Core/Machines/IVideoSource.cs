@@ -31,5 +31,32 @@ public interface IVideoSource
     /// <param name="scanned">
     ///  Whether to render what the beam captured during the frame, rather than current video memory.
     /// </param>
+    /// <exception cref="ArgumentException">
+    ///  <paramref name="pixels"/> is not exactly <see cref="Width"/> * <see cref="Height"/> * 4 bytes.
+    /// </exception>
     void Render(Span<byte> pixels, bool scanned);
+
+    /// <summary>
+    ///  Throws the exception <see cref="Render"/> throws unless <paramref name="pixels"/> is exactly one frame.
+    /// </summary>
+    /// <param name="pixels">The destination <see cref="Render"/> was given.</param>
+    /// <param name="width">The frame width in pixels.</param>
+    /// <param name="height">The frame height in pixels.</param>
+    /// <param name="parameterName">The destination's parameter name, which the compiler fills in.</param>
+    /// <exception cref="ArgumentException">
+    ///  <paramref name="pixels"/> is not exactly <paramref name="width"/> * <paramref name="height"/> * 4 bytes.
+    /// </exception>
+    public static void ThrowIfNotFrame(
+        Span<byte> pixels,
+        int width,
+        int height,
+        [CallerArgumentExpression(nameof(pixels))] string? parameterName = null)
+    {
+        if (pixels.Length != width * height * 4)
+        {
+            throw new ArgumentException(
+                $"The frame is {width}x{height} RGBA, {width * height * 4} bytes, not {pixels.Length}.",
+                parameterName);
+        }
+    }
 }

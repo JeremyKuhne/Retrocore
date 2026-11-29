@@ -261,10 +261,7 @@ public sealed class AtariMachine : IMachine, IVideoSource
     /// </remarks>
     public void Render(Span<byte> pixels, bool scanned)
     {
-        if (pixels.Length != Gtia.Frame.Length)
-        {
-            throw new ArgumentException("Pixels must be 376×240 RGBA.", nameof(pixels));
-        }
+        IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
         Gtia.Frame.CopyTo(pixels);
     }

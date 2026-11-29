@@ -273,10 +273,7 @@ public sealed class Apple2Video : IVideoSource, ICharacterSet
 
     private void Render(Span<byte> pixels, bool scanned)
     {
-        if (pixels.Length != Width * Height * 4)
-        {
-            throw new ArgumentException("A 560x192 RGBA destination is required.", nameof(pixels));
-        }
+        IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
         Span<byte> main = stackalloc byte[40];
         Span<byte> auxiliary = stackalloc byte[40];

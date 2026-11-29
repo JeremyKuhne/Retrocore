@@ -25,7 +25,7 @@ INLIN:
 ;;
 ;; In:    DE = the next place in BUF, B = the count of characters in it, plus one
 INLINC:
-    CALL CHGET                          ; A = the key; carry: a special key, skipped
+    CALL CHGET                          ; A = the key; carry: Control-C ended a paste
     LXI H,INLINC                        ; each key returns here
     PUSH H
     RC
@@ -139,7 +139,7 @@ GOODCH_1:
     JMP ST_BEEP                         ; sound the beeper
 
 ;; Works out the cursor's column after the line's first B-1 characters, where the next one starts, counting a Tab to
-;; the column after the next multiple of 8 (9, 17, ...) and a wrap past LINLEN.
+;; the column after the next multiple of 8 (columns 9, 17, ..., counting from 1) and a wrap past LINLEN.
 ;;
 ;; In:    B = the count, plus one
 ;; Out:   A = the column
@@ -245,7 +245,7 @@ INLFIL_5:
     ANA A
     JNZ INLFIL_4                        ; a last line without its carriage return
     LDA D_FCA7
-    ANI $80                             ; clear bit 0, for the close that follows
+    ANI $80                             ; keep only bit 7: bit 0 clear for the close
     STA D_FCA7
     CALL L_4F45                         ; close the file
     MVI A,$0D

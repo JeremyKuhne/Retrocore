@@ -453,7 +453,7 @@ ZERITA:
 ;; pass leaves the pointer to the next dimension's size on the stack (XTHL), so the last leaves the first element's
 ;; address, which DONMUL pops.
 ;;
-;; In:    HL = the array's dimension count's address, A = 0; on the stack, the subscripts, then PTRGET's return
+;; In:    HL = the address of the array's dimension count, A = 0; on the stack, the subscripts, then PTRGET's return
 ;; Out:   DE = the element's address, HL = the text after the subscripts, from TEMP2
 ;; Errors: Subscript out of range for a subscript too large
 GETDEF:
@@ -874,7 +874,7 @@ UPRTSP:
 
 ;; Prints a plus sign when D is nonzero, for PRINT USING's + flag.
 ;;
-;; In:    D = the field's flags, nonzero when a + is pending
+;; In:    D = nonzero when the + flag is pending
 ;; Keeps: A
 PLSPRT:
     PUSH PSW

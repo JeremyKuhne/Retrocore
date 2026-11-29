@@ -1,8 +1,8 @@
 ;; MODEL 100 ROM: LIST AND LLIST, PEEK AND POKE
 ;;
-;; Microsoft's LIST, in MBASIC's form (Mbasic/List.asm), and BUFLIN, in Level II's (Level2.asm): the Model III's,
-;; which watches for quotes, DATA and remarks. Then DEL, which deletes lines, PEEK and POKE, and FRMQNT and FRQINT,
-;; which read an address from -32768 to 65535, as MBASIC's do.
+;; Microsoft's LIST, in MBASIC's form (Mbasic/List.asm), and BUFLIN, in Level II's form (Level2.asm), which is the
+;; Model III's and watches for quotes, DATA and remarks. Then DEL, which deletes lines, PEEK and POKE, and FRMQNT
+;; and FRQINT, which read an address from -32768 to 65535, as MBASIC's do.
 ;;
 ;; Runs at $113B-$12CA. Model100.asm describes the ROM as a whole and how it is named.
 

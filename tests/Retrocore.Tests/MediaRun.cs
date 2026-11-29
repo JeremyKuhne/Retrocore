@@ -53,8 +53,8 @@ internal static class MediaRun
                 Assert.Fail($"{description} was not reached within {budget:N0} guest cycles of machine time.");
             }
 
-            // CPU cycles take at least a tick each, so a batch of the ticks left can only end the budget.
-            int work = (int)Math.Min((ulong)checkInterval, ticks - elapsed);
+            // The batch is in CPU cycles, as many as fit in the machine ticks left.
+            int work = target.CyclesWithin(ticks - elapsed, checkInterval);
             int batch = speed.MaySkip ? 256 : work;
             ulong before = target.CycleCount;
             while (work > 0)

@@ -236,8 +236,12 @@ public class AtariDiskTests
         RunUntil(machine, lines => lines.Any(line => line.Trim() == "READY"), seconds: 30);
         AtariMachineTests.Type(machine, "10 REM\r");
         TypeCommand(machine, "SAVE \"D:TEST.BAS\"\r", disk: MediaSpeed.Normal);
-        string[] screen = RunUntil(machine, lines => lines.Any(line => line.Contains("ERROR", StringComparison.Ordinal)), seconds: 20,
+        RunUntil(machine, lines => lines.Any(line => line.Contains("ERROR", StringComparison.Ordinal)), seconds: 20,
             disk: MediaSpeed.Normal);
+
+        // The wait can see the line while BASIC is still printing its number, so the screen is read once it is done.
+        machine.Run(TimeSpan.FromSeconds(0.5));
+        string[] screen = machine.ReadTextScreen();
 
         screen.Should().Contain(line => line.Trim() == "ERROR-   144", Text(screen));
         machine.Drives[0].Disk?.IsDirty.Should().BeFalse();

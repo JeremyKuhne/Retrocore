@@ -139,7 +139,7 @@ public class Trs80RomTests
         Screen(machine).Should().Contain("NEWDOS/80 READY");
 
         Type(machine, "DIR 0\r");
-        RunUntilDisk(machine, () => Screen(machine).Contains("SUPERZAP/CMD", StringComparison.Ordinal), seconds: 5);
+        RunUntilListed(machine, "SUPERZAP/CMD", seconds: 5);
         Screen(machine).Should().Contain("80 TRKS").And.Contain("SUPERZAP/CMD");
     }
 
@@ -161,7 +161,7 @@ public class Trs80RomTests
         machine.Bus.Disks.Insert(0, Media.Trs80.Jv3Format.Read(jv3));
         RunUntilPrompt(machine, "NEWDOS/80 READY", seconds: 8);
         Type(machine, "DIR 0\r");
-        RunUntilDisk(machine, () => Screen(machine).Contains("SUPERZAP/CMD", StringComparison.Ordinal), seconds: 5);
+        RunUntilListed(machine, "SUPERZAP/CMD", seconds: 5);
         Screen(machine).Should().Contain("NEWDOS/80 READY").And.Contain("SUPERZAP/CMD");
     }
 
@@ -190,6 +190,12 @@ public class Trs80RomTests
     private static void RunUntilDisk(Trs80Machine machine, Func<bool> condition, double seconds) =>
         MediaRun.Until(new Trs80DebugTarget(machine, revision: null), condition, (ulong)(seconds * Trs80Timing.ClockHertz),
             "Model I disk command", checkInterval: Trs80Timing.ClockHertz / 100);
+
+    // Runs until the listing shows the file and the DOS has printed its prompt again after it.
+    private static void RunUntilListed(Trs80Machine machine, string file, double seconds) =>
+        RunUntilDisk(machine, () => Screen(machine) is string screen
+            && screen.LastIndexOf("NEWDOS/80 READY", StringComparison.Ordinal) > screen.IndexOf(file, StringComparison.Ordinal)
+            && screen.Contains(file, StringComparison.Ordinal), seconds);
 
     // Runs until the screen shows the prompt, then half a second more, as a person reads a prompt before typing. A DOS
     // can draw its prompt before it reads the keyboard, as the Model 4's TRSDOS 6 and LS-DOS do.

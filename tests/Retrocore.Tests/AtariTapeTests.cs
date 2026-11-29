@@ -84,7 +84,8 @@ public class AtariTapeTests
         {
             if (machine.Cassette.Motor) { started = true; }
             string[] screen = machine.ReadTextScreen();
-            bool ready = screen[^2].Trim() == "READY" || screen[^1].Trim() == "READY";
+            // The screen scrolls only once it is full, so the prompt is the last line with text, not the last row.
+            bool ready = screen.LastOrDefault(line => line.Trim().Length != 0)?.Trim() == "READY";
             return started && ready && !machine.Cassette.Motor && !machine.Keyboard.IsTyping;
         }, (ulong)target.ClockHertz * (ulong)seconds, "Atari tape command", tape: MediaSpeed.Normal,
             checkInterval: target.ClockHertz / 4);

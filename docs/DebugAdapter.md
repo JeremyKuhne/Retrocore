@@ -142,7 +142,8 @@ and reports fallback when a device is seen active in status sampling, except a P
 reads its header. Fallback is live telemetry, not a transfer
 log: short or adjacent operations may not produce separate events. Breakpoints at the transfer boundary stop before
 Skip, and the destination boundary is checked afterward; breakpoints inside the omitted interval do not fire.
-Instruction stepping, frozen-memory debugging and `retro/runUntil` automation run the real firmware.
+Instruction stepping, data watchpoints, frozen-memory debugging and `retro/runUntil` automation run the real
+firmware.
 The requested setting does not change. A DAP `cancel` request naming a pending launch's `requestId`
 can interrupt its project-image boot. Avoid filling the request queue during a paced launch: a full queue pauses
 reading, so cancellation sent behind that backlog waits until the queue can drain.

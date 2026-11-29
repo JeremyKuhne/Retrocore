@@ -77,13 +77,15 @@ with the program starting at `$0401`; a synthesized
 `.prg`, a single-program `.t64` and an unmodified canonical `.tap` are examples. The ROM reads the header and selects
 the file first; Skip verifies both copies and takes the program from the mounted tape, then lets the ROM finish
 `LOAD`. Named and unnamed direct-mode loads qualify; a `LOAD` run from a program uses the ROM. While the ROM reads
-the header of a tape that qualifies, the tape is not reported as falling back. Other tapes and
+the header of a tape that qualifies, and nothing above keeps the load on the ROM, the tape is not reported as falling
+back. Other tapes and
 ROMs, VERIFY, saves and all disk operations fall back to Fast. Writes and saves still run all guest cycles.
 
 Skip preserves the program, load status, tape head and continuation, but not the skipped guest time, timer or tape
 phase, intermediate interrupts, writes or debugger stops. A debugger breakpoint at the transfer boundary stops
 before Skip, and one at its destination stops afterward; breakpoints inside the skipped interval do not fire.
-Instruction stepping, frozen-memory debugging and `retro/runUntil` automation execute the ROM instead.
+Instruction stepping, data watchpoints, frozen-memory debugging and `retro/runUntil` automation execute the ROM
+instead.
 Pending keyboard input, including a queued Desktop paste, or any held key at the transfer boundary also leaves the
 load to the ROM.
 Fast PET project tape boots still run the firmware through the full tape load and keep its guest-cycle timing.

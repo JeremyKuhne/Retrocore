@@ -649,6 +649,22 @@ public class PetSysProgramTests
             speed.TapeSkipPending.Should().BeTrue();
         }
 
+        if (!damaged)
+        {
+            // A blocker present at the first look, then gone, must not stay cached as ineligible.
+            MediaSpeedPolicy fresh = new(target);
+            fresh.Apply((MediaSpeed.Skip, MediaSpeed.Skip));
+            machine.Bus.Cassette2.Insert(KnownTape(prg), "other.tap", "TAP");
+            fresh.TapeSkipPending.Should().BeFalse();
+            machine.Bus.Cassette2.Eject();
+            fresh.TapeSkipPending.Should().BeTrue("the other tape is gone");
+
+            fresh.FallBack(tape: true, hostAllowsSkip: false).Should().BeSameAs(deck, "the host will not skip it");
+            machine.Bus.Ram[0x9D] = 1;
+            fresh.TapeSkipPending.Should().BeFalse("VERIFY is not skipped");
+            machine.Bus.Ram[0x9D] = 0;
+        }
+
         speed.Set(tape: true, MediaSpeed.Fast);
         speed.TapeSkipPending.Should().BeFalse();
         speed.FallBack(tape: true).Should().BeNull("Fast was requested");

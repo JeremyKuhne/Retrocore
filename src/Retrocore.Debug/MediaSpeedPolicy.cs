@@ -224,6 +224,8 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     internal bool TapeSkipPending =>
         _tape == MediaSpeed.Skip
             && target is PetDebugTarget pet
+            && pet.Machine.Bus.Ram[0x9D] == 0 // VERCK: a LOAD, not a VERIFY
+            && pet.Machine.Bus.Ram[0x78] == 2 // TXTPTR+1: in direct mode, from the input buffer
             && ((DeckMaySkip(pet.Machine.Bus.Cassette1) && Prepared(pet.Machine, 1) is not null)
                 || (DeckMaySkip(pet.Machine.Bus.Cassette2) && Prepared(pet.Machine, 2) is not null));
 
@@ -231,11 +233,16 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     ///  Gets the device running a requested Skip at Fast speed because its operation is not supported.
     /// </summary>
     /// <param name="tape">Whether to look for tape rather than disk.</param>
+    /// <param name="hostAllowsSkip">
+    ///  Whether the host would let a transfer skip now: no queued input, frozen memory, automation or watchpoint.
+    /// </param>
     /// <returns>The device, or null when there is no fallback.</returns>
-    internal IDevice? FallBack(bool tape) =>
-        (tape ? _tape : _disk) == MediaSpeed.Skip && Active(tape) is { } device && !(tape && TapeSkipPending)
-            ? device
-            : null;
+    internal IDevice? FallBack(bool tape, bool hostAllowsSkip = true) =>
+        (tape ? _tape : _disk) == MediaSpeed.Skip
+            && Active(tape) is { } device
+            && !(tape && hostAllowsSkip && TapeSkipPending)
+                ? device
+                : null;
 
     private PetTapeSkip? Prepared(PetMachine machine, byte port)
     {
@@ -252,11 +259,12 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
             || entry.Version != tape.Version
             || entry.Dirty != tape.IsDirty)
         {
-            cached = (deck, deck.MountGeneration, tape.Version, tape.IsDirty, PetTapeSkip.Prepare(machine, deck));
+            cached = (deck, deck.MountGeneration, tape.Version, tape.IsDirty, PetTapeSkip.Prepare(machine, deck, otherDevices: false));
             entry = cached.Value;
         }
 
-        // A disk unit or a tape in the other Datasette, which can arrive after the tape was verified, refuses it too.
+        // The cache holds only the tape and ROM verification. A disk unit or a tape in the other Datasette, which can
+        // come and go after it, refuses the transfer too.
         CommodoreDatasette other = port == 1 ? machine.Bus.Cassette2 : machine.Bus.Cassette1;
         return entry.Transfer is { } transfer
             && transfer.Describes(deck)
@@ -283,14 +291,39 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
         return null;
     }
 
-    private static bool NeedsPetCheck(PetDebugTarget pet, int cycles)
+    /// <summary>
+    ///  Runs untracked towards a machine-tick budget, as <see cref="IDebugTarget.RunWithinMachineTicks"/> does,
+    ///  checking supported Skip boundaries when the batch might reach one.
+    /// </summary>
+    /// <param name="ticks">The machine ticks available; at least one cycle runs.</param>
+    /// <param name="maximum">The maximum cycles to run, at least one.</param>
+    /// <param name="allowSkip">Whether the host has no pending input that needs real guest time.</param>
+    /// <returns>The device whose transfer was skipped, or null.</returns>
+    internal IDevice? RunWithinMachineTicks(ulong ticks, int maximum, bool allowSkip = true)
     {
-        return NeedsPetCheck(pet.Machine.Bus.Cassette1, cycles) || NeedsPetCheck(pet.Machine.Bus.Cassette2, cycles);
+        if (allowSkip && _tape == MediaSpeed.Skip && target is PetDebugTarget pet)
+        {
+            int cycles = target.CyclesWithin(ticks, maximum);
+            if (NeedsPetCheck(pet, cycles)) { return pet.RunMediaCycles(cycles, this); }
+        }
+
+        target.RunWithinMachineTicks(ticks, maximum);
+        return null;
     }
 
-    private static bool NeedsPetCheck(CommodoreDatasette deck, int cycles)
+    private bool NeedsPetCheck(PetDebugTarget pet, int cycles)
     {
-        if (deck.Mode != TapeMode.Playing || deck.Tape is not { } tape || deck.Position > PetTapeSkip.HeaderEnd)
+        return NeedsPetCheck(pet.Machine, 1, cycles) || NeedsPetCheck(pet.Machine, 2, cycles);
+    }
+
+    // Pulses are microseconds and the PET's cycles are too, at 1 MHz.
+    private bool NeedsPetCheck(PetMachine machine, byte port, int cycles)
+    {
+        CommodoreDatasette deck = port == 1 ? machine.Bus.Cassette1 : machine.Bus.Cassette2;
+        if (deck.Mode != TapeMode.Playing
+            || deck.Tape is not { } tape
+            || deck.Position > PetTapeSkip.HeaderEnd
+            || Prepared(machine, port) is null)
         {
             return false;
         }

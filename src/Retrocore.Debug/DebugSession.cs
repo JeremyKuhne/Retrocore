@@ -2252,8 +2252,7 @@ internal sealed partial class DebugSession
                         if (_frozen.Count != 0) { ApplyFreezes(); }
                         ulong due = _interaction?.Policy == "scripted" ? ulong.MaxValue : Due(ref paceTime, ref paceCycles);
 
-                        // Frozen bytes and queued input can affect the loader; automation observes every instruction.
-                        bool allowMediaSkip = _frozen.Count == 0 && _interaction is null && _typing.Count == 0 && MediaSpeedSettings.MaySkip;
+                        bool allowMediaSkip = HostAllowsMediaSkip && MediaSpeedSettings.MaySkip;
                         for (int count = 0; !token.IsCancellationRequested; count++)
                         {
                             bool canAdvance = Target.MachineTicks < due;

@@ -152,15 +152,27 @@ internal sealed class PetTapeSkip : ITapeSkip
     /// <param name="deck">The Datasette holding the tape.</param>
     /// <returns>A prepared transfer if supported, otherwise null.</returns>
     internal static PetTapeSkip? Prepare(PetMachine machine, CommodoreDatasette deck) =>
+        Prepare(machine, deck, otherDevices: true);
+
+    /// <summary>
+    ///  Verifies the ROMs and the canonical tape in one Datasette.
+    /// </summary>
+    /// <param name="machine">The machine with the tape.</param>
+    /// <param name="deck">The Datasette holding the tape.</param>
+    /// <param name="otherDevices">
+    ///  Whether a disk unit or a tape in the other Datasette also refuses it now, rather than at its boundary.
+    /// </param>
+    /// <returns>A prepared transfer if supported, otherwise null.</returns>
+    internal static PetTapeSkip? Prepare(PetMachine machine, CommodoreDatasette deck, bool otherDevices) =>
         BoundaryFor(machine.Model) != 0 && deck.Tape is { } tape && CanonicalProgram(tape, out string name, out byte[] prg)
-            ? Prepare(machine, deck, name, prg)
+            ? Prepare(machine, deck, name, prg, otherDevices)
             : null;
 
-    private static PetTapeSkip? Prepare(PetMachine machine, CommodoreDatasette deck, string name, byte[] prg)
+    private static PetTapeSkip? Prepare(
+        PetMachine machine, CommodoreDatasette deck, string name, byte[] prg, bool otherDevices = true)
     {
         CommodoreDatasette other = ReferenceEquals(deck, machine.Bus.Cassette1) ? machine.Bus.Cassette2 : machine.Bus.Cassette1;
-        if (machine.Disks.Count != 0
-            || other.Tape is not null
+        if ((otherDevices && (machine.Disks.Count != 0 || other.Tape is not null))
             || deck.Tape is not { IsDirty: false } tape
             || prg.Length < 3
             || Word(prg, 0) != ProgramStart

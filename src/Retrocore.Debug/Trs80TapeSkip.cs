@@ -22,7 +22,8 @@ internal static class Trs80TapeSkip
     private const string Model3RomB = "D025C7BEE1C3422B8294D7F4764E88B98EA8A6AC6BBA3C5FC96D98D47046EB56";
     private const int Model3Printer = 0x37E8;
 
-    // Below here is the ROM's own RAM: its vectors, buffers and the loader's stack, which a real load would overwrite.
+    // Below here is the ROM's own RAM: the loader's stack, which a load here would overwrite as it ran, and the vectors
+    // and work bytes it reads, such as the Model III's tape reader, which would change how it loads.
     private const int FirstProgramAddress = 0x4300;
 
     /// <summary>
@@ -40,7 +41,7 @@ internal static class Trs80TapeSkip
         Trs80Bus bus = machine.Bus;
         return Prepare(
             machine.Processor, bus, machine.Cassette, model3: false, address => bus.Area(address) == Trs80MemoryArea.Ram,
-            RomHash(bus.Peek, Trs80SdkModules.Level2Size, hole: Trs80SdkModules.Level2Size), [Level2Revision12, Level2Revision13], name, start, program, entry);
+            RomHash(bus.Peek, Trs80SdkModules.Level2Size, hole: null), [Level2Revision12, Level2Revision13], name, start, program, entry);
     }
 
     /// <summary>
@@ -83,8 +84,8 @@ internal static class Trs80TapeSkip
         return new(cpu, bus, deck, tape, model3, blocks, nameStart + name.Length);
     }
 
-    // The SHA-256 of the ROM from $0000, leaving out the two bytes at the hole.
-    private static string RomHash(Func<ushort, byte> peek, int size, int hole)
+    // The SHA-256 of the ROM from $0000, leaving out the two bytes at the hole, if it has one.
+    private static string RomHash(Func<ushort, byte> peek, int size, int? hole)
     {
         List<byte> bytes = [];
         for (int address = 0; address < size; address++)

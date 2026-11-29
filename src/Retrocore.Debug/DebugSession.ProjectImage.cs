@@ -376,8 +376,9 @@ internal sealed partial class DebugSession
     // Cass? answered L, for the tape's 500 baud, MEMORY SIZE? (or MEM SIZE?) with Return, SYSTEM at BASIC's READY, the
     // tape's name at the *? prompt, and once the program is in memory and the prompt is back, a bare /, which jumps to
     // the tape's entry. A fast load runs the tape in the target's slices (fastTape), as the load is most of a minute of
-    // the machine's time for each 3K the program has. A skipped one runs the same way to the name, and once the ROM has
-    // matched it, Trs80TapeSkip completes the transfer if it verified the ROM and the tape; otherwise it loads as fast.
+    // the machine's time for each 3K the program has. A skipped one runs the same way until the tape could have played
+    // the name, then a cycle at a time, and once the ROM has matched the name, Trs80TapeSkip completes the transfer if
+    // it verified the ROM and the tape; otherwise it loads as fast.
     private void BootLevel2(
         TargetBuild build, Machines.Trs80.Trs80CassetteDrive deck, bool model3, byte[] bytes, string label, Action<int> fastTape)
     {
@@ -462,7 +463,8 @@ internal sealed partial class DebugSession
     // takes against the boot's limit. The condition, which may read the screen or the program's bytes, is tested every
     // 4,096 ticks, about 4 ms of a 1 MHz machine's time, not at every instruction. A fast tape's load runs in the
     // target's slices between the tests (fastTape), which keep its call stack with less work than a cycle at a time. A
-    // skip (skip) runs to its earliest cycle in those slices, or the target's, then a cycle at a time to its boundary.
+    // skip (skip) runs to its earliest cycle in those slices, or without them in RunCycles, then a cycle at a time to
+    // its boundary.
     private bool RunUntil(
         TargetBuild build, Func<bool> done, string what, long limit, ref long used,
         ITapeSkip? skip = null, ImageBootPace pace = default, Action<int>? fastTape = null)

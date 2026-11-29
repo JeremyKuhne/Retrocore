@@ -12,73 +12,92 @@ using Machine = (
     Retrocore.Machines.Trs80.Trs80CassetteDrive Deck,
     System.Func<Retrocore.Cpu.Z80.Z80Registers> Registers,
     System.Action Step,
-    System.Func<int, byte[], Retrocore.Debug.ITapeSkip?> Prepare);
+    System.Func<string, int, byte[], Retrocore.Debug.ITapeSkip?> Prepare);
+using Loaded = (
+    ulong Cycles,
+    long Position,
+    Retrocore.Cpu.Z80.Z80Registers AtBlocks,
+    byte[] MemoryAtBlocks,
+    Retrocore.Cpu.Z80.Z80Registers AtPrompt,
+    byte[] Memory);
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  A <c>level2</c> project's SYSTEM tape skip leaves the machine as a real load does when SYSTEM's loader is back at
-///  its prompt: memory, the screen's blinking asterisk, the registers but R, and the deck.
+///  A <c>level2</c> project's SYSTEM tape skip leaves the machine as a real load does, at the loader's <c>GETDT</c>
+///  after the last block and back at SYSTEM's prompt: memory, the screen's blinking asterisk, the registers but R, and
+///  the deck.
 /// </summary>
 [TestClass]
 public sealed class Trs80TapeSkipTests
 {
-    private const string Name = "HELLO";
-    private const int Start = 0x4400;
+    private const ushort Blocks = 0x02E7;           // GETDT
     private const ushort Prompt = 0x02B2;           // ST_SYSTEM
 
     /// <summary>
-    ///  The skip and a real load of the same tape reach SYSTEM's prompt again in the same state, for one block and
-    ///  several, which blink Level II's asterisk an odd and an even number of times and the Model III's every 32 bytes.
+    ///  The skip and a real load of the same tape reach the loader's <c>GETDT</c> after the last block, and then
+    ///  SYSTEM's prompt, in the same state: for one block and several, which blink Level II's asterisk an odd and an
+    ///  even number of times and the Model III's every 32 bytes; a short last block and a full one; a name shorter
+    ///  than six, which the loader stops matching where it was typed, and one of six; and a program that ends at
+    ///  <c>$FFFF</c>, past which HL wraps.
     /// </summary>
     /// <param name="model3">Whether the machine is a Model III rather than a Model I.</param>
     /// <param name="revision">The Model I's Level II revision.</param>
     /// <param name="size">The program's bytes.</param>
+    /// <param name="name">The tape's name, typed at the prompt.</param>
+    /// <param name="start">Where the program loads, and its entry.</param>
     [TestMethod]
-    [DataRow(false, "1.3", 100)]
-    [DataRow(false, "1.3", 600)]
-    [DataRow(false, "1.2", 300)]
-    [DataRow(true, null, 100)]
-    [DataRow(true, null, 600)]
-    public void SkipMatchesTheRomsLoad(bool model3, string? revision, int size)
+    [DataRow(false, "1.3", 100, "HELLO", 0x4400)]
+    [DataRow(false, "1.3", 600, "HELLO", 0x4400)]
+    [DataRow(false, "1.2", 300, "SIXLET", 0x4400)]
+    [DataRow(false, "1.3", 512, "SIXLET", 0xFE00)]
+    [DataRow(true, null, 100, "HELLO", 0x4400)]
+    [DataRow(true, null, 600, "HELLO", 0x4400)]
+    [DataRow(true, null, 512, "SIXLET", 0xFE00)]
+    public void SkipMatchesTheRomsLoad(bool model3, string? revision, int size, string name, int start)
     {
         byte[] program = new byte[size];
         for (int index = 0; index < size; index++) { program[index] = (byte)((index * 7) + 3); }
         program[0] = 0x18;                          // JR $, the entry
         program[1] = 0xFE;
 
-        (ulong Cycles, long Position, byte[] Memory, Z80Registers Registers) normal = Load(skip: false);
-        (ulong Cycles, long Position, byte[] Memory, Z80Registers Registers) skipped = Load(skip: true);
+        Loaded normal = Load(skip: false);
+        Loaded skipped = Load(skip: true);
         skipped.Cycles.Should().BeLessThan(normal.Cycles);
         skipped.Position.Should().Be(normal.Position);
+        skipped.AtBlocks.Should().Be(normal.AtBlocks, "GETDT after the last block has the same registers");
+        skipped.MemoryAtBlocks.Should().Equal(normal.MemoryAtBlocks, "memory is the same at GETDT but below SP");
+        skipped.AtPrompt.Should().Be(normal.AtPrompt, "SYSTEM's prompt has the same registers");
         skipped.Memory.Should().Equal(normal.Memory);
-        skipped.Registers.Should().Be(normal.Registers);
 
-        (ulong, long, byte[], Z80Registers) Load(bool skip)
+        Loaded Load(bool skip)
         {
             Machine machine = Create(model3, revision);
-            machine.Deck.Play(new CassetteImage(SystemTape.Write(Name, Start, program, Start)), "test");
-            if (model3)
-            {
-                RunUntil(machine, () => Count(machine, "Cass?") != 0);
-                Type(machine, "L");
-            }
-
-            RunUntil(machine, () => Count(machine, model3 ? "Size?" : "SIZE?") != 0);
-            Type(machine, "\r");
-            RunUntil(machine, () => Count(machine, "READY") != 0);
-            Type(machine, "SYSTEM\r");
-            RunUntil(machine, () => Count(machine, "*?") != 0);
-            ITapeSkip? transfer = skip ? machine.Prepare(Start, program) : null;
+            machine.Deck.Play(new CassetteImage(SystemTape.Write(name, start, program, start)), "test");
+            Boot(machine, model3);
+            ITapeSkip? transfer = skip ? machine.Prepare(name, start, program) : null;
             if (skip) { transfer.Should().NotBeNull(); }
             ulong began = machine.Target.CycleCount;
-            Type(machine, $"{Name}\r");
+            Type(machine, $"{name}\r");
             bool completed = false;
+            Z80Registers atBlocks = default;
+            byte[] memoryAtBlocks = [];
+
+            // Each arrival at GETDT, the last after the last block; the skip's is the one it completes at.
             RunUntil(machine, () =>
             {
-                if (transfer is not null && machine.Target.ProgramCounter == transfer.Boundary && machine.Target.CycleCount >= transfer.EarliestCycle)
+                if (machine.Target.ProgramCounter == Blocks)
                 {
-                    completed |= transfer.TryComplete();
+                    if (transfer is not null && machine.Target.CycleCount >= transfer.EarliestCycle)
+                    {
+                        completed |= transfer.TryComplete();
+                    }
+
+                    // Below SP is what the last tape read pushed, the name's for the skip, which the reads after
+                    // overwrite before the prompt.
+                    atBlocks = WithoutRefresh(machine.Registers());
+                    memoryAtBlocks = Memory(machine);
+                    Array.Clear(memoryAtBlocks, atBlocks.SP - 0x40 - 0x3C00, 0x40);
                 }
 
                 return machine.Target.ProgramCounter == Prompt && machine.Target.CycleCount - began > 1000;
@@ -86,43 +105,95 @@ public sealed class Trs80TapeSkipTests
 
             completed.Should().Be(skip, "a fallback is not a skip");
             machine.Deck.Activity.Should().Be(Machines.Devices.DeviceActivity.Idle, "the ROM stops the motor");
-            Z80Registers registers = machine.Registers();
-            registers.R = 0;
-            byte[] memory = new byte[0x10000 - 0x3C00];
-            for (int index = 0; index < memory.Length; index++)
-            {
-                memory[index] = machine.Target.Peek((ushort)(0x3C00 + index));
-            }
-
-            (ulong, long, byte[], Z80Registers) loaded = (machine.Target.CycleCount - began, machine.Deck.Transport.Position, memory, registers);
+            Loaded loaded = (
+                machine.Target.CycleCount - began, machine.Deck.Transport.Position, atBlocks, memoryAtBlocks,
+                WithoutRefresh(machine.Registers()), Memory(machine));
 
             // The prompt takes / and runs the program from its entry.
             RunUntil(machine, () => Count(machine, "*?") == 2);
             Type(machine, "/\r");
-            RunUntil(machine, () => machine.Target.ProgramCounter == Start);
+            RunUntil(machine, () => machine.Target.ProgramCounter == start);
             return loaded;
         }
     }
 
     /// <summary>
-    ///  A tape that is not the one the build wrote, or a program in the ROM's own RAM, leaves the load to run in full.
+    ///  A tape that is not the one the build wrote, a program in the ROM's own RAM or past the machine's RAM, and a ROM
+    ///  that is not one the skip knows, the Model 4's, leave the load to run in full.
     /// </summary>
     [TestMethod]
-    public void UnverifiedTapesAreNotSkipped()
+    public void UnverifiedLoadsAreNotSkipped()
     {
         byte[] program = [0x18, 0xFE, 1, 2, 3];
         Machine machine = Create(model3: false, "1.3");
-        byte[] tape = SystemTape.Write(Name, Start, program, Start);
+        byte[] tape = SystemTape.Write("HELLO", 0x4400, program, 0x4400);
         tape[^5]++;
         machine.Deck.Play(new CassetteImage(tape), "test");
-        machine.Prepare(Start, program).Should().BeNull("the tape is not what the build wrote");
+        machine.Prepare("HELLO", 0x4400, program).Should().BeNull("the tape is not what the build wrote");
 
-        machine.Deck.Play(new CassetteImage(SystemTape.Write(Name, 0x4200, program, 0x4200)), "test");
-        machine.Prepare(0x4200, program).Should().BeNull("the program would load over the loader's stack");
+        machine.Deck.Play(new CassetteImage(SystemTape.Write("HELLO", 0x4200, program, 0x4200)), "test");
+        machine.Prepare("HELLO", 0x4200, program).Should().BeNull("the program would load over the loader's stack");
 
-        machine.Deck.Play(new CassetteImage(SystemTape.Write(Name, Start, program, Start)), "test");
-        machine.Prepare(Start, program).Should().NotBeNull();
+        machine.Deck.Play(new CassetteImage(SystemTape.Write("HELLO", 0x4400, program, 0x4400)), "test");
+        machine.Prepare("HELLO", 0x4400, program).Should().NotBeNull();
         machine.Target.CycleCount.Should().Be(0);
+
+        Trs80DebugTarget small = Trs80DebugTarget.Launch(new JsonObject
+        {
+            ["diskController"] = false,
+            ["ramKilobytes"] = 16
+        });
+
+        byte[] large = new byte[512];
+        small.BootDeck.Play(new CassetteImage(SystemTape.Write("HELLO", 0x7F00, large, 0x7F00)), "test");
+        Trs80TapeSkip.Prepare(small, "HELLO", 0x7F00, large, 0x7F00).Should().BeNull("16K of RAM ends at $7FFF");
+
+        Trs80Model3DebugTarget model4 = Trs80Model3DebugTarget.Launch(new JsonObject
+        {
+            ["model"] = "4",
+            ["diskController"] = false
+        });
+
+        Trs80CassetteDrive deck = model4.BootDeck ?? throw new InvalidOperationException("The Model 4 has a cassette.");
+        deck.Play(new CassetteImage(SystemTape.Write("HELLO", 0x4400, program, 0x4400)), "test");
+        Trs80TapeSkip.Prepare(model4, "HELLO", 0x4400, program, 0x4400).Should().BeNull("the Model 4's ROM is not verified");
+    }
+
+    /// <summary>
+    ///  A tape put in again after the skip was prepared, the same bytes in a new mount, is not skipped at the boundary,
+    ///  which changes nothing, and the ROM loads it in full.
+    /// </summary>
+    [TestMethod]
+    public void ARemountedTapeLoadsInFull()
+    {
+        byte[] program = [0x18, 0xFE, 1, 2, 3];
+        byte[] tape = SystemTape.Write("HELLO", 0x4400, program, 0x4400);
+        Machine machine = Create(model3: false, "1.3");
+        machine.Deck.Play(new CassetteImage(tape), "test");
+        Boot(machine, model3: false);
+        ITapeSkip? transfer = machine.Prepare("HELLO", 0x4400, program);
+        transfer.Should().NotBeNull();
+        machine.Deck.Play(new CassetteImage(tape), "again");
+        Type(machine, "HELLO\r");
+        bool tried = false;
+        RunUntil(machine, () =>
+        {
+            if (!tried && transfer is not null && machine.Target.ProgramCounter == transfer.Boundary)
+            {
+                tried = true;
+                Z80Registers before = machine.Registers();
+                transfer.TryComplete().Should().BeFalse("the tape in the deck is another mount");
+                machine.Registers().Should().Be(before);
+            }
+
+            return Count(machine, "*?") == 2;
+        });
+
+        tried.Should().BeTrue();
+        for (int index = 0; index < program.Length; index++)
+        {
+            machine.Target.Peek((ushort)(0x4400 + index)).Should().Be(program[index]);
+        }
     }
 
     // A Model I with Level II and the Expansion Interface or a Model III, as a level2 project boots them.
@@ -138,7 +209,7 @@ public sealed class Trs80TapeSkipTests
             Trs80CassetteDrive deck = modelIII.BootDeck ?? throw new InvalidOperationException("The Model III has a cassette.");
             return new(
                 modelIII, deck, () => modelIII.Machine.Processor.Registers, () => modelIII.Machine.StepInstruction(),
-                (start, program) => Trs80TapeSkip.Prepare(modelIII, Name, start, program, start));
+                (name, start, program) => Trs80TapeSkip.Prepare(modelIII, name, start, program, start));
         }
 
         Trs80DebugTarget modelI = Trs80DebugTarget.Launch(new JsonObject
@@ -149,7 +220,41 @@ public sealed class Trs80TapeSkipTests
 
         return new(
             modelI, modelI.BootDeck, () => modelI.Machine.Processor.Registers, () => modelI.Machine.StepInstruction(),
-            (start, program) => Trs80TapeSkip.Prepare(modelI, Name, start, program, start));
+            (name, start, program) => Trs80TapeSkip.Prepare(modelI, name, start, program, start));
+    }
+
+    // Answers the start-up questions and types SYSTEM, as a level2 launch does, to SYSTEM's prompt.
+    private static void Boot(Machine machine, bool model3)
+    {
+        if (model3)
+        {
+            RunUntil(machine, () => Count(machine, "Cass?") != 0);
+            Type(machine, "L");
+        }
+
+        RunUntil(machine, () => Count(machine, model3 ? "Size?" : "SIZE?") != 0);
+        Type(machine, "\r");
+        RunUntil(machine, () => Count(machine, "READY") != 0);
+        Type(machine, "SYSTEM\r");
+        RunUntil(machine, () => Count(machine, "*?") != 0);
+    }
+
+    private static Z80Registers WithoutRefresh(Z80Registers registers)
+    {
+        registers.R = 0;
+        return registers;
+    }
+
+    // The screen and RAM, from $3C00.
+    private static byte[] Memory(Machine machine)
+    {
+        byte[] memory = new byte[0x10000 - 0x3C00];
+        for (int index = 0; index < memory.Length; index++)
+        {
+            memory[index] = machine.Target.Peek((ushort)(0x3C00 + index));
+        }
+
+        return memory;
     }
 
     private static void Type(Machine machine, string keys)

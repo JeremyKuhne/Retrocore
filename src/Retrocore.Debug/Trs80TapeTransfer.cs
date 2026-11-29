@@ -18,7 +18,8 @@ namespace Retrocore.Debug;
 ///   reaches <c>GETDT</c>, before the first block: the blocks go into memory, the deck's head moves on to the end
 ///   block's <c>$78</c>, at the same place in its bit cell, and the registers and the blinking asterisk are left as
 ///   the last good block leaves them at <c>GETDT</c>. The ROM then reads the entry address and stops the motor
-///   itself, as it does after a real load.
+///   itself, as it does after a real load. Below the stack pointer is still what reading the name pushed, rather
+///   than the last block's checksum, which the ROM's reads after <c>GETDT</c> overwrite as a real load's do.
 ///  </para>
 ///  <para>
 ///   The ROMs, the tape and the program's place in RAM are verified before boot runs, and the ROM's and the deck's

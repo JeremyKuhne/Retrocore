@@ -66,15 +66,20 @@ internal static partial class MediaActions
         foreach (OutputDevice device in devices.OfType<OutputDevice>())
         {
             string? label = device.Media?.Label;
+
+            // A failure a frame's flush already met is the media's warning, and Detach lets that file go quietly.
+            string? failed = device.Media?.Warning;
             try
             {
                 device.Detach();
             }
             catch (IOException exception)
             {
-                said.Add($"{device.Info.Name}: {Path.GetFileName(label)}: {exception.Message}");
+                failed = exception.Message;
                 device.Detach();
             }
+
+            if (failed is not null) { said.Add($"{device.Info.Name}: {Path.GetFileName(label)}: {failed}"); }
 
             if (device.Held.Length != 0)
             {

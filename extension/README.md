@@ -1706,7 +1706,8 @@ A printer or serial port (the TRS-80s' and the Kaypro's) is listed with the driv
 for what it gets: what it held goes in first, then each byte as the machine sends it, and other programs can read
 the file meanwhile. Its row says the file, the bytes written and any held; with no file the bytes are held, none
 dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
-**Eject** closes the file. Bytes held for no file when the session ends are said in the debug console.
+**Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
+held for no file.
 
 The machine's row has a heart, running or off. Empty, the machine is not in your
 favorites, and clicking it saves it at once, named for the machine (such as **Apple II

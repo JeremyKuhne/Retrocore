@@ -311,6 +311,26 @@ public sealed class OutputDeviceTests
         }
     }
 
+    /// <summary>
+    ///  A failure a frame's flush met is still said as the session closes the file, with the bytes it left held.
+    /// </summary>
+    [TestMethod]
+    public void CloseOutputSaysAFailureAFlushAlreadyMet()
+    {
+        OutputDevice printer = Printer();
+        printer.Attach(new FailingStream(), "full.txt", "TXT");
+        printer.Send((byte)'A');
+        MediaActions.FlushOutput([printer]);
+        printer.Media?.Warning.Should().NotBeNull();
+
+        List<string> said = MediaActions.CloseOutput([printer]);
+
+        said.Should().HaveCount(2);
+        said[0].Should().Contain("full.txt").And.Contain("disk full");
+        said[1].Should().Contain("1 byte the machine sent went to no file");
+        printer.Media.Should().BeNull();
+    }
+
     private static string ReadWhileOpen(string path)
     {
         using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);

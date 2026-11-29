@@ -29,6 +29,10 @@ public sealed class Z80Ctc : IZ80DaisyDevice
     private readonly Z80CtcChannel[] _channels = [new(), new(), new(), new()];
     private byte _vector;
 
+    // Bit n is set while channel n's interrupt is being serviced, so the daisy chain's per-T-state InService check
+    // reads one field.
+    private int _inService;
+
     /// <summary>
     ///  Gets a channel's down counter.
     /// </summary>
@@ -129,7 +133,7 @@ public sealed class Z80Ctc : IZ80DaisyDevice
         {
             for (int channel = 0; channel < _channels.Length; channel++)
             {
-                if (_channels[channel].InService) { return null; }
+                if ((_inService & (1 << channel)) != 0) { return null; }
                 if (_channels[channel].Pending) { return (byte)(_vector | (channel << 1)); }
             }
 
@@ -138,17 +142,18 @@ public sealed class Z80Ctc : IZ80DaisyDevice
     }
 
     /// <inheritdoc/>
-    public bool InService => _channels.Any(c => c.InService);
+    public bool InService => _inService != 0;
 
     /// <inheritdoc/>
     void IZ80DaisyDevice.Acknowledge()
     {
-        foreach (Z80CtcChannel c in _channels)
+        for (int channel = 0; channel < _channels.Length; channel++)
         {
+            Z80CtcChannel c = _channels[channel];
             if (c.Pending)
             {
                 c.Pending = false;
-                c.InService = true;
+                _inService |= 1 << channel;
                 return;
             }
         }
@@ -157,14 +162,8 @@ public sealed class Z80Ctc : IZ80DaisyDevice
     /// <inheritdoc/>
     void IZ80DaisyDevice.ReturnFromInterrupt()
     {
-        foreach (Z80CtcChannel c in _channels)
-        {
-            if (c.InService)
-            {
-                c.InService = false;
-                return;
-            }
-        }
+        // RETI ends the highest-priority channel in service, the lowest set bit.
+        _inService &= _inService - 1;
     }
 
     private static int Prescaler(Z80CtcChannel c) => (c.Control & Prescale256) != 0 ? 256 : 16;

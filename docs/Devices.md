@@ -24,6 +24,19 @@ Inserting media belongs to the concrete devices, since the image formats are the
 `FloppyDrive.Insert(FloppyDisk, label, format)`, `Trs80CassetteDrive.Play` and `Record`, and
 `Apple2FloppyDrive.Insert(WozDisk, label, format)`.
 
+Device lists describe the current hardware; an earlier list remains a snapshot of device references, not live
+topology. Apple II drive wrappers stay with their Disk II controller. Slot 6 reuses its controller and wrappers
+when reinstalled; other slots get new ones, and the wrapper cache does not keep unreferenced removed cards alive.
+Removing a Disk II card ejects its caller-owned media without saving or acknowledging changes. Hosts must use the
+media guard before removal; enumeration itself never saves, ejects, discards or transfers Undo.
+
+CoCo lists the cassette followed by the current `CocoBus.DiskController`'s four drives, or just the cassette when
+that reference is null. Replacing the reference changes bus routing and enumeration, not the outgoing controller's
+mounted media or retained Undo. Core callers must retain and handle that controller's unsaved media. Runtime CoCo
+controller replacement is not a debug/desktop hardware action; a host feature for it would need an explicit
+save/retention/recovery policy, not implicit discard or transfer to similarly named drives. Mount generations,
+not device ids alone, distinguish a pending media confirmation from a new controller's mount.
+
 ### The machines' devices
 
 | Machine | Device | Id | Notes |

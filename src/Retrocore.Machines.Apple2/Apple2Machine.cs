@@ -26,8 +26,8 @@ public sealed class Apple2Machine : IMachine
     // Whether the SoftCard held the 6502 in the last cycle.
     private bool _held;
 
-    // Each Disk II card's drives, made the first time the card is listed, kept while it stays in.
-    private readonly Dictionary<DiskIIController, Apple2FloppyDrive[]> _slotDrives = [];
+    // A card owns its drive wrappers; the cache must not keep a removed card alive.
+    private readonly ConditionalWeakTable<DiskIIController, Apple2FloppyDrive[]> _slotDrives = [];
     private IDevice[]? _devices;
     private (int Changes, bool Slot6) _devicesKey;
 
@@ -49,7 +49,7 @@ public sealed class Apple2Machine : IMachine
         Processor = new(Bus, model.Processor());
         Processor.Reset();
         Drives = [new(Bus.DiskII, drive: 1), new(Bus.DiskII, drive: 2)];
-        _slotDrives[Bus.DiskII] = [.. Drives];
+        _slotDrives.Add(Bus.DiskII, [.. Drives]);
         BlockStorage = disk is null ? null : new(Bus);
     }
 
@@ -64,7 +64,7 @@ public sealed class Apple2Machine : IMachine
         if (!_slotDrives.TryGetValue(card, out Apple2FloppyDrive[]? drives))
         {
             drives = [new(card, drive: 1, slot), new(card, drive: 2, slot)];
-            _slotDrives[card] = drives;
+            _slotDrives.Add(card, drives);
         }
 
         return drives;

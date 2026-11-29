@@ -195,6 +195,57 @@ public class DebugCallStackTests
         }
     }
 
+    /// <summary>
+    ///  A TRS-80's tape-load slices run the Model I's and the Model III's ROMs as single cycles do, ending inside
+    ///  instructions as slices of any length do, and keep the same calls, with the same callers' registers.
+    /// </summary>
+    /// <param name="model3">Whether the machine is the Model III rather than the Model I.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void Trs80TapeBootSlicesMatchSingleCycles(bool model3)
+    {
+        (IDebugTarget reference, Action<int> _) = Create();
+        (IDebugTarget batched, Action<int> run) = Create();
+        int[] slices = [1, 2, 3, 5, 7, 11, 13, 64, 4096, 997];
+        int deepest = 0;
+        for (int slice = 0; reference.CycleCount < 1_000_000; slice++)
+        {
+            int cycles = slices[slice % slices.Length];
+            for (int i = 0; i < cycles; i++) { reference.StepCycle(); }
+            run(cycles);
+
+            batched.CycleCount.Should().Be(reference.CycleCount);
+            batched.IsInstructionBoundary.Should().Be(reference.IsInstructionBoundary);
+            Registers(batched.Frame).Should().Equal(Registers(reference.Frame));
+            DebugFrame[] expected = reference.CallStack.Frames(reference.Frame);
+            DebugFrame[] actual = batched.CallStack.Frames(batched.Frame);
+            actual.Select(Registers).Should().BeEquivalentTo(expected.Select(Registers), options => options.WithStrictOrdering());
+            deepest = Math.Max(deepest, expected.Length - 1);
+        }
+
+        deepest.Should().BeGreaterThanOrEqualTo(2, "the ROM's start-up calls routines that call others");
+
+        (IDebugTarget, Action<int>) Create()
+        {
+            if (model3)
+            {
+                Trs80Model3DebugTarget modelIII = Trs80Model3DebugTarget.Launch(new() { ["diskController"] = false });
+                return (modelIII, modelIII.RunTapeBootCycles);
+            }
+
+            Trs80DebugTarget modelI = Trs80DebugTarget.Launch(new() { ["expansionInterface"] = false });
+            return (modelI, modelI.RunTapeBootCycles);
+        }
+
+        static ushort[] Registers(DebugFrame frame)
+        {
+            ushort[] values = new ushort[22];
+            for (int index = 0; index < values.Length; index++) { values[index] = frame[index]; }
+            return [frame.ProgramCounter, (ushort)frame.StackPointer, .. values];
+        }
+    }
+
     private static Apple2Machine Create()
     {
         byte[] rom = new byte[16384];

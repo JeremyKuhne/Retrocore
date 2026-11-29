@@ -227,6 +227,48 @@ internal sealed partial class Trs80Model3DebugTarget : IDebugTarget
         return _machine.Processor.FetchedOpcode;
     }
 
+    /// <inheritdoc cref="Trs80DebugTarget.RunTapeBootCycles(int)"/>
+    internal void RunTapeBootCycles(int cycles)
+    {
+        Z80Processor<Trs80Model3Bus> cpu = _machine.Processor;
+        while (cycles > 0)
+        {
+            // An instruction StepCycle started finishes as it began.
+            if (_instruction || !cpu.IsInstructionBoundary)
+            {
+                cycles--;
+                StepCycle();
+                continue;
+            }
+
+            Z80Registers before = cpu.Registers;
+            do
+            {
+                cycles--;
+                _machine.StepCycle();
+                if (cpu.Status == ProcessorExecutionStatus.Stopped)
+                {
+                    // StepCycle has begun the instruction by then.
+                    _beforeInstruction = Trs80DebugTarget.FrameOf(before);
+                    _instruction = true;
+                    throw new InvalidOperationException("CPU stopped.");
+                }
+            }
+            while (cycles > 0 && !cpu.IsInstructionBoundary);
+
+            if (cpu.IsInstructionBoundary)
+            {
+                _calls.Complete(before, cpu.Registers.SP);
+            }
+            else
+            {
+                // The slice ends inside the instruction, which StepCycle then finishes.
+                _beforeInstruction = Trs80DebugTarget.FrameOf(before);
+                _instruction = true;
+            }
+        }
+    }
+
     /// <inheritdoc/>
     public void RunCycles(int cycles)
     {

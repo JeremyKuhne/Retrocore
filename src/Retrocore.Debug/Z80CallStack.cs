@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.Z80;
+
 namespace Retrocore.Debug;
 
 /// <summary>
@@ -44,8 +46,35 @@ internal sealed class Z80CallStack : IDebugCallStack
     /// <param name="after">The registers after it.</param>
     internal void Complete(in DebugFrame before, in DebugFrame after)
     {
-        _stack = after.StackPointer;
-        ushort pc = before.ProgramCounter;
+        if (Pushed(before.ProgramCounter, before.StackPointer, after.StackPointer) is { } pushed)
+        {
+            Push(before, pushed.Return, after.StackPointer, pushed.Interrupt);
+        }
+
+        Prune();
+    }
+
+    /// <summary>
+    ///  Observes a completed instruction, or an interrupt's response, from the Z80's registers before it and its stack
+    ///  pointer after it, building the caller's frame only for a call or an interrupt, which is all the tracker keeps.
+    /// </summary>
+    /// <param name="before">The registers before it.</param>
+    /// <param name="stackPointer">The stack pointer after it.</param>
+    internal void Complete(in Z80Registers before, ushort stackPointer)
+    {
+        if (Pushed(before.PC, before.SP, stackPointer) is { } pushed)
+        {
+            Push(Trs80DebugTarget.FrameOf(before), pushed.Return, stackPointer, pushed.Interrupt);
+        }
+
+        Prune();
+    }
+
+    // Follows the stack pointer across an instruction at pc, starting over when it loads SP, and gives the return address
+    // a call or an interrupt pushed, if it pushed one.
+    private (ushort Return, bool Interrupt)? Pushed(ushort pc, int before, int after)
+    {
+        _stack = after;
         byte opcode = _memory.Peek(pc);
         byte next = _memory.Peek((ushort)(pc + 1));
 
@@ -53,25 +82,26 @@ internal sealed class Z80CallStack : IDebugCallStack
         if (opcode is 0x31 or 0xF9 || (opcode is 0xDD or 0xFD && next == 0xF9))
         {
             Reset();
-            _stack = after.StackPointer;
-            return;
+            _stack = after;
+            return null;
         }
 
-        if (((before.StackPointer - after.StackPointer) & 0xFFFF) == 2)
+        if (((before - after) & 0xFFFF) == 2)
         {
-            ushort stored = Word(after.StackPointer);
+            ushort stored = Word(after);
             int length = CallLength(opcode);
             if (length != 0 && stored == (ushort)(pc + length))
             {
-                Push(before, stored, after.StackPointer, interrupt: false);
+                return (stored, false);
             }
-            else if (stored == pc && !Pushes(opcode, next))
+
+            if (stored == pc && !Pushes(opcode, next))
             {
-                Push(before, stored, after.StackPointer, interrupt: true);
+                return (stored, true);
             }
         }
 
-        Prune();
+        return null;
     }
 
     /// <inheritdoc/>

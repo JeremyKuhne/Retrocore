@@ -1364,11 +1364,11 @@ ST_KILL_1:
 ;;
 ;; Remarks: It ends with POP H and RET, so the word its POP H takes must be on top of the stack, with the return
 ;; under it: ST_KILL's text, or KILASC_1's push of HL. KILASC itself pushes nothing, so a CALL KILASC returns to its
-;; caller's caller, with HL = the caller's return.
+;; caller's caller, with HL = the return into the caller.
 ;;
 ;; In:    HL = the directory entry, DE = the file's start
-;; Entry: KILASC_1 = pushes HL first, KILASC_3 = only moves the FOR entries' variables by BC, minus the bytes
-;;   deleted (L_18DD), and relinks
+;; Entry: KILASC_1 = pushes HL first, KILASC_3 = only moves the FOR entries' loop-variable addresses by BC, minus
+;;   the bytes deleted (L_18DD), and relinks
 KILASC:
     .byte $3E                           ; MVI A,$E5: skips the PUSH
 
@@ -1647,8 +1647,9 @@ FREDIR_1:
 
 ;; NEW: makes the program the unsaved one, empty, deleting its old text, and clears the variables.
 ;;
-;; Remarks: A program loaded from a BA file stays in its file, the directory relinked first. NEWPGM has the role of
-;; MBASIC's SCRTCH, which LOAD calls too, in other code.
+;; Remarks: A program loaded from a BA file stays in its file, the directory relinked first. NEWPGM erases the
+;; program as MBASIC's SCRTCH does, in other code, but leaves the files open; LOAD (not MERGE) calls it, then closes
+;; them.
 ;;
 ;; In:    zero = set at the end of the statement
 ;; Entry: NEWPGM = for other modules, without the end-of-statement test

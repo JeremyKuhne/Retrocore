@@ -71,7 +71,7 @@ Interactive tape loads, other ROMs and tape formats, saves and all disk operatio
 Fast PET project tape boots still run the firmware through the full tape load and keep its guest-cycle timing.
 
 Skip is also supported for a `level2` project's SYSTEM tape boot on the Model I with Level II 1.2 or 1.3 and on the
-Model III, with the SDK's verified ROMs and the 500 baud tape the build wrote, loading into RAM at or above `$4300`.
+Model III, with the SDK's verified ROMs and the 500 baud tape the build wrote, loading at or above `$4300` and within the machine's RAM.
 The ROM plays the leader and matches the name as it does on a real load; at its loader's `GETDT`, before the first
 block, the blocks go into memory, the tape head moves on to the end block, keeping its place in the bit cell it had
 reached, and the registers and the blinking asterisk are set as the last block leaves them. The ROM then reads the

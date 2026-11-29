@@ -33,6 +33,7 @@ public sealed class Trs80TapeSkipTests
 {
     private const ushort Blocks = 0x02E7;           // GETDT
     private const ushort Prompt = 0x02B2;           // ST_SYSTEM
+    private const int PushedBelowStack = 0x40;
 
     /// <summary>
     ///  The skip and a real load of the same tape reach the loader's <c>GETDT</c> after the last block, and then
@@ -66,7 +67,7 @@ public sealed class Trs80TapeSkipTests
         skipped.Cycles.Should().BeLessThan(normal.Cycles);
         skipped.Position.Should().Be(normal.Position);
         skipped.AtBlocks.Should().Be(normal.AtBlocks, "GETDT after the last block has the same registers");
-        skipped.MemoryAtBlocks.Should().Equal(normal.MemoryAtBlocks, "memory is the same at GETDT but below SP");
+        skipped.MemoryAtBlocks.Should().Equal(normal.MemoryAtBlocks, "memory is the same at GETDT outside the 64 bytes below SP");
         skipped.AtPrompt.Should().Be(normal.AtPrompt, "SYSTEM's prompt has the same registers");
         skipped.Memory.Should().Equal(normal.Memory);
 
@@ -93,11 +94,11 @@ public sealed class Trs80TapeSkipTests
                         completed |= transfer.TryComplete();
                     }
 
-                    // Below SP is what the last tape read pushed, the name's for the skip, which the reads after
-                    // overwrite before the prompt.
+                    // The arrival compared is the last. Below SP is what the last tape read pushed, the name's for
+                    // the skip, which differs until the reads after it; memory at the prompt is compared whole.
                     atBlocks = WithoutRefresh(machine.Registers());
                     memoryAtBlocks = Memory(machine);
-                    Array.Clear(memoryAtBlocks, atBlocks.SP - 0x40 - 0x3C00, 0x40);
+                    Array.Clear(memoryAtBlocks, atBlocks.SP - PushedBelowStack - 0x3C00, PushedBelowStack);
                 }
 
                 return machine.Target.ProgramCounter == Prompt && machine.Target.CycleCount - began > 1000;
@@ -194,6 +195,42 @@ public sealed class Trs80TapeSkipTests
         {
             machine.Target.Peek((ushort)(0x4400 + index)).Should().Be(program[index]);
         }
+    }
+
+    /// <summary>
+    ///  At the boundary, the skip refuses a stack that is not the loader's and interrupts that are enabled, changing
+    ///  nothing, and completes once both are as the loader leaves them.
+    /// </summary>
+    [TestMethod]
+    public void TheBoundaryIsCheckedBeforeAnythingChanges()
+    {
+        byte[] program = [0x18, 0xFE, 1, 2, 3];
+        Machine machine = Create(model3: false, "1.3");
+        machine.Deck.Play(new CassetteImage(SystemTape.Write("HELLO", 0x4400, program, 0x4400)), "test");
+        Boot(machine, model3: false);
+        ITapeSkip transfer = machine.Prepare("HELLO", 0x4400, program) ?? throw new InvalidOperationException("Not prepared.");
+        Type(machine, "HELLO\r");
+        RunUntil(machine, () => machine.Target.ProgramCounter == transfer.Boundary);
+
+        Trs80DebugTarget target = (Trs80DebugTarget)machine.Target;
+        Z80Registers at = machine.Registers();
+        byte[] memory = Memory(machine);
+        long position = machine.Deck.Transport.Position;
+        Z80Registers moved = at;
+        moved.SP -= 2;
+        Z80Registers enabled = at;
+        enabled.Iff1 = enabled.Iff2 = true;
+        foreach (Z80Registers wrong in (Z80Registers[])[moved, enabled])
+        {
+            target.Machine.Processor.Registers = wrong;
+            transfer.TryComplete().Should().BeFalse();
+            machine.Registers().Should().Be(wrong);
+            Memory(machine).Should().Equal(memory);
+            machine.Deck.Transport.Position.Should().Be(position);
+        }
+
+        target.Machine.Processor.Registers = at;
+        transfer.TryComplete().Should().BeTrue();
     }
 
     // A Model I with Level II and the Expansion Interface or a Model III, as a level2 project boots them.

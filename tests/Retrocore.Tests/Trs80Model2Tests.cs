@@ -451,7 +451,8 @@ public class Trs80Model2Tests
     ///  The daisy chain sees RETI in the opcodes the Z80 fetches, as the Z80's peripherals watch the data bus during
     ///  opcode fetches. An NMI's response fetches an opcode it ignores, so an NMI taken before an ED-prefixed
     ///  instruction, whose handler starts with $4D, reads as RETI and ends the service of the interrupt it
-    ///  interrupted, as it would on the chips.
+    ///  interrupted. The chips' manuals describe their decoding that way, but no trace of the chips confirms it
+    ///  (docs/Trs80Model3And2.md).
     /// </summary>
     [TestMethod]
     public void NmiDummyFetchCanReadAsReti()

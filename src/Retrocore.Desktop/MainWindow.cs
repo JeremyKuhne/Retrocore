@@ -271,6 +271,11 @@ internal sealed class MainWindow : Window
     internal void Notify(string message, string icon = "error") => Notification.Show(_notifications, message, icon);
 
     /// <summary>
+    ///  Gets the messages of the notifications showing now, oldest first, as a screen reader names them.
+    /// </summary>
+    internal IEnumerable<string?> Notifications => _notifications.Children.Select(AutomationProperties.GetName);
+
+    /// <summary>
     ///  Closes the quick pick and dialogs, for the tour.
     /// </summary>
     internal void CloseOverlays() => _overlay.Children.Clear();

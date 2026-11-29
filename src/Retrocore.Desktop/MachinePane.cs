@@ -313,8 +313,11 @@ internal sealed class MachinePane : ScrollViewer
     private TreeNode DriveRow(DeviceState device)
     {
         bool running = _session.Running;
-        string tooltip = $"**{Tip.Escape(device.Info.Name)}**: {Tip.Escape(device.Info.Description)}\n\n"
-            + string.Join("\n", device.Details.Select(row => $"- {row.Detail}: {Tip.Escape(row.Value)}"));
+        // An output device's warning is long, so it goes in the tip, as the extension has it, not a row that would
+        // widen the pane over the screen.
+        string warning = device.Output is not null && device.Media?.Warning is { } text ? $"\n\n⚠ {Tip.Escape(text)}" : "";
+        string details = string.Join("\n", device.Details.Select(row => $"- {row.Detail}: {Tip.Escape(row.Value)}"));
+        string tooltip = $"**{Tip.Escape(device.Info.Name)}**: {Tip.Escape(device.Info.Description)}\n\n{details}{warning}";
 
         // While the machine is off, a tape cannot record and nothing has changed a disk to save.
         List<TreeAction> inline = [];

@@ -117,8 +117,6 @@ internal sealed record DeviceState(
                 ("Activity", Activity.ToString().ToLowerInvariant()),
             ];
 
-            if (Output is not null && Media?.Warning is { } warning) { rows.Add(("Warning", warning)); }
-
             if (Media is { } loaded && Output is null)
             {
                 rows.Add(("Write protected", loaded.WriteProtected ? "yes" : "no"));

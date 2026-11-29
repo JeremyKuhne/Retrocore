@@ -663,6 +663,11 @@ public class PetSysProgramTests
             machine.Bus.Ram[0x9D] = 1;
             fresh.TapeSkipPending.Should().BeFalse("VERIFY is not skipped");
             machine.Bus.Ram[0x9D] = 0;
+            machine.Bus.Ram[0xD4] = 2;
+            fresh.TapeSkipPending.Should().BeFalse("LOAD reads the other cassette");
+            fresh.FallBack(tape: true).Should().BeSameAs(deck);
+            machine.Bus.Ram[0xD4] = 1;
+            fresh.TapeSkipPending.Should().BeTrue();
         }
 
         speed.Set(tape: true, MediaSpeed.Fast);

@@ -221,13 +221,34 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     ///   The ROM reads the header in real guest time before Skip takes the data, so tape activity then is not a fallback.
     ///  </para>
     /// </remarks>
-    internal bool TapeSkipPending =>
-        _tape == MediaSpeed.Skip
-            && target is PetDebugTarget pet
-            && pet.Machine.Bus.Ram[0x9D] == 0 // VERCK: a LOAD, not a VERIFY
-            && pet.Machine.Bus.Ram[0x78] == 2 // TXTPTR+1: in direct mode, from the input buffer
-            && ((DeckMaySkip(pet.Machine.Bus.Cassette1) && Prepared(pet.Machine, 1) is not null)
-                || (DeckMaySkip(pet.Machine.Bus.Cassette2) && Prepared(pet.Machine, 2) is not null));
+    internal bool TapeSkipPending
+    {
+        get
+        {
+            if (_tape != MediaSpeed.Skip || target is not PetDebugTarget pet) { return false; }
+            PetMachine machine = pet.Machine;
+            ReadOnlySpan<byte> ram = machine.Bus.Ram;
+            byte port = ram[0xD4]; // FA: the cassette LOAD reads
+            CommodoreDatasette? deck = port switch
+            {
+                1 => machine.Bus.Cassette1,
+                2 => machine.Bus.Cassette2,
+                _ => null
+            };
+
+            CommodoreDatasette other = port == 1 ? machine.Bus.Cassette2 : machine.Bus.Cassette1;
+
+            // The checks the transfer's boundary makes that already hold while the header plays.
+            return deck is not null
+                && ram[0x9D] == 0 // VERCK: a LOAD, not a VERIFY
+                && ram[0x78] == 2 // TXTPTR+1: in direct mode, from the input buffer
+                && DeckMaySkip(deck)
+                && !other.Motor
+                && !machine.Keyboard.IsTyping
+                && !machine.Keyboard.AnyPressed
+                && Prepared(machine, port) is not null;
+        }
+    }
 
     /// <summary>
     ///  Gets the device running a requested Skip at Fast speed because its operation is not supported.

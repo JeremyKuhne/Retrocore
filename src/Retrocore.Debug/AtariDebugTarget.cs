@@ -277,6 +277,11 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     public void RunCycles(int cycles) => Run(cycles, ulong.MaxValue);
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Only the final CPU step can cross the budget, including any DMA that precedes it.
+    ///  </para>
+    /// </remarks>
     public void RunWithinMachineTicks(ulong ticks, int maximum) => Run(Math.Max(1, maximum), Math.Max(1UL, ticks));
 
     private void Run(int maximum, ulong ticks)

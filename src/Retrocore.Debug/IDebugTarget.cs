@@ -142,8 +142,8 @@ internal interface IDebugTarget : IDebugMemory
     double MachineHertz => ClockHertz;
 
     /// <summary>
-    ///  Gets how many CPU cycles fit in a number of machine ticks without running past them, as for
-    ///  <see cref="RunCycles"/>: at least one, as a cycle cannot be split, and at most <paramref name="maximum"/>.
+    ///  Estimates how many CPU cycles fit in a number of machine ticks, as for <see cref="RunCycles"/>: at least one,
+    ///  as a cycle cannot be split, and at most <paramref name="maximum"/>.
     /// </summary>
     /// <param name="ticks">The machine ticks left.</param>
     /// <param name="maximum">The most cycles wanted.</param>
@@ -151,7 +151,7 @@ internal interface IDebugTarget : IDebugMemory
     /// <remarks>
     ///  <para>
     ///   The default assumes no cycle takes more than <see cref="MachineHertz"/> / ClockHertz ticks.
-    ///   A target where contention can delay a cycle must give a conservative bound.
+    ///   A target where contention can delay a cycle can give a conservative bound.
     ///  </para>
     /// </remarks>
     int CyclesWithin(ulong ticks, int maximum)
@@ -161,7 +161,8 @@ internal interface IDebugTarget : IDebugMemory
     }
 
     /// <summary>
-    ///  Runs up to a cycle limit without tracking, stopping at a machine-tick budget. One cycle may cross the budget.
+    ///  Runs up to a cycle limit without tracking towards a machine-tick budget. The default uses
+    ///  <see cref="CyclesWithin"/> to estimate the batch; a target can override it to stop at the budget.
     /// </summary>
     /// <param name="ticks">The machine ticks available; at least one cycle runs.</param>
     /// <param name="maximum">The maximum cycles to run, at least one.</param>

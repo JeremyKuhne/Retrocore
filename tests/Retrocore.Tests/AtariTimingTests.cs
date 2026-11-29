@@ -123,6 +123,24 @@ public class AtariTimingTests
     }
 
     /// <summary>
+    ///  Reset releases a held key without restarting the machine clock used for pacing.
+    /// </summary>
+    [TestMethod]
+    public void ResetKeepsMachineClockAndReleasesHeldKey()
+    {
+        AtariMachine machine = Synthetic();
+        AtariDebugTarget target = new(machine);
+        target.RunCycles(5000);
+        target.Key(AtariDebugTarget.StartKey).Should().BeTrue();
+        ulong before = target.MachineTicks;
+        target.Reset();
+        target.MachineTicks.Should().Be(before);
+        machine.Keyboard.ConsoleKeys.Should().NotHaveFlag(AtariConsoleKeys.Start);
+        target.RunCycles(20);
+        target.MachineTicks.Should().BeGreaterThan(before);
+    }
+
+    /// <summary>
     ///  WSYNC repeats the CPU's read, while PIA data, direction and control reads have different side effects.
     /// </summary>
     /// <param name="portB">Whether the access is to port B instead of A.</param>

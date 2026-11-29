@@ -66,7 +66,7 @@ internal sealed class PetTapeSkip : ITapeSkip
     }
 
     /// <inheritdoc/>
-    ushort ITapeSkip.Boundary => Boundary;
+    ushort ITapeSkip.Boundary => Entry;
 
     /// <summary>
     ///  Gets the earliest cycle the deck could finish the header, even if its motor never stopped.
@@ -76,7 +76,7 @@ internal sealed class PetTapeSkip : ITapeSkip
     /// <summary>
     ///  Gets whether the transfer can no longer run: its tape changed or the deck moved past the header.
     /// </summary>
-    internal bool Expired =>
+    public bool Expired =>
         !ReferenceEquals(_deck.Tape, _tape)
             || _deck.MountGeneration != _mount
             || _tape.Version != _version

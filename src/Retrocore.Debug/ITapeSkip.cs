@@ -24,4 +24,10 @@ internal interface ITapeSkip
     /// </summary>
     /// <returns>Whether the transfer ran; when it did not, nothing changed.</returns>
     bool TryComplete();
+
+    /// <summary>
+    ///  Gets whether a refused transfer can no longer complete, so the launch stops looking for its boundary. By
+    ///  default a transfer is tried once.
+    /// </summary>
+    bool Expired => true;
 }

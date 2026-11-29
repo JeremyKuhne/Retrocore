@@ -838,8 +838,8 @@ internal sealed class MachineHost : DisposableBase
                         // Pasted keys go in as the machine reaches each one's time.
                         if (_typing.Count != 0) { TypeNext(); }
                         int maximum = (int)Math.Min((ulong)BatchCycles, holdAt - _target.CycleCount);
-                        if (_mediaSpeed.RunCycles(
-                            _target.CyclesWithin(due - _target.MachineTicks, maximum), allowSkip: _typing.Count == 0) is ITapeDrive)
+                        if (_mediaSpeed.RunWithinMachineTicks(
+                            due - _target.MachineTicks, maximum, allowSkip: _typing.Count == 0) is ITapeDrive)
                         {
                             _tapeSkippedAt = Stopwatch.GetTimestamp();
                         }

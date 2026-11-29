@@ -156,6 +156,9 @@ public sealed class ClockPacingTests
             samples.Should().BeLessThan((int)((elapsed + 0.1) * rate),
                 "the powered-off clock and audio must advance at normal speed, not unrestricted host throughput");
 
+            samples.Should().BeGreaterThan((int)(elapsed * rate / 8),
+                "the powered-off DAP path must carry a sustained sample stream, not just occasional audio samples");
+
             client.Request("pause", new JsonObject { ["threadId"] = 1 });
             client.Event("stopped");
             JsonObject display = client.Request("retro/display", []);

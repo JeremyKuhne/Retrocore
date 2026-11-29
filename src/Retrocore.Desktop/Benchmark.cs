@@ -71,7 +71,7 @@ internal static class Benchmark
         IDebugTarget target = OffMachine.Build(configuration);
         try
         {
-            // To the settled cycle exactly, as the host's hold stops at it.
+            // Some targets can advance more than one reported cycle in a CPU step.
             while (target.CycleCount < SettleCycles)
             {
                 target.RunCycles((int)Math.Min(256, SettleCycles - target.CycleCount));
@@ -100,16 +100,26 @@ internal static class Benchmark
         IDebugTarget run = OffMachine.Build(configuration);
         try
         {
-            for (int count = 0; count < Cycles; count++)
+            while (run.CycleCount < Cycles)
             {
-                stepped.StepCycle();
-                again.StepCycle();
-            }
+                ulong before = run.CycleCount;
+                run.RunCycles((int)Math.Min(1000, Cycles - before));
+                ulong end = run.CycleCount;
+                if (end <= before) { return "NO, RunCycles did not advance the clock"; }
 
-            for (int count = 0; count < Cycles; count += 1000) { run.RunCycles(1000); }
-            if (run.CycleCount != stepped.CycleCount)
-            {
-                return $"NO, cycles {run.CycleCount} against {stepped.CycleCount}";
+                // Targets can interpret a batch as CPU steps or machine cycles. Follow its actual endpoint.
+                while (stepped.CycleCount < end)
+                {
+                    ulong previous = stepped.CycleCount;
+                    stepped.StepCycle();
+                    again.StepCycle();
+                    if (stepped.CycleCount <= previous) { return "NO, stepping did not advance the clock"; }
+                }
+
+                if (end != stepped.CycleCount)
+                {
+                    return $"NO, cycles {end} against {stepped.CycleCount}";
+                }
             }
 
             if (run.ProgramCounter != stepped.ProgramCounter)

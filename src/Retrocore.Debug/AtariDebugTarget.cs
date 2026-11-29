@@ -169,7 +169,21 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     public ulong CycleCount => _machine.Processor.CycleCount;
 
     /// <inheritdoc/>
+    public ulong MachineTicks => (ulong)_machine.Bus.Cycles;
+
+    /// <inheritdoc/>
+    public bool HasOwnMachineClock => true;
+
+    /// <inheritdoc/>
     public int ClockHertz => AtariTiming.CpuHertz(_machine.Bus.Standard);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   ANTIC can take cycles before a CPU step, so its duration is not known in advance.
+    ///  </para>
+    /// </remarks>
+    public int CyclesWithin(ulong ticks, int maximum) => 1;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -253,7 +267,7 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
         bool wasBoundary = _machine.Processor.IsInstructionBoundary;
         _machine.StepCycle();
         _calls.Observe(_machine.LastCycle, before, _machine.Processor.Registers, wasBoundary, _machine.Processor.IsInstructionBoundary);
-        if (_held != 0 && CycleCount >= _releaseAt) { Release(); }
+        if (_held != 0 && MachineTicks >= _releaseAt) { Release(); }
         if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
         {
             throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
@@ -263,13 +277,23 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public void RunCycles(int cycles)
+    public void RunCycles(int cycles) => Run(cycles, ulong.MaxValue);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Only the final CPU step can cross the budget, including any DMA that precedes it.
+    ///  </para>
+    /// </remarks>
+    public void RunWithinMachineTicks(ulong ticks, int maximum) => Run(Math.Max(1, maximum), Math.Max(1UL, ticks));
+
+    private void Run(int maximum, ulong ticks)
     {
-        ulong end = CycleCount + (ulong)cycles;
-        while (CycleCount < end)
+        ulong start = MachineTicks;
+        for (int count = 0; count < maximum && MachineTicks - start < ticks; count++)
         {
             _machine.StepCycle();
-            if (_held != 0 && CycleCount >= _releaseAt) { Release(); }
+            if (_held != 0 && MachineTicks >= _releaseAt) { Release(); }
         }
 
         _calls.Reset();
@@ -372,7 +396,7 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
         if (code is < StartKey or > SystemResetKey) { return false; }
         Release();
         _held = code;
-        _releaseAt = CycleCount + (ulong)(ClockHertz / 10);
+        _releaseAt = MachineTicks + (ulong)(ClockHertz / 10);
         Hold(code, held: true);
         return true;
     }

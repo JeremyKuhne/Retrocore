@@ -332,7 +332,7 @@ TRPSEL:
 ;; Stores the GOSUB line of trap A.
 ;;
 ;; In:    A = the trap's number, DE = the line
-;; Keeps: BC, DE, HL
+;; Keeps: DE, HL
 TRPLIN:
     PUSH H
     MOV B,A

@@ -68,7 +68,8 @@ export function activate(context: vscode.ExtensionContext): void {
     let cycleLines: CycleLine[] = [];
     let callLines: CycleLine[] = [];
     const cycleDecorations = new Map<number, vscode.TextEditorDecorationType>();
-    // A JSR line's latest call goes after the line's text, where it moves nothing, and carries the hover.
+    // A call line's latest call, a JSR's or a Z80 CALL's, goes after the line's text, where it moves nothing, and
+    // carries the hover.
     const callDecoration = vscode.window.createTextEditorDecorationType({
         after: { color: new vscode.ThemeColor("editorCodeLens.foreground"), margin: "0 0 0 2em" }
     });
@@ -105,7 +106,7 @@ export function activate(context: vscode.ExtensionContext): void {
                     const end = editor.document.lineAt(line.line - 1).range.end;
                     return {
                         range: new vscode.Range(end, end),
-                        hoverMessage: `The last call from this line took ${line.cycles.toLocaleString()} cycles, counting the JSR, `
+                        hoverMessage: `The last call from this line took ${line.cycles.toLocaleString()} cycles, counting the call, `
                             + "the subroutine with any calls it made, and its return.",
                         renderOptions: { after: { contentText: `⤷ ${line.cycles.toLocaleString()}c` } }
                     };

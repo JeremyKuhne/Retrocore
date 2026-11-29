@@ -133,6 +133,9 @@ internal sealed partial class DebugSession
     private bool _lineEntered;
     private readonly DebugCallCycles _callCycles = new();
 
+    // The coprocessor's calls, on its own stack and in its own cycles: the SoftCard Z80's T-states.
+    private readonly DebugCallCycles _coprocessorCallCycles = new();
+
     // Documented Keeps: contracts, checked when calls return; null when off or nothing documents one.
     private DebugContracts? _contracts;
 
@@ -428,6 +431,7 @@ internal sealed partial class DebugSession
                 _pendingLineCycles = 0;
                 _lineEntered = false;
                 _callCycles.Clear();
+                _coprocessorCallCycles.Clear();
                 _contracts?.Clear();
                 _sourceCyclesDirty = true;
             }
@@ -1193,6 +1197,7 @@ internal sealed partial class DebugSession
         _basicEnded = false;
         _lineCycles.Clear();
         _callCycles.Clear();
+        _coprocessorCallCycles.Clear();
         _sourceCyclesDirty = true;
         _contracts?.Clear();
         _cycleSource = null;
@@ -2149,8 +2154,18 @@ internal sealed partial class DebugSession
             _lineEntered = next is not null;
         }
 
-        // Call cycles and contracts follow the machine's CPU, whose routines the SDK documents.
-        if (!machineCpu) { return true; }
+        // Each CPU's calls count in the cycles its lines do, on its own stack: the SoftCard Z80's in its T-states.
+        // Contracts follow the machine's CPU, whose routines the SDK documents.
+        if (!machineCpu)
+        {
+            if (cpu is SoftCardDebugTarget z80)
+            {
+                _sourceCyclesDirty |= _coprocessorCallCycles.Observe(pc, z80.CallAt(pc)?.Length, stack, z80.TStates, _cycleSource);
+            }
+
+            return true;
+        }
+
         (ushort Target, int Length)? call = Target.CallAt(pc);
         _sourceCyclesDirty |= _callCycles.Observe(pc, call?.Length, stack, Target.CycleCount, _cycleSource);
         if (_contracts is not { } contracts || !contracts.Observes(stack, call is not null)) { return true; }
@@ -2674,8 +2689,10 @@ internal sealed partial class DebugSession
                 ["cycles"] = _lineCycles.Last[line]
             }).ToJsonArray(),
 
-        // Each calling line's latest completed call, counting the call, the subroutine and its return.
-        ["calls"] = _callCycles.Last.OrderBy(pair => pair.Key.Path, StringComparer.OrdinalIgnoreCase).ThenBy(pair => pair.Key.Line)
+        // Each calling line's latest completed call, counting the call, the subroutine and its return, in its CPU's
+        // cycles.
+        ["calls"] = _callCycles.Last.Concat(_coprocessorCallCycles.Last)
+            .OrderBy(pair => pair.Key.Path, StringComparer.OrdinalIgnoreCase).ThenBy(pair => pair.Key.Line)
             .Select(pair => new JsonObject
             {
                 ["path"] = pair.Key.Path,

@@ -810,7 +810,8 @@ card debugs the same way.
 `softCard` puts Microsoft's Z80 SoftCard in a slot, 1 to 7, on any model; the manual
 uses slot 4. The card has no ROM: a CP/M `diskImage` boots from the Disk II in slot 6,
 and the 6502 hands the bus to the Z80. The Z80 shows as its own thread, **SoftCard
-Z80**, beside the 6502's. A IIe's slot 3 belongs to the 80-column firmware, and slot 4
+Z80**, beside the 6502's. Its lines' cycle counts, and a `CALL` or `RST` line's latest
+call, are in Z80 T-states. A IIe's slot 3 belongs to the 80-column firmware, and slot 4
 to the Mockingboard when it is in.
 
 With `"dos": "3.3"` or `"3.2"`, a launch runs its program under DOS instead of loading it
@@ -1012,7 +1013,8 @@ slot 4 down), so its own CP/M disk boots from `disks`. The Z80 shows as its own 
 **SoftCard /// Z80**, and `z80:` names memory as it sees it, through the card's mapping
 PROM: Z80 `$0000` is the Apple's `$2000`, the I/O page is at `$A000` and zero page at
 `$F000`. A `.cpu Z80` source loads at `z80:$0100` and starts there with the Z80 holding
-the bus, until its `OUT ($00),A` gives it back.
+the bus, until its `OUT ($00),A` gives it back. Its lines' cycle counts, and a `CALL` or
+`RST` line's latest call, are in Z80 T-states.
 
 ## Debugging on the TRS-80 Model I
 

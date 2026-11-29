@@ -82,6 +82,12 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     /// </summary>
     internal DebugMemoryBank Bank { get; }
 
+    /// <summary>
+    ///  Gets the T-states the Z80 has run, which its source lines' and calls' cycle counts are in. They stop while the
+    ///  6502 has the bus.
+    /// </summary>
+    internal ulong TStates => Card.Processor.CycleCount;
+
     // Each Z80 instruction boundary, whichever CPU's view is running: the instruction that ended, for the calls. After
     // a reset there is no instruction that ended, only a new start.
     private void Boundary(Z80Card card)
@@ -179,6 +185,12 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     public bool InInstruction => !IsInstructionBoundary;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The Apple's cycles, at <see cref="ClockHertz"/>, as the machine's run budgets and stops count them; the Z80's
+    ///   own are <see cref="TStates"/>.
+    ///  </para>
+    /// </remarks>
     public ulong CycleCount => _host.CycleCount;
 
     /// <inheritdoc/>

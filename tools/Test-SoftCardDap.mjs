@@ -5,7 +5,8 @@
 // The Z80 SoftCard through the debug adapter, from the SDK's ROMs. A .cpu Z80 source launched on a II Plus with the
 // card loads where the Z80's addresses reach and stops at its entry on the "SoftCard Z80" thread; it steps by line,
 // into and out of a call, logs the Z80's registers from a logpoint, stops at a source breakpoint and at a data
-// breakpoint on the Z80's own addresses, and shows both threads' registers and the Z80's disassembly.
+// breakpoint on the Z80's own addresses, and shows both threads' registers and the Z80's disassembly. Its lines and
+// calls count the Z80's T-states, and the 6502's calls and the machine's total the Apple's cycles.
 // The card is a hardware row that comes out and goes back in. When the SoftCard CP/M disk is there
 // (RETROCORE_SOFTCARD_DISKS, or softcard-disks under the external-files folder), CP/M boots to an instruction
 // breakpoint at the Z80's first instruction and then to its prompt.
@@ -70,6 +71,7 @@ try {
     let frame = await stoppedOn("entry", 4);
     assert.equal(frame.line, line("ld a,$12"));
     assert.equal(frame.instructionPointerReference, "z80:0x0100");
+    const entryCycles = (await request("retro/cycles")).cycles;
     assert.deepEqual((await request("threads")).threads.map(thread => [thread.id, thread.name]),
         [[1, "II Plus CPU"], [2, "BASIC"], [4, "SoftCard Z80"]]);
 
@@ -154,6 +156,13 @@ try {
     frame = await stoppedOn("data breakpoint", 4);
     assert.equal(frame.line, line("ld [$E400],a"));
     await request("setDataBreakpoints", { breakpoints: [] });
+
+    // The call's count is in the Z80's T-states, as its lines' are: CALL 17, INC A 4 and RET 10. The machine's total
+    // is in the Apple's cycles, two T-states each: the 58 of the two loads, the call and the store.
+    const counts = await request("retro/cycles");
+    assert.equal(counts.lines.find(entry => entry.path === source && entry.line === line("call bump"))?.cycles, 17);
+    assert.equal(counts.calls.find(entry => entry.path === source && entry.line === line("call bump"))?.cycles, 31);
+    assert.equal(counts.cycles - entryCycles, 29);
     // The store was to a frozen byte, which went back as the Z80's instruction ended, though the Z80's store reaches
     // the bus at the Apple's $1200.
     const held = await request("retro/memory/read", { memoryReference: "z80:0x0000", offset: 0x0200, count: 1 });
@@ -266,6 +275,86 @@ try {
     frame = await stoppedOn("instruction breakpoint", 1);
     assert.equal(frame.instructionPointerReference, resume);
     await request("setInstructionBreakpoints", { breakpoints: [] });
+
+    // A Z80 call counts the Z80's T-states, which stop while the 6502 has the bus, and a 6502 call the Apple's cycles,
+    // the Z80's time among them, each on its own CPU's stack. The Z80's call hands the bus to the 6502, which the
+    // launch left at its reset handler; the soft entry vector warm-starts it at $0300, which points the output hook at
+    // $0310 and prints ERR. The hook hands the bus back to the Z80, which returns and hands it back again.
+    const handOff = [
+        "        .cpu Z80",
+        "start:  call io",
+        "        ld [$E400],a",
+        "spin:   jr spin",
+        "io:     ld [$E400],a",
+        "        ret"
+    ];
+    writeFileSync(second, handOff.join("\n") + "\n");
+    const handOffLine = text => handOff.findIndex(entry => entry.includes(text)) + 1;
+    events.length = 0;
+    await request("launch", { machine: "apple2", model: "iiplus", softCard: 4, source: second, stopOnEntry: true, speed: "max" });
+    await request("configurationDone");
+    await stoppedOn("entry", 4);
+
+    // LDA #$10, STA $36, LDA #$03, STA $37 (OutputHook) and JMP $FF2D (PrintError); at $0310, STA $C400 and RTS.
+    const printer = [0xA9, 0x10, 0x85, 0x36, 0xA9, 0x03, 0x85, 0x37, 0x4C, 0x2D, 0xFF, 0, 0, 0, 0, 0, 0x8D, 0x00, 0xC4, 0x60];
+    await request("writeMemory", { memoryReference: "0x0300", data: Buffer.from(printer).toString("base64") });
+    await request("writeMemory", { memoryReference: "0x03F2", data: Buffer.from([0x00, 0x03, 0x03 ^ 0xA5]).toString("base64") });
+
+    // PrintError's first JSR to CharacterOut, at $FF2F, returns to $FF32; the step from there ends its call.
+    const print = (await request("disassemble", { memoryReference: "0xFF2F", instructionCount: 1 })).instructions[0];
+    await request("setInstructionBreakpoints", { breakpoints: [{ instructionReference: "0xFF32" }] });
+    await request("continue", { threadId: 4 });
+    await stoppedOn("instruction breakpoint", 1);
+    await request("setInstructionBreakpoints", { breakpoints: [] });
+    await request("next", { threadId: 1, granularity: "instruction" });
+    await stoppedOn("step", 1);
+    const handedOff = (await request("retro/cycles")).calls;
+
+    // CALL 17, LD 13 and RET 10, with the wait state that held the RET's fetch as the 6502 took the bus.
+    assert.equal(handedOff.find(entry => entry.path === second && entry.line === handOffLine("call io"))?.cycles, 41);
+
+    // JSR 6, CharacterOut's JMP 5, STA 4 and RTS 6, with the 11 cycles the 6502 waited while the Z80 had the bus.
+    assert.equal(handedOff.find(entry => entry.path === print.location.path && entry.line === print.line)?.cycles, 32);
+
+    // A reset, or a new card for the one taken out, while the Z80 is in a call drops the call uncounted: the Z80 starts
+    // again from zero with SP at $FFFF. The 6502's warm start at $0300 gives it the bus, a JP at zero goes back to the
+    // program, and its call counts afresh.
+    const bumpCall = async () => (await request("retro/cycles")).calls
+        .find(entry => entry.path === source && entry.line === line("call bump"))?.cycles;
+    for (const swap of [false, true]) {
+        events.length = 0;
+        await request("launch", { machine: "apple2", model: "iiplus", softCard: 4, source, stopOnEntry: true, speed: "max" });
+        await request("configurationDone");
+        await stoppedOn("entry", 4);
+        await request("writeMemory", { memoryReference: "0x0300", data: Buffer.from([0x8D, 0x00, 0xC4, 0x4C, 0x00, 0x03]).toString("base64") });
+        await request("writeMemory", { memoryReference: "0x03F2", data: Buffer.from([0x00, 0x03, 0x03 ^ 0xA5]).toString("base64") });
+        await request("writeMemory", { memoryReference: "z80:0x0000", data: Buffer.from([0xC3, 0x00, 0x01]).toString("base64") });
+        await request("next", { threadId: 4 });
+        await stoppedOn("step", 4);
+        await request("next", { threadId: 4 });
+        await stoppedOn("step", 4);
+        await request("stepIn", { threadId: 4 });
+        assert.equal((await stoppedOn("step", 4)).line, line("inc a"));
+        if (swap) {
+            await request("retro/hardware", { id: "slot4", action: "removeCard" });
+            await request("retro/hardware", { id: "slot4", action: "addSoftCard" });
+        } else {
+            await request("retro/reset", {});
+        }
+
+        await request("setInstructionBreakpoints", { breakpoints: [{ instructionReference: "z80:0x0000" }] });
+        await request("continue", { threadId: 1 });
+        await stoppedOn("instruction breakpoint", 4);
+        await request("setInstructionBreakpoints", { breakpoints: [] });
+        await request("next", { threadId: 4, granularity: "instruction" });
+        await stoppedOn("step", 4);
+        assert.equal(await bumpCall(), undefined, swap ? "a new card" : "a reset");
+        await request("setBreakpoints", { source: { path: source }, breakpoints: [{ line: line("ld [$E400],a") }] });
+        await request("continue", { threadId: 4 });
+        await stoppedOn("breakpoint", 4);
+        await request("setBreakpoints", { source: { path: source }, breakpoints: [] });
+        assert.equal(await bumpCall(), 31, swap ? "a new card" : "a reset");
+    }
 
     // A source is the Z80's when a build for the 6502 would make it Z80 code, as .ifp02 around its .cpu does, and it
     // builds as that build would: code under the same .ifp02 is there.

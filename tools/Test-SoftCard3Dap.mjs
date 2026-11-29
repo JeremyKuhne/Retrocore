@@ -5,10 +5,10 @@
 // The SoftCard /// on the Apple III through the debug adapter, from the SDK's ROMs. A .cpu Z80 source launched on an
 // Apple III with the card loads where the Z80's addresses reach and stops at its entry on the "SoftCard /// Z80"
 // thread; it steps by line, into and out of a call, stops at a source breakpoint and at a data breakpoint on the
-// Z80's own addresses, and gives the bus back with OUT ($00),A. The card is a slot's hardware row that comes out and
-// goes back in, and a saved machine brings it back. When the SoftCard /// CP/M Master disk is there
-// (RETROCORE_SOFTCARD3, or softcard3 under the external-files folder), CP/M boots to an instruction breakpoint at
-// the Z80's first instruction and then to its prompt.
+// Z80's own addresses, counts its lines and calls in the Z80's T-states, and gives the bus back with OUT ($00),A. The
+// card is a slot's hardware row that comes out and goes back in, and a saved machine brings it back. When the
+// SoftCard /// CP/M Master disk is there (RETROCORE_SOFTCARD3, or softcard3 under the external-files folder), CP/M
+// boots to an instruction breakpoint at the Z80's first instruction and then to its prompt.
 
 import { startDap } from "./DapClient.mjs";
 import { resolve, join } from "node:path";
@@ -127,6 +127,11 @@ try {
     assert.equal(frame.line, line("out [$00],a"));
     await request("setDataBreakpoints", { breakpoints: [] });
     assert.equal((await request("evaluate", { expression: "[$2200]" })).result, "$13 (19)");
+
+    // The call's count is in the Z80's T-states, as its lines' are: CALL 17, INC A 4 and RET 10.
+    const counts = await request("retro/cycles");
+    assert.equal(counts.lines.find(entry => entry.path === source && entry.line === line("call bump"))?.cycles, 17);
+    assert.equal(counts.calls.find(entry => entry.path === source && entry.line === line("call bump"))?.cycles, 31);
 
     // Giving the bus back: the step ends on the Z80 thread, waiting at its next instruction, and the 6502 runs on
     // when continued; a pause stops it on its own thread. The 6502 is in the boot ROM's diagnostics, whose memory

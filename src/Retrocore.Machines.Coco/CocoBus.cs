@@ -153,6 +153,10 @@ public sealed partial class CocoBus : IProcessorBus
     ///  Gets or sets the disk controller cartridge, or null; a ROM pack in <see cref="Cartridge"/> takes the slot's
     ///  ROM space from it, as a Multi-Pak's switch would.
     /// </summary>
+    /// <remarks>
+    ///  Replacing this reference does not eject or save the outgoing controller's caller-owned media. The caller
+    ///  retains responsibility for that controller and its media.
+    /// </remarks>
     public CocoDiskController? DiskController { get; set; }
 
     // The ROM in the cartridge slot.

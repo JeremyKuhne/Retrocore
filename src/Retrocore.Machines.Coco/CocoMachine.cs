@@ -21,6 +21,8 @@ namespace Retrocore.Machines.Coco;
 public sealed class CocoMachine : IMachine
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<CocoMemoryArea>();
+    private CocoDiskController? _devicesController;
+    private IDevice[]? _devices;
 
     /// <summary>
     ///  Builds a Color Computer and starts its reset sequence.
@@ -46,7 +48,6 @@ public sealed class CocoMachine : IMachine
         Processor = new(Bus);
         Processor.Reset();
         Cassette = new(Bus);
-        Devices = diskController is null ? [Cassette] : [Cassette, .. diskController.Drives];
     }
 
     /// <summary>
@@ -75,9 +76,22 @@ public sealed class CocoMachine : IMachine
     public CocoCassetteDrive Cassette { get; }
 
     /// <summary>
-    ///  Gets the devices: the cassette recorder and any disk drives.
+    ///  Gets the devices: the cassette recorder and the current disk controller's drives.
     /// </summary>
-    public IReadOnlyList<IDevice> Devices { get; }
+    public IReadOnlyList<IDevice> Devices
+    {
+        get
+        {
+            CocoDiskController? controller = Bus.DiskController;
+            if (_devices is null || controller != _devicesController)
+            {
+                _devices = controller is null ? [Cassette] : [Cassette, .. controller.Drives];
+                _devicesController = controller;
+            }
+
+            return _devices;
+        }
+    }
 
     /// <summary>
     ///  Gets the CPU's bus activity in the last cycle.

@@ -1,0 +1,110 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Debug;
+using Retrocore.Machines.Commodore.C64;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Perf;
+
+/// <summary>
+///  A machine to measure: how to build it, the keys its boot asks for, the prompt it idles at, and what it needs
+///  that might be missing.
+/// </summary>
+/// <param name="Name">The benchmark's name for it.</param>
+/// <param name="Prompt">The start of a screen row that shows it is at its prompt.</param>
+/// <param name="Keys">The keys its boot asks for, such as Return for MEMORY SIZE?.</param>
+/// <param name="Missing">Why it cannot be built, or null.</param>
+/// <param name="Build">Builds it at power-on.</param>
+internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, Func<string?> Missing, Func<MachineLoop> Build)
+{
+    /// <summary>
+    ///  Gets the bytes to write once it is at its prompt, so that it stays there.
+    /// </summary>
+    internal IReadOnlyList<(ushort Address, byte Value)> Pokes { get; init; } = [];
+
+    // The folder of external files the tests read: RETROCORE_CACHE, or %USERPROFILE%\Retrocore.
+    private static string ExternalRoot => Environment.GetEnvironmentVariable("RETROCORE_CACHE")
+        ?? Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Retrocore");
+
+    // The Altair's CP/M 2.2b disk, where AltairDiskTests reads it.
+    private static string AltairDisk => Path.Join(
+        Environment.GetEnvironmentVariable("RETROCORE_ALTAIR_DISK") ?? Path.Join(ExternalRoot, "altair-disk"),
+        "cpm22b-56k.dsk");
+
+    // The Model 100's ROM folder, where Trs80Model100RomTests reads it.
+    private static string Model100Roms =>
+        Environment.GetEnvironmentVariable("RETROCORE_TRS80M100_ROMS") is { Length: > 0 } configured
+            ? configured
+            : Path.Join(ExternalRoot, "trs80m100-roms");
+
+    // MAME's c64 set, where C64MachineTests reads it.
+    private static string C64RomDirectory => Path.Join(
+        Environment.GetEnvironmentVariable("RETROCORE_C64_ROMS") ?? Path.Join(ExternalRoot, "c64-roms", "extract"),
+        "c64");
+
+    /// <summary>
+    ///  Gets every machine measured.
+    /// </summary>
+    internal static IReadOnlyList<MachineLoopCase> All { get; } =
+    [
+        // Level II asks MEM SIZE?; the Model III asks Cass? and then Memory Size?.
+        Launch("trs80-model1", "READY", "\r", """{ "machine": "trs80-model1" }"""),
+        Launch("trs80-model3", "READY", "\r\r", """{ "machine": "trs80-model3" }"""),
+        Launch("pet", "READY.", "", """{ "machine": "pet" }"""),
+        Launch("vic20-1541", "READY.", "", """{ "machine": "vic20", "diskUnits": [8] }"""),
+        Launch("atari800", "READY", "", """{ "machine": "atari800" }"""),
+        Launch("coco2", "OK", "", """{ "machine": "coco" }"""),
+        Launch("coco3", "OK", "", """{ "machine": "coco", "model": "coco3" }"""),
+        Launch("bbc", ">", "", """{ "machine": "bbc" }"""),
+
+        // The clock is set, as it otherwise starts at the host's time. The ROM turns the power off after ten idle
+        // minutes, and the CPU then stops, so the power-off timer ($F931) and the POWER setting it reloads from
+        // ($F657) are cleared to 0, never off, as POWER CONT does.
+        new("trs80-model100", "Select:", "",
+            MissingModel100Rom,
+            () => new DebugTargetLoop(new JsonObject
+            {
+                ["machine"] = "trs80-model100",
+                ["romDirectory"] = Model100Roms,
+                ["time"] = "2026-01-01T00:00:00"
+            }))
+        {
+            Pokes = [(0xF931, 0), (0xF657, 0)]
+        },
+
+        new("altair-cpm", "A>", "",
+            () => File.Exists(AltairDisk) ? null : $"its CP/M disk, {AltairDisk}, is missing (RETROCORE_ALTAIR_DISK).",
+            () => new DebugTargetLoop(new JsonObject
+            {
+                ["machine"] = "altair",
+                ["disks"] = new JsonArray(AltairDisk)
+            })),
+
+        new("c64", "READY.", "",
+            MissingC64Roms,
+            () => new C64Loop(C64Roms.LoadFromDirectory(C64RomDirectory))),
+    ];
+
+    // A machine that needs nothing outside the repository: its launch assembles its ROMs from the SDK's sources,
+    // unless its ROM variable names dumps.
+    private static MachineLoopCase Launch(string name, string prompt, string keys, string configuration) =>
+        new(name, prompt, keys, () => null, () => new DebugTargetLoop(
+            JsonNode.Parse(configuration) as JsonObject ?? throw new InvalidOperationException("A launch is an object.")));
+
+    // Why the Model 100 cannot be built: its launch finds its ROM in none of the places it looks.
+    private static string? MissingModel100Rom() =>
+        Trs80Model100DebugTarget.FindRom(Model100Roms, ["m100rom.m12", "m100.bin", "m100rom.bin"]) is not null
+            ? null
+            : $"its ROM, m100rom.m12, is not in {Model100Roms} (RETROCORE_TRS80M100_ROMS).";
+
+    // Why the 64 cannot be built: a chip of MAME's set is missing.
+    private static string? MissingC64Roms()
+    {
+        string[] chips = ["901226-01.u3", C64Roms.KernalFile(3), "901225-01.u5"];
+        return chips.All(name => File.Exists(Path.Join(C64RomDirectory, name)))
+            ? null
+            : $"MAME's c64 set is not in {C64RomDirectory} (RETROCORE_C64_ROMS).";
+    }
+}

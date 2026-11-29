@@ -757,3 +757,40 @@ solution-wide timing. The emulator cycle and PGO paths are unchanged.
 
 - The Model I's loop (`Trs80Machine.StepCycle`: the Z80 plus `Trs80Bus.Tick` per T-state).
 - The Disk II sequencer with a disk in the drive: two sequencer steps per CPU cycle.
+
+## Machine-loop baselines (2026-11-29)
+
+`MachineLoopBenchmarks` and `I8080Benchmarks` in `tests/Retrocore.Perf` (raw rows in `MachineLoopResults.csv`). Each
+machine is built as a launch builds it, its ROMs assembled from the SDK's sources (the Model 100's from its dump),
+booted from power-on and left idling at its prompt; the timed path is the debug target's untracked `RunCycles`,
+200,000 cycles a call. A launch's ROM variable (such as `RETROCORE_PET_ROMS`) would put dumps in place of the SDK's;
+none was set, and setup writes any that is. Setup checks the prompt is on the screen and that running ends where
+debugger stepping ends (cycle count, all 64K, picture); cleanup checks every cycle asked for ran. The workload is
+the ROM's idle loop (keyboard scan, cursor and timer interrupts, video), not a BASIC program, so it weighs devices
+more than the CPU. The Model 100's auto power-off is cleared ($F931 and $F657 set to 0), as its CPU otherwise stops
+after ten idle minutes.
+
+Two BenchmarkDotNet runs, default job (every row in the first, the Model 100's in a second after its power-off fix),
+Release .NET 11.0.0 JIT, x86-64-v4, AMD Ryzen 7 9700X (3.79 GHz nominal), affinity `0x50` (BDN `--affinity 80`).
+Host cycles per cycle are at the nominal clock. No allocations in any case.
+
+| Machine | Workload | ns/cycle | M cycles/s | × real time | Host cycles/cycle |
+| --- | --- | ---: | ---: | ---: | ---: |
+| TRS-80 Model I | Level II 1.3 at READY | 6.99 | 143.1 | 80.7 | 26 |
+| TRS-80 Model III | Model III BASIC at READY | 7.81 | 128.0 | 63.1 | 30 |
+| PET 2001 (BASIC 2) | READY. | 15.86 | 63.1 | 63.1 | 60 |
+| VIC-20 with a 1541 on unit 8 | READY. | 75.28 | 13.3 | 13.0 | 285 |
+| Atari 800 | Atari BASIC at READY | 118.72 | 8.4 | 4.7 | 450 |
+| CoCo 2 | Extended Color BASIC 1.1 at OK | 18.14 | 55.1 | 61.6 | 69 |
+| CoCo 3 | Extended Color BASIC 2.0 at OK | 19.85 | 50.4 | 56.3 | 75 |
+| BBC Micro Model B | BASIC at > (DFS) | 54.22 | 18.4 | 9.2 | 205 |
+| TRS-80 Model 100 | menu at Select: | 10.23 | 97.8 | 39.8 | 39 |
+| Altair 8800 | CP/M 2.2b at A> | 6.05 | 165.2 | 82.6 | 23 |
+| 8080 core, `StepCycle` | RAM loop (loads, stores, ALU, stack, calls) | 2.34 | 427.9 (states) | | 9 |
+
+Not measured: the C64, whose ROM dumps (MAME's `c64` set) are not on this machine; it runs once a `c64` folder
+holding them is in `RETROCORE_C64_ROMS`, or in `c64-roms\extract` of the external test data. The BBC's steps count
+the stretched 1 MHz-bus cycles, so it ran 0.14% more cycles than asked and its rate is understated by that much. The
+Atari, VIC-20 with its 1541 (a second 6502 and VIAs) and BBC are the slowest loops by far, 7.8–17 times the Model
+I's cost per cycle. One run each, with no A/B; use these as the before numbers for an optimization only after
+re-measuring on the same machine.

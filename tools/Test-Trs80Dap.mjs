@@ -9,14 +9,14 @@
 
 import { resolve, join, relative, isAbsolute, sep } from "node:path";
 import { readFileSync, existsSync, unlinkSync, statSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, homedir } from "node:os";
 import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Trs80", "Roms");
 const level2 = join(sdkRoms, "Level2.asm");
-const cache = process.env.RETROCORE_CACHE || join(process.env.USERPROFILE ?? "", "Retrocore");
+const cache = process.env.RETROCORE_CACHE || join(homedir(), "Retrocore");
 const dos = process.env.RETROCORE_TRS80_DOS ?? join(cache, "trs80-disks", "NEWDOS_80sssd_jv1.DSK");
 
 // An image in the cache, which saves only as another file, or a read-only file mounts write-protected; any other

@@ -71,7 +71,7 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
 
     // The decode of each 1K page, rebuilt when the map, the paging or the 4P's boot ROM changes: the page's offset in
     // _ram, or one of the codes below. Every boundary but the printer's falls on a 1K page, so only the printer's
-    // page, and the pages of devices, are decoded on each access.
+    // page, the pages of devices and reads of unmapped pages are decoded on each access.
     private const int PageShift = 10;
     private const int PageMask = (1 << PageShift) - 1;
     private const int ReadsRom = -1;
@@ -191,8 +191,8 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
     }
 
     /// <summary>
-    ///  Reads by decoding the memory map rather than through the page table, as the printer's and the devices'
-    ///  pages read.
+    ///  Reads by decoding the memory map rather than through the page table, as the printer's, the devices' and the
+    ///  unmapped pages read.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The byte read.</returns>
@@ -436,8 +436,8 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
         Video.Page = value >> 7;
     }
 
-    // Decodes each page from its first address: RAM and ROM fill whole pages, and the printer's page and the pages
-    // of the keyboard and video are decoded on each access.
+    // Decodes each page from its first address: RAM and ROM fill whole pages, and the printer's page, the pages of the
+    // keyboard and video and reads of unmapped pages are decoded on each access.
     private void RebuildPages()
     {
         int printerPage = _map < 2 ? 0x37E8 >> PageShift : -1;

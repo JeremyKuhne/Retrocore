@@ -28,10 +28,10 @@ run as well.
 | CPU | | The 80C85 at 2.4576 MHz, state for state ([`Retrocore.Cpu.I8080`](../src/Retrocore.Cpu.I8080)). |
 | ROM | `$0000`-`$7FFF` | The main ROM, or the option ROM while port `$E0` bit 0 is set. |
 | RAM | `$8000`-`$FFFF` | 8, 16, 24 or 32 KB (`ramKilobytes`, 32 by default), filled down from `$FFFF`. Addresses below it read `$FF` and lose writes. |
-| 81C55 | Ports `$B0`-`$BF` | [`Pio8155`](../src/Retrocore.Core/Machines/Chips/Pio8155.cs): ports A and B strobe the keyboard and select the LCD drivers; port A also drives the clock; port B turns the power off and drives the buzzer; port C reads the clock. Its timer can drive the buzzer. |
-| LCD | Ports `$F0`-`$FF` | Ten HD44102 drivers ([`Lcd44102`](../src/Retrocore.Core/Machines/Chips/Lcd44102.cs)); even ports take instructions and give status, odd ports display data. |
+| 81C55 | Ports `$B0`-`$BF` | [`Pio8155`](../src/Retrocore.Machines.Chips/Pio8155.cs): ports A and B strobe the keyboard and select the LCD drivers; port A also drives the clock; port B turns the power off and drives the buzzer; port C reads the clock. Its timer can drive the buzzer. |
+| LCD | Ports `$F0`-`$FF` | Ten HD44102 drivers ([`Lcd44102`](../src/Retrocore.Machines.Chips/Lcd44102.cs)); even ports take instructions and give status, odd ports display data. |
 | Keyboard | Ports `$E0`-`$EF` (the ROM reads `$E8`) | The 9x8 matrix ([`Trs80Model100Keyboard`](../src/Retrocore.Machines.Trs80Model100/Trs80Model100Keyboard.cs)). |
-| Clock | Port A, port C, `$E0` bit 2 | The uPD1990AC ([`Rtc1990`](../src/Retrocore.Core/Machines/Chips/Rtc1990.cs)); its TP output drives RST 7.5 at 256 Hz. |
+| Clock | Port A, port C, `$E0` bit 2 | The uPD1990AC ([`Rtc1990`](../src/Retrocore.Machines.Chips/Rtc1990.cs)); its TP output drives RST 7.5 at 256 Hz. |
 | Option ROM | `$0000`-`$7FFF` | Up to 32 KB (`optionRom`); an empty socket reads `$FF`. |
 
 The cassette and the buzzer are connected (see [The cassette](#the-cassette) and [Sound](#sound)). The UART (`$C0`

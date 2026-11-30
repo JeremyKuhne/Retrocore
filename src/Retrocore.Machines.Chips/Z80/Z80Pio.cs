@@ -27,7 +27,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
     /// <param name="inputA">Reads port A's input pins.</param>
     /// <param name="inputB">Reads port B's input pins.</param>
     /// <param name="outputB">Takes what port B outputs.</param>
-    internal Z80Pio(Func<byte> inputA, Func<byte> inputB, Action<byte>? outputB = null)
+    public Z80Pio(Func<byte> inputA, Func<byte> inputB, Action<byte>? outputB = null)
     {
         _ports = [new(inputA, sink: null), new(inputB, outputB)];
     }
@@ -44,7 +44,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
     /// </summary>
     /// <param name="register">0 A data, 1 B data, 2 A control, 3 B control.</param>
     /// <returns>The value.</returns>
-    internal byte Read(int register)
+    public byte Read(int register)
     {
         Z80PioPort port = _ports[register & 1];
         if ((register & 2) != 0) { return 0xFF; }
@@ -67,7 +67,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
     ///  Resets the PIO, as the Z80's reset does: both ports go to mode 1, their pins float, and their interrupts are
     ///  disabled and masked. The output latches keep their values, as the chip's do.
     /// </summary>
-    internal void Reset()
+    public void Reset()
     {
         foreach (Z80PioPort port in _ports)
         {
@@ -88,7 +88,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
     /// </summary>
     /// <param name="register">0 A data, 1 B data, 2 A control, 3 B control.</param>
     /// <param name="value">The value.</param>
-    internal void Write(int register, byte value)
+    public void Write(int register, byte value)
     {
         Z80PioPort port = _ports[register & 1];
         if ((register & 2) == 0)
@@ -140,7 +140,7 @@ public sealed class Z80Pio : IZ80DaisyDevice
     /// <summary>
     ///  Watches the bit control ports' inputs, interrupting when their condition becomes true.
     /// </summary>
-    internal void Tick()
+    public void Tick()
     {
         foreach (Z80PioPort port in _ports)
         {

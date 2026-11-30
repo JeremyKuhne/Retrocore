@@ -115,7 +115,7 @@ Answered 2026-11-25:
    - `c64`: `video` ntsc (6567R8), ntsc-r56a (the early 6567R56A) or pal (6569); `kernalRevision` 3 (the default), 2 or 1; `sid` 6581 or 8580.
    - `c128`: `video` ntsc or pal; `romRevision` 1986 (the default) or 1985. C64 mode and CP/M mode are how it runs,
      not models.
-3. **The chips are shared parts.** `Cia6526`, `Sid` and `Vic6560` go into `Retrocore.Core`'s chips beside `Via6522`
+3. **The chips are shared parts.** `Cia6526`, `Sid` and `Vic6560` go into `Retrocore.Machines.Chips` beside `Via6522`
    and `Pokey`; the VIC-II and VDC stay in the Commodore project, since only it uses them.
 4. **The SID is our own model**, written from the data sheet and Commodore's and Bob Yannes's descriptions, and
    checked against MAME's output and recordings of real chips. reSID, which MAME and VICE use, is GPL and Retrocore
@@ -201,7 +201,7 @@ Still to fetch, each shown before it is fetched:
 **Built 2026-11-25.** Phase V2 made one change to it: the VIC fetches only the board's RAM,
 not the expansion port's 3K at `$0400`, which the Programmer's Reference Guide says it cannot access.
 
-- **`Vic6560`** (in `Retrocore.Core`'s chips, with `IVicMemory` and `VicVideoStandard`):
+- **`Vic6560`** (in `Retrocore.Machines.Chips`, with `IVicMemory` and `VicVideoStandard`):
   - 65 cycles × 261 lines (NTSC) or 71 × 312 (PAL), at 14.318 MHz / 14 or 4.434 MHz / 4.
   - It draws four dots a cycle and fetches a character's code and colour, then its row of dots, two fetches in two
     cycles. It takes the window's columns at each line's second cycle and its rows at the frame's first line, as
@@ -508,7 +508,7 @@ and `.petbasic.bas` still accepted everywhere and the `retrocore-petbasic` langu
 Built in steps, each a pull request reviewed before the next (started 2026-11-28 after "Start the next item in the
 Commodore plan"):
 
-1. **C1a. The CIA.** `Cia6526` in `Retrocore.Core`'s chips: the ports, both timers with their start, stop and load
+1. **C1a. The CIA.** `Cia6526` in `Retrocore.Machines.Chips`: the ports, both timers with their start, stop and load
    delays and every timer B input, PB6 and PB7, the time-of-day clock and alarm, the shift register, FLAG, and the
    interrupt control register, with the 6526's and 8521's IRQ timing as `Cia6526Revision`.
 2. **C1b. The machine to `READY.`** `C64Machine`, `C64Bus` and `C64Roms`: the 6510's port, the PLA's banking against

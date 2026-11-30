@@ -59,7 +59,7 @@ public sealed class Z80Sio : IZ80DaisyDevice
     /// </summary>
     /// <param name="register">0 A data, 1 A control, 2 B data, 3 B control.</param>
     /// <returns>The value.</returns>
-    internal byte Read(int register)
+    public byte Read(int register)
     {
         int channel = (register >> 1) & 1;
         if ((register & 1) == 0)
@@ -84,7 +84,7 @@ public sealed class Z80Sio : IZ80DaisyDevice
     /// </summary>
     /// <param name="register">0 A data, 1 A control, 2 B data, 3 B control.</param>
     /// <param name="value">The value.</param>
-    internal void Write(int register, byte value)
+    public void Write(int register, byte value)
     {
         int channel = (register >> 1) & 1;
         if ((register & 1) == 0)

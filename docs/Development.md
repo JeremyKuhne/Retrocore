@@ -186,7 +186,7 @@ C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference 
 
 | Project | What it holds |
 | --- | --- |
-| [`Retrocore.Core`](../src/Retrocore.Core) | Shared instruction-set (`Isa`), CPU, bus, machine/device abstractions, and common chip models (6845 CRTC, 6560 VIC, 6821 PIA, 6522 VIA, 6532 RIOT, 6530 MIOT, 8155 PIO, 6850 ACIA, POKEY, SN76489, HD44102, uPD1990AC). |
+| [`Retrocore.Core`](../src/Retrocore.Core) | Shared instruction-set (`Isa`), CPU, bus, machine/device abstractions. |
 | [`Retrocore.Cpu.I8080`](../src/Retrocore.Cpu.I8080) | State-exact Intel 8080 and 8085, with the 8085's interrupts, `RIM`/`SIM`, and undocumented instructions and flags ([instruction set](../src/Retrocore.Cpu.I8080/I8080Isa.txt)). |
 | [`Retrocore.Cpu.M6502`](../src/Retrocore.Cpu.M6502) | Cycle-exact 6502 family: NMOS 6502, WDC 65C02, and Rockwell 65C02 ([opcode tables](../src/Retrocore.Cpu.M6502/OpcodeTables.txt)). |
 | [`Retrocore.Cpu.M6809`](../src/Retrocore.Cpu.M6809) | Cycle-exact Motorola MC6809 with indexed postbytes, interrupts, and `SYNC`/`CWAI` ([instruction set](../src/Retrocore.Cpu.M6809/M6809Isa.txt)). |
@@ -196,7 +196,7 @@ C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference 
 | [`Retrocore.Pascal`](../src/Retrocore.Pascal) | Apple Pascal p-code, disassembler, decompiler, compiler-listing mapping, p-machine runtime state on the Apple II and Apple III, and SDK Pascal and interpreter sources ([`Sdk/`](../src/Retrocore.Pascal/Sdk)). |
 | [`Retrocore.Media`](../src/Retrocore.Media) | Disk, tape, and block media: WOZ, DOS 3.3 and 3.2 (`.dsk`, `.do`, `.d13`), ProDOS block images, SOS and Apple Pascal volumes, sector floppies (DMK, IMD, raw images, JV1, JV3, JVC), Commodore D64/D67/G64/TAP, Acorn SSD/DSD/UEF, Atari ATR/XFD, and CAS/WAV tapes. |
 | [`Retrocore.Input`](../src/Retrocore.Input) | SDL3 game controller discovery and polling, mapped to emulated joysticks and paddles. |
-| [`Retrocore.Machines.Chips`](../src/Retrocore.Machines.Chips) | Western Digital FD1771 and FD179x floppy disk controllers and drives, and Z80 PIO, SIO, CTC, and DMA peripherals. |
+| [`Retrocore.Machines.Chips`](../src/Retrocore.Machines.Chips) | Off-the-shelf chips: 6845 CRTC, 6560 VIC, 6821 PIA, 6522 VIA, 6526 CIA, 6532 RIOT, 6530 MIOT, 8155 PIO, 6850 ACIA, POKEY, SN76489, HD44102, uPD1990AC, Western Digital FD1771 and FD179x floppy disk controllers and drives, and Z80 PIO, SIO, CTC, and DMA peripherals. |
 | [`Retrocore.Machines.Apple1`](../src/Retrocore.Machines.Apple1) | Apple-1: 6821 PIA, video terminal, keyboard, Apple Cassette Interface, and SDK ROM sources. |
 | [`Retrocore.Machines.Apple2`](../src/Retrocore.Machines.Apple2) | Apple II, II Plus, and IIe (original and enhanced), peripheral cards (Disk II, Mockingboard, Mouse, SmartPort/3.5, ProFile, Z80 SoftCard), and SDK ROM and DOS sources. |
 | [`Retrocore.Machines.Apple3`](../src/Retrocore.Machines.Apple3) | Apple III: banked bus and extended addressing, video, keyboard, clock, serial, Disk III, ProFile, SoftCard III, and SDK boot ROM, SOS 1.3, and Business BASIC sources. |

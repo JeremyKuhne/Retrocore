@@ -167,7 +167,7 @@ Hardware Manual instead.
   - `Retrocore.Machines.Atari` holds `AtariMachine` (also the `IVideoSource`), `AtariBus`, `Antic`, `Gtia`,
     `AtariPalette`, `AtariKeyboard` with `AtariKey` and `AtariConsoleKeys`, `AtariAudio`, `AtariRoms`,
     `AtariCartridge`, `AtariModel`, `AtariVideoStandard`, `AtariGraphicsChip`, `AtariMemoryArea` and `AtariTiming`.
-  - `Retrocore.Core` gains `Pokey`, built by a subagent from the Altirra manual's chapter 5: timers with their
+  - `Retrocore.Machines.Chips` gains `Pokey`, built by a subagent from the Altirra manual's chapter 5: timers with their
     `N+4` and `N+7` periods and borrow delays, the 64 kHz and 15 kHz clocks' phases, the 4-, 5-, 9- and 17-bit
     polynomial counters and `RANDOM`, the audio channels with distortion, volume-only, high-pass filters and two-tone,
     the keyboard scan with its debounce state machine, the pots, serial transmit and a byte-level receive, and the
@@ -387,8 +387,8 @@ the Atari project references the TRS-80's, as the Color Computer already does fo
 refactor of its own.
 
 - **What was added:**
-  - `Retrocore.Core`: `Riot6532` and `RiotBase`, copied unchanged from the PET branch, so whichever branch merges second
-    takes the same files.
+  - `Retrocore.Machines.Chips`: `Riot6532` and `RiotBase`, copied unchanged from the PET branch, so whichever branch
+    merges second takes the same files.
   - `Retrocore.Machines.Atari`:
     - `Atari810`, the drive, with `Atari810Bus` (its memory map) and `Atari810Disk` (an image laid out on tracks).
     - `Atari810Firmware`, which finds MAME's `atari810` chips (revision C, else B) and tells the revisions apart by

@@ -74,7 +74,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
     /// <param name="writeMemory">Writes memory.</param>
     /// <param name="readPort">Reads an I/O port.</param>
     /// <param name="writePort">Writes an I/O port.</param>
-    internal Z80Dma(
+    public Z80Dma(
         Func<ushort, byte> readMemory,
         Action<ushort, byte> writeMemory,
         Func<ushort, byte> readPort,
@@ -116,7 +116,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
     ///  Reads the next byte of the read sequence, or the status byte.
     /// </summary>
     /// <returns>The byte.</returns>
-    internal byte Read()
+    public byte Read()
     {
         if (_readBack.Count == 0) { StartReadSequence(); }
         return _readBack.Count > 0 ? _readBack.Dequeue() : _status;
@@ -126,7 +126,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
     ///  Writes a register byte.
     /// </summary>
     /// <param name="value">The value.</param>
-    internal void Write(byte value)
+    public void Write(byte value)
     {
         if (_follow.TryDequeue(out Action<byte>? next))
         {
@@ -170,7 +170,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
     /// <summary>
     ///  Moves a byte when enabled and ready, at most one every four clocks.
     /// </summary>
-    internal void Tick()
+    public void Tick()
     {
         if (_cooldown > 0) { _cooldown--; }
         if (!Enabled || _cooldown > 0 || !(_forceReady || Ready == _readyHigh)) { return; }

@@ -83,6 +83,35 @@ public sealed class Apple2SoftCardTests
     }
 
     /// <summary>
+    ///  WAIT holds the Z80 at its next instruction's opcode fetch, its first T-state and a wait state run. Given the
+    ///  bus back without a reset, it is still at that instruction, nothing of it run, until it steps; a debugger
+    ///  observes the instruction there.
+    /// </summary>
+    [TestMethod]
+    public void ResumesAtTheInstructionItWaitedAt()
+    {
+        Apple2Machine machine = Machine(Apple2Model.IIPlus);
+        SoftCard card = machine.Bus.InstallSoftCard(slot: 4);
+        Load(machine, 0x1000, [0x32, 0x00, 0xE4, 0x3E, 0x43, 0x76]);     // ld [$E400],a; ld a,$43; halt
+        Start(machine);
+        machine.Run(200);
+        card.OwnsBus.Should().BeFalse();
+        card.WaitingAtInstruction.Should().BeTrue();
+        card.HeldTStates.Should().Be(2, "the fetch's first T-state and one wait state");
+        card.Processor.Registers.PC.Should().Be(0x0003);
+
+        card.TakeBus();
+        card.Running.Should().BeTrue();
+        card.WaitingAtInstruction.Should().BeTrue("nothing of the instruction has run since");
+        card.HeldTStates.Should().Be(2);
+
+        card.StepTState(heldAddress: 0);
+        card.Processor.FetchedOpcode.Should().BeTrue();
+        card.WaitingAtInstruction.Should().BeFalse("the opcode's read has run");
+        card.HeldTStates.Should().Be(0);
+    }
+
+    /// <summary>
     ///  A debugger's <see cref="Z80Card.TakeBus"/> starts the Z80 where it is pointed and spends the reset the card
     ///  had waiting, so the next switch resumes the program rather than starting the Z80 from zero.
     /// </summary>
@@ -336,6 +365,89 @@ public sealed class Apple2SoftCardTests
         bus.IsSlotFree(5).Should().BeTrue();
         bus.InstallMockingboard();
         ((Action)(() => bus.InstallSoftCard(slot: 4))).Should().Throw<InvalidOperationException>();
+    }
+
+    /// <summary>
+    ///  A supervision timer, as the SoftCard ///'s, can take the bus with the Z80 between instructions. The next
+    ///  instruction is the one it waits at, even when it gets the bus back after only its fetch's first T-state.
+    /// </summary>
+    /// <param name="waits">Whether WAIT holds the fetch before the bus comes back.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void StoppedBetweenInstructionsWaitsAtTheNext(bool waits)
+    {
+        BareZ80Card card = new();
+        card.Memory[0] = 0x00;     // nop
+        card.Memory[1] = 0x3C;     // inc a
+        card.Give();
+        for (int tState = 0; tState < 4; tState++) { card.StepTState(heldAddress: 0); }
+        card.Processor.IsInstructionBoundary.Should().BeTrue("the NOP ended");
+
+        card.Take();
+        card.StepTState(heldAddress: 0);
+        if (waits)
+        {
+            card.StepTState(heldAddress: 0);
+            card.Running.Should().BeFalse("WAIT holds the fetch");
+        }
+
+        card.WaitingAtInstruction.Should().BeTrue();
+        card.HeldTStates.Should().Be(waits ? 2UL : 1UL);
+        card.Processor.Registers.PC.Should().Be(1);
+
+        card.Give();
+        card.WaitingAtInstruction.Should().BeTrue();
+        card.StepTState(heldAddress: 0);
+        card.WaitingAtInstruction.Should().BeFalse("the INC's opcode has been read");
+        for (int tState = 0; tState < 2; tState++) { card.StepTState(heldAddress: 0); }
+        card.Processor.IsInstructionBoundary.Should().BeTrue();
+        card.Processor.Registers.A.Should().Be(0x00, "A was $FF after reset; INC A wrapped it");
+    }
+
+    /// <summary>
+    ///  A Z80 given the bus and taken it again before it steps, as a 6502 read-modify-write of the switch can, still
+    ///  waits at the instruction it drained to.
+    /// </summary>
+    [TestMethod]
+    public void TakenBackBeforeItStepsStillWaitsAtTheInstruction()
+    {
+        BareZ80Card card = new();
+        card.Give();
+        for (int tState = 0; tState < 4; tState++) { card.StepTState(heldAddress: 0); }
+        card.Take();
+        card.StepTState(heldAddress: 0);
+        card.StepTState(heldAddress: 0);
+        card.WaitingAtInstruction.Should().BeTrue();
+
+        card.Give();
+        card.Take();
+        card.WaitingAtInstruction.Should().BeTrue("nothing of the instruction ran in between");
+        card.HeldTStates.Should().Be(2);
+
+        card.Give();
+        card.StepTState(heldAddress: 0);
+        card.WaitingAtInstruction.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A Z80 that drains to a boundary and gets the bus back before its next fetch begins is at an instruction as a
+    ///  running one is: once the fetch's first T-state runs, it is in that instruction, not waiting at it.
+    /// </summary>
+    [TestMethod]
+    public void GivenTheBusBackAtABoundaryRunsOn()
+    {
+        BareZ80Card card = new();
+        card.Give();
+        for (int tState = 0; tState < 4; tState++) { card.StepTState(heldAddress: 0); }
+        card.Take();
+        card.Processor.IsInstructionBoundary.Should().BeTrue();
+
+        card.Give();
+        card.StepTState(heldAddress: 0);
+        card.Processor.IsInstructionBoundary.Should().BeFalse();
+        card.WaitingAtInstruction.Should().BeFalse("the fetch began with the Z80 holding the bus");
+        card.HeldTStates.Should().Be(0);
     }
 
     private static Apple2Machine Machine(Apple2Model model)

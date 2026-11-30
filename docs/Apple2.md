@@ -83,9 +83,10 @@ Its Z80 borrows the Apple's memory while the 6502 waits:
   6502 reads once, at its next opcode's address, as the card lets it; `RefreshesHost` turns that off. A Z80 source
   line's cycle count is in Z80 T-states, as Zilog's timings give them (a `NOP` is 4), and so is a `CALL` or `RST`
   line's latest call: the T-states the Z80 runs, which stop while the 6502 has the bus. A 6502 `JSR` line's call and
-  the machine's total are in Apple cycles, which go on while the Z80 has it. The debugger misses the start of the
-  instruction the Z80 goes on with when the 6502 gives it the bus back (#329): a breakpoint there doesn't stop, and
-  neither that line nor a call made there is counted.
+  the machine's total are in Apple cycles, which go on while the Z80 has it. The instruction the Z80 goes on with when
+  the 6502 gives it the bus back is at a boundary, though its opcode fetch began before WAIT held it: a breakpoint
+  there stops, and its line counts that fetch's first T-state and the wait state as well. A 6502 instruction that
+  starts beside the Z80 finishing its own is observed as any other, so a `JSR` there counts.
 - **What it lacks.** The card has no ROM or RAM, and nothing decodes the Z80's `IN` and `OUT`. The DIP switches that
   wire the Apple's interrupts to the Z80 are left off, as CP/M expects.
 - **Switches.** In the Machine view, the card's row opens to two checkboxes: **Address translation** (on, as

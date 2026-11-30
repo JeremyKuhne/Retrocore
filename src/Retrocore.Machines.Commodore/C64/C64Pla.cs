@@ -55,6 +55,9 @@ public static class C64Pla
     /// </summary>
     public const int Standard = LoRam | HiRam | CharEn | Game | ExRom;
 
+    // The processor's bank of each 4K page for each configuration of the lines: 32 reads' maps then 32 writes'.
+    private static readonly C64Bank[][] s_maps = BuildMaps();
+
     /// <summary>
     ///  What answers the processor at an address.
     /// </summary>
@@ -62,7 +65,40 @@ public static class C64Pla
     /// <param name="lines">LORAM, HIRAM, CHAREN, GAME and EXROM's levels, a bit set where the line is high.</param>
     /// <param name="write">Whether the access writes.</param>
     /// <returns>What answers.</returns>
-    public static C64Bank Processor(int address, int lines, bool write)
+    public static C64Bank Processor(int address, int lines, bool write) =>
+        (uint)address <= 0xFFFF && (uint)lines < 32
+            ? s_maps[(write ? 32 : 0) + lines][address >> 12]
+            : Decode(address, lines, write);
+
+    /// <summary>
+    ///  Gets the processor's bank for each 4K page in one configuration of the lines, which the bus looks up by
+    ///  <c>address &gt;&gt; 12</c>. It is shared; the bus only reads it.
+    /// </summary>
+    /// <param name="lines">LORAM, HIRAM, CHAREN, GAME and EXROM's levels, 0-31.</param>
+    /// <param name="write">Whether the map is for writes.</param>
+    /// <returns>The 16 banks.</returns>
+    internal static C64Bank[] ProcessorMap(int lines, bool write) => s_maps[(write ? 32 : 0) + lines];
+
+    private static C64Bank[][] BuildMaps()
+    {
+        C64Bank[][] maps = new C64Bank[64][];
+        for (int map = 0; map < maps.Length; map++)
+        {
+            maps[map] = new C64Bank[16];
+            for (int page = 0; page < 16; page++) { maps[map][page] = Decode(page << 12, map & 31, map >= 32); }
+        }
+
+        return maps;
+    }
+
+    /// <summary>
+    ///  Decodes what answers the processor at an address from the lines, as the maps are built.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="lines">LORAM, HIRAM, CHAREN, GAME and EXROM's levels, a bit set where the line is high.</param>
+    /// <param name="write">Whether the access writes.</param>
+    /// <returns>What answers.</returns>
+    internal static C64Bank Decode(int address, int lines, bool write)
     {
         bool loram = (lines & LoRam) != 0;
         bool hiram = (lines & HiRam) != 0;

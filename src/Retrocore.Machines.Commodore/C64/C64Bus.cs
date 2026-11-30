@@ -58,6 +58,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     private readonly ulong[] _fadeEnd = new ulong[8];
     private ulong _cycles;
     private int _lines = C64Pla.Standard;
+
+    // The PLA's banks for reads and writes, by 4K page, in the lines' current configuration.
+    private C64Bank[] _readMap = C64Pla.ProcessorMap(C64Pla.Standard, write: false);
+    private C64Bank[] _writeMap = C64Pla.ProcessorMap(C64Pla.Standard, write: true);
     private double _mainsPhase;
     private bool _restore;
     private int _restorePulse;
@@ -153,7 +157,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     {
         if (Vic.BusUnavailable)
         {
-            return address >= 2 && C64Pla.Processor(address, _lines, write: false) == C64Bank.Io
+            return address >= 2 && _readMap[address >> 12] == C64Bank.Io
                 ? _ram[address]
                 : Peek(address);
         }
@@ -178,7 +182,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
             return;
         }
 
-        switch (C64Pla.Processor(address, _lines, write: true))
+        switch (_writeMap[address >> 12])
         {
             case C64Bank.Ram:
                 _ram[address] = value;
@@ -201,7 +205,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
             return C64MemoryArea.ProcessorPort;
         }
 
-        return C64Pla.Processor(address, _lines, write: false) switch
+        return _readMap[address >> 12] switch
         {
             C64Bank.Ram => C64MemoryArea.Ram,
             C64Bank.Basic => C64MemoryArea.Basic,
@@ -371,11 +375,13 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     {
         int port = (_portData & _portDirection) | (~_portDirection & 0x07);
         _lines = (_lines & (C64Pla.Game | C64Pla.ExRom)) | (port & 7);
+        _readMap = C64Pla.ProcessorMap(_lines, write: false);
+        _writeMap = C64Pla.ProcessorMap(_lines, write: true);
     }
 
     private byte ReadMapped(ushort address, bool sideEffects)
     {
-        switch (C64Pla.Processor(address, _lines, write: false))
+        switch (_readMap[address >> 12])
         {
             case C64Bank.Ram:
                 return _ram[address];

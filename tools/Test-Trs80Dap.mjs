@@ -7,7 +7,7 @@
 // boots NEWDOS/80 from a JV1 image when one is present, and debugs a Level I program on the BASIC thread.
 // The ROMs are assembled from the SDK's sources unless RETROCORE_TRS80_ROMS names the dumps.
 
-import { resolve, join, relative, isAbsolute } from "node:path";
+import { resolve, join, relative, isAbsolute, sep } from "node:path";
 import { readFileSync, existsSync, unlinkSync, statSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
@@ -19,9 +19,11 @@ const level2 = join(sdkRoms, "Level2.asm");
 const cache = process.env.RETROCORE_CACHE || join(process.env.USERPROFILE ?? "", "Retrocore");
 const dos = process.env.RETROCORE_TRS80_DOS ?? join(cache, "trs80-disks", "NEWDOS_80sssd_jv1.DSK");
 
-// An image in the cache mounts write-protected, saving only as another file; one elsewhere mounts writable.
+// An image in the cache, which saves only as another file, or a read-only file mounts write-protected; any other
+// mounts writable.
 const within = relative(resolve(cache), resolve(dos));
-const dosCached = within !== "" && !within.startsWith("..") && !isAbsolute(within);
+const dosCached = within !== "" && within !== ".." && !within.startsWith(".." + sep) && !isAbsolute(within);
+const dosLocked = existsSync(dos) && (dosCached || (statSync(dos).mode & 0o200) === 0);
 
 const { request, event, events, fail, close, failure } = startDap(root);
 let last = "";
@@ -330,14 +332,14 @@ try {
         assert.deepEqual(drive.saveFormats, ["jv3", "dmk", "imd", "dsk", "jv1"]);
         assert.equal(drive.media.format, "JV1");
         assert.equal(drive.media.label.toLowerCase(), resolve(dos).toLowerCase());
-        assert.equal(drive.media.writeProtected, dosCached);
+        assert.equal(drive.media.writeProtected, dosLocked);
         assert.equal(devices[2].media, null);
         assert.ok(sawDevice("disk0", device => device.activity === "reading" && device.head.selected && device.head.motor),
             "drive 0 showed as reading while NEWDOS booted");
         assert.ok(sawDevice("disk0", device => device.head.track > 0), "drive 0's head moved off track 0");
-        devices = (await request("retro/device", { id: "disk0", action: "writeProtect", writeProtected: !dosCached }))
+        devices = (await request("retro/device", { id: "disk0", action: "writeProtect", writeProtected: !dosLocked }))
             .devices;
-        assert.equal(devices[1].media.writeProtected, !dosCached);
+        assert.equal(devices[1].media.writeProtected, !dosLocked);
 
         await type("DIR 0\r");
         await screen(text => text.includes("SUPERZAP/CMD"), "the directory");

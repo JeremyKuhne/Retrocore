@@ -20,8 +20,8 @@ namespace Retrocore.Machines.Chips;
 ///   only an event can change (an interrupt, an output) does so only once one is due. The timers cross the cycles
 ///   to their next event in one step, however many there are: an armed or free-running timer 1's underflow, which
 ///   sets its flag and moves PB7, or an armed timer 2's; a one-shot timer that has fired counts on through $FFFF
-///   with no event at all. A CA2 or CB2 pulse, or the shift register while it shifts or its clock is low, runs a
-///   cycle at a time. A VIA built without a clock keeps its own, which <see cref="Tick"/> advances.
+///   with no event at all. A CA2 or CB2 pulse, or the shift register while it shifts on its own clock or that
+///   clock is low, runs a cycle at a time. A VIA built without a clock keeps its own, which <see cref="Tick"/> advances.
 ///  </para>
 /// </remarks>
 public sealed class Via6522
@@ -121,7 +121,7 @@ public sealed class Via6522
     /// <remarks>
     ///  <para>
     ///   Until the clock reaches it, <see cref="InterruptRequested"/>, the outputs and <see cref="OutputVersion"/>
-    ///   stay as they are unless something reads or changes the chip, which wakes its <see cref="CycleClock"/>. A
+    ///   stay as they are unless a register access or a pin changes them, which wakes its <see cref="CycleClock"/>. A
     ///   machine can keep them from one look to the next, looking again once its clock's
     ///   <see cref="CycleClock.NextEvent"/> comes.
     ///  </para>

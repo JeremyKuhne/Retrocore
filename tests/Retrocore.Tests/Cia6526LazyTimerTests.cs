@@ -46,11 +46,19 @@ public class Cia6526LazyTimerTests
         ReferenceCia6526 reference = new(revision);
         var driven = Driven(lazy);
         uint version = lazy.OutputVersion;
+        int alarms = 0;
         for (int cycle = 0; cycle < Cycles; cycle++)
         {
             if (random.Next(busy) == 0)
             {
-                Operate(random, lazy, reference, out string done, wideTimers: false);
+                // A register access or a pin change has the clock's machine look again at once.
+                clock.Rest();
+                bool wakes = Operate(random, lazy, reference, out string done, wideTimers: false);
+                if (wakes)
+                {
+                    clock.Due.Should().BeTrue($"cycle {cycle}'s {done} changes the CIA");
+                }
+
                 Compare(lazy, reference, cycle, done);
                 CheckOutputVersion(lazy, ref driven, ref version, $"cycle {cycle}'s {done}");
             }
@@ -63,6 +71,8 @@ public class Cia6526LazyTimerTests
                 reference.TodTick();
             }
 
+            if ((reference.Peek(13) & 4) != 0) { alarms++; }
+
             Compare(lazy, reference, cycle, "tick");
             CheckOutputVersion(lazy, ref driven, ref version, $"cycle {cycle}'s tick");
             if (random.Next(64) == 0)
@@ -70,6 +80,8 @@ public class Cia6526LazyTimerTests
                 CompareRegisters(lazy, reference, cycle);
             }
         }
+
+        alarms.Should().BeGreaterThan(0, "the alarm is set to a tenth from now now and then");
     }
 
     /// <summary>
@@ -91,7 +103,7 @@ public class Cia6526LazyTimerTests
         ReferenceCia6526 reference = new(revision);
         for (int access = 0; access < 300; access++)
         {
-            Operate(random, lazy, reference, out string done, wideTimers: true);
+            _ = Operate(random, lazy, reference, out string done, wideTimers: true);
             CompareRegisters(lazy, reference, access);
 
             // Up to 200,000 cycles with nothing looking, then everything compared.
@@ -105,6 +117,39 @@ public class Cia6526LazyTimerTests
             Compare(lazy, reference, access, $"{silence} silent cycles after {done}");
             CompareRegisters(lazy, reference, access);
         }
+    }
+
+    /// <summary>
+    ///  A started timer's underflow is the CIA's next event, and the clock is not due again until it comes, though the
+    ///  timer counts and the time of day ticks meanwhile; a register access brings it due at once.
+    /// </summary>
+    [TestMethod]
+    public void TheClockComesDueOnlyAtTheNextUnderflow()
+    {
+        CycleClock clock = new();
+        Cia6526 cia = new(clock);
+        cia.Write(4, 0x60);
+        cia.Write(5, 0xEA);
+        cia.Write(14, 0x11);
+        for (int i = 0; i < 4; i++) { clock.Advance(); }
+        cia.Peek(4).Should().Be(0x5E, "timer A started two cycles after its write and has counted twice");
+
+        // The look a machine makes: put the next event off, look, wake it with the CIA's.
+        clock.Rest();
+        cia.InterruptRequested.Should().BeFalse();
+        clock.Wake(cia.NextEventCycle);
+        cia.NextEventCycle.Should().Be(clock.Cycles + 0xEA5E + 1, "the counter underflows on its count after 0");
+        while (clock.Cycles < cia.NextEventCycle)
+        {
+            clock.Due.Should().BeFalse($"nothing changes at {clock.Cycles}");
+            clock.Advance();
+            if (clock.Cycles % 17_000 == 0) { cia.TodTick(); }
+        }
+
+        clock.Due.Should().BeTrue("the underflow has come");
+        clock.Rest();
+        cia.Read(0);
+        clock.Due.Should().BeTrue("a register access may change what the CIA shows");
     }
 
     /// <summary>
@@ -127,7 +172,8 @@ public class Cia6526LazyTimerTests
         tick.Should().Throw<InvalidOperationException>();
     }
 
-    private static void Operate(
+    // Returns whether the operation is a register access or a pin change, which wakes the clock.
+    private static bool Operate(
         Random random,
         Cia6526 lazy,
         ReferenceCia6526 reference,
@@ -149,48 +195,72 @@ public class Cia6526LazyTimerTests
                 lazy.Write(register, value);
                 reference.Write(register, value);
                 done = $"write {register} = ${value:X2}";
-                return;
+                return true;
             case < 65:
                 // The interrupt control register most of all, for its read in the cycle of an underflow.
                 if (random.Next(3) == 0) { register = 13; }
                 lazy.Read(register).Should().Be(reference.Read(register), $"reading {register}");
                 done = $"read {register}";
-                return;
+                return true;
             case < 77:
                 bool cnt = !reference.Cnt;
                 lazy.Cnt = cnt;
                 reference.Cnt = cnt;
                 done = "CNT";
-                return;
+                return true;
             case < 84:
                 bool flag = !reference.Flag;
                 lazy.Flag = flag;
                 reference.Flag = flag;
                 done = "FLAG";
-                return;
+                return true;
             case < 88:
                 bool sp = random.Next(2) == 0;
                 lazy.SerialDataInput = sp;
                 reference.SerialDataInput = sp;
                 done = "SP";
-                return;
+                return false;
             case < 93:
                 lazy.PortAInput = value;
                 reference.PortAInput = value;
                 lazy.PortBInput = (byte)~value;
                 reference.PortBInput = (byte)~value;
                 done = $"inputs ${value:X2}";
-                return;
-            case < 99:
+                return false;
+            case < 97:
                 lazy.TodTick();
                 reference.TodTick();
                 done = "TOD";
-                return;
+                return false;
+            case < 99:
+                // The alarm a tenth of a second ahead, which the time of day ticks into before long.
+                byte tenths = reference.Peek(8);
+                if (tenths >= 9)
+                {
+                    done = "no alarm";
+                    return false;
+                }
+
+                byte control = reference.Peek(15);
+                byte[] time = [reference.Peek(11), reference.Peek(10), reference.Peek(9), (byte)(tenths + 1)];
+                Action<byte, byte>[] writes = [lazy.Write, reference.Write];
+                foreach (Action<byte, byte> cia in writes)
+                {
+                    cia(15, (byte)(control | 0x80));
+                    cia(11, time[0]);
+                    cia(10, time[1]);
+                    cia(9, time[2]);
+                    cia(8, time[3]);
+                    cia(15, control);
+                }
+
+                done = "alarm";
+                return true;
             default:
                 lazy.Reset();
                 reference.Reset();
                 done = "reset";
-                return;
+                return true;
         }
     }
 

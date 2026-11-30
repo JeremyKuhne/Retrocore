@@ -136,8 +136,8 @@ public class FrameRateTests
 
     /// <summary>
     ///  A number of seconds of the machine's clock holds the fields its video's timing gives, to a field either way for
-    ///  where the run starts and ends in a field, and a hundredth more for the few ticks the last step can run past the end;
-    ///  that rate is within 2% of 60 or 50.
+    ///  where the run starts and ends in a field, and a hundredth more for the few ticks the last step can run past
+    ///  the end; that rate is within 2% of 60 or 50.
     /// </summary>
     /// <param name="name">The case.</param>
     [TestMethod]

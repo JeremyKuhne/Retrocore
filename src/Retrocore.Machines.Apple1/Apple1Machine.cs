@@ -11,7 +11,7 @@ namespace Retrocore.Machines.Apple1;
 /// <summary>
 ///  A caller-clocked Apple-1, independent of UI and debugger protocols.
 /// </summary>
-public sealed class Apple1Machine : IMachine
+public sealed class Apple1Machine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<Apple1MemoryArea>();
 
@@ -161,14 +161,86 @@ public sealed class Apple1Machine : IMachine
     int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
 
     /// <inheritdoc/>
-    MemoryKind IMachine.AreaKind(int area) => (Apple1MemoryArea)area switch
-        {
-            Apple1MemoryArea.Unmapped => MemoryKind.None,
-            Apple1MemoryArea.Ram => MemoryKind.Ram,
-            Apple1MemoryArea.CassetteInterface or Apple1MemoryArea.Pia => MemoryKind.Io,
-            _ => MemoryKind.Rom
-        };
+    MemoryKind IMachine.AreaKind(int area) => Kind((Apple1MemoryArea)area);
 
     /// <inheritdoc/>
     void IMachine.QueueKey(byte code) => Bus.Keyboard.Type(code);
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => Processor.CycleCount;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(Apple1Timing.ClockHertz);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => Apple1Timing.ClockHertz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm, kind);
+
+        // The keys typed before the reset are dropped, as the debugger's reset always has.
+        Bus.Keyboard.Clear();
+        Reset();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry =>
+        IMachineLifecycle.AtEntry(Processor, Bus.Peek(0xFFFC) | (Bus.Peek(0xFFFD) << 8));
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0x7F;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0x7F && Typed(code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => Bus.Keyboard.Pending + ((Bus.Pia.ControlA & 0x80) != 0 ? 1 : 0);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is Apple1MemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => false;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) == Apple1MemoryArea.Ram;
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(ushort address, byte value)
+    {
+        if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
+        Bus.Write(address, value);
+    }
+
+    // Types a key: the keyboard has every ASCII key, but no lowercase, and a lowercase letter types its capital.
+    private bool Typed(int code)
+    {
+        Bus.Keyboard.Type((byte)code);
+        return true;
+    }
+
+    private static MemoryKind Kind(Apple1MemoryArea area) => area switch
+    {
+        Apple1MemoryArea.Unmapped => MemoryKind.None,
+        Apple1MemoryArea.Ram => MemoryKind.Ram,
+        Apple1MemoryArea.CassetteInterface or Apple1MemoryArea.Pia => MemoryKind.Io,
+        _ => MemoryKind.Rom
+    };
 }

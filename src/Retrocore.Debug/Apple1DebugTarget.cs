@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Isa;
+using Retrocore.Machines;
 using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -205,7 +206,13 @@ internal sealed partial class Apple1DebugTarget : IDebugTarget
     public ulong CycleCount => _machine.Processor.CycleCount;
 
     /// <inheritdoc/>
-    public int ClockHertz => Apple1Timing.ClockHertz;
+    public IMachineClock Clock => _machine;
+
+    /// <inheritdoc/>
+    public IMemoryInspection MemoryInspection => _machine;
+
+    /// <inheritdoc/>
+    public int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -238,7 +245,7 @@ internal sealed partial class Apple1DebugTarget : IDebugTarget
     public IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => _machine.Bus.Peek(address);
+    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -312,11 +319,11 @@ internal sealed partial class Apple1DebugTarget : IDebugTarget
             throw new ArgumentException($"${address:X4} is not RAM.");
         }
 
-        _machine.Bus.Write(address, value);
+        MemoryInspection.Poke(address, value);
     }
 
     /// <inheritdoc/>
-    public bool CanPoke(ushort address) => _machine.Bus.Area(address) == Apple1MemoryArea.Ram;
+    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)

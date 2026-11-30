@@ -26,7 +26,8 @@ namespace Retrocore.Machines.Apple3;
 ///   CB2, and screen blanking VIA 1's PB6.
 ///  </para>
 /// </remarks>
-public sealed class Apple3Machine : IMachine
+public sealed class Apple3Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
 {
     /// <summary>
     ///  The rate <see cref="SlotClockTicks"/> counts at: the slots' and VIAs' 14.318 MHz / 14, which is
@@ -209,6 +210,7 @@ public sealed class Apple3Machine : IMachine
         {
             Processor.Signals |= ProcessorSignals.NonMaskableInterrupt;
             _nmi = true;
+            _resetEntry = NmiVector;
         }
     }
 
@@ -221,6 +223,7 @@ public sealed class Apple3Machine : IMachine
         while (_tStateCard is { } card) { RunTState(card); }
         Bus.ResetDevices();
         Processor.Reset();
+        _resetEntry = ResetVector;
     }
 
     /// <summary>
@@ -440,13 +443,7 @@ public sealed class Apple3Machine : IMachine
     int IMachine.MemoryArea(ushort address) => (int)Bus.ReadArea(address);
 
     /// <inheritdoc/>
-    MemoryKind IMachine.AreaKind(int area) => (Apple3MemoryArea)area switch
-        {
-            Apple3MemoryArea.Rom => MemoryKind.Rom,
-            Apple3MemoryArea.Io or Apple3MemoryArea.Vias => MemoryKind.Io,
-            Apple3MemoryArea.None => MemoryKind.None,
-            _ => MemoryKind.Ram
-        };
+    MemoryKind IMachine.AreaKind(int area) => Kind((Apple3MemoryArea)area);
 
     /// <inheritdoc/>
     void IMachine.QueueKey(byte code) => Bus.QueueKey(code);
@@ -496,4 +493,116 @@ public sealed class Apple3Machine : IMachine
             Bus.SetVerticalBlank(blank);
         }
     }
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => SlotClockTicks;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => new(11_250_000, 11);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => ReferenceHertz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => CyclesBefore(ticks, maximum);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   In Apple II emulation CONTROL-RESET is an NMI, the alternate reset, which the environment's NMI enable must
+    ///   let through, and the processor cannot be reset: there is no warm reset.
+    ///  </para>
+    /// </remarks>
+    ResetKind IMachineLifecycle.Supported => !Bus.AppleIIMode
+        ? ResetKind.Warm
+        : (Bus.Environment & Apple3Bus.NmiEnable) != 0 ? ResetKind.Alternate : ResetKind.None;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(((IMachineLifecycle)this).Supported, kind);
+        if (kind == ResetKind.Alternate)
+        {
+            // In Apple II emulation CONTROL-RESET is an NMI, and the processor is not reset.
+            PressReset(control: true);
+        }
+        else
+        {
+            Reset();
+        }
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry =>
+        IMachineLifecycle.AtEntry(Processor, Bus.Peek(_resetEntry) | (Bus.Peek((ushort)(_resetEntry + 1)) << 8));
+
+    /// <inheritdoc/>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Bus.Audio.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Bus.Audio.Sink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Bus.Audio.Flush();
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0x7F;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0x7F && Typed(code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => Bus.KeysWaiting;
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(ushort address) => Bus.ReadArea(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.ReadArea(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.ReadArea(address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is Apple3MemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => false;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(ushort address) => Kind(Bus.ReadArea(address)) == MemoryKind.Ram;
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(ushort address, byte value)
+    {
+        if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
+        Bus.Ram[Bus.RamOffset(address)] = value;
+    }
+
+    // The 6502's rate in its 1.4 MHz mode, for budgets and typing; time is the slot clock's.
+    private const int ReferenceHertz = 1_400_000;
+
+    private const ushort ResetVector = 0xFFFC;
+    private const ushort NmiVector = 0xFFFA;
+
+    // Where the handler of the last reset starts: the reset vector, or the NMI's for RESET as an interrupt.
+    private ushort _resetEntry = ResetVector;
+
+    // Types a key, which the keyboard holds until the program takes it.
+    private bool Typed(int code)
+    {
+        Bus.QueueKey((byte)code);
+        return true;
+    }
+
+    private static MemoryKind Kind(Apple3MemoryArea area) => area switch
+    {
+        Apple3MemoryArea.Rom => MemoryKind.Rom,
+        Apple3MemoryArea.Io or Apple3MemoryArea.Vias => MemoryKind.Io,
+        Apple3MemoryArea.None => MemoryKind.None,
+        _ => MemoryKind.Ram
+    };
 }

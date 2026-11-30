@@ -19,8 +19,34 @@ namespace Retrocore.Machines.Atari;
 ///   reset; <see cref="PowerOn"/> is the only full reset.
 ///  </para>
 /// </remarks>
-public sealed class AtariMachine : IMachine, IVideoSource
+public sealed class AtariMachine
+    : IMachine, IVideoSource, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IKeyMatrix, IMemoryInspection
 {
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for START.
+    /// </summary>
+    public const int StartKey = 0xF0;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for SELECT.
+    /// </summary>
+    public const int SelectKey = 0xF1;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for OPTION.
+    /// </summary>
+    public const int OptionKey = 0xF2;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for BREAK.
+    /// </summary>
+    public const int BreakKey = 0xF3;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for SYSTEM RESET.
+    /// </summary>
+    public const int SystemResetKey = 0xF4;
+
     private static readonly string[] s_memoryAreas = Enum.GetNames<AtariMemoryArea>();
 
     private bool _irq;
@@ -157,8 +183,7 @@ public sealed class AtariMachine : IMachine, IVideoSource
     ///  Runs for a span of emulated time.
     /// </summary>
     /// <param name="duration">The time to run.</param>
-    public void Run(TimeSpan duration) =>
-        Run((long)(duration.TotalSeconds * AtariTiming.CpuHertz(Bus.Standard)));
+    public void Run(TimeSpan duration) => Run((long)(duration.TotalSeconds * AtariTiming.CpuHertz(Bus.Standard)));
 
     /// <summary>
     ///  Runs to the start of the next frame's vertical blank.
@@ -285,13 +310,7 @@ public sealed class AtariMachine : IMachine, IVideoSource
     int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
 
     /// <inheritdoc/>
-    MemoryKind IMachine.AreaKind(int area) => (AtariMemoryArea)area switch
-        {
-            AtariMemoryArea.Ram => MemoryKind.Ram,
-            AtariMemoryArea.Io => MemoryKind.Io,
-            AtariMemoryArea.Empty => MemoryKind.None,
-            _ => MemoryKind.Rom
-        };
+    MemoryKind IMachine.AreaKind(int area) => Kind((AtariMemoryArea)area);
 
     /// <inheritdoc/>
     void IMachine.QueueKey(byte code) => Keyboard.Type(code);
@@ -322,4 +341,126 @@ public sealed class AtariMachine : IMachine, IVideoSource
         if (antic.Cycle == 0 && antic.Line == AtariTiming.VerticalBlankLine) { Bus.Keyboard.Frame(); }
         return !dma;
     }
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => (ulong)Bus.Cycles;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(AtariTiming.CpuHertz(Bus.Standard));
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => AtariTiming.CpuHertz(Bus.Standard);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   ANTIC's memory accesses can hold the CPU for most of a scanline, so only one cycle is sure to fit.
+    ///  </para>
+    /// </remarks>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => 1;
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.PowerOn;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.PowerOn, kind);
+        PowerOn();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry =>
+        IMachineLifecycle.AtEntry(Processor, Bus.Peek(0xFFFC) | (Bus.Peek(0xFFFD) << 8));
+
+    /// <inheritdoc/>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Audio.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Audio.Sink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Audio.Flush();
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0x7F;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0x7F && Keyboard.Type((byte)code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => null;
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is AtariMemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => false;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) == AtariMemoryArea.Ram;
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(ushort address, byte value)
+    {
+        if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
+        Bus.Write(address, value);
+    }
+
+    /// <inheritdoc/>
+    bool IKeyMatrix.Press(int key) => Hold(key, held: true);
+
+    /// <inheritdoc/>
+    void IKeyMatrix.Release(int key) => Hold(key, held: false);
+
+    // Holds or lets go of a console key, BREAK or SYSTEM RESET.
+    private bool Hold(int key, bool held)
+    {
+        AtariConsoleKeys console = key switch
+        {
+            StartKey => AtariConsoleKeys.Start,
+            SelectKey => AtariConsoleKeys.Select,
+            OptionKey => AtariConsoleKeys.Option,
+            _ => 0
+        };
+
+        if (console != 0)
+        {
+            Keyboard.ConsoleKeys = held ? Keyboard.ConsoleKeys | console : Keyboard.ConsoleKeys & ~console;
+        }
+        else if (key == BreakKey)
+        {
+            Keyboard.Break = held;
+        }
+        else if (key == SystemResetKey)
+        {
+            Keyboard.SystemReset = held;
+        }
+        else
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static MemoryKind Kind(AtariMemoryArea area) => area switch
+    {
+        AtariMemoryArea.Ram => MemoryKind.Ram,
+        AtariMemoryArea.Io => MemoryKind.Io,
+        AtariMemoryArea.Empty => MemoryKind.None,
+        _ => MemoryKind.Rom
+    };
 }

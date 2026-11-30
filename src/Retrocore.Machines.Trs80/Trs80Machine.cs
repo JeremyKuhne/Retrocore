@@ -12,7 +12,7 @@ namespace Retrocore.Machines.Trs80;
 /// <summary>
 ///  A caller-clocked TRS-80 Model I, independent of UI and debugger protocols.
 /// </summary>
-public sealed class Trs80Machine : IMachine
+public sealed class Trs80Machine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<Trs80MemoryArea>();
 
@@ -214,17 +214,92 @@ public sealed class Trs80Machine : IMachine
     int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
 
     /// <inheritdoc/>
-    MemoryKind IMachine.AreaKind(int area) => (Trs80MemoryArea)area switch
-        {
-            Trs80MemoryArea.Rom => MemoryKind.Rom,
-            Trs80MemoryArea.Unmapped => MemoryKind.None,
-            Trs80MemoryArea.ExpansionInterface or Trs80MemoryArea.Keyboard => MemoryKind.Io,
-
-            // Without the lowercase modification video memory keeps seven bits, so a byte stored does not read back.
-            Trs80MemoryArea.Video when !Bus.Video.Lowercase => MemoryKind.Io,
-            _ => MemoryKind.Ram
-        };
+    MemoryKind IMachine.AreaKind(int area) => Kind((Trs80MemoryArea)area);
 
     /// <inheritdoc/>
     void IMachine.QueueKey(byte code) => Bus.Keyboard.Type(code);
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => Processor.CycleCount;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(Trs80Timing.ClockHertz);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => Trs80Timing.ClockHertz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm, kind);
+        Reset();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, ResetHandler);
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0x7F;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0x7F && Bus.Keyboard.Type((byte)code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => null;
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is Trs80MemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => area is Trs80MemoryArea.Video;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) is Trs80MemoryArea.Ram or Trs80MemoryArea.Video;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Video memory is written directly, so the poke makes no snow on the screen as the CPU's write would.
+    ///  </para>
+    /// </remarks>
+    void IMemoryInspection.Poke(ushort address, byte value)
+    {
+        switch (Bus.Area(address))
+        {
+            case Trs80MemoryArea.Ram:
+                Bus.Write(address, value);
+                break;
+            case Trs80MemoryArea.Video:
+                Bus.Video.Write(address & 0x3FF, value);
+                break;
+            default:
+                throw new ArgumentException($"${address:X4} is not RAM or video RAM.");
+        }
+    }
+
+    private MemoryKind Kind(Trs80MemoryArea area) => area switch
+    {
+        Trs80MemoryArea.Rom => MemoryKind.Rom,
+        Trs80MemoryArea.Unmapped => MemoryKind.None,
+        Trs80MemoryArea.ExpansionInterface or Trs80MemoryArea.Keyboard => MemoryKind.Io,
+
+        // Without the lowercase modification video memory keeps seven bits, so a byte stored does not read back.
+        Trs80MemoryArea.Video when !Bus.Video.Lowercase => MemoryKind.Io,
+        _ => MemoryKind.Ram
+    };
 }

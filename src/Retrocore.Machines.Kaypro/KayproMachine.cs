@@ -19,7 +19,7 @@ namespace Retrocore.Machines.Kaypro;
 ///   wants a byte or has finished, which is how the ROM moves each byte with <c>HALT</c> then <c>INI</c>.
 ///  </para>
 /// </remarks>
-public sealed class KayproMachine : IMachine
+public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
 {
     /// <summary>
     ///  The drives.
@@ -237,11 +237,89 @@ public sealed class KayproMachine : IMachine
     int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
 
     /// <inheritdoc/>
-    MemoryKind IMachine.AreaKind(int area) => (KayproMemoryArea)area switch
-        {
-            KayproMemoryArea.Rom => MemoryKind.Rom,
-            _ => MemoryKind.Ram
-        };
+    MemoryKind IMachine.AreaKind(int area) => Kind((KayproMemoryArea)area);
 
     void IMachine.QueueKey(byte code) => Bus.Keyboard.Type(code);
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => Processor.CycleCount;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(KayproTiming.ClockHertz);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => KayproTiming.ClockHertz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm, kind);
+        Reset();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, 0);
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0xFF;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0xFF && Typed(code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => null;
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The ROM's window is wider than the 2K monitor, and reads nothing past it.
+    ///  </para>
+    /// </remarks>
+    MemoryKind IMemoryInspection.KindAt(ushort address) => Bus.Area(address) switch
+    {
+        KayproMemoryArea.Rom when address >= KayproRoms.MonitorSize => MemoryKind.None,
+        KayproMemoryArea area => Kind(area)
+    };
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is KayproMemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => area is KayproMemoryArea.Video;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(ushort address) =>
+        Bus.Area(address) is KayproMemoryArea.Ram or KayproMemoryArea.Video;
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(ushort address, byte value)
+    {
+        if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is the ROM."); }
+        Bus.Write(address, value);
+    }
+
+    // Types a key.
+    private bool Typed(int code)
+    {
+        Bus.Keyboard.Type((byte)code);
+        return true;
+    }
+
+    private static MemoryKind Kind(KayproMemoryArea area) => area switch
+    {
+        KayproMemoryArea.Rom => MemoryKind.Rom,
+        _ => MemoryKind.Ram
+    };
 }

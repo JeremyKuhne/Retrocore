@@ -33,8 +33,15 @@ public interface IMachine
     IVideoSource? Video { get; }
 
     /// <summary>
-    ///  Gets the names of the memory areas <see cref="MemoryArea"/> reports, indexed by area; area 0 is none.
+    ///  Gets the names of the memory areas <see cref="MemoryArea"/> reports, indexed by area: the names of the
+    ///  machine's own memory-area enumeration, in order.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Area 0 is whatever the enumeration's first value is, which is not always nothing: the Atari's is RAM, and the
+    ///   Kaypro's and the TRS-80 Model I's, II's and III's are ROM. <see cref="AreaKind"/> says what each is.
+    ///  </para>
+    /// </remarks>
     IReadOnlyList<string> MemoryAreas { get; }
 
     /// <summary>

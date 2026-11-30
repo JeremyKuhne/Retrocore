@@ -5,6 +5,7 @@
 using Retrocore.Basic;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
+using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;
 using System.Text.Json.Nodes;
@@ -133,7 +134,13 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
     public ulong CycleCount => _machine.Processor.CycleCount;
 
     /// <inheritdoc/>
-    public int ClockHertz => Trs80Timing.ClockHertz;
+    public IMachineClock Clock => _machine;
+
+    /// <inheritdoc/>
+    public IMemoryInspection MemoryInspection => _machine;
+
+    /// <inheritdoc/>
+    public int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -204,7 +211,7 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => _machine.Bus.Peek(address);
+    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
     public Enum ReadArea(ushort address) => _machine.Bus.Area(address);
@@ -332,11 +339,11 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
             throw new ArgumentException($"${address:X4} is not RAM or video RAM.");
         }
 
-        _machine.Bus.Write(address, value);
+        MemoryInspection.Poke(address, value);
     }
 
     /// <inheritdoc/>
-    public bool CanPoke(ushort address) => _machine.Bus.Area(address) is Trs80MemoryArea.Ram or Trs80MemoryArea.Video;
+    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
@@ -536,7 +543,7 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
     /// </remarks>
     public bool TakeResetStop()
     {
-        if (!_resetPending || !IsInstructionBoundary || _machine.Processor.Registers.PC != Trs80Machine.ResetHandler)
+        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry)
         {
             return false;
         }

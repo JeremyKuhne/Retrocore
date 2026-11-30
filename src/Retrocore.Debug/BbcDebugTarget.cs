@@ -4,6 +4,7 @@
 
 using Retrocore.Basic;
 using Retrocore.Isa;
+using Retrocore.Machines;
 using Retrocore.Machines.Acorn;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -24,7 +25,6 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
 {
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
-    private const ushort ResetVector = 0xFFFC;
 
     private static readonly DebugRegisters s_registers = new(M6502Isa.Description);
 
@@ -135,7 +135,13 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
     public ulong CycleCount => (ulong)_machine.Bus.Cycles;
 
     /// <inheritdoc/>
-    public int ClockHertz => BbcTiming.CpuHertz;
+    public IMachineClock Clock => _machine;
+
+    /// <inheritdoc/>
+    public IMemoryInspection MemoryInspection => _machine;
+
+    /// <inheritdoc/>
+    public int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -176,7 +182,7 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
     public IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => _machine.Bus.Peek(address);
+    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -260,11 +266,11 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
     public void Poke(ushort address, byte value)
     {
         if (!CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
-        _machine.Bus.Write(address, value);
+        MemoryInspection.Poke(address, value);
     }
 
     /// <inheritdoc/>
-    public bool CanPoke(ushort address) => _machine.Bus.Area(address) == BbcMemoryArea.Ram;
+    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -367,8 +373,7 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
     /// </remarks>
     public bool TakeResetStop()
     {
-        ushort vector = (ushort)(Peek(ResetVector) | (Peek(ResetVector + 1) << 8));
-        if (!_resetPending || !IsInstructionBoundary || ProgramCounter != vector) { return false; }
+        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry) { return false; }
         _resetPending = false;
         return true;
     }

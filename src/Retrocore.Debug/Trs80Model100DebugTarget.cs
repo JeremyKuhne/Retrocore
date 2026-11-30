@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
+using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using Retrocore.Basic;
 using Retrocore.Machines.Trs80Model100;
@@ -141,7 +142,7 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     public ulong CycleCount => _machine.Processor.CycleCount;
 
     /// <inheritdoc/>
-    public ulong MachineTicks => _machine.ElapsedCycles;
+    public ulong MachineTicks => Clock.Ticks;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -152,7 +153,13 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     public bool HasOwnMachineClock => true;
 
     /// <inheritdoc/>
-    public int ClockHertz => Trs80Model100Timing.ClockHertz;
+    public IMachineClock Clock => _machine;
+
+    /// <inheritdoc/>
+    public IMemoryInspection MemoryInspection => _machine;
+
+    /// <inheritdoc/>
+    public int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     public IDebugCallStack CallStack => _calls;
@@ -213,7 +220,7 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     }
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => _machine.Bus.Peek(address);
+    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
     public Enum ReadArea(ushort address) => _machine.Bus.Area(address);
@@ -301,11 +308,11 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
             throw new ArgumentException($"${address:X4} is not RAM.");
         }
 
-        _machine.Bus.Write(address, value);
+        MemoryInspection.Poke(address, value);
     }
 
     /// <inheritdoc/>
-    public bool CanPoke(ushort address) => _machine.Bus.Area(address) == Trs80Model100MemoryArea.Ram;
+    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -367,7 +374,7 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     /// <inheritdoc/>
     public bool TakeResetStop()
     {
-        if (!_resetPending || !IsInstructionBoundary || _machine.Processor.Registers.PC != 0)
+        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry)
         {
             return false;
         }

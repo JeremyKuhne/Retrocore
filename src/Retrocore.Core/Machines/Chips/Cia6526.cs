@@ -10,12 +10,12 @@ namespace Retrocore.Machines.Chips;
 /// <remarks>
 ///  <para>
 ///   Written from the 6526 data sheet. Each cycle of its <see cref="CycleClock"/> is one φ2 cycle, after that cycle's
-///   register access, which the chip runs lazily: a register access, a pin change or a look at what only a cycle can
-///   change (the interrupt, port B's timer outputs, CNT and SP) catches it up to the clock, the last only once one of
-///   its events is due. While nothing is under way but the timers counting φ2, it crosses the cycles to the one
-///   before the next underflow in one step; anything else (a start, stop or load reaching a timer, an underflow's
-///   pulse, a CNT edge, an interrupt control register read or an interrupt being armed) runs a cycle at a time. A
-///   CIA built without a clock keeps its own, which <see cref="Tick"/> advances.
+///   register access, which the chip runs lazily: a register access, a change of CNT or FLAG, a time-of-day tick or a
+///   look at what only a cycle can change (the interrupt, port B's timer outputs, CNT and SP) catches it up to the
+///   clock, the last only once one of its events is due. While nothing is under way but the timers counting φ2, it
+///   crosses the cycles to the one before the next underflow in one step; anything else (a start, stop or load reaching
+///   a timer, an underflow's pulse, a CNT edge, an interrupt control register read or an interrupt being armed) runs a
+///   cycle at a time. A CIA built without a clock keeps its own, which <see cref="Tick"/> advances.
 ///  </para>
 ///  <para>
 ///   A timer starts counting two cycles after the write that starts it and stops two cycles after the write that

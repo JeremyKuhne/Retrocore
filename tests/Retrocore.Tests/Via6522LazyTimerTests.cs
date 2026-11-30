@@ -41,20 +41,21 @@ public class Via6522LazyTimerTests
         CycleClock clock = new();
         Via6522 lazy = new(clock);
         ReferenceVia6522 reference = new();
-        Outputs seen = new(lazy, reference.Peek(2));
+        var driven = Driven(lazy, reference.Peek(2));
+        uint version = lazy.OutputVersion;
         for (int cycle = 0; cycle < Cycles; cycle++)
         {
             if (random.Next(busy) == 0)
             {
                 Operate(random, lazy, reference, out string done, wideTimers: false);
                 Compare(lazy, reference, cycle, done);
-                seen = seen.Check(lazy, reference.Peek(2), $"cycle {cycle}'s {done}");
+                CheckOutputVersion(lazy, reference.Peek(2), ref driven, ref version, $"cycle {cycle}'s {done}");
             }
 
             clock.Advance();
             reference.Tick();
             Compare(lazy, reference, cycle, "tick");
-            seen = seen.Check(lazy, reference.Peek(2), $"cycle {cycle}'s tick");
+            CheckOutputVersion(lazy, reference.Peek(2), ref driven, ref version, $"cycle {cycle}'s tick");
             if (random.Next(64) == 0)
             {
                 CompareRegisters(lazy, reference, cycle);
@@ -200,39 +201,28 @@ public class Via6522LazyTimerTests
         lazy.CB1Output.Should().Be(reference.CB1Output, because);
     }
 
-    // What the VIA drives, and the count it keeps of their changes, which must move whenever they do. Port B's
-    // direction comes from the reference, as reading the lazy VIA's register would catch it up.
-    private readonly record struct Outputs(
-        byte PortAOutput,
-        byte PortBOutput,
-        byte DrivenB,
-        bool CA2,
-        bool CB2,
-        bool CB1,
-        uint Version)
+    // What the VIA drives. Port B's direction comes from the reference, as reading the lazy VIA's register would
+    // catch it up.
+    private static (byte A, byte B, byte DrivenB, bool CA2, bool CB2, bool CB1) Driven(Via6522 via, byte directionB) =>
+        (via.PortAOutput, via.PortBOutput, (byte)(via.PortB & directionB), via.CA2Output, via.CB2Output, via.CB1Output);
+
+    // The count the VIA keeps of its outputs' changes must move whenever they do.
+    private static void CheckOutputVersion(
+        Via6522 via,
+        byte directionB,
+        ref (byte A, byte B, byte DrivenB, bool CA2, bool CB2, bool CB1) driven,
+        ref uint version,
+        string after)
     {
-        public Outputs(Via6522 via, byte directionB)
-            : this(
-                via.PortAOutput,
-                via.PortBOutput,
-                (byte)(via.PortB & directionB),
-                via.CA2Output,
-                via.CB2Output,
-                via.CB1Output,
-                via.OutputVersion)
+        var now = Driven(via, directionB);
+        uint nowVersion = via.OutputVersion;
+        if (now != driven)
         {
+            nowVersion.Should().NotBe(version, $"the outputs changed from {driven} to {now} after {after}");
         }
 
-        public Outputs Check(Via6522 via, byte directionB, string after)
-        {
-            Outputs now = new(via, directionB);
-            if (now with { Version = Version } != this)
-            {
-                now.Version.Should().NotBe(Version, $"the outputs changed from {this} to {now} after {after}");
-            }
-
-            return now;
-        }
+        driven = now;
+        version = nowVersion;
     }
 
     private static void CompareRegisters(Via6522 lazy, ReferenceVia6522 reference, int cycle)

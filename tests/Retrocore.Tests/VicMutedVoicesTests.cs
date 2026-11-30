@@ -60,7 +60,7 @@ public sealed class VicMutedVoicesTests
     }
 
     /// <summary>
-    ///  A chip muted and heard in turns, its voices' registers written pseudo-randomly throughout, sends what a chip
+    ///  A chip muted and heard in turns, its voice and volume registers written pseudo-randomly throughout, sends what a chip
     ///  heard all along sends while both are heard: the muted voices catch up exactly when a sink comes back or a
     ///  register is written.
     /// </summary>

@@ -97,6 +97,7 @@ public sealed class Vic6560 : IVideoSource
     // The cycles the voices have not yet run while no sink listened: nothing the processor reads depends on them, so
     // they catch up only when a sink is attached or a voice's register is written.
     private long _voicesBehind;
+
     private int _textColumns;
     private int _textRows;
 
@@ -518,7 +519,8 @@ public sealed class Vic6560 : IVideoSource
 
     // Runs the voices through the cycles they fell behind, as TickSound would have a cycle at a time: the registers
     // held still, as a write catches up first, so each counter's steps and reloads follow in closed form; a tone's wave
-    // flips at each reload while it is on, and the noise steps at each.
+    // flips at each reload while it is on, and the noise steps at each, one reload at a time, so a long silence ended
+    // with the noise reloading fast costs up to a step every two cycles it lasted.
     private void CatchUpVoices()
     {
         long behind = _voicesBehind;

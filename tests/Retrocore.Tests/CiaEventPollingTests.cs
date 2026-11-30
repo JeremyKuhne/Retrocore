@@ -14,8 +14,8 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   A kept interrupt that differs from the CIA's own on any cycle would reach the processor on another cycle than
 ///   polling every cycle delivered it. Two machines run in step: one left to its kept interrupts, and one whose CIAs
-///   the test asks for their interrupts every cycle, as the 64 did before it kept them. Asking a CIA catches it up
-///   to any event due and wakes the clock, which would hide a missed look on the machine asked. Whether the CIA's own
+///   the test asks for their interrupts every cycle, as the 64 did before it kept them. Asking a CIA with an event
+///   due catches it up and wakes the clock, which would hide a missed look on the machine asked. Whether the CIA's own
 ///   events come on the right cycles is <see cref="Cia6526LazyTimerTests"/>'s to show.
 ///  </para>
 /// </remarks>

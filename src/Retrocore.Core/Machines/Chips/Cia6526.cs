@@ -21,9 +21,10 @@ namespace Retrocore.Machines.Chips;
 ///   A timer starts counting two cycles after the write that starts it and stops two cycles after the write that
 ///   stops it, counting the write's own cycle as the first. A forced load, or a load from a high-byte write while the
 ///   timer is stopped, reaches the counter in the cycle after the write, and that cycle does not count; in one-shot
-///   mode that high-byte write also starts the timer, though START is clear, as MAME's does. A count while the counter is 0 is
-///   the underflow, which reloads the latch instead of counting, so a latch of N underflows every N + 1 counts: every
-///   cycle for a latch of 0, and every (A + 1) × (B + 1) cycles for timer B counting timer A's underflows.
+///   mode that high-byte write also starts the timer, though START is clear, as MAME's does. A count while the
+///   counter is 0 is the underflow, which reloads the latch instead of counting, so a latch of N underflows every
+///   N + 1 counts: every cycle for a latch of 0, and every (A + 1) × (B + 1) cycles for timer B counting timer A's
+///   underflows.
 ///  </para>
 ///  <para>
 ///   The original 6526 pulls its IRQ pin low a cycle after the flag, and loses timer B's flag when the interrupt

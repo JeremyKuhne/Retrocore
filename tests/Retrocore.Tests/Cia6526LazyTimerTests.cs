@@ -46,12 +46,12 @@ public class Cia6526LazyTimerTests
         ReferenceCia6526 reference = new(revision);
         var driven = Driven(lazy);
         uint version = lazy.OutputVersion;
-        int alarms = 0;
+        int tickedAlarms = 0;
         for (int cycle = 0; cycle < Cycles; cycle++)
         {
             if (random.Next(busy) == 0)
             {
-                // A register access or a pin change has the clock's machine look again at once.
+                // A register access, or a change of CNT or FLAG, has the clock's machine look again at once.
                 clock.Rest();
                 bool wakes = Operate(random, lazy, reference, out string done, wideTimers: false);
                 if (wakes)
@@ -67,11 +67,11 @@ public class Cia6526LazyTimerTests
             reference.Tick();
             if (random.Next(300) == 0)
             {
+                bool before = (reference.Peek(13) & 4) != 0;
                 lazy.TodTick();
                 reference.TodTick();
+                if (!before && (reference.Peek(13) & 4) != 0) { tickedAlarms++; }
             }
-
-            if ((reference.Peek(13) & 4) != 0) { alarms++; }
 
             Compare(lazy, reference, cycle, "tick");
             CheckOutputVersion(lazy, ref driven, ref version, $"cycle {cycle}'s tick");
@@ -81,7 +81,7 @@ public class Cia6526LazyTimerTests
             }
         }
 
-        alarms.Should().BeGreaterThan(0, "the alarm is set to a tenth from now now and then");
+        tickedAlarms.Should().BeGreaterThan(0, "the alarm is set a tenth ahead now and then, and the clock reaches it");
     }
 
     /// <summary>
@@ -121,7 +121,7 @@ public class Cia6526LazyTimerTests
 
     /// <summary>
     ///  A started timer's underflow is the CIA's next event, and the clock is not due again until it comes, though the
-    ///  timer counts and the time of day ticks meanwhile; a register access brings it due at once.
+    ///  timer counts meanwhile; a register access brings it due at once.
     /// </summary>
     [TestMethod]
     public void TheClockComesDueOnlyAtTheNextUnderflow()
@@ -143,7 +143,6 @@ public class Cia6526LazyTimerTests
         {
             clock.Due.Should().BeFalse($"nothing changes at {clock.Cycles}");
             clock.Advance();
-            if (clock.Cycles % 17_000 == 0) { cia.TodTick(); }
         }
 
         clock.Due.Should().BeTrue("the underflow has come");
@@ -172,7 +171,7 @@ public class Cia6526LazyTimerTests
         tick.Should().Throw<InvalidOperationException>();
     }
 
-    // Returns whether the operation is a register access or a pin change, which wakes the clock.
+    // Returns whether the operation is a register access or a change of CNT or FLAG, which wakes the clock.
     private static bool Operate(
         Random random,
         Cia6526 lazy,

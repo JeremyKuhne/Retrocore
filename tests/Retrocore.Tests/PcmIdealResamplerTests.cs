@@ -81,6 +81,40 @@ public sealed class PcmIdealResamplerTests
         }
     }
 
+    /// <summary>
+    ///  The Color Computer's sound, given as runs of one or two time units at a level as its bus gives them, matches
+    ///  the ideal resampler too.
+    /// </summary>
+    [TestMethod]
+    public void CocoRunsMatchTheIdealResampler()
+    {
+        const int Rate = 48000;
+        PcmIntegrator pcm = new(Rate, 143_181_818, 80);
+        CollectingAudioSink sink = new();
+        pcm.Sink = sink;
+        int ticks = 600_000;
+        float[] levels = new float[ticks];
+        uint random = 0x7F4A_7C15;
+        for (int tick = 0; tick < ticks;)
+        {
+            uint value = Next(ref random);
+            int run = Math.Min(1 + (int)(value & 1), ticks - tick);
+            float level = ((int)(value >> 8 & 0xFF) - 128) / 256f;
+            for (int index = 0; index < run; index++) { levels[tick + index] = level; }
+            pcm.Advance(run, level, level);
+            tick += run;
+        }
+
+        pcm.Flush();
+        float[] ideal = Ideal(levels, Rate, 143_181_818, 80);
+        ReadOnlySpan<float> samples = sink.Samples;
+        (samples.Length / 2).Should().Be(ideal.Length);
+        for (int frame = 0; frame < ideal.Length; frame++)
+        {
+            samples[frame * 2].Should().BeApproximately(ideal[frame], Tolerance, $"frame {frame} of {ideal.Length}");
+        }
+    }
+
     // The box filter in exact decimal arithmetic. In units of 1 / (rate x seconds) of a tick, tick t covers
     // [t x rate x seconds, (t + 1) x rate x seconds) and sample k covers [k x clocks, (k + 1) x clocks); a sample is
     // the levels weighted by their overlaps, over clocks. Then the integrator's high-pass and clamp, in single

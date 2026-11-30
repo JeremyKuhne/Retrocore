@@ -16,17 +16,7 @@ namespace Retrocore.Machines.Coco;
 /// </remarks>
 public sealed class CocoAudio
 {
-    private const double UnitsPerSecond = CocoTiming.CrystalHertz / 8;
-
-    private readonly float[] _buffer = new float[512];
-    private readonly double _unitsPerSample;
-    private readonly float _highPass;
-    private IAudioSink? _sink;
-    private int _count;
-    private double _phase;
-    private double _integral;
-    private float _previous;
-    private float _filtered;
+    private readonly PcmIntegrator _pcm;
 
     /// <summary>
     ///  Creates the sound output.
@@ -34,32 +24,26 @@ public sealed class CocoAudio
     /// <param name="sampleRate">The sample rate in hertz.</param>
     public CocoAudio(int sampleRate = 48000)
     {
-        SampleRate = sampleRate;
-        _unitsPerSample = UnitsPerSecond / sampleRate;
-        _highPass = MathF.Exp(-2 * MathF.PI * 20 / sampleRate);
+        _pcm = new(sampleRate, CocoTiming.TimeRate);
     }
 
     /// <summary>
     ///  Gets the sample rate in hertz.
     /// </summary>
-    public int SampleRate { get; }
+    public int SampleRate => _pcm.SampleRate;
+
+    /// <summary>
+    ///  Gets whether a sink hears the sound, so the bus need only work out the level then.
+    /// </summary>
+    internal bool Listening => _pcm.Listening;
 
     /// <summary>
     ///  Gets or sets where samples go; null turns sound off.
     /// </summary>
     public IAudioSink? Sink
     {
-        get => _sink;
-        set
-        {
-            if (ReferenceEquals(_sink, value)) { return; }
-            _sink = value;
-            _count = 0;
-            _phase = 0;
-            _integral = 0;
-            _previous = 0;
-            _filtered = 0;
-        }
+        get => _pcm.Sink;
+        set => _pcm.Sink = value;
     }
 
     /// <summary>
@@ -69,39 +53,11 @@ public sealed class CocoAudio
     /// <param name="level">The level, -1 to 1.</param>
     internal void Tick(int units, float level)
     {
-        if (_sink is null) { return; }
-        double remaining = units;
-        while (_phase + remaining >= _unitsPerSample)
-        {
-            double part = _unitsPerSample - _phase;
-            _integral += level * part;
-            remaining -= part;
-            Emit((float)(_integral / _unitsPerSample));
-            _integral = 0;
-            _phase = 0;
-        }
-
-        _integral += level * remaining;
-        _phase += remaining;
+        _pcm.Advance(units, level, level);
     }
 
     /// <summary>
     ///  Sends buffered samples to the sink.
     /// </summary>
-    public void Flush()
-    {
-        int count = _count;
-        _count = 0;
-        if (count != 0) { _sink?.WriteSamples(_buffer.AsSpan(0, count)); }
-    }
-
-    private void Emit(float sample)
-    {
-        _filtered = _highPass * (_filtered + (sample - _previous));
-        _previous = sample;
-        float value = Math.Clamp(_filtered, -1, 1);
-        _buffer[_count++] = value;
-        _buffer[_count++] = value;
-        if (_count == _buffer.Length) { Flush(); }
-    }
+    public void Flush() => _pcm.Flush();
 }

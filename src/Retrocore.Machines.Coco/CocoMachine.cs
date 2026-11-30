@@ -270,8 +270,8 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         Bus.Write(address, value);
     }
 
-    // The rate time passes at: the crystal's eighth, which the SAM's and GIME's CPU speeds are whole numbers of.
-    private static readonly ClockRate TimeRate = new(143_181_818, 80);
+    // The rate time passes at.
+    private static ClockRate TimeRate => CocoTiming.TimeRate;
 
     // The slow rate of the CPU, for budgets and typing.
     private static readonly int ReferenceHertz = (int)Math.Round(CocoTiming.ClockHertz);

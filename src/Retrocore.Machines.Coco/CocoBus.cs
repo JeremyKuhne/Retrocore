@@ -439,7 +439,7 @@ public sealed partial class CocoBus : IProcessorBus
         }
 
         DiskController?.Tick(units);
-        Audio.Tick(units, SoundLevel);
+        Audio.Tick(units, Audio.Listening ? SoundLevel : 0);
     }
 
     /// <summary>

@@ -48,7 +48,7 @@ public class CocoTimingTests
         ((double)target.MachineTicks / (114 * 262)).Should().BeApproximately(59.923, 0.001);
         target.ClockHertz.Should().Be(894_886);
         machine.Bus.Audio.Flush();
-        audio.Frames.Should().Be(47_999);
+        audio.Frames.Should().Be(48_000);
     }
 
     /// <summary>

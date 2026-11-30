@@ -273,10 +273,7 @@ public sealed class Vic6560 : IVideoSource
         else if (_cycle == 2 && _line == 0) { _textRows = Rows; }
 
         DrawCycle(_line, _cycle, _frame, fetch: true);
-        // While nothing listens the sound is not worked out, but its ticks are counted, so the samples keep their
-        // phase.
-        if (_pcm.Listening) { TickSound(); }
-        else { _pcm.Tick(0); }
+        TickSound();
         if (++_cycle == CyclesPerLine)
         {
             _cycle = 0;
@@ -473,6 +470,14 @@ public sealed class Vic6560 : IVideoSource
             _noiseBit0 = (_noise & 1) != 0;
             _noise = (ushort)((_noise << 1) | (feedback == 0 && enabled ? 0 : 1));
             _voiceHigh[3] = (_noiseShift & 1) != 0;
+        }
+
+        // The voices run whether or not anything listens, so a sink attached later hears them where they are; the
+        // level is worked out only for one.
+        if (!_pcm.Listening)
+        {
+            _pcm.Tick(0, 0);
+            return;
         }
 
         int on = 0;

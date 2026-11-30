@@ -27,6 +27,12 @@ public static class CocoTiming
     public const double ClockHertz = CrystalHertz / 16;
 
     /// <summary>
+    ///  The rate the machine's time units pass at, exactly: the crystal's eighth, 143,181,818 every 80 seconds, which
+    ///  the SAM's and GIME's CPU speeds are whole numbers of.
+    /// </summary>
+    public static readonly ClockRate TimeRate = new(143_181_818, 80);
+
+    /// <summary>
     ///  Time units in a slow CPU cycle.
     /// </summary>
     public const int UnitsPerSlowCycle = 2;

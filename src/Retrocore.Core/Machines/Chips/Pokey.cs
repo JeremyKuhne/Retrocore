@@ -111,17 +111,21 @@ public sealed class Pokey
     private const int BreakRow = 6;
     private const int ModifierColumn = 0x100;
 
-    private readonly byte[] _audf = new byte[4];
-    private readonly byte[] _audc = new byte[4];
-    private readonly byte[] _counter = new byte[4];
-    private readonly int[] _borrow = new int[4];
-    private readonly int[] _reloadDelay = new int[4];
-    private readonly bool[] _output = new bool[4];
+    private FourChannels<byte> _audf;
+    private FourChannels<byte> _audc;
+    private FourChannels<byte> _counter;
+    private FourChannels<int> _borrow;
+    private FourChannels<int> _reloadDelay;
+    private FourChannels<bool> _output;
     private readonly ushort[] _matrix = new ushort[8];
     private readonly byte[] _potTarget = new byte[8];
     private readonly byte[] _pot = new byte[8];
 
     private byte _audctl;
+
+    // The sum Output gives, kept until a channel's level or volume changes.
+    private int _mix;
+    private bool _mixDirty = true;
     private byte _skctl;
     private byte _irqEnable;
     private byte _irqStatus;
@@ -216,6 +220,7 @@ public sealed class Pokey
     {
         get
         {
+            if (!_mixDirty) { return _mix; }
             int sum = 0;
             for (int channel = 0; channel < 4; channel++)
             {
@@ -225,6 +230,8 @@ public sealed class Pokey
                 }
             }
 
+            _mix = sum;
+            _mixDirty = false;
             return sum;
         }
     }
@@ -450,6 +457,7 @@ public sealed class Pokey
                 else
                 {
                     _audc[register >> 1] = value;
+                    _mixDirty = true;
                 }
 
                 break;
@@ -457,6 +465,7 @@ public sealed class Pokey
                 _audctl = value;
                 _highPass1 |= (value & 0x04) == 0;
                 _highPass2 |= (value & 0x02) == 0;
+                _mixDirty = true;
                 break;
             case 9:
                 WriteStimer();
@@ -590,14 +599,22 @@ public sealed class Pokey
         if (fire3)
         {
             ClockAudio(2);
-            if ((_audctl & 0x04) != 0) { _highPass1 = _output[0]; }
+            if ((_audctl & 0x04) != 0)
+            {
+                _highPass1 = _output[0];
+                _mixDirty = true;
+            }
         }
 
         if (fire4)
         {
             Raise(Timer4Interrupt);
             ClockAudio(3);
-            if ((_audctl & 0x02) != 0) { _highPass2 = _output[1]; }
+            if ((_audctl & 0x02) != 0)
+            {
+                _highPass2 = _output[1];
+                _mixDirty = true;
+            }
         }
 
         StepTwoTone(fire1, fire2);
@@ -673,12 +690,15 @@ public sealed class Pokey
             _reloadDelay[channel] = StimerReloadDelay;
             _output[channel] = true;
         }
+
+        _mixDirty = true;
     }
 
     private void ClockAudio(int channel)
     {
         byte audc = _audc[channel];
         if ((audc & 0x80) == 0 && !Poly5Bit(channel)) { return; }
+        _mixDirty = true;
         if ((audc & 0x20) != 0)
         {
             _output[channel] = !_output[channel];

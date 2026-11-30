@@ -90,6 +90,7 @@ public class Ay38910LazyTests
         }
 
         int looks = 0;
+        bool listening = false;
         for (int cycle = 0; cycle < 600_000; cycle++)
         {
             if (random.Next(60) == 0)
@@ -131,7 +132,11 @@ public class Ay38910LazyTests
             }
 
             card.InterruptRequested.Should().Be(reference.InterruptRequested, $"the interrupt on cycle {cycle}");
-            if (random.Next(500) == 0)
+
+            // Now and then a stretch of reading every cycle, as a mixer that is heard does, which runs the AYs with
+            // the clock.
+            if (random.Next(20_000) == 0) { listening = !listening; }
+            if (listening || random.Next(500) == 0)
             {
                 looks++;
                 card.Left.Should().Be(reference.Left, $"the left output on cycle {cycle}");

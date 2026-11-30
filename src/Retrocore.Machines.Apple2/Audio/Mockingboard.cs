@@ -31,10 +31,13 @@ public sealed class Mockingboard
     private int _leftControl = -1;
     private int _rightControl = -1;
 
-    // The clock's counts the AYs have run to. They run only when their output is read or their bus changes, the cycles
-    // between at once, counting only while RESET is high.
-    private long _leftAyCycle;
-    private long _rightAyCycle;
+    // The clock's count the AYs have run to, and whether that is the clock's now. They run only when their output is
+    // read or a bus changes, the cycles between at once, each counting only while its RESET is high; but while
+    // something reads their output every cycle, as a mixer that is heard does, Tick runs them a clock at a time, so
+    // the reads find them at the clock.
+    private long _ayCycle;
+    private bool _aysAtClock;
+    private bool _outputRead;
 
     /// <summary>
     ///  Creates a reset card.
@@ -73,7 +76,8 @@ public sealed class Mockingboard
     {
         get
         {
-            CatchUp(right: false);
+            _outputRead = true;
+            if (!_aysAtClock) { CatchUp(); }
             return _leftAy.Output;
         }
     }
@@ -85,7 +89,8 @@ public sealed class Mockingboard
     {
         get
         {
-            CatchUp(right: true);
+            _outputRead = true;
+            if (!_aysAtClock) { CatchUp(); }
             return _rightAy.Output;
         }
     }
@@ -127,10 +132,25 @@ public sealed class Mockingboard
     /// <remarks>
     ///  <para>
     ///   The chips run lazily against the card's clock, which this advances: the VIAs as they are accessed or an
-    ///   event of theirs comes, the PSGs as their output is read or their bus changes.
+    ///   event of theirs comes, the PSGs as their output is read or their bus changes, or with the clock while their
+    ///   output was read in the cycle before.
     ///  </para>
     /// </remarks>
-    public void Tick() => _clock.Advance();
+    public void Tick()
+    {
+        _clock.Advance();
+        if (!_outputRead)
+        {
+            _aysAtClock = false;
+            return;
+        }
+
+        // Read this cycle, so at the clock until the advance: run with it.
+        _outputRead = false;
+        _ayCycle++;
+        if ((_leftControl & 4) != 0) { _leftAy.Tick(); }
+        if ((_rightControl & 4) != 0) { _rightAy.Tick(); }
+    }
 
     /// <summary>
     ///  Clears all VIA and PSG state and restores pulled-up, unconnected input pins.
@@ -141,7 +161,8 @@ public sealed class Mockingboard
         _rightVia.PortAInput = _rightVia.PortBInput = 255;
         _leftVia.Reset();
         _rightVia.Reset();
-        _leftAyCycle = _rightAyCycle = _clock.Cycles;
+        _ayCycle = _clock.Cycles;
+        _aysAtClock = true;
         _leftAy.Reset();
         _rightAy.Reset();
         _leftControl = _rightControl = -1;
@@ -149,34 +170,28 @@ public sealed class Mockingboard
         Synchronize(right: true);
     }
 
-    // Runs a PSG to the clock, for the clocks its RESET, which the control lines last set, let it count. The control
-    // lines are port B's low bits, which only a VIA write or reset changes, and Read, Write and Reset synchronize the
-    // PSGs then; the VIA's timer drives only PB7.
-    private void CatchUp(bool right)
+    // Runs the PSGs to the clock, each for the clocks its RESET, which its control lines last set, let it count. The
+    // control lines are port B's low bits, which only a VIA write or reset changes, and Read, Write and Reset
+    // synchronize the PSGs then; the VIA's timer drives only PB7.
+    private void CatchUp()
     {
         long now = _clock.Cycles;
-        long cycles = now - (right ? _rightAyCycle : _leftAyCycle);
+        long cycles = now - _ayCycle;
+        _ayCycle = now;
+        _aysAtClock = true;
         if (cycles == 0)
         {
             return;
         }
 
-        if (right)
-        {
-            _rightAyCycle = now;
-            if ((_rightControl & 4) != 0) { _rightAy.Advance(cycles); }
-        }
-        else
-        {
-            _leftAyCycle = now;
-            if ((_leftControl & 4) != 0) { _leftAy.Advance(cycles); }
-        }
+        if ((_leftControl & 4) != 0) { _leftAy.Advance(cycles); }
+        if ((_rightControl & 4) != 0) { _rightAy.Advance(cycles); }
     }
 
     private void Synchronize(bool right)
     {
-        // The PSG runs to now under the control lines as they were.
-        CatchUp(right);
+        // The PSGs run to now under the control lines as they were.
+        CatchUp();
         Via6522 via = right ? _rightVia : _leftVia;
         Ay38910 ay = right ? _rightAy : _leftAy;
         int control = via.PortB & 7;

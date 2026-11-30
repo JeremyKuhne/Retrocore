@@ -209,14 +209,22 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
     }
 
     /// <summary>
-    ///  Gets the bus operation and execution metadata of the last cycle.
+    ///  Gets the bus operation and execution metadata of the last cycle, built on request.
     /// </summary>
-    public ProcessorCycle LastCycle => _state.LastCycle;
+    public ProcessorCycle LastCycle => new()
+    {
+        Number = _state.CycleCount,
+        Operation = _state.BusActivity,
+        Address = _state.BusAddress,
+        Value = _state.BusValue,
+        IsOpcodeFetch = _state.BusOpcodeFetch,
+        IsStalled = _state.BusStalled
+    };
 
     /// <summary>
     ///  Gets whether the last cycle fetched an opcode, not held by RDY.
     /// </summary>
-    public bool FetchedOpcode => _state.LastCycle.IsOpcodeFetch && !_state.LastCycle.IsStalled;
+    public bool FetchedOpcode => _state.BusOpcodeFetch && !_state.BusStalled;
 
     /// <summary>
     ///  Advances exactly one clock cycle; <see cref="LastCycle"/> then describes it. Dummy and held reads
@@ -238,7 +246,6 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
         bool mayStall = (_state.PreviousSignals & ProcessorSignals.ReadStall) != 0;
         ProcessorExecutionState before = mayStall ? _state : default;
         _state.CycleCount++;
-        _state.LastCycle = new() { Number = _state.CycleCount };
         if (_state.Continuation != ProcessorContinuation.None)
         {
             AdvanceContinuation();
@@ -248,14 +255,18 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
             Advance();
         }
 
-        if (_state.LastCycle.IsStalled)
+        // A held cycle leaves the state as it was, apart from the lines, the count and the access it made.
+        if (_state.BusStalled)
         {
-            ProcessorCycle cycle = _state.LastCycle;
-            ProcessorSignals signals = _state.Signals;
+            ProcessorExecutionState held = _state;
             _state = before;
-            _state.Signals = signals;
-            _state.CycleCount = cycle.Number;
-            _state.LastCycle = cycle;
+            _state.Signals = held.Signals;
+            _state.CycleCount = held.CycleCount;
+            _state.BusActivity = held.BusActivity;
+            _state.BusAddress = held.BusAddress;
+            _state.BusValue = held.BusValue;
+            _state.BusOpcodeFetch = held.BusOpcodeFetch;
+            _state.BusStalled = true;
         }
     }
 
@@ -364,6 +375,12 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
 
         if (_state.Status != ProcessorExecutionStatus.Running)
         {
+            // An idle cycle: no access.
+            _state.BusActivity = BusOperation.None;
+            _state.BusAddress = 0;
+            _state.BusValue = 0;
+            _state.BusOpcodeFetch = false;
+            _state.BusStalled = false;
             return;
         }
 
@@ -396,7 +413,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
 
             ushort address = _state.Registers.ProgramCounter;
             byte opcode = ReadSync(address, isOpcodeFetch: true);
-            if (_state.LastCycle.IsStalled)
+            if (_state.BusStalled)
             {
                 return;
             }
@@ -766,35 +783,27 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
         }
 
         byte value = fetchBus.ReadOpcode(address);
-        _state.LastCycle = new()
-        {
-            Number = CycleCount,
-            Operation = BusOperation.Read,
-            Address = address,
-            Value = value,
-            IsOpcodeFetch = isOpcodeFetch,
-            IsStalled = _state.Sequence != ProcessorSequence.Reset
-                && (_state.PreviousSignals & ProcessorSignals.ReadStall) != 0
-        };
-
+        NoteRead(address, value, isOpcodeFetch);
         return value;
     }
 
     private byte Read(ushort address, bool isOpcodeFetch = false)
     {
         byte value = _bus.Read(address);
-        _state.LastCycle = new()
-        {
-            Number = CycleCount,
-            Operation = BusOperation.Read,
-            Address = address,
-            Value = value,
-            IsOpcodeFetch = isOpcodeFetch,
-            IsStalled = _state.Sequence != ProcessorSequence.Reset
-                && (_state.PreviousSignals & ProcessorSignals.ReadStall) != 0
-        };
-
+        NoteRead(address, value, isOpcodeFetch);
         return value;
+    }
+
+    // A read held by RDY is still made; RESET's reads are never held.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void NoteRead(ushort address, byte value, bool isOpcodeFetch)
+    {
+        _state.BusActivity = BusOperation.Read;
+        _state.BusAddress = address;
+        _state.BusValue = value;
+        _state.BusOpcodeFetch = isOpcodeFetch;
+        _state.BusStalled = _state.Sequence != ProcessorSequence.Reset
+            && (_state.PreviousSignals & ProcessorSignals.ReadStall) != 0;
     }
 
     // An NMOS 6502 ignores RDY on a write. A CMOS one stops on it, which its data sheets give without saying what the
@@ -809,14 +818,11 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
             _bus.Write(address, value);
         }
 
-        _state.LastCycle = new()
-        {
-            Number = CycleCount,
-            Operation = BusOperation.Write,
-            Address = address,
-            Value = value,
-            IsStalled = stalled
-        };
+        _state.BusActivity = BusOperation.Write;
+        _state.BusAddress = address;
+        _state.BusValue = value;
+        _state.BusOpcodeFetch = false;
+        _state.BusStalled = stalled;
     }
 
     private void Complete()

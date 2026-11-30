@@ -102,7 +102,34 @@ internal struct ProcessorExecutionState
     internal ulong CycleCount;
 
     /// <summary>
-    ///  Metadata for the most recent cycle.
+    ///  The bus operation of the last cycle, <see cref="BusOperation.None"/> for an idle one.
     /// </summary>
-    internal ProcessorCycle LastCycle;
+    /// <remarks>
+    ///  <para>
+    ///   This field and the four after it are set by each cycle's one read or write; jammed cycles make one too. Only
+    ///   an idle cycle, waiting or stopped, makes no access, and it clears them. Nothing else clears them, so a cycle
+    ///   added without an access would report the last cycle's, a held flag included.
+    ///  </para>
+    /// </remarks>
+    internal BusOperation BusActivity;
+
+    /// <summary>
+    ///  The address the last cycle put on the bus, or 0 for an idle one.
+    /// </summary>
+    internal ushort BusAddress;
+
+    /// <summary>
+    ///  The byte the last cycle read or wrote, or 0 for an idle one.
+    /// </summary>
+    internal byte BusValue;
+
+    /// <summary>
+    ///  Whether the last cycle's read was an opcode fetch.
+    /// </summary>
+    internal bool BusOpcodeFetch;
+
+    /// <summary>
+    ///  Whether RDY held the last cycle.
+    /// </summary>
+    internal bool BusStalled;
 }

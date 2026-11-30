@@ -278,7 +278,7 @@ public sealed class AtariMachine
     public int CyclesPerFrame => AtariTiming.CyclesPerFrame(Bus.Standard);
 
     /// <summary>
-    ///  Gets the frames ANTIC has finished since power on: one each time its beam reaches the vertical blank.
+    ///  Gets the frames since the machine was made, which a power-on keeps: one each time ANTIC's beam reaches the vertical blank.
     /// </summary>
     public ulong Frames { get; private set; }
 

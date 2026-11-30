@@ -184,7 +184,7 @@ public sealed class Vic6560 : IVideoSource
     public int CyclesPerFrame => CyclesPerLine * LinesPerFrame;
 
     /// <summary>
-    ///  Gets the frames the beam has finished since power on: one each time it returns to the top.
+    ///  Gets the frames since the chip was made: one each time the beam returns to the top.
     /// </summary>
     public ulong Frames { get; private set; }
 

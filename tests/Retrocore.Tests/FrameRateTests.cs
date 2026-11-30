@@ -22,7 +22,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Each machine with a scanned display draws about 60 fields a second of its own time on NTSC, and 50 on PAL: time
-///  measured by <see cref="IMachineClock"/>, the clock hosts pace by, and fields counted by the video itself.
+///  measured by <see cref="IMachineClock"/>, the clock hosts pace by, and fields counted by the video itself (but for
+///  the Apple II's, whose beam is its bus's cycles).
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -43,8 +44,8 @@ public class FrameRateTests
     /// </summary>
     public static IEnumerable<object[]> Cases => s_cases.Keys.Select(name => new object[] { name });
 
-    // Each case's machine, the fields a second its standard draws, how to count the fields its video has drawn, and what,
-    // if anything, to change halfway through the run.
+    // Each case's machine, the fields a second its standard draws, how to count the fields its video has drawn, and
+    // what, if anything, to change halfway through the run.
     private static readonly Dictionary<string, Func<Case>> s_cases = new()
     {
         ["altair"] = () =>
@@ -62,7 +63,8 @@ public class FrameRateTests
         },
         ["apple2"] = () =>
         {
-            // The Apple II's video is its bus's cycles: a field is every 17,030.
+            // The Apple II's video keeps no count of its own: its beam is the bus's cycles, a field every 17,030, so
+            // this case checks only that the clock's rate gives 60 of them a second.
             Apple2Machine machine = new(Apple2Model.IIeEnhanced, new Apple2Roms(new byte[16384], new byte[4096]));
             return (machine, 60, () => machine.Bus.CycleCount / Apple2Video.CyclesPerFrame, null);
         },
@@ -78,7 +80,8 @@ public class FrameRateTests
             roms.Fit(0, new byte[16384]);
             BbcMachine machine = new(roms);
 
-            // MODE 4's frame at the 1 MHz character clock: 64 characters of 1 µs a line, 39 rows of 8 lines, 312 lines.
+            // MODE 4's registers with interlace sync off (R8 = 0), at the 1 MHz character clock: 64 characters of 1 µs
+            // a line, 39 rows of 8 lines, 312 lines.
             Crtc6845 crtc = machine.Video.Crtc;
             byte[] registers = [63, 40, 49, 0x24, 38, 0, 32, 34, 0, 7];
             for (int register = 0; register < registers.Length; register++)
@@ -170,8 +173,11 @@ public class FrameRateTests
     {
         Apple3Machine machine = new(new Apple3Roms(new byte[0x1000], new byte[256]));
 
-        // The environment register's bit 7 slows the CPU to 1 MHz; clear, it runs at 2 MHz between the video's fetches.
+        // The environment register is VIA 0's port A, once its direction register drives it: bit 7 slows the CPU to
+        // 1 MHz; clear, it runs at 2 MHz between the video's fetches.
+        machine.Bus.Write(0xFFD3, 0xFF);
         machine.Bus.Write(0xFFDF, fast ? (byte)0x77 : (byte)0xF7);
+        machine.Bus.IsSlow.Should().Be(!fast);
         return (machine, 60, () => (ulong)machine.Video.Frames, null);
     }
 

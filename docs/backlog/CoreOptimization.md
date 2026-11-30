@@ -794,3 +794,13 @@ the stretched 1 MHz-bus cycles, so it ran 0.14% more cycles than asked and its r
 Atari, VIC-20 with its 1541 (a second 6502 and VIAs) and BBC are the slowest loops by far, 7.8–17 times the Model
 I's cost per cycle. One run each, with no A/B; use these as the before numbers for an optimization only after
 re-measuring on the same machine.
+
+## Exact machine-loop changes (2026-11-29)
+
+Each measured with `MachineLoopBenchmarks` (above) on the same machine, BenchmarkDotNet default job, Release .NET 11
+JIT, affinity `0x50`: two interleaved rounds, base then change, built from the same `main`. Ranges are each run's
+mean ± its error (99.9% confidence half-width). Exactness: the change's own old-against-new test and the gate's tests.
+
+| Change | Machine | Before, ns/cycle | After, ns/cycle | Gain | Decision |
+| --- | --- | --- | --- | ---: | --- |
+| Model III/4 bus: 1K page table rebuilt on ports `$84`/`$9C`, in place of decoding Area, RamArea and Physical on each access | trs80-model3 | 7.813 ± 0.059, 7.921 ± 0.065 | 7.455 ± 0.067, 7.440 ± 0.035 | 5.3% | Kept. `Trs80Model3PageTableTests` compares every address, map, paging and boot ROM state with the decoded map. The benchmark runs map 0; the Model 4's maps share the path. |

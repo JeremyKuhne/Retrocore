@@ -320,6 +320,7 @@ public sealed class Z80PeripheralBusTests
         (machine.Bus.In(0xF8) | (machine.Bus.In(0xF8) << 8)).Should().Be(0x2FFD);
 
         machine.Bus.Out(0xF8, 0xD3);
+        dma.Counter.Should().Be(0, "Continue clears the byte counter");
         machine.Bus.Out(0xF8, 0x87);
         for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
 

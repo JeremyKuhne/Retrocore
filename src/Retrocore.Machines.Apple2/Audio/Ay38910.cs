@@ -17,6 +17,10 @@ namespace Retrocore.Machines.Apple2;
 /// </remarks>
 internal sealed class Ay38910
 {
+    // The noise register's turn: a 17-bit shift register whose feedback taps bits 0 and 3 runs through all 2^17 - 1
+    // states but 0, which it never holds, before it repeats.
+    private const int NoiseTurn = (1 << 17) - 1;
+
     private static readonly byte[] s_masks = [255, 15, 255, 15, 255, 15, 31, 255, 31, 31, 31, 255, 255, 15, 255, 255];
     private static readonly float[] s_levels = CreateLevels();
     private readonly byte[] _registers = new byte[16];
@@ -153,6 +157,78 @@ internal sealed class Ay38910
 
         _divider = 0;
         TickGenerators();
+    }
+
+    /// <summary>
+    ///  Advances some PSG input clocks at once, as that many calls to <see cref="Tick"/> would: the tone counters
+    ///  and their square waves in closed form, the noise register and the envelope a step at a time, skipping whole
+    ///  turns of the noise register's cycle and of the envelope's repeating shapes.
+    /// </summary>
+    /// <param name="clocks">The clocks, zero or more.</param>
+    internal void Advance(long clocks)
+    {
+        long total = _divider + clocks;
+        if (total < 8)
+        {
+            _divider = (int)total;
+            return;
+        }
+
+        _divider = (int)(total % 8);
+        long generations = total / 8;
+        if (generations == 1)
+        {
+            TickGenerators();
+            return;
+        }
+
+        for (int channel = 0; channel < 3; channel++)
+        {
+            int period = Math.Max(1, _registers[channel * 2] | (_registers[(channel * 2) + 1] << 8));
+            long toggles = Count(ref _toneCounters[channel], period, generations);
+            if ((toggles & 1) != 0) { _tones[channel] = !_tones[channel]; }
+        }
+
+        long shifts = Count(ref _noiseCounter, Math.Max(1, (int)_registers[6]) * 2, generations) % NoiseTurn;
+        for (long shift = 0; shift < shifts; shift++)
+        {
+            uint feedback = (_noise ^ (_noise >> 3)) & 1;
+            _noise = (_noise >> 1) | (feedback << 16);
+        }
+
+        int envelopePeriod = Math.Max(1, (_registers[11] | (_registers[12] << 8)) * 2);
+        long steps = Count(ref _envelopeCounter, envelopePeriod, generations);
+        if (!_envelopeHolding && steps > 32 && (_registers[13] & 9) == 8)
+        {
+            // A shape that neither stops nor holds turns through its states every 16 steps, or 32 when it alternates,
+            // from wherever it is.
+            int turn = (_registers[13] & 2) != 0 ? 32 : 16;
+            steps = 32 + ((steps - 32) % turn);
+        }
+
+        for (long step = 0; step < steps && !_envelopeHolding; step++)
+        {
+            StepEnvelope();
+        }
+
+        _outputDirty = true;
+    }
+
+    // Counts a generator's counter through some generator clocks: it counts up each clock, and on reaching its period
+    // goes back to 0 and fires; a counter already at or past its period, as a shorter period written leaves it, fires
+    // on the next clock. Returns the times it fired.
+    private static long Count(ref int counter, int period, long clocks)
+    {
+        long first = counter < period ? period - counter : 1;
+        if (clocks < first)
+        {
+            counter += (int)clocks;
+            return 0;
+        }
+
+        long after = clocks - first;
+        counter = (int)(after % period);
+        return 1 + (after / period);
     }
 
     // Keep the seven divider-only clocks small enough to inline into the card tick.

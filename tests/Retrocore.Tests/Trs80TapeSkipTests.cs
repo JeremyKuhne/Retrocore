@@ -213,8 +213,9 @@ public sealed class Trs80TapeSkipTests
     }
 
     /// <summary>
-    ///  At the boundary, the skip refuses a stack that is not the loader's and interrupts that are enabled, changing
-    ///  nothing, and completes once both are as the loader leaves them.
+    ///  At the boundary, the skip refuses interrupts that are enabled and a stack that is not the loader's, changing
+    ///  nothing; the stack expires it, so a launch stops looking for the boundary. It completes once both are as the
+    ///  loader leaves them.
     /// </summary>
     [TestMethod]
     public void TheBoundaryIsCheckedBeforeAnythingChanges()
@@ -235,10 +236,11 @@ public sealed class Trs80TapeSkipTests
         moved.SP -= 2;
         Z80Registers enabled = at;
         enabled.Iff1 = enabled.Iff2 = true;
-        foreach (Z80Registers wrong in (Z80Registers[])[moved, enabled])
+        foreach (Z80Registers wrong in (Z80Registers[])[enabled, moved])
         {
             target.Machine.Processor.Registers = wrong;
             transfer.TryComplete().Should().BeFalse();
+            transfer.Expired.Should().Be(wrong.SP != at.SP, "only a stack that isn't the loader's refuses it for good");
             machine.Registers().Should().Be(wrong);
             Memory(machine).Should().Equal(memory);
             machine.Deck.Transport.Position.Should().Be(position);
@@ -249,8 +251,8 @@ public sealed class Trs80TapeSkipTests
     }
 
     /// <summary>
-    ///  A skip refused at the boundary for an interrupt due there is kept, as a launch keeps one that hasn't expired,
-    ///  and completes when the loader arrives there again after the interrupt's handler returns.
+    ///  A skip refused at the boundary while interrupts are enabled, as one due there refuses it, hasn't expired, so a
+    ///  launch keeps it, and it completes when the loader arrives there again, as after an interrupt's handler returns.
     /// </summary>
     [TestMethod]
     public void ARefusedSkipTriesAgainAtTheNextArrival()
@@ -272,13 +274,13 @@ public sealed class Trs80TapeSkipTests
                 arrivals++;
                 if (arrivals == 1)
                 {
-                    // An interrupt due here: the skip refuses, then the interrupt is taken and its handler, a RET in
-                    // the ROM, returns to GETDT.
+                    // Interrupts enabled here: the skip refuses. Then a detour, a RET in the ROM standing in for a
+                    // handler, returns to GETDT with them disabled again.
                     Z80Registers at = machine.Registers();
                     Z80Registers enabled = at;
                     enabled.Iff1 = enabled.Iff2 = true;
                     target.Machine.Processor.Registers = enabled;
-                    skip.TryComplete().Should().BeFalse("an interrupt is due");
+                    skip.TryComplete().Should().BeFalse("interrupts are enabled");
                     skip.Expired.Should().BeFalse("the refusal is for now, not for good");
                     at.SP -= 2;
                     target.Machine.Bus.Write(at.SP, (byte)skip.Boundary);
@@ -317,7 +319,7 @@ public sealed class Trs80TapeSkipTests
         ITapeSkip skip = machine.Prepare("HELLO", 0x4400, program) ?? throw new InvalidOperationException("Not prepared.");
         Type(machine, "HELLO\r");
         RunUntil(machine, () => machine.Target.ProgramCounter == skip.Boundary);
-        skip.Expired.Should().BeFalse("the head is at the name's end");
+        skip.Expired.Should().BeFalse("the head is at or before the name's end");
         RunUntil(machine, () => Count(machine, "*?") == 2);
         skip.Expired.Should().BeTrue("the ROM read the blocks itself");
     }

@@ -22,7 +22,7 @@ internal interface ITapeSkip
     /// <summary>
     ///  Completes the transfer if the machine is at the boundary in the state it was verified for.
     /// </summary>
-    /// <returns>Whether the transfer ran; when it did not, nothing changed.</returns>
+    /// <returns>Whether the transfer ran; when it did not, the machine is unchanged.</returns>
     bool TryComplete();
 
     /// <summary>

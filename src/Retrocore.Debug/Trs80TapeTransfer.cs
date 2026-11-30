@@ -93,9 +93,10 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
     /// <summary>
     ///  Gets whether a launch should stop looking for the boundary: the tape changed, the head moved past the name's
     ///  end into the blocks, which the ROM is then reading itself, or the loader's arrival was refused for a stack that
-    ///  isn't its own, a Model III reader set otherwise, or a deck not where the skip needs it. None of those pass by
-    ///  the loader's next arrival, which comes after the head has read on. A refusal for an interrupt due or enabled,
-    ///  or for the processor being mid-instruction, waiting or elsewhere, leaves it to try again then.
+    ///  isn't its own, a reset, a Model III reader set otherwise, or a deck not where the skip needs it. None of those
+    ///  pass by the loader's next arrival, which comes after the head has read on, and once one has refused it the
+    ///  transfer no longer completes. A refusal for an interrupt due or enabled, a WAIT, or the processor being
+    ///  mid-instruction, waiting or elsewhere, leaves it to try again then.
     /// </summary>
     public bool Expired =>
         _refusedForGood
@@ -110,18 +111,20 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
     {
         Z80Registers registers = _cpu.Registers;
 
-        // Not yet at the loader's arrival, or an interrupt due or enabled there, which passes once it is taken and
-        // returns; the rest doesn't pass by the next arrival.
+        // Not yet at the loader's arrival, or an interrupt due or enabled there or a WAIT, which pass once taken or
+        // released; the rest doesn't pass by the next arrival.
         if (!_cpu.IsInstructionBoundary
             || _cpu.IsWaiting
-            || (_cpu.Signals & ~Z80Signals.InterruptRequest) != Z80Signals.None
+            || (_cpu.Signals & (Z80Signals.NonMaskableInterrupt | Z80Signals.Wait)) != Z80Signals.None
             || registers.Iff1
             || registers.PC != LoaderBlocks)
         {
             return false;
         }
 
-        if (registers.SP != LoaderStack
+        if (_refusedForGood
+            || (_cpu.Signals & Z80Signals.Reset) != Z80Signals.None
+            || registers.SP != LoaderStack
             || !ReferenceEquals(_deck.Tape, _tape)
             || _deck.MountGeneration != _mount
             || _tape.Version != _version

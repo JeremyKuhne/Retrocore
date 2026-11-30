@@ -478,6 +478,9 @@ internal sealed partial class DebugSession
             {
                 tested = used;
                 if (done()) { return skipped; }
+
+                // A skip that can no longer complete stops holding the launch to its boundary between arrivals.
+                if (skip is not null && skip.Expired) { skip = null; }
             }
 
             if (used >= limit)

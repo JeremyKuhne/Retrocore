@@ -214,8 +214,8 @@ public sealed class Trs80TapeSkipTests
 
     /// <summary>
     ///  At the boundary, the skip refuses interrupts that are enabled and a stack that is not the loader's, changing
-    ///  nothing; the stack expires it, so a launch stops looking for the boundary. It completes once both are as the
-    ///  loader leaves them.
+    ///  nothing. Interrupts leave it to complete once they are as the loader leaves them; the stack expires it, so it
+    ///  no longer completes and a launch stops looking for the boundary.
     /// </summary>
     [TestMethod]
     public void TheBoundaryIsCheckedBeforeAnythingChanges()
@@ -247,7 +247,10 @@ public sealed class Trs80TapeSkipTests
         }
 
         target.Machine.Processor.Registers = at;
-        transfer.TryComplete().Should().BeTrue();
+        transfer.TryComplete().Should().BeFalse("the stack expired it");
+        machine.Registers().Should().Be(at);
+        Memory(machine).Should().Equal(memory);
+        machine.Deck.Transport.Position.Should().Be(position);
     }
 
     /// <summary>

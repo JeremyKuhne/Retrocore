@@ -51,6 +51,15 @@ public sealed class Cbm1541
     // Whether SO was pulsed within a microsecond and is let go after the processor's next cycle has seen it.
     private bool _releaseOverflow;
 
+    // The VIAs keep time against the drive's clock, which each microsecond advances, and the drive keeps their
+    // interrupt, VIA 1's port B and their output versions from one look to the next, looking again only once the
+    // clock says one of them may have changed them.
+    private readonly CycleClock _viaClock = new();
+    private bool _viaInterrupt;
+    private byte _busDrive;
+    private uint _via1Version;
+    private uint _via2Version;
+
     // The VIAs' output versions last carried to the bus and to the mechanism and gate array.
     private uint _busOutputs;
     private uint _diskOutputs;
@@ -68,6 +77,8 @@ public sealed class Cbm1541
         ArgumentNullException.ThrowIfNull(bus);
         ArgumentOutOfRangeException.ThrowIfLessThan(address, 8);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(address, 11);
+        Via1 = new(_viaClock);
+        Via2 = new(_viaClock);
         roms.Low.CopyTo(_rom);
         roms.High.CopyTo(_rom.AsSpan(0x2000));
         _bus = bus;
@@ -126,12 +137,12 @@ public sealed class Cbm1541
     /// <summary>
     ///  Gets VIA 1, at <c>$1800</c>: the serial bus.
     /// </summary>
-    public Via6522 Via1 { get; } = new();
+    public Via6522 Via1 { get; }
 
     /// <summary>
     ///  Gets VIA 2, at <c>$1C00</c>: the disk.
     /// </summary>
-    public Via6522 Via2 { get; } = new();
+    public Via6522 Via2 { get; }
 
     /// <summary>
     ///  Gets whether the activity light is lit.
@@ -186,7 +197,7 @@ public sealed class Cbm1541
         }
 
         UpdateInputs();
-        bool irq = Via1.InterruptRequested || Via2.InterruptRequested;
+        bool irq = _viaInterrupt;
         if (irq != _irq)
         {
             Processor.Signals = irq
@@ -203,8 +214,7 @@ public sealed class Cbm1541
             SetOverflow(asserted: false);
         }
 
-        Via1.Tick();
-        Via2.Tick();
+        _viaClock.Advance();
         UpdateOutputs();
 
         GateArray.Advance(ticks: 16);
@@ -225,6 +235,7 @@ public sealed class Cbm1541
         byte portB = (byte)(data | clock | (((Address - 8) & 3) << 5) | (atn ? 0x80 : 0) | 0x1A);
         if (Via1.PortBInput != portB) { Via1.PortBInput = portB; }
         if (Via1.CA1 != atn) { Via1.CA1 = atn; }
+        LookAtVias();
         UpdateBusOutputs(atn);
     }
 
@@ -235,7 +246,8 @@ public sealed class Cbm1541
     {
         // ATN comes from the computer, which doesn't run within the drive's cycle, so the bus's outputs only need
         // carrying again if VIA 1's changed since UpdateInputs carried them.
-        if (Via1.OutputVersion != _busOutputs)
+        LookAtVias();
+        if (_via1Version != _busOutputs)
         {
             UpdateBusOutputs((_bus.Low & SerialLines.Atn) != 0);
         }
@@ -243,12 +255,12 @@ public sealed class Cbm1541
         // The mechanism and the gate array's controls follow VIA 2's outputs alone: port B's pins that they read are
         // either driven or read the inputs' constant zeros. Unchanged, they need nothing, and nor does the gate array's
         // side of VIA 2's inputs, which the update after the gate array's advance sets before anything reads them.
-        if (_diskOutputsKnown && Via2.OutputVersion == _diskOutputs)
+        if (_diskOutputsKnown && _via2Version == _diskOutputs)
         {
             return;
         }
 
-        _diskOutputs = Via2.OutputVersion;
+        _diskOutputs = _via2Version;
         _diskOutputsKnown = true;
 
         // Port B's undriven pins read what the inputs hold, so those go first.
@@ -265,11 +277,29 @@ public sealed class Cbm1541
         UpdateDiskInputs();
     }
 
-    // DATA is pulled by PB1, or by the XOR of ATN held and ATNA; CLK by PB3.
+    // Takes the VIAs' interrupt and outputs again if the clock has reached an event of theirs, or something has read or
+    // changed them, since the last look; both are looked at, so each catches up to its next event.
+    private void LookAtVias()
+    {
+        if (!_viaClock.Due)
+        {
+            return;
+        }
+
+        _viaClock.Rest();
+        _viaInterrupt = Via1.InterruptRequested | Via2.InterruptRequested;
+        _via1Version = Via1.OutputVersion;
+        _via2Version = Via2.OutputVersion;
+        _busDrive = Via1.PortBOutput;
+        _viaClock.Wake(Via1.NextEventCycle);
+        _viaClock.Wake(Via2.NextEventCycle);
+    }
+
+    // DATA is pulled by PB1, or by the XOR of ATN held and ATNA; CLK by PB3. The VIAs have been looked at.
     private void UpdateBusOutputs(bool atn)
     {
-        _busOutputs = Via1.OutputVersion;
-        byte bus = Via1.PortBOutput;
+        _busOutputs = _via1Version;
+        byte bus = _busDrive;
         bool acknowledge = (bus & 0x10) != 0;
         Port.Pull(SerialLines.Data, (bus & 0x02) != 0 || (atn ^ acknowledge));
         Port.Pull(SerialLines.Clock, (bus & 0x08) != 0);

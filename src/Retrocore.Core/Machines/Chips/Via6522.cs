@@ -116,6 +116,19 @@ public sealed class Via6522
     }
 
     /// <summary>
+    ///  Gets the clock's count from which the chip's interrupt or outputs can next change by themselves.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Until the clock reaches it, <see cref="InterruptRequested"/>, the outputs and <see cref="OutputVersion"/>
+    ///   stay as they are unless something reads or changes the chip, which wakes its <see cref="CycleClock"/>. A
+    ///   machine can keep them from one look to the next, looking again once its clock's
+    ///   <see cref="CycleClock.NextEvent"/> comes.
+    ///  </para>
+    /// </remarks>
+    public long NextEventCycle => _nextEvent;
+
+    /// <summary>
     ///  Gets the combined enabled interrupt level.
     /// </summary>
     public bool InterruptRequested
@@ -153,7 +166,7 @@ public sealed class Via6522
             byte previous = PortB;
             _portBInput = value;
             CountPortBTransition(previous);
-            Schedule();
+            Changed();
         }
     }
 
@@ -221,7 +234,7 @@ public sealed class Via6522
         {
             Sync();
             SetCA1(value);
-            Schedule();
+            Changed();
         }
     }
 
@@ -257,7 +270,7 @@ public sealed class Via6522
         {
             Sync();
             SetCA2(value);
-            Schedule();
+            Changed();
         }
     }
 
@@ -282,7 +295,7 @@ public sealed class Via6522
         {
             Sync();
             SetCB1(value);
-            Schedule();
+            Changed();
         }
     }
 
@@ -330,7 +343,7 @@ public sealed class Via6522
         {
             Sync();
             SetCB2(value);
-            Schedule();
+            Changed();
         }
     }
 
@@ -414,7 +427,7 @@ public sealed class Via6522
                 break;
         }
 
-        Schedule();
+        Changed();
         return value;
     }
 
@@ -556,7 +569,7 @@ public sealed class Via6522
         }
 
         CountPortBTransition(previousPortB);
-        Schedule();
+        Changed();
     }
 
     /// <summary>
@@ -663,7 +676,7 @@ public sealed class Via6522
         _latchedA = _portAInput;
         _latchedB = _portBInput;
         _outputVersion++;
-        Schedule();
+        Changed();
     }
 
     // Brings the chip to the clock, for a member that reads or changes what a cycle can.
@@ -716,6 +729,15 @@ public sealed class Via6522
         }
 
         Schedule();
+        _clock.Wake(_nextEvent);
+    }
+
+    // Finds the next event after something read or changed the chip, and has the clock's machine look at it now, as
+    // its interrupt or outputs may have changed.
+    private void Changed()
+    {
+        Schedule();
+        _clock.Wake(_cycle);
     }
 
     // Finds the clock's count after the cycle of the chip's next event: the next cycle while something changes every

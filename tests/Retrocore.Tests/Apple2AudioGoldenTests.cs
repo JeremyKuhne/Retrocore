@@ -1,0 +1,145 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines;
+using Retrocore.Machines.Apple2;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The Apple II's and the Apple III's PCM is bit for bit what <see cref="Apple2Audio"/> made before it was built on
+///  the shared integrator: pinned by hashes of every sample, through pseudo-random speaker and AY levels, sinks
+///  swapped and dropped, flushes, resets and muted stretches.
+/// </summary>
+[TestClass]
+public sealed class Apple2AudioGoldenTests
+{
+    private const ulong Offset = 0xCBF2_9CE4_8422_2325;
+
+    /// <summary>
+    ///  A long run of pseudo-random levels and lifecycle calls gives the samples it gave before.
+    /// </summary>
+    /// <param name="rate">The PCM rate.</param>
+    /// <param name="clocks">The input ticks every <paramref name="seconds"/> seconds.</param>
+    /// <param name="seconds">The seconds those ticks take.</param>
+    /// <param name="expected">The hash the old mixer gave.</param>
+    [TestMethod]
+    [DataRow(48000, 1_020_500, 1, 0UL)]
+    [DataRow(44100, 1_020_500, 1, 0UL)]
+    [DataRow(48000, 11_250_000, 11, 0UL)]
+    [DataRow(22050, 11_250_000, 11, 0UL)]
+    public void SamplesAreUnchanged(int rate, int clocks, int seconds, ulong expected)
+    {
+        Apple2Audio audio = new(rate, clocks, seconds);
+        HashingAudioSink first = new();
+        HashingAudioSink second = new();
+        audio.Sink = first;
+        uint random = 0xA5A5_1234;
+        bool speaker = false;
+        float left = 0;
+        float right = 0;
+        for (int cycle = 0; cycle < 6_000_000; cycle++)
+        {
+            uint value = Next(ref random);
+            if ((value & 0x3F) == 0) { speaker = !speaker; }
+            if ((value & 0xFFF) == 1)
+            {
+                left = (value >> 12 & 0xFF) / 255f;
+                right = (value >> 20 & 0xFF) / 255f;
+            }
+
+            // Now and then: a flush, a reset, a sink swapped for the other, or a muted stretch.
+            switch (value >> 24)
+            {
+                case 0 when (cycle & 0xFFFF) == 3:
+                    audio.Flush();
+                    break;
+                case 1 when (cycle & 0x3FFFF) == 5:
+                    audio.Reset();
+                    break;
+                case 2 when (cycle & 0x3FFFF) == 7:
+                    audio.Flush();
+                    audio.Sink = ReferenceEquals(audio.Sink, first) ? second : first;
+                    break;
+                case 3 when (cycle & 0x3FFFF) == 9:
+                    audio.Flush();
+                    audio.Sink = null;
+                    break;
+                case 4 when audio.Sink is null && (cycle & 0x3FFF) == 11:
+                    audio.Sink = first;
+                    break;
+            }
+
+            audio.Tick(speaker, left, right);
+        }
+
+        audio.Flush();
+        ulong hash = Mix(Mix(Offset, first.Hash), second.Hash);
+        (first.Changes + second.Changes).Should().BeGreaterThan(10_000, "the run should make sound");
+        hash.Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  A Mockingboard's two AYs, mixed and left out, give the samples they gave before.
+    /// </summary>
+    /// <param name="mix">Whether the AYs are mixed in.</param>
+    /// <param name="expected">The hash the old mixer gave.</param>
+    [TestMethod]
+    [DataRow(true, 0UL)]
+    [DataRow(false, 0UL)]
+    public void MockingboardSamplesAreUnchanged(bool mix, ulong expected)
+    {
+        Mockingboard board = new();
+        Apple2Audio audio = new() { MixMockingboard = mix };
+        HashingAudioSink sink = new();
+        audio.Sink = sink;
+        uint random = 0x0BAD_F00D;
+        bool speaker = false;
+        for (int cycle = 0; cycle < 4_000_000; cycle++)
+        {
+            uint value = Next(ref random);
+            if ((value & 0x7F) == 0) { speaker = !speaker; }
+            if ((value & 0x3FF) == 1)
+            {
+                // Registers 0-13; the mixer's enables are forced on half the time so tones sound.
+                int register = (int)((value >> 11) % 14);
+                byte data = register == 7 && (value & 0x400) != 0 ? (byte)0x38 : (byte)(value >> 16);
+                WriteAy(board, (int)(value >> 10) & 1, register, data);
+            }
+
+            board.Tick();
+            audio.Tick(speaker, board);
+        }
+
+        audio.Flush();
+        sink.Changes.Should().BeGreaterThan(10_000, "the run should make sound");
+        sink.Hash.Should().Be(expected);
+    }
+
+    // Latches a register of one of the board's AYs and writes it, through its VIA's ports as a program does: port B's
+    // BC1 and BDIR lines latch (7) and write (6), port A carries the byte.
+    private static void WriteAy(Mockingboard board, int chip, int register, byte value)
+    {
+        int offset = chip * 0x80;
+        board.Write((byte)(offset + 2), 255);
+        board.Write((byte)(offset + 3), 255);
+        board.Write((byte)offset, 4);
+        board.Write((byte)(offset + 1), (byte)register);
+        board.Write((byte)offset, 7);
+        board.Write((byte)offset, 4);
+        board.Write((byte)(offset + 1), value);
+        board.Write((byte)offset, 6);
+        board.Write((byte)offset, 4);
+    }
+
+    private static ulong Mix(ulong hash, ulong value) => (hash ^ value) * 0x0000_0100_0000_01B3;
+
+    private static uint Next(ref uint state)
+    {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return state;
+    }
+}

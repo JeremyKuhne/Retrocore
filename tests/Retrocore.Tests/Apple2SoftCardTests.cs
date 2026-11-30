@@ -430,6 +430,26 @@ public sealed class Apple2SoftCardTests
         card.WaitingAtInstruction.Should().BeFalse();
     }
 
+    /// <summary>
+    ///  A Z80 that drains to a boundary and gets the bus back before its next fetch begins is at an instruction as a
+    ///  running one is: once the fetch's first T-state runs, it is in that instruction, not waiting at it.
+    /// </summary>
+    [TestMethod]
+    public void GivenTheBusBackAtABoundaryRunsOn()
+    {
+        BareZ80Card card = new();
+        card.Give();
+        for (int tState = 0; tState < 4; tState++) { card.StepTState(heldAddress: 0); }
+        card.Take();
+        card.Processor.IsInstructionBoundary.Should().BeTrue();
+
+        card.Give();
+        card.StepTState(heldAddress: 0);
+        card.Processor.IsInstructionBoundary.Should().BeFalse();
+        card.WaitingAtInstruction.Should().BeFalse("the fetch began with the Z80 holding the bus");
+        card.HeldTStates.Should().Be(0);
+    }
+
     private static Apple2Machine Machine(Apple2Model model)
     {
         Apple2Machine machine = new(model, SdkModules.BuildRoms(model, s_inputs));

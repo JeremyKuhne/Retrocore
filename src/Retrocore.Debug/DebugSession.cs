@@ -134,6 +134,10 @@ internal sealed partial class DebugSession
     private (string Path, int Line)? _z80TailLine;
     private ulong _z80TailMark;
 
+    // The SoftCard's Z80 when its counts were last cleared, and its T-state count then.
+    private SoftCardDebugTarget? _z80Cleared;
+    private ulong _z80ClearedAt;
+
     // The requests waiting for the lock running holds.
     private int _requestsWaiting;
     private bool _lineEntered;
@@ -437,8 +441,13 @@ internal sealed partial class DebugSession
                 _pendingLineCycles = 0;
                 _lineEntered = false;
 
-                // The Z80's unfinished instruction counts what it runs from here on.
+                // The Z80's unfinished instruction, or the one it waits at, counts what it runs from here on.
                 if (_z80Tail is { } tail) { _z80TailMark = tail.Card.DrainedAt ?? tail.TStates; }
+                if (_target?.Coprocessor is SoftCardDebugTarget cleared)
+                {
+                    _z80Cleared = cleared;
+                    _z80ClearedAt = cleared.TStates;
+                }
                 _callCycles.Clear();
                 _coprocessorCallCycles.Clear();
                 _contracts?.Clear();
@@ -1220,6 +1229,7 @@ internal sealed partial class DebugSession
         _lineEntered = false;
         _z80Tail = null;
         _z80TailLine = null;
+        _z80Cleared = null;
         Target.CallStack.Reset();
         Invalidate();
 
@@ -2226,8 +2236,10 @@ internal sealed partial class DebugSession
             if (cpu is SoftCardDebugTarget z80)
             {
                 // An instruction the Z80 goes on with once the 6502 gives the bus back started before: its fetch's
-                // first T-state and the wait states ran while the 6502 had the bus.
+                // first T-state and the wait states ran while the 6502 had the bus. Those before a clear are gone.
                 ulong held = z80.HeldTStates;
+                if (ReferenceEquals(z80, _z80Cleared)) { held = Math.Min(held, z80.TStates - _z80ClearedAt); }
+
                 _pendingLineCycles += held;
                 _sourceCyclesDirty |= _coprocessorCallCycles.Observe(
                     pc, z80.CallAt(pc)?.Length, stack, z80.TStates - held, _cycleSource);

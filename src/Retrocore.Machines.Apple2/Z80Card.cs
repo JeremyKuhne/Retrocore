@@ -182,6 +182,10 @@ public abstract class Z80Card
         OwnsBus = true;
         Running = true;
         Processor.Signals &= ~Z80Signals.Wait;
+
+        // A Z80 given the bus back at a boundary, before its next fetch began, is at an instruction as any running
+        // one is; the drain marks only a fetch that has begun.
+        if (Processor.IsInstructionBoundary) { _drained = false; }
         if (reset)
         {
             _drained = false;

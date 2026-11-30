@@ -24,34 +24,18 @@ public sealed partial class Z80Processor<TBus>
                 Finish();
                 return;
             case Z80Operation.LoadImmediate:
-                if (Next() == 0)
-                {
-                    ReadOperand();
-                }
-                else
-                {
-                    Set(_state.Register, _state.Value, halves: true);
-                    Finish();
-                }
-
+                ReadOperand();
+                _state.Continuation = Z80Continuation.LoadImmediate;
                 return;
             case Z80Operation.LoadMemory:
                 if (!Locate()) { return; }
-                if (Next() == Located)
-                {
-                    Read(_state.Effective);
-                }
-                else
-                {
-                    Set(_state.Register, _state.Value, halves: false);
-                    Finish();
-                }
-
+                Read(_state.Effective);
+                _state.Continuation = Z80Continuation.LoadMemory;
                 return;
             case Z80Operation.StoreMemory:
                 if (!Locate()) { return; }
-                if (Next() == Located) { Write(_state.Effective, Get(_state.Register, halves: false)); }
-                else { Finish(); }
+                Write(_state.Effective, Get(_state.Register, halves: false));
+                _state.Continuation = Z80Continuation.Finish;
                 return;
             case Z80Operation.StoreImmediate:
                 StoreImmediate();
@@ -65,21 +49,9 @@ public sealed partial class Z80Processor<TBus>
                 Absolute();
                 return;
             case Z80Operation.LoadPairImmediate:
-                switch (Next())
-                {
-                    case 0:
-                        ReadOperand();
-                        return;
-                    case 1:
-                        _state.Word = _state.Value;
-                        ReadOperand();
-                        return;
-                    default:
-                        SetPair(_state.Register, (ushort)(_state.Word | (_state.Value << 8)), accumulator: false);
-                        Finish();
-                        return;
-                }
-
+                ReadOperand();
+                _state.Continuation = Z80Continuation.LoadPairLow;
+                return;
             case Z80Operation.LoadPairAbsolute:
             case Z80Operation.StorePairAbsolute:
                 PairAbsolute();
@@ -121,29 +93,13 @@ public sealed partial class Z80Processor<TBus>
                 ExchangeStack();
                 return;
             case Z80Operation.ArithmeticImmediate:
-                if (Next() == 0)
-                {
-                    ReadOperand();
-                }
-                else
-                {
-                    Arithmetic(_state.Variant, _state.Value);
-                    Finish();
-                }
-
+                ReadOperand();
+                _state.Continuation = Z80Continuation.ArithmeticImmediate;
                 return;
             case Z80Operation.ArithmeticMemory:
                 if (!Locate()) { return; }
-                if (Next() == Located)
-                {
-                    Read(_state.Effective);
-                }
-                else
-                {
-                    Arithmetic(_state.Variant, _state.Value);
-                    Finish();
-                }
-
+                Read(_state.Effective);
+                _state.Continuation = Z80Continuation.ArithmeticMemory;
                 return;
             case Z80Operation.StepMemory:
                 if (!Locate()) { return; }
@@ -333,6 +289,40 @@ public sealed partial class Z80Processor<TBus>
 
             default:
                 Interrupt();
+                return;
+        }
+    }
+
+    // The end of a machine cycle of a common instruction: its operation and step in one dispatch.
+    private void ContinueDirectly()
+    {
+        ref Z80Registers r = ref _state.Registers;
+        switch (_state.Continuation)
+        {
+            case Z80Continuation.LoadImmediate:
+                Set(_state.Register, _state.Value, halves: true);
+                Finish();
+                return;
+            case Z80Continuation.ArithmeticImmediate:
+            case Z80Continuation.ArithmeticMemory:
+                Arithmetic(_state.Variant, _state.Value);
+                Finish();
+                return;
+            case Z80Continuation.LoadMemory:
+                Set(_state.Register, _state.Value, halves: false);
+                Finish();
+                return;
+            case Z80Continuation.LoadPairLow:
+                _state.Word = _state.Value;
+                ReadOperand();
+                _state.Continuation = Z80Continuation.LoadPairHigh;
+                return;
+            case Z80Continuation.LoadPairHigh:
+                SetPair(_state.Register, (ushort)(_state.Word | (_state.Value << 8)), accumulator: false);
+                Finish();
+                return;
+            default:
+                Finish();
                 return;
         }
     }

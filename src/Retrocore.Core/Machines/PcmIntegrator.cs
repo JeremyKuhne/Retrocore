@@ -110,7 +110,7 @@ public sealed class PcmIntegrator
     }
 
     /// <summary>
-    ///  Integrates one tick of the clock.
+    ///  Integrates one tick of the clock, for a stereo source.
     /// </summary>
     /// <param name="left">The left level.</param>
     /// <param name="right">The right level.</param>
@@ -142,7 +142,8 @@ public sealed class PcmIntegrator
 
     /// <summary>
     ///  Integrates one tick of a mono source's clock: the sample goes to both channels. A source uses these one-level
-    ///  overloads or the two-level ones, not both, as each keeps only the integrals and filter it needs.
+    ///  overloads or the two-level ones, not both, as each keeps only the integrals and filter it needs: mixed, the right
+    ///  channel's would go stale.
     /// </summary>
     /// <param name="level">The level.</param>
     public void Tick(float level)
@@ -202,8 +203,8 @@ public sealed class PcmIntegrator
     }
 
     /// <summary>
-    ///  Integrates a run of ticks at one level, as that many calls to <see cref="Tick(float, float)"/> would, but for the rounding of
-    ///  the sums within a sample.
+    ///  Integrates a run of a stereo source's ticks at one pair of levels, as that many calls to
+    ///  <see cref="Tick(float, float)"/> would, but for the rounding of the sums within a sample.
     /// </summary>
     /// <param name="ticks">The ticks, zero or more.</param>
     /// <param name="left">The left level.</param>

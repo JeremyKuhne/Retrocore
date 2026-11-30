@@ -119,7 +119,7 @@ public sealed class PcmIntegratorTests
 
     /// <summary>
     ///  A mono source's one-level ticks and runs give exactly the samples the two-level ones give with equal levels,
-    ///  through mutes, reattachment and a run of every length.
+    ///  through mutes, reattachment and runs of 0 to 63 ticks, which cross sample boundaries.
     /// </summary>
     [TestMethod]
     public void MonoMatchesStereoWithEqualLevels()

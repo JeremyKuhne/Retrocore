@@ -175,7 +175,7 @@ public sealed class Trs80TapeSkipTests
 
     /// <summary>
     ///  A tape put in again after the skip was prepared, the same tape in a new mount, is not skipped at the boundary,
-    ///  which changes nothing, and the ROM loads it in full.
+    ///  which changes nothing and expires the skip, and the ROM loads it in full.
     /// </summary>
     [TestMethod]
     public void ARemountedTapeLoadsInFull()
@@ -198,6 +198,7 @@ public sealed class Trs80TapeSkipTests
                 tried = true;
                 Z80Registers before = machine.Registers();
                 transfer.TryComplete().Should().BeFalse("the tape in the deck is another mount");
+                transfer.Expired.Should().BeTrue("it can't complete with another mount");
                 machine.Registers().Should().Be(before);
             }
 
@@ -245,6 +246,80 @@ public sealed class Trs80TapeSkipTests
 
         target.Machine.Processor.Registers = at;
         transfer.TryComplete().Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A skip refused at the boundary for an interrupt due there is kept, as a launch keeps one that hasn't expired,
+    ///  and completes when the loader arrives there again after the interrupt's handler returns.
+    /// </summary>
+    [TestMethod]
+    public void ARefusedSkipTriesAgainAtTheNextArrival()
+    {
+        byte[] program = [0x18, 0xFE, 1, 2, 3];
+        Machine machine = Create(model3: false, "1.3");
+        machine.Deck.Play(new CassetteImage(SystemTape.Write("HELLO", 0x4400, program, 0x4400)), "test");
+        Boot(machine, model3: false);
+        ITapeSkip? skip = machine.Prepare("HELLO", 0x4400, program) ?? throw new InvalidOperationException("Not prepared.");
+        Trs80DebugTarget target = (Trs80DebugTarget)machine.Target;
+        ushort ret = (ushort)Enumerable.Range(0, 0x3000).First(address => target.Peek((ushort)address) == 0xC9);
+        Type(machine, "HELLO\r");
+        int arrivals = 0;
+        bool skipped = false;
+        RunUntil(machine, () =>
+        {
+            if (skip is not null && machine.Target.ProgramCounter == skip.Boundary)
+            {
+                arrivals++;
+                if (arrivals == 1)
+                {
+                    // An interrupt due here: the skip refuses, then the interrupt is taken and its handler, a RET in
+                    // the ROM, returns to GETDT.
+                    Z80Registers at = machine.Registers();
+                    Z80Registers enabled = at;
+                    enabled.Iff1 = enabled.Iff2 = true;
+                    target.Machine.Processor.Registers = enabled;
+                    skip.TryComplete().Should().BeFalse("an interrupt is due");
+                    skip.Expired.Should().BeFalse("the refusal is for now, not for good");
+                    at.SP -= 2;
+                    target.Machine.Bus.Write(at.SP, (byte)skip.Boundary);
+                    target.Machine.Bus.Write((ushort)(at.SP + 1), (byte)(skip.Boundary >> 8));
+                    at.PC = ret;
+                    target.Machine.Processor.Registers = at;
+                    return false;
+                }
+
+                // The launch's own rule: a completed or expired skip is dropped.
+                skipped = skip.TryComplete();
+                if (skipped || skip.Expired) { skip = null; }
+            }
+
+            return Count(machine, "*?") == 2;
+        });
+
+        arrivals.Should().Be(2);
+        skipped.Should().BeTrue("the second arrival skips");
+        for (int index = 0; index < program.Length; index++)
+        {
+            machine.Target.Peek((ushort)(0x4400 + index)).Should().Be(program[index]);
+        }
+    }
+
+    /// <summary>
+    ///  A skip never taken expires once the ROM has read past the name into the blocks.
+    /// </summary>
+    [TestMethod]
+    public void ASkipExpiresOnceItCanNoLongerComplete()
+    {
+        byte[] program = [0x18, 0xFE, 1, 2, 3];
+        Machine machine = Create(model3: false, "1.3");
+        machine.Deck.Play(new CassetteImage(SystemTape.Write("HELLO", 0x4400, program, 0x4400)), "test");
+        Boot(machine, model3: false);
+        ITapeSkip skip = machine.Prepare("HELLO", 0x4400, program) ?? throw new InvalidOperationException("Not prepared.");
+        Type(machine, "HELLO\r");
+        RunUntil(machine, () => machine.Target.ProgramCounter == skip.Boundary);
+        skip.Expired.Should().BeFalse("the head is at the name's end");
+        RunUntil(machine, () => Count(machine, "*?") == 2);
+        skip.Expired.Should().BeTrue("the ROM read the blocks itself");
     }
 
     // A Model I with Level II and the Expansion Interface or a Model III, as a level2 project boots them.

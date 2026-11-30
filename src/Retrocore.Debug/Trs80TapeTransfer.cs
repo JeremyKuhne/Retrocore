@@ -89,6 +89,18 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
     /// <inheritdoc/>
     public ulong EarliestCycle { get; }
 
+    /// <summary>
+    ///  Gets whether the transfer can no longer complete: its tape changed, or the head moved past the name's end into
+    ///  the blocks, which the ROM is then reading itself. A refusal for anything else, such as an interrupt due at the
+    ///  boundary, leaves it to try again at the loader's next arrival there.
+    /// </summary>
+    public bool Expired =>
+        !ReferenceEquals(_deck.Tape, _tape)
+            || _deck.MountGeneration != _mount
+            || _tape.Version != _version
+            || _tape.IsDirty
+            || _deck.Transport.Position > _nameEnd;
+
     /// <inheritdoc/>
     public bool TryComplete()
     {

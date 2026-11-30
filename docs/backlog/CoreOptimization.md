@@ -839,7 +839,7 @@ measured for this decision.
 | `System.Numerics.Tensors` (`Tensor<T>`, `TensorPrimitives`) | Both pay off only when one operation runs over many independent values. The cores and the machine loop are a chain of cycles, each depending on the last. Audio is built up per cycle through a recursive high-pass filter, leaving only the final conversion of a 512-sample buffer, which costs nothing. Video is covered by the hand-written SIMD row above. The package would also grow the AOT binaries for no gain. |
 
 None of these replace the design changes under each core's Headroom (the 6502's per-fetch handler, the IIe's lazy AY
-catch-up, the Z80's remaining families on its continuation), though none is now estimated at more than about 10%.
+catch-up, the Z80's remaining families on its continuation): each is estimated there.
 
 ## Apple III Pascal compiler self-rebuilds
 

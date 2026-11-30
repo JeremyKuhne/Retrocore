@@ -11,22 +11,25 @@ using Machine = (
     Retrocore.Debug.IDebugTarget Target,
     Retrocore.Machines.Trs80.Trs80CassetteDrive Deck,
     System.Func<Retrocore.Cpu.Z80.Z80Registers> Registers,
+    System.Func<Retrocore.Cpu.Z80.Z80Latches> Latches,
     System.Action Step,
     System.Func<string, int, byte[], Retrocore.Debug.ITapeSkip?> Prepare);
 using Loaded = (
     ulong Cycles,
     long Position,
     Retrocore.Cpu.Z80.Z80Registers AtBlocks,
+    Retrocore.Cpu.Z80.Z80Latches LatchesAtBlocks,
     byte[] MemoryAtBlocks,
     Retrocore.Cpu.Z80.Z80Registers AtPrompt,
+    Retrocore.Cpu.Z80.Z80Latches LatchesAtPrompt,
     byte[] Memory);
 
 namespace Retrocore.Tests;
 
 /// <summary>
 ///  A <c>level2</c> project's SYSTEM tape skip leaves the machine as a real load does, at the loader's <c>GETDT</c>
-///  after the last block and back at SYSTEM's prompt: memory, the screen's blinking asterisk, the registers but R, and
-///  the deck.
+///  after the last block and back at SYSTEM's prompt: memory, the screen's blinking asterisk, the registers but R, the
+///  latches (WZ and Q among them), and the deck.
 /// </summary>
 [TestClass]
 public sealed class Trs80TapeSkipTests
@@ -67,8 +70,10 @@ public sealed class Trs80TapeSkipTests
         skipped.Cycles.Should().BeLessThan(normal.Cycles);
         skipped.Position.Should().Be(normal.Position);
         skipped.AtBlocks.Should().Be(normal.AtBlocks, "GETDT after the last block has the same registers");
+        skipped.LatchesAtBlocks.Should().Be(normal.LatchesAtBlocks, "GETDT has the same latches");
         skipped.MemoryAtBlocks.Should().Equal(normal.MemoryAtBlocks, "memory is the same at GETDT outside the 64 bytes below SP");
         skipped.AtPrompt.Should().Be(normal.AtPrompt, "SYSTEM's prompt has the same registers");
+        skipped.LatchesAtPrompt.Should().Be(normal.LatchesAtPrompt, "SYSTEM's prompt has the same latches");
         skipped.Memory.Should().Equal(normal.Memory);
 
         Loaded Load(bool skip)
@@ -82,6 +87,7 @@ public sealed class Trs80TapeSkipTests
             Type(machine, $"{name}\r");
             bool completed = false;
             Z80Registers atBlocks = default;
+            Z80Latches latchesAtBlocks = default;
             byte[] memoryAtBlocks = [];
 
             // Each arrival at GETDT, the last after the last block; the skip's is the one it completes at.
@@ -97,6 +103,7 @@ public sealed class Trs80TapeSkipTests
                     // The arrival compared is the last. Below SP is what the last tape read pushed, the name's for
                     // the skip, which differs until the reads after it; memory at the prompt is compared whole.
                     atBlocks = WithoutRefresh(machine.Registers());
+                    latchesAtBlocks = machine.Latches();
                     memoryAtBlocks = Memory(machine);
                     Array.Clear(memoryAtBlocks, atBlocks.SP - PushedBelowStack - 0x3C00, PushedBelowStack);
                 }
@@ -107,8 +114,14 @@ public sealed class Trs80TapeSkipTests
             completed.Should().Be(skip, "a fallback is not a skip");
             machine.Deck.Activity.Should().Be(Machines.Devices.DeviceActivity.Idle, "the ROM stops the motor");
             Loaded loaded = (
-                machine.Target.CycleCount - began, machine.Deck.Transport.Position, atBlocks, memoryAtBlocks,
-                WithoutRefresh(machine.Registers()), Memory(machine));
+                machine.Target.CycleCount - began,
+                machine.Deck.Transport.Position,
+                atBlocks,
+                latchesAtBlocks,
+                memoryAtBlocks,
+                WithoutRefresh(machine.Registers()),
+                machine.Latches(),
+                Memory(machine));
 
             // The prompt takes / and runs the program from its entry.
             RunUntil(machine, () => Count(machine, "*?") == 2);
@@ -246,7 +259,8 @@ public sealed class Trs80TapeSkipTests
 
             Trs80CassetteDrive deck = modelIII.BootDeck ?? throw new InvalidOperationException("The Model III has a cassette.");
             return new(
-                modelIII, deck, () => modelIII.Machine.Processor.Registers, () => modelIII.Machine.StepInstruction(),
+                modelIII, deck, () => modelIII.Machine.Processor.Registers, () => modelIII.Machine.Processor.Latches,
+                () => modelIII.Machine.StepInstruction(),
                 (name, start, program) => Trs80TapeSkip.Prepare(modelIII, name, start, program, start));
         }
 
@@ -257,7 +271,8 @@ public sealed class Trs80TapeSkipTests
         });
 
         return new(
-            modelI, modelI.BootDeck, () => modelI.Machine.Processor.Registers, () => modelI.Machine.StepInstruction(),
+            modelI, modelI.BootDeck, () => modelI.Machine.Processor.Registers, () => modelI.Machine.Processor.Latches,
+            () => modelI.Machine.StepInstruction(),
             (name, start, program) => Trs80TapeSkip.Prepare(modelI, name, start, program, start));
     }
 

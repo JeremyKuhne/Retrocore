@@ -536,7 +536,7 @@ public class M6809CoreTests
     }
 
     /// <summary>
-    ///  Every instruction that writes S (LDS, LEAS, TFR, EXG, PULU) and <see cref="M6809Registers.NmiArmed"/>
+    ///  Every instruction that writes S (LDS, LEAS, TFR, EXG, PULU) and <see cref="M6809Latches.NmiArmed"/>
     ///  arm non-maskable interrupt edge detection.
     /// </summary>
     /// <param name="armingInstruction">Encoded instruction that loads S with <c>$1000</c>.</param>
@@ -558,11 +558,11 @@ public class M6809CoreTests
         // Rising edge before S is loaded is ignored.
         cpu.Signals = M6809Signals.NonMaskableInterrupt;
         cpu.StepInstruction();
-        cpu.Registers.NmiArmed.Should().BeFalse();
+        cpu.Latches.NmiArmed.Should().BeFalse();
 
         // Execute the S-writing instruction.
         cpu.StepInstruction();
-        cpu.Registers.NmiArmed.Should().BeTrue();
+        cpu.Latches.NmiArmed.Should().BeTrue();
         cpu.Registers.S.Should().Be(0x1000);
 
         // Next NMI rising edge vectors to $3000.
@@ -686,7 +686,7 @@ public class M6809CoreTests
         b.Should().Be(0x34);
 
         view.TrySetRegister("S", 0x2000).Should().BeTrue();
-        cpu.Registers.NmiArmed.Should().BeTrue();
+        cpu.Latches.NmiArmed.Should().BeTrue();
         view.StackAddress.Should().Be(0x2000);
 
         view.TryGetRegister("HL", out _).Should().BeFalse();
@@ -709,7 +709,8 @@ public class M6809CoreTests
         // NOP / NOP, and each vector to $3000.
         M6809Processor<RamBus> cpu = Create(0x12, 0x12);
         cpu.Bus.Memory[vector] = 0x30;
-        cpu.Registers = new() { S = 0x1000, NmiArmed = true };
+        cpu.Registers = new() { S = 0x1000 };
+        cpu.Latches = new() { NmiArmed = true };
         cpu.StepCycle();
         cpu.IsTakingInterrupt.Should().BeFalse("NOP is an instruction");
         while (!cpu.IsInstructionBoundary) { cpu.StepCycle(); }

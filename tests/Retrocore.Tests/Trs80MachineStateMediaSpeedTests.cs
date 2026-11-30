@@ -76,8 +76,10 @@ public sealed class Trs80MachineStateMediaSpeedTests
         machine.Restore(state);
         target.Accelerated.Should().BeTrue("the restore puts the motor and the tape back");
         Slices(target, machine.Processor.CycleCount + first.Cycles, [Slice]);
-        (Memory(machine), Frame(machine), machine.Processor.Registers)
-            .Should().BeEquivalentTo((first.Memory, first.Frame, first.Registers), "the fast boot's slices load the same");
+        (Memory(machine), Frame(machine), machine.Processor.Registers, machine.Processor.Latches)
+            .Should().BeEquivalentTo(
+                (first.Memory, first.Frame, first.Registers, first.Latches),
+                "the fast boot's slices load the same");
 
         machine.Restore(state);
         Load(target, until: first.Cycles).Should().BeEquivalentTo(first);
@@ -121,9 +123,11 @@ public sealed class Trs80MachineStateMediaSpeedTests
         // The head is past the blocks, so the skip refuses at the boundary again.
         machine.Restore(skipped);
         Z80Registers registers = machine.Processor.Registers;
+        Z80Latches latches = machine.Processor.Latches;
         byte[] memory = Memory(machine);
         skip.TryComplete().Should().BeFalse("the head is past the blocks");
         machine.Processor.Registers.Should().Be(registers);
+        machine.Processor.Latches.Should().Be(latches);
         Memory(machine).Should().Equal(memory);
         Load(target, until: first.Cycles).Should().BeEquivalentTo(first);
 
@@ -156,8 +160,14 @@ public sealed class Trs80MachineStateMediaSpeedTests
         var paced = BootAndRun(fastTape: false);
         paced.Should().BeEquivalentTo(fast);
 
-        static (long Position, ulong Frames, byte[] Memory, byte[] Frame, Z80Registers Registers, ulong BusHash) BootAndRun(
-            bool fastTape)
+        static (
+            long Position,
+            ulong Frames,
+            byte[] Memory,
+            byte[] Frame,
+            Z80Registers Registers,
+            Z80Latches Latches,
+            ulong BusHash) BootAndRun(bool fastTape)
         {
             Trs80DebugTarget target = Launch();
             Trs80Machine machine = target.Machine;
@@ -182,6 +192,7 @@ public sealed class Trs80MachineStateMediaSpeedTests
             byte[] memory = Memory(machine);
             byte[] frame = Frame(machine);
             Z80Registers registers = machine.Processor.Registers;
+            Z80Latches latches = machine.Processor.Latches;
 
             // Captured here, the state restores to run the program the same again.
             MachineState state = machine.Capture();
@@ -191,7 +202,7 @@ public sealed class Trs80MachineStateMediaSpeedTests
             machine.Restore(state);
             Type(target, "/\r");
             Run(target, 3_000_000).Should().BeEquivalentTo(run, "the restored state runs the program the same");
-            return (position, frames, memory, frame, registers, run.BusHash);
+            return (position, frames, memory, frame, registers, latches, run.BusHash);
         }
     }
 
@@ -237,7 +248,14 @@ public sealed class Trs80MachineStateMediaSpeedTests
     }
 
     // Runs to the prompt after the load, or for the given cycles, hashing the bus and the acceleration every cycle.
-    private static (ulong Cycles, ulong BusHash, byte[] Memory, byte[] Frame, Z80Registers Registers, ulong Frames) Load(
+    private static (
+        ulong Cycles,
+        ulong BusHash,
+        byte[] Memory,
+        byte[] Frame,
+        Z80Registers Registers,
+        Z80Latches Latches,
+        ulong Frames) Load(
         Trs80DebugTarget target, ulong? until)
     {
         Trs80Machine machine = target.Machine;
@@ -260,12 +278,20 @@ public sealed class Trs80MachineStateMediaSpeedTests
             Memory(machine),
             Frame(machine),
             machine.Processor.Registers,
+            machine.Processor.Latches,
             machine.Bus.Video.Frames);
     }
 
     // Runs on for the given cycles, hashing every cycle's bus activity, then takes memory, the frame, the registers and
     // where the video is in its frames.
-    private static (ulong BusHash, byte[] Memory, byte[] Frame, Z80Registers Registers, ulong Frames, int CycleInFrame) Run(
+    private static (
+        ulong BusHash,
+        byte[] Memory,
+        byte[] Frame,
+        Z80Registers Registers,
+        Z80Latches Latches,
+        ulong Frames,
+        int CycleInFrame) Run(
         Trs80DebugTarget target, int cycles)
     {
         Trs80Machine machine = target.Machine;
@@ -281,6 +307,7 @@ public sealed class Trs80MachineStateMediaSpeedTests
             Memory(machine),
             Frame(machine),
             machine.Processor.Registers,
+            machine.Processor.Latches,
             machine.Bus.Video.Frames,
             machine.Bus.Video.CycleInFrame);
     }

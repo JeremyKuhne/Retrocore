@@ -100,6 +100,9 @@ public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIo
     ///  <c>POP PSW</c> does: on the 8080 bit 1 reads 1 and bits 3 and 5 read 0, and on the 8085 bit 3 reads 0.
     /// </summary>
     /// <exception cref="InvalidOperationException">An instruction is in progress.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///  On the 8085, an interrupt mask above 7; on the 8080, which has neither, a nonzero mask or SOD.
+    /// </exception>
     public I8080Registers Registers
     {
         get => _state.Registers;
@@ -110,8 +113,33 @@ public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIo
                 throw new InvalidOperationException("Registers can only be replaced at an instruction boundary.");
             }
 
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value.InterruptMask, Is8085 ? (byte)7 : (byte)0, nameof(value));
+            if (!Is8085 && value.SerialOutput)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), "The 8080 has no SOD output.");
+            }
+
             value.F = NormalizeFlags(value.F);
             _state.Registers = value;
+        }
+    }
+
+    /// <summary>
+    ///  Gets or sets the internal latch the next instruction sees, which no instruction names: whether the last
+    ///  instruction was <c>EI</c>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">An instruction is in progress.</exception>
+    public I8080Latches Latches
+    {
+        get => new() { AfterEnable = _state.AfterEnable };
+        set
+        {
+            if (!IsInstructionBoundary)
+            {
+                throw new InvalidOperationException("Latches can only be replaced at an instruction boundary.");
+            }
+
+            _state.AfterEnable = value.AfterEnable;
         }
     }
 
@@ -199,7 +227,7 @@ public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIo
         ref I8080Registers r = ref _state.Registers;
         r.PC = 0;
         r.InterruptEnable = false;
-        r.AfterEnable = false;
+        _state.AfterEnable = false;
         r.InterruptMask = Is8085 ? (byte)7 : (byte)0;
         r.SerialOutput = false;
         _state.PendingTrap = false;
@@ -341,7 +369,7 @@ public sealed partial class I8080Processor<TBus> where TBus : IProcessorBus, IIo
     {
         if (_state.PendingTrap) { return true; }
         ref I8080Registers r = ref _state.Registers;
-        if (!r.InterruptEnable || r.AfterEnable) { return false; }
+        if (!r.InterruptEnable || _state.AfterEnable) { return false; }
         if ((_state.Signals & I8080Signals.InterruptRequest) != 0) { return true; }
         return Is8085 && PendingVector() != 0;
     }

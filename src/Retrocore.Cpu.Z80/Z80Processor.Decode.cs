@@ -26,8 +26,8 @@ public sealed partial class Z80Processor<TBus>
     {
         ref Z80Registers r = ref _state.Registers;
         _state.Opcode = opcode;
-        r.AfterEnable = false;
-        r.AfterLoadInterrupt = false;
+        _state.AfterEnable = false;
+        _state.AfterLoadInterrupt = false;
         int y = (opcode >> 3) & 7;
         int z = opcode & 7;
         int p = y >> 1;
@@ -55,7 +55,7 @@ public sealed partial class Z80Processor<TBus>
                 // A prefix chain keeps only the last; no interrupt is taken within it. Each prefix is an
                 // instruction of its own to Q, writing no flags.
                 _state.Index = (byte)(opcode == 0xDD ? 1 : 2);
-                r.Q = 0;
+                _state.Q = 0;
                 _state.FlagsWritten = false;
                 _state.Operation = Z80Operation.Decode;
                 Fetch();
@@ -195,7 +195,7 @@ public sealed partial class Z80Processor<TBus>
             case Z80OpcodeGroup.EnableInterrupts:
                 r.Iff1 = true;
                 r.Iff2 = true;
-                r.AfterEnable = true;
+                _state.AfterEnable = true;
                 Finish();
                 return;
             case Z80OpcodeGroup.CallConditional:
@@ -332,7 +332,7 @@ public sealed partial class Z80Processor<TBus>
                     case 3:
                         r.A = y == 2 ? r.I : r.R;
                         SetFlags((r.F & C) | SignZero[r.A] | (r.Iff2 ? PV : 0));
-                        r.AfterLoadInterrupt = true;
+                        _state.AfterLoadInterrupt = true;
                         StartDelay(1);
                         return;
                     case 4:

@@ -182,11 +182,13 @@ public class Trs80MachineStateTests
         }
 
         Z80Registers registers = machine.Processor.Registers;
+        Z80Latches latches = machine.Processor.Latches;
         byte[] memory = [.. Enumerable.Range(0, 0x10000).Select(address => machine.Bus.Peek((ushort)address))];
         machine.Invoking(target => target.Restore(state)).Should().Throw<InvalidOperationException>()
             .WithMessage(change == "tape" ? "*Cassette*" : change == "insert" ? "*Drive 1*" : "*Drive 0*");
 
         machine.Processor.Registers.Should().Be(registers);
+        machine.Processor.Latches.Should().Be(latches);
         Enumerable.Range(0, 0x10000).Select(address => machine.Bus.Peek((ushort)address)).Should().Equal(memory);
     }
 

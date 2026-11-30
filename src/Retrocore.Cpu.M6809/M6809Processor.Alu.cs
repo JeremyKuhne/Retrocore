@@ -81,7 +81,7 @@ public sealed partial class M6809Processor<TBus>
             if (_state.Opcode >= 0xCE)
             {
                 r.S = value;
-                r.NmiArmed = true;
+                _state.NmiArmed = true;
             }
             else
             {
@@ -295,7 +295,7 @@ public sealed partial class M6809Processor<TBus>
     // Flamand, page 8: 16 bits to 8 keeps the low byte; A or B to 16 bits is $FF:r, CC or DP is r:r; an undefined
     // source reads $FF or $FFFF and an undefined destination is not written. EXG is three transfers through a
     // temporary: the low-nibble register to it, the high-nibble register to the low, then it to the high.
-    private static void ApplyTransferExchange(ref M6809Registers r, byte postbyte, bool transfer)
+    private void ApplyTransferExchange(ref M6809Registers r, byte postbyte, bool transfer)
     {
         byte high = (byte)(postbyte >> 4);
         byte low = (byte)(postbyte & 0x0F);
@@ -341,7 +341,7 @@ public sealed partial class M6809Processor<TBus>
         return wide ? value : (byte)value;
     }
 
-    private static void SetTransferRegister(ref M6809Registers r, byte code, ushort value)
+    private void SetTransferRegister(ref M6809Registers r, byte code, ushort value)
     {
         switch (code)
         {
@@ -359,7 +359,7 @@ public sealed partial class M6809Processor<TBus>
                 return;
             case 4:
                 r.S = value;
-                r.NmiArmed = true;
+                _state.NmiArmed = true;
                 return;
             case 5:
                 r.PC = value;

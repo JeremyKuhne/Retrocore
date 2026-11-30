@@ -129,9 +129,8 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
         registers.B = 0;
         registers.HL = (ushort)end;
         registers.F = (byte)(0x42 | (checksum & 0x28));    // CP C, equal: zero and subtract, X and Y from C
-        registers.WZ = LoaderBlocks;                        // JR Z,GETDT
-        registers.Q = 0;
         _cpu.Registers = registers;
+        _cpu.Latches = _cpu.Latches with { WZ = LoaderBlocks, Q = 0 }; // JR Z,GETDT
 
         // Level II's BCASIN blinks the asterisk at GETDT for each block, which the ROM's own pass makes one more; the
         // Model III's reader blinks it every 32 bytes it reads.

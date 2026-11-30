@@ -106,6 +106,26 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     }
 
     /// <summary>
+    ///  Gets or sets the internal latch later instructions see, which no instruction names: whether NMI is armed.
+    ///  Setting <see cref="Registers"/> doesn't arm it; an instruction that writes S, PSHS, PULS or
+    ///  the debugger's edit of S does.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Execution is not at a running instruction boundary.</exception>
+    public M6809Latches Latches
+    {
+        get => new() { NmiArmed = _state.NmiArmed };
+        set
+        {
+            if (!IsInstructionBoundary || _state.Status != ProcessorExecutionStatus.Running)
+            {
+                throw new InvalidOperationException("Latches can only be replaced at a running instruction boundary.");
+            }
+
+            _state.NmiArmed = value.NmiArmed;
+        }
+    }
+
+    /// <summary>
     ///  Gets or sets asserted input lines, sampled on the next cycle.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">An undefined signal bit is set.</exception>
@@ -205,7 +225,7 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
         _state.Step = 0;
         _state.Wait = M6809WaitState.None;
         _state.PendingNmi = false;
-        _state.Registers.NmiArmed = false;
+        _state.NmiArmed = false;
         _state.Status = ProcessorExecutionStatus.Running;
     }
 
@@ -377,7 +397,7 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     private void SampleSignals()
     {
         M6809Signals rising = _state.Signals & ~_state.PreviousSignals;
-        if (_state.Registers.NmiArmed && (rising & M6809Signals.NonMaskableInterrupt) != 0)
+        if (_state.NmiArmed && (rising & M6809Signals.NonMaskableInterrupt) != 0)
         {
             _state.PendingNmi = true;
         }
@@ -408,7 +428,7 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
         }
 
         M6809Signals rising = _state.Signals & ~_state.PreviousSignals;
-        bool pendingNmi = _state.PendingNmi || (_state.Registers.NmiArmed && (rising & M6809Signals.NonMaskableInterrupt) != 0);
+        bool pendingNmi = _state.PendingNmi || (_state.NmiArmed && (rising & M6809Signals.NonMaskableInterrupt) != 0);
         return _state.Wait == M6809WaitState.Sync
             ? pendingNmi || (_state.Signals & (M6809Signals.InterruptRequest | M6809Signals.FastInterruptRequest)) != 0
             : UnmaskedInterruptReady(pendingNmi);

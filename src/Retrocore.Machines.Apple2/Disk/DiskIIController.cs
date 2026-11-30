@@ -17,7 +17,7 @@ namespace Retrocore.Machines.Apple2;
 ///   which the machine selects itself through <see cref="SelectDrive"/>.
 ///  </para>
 /// </remarks>
-public sealed class DiskIIController
+public sealed partial class DiskIIController
 {
     private readonly DiskIIDrive[] _drives;
     private DiskIIFirmware? _firmware;

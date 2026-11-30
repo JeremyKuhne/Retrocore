@@ -13,8 +13,8 @@ namespace Retrocore.Machines.Apple2;
 /// <summary>
 ///  A caller-clocked original or enhanced 128 KiB IIe, independent of UI and debugger protocols.
 /// </summary>
-public sealed class Apple2Machine
-    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
+public sealed partial class Apple2Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IMachineState, IAudioSource, IKeyboard, IMemoryInspection
 {
 
     private static readonly string[] s_memoryAreas = Enum.GetNames<Apple2MemoryArea>();

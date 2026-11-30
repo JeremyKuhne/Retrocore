@@ -9,7 +9,7 @@ namespace Retrocore.Machines.Apple2;
 /// <summary>
 ///  Circular bitstream, quarter-track head and deterministic MC3470 weak-bit window.
 /// </summary>
-internal sealed class DiskIIDrive
+internal sealed partial class DiskIIDrive
 {
     private const ulong HalfClock = 1_000_000_000;
     private const ulong ReadBitTime = 125UL * 2_041_000;

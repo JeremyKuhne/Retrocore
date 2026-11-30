@@ -11,8 +11,9 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The Western Digital controller that counts its idle T-states and runs them only when something reads or changes
 ///  it, against <see cref="ReferenceWesternDigitalFloppyDiskController"/>, which ticks them one at a time: the same
-///  random commands, selects, motor controls, index pulses and disk changes, with runs of T-states between, short
-///  and long enough for the disk to turn many times and timed motors to stop.
+///  random commands (but on a clock too slow to transfer at), selects, motor controls, index pulses, disk changes
+///  and captures and restores of the state, with runs of T-states between, short and long enough for the disk to
+///  turn many times and timed motors to stop.
 /// </summary>
 [TestClass]
 public class WesternDigitalIdleTests
@@ -60,9 +61,32 @@ public class WesternDigitalIdleTests
         }
 
         long ticks = 0;
+        WesternDigitalFloppyDiskController.Snapshot? saved = null;
+        ReferenceWesternDigitalFloppyDiskController.Snapshot? savedReference = null;
         for (int operation = 0; operation < 1500; operation++)
         {
-            string done = Operate(random, lazy, reference, commands: clockHertz >= 31_250);
+            string done;
+            if (random.Next(30) == 0)
+            {
+                // A state captured with idle T-states pending, or one restored over them, which they must not reach.
+                if (saved is { } snapshot && savedReference is { } referenceSnapshot && random.Next(2) == 0)
+                {
+                    lazy.RestoreState(snapshot);
+                    reference.RestoreState(referenceSnapshot);
+                    done = "restore";
+                }
+                else
+                {
+                    saved = lazy.CaptureState();
+                    savedReference = reference.CaptureState();
+                    done = "capture";
+                }
+            }
+            else
+            {
+                done = Operate(random, lazy, reference, commands: clockHertz >= 31_250);
+            }
+
             int run = random.Next(10) switch
             {
                 0 => random.Next(400_000),
@@ -75,7 +99,12 @@ public class WesternDigitalIdleTests
                 lazy.Tick();
                 reference.Tick();
                 ticks++;
-                if (tick % 97 == 0 || tick == run - 1)
+
+                // Compared plainly, as a message for every T-state would cost more than the run.
+                if (lazy.InterruptRequest != reference.InterruptRequest
+                    || lazy.DataRequest != reference.DataRequest
+                    || lazy.MotorOn != reference.MotorOn
+                    || lazy.IsBusy != reference.IsBusy)
                 {
                     string at = $"T-state {ticks}, {tick} after {done}";
                     lazy.InterruptRequest.Should().Be(reference.InterruptRequest, at);
@@ -108,8 +137,8 @@ public class WesternDigitalIdleTests
         switch (random.Next(100))
         {
             case < 25 when commands:
-                // Restore, seek, step, read and write sector, read address, read track, force interrupt.
-                byte[] codes = [0x00, 0x13, 0x18, 0x40, 0x58, 0x60, 0x80, 0x88, 0xA0, 0xC0, 0xE0, 0xD0, 0xD8];
+                // Restore, seek, step, read and write sector, read address, read and write track, force interrupt.
+                byte[] codes = [0x00, 0x13, 0x18, 0x40, 0x58, 0x60, 0x80, 0x88, 0xA0, 0xC0, 0xE0, 0xF0, 0xD0, 0xD8];
                 byte command = (byte)(codes[random.Next(codes.Length)] | (random.Next(4) == 0 ? random.Next(4) : 0));
                 lazy.Write(0, command);
                 reference.Write(0, command);

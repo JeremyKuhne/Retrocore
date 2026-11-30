@@ -26,8 +26,8 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   While no command runs, a T-state only counts the motor down, turns the disk and counts the index pulses, so
-///   <see cref="Tick"/> only counts it; anything that reads or changes the controller first runs the T-states
-///   counted, at once.
+///   <see cref="Tick"/> only counts it; anything that reads what those change, or changes what they read, first
+///   runs the T-states counted, at once.
 ///  </para>
 /// </remarks>
 public sealed partial class WesternDigitalFloppyDiskController
@@ -277,6 +277,12 @@ public sealed partial class WesternDigitalFloppyDiskController
         get => _externalIndex;
         set
         {
+            // An unchanged level changes nothing the idle T-states would see, as the 810 sets it every cycle.
+            if (value == _externalIndex)
+            {
+                return;
+            }
+
             Settle();
             _externalIndex = value;
         }
@@ -320,6 +326,12 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// <summary>
     ///  Reads a register without the side effects of a read, for the debugger.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   It runs the idle T-states counted, as every member does, so it belongs on the thread that ticks the
+    ///   controller, as all of a machine's members do.
+    ///  </para>
+    /// </remarks>
     /// <param name="register">0 status, 1 track, 2 sector, 3 data.</param>
     /// <returns>The value.</returns>
     public byte Peek(int register)
@@ -404,7 +416,8 @@ public sealed partial class WesternDigitalFloppyDiskController
     // Runs the idle T-states counted, as Step would one at a time with no command: the motor counts down unless held,
     // the disk turns while it runs, and the index's rising edges are counted. A wired index shows for the first
     // pulse's cycles of each turn while the drive is ready, so it rises on the first T-state if it shows then and was
-    // not shown before, and again each time the turn wraps to 0.
+    // not shown before, and, if the pulse is shorter than a turn, again each time the turn wraps to 0. A state that
+    // only a restore could give, a turn outside one revolution or a negative motor count, comes out in range.
     private void Settle()
     {
         long ticks = _idleTicks;
@@ -422,7 +435,13 @@ public sealed partial class WesternDigitalFloppyDiskController
         }
 
         long start = _rotation;
-        _rotation = (start + turning) % _rotationCycles;
+        long end = start + turning;
+        long revolution = _rotationCycles;
+
+        // The few T-states between a program's accesses turn the disk less than a revolution, through 0 at most once,
+        // so they need no division.
+        bool withinTurn = start >= 0 && start < revolution && turning < revolution;
+        _rotation = withinTurn ? (end >= revolution ? end - revolution : end) : end % revolution;
         if (!_sensorsWired)
         {
             if (_externalIndex && !_wasIndex) { _indexPulses++; }
@@ -438,11 +457,15 @@ public sealed partial class WesternDigitalFloppyDiskController
         }
 
         int pulse = _indexPulseCycles;
-        bool first = !_wasIndex && (start + 1) % _rotationCycles < pulse;
+        long next = withinTurn ? (start + 1 == revolution ? 0 : start + 1) : (start + 1) % revolution;
+        bool first = !_wasIndex && next < pulse;
         long wraps = 0;
-        if (pulse > 0 && pulse < _rotationCycles)
+        if (pulse > 0 && pulse < revolution)
         {
-            wraps = ((start + turning) / _rotationCycles) - ((start + 1) / _rotationCycles);
+            // The turn reaches 0 on the T-state revolution - start; the first T-state's is the first edge above.
+            wraps = withinTurn
+                ? (end >= revolution && revolution - start >= 2 ? 1 : 0)
+                : (end / revolution) - ((start + 1) / revolution);
         }
 
         _indexPulses += (first ? 1 : 0) + (int)wraps;

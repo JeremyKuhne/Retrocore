@@ -89,6 +89,12 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     /// </summary>
     internal ulong TStates => Card.Processor.CycleCount;
 
+    /// <summary>
+    ///  Gets the T-states the instruction at the boundary has already run, while WAIT held its opcode fetch: its
+    ///  fetch's first T-state and the wait states, which ran before the 6502 took the bus.
+    /// </summary>
+    internal ulong HeldTStates => Card.HeldTStates;
+
     // Each Z80 instruction boundary, whichever CPU's view is running: the instruction that ended, for the calls. After
     // a reset there is no instruction that ended, only a new start.
     private void Boundary(Z80Card card)

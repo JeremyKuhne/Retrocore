@@ -130,9 +130,9 @@ none.
 The Z80 debugs as its own thread, **SoftCard /// Z80**, beside the 6502's: source breakpoints, stepping by line, the
 call stack, its registers and cycle counts. A Z80 line's count, and a `CALL` or `RST` line's latest call, are in the
 Z80's T-states, which stop while the 6502 has the bus; a 6502 `JSR` line's call and the machine's total are in the
-III's cycles. As on the Apple II, the debugger misses the start of the instruction the Z80 goes on with when the 6502
-gives it the bus back (#329), which the supervision timer can make any instruction: a breakpoint there doesn't stop,
-and neither that line, a call made there nor a call returning there is counted. `z80:` names memory as the Z80 sees
+III's cycles. As on the Apple II, the instruction the Z80 goes on with when the 6502 gives it the bus back, which the
+supervision timer can make any instruction, is at a boundary: a breakpoint there stops, and its line, a call made
+there and a call returning there count. `z80:` names memory as the Z80 sees
 it, through the PROM, so `z80:$0100` is the Apple's `$2100` in the bank switched in, and a data breakpoint there
 watches the Z80's own accesses. A `.cpu Z80` source loads at `z80:$0100` and starts there with the Z80 holding the
 bus; the supervision timer does not run, so it keeps the bus until its `OUT ($00),A`. An instruction breakpoint at

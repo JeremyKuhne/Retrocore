@@ -2025,6 +2025,11 @@ internal sealed partial class DebugSession
         // An interrupt's response that fetches no opcode, as on the 6502 and 6809, is not an instruction.
         bool responding = false;
 
+        // Once the 6502 starts an instruction beside the Z80, its line counts the Apple's cycles from there, each as it
+        // ends, as the 6502's own steps do, and the Z80's line the rest of its instruction's T-states.
+        bool hostLine = false;
+        (string Path, int Line)? besideLine = null;
+
         // What the 6502 hit beside the Z80 counts toward the 6502's instruction, which goes on here.
         if (_hostDataHits.Count != 0 && IsMachineCpu(cpu))
         {
@@ -2056,9 +2061,8 @@ internal sealed partial class DebugSession
 
             // The Z80 finishes its instruction after giving the bus back, and the 6502 runs beside it: a step that
             // starts an Apple cycle may fetch the 6502's next opcode, so a breakpoint there stops first.
-            if (cpu is SoftCardDebugTarget { StartsHostCycle: true }
-                && !ReferenceEquals(Cpu, cpu)
-                && Cpu.IsInstructionBoundary)
+            bool startsHostCycle = cpu is SoftCardDebugTarget { StartsHostCycle: true };
+            if (startsHostCycle && !ReferenceEquals(Cpu, cpu) && Cpu.IsInstructionBoundary)
             {
                 // The Z80's write that gave the bus back was its last access, so its data breakpoints apply now, on
                 // its own thread, before the 6502's breakpoint can take the stop.
@@ -2068,6 +2072,11 @@ internal sealed partial class DebugSession
                     Stopped(resumed);
                     return false;
                 }
+
+                // The 6502's instruction is observed as at any boundary, for its line and the call it may start.
+                if (!hostLine) { besideLine = _cycleSource; }
+                if (!Observe(Cpu)) { return false; }
+                hostLine = true;
             }
 
             ushort? hostBoundary = host is { IsInstructionBoundary: true } ? host.ProgramCounter : null;
@@ -2097,7 +2106,12 @@ internal sealed partial class DebugSession
                 }
             }
 
-            if (_cycleSource is not null) { _pendingLineCycles++; }
+            bool endsHostCycle = hostLine && cpu is SoftCardDebugTarget { StartsHostCycle: true };
+            if (_cycleSource is not null && (!hostLine || endsHostCycle)) { _pendingLineCycles++; }
+            if (besideLine is { } own)
+            {
+                _lineCycles.Update(own, 1, entered: false, _cycleChangesOnly && !_sourceCyclesDirty);
+            }
 
             if (instruction && cpu.IsInstructionBoundary) { return _dataHits.Count == 0 || DataStop(cpu); }
 
@@ -2177,7 +2191,12 @@ internal sealed partial class DebugSession
         {
             if (cpu is SoftCardDebugTarget z80)
             {
-                _sourceCyclesDirty |= _coprocessorCallCycles.Observe(pc, z80.CallAt(pc)?.Length, stack, z80.TStates, _cycleSource);
+                // An instruction the Z80 goes on with once the 6502 gives the bus back started before: its fetch's
+                // first T-state and the wait states ran while the 6502 had the bus.
+                ulong held = z80.HeldTStates;
+                _pendingLineCycles += held;
+                _sourceCyclesDirty |= _coprocessorCallCycles.Observe(
+                    pc, z80.CallAt(pc)?.Length, stack, z80.TStates - held, _cycleSource);
             }
 
             return true;

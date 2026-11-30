@@ -67,6 +67,7 @@ public sealed class SoftCard3Tests
         machine.Bus.Peek(0x2100).Should().Be(0x5A);
         machine.Processor.Registers.ProgramCounter.Should().BeInRange(0xA015, 0xA017);
         card.Processor.Registers.PC.Should().Be(0x0007);
+        card.WaitingAtInstruction.Should().BeTrue("WAIT holds the HALT's opcode fetch, before its read");
     }
 
     // A machine whose 6502 switches to a Z80 program that stores $5A and gives the bus back.

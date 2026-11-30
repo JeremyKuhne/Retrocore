@@ -180,7 +180,7 @@ public class Trs80Model2Tests
         bus.Dma.Enabled.Should().BeFalse("the block ended");
         speed.Active(tape: false).Should().BeNull();
         speed.Accelerated.Should().BeFalse();
-        bus.Dma.Counter.Should().Be(128);
+        bus.Dma.Counter.Should().Be(127, "the byte counter stops at the length for the last byte (Zilog's Table 11)");
         bus.Read(0x2000).Should().Be(6);
         bus.Read(0x207F).Should().Be(6 + 127);
         bus.Read(0x2080).Should().Be(0);

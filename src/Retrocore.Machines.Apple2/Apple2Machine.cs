@@ -13,7 +13,8 @@ namespace Retrocore.Machines.Apple2;
 /// <summary>
 ///  A caller-clocked original or enhanced 128 KiB IIe, independent of UI and debugger protocols.
 /// </summary>
-public sealed class Apple2Machine : IMachine
+public sealed class Apple2Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
 {
 
     private static readonly string[] s_memoryAreas = Enum.GetNames<Apple2MemoryArea>();
@@ -300,15 +301,106 @@ public sealed class Apple2Machine : IMachine
     int IMachine.MemoryArea(ushort address) => (int)Bus.ReadArea(address);
 
     /// <inheritdoc/>
-    MemoryKind IMachine.AreaKind(int area) => (Apple2MemoryArea)area switch
-        {
-            Apple2MemoryArea.None => MemoryKind.None,
-            Apple2MemoryArea.Io => MemoryKind.Io,
-            Apple2MemoryArea.Slot4Rom when Bus.MockingboardInstalled => MemoryKind.Io,
-            Apple2MemoryArea.SystemRom or Apple2MemoryArea.Slot1Rom or Apple2MemoryArea.Slot2Rom or Apple2MemoryArea.Slot3Rom or Apple2MemoryArea.Slot4Rom or Apple2MemoryArea.Slot5Rom or Apple2MemoryArea.Slot6Rom or Apple2MemoryArea.Slot7Rom => MemoryKind.Rom,
-            _ => MemoryKind.Ram
-        };
+    MemoryKind IMachine.AreaKind(int area) => Kind((Apple2MemoryArea)area);
 
     /// <inheritdoc/>
     void IMachine.QueueKey(byte code) => Bus.QueueKey(code);
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => Bus.CycleCount;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(ReferenceHertz);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => ReferenceHertz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm, kind);
+        Reset();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry =>
+        IMachineLifecycle.AtEntry(Processor, Bus.Peek(0xFFFC) | (Bus.Peek(0xFFFD) << 8));
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Two while the Mockingboard is in and mixed, as its two sound chips are left and right; the speaker alone is one.
+    ///  </para>
+    /// </remarks>
+    int IAudioSource.Channels => Bus.MockingboardInstalled && Bus.Audio.MixMockingboard ? 2 : 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Bus.Audio.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Bus.Audio.Sink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Bus.Audio.Flush();
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0x7F;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0x7F && Typed(code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => Bus.KeysWaiting;
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(ushort address) => Bus.ReadArea(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.WriteArea(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.ReadArea(address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is Apple2MemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => false;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(ushort address) => Bus.HoldsRam(Bus.ReadArea(address), address);
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(ushort address, byte value)
+    {
+        if (!Bus.PokeArea(Bus.ReadArea(address), address, value))
+        {
+            throw new ArgumentException($"${address:X4} is not RAM.");
+        }
+    }
+
+    // The CPU's cycles a second: 14.31818 MHz / 14, with one cycle in 65 two 14 MHz ticks longer.
+    private const int ReferenceHertz = 1_020_484;
+
+    // Types a key, which the keyboard holds until the program takes it.
+    private bool Typed(int code)
+    {
+        Bus.QueueKey((byte)code);
+        return true;
+    }
+
+    private MemoryKind Kind(Apple2MemoryArea area) => area switch
+    {
+        Apple2MemoryArea.None => MemoryKind.None,
+        Apple2MemoryArea.Io => MemoryKind.Io,
+        Apple2MemoryArea.Slot4Rom when Bus.MockingboardInstalled => MemoryKind.Io,
+        Apple2MemoryArea.SystemRom or Apple2MemoryArea.Slot1Rom or Apple2MemoryArea.Slot2Rom or Apple2MemoryArea.Slot3Rom or Apple2MemoryArea.Slot4Rom or Apple2MemoryArea.Slot5Rom or Apple2MemoryArea.Slot6Rom or Apple2MemoryArea.Slot7Rom => MemoryKind.Rom,
+        _ => MemoryKind.Ram
+    };
 }

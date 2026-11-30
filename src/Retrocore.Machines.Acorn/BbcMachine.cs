@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Acorn;
 ///   operating system can tell a BREAK from a power-on by the system VIA's interrupt enables.
 ///  </para>
 /// </remarks>
-public sealed class BbcMachine : IMachine
+public sealed class BbcMachine : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<BbcMemoryArea>();
 
@@ -300,13 +300,7 @@ public sealed class BbcMachine : IMachine
     int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
 
     /// <inheritdoc/>
-    MemoryKind IMachine.AreaKind(int area) => (BbcMemoryArea)area switch
-        {
-            BbcMemoryArea.None => MemoryKind.None,
-            BbcMemoryArea.Ram => MemoryKind.Ram,
-            BbcMemoryArea.OneMegahertzBus or BbcMemoryArea.Sheila => MemoryKind.Io,
-            _ => MemoryKind.Rom
-        };
+    MemoryKind IMachine.AreaKind(int area) => Kind((BbcMemoryArea)area);
 
     /// <inheritdoc/>
     void IMachine.QueueKey(byte code) => Keyboard.Type(code);
@@ -327,4 +321,89 @@ public sealed class BbcMachine : IMachine
 
         return ' ';
     }
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => (ulong)Bus.Cycles;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(BbcTiming.CpuHertz);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => BbcTiming.CpuHertz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm | ResetKind.Alternate;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm | ResetKind.Alternate, kind);
+        if (kind == ResetKind.Alternate) { PressShiftBreak(); } else { PressBreak(); }
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry =>
+        IMachineLifecycle.AtEntry(Processor, Bus.Peek(0xFFFC) | (Bus.Peek(0xFFFD) << 8));
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   One: the sound is mono, and the sink is given it in both channels of each frame.
+    ///  </para>
+    /// </remarks>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Audio.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Audio.Sink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Audio.Flush();
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0xFF;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0xFF && Keyboard.Type((byte)code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => Keyboard.Pending;
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is BbcMemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => false;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) == BbcMemoryArea.Ram;
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(ushort address, byte value)
+    {
+        if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
+        Bus.Write(address, value);
+    }
+
+    private static MemoryKind Kind(BbcMemoryArea area) => area switch
+    {
+        BbcMemoryArea.None => MemoryKind.None,
+        BbcMemoryArea.Ram => MemoryKind.Ram,
+        BbcMemoryArea.OneMegahertzBus or BbcMemoryArea.Sheila => MemoryKind.Io,
+        _ => MemoryKind.Rom
+    };
 }

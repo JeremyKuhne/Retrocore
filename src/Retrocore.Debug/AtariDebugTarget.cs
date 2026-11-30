@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Isa;
+using Retrocore.Machines;
 using Retrocore.Machines.Atari;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -23,32 +24,31 @@ namespace Retrocore.Debug;
 internal sealed partial class AtariDebugTarget : IDebugTarget
 {
     private const byte JsrOpcode = 0x20;
-    private const ushort ResetVector = 0xFFFC;
 
     /// <summary>
     ///  The key code for START, held for a moment.
     /// </summary>
-    internal const int StartKey = 0xF0;
+    internal const int StartKey = AtariMachine.StartKey;
 
     /// <summary>
     ///  The key code for SELECT.
     /// </summary>
-    internal const int SelectKey = 0xF1;
+    internal const int SelectKey = AtariMachine.SelectKey;
 
     /// <summary>
     ///  The key code for OPTION.
     /// </summary>
-    internal const int OptionKey = 0xF2;
+    internal const int OptionKey = AtariMachine.OptionKey;
 
     /// <summary>
     ///  The key code for BREAK.
     /// </summary>
-    internal const int BreakKey = 0xF3;
+    internal const int BreakKey = AtariMachine.BreakKey;
 
     /// <summary>
     ///  The key code for SYSTEM RESET.
     /// </summary>
-    internal const int SystemResetKey = 0xF4;
+    internal const int SystemResetKey = AtariMachine.SystemResetKey;
 
     private static readonly DebugRegisters s_registers = new(M6502Isa.Description);
 
@@ -175,7 +175,13 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     public bool HasOwnMachineClock => true;
 
     /// <inheritdoc/>
-    public int ClockHertz => AtariTiming.CpuHertz(_machine.Bus.Standard);
+    public IMachineClock Clock => _machine;
+
+    /// <inheritdoc/>
+    public IMemoryInspection MemoryInspection => _machine;
+
+    /// <inheritdoc/>
+    public int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -183,7 +189,7 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     ///   ANTIC can take cycles before a CPU step, so its duration is not known in advance.
     ///  </para>
     /// </remarks>
-    public int CyclesWithin(ulong ticks, int maximum) => 1;
+    public int CyclesWithin(ulong ticks, int maximum) => Clock.CyclesWithin(ticks, maximum);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -245,7 +251,7 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     public IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => _machine.Bus.Peek(address);
+    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
     public Enum ReadArea(ushort address) => _machine.Bus.Area(address);
@@ -321,11 +327,11 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     public void Poke(ushort address, byte value)
     {
         if (!CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
-        _machine.Bus.Write(address, value);
+        MemoryInspection.Poke(address, value);
     }
 
     /// <inheritdoc/>
-    public bool CanPoke(ushort address) => _machine.Bus.Area(address) == AtariMemoryArea.Ram;
+    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -423,8 +429,7 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     /// </remarks>
     public bool TakeResetStop()
     {
-        ushort vector = (ushort)(Peek(ResetVector) | (Peek(ResetVector + 1) << 8));
-        if (!_resetPending || !IsInstructionBoundary || ProgramCounter != vector) { return false; }
+        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry) { return false; }
         _resetPending = false;
         return true;
     }
@@ -544,27 +549,8 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     // Presses or lets go of a key that types nothing.
     private void Hold(int code, bool held)
     {
-        AtariKeyboard keyboard = _machine.Keyboard;
-        AtariConsoleKeys console = code switch
-        {
-            StartKey => AtariConsoleKeys.Start,
-            SelectKey => AtariConsoleKeys.Select,
-            OptionKey => AtariConsoleKeys.Option,
-            _ => 0
-        };
-
-        if (console != 0)
-        {
-            keyboard.ConsoleKeys = held ? keyboard.ConsoleKeys | console : keyboard.ConsoleKeys & ~console;
-        }
-        else if (code == BreakKey)
-        {
-            keyboard.Break = held;
-        }
-        else if (code == SystemResetKey)
-        {
-            keyboard.SystemReset = held;
-        }
+        IKeyMatrix keys = _machine;
+        if (held) { keys.Press(code); } else { keys.Release(code); }
     }
 
     // Lets go of the key held, if any.

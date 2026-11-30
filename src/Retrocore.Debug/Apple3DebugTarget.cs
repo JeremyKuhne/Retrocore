@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Isa;
+using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
@@ -183,6 +184,12 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     public ulong CycleCount => _machine.Cycles;
 
     /// <inheritdoc/>
+    public IMachineClock Clock => _machine;
+
+    /// <inheritdoc/>
+    public IMemoryInspection MemoryInspection => _machine;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The 1.4 MHz the Service Reference Manual gives as the III's average, which cycle budgets, typing and
@@ -190,7 +197,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   uses <see cref="MachineHertz"/>, and <see cref="CyclesWithin"/> counts from the master clock.
     ///  </para>
     /// </remarks>
-    public int ClockHertz => 1_400_000;
+    public int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -198,10 +205,10 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   The slot clock's ticks, which the VIAs and the sound run at.
     ///  </para>
     /// </remarks>
-    public ulong MachineTicks => _machine.SlotClockTicks;
+    public ulong MachineTicks => Clock.Ticks;
 
     /// <inheritdoc/>
-    public double MachineHertz => Apple3Machine.SlotClockHertz;
+    public double MachineHertz => Clock.TicksPerSecond.Hertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -210,7 +217,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     ///   out the part of the current one already gone.
     ///  </para>
     /// </remarks>
-    public int CyclesWithin(ulong ticks, int maximum) => _machine.CyclesBefore(ticks, maximum);
+    public int CyclesWithin(ulong ticks, int maximum) => Clock.CyclesWithin(ticks, maximum);
 
     /// <inheritdoc/>
     public bool Accelerated => FastDisk && _machine.Drives.Any(drive => drive.Head.Motor);
@@ -282,7 +289,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     public IReadOnlyList<Machines.Devices.IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => _machine.Bus.Peek(address);
+    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
     public Enum ReadArea(ushort address) => _machine.Bus.ReadArea(address);
@@ -442,11 +449,11 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
             throw new ArgumentException($"${address:X4} reads {bus.ReadArea(address)} now, not RAM.");
         }
 
-        bus.Ram[bus.RamOffset(address)] = value;
+        MemoryInspection.Poke(address, value);
     }
 
     /// <inheritdoc/>
-    public bool CanPoke(ushort address) => _machine.Bus.ReadArea(address) is not (Apple3MemoryArea.Rom or Apple3MemoryArea.Io or Apple3MemoryArea.Vias or Apple3MemoryArea.None);
+    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)

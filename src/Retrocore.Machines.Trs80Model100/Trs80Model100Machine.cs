@@ -25,7 +25,8 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   still valid and carries on where it was.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Model100Machine : IMachine
+public sealed class Trs80Model100Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection, IPortInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<Trs80Model100MemoryArea>();
 
@@ -237,12 +238,89 @@ public sealed class Trs80Model100Machine : IMachine
     int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
 
     /// <inheritdoc/>
-    MemoryKind IMachine.AreaKind(int area) => (Trs80Model100MemoryArea)area switch
-        {
-            Trs80Model100MemoryArea.Rom or Trs80Model100MemoryArea.OptionRom => MemoryKind.Rom,
-            Trs80Model100MemoryArea.Ram => MemoryKind.Ram,
-            _ => MemoryKind.None
-        };
+    MemoryKind IMachine.AreaKind(int area) => Kind((Trs80Model100MemoryArea)area);
 
     void IMachine.QueueKey(byte code) => Bus.Keyboard.Type(code);
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => ElapsedCycles;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(Trs80Model100Timing.ClockHertz);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => Trs80Model100Timing.ClockHertz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.PowerOn | ResetKind.Warm;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.PowerOn | ResetKind.Warm, kind);
+        PowerOn();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, 0);
+
+    /// <inheritdoc/>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Bus.Audio.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Bus.Audio.Sink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Bus.Audio.Flush();
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 140;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 140 && Keyboard.Type((byte)code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => null;
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) =>
+        area is Trs80Model100MemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => false;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) == Trs80Model100MemoryArea.Ram;
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(ushort address, byte value)
+    {
+        if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
+        Bus.Write(address, value);
+    }
+
+    /// <inheritdoc/>
+    byte IPortInspection.PeekPort(ushort port) => Bus.PeekPort((byte)port);
+
+    private static MemoryKind Kind(Trs80Model100MemoryArea area) => area switch
+    {
+        Trs80Model100MemoryArea.Rom or Trs80Model100MemoryArea.OptionRom => MemoryKind.Rom,
+        Trs80Model100MemoryArea.Ram => MemoryKind.Ram,
+        _ => MemoryKind.None
+    };
 }

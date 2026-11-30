@@ -4,6 +4,7 @@
 
 using Retrocore.Basic;
 using Retrocore.Isa;
+using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
@@ -641,7 +642,13 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     public ulong CycleCount => _machine.Bus.CycleCount;
 
     /// <inheritdoc/>
-    public int ClockHertz => 1_020_484;
+    public IMachineClock Clock => _machine;
+
+    /// <inheritdoc/>
+    public IMemoryInspection MemoryInspection => _machine;
+
+    /// <inheritdoc/>
+    public int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -693,15 +700,6 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     /// <inheritdoc/>
     public IReadOnlyList<DebugRegion> Regions => _machine.Bus.MockingboardInstalled ? s_mockingboardRegions : s_regions;
 
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The Mockingboard's page in slot 4 is its VIAs, which the bus calls the slot's ROM.
-    ///  </para>
-    /// </remarks>
-    public string? KindAt(ushort address) =>
-        address >> 8 == 0xC4 && _machine.Bus.MockingboardInstalled && ReadArea(address) is Apple2MemoryArea.Slot4Rom ? "io" : null;
-
     private static readonly DebugRegion[] s_regions = AppleRegions();
 
     private static readonly DebugRegion[] s_mockingboardRegions = [.. s_regions.Select(Mockingboard)];
@@ -735,7 +733,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => _machine.Bus.Peek(address);
+    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
     public Enum ReadArea(ushort address) => _machine.Bus.ReadArea(address);
@@ -877,15 +875,16 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     /// <exception cref="ArgumentException">The address reads ROM, I/O or nothing.</exception>
     public void Poke(ushort address, byte value)
     {
-        Apple2MemoryArea area = _machine.Bus.ReadArea(address);
-        if (!_machine.Bus.PokeArea(area, address, value))
+        if (!MemoryInspection.CanPoke(address))
         {
-            throw new ArgumentException($"${address:X4} reads {Label(area)} now, not RAM.");
+            throw new ArgumentException($"${address:X4} reads {Label(_machine.Bus.ReadArea(address))} now, not RAM.");
         }
+
+        MemoryInspection.Poke(address, value);
     }
 
     /// <inheritdoc/>
-    public bool CanPoke(ushort address) => _machine.Bus.HoldsRam(_machine.Bus.ReadArea(address), address);
+    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;

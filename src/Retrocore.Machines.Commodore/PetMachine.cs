@@ -17,7 +17,7 @@ namespace Retrocore.Machines.Commodore;
 ///   blanking; <see cref="PetTiming"/> gives the frame.
 ///  </para>
 /// </remarks>
-public sealed class PetMachine : IMachine
+public sealed class PetMachine : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<PetMemoryArea>();
 
@@ -248,14 +248,102 @@ public sealed class PetMachine : IMachine
     int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
 
     /// <inheritdoc/>
-    MemoryKind IMachine.AreaKind(int area) => (PetMemoryArea)area switch
-        {
-            PetMemoryArea.None => MemoryKind.None,
-            PetMemoryArea.Ram or PetMemoryArea.VideoRam => MemoryKind.Ram,
-            PetMemoryArea.Io => MemoryKind.Io,
-            _ => MemoryKind.Rom
-        };
+    MemoryKind IMachine.AreaKind(int area) => Kind((PetMemoryArea)area);
 
     /// <inheritdoc/>
     void IMachine.QueueKey(byte code) => Bus.Keyboard.Type(code);
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => Processor.CycleCount;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(PetTiming.CpuHertz);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => PetTiming.CpuHertz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm, kind);
+        Reset();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry =>
+        IMachineLifecycle.AtEntry(Processor, Bus.Peek(0xFFFC) | (Bus.Peek(0xFFFD) << 8));
+
+    /// <inheritdoc/>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Audio.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Audio.Sink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Audio.Flush();
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0xFF;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0xFF && Keyboard.Type((byte)code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => Keyboard.Pending;
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is PetMemoryArea pet ? Kind(pet) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => area is PetMemoryArea.VideoRam;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) is PetMemoryArea.Ram or PetMemoryArea.VideoRam;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Video RAM is written directly, so the poke makes no snow on the screen as the CPU's write would.
+    ///  </para>
+    /// </remarks>
+    void IMemoryInspection.Poke(ushort address, byte value)
+    {
+        switch (Bus.Area(address))
+        {
+            case PetMemoryArea.Ram:
+                Bus.Write(address, value);
+                break;
+            case PetMemoryArea.VideoRam:
+                Bus.VideoRam[address & 0x3FF] = value;
+                break;
+            default:
+                throw new ArgumentException($"${address:X4} is not RAM.");
+        }
+    }
+
+    private static MemoryKind Kind(PetMemoryArea area) => area switch
+    {
+        PetMemoryArea.None => MemoryKind.None,
+        PetMemoryArea.Ram or PetMemoryArea.VideoRam => MemoryKind.Ram,
+        PetMemoryArea.Io => MemoryKind.Io,
+        _ => MemoryKind.Rom
+    };
 }

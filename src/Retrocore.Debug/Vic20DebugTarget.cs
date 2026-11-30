@@ -18,22 +18,14 @@ namespace Retrocore.Debug;
 /// </summary>
 internal sealed partial class Vic20DebugTarget : IDebugTarget
 {
-    /// <summary>
-    ///  The key code for RESTORE, which interrupts through VIA 1's CA1, the NMI.
-    /// </summary>
-    internal const int RestoreKey = 256;
+    /// <inheritdoc cref="Vic20Machine.RestoreKey"/>
+    internal const int RestoreKey = Vic20Machine.RestoreKey;
 
-    /// <summary>
-    ///  The key code for RUN/STOP and RESTORE together, the kernal's warm start: back to BASIC's READY, or with a
-    ///  cartridge in, to the cartridge's warm start.
-    /// </summary>
-    internal const int StopRestoreKey = 257;
+    /// <inheritdoc cref="Vic20Machine.StopRestoreKey"/>
+    internal const int StopRestoreKey = Vic20Machine.StopRestoreKey;
 
-    /// <summary>
-    ///  The key code for SHIFT and the Commodore key together, which switch the characters between the upper-case
-    ///  and graphics set and the lower-case one.
-    /// </summary>
-    internal const int CommodoreShiftKey = 258;
+    /// <inheritdoc cref="Vic20Machine.CommodoreShiftKey"/>
+    internal const int CommodoreShiftKey = Vic20Machine.CommodoreShiftKey;
 
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
@@ -152,12 +144,18 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     public ulong CycleCount => _machine.Processor.CycleCount;
 
     /// <inheritdoc/>
+    public IMachineClock Clock => _machine;
+
+    /// <inheritdoc/>
+    public IMemoryInspection MemoryInspection => _machine;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   1,022,727 Hz on NTSC and 1,108,404 Hz on PAL, rounded to a whole hertz.
     ///  </para>
     /// </remarks>
-    public int ClockHertz => (int)Math.Round(_machine.CpuHertz);
+    public int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -204,7 +202,7 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     public IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => _machine.Bus.Peek(address);
+    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -297,7 +295,7 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
             throw new ArgumentException($"${address:X4} is not RAM.");
         }
 
-        _machine.Bus.Write(address, value);
+        MemoryInspection.Poke(address, value);
     }
 
     /// <inheritdoc/>
@@ -306,8 +304,7 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     ///   Colour RAM holds four bits; the high four of a byte written there are lost.
     ///  </para>
     /// </remarks>
-    public bool CanPoke(ushort address) =>
-        _machine.Bus.Area(address) is Vic20MemoryArea.Ram or Vic20MemoryArea.ExpansionRam or Vic20MemoryArea.ColourRam;
+    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -561,21 +558,8 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     // Presses or releases a key that types nothing.
     private void Hold(int code, bool pressed)
     {
-        CommodoreKeyboard keyboard = _machine.Keyboard;
-        switch (code)
-        {
-            case RestoreKey:
-                keyboard.Restore = pressed;
-                break;
-            case StopRestoreKey:
-                keyboard.Set(CommodoreKey.Stop, pressed);
-                keyboard.Restore = pressed;
-                break;
-            case CommodoreShiftKey:
-                keyboard.Set(CommodoreKey.LeftShift, pressed);
-                keyboard.Set(CommodoreKey.Commodore, pressed);
-                break;
-        }
+        IKeyMatrix keys = _machine;
+        if (pressed) { keys.Press(code); } else { keys.Release(code); }
     }
 
     // Lets go of the key held down, if any.

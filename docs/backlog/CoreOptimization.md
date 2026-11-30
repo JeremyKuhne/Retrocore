@@ -794,3 +794,14 @@ the stretched 1 MHz-bus cycles, so it ran 0.14% more cycles than asked and its r
 Atari, VIC-20 with its 1541 (a second 6502 and VIAs) and BBC are the slowest loops by far, 7.8–17 times the Model
 I's cost per cycle. One run each, with no A/B; use these as the before numbers for an optimization only after
 re-measuring on the same machine.
+
+## Exact machine-loop changes (2026-11-29)
+
+Each measured with `MachineLoopBenchmarks` (above) on the same machine, BenchmarkDotNet default job, Release .NET 11
+JIT, affinity `0x50`: two interleaved rounds, base then change, built from the same `main`. Ranges are each run's
+mean ± its error (99.9% confidence half-width). Exactness: the change's own old-against-new test and the gate's tests.
+
+| Change | Machine | Before, ns/cycle | After, ns/cycle | Gain | Decision |
+| --- | --- | --- | --- | ---: | --- |
+| CoCo: the bus notes a slow access as it decodes, in place of building `LastCycle` each cycle for `CycleUnits`, and the CPU's lines are written only on a change | coco2 | 17.96 ± 0.12, 17.75 ± 0.07 | 17.21 ± 0.15, 17.43 ± 0.29 | 3.0% | Kept. |
+| | coco3 | 20.32 ± 0.36, 19.93 ± 0.38 | 19.01 ± 0.13, 18.92 ± 0.17 | 5.8% | Kept. `CocoTimingTests.EveryCycleTakesItsAccessTime` checks every cycle's units against the old rule at the slow, address-dependent and fast rates and in the all-RAM map. |

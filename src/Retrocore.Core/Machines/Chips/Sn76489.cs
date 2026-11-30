@@ -40,6 +40,10 @@ public sealed class Sn76489
     private bool _noiseClock;
     private bool _toneClock;
 
+    // The mix Output gives, kept until a channel's output or attenuation changes.
+    private float _mix;
+    private bool _mixDirty = true;
+
     /// <summary>
     ///  Creates a chip as power-on leaves it, here with every channel off.
     /// </summary>
@@ -54,13 +58,16 @@ public sealed class Sn76489
     {
         get
         {
+            if (!_mixDirty) { return _mix; }
             float sum = 0;
             for (int channel = 0; channel < 4; channel++)
             {
                 if (_outputs[channel]) { sum += s_volumes[_attenuations[channel]]; }
             }
 
-            return sum / 4;
+            _mix = sum / 4;
+            _mixDirty = false;
+            return _mix;
         }
     }
 
@@ -88,7 +95,11 @@ public sealed class Sn76489
     ///  registers as they happen to come up, often loud.
     /// </summary>
     /// <param name="attenuation">The attenuation, 0-15.</param>
-    public void SetAllAttenuations(byte attenuation) => _attenuations.AsSpan().Fill((byte)(attenuation & 15));
+    public void SetAllAttenuations(byte attenuation)
+    {
+        _attenuations.AsSpan().Fill((byte)(attenuation & 15));
+        _mixDirty = true;
+    }
 
     /// <summary>
     ///  Writes a byte, as the chip latches its data bus while WE is low.
@@ -118,6 +129,7 @@ public sealed class Sn76489
             {
                 _counters[channel] = _periods[channel] == 0 ? 0x400 : _periods[channel];
                 _outputs[channel] = !_outputs[channel];
+                _mixDirty = true;
                 if (channel == 2 && (_noise & 3) == 3 && (_toneClock = !_toneClock)) { Shift(); }
             }
         }
@@ -142,6 +154,7 @@ public sealed class Sn76489
         if ((_latched & 1) != 0)
         {
             _attenuations[channel] = (byte)(data & 15);
+            _mixDirty = true;
             return;
         }
 
@@ -157,6 +170,7 @@ public sealed class Sn76489
         _noise = (byte)(data & 7);
         _shifter = 0x4000;
         _outputs[3] = false;
+        _mixDirty = true;
     }
 
     // The noise generator's output follows the shift register's low bit.
@@ -165,5 +179,6 @@ public sealed class Sn76489
         int feedback = (_noise & 4) != 0 ? (_shifter ^ (_shifter >> 1)) & 1 : _shifter & 1;
         _shifter = (ushort)((_shifter >> 1) | (feedback << 14));
         _outputs[3] = (_shifter & 1) != 0;
+        _mixDirty = true;
     }
 }

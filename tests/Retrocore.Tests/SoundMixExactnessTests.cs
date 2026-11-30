@@ -1,0 +1,144 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Machines.Chips;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The sound chips' mixed output, every cycle of a long run of pseudo-random register writes, is the output the
+///  chips gave before their mixers kept the mix between changes: pinned by a hash of each level's bits.
+/// </summary>
+/// <remarks>
+///  <para>
+///   The hashes were taken from the mixers that summed the channels on every read, so a change to when a mix is
+///   recomputed that misses one of the writes or steps that change it changes the hash.
+///  </para>
+/// </remarks>
+[TestClass]
+public class SoundMixExactnessTests
+{
+    private const int Cycles = 4_000_000;
+
+    /// <summary>
+    ///  POKEY's level each cycle, through writes to its frequencies, controls, AUDCTL, STIMER and SKCTL.
+    /// </summary>
+    [TestMethod]
+    public void PokeyLevelsAreUnchanged()
+    {
+        Pokey pokey = new();
+        pokey.Write(15, 0x03);
+        uint random = 0x1234_5678;
+        ulong hash = Offset;
+        float previous = 0;
+        int changes = 0;
+        for (int cycle = 0; cycle < Cycles; cycle++)
+        {
+            if ((cycle & 0x3FF) == 0)
+            {
+                uint value = Next(ref random);
+                int register = (int)(value % 11);
+                byte data = (byte)(value >> 8);
+                switch (register)
+                {
+                    case < 8:
+                        pokey.Write(register, (register & 1) == 0 ? (byte)(data >> 2) : data);
+                        break;
+                    case 8:
+                        pokey.Write(8, data);
+                        break;
+                    case 9:
+                        pokey.Write(9, 0);
+                        break;
+                    default:
+                        // SKCTL: mostly running, sometimes two-tone, rarely held in initialization for a while.
+                        pokey.Write(15, (data & 0x30) == 0 ? (byte)0x00 : (byte)(0x03 | (data & 0x08)));
+                        break;
+                }
+            }
+
+            pokey.Tick();
+            float level = pokey.Output;
+            if (level != previous) { changes++; }
+            previous = level;
+            hash = Mix(hash, level);
+        }
+
+        changes.Should().BeGreaterThan(10_000, "the run should make sound");
+        hash.Should().Be(11123489294235752229UL);
+    }
+
+    /// <summary>
+    ///  The SN76489's level each step, through latched and data writes to every register and the power-on
+    ///  attenuations.
+    /// </summary>
+    [TestMethod]
+    public void Sn76489LevelsAreUnchanged()
+    {
+        Sn76489 chip = new();
+        uint random = 0x9E37_79B9;
+        ulong hash = Offset;
+        float previous = 0;
+        int changes = 0;
+        for (int step = 0; step < Cycles / 4; step++)
+        {
+            if ((step & 0xFF) == 0)
+            {
+                uint value = Next(ref random);
+                if ((value & 0xF000_0000) == 0) { chip.SetAllAttenuations((byte)(value >> 8)); }
+                else { chip.Write((byte)(value >> 8)); }
+            }
+
+            chip.Tick();
+            float level = chip.Output;
+            if (level != previous) { changes++; }
+            previous = level;
+            hash = Mix(hash, level);
+        }
+
+        changes.Should().BeGreaterThan(10_000, "the run should make sound");
+        hash.Should().Be(16301396564006891839UL);
+    }
+
+    /// <summary>
+    ///  The VIC's samples, through writes to its voices, noise and volume.
+    /// </summary>
+    /// <param name="standard">The chip: the 6560 or the 6561.</param>
+    [TestMethod]
+    [DataRow(VicVideoStandard.Ntsc)]
+    [DataRow(VicVideoStandard.Pal)]
+    public void VicSamplesAreUnchanged(VicVideoStandard standard)
+    {
+        Vic6560 chip = new(new BlankVicMemory(), standard);
+        HashingAudioSink sink = new();
+        chip.AudioSink = sink;
+        uint random = 0x85EB_CA6B;
+        for (int cycle = 0; cycle < Cycles; cycle++)
+        {
+            if ((cycle & 0x7FF) == 0)
+            {
+                uint value = Next(ref random);
+                chip.Write(10 + (int)(value % 5), (byte)(value >> 8));
+            }
+
+            chip.Tick();
+        }
+
+        chip.FlushAudio();
+        sink.Changes.Should().BeGreaterThan(10_000, "the run should make sound");
+        sink.Hash.Should().Be(standard == VicVideoStandard.Ntsc ? 619591633004841447UL : 17212951553087730097UL);
+    }
+
+    private static ulong Offset => HashingAudioSink.Offset;
+
+    private static ulong Mix(ulong hash, float level) => HashingAudioSink.Mix(hash, level);
+
+    private static uint Next(ref uint state)
+    {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return state;
+    }
+}

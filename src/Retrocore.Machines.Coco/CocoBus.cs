@@ -43,6 +43,9 @@ public sealed partial class CocoBus : IProcessorBus
     private readonly CocoVideo? _video;
     private readonly Coco3Video? _video3;
     private int _keyboardVersion = -1;
+
+    // Whether this cycle's access, on a CoCo 1 or 2, is to RAM or PIA 0, which the address-dependent rate runs slow.
+    private bool _slowAccess;
     private bool _cartLine = true;
 
     /// <summary>
@@ -251,31 +254,47 @@ public sealed partial class CocoBus : IProcessorBus
     ///  Gets the time units the last access takes at the SAM's rate: 2 at the slow rate, 1 at the fast rate, and in
     ///  the address-dependent rate 2 for RAM and PIA 0 and 1 elsewhere.
     /// </summary>
-    /// <param name="cycle">The CPU's last cycle.</param>
     /// <returns>The units.</returns>
-    internal int CycleUnits(in ProcessorCycle cycle) => Sam.Rate switch
+    /// <remarks>
+    ///  <para>
+    ///   The access is the one <see cref="Read"/> or <see cref="Write"/> noted since <see cref="BeginCycle"/>; a
+    ///   cycle with neither is a dead cycle, which runs fast.
+    ///  </para>
+    /// </remarks>
+    internal int CycleUnits() => Sam.Rate switch
     {
         _ when Gime is not null => Sam.Rate == 0 ? CocoTiming.UnitsPerSlowCycle : 1,
         0 => CocoTiming.UnitsPerSlowCycle,
-        1 => IsSlowAccess(in cycle) ? CocoTiming.UnitsPerSlowCycle : 1,
+        1 => _slowAccess ? CocoTiming.UnitsPerSlowCycle : 1,
         _ => 1
     };
 
-    // RAM and PIA 0 stay slow in the address-dependent rate; dead cycles run fast.
-    private bool IsSlowAccess(in ProcessorCycle cycle)
-    {
-        if (cycle.Operation == BusOperation.None) { return false; }
-        ushort address = cycle.Address;
-        if ((address & 0xFFE0) == 0xFF00) { return true; }
-        return address < 0x8000 || (Sam.MapType1 && Sam.MemorySize >= 2 && address < 0xFF00);
-    }
+    /// <summary>
+    ///  Starts a CPU cycle, which has made no access yet.
+    /// </summary>
+    internal void BeginCycle() => _slowAccess = false;
+
+    // Whether ReadHigh and writes above $8000 reach RAM: the all-RAM map with 64K.
+    private bool HighRam => Sam.MapType1 && Sam.MemorySize >= 2;
 
     /// <inheritdoc/>
     public byte Read(ushort address)
     {
+        // RAM and PIA 0 stay slow in the address-dependent rate.
         if (Gime is not null) { return ReadCoco3(address); }
-        if (address < 0x8000) { return _ram[LowRam(address)]; }
-        if (address < 0xFF00) { return ReadHigh(address); }
+        if (address < 0x8000)
+        {
+            _slowAccess = true;
+            return _ram[LowRam(address)];
+        }
+
+        if (address < 0xFF00)
+        {
+            _slowAccess = HighRam;
+            return ReadHigh(address);
+        }
+
+        _slowAccess = address < 0xFF20;
         return address switch
         {
             < 0xFF20 => ReadPia0(address),
@@ -297,16 +316,20 @@ public sealed partial class CocoBus : IProcessorBus
 
         if (address < 0x8000)
         {
+            _slowAccess = true;
             _ram[LowRam(address)] = value;
             return;
         }
 
         if (address < 0xFF00)
         {
-            if (Sam.MapType1 && Sam.MemorySize >= 2) { _ram[address & _ramMask] = value; }
+            bool highRam = HighRam;
+            _slowAccess = highRam;
+            if (highRam) { _ram[address & _ramMask] = value; }
             return;
         }
 
+        _slowAccess = address < 0xFF20;
         if (address < 0xFF20)
         {
             Pia0.Write(address & 3, value);

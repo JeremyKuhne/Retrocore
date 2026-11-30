@@ -104,8 +104,9 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     public void StepCycle()
     {
         UpdateSignals();
+        Bus.BeginCycle();
         Processor.StepCycle();
-        Bus.Tick(Bus.CycleUnits(Processor.LastCycle));
+        Bus.Tick(Bus.CycleUnits());
         Bus.AfterCycle();
 
         // The lines as the cycle left them, so that the processor's halted state is current between cycles.
@@ -157,7 +158,8 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
-    // The bus drives IRQ, FIRQ, NMI and HALT; RESET is the processor's own.
+    // The bus drives IRQ, FIRQ, NMI and HALT; RESET is the processor's own. The lines are written only when they
+    // change, as they rarely do.
     private void UpdateSignals()
     {
         const M6809Signals Driven = M6809Signals.InterruptRequest
@@ -165,7 +167,8 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
             | M6809Signals.NonMaskableInterrupt
             | M6809Signals.Halt;
 
-        M6809Signals signals = Processor.Signals & ~Driven;
+        M6809Signals current = Processor.Signals;
+        M6809Signals signals = current & ~Driven;
         if (Bus.InterruptRequested) { signals |= M6809Signals.InterruptRequest; }
         if (Bus.FastInterruptRequested) { signals |= M6809Signals.FastInterruptRequest; }
         if (Bus.DiskController is { } disk)
@@ -174,7 +177,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
             if (disk.Halt) { signals |= M6809Signals.Halt; }
         }
 
-        Processor.Signals = signals;
+        if (signals != current) { Processor.Signals = signals; }
     }
 
     string IMachine.Id => "coco";

@@ -25,7 +25,7 @@ and lights, and boards for serial terminals, cassette and 8-inch disks.
 | 88-DCDD | 8-inch disk controller and drives (77 tracks, 32 sectors of 137 bytes) | `$08`-`$0A` |
 | 88-DBL / MBL | The disk boot loader and multi-boot loader PROMs | `$FF00`, `$FE00` |
 
-The ACIA is one of the shared chips in `Retrocore.Core` (`Machines/Chips/Acia6850.cs`), as the 6821 and 6522 are.
+The ACIA is one of the shared chips in `Retrocore.Machines.Chips` (`Acia6850.cs`), as the 6821 and 6522 are.
 
 ## Software
 
@@ -85,7 +85,7 @@ Every download (SIMH, software images, ROM dumps) is approved first, as before.
 
 - **Project and launch id.** A new `Retrocore.Machines.Altair`, launch id `altair`.
 - **Defaults.** 64 KB RAM, the 88-2SIO on `$10`, sense switches set for a 2SIO terminal. The MC6850 ACIA joins
-  the shared chips in `Retrocore.Core`.
+  the shared chips in `Retrocore.Machines.Chips`.
 - **This round: phases 1 and 2**, so the 8080 runs and debugs in a machine. BASIC, disks and the front panel view
   stay in the backlog.
 - **Oracle.** SIMH's `altairz80`, built locally outside the repository.

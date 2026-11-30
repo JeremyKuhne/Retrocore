@@ -268,8 +268,8 @@ Covington's names kept as historical names. Covington's map is a second set of n
 ## Phases
 
 1. **The machine.** `Retrocore.Machines.Trs80Model100`: the 80C85 at
-   2.4576 MHz, ROM and option ROM switching, RAM, and shared chips in `Retrocore.Core` for the 81C55, the HD44102
-   and the uPD1990AC; the keyboard matrix, RST 7.5 from TP, power off. Tests boot the user's ROM to the menu and
+   2.4576 MHz, ROM and option ROM switching, RAM, and shared chips in `Retrocore.Machines.Chips` for the 81C55, the
+   HD44102 and the uPD1990AC; the keyboard matrix, RST 7.5 from TP, power off. Tests boot the user's ROM to the menu and
    read its screen from the drivers' RAM.
 2. **The debug target.** The launch, LCD display, keyboard, call tracker, `source` and `program` launches, RAM
    images, the extension and Desktop catalog entries, the DAP script, the guide and README rows.
@@ -301,8 +301,8 @@ by the user first, and stays out of the repository.
 - **What is built.** `Retrocore.Machines.Trs80Model100`: the 80C85 at 2.4576 MHz, the main ROM and the option ROM's
   switch, 8-32 KB of RAM, ports as MAME's `kyocera.cpp` decodes them, the keyboard matrix with typed keys, the LCD
   as `IVideoSource`, the clock's TP on RST 7.5, and the power-off bit with a `PowerOn` switch. Three chips joined
-  `Retrocore.Core`'s shared ones: `Pio8155` (the 8155 and 81C55), `Lcd44102` (the HD44102, from Hitachi's 1983 data
-  book) and `Rtc1990` (the uPD1990AC).
+  `Retrocore.Machines.Chips`' shared ones: `Pio8155` (the 8155 and 81C55), `Lcd44102` (the HD44102, from Hitachi's
+  1983 data book) and `Rtc1990` (the uPD1990AC).
 - **Checked against MAME 0.264.** Both ROMs cold-start to the menu with the bytes free MAME shows at each RAM size
   (5062, 13254, 21446, 29638), checked at all four on the Model 100 and at 24 and 32 KB on the 102, the sizes MAME's
   `tandy102` offers; BASIC's banner (29382 free at 32 KB) and output; and the menu's LCD dots, which match MAME's

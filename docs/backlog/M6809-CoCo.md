@@ -84,7 +84,7 @@ MAME's drivers are the oracle: `coco` (1 and 2, with BASIC 1.0-1.2 as BIOS choic
 - **Project and naming.** A new `Retrocore.Machines.Coco`, apart from the Model I's project: the CPU, memory map,
   video and storage share nothing with it but the floppy model. Launch id `coco` with `model: "coco1" | "coco2" |
   "coco3"`; the 2B (MC6847T1, BASIC 1.3) is an option of `coco2`, and RAM size an option of every model.
-- **Shared chips.** The MC6821 PIA goes in `Retrocore.Core` (`Machines/Chips`), as the Apple III's 6522 did.
+- **Shared chips.** The MC6821 PIA goes in `Retrocore.Machines.Chips`, as the Apple III's 6522 did.
 - **Order.** CoCo 1 and 2 first (they are one design), then the CoCo 3, then disks, so each step runs software.
 - **Defaults.** CoCo 1: 16 KB, Color BASIC 1.2 with Extended 1.1. CoCo 2: 64 KB, BASIC 1.2 with Extended 1.1
   (the 2B option, 1.3). CoCo 3: 128 KB, NTSC.

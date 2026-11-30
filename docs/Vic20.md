@@ -39,7 +39,7 @@ not use, so it never stops the processor.
 registers' size, 22 columns by 23 rows at power-on, of 8 × 8 or 8 × 16 characters, from the character ROM or RAM, with
 multicolour and reversed characters, the border and background, and MAME's palettes. The window's columns are taken at
 each line and its rows at each frame, as MAME takes them.
-[`Vic6560`](../src/Retrocore.Core/Machines/Chips/Vic6560.cs)'s remarks list where it still differs from MAME.
+[`Vic6560`](../src/Retrocore.Machines.Chips/Vic6560.cs)'s remarks list where it still differs from MAME.
 
 **Sound.** Three square-wave voices and noise, with MAME's periods and noise generator, mixed in stereo.
 

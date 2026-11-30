@@ -29,7 +29,7 @@ public sealed class FloppyDrive : IDiskDrive, IMediumSlot
     /// <param name="controller">The disk controller.</param>
     /// <param name="drive">The drive, 0-3.</param>
     /// <param name="info">The drive's description.</param>
-    internal FloppyDrive(WesternDigitalFloppyDiskController controller, int drive, DeviceInfo info)
+    public FloppyDrive(WesternDigitalFloppyDiskController controller, int drive, DeviceInfo info)
     {
         _controller = controller;
         Drive = drive;

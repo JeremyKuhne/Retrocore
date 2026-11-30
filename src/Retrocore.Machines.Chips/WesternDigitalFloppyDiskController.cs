@@ -101,7 +101,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///  the Atari 810's are, rather than the 2 MHz step rates (6-20 ms) and the 15 ms delay the controller otherwise
     ///  uses.
     /// </param>
-    internal WesternDigitalFloppyDiskController(
+    public WesternDigitalFloppyDiskController(
         int clockHertz,
         bool wd179x = false,
         bool eightInch = false,
@@ -164,7 +164,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///  Selects single or double density without changing the drive, as a TRS-80 Model I doubler does.
     /// </summary>
     /// <param name="doubleDensity">Whether the controller reads and writes MFM.</param>
-    internal void SetDensity(bool doubleDensity) => _doubleDensity = doubleDensity;
+    public void SetDensity(bool doubleDensity) => _doubleDensity = doubleDensity;
 
     /// <summary>
     ///  Gets whether a command is running.
@@ -232,7 +232,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// <param name="side">The side, 0 or 1.</param>
     /// <param name="motor">Whether the motors run.</param>
     /// <param name="doubleDensity">Whether the controller reads and writes MFM.</param>
-    internal void Control(int drive, int side, bool motor, bool doubleDensity)
+    public void Control(int drive, int side, bool motor, bool doubleDensity)
     {
         _selected = drive;
         Side = side;
@@ -248,7 +248,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// <param name="drive">The drive, 0-3, or -1 for none.</param>
     /// <param name="side">The side, 0 or 1.</param>
     /// <param name="doubleDensity">Whether the controller reads and writes MFM.</param>
-    internal void SelectTimed(int drive, int side, bool doubleDensity)
+    public void SelectTimed(int drive, int side, bool doubleDensity)
     {
         _selected = drive;
         Side = side;
@@ -261,7 +261,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///  Gets or sets the index pulse input, for a controller whose sensors are not wired; the chip counts its rising
     ///  edges as revolutions.
     /// </summary>
-    internal bool IndexPulse
+    public bool IndexPulse
     {
         get => _externalIndex;
         set => _externalIndex = value;
@@ -272,7 +272,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// </summary>
     /// <param name="drive">The drive, 0-3.</param>
     /// <param name="cylinder">The cylinder.</param>
-    internal void SetCylinder(int drive, int cylinder) => _cylinders[drive] = cylinder;
+    public void SetCylinder(int drive, int cylinder) => _cylinders[drive] = cylinder;
 
     /// <summary>
     ///  Gets whether the data register waits for the program (DRQ).
@@ -284,7 +284,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// </summary>
     /// <param name="register">0 status, 1 track, 2 sector, 3 data.</param>
     /// <returns>The value.</returns>
-    internal byte Read(int register)
+    public byte Read(int register)
     {
         switch (register & 3)
         {
@@ -319,7 +319,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// </summary>
     /// <param name="register">0 command, 1 track, 2 sector, 3 data.</param>
     /// <param name="value">The value.</param>
-    internal void Write(int register, byte value)
+    public void Write(int register, byte value)
     {
         switch (register & 3)
         {
@@ -342,7 +342,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// <summary>
     ///  Advances the disks and the command one T-state.
     /// </summary>
-    internal void Tick()
+    public void Tick()
     {
         if (_motorCycles > 0 && !_motorHeld) { _motorCycles--; }
         if (_motorCycles > 0)

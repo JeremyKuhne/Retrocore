@@ -26,7 +26,7 @@ Every other port reads `$FF` and ignores writes.
 8080 starts at `$0000`, in whatever RAM holds. A PROM, when fitted, answers its addresses in place of RAM, and writes
 there are lost.
 
-**88-2SIO.** Each port is a Motorola MC6850 ACIA ([`Acia6850`](../src/Retrocore.Core/Machines/Chips/Acia6850.cs)):
+**88-2SIO.** Each port is a Motorola MC6850 ACIA ([`Acia6850`](../src/Retrocore.Machines.Chips/Acia6850.cs)):
 control and status at the even port, data at the odd one. Power-on and RESET leave it held in master reset, with
 its transmit register shown full, until a control write selects a clock divide, so software resets it (`$03`) and
 sets its format (`$15` is divide by 16, 8 data bits, 1 stop bit) first, as Altair BASIC and CP/M's BIOSes do. A

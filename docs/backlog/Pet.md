@@ -132,7 +132,7 @@ MAME 0.289 is already in the cache. Its `pet` driver is the trace oracle, and VI
 
 - `Retrocore.Machines.Commodore` holds `PetMachine`, `PetBus`, `PetVideo`, `PetKeyboard` (and `PetKey`),
   `PetAudio`, `PetRoms`, `PetModel`, `PetPhosphor`, `PetMemoryArea` and `PetTiming`. It shares `Pia6821` and
-  `Via6522` from `Retrocore.Core` and changes nothing outside the new project but the solution and the test
+  `Via6522` from `Retrocore.Machines.Chips` and changes nothing outside the new project but the solution and the test
   project's reference.
 - **The 2001's video timing** is the 2001's own, not MAME's: 64 cycles a line, 260 lines, 16,640 cycles a frame
   (60.1 Hz). VIDEO ON is low for the first 3,840 cycles, and the characters are drawn from cycle 23 of each displayed
@@ -344,9 +344,9 @@ available with `basicSource: "macro10"`.
 - **The bus:** `Ieee488Bus` holds each device's `Ieee488Port`, and every line is the AND of what they drive. The PET
   is wired as MAME's `pet` driver has it: PIA 2's ports and CA2, CB2 and CA1, the VIA's PB0-PB2 and PB6-PB7, and
   PIA 1's PA6 and CA2.
-- **The chips:** `Riot6532` and `Miot6530` in `Retrocore.Core`, on a shared `RiotBase`: RAM, ports, the interval
-  timer, the 6532's PA7 edge and the 6530's interrupt on PB7. PA7's level at reset is the one its edges are seen
-  from. Without that, the drive took a phantom ATN at start-up that MAME does not.
+- **The chips:** `Riot6532` and `Miot6530` in `Retrocore.Machines.Chips`, on a shared `RiotBase`: RAM, ports, the
+  interval timer, the 6532's PA7 edge and the 6530's interrupt on PB7. PA7's level at reset is the one its edges are
+  seen from. Without that, the drive took a phantom ATN at start-up that MAME does not.
 - **The 4040:**
   - `Cbm4040` holds both processors and their maps (`Cbm4040DosBus`, 15 address lines; `Cbm4040ControllerBus`, 13).
   - It has the four shared buffers and the ATN gates.

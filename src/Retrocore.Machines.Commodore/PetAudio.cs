@@ -16,15 +16,7 @@ namespace Retrocore.Machines.Commodore;
 /// </remarks>
 public sealed class PetAudio
 {
-    private readonly float[] _buffer = new float[512];
-    private readonly double _cyclesPerSample;
-    private readonly float _highPass;
-    private IAudioSink? _sink;
-    private int _count;
-    private double _phase;
-    private double _integral;
-    private float _previous;
-    private float _filtered;
+    private readonly PcmIntegrator _pcm;
 
     /// <summary>
     ///  Creates the sound output.
@@ -35,43 +27,27 @@ public sealed class PetAudio
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(sampleRate, PetTiming.CpuHertz);
-        SampleRate = sampleRate;
-        _cyclesPerSample = (double)PetTiming.CpuHertz / sampleRate;
-        _highPass = MathF.Exp(-2 * MathF.PI * 20 / sampleRate);
+        _pcm = new(sampleRate, ClockRate.FromHertz(PetTiming.CpuHertz));
     }
 
     /// <summary>
     ///  Gets the sample rate in hertz.
     /// </summary>
-    public int SampleRate { get; }
+    public int SampleRate => _pcm.SampleRate;
 
     /// <summary>
     ///  Gets or sets where samples go; null turns sound off.
     /// </summary>
     public IAudioSink? Sink
     {
-        get => _sink;
-        set
-        {
-            if (ReferenceEquals(_sink, value)) { return; }
-            _sink = value;
-            _count = 0;
-            _phase = 0;
-            _integral = 0;
-            _previous = 0;
-            _filtered = 0;
-        }
+        get => _pcm.Sink;
+        set => _pcm.Sink = value;
     }
 
     /// <summary>
     ///  Sends buffered samples to the sink.
     /// </summary>
-    public void Flush()
-    {
-        int count = _count;
-        _count = 0;
-        if (count != 0) { _sink?.WriteSamples(_buffer.AsSpan(0, count)); }
-    }
+    public void Flush() => _pcm.Flush();
 
     /// <summary>
     ///  Adds one CPU cycle at a level.
@@ -79,29 +55,7 @@ public sealed class PetAudio
     /// <param name="high">Whether CB2 is high.</param>
     internal void Tick(bool high)
     {
-        if (_sink is null) { return; }
         float level = high ? 0.5f : -0.5f;
-        if (_phase + 1 >= _cyclesPerSample)
-        {
-            double part = _cyclesPerSample - _phase;
-            _integral += level * part;
-            Emit((float)(_integral / _cyclesPerSample));
-            _phase = 1 - part;
-            _integral = level * _phase;
-            return;
-        }
-
-        _integral += level;
-        _phase += 1;
-    }
-
-    private void Emit(float sample)
-    {
-        _filtered = _highPass * (_filtered + (sample - _previous));
-        _previous = sample;
-        float value = Math.Clamp(_filtered, -1, 1);
-        _buffer[_count++] = value;
-        _buffer[_count++] = value;
-        if (_count == _buffer.Length) { Flush(); }
+        _pcm.Tick(level, level);
     }
 }

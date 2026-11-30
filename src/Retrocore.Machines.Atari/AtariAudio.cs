@@ -11,15 +11,7 @@ namespace Retrocore.Machines.Atari;
 public sealed class AtariAudio
 {
     private readonly AtariBus _bus;
-    private readonly float[] _buffer = new float[512];
-    private readonly double _cyclesPerSample;
-    private readonly float _highPass;
-    private IAudioSink? _sink;
-    private int _count;
-    private double _phase;
-    private double _integral;
-    private float _previous;
-    private float _filtered;
+    private readonly PcmIntegrator _pcm;
 
     /// <summary>
     ///  Constructs the sound.
@@ -29,32 +21,21 @@ public sealed class AtariAudio
     internal AtariAudio(AtariBus bus, int sampleRate = 48000)
     {
         _bus = bus;
-        SampleRate = sampleRate;
-        _cyclesPerSample = (double)AtariTiming.CpuHertz(bus.Standard) / sampleRate;
-        _highPass = MathF.Exp(-2 * MathF.PI * 20 / sampleRate);
+        _pcm = new(sampleRate, ClockRate.FromHertz(AtariTiming.CpuHertz(bus.Standard)));
     }
 
     /// <summary>
     ///  Gets the samples a second.
     /// </summary>
-    public int SampleRate { get; }
+    public int SampleRate => _pcm.SampleRate;
 
     /// <summary>
     ///  Gets or sets where the samples go, interleaved stereo; null to stop.
     /// </summary>
     public IAudioSink? Sink
     {
-        get => _sink;
-        set
-        {
-            if (ReferenceEquals(_sink, value)) { return; }
-            _sink = value;
-            _count = 0;
-            _phase = 0;
-            _integral = 0;
-            _previous = 0;
-            _filtered = 0;
-        }
+        get => _pcm.Sink;
+        set => _pcm.Sink = value;
     }
 
     /// <summary>
@@ -65,41 +46,20 @@ public sealed class AtariAudio
     /// <summary>
     ///  Sends the samples so far to the sink.
     /// </summary>
-    public void Flush()
-    {
-        int count = _count;
-        _count = 0;
-        if (count != 0) { _sink?.WriteSamples(_buffer.AsSpan(0, count)); }
-    }
+    public void Flush() => _pcm.Flush();
 
     /// <summary>
     ///  Takes the level for a machine cycle.
     /// </summary>
     internal void Tick()
     {
-        if (_sink is null) { return; }
-        float level = Level;
-        if (_phase + 1 >= _cyclesPerSample)
+        if (!_pcm.Listening)
         {
-            double part = _cyclesPerSample - _phase;
-            _integral += level * part;
-            Emit((float)(_integral / _cyclesPerSample));
-            _phase = 1 - part;
-            _integral = level * _phase;
+            _pcm.Tick(0, 0);
             return;
         }
 
-        _integral += level;
-        _phase += 1;
-    }
-
-    private void Emit(float sample)
-    {
-        _filtered = _highPass * (_filtered + (sample - _previous));
-        _previous = sample;
-        float value = Math.Clamp(_filtered, -1, 1);
-        _buffer[_count++] = value;
-        _buffer[_count++] = value;
-        if (_count == _buffer.Length) { Flush(); }
+        float level = Level;
+        _pcm.Tick(level, level);
     }
 }

@@ -64,7 +64,7 @@ public class FrameRateTests
         ["apple2"] = () =>
         {
             // The Apple II's video keeps no count of its own: its beam is the bus's cycles, a field every 17,030, so
-            // this case checks only that the clock's rate gives 60 of them a second.
+            // this case checks only that the clock's rate gives about 60 of them a second.
             Apple2Machine machine = new(Apple2Model.IIeEnhanced, new Apple2Roms(new byte[16384], new byte[4096]));
             return (machine, 1_020_484.0 / Apple2Video.CyclesPerFrame, () => machine.Bus.CycleCount / Apple2Video.CyclesPerFrame, null);
         },
@@ -136,7 +136,7 @@ public class FrameRateTests
 
     /// <summary>
     ///  A number of seconds of the machine's clock holds the fields its video's timing gives, to a field either way for
-    ///  where the run starts and ends in a field; that rate is within 2% of its standard's 60 or 50.
+    ///  where the run starts and ends in a field; that rate is within 2% of 60 or 50.
     /// </summary>
     /// <param name="name">The case.</param>
     [TestMethod]
@@ -165,8 +165,8 @@ public class FrameRateTests
         double expected = Seconds * run.FieldsPerSecond;
         double counted = run.Fields() - fields;
         counted.Should().BeInRange(
-            Math.Floor(expected) - 1,
-            Math.Ceiling(expected) + 1,
+            expected - 1,
+            expected + 1,
             $"{Seconds} s of the machine's clock, {ticks} ticks, should draw {expected:0.00} fields");
     }
 
@@ -175,7 +175,7 @@ public class FrameRateTests
         Apple3Machine machine = new(new Apple3Roms(new byte[0x1000], new byte[256]));
 
         // The environment register is VIA 0's port A, once its direction register drives it: bit 7 slows the CPU to
-        // 1 MHz; clear, it runs at 2 MHz while the beam blanks.
+        // 1 MHz; clear, it runs at 2 MHz but while the beam draws the visible part of a line.
         machine.Bus.Write(0xFFD3, 0xFF);
         machine.Bus.Write(0xFFDF, fast ? (byte)0x77 : (byte)0xF7);
         machine.Bus.IsSlow.Should().Be(!fast);
@@ -231,6 +231,7 @@ public class FrameRateTests
             ? () => (ulong)machine.Bus.Coco3Video.Fields
             : () => (ulong)machine.Bus.Video.Fields;
 
+        // A field is 262 lines of 114 time units, two to a slow cycle, at either speed.
         return (machine, CocoTiming.ClockHertz / CocoTiming.CyclesPerFrame, fields, mixed ? speedUp : null);
     }
 
@@ -242,6 +243,7 @@ public class FrameRateTests
 
         // The options port's bit 6 runs the Model 4's CPU at 4 MHz.
         if (fast) { machine.Bus.Out(0xEC, 0x40); }
+        // At 4 MHz a field takes twice the cycles, so the rate is the same at either speed.
         double rate = (double)Trs80Model3Timing.ClockHertz / Trs80Model3Timing.CyclesPerFrame;
         return (machine, rate, () => machine.Bus.Video.Frames, null);
     }

@@ -267,6 +267,11 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
     bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, 0);
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The cursor keys send <c>$F1</c>-<c>$F4</c> and the keypad's keys from <c>$B1</c> to <c>$E4</c>.
+    ///  </para>
+    /// </remarks>
     int IKeyboard.MaximumCode => 0xFF;
 
     /// <inheritdoc/>

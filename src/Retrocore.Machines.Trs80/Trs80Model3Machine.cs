@@ -258,6 +258,11 @@ public sealed class Trs80Model3Machine : IMachine, IMachineClock, IMachineLifecy
     ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(ClockHertz);
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A Model 4 changes speed when its program writes port <c>$EC</c> bit 6.
+    ///  </para>
+    /// </remarks>
     int IMachineClock.ReferenceHertz => ClockHertz;
 
     /// <inheritdoc/>
@@ -274,6 +279,12 @@ public sealed class Trs80Model3Machine : IMachine, IMachineClock, IMachineLifecy
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The reset button raises a non-maskable interrupt, unless a disk's already holds the line, which the Z80 takes at
+    ///   the end of the instruction it is in; its handler is at <c>$0066</c>.
+    ///  </para>
+    /// </remarks>
     bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, NmiHandler);
 
     /// <inheritdoc/>

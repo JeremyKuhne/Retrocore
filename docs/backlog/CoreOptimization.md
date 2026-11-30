@@ -794,3 +794,13 @@ the stretched 1 MHz-bus cycles, so it ran 0.14% more cycles than asked and its r
 Atari, VIC-20 with its 1541 (a second 6502 and VIAs) and BBC are the slowest loops by far, 7.8–17 times the Model
 I's cost per cycle. One run each, with no A/B; use these as the before numbers for an optimization only after
 re-measuring on the same machine.
+
+## Exact machine-loop changes (2026-11-29)
+
+Each measured with `MachineLoopBenchmarks` (above) on the same machine, BenchmarkDotNet default job, Release .NET 11
+JIT, affinity `0x50`: two interleaved rounds, base then change, built from the same `main`. Ranges are each run's
+mean ± its error (99.9% confidence half-width). Exactness: the change's own old-against-new test and the gate's tests.
+
+| Change | Machine | Before, ns/cycle | After, ns/cycle | Gain | Decision |
+| --- | --- | --- | --- | ---: | --- |
+| GTIA: skip the player/missile shifters on a colour clock where none holds bits and none starts, and skip an empty shifter | atari800 | 113.6 ± 0.6, 115.9 ± 0.9 | 92.26 ± 1.07, 92.22 ± 0.38 | 19.6% | Kept. `GtiaShifterTests` matches frame and collision hashes recorded from the old shifters. The small arrays were not packed: not needed for this gain, and left untried. |

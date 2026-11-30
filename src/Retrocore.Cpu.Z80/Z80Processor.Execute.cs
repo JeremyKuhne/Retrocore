@@ -14,7 +14,9 @@ public sealed partial class Z80Processor<TBus>
     // Variant of an unconditional jump, call or return.
     private const byte Always = 8;
 
-    // Runs the current step of the instruction family; each step ends by scheduling a cycle or finishing.
+    // Runs the current step of the instruction family. A common family names its continuation in the step that
+    // schedules its first machine cycle, or, for a memory operand, the first after Locate's. Each step ends by
+    // scheduling a cycle or finishing.
     private void Execute()
     {
         ref Z80Registers r = ref _state.Registers;

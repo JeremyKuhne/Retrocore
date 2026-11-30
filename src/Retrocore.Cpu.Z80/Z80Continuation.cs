@@ -11,8 +11,8 @@ namespace Retrocore.Cpu.Z80;
 /// <remarks>
 ///  <para>
 ///   <see cref="None"/> continues through the operation's own dispatch on <see cref="Z80Operation"/> and its step.
-///   An instruction sets another value when it schedules a machine cycle whose end a value below handles, and
-///   finishing, or a reset, clears it.
+///   An instruction sets another value when it schedules a machine cycle whose end one of the values below
+///   handles; finishing, or a reset, clears it.
 ///  </para>
 /// </remarks>
 internal enum Z80Continuation : byte

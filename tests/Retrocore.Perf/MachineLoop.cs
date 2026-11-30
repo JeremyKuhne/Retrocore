@@ -15,12 +15,16 @@ namespace Retrocore.Perf;
 internal abstract class MachineLoop : DisposableBase
 {
     /// <summary>
-    ///  The emulated seconds each machine runs after its last boot key, long enough for the slowest to show its prompt.
+    ///  The emulated seconds a machine runs after its last boot key unless its case says otherwise, long enough for
+    ///  those that boot from ROM to show their prompts.
     /// </summary>
     internal const int SettleSeconds = 6;
 
     // The emulated seconds between boot keys, so each question is on the screen before its answer.
     private const int SecondsPerKey = 2;
+
+    // The emulated seconds between the keys of text typed at a prompt, as quickly as a fast typist.
+    private const double SecondsPerTypedKey = 0.1;
 
     /// <summary>
     ///  Gets the cycles counted since power-on.
@@ -72,6 +76,11 @@ internal abstract class MachineLoop : DisposableBase
         throw new NotSupportedException("This machine's benchmark cannot change its memory.");
 
     /// <summary>
+    ///  Gets whether a disk drive reports itself busy now: reading, writing or seeking, or its motor running.
+    /// </summary>
+    internal virtual bool DiskBusy => false;
+
+    /// <summary>
     ///  Renders the picture.
     /// </summary>
     /// <returns>The RGBA pixels.</returns>
@@ -83,21 +92,34 @@ internal abstract class MachineLoop : DisposableBase
     }
 
     /// <summary>
-    ///  Boots the machine: runs <see cref="SecondsPerKey"/> before each boot key, then <see cref="SettleSeconds"/>.
+    ///  Boots the machine: runs the case's lead, then <see cref="SecondsPerKey"/> before each boot key, then types
+    ///  the case's text at its prompt, then runs the case's settling time.
     /// </summary>
     /// <param name="machine">The keys the boot asks for, and what to change once it is at its prompt.</param>
     /// <param name="stepped">Whether to step as the debugger does rather than run untracked.</param>
     internal void Boot(MachineLoopCase machine, bool stepped)
     {
-        ulong second = 0;
+        double second = machine.Lead;
         foreach (char key in machine.Keys)
         {
             second += SecondsPerKey;
-            RunTo(second * (ulong)ClockHertz, stepped);
+            RunTo((ulong)(second * ClockHertz), stepped);
             Key(key);
         }
 
-        RunTo((second + SettleSeconds) * (ulong)ClockHertz, stepped);
+        // Each piece of text follows the last once it has had time to act, as a command that loads BASIC needs.
+        foreach (string text in machine.Typed)
+        {
+            second += machine.TypedPause;
+            foreach (char key in text)
+            {
+                second += SecondsPerTypedKey;
+                RunTo((ulong)(second * ClockHertz), stepped);
+                Key(key);
+            }
+        }
+
+        RunTo((ulong)((second + machine.Settle) * ClockHertz), stepped);
         foreach ((ushort address, byte value) in machine.Pokes) { Poke(address, value); }
     }
 
@@ -107,6 +129,38 @@ internal abstract class MachineLoop : DisposableBase
     /// <param name="prompt">The prompt, such as <c>READY</c>.</param>
     /// <returns>Whether it is shown.</returns>
     internal bool Shows(string prompt) => Rows().Any(row => row.Trim().StartsWith(prompt, StringComparison.Ordinal));
+
+    /// <summary>
+    ///  Gets whether the prompt shows within the next million cycles, running until it does: a program that keeps
+    ///  a drive busy shows its output only now and then, as the screen clears or scrolls.
+    /// </summary>
+    /// <param name="prompt">The prompt, or what the program shows.</param>
+    /// <returns>Whether it showed.</returns>
+    internal bool ShowsWithin(string prompt)
+    {
+        for (int look = 0; look < 50; look++)
+        {
+            if (Shows(prompt)) { return true; }
+            Run(20_000);
+        }
+
+        return Shows(prompt);
+    }
+
+    /// <summary>
+    ///  Gets whether a disk drive reports itself busy within the next two million cycles, looked at every 5,000.
+    /// </summary>
+    /// <returns>Whether one did.</returns>
+    internal bool DiskBusyWithin()
+    {
+        for (int look = 0; look < 400; look++)
+        {
+            if (DiskBusy) { return true; }
+            Run(5_000);
+        }
+
+        return DiskBusy;
+    }
 
     /// <summary>
     ///  Gets a fingerprint of the whole machine as the CPU sees it: the cycle count, all 64K and the picture.

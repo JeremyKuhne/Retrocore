@@ -78,8 +78,6 @@ public sealed class Vic6560 : IVideoSource
     // The cycles between ticks of each voice's counter: bass, alto, soprano and noise.
     private static readonly int[] s_prescale = [128, 64, 32, 2];
 
-    private const int SampleBufferLength = 512;
-
     private readonly IVicMemory _memory;
     private readonly byte[] _registers = new byte[16];
     private readonly byte[] _frame;
@@ -91,15 +89,7 @@ public sealed class Vic6560 : IVideoSource
     private readonly int[] _prescale = new int[4];
     private readonly int[] _divider = new int[4];
     private readonly bool[] _voiceHigh = new bool[4];
-    private readonly float[] _samples = new float[SampleBufferLength];
-    private readonly double _cyclesPerSample;
-    private readonly float _highPass;
-    private IAudioSink? _sink;
-    private int _sampleCount;
-    private double _samplePhase;
-    private double _sampleIntegral;
-    private float _previousSample;
-    private float _filteredSample;
+    private readonly PcmIntegrator _pcm;
     private ushort _noise;
     private bool _noiseBit0;
     private byte _noiseShift;
@@ -149,9 +139,9 @@ public sealed class Vic6560 : IVideoSource
         }
 
         _frame = new byte[Width * Height];
-        SampleRate = sampleRate;
-        _cyclesPerSample = CpuHertz / sampleRate;
-        _highPass = MathF.Exp(-2 * MathF.PI * 20 / sampleRate);
+
+        // At the clock the machine is paced by: the CPU's rate to the nearest hertz.
+        _pcm = new(sampleRate, ClockRate.FromHertz((int)Math.Round(CpuHertz)));
     }
 
     /// <summary>
@@ -216,24 +206,15 @@ public sealed class Vic6560 : IVideoSource
     /// <summary>
     ///  Gets the sound's sample rate in hertz.
     /// </summary>
-    public int SampleRate { get; }
+    public int SampleRate => _pcm.SampleRate;
 
     /// <summary>
     ///  Gets or sets where the sound's stereo samples go; null turns sound off.
     /// </summary>
     public IAudioSink? AudioSink
     {
-        get => _sink;
-        set
-        {
-            if (ReferenceEquals(_sink, value)) { return; }
-            _sink = value;
-            _sampleCount = 0;
-            _samplePhase = 0;
-            _sampleIntegral = 0;
-            _previousSample = 0;
-            _filteredSample = 0;
-        }
+        get => _pcm.Sink;
+        set => _pcm.Sink = value;
     }
 
     /// <summary>
@@ -292,7 +273,10 @@ public sealed class Vic6560 : IVideoSource
         else if (_cycle == 2 && _line == 0) { _textRows = Rows; }
 
         DrawCycle(_line, _cycle, _frame, fetch: true);
-        if (_sink is not null) { TickSound(); }
+        // While nothing listens the sound is not worked out, but its ticks are counted, so the samples keep their
+        // phase.
+        if (_pcm.Listening) { TickSound(); }
+        else { _pcm.Tick(0); }
         if (++_cycle == CyclesPerLine)
         {
             _cycle = 0;
@@ -307,12 +291,7 @@ public sealed class Vic6560 : IVideoSource
     /// <summary>
     ///  Sends buffered samples to the sink.
     /// </summary>
-    public void FlushAudio()
-    {
-        int count = _sampleCount;
-        _sampleCount = 0;
-        if (count != 0) { _sink?.WriteSamples(_samples.AsSpan(0, count)); }
-    }
+    public void FlushAudio() => _pcm.Flush();
 
     /// <inheritdoc/>
     public void Render(Span<byte> pixels, bool scanned)
@@ -503,27 +482,6 @@ public sealed class Vic6560 : IVideoSource
         }
 
         float level = on * (_registers[14] & 15) / 60f;
-        if (_samplePhase + 1 >= _cyclesPerSample)
-        {
-            double part = _cyclesPerSample - _samplePhase;
-            _sampleIntegral += level * part;
-            Emit((float)(_sampleIntegral / _cyclesPerSample));
-            _samplePhase = 1 - part;
-            _sampleIntegral = level * _samplePhase;
-            return;
-        }
-
-        _sampleIntegral += level;
-        _samplePhase += 1;
-    }
-
-    private void Emit(float sample)
-    {
-        _filteredSample = _highPass * (_filteredSample + (sample - _previousSample));
-        _previousSample = sample;
-        float value = Math.Clamp(_filteredSample, -1, 1);
-        _samples[_sampleCount++] = value;
-        _samples[_sampleCount++] = value;
-        if (_sampleCount == _samples.Length) { FlushAudio(); }
+        _pcm.Tick(level);
     }
 }

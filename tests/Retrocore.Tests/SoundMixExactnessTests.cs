@@ -15,7 +15,9 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   The hashes were taken from the mixers that summed the channels on every read, so a change to when a mix is
 ///   recomputed that misses one of the writes or steps that change it changes the hash. The VIC still sums its voices
-///   each cycle, as keeping its mix gained nothing measurable; its pin guards a later attempt.
+///   each cycle, as keeping its mix gained nothing measurable; its pin guards a later attempt. Its pin was retaken when
+///   its samples moved onto the shared integrator at the clock the machine is paced by, which
+///   <c>PcmIdealResamplerTests</c> checks against an ideal resampler.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -130,7 +132,7 @@ public class SoundMixExactnessTests
 
         chip.FlushAudio();
         sink.Changes.Should().BeGreaterThan(10_000, "the run should make sound");
-        sink.Hash.Should().Be(standard == VicVideoStandard.Ntsc ? 619591633004841447UL : 17212951553087730097UL);
+        sink.Hash.Should().Be(standard == VicVideoStandard.Ntsc ? 17470233733655170095UL : 14195641230327070943UL);
     }
 
     private static ulong Offset => HashingAudioSink.Offset;

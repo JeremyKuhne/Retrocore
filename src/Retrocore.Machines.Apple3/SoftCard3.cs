@@ -81,6 +81,7 @@ public sealed class SoftCard3 : Z80Card, IApple3Card
         if (prom.Length != 0x100) { throw new ArgumentException("The SoftCard /// PROM is 256 bytes.", nameof(prom)); }
         _host = host;
         _prom = prom.ToArray();
+        TranslationChanged();
     }
 
     /// <summary>

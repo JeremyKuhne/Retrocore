@@ -191,18 +191,33 @@ public sealed class Trs80Video : IVideoSource, ICharacterSet
         for (int row = 0; row < Rows; row++)
         {
             bool wide = scanned ? _scannedWide[row] : WideCharacters;
+            ReadOnlySpan<byte> codes = source.AsSpan(row * Columns, Columns);
             for (int line = 0; line < LinesPerRow; line++)
             {
                 Span<uint> scan = output.Slice(((row * LinesPerRow) + line) * width, width);
                 ReadOnlySpan<short> snow = _snow.AsSpan(((row * LinesPerRow) + line) * Columns, Columns);
-                for (int x = 0; x < width; x++)
+
+                // In 32-character mode each even character spans two cells and each pixel two pixels.
+                int step = wide ? 2 : 1;
+                for (int column = 0; column < Columns; column += step)
                 {
-                    // In 32-character mode each even character spans two cells and each pixel two pixels.
-                    int column = wide ? (x / (PixelsPerCharacter * 2)) * 2 : x / PixelsPerCharacter;
-                    int pixel = wide ? (x % (PixelsPerCharacter * 2)) / 2 : x % PixelsPerCharacter;
-                    byte code = source[(row * Columns) + column];
+                    byte code = codes[column];
                     if (scanned && Snow && snow[column] >= 0) { code = (byte)snow[column]; }
-                    scan[x] = Lit(Shown(code), line, pixel) ? s_on : s_off;
+                    int dots = Dots(Shown(code), line);
+                    Span<uint> cell = scan.Slice(column * PixelsPerCharacter, PixelsPerCharacter * step);
+                    for (int pixel = 0; pixel < PixelsPerCharacter; pixel++)
+                    {
+                        uint colour = (dots & (0x20 >> pixel)) != 0 ? s_on : s_off;
+                        if (wide)
+                        {
+                            cell[pixel * 2] = colour;
+                            cell[(pixel * 2) + 1] = colour;
+                        }
+                        else
+                        {
+                            cell[pixel] = colour;
+                        }
+                    }
                 }
             }
         }
@@ -229,6 +244,19 @@ public sealed class Trs80Video : IVideoSource, ICharacterSet
     // The code the character generator shows for a byte: without the lowercase modification, bit 6 reads as the
     // inverse of bit 5.
     private byte Shown(byte code) => Lowercase ? code : (byte)((code & 0xBF) | ((~code & 0x20) << 1));
+
+    // A line of a character cell's pixels, the leftmost in bit 5, as Lit gives them.
+    private int Dots(byte code, int line)
+    {
+        if ((code & 0x80) != 0)
+        {
+            // Blocks: three pixels wide and four lines high, the left block in the even bit.
+            int block = (line / 4) * 2;
+            return ((code & (1 << block)) != 0 ? 0x38 : 0) | ((code & (2 << block)) != 0 ? 0x07 : 0);
+        }
+
+        return line < 8 ? _characterGenerator[((code & 0x7F) << 3) | line] & 0x3F : 0;
+    }
 
     // Whether a character cell's pixel is lit.
     private bool Lit(byte code, int line, int pixel)

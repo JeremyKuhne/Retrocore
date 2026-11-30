@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
 
 namespace Retrocore.Tests;
@@ -22,8 +23,8 @@ public class Apple2AudioTests
     [Timeout(30000)]
     public void FiveMinutesHaveExactFractionalSampleAccounting(int rate)
     {
-        AudioSampleClock clock = new(rate);
-        int cycles = AudioSampleClock.ClockRate * 300;
+        AudioSampleClock clock = new(rate, Apple2Audio.ClockRate);
+        int cycles = Apple2Audio.ClockRate * 300;
         long frames = 0;
         for (int cycle = 0; cycle < cycles; cycle++)
         {
@@ -42,8 +43,8 @@ public class Apple2AudioTests
                 frames++;
             }
 
-            frames.Should().Be((long)(cycles + cycle + 1) * rate / AudioSampleClock.ClockRate);
-            clock.Phase.Should().Be((int)((long)(cycles + cycle + 1) * rate % AudioSampleClock.ClockRate));
+            frames.Should().Be((long)(cycles + cycle + 1) * rate / Apple2Audio.ClockRate);
+            clock.Phase.Should().Be((int)((long)(cycles + cycle + 1) * rate % Apple2Audio.ClockRate));
         }
     }
 
@@ -105,7 +106,7 @@ public class Apple2AudioTests
             audio.Tick(speaker: false, left: 0, right: 0);
         }
 
-        long frames = (long)Cycles * rate / AudioSampleClock.ClockRate;
+        long frames = (long)Cycles * rate / Apple2Audio.ClockRate;
         sink.Frames.Should().Be(frames / 256 * 256);
         audio.Flush();
         sink.Frames.Should().Be(frames);
@@ -120,7 +121,7 @@ public class Apple2AudioTests
             audio.Flush();
         }
 
-        sink.Frames.Should().Be((long)(Cycles + 197) * rate / AudioSampleClock.ClockRate);
+        sink.Frames.Should().Be((long)(Cycles + 197) * rate / Apple2Audio.ClockRate);
     }
 
     /// <summary>

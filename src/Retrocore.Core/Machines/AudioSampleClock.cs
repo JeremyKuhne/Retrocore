@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-namespace Retrocore.Machines.Apple2;
+namespace Retrocore.Machines;
 
 /// <summary>
 ///  Integer phase accumulator for exact input-clock-to-PCM conversion.
@@ -14,11 +14,6 @@ namespace Retrocore.Machines.Apple2;
 /// </remarks>
 internal sealed class AudioSampleClock
 {
-    /// <summary>
-    ///  Nominal IIe CPU clocks per second.
-    /// </summary>
-    internal const int ClockRate = 1_020_500;
-
     private readonly int _step;
     private readonly int _period;
     private int _phase;
@@ -29,7 +24,7 @@ internal sealed class AudioSampleClock
     /// <param name="sampleRate">PCM frames per second.</param>
     /// <param name="clocks">Input ticks every <paramref name="seconds"/> seconds.</param>
     /// <param name="seconds">The seconds that <paramref name="clocks"/> ticks take.</param>
-    internal AudioSampleClock(int sampleRate, int clocks = ClockRate, int seconds = 1)
+    internal AudioSampleClock(int sampleRate, int clocks, int seconds = 1)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(clocks, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(clocks, int.MaxValue / 2);

@@ -34,6 +34,7 @@ public sealed class PetBus : IProcessorBus
 
     private readonly byte[] _ram;
     private readonly byte[] _rom;
+    private readonly byte[] _videoRam = new byte[0x400];
     private readonly PetModel _model;
     private readonly Ieee488Port _ieeePort;
     private int _frameCycle;
@@ -63,8 +64,8 @@ public sealed class PetBus : IProcessorBus
 
         // RAM comes up in runs of $00 and $FF, as MAME fills it.
         Fill(_ram);
-        Fill(VideoRam);
-        Video = new(VideoRam, roms.Characters);
+        Fill(_videoRam);
+        Video = new(_videoRam, roms.Characters);
         _ieeePort = Ieee.Attach();
         UpdateInputs();
     }
@@ -77,7 +78,7 @@ public sealed class PetBus : IProcessorBus
     /// <summary>
     ///  Gets the 1K of video RAM.
     /// </summary>
-    public byte[] VideoRam { get; } = new byte[0x400];
+    public Span<byte> VideoRam => _videoRam;
 
     /// <summary>
     ///  Gets PIA 1, at <c>$E810</c>: the keyboard, cassette 1 and the retrace interrupt.
@@ -157,7 +158,7 @@ public sealed class PetBus : IProcessorBus
                 return address < _ram.Length ? _ram[address] : (byte)0;
             case 8:
                 if ((address & 0x800) != 0) { return 0; }
-                byte value = VideoRam[address & 0x3FF];
+                byte value = _videoRam[address & 0x3FF];
                 Snow(value);
                 return value;
             case 0xE when (address & 0x800) != 0:
@@ -177,7 +178,7 @@ public sealed class PetBus : IProcessorBus
                 return;
             case 8:
                 if ((address & 0x800) != 0) { return; }
-                VideoRam[address & 0x3FF] = value;
+                _videoRam[address & 0x3FF] = value;
                 Snow(value);
                 return;
             case 0xE when (address & 0x800) != 0:
@@ -200,7 +201,7 @@ public sealed class PetBus : IProcessorBus
         if ((address & 0xF800) != 0xE800)
         {
             return address >> 12 == 8
-                ? (address & 0x800) != 0 ? (byte)0 : VideoRam[address & 0x3FF]
+                ? (address & 0x800) != 0 ? (byte)0 : _videoRam[address & 0x3FF]
                 : address < 0x8000 ? address < _ram.Length ? _ram[address] : (byte)0 : _rom[address - PetRoms.Base];
         }
 
@@ -266,7 +267,7 @@ public sealed class PetBus : IProcessorBus
         {
             ushort target = (ushort)(address + index);
             if (target < 0x8000) { _ram[target] = bytes[index]; }
-            else { VideoRam[target & 0x3FF] = bytes[index]; }
+            else { _videoRam[target & 0x3FF] = bytes[index]; }
         }
     }
 

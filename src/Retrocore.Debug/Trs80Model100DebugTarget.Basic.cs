@@ -181,7 +181,7 @@ internal sealed partial class Trs80Model100DebugTarget
             _ => 0x30 - 0x1B
         };
 
-        byte[] rom = _machine.Roms.Main;
+        ReadOnlySpan<byte> rom = _machine.Roms.Main.Span;
         int at = _errorLetters + (index * 2);
         string letters = $"{(char)rom[at]}{(char)rom[at + 1]}";
         bool handled = Word(OnErrorLine) != 0 && Peek(InErrorHandler) == 0;

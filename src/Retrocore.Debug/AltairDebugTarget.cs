@@ -104,7 +104,7 @@ internal sealed partial class AltairDebugTarget
         }
 
         // With DBL, the machine starts as an operator boots it, from the PROM at $FF00, which waits for a disk in drive 0.
-        if (machine.Roms.Dbl is not null)
+        if (!machine.Roms.Dbl.IsEmpty)
         {
             I8080Registers registers = machine.Processor.Registers;
             registers.PC = AltairBus.DblAddress;
@@ -285,12 +285,12 @@ internal sealed partial class AltairDebugTarget
     public void AddSdkModules(DebugInfo debug, string? directory)
     {
         string folder = directory ?? AltairSdkModules.RomDirectory;
-        if (_machine.Roms.Dbl is not null && File.Exists(Path.Join(folder, AltairSdkModules.DblSource)))
+        if (!_machine.Roms.Dbl.IsEmpty && File.Exists(Path.Join(folder, AltairSdkModules.DblSource)))
         {
             debug.Add(new SourceMapModule(AltairSdkModules.AssembleDbl(Path.Join(folder, AltairSdkModules.DblSource)), AltairMemoryArea.Dbl));
         }
 
-        if (_machine.Roms.Mbl is not null && File.Exists(Path.Join(folder, AltairSdkModules.MblSource)))
+        if (!_machine.Roms.Mbl.IsEmpty && File.Exists(Path.Join(folder, AltairSdkModules.MblSource)))
         {
             debug.Add(new SourceMapModule(AltairSdkModules.AssembleMbl(Path.Join(folder, AltairSdkModules.MblSource)), AltairMemoryArea.Mbl));
         }
@@ -488,8 +488,8 @@ internal sealed partial class AltairDebugTarget
     private string PromsValue()
     {
         List<string> fitted = [];
-        if (_machine.Roms.Dbl is not null) { fitted.Add("DBL at $FF00"); }
-        if (_machine.Roms.Mbl is not null) { fitted.Add("MBL at $FE00"); }
+        if (!_machine.Roms.Dbl.IsEmpty) { fitted.Add("DBL at $FF00"); }
+        if (!_machine.Roms.Mbl.IsEmpty) { fitted.Add("MBL at $FE00"); }
         return fitted.Count == 0 ? "none" : string.Join(", ", fitted);
     }
 

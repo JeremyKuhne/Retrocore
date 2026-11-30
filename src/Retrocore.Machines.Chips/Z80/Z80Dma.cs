@@ -107,8 +107,8 @@ public sealed class Z80Dma : IZ80DaisyDevice
     public ushort AddressB => _addressB;
 
     /// <summary>
-    ///  Gets the byte counter: the bytes moved in this block, 16 bits wide, which stops at the block length for the
-    ///  last byte, one more.
+    ///  Gets the byte counter, 16 bits: it counts each byte the block moves but the last, so at the block's end it reads
+    ///  the length (Table 11), and a length of 0 is reached when it wraps.
     /// </summary>
     public int Counter => _counter;
 

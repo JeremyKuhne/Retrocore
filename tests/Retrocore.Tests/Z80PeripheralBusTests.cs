@@ -283,6 +283,56 @@ public sealed class Z80PeripheralBusTests
         machine.Bus.Read(0x3006).Should().Be(0);
     }
 
+    /// <summary>
+    ///  B to A with both ports counting down: the source, port B, ends past the last byte read and the destination,
+    ///  port A, at the last byte written (Table 11), as the read-back gives them, and Continue goes on from there.
+    /// </summary>
+    [TestMethod]
+    public void DmaCountsDownFromBToA()
+    {
+        Trs80Model2Machine machine = Model2();
+        Z80Dma dma = machine.Bus.Dma;
+        for (int index = 0; index < 6; index++)
+        {
+            machine.Bus.Write((ushort)(0x3000 - index), (byte)(0x11 * (index + 1)));
+        }
+
+        // B to A, port A $2000, length 2 (three bytes); A and B memory, decrementing; byte mode, port B $3000.
+        foreach (byte value in (byte[])[
+            0xC3, 0x79, 0x00, 0x20, 0x02, 0x00, 0x04, 0x00, 0x8D, 0x00, 0x30, 0x92, 0xCF, 0xB3, 0x87])
+        {
+            machine.Bus.Out(0xF8, value);
+        }
+
+        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+
+        dma.Enabled.Should().BeFalse();
+        dma.AddressB.Should().Be(0x2FFD, "the source steps after each of its three reads");
+        dma.AddressA.Should().Be(0x1FFE, "the destination is at the last byte written");
+
+        // Read back the status, the byte counter and both ports' addresses.
+        machine.Bus.Out(0xF8, 0xBB);
+        machine.Bus.Out(0xF8, 0x7F);
+        machine.Bus.Out(0xF8, 0xA7);
+        (machine.Bus.In(0xF8) & 0x20).Should().Be(0, "bit 5 clear: the end of a block");
+        (machine.Bus.In(0xF8) | (machine.Bus.In(0xF8) << 8)).Should().Be(2);
+        (machine.Bus.In(0xF8) | (machine.Bus.In(0xF8) << 8)).Should().Be(0x1FFE);
+        (machine.Bus.In(0xF8) | (machine.Bus.In(0xF8) << 8)).Should().Be(0x2FFD);
+
+        machine.Bus.Out(0xF8, 0xD3);
+        machine.Bus.Out(0xF8, 0x87);
+        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+
+        for (int index = 0; index < 6; index++)
+        {
+            machine.Bus.Read((ushort)(0x2000 - index)).Should().Be((byte)(0x11 * (index + 1)));
+        }
+
+        machine.Bus.Read(0x1FFA).Should().Be(0);
+        dma.AddressA.Should().Be(0x1FFB);
+        dma.AddressB.Should().Be(0x2FFA);
+    }
+
     private static void FinishInstruction<TBus>(
         Z80Processor<TBus> processor, Action step, Action<ProcessorCycle> observe)
         where TBus : IProcessorBus, IIoBus

@@ -16,7 +16,7 @@ using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Commodore.Vic20;
 using Retrocore.Machines.Kaypro;
 using Retrocore.Machines.Trs80;
-using Case = (Retrocore.Machines.IMachine Machine, int FieldsPerSecond, System.Func<ulong> Fields, System.Action? Halfway);
+using Case = (Retrocore.Machines.IMachine Machine, double FieldsPerSecond, System.Func<ulong> Fields, System.Action? Halfway);
 
 namespace Retrocore.Tests;
 
@@ -51,7 +51,7 @@ public class FrameRateTests
         ["altair"] = () =>
         {
             AltairMachine machine = new(new AltairConfiguration());
-            return (machine, 60, () => machine.Terminal.Frames, null);
+            return (machine, (double)AltairTiming.ClockHertz / AltairTiming.CyclesPerFrame, () => machine.Terminal.Frames, null);
         },
         ["apple1"] = () =>
         {
@@ -59,14 +59,14 @@ public class FrameRateTests
                 new Apple1Configuration(),
                 new Apple1Roms(new byte[Apple1Roms.MonitorSize], new byte[Apple1Roms.CharacterGeneratorSize], new byte[Apple1Roms.CassetteSize]));
 
-            return (machine, 60, () => machine.Terminal.Frames, null);
+            return (machine, (double)Apple1Timing.ClockHertz / Apple1Timing.CyclesPerFrame, () => machine.Terminal.Frames, null);
         },
         ["apple2"] = () =>
         {
             // The Apple II's video keeps no count of its own: its beam is the bus's cycles, a field every 17,030, so
             // this case checks only that the clock's rate gives 60 of them a second.
             Apple2Machine machine = new(Apple2Model.IIeEnhanced, new Apple2Roms(new byte[16384], new byte[4096]));
-            return (machine, 60, () => machine.Bus.CycleCount / Apple2Video.CyclesPerFrame, null);
+            return (machine, 1_020_484.0 / Apple2Video.CyclesPerFrame, () => machine.Bus.CycleCount / Apple2Video.CyclesPerFrame, null);
         },
         ["apple3-slow"] = () => Apple3(fast: false),
         ["apple3-fast"] = () => Apple3(fast: true),
@@ -90,11 +90,11 @@ public class FrameRateTests
                 crtc.Write(1, registers[register]);
             }
 
-            return (machine, 50, () => (ulong)crtc.Fields, null);
+            return (machine, 1_000_000.0 / (64 * 312), () => (ulong)crtc.Fields, null);
         },
-        ["c64-ntsc"] = () => C64(VicIIModel.Mos6567R8, 60),
-        ["c64-ntsc-old"] = () => C64(VicIIModel.Mos6567R56A, 60),
-        ["c64-pal"] = () => C64(VicIIModel.Mos6569, 50),
+        ["c64-ntsc"] = () => C64(VicIIModel.Mos6567R8),
+        ["c64-ntsc-old"] = () => C64(VicIIModel.Mos6567R56A),
+        ["c64-pal"] = () => C64(VicIIModel.Mos6569),
         ["coco1-slow"] = () => Coco(CocoModel.Coco1, fast: false, mixed: false),
         ["coco1-fast"] = () => Coco(CocoModel.Coco1, fast: true, mixed: false),
         ["coco1-mixed"] = () => Coco(CocoModel.Coco1, fast: false, mixed: true),
@@ -107,17 +107,17 @@ public class FrameRateTests
         ["kaypro2"] = () =>
         {
             KayproMachine machine = new(new KayproRoms(new byte[KayproRoms.MonitorSize], new byte[KayproRoms.CharacterGeneratorSize]));
-            return (machine, 60, () => machine.Bus.Video.Frames, null);
+            return (machine, (double)KayproTiming.ClockHertz / KayproTiming.CyclesPerFrame, () => machine.Bus.Video.Frames, null);
         },
         ["pet"] = () =>
         {
             PetMachine machine = new(new PetRoms(new byte[0x7000], new byte[0x800]));
-            return (machine, 60, () => machine.Video.Frames, null);
+            return (machine, (double)PetTiming.CpuHertz / PetTiming.CyclesPerFrame, () => machine.Video.Frames, null);
         },
         ["trs80-model1"] = () =>
         {
             Trs80Machine machine = new(new Trs80Configuration(), new Trs80Roms(new byte[0x3000], new byte[Trs80Roms.CharacterGeneratorSize]));
-            return (machine, 60, () => machine.Bus.Video.Frames, null);
+            return (machine, (double)Trs80Timing.ClockHertz / Trs80Timing.CyclesPerFrame, () => machine.Bus.Video.Frames, null);
         },
         ["trs80-model2"] = () =>
         {
@@ -125,19 +125,18 @@ public class FrameRateTests
                 new Trs80Model2Configuration(),
                 new Trs80Model2Roms(new byte[Trs80Model2Roms.BootSize], new byte[Trs80Model2Roms.CharacterGeneratorSize]));
 
-            return (machine, 60, () => machine.Bus.Video.Frames, null);
+            return (machine, (double)Trs80Model2Timing.ClockHertz / Trs80Model2Timing.CyclesPerFrame, () => machine.Bus.Video.Frames, null);
         },
         ["trs80-model3"] = () => Model3(Trs80Model3Variant.Model3, fast: false),
         ["trs80-model4-slow"] = () => Model3(Trs80Model3Variant.Model4, fast: false),
         ["trs80-model4-fast"] = () => Model3(Trs80Model3Variant.Model4, fast: true),
-        ["vic20-ntsc"] = () => Vic20(VicVideoStandard.Ntsc, 60),
-        ["vic20-pal"] = () => Vic20(VicVideoStandard.Pal, 50)
+        ["vic20-ntsc"] = () => Vic20(VicVideoStandard.Ntsc),
+        ["vic20-pal"] = () => Vic20(VicVideoStandard.Pal)
     };
 
     /// <summary>
-    ///  A number of seconds of the machine's clock holds the fields of its video standard, within the few hundredths
-    ///  of a field a second by which each machine's rate differs from the round number, and one field either way for
-    ///  where the run starts and ends in a field.
+    ///  A number of seconds of the machine's clock holds the fields its video's timing gives, to a field either way for
+    ///  where the run starts and ends in a field; that rate is within 2% of its standard's 60 or 50.
     /// </summary>
     /// <param name="name">The case.</param>
     [TestMethod]
@@ -161,12 +160,14 @@ public class FrameRateTests
             run.Machine.StepCycle();
         }
 
+        double standard = run.FieldsPerSecond > 55 ? 60 : 50;
+        run.FieldsPerSecond.Should().BeApproximately(standard, standard * 0.02, "the machine's video runs at its standard's rate");
         double expected = Seconds * run.FieldsPerSecond;
         double counted = run.Fields() - fields;
         counted.Should().BeInRange(
-            Math.Floor(expected * 0.98) - 1,
-            Math.Ceiling(expected * 1.02) + 1,
-            $"{Seconds} s of the machine's clock, {ticks} ticks, should draw about {expected} fields");
+            Math.Floor(expected) - 1,
+            Math.Ceiling(expected) + 1,
+            $"{Seconds} s of the machine's clock, {ticks} ticks, should draw {expected:0.00} fields");
     }
 
     private static Case Apple3(bool fast)
@@ -174,11 +175,12 @@ public class FrameRateTests
         Apple3Machine machine = new(new Apple3Roms(new byte[0x1000], new byte[256]));
 
         // The environment register is VIA 0's port A, once its direction register drives it: bit 7 slows the CPU to
-        // 1 MHz; clear, it runs at 2 MHz between the video's fetches.
+        // 1 MHz; clear, it runs at 2 MHz while the beam blanks.
         machine.Bus.Write(0xFFD3, 0xFF);
         machine.Bus.Write(0xFFDF, fast ? (byte)0x77 : (byte)0xF7);
         machine.Bus.IsSlow.Should().Be(!fast);
-        return (machine, 60, () => (ulong)machine.Video.Frames, null);
+        // A field is 262 lines of 912 dots of the 14.318 MHz crystal.
+        return (machine, 14_318_181.8 / (912 * 262), () => (ulong)machine.Video.Frames, null);
     }
 
     private static Case Atari(AtariVideoStandard standard, bool dma)
@@ -198,17 +200,18 @@ public class FrameRateTests
             machine.Bus.Write(0xD400, 0x2E);
         }
 
-        return (machine, standard == AtariVideoStandard.Ntsc ? 60 : 50, () => machine.Frames, null);
+        double rate = (double)AtariTiming.CpuHertz(standard) / AtariTiming.CyclesPerFrame(standard);
+        return (machine, rate, () => machine.Frames, null);
     }
 
-    private static Case C64(VicIIModel model, int fieldsPerSecond)
+    private static Case C64(VicIIModel model)
     {
         // A blank kernal whose reset and IRQ vectors are $0200, as $0000 is the processor port.
         byte[] kernal = new byte[0x2000];
         kernal[0x1FFD] = 0x02;
         kernal[0x1FFF] = 0x02;
         C64Machine machine = new(new C64Roms(new byte[0x2000], kernal, new byte[0x1000]), model);
-        return (machine, fieldsPerSecond, () => machine.Vic.Frames, null);
+        return (machine, machine.Vic.CpuHertz / machine.Vic.CyclesPerFrame, () => machine.Vic.Frames, null);
     }
 
     private static Case Coco(CocoModel model, bool fast, bool mixed)
@@ -228,7 +231,7 @@ public class FrameRateTests
             ? () => (ulong)machine.Bus.Coco3Video.Fields
             : () => (ulong)machine.Bus.Video.Fields;
 
-        return (machine, 60, fields, mixed ? speedUp : null);
+        return (machine, CocoTiming.ClockHertz / CocoTiming.CyclesPerFrame, fields, mixed ? speedUp : null);
     }
 
     private static Case Model3(Trs80Model3Variant variant, bool fast)
@@ -239,13 +242,14 @@ public class FrameRateTests
 
         // The options port's bit 6 runs the Model 4's CPU at 4 MHz.
         if (fast) { machine.Bus.Out(0xEC, 0x40); }
-        return (machine, 60, () => machine.Bus.Video.Frames, null);
+        double rate = (double)Trs80Model3Timing.ClockHertz / Trs80Model3Timing.CyclesPerFrame;
+        return (machine, rate, () => machine.Bus.Video.Frames, null);
     }
 
-    private static Case Vic20(VicVideoStandard standard, int fieldsPerSecond)
+    private static Case Vic20(VicVideoStandard standard)
     {
         Vic20Machine machine = new(new Vic20Roms(new byte[0x2000], new byte[0x2000], new byte[0x1000]), standard);
-        return (machine, fieldsPerSecond, () => machine.Vic.Frames, null);
+        return (machine, machine.Vic.CpuHertz / machine.Vic.CyclesPerFrame, () => machine.Vic.Frames, null);
     }
 
 }

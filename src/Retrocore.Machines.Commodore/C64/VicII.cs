@@ -153,7 +153,7 @@ public sealed class VicII : IVideoSource
     public int CyclesPerFrame => CyclesPerLine * LinesPerFrame;
 
     /// <summary>
-    ///  Gets the times the beam has returned to the top since the chip was made, which it does on its first cycle.
+    ///  Gets the times the beam has returned to the top since the chip was made, counting one on its first cycle, which starts the first frame.
     /// </summary>
     public ulong Frames { get; private set; }
 

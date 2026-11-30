@@ -465,7 +465,7 @@ public class M6809UndocumentedTests
     {
         M6809Processor<RamBus> cpu = Create(program);
         cpu.StepInstruction();
-        cpu.Registers.NmiArmed.Should().Be(arms);
+        cpu.Latches.NmiArmed.Should().Be(arms);
     }
 
     /// <summary>

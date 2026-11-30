@@ -76,7 +76,6 @@ public sealed partial class M6809Processor<TBus> : ICpuDebugView
                 break;
             case "S":
                 r.S = (ushort)value;
-                r.NmiArmed = true;
                 break;
             case "DP":
                 r.DP = (byte)value;
@@ -90,6 +89,9 @@ public sealed partial class M6809Processor<TBus> : ICpuDebugView
         }
 
         Registers = r;
+
+        // Loading S arms NMI, as an instruction that loads it does.
+        if (register == "S") { _state.NmiArmed = true; }
         return true;
     }
 }

@@ -56,7 +56,7 @@ public sealed partial class Z80Processor<TBus>
     // Ends the instruction: Q keeps the flags it wrote, or zero.
     private void Finish()
     {
-        _state.Registers.Q = _state.FlagsWritten ? _state.Registers.F : (byte)0;
+        _state.Q = _state.FlagsWritten ? _state.Registers.F : (byte)0;
         _state.Operation = Z80Operation.None;
         _state.Step = 0;
         _state.Continuation = Z80Continuation.None;

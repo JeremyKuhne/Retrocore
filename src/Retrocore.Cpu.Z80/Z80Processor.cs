@@ -77,9 +77,10 @@ public sealed partial class Z80Processor<TBus> where TBus : IProcessorBus, IIoBu
     }
 
     /// <summary>
-    ///  Gets or sets the registers at an instruction boundary.
+    ///  Gets or sets the registers at an instruction boundary. The internal latches are <see cref="Latches"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">An instruction is in progress.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The interrupt mode isn't 0, 1 or 2.</exception>
     public Z80Registers Registers
     {
         get => _state.Registers;
@@ -90,7 +91,36 @@ public sealed partial class Z80Processor<TBus> where TBus : IProcessorBus, IIoBu
                 throw new InvalidOperationException("Registers can only be replaced at an instruction boundary.");
             }
 
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value.InterruptMode, (byte)2, nameof(value));
             _state.Registers = value;
+        }
+    }
+
+    /// <summary>
+    ///  Gets or sets the internal latches later instructions see, which no instruction names: MEMPTR, Q and the
+    ///  flags EI and <c>LD A,I</c> leave for the next instruction.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Set away from an instruction boundary.</exception>
+    public Z80Latches Latches
+    {
+        get => new()
+        {
+            WZ = _state.WZ,
+            Q = _state.Q,
+            AfterEnable = _state.AfterEnable,
+            AfterLoadInterrupt = _state.AfterLoadInterrupt
+        };
+        set
+        {
+            if (!IsInstructionBoundary)
+            {
+                throw new InvalidOperationException("Latches can only be replaced at an instruction boundary.");
+            }
+
+            _state.WZ = value.WZ;
+            _state.Q = value.Q;
+            _state.AfterEnable = value.AfterEnable;
+            _state.AfterLoadInterrupt = value.AfterLoadInterrupt;
         }
     }
 
@@ -327,6 +357,11 @@ public sealed partial class Z80Processor<TBus> where TBus : IProcessorBus, IIoBu
             Iff1 = false,
             Iff2 = false
         };
+
+        _state.WZ = 0;
+        _state.Q = 0;
+        _state.AfterEnable = false;
+        _state.AfterLoadInterrupt = false;
     }
 
     private void SampleSignals()
@@ -340,7 +375,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IProcessorBus, IIoBu
     // A maskable interrupt is taken when INT is low, IFF1 is set and the last instruction was not EI.
     private bool InterruptReady() =>
         _state.PendingNmi
-            || ((_state.Signals & Z80Signals.InterruptRequest) != 0 && _state.Registers.Iff1 && !_state.Registers.AfterEnable);
+            || ((_state.Signals & Z80Signals.InterruptRequest) != 0 && _state.Registers.Iff1 && !_state.AfterEnable);
 
     // Chooses the next machine cycle: the instruction's next one, or at a boundary an interrupt or a fetch.
     private void Begin()
@@ -374,14 +409,14 @@ public sealed partial class Z80Processor<TBus> where TBus : IProcessorBus, IIoBu
         _state.Step = 0;
 
         // An interrupt right after LD A,I or LD A,R clears the parity flag they copied from IFF2.
-        if (registers.AfterLoadInterrupt)
+        if (_state.AfterLoadInterrupt)
         {
             registers.F &= unchecked((byte)~Z80Flags.PV);
             _state.FlagsWritten = true;
         }
 
-        registers.AfterLoadInterrupt = false;
-        registers.AfterEnable = false;
+        _state.AfterLoadInterrupt = false;
+        _state.AfterEnable = false;
         _state.T = 0;
         if (_state.PendingNmi)
         {

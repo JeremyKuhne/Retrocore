@@ -53,7 +53,7 @@ public class Z80CoreTests
         cycles.Should().HaveCount(19);
         cycles.Should().ContainSingle(cycle => cycle.Operation == BusOperation.InterruptAcknowledge);
         cpu.Registers.PC.Should().Be(0x1234);
-        cpu.Registers.WZ.Should().Be(0x1234);
+        cpu.Latches.WZ.Should().Be(0x1234);
     }
 
     /// <summary>

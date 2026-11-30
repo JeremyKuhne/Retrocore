@@ -36,7 +36,7 @@ public sealed partial class M6809Processor<TBus>
                 _state.Registers.PC = (ushort)((_state.High << 8) | low);
                 _state.Registers.DP = 0;
                 _state.Registers.CC |= (byte)(InterruptMask | FastInterruptMask);
-                _state.Registers.NmiArmed = false;
+                _state.NmiArmed = false;
                 Complete();
                 return;
         }
@@ -259,7 +259,7 @@ public sealed partial class M6809Processor<TBus>
         // Auto-increment and auto-decrement of S arm NMI as loading S does (Flamand, page 9).
         if ((postbyte & 0x6C) == 0x60)
         {
-            r.NmiArmed = true;
+            _state.NmiArmed = true;
         }
 
         switch (postbyte & 0x0F)
@@ -474,7 +474,7 @@ public sealed partial class M6809Processor<TBus>
                         break;
                     case 0x32:
                         r.S = _state.Effective;
-                        r.NmiArmed = true;
+                        _state.NmiArmed = true;
                         break;
                     default:
                         r.U = _state.Effective;
@@ -820,7 +820,7 @@ public sealed partial class M6809Processor<TBus>
         {
             case 0:
                 // PSHS and PULS arm NMI, even with no registers (Flamand, page 9).
-                r.NmiArmed |= system;
+                _state.NmiArmed |= system;
                 _state.Postbyte = ReadOperand(opcode: false);
                 _state.Step = 1;
                 return;
@@ -857,7 +857,7 @@ public sealed partial class M6809Processor<TBus>
         switch (_state.Step)
         {
             case 0:
-                r.NmiArmed |= system;
+                _state.NmiArmed |= system;
                 _state.Postbyte = ReadOperand(opcode: false);
                 _state.Step = 1;
                 return;
@@ -1177,7 +1177,7 @@ public sealed partial class M6809Processor<TBus>
                 else
                 {
                     r.S = other;
-                    r.NmiArmed = true;
+                    _state.NmiArmed = true;
                 }
 
                 return;

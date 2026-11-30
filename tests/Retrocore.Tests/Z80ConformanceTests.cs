@@ -80,6 +80,7 @@ public class Z80ConformanceTests
         }
 
         cpu.Registers = Registers(initial);
+        cpu.Latches = Latches(initial);
         int? previousData = null;
         int index = 0;
         foreach (JsonElement expected in test.GetProperty("cycles").EnumerateArray())
@@ -109,7 +110,7 @@ public class Z80ConformanceTests
         }
 
         if (!cpu.IsInstructionBoundary) { return $"the instruction is not over after {index} T-states"; }
-        if (Compare(cpu.Registers, final) is { } difference) { return difference; }
+        if (Compare(cpu.Registers, cpu.Latches, final) is { } difference) { return difference; }
         foreach (JsonElement cell in final.GetProperty("ram").EnumerateArray())
         {
             ushort address = cell[0].GetUInt16();
@@ -144,18 +145,23 @@ public class Z80ConformanceTests
         PC = state.GetProperty("pc").GetUInt16(),
         I = state.GetProperty("i").GetByte(),
         R = state.GetProperty("r").GetByte(),
-        WZ = state.GetProperty("wz").GetUInt16(),
-        Q = state.GetProperty("q").GetByte(),
         Iff1 = state.GetProperty("iff1").GetInt32() != 0,
         Iff2 = state.GetProperty("iff2").GetInt32() != 0,
-        InterruptMode = state.GetProperty("im").GetByte(),
+        InterruptMode = state.GetProperty("im").GetByte()
+    };
+
+    private static Z80Latches Latches(JsonElement state) => new()
+    {
+        WZ = state.GetProperty("wz").GetUInt16(),
+        Q = state.GetProperty("q").GetByte(),
         AfterEnable = state.GetProperty("ei").GetInt32() != 0,
         AfterLoadInterrupt = state.GetProperty("p").GetInt32() != 0
     };
 
-    private static string? Compare(Z80Registers actual, JsonElement expected)
+    private static string? Compare(Z80Registers actual, Z80Latches latches, JsonElement expected)
     {
         Z80Registers wanted = Registers(expected);
+        Z80Latches wantedLatches = Latches(expected);
         (string Name, int Actual, int Expected)[] values =
         [
             ("A", actual.A, wanted.A), ("F", actual.F, wanted.F), ("B", actual.B, wanted.B), ("C", actual.C, wanted.C),
@@ -164,10 +170,10 @@ public class Z80ConformanceTests
             ("DE'", actual.AlternateDE, wanted.AlternateDE), ("HL'", actual.AlternateHL, wanted.AlternateHL),
             ("IX", actual.IX, wanted.IX), ("IY", actual.IY, wanted.IY), ("SP", actual.SP, wanted.SP),
             ("PC", actual.PC, wanted.PC), ("I", actual.I, wanted.I), ("R", actual.R, wanted.R),
-            ("WZ", actual.WZ, wanted.WZ), ("Q", actual.Q, wanted.Q), ("IFF1", actual.Iff1 ? 1 : 0, wanted.Iff1 ? 1 : 0),
+            ("WZ", latches.WZ, wantedLatches.WZ), ("Q", latches.Q, wantedLatches.Q), ("IFF1", actual.Iff1 ? 1 : 0, wanted.Iff1 ? 1 : 0),
             ("IFF2", actual.Iff2 ? 1 : 0, wanted.Iff2 ? 1 : 0), ("IM", actual.InterruptMode, wanted.InterruptMode),
-            ("EI", actual.AfterEnable ? 1 : 0, wanted.AfterEnable ? 1 : 0),
-            ("P", actual.AfterLoadInterrupt ? 1 : 0, wanted.AfterLoadInterrupt ? 1 : 0)
+            ("EI", latches.AfterEnable ? 1 : 0, wantedLatches.AfterEnable ? 1 : 0),
+            ("P", latches.AfterLoadInterrupt ? 1 : 0, wantedLatches.AfterLoadInterrupt ? 1 : 0)
         ];
 
         foreach ((string name, int value, int wantedValue) in values)

@@ -222,7 +222,7 @@ ulong m6809Cycles = m6809.CycleCount;
 m6809Memory[0x3002] = savedCell;
 m6809.RestoreState(m6809Snapshot);
 while (!m6809.IsWaiting) { m6809.StepCycle(); }
-if (m6809Memory[0x3002] != 0x10 || m6809.CycleCount != m6809Cycles || m6809.Registers.B != 0 || !m6809.Registers.NmiArmed)
+if (m6809Memory[0x3002] != 0x10 || m6809.CycleCount != m6809Cycles || m6809.Registers.B != 0 || !m6809.Latches.NmiArmed)
 {
     throw new InvalidOperationException("Native AOT M6809 execution or restore failed.");
 }

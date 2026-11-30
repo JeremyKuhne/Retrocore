@@ -108,7 +108,8 @@ public class Z80EffectsTests
                 int size = Encode(set, encoding, random, bytes);
                 set.TryDecode(bytes.AsSpan(0, size), out int decoded).Should().BeTrue(label);
                 decoded.Should().Be(encoding, label);
-                Z80Registers start = Boundary(RandomState(random), index);
+                (Z80Registers state, Z80Latches latches) = RandomState(random);
+                Z80Registers start = Boundary(state, index);
                 for (int offset = 0; offset < size; offset++)
                 {
                     ushort address = (ushort)(start.PC + offset);
@@ -116,10 +117,10 @@ public class Z80EffectsTests
                     bus.Memory[address] = bytes[offset];
                 }
 
-                Outcome outcome = Run(cpu, bus, baseline, template, start);
+                Outcome outcome = Run(cpu, bus, baseline, template, start, latches);
                 string name = $"{label} case {index}";
                 CheckOutcome(effects, start, outcome.Registers, name, failures, ref observed);
-                Perturb(cpu, bus, baseline, template, effects, start, outcome, random, name, failures, ref observed);
+                Perturb(cpu, bus, baseline, template, effects, start, latches, outcome, random, name, failures, ref observed);
             }
 
             CheckObserved(effects, form, set.MnemonicName(value.Mnemonic), observed, label, failures);
@@ -241,6 +242,7 @@ public class Z80EffectsTests
         byte[] template,
         InstructionEffects effects,
         Z80Registers start,
+        Z80Latches latches,
         Outcome outcome,
         Random random,
         string label,
@@ -251,7 +253,7 @@ public class Z80EffectsTests
         {
             int change = random.Next(1, 1 << bits);
             Z80Registers changed = Set(start, name, Get(start, name) ^ change);
-            Outcome other = Run(cpu, bus, baseline, template, changed);
+            Outcome other = Run(cpu, bus, baseline, template, changed, latches);
             Z80Registers expected = outcome.Registers;
             uint skip = mask == s_r ? mask : 0;
             if ((effects.RegistersMayWrite & mask) != 0) { skip |= mask; }
@@ -270,7 +272,7 @@ public class Z80EffectsTests
             byte flag = (byte)(1 << bit);
             Z80Registers changed = start;
             changed.F ^= flag;
-            Outcome other = Run(cpu, bus, baseline, template, changed);
+            Outcome other = Run(cpu, bus, baseline, template, changed, latches);
             Z80Registers expected = outcome.Registers;
             byte skip = (byte)(effects.FlagsMayWrite & flag);
             if (((effects.FlagsWritten | effects.FlagsMayWrite) & flag) == 0) { expected.F ^= flag; }
@@ -341,11 +343,18 @@ public class Z80EffectsTests
         return true;
     }
 
-    private static Outcome Run(Z80Processor<Z80RecordingBus> cpu, Z80RecordingBus bus, Z80Snapshot baseline, byte[] template, Z80Registers start)
+    private static Outcome Run(
+        Z80Processor<Z80RecordingBus> cpu,
+        Z80RecordingBus bus,
+        Z80Snapshot baseline,
+        byte[] template,
+        Z80Registers start,
+        Z80Latches latches)
     {
         cpu.RestoreState(baseline);
         bus.Accesses.Clear();
         cpu.Registers = start;
+        cpu.Latches = latches;
         ProcessorExecutionResult result = cpu.StepInstruction();
         List<(ushort Address, byte Value, BusOperation Operation)> accesses = [.. bus.Accesses];
         foreach ((ushort address, _, BusOperation operation) in accesses)
@@ -407,32 +416,37 @@ public class Z80EffectsTests
         return registers;
     }
 
-    private static Z80Registers RandomState(Random random) => new()
+    // The latches are drawn between R and IFF1, where they were when they were registers, so the cases stay the same.
+    private static (Z80Registers Registers, Z80Latches Latches) RandomState(Random random)
     {
-        A = (byte)random.Next(256),
-        F = (byte)random.Next(256),
-        B = (byte)random.Next(256),
-        C = (byte)random.Next(256),
-        D = (byte)random.Next(256),
-        E = (byte)random.Next(256),
-        H = (byte)random.Next(256),
-        L = (byte)random.Next(256),
-        AlternateAF = (ushort)random.Next(0x10000),
-        AlternateBC = (ushort)random.Next(0x10000),
-        AlternateDE = (ushort)random.Next(0x10000),
-        AlternateHL = (ushort)random.Next(0x10000),
-        IX = (ushort)random.Next(0x10000),
-        IY = (ushort)random.Next(0x10000),
-        SP = (ushort)random.Next(0x10000),
-        PC = (ushort)random.Next(0x10000),
-        I = (byte)random.Next(256),
-        R = (byte)random.Next(256),
-        WZ = (ushort)random.Next(0x10000),
-        Q = (byte)random.Next(256),
-        Iff1 = random.Next(2) != 0,
-        Iff2 = random.Next(2) != 0,
-        InterruptMode = (byte)random.Next(3)
-    };
+        Z80Registers registers = new()
+        {
+            A = (byte)random.Next(256),
+            F = (byte)random.Next(256),
+            B = (byte)random.Next(256),
+            C = (byte)random.Next(256),
+            D = (byte)random.Next(256),
+            E = (byte)random.Next(256),
+            H = (byte)random.Next(256),
+            L = (byte)random.Next(256),
+            AlternateAF = (ushort)random.Next(0x10000),
+            AlternateBC = (ushort)random.Next(0x10000),
+            AlternateDE = (ushort)random.Next(0x10000),
+            AlternateHL = (ushort)random.Next(0x10000),
+            IX = (ushort)random.Next(0x10000),
+            IY = (ushort)random.Next(0x10000),
+            SP = (ushort)random.Next(0x10000),
+            PC = (ushort)random.Next(0x10000),
+            I = (byte)random.Next(256),
+            R = (byte)random.Next(256)
+        };
+
+        Z80Latches latches = new() { WZ = (ushort)random.Next(0x10000), Q = (byte)random.Next(256) };
+        registers.Iff1 = random.Next(2) != 0;
+        registers.Iff2 = random.Next(2) != 0;
+        registers.InterruptMode = (byte)random.Next(3);
+        return (registers, latches);
+    }
 
     private static Z80Registers Registers(JsonElement state) => new()
     {
@@ -454,13 +468,9 @@ public class Z80EffectsTests
         PC = state.GetProperty("pc").GetUInt16(),
         I = state.GetProperty("i").GetByte(),
         R = state.GetProperty("r").GetByte(),
-        WZ = state.GetProperty("wz").GetUInt16(),
-        Q = state.GetProperty("q").GetByte(),
         Iff1 = state.GetProperty("iff1").GetInt32() != 0,
         Iff2 = state.GetProperty("iff2").GetInt32() != 0,
-        InterruptMode = state.GetProperty("im").GetByte(),
-        AfterEnable = state.GetProperty("ei").GetInt32() != 0,
-        AfterLoadInterrupt = state.GetProperty("p").GetInt32() != 0
+        InterruptMode = state.GetProperty("im").GetByte()
     };
 
     private static int Get(Z80Registers registers, string name) => name switch

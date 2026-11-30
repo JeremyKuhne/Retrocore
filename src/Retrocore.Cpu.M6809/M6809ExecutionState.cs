@@ -16,6 +16,11 @@ internal struct M6809ExecutionState
     internal M6809Registers Registers;
 
     /// <summary>
+    ///  Whether S has been loaded since reset, arming NMI.
+    /// </summary>
+    internal bool NmiArmed;
+
+    /// <summary>
     ///  Total elapsed clock cycles.
     /// </summary>
     internal ulong CycleCount;

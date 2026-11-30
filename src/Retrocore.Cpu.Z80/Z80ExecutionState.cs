@@ -15,6 +15,26 @@ internal struct Z80ExecutionState
     internal Z80Registers Registers;
 
     /// <summary>
+    ///  MEMPTR (WZ).
+    /// </summary>
+    internal ushort WZ;
+
+    /// <summary>
+    ///  Q, the flags the last instruction wrote.
+    /// </summary>
+    internal byte Q;
+
+    /// <summary>
+    ///  Whether the last instruction was EI.
+    /// </summary>
+    internal bool AfterEnable;
+
+    /// <summary>
+    ///  Whether the last instruction was LD A,I or LD A,R.
+    /// </summary>
+    internal bool AfterLoadInterrupt;
+
+    /// <summary>
     ///  The input lines now.
     /// </summary>
     internal Z80Signals Signals;

@@ -3,13 +3,14 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Trs80;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  How a debug target goes on while its CPU waits for something outside it, as the Model I's halted Z80 does: it
-///  idles, and the run does not end.
+///  How the debug targets end a run: only a CPU that has stopped ends one, as a 6502 does at STP or an NMOS JAM; a CPU
+///  waiting for something outside it, as a halted Z80 or a 65C02 in WAI does, idles, and the run goes on.
 /// </summary>
 [TestClass]
 public class DebugTargetStopTests
@@ -33,5 +34,101 @@ public class DebugTargetStopTests
         target.RunCycles(10_000);
         target.IsIdle.Should().BeTrue();
         target.IsInstructionBoundary.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A 65C02 that runs WAI waits there for an interrupt, idle and not at a boundary to stop at, through traced and
+    ///  untraced cycles, without ending either, and traced cycles keep the calls it was in; an interrupt takes it to its
+    ///  handler.
+    ///  Before, the 6502 targets stopped at a WAI.
+    /// </summary>
+    [TestMethod]
+    public void WaitingSixtyFiveC02Idles()
+    {
+        // $0200: JSR $0210, which waits.
+        (Processor<RecordingBus> cpu, Mos6502Stepper<Wdc65C02TestCore> stepper) = Wdc65C02(0x20, 0x10, 0x02);
+        cpu.Bus.Memory[0x0210] = 0xCB;
+
+        for (int cycle = 0; cycle < 100; cycle++) { stepper.Step(); }
+        cpu.Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        stepper.IsIdle.Should().BeTrue("WAI waits for an interrupt");
+        stepper.IsInstructionBoundary.Should().BeFalse("an idle CPU is not at a boundary the debugger stops at");
+        stepper.CallStack.Depth().Should().Be(1, "waiting forgets no call");
+
+        for (int cycle = 0; cycle < 1000; cycle++) { stepper.Step(); }
+        stepper.CallStack.Depth().Should().Be(1);
+        stepper.Run(10_000);
+        stepper.IsIdle.Should().BeTrue();
+
+        cpu.Signals |= ProcessorSignals.NonMaskableInterrupt;
+        for (int cycle = 0; cycle < 20; cycle++) { stepper.Step(); }
+        stepper.IsIdle.Should().BeFalse("an interrupt ends the wait");
+        cpu.Bus.Accesses.Should().Contain((0xFFFB, 0x03, BusOperation.Read), "the CPU takes the NMI's vector");
+    }
+
+    /// <summary>
+    ///  A 65C02 that runs STP stops, and ends a traced run and an untraced one, each from a CPU that reaches the STP
+    ///  itself.
+    /// </summary>
+    [TestMethod]
+    public void StoppedSixtyFiveC02EndsTheRun()
+    {
+        (_, Mos6502Stepper<Wdc65C02TestCore> stepper) = Wdc65C02(0xDB);
+        Action step = () =>
+        {
+            for (int cycle = 0; cycle < 100; cycle++) { stepper.Step(); }
+        };
+
+        step.Should().Throw<InvalidOperationException>().WithMessage("CPU stopped: Stopped.");
+        stepper.IsIdle.Should().BeFalse();
+
+        (Processor<RecordingBus> cpu, Mos6502Stepper<Wdc65C02TestCore> untraced) = Wdc65C02(0xDB);
+        cpu.Status.Should().Be(ProcessorExecutionStatus.Running);
+        Action run = () => untraced.Run(100);
+        run.Should().Throw<InvalidOperationException>().WithMessage("CPU stopped: Stopped.");
+    }
+
+    /// <summary>
+    ///  An NMOS JAM, where the blank ROM's reset vector points, stops the 6502, and ends a traced run and an untraced
+    ///  one, each from a machine that reaches the JAM itself.
+    /// </summary>
+    [TestMethod]
+    public void JammedSixtyFiveOhTwoEndsTheRun()
+    {
+        Apple1Machine machine = Apple1();
+        machine.Bus.Write(0x0000, 0x02);
+        IDebugTarget target = new Apple1DebugTarget(machine);
+
+        Action step = () =>
+        {
+            for (int cycle = 0; cycle < 100; cycle++) { target.StepCycle(); }
+        };
+
+        step.Should().Throw<InvalidOperationException>().WithMessage("CPU stopped: Jammed.");
+        target.IsIdle.Should().BeFalse();
+        machine.Processor.Registers.ProgramCounter.Should().Be(0x0001, "the JAM at $0000 stopped it");
+
+        Apple1Machine untraced = Apple1();
+        untraced.Bus.Write(0x0000, 0x02);
+        Action run = () => new Apple1DebugTarget(untraced).RunCycles(100);
+        run.Should().Throw<InvalidOperationException>().WithMessage("CPU stopped: Jammed.");
+    }
+
+    // An Apple-1 with blank ROMs, whose reset vector is $0000.
+    private static Apple1Machine Apple1() => new(
+        new Apple1Configuration(),
+        new Apple1Roms(new byte[Apple1Roms.MonitorSize], new byte[Apple1Roms.CharacterGeneratorSize], new byte[Apple1Roms.CassetteSize]));
+
+    // A WDC 65C02 reset to the code given at $0200, with its stepper. The NMI vector is $0300, whose zeros are BRKs
+    // through the IRQ vector, $0000, more BRKs: none reaches a WAI or STP.
+    private static (Processor<RecordingBus> Cpu, Mos6502Stepper<Wdc65C02TestCore> Stepper) Wdc65C02(params byte[] code)
+    {
+        RecordingBus bus = new();
+        code.CopyTo(bus.Memory, 0x0200);
+        bus.Memory[0xFFFD] = 0x02;
+        bus.Memory[0xFFFB] = 0x03;
+        Processor<RecordingBus> cpu = new(bus, ProcessorVariant.Wdc65C02);
+        cpu.Reset();
+        return (cpu, new(new Wdc65C02TestCore(cpu), address => bus.Memory[address]));
     }
 }

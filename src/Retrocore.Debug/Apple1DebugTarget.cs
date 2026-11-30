@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Isa;
-using Retrocore.Machines;
 using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -14,7 +13,8 @@ namespace Retrocore.Debug;
 ///  The Apple-1 as the debugger sees it: a 6502, the Apple-1's memory areas, its 40x24 terminal, keyboard and
 ///  cassette interface.
 /// </summary>
-internal sealed partial class Apple1DebugTarget : IDebugTarget
+internal sealed partial class Apple1DebugTarget
+    : MachineDebugTarget<Mos6502Stepper<Apple1DebugTarget.Core>>, IDebugTarget
 {
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
@@ -24,12 +24,10 @@ internal sealed partial class Apple1DebugTarget : IDebugTarget
     private static readonly DebugRegisters s_registers = new(M6502Isa.Description);
 
     private readonly Apple1Machine _machine;
-    private readonly DebugCallStack _calls;
     private readonly byte[] _pixels;
 
     // The terminal is white on black; a monitor of another phosphor shows it in that color.
     private string _screen = DebugScreens.Green;
-    private bool _resetPending;
     private GuestInputPath? _monitorInput;
     private GuestInputPath? _basicInput;
 
@@ -38,9 +36,10 @@ internal sealed partial class Apple1DebugTarget : IDebugTarget
     /// </summary>
     /// <param name="machine">The machine.</param>
     internal Apple1DebugTarget(Apple1Machine machine)
+        : base(machine)
     {
         _machine = machine;
-        _calls = new(machine.Bus.Peek);
+        Stepper = new(new Core(machine), machine.Bus.Peek);
         _pixels = new byte[machine.Terminal.Width * machine.Terminal.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
@@ -53,6 +52,11 @@ internal sealed partial class Apple1DebugTarget : IDebugTarget
             }
         };
     }
+
+    /// <summary>
+    ///  Gets the machine.
+    /// </summary>
+    internal Apple1Machine Machine => _machine;
 
     /// <summary>
     ///  Launches an Apple-1 from a launch request's arguments.
@@ -140,11 +144,6 @@ internal sealed partial class Apple1DebugTarget : IDebugTarget
     }
 
     /// <summary>
-    ///  Gets the machine.
-    /// </summary>
-    internal Apple1Machine Machine => _machine;
-
-    /// <summary>
     ///  Gets or sets whether running outpaces the clock while a tape plays or records.
     /// </summary>
     internal bool FastCassette { get; set; } = true;
@@ -186,9 +185,6 @@ internal sealed partial class Apple1DebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary;
-
-    /// <inheritdoc/>
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
@@ -200,28 +196,10 @@ internal sealed partial class Apple1DebugTarget : IDebugTarget
     public int StackMask => 0xFF;
 
     /// <inheritdoc/>
-    public bool InInstruction => _machine.Processor.CurrentOpCode is not null;
-
-    /// <inheritdoc/>
-    public ulong CycleCount => _machine.Processor.CycleCount;
-
-    /// <inheritdoc/>
-    public IMachineClock Clock => _machine;
-
-    /// <inheritdoc/>
-    public IMemoryInspection MemoryInspection => _machine;
-
-    /// <inheritdoc/>
-    public int ClockHertz => Clock.ReferenceHertz;
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  The machine runs as fast as it can while a tape plays or records, unless the launch asks not to.
     /// </remarks>
     public bool Accelerated => FastCassette && _machine.CassetteDrive?.Activity is DeviceActivity.Reading or DeviceActivity.Writing;
-
-    /// <inheritdoc/>
-    public IDebugCallStack CallStack => _calls;
 
     /// <inheritdoc/>
     public int DefaultLoadAddress => 0x0300;
@@ -245,15 +223,12 @@ internal sealed partial class Apple1DebugTarget : IDebugTarget
     public IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The $E000 bank is <see cref="Apple1BasicArea.Basic"/> while Apple-1 BASIC is in it.
     ///  </para>
     /// </remarks>
-    public Enum ReadArea(ushort address) => address is >= Apple1SdkModules.BasicOrigin and < 0xF000 && BasicActive
+    public override Enum ReadArea(ushort address) => address is >= Apple1SdkModules.BasicOrigin and < 0xF000 && BasicActive
         ? Apple1BasicArea.Basic
         : _machine.Bus.Area(address);
 
@@ -266,32 +241,6 @@ internal sealed partial class Apple1DebugTarget : IDebugTarget
     public int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
-
-    /// <inheritdoc/>
-    public bool StepCycle()
-    {
-        ProcessorRegisters before = _machine.Processor.Registers;
-        bool wasBoundary = _machine.Processor.IsInstructionBoundary;
-        _machine.StepCycle();
-        _calls.Observe(_machine.LastCycle, before, _machine.Processor.Registers, wasBoundary, _machine.Processor.IsInstructionBoundary);
-        if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
-        {
-            throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
-        }
-
-        return _machine.Processor.FetchedOpcode;
-    }
-
-    /// <inheritdoc/>
-    public void RunCycles(int cycles)
-    {
-        for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
-        _calls.Reset();
-        if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
-        {
-            throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
-        }
-    }
 
     /// <inheritdoc/>
     public (ushort Target, int Length)? CallAt(ushort address) =>
@@ -309,21 +258,6 @@ internal sealed partial class Apple1DebugTarget : IDebugTarget
     public bool InRom(ushort address) =>
         _machine.Bus.Area(address) is Apple1MemoryArea.Monitor or Apple1MemoryArea.CassetteRom
             || (address is >= Apple1SdkModules.BasicOrigin and < 0xF000 && BasicActive);
-
-    /// <inheritdoc/>
-    /// <exception cref="ArgumentException">The address is not RAM.</exception>
-    public void Poke(ushort address, byte value)
-    {
-        if (!CanPoke(address))
-        {
-            throw new ArgumentException($"${address:X4} is not RAM.");
-        }
-
-        MemoryInspection.Poke(address, value);
-    }
-
-    /// <inheritdoc/>
-    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -371,9 +305,6 @@ internal sealed partial class Apple1DebugTarget : IDebugTarget
     public bool SupportsGuestInput => _monitorInput is not null || _basicInput is not null;
 
     /// <inheritdoc/>
-    public int? PendingKeys => _machine.Keyboard.Pending + ((_machine.Bus.Pia.ControlA & 0x80) != 0 ? 1 : 0);
-
-    /// <inheritdoc/>
     public GuestInputPath? WaitingForInput()
     {
         ushort pc = ProgramCounter;
@@ -407,40 +338,10 @@ internal sealed partial class Apple1DebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool Key(int code)
-    {
-        // The keyboard has every ASCII key, but no lowercase: a lowercase letter types its capital.
-        _machine.Keyboard.Type((byte)code);
-        return true;
-    }
-
-    /// <inheritdoc/>
     public bool SetFastIo(bool enabled)
     {
         _machine.Keyboard.FastTyping = enabled;
         _machine.Terminal.FastOutput = enabled;
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public void Reset()
-    {
-        _machine.Keyboard.Clear();
-        _machine.Reset();
-        _resetPending = true;
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The reset sequence is not at an instruction boundary, so the first boundary after it is the Monitor's first
-    ///   instruction, where the reset vector points.
-    ///  </para>
-    /// </remarks>
-    public bool TakeResetStop()
-    {
-        if (!_resetPending || !IsInstructionBoundary) { return false; }
-        _resetPending = false;
         return true;
     }
 

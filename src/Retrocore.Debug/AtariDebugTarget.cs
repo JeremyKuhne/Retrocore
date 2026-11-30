@@ -21,7 +21,8 @@ namespace Retrocore.Debug;
 ///   OS, the package or BASIC applies, and its breakpoints stop, only where its ROM is.
 ///  </para>
 /// </remarks>
-internal sealed partial class AtariDebugTarget : IDebugTarget
+internal sealed partial class AtariDebugTarget
+    : MachineDebugTarget<Mos6502Stepper<AtariDebugTarget.Core>>, IDebugTarget
 {
     private const byte JsrOpcode = 0x20;
 
@@ -53,14 +54,8 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     private static readonly DebugRegisters s_registers = new(M6502Isa.Description);
 
     private readonly AtariMachine _machine;
-    private readonly DebugCallStack _calls;
     private readonly byte[] _pixels;
-    private DebugAudioSink? _sound;
-    private string _soundMode = "off";
     private string _screen = DebugScreens.Color;
-
-    // A power-on whose reset has not yet reached the OS's first instruction.
-    private bool _resetPending;
 
     // The cycle a held console key, BREAK or SYSTEM RESET is let go at, and which.
     private ulong _releaseAt;
@@ -71,9 +66,10 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     /// </summary>
     /// <param name="machine">The machine.</param>
     internal AtariDebugTarget(AtariMachine machine)
+        : base(machine)
     {
         _machine = machine;
-        _calls = new(machine.Bus.Peek);
+        Stepper = new(new Core(this, machine), machine.Bus.Peek);
         _pixels = new byte[machine.Width * machine.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
@@ -82,7 +78,7 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
-                return new JsonObject { ["mode"] = _soundMode };
+                return new JsonObject { ["mode"] = SoundMode };
             }
         };
     }
@@ -141,9 +137,6 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary;
-
-    /// <inheritdoc/>
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
@@ -155,9 +148,6 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     public int StackMask => 0xFF;
 
     /// <inheritdoc/>
-    public bool InInstruction => _machine.Processor.CurrentOpCode is not null;
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   ANTIC holds the 6502's RDY line from a write to <c>WSYNC</c> to the next scan line's end, up to 114 cycles.
@@ -166,30 +156,10 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     public bool IsHeld => (_machine.Processor.Signals & ProcessorSignals.ReadyStall) != 0;
 
     /// <inheritdoc/>
-    public ulong CycleCount => _machine.Processor.CycleCount;
-
-    /// <inheritdoc/>
     public ulong MachineTicks => (ulong)_machine.Bus.Cycles;
 
     /// <inheritdoc/>
     public bool HasOwnMachineClock => true;
-
-    /// <inheritdoc/>
-    public IMachineClock Clock => _machine;
-
-    /// <inheritdoc/>
-    public IMemoryInspection MemoryInspection => _machine;
-
-    /// <inheritdoc/>
-    public int ClockHertz => Clock.ReferenceHertz;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   ANTIC can take cycles before a CPU step, so its duration is not known in advance.
-    ///  </para>
-    /// </remarks>
-    public int CyclesWithin(ulong ticks, int maximum) => Clock.CyclesWithin(ticks, maximum);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -198,9 +168,6 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     ///  </para>
     /// </remarks>
     public bool Accelerated => FastCassette && _machine.Cassette.Motor;
-
-    /// <inheritdoc/>
-    public IDebugCallStack CallStack => _calls;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -251,12 +218,6 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     public IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
-
-    /// <inheritdoc/>
-    public Enum ReadArea(ushort address) => _machine.Bus.Area(address);
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The stack pointer points into page one.
@@ -267,23 +228,7 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public bool StepCycle()
-    {
-        ProcessorRegisters before = _machine.Processor.Registers;
-        bool wasBoundary = _machine.Processor.IsInstructionBoundary;
-        _machine.StepCycle();
-        _calls.Observe(_machine.LastCycle, before, _machine.Processor.Registers, wasBoundary, _machine.Processor.IsInstructionBoundary);
-        if (_held != 0 && MachineTicks >= _releaseAt) { Release(); }
-        if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
-        {
-            throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
-        }
-
-        return _machine.Processor.FetchedOpcode;
-    }
-
-    /// <inheritdoc/>
-    public void RunCycles(int cycles) => Run(cycles, ulong.MaxValue);
+    public override void RunCycles(int cycles) => Run(cycles, ulong.MaxValue);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -299,14 +244,11 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
         for (int count = 0; count < maximum && MachineTicks - start < ticks; count++)
         {
             _machine.StepCycle();
-            if (_held != 0 && MachineTicks >= _releaseAt) { Release(); }
+            ReleaseWhenDue();
         }
 
-        _calls.Reset();
-        if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
-        {
-            throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
-        }
+        Stepper.Calls.Reset();
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status);
     }
 
     /// <inheritdoc/>
@@ -321,17 +263,6 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
         or AtariMemoryArea.FloatingPoint
         or AtariMemoryArea.LeftCartridge
         or AtariMemoryArea.RightCartridge;
-
-    /// <inheritdoc/>
-    /// <exception cref="ArgumentException">The address is not RAM.</exception>
-    public void Poke(ushort address, byte value)
-    {
-        if (!CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
-        MemoryInspection.Poke(address, value);
-    }
-
-    /// <inheritdoc/>
-    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -386,7 +317,7 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     ///   <see cref="SystemResetKey"/>, the highest of the keys that type nothing.
     ///  </para>
     /// </remarks>
-    public int MaximumKey => SystemResetKey;
+    public override int MaximumKey => SystemResetKey;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -396,7 +327,7 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     ///   <see cref="BreakKey"/> and <see cref="SystemResetKey"/>.
     ///  </para>
     /// </remarks>
-    public bool Key(int code)
+    public override bool Key(int code)
     {
         if (code < 0x80) { return _machine.Keyboard.Type((byte)code); }
         if (code is < StartKey or > SystemResetKey) { return false; }
@@ -408,40 +339,19 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
+    protected override ResetKind ResetKind => ResetKind.PowerOn;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   Powers the machine off and on: the 400's and 800's SYSTEM RESET is an interrupt the OS takes as a warm start,
     ///   which <see cref="SystemResetKey"/> presses.
     ///  </para>
     /// </remarks>
-    public void Reset()
+    public override void Reset()
     {
         Release();
-        _machine.PowerOn();
-        _resetPending = true;
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The stop is at the OS's first instruction, where the reset vector points.
-    ///  </para>
-    /// </remarks>
-    public bool TakeResetStop()
-    {
-        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry) { return false; }
-        _resetPending = false;
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public JsonObject? TakeAudio()
-    {
-        if (_sound is null) { return null; }
-        _machine.Audio.Flush();
-        return _sound.Take() is { } samples
-            ? new JsonObject { ["rate"] = _sound.SampleRate, ["channels"] = _sound.Channels, ["samples"] = samples }
-            : null;
+        base.Reset();
     }
 
     /// <inheritdoc/>
@@ -463,7 +373,7 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
             ["cycles"] = CycleCount,
             ["video"] = VideoState(),
             ["media"] = MediaState(),
-            ["sound"] = _soundMode,
+            ["sound"] = SoundMode,
             ["screen"] = _screen,
             ["screens"] = Screens.ToJsonArray(),
             ["running"] = running
@@ -553,27 +463,20 @@ internal sealed partial class AtariDebugTarget : IDebugTarget
         if (held) { keys.Press(code); } else { keys.Release(code); }
     }
 
+    /// <summary>
+    ///  Lets go of the console key, BREAK or SYSTEM RESET held down once it has been held long enough.
+    /// </summary>
+    internal void ReleaseWhenDue()
+    {
+        if (_held != 0 && MachineTicks >= _releaseAt) { Release(); }
+    }
+
     // Lets go of the key held, if any.
     private void Release()
     {
         if (_held == 0) { return; }
         Hold(_held, held: false);
         _held = 0;
-    }
-
-    // off attaches no sink; speaker hears POKEY and the console speaker through the TV, in mono.
-    private void SetSound(string mode)
-    {
-        AtariAudio audio = _machine.Audio;
-        _sound = mode switch
-        {
-            "off" => null,
-            "speaker" => new DebugAudioSink(channels: 1, audio.SampleRate),
-            _ => throw new ArgumentException("sound must be off or speaker.")
-        };
-
-        audio.Sink = _sound;
-        _soundMode = mode;
     }
 
     // The RAM from $0700 to the top of memory, and nothing above it to $8000 on a machine with less than 32 KB.

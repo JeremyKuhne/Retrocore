@@ -108,7 +108,7 @@ try {
     await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
     await assert.rejects(request("launch", { machine: "vic20", sdkRoms, video: "secam" }), /video must be ntsc or pal/);
     await assert.rejects(request("launch", { machine: "vic20", sdkRoms, ramExpansion: "64k" }), /ramExpansion must be none, 3k/);
-    await assert.rejects(request("launch", { machine: "vic20", sdkRoms, sound: "loud" }), /sound must be speaker or off/);
+    await assert.rejects(request("launch", { machine: "vic20", sdkRoms, sound: "loud" }), /sound must be off or speaker/);
 
     // Boot: BASIC 2's banner, the unexpanded machine's free bytes, and READY.
     await launch({});

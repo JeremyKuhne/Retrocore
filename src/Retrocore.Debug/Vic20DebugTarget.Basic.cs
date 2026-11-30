@@ -154,7 +154,7 @@ internal sealed partial class Vic20DebugTarget
         registers.StackPointer = stack;
         registers.ProgramCounter = rom.Prompt;
         _machine.Processor.Registers = registers;
-        _calls.Reset();
+        Stepper.Calls.Reset();
     }
 
     /// <summary>

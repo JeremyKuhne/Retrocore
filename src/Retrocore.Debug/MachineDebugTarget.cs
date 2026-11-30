@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
 
@@ -29,7 +30,9 @@ internal abstract class MachineDebugTarget<TStepper> where TStepper : struct, IS
     private readonly IMachineLifecycle _lifecycle;
     private readonly IKeyboard _keyboard;
     private readonly IMemoryInspection _memory;
+    private readonly IAudioSource? _audio;
     private TStepper _stepper;
+    private DebugAudioSink? _sound;
     private bool _resetPending;
 
     /// <summary>
@@ -51,6 +54,7 @@ internal abstract class MachineDebugTarget<TStepper> where TStepper : struct, IS
         _lifecycle = machine as IMachineLifecycle ?? throw Missing(nameof(IMachineLifecycle));
         _keyboard = machine as IKeyboard ?? throw Missing(nameof(IKeyboard));
         _memory = machine as IMemoryInspection ?? throw Missing(nameof(IMemoryInspection));
+        _audio = machine as IAudioSource;
     }
 
     /// <summary>
@@ -89,7 +93,12 @@ internal abstract class MachineDebugTarget<TStepper> where TStepper : struct, IS
     public virtual int? PendingKeys => _keyboard.Pending;
 
     /// <summary>
-    ///  Gets the kind of reset <see cref="Reset"/> does: the machine's reset key, or a power-on where it has none.
+    ///  Gets the sound the panel plays: <c>off</c>, or <c>speaker</c>, the machine's sound.
+    /// </summary>
+    protected string SoundMode { get; private set; } = "off";
+
+    /// <summary>
+    ///  Gets the kind of reset <see cref="Reset()"/> does: the machine's reset key, or a power-on where it has none.
     /// </summary>
     protected virtual ResetKind ResetKind => ResetKind.Warm;
 
@@ -115,9 +124,15 @@ internal abstract class MachineDebugTarget<TStepper> where TStepper : struct, IS
     public virtual bool Key(int code) => _keyboard.Type(code);
 
     /// <inheritdoc cref="IDebugTarget.Reset"/>
-    public virtual void Reset()
+    public virtual void Reset() => Reset(ResetKind);
+
+    /// <summary>
+    ///  Resets the machine, then stops where the reset's handler starts, as <see cref="TakeResetStop"/> finds it.
+    /// </summary>
+    /// <param name="kind">The kind of reset, one the machine supports.</param>
+    protected void Reset(ResetKind kind)
     {
-        _lifecycle.Reset(ResetKind);
+        _lifecycle.Reset(kind);
         _resetPending = true;
     }
 
@@ -127,6 +142,36 @@ internal abstract class MachineDebugTarget<TStepper> where TStepper : struct, IS
         if (!_resetPending || !IsInstructionBoundary || !_lifecycle.AtResetEntry) { return false; }
         _resetPending = false;
         return true;
+    }
+
+    /// <inheritdoc cref="IDebugTarget.TakeAudio"/>
+    public JsonObject? TakeAudio()
+    {
+        if (_sound is null) { return null; }
+        _audio?.Flush();
+        return _sound.Take() is { } samples
+            ? new JsonObject { ["rate"] = _sound.SampleRate, ["channels"] = _sound.Channels, ["samples"] = samples }
+            : null;
+    }
+
+    /// <summary>
+    ///  Sets the sound the panel plays: <c>off</c> attaches no sink, and <c>speaker</c> one with the machine's
+    ///  channels.
+    /// </summary>
+    /// <param name="mode"><c>off</c> or <c>speaker</c>.</param>
+    /// <exception cref="ArgumentException">The mode is neither, or the machine has no sound.</exception>
+    internal void SetSound(string mode)
+    {
+        IAudioSource audio = _audio ?? throw new ArgumentException("This machine has no sound.");
+        _sound = mode switch
+        {
+            "off" => null,
+            "speaker" => new DebugAudioSink(audio.Channels, audio.SampleRate),
+            _ => throw new ArgumentException("sound must be off or speaker.")
+        };
+
+        audio.Attach(_sound);
+        SoundMode = mode;
     }
 
     private static ArgumentException Missing(string capability) =>

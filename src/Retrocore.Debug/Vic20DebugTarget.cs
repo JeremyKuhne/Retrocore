@@ -16,7 +16,8 @@ namespace Retrocore.Debug;
 ///  The Commodore VIC-20 as the debugger sees it: a 6502, BASIC and the kernal, the VIC's screen and sound, the
 ///  keyboard, the Datasette, a cartridge, and 1540 and 1541 drives on the serial bus.
 /// </summary>
-internal sealed partial class Vic20DebugTarget : IDebugTarget
+internal sealed partial class Vic20DebugTarget
+    : MachineDebugTarget<Mos6502Stepper<Vic20DebugTarget.Core>>, IDebugTarget
 {
     /// <inheritdoc cref="Vic20Machine.RestoreKey"/>
     internal const int RestoreKey = Vic20Machine.RestoreKey;
@@ -33,14 +34,9 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     private static readonly DebugRegisters s_registers = new(M6502Isa.Description);
 
     private readonly Vic20Machine _machine;
-    private readonly DebugCallStack _calls;
     private readonly byte[] _pixels;
     private readonly Vic20CharacterSet _characters;
     private string _screen = DebugScreens.Color;
-    private bool _resetPending;
-    private DebugAudioSink? _sound;
-    private string _soundMode = "off";
-
     // A key that types no character, held down until the cycle count reaches the release.
     private int _held;
     private ulong _releaseAt;
@@ -50,9 +46,10 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     /// </summary>
     /// <param name="machine">The machine.</param>
     internal Vic20DebugTarget(Vic20Machine machine)
+        : base(machine)
     {
         _machine = machine;
-        _calls = new(machine.Bus.Peek);
+        Stepper = new(new Core(this, machine), machine.Bus.Peek);
         _pixels = new byte[machine.Vic.Width * machine.Vic.Height * 4];
         _characters = new(machine);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
@@ -62,7 +59,7 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
-                return new JsonObject { ["mode"] = _soundMode };
+                return new JsonObject { ["mode"] = SoundMode };
             }
         };
     }
@@ -124,9 +121,6 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary;
-
-    /// <inheritdoc/>
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
@@ -138,35 +132,12 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     public int StackMask => 0xFF;
 
     /// <inheritdoc/>
-    public bool InInstruction => _machine.Processor.CurrentOpCode is not null;
-
-    /// <inheritdoc/>
-    public ulong CycleCount => _machine.Processor.CycleCount;
-
-    /// <inheritdoc/>
-    public IMachineClock Clock => _machine;
-
-    /// <inheritdoc/>
-    public IMemoryInspection MemoryInspection => _machine;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   1,022,727 Hz on NTSC and 1,108,404 Hz on PAL, rounded to a whole hertz.
-    ///  </para>
-    /// </remarks>
-    public int ClockHertz => Clock.ReferenceHertz;
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The machine runs as fast as it can while the Datasette plays or records, unless the launch asks not to.
     ///  </para>
     /// </remarks>
     public bool Accelerated => FastCassette && _machine.Cassette.Activity != DeviceActivity.Idle;
-
-    /// <inheritdoc/>
-    public IDebugCallStack CallStack => _calls;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -202,16 +173,13 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     public IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The expansion's RAM reads as RAM, as the built-in 5K does, so a program loaded anywhere in RAM is in its
     ///   <see cref="ProgramArea"/>: on an expanded VIC-20 machine code usually lives in block 1, from <c>$2000</c>.
     ///  </para>
     /// </remarks>
-    public Enum ReadArea(ushort address) => _machine.Bus.Area(address) switch
+    public override Enum ReadArea(ushort address) => _machine.Bus.Area(address) switch
     {
         Vic20MemoryArea.ExpansionRam => Vic20MemoryArea.Ram,
         Vic20MemoryArea area => area
@@ -226,41 +194,6 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     public int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
-
-    /// <inheritdoc/>
-    public bool StepCycle()
-    {
-        ProcessorRegisters before = _machine.Processor.Registers;
-        bool wasBoundary = _machine.Processor.IsInstructionBoundary;
-        _machine.StepCycle();
-        ReleaseWhenDue();
-        ProcessorCycle cycle = _machine.LastCycle;
-        if (cycle.IsOpcodeFetch && !cycle.IsStalled) { _returnedFromInterrupt = cycle.Value == RtiOpcode; }
-        _calls.Observe(cycle, before, _machine.Processor.Registers, wasBoundary, _machine.Processor.IsInstructionBoundary);
-        if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
-        {
-            throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
-        }
-
-        return _machine.Processor.FetchedOpcode;
-    }
-
-    /// <inheritdoc/>
-    public void RunCycles(int cycles)
-    {
-        for (int count = 0; count < cycles; count++)
-        {
-            _machine.StepCycle();
-            ReleaseWhenDue();
-        }
-
-        _calls.Reset();
-        _returnedFromInterrupt = false;
-        if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
-        {
-            throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
-        }
-    }
 
     /// <inheritdoc/>
     public (ushort Target, int Length)? CallAt(ushort address) =>
@@ -285,26 +218,6 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     /// </remarks>
     public bool InRom(ushort address) =>
         _machine.Bus.Area(address) is Vic20MemoryArea.Basic or Vic20MemoryArea.Kernal || InChrget(address);
-
-    /// <inheritdoc/>
-    /// <exception cref="ArgumentException">The address is not RAM.</exception>
-    public void Poke(ushort address, byte value)
-    {
-        if (!CanPoke(address))
-        {
-            throw new ArgumentException($"${address:X4} is not RAM.");
-        }
-
-        MemoryInspection.Poke(address, value);
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   Colour RAM holds four bits; the high four of a byte written there are lost.
-    ///  </para>
-    /// </remarks>
-    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -355,7 +268,7 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     ///   second.
     ///  </para>
     /// </remarks>
-    public bool Key(int code)
+    public override bool Key(int code)
     {
         if (code is >= 0 and <= 0xFF) { return _machine.Keyboard.Type((byte)code); }
         if (code is < RestoreKey or > CommodoreShiftKey) { return false; }
@@ -367,7 +280,7 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public int MaximumKey => CommodoreShiftKey;
+    public override int MaximumKey => CommodoreShiftKey;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -377,29 +290,10 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
     ///   kernal starts again from its reset vector, starting a cartridge that signs itself.
     ///  </para>
     /// </remarks>
-    public void Reset()
+    public override void Reset()
     {
         Release();
-        _machine.Reset();
-        _resetPending = true;
-    }
-
-    /// <inheritdoc/>
-    public bool TakeResetStop()
-    {
-        if (!_resetPending || !IsInstructionBoundary) { return false; }
-        _resetPending = false;
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public JsonObject? TakeAudio()
-    {
-        if (_sound is null) { return null; }
-        _machine.Vic.FlushAudio();
-        return _sound.Take() is { } samples
-            ? new JsonObject { ["rate"] = _sound.SampleRate, ["channels"] = _sound.Channels, ["samples"] = samples }
-            : null;
+        base.Reset();
     }
 
     /// <inheritdoc/>
@@ -421,7 +315,7 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
             ["cycles"] = CycleCount,
             ["video"] = VideoState(),
             ["media"] = MediaState(),
-            ["sound"] = _soundMode,
+            ["sound"] = SoundMode,
             ["screen"] = _screen,
             ["screens"] = Screens.ToJsonArray(),
             ["running"] = running
@@ -461,7 +355,7 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
                 "The board's processor, clocked from the VIC's crystal: NTSC's 14.318 MHz divided by 14, PAL's 4.434 MHz divided by 4."),
             new("rom", "ROM", RomText(), "The dumps in romDirectory or RETROCORE_VIC20_ROMS, under MAME's names; without them, built from the SDK's sources."),
             new("memory", "Memory", MemoryText(machine.Bus.Expansion), "The launch's ramExpansion option: none, 3k, 8k, 16k, 24k or 32k."),
-            new("sound", "Sound", _soundMode == "off" ? "off" : "the VIC's four voices", "The launch's sound option: speaker plays the VIC's three tones and noise, as the TV does; off is silent."),
+            new("sound", "Sound", SoundMode == "off" ? "off" : "the VIC's four voices", "The launch's sound option: speaker plays the VIC's three tones and noise, as the TV does; off is silent."),
             new("cassette", "Cassette", "C2N Datasette", "The Datasette on the cassette port.", [machine.Cassette.Id]),
             new("cartridge", "Cartridge", CartridgeText(), "The launch's cartridge option: a MAME chip file, a .prg or a VICE .crt, or a list of chips."),
             .. DiskRows()
@@ -570,24 +464,12 @@ internal sealed partial class Vic20DebugTarget : IDebugTarget
         _held = 0;
     }
 
-    private void ReleaseWhenDue()
+    /// <summary>
+    ///  Lets go of the key held down once it has been held long enough.
+    /// </summary>
+    internal void ReleaseWhenDue()
     {
         if (_held != 0 && CycleCount >= _releaseAt) { Release(); }
-    }
-
-    // off attaches no sink; speaker plays the VIC's stereo samples, as the TV's speaker plays them.
-    private void SetSound(string mode)
-    {
-        Vic6560 vic = _machine.Vic;
-        _sound = mode switch
-        {
-            "off" => null,
-            "speaker" => new DebugAudioSink(channels: 2, vic.SampleRate),
-            _ => throw new ArgumentException("sound must be speaker or off.")
-        };
-
-        vic.AudioSink = _sound;
-        _soundMode = mode;
     }
 
     private JsonObject VideoState() => new JsonObject

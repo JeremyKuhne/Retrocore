@@ -622,7 +622,16 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary;
+    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary && !IsIdle;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A 6502 waiting in WAI for an interrupt. The enhanced IIe's Rockwell 65C02 has no WAI, and the other models'
+    ///   NMOS 6502 none either, so it is never idle; the check keeps the stop rule the other 6502 targets have.
+    ///  </para>
+    /// </remarks>
+    public bool IsIdle => _machine.Processor.Status == ProcessorExecutionStatus.Waiting;
 
     /// <inheritdoc/>
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
@@ -783,10 +792,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
             _calls.Observe(cycle, before, _machine.Processor.Registers, wasBoundary, _machine.Processor.IsInstructionBoundary);
         }
 
-        if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
-        {
-            throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
-        }
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status);
     }
 
     /// <inheritdoc/>
@@ -796,10 +802,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         _calls.Reset();
         _goneFetching = false;
         _returnedFromInterrupt = false;
-        if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
-        {
-            throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
-        }
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status);
     }
 
     /// <inheritdoc/>

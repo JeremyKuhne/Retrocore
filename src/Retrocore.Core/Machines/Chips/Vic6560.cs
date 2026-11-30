@@ -91,10 +91,6 @@ public sealed class Vic6560 : IVideoSource
     private readonly int[] _prescale = new int[4];
     private readonly int[] _divider = new int[4];
     private readonly bool[] _voiceHigh = new bool[4];
-
-    // The voices' mixed level, kept until a voice's wave or a sound register changes.
-    private float _level;
-    private bool _levelDirty = true;
     private readonly float[] _samples = new float[SampleBufferLength];
     private readonly double _cyclesPerSample;
     private readonly float _highPass;
@@ -280,11 +276,7 @@ public sealed class Vic6560 : IVideoSource
     /// </summary>
     /// <param name="register">The register, 0-15.</param>
     /// <param name="value">The value.</param>
-    public void Write(int register, byte value)
-    {
-        _registers[register & 15] = value;
-        _levelDirty = true;
-    }
+    public void Write(int register, byte value) => _registers[register & 15] = value;
 
     /// <summary>
     ///  Advances the chip one bus cycle: draws its four dots, runs the sound and moves the beam.
@@ -477,7 +469,6 @@ public sealed class Vic6560 : IVideoSource
             }
 
             _divider[voice] = (register + 1) & 0x7F;
-            _levelDirty = true;
             bool enabled = (register & 0x80) != 0;
             if (voice < 3)
             {
@@ -496,19 +487,13 @@ public sealed class Vic6560 : IVideoSource
             _voiceHigh[3] = (_noiseShift & 1) != 0;
         }
 
-        if (_levelDirty)
+        int on = 0;
+        for (int voice = 0; voice < 4; voice++)
         {
-            int on = 0;
-            for (int voice = 0; voice < 4; voice++)
-            {
-                if ((_registers[10 + voice] & 0x80) != 0 && _voiceHigh[voice]) { on++; }
-            }
-
-            _level = on * (_registers[14] & 15) / 60f;
-            _levelDirty = false;
+            if ((_registers[10 + voice] & 0x80) != 0 && _voiceHigh[voice]) { on++; }
         }
 
-        float level = _level;
+        float level = on * (_registers[14] & 15) / 60f;
         if (_samplePhase + 1 >= _cyclesPerSample)
         {
             double part = _cyclesPerSample - _samplePhase;

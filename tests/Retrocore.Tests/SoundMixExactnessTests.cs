@@ -14,7 +14,8 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The hashes were taken from the mixers that summed the channels on every read, so a change to when a mix is
-///   recomputed that misses one of the writes or steps that change it changes the hash.
+///   recomputed that misses one of the writes or steps that change it changes the hash. The VIC still sums its voices
+///   each cycle, as keeping its mix gained nothing measurable; its pin guards a later attempt.
 ///  </para>
 /// </remarks>
 [TestClass]

@@ -22,33 +22,26 @@ namespace Retrocore.Debug;
 ///   are the sense switches) and <c>baudRate</c> (the 88-2SIO's, default 9600).
 ///  </para>
 /// </remarks>
-internal sealed class AltairDebugTarget : IDebugTarget
+internal sealed partial class AltairDebugTarget
+    : MachineDebugTarget<I8080Stepper<AltairDebugTarget.Core>>, IDebugTarget
 {
     private static readonly DebugRegisters s_registers = new(I8080Isa.Description);
 
     private readonly AltairMachine _machine;
-    private readonly I8080CallStack _calls;
     private readonly byte[] _pixels;
 
     // The ADM-3A's phosphor was white; a monitor of another phosphor shows it in that color.
     private string _screen = DebugScreens.White;
-    private DebugFrame _beforeInstruction;
-    private bool _instruction;
-
     // Whether the instruction in progress began with an interrupt acknowledge, rather than an opcode fetch, and whether
-    // it fetched anything at all: a halted 8080's idle states fetch nothing and are not instructions.
-    private bool _interrupt;
-    private bool _fetched;
-    private bool _resetPending;
-
     /// <summary>
     ///  Wraps a machine.
     /// </summary>
     /// <param name="machine">The machine.</param>
     internal AltairDebugTarget(AltairMachine machine)
+        : base(machine)
     {
         _machine = machine;
-        _calls = new(this, is8085: false);
+        Stepper = new(new Core(machine), this, is8085: false);
         _pixels = new byte[machine.Terminal.Width * machine.Terminal.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
@@ -184,34 +177,7 @@ internal sealed class AltairDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   A halted 8080 is between instructions in each idle state, with PC past its HLT; it is not at a boundary for the
-    ///   debugger until an interrupt or reset sends it on, so breakpoints and steps wait for that.
-    ///  </para>
-    /// </remarks>
-    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary && !IsIdle;
-
-    /// <inheritdoc/>
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
-
-    /// <inheritdoc/>
-    public bool InInstruction => _instruction;
-
-    /// <inheritdoc/>
-    public bool IsIdle => _machine.Processor.IsHalted;
-
-    /// <inheritdoc/>
-    public ulong CycleCount => _machine.Processor.CycleCount;
-
-    /// <inheritdoc/>
-    public IMachineClock Clock => _machine;
-
-    /// <inheritdoc/>
-    public IMemoryInspection MemoryInspection => _machine;
-
-    /// <inheritdoc/>
-    public int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     public bool Accelerated =>
@@ -221,9 +187,6 @@ internal sealed class AltairDebugTarget : IDebugTarget
     ///  Gets the drive doing disk I/O, rather than one whose loaded head is parked.
     /// </summary>
     internal AltairDiskDrive? ActiveDisk => _machine.Bus.Disk is { IsBusy: true } disk ? disk.Selected : null;
-
-    /// <inheritdoc/>
-    public IDebugCallStack CallStack => _calls;
 
     /// <inheritdoc/>
     public int DefaultLoadAddress => 0x0100;
@@ -280,45 +243,8 @@ internal sealed class AltairDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
-
-    /// <inheritdoc/>
-    public Enum ReadArea(ushort address) => _machine.Bus.Area(address);
-
-    /// <inheritdoc/>
     public int? PointsTo(IsaRegister register, long value) =>
         register.Bits >= 16 && register.Name != "PSW" ? (int)(value & 0xFFFF) : null;
-
-    /// <inheritdoc/>
-    public bool StepCycle()
-    {
-        if (_machine.Processor.IsInstructionBoundary && !_instruction)
-        {
-            _beforeInstruction = Frame;
-            _instruction = true;
-            _interrupt = false;
-            _fetched = false;
-        }
-
-        _machine.StepCycle();
-        _fetched |= _machine.Processor.FetchedOpcode;
-        _interrupt |= _machine.LastCycle.Operation == BusOperation.InterruptAcknowledge;
-        if (_machine.Processor.IsInstructionBoundary && _instruction)
-        {
-            _instruction = false;
-            if (_fetched) { _calls.Complete(_beforeInstruction, Frame, _interrupt); }
-        }
-
-        return _machine.Processor.FetchedOpcode;
-    }
-
-    /// <inheritdoc/>
-    public void RunCycles(int cycles)
-    {
-        for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
-        _calls.Reset();
-        _instruction = false;
-    }
 
     /// <inheritdoc/>
     public (ushort Target, int Length)? CallAt(ushort address)
@@ -334,20 +260,6 @@ internal sealed class AltairDebugTarget : IDebugTarget
 
     /// <inheritdoc/>
     public string? Trap(ushort address) => null;
-
-    /// <inheritdoc/>
-    public void Poke(ushort address, byte value)
-    {
-        if (!CanPoke(address))
-        {
-            throw new ArgumentException($"${address:X4} is not RAM.");
-        }
-
-        MemoryInspection.Poke(address, value);
-    }
-
-    /// <inheritdoc/>
-    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -386,31 +298,10 @@ internal sealed class AltairDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool Key(int code)
+    public override void Reset()
     {
-        _machine.Terminal.Type((byte)code);
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public void Reset()
-    {
-        _machine.Reset();
-        _calls.Reset();
-        _instruction = false;
-        _resetPending = true;
-    }
-
-    /// <inheritdoc/>
-    public bool TakeResetStop()
-    {
-        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry)
-        {
-            return false;
-        }
-
-        _resetPending = false;
-        return true;
+        base.Reset();
+        Stepper.Forget();
     }
 
     /// <inheritdoc/>

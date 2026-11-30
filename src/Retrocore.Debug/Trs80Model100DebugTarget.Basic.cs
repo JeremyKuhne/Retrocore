@@ -238,13 +238,15 @@ internal sealed partial class Trs80Model100DebugTarget
         registers.SP = stack;
         registers.PC = rom.Prompt;
         _machine.Processor.Registers = registers;
-        _calls.Reset();
+        Stepper.Calls.Reset();
         _inBasic = true;
     }
 
-    // Notes, at an instruction, whether BASIC is the program running: the menu's entry says not, BASIC's command loop
-    // and statements say so.
-    private void TrackBasic()
+    /// <summary>
+    ///  Notes, at an instruction, whether BASIC is the program running: the menu's entry says not, BASIC's command loop
+    ///  and statements say so.
+    /// </summary>
+    internal void TrackBasic()
     {
         if (_basicRom is not { } rom) { return; }
         ushort pc = _machine.Processor.Registers.PC;

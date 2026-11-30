@@ -23,9 +23,6 @@ internal readonly struct Wdc65C02TestCore(Processor<RecordingBus> cpu) : IMos650
     public bool InInstruction => cpu.CurrentOpCode is not null;
 
     /// <inheritdoc/>
-    public bool FetchedOpcode => cpu.FetchedOpcode;
-
-    /// <inheritdoc/>
     public ProcessorExecutionStatus Status => cpu.Status;
 
     /// <inheritdoc/>

@@ -26,9 +26,6 @@ internal sealed partial class BbcDebugTarget
         public bool InInstruction => machine.Processor.CurrentOpCode is not null;
 
         /// <inheritdoc/>
-        public bool FetchedOpcode => machine.Processor.FetchedOpcode;
-
-        /// <inheritdoc/>
         public ProcessorExecutionStatus Status => machine.Processor.Status;
 
         /// <inheritdoc/>

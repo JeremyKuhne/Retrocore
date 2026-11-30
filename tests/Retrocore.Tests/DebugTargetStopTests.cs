@@ -67,6 +67,32 @@ public class DebugTargetStopTests
     }
 
     /// <summary>
+    ///  What a traced 6502 step returns is whether the cycle fetched an opcode, as the CPU's own
+    ///  <see cref="Processor{TBus}.FetchedOpcode"/> says, on every cycle: the reset's, each instruction's, and the idle
+    ///  ones of a WAI.
+    /// </summary>
+    [TestMethod]
+    public void StepReturnsTheCpusFetchedOpcode()
+    {
+        // $0200: NOP, JSR $0210, where LDA #$12 and WAI.
+        (Processor<RecordingBus> cpu, Mos6502Stepper<Wdc65C02TestCore> stepper) = Wdc65C02(0xEA, 0x20, 0x10, 0x02);
+        cpu.Bus.Memory[0x0210] = 0xA9;
+        cpu.Bus.Memory[0x0211] = 0x12;
+        cpu.Bus.Memory[0x0212] = 0xCB;
+
+        int fetches = 0;
+        for (int cycle = 0; cycle < 60; cycle++)
+        {
+            bool fetched = stepper.Step();
+            fetched.Should().Be(cpu.FetchedOpcode, $"cycle {cycle}");
+            if (fetched) { fetches++; }
+        }
+
+        fetches.Should().Be(4, "NOP, JSR, LDA and WAI each fetch once, and the wait fetches nothing");
+        cpu.Status.Should().Be(ProcessorExecutionStatus.Waiting);
+    }
+
+    /// <summary>
     ///  A 65C02 that runs STP stops, and ends a traced run and an untraced one, each from a CPU that reaches the STP
     ///  itself.
     /// </summary>

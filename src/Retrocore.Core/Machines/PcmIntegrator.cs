@@ -142,8 +142,8 @@ public sealed class PcmIntegrator
 
     /// <summary>
     ///  Integrates one tick of a mono source's clock: the sample goes to both channels. A source uses these one-level
-    ///  overloads or the two-level ones, not both, as each keeps only the integrals and filter it needs: mixed, the right
-    ///  channel's would go stale.
+    ///  overloads or the two-level ones, not both, as each keeps only the integrals and filter it needs: mixed, the
+    ///  right channel's would go stale.
     /// </summary>
     /// <param name="level">The level.</param>
     public void Tick(float level)

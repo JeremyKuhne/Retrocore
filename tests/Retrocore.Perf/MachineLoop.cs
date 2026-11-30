@@ -15,7 +15,8 @@ namespace Retrocore.Perf;
 internal abstract class MachineLoop : DisposableBase
 {
     /// <summary>
-    ///  The emulated seconds each machine runs after its last boot key, long enough for the slowest to show its prompt.
+    ///  The emulated seconds a machine runs after its last boot key unless its case says longer, long enough for those
+    ///  that boot from ROM to show their prompts.
     /// </summary>
     internal const int SettleSeconds = 6;
 

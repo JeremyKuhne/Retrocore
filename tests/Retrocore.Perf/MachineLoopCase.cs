@@ -53,6 +53,17 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
     private static string PetRomDirectory => Environment.GetEnvironmentVariable("RETROCORE_PET_ROMS")
         ?? Path.Join(ExternalRoot, "pet-roms", "extract");
 
+    // The disks the drive cases boot, where the tests read them.
+    private static string AtariMedia => Path.Join(ExternalRoot, "atari8-media");
+
+    private static string Trs80Disks => Path.Join(ExternalRoot, "trs80-disks");
+
+    private static string KayproDisks => Environment.GetEnvironmentVariable("RETROCORE_KAYPRO")
+        ?? Path.Join(ExternalRoot, "kaypro");
+
+    private static string Apple3Disks => Environment.GetEnvironmentVariable("RETROCORE_APPLE3_DISKS")
+        ?? Path.Join(ExternalRoot, "apple3-disks");
+
     // MAME's c64 set, where C64MachineTests reads it.
     private static string C64RomDirectory => Path.Join(
         Environment.GetEnvironmentVariable("RETROCORE_C64_ROMS") ?? Path.Join(ExternalRoot, "c64-roms", "extract"),
@@ -112,24 +123,23 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
             MissingC64Roms,
             () => new C64Loop(C64Roms.LoadFromDirectory(C64RomDirectory))),
 
-        // Drives and disk controllers attached and idle: each machine booted from its DOS to the DOS's prompt, where
-        // the motors stop, except the CoCo, whose Disk BASIC idles with no disk.
-        Booted(
-            "atari800-810", "READY", "", 30, "atari800", "atari8-media", "810_Master_Disk_DOS_2.0s_1980_Atari.atr"),
-        Booted(
-            "trs80-model1-fdc", "NEWDOS", "11/30/26\r12:00:00\r", 10,
-            "trs80-model1", "trs80-disks", "NEWDOS_80sssd_jv1.DSK"),
-        Booted("trs80-model3-fdc", "LDOS", "11/30/86\r", 10, "trs80-model3", "trs80-disks", "LDOS513.dsk") with
+        // Drives and disk controllers attached and idle, where the motors stop: each machine booted from its disk to
+        // the prompt it then waits at (BASIC's on the Atari, with DOS 2.0S under it, and Business BASIC's on the Apple
+        // III), and the CoCo, whose Disk BASIC idles with no disk.
+        Booted("atari800-810", "READY", "", 30, "atari800", AtariMedia, "810_Master_Disk_DOS_2.0s_1980_Atari.atr"),
+        Booted("trs80-model1-fdc", "NEWDOS/80 READY", "", 10, "trs80-model1", Trs80Disks, "NEWDOS_80sssd_jv1.DSK"),
+        Booted("trs80-model3-fdc", "LDOS Ready", "11/30/86\r\r", 10, "trs80-model3", Trs80Disks, "LDOS513.dsk") with
         {
             Lead = 10
         },
-        Booted("trs80-model2", "TRSDOS", "11/30/1986\r\r", 10, "trs80-model2", "trs80-disks", "M2TRSDOS20A.imd") with
+        Booted("trs80-model2", "TRSDOS READY", "11/30/1986\r12.00.00\r", 10, "trs80-model2", Trs80Disks,
+            "M2TRSDOS20A.imd") with
         {
             Lead = 40
         },
-        Booted("kaypro2", "A>", "", MachineLoop.SettleSeconds, "kaypro2", "kaypro", "cpm22-rom149.img"),
+        Booted("kaypro2", "A>", "", 10, "kaypro2", KayproDisks, "cpm22-rom149.img"),
         Launch("coco2-fdc", "OK", "", """{ "machine": "coco", "diskController": true }"""),
-        Booted("apple3", ")", "", 60, "apple3", "apple3-disks", "Apple3BusBasic1.23.dsk"),
+        Booted("apple3", ")", "", 60, "apple3", Apple3Disks, "Apple3BusBasic1.23.dsk"),
     ];
 
     // A machine that needs nothing outside the repository: its launch assembles its ROMs from the SDK's sources,
@@ -138,7 +148,7 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
         new(name, prompt, keys, () => null, () => new DebugTargetLoop(
             JsonNode.Parse(configuration) as JsonObject ?? throw new InvalidOperationException("A launch is an object.")));
 
-    // A machine booted from a disk of the external cache, at its DOS's prompt.
+    // A machine booted from a disk, at the prompt it then waits at.
     private static MachineLoopCase Booted(
         string name,
         string prompt,
@@ -148,7 +158,7 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
         string folder,
         string disk)
     {
-        string path = Path.Join(ExternalRoot, folder, disk);
+        string path = Path.Join(folder, disk);
         return new(name, prompt, keys,
             () => File.Exists(path) ? null : $"its disk, {path}, is missing.",
             () => new DebugTargetLoop(new JsonObject { ["machine"] = machine, ["disks"] = new JsonArray(path) }))

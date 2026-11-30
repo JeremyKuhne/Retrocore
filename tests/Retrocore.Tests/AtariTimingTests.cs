@@ -236,9 +236,9 @@ public class AtariTimingTests
     }
 
     /// <summary>
-    ///  A port A data read that WSYNC holds reaches the PIA on every held cycle, as the 6502 repeats it, but the
-    ///  repeats have the chip's effect of consecutive reads: the flags clear once and stay clear, and CA2's handshake
-    ///  strobe falls once and stays low, rather than pulsing or raising IRQ again.
+    ///  A port A data read that WSYNC holds, which the 6502 repeats on every held cycle, has the chip's effect of
+    ///  consecutive reads: the flags clear on the first held cycle and stay clear, and CA2's handshake strobe falls
+    ///  once and stays low, rather than pulsing or raising IRQ again.
     /// </summary>
     [TestMethod]
     public void WsyncHeldPiaReadClearsFlagsAndStrobesOnce()

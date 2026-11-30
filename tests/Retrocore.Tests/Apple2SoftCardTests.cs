@@ -405,6 +405,31 @@ public sealed class Apple2SoftCardTests
         card.Processor.Registers.A.Should().Be(0x00, "A was $FF after reset; INC A wrapped it");
     }
 
+    /// <summary>
+    ///  A Z80 given the bus and taken it again before it steps, as a 6502 read-modify-write of the switch can, still
+    ///  waits at the instruction it drained to.
+    /// </summary>
+    [TestMethod]
+    public void TakenBackBeforeItStepsStillWaitsAtTheInstruction()
+    {
+        BareZ80Card card = new();
+        card.Give();
+        for (int tState = 0; tState < 4; tState++) { card.StepTState(heldAddress: 0); }
+        card.Take();
+        card.StepTState(heldAddress: 0);
+        card.StepTState(heldAddress: 0);
+        card.WaitingAtInstruction.Should().BeTrue();
+
+        card.Give();
+        card.Take();
+        card.WaitingAtInstruction.Should().BeTrue("nothing of the instruction ran in between");
+        card.HeldTStates.Should().Be(2);
+
+        card.Give();
+        card.StepTState(heldAddress: 0);
+        card.WaitingAtInstruction.Should().BeFalse();
+    }
+
     private static Apple2Machine Machine(Apple2Model model)
     {
         Apple2Machine machine = new(model, SdkModules.BuildRoms(model, s_inputs));

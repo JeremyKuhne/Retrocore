@@ -414,8 +414,13 @@ try {
         await request("writeMemory", { memoryReference: "0x03F2", data: Buffer.from([0x00, 0x03, 0x03 ^ 0xA5]).toString("base64") });
         const next = (await request("disassemble", { memoryReference: "0xFE30", instructionCount: 1 })).instructions[0];
         assert.match(next.instruction, /jsr/i);
-        await request("setInstructionBreakpoints", { breakpoints: [{ instructionReference: "0x0314" }] });
+        // A breakpoint on the JSR stops the 6502 as it starts beside the Z80; the Z80's EX still counts all its
+        // T-states on its line, as it finishes on the 6502's steps after the stop.
+        await request("setInstructionBreakpoints", { breakpoints: [{ instructionReference: "0xFE30" }] });
         await request("continue", { threadId: 4 });
+        assert.equal((await stoppedOn("instruction breakpoint", 1)).instructionPointerReference, "0xFE30");
+        await request("setInstructionBreakpoints", { breakpoints: [{ instructionReference: "0x0314" }] });
+        await request("continue", { threadId: 1 });
         await stoppedOn("instruction breakpoint", 1);
         await request("setInstructionBreakpoints", { breakpoints: [] });
         const besideCounts = await request("retro/cycles");

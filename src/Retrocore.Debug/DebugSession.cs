@@ -128,6 +128,12 @@ internal sealed partial class DebugSession
     // every cycle.
     private ulong _pendingLineCycles;
 
+    // The SoftCard's Z80 while it finishes an instruction beside the 6502, that instruction's line, and the Z80's
+    // T-state count already counted on it.
+    private SoftCardDebugTarget? _z80Tail;
+    private (string Path, int Line)? _z80TailLine;
+    private ulong _z80TailMark;
+
     // The requests waiting for the lock running holds.
     private int _requestsWaiting;
     private bool _lineEntered;
@@ -2026,9 +2032,8 @@ internal sealed partial class DebugSession
         bool responding = false;
 
         // Once the 6502 starts an instruction beside the Z80, its line counts the Apple's cycles from there, each as it
-        // ends, as the 6502's own steps do, and the Z80's line the rest of its instruction's T-states.
+        // ends, as the 6502's own steps do; the Z80's line counts the rest of its instruction's T-states (_z80Tail).
         bool hostLine = false;
-        (string Path, int Line)? besideLine = null;
 
         // What the 6502 hit beside the Z80 counts toward the 6502's instruction, which goes on here.
         if (_hostDataHits.Count != 0 && IsMachineCpu(cpu))
@@ -2064,6 +2069,14 @@ internal sealed partial class DebugSession
             bool startsHostCycle = cpu is SoftCardDebugTarget { StartsHostCycle: true };
             if (startsHostCycle && !ReferenceEquals(Cpu, cpu) && Cpu.IsInstructionBoundary)
             {
+                // The rest of the Z80's instruction counts on its line, whether or not a stop comes first.
+                if (!hostLine && _z80Tail is null && _cycleSource is { } own && cpu is SoftCardDebugTarget z80)
+                {
+                    _z80Tail = z80;
+                    _z80TailLine = own;
+                    _z80TailMark = z80.TStates;
+                }
+
                 // The Z80's write that gave the bus back was its last access, so its data breakpoints apply now, on
                 // its own thread, before the 6502's breakpoint can take the stop.
                 if (_dataHits.Count != 0 && !DataStop(cpu)) { return false; }
@@ -2074,13 +2087,13 @@ internal sealed partial class DebugSession
                 }
 
                 // The 6502's instruction is observed as at any boundary, for its line and the call it may start.
-                if (!hostLine) { besideLine = _cycleSource; }
                 if (!Observe(Cpu)) { return false; }
                 hostLine = true;
             }
 
             ushort? hostBoundary = host is { IsInstructionBoundary: true } ? host.ProgramCounter : null;
             instruction |= cpu.StepCycle();
+            CountZ80Tail();
             if (host is { IsInstructionBoundary: false, IsIdle: false } && hostBoundary is { } hostAddress)
             {
                 // The 6502's stack has not moved on its response's first cycle, which pushes nothing.
@@ -2108,10 +2121,6 @@ internal sealed partial class DebugSession
 
             bool endsHostCycle = hostLine && cpu is SoftCardDebugTarget { StartsHostCycle: true };
             if (_cycleSource is not null && (!hostLine || endsHostCycle)) { _pendingLineCycles++; }
-            if (besideLine is { } own)
-            {
-                _lineCycles.Update(own, 1, entered: false, _cycleChangesOnly && !_sourceCyclesDirty);
-            }
 
             if (instruction && cpu.IsInstructionBoundary) { return _dataHits.Count == 0 || DataStop(cpu); }
 
@@ -2134,6 +2143,26 @@ internal sealed partial class DebugSession
         }
 
         throw new InvalidOperationException($"Instruction execution exceeded its {InstructionCycleBudget}-cycle budget.");
+    }
+
+    // Counts the T-states the Z80 runs finishing its instruction beside the 6502 on that instruction's line, in
+    // whichever CPU's steps they run, a stop between them included, up to the boundary the Z80 drains to.
+    private void CountZ80Tail()
+    {
+        if (_z80Tail is not { } z80) { return; }
+        Machines.Apple2.Z80Card card = z80.Card;
+        ulong now = card.DrainedAt ?? z80.TStates;
+        if (now > _z80TailMark && _z80TailLine is { } line)
+        {
+            _lineCycles.Update(line, now - _z80TailMark, entered: false, _cycleChangesOnly && !_sourceCyclesDirty);
+        }
+
+        _z80TailMark = now;
+        if (card.DrainedAt is not null || !card.Running || card.OwnsBus || !ReferenceEquals(_target?.Coprocessor, z80))
+        {
+            _z80Tail = null;
+            _z80TailLine = null;
+        }
     }
 
     // Stops where a reset reaches its handler, at a breakpoint there if one hits, so that the two stop once.

@@ -91,7 +91,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
 
     /// <summary>
     ///  Gets the T-states the instruction at the boundary has already run, while WAIT held its opcode fetch: its
-    ///  fetch's first T-state and the wait states, which ran before the 6502 took the bus.
+    ///  fetch's first T-state and the wait states, which ran beside the 6502 after the Z80 gave it the bus.
     /// </summary>
     internal ulong HeldTStates => Card.HeldTStates;
 
@@ -171,8 +171,9 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   WAIT holding the Z80 at its next opcode fetch, while the 6502 has the bus, is a boundary too: nothing of
-    ///   that instruction has run.
+    ///   WAIT holding the Z80 at its next opcode fetch, while the 6502 has the bus, is a boundary too, and stays one
+    ///   once the Z80 has the bus back until it steps: nothing of that instruction has run past its fetch's first
+    ///   T-state.
     ///  </para>
     /// </remarks>
     public bool IsInstructionBoundary => Card.Processor.IsInstructionBoundary || Card.WaitingAtInstruction;

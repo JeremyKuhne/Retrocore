@@ -72,8 +72,8 @@ public abstract class Z80Card
 
     /// <summary>
     ///  Gets whether WAIT holds the Z80 at the opcode fetch of its next instruction, with the 6502 running, or held it
-    ///  there and the Z80, given the bus back, has not stepped since: its PC is that instruction's address, and
-    ///  nothing of it has run.
+    ///  there and the Z80, given the bus back, has not stepped since: its PC is that instruction's address, and nothing
+    ///  of it has run past its fetch's first T-state.
     /// </summary>
     public bool WaitingAtInstruction => _drained && Processor.AccessSamplingWait == Z80MemoryAccess.OpcodeFetch;
 
@@ -82,6 +82,12 @@ public abstract class Z80Card
     ///  the wait states that held its read. Zero when it does not wait.
     /// </summary>
     public ulong HeldTStates => WaitingAtInstruction ? Processor.CycleCount - _drainedAt : 0;
+
+    /// <summary>
+    ///  Gets the Z80's T-state count at the instruction boundary it reached after giving the bus back, until it reads
+    ///  the next instruction's opcode; null while it has not reached one.
+    /// </summary>
+    public ulong? DrainedAt => _drained ? _drainedAt : null;
 
     /// <summary>
     ///  Gets the host address a Z80 address reaches.
@@ -194,9 +200,14 @@ public abstract class Z80Card
         if (!OwnsBus) { return; }
         OwnsBus = false;
 
-        // A supervision timer can take the bus between instructions, with nothing left to finish.
-        _drained = Processor.IsInstructionBoundary;
-        _drainedAt = Processor.CycleCount;
+        // A supervision timer can take the bus between instructions, with nothing left to finish. A Z80 still waiting
+        // at the fetch it drained to, given the bus and taken it again before it stepped, keeps that drain.
+        if (!_drained && Processor.IsInstructionBoundary)
+        {
+            _drained = true;
+            _drainedAt = Processor.CycleCount;
+        }
+
         Processor.Signals |= Z80Signals.Wait;
     }
 

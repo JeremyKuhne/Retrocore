@@ -14,7 +14,7 @@ namespace Retrocore.Machines.Trs80;
 ///   no RAM for bit 6, which reads as the inverse of bit 5; the lowercase modification adds it.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Video : IVideoSource, ICharacterSet
+public sealed partial class Trs80Video : IVideoSource, ICharacterSet
 {
     /// <summary>
     ///  Columns in 64-character mode.

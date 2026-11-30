@@ -9,7 +9,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// <summary>
     ///  What a running command is doing.
     /// </summary>
-    private enum Phase : byte
+    internal enum Phase : byte
     {
         /// <summary>
         ///  No command is running.

@@ -18,7 +18,8 @@ namespace Retrocore.Machines;
 public interface IMachineClock
 {
     /// <summary>
-    ///  Gets the clock's ticks since the machine was made: they only go up, and a reset keeps them.
+    ///  Gets the clock's ticks since the machine was made: they only go up, and a reset keeps them; only restoring a
+    ///  captured <see cref="IMachineState"/> takes them back, to the capture's.
     /// </summary>
     ulong Ticks { get; }
 

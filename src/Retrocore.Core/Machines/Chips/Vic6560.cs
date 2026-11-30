@@ -299,7 +299,7 @@ public sealed class Vic6560 : IVideoSource
         else
         {
             _voicesBehind++;
-            _pcm.Tick(0, 0);
+            _pcm.Tick(0);
         }
 
         if (++_cycle == CyclesPerLine)

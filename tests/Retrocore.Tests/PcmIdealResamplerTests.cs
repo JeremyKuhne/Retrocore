@@ -84,7 +84,7 @@ public sealed class PcmIdealResamplerTests
 
     /// <summary>
     ///  The integrator at the Color Computer's time-unit rate, given runs of one or two units at a level as its bus
-    ///  gives them through <see cref="PcmIntegrator.Advance"/>, matches the ideal resampler too.
+    ///  gives them through <see cref="PcmIntegrator.Advance(int, float)"/>, matches the ideal resampler too.
     /// </summary>
     [TestMethod]
     public void CocoRunsMatchTheIdealResampler()
@@ -102,7 +102,7 @@ public sealed class PcmIdealResamplerTests
             int run = Math.Min(1 + (int)(value & 1), ticks - tick);
             float level = ((int)(value >> 8 & 0xFF) - 128) / 256f;
             for (int index = 0; index < run; index++) { levels[tick + index] = level; }
-            pcm.Advance(run, level, level);
+            pcm.Advance(run, level);
             tick += run;
         }
 

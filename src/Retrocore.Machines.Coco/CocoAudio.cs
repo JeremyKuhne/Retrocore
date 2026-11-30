@@ -53,7 +53,7 @@ public sealed class CocoAudio
     /// <param name="level">The level, -1 to 1.</param>
     internal void Tick(int units, float level)
     {
-        _pcm.Advance(units, level, level);
+        _pcm.Advance(units, level);
     }
 
     /// <summary>

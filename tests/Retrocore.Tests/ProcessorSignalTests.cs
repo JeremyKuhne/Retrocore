@@ -59,7 +59,8 @@ public class ProcessorSignalTests
     }
 
     /// <summary>
-    ///  Verifies NMOS writes ignore RDY and CMOS writes hold their CPU microstate.
+    ///  Verifies NMOS writes ignore RDY, and CMOS writes hold their CPU microstate and reach the bus once, on the cycle
+    ///  that completes them.
     /// </summary>
     /// <param name="variant">The CPU variant.</param>
     [TestMethod]
@@ -80,13 +81,16 @@ public class ProcessorSignalTests
         ProcessorCycle write = cpu.NextCycle();
         write.Operation.Should().Be(BusOperation.Write);
         write.IsStalled.Should().Be(variant != ProcessorVariant.Mos6502);
-        bus.Memory[0x10].Should().Be(0x42);
         if (variant != ProcessorVariant.Mos6502)
         {
+            bus.Memory[0x10].Should().Be(0xEA, "a held write waits off the bus");
             cpu.IsInstructionBoundary.Should().BeFalse();
             cpu.NextCycle().IsStalled.Should().BeTrue();
+            bus.Memory[0x10].Should().Be(0xEA);
             cpu.Signals = ProcessorSignals.None;
+            int writes = bus.Accesses.Count(access => access.Operation == BusOperation.Write);
             cpu.NextCycle().IsStalled.Should().BeFalse();
+            bus.Accesses.Count(access => access.Operation == BusOperation.Write).Should().Be(writes + 1);
             cpu.CycleCount.Should().Be(5);
         }
         else
@@ -94,6 +98,7 @@ public class ProcessorSignalTests
             cpu.CycleCount.Should().Be(3);
         }
 
+        bus.Memory[0x10].Should().Be(0x42);
         cpu.IsInstructionBoundary.Should().BeTrue();
         cpu.Registers.ProgramCounter.Should().Be(0x202);
     }

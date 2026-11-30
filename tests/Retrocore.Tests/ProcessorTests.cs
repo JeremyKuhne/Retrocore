@@ -454,19 +454,25 @@ public class ProcessorTests
             bool held = trace[0].Operation == BusOperation.Read || variant != ProcessorVariant.Mos6502;
             if (held)
             {
+                // A held read repeats on the bus; a held CMOS write waits off it.
+                bool repeats = trace[0].Operation == BusOperation.Read;
                 cpu.Signals = ProcessorSignals.ReadStall;
                 for (int i = 0; i < 3; i++)
                 {
-                    cpu.NextCycle().IsStalled.Should().BeTrue();
+                    ProcessorCycle cycle = cpu.NextCycle();
+                    cycle.IsStalled.Should().BeTrue();
+                    (cycle.Address, cycle.Value, cycle.Operation).Should().Be(trace[0]);
                     cpu.IsInstructionBoundary.Should().BeFalse();
-                    bus.Accesses[^1].Should().Be(trace[0]);
+                    bus.Accesses.Count.Should().Be(repeats ? i + 1 : 0);
                 }
 
+                bus.Memory.Should().Equal(memory, "a held write has not reached memory");
                 cpu.Signals = ProcessorSignals.None;
             }
 
+            int repeated = held && trace[0].Operation == BusOperation.Read ? 3 : 0;
             cpu.StepInstruction().Cycles.Should().Be((ulong)(cycles - phase));
-            bus.Accesses.Skip(held ? 3 : 0).Should().Equal(trace);
+            bus.Accesses.Skip(repeated).Should().Equal(trace);
             cpu.Registers.Should().Be(completed);
             bus.Memory.Should().Equal(completedMemory);
             cpu.CycleCount.Should().Be((ulong)(cycles + (held ? 3 : 0)));

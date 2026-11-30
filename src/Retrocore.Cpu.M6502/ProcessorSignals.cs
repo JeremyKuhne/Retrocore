@@ -34,6 +34,13 @@ public enum ProcessorSignals : byte
     /// <summary>
     ///  RDY holds reads on NMOS and both reads and writes on CMOS processors.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A held read is repeated on the bus every cycle until RDY is released, as the chip repeats it, so a bus
+    ///   whose reads have side effects sees each repeat. A held CMOS write waits off the bus until the cycle that
+    ///   completes it.
+    ///  </para>
+    /// </remarks>
     ReadStall = 8,
 
     /// <summary>

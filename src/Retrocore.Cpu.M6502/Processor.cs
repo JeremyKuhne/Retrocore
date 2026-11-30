@@ -222,6 +222,15 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
     ///  Advances exactly one clock cycle; <see cref="LastCycle"/> then describes it. Dummy and held reads
     ///  still invoke the bus. Idle stopped cycles advance the elapsed counter without accessing the bus.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A read held by RDY reaches the bus again on every held cycle, and once more on the cycle that completes
+    ///   it, as an NMOS 6502 repeats it (MOS's MCS6500 hardware manual, section 1.4.1.2.8; Altirra Hardware
+    ///   Reference Manual, section 4.9). A write held by RDY on a CMOS variant reaches the bus only on the cycle
+    ///   that completes it; <see cref="LastCycle"/> marks the held cycles before it with
+    ///   <see cref="ProcessorCycle.IsStalled"/>.
+    ///  </para>
+    /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void StepCycle()
     {
@@ -788,17 +797,25 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
         return value;
     }
 
+    // An NMOS 6502 ignores RDY on a write. A CMOS one stops on it, which its data sheets give without saying what the
+    // bus sees while it waits, so the write is made once, on the cycle that completes it.
     private void Write(ushort address, byte value)
     {
-        _bus.Write(address, value);
+        bool stalled = Variant != ProcessorVariant.Mos6502
+            && (_state.PreviousSignals & ProcessorSignals.ReadStall) != 0;
+
+        if (!stalled)
+        {
+            _bus.Write(address, value);
+        }
+
         _state.LastCycle = new()
         {
             Number = CycleCount,
             Operation = BusOperation.Write,
             Address = address,
             Value = value,
-            IsStalled = Variant != ProcessorVariant.Mos6502
-                && (_state.PreviousSignals & ProcessorSignals.ReadStall) != 0
+            IsStalled = stalled
         };
     }
 

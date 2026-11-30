@@ -16,13 +16,15 @@ namespace Retrocore.Machines.Chips;
 ///   1x fixed); WR3 (bits 0-1 <c>00</c>, bit 7 set) the interrupt enable (bit 5) and DMA enable (bit 6); WR4 (bits 0-1
 ///   <c>01</c>) the mode (bits 5-6: byte, continuous, burst), port B's address and the interrupt control; WR5 (bits
 ///   0-2 <c>010</c>) RDY's polarity (bit 3 active high) and auto restart (bit 5); WR6 (bits 0-1 <c>11</c>) commands.
-///   A block moves one byte more than its length, as Zilog's chip does.
+///   A block moves one byte more than its length, as Zilog's chip does, and a length of 0 moves 65,537. At the end
+///   of a block the byte counter reads the length and the destination address the last one written, as the
+///   peripherals manual's Table 11 gives them for a transfer (UM008101-0601, Address and Byte Counting, page 76).
 ///  </para>
 ///  <para>
 ///   It models what moves, not the bus: each tick, at most one in four clocks, reads a byte and writes it at once,
 ///   while the CPU keeps the bus. There is no BUSREQ or BUSACK, the mode is kept but does not decide when the DMA
-///   would hold the bus, and the read and write cycles have no programmable timing. A length of 0 moves one byte
-///   here, where Zilog's manual has its chip move 65,537.
+///   would hold the bus, and the read and write cycles have no programmable timing. Searches and matches are not
+///   modeled.
 ///  </para>
 /// </remarks>
 public sealed class Z80Dma : IZ80DaisyDevice
@@ -57,7 +59,9 @@ public sealed class Z80Dma : IZ80DaisyDevice
 
     private ushort _addressA;
     private ushort _addressB;
-    private int _counter;
+    private ushort _counter;
+    private bool _lastByte;
+    private bool _destinationStarted;
     private byte _status = 0x38;
     private bool _pending;
     private bool _inService;
@@ -103,7 +107,8 @@ public sealed class Z80Dma : IZ80DaisyDevice
     public ushort AddressB => _addressB;
 
     /// <summary>
-    ///  Gets the bytes moved in this block.
+    ///  Gets the byte counter, 16 bits: it counts each byte the block moves but the last, so at the block's end it reads
+    ///  the length (Table 11), and a length of 0 is reached when it wraps.
     /// </summary>
     public int Counter => _counter;
 
@@ -170,11 +175,33 @@ public sealed class Z80Dma : IZ80DaisyDevice
         if (_cooldown > 0) { _cooldown--; }
         if (!Enabled || _cooldown > 0 || !(_forceReady || Ready == _readyHigh)) { return; }
         _cooldown = 4;
-        byte value = _aToB
-            ? (_portAIo ? _readPort(_addressA) : _readMemory(_addressA))
-            : (_portBIo ? _readPort(_addressB) : _readMemory(_addressB));
+        byte value;
+        if (_aToB)
+        {
+            value = _portAIo ? _readPort(_addressA) : _readMemory(_addressA);
+            _addressA = (ushort)(_addressA + _portAStep);
+        }
+        else
+        {
+            value = _portBIo ? _readPort(_addressB) : _readMemory(_addressB);
+            _addressB = (ushort)(_addressB + _portBStep);
+        }
 
-        bool final = _counter == _length;
+        // The source's counter steps after each read; the destination's before each write but the first, so it ends
+        // at the last address written.
+        if (_destinationStarted)
+        {
+            if (_aToB)
+            {
+                _addressB = (ushort)(_addressB + _portBStep);
+            }
+            else
+            {
+                _addressA = (ushort)(_addressA + _portAStep);
+            }
+        }
+
+        _destinationStarted = true;
         if (_aToB)
         {
             if (_portBIo)
@@ -195,10 +222,16 @@ public sealed class Z80Dma : IZ80DaisyDevice
             _writeMemory(_addressA, value);
         }
 
-        _addressA = (ushort)(_addressA + _portAStep);
-        _addressB = (ushort)(_addressB + _portBStep);
+        // The byte counter reaching the length ends the block after one more byte, which does not count; a length of 0
+        // is reached when the counter wraps.
+        if (_lastByte)
+        {
+            EndOfBlock();
+            return;
+        }
+
         _counter++;
-        if (final) { EndOfBlock(); }
+        _lastByte = _counter == _length;
     }
 
     private void EndOfBlock()
@@ -284,6 +317,9 @@ public sealed class Z80Dma : IZ80DaisyDevice
                 _follow.Clear();
                 _readMask = 0x7F;
                 _status = 0x38;
+                _counter = 0;
+                _lastByte = false;
+                _destinationStarted = false;
                 break;
             case 0xCF:
                 Load();
@@ -291,6 +327,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
                 break;
             case 0xD3:
                 _counter = 0;
+                _lastByte = false;
                 _status = 0x38;
                 break;
             case 0xAF:
@@ -337,6 +374,8 @@ public sealed class Z80Dma : IZ80DaisyDevice
         _addressA = _portAStart;
         _addressB = _portBStart;
         _counter = 0;
+        _lastByte = false;
+        _destinationStarted = false;
     }
 
     private void StartReadSequence()

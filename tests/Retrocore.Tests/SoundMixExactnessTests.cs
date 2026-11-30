@@ -7,8 +7,9 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The sound chips' mixed output, every cycle of a long run of pseudo-random register writes, is the output the
-///  chips gave before their mixers kept the mix between changes: pinned by a hash of each level's bits.
+///  The sound chips' mixed output, through a long run of pseudo-random register writes, is the output the chips gave
+///  before their mixers kept the mix between changes: pinned by a hash of the bits of POKEY's level each cycle, the
+///  SN76489's each step, and each sample the VIC sends.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -52,7 +53,8 @@ public class SoundMixExactnessTests
                         pokey.Write(9, 0);
                         break;
                     default:
-                        // SKCTL: mostly running, sometimes two-tone, rarely held in initialization for a while.
+                        // SKCTL: about a quarter of the writes hold POKEY in initialization; half of the rest set
+                        // two-tone.
                         pokey.Write(15, (data & 0x30) == 0 ? (byte)0x00 : (byte)(0x03 | (data & 0x08)));
                         break;
                 }

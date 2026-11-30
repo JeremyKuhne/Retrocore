@@ -7,7 +7,8 @@ using Retrocore.Machines;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  A sink that keeps only an FNV-1a hash of the bits of every sample it is given, to pin a long run's PCM.
+///  A sink that keeps only an FNV-style hash of the bits of every sample it is given, a 32-bit word at a time, to pin
+///  a long run's PCM.
 /// </summary>
 internal sealed class HashingAudioSink : IAudioSink
 {
@@ -24,7 +25,7 @@ internal sealed class HashingAudioSink : IAudioSink
     internal ulong Hash { get; private set; } = Offset;
 
     /// <summary>
-    ///  Gets how many samples differed from the one before.
+    ///  Gets how many samples, left and right in turn, differed from the one given before.
     /// </summary>
     internal int Changes { get; private set; }
 

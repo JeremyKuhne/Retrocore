@@ -1,0 +1,62 @@
+# Cycles and bus arbitration
+
+Each machine steps its CPU and its other chips in its own order, and each has its own way of taking time from the
+CPU: DMA that skips the CPU's cycle, a held RDY or WAIT line, or a clock that runs slower for some accesses. This page
+puts them side by side, as the code does them, so a change to one machine's loop, a CPU core or a shared chip can be
+checked against every machine that depends on it.
+
+In the table, *one step* is what one call to the machine's `StepCycle` advances, and *order* is what runs in that
+call, first to last. A chip that runs *before* the CPU in a cycle sees the bus as it was before the CPU's access; one
+that runs *after* sees that access.
+
+## The machines
+
+| Machine | CPU and clock | One step | Order in a step | How the CPU loses or stretches cycles |
+| --- | --- | --- | --- | --- |
+| [Apple II, II Plus, IIe](Apple2.md) | 6502 or 65C02, 1.020484 MHz | One CPU cycle. With a SoftCard running, `StepTState` advances half of one, a Z80 T-state. | IRQ sampled, then the video's fetch for the cycle (`ScanCycle`), then the CPU, then `Bus.Tick`: the Disk II, the other cards, the Mockingboard, the mouse and audio. | None for the 6502 alone: nothing asserts RDY. A SoftCard that owns the bus holds the 6502 at its next instruction boundary by skipping its step, and the Z80 runs a T-state in each half of the cycle. While the 6502 runs, the card holds the Z80 with WAIT. The held 6502 reads its held address once in each of the Z80's opcode-fetch refreshes, with the read's side effects. |
+| [Apple III](Apple3.md) | 6502, 1 MHz or about 1.9 MHz | One CPU cycle, whose length varies: 14.031 dots slow, 7.516 fast. | IRQ sampled, the cycle's speed chosen, then the CPU, then the SoftCard ///'s T-states for that time, then the disk, NMI, `Bus.Advance` (the VIAs, paddles, keyboard and beep) and the line counter. The video takes a whole line at each line start. | Clock stretching: a cycle is slow while the environment register asks for 1 MHz, or while the beam is drawing with video on. A SoftCard /// that owns the bus skips the 6502's step at its next instruction boundary. Nothing asserts RDY. |
+| [Atari 400 and 800](Atari800.md) | 6502, 1.789773 MHz NTSC, 1.773447 MHz PAL | Machine cycles until the CPU has run one, so the DMA cycles before it are included. `Run(long)` counts machine cycles. | ANTIC's DMA for the cycle (`BeginCycle`), ANTIC's NMI, then, unless ANTIC took the cycle, IRQ, NMI and RDY set and the CPU stepped, then `Bus.Tick` (POKEY, SIO, cassette, audio, the 810s at 500 kHz), then GTIA's rendering of the cycle and the beam (`EndCycle`). | DMA: a cycle ANTIC takes (missiles, the display list, players, playfield, refresh) skips the CPU's step outright. WSYNC: a write to it holds RDY from two machine cycles later until cycle 105 of the line. The held CPU repeats its read on each held cycle, and the bus does not stop a repeated read's side effects. |
+| [Commodore 64](../src/Retrocore.Machines.Commodore/C64/C64Machine.cs) | 6510, 1.022727 MHz NTSC, 0.985248 MHz PAL | One CPU cycle, which is one VIC-II cycle. | The VIC-II's cycle (`TickVideo`), then IRQ, NMI and RDY set, then the CPU, then `Bus.Tick`: both CIAs, the time-of-day clocks, keyboard and RESTORE. A CPU write reaches the VIC-II from the next cycle. | RDY: on a bad line the VIC-II pulls BA low for cycles 12 to 54, and BA drives RDY. Writes go through, as the 6510 ignores RDY on them. While BA is low the bus reads without side effects (the RAM under the I/O area), so a repeated held read runs its side effects once, on the cycle that completes. AEC only decides what the VIC-II's fetches read. Sprite DMA isn't emulated. |
+| [BBC Micro](BbcMicro.md) | 6502, 2 MHz, with a 1 MHz bus | One CPU cycle, and one, two or three 2 MHz device ticks. | IRQ and NMI set, then the CPU, then `Bus.Tick`: the video, and on the 1 MHz phase the VIAs, light pen, keyboard and ADC, then the serial ULA, the 8271 and the sound chip. | Clock stretching: an access to the 1 MHz bus (FRED, JIM, and SHEILA's 6845, ACIA, serial ULA, VIAs and ADC) calls `Tick` from inside `Read` or `Write`, once or twice so the access ends on a 1 MHz cycle. The CPU's own cycle count does not grow. Nothing asserts RDY. |
+| [Color Computer 1, 2, 3](Coco.md) | 6809E, 0.894886 MHz or 1.789773 MHz | One CPU bus cycle. The devices then advance one or two time units, a unit being a fast cycle. | IRQ, FIRQ, NMI and HALT set, then the CPU, then `Bus.Tick`: the video (the VDG or the GIME), keyboard, cassette, cartridge, the disk controller and audio, then the PIA's inputs and the signals again. | Clock rate: the SAM's rate picks how many units a cycle takes. Rate 0 is slow; rate 1 is slow for RAM and PIA 0 and fast elsewhere, and a dead cycle is fast; rates 2 and 3 are fast. The VDG reads each line's 32 bytes through its own read and takes no CPU cycle. The disk controller's HALT stops the 6809 between instructions, with the bus idle. |
+| [Commodore PET](Pet.md) | 6502, 1 MHz | One CPU cycle. | IRQ set, then the CPU, then `Bus.Tick` (the VIA, keyboard, audio, cassettes, the PIAs' control lines and the video's line start), then each 4040 drive. | None. A CPU access to video RAM while the beam is drawing shows as snow on the screen and does not delay the CPU. |
+| [VIC-20](Vic20.md) | 6502, 1.022727 MHz NTSC, 1.108405 MHz PAL | One CPU cycle. | IRQ and NMI set, then the CPU, then `Bus.Tick` (both VIAs, cassette, the VIC, keyboard), then the 1541s by their own clock and the serial bus's inputs. | None: the VIC fetches in the half of each cycle the CPU doesn't use. |
+| [TRS-80 Model I](Trs80ModelI.md) | Z80, 1.77408 MHz | One T-state. | INT and NMI set, then the CPU, then `Bus.Tick`: video, keyboard, cassette, and with an Expansion Interface its 40 Hz clock and the FD1771. | None. WAIT is never asserted, and a video RAM access shows as snow without a wait state. |
+| [TRS-80 Model III, 4, 4P](Trs80Model3And2.md) | Z80, 2.02752 MHz, or a Model 4's 4.05504 MHz | One T-state. At 4 MHz the devices advance every other T-state. | INT, WAIT and NMI set, then the CPU, then `Bus.Tick`: video, keyboard, the reset latch, cassette, the frame interrupt, the FD1793 and its motor timeout. | WAIT: an `OUT $F4` with bit 6 set holds WAIT until the FD1793 raises DRQ or INTRQ. Port `$EC` bit 6 switches a Model 4 to 4 MHz. No video wait state. |
+| [TRS-80 Model II](Trs80Model3And2.md) | Z80, 4 MHz | One T-state. | INT (from the daisy chain) and NMI set, the board's WAIT added, then the CPU, then the interrupt acknowledge and RETI, then `Bus.Tick`: video, keyboard, the CTC, the FD1791, the DMA and the PIO. | Wait states: the board adds one to every M1 fetch, and to every memory access while the boot ROM is enabled. DMA isn't arbitrated: in a tick the DMA reads and writes a byte at once, at most one tick in four, while the CPU keeps the bus. The Z80 has no BUSREQ or BUSACK. |
+| [Kaypro II](Kaypro.md) | Z80, 2.5 MHz | One T-state. | INT (from the daisy chain) and NMI set, then the CPU, then the interrupt acknowledge and RETI, then `Bus.Tick`: video, keyboard, the FD1793 and both PIOs. | None. WAIT isn't used: the FD1793 raises NMI while the Z80 is halted and the controller wants a byte or has finished, so HALT then INI moves each byte. |
+| [TRS-80 Model 100](Trs80Model100.md) | 80C85, 2.4576 MHz | One 8085 state. While the machine is off, the devices still advance. | The CPU, then `Bus.Tick` (the 81C55, the clock chip, keyboard, audio), then the cassette, then RST 7.5 and SID, which the CPU sees next state. | None. READY isn't used. |
+| [Altair 8800](Altair8800.md) | 8080, 2 MHz | One 8080 state. | The CPU, then `Bus.Tick` (the serial boards, terminal, cassette, disk), then INT, which the CPU sees next state. | None. READY isn't used. |
+
+## Held 6502 cycles
+
+The 6502 cores take RDY as `ProcessorSignals.ReadyStall` (also `ReadStall`). On a cycle with it held, the core
+performs the cycle's access on the bus, then sets the cycle's `IsStalled` and puts its state back as it was, so the
+next cycle runs the same access again. An NMOS 6502 holds only reads; the CMOS variants hold writes too. Only the
+Atari (WSYNC) and the C64 (bad lines) assert RDY. The C64's bus reads without side effects while it holds the CPU; the
+Atari's doesn't.
+
+## Source
+
+Each row comes from the machine's `StepCycle` and the bus's `Tick`, `Read` and `Write`:
+
+- [`Apple2Machine`](../src/Retrocore.Machines.Apple2/Apple2Machine.cs),
+  [`Apple3Machine`](../src/Retrocore.Machines.Apple3/Apple3Machine.cs),
+  [`AtariMachine`](../src/Retrocore.Machines.Atari/AtariMachine.cs) and
+  [`Antic`](../src/Retrocore.Machines.Atari/Antic.cs),
+  [`C64Machine`](../src/Retrocore.Machines.Commodore/C64/C64Machine.cs) and
+  [`VicII`](../src/Retrocore.Machines.Commodore/C64/VicII.cs),
+  [`BbcMachine`](../src/Retrocore.Machines.Acorn/BbcMachine.cs) and
+  [`BbcBus`](../src/Retrocore.Machines.Acorn/BbcBus.cs),
+  [`CocoMachine`](../src/Retrocore.Machines.Coco/CocoMachine.cs) and
+  [`CocoBus`](../src/Retrocore.Machines.Coco/CocoBus.cs),
+  [`PetMachine`](../src/Retrocore.Machines.Commodore/PetMachine.cs),
+  [`Vic20Machine`](../src/Retrocore.Machines.Commodore/Vic20/Vic20Machine.cs).
+- [`Trs80Machine`](../src/Retrocore.Machines.Trs80/Trs80Machine.cs),
+  [`Trs80Model3Machine`](../src/Retrocore.Machines.Trs80/Trs80Model3Machine.cs),
+  [`Trs80Model2Machine`](../src/Retrocore.Machines.Trs80/Trs80Model2Machine.cs) and
+  [`Z80Dma`](../src/Retrocore.Machines.Chips/Z80/Z80Dma.cs),
+  [`KayproMachine`](../src/Retrocore.Machines.Kaypro/KayproMachine.cs),
+  [`Trs80Model100Machine`](../src/Retrocore.Machines.Trs80Model100/Trs80Model100Machine.cs),
+  [`AltairMachine`](../src/Retrocore.Machines.Altair/AltairMachine.cs).
+- The 6502's held cycles: [`Processor`](../src/Retrocore.Cpu.M6502/Processor.cs).

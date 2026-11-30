@@ -48,8 +48,9 @@ public sealed class Apple2AudioGoldenTests
                 right = (value >> 20 & 0xFF) / 255f;
             }
 
-            // About once every 65,536 cycles, at a pseudo-random point: a flush, a reset, a sink swapped for the other
-            // after a flush or before one, a sink dropped for a muted stretch, or a sink attached again.
+            // About once every 65,536 cycles, at a pseudo-random point in the block's first 256: a flush, a reset, a sink
+            // swapped for the other after a flush or before one, a sink dropped for a muted stretch, or a sink attached
+            // again.
             if ((cycle & 0xFFFF) == (value >> 16 & 0xFF))
             {
                 switch ((value >> 24) % 6)
@@ -93,8 +94,8 @@ public sealed class Apple2AudioGoldenTests
     /// <param name="mix">Whether the AYs are mixed in.</param>
     /// <param name="expected">The hash the old mixer gave.</param>
     [TestMethod]
-    [DataRow(true, 4455156457571216175UL)]
-    [DataRow(false, 16812049025549900637UL)]
+    [DataRow(true, 5457733967893967548UL)]
+    [DataRow(false, 3625596212890338311UL)]
     public void MockingboardSamplesAreUnchanged(bool mix, ulong expected)
     {
         Mockingboard board = new();
@@ -109,9 +110,11 @@ public sealed class Apple2AudioGoldenTests
             if ((value & 0x7F) == 0) { speaker = !speaker; }
             if ((value & 0x3FF) == 1)
             {
-                // Registers 0-13; the mixer's enables are forced on half the time so tones sound.
+                // Registers 0-13; the mixer's enables are forced on half the time so tones sound, by a draw of its
+                // own, as the gate fixes this one's low bits.
                 int register = (int)((value >> 11) % 14);
-                byte data = register == 7 && (value & 0x200) != 0 ? (byte)0x38 : (byte)(value >> 16);
+                bool force = (Next(ref random) & 1) != 0;
+                byte data = register == 7 && force ? (byte)0x38 : (byte)(value >> 16);
                 WriteAy(board, (int)(value >> 10) & 1, register, data);
             }
 

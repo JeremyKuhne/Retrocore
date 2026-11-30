@@ -46,7 +46,7 @@ public sealed class PcmIntegrator
     /// <param name="sampleRate">PCM frames a second, at most one a tick.</param>
     /// <param name="ticksPerSecond">The clock's rate, as an exact ratio.</param>
     /// <exception cref="ArgumentOutOfRangeException">
-    ///  The rate's numerator is more than half of <see cref="int.MaxValue"/> or its denominator more than
+    ///  The rate's numerator is 0 or more than half of <see cref="int.MaxValue"/>, its denominator 0 or more than
     ///  <see cref="int.MaxValue"/>, or the sample rate is above the clock's.
     /// </exception>
     public PcmIntegrator(int sampleRate, ClockRate ticksPerSecond)

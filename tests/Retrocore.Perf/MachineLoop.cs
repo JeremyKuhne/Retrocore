@@ -131,14 +131,15 @@ internal abstract class MachineLoop : DisposableBase
     internal bool Shows(string prompt) => Rows().Any(row => row.Trim().StartsWith(prompt, StringComparison.Ordinal));
 
     /// <summary>
-    ///  Gets whether the prompt shows within the next five emulated seconds, running until it does: a program that
-    ///  keeps a drive busy shows its output only now and then, as the screen clears or scrolls.
+    ///  Gets whether the prompt shows within about the next five emulated seconds, running until it does: a program
+    ///  that keeps a drive busy shows its output only now and then, as the screen clears or scrolls.
     /// </summary>
     /// <param name="prompt">The prompt, or what the program shows.</param>
     /// <returns>Whether it showed.</returns>
     internal bool ShowsWithin(string prompt)
     {
-        // Five emulated seconds, looked at every fiftieth: a slow drive's listing can clear the screen for seconds.
+        // About five emulated seconds, looked at every fiftieth: a slow drive's listing can clear the screen for
+        // seconds.
         int step = Math.Max(1, ClockHertz / 50);
         for (int look = 0; look < 250; look++)
         {

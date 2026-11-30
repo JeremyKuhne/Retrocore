@@ -17,8 +17,8 @@ internal sealed class DebugTargetLoop(JsonObject configuration, string? scratch 
 {
     private readonly IDebugTarget _target = Fixed(OffMachine.Build(configuration));
 
-    // The Apple III's clock chip reads the host's time, which a run and a step would read differently; both read the
-    // same fixed time instead, as the Model 100's launch sets its clock.
+    // The Apple III's clock chip reads the host's time, which a run and a step would read differently; both read a
+    // fixed time instead, which stands still, as the cases measure nothing that reads it but the boot's date.
     private static IDebugTarget Fixed(IDebugTarget target)
     {
         if (target is Apple3DebugTarget apple3)

@@ -20,10 +20,10 @@ namespace Retrocore.Perf;
 ///   read them; a machine whose files are missing is left out of the run, with the reason written to the console.
 ///  </para>
 ///  <para>
-///   Setup checks that running ends exactly where stepping as the debugger does ends (the cycle count, all 64K and
-///   the picture), that the prompt shows within five emulated seconds more, and for an active case that a drive reports
-///   itself busy. Cleanup checks every cycle asked for ran and the prompt still shows, so a loop that broke cannot
-///   look fast.
+///   Setup checks that running ends exactly where stepping as the debugger does ends (the cycle count, all 64K and the
+///   picture), that the prompt shows within about five emulated seconds more, and for an active case that a drive
+///   reports itself busy. Cleanup checks every cycle asked for ran and the prompt still shows, so a loop that broke
+///   cannot look fast.
 ///  </para>
 /// </remarks>
 [MemoryDiagnoser]
@@ -147,7 +147,8 @@ public class MachineLoopBenchmarks
             if (!loop.ShowsWithin(machine.Prompt))
             {
                 string rows = string.Join(Environment.NewLine, loop.Rows());
-                throw new InvalidOperationException($"{Machine} no longer shows {machine.Prompt}:{Environment.NewLine}{rows}");
+                throw new InvalidOperationException(
+                    $"{Machine} no longer shows {machine.Prompt}:{Environment.NewLine}{rows}");
             }
         }
         finally

@@ -66,6 +66,12 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     private bool _restore;
     private int _restorePulse;
 
+    // The CIAs keep time against the bus's clock, which Tick advances, and the bus keeps their interrupts from one look
+    // to the next, looking again only once the clock says one of them may have changed them.
+    private readonly CycleClock _ciaClock = new();
+    private bool _cia1Interrupt;
+    private bool _cia2Interrupt;
+
     /// <summary>
     ///  Creates the bus at power-on.
     /// </summary>
@@ -73,6 +79,8 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     /// <param name="model">The VIC-II.</param>
     internal C64Bus(C64Roms roms, VicIIModel model)
     {
+        Cia1 = new(_ciaClock);
+        Cia2 = new(_ciaClock);
         _basic = roms.Basic.ToArray();
         _kernal = roms.Kernal.ToArray();
         _characters = roms.Characters.ToArray();
@@ -104,12 +112,12 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     /// <summary>
     ///  Gets CIA 1, at <c>$DC00</c>: the keyboard, the jiffy timer and the cassette's read line.
     /// </summary>
-    public Cia6526 Cia1 { get; } = new();
+    public Cia6526 Cia1 { get; }
 
     /// <summary>
     ///  Gets CIA 2, at <c>$DD00</c>: the VIC-II's bank, the serial bus and the user port.
     /// </summary>
-    public Cia6526 Cia2 { get; } = new();
+    public Cia6526 Cia2 { get; }
 
     /// <summary>
     ///  Gets the keyboard.
@@ -145,12 +153,26 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     /// <summary>
     ///  Gets whether CIA 1 or the VIC-II asserts IRQ.
     /// </summary>
-    public bool InterruptRequested => Cia1.InterruptRequested || Vic.InterruptRequested;
+    public bool InterruptRequested
+    {
+        get
+        {
+            LookAtCias();
+            return _cia1Interrupt || Vic.InterruptRequested;
+        }
+    }
 
     /// <summary>
     ///  Gets whether CIA 2 or RESTORE asserts NMI.
     /// </summary>
-    public bool NonMaskableInterruptRequested => Cia2.InterruptRequested || _restorePulse > 0;
+    public bool NonMaskableInterruptRequested
+    {
+        get
+        {
+            LookAtCias();
+            return _cia2Interrupt || _restorePulse > 0;
+        }
+    }
 
     /// <inheritdoc/>
     public byte Read(ushort address)
@@ -280,8 +302,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     internal void Tick()
     {
         _cycles++;
-        Cia1.Tick();
-        Cia2.Tick();
+        _ciaClock.Advance();
         _mainsPhase += _mainsHertz;
         if (_mainsPhase >= Vic.CpuHertz)
         {
@@ -322,6 +343,22 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         int clock = Serial.High(SerialLines.Clock) ? 0x40 : 0;
         int data = Serial.High(SerialLines.Data) ? 0x80 : 0;
         Cia2.PortAInput = (byte)(0x3F | clock | data);
+    }
+
+    // Takes the CIAs' interrupts again if the clock has reached an event of theirs, or something has read or changed
+    // them, since the last look; both are looked at, so each catches up to its next event.
+    private void LookAtCias()
+    {
+        if (!_ciaClock.Due)
+        {
+            return;
+        }
+
+        _ciaClock.Rest();
+        _cia1Interrupt = Cia1.InterruptRequested;
+        _cia2Interrupt = Cia2.InterruptRequested;
+        _ciaClock.Wake(Cia1.NextEventCycle);
+        _ciaClock.Wake(Cia2.NextEventCycle);
     }
 
     private byte ReadPort(ushort address)

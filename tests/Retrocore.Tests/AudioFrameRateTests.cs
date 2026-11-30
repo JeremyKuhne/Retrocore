@@ -64,6 +64,7 @@ public sealed class AudioFrameRateTests
         IMachineClock clock = (IMachineClock)machine;
         IAudioSource audio = (IAudioSource)machine;
         CountingAudioSink sink = new();
+
         // The clock's numerator of ticks takes its denominator of seconds: one second, but for the Apple III's eleven.
         ClockRate rate = clock.TicksPerSecond;
         ulong ticks = rate.Numerator;

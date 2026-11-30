@@ -110,8 +110,8 @@ public sealed class Apple2AudioGoldenTests
             if ((value & 0x7F) == 0) { speaker = !speaker; }
             if ((value & 0x3FF) == 1)
             {
-                // Registers 0-13; the mixer's enables are forced on half the time so tones sound, by a draw of its
-                // own, as the gate fixes this one's low bits.
+                // Registers 0-13; about half the writes to the mixer, register 7, force its tone enables on so tones
+                // sound, chosen by the stream's next word, as the gate fixes this one's low bits.
                 int register = (int)((value >> 11) % 14);
                 bool force = (Next(ref random) & 1) != 0;
                 byte data = register == 7 && force ? (byte)0x38 : (byte)(value >> 16);

@@ -21,8 +21,12 @@ namespace Retrocore.Tests;
 ///   The media speed is the host's: a fast tape runs the same cycles unpaced, and <see cref="Trs80DebugTarget"/>'s
 ///   <c>Accelerated</c> is its fast cassette setting while the deck's motor runs a tape. The motor, the tape's mode
 ///   and the head are the machine's, and are captured. The Model I's relay stops the motor at once, so there is no
-///   motor-off countdown to capture. The skip checks the deck's tape, mount and version when it completes, rather
-///   than caching what it verified, so a restore, which refuses changed media, needs nothing put back for it.
+///   motor-off countdown to capture. The skip keeps the tape, mount and version it verified and checks them when it
+///   completes, and the head's position and the loader's registers then, so a restore, which refuses changed media,
+///   needs nothing put back for it.
+///  </para>
+///  <para>
+///   The debugger's stepper keeps the call stack apart from the machine, and a state does not hold it.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -32,11 +36,13 @@ public sealed class Trs80MachineStateMediaSpeedTests
     private const string Name = "HELLO";
     private const int Start = 0x4400;
     private const int Slice = 4096;
+    private const ulong Limit = 200_000_000;
 
     /// <summary>
-    ///  Captured mid-load, with the motor running a tape and the fast cassette accelerating it, the machine runs on
-    ///  from a restore as it ran on from the capture: accelerated on the same cycles, the same bus activity, and the
-    ///  same memory, registers and frame at SYSTEM's prompt.
+    ///  Captured partway into a block's bytes, with the motor running a tape and the fast cassette accelerating it,
+    ///  the machine runs on from a restore as it ran on from the capture: accelerated on the same cycles, the same bus
+    ///  activity, and the same memory, registers and frame at SYSTEM's prompt, whether it runs on a cycle at a time or
+    ///  in the fast boot's slices.
     /// </summary>
     [TestMethod]
     public void ACaptureMidFastLoadRepeatsTheLoad()
@@ -46,28 +52,40 @@ public sealed class Trs80MachineStateMediaSpeedTests
         Boot(target);
         Type(target, $"{Name}\r");
 
-        // A project's fast boot runs the load in slices; on to a cycle partway into the program's bytes.
-        while (target.BootDeck.Transport.Position < 40) { target.RunTapeBootCycles(Slice); }
-        for (int cycle = 0; cycle < 1_234; cycle++) { machine.StepCycle(); }
+        // A project's fast boot runs the load in slices; on, past the leader, sync, header and name, into the first
+        // block's bytes, then by a slice of an odd size.
+        ulong limit = machine.Processor.CycleCount + Limit;
+        while (target.BootDeck.Transport.Position < 400)
+        {
+            machine.Processor.CycleCount.Should().BeLessThan(limit);
+            target.RunTapeBootCycles(Slice);
+        }
 
+        target.RunTapeBootCycles(1_234);
         target.Accelerated.Should().BeTrue("the fast cassette runs while the motor plays the tape");
         target.BootDeck.Activity.Should().Be(DeviceActivity.Reading);
         MachineState state = machine.Capture();
 
-        // The first run goes on to the prompt and counts its cycles; the repeat runs the same count.
+        // The first run goes on to the prompt and counts its cycles; the repeats run the same count.
         var first = Load(target, until: null);
-        machine.Bus.Peek(Start).Should().Be(Program()[0], "the program loaded");
+        machine.Bus.Peek(Start + 599).Should().Be(Program()[599], "the program loaded");
         target.Accelerated.Should().BeFalse("the ROM stopped the motor");
 
         machine.Restore(state);
         target.Accelerated.Should().BeTrue("the restore puts the motor and the tape back");
+        Slices(target, machine.Processor.CycleCount + first.Cycles, [Slice]);
+        (Memory(machine), Frame(machine), machine.Processor.Registers)
+            .Should().BeEquivalentTo((first.Memory, first.Frame, first.Registers), "the fast boot's slices load the same");
+
+        machine.Restore(state);
         Load(target, until: first.Cycles).Should().BeEquivalentTo(first);
     }
 
     /// <summary>
     ///  Captured at the loader's boundary with a skip pending, the machine restores to the same point, where the
     ///  same skip completes again with the same result, or, not taken, the ROM loads the rest of the tape to the same
-    ///  memory. A state captured after the skip restores as any other.
+    ///  screen and RAM. Restored after the skip, the skip refuses to complete again, changing nothing, and the run goes
+    ///  on as it did.
     /// </summary>
     [TestMethod]
     public void ACaptureWithASkipPendingRestoresCleanly()
@@ -79,13 +97,16 @@ public sealed class Trs80MachineStateMediaSpeedTests
             ?? throw new AssertFailedException("The skip was not prepared.");
 
         Type(target, $"{Name}\r");
+        ulong limit = machine.Processor.CycleCount + Limit;
         while (!(machine.Processor.Registers.PC == skip.Boundary
             && machine.Processor.IsInstructionBoundary
             && machine.Processor.CycleCount >= skip.EarliestCycle))
         {
+            machine.Processor.CycleCount.Should().BeLessThan(limit);
             machine.StepCycle();
         }
 
+        byte[] memoryPending = Memory(machine);
         MachineState pending = machine.Capture();
         skip.TryComplete().Should().BeTrue();
         MachineState skipped = machine.Capture();
@@ -95,21 +116,36 @@ public sealed class Trs80MachineStateMediaSpeedTests
         skip.TryComplete().Should().BeTrue("the restore leaves the tape, its mount and its version as they were");
         Load(target, until: first.Cycles).Should().BeEquivalentTo(first);
 
+        // The head is past the blocks, so the skip refuses at the boundary again.
         machine.Restore(skipped);
+        Z80Registers registers = machine.Processor.Registers;
+        byte[] memory = Memory(machine);
+        skip.TryComplete().Should().BeFalse("the head is past the blocks");
+        machine.Processor.Registers.Should().Be(registers);
+        Memory(machine).Should().Equal(memory);
         Load(target, until: first.Cycles).Should().BeEquivalentTo(first);
 
-        // Not taken, the skip falls back to the ROM's load, which reads the rest of the tape to the same memory.
+        // Not taken, the skip falls back to the ROM's load. That takes longer, so the registers, R among them, differ,
+        // and so does the clock latch the I/O reads; the screen and RAM match.
         machine.Restore(pending);
-        // The clock's latch differs with the time the load took, so the comparison is of the screen and RAM.
+        Memory(machine).Should().Equal(memoryPending, "the restore takes back what the skip wrote");
         RunToPrompt(target);
         Memory(machine)[0x3C00..].Should().Equal(first.Memory[0x3C00..]);
     }
 
     /// <summary>
-    ///  A project tape's fast boot, run in the slices a fast boot runs, and a paced boot, run an instruction at a
-    ///  time, leave the machine in the same state at the same cycle: the same bus activity on from there, and the same
-    ///  memory, registers and frame.
+    ///  A project tape's fast boot, run in slices of the varied sizes the session's probes and polls cut, and a paced
+    ///  boot, run a cycle at a time through the debugger with the fast cassette off, leave the machine the same at the
+    ///  same cycle: the deck, the frame count, memory, registers and frame there, and the same bus activity on from
+    ///  there, through SYSTEM's / to the program.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A state belongs to the machine that captured it, so two machines' states are compared by what they show and
+    ///   by running on. Which cycle the session sees a load finish on, and types the next keys, is the host's: it
+    ///   tests the screen between slices, and a fast boot's slices differ from a paced one's.
+    ///  </para>
+    /// </remarks>
     [TestMethod]
     public void AFastBootLeavesTheMachineAsAPacedOne()
     {
@@ -117,27 +153,50 @@ public sealed class Trs80MachineStateMediaSpeedTests
         var paced = BootAndRun(fastTape: false);
         paced.Should().BeEquivalentTo(fast);
 
-        static (ulong Cycles, ulong BusHash, byte[] Memory, byte[] Frame, Z80Registers Registers) BootAndRun(bool fastTape)
+        static (long Position, ulong Frames, byte[] Memory, byte[] Frame, Z80Registers Registers, ulong BusHash) BootAndRun(
+            bool fastTape)
         {
             Trs80DebugTarget target = Launch();
             Trs80Machine machine = target.Machine;
+            target.FastCassette = fastTape;
             Boot(target);
             Type(target, $"{Name}\r");
             const ulong Loaded = 40_000_000;
             if (fastTape)
             {
-                while (machine.Processor.CycleCount + Slice < Loaded) { target.RunTapeBootCycles(Slice); }
+                Slices(target, Loaded, [Slice, 1_000, 2_731, 3_096, 17]);
             }
             else
             {
-                while (machine.Processor.CycleCount + 64 < Loaded) { machine.StepInstruction(); }
+                while (machine.Processor.CycleCount < Loaded) { target.StepCycle(); }
             }
 
-            while (machine.Processor.CycleCount < Loaded) { machine.StepCycle(); }
+            machine.Processor.CycleCount.Should().Be(Loaded);
             target.BootDeck.Activity.Should().Be(DeviceActivity.Idle, "the load is over");
             machine.Bus.Peek(Start + 599).Should().Be(Program()[599], "the program loaded");
-            return Run(target, 600_000);
+            long position = target.BootDeck.Transport.Position;
+            ulong frames = machine.Bus.Video.Frames;
+            byte[] memory = Memory(machine);
+            byte[] frame = Frame(machine);
+            Z80Registers registers = machine.Processor.Registers;
+
+            Type(target, "/\r");
+            ulong hash = Run(target, 3_000_000).BusHash;
+            machine.Processor.Registers.PC.Should().BeInRange(Start, Start + 2,"the program runs its JR $");
+            return (position, frames, memory, frame, registers, hash);
         }
+    }
+
+    // Runs the fast boot's slices, of the sizes given in turn, to just short of a cycle, then a cycle at a time to it.
+    private static void Slices(Trs80DebugTarget target, ulong cycle, int[] sizes)
+    {
+        Trs80Machine machine = target.Machine;
+        for (int index = 0; machine.Processor.CycleCount + (ulong)sizes[index % sizes.Length] + 64 < cycle; index++)
+        {
+            target.RunTapeBootCycles(sizes[index % sizes.Length]);
+        }
+
+        while (machine.Processor.CycleCount < cycle) { machine.StepCycle(); }
     }
 
     // A Model I with Level II and the Expansion Interface, as a level2 project boots it, with the project's tape.
@@ -148,7 +207,7 @@ public sealed class Trs80MachineStateMediaSpeedTests
         return target;
     }
 
-    // A program of 600 bytes, six blocks, that starts with JR $.
+    // A program of 600 bytes, three blocks, that starts with JR $.
     private static byte[] Program()
     {
         byte[] program = new byte[600];
@@ -175,10 +234,12 @@ public sealed class Trs80MachineStateMediaSpeedTests
         Trs80Machine machine = target.Machine;
         ulong began = machine.Processor.CycleCount;
         ulong hash = 14695981039346656037;
+        ulong limit = began + Limit;
         while (until is { } cycles
             ? machine.Processor.CycleCount - began < cycles
             : !AtPrompt(target))
         {
+            machine.Processor.CycleCount.Should().BeLessThan(limit);
             machine.StepCycle();
             hash = Hash(hash, machine, target.Accelerated);
         }
@@ -225,7 +286,7 @@ public sealed class Trs80MachineStateMediaSpeedTests
     private static void RunToPrompt(Trs80DebugTarget target)
     {
         Trs80Machine machine = target.Machine;
-        ulong limit = machine.Processor.CycleCount + 200_000_000;
+        ulong limit = machine.Processor.CycleCount + Limit;
         while (!AtPrompt(target))
         {
             machine.Processor.CycleCount.Should().BeLessThan(limit);
@@ -254,7 +315,7 @@ public sealed class Trs80MachineStateMediaSpeedTests
     // Runs whole instructions until the condition holds at one's start.
     private static void RunUntil(Trs80DebugTarget target, Func<bool> done)
     {
-        ulong limit = target.CycleCount + 200_000_000;
+        ulong limit = target.CycleCount + Limit;
         while (!done())
         {
             target.CycleCount.Should().BeLessThan(limit);

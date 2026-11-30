@@ -372,6 +372,11 @@ public sealed class Vic20Machine
     ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(ReferenceHertz);
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   1,022,727 Hz on NTSC and 1,108,404 Hz on PAL, rounded to a whole hertz.
+    ///  </para>
+    /// </remarks>
     int IMachineClock.ReferenceHertz => ReferenceHertz;
 
     /// <inheritdoc/>
@@ -439,6 +444,11 @@ public sealed class Vic20Machine
     bool IMemoryInspection.IsVideo(Enum area) => area is Vic20MemoryArea.ColourRam;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Colour RAM holds four bits; the high four of a byte written there are lost.
+    ///  </para>
+    /// </remarks>
     bool IMemoryInspection.CanPoke(ushort address) =>
         Bus.Area(address) is Vic20MemoryArea.Ram or Vic20MemoryArea.ExpansionRam or Vic20MemoryArea.ColourRam;
 

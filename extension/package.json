@@ -1963,7 +1963,7 @@
                 ],
                 "enumDescriptions": [
                   "No sound, and no cost.",
-                  "The IIe's speaker, in mono. Costs about 2% of emulation speed. On a Color Computer, its sound through the TV: the DAC, cassette and single-bit sound. On a PET, the VIA's CB2, as a speaker on the user port plays it. On a VIC-20, the VIC's three tones and noise, as the TV plays them. On a BBC Micro, the SN76489, in stereo. On an Atari, POKEY through the TV, in mono. On a Model 100, its piezo buzzer.",
+                  "The IIe's speaker, in mono. Costs about 2% of emulation speed. On a Color Computer, its sound through the TV: the DAC, cassette and single-bit sound. On a PET, the VIA's CB2, as a speaker on the user port plays it. On a VIC-20, the VIC's three tones and noise, as the TV plays them. On a BBC Micro, the SN76489. On an Atari, POKEY through the TV, in mono. On a Model 100, its piezo buzzer.",
                   "The speaker and the Mockingboard's two sound chips, in stereo, and the Mockingboard in slot 4 unless mockingboard is false. Slows emulation by about a quarter, because the chips' output is worked out every cycle."
                 ],
                 "default": "speaker",

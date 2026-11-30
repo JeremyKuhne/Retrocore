@@ -14,7 +14,8 @@ namespace Retrocore.Debug;
 ///  The Commodore PET 2001 as the debugger sees it: a 6502, BASIC, the screen editor and the kernal, its 40x25 screen,
 ///  keyboard, sound and Datasettes.
 /// </summary>
-internal sealed partial class PetDebugTarget : IDebugTarget
+internal sealed partial class PetDebugTarget
+    : MachineDebugTarget<Mos6502Stepper<PetDebugTarget.Core>>, IDebugTarget
 {
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
@@ -27,21 +28,18 @@ internal sealed partial class PetDebugTarget : IDebugTarget
     private ushort _keyCount;
     private ushort _keyBuffer;
     private GuestInputPath? _editorInput;
-    private readonly DebugCallStack _calls;
     private readonly byte[] _pixels;
     private string _screen;
-    private bool _resetPending;
-    private DebugAudioSink? _sound;
-    private string _soundMode = "off";
 
     /// <summary>
     ///  Creates the target for a launched PET.
     /// </summary>
     /// <param name="machine">The machine.</param>
     internal PetDebugTarget(PetMachine machine)
+        : base(machine)
     {
         _machine = machine;
-        _calls = new(machine.Bus.Peek);
+        Stepper = new(new Core(this, machine), machine.Bus.Peek);
         _pixels = new byte[machine.Video.Width * machine.Video.Height * 4];
         _screen = machine.Model == PetModel.Pet2001 ? DebugScreens.White : DebugScreens.Green;
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
@@ -51,7 +49,7 @@ internal sealed partial class PetDebugTarget : IDebugTarget
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
-                return new JsonObject { ["mode"] = _soundMode };
+                return new JsonObject { ["mode"] = SoundMode };
             }
         };
     }
@@ -125,9 +123,6 @@ internal sealed partial class PetDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary;
-
-    /// <inheritdoc/>
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
@@ -139,21 +134,6 @@ internal sealed partial class PetDebugTarget : IDebugTarget
     public int StackMask => 0xFF;
 
     /// <inheritdoc/>
-    public bool InInstruction => _machine.Processor.CurrentOpCode is not null;
-
-    /// <inheritdoc/>
-    public ulong CycleCount => _machine.Processor.CycleCount;
-
-    /// <inheritdoc/>
-    public IMachineClock Clock => _machine;
-
-    /// <inheritdoc/>
-    public IMemoryInspection MemoryInspection => _machine;
-
-    /// <inheritdoc/>
-    public int ClockHertz => Clock.ReferenceHertz;
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The machine runs as fast as it can while a Datasette plays or records, unless the launch asks not to.
@@ -161,9 +141,6 @@ internal sealed partial class PetDebugTarget : IDebugTarget
     /// </remarks>
     public bool Accelerated => FastCassette
         && (_machine.Bus.Cassette1.Activity != DeviceActivity.Idle || _machine.Bus.Cassette2.Activity != DeviceActivity.Idle);
-
-    /// <inheritdoc/>
-    public IDebugCallStack CallStack => _calls;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -192,12 +169,6 @@ internal sealed partial class PetDebugTarget : IDebugTarget
     public IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
-
-    /// <inheritdoc/>
-    public Enum ReadArea(ushort address) => _machine.Bus.Area(address);
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The stack pointer points into page one.
@@ -206,23 +177,6 @@ internal sealed partial class PetDebugTarget : IDebugTarget
     public int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
-
-    /// <inheritdoc/>
-    public bool StepCycle()
-    {
-        ProcessorRegisters before = _machine.Processor.Registers;
-        bool wasBoundary = _machine.Processor.IsInstructionBoundary;
-        _machine.StepCycle();
-        ProcessorCycle cycle = _machine.LastCycle;
-        if (cycle.IsOpcodeFetch && !cycle.IsStalled) { _returnedFromInterrupt = cycle.Value == RtiOpcode; }
-        _calls.Observe(cycle, before, _machine.Processor.Registers, wasBoundary, _machine.Processor.IsInstructionBoundary);
-        if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
-        {
-            throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
-        }
-
-        return _machine.Processor.FetchedOpcode;
-    }
 
     /// <summary>
     ///  Runs a bounded slice of a Fast project tape LOAD, retaining the state a failed boot can expose.
@@ -246,24 +200,14 @@ internal sealed partial class PetDebugTarget : IDebugTarget
                 bool completed = cpu.IsInstructionBoundary;
                 if (completed)
                 {
-                    _calls.Observe(cpu.LastCycle, before: default, cpu.Registers, wasBoundary: false, isBoundary: true);
+                    Stepper.Calls.Observe(cpu.LastCycle, before: default, cpu.Registers, wasBoundary: false, isBoundary: true);
                 }
 
-                if (cpu.Status != ProcessorExecutionStatus.Running)
-                {
-                    throw new InvalidOperationException($"CPU stopped: {cpu.Status}.");
-                }
+                IMos6502Core.ThrowIfStopped(cpu.Status);
 
                 if (completed) { break; }
             }
         }
-    }
-
-    /// <inheritdoc/>
-    public void RunCycles(int cycles)
-    {
-        for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
-        FinishUntrackedRun();
     }
 
     /// <summary>
@@ -287,12 +231,9 @@ internal sealed partial class PetDebugTarget : IDebugTarget
 
     private void FinishUntrackedRun()
     {
-        _calls.Reset();
+        Stepper.Calls.Reset();
         _returnedFromInterrupt = false;
-        if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
-        {
-            throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
-        }
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status);
     }
 
     /// <inheritdoc/>
@@ -317,21 +258,6 @@ internal sealed partial class PetDebugTarget : IDebugTarget
     public bool InRom(ushort address) =>
         _machine.Bus.Area(address) is PetMemoryArea.Basic or PetMemoryArea.Editor or PetMemoryArea.Kernal or PetMemoryArea.OptionRom
             || InChrget(address);
-
-    /// <inheritdoc/>
-    /// <exception cref="ArgumentException">The address is not RAM.</exception>
-    public void Poke(ushort address, byte value)
-    {
-        if (!CanPoke(address))
-        {
-            throw new ArgumentException($"${address:X4} is not RAM.");
-        }
-
-        MemoryInspection.Poke(address, value);
-    }
-
-    /// <inheritdoc/>
-    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -392,9 +318,6 @@ internal sealed partial class PetDebugTarget : IDebugTarget
     public bool SupportsGuestInput => true;
 
     /// <inheritdoc/>
-    public int? PendingKeys => _machine.Keyboard.Pending;
-
-    /// <inheritdoc/>
     public GuestInputPath? WaitingForInput() =>
         ProgramCounter == _editorWait
             && _editorInput is not null
@@ -420,50 +343,10 @@ internal sealed partial class PetDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   ASCII and the PET's own control codes, as <see cref="PetKeyboard.Type(byte)"/> takes them; a lowercase letter
-    ///   types its key unshifted.
-    ///  </para>
-    /// </remarks>
-    public bool Key(int code) => code is >= 0 and <= 0xFF && _machine.Keyboard.Type((byte)code);
-
-    /// <inheritdoc/>
     public bool SetFastIo(bool enabled)
     {
         _machine.Keyboard.FastTyping = enabled;
         return true;
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The PET has no RESET key; this resets the 6502, the PIAs and the VIA, keeping RAM, as a reset switch on the
-    ///   expansion port does. The kernal starts again from its reset vector.
-    ///  </para>
-    /// </remarks>
-    public void Reset()
-    {
-        _machine.Reset();
-        _resetPending = true;
-    }
-
-    /// <inheritdoc/>
-    public bool TakeResetStop()
-    {
-        if (!_resetPending || !IsInstructionBoundary) { return false; }
-        _resetPending = false;
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public JsonObject? TakeAudio()
-    {
-        if (_sound is null) { return null; }
-        _machine.Audio.Flush();
-        return _sound.Take() is { } samples
-            ? new JsonObject { ["rate"] = _sound.SampleRate, ["channels"] = _sound.Channels, ["samples"] = samples }
-            : null;
     }
 
     /// <inheritdoc/>
@@ -482,7 +365,7 @@ internal sealed partial class PetDebugTarget : IDebugTarget
         ["cycles"] = CycleCount,
         ["video"] = VideoState(),
         ["media"] = MediaState(),
-        ["sound"] = _soundMode,
+        ["sound"] = SoundMode,
         ["screen"] = _screen,
         ["screens"] = Screens.ToJsonArray(),
         ["running"] = running
@@ -532,7 +415,7 @@ internal sealed partial class PetDebugTarget : IDebugTarget
                 "Video",
                 machine.Video.Snow ? "40x25 text, with snow" : "40x25 text",
                 "The launch's snow option: a CPU access to video RAM while a line is drawn shows as snow, as on the 2001's board."),
-            new("sound", "Sound", _soundMode == "off" ? "off" : "CB2 speaker", "The launch's sound option: the VIA's CB2, as a speaker on the user port plays it."),
+            new("sound", "Sound", SoundMode == "off" ? "off" : "CB2 speaker", "The launch's sound option: the VIA's CB2, as a speaker on the user port plays it."),
             new("cassette1", "Cassette #1", "C2N Datasette", "The built-in Datasette on cassette port 1.", [machine.Bus.Cassette1.Id]),
             new("cassette2", "Cassette #2", "C2N Datasette", "A Datasette on cassette port 2.", [machine.Bus.Cassette2.Id]),
             .. DiskRows()
@@ -617,21 +500,6 @@ internal sealed partial class PetDebugTarget : IDebugTarget
         }
 
         return rows;
-    }
-
-    // off attaches no sink; speaker plays the VIA's CB2.
-    private void SetSound(string mode)
-    {
-        PetAudio audio = _machine.Audio;
-        _sound = mode switch
-        {
-            "off" => null,
-            "speaker" => new DebugAudioSink(channels: 1, audio.SampleRate),
-            _ => throw new ArgumentException("sound must be off or speaker.")
-        };
-
-        audio.Sink = _sound;
-        _soundMode = mode;
     }
 
     /// <inheritdoc/>

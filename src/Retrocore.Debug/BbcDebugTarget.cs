@@ -21,7 +21,8 @@ namespace Retrocore.Debug;
 ///   breakpoints stop, only while ROMSEL has its socket paged in.
 ///  </para>
 /// </remarks>
-internal sealed partial class BbcDebugTarget : IDebugTarget
+internal sealed partial class BbcDebugTarget
+    : MachineDebugTarget<Mos6502Stepper<BbcDebugTarget.Core>>, IDebugTarget
 {
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
@@ -30,23 +31,18 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
 
     private readonly BbcMachine _machine;
     private BbcMosInput? _mosInput;
-    private readonly DebugCallStack _calls;
     private readonly byte[] _pixels;
-    private DebugAudioSink? _sound;
-    private string _soundMode = "off";
     private string _screen = DebugScreens.Color;
-
-    // A BREAK whose reset has not yet reached the MOS's first instruction.
-    private bool _resetPending;
 
     /// <summary>
     ///  Creates the target for a launched BBC Micro.
     /// </summary>
     /// <param name="machine">The machine.</param>
     internal BbcDebugTarget(BbcMachine machine)
+        : base(machine)
     {
         _machine = machine;
-        _calls = new(machine.Bus.Peek);
+        Stepper = new(new Core(this, machine), machine.Bus.Peek);
         _pixels = new byte[machine.Video.Width * machine.Video.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
@@ -55,7 +51,7 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
-                return new JsonObject { ["mode"] = _soundMode };
+                return new JsonObject { ["mode"] = SoundMode };
             }
         };
     }
@@ -109,9 +105,6 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary;
-
-    /// <inheritdoc/>
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
@@ -123,36 +116,12 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
     public int StackMask => 0xFF;
 
     /// <inheritdoc/>
-    public bool InInstruction => _machine.Processor.CurrentOpCode is not null;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The bus's 2 MHz cycles, with those a 1 MHz device's access stretches, so running at real speed keeps to the
-    ///   machine's clock.
-    ///  </para>
-    /// </remarks>
-    public ulong CycleCount => (ulong)_machine.Bus.Cycles;
-
-    /// <inheritdoc/>
-    public IMachineClock Clock => _machine;
-
-    /// <inheritdoc/>
-    public IMemoryInspection MemoryInspection => _machine;
-
-    /// <inheritdoc/>
-    public int ClockHertz => Clock.ReferenceHertz;
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The machine runs as fast as it can while the cassette plays or records, unless the launch asks not to.
     ///  </para>
     /// </remarks>
     public bool Accelerated => FastCassette && _machine.Cassette.Activity != DeviceActivity.Idle;
-
-    /// <inheritdoc/>
-    public IDebugCallStack CallStack => _calls;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -182,17 +151,6 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
     public IReadOnlyList<IDevice> Devices => _machine.Devices;
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   <c>$8000-$BFFF</c> is the socket ROMSEL selects now, so each paged ROM is its own area.
-    ///  </para>
-    /// </remarks>
-    public Enum ReadArea(ushort address) => _machine.Bus.Area(address);
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The stack pointer points into page one.
@@ -201,36 +159,6 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
     public int? PointsTo(IsaRegister register, long value) => register.Name == "S"
         ? 0x100 | (int)(value & 0xFF)
         : register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
-
-    /// <inheritdoc/>
-    public bool StepCycle()
-    {
-        ProcessorRegisters before = _machine.Processor.Registers;
-        bool wasBoundary = _machine.Processor.IsInstructionBoundary;
-        _machine.StepCycle();
-
-        // Only an opcode fetch runs the instruction at the boundary: an IRQ taken there leaves the PC where it was, so
-        // the same boundary comes again after RTI, and observing both would count a PROC's call or return twice.
-        if (_basicRom is not null && _machine.Processor.FetchedOpcode) { ObserveBasicCall(before.ProgramCounter); }
-        _calls.Observe(_machine.LastCycle, before, _machine.Processor.Registers, wasBoundary, _machine.Processor.IsInstructionBoundary);
-        if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
-        {
-            throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
-        }
-
-        return _machine.Processor.FetchedOpcode;
-    }
-
-    /// <inheritdoc/>
-    public void RunCycles(int cycles)
-    {
-        for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
-        _calls.Reset();
-        if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
-        {
-            throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
-        }
-    }
 
     /// <inheritdoc/>
     public (ushort Target, int Length)? CallAt(ushort address) =>
@@ -260,17 +188,6 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
 
     /// <inheritdoc/>
     public bool InRom(ushort address) => _machine.Bus.Area(address) is not BbcMemoryArea.Ram and not BbcMemoryArea.None;
-
-    /// <inheritdoc/>
-    /// <exception cref="ArgumentException">The address is not RAM.</exception>
-    public void Poke(ushort address, byte value)
-    {
-        if (!CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
-        MemoryInspection.Poke(address, value);
-    }
-
-    /// <inheritdoc/>
-    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -320,19 +237,7 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   As <see cref="BbcKeyboard.Type"/> takes them: <c>$87</c> COPY, <c>$88-$8B</c> the cursor keys and
-    ///   <c>$F0-$F9</c> the function keys.
-    ///  </para>
-    /// </remarks>
-    public bool Key(int code) => _machine.Keyboard.Type((byte)code);
-
-    /// <inheritdoc/>
     public bool SupportsGuestInput => true;
-
-    /// <inheritdoc/>
-    public int? PendingKeys => _machine.Keyboard.Pending;
 
     /// <inheritdoc/>
     public GuestInputPath? WaitingForInput() => _mosInput?.Waiting(ProgramCounter);
@@ -350,10 +255,9 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
     ///   BREAK: the CPU and the user VIA reset, and RAM is kept.
     ///  </para>
     /// </remarks>
-    public void Reset()
+    public override void Reset()
     {
-        _machine.PressBreak();
-        _resetPending = true;
+        Reset(ResetKind.Warm);
     }
 
     /// <summary>
@@ -361,31 +265,7 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
     /// </summary>
     internal void ShiftReset()
     {
-        _machine.PressShiftBreak();
-        _resetPending = true;
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The stop is at the MOS's first instruction, where the reset vector points.
-    ///  </para>
-    /// </remarks>
-    public bool TakeResetStop()
-    {
-        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry) { return false; }
-        _resetPending = false;
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public JsonObject? TakeAudio()
-    {
-        if (_sound is null) { return null; }
-        _machine.Audio.Flush();
-        return _sound.Take() is { } samples
-            ? new JsonObject { ["rate"] = _sound.SampleRate, ["channels"] = _sound.Channels, ["samples"] = samples }
-            : null;
+        Reset(ResetKind.Alternate);
     }
 
     /// <inheritdoc/>
@@ -407,7 +287,7 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
             ["cycles"] = CycleCount,
             ["video"] = VideoState(),
             ["media"] = MediaState(),
-            ["sound"] = _soundMode,
+            ["sound"] = SoundMode,
             ["screen"] = _screen,
             ["screens"] = Screens.ToJsonArray(),
             ["running"] = running
@@ -492,21 +372,6 @@ internal sealed partial class BbcDebugTarget : IDebugTarget
         }
 
         return string.Join(", ", names) + (SdkRoms ? ", from the SDK's sources" : "");
-    }
-
-    // off attaches no sink; speaker hears the SN76489, in stereo.
-    private void SetSound(string mode)
-    {
-        BbcAudio audio = _machine.Audio;
-        _sound = mode switch
-        {
-            "off" => null,
-            "speaker" => new DebugAudioSink(channels: 2, audio.SampleRate),
-            _ => throw new ArgumentException("sound must be off or speaker.")
-        };
-
-        audio.Sink = _sound;
-        _soundMode = mode;
     }
 
     /// <inheritdoc/>

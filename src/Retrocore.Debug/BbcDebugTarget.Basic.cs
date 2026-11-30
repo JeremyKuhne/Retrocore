@@ -62,14 +62,6 @@ internal sealed partial class BbcDebugTarget
     public bool BasicPagedIn => _machine.Bus.Socket == _basicSocket;
 
     /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The panel sends the BBC's COPY, cursor and function keys with codes above 127.
-    ///  </para>
-    /// </remarks>
-    public int MaximumKey => 255;
-
-    /// <inheritdoc/>
     public bool HasBasicSource => _basicRom is not null;
 
     /// <inheritdoc/>
@@ -207,7 +199,7 @@ internal sealed partial class BbcDebugTarget
         registers.ProgramCounter = rom.Prompt;
         _machine.Processor.Registers = registers;
         _basicCalls.Clear();
-        _calls.Reset();
+        Stepper.Calls.Reset();
         ForgetStatement();
     }
 

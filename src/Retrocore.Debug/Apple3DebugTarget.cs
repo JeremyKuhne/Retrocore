@@ -159,7 +159,16 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary;
+    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary && !IsIdle;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A 6502 waiting in WAI for an interrupt. The Apple III's 6502 has no WAI, so it is never idle; the check keeps
+    ///   the stop rule the other 6502 targets have.
+    ///  </para>
+    /// </remarks>
+    public bool IsIdle => _machine.Processor.Status == ProcessorExecutionStatus.Waiting;
 
     /// <inheritdoc/>
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
@@ -347,10 +356,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
             _calls.Observe(_machine.LastCycle, before, _machine.Processor.Registers, wasBoundary, _machine.Processor.IsInstructionBoundary);
         }
 
-        if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
-        {
-            throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
-        }
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status);
     }
 
     /// <inheritdoc/>
@@ -358,10 +364,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     {
         for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
         _calls.Reset();
-        if (_machine.Processor.Status != ProcessorExecutionStatus.Running)
-        {
-            throw new InvalidOperationException($"CPU stopped: {_machine.Processor.Status}.");
-        }
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status);
     }
 
     /// <inheritdoc/>

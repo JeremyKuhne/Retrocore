@@ -169,7 +169,7 @@ internal sealed partial class Apple1DebugTarget
         registers.StackPointer = FreshStack;
         registers.ProgramCounter = BasicRom?.Gone ?? registers.ProgramCounter;
         _machine.Processor.Registers = registers;
-        _calls.Reset();
+        Stepper.Calls.Reset();
     }
 
     /// <inheritdoc/>
@@ -180,7 +180,7 @@ internal sealed partial class Apple1DebugTarget
         registers.StackPointer = FreshStack;
         registers.ProgramCounter = rom.Prompt;
         _machine.Processor.Registers = registers;
-        _calls.Reset();
+        Stepper.Calls.Reset();
     }
 
     /// <summary>
@@ -199,7 +199,7 @@ internal sealed partial class Apple1DebugTarget
         registers.StackPointer = FreshStack;
         registers.ProgramCounter = Apple1SdkModules.BasicOrigin;
         _machine.Processor.Registers = registers;
-        _calls.Reset();
+        Stepper.Calls.Reset();
     }
 
     // Puts BASIC in the $E000 bank, as loading it from tape would: the dump in the ROM directory, or the SDK's build.

@@ -150,7 +150,7 @@ internal sealed partial class AtariDebugTarget
         registers.StackPointer = 0xFF;
         registers.ProgramCounter = rom.Prompt;
         _machine.Processor.Registers = registers;
-        _calls.Reset();
+        Stepper.Calls.Reset();
     }
 
     // Where Atari BASIC runs statements, stops and reports errors, from its source's symbols.

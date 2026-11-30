@@ -31,7 +31,7 @@ public sealed class Vic20DebugTargetTests
     {
         Refuses(new() { ["video"] = "secam" }, "video must be ntsc or pal.");
         Refuses(new() { ["ramExpansion"] = "64k" }, "ramExpansion must be none, 3k, 8k, 16k, 24k or 32k.");
-        Refuses(new() { ["sound"] = "loud" }, "sound must be speaker or off.");
+        Refuses(new() { ["sound"] = "loud" }, "sound must be off or speaker.");
         Refuses(new() { ["diskModel"] = "1571" }, "diskModel is 1541 or 1540.");
         Refuses(new() { ["cartridge"] = 5 }, "cartridge is a file path or a list of them.");
         string missing = Path.Join(Path.GetTempPath(), $"retrocore-vic20-{Guid.NewGuid():N}.a0");

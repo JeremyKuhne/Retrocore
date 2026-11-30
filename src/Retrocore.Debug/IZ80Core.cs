@@ -10,6 +10,12 @@ namespace Retrocore.Debug;
 ///  One machine's Z80, as a <see cref="Z80Stepper{TCore}"/> reaches it: a struct that holds the machine and reads its
 ///  CPU by direct calls.
 /// </summary>
+/// <remarks>
+///  <para>
+///   An implementation is a readonly struct holding only a reference to the machine: the stepper holds it in a
+///   readonly field.
+///  </para>
+/// </remarks>
 internal interface IZ80Core
 {
     /// <summary>

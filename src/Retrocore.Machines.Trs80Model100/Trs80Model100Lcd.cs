@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using System.Runtime.InteropServices;
 
 namespace Retrocore.Machines.Trs80Model100;
 
@@ -86,20 +87,38 @@ public sealed class Trs80Model100Lcd : IVideoSource
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
-        int offset = 0;
+        Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
+        uint lit = Rgba(s_lit);
+        uint unlit = Rgba(s_unlit);
         for (int y = 0; y < Height; y++)
         {
-            for (int x = 0; x < Width; x++)
+            Span<uint> scan = output.Slice(y * Width, Width);
+            for (int column = 0; column < Drivers / 2; column++)
             {
-                byte[] color = !Blank && Dot(x, y) ? s_lit : s_unlit;
-                pixels[offset] = color[0];
-                pixels[offset + 1] = color[1];
-                pixels[offset + 2] = color[2];
-                pixels[offset + 3] = 0xFF;
-                offset += 4;
+                // Each driver shows a column of the panel's top or bottom half, scrolled by its start page: 50 dots,
+                // but for the last, whose last 10 are past the panel's 240.
+                Lcd44102 driver = _drivers[((y >> 5) * 5) + column];
+                int left = column * Lcd44102.Columns;
+                Span<uint> dots = scan.Slice(left, Math.Min(Lcd44102.Columns, Width - left));
+                if (Blank || !driver.DisplayOn)
+                {
+                    dots.Fill(unlit);
+                    continue;
+                }
+
+                int line = ((y & 31) + (driver.StartPage * 8)) & 31;
+                int page = line >> 3;
+                int bit = 1 << (line & 7);
+                for (int dot = 0; dot < dots.Length; dot++)
+                {
+                    dots[dot] = (driver[page, dot] & bit) != 0 ? lit : unlit;
+                }
             }
         }
     }
+
+    // A colour as an RGBA pixel, red in the low byte.
+    private static uint Rgba(byte[] colour) => (uint)(colour[0] | (colour[1] << 8) | (colour[2] << 16) | (0xFF << 24));
 
     /// <summary>
     ///  Writes every selected driver.

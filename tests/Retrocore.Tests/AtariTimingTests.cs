@@ -236,6 +236,53 @@ public class AtariTimingTests
     }
 
     /// <summary>
+    ///  A port A data read that WSYNC holds, which the 6502 repeats on every held cycle, has the chip's effect of
+    ///  consecutive reads: the flags clear on the first held cycle and stay clear, and CA2's handshake strobe falls
+    ///  once and stays low, rather than pulsing or raising IRQ again.
+    /// </summary>
+    [TestMethod]
+    public void WsyncHeldPiaReadClearsFlagsAndStrobesOnce()
+    {
+        AtariMachine machine = Synthetic();
+        AtariBus bus = machine.Bus;
+        bus.Poke(0x2000, 0xAD);
+        bus.Poke(0x2001, 0x00);
+        bus.Poke(0x2002, 0xD3);
+
+        // Port A data, CA1's interrupt enabled on a falling edge, CA2 a read strobe that CA1 restores.
+        bus.Write(0xD302, 0x25);
+        bus.Pia.CA1 = false;
+        bus.InterruptRequested.Should().BeTrue();
+        bus.Pia.CA2Output.Should().BeTrue();
+        bus.Pia.PortAInput = 0x5A;
+
+        machine.StepCycle();
+        bus.Write(0xD40A, 0);
+        machine.StepCycle();
+        machine.StepCycle();
+
+        int held = 0;
+        int strobes = 0;
+        bool ca2 = bus.Pia.CA2Output;
+        for (int i = 0; i < 2 * AtariTiming.CyclesPerLine; i++)
+        {
+            machine.StepCycle();
+            machine.LastCycle.Address.Should().Be(0xD300);
+            if (ca2 && !bus.Pia.CA2Output) { strobes++; }
+            bus.Pia.CA2Output.Should().BeFalse("CA2 stays low until CA1 restores it");
+            ca2 = bus.Pia.CA2Output;
+            bus.InterruptRequested.Should().BeFalse("the first held read cleared the flag, and no edge set it again");
+            if (!machine.LastCycle.IsStalled) { break; }
+            held++;
+        }
+
+        held.Should().BeGreaterThan(1, "WSYNC holds the read for more than one cycle");
+        machine.LastCycle.IsStalled.Should().BeFalse("WSYNC releases within the scan line");
+        strobes.Should().Be(1);
+        machine.Processor.Registers.Accumulator.Should().Be(0x5A);
+    }
+
+    /// <summary>
     ///  The adapter's source and call counts and timestamps keep their CPU-cycle semantics.
     /// </summary>
     [TestMethod]

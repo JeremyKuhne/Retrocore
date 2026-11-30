@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
 
 namespace Retrocore.Debug;
@@ -26,7 +27,7 @@ internal sealed partial class Apple2DebugTarget
     public bool SupportsGuestInput => true;
 
     /// <inheritdoc/>
-    public int? PendingKeys => _machine.Bus.KeysWaiting;
+    public int? PendingKeys => ((IKeyboard)_machine).Pending;
 
     private void AddInputFirmware(AssemblyResult? monitor, AssemblyResult? firmware)
     {

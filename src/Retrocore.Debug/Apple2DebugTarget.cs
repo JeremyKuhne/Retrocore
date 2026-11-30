@@ -1236,11 +1236,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     /// <inheritdoc/>
-    public bool Key(int code)
-    {
-        _machine.Bus.QueueKey((byte)code);
-        return true;
-    }
+    public bool Key(int code) => ((IKeyboard)_machine).Type(code);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -1261,7 +1257,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     /// <inheritdoc/>
     public void Reset()
     {
-        _machine.Reset();
+        ((IMachineLifecycle)_machine).Reset(ResetKind.Warm);
         _resetPending = true;
     }
 
@@ -1274,7 +1270,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     /// </remarks>
     public bool TakeResetStop()
     {
-        if (!_resetPending || !IsInstructionBoundary) { return false; }
+        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry) { return false; }
         _resetPending = false;
         return true;
     }

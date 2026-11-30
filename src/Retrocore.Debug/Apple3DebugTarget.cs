@@ -526,17 +526,13 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     public bool AddLoadedModules(DebugInfo debug) => _sosDrivers?.Scan(debug) ?? false;
 
     /// <inheritdoc/>
-    public bool Key(int code)
-    {
-        _machine.Bus.QueueKey((byte)code);
-        return true;
-    }
+    public bool Key(int code) => ((IKeyboard)_machine).Type(code);
 
     /// <inheritdoc/>
     public bool SupportsGuestInput => true;
 
     /// <inheritdoc/>
-    public int? PendingKeys => _machine.Bus.KeysWaiting;
+    public int? PendingKeys => ((IKeyboard)_machine).Pending;
 
     /// <inheritdoc/>
     public GuestInputPath? WaitingForInput() => _sosDrivers?.Console?.Waiting();
@@ -584,21 +580,23 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     /// </remarks>
     public void Reset()
     {
-        // In Apple II emulation CONTROL-RESET is an NMI, and the processor is not reset.
+        // In Apple II emulation CONTROL-RESET is an NMI, the alternate reset, and the processor is not reset; while the
+        // environment's NMI enable is off, the key does nothing.
+        IMachineLifecycle lifecycle = _machine;
         if (_machine.Bus.AppleIIMode)
         {
-            _machine.PressReset(control: true);
+            if ((lifecycle.Supported & ResetKind.Alternate) != 0) { lifecycle.Reset(ResetKind.Alternate); }
             return;
         }
 
-        _machine.Reset();
+        lifecycle.Reset(ResetKind.Warm);
         _resetPending = true;
     }
 
     /// <inheritdoc/>
     public bool TakeResetStop()
     {
-        if (!_resetPending || !IsInstructionBoundary) { return false; }
+        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry) { return false; }
         _resetPending = false;
         return true;
     }

@@ -17,6 +17,11 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class ProjectLaunchTests
 {
+    // A live PET LOAD reads the tape's leader and header in the machine's time before Skip can take the data: about
+    // 10.2 million cycles, some 5 s of a Release run alone, and over the default 30 s while other suites share the
+    // host.
+    private static readonly TimeSpan s_tapeHeaderWait = TimeSpan.FromSeconds(120);
+
     private string _folder = "";
 
     /// <summary>
@@ -1123,7 +1128,7 @@ public sealed class ProjectLaunchTests
         client.Event("stopped").String("reason").Should().Be("entry");
         client.Request("retro/type", new JsonObject { ["text"] = port == 1 ? "LOAD\r" : "LOAD\"\",2\r" });
         client.Request("continue", new JsonObject { ["threadId"] = 1 });
-        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        client.Event("stopped", s_tapeHeaderWait).String("reason").Should().Be("instruction breakpoint");
         Pc().Should().StartWith($"${entry}");
 
         client.Request("setInstructionBreakpoints", new JsonObject
@@ -1196,7 +1201,7 @@ public sealed class ProjectLaunchTests
         client.Event("stopped").String("reason").Should().Be("entry");
         client.Request("retro/type", new JsonObject { ["text"] = "LOAD\r" });
         client.Request("continue", new JsonObject { ["threadId"] = 1 });
-        client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        client.Event("stopped", s_tapeHeaderWait).String("reason").Should().Be("instruction breakpoint");
 
         byte[] jump = Read("0xF3FE", 3);
         jump[0].Should().Be(0x4C, "the verified ROM enters the tape routine with a JMP");

@@ -225,9 +225,9 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
     /// <remarks>
     ///  <para>
     ///   A read held by RDY reaches the bus again on every held cycle, and once more on the cycle that completes
-    ///   it, as an NMOS 6502 repeats it (MOS's MCS6500 hardware manual, section 1.4.1.2.8; Altirra Hardware
-    ///   Reference Manual, section 4.9). A write held by RDY on a CMOS variant reaches the bus only on the cycle
-    ///   that completes it; <see cref="LastCycle"/> marks the held cycles before it with
+    ///   it, on every variant, as an NMOS 6502 repeats it (MOS's MCS6500 hardware manual, section 1.4.1.2.8;
+    ///   Altirra Hardware Reference Manual, section 4.9). A write held by RDY on a CMOS variant reaches the bus only
+    ///   on the cycle that completes it; <see cref="LastCycle"/> marks the held cycles before it with
     ///   <see cref="ProcessorCycle.IsStalled"/>.
     ///  </para>
     /// </remarks>

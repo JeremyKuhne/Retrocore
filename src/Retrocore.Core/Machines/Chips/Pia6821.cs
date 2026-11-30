@@ -140,9 +140,9 @@ public sealed class Pia6821
     /// <remarks>
     ///  <para>
     ///   A 6502 held by RDY reads again on every held cycle. Repeated reads act as one: the flags are already clear
-    ///   and a strobe already low. The chip also keeps a C1 edge from setting a flag until it is deselected (Motorola
-    ///   MC6821 data sheet). This model sets the flag on such an edge, and the next read clears
-    ///   it.
+    ///   and a handshake strobe already low. The chip also keeps a C1 edge from setting a flag until it is
+    ///   deselected (Motorola MC6821 data sheet); this model sets the flag on such an edge, and the next read
+    ///   clears it.
     ///  </para>
     /// </remarks>
     /// <param name="register">The register select, 0-3.</param>

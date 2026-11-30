@@ -139,6 +139,29 @@ public class Trs80Model2Tests
     }
 
     /// <summary>
+    ///  WAIT another caller asserts while the board's wait state holds a fetch stays asserted until that caller
+    ///  clears it: the board's own lasts its one T-state.
+    /// </summary>
+    [TestMethod]
+    public void OtherWaitOutlastsTheBoardsWaitState()
+    {
+        Trs80Model2Machine machine = Create(new());
+        machine.StepCycle();
+        machine.StepCycle();
+        machine.LastCycle.IsStalled.Should().BeTrue("the board's wait state");
+        machine.Processor.Signals |= Z80Signals.Wait;
+        for (int tState = 0; tState < 3; tState++)
+        {
+            machine.StepCycle();
+            machine.LastCycle.IsStalled.Should().BeTrue("the other WAIT holds the fetch");
+        }
+
+        machine.Processor.Signals &= ~Z80Signals.Wait;
+        machine.StepCycle();
+        machine.LastCycle.IsOpcodeFetch.Should().BeTrue("no second board wait state follows");
+    }
+
+    /// <summary>
     ///  The first 32K is always RAM, under the boot ROM until port <c>$F9</c> switches it out; port <c>$FF</c>
     ///  selects the bank at <c>$8000</c> and maps video RAM over its top 2K.
     /// </summary>

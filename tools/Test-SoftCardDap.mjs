@@ -391,37 +391,43 @@ try {
     // The 6502 resumes beside the Z80 at an instruction that is observed as any other: the Monitor's MoveMemory
     // stores to $C400, giving the Z80 the bus, and resumes at its JSR, whose call counts. The Z80's EX writes $E500
     // and then the switch at $E4FF, and its last machine cycle's two internal T-states run beside the 6502's JSR.
-    const beside = [
-        "        .cpu Z80",
-        "start:  ld [$E400],a",
-        "        ld sp,$E4FF",
-        "        ex [sp],hl",
-        "spin:   jr spin"
-    ];
-    writeFileSync(second, beside.join("\n") + "\n");
-    events.length = 0;
-    await request("launch", { machine: "apple2", model: "iiplus", softCard: 4, source: second, stopOnEntry: true, speed: "max" });
-    await request("configurationDone");
-    await stoppedOn("entry", 4);
+    // The 6502's JSR starts at either half of an Apple cycle, as the Z80's T-states before it are even or odd.
+    for (const odd of [false, true]) {
+        const beside = [
+            "        .cpu Z80",
+            "start:  ld [$E400],a",
+            "        ld sp,$E4FF",
+            ...(odd ? ["        ld a,[hl]"] : []),
+            "        ex [sp],hl",
+            "spin:   jr spin"
+        ];
+        writeFileSync(second, beside.join("\n") + "\n");
+        events.length = 0;
+        await request("launch", { machine: "apple2", model: "iiplus", softCard: 4, source: second, stopOnEntry: true, speed: "max" });
+        await request("configurationDone");
+        await stoppedOn("entry", 4);
 
-    // A1 = A2 = $0000 and A4 = $C400, Y = 0; JSR MoveMemory ($FE2C), then a loop at $0314.
-    const mover = [0xA9, 0x00, 0x85, 0x3C, 0x85, 0x3D, 0x85, 0x3E, 0x85, 0x3F, 0x85, 0x42, 0xA8, 0xA9, 0xC4, 0x85, 0x43,
-        0x20, 0x2C, 0xFE, 0x4C, 0x14, 0x03];
-    await request("writeMemory", { memoryReference: "0x0300", data: Buffer.from(mover).toString("base64") });
-    await request("writeMemory", { memoryReference: "0x03F2", data: Buffer.from([0x00, 0x03, 0x03 ^ 0xA5]).toString("base64") });
-    const next = (await request("disassemble", { memoryReference: "0xFE30", instructionCount: 1 })).instructions[0];
-    assert.match(next.instruction, /jsr/i);
-    await request("setInstructionBreakpoints", { breakpoints: [{ instructionReference: "0x0314" }] });
-    await request("continue", { threadId: 4 });
-    await stoppedOn("instruction breakpoint", 1);
-    await request("setInstructionBreakpoints", { breakpoints: [] });
-    const besideCounts = await request("retro/cycles");
-    assert.ok(besideCounts.calls.find(entry => entry.path === next.location.path && entry.line === next.line)?.cycles > 0,
-        JSON.stringify(besideCounts.calls));
-    assert.equal(besideCounts.lines.find(entry => entry.path === second && entry.line === 3)?.cycles, 11,
-        "the Z80's LD after the 6502 gave the bus back counts, with its fetch's wait state");
-    assert.equal(besideCounts.lines.find(entry => entry.path === second && entry.line === 4)?.cycles, 19,
-        "the Z80's EX counts its T-states beside the 6502 too");
+        // A1 = A2 = $0000 and A4 = $C400, Y = 0; JSR MoveMemory ($FE2C), then a loop at $0314.
+        const mover = [0xA9, 0x00, 0x85, 0x3C, 0x85, 0x3D, 0x85, 0x3E, 0x85, 0x3F, 0x85, 0x42, 0xA8, 0xA9, 0xC4, 0x85, 0x43,
+            0x20, 0x2C, 0xFE, 0x4C, 0x14, 0x03];
+        await request("writeMemory", { memoryReference: "0x0300", data: Buffer.from(mover).toString("base64") });
+        await request("writeMemory", { memoryReference: "0x03F2", data: Buffer.from([0x00, 0x03, 0x03 ^ 0xA5]).toString("base64") });
+        const next = (await request("disassemble", { memoryReference: "0xFE30", instructionCount: 1 })).instructions[0];
+        assert.match(next.instruction, /jsr/i);
+        await request("setInstructionBreakpoints", { breakpoints: [{ instructionReference: "0x0314" }] });
+        await request("continue", { threadId: 4 });
+        await stoppedOn("instruction breakpoint", 1);
+        await request("setInstructionBreakpoints", { breakpoints: [] });
+        const besideCounts = await request("retro/cycles");
+        assert.ok(besideCounts.calls.find(entry => entry.path === next.location.path && entry.line === next.line)?.cycles > 0,
+            JSON.stringify(besideCounts.calls));
+        assert.equal(besideCounts.lines.find(entry => entry.path === next.location.path && entry.line === next.line)?.cycles, 6,
+            `the JSR's line counts its 6 cycles, though it started beside the Z80 (${odd ? "odd" : "even"})`);
+        assert.equal(besideCounts.lines.find(entry => entry.path === second && entry.line === 3)?.cycles, 11,
+            "the Z80's LD after the 6502 gave the bus back counts, with its fetch's wait state");
+        assert.equal(besideCounts.lines.find(entry => entry.path === second && entry.line === beside.length - 1)?.cycles, 19,
+            "the Z80's EX counts its T-states beside the 6502 too");
+    }
 
     // A source is the Z80's when a build for the 6502 would make it Z80 code, as .ifp02 around its .cpu does, and it
     // builds as that build would: code under the same .ifp02 is there.

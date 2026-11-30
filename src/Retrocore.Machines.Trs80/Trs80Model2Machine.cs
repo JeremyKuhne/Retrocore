@@ -30,7 +30,6 @@ public sealed class Trs80Model2Machine : IMachine
 
     private IZ80DaisyDevice? _requester;
     private bool _afterEd;
-    private bool _boardWait;
 
     /// <summary>
     ///  Constructs a machine and resets it.
@@ -104,18 +103,18 @@ public sealed class Trs80Model2Machine : IMachine
     public void StepCycle()
     {
         UpdateSignals();
+        bool boardWait = BoardWaits();
+        if (boardWait) { Processor.Signals |= Z80Signals.Wait; }
         Processor.StepCycle();
+
+        // The board's wait lasts the one T-state, so WAIT another caller sets is never taken for it.
+        if (boardWait) { Processor.Signals &= ~Z80Signals.Wait; }
         CompleteCycle();
     }
 
     private void UpdateSignals()
     {
         Z80Signals signals = Processor.Signals & ~(Z80Signals.InterruptRequest | Z80Signals.NonMaskableInterrupt);
-
-        // The board's wait goes as it came; WAIT another caller holds stays, and stands for the board's.
-        if (_boardWait) { signals &= ~Z80Signals.Wait; }
-        _boardWait = (signals & Z80Signals.Wait) == 0 && BoardWaits();
-        if (_boardWait) { signals |= Z80Signals.Wait; }
         _requester = Requester();
         if (_requester?.PendingVector is { } vector)
         {
@@ -128,11 +127,12 @@ public sealed class Trs80Model2Machine : IMachine
     }
 
     // The CPU board's wait logic adds one wait state to every M1 opcode fetch, for its 200 ns RAM, and to every memory
-    // access while the boot ROM, a 300 ns part, is enabled.
+    // access while the boot ROM, a 300 ns part, is enabled. WAIT another caller holds stands for it.
     private bool BoardWaits()
     {
         Z80MemoryAccess access = Processor.AccessSamplingWait;
         return access != Z80MemoryAccess.None
+            && (Processor.Signals & Z80Signals.Wait) == 0
             && (access == Z80MemoryAccess.OpcodeFetch || Bus.BootRomEnabled)
             && !Processor.IsWaiting;
     }

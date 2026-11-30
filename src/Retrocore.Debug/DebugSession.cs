@@ -2025,8 +2025,8 @@ internal sealed partial class DebugSession
         // An interrupt's response that fetches no opcode, as on the 6502 and 6809, is not an instruction.
         bool responding = false;
 
-        // Once the 6502 starts an instruction beside the Z80, its line counts the Apple's cycles from there, and the
-        // Z80's line the rest of its instruction's T-states.
+        // Once the 6502 starts an instruction beside the Z80, its line counts the Apple's cycles from there, each as it
+        // ends, as the 6502's own steps do, and the Z80's line the rest of its instruction's T-states.
         bool hostLine = false;
         (string Path, int Line)? besideLine = null;
 
@@ -2106,7 +2106,8 @@ internal sealed partial class DebugSession
                 }
             }
 
-            if (_cycleSource is not null && (!hostLine || startsHostCycle)) { _pendingLineCycles++; }
+            bool endsHostCycle = hostLine && cpu is SoftCardDebugTarget { StartsHostCycle: true };
+            if (_cycleSource is not null && (!hostLine || endsHostCycle)) { _pendingLineCycles++; }
             if (besideLine is { } own)
             {
                 _lineCycles.Update(own, 1, entered: false, _cycleChangesOnly && !_sourceCyclesDirty);

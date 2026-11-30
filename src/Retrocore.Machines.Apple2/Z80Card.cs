@@ -18,13 +18,9 @@ namespace Retrocore.Machines.Apple2;
 /// </remarks>
 public abstract class Z80Card
 {
-    // Whether the Z80 finished its last instruction after giving the bus back, so WAIT holds it at the next one's
-    // opcode fetch rather than in the middle of an instruction.
+    // Whether the Z80 reached an instruction boundary after giving the bus back, so WAIT holds it at the next one's
+    // opcode fetch rather than in the middle of an instruction. It stays until that fetch reads its opcode.
     private bool _drained;
-
-    // Whether WAIT held the opcode fetch of the instruction after that, before its read, and the Z80 has not stepped
-    // since: nothing of the instruction has run, though the fetch's first T-state has.
-    private bool _heldAtFetch;
 
     // The Z80's T-state count at the boundary it drained to.
     private ulong _drainedAt;
@@ -79,13 +75,13 @@ public abstract class Z80Card
     ///  there and the Z80, given the bus back, has not stepped since: its PC is that instruction's address, and
     ///  nothing of it has run.
     /// </summary>
-    public bool WaitingAtInstruction => _heldAtFetch;
+    public bool WaitingAtInstruction => _drained && Processor.AccessSamplingWait == Z80MemoryAccess.OpcodeFetch;
 
     /// <summary>
     ///  Gets the T-states the instruction <see cref="WaitingAtInstruction"/> waits at has run: its fetch's first and
     ///  the wait states that held its read. Zero when it does not wait.
     /// </summary>
-    public ulong HeldTStates => _heldAtFetch ? Processor.CycleCount - _drainedAt : 0;
+    public ulong HeldTStates => WaitingAtInstruction ? Processor.CycleCount - _drainedAt : 0;
 
     /// <summary>
     ///  Gets the host address a Z80 address reaches.
@@ -120,7 +116,7 @@ public abstract class Z80Card
     {
         if (!Running) { return; }
         Processor.StepCycle();
-        _heldAtFetch = false;
+        if (Processor.FetchedOpcode) { _drained = false; }
         // The 6502's read comes in the refresh T-state of each opcode fetch, the one after the opcode's read.
         if (RefreshesHost && OwnsBus && Processor.IsRefreshing) { HostRead(heldAddress); }
         if (!OwnsBus)
@@ -131,11 +127,7 @@ public abstract class Z80Card
                 _drainedAt = Processor.CycleCount;
             }
 
-            if (Processor.IsWaiting)
-            {
-                Running = false;
-                _heldAtFetch = _drained;
-            }
+            if (Processor.IsWaiting) { Running = false; }
         }
 
         if (InstructionBoundary is { } boundary && Processor.IsInstructionBoundary) { boundary(this); }
@@ -186,7 +178,7 @@ public abstract class Z80Card
         Processor.Signals &= ~Z80Signals.Wait;
         if (reset)
         {
-            _heldAtFetch = false;
+            _drained = false;
             Processor.Reset();
             Resets++;
             InstructionBoundary?.Invoke(this);
@@ -201,8 +193,10 @@ public abstract class Z80Card
     {
         if (!OwnsBus) { return; }
         OwnsBus = false;
-        _drained = false;
-        _heldAtFetch = false;
+
+        // A supervision timer can take the bus between instructions, with nothing left to finish.
+        _drained = Processor.IsInstructionBoundary;
+        _drainedAt = Processor.CycleCount;
         Processor.Signals |= Z80Signals.Wait;
     }
 
@@ -215,7 +209,6 @@ public abstract class Z80Card
         OwnsBus = false;
         Running = false;
         _drained = false;
-        _heldAtFetch = false;
         Processor.Signals |= Z80Signals.Wait;
     }
 }

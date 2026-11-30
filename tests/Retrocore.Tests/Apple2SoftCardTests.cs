@@ -367,6 +367,44 @@ public sealed class Apple2SoftCardTests
         ((Action)(() => bus.InstallSoftCard(slot: 4))).Should().Throw<InvalidOperationException>();
     }
 
+    /// <summary>
+    ///  A supervision timer, as the SoftCard ///'s, can take the bus with the Z80 between instructions. The next
+    ///  instruction is the one it waits at, even when it gets the bus back after only its fetch's first T-state.
+    /// </summary>
+    /// <param name="waits">Whether WAIT holds the fetch before the bus comes back.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void StoppedBetweenInstructionsWaitsAtTheNext(bool waits)
+    {
+        BareZ80Card card = new();
+        card.Memory[0] = 0x00;     // nop
+        card.Memory[1] = 0x3C;     // inc a
+        card.Give();
+        for (int tState = 0; tState < 4; tState++) { card.StepTState(heldAddress: 0); }
+        card.Processor.IsInstructionBoundary.Should().BeTrue("the NOP ended");
+
+        card.Take();
+        card.StepTState(heldAddress: 0);
+        if (waits)
+        {
+            card.StepTState(heldAddress: 0);
+            card.Running.Should().BeFalse("WAIT holds the fetch");
+        }
+
+        card.WaitingAtInstruction.Should().BeTrue();
+        card.HeldTStates.Should().Be(waits ? 2UL : 1UL);
+        card.Processor.Registers.PC.Should().Be(1);
+
+        card.Give();
+        card.WaitingAtInstruction.Should().BeTrue();
+        card.StepTState(heldAddress: 0);
+        card.WaitingAtInstruction.Should().BeFalse("the INC's opcode has been read");
+        for (int tState = 0; tState < 2; tState++) { card.StepTState(heldAddress: 0); }
+        card.Processor.IsInstructionBoundary.Should().BeTrue();
+        card.Processor.Registers.A.Should().Be(0x00, "A was $FF after reset; INC A wrapped it");
+    }
+
     private static Apple2Machine Machine(Apple2Model model)
     {
         Apple2Machine machine = new(model, SdkModules.BuildRoms(model, s_inputs));

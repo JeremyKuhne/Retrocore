@@ -319,6 +319,7 @@ public sealed class Z80Dma : IZ80DaisyDevice
                 _status = 0x38;
                 _counter = 0;
                 _lastByte = false;
+                _destinationStarted = false;
                 break;
             case 0xCF:
                 Load();

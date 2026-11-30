@@ -4,7 +4,6 @@
 
 using Retrocore.Cpu.M6809;
 using Retrocore.Isa;
-using Retrocore.Machines;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;

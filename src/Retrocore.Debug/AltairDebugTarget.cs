@@ -4,7 +4,6 @@
 
 using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
-using Retrocore.Machines;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Altair;
@@ -32,7 +31,7 @@ internal sealed partial class AltairDebugTarget
 
     // The ADM-3A's phosphor was white; a monitor of another phosphor shows it in that color.
     private string _screen = DebugScreens.White;
-    // Whether the instruction in progress began with an interrupt acknowledge, rather than an opcode fetch, and whether
+
     /// <summary>
     ///  Wraps a machine.
     /// </summary>

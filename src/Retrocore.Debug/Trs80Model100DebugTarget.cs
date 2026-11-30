@@ -5,7 +5,6 @@
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
-using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using Retrocore.Basic;
 using Retrocore.Machines.Trs80Model100;
@@ -120,7 +119,7 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Machine ticks keep counting while the CPU is powered off, so they diverge from <see cref="CycleCount"/>.
+    ///   Machine ticks keep counting while the CPU is powered off, so they diverge from <see cref="IDebugTarget.CycleCount"/>.
     ///  </para>
     /// </remarks>
     public bool HasOwnMachineClock => true;

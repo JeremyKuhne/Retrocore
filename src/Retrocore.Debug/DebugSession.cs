@@ -436,6 +436,8 @@ internal sealed partial class DebugSession
                 _lineCycles.Clear();
                 _pendingLineCycles = 0;
                 _lineEntered = false;
+                _z80Tail = null;
+                _z80TailLine = null;
                 _callCycles.Clear();
                 _coprocessorCallCycles.Clear();
                 _contracts?.Clear();
@@ -1215,6 +1217,8 @@ internal sealed partial class DebugSession
         _cycleSource = null;
         _pendingLineCycles = 0;
         _lineEntered = false;
+        _z80Tail = null;
+        _z80TailLine = null;
         Target.CallStack.Reset();
         Invalidate();
 

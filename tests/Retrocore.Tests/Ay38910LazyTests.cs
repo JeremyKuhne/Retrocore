@@ -4,6 +4,7 @@
 
 using System.Reflection;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Chips;
 
 namespace Retrocore.Tests;
 

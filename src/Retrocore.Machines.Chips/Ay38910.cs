@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-namespace Retrocore.Machines.Apple2;
+namespace Retrocore.Machines.Chips;
 
 /// <summary>
 ///  Cycle-clocked AY-3-8910 digital tone, noise, envelope and parallel ports.
@@ -15,7 +15,7 @@ namespace Retrocore.Machines.Apple2;
 ///  The MIT license of true-grue/ayumi was verified; no implementation is copied here.
 ///  <see href="https://archive.org/details/AY-3-8910-8912_Feb-1979">GI data manual</see>.
 /// </remarks>
-internal sealed class Ay38910
+public sealed class Ay38910
 {
     // The noise register's turn: a 17-bit shift register whose feedback taps bits 0 and 3 runs through all 2^17 - 1
     // states but 0, which it never holds, before it repeats.
@@ -43,12 +43,12 @@ internal sealed class Ay38910
     /// <summary>
     ///  Creates a reset PSG.
     /// </summary>
-    internal Ay38910() => Reset();
+    public Ay38910() => Reset();
 
     /// <summary>
     ///  Gets the mono sum of three channels, normalized from zero to one.
     /// </summary>
-    internal float Output
+    public float Output
     {
         get
         {
@@ -86,34 +86,34 @@ internal sealed class Ay38910
     /// <summary>
     ///  Gets or sets the external port A pins.
     /// </summary>
-    internal byte PortAInput { get; set; } = 255;
+    public byte PortAInput { get; set; } = 255;
 
     /// <summary>
     ///  Gets or sets the external port B pins.
     /// </summary>
-    internal byte PortBInput { get; set; } = 255;
+    public byte PortBInput { get; set; } = 255;
 
     /// <summary>
     ///  Gets port A pins, with mixer bit 6 selecting output when set.
     /// </summary>
-    internal byte PortA => (_registers[7] & 64) != 0 ? _registers[14] : PortAInput;
+    public byte PortA => (_registers[7] & 64) != 0 ? _registers[14] : PortAInput;
 
     /// <summary>
     ///  Gets port B pins, with mixer bit 7 selecting output when set.
     /// </summary>
-    internal byte PortB => (_registers[7] & 128) != 0 ? _registers[15] : PortBInput;
+    public byte PortB => (_registers[7] & 128) != 0 ? _registers[15] : PortBInput;
 
     /// <summary>
     ///  Latches an address; a nonzero high nibble deselects the PSG.
     /// </summary>
     /// <param name="address">The bus address byte.</param>
-    internal void LatchAddress(byte address) => _address = address < 16 ? address : -1;
+    public void LatchAddress(byte address) => _address = address < 16 ? address : -1;
 
     /// <summary>
     ///  Reads the selected register or pulled-up bus when deselected, without side effects.
     /// </summary>
     /// <returns>The selected data or 255 when deselected.</returns>
-    internal byte Read() => _address switch
+    public byte Read() => _address switch
     {
         < 0 => 255,
         14 => PortA,
@@ -125,7 +125,7 @@ internal sealed class Ay38910
     ///  Writes the selected register, masking unused bits. Shape writes always restart the ramp.
     /// </summary>
     /// <param name="value">The bus data byte.</param>
-    internal void Write(byte value)
+    public void Write(byte value)
     {
         if (_address < 0)
         {
@@ -148,7 +148,7 @@ internal sealed class Ay38910
     ///  Advances one PSG input clock.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal void Tick()
+    public void Tick()
     {
         if (++_divider != 8)
         {
@@ -165,7 +165,7 @@ internal sealed class Ay38910
     ///  turns of the noise register's cycle and of the envelope's repeating shapes.
     /// </summary>
     /// <param name="clocks">The clocks, zero or more.</param>
-    internal void Advance(long clocks)
+    public void Advance(long clocks)
     {
         long total = _divider + clocks;
         if (total < 8)
@@ -268,7 +268,7 @@ internal sealed class Ay38910
     /// <summary>
     ///  Resets registers, counters and output. External port levels remain caller-owned.
     /// </summary>
-    internal void Reset()
+    public void Reset()
     {
         Array.Clear(_registers);
         Array.Clear(_toneCounters);

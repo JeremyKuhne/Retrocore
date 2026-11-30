@@ -17,6 +17,10 @@ namespace Retrocore.Machines.Apple2;
 /// </remarks>
 internal sealed class Ay38910
 {
+    // The noise register's turn: a 17-bit shift register whose feedback taps bits 0 and 3 runs through all 2^17 - 1
+    // states but 0, which it never holds, before it repeats.
+    private const int NoiseTurn = (1 << 17) - 1;
+
     private static readonly byte[] s_masks = [255, 15, 255, 15, 255, 15, 31, 255, 31, 31, 31, 255, 255, 15, 255, 255];
     private static readonly float[] s_levels = CreateLevels();
     private readonly byte[] _registers = new byte[16];
@@ -157,8 +161,8 @@ internal sealed class Ay38910
 
     /// <summary>
     ///  Advances some PSG input clocks at once, as that many calls to <see cref="Tick"/> would: the tone counters
-    ///  and their square waves in closed form, the noise register and the envelope a step at a time, the envelope's
-    ///  repeating shapes no further than one turn of their cycle.
+    ///  and their square waves in closed form, the noise register and the envelope a step at a time, the noise
+    ///  register and the envelope's repeating shapes no further than one turn of their cycles.
     /// </summary>
     /// <param name="clocks">The clocks, zero or more.</param>
     internal void Advance(long clocks)
@@ -185,7 +189,7 @@ internal sealed class Ay38910
             if ((toggles & 1) != 0) { _tones[channel] = !_tones[channel]; }
         }
 
-        long shifts = Count(ref _noiseCounter, Math.Max(1, (int)_registers[6]) * 2, generations);
+        long shifts = Count(ref _noiseCounter, Math.Max(1, (int)_registers[6]) * 2, generations) % NoiseTurn;
         for (long shift = 0; shift < shifts; shift++)
         {
             uint feedback = (_noise ^ (_noise >> 3)) & 1;

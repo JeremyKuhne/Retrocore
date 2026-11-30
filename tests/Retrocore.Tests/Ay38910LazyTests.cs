@@ -9,8 +9,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The AY-3-8910 advanced many clocks at once against <see cref="ReferenceAy38910"/>, the AY ticked every clock, and
-///  the Mockingboard that runs its AYs only when their output is read or their bus changes against
-///  <see cref="ReferenceMockingboard"/>, which ticks them every cycle.
+///  the Mockingboard that runs its AYs only when their output is read or their bus changes, or with the clock while
+///  their output is read every cycle, against <see cref="ReferenceMockingboard"/>, which ticks them every cycle.
 /// </summary>
 [TestClass]
 public class Ay38910LazyTests
@@ -68,8 +68,9 @@ public class Ay38910LazyTests
     }
 
     /// <summary>
-    ///  Random writes through the VIAs to the AYs, as a program drives them, and to the VIAs' timers, with the card's
-    ///  outputs read only now and then: the outputs and the interrupt must match ticking every cycle.
+    ///  Random writes through the VIAs to the AYs, as a program drives them, reads of the AYs' registers, the VIAs'
+    ///  timers and resets of the card, with the outputs read now and then, in stretches every cycle, and after long
+    ///  silences: the outputs, the registers read and the interrupt must match ticking every cycle.
     /// </summary>
     /// <param name="seed">The random sequence.</param>
     [TestMethod]
@@ -81,19 +82,22 @@ public class Ay38910LazyTests
         Random random = new(seed);
         Mockingboard card = new();
         ReferenceMockingboard reference = new();
-        foreach (byte side in (byte[])[0, 128])
-        {
-            // Both ports driven: A the AY's data, B's low bits its control lines.
-            Write(card, reference, (byte)(side | 3), 255);
-            Write(card, reference, (byte)(side | 2), 7);
-            Write(card, reference, (byte)(side | 0), 4);
-        }
-
+        DriveBuses(card, reference);
         int looks = 0;
+        int silence = 0;
         bool listening = false;
-        for (int cycle = 0; cycle < 600_000; cycle++)
+        for (int cycle = 0; cycle < 1_000_000; cycle++)
         {
-            if (random.Next(60) == 0)
+            // Now and then a long silence: no access and no look, so the next catches the AYs up a long way.
+            if (silence > 0)
+            {
+                silence--;
+            }
+            else if (random.Next(200_000) == 0)
+            {
+                silence = 100_000 + random.Next(100_000);
+            }
+            else if (random.Next(60) == 0)
             {
                 byte side = (byte)(random.Next(2) * 128);
                 switch (random.Next(10))
@@ -120,12 +124,31 @@ public class Ay38910LazyTests
                         Write(card, reference, side, 4);
                         break;
                     case 8:
-                        // A VIA timer with its interrupt.
+                        // A VIA timer with its interrupt, or now and then a reset of the card.
+                        if (random.Next(20) == 0)
+                        {
+                            card.Reset();
+                            reference.Reset();
+                            DriveBuses(card, reference);
+                            break;
+                        }
+
                         Write(card, reference, (byte)(side | 14), 0xC0);
                         Write(card, reference, (byte)(side | 4), (byte)random.Next(256));
                         Write(card, reference, (byte)(side | 5), (byte)random.Next(4));
                         break;
                     default:
+                        // A register read through port A: latch the address, let port A in, read, drive it again.
+                        byte read = (byte)random.Next(16);
+                        Write(card, reference, (byte)(side | 1), read);
+                        Write(card, reference, side, 7);
+                        Write(card, reference, side, 4);
+                        Write(card, reference, (byte)(side | 3), 0);
+                        Write(card, reference, side, 5);
+                        byte expected = reference.Read((byte)(side | 1));
+                        card.Read((byte)(side | 1)).Should().Be(expected, $"AY register {read}");
+                        Write(card, reference, side, 4);
+                        Write(card, reference, (byte)(side | 3), 255);
                         card.Read((byte)(side | 4)).Should().Be(reference.Read((byte)(side | 4)), $"cycle {cycle}");
                         break;
                 }
@@ -136,7 +159,7 @@ public class Ay38910LazyTests
             // Now and then a stretch of reading every cycle, as a mixer that is heard does, which runs the AYs with
             // the clock.
             if (random.Next(20_000) == 0) { listening = !listening; }
-            if (listening || random.Next(500) == 0)
+            if (silence == 0 && (listening || random.Next(500) == 0))
             {
                 looks++;
                 card.Left.Should().Be(reference.Left, $"the left output on cycle {cycle}");
@@ -152,6 +175,38 @@ public class Ay38910LazyTests
         card.Right.Should().Be(reference.Right);
     }
 
+    /// <summary>
+    ///  The noise register's turn of 2^17 - 1 shifts, which a long catch-up skips, against shifting every one: the
+    ///  turn is prime, so coming back to the same state after it is the register's whole cycle.
+    /// </summary>
+    [TestMethod]
+    public void NoiseRepeatsAfterItsTurn()
+    {
+        Ay38910 lazy = new();
+        ReferenceAy38910 reference = new();
+        // Noise period 1: a shift every 2 generator clocks, 16 input clocks.
+        lazy.LatchAddress(6);
+        reference.LatchAddress(6);
+        lazy.Write(1);
+        reference.Write(1);
+        int clocks = 16 * ((1 << 17) - 1 + 37);
+        for (int clock = 0; clock < clocks; clock++) { reference.Tick(); }
+        lazy.Advance(clocks);
+        lazy.NoiseState.Should().Be(reference.NoiseState);
+        CompareState(lazy, reference, "a turn and 37 shifts of noise");
+    }
+
+    // Both ports driven: A the AY's data, B's low bits its control lines.
+    private static void DriveBuses(Mockingboard card, ReferenceMockingboard reference)
+    {
+        foreach (byte side in (byte[])[0, 128])
+        {
+            Write(card, reference, (byte)(side | 3), 255);
+            Write(card, reference, (byte)(side | 2), 7);
+            Write(card, reference, side, 4);
+        }
+    }
+
     private static void Write(Mockingboard card, ReferenceMockingboard reference, byte offset, byte value)
     {
         card.Write(offset, value);
@@ -163,7 +218,10 @@ public class Ay38910LazyTests
         lazy.Output.Should().Be(reference.Output, $"the output after {after}");
         foreach (string name in s_state)
         {
-            Field(lazy, name).Should().BeEquivalentTo(Field(reference, name), $"{name} after {after}");
+            Field(lazy, name).Should().BeEquivalentTo(
+                Field(reference, name),
+                options => options.WithStrictOrdering(),
+                $"{name} after {after}");
         }
     }
 

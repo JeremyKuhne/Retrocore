@@ -145,7 +145,7 @@ public sealed class Mockingboard
             return;
         }
 
-        // Read this cycle, so at the clock until the advance: run with it.
+        // Read since the last advance, so at the clock until this one: run them a clock with it.
         _outputRead = false;
         _ayCycle++;
         if ((_leftControl & 4) != 0) { _leftAy.Tick(); }

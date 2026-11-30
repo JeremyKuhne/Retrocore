@@ -41,8 +41,8 @@ public class Apple2AudioBenchmarks
         _mixed.Sink = new NullAudioSink();
         _playingMix.Sink = new NullAudioSink();
 
-        // Each AY: tones of a few hundred clocks on all three channels at full volume, through its VIA as a program
-        // drives it.
+        // Each AY: tones with half-periods of 800 to 1,600 clocks on all three channels at full volume, through its VIA
+        // as a program drives it.
         foreach (byte side in (byte[])[0, 128])
         {
             _playing.Write((byte)(side | 3), 255);

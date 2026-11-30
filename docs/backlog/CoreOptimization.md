@@ -24,10 +24,10 @@ For scale: a real Model I runs at 1.774 MHz and a IIe at 1.02 MHz, so the Z80 is
 the IIe loop about 37 times. The best published cycle-stepped Z80, floooh's chips `z80.h`, takes about 5 host
 cycles per T-state; an instruction-stepped one about 2.
 
-"Floor with this design" is the same core on code it predicts perfectly (NOPs, HALT refetches). The gap between
-the floor and the real workload is dispatch the branch predictor misses; the floor itself is fixed per-cycle
-work. The Z80 splits about evenly between the two. The 6502 is nearly all fixed cost: NOPs run barely faster
-than Klaus.
+"Floor with this design" is the same core on code it predicts perfectly (NOPs, HALT refetches). The gap between the
+floor and the real workload is dispatch the branch predictor misses; the floor itself is fixed per-cycle work. The Z80
+split about evenly between the two on ZEXDOC then (on a mixed loop in 2026-11, dispatch was at most ~17%). The 6502 is
+nearly all fixed cost: NOPs run barely faster than Klaus.
 
 ## Exact machine-loop housekeeping (2026-11-28)
 
@@ -121,7 +121,7 @@ and storing a record every cycle cost the Z80 about 30%. Keep new cores and loop
 
 | Candidate | Exact? | Estimate | Cost |
 | --- | --- | --- | --- |
-| Carry the remaining families (block, bit, I/O, exchange and the prefixed ones) on the continuation too | Yes | Under 10%: the whole per-machine-cycle dispatch is at most ~17% of the loop (below), and the common operations already took 7–8% of it | Mechanical, family by family; the per-cycle SingleStep, FUSE and ZEXALL tests are the safety net. |
+| Carry the remaining families (block, bit, I/O, exchange and the prefixed ones) on the continuation too | Yes | Under 10%: the whole per-machine-cycle dispatch is at most ~17% of the loop (below), and the common operations already took 7–8% of the loop | Mechanical, family by family; the per-cycle SingleStep, FUSE and ZEXALL tests are the safety net. |
 | Instruction at once, then replay its bus activity per T-state | **No**: reads land up to 20 T-states early, WAIT cannot stretch an access already made, RESET and NMI cannot land mid-instruction | Over 1 G T-states/s | Breaks the core's exactness promise and the per-cycle tests. Not recommended. |
 
 ### Packed cycle phase (2026-11-28, not kept)
@@ -169,7 +169,7 @@ Harness rows: a scratch console app over the Perf project's workload sources, af
 all NOPs 1.865, 1.878, 1.808.
 
 - The mixed workload costs only ~20% more per T-state than all NOPs, so the per-machine-cycle dispatch is at most
-  ~17% of the CPU loop; the merge recovered 7–8% of it.
+  ~17% of the CPU loop; the merge took 7–8% of the loop off it.
 - EventPipe: the inlined per-T-state `StepCycle`/`Tick` is ~65% of the CPU loop, already one jump table and ~15
   instructions (~9 host cycles) per T-state.
 - Step programs (each opcode a generated sequence of per-T-state steps) offer no 2–3× here, as this page once
@@ -177,8 +177,9 @@ all NOPs 1.865, 1.878, 1.808.
   and one huge switch risks MinOpts. The realistic ceiling is ~17%, less the dispatch that remains.
 
 Exactness: the full gates passed for both cores, and deliberate breaks were caught (`CycleProgramPasses`; 2 of 18 Z80
-conformance, FUSE and core tests). The 6809 branch, `claude/m6809-continuation`, is kept local; it is worth measuring
-again if a CPU-heavy machine loop is added.
+conformance, FUSE and core tests). The 6809 branch, `claude/m6809-continuation`, is kept local. The
+Z80's machine loops were measured only on the TRS-80s' idle loops; a CPU-heavy Z80 loop, such as the Kaypro under CP/M,
+is worth measuring if one is added.
 
 ## 8080/8085 machine-cycle dispatch (2026-11-27)
 
@@ -218,10 +219,10 @@ Native AOT performance.
 
 | Change | Effect |
 | --- | --- |
-| `StepCycle` returns nothing, with `LastCycle` and `FetchedOpcode` | API only; the record is still built inside |
+| `StepCycle` returns nothing, with `LastCycle` and `FetchedOpcode` | API only; the record was still built inside until #364 (below) |
 | Sample the input lines only when they change | +11% NMOS, +9% 65C02 |
 | Resolve the variant's opcode table once, in the constructor | +10% on NOPs, +7% 65C02, flat on NMOS Klaus |
-| Keep the last cycle's operation, address, value, fetch and held flags as plain fields, and build `LastCycle` only on request, with no per-cycle or per-access record (P-M5 step 1, #364) | 12% on the CPU loop, 8.4% on Klaus; the PET, IIe and Atari loops flat (below). Kept by the user's decision, 2026-11-30. Measured earlier, this was rejected twice: dropping the per-cycle placeholder record alone gave 0 to −5%, and plain fields with `LastCycle` on request +1.5–3%. |
+| Keep the last cycle's operation, address, value, fetch and held flags as plain fields, and build `LastCycle` only on request, with no per-cycle or per-access record (P-M5 step 1, #364) | 12% on the CPU loop, 8.4% on Klaus; the PET, IIe and Atari loops flat (below). Kept by the user's decision, 2026-11-30. Measured earlier, this was rejected twice: dropping the per-cycle placeholder record alone gave 0 to −5%, and plain fields with `LastCycle` on request +1.5–3%, below the threshold, as the 6502 then still built one record per access (where the Z80 gained 32%). |
 
 ### Rejected
 
@@ -240,7 +241,7 @@ cycles of fixed work through `StepCycle`, `Advance` (status, sequence and interr
 
 | Candidate | Exact? | Estimate | Cost |
 | --- | --- | --- | --- |
-| Pick each instruction's handler once at the fetch, then one switch on (handler, phase) per cycle, as the Z80's `Tick` does | Yes | Uncertain; the Z80's equivalent gave +35% | A rewrite of `Advance`, `AdvanceInstruction` and `AdvanceMemory`. |
+| Pick each instruction's handler once at the fetch, then one switch on (handler, phase) per cycle, as the Z80's `Tick` does | Yes | Uncertain; the Z80's equivalent gave +35%, but the opcode fetch as a continuation value (P-M5 step 2, below) gave nothing | A rewrite of `Advance`, `AdvanceInstruction` and `AdvanceMemory`. |
 | Fold `StepCycle`, `Advance` and the instruction step into one method with the status and sequence checks hoisted | Yes | 10–20% | Medium; the per-cycle and Klaus tests cover it. |
 
 ### `LastCycle` on request (P-M5, 2026-11-30)
@@ -257,9 +258,9 @@ runs), three interleaved rounds, load checked (12%, 3%, 0%). Base `main` 15bd037
 | | atari800 | 70.544, 70.694, 70.658 | 70.257, 69.385, 70.596 | ~0.6% | |
 | Step 2, on step 1: the opcode fetch as a continuation value | all the above (a disturbed screen) | | | none over step 1 | Not kept. |
 
-The machine loops stay flat because the 6502 is ~20–30% of the PET's loop (`PetBus.Tick` 35%) and ~20% of the IIe's,
-and runs there as shared generic code over a class bus; the bare core, as AppleSharp and the CPU benchmark run it,
-gets the whole gain. Exactness: 193 6502 conformance, Klaus, core and signal tests and the full suite (7,181) pass.
+The machine loops stay flat because the 6502 is ~20–30% of the PET's loop (`PetBus.Tick` 35%) and ~20% of the IIe's, and
+runs there as shared generic code over a class bus; the bare core, as AppleSharp and the CPU benchmark run it, gets the
+whole gain. Exactness: 193 6502 conformance, Klaus, core and signal tests and the full suite pass (7,207 on #364).
 
 ## IIe machine loop
 
@@ -837,8 +838,9 @@ measured for this decision.
 | --- | --- |
 | `System.Numerics.Tensors` (`Tensor<T>`, `TensorPrimitives`) | Both pay off only when one operation runs over many independent values. The cores and the machine loop are a chain of cycles, each depending on the last. Audio is built up per cycle through a recursive high-pass filter, leaving only the final conversion of a 512-sample buffer, which costs nothing. Video is covered by the hand-written SIMD row above. The package would also grow the AOT binaries for no gain. |
 
-None of these replace the design changes under each core's Headroom (Z80 step programs, the 6502's per-fetch
-handler, the IIe's lazy AY and VIA catch-up): those are where the large gains are, on any runtime.
+None of these replace the design changes under each core's Headroom (the 6502's per-fetch handler, the IIe's lazy
+AY catch-up, the Z80's remaining families on its continuation): those are where the large gains are, on any
+runtime.
 
 ## Apple III Pascal compiler self-rebuilds
 
@@ -909,9 +911,10 @@ re-measuring on the same machine.
 
 ## Exact machine-loop changes (2026-11-29 and 30)
 
-Each measured with `MachineLoopBenchmarks` (above) on the same machine, BenchmarkDotNet default job, Release .NET 11
-JIT, affinity `0x50`: two interleaved rounds, base then change, built from the same `main`. Ranges are each run's
-mean ± its error (99.9% confidence half-width). Exactness: the change's own old-against-new test and the gate's tests.
+Each measured with `MachineLoopBenchmarks` (above), or the benchmark a row names, on the same machine, BenchmarkDotNet
+default job, Release .NET 11 JIT, affinity `0x50`: two interleaved rounds, base then change, built from the same `main`
+(for a PR in a stack, the previous PR's branch). Gains are from the means of the two rounds. Ranges are each run's mean
+± its error (99.9% confidence half-width). Exactness: the change's own old-against-new test and the gate's tests.
 
 | Change | Machine | Before, ns/cycle | After, ns/cycle | Gain | Decision |
 | --- | --- | --- | --- | ---: | --- |
@@ -921,11 +924,11 @@ mean ± its error (99.9% confidence half-width). Exactness: the change's own old
 | | `C64PlaBenchmarks` (bus banking, per access) | 2.903 ± 0.033, 2.876 ± 0.055 ns | 1.099 ± 0.018, 1.110 ± 0.005 ns | 62% | Kept. |
 | CoCo: the bus notes a slow access as it decodes, in place of building `LastCycle` each cycle for `CycleUnits`, and the CPU's lines are written only on a change | coco2 | 17.96 ± 0.12, 17.75 ± 0.07 | 17.21 ± 0.15, 17.43 ± 0.29 | 3.0% | Kept. `CocoTimingTests.EveryCycleTakesItsAccessTime` checks every cycle's units against the old rule at the slow, address-dependent and fast rates and in the all-RAM map. |
 | | coco3 | 20.32 ± 0.36, 19.93 ± 0.38 | 19.01 ± 0.13, 18.92 ± 0.17 | 5.8% | Kept. The CoCo 3 times every cycle by the rate alone; its gain is the signals and `LastCycle` no longer built. The CoCo tests pass. |
-| POKEY: keep the mix until a channel's level, volume or control changes; hold its channel arrays inline (P-L11, #356) | atari800 | 81.07 ± 0.77, 79.50 ± 0.86 | 68.64 ± 0.44, 70.94 ± 0.23 | 12.6% | Kept. `SoundMixExactnessTests.PokeyLevelsAreUnchanged` matches a hash of every cycle's level from the old mixer. |
-| SN76489: keep the mix until a channel's output or attenuation changes (P-L11, #356) | bbc | 51.96 ± 0.33, 51.95 ± 0.29 | 46.44 ± 0.47, 46.41 ± 0.46 | 10.7% | Kept. `Sn76489LevelsAreUnchanged` matches the old mixer's levels. |
-| VIC 6560: keep the voices' mix until a reload or register write (P-L11) | vic20-1541 | 79.86 ± 0.31, 80.83 ± 0.39 | 77.52 ± 0.50, 82.18 ± 0.80 | none | Rejected: no gain (−2.9%, +1.7%). Its PCM pin, `VicSamplesAreUnchanged`, stays. |
-| SoftCard: the Z80's bus translates through a 256-page table and reaches the Apple II's bus directly, in place of two virtual calls an access (P-L12, #358) | `SoftCardBenchmarks` (an Apple II whose Z80 copies; per Apple cycle) | 18.66 ± 0.15, 18.07 ± 0.21 | 17.39 ± 0.23, 17.29 ± 0.15 | 5.4% | Kept. `Z80CardBusTraceTests` matches hashes of every T-state's access, translation on and off, from the old bus. |
-| A shared exact `PcmIntegrator` in Core, `Apple2Audio` a speaker and Mockingboard mixer over it (P-H3 1/3, #362) | `Apple2AudioBenchmarks.Muted` (per CPU cycle) | 0.786 ± 0.006, 0.789 ± 0.005 | 0.763 ± 0.004, 0.768 ± 0.004 | 2.7% | Kept. `Apple2AudioGoldenTests` pins the old mixer's PCM, bit for bit, on the IIe's and Apple III's clocks. A first version that reached the phase through a separate clock and divided in every run measured muted −7%. |
+| POKEY: keep the mix until a channel's level, volume or control changes; hold its channel arrays inline (P-L11, #356) | atari800 | 81.07 ± 0.77, 79.50 ± 0.86 | 68.64 ± 0.44, 70.94 ± 0.23 | 13.1% | Kept. `SoundMixExactnessTests.PokeyLevelsAreUnchanged` matches a hash of every cycle's level from the old mixer. |
+| SN76489: keep the mix until a channel's output or attenuation changes (P-L11, #356) | bbc | 51.96 ± 0.33, 51.95 ± 0.29 | 46.44 ± 0.47, 46.41 ± 0.46 | 10.6% | Kept. `Sn76489LevelsAreUnchanged` matches the old mixer's levels. |
+| VIC 6560: keep the voices' mix until a reload or register write (P-L11) | vic20-1541 | 79.86 ± 0.31, 80.83 ± 0.39 | 77.52 ± 0.50, 82.18 ± 0.80 | none | Rejected: no gain (+2.9%, −1.7%). Its PCM pin, `VicSamplesAreUnchanged`, stays. |
+| SoftCard: the Z80's bus translates through a 256-page table and reaches the Apple II's bus directly, in place of two virtual calls an access (P-L12, #358) | `SoftCardBenchmarks` (an Apple II whose Z80 copies; per Apple cycle) | 18.66 ± 0.15, 18.07 ± 0.21 | 17.39 ± 0.23, 17.29 ± 0.15 | 5.6% | Kept. `Z80CardBusTraceTests` matches hashes of every T-state's access, translation on and off, from the old bus. |
+| A shared exact `PcmIntegrator` in Core, `Apple2Audio` a speaker and Mockingboard mixer over it (P-H3 1/3, #362) | `Apple2AudioBenchmarks.Muted` (per CPU cycle) | 0.786 ± 0.006, 0.789 ± 0.005 | 0.763 ± 0.004, 0.768 ± 0.004 | 2.8% | Kept. `Apple2AudioGoldenTests` pins the old mixer's PCM, bit for bit, on the IIe's and Apple III's clocks. A first version that reached the phase through a separate clock and divided in every run measured muted −7%. |
 | | `Speaker` | 2.879 ± 0.009, 2.488 ± 0.014 | 1.798 ± 0.019, 1.674 ± 0.011 | 35% | Kept. |
 | | `WithMockingboard` | 3.782 ± 0.031, 3.853 ± 0.075 | 3.861 ± 0.020, 3.924 ± 0.021 | −2% | Kept, within the noise of the AYs' own cost. |
 | The PET, Model 100, Atari, BBC and VIC-20 sound on the integrator, mono sources through its one-level overloads (P-H3 2/3, #365) | pet | 15.113 ± 0.218, 15.131 ± 0.139 | 15.130 ± 0.121, 15.436 ± 0.160 | −1.1% | Kept, within the ~2% bar. `PcmIdealResamplerTests` checks every machine's clock against a decimal-exact box filter within 1e-6, and `AudioFrameRateTests` exact frames a second. |

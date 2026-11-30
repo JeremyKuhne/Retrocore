@@ -803,5 +803,6 @@ mean ± its error (99.9% confidence half-width). Exactness: the change's own old
 
 | Change | Machine | Before, ns/cycle | After, ns/cycle | Gain | Decision |
 | --- | --- | --- | --- | ---: | --- |
+| GTIA: skip the player/missile shifters on a colour clock where none holds bits and none starts, and skip an empty shifter | atari800 | 113.6 ± 0.6, 115.9 ± 0.9 | 92.26 ± 1.07, 92.22 ± 0.38 | 19.6% | Kept. `GtiaShifterTests` matches frame and collision hashes recorded from the old shifters. The small arrays were not packed: not needed for this gain, and left untried. |
 | C64: the PLA's 16-page read and write maps precomputed for all 32 line states, the bus keeping the current pair | c64 | 25.41 ± 0.48, 25.98 ± 0.50 | 23.00 ± 0.23, 23.27 ± 0.46 | 10.0% | Kept. `C64PlaTests.BankMapsMatchTheDecodedLines` checks every address and state; the fuse-map and oracle tests pass. The machine loop ran on MAME's `c64` set in the default external folder. |
 | | `C64PlaBenchmarks` (bus banking, per access) | 2.903 ± 0.033, 2.876 ± 0.055 ns | 1.099 ± 0.018, 1.110 ± 0.005 ns | 62% | Kept. |

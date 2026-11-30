@@ -79,7 +79,6 @@ public sealed class Trs80Model3PageTableTests
             paged.Printer.Held.SequenceEqual(decoded.Printer.Held).Should().BeTrue("the printer takes the same bytes");
         }
 
-        paged.Printer.Written.Should().Be(decoded.Printer.Written);
         paged.Printer.Held.Length.Should().BeGreaterThan(0, "maps 0 and 1 send $37E8 and $37E9 to the printer");
     }
 

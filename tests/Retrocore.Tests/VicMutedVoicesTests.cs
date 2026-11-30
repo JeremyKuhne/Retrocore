@@ -58,4 +58,61 @@ public sealed class VicMutedVoicesTests
         late.Samples.ToArray().Should().Contain(sample => sample != 0, "the voices are heard");
         late.Samples.ToArray().Should().Equal(along.Samples.ToArray());
     }
+
+    /// <summary>
+    ///  A chip muted and heard in turns, its voices' registers written pseudo-randomly throughout, sends what a chip
+    ///  heard all along sends while both are heard: the muted voices catch up exactly when a sink comes back or a
+    ///  register is written.
+    /// </summary>
+    /// <param name="standard">The chip: the 6560 or the 6561.</param>
+    [TestMethod]
+    [DataRow(VicVideoStandard.Ntsc)]
+    [DataRow(VicVideoStandard.Pal)]
+    public void VoicesCatchUpThroughWritesAndMutes(VicVideoStandard standard)
+    {
+        Vic6560 muted = new(new BlankVicMemory(), standard);
+        Vic6560 heard = new(new BlankVicMemory(), standard) { AudioSink = new CountingAudioSink() };
+        CollectingAudioSink late = new();
+        CollectingAudioSink along = new();
+        uint random = 0x51ED_270B;
+        for (int cycle = 0; cycle < 3_000_000; cycle++)
+        {
+            uint value = Next(ref random);
+            if ((value & 0x3FF) == 0)
+            {
+                int register = 10 + (int)(value >> 10) % 5;
+                byte data = (byte)(value >> 16);
+                muted.Write(register, data);
+                heard.Write(register, data);
+            }
+
+            // Every 100,000 cycles the first chip's sink comes or goes; the second's is swapped, so both filters clear
+            // alike, and it keeps what it hears only while the first hears too.
+            if (cycle % 100_000 == 0)
+            {
+                bool listen = (cycle / 100_000 & 1) != 0;
+                muted.FlushAudio();
+                heard.FlushAudio();
+                muted.AudioSink = listen ? late : null;
+                heard.AudioSink = listen ? along : new CountingAudioSink();
+            }
+
+            muted.Tick();
+            heard.Tick();
+        }
+
+        muted.FlushAudio();
+        heard.FlushAudio();
+        late.Samples.Length.Should().BeGreaterThan(10_000);
+        late.Samples.ToArray().Should().Contain(sample => sample != 0, "the voices are heard");
+        late.Samples.ToArray().Should().Equal(along.Samples.ToArray());
+    }
+
+    private static uint Next(ref uint state)
+    {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return state;
+    }
 }

@@ -139,9 +139,9 @@ public class CocoTimingTests
     }
 
     /// <summary>
-    ///  Each cycle of Extended Color BASIC booting and idling takes the time its bus access gives it at every SAM
-    ///  rate and in both maps: in the address-dependent rate 2 units for RAM, the all-RAM map's upper 32K and
-    ///  PIA 0, and 1 for ROM, the other devices and dead cycles.
+    ///  Each cycle of Extended Color BASIC booting and idling takes the time its bus access gives it at the slow,
+    ///  address-dependent and fast rates and in both maps: in the address-dependent rate 2 units for RAM, the
+    ///  all-RAM map's upper 32K and PIA 0, and 1 for ROM, the other devices and dead cycles.
     /// </summary>
     [TestMethod]
     public void EveryCycleTakesItsAccessTime()
@@ -150,6 +150,7 @@ public class CocoTimingTests
         CocoBus bus = machine.Bus;
         int slow = 0;
         int fast = 0;
+        int slowHigh = 0;
         void Run(int cycles)
         {
             for (int cycle = 0; cycle < cycles; cycle++)
@@ -170,6 +171,7 @@ public class CocoTimingTests
                 };
 
                 if (bus.Sam.Rate == 1) { _ = slowAccess ? slow++ : fast++; }
+                if (bus.Sam.Rate == 1 && slowAccess && access.Address is >= 0x8000 and < 0xFF00) { slowHigh++; }
                 if (bus.TimeUnits - before != expected)
                 {
                     Assert.Fail($"Cycle {machine.Processor.CycleCount} at ${access.Address:X4} ({access.Operation}), rate {bus.Sam.Rate}.");
@@ -185,16 +187,25 @@ public class CocoTimingTests
         Run(50_000);
         CocoMachineTests.Screen(machine).Should().Contain("OK");
 
-        // The all-RAM map, with the ROMs copied into its upper 32K as a ROM-to-RAM copy would.
+        slow.Should().BeGreaterThan(0);
+        fast.Should().BeGreaterThan(0);
+        slowHigh.Should().Be(0, "the ROMs are fast in the address-dependent rate");
+
+        // The all-RAM map with 64K (M1 set, M0 clear), back in the address-dependent rate, with the ROMs copied into
+        // its upper 32K as a ROM-to-RAM copy would; the code there now runs slow, as RAM.
         bus.Sam.Write(0xFFD8);
+        bus.Sam.Write(0xFFDA);
+        bus.Sam.Write(0xFFDD);
         byte[] roms = new byte[0x7F00];
         for (int address = 0x8000; address < 0xFF00; address++) { roms[address - 0x8000] = bus.Peek((ushort)address); }
         bus.Sam.Write(0xFFDF);
+        bus.Sam.Rate.Should().Be(1);
+        bus.Sam.MemorySize.Should().Be(2);
+        bus.Sam.MapType1.Should().BeTrue();
         for (int address = 0x8000; address < 0xFF00; address++) { bus.Write((ushort)address, roms[address - 0x8000]); }
         Run(200_000);
 
-        slow.Should().BeGreaterThan(0);
-        fast.Should().BeGreaterThan(0);
+        slowHigh.Should().BeGreaterThan(0, "the upper 32K's RAM runs slow");
     }
 
     /// <summary>

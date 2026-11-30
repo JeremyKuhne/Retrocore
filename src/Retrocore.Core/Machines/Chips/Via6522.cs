@@ -402,7 +402,7 @@ public sealed class Via6522
                 break;
         }
 
-        // The timers' latches and counters, the flags and the enables drive no output.
+        // Timer 1's latches, timer 2, the flags and the enables drive no output.
         if ((register & 15) is not (4 or 6 or 7 or 8 or 9 or 13 or 14))
         {
             OutputVersion++;

@@ -36,8 +36,9 @@ public class C64PlaBenchmarks
     {
         _bus = new(new C64Roms(new byte[0x2000], new byte[0x2000], new byte[0x1000]), VicIIModel.Mos6567R8);
 
-        // The port drives the banking lines, as the kernal sets it.
+        // The port drives the banking lines, BASIC, the kernal and the I/O in, as the kernal sets them.
         _bus.Write(0, 0x2F);
+        _bus.Write(1, 0x37);
         Random random = new(64);
         for (int index = 0; index < Accesses; index++)
         {

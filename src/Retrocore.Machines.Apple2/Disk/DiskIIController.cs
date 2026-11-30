@@ -244,8 +244,18 @@ public sealed partial class DiskIIController
     public void HalfTick()
     {
         if (_firmware is not { } firmware) { return; }
-        _idleStable = false;
-        HalfStep(firmware);
+
+        // A half clock that leaves the stopped sequencer as it was is the fixed point Tick keeps too: the same inputs
+        // give the same step again, so the steps stop until an access or a reset.
+        if (!_idleStable)
+        {
+            bool stopped = !_motor && _pulse == 0;
+            byte state = _state;
+            byte latch = _latch;
+            bool independent = HalfStep(firmware);
+            _idleStable = stopped && independent && _state == state && _latch == latch && _pulse == 0;
+        }
+
         _halfCycle = !_halfCycle;
         if (!_halfCycle && _motorOff > 0 && --_motorOff == 0) { _motor = false; }
     }

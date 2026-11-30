@@ -69,6 +69,17 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
     private int _paging;
     private bool _bootRom = true;
 
+    // The decode of each 1K page, rebuilt when the map, the paging or the 4P's boot ROM changes: the page's offset in
+    // _ram, or one of the codes below. Every boundary but the printer's falls on a 1K page, so only the printer's
+    // page, the pages of devices and reads of unmapped pages are decoded on each access.
+    private const int PageShift = 10;
+    private const int PageMask = (1 << PageShift) - 1;
+    private const int ReadsRom = -1;
+    private const int WritesNothing = -1;
+    private const int Decoded = -2;
+    private readonly int[] _readPages = new int[0x10000 >> PageShift];
+    private readonly int[] _writePages = new int[0x10000 >> PageShift];
+
     /// <summary>
     ///  Creates the bus.
     /// </summary>
@@ -89,6 +100,7 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
         Keyboard = new(Trs80Model3Timing.ClockHertz, letters);
         Cassette = new(level1 ? 250 : 500, Trs80Model3Timing.ClockHertz, highSpeed: !level1);
         Disks = new(Trs80Model3Timing.ClockHertz, wd179x: true);
+        RebuildPages();
     }
 
     /// <summary>
@@ -162,10 +174,33 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
     /// <inheritdoc/>
     public byte Read(ushort address)
     {
+        int page = _readPages[address >> PageShift];
+        if (page >= 0) { return _ram[page + (address & PageMask)]; }
+
+        // Level I's 4K ROM leaves the ROM space above it empty.
+        if (page == ReadsRom) { return address < _rom.Length ? _rom[address] : (byte)0xFF; }
+        return DecodedRead(address);
+    }
+
+    /// <inheritdoc/>
+    public void Write(ushort address, byte value)
+    {
+        int page = _writePages[address >> PageShift];
+        if (page >= 0) { _ram[page + (address & PageMask)] = value; }
+        else if (page == Decoded) { DecodedWrite(address, value); }
+    }
+
+    /// <summary>
+    ///  Reads by decoding the memory map rather than through the page table, as the printer's, the devices' and the
+    ///  unmapped pages read.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The byte read.</returns>
+    internal byte DecodedRead(ushort address)
+    {
         switch (Area(address))
         {
             case Trs80Model3MemoryArea.Rom:
-                // Level I's 4K ROM leaves the ROM space above it empty.
                 return address < _rom.Length ? _rom[address] : (byte)0xFF;
             case Trs80Model3MemoryArea.Printer:
                 return PrinterIdle;
@@ -180,8 +215,17 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
         }
     }
 
-    /// <inheritdoc/>
-    public void Write(ushort address, byte value)
+    /// <summary>
+    ///  Gets the RAM, for tests that compare the page table's decode with the map's.
+    /// </summary>
+    internal Span<byte> Ram => _ram;
+
+    /// <summary>
+    ///  Writes by decoding the memory map rather than through the page table.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="value">The byte to write.</param>
+    internal void DecodedWrite(ushort address, byte value)
     {
         if (WriteArea(address) is { } physical)
         {
@@ -277,6 +321,7 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
                 break;
             case >= 0x9C and <= 0x9F when _model4P:
                 _bootRom = (value & 1) != 0;
+                RebuildPages();
                 break;
             case >= 0xE0 and <= 0xE3:
                 _interruptMask = value;
@@ -385,9 +430,39 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
     {
         _map = value & 0x03;
         _paging = (value >> 4) & 0x07;
+        RebuildPages();
         Video.Eighty = (value & 0x04) != 0;
         Video.Inverse = (value & 0x08) != 0;
         Video.Page = value >> 7;
+    }
+
+    // Decodes each page from its first address: RAM and ROM fill whole pages, and the printer's page, the pages of the
+    // keyboard and video and reads of unmapped pages are decoded on each access.
+    private void RebuildPages()
+    {
+        int printerPage = _map < 2 ? 0x37E8 >> PageShift : -1;
+        for (int page = 0; page < _readPages.Length; page++)
+        {
+            if (page == printerPage)
+            {
+                _readPages[page] = Decoded;
+                _writePages[page] = Decoded;
+                continue;
+            }
+
+            ushort address = (ushort)(page << PageShift);
+            Trs80Model3MemoryArea area = Area(address);
+            _readPages[page] = area switch
+            {
+                Trs80Model3MemoryArea.Ram => Physical(address),
+                Trs80Model3MemoryArea.Rom => ReadsRom,
+                _ => Decoded
+            };
+
+            _writePages[page] = WriteArea(address) is { } physical
+                ? physical
+                : area is Trs80Model3MemoryArea.Video ? Decoded : WritesNothing;
+        }
     }
 
     private int VideoOffset(ushort address) => _map == 2 ? address - 0xF800 : (Video.Page << 10) | (address & 0x3FF);

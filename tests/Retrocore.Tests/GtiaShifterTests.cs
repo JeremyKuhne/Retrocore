@@ -8,8 +8,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  GTIA's players and missiles draw and collide as they did before the shifters skipped idle clocks: frames and
-///  collision registers from seeded random register writes, DMA and playfields match hashes taken from the shifters
-///  that ran every object on every clock.
+///  collision registers from seeded random register writes, DMA and playfields match hashes taken when the shifters
+///  still ran every object on every clock.
 /// </summary>
 [TestClass]
 public sealed class GtiaShifterTests

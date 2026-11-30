@@ -55,6 +55,7 @@ public sealed class VicMutedVoicesTests
         muted.FlushAudio();
         heard.FlushAudio();
         late.Samples.Length.Should().BeGreaterThan(1000);
+        late.Samples.ToArray().Should().Contain(sample => sample != 0, "the voices are heard");
         late.Samples.ToArray().Should().Equal(along.Samples.ToArray());
     }
 }

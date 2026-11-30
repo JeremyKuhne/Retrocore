@@ -47,7 +47,7 @@ public sealed class CocoAudio
     }
 
     /// <summary>
-    ///  Adds a span of time at a level.
+    ///  Adds a span of time at a level, heard only while a sink is attached; the bus passes 0 otherwise.
     /// </summary>
     /// <param name="units">Time units.</param>
     /// <param name="level">The level, -1 to 1.</param>

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines;
+using Retrocore.Machines.Coco;
 
 namespace Retrocore.Tests;
 
@@ -82,14 +83,14 @@ public sealed class PcmIdealResamplerTests
     }
 
     /// <summary>
-    ///  The Color Computer's sound, given as runs of one or two time units at a level as its bus gives them, matches
-    ///  the ideal resampler too.
+    ///  The integrator at the Color Computer's time-unit rate, given runs of one or two units at a level as its bus
+    ///  gives them through <see cref="PcmIntegrator.Advance"/>, matches the ideal resampler too.
     /// </summary>
     [TestMethod]
     public void CocoRunsMatchTheIdealResampler()
     {
         const int Rate = 48000;
-        PcmIntegrator pcm = new(Rate, 143_181_818, 80);
+        PcmIntegrator pcm = new(Rate, CocoTiming.TimeRate);
         CollectingAudioSink sink = new();
         pcm.Sink = sink;
         int ticks = 600_000;
@@ -106,12 +107,13 @@ public sealed class PcmIdealResamplerTests
         }
 
         pcm.Flush();
-        float[] ideal = Ideal(levels, Rate, 143_181_818, 80);
+        float[] ideal = Ideal(levels, Rate, (int)CocoTiming.TimeRate.Numerator, (int)CocoTiming.TimeRate.Denominator);
         ReadOnlySpan<float> samples = sink.Samples;
         (samples.Length / 2).Should().Be(ideal.Length);
         for (int frame = 0; frame < ideal.Length; frame++)
         {
             samples[frame * 2].Should().BeApproximately(ideal[frame], Tolerance, $"frame {frame} of {ideal.Length}");
+            samples[(frame * 2) + 1].Should().BeApproximately(ideal[frame], Tolerance, $"frame {frame}, right");
         }
     }
 

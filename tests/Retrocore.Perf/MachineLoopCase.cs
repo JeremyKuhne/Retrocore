@@ -125,7 +125,8 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
 
         // Drives and disk controllers attached and idle, where the motors stop: each machine booted from its disk to
         // the prompt it then waits at (BASIC's on the Atari, with DOS 2.0S under it, and Business BASIC's on the Apple
-        // III), and the CoCo, whose Disk BASIC idles with no disk.
+        // III), and the CoCo, whose Disk BASIC idles with no disk. LDOS asks the date and the time, which a Return
+        // skips, about 10 seconds in; TRSDOS 2.0a asks both about 40 seconds in, after its title.
         Booted("atari800-810", "READY", "", 30, "atari800", AtariMedia, "810_Master_Disk_DOS_2.0s_1980_Atari.atr"),
         Booted("trs80-model1-fdc", "NEWDOS/80 READY", "", 10, "trs80-model1", Trs80Disks, "NEWDOS_80sssd_jv1.DSK"),
         Booted("trs80-model3-fdc", "LDOS Ready", "11/30/86\r\r", 10, "trs80-model3", Trs80Disks, "LDOS513.dsk") with
@@ -160,7 +161,10 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
     {
         string path = Path.Join(folder, disk);
         return new(name, prompt, keys,
-            () => File.Exists(path) ? null : $"its disk, {path}, is missing.",
+            () => File.Exists(path)
+                ? null
+                : $"its disk, {path}, is missing (RETROCORE_CACHE; the Kaypro's RETROCORE_KAYPRO, the Apple III's "
+                    + "RETROCORE_APPLE3_DISKS).",
             () => new DebugTargetLoop(new JsonObject { ["machine"] = machine, ["disks"] = new JsonArray(path) }))
         {
             Settle = settle

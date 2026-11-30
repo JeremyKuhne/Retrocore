@@ -93,10 +93,10 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
     /// <summary>
     ///  Gets whether a launch should stop looking for the boundary: the tape changed, the head moved past the name's
     ///  end into the blocks, which the ROM is then reading itself, or the loader's arrival was refused for a stack that
-    ///  isn't its own, a reset, a Model III reader set otherwise, or a deck not where the skip needs it. None of those
-    ///  pass by the loader's next arrival, which comes after the head has read on, and once one has refused it the
-    ///  transfer no longer completes. A refusal for an interrupt due or enabled, a WAIT, or the processor being
-    ///  mid-instruction, waiting or elsewhere, leaves it to try again then.
+    ///  isn't its own, a reset held there, a Model III reader set otherwise, or a deck not where the skip needs it.
+    ///  None of those pass by the loader's next arrival, which comes after the head has read on, and once one has
+    ///  refused it the transfer no longer completes. A refusal for an interrupt due or enabled, a WAIT, or the
+    ///  processor being mid-instruction, waiting or elsewhere, leaves it to try again then.
     /// </summary>
     public bool Expired =>
         _refusedForGood

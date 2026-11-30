@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
 
 namespace Retrocore.Tests;
@@ -25,10 +24,10 @@ public sealed class Apple2AudioGoldenTests
     /// <param name="seconds">The seconds those ticks take.</param>
     /// <param name="expected">The hash the old mixer gave.</param>
     [TestMethod]
-    [DataRow(48000, 1_020_500, 1, 0UL)]
-    [DataRow(44100, 1_020_500, 1, 0UL)]
-    [DataRow(48000, 11_250_000, 11, 0UL)]
-    [DataRow(22050, 11_250_000, 11, 0UL)]
+    [DataRow(48000, 1_020_500, 1, 14852326265157418943UL)]
+    [DataRow(44100, 1_020_500, 1, 4120412965330915302UL)]
+    [DataRow(48000, 11_250_000, 11, 5515667168851123352UL)]
+    [DataRow(22050, 11_250_000, 11, 7940756528076439077UL)]
     public void SamplesAreUnchanged(int rate, int clocks, int seconds, ulong expected)
     {
         Apple2Audio audio = new(rate, clocks, seconds);
@@ -49,26 +48,30 @@ public sealed class Apple2AudioGoldenTests
                 right = (value >> 20 & 0xFF) / 255f;
             }
 
-            // Now and then: a flush, a reset, a sink swapped for the other, or a muted stretch.
-            switch (value >> 24)
+            // Every 65,536 cycles, at a pseudo-random point: a flush, a reset, a sink swapped for the other, a sink
+            // dropped for a muted stretch, or a sink attached again.
+            if ((cycle & 0xFFFF) == (value >> 16 & 0xFF))
             {
-                case 0 when (cycle & 0xFFFF) == 3:
-                    audio.Flush();
-                    break;
-                case 1 when (cycle & 0x3FFFF) == 5:
-                    audio.Reset();
-                    break;
-                case 2 when (cycle & 0x3FFFF) == 7:
-                    audio.Flush();
-                    audio.Sink = ReferenceEquals(audio.Sink, first) ? second : first;
-                    break;
-                case 3 when (cycle & 0x3FFFF) == 9:
-                    audio.Flush();
-                    audio.Sink = null;
-                    break;
-                case 4 when audio.Sink is null && (cycle & 0x3FFF) == 11:
-                    audio.Sink = first;
-                    break;
+                switch ((value >> 24) % 5)
+                {
+                    case 0:
+                        audio.Flush();
+                        break;
+                    case 1:
+                        audio.Reset();
+                        break;
+                    case 2:
+                        audio.Flush();
+                        audio.Sink = ReferenceEquals(audio.Sink, first) ? second : first;
+                        break;
+                    case 3:
+                        audio.Flush();
+                        audio.Sink = null;
+                        break;
+                    default:
+                        audio.Sink ??= first;
+                        break;
+                }
             }
 
             audio.Tick(speaker, left, right);
@@ -86,8 +89,8 @@ public sealed class Apple2AudioGoldenTests
     /// <param name="mix">Whether the AYs are mixed in.</param>
     /// <param name="expected">The hash the old mixer gave.</param>
     [TestMethod]
-    [DataRow(true, 0UL)]
-    [DataRow(false, 0UL)]
+    [DataRow(true, 7545668809763323539UL)]
+    [DataRow(false, 16812049025549900637UL)]
     public void MockingboardSamplesAreUnchanged(bool mix, ulong expected)
     {
         Mockingboard board = new();

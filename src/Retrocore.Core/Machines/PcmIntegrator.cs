@@ -57,9 +57,13 @@ public sealed class PcmIntegrator
     ///  Creates an integrator whose clock is <paramref name="clocks"/> ticks every <paramref name="seconds"/> seconds.
     /// </summary>
     /// <param name="sampleRate">PCM frames a second, at most one a tick.</param>
-    /// <param name="clocks">Ticks every <paramref name="seconds"/> seconds, at most half of <see cref="int.MaxValue"/>.</param>
+    /// <param name="clocks">
+    ///  Ticks every <paramref name="seconds"/> seconds, at most half of <see cref="int.MaxValue"/>.
+    /// </param>
     /// <param name="seconds">The seconds those ticks take.</param>
-    /// <exception cref="ArgumentOutOfRangeException">A value is out of range, or the sample rate is above the clock's.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///  A value is out of range, or the sample rate is above the clock's.
+    /// </exception>
     public PcmIntegrator(int sampleRate, int clocks, int seconds)
     {
         _clock = new(sampleRate, clocks, seconds);

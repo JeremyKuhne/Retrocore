@@ -59,28 +59,40 @@ public class MachineLoopBenchmarks
     {
         _case = MachineLoopCase.All.Single(machine => machine.Name == Machine);
         _loop = _case.Build();
-        _loop.Boot(_case, stepped: false);
-        string run = _loop.Fingerprint();
-        using (MachineLoop stepped = _case.Build())
+        string run;
+        try
         {
-            stepped.Boot(_case, stepped: true);
-            string expected = stepped.Fingerprint();
-            if (run != expected)
+            _loop.Boot(_case, stepped: false);
+            run = _loop.Fingerprint();
+            using (MachineLoop stepped = _case.Build())
             {
-                throw new InvalidOperationException($"{Machine} runs to {run}, but steps to {expected}.");
+                stepped.Boot(_case, stepped: true);
+                string expected = stepped.Fingerprint();
+                if (run != expected)
+                {
+                    throw new InvalidOperationException($"{Machine} runs to {run}, but steps to {expected}.");
+                }
+            }
+
+            // Once run and step agree, the loop runs on until its prompt shows, and a busy drive is seen busy.
+            if (!_loop.ShowsWithin(_case.Prompt))
+            {
+                string rows = string.Join(Environment.NewLine, _loop.Rows());
+                throw new InvalidOperationException(
+                    $"{Machine} does not show {_case.Prompt} after booting:{Environment.NewLine}{rows}");
+            }
+
+            if (_case.Active && !_loop.DiskBusyWithin())
+            {
+                throw new InvalidOperationException($"{Machine}'s program does not keep a drive busy.");
             }
         }
-
-        // Once run and step agree, the loop runs on until its prompt shows, and a busy drive is seen busy.
-        if (!_loop.ShowsWithin(_case.Prompt))
+        catch
         {
-            throw new InvalidOperationException(
-                $"{Machine} does not show {_case.Prompt} after booting:{Environment.NewLine}{string.Join(Environment.NewLine, _loop.Rows())}");
-        }
-
-        if (_case.Active && !_loop.DiskBusyWithin())
-        {
-            throw new InvalidOperationException($"{Machine}'s program does not keep a drive busy.");
+            // Cleanup does not run after a setup that fails, so the loop and any disk made for it go now.
+            _loop.Dispose();
+            _loop = null;
+            throw;
         }
 
         _settled = _loop.CycleCount;

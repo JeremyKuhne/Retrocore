@@ -272,8 +272,18 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
 
     // A machine on a disk made for it, which it deletes once disposed. Each build makes its own, so the two boots
     // setup compares never share one.
-    private static DebugTargetLoop ScratchDisk(string disk, Func<string, JsonObject> configuration) =>
-        new(configuration(disk), disk);
+    private static DebugTargetLoop ScratchDisk(string disk, Func<string, JsonObject> configuration)
+    {
+        try
+        {
+            return new(configuration(disk), disk);
+        }
+        catch
+        {
+            File.Delete(disk);
+            throw;
+        }
+    }
 
     // A disk as Disk BASIC's DSKINI leaves it, every byte $FF: an empty directory and every granule free.
     private static string BlankCocoDisk()

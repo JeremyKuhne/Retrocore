@@ -208,7 +208,7 @@ public sealed partial class Trs80Bus : IProcessorBus, IIoBus
         if (Area(address) != Trs80MemoryArea.ExpansionInterface) { return Read(address); }
         if (address < Latches + 4) { return Latch(); }
 
-        // The controller's registers, and their mirror at $37E4-$37E7 behind the cassette select.
+        // The controller's registers, and their mirror at $37E4-$37E7, since it decodes only the low two address bits.
         return _controller && address is (>= Latches + 4 and < PrinterAddress) or (>= Controller and < Controller + 4)
             ? Disks.Peek(address & 3)
             : Read(address);

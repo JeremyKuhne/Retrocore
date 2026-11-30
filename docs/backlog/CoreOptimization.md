@@ -26,8 +26,8 @@ cycles per T-state; an instruction-stepped one about 2.
 
 "Floor with this design" is the same core on code it predicts perfectly (NOPs, HALT refetches). The gap between the
 floor and the real workload is dispatch the branch predictor misses; the floor itself is fixed per-cycle work. The Z80
-split about evenly between the two in this baseline, on ZEXDOC (on a mixed loop in 2026-11, dispatch was at most ~17%).
-The 6502 is nearly all fixed cost: NOPs run barely faster than Klaus.
+split about evenly between the two in this baseline, on ZEXDOC (on a mixed loop on 2026-11-29, dispatch was at most
+~17%). The 6502 is nearly all fixed cost: NOPs run barely faster than Klaus.
 
 ## Exact machine-loop housekeeping (2026-11-28)
 
@@ -104,7 +104,7 @@ and storing a record every cycle cost the Z80 about 30%. Keep new cores and loop
 | `Tick` as one switch on (machine cycle kind << 3 \| T), each case one T-state's work | 275 → 372 M (+35%) |
 | Unprefixed decode through a 256-entry group table (`Z80Decoding`) and one switch | +2.6%; kept as simpler than the x/y/z tree |
 | `Run` loops `StepCycle` | simpler; see the rejected fast path |
-| One dispatch per machine cycle for the common operations: a `Z80Continuation` byte carries LD r,n, ALU n, LD/ALU/stores on (HL) and (IX+d), LD rr,nn, JP, JR, DJNZ, CALL, RET, RET cc, PUSH and POP; the other families still go by step (P-H4, #368) | `Z80Benchmarks.StepCycles` 1.854 → 1.711 ns/T-state (7.7%); the Model I and III loops flat (below). Kept by the user's decision, 2026-11-30: a CPU gain and no machine slower. |
+| One dispatch per machine cycle for the common operations: a `Z80Continuation` byte carries LD r,n, ALU n, LD/ALU/stores on [HL] and [IX+d], LD rr,nn, JP, JR, DJNZ, CALL, RET, RET cc, PUSH and POP; the other families still go by step (P-H4, #368) | `Z80Benchmarks.StepCycles` 1.854 → 1.711 ns/T-state (7.7%); the Model I and III loops flat (below). Kept by the user's decision, 2026-11-30: a CPU gain and no machine slower. |
 
 ### Rejected
 
@@ -121,7 +121,7 @@ and storing a record every cycle cost the Z80 about 30%. Keep new cores and loop
 
 | Candidate | Exact? | Estimate | Cost |
 | --- | --- | --- | --- |
-| Carry the remaining families (block, bit, I/O, exchange and the prefixed ones) on the continuation too | Yes | Under 10%: the whole per-machine-cycle dispatch is at most ~17% of the loop (below), and the common operations already took 7–8% of the loop | Mechanical, family by family; the per-cycle SingleStep, FUSE and ZEXALL tests are the safety net. |
+| Carry the remaining families (block, bit, I/O, exchange and the prefixed ones) on the continuation too | Yes | About 10% at most on the mixed loop, derived: the whole per-machine-cycle dispatch was at most ~17% of it (below), and the common operations took 7–8%; a workload heavy in these families is not measured | Mechanical, family by family; the per-cycle SingleStep, FUSE and ZEXALL tests are the safety net. |
 | Instruction at once, then replay its bus activity per T-state | **No**: reads land up to 20 T-states early, WAIT cannot stretch an access already made, RESET and NMI cannot land mid-instruction | Over 1 G T-states/s | Breaks the core's exactness promise and the per-cycle tests. Not recommended. |
 
 ### Packed cycle phase (2026-11-28, not kept)
@@ -150,11 +150,11 @@ justify a full-suite comparison or a change to the core.
 
 Harness rows: a scratch console app over the Perf project's workload sources, affinity `0x50`, five 1 s samples after
 2 s of warm-up, median, three interleaved rounds. BDN rows: BenchmarkDotNet default job, affinity `0x50`. Release
-.NET 11 JIT, AMD Ryzen 7 9700X.
+.NET 11 JIT.
 
 | Change | Workload | Before | After | Gain | Decision |
 | --- | --- | ---: | ---: | ---: | --- |
-| Z80: one `Z80Continuation` byte for LD r,n, ALU n, LD/ALU/stores on (HL) and (IX+d), LD rr,nn, JP, JR, DJNZ, CALL, RET, RET cc, PUSH, POP | `Z80Benchmarks` (harness, ns/T-state, median of 3) | 2.257 | 2.093 | 7.3% | Kept by the user's decision, 2026-11-30 (#368): a CPU gain, machines not slower. |
+| Z80: one `Z80Continuation` byte for LD r,n, ALU n, LD/ALU/stores on [HL] and [IX+d], LD rr,nn, JP, JR, DJNZ, CALL, RET, RET cc, PUSH, POP | `Z80Benchmarks` (harness, ns/T-state, median of 3) | 2.257 | 2.093 | 7.3% | Kept by the user's decision, 2026-11-30 (#368): a CPU gain, machines not slower. |
 | | `Z80Benchmarks.StepCycles` (BDN, ns/T-state) | 1.854 ± 0.019 | 1.711 ± 0.008 | 7.7% | |
 | | trs80-model1 (BDN, ns/cycle, two clean rounds) | 6.945 ± 0.067, 6.942 ± 0.088 | 6.893 ± 0.104, 6.799 ± 0.081 | ~1.4%, overlapping | |
 | | trs80-model3 (BDN, ns/cycle, two clean rounds) | 7.533 ± 0.108, 7.435 ± 0.091 | 7.485 ± 0.074, 7.379 ± 0.108 | ~0.7%, overlapping | The harness's 3.6% (on f971a4fa) did not hold under BDN. |
@@ -172,14 +172,15 @@ all NOPs 1.865, 1.878, 1.808.
   ~17% of the CPU loop; the merge removed 7–8% of the loop.
 - EventPipe: the inlined per-T-state `StepCycle`/`Tick` is ~65% of the CPU loop, already one jump table and ~15
   instructions (~9 host cycles) per T-state.
-- Step programs (each opcode a generated sequence of per-T-state steps) offer no 2–3× here, as this page once
-  estimated: they would need a new generated core (`IsaDescriptionGenerator` emits only the assembler's ISA tables),
-  and one huge switch risks MinOpts. The realistic ceiling is ~17%, less the dispatch that remains.
+- Step programs (each opcode a generated sequence of per-T-state steps) offer no 2–3× here, as this page once estimated:
+  they would need a new generated core (`IsaDescriptionGenerator` emits only the assembler's ISA tables), and one huge
+  switch risks MinOpts. The realistic ceiling was ~17% before #368, less whatever dispatch step programs would still
+  pay; #368 has since taken 7–8%.
 
 Exactness: the full gates passed for both cores, and deliberate breaks were caught (`CycleProgramPasses`; 2 of 18 Z80
 conformance, FUSE and core tests). The 6809 branch, `claude/m6809-continuation`, is kept local. The Z80's dispatch
-change was measured on machine loops only at the TRS-80s' idle prompts; a CPU-heavier Z80 machine loop, none of which is
-measured yet, is worth measuring if one is added.
+change was measured on machine loops only at the TRS-80s' idle prompts; a CPU-heavier Z80 machine loop, such as the
+Kaypro under CP/M, none of which is measured yet, is worth measuring.
 
 ## 8080/8085 machine-cycle dispatch (2026-11-27)
 
@@ -222,7 +223,7 @@ Native AOT performance.
 | `StepCycle` returns nothing, with `LastCycle` and `FetchedOpcode` | API only; the record was still built inside until #364 (below) |
 | Sample the input lines only when they change | +11% NMOS, +9% 65C02 |
 | Resolve the variant's opcode table once, in the constructor | +10% on NOPs, +7% 65C02, flat on NMOS Klaus |
-| Keep the last cycle's operation, address, value, fetch and held flags as plain fields, and build `LastCycle` only on request, with no per-cycle or per-access record (P-M5 step 1, #364) | 12% on the CPU loop, 8.4% on Klaus; the PET, IIe and Atari loops flat (below). Kept by the user's decision, 2026-11-30. Measured earlier, this was rejected twice: dropping the per-cycle placeholder record alone gave 0 to −5%, and plain fields with `LastCycle` on request +1.5–3%, below the threshold; the reason given then was that the 6502 built one record per access, not per call (where the Z80 gained 32%). |
+| Keep the last cycle's operation, address, value, fetch and held flags as plain fields, and build `LastCycle` only on request, with no per-cycle or per-access record (P-M5 step 1, #364) | +12% on the CPU loop, +8.4% on Klaus; the PET, IIe and Atari loops flat (below). Kept by the user's decision, 2026-11-30. Measured earlier, this was rejected twice: dropping the per-cycle placeholder record alone gave 0 to −5%, and plain fields with `LastCycle` on request +1.5–3%, below the threshold; the reason given then was that the 6502 built one record per access, not per call (where the Z80 gained 32%). |
 
 ### Rejected
 
@@ -294,7 +295,7 @@ The last profile: the inlined `Apple2Machine.Run` (device ticks, IRQ wiring) 57%
 
 | Candidate | Exact? | Estimate | Cost |
 | --- | --- | --- | --- |
-| Lazy catch-up for the AYs and VIAs: advance them in bulk when read, written or due to interrupt | Yes, if each catch-up reproduces the per-cycle counters | Up to 7% | The VIA's IRQ line is polled every cycle, so it needs the time of its next interrupt. The VIAs' part is done (P-H1, #366: +6.0% with a Mockingboard, in the machine-loop changes below), so only the AYs' share of that estimate remains, unmeasured. |
+| Lazy catch-up for the AYs and VIAs: advance them in bulk when read, written or due to interrupt | Yes, if each catch-up reproduces the per-cycle counters | Up to 7% | The VIA's IRQ line is polled every cycle, so it needs the time of its next interrupt. The VIAs' part is done (P-H1, #366: +6.0% with a Mockingboard, in the machine-loop changes below), so that estimate is superseded; the AYs' part is unmeasured (the profile above puts `Ay38910.Tick` at 6%). |
 | Cache the AY output, recomputing it only when a tone, noise or envelope state or a register changes | Yes | Only with a sink attached (AppleSharp) | Small. |
 | Video scan: skip the per-cycle capture in blanking, or batch a scanline | Yes, if the floating bus stays per cycle | Part of 13% | Medium. |
 
@@ -344,8 +345,8 @@ The Z80 targets (#351), `--benchmark 0.5`, origin/main 3c5f4a5b → the branch, 
 
 Under JIT the Model III's `RunCycles` measured 42–54 MHz against 108: in a 0.5 s run main's loop never left its
 Tier1-OSR build, while the stepper's was promoted to a full Tier1 build whose profile-guided inlining of the bus was
-slower. With `DOTNET_TieredPGO=0` both measure about 60 MHz, and AOT is at parity apart from the Model III's run, 1–2%
-slower.
+slower. With `DOTNET_TieredPGO=0` both measure about 60 MHz, and AOT is at parity apart from the Model III's `RunCycles`
+and host rows, 1–2% slower.
 
 The 6502, 6809 and 8080 targets (#355 and #360 together), `--benchmark 1`, origin/main 4947e760 → the branch, load 3%,
 with the shipped profile and with none (`-p:RetrocorePgoProfile=`):
@@ -361,11 +362,11 @@ with the shipped profile and with none (`-p:RetrocorePgoProfile=`):
 | Altair | 43.4 → 42.4 (−2%) | 43.8 → 42.1 (−4%) | 76.5 → 76.3 | 74.1 → 74.3 |
 | TRS-80 Model 100 | 36.5 → 33.6 (−8%) | 36.4 → 33.3 (−9%) | 60.6 → 59.1 (−2%) | 58.4 → 58.0 |
 
-Traced stepping was 2–10% slower, as much with no profile as with the shipped one, so the steppers' code; the run
-paths were at parity. One attempt, a single local copy of the core in `Step` and `Run`, made the PET 13% slower and
-was reverted. #363 then removed the three real calls JIT disassembly showed in each traced cycle: the stepper's `Step`
-and the 6502's stop check now inline, and the 6502's `FetchedOpcode` comes from the `LastCycle` already read.
-Traced `StepCycle`, `--benchmark`, load 5%: before the steppers (4947e760) → main (15bd037c) → #363:
+Traced stepping was 2–10% slower, as much with no profile as with the shipped one, so it is the steppers' code and not
+the profile's; the run paths were at parity. One attempt, a single local copy of the core in `Step` and `Run`, made the
+PET 13% slower and was reverted. #363 then removed the three real calls JIT disassembly showed in each traced cycle: the
+stepper's `Step` and the 6502's stop check now inline, and the 6502's `FetchedOpcode` comes from the `LastCycle` already
+read. Traced `StepCycle`, `--benchmark`, load 5%: before the steppers (4947e760) → main (15bd037c) → #363:
 
 | Machine | before the steppers | main | #363 | dip recovered |
 | --- | --- | --- | --- | --- |
@@ -377,9 +378,9 @@ Traced `StepCycle`, `--benchmark`, load 5%: before the steppers (4947e760) → m
 | TRS-80 Model 100 | 36.6 | 33.9 | 34.7 | ~32% (its "before" predates #359's screen drawing, so approximate) |
 
 The BBC Micro (+1%) and Atari 800 (level) compare with main only, as #356 sped both up after 4947e760. What remains on
-the 6809 and 8080 machines, 2–3% on the debugger's path only, is one processor call per cycle (their `FetchedOpcode`,
-not inlined) and building the call frames when an instruction completes. The Desktop PGO profile was not refreshed
-for any of these: the refresh is the last item of the D1 rollout.
+the CoCo and Model 100 (a 6809 and an 8085), 2–3% on the debugger's path only, is one processor call per cycle (their
+`FetchedOpcode`, not inlined) and building the call frames when an instruction completes. The Desktop PGO profile was
+not refreshed for any of these: the refresh is the last item of the D1 rollout.
 
 ## .NET 11
 

@@ -27,8 +27,8 @@ cycles per T-state; an instruction-stepped one about 2.
 "Floor with this design" is the same core on code it predicts perfectly (NOPs, HALT refetches). The gap between the
 floor and the real workload is dispatch the branch predictor misses; the floor itself is fixed per-cycle work. The Z80
 split about evenly between the two in this baseline, on ZEXDOC; a different workload, a mixed loop on the core as it was
-on 2026-11-29, put dispatch at most at ~17% (under the Z80, below). The 6502 is nearly all fixed cost: NOPs run barely
-faster than Klaus.
+on 2026-11-29, put dispatch at no more than ~17% (under the Z80, below). The 6502 is nearly all fixed cost: NOPs run
+barely faster than Klaus.
 
 ## Exact machine-loop housekeeping (2026-11-28)
 
@@ -296,7 +296,7 @@ The last profile: the inlined `Apple2Machine.Run` (device ticks, IRQ wiring) 57%
 
 | Candidate | Exact? | Estimate | Cost |
 | --- | --- | --- | --- |
-| Lazy catch-up for the AYs: advance them in bulk when read or written | Yes, if each catch-up reproduces the per-cycle counters | Unmeasured (the profile above puts `Ay38910.Tick` at 6%); the estimate for the AYs and VIAs together was up to 7% | The VIAs' part is done (P-H1, #366: +6.0% with a Mockingboard, in the machine-loop changes below), with each VIA's next interrupt worked out for the IRQ line polled every cycle. |
+| Lazy catch-up for the AYs: advance them in bulk when read or written | Yes, if each catch-up reproduces the per-cycle counters | Unmeasured (the profile above puts `Ay38910.Tick` at 6%); the estimate for the AYs and VIAs together was up to 7% | Medium: each AY's tone, noise and envelope counters need a closed form, though an AY raises no interrupt. The VIAs' part is done (P-H1, #366: +6.0% with a Mockingboard, in the machine-loop changes below). |
 | Cache the AY output, recomputing it only when a tone, noise or envelope state or a register changes | Yes | Only with a sink attached (AppleSharp) | Small. |
 | Video scan: skip the per-cycle capture in blanking, or batch a scanline | Yes, if the floating bus stays per cycle | Part of 13% | Medium. |
 

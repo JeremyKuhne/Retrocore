@@ -22,11 +22,13 @@ namespace Retrocore.Tests;
 ///   <c>Accelerated</c> is its fast cassette setting while the deck's motor runs a tape. The motor, the tape's mode
 ///   and the head are the machine's, and are captured. The Model I's relay stops the motor at once, so there is no
 ///   motor-off countdown to capture. The skip keeps the tape, mount and version it verified and checks them when it
-///   completes, and the head's position and the loader's registers then, so a restore, which refuses changed media,
-///   needs nothing put back for it.
+///   completes, along with the head's position and the loader's PC, SP and interrupts then, so a restore, which
+///   refuses changed media, needs nothing put back for it.
 ///  </para>
 ///  <para>
-///   The debugger's stepper keeps the call stack apart from the machine, and a state does not hold it.
+///   The debugger's stepper keeps the call stack and an instruction it has begun apart from the machine, and a state
+///   does not hold them. These tests run on from a restore with the machine itself, or, through the fast boot's
+///   slices, only from a restore of a state captured where the stepper was left.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -41,8 +43,8 @@ public sealed class Trs80MachineStateMediaSpeedTests
     /// <summary>
     ///  Captured partway into a block's bytes, with the motor running a tape and the fast cassette accelerating it,
     ///  the machine runs on from a restore as it ran on from the capture: accelerated on the same cycles, the same bus
-    ///  activity, and the same memory, registers and frame at SYSTEM's prompt, whether it runs on a cycle at a time or
-    ///  in the fast boot's slices.
+    ///  activity, and the same memory, registers and frame at SYSTEM's prompt. Run on in the fast boot's slices
+    ///  instead, it reaches the same memory, registers and frame there.
     /// </summary>
     [TestMethod]
     public void ACaptureMidFastLoadRepeatsTheLoad()
@@ -53,7 +55,7 @@ public sealed class Trs80MachineStateMediaSpeedTests
         Type(target, $"{Name}\r");
 
         // A project's fast boot runs the load in slices; on, past the leader, sync, header and name, into the first
-        // block's bytes, then by a slice of an odd size.
+        // block's bytes, then by a slice of another size.
         ulong limit = machine.Processor.CycleCount + Limit;
         while (target.BootDeck.Transport.Position < 400)
         {
@@ -125,8 +127,8 @@ public sealed class Trs80MachineStateMediaSpeedTests
         Memory(machine).Should().Equal(memory);
         Load(target, until: first.Cycles).Should().BeEquivalentTo(first);
 
-        // Not taken, the skip falls back to the ROM's load. That takes longer, so the registers, R among them, differ,
-        // and so does the clock latch the I/O reads; the screen and RAM match.
+        // Not taken, the skip falls back to the ROM's load, which takes longer, so only the screen and RAM are
+        // compared.
         machine.Restore(pending);
         Memory(machine).Should().Equal(memoryPending, "the restore takes back what the skip wrote");
         RunToPrompt(target);
@@ -134,16 +136,17 @@ public sealed class Trs80MachineStateMediaSpeedTests
     }
 
     /// <summary>
-    ///  A project tape's fast boot, run in slices of the varied sizes the session's probes and polls cut, and a paced
-    ///  boot, run a cycle at a time through the debugger with the fast cassette off, leave the machine the same at the
-    ///  same cycle: the deck, the frame count, memory, registers and frame there, and the same bus activity on from
+    ///  A project tape's fast boot, run in slices of varied sizes as the session's probes and polls vary them, and a
+    ///  paced boot, run a cycle at a time through the debugger with the fast cassette off, leave the machine the same at
+    ///  the same cycle: the deck, the frame count, memory, registers and frame there, and the same bus activity on from
     ///  there, through SYSTEM's / to the program.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   A state belongs to the machine that captured it, so two machines' states are compared by what they show and
-    ///   by running on. Which cycle the session sees a load finish on, and types the next keys, is the host's: it
-    ///   tests the screen between slices, and a fast boot's slices differ from a paced one's.
+    ///   by running on. Both stop at one fixed cycle here. In a session, which cycle the load is seen to finish on, and
+    ///   the next keys typed, is the host's: the session tests the screen between slices, and a fast boot's slices
+    ///   differ from a paced one's.
     ///  </para>
     /// </remarks>
     [TestMethod]
@@ -187,7 +190,8 @@ public sealed class Trs80MachineStateMediaSpeedTests
         }
     }
 
-    // Runs the fast boot's slices, of the sizes given in turn, to just short of a cycle, then a cycle at a time to it.
+    // Runs the fast boot's slices, of the sizes given in turn, until fewer than the next slice and 64 cycles are left
+    // to a cycle, then a cycle at a time to it.
     private static void Slices(Trs80DebugTarget target, ulong cycle, int[] sizes)
     {
         Trs80Machine machine = target.Machine;

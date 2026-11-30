@@ -241,7 +241,7 @@ public sealed class Gtia
     }
 
     /// <summary>
-    ///  Ends a scan line, and latches the triggers.
+    ///  Ends a scan line: latches the triggers and carries delayed writes into the next line.
     /// </summary>
     /// <param name="line">The scan line.</param>
     internal void EndLine(int line)
@@ -250,6 +250,14 @@ public sealed class Gtia
 
         // With latching off (GRACTL bit 2 clear) the latches are held reset.
         if ((GraphicsControl & 4) != 0) { _triggerLatch &= (byte)~Triggers; }
+
+        // A delayed write still pending is due past the line's last clock: its delay runs on into the next line, so a
+        // position or size written in cycle 113 takes effect at that line's clock 1 (section 6.10 times the delays
+        // in colour clocks from the write, and the position counter runs on through horizontal blank).
+        for (int index = 0; index < _pendingCount; index++)
+        {
+            _pending[index].Clock -= AtariTiming.ColorClocksPerLine;
+        }
     }
 
     /// <summary>

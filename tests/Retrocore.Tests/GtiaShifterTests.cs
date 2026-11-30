@@ -9,7 +9,8 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  GTIA's players and missiles draw and collide as they did before the shifters skipped idle clocks: frames and
 ///  collision registers from seeded random register writes, DMA and playfields match hashes taken when the shifters
-///  still ran every object on every clock.
+///  still ran every object on every clock. The hashes were retaken when a position or size written in a line's last
+///  cycle came to take effect on the next line; with no write in that cycle, the hashes before and after match.
 /// </summary>
 [TestClass]
 public sealed class GtiaShifterTests
@@ -22,12 +23,69 @@ public sealed class GtiaShifterTests
     /// <param name="seed">The random sequence.</param>
     /// <param name="expected">The hash of every frame and every line's collision registers.</param>
     [TestMethod]
-    [DataRow(AtariGraphicsChip.Gtia, 1, 5857981627018357105UL)]
-    [DataRow(AtariGraphicsChip.Gtia, 2, 14782153708508282012UL)]
-    [DataRow(AtariGraphicsChip.Ctia, 3, 3948258520859132637UL)]
+    [DataRow(AtariGraphicsChip.Gtia, 1, 15033052921568125928UL)]
+    [DataRow(AtariGraphicsChip.Gtia, 2, 17753869138607452153UL)]
+    [DataRow(AtariGraphicsChip.Ctia, 3, 556715036612845UL)]
     public void ObjectsDrawAndCollideAsBefore(AtariGraphicsChip chip, int seed, ulong expected)
     {
         Run(chip, seed).Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  A position written in a line's last cycle, 113, takes effect three colour clocks later, at clock 1 of the
+    ///  next line, as section 6.10 times the delay from the write: the player moves on the next line.
+    /// </summary>
+    /// <param name="register">HPOSP0, or SIZEP0 with HPOSP0 set first.</param>
+    [TestMethod]
+    [DataRow(0x00)]
+    [DataRow(0x08)]
+    public void LastCycleWriteTakesEffectOnTheNextLine(int register)
+    {
+        const int Row = 50;
+        const byte Position = 0x60;
+        const byte Color = 0x46;
+        Gtia gtia = new(AtariGraphicsChip.Gtia, AtariVideoStandard.Ntsc);
+        gtia.Write(0x1D, 0x02, 0);
+        gtia.Write(0x12, Color, 0);
+
+        // Player 0 is $FF at $60. For the size, it is single width until the write makes it quadruple.
+        if (register == 0x08) { Line(gtia, Row - 1, (0x00, Position, 0)); }
+        Line(gtia, Row, ((byte)register, register == 0x00 ? Position : (byte)3, AtariTiming.CyclesPerLine - 1));
+        Line(gtia, Row + 1);
+
+        uint player = gtia.Rgba(Color);
+        uint background = gtia.Rgba(0);
+        if (register == 0x00)
+        {
+            Pixel(gtia, Row, Position).Should().Be(background, "the write has not taken effect on its own line");
+            Pixel(gtia, Row + 1, Position).Should().Be(player, "the player is at $60 on the next line");
+        }
+        else
+        {
+            Pixel(gtia, Row, Position + 8).Should().Be(background, "single width ends at $67");
+            Pixel(gtia, Row + 1, Position + 8).Should().Be(player, "quadruple width reaches $7F on the next line");
+            Pixel(gtia, Row + 1, Position + 31).Should().Be(player);
+        }
+
+        static void Line(Gtia gtia, int line, params (byte Register, byte Value, int Cycle)[] writes)
+        {
+            gtia.StartLine(line);
+            gtia.LoadPlayer(0, 0xFF, line);
+            for (int cycle = 0; cycle < AtariTiming.CyclesPerLine; cycle++)
+            {
+                foreach ((byte register, byte value, int at) in writes)
+                {
+                    if (at == cycle) { gtia.Write(register, value, cycle); }
+                }
+
+                gtia.RenderCycle(line, cycle);
+            }
+
+            gtia.EndLine(line);
+        }
+
+        static uint Pixel(Gtia gtia, int line, int clock) => BitConverter.ToUInt32(
+            gtia.Frame[((((line - AtariTiming.FirstDisplayLine) * Gtia.FrameWidth) + ((clock - AtariTiming.FirstVisibleClock) * 2)) * 4)..]);
     }
 
     private static ulong Run(AtariGraphicsChip chip, int seed)

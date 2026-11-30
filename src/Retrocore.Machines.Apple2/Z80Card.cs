@@ -31,10 +31,22 @@ public abstract class Z80Card
     /// <param name="slot">The slot.</param>
     /// <param name="refreshesHost">Whether the waiting 6502 reads in each opcode fetch's refresh, at first.</param>
     protected Z80Card(int slot, bool refreshesHost)
+        : this(slot, refreshesHost, apple2: null)
+    {
+    }
+
+    /// <summary>
+    ///  Constructs a card, off, with its Z80 waiting, whose bus reaches an Apple II's directly.
+    /// </summary>
+    /// <param name="slot">The slot.</param>
+    /// <param name="refreshesHost">Whether the waiting 6502 reads in each opcode fetch's refresh, at first.</param>
+    /// <param name="apple2">The Apple II's bus, which <see cref="HostRead"/> and <see cref="HostWrite"/> reach.</param>
+    private protected Z80Card(int slot, bool refreshesHost, Apple2Bus? apple2)
     {
         Slot = slot;
         RefreshesHost = refreshesHost;
-        Processor = new(new Z80CardBus(this));
+        Bus = new(this, apple2);
+        Processor = new(Bus);
         Processor.Signals = Z80Signals.Wait;
     }
 
@@ -88,6 +100,9 @@ public abstract class Z80Card
     ///  the next instruction's opcode; null while it has not reached one.
     /// </summary>
     public ulong? DrainedAt => _drained ? _drainedAt : null;
+
+    // The Z80's bus, which keeps the card's translation page by page.
+    private Z80CardBus Bus { get; }
 
     /// <summary>
     ///  Gets the host address a Z80 address reaches.
@@ -145,6 +160,12 @@ public abstract class Z80Card
     /// <param name="address">The host address.</param>
     /// <returns>The value.</returns>
     protected internal abstract byte HostRead(ushort address);
+
+    /// <summary>
+    ///  Has the Z80's bus take its pages from <see cref="Translate"/>: once the card can translate, and whenever its
+    ///  translation changes.
+    /// </summary>
+    protected void TranslationChanged() => Bus.MapPages();
 
     /// <summary>
     ///  Writes the host's bus for the Z80, at a host address.

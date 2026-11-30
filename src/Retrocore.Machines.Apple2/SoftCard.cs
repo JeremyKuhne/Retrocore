@@ -32,6 +32,7 @@ public sealed class SoftCard : Z80Card
 
     private readonly Apple2Bus _host;
     private bool _resetPending = true;
+    private bool _translates = true;
 
     /// <summary>
     ///  Constructs a card, off, with its Z80 to start from zero at the first switch.
@@ -39,13 +40,25 @@ public sealed class SoftCard : Z80Card
     /// <param name="host">The Apple's bus.</param>
     /// <param name="slot">The slot.</param>
     internal SoftCard(Apple2Bus host, int slot)
-        : base(slot, refreshesHost: true) => _host = host;
+        : base(slot, refreshesHost: true, host)
+    {
+        _host = host;
+        TranslationChanged();
+    }
 
     /// <summary>
     ///  Gets or sets whether Z80 addresses are translated, as DIP switch S1-1 off makes them. With it on, the Z80
     ///  sees the Apple's addresses unchanged.
     /// </summary>
-    public bool Translates { get; set; } = true;
+    public bool Translates
+    {
+        get => _translates;
+        set
+        {
+            _translates = value;
+            TranslationChanged();
+        }
+    }
 
     /// <inheritdoc/>
     public override ushort Translate(ushort address) =>

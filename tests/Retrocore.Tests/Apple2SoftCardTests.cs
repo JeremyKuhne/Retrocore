@@ -83,6 +83,35 @@ public sealed class Apple2SoftCardTests
     }
 
     /// <summary>
+    ///  WAIT holds the Z80 at its next instruction's opcode fetch, its first T-state and a wait state run. Given the
+    ///  bus back without a reset, it is still at that instruction, nothing of it run, until it steps; a debugger
+    ///  observes the instruction there.
+    /// </summary>
+    [TestMethod]
+    public void ResumesAtTheInstructionItWaitedAt()
+    {
+        Apple2Machine machine = Machine(Apple2Model.IIPlus);
+        SoftCard card = machine.Bus.InstallSoftCard(slot: 4);
+        Load(machine, 0x1000, [0x32, 0x00, 0xE4, 0x3E, 0x43, 0x76]);     // ld [$E400],a; ld a,$43; halt
+        Start(machine);
+        machine.Run(200);
+        card.OwnsBus.Should().BeFalse();
+        card.WaitingAtInstruction.Should().BeTrue();
+        card.HeldTStates.Should().Be(2, "the fetch's first T-state and one wait state");
+        card.Processor.Registers.PC.Should().Be(0x0003);
+
+        card.TakeBus();
+        card.Running.Should().BeTrue();
+        card.WaitingAtInstruction.Should().BeTrue("nothing of the instruction has run since");
+        card.HeldTStates.Should().Be(2);
+
+        card.StepTState(heldAddress: 0);
+        card.Processor.FetchedOpcode.Should().BeTrue();
+        card.WaitingAtInstruction.Should().BeFalse("the opcode's read has run");
+        card.HeldTStates.Should().Be(0);
+    }
+
+    /// <summary>
     ///  A debugger's <see cref="Z80Card.TakeBus"/> starts the Z80 where it is pointed and spends the reset the card
     ///  had waiting, so the next switch resumes the program rather than starting the Z80 from zero.
     /// </summary>

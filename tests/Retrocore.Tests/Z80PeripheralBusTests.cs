@@ -168,8 +168,10 @@ public sealed class Z80PeripheralBusTests
             machine.Bus.Out(0xF8, value);
         }
 
-        // The CPU's first T-state; its opcode read comes on the next.
+        // The CPU's first T-state, then the board's wait state; its opcode read comes on the next.
         machine.StepCycle();
+        machine.StepCycle();
+        machine.LastCycle.IsStalled.Should().BeTrue("the board adds a wait state to each opcode fetch");
         machine.Bus.Out(0xF8, 0x87);
         machine.Bus.Dma.Enabled.Should().BeTrue();
         machine.Bus.Dma.Counter.Should().Be(0, "enabling the DMA copies nothing until it ticks");
@@ -188,9 +190,99 @@ public sealed class Z80PeripheralBusTests
         }
 
         machine.StepCycle();
-        machine.Bus.Dma.Counter.Should().Be(2);
+        machine.Bus.Dma.Counter.Should().Be(1, "the last byte, one more than the length, does not count");
         machine.Bus.Read(0x3001).Should().Be(0x5A);
         machine.Bus.Dma.Enabled.Should().BeFalse("the block ended");
+    }
+
+    /// <summary>
+    ///  A block moves one byte more than its length, and a length of 0 moves 2^16 + 1 (Zilog's Z80 CPU Peripherals
+    ///  User Manual, UM008101-0601, the DMA's Block Length, after Figure 40). At the end, the byte counter reads the
+    ///  length, the source's address counter is past the last byte read and the destination's at the last byte
+    ///  written (Table 11, a sequential transfer).
+    /// </summary>
+    /// <param name="length">The programmed block length.</param>
+    /// <param name="moved">The bytes the block moves.</param>
+    [TestMethod]
+    [DataRow(1, 2)]
+    [DataRow(0x80, 0x81)]
+    [DataRow(0, 0x10001)]
+    public void DmaBlockLengthCountsAsZilogsDoes(int length, int moved)
+    {
+        Trs80Model2Machine machine = Model2();
+        Z80Dma dma = machine.Bus.Dma;
+
+        // Reset; A to B, port A $1000, the length; A memory, incrementing; B memory, fixed; byte mode, port B $0800;
+        // RDY active low, stopping at the end; load; force ready; enable.
+        foreach (byte value in (byte[])[
+            0xC3, 0x7D, 0x00, 0x10, (byte)length, (byte)(length >> 8), 0x14, 0x20, 0x8D, 0x00, 0x08, 0x92, 0xCF, 0xB3,
+            0x87])
+        {
+            machine.Bus.Out(0xF8, value);
+        }
+
+        int ticks = 0;
+        while (dma.Enabled && ticks < 0x50000)
+        {
+            machine.Bus.Tick();
+            ticks++;
+        }
+
+        dma.Enabled.Should().BeFalse("the block ended");
+        dma.Counter.Should().Be(length);
+        dma.AddressA.Should().Be((ushort)(0x1000 + moved), "the source counts every byte it read");
+        dma.AddressB.Should().Be(0x0800, "the destination is fixed");
+        ((ticks + 3) / 4).Should().Be(moved, "a byte moves every four ticks");
+
+        // Read back the status, the byte counter and port A's address.
+        machine.Bus.Out(0xF8, 0xBB);
+        machine.Bus.Out(0xF8, 0x1F);
+        machine.Bus.Out(0xF8, 0xA7);
+        byte status = machine.Bus.In(0xF8);
+        (status & 0x20).Should().Be(0, "bit 5 clear: the end of a block");
+        (machine.Bus.In(0xF8) | (machine.Bus.In(0xF8) << 8)).Should().Be(length);
+        (machine.Bus.In(0xF8) | (machine.Bus.In(0xF8) << 8)).Should().Be((ushort)(0x1000 + moved));
+    }
+
+    /// <summary>
+    ///  With both ports incrementing, the destination's address counter ends at the last byte written, one less than
+    ///  the source's past the last byte read (Table 11), and Continue goes on from there.
+    /// </summary>
+    [TestMethod]
+    public void DmaDestinationEndsAtTheLastByteWritten()
+    {
+        Trs80Model2Machine machine = Model2();
+        Z80Dma dma = machine.Bus.Dma;
+        for (int index = 0; index < 6; index++)
+        {
+            machine.Bus.Write((ushort)(0x1000 + index), (byte)(0x11 * (index + 1)));
+        }
+
+        // A to B, port A $1000, length 2 (three bytes), both incrementing, port B $3000.
+        foreach (byte value in (byte[])[
+            0xC3, 0x7D, 0x00, 0x10, 0x02, 0x00, 0x14, 0x10, 0x8D, 0x00, 0x30, 0x92, 0xCF, 0xB3, 0x87])
+        {
+            machine.Bus.Out(0xF8, value);
+        }
+
+        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+
+        dma.Enabled.Should().BeFalse();
+        dma.AddressA.Should().Be(0x1003);
+        dma.AddressB.Should().Be(0x3002);
+        dma.Counter.Should().Be(2);
+
+        // Continue clears the byte counter and keeps the addresses; the next byte goes after the last one written.
+        machine.Bus.Out(0xF8, 0xD3);
+        machine.Bus.Out(0xF8, 0x87);
+        for (int tick = 0; tick < 64 && dma.Enabled; tick++) { machine.Bus.Tick(); }
+
+        for (int index = 0; index < 6; index++)
+        {
+            machine.Bus.Read((ushort)(0x3000 + index)).Should().Be((byte)(0x11 * (index + 1)));
+        }
+
+        machine.Bus.Read(0x3006).Should().Be(0);
     }
 
     private static void FinishInstruction<TBus>(

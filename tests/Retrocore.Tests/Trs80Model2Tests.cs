@@ -97,6 +97,48 @@ public class Trs80Model2Tests
     }
 
     /// <summary>
+    ///  The CPU board adds a wait state to every M1 opcode fetch, and to every memory access while the boot ROM is
+    ///  enabled (the Model II Technical Reference Manual, Wait State Generation Logic, page 20). I/O cycles and the
+    ///  interrupt acknowledge get none.
+    /// </summary>
+    [TestMethod]
+    public void BoardWaitStates()
+    {
+        // In the boot ROM: NOP; LD A,[$1000]; LD [$1001],A; OUT [$F9],A, which switches the ROM out. The RAM under
+        // it then runs NOP; LD A,[$1000]; LD [$1001],A; NEG; IN A,[$F9].
+        byte[] rom = new byte[Trs80Model2Roms.BootSize];
+        ReadOnlySpan<byte> code = [0x00, 0x3A, 0x00, 0x10, 0x32, 0x01, 0x10, 0xD3, 0xF9];
+        code.CopyTo(rom);
+        Trs80Model2Machine machine = new(new(), new Trs80Model2Roms(rom, new byte[Trs80Model2Roms.CharacterGeneratorSize]));
+        ReadOnlySpan<byte> ram = [0x00, 0x3A, 0x00, 0x10, 0x32, 0x01, 0x10, 0xED, 0x44, 0xDB, 0xF9];
+        for (int index = 0; index < ram.Length; index++) { machine.Bus.Write((ushort)(9 + index), ram[index]); }
+
+        int[] expected =
+        [
+            4 + 1,          // NOP: its fetch
+            13 + 4,         // LD A,[nn]: the fetch, two operand reads and the read
+            13 + 4,         // LD [nn],A: the fetch, two operand reads and the write
+            11 + 2,         // OUT [n],A: the fetch and the operand read, not the output
+            4 + 1,          // NOP: its fetch
+            13 + 1,         // LD A,[nn]: the fetch only, with the ROM out
+            13 + 1,         // LD [nn],A
+            8 + 2,          // NEG: both opcode fetches
+            11 + 1          // IN A,[n]: the fetch, not the operand read or the input
+        ];
+
+        foreach (int cycles in expected)
+        {
+            ushort pc = machine.Processor.Registers.PC;
+            ProcessorExecutionResult result = machine.StepInstruction();
+            result.Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+            ((int)result.Cycles).Should().Be(cycles, $"the instruction at ${pc:X4}");
+        }
+
+        machine.Bus.BootRomEnabled.Should().BeFalse();
+        machine.Bus.Peek(0x1001).Should().Be(0);
+    }
+
+    /// <summary>
     ///  The first 32K is always RAM, under the boot ROM until port <c>$F9</c> switches it out; port <c>$FF</c>
     ///  selects the bank at <c>$8000</c> and maps video RAM over its top 2K.
     /// </summary>
@@ -180,7 +222,7 @@ public class Trs80Model2Tests
         bus.Dma.Enabled.Should().BeFalse("the block ended");
         speed.Active(tape: false).Should().BeNull();
         speed.Accelerated.Should().BeFalse();
-        bus.Dma.Counter.Should().Be(128);
+        bus.Dma.Counter.Should().Be(127, "the byte counter stops at the length for the last byte (Zilog's Table 11)");
         bus.Read(0x2000).Should().Be(6);
         bus.Read(0x207F).Should().Be(6 + 127);
         bus.Read(0x2080).Should().Be(0);

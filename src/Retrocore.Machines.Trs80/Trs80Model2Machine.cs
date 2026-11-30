@@ -18,6 +18,11 @@ namespace Retrocore.Machines.Trs80;
 ///   puts its vector on the bus when the Z80 acknowledges, and holds off the devices after it until the routine
 ///   returns with <c>RETI</c>, which the machine sees in the opcodes the Z80 fetches.
 ///  </para>
+///  <para>
+///   As the CPU board's wait logic does, WAIT adds one T-state to every M1 opcode fetch, and to every memory read
+///   and write while the boot ROM is enabled (Radio Shack's Model II Technical Reference Manual, 1980, Wait State
+///   Generation Logic, page 20). An interrupt acknowledge, M1 without MREQ, gets only the Z80's own two.
+///  </para>
 /// </remarks>
 public sealed class Trs80Model2Machine : IMachine
 {
@@ -25,6 +30,7 @@ public sealed class Trs80Model2Machine : IMachine
 
     private IZ80DaisyDevice? _requester;
     private bool _afterEd;
+    private bool _boardWait;
 
     /// <summary>
     ///  Constructs a machine and resets it.
@@ -105,6 +111,11 @@ public sealed class Trs80Model2Machine : IMachine
     private void UpdateSignals()
     {
         Z80Signals signals = Processor.Signals & ~(Z80Signals.InterruptRequest | Z80Signals.NonMaskableInterrupt);
+
+        // The board's wait goes as it came; WAIT another caller holds stays, and stands for the board's.
+        if (_boardWait) { signals &= ~Z80Signals.Wait; }
+        _boardWait = (signals & Z80Signals.Wait) == 0 && BoardWaits();
+        if (_boardWait) { signals |= Z80Signals.Wait; }
         _requester = Requester();
         if (_requester?.PendingVector is { } vector)
         {
@@ -114,6 +125,16 @@ public sealed class Trs80Model2Machine : IMachine
 
         if (Bus.NmiRequested) { signals |= Z80Signals.NonMaskableInterrupt; }
         Processor.Signals = signals;
+    }
+
+    // The CPU board's wait logic adds one wait state to every M1 opcode fetch, for its 200 ns RAM, and to every memory
+    // access while the boot ROM, a 300 ns part, is enabled.
+    private bool BoardWaits()
+    {
+        Z80MemoryAccess access = Processor.AccessSamplingWait;
+        return access != Z80MemoryAccess.None
+            && (access == Z80MemoryAccess.OpcodeFetch || Bus.BootRomEnabled)
+            && !Processor.IsWaiting;
     }
 
     private void CompleteCycle()

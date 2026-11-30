@@ -22,6 +22,13 @@ public abstract class Z80Card
     // opcode fetch rather than in the middle of an instruction.
     private bool _drained;
 
+    // Whether WAIT held the opcode fetch of the instruction after that, before its read, and the Z80 has not stepped
+    // since: nothing of the instruction has run, though the fetch's first T-state has.
+    private bool _heldAtFetch;
+
+    // The Z80's T-state count at the boundary it drained to.
+    private ulong _drainedAt;
+
     /// <summary>
     ///  Constructs a card, off, with its Z80 waiting.
     /// </summary>
@@ -68,10 +75,17 @@ public abstract class Z80Card
     public Action<Z80Card>? InstructionBoundary { get; set; }
 
     /// <summary>
-    ///  Gets whether WAIT holds the Z80 at the opcode fetch of its next instruction, with the 6502 running: its PC is
-    ///  that instruction's address, and nothing of it has run.
+    ///  Gets whether WAIT holds the Z80 at the opcode fetch of its next instruction, with the 6502 running, or held it
+    ///  there and the Z80, given the bus back, has not stepped since: its PC is that instruction's address, and
+    ///  nothing of it has run.
     /// </summary>
-    public bool WaitingAtInstruction => !Running && _drained;
+    public bool WaitingAtInstruction => _heldAtFetch;
+
+    /// <summary>
+    ///  Gets the T-states the instruction <see cref="WaitingAtInstruction"/> waits at has run: its fetch's first and
+    ///  the wait states that held its read. Zero when it does not wait.
+    /// </summary>
+    public ulong HeldTStates => _heldAtFetch ? Processor.CycleCount - _drainedAt : 0;
 
     /// <summary>
     ///  Gets the host address a Z80 address reaches.
@@ -106,12 +120,22 @@ public abstract class Z80Card
     {
         if (!Running) { return; }
         Processor.StepCycle();
+        _heldAtFetch = false;
         // The 6502's read comes in the refresh T-state of each opcode fetch, the one after the opcode's read.
         if (RefreshesHost && OwnsBus && Processor.IsRefreshing) { HostRead(heldAddress); }
         if (!OwnsBus)
         {
-            _drained |= Processor.IsInstructionBoundary;
-            if (Processor.IsWaiting) { Running = false; }
+            if (!_drained && Processor.IsInstructionBoundary)
+            {
+                _drained = true;
+                _drainedAt = Processor.CycleCount;
+            }
+
+            if (Processor.IsWaiting)
+            {
+                Running = false;
+                _heldAtFetch = _drained;
+            }
         }
 
         if (InstructionBoundary is { } boundary && Processor.IsInstructionBoundary) { boundary(this); }
@@ -162,6 +186,7 @@ public abstract class Z80Card
         Processor.Signals &= ~Z80Signals.Wait;
         if (reset)
         {
+            _heldAtFetch = false;
             Processor.Reset();
             Resets++;
             InstructionBoundary?.Invoke(this);
@@ -177,6 +202,7 @@ public abstract class Z80Card
         if (!OwnsBus) { return; }
         OwnsBus = false;
         _drained = false;
+        _heldAtFetch = false;
         Processor.Signals |= Z80Signals.Wait;
     }
 
@@ -189,6 +215,7 @@ public abstract class Z80Card
         OwnsBus = false;
         Running = false;
         _drained = false;
+        _heldAtFetch = false;
         Processor.Signals |= Z80Signals.Wait;
     }
 }

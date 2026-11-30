@@ -122,13 +122,24 @@ byte, in burst mode when RDY goes inactive, and in continuous mode it keeps the 
 until the block ends or a match stops it (Zilog's
 [Z80 CPU Peripherals User Manual](https://archive.org/details/bitsavers_zilogz80UMipheralsUsersManual2001_2401861),
 UM008101-0601: the DMA's byte, burst and continuous modes, Figures 21-23, and its bus request and release, Figures
-65-69, where "M1 is not tristated"). The board also adds a wait state to every M1 fetch, and to every memory access
-while the boot ROM is enabled, which the Z80 here runs without (Radio Shack's
+65-69, where "M1 is not tristated").
+
+The board adds a wait state to every M1 fetch, for its 200 ns RAM, and to every memory access while the boot ROM, a
+300 ns part, is enabled (Radio Shack's
 [Model II Technical Reference Manual](https://archive.org/details/Model_II_Technical_Reference_Manual_1980_Radio_Shack_a),
-Wait State Generation Logic, page 20).
+Wait State Generation Logic, page 20), and the machine asserts WAIT for those T-states as its wait logic does. So
+`RETI` takes 16 T-states, one more in each of its two opcode fetches, and in the boot ROM `LD A,[nn]` takes 17, one
+more in each of its four memory cycles. A halted Z80's and an NMI's fetches are M1 cycles too, and wait; an interrupt
+acknowledge, M1 with IORQ instead of MREQ, and I/O cycles do not. The stretched T-states run the devices, the DMA
+among them, and count in the debugger's cycles. Whether MAME's `trs80m2` inserts these waits is unchecked.
+
+The DMA moves one byte more than its block length, and a length of 0 moves 2^16 + 1 (the peripherals manual: the
+DMA's Write Register Group, Block Length, after Figure 40). At the block's end its byte counter reads the length, the
+source's address counter is past the last byte read and the destination's at the last byte written, as Table 11 gives
+them for a transfer (Address and Byte Counting, page 76); Continue goes on from there.
 
 Exact timing needs a Z80 that gives up the bus at those machine-cycle boundaries and takes it back, a DMA with its
-own read and write cycles and each mode's hold on the bus, the board's wait states, and interrupts and NMIs arriving
+own read and write cycles and each mode's hold on the bus, and interrupts and NMIs arriving
 while the DMA holds the bus, all checked against a trace of a real board. Stopping the CPU between instructions,
 holding it with WAIT or skipping a T-state for each byte would only be another approximation, so the DMA stays as it
 is until then.
@@ -337,7 +348,7 @@ has Level I's, as [above](#level-i).
 | `Trs80Model3Tests` | The Model III's map, clock interrupt and its mask, keyboard and NMI; the clock's 30 and 60 Hz; typed letters' keys, with shift for uppercase, and on Level I without shift; the Model 4's maps, paging, speed and 80x24; the 4P's boot ROM; the FD1793 with wait and NMI, INTRQ ending the wait; the cassette motor. |
 | `Trs80RomSourceTests` | Each source builds to its ROM's SHA-256, and with the dumps, byte for byte. |
 | `Trs80Model3RomTests` | The real ROMs, built from source: the Model III and Model 4 boot through `Cass?` and `Memory Size?` to BASIC and run a statement; the 4P, with no disk, says the drive is not ready; versions 1, 2, 3 and 5 of the Model II's boot ROM ask for a diskette; the Model 4 ROM's clock counting the interrupts at 2 and 4 MHz; the Model 4's function keys' codes, with and without shift; `CSAVE` and `CLOAD` at 1500 and 500 baud, a hand-written 1500 baud CAS image loading; Level I booting to `READY`, taking a statement typed in lowercase, and saving and loading at 250 baud; and, with the [DOS images](#doses), each DOS booting to its prompt and listing its directory, and the Model 4's DOSes showing typed text in the case it was typed. |
-| `Trs80Model2Tests` | Banked RAM; the CTC's mode 2 keyboard interrupt with `RETI`, and an NMI's ignored fetch reading as `RETI`; the clock NMI; the 6845; the DMA reading a sector, and its end-of-block vector with and without status affecting it; the PIO showing a two-sided disk; IMD and DMK images. |
+| `Trs80Model2Tests` | Banked RAM; the board's wait states in opcode fetches, and in every memory access under the boot ROM; the CTC's mode 2 keyboard interrupt with `RETI`, and an NMI's ignored fetch reading as `RETI`; the clock NMI; the 6845; the DMA reading a sector, and its end-of-block vector with and without status affecting it; the PIO showing a two-sided disk; IMD and DMK images. |
 | `Trs80Model2RomTests` | The boot ROM, built from source, booting TRSDOS 1.2, 2.0a and 2.0b from the [DOS images](#doses), taking the date and time and listing their directories. |
 | `Z80PeripheralBusTests` | On the Model II and the Kaypro, which opcode fetches of `ED` and `4D` end an interrupt's service, beside what the CPU does with them, and that an acknowledgment's vector does not; the Model II's DMA copying on a T-state of an opcode fetch, alike in its three modes ([bus timing](#bus-timing-and-reti)). |
 | `Trs80Model3OracleTests` | Against MAME 0.289, video RAM cell for cell after the same keystrokes on the same ROMs: Model III and Model 4 BASIC running a program; the Model 4's function keys and its clock's count at 2 MHz; with the [DOS images](#doses), TRSDOS 1.3 and 6.0 from their DMK and IMD images, LDOS 5.1.3, TRSDOS 6.2 and LS-DOS 6.3 booting, taking the date and listing their directories; the Model II's boot ROMs, versions 1, 2, 3 and 5, asking for a diskette; and TRSDOS 1.2, 2.0a and 2.0b on the Model II booting and taking the date and time. See [Comparing with MAME](#comparing-with-mame). |
@@ -404,10 +415,9 @@ What the comparison has to allow for:
   keyboard codes need checking against its keyboard's ROM ([the Model II](#the-model-ii-12-and-16)).
 - **The Model II's boot ROM version 4**, MAME's `cpu_fc86` of 1982-11-18, which MAME lists with no good dump known,
   so `Model2Boot.asm` has no source for it.
-- **The Model II's bus timing**: the DMA taking the bus with BUSREQ and its own read and write cycles, the board's
-  wait states, and what the chips do with an `ED` and a `4D` that are not one RETI
-  ([bus timing](#bus-timing-and-reti)). A DMA block length of 0 also moves one byte, where Zilog's manual has its
-  chip move 65,537 (the peripherals manual: the DMA's Write Register Group, Block Length, after Figure 40).
+- **The Model II's bus timing**: the DMA taking the bus with BUSREQ and its own read and write cycles, and what the
+  chips do with an `ED` and a `4D` that are not one RETI ([bus timing](#bus-timing-and-reti)). The DMA's searches
+  and matches are not modeled.
 - **The RS-232 ports**, the Model 4's sound beyond the speaker bit, its hi-res graphics board and hard disks, and the
   Model II's hard disks and serial devices.
 - **The Model 16's 68000.**

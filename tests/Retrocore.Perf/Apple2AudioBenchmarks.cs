@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using BenchmarkDotNet.Attributes;
-using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
 
 namespace Retrocore.Perf;

@@ -82,8 +82,8 @@ public sealed class PcmIntegratorTests
     }
 
     /// <summary>
-    ///  Ticks and runs while muted keep the phase, so a sink attached later gets the samples a sink attached all along
-    ///  would have from that point, once the filter has settled.
+    ///  Ticks and runs while muted keep the phase: an integrator that was muted and one that kept integrating, each
+    ///  given a new sink at the same tick (which clears both filters), send the same samples from then on.
     /// </summary>
     [TestMethod]
     public void MutedTicksKeepThePhase()

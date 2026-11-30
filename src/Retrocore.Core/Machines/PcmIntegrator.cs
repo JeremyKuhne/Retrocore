@@ -46,7 +46,8 @@ public sealed class PcmIntegrator
     /// <param name="sampleRate">PCM frames a second, at most one a tick.</param>
     /// <param name="ticksPerSecond">The clock's rate, as an exact ratio.</param>
     /// <exception cref="ArgumentOutOfRangeException">
-    ///  The rate's numerator or denominator does not fit, or the sample rate is above the clock's.
+    ///  The rate's numerator is more than half of <see cref="int.MaxValue"/> or its denominator more than
+    ///  <see cref="int.MaxValue"/>, or the sample rate is above the clock's.
     /// </exception>
     public PcmIntegrator(int sampleRate, ClockRate ticksPerSecond)
         : this(sampleRate, Checked(ticksPerSecond.Numerator), Checked(ticksPerSecond.Denominator))
@@ -191,7 +192,7 @@ public sealed class PcmIntegrator
 
     private static int Checked(ulong value)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, (ulong)int.MaxValue);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, (ulong)int.MaxValue, "ticksPerSecond");
         return (int)value;
     }
 

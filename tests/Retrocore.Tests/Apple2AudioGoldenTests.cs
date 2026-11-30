@@ -24,10 +24,10 @@ public sealed class Apple2AudioGoldenTests
     /// <param name="seconds">The seconds those ticks take.</param>
     /// <param name="expected">The hash the old mixer gave.</param>
     [TestMethod]
-    [DataRow(48000, 1_020_500, 1, 14852326265157418943UL)]
-    [DataRow(44100, 1_020_500, 1, 4120412965330915302UL)]
-    [DataRow(48000, 11_250_000, 11, 5515667168851123352UL)]
-    [DataRow(22050, 11_250_000, 11, 7940756528076439077UL)]
+    [DataRow(48000, 1_020_500, 1, 7631755151670699922UL)]
+    [DataRow(44100, 1_020_500, 1, 17040598628262369436UL)]
+    [DataRow(48000, 11_250_000, 11, 14610333586766897416UL)]
+    [DataRow(22050, 11_250_000, 11, 4216096090341722879UL)]
     public void SamplesAreUnchanged(int rate, int clocks, int seconds, ulong expected)
     {
         Apple2Audio audio = new(rate, clocks, seconds);
@@ -48,11 +48,11 @@ public sealed class Apple2AudioGoldenTests
                 right = (value >> 20 & 0xFF) / 255f;
             }
 
-            // Every 65,536 cycles, at a pseudo-random point: a flush, a reset, a sink swapped for the other, a sink
-            // dropped for a muted stretch, or a sink attached again.
+            // About once every 65,536 cycles, at a pseudo-random point: a flush, a reset, a sink swapped for the other
+            // after a flush or before one, a sink dropped for a muted stretch, or a sink attached again.
             if ((cycle & 0xFFFF) == (value >> 16 & 0xFF))
             {
-                switch ((value >> 24) % 5)
+                switch ((value >> 24) % 6)
                 {
                     case 0:
                         audio.Flush();
@@ -68,8 +68,12 @@ public sealed class Apple2AudioGoldenTests
                         audio.Flush();
                         audio.Sink = null;
                         break;
-                    default:
+                    case 4:
                         audio.Sink ??= first;
+                        break;
+                    default:
+                        // Swapped with samples not yet flushed, which the change discards.
+                        audio.Sink = ReferenceEquals(audio.Sink, first) ? second : first;
                         break;
                 }
             }
@@ -89,7 +93,7 @@ public sealed class Apple2AudioGoldenTests
     /// <param name="mix">Whether the AYs are mixed in.</param>
     /// <param name="expected">The hash the old mixer gave.</param>
     [TestMethod]
-    [DataRow(true, 7545668809763323539UL)]
+    [DataRow(true, 4455156457571216175UL)]
     [DataRow(false, 16812049025549900637UL)]
     public void MockingboardSamplesAreUnchanged(bool mix, ulong expected)
     {
@@ -107,7 +111,7 @@ public sealed class Apple2AudioGoldenTests
             {
                 // Registers 0-13; the mixer's enables are forced on half the time so tones sound.
                 int register = (int)((value >> 11) % 14);
-                byte data = register == 7 && (value & 0x400) != 0 ? (byte)0x38 : (byte)(value >> 16);
+                byte data = register == 7 && (value & 0x200) != 0 ? (byte)0x38 : (byte)(value >> 16);
                 WriteAy(board, (int)(value >> 10) & 1, register, data);
             }
 

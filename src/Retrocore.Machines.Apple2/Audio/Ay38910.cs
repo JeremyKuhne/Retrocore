@@ -161,8 +161,8 @@ internal sealed class Ay38910
 
     /// <summary>
     ///  Advances some PSG input clocks at once, as that many calls to <see cref="Tick"/> would: the tone counters
-    ///  and their square waves in closed form, the noise register and the envelope a step at a time, the noise
-    ///  register and the envelope's repeating shapes no further than one turn of their cycles.
+    ///  and their square waves in closed form, the noise register and the envelope a step at a time, skipping whole
+    ///  turns of the noise register's cycle and of the envelope's repeating shapes.
     /// </summary>
     /// <param name="clocks">The clocks, zero or more.</param>
     internal void Advance(long clocks)

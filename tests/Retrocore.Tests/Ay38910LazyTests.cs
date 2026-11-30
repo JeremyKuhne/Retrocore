@@ -88,7 +88,8 @@ public class Ay38910LazyTests
         bool listening = false;
         for (int cycle = 0; cycle < 1_000_000; cycle++)
         {
-            // Now and then a long silence: no access and no look, so the next catches the AYs up a long way.
+            // Now and then a long silence: no access and no look at the outputs, so the next catches the AYs up a
+            // long way.
             if (silence > 0)
             {
                 silence--;
@@ -177,7 +178,8 @@ public class Ay38910LazyTests
 
     /// <summary>
     ///  The noise register's turn of 2^17 - 1 shifts, which a long catch-up skips, against shifting every one: the
-    ///  turn is prime, so coming back to the same state after it is the register's whole cycle.
+    ///  turn is prime, so coming back to the same state after it is the register's whole cycle. The random tests'
+    ///  silences are shorter than a turn, so this is the one that reaches it.
     /// </summary>
     [TestMethod]
     public void NoiseRepeatsAfterItsTurn()

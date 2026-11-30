@@ -155,7 +155,6 @@ internal sealed class ReferenceAy38910
         TickGenerators();
     }
 
-    // Keep the seven divider-only clocks small enough to inline into the card tick.
     private void TickGenerators()
     {
         for (int channel = 0; channel < 3; channel++)

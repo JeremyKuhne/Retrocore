@@ -139,6 +139,65 @@ public class CocoTimingTests
     }
 
     /// <summary>
+    ///  Each cycle of Extended Color BASIC booting and idling takes the time its bus access gives it at every SAM
+    ///  rate and in both maps: in the address-dependent rate 2 units for RAM, the all-RAM map's upper 32K and
+    ///  PIA 0, and 1 for ROM, the other devices and dead cycles.
+    /// </summary>
+    [TestMethod]
+    public void EveryCycleTakesItsAccessTime()
+    {
+        CocoMachine machine = CocoMachineTests.Create(CocoModel.Coco2, 12, 11, 64);
+        CocoBus bus = machine.Bus;
+        int slow = 0;
+        int fast = 0;
+        void Run(int cycles)
+        {
+            for (int cycle = 0; cycle < cycles; cycle++)
+            {
+                ulong before = bus.TimeUnits;
+                machine.StepCycle();
+                ProcessorCycle access = machine.LastCycle;
+                bool slowAccess = access.Operation != BusOperation.None
+                    && ((access.Address & 0xFFE0) == 0xFF00
+                        || access.Address < 0x8000
+                        || (bus.Sam.MapType1 && bus.Sam.MemorySize >= 2 && access.Address < 0xFF00));
+
+                ulong expected = bus.Sam.Rate switch
+                {
+                    0 => 2UL,
+                    1 => slowAccess ? 2UL : 1UL,
+                    _ => 1UL
+                };
+
+                if (bus.Sam.Rate == 1) { _ = slowAccess ? slow++ : fast++; }
+                if (bus.TimeUnits - before != expected)
+                {
+                    Assert.Fail($"Cycle {machine.Processor.CycleCount} at ${access.Address:X4} ({access.Operation}), rate {bus.Sam.Rate}.");
+                }
+            }
+        }
+
+        // The slow rate boots; the address-dependent rate and then the fast rate idle at OK.
+        Run((int)(2 * CocoTiming.ClockHertz));
+        bus.Sam.Write(0xFFD7);
+        Run(200_000);
+        bus.Sam.Write(0xFFD9);
+        Run(50_000);
+        CocoMachineTests.Screen(machine).Should().Contain("OK");
+
+        // The all-RAM map, with the ROMs copied into its upper 32K as a ROM-to-RAM copy would.
+        bus.Sam.Write(0xFFD8);
+        byte[] roms = new byte[0x7F00];
+        for (int address = 0x8000; address < 0xFF00; address++) { roms[address - 0x8000] = bus.Peek((ushort)address); }
+        bus.Sam.Write(0xFFDF);
+        for (int address = 0x8000; address < 0xFF00; address++) { bus.Write((ushort)address, roms[address - 0x8000]); }
+        Run(200_000);
+
+        slow.Should().BeGreaterThan(0);
+        fast.Should().BeGreaterThan(0);
+    }
+
+    /// <summary>
     ///  DebugSession's boot duration uses machine time, including a CPU speed switch.
     /// </summary>
     /// <param name="fast">Whether the CPU runs fast.</param>

@@ -5,7 +5,6 @@
 using Retrocore.Basic;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
-using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;
 using System.Text.Json.Nodes;
@@ -16,24 +15,19 @@ namespace Retrocore.Debug;
 ///  The TRS-80 Model I as the debugger sees it: a Z80, the Model I's memory areas, its 64x16 display, keyboard,
 ///  cassette and disks.
 /// </summary>
-internal sealed partial class Trs80DebugTarget : IDebugTarget
+internal sealed partial class Trs80DebugTarget
+    : MachineDebugTarget<Z80Stepper<Trs80DebugTarget.Core>>, IDebugTarget
 {
     private static readonly DebugRegisters s_registers = new(Z80Isa.Description);
 
     private readonly Trs80Machine _machine;
-    private readonly Z80CallStack _calls;
     private readonly int? _revision;
     private readonly byte[] _pixels;
 
     // The Model I's video is white on black; a monitor of another phosphor shows it in that color.
     private string _screen = DebugScreens.Green;
-    private DebugFrame _beforeInstruction;
-    private bool _instruction;
     private BasicRom? _basicRom;
     private Trs80Level1Basic? _level1;
-
-    // A reset button press whose handler has not yet started.
-    private bool _resetPending;
 
     // Level II's stack and flags that its stack reset (STKINI) and READY use: the bottom of string space, the saved
     // stack for errors, the string temporaries, the last error, and the direct-mode line.
@@ -64,10 +58,11 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
     /// <param name="machine">The machine.</param>
     /// <param name="revision">The Level II revision, 12 or 13, or null for Level I or an unknown ROM.</param>
     internal Trs80DebugTarget(Trs80Machine machine, int? revision)
+        : base(machine)
     {
         _machine = machine;
         _revision = revision;
-        _calls = new(this);
+        Stepper = new(new Core(machine), this);
         _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
@@ -114,33 +109,7 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary;
-
-    /// <inheritdoc/>
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   A halted Z80 runs a refresh fetch every four T-states without leaving the instruction after its HALT.
-    ///  </para>
-    /// </remarks>
-    public bool IsIdle => _machine.Processor.IsHalted;
-
-    /// <inheritdoc/>
-    public bool InInstruction => _instruction;
-
-    /// <inheritdoc/>
-    public ulong CycleCount => _machine.Processor.CycleCount;
-
-    /// <inheritdoc/>
-    public IMachineClock Clock => _machine;
-
-    /// <inheritdoc/>
-    public IMemoryInspection MemoryInspection => _machine;
-
-    /// <inheritdoc/>
-    public int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -152,9 +121,6 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
     ///  Gets or sets whether running outpaces the clock while the cassette plays or records.
     /// </summary>
     internal bool FastCassette { get; set; } = true;
-
-    /// <inheritdoc/>
-    public IDebugCallStack CallStack => _calls;
 
     /// <inheritdoc/>
     public int DefaultLoadAddress => 0x7000;
@@ -211,12 +177,6 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
-
-    /// <inheritdoc/>
-    public Enum ReadArea(ushort address) => _machine.Bus.Area(address);
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   AF holds the accumulator and flags, not an address.
@@ -225,87 +185,12 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
     public int? PointsTo(IsaRegister register, long value) =>
         register.Bits >= 16 && register.Name is not ("AF" or "AF'") ? (int)(value & 0xFFFF) : null;
 
-    /// <inheritdoc/>
-    public bool StepCycle()
-    {
-        if (_machine.Processor.IsInstructionBoundary)
-        {
-            _beforeInstruction = Frame;
-            _instruction = true;
-        }
-
-        _machine.StepCycle();
-        if (_machine.Processor.Status == ProcessorExecutionStatus.Stopped)
-        {
-            throw new InvalidOperationException("CPU stopped.");
-        }
-
-        if (_machine.Processor.IsInstructionBoundary && _instruction)
-        {
-            _instruction = false;
-            _calls.Complete(_beforeInstruction, Frame);
-        }
-
-        return _machine.Processor.FetchedOpcode;
-    }
-
     /// <summary>
-    ///  Runs a bounded slice of a project tape's load, cycle for cycle as <see cref="StepCycle"/> runs it and keeping
-    ///  the call stack a failed boot shows, but without the frames it builds on either side of each instruction.
+    ///  Runs a bounded slice of a project tape's load, cycle for cycle as <see cref="IDebugTarget.StepCycle"/> runs
+    ///  it and keeping the call stack a failed boot shows.
     /// </summary>
     /// <param name="cycles">The cycles to run before the next boot check.</param>
-    internal void RunTapeBootCycles(int cycles)
-    {
-        Z80Processor<Trs80Bus> cpu = _machine.Processor;
-        while (cycles > 0)
-        {
-            // An instruction StepCycle started finishes as it began.
-            if (_instruction || !cpu.IsInstructionBoundary)
-            {
-                cycles--;
-                StepCycle();
-                continue;
-            }
-
-            Z80Registers before = cpu.Registers;
-            do
-            {
-                cycles--;
-                _machine.StepCycle();
-                if (cpu.Status == ProcessorExecutionStatus.Stopped)
-                {
-                    // StepCycle has begun the instruction by then.
-                    _beforeInstruction = FrameOf(before);
-                    _instruction = true;
-                    throw new InvalidOperationException("CPU stopped.");
-                }
-            }
-            while (cycles > 0 && !cpu.IsInstructionBoundary);
-
-            if (cpu.IsInstructionBoundary)
-            {
-                _calls.Complete(before, cpu.Registers.SP);
-            }
-            else
-            {
-                // The slice ends inside the instruction, which StepCycle then finishes.
-                _beforeInstruction = FrameOf(before);
-                _instruction = true;
-            }
-        }
-    }
-
-    /// <inheritdoc/>
-    public void RunCycles(int cycles)
-    {
-        for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
-        _calls.Reset();
-        _instruction = false;
-        if (_machine.Processor.Status == ProcessorExecutionStatus.Stopped)
-        {
-            throw new InvalidOperationException("CPU stopped.");
-        }
-    }
+    internal void RunTapeBootCycles(int cycles) => Stepper.RunTapeBoot(cycles);
 
     /// <inheritdoc/>
     public (ushort Target, int Length)? CallAt(ushort address)
@@ -330,20 +215,6 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
 
     /// <inheritdoc/>
     public string? Trap(ushort address) => null;
-
-    /// <inheritdoc/>
-    public void Poke(ushort address, byte value)
-    {
-        if (!CanPoke(address))
-        {
-            throw new ArgumentException($"${address:X4} is not RAM or video RAM.");
-        }
-
-        MemoryInspection.Poke(address, value);
-    }
-
-    /// <inheritdoc/>
-    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
@@ -372,7 +243,7 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
                 && Trs80SdkModules.Matching(SystemRomImage, [() => Trs80SdkModules.AssembleLevel1(level1)]) is { } result)
             {
                 debug.Add(new SourceMapModule(result, Trs80MemoryArea.Rom));
-                _level1 = Trs80Level1Basic.From(result.Symbols, this, () => _machine.Processor.Registers, SetRegisters, _calls.Reset);
+                _level1 = Trs80Level1Basic.From(result.Symbols, this, () => _machine.Processor.Registers, SetRegisters, Stepper.Calls.Reset);
             }
 
             return;
@@ -508,7 +379,7 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
         registers.SP = stack;
         registers.PC = rom.Prompt;
         _machine.Processor.Registers = registers;
-        _calls.Reset();
+        Stepper.Calls.Reset();
     }
 
     private void SetRegisters(Z80Registers registers) => _machine.Processor.Registers = registers;
@@ -522,34 +393,6 @@ internal sealed partial class Trs80DebugTarget : IDebugTarget
     {
         string root = directory ?? SdkModules.RomDirectory;
         return File.Exists(Path.Join(root, "Level2.asm")) ? root : Path.Join(root, "Trs80");
-    }
-
-    /// <inheritdoc/>
-    public bool Key(int code) => _machine.Bus.Keyboard.Type((byte)code);
-
-    /// <inheritdoc/>
-    public void Reset()
-    {
-        _machine.Reset();
-        _resetPending = true;
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The reset button raises a non-maskable interrupt, which the Z80 takes at the end of the instruction it is in;
-    ///   its handler is at <c>$0066</c>.
-    ///  </para>
-    /// </remarks>
-    public bool TakeResetStop()
-    {
-        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry)
-        {
-            return false;
-        }
-
-        _resetPending = false;
-        return true;
     }
 
     /// <inheritdoc/>

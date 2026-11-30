@@ -291,6 +291,11 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The reset switch resets the Z80, which starts the boot ROM at <c>$0000</c>.
+    ///  </para>
+    /// </remarks>
     bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, 0);
 
     /// <inheritdoc/>

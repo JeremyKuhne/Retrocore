@@ -242,6 +242,12 @@ public sealed class Trs80Machine : IMachine, IMachineClock, IMachineLifecycle, I
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The reset button raises a non-maskable interrupt, which the Z80 takes at the end of the instruction it is in;
+    ///   its handler is at <c>$0066</c>.
+    ///  </para>
+    /// </remarks>
     bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, ResetHandler);
 
     /// <inheritdoc/>

@@ -5,7 +5,6 @@
 using Retrocore.Assembler;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
-using Retrocore.Machines;
 using Retrocore.Machines.Trs80;
 using System.Text.Json.Nodes;
 
@@ -15,26 +14,24 @@ namespace Retrocore.Debug;
 ///  The TRS-80 Model II, 12 or 16 as the debugger sees it: a Z80, its banked memory, its 80x24 display, keyboard and
 ///  8-inch disks.
 /// </summary>
-internal sealed partial class Trs80Model2DebugTarget : IDebugTarget
+internal sealed partial class Trs80Model2DebugTarget
+    : MachineDebugTarget<Z80Stepper<Trs80Model2DebugTarget.Core>>, IDebugTarget
 {
     private static readonly DebugRegisters s_registers = new(Z80Isa.Description);
 
     private readonly Trs80Model2Machine _machine;
-    private readonly Z80CallStack _calls;
     private readonly byte[] _pixels;
     private string _screen = DebugScreens.Green;
-    private DebugFrame _beforeInstruction;
-    private bool _instruction;
-    private bool _resetPending;
 
     /// <summary>
     ///  Creates the target for a launched machine.
     /// </summary>
     /// <param name="machine">The machine.</param>
     internal Trs80Model2DebugTarget(Trs80Model2Machine machine)
+        : base(machine)
     {
         _machine = machine;
-        _calls = new(this);
+        Stepper = new(new Core(machine), this);
         _pixels = new byte[machine.Bus.Video.Width * machine.Bus.Video.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
@@ -92,33 +89,7 @@ internal sealed partial class Trs80Model2DebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary;
-
-    /// <inheritdoc/>
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   A halted Z80 runs a refresh fetch every four T-states without leaving the instruction after its HALT.
-    ///  </para>
-    /// </remarks>
-    public bool IsIdle => _machine.Processor.IsHalted;
-
-    /// <inheritdoc/>
-    public bool InInstruction => _instruction;
-
-    /// <inheritdoc/>
-    public ulong CycleCount => _machine.Processor.CycleCount;
-
-    /// <inheritdoc/>
-    public IMachineClock Clock => _machine;
-
-    /// <inheritdoc/>
-    public IMemoryInspection MemoryInspection => _machine;
-
-    /// <inheritdoc/>
-    public int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -130,9 +101,6 @@ internal sealed partial class Trs80Model2DebugTarget : IDebugTarget
     ///  Gets or sets whether running outpaces the clock while the disk controller works.
     /// </summary>
     internal bool FastDisk { get; set; } = true;
-
-    /// <inheritdoc/>
-    public IDebugCallStack CallStack => _calls;
 
     /// <inheritdoc/>
     public int DefaultLoadAddress => 0x7000;
@@ -153,50 +121,8 @@ internal sealed partial class Trs80Model2DebugTarget : IDebugTarget
     public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
-
-    /// <inheritdoc/>
-    public Enum ReadArea(ushort address) => _machine.Bus.Area(address);
-
-    /// <inheritdoc/>
     public int? PointsTo(IsaRegister register, long value) =>
         register.Bits >= 16 && register.Name is not ("AF" or "AF'") ? (int)(value & 0xFFFF) : null;
-
-    /// <inheritdoc/>
-    public bool StepCycle()
-    {
-        if (_machine.Processor.IsInstructionBoundary)
-        {
-            _beforeInstruction = Frame;
-            _instruction = true;
-        }
-
-        _machine.StepCycle();
-        if (_machine.Processor.Status == ProcessorExecutionStatus.Stopped)
-        {
-            throw new InvalidOperationException("CPU stopped.");
-        }
-
-        if (_machine.Processor.IsInstructionBoundary && _instruction)
-        {
-            _instruction = false;
-            _calls.Complete(_beforeInstruction, Frame);
-        }
-
-        return _machine.Processor.FetchedOpcode;
-    }
-
-    /// <inheritdoc/>
-    public void RunCycles(int cycles)
-    {
-        for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
-        _calls.Reset();
-        _instruction = false;
-        if (_machine.Processor.Status == ProcessorExecutionStatus.Stopped)
-        {
-            throw new InvalidOperationException("CPU stopped.");
-        }
-    }
 
     /// <inheritdoc/>
     public (ushort Target, int Length)? CallAt(ushort address)
@@ -212,20 +138,6 @@ internal sealed partial class Trs80Model2DebugTarget : IDebugTarget
 
     /// <inheritdoc/>
     public string? Trap(ushort address) => null;
-
-    /// <inheritdoc/>
-    public void Poke(ushort address, byte value)
-    {
-        if (!CanPoke(address))
-        {
-            throw new ArgumentException($"${address:X4} is not RAM or video RAM.");
-        }
-
-        MemoryInspection.Poke(address, value);
-    }
-
-    /// <inheritdoc/>
-    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
@@ -280,37 +192,6 @@ internal sealed partial class Trs80Model2DebugTarget : IDebugTarget
 
     /// <inheritdoc/>
     public bool InRom(ushort address) => _machine.Bus.Area(address) == Trs80Model2MemoryArea.Rom;
-
-    /// <inheritdoc/>
-    public bool Key(int code)
-    {
-        _machine.Bus.Keyboard.Type((byte)code);
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public void Reset()
-    {
-        _machine.Reset();
-        _resetPending = true;
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The reset switch resets the Z80, which starts the boot ROM at <c>$0000</c>.
-    ///  </para>
-    /// </remarks>
-    public bool TakeResetStop()
-    {
-        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry)
-        {
-            return false;
-        }
-
-        _resetPending = false;
-        return true;
-    }
 
     /// <inheritdoc/>
     public IEnumerable<(string Event, JsonObject Body)> StatusEvents()

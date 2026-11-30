@@ -192,7 +192,7 @@ internal sealed partial class KayproDebugTarget
         registers.SP = stack;
         registers.PC = rom.Prompt;
         _machine.Processor.Registers = registers;
-        _calls.Reset();
+        Stepper.Calls.Reset();
 
         // MBASIC runs with the ROM banked out; the BIOS may have left it in, partway through a console call.
         _machine.Bus.BankRomOut();

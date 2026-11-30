@@ -19,7 +19,7 @@ namespace Retrocore.Machines.Trs80;
 ///   disk controller. <c>$3800</c> is the keyboard, <c>$3C00</c> video RAM and <c>$4000</c> RAM.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Bus : IProcessorBus, IIoBus
+public sealed partial class Trs80Bus : IProcessorBus, IIoBus
 {
     private const ushort Latches = 0x37E0;
     private const ushort PrinterAddress = 0x37E8;

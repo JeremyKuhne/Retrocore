@@ -28,7 +28,7 @@ namespace Retrocore.Machines.Trs80;
 ///   heard as a change, and its snapshot takes the bytes they make so far (<see cref="Buffered"/>) without stopping.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Cassette : ICassetteRecorder
+public sealed partial class Trs80Cassette : ICassetteRecorder
 {
     private const byte SyncByte = 0xA5;
 

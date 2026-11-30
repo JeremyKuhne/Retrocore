@@ -12,7 +12,8 @@ namespace Retrocore.Machines.Trs80;
 /// <summary>
 ///  A caller-clocked TRS-80 Model I, independent of UI and debugger protocols.
 /// </summary>
-public sealed class Trs80Machine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
+public sealed partial class Trs80Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection, IMachineState
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<Trs80MemoryArea>();
 

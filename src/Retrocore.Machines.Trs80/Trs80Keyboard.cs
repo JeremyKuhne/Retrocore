@@ -22,7 +22,7 @@ namespace Retrocore.Machines.Trs80;
 ///   letter is its key alone.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Keyboard
+public sealed partial class Trs80Keyboard
 {
     // A typed key is held 40 ms and released for 60 ms before the next. Level II 1.3 rereads a new key after
     // 19 ms to debounce it, then takes about 50 ms before it scans again, so a shorter release hides the

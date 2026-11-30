@@ -48,7 +48,8 @@ public class CocoTimingTests
         ((double)target.MachineTicks / (114 * 262)).Should().BeApproximately(59.923, 0.001);
         target.ClockHertz.Should().Be(894_886);
         machine.Bus.Audio.Flush();
-        audio.Frames.Should().Be(48_000);
+        // 1,789,772 time units fall 0.725 of a unit short of a second (143,181,818 every 80 s): 47,999.98 frames.
+        audio.Frames.Should().Be(47_999);
     }
 
     /// <summary>

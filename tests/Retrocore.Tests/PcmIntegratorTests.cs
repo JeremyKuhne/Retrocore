@@ -117,6 +117,57 @@ public sealed class PcmIntegratorTests
         late.Samples.ToArray().Should().Equal(along.Samples.ToArray());
     }
 
+    /// <summary>
+    ///  A mono source's one-level ticks and runs give exactly the samples the two-level ones give with equal levels,
+    ///  through mutes, reattachment and a run of every length.
+    /// </summary>
+    [TestMethod]
+    public void MonoMatchesStereoWithEqualLevels()
+    {
+        PcmIntegrator mono = new(44100, 1_789_773, 1);
+        PcmIntegrator stereo = new(44100, 1_789_773, 1);
+        RecordingAudioTests monoSink = new();
+        RecordingAudioTests stereoSink = new();
+        mono.Sink = monoSink;
+        stereo.Sink = stereoSink;
+        uint random = 0x0DDB_A11;
+        for (int step = 0; step < 6000; step++)
+        {
+            uint value = Next(ref random);
+            float level = ((int)(value & 0xFF) - 128) / 100f;
+            int ticks = (int)(value >> 8 & 0x3F);
+            if ((value >> 20 & 1) != 0)
+            {
+                mono.Advance(ticks, level);
+                stereo.Advance(ticks, level, level);
+            }
+            else
+            {
+                for (int tick = 0; tick < ticks; tick++)
+                {
+                    mono.Tick(level);
+                    stereo.Tick(level, level);
+                }
+            }
+
+            if (step == 3000)
+            {
+                mono.Sink = null;
+                stereo.Sink = null;
+            }
+            else if (step == 3500)
+            {
+                mono.Sink = monoSink;
+                stereo.Sink = stereoSink;
+            }
+        }
+
+        mono.Flush();
+        stereo.Flush();
+        monoSink.Frames.Should().BeGreaterThan(1000);
+        monoSink.Samples.ToArray().Should().Equal(stereoSink.Samples.ToArray());
+    }
+
     private static uint Next(ref uint state)
     {
         state ^= state << 13;

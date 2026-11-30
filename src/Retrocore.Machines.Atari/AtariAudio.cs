@@ -56,11 +56,11 @@ public sealed class AtariAudio
     {
         if (!_pcm.Listening)
         {
-            _pcm.Tick(0, 0);
+            _pcm.Tick(0);
             return;
         }
 
         float level = Level;
-        _pcm.Tick(level, level);
+        _pcm.Tick(level);
     }
 }

@@ -61,11 +61,11 @@ public sealed class BbcAudio
     {
         if (!_pcm.Listening)
         {
-            _pcm.Tick(0, 0);
+            _pcm.Tick(0);
             return;
         }
 
         float level = Chip.Output;
-        _pcm.Tick(level, level);
+        _pcm.Tick(level);
     }
 }

@@ -141,7 +141,68 @@ public sealed class PcmIntegrator
     }
 
     /// <summary>
-    ///  Integrates a run of ticks at one level, as that many calls to <see cref="Tick"/> would, but for the rounding of
+    ///  Integrates one tick of a mono source's clock: the sample goes to both channels. A source uses these one-level
+    ///  overloads or the two-level ones, not both, as each keeps only the integrals and filter it needs.
+    /// </summary>
+    /// <param name="level">The level.</param>
+    public void Tick(float level)
+    {
+        if (_sink is null)
+        {
+            if (++_silentTicks == _period) { _silentTicks = 0; }
+            return;
+        }
+
+        int phase = _phase;
+        int next = phase + _step;
+        if (next < _period)
+        {
+            _phase = next;
+            _leftIntegral += level * (double)_step;
+            return;
+        }
+
+        _phase = next - _period;
+        _leftIntegral += level * (double)(_period - phase);
+        EmitMono(level);
+    }
+
+    /// <summary>
+    ///  Integrates a run of a mono source's ticks at one level, as that many calls to <see cref="Tick(float)"/> would,
+    ///  but for the rounding of the sums within a sample.
+    /// </summary>
+    /// <param name="ticks">The ticks, zero or more.</param>
+    /// <param name="level">The level.</param>
+    public void Advance(int ticks, float level)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ticks);
+        if (_sink is null)
+        {
+            _silentTicks = (int)((_silentTicks + (long)ticks) % _period);
+            return;
+        }
+
+        while (ticks > 0)
+        {
+            int phase = _phase;
+            long end = phase + ((long)ticks * _step);
+            if (end < _period)
+            {
+                _leftIntegral += level * (double)(end - phase);
+                _phase = (int)end;
+                return;
+            }
+
+            int toBoundary = ((_period - phase) + _step - 1) / _step;
+            _leftIntegral += level * (double)(_period - phase);
+            _phase = phase + (toBoundary * _step) - _period;
+            EmitMono(level);
+            ticks -= toBoundary;
+        }
+    }
+
+    /// <summary>
+    ///  Integrates a run of ticks at one level, as that many calls to <see cref="Tick(float, float)"/> would, but for the rounding of
     ///  the sums within a sample.
     /// </summary>
     /// <param name="ticks">The ticks, zero or more.</param>
@@ -225,6 +286,22 @@ public sealed class PcmIntegrator
         _previousRight = sampleRight;
         _buffer[_count++] = Math.Clamp(_filteredLeft, -1, 1);
         _buffer[_count++] = Math.Clamp(_filteredRight, -1, 1);
+        if (_count == _buffer.Length)
+        {
+            Flush();
+        }
+    }
+
+    // Ends a mono sample, as Emit does for both channels with equal levels, and writes it to both.
+    private void EmitMono(float level)
+    {
+        float sample = (float)(_leftIntegral / _period);
+        _leftIntegral = level * (double)_phase;
+        _filteredLeft = _highPass * (_filteredLeft + (sample - _previousLeft));
+        _previousLeft = sample;
+        float value = Math.Clamp(_filteredLeft, -1, 1);
+        _buffer[_count++] = value;
+        _buffer[_count++] = value;
         if (_count == _buffer.Length)
         {
             Flush();

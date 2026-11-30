@@ -276,7 +276,7 @@ public sealed class Vic6560 : IVideoSource
         // While nothing listens the sound is not worked out, but its ticks are counted, so the samples keep their
         // phase.
         if (_pcm.Listening) { TickSound(); }
-        else { _pcm.Tick(0, 0); }
+        else { _pcm.Tick(0); }
         if (++_cycle == CyclesPerLine)
         {
             _cycle = 0;
@@ -482,6 +482,6 @@ public sealed class Vic6560 : IVideoSource
         }
 
         float level = on * (_registers[14] & 15) / 60f;
-        _pcm.Tick(level, level);
+        _pcm.Tick(level);
     }
 }

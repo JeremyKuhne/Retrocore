@@ -56,6 +56,6 @@ public sealed class PetAudio
     internal void Tick(bool high)
     {
         float level = high ? 0.5f : -0.5f;
-        _pcm.Tick(level, level);
+        _pcm.Tick(level);
     }
 }

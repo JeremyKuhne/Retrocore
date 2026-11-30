@@ -55,6 +55,6 @@ public sealed class Trs80Model100Audio
     internal void Tick(bool high)
     {
         float level = high ? 0.5f : -0.5f;
-        _pcm.Tick(level, level);
+        _pcm.Tick(level);
     }
 }

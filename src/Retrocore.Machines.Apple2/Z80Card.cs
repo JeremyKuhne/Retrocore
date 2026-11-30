@@ -184,7 +184,8 @@ public abstract class Z80Card
         Processor.Signals &= ~Z80Signals.Wait;
 
         // A Z80 given the bus back at a boundary, before its next fetch began, is at an instruction as any running
-        // one is; the drain marks only a fetch that has begun.
+        // one is; the drain stands only for a fetch begun with the 6502 holding the bus. (CycleCount only grows, so
+        // the T-states counted from the drain never wrap.)
         if (Processor.IsInstructionBoundary) { _drained = false; }
         if (reset)
         {

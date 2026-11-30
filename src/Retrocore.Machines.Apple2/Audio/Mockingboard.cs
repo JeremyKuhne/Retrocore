@@ -20,8 +20,12 @@ namespace Retrocore.Machines.Apple2;
 /// </remarks>
 public sealed class Mockingboard
 {
-    private readonly Via6522 _leftVia = new();
-    private readonly Via6522 _rightVia = new();
+    // The VIAs keep time against the card's clock, which Tick advances, and the card keeps their interrupt from one
+    // look to the next, looking again only once the clock says one of them may have changed it.
+    private readonly CycleClock _clock = new();
+    private readonly Via6522 _leftVia;
+    private readonly Via6522 _rightVia;
+    private bool _interruptRequested;
     private readonly Ay38910 _leftAy = new();
     private readonly Ay38910 _rightAy = new();
     private int _leftControl = -1;
@@ -30,12 +34,32 @@ public sealed class Mockingboard
     /// <summary>
     ///  Creates a reset card.
     /// </summary>
-    public Mockingboard() => Reset();
+    public Mockingboard()
+    {
+        _leftVia = new(_clock);
+        _rightVia = new(_clock);
+        Reset();
+    }
 
     /// <summary>
     ///  Gets the logical OR of both enabled VIA interrupt levels.
     /// </summary>
-    public bool InterruptRequested => _leftVia.InterruptRequested || _rightVia.InterruptRequested;
+    public bool InterruptRequested
+    {
+        get
+        {
+            if (_clock.Due)
+            {
+                _clock.Rest();
+                // Both looked at, so each catches up to its next event.
+                _interruptRequested = _leftVia.InterruptRequested | _rightVia.InterruptRequested;
+                _clock.Wake(_leftVia.NextEventCycle);
+                _clock.Wake(_rightVia.NextEventCycle);
+            }
+
+            return _interruptRequested;
+        }
+    }
 
     /// <summary>
     ///  Gets the current normalized left PSG output.
@@ -85,8 +109,7 @@ public sealed class Mockingboard
     {
         // The AY control lines are port B's low bits, which only a VIA write or reset changes, and Read,
         // Write and Reset synchronize the AYs then; the VIA's timer drives only PB7.
-        _leftVia.Tick();
-        _rightVia.Tick();
+        _clock.Advance();
         if ((_leftControl & 4) != 0)
         {
             _leftAy.Tick();

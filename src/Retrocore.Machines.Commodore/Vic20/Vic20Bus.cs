@@ -51,6 +51,17 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
     private readonly byte[] _characters;
     private bool _restore;
 
+    // The VIAs keep time against the bus's clock, which Tick advances, and the bus keeps their interrupts, the
+    // outputs the cassette reads every cycle and their output versions from one look to the next, looking again only
+    // once the clock says one of them may have changed them.
+    private readonly CycleClock _viaClock = new();
+    private bool _nmi;
+    private bool _irq;
+    private bool _motor;
+    private bool _tapeWrite;
+    private uint _via1Version;
+    private uint _via2Version;
+
     // The VIAs' output versions last pulled onto the serial bus.
     private uint _pulledVia1;
     private uint _pulledVia2;
@@ -71,6 +82,8 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
     /// <param name="cartridge">The cartridge, or null.</param>
     internal Vic20Bus(Vic20Roms roms, VicVideoStandard standard, Vic20Expansion expansion, Vic20Cartridge? cartridge)
     {
+        Via1 = new(_viaClock);
+        Via2 = new(_viaClock);
         Cartridge = cartridge;
         expansion |= cartridge?.Ram ?? Vic20Expansion.None;
         Expansion = expansion;
@@ -149,12 +162,12 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
     /// <summary>
     ///  Gets VIA 1, at <c>$9110</c>: RESTORE, the joystick, the cassette's sense and motor, ATN and the user port.
     /// </summary>
-    public Via6522 Via1 { get; } = new();
+    public Via6522 Via1 { get; }
 
     /// <summary>
     ///  Gets VIA 2, at <c>$9120</c>: the keyboard, the jiffy timer, the cassette's read and write, CLK and DATA.
     /// </summary>
-    public Via6522 Via2 { get; } = new();
+    public Via6522 Via2 { get; }
 
     /// <summary>
     ///  Gets the keyboard.
@@ -174,12 +187,26 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
     /// <summary>
     ///  Gets whether VIA 2 asserts IRQ.
     /// </summary>
-    public bool InterruptRequested => Via2.InterruptRequested;
+    public bool InterruptRequested
+    {
+        get
+        {
+            LookAtVias();
+            return _irq;
+        }
+    }
 
     /// <summary>
     ///  Gets whether VIA 1 asserts NMI.
     /// </summary>
-    public bool NonMaskableInterruptRequested => Via1.InterruptRequested;
+    public bool NonMaskableInterruptRequested
+    {
+        get
+        {
+            LookAtVias();
+            return _nmi;
+        }
+    }
 
     /// <summary>
     ///  Gets the serial bus, which the drives join.
@@ -348,9 +375,9 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
     /// </summary>
     internal void Tick()
     {
-        Via1.Tick();
-        Via2.Tick();
-        Cassette.Tick(motor: !Via1.CA2Output, write: (Via2.PortBOutput & 0x08) != 0);
+        _viaClock.Advance();
+        LookAtVias();
+        Cassette.Tick(motor: _motor, write: _tapeWrite);
         if (Via2.CA1 != Cassette.Read) { Via2.CA1 = Cassette.Read; }
         Vic.Tick();
         Keyboard.Tick();
@@ -413,10 +440,11 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
     internal void UpdateInputs()
     {
         // The pulls follow the VIAs' outputs alone, so they need setting again only once those have changed.
-        if (!_pulled || Via1.OutputVersion != _pulledVia1 || Via2.OutputVersion != _pulledVia2)
+        LookAtVias();
+        if (!_pulled || _via1Version != _pulledVia1 || _via2Version != _pulledVia2)
         {
-            _pulledVia1 = Via1.OutputVersion;
-            _pulledVia2 = Via2.OutputVersion;
+            _pulledVia1 = _via1Version;
+            _pulledVia2 = _via2Version;
             _pulled = true;
             SerialPort.Pull(SerialLines.Atn, (Via1.PortAOutput & 0x80) != 0);
             SerialPort.Pull(SerialLines.Clock, Via2.CA2Output);
@@ -455,7 +483,8 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
     // The rows for the columns VIA 2's port B drives, read again only once those or the keys have changed.
     private byte Rows()
     {
-        uint columns = Via2.OutputVersion;
+        LookAtVias();
+        uint columns = _via2Version;
         int keys = Keyboard.Version;
         if (!_rowsRead || columns != _rowsColumns || keys != _rowsKeys)
         {
@@ -466,5 +495,25 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
         }
 
         return _rows;
+    }
+
+    // Takes the VIAs' interrupts and outputs again if the clock has reached an event of theirs, or something has read
+    // or changed them, since the last look; both are looked at, so each catches up to its next event.
+    private void LookAtVias()
+    {
+        if (!_viaClock.Due)
+        {
+            return;
+        }
+
+        _viaClock.Rest();
+        _nmi = Via1.InterruptRequested;
+        _irq = Via2.InterruptRequested;
+        _via1Version = Via1.OutputVersion;
+        _via2Version = Via2.OutputVersion;
+        _motor = !Via1.CA2Output;
+        _tapeWrite = (Via2.PortBOutput & 0x08) != 0;
+        _viaClock.Wake(Via1.NextEventCycle);
+        _viaClock.Wake(Via2.NextEventCycle);
     }
 }

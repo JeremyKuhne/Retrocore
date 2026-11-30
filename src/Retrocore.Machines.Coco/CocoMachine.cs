@@ -270,7 +270,6 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         Bus.Write(address, value);
     }
 
-
     // The slow rate of the CPU, for budgets and typing.
     private static readonly int ReferenceHertz = (int)Math.Round(CocoTiming.ClockHertz);
 

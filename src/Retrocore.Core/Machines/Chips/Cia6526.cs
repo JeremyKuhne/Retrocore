@@ -9,7 +9,16 @@ namespace Retrocore.Machines.Chips;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Written from the 6526 data sheet. Each <see cref="Tick"/> is one φ2 cycle, after that cycle's register access. A
+///   Written from the 6526 data sheet. Each cycle of its <see cref="CycleClock"/> is one φ2 cycle, after that cycle's
+///   register access, which the chip runs lazily: a register access, a pin change or a look at what only a cycle can
+///   change (the interrupt, port B's timer outputs, CNT and SP) catches it up to the clock, the last only once an
+///   event of its is due. While nothing is under way but the timers counting φ2, it crosses the cycles to the one
+///   before the next underflow in one step; anything else (a start, stop or load reaching a timer, an underflow's
+///   pulse, a CNT edge, an interrupt control register read or an interrupt being armed) runs a cycle at a time. A
+///   CIA built without a clock keeps its own, which <see cref="Tick"/> advances.
+///  </para>
+///  <para>
+///   A
 ///   timer starts counting two cycles after the write that starts it and stops two cycles after the write that stops
 ///   it, counting the write's own cycle as the first. A forced load, or a load from a high-byte write while the timer
 ///   is stopped, reaches the counter in the cycle after the write, and that cycle does not count; in one-shot mode that
@@ -40,6 +49,8 @@ public sealed class Cia6526
     private const byte ForceLoad = 16;
     private const byte OneShot = 8;
 
+    private readonly CycleClock _clock;
+    private readonly bool _ownsClock;
     private readonly Cia6526Timer _timerA = new();
     private readonly Cia6526Timer _timerB = new();
     private readonly byte[] _todLatch = new byte[4];
@@ -76,13 +87,36 @@ public sealed class Cia6526
     private bool _sdrWritten;
     private bool _shifting;
     private bool _cntOutput = true;
+    private uint _outputVersion;
+
+    // The clock's count the chip has run to, and the count after the cycle of its next event.
+    private long _cycle;
+    private long _nextEvent;
 
     /// <summary>
     ///  Creates a reset CIA of the given revision.
     /// </summary>
     /// <param name="revision">The chip, which decides when an interrupt reaches the IRQ pin.</param>
     public Cia6526(Cia6526Revision revision = Cia6526Revision.Mos6526)
+        : this(new CycleClock(), ownsClock: true, revision)
     {
+    }
+
+    /// <summary>
+    ///  Creates a reset CIA of the given revision, running as a machine's clock counts.
+    /// </summary>
+    /// <param name="clock">The machine's clock, which the machine advances once a cycle.</param>
+    /// <param name="revision">The chip, which decides when an interrupt reaches the IRQ pin.</param>
+    public Cia6526(CycleClock clock, Cia6526Revision revision = Cia6526Revision.Mos6526)
+        : this(clock, ownsClock: false, revision)
+    {
+    }
+
+    private Cia6526(CycleClock clock, bool ownsClock, Cia6526Revision revision)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        _clock = clock;
+        _ownsClock = ownsClock;
         Revision = revision;
         Reset();
     }
@@ -96,7 +130,27 @@ public sealed class Cia6526
     ///  Gets whether the IRQ pin is low: an enabled interrupt's flag is set and the interrupt control register has
     ///  not been read since.
     /// </summary>
-    public bool InterruptRequested => _irq;
+    public bool InterruptRequested
+    {
+        get
+        {
+            SyncEvents();
+            return _irq;
+        }
+    }
+
+    /// <summary>
+    ///  Gets the clock's count from which the chip's interrupt or outputs can next change by themselves.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Until the clock reaches it, <see cref="InterruptRequested"/>, the outputs and <see cref="OutputVersion"/>
+    ///   stay as they are unless a register access or a pin changes them, which wakes its <see cref="CycleClock"/>.
+    ///   A machine can keep them from one look to the next, looking again once its clock's
+    ///   <see cref="CycleClock.NextEvent"/> comes.
+    ///  </para>
+    /// </remarks>
+    public long NextEventCycle => _nextEvent;
 
     /// <summary>
     ///  Gets or sets what other devices do to PA's pins: a bit is 0 where a device pulls the pin low, as a key or a
@@ -135,7 +189,7 @@ public sealed class Cia6526
     /// <remarks>
     ///  <para>
     ///   The 64's keyboard joins CIA 1's two ports, so the machine works out each port's <see cref="PortAInput"/> and
-    ///   <see cref="PortBInput"/> from the other's driven levels. PB6 and PB7 can change in <see cref="Tick"/> when a
+    ///   <see cref="PortBInput"/> from the other's driven levels. PB6 and PB7 can change as the cycles run when a
     ///   timer drives them.
     ///  </para>
     /// </remarks>
@@ -147,6 +201,112 @@ public sealed class Cia6526
     ///  registers' PBON bits are set.
     /// </summary>
     public byte PortBOutput
+    {
+        get
+        {
+            SyncEvents();
+            return DrivenPortB;
+        }
+    }
+
+    /// <summary>
+    ///  Gets or sets what other devices do to the CNT pin: false where one pulls it low.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The pin is low when either another device or the CIA pulls it, so its level is this and
+    ///   <see cref="CntOutput"/> together. A rising level counts for a timer counting CNT and, in input mode, shifts
+    ///   <see cref="SerialDataInput"/> into the shift register.
+    ///  </para>
+    /// </remarks>
+    public bool Cnt
+    {
+        get => _cnt;
+        set
+        {
+            Sync();
+            bool before = CntLevel;
+            _cnt = value;
+            CntChanged(before);
+            Changed();
+        }
+    }
+
+    /// <summary>
+    ///  Gets what the CIA drives on the CNT pin: the shift register's clock while it shifts out, else high.
+    /// </summary>
+    public bool CntOutput
+    {
+        get
+        {
+            SyncEvents();
+            return _cntOutput;
+        }
+    }
+
+    /// <summary>
+    ///  Gets a count that changes whenever what the CIA drives may have changed: <see cref="PortAOutput"/>,
+    ///  <see cref="PortBOutput"/> (the timers' PB6 and PB7 included), <see cref="CntOutput"/> or
+    ///  <see cref="SerialDataOutput"/>.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A machine that wires the outputs to other devices can skip doing so while the count is the one it last saw.
+    ///   The count can change without an output changing, but an output never changes without the count.
+    ///  </para>
+    /// </remarks>
+    public uint OutputVersion
+    {
+        get
+        {
+            SyncEvents();
+            return _outputVersion;
+        }
+    }
+
+    /// <summary>
+    ///  Gets or sets the SP pin as an input, which a rising CNT shifts in while the shift register is in input mode.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Only a rising CNT reads the pin, so setting it needs no catching up.
+    ///  </para>
+    /// </remarks>
+    public bool SerialDataInput { get; set; } = true;
+
+    /// <summary>
+    ///  Gets the SP pin as an output: the shift register's top bit while it shifts out, else high.
+    /// </summary>
+    public bool SerialDataOutput
+    {
+        get
+        {
+            SyncEvents();
+            return !_shifting || (_shifter & 128) != 0;
+        }
+    }
+
+    /// <summary>
+    ///  Gets or sets the FLAG pin. A falling edge sets the FLAG interrupt.
+    /// </summary>
+    public bool Flag
+    {
+        get => _flag;
+        set
+        {
+            Sync();
+            if (_flag && !value)
+            {
+                _icrFlags |= FlagPinFlag;
+            }
+
+            _flag = value;
+            Changed();
+        }
+    }
+
+    // What PB drives as the chip stands, without catching up: for the cycles themselves.
+    private byte DrivenPortB
     {
         get
         {
@@ -168,73 +328,7 @@ public sealed class Cia6526
         }
     }
 
-    /// <summary>
-    ///  Gets or sets what other devices do to the CNT pin: false where one pulls it low.
-    /// </summary>
-    /// <remarks>
-    ///  <para>
-    ///   The pin is low when either another device or the CIA pulls it, so its level is this and
-    ///   <see cref="CntOutput"/> together. A rising level counts for a timer counting CNT and, in input mode, shifts
-    ///   <see cref="SerialDataInput"/> into the shift register.
-    ///  </para>
-    /// </remarks>
-    public bool Cnt
-    {
-        get => _cnt;
-        set
-        {
-            bool before = CntLevel;
-            _cnt = value;
-            CntChanged(before);
-        }
-    }
-
-    /// <summary>
-    ///  Gets what the CIA drives on the CNT pin: the shift register's clock while it shifts out, else high.
-    /// </summary>
-    public bool CntOutput => _cntOutput;
-
-    /// <summary>
-    ///  Gets a count that changes whenever what the CIA drives may have changed: <see cref="PortAOutput"/>,
-    ///  <see cref="PortBOutput"/> (the timers' PB6 and PB7 included), <see cref="CntOutput"/> or
-    ///  <see cref="SerialDataOutput"/>.
-    /// </summary>
-    /// <remarks>
-    ///  <para>
-    ///   A machine that wires the outputs to other devices can skip doing so while the count is the one it last saw.
-    ///   The count can change without an output changing, but an output never changes without the count.
-    ///  </para>
-    /// </remarks>
-    public uint OutputVersion { get; private set; }
-
-    /// <summary>
-    ///  Gets or sets the SP pin as an input, which a rising CNT shifts in while the shift register is in input mode.
-    /// </summary>
-    public bool SerialDataInput { get; set; } = true;
-
-    /// <summary>
-    ///  Gets the SP pin as an output: the shift register's top bit while it shifts out, else high.
-    /// </summary>
-    public bool SerialDataOutput => !_shifting || (_shifter & 128) != 0;
-
     private bool CntLevel => _cnt && _cntOutput;
-
-    /// <summary>
-    ///  Gets or sets the FLAG pin. A falling edge sets the FLAG interrupt.
-    /// </summary>
-    public bool Flag
-    {
-        get => _flag;
-        set
-        {
-            if (_flag && !value)
-            {
-                _icrFlags |= FlagPinFlag;
-            }
-
-            _flag = value;
-        }
-    }
 
     /// <summary>
     ///  Reads a register, with the side effects of the access: the interrupt control register clears its flags,
@@ -244,7 +338,8 @@ public sealed class Cia6526
     /// <returns>The register's value.</returns>
     public byte Read(byte register)
     {
-        byte value = Peek(register);
+        Sync();
+        byte value = PeekRegister(register);
         switch (register & 15)
         {
             case 8:
@@ -268,6 +363,7 @@ public sealed class Cia6526
                 break;
         }
 
+        Changed();
         return value;
     }
 
@@ -276,10 +372,42 @@ public sealed class Cia6526
     /// </summary>
     /// <param name="register">The register number; the low four bits are decoded.</param>
     /// <returns>The register's value.</returns>
-    public byte Peek(byte register) => (register & 15) switch
+    public byte Peek(byte register)
+    {
+        Sync();
+        return PeekRegister(register);
+    }
+
+    /// <summary>
+    ///  Writes a register.
+    /// </summary>
+    /// <param name="register">The register number; the low four bits are decoded.</param>
+    /// <param name="value">The value.</param>
+    public void Write(byte register, byte value)
+    {
+        Sync();
+        WriteRegister(register, value);
+        Changed();
+    }
+
+    /// <summary>
+    ///  Advances the CIA's own clock a cycle, for a CIA built without a machine's.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The CIA runs on a machine's clock.</exception>
+    public void Tick()
+    {
+        if (!_ownsClock)
+        {
+            throw new InvalidOperationException("A CIA on a machine's clock runs as that clock counts.");
+        }
+
+        _clock.Advance();
+    }
+
+    private byte PeekRegister(byte register) => (register & 15) switch
     {
         0 => PortA,
-        1 => PortB,
+        1 => (byte)(DrivenPortB & _portBInput),
         2 => _ddra,
         3 => _ddrb,
         4 => (byte)_timerA.Counter,
@@ -296,17 +424,12 @@ public sealed class Cia6526
         _ => _crb
     };
 
-    /// <summary>
-    ///  Writes a register.
-    /// </summary>
-    /// <param name="register">The register number; the low four bits are decoded.</param>
-    /// <param name="value">The value.</param>
-    public void Write(byte register, byte value)
+    private void WriteRegister(byte register, byte value)
     {
         // The time of day, the timers' low latches and the interrupt mask drive no output.
         if ((register & 15) is not (4 or 6 or 8 or 9 or 10 or 11 or 13))
         {
-            OutputVersion++;
+            _outputVersion++;
         }
 
         switch (register & 15)
@@ -376,15 +499,13 @@ public sealed class Cia6526
         }
     }
 
-    /// <summary>
-    ///  Completes one φ2 cycle: counts the timers, shifts the shift register on timer A's underflows, sets the
-    ///  interrupts' flags, and pulls the IRQ pin low when an enabled flag is set.
-    /// </summary>
-    public void Tick()
+    // Completes one φ2 cycle: counts the timers, shifts the shift register on timer A's underflows, sets the
+    // interrupts' flags, and pulls the IRQ pin low when an enabled flag is set.
+    private void Step()
     {
         // A timer that drives PB6 or PB7 pulses or toggles it as it runs out.
         bool timerOutputs = ((_cra | _crb) & PortBOutputOn) != 0;
-        byte portB = timerOutputs ? PortBOutput : (byte)0;
+        byte portB = timerOutputs ? DrivenPortB : (byte)0;
         bool cntRose = _cntRose;
         _cntRose = false;
         bool underflowA = _timerA.Tick(ref _cra, (_cra & 32) == 0 || cntRose);
@@ -411,9 +532,9 @@ public sealed class Cia6526
             _icrFlags |= TimerBFlag;
         }
 
-        if (timerOutputs && PortBOutput != portB)
+        if (timerOutputs && DrivenPortB != portB)
         {
-            OutputVersion++;
+            _outputVersion++;
         }
 
         _icrRead = false;
@@ -446,9 +567,12 @@ public sealed class Cia6526
             return;
         }
 
+        // The alarm's flag counts from now, after the cycles not yet run.
+        Sync();
         _todDivider = 0;
         AdvanceTod();
         CheckAlarm();
+        Changed();
     }
 
     /// <summary>
@@ -457,6 +581,8 @@ public sealed class Cia6526
     /// </summary>
     public void Reset()
     {
+        // Reset replaces everything the cycles not yet run would have changed.
+        _cycle = _clock.Cycles;
         _pra = _prb = _ddra = _ddrb = _cra = _crb = _icrFlags = _icrMask = 0;
         _irq = _irqArming = _icrRead = _cntRose = false;
         _timerA.Reset();
@@ -470,7 +596,107 @@ public sealed class Cia6526
         _shiftBits = 0;
         _sdrWritten = _shifting = false;
         _cntOutput = true;
-        OutputVersion++;
+        _outputVersion++;
+        Changed();
+    }
+
+    // Brings the chip to the clock, for a member that reads or changes what a cycle can.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void Sync()
+    {
+        long now = _clock.Cycles;
+        if (now != _cycle)
+        {
+            CatchUp(now);
+        }
+    }
+
+    // Brings the chip to the clock if an event is due, for a member that only an event changes: the interrupt and the
+    // outputs. Between events the timers only count, which no such member shows.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void SyncEvents()
+    {
+        long now = _clock.Cycles;
+        if (now >= _nextEvent)
+        {
+            CatchUp(now);
+        }
+    }
+
+    // Whether the next cycle can change more than the counters: a start, stop or load reaching a timer, an underflow's
+    // pulse to end, a CNT edge to count, an interrupt control register read to forget, or an interrupt to arm.
+    private bool RunsEveryCycle => _cntRose
+        || _icrRead
+        || _irqArming
+        || ((_icrFlags & _icrMask) != 0 && !_irq)
+        || !_timerA.Settled(_cra)
+        || !_timerB.Settled(_crb);
+
+    // Whether each timer counts φ2, the only source that runs while nothing else is under way.
+    private bool TimerACountsCycles => _timerA.Counting && (_cra & 32) == 0;
+
+    private bool TimerBCountsCycles => _timerB.Counting && (_crb & 96) == 0;
+
+    // Runs the cycles from the chip's count to the clock's: a cycle at a time while something is under way, otherwise
+    // the counters straight down to the cycle before the next underflow, or to the clock, whichever is first.
+    private void CatchUp(long now)
+    {
+        while (_cycle < now)
+        {
+            if (!RunsEveryCycle)
+            {
+                long cycles = now - _cycle;
+                bool countA = TimerACountsCycles;
+                bool countB = TimerBCountsCycles;
+                if (countA) { cycles = Math.Min(cycles, _timerA.Counter); }
+                if (countB) { cycles = Math.Min(cycles, _timerB.Counter); }
+                if (cycles > 0)
+                {
+                    if (countA) { _timerA.CountDown(cycles); }
+                    if (countB) { _timerB.CountDown(cycles); }
+                    _cycle += cycles;
+                    continue;
+                }
+            }
+
+            Step();
+            _cycle++;
+        }
+
+        Schedule();
+        _clock.Wake(_nextEvent);
+    }
+
+    // Finds the next event after a register access or a pin changed the chip, and has the clock's machine look at it
+    // now, as its interrupt or outputs may have changed.
+    private void Changed()
+    {
+        Schedule();
+        _clock.Wake(_cycle);
+    }
+
+    // Finds the clock's count after the cycle of the chip's next event: the next cycle while something is under way,
+    // else the underflow of a timer counting φ2.
+    private void Schedule()
+    {
+        if (RunsEveryCycle)
+        {
+            _nextEvent = _cycle + 1;
+            return;
+        }
+
+        long next = long.MaxValue;
+        if (TimerACountsCycles)
+        {
+            next = _cycle + _timerA.Counter + 1;
+        }
+
+        if (TimerBCountsCycles)
+        {
+            next = Math.Min(next, _cycle + _timerB.Counter + 1);
+        }
+
+        _nextEvent = next;
     }
 
     // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, as MAME's 6526 does; the
@@ -633,7 +859,7 @@ public sealed class Cia6526
                 return;
             }
 
-            OutputVersion++;
+            _outputVersion++;
             _shifter = _sdr;
             _sdrWritten = false;
             _shifting = true;
@@ -644,7 +870,7 @@ public sealed class Cia6526
 
         bool before = CntLevel;
         _cntOutput = !_cntOutput;
-        OutputVersion++;
+        _outputVersion++;
         CntChanged(before);
         if (!_cntOutput)
         {

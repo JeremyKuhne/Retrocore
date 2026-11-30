@@ -394,6 +394,9 @@ What the comparison has to allow for:
   leftovers differ.
 - **MAME's settings.** MAME runs with `-noreadconfig`, so no `mame.ini` or machine's `.ini`, such as one choosing
   another BIOS, changes the run.
+- **The Model II's wait states.** The board's wait in each opcode fetch, and in each memory access under the boot
+  ROM, slows its code here ([bus timing](#bus-timing-and-reti)); whether MAME's `trs80m2` inserts them is unchecked,
+  so the screens it compares may come at different times.
 - **The Model II's boot ROM** is chosen by MAME's BIOS name: `c8ff`, `2bff`, `2119` and `9733` for versions 1, 2, 3
   and 5.
 - **The Model II's TRSDOS in MAME**, 0.264 and 0.289 alike, asks for the date after about 30 seconds, where it asks here

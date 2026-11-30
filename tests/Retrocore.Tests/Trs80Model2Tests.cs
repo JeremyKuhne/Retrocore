@@ -112,6 +112,7 @@ public class Trs80Model2Tests
         Trs80Model2Machine machine = new(new(), new Trs80Model2Roms(rom, new byte[Trs80Model2Roms.CharacterGeneratorSize]));
         ReadOnlySpan<byte> ram = [0x00, 0x3A, 0x00, 0x10, 0x32, 0x01, 0x10, 0xED, 0x44, 0xDB, 0xF9];
         for (int index = 0; index < ram.Length; index++) { machine.Bus.Write((ushort)(9 + index), ram[index]); }
+        machine.Bus.Write(0x1000, 0x5A);
 
         int[] expected =
         [
@@ -135,7 +136,7 @@ public class Trs80Model2Tests
         }
 
         machine.Bus.BootRomEnabled.Should().BeFalse();
-        machine.Bus.Peek(0x1001).Should().Be(0);
+        machine.Bus.Peek(0x1001).Should().Be(0x5A, "the loads and stores ran");
     }
 
     /// <summary>

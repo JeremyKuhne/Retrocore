@@ -270,16 +270,20 @@ public sealed class Apple2Machine
             instruction |= Processor.FetchedOpcode;
             if (Processor.Status != ProcessorExecutionStatus.Running)
             {
-                return new() { Status = Processor.Status, Cycles = cycles };
+                return new()
+                {
+                    Stop = ProcessorExecutionResult.StopFor(Processor.Status, StepStop.InstructionRetired),
+                    Cycles = cycles
+                };
             }
 
             if (instruction && Processor.IsInstructionBoundary)
             {
-                return new() { Status = ProcessorExecutionStatus.InstructionComplete, Cycles = cycles };
+                return new() { Stop = StepStop.InstructionRetired, Cycles = cycles };
             }
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = cycles };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = cycles };
     }
 
     /// <inheritdoc/>

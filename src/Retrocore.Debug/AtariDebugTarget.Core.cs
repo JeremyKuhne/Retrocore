@@ -29,6 +29,9 @@ internal sealed partial class AtariDebugTarget
         public ProcessorExecutionStatus Status => machine.Processor.Status;
 
         /// <inheritdoc/>
+        public bool IsJammed => machine.Processor.IsJammed;
+
+        /// <inheritdoc/>
         public ulong CycleCount => machine.Processor.CycleCount;
 
         /// <inheritdoc/>

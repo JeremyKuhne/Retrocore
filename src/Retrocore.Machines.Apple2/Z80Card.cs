@@ -151,7 +151,7 @@ public abstract class Z80Card
                 _drainedAt = Processor.CycleCount;
             }
 
-            if (Processor.IsWaiting) { Running = false; }
+            if (Processor.IsHeld) { Running = false; }
         }
 
         if (InstructionBoundary is { } boundary && Processor.IsInstructionBoundary) { boundary(this); }

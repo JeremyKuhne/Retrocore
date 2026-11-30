@@ -616,8 +616,9 @@ internal sealed class Application : DisposableBase
             _layoutScale = scale;
         }
 
+        string halted = _machine?.Processor.IsJammed == true ? "Jammed" : _machine?.Processor.Status.ToString() ?? "";
         string state = _dialogOpen ? "choosing media" : _machine is null ? "setup" : _paused ? "paused"
-            : _machine.Processor.Status == Retrocore.Cpu.ProcessorExecutionStatus.Running ? "running" : _machine.Processor.Status.ToString();
+            : _machine.Processor.Status == Retrocore.Cpu.ProcessorExecutionStatus.Running ? "running" : halted;
 
         string screenName = ScreenName(_settings.Screen);
         string status = $"{_settings.Model} IIe | {state} | {(_settings.Writable ? "WRITABLE" : "read-only")} | {(_settings.Muted ? "muted" : "sound")} | {screenName} | 1.0205 MHz\n{_message}";

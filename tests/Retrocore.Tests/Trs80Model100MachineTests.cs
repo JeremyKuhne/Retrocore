@@ -273,7 +273,7 @@ public sealed class Trs80Model100MachineTests
         ulong cycles = machine.Processor.CycleCount;
         machine.Run(1000);
         machine.Processor.CycleCount.Should().Be(cycles, "the CPU has no power");
-        ((IMachine)machine).StepInstruction(32).Status.Should().Be(Cpu.ProcessorExecutionStatus.Waiting);
+        ((IMachine)machine).StepInstruction(32).Stop.Should().Be(Cpu.StepStop.Waiting);
 
         machine.PowerOn();
         machine.IsPoweredOff.Should().BeFalse();
@@ -315,8 +315,8 @@ public sealed class Trs80Model100MachineTests
 
     private static void RunToHalt(Trs80Model100Machine machine)
     {
-        for (int cycle = 0; cycle < 1_000_000 && !machine.Processor.IsHalted; cycle++) { machine.StepCycle(); }
-        machine.Processor.IsHalted.Should().BeTrue("the program reached its HLT");
+        for (int cycle = 0; cycle < 1_000_000 && !machine.Processor.IsWaiting; cycle++) { machine.StepCycle(); }
+        machine.Processor.IsWaiting.Should().BeTrue("the program reached its HLT");
     }
 
     private static int Word(Trs80Model100Machine machine, ushort address) =>

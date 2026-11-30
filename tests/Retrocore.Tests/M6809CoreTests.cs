@@ -15,7 +15,7 @@ namespace Retrocore.Tests;
 public class M6809CoreTests
 {
     /// <summary>
-    ///  Immediate arithmetic updates the signed result, condition codes and returns <see cref="ProcessorExecutionStatus.InstructionComplete"/>.
+    ///  Immediate arithmetic updates the signed result, condition codes and returns <see cref="StepStop.InstructionRetired"/>.
     /// </summary>
     [TestMethod]
     public void ImmediateArithmeticSetsNegativeAndOverflow()
@@ -23,11 +23,11 @@ public class M6809CoreTests
         M6809Processor<RamBus> cpu = Create(0x86, 0x7F, 0x8B, 0x01);
 
         ProcessorExecutionResult first = cpu.StepInstruction();
-        first.Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+        first.Stop.Should().Be(StepStop.InstructionRetired);
         first.Cycles.Should().Be(2);
 
         ProcessorExecutionResult second = cpu.StepInstruction();
-        second.Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+        second.Stop.Should().Be(StepStop.InstructionRetired);
         second.Cycles.Should().Be(2);
 
         cpu.Registers.A.Should().Be(0x80);
@@ -59,7 +59,7 @@ public class M6809CoreTests
         M6809Processor<RamBus> cpu = Create(0x30, 0x88, 0xFE);
         cpu.Registers = new() { X = 0x1000, CC = 0xF5 };
 
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
 
         cpu.Registers.X.Should().Be(0x0FFE);
         cpu.Registers.CC.Should().Be((byte)(0xF5 & ~0x04));
@@ -496,19 +496,19 @@ public class M6809CoreTests
         // SYNC ($13, 4 cycles) followed by NOP ($12, 2 cycles) with IRQ masked.
         M6809Processor<RamBus> sync = Create(0x13, 0x12);
         ProcessorExecutionResult syncWait = sync.StepInstruction();
-        syncWait.Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        syncWait.Stop.Should().Be(StepStop.Waiting);
         syncWait.Cycles.Should().Be(4);
         sync.IsInstructionBoundary.Should().BeTrue();
         sync.Status.Should().Be(ProcessorExecutionStatus.Waiting);
 
         sync.StepInstruction().Cycles.Should().Be(0);
-        sync.Run(5).Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        sync.Run(5).Stop.Should().Be(StepStop.Waiting);
         sync.CycleCount.Should().Be(9);
 
         // Masked IRQ wakes SYNC without vectoring and executes the following NOP.
         sync.Signals = M6809Signals.InterruptRequest;
         ProcessorExecutionResult woke = sync.StepInstruction();
-        woke.Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+        woke.Stop.Should().Be(StepStop.InstructionRetired);
         woke.Cycles.Should().Be(3, "1 bus re-enable cycle plus 2-cycle NOP");
         sync.Registers.PC.Should().Be(2);
 
@@ -519,7 +519,7 @@ public class M6809CoreTests
         cwai.Bus.Memory[0xFFF9] = 0x00;
 
         ProcessorExecutionResult cwaiWait = cwai.StepInstruction();
-        cwaiWait.Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        cwaiWait.Stop.Should().Be(StepStop.Waiting);
         cwaiWait.Cycles.Should().Be(20);
         cwai.Registers.S.Should().Be(0x0FF4);
 
@@ -632,7 +632,7 @@ public class M6809CoreTests
         for (int instruction = 0; instruction < 6; instruction++)
         {
             ProcessorExecutionResult result = cpu.StepInstruction();
-            result.Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+            result.Stop.Should().Be(StepStop.InstructionRetired);
         }
     }
 

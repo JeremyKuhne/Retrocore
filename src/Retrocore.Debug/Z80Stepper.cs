@@ -52,7 +52,7 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
     ///   A halted Z80 runs a refresh fetch every four T-states without leaving the instruction after its HALT.
     ///  </para>
     /// </remarks>
-    public readonly bool IsIdle => _core.IsHalted;
+    public readonly bool IsIdle => _core.IsWaiting;
 
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

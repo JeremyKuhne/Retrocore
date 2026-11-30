@@ -248,7 +248,7 @@ internal sealed partial class AtariDebugTarget
         }
 
         Stepper.Calls.Reset();
-        IMos6502Core.ThrowIfStopped(_machine.Processor.Status);
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status, _machine.Processor.IsJammed);
     }
 
     /// <inheritdoc/>

@@ -250,7 +250,7 @@ public sealed class Apple3ProFileTests
 
         for (int i = 0; i < 2_000_000; i++)
         {
-            machine.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+            machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
             ushort pc = machine.Processor.Registers.ProgramCounter;
             if (pc == Done) { return 0; }
             if (pc == Failed) { return machine.Bus.Peek(ErrorCode); }

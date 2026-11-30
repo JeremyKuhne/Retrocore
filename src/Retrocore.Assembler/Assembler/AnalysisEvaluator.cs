@@ -191,7 +191,7 @@ internal sealed class AnalysisEvaluator
 
         ProcessorExecutionResult result = _step();
         readCount = _bus.ReadCount;
-        if (_bus.Failed || result.Status != ProcessorExecutionStatus.InstructionComplete) { return false; }
+        if (_bus.Failed || result.Stop != StepStop.InstructionRetired) { return false; }
 
         for (int bit = 0; bit < _names.Length; bit++)
         {

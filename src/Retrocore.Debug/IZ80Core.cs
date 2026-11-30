@@ -29,9 +29,9 @@ internal interface IZ80Core
     bool IsInstructionBoundary { get; }
 
     /// <summary>
-    ///  Gets whether the Z80 is halted, waiting for an interrupt.
+    ///  Gets whether the Z80 waits in HALT for an interrupt.
     /// </summary>
-    bool IsHalted { get; }
+    bool IsWaiting { get; }
 
     /// <summary>
     ///  Gets whether the last cycle fetched an opcode.

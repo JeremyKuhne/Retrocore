@@ -433,7 +433,7 @@ public sealed class Apple2Disk35Tests
 
         for (int i = 0; i < 100_000; i++)
         {
-            machine.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+            machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
             if (until(machine.Processor.Registers.ProgramCounter)) { return machine.Processor.Registers; }
         }
 

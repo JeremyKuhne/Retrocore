@@ -23,7 +23,7 @@ internal sealed partial class AltairDebugTarget
         public bool IsInstructionBoundary => machine.Processor.IsInstructionBoundary;
 
         /// <inheritdoc/>
-        public bool IsIdle => machine.Processor.IsHalted;
+        public bool IsIdle => machine.Processor.IsWaiting;
 
         /// <inheritdoc/>
         public bool IsPoweredOff => false;

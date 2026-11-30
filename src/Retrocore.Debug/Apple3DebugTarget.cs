@@ -356,7 +356,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
             _calls.Observe(_machine.LastCycle, before, _machine.Processor.Registers, wasBoundary, _machine.Processor.IsInstructionBoundary);
         }
 
-        IMos6502Core.ThrowIfStopped(_machine.Processor.Status);
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status, _machine.Processor.IsJammed);
     }
 
     /// <inheritdoc/>
@@ -364,7 +364,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     {
         for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
         _calls.Reset();
-        IMos6502Core.ThrowIfStopped(_machine.Processor.Status);
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status, _machine.Processor.IsJammed);
     }
 
     /// <inheritdoc/>

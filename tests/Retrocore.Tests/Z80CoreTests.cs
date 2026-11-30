@@ -106,9 +106,9 @@ public class Z80CoreTests
         // IM 1 / EI / HALT / NOP
         Z80Processor<Z80TestBus> cpu = Create(0xED, 0x56, 0xFB, 0x76, 0x00);
         for (int index = 0; index < 3; index++) { cpu.StepInstruction(); }
-        cpu.IsHalted.Should().BeTrue();
+        cpu.IsWaiting.Should().BeTrue();
         cpu.Status.Should().Be(ProcessorExecutionStatus.Waiting);
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.Waiting);
 
         byte refresh = cpu.Registers.R;
         List<ProcessorCycle> halted = [cpu.NextCycle(), cpu.NextCycle(), cpu.NextCycle(), cpu.NextCycle()];
@@ -119,7 +119,7 @@ public class Z80CoreTests
 
         cpu.Signals = Z80Signals.InterruptRequest;
         cpu.StepInstruction().Cycles.Should().Be(13);
-        cpu.IsHalted.Should().BeFalse();
+        cpu.IsWaiting.Should().BeFalse();
         cpu.Registers.PC.Should().Be(0x0038);
         cpu.Bus.Memory[0xFFFD].Should().Be(0x04, "the interrupt returns after the HALT");
     }
@@ -134,14 +134,14 @@ public class Z80CoreTests
         // HALT / NOP, with interrupts disabled so only NMI can wake it.
         Z80Processor<Z80TestBus> cpu = Create(0x76, 0x00);
         cpu.StepInstruction();
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.Waiting);
         cpu.Signals = Z80Signals.NonMaskableInterrupt;
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
         cpu.Registers.PC.Should().Be(0x0066);
 
         cpu.Registers = cpu.Registers with { PC = 0x0000, A = 0x12 };
         cpu.StepInstruction();
-        cpu.IsHalted.Should().BeTrue();
+        cpu.IsWaiting.Should().BeTrue();
         cpu.Signals = Z80Signals.Reset;
         cpu.StepInstruction();
         cpu.Registers.A.Should().Be(0xFF, "reset sets AF to $FFFF");
@@ -243,7 +243,7 @@ public class Z80CoreTests
         cpu.Signals = Z80Signals.Reset;
         cpu.StepCycle();
         cpu.Signals = Z80Signals.None;
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
 
         cpu.CycleCount.Should().Be(reset + 11, "INC [HL] takes 11 T-states from the reset");
         cpu.Bus.Memory[0].Should().Be(0x35, "reset cleared HL, so INC [HL] incremented its own opcode");
@@ -259,10 +259,10 @@ public class Z80CoreTests
     {
         Z80Processor<Z80TestBus> cpu = Create(0x76);
         cpu.Run(4).Cycles.Should().Be(4);
-        cpu.IsHalted.Should().BeTrue();
+        cpu.IsWaiting.Should().BeTrue();
 
         ProcessorExecutionResult result = cpu.Run(10);
-        result.Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        result.Stop.Should().Be(StepStop.Waiting);
         cpu.CycleCount.Should().Be(14);
         cpu.Registers.PC.Should().Be(1);
     }

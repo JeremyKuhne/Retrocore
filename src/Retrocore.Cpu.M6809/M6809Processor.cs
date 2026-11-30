@@ -142,14 +142,14 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     public bool IsTakingInterrupt => _state.Sequence == M6809Sequence.Interrupt;
 
     /// <summary>
-    ///  Gets whether HALT holds the processor between instructions: it was asserted as the last cycle began and
-    ///  still is, so the next cycle leaves the bus idle.
+    ///  Gets whether the HALT line holds the processor between instructions: it was asserted as the last cycle began
+    ///  and still is, so the next cycle leaves the bus idle.
     /// </summary>
-    public bool IsHalted =>
+    public bool IsHeld =>
         IsInstructionBoundary && _state.HaltSampled && (_state.Signals & M6809Signals.Halt) != 0;
 
     /// <summary>
-    ///  Gets whether the processor is waiting in <c>SYNC</c> or <c>CWAI</c>.
+    ///  Gets whether the processor waits in <c>SYNC</c> or <c>CWAI</c> for an interrupt or reset.
     /// </summary>
     public bool IsWaiting => _state.Wait != M6809WaitState.None;
 
@@ -159,9 +159,15 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     public ulong CycleCount => _state.CycleCount;
 
     /// <summary>
-    ///  Gets the execution status.
+    ///  Gets the execution status: <see cref="ProcessorExecutionStatus.Waiting"/> in <c>SYNC</c> or <c>CWAI</c>.
+    ///  The 6809 never stops, and the HALT line leaves it <see cref="ProcessorExecutionStatus.Running"/>.
     /// </summary>
     public ProcessorExecutionStatus Status => _state.Status;
+
+    /// <summary>
+    ///  Gets whether the seven-cycle reset sequence is in flight.
+    /// </summary>
+    public bool IsResetting => _state.Sequence == M6809Sequence.Reset;
 
     /// <summary>
     ///  Gets the bus activity of the most recently completed clock, built on request.
@@ -181,8 +187,16 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     public bool FetchedOpcode => _state.OpcodeFetch;
 
     /// <summary>
-    ///  Starts a seven-cycle reset sequence and abandons any in-flight instruction or wait state.
+    ///  Pulses reset: starts the seven-cycle reset sequence, abandoning any instruction in flight or a wait. The
+    ///  program counter keeps its value until the caller advances the clock; the sequence's last cycles load it from
+    ///  the vector at <c>$FFFE</c>.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The RESET line (<see cref="M6809Signals.Reset"/>) starts the same sequence, and while it is held the
+    ///   sequence holds before the vector's read, so the processor stays in reset until it is released.
+    ///  </para>
+    /// </remarks>
     public void Reset()
     {
         _state.Sequence = M6809Sequence.Reset;
@@ -293,21 +307,29 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
     }
 
     /// <summary>
-    ///  Finishes the current instruction or sequence, or runs one from a boundary, within a clock budget.
+    ///  Finishes the current instruction or sequence, or runs one from a boundary, within a clock budget. A
+    ///  processor waiting in <c>SYNC</c> or <c>CWAI</c> returns at once unless its inputs will end the wait.
     /// </summary>
     /// <param name="maximumCycles">The maximum number of clocks to execute.</param>
-    /// <returns>The completion reason and clocks run.</returns>
+    /// <returns>
+    ///  What reached the boundary (<see cref="StepStop.InstructionRetired"/>, <see cref="StepStop.InterruptEntered"/>
+    ///  or <see cref="StepStop.ResetCompleted"/>), <see cref="StepStop.Waiting"/> when the processor waits, including
+    ///  when the instruction was <c>SYNC</c> or <c>CWAI</c>, or <see cref="StepStop.BudgetExhausted"/>; and the
+    ///  clocks run.
+    /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">The limit is not positive.</exception>
     public ProcessorExecutionResult StepInstruction(int maximumCycles = 64)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = _state.CycleCount;
         bool started = !IsInstructionBoundary;
+        bool tookInterrupt = IsTakingInterrupt;
+        bool reset = IsResetting;
         for (int index = 0; index < maximumCycles; index++)
         {
             if (IsWaiting && IsInstructionBoundary && !CanResumeFromSignals())
             {
-                return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = _state.CycleCount - start };
+                return new() { Stop = StepStop.Waiting, Cycles = _state.CycleCount - start };
             }
 
             StepCycle();
@@ -316,22 +338,28 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
             {
                 return new()
                 {
-                    Status = _state.Status == ProcessorExecutionStatus.Running
-                        ? ProcessorExecutionStatus.InstructionComplete
-                        : _state.Status,
+                    Stop = ProcessorExecutionResult.StopFor(
+                        _state.Status,
+                        ProcessorExecutionResult.SequenceStop(tookInterrupt, reset)),
                     Cycles = _state.CycleCount - start
                 };
             }
+
+            tookInterrupt |= IsTakingInterrupt;
+            reset |= IsResetting;
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = _state.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = _state.CycleCount - start };
     }
 
     /// <summary>
     ///  Runs exactly the requested number of CPU clocks, including waiting ones.
     /// </summary>
     /// <param name="cycleBudget">The number of clocks.</param>
-    /// <returns>The status and clocks run.</returns>
+    /// <returns>
+    ///  <see cref="StepStop.Waiting"/> if it ends waiting, otherwise <see cref="StepStop.BudgetExhausted"/>; and the
+    ///  clocks run.
+    /// </returns>
     public ProcessorExecutionResult Run(ulong cycleBudget)
     {
         for (ulong index = 0; index < cycleBudget; index++)
@@ -341,7 +369,7 @@ public sealed partial class M6809Processor<TBus> where TBus : IProcessorBus
 
         return new()
         {
-            Status = IsWaiting ? ProcessorExecutionStatus.Waiting : ProcessorExecutionStatus.CycleBudgetExhausted,
+            Stop = IsWaiting ? StepStop.Waiting : StepStop.BudgetExhausted,
             Cycles = cycleBudget
         };
     }

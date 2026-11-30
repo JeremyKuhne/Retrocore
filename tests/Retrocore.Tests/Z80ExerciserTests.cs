@@ -148,7 +148,7 @@ public class Z80ExerciserTests
             }
         };
 
-        while (!cpu.IsHalted)
+        while (!cpu.IsWaiting)
         {
             if (cpu.CycleCount >= Budget)
             {

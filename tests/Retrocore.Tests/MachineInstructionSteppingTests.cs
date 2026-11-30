@@ -23,17 +23,17 @@ public class MachineInstructionSteppingTests
     {
         Trs80Machine machine = ModelOne();
         machine.StepInstruction().Cycles.Should().Be(4);
-        machine.Processor.IsHalted.Should().BeTrue();
+        machine.Processor.IsWaiting.Should().BeTrue();
         machine.StepInstruction().Should().Be(new ProcessorExecutionResult
         {
-            Status = ProcessorExecutionStatus.Waiting,
+            Stop = StepStop.Waiting,
             Cycles = 0
         });
 
         machine.Reset();
         machine.StepInstruction().Should().Be(new ProcessorExecutionResult
         {
-            Status = ProcessorExecutionStatus.InstructionComplete,
+            Stop = StepStop.InterruptEntered,
             Cycles = 11
         });
 
@@ -45,7 +45,7 @@ public class MachineInstructionSteppingTests
         machine.StepInstruction(); // RETN
         machine.Processor.Registers.PC.Should().Be(1);
         machine.StepInstruction(); // HALT
-        machine.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.Waiting, "one press is one edge");
+        machine.StepInstruction().Stop.Should().Be(StepStop.Waiting, "one press is one edge");
         machine.Reset();
         machine.StepInstruction().Cycles.Should().Be(11, "a second press raises another edge");
     }
@@ -65,9 +65,9 @@ public class MachineInstructionSteppingTests
         machine.Processor.IsInstructionBoundary.Should().BeFalse();
         machine.Reset();
         machine.StepInstruction().Cycles.Should().Be((ulong)(4 - elapsed), "finish the refresh before taking NMI");
-        machine.Processor.IsHalted.Should().BeTrue();
+        machine.Processor.IsWaiting.Should().BeTrue();
         machine.Processor.Registers.PC.Should().Be(1);
-        machine.StepInstruction(1).Status.Should().Be(ProcessorExecutionStatus.CycleBudgetExhausted);
+        machine.StepInstruction(1).Stop.Should().Be(StepStop.BudgetExhausted);
         machine.Processor.IsTakingInterrupt.Should().BeTrue();
         machine.StepInstruction().Cycles.Should().Be(10);
         machine.Processor.Registers.PC.Should().Be(Trs80Machine.ResetHandler);
@@ -85,11 +85,11 @@ public class MachineInstructionSteppingTests
         machine.Run(2);
         machine.Reset();
         machine.Run(5);
-        machine.Processor.IsWaiting.Should().BeTrue();
+        machine.Processor.IsHeld.Should().BeTrue();
         (machine.Processor.Signals & Z80Signals.NonMaskableInterrupt).Should().Be(Z80Signals.None);
         machine.Processor.Signals = Z80Signals.None;
         machine.StepInstruction();
-        machine.Processor.IsHalted.Should().BeTrue();
+        machine.Processor.IsWaiting.Should().BeTrue();
         machine.StepInstruction().Cycles.Should().Be(11, "the sampled edge remains pending after the pulse");
         machine.Processor.Registers.PC.Should().Be(Trs80Machine.ResetHandler);
     }
@@ -110,11 +110,11 @@ public class MachineInstructionSteppingTests
         machine.Bus.InterruptRequested.Should().BeTrue();
         machine.StepInstruction().Should().Be(new ProcessorExecutionResult
         {
-            Status = enabled ? ProcessorExecutionStatus.InstructionComplete : ProcessorExecutionStatus.Waiting,
+            Stop = enabled ? StepStop.InterruptEntered : StepStop.Waiting,
             Cycles = enabled ? 13UL : 0UL
         });
 
-        machine.Processor.IsHalted.Should().Be(!enabled);
+        machine.Processor.IsWaiting.Should().Be(!enabled);
         machine.Processor.Registers.PC.Should().Be(enabled ? (ushort)0x38 : (ushort)1);
         if (!enabled)
         {
@@ -136,14 +136,14 @@ public class MachineInstructionSteppingTests
         machine.Reset();
         machine.StepInstruction(8).Should().Be(new ProcessorExecutionResult
         {
-            Status = ProcessorExecutionStatus.CycleBudgetExhausted,
+            Stop = StepStop.BudgetExhausted,
             Cycles = 8
         });
 
-        machine.Processor.IsWaiting.Should().BeTrue();
+        machine.Processor.IsHeld.Should().BeTrue();
         machine.Processor.IsInstructionBoundary.Should().BeFalse();
         machine.Processor.Signals = Z80Signals.None;
-        machine.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+        machine.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
         machine.Processor.Registers.PC.Should().Be(Trs80Machine.ResetHandler);
     }
 
@@ -155,16 +155,16 @@ public class MachineInstructionSteppingTests
     {
         KayproMachine machine = Kaypro();
         machine.StepInstruction();
-        machine.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        machine.StepInstruction().Stop.Should().Be(StepStop.Waiting);
         machine.Bus.Disks.Write(0, 0xD8); // Force interrupt immediately, without a disk.
         machine.NmiRequested.Should().BeTrue();
         machine.StepInstruction().Cycles.Should().Be(11);
         machine.Processor.Registers.PC.Should().Be(0x66);
         machine.Processor.Registers = machine.Processor.Registers with { PC = 0 };
         machine.StepInstruction();
-        machine.Processor.IsHalted.Should().BeTrue();
+        machine.Processor.IsWaiting.Should().BeTrue();
         machine.Reset();
-        machine.Processor.IsHalted.Should().BeFalse();
+        machine.Processor.IsWaiting.Should().BeFalse();
         machine.StepInstruction().Cycles.Should().Be(4);
         machine.Processor.Registers.PC.Should().Be(1);
     }
@@ -185,7 +185,7 @@ public class MachineInstructionSteppingTests
         machine.Bus.DiskRequest.Should().BeFalse();
         machine.Processor.Signals = Z80Signals.None;
         machine.StepInstruction();
-        machine.Processor.IsHalted.Should().BeTrue();
+        machine.Processor.IsWaiting.Should().BeTrue();
         machine.StepInstruction().Cycles.Should().Be(11);
         machine.Processor.Registers.PC.Should().Be(0x66);
     }
@@ -206,7 +206,7 @@ public class MachineInstructionSteppingTests
         machine.Bus.Tick();
         machine.InterruptRequested.Should().BeTrue();
         machine.StepInstruction().Cycles.Should().Be(0, "IFF1 is clear");
-        machine.Processor.IsHalted.Should().BeTrue();
+        machine.Processor.IsWaiting.Should().BeTrue();
         machine.Processor.Registers = machine.Processor.Registers with { Iff1 = true, InterruptMode = 1 };
         machine.StepInstruction().Cycles.Should().Be(13);
         machine.Processor.Registers.PC.Should().Be(0x38);
@@ -225,27 +225,27 @@ public class MachineInstructionSteppingTests
         machine.Bus.Out(0x10, 3);
         machine.Bus.Out(0x10, 0x95);
         machine.StepInstruction();
-        machine.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        machine.StepInstruction().Stop.Should().Be(StepStop.Waiting);
         machine.Terminal.Type((byte)'K');
         for (int cycle = 0; cycle < 3000; cycle++) { machine.Bus.Tick(); }
         machine.Bus.Interrupt.Should().BeTrue();
         machine.StepInstruction().Cycles.Should().Be(0, "INT is masked");
-        machine.Processor.IsHalted.Should().BeTrue();
+        machine.Processor.IsWaiting.Should().BeTrue();
         machine.Processor.Registers = machine.Processor.Registers with { InterruptEnable = true };
         machine.StepInstruction().Should().Be(new ProcessorExecutionResult
         {
-            Status = ProcessorExecutionStatus.InstructionComplete,
+            Stop = StepStop.InterruptEntered,
             Cycles = 11
         });
 
-        machine.Processor.IsHalted.Should().BeFalse();
+        machine.Processor.IsWaiting.Should().BeFalse();
         machine.Processor.Registers.PC.Should().Be(0x38);
         machine.Bus.Peek(0x7FFE).Should().Be(1, "the interrupt returns after HLT");
         machine.Processor.Registers = machine.Processor.Registers with { PC = 0 };
         machine.StepInstruction();
-        machine.Processor.IsHalted.Should().BeTrue();
+        machine.Processor.IsWaiting.Should().BeTrue();
         machine.Reset();
-        machine.Processor.IsHalted.Should().BeFalse();
+        machine.Processor.IsWaiting.Should().BeFalse();
         machine.StepInstruction().Cycles.Should().Be(7);
         machine.Processor.Registers.PC.Should().Be(1);
         machine.Bus.Interrupt.Should().BeFalse();
@@ -264,7 +264,7 @@ public class MachineInstructionSteppingTests
         while (!machine.Processor.IsInstructionBoundary) { machine.Run(1); }
         machine.StepInstruction().Should().Be(new ProcessorExecutionResult
         {
-            Status = ProcessorExecutionStatus.Waiting,
+            Stop = StepStop.Waiting,
             Cycles = 0
         });
 
@@ -273,7 +273,7 @@ public class MachineInstructionSteppingTests
         machine.Processor.Registers.PC.Should().Be(0x38);
         machine.Processor.Registers = machine.Processor.Registers with { PC = 0 };
         machine.StepInstruction();
-        machine.Processor.IsHalted.Should().BeTrue();
+        machine.Processor.IsWaiting.Should().BeTrue();
         machine.Reset();
         machine.StepInstruction().Cycles.Should().Be(11, "the reset NMI wakes HALT");
         machine.Processor.Registers.PC.Should().Be(0x66);
@@ -302,7 +302,7 @@ public class MachineInstructionSteppingTests
         machine.StepInstruction().Cycles.Should().Be(13);
         machine.Processor.Registers.PC.Should().Be(0x38);
         machine.StepInstruction();
-        machine.Processor.IsHalted.Should().BeTrue();
+        machine.Processor.IsWaiting.Should().BeTrue();
         machine.Reset();
         machine.StepInstruction().Cycles.Should().Be(11);
         machine.Processor.Registers.PC.Should().Be(0x66);
@@ -330,7 +330,7 @@ public class MachineInstructionSteppingTests
         machine.Bus.Tick();
         machine.InterruptRequested.Should().BeTrue();
         machine.StepInstruction().Cycles.Should().Be(0, "IFF1 is clear");
-        machine.Processor.IsHalted.Should().BeTrue();
+        machine.Processor.IsWaiting.Should().BeTrue();
         machine.Processor.Registers = machine.Processor.Registers with { Iff1 = true, InterruptMode = 1 };
         machine.StepInstruction().Cycles.Should().Be(15, "the boot ROM's wait states stretch the pushes, not the acknowledge");
         machine.Processor.Registers.PC.Should().Be(0x38);
@@ -355,7 +355,7 @@ public class MachineInstructionSteppingTests
         machine.Processor.IsInstructionBoundary.Should().BeFalse();
         machine.Processor.Signals = Z80Signals.None;
         machine.StepInstruction();
-        machine.Processor.IsHalted.Should().BeTrue();
+        machine.Processor.IsWaiting.Should().BeTrue();
         machine.StepInstruction().Cycles.Should().Be(14, "the board's wait states stretch the fetch and the pushes");
         machine.Processor.Registers.PC.Should().Be(0x66);
     }

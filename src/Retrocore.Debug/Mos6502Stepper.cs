@@ -77,7 +77,7 @@ internal struct Mos6502Stepper<TCore> : IStepper where TCore : struct, IMos6502C
             Calls.Observe(cycle, before, _core.Registers, wasBoundary, _core.IsInstructionBoundary);
         }
 
-        IMos6502Core.ThrowIfStopped(status);
+        IMos6502Core.ThrowIfStopped(status, _core.IsJammed);
 
         // The cycle is the 6502's own last one, as IMos6502Core.LastCycle requires, so this is its FetchedOpcode.
         return cycle.IsOpcodeFetch && !cycle.IsStalled;
@@ -99,6 +99,6 @@ internal struct Mos6502Stepper<TCore> : IStepper where TCore : struct, IMos6502C
 
         Calls.Reset();
         _core.Forget();
-        IMos6502Core.ThrowIfStopped(_core.Status);
+        IMos6502Core.ThrowIfStopped(_core.Status, _core.IsJammed);
     }
 }

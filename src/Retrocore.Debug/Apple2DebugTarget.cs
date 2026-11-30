@@ -797,7 +797,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
             _calls.Observe(cycle, before, _machine.Processor.Registers, wasBoundary, _machine.Processor.IsInstructionBoundary);
         }
 
-        IMos6502Core.ThrowIfStopped(_machine.Processor.Status);
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status, _machine.Processor.IsJammed);
     }
 
     /// <inheritdoc/>
@@ -807,7 +807,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         _calls.Reset();
         _goneFetching = false;
         _returnedFromInterrupt = false;
-        IMos6502Core.ThrowIfStopped(_machine.Processor.Status);
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status, _machine.Processor.IsJammed);
     }
 
     /// <inheritdoc/>

@@ -154,23 +154,28 @@ public sealed class Trs80Model100Machine
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = Processor.CycleCount;
-        if (IsPoweredOff) { return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = 0 }; }
+        if (IsPoweredOff) { return new() { Stop = StepStop.Waiting, Cycles = 0 }; }
+        // Only the 8080's first state after a boundary tells a response from an RST, whose internal cycle looks the
+        // same.
+        bool fromBoundary = Processor.IsInstructionBoundary;
+        bool tookInterrupt = false;
         for (int index = 0; index < maximumCycles; index++)
         {
             StepCycle();
+            if (fromBoundary && index == 0) { tookInterrupt = Processor.IsTakingInterrupt; }
             if (IsPoweredOff || Processor.IsInstructionBoundary)
             {
                 return new()
                 {
-                    Status = Processor.IsHalted || IsPoweredOff
-                        ? ProcessorExecutionStatus.Waiting
-                        : ProcessorExecutionStatus.InstructionComplete,
+                    Stop = Processor.IsWaiting || IsPoweredOff
+                        ? StepStop.Waiting
+                        : ProcessorExecutionResult.SequenceStop(tookInterrupt, reset: false),
                     Cycles = Processor.CycleCount - start
                 };
             }
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = Processor.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
     /// <summary>

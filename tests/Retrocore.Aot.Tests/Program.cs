@@ -110,11 +110,11 @@ z80Program.CopyTo(z80Memory, 0);
 Z80Processor<Z80RamBus> z80 = new(new Z80RamBus(z80Memory));
 for (int index = 0; index < 40; index++) { z80.StepCycle(); }
 Z80Snapshot z80Snapshot = z80.CaptureState();
-while (!z80.IsHalted) { z80.StepCycle(); }
+while (!z80.IsWaiting) { z80.StepCycle(); }
 ulong z80Cycles = z80.CycleCount;
 z80Memory[0x3002] = 0;
 z80.RestoreState(z80Snapshot);
-while (!z80.IsHalted) { z80.StepCycle(); }
+while (!z80.IsWaiting) { z80.StepCycle(); }
 if (z80Memory[0x3002] != 0x10 || z80.CycleCount != z80Cycles || z80.Registers.B != 0)
 {
     throw new InvalidOperationException("Native AOT Z80 execution or restore failed.");
@@ -163,11 +163,11 @@ foreach (I8080Variant variant in Enum.GetValues<I8080Variant>())
     I8080Processor<Z80RamBus> intel = new(new Z80RamBus(intelMemory), variant);
     for (int index = 0; index < 40; index++) { intel.StepCycle(); }
     I8080Snapshot intelSnapshot = intel.CaptureState();
-    while (!intel.IsHalted) { intel.StepCycle(); }
+    while (!intel.IsWaiting) { intel.StepCycle(); }
     ulong intelCycles = intel.CycleCount;
     intelMemory[0x3000] = 1;
     intel.RestoreState(intelSnapshot);
-    while (!intel.IsHalted) { intel.StepCycle(); }
+    while (!intel.IsWaiting) { intel.StepCycle(); }
     DisassemblyResult intelDisassembly = Disassembler.Disassemble(intelImage.Sections[0].Bytes.Span, 0, intelSet);
     AssemblyResult intelRoundTrip = new NativeAssembler().Assemble(
         new AssemblySource(intelDisassembly.ExportSource()),
@@ -253,7 +253,7 @@ Retrocore.Machines.Trs80.Trs80Machine modelOne = new(
 modelOne.Run(1000);
 byte[] modelOneScreen = new byte[modelOne.Bus.Video.Width * modelOne.Bus.Video.Height * 4];
 modelOne.Bus.Video.Render(modelOneScreen, scanned: false);
-if (!modelOne.Processor.IsHalted || modelOne.Bus.Video.Read(0) != 'O' || modelOne.Bus.Video.Read(1) != 'K')
+if (!modelOne.Processor.IsWaiting || modelOne.Bus.Video.Read(0) != 'O' || modelOne.Bus.Video.Read(1) != 'K')
 {
     throw new InvalidOperationException("Native AOT Model I execution failed.");
 }
@@ -316,7 +316,7 @@ for (int index = 0; index < altairImage.Sections[0].Bytes.Length; index++)
     altair.Bus.Write((ushort)index, altairImage.Sections[0].Bytes.Span[index]);
 }
 
-while (!altair.Processor.IsHalted && altair.Processor.CycleCount < 1_000_000) { altair.StepCycle(); }
+while (!altair.Processor.IsWaiting && altair.Processor.CycleCount < 1_000_000) { altair.StepCycle(); }
 altair.Run(5000);
 byte[] altairPixels = new byte[altair.Terminal.Width * altair.Terminal.Height * 4];
 altair.Terminal.Render(altairPixels, scanned: false);

@@ -90,7 +90,7 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
     /// <summary>
     ///  Gets whether the NMI is asserted: the Z80 halted while the disk controller asks.
     /// </summary>
-    public bool NmiRequested => Processor.IsHalted && Bus.DiskRequest;
+    public bool NmiRequested => Processor.IsWaiting && Bus.DiskRequest;
 
     /// <summary>
     ///  Runs one T-state.
@@ -169,15 +169,16 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = Processor.CycleCount;
+        bool tookInterrupt = Processor.IsTakingInterrupt;
         for (int index = 0; index < maximumCycles; index++)
         {
-            if (Processor.IsHalted && Processor.IsInstructionBoundary)
+            if (Processor.IsWaiting && Processor.IsInstructionBoundary)
             {
                 // A disk NMI can remain latched after the disk request clears.
                 UpdateSignals();
-                if (Processor.StepInstruction(1).Status == ProcessorExecutionStatus.Waiting)
+                if (Processor.StepInstruction(1).Stop == StepStop.Waiting)
                 {
-                    return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = Processor.CycleCount - start };
+                    return new() { Stop = StepStop.Waiting, Cycles = Processor.CycleCount - start };
                 }
 
                 CompleteCycle();
@@ -191,13 +192,15 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
             {
                 return new()
                 {
-                    Status = ProcessorExecutionStatus.InstructionComplete,
+                    Stop = ProcessorExecutionResult.SequenceStop(tookInterrupt, reset: false),
                     Cycles = Processor.CycleCount - start
                 };
             }
+
+            tookInterrupt |= Processor.IsTakingInterrupt;
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = Processor.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
     // The first device on the chain that requests, unless one before it is being serviced.

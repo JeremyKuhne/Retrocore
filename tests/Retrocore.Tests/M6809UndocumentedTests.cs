@@ -384,7 +384,7 @@ public class M6809UndocumentedTests
             cpu.LastCycle.Address.Should().Be((ushort)(program.Length + index));
         }
 
-        cpu.StepInstruction(maximumCycles: 100).Status.Should().Be(ProcessorExecutionStatus.CycleBudgetExhausted);
+        cpu.StepInstruction(maximumCycles: 100).Stop.Should().Be(StepStop.BudgetExhausted);
 
         cpu.Signals = M6809Signals.Reset;
         cpu.StepCycle();

@@ -167,7 +167,7 @@ public class ProcessorSignalTests
         ProcessorRegisters registers = cpu.Registers;
         registers.Status = StatusRegister.Unused;
         cpu.Registers = registers;
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.Waiting);
         cpu.Signals = ProcessorSignals.InterruptRequest;
         cpu.Run(cycleBudget: 7);
         cpu.Registers.ProgramCounter.Should().Be(0x3000);

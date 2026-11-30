@@ -71,8 +71,8 @@ public sealed class AltairBus : IProcessorBus, IIoBus
     internal AltairBus(AltairConfiguration configuration, AltairRoms roms)
     {
         _ramSize = configuration.RamKilobytes * 1024;
-        _dbl = roms.Dbl;
-        _mbl = roms.Mbl;
+        _dbl = roms.Dbl.IsEmpty ? null : roms.Dbl.ToArray();
+        _mbl = roms.Mbl.IsEmpty ? null : roms.Mbl.ToArray();
         if (configuration.DiskDrives > 0)
         {
             Disk = new(configuration.DiskDrives, () => InterruptEnable?.Invoke() == true);

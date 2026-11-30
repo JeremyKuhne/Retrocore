@@ -82,8 +82,8 @@ public sealed class Trs80Model100Bus : IProcessorBus, IIoBus
     /// <param name="roms">The ROMs.</param>
     internal Trs80Model100Bus(Trs80Model100Configuration configuration, Trs80Model100Roms roms)
     {
-        _rom = roms.Main;
-        _option = roms.Option;
+        _rom = roms.Main.ToArray();
+        _option = roms.Option.IsEmpty ? null : roms.Option.ToArray();
         _ramStart = 0x10000 - configuration.RamKilobytes * 1024;
         Clock = new(Trs80Model100Timing.ClockHertz);
         Clock.SetTime(configuration.StartTime ?? DateTime.Now);

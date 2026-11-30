@@ -52,19 +52,19 @@ public sealed class Trs80Model100Roms
             throw new ArgumentException($"An option ROM must be 1 to {RomSize} bytes.", nameof(option));
         }
 
-        Main = main;
-        Option = option;
+        Main = main.ToArray();
+        Option = option?.ToArray();
     }
 
     /// <summary>
-    ///  Gets the main ROM.
+    ///  Gets the main ROM, a copy of the one it was given.
     /// </summary>
-    public byte[] Main { get; }
+    public ReadOnlyMemory<byte> Main { get; }
 
     /// <summary>
-    ///  Gets the option ROM, or null for an empty socket.
+    ///  Gets the option ROM, a copy of the one it was given, or empty for an empty socket.
     /// </summary>
-    public byte[]? Option { get; }
+    public ReadOnlyMemory<byte> Option { get; }
 
     /// <summary>
     ///  Gets which model a main ROM is a known dump of.

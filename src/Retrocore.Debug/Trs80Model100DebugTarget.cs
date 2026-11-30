@@ -224,7 +224,7 @@ internal sealed partial class Trs80Model100DebugTarget
     public void AddSdkModules(DebugInfo debug, string? directory)
     {
         string source = Path.Join(Trs80Model100SdkModules.SourceDirectory(directory), Trs80Model100SdkModules.Source);
-        byte[] rom = _machine.Roms.Main;
+        ReadOnlySpan<byte> rom = _machine.Roms.Main.Span;
         if (Trs80Model100Roms.Identify(rom) is not { } model || !File.Exists(source)) { return; }
         AssemblyResult result = Trs80Model100SdkModules.Assemble(source, model);
         if (!result.Sections[0].Bytes.Span.SequenceEqual(rom)) { return; }
@@ -324,14 +324,14 @@ internal sealed partial class Trs80Model100DebugTarget
             new(
                 "rom",
                 "ROM",
-                Trs80Model100Roms.Identify(_machine.Roms.Main) is { } known
+                Trs80Model100Roms.Identify(_machine.Roms.Main.Span) is { } known
                     ? $"32 KB, {(known == Trs80Model100Variant.Tandy102 ? "the US Tandy 102's" : "the US Model 100's")}"
                     : "32 KB, not a dump known here",
                 "BASIC, TEXT, TELCOM, ADDRSS and SCHEDL; the user's, from rom or romDirectory."),
             new(
                 "optionRom",
                 "Option ROM",
-                _machine.Roms.Option is { } option ? $"{option.Length / 1024.0:0.#} KB{(bus.OptionRomSelected ? ", selected" : "")}" : "none",
+                _machine.Roms.Option.Length is > 0 and int option ? $"{option / 1024.0:0.#} KB{(bus.OptionRomSelected ? ", selected" : "")}" : "none",
                 "The launch's optionRom option; port $E0 bit 0 puts it over $0000-$7FFF."),
             new(
                 "memory",

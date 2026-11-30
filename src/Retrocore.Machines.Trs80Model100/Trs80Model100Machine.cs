@@ -45,7 +45,7 @@ public sealed class Trs80Model100Machine
         configuration.Validate();
         Configuration = configuration;
         Roms = roms;
-        Variant = variant ?? Trs80Model100Roms.Identify(roms.Main) ?? Trs80Model100Variant.Model100;
+        Variant = variant ?? Trs80Model100Roms.Identify(roms.Main.Span) ?? Trs80Model100Variant.Model100;
         Bus = new(configuration, roms) { PowerOff = TurnOff };
         Processor = new(Bus, I8080Variant.I8085);
         Processor.Signals = I8080Signals.SerialInput;

@@ -79,14 +79,14 @@ public sealed class AltairDiskTests
         string directory = JsonSerializer.Serialize(Inputs);
 
         AltairRoms mbl = Roms($$"""{ "proms": ["mbl"], "sdkRoms": {{directory}} }""");
-        mbl.Dbl.Should().BeNull();
-        mbl.Mbl.Should().HaveCount(AltairRoms.PromSize);
+        mbl.Dbl.IsEmpty.Should().BeTrue();
+        mbl.Mbl.Length.Should().Be(AltairRoms.PromSize);
         AltairRoms fitted = Roms($$"""{ "diskController": true, "sdkRoms": {{directory}} }""");
-        fitted.Dbl.Should().HaveCount(AltairRoms.PromSize);
-        fitted.Mbl.Should().BeNull();
+        fitted.Dbl.Length.Should().Be(AltairRoms.PromSize);
+        fitted.Mbl.IsEmpty.Should().BeTrue();
         AltairRoms none = Roms("{}");
-        none.Dbl.Should().BeNull();
-        none.Mbl.Should().BeNull();
+        none.Dbl.IsEmpty.Should().BeTrue();
+        none.Mbl.IsEmpty.Should().BeTrue();
 
         Action text = () => Roms("""{ "proms": "dbl" }""");
         text.Should().Throw<ArgumentException>("proms is a list");

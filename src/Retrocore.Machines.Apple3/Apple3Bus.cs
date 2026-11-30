@@ -98,6 +98,7 @@ public sealed class Apple3Bus : IOpcodeFetchBus
 
     private readonly byte[] _ram;
     private readonly byte[] _rom;
+    private readonly byte[] _joysticks = [127, 127, 127, 127];
     private readonly int _switchableBanks;
     private readonly int _bankMask;
     private readonly int _system;
@@ -317,8 +318,22 @@ public sealed class Apple3Bus : IOpcodeFetchBus
 
     /// <summary>
     ///  Gets the joysticks' positions, 0-255, centered at 127: the first's X and Y, then the second's.
+    ///  <see cref="SetJoystick"/> moves them.
     /// </summary>
-    public byte[] Joysticks { get; } = [127, 127, 127, 127];
+    public ReadOnlySpan<byte> Joysticks => _joysticks;
+
+    /// <summary>
+    ///  Moves a joystick along one axis.
+    /// </summary>
+    /// <param name="axis">0 and 1 for the first joystick's X and Y, 2 and 3 for the second's.</param>
+    /// <param name="position">The position, 0-255, centered at 127.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="axis"/> is not 0 to 3.</exception>
+    public void SetJoystick(int axis, byte position)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(axis);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(axis, 3);
+        _joysticks[axis] = position;
+    }
 
     /// <summary>
     ///  Gets or sets the joystick buttons held: bit 0 the first stick's button (<c>$C060</c>), bit 1 the second's
@@ -1134,10 +1149,10 @@ public sealed class Apple3Bus : IOpcodeFetchBus
                 // its Y upside down, then the second's.
                 int position = _analogSelect switch
                 {
-                    1 => Joysticks[0],
-                    2 => 255 - Joysticks[1],
-                    4 => Joysticks[2],
-                    5 => 255 - Joysticks[3],
+                    1 => _joysticks[0],
+                    2 => 255 - _joysticks[1],
+                    4 => _joysticks[2],
+                    5 => 255 - _joysticks[3],
                     _ => 127
                 };
 

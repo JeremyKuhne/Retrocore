@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
+using Retrocore.Machines;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Altair;
@@ -204,7 +205,13 @@ internal sealed class AltairDebugTarget : IDebugTarget
     public ulong CycleCount => _machine.Processor.CycleCount;
 
     /// <inheritdoc/>
-    public int ClockHertz => AltairTiming.ClockHertz;
+    public IMachineClock Clock => _machine;
+
+    /// <inheritdoc/>
+    public IMemoryInspection MemoryInspection => _machine;
+
+    /// <inheritdoc/>
+    public int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     public bool Accelerated =>
@@ -273,7 +280,7 @@ internal sealed class AltairDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => _machine.Bus.Peek(address);
+    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
     public Enum ReadArea(ushort address) => _machine.Bus.Area(address);
@@ -336,11 +343,11 @@ internal sealed class AltairDebugTarget : IDebugTarget
             throw new ArgumentException($"${address:X4} is not RAM.");
         }
 
-        _machine.Bus.Write(address, value);
+        MemoryInspection.Poke(address, value);
     }
 
     /// <inheritdoc/>
-    public bool CanPoke(ushort address) => _machine.Bus.Area(address) == AltairMemoryArea.Ram;
+    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -397,7 +404,7 @@ internal sealed class AltairDebugTarget : IDebugTarget
     /// <inheritdoc/>
     public bool TakeResetStop()
     {
-        if (!_resetPending || !IsInstructionBoundary || _machine.Processor.Registers.PC != 0)
+        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry)
         {
             return false;
         }

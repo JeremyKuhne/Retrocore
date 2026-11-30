@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
+using Retrocore.Machines;
 using Retrocore.Machines.Kaypro;
 using System.Text.Json.Nodes;
 
@@ -108,7 +109,13 @@ internal sealed partial class KayproDebugTarget : IDebugTarget
     public ulong CycleCount => _machine.Processor.CycleCount;
 
     /// <inheritdoc/>
-    public int ClockHertz => KayproTiming.ClockHertz;
+    public IMachineClock Clock => _machine;
+
+    /// <inheritdoc/>
+    public IMemoryInspection MemoryInspection => _machine;
+
+    /// <inheritdoc/>
+    public int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
     public bool Accelerated => FastDisk && _machine.Bus.Disks.IsBusy;
@@ -152,18 +159,10 @@ internal sealed partial class KayproDebugTarget : IDebugTarget
     public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => _machine.Bus.Peek(address);
+    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
     public Enum ReadArea(ushort address) => _machine.Bus.Area(address);
-
-    /// <inheritdoc/>
-    public string? KindAt(ushort address) => _machine.Bus.Area(address) switch
-    {
-        KayproMemoryArea.Rom => address < KayproRoms.MonitorSize ? "rom" : "none",
-        KayproMemoryArea.Video => "video",
-        _ => null
-    };
 
     /// <inheritdoc/>
     public int? PointsTo(IsaRegister register, long value) =>
@@ -228,11 +227,11 @@ internal sealed partial class KayproDebugTarget : IDebugTarget
             throw new ArgumentException($"${address:X4} is the ROM.");
         }
 
-        _machine.Bus.Write(address, value);
+        MemoryInspection.Poke(address, value);
     }
 
     /// <inheritdoc/>
-    public bool CanPoke(ushort address) => _machine.Bus.Area(address) is KayproMemoryArea.Ram or KayproMemoryArea.Video;
+    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public Machines.ICharacterSet? CharacterSet => _machine.Bus.Video;
@@ -305,7 +304,7 @@ internal sealed partial class KayproDebugTarget : IDebugTarget
     /// <inheritdoc/>
     public bool TakeResetStop()
     {
-        if (!_resetPending || !IsInstructionBoundary || _machine.Processor.Registers.PC != 0)
+        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry)
         {
             return false;
         }

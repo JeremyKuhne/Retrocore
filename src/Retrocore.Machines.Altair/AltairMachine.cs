@@ -19,7 +19,8 @@ namespace Retrocore.Machines.Altair;
 ///   8080's INT line; with no vectored interrupt board, the acknowledge reads $FF, which is <c>RST 7</c>.
 ///  </para>
 /// </remarks>
-public sealed class AltairMachine : IMachine
+public sealed class AltairMachine
+    : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection, IPortInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<AltairMemoryArea>();
 
@@ -171,11 +172,90 @@ public sealed class AltairMachine : IMachine
     int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
 
     /// <inheritdoc/>
-    MemoryKind IMachine.AreaKind(int area) => (AltairMemoryArea)area switch
-        {
-            AltairMemoryArea.None => MemoryKind.None,
-            _ => MemoryKind.Ram
-        };
+    MemoryKind IMachine.AreaKind(int area) => Kind((AltairMemoryArea)area);
 
     void IMachine.QueueKey(byte code) => Bus.Terminal.Type(code);
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => Processor.CycleCount;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(AltairTiming.ClockHertz);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => AltairTiming.ClockHertz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm, kind);
+        Reset();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, 0);
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0x7F;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0x7F && Typed(code);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Unknown: the terminal counts the keys it has yet to send, but not the one the serial board holds.
+    ///  </para>
+    /// </remarks>
+    int? IKeyboard.Pending => null;
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is AltairMemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => false;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) == AltairMemoryArea.Ram;
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(ushort address, byte value)
+    {
+        if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
+        Bus.Write(address, value);
+    }
+
+    /// <inheritdoc/>
+    byte IPortInspection.PeekPort(ushort port) => Bus.PeekPort((byte)port);
+
+    // Types a key on the terminal.
+    private bool Typed(int code)
+    {
+        Terminal.Type((byte)code);
+        return true;
+    }
+
+    private static MemoryKind Kind(AltairMemoryArea area) => area switch
+    {
+        AltairMemoryArea.None => MemoryKind.None,
+        AltairMemoryArea.Ram => MemoryKind.Ram,
+
+        // The disk and multi-boot loaders are PROMs: a write to them goes nowhere.
+        _ => MemoryKind.Rom
+    };
 }

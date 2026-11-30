@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Coco;
 ///   drives NMI and HALT.
 ///  </para>
 /// </remarks>
-public sealed class CocoMachine : IMachine
+public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<CocoMemoryArea>();
     private CocoDiskController? _devicesController;
@@ -190,13 +190,94 @@ public sealed class CocoMachine : IMachine
     int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
 
     /// <inheritdoc/>
-    MemoryKind IMachine.AreaKind(int area) => (CocoMemoryArea)area switch
-        {
-            CocoMemoryArea.None => MemoryKind.None,
-            CocoMemoryArea.Ram => MemoryKind.Ram,
-            CocoMemoryArea.Io => MemoryKind.Io,
-            _ => MemoryKind.Rom
-        };
+    MemoryKind IMachine.AreaKind(int area) => Kind((CocoMemoryArea)area);
 
     void IMachine.QueueKey(byte code) => Bus.Keyboard.Type(code);
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => Bus.TimeUnits;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => TimeRate;
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => ReferenceHertz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) =>
+        IMachineClock.Estimate(ticks, maximum, TimeRate, ReferenceHertz);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm, kind);
+        Reset();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry =>
+        IMachineLifecycle.AtEntry(Processor, (Bus.Peek(0xFFFE) << 8) | Bus.Peek(0xFFFF));
+
+    /// <inheritdoc/>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Bus.Audio.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Bus.Audio.Sink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Bus.Audio.Flush();
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0x7F;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0x7F && Bus.Keyboard.Type((byte)code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => null;
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is CocoMemoryArea typed ? Kind(typed) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => false;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) == CocoMemoryArea.Ram;
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(ushort address, byte value)
+    {
+        if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
+        Bus.Write(address, value);
+    }
+
+    // The rate time passes at: the crystal's eighth, which the SAM's and GIME's CPU speeds are whole numbers of.
+    private static readonly ClockRate TimeRate = new(143_181_818, 80);
+
+    // The slow rate of the CPU, for budgets and typing.
+    private static readonly int ReferenceHertz = (int)Math.Round(CocoTiming.ClockHertz);
+
+    private static MemoryKind Kind(CocoMemoryArea area) => area switch
+    {
+        CocoMemoryArea.None => MemoryKind.None,
+        CocoMemoryArea.Ram => MemoryKind.Ram,
+        CocoMemoryArea.Io => MemoryKind.Io,
+        _ => MemoryKind.Rom
+    };
 }

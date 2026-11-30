@@ -19,8 +19,26 @@ namespace Retrocore.Machines.Commodore.Vic20;
 ///   is the NMI, so RESTORE interrupts through its CA1; VIA 2's is the IRQ, its timer 1 the 60 Hz jiffy clock.
 ///  </para>
 /// </remarks>
-public sealed class Vic20Machine : IMachine
+public sealed class Vic20Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IKeyMatrix, IMemoryInspection
 {
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for RESTORE, which interrupts through VIA 1's CA1, the NMI.
+    /// </summary>
+    public const int RestoreKey = 256;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for RUN/STOP and RESTORE together, the kernal's warm start: back to BASIC's
+    ///  READY, or with a cartridge in, to the cartridge's warm start.
+    /// </summary>
+    public const int StopRestoreKey = 257;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for SHIFT and the Commodore key together, which switch the characters between
+    ///  the upper-case and graphics set and the lower-case one.
+    /// </summary>
+    public const int CommodoreShiftKey = 258;
+
     private static readonly string[] s_memoryAreas = Enum.GetNames<Vic20MemoryArea>();
 
     // The drives' 1 MHz against the VIC-20's clock, 14.318 MHz / 14 or 4.434 MHz / 4: each of the computer's cycles
@@ -342,16 +360,126 @@ public sealed class Vic20Machine : IMachine
     int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
 
     /// <inheritdoc/>
-    MemoryKind IMachine.AreaKind(int area) => (Vic20MemoryArea)area switch
-        {
-            Vic20MemoryArea.None => MemoryKind.None,
-            Vic20MemoryArea.Ram or Vic20MemoryArea.ExpansionRam => MemoryKind.Ram,
-
-            // Colour RAM keeps four bits, so a byte stored does not read back.
-            Vic20MemoryArea.Vic or Vic20MemoryArea.Via or Vic20MemoryArea.ColourRam => MemoryKind.Io,
-            _ => MemoryKind.Rom
-        };
+    MemoryKind IMachine.AreaKind(int area) => Kind((Vic20MemoryArea)area);
 
     /// <inheritdoc/>
     void IMachine.QueueKey(byte code) => Bus.Keyboard.Type(code);
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => Processor.CycleCount;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(ReferenceHertz);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => ReferenceHertz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm, kind);
+        Reset();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry =>
+        IMachineLifecycle.AtEntry(Processor, Bus.Peek(0xFFFC) | (Bus.Peek(0xFFFD) << 8));
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   One: the sound is mono, and the sink is given it in both channels of each frame.
+    ///  </para>
+    /// </remarks>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Vic.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Vic.AudioSink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Vic.FlushAudio();
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0xFF;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0xFF && Keyboard.Type((byte)code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => null;
+
+    /// <inheritdoc/>
+    bool IKeyMatrix.Press(int key) => Hold(key, pressed: true);
+
+    /// <inheritdoc/>
+    void IKeyMatrix.Release(int key) => Hold(key, pressed: false);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is Vic20MemoryArea vic ? Kind(vic) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => area is Vic20MemoryArea.ColourRam;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(ushort address) =>
+        Bus.Area(address) is Vic20MemoryArea.Ram or Vic20MemoryArea.ExpansionRam or Vic20MemoryArea.ColourRam;
+
+    /// <inheritdoc/>
+    void IMemoryInspection.Poke(ushort address, byte value)
+    {
+        if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
+        Bus.Write(address, value);
+    }
+
+    // The CPU's cycles a second, to the nearest, as budgets and typing count them.
+    private int ReferenceHertz => (int)Math.Round(CpuHertz);
+
+    // Holds or lets go of a key that types no character.
+    private bool Hold(int key, bool pressed)
+    {
+        switch (key)
+        {
+            case RestoreKey:
+                Keyboard.Restore = pressed;
+                return true;
+            case StopRestoreKey:
+                Keyboard.Set(CommodoreKey.Stop, pressed);
+                Keyboard.Restore = pressed;
+                return true;
+            case CommodoreShiftKey:
+                Keyboard.Set(CommodoreKey.LeftShift, pressed);
+                Keyboard.Set(CommodoreKey.Commodore, pressed);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static MemoryKind Kind(Vic20MemoryArea area) => area switch
+    {
+        Vic20MemoryArea.None => MemoryKind.None,
+        Vic20MemoryArea.Ram or Vic20MemoryArea.ExpansionRam => MemoryKind.Ram,
+
+        // Colour RAM keeps four bits, so a byte stored does not read back.
+        Vic20MemoryArea.Vic or Vic20MemoryArea.Via or Vic20MemoryArea.ColourRam => MemoryKind.Io,
+        _ => MemoryKind.Rom
+    };
 }

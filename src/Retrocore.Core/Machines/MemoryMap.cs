@@ -27,7 +27,8 @@ public sealed class MemoryMap
     public MemoryKind this[ushort address] => _kinds[address];
 
     /// <summary>
-    ///  Captures the map of a machine as it is now, from the area its memory map reaches at each address.
+    ///  Captures the map of a machine as it is now: the kind its <see cref="IMemoryInspection"/> gives each address, or
+    ///  for a machine without one, the kind of the area its memory map reaches there.
     /// </summary>
     /// <param name="machine">The machine, in the state its programs run in, such as just after it was built.</param>
     /// <returns>The map.</returns>
@@ -35,9 +36,10 @@ public sealed class MemoryMap
     {
         ArgumentNullException.ThrowIfNull(machine);
         MemoryKind[] kinds = new MemoryKind[0x10000];
+        IMemoryInspection? memory = machine as IMemoryInspection;
         for (int address = 0; address < kinds.Length; address++)
         {
-            kinds[address] = machine.AreaKind(machine.MemoryArea((ushort)address));
+            kinds[address] = memory?.KindAt((ushort)address) ?? machine.AreaKind(machine.MemoryArea((ushort)address));
         }
 
         return new(kinds);

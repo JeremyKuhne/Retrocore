@@ -168,8 +168,10 @@ public sealed class Z80PeripheralBusTests
             machine.Bus.Out(0xF8, value);
         }
 
-        // The CPU's first T-state; its opcode read comes on the next.
+        // The CPU's first T-state, then the board's wait state; its opcode read comes on the next.
         machine.StepCycle();
+        machine.StepCycle();
+        machine.LastCycle.IsStalled.Should().BeTrue("the board adds a wait state to each opcode fetch");
         machine.Bus.Out(0xF8, 0x87);
         machine.Bus.Dma.Enabled.Should().BeTrue();
         machine.Bus.Dma.Counter.Should().Be(0, "enabling the DMA copies nothing until it ticks");

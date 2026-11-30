@@ -150,9 +150,18 @@ internal sealed class DapTestClient : DisposableBase
 
     /// <inheritdoc cref="Event(string)"/>
     /// <param name="sequence">The event's position on the wire.</param>
-    internal JsonObject Event(string name, out int? sequence)
+    internal JsonObject Event(string name, out int? sequence) => Event(name, s_timeout, out sequence);
+
+    /// <inheritdoc cref="Event(string)"/>
+    /// <param name="wait">
+    ///  How long to wait: longer than the default for a run of many seconds of the machine's time, which other suites
+    ///  sharing the host can slow severalfold.
+    /// </param>
+    internal JsonObject Event(string name, TimeSpan wait) => Event(name, wait, out _);
+
+    private JsonObject Event(string name, TimeSpan wait, out int? sequence)
     {
-        DateTime end = DateTime.UtcNow + s_timeout;
+        DateTime end = DateTime.UtcNow + wait;
         while (_events.TryTake(out JsonObject? message, Remaining(end)))
         {
             if (message.String("event") == name)

@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.M6809;
 using Retrocore.Isa;
+using Retrocore.Machines;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -121,18 +122,24 @@ internal sealed partial class CocoDebugTarget : IDebugTarget
     public ulong CycleCount => _machine.Processor.CycleCount;
 
     /// <inheritdoc/>
+    public IMachineClock Clock => _machine;
+
+    /// <inheritdoc/>
+    public IMemoryInspection MemoryInspection => _machine;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The slow reference rate for cycle budgets; MachineHertz paces the SAM's and GIME's variable CPU speeds.
     ///  </para>
     /// </remarks>
-    public int ClockHertz => (int)Math.Round(CocoTiming.ClockHertz);
+    public int ClockHertz => Clock.ReferenceHertz;
 
     /// <inheritdoc/>
-    public ulong MachineTicks => _machine.Bus.TimeUnits;
+    public ulong MachineTicks => Clock.Ticks;
 
     /// <inheritdoc/>
-    public double MachineHertz => CocoTiming.CrystalHertz / 8;
+    public double MachineHertz => Clock.TicksPerSecond.Hertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -248,7 +255,7 @@ internal sealed partial class CocoDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => _machine.Bus.Peek(address);
+    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
 
     /// <inheritdoc/>
     public Enum ReadArea(ushort address) => _machine.Bus.Area(address);
@@ -304,11 +311,11 @@ internal sealed partial class CocoDebugTarget : IDebugTarget
             throw new ArgumentException($"${address:X4} is not RAM.");
         }
 
-        _machine.Bus.Write(address, value);
+        MemoryInspection.Poke(address, value);
     }
 
     /// <inheritdoc/>
-    public bool CanPoke(ushort address) => _machine.Bus.Area(address) == CocoMemoryArea.Ram;
+    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public Machines.ICharacterSet? CharacterSet => _machine.Bus.VideoOutput as Machines.ICharacterSet;
@@ -404,8 +411,7 @@ internal sealed partial class CocoDebugTarget : IDebugTarget
     /// </remarks>
     public bool TakeResetStop()
     {
-        ushort vector = (ushort)((Peek(0xFFFE) << 8) | Peek(0xFFFF));
-        if (!_resetPending || !IsInstructionBoundary || _machine.Processor.Registers.PC != vector)
+        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry)
         {
             return false;
         }

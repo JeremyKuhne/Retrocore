@@ -332,7 +332,7 @@ public class MachineInstructionSteppingTests
         machine.StepInstruction().Cycles.Should().Be(0, "IFF1 is clear");
         machine.Processor.IsHalted.Should().BeTrue();
         machine.Processor.Registers = machine.Processor.Registers with { Iff1 = true, InterruptMode = 1 };
-        machine.StepInstruction().Cycles.Should().Be(13);
+        machine.StepInstruction().Cycles.Should().Be(15, "the boot ROM's wait states stretch the pushes, not the acknowledge");
         machine.Processor.Registers.PC.Should().Be(0x38);
         machine.Bus.Pio.InService.Should().BeTrue();
     }
@@ -356,7 +356,7 @@ public class MachineInstructionSteppingTests
         machine.Processor.Signals = Z80Signals.None;
         machine.StepInstruction();
         machine.Processor.IsHalted.Should().BeTrue();
-        machine.StepInstruction().Cycles.Should().Be(11);
+        machine.StepInstruction().Cycles.Should().Be(14, "the board's wait states stretch the fetch and the pushes");
         machine.Processor.Registers.PC.Should().Be(0x66);
     }
 

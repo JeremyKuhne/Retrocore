@@ -75,7 +75,7 @@ internal sealed partial class DebugSession
     private (string Name, string Kind, bool Mapped, bool Written) MapArea(DebugMemoryBank? bank, ushort address)
     {
         Enum read = Target.ReadArea(address);
-        if (bank is null) { return (AreaName(read), Target.KindAt(address) ?? AreaKind(read), true, true); }
+        if (bank is null) { return (AreaName(read), Target.KindAt(address), true, true); }
         if (bank.AreaOf(address) is not { } area) { return ($"{bank.Label} has no byte here", "none", false, false); }
         bool reads = bank.ReadBy(Target, address), writes = bank.WrittenBy(Target, address);
         string part = bank.PartAt?.Invoke(address) ?? bank.Label;
@@ -89,18 +89,6 @@ internal sealed partial class DebugSession
             _ => $"the CPU reads {AreaName(read)} here now"
         };
 
-        return ($"{part}: {access}", AreaKind(area), reads, writes);
+        return ($"{part}: {access}", Target.KindOf(area), reads, writes);
     }
-
-    // What an area holds, from the names the machines give their areas.
-    private static string AreaKind(Enum area) => area.ToString() switch
-    {
-        "None" or "Unmapped" or "Empty" => "none",
-        "Video" => "video",
-        "Io" or "Pia" or "Vias" or "Keyboard" or "Printer" or "ExpansionInterface" or "CassetteInterface" => "io",
-        "Monitor" or "ExtendedBasic" or "ColorBasic" or "Cartridge" => "rom",
-        "LeftCartridge" or "RightCartridge" or "OperatingSystem" or "FloatingPoint" => "rom",
-        string name when name.EndsWith("Rom", StringComparison.Ordinal) => "rom",
-        _ => "ram"
-    };
 }

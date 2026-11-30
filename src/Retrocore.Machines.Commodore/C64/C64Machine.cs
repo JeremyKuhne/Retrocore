@@ -28,7 +28,7 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   it stays internal, seen only by its friends (the tests, the debugger and the benchmarks), until it is offered.
 ///  </para>
 /// </remarks>
-internal sealed class C64Machine : IMachine
+internal sealed class C64Machine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<C64MemoryArea>();
 
@@ -257,7 +257,89 @@ internal sealed class C64Machine : IMachine
     int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
 
     /// <inheritdoc/>
-    MemoryKind IMachine.AreaKind(int area) => (C64MemoryArea)area switch
+    MemoryKind IMachine.AreaKind(int area) => Kind((C64MemoryArea)area);
+
+    /// <inheritdoc/>
+    void IMachine.QueueKey(byte code) => Bus.Keyboard.Type(code);
+
+    /// <inheritdoc/>
+    ulong IMachineClock.Ticks => Processor.CycleCount;
+
+    /// <inheritdoc/>
+    ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(ReferenceHertz);
+
+    /// <inheritdoc/>
+    int IMachineClock.ReferenceHertz => ReferenceHertz;
+
+    /// <inheritdoc/>
+    int IMachineClock.CyclesWithin(ulong ticks, int maximum) => IMachineClock.OneCycleATick(ticks, maximum);
+
+    /// <inheritdoc/>
+    ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
+
+    /// <inheritdoc/>
+    void IMachineLifecycle.Reset(ResetKind kind)
+    {
+        IMachineLifecycle.Check(ResetKind.Warm, kind);
+        Reset();
+    }
+
+    /// <inheritdoc/>
+    bool IMachineLifecycle.AtResetEntry =>
+        IMachineLifecycle.AtEntry(Processor, Bus.Peek(0xFFFC) | (Bus.Peek(0xFFFD) << 8));
+
+    /// <inheritdoc/>
+    int IKeyboard.MaximumCode => 0xFF;
+
+    /// <inheritdoc/>
+    bool IKeyboard.Type(int code) => code is >= 0 and <= 0xFF && Keyboard.Type((byte)code);
+
+    /// <inheritdoc/>
+    int? IKeyboard.Pending => null;
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
+
+    /// <inheritdoc/>
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is C64MemoryArea c64 ? Kind(c64) : MemoryKind.None;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.IsVideo(Enum area) => area is C64MemoryArea.ColourRam;
+
+    /// <inheritdoc/>
+    bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) is C64MemoryArea.Ram or C64MemoryArea.ColourRam;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Colour RAM is written directly, keeping its four bits, rather than through the I/O space.
+    ///  </para>
+    /// </remarks>
+    void IMemoryInspection.Poke(ushort address, byte value)
+    {
+        switch (Bus.Area(address))
+        {
+            case C64MemoryArea.Ram:
+                Bus.Write(address, value);
+                break;
+            case C64MemoryArea.ColourRam:
+                Bus.ColourRam[address & 0x3FF] = (byte)(value & 0x0F);
+                break;
+            default:
+                throw new ArgumentException($"${address:X4} is not RAM.");
+        }
+    }
+
+    // The CPU's cycles a second, to the nearest, as budgets count them.
+    private int ReferenceHertz => (int)Math.Round(CpuHertz);
+
+    private static MemoryKind Kind(C64MemoryArea area) => area switch
     {
         C64MemoryArea.None => MemoryKind.None,
         C64MemoryArea.Ram => MemoryKind.Ram,
@@ -268,7 +350,4 @@ internal sealed class C64Machine : IMachine
         // Colour RAM keeps four bits, so a byte stored does not read back.
         _ => MemoryKind.Io
     };
-
-    /// <inheritdoc/>
-    void IMachine.QueueKey(byte code) => Bus.Keyboard.Type(code);
 }

@@ -126,20 +126,30 @@ internal interface IDebugTarget : IDebugMemory
     ulong CycleCount { get; }
 
     /// <summary>
-    ///  Gets the reference cycle rate for cycle-based defaults and throughput, not elapsed-time pacing.
+    ///  Gets the machine's clock, which the clock members below read by default.
     /// </summary>
-    int ClockHertz { get; }
+    IMachineClock Clock { get; }
 
     /// <summary>
-    ///  Gets elapsed machine ticks for real-time pacing, independently of debugger cycle counts.
-    ///  Targets with a separate clock advance it on StepCycle and retain it across RESET.
+    ///  Gets the machine's memory as the debugger inspects it, which <see cref="KindAt"/> and
+    ///  <see cref="KindOf"/> read by default.
     /// </summary>
-    ulong MachineTicks => CycleCount;
+    IMemoryInspection MemoryInspection { get; }
+
+    /// <summary>
+    ///  Gets the reference cycle rate for cycle-based defaults and throughput, not elapsed-time pacing.
+    /// </summary>
+    int ClockHertz => Clock.ReferenceHertz;
+
+    /// <summary>
+    ///  Gets elapsed machine ticks for real-time pacing, independently of debugger cycle counts; a reset keeps them.
+    /// </summary>
+    ulong MachineTicks => Clock.Ticks;
 
     /// <summary>
     ///  Gets machine ticks per second. Variable CPU speeds must accumulate time at this fixed rate.
     /// </summary>
-    double MachineHertz => ClockHertz;
+    double MachineHertz => Clock.TicksPerSecond.Hertz;
 
     /// <summary>
     ///  Gets whether machine time has a separate counter from debugger cycles.
@@ -158,17 +168,7 @@ internal interface IDebugTarget : IDebugMemory
     /// <param name="ticks">The machine ticks left.</param>
     /// <param name="maximum">The most cycles wanted.</param>
     /// <returns>The cycles.</returns>
-    /// <remarks>
-    ///  <para>
-    ///   The default assumes no cycle takes more than <see cref="MachineHertz"/> / ClockHertz ticks.
-    ///   A target where contention can delay a cycle can give a conservative bound.
-    ///  </para>
-    /// </remarks>
-    int CyclesWithin(ulong ticks, int maximum)
-    {
-        ulong cycles = MachineHertz == ClockHertz ? ticks : (ulong)((double)ticks * ClockHertz / MachineHertz);
-        return (int)Math.Clamp(cycles, 1UL, (ulong)Math.Max(1, maximum));
-    }
+    int CyclesWithin(ulong ticks, int maximum) => Clock.CyclesWithin(ticks, maximum);
 
     /// <summary>
     ///  Runs up to a cycle limit without tracking towards a machine-tick budget. The default uses
@@ -220,12 +220,37 @@ internal interface IDebugTarget : IDebugMemory
     IReadOnlyList<DebugRegion> Regions => [new(MemoryScope.Name, MemoryScope.Start, MemoryScope.Length, "ram")];
 
     /// <summary>
-    ///  Gets what an address holds now where its area's name says otherwise, such as a card's I/O registers in its
-    ///  slot's ROM page; null to go by the area.
+    ///  Gets what the CPU reads at an address now, as the machine's <see cref="MemoryInspection"/> says: the video's
+    ///  own memory, or its kind.
     /// </summary>
     /// <param name="address">The CPU address.</param>
-    /// <returns><c>ram</c>, <c>rom</c>, <c>io</c>, <c>video</c> or <c>none</c>, or null.</returns>
-    string? KindAt(ushort address) => null;
+    /// <returns><c>ram</c>, <c>rom</c>, <c>io</c>, <c>video</c> or <c>none</c>.</returns>
+    string KindAt(ushort address)
+    {
+        IMemoryInspection memory = MemoryInspection;
+        return KindName(memory.KindAt(address), memory.IsVideo(memory.ReadArea(address)));
+    }
+
+    /// <summary>
+    ///  Gets what an area of the machine's memory holds, as <see cref="KindAt"/> names it, wherever the area is mapped.
+    /// </summary>
+    /// <param name="area">The area, such as one of <see cref="DebugMemoryBank.Areas"/>.</param>
+    /// <returns><c>ram</c>, <c>rom</c>, <c>io</c>, <c>video</c> or <c>none</c>.</returns>
+    string KindOf(Enum area) => KindName(MemoryInspection.KindOf(area), MemoryInspection.IsVideo(area));
+
+    /// <summary>
+    ///  Names a kind of memory as <see cref="KindAt"/> gives it.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="video">Whether it is the video's own memory, which is named so whatever its kind.</param>
+    /// <returns><c>ram</c>, <c>rom</c>, <c>io</c>, <c>video</c> or <c>none</c>.</returns>
+    static string KindName(MemoryKind kind, bool video) => video ? "video" : kind switch
+    {
+        MemoryKind.Ram => "ram",
+        MemoryKind.Rom => "rom",
+        MemoryKind.Io => "io",
+        _ => "none"
+    };
 
     /// <summary>
     ///  Gets the storage memory references can name directly, whatever the memory map, such as the IIe's

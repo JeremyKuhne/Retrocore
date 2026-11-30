@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
+using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -194,6 +195,17 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     public ulong CycleCount => _host.CycleCount;
 
     /// <inheritdoc/>
+    public IMachineClock Clock => _host.Clock;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The host machine's, whose addresses <see cref="KindAt"/> translates the Z80's into.
+    ///  </para>
+    /// </remarks>
+    public IMemoryInspection MemoryInspection => _host.MemoryInspection;
+
+    /// <inheritdoc/>
     public int ClockHertz => _host.ClockHertz;
 
     /// <inheritdoc/>
@@ -312,6 +324,9 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
 
     /// <inheritdoc/>
     public bool CanPoke(ushort address) => _host.CanPoke(Card.Translate(address));
+
+    /// <inheritdoc/>
+    public string KindAt(ushort address) => _host.KindAt(Card.Translate(address));
 
     /// <inheritdoc/>
     public Machines.ICharacterSet? CharacterSet => _host.CharacterSet;

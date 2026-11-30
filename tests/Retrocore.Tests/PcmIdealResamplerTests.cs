@@ -7,17 +7,18 @@ using Retrocore.Machines;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The shared integrator's PCM against an ideal resampler, at each machine's clock: the same box filter worked in
-///  exact decimal arithmetic, at exact rational sample boundaries, through the same single-precision high-pass and
-///  clamp.
+///  The shared integrator's PCM against an ideal resampler, at each machine's clock: the same box filter, its sums
+///  exact in decimal arithmetic at exact rational sample boundaries, each average rounded to single precision, then
+///  the same single-precision high-pass and clamp.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The integrator sums a sample's levels in double precision: with at most a few thousand ticks to a sample, the
-///   sum's relative error is under 1e-12, so the average rounds to the same float as the exact one or to the next.
-///   A one-ulp difference in a sample (at most 6e-8 for levels within ±1) passes through the high-pass with a gain of
-///   at most 2 and then decays, so the outputs agree to 1e-6. A drifting sample clock would miss by far more: a
-///   boundary a tick out moves a sample of a ±0.5 square wave by up to 1/(ticks to a sample).
+///   The integrator sums a sample's levels in double precision. Here a sample has at most about 51 ticks (the
+///   Model 100's) of levels in 256ths, so the sums are exact and only the average's rounding can differ, which leaves
+///   the two averages equal or, rarely, a float's last place apart (at most 6e-8 for levels within ±1). Such a
+///   difference passes through the high-pass with a gain of at most 2 and then decays, so the outputs agree almost
+///   always exactly and always to 1e-6. A drifting sample clock would miss by far more: a boundary a tick out moves a sample of a ±0.5
+///   square wave by up to 1/(ticks to a sample), 0.02 or more.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -39,7 +40,7 @@ public sealed class PcmIdealResamplerTests
     [DataRow("bbc", 2_000_000, 1)]
     [DataRow("trs80-model100", 2_457_600, 1)]
     [DataRow("vic20-ntsc", 1_022_727, 1)]
-    [DataRow("vic20-pal", 1_108_405, 1)]
+    [DataRow("vic20-pal", 1_108_404, 1)]
     [DataRow("coco", 143_181_818, 80)]
     [DataRow("apple3", 11_250_000, 11)]
     public void MatchesTheIdealResampler(string machine, int clocks, int seconds)
@@ -50,7 +51,7 @@ public sealed class PcmIdealResamplerTests
         CollectingAudioSink sink = new();
         pcm.Sink = sink;
 
-        // A third of a second of ticks (the CoCo's ticks are 80ths of a time unit's second, so fewer seconds).
+        // A third of a second of ticks, at clocks / seconds ticks a second.
         int ticks = clocks / seconds / 3;
         float[] levels = new float[ticks];
         uint random = 0x9E37_79B9;

@@ -24,6 +24,7 @@ public sealed class BbcAudio
     ///  Creates the sound output.
     /// </summary>
     /// <param name="sampleRate">The sample rate in hertz.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The rate is not 1 to the CPU's 2 MHz.</exception>
     public BbcAudio(int sampleRate = 48000)
     {
         _pcm = new(sampleRate, ClockRate.FromHertz(BbcTiming.CpuHertz));

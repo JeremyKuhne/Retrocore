@@ -18,6 +18,7 @@ public sealed class AtariAudio
     /// </summary>
     /// <param name="bus">The bus with POKEY and GTIA.</param>
     /// <param name="sampleRate">Samples a second.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The rate is not 1 to the machine's clock.</exception>
     internal AtariAudio(AtariBus bus, int sampleRate = 48000)
     {
         _bus = bus;

@@ -273,7 +273,9 @@ public sealed class Vic6560 : IVideoSource
         else if (_cycle == 2 && _line == 0) { _textRows = Rows; }
 
         DrawCycle(_line, _cycle, _frame, fetch: true);
+        // While nothing listens the sound is not worked out, but its ticks are counted, so the samples keep their phase.
         if (_pcm.Listening) { TickSound(); }
+        else { _pcm.Tick(0, 0); }
         if (++_cycle == CyclesPerLine)
         {
             _cycle = 0;

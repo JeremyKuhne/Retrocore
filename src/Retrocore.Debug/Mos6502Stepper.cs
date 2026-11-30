@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Runtime.CompilerServices;
+
 namespace Retrocore.Debug;
 
 /// <summary>
@@ -51,24 +53,34 @@ internal struct Mos6502Stepper<TCore> : IStepper where TCore : struct, IMos6502C
     public readonly bool IsIdle => _core.Status == ProcessorExecutionStatus.Waiting;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   It can be inlined into the target's <see cref="MachineDebugTarget{TStepper}.StepCycle"/>, as the debugger
+    ///   steps every cycle, and reads the status once after the cycle.
+    ///  </para>
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly bool Step()
     {
         ProcessorRegisters before = _core.Registers;
         bool wasBoundary = _core.IsInstructionBoundary;
-        bool wasIdle = IsIdle;
+        bool wasIdle = _core.Status == ProcessorExecutionStatus.Waiting;
         _core.StepCycle();
         ProcessorCycle cycle = _core.LastCycle;
         _core.Stepped(before, cycle);
+        ProcessorExecutionStatus status = _core.Status;
 
         // A cycle spent waiting in WAI does nothing to follow; observed, it would read as a boundary with nothing
         // begun, which forgets the calls.
-        if (!wasIdle || !IsIdle)
+        if (!wasIdle || status != ProcessorExecutionStatus.Waiting)
         {
             Calls.Observe(cycle, before, _core.Registers, wasBoundary, _core.IsInstructionBoundary);
         }
 
-        IMos6502Core.ThrowIfStopped(_core.Status);
-        return _core.FetchedOpcode;
+        IMos6502Core.ThrowIfStopped(status);
+
+        // The cycle is the 6502's own last one, as IMos6502Core.LastCycle requires, so this is its FetchedOpcode.
+        return cycle.IsOpcodeFetch && !cycle.IsStalled;
     }
 
     /// <inheritdoc/>

@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+
 namespace Retrocore.Debug;
 
 /// <summary>
@@ -32,11 +35,6 @@ internal interface IMos6502Core
     bool InInstruction { get; }
 
     /// <summary>
-    ///  Gets whether the last cycle fetched an opcode.
-    /// </summary>
-    bool FetchedOpcode { get; }
-
-    /// <summary>
     ///  Gets the 6502's status.
     /// </summary>
     ProcessorExecutionStatus Status { get; }
@@ -47,7 +45,9 @@ internal interface IMos6502Core
     ulong CycleCount { get; }
 
     /// <summary>
-    ///  Gets the bus activity of the last cycle.
+    ///  Gets the bus activity of the 6502's last cycle, as its <c>Processor.LastCycle</c> gives it, from which the
+    ///  stepper reads whether it fetched an opcode; not a machine's view of it, such as the Apple II's, which marks a
+    ///  cycle the 6502 is held in stalled.
     /// </summary>
     ProcessorCycle LastCycle { get; }
 
@@ -79,11 +79,15 @@ internal interface IMos6502Core
     /// </summary>
     /// <param name="status">Its status.</param>
     /// <exception cref="InvalidOperationException">It has stopped.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static void ThrowIfStopped(ProcessorExecutionStatus status)
     {
-        if (status is ProcessorExecutionStatus.Stopped or ProcessorExecutionStatus.Jammed)
-        {
-            throw new InvalidOperationException($"CPU stopped: {status}.");
-        }
+        if (status is ProcessorExecutionStatus.Stopped or ProcessorExecutionStatus.Jammed) { ThrowStopped(status); }
     }
+
+    // Throws for a stopped 6502, out of line so the check inlines.
+    [DoesNotReturn]
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ThrowStopped(ProcessorExecutionStatus status) =>
+        throw new InvalidOperationException($"CPU stopped: {status}.");
 }

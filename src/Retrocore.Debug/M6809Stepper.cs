@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.M6809;
+using System.Runtime.CompilerServices;
 
 namespace Retrocore.Debug;
 
@@ -54,6 +55,7 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
     public readonly bool IsIdle => _core.IsIdle;
 
     /// <inheritdoc/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Step()
     {
         if (_core.IsInstructionBoundary)

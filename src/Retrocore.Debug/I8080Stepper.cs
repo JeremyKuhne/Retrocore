@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.I8080;
+using System.Runtime.CompilerServices;
 
 namespace Retrocore.Debug;
 
@@ -58,6 +59,7 @@ internal struct I8080Stepper<TCore> : IStepper where TCore : struct, II8080Core
     public readonly bool IsIdle => _core.IsIdle;
 
     /// <inheritdoc/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Step()
     {
         if (_core.IsPoweredOff)
@@ -77,7 +79,8 @@ internal struct I8080Stepper<TCore> : IStepper where TCore : struct, II8080Core
         }
 
         _core.StepCycle();
-        _fetched |= _core.FetchedOpcode;
+        bool fetched = _core.FetchedOpcode;
+        _fetched |= fetched;
         _acknowledged |= _core.Acknowledged;
         if (_core.IsInstructionBoundary && _instruction)
         {
@@ -97,7 +100,7 @@ internal struct I8080Stepper<TCore> : IStepper where TCore : struct, II8080Core
             }
         }
 
-        return _core.FetchedOpcode;
+        return fetched;
     }
 
     /// <inheritdoc/>

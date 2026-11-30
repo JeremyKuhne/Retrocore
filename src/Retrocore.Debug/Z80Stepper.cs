@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.Z80;
+using System.Runtime.CompilerServices;
 
 namespace Retrocore.Debug;
 
@@ -54,6 +55,7 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
     public readonly bool IsIdle => _core.IsHalted;
 
     /// <inheritdoc/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Step()
     {
         if (_core.IsInstructionBoundary)

@@ -76,6 +76,11 @@ public sealed class PetVideo : IVideoSource, ICharacterSet
     /// <inheritdoc/>
     public int CyclesPerFrame => PetTiming.CyclesPerFrame;
 
+    /// <summary>
+    ///  Gets the frames since the machine was made: one each time the beam returns to the top.
+    /// </summary>
+    public ulong Frames { get; internal set; }
+
     /// <inheritdoc/>
     int ICharacterSet.CharacterWidth => 8;
 

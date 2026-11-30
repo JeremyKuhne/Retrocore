@@ -277,6 +277,11 @@ public sealed class AtariMachine
     /// <inheritdoc/>
     public int CyclesPerFrame => AtariTiming.CyclesPerFrame(Bus.Standard);
 
+    /// <summary>
+    ///  Gets the frames since the machine was made, which a power-on keeps: one each time ANTIC's beam reaches the vertical blank.
+    /// </summary>
+    public ulong Frames { get; private set; }
+
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
@@ -338,7 +343,12 @@ public sealed class AtariMachine
 
         Bus.Tick();
         antic.EndCycle();
-        if (antic.Cycle == 0 && antic.Line == AtariTiming.VerticalBlankLine) { Bus.Keyboard.Frame(); }
+        if (antic.Cycle == 0 && antic.Line == AtariTiming.VerticalBlankLine)
+        {
+            Bus.Keyboard.Frame();
+            Frames++;
+        }
+
         return !dma;
     }
 

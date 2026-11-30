@@ -184,6 +184,11 @@ public sealed class Vic6560 : IVideoSource
     public int CyclesPerFrame => CyclesPerLine * LinesPerFrame;
 
     /// <summary>
+    ///  Gets the frames since the chip was made: one each time the beam returns to the top.
+    /// </summary>
+    public ulong Frames { get; private set; }
+
+    /// <summary>
     ///  Gets the raster line the beam is on.
     /// </summary>
     public int Line => _line;
@@ -291,7 +296,11 @@ public sealed class Vic6560 : IVideoSource
         if (++_cycle == CyclesPerLine)
         {
             _cycle = 0;
-            if (++_line == LinesPerFrame) { _line = 0; }
+            if (++_line == LinesPerFrame)
+            {
+                _line = 0;
+                Frames++;
+            }
         }
     }
 

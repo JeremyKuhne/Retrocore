@@ -305,7 +305,12 @@ public sealed class PetBus : IProcessorBus
         }
 
         bool wasOn = VideoOn;
-        if (++_frameCycle == PetTiming.CyclesPerFrame) { _frameCycle = 0; }
+        if (++_frameCycle == PetTiming.CyclesPerFrame)
+        {
+            _frameCycle = 0;
+            Video.Frames++;
+        }
+
         bool on = VideoOn;
         if (on != wasOn)
         {

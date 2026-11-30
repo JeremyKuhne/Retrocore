@@ -9,17 +9,56 @@ namespace Retrocore.Machines.Chips;
 public sealed partial class WesternDigitalFloppyDiskController
 {
     /// <summary>
-    ///  The controller's state, the sector its command found, and its transfer buffers.
+    ///  The controller's state, the sector its command found, and its transfer buffers. A machine keeps it whole and
+    ///  gives it back to <see cref="RestoreState"/>; only the controller reads what it holds.
     /// </summary>
-    /// <param name="State">The registers, command and drive signals.</param>
-    /// <param name="FoundSector">The sector the command found, or null.</param>
-    /// <param name="FoundOn">The disk the sector was found on, or null.</param>
-    /// <param name="Buffer">The transfer buffer.</param>
-    /// <param name="TrackBytes">The bytes a Write Track has taken, or null when none is running.</param>
-    internal readonly record struct Snapshot(
-        State State,
-        FloppySector? FoundSector,
-        FloppyDisk? FoundOn,
-        byte[] Buffer,
-        byte[]? TrackBytes);
+    public readonly record struct Snapshot
+    {
+        /// <summary>
+        ///  Initializes a new instance of the <see cref="Snapshot"/> struct.
+        /// </summary>
+        /// <param name="state">The registers, command and drive signals.</param>
+        /// <param name="foundSector">The sector the command found, or null.</param>
+        /// <param name="foundOn">The disk the sector was found on, or null.</param>
+        /// <param name="buffer">The transfer buffer.</param>
+        /// <param name="trackBytes">The bytes a Write Track has taken, or null when none is running.</param>
+        internal Snapshot(
+            State state,
+            FloppySector? foundSector,
+            FloppyDisk? foundOn,
+            byte[] buffer,
+            byte[]? trackBytes)
+        {
+            State = state;
+            FoundSector = foundSector;
+            FoundOn = foundOn;
+            Buffer = buffer;
+            TrackBytes = trackBytes;
+        }
+
+        /// <summary>
+        ///  Gets the registers, command and drive signals.
+        /// </summary>
+        internal State State { get; }
+
+        /// <summary>
+        ///  Gets the sector the command found, or null.
+        /// </summary>
+        internal FloppySector? FoundSector { get; }
+
+        /// <summary>
+        ///  Gets the disk the sector was found on, or null.
+        /// </summary>
+        internal FloppyDisk? FoundOn { get; }
+
+        /// <summary>
+        ///  Gets the transfer buffer.
+        /// </summary>
+        internal byte[] Buffer { get; }
+
+        /// <summary>
+        ///  Gets the bytes a Write Track has taken, or null when none is running.
+        /// </summary>
+        internal byte[]? TrackBytes { get; }
+    }
 }

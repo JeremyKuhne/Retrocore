@@ -20,7 +20,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///   if that disk is written elsewhere before a restore, the read ends with the sector's new mark and CRC.
     ///  </para>
     /// </remarks>
-    internal Snapshot CaptureState()
+    public Snapshot CaptureState()
     {
         State state = new()
         {
@@ -56,7 +56,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     ///  Restores a state from <see cref="CaptureState"/>.
     /// </summary>
     /// <param name="snapshot">The snapshot.</param>
-    internal void RestoreState(Snapshot snapshot)
+    public void RestoreState(Snapshot snapshot)
     {
         State state = snapshot.State;
         _externalIndex = state.ExternalIndex;

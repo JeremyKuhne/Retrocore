@@ -24,7 +24,7 @@ public class ViaEventPollingTests
     /// <summary>
     ///  The VIC-20's IRQ (VIA 2) and NMI (VIA 1), and the serial lines VIA 2's CA2 and CB2 pull, under a program that
     ///  runs VIA 2's timer 1 free with PB7 toggling, VIA 1's timer 2 as one-shots for NMIs, VIA 2 shifting out on
-    ///  CB2 and its CA2 moved by hand.
+    ///  CB2 and its CA2 moved by hand, while the test moves VIA 2's CA1 pin now and then for an interrupt from a pin.
     /// </summary>
     [TestMethod]
     public void Vic20InterruptsLandWhenPollingEveryCycleWould()
@@ -84,6 +84,7 @@ public class ViaEventPollingTests
         Vic20Bus bus = machine.Bus;
         int irqs = 0;
         int nmis = 0;
+        int pinInterrupts = 0;
         bool lastIrq = false;
         bool lastNmi = false;
         for (int cycle = 0; cycle < 300_000; cycle++)
@@ -100,15 +101,21 @@ public class ViaEventPollingTests
             machine.StepCycle();
 
             // CA1 pulled away from the cassette's level, which the next cycle puts back: one of the two edges sets
-            // CA1's flag, an interrupt from a pin rather than a register; reading port A clears it a while later.
+            // CA1's flag, an interrupt from a pin rather than a register, which the IRQ handler leaves set, so the
+            // processor takes it again and again until reading port A clears it a while later.
             if (cycle % 997 == 0) { bus.Via2.CA1 = !bus.Via2.CA1; }
-            if (cycle % 997 == 60) { bus.Via2.Read(1); }
+            if (cycle % 997 == 60)
+            {
+                if ((bus.Via2.Peek(13) & 2) != 0) { pinInterrupts++; }
+                bus.Via2.Read(1);
+            }
 
             bus.Clock.Should().Be(!bus.Via2.CA2Output, $"CLK after cycle {cycle}");
             bus.Data.Should().Be(!bus.Via2.CB2Output, $"DATA after cycle {cycle}");
         }
 
         irqs.Should().BeGreaterThan(500, "timer 1 runs out every 313 cycles");
+        pinInterrupts.Should().BeGreaterThan(250, "each pull of CA1 sets its flag");
         nmis.Should().BeGreaterThan(200, "timer 2 runs out about every 700 cycles");
     }
 

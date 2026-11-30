@@ -25,13 +25,16 @@ public sealed class PcmIntegrator
     // 256 stereo frames.
     private const int BufferLength = 512;
 
-    private readonly AudioSampleClock _clock;
     private readonly float[] _buffer = new float[BufferLength];
     private readonly float _highPass;
     private readonly int _step;
     private readonly int _period;
     private IAudioSink? _sink;
     private int _count;
+
+    // The elapsed part of the sample being made, in units of which _period make a sample; a tick adds _step. It is the
+    // AudioSampleClock's phase, held here so a tick reaches it without another object.
+    private int _phase;
     private int _silentTicks;
     private double _leftIntegral;
     private double _rightIntegral;
@@ -67,9 +70,10 @@ public sealed class PcmIntegrator
     /// </exception>
     public PcmIntegrator(int sampleRate, int clocks, int seconds)
     {
-        _clock = new(sampleRate, clocks, seconds);
-        _step = _clock.Step;
-        _period = _clock.Period;
+        // The clock checks the arguments and gives the phase's step and period.
+        AudioSampleClock clock = new(sampleRate, clocks, seconds);
+        _step = clock.Step;
+        _period = clock.Period;
         SampleRate = sampleRate;
         _highPass = MathF.Exp(-2 * MathF.PI * 20 / sampleRate);
     }
@@ -98,7 +102,7 @@ public sealed class PcmIntegrator
                 return;
             }
 
-            _clock.Advance(_silentTicks);
+            _phase = (int)((_phase + ((long)_silentTicks * _step)) % _period);
             _silentTicks = 0;
             _sink = value;
             ClearSignal();
@@ -119,12 +123,21 @@ public sealed class PcmIntegrator
             return;
         }
 
-        int phase = _clock.Phase;
-        bool sampleReady = _clock.Tick();
-        int weight = sampleReady ? _period - phase : _step;
+        int phase = _phase;
+        int next = phase + _step;
+        if (next < _period)
+        {
+            _phase = next;
+            _leftIntegral += left * (double)_step;
+            _rightIntegral += right * (double)_step;
+            return;
+        }
+
+        int weight = _period - phase;
+        _phase = next - _period;
         _leftIntegral += left * (double)weight;
         _rightIntegral += right * (double)weight;
-        if (sampleReady) { Emit(left, right); }
+        Emit(left, right);
     }
 
     /// <summary>
@@ -139,29 +152,31 @@ public sealed class PcmIntegrator
         ArgumentOutOfRangeException.ThrowIfNegative(ticks);
         if (_sink is null)
         {
-            _silentTicks = (int)((_silentTicks + (long)ticks) % _period);
+            // Short runs, as a machine gives a cycle at a time, need no division.
+            long silent = _silentTicks + (long)ticks;
+            _silentTicks = silent < _period ? (int)silent : (int)(silent % _period);
             return;
         }
 
         while (ticks > 0)
         {
-            // The ticks to the one that ends the sample: the first n with phase + n * step at or past the period.
-            int phase = _clock.Phase;
-            int toBoundary = ((_period - phase) + _step - 1) / _step;
-            if (ticks < toBoundary)
+            // A run that ends within the sample, as one of a cycle or two does but at a boundary, needs no division.
+            int phase = _phase;
+            long end = phase + ((long)ticks * _step);
+            if (end < _period)
             {
-                int within = ticks * _step;
-                _leftIntegral += left * (double)within;
-                _rightIntegral += right * (double)within;
-                _clock.AddWithinFrame(within);
+                double within = (double)(end - phase);
+                _leftIntegral += left * within;
+                _rightIntegral += right * within;
+                _phase = (int)end;
                 return;
             }
 
-            int whole = (toBoundary - 1) * _step;
+            // The ticks to the one that ends the sample: the first n with phase + n * step at or past the period.
+            int toBoundary = ((_period - phase) + _step - 1) / _step;
             _leftIntegral += left * (double)(_period - phase);
             _rightIntegral += right * (double)(_period - phase);
-            _clock.AddWithinFrame(whole);
-            _clock.Tick();
+            _phase = phase + (toBoundary * _step) - _period;
             Emit(left, right);
             ticks -= toBoundary;
         }
@@ -185,7 +200,7 @@ public sealed class PcmIntegrator
     /// </summary>
     public void Reset()
     {
-        _clock.Reset();
+        _phase = 0;
         _silentTicks = 0;
         ClearSignal();
     }
@@ -202,8 +217,8 @@ public sealed class PcmIntegrator
     {
         float sampleLeft = (float)(_leftIntegral / _period);
         float sampleRight = (float)(_rightIntegral / _period);
-        _leftIntegral = left * (double)_clock.Phase;
-        _rightIntegral = right * (double)_clock.Phase;
+        _leftIntegral = left * (double)_phase;
+        _rightIntegral = right * (double)_phase;
         _filteredLeft = _highPass * (_filteredLeft + (sampleLeft - _previousLeft));
         _filteredRight = _highPass * (_filteredRight + (sampleRight - _previousRight));
         _previousLeft = sampleLeft;

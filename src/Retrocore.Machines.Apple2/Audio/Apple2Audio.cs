@@ -70,7 +70,13 @@ public sealed class Apple2Audio
     /// <param name="mockingboard">The Mockingboard whose AY levels to mix.</param>
     public void Tick(bool speaker, Mockingboard mockingboard)
     {
-        if (!_pcm.Listening || !MixMockingboard)
+        if (!_pcm.Listening)
+        {
+            _pcm.Tick(0, 0);
+            return;
+        }
+
+        if (!MixMockingboard)
         {
             Tick(speaker, 0, 0);
             return;

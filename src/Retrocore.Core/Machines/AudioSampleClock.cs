@@ -77,12 +77,6 @@ internal sealed class AudioSampleClock
     }
 
     /// <summary>
-    ///  Moves the phase on by part of a frame that does not reach its end.
-    /// </summary>
-    /// <param name="phase">The phase to add, less than what is left of the frame.</param>
-    internal void AddWithinFrame(int phase) => _phase += phase;
-
-    /// <summary>
     ///  Restarts the fractional clock.
     /// </summary>
     internal void Reset() => _phase = 0;

@@ -803,5 +803,5 @@ mean ± its error (99.9% confidence half-width). Exactness: the change's own old
 
 | Change | Machine | Before, ns/cycle | After, ns/cycle | Gain | Decision |
 | --- | --- | --- | --- | ---: | --- |
-| CoCo: the bus notes a slow access as it decodes, in place of building `LastCycle` each cycle for `CycleUnits`, and the CPU's lines are written only on a change | coco2 | 17.96 ± 0.12, 17.75 ± 0.07 | 17.21 ± 0.15, 17.43 ± 0.29 | 3.0% | Kept. |
-| | coco3 | 20.32 ± 0.36, 19.93 ± 0.38 | 19.01 ± 0.13, 18.92 ± 0.17 | 5.8% | Kept. `CocoTimingTests.EveryCycleTakesItsAccessTime` checks every cycle's units against the old rule at the slow, address-dependent and fast rates and in the all-RAM map. |
+| CoCo: the bus notes a slow access as it decodes, in place of building `LastCycle` each cycle for `CycleUnits`, and the CPU's lines are written only on a change | coco2 | 17.96 ± 0.12, 17.75 ± 0.07 | 17.21 ± 0.15, 17.43 ± 0.29 | 3.0% | Kept. `CocoTimingTests.EveryCycleTakesItsAccessTime` checks every cycle's units against the old rule at the slow, address-dependent and fast rates and in the all-RAM map. |
+| | coco3 | 20.32 ± 0.36, 19.93 ± 0.38 | 19.01 ± 0.13, 18.92 ± 0.17 | 5.8% | Kept. The CoCo 3 times every cycle by the rate alone; its gain is the signals and `LastCycle` no longer built. The CoCo tests pass. |

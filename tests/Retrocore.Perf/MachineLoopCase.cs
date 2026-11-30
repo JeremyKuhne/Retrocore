@@ -39,6 +39,10 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
             ? configured
             : Path.Join(ExternalRoot, "trs80m100-roms");
 
+    // The folder holding MAME's c4040 set, where PetMachineTests reads the PET's dumps.
+    private static string PetRomDirectory => Environment.GetEnvironmentVariable("RETROCORE_PET_ROMS")
+        ?? Path.Join(ExternalRoot, "pet-roms", "extract");
+
     // MAME's c64 set, where C64MachineTests reads it.
     private static string C64RomDirectory => Path.Join(
         Environment.GetEnvironmentVariable("RETROCORE_C64_ROMS") ?? Path.Join(ExternalRoot, "c64-roms", "extract"),
@@ -54,6 +58,18 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
         Launch("trs80-model3", "READY", "\r\r", """{ "machine": "trs80-model3" }"""),
         Launch("pet", "READY.", "", """{ "machine": "pet" }"""),
         Launch("vic20-1541", "READY.", "", """{ "machine": "vic20", "diskUnits": [8] }"""),
+
+        // A 4040 on the IEEE-488 bus, idle with no disk in it.
+        new("pet-4040", "READY.", "",
+            () => PetDebugTarget.LoadDiskRoms(PetRomDirectory).ContainsKey("4040")
+                ? null
+                : $"the 4040's ROMs, MAME's c4040 set, are not in {PetRomDirectory} (RETROCORE_PET_ROMS).",
+            () => new DebugTargetLoop(new JsonObject
+            {
+                ["machine"] = "pet",
+                ["diskUnits"] = new JsonArray(8),
+                ["driveRomDirectory"] = PetRomDirectory
+            })),
         Launch("atari800", "READY", "", """{ "machine": "atari800" }"""),
         Launch("coco2", "OK", "", """{ "machine": "coco" }"""),
         Launch("coco3", "OK", "", """{ "machine": "coco", "model": "coco3" }"""),

@@ -85,6 +85,18 @@ public abstract class RiotBase
     public byte PortBDirection { get; private set; }
 
     /// <summary>
+    ///  Gets a count that changes whenever what the chip drives may have changed: <see cref="PortAOutput"/> or
+    ///  <see cref="PortBOutput"/>, which on a 6530 carries the timer's interrupt on PB7.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A machine that wires the outputs to other devices can skip doing so while the count is the one it last saw.
+    ///   The count can change without an output changing, but an output never changes without the count.
+    ///  </para>
+    /// </remarks>
+    public uint OutputVersion { get; private set; }
+
+    /// <summary>
     ///  Gets what port A drives: the output register on output pins, and high on input pins.
     /// </summary>
     public byte PortAOutput => (byte)((PortAData & PortADirection) | ~PortADirection);
@@ -119,6 +131,7 @@ public abstract class RiotBase
         PortBData = 0;
         PortBDirection = 0;
         TimerInterruptEnabled = false;
+        OutputVersion++;
     }
 
     /// <summary>
@@ -135,6 +148,7 @@ public abstract class RiotBase
             TimerExpired = true;
             _timedOutNow = true;
             _counting = false;
+            OutputVersion++;
         }
 
         _remaining = 256;
@@ -148,6 +162,9 @@ public abstract class RiotBase
     protected byte ReadTimer(bool interruptEnable)
     {
         byte value = PeekTimer();
+
+        // A read can clear the timer's flag or change its interrupt's enable, which a 6530 drives on PB7.
+        OutputVersion++;
 
         // A read in the clock the timer runs out does not clear the flag it sets.
         if (!_timedOutNow)
@@ -183,6 +200,7 @@ public abstract class RiotBase
         Start(value);
         TimerExpired = false;
         TimerInterruptEnabled = interruptEnable;
+        OutputVersion++;
     }
 
     /// <summary>
@@ -205,6 +223,7 @@ public abstract class RiotBase
     /// <param name="value">The value.</param>
     protected virtual void WritePort(int register, byte value)
     {
+        OutputVersion++;
         switch (register & 3)
         {
             case 0:

@@ -195,6 +195,19 @@ public sealed class Cia6526
     public bool CntOutput => _cntOutput;
 
     /// <summary>
+    ///  Gets a count that changes whenever what the CIA drives may have changed: <see cref="PortAOutput"/>,
+    ///  <see cref="PortBOutput"/> (the timers' PB6 and PB7 included), <see cref="CntOutput"/> or
+    ///  <see cref="SerialDataOutput"/>.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A machine that wires the outputs to other devices can skip doing so while the count is the one it last saw.
+    ///   The count can change without an output changing, but an output never changes without the count.
+    ///  </para>
+    /// </remarks>
+    public uint OutputVersion { get; private set; }
+
+    /// <summary>
     ///  Gets or sets the SP pin as an input, which a rising CNT shifts in while the shift register is in input mode.
     /// </summary>
     public bool SerialDataInput { get; set; } = true;
@@ -290,6 +303,12 @@ public sealed class Cia6526
     /// <param name="value">The value.</param>
     public void Write(byte register, byte value)
     {
+        // The time of day, the timers' low latches and the interrupt mask drive no output.
+        if ((register & 15) is not (4 or 6 or 8 or 9 or 10 or 11 or 13))
+        {
+            OutputVersion++;
+        }
+
         switch (register & 15)
         {
             case 0:
@@ -363,6 +382,9 @@ public sealed class Cia6526
     /// </summary>
     public void Tick()
     {
+        // A timer that drives PB6 or PB7 pulses or toggles it as it runs out.
+        bool timerOutputs = ((_cra | _crb) & PortBOutputOn) != 0;
+        byte portB = timerOutputs ? PortBOutput : (byte)0;
         bool cntRose = _cntRose;
         _cntRose = false;
         bool underflowA = _timerA.Tick(ref _cra, (_cra & 32) == 0 || cntRose);
@@ -387,6 +409,11 @@ public sealed class Cia6526
         if (underflowB && !(_icrRead && Revision == Cia6526Revision.Mos6526))
         {
             _icrFlags |= TimerBFlag;
+        }
+
+        if (timerOutputs && PortBOutput != portB)
+        {
+            OutputVersion++;
         }
 
         _icrRead = false;
@@ -443,6 +470,7 @@ public sealed class Cia6526
         _shiftBits = 0;
         _sdrWritten = _shifting = false;
         _cntOutput = true;
+        OutputVersion++;
     }
 
     // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, as MAME's 6526 does; the
@@ -605,6 +633,7 @@ public sealed class Cia6526
                 return;
             }
 
+            OutputVersion++;
             _shifter = _sdr;
             _sdrWritten = false;
             _shifting = true;
@@ -615,6 +644,7 @@ public sealed class Cia6526
 
         bool before = CntLevel;
         _cntOutput = !_cntOutput;
+        OutputVersion++;
         CntChanged(before);
         if (!_cntOutput)
         {

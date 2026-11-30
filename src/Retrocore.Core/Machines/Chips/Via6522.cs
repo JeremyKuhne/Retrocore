@@ -60,6 +60,19 @@ public sealed class Via6522
     public Via6522() => Reset();
 
     /// <summary>
+    ///  Gets a count that changes whenever what the VIA drives may have changed: <see cref="PortAOutput"/>,
+    ///  <see cref="PortBOutput"/>, the port B pins it drives as <see cref="PortB"/> has them (timer 1's PB7
+    ///  included), <see cref="CA2Output"/>, <see cref="CB2Output"/> or <see cref="CB1Output"/>.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A machine that wires the outputs to other devices can skip doing so while the count is the one it last saw.
+    ///   The count can change without an output changing, but an output never changes without the count.
+    ///  </para>
+    /// </remarks>
+    public uint OutputVersion { get; private set; }
+
+    /// <summary>
     ///  Gets the combined enabled interrupt level.
     /// </summary>
     public bool InterruptRequested => (_ifr & _ier & 127) != 0;
@@ -134,9 +147,10 @@ public sealed class Via6522
                 _latchedA = _portAInput;
             }
 
-            if (CA2Mode == 4)
+            if (CA2Mode == 4 && !_ca2Output)
             {
                 _ca2Output = true;
+                OutputVersion++;
             }
         }
     }
@@ -169,13 +183,20 @@ public sealed class Via6522
         {
             bool changed = _cb1 != value;
             _cb1 = value;
+            if (!changed)
+            {
+                return;
+            }
+
+            // CB1Output follows the pin outside the generated clock modes, and an edge can shift CB2 or restore it.
+            OutputVersion++;
             int mode = ShiftMode;
-            if (changed && mode is 3 or 7)
+            if (mode is 3 or 7)
             {
                 SerialEdge(value);
             }
 
-            if (!changed || mode != 0 || value != ((_pcr & 16) != 0))
+            if (mode != 0 || value != ((_pcr & 16) != 0))
             {
                 return;
             }
@@ -381,6 +402,12 @@ public sealed class Via6522
                 break;
         }
 
+        // Timer 1's latches, timer 2, the flags and the enables drive no output.
+        if ((register & 15) is not (4 or 6 or 7 or 8 or 9 or 13 or 14))
+        {
+            OutputVersion++;
+        }
+
         CountPortBTransition(previousPortB);
     }
 
@@ -393,12 +420,14 @@ public sealed class Via6522
         {
             _ca2Pulse = false;
             _ca2Output = true;
+            OutputVersion++;
         }
 
         if (_cb2Pulse)
         {
             _cb2Pulse = false;
             _cb2Output = true;
+            OutputVersion++;
         }
 
         if (_t1Started)
@@ -414,6 +443,10 @@ public sealed class Via6522
                     _ifr |= 64;
                     _timerB7 = !_timerB7;
                     _t1Armed = (_acr & 64) != 0;
+                    if ((_acr & 128) != 0)
+                    {
+                        OutputVersion++;
+                    }
                 }
 
                 if ((_acr & 64) != 0)
@@ -447,6 +480,7 @@ public sealed class Via6522
         {
             _shiftClock = 0;
             _serialClock = !_serialClock;
+            OutputVersion++;
             SerialEdge(_serialClock);
         }
     }
@@ -466,6 +500,7 @@ public sealed class Via6522
         _shiftBits = _shiftClock = 0;
         _latchedA = _portAInput;
         _latchedB = _portBInput;
+        OutputVersion++;
     }
 
     private byte MixPortB(byte input)
@@ -498,11 +533,13 @@ public sealed class Via6522
         {
             _ca2Output = false;
             _ca2Pulse = mode == 5;
+            OutputVersion++;
         }
         else if (ShiftMode == 0)
         {
             _cb2Output = false;
             _cb2Pulse = mode == 5;
+            OutputVersion++;
         }
     }
 
@@ -529,6 +566,7 @@ public sealed class Via6522
         _shiftBits = _shiftClock = 0;
         _serialClock = true;
         _shiftActive = ShiftMode != 0;
+        OutputVersion++;
     }
 
     private void SerialEdge(bool rising)

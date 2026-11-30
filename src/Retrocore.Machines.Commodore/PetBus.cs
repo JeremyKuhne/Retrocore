@@ -38,6 +38,11 @@ public sealed class PetBus : IProcessorBus
     private readonly Ieee488Port _ieeePort;
     private int _frameCycle;
 
+    // The VIA's and PIA 1's output versions the screen and EOI last showed.
+    private uint _shownVia;
+    private uint _shownPia1;
+    private bool _shown;
+
     /// <summary>
     ///  Creates the bus at power-on.
     /// </summary>
@@ -290,9 +295,15 @@ public sealed class PetBus : IProcessorBus
         // A timer or an input edge can move the chips' outputs with no access: CA2's pulse mode, or a handshake on a
         // cassette's edge. PIA 1's CA2 is both the screen's enable and the bus's EOI. ATN and SRQ reach PIA 2's control
         // inputs as other devices move them.
-        Video.Lowercase = Via.CA2Output;
-        Video.Enabled = Pia1.CA2Output;
-        _ieeePort.Drive(Ieee488Lines.Eoi, Pia1.CA2Output);
+        if (!_shown || Via.OutputVersion != _shownVia || Pia1.OutputVersion != _shownPia1)
+        {
+            _shownVia = Via.OutputVersion;
+            _shownPia1 = Pia1.OutputVersion;
+            _shown = true;
+            Video.Lowercase = Via.CA2Output;
+            Video.Enabled = Pia1.CA2Output;
+            _ieeePort.Drive(Ieee488Lines.Eoi, Pia1.CA2Output);
+        }
 
         // An edge there can release PIA 2's handshake outputs, which the bus then sees.
         bool atn = Ieee.High(Ieee488Lines.Atn);

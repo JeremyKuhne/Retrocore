@@ -51,6 +51,17 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
     private readonly byte[] _characters;
     private bool _restore;
 
+    // The VIAs' output versions last pulled onto the serial bus.
+    private uint _pulledVia1;
+    private uint _pulledVia2;
+    private bool _pulled;
+
+    // The keyboard's rows as last read, for VIA 2's output version and the keyboard's version then.
+    private byte _rows;
+    private uint _rowsColumns;
+    private int _rowsKeys;
+    private bool _rowsRead;
+
     /// <summary>
     ///  Creates the bus at power-on.
     /// </summary>
@@ -365,7 +376,7 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
                 byte register = (byte)(address & 0xF);
                 if (!sideEffects)
                 {
-                    var inputs = InputLevels();
+                    var inputs = InputLevels(Serial.Low);
                     if ((address & 0x10) != 0) { data &= Via1.Peek(register, inputs.Via1A, Via1.PortBInput); }
                     if ((address & 0x20) != 0) { data &= Via2.Peek(register, inputs.Via2A, inputs.Via2B); }
                     return data;
@@ -401,28 +412,59 @@ public sealed class Vic20Bus : IProcessorBus, IVicMemory
     /// </summary>
     internal void UpdateInputs()
     {
-        SerialPort.Pull(SerialLines.Atn, (Via1.PortAOutput & 0x80) != 0);
-        SerialPort.Pull(SerialLines.Clock, Via2.CA2Output);
-        SerialPort.Pull(SerialLines.Data, Via2.CB2Output);
-        bool srq = Serial.High(SerialLines.Srq);
+        // The pulls follow the VIAs' outputs alone, so they need setting again only once those have changed.
+        if (!_pulled || Via1.OutputVersion != _pulledVia1 || Via2.OutputVersion != _pulledVia2)
+        {
+            _pulledVia1 = Via1.OutputVersion;
+            _pulledVia2 = Via2.OutputVersion;
+            _pulled = true;
+            SerialPort.Pull(SerialLines.Atn, (Via1.PortAOutput & 0x80) != 0);
+            SerialPort.Pull(SerialLines.Clock, Via2.CA2Output);
+            SerialPort.Pull(SerialLines.Data, Via2.CB2Output);
+        }
+
+        // The other devices on the bus, the joystick and the cassette's keys change from outside, so they are read
+        // every time.
+        SerialLines low = Serial.Low;
+        bool srq = (low & SerialLines.Srq) == 0;
         if (Via2.CB1 != srq) { Via2.CB1 = srq; }
-        var inputs = InputLevels();
+        var inputs = InputLevels(low);
         Via1.PortAInput = inputs.Via1A;
         Via2.PortAInput = inputs.Via2A;
-        Via2.PortBInput = inputs.Via2B;
+
+        // Port B's setter counts PB6's edges, which an unchanged level has none of.
+        if (Via2.PortBInput != inputs.Via2B) { Via2.PortBInput = inputs.Via2B; }
     }
 
-    private (byte Via1A, byte Via2A, byte Via2B) InputLevels()
+    private (byte Via1A, byte Via2A, byte Via2B) InputLevels(SerialLines low)
     {
         CommodoreJoystick joystick = Joystick;
         // VIA 1's port A: CLK and DATA as the bus has them, the joystick's switches low while closed, the cassette's
         // sense low while a key is down, and ATN out.
-        int portA1 = (Clock ? 0x01 : 0) | (Data ? 0x02 : 0) | (Cassette.KeyDown ? 0 : 0x40) | 0x80;
+        bool clock = (low & SerialLines.Clock) == 0;
+        bool data = (low & SerialLines.Data) == 0;
+        int portA1 = (clock ? 0x01 : 0) | (data ? 0x02 : 0) | (Cassette.KeyDown ? 0 : 0x40) | 0x80;
         if ((joystick & CommodoreJoystick.Up) == 0) { portA1 |= 0x04; }
         if ((joystick & CommodoreJoystick.Down) == 0) { portA1 |= 0x08; }
         if ((joystick & CommodoreJoystick.Left) == 0) { portA1 |= 0x10; }
         if ((joystick & CommodoreJoystick.Fire) == 0) { portA1 |= 0x20; }
         // VIA 2: the rows for the columns port B drives; PB7 reads joystick right.
-        return ((byte)portA1, Keyboard.ReadRows(Via2.PortBOutput), (joystick & CommodoreJoystick.Right) != 0 ? (byte)0x7F : (byte)0xFF);
+        return ((byte)portA1, Rows(), (joystick & CommodoreJoystick.Right) != 0 ? (byte)0x7F : (byte)0xFF);
+    }
+
+    // The rows for the columns VIA 2's port B drives, read again only once those or the keys have changed.
+    private byte Rows()
+    {
+        uint columns = Via2.OutputVersion;
+        int keys = Keyboard.Version;
+        if (!_rowsRead || columns != _rowsColumns || keys != _rowsKeys)
+        {
+            _rows = Keyboard.ReadRows(Via2.PortBOutput);
+            _rowsColumns = columns;
+            _rowsKeys = keys;
+            _rowsRead = true;
+        }
+
+        return _rows;
     }
 }

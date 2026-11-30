@@ -24,6 +24,16 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
     /// </summary>
     internal IReadOnlyList<(ushort Address, byte Value)> Pokes { get; init; } = [];
 
+    /// <summary>
+    ///  Gets the emulated seconds it runs after its last boot key, long enough for its prompt to show.
+    /// </summary>
+    internal int Settle { get; init; } = MachineLoop.SettleSeconds;
+
+    /// <summary>
+    ///  Gets the emulated seconds it runs before its first boot key, for a boot that asks late, as a DOS does.
+    /// </summary>
+    internal int Lead { get; init; }
+
     // The folder of external files the tests read: RETROCORE_CACHE, or %USERPROFILE%\Retrocore.
     private static string ExternalRoot => Environment.GetEnvironmentVariable("RETROCORE_CACHE")
         ?? Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Retrocore");
@@ -101,6 +111,25 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
         new("c64", "READY.", "",
             MissingC64Roms,
             () => new C64Loop(C64Roms.LoadFromDirectory(C64RomDirectory))),
+
+        // Drives and disk controllers attached and idle: each machine booted from its DOS to the DOS's prompt, where
+        // the motors stop, except the CoCo, whose Disk BASIC idles with no disk.
+        Booted(
+            "atari800-810", "READY", "", 30, "atari800", "atari8-media", "810_Master_Disk_DOS_2.0s_1980_Atari.atr"),
+        Booted(
+            "trs80-model1-fdc", "NEWDOS", "11/30/26\r12:00:00\r", 10,
+            "trs80-model1", "trs80-disks", "NEWDOS_80sssd_jv1.DSK"),
+        Booted("trs80-model3-fdc", "LDOS", "11/30/86\r", 10, "trs80-model3", "trs80-disks", "LDOS513.dsk") with
+        {
+            Lead = 10
+        },
+        Booted("trs80-model2", "TRSDOS", "11/30/1986\r\r", 10, "trs80-model2", "trs80-disks", "M2TRSDOS20A.imd") with
+        {
+            Lead = 40
+        },
+        Booted("kaypro2", "A>", "", MachineLoop.SettleSeconds, "kaypro2", "kaypro", "cpm22-rom149.img"),
+        Launch("coco2-fdc", "OK", "", """{ "machine": "coco", "diskController": true }"""),
+        Booted("apple3", ")", "", 60, "apple3", "apple3-disks", "Apple3BusBasic1.23.dsk"),
     ];
 
     // A machine that needs nothing outside the repository: its launch assembles its ROMs from the SDK's sources,
@@ -108,6 +137,25 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
     private static MachineLoopCase Launch(string name, string prompt, string keys, string configuration) =>
         new(name, prompt, keys, () => null, () => new DebugTargetLoop(
             JsonNode.Parse(configuration) as JsonObject ?? throw new InvalidOperationException("A launch is an object.")));
+
+    // A machine booted from a disk of the external cache, at its DOS's prompt.
+    private static MachineLoopCase Booted(
+        string name,
+        string prompt,
+        string keys,
+        int settle,
+        string machine,
+        string folder,
+        string disk)
+    {
+        string path = Path.Join(ExternalRoot, folder, disk);
+        return new(name, prompt, keys,
+            () => File.Exists(path) ? null : $"its disk, {path}, is missing.",
+            () => new DebugTargetLoop(new JsonObject { ["machine"] = machine, ["disks"] = new JsonArray(path) }))
+        {
+            Settle = settle
+        };
+    }
 
     // Why the Model 100 cannot be built: its launch finds its ROM in none of the places it looks.
     private static string? MissingModel100Rom() =>

@@ -83,13 +83,14 @@ internal abstract class MachineLoop : DisposableBase
     }
 
     /// <summary>
-    ///  Boots the machine: runs <see cref="SecondsPerKey"/> before each boot key, then <see cref="SettleSeconds"/>.
+    ///  Boots the machine: runs the case's lead, then <see cref="SecondsPerKey"/> before each boot key, then the
+    ///  case's settling time.
     /// </summary>
     /// <param name="machine">The keys the boot asks for, and what to change once it is at its prompt.</param>
     /// <param name="stepped">Whether to step as the debugger does rather than run untracked.</param>
     internal void Boot(MachineLoopCase machine, bool stepped)
     {
-        ulong second = 0;
+        ulong second = (ulong)machine.Lead;
         foreach (char key in machine.Keys)
         {
             second += SecondsPerKey;
@@ -97,7 +98,7 @@ internal abstract class MachineLoop : DisposableBase
             Key(key);
         }
 
-        RunTo((second + SettleSeconds) * (ulong)ClockHertz, stepped);
+        RunTo((second + (ulong)machine.Settle) * (ulong)ClockHertz, stepped);
         foreach ((ushort address, byte value) in machine.Pokes) { Poke(address, value); }
     }
 

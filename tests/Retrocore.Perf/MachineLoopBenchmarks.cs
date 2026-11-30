@@ -14,8 +14,9 @@ namespace Retrocore.Perf;
 ///  <para>
 ///   The ROMs are assembled from the SDK's sources, which are byte-identical to the originals, unless a launch's ROM
 ///   variable (such as <c>RETROCORE_PET_ROMS</c>) names dumps, which the launch then uses. The Model 100, the
-///   64 and the PET's 4040 need dumps, and the Altair its CP/M disk, from the places the tests read them; a
-///   machine whose files are missing is left out of the run, with the reason written to the console.
+///   64 and the PET's 4040 need dumps, and the Altair and the machines measured with their drives booted (the Atari
+///   with an 810, the Model I, III and II, the Kaypro and the Apple III) their DOS disks, from the places the tests
+///   read them; a machine whose files are missing is left out of the run, with the reason written to the console.
 ///  </para>
 ///  <para>
 ///   Setup checks the prompt is on the screen and that running ends exactly where stepping as the debugger does

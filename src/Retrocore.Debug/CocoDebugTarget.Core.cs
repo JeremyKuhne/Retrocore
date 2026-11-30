@@ -23,7 +23,7 @@ internal sealed partial class CocoDebugTarget
         public bool IsInstructionBoundary => machine.Processor.IsInstructionBoundary;
 
         /// <inheritdoc/>
-        public bool IsIdle => machine.Processor.IsHalted || machine.Processor.IsWaiting;
+        public bool IsIdle => machine.Processor.IsHeld || machine.Processor.IsWaiting;
 
         /// <inheritdoc/>
         public bool FetchedOpcode => machine.Processor.FetchedOpcode;

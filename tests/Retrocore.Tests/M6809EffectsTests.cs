@@ -8,7 +8,7 @@ using Observed = (uint Registers, byte Flags, uint ReadRegisters, byte ReadFlags
 using Outcome = (
     Retrocore.Cpu.M6809.M6809Registers Registers,
     System.Collections.Generic.List<(ushort Address, byte Value, Retrocore.Cpu.BusOperation Operation)> Accesses,
-    Retrocore.Cpu.ProcessorExecutionStatus Status);
+    Retrocore.Cpu.StepStop Stop);
 
 namespace Retrocore.Tests;
 
@@ -205,7 +205,7 @@ public class M6809EffectsTests
 
         // An indexed operand that auto-increments or auto-decrements the stack pointer, as JSR [,S++], moves it too.
         bool moves = (effects.Pushed | effects.Pulled | effects.MayPush | effects.MayPull) != 0;
-        if (moves && outcome.Status == ProcessorExecutionStatus.InstructionComplete && !autoStack)
+        if (moves && outcome.Stop == StepStop.InstructionRetired && !autoStack)
         {
             string stack = M6809Isa.Description.EffectRegisters[effects.StackRegister];
             int from = Get(start, stack);
@@ -317,7 +317,7 @@ public class M6809EffectsTests
 
         if (((expected.CC ^ actual.CC) & ~skipFlags) != 0
             || expected.PC != actual.PC
-            || first.Status != second.Status
+            || first.Stop != second.Stop
             || first.Accesses.Count != second.Accesses.Count)
         {
             return false;
@@ -348,7 +348,7 @@ public class M6809EffectsTests
             if (operation == BusOperation.Write) { bus.Memory[address] = template[address]; }
         }
 
-        return (cpu.Registers, accesses, result.Status);
+        return (cpu.Registers, accesses, result.Stop);
     }
 
     // The encoding's bytes with random operands, drawn again until a postbyte field is one the set decodes.

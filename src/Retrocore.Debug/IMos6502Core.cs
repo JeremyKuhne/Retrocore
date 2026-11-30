@@ -40,6 +40,11 @@ internal interface IMos6502Core
     ProcessorExecutionStatus Status { get; }
 
     /// <summary>
+    ///  Gets whether a JAM stopped the 6502.
+    /// </summary>
+    bool IsJammed { get; }
+
+    /// <summary>
     ///  Gets the cycles since power-up, as the target counts them.
     /// </summary>
     ulong CycleCount { get; }
@@ -78,16 +83,17 @@ internal interface IMos6502Core
     ///  Throws if a 6502 has stopped, by STP or an NMOS JAM, which only a reset ends; one waiting in WAI has not.
     /// </summary>
     /// <param name="status">Its status.</param>
+    /// <param name="jammed">Whether a JAM stopped it, which the message says.</param>
     /// <exception cref="InvalidOperationException">It has stopped.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    static void ThrowIfStopped(ProcessorExecutionStatus status)
+    static void ThrowIfStopped(ProcessorExecutionStatus status, bool jammed)
     {
-        if (status is ProcessorExecutionStatus.Stopped or ProcessorExecutionStatus.Jammed) { ThrowStopped(status); }
+        if (status == ProcessorExecutionStatus.Stopped) { ThrowStopped(jammed); }
     }
 
     // Throws for a stopped 6502, out of line so the check inlines.
     [DoesNotReturn]
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ThrowStopped(ProcessorExecutionStatus status) =>
-        throw new InvalidOperationException($"CPU stopped: {status}.");
+    private static void ThrowStopped(bool jammed) =>
+        throw new InvalidOperationException(jammed ? "CPU stopped: Jammed." : "CPU stopped: Stopped.");
 }

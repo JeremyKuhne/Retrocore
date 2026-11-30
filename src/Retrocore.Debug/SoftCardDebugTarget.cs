@@ -187,7 +187,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     ///   A halted Z80 runs a refresh fetch every four T-states without leaving the instruction after its HALT.
     ///  </para>
     /// </remarks>
-    public bool IsIdle => Card.Processor.IsHalted;
+    public bool IsIdle => Card.Processor.IsWaiting;
 
     /// <inheritdoc/>
     public bool InInstruction => !IsInstructionBoundary;

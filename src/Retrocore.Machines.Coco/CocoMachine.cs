@@ -132,15 +132,20 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     }
 
     /// <summary>
-    ///  Runs until the current or next instruction completes.
+    ///  Runs until the current or next instruction, or interrupt's or reset's sequence, reaches a boundary.
     /// </summary>
     /// <param name="maximumCycles">The most cycles to run.</param>
-    /// <returns>The status and cycles run.</returns>
+    /// <returns>
+    ///  What reached the boundary, <see cref="StepStop.Waiting"/> once the 6809 waits in <c>SYNC</c> or <c>CWAI</c>,
+    ///  or <see cref="StepStop.BudgetExhausted"/>, which a wait that nothing ends runs to; and the cycles run.
+    /// </returns>
     public ProcessorExecutionResult StepInstruction(int maximumCycles = 64)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = Processor.CycleCount;
         bool started = !Processor.IsInstructionBoundary;
+        bool tookInterrupt = Processor.IsTakingInterrupt;
+        bool reset = Processor.IsResetting;
         for (int index = 0; index < maximumCycles; index++)
         {
             StepCycle();
@@ -149,13 +154,18 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
             {
                 return new()
                 {
-                    Status = Processor.IsWaiting ? ProcessorExecutionStatus.Waiting : ProcessorExecutionStatus.InstructionComplete,
+                    Stop = Processor.IsWaiting
+                        ? StepStop.Waiting
+                        : ProcessorExecutionResult.SequenceStop(tookInterrupt, reset),
                     Cycles = Processor.CycleCount - start
                 };
             }
+
+            tookInterrupt |= Processor.IsTakingInterrupt;
+            reset |= Processor.IsResetting;
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = Processor.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
     // The bus drives IRQ, FIRQ, NMI and HALT; RESET is the processor's own. The lines are written only when they

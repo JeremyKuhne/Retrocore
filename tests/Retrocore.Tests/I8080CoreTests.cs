@@ -36,7 +36,7 @@ public class I8080CoreTests
                 (I8080Processor<Z80TestBus> cpu, _) = Create(variant, (byte)opcode, 0x34, 0x12);
                 cpu.Registers = cpu.Registers with { F = FlagsFor((byte)opcode, variant, taken), SP = 0x8000 };
                 ProcessorExecutionResult result = cpu.StepInstruction();
-                result.Status.Should().Be(ProcessorExecutionStatus.InstructionComplete, $"${opcode:X2}");
+                result.Stop.Should().Be(StepStop.InstructionRetired, $"${opcode:X2}");
                 int expected = taken ? encoding.CyclesTaken : encoding.Cycles;
                 ((int)result.Cycles).Should().Be(expected, $"${opcode:X2} {set.MnemonicName(encoding.Mnemonic)} taken={taken}");
             }
@@ -174,15 +174,15 @@ public class I8080CoreTests
         (I8080Processor<Z80TestBus> cpu, Z80TestBus bus) = Create(I8080Variant.I8080, 0x76);
         cpu.Registers = cpu.Registers with { SP = 0x8000, InterruptEnable = true };
         ((int)cpu.StepInstruction().Cycles).Should().Be(7);
-        cpu.IsHalted.Should().BeTrue();
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        cpu.IsWaiting.Should().BeTrue();
+        cpu.StepInstruction().Stop.Should().Be(StepStop.Waiting);
         cpu.Run(10);
         cpu.Status.Should().Be(ProcessorExecutionStatus.Waiting);
 
         cpu.InterruptData = 0xC7;
         cpu.Signals = I8080Signals.InterruptRequest;
         cpu.StepInstruction();
-        cpu.IsHalted.Should().BeFalse();
+        cpu.IsWaiting.Should().BeFalse();
         cpu.Registers.PC.Should().Be(0x0000);
         (bus.Memory[0x7FFE] | (bus.Memory[0x7FFF] << 8)).Should().Be(Origin + 1);
     }
@@ -197,17 +197,17 @@ public class I8080CoreTests
         (I8080Processor<Z80TestBus> cpu, _) = Create(I8080Variant.I8085, 0x76);
         cpu.Registers = cpu.Registers with { SP = 0x8000 };
         cpu.StepInstruction();
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.Waiting);
         cpu.Signals = I8080Signals.Trap;
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
         cpu.Registers.PC.Should().Be(0x0024);
 
         cpu.Registers = cpu.Registers with { PC = Origin };
         cpu.StepInstruction();
-        cpu.IsHalted.Should().BeTrue();
+        cpu.IsWaiting.Should().BeTrue();
         cpu.Signals = I8080Signals.Reset;
         cpu.StepInstruction();
-        cpu.IsHalted.Should().BeFalse();
+        cpu.IsWaiting.Should().BeFalse();
         cpu.Registers.PC.Should().Be(1, "reset cleared PC and the NOP at 0 ran");
     }
 

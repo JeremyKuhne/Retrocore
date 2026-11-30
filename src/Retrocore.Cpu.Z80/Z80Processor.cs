@@ -136,20 +136,20 @@ public sealed partial class Z80Processor<TBus> where TBus : IProcessorBus, IIoBu
             || _state.Operation is Z80Operation.Interrupt or Z80Operation.NonMaskable;
 
     /// <summary>
-    ///  Gets whether <c>HALT</c> holds the processor until an interrupt or reset.
+    ///  Gets whether the processor waits in <c>HALT</c> for an interrupt or reset, running refresh cycles.
     /// </summary>
-    public bool IsHalted => _state.Halted;
+    public bool IsWaiting => _state.Halted;
 
     /// <summary>
-    ///  Gets whether WAIT held the last T-state's access.
+    ///  Gets whether the WAIT line held the last T-state's access.
     /// </summary>
-    public bool IsWaiting => _state.Activity == StalledActivity;
+    public bool IsHeld => _state.Activity == StalledActivity;
 
     /// <summary>
     ///  Gets the memory access whose T2 the next T-state runs, sampling WAIT before it reads or writes, or
     ///  <see cref="Z80MemoryAccess.None"/>. A machine's wait logic, which sees M1 and MREQ go low in T1, asserts WAIT
     ///  from here for each wait state it adds; while WAIT holds the access, this stays the same and
-    ///  <see cref="IsWaiting"/> is set.
+    ///  <see cref="IsHeld"/> is set.
     /// </summary>
     public Z80MemoryAccess AccessSamplingWait => _state.T != 1
         ? Z80MemoryAccess.None
@@ -168,14 +168,22 @@ public sealed partial class Z80Processor<TBus> where TBus : IProcessorBus, IIoBu
     public ulong CycleCount => _state.CycleCount;
 
     /// <summary>
-    ///  Gets the execution status: <see cref="ProcessorExecutionStatus.Waiting"/> while halted.
+    ///  Gets the execution status: <see cref="ProcessorExecutionStatus.Waiting"/> in <c>HALT</c>. The Z80 never
+    ///  stops.
     /// </summary>
     public ProcessorExecutionStatus Status => _state.Status;
 
     /// <summary>
     ///  Resets the processor: PC, I, R, the interrupt flip-flops and mode clear, and AF and SP become
-    ///  <c>$FFFF</c>, abandoning any instruction in progress.
+    ///  <c>$FFFF</c>, abandoning any instruction in progress or a halt. It takes effect at once, with no sequence of
+    ///  T-states, so the next T-state fetches from 0.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The RESET line (<see cref="Z80Signals.Reset"/>) resets on its asserting edge; holding it doesn't hold the
+    ///   processor.
+    ///  </para>
+    /// </remarks>
     public void Reset()
     {
         ResetRegisters();
@@ -252,23 +260,28 @@ public sealed partial class Z80Processor<TBus> where TBus : IProcessorBus, IIoBu
     }
 
     /// <summary>
-    ///  Finishes the current instruction, or runs one at a boundary, within a T-state limit. A halted processor
-    ///  returns at once unless an interrupt will end the halt.
+    ///  Finishes the current instruction or interrupt response, or runs one at a boundary, within a T-state limit.
+    ///  A processor waiting in <c>HALT</c> returns at once unless an interrupt will end the wait.
     /// </summary>
     /// <param name="maximumCycles">The most T-states to run.</param>
-    /// <returns>Why it stopped and the T-states it ran.</returns>
+    /// <returns>
+    ///  What reached the boundary (<see cref="StepStop.InstructionRetired"/> or
+    ///  <see cref="StepStop.InterruptEntered"/>, which in mode 0 includes the opcode the device gave),
+    ///  <see cref="StepStop.Waiting"/>, or <see cref="StepStop.BudgetExhausted"/>; and the T-states it ran.
+    /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">The limit is not positive.</exception>
     public ProcessorExecutionResult StepInstruction(int maximumCycles = 64)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = _state.CycleCount;
+        bool tookInterrupt = IsTakingInterrupt;
         for (int index = 0; index < maximumCycles; index++)
         {
             // An NMI or RESET edge while halted must latch before deciding whether the CPU still waits.
             if (_state.Halted && _state.Signals != _state.PreviousSignals) { SampleSignals(); }
             if (_state.Halted && IsInstructionBoundary && !InterruptReady())
             {
-                return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = _state.CycleCount - start };
+                return new() { Stop = StepStop.Waiting, Cycles = _state.CycleCount - start };
             }
 
             StepCycle();
@@ -276,26 +289,31 @@ public sealed partial class Z80Processor<TBus> where TBus : IProcessorBus, IIoBu
             {
                 return new()
                 {
-                    Status = ProcessorExecutionStatus.InstructionComplete,
+                    Stop = ProcessorExecutionResult.SequenceStop(tookInterrupt, reset: false),
                     Cycles = _state.CycleCount - start
                 };
             }
+
+            tookInterrupt |= IsTakingInterrupt;
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = _state.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = _state.CycleCount - start };
     }
 
     /// <summary>
     ///  Runs exactly the requested T-states, including halted ones.
     /// </summary>
     /// <param name="cycleBudget">The T-states to run.</param>
-    /// <returns>The status and the T-states run.</returns>
+    /// <returns>
+    ///  <see cref="StepStop.Waiting"/> if it ends in <c>HALT</c>, otherwise <see cref="StepStop.BudgetExhausted"/>;
+    ///  and the T-states run.
+    /// </returns>
     public ProcessorExecutionResult Run(ulong cycleBudget)
     {
         for (ulong index = 0; index < cycleBudget; index++) { StepCycle(); }
         return new()
         {
-            Status = _state.Halted ? ProcessorExecutionStatus.Waiting : ProcessorExecutionStatus.CycleBudgetExhausted,
+            Stop = _state.Halted ? StepStop.Waiting : StepStop.BudgetExhausted,
             Cycles = cycleBudget
         };
     }

@@ -24,7 +24,7 @@ internal sealed partial class Trs80Model100DebugTarget
         public bool IsInstructionBoundary => machine.Processor.IsInstructionBoundary;
 
         /// <inheritdoc/>
-        public bool IsIdle => machine.IsPoweredOff || machine.Processor.IsHalted;
+        public bool IsIdle => machine.IsPoweredOff || machine.Processor.IsWaiting;
 
         /// <inheritdoc/>
         public bool IsPoweredOff => machine.IsPoweredOff;

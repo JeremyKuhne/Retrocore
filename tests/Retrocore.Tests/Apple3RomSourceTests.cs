@@ -111,7 +111,7 @@ public sealed class Apple3RomSourceTests
 
         for (int instruction = 0; instruction < 8 && cpu.Registers.ProgramCounter != Return; instruction++)
         {
-            cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+            cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
         }
 
         cpu.Registers.ProgramCounter.Should().Be(Return);

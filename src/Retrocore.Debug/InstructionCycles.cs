@@ -121,7 +121,7 @@ internal static class InstructionCycles
         registers.Status = status;
         processor.Registers = registers;
         ProcessorExecutionResult result = processor.StepInstruction(MostCycles);
-        return result.Status == ProcessorExecutionStatus.InstructionComplete ? (int)result.Cycles : null;
+        return result.Stop == StepStop.InstructionRetired ? (int)result.Cycles : null;
     }
 
     // Runs a 6809 instruction once, with its stacks well away from it, giving its cycles, or null where it does not
@@ -136,6 +136,6 @@ internal static class InstructionCycles
         registers.U = (ushort)(address + 0xC000);
         processor.Registers = registers;
         ProcessorExecutionResult result = processor.StepInstruction(MostCycles);
-        return result.Status == ProcessorExecutionStatus.InstructionComplete ? (int)result.Cycles : null;
+        return result.Stop == StepStop.InstructionRetired ? (int)result.Cycles : null;
     }
 }

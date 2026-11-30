@@ -92,9 +92,14 @@ internal struct ProcessorExecutionState
     internal byte Data;
 
     /// <summary>
-    ///  Current execution or halt status.
+    ///  Whether the processor runs, waits (WAI) or is stopped (STP, or JAM).
     /// </summary>
     internal ProcessorExecutionStatus Status;
+
+    /// <summary>
+    ///  Whether a JAM stopped the processor, which then reads the bus each cycle until reset; STP leaves the bus idle.
+    /// </summary>
+    internal bool Jammed;
 
     /// <summary>
     ///  Total elapsed CPU cycles.

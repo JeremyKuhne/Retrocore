@@ -56,15 +56,28 @@ public interface IMachine
     ProcessorCycle LastCycle { get; }
 
     /// <summary>
-    ///  Advances the machine by one CPU cycle; <see cref="LastCycle"/> then describes it.
+    ///  Advances the machine by one step; <see cref="LastCycle"/> then describes the CPU's part of it.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A step is one CPU cycle on most machines; the Atari's includes the DMA cycles before its CPU cycle, a Z80
+    ///   machine's is one T-state, and an 8080 or 8085 machine's one state. docs/MachineTiming.md lists what each
+    ///   machine's step advances.
+    ///  </para>
+    /// </remarks>
     void StepCycle();
 
     /// <summary>
-    ///  Runs until the current or next instruction completes.
+    ///  Runs until the current or next instruction, or interrupt's or reset's sequence, reaches a boundary, within
+    ///  a budget.
     /// </summary>
     /// <param name="maximumCycles">The most cycles to run.</param>
-    /// <returns>The status and cycles run.</returns>
+    /// <returns>
+    ///  Why it returned, a <see cref="StepStop"/>, and the cycles run. A 6502 machine runs on through an
+    ///  interrupt's or reset's sequence to the instruction after it, so it reports only instructions; a Z80, 8080
+    ///  or 6809 machine stops at the first boundary and names what reached it. docs/MachineTiming.md gives each
+    ///  machine's rules.
+    /// </returns>
     ProcessorExecutionResult StepInstruction(int maximumCycles);
 
     /// <summary>

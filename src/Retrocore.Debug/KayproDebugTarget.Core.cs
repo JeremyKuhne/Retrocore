@@ -23,7 +23,7 @@ internal sealed partial class KayproDebugTarget
         public bool IsInstructionBoundary => machine.Processor.IsInstructionBoundary;
 
         /// <inheritdoc/>
-        public bool IsHalted => machine.Processor.IsHalted;
+        public bool IsWaiting => machine.Processor.IsWaiting;
 
         /// <inheritdoc/>
         public bool FetchedOpcode => machine.Processor.FetchedOpcode;

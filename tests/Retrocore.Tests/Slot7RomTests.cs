@@ -75,7 +75,7 @@ public class Slot7RomTests
         bool returned = false;
         for (int i = 0; i < 32; i++)
         {
-            machine.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+            machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
             if (machine.Processor.Registers.ProgramCounter == 0x2003)
             {
                 returned = true;

@@ -138,7 +138,7 @@ public class AltairMachineTests
             """);
 
         machine.Run(2000);
-        machine.Processor.IsHalted.Should().BeFalse();
+        machine.Processor.IsWaiting.Should().BeFalse();
         machine.Terminal.Type((byte)'K');
         RunToHalt(machine);
         machine.Bus.Peek(0x2000).Should().Be((byte)'K');
@@ -531,8 +531,8 @@ public class AltairMachineTests
     // written is still in the ACIA's shift register for a character time.
     private static void RunToHalt(AltairMachine machine)
     {
-        for (int cycle = 0; cycle < 2_000_000 && !machine.Processor.IsHalted; cycle++) { machine.StepCycle(); }
-        machine.Processor.IsHalted.Should().BeTrue("the program reached its HLT");
+        for (int cycle = 0; cycle < 2_000_000 && !machine.Processor.IsWaiting; cycle++) { machine.StepCycle(); }
+        machine.Processor.IsWaiting.Should().BeTrue("the program reached its HLT");
         machine.Run((ulong)(2 * AltairTiming.CyclesPerCharacter(machine.Configuration.BaudRate)));
     }
 }

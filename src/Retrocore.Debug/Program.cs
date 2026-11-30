@@ -105,7 +105,7 @@ if (args.Length > 0 && args[0] is "--boot-probe" or "--boot-state")
                 break;
             }
 
-            if (machine.StepInstruction().Status != Retrocore.Cpu.ProcessorExecutionStatus.InstructionComplete)
+            if (machine.StepInstruction().Stop != Retrocore.Cpu.StepStop.InstructionRetired)
             {
                 throw new InvalidOperationException("CPU halted during ProDOS boot.");
             }

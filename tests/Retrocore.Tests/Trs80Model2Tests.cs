@@ -131,7 +131,7 @@ public class Trs80Model2Tests
         {
             ushort pc = machine.Processor.Registers.PC;
             ProcessorExecutionResult result = machine.StepInstruction();
-            result.Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+            result.Stop.Should().Be(StepStop.InstructionRetired);
             ((int)result.Cycles).Should().Be(cycles, $"the instruction at ${pc:X4}");
         }
 

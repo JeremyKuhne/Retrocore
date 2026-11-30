@@ -94,7 +94,7 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
     {
         Z80Registers registers = _cpu.Registers;
         if (!_cpu.IsInstructionBoundary
-            || _cpu.IsHalted
+            || _cpu.IsWaiting
             || (_cpu.Signals & ~Z80Signals.InterruptRequest) != Z80Signals.None
             || registers.Iff1
             || registers.PC != LoaderBlocks

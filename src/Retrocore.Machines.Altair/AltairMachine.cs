@@ -128,15 +128,19 @@ public sealed class AltairMachine
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = Processor.CycleCount;
+        // Only the 8080's first state after a boundary tells a response from an RST, whose internal cycle looks the
+        // same.
+        bool fromBoundary = Processor.IsInstructionBoundary;
+        bool tookInterrupt = false;
         for (int index = 0; index < maximumCycles; index++)
         {
-            if (Processor.IsHalted && Processor.IsInstructionBoundary)
+            if (Processor.IsWaiting && Processor.IsInstructionBoundary)
             {
                 // A bus request may have changed since the last CPU cycle; sample it before deciding to wait.
                 UpdateSignals();
-                if (Processor.StepInstruction(1).Status == ProcessorExecutionStatus.Waiting)
+                if (Processor.StepInstruction(1).Stop == StepStop.Waiting)
                 {
-                    return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = Processor.CycleCount - start };
+                    return new() { Stop = StepStop.Waiting, Cycles = Processor.CycleCount - start };
                 }
 
                 CompleteCycle();
@@ -146,17 +150,18 @@ public sealed class AltairMachine
                 StepCycle();
             }
 
+            if (fromBoundary && index == 0) { tookInterrupt = Processor.IsTakingInterrupt; }
             if (Processor.IsInstructionBoundary)
             {
                 return new()
                 {
-                    Status = ProcessorExecutionStatus.InstructionComplete,
+                    Stop = ProcessorExecutionResult.SequenceStop(tookInterrupt, reset: false),
                     Cycles = Processor.CycleCount - start
                 };
             }
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = Processor.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
     string IMachine.Id => "altair";

@@ -203,7 +203,7 @@ internal sealed partial class PetDebugTarget
                     Stepper.Calls.Observe(cpu.LastCycle, before: default, cpu.Registers, wasBoundary: false, isBoundary: true);
                 }
 
-                IMos6502Core.ThrowIfStopped(cpu.Status);
+                IMos6502Core.ThrowIfStopped(cpu.Status, cpu.IsJammed);
 
                 if (completed) { break; }
             }
@@ -233,7 +233,7 @@ internal sealed partial class PetDebugTarget
     {
         Stepper.Calls.Reset();
         _returnedFromInterrupt = false;
-        IMos6502Core.ThrowIfStopped(_machine.Processor.Status);
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status, _machine.Processor.IsJammed);
     }
 
     /// <inheritdoc/>

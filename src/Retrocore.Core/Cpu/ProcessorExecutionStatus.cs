@@ -5,37 +5,32 @@
 namespace Retrocore.Cpu;
 
 /// <summary>
-///  Reports why an execution helper returned.
+///  What a processor is doing, the same on every core: running, waiting for an interrupt, or stopped until reset.
 /// </summary>
+/// <remarks>
+///  <para>
+///   A line that holds the processor for a cycle (the 6502's RDY, the Z80's and 8080's WAIT or READY, the 6809's
+///   HALT) doesn't change the status: the processor is still <see cref="Running"/>, and the core's <c>IsHeld</c>
+///   says the line held it. Why a step returned is a <see cref="StepStop"/>, not a status.
+///  </para>
+/// </remarks>
 public enum ProcessorExecutionStatus : byte
 {
     /// <summary>
-    ///  The processor is executing.
+    ///  Running instructions, or an interrupt or reset sequence.
     /// </summary>
     Running,
 
     /// <summary>
-    ///  One instruction completed.
-    /// </summary>
-    InstructionComplete,
-
-    /// <summary>
-    ///  WAI is waiting for an interrupt or reset.
+    ///  Waiting for an interrupt or reset, with no instruction in progress: the 6502's WAI (65C02 and later), the
+    ///  Z80's HALT, the 8080's HLT, and the 6809's SYNC and CWAI. An interrupt the instruction waits for, or reset,
+    ///  ends it.
     /// </summary>
     Waiting,
 
     /// <summary>
-    ///  STP stopped execution until reset.
+    ///  Stopped until reset: the 6502's STP (65C02 and later), or an NMOS 6502's JAM (also <c>KIL</c>,
+    ///  <c>HLT</c>), which the 6502 core's <c>IsJammed</c> tells apart. The Z80, 8080 and 6809 never stop.
     /// </summary>
-    Stopped,
-
-    /// <summary>
-    ///  An NMOS JAM instruction stopped execution until reset.
-    /// </summary>
-    Jammed,
-
-    /// <summary>
-    ///  The caller's cycle budget was exhausted.
-    /// </summary>
-    CycleBudgetExhausted
+    Stopped
 }

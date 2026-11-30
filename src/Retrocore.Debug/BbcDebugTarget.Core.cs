@@ -29,6 +29,9 @@ internal sealed partial class BbcDebugTarget
         public ProcessorExecutionStatus Status => machine.Processor.Status;
 
         /// <inheritdoc/>
+        public bool IsJammed => machine.Processor.IsJammed;
+
+        /// <inheritdoc/>
         /// <remarks>
         ///  <para>
         ///   The bus's 2 MHz cycles, with the extra cycles a 1 MHz device's access is stretched by, so running at real

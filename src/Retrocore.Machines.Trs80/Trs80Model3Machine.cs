@@ -190,15 +190,16 @@ public sealed class Trs80Model3Machine : IMachine, IMachineClock, IMachineLifecy
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = Processor.CycleCount;
+        bool tookInterrupt = Processor.IsTakingInterrupt;
         for (int index = 0; index < maximumCycles; index++)
         {
-            if (Processor.IsHalted && Processor.IsInstructionBoundary)
+            if (Processor.IsWaiting && Processor.IsInstructionBoundary)
             {
                 // Let the core decide from both the next pins and its latched edges, without spending idle cycles.
                 UpdateSignals();
-                if (Processor.StepInstruction(1).Status == ProcessorExecutionStatus.Waiting)
+                if (Processor.StepInstruction(1).Stop == StepStop.Waiting)
                 {
-                    return new() { Status = ProcessorExecutionStatus.Waiting, Cycles = Processor.CycleCount - start };
+                    return new() { Stop = StepStop.Waiting, Cycles = Processor.CycleCount - start };
                 }
 
                 CompleteCycle();
@@ -212,13 +213,15 @@ public sealed class Trs80Model3Machine : IMachine, IMachineClock, IMachineLifecy
             {
                 return new()
                 {
-                    Status = ProcessorExecutionStatus.InstructionComplete,
+                    Stop = ProcessorExecutionResult.SequenceStop(tookInterrupt, reset: false),
                     Cycles = Processor.CycleCount - start
                 };
             }
+
+            tookInterrupt |= Processor.IsTakingInterrupt;
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = Processor.CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
     }
 
     /// <summary>

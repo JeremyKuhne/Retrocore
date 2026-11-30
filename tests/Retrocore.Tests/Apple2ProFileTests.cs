@@ -299,7 +299,7 @@ public sealed class Apple2ProFileTests
 
         for (int i = 0; i < 20_000; i++)
         {
-            machine.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+            machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
             if (machine.Processor.Registers.ProgramCounter == Caller + 3)
             {
                 machine.Processor.Registers.StackPointer.Should().Be(0xF0);

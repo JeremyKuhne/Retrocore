@@ -9,7 +9,7 @@ using Observed = (uint Registers, byte Flags, uint ReadRegisters, byte ReadFlags
 using Outcome = (
     Retrocore.Cpu.Z80.Z80Registers Registers,
     System.Collections.Generic.List<(ushort Address, byte Value, Retrocore.Cpu.BusOperation Operation)> Accesses,
-    Retrocore.Cpu.ProcessorExecutionStatus Status);
+    Retrocore.Cpu.StepStop Stop);
 
 namespace Retrocore.Tests;
 
@@ -327,7 +327,7 @@ public class Z80EffectsTests
 
         if (((expected.F ^ actual.F) & ~skipFlags) != 0
             || expected.PC != actual.PC
-            || first.Status != second.Status
+            || first.Stop != second.Stop
             || first.Accesses.Count != second.Accesses.Count)
         {
             return false;
@@ -353,7 +353,7 @@ public class Z80EffectsTests
             if (operation == BusOperation.Write) { bus.Memory[address] = template[address]; }
         }
 
-        return (cpu.Registers, accesses, result.Status);
+        return (cpu.Registers, accesses, result.Stop);
     }
 
     // The encoding's bytes, with random operands, a displacement before the last opcode byte where it goes there,

@@ -26,6 +26,9 @@ internal readonly struct Wdc65C02TestCore(Processor<RecordingBus> cpu) : IMos650
     public ProcessorExecutionStatus Status => cpu.Status;
 
     /// <inheritdoc/>
+    public bool IsJammed => cpu.IsJammed;
+
+    /// <inheritdoc/>
     public ulong CycleCount => cpu.CycleCount;
 
     /// <inheritdoc/>

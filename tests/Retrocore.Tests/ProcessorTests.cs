@@ -42,7 +42,7 @@ public class ProcessorTests
             bus.Memory[0x200] = opcode;
             Processor<RecordingBus> cpu = Create(bus, variant);
             ProcessorExecutionResult result = cpu.StepInstruction();
-            result.Status.Should().Be(ProcessorExecutionStatus.InstructionComplete, $"opcode ${opcode:X2}");
+            result.Stop.Should().Be(StepStop.InstructionRetired, $"opcode ${opcode:X2}");
             result.Cycles.Should().Be((ulong)cycles, $"opcode ${opcode:X2}");
             bus.Accesses.Should().HaveCount(cycles);
             cpu.IsInstructionBoundary.Should().BeTrue();
@@ -372,7 +372,7 @@ public class ProcessorTests
             bus.Memory[0x1FD].Should().Be(2);
             bus.Memory[0x1FC].Should().Be(0);
             bus.Memory[0x1FB].Should().Be(0x29);
-            cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+            cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
             cpu.Registers.ProgramCounter.Should().Be(0x3001);
         }
     }
@@ -541,7 +541,7 @@ public class ProcessorTests
         Processor<RecordingBus> cpu = Create(bus);
         cpu.StepCycle();
         cpu.Signals = ProcessorSignals.ReadStall;
-        cpu.StepInstruction(maximumCycles: 3).Status.Should().Be(ProcessorExecutionStatus.CycleBudgetExhausted);
+        cpu.StepInstruction(maximumCycles: 3).Stop.Should().Be(StepStop.BudgetExhausted);
         cpu.Registers.ProgramCounter.Should().Be(0x201);
         cpu.Registers.Accumulator.Should().Be(0);
         cpu.CycleCount.Should().Be(4);
@@ -672,13 +672,13 @@ public class ProcessorTests
         bus.Memory[0x200] = 0xCB;
         bus.Memory[0x201] = 0xEA;
         Processor<RecordingBus> cpu = Create(bus, ProcessorVariant.Wdc65C02);
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.Waiting);
         cpu.CycleCount.Should().Be(3);
         cpu.StepInstruction().Cycles.Should().Be(0);
-        cpu.Run(cycleBudget: 5).Status.Should().Be(ProcessorExecutionStatus.Waiting);
+        cpu.Run(cycleBudget: 5).Stop.Should().Be(StepStop.Waiting);
         cpu.CycleCount.Should().Be(8);
         cpu.Signals = ProcessorSignals.InterruptRequest;
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
         cpu.Registers.ProgramCounter.Should().Be(0x202);
         cpu.Registers.StackPointer.Should().Be(0xFD);
     }
@@ -688,14 +688,14 @@ public class ProcessorTests
     /// </summary>
     /// <param name="variant">The CPU variant.</param>
     /// <param name="opcode">The halting opcode.</param>
-    /// <param name="status">The expected halt status.</param>
+    /// <param name="jammed">Whether the opcode jams (NMOS JAM) rather than stops (STP).</param>
     [TestMethod]
-    [DataRow(ProcessorVariant.Mos6502, (byte)0x02, ProcessorExecutionStatus.Jammed)]
-    [DataRow(ProcessorVariant.Wdc65C02, (byte)0xDB, ProcessorExecutionStatus.Stopped)]
+    [DataRow(ProcessorVariant.Mos6502, (byte)0x02, true)]
+    [DataRow(ProcessorVariant.Wdc65C02, (byte)0xDB, false)]
     public void HaltedExecutionReturnsExplicitStatusAndResetRecovers(
         ProcessorVariant variant,
         byte opcode,
-        ProcessorExecutionStatus status)
+        bool jammed)
     {
         RecordingBus bus = new();
         bus.Memory[0x200] = opcode;
@@ -703,13 +703,15 @@ public class ProcessorTests
         bus.Memory[0xFFFD] = 0x30;
         bus.Memory[0x3000] = 0xEA;
         Processor<RecordingBus> cpu = Create(bus, variant);
-        cpu.StepInstruction().Status.Should().Be(status);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.Stopped);
+        cpu.Status.Should().Be(ProcessorExecutionStatus.Stopped);
+        cpu.IsJammed.Should().Be(jammed);
         ProcessorSnapshot snapshot = cpu.CaptureState();
         cpu.StepInstruction().Cycles.Should().Be(0);
         bus.Accesses.Clear();
         cpu.Signals = ProcessorSignals.InterruptRequest | ProcessorSignals.NonMaskableInterrupt;
-        cpu.Run(cycleBudget: 10).Status.Should().Be(status);
-        if (status == ProcessorExecutionStatus.Jammed)
+        cpu.Run(cycleBudget: 10).Stop.Should().Be(StepStop.Stopped);
+        if (jammed)
         {
             bus.Accesses.Select(access => access.Address).Should().Equal(
                 (ushort)0xFFFF,
@@ -729,13 +731,15 @@ public class ProcessorTests
         }
 
         cpu.RestoreState(snapshot);
-        cpu.Status.Should().Be(status);
+        cpu.Status.Should().Be(ProcessorExecutionStatus.Stopped);
+        cpu.IsJammed.Should().Be(jammed);
         cpu.Signals = ProcessorSignals.Reset;
         cpu.StepCycle();
         cpu.Signals = ProcessorSignals.None;
-        cpu.StepInstruction(maximumCycles: 8).Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
+        cpu.StepInstruction(maximumCycles: 8).Stop.Should().Be(StepStop.InstructionRetired);
         cpu.Registers.ProgramCounter.Should().Be(0x3001);
         cpu.Status.Should().Be(ProcessorExecutionStatus.Running);
+        cpu.IsJammed.Should().BeFalse();
     }
 
     /// <summary>

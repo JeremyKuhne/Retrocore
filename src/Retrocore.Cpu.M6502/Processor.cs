@@ -141,7 +141,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
 
     /// <summary>
     ///  Gets whether no instruction, reset, or hardware interrupt is in flight.
-    ///  A halted processor can also be at this boundary.
+    ///  A processor waiting in WAI or stopped by STP is also at this boundary; a jammed one is not.
     /// </summary>
     public bool IsInstructionBoundary => _state.Phase == 0 && _state.Sequence == ProcessorSequence.Instruction;
 
@@ -162,9 +162,31 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
     public ulong CycleCount => _state.CycleCount;
 
     /// <summary>
-    ///  Gets the current execution or halt status.
+    ///  Gets whether the processor is running, waiting in WAI, or stopped by STP or JAM.
     /// </summary>
     public ProcessorExecutionStatus Status => _state.Status;
+
+    /// <summary>
+    ///  Gets whether the processor waits in WAI for an interrupt or reset.
+    /// </summary>
+    public bool IsWaiting => _state.Status == ProcessorExecutionStatus.Waiting;
+
+    /// <summary>
+    ///  Gets whether an NMOS JAM (also <c>KIL</c>, <c>HLT</c>) stopped the processor. A jammed 6502 reads the
+    ///  bus each cycle until reset (<c>$FFFF</c>, with two of <c>$FFFE</c> early on); a 6502 STP stopped leaves
+    ///  the bus idle. Both are <see cref="ProcessorExecutionStatus.Stopped"/>.
+    /// </summary>
+    public bool IsJammed => _state.Jammed;
+
+    /// <summary>
+    ///  Gets whether RDY held the last cycle, which the processor repeats.
+    /// </summary>
+    public bool IsHeld => LastCycle.IsStalled;
+
+    /// <summary>
+    ///  Gets whether the seven-cycle reset sequence is in flight.
+    /// </summary>
+    public bool IsResetting => _state.Sequence == ProcessorSequence.Reset;
 
     /// <summary>
     ///  Gets the active instruction metadata, or null outside an instruction's microsequence.
@@ -173,15 +195,24 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
         _state.Phase != 0 && _state.Sequence == ProcessorSequence.Instruction ? _state.Instruction : null;
 
     /// <summary>
-    ///  Starts a seven-cycle reset sequence, abandoning any in-flight instruction or halted state.
-    ///  No bus access occurs until the caller advances the clock.
+    ///  Pulses reset: starts the seven-cycle reset sequence, abandoning any instruction in flight, a wait or a stop.
+    ///  No bus access occurs, and the program counter keeps its value, until the caller advances the clock; the
+    ///  sequence's last two cycles load it from the vector at <c>$FFFC</c>.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The RESET line (<see cref="ProcessorSignals.Reset"/>) starts the same sequence on its asserting edge, and a
+    ///   line still held then holds the sequence before the vector's high byte, repeating its read of <c>$FFFC</c>,
+    ///   until it is released.
+    ///  </para>
+    /// </remarks>
     public void Reset()
     {
         _state.Continuation = ProcessorContinuation.None;
         _state.Sequence = ProcessorSequence.Reset;
         _state.Phase = 1;
         _state.Status = ProcessorExecutionStatus.Running;
+        _state.Jammed = false;
         _state.PendingNmi = false;
         _state.IrqPending = false;
         _state.IrqPolled = false;
@@ -271,11 +302,16 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
     }
 
     /// <summary>
-    ///  Finishes the current instruction, or starts and finishes one at a boundary, within a cycle limit.
-    ///  Halted or waiting processors return immediately rather than looping indefinitely.
+    ///  Finishes the current instruction, or starts and finishes one at a boundary, within a cycle limit. An
+    ///  interrupt's or reset's sequence on the way runs through to the instruction after it. A waiting or stopped
+    ///  processor that nothing resumes returns at once, without a cycle.
     /// </summary>
     /// <param name="maximumCycles">The maximum number of clock cycles to execute.</param>
-    /// <returns>The completion reason and number of cycles executed.</returns>
+    /// <returns>
+    ///  <see cref="StepStop.InstructionRetired"/>; <see cref="StepStop.Waiting"/> or <see cref="StepStop.Stopped"/>
+    ///  when the processor waits or stops, including when the instruction was WAI or STP; or
+    ///  <see cref="StepStop.BudgetExhausted"/>. And the cycles run.
+    /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">The cycle limit is not positive.</exception>
     public ProcessorExecutionResult StepInstruction(int maximumCycles = 16)
     {
@@ -287,7 +323,11 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
         {
             if (Status != ProcessorExecutionStatus.Running && !CanResume())
             {
-                return new() { Status = Status, Cycles = CycleCount - start };
+                return new()
+                {
+                    Stop = ProcessorExecutionResult.StopFor(Status, StepStop.InstructionRetired),
+                    Cycles = CycleCount - start
+                };
             }
 
             StepCycle();
@@ -296,22 +336,23 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
             {
                 return new()
                 {
-                    Status = Status == ProcessorExecutionStatus.Running
-                        ? ProcessorExecutionStatus.InstructionComplete
-                        : Status,
+                    Stop = ProcessorExecutionResult.StopFor(Status, StepStop.InstructionRetired),
                     Cycles = CycleCount - start
                 };
             }
         }
 
-        return new() { Status = ProcessorExecutionStatus.CycleBudgetExhausted, Cycles = CycleCount - start };
+        return new() { Stop = StepStop.BudgetExhausted, Cycles = CycleCount - start };
     }
 
     /// <summary>
     ///  Advances exactly the requested number of clock cycles, including idle or stalled cycles.
     /// </summary>
     /// <param name="cycleBudget">The number of cycles to execute.</param>
-    /// <returns>The terminal halt status, or a cycle-budget-exhausted result.</returns>
+    /// <returns>
+    ///  <see cref="StepStop.Waiting"/> or <see cref="StepStop.Stopped"/> if the processor ends so, otherwise
+    ///  <see cref="StepStop.BudgetExhausted"/>; and the cycles run.
+    /// </returns>
     public ProcessorExecutionResult Run(ulong cycleBudget)
     {
         for (ulong i = 0; i < cycleBudget; i++)
@@ -321,9 +362,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
 
         return new()
         {
-            Status = Status == ProcessorExecutionStatus.Running
-                ? ProcessorExecutionStatus.CycleBudgetExhausted
-                : Status,
+            Stop = ProcessorExecutionResult.StopFor(Status, StepStop.BudgetExhausted),
             Cycles = cycleBudget
         };
     }
@@ -357,7 +396,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
 
     private void Advance()
     {
-        if (_state.Status == ProcessorExecutionStatus.Jammed)
+        if (_state.Jammed)
         {
             AdvanceJam();
             return;
@@ -552,7 +591,8 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
                 Read(_state.Registers.ProgramCounter);
                 _state.Phase = 2;
                 _state.Continuation = ProcessorContinuation.None;
-                _state.Status = ProcessorExecutionStatus.Jammed;
+                _state.Status = ProcessorExecutionStatus.Stopped;
+                _state.Jammed = true;
                 return;
             default:
                 throw new InvalidOperationException("Invalid halt instruction.");

@@ -57,6 +57,11 @@ public sealed class Gtia
     private readonly byte[] _playerToPlayfield = new byte[4];
     private readonly byte[] _missileToPlayer = new byte[4];
     private readonly byte[] _playerToPlayer = new byte[4];
+
+    // How many of the eight objects start at each colour clock (their HPOS), and which objects' shifters hold bits:
+    // players in bits 0-3, missiles in 4-7. A clock where neither is so shifts nothing out.
+    private readonly byte[] _objectsAt = new byte[256];
+    private int _shifting;
     private readonly (int Clock, byte Register, byte Value)[] _pending = new (int, byte, byte)[PendingSize];
     private readonly uint[] _palette;
     private readonly AtariGraphicsChip _chip;
@@ -79,6 +84,7 @@ public sealed class Gtia
         _chip = chip;
         _standard = standard;
         _palette = AtariPalette.Create(standard);
+        _objectsAt[0] = 8;
     }
 
     /// <summary>
@@ -287,8 +293,8 @@ public sealed class Gtia
     {
         switch (register)
         {
-            case <= 0x03: _playerPosition[register] = value; break;
-            case <= 0x07: _missilePosition[register - 4] = value; break;
+            case <= 0x03: Position(ref _playerPosition[register], value); break;
+            case <= 0x07: Position(ref _missilePosition[register - 4], value); break;
             case <= 0x0B: _playerSize[register - 8] = (byte)(value & 3); break;
             case 0x0C: _missileSize = value; break;
             case <= 0x10: _playerGraphics[register - 0x0D] = value; break;
@@ -310,44 +316,25 @@ public sealed class Gtia
         }
     }
 
+    // Moves an object to a new horizontal position.
+    private void Position(ref byte position, byte value)
+    {
+        _objectsAt[position]--;
+        _objectsAt[value]++;
+        position = value;
+    }
+
     private void Clock(int line, int clock)
     {
         if (_pendingCount != 0) { ApplyPending(clock); }
 
-        // The players' and missiles' shifters run all the time, across blanking.
-        int players = 0;
-        for (int player = 0; player < 4; player++)
-        {
-            if (_playerPosition[player] == clock)
-            {
-                _playerShift[player] |= _playerGraphics[player];
-                _playerState[player] = 0;
-            }
+        // The players' and missiles' shifters run all the time, across blanking; with none holding bits and none
+        // starting at this clock, they shift out nothing.
+        int objects = 0;
+        if (_shifting != 0 || _objectsAt[clock] != 0) { objects = Shift(clock); }
 
-            if ((_playerShift[player] & 0x80) != 0) { players |= 1 << player; }
-            int size = _playerSize[player];
-            int state = (_playerState[player] + 1) & size;
-            _playerState[player] = (byte)state;
-            if (state == 0) { _playerShift[player] <<= 1; }
-        }
-
-        int missiles = 0;
-        for (int missile = 0; missile < 4; missile++)
-        {
-            int shift = missile * 2;
-            if (_missilePosition[missile] == clock)
-            {
-                _missileShift[missile] |= (byte)(((_missileGraphics >> shift) & 3) << 6);
-                _missileState[missile] = 0;
-            }
-
-            if ((_missileShift[missile] & 0x80) != 0) { missiles |= 1 << missile; }
-            int size = (_missileSize >> shift) & 3;
-            int state = (_missileState[missile] + 1) & size;
-            _missileState[missile] = (byte)state;
-            if (state == 0) { _missileShift[missile] <<= 1; }
-        }
-
+        int players = objects & 0x0F;
+        int missiles = objects >> 4;
         bool visibleLine = line >= AtariTiming.FirstDisplayLine && line < AtariTiming.VerticalBlankLine;
         bool visibleClock = clock >= AtariTiming.FirstVisibleClock && clock < AtariTiming.EndVisibleClock;
         if (!visibleLine || !visibleClock)
@@ -429,6 +416,52 @@ public sealed class Gtia
         int offset = ((((line - AtariTiming.FirstDisplayLine) * FrameWidth) + ((clock - AtariTiming.FirstVisibleClock) * 2)) * 4);
         Unsafe.WriteUnaligned(ref _frame[offset], left);
         Unsafe.WriteUnaligned(ref _frame[offset + 4], right);
+    }
+
+    // Shifts the players and missiles one colour clock, and returns the objects whose bits show: players in bits 0-3,
+    // missiles in 4-7. A shifter that holds no bits shows none and shifts nothing; its size count does not matter
+    // until the object starts again, which resets it.
+    private int Shift(int clock)
+    {
+        int shown = 0;
+        int shifting = 0;
+        for (int player = 0; player < 4; player++)
+        {
+            if (_playerPosition[player] == clock)
+            {
+                _playerShift[player] |= _playerGraphics[player];
+                _playerState[player] = 0;
+            }
+
+            int bits = _playerShift[player];
+            if (bits == 0) { continue; }
+            if ((bits & 0x80) != 0) { shown |= 1 << player; }
+            int state = (_playerState[player] + 1) & _playerSize[player];
+            _playerState[player] = (byte)state;
+            if (state == 0) { bits = (byte)(bits << 1); _playerShift[player] = (byte)bits; }
+            if (bits != 0) { shifting |= 1 << player; }
+        }
+
+        for (int missile = 0; missile < 4; missile++)
+        {
+            int shift = missile * 2;
+            if (_missilePosition[missile] == clock)
+            {
+                _missileShift[missile] |= (byte)(((_missileGraphics >> shift) & 3) << 6);
+                _missileState[missile] = 0;
+            }
+
+            int bits = _missileShift[missile];
+            if (bits == 0) { continue; }
+            if ((bits & 0x80) != 0) { shown |= 0x10 << missile; }
+            int state = (_missileState[missile] + 1) & ((_missileSize >> shift) & 3);
+            _missileState[missile] = (byte)state;
+            if (state == 0) { bits = (byte)(bits << 1); _missileShift[missile] = (byte)bits; }
+            if (bits != 0) { shifting |= 0x10 << missile; }
+        }
+
+        _shifting = shifting;
+        return shown;
     }
 
     // The two bits ANTIC sends on AN0-AN1 for a playfield code: a high-resolution pair as it is, and in the

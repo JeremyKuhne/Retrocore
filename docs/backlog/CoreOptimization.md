@@ -803,4 +803,5 @@ mean ± its error (99.9% confidence half-width). Exactness: the change's own old
 
 | Change | Machine | Before, ns/cycle | After, ns/cycle | Gain | Decision |
 | --- | --- | --- | --- | ---: | --- |
+| GTIA: skip the player/missile shifters on a colour clock where none holds bits and none starts, and skip an empty shifter | atari800 | 113.6 ± 0.6, 115.9 ± 0.9 | 92.26 ± 1.07, 92.22 ± 0.38 | 19.6% | Kept. `GtiaShifterTests` matches frame and collision hashes recorded from the old shifters. The small arrays were not packed: not needed for this gain, and left untried. |
 | Model III/4 bus: 1K page table rebuilt on ports `$84`/`$9C`, in place of decoding Area, RamArea and Physical on each access | trs80-model3 | 7.813 ± 0.059, 7.921 ± 0.065 | 7.455 ± 0.067, 7.440 ± 0.035 | 5.3% | Kept. `Trs80Model3PageTableTests` compares every address, map, paging and boot ROM state with the decoded map. The benchmark runs map 0; the Model 4's maps share the path. |

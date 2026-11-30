@@ -146,6 +146,23 @@ public sealed partial class Z80Processor<TBus> where TBus : IProcessorBus, IIoBu
     public bool IsWaiting => _state.Activity == StalledActivity;
 
     /// <summary>
+    ///  Gets the memory access whose T2 the next T-state runs, sampling WAIT before it reads or writes, or
+    ///  <see cref="Z80MemoryAccess.None"/>. A machine's wait logic, which sees M1 and MREQ go low in T1, asserts WAIT
+    ///  from here for each wait state it adds; while WAIT holds the access, this stays the same and
+    ///  <see cref="IsWaiting"/> is set.
+    /// </summary>
+    public Z80MemoryAccess AccessSamplingWait => _state.T != 1
+        ? Z80MemoryAccess.None
+        : _state.Cycle switch
+        {
+            Z80MachineCycle.Fetch or Z80MachineCycle.HaltFetch or Z80MachineCycle.NonMaskableFetch =>
+                Z80MemoryAccess.OpcodeFetch,
+            Z80MachineCycle.Read => Z80MemoryAccess.Read,
+            Z80MachineCycle.Write => Z80MemoryAccess.Write,
+            _ => Z80MemoryAccess.None
+        };
+
+    /// <summary>
     ///  Gets the elapsed T-states.
     /// </summary>
     public ulong CycleCount => _state.CycleCount;

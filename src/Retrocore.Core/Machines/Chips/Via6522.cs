@@ -17,10 +17,11 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   The timers keep time lazily. A VIA built on a machine's <see cref="CycleClock"/> runs every cycle that clock
 ///   has counted, but only when it has to: each member first brings the chip to the clock's count, and a member that
-///   only an event can change (an interrupt, an output) does so only once one is due. Timer 1, one-shot or free
-///   running, and timer 2 counting time catch up in one step however many cycles have passed; a shift in progress
-///   or a CA2 or CB2 pulse runs a cycle at a time. A VIA built without a clock keeps its own, which
-///   <see cref="Tick"/> advances.
+///   only an event can change (an interrupt, an output) does so only once one is due. The timers cross the cycles
+///   to their next event in one step, however many there are: an armed or free-running timer 1's underflow, which
+///   sets its flag and moves PB7, or an armed timer 2's; a one-shot timer that has fired counts on through $FFFF
+///   with no event at all. A CA2 or CB2 pulse, or the shift register while it shifts or its clock is low, runs a
+///   cycle at a time. A VIA built without a clock keeps its own, which <see cref="Tick"/> advances.
 ///  </para>
 /// </remarks>
 public sealed class Via6522

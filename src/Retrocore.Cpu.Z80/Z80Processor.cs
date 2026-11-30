@@ -181,6 +181,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IProcessorBus, IIoBu
         ResetRegisters();
         _state.Cycle = Z80MachineCycle.None;
         _state.Operation = Z80Operation.None;
+        _state.Continuation = Z80Continuation.None;
         _state.Halted = false;
         _state.PendingNmi = false;
         _state.Status = ProcessorExecutionStatus.Running;

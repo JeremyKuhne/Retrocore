@@ -17,8 +17,8 @@ namespace Retrocore.Tests;
 ///   Model 100's) of levels in 256ths, so the sums are exact and only the average's rounding can differ, which leaves
 ///   the two averages equal or, rarely, a float's last place apart (at most 6e-8 for levels within ±1). Such a
 ///   difference passes through the high-pass with a gain of at most 2 and then decays, so the outputs agree almost
-///   always exactly and always to 1e-6. A drifting sample clock would miss by far more: a boundary a tick out moves a sample of a ±0.5
-///   square wave by up to 1/(ticks to a sample), 0.02 or more.
+///   always exactly and always to 1e-6. A drifting sample clock would miss by far more: a boundary a tick out moves
+///   a sample of a ±0.5 square wave by up to 1/(ticks to a sample), 0.02 or more.
 ///  </para>
 /// </remarks>
 [TestClass]

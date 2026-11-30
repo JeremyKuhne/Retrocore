@@ -172,7 +172,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     /// <remarks>
     ///  <para>
     ///   WAIT holding the Z80 at its next opcode fetch, while the 6502 has the bus, is a boundary too, and stays one
-    ///   once the Z80 is given the bus, until it steps: nothing of that instruction has run past its fetch's first
+    ///   once the Z80 is given the bus back, until it steps: nothing of that instruction has run past its fetch's first
     ///   T-state.
     ///  </para>
     /// </remarks>

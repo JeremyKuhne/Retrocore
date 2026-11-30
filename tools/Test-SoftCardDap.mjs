@@ -423,6 +423,40 @@ try {
         await request("continue", { threadId: 1 });
         await stoppedOn("instruction breakpoint", 1);
         await request("setInstructionBreakpoints", { breakpoints: [] });
+
+        // Counts cleared there, mid-EX, go on to count the T-states the EX runs after the clear.
+        if (!odd) {
+            events.length = 0;
+            await request("launch", { machine: "apple2", model: "iiplus", softCard: 4, source: second, stopOnEntry: true, speed: "max" });
+            await request("configurationDone");
+            await stoppedOn("entry", 4);
+            await request("writeMemory", { memoryReference: "0x0300", data: Buffer.from(mover).toString("base64") });
+            await request("writeMemory", { memoryReference: "0x03F2", data: Buffer.from([0x00, 0x03, 0x03 ^ 0xA5]).toString("base64") });
+            await request("setInstructionBreakpoints", { breakpoints: [{ instructionReference: "0xFE30" }] });
+            await request("continue", { threadId: 4 });
+            await stoppedOn("instruction breakpoint", 1);
+            await request("retro/cycles", { clear: true });
+            await request("setInstructionBreakpoints", { breakpoints: [{ instructionReference: "0x0314" }] });
+            await request("continue", { threadId: 1 });
+            await stoppedOn("instruction breakpoint", 1);
+            await request("setInstructionBreakpoints", { breakpoints: [] });
+            const afterClear = (await request("retro/cycles")).lines
+                .find(entry => entry.path === second && entry.line === beside.length - 1)?.cycles;
+            assert.ok(afterClear > 0 && afterClear < 19, `the EX's T-states after the clear: ${afterClear}`);
+
+            // Run again to the loop for the counts checked below, without the clear.
+            events.length = 0;
+            await request("launch", { machine: "apple2", model: "iiplus", softCard: 4, source: second, stopOnEntry: true, speed: "max" });
+            await request("configurationDone");
+            await stoppedOn("entry", 4);
+            await request("writeMemory", { memoryReference: "0x0300", data: Buffer.from(mover).toString("base64") });
+            await request("writeMemory", { memoryReference: "0x03F2", data: Buffer.from([0x00, 0x03, 0x03 ^ 0xA5]).toString("base64") });
+            await request("setInstructionBreakpoints", { breakpoints: [{ instructionReference: "0x0314" }] });
+            await request("continue", { threadId: 4 });
+            await stoppedOn("instruction breakpoint", 1);
+            await request("setInstructionBreakpoints", { breakpoints: [] });
+        }
+
         const besideCounts = await request("retro/cycles");
         assert.ok(besideCounts.calls.find(entry => entry.path === next.location.path && entry.line === next.line)?.cycles > 0,
             JSON.stringify(besideCounts.calls));

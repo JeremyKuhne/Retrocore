@@ -436,8 +436,9 @@ internal sealed partial class DebugSession
                 _lineCycles.Clear();
                 _pendingLineCycles = 0;
                 _lineEntered = false;
-                _z80Tail = null;
-                _z80TailLine = null;
+
+                // The Z80's unfinished instruction counts what it runs from here on.
+                if (_z80Tail is { } tail) { _z80TailMark = tail.Card.DrainedAt ?? tail.TStates; }
                 _callCycles.Clear();
                 _coprocessorCallCycles.Clear();
                 _contracts?.Clear();

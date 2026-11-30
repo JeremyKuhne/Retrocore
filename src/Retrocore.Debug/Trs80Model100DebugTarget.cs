@@ -119,7 +119,8 @@ internal sealed partial class Trs80Model100DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Machine ticks keep counting while the CPU is powered off, so they diverge from <see cref="IDebugTarget.CycleCount"/>.
+    ///   Machine ticks keep counting while the CPU is powered off, so they diverge from
+    ///   <see cref="IDebugTarget.CycleCount"/>.
     ///  </para>
     /// </remarks>
     public bool HasOwnMachineClock => true;

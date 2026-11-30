@@ -417,7 +417,6 @@ internal sealed partial class CocoDebugTarget
         _ => "Color Computer 3"
     };
 
-    // off attaches no sink; speaker hears the DAC, cassette and single-bit sound through the TV, in mono.
     private JsonObject VideoState() => new JsonObject
     {
         ["width"] = _machine.Bus.VideoOutput.Width,

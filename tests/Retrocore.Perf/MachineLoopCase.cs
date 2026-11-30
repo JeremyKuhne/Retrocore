@@ -63,7 +63,7 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
         new("pet-4040", "READY.", "",
             () => PetDebugTarget.LoadDiskRoms(PetRomDirectory).ContainsKey("4040")
                 ? null
-                : $"MAME's c4040 set is not in {PetRomDirectory} (RETROCORE_PET_ROMS).",
+                : $"the 4040's ROMs, MAME's c4040 set, are not in {PetRomDirectory} (RETROCORE_PET_ROMS).",
             () => new DebugTargetLoop(new JsonObject
             {
                 ["machine"] = "pet",

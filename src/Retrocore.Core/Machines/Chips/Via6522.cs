@@ -61,8 +61,8 @@ public sealed class Via6522
 
     /// <summary>
     ///  Gets a count that changes whenever what the VIA drives may have changed: <see cref="PortAOutput"/>,
-    ///  <see cref="PortBOutput"/>, the driven pins of <see cref="PortB"/> (timer 1's PB7 included),
-    ///  <see cref="CA2Output"/>, <see cref="CB2Output"/> or <see cref="CB1Output"/>.
+    ///  <see cref="PortBOutput"/>, the port B pins it drives as <see cref="PortB"/> has them (timer 1's PB7
+    ///  included), <see cref="CA2Output"/>, <see cref="CB2Output"/> or <see cref="CB1Output"/>.
     /// </summary>
     /// <remarks>
     ///  <para>

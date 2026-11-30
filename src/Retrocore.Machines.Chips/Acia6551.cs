@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-namespace Retrocore.Machines.Apple3;
+namespace Retrocore.Machines.Chips;
 
 /// <summary>
-///  The Apple III's built-in serial port, a 6551 ACIA at <c>$C0F0-$C0F3</c>, with nothing attached.
+///  A 6551 ACIA with nothing attached, as the Apple III's built-in serial port at <c>$C0F0-$C0F3</c> has it.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   Only the registers, as software sees them with no cable: the transmitter is always empty and nothing is ever
-///   received. The boot ROM checks the reset values.
+///   received. The Apple III's boot ROM checks the reset values.
 ///  </para>
 /// </remarks>
 public sealed class Acia6551

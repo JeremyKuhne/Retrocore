@@ -47,7 +47,7 @@ public class Coco3VideoTests
         gime.Write(0xFFB2, 63);
         bus.Ram.Slice(start, 8).Fill(0x11);
         bus.Ram[..8].Fill(0x22);
-        bus.Coco3Video.Reset();
+        bus.RequireCoco3Video().Reset();
         bus.Tick(25 * CocoTiming.UnitsPerLine);
         foreach (bool scanned in new[] { false, true })
         {
@@ -67,7 +67,7 @@ public class Coco3VideoTests
         CocoMachineTests.Type(machine, "width 40\r");
         CocoGime gime = machine.Bus.Gime ?? throw new AssertFailedException("A CoCo 3 has a GIME.");
         uint[] frame = Render(machine);
-        int top = 12 + ((225 - machine.Bus.Coco3Video.ActiveLines) / 2);
+        int top = 12 + ((225 - machine.Bus.RequireCoco3Video().ActiveLines) / 2);
 
         // The first row's first cell holds O of OK: its colors are the attribute's foreground and background.
         HashSet<uint> cell = [];
@@ -91,9 +91,9 @@ public class Coco3VideoTests
         CocoMachineTests.Type(machine, "10 hscreen 2:palette 5,36:hcls 5\r20 goto 20\rrun\r");
         machine.Run(2 * (ulong)CocoTiming.ClockHertz);
         CocoGime gime = machine.Bus.Gime ?? throw new AssertFailedException("A CoCo 3 has a GIME.");
-        machine.Bus.Coco3Video.IsText.Should().BeFalse();
+        machine.Bus.RequireCoco3Video().IsText.Should().BeFalse();
         uint[] frame = Render(machine);
-        int top = 12 + ((225 - machine.Bus.Coco3Video.ActiveLines) / 2);
+        int top = 12 + ((225 - machine.Bus.RequireCoco3Video().ActiveLines) / 2);
         frame[((top + 100) * Width) + BorderX + 320].Should().Be(Rgb(36));
         gime.Palette(5).Should().Be(36);
     }
@@ -123,7 +123,7 @@ public class Coco3VideoTests
         bus.Pia1.Write(2, 0);
         bus.Ram.Fill(mode == 2 ? (byte)0x8F : (byte)0);
         gime.Write(0xFFB0, 0);
-        Coco3Video video = bus.Coco3Video;
+        Coco3Video video = bus.RequireCoco3Video();
         bus.Tick(25 * CocoTiming.UnitsPerLine);
         int x = mode == 2 ? 64 : 0;
         uint first = Pixel(Render(machine), x, 0);
@@ -165,7 +165,7 @@ public class Coco3VideoTests
 
     private static uint[] Render(CocoMachine machine, bool scanned = true)
     {
-        Coco3Video video = machine.Bus.Coco3Video;
+        Coco3Video video = machine.Bus.RequireCoco3Video();
         byte[] pixels = new byte[video.Width * video.Height * 4];
         video.Render(pixels, scanned);
         return MemoryMarshal.Cast<byte, uint>(pixels).ToArray();

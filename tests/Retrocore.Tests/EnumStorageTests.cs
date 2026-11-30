@@ -49,7 +49,6 @@ public class EnumStorageTests
         AssertByteEnum<Z80MachineCycle>();
         AssertByteEnum<Z80OpcodeGroup>();
         AssertByteEnum<Z80Operation>();
-        AssertByteEnum<Z80Continuation>();
         AssertByteEnum<Apple2Model>();
         AssertByteEnum<P6PromLayout>();
     }

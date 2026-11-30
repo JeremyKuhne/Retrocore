@@ -8,8 +8,8 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Coco;
 
 /// <summary>
-///  The CoCo 1 and 2's bus: the SAM's memory map over RAM, the BASIC ROMs and the cartridge port, and the two PIAs
-///  wired to the keyboard, video, sound, cassette and interrupts.
+///  The CoCo's bus: the SAM's memory map over RAM, the BASIC ROMs and the cartridge port, and the two PIAs wired to
+///  the keyboard, video, sound, cassette and interrupts. A CoCo 3 adds the GIME, with its own memory map and video.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -70,12 +70,14 @@ public sealed partial class CocoBus : IProcessorBus
             _floating = _rom3[0x7FFF];
             Gime = new();
             _video3 = new(this, Gime, configuration.RgbMonitor);
+            VideoOutput = _video3;
         }
         else
         {
             _rom3 = [];
             _floating = _colorBasic[0x1FFF];
             _video = new(this, configuration.LowercaseVdg, configuration.ArtifactColors);
+            VideoOutput = _video;
         }
 
         Reset();
@@ -107,19 +109,19 @@ public sealed partial class CocoBus : IProcessorBus
     public CocoKeyboard Keyboard { get; } = new();
 
     /// <summary>
-    ///  Gets the video.
+    ///  Gets the CoCo 1's or 2's video, the 6847 VDG's, or null for a CoCo 3.
     /// </summary>
-    public CocoVideo Video => _video ?? throw new InvalidOperationException("The CoCo 3's video is Coco3Video.");
+    public CocoVideo? Video => _video;
 
     /// <summary>
-    ///  Gets the CoCo 3's video.
+    ///  Gets the CoCo 3's video, the GIME's, or null for a CoCo 1 or 2.
     /// </summary>
-    public Coco3Video Coco3Video => _video3 ?? throw new InvalidOperationException("Only the CoCo 3 has the GIME's video.");
+    public Coco3Video? Coco3Video => _video3;
 
     /// <summary>
     ///  Gets the video output, whichever model.
     /// </summary>
-    public IVideoSource VideoOutput => _video3 is not null ? _video3 : Video;
+    public IVideoSource VideoOutput { get; }
 
     /// <summary>
     ///  Gets the CoCo 3's GIME, or null for a CoCo 1 or 2.
@@ -130,7 +132,7 @@ public sealed partial class CocoBus : IProcessorBus
     ///  Reads the text screen as characters, for the debugger.
     /// </summary>
     /// <returns>The rows.</returns>
-    public string[] TextRows() => _video3 is not null ? _video3.TextRows() : Video.TextRows();
+    public string[] TextRows() => _video3 is not null ? _video3.TextRows() : _video?.TextRows() ?? [];
 
     /// <summary>
     ///  Gets the joysticks.
@@ -418,11 +420,11 @@ public sealed partial class CocoBus : IProcessorBus
             Pia0.CA1 = _video3.HorizontalSync;
             Pia0.CB1 = _video3.FieldSync;
         }
-        else
+        else if (_video is not null)
         {
-            Video.Tick(units);
-            Pia0.CA1 = Video.HorizontalSync;
-            Pia0.CB1 = Video.FieldSync;
+            _video.Tick(units);
+            Pia0.CA1 = _video.HorizontalSync;
+            Pia0.CB1 = _video.FieldSync;
         }
 
         Keyboard.Tick();

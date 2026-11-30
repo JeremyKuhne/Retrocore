@@ -14,9 +14,7 @@ public sealed partial class Z80Processor<TBus>
     // Variant of an unconditional jump, call or return.
     private const byte Always = 8;
 
-    // Runs the current step of the instruction family. A common family names its continuation in the step that
-    // schedules its first machine cycle, or, for a memory operand, the first after Locate's. Each step ends by
-    // scheduling a cycle or finishing.
+    // Runs the current step of the instruction family; each step ends by scheduling a cycle or finishing.
     private void Execute()
     {
         ref Z80Registers r = ref _state.Registers;
@@ -26,18 +24,34 @@ public sealed partial class Z80Processor<TBus>
                 Finish();
                 return;
             case Z80Operation.LoadImmediate:
-                ReadOperand();
-                _state.Continuation = Z80Continuation.LoadImmediate;
+                if (Next() == 0)
+                {
+                    ReadOperand();
+                }
+                else
+                {
+                    Set(_state.Register, _state.Value, halves: true);
+                    Finish();
+                }
+
                 return;
             case Z80Operation.LoadMemory:
                 if (!Locate()) { return; }
-                Read(_state.Effective);
-                _state.Continuation = Z80Continuation.LoadMemory;
+                if (Next() == Located)
+                {
+                    Read(_state.Effective);
+                }
+                else
+                {
+                    Set(_state.Register, _state.Value, halves: false);
+                    Finish();
+                }
+
                 return;
             case Z80Operation.StoreMemory:
                 if (!Locate()) { return; }
-                Write(_state.Effective, Get(_state.Register, halves: false));
-                _state.Continuation = Z80Continuation.Finish;
+                if (Next() == Located) { Write(_state.Effective, Get(_state.Register, halves: false)); }
+                else { Finish(); }
                 return;
             case Z80Operation.StoreImmediate:
                 StoreImmediate();
@@ -51,32 +65,85 @@ public sealed partial class Z80Processor<TBus>
                 Absolute();
                 return;
             case Z80Operation.LoadPairImmediate:
-                ReadOperand();
-                _state.Continuation = Z80Continuation.LoadPairLow;
-                return;
+                switch (Next())
+                {
+                    case 0:
+                        ReadOperand();
+                        return;
+                    case 1:
+                        _state.Word = _state.Value;
+                        ReadOperand();
+                        return;
+                    default:
+                        SetPair(_state.Register, (ushort)(_state.Word | (_state.Value << 8)), accumulator: false);
+                        Finish();
+                        return;
+                }
+
             case Z80Operation.LoadPairAbsolute:
             case Z80Operation.StorePairAbsolute:
                 PairAbsolute();
                 return;
             case Z80Operation.Push:
-                Internal(1);
-                _state.Continuation = Z80Continuation.PushInternal;
-                return;
+                switch (Next())
+                {
+                    case 0:
+                        Internal(1);
+                        return;
+                    case 1:
+                        Write(--r.SP, (byte)(GetPair(_state.Register, accumulator: true) >> 8));
+                        return;
+                    case 2:
+                        Write(--r.SP, (byte)GetPair(_state.Register, accumulator: true));
+                        return;
+                    default:
+                        Finish();
+                        return;
+                }
+
             case Z80Operation.Pop:
-                Read(r.SP++);
-                _state.Continuation = Z80Continuation.PopLow;
-                return;
+                switch (Next())
+                {
+                    case 0:
+                        Read(r.SP++);
+                        return;
+                    case 1:
+                        _state.Word = _state.Value;
+                        Read(r.SP++);
+                        return;
+                    default:
+                        SetPair(_state.Register, (ushort)(_state.Word | (_state.Value << 8)), accumulator: true);
+                        Finish();
+                        return;
+                }
+
             case Z80Operation.ExchangeStack:
                 ExchangeStack();
                 return;
             case Z80Operation.ArithmeticImmediate:
-                ReadOperand();
-                _state.Continuation = Z80Continuation.ArithmeticImmediate;
+                if (Next() == 0)
+                {
+                    ReadOperand();
+                }
+                else
+                {
+                    Arithmetic(_state.Variant, _state.Value);
+                    Finish();
+                }
+
                 return;
             case Z80Operation.ArithmeticMemory:
                 if (!Locate()) { return; }
-                Read(_state.Effective);
-                _state.Continuation = Z80Continuation.ArithmeticMemory;
+                if (Next() == Located)
+                {
+                    Read(_state.Effective);
+                }
+                else
+                {
+                    Arithmetic(_state.Variant, _state.Value);
+                    Finish();
+                }
+
                 return;
             case Z80Operation.StepMemory:
                 if (!Locate()) { return; }
@@ -104,34 +171,60 @@ public sealed partial class Z80Processor<TBus>
                 IndexBits();
                 return;
             case Z80Operation.Jump:
-                ReadOperand();
-                _state.Continuation = Z80Continuation.JumpLow;
-                return;
-            case Z80Operation.JumpRelative:
-                ReadOperand();
-                _state.Continuation = Z80Continuation.JumpRelativeOffset;
-                return;
-            case Z80Operation.DecrementJump:
-                Internal(1);
-                _state.Continuation = Z80Continuation.DecrementJumpInternal;
-                return;
-            case Z80Operation.Call:
-                ReadOperand();
-                _state.Continuation = Z80Continuation.CallLow;
-                return;
-            case Z80Operation.Return:
-                // RET reads at once; RET cc spends a T-state on the condition first.
-                if (_state.Variant == Always)
+                switch (Next())
                 {
-                    Read(r.SP++);
-                    _state.Continuation = Z80Continuation.ReturnLow;
-                }
-                else
-                {
-                    Internal(1);
-                    _state.Continuation = Z80Continuation.ReturnCondition;
+                    case 0:
+                        ReadOperand();
+                        return;
+                    case 1:
+                        _state.Word = _state.Value;
+                        ReadOperand();
+                        return;
+                    default:
+                        r.WZ = (ushort)(_state.Word | (_state.Value << 8));
+                        if (_state.Variant == Always || Condition(_state.Variant)) { r.PC = r.WZ; }
+                        Finish();
+                        return;
                 }
 
+            case Z80Operation.JumpRelative:
+                switch (Next())
+                {
+                    case 0:
+                        ReadOperand();
+                        return;
+                    case 1:
+                        if (_state.Variant == Always || Condition(_state.Variant)) { Branch(); }
+                        else { Finish(); }
+                        return;
+                    default:
+                        Finish();
+                        return;
+                }
+
+            case Z80Operation.DecrementJump:
+                switch (Next())
+                {
+                    case 0:
+                        Internal(1);
+                        return;
+                    case 1:
+                        ReadOperand();
+                        return;
+                    case 2:
+                        if (--r.B != 0) { Branch(); }
+                        else { Finish(); }
+                        return;
+                    default:
+                        Finish();
+                        return;
+                }
+
+            case Z80Operation.Call:
+                Call();
+                return;
+            case Z80Operation.Return:
+                Return();
                 return;
             case Z80Operation.Restart:
                 switch (Next())
@@ -240,146 +333,6 @@ public sealed partial class Z80Processor<TBus>
 
             default:
                 Interrupt();
-                return;
-        }
-    }
-
-    // The end of a machine cycle of a common instruction: its operation and step in one dispatch.
-    private void ContinueDirectly()
-    {
-        ref Z80Registers r = ref _state.Registers;
-        switch (_state.Continuation)
-        {
-            case Z80Continuation.LoadImmediate:
-                Set(_state.Register, _state.Value, halves: true);
-                Finish();
-                return;
-            case Z80Continuation.ArithmeticImmediate:
-            case Z80Continuation.ArithmeticMemory:
-                Arithmetic(_state.Variant, _state.Value);
-                Finish();
-                return;
-            case Z80Continuation.LoadMemory:
-                Set(_state.Register, _state.Value, halves: false);
-                Finish();
-                return;
-            case Z80Continuation.LoadPairLow:
-                _state.Word = _state.Value;
-                ReadOperand();
-                _state.Continuation = Z80Continuation.LoadPairHigh;
-                return;
-            case Z80Continuation.LoadPairHigh:
-                SetPair(_state.Register, (ushort)(_state.Word | (_state.Value << 8)), accumulator: false);
-                Finish();
-                return;
-            case Z80Continuation.JumpRelativeOffset:
-                if (_state.Variant == Always || Condition(_state.Variant))
-                {
-                    Branch();
-                    _state.Continuation = Z80Continuation.Finish;
-                }
-                else
-                {
-                    Finish();
-                }
-
-                return;
-            case Z80Continuation.DecrementJumpInternal:
-                ReadOperand();
-                _state.Continuation = Z80Continuation.DecrementJumpOffset;
-                return;
-            case Z80Continuation.DecrementJumpOffset:
-                if (--r.B != 0)
-                {
-                    Branch();
-                    _state.Continuation = Z80Continuation.Finish;
-                }
-                else
-                {
-                    Finish();
-                }
-
-                return;
-            case Z80Continuation.JumpLow:
-            case Z80Continuation.CallLow:
-                _state.Word = _state.Value;
-                ReadOperand();
-                _state.Continuation = _state.Continuation == Z80Continuation.JumpLow
-                    ? Z80Continuation.JumpHigh
-                    : Z80Continuation.CallHigh;
-
-                return;
-            case Z80Continuation.JumpHigh:
-                r.WZ = (ushort)(_state.Word | (_state.Value << 8));
-                if (_state.Variant == Always || Condition(_state.Variant)) { r.PC = r.WZ; }
-                Finish();
-                return;
-            case Z80Continuation.CallHigh:
-                _state.Word |= (ushort)(_state.Value << 8);
-                r.WZ = _state.Word;
-                if (_state.Variant == Always || Condition(_state.Variant))
-                {
-                    Internal(1);
-                    _state.Continuation = Z80Continuation.CallInternal;
-                }
-                else
-                {
-                    Finish();
-                }
-
-                return;
-            case Z80Continuation.CallInternal:
-                Write(--r.SP, (byte)(r.PC >> 8));
-                _state.Continuation = Z80Continuation.CallPushedHigh;
-                return;
-            case Z80Continuation.CallPushedHigh:
-                Write(--r.SP, (byte)r.PC);
-                _state.Continuation = Z80Continuation.CallPushedLow;
-                return;
-            case Z80Continuation.CallPushedLow:
-                r.PC = _state.Word;
-                Finish();
-                return;
-            case Z80Continuation.ReturnCondition:
-                if (Condition(_state.Variant))
-                {
-                    Read(r.SP++);
-                    _state.Continuation = Z80Continuation.ReturnLow;
-                }
-                else
-                {
-                    Finish();
-                }
-
-                return;
-            case Z80Continuation.ReturnLow:
-            case Z80Continuation.PopLow:
-                _state.Word = _state.Value;
-                Read(r.SP++);
-                _state.Continuation = _state.Continuation == Z80Continuation.ReturnLow
-                    ? Z80Continuation.ReturnHigh
-                    : Z80Continuation.PopHigh;
-
-                return;
-            case Z80Continuation.ReturnHigh:
-                r.PC = (ushort)(_state.Word | (_state.Value << 8));
-                r.WZ = r.PC;
-                Finish();
-                return;
-            case Z80Continuation.PushInternal:
-                Write(--r.SP, (byte)(GetPair(_state.Register, accumulator: true) >> 8));
-                _state.Continuation = Z80Continuation.PushedHigh;
-                return;
-            case Z80Continuation.PushedHigh:
-                Write(--r.SP, (byte)GetPair(_state.Register, accumulator: true));
-                _state.Continuation = Z80Continuation.Finish;
-                return;
-            case Z80Continuation.PopHigh:
-                SetPair(_state.Register, (ushort)(_state.Word | (_state.Value << 8)), accumulator: true);
-                Finish();
-                return;
-            default:
-                Finish();
                 return;
         }
     }
@@ -662,6 +615,71 @@ public sealed partial class Z80Processor<TBus>
         2 => (byte)(value & ~(1 << y)),
         _ => (byte)(value | (1 << y))
     };
+
+    private void Call()
+    {
+        ref Z80Registers r = ref _state.Registers;
+        switch (Next())
+        {
+            case 0:
+                ReadOperand();
+                return;
+            case 1:
+                _state.Word = _state.Value;
+                ReadOperand();
+                return;
+            case 2:
+                _state.Word |= (ushort)(_state.Value << 8);
+                r.WZ = _state.Word;
+                if (_state.Variant == Always || Condition(_state.Variant)) { Internal(1); }
+                else { Finish(); }
+                return;
+            case 3:
+                Write(--r.SP, (byte)(r.PC >> 8));
+                return;
+            case 4:
+                Write(--r.SP, (byte)r.PC);
+                return;
+            default:
+                r.PC = _state.Word;
+                Finish();
+                return;
+        }
+    }
+
+    // RET reads at once; RET cc spends a T-state on the condition first.
+    private void Return()
+    {
+        ref Z80Registers r = ref _state.Registers;
+        switch (Next())
+        {
+            case 0:
+                if (_state.Variant == Always)
+                {
+                    _state.Step = 2;
+                    Read(r.SP++);
+                }
+                else
+                {
+                    Internal(1);
+                }
+
+                return;
+            case 1:
+                if (Condition(_state.Variant)) { Read(r.SP++); }
+                else { Finish(); }
+                return;
+            case 2:
+                _state.Word = _state.Value;
+                Read(r.SP++);
+                return;
+            default:
+                r.PC = (ushort)(_state.Word | (_state.Value << 8));
+                r.WZ = r.PC;
+                Finish();
+                return;
+        }
+    }
 
     // Variant bit 0: decrement; bit 1: repeat.
     private void BlockLoad()

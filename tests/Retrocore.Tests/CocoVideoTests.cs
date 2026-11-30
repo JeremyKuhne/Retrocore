@@ -37,7 +37,7 @@ public class CocoVideoTests
         Pixel(frame, 0, 0).Should().Be(Green);
         Pixel(frame, 2, 3).Should().Be(DarkGreen);
         frame[0].Should().Be(0xFF000000);
-        machine.Bus.Video.IsText.Should().BeTrue();
+        machine.Bus.RequireVideo().IsText.Should().BeTrue();
     }
 
     /// <summary>
@@ -66,7 +66,7 @@ public class CocoVideoTests
         // BASIC fills the box a byte at a time at 0.89 MHz.
         machine.Run(5 * (ulong)CocoTiming.ClockHertz);
         uint[] frame = Render(machine);
-        machine.Bus.Video.IsText.Should().BeFalse(CocoMachineTests.Screen(machine));
+        machine.Bus.RequireVideo().IsText.Should().BeFalse(CocoMachineTests.Screen(machine));
         Pixel(frame, 10, 100).Should().Be(Buff);
         Pixel(frame, 200, 100).Should().NotBe(Buff);
         frame[0].Should().Be(Buff);
@@ -127,7 +127,7 @@ public class CocoVideoTests
 
     private static uint[] Render(CocoMachine machine, bool scanned = true)
     {
-        CocoVideo video = machine.Bus.Video;
+        CocoVideo video = machine.Bus.RequireVideo();
         byte[] pixels = new byte[video.Width * video.Height * 4];
         video.Render(pixels, scanned);
         return MemoryMarshal.Cast<byte, uint>(pixels).ToArray();

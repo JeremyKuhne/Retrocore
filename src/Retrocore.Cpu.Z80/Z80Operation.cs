@@ -5,8 +5,7 @@
 namespace Retrocore.Cpu.Z80;
 
 /// <summary>
-///  The instruction family in progress, or a decode stage. A family continues by step; a common one continues by
-///  <see cref="Z80Continuation"/> once the steps that locate its operand, if any, are done.
+///  What the core does when the current machine cycle ends: each is one instruction family, continued by step.
 /// </summary>
 internal enum Z80Operation : byte
 {

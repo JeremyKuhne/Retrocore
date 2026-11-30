@@ -229,8 +229,8 @@ public class FrameRateTests
         if (fast) { speedUp(); }
 
         Func<ulong> fields = model == CocoModel.Coco3
-            ? () => (ulong)machine.Bus.Coco3Video.Fields
-            : () => (ulong)machine.Bus.Video.Fields;
+            ? () => (ulong)machine.Bus.RequireCoco3Video().Fields
+            : () => (ulong)machine.Bus.RequireVideo().Fields;
 
         // A field is 262 lines of 114 time units, two to a slow cycle, at either speed.
         return (machine, CocoTiming.ClockHertz / CocoTiming.CyclesPerFrame, fields, mixed ? speedUp : null);

@@ -59,18 +59,11 @@ public sealed partial class Z80Processor<TBus>
         _state.Registers.Q = _state.FlagsWritten ? _state.Registers.F : (byte)0;
         _state.Operation = Z80Operation.None;
         _state.Step = 0;
-        _state.Continuation = Z80Continuation.None;
     }
 
     // Continues the instruction once its machine cycle ends, choosing the next or finishing.
     private void Continue()
     {
-        if (_state.Continuation != Z80Continuation.None)
-        {
-            ContinueDirectly();
-            return;
-        }
-
         switch (_state.Operation)
         {
             case Z80Operation.Decode:

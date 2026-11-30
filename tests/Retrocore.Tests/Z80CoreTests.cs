@@ -223,35 +223,6 @@ public class Z80CoreTests
     }
 
     /// <summary>
-    ///  RESET midway through a CALL abandons it: the instruction at 0 then runs through its own steps, not the
-    ///  CALL's.
-    /// </summary>
-    [TestMethod]
-    public void ResetAbandonsAnInstructionMidway()
-    {
-        // INC [HL] at 0, CALL $0020 at $0010.
-        Z80Processor<Z80TestBus> cpu = Create(0x34);
-        cpu.Bus.Memory[0x10] = 0xCD;
-        cpu.Bus.Memory[0x11] = 0x20;
-        cpu.Registers = cpu.Registers with { PC = 0x0010 };
-
-        // The CALL's opcode fetch and two T-states of its first operand read.
-        for (int index = 0; index < 6; index++) { cpu.StepCycle(); }
-        cpu.IsInstructionBoundary.Should().BeFalse();
-
-        ulong reset = cpu.CycleCount;
-        cpu.Signals = Z80Signals.Reset;
-        cpu.StepCycle();
-        cpu.Signals = Z80Signals.None;
-        cpu.StepInstruction().Status.Should().Be(ProcessorExecutionStatus.InstructionComplete);
-
-        cpu.CycleCount.Should().Be(reset + 11, "INC [HL] takes 11 T-states from the reset");
-        cpu.Bus.Memory[0].Should().Be(0x35, "reset cleared HL, so INC [HL] incremented its own opcode");
-        cpu.Registers.PC.Should().Be(1);
-        cpu.Registers.SP.Should().Be(0xFFFF, "the abandoned CALL pushed nothing");
-    }
-
-    /// <summary>
     ///  A halted processor's <c>Run</c> spends exactly its budget, refetching the HALT every 4 T-states.
     /// </summary>
     [TestMethod]

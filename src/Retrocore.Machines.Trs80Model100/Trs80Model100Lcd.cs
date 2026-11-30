@@ -95,8 +95,8 @@ public sealed class Trs80Model100Lcd : IVideoSource
             Span<uint> scan = output.Slice(y * Width, Width);
             for (int column = 0; column < Drivers / 2; column++)
             {
-                // Each driver shows a column of the panel's top or bottom half, scrolled by its start page: 50 dots,
-                // but for the last, whose last 10 are past the panel's 240.
+                // Each driver shows a fifth of the panel's top or bottom half, scrolled by its start page: 50 dots, or
+                // 40 for the rightmost of each half, whose last 10 columns are past the panel's 240.
                 Lcd44102 driver = _drivers[((y >> 5) * 5) + column];
                 int left = column * Lcd44102.Columns;
                 Span<uint> dots = scan.Slice(left, Math.Min(Lcd44102.Columns, Width - left));

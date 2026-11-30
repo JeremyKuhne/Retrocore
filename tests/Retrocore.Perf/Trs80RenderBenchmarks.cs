@@ -10,8 +10,8 @@ using Retrocore.Machines.Trs80Model100;
 namespace Retrocore.Perf;
 
 /// <summary>
-///  Measures drawing a frame of the Model I's video, 64 and 32 characters a line, and of the Model 100's LCD, each
-///  showing a screen full of text and blocks.
+///  Measures drawing a frame of the Model I's video, 64 and 32 characters a line, showing every character code, and
+///  of the Model 100's LCD, showing pseudo-random dots.
 /// </summary>
 [MemoryDiagnoser]
 public class Trs80RenderBenchmarks

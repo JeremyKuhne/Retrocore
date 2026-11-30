@@ -14,7 +14,9 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// <remarks>
     ///  <para>
     ///   The disks are the drives' media and are not captured. The snapshot holds the sector a command found and the
-    ///   disk it found it on, which stay valid while the media are unchanged, as a machine's restore requires.
+    ///   disk it found it on, which stay valid while the media are unchanged, as a machine's restore requires. A
+    ///   disk ejected mid-command before the capture is in no drive for a mark to watch; a write never goes to it,
+    ///   as the controller writes only to the disk under the head.
     ///  </para>
     /// </remarks>
     internal Snapshot CaptureState()

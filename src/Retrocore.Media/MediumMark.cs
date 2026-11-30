@@ -17,13 +17,15 @@ namespace Retrocore.Media;
 public readonly struct MediumMark
 {
     private readonly IMediumSlot _slot;
+    private readonly string _name;
     private readonly IMedium? _medium;
     private readonly int _mountGeneration;
     private readonly long _version;
 
-    private MediumMark(IMediumSlot slot)
+    private MediumMark(IMediumSlot slot, string name)
     {
         _slot = slot;
+        _name = name;
         _medium = slot.Medium;
         _mountGeneration = slot.MountGeneration;
         _version = _medium?.Version ?? 0;
@@ -33,15 +35,18 @@ public readonly struct MediumMark
     ///  Notes what a drive holds now.
     /// </summary>
     /// <param name="slot">The drive.</param>
+    /// <param name="name">The drive's name, for a refusal's message.</param>
     /// <returns>The mark.</returns>
-    public static MediumMark Of(IMediumSlot slot)
+    public static MediumMark Of(IMediumSlot slot, string name)
     {
         ArgumentNullException.ThrowIfNull(slot);
-        return new(slot);
+        ArgumentNullException.ThrowIfNull(name);
+        return new(slot, name);
     }
 
     /// <summary>
-    ///  Gets whether the drive still holds the same medium, unchanged.
+    ///  Gets whether the drive still holds the same medium, unchanged. A mark made with <see langword="default"/>
+    ///  rather than <see cref="Of"/> has no drive and throws.
     /// </summary>
     public bool IsUnchanged => _slot.MountGeneration == _mountGeneration
         && ReferenceEquals(_slot.Medium, _medium)
@@ -54,13 +59,13 @@ public readonly struct MediumMark
     /// <exception cref="InvalidOperationException">A medium has changed since the capture.</exception>
     public static void ThrowIfChanged(ReadOnlySpan<MediumMark> marks)
     {
-        for (int index = 0; index < marks.Length; index++)
+        foreach (MediumMark mark in marks)
         {
-            if (!marks[index].IsUnchanged)
+            if (!mark.IsUnchanged)
             {
                 throw new InvalidOperationException(
-                    $"The medium in the machine's drive {index} has changed since the state was captured: "
-                        + "it was swapped, ejected, written or write-protected.");
+                    $"The medium in {mark._name} has changed since the state was captured: "
+                        + "it was swapped, ejected, reinserted, written or write-protected.");
             }
         }
     }

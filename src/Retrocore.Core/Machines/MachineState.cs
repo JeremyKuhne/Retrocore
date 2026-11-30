@@ -8,6 +8,13 @@ namespace Retrocore.Machines;
 ///  A machine's captured state, from <see cref="IMachineState.Capture"/>. Each machine holds its own in a type of its
 ///  own; only the machine it came from can restore it.
 /// </summary>
+/// <remarks>
+///  <para>
+///   A state lives in memory and belongs to the machine object that captured it: it holds references to that
+///   machine's drives and media, and is not serialized. Saving one to a file and loading it into another machine
+///   would need a format of its own.
+///  </para>
+/// </remarks>
 public abstract class MachineState
 {
     private readonly object _machine;

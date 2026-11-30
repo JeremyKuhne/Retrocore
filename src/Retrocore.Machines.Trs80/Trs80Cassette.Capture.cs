@@ -11,20 +11,21 @@ public sealed partial class Trs80Cassette
     ///  tape, and the bits a recording has heard but not yet written to it.
     /// </summary>
     /// <returns>The snapshot.</returns>
-    /// <exception cref="InvalidOperationException">
+    /// <exception cref="NotSupportedException">
     ///  The interface has a 1500 baud circuit, which it does not capture.
     /// </exception>
     /// <remarks>
     ///  <para>
     ///   The tape itself is the drive's medium: a restore needs the same tape, unchanged, which also means the same
-    ///   mode, as playing, recording and stopping each change the drive's mount generation.
+    ///   mode, as the drive's playing, recording and ejecting each change its mount generation. The Model I's
+    ///   interface has no 1500 baud circuit, so its capture never throws.
     ///  </para>
     /// </remarks>
     internal Snapshot CaptureState()
     {
         if (_highSpeed is not null)
         {
-            throw new InvalidOperationException("The 1500 baud cassette interface's state is not captured.");
+            throw new NotSupportedException("The 1500 baud cassette interface's state is not captured.");
         }
 
         return new(

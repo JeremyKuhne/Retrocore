@@ -21,6 +21,7 @@ public sealed partial class Trs80Machine
         _resetHeld = captured.ResetHeld;
     }
 
-    // The drives whose media a restore needs unchanged: the cassette, then the floppy drives.
-    private IEnumerable<IMediumSlot> MediumSlots() => [Cassette, .. Drives];
+    // What each drive holds, which a restore needs unchanged: the cassette, then the floppy drives.
+    private MediumMark[] MarkMedia() =>
+        [MediumMark.Of(Cassette, Cassette.Info.Name), .. Drives.Select(drive => MediumMark.Of(drive, drive.Info.Name))];
 }

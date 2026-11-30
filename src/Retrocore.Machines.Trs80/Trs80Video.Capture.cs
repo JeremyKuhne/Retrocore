@@ -15,7 +15,6 @@ public sealed partial class Trs80Video
         {
             CycleInFrame = CycleInFrame,
             Frames = Frames,
-            Snow = Snow,
             WideCharacters = WideCharacters
         },
         _ram.ToArray(),
@@ -32,7 +31,6 @@ public sealed partial class Trs80Video
         State state = snapshot.State;
         CycleInFrame = state.CycleInFrame;
         Frames = state.Frames;
-        Snow = state.Snow;
         WideCharacters = state.WideCharacters;
         snapshot.Ram.CopyTo(_ram, 0);
         snapshot.Scanned.CopyTo(_scanned, 0);

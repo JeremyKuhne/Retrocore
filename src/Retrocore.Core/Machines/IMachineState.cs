@@ -10,9 +10,14 @@ namespace Retrocore.Machines;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Media are not captured. A capture notes the medium in each drive and its version, and a restore refuses if any
-///   has changed since, by being swapped, ejected, written or write-protected. What the machine sent out, such as a
-///   printer's output, stays sent, and what the host has queued to type is taken back to the capture's queue.
+///   Media are not captured. A capture notes the medium in each drive, the cassette recorder included, and its
+///   version, and a restore refuses if any has changed since, by being swapped, ejected, reinserted, written or
+///   write-protected. So a capture made while a tape records refuses to restore once the recording has gone on.
+///  </para>
+///  <para>
+///   A restore takes the machine's clock back to the capture's ticks, and the keyboard back to the keys held and
+///   queued to type then. What the machine sent out, such as a printer's output, stays sent, and the host's settings
+///   stay as they are.
 ///  </para>
 /// </remarks>
 public interface IMachineState
@@ -21,6 +26,7 @@ public interface IMachineState
     ///  Captures the machine's state.
     /// </summary>
     /// <returns>The state, which only this machine can restore.</returns>
+    /// <exception cref="NotSupportedException">The machine has a device whose state is not captured yet.</exception>
     MachineState Capture();
 
     /// <summary>

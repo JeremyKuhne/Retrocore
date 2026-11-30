@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.Z80;
 using Retrocore.Machines;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
@@ -17,8 +18,9 @@ namespace Retrocore.Tests;
 [TestClass]
 public class Trs80MachineStateTests
 {
-    // Takes the Expansion Interface's 40 Hz interrupt, reads sectors from drive 0 into video memory one after another,
-    // and on the way scans the keyboard, reads the cassette and writes the cassette port's motor and 32-character bits.
+    // Takes the Expansion Interface's 40 Hz interrupt, restarts on the reset button's NMI, reads sectors from drive 0
+    // into video memory one after another, and on the way scans the keyboard, reads the cassette and writes the
+    // cassette port's motor and 32-character bits.
     private const string ActiveRom = """
         .cpu Z80
                 .org 0
@@ -27,13 +29,15 @@ public class Trs80MachineStateTests
                 .org $38
         Tick:   PUSH AF
                 LD   A,[$37E0]          ; reading the latch acknowledges the clock
-                LD   A,[$37EC]          ; and reading the status the disk's interrupt
+                LD   A,[$37EC]          ; and reading the status, the disk's interrupt
                 LD   A,[$4001]
                 INC  A
                 LD   [$4001],A
                 POP  AF
                 EI
                 RETI
+                .org $66
+        Reset:  JP   Start              ; the reset button's NMI starts again
                 .org $100
         Start:  LD   SP,$8000
                 IM   1
@@ -74,7 +78,7 @@ public class Trs80MachineStateTests
                 JR   Next
         """;
 
-    private const int Cycles = 300_000;
+    private const int Cycles = 600_000;
 
     /// <summary>
     ///  Captured mid-frame, mid-sector, mid-keystroke, with the clock's interrupt latched, the reset button just
@@ -87,7 +91,7 @@ public class Trs80MachineStateTests
     {
         Trs80Machine machine = Active();
         machine.Run(Trs80Timing.CyclesPerFrame * 3);
-        foreach (char key in "LI") { machine.Bus.Keyboard.Type((byte)key); }
+        foreach (char key in "LIST") { machine.Bus.Keyboard.Type((byte)key); }
         machine.Run((Trs80Timing.ClockHertz / 10) + 12_345);
 
         // On to a cycle where the clock's interrupt is latched and not yet taken.
@@ -98,17 +102,21 @@ public class Trs80MachineStateTests
 
         machine.Bus.Video.CycleInFrame.Should().NotBe(0, "the capture is mid-frame");
         machine.Bus.Disks.IsBusy.Should().BeTrue("the capture is mid-sector");
+        machine.Drives[0].Activity.Should().Be(DeviceActivity.Reading, "the sector's bytes are coming in");
         machine.Bus.InterruptRequested.Should().BeTrue("the clock's interrupt is latched");
         machine.Bus.Keyboard.IsTyping.Should().BeTrue("the capture is mid-keystroke");
 
+        byte ticks = machine.Bus.Peek(0x4001);
         MachineState state = machine.Capture();
         state.Ticks.Should().Be(machine.Processor.CycleCount);
         var first = Record(machine);
 
-        first.Memory[0x4001].Should().NotBe(0, "the clock interrupted");
+        first.Memory[0x4001].Should().NotBe(ticks, "the clock interrupted after the capture");
         machine.Bus.Keyboard.IsTyping.Should().BeFalse("the typed keys went in");
         machine.Bus.Video.Frames.Should().BeGreaterThan(5);
 
+        // A key typed since the capture is dropped with the rest of the run.
+        machine.Bus.Keyboard.Type((byte)'Z');
         machine.Restore(state);
         machine.Processor.CycleCount.Should().Be(state.Ticks);
         Record(machine).Should().BeEquivalentTo(first);
@@ -129,13 +137,15 @@ public class Trs80MachineStateTests
     }
 
     /// <summary>
-    ///  A restore refuses once a drive's medium has been swapped, ejected, written or write-protected, and leaves the
-    ///  machine as it was.
+    ///  A restore refuses once a disk has been swapped, ejected, reinserted, written or write-protected, a disk has
+    ///  gone into an empty drive or another tape into the recorder, and leaves the registers and memory as they were.
     /// </summary>
     /// <param name="change">The change.</param>
     [TestMethod]
     [DataRow("swap")]
     [DataRow("eject")]
+    [DataRow("reinsert")]
+    [DataRow("insert")]
     [DataRow("protect")]
     [DataRow("write")]
     [DataRow("tape")]
@@ -154,6 +164,12 @@ public class Trs80MachineStateTests
             case "eject":
                 machine.Drives[0].Eject();
                 break;
+            case "reinsert":
+                machine.Drives[0].Insert(machine.Drives[0].Eject() ?? disk, "test", "JV1");
+                break;
+            case "insert":
+                machine.Drives[1].Insert(Jv1(), "other", "JV1");
+                break;
             case "protect":
                 disk.IsWriteProtected = true;
                 break;
@@ -165,9 +181,13 @@ public class Trs80MachineStateTests
                 break;
         }
 
-        ulong cycles = machine.Processor.CycleCount;
-        machine.Invoking(target => target.Restore(state)).Should().Throw<InvalidOperationException>();
-        machine.Processor.CycleCount.Should().Be(cycles);
+        Z80Registers registers = machine.Processor.Registers;
+        byte[] memory = [.. Enumerable.Range(0, 0x10000).Select(address => machine.Bus.Peek((ushort)address))];
+        machine.Invoking(target => target.Restore(state)).Should().Throw<InvalidOperationException>()
+            .WithMessage(change == "tape" ? "*Cassette*" : change == "insert" ? "*Drive 1*" : "*Drive 0*");
+
+        machine.Processor.Registers.Should().Be(registers);
+        Enumerable.Range(0, 0x10000).Select(address => machine.Bus.Peek((ushort)address)).Should().Equal(memory);
     }
 
     // A Model I running the active ROM, with a disk in drive 0 and a tape playing.
@@ -206,7 +226,7 @@ public class Trs80MachineStateTests
             machine.Bus.Video.Frames);
     }
 
-    // Ten sectors of 256 bytes on each of 35 tracks, each sector's bytes counting up from its track and sector.
+    // Ten sectors of 256 bytes on each of 35 tracks, each sector's bytes counting up from its number on the disk.
     private static FloppyDisk Jv1()
     {
         byte[] image = new byte[35 * 2560];

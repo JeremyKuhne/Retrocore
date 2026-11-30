@@ -24,7 +24,7 @@ public sealed partial class Trs80Machine
             Processor = machine.Processor.CaptureState();
             Bus = machine.Bus.CaptureState();
             ResetHeld = machine._resetHeld;
-            Media = [.. machine.MediumSlots().Select(MediumMark.Of)];
+            Media = machine.MarkMedia();
         }
 
         /// <summary>

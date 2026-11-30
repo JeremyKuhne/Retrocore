@@ -93,6 +93,11 @@ public sealed class Vic6560 : IVideoSource
     private ushort _noise;
     private bool _noiseBit0;
     private byte _noiseShift;
+
+    // The cycles the voices have not yet run while no sink listened: nothing the processor reads depends on them, so
+    // they catch up only when a sink is attached or a voice's register is written.
+    private long _voicesBehind;
+
     private int _textColumns;
     private int _textRows;
 
@@ -214,7 +219,11 @@ public sealed class Vic6560 : IVideoSource
     public IAudioSink? AudioSink
     {
         get => _pcm.Sink;
-        set => _pcm.Sink = value;
+        set
+        {
+            if (value is not null) { CatchUpVoices(); }
+            _pcm.Sink = value;
+        }
     }
 
     /// <summary>
@@ -262,7 +271,14 @@ public sealed class Vic6560 : IVideoSource
     /// </summary>
     /// <param name="register">The register, 0-15.</param>
     /// <param name="value">The value.</param>
-    public void Write(int register, byte value) => _registers[register & 15] = value;
+    public void Write(int register, byte value)
+    {
+        register &= 15;
+
+        // A voice's register sets its reload and whether it sounds, so the voices run up to now under the old value.
+        if (register is >= 10 and <= 13) { CatchUpVoices(); }
+        _registers[register] = value;
+    }
 
     /// <summary>
     ///  Advances the chip one bus cycle: draws its four dots, runs the sound and moves the beam.
@@ -273,10 +289,19 @@ public sealed class Vic6560 : IVideoSource
         else if (_cycle == 2 && _line == 0) { _textRows = Rows; }
 
         DrawCycle(_line, _cycle, _frame, fetch: true);
-        // While nothing listens the sound is not worked out, but its ticks are counted, so the samples keep their
-        // phase.
-        if (_pcm.Listening) { TickSound(); }
-        else { _pcm.Tick(0); }
+
+        // While nothing listens the voices fall behind, to catch up when they can next be heard, and only the samples'
+        // phase is kept.
+        if (_pcm.Listening)
+        {
+            TickSound();
+        }
+        else
+        {
+            _voicesBehind++;
+            _pcm.Tick(0);
+        }
+
         if (++_cycle == CyclesPerLine)
         {
             _cycle = 0;
@@ -464,15 +489,7 @@ public sealed class Vic6560 : IVideoSource
                 continue;
             }
 
-            if ((_noise & 1) != 0 && !_noiseBit0)
-            {
-                _noiseShift = (byte)((_noiseShift << 1) | ((_noiseShift & 0x80) == 0 && enabled ? 1 : 0));
-            }
-
-            int feedback = ((_noise >> 3) ^ (_noise >> 12) ^ (_noise >> 14) ^ (_noise >> 15)) & 1;
-            _noiseBit0 = (_noise & 1) != 0;
-            _noise = (ushort)((_noise << 1) | (feedback == 0 && enabled ? 0 : 1));
-            _voiceHigh[3] = (_noiseShift & 1) != 0;
+            ReloadNoise(enabled);
         }
 
         int on = 0;
@@ -483,5 +500,62 @@ public sealed class Vic6560 : IVideoSource
 
         float level = on * (_registers[14] & 15) / 60f;
         _pcm.Tick(level);
+    }
+
+    // Steps the noise at its counter's reload: the 16-bit shift register, and the 8-bit ring a rise of its low bit
+    // steps, whose low bit is the voice.
+    private void ReloadNoise(bool enabled)
+    {
+        if ((_noise & 1) != 0 && !_noiseBit0)
+        {
+            _noiseShift = (byte)((_noiseShift << 1) | ((_noiseShift & 0x80) == 0 && enabled ? 1 : 0));
+        }
+
+        int feedback = ((_noise >> 3) ^ (_noise >> 12) ^ (_noise >> 14) ^ (_noise >> 15)) & 1;
+        _noiseBit0 = (_noise & 1) != 0;
+        _noise = (ushort)((_noise << 1) | (feedback == 0 && enabled ? 0 : 1));
+        _voiceHigh[3] = (_noiseShift & 1) != 0;
+    }
+
+    // Runs the voices through the cycles they fell behind, as TickSound would have a cycle at a time: the registers
+    // held still, as a write catches up first, so each counter's steps and reloads follow in closed form; a tone's wave
+    // flips at each reload while it is on, and the noise steps at each, one reload at a time, so a long silence ended
+    // with the noise reloading fast costs up to a step every two cycles it lasted.
+    private void CatchUpVoices()
+    {
+        long behind = _voicesBehind;
+        if (behind == 0) { return; }
+        _voicesBehind = 0;
+        for (int voice = 0; voice < 4; voice++)
+        {
+            int prescale = s_prescale[voice];
+            long elapsed = _prescale[voice] + behind;
+            long steps = elapsed / prescale;
+            _prescale[voice] = (int)(elapsed % prescale);
+            int divider = _divider[voice];
+
+            // From the divider to $7F, and one more step reloads it.
+            long toReload = 0x7F - divider + 1;
+            if (steps < toReload)
+            {
+                _divider[voice] = divider + (int)steps;
+                continue;
+            }
+
+            byte register = _registers[10 + voice];
+            int reload = (register + 1) & 0x7F;
+            long length = 0x7F - reload + 1;
+            long after = steps - toReload;
+            long reloads = 1 + (after / length);
+            _divider[voice] = reload + (int)(after % length);
+            bool enabled = (register & 0x80) != 0;
+            if (voice < 3)
+            {
+                _voiceHigh[voice] = enabled && (_voiceHigh[voice] ^ ((reloads & 1) != 0));
+                continue;
+            }
+
+            for (long count = 0; count < reloads; count++) { ReloadNoise(enabled); }
+        }
     }
 }

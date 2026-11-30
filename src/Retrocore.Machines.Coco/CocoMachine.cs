@@ -201,14 +201,14 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     ulong IMachineClock.Ticks => Bus.TimeUnits;
 
     /// <inheritdoc/>
-    ClockRate IMachineClock.TicksPerSecond => TimeRate;
+    ClockRate IMachineClock.TicksPerSecond => CocoTiming.TimeRate;
 
     /// <inheritdoc/>
     int IMachineClock.ReferenceHertz => ReferenceHertz;
 
     /// <inheritdoc/>
     int IMachineClock.CyclesWithin(ulong ticks, int maximum) =>
-        IMachineClock.Estimate(ticks, maximum, TimeRate, ReferenceHertz);
+        IMachineClock.Estimate(ticks, maximum, CocoTiming.TimeRate, ReferenceHertz);
 
     /// <inheritdoc/>
     ResetKind IMachineLifecycle.Supported => ResetKind.Warm;
@@ -269,9 +269,6 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         if (!((IMemoryInspection)this).CanPoke(address)) { throw new ArgumentException($"${address:X4} is not RAM."); }
         Bus.Write(address, value);
     }
-
-    // The rate time passes at: the crystal's eighth, which the SAM's and GIME's CPU speeds are whole numbers of.
-    private static readonly ClockRate TimeRate = new(143_181_818, 80);
 
     // The slow rate of the CPU, for budgets and typing.
     private static readonly int ReferenceHertz = (int)Math.Round(CocoTiming.ClockHertz);

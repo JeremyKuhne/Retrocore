@@ -179,7 +179,9 @@ public sealed class PcmIntegrator
         ArgumentOutOfRangeException.ThrowIfNegative(ticks);
         if (_sink is null)
         {
-            _silentTicks = (int)((_silentTicks + (long)ticks) % _period);
+            // Short runs, as a machine gives a cycle at a time, need no division.
+            long silent = _silentTicks + (long)ticks;
+            _silentTicks = silent < _period ? (int)silent : (int)(silent % _period);
             return;
         }
 

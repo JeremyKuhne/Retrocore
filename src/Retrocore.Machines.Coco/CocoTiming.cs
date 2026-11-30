@@ -27,6 +27,13 @@ public static class CocoTiming
     public const double ClockHertz = CrystalHertz / 16;
 
     /// <summary>
+    ///  The rate the machine's time units pass at, exactly an eighth of <see cref="CrystalHertz"/>: 143,181,818 every 80
+    ///  seconds, which the SAM's and GIME's CPU speeds are whole numbers of. The NTSC crystal itself is 315/22 MHz, whose
+    ///  eighth, 19,687,500 every 11 seconds, is 1.3 parts in a billion faster.
+    /// </summary>
+    public static readonly ClockRate TimeRate = new(143_181_818, 80);
+
+    /// <summary>
     ///  Time units in a slow CPU cycle.
     /// </summary>
     public const int UnitsPerSlowCycle = 2;

@@ -76,6 +76,11 @@ internal abstract class MachineLoop : DisposableBase
         throw new NotSupportedException("This machine's benchmark cannot change its memory.");
 
     /// <summary>
+    ///  Gets whether a disk drive reports itself busy now: reading, writing or seeking, or its motor running.
+    /// </summary>
+    internal virtual bool DiskBusy => false;
+
+    /// <summary>
     ///  Renders the picture.
     /// </summary>
     /// <returns>The RGBA pixels.</returns>
@@ -124,6 +129,38 @@ internal abstract class MachineLoop : DisposableBase
     /// <param name="prompt">The prompt, such as <c>READY</c>.</param>
     /// <returns>Whether it is shown.</returns>
     internal bool Shows(string prompt) => Rows().Any(row => row.Trim().StartsWith(prompt, StringComparison.Ordinal));
+
+    /// <summary>
+    ///  Gets whether the prompt shows within the next million cycles, running until it does: a program that keeps
+    ///  a drive busy shows its output only now and then, as the screen clears or scrolls.
+    /// </summary>
+    /// <param name="prompt">The prompt, or what the program shows.</param>
+    /// <returns>Whether it showed.</returns>
+    internal bool ShowsWithin(string prompt)
+    {
+        for (int look = 0; look < 50; look++)
+        {
+            if (Shows(prompt)) { return true; }
+            Run(20_000);
+        }
+
+        return Shows(prompt);
+    }
+
+    /// <summary>
+    ///  Gets whether a disk drive reports itself busy within the next two million cycles, looked at every 5,000.
+    /// </summary>
+    /// <returns>Whether one did.</returns>
+    internal bool DiskBusyWithin()
+    {
+        for (int look = 0; look < 400; look++)
+        {
+            if (DiskBusy) { return true; }
+            Run(5_000);
+        }
+
+        return DiskBusy;
+    }
 
     /// <summary>
     ///  Gets a fingerprint of the whole machine as the CPU sees it: the cycle count, all 64K and the picture.

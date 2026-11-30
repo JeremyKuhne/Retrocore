@@ -20,9 +20,10 @@ namespace Retrocore.Perf;
 ///   read them; a machine whose files are missing is left out of the run, with the reason written to the console.
 ///  </para>
 ///  <para>
-///   Setup checks the prompt is on the screen and that running ends exactly where stepping as the debugger does
-///   ends: the cycle count, all 64K and the picture. Cleanup checks every cycle asked for ran and the prompt is still
-///   there, so a loop that broke cannot look fast.
+///   Setup checks that running ends exactly where stepping as the debugger does ends (the cycle count, all 64K and
+///   the picture), that the prompt shows within a million cycles more, and for an active case that a drive reports
+///   itself busy. Cleanup checks every cycle asked for ran and the prompt still shows, so a loop that broke cannot
+///   look fast.
 ///  </para>
 /// </remarks>
 [MemoryDiagnoser]
@@ -59,12 +60,6 @@ public class MachineLoopBenchmarks
         _case = MachineLoopCase.All.Single(machine => machine.Name == Machine);
         _loop = _case.Build();
         _loop.Boot(_case, stepped: false);
-        if (!_loop.Shows(_case.Prompt))
-        {
-            throw new InvalidOperationException(
-                $"{Machine} does not show {_case.Prompt} after booting:{Environment.NewLine}{string.Join(Environment.NewLine, _loop.Rows())}");
-        }
-
         string run = _loop.Fingerprint();
         using (MachineLoop stepped = _case.Build())
         {
@@ -74,6 +69,18 @@ public class MachineLoopBenchmarks
             {
                 throw new InvalidOperationException($"{Machine} runs to {run}, but steps to {expected}.");
             }
+        }
+
+        // Once run and step agree, the loop runs on until its prompt shows, and a busy drive is seen busy.
+        if (!_loop.ShowsWithin(_case.Prompt))
+        {
+            throw new InvalidOperationException(
+                $"{Machine} does not show {_case.Prompt} after booting:{Environment.NewLine}{string.Join(Environment.NewLine, _loop.Rows())}");
+        }
+
+        if (_case.Active && !_loop.DiskBusyWithin())
+        {
+            throw new InvalidOperationException($"{Machine}'s program does not keep a drive busy.");
         }
 
         _settled = _loop.CycleCount;
@@ -125,7 +132,7 @@ public class MachineLoopBenchmarks
             }
 
             Console.WriteLine(FormattableString.Invariant($"{Machine}: ran {ran} cycles of {asked} ({(double)ran / asked:0.0000}x)."));
-            if (!loop.Shows(machine.Prompt))
+            if (!loop.ShowsWithin(machine.Prompt))
             {
                 throw new InvalidOperationException($"{Machine} no longer shows {machine.Prompt}.");
             }

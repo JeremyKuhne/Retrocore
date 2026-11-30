@@ -3,8 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
-using Retrocore.Media.Commodore;
 using Retrocore.Machines.Commodore.C64;
+using Retrocore.Media.Commodore;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Perf;
@@ -26,12 +26,13 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
     internal IReadOnlyList<(ushort Address, byte Value)> Pokes { get; init; } = [];
 
     /// <summary>
-    ///  Gets the emulated seconds it runs after its last boot key, long enough for its prompt to show.
+    ///  Gets the emulated seconds it runs after its last key, boot or typed, long enough for its prompt to show.
     /// </summary>
     internal int Settle { get; init; } = MachineLoop.SettleSeconds;
 
     /// <summary>
-    ///  Gets the emulated seconds it runs before its first boot key, for a boot that asks late, as a DOS does.
+    ///  Gets the emulated seconds it runs before its first key, boot or typed, for a boot that asks late, as a DOS
+    ///  does.
     /// </summary>
     internal int Lead { get; init; }
 
@@ -45,6 +46,11 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
     ///  Gets the emulated seconds before each piece of <see cref="Typed"/>, long enough for the last to have acted.
     /// </summary>
     internal int TypedPause { get; init; } = 2;
+
+    /// <summary>
+    ///  Gets whether it keeps a drive busy, which setup checks the drive reports.
+    /// </summary>
+    internal bool Active => Name.EndsWith("-active", StringComparison.Ordinal);
 
     // The folder of external files the tests read: RETROCORE_CACHE, or %USERPROFILE%\Retrocore.
     private static string ExternalRoot => Environment.GetEnvironmentVariable("RETROCORE_CACHE")
@@ -154,14 +160,14 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
         Launch("coco2-fdc", "OK", "", """{ "machine": "coco", "diskController": true }"""),
         Booted("apple3", ")", "", 60, "apple3", Apple3Disks, "Apple3BusBasic1.23.dsk"),
 
-        // Drives kept busy: a program that lists the disk's directory again and again, as a Fast load's unpaced cycles
-        // would run, and what it lists in place of the prompt.
+        // Drives kept busy, as a Fast load's unpaced cycles run: a program that reads the disk again and again (its
+        // directory, or on the Commodore drives the BAM, with Initialize), and in place of the prompt what it shows.
         new("coco2-fdc-active", "LOOP", "",
             () => null,
-            () => new DebugTargetLoop(new JsonObject
+            () => ScratchDisk(BlankCocoDisk(), disk => new JsonObject
             {
                 ["machine"] = "coco",
-                ["disks"] = new JsonArray(BlankCocoDisk())
+                ["disks"] = new JsonArray(disk)
             }))
         {
             Typed = ["10 DIR:PRINT\"LOOP\"\r20 GOTO 10\rRUN\r"],
@@ -205,11 +211,11 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
         },
         new("vic20-1541-active", "LOOP", "",
             () => null,
-            () => new DebugTargetLoop(new JsonObject
+            () => ScratchDisk(BlankCommodoreDisk(), disk => new JsonObject
             {
                 ["machine"] = "vic20",
                 ["diskUnits"] = new JsonArray(8),
-                ["disks"] = new JsonArray(BlankCommodoreDisk())
+                ["disks"] = new JsonArray(disk)
             }))
         {
             Typed = ["10 OPEN1,8,15,\"I\":CLOSE1:PRINT\"LOOP\":GOTO10\rRUN\r"],
@@ -219,12 +225,12 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
             () => PetDebugTarget.LoadDiskRoms(PetRomDirectory).ContainsKey("4040")
                 ? null
                 : $"the 4040's ROMs, MAME's c4040 set, are not in {PetRomDirectory} (RETROCORE_PET_ROMS).",
-            () => new DebugTargetLoop(new JsonObject
+            () => ScratchDisk(BlankCommodoreDisk(), disk => new JsonObject
             {
                 ["machine"] = "pet",
                 ["diskUnits"] = new JsonArray(8),
                 ["driveRomDirectory"] = PetRomDirectory,
-                ["disks"] = new JsonArray(BlankCommodoreDisk())
+                ["disks"] = new JsonArray(disk)
             }))
         {
             Typed = ["10 OPEN1,8,15,\"I0\":CLOSE1:PRINT\"LOOP\":GOTO10\rRUN\r"],
@@ -249,24 +255,27 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
         params string[] disks)
     {
         string[] paths = [.. disks.Select(disk => Path.Join(folder, disk))];
-        string path = paths.FirstOrDefault(path => !File.Exists(path)) ?? "";
         return new(name, prompt, keys,
-            () => path.Length == 0
-                ? null
-                : $"its disk, {path}, is missing (RETROCORE_CACHE; the Kaypro's RETROCORE_KAYPRO, the Apple III's "
-                    + "RETROCORE_APPLE3_DISKS).",
+            () => paths.FirstOrDefault(image => !File.Exists(image)) is { } missing
+                ? $"its disk, {missing}, is missing (RETROCORE_CACHE; the Kaypro's RETROCORE_KAYPRO, the Apple III's "
+                    + "RETROCORE_APPLE3_DISKS)."
+                : null,
             () => new DebugTargetLoop(new JsonObject
             {
                 ["machine"] = machine,
-                ["disks"] = new JsonArray([.. paths.Select(path => JsonValue.Create(path))])
+                ["disks"] = new JsonArray([.. paths.Select(image => JsonValue.Create(image))])
             }))
         {
             Settle = settle
         };
     }
 
-    // A disk as Disk BASIC's DSKINI leaves it, every byte $FF: an empty directory and every granule free. Each build
-    // writes its own copy, as the machine saves to it.
+    // A machine on a disk made for it, which it deletes once disposed. Each build makes its own, so the two boots
+    // setup compares never share one.
+    private static DebugTargetLoop ScratchDisk(string disk, Func<string, JsonObject> configuration) =>
+        new(configuration(disk), disk);
+
+    // A disk as Disk BASIC's DSKINI leaves it, every byte $FF: an empty directory and every granule free.
     private static string BlankCocoDisk()
     {
         string path = Path.Join(Path.GetTempPath(), $"retrocore-perf-coco-{Guid.NewGuid():N}.dsk");
@@ -276,7 +285,7 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
         return path;
     }
 
-    // A freshly formatted Commodore disk, written to a file of its own for each build.
+    // A freshly formatted Commodore disk.
     private static string BlankCommodoreDisk()
     {
         string path = Path.Join(Path.GetTempPath(), $"retrocore-perf-cbm-{Guid.NewGuid():N}.d64");

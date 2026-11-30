@@ -55,5 +55,90 @@ internal enum Z80Continuation : byte
     /// <summary>
     ///  <c>LD rr,nn</c>: the high byte was read; load the pair.
     /// </summary>
-    LoadPairHigh
+    LoadPairHigh,
+
+    /// <summary>
+    ///  <c>JR e</c> and <c>JR cc,e</c>: the offset was read; branch or finish.
+    /// </summary>
+    JumpRelativeOffset,
+
+    /// <summary>
+    ///  <c>DJNZ e</c>: the internal T-state ended; read the offset.
+    /// </summary>
+    DecrementJumpInternal,
+
+    /// <summary>
+    ///  <c>DJNZ e</c>: the offset was read; decrement B and branch or finish.
+    /// </summary>
+    DecrementJumpOffset,
+
+    /// <summary>
+    ///  <c>JP nn</c> and <c>JP cc,nn</c>: the low byte was read; read the high byte.
+    /// </summary>
+    JumpLow,
+
+    /// <summary>
+    ///  <c>JP nn</c> and <c>JP cc,nn</c>: the high byte was read; jump or not.
+    /// </summary>
+    JumpHigh,
+
+    /// <summary>
+    ///  <c>CALL nn</c> and <c>CALL cc,nn</c>: the low byte was read; read the high byte.
+    /// </summary>
+    CallLow,
+
+    /// <summary>
+    ///  <c>CALL nn</c> and <c>CALL cc,nn</c>: the high byte was read; call or finish.
+    /// </summary>
+    CallHigh,
+
+    /// <summary>
+    ///  <c>CALL</c>: the internal T-state ended; push PC's high byte.
+    /// </summary>
+    CallInternal,
+
+    /// <summary>
+    ///  <c>CALL</c>: PC's high byte was pushed; push its low byte.
+    /// </summary>
+    CallPushedHigh,
+
+    /// <summary>
+    ///  <c>CALL</c>: PC's low byte was pushed; jump.
+    /// </summary>
+    CallPushedLow,
+
+    /// <summary>
+    ///  <c>RET cc</c>: the internal T-state ended; pop or finish.
+    /// </summary>
+    ReturnCondition,
+
+    /// <summary>
+    ///  <c>RET</c> and <c>RET cc</c>: the low byte was popped; pop the high byte.
+    /// </summary>
+    ReturnLow,
+
+    /// <summary>
+    ///  <c>RET</c> and <c>RET cc</c>: the high byte was popped; return.
+    /// </summary>
+    ReturnHigh,
+
+    /// <summary>
+    ///  <c>PUSH rr</c>: the internal T-state ended; push the high byte.
+    /// </summary>
+    PushInternal,
+
+    /// <summary>
+    ///  <c>PUSH rr</c>: the high byte was pushed; push the low byte.
+    /// </summary>
+    PushedHigh,
+
+    /// <summary>
+    ///  <c>POP rr</c>: the low byte was popped; pop the high byte.
+    /// </summary>
+    PopLow,
+
+    /// <summary>
+    ///  <c>POP rr</c>: the high byte was popped; load the pair.
+    /// </summary>
+    PopHigh
 }

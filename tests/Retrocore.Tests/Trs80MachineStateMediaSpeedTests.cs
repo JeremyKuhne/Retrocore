@@ -139,7 +139,7 @@ public sealed class Trs80MachineStateMediaSpeedTests
     ///  A project tape's fast boot, run in slices of varied sizes as the session's probes and polls vary them, and a
     ///  paced boot, run a cycle at a time through the debugger with the fast cassette off, leave the machine the same at
     ///  the same cycle: the deck, the frame count, memory, registers and frame there, and the same bus activity on from
-    ///  there, through SYSTEM's / to the program.
+    ///  there, through SYSTEM's / to the program. In each, a state captured there restores to run the program the same.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -183,15 +183,20 @@ public sealed class Trs80MachineStateMediaSpeedTests
             byte[] frame = Frame(machine);
             Z80Registers registers = machine.Processor.Registers;
 
+            // Captured here, the state restores to run the program the same again.
+            MachineState state = machine.Capture();
             Type(target, "/\r");
-            ulong hash = Run(target, 3_000_000).BusHash;
-            machine.Processor.Registers.PC.Should().BeInRange(Start, Start + 2,"the program runs its JR $");
-            return (position, frames, memory, frame, registers, hash);
+            var run = Run(target, 3_000_000);
+            machine.Processor.Registers.PC.Should().BeInRange(Start, Start + 2, "the program runs its JR $");
+            machine.Restore(state);
+            Type(target, "/\r");
+            Run(target, 3_000_000).Should().BeEquivalentTo(run, "the restored state runs the program the same");
+            return (position, frames, memory, frame, registers, run.BusHash);
         }
     }
 
-    // Runs the fast boot's slices, of the sizes given in turn, until fewer than the next slice and 64 cycles are left
-    // to a cycle, then a cycle at a time to it.
+    // Runs the fast boot's slices, of the sizes given in turn, until no more than the next slice and 64 cycles more are
+    // left to a cycle, then a cycle at a time to it.
     private static void Slices(Trs80DebugTarget target, ulong cycle, int[] sizes)
     {
         Trs80Machine machine = target.Machine;
@@ -232,7 +237,7 @@ public sealed class Trs80MachineStateMediaSpeedTests
     }
 
     // Runs to the prompt after the load, or for the given cycles, hashing the bus and the acceleration every cycle.
-    private static (ulong Cycles, ulong BusHash, byte[] Memory, byte[] Frame, Z80Registers Registers) Load(
+    private static (ulong Cycles, ulong BusHash, byte[] Memory, byte[] Frame, Z80Registers Registers, ulong Frames) Load(
         Trs80DebugTarget target, ulong? until)
     {
         Trs80Machine machine = target.Machine;
@@ -249,11 +254,18 @@ public sealed class Trs80MachineStateMediaSpeedTests
         }
 
         machine.Processor.Registers.PC.Should().Be(Prompt);
-        return (machine.Processor.CycleCount - began, hash, Memory(machine), Frame(machine), machine.Processor.Registers);
+        return (
+            machine.Processor.CycleCount - began,
+            hash,
+            Memory(machine),
+            Frame(machine),
+            machine.Processor.Registers,
+            machine.Bus.Video.Frames);
     }
 
-    // Runs on for the given cycles, hashing every cycle's bus activity.
-    private static (ulong Cycles, ulong BusHash, byte[] Memory, byte[] Frame, Z80Registers Registers) Run(
+    // Runs on for the given cycles, hashing every cycle's bus activity, then takes memory, the frame, the registers and
+    // where the video is in its frames.
+    private static (ulong BusHash, byte[] Memory, byte[] Frame, Z80Registers Registers, ulong Frames, int CycleInFrame) Run(
         Trs80DebugTarget target, int cycles)
     {
         Trs80Machine machine = target.Machine;
@@ -264,7 +276,13 @@ public sealed class Trs80MachineStateMediaSpeedTests
             hash = Hash(hash, machine, target.Accelerated);
         }
 
-        return (machine.Processor.CycleCount, hash, Memory(machine), Frame(machine), machine.Processor.Registers);
+        return (
+            hash,
+            Memory(machine),
+            Frame(machine),
+            machine.Processor.Registers,
+            machine.Bus.Video.Frames,
+            machine.Bus.Video.CycleInFrame);
     }
 
     private static ulong Hash(ulong hash, Trs80Machine machine, bool accelerated)

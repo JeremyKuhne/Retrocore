@@ -29,7 +29,7 @@ namespace Retrocore.Machines.Apple2;
 ///   their edges and colored areas are solid. Text is white; lo-res and double hi-res are as on a composite monitor.
 ///  </para>
 /// </remarks>
-public sealed class Apple2Video : IVideoSource, ICharacterSet
+public sealed partial class Apple2Video : IVideoSource, ICharacterSet
 {
     /// <summary>
     ///  Number of CPU clocks in an NTSC frame.

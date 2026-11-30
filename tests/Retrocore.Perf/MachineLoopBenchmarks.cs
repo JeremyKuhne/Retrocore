@@ -21,7 +21,7 @@ namespace Retrocore.Perf;
 ///  </para>
 ///  <para>
 ///   Setup checks that running ends exactly where stepping as the debugger does ends (the cycle count, all 64K and
-///   the picture), that the prompt shows within a million cycles more, and for an active case that a drive reports
+///   the picture), that the prompt shows within five emulated seconds more, and for an active case that a drive reports
 ///   itself busy. Cleanup checks every cycle asked for ran and the prompt still shows, so a loop that broke cannot
 ///   look fast.
 ///  </para>
@@ -146,7 +146,8 @@ public class MachineLoopBenchmarks
             Console.WriteLine(FormattableString.Invariant($"{Machine}: ran {ran} cycles of {asked} ({(double)ran / asked:0.0000}x)."));
             if (!loop.ShowsWithin(machine.Prompt))
             {
-                throw new InvalidOperationException($"{Machine} no longer shows {machine.Prompt}.");
+                string rows = string.Join(Environment.NewLine, loop.Rows());
+                throw new InvalidOperationException($"{Machine} no longer shows {machine.Prompt}:{Environment.NewLine}{rows}");
             }
         }
         finally

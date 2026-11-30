@@ -15,7 +15,19 @@ namespace Retrocore.Perf;
 /// <param name="scratch">A file made for this machine alone, deleted once it is disposed, or null.</param>
 internal sealed class DebugTargetLoop(JsonObject configuration, string? scratch = null) : MachineLoop
 {
-    private readonly IDebugTarget _target = OffMachine.Build(configuration);
+    private readonly IDebugTarget _target = Fixed(OffMachine.Build(configuration));
+
+    // The Apple III's clock chip reads the host's time, which a run and a step would read differently; both read the
+    // same fixed time instead, as the Model 100's launch sets its clock.
+    private static IDebugTarget Fixed(IDebugTarget target)
+    {
+        if (target is Apple3DebugTarget apple3)
+        {
+            apple3.Machine.Bus.Clock.Now = static () => new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Local);
+        }
+
+        return target;
+    }
 
     /// <inheritdoc/>
     internal override bool DiskBusy

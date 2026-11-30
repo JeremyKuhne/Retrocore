@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Media.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using System.Text.Json.Nodes;
 
@@ -33,6 +34,17 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
     ///  Gets the emulated seconds it runs before its first boot key, for a boot that asks late, as a DOS does.
     /// </summary>
     internal int Lead { get; init; }
+
+    /// <summary>
+    ///  Gets text typed quickly at its prompt once booted, such as a program that keeps a drive busy, each piece
+    ///  <see cref="TypedPause"/> after the last; its <see cref="Prompt"/> is then what that shows.
+    /// </summary>
+    internal IReadOnlyList<string> Typed { get; init; } = [];
+
+    /// <summary>
+    ///  Gets the emulated seconds before each piece of <see cref="Typed"/>, long enough for the last to have acted.
+    /// </summary>
+    internal int TypedPause { get; init; } = 2;
 
     // The folder of external files the tests read: RETROCORE_CACHE, or %USERPROFILE%\Retrocore.
     private static string ExternalRoot => Environment.GetEnvironmentVariable("RETROCORE_CACHE")
@@ -141,6 +153,83 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
         Booted("kaypro2", "A>", "", 10, "kaypro2", KayproDisks, "cpm22-rom149.img"),
         Launch("coco2-fdc", "OK", "", """{ "machine": "coco", "diskController": true }"""),
         Booted("apple3", ")", "", 60, "apple3", Apple3Disks, "Apple3BusBasic1.23.dsk"),
+
+        // Drives kept busy: a program that lists the disk's directory again and again, as a Fast load's unpaced cycles
+        // would run, and what it lists in place of the prompt.
+        new("coco2-fdc-active", "LOOP", "",
+            () => null,
+            () => new DebugTargetLoop(new JsonObject
+            {
+                ["machine"] = "coco",
+                ["disks"] = new JsonArray(BlankCocoDisk())
+            }))
+        {
+            Typed = ["10 DIR:PRINT\"LOOP\"\r20 GOTO 10\rRUN\r"],
+            Settle = 10
+        },
+        Booted("trs80-model1-fdc-active", "DRIVE", "", 10, "trs80-model1", Trs80Disks, "NEWDOS_80sssd_jv1.DSK") with
+        {
+            Lead = 10,
+            TypedPause = 10,
+            Typed = ["BASIC\r", "\r", "10 CMD\"DIR 0\"\r20 GOTO 10\rRUN\r"]
+        },
+        Booted("trs80-model3-fdc-active", "DRIVE", "11/30/86\r\r", 10, "trs80-model3", Trs80Disks, "TRSDOS13.dmk") with
+        {
+            Lead = 10,
+            TypedPause = 10,
+            Typed = ["BASIC\r", "\r", "\r", "10 CMD\"D:0\"\r20 GOTO 10\rRUN\r"]
+        },
+        Booted("trs80-model2-active", "LOOP", "11/30/1986\r12.00.00\r", 10, "trs80-model2", Trs80Disks,
+            "M2TRSDOS20A.imd") with
+        {
+            Lead = 40,
+            TypedPause = 10,
+            Typed = ["BASIC\r", "\r", "10 SYSTEM \"DIR\":PRINT \"LOOP\"\r20 GOTO 10\rRUN\r"]
+        },
+        Booted("kaypro2-active", "MOVCPM", "", 10, "kaypro2", KayproDisks, "cpm22-rom149.img", "MBasic.img") with
+        {
+            Lead = 10,
+            TypedPause = 15,
+            Typed = ["B:MBASIC\r", "10 FILES:GOTO 10\rRUN\r"]
+        },
+        Booted("atari800-810-active", "LOOP", "", 10, "atari800", AtariMedia,
+            "810_Master_Disk_DOS_2.0s_1980_Atari.atr") with
+        {
+            Lead = 30,
+            Typed = ["10 OPEN #1,6,0,\"D:*.*\":CLOSE #1:PRINT \"LOOP\":GOTO 10\rRUN\r"]
+        },
+        Booted("apple3-active", "*BASIC", "", 20, "apple3", Apple3Disks, "Apple3BusBasic1.23.dsk") with
+        {
+            Lead = 60,
+            Typed = ["10 CATALOG:GOTO 10\rRUN\r"]
+        },
+        new("vic20-1541-active", "LOOP", "",
+            () => null,
+            () => new DebugTargetLoop(new JsonObject
+            {
+                ["machine"] = "vic20",
+                ["diskUnits"] = new JsonArray(8),
+                ["disks"] = new JsonArray(BlankCommodoreDisk())
+            }))
+        {
+            Typed = ["10 OPEN1,8,15,\"I\":CLOSE1:PRINT\"LOOP\":GOTO10\rRUN\r"],
+            Settle = 10
+        },
+        new("pet-4040-active", "LOOP", "",
+            () => PetDebugTarget.LoadDiskRoms(PetRomDirectory).ContainsKey("4040")
+                ? null
+                : $"the 4040's ROMs, MAME's c4040 set, are not in {PetRomDirectory} (RETROCORE_PET_ROMS).",
+            () => new DebugTargetLoop(new JsonObject
+            {
+                ["machine"] = "pet",
+                ["diskUnits"] = new JsonArray(8),
+                ["driveRomDirectory"] = PetRomDirectory,
+                ["disks"] = new JsonArray(BlankCommodoreDisk())
+            }))
+        {
+            Typed = ["10 OPEN1,8,15,\"I0\":CLOSE1:PRINT\"LOOP\":GOTO10\rRUN\r"],
+            Settle = 10
+        },
     ];
 
     // A machine that needs nothing outside the repository: its launch assembles its ROMs from the SDK's sources,
@@ -157,18 +246,42 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
         int settle,
         string machine,
         string folder,
-        string disk)
+        params string[] disks)
     {
-        string path = Path.Join(folder, disk);
+        string[] paths = [.. disks.Select(disk => Path.Join(folder, disk))];
+        string path = paths.FirstOrDefault(path => !File.Exists(path)) ?? "";
         return new(name, prompt, keys,
-            () => File.Exists(path)
+            () => path.Length == 0
                 ? null
                 : $"its disk, {path}, is missing (RETROCORE_CACHE; the Kaypro's RETROCORE_KAYPRO, the Apple III's "
                     + "RETROCORE_APPLE3_DISKS).",
-            () => new DebugTargetLoop(new JsonObject { ["machine"] = machine, ["disks"] = new JsonArray(path) }))
+            () => new DebugTargetLoop(new JsonObject
+            {
+                ["machine"] = machine,
+                ["disks"] = new JsonArray([.. paths.Select(path => JsonValue.Create(path))])
+            }))
         {
             Settle = settle
         };
+    }
+
+    // A disk as Disk BASIC's DSKINI leaves it, every byte $FF: an empty directory and every granule free. Each build
+    // writes its own copy, as the machine saves to it.
+    private static string BlankCocoDisk()
+    {
+        string path = Path.Join(Path.GetTempPath(), $"retrocore-perf-coco-{Guid.NewGuid():N}.dsk");
+        byte[] disk = new byte[35 * 18 * 256];
+        disk.AsSpan().Fill(0xFF);
+        File.WriteAllBytes(path, disk);
+        return path;
+    }
+
+    // A freshly formatted Commodore disk, written to a file of its own for each build.
+    private static string BlankCommodoreDisk()
+    {
+        string path = Path.Join(Path.GetTempPath(), $"retrocore-perf-cbm-{Guid.NewGuid():N}.d64");
+        File.WriteAllBytes(path, CbmDosDisk.Format("LOOP", "LP").ToD64());
+        return path;
     }
 
     // Why the Model 100 cannot be built: its launch finds its ROM in none of the places it looks.

@@ -7,8 +7,9 @@ using BenchmarkDotNet.Attributes;
 namespace Retrocore.Perf;
 
 /// <summary>
-///  Measures each machine's loop idling at its prompt: booted from power-on, as a launch builds it, and run
-///  without the debugger's tracking, reported per emulated cycle.
+///  Measures each machine's loop idling at its prompt, or for the cases named <c>-active</c> running a program that
+///  keeps its drive busy: booted from power-on, as a launch builds it, and run without the debugger's tracking,
+///  reported per emulated cycle.
 /// </summary>
 /// <remarks>
 ///  <para>

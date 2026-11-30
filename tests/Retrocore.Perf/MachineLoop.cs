@@ -23,6 +23,9 @@ internal abstract class MachineLoop : DisposableBase
     // The emulated seconds between boot keys, so each question is on the screen before its answer.
     private const int SecondsPerKey = 2;
 
+    // The emulated seconds between the keys of text typed at a prompt, as quickly as a fast typist.
+    private const double SecondsPerTypedKey = 0.1;
+
     /// <summary>
     ///  Gets the cycles counted since power-on.
     /// </summary>
@@ -84,22 +87,34 @@ internal abstract class MachineLoop : DisposableBase
     }
 
     /// <summary>
-    ///  Boots the machine: runs the case's lead, then <see cref="SecondsPerKey"/> before each boot key, then the
-    ///  case's settling time.
+    ///  Boots the machine: runs the case's lead, then <see cref="SecondsPerKey"/> before each boot key, then types
+    ///  the case's text at its prompt, then runs the case's settling time.
     /// </summary>
     /// <param name="machine">The keys the boot asks for, and what to change once it is at its prompt.</param>
     /// <param name="stepped">Whether to step as the debugger does rather than run untracked.</param>
     internal void Boot(MachineLoopCase machine, bool stepped)
     {
-        ulong second = (ulong)machine.Lead;
+        double second = machine.Lead;
         foreach (char key in machine.Keys)
         {
             second += SecondsPerKey;
-            RunTo(second * (ulong)ClockHertz, stepped);
+            RunTo((ulong)(second * ClockHertz), stepped);
             Key(key);
         }
 
-        RunTo((second + (ulong)machine.Settle) * (ulong)ClockHertz, stepped);
+        // Each piece of text follows the last once it has had time to act, as a command that loads BASIC needs.
+        foreach (string text in machine.Typed)
+        {
+            second += machine.TypedPause;
+            foreach (char key in text)
+            {
+                second += SecondsPerTypedKey;
+                RunTo((ulong)(second * ClockHertz), stepped);
+                Key(key);
+            }
+        }
+
+        RunTo((ulong)((second + machine.Settle) * ClockHertz), stepped);
         foreach ((ushort address, byte value) in machine.Pokes) { Poke(address, value); }
     }
 

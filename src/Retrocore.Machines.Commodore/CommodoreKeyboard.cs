@@ -180,6 +180,7 @@ public sealed class CommodoreKeyboard
     public void Clear()
     {
         _columns.AsSpan().Clear();
+        Version++;
         _typed.Clear();
         _current = null;
         _remaining = 0;

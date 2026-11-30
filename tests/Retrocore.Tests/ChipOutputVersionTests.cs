@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore;
 
 namespace Retrocore.Tests;
 
@@ -174,6 +175,43 @@ public class ChipOutputVersionTests
                 default: riot.Reset(); return "reset";
             }
         });
+    }
+
+    /// <summary>
+    ///  The Commodore keyboard's matrix never changes without its version, which the VIC-20 reads to skip reading the
+    ///  rows again: keys pressed and released at random, and every key released at once.
+    /// </summary>
+    [TestMethod]
+    public void KeyboardMatrixNeverChangesUnseen()
+    {
+        Random random = new(1);
+        CommodoreKeyboard keyboard = new(cpuHertz: 1_000_000);
+        CommodoreKey[] keys = Enum.GetValues<CommodoreKey>();
+        Run(random, () => (uint)keyboard.Version, () => Matrix(keyboard), operation =>
+        {
+            if (operation < 100)
+            {
+                CommodoreKey key = keys[random.Next(keys.Length)];
+                bool pressed = random.Next(2) == 0;
+                keyboard.Set(key, pressed);
+                return $"{key} {(pressed ? "down" : "up")}";
+            }
+
+            keyboard.Clear();
+            return "clear";
+        });
+    }
+
+    // The rows for each column alone, which together are the whole matrix.
+    private static ulong Matrix(CommodoreKeyboard keyboard)
+    {
+        ulong matrix = 0;
+        for (int column = 0; column < 8; column++)
+        {
+            matrix = (matrix << 8) | keyboard.ReadRows((byte)~(1 << column));
+        }
+
+        return matrix;
     }
 
     // Everything the VIA drives: port B's driven pins come from its output register or, with ACR7, timer 1's PB7.

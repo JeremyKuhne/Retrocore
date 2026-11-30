@@ -61,7 +61,7 @@ internal sealed record MachineLoopCase(string Name, string Prompt, string Keys, 
 
         // A 4040 on the IEEE-488 bus, idle with no disk in it.
         new("pet-4040", "READY.", "",
-            () => Directory.Exists(Path.Join(PetRomDirectory, "c4040"))
+            () => PetDebugTarget.LoadDiskRoms(PetRomDirectory).ContainsKey("4040")
                 ? null
                 : $"MAME's c4040 set is not in {PetRomDirectory} (RETROCORE_PET_ROMS).",
             () => new DebugTargetLoop(new JsonObject

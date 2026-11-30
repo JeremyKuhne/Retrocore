@@ -43,6 +43,11 @@ public sealed class Cbm4040
     private bool _releaseOverflow;
     private bool _controllerIrq;
 
+    // The 6530's and the VIA's output versions last carried to the read/write logic and the mechanisms.
+    private uint _controllerMiot;
+    private uint _controllerVia;
+    private bool _controllerOutputsKnown;
+
     /// <summary>
     ///  Builds a unit and connects it to the bus.
     /// </summary>
@@ -179,6 +184,7 @@ public sealed class Cbm4040
     /// </summary>
     public void Reset()
     {
+        _controllerOutputsKnown = false;
         UpdateInputs();
         Riot0.Reset();
         Riot1.Reset();
@@ -319,6 +325,15 @@ public sealed class Cbm4040
     /// </summary>
     internal void UpdateControllerOutputs()
     {
+        // The read/write logic and the mechanisms follow the 6530's and the VIA's outputs alone.
+        if (_controllerOutputsKnown && Miot.OutputVersion == _controllerMiot && Via.OutputVersion == _controllerVia)
+        {
+            return;
+        }
+
+        _controllerMiot = Miot.OutputVersion;
+        _controllerVia = Via.OutputVersion;
+        _controllerOutputsKnown = true;
         byte select = Miot.PortBOutput;
         Fdc.WriteData = Miot.PortAOutput;
         Fdc.DriveSelect = select & 1;

@@ -89,6 +89,18 @@ public sealed class Pia6821
     public bool CB2Output => _b.C2Out;
 
     /// <summary>
+    ///  Gets a count that changes whenever what the PIA drives may have changed: <see cref="PortAOutput"/>,
+    ///  <see cref="PortBOutput"/>, <see cref="CA2Output"/> or <see cref="CB2Output"/>.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A machine that wires the outputs to other devices can skip doing so while the count is the one it last saw.
+    ///   The count can change without an output changing, but an output never changes without the count.
+    ///  </para>
+    /// </remarks>
+    public uint OutputVersion { get; private set; }
+
+    /// <summary>
     ///  Gets whether IRQA is asserted.
     /// </summary>
     public bool InterruptA => _a.Interrupt;
@@ -104,7 +116,13 @@ public sealed class Pia6821
     public bool CA1
     {
         get => _a.C1;
-        set => _a.SetC1(value);
+        set
+        {
+            // An active edge returns a strobe that waits for it.
+            bool c2 = _a.C2Out;
+            _a.SetC1(value);
+            if (_a.C2Out != c2) { OutputVersion++; }
+        }
     }
 
     /// <summary>
@@ -113,7 +131,12 @@ public sealed class Pia6821
     public bool CB1
     {
         get => _b.C1;
-        set => _b.SetC1(value);
+        set
+        {
+            bool c2 = _b.C2Out;
+            _b.SetC1(value);
+            if (_b.C2Out != c2) { OutputVersion++; }
+        }
     }
 
     /// <summary>
@@ -160,7 +183,9 @@ public sealed class Pia6821
                 // Port A reads its pins, output pins included.
                 byte a = (byte)((_a.Output & _a.Direction) | (PortAInput & ~_a.Direction));
                 _a.ClearFlags();
+                bool c2 = _a.C2Out;
                 _a.Strobe();
+                if (_a.C2Out != c2) { OutputVersion++; }
                 return a;
             case 1:
                 return _a.Control;
@@ -219,6 +244,7 @@ public sealed class Pia6821
     /// <param name="value">The value.</param>
     public void Write(int register, byte value)
     {
+        OutputVersion++;
         switch (register & 3)
         {
             case 0:
@@ -253,5 +279,6 @@ public sealed class Pia6821
         _b = new Pia6821Port { C1 = _b.C1, C2In = _b.C2In };
         _a.C2Out = true;
         _b.C2Out = true;
+        OutputVersion++;
     }
 }

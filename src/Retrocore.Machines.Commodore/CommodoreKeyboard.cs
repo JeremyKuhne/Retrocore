@@ -54,6 +54,11 @@ public sealed class CommodoreKeyboard
     public bool IsTyping => _current is not null || _typed.Count != 0;
 
     /// <summary>
+    ///  Gets a counter that changes whenever a key goes up or down, so the bus knows to read the matrix again.
+    /// </summary>
+    internal int Version { get; private set; }
+
+    /// <summary>
     ///  Presses or releases a key.
     /// </summary>
     /// <param name="key">The key.</param>
@@ -63,7 +68,9 @@ public sealed class CommodoreKeyboard
         int place = Place(key);
         int column = place >> 3;
         byte bit = (byte)(1 << (place & 7));
-        _columns[column] = pressed ? (byte)(_columns[column] | bit) : (byte)(_columns[column] & ~bit);
+        byte old = _columns[column];
+        _columns[column] = pressed ? (byte)(old | bit) : (byte)(old & ~bit);
+        if (_columns[column] != old) { Version++; }
     }
 
     /// <summary>

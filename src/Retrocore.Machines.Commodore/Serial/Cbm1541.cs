@@ -51,6 +51,11 @@ public sealed class Cbm1541
     // Whether SO was pulsed within a microsecond and is let go after the processor's next cycle has seen it.
     private bool _releaseOverflow;
 
+    // The VIAs' output versions last carried to the bus and to the mechanism and gate array.
+    private uint _busOutputs;
+    private uint _diskOutputs;
+    private bool _diskOutputsKnown;
+
     /// <summary>
     ///  Builds a drive and connects it to the bus.
     /// </summary>
@@ -159,6 +164,7 @@ public sealed class Cbm1541
         _irq = false;
         _overflow = false;
         _releaseOverflow = false;
+        _diskOutputsKnown = false;
         UpdateInputs();
         UpdateOutputs();
     }
@@ -225,7 +231,23 @@ public sealed class Cbm1541
     /// </summary>
     internal void UpdateOutputs()
     {
-        UpdateBusOutputs((_bus.Low & SerialLines.Atn) != 0);
+        // ATN comes from the computer, which doesn't run within the drive's cycle, so the bus's outputs only need
+        // carrying again if VIA 1's changed since UpdateInputs carried them.
+        if (Via1.OutputVersion != _busOutputs)
+        {
+            UpdateBusOutputs((_bus.Low & SerialLines.Atn) != 0);
+        }
+
+        // The mechanism and the gate array's controls follow VIA 2's outputs alone: port B's pins that they read are
+        // either driven or read the inputs' constant zeros. Unchanged, they need nothing, and nor does the gate array's
+        // side of VIA 2's inputs, which the update after the gate array's advance sets before anything reads them.
+        if (_diskOutputsKnown && Via2.OutputVersion == _diskOutputs)
+        {
+            return;
+        }
+
+        _diskOutputs = Via2.OutputVersion;
+        _diskOutputsKnown = true;
 
         // Port B's undriven pins read what the inputs hold, so those go first.
         UpdateDiskInputs();
@@ -244,6 +266,7 @@ public sealed class Cbm1541
     // DATA is pulled by PB1, or by the XOR of ATN held and ATNA; CLK by PB3.
     private void UpdateBusOutputs(bool atn)
     {
+        _busOutputs = Via1.OutputVersion;
         byte bus = Via1.PortBOutput;
         bool acknowledge = (bus & 0x10) != 0;
         Port.Pull(SerialLines.Data, (bus & 0x02) != 0 || (atn ^ acknowledge));
@@ -253,8 +276,10 @@ public sealed class Cbm1541
     // VIA 2 reads the gate array: its byte, SYNC and write protect.
     private void UpdateDiskInputs()
     {
+        // Setting a level the pins already have does nothing, so only a change is set.
         bool writeProtect = _blocked > 0 || GateArray.WriteProtect;
-        Via2.PortBInput = (byte)((writeProtect ? 0 : 0x10) | (GateArray.Sync ? 0x80 : 0));
+        byte portB = (byte)((writeProtect ? 0 : 0x10) | (GateArray.Sync ? 0x80 : 0));
+        if (Via2.PortBInput != portB) { Via2.PortBInput = portB; }
         Via2.PortAInput = GateArray.ReadData;
     }
 

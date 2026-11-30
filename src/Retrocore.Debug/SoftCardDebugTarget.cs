@@ -376,7 +376,13 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     public ReadOnlySpan<byte> RenderVideo() => _host.RenderVideo();
 
     /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => _host.VideoSize;
+
+    /// <inheritdoc cref="IDebugTarget.TakeAudio()"/>
     public JsonObject? TakeAudio() => _host.TakeAudio();
+
+    /// <inheritdoc cref="IDebugTarget.TakeAudio(out PcmBlock)"/>
+    public bool TakeAudio(out PcmBlock block) => _host.TakeAudio(out block);
 
     /// <inheritdoc/>
     public bool Key(int code) => _host.Key(code);

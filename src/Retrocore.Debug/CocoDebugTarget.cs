@@ -386,6 +386,9 @@ internal sealed partial class CocoDebugTarget
         return _pixels;
     }
 
+    /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (_machine.Bus.VideoOutput.Width, _machine.Bus.VideoOutput.Height);
+
     private string RomText()
     {
         if (_machine.Model == CocoModel.Coco3)

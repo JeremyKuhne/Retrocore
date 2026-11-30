@@ -530,14 +530,19 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         _soundMode = mode;
     }
 
-    /// <inheritdoc/>
-    public JsonObject? TakeAudio()
+    /// <inheritdoc cref="IDebugTarget.TakeAudio()"/>
+    public JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
+
+    /// <inheritdoc cref="IDebugTarget.TakeAudio(out PcmBlock)"/>
+    public bool TakeAudio(out PcmBlock block)
     {
-        if (_sound is null) { return null; }
-        _machine.Bus.Audio.Flush();
-        return _sound.Take() is { } samples
-            ? new JsonObject { ["rate"] = _sound.SampleRate, ["channels"] = _sound.Channels, ["samples"] = samples }
-            : null;
+        if (_sound is null)
+        {
+            block = default;
+            return false;
+        }
+
+        return _sound.Take(_machine, out block);
     }
 
     // A Disk II in slot six reads a floppy image; a .po, .hdv or .2mg image goes to the slot seven block device unless
@@ -1986,6 +1991,9 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         _machine.Bus.Video.RenderScannedBitmap(_pixels);
         return _pixels;
     }
+
+    /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (Apple2Video.Width, Apple2Video.Height);
 
     // apple2/text: the whole frame, with the text screen's own 1-bit-per-dot bitmap besides the video.
     private JsonObject TextFrame()

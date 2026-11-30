@@ -400,6 +400,9 @@ internal sealed partial class PetDebugTarget
     }
 
     /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (_machine.Video.Width, _machine.Video.Height);
+
+    /// <inheritdoc/>
     public IReadOnlyList<HardwareRow> Hardware()
     {
         PetMachine machine = _machine;

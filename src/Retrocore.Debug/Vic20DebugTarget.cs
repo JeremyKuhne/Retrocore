@@ -341,6 +341,9 @@ internal sealed partial class Vic20DebugTarget
     }
 
     /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (_machine.Vic.Width, _machine.Vic.Height);
+
+    /// <inheritdoc/>
     public IReadOnlyList<HardwareRow> Hardware()
     {
         Vic20Machine machine = _machine;

@@ -327,6 +327,9 @@ internal sealed partial class BbcDebugTarget
     }
 
     /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (_machine.Video.Width, _machine.Video.Height);
+
+    /// <inheritdoc/>
     public IReadOnlyList<HardwareRow> Hardware()
     {
         bool modelB = _machine.Model == BbcModel.ModelB;

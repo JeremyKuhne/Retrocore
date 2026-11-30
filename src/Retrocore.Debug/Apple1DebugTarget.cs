@@ -405,6 +405,9 @@ internal sealed partial class Apple1DebugTarget
     }
 
     /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (_machine.Terminal.Width, _machine.Terminal.Height);
+
+    /// <inheritdoc/>
     public IReadOnlyList<HardwareRow> Hardware()
     {
         Apple1Configuration configuration = _machine.Configuration;

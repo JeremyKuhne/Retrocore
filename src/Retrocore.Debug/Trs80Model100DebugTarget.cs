@@ -308,6 +308,9 @@ internal sealed partial class Trs80Model100DebugTarget
     }
 
     /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (Trs80Model100Lcd.Width, Trs80Model100Lcd.Height);
+
+    /// <inheritdoc/>
     public IReadOnlyList<HardwareRow> Hardware()
     {
         Trs80Model100Bus bus = _machine.Bus;

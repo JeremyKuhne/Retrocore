@@ -629,6 +629,12 @@ internal interface IDebugTarget : IDebugMemory
     ReadOnlySpan<byte> RenderVideo();
 
     /// <summary>
+    ///  Gets the size of the frame <see cref="RenderVideo"/> renders, which <see cref="DisplayState"/>'s
+    ///  <c>video</c> object gives as its <c>width</c> and <c>height</c>.
+    /// </summary>
+    (int Width, int Height) VideoSize { get; }
+
+    /// <summary>
     ///  Gets the whole display frame, its pixels included as base64, for a request.
     /// </summary>
     /// <param name="running">Whether the machine is running.</param>
@@ -647,7 +653,18 @@ internal interface IDebugTarget : IDebugMemory
     ///  The <c>rate</c>, <c>channels</c> and base64 16-bit PCM <c>samples</c>, or null when sound is off or nothing
     ///  has collected.
     /// </returns>
-    JsonObject? TakeAudio() => null;
+    JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
+
+    /// <summary>
+    ///  Takes the audio the machine made since the last call as 16-bit PCM, for a player in the same process.
+    /// </summary>
+    /// <param name="block">The samples, valid until the machine makes or takes more sound.</param>
+    /// <returns>Whether sound is on and any samples had collected.</returns>
+    bool TakeAudio(out PcmBlock block)
+    {
+        block = default;
+        return false;
+    }
 
     /// <summary>
     ///  Types a key.

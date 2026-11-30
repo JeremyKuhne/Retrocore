@@ -601,14 +601,19 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
         return true;
     }
 
-    /// <inheritdoc/>
-    public JsonObject? TakeAudio()
+    /// <inheritdoc cref="IDebugTarget.TakeAudio()"/>
+    public JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
+
+    /// <inheritdoc cref="IDebugTarget.TakeAudio(out PcmBlock)"/>
+    public bool TakeAudio(out PcmBlock block)
     {
-        if (_sound is null) { return null; }
-        _machine.Bus.Audio.Flush();
-        return _sound.Take() is { } samples
-            ? new JsonObject { ["rate"] = _sound.SampleRate, ["channels"] = _sound.Channels, ["samples"] = samples }
-            : null;
+        if (_sound is null)
+        {
+            block = default;
+            return false;
+        }
+
+        return _sound.Take(_machine, out block);
     }
 
     /// <summary>
@@ -715,6 +720,9 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
         DebugScreens.Show(_pixels, _screen);
         return _pixels;
     }
+
+    /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (_machine.Video.Width, _machine.Video.Height);
 
     /// <inheritdoc/>
     public IReadOnlyList<HardwareRow> Hardware()

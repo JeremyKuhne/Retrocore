@@ -267,6 +267,9 @@ internal sealed partial class KayproDebugTarget
         return _pixels;
     }
 
+    /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
+
     // A video RAM offset's place on the screen.
     private static string Line(int offset) => (offset % KayproVideo.LineBytes) < KayproVideo.Columns && offset / KayproVideo.LineBytes < KayproVideo.Rows
         ? $"line {offset / KayproVideo.LineBytes}, column {offset % KayproVideo.LineBytes}"

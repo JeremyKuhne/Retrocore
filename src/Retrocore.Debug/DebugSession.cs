@@ -2291,7 +2291,7 @@ internal sealed partial class DebugSession
                     if (token.IsCancellationRequested) { return; }
 
                     // Sound made while stopped would play as a burst; the panel hears only what runs from here.
-                    Target.TakeAudio();
+                    Target.TakeAudio(out _);
                     paceCycles = Target.MachineTicks;
                     StartMeasuring();
                     _running = token;
@@ -2399,7 +2399,7 @@ internal sealed partial class DebugSession
                             }
                             else
                             {
-                                Target.TakeAudio();
+                                Target.TakeAudio(out _);
                             }
 
                             NotifyStatus();

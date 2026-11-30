@@ -339,6 +339,9 @@ internal sealed partial class AltairDebugTarget
     }
 
     /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (_machine.Terminal.Width, _machine.Terminal.Height);
+
+    /// <inheritdoc/>
     public IReadOnlyList<HardwareRow> Hardware()
     {
         AltairConfiguration configuration = _machine.Configuration;

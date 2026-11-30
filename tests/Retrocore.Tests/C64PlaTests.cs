@@ -176,6 +176,31 @@ public class C64PlaTests
         return sum;
     }
 
+    /// <summary>
+    ///  The precomputed bank maps give, at every address in every configuration, for reads and writes, what decoding
+    ///  the lines gives.
+    /// </summary>
+    [TestMethod]
+    public void BankMapsMatchTheDecodedLines()
+    {
+        for (int lines = 0; lines < 32; lines++)
+        {
+            foreach (bool write in (bool[])[false, true])
+            {
+                C64Bank[] map = C64Pla.ProcessorMap(lines, write);
+                map.Should().HaveCount(16);
+                for (int address = 0; address <= 0xFFFF; address++)
+                {
+                    C64Bank expected = C64Pla.Decode(address, lines, write);
+                    if (C64Pla.Processor(address, lines, write) != expected || map[address >> 12] != expected)
+                    {
+                        Assert.Fail($"${address:X4} with lines {lines}, write {write}: expected {expected}.");
+                    }
+                }
+            }
+        }
+    }
+
     private static bool[] Fuses()
     {
         string path = Path.Join(C64MachineTests.RomDirectory, "906114-01.u17");

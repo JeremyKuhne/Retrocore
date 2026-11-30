@@ -140,7 +140,7 @@ public class CocoTimingTests
 
     /// <summary>
     ///  Each cycle of Extended Color BASIC booting and idling takes the time its bus access gives it at the slow,
-    ///  address-dependent and fast rates and in both maps: in the address-dependent rate 2 units for RAM, the
+    ///  address-dependent and fast (3) rates and in both maps: in the address-dependent rate 2 units for RAM, the
     ///  all-RAM map's upper 32K and PIA 0, and 1 for ROM, the other devices and dead cycles.
     /// </summary>
     [TestMethod]

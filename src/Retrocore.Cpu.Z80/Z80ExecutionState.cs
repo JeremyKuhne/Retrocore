@@ -85,9 +85,16 @@ internal struct Z80ExecutionState
     internal Z80Operation Operation;
 
     /// <summary>
-    ///  The step within it.
+    ///  The step within it: for the whole instruction, or until a common family names its
+    ///  <see cref="Continuation"/>.
     /// </summary>
     internal byte Step;
+
+    /// <summary>
+    ///  What a common instruction does when the current machine cycle ends, or
+    ///  <see cref="Z80Continuation.None"/> to continue through <see cref="Operation"/> and <see cref="Step"/>.
+    /// </summary>
+    internal Z80Continuation Continuation;
 
     /// <summary>
     ///  The opcode, after any prefixes.

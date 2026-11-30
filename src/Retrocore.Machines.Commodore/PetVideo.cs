@@ -76,6 +76,11 @@ public sealed class PetVideo : IVideoSource, ICharacterSet
     /// <inheritdoc/>
     public int CyclesPerFrame => PetTiming.CyclesPerFrame;
 
+    /// <summary>
+    ///  Gets the frames the beam has finished since power on: one each time it returns to the top.
+    /// </summary>
+    public ulong Frames { get; internal set; }
+
     /// <inheritdoc/>
     int ICharacterSet.CharacterWidth => 8;
 

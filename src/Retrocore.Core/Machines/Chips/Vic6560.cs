@@ -184,6 +184,11 @@ public sealed class Vic6560 : IVideoSource
     public int CyclesPerFrame => CyclesPerLine * LinesPerFrame;
 
     /// <summary>
+    ///  Gets the frames the beam has finished since power on: one each time it returns to the top.
+    /// </summary>
+    public ulong Frames { get; private set; }
+
+    /// <summary>
     ///  Gets the raster line the beam is on.
     /// </summary>
     public int Line => _line;
@@ -291,7 +296,11 @@ public sealed class Vic6560 : IVideoSource
         if (++_cycle == CyclesPerLine)
         {
             _cycle = 0;
-            if (++_line == LinesPerFrame) { _line = 0; }
+            if (++_line == LinesPerFrame)
+            {
+                _line = 0;
+                Frames++;
+            }
         }
     }
 

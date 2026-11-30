@@ -30,11 +30,15 @@ that runs *after* sees that access.
 
 ## Held 6502 cycles
 
-The 6502 cores take RDY as `ProcessorSignals.ReadyStall` (also `ReadStall`). On a cycle with it held, the core
-performs the cycle's access on the bus, then sets the cycle's `IsStalled` and puts its state back as it was, so the
-next cycle runs the same access again. An NMOS 6502 holds only reads; the CMOS variants hold writes too. Only the
-Atari (WSYNC) and the C64 (bad lines) assert RDY. The C64's bus reads without side effects while it holds the CPU; the
-Atari's doesn't.
+The 6502 cores take RDY as `ProcessorSignals.ReadyStall` (also `ReadStall`). An NMOS 6502 holds only reads; the CMOS
+variants hold writes too. On a held read the core reads on the bus, sets the cycle's `IsStalled` and puts its state
+back as it was, so the next cycle reads again: a held read reaches the bus on every held cycle and once more when it
+completes, as the chip repeats it (MOS's MCS6500 hardware manual; Altirra Hardware Reference Manual, section 4.9). A
+held CMOS write stays off the bus until the cycle that completes it. `IProcessorBus` states this contract.
+
+Only the Atari (WSYNC) and the C64 (bad lines) assert RDY. The Atari's bus lets each repeat through, with its side
+effects: the PIA's repeated data reads act as one, as the chip's do. The C64's bus reads without side effects while
+it holds the CPU, so a held read's side effects run once, on the cycle that completes it.
 
 ## Source
 

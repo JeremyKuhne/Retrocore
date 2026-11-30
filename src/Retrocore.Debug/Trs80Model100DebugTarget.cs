@@ -5,7 +5,6 @@
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
-using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using Retrocore.Basic;
 using Retrocore.Machines.Trs80Model100;
@@ -29,7 +28,8 @@ namespace Retrocore.Debug;
 ///   BREAK, the same key with SHIFT.
 ///  </para>
 /// </remarks>
-internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordingTarget
+internal sealed partial class Trs80Model100DebugTarget
+    : MachineDebugTarget<I8080Stepper<Trs80Model100DebugTarget.Core>>, IDebugTarget, IRecordingTarget
 {
     /// <summary>
     ///  The LCD's own colors, the only screen it has.
@@ -40,13 +40,7 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     private static readonly string[] s_screens = [LcdScreen];
 
     private readonly Trs80Model100Machine _machine;
-    private readonly I8080CallStack _calls;
     private readonly byte[] _pixels = new byte[Trs80Model100Lcd.Width * Trs80Model100Lcd.Height * 4];
-    private DebugFrame _beforeInstruction;
-    private bool _instruction;
-    private bool _fetched;
-    private bool _acknowledged;
-    private bool _resetPending;
     private string? _ramImagePath;
 
     // The emulated seconds the ROM takes to reach its menu after the power comes on.
@@ -57,9 +51,10 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     /// </summary>
     /// <param name="machine">The machine.</param>
     internal Trs80Model100DebugTarget(Trs80Model100Machine machine)
+        : base(machine)
     {
         _machine = machine;
-        _calls = new(this, is8085: true);
+        Stepper = new(new Core(this, machine), this, is8085: true);
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = _ => VideoFrame(),
@@ -67,7 +62,7 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
-                return new JsonObject { ["mode"] = _soundMode };
+                return new JsonObject { ["mode"] = SoundMode };
             }
         };
     }
@@ -115,23 +110,6 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   A halted 8085, as the ROM halts waiting for a key, is between instructions in each idle state, with PC past
-    ///   its HLT; it is not at a boundary for the debugger until an interrupt or reset sends it on, nor while the
-    ///   power is off, as the Altair's 8080 is not.
-    ///  </para>
-    /// </remarks>
-    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary && !IsIdle;
-
-    /// <inheritdoc/>
-    public bool InInstruction => _instruction;
-
-    /// <inheritdoc/>
-    /// <remarks>Halted, the CPU waits for an interrupt; turned off, for the power switch.</remarks>
-    public bool IsIdle => _machine.IsPoweredOff || _machine.Processor.IsHalted;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
     ///   The 8085's TRAP and RST 5.5 to 7.5 as well as INTR's acknowledge: RST 7.5 comes every 3.9 ms, so an
     ///   instruction it lands on is met once, when it runs after the handler returns.
     ///  </para>
@@ -139,30 +117,13 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
-    public ulong CycleCount => _machine.Processor.CycleCount;
-
-    /// <inheritdoc/>
-    public ulong MachineTicks => Clock.Ticks;
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Machine ticks keep counting while the CPU is powered off, so they diverge from <see cref="CycleCount"/>.
+    ///   Machine ticks keep counting while the CPU is powered off, so they diverge from
+    ///   <see cref="IDebugTarget.CycleCount"/>.
     ///  </para>
     /// </remarks>
     public bool HasOwnMachineClock => true;
-
-    /// <inheritdoc/>
-    public IMachineClock Clock => _machine;
-
-    /// <inheritdoc/>
-    public IMemoryInspection MemoryInspection => _machine;
-
-    /// <inheritdoc/>
-    public int ClockHertz => Clock.ReferenceHertz;
-
-    /// <inheritdoc/>
-    public IDebugCallStack CallStack => _calls;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -185,9 +146,6 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     /// <inheritdoc/>
     /// <remarks>The ROM's variables and hooks, from <c>$F5F0</c>.</remarks>
     public (string Name, ushort Start, int Length) MemoryScope => ("System RAM", 0xF5F0, 256);
-
-    /// <inheritdoc/>
-    public int MaximumKey => 140;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -220,70 +178,8 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     }
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
-
-    /// <inheritdoc/>
-    public Enum ReadArea(ushort address) => _machine.Bus.Area(address);
-
-    /// <inheritdoc/>
     public int? PointsTo(IsaRegister register, long value) =>
         register.Bits >= 16 && register.Name != "PSW" ? (int)(value & 0xFFFF) : null;
-
-    /// <inheritdoc/>
-    public bool StepCycle()
-    {
-        if (_machine.IsPoweredOff)
-        {
-            // Losing power abandons any instruction in flight; power-on resets the CPU to a fresh boundary.
-            _instruction = false;
-            _machine.StepCycle();
-            return false;
-        }
-
-        if (_machine.Processor.IsInstructionBoundary && !_instruction)
-        {
-            _beforeInstruction = Frame;
-            _instruction = true;
-            _fetched = false;
-            _acknowledged = false;
-        }
-
-        _machine.StepCycle();
-        _fetched |= _machine.Processor.FetchedOpcode;
-        _acknowledged |= _machine.LastCycle.Operation == BusOperation.InterruptAcknowledge;
-        if (_machine.Processor.IsInstructionBoundary && _instruction)
-        {
-            _instruction = false;
-            TrackBasic();
-
-            // An INTR's acknowledge fetches the device's opcode; TRAP and RST 5.5-7.5 fetch nothing, but push the
-            // program counter, which the call stack checks. A halted CPU's idle states do neither.
-            DebugFrame after = Frame;
-            if (_fetched)
-            {
-                _calls.Complete(_beforeInstruction, after, _acknowledged);
-            }
-            else if (after.StackPointer != _beforeInstruction.StackPointer)
-            {
-                _calls.Complete(_beforeInstruction, after, interrupt: true);
-            }
-        }
-
-        return _machine.Processor.FetchedOpcode;
-    }
-
-    /// <inheritdoc/>
-    public void RunCycles(int cycles)
-    {
-        for (int count = 0; count < cycles; count++)
-        {
-            _machine.StepCycle();
-            if (_machine.Processor.IsInstructionBoundary && !_machine.IsPoweredOff) { TrackBasic(); }
-        }
-
-        _calls.Reset();
-        _instruction = false;
-    }
 
     /// <inheritdoc/>
     public (ushort Target, int Length)? CallAt(ushort address)
@@ -299,20 +195,6 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
 
     /// <inheritdoc/>
     public string? Trap(ushort address) => null;
-
-    /// <inheritdoc/>
-    public void Poke(ushort address, byte value)
-    {
-        if (!CanPoke(address))
-        {
-            throw new ArgumentException($"${address:X4} is not RAM.");
-        }
-
-        MemoryInspection.Poke(address, value);
-    }
-
-    /// <inheritdoc/>
-    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public void Load(int address, ReadOnlySpan<byte> bytes)
@@ -354,33 +236,16 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
     public bool InRom(ushort address) => _machine.Bus.Area(address) is Trs80Model100MemoryArea.Rom or Trs80Model100MemoryArea.OptionRom;
 
     /// <inheritdoc/>
-    public bool Key(int code) => code is >= 0 and <= 140 && _machine.Keyboard.Type((byte)code);
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The RESET button, which is the power switch's restart: the CPU starts at $0000 with the devices reset, and the
     ///   ROM finds RAM still valid. It turns a machine that software turned off back on.
     ///  </para>
     /// </remarks>
-    public void Reset()
+    public override void Reset()
     {
-        _machine.PowerOn();
-        _calls.Reset();
-        _instruction = false;
-        _resetPending = true;
-    }
-
-    /// <inheritdoc/>
-    public bool TakeResetStop()
-    {
-        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry)
-        {
-            return false;
-        }
-
-        _resetPending = false;
-        return true;
+        base.Reset();
+        Stepper.Forget();
     }
 
     /// <summary>
@@ -429,7 +294,7 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
         ["poweredOff"] = _machine.IsPoweredOff,
         ["video"] = VideoState(),
         ["media"] = MediaState(),
-        ["sound"] = _soundMode,
+        ["sound"] = SoundMode,
         ["screen"] = LcdScreen,
         ["screens"] = Screens.ToJsonArray(),
         ["running"] = running
@@ -500,7 +365,7 @@ internal sealed partial class Trs80Model100DebugTarget : IDebugTarget, IRecordin
             new(
                 "sound",
                 "Sound",
-                _soundMode == "off" ? "off" : "piezo buzzer",
+                SoundMode == "off" ? "off" : "piezo buzzer",
                 "The launch's sound option: the buzzer, from port B bit 5 or the 81C55's timer."),
             new("io", "Serial, modem, printer, wand", "not connected", "Coming in later phases.")
         ];

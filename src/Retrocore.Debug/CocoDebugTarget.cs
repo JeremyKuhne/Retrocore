@@ -4,7 +4,6 @@
 
 using Retrocore.Cpu.M6809;
 using Retrocore.Isa;
-using Retrocore.Machines;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -15,30 +14,24 @@ namespace Retrocore.Debug;
 ///  The TRS-80 Color Computer 1, 2 or 3 as the debugger sees it: a 6809, the SAM's or GIME's memory map, the
 ///  text screen, keyboard, cassette, sound and disks.
 /// </summary>
-internal sealed partial class CocoDebugTarget : IDebugTarget
+internal sealed partial class CocoDebugTarget
+    : MachineDebugTarget<M6809Stepper<CocoDebugTarget.Core>>, IDebugTarget
 {
     private static readonly DebugRegisters s_registers = new(M6809Isa.Description);
 
     private readonly CocoMachine _machine;
-    private readonly M6809CallStack _calls;
     private readonly byte[] _pixels;
-    private DebugFrame _beforeInstruction;
-    private bool _instruction;
-    private DebugAudioSink? _sound;
-    private string _soundMode = "off";
     private string _screen = DebugScreens.Color;
-
-    // A reset button press whose handler has not yet started.
-    private bool _resetPending;
 
     /// <summary>
     ///  Creates the target for a launched Color Computer.
     /// </summary>
     /// <param name="machine">The machine.</param>
     internal CocoDebugTarget(CocoMachine machine)
+        : base(machine)
     {
         _machine = machine;
-        _calls = new(this);
+        Stepper = new(new Core(machine), this);
         Machines.IVideoSource video = machine.Bus.VideoOutput;
         _pixels = new byte[video.Width * video.Height * 4];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
@@ -48,7 +41,7 @@ internal sealed partial class CocoDebugTarget : IDebugTarget
             ["retro/sound"] = args =>
             {
                 SetSound(args.String("mode") ?? throw new ArgumentException("mode is required."));
-                return new JsonObject { ["mode"] = _soundMode };
+                return new JsonObject { ["mode"] = SoundMode };
             }
         };
     }
@@ -101,45 +94,7 @@ internal sealed partial class CocoDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool IsInstructionBoundary => _machine.Processor.IsInstructionBoundary && !IsIdle;
-
-    /// <inheritdoc/>
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
-
-    /// <inheritdoc/>
-    public bool InInstruction => _instruction;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The disk controller holds HALT while Disk BASIC waits for each byte, and programs may wait in <c>SYNC</c>
-    ///   or <c>CWAI</c> for an interrupt.
-    ///  </para>
-    /// </remarks>
-    public bool IsIdle => _machine.Processor.IsHalted || _machine.Processor.IsWaiting;
-
-    /// <inheritdoc/>
-    public ulong CycleCount => _machine.Processor.CycleCount;
-
-    /// <inheritdoc/>
-    public IMachineClock Clock => _machine;
-
-    /// <inheritdoc/>
-    public IMemoryInspection MemoryInspection => _machine;
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   The slow reference rate for cycle budgets; MachineHertz paces the SAM's and GIME's variable CPU speeds.
-    ///  </para>
-    /// </remarks>
-    public int ClockHertz => Clock.ReferenceHertz;
-
-    /// <inheritdoc/>
-    public ulong MachineTicks => Clock.Ticks;
-
-    /// <inheritdoc/>
-    public double MachineHertz => Clock.TicksPerSecond.Hertz;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -158,9 +113,6 @@ internal sealed partial class CocoDebugTarget : IDebugTarget
     ///  Gets or sets whether the ROMs were built from the SDK's sources rather than loaded from dumps.
     /// </summary>
     internal bool SdkRoms { get; set; }
-
-    /// <inheritdoc/>
-    public IDebugCallStack CallStack => _calls;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -255,12 +207,6 @@ internal sealed partial class CocoDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public byte Peek(ushort address) => ((IMachine)_machine).Peek(address);
-
-    /// <inheritdoc/>
-    public Enum ReadArea(ushort address) => _machine.Bus.Area(address);
-
-    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   D holds two accumulators, not an address.
@@ -270,52 +216,11 @@ internal sealed partial class CocoDebugTarget : IDebugTarget
         register.Bits >= 16 && register.Name != "D" ? (int)(value & 0xFFFF) : null;
 
     /// <inheritdoc/>
-    public bool StepCycle()
-    {
-        if (_machine.Processor.IsInstructionBoundary)
-        {
-            _beforeInstruction = Frame;
-            _instruction = true;
-        }
-
-        _machine.StepCycle();
-        if (_machine.Processor.IsInstructionBoundary && _instruction)
-        {
-            _instruction = false;
-            _calls.Complete(_beforeInstruction, Frame);
-        }
-
-        return _machine.Processor.FetchedOpcode;
-    }
-
-    /// <inheritdoc/>
-    public void RunCycles(int cycles)
-    {
-        for (int count = 0; count < cycles; count++) { _machine.StepCycle(); }
-        _calls.Reset();
-        _instruction = false;
-    }
-
-    /// <inheritdoc/>
     public (ushort Target, int Length)? CallAt(ushort address) =>
         M6809CallStack.CallAt(this, address, _machine.Processor.Registers.DP);
 
     /// <inheritdoc/>
     public string? Trap(ushort address) => null;
-
-    /// <inheritdoc/>
-    public void Poke(ushort address, byte value)
-    {
-        if (!CanPoke(address))
-        {
-            throw new ArgumentException($"${address:X4} is not RAM.");
-        }
-
-        MemoryInspection.Poke(address, value);
-    }
-
-    /// <inheritdoc/>
-    public bool CanPoke(ushort address) => MemoryInspection.CanPoke(address);
 
     /// <inheritdoc/>
     public Machines.ICharacterSet? CharacterSet => _machine.Bus.VideoOutput as Machines.ICharacterSet;
@@ -393,44 +298,6 @@ internal sealed partial class CocoDebugTarget : IDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool Key(int code) => _machine.Bus.Keyboard.Type((byte)code);
-
-    /// <inheritdoc/>
-    public void Reset()
-    {
-        _machine.Reset();
-        _resetPending = true;
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   RESET restarts the 6809, which fetches the reset vector at <c>$FFFE</c>; the stop is at its first
-    ///   instruction.
-    ///  </para>
-    /// </remarks>
-    public bool TakeResetStop()
-    {
-        if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry)
-        {
-            return false;
-        }
-
-        _resetPending = false;
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public JsonObject? TakeAudio()
-    {
-        if (_sound is null) { return null; }
-        _machine.Bus.Audio.Flush();
-        return _sound.Take() is { } samples
-            ? new JsonObject { ["rate"] = _sound.SampleRate, ["channels"] = _sound.Channels, ["samples"] = samples }
-            : null;
-    }
-
-    /// <inheritdoc/>
     public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("retro/media", MediaState());
@@ -449,7 +316,7 @@ internal sealed partial class CocoDebugTarget : IDebugTarget
             ["cycles"] = CycleCount,
             ["video"] = VideoState(),
             ["media"] = MediaState(),
-            ["sound"] = _soundMode,
+            ["sound"] = SoundMode,
             ["screen"] = _screen,
             ["screens"] = Screens.ToJsonArray(),
             ["running"] = running
@@ -549,21 +416,6 @@ internal sealed partial class CocoDebugTarget : IDebugTarget
         CocoModel.Coco2 => "Color Computer 2",
         _ => "Color Computer 3"
     };
-
-    // off attaches no sink; speaker hears the DAC, cassette and single-bit sound through the TV, in mono.
-    private void SetSound(string mode)
-    {
-        CocoAudio audio = _machine.Bus.Audio;
-        _sound = mode switch
-        {
-            "off" => null,
-            "speaker" => new DebugAudioSink(channels: 1, audio.SampleRate),
-            _ => throw new ArgumentException("sound must be off or speaker.")
-        };
-
-        audio.Sink = _sound;
-        _soundMode = mode;
-    }
 
     private JsonObject VideoState() => new JsonObject
     {

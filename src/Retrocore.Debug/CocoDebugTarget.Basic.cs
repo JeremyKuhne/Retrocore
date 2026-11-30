@@ -193,7 +193,7 @@ internal sealed partial class CocoDebugTarget
         registers.S = stack;
         registers.PC = rom.Prompt;
         _machine.Processor.Registers = registers;
-        _calls.Reset();
+        Stepper.Calls.Reset();
     }
 
     // Disk BASIC's version when its ROM is in the slot, else 0.

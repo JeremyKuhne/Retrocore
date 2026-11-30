@@ -10,9 +10,6 @@ namespace Retrocore.Debug;
 
 internal sealed partial class Trs80Model100DebugTarget
 {
-    private DebugAudioSink? _sound;
-    private string _soundMode = "off";
-
     /// <summary>
     ///  Gets or sets whether the machine runs as fast as it can while the cassette's motor moves a tape.
     /// </summary>
@@ -52,16 +49,6 @@ internal sealed partial class Trs80Model100DebugTarget
     }
 
     /// <inheritdoc/>
-    public JsonObject? TakeAudio()
-    {
-        if (_sound is null) { return null; }
-        _machine.Bus.Audio.Flush();
-        return _sound.Take() is { } samples
-            ? new JsonObject { ["rate"] = _sound.SampleRate, ["channels"] = _sound.Channels, ["samples"] = samples }
-            : null;
-    }
-
-    /// <inheritdoc/>
     public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
     {
         yield return ("retro/media", MediaState());
@@ -88,26 +75,6 @@ internal sealed partial class Trs80Model100DebugTarget
         MediaActions.Register(tape, full, new Trs80Model100TapeCodec(), bytes);
         _machine.Bus.CassetteDrive.Eject();
         _machine.Bus.CassetteDrive.Play(tape, full);
-    }
-
-    /// <summary>
-    ///  Sets the sound: <c>off</c> attaches no sink, <c>speaker</c> plays the buzzer.
-    /// </summary>
-    /// <param name="mode">The mode.</param>
-    /// <exception cref="ArgumentException">The mode is neither.</exception>
-    internal void SetSound(string mode)
-    {
-        Trs80Model100Audio audio = _machine.Bus.Audio;
-        DebugAudioSink? sound = mode switch
-        {
-            "off" => null,
-            "speaker" => new DebugAudioSink(channels: 1, audio.SampleRate),
-            _ => throw new ArgumentException("sound must be off or speaker.")
-        };
-
-        _sound = sound;
-        audio.Sink = sound;
-        _soundMode = mode;
     }
 
     // retro/media: inserts, records and ejects the cassette's tapes.

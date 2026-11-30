@@ -48,7 +48,7 @@ internal interface IStepper
     ///  Runs one cycle and follows the calls it makes and returns from.
     /// </summary>
     /// <returns>Whether the cycle fetched an opcode, which starts an instruction.</returns>
-    /// <exception cref="InvalidOperationException">The CPU stopped.</exception>
+    /// <exception cref="InvalidOperationException">The CPU stopped, on a CPU that can stop.</exception>
     bool Step();
 
     /// <summary>
@@ -56,6 +56,6 @@ internal interface IStepper
     ///  <see cref="IDebugTarget.RunCycles"/>.
     /// </summary>
     /// <param name="cycles">The cycles.</param>
-    /// <exception cref="InvalidOperationException">The CPU stopped.</exception>
+    /// <exception cref="InvalidOperationException">The CPU stopped, on a CPU that can stop.</exception>
     void Run(int cycles);
 }

@@ -1,0 +1,44 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Cpu.M6809;
+
+namespace Retrocore.Debug;
+
+/// <summary>
+///  One machine's 6809, as an <see cref="M6809Stepper{TCore}"/> reaches it: a readonly struct holding only a reference
+///  to the machine, that reads the CPU by direct calls.
+/// </summary>
+internal interface IM6809Core
+{
+    /// <summary>
+    ///  Gets the 6809's registers.
+    /// </summary>
+    M6809Registers Registers { get; }
+
+    /// <summary>
+    ///  Gets whether the 6809 is between instructions.
+    /// </summary>
+    bool IsInstructionBoundary { get; }
+
+    /// <summary>
+    ///  Gets whether the 6809 waits for as long as something outside it decides: held by HALT, or in SYNC or CWAI.
+    /// </summary>
+    bool IsIdle { get; }
+
+    /// <summary>
+    ///  Gets whether the last cycle fetched an opcode.
+    /// </summary>
+    bool FetchedOpcode { get; }
+
+    /// <summary>
+    ///  Gets the 6809's cycles since power-up.
+    /// </summary>
+    ulong CycleCount { get; }
+
+    /// <summary>
+    ///  Advances the machine by one CPU cycle.
+    /// </summary>
+    void StepCycle();
+}

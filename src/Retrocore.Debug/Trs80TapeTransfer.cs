@@ -91,10 +91,11 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
     public ulong EarliestCycle { get; }
 
     /// <summary>
-    ///  Gets whether the transfer can no longer complete: its tape changed, the head moved past the name's end into
-    ///  the blocks, which the ROM is then reading itself, or the boundary refused it for something that doesn't pass,
-    ///  such as a stack that isn't the loader's or a head already past the skip's bit cell. Only a refusal for an
-    ///  interrupt, due or enabled, leaves it to try again at the loader's next arrival there.
+    ///  Gets whether a launch should stop looking for the boundary: the tape changed, the head moved past the name's
+    ///  end into the blocks, which the ROM is then reading itself, or the loader's arrival was refused for a stack that
+    ///  isn't its own, a Model III reader set otherwise, or a deck not where the skip needs it. None of those pass by
+    ///  the loader's next arrival, which comes after the head has read on. A refusal for an interrupt due or enabled,
+    ///  or for the processor being mid-instruction, waiting or elsewhere, leaves it to try again then.
     /// </summary>
     public bool Expired =>
         _refusedForGood
@@ -109,17 +110,18 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
     {
         Z80Registers registers = _cpu.Registers;
 
-        // An interrupt due or enabled passes once it is taken and returns; nothing else here does.
+        // Not yet at the loader's arrival, or an interrupt due or enabled there, which passes once it is taken and
+        // returns; the rest doesn't pass by the next arrival.
         if (!_cpu.IsInstructionBoundary
             || _cpu.IsWaiting
             || (_cpu.Signals & ~Z80Signals.InterruptRequest) != Z80Signals.None
-            || registers.Iff1)
+            || registers.Iff1
+            || registers.PC != LoaderBlocks)
         {
             return false;
         }
 
-        if (registers.PC != LoaderBlocks
-            || registers.SP != LoaderStack
+        if (registers.SP != LoaderStack
             || !ReferenceEquals(_deck.Tape, _tape)
             || _deck.MountGeneration != _mount
             || _tape.Version != _version

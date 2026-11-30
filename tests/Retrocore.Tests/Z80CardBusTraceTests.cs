@@ -13,7 +13,7 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The Z80 reads a byte of every page of its space in turn, its I/O page's soft switches and the language card's
+///   The Z80 reads a byte of every page of its space in turn, its I/O page and the ROM and language card's banks
 ///   included, and copies each to RAM, for a hundred thousand Apple cycles, with the card's translation on and off.
 ///  </para>
 /// </remarks>
@@ -22,7 +22,8 @@ public sealed class Z80CardBusTraceTests
 {
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
 
-    // At Z80 $0000: a byte from each page in turn, stepping the low byte by 7, copied to $2000-$2FFF.
+    // At Z80 $0000: a byte from each page in turn, the high byte stepping by 1 and the low by 7, copied to
+    // $2000-$2FFF.
     private static readonly byte[] s_reader =
     [
         0x21, 0x00, 0x00,       // ld hl,$0000

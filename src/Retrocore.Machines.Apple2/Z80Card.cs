@@ -40,7 +40,10 @@ public abstract class Z80Card
     /// </summary>
     /// <param name="slot">The slot.</param>
     /// <param name="refreshesHost">Whether the waiting 6502 reads in each opcode fetch's refresh, at first.</param>
-    /// <param name="apple2">The Apple II's bus, which <see cref="HostRead"/> and <see cref="HostWrite"/> reach.</param>
+    /// <param name="apple2">
+    ///  The Apple II's bus, which the Z80's reads and writes reach directly rather than through <see cref="HostRead"/>
+    ///  and <see cref="HostWrite"/>.
+    /// </param>
     private protected Z80Card(int slot, bool refreshesHost, Apple2Bus? apple2)
     {
         Slot = slot;

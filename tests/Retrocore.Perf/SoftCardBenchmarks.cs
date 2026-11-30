@@ -53,6 +53,12 @@ public class SoftCardBenchmarks
             machine.Bus.SetRam(auxiliary: false, (ushort)(0x1000 + index), s_copier[index]);
         }
 
+        // What the Z80 copies, Z80 $0100-$1FFF, is Apple $1100-$2FFF.
+        for (int address = 0x1100; address < 0x3000; address++)
+        {
+            machine.Bus.SetRam(auxiliary: false, (ushort)address, (byte)((address * 7) + 1));
+        }
+
         // sta $C400 / jmp $0303.
         byte[] switcher = [0x8D, 0x00, 0xC4, 0x4C, 0x03, 0x03];
         for (int index = 0; index < switcher.Length; index++)
@@ -82,14 +88,14 @@ public class SoftCardBenchmarks
     }
 
     /// <summary>
-    ///  Checks the Z80 still has the bus and copied what it read.
+    ///  Checks the Z80 still has the bus and copied all it read: Z80 $0100-$1FFF to $2000-$3EFF, Apple $3000-$4EFF.
     /// </summary>
     [GlobalCleanup]
     public void Validate()
     {
         Apple2Machine machine = _machine ?? throw new InvalidOperationException("Benchmark setup was not run.");
         if (_card is not { OwnsBus: true }) { throw new InvalidOperationException("The Z80 gave the bus back."); }
-        for (ushort offset = 0; offset < 0x100; offset++)
+        for (ushort offset = 0; offset < 0x1F00; offset++)
         {
             if (machine.Bus.Peek((ushort)(0x3000 + offset)) != machine.Bus.Peek((ushort)(0x1100 + offset)))
             {

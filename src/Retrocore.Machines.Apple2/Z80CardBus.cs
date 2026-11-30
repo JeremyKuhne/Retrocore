@@ -11,9 +11,10 @@ namespace Retrocore.Machines.Apple2;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Both cards translate a Z80 address page by page, so the bus keeps the host page of each of the Z80's 256 pages,
-///   which the card fills from its <see cref="Z80Card.Translate"/>, rather than asking the card on each access. The
-///   Apple II's card reaches the Apple's bus directly; another card's reads and writes go through the card.
+///   A card translates a Z80 address page by page, so the bus keeps the host page of each of the Z80's 256 pages,
+///   which the card fills from its <see cref="Z80Card.Translate"/>, rather than asking the card on each access; until
+///   it does, each page is its own. The Apple II's card reaches the Apple's bus directly; another card's reads and
+///   writes go through the card.
 ///  </para>
 /// </remarks>
 public sealed class Z80CardBus : IProcessorBus, IIoBus
@@ -31,6 +32,7 @@ public sealed class Z80CardBus : IProcessorBus, IIoBus
     {
         _card = card;
         _apple2 = apple2;
+        for (int page = 0; page < _pages.Length; page++) { _pages[page] = (byte)page; }
     }
 
     /// <inheritdoc/>

@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using SDL3;
-using System.Text.Json.Nodes;
+using System.Runtime.InteropServices;
 using Touki;
 
 namespace Retrocore.Desktop;
@@ -20,6 +21,9 @@ internal sealed class SdlAudio : DisposableBase
     private const double PrimeSeconds = 0.04;
 
     private IntPtr _stream;
+
+    // The silence a stream starts with, at the open device's rate and channels.
+    private byte[] _silence = [];
     private int _rate;
     private int _channels;
     private bool _started;
@@ -50,15 +54,14 @@ internal sealed class SdlAudio : DisposableBase
     }
 
     /// <summary>
-    ///  Queues the sound a machine's <c>TakeAudio</c> gave.
+    ///  Queues the sound a machine's <see cref="IDebugTarget.TakeAudio(out PcmBlock)"/> gave.
     /// </summary>
-    /// <param name="audio">The <c>rate</c>, <c>channels</c> and base64 <c>samples</c>.</param>
-    internal void Queue(JsonObject audio)
+    /// <param name="audio">The rate, channels and samples.</param>
+    internal void Queue(PcmBlock audio)
     {
-        int rate = audio["rate"]?.GetValue<int>() ?? 0;
-        int channels = audio["channels"]?.GetValue<int>() ?? 0;
-        string? samples = audio["samples"]?.GetValue<string>();
-        if (rate <= 0 || channels <= 0 || samples is null || _failed) { return; }
+        int rate = audio.Rate;
+        int channels = audio.Channels;
+        if (rate <= 0 || channels <= 0 || _failed) { return; }
         if (rate != _rate || channels != _channels) { Open(rate, channels); }
         if (_stream == IntPtr.Zero) { return; }
 
@@ -70,11 +73,10 @@ internal sealed class SdlAudio : DisposableBase
         // the device with nothing to play.
         if (!_started || queued == 0)
         {
-            byte[] silence = new byte[(int)(rate * PrimeSeconds) * channels * 2];
-            SDL.PutAudioStreamData(_stream, silence, silence.Length);
+            SDL.PutAudioStreamData(_stream, _silence, _silence.Length);
         }
 
-        byte[] bytes = Convert.FromBase64String(samples);
+        ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(audio.Samples);
         SDL.PutAudioStreamData(_stream, bytes, bytes.Length);
         _started = true;
     }
@@ -108,6 +110,7 @@ internal sealed class SdlAudio : DisposableBase
 
         _rate = rate;
         _channels = channels;
+        _silence = new byte[(int)(rate * PrimeSeconds) * channels * 2];
         SDL.SetAudioStreamGain(_stream, _volume);
     }
 

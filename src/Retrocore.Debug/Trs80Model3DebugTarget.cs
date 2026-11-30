@@ -475,6 +475,9 @@ internal sealed partial class Trs80Model3DebugTarget
         return _pixels;
     }
 
+    /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (_machine.Bus.Video.Width, _machine.Bus.Video.Height);
+
     private JsonObject VideoState() => new JsonObject
     {
         ["width"] = _machine.Bus.Video.Width,

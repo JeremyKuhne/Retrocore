@@ -399,6 +399,9 @@ internal sealed partial class AtariDebugTarget
     }
 
     /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (_machine.Width, _machine.Height);
+
+    /// <inheritdoc/>
     public IReadOnlyList<HardwareRow> Hardware()
     {
         bool pal = _machine.Bus.Standard == AtariVideoStandard.Pal;

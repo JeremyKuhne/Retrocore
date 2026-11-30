@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines;
-using System.Runtime.InteropServices;
 
 namespace Retrocore.Debug;
 
@@ -12,15 +11,17 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The panel only plays in time when the machine runs at its real speed; the run loop sends what has collected
-///   with each frame. While nothing drains it, such as when stepping, only the latest second is kept.
+///   The panel only plays in time when the machine runs at its real speed; the run loop takes what has collected
+///   with each frame. While nothing takes it, such as when stepping, only the latest second is kept.
 ///  </para>
 /// </remarks>
 /// <param name="channels">1 to mix to mono, as for the speaker alone; 2 for stereo, as for the Mockingboard.</param>
 /// <param name="sampleRate">The samples per second the machine's audio produces.</param>
 internal sealed class DebugAudioSink(int channels, int sampleRate) : IAudioSink
 {
-    private readonly List<short> _samples = [with(sampleRate * channels / 10)];
+    // A second of samples, the most kept.
+    private readonly short[] _samples = new short[sampleRate * channels];
+    private int _count;
 
     /// <summary>
     ///  Gets the channels each sample frame holds.
@@ -35,33 +36,56 @@ internal sealed class DebugAudioSink(int channels, int sampleRate) : IAudioSink
     /// <inheritdoc/>
     public void WriteSamples(ReadOnlySpan<float> interleavedStereo)
     {
-        for (int index = 0; index + 1 < interleavedStereo.Length; index += 2)
+        int frames = interleavedStereo.Length / 2;
+        int needed = frames * Channels;
+
+        // More than a second: only its last second is kept.
+        if (needed > _samples.Length)
         {
-            if (Channels == 1)
-            {
-                _samples.Add(Pcm((interleavedStereo[index] + interleavedStereo[index + 1]) / 2));
-            }
-            else
-            {
-                _samples.Add(Pcm(interleavedStereo[index]));
-                _samples.Add(Pcm(interleavedStereo[index + 1]));
-            }
+            int skip = (needed - _samples.Length) / Channels;
+            interleavedStereo = interleavedStereo[(skip * 2)..];
+            frames -= skip;
+            needed = frames * Channels;
+            _count = 0;
         }
 
-        int limit = SampleRate * Channels;
-        if (_samples.Count > limit) { _samples.RemoveRange(0, _samples.Count - limit); }
+        // Too little room: the oldest samples go.
+        if (_count + needed > _samples.Length)
+        {
+            int drop = _count + needed - _samples.Length;
+            _samples.AsSpan(drop, _count - drop).CopyTo(_samples);
+            _count -= drop;
+        }
+
+        Span<short> destination = _samples.AsSpan(_count, needed);
+        if (Channels == 1)
+        {
+            for (int frame = 0; frame < frames; frame++)
+            {
+                destination[frame] = Pcm((interleavedStereo[frame * 2] + interleavedStereo[frame * 2 + 1]) / 2);
+            }
+        }
+        else
+        {
+            for (int index = 0; index < needed; index++) { destination[index] = Pcm(interleavedStereo[index]); }
+        }
+
+        _count += needed;
     }
 
     /// <summary>
-    ///  Takes what has collected since the last call.
+    ///  Takes what has collected since the last call, after the machine's sound sends what it holds.
     /// </summary>
-    /// <returns>The samples as base64 little-endian 16-bit PCM, interleaved when stereo, or null for none.</returns>
-    public string? Take()
+    /// <param name="audio">The machine's sound, which this sink is attached to.</param>
+    /// <param name="block">The samples, valid until the machine makes or takes more sound.</param>
+    /// <returns>Whether any samples had collected.</returns>
+    public bool Take(IAudioSource audio, out PcmBlock block)
     {
-        if (_samples.Count == 0) { return null; }
-        string pcm = Convert.ToBase64String(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(_samples)));
-        _samples.Clear();
-        return pcm;
+        audio.Flush();
+        block = new PcmBlock(SampleRate, Channels, _samples.AsSpan(0, _count));
+        bool any = _count != 0;
+        _count = 0;
+        return any;
     }
 
     private static short Pcm(float sample) => (short)(Math.Clamp(sample, -1f, 1f) * short.MaxValue);

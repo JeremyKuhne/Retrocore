@@ -144,14 +144,19 @@ internal abstract class MachineDebugTarget<TStepper> where TStepper : struct, IS
         return true;
     }
 
-    /// <inheritdoc cref="IDebugTarget.TakeAudio"/>
-    public JsonObject? TakeAudio()
+    /// <inheritdoc cref="IDebugTarget.TakeAudio()"/>
+    public JsonObject? TakeAudio() => TakeAudio(out PcmBlock block) ? block.ToJson() : null;
+
+    /// <inheritdoc cref="IDebugTarget.TakeAudio(out PcmBlock)"/>
+    public bool TakeAudio(out PcmBlock block)
     {
-        if (_sound is null) { return null; }
-        _audio?.Flush();
-        return _sound.Take() is { } samples
-            ? new JsonObject { ["rate"] = _sound.SampleRate, ["channels"] = _sound.Channels, ["samples"] = samples }
-            : null;
+        if (_sound is null || _audio is null)
+        {
+            block = default;
+            return false;
+        }
+
+        return _sound.Take(_audio, out block);
     }
 
     /// <summary>

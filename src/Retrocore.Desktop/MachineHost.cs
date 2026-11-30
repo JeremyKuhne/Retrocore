@@ -863,8 +863,7 @@ internal sealed class MachineHost : DisposableBase
 
                 // Queued under the gate, so that a change of speed, which clears the sound under it, never finds a
                 // batch from the old speed queued after its clear.
-                JsonObject? audio = _target.TakeAudio();
-                if (audio is not null && SoundOn && speed == 1 && !accelerated && _stopped is null)
+                if (_target.TakeAudio(out PcmBlock audio) && SoundOn && speed == 1 && !accelerated && _stopped is null)
                 {
                     _audio.Queue(audio);
                 }
@@ -885,9 +884,7 @@ internal sealed class MachineHost : DisposableBase
     private void Publish()
     {
         ReadOnlySpan<byte> pixels = _target.RenderVideo();
-        JsonObject state = _target.DisplayState(running: true);
-        int width = state["video"]?["width"]?.GetValue<int>() ?? 0;
-        int height = state["video"]?["height"]?.GetValue<int>() ?? 0;
+        (int width, int height) = _target.VideoSize;
         if (width <= 0 || height <= 0 || pixels.Length < width * height * 4) { return; }
 
         lock (_frameLock)

@@ -43,7 +43,7 @@ public class CocoTimingTests
         target.MachineTicks.Should().Be(cycles * (fast ? 1UL : 2UL));
         double seconds = target.MachineTicks / target.MachineHertz;
         seconds.Should().BeApproximately(1, 0.000002);
-        long fields = model == CocoModel.Coco3 ? machine.Bus.Coco3Video.Fields : machine.Bus.Video.Fields;
+        long fields = model == CocoModel.Coco3 ? machine.Bus.RequireCoco3Video().Fields : machine.Bus.RequireVideo().Fields;
         fields.Should().Be(59);
         ((double)target.MachineTicks / (114 * 262)).Should().BeApproximately(59.923, 0.001);
         target.ClockHertz.Should().Be(894_886);
@@ -72,7 +72,7 @@ public class CocoTimingTests
         target.RunCycles(half / 2);
         machine.Bus.Sam.Write(0xFFD9);
         target.RunCycles(half - 1);
-        long Fields() => model == CocoModel.Coco3 ? machine.Bus.Coco3Video.Fields : machine.Bus.Video.Fields;
+        long Fields() => model == CocoModel.Coco3 ? machine.Bus.RequireCoco3Video().Fields : machine.Bus.RequireVideo().Fields;
         Fields().Should().Be(0);
         gime?.PendingIrq.Should().Be(0);
         target.StepCycle();

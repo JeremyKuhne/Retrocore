@@ -40,10 +40,10 @@ public class VideoSourceFrameTests
         [typeof(Apple3Video)] = () => new Apple3Video(new Apple3Bus(new Apple3Roms(new byte[0x1000], new byte[256]))),
         [typeof(AtariMachine)] = () => new AtariMachine(new AtariRoms(new byte[AtariRoms.Size])),
         [typeof(CocoVideo)] = () =>
-            new CocoMachine(new(), CocoRoms.ForCoco12(new byte[CocoRoms.BasicSize], [])).Bus.Video,
+            new CocoMachine(new(), CocoRoms.ForCoco12(new byte[CocoRoms.BasicSize], [])).Bus.RequireVideo(),
         [typeof(Coco3Video)] = () =>
             new CocoMachine(new() { Model = CocoModel.Coco3 }, CocoRoms.ForCoco3(new byte[CocoRoms.Coco3Size]))
-                .Bus.Coco3Video,
+                .Bus.RequireCoco3Video(),
         [typeof(VicII)] = () => new VicII(new VicIITestMemory(), VicIIModel.Mos6567R8),
         [typeof(PetVideo)] = () => new PetVideo(new byte[0x400], new byte[0x800]),
         [typeof(KayproVideo)] = () => new KayproVideo(new byte[0x1000]),

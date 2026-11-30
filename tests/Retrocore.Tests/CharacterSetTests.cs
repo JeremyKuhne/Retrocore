@@ -90,7 +90,7 @@ public class CharacterSetTests
             CocoTestRoms.Load(CocoModel.Coco3));
 
         machine.Run(3 * (ulong)CocoTiming.ClockHertz);
-        ICharacterSet characters = machine.Bus.Coco3Video;
+        ICharacterSet characters = machine.Bus.RequireCoco3Video();
         (characters.CharacterWidth, characters.CharacterHeight).Should().Be((8, 12));
         characters.Character(0x4F).Should().Be('O');
         characters.Character(0x0F).Should().Be('O', "inverse, without the GIME's lowercase on");
@@ -112,7 +112,7 @@ public class CharacterSetTests
         characters.Character(0x0D).Should().Be('\0');
 
         // The first row's first cell holds O of OK, each dot two wide: lit dots in one color, the rest in another.
-        Coco3Video video = machine.Bus.Coco3Video;
+        Coco3Video video = machine.Bus.RequireCoco3Video();
         byte[] pixels = new byte[video.Width * video.Height * 4];
         video.Render(pixels, scanned: true);
         uint[] frame = MemoryMarshal.Cast<byte, uint>(pixels).ToArray();
@@ -140,7 +140,7 @@ public class CharacterSetTests
     {
         CocoMachine machine = CocoMachineTests.Create(CocoModel.Coco2, 13, 11, 64);
         machine.Run(2 * (ulong)CocoTiming.ClockHertz);
-        ICharacterSet characters = machine.Bus.Video;
+        ICharacterSet characters = machine.Bus.RequireVideo();
         SetVideoMode(machine, 0x10);
         string lowercase = new([.. Enumerable.Range(0, 32).Select(code => characters.Character((byte)code))]);
         lowercase.Should().Be("^abcdefghijklmnopqrstuvwxyz{|}~_");

@@ -13,6 +13,27 @@ namespace Retrocore.Tests;
 public class CocoMachineTests
 {
     /// <summary>
+    ///  A CoCo 1 or 2 has the 6847's video and no GIME, and a CoCo 3 the GIME's video and no 6847: the bus gives the one
+    ///  it has, null for the other, and either as its output.
+    /// </summary>
+    [TestMethod]
+    public void BusGivesTheVideoItHas()
+    {
+        CocoBus coco2 = new CocoMachine(new(), CocoRoms.ForCoco12(new byte[CocoRoms.BasicSize], [])).Bus;
+        coco2.Video.Should().NotBeNull();
+        coco2.Coco3Video.Should().BeNull();
+        coco2.Gime.Should().BeNull();
+        coco2.VideoOutput.Should().BeSameAs(coco2.Video);
+
+        CocoConfiguration configuration = new() { Model = CocoModel.Coco3 };
+        CocoBus coco3 = new CocoMachine(configuration, CocoRoms.ForCoco3(new byte[CocoRoms.Coco3Size])).Bus;
+        coco3.Video.Should().BeNull();
+        coco3.Coco3Video.Should().NotBeNull();
+        coco3.Gime.Should().NotBeNull();
+        coco3.VideoOutput.Should().BeSameAs(coco3.Coco3Video);
+    }
+
+    /// <summary>
     ///  Each Color BASIC and Extended Color BASIC pairing boots to its sign-on and OK.
     /// </summary>
     /// <param name="model">The model.</param>
@@ -58,7 +79,7 @@ public class CocoMachineTests
 
         Type(machine, "width 80\rprint mem\r");
         Screen(machine).Should().Contain("OK");
-        machine.Bus.Coco3Video.TextRows()[0].Length.Should().Be(80);
+        machine.Bus.RequireCoco3Video().TextRows()[0].Length.Should().Be(80);
     }
 
     /// <summary>

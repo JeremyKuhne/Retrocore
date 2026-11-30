@@ -26,8 +26,8 @@ cycles per T-state; an instruction-stepped one about 2.
 
 "Floor with this design" is the same core on code it predicts perfectly (NOPs, HALT refetches). The gap between the
 floor and the real workload is dispatch the branch predictor misses; the floor itself is fixed per-cycle work. The Z80
-split about evenly between the two on ZEXDOC then (on a mixed loop in 2026-11, dispatch was at most ~17%). The 6502 is
-nearly all fixed cost: NOPs run barely faster than Klaus.
+split about evenly between the two in this baseline, on ZEXDOC (on a mixed loop in 2026-11, dispatch was at most ~17%).
+The 6502 is nearly all fixed cost: NOPs run barely faster than Klaus.
 
 ## Exact machine-loop housekeeping (2026-11-28)
 
@@ -169,7 +169,7 @@ Harness rows: a scratch console app over the Perf project's workload sources, af
 all NOPs 1.865, 1.878, 1.808.
 
 - The mixed workload costs only ~20% more per T-state than all NOPs, so the per-machine-cycle dispatch is at most
-  ~17% of the CPU loop; the merge took 7–8% of the loop off it.
+  ~17% of the CPU loop; the merge removed 7–8% of the loop.
 - EventPipe: the inlined per-T-state `StepCycle`/`Tick` is ~65% of the CPU loop, already one jump table and ~15
   instructions (~9 host cycles) per T-state.
 - Step programs (each opcode a generated sequence of per-T-state steps) offer no 2–3× here, as this page once
@@ -177,9 +177,9 @@ all NOPs 1.865, 1.878, 1.808.
   and one huge switch risks MinOpts. The realistic ceiling is ~17%, less the dispatch that remains.
 
 Exactness: the full gates passed for both cores, and deliberate breaks were caught (`CycleProgramPasses`; 2 of 18 Z80
-conformance, FUSE and core tests). The 6809 branch, `claude/m6809-continuation`, is kept local. The
-Z80's machine loops were measured only on the TRS-80s' idle loops; a CPU-heavy Z80 loop, such as the Kaypro under CP/M,
-is worth measuring if one is added.
+conformance, FUSE and core tests). The 6809 branch, `claude/m6809-continuation`, is kept local. The Z80's dispatch
+change was measured on machine loops only at the TRS-80s' idle prompts; a CPU-heavier Z80 machine loop, none of which is
+measured yet, is worth measuring if one is added.
 
 ## 8080/8085 machine-cycle dispatch (2026-11-27)
 
@@ -222,7 +222,7 @@ Native AOT performance.
 | `StepCycle` returns nothing, with `LastCycle` and `FetchedOpcode` | API only; the record was still built inside until #364 (below) |
 | Sample the input lines only when they change | +11% NMOS, +9% 65C02 |
 | Resolve the variant's opcode table once, in the constructor | +10% on NOPs, +7% 65C02, flat on NMOS Klaus |
-| Keep the last cycle's operation, address, value, fetch and held flags as plain fields, and build `LastCycle` only on request, with no per-cycle or per-access record (P-M5 step 1, #364) | 12% on the CPU loop, 8.4% on Klaus; the PET, IIe and Atari loops flat (below). Kept by the user's decision, 2026-11-30. Measured earlier, this was rejected twice: dropping the per-cycle placeholder record alone gave 0 to −5%, and plain fields with `LastCycle` on request +1.5–3%, below the threshold, as the 6502 then still built one record per access (where the Z80 gained 32%). |
+| Keep the last cycle's operation, address, value, fetch and held flags as plain fields, and build `LastCycle` only on request, with no per-cycle or per-access record (P-M5 step 1, #364) | 12% on the CPU loop, 8.4% on Klaus; the PET, IIe and Atari loops flat (below). Kept by the user's decision, 2026-11-30. Measured earlier, this was rejected twice: dropping the per-cycle placeholder record alone gave 0 to −5%, and plain fields with `LastCycle` on request +1.5–3%, below the threshold; the reason given then was that the 6502 built one record per access, not per call (where the Z80 gained 32%). |
 
 ### Rejected
 
@@ -294,7 +294,7 @@ The last profile: the inlined `Apple2Machine.Run` (device ticks, IRQ wiring) 57%
 
 | Candidate | Exact? | Estimate | Cost |
 | --- | --- | --- | --- |
-| Lazy catch-up for the AYs and VIAs: advance them in bulk when read, written or due to interrupt | Yes, if each catch-up reproduces the per-cycle counters | Up to 7% | The VIA's IRQ line is polled every cycle, so it needs the time of its next interrupt. The VIAs' part is done (P-H1, #366: +6.0% with a Mockingboard, in the machine-loop changes below); the AYs remain. |
+| Lazy catch-up for the AYs and VIAs: advance them in bulk when read, written or due to interrupt | Yes, if each catch-up reproduces the per-cycle counters | Up to 7% | The VIA's IRQ line is polled every cycle, so it needs the time of its next interrupt. The VIAs' part is done (P-H1, #366: +6.0% with a Mockingboard, in the machine-loop changes below), so only the AYs' share of that estimate remains, unmeasured. |
 | Cache the AY output, recomputing it only when a tone, noise or envelope state or a register changes | Yes | Only with a sink attached (AppleSharp) | Small. |
 | Video scan: skip the per-cycle capture in blanking, or batch a scanline | Yes, if the floating bus stays per cycle | Part of 13% | Medium. |
 
@@ -838,9 +838,8 @@ measured for this decision.
 | --- | --- |
 | `System.Numerics.Tensors` (`Tensor<T>`, `TensorPrimitives`) | Both pay off only when one operation runs over many independent values. The cores and the machine loop are a chain of cycles, each depending on the last. Audio is built up per cycle through a recursive high-pass filter, leaving only the final conversion of a 512-sample buffer, which costs nothing. Video is covered by the hand-written SIMD row above. The package would also grow the AOT binaries for no gain. |
 
-None of these replace the design changes under each core's Headroom (the 6502's per-fetch handler, the IIe's lazy
-AY catch-up, the Z80's remaining families on its continuation): those are where the large gains are, on any
-runtime.
+None of these replace the design changes under each core's Headroom (the 6502's per-fetch handler, the IIe's lazy AY
+catch-up, the Z80's remaining families on its continuation), though none is now estimated at more than about 10%.
 
 ## Apple III Pascal compiler self-rebuilds
 

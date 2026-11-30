@@ -136,7 +136,8 @@ public class FrameRateTests
 
     /// <summary>
     ///  A number of seconds of the machine's clock holds the fields its video's timing gives, to a field either way for
-    ///  where the run starts and ends in a field; that rate is within 2% of 60 or 50.
+    ///  where the run starts and ends in a field, and a hundredth more for the few ticks the last step can run past the end;
+    ///  that rate is within 2% of 60 or 50.
     /// </summary>
     /// <param name="name">The case.</param>
     [TestMethod]
@@ -165,8 +166,8 @@ public class FrameRateTests
         double expected = Seconds * run.FieldsPerSecond;
         double counted = run.Fields() - fields;
         counted.Should().BeInRange(
-            expected - 1,
-            expected + 1,
+            expected - 1.01,
+            expected + 1.01,
             $"{Seconds} s of the machine's clock, {ticks} ticks, should draw {expected:0.00} fields");
     }
 
@@ -175,7 +176,7 @@ public class FrameRateTests
         Apple3Machine machine = new(new Apple3Roms(new byte[0x1000], new byte[256]));
 
         // The environment register is VIA 0's port A, once its direction register drives it: bit 7 slows the CPU to
-        // 1 MHz; clear, it runs at 2 MHz but while the beam draws the visible part of a line.
+        // 1 MHz; clear, it runs at 2 MHz, dropping to 1 MHz while the beam draws the visible part of a line.
         machine.Bus.Write(0xFFD3, 0xFF);
         machine.Bus.Write(0xFFDF, fast ? (byte)0x77 : (byte)0xF7);
         machine.Bus.IsSlow.Should().Be(!fast);

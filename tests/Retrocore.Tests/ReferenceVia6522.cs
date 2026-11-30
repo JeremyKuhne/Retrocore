@@ -7,8 +7,8 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 6522 VIA as it was ticked every cycle before its timers ran lazily, frozen as the reference the lazy
-///  <see cref="Via6522"/> is compared against.
+///  The 6522 VIA ticked every cycle, frozen as it was before it counted its outputs' changes or ran its timers
+///  lazily, as the reference the lazy <see cref="Via6522"/> is compared against.
 /// </summary>
 /// <remarks>
 ///  Follows the WDC W65C22 register and timing descriptions at CPU clock boundaries.

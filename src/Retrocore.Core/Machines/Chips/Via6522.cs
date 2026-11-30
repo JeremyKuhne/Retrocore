@@ -91,7 +91,6 @@ public sealed class Via6522
     {
         _clock = clock;
         _ownsClock = ownsClock;
-        _cycle = clock.Cycles;
         Reset();
     }
 

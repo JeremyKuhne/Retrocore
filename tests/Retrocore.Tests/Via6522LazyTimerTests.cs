@@ -41,21 +41,58 @@ public class Via6522LazyTimerTests
         CycleClock clock = new();
         Via6522 lazy = new(clock);
         ReferenceVia6522 reference = new();
+        Outputs seen = new(lazy, reference.Peek(2));
         for (int cycle = 0; cycle < Cycles; cycle++)
         {
             if (random.Next(busy) == 0)
             {
-                Operate(random, lazy, reference, out string done);
+                Operate(random, lazy, reference, out string done, wideTimers: false);
                 Compare(lazy, reference, cycle, done);
+                seen = seen.Check(lazy, reference.Peek(2), $"cycle {cycle}'s {done}");
             }
 
             clock.Advance();
             reference.Tick();
             Compare(lazy, reference, cycle, "tick");
+            seen = seen.Check(lazy, reference.Peek(2), $"cycle {cycle}'s tick");
             if (random.Next(64) == 0)
             {
                 CompareRegisters(lazy, reference, cycle);
             }
+        }
+    }
+
+    /// <summary>
+    ///  Long silences between accesses, with timers loaded from their whole range, so the lazy VIA crosses thousands of
+    ///  cycles at a time: a one-shot timer wrapping through $FFFF again and again, timer 2 likewise, and free-running
+    ///  timer 1 toggling PB7 many times between looks.
+    /// </summary>
+    /// <param name="seed">The random sequence.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void LazyTimersMatchAcrossLongSilences(int seed)
+    {
+        Random random = new(seed);
+        CycleClock clock = new();
+        Via6522 lazy = new(clock);
+        ReferenceVia6522 reference = new();
+        for (int access = 0; access < 300; access++)
+        {
+            Operate(random, lazy, reference, out string done, wideTimers: true);
+            CompareRegisters(lazy, reference, access);
+
+            // Up to 200,000 cycles with nothing looking, then everything compared.
+            int silence = random.Next(4) == 0 ? random.Next(200_000) : random.Next(3_000);
+            for (int cycle = 0; cycle < silence; cycle++)
+            {
+                clock.Advance();
+                reference.Tick();
+            }
+
+            Compare(lazy, reference, access, $"{silence} silent cycles after {done}");
+            CompareRegisters(lazy, reference, access);
         }
     }
 
@@ -78,10 +115,15 @@ public class Via6522LazyTimerTests
         tick.Should().Throw<InvalidOperationException>();
     }
 
-    private static void Operate(Random random, Via6522 lazy, ReferenceVia6522 reference, out string done)
+    private static void Operate(
+        Random random,
+        Via6522 lazy,
+        ReferenceVia6522 reference,
+        out string done,
+        bool wideTimers)
     {
         byte register = (byte)random.Next(16);
-        byte value = register switch
+        byte value = wideTimers ? (byte)random.Next(256) : register switch
         {
             // Short counts, so the timers run out and the generated shift clock runs within a few cycles, now and
             // then a long one.
@@ -156,6 +198,41 @@ public class Via6522LazyTimerTests
         lazy.CA2Output.Should().Be(reference.CA2Output, because);
         lazy.CB2Output.Should().Be(reference.CB2Output, because);
         lazy.CB1Output.Should().Be(reference.CB1Output, because);
+    }
+
+    // What the VIA drives, and the count it keeps of their changes, which must move whenever they do. Port B's
+    // direction comes from the reference, as reading the lazy VIA's register would catch it up.
+    private readonly record struct Outputs(
+        byte PortAOutput,
+        byte PortBOutput,
+        byte DrivenB,
+        bool CA2,
+        bool CB2,
+        bool CB1,
+        uint Version)
+    {
+        public Outputs(Via6522 via, byte directionB)
+            : this(
+                via.PortAOutput,
+                via.PortBOutput,
+                (byte)(via.PortB & directionB),
+                via.CA2Output,
+                via.CB2Output,
+                via.CB1Output,
+                via.OutputVersion)
+        {
+        }
+
+        public Outputs Check(Via6522 via, byte directionB, string after)
+        {
+            Outputs now = new(via, directionB);
+            if (now with { Version = Version } != this)
+            {
+                now.Version.Should().NotBe(Version, $"the outputs changed from {this} to {now} after {after}");
+            }
+
+            return now;
+        }
     }
 
     private static void CompareRegisters(Via6522 lazy, ReferenceVia6522 reference, int cycle)

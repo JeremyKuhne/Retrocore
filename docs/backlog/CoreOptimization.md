@@ -26,8 +26,9 @@ cycles per T-state; an instruction-stepped one about 2.
 
 "Floor with this design" is the same core on code it predicts perfectly (NOPs, HALT refetches). The gap between the
 floor and the real workload is dispatch the branch predictor misses; the floor itself is fixed per-cycle work. The Z80
-split about evenly between the two in this baseline, on ZEXDOC (on a mixed loop on 2026-11-29, dispatch was at most
-~17%). The 6502 is nearly all fixed cost: NOPs run barely faster than Klaus.
+split about evenly between the two in this baseline, on ZEXDOC; a different workload, a mixed loop on the core as it was
+on 2026-11-29, put dispatch at most at ~17% (under the Z80, below). The 6502 is nearly all fixed cost: NOPs run barely
+faster than Klaus.
 
 ## Exact machine-loop housekeeping (2026-11-28)
 
@@ -104,7 +105,7 @@ and storing a record every cycle cost the Z80 about 30%. Keep new cores and loop
 | `Tick` as one switch on (machine cycle kind << 3 \| T), each case one T-state's work | 275 → 372 M (+35%) |
 | Unprefixed decode through a 256-entry group table (`Z80Decoding`) and one switch | +2.6%; kept as simpler than the x/y/z tree |
 | `Run` loops `StepCycle` | simpler; see the rejected fast path |
-| One dispatch per machine cycle for the common operations: a `Z80Continuation` byte carries LD r,n, ALU n, LD/ALU/stores on [HL] and [IX+d], LD rr,nn, JP, JR, DJNZ, CALL, RET, RET cc, PUSH and POP; the other families still go by step (P-H4, #368) | `Z80Benchmarks.StepCycles` 1.854 → 1.711 ns/T-state (7.7%); the Model I and III loops flat (below). Kept by the user's decision, 2026-11-30: a CPU gain and no machine slower. |
+| One dispatch per machine cycle for the common operations: a `Z80Continuation` byte carries LD r,n, ALU n, LD/ALU/stores on [HL] and [IX+d], LD rr,nn, JP, JR, DJNZ, CALL, RET, RET cc, PUSH and POP; the other families still go by step (P-H4, #368) | `Z80Benchmarks.StepCycles` 1.854 → 1.711 ns/T-state (7.7%); the Model I and III loops flat (below). Kept by the user's decision, 2026-11-30: a CPU gain, and the Model I and III loops not slower (the other Z80 machines not measured). |
 
 ### Rejected
 
@@ -154,7 +155,7 @@ Harness rows: a scratch console app over the Perf project's workload sources, af
 
 | Change | Workload | Before | After | Gain | Decision |
 | --- | --- | ---: | ---: | ---: | --- |
-| Z80: one `Z80Continuation` byte for LD r,n, ALU n, LD/ALU/stores on [HL] and [IX+d], LD rr,nn, JP, JR, DJNZ, CALL, RET, RET cc, PUSH, POP | `Z80Benchmarks` (harness, ns/T-state, median of 3) | 2.257 | 2.093 | 7.3% | Kept by the user's decision, 2026-11-30 (#368): a CPU gain, machines not slower. |
+| Z80: one `Z80Continuation` byte for LD r,n, ALU n, LD/ALU/stores on [HL] and [IX+d], LD rr,nn, JP, JR, DJNZ, CALL, RET, RET cc, PUSH, POP | `Z80Benchmarks` (harness, ns/T-state, median of 3) | 2.257 | 2.093 | 7.3% | Kept by the user's decision, 2026-11-30 (#368): a CPU gain, the Model I and III loops not slower. |
 | | `Z80Benchmarks.StepCycles` (BDN, ns/T-state) | 1.854 ± 0.019 | 1.711 ± 0.008 | 7.7% | |
 | | trs80-model1 (BDN, ns/cycle, two clean rounds) | 6.945 ± 0.067, 6.942 ± 0.088 | 6.893 ± 0.104, 6.799 ± 0.081 | ~1.4%, overlapping | |
 | | trs80-model3 (BDN, ns/cycle, two clean rounds) | 7.533 ± 0.108, 7.435 ± 0.091 | 7.485 ± 0.074, 7.379 ± 0.108 | ~0.7%, overlapping | The harness's 3.6% (on f971a4fa) did not hold under BDN. |
@@ -180,7 +181,7 @@ all NOPs 1.865, 1.878, 1.808.
 Exactness: the full gates passed for both cores, and deliberate breaks were caught (`CycleProgramPasses`; 2 of 18 Z80
 conformance, FUSE and core tests). The 6809 branch, `claude/m6809-continuation`, is kept local. The Z80's dispatch
 change was measured on machine loops only at the TRS-80s' idle prompts; a CPU-heavier Z80 machine loop, such as the
-Kaypro under CP/M, none of which is measured yet, is worth measuring.
+Kaypro under CP/M, which is not measured yet, is worth measuring.
 
 ## 8080/8085 machine-cycle dispatch (2026-11-27)
 
@@ -295,7 +296,7 @@ The last profile: the inlined `Apple2Machine.Run` (device ticks, IRQ wiring) 57%
 
 | Candidate | Exact? | Estimate | Cost |
 | --- | --- | --- | --- |
-| Lazy catch-up for the AYs and VIAs: advance them in bulk when read, written or due to interrupt | Yes, if each catch-up reproduces the per-cycle counters | Up to 7% | The VIA's IRQ line is polled every cycle, so it needs the time of its next interrupt. The VIAs' part is done (P-H1, #366: +6.0% with a Mockingboard, in the machine-loop changes below), so that estimate is superseded; the AYs' part is unmeasured (the profile above puts `Ay38910.Tick` at 6%). |
+| Lazy catch-up for the AYs: advance them in bulk when read or written | Yes, if each catch-up reproduces the per-cycle counters | Unmeasured (the profile above puts `Ay38910.Tick` at 6%); the estimate for the AYs and VIAs together was up to 7% | The VIAs' part is done (P-H1, #366: +6.0% with a Mockingboard, in the machine-loop changes below), with each VIA's next interrupt worked out for the IRQ line polled every cycle. |
 | Cache the AY output, recomputing it only when a tone, noise or envelope state or a register changes | Yes | Only with a sink attached (AppleSharp) | Small. |
 | Video scan: skip the per-cycle capture in blanking, or batch a scanline | Yes, if the floating bus stays per cycle | Part of 13% | Medium. |
 

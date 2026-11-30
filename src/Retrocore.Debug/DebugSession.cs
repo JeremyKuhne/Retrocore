@@ -448,6 +448,7 @@ internal sealed partial class DebugSession
                     _z80Cleared = cleared;
                     _z80ClearedAt = cleared.TStates;
                 }
+
                 _callCycles.Clear();
                 _coprocessorCallCycles.Clear();
                 _contracts?.Clear();

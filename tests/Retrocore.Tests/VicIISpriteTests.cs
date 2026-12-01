@@ -212,9 +212,15 @@ public class VicIISpriteTests
     [DataRow(472)]
     public void SpritesCollideOnTheFramesEdgeCycles(int first)
     {
+        // Every line of both, so the dots meet on the lines the sprites show, not only on sprite 0's Y line, where it
+        // draws its first line early (from cycle 58, whose dots begin at X 348).
         VicIITestMemory memory = Memory();
-        memory.Bytes[0x2002] = 0x0F;
-        memory.Bytes[0x2040] = 0xF0;
+        for (int row = 0; row < 21; row++)
+        {
+            memory.Bytes[0x2002 + (row * 3)] = 0x0F;
+            memory.Bytes[0x2040 + (row * 3)] = 0xF0;
+        }
+
         memory.Bytes[0x07F9] = 0x81;
         VicII vic = Chip(memory);
         Sprite(vic, 0, x: first, y: 100, Red);

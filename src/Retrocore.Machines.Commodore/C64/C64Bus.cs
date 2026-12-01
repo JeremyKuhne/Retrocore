@@ -33,7 +33,8 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   the cycle it goes down or the CIA's port changes; FLAG is the cassette's read line, which the Datasette drives
 ///   from phase C2. CIA 2 (<c>$DD00</c>), whose interrupt is the NMI with RESTORE: PA0 and PA1 choose the VIC-II's bank
 ///   (inverted, so <c>%11</c> is <c>$0000</c>), PA3-PA5 drive the serial bus's ATN, CLK and DATA through inverters, and
-///   PA6 and PA7 read CLK and DATA. Both CIAs' TOD inputs take the mains: 60 Hz with an NTSC VIC-II, 50 Hz with the PAL one.
+///   PA6 and PA7 read CLK and DATA. Both CIAs' TOD inputs take the mains: 60 Hz with an NTSC VIC-II, 50 Hz with the PAL
+///   one.
 ///  </para>
 ///  <para>
 ///   While BA is low, a read the held processor makes at the I/O gets the RAM under it, as the PLA selects RAM for a

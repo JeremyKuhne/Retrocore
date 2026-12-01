@@ -63,7 +63,8 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   over a higher one, and a sprite whose priority bit is set shows only over the background (graphics dots that are
 ///   0, or 00 or 01 in pairs). A sprite's dots run on across the line's wrap. A sprite is drawn from the bytes it last
 ///   fetched, not a copy taken as its X comes, so on its Y line, from cycle 58 on (X 348, in the right border), it
-///   shows its first line early, and the right part of its last line is cut; what the chip shows there waits for the
+///   shows the bytes it last fetched (its first line for sprites 0-2, which fetch from cycle 58; older bytes for
+///   sprites 3-7), and the right part of its last line is cut; what the chip shows there waits for the
 ///   VICE programs (phase C1e). Two sprites' dots on one dot set both bits of <c>$D01E</c>, also past the frame's
 ///   columns, and a sprite's dot on a foreground dot sets its bit of <c>$D01F</c>; a read clears either, and each
 ///   raises its interrupt when a bit is set while it reads 0.
@@ -396,8 +397,8 @@ public sealed class VicII : IVideoSource
     }
 
     /// <summary>
-    ///  Runs the next cycle: its BA and AEC, the chip's reads in both halves, its counters, and at a line's end its
-    ///  drawing. The machine runs it before the processor's half of the cycle, which sees its BA, its first half's
+    ///  Runs the next cycle: its BA and AEC, the chip's reads in both halves, its counters, and the drawing of its
+    ///  eight dots. The machine runs it before the processor's half of the cycle, which sees its BA, its first half's
     ///  fetch on an open bus, and its registers; the processor's writes reach the chip from the next cycle.
     /// </summary>
     public void Tick()
@@ -750,14 +751,13 @@ public sealed class VicII : IVideoSource
         {
             int x = start + dot;
             int dotX = x - 8;
-            int wrapped = ((dotX % _lineDots) + _lineDots) % _lineDots;
 
             // Outside the frame's columns no dot is drawn and no border edge falls, but the sprites still collide.
             if (x < 0 || x >= Width)
             {
                 if (near != 0)
                 {
-                    SpriteDot(wrapped, foreground: false, near);
+                    SpriteDot(Wrap(dotX), foreground: false, near);
                 }
 
                 continue;
@@ -791,7 +791,7 @@ public sealed class VicII : IVideoSource
 
             if (near != 0)
             {
-                (int spriteColour, int behind) = SpriteDot(wrapped, foreground, near);
+                (int spriteColour, int behind) = SpriteDot(Wrap(dotX), foreground, near);
                 if (spriteColour >= 0 && (behind == 0 || !foreground))
                 {
                     colour = (byte)spriteColour;
@@ -804,6 +804,9 @@ public sealed class VicII : IVideoSource
             }
         }
     }
+
+    // An X from the cycle's arithmetic, which runs from -108 to past the line's end, onto the line.
+    private int Wrap(int x) => x < 0 ? x + _lineDots : x >= _lineDots ? x - _lineDots : x;
 
     // The sprites shown on this line whose dots reach any of the eight from X: a sprite's offset from its X, taken
     // round the line's wrap, is below its width at one of them. Only these need looking at, dot by dot.

@@ -135,7 +135,7 @@ Answered 2026-11-25:
 8. **The oracles.** MAME 0.289's `vic20`, `vic20p`, `c64`, `c64p`, `c128` and `c128p`, and its `c1541` and `c1571`,
    for traces. For the VIC-II's and SID's timing, public test programs (Wolfgang Lorenz's 6510 suite and the VICE
    test programs, run as fixtures, never committed) where MAME's timing is known to differ, as Altirra was for the
-   Atari.
+   Atari. perfect6581 (MIT), a simulation of the 6581's netlist, for voice 3 of the SID; its traces are committed.
 9. **Each phase ends in a review** before the next one starts. Source phases have a review after each ROM.
 
 ## Phases
@@ -580,7 +580,7 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
 `Retrocore.Machines.Chips`, with `SidTests`; the 64's bus routes the paddles and offers the sound as its audio.
 
 - The voices: the 24-bit accumulator with TEST, SYNC and RING; the triangle, sawtooth, pulse and the 23-bit noise
-  register (bit 22 exclusive-or bit 17, stepped as bit 19 rises, read at bits 20, 18, 14, 11, 9, 5, 2 and 0);
+  register (bit 22 exclusive-or bit 17, stepped the cycle after bit 19 rises, read at bits 20, 18, 14, 11, 9, 5, 2 and 0);
   combined waveforms as the AND of their parts, clearing the noise register's bits the AND leaves low.
 - The envelopes: the 15-bit rate counter and its periods, attack straight, decay and release through the
   exponential divider (1, 2, 4, 8, 16, 30 at 255, 93, 54, 26, 14, 6), the freeze at 0, and the ADSR delay bug.
@@ -590,28 +590,32 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
   to 2.1, voice 3 off, and the volume, with the 6581's DC offset so the volume alone plays samples.
 - Provisional until checked against the chip (C1e): combined waveforms, the filter's curves (the same mapping for
   both models), the DAC, the offset's size, how fast the data lines fade (the 8580's $A2000 cycles especially), what
-  a voice outputs with no waveform selected (held here), and the paddles' polarity through the 4066. The voice's
-  timing was since checked against perfect6581, below.
+  a voice outputs with no waveform selected (held here), and the paddles' polarity through the 4066. Voice 3's
+  oscillator, waveforms, noise and envelope were since checked against perfect6581, below; none of these were.
 - Not modelled: the EXT IN pin, and the filter while no sink listens (it idles, since nothing hears it).
 - Sources: the register and envelope facts follow the 6581 data sheet, public descriptions of the chip and the
   perfect6581 reference (MIT); no reSID (GPL) code was used.
 - The 64 runs about 14-16 times real time silent at `READY.` and 10-11 with a voice playing through the filter.
 
 **C1d checked against perfect6581 2026-12-01**, after it was approved as an oracle. perfect6581 (MIT) simulates the
-6581's netlist, its digital parts and of its voices only voice 3. `SidTraceTests` replays eight traces of it
+digital parts of the 6581's netlist, and of its voices only voice 3. `SidTraceTests` replays ten traces of it
 (`tests/Retrocore.Tests/SidTraces`, with the generator and how to rerun it), and voice 3 now matches it read for read:
 the sawtooth, triangle and pulse, ring with a source whose bit 23 is clear, the noise from reset through TEST, attack
-at every rate, decay to sustain, release at three rates through every divider step, and the ADSR delay bug. What it
+at every rate, decay to sustain, release at three rates through every divider step, the ADSR delay bug, and gates
+against every phase of the rate counter, alone and as hard restarts. What it
 changed:
 
 - A write reaches its register after the cycle's clock; the pulse is high above the width, not at it; OSC3 reads the
-  sawtooth's bit 23 a cycle early; RING takes hold a cycle after its write and inverts while the source's bit 23 is
-  clear.
+  sawtooth's bit 23 a cycle early; RING takes hold a cycle after its write, and the triangle folds the other way:
+  inverted while its bit 23 exclusive-or the source's is clear.
 - The noise register shifts the cycle after bit 19 rises; TEST holds it rather than filling it, and TEST's end
   shifts it once with bit 17 inverted fed in, as a reset's end does (so a reset leaves `$7FFFFE`).
-- An envelope step lands 3 cycles after the rate counter's match, 4 with the exponential divider in use, and goes
-  the way the state is when it lands; a release begun at 0 before the freeze wraps to 255 (before, the counter went
-  negative).
+- The envelope runs as the netlist's pipeline, read from its nodes: a match enables a count at the next cycle's
+  end, the count happens the cycle after (a step shows 3 cycles after the match, 4 with the divider in use), and the
+  attack, decay and release states come from the gate a cycle late, attack being a flip-flop, so a gate coming on
+  passes a cycle in decay and one going off from attack a cycle in attack. That settles hard restarts, a gate off and
+  on within a few cycles, at every phase. A release begun at 0 before the freeze wraps to 255 (before, the counter
+  went negative).
 - Not checkable on it, so still provisional: sync, which needs voices 1 and 2; combined waveforms, which read 0
   throughout on the netlist but not on measured 6581s, so they stay the AND; the slow fill of a TEST-held noise
   register with ones and the fade of floating waveform lines, both analog; and everything after the DAC.

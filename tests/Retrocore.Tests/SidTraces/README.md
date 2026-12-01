@@ -5,7 +5,7 @@ Each `.trace` file here is a run of the 6581's voice 3 on
 on the perfect6502 engine, which `SidTraceTests` runs again on Retrocore's `Sid`, read for read.
 
 perfect6581 simulates the chip's digital parts, and of the voices only voice 3: voice 2's bit 23, which feeds voice
-3's sync and ring, is tied to ground. So the traces cover voice 3's oscillator, waveforms, noise, TEST and envelope,
+3's sync and ring, is tied to ground (`v2_bit23 = GND` in `netlist_6581.h`). So the traces cover voice 3's oscillator, waveforms, noise, TEST and envelope,
 and its ring only with a source whose bit 23 is clear; sync, the filter and the analog output are not in them. Its
 combined waveforms read 0 throughout, where measured 6581s do not, so no trace uses them.
 
@@ -19,9 +19,10 @@ r AA N        read register AA in each of N cycles
 = VV VV*N ... the values those reads gave, run-length coded
 ```
 
-Each cycle is one access, then the chip's clock, as the 64's processor drives it. The netlist starts from its own
-power-up state rather than one a reset defines (its envelope at `$9F`), so the envelope traces first release it to
-0. Its reset leaves the noise register and the rate counter where Retrocore's does.
+Each cycle is one access, then the chip's clock, as the 64's processor drives it. The generator resets the netlist,
+but a reset does not set the envelope, which starts where the simulation's power-up leaves it (`$9F`), so every
+envelope trace first releases it to 0. The reset leaves the noise register and the rate counter where Retrocore's
+does: the noise register at all ones, shifted once as the reset ends, and the rate counter at its first state.
 
 ## Making them
 
@@ -34,4 +35,5 @@ cc -std=c99 -O2 -DNDEBUG -Iperfect6581 SidTrace.c perfect6581/perfect6581.c perf
 ./SidTrace < Noise.trace > Noise.new && mv Noise.new Noise.trace
 ```
 
-It runs about 60,000 cycles a second.
+It ran about 60,000 cycles a second where these were made, so the traces take under a minute in all. A line that
+is not a command fails the generator, as it fails the test.

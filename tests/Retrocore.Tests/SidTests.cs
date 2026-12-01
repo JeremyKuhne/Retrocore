@@ -92,7 +92,7 @@ public class SidTests
         Advance(sid, 48);
         sid.Read(Osc3).Should().Be(0xFE);
         sid.Tick();
-        sid.Read(Osc3).Should().Be(0xFC, "bit 19 rose at cycle 48, and the register shifted the cycle after");
+        sid.Read(Osc3).Should().Be(0xFC, "bit 19 rose at cycle 48 and the register shifted the cycle after; the first shift, at 17, cleared only bit 1, no tap");
 
         HashSet<byte> seen = [];
         for (int step = 0; step < 64; step++)
@@ -378,8 +378,8 @@ public class SidTests
     }
 
     /// <summary>
-    ///  The noise register steps as the specification gives it: from all ones, each rise of bit 19 shifts in bit 22
-    ///  exclusive-or bit 17, and OSC3 reads bits 20, 18, 14, 11, 9, 5, 2 and 0.
+    ///  The noise register steps as the specification gives it: from <c>$7FFFFE</c>, as a reset leaves it, each rise of
+    ///  bit 19 shifts in bit 22 exclusive-or bit 17, and OSC3 reads bits 20, 18, 14, 11, 9, 5, 2 and 0.
     /// </summary>
     [TestMethod]
     public void NoiseFollowsItsRegisterForManySteps()
@@ -458,7 +458,7 @@ public class SidTests
         sid.Read(Osc3).Should().Be(0xFF, "the width is $800, its top four bits ignored, and $808 is above it");
 
         sid.Write(Voice3 + Control, 0x60);
-        sid.Read(Osc3).Should().Be(0x80, "sawtooth $800 AND a high pulse");
+        sid.Read(Osc3).Should().Be(0x80, "sawtooth $808 AND a high pulse");
         Advance(sid, 256);
         sid.Read(Osc3).Should().Be(0x00, "sawtooth $000, pulse low");
     }

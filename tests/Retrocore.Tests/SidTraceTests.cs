@@ -15,6 +15,19 @@ namespace Retrocore.Tests;
 [TestClass]
 public class SidTraceTests
 {
+    // The traces made; a trace lost from the folder or not copied fails the count, not just shrinks the tests.
+    private static readonly string[] s_names =
+    [
+        "Attack", "Decay", "EnvelopeBug", "GatePhases", "GateToggles", "Noise", "Pulse", "Ring", "Sawtooth", "Triangle"
+    ];
+
+    /// <summary>
+    ///  Every trace made is there.
+    /// </summary>
+    [TestMethod]
+    public void TheTracesAreAllThere() =>
+        Traces.Select(name => (string)name[0]).Should().Equal(s_names);
+
     /// <summary>
     ///  Gets the traces' names.
     /// </summary>
@@ -104,5 +117,10 @@ public class SidTraceTests
         return values;
     }
 
-    private static int Hex(string text) => int.Parse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+    private static int Hex(string text)
+    {
+        int value = int.Parse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        value.Should().BeInRange(0, 0xFF, $"{text} is a byte");
+        return value;
+    }
 }

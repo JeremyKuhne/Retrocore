@@ -11,8 +11,8 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   The oscillator is a 24-bit accumulator that adds the 16-bit frequency each cycle, held at 0 while the control
 ///   register's TEST bit is set. Its waveforms are 12 bits: the triangle (bits 22-11, inverted while bit 23 is set;
-///   with RING, from the cycle after it is written, inverted while bit 23 exclusive-or the ring source's bit 23 is
-///   clear), the sawtooth (bits 23-12), the pulse (high while bits 23-12 are above the 12-bit pulse width, or while
+///   with RING, from the cycle after the write reaches the register, inverted while bit 23 exclusive-or the ring
+///   source's bit 23 is clear), the sawtooth (bits 23-12), the pulse (high while bits 23-12 are above the 12-bit pulse width, or while
 ///   TEST is set) and the noise, a 23-bit shift register stepped the cycle after bit 19 rises, with bit 22
 ///   exclusive-or bit 17 fed into bit 0, whose bits 20, 18, 14, 11, 9, 5, 2 and 0 are the noise's bits 11-4. TEST
 ///   holds the noise register, and its end shifts it once with bit 17 inverted fed in, as a reset's end does to the
@@ -22,21 +22,26 @@ namespace Retrocore.Machines.Chips;
 ///   The envelope is an 8-bit counter stepped when a 15-bit rate counter reaches the period of its rate: up in
 ///   attack to 255, then down in decay to the sustain level, and down in release to 0, where it freezes until the
 ///   next attack. Decay and release step it only every 1, 2, 4, 8, 16 or 30 periods, as its value passes 255, 93, 54,
-///   26, 14 and 6, which shapes them like an exponential. Each step lands 3 cycles after the rate counter's match, 4
-///   with the exponential divider in use, and goes up or down as the state is when it lands. The chip's rate counter
+///   26, 14 and 6, which shapes them like an exponential. It runs as the netlist's pipeline (see
+///   <see cref="ClockEnvelope"/>), so a step shows 3 cycles after the rate counter's match, 4 with the exponential
+///   divider in use, and a gate takes a cycle or two to change the state. The chip's rate counter
 ///   is a 15-bit LFSR of 32,767 states, kept here as a counter of the same length; it only resets on reaching the
 ///   period, so a rate lowered below the count runs on through all its states first: the ADSR delay bug. An attack
 ///   that starts at 255 wraps the envelope to 0, which freezes it there too, and a release that starts at 0 before
-///   the freeze, as when the delay bug held the attack, wraps it to 255.
+///   the freeze (a gate that came on while the delay bug kept the attack from stepping, then went off) wraps it to
+///   255.
 ///  </para>
 ///  <para>
-///   All of this matches perfect6581, a simulation of the 6581's netlist, cycle for cycle on voice 3 (the
-///   <c>SidTraces</c> tests), but sync, which the simulation has no other voices for. Its combined waveforms read 0
-///   throughout, where measured 6581s do not, so they are kept here as the AND of their parts, which also pulls the
-///   noise register's bits down each cycle, TEST or not. With no waveform selected the waveform holds the one shown as
-///   the control register was written, as the DAC's lines float, so a gated voice holds a level rather than going
-///   quiet; the real lines fade, as the noise register held by TEST slowly fills with ones, neither modelled. These
-///   stay provisional (phase C1e).
+///   perfect6581, a simulation of the digital parts of the 6581's netlist, checks voice 3 cycle for cycle (the
+///   <c>SidTraces</c> tests): the waveforms, the noise with TEST and reset, and the envelope. It simulates no other
+///   voice, so it cannot check sync, and checks RING only with a source whose bit 23 is clear. Its combined waveforms
+///   read 0 throughout, where measured 6581s do not, so they are kept here as the AND of their parts, which also pulls
+///   the noise register's bits down each cycle, TEST or not. With no waveform selected the waveform holds the one
+///   shown as the control register was written, as the DAC's lines float, so a gated voice holds a level rather than
+///   going quiet; the real lines fade, which is not modelled. A noise register TEST holds leaks to all ones on the
+///   chip, which the netlist cannot show; here it fills at once after <c>$8000</c> cycles held, so a player's TEST
+///   still restores noise a combined waveform locked up. These, RING with the source's bit 23 set, and the 8580,
+///   which gets the same rules unchecked, stay provisional (phase C1e).
 ///  </para>
 /// </remarks>
 internal sealed class SidVoice
@@ -50,16 +55,23 @@ internal sealed class SidVoice
     // The noise register as a reset leaves it: filled with ones, then shifted once as the reset ends, as TEST's end does.
     private const int ResetNoise = 0x7FFFFE;
 
-    // The cycles from the rate counter reaching its period to the envelope's step, one more with the exponential
-    // divider in use.
-    private const int StepDelay = 3;
+    // The rate counter as a reset leaves it: the chip's LFSR in the state its next step leaves for its first.
+    private const int ResetRateCounter = 0x7FFE;
+
+    // The cycles TEST holds the noise register before it reads all ones, as its charge leaks: the netlist, being
+    // digital, never fills it, and this is the figure emulators commonly use for the 6581, provisional (phase C1e).
+    private const int TestFillCycles = 0x8000;
 
     // The noise register's bits that make the noise's bits 11-4.
     private static readonly int[] s_noiseTaps = [20, 18, 14, 11, 9, 5, 2, 0];
 
     private bool _bit19;
     private bool _shiftPending;
-    private int _stepDelay;
+    private int _countIn;
+    private bool _matchedLast;
+    private bool _gate;
+    private bool _gatePrevious;
+    private int _testHeld;
     private byte _shown;
     private int _held;
 
@@ -116,13 +128,25 @@ internal sealed class SidVoice
     /// <summary>
     ///  Gets the rate counter.
     /// </summary>
-    public int RateCounter { get; private set; }
+    public int RateCounter { get; private set; } = ResetRateCounter;
 
     private int ExponentialCounter { get; set; }
 
     private int ExponentialPeriod { get; set; } = 1;
 
     private bool HoldZero { get; set; } = true;
+
+    /// <summary>
+    ///  Gets whether the accumulator's bit 23 rises next cycle.
+    /// </summary>
+    public bool RisesNext
+    {
+        get
+        {
+            int next = (Accumulator + Frequency) & 0x800000;
+            return (Control & 8) == 0 && (Accumulator & 0x800000) == 0 && next != 0;
+        }
+    }
 
     /// <summary>
     ///  Gets whether SYNC is set.
@@ -143,21 +167,14 @@ internal sealed class SidVoice
             _held = Waveform(ringSource);
         }
 
-        bool gate = (value & 1) != 0;
-        if (gate && (Control & 1) == 0)
-        {
-            State = SidEnvelopeState.Attack;
-            HoldZero = false;
-        }
-        else if (!gate && (Control & 1) != 0)
-        {
-            State = SidEnvelopeState.Release;
-        }
-
         if ((value & 8) != 0)
         {
             Accumulator = 0;
             _shiftPending = _bit19 = false;
+            if ((Control & 8) == 0)
+            {
+                _testHeld = 0;
+            }
         }
         else if ((Control & 8) != 0)
         {
@@ -176,6 +193,11 @@ internal sealed class SidVoice
         if ((Control & 8) != 0)
         {
             MsbRose = false;
+            if (_testHeld < TestFillCycles && ++_testHeld == TestFillCycles)
+            {
+                Noise = 0x7FFFFF;
+            }
+
             return;
         }
 
@@ -226,15 +248,21 @@ internal sealed class SidVoice
     public int Waveform(SidVoice ringSource) => Waveform(ringSource, Accumulator);
 
     /// <summary>
-    ///  Gets the waveform as OSC3 reads it: the sawtooth takes bit 23 as the next cycle has it, where its bits below,
-    ///  the triangle and the pulse are this cycle's, so a read in the cycle before bit 23 changes sees the new bit 23
+    ///  Gets the waveform as OSC3 reads it. The sawtooth's bit 23 is the next cycle's; everything else, its other bits,
+    ///  the triangle and the pulse, is this cycle's. So a read in the cycle before bit 23 changes sees the new bit 23
     ///  above the old bits.
     /// </summary>
     /// <param name="ringSource">The ring modulator's source, the voice before this one.</param>
     /// <returns>The waveform.</returns>
     public int ReadWaveform(SidVoice ringSource)
     {
+        // A sync reset next cycle clears the bit too; the chain rule, a source itself being reset, is not foreseen.
         int next = (Control & 8) != 0 ? Accumulator : (Accumulator + Frequency) & 0xFFFFFF;
+        if (Syncs && ringSource.RisesNext)
+        {
+            next = 0;
+        }
+
         return Waveform(ringSource, (Accumulator & 0x7FFFFF) | (next & 0x800000));
     }
 
@@ -278,30 +306,17 @@ internal sealed class SidVoice
     }
 
     /// <summary>
-    ///  Runs the envelope one cycle.
+    ///  Runs the envelope one cycle, as the netlist's pipeline. A cycle in which the rate counter meets its period,
+    ///  with the rate of the state the cycle began in, enables a count at the next cycle's end, unless the state then
+    ///  holds the envelope at the sustain level or frozen at 0; the count happens the cycle after, up if the state is
+    ///  attack, so a read sees it 3 cycles after the match, and the exponential divider, in use, adds a cycle. The gate
+    ///  the cycle sees is the one written before it. Attack is a flip-flop, set the cycle after that gate rises and
+    ///  kept while it stays high, which lifts the freeze; release is that gate low with attack clear; decay is neither.
+    ///  So a gate going on passes a cycle in decay, and one going off from attack a cycle still in attack.
     /// </summary>
     public void ClockEnvelope()
     {
-        if (_stepDelay > 0 && --_stepDelay == 0)
-        {
-            // The step goes the way the state goes as it lands: up in attack, down otherwise.
-            if (State != SidEnvelopeState.Attack)
-            {
-                // A release begun at 0 before the freeze, as when the delay bug held the attack, wraps to 255.
-                Envelope = (Envelope - 1) & 0xFF;
-            }
-            else if (++Envelope == 0x100)
-            {
-                Envelope = 0;
-            }
-            else if (Envelope == 0xFF)
-            {
-                State = SidEnvelopeState.Decay;
-            }
-
-            UpdateExponentialPeriod();
-        }
-
+        // The rate counter, against the period of the state the cycle began in.
         int rate = State switch
         {
             SidEnvelopeState.Attack => AttackDecay >> 4,
@@ -310,37 +325,70 @@ internal sealed class SidVoice
         };
 
         RateCounter = (RateCounter + 1) % 0x7FFF;
-        if (RateCounter != s_ratePeriods[rate])
+        bool matched = RateCounter == s_ratePeriods[rate];
+        if (matched)
         {
-            return;
+            RateCounter = 0;
         }
 
-        RateCounter = 0;
-        if (State == SidEnvelopeState.Attack)
+        // The count the cycle before enabled, in the direction of the state as this cycle begins.
+        if (_countIn > 0 && --_countIn == 0)
         {
-            ExponentialCounter = 0;
-            if (HoldZero)
+            if (State == SidEnvelopeState.Attack)
             {
-                return;
+                Envelope = (Envelope + 1) & 0xFF;
+                if (Envelope == 0xFF)
+                {
+                    State = SidEnvelopeState.Decay;
+                }
+            }
+            else
+            {
+                // A release begun at 0 before the freeze, as after a gate the delay bug kept from stepping, wraps to 255.
+                Envelope = (Envelope - 1) & 0xFF;
             }
 
-            _stepDelay = StepDelay;
-            return;
+            UpdateExponentialPeriod();
         }
 
-        if (++ExponentialCounter < ExponentialPeriod)
+        // The state, as the netlist's gates make it: attack is a flip-flop set the cycle after the gate the envelope
+        // sees rises, and kept while it stays high; release is the gate low with attack clear; decay is neither. So a
+        // gate going on passes a cycle in decay, and one going off from attack a cycle still in attack.
+        bool gate = (Control & 1) != 0;
+        bool attack = (_gate && !_gatePrevious) || (State == SidEnvelopeState.Attack && _gate);
+        if (attack && State != SidEnvelopeState.Attack)
         {
-            return;
+            HoldZero = false;
         }
 
-        ExponentialCounter = 0;
-        if (HoldZero || (State == SidEnvelopeState.Decay && Envelope == (SustainRelease >> 4) * 0x11))
+        State = attack ? SidEnvelopeState.Attack : gate ? SidEnvelopeState.Decay : SidEnvelopeState.Release;
+        _gatePrevious = _gate;
+        _gate = gate;
+
+        // The last cycle's match enables a count, held at sustain or frozen, and in decay and release only every
+        // exponential period.
+        if (_matchedLast)
         {
-            return;
+            if (State == SidEnvelopeState.Attack)
+            {
+                ExponentialCounter = 0;
+                if (!HoldZero)
+                {
+                    _countIn = 1;
+                }
+            }
+            else if (++ExponentialCounter >= ExponentialPeriod)
+            {
+                ExponentialCounter = 0;
+                bool sustained = State == SidEnvelopeState.Decay && Envelope == (SustainRelease >> 4) * 0x11;
+                if (!HoldZero && !sustained)
+                {
+                    _countIn = ExponentialPeriod > 1 ? 2 : 1;
+                }
+            }
         }
 
-        // With the exponential divider in use, the step lands a cycle later.
-        _stepDelay = ExponentialPeriod > 1 ? StepDelay + 1 : StepDelay;
+        _matchedLast = matched;
     }
 
     /// <summary>
@@ -354,8 +402,11 @@ internal sealed class SidVoice
         Noise = ResetNoise;
         _bit19 = MsbRose = _shiftPending = false;
         _shown = 0;
+        _testHeld = 0;
         _held = 0;
-        Envelope = RateCounter = ExponentialCounter = _stepDelay = 0;
+        Envelope = ExponentialCounter = _countIn = 0;
+        RateCounter = ResetRateCounter;
+        _matchedLast = _gate = _gatePrevious = false;
         ExponentialPeriod = 1;
         HoldZero = true;
         State = SidEnvelopeState.Release;

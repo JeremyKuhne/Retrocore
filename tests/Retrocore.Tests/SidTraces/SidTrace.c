@@ -11,14 +11,17 @@
 //   s N           N cycles with no access
 //   r AA N        read register AA in each of N cycles, writing "=" lines of the values, run-length coded as VV*N
 //
-// Build it with perfect6581's sources: cc -std=c99 -O2 -DNDEBUG -I<perfect6581> SidTrace.c <perfect6581>/perfect6581.c
-// <perfect6581>/netlist_sim.c
+// Build it with perfect6581's sources, with the flags of perfect6581's Makefile:
+//   cc -std=c99 -O2 -DNDEBUG -I<perfect6581> SidTrace.c <perfect6581>/perfect6581.c <perfect6581>/netlist_sim.c
+// Any other line is an error, as SidTraceTests finds it.
 
 #include "perfect6581.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 
-// One cycle of the bus: φ2 low, then high with the access.
+// One cycle of the bus: a half cycle, then the access set up on the lines and the second half cycle, then the chip
+// deselected.
 static void writeRegister(void *chip, unsigned address, unsigned value)
 {
     step(chip);
@@ -84,7 +87,7 @@ int main(void)
                 step(chip);
             }
         }
-        else if (sscanf(line, "r %x %u", &address, &count) == 2)
+        else if (sscanf(line, "r %x %u", &address, &count) == 2 && count > 0)
         {
             unsigned column = 0;
             unsigned last = readRegister(chip, address);
@@ -105,6 +108,11 @@ int main(void)
 
             writeRun(last, run, &column);
             printf("\n");
+        }
+        else if (line[0] != '#')
+        {
+            fprintf(stderr, "Not a trace command: %s", line);
+            return EXIT_FAILURE;
         }
     }
 

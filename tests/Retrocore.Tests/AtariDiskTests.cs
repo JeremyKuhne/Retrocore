@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Machines;
 using Retrocore.Machines.Atari;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Atari;
@@ -55,7 +56,7 @@ public class AtariDiskTests
         speed.Set(tape: false, MediaSpeed.Skip);
         speed.Accelerated.Should().BeTrue();
         if (drive is Atari810 physical) { physical.Fdc.Write(0, 0xD0); }
-        else { machine.Run(TimeSpan.FromMilliseconds(50)); }
+        else { machine.RunFor(TimeSpan.FromMilliseconds(50)); }
         drive.Activity.Should().Be(DeviceActivity.Idle);
         speed.Accelerated.Should().BeFalse();
     }
@@ -240,7 +241,7 @@ public class AtariDiskTests
             disk: MediaSpeed.Normal);
 
         // The wait can see the line while BASIC is still printing its number, so the screen is read once it is done.
-        machine.Run(TimeSpan.FromSeconds(0.5));
+        machine.RunFor(TimeSpan.FromSeconds(0.5));
         string[] screen = machine.ReadTextScreen();
 
         screen.Should().Contain(line => line.Trim() == "ERROR-   144", Text(screen));

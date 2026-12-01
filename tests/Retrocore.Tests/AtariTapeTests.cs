@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Machines;
 using Retrocore.Machines.Atari;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Atari;
@@ -114,9 +115,9 @@ public class AtariTapeTests
     private static void TapeCommand(AtariMachine machine, string command)
     {
         AtariMachineTests.Type(machine, command + "\r");
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
         AtariMachineTests.Type(machine, "\r");
-        machine.Run(TimeSpan.FromSeconds(2));
+        machine.RunFor(TimeSpan.FromSeconds(2));
         RunToReady(machine);
     }
 
@@ -251,7 +252,7 @@ public class AtariTapeTests
         machine.Cassette.Insert(AtariTapeBuilder.BootTape(program));
         machine.Cassette.Play();
         machine.Keyboard.ConsoleKeys = AtariConsoleKeys.Start;
-        machine.Run(TimeSpan.FromSeconds(2));
+        machine.RunFor(TimeSpan.FromSeconds(2));
         machine.Keyboard.ConsoleKeys = AtariConsoleKeys.None;
         AtariMachineTests.Type(machine, "\r");
         AtariDebugTarget target = new(machine);
@@ -280,17 +281,17 @@ public class AtariTapeTests
         machine.Cassette.Insert(tape);
         machine.Cassette.Play();
         machine.Keyboard.ConsoleKeys = AtariConsoleKeys.Start;
-        machine.Run(TimeSpan.FromSeconds(2));
+        machine.RunFor(TimeSpan.FromSeconds(2));
         machine.Keyboard.ConsoleKeys = AtariConsoleKeys.None;
         AtariMachineTests.Type(machine, "\r");
         for (int second = 0; second < 300 && (machine.Cassette.Block < 82 || machine.Cassette.Motor); second += 5)
         {
-            machine.Run(TimeSpan.FromSeconds(5));
+            machine.RunFor(TimeSpan.FromSeconds(5));
         }
 
         machine.Cassette.Block.Should().Be(82, "the game's records are in");
         machine.Cassette.Motor.Should().BeFalse("the game stopped the tape");
-        machine.Run(TimeSpan.FromSeconds(5));
+        machine.RunFor(TimeSpan.FromSeconds(5));
         machine.Processor.Registers.ProgramCounter.Should().BeLessThan(0xC000, "the game runs from RAM");
     }
 

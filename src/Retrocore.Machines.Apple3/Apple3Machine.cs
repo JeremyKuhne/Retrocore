@@ -337,17 +337,6 @@ public sealed class Apple3Machine
     }
 
     /// <summary>
-    ///  Runs for a span of emulated time.
-    /// </summary>
-    /// <param name="duration">The time to run.</param>
-    public void Run(TimeSpan duration)
-    {
-        // 14.318181 MHz, in thousandths of a dot per tick of 100 ns.
-        long end = Time + (long)(duration.Ticks * 1_431.8181);
-        while (Time < end) { StepCycle(); }
-    }
-
-    /// <summary>
     ///  Completes an instruction within an explicit cycle budget.
     /// </summary>
     /// <param name="maximumCycles">The maximum number of cycles.</param>

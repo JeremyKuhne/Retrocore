@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Debug.Language;
 using Retrocore.Documentation;
+using Retrocore.Machines;
 using Retrocore.Machines.Atari;
 using Retrocore.Media.Atari;
 using System.Security.Cryptography;
@@ -117,12 +118,12 @@ public sealed class Atari810SourceTests
 
         for (int tenth = 0; tenth < 200 && machine.Bus.Peek(0x0600) != 0xA5; tenth++)
         {
-            machine.Run(TimeSpan.FromSeconds(0.1));
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
         }
 
         machine.Bus.Peek(0x0600).Should().Be(0xA5, "the boot sector's code ran");
 
-        machine.Run(TimeSpan.FromSeconds(10));
+        machine.RunFor(TimeSpan.FromSeconds(10));
         drive.Track.Should().Be(39);
         drive.Motor.Should().BeFalse();
     }

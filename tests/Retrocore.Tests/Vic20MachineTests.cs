@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.Serial;
@@ -62,7 +63,7 @@ public class Vic20MachineTests
     {
         for (int tenth = 0; tenth < 100; tenth++)
         {
-            machine.Run(TimeSpan.FromSeconds(0.1));
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
             string[] screen = machine.ReadTextScreen();
             if (screen.Any(line => line.StartsWith("READY.", StringComparison.Ordinal))) { return screen; }
         }
@@ -78,8 +79,8 @@ public class Vic20MachineTests
     internal static void Type(Vic20Machine machine, string text)
     {
         foreach (char c in text) { machine.Keyboard.Type((byte)c).Should().BeTrue($"the VIC-20 has a key for {c}"); }
-        while (machine.Keyboard.IsTyping) { machine.Run(TimeSpan.FromSeconds(0.05)); }
-        machine.Run(TimeSpan.FromSeconds(0.5));
+        while (machine.Keyboard.IsTyping) { machine.RunFor(TimeSpan.FromSeconds(0.05)); }
+        machine.RunFor(TimeSpan.FromSeconds(0.5));
     }
 
     /// <summary>
@@ -200,12 +201,12 @@ public class Vic20MachineTests
         Type(machine, "\x93");
 
         machine.Keyboard.Set(CommodoreKey.Stop, pressed: true);
-        machine.Run(TimeSpan.FromSeconds(0.1));
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
         machine.Keyboard.Restore = true;
-        machine.Run(TimeSpan.FromSeconds(0.1));
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
         machine.Keyboard.Restore = false;
         machine.Keyboard.Set(CommodoreKey.Stop, pressed: false);
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
 
         string[] screen = machine.ReadTextScreen();
         screen.Should().Contain(line => line.StartsWith("READY.", StringComparison.Ordinal), string.Join('\n', screen));
@@ -240,7 +241,7 @@ public class Vic20MachineTests
         PeakAudioSink sink = new();
         machine.Vic.AudioSink = sink;
         Type(machine, "POKE 36878,15:POKE 36876,200\r");
-        machine.Run(TimeSpan.FromSeconds(0.2));
+        machine.RunFor(TimeSpan.FromSeconds(0.2));
         machine.Vic.FlushAudio();
         sink.Peak.Should().BeGreaterThan(0.1f);
     }

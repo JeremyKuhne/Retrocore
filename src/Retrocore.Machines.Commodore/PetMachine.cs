@@ -182,17 +182,6 @@ public sealed class PetMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
     }
 
     /// <summary>
-    ///  Runs for a span of emulated time.
-    /// </summary>
-    /// <param name="duration">The time to run.</param>
-    /// <exception cref="ArgumentOutOfRangeException">The duration is negative.</exception>
-    public void Run(TimeSpan duration)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(duration, TimeSpan.Zero);
-        Run((ulong)(duration.Ticks / (TimeSpan.TicksPerSecond / PetTiming.CpuHertz)));
-    }
-
-    /// <summary>
     ///  Finishes the current instruction, or runs one, within a cycle limit.
     /// </summary>
     /// <param name="maximumCycles">The most cycles to run.</param>

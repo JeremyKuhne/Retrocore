@@ -4,6 +4,7 @@
 
 using System.IO.Compression;
 using Retrocore.Debug;
+using Retrocore.Machines;
 using Retrocore.Machines.Acorn;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Acorn;
@@ -82,7 +83,7 @@ public class BbcTapeTests
         machine.Cassette.Insert(WelcomeTape(), "welcome.uef");
         machine.Cassette.Play();
         BbcMachineTests.Type(machine, "*CAT\r");
-        machine.Run(TimeSpan.FromSeconds(15));
+        machine.RunFor(TimeSpan.FromSeconds(15));
         string text = string.Join('\n', machine.ReadTextScreen());
         machine.ReadTextScreen().Should().Contain(line => line.StartsWith("INTRO      0", StringComparison.Ordinal), text);
         machine.Cassette.Activity.Should().Be(DeviceActivity.Reading);
@@ -99,7 +100,7 @@ public class BbcTapeTests
         machine.Cassette.Insert(WelcomeTape(), "welcome.uef");
         machine.Cassette.Play();
         BbcMachineTests.Type(machine, "CHAIN \"\"\r");
-        machine.Run(TimeSpan.FromSeconds(90));
+        machine.RunFor(TimeSpan.FromSeconds(90));
         string[] screen = machine.ReadTextScreen();
         screen.Should().Contain(line => line.Trim() == "Press the STOP button", string.Join('\n', screen));
         machine.Cassette.Motor.Should().BeFalse();
@@ -125,7 +126,7 @@ public class BbcTapeTests
 
         machine.Cassette.Record();
         BbcMachineTests.Type(machine, "SAVE \"PROG\"\r\r");
-        machine.Run(TimeSpan.FromSeconds(seconds));
+        machine.RunFor(TimeSpan.FromSeconds(seconds));
         machine.ReadTextScreen().Should().Contain(line => line.StartsWith("PROG       01 01", StringComparison.Ordinal));
         machine.Cassette.Media?.Changed.Should().BeTrue();
         UefFormat.Read(UefFormat.Write(tape.HalfCycles)).HalfCycles.Should().Equal(tape.HalfCycles);
@@ -134,7 +135,7 @@ public class BbcTapeTests
         machine.Cassette.Rewind();
         machine.Cassette.Play();
         BbcMachineTests.Type(machine, "NEW\rLOAD \"PROG\"\r");
-        machine.Run(TimeSpan.FromSeconds(seconds));
+        machine.RunFor(TimeSpan.FromSeconds(seconds));
         BbcMachineTests.Type(machine, "RUN\r");
         string[] screen = machine.ReadTextScreen();
         screen.Should().Contain(line => line.TrimEnd() == "LINE 3", string.Join('\n', screen));
@@ -152,7 +153,7 @@ public class BbcTapeTests
         machine.Cassette.Insert(AcornTapeBuilder.Build([file]), "built.uef");
         machine.Cassette.Play();
         BbcMachineTests.Type(machine, "CHAIN \"BUILT\"\r");
-        machine.Run(TimeSpan.FromSeconds(12));
+        machine.RunFor(TimeSpan.FromSeconds(12));
         string[] screen = machine.ReadTextScreen();
         screen.Should().Contain(line => line.TrimEnd() == "BUILT", string.Join('\n', screen));
     }
@@ -175,10 +176,10 @@ public class BbcTapeTests
         for (int step = 0; step < 400 && line.Count != 0; step++)
         {
             if (machine.Bus.Acia.CanReceive) { machine.Bus.Acia.Receive(line.Dequeue()); }
-            machine.Run(TimeSpan.FromMilliseconds(5));
+            machine.RunFor(TimeSpan.FromMilliseconds(5));
         }
 
-        machine.Run(TimeSpan.FromSeconds(0.5));
+        machine.RunFor(TimeSpan.FromSeconds(0.5));
         System.Text.Encoding.ASCII.GetString([.. sent]).Should().Contain("42");
         machine.ReadTextScreen().Should().Contain(line => line.Trim() == "42");
     }

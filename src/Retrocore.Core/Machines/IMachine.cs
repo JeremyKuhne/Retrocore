@@ -68,6 +68,20 @@ public interface IMachine
     void StepCycle();
 
     /// <summary>
+    ///  Runs a number of the machine's cycles: on most machines its steps, as that many calls to
+    ///  <see cref="StepCycle"/> run, and on the Atari its machine cycles, DMA's included, of which one step can take
+    ///  several.
+    /// </summary>
+    /// <param name="cycles">The cycles.</param>
+    /// <remarks>
+    ///  <para>
+    ///   To run for a span of emulated time, use
+    ///   <see cref="MachineClockExtensions.RunFor{TMachine}(TMachine, TimeSpan)"/>.
+    ///  </para>
+    /// </remarks>
+    void Run(ulong cycles);
+
+    /// <summary>
     ///  Runs until the current or next instruction, or interrupt's or reset's sequence, reaches a boundary, within
     ///  a budget.
     /// </summary>

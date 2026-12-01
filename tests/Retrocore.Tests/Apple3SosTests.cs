@@ -4,6 +4,7 @@
 
 using Retrocore.Basic;
 using Retrocore.Debug;
+using Retrocore.Machines;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
 
@@ -43,7 +44,7 @@ public class Apple3SosTests
         Type(machine, "F");
         RunUntil(machine, "with the new volume name", seconds: 10);
         Type(machine, "\r");
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
         Type(machine, "TEST\r");
         RunUntil(machine, "Formatting successful", seconds: 60, disk: MediaSpeed.Normal);
 
@@ -52,9 +53,9 @@ public class Apple3SosTests
         Type(machine, "C");
         RunUntil(machine, "With the new volume name", seconds: 10);
         Type(machine, ".D1\r");
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
         Type(machine, ".D2\r");
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
         Type(machine, "\r");
         RunUntil(machine, "Destroy old /TEST", seconds: 20);
         Type(machine, "Y");
@@ -85,7 +86,7 @@ public class Apple3SosTests
         Type(machine, "F");
         RunUntil(machine, "with the new volume name", seconds: 10);
         Type(machine, ".PROFILE\r");
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
         Type(machine, "HARD\r");
         RunUntil(machine, "Formatting successful", seconds: 60, disk: MediaSpeed.Normal);
 
@@ -98,7 +99,7 @@ public class Apple3SosTests
         Type(machine, "C");
         RunUntil(machine, "Copy the files:", seconds: 10);
         Type(machine, "SOS.KERNEL\r");
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
         Type(machine, "/HARD/SOS.KERNEL\r");
         RunUntil(machine, "---> /HARD/SOS.KERNEL", seconds: 60, disk: MediaSpeed.Normal);
 
@@ -133,7 +134,7 @@ public class Apple3SosTests
     {
         Apple3Machine machine = Boot(BusinessBasic);
         RunUntil(machine, "TOTAL BLOCKS", seconds: 90);
-        machine.Run(TimeSpan.FromSeconds(2));
+        machine.RunFor(TimeSpan.FromSeconds(2));
 
         Type(machine, "HOME\r10 PRINT 6*7;\"!\"\rRUN\r");
         RunUntil(machine, "42!", seconds: 10);
@@ -156,10 +157,10 @@ public class Apple3SosTests
     {
         Apple3Machine machine = Boot(BusinessBasic);
         RunUntil(machine, "TOTAL BLOCKS", seconds: 90);
-        machine.Run(TimeSpan.FromSeconds(2));
+        machine.RunFor(TimeSpan.FromSeconds(2));
         Type(machine, "HOME\r10 A=1.5:B%=-7:C&=1234567890123:N$=\"HELLO\":DIM X(2,3):X(1,2)=9\rRUN\r");
         RunUntil(machine, ")RUN", seconds: 10);
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
 
         BasicVariables variables = new(BasicDialect.BusinessBasic, new Apple3BasicMemory(machine.Bus));
         variables.Simple().Select(variable => variable.Name).Should().Equal("A", "B%", "C&", "N$");
@@ -193,7 +194,7 @@ public class Apple3SosTests
         mixed.Should().Throw<FormatException>().WithMessage("?TYPE MISMATCH*");
         Type(machine, "PRINT 1/3;\"/\";2^31;\"/\"\r");
         RunUntil(machine, "/", seconds: 10);
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
         string printed = Screen(machine).Split('\n').Last(row => row.Contains('/', StringComparison.Ordinal)).Trim();
         printed.Should().Be($"{Evaluate("1/3")}/{Evaluate("2^31")}/");
 
@@ -222,9 +223,9 @@ public class Apple3SosTests
         Type(machine, "L");
         RunUntil(machine, "List the directory information", seconds: 10);
         Type(machine, "/HARD\r");
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
         Type(machine, "\r");
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
         Type(machine, "\r");
         RunUntil(machine, "1 files listed", seconds: 30);
     }

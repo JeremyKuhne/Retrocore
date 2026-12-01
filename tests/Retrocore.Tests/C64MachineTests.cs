@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 
@@ -64,7 +65,7 @@ public class C64MachineTests
     {
         for (int tenth = 0; tenth < 100; tenth++)
         {
-            machine.Run(TimeSpan.FromSeconds(0.1));
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
             string[] screen = machine.ReadTextScreen();
             if (screen.Any(line => line.StartsWith("READY.", StringComparison.Ordinal)))
             {
@@ -90,10 +91,10 @@ public class C64MachineTests
         for (int wait = 0; machine.Keyboard.IsTyping; wait++)
         {
             wait.Should().BeLessThan(600, "typing finishes within 30 emulated seconds");
-            machine.Run(TimeSpan.FromSeconds(0.05));
+            machine.RunFor(TimeSpan.FromSeconds(0.05));
         }
 
-        machine.Run(TimeSpan.FromSeconds(0.5));
+        machine.RunFor(TimeSpan.FromSeconds(0.5));
     }
 
     /// <summary>

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Atari;
 
 namespace Retrocore.Tests;
@@ -72,7 +73,7 @@ public class AtariMachineTests
     {
         for (int tenth = 0; tenth < seconds * 10; tenth++)
         {
-            machine.Run(TimeSpan.FromSeconds(0.1));
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
             string[] screen = machine.ReadTextScreen();
             if (screen.Any(match)) { return screen; }
         }
@@ -95,8 +96,8 @@ public class AtariMachineTests
     internal static void Type(AtariMachine machine, string text)
     {
         foreach (char c in text) { machine.Keyboard.Type((byte)c).Should().BeTrue($"the Atari has a key for {c}"); }
-        while (machine.Keyboard.IsTyping) { machine.Run(TimeSpan.FromSeconds(0.05)); }
-        machine.Run(TimeSpan.FromSeconds(0.5));
+        while (machine.Keyboard.IsTyping) { machine.RunFor(TimeSpan.FromSeconds(0.05)); }
+        machine.RunFor(TimeSpan.FromSeconds(0.5));
     }
 
     private static string Text(string[] screen) => string.Join('\n', screen.Select(line => line.TrimEnd()));
@@ -200,7 +201,7 @@ public class AtariMachineTests
         Type(machine, $"10 GR.{mode}+16:{draw}\r");
         Type(machine, "20 GOTO 20\r");
         Type(machine, "RUN\r");
-        machine.Run(TimeSpan.FromSeconds(2));
+        machine.RunFor(TimeSpan.FromSeconds(2));
         machine.RunFrame();
         HashSet<uint> colors = Colors(machine);
         uint background = machine.Gtia.Rgba(machine.Gtia.Color(8));
@@ -234,7 +235,7 @@ public class AtariMachineTests
         Type(machine, "10 GR.9+16:FOR I=1 TO 8:COLOR I:PLOT I*4,0:DRAWTO I*4,20:NEXT I\r");
         Type(machine, "20 GOTO 20\r");
         Type(machine, "RUN\r");
-        machine.Run(TimeSpan.FromSeconds(2));
+        machine.RunFor(TimeSpan.FromSeconds(2));
         machine.RunFrame();
         Colors(machine).Count.Should().BeLessThanOrEqualTo(3);
     }
@@ -250,7 +251,7 @@ public class AtariMachineTests
 
         // Players 0 and 1, eight clocks wide, overlapping by four, from the CPU's graphics registers.
         Type(machine, "POKE 704,68:POKE 705,200:POKE 53261,255:POKE 53262,255:POKE 53248,128:POKE 53249,132:POKE 53278,0\r");
-        machine.Run(TimeSpan.FromSeconds(0.2));
+        machine.RunFor(TimeSpan.FromSeconds(0.2));
         HashSet<uint> colors = Colors(machine);
         colors.Should().Contain(machine.Gtia.Rgba(68), "player 0 shows");
         colors.Should().Contain(machine.Gtia.Rgba(200), "player 1 shows where player 0 doesn't");
@@ -272,7 +273,7 @@ public class AtariMachineTests
 
         PeakAudioSink sink = new();
         machine.Audio.Sink = sink;
-        machine.Run(TimeSpan.FromSeconds(0.1));
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
         machine.Audio.Flush();
         sink.Peak.Should().BeGreaterThan(0.05f, "a square wave swings");
     }
@@ -300,7 +301,7 @@ public class AtariMachineTests
     public void PowerOnResetsThePia()
     {
         AtariMachine machine = Machine();
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
         machine.Bus.Write(0xD302, 0x34);
         machine.Bus.Write(0xD303, 0x34);
         machine.PowerOn();
@@ -316,7 +317,7 @@ public class AtariMachineTests
     public void TriggersLatchOnlyWhileLatchingIsOn()
     {
         AtariMachine machine = Machine();
-        machine.Run(TimeSpan.FromSeconds(2));
+        machine.RunFor(TimeSpan.FromSeconds(2));
         machine.Bus.Write(0xD01D, 0);
         machine.Gtia.Triggers = 1;
         machine.RunFrame();
@@ -345,7 +346,7 @@ public class AtariMachineTests
         RunToReady(machine);
         Type(machine, "10 GOTO 10\rRUN\r");
         machine.Keyboard.Break = true;
-        machine.Run(TimeSpan.FromSeconds(0.1));
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
         machine.Keyboard.Break = false;
         string[] screen = RunUntil(machine, line => line.Contains("STOPPED", StringComparison.Ordinal), seconds: 2);
         screen.Should().Contain(line => line.Trim() == "STOPPED  AT LINE 10", Text(screen));
@@ -361,7 +362,7 @@ public class AtariMachineTests
         RunToReady(machine);
         Type(machine, "10 REM KEPT\r");
         machine.Keyboard.SystemReset = true;
-        machine.Run(TimeSpan.FromSeconds(0.1));
+        machine.RunFor(TimeSpan.FromSeconds(0.1));
         machine.Keyboard.SystemReset = false;
         RunToReady(machine);
         Type(machine, "LIST\r");

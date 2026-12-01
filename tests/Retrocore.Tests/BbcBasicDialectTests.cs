@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Basic;
 using Retrocore.Debug;
+using Retrocore.Machines;
 using Retrocore.Machines.Acorn;
 
 namespace Retrocore.Tests;
@@ -305,7 +306,7 @@ public sealed class BbcBasicDialectTests
         // register, though it makes the variable X later.
         BbcMachine machine = Boot();
         BbcMachineTests.Type(machine, Program.Replace("\n", "\r", StringComparison.Ordinal) + "RUN\r");
-        machine.Run(TimeSpan.FromSeconds(2));
+        machine.RunFor(TimeSpan.FromSeconds(2));
         string screen = string.Join("\n", machine.ReadTextScreen());
         screen.Should().NotContainAny(["rror", "No such", "Mistake", "Index", "Byte", "range"]);
         static bool Heap(string name) => !(name.Length == 2 && name[1] == '%');

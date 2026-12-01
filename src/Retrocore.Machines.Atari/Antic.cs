@@ -297,18 +297,10 @@ public sealed class Antic
                 if (!_nmiForced && (_nmiCandidates & NmiEnable) == 0) { _nmiRequested = false; }
                 _nmiCandidates = 0;
                 _nmiForced = false;
+                TakeNmiEdge(late: false);
                 break;
             case 10:
-            case 11:
-                // ANTIC pulls NMI on cycle 8; the 6502 takes two cycles to see it, so the interrupt sequence
-                // starts on cycle 10 at the earliest, or 11 for an interrupt enabled on cycle 7 (Altirra 4.8). This
-                // 6502 takes a latched NMI at its next instruction boundary, so the edge reaches it from then.
-                if (_nmiRequested && _nmiLate == (cycle == 11))
-                {
-                    _nmiRequested = false;
-                    _nmiEdge = true;
-                }
-
+                TakeNmiEdge(late: true);
                 break;
         }
 
@@ -450,6 +442,18 @@ public sealed class Antic
     }
 
     // Cycle 7: NMIST changes, and the NMI follows on cycle 8 if NMIEN allows it then (and still on cycle 9).
+    // ANTIC pulls NMI on cycle 8; the 6502 takes two cycles to see it, so the interrupt sequence starts on cycle 10 at
+    // the earliest, or 11 for an interrupt enabled on cycle 7 (Altirra 4.8). The 6502 polls NMI on an instruction's
+    // last cycle and starts the sequence on the next, so the edge reaches it a cycle before: on cycle 9, or 10.
+    private void TakeNmiEdge(bool late)
+    {
+        if (_nmiRequested && _nmiLate == late)
+        {
+            _nmiRequested = false;
+            _nmiEdge = true;
+        }
+    }
+
     private void RaiseNmis()
     {
         _nmiEnableAtSeven = NmiEnable;

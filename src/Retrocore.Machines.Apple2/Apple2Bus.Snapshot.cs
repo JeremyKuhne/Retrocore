@@ -8,7 +8,7 @@ public sealed partial class Apple2Bus
 {
     /// <summary>
     ///  The bus's captured state, from <see cref="CaptureState"/>: its scalars, copies of its memory, keys and
-    ///  buttons, and the state of its video, game port and Disk II cards.
+    ///  buttons, and the state of its video, game port, Disk II cards and Mockingboard.
     /// </summary>
     /// <param name="State">The scalars.</param>
     /// <param name="Main">A copy of main memory.</param>
@@ -22,6 +22,7 @@ public sealed partial class Apple2Bus
     /// <param name="Video">The video's state.</param>
     /// <param name="GamePort">The game port's state.</param>
     /// <param name="DiskCards">Each slot's Disk II card's state, by slot.</param>
+    /// <param name="Mockingboard">The Mockingboard's state.</param>
     internal readonly record struct Snapshot(
         State State,
         byte[] Main,
@@ -34,5 +35,6 @@ public sealed partial class Apple2Bus
         bool[] HeldAtReset,
         Apple2Video.Snapshot Video,
         Apple2GamePort.Snapshot GamePort,
-        DiskIIController.Snapshot?[] DiskCards);
+        DiskIIController.Snapshot?[] DiskCards,
+        Mockingboard.Snapshot Mockingboard);
 }

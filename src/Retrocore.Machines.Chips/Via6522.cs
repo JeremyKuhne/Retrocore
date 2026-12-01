@@ -24,7 +24,7 @@ namespace Retrocore.Machines.Chips;
 ///   clock is low, runs a cycle at a time. A VIA built without a clock keeps its own, which <see cref="Tick"/> advances.
 ///  </para>
 /// </remarks>
-public sealed class Via6522
+public sealed partial class Via6522
 {
     private byte _orb;
     private byte _ora;

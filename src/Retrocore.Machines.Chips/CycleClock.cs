@@ -58,4 +58,15 @@ public sealed class CycleClock
     ///  Puts <see cref="NextEvent"/> off forever, before a machine looks at its chips and wakes it with their events.
     /// </summary>
     public void Rest() => NextEvent = long.MaxValue;
+
+    /// <summary>
+    ///  Sets the clock back to a count and next event a machine captured from it, before restoring the chips on it.
+    /// </summary>
+    /// <param name="cycles">The captured <see cref="Cycles"/>.</param>
+    /// <param name="nextEvent">The captured <see cref="NextEvent"/>.</param>
+    public void Restore(long cycles, long nextEvent)
+    {
+        Cycles = cycles;
+        NextEvent = nextEvent;
+    }
 }

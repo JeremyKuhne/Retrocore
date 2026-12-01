@@ -7,10 +7,11 @@ using Retrocore.Media;
 
 namespace Retrocore.Machines.Apple2;
 
-// A IIe or enhanced IIe is captured with its Disk II cards and its slot 7 block device. A II or II Plus, the
-// Mockingboard, a SoftCard, the mouse card, the 3.5 controller or a ProFile card is not captured yet. The speaker's
-// sound is the host's output and stays as it is, as does the external interrupt line the host drives. A restore also
-// refuses once a card has been put in or taken out since the capture, or a Disk II card's firmware has changed.
+// A IIe or enhanced IIe is captured with its Disk II cards, its Mockingboard and its slot 7 block device. A II or
+// II Plus, a SoftCard, the mouse card, the 3.5 controller or a ProFile card is not captured yet. The speaker's and
+// the Mockingboard's sound is the host's output and stays as it is, as does the external interrupt line the host
+// drives. A restore also refuses once a card has been put in or taken out since the capture, or a Disk II card's
+// firmware has changed.
 public sealed partial class Apple2Machine
 {
     /// <inheritdoc/>
@@ -48,7 +49,6 @@ public sealed partial class Apple2Machine
     private string? UncapturedDevice()
     {
         if (!Model.IsIIe()) { return Model == Apple2Model.IIPlus ? "The Apple II Plus" : "The Apple II"; }
-        if (Bus.MockingboardInstalled) { return "The Mockingboard"; }
         if (Bus.SoftCard is not null) { return "The SoftCard"; }
         if (Bus.MouseSlot != 0) { return "The mouse card"; }
         if (Bus.Disk35Slot != 0) { return "The 3.5 controller"; }

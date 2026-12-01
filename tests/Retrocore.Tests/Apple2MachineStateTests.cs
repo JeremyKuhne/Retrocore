@@ -2,18 +2,20 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using AwesomeAssertions.Equivalency;
 using Retrocore.Assembler;
 using Retrocore.Debug;
 using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Chips;
 using Retrocore.Media;
 
 namespace Retrocore.Tests;
 
 /// <summary>
 ///  A IIe's state captured and restored: running on from a restore repeats the run from the capture, cycle for cycle,
-///  with a Disk II busy and its motor running fast or spinning down; a restore refuses once a medium or a card has
-///  changed; and a disk's fast boot leaves the machine as a paced one does.
+///  with a Disk II and a Mockingboard busy and the disk's motor running fast or spinning down; a restore refuses once
+///  a medium or a card has changed; and a disk's fast boot leaves the machine as a paced one does.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -28,12 +30,15 @@ public sealed class Apple2MachineStateTests
 {
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
 
-    // The boot sector, which the boot ROM loads at $0800 and enters at $0801 after each sector it reads. Each time, it
-    // takes a key, starts and reads the paddle timers, clicks the speaker, writes the count of sectors read to
-    // auxiliary memory and to the language card's bank 1, and has the boot ROM read the next sector. Every 32 sectors
-    // it switches the motor off and waits more than the second it takes to stop, then boots again.
+    // The boot sector, which the boot ROM loads at $0800 and enters at $0801 after each sector it reads. The first
+    // time, it starts the Mockingboard's timer 1 running free with its interrupt enabled, the 6502's interrupts off, and
+    // has the left sound chip play a tone, noise and an envelope, and the right one another tone. Each time, it counts
+    // timer 1's underflows, takes a key, starts and reads the paddle timers, clicks the speaker, writes the count of
+    // sectors read to auxiliary memory and to the language card's bank 1, and has the boot ROM read the next sector.
+    // Every 32 sectors it switches the motor off and waits more than the second it takes to stop, then boots again.
     private const string BootSector = """
         Reads = $0280
+        Ticks = $0281
         Key = $0282
         Paddle = $0283
         Count = $0284
@@ -42,7 +47,48 @@ public sealed class Apple2MachineStateTests
                 .byte 1                     ; the boot ROM reads one sector
                 SEI
                 INC Reads
-                LDA $C000
+                LDA Reads
+                CMP #1
+                BNE Again
+                LDA #$40
+                STA $C40B                   ; the Mockingboard's timer 1 runs free
+                LDA #$C0
+                STA $C40E                   ; with its interrupt enabled
+                LDA #$00
+                STA $C404
+                LDA #$10
+                STA $C405                   ; from $1000
+                LDA #$FF
+                STA $C403                   ; port A drives the left sound chip's bus
+                STA $C483                   ; and the right one's
+                LDA #$07
+                STA $C402                   ; and port B their control lines
+                STA $C482
+                LDY #0
+        Sound:  LDX Tones,Y                 ; 0 for the left VIA, $80 for the right
+                LDA Tones+1,Y
+                STA $C401,X
+                LDA #7
+                STA $C400,X                 ; latch the register's address
+                LDA #4
+                STA $C400,X
+                LDA Tones+2,Y
+                STA $C401,X
+                LDA #6
+                STA $C400,X                 ; write the register
+                LDA #4
+                STA $C400,X
+                INY
+                INY
+                INY
+                CPY #45
+                BNE Sound
+        Again:  LDA $C40D
+                AND #$40
+                BEQ Keys
+                LDA $C404                   ; reading the counter clears timer 1's flag
+                INC Ticks
+        Keys:   LDA $C000
                 BPL Paddles
                 STA Key
                 BIT $C010
@@ -82,24 +128,35 @@ public sealed class Apple2MachineStateTests
                 STA $27                     ; into $2000
                 LDX #$60
                 JMP $C65C
+        ; Which VIA, register and value. Left: tone on A, noise on B, a repeating envelope on C's tone. Right: another
+        ; tone on A.
+        Tones:  .byte 0, 7, $2A, 0, 8, $0F, 0, 9, $0F, 0, 10, $10, 0, 0, $40, 0, 4, $33, 0, 6, $07, 0, 11, $20
+                .byte 0, 12, 0, 0, 13, $0A, 0, 1, 0, $80, 7, $3E, $80, 8, $0C, $80, 0, $71, $80, 1, 0
         """;
 
     private const int Cycles = 3_000_000;
 
     /// <summary>
-    ///  Captured mid-read, while the switched-off motor spins down, or once it has stopped, with keys queued and the
-    ///  paddle timers running, the machine runs on from a restore just as it ran on from the capture: every cycle's bus activity and acceleration,
-    ///  past the motor stopping or starting and the next boot, and then both memories, the frame, the registers and the
-    ///  speaker. Before that, a restore puts back what the run and the host changed since the capture: the soft
-    ///  switches, the language card and its banks, auxiliary memory, the speaker, the paddle timers and the keys.
-    ///  Restoring the same state twice gives the same run again.
+    ///  Captured mid-read, while the switched-off motor spins down, or once it has stopped, with keys queued, the
+    ///  paddle timers running, and the Mockingboard's timer and sound chips running with its interrupt held, the
+    ///  machine runs on from a restore just as it ran on from the capture: every cycle's bus activity, acceleration,
+    ///  interrupt line and, while the host listens, both sound chips' output, past the motor stopping or starting and
+    ///  the next boot, and then both memories, the frame and the registers. The capture does not bring the
+    ///  Mockingboard's lazy timing up to the clock. A restore puts back the Mockingboard's state field for
+    ///  field, and, before running on, what the run and the host changed since the capture: the soft switches, the
+    ///  language card and its banks, auxiliary memory, the speaker, the paddle timers, the keys, the Mockingboard's
+    ///  timer, flags and interrupt line, and the video's cells. Restored again, it runs on at once the same.
     /// </summary>
     /// <param name="moment">When the state is captured: mid-read, spinning down or stopped.</param>
+    /// <param name="listening">
+    ///  Whether the host reads the sound chips' output every cycle, as an audio sink does.
+    /// </param>
     [TestMethod]
-    [DataRow("reading")]
-    [DataRow("spinning down")]
-    [DataRow("stopped")]
-    public void RunningOnFromARestoreRepeatsTheRun(string moment)
+    [DataRow("reading", false)]
+    [DataRow("reading", true)]
+    [DataRow("spinning down", false)]
+    [DataRow("stopped", true)]
+    public void RunningOnFromARestoreRepeatsTheRun(string moment, bool listening)
     {
         (Apple2Machine machine, Apple2DebugTarget target) = Active();
         Run(machine, () => machine.Bus.Peek(0x0280) >= 3);
@@ -127,14 +184,18 @@ public sealed class Apple2MachineStateTests
         IKeyboard keyboard = machine;
         foreach (char key in "AB") { keyboard.Type(key); }
         machine.Bus.Read(0xC070);
-        var atCapture = Observe(machine);
-        atCapture.Paddle.Should().BeTrue("the paddle timers run");
+        if (listening) { _ = machine.Bus.Mockingboard.Left; }
         bool accelerated = target.Accelerated;
         MachineState state = machine.Capture();
+        Mockingboard.Snapshot board = machine.Bus.Mockingboard.CaptureState();
         state.Ticks.Should().Be(machine.Bus.CycleCount);
-        var first = Record(machine, target);
+        var atCapture = Observe(machine);
+        atCapture.Paddle.Should().BeTrue("the paddle timers run");
+        atCapture.Interrupt.Should().BeTrue("timer 1's interrupt is held, the 6502's off");
+        var first = Record(machine, target, listening);
 
         first.Accelerations.Should().BeGreaterThan(0);
+        first.Main[0x0281].Should().NotBe(atCapture.Main[0x0281], "timer 1 ran out and was counted");
         if (moment == "reading")
         {
             first.Main[0x0282].Should().Be((byte)('B' | 0x80), "the queued keys went in");
@@ -150,8 +211,9 @@ public sealed class Apple2MachineStateTests
         machine.Run(17_030);
 
         // Then it turns on 80 columns, switches in and writes both language card bank 1s and auxiliary memory, sets
-        // the speaker to the other level and types keys, none of which the capture had. The paddle timers the capture
-        // had running have run out.
+        // the speaker to the other level, types keys, restarts the Mockingboard's timer 1 with its interrupt off and
+        // sets the left sound chip's tone, leaving its control lines at latch, none of which the capture had. The
+        // paddle timers the capture had running have run out.
         machine.Bus.Write(0xC00D, 0);
         machine.Bus.Read(0xC08B);
         machine.Bus.Read(0xC08B);
@@ -164,6 +226,13 @@ public sealed class Apple2MachineStateTests
         machine.Bus.Write(0xC004, 0);
         if (machine.Bus.Speaker == atCapture.Speaker) { machine.Bus.Read(0xC030); }
         foreach (char key in "XYZ") { keyboard.Type(key); }
+        machine.Bus.Write(0xC40E, 0x7F);
+        machine.Bus.Write(0xC405, 0x20);
+        foreach ((byte control, byte value) in ((byte, byte)[])[(7, 0), (4, 0), (6, 0x99), (4, 0), (7, 0)])
+        {
+            machine.Bus.Write(0xC401, value);
+            machine.Bus.Write(0xC400, control);
+        }
 
         var changed = Observe(machine);
         changed.Switches.Should().NotBe(atCapture.Switches);
@@ -173,16 +242,22 @@ public sealed class Apple2MachineStateTests
         changed.Keys.Should().NotBe(atCapture.Keys);
         changed.Main.Should().NotEqual(atCapture.Main);
         changed.Auxiliary.Should().NotEqual(atCapture.Auxiliary);
+        changed.Timer.Should().NotBe(atCapture.Timer);
+        changed.Flags.Should().NotBe(atCapture.Flags);
+        changed.Interrupt.Should().BeFalse();
         changed.Frame.Should().NotEqual(atCapture.Frame);
 
         machine.Restore(state);
         machine.Bus.CycleCount.Should().Be(state.Ticks);
-        Observe(machine).Should().BeEquivalentTo(atCapture, "the restore puts back what changed since the capture");
+        machine.Bus.Mockingboard.CaptureState().Should().BeEquivalentTo(board, FieldForField);
         target.Accelerated.Should().Be(accelerated, "the restore puts the motor back");
-        Record(machine, target).Should().BeEquivalentTo(first);
+        Observe(machine).Should().BeEquivalentTo(atCapture, "the restore puts back what changed since the capture");
+        Record(machine, target, listening).Should().BeEquivalentTo(first);
 
+        // Restored again and run on at once, before anything brings the Mockingboard's VIAs up to the clock.
         machine.Restore(state);
-        Record(machine, target).Should().BeEquivalentTo(first);
+        machine.Bus.Mockingboard.CaptureState().Should().BeEquivalentTo(board, FieldForField);
+        Record(machine, target, listening).Should().BeEquivalentTo(first);
     }
 
     /// <summary>
@@ -211,6 +286,7 @@ public sealed class Apple2MachineStateTests
     [DataRow("write")]
     [DataRow("blocks")]
     [DataRow("card")]
+    [DataRow("mockingboard")]
     [DataRow("firmware")]
     public void RestoreRefusesAChangedMediumOrCard(string change)
     {
@@ -249,6 +325,9 @@ public sealed class Apple2MachineStateTests
             case "firmware":
                 machine.Bus.DiskII.SetFirmware(Firmware());
                 break;
+            case "mockingboard":
+                machine.Bus.RemoveMockingboard();
+                break;
         }
 
         ProcessorRegisters registers = machine.Processor.Registers;
@@ -258,7 +337,7 @@ public sealed class Apple2MachineStateTests
         {
             "insert" => "*Drive 2*",
             "blocks" => "*Slot 7*",
-            "card" or "firmware" => "*card*",
+            "card" or "firmware" or "mockingboard" => "*card*",
             _ => "*Drive 1*"
         };
 
@@ -279,11 +358,6 @@ public sealed class Apple2MachineStateTests
         mouse.Bus.InstallMouse(slot: 2);
         mouse.Invoking(machine => machine.Capture()).Should().Throw<NotSupportedException>().WithMessage("*mouse*");
 
-        (Apple2Machine mockingboard, _) = Active();
-        mockingboard.Bus.InstallMockingboard();
-        mockingboard.Invoking(machine => machine.Capture()).Should().Throw<NotSupportedException>()
-            .WithMessage("*Mockingboard*");
-
         Apple2Machine plus = new(Apple2Model.IIPlus, SdkModules.BuildRoms(Apple2Model.IIPlus, s_inputs));
         plus.Invoking(machine => machine.Capture()).Should().Throw<NotSupportedException>().WithMessage("*II Plus*");
     }
@@ -291,7 +365,8 @@ public sealed class Apple2MachineStateTests
     /// <summary>
     ///  A disk's fast boot, run in slices as a debug session's unpaced launch runs it, and a paced boot, run a
     ///  cycle at a time with the fast disk off, leave the machine the same at the same cycle, and a state captured
-    ///  there restores to run on the same.
+    ///  there restores to run on the same. The machine has no Mockingboard, which a capture needs no more than a
+    ///  restore.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -309,7 +384,7 @@ public sealed class Apple2MachineStateTests
 
         static (byte[] Main, byte[] Auxiliary, byte[] Frame, ProcessorRegisters Registers, ulong BusHash) Boot(bool fastDisk)
         {
-            (Apple2Machine machine, Apple2DebugTarget target) = Active();
+            (Apple2Machine machine, Apple2DebugTarget target) = Active(mockingboard: false);
             target.FastDisk = fastDisk;
             IDebugTarget debug = target;
             const ulong Booted = 4_000_000;
@@ -327,28 +402,40 @@ public sealed class Apple2MachineStateTests
             // The run on is compared with the fast disk on in both, as Accelerated is the host's.
             target.FastDisk = true;
             MachineState state = machine.Capture();
-            var run = Record(machine, target);
+            var run = Record(machine, target, listening: false);
             machine.Restore(state);
-            Record(machine, target).Should().BeEquivalentTo(run, "the restored state runs on the same");
+            Record(machine, target, listening: false).Should().BeEquivalentTo(run, "the restored state runs on the same");
             return (run.Main, run.Auxiliary, run.Frame, run.Registers, run.BusHash);
         }
     }
 
-    // An enhanced IIe with a Disk II in slot 6 booting the boot sector's disk.
-    private static (Apple2Machine Machine, Apple2DebugTarget Target) Active(IBlockDevice? blocks = null)
+    // Compares the Mockingboard's snapshots, and the chips' within them, field for field, internal fields included.
+    private static EquivalencyOptions<Mockingboard.Snapshot> FieldForField(
+        EquivalencyOptions<Mockingboard.Snapshot> options)
+    {
+        options.IncludingInternalFields();
+        options.ComparingByMembers<Mockingboard.Snapshot>();
+        options.ComparingByMembers<Via6522.State>();
+        options.ComparingByMembers<Ay38910.Snapshot>();
+        return options;
+    }
+
+    // An enhanced IIe with a Disk II in slot 6 booting the boot sector's disk, and a Mockingboard in slot 4.
+    private static (Apple2Machine Machine, Apple2DebugTarget Target) Active(IBlockDevice? blocks = null, bool mockingboard = true)
     {
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs), blocks);
         machine.Bus.InstallDiskII(slot: 6, Firmware());
-
+        if (mockingboard) { machine.Bus.InstallMockingboard(); }
         machine.Drives[0].Insert(Disk(), "boot", "DSK");
         machine.Reset();
         return (machine, new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced));
     }
 
-    // Runs on, hashing every cycle's bus activity and whether the run is accelerated, then takes both memories, the
-    // frame and the registers.
+    // Runs on, hashing every cycle's bus activity, whether the run is accelerated, the interrupt line and the 6502's
+    // signals, and, while the host listens, both sound chips' output, then takes both memories, the frame and the
+    // registers, and, while the host listens, the sound chips' output at the end.
     private static (ulong BusHash, long Accelerations, byte[] Main, byte[] Auxiliary, byte[] Frame, ProcessorRegisters Registers,
-        ulong CycleCount) Record(Apple2Machine machine, Apple2DebugTarget target)
+        ulong CycleCount, float Left, float Right) Record(Apple2Machine machine, Apple2DebugTarget target, bool listening)
     {
         ulong hash = 14695981039346656037;
         long accelerations = 0;
@@ -359,11 +446,20 @@ public sealed class Apple2MachineStateTests
             bool accelerated = target.Accelerated;
             if (accelerated) { accelerations++; }
             ulong activity = (accelerated ? 1UL << 40 : 0)
+                | (machine.Bus.Mockingboard.InterruptRequested ? 1UL << 41 : 0)
+                | ((ulong)machine.Processor.Signals << 48)
                 | ((ulong)last.Address << 16)
                 | ((ulong)last.Value << 8)
                 | (ulong)last.Operation;
 
             hash = (hash ^ activity) * 1099511628211;
+            if (listening)
+            {
+                ulong sound = ((ulong)(uint)BitConverter.SingleToInt32Bits(machine.Bus.Mockingboard.Left) << 32)
+                    | (uint)BitConverter.SingleToInt32Bits(machine.Bus.Mockingboard.Right);
+
+                hash = (hash ^ sound) * 1099511628211;
+            }
         }
 
         byte[] frame = new byte[Apple2Video.Width * Apple2Video.Height * 4];
@@ -375,14 +471,16 @@ public sealed class Apple2MachineStateTests
             machine.Bus.AuxiliaryMemory.ToArray(),
             frame,
             machine.Processor.Registers,
-            machine.Bus.CycleCount);
+            machine.Bus.CycleCount,
+            listening ? machine.Bus.Mockingboard.Left : 0,
+            listening ? machine.Bus.Mockingboard.Right : 0);
     }
 
     // What a restore puts back that the run or the host may have changed: the soft switches, the language card, the
-    // speaker, both memories with their language card banks, whether a paddle timer runs, the keys, and the frame as the
-    // video scanned it.
+    // speaker, both memories with their language card banks, whether a paddle timer runs, the keys, the Mockingboard's
+    // timer 1, interrupt flags and interrupt line, and the frame as the video scanned it.
     private static (Apple2Switches Switches, bool Read, bool Write, bool Bank2, bool Speaker, byte[] Main, byte[] Auxiliary,
-        bool Paddle, int Keys, byte[] Frame) Observe(Apple2Machine machine)
+        bool Paddle, int Keys, byte Timer, byte Flags, bool Interrupt, byte[] Frame) Observe(Apple2Machine machine)
     {
         byte[] frame = new byte[Apple2Video.Width * Apple2Video.Height * 4];
         machine.Bus.Video.RenderScannedBitmap(frame);
@@ -400,6 +498,9 @@ public sealed class Apple2MachineStateTests
             auxiliary,
             (machine.Bus.Peek(0xC064) & 0x80) != 0,
             machine.Bus.KeysWaiting,
+            machine.Bus.Peek(0xC404),
+            machine.Bus.Peek(0xC40D),
+            machine.Bus.Mockingboard.InterruptRequested,
             frame);
     }
 
@@ -420,7 +521,7 @@ public sealed class Apple2MachineStateTests
         for (int index = 0; index < image.Length; index++) { image[index] = (byte)((index >> 8) + index); }
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin: 0x0800, imageSize: 256);
         AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(BootSector, "boot.asm"), options);
-        result.Diagnostics.Should().BeEmpty();
+        result.Diagnostics.Should().BeEmpty(string.Join("; ", result.Diagnostics.Select(diagnostic => diagnostic.Message)));
         result.Sections[0].Bytes.Span.CopyTo(image);
         WozDisk disk = SectorDiskConverter.Convert(image, proDosOrder: false);
         disk.IsWriteProtected = false;

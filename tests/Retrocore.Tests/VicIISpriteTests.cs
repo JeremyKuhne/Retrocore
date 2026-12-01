@@ -169,6 +169,44 @@ public class VicIISpriteTests
     }
 
     /// <summary>
+    ///  A read of a collision register sees the collisions of its cycle's first four dots, not the last four, and the
+    ///  read that clears it loses the next cycle's too, as VICE's spritevssprite program measures. Cycle c draws X
+    ///  8 × c - 116 on, so X 128 is cycle 30's fifth dot and X 132 cycle 31's first.
+    /// </summary>
+    [TestMethod]
+    public void CollisionReadsTakeHalfACycleAndClearTheNext()
+    {
+        VicIITestMemory memory = Memory();
+        memory.Bytes[0x2000] = 0x80;
+        memory.Bytes[0x2040] = 0x80;
+        memory.Bytes[0x07F9] = 0x81;
+        VicII vic = Chip(memory);
+        vic.Write(0x1A, 4);
+        Sprite(vic, 0, x: 128, y: 100, Red);
+        Sprite(vic, 1, x: 128, y: 100, 5);
+        AdvanceTo(vic, 101, 28);
+        vic.Read(0x1E);
+        AdvanceTo(vic, 101, 30);
+        vic.Peek(0x1E).Should().Be(0, "the collision is at the fifth dot of the read's cycle");
+        vic.Tick();
+        vic.Peek(0x1E).Should().Be(3, "the next cycle's read sees it");
+
+        Sprite(vic, 0, x: 132, y: 100, Red);
+        Sprite(vic, 1, x: 132, y: 100, 5);
+        AdvanceTo(vic, 101, 30);
+        vic.Read(0x1E);
+        vic.Write(0x19, 0x0F);
+        AdvanceTo(vic, 101, 40);
+        vic.Peek(0x1E).Should().Be(0, "the read in cycle 30 lost cycle 31's collision");
+        (vic.Peek(0x19) & 4).Should().Be(0, "and its interrupt");
+
+        AdvanceTo(vic, 101, 29);
+        vic.Read(0x1E);
+        AdvanceTo(vic, 101, 40);
+        vic.Peek(0x1E).Should().Be(3, "a read a cycle earlier loses nothing of cycle 31");
+    }
+
+    /// <summary>
     ///  <c>$D010</c> gives the X's ninth bit, and a sprite's dots run on across the line's wrap, where it still
     ///  collides, under the border; a sprite at X 504 or more never shows on the 6569.
     /// </summary>

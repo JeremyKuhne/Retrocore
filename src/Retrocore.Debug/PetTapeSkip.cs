@@ -272,9 +272,9 @@ internal sealed class PetTapeSkip : ITapeSkip
         return true;
     }
 
-    // Moves the deck from the header's tail to the data block's, to the pulse where the ROM's own read stops it: in
-    // the same phase, or, from the moment HeaderEnd ended, to that pulse's last cycle, where the read line is high as
-    // at the ROM's own stop (its phase within the pulse is not checked).
+    // Moves the deck from the header's tail to the data block's, to the pulse where the ROM's own read stops it: in the
+    // phase the header's stop left it, or, from the moment HeaderEnd ended, at that pulse's last cycle, where the read
+    // line is high as at the ROM's own stop. The tests compare the pulse and the read line, not the phase.
     private bool SkipDeck() => _deck.Position == HeaderEnd
         ? _deck.TrySkipTo(_tape.Pulses.Count - TailRemaining)
         : _deck.TrySkipToEndOf(_tape.Pulses.Count - TailRemaining);

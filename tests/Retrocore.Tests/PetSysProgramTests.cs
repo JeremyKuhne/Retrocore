@@ -297,7 +297,7 @@ public class PetSysProgramTests
 
     /// <summary>
     ///  Either 4032's ROM stops cassette 2's motor just as the header's pulse <see cref="PetTapeSkip.HeaderEnd"/> ends,
-    ///  so Skip starts from the next pulse's first cycle, and refuses a deck that has gone on into that pulse.
+    ///  so Skip starts from the moment that pulse ended, and refuses a deck that has gone on into the next.
     /// </summary>
     /// <param name="model">The PET model.</param>
     [TestMethod]

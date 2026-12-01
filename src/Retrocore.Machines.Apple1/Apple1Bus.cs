@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu;
+using Retrocore.Machines.Chips;
 
 namespace Retrocore.Machines.Apple1;
 
@@ -157,7 +158,7 @@ public sealed class Apple1Bus : IProcessorBus
     {
         Terminal.Tick();
         Keyboard.Tick();
-        Pia.Tick();
+        _ = Pia.Tick();
         Cassette?.Tick();
     }
 
@@ -174,5 +175,5 @@ public sealed class Apple1Bus : IProcessorBus
     }
 
     // PB7 reads the terminal's busy line; the other port B lines are pulled up.
-    private void UpdateDisplayReady() => Pia.InputB = Terminal.Busy ? (byte)0xFF : (byte)0x7F;
+    private void UpdateDisplayReady() => Pia.PortBInput = Terminal.Busy ? (byte)0xFF : (byte)0x7F;
 }

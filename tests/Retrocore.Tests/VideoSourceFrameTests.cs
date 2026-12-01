@@ -34,7 +34,7 @@ public class VideoSourceFrameTests
         [typeof(Vic6560)] = () => new Vic6560(new BlankVicMemory(), VicVideoStandard.Ntsc),
         [typeof(BbcVideo)] = () => new BbcVideo(new byte[0x8000], new byte[BbcRoms.CharacterRomSize]),
         [typeof(AltairTerminal)] = () => new AltairTerminal(new AltairSio(0x10, 1)),
-        [typeof(Apple1Terminal)] = () => new Apple1Terminal(new byte[0x200], new Machines.Apple1.Pia6821()),
+        [typeof(Apple1Terminal)] = () => new Apple1Terminal(new byte[0x200], new Pia6821()),
         [typeof(Apple2Video)] = () =>
             new Apple2Bus(SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs)).Video,
         [typeof(Apple3Video)] = () => new Apple3Video(new Apple3Bus(new Apple3Roms(new byte[0x1000], new byte[256]))),

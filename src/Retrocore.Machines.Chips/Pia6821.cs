@@ -20,7 +20,12 @@ namespace Retrocore.Machines.Chips;
 ///   the C1 interrupt flag, both read-only and cleared by reading the port's data register. With bit 5 clear, C2 is
 ///   an input like C1, bit 3 enabling its interrupt and bit 4 picking its edge. With bits 5 and 4 set, C2 outputs bit
 ///   3. With bit 5 set and bit 4 clear, C2 is a strobe: it goes low on a read of port A's data (CA2) or a write of
-///   port B's data (CB2), and returns high on C1's active edge (bit 3 clear) or straight away (bit 3 set).
+///   port B's data (CB2), and returns high on C1's active edge (bit 3 clear, the handshake) or after one cycle (bit 3
+///   set, the pulse).
+///  </para>
+///  <para>
+///   The machine calls <see cref="Tick"/> once a cycle, after the devices that watch C2, to end a pulse; so a pulse
+///   is low for the rest of the cycle of its access, as those devices see it.
 ///  </para>
 /// </remarks>
 public sealed class Pia6821
@@ -163,7 +168,8 @@ public sealed class Pia6821
     /// <remarks>
     ///  <para>
     ///   A 6502 held by RDY reads again on every held cycle. Repeated reads act as one: the flags are already clear
-    ///   and a handshake strobe already low. The chip also keeps a C1 edge from setting a flag until it is
+    ///   and a handshake strobe already low; a pulse starts again with each read, so CA2 stays low until the reads
+    ///   stop, as on the chip. The chip also keeps a C1 edge from setting a flag until it is
     ///   deselected (Motorola MC6821 data sheet); this model sets the flag on such an edge, and the next read
     ///   clears it.
     ///  </para>
@@ -271,6 +277,13 @@ public sealed class Pia6821
     }
 
     /// <summary>
+    ///  Advances one cycle, ending a C2 pulse. It does nothing unless a pulse is under way.
+    /// </summary>
+    /// <returns>Whether a pulse ended, taking <see cref="CA2Output"/> or <see cref="CB2Output"/> high.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool Tick() => (_a.Pulse || _b.Pulse) && EndPulses();
+
+    /// <summary>
     ///  Clears every register, as the RESET line does; the control lines become inputs.
     /// </summary>
     public void Reset()
@@ -280,5 +293,15 @@ public sealed class Pia6821
         _a.C2Out = true;
         _b.C2Out = true;
         OutputVersion++;
+    }
+
+    // Out of line, so the check in Tick stays small enough to inline into every machine's cycle.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool EndPulses()
+    {
+        _a.EndPulse();
+        _b.EndPulse();
+        OutputVersion++;
+        return true;
     }
 }

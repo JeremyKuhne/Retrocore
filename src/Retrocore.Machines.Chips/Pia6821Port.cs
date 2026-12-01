@@ -53,6 +53,11 @@ internal struct Pia6821Port
     public bool C2Out;
 
     /// <summary>
+    ///  Whether C2 is low for a pulse that the next tick ends.
+    /// </summary>
+    public bool Pulse;
+
+    /// <summary>
     ///  Gets whether the port's IRQ output is asserted.
     /// </summary>
     public readonly bool Interrupt =>
@@ -104,15 +109,32 @@ internal struct Pia6821Port
     public void ClearFlags() => Control &= unchecked((byte)~(C1Flag | C2Flag));
 
     /// <summary>
-    ///  Applies a strobe mode's C2 response to a port A read or port B write: in pulse mode C2 is back high before
-    ///  the next access, so only the handshake mode leaves it low.
+    ///  Applies a strobe mode's C2 response to a port A read or port B write: C2 goes low, until C1's active edge in
+    ///  the handshake mode, or until the next tick in the pulse mode.
     /// </summary>
     public void Strobe()
     {
         if ((Control & (C2Output | C2Manual)) == C2Output)
         {
-            C2Out = (Control & C2Bit3) != 0;
+            C2Out = false;
+            Pulse = (Control & C2Bit3) != 0;
         }
+    }
+
+    /// <summary>
+    ///  Ends a pulse, taking C2 back high.
+    /// </summary>
+    /// <returns>Whether a pulse ended.</returns>
+    public bool EndPulse()
+    {
+        if (!Pulse)
+        {
+            return false;
+        }
+
+        Pulse = false;
+        C2Out = true;
+        return true;
     }
 
     /// <summary>
@@ -122,6 +144,9 @@ internal struct Pia6821Port
     public void WriteControl(byte value)
     {
         Control = (byte)((Control & (C1Flag | C2Flag)) | (value & 0x3F));
+
+        // Every mode sets C2's level afresh, so a pulse under way has nothing left to end.
+        Pulse = false;
         if ((Control & C2Output) == 0)
         {
             C2Out = true;

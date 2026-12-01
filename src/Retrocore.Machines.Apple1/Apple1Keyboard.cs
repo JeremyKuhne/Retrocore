@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Chips;
+
 namespace Retrocore.Machines.Apple1;
 
 /// <summary>
@@ -80,7 +82,7 @@ public sealed class Apple1Keyboard
     {
         if (_strobe > 0)
         {
-            if (--_strobe == 0) { _pia.SetCA1(level: false); }
+            if (--_strobe == 0) { _pia.CA1 = false; }
             return;
         }
 
@@ -92,8 +94,8 @@ public sealed class Apple1Keyboard
 
         if (!FastTyping && ++_gap < GapCycles) { return; }
         _gap = 0;
-        _pia.InputA = (byte)(_keys.Dequeue() | 0x80);
-        _pia.SetCA1(level: true);
+        _pia.PortAInput = (byte)(_keys.Dequeue() | 0x80);
+        _pia.CA1 = true;
         _strobe = StrobeCycles;
     }
 }

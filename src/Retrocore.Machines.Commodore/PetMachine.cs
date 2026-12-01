@@ -169,6 +169,7 @@ public sealed class PetMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
         Processor.StepCycle();
         Bus.Tick();
         foreach (Cbm4040 unit in _disks) { unit.StepCycle(); }
+        Bus.EndCycle();
     }
 
     /// <summary>

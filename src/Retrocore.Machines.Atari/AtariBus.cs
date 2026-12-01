@@ -368,6 +368,10 @@ public sealed class AtariBus : IProcessorBus
         }
 
         Pokey.SerialInputLevel = level;
+
+        // Ends a C2 pulse, so CA2Output and CB2Output read true. Nothing here watches a pulse: the cassette motor (CA2)
+        // and the command line (CB2) answer only to the manual mode.
+        _ = Pia.Tick();
     }
 
     // The Atari wires A0 to the PIA's port select and A1 to its control select: $D300 PORTA, $D301 PORTB,

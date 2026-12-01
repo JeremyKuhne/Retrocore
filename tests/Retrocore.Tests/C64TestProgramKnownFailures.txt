@@ -6,7 +6,6 @@ exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-new.prg|cia-new vicii-pal|timer B count
 exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-new_ntsc.prg|cia-new vicii-ntsc|timer B counting timer A
 exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-old.prg|cia-old vicii-pal|timer B counting timer A
 exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-old_ntsc.prg|cia-old vicii-ntsc|timer B counting timer A
-exitcode|CIA/cia-timer/cia-timer-newcias.prg|cia-new|timer details
 exitcode|CIA/cia-timer/cia-timer-oldcias.prg|cia-old|timer details
 exitcode|CIA/ciavarious/cia6.prg||timer details
 exitcode|CIA/ciavarious/cia9.prg||timer details
@@ -16,7 +15,6 @@ exitcode|CIA/irqdelay/irqdelay-cia1-4-old.prg|cia-old|the 6526's interrupt delay
 exitcode|CIA/irqdelay/irqdelay-cia1-oneshot-4-old.prg|cia-old|the 6526's interrupt delay
 exitcode|CIA/irqdelay/irqdelay-oneshot.prg|cia-old|the 6526's interrupt delay
 exitcode|CIA/irqdelay/irqdelay.prg|cia-old|the 6526's interrupt delay
-exitcode|CIA/timerbasics/timer_test1.prg|cia-old|timer details
 exitcode|CIA/tod/4tod.prg||the time of day clock
 exitcode|CIA/tod/4todcia1.prg||the time of day clock
 exitcode|CIA/tod/5tod.prg||the time of day clock

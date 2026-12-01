@@ -647,7 +647,8 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   and one arriving later waits for the next instruction; a taken branch that stays on its page polls on its second
   cycle, so an interrupt arriving on its third waits an instruction; and an NMI edge by the cycle that pushes P takes
   BRK's or an IRQ's vector, B still set in BRK's pushed P, while one later waits for the handler's first instruction.
-- Of the 727 tests, 489 pass, 171 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+  The same change passes VICE's CIA-TIMER (new CIAs) and TIMER_TEST1 (old) programs.
+- Of the 727 tests, 499 pass, 161 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: the 6526's interrupt delay, its time-of-day clock, CNT, reading
   `$DD0D` and timer details in some of VICE's programs; the 6510 port's floating bits; and the VIC-II's sprite

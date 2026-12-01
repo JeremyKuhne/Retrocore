@@ -28,9 +28,6 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<Trs80Model2MemoryArea>();
 
-    private IZ80DaisyDevice? _requester;
-    private bool _afterEd;
-
     /// <summary>
     ///  Constructs a machine and resets it.
     /// </summary>
@@ -95,7 +92,7 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
     /// <summary>
     ///  Gets whether a device on the daisy chain requests an interrupt.
     /// </summary>
-    public bool InterruptRequested => Requester() is not null;
+    public bool InterruptRequested => Bus.DaisyChain.PendingVector is not null;
 
     /// <summary>
     ///  Advances the machine one T-state; <see cref="LastCycle"/> then describes the CPU's bus activity.
@@ -115,8 +112,7 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
     private void UpdateSignals()
     {
         Z80Signals signals = Processor.Signals & ~(Z80Signals.InterruptRequest | Z80Signals.NonMaskableInterrupt);
-        _requester = Requester();
-        if (_requester?.PendingVector is { } vector)
+        if (Bus.DaisyChain.Request() is { } vector)
         {
             signals |= Z80Signals.InterruptRequest;
             Processor.InterruptData = vector;
@@ -139,21 +135,7 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
 
     private void CompleteCycle()
     {
-        ProcessorCycle cycle = Processor.LastCycle;
-        if (cycle.Operation == BusOperation.InterruptAcknowledge)
-        {
-            _requester?.Acknowledge();
-        }
-        else if (cycle.IsOpcodeFetch && cycle.Operation == BusOperation.Read)
-        {
-            // RETI is ED 4D; the devices watch for it to end the service of the highest-priority interrupt. As the
-            // chips' manuals describe, this pairs a fetch of ED with the next opcode fetch, an NMI's ignored fetch
-            // among them; what the chips do with an ED and 4D that are not one RETI is unverified (see
-            // docs/Trs80Model3And2.md).
-            if (_afterEd && cycle.Value == 0x4D) { ReturnFromInterrupt(); }
-            _afterEd = cycle.Value == 0xED;
-        }
-
+        Bus.DaisyChain.Observe(Processor.LastCycle);
         Bus.Tick();
     }
 
@@ -167,7 +149,7 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
     {
         Processor.Reset();
         Bus.Reset();
-        _afterEd = false;
+        Bus.DaisyChain.Reset();
     }
 
     /// <summary>
@@ -221,30 +203,6 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
         }
 
         return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
-    }
-
-    // The first device on the chain that requests, unless one before it is being serviced.
-    private IZ80DaisyDevice? Requester()
-    {
-        foreach (IZ80DaisyDevice device in Bus.DaisyChain)
-        {
-            if (device.PendingVector is not null) { return device; }
-            if (device.InService) { return null; }
-        }
-
-        return null;
-    }
-
-    private void ReturnFromInterrupt()
-    {
-        foreach (IZ80DaisyDevice device in Bus.DaisyChain)
-        {
-            if (device.InService)
-            {
-                device.ReturnFromInterrupt();
-                return;
-            }
-        }
     }
 
     /// <inheritdoc/>

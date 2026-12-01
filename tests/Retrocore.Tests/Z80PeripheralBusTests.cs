@@ -52,13 +52,13 @@ public sealed class Z80PeripheralBusTests
             kaypro.Bus.Read);
 
         void Run<TBus>(
-            string name, Z80Processor<TBus> processor, Action step, IZ80DaisyDevice[] chain,
+            string name, Z80Processor<TBus> processor, Action step, Z80DaisyChain chain,
             Action<ushort, byte> write, Func<ushort, byte> read) where TBus : IProcessorBus, IIoBus
         {
             DaisyProbeDevice high = new() { InService = true };
             DaisyProbeDevice low = new() { InService = true };
-            chain[0] = high;
-            chain[1] = low;
+            chain.Replace(0, high);
+            chain.Replace(1, low);
             byte[] program = Convert.FromHexString(hex);
             for (int index = 0; index < program.Length; index++) { write((ushort)index, program[index]); }
 
@@ -106,13 +106,13 @@ public sealed class Z80PeripheralBusTests
     }
 
     private static void RunAcknowledgment<TBus>(
-        string name, Z80Processor<TBus> processor, Action step, IZ80DaisyDevice[] chain, Action<ushort, byte> write)
+        string name, Z80Processor<TBus> processor, Action step, Z80DaisyChain chain, Action<ushort, byte> write)
         where TBus : IProcessorBus, IIoBus
     {
         DaisyProbeDevice high = new();
         DaisyProbeDevice low = new() { InService = true };
-        chain[0] = high;
-        chain[1] = low;
+        chain.Replace(0, high);
+        chain.Replace(1, low);
 
         // ED ED is one instruction, so the interrupt follows an opcode fetch of ED; mode 1 ignores the odd vector.
         write(0, 0xED);

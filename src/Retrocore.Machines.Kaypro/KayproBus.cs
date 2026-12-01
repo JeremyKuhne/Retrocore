@@ -64,7 +64,7 @@ public sealed class KayproBus : IProcessorBus, IIoBus
         Keyboard = new(Sio);
         SystemPio = new(SystemInput, () => 0xFF);
         GeneralPio = new(() => 0xFF, () => 0xFF);
-        DaisyChain = [Sio, SystemPio, GeneralPio];
+        DaisyChain = new(Sio, SystemPio, GeneralPio);
         System = ResetSystem;
         Apply(System);
     }
@@ -131,9 +131,9 @@ public sealed class KayproBus : IProcessorBus, IIoBus
     public (int Serial, int Keyboard) BaudRates { get; private set; }
 
     /// <summary>
-    ///  Gets the interrupting devices in priority order.
+    ///  Gets the interrupt daisy chain: the SIO, then the system PIO, then the general PIO.
     /// </summary>
-    internal IZ80DaisyDevice[] DaisyChain { get; }
+    internal Z80DaisyChain DaisyChain { get; }
 
     /// <summary>
     ///  Gets whether the floppy disk controller asks for the NMI: it does when it wants a byte or has finished a

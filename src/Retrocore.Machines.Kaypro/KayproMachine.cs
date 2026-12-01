@@ -28,9 +28,6 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
 
     private static readonly string[] s_memoryAreas = Enum.GetNames<KayproMemoryArea>();
 
-    private IZ80DaisyDevice? _requester;
-    private bool _afterEd;
-
     /// <summary>
     ///  Creates the machine with its ROMs.
     /// </summary>
@@ -85,7 +82,7 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
     /// <summary>
     ///  Gets whether a device on the daisy chain asks for an interrupt.
     /// </summary>
-    public bool InterruptRequested => Requester() is not null;
+    public bool InterruptRequested => Bus.DaisyChain.PendingVector is not null;
 
     /// <summary>
     ///  Gets whether the NMI is asserted: the Z80 halted while the disk controller asks.
@@ -105,8 +102,7 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
     private void UpdateSignals()
     {
         Z80Signals signals = Processor.Signals & ~(Z80Signals.InterruptRequest | Z80Signals.NonMaskableInterrupt);
-        _requester = Requester();
-        if (_requester?.PendingVector is { } vector)
+        if (Bus.DaisyChain.Request() is { } vector)
         {
             signals |= Z80Signals.InterruptRequest;
             Processor.InterruptData = vector;
@@ -118,20 +114,7 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
 
     private void CompleteCycle()
     {
-        ProcessorCycle cycle = Processor.LastCycle;
-        if (cycle.Operation == BusOperation.InterruptAcknowledge)
-        {
-            _requester?.Acknowledge();
-        }
-        else if (cycle.IsOpcodeFetch && cycle.Operation == BusOperation.Read)
-        {
-            // RETI is ED 4D; the devices watch for it to end the service of the highest-priority interrupt. As on the
-            // Model II, what the chips do with an ED and 4D that are not one RETI is unverified (see
-            // docs/Trs80Model3And2.md).
-            if (_afterEd && cycle.Value == 0x4D) { ReturnFromInterrupt(); }
-            _afterEd = cycle.Value == 0xED;
-        }
-
+        Bus.DaisyChain.Observe(Processor.LastCycle);
         Bus.Tick();
     }
 
@@ -147,7 +130,7 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
     {
         Processor.Reset();
         Bus.Reset();
-        _afterEd = false;
+        Bus.DaisyChain.Reset();
     }
 
     /// <summary>
@@ -201,30 +184,6 @@ public sealed class KayproMachine : IMachine, IMachineClock, IMachineLifecycle, 
         }
 
         return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
-    }
-
-    // The first device on the chain that requests, unless one before it is being serviced.
-    private IZ80DaisyDevice? Requester()
-    {
-        foreach (IZ80DaisyDevice device in Bus.DaisyChain)
-        {
-            if (device.PendingVector is not null) { return device; }
-            if (device.InService) { return null; }
-        }
-
-        return null;
-    }
-
-    private void ReturnFromInterrupt()
-    {
-        foreach (IZ80DaisyDevice device in Bus.DaisyChain)
-        {
-            if (device.InService)
-            {
-                device.ReturnFromInterrupt();
-                return;
-            }
-        }
     }
 
     string IMachine.Id => "kaypro2";

@@ -531,10 +531,10 @@ user port, where a parallel cable for a drive would need it (Later).
 was. The VIC-20's keyboard became `CommodoreKeyboard` and `CommodoreKey`, which both machines share, the 64 wiring
 the keys to its own places (checked against the kernal's table at `$EB81`).
 
-- The 6510's port with its pull-ups, the cassette's sense and the fading of bits 6 and 7; the PLA's 32 configurations,
-  which match MAME's fuse map of the 906114-01 for every page, read and write, and for the VIC-II's reads
-  (`C64PlaTests`; the map shows its I10 is AEC inverted); colour RAM, the I/O pages, the CIAs on IRQ and NMI with the
-  TOD at the mains, the keyboard on CIA 1's two ports, RESTORE's pulse, and the serial bus's lines on CIA 2.
+- The 6510's port with its pull-ups, the cassette's sense and the fading of bits 6 and 7 (and of bit 3, from C1e); the
+  PLA's 32 configurations, which match MAME's fuse map of the 906114-01 for every page, read and write, and for the
+  VIC-II's reads (`C64PlaTests`; the map shows its I10 is AEC inverted); colour RAM, the I/O pages, the CIAs on IRQ and
+  NMI with the TOD at the mains, the keyboard on CIA 1's two ports, RESTORE's pulse, and the serial bus's lines on CIA 2.
 - The VIC-II for the 6567R8, 6567R56A and 6569: the lines and cycles, VC, VCBASE, RC and VMLI (stepping only in
   display state, so a late bad line shifts its row), the display and idle states, bad lines with BA (cycles 12-54)
   holding the processor's reads through RDY and AEC, three cycles after BA, keeping them off the bus (the c-accesses

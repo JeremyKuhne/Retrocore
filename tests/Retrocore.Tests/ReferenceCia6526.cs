@@ -16,8 +16,8 @@ namespace Retrocore.Tests;
 ///   Written from the 6526 data sheet. Each <see cref="Tick"/> is one φ2 cycle, after that cycle's register access. A
 ///   timer starts counting two cycles after the write that starts it and stops two cycles after the write that stops
 ///   it, counting the write's own cycle as the first. A forced load, or a load from a high-byte write while the timer
-///   is stopped, reaches the counter in the cycle after the write, and that cycle does not count; in one-shot mode that
-///   high-byte write also starts the timer, though START is clear, as MAME's does. A count while the counter is 0 is
+///   is stopped, reaches the counter in the cycle after the write, and that cycle does not count; that high-byte write
+///   does not start the timer, even in one-shot mode. A count while the counter is 0 is
 ///   the underflow, which reloads the latch instead of counting, so a latch of N underflows every N + 1 counts: every
 ///   cycle for a latch of 0, and every (A + 1) × (B + 1) cycles for timer B counting timer A's underflows.
 ///  </para>
@@ -72,7 +72,8 @@ internal sealed class ReferenceCia6526
     private byte _alarmMinutes;
     private byte _alarmHours;
     private bool _todLatched;
-    private bool _todStopped;
+    private bool _todStopped = true;
+    private bool _alarmMatched;
     private int _todDivider;
     private byte _sdr;
     private byte _shifter;
@@ -331,13 +332,13 @@ internal sealed class ReferenceCia6526
                 _timerA.Latch = (ushort)((_timerA.Latch & 0xFF00) | value);
                 break;
             case 5:
-                _cra = WriteLatchHigh(_timerA, _cra, value);
+                WriteLatchHigh(_timerA, _cra, value);
                 break;
             case 6:
                 _timerB.Latch = (ushort)((_timerB.Latch & 0xFF00) | value);
                 break;
             case 7:
-                _crb = WriteLatchHigh(_timerB, _crb, value);
+                WriteLatchHigh(_timerB, _crb, value);
                 break;
             case 8:
                 WriteTod(0, value);
@@ -445,8 +446,19 @@ internal sealed class ReferenceCia6526
     /// </summary>
     public void TodTick()
     {
-        if (_todStopped || ++_todDivider < ((_cra & 128) != 0 ? 5 : 6))
+        if (_todStopped)
         {
+            return;
+        }
+
+        if (++_todDivider != ((_cra & 128) != 0 ? 5 : 6))
+        {
+            // Six is as far as it counts: past five at 50 Hz, it wraps to zero.
+            if (_todDivider == 6)
+            {
+                _todDivider = 0;
+            }
+
             return;
         }
 
@@ -456,8 +468,8 @@ internal sealed class ReferenceCia6526
     }
 
     /// <summary>
-    ///  Resets the registers, timers and shift register, and sets the clock to 1:00:00.0 AM, without changing the
-    ///  levels other devices put on the pins.
+    ///  Resets the registers, timers and shift register, and sets the clock to 1:00:00.0 AM, stopped until tenths
+    ///  are written, without changing the levels other devices put on the pins.
     /// </summary>
     public void Reset()
     {
@@ -468,7 +480,8 @@ internal sealed class ReferenceCia6526
         _todTenths = _todSeconds = _todMinutes = 0;
         _todHours = 1;
         _alarmTenths = _alarmSeconds = _alarmMinutes = _alarmHours = 0;
-        _todLatched = _todStopped = false;
+        _todLatched = _alarmMatched = false;
+        _todStopped = true;
         _todDivider = 0;
         _sdr = _shifter = 0;
         _shiftBits = 0;
@@ -477,20 +490,15 @@ internal sealed class ReferenceCia6526
         OutputVersion++;
     }
 
-    // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, setting START, as MAME's
-    // 6526 does, without setting the toggle output, which only START written to the control register does (Lorenz's
-    // CIA1PB6).
-    private static byte WriteLatchHigh(ReferenceCia6526Timer timer, byte control, byte value)
+    // A high-byte write to a stopped timer loads its counter, and does not start it, even in one-shot mode: VICE's
+    // irqdelay-cia1-4-old and irqdelay-cia1-oneshot-4-old programs see no underflow from it.
+    private static void WriteLatchHigh(ReferenceCia6526Timer timer, byte control, byte value)
     {
         timer.Latch = (ushort)((value << 8) | (timer.Latch & 255));
-        if ((control & Start) != 0)
+        if ((control & Start) == 0)
         {
-            return control;
+            timer.LoadRequested = true;
         }
-
-        // Only START written to the control register sets the toggle output high, so this start leaves it.
-        timer.LoadRequested = true;
-        return (control & OneShot) != 0 ? (byte)(control | Start) : control;
     }
 
     private static byte WriteControl(ReferenceCia6526Timer timer, byte control, byte value)
@@ -508,7 +516,27 @@ internal sealed class ReferenceCia6526
         return (byte)(value & ~ForceLoad);
     }
 
-    private static byte IncrementBcd(byte value) => (value & 15) == 9 ? (byte)((value & 0xF0) + 16) : (byte)(value + 1);
+    // Each digit is a binary counter that carries as it passes 9 (or the seconds' and minutes' high digit 5), and
+    // otherwise wraps within its bits: so $0F goes to $00 and $79 to $00, neither carrying, as VICE's fix-sec and
+    // fix-min programs measure.
+    private static byte IncrementSexagesimal(byte value, out bool carry)
+    {
+        carry = false;
+        int low = value & 15;
+        if (low != 9)
+        {
+            return (byte)((value & 0x70) | ((low + 1) & 15));
+        }
+
+        int high = value >> 4;
+        if (high == 5)
+        {
+            carry = true;
+            return 0;
+        }
+
+        return (byte)(((high + 1) & 7) << 4);
+    }
 
     private void CntChanged(bool before)
     {
@@ -595,39 +623,52 @@ internal sealed class ReferenceCia6526
         }
 
         _todTenths = 0;
-        _todSeconds = IncrementBcd(_todSeconds);
-        if (_todSeconds != 0x60)
+        _todSeconds = IncrementSexagesimal(_todSeconds, out bool carry);
+        if (!carry)
         {
             return;
         }
 
-        _todSeconds = 0;
-        _todMinutes = IncrementBcd(_todMinutes);
-        if (_todMinutes != 0x60)
+        _todMinutes = IncrementSexagesimal(_todMinutes, out carry);
+        if (!carry)
         {
             return;
         }
 
-        _todMinutes = 0;
+        // The hours' high digit is one bit, and carries nothing: $19 goes to $1A, as VICE's fix-hour program
+        // measures.
         int hour = _todHours & 31;
         int meridiem = _todHours & 128;
-        _todHours = hour switch
+        if (hour == 0x11)
         {
-            0x11 => (byte)(0x12 | (meridiem ^ 128)),
-            0x12 => (byte)(1 | meridiem),
-            _ => (byte)(IncrementBcd((byte)hour) | meridiem)
-        };
+            _todHours = (byte)(0x12 | (meridiem ^ 128));
+        }
+        else if (hour == 0x12)
+        {
+            _todHours = (byte)(1 | meridiem);
+        }
+        else if (hour == 9)
+        {
+            _todHours = (byte)(0x10 | meridiem);
+        }
+        else
+        {
+            _todHours = (byte)((hour & 0x10) | ((hour + 1) & 15) | meridiem);
+        }
     }
 
+    // The flag is set as the time comes to match the alarm, not while it stays matched: writing the time it already
+    // shows raises no second alarm, as VICE's 4tod and 5tod programs measure.
     private void CheckAlarm()
     {
-        if (_todTenths == _alarmTenths
-            && _todSeconds == _alarmSeconds
-            && _todMinutes == _alarmMinutes
-            && _todHours == _alarmHours)
+        bool matched = _todTenths == _alarmTenths && _todSeconds == _alarmSeconds;
+        matched = matched && _todMinutes == _alarmMinutes && _todHours == _alarmHours;
+        if (matched && !_alarmMatched)
         {
             _icrFlags |= AlarmFlag;
         }
+
+        _alarmMatched = matched;
     }
 
     private void ShiftOut()

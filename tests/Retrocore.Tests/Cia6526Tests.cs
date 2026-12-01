@@ -112,34 +112,6 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  In one-shot mode, writing a stopped timer's high byte loads its counter and starts it, as MAME's 6526 does and
-    ///  Lorenz's CIA1PB6 relies on; in continuous mode it only loads it.
-    /// </summary>
-    [TestMethod]
-    public void HighByteWriteStartsAOneShotTimer()
-    {
-        Cia6526 cia = new();
-        cia.Write(ControlA, 8);
-        cia.Write(TimerALow, 3);
-        cia.Write(TimerAHigh, 0);
-        cia.Peek(ControlA).Should().Be(9);
-        Advance(cia, 5);
-        cia.Peek(InterruptControl).Should().Be(0);
-        cia.Tick();
-        cia.Peek(InterruptControl).Should().Be(1);
-        (cia.Peek(ControlA) & 1).Should().Be(0);
-
-        cia.Write(ControlB, 0);
-        cia.Write(TimerBLow, 3);
-        cia.Write(TimerBHigh, 0);
-        cia.Peek(ControlB).Should().Be(0);
-        Advance(cia, 2);
-        cia.Peek(TimerBLow).Should().Be(3);
-        Advance(cia, 10);
-        cia.Peek(TimerBLow).Should().Be(3, "it is still stopped");
-    }
-
-    /// <summary>
     ///  A stop takes effect two cycles after its write, so the counter counts twice more.
     /// </summary>
     [TestMethod]
@@ -328,6 +300,75 @@ public class Cia6526Tests
     }
 
     /// <summary>
+    ///  Each digit is a binary counter: a low digit past 9 wraps without carrying, the seconds' and minutes' high
+    ///  digit wraps from 7 without carrying, and the hours' high bit carries nothing (VICE's fix-sec, fix-min and
+    ///  fix-hour programs).
+    /// </summary>
+    [TestMethod]
+    public void TimeOfDayDigitsCountInBinary()
+    {
+        Cia6526 cia = new();
+        cia.Write(ControlA, 128);
+        SetTime(cia, 0x01, 0x01, 0x0F, 9);
+        TodTicks(cia, 5);
+        ReadTime(cia).Should().Equal(0x01, 0x01, 0x00, 0);
+
+        SetTime(cia, 0x01, 0x01, 0x0A, 9);
+        TodTicks(cia, 5);
+        ReadTime(cia).Should().Equal(0x01, 0x01, 0x0B, 0);
+
+        SetTime(cia, 0x01, 0x01, 0xF9, 9);
+        cia.Peek(Seconds).Should().Be(0x79, "the seconds have seven bits");
+        TodTicks(cia, 5);
+        ReadTime(cia).Should().Equal(0x01, 0x01, 0x00, 0);
+
+        SetTime(cia, 0x01, 0x79, 0x59, 9);
+        TodTicks(cia, 5);
+        ReadTime(cia).Should().Equal(0x01, 0x00, 0x00, 0);
+
+        SetTime(cia, 0x19, 0x59, 0x59, 9);
+        TodTicks(cia, 5);
+        ReadTime(cia).Should().Equal(0x1A, 0, 0, 0);
+
+        SetTime(cia, 0x1F, 0x59, 0x59, 9);
+        TodTicks(cia, 5);
+        ReadTime(cia).Should().Equal(0x10, 0, 0, 0);
+    }
+
+    /// <summary>
+    ///  The divider is compared with five or six only as it counts, so choosing 50 Hz once it has reached five
+    ///  takes it round through six, where it wraps, and to five again (VICE's hzsync6 program).
+    /// </summary>
+    [TestMethod]
+    public void TimeOfDayDividerMissesAFrequencyChange()
+    {
+        Cia6526 cia = new();
+        SetTime(cia, 0, 0, 0, 0);
+        TodTicks(cia, 5);
+        cia.Write(ControlA, 128);
+        TodTicks(cia, 5);
+        cia.Peek(Tenths).Should().Be(0, "the divider passed five before 50 Hz was chosen");
+        cia.TodTick();
+        cia.Peek(Tenths).Should().Be(1);
+        TodTicks(cia, 5);
+        cia.Peek(Tenths).Should().Be(2);
+    }
+
+    /// <summary>
+    ///  After a reset the clock shows 1:00:00.0 and is stopped until tenths are written.
+    /// </summary>
+    [TestMethod]
+    public void TimeOfDayStartsStopped()
+    {
+        Cia6526 cia = new();
+        TodTicks(cia, 60);
+        ReadTime(cia).Should().Equal(0x01, 0, 0, 0);
+        cia.Write(Tenths, 0);
+        TodTicks(cia, 6);
+        cia.Peek(Tenths).Should().Be(1);
+    }
+
+    /// <summary>
     ///  Writing the hours stops the clock until tenths are written, and reading the hours latches the clock until
     ///  tenths are read.
     /// </summary>
@@ -363,10 +404,10 @@ public class Cia6526Tests
         cia.Write(Tenths, 2);
         cia.Write(ControlB, 0);
 
-        // The alarm compares as its registers are written (provisional until C1e), so the hours' write matched the
-        // reset clock's 1:00:00.0.
+        // The alarm compares as its registers are written, so the hours' write matched the reset clock's 1:00:00.0.
         cia.Read(InterruptControl).Should().Be(4);
         ReadTime(cia).Should().Equal((byte[])[0x01, 0, 0, 0], "the alarm's writes leave the clock as reset");
+        cia.Write(Tenths, 0);
         TodTicks(cia, 11);
         (cia.Peek(InterruptControl) & 4).Should().Be(0);
         cia.TodTick();
@@ -537,6 +578,23 @@ public class Cia6526Tests
     }
 
     /// <summary>
+    ///  The alarm's flag is set as the time comes to match it, so writing the time it already shows raises no
+    ///  second alarm, as VICE's 4tod program measures.
+    /// </summary>
+    [TestMethod]
+    public void AlarmIsRaisedAsTheTimeComesToMatch()
+    {
+        Cia6526 cia = new();
+        cia.Write(Hours, 0);
+        cia.Read(InterruptControl).Should().Be(4, "the hours' write brought the clock to the alarm's 0:00:00.0");
+        SetTime(cia, 0, 0, 0, 0);
+        cia.Read(InterruptControl).Should().Be(0, "the time already matched");
+        TodTicks(cia, 6);
+        SetTime(cia, 0, 0, 0, 0);
+        cia.Read(InterruptControl).Should().Be(4, "the time had moved on from the alarm's");
+    }
+
+    /// <summary>
     ///  Writing the alarm neither stops nor starts the clock, and an alarm of twelve o'clock keeps AM or PM as
     ///  written.
     /// </summary>
@@ -544,6 +602,7 @@ public class Cia6526Tests
     public void AlarmWritesLeaveTheClock()
     {
         Cia6526 cia = new();
+        cia.Write(Tenths, 0);
         cia.Write(ControlB, 128);
         cia.Write(Hours, 0x12);
         TodTicks(cia, 6);
@@ -659,30 +718,30 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  A high-byte write that starts a stopped one-shot timer leaves PB6's toggle as it was, low after a reset, where
-    ///  START written to the control register sets it high; the underflow then toggles it (Lorenz's CIA1PB6).
+    ///  A high-byte write to a stopped one-shot timer loads its counter but does not start it, as VICE's
+    ///  irqdelay-cia1-4-old program needs; START written to the control register starts it and sets PB6's toggle
+    ///  (Lorenz's CIA1PB6).
     /// </summary>
     [TestMethod]
-    public void HighByteStartLeavesTheToggle()
+    public void HighByteWriteLoadsWithoutStarting()
     {
         Cia6526 cia = new();
+        cia.Write(InterruptControl, 0x81);
         cia.Write(TimerALow, 4);
         cia.Write(ControlA, 0x0E);
-        (cia.Peek(1) & 0x40).Should().Be(0, "PB6 shows the toggle, low after a reset");
         cia.Write(TimerAHigh, 0);
-        (cia.Peek(ControlA) & 1).Should().Be(1, "the high-byte write starts the one-shot timer");
+        (cia.Peek(ControlA) & 1).Should().Be(0, "the high-byte write leaves START clear");
+        Advance(cia, 20);
+        cia.Peek(TimerALow).Should().Be(4, "the write loaded the counter, which does not count");
+        cia.InterruptRequested.Should().BeFalse("the stopped timer does not underflow");
+        (cia.Peek(1) & 0x40).Should().Be(0, "PB6 shows the toggle, low after a reset");
+
+        cia.Write(ControlA, 0x0F);
         cia.Tick();
-        (cia.Peek(1) & 0x40).Should().Be(0, "that start leaves the toggle low");
+        (cia.Peek(1) & 0x40).Should().Be(0x40, "START written to the control register sets the toggle");
         Advance(cia, 20);
         (cia.Peek(ControlA) & 1).Should().Be(0, "the one-shot timer ran out");
-        (cia.Peek(1) & 0x40).Should().Be(0x40, "its underflow toggled PB6 high");
-
-        Cia6526 written = new();
-        written.Write(TimerALow, 4);
-        written.Write(TimerAHigh, 0);
-        written.Write(ControlA, 0x0F);
-        written.Tick();
-        (written.Peek(1) & 0x40).Should().Be(0x40, "START written to the control register sets the toggle");
+        cia.InterruptRequested.Should().BeTrue();
     }
 
     /// <summary>

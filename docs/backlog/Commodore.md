@@ -552,7 +552,9 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
 - The traces found a CIA difference: MAME's 6526 starts a stopped one-shot timer when its high byte is written,
   which shows in the CRA the kernal reads back. The CIA does so too, provisionally: the data sheet says only that the
   write loads the counter, and the 8520 is documented to start, so C1e's CIA programs settle it. (Settled by C1e:
-  it starts, setting START but not the toggle output, as Lorenz's CIA1PB6 shows.)
+  it does not start. VICE's irqdelay-cia1-4-old and irqdelay-cia1-oneshot-4-old, whose expected values come from a
+  6526, see no underflow from it, and Lorenz's CIA1PB6 passes either way. The boot traces leave out the one bit of the
+  kernal's CRA read that shows it.)
 - The 64 runs about 23 times real time with an NTSC VIC-II and 25 with the PAL one, with the screen on, measured by
   timing ten emulated seconds after boot on a four-core machine.
 
@@ -637,11 +639,16 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   of the first two (about 20,600 each, read straight from the programs' own expected values) matching: a load holds
   the counter two cycles, the second loading the latch again; the underflow is the counter at 0 when the timer
   counts next, in place of showing 0; CNT and timer A's underflows count two cycles late; a one-shot underflow
-  stops on RUNMODE before or after the cycle's write; a high-byte write's one-shot start leaves the toggle output.
+  stops on RUNMODE before or after the cycle's write; a high-byte write loads a stopped timer without starting it.
 - The processor sees the 64's IRQ and NMI a cycle after the devices drive them, so a 6526's interrupt two cycles
-  after its flag and an 8521's one, which Lorenz's IMR and CIA timer programs measure (VICE's IRQDELAY programs still
-  fail, so the 6526's pin delay stays provisional); MAME's boot traces still match, though
-  they leave the interrupts out of the comparison.
+  after its flag and an 8521's one, which Lorenz's IMR and CIA timer programs and VICE's IRQDELAY programs measure
+  for IRQ (CIA 2's NMI still comes a cycle early); MAME's boot traces still match, though they leave the interrupts
+  out of the comparison.
+- The time-of-day clock follows VICE's `CIA/tod` programs: it is stopped after a reset until tenths are written
+  (powerup); each digit is a binary counter that carries only as it passes 9, or 5 for the seconds' and minutes'
+  high digits (fix-sec, fix-min, fix-hour); the alarm's flag is set as the time comes to match the alarm, not while
+  it stays matched (4tod, 5tod); and the 50 or 60 Hz divider is compared only as it counts, wrapping at six
+  (hzsync6). Those and hzsync1 now pass.
 - Of the 727 tests, 489 pass, 171 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: the 6502's interrupt quirks (a taken branch on its page delaying an

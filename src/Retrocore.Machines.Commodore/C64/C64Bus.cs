@@ -50,6 +50,9 @@ namespace Retrocore.Machines.Commodore.C64;
 internal sealed class C64Bus : IProcessorBus, IVicIIMemory
 {
     // How long bits 6 and 7 of the 6510's port hold their level as inputs, in cycles.
+    // VICE's debug cartridge's register, in the SID's last mirror.
+    private const ushort DebugCartridgeAddress = 0xD7FF;
+
     private const int FadeCycles = 350_000;
 
     private readonly byte[] _ram = new byte[0x10000];
@@ -70,8 +73,6 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     private C64Bank[] _writeMap = C64Pla.ProcessorMap(C64Pla.Standard, write: true);
     private double _mainsPhase;
     private bool _restore;
-    // VICE's debug cartridge's register, in the SID's last mirror.
-    private const ushort DebugCartridgeAddress = 0xD7FF;
 
     private int _keyboardVersion;
     private CommodoreJoystick _joystick1;

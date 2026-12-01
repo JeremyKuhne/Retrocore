@@ -120,6 +120,11 @@ internal sealed class PngImage
         int stride = width * channels;
         byte[] previous = new byte[stride];
         byte[] row = new byte[stride];
+        if (width <= 0 || height <= 0 || (long)width * height > 1 << 24)
+        {
+            throw new InvalidDataException($"{path}: a size of {width} × {height} is not read.");
+        }
+
         int[] pixels = new int[width * height];
         for (int y = 0; y < height; y++)
         {
@@ -156,7 +161,8 @@ internal sealed class PngImage
                 2 => (byte)up,
                 3 => (byte)((left + up) / 2),
                 4 => Paeth(left, up, upLeft),
-                _ => 0
+                0 => 0,
+                _ => throw new InvalidDataException($"Filter type {filter} is not PNG's.")
             };
         }
     }

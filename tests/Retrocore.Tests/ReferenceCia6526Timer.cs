@@ -68,30 +68,6 @@ internal sealed class ReferenceCia6526Timer
     public bool Output(byte control) => (control & OutputToggles) != 0 ? Toggle : _pulse;
 
     /// <summary>
-    ///  Gets whether the counter counts its source this cycle: a start took effect and no stop has yet.
-    /// </summary>
-    public bool Counting => _counting;
-
-    /// <summary>
-    ///  Whether a cycle leaves the timer as it is but for counting down: no start, stop or load under way, no
-    ///  underflow's pulse to end, no CNT edge or timer A underflow on its way, and RUNMODE as it was.
-    /// </summary>
-    /// <param name="control">The timer's control register.</param>
-    /// <returns>Whether the timer is settled.</returns>
-    public bool Settled(byte control)
-    {
-        bool steady = !_loading && !_loaded && !LoadRequested && !_pulse && !_event1 && !_event2;
-        bool runMode = _oneShot == ((control & OneShot) != 0);
-        return steady && runMode && _counting == _started && _started == ((control & Start) != 0);
-    }
-
-    /// <summary>
-    ///  Counts down some cycles' worth at once, for a settled timer counting every cycle, short of its underflow.
-    /// </summary>
-    /// <param name="cycles">The counts, no more than <see cref="Counter"/>.</param>
-    public void CountDown(long cycles) => Counter = (ushort)(Counter - cycles);
-
-    /// <summary>
     ///  Completes one cycle: a start or stop written two cycles ago takes effect, a load requested last cycle reaches
     ///  the counter, and the counter counts if it may.
     /// </summary>

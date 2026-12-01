@@ -85,15 +85,7 @@ public class C64TestProgramTests
             Assert.Inconclusive($"{program} has no reference screenshot for {options}.");
         }
 
-        C64Machine machine = Run(program, cycles, options).Machine;
-        VicII vic = machine.Bus.Vic;
-        ulong frames = vic.Frames;
-        bool ntsc = vic.LinesPerFrame < 300;
-        while (vic.Frames == frames || (ntsc && vic.Line < 13))
-        {
-            machine.Run(1);
-        }
-
+        // The reference first, so an unreadable one stops the test before the long run.
         PngImage image;
         try
         {
@@ -103,6 +95,15 @@ public class C64TestProgramTests
         {
             Assert.Inconclusive($"{reference} cannot be read: {exception.Message}");
             return;
+        }
+
+        C64Machine machine = Run(program, cycles, options).Machine;
+        VicII vic = machine.Bus.Vic;
+        ulong frames = vic.Frames;
+        bool ntsc = vic.LinesPerFrame < 300;
+        while (vic.Frames == frames || (ntsc && vic.Line < 13))
+        {
+            machine.Run(1);
         }
 
         // VICE's NTSC screenshots are 247 lines and its PAL ones 272.

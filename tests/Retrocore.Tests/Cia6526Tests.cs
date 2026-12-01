@@ -658,6 +658,58 @@ public class Cia6526Tests
         }
     }
 
+    /// <summary>
+    ///  A high-byte write that starts a stopped one-shot timer leaves PB6's toggle as it was, low after a reset, where
+    ///  START written to the control register sets it high; the underflow then toggles it (Lorenz's CIA1PB6).
+    /// </summary>
+    [TestMethod]
+    public void HighByteStartLeavesTheToggle()
+    {
+        Cia6526 cia = new();
+        cia.Write(TimerALow, 4);
+        cia.Write(ControlA, 0x0E);
+        (cia.Peek(1) & 0x40).Should().Be(0, "PB6 shows the toggle, low after a reset");
+        cia.Write(TimerAHigh, 0);
+        (cia.Peek(ControlA) & 1).Should().Be(1, "the high-byte write starts the one-shot timer");
+        cia.Tick();
+        (cia.Peek(1) & 0x40).Should().Be(0, "that start leaves the toggle low");
+        Advance(cia, 20);
+        (cia.Peek(ControlA) & 1).Should().Be(0, "the one-shot timer ran out");
+        (cia.Peek(1) & 0x40).Should().Be(0x40, "its underflow toggled PB6 high");
+
+        Cia6526 written = new();
+        written.Write(TimerALow, 4);
+        written.Write(TimerAHigh, 0);
+        written.Write(ControlA, 0x0F);
+        written.Tick();
+        (written.Peek(1) & 0x40).Should().Be(0x40, "START written to the control register sets the toggle");
+    }
+
+    /// <summary>
+    ///  A one-shot timer stops at its underflow though RUNMODE is cleared in that very cycle, as it stops on RUNMODE
+    ///  as it was before the cycle's write or after it (Lorenz's CIA1TA, test $19).
+    /// </summary>
+    [TestMethod]
+    public void OneShotClearedAtTheUnderflowStillStops()
+    {
+        Cia6526 cia = new();
+        cia.Write(TimerALow, 6);
+        cia.Write(TimerAHigh, 0);
+        cia.Write(ControlA, 0x19);
+        while (cia.Peek(TimerALow) != 1)
+        {
+            cia.Tick();
+        }
+
+        // The next cycle counts from 1, the underflow; continuous mode written in it comes too late.
+        cia.Write(ControlA, 0x01);
+        cia.Tick();
+        (cia.Peek(InterruptControl) & 1).Should().Be(1, "the timer underflowed");
+        (cia.Peek(ControlA) & 1).Should().Be(0, "and stopped, RUNMODE having been one-shot before the write");
+        Advance(cia, 20);
+        cia.Peek(TimerALow).Should().Be(6, "it holds its latch");
+    }
+
     private static void Advance(Cia6526 cia, int cycles)
     {
         for (int cycle = 0; cycle < cycles; cycle++)

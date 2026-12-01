@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 
@@ -54,6 +55,30 @@ public class C64MachineTests
         typeof(C64Bus).IsPublic.Should().BeFalse();
         typeof(C64Roms).IsPublic.Should().BeFalse();
         typeof(C64MemoryArea).IsPublic.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Makes a machine whose kernal only loops at <c>$E000</c>, for tests of the hardware that need no ROM dumps.
+    /// </summary>
+    /// <param name="cia">The CIAs' revision.</param>
+    /// <param name="program">Code to run at <c>$E000</c> instead, with the IRQ vector at <c>$E080</c>.</param>
+    /// <returns>The machine, reset.</returns>
+    internal static C64Machine LoopingMachine(
+        Cia6526Revision cia = Cia6526Revision.Mos6526,
+        byte[]? program = null)
+    {
+        byte[] kernal = new byte[0x2000];
+        (program ?? [0x4C, 0x00, 0xE0]).CopyTo(kernal, 0);
+        kernal[0x80] = 0x4C;
+        kernal[0x81] = 0x80;
+        kernal[0x82] = 0xE0;
+        kernal[0x1FFC] = 0x00;
+        kernal[0x1FFD] = 0xE0;
+        kernal[0x1FFE] = 0x80;
+        kernal[0x1FFF] = 0xE0;
+        C64Machine machine = new(new C64Roms(new byte[0x2000], kernal, new byte[0x1000]), cia: cia);
+        machine.Reset();
+        return machine;
     }
 
     /// <summary>
@@ -348,11 +373,7 @@ public class C64MachineTests
     [TestMethod]
     public void JoysticksPullCiaOnesLines()
     {
-        C64Machine machine = Machine();
-        RunToReady(machine);
-
-        // The kernal's scan writes port A each jiffy; with its interrupt masked, the ports stay as written.
-        machine.Bus.Write(0xDC0D, 0x7F);
+        C64Machine machine = LoopingMachine();
         machine.Bus.Write(0xDC02, 0xFF);
         machine.Bus.Write(0xDC03, 0x00);
         machine.Bus.Write(0xDC00, 0xFF);
@@ -382,9 +403,7 @@ public class C64MachineTests
     [TestMethod]
     public void PortTwosStickReadsAsTheKeysOfItsColumn()
     {
-        C64Machine machine = Machine();
-        RunToReady(machine);
-        machine.Bus.Write(0xDC0D, 0x7F);
+        C64Machine machine = LoopingMachine();
         machine.Bus.Write(0xDC02, 0xFF);
         machine.Bus.Write(0xDC03, 0x00);
         machine.Bus.Write(0xDC00, 0xFF);
@@ -405,9 +424,7 @@ public class C64MachineTests
     [TestMethod]
     public void PortOnesStickReadsAsTheKeysOfItsRow()
     {
-        C64Machine machine = Machine();
-        RunToReady(machine);
-        machine.Bus.Write(0xDC0D, 0x7F);
+        C64Machine machine = LoopingMachine();
         machine.Bus.Write(0xDC02, 0x00);
         machine.Bus.Write(0xDC03, 0xFF);
         machine.Bus.Write(0xDC01, 0xFF);

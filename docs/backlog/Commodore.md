@@ -551,7 +551,8 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
   the bad lines' timing waits for the VICE programs (C1e).
 - The traces found a CIA difference: MAME's 6526 starts a stopped one-shot timer when its high byte is written,
   which shows in the CRA the kernal reads back. The CIA does so too, provisionally: the data sheet says only that the
-  write loads the counter, and the 8520 is documented to start, so C1e's CIA programs settle it.
+  write loads the counter, and the 8520 is documented to start, so C1e's CIA programs settle it. (Settled by C1e:
+  it starts, setting START but not the toggle output, as Lorenz's CIA1PB6 shows.)
 - The 64 runs about 23 times real time with an NTSC VIC-II and 25 with the PAL one, with the screen on, measured by
   timing ten emulated seconds after boot on a four-core machine.
 
@@ -638,7 +639,8 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   counts next, in place of showing 0; CNT and timer A's underflows count two cycles late; a one-shot underflow
   stops on RUNMODE before or after the cycle's write; a high-byte write's one-shot start leaves the toggle output.
 - The processor sees the 64's IRQ and NMI a cycle after the devices drive them, so a 6526's interrupt two cycles
-  after its flag and an 8521's one, which Lorenz's IMR and the CIA programs measure; MAME's boot traces still match.
+  after its flag and an 8521's one, which Lorenz's IMR and CIA timer programs measure (VICE's IRQDELAY programs still
+  fail, so the 6526's pin delay stays provisional); MAME's boot traces still match, though they take no interrupt.
 - Of the 727 tests, 489 pass, 171 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: the 6502's interrupt quirks (a taken branch on its page delaying an

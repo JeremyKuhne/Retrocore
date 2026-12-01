@@ -25,7 +25,7 @@ namespace Retrocore.Machines.Chips;
 ///   and its relatives wire them.
 ///  </para>
 /// </remarks>
-public sealed class Rtc1990
+public sealed partial class Rtc1990
 {
     private static readonly int[] s_daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 

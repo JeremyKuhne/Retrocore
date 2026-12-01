@@ -24,7 +24,7 @@ namespace Retrocore.Machines.Chips;
 ///   counting up.
 ///  </para>
 /// </remarks>
-public sealed class Lcd44102
+public sealed partial class Lcd44102
 {
     /// <summary>
     ///  The columns one driver has.

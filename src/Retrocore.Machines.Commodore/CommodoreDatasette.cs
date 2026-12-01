@@ -266,6 +266,34 @@ public sealed class CommodoreDatasette : ITapeDrive, IMediumSlot
         return true;
     }
 
+    /// <summary>
+    ///  Advances a playing tape parked just as a pulse ended, its read line low for the next, to the last cycle of a
+    ///  later pulse as long as the one that ended, its read line high.
+    /// </summary>
+    /// <param name="pulse">The later pulse index.</param>
+    /// <returns>Whether the tape head was moved.</returns>
+    internal bool TrySkipToEndOf(int pulse)
+    {
+        if (Motor
+            || _mode != TapeMode.Playing
+            || _tape is not { } tape
+            || _length != 0
+            || Read
+            || _index == 0
+            || pulse < _index
+            || pulse >= tape.Pulses.Count
+            || tape.Pulses[_index - 1] != tape.Pulses[pulse])
+        {
+            return false;
+        }
+
+        _index = pulse;
+        _length = Math.Max(1, (int)Math.Round(tape.Pulses[pulse] * _cyclesPerMicrosecond));
+        _elapsed = _length - 1;
+        Read = true;
+        return true;
+    }
+
     /// <inheritdoc/>
     public void Saved(string label, string format, bool whole)
     {

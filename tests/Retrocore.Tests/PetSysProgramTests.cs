@@ -247,6 +247,7 @@ public class PetSysProgramTests
     [DataRow(PetModel.Pet4032, "LOAD\"SYSOK\",2\r", 2)]
     [DataRow(PetModel.Pet4032, "LOAD\"\",2\r", 2)]
     [DataRow(PetModel.Pet4032Business, "LOAD\"SYSOK\",2\r", 2)]
+    [DataRow(PetModel.Pet4032Business, "LOAD\"\",2\r", 2)]
     [DataRow(PetModel.Pet2001Basic2, "LOAD\"SYSOK\",2\r", 2)]
     public void LiveTapeSkipMatchesRomLoad(PetModel model, string command, int port)
     {
@@ -320,11 +321,14 @@ public class PetSysProgramTests
 
         if (port == 2)
         {
-            machine.Bus.Via.CB1 = false;
+            // A falling edge, which the ROM's VIA flags, from either level the read line is parked at.
+            bool level = machine.Bus.Via.CB1;
             machine.Bus.Via.CB1 = true;
+            machine.Bus.Via.CB1 = false;
             (machine.Bus.Via.Peek(13) & 0x10).Should().Be(0x10);
             Refused("cassette 2's VIA read-line flag is pending");
             machine.Bus.Via.Write(13, 0x10);
+            machine.Bus.Via.CB1 = level;
         }
         else
         {
@@ -482,6 +486,7 @@ public class PetSysProgramTests
     [DataRow(PetModel.Pet4032, "LOAD\"SYSOK\",2\r", false, 2)]
     [DataRow(PetModel.Pet4032, "LOAD\"SYSOK\",2\r", true, 2)]
     [DataRow(PetModel.Pet4032Business, "LOAD\"SYSOK\",2\r", false, 2)]
+    [DataRow(PetModel.Pet4032Business, "LOAD\"\",2\r", false, 2)]
     [DataRow(PetModel.Pet2001Basic2, "LOAD\"SYSOK\",2\r", true, 2)]
     public void LiveTapeSkipMatchesTheRomReturn(PetModel model, string command, bool checksumBit, int port)
     {

@@ -15,9 +15,10 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  <para>
 ///   The 6510's port is at <c>$00</c> (its data direction) and <c>$01</c> (its data). Bits 0-2 are LORAM, HIRAM and
 ///   CHAREN, which pull-ups hold high while they are inputs; bit 3 is the cassette's write line, bit 4 its key sense
-///   (low while a key is down), and bit 5 its motor, which reads low as an input. Bits 6 and 7 are not connected: an
-///   input keeps the level it last drove for about 350,000 cycles before reading 0, as the 6510's pins hold their
-///   charge. A write to <c>$00</c> or <c>$01</c> also writes the RAM there with the byte the VIC-II left on the bus,
+///   (low while a key is down), and bit 5 its motor, which reads low as an input. Bits 6 and 7 are not connected, and
+///   nothing pulls bit 3, which only drives the cassette: each of the three, as an input, keeps the level it last drove
+///   for about 350,000 cycles before reading 0, as the 6510's pins hold their charge. Lorenz's <c>cpuport</c> checks
+///   that the three keep their level; how long bit 3 keeps it is taken from bits 6 and 7, unmeasured. A write to <c>$00</c> or <c>$01</c> also writes the RAM there with the byte the VIC-II left on the bus,
 ///   since the 6510 does not drive its data lines for its own port.
 ///  </para>
 ///  <para>
@@ -52,7 +53,9 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     // VICE's debug cartridge's register, in the SID's last mirror.
     private const ushort DebugCartridgeAddress = 0xD7FF;
 
-    // How long bits 6 and 7 of the 6510's port hold their level as inputs, in cycles.
+    // The 6510's port bits that nothing pulls as inputs, the cassette's write line (3) and the unconnected 6 and 7, and
+    // how long they hold their level as inputs, in cycles.
+    private const int FloatingBits = 0xC8;
     private const int FadeCycles = 350_000;
 
     private readonly byte[] _ram = new byte[0x10000];
@@ -485,12 +488,12 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
             return _portDirection;
         }
 
-        // Inputs: bits 0-2 pulled up, the cassette's sense high with no key down, the motor low, and bits 6 and 7
-        // their fading charge.
+        // Inputs: bits 0-2 pulled up, the cassette's sense high with no key down, the motor low, and the floating bits
+        // (3, 6 and 7) their fading charge.
         int fading = 0;
-        for (int bit = 6; bit < 8; bit++)
+        for (int bit = 0; bit < 8; bit++)
         {
-            if (_cycles < _fadeEnd[bit])
+            if ((FloatingBits & (1 << bit)) != 0 && _cycles < _fadeEnd[bit])
             {
                 fading |= _fadingBits & (1 << bit);
             }
@@ -504,10 +507,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     {
         if (address == 0)
         {
-            // Bits 6 and 7 turned from outputs into inputs keep the level they drove.
-            int released = _portDirection & ~value & 0xC0;
+            // Floating bits turned from outputs into inputs keep the level they drove.
+            int released = _portDirection & ~value & FloatingBits;
             _fadingBits = (byte)((_fadingBits & ~released) | (_portData & released));
-            for (int bit = 6; bit < 8; bit++)
+            for (int bit = 0; bit < 8; bit++)
             {
                 if ((released & (1 << bit)) != 0)
                 {

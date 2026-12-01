@@ -642,13 +642,20 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   after its flag and an 8521's one, which Lorenz's IMR and CIA timer programs measure (VICE's IRQDELAY programs still
   fail, so the 6526's pin delay stays provisional); MAME's boot traces still match, though
   they leave the interrupts out of the comparison.
-- Of the 727 tests, 489 pass, 171 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 490 pass, 170 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: the 6502's interrupt quirks (a taken branch on its page delaying an
   interrupt, an NMI taking over a BRK, an NMI arriving within an instruction), which belong to the shared processor
   core; the 6526's interrupt delay, its time-of-day clock, CNT, reading `$DD0D` and timer
-  details in some of VICE's programs; the 6510 port's floating bits; and the VIC-II's sprite timing, light pen and
-  raster details, which most of the screenshot programs show.
+  details in some of VICE's programs; and the VIC-II's sprite timing, light pen and raster details, which most of
+  the screenshot programs show.
+- The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
+  as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
+- VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and
+  ef2-inst3 to ef2-inst4c pass. ef2-inst1 uploads code to a 1541 at device 8, which waits for C2. ef2-inst2 reads
+  sprite collisions at a line's end in the open side border, and test-fuxxored chains the tests, each result the key
+  that decrypts the next: its third stage needs `$07` from collisions with Y expansion switched mid-line (sprite
+  crunch) where the 64 reads `$06`, and its fourth ef2-inst2's `$ED`. Both wait for the VIC-II's sprite work.
 
 #### C2. Tape, cartridges and the 1541
 

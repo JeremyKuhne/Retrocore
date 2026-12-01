@@ -602,6 +602,11 @@ public class Cia6526Tests
     public void AlarmWritesLeaveTheClock()
     {
         Cia6526 cia = new();
+        cia.Write(ControlB, 128);
+        cia.Write(Tenths, 0);
+        TodTicks(cia, 6);
+        cia.Peek(Tenths).Should().Be(0, "the alarm's tenths do not start the reset clock");
+        cia.Write(ControlB, 0);
         cia.Write(Tenths, 0);
         cia.Write(ControlB, 128);
         cia.Write(Hours, 0x12);

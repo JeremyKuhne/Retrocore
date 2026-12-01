@@ -10,36 +10,40 @@ namespace Retrocore.Machines.Chips;
 /// <remarks>
 ///  <para>
 ///   Written from the 6526 data sheet. Each cycle of its <see cref="CycleClock"/> is one φ2 cycle, after that cycle's
-///   register access, which the chip runs lazily: a register access, a change of CNT or FLAG, a time-of-day tick or a
-///   look at what only a cycle can change (the interrupt, port B's timer outputs, CNT and SP) catches it up to the
-///   clock, the last only once one of its events is due. While nothing is under way but the timers counting φ2, it
-///   crosses the cycles to the one before the next underflow in one step; anything else (a start, stop or load reaching
-///   a timer, an underflow's pulse, a CNT edge, an interrupt control register read or an interrupt being armed) runs a
-///   cycle at a time. A CIA built without a clock keeps its own, which <see cref="Tick"/> advances.
+///   register access, which the chip runs lazily: a register access, a change of CNT or FLAG, a time-of-day tick that
+///   advances the clock or a look at what only a cycle can change (the interrupt, port B's timer outputs, CNT and SP)
+///   catches it up to the clock, the last only once one of its events is due. While nothing is under way but the timers
+///   counting φ2, it crosses the cycles to the one before the next underflow in one step; anything else (a start, stop
+///   or load reaching a timer, an underflow's pulse, a CNT edge, an interrupt control register read or an interrupt
+///   being armed) runs a cycle at a time. A CIA built without a clock keeps its own, which <see cref="Tick"/> advances.
 ///  </para>
 ///  <para>
-///   A timer starts counting two cycles after the write that starts it and stops two cycles after the write that
-///   stops it, counting the write's own cycle as the first. A forced load, or a load from a high-byte write while the
-///   timer is stopped, reaches the counter in the cycle after the write, and the cycle after that loads the latch
-///   again rather than counting; in one-shot mode that high-byte write also starts the timer, setting START but
-///   leaving the toggle output as it is. The counter at 0, after a cycle's count, is the underflow when the timer
-///   counts in the next cycle: it reloads the latch in place of showing 0, and is a load, so a latch of N underflows
-///   every N + 1 cycles. A counter at 0 whose timer will not count next, as it is stopping or waits on CNT or timer A,
-///   stays at 0 until it does. CNT edges and timer
-///   A's underflows count two cycles after they come. An underflow stops the timer if RUNMODE was one-shot before the
-///   cycle's write or is after it. These are what Lorenz's CIA1TA, CIA1TB, CIA1TB123, CIA1TAB, CIA1PB6 and CIA1PB7
-///   programs measure, run against this chip by <c>C64TestProgramTests</c>; how CNT counts, the cascade in some of
-///   VICE's programs, and one-shot set the cycle before an underflow (Lorenz's CNTO2 and FLIPOS) remain provisional.
+///   A timer starts counting two cycles after the write that starts it and stops two cycles after the write that stops
+///   it, counting the write's own cycle as the first. A forced load, or a load from a high-byte write while the timer
+///   is stopped, reaches the counter in the cycle after the write, and the cycle after that loads the latch again
+///   rather than counting. The counter at 0, after a cycle's count, is the underflow when the timer counts in the next
+///   cycle: it reloads the latch in place of showing 0, and is a load, so a latch of N underflows every N + 1 cycles. A
+///   counter at 0 whose timer will not count next, as it is stopping or waits on CNT or timer A, stays at 0 until it
+///   does. CNT edges and timer A's underflows count two cycles after they come. An underflow stops the timer if RUNMODE
+///   was one-shot before the cycle's write or is after it. These are what Lorenz's CIA1TA, CIA1TB, CIA1TB123, CIA1TAB,
+///   CIA1PB6 and CIA1PB7 programs measure, run against this chip by <c>C64TestProgramTests</c>; how CNT counts, the
+///   cascade in some of VICE's programs, and one-shot set the cycle before an underflow (Lorenz's CNTO2 and FLIPOS)
+///   remain provisional.
 ///  </para>
 ///  <para>
 ///   The original 6526 pulls its IRQ pin low a cycle after the flag, and loses timer B's flag when the interrupt
 ///   control register is read in the cycle timer B underflows; the 8521 does neither.
 ///  </para>
 ///  <para>
-///   The revisions' differences, the 6526's IRQ a cycle after the flag among them, and the alarm comparing as its
-///   registers are written remain provisional, as some of VICE's programs for them still fail
-///   (<c>C64TestProgramKnownFailures.txt</c> lists which). The PC handshake pin is not
-///   modelled; the 64 has it only on the user port.
+///   The time-of-day clock follows VICE's <c>CIA/tod</c> programs: it is stopped after a reset, its digits count in
+///   binary, and the alarm's flag is set as the time comes to match it, whether by counting or by a write.
+///  </para>
+///  <para>
+///   A high-byte write does not start a stopped timer, even in one-shot mode, as VICE's <c>irqdelay-cia1-4-old</c>
+///   program shows on a 6526. The 6526's IRQ pin a cycle after the flag is what VICE's <c>irqdelay</c> programs
+///   measure; the revisions' other differences remain provisional, as some of VICE's programs for them still fail
+///   (<c>C64TestProgramKnownFailures.txt</c> lists which). The PC handshake pin is not modelled; the 64 has it only on
+///   the user port.
 ///  </para>
 /// </remarks>
 public sealed class Cia6526
@@ -53,7 +57,6 @@ public sealed class Cia6526
     private const byte Start = Cia6526Timer.Start;
     private const byte PortBOutputOn = 2;
     private const byte ForceLoad = 16;
-    private const byte OneShot = 8;
 
     private readonly CycleClock _clock;
     private readonly bool _ownsClock;
@@ -85,7 +88,8 @@ public sealed class Cia6526
     private byte _alarmMinutes;
     private byte _alarmHours;
     private bool _todLatched;
-    private bool _todStopped;
+    private bool _todStopped = true;
+    private bool _alarmMatched;
     private int _todDivider;
     private byte _sdr;
     private byte _shifter;
@@ -456,13 +460,13 @@ public sealed class Cia6526
                 _timerA.Latch = (ushort)((_timerA.Latch & 0xFF00) | value);
                 break;
             case 5:
-                _cra = WriteLatchHigh(_timerA, _cra, value);
+                WriteLatchHigh(_timerA, _cra, value);
                 break;
             case 6:
                 _timerB.Latch = (ushort)((_timerB.Latch & 0xFF00) | value);
                 break;
             case 7:
-                _crb = WriteLatchHigh(_timerB, _crb, value);
+                WriteLatchHigh(_timerB, _crb, value);
                 break;
             case 8:
                 WriteTod(0, value);
@@ -566,10 +570,27 @@ public sealed class Cia6526
     ///  Takes one cycle of the TOD pin's mains-frequency input. Every sixth, or fifth when control register A's bit
     ///  7 selects 50 Hz, advances the clock by a tenth of a second.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The divider counts to six, where it wraps, and is compared with five or six only as it counts, so choosing
+    ///   50 Hz when it has already reached five takes it round again, as VICE's <c>hzsync6</c> program measures.
+    ///  </para>
+    /// </remarks>
     public void TodTick()
     {
-        if (_todStopped || ++_todDivider < ((_cra & 128) != 0 ? 5 : 6))
+        if (_todStopped)
         {
+            return;
+        }
+
+        if (++_todDivider != ((_cra & 128) != 0 ? 5 : 6))
+        {
+            // Six is as far as it counts: past five at 50 Hz, it wraps to zero.
+            if (_todDivider == 6)
+            {
+                _todDivider = 0;
+            }
+
             return;
         }
 
@@ -582,8 +603,8 @@ public sealed class Cia6526
     }
 
     /// <summary>
-    ///  Resets the registers, timers and shift register, and sets the clock to 1:00:00.0 AM, without changing the
-    ///  levels other devices put on the pins.
+    ///  Resets the registers, timers and shift register, and sets the clock to 1:00:00.0 AM, stopped until tenths
+    ///  are written, without changing the levels other devices put on the pins.
     /// </summary>
     public void Reset()
     {
@@ -596,7 +617,8 @@ public sealed class Cia6526
         _todTenths = _todSeconds = _todMinutes = 0;
         _todHours = 1;
         _alarmTenths = _alarmSeconds = _alarmMinutes = _alarmHours = 0;
-        _todLatched = _todStopped = false;
+        _todLatched = _alarmMatched = false;
+        _todStopped = true;
         _todDivider = 0;
         _sdr = _shifter = 0;
         _shiftBits = 0;
@@ -705,20 +727,15 @@ public sealed class Cia6526
         _nextEvent = next;
     }
 
-    // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, setting START, as MAME's
-    // 6526 does, without setting the toggle output, which only START written to the control register does (Lorenz's
-    // CIA1PB6).
-    private static byte WriteLatchHigh(Cia6526Timer timer, byte control, byte value)
+    // A high-byte write to a stopped timer loads its counter, and does not start it, even in one-shot mode: VICE's
+    // irqdelay-cia1-4-old and irqdelay-cia1-oneshot-4-old programs see no underflow from it.
+    private static void WriteLatchHigh(Cia6526Timer timer, byte control, byte value)
     {
         timer.Latch = (ushort)((value << 8) | (timer.Latch & 255));
-        if ((control & Start) != 0)
+        if ((control & Start) == 0)
         {
-            return control;
+            timer.LoadRequested = true;
         }
-
-        // Only START written to the control register sets the toggle output high, so this start leaves it.
-        timer.LoadRequested = true;
-        return (control & OneShot) != 0 ? (byte)(control | Start) : control;
     }
 
     private static byte WriteControl(Cia6526Timer timer, byte control, byte value)
@@ -736,7 +753,27 @@ public sealed class Cia6526
         return (byte)(value & ~ForceLoad);
     }
 
-    private static byte IncrementBcd(byte value) => (value & 15) == 9 ? (byte)((value & 0xF0) + 16) : (byte)(value + 1);
+    // Each digit is a binary counter that carries as it passes 9 (or the seconds' and minutes' high digit 5), and
+    // otherwise wraps within its bits: so $0F goes to $00 and $79 to $00, neither carrying, as VICE's fix-sec and
+    // fix-min programs measure.
+    private static byte IncrementSexagesimal(byte value, out bool carry)
+    {
+        carry = false;
+        int low = value & 15;
+        if (low != 9)
+        {
+            return (byte)((value & 0x70) | ((low + 1) & 15));
+        }
+
+        int high = value >> 4;
+        if (high == 5)
+        {
+            carry = true;
+            return 0;
+        }
+
+        return (byte)(((high + 1) & 7) << 4);
+    }
 
     private void CntChanged(bool before)
     {
@@ -823,39 +860,52 @@ public sealed class Cia6526
         }
 
         _todTenths = 0;
-        _todSeconds = IncrementBcd(_todSeconds);
-        if (_todSeconds != 0x60)
+        _todSeconds = IncrementSexagesimal(_todSeconds, out bool carry);
+        if (!carry)
         {
             return;
         }
 
-        _todSeconds = 0;
-        _todMinutes = IncrementBcd(_todMinutes);
-        if (_todMinutes != 0x60)
+        _todMinutes = IncrementSexagesimal(_todMinutes, out carry);
+        if (!carry)
         {
             return;
         }
 
-        _todMinutes = 0;
+        // The hours' high digit is one bit, and carries nothing: $19 goes to $1A, as VICE's fix-hour program
+        // measures.
         int hour = _todHours & 31;
         int meridiem = _todHours & 128;
-        _todHours = hour switch
+        if (hour == 0x11)
         {
-            0x11 => (byte)(0x12 | (meridiem ^ 128)),
-            0x12 => (byte)(1 | meridiem),
-            _ => (byte)(IncrementBcd((byte)hour) | meridiem)
-        };
+            _todHours = (byte)(0x12 | (meridiem ^ 128));
+        }
+        else if (hour == 0x12)
+        {
+            _todHours = (byte)(1 | meridiem);
+        }
+        else if (hour == 9)
+        {
+            _todHours = (byte)(0x10 | meridiem);
+        }
+        else
+        {
+            _todHours = (byte)((hour & 0x10) | ((hour + 1) & 15) | meridiem);
+        }
     }
 
+    // The flag is set as the time comes to match the alarm, not while it stays matched: writing the time it already
+    // shows raises no second alarm, as VICE's 4tod and 5tod programs measure.
     private void CheckAlarm()
     {
-        if (_todTenths == _alarmTenths
-            && _todSeconds == _alarmSeconds
-            && _todMinutes == _alarmMinutes
-            && _todHours == _alarmHours)
+        bool matched = _todTenths == _alarmTenths && _todSeconds == _alarmSeconds;
+        matched = matched && _todMinutes == _alarmMinutes && _todHours == _alarmHours;
+        if (matched && !_alarmMatched)
         {
             _icrFlags |= AlarmFlag;
         }
+
+        _alarmMatched = matched;
     }
 
     private void ShiftOut()

@@ -87,11 +87,11 @@ public class C64OracleTests
         ushort irq = (ushort)(machine.Bus.Peek(0xFFFE) | (machine.Bus.Peek(0xFFFF) << 8));
         Dictionary<string, string> environment = [];
         environment["RETRO_CPU"] = "u7";
-        List<Row> expected = PetOracleTests.Collapse(WithoutRasterWait(
+        List<Row> expected = PetOracleTests.Collapse(WithoutOneShotStart(WithoutRasterWait(
             PetOracleTests.WithoutInterrupts(
                 PetOracleTests.RunMame(mame, arguments, roms, seconds: MameEnd, "PetOracle.lua", environment),
                 irq,
-                machine.Bus.Peek)));
+                machine.Bus.Peek))));
 
         Compare(machine, expected);
     }
@@ -102,6 +102,26 @@ public class C64OracleTests
     // number of times; its rows are left out, and its answer, $02A6, is checked by C64MachineTests.
     private static IEnumerable<Row> WithoutRasterWait(IEnumerable<Row> rows) =>
         rows.Where(row => row.Pc is not (0xFF5E or 0xFF61));
+
+    // MAME's 6526 starts a stopped one-shot timer when its high byte is written; the 6526 does not (VICE's
+    // irqdelay-cia1-4-old program, run on one, sees no underflow from it). So the kernal's first read of CRA at $FF73,
+    // after IOINIT wrote timer A's latch with CRA one-shot and stopped, shows START in MAME's A at $FF76. The next
+    // instruction masks START off; only that bit of MAME's first $FF76 row is left out, and ours is compared whole.
+    private static IEnumerable<Row> WithoutOneShotStart(IEnumerable<Row> rows)
+    {
+        bool first = true;
+        foreach (Row row in rows)
+        {
+            if (first && row.Pc == 0xFF76)
+            {
+                first = false;
+                yield return row with { A = (byte)(row.A & 0xFE) };
+                continue;
+            }
+
+            yield return row;
+        }
+    }
 
     private static List<Row> RunMachine(C64Machine machine, int seconds)
     {

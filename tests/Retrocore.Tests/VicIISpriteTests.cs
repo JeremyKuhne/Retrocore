@@ -191,6 +191,7 @@ public class VicIISpriteTests
         vic.Tick();
         vic.Peek(0x1E).Should().Be(3, "the next cycle's read sees it");
 
+        // Each AdvanceTo below runs on to line 101 of the next frame.
         Sprite(vic, 0, x: 132, y: 100, Red);
         Sprite(vic, 1, x: 132, y: 100, 5);
         AdvanceTo(vic, 101, 30);
@@ -204,6 +205,18 @@ public class VicIISpriteTests
         vic.Read(0x1E);
         AdvanceTo(vic, 101, 40);
         vic.Peek(0x1E).Should().Be(3, "a read a cycle earlier loses nothing of cycle 31");
+
+        // A collision in the last four dots of the read's own cycle is lost with its interrupt.
+        Sprite(vic, 0, x: 128, y: 100, Red);
+        Sprite(vic, 1, x: 128, y: 100, 5);
+        AdvanceTo(vic, 101, 28);
+        vic.Read(0x1E);
+        vic.Write(0x19, 0x0F);
+        AdvanceTo(vic, 101, 30);
+        vic.Read(0x1E).Should().Be(0);
+        AdvanceTo(vic, 101, 40);
+        vic.Peek(0x1E).Should().Be(0);
+        (vic.Peek(0x19) & 4).Should().Be(0);
     }
 
     /// <summary>

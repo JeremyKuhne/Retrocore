@@ -22,7 +22,8 @@ r AA N        read register AA in each of N cycles
 Each cycle is one access, then the chip's clock, as the 64's processor drives it. The generator resets the netlist,
 but a reset does not set the envelope, which starts where the simulation's power-up leaves it (`$9F`), so every
 envelope trace first releases it to 0. The reset leaves the noise register and the rate counter where Retrocore's
-does: the noise register at all ones, shifted once as the reset ends, and the rate counter one step before its first state, so the first cycle brings it there.
+does: the noise register at all ones, shifted once as the reset ends, and the rate counter one step before its first
+state, so the first cycle brings it there.
 
 ## Making them
 

@@ -151,8 +151,8 @@ public sealed class Sid
     }
 
     /// <summary>
-    ///  Reads a register without side effects, as of the last <see cref="Tick"/>: a write not yet ticked, which the 64
-    ///  never leaves for a debugger, is not seen, where <see cref="Read"/> takes it first.
+    ///  Reads a register without side effects, as of the last write applied: a pending write, which the 64 never
+    ///  leaves for a debugger, is not seen, where <see cref="Read"/> applies it first.
     /// </summary>
     /// <param name="register">The register; the low five bits are decoded.</param>
     /// <returns>Its value.</returns>

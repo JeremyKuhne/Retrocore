@@ -61,7 +61,7 @@ public class SidTraceTests
 
         for (int voice = 0; voice < 3; voice++)
         {
-            sid.Write((7 * voice) + 4, 0xC9);
+            sid.Write((7 * voice) + 4, 0xC1);
             sid.Tick();
         }
 
@@ -71,6 +71,7 @@ public class SidTraceTests
         }
 
         sid.Write(0x12, 0x81);
+        sid.Tick();
         sid.Reset();
         Replay(name, sid);
     }

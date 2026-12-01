@@ -191,7 +191,7 @@ public class VicIISpriteTests
         vic.Tick();
         vic.Peek(0x1E).Should().Be(3, "the next cycle's read sees it");
 
-        // Each AdvanceTo below runs on to line 101 of the next frame.
+        // An AdvanceTo to a point already passed runs on to that point in the next frame.
         Sprite(vic, 0, x: 132, y: 100, Red);
         Sprite(vic, 1, x: 132, y: 100, 5);
         AdvanceTo(vic, 101, 30);
@@ -217,6 +217,51 @@ public class VicIISpriteTests
         AdvanceTo(vic, 101, 40);
         vic.Peek(0x1E).Should().Be(0);
         (vic.Peek(0x19) & 4).Should().Be(0);
+
+        // One in the first four dots is read, and keeps its interrupt.
+        Sprite(vic, 0, x: 124, y: 100, Red);
+        Sprite(vic, 1, x: 124, y: 100, 5);
+        AdvanceTo(vic, 101, 28);
+        vic.Read(0x1E);
+        vic.Write(0x19, 0x0F);
+        AdvanceTo(vic, 101, 30);
+        vic.Read(0x1E).Should().Be(3);
+        (vic.Peek(0x19) & 4).Should().Be(4);
+    }
+
+    /// <summary>
+    ///  <c>$D01F</c> is read and cleared as <c>$D01E</c> is: a sprite's dot on a character's at X 24, the fifth dot of
+    ///  cycle 17, is not seen by a read in cycle 17, which loses it and its interrupt, but is by one in cycle 18.
+    /// </summary>
+    [TestMethod]
+    public void DataCollisionReadsTakeHalfACycle()
+    {
+        VicIITestMemory memory = Memory();
+        memory.Bytes[0x2000] = 0x80;
+        memory.Bytes[0x0400 + 40] = 1;
+        memory.Colours[40] = Cyan;
+        for (int line = 0; line < 8; line++)
+        {
+            memory.Bytes[0x1008 + line] = 0x80;
+        }
+
+        VicII vic = Chip(memory);
+        vic.Write(0x1A, 2);
+        Sprite(vic, 0, x: 24, y: 58, Red);
+        AdvanceTo(vic, 59, 15);
+        vic.Read(0x1F);
+        vic.Write(0x19, 0x0F);
+        AdvanceTo(vic, 59, 17);
+        vic.Read(0x1F).Should().Be(0, "the collision is at the fifth dot of the read's cycle");
+        AdvanceTo(vic, 59, 40);
+        vic.Peek(0x1F).Should().Be(0, "the read lost it");
+        (vic.Peek(0x19) & 2).Should().Be(0, "and its interrupt");
+
+        AdvanceTo(vic, 59, 15);
+        vic.Read(0x1F);
+        AdvanceTo(vic, 59, 18);
+        vic.Read(0x1F).Should().Be(1, "the next cycle's read sees it");
+        (vic.Peek(0x19) & 2).Should().Be(2);
     }
 
     /// <summary>

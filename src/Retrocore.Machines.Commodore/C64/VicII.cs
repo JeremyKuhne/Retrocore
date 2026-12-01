@@ -68,8 +68,8 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   shows there waits for the VICE programs (phase C1e). Two sprites' dots on one dot set both bits of <c>$D01E</c>,
 ///   also past the frame's columns, and a sprite's dot on a foreground dot sets its bit of <c>$D01F</c>; a read clears
 ///   either, and each raises its interrupt when a bit is set while it reads 0. A read sees the collisions of its
-///   cycle's first four dots, and the read that clears a register loses those of the last four, and the next cycle's
-///   collisions too, as VICE's spritevssprite and spritecollisions programs measure.
+///   cycle's first four dots, and the read that clears a register loses those of the last four, and the next cycle's,
+///   with their interrupts, collisions too, as VICE's spritevssprite and spritecollisions programs measure.
 ///  </para>
 ///  <para>
 ///   A falling edge on the light pen's pin latches X / 2 and the line into <c>$D013</c> and <c>$D014</c> and raises
@@ -770,8 +770,8 @@ public sealed class VicII : IVideoSource
         int near = SpritesNear((8 * cycle) - 116);
         for (int dot = 0; dot < 8; dot++)
         {
-            // A read in this cycle sees the collisions of its first four dots, not the last four, as VICE's
-            // spritevssprite program measures.
+            // A read in this cycle sees the collisions of its first four dots, not the last four, and their
+            // interrupts' flags as they stood then, as VICE's spritevssprite program measures.
             if (dot == 4)
             {
                 _spriteCollisionsRead = _spriteCollisions;

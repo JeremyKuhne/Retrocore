@@ -57,17 +57,17 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   background colour.
 ///  </para>
 ///  <para>
-///   The graphics are standard, multicolour and extended colour text, and standard and multicolour bitmap; the
-///   invalid modes draw black, though their dots still count as foreground for collisions. A sprite's 24 dots start
-///   at the X its registers give (doubled with X expansion), in pairs in multicolour; a lower-numbered sprite shows
-///   over a higher one, and a sprite whose priority bit is set shows only over the background (graphics dots that are
-///   0, or 00 or 01 in pairs). A sprite's dots run on across the line's wrap. A sprite is drawn from the bytes it last
-///   fetched, not a copy taken as its X comes, so on its Y line, from cycle 58 on (X 348, in the right border), it
-///   shows the bytes it last fetched (its first line for sprites 0-2, which fetch from cycle 58; older bytes for
-///   sprites 3-7), and the right part of its last line is cut; what the chip shows there waits for the
-///   VICE programs (phase C1e). Two sprites' dots on one dot set both bits of <c>$D01E</c>, also past the frame's
-///   columns, and a sprite's dot on a foreground dot sets its bit of <c>$D01F</c>; a read clears either, and each
-///   raises its interrupt when a bit is set while it reads 0.
+///   The graphics are standard, multicolour and extended colour text, and standard and multicolour bitmap; the invalid
+///   modes draw black, though their dots still count as foreground for collisions. A sprite's 24 dots start at the X
+///   its registers give (doubled with X expansion), in pairs in multicolour; a lower-numbered sprite shows over a
+///   higher one, and a sprite whose priority bit is set shows only over the background (graphics dots that are 0, or 00
+///   or 01 in pairs). A sprite's dots run on across the line's wrap. A sprite is drawn from the bytes it last fetched,
+///   not a copy taken as its X comes, so on its Y line, from cycle 58 on (X 348, in the right border), it shows its new
+///   bytes as its s-accesses come (sprite 0's from cycle 58, 1's from 60, 2's from 62), and older ones before them or,
+///   for a sprite that fetches in the next line, all along; and the right part of its last line is cut; what the chip
+///   shows there waits for the VICE programs (phase C1e). Two sprites' dots on one dot set both bits of <c>$D01E</c>,
+///   also past the frame's columns, and a sprite's dot on a foreground dot sets its bit of <c>$D01F</c>; a read clears
+///   either, and each raises its interrupt when a bit is set while it reads 0.
 ///  </para>
 ///  <para>
 ///   A falling edge on the light pen's pin latches X / 2 and the line into <c>$D013</c> and <c>$D014</c> and raises
@@ -805,7 +805,7 @@ public sealed class VicII : IVideoSource
         }
     }
 
-    // An X from the cycle's arithmetic, which runs from -108 to past the line's end, onto the line.
+    // An X from the cycle's arithmetic, which runs from -108 to 411, onto the line.
     private int Wrap(int x) => x < 0 ? x + _lineDots : x >= _lineDots ? x - _lineDots : x;
 
     // The sprites shown on this line whose dots reach any of the eight from X: a sprite's offset from its X, taken

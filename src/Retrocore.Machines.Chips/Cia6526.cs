@@ -20,20 +20,23 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   A timer starts counting two cycles after the write that starts it and stops two cycles after the write that
 ///   stops it, counting the write's own cycle as the first. A forced load, or a load from a high-byte write while the
-///   timer is stopped, reaches the counter in the cycle after the write, and that cycle does not count; in one-shot
-///   mode that high-byte write also starts the timer, though START is clear, as MAME's does. A count while the
-///   counter is 0 is the underflow, which reloads the latch instead of counting, so a latch of N underflows every
-///   N + 1 counts: every cycle for a latch of 0, and every (A + 1) × (B + 1) cycles for timer B counting timer A's
-///   underflows.
+///   timer is stopped, reaches the counter in the cycle after the write, and the cycle after that loads the latch
+///   again rather than counting; in one-shot mode that high-byte write also starts the timer, though START is clear,
+///   leaving the toggle output as it is. The counter at 0, after a cycle's count, is the underflow when the timer
+///   counts in the next cycle: it reloads the latch in place of showing 0, and is a load, so a latch of N underflows
+///   every N + 1 cycles, while a timer being stopped, or waiting on CNT or timer A, rests at 0. CNT edges and timer
+///   A's underflows count two cycles after they come. An underflow stops the timer if RUNMODE was one-shot before the
+///   cycle's write or is after it. These are what Lorenz's CIA1TA, CIA1TB, CIA1TB123, CIA1TAB, CIA1PB6 and CIA1PB7
+///   programs and VICE's CIA programs measure, run against this chip by <c>C64TestProgramTests</c>.
 ///  </para>
 ///  <para>
 ///   The original 6526 pulls its IRQ pin low a cycle after the flag, and loses timer B's flag when the interrupt
 ///   control register is read in the cycle timer B underflows; the 8521 does neither.
 ///  </para>
 ///  <para>
-///   These delays, the revisions' differences, and the alarm comparing as its registers are written are
-///   provisional: phase C1 checks them against the VICE CIA test programs and MAME's <c>c64</c> traces. The PC
-///   handshake pin is not modelled; the 64 has it only on the user port.
+///   The revisions' differences and the alarm comparing as its registers are written remain provisional, as some of
+///   VICE's programs for them still fail (docs/backlog/Commodore.md lists which). The PC handshake pin is not
+///   modelled; the 64 has it only on the user port.
 ///  </para>
 /// </remarks>
 public sealed class Cia6526
@@ -508,7 +511,7 @@ public sealed class Cia6526
         byte portB = timerOutputs ? DrivenPortB : (byte)0;
         bool cntRose = _cntRose;
         _cntRose = false;
-        bool underflowA = _timerA.Tick(ref _cra, (_cra & 32) == 0 || cntRose);
+        bool underflowA = _timerA.Tick(ref _cra, (_cra & 32) == 0, cntRose);
         bool countB = ((_crb >> 5) & 3) switch
         {
             0 => true,
@@ -517,7 +520,7 @@ public sealed class Cia6526
             _ => underflowA && CntLevel
         };
 
-        bool underflowB = _timerB.Tick(ref _crb, countB);
+        bool underflowB = _timerB.Tick(ref _crb, ((_crb >> 5) & 3) == 0, countB && ((_crb >> 5) & 3) != 0);
         if (underflowA)
         {
             _icrFlags |= TimerAFlag;
@@ -648,8 +651,8 @@ public sealed class Cia6526
                 long cycles = now - _cycle;
                 bool countA = TimerACountsCycles;
                 bool countB = TimerBCountsCycles;
-                if (countA) { cycles = Math.Min(cycles, _timerA.Counter); }
-                if (countB) { cycles = Math.Min(cycles, _timerB.Counter); }
+                if (countA) { cycles = Math.Min(cycles, _timerA.Counter - 1); }
+                if (countB) { cycles = Math.Min(cycles, _timerB.Counter - 1); }
                 if (cycles > 0)
                 {
                     if (countA) { _timerA.CountDown(cycles); }
@@ -688,19 +691,20 @@ public sealed class Cia6526
         long next = long.MaxValue;
         if (TimerACountsCycles)
         {
-            next = _cycle + _timerA.Counter + 1;
+            next = _cycle + Math.Max((int)_timerA.Counter, 1);
         }
 
         if (TimerBCountsCycles)
         {
-            next = Math.Min(next, _cycle + _timerB.Counter + 1);
+            next = Math.Min(next, _cycle + Math.Max((int)_timerB.Counter, 1));
         }
 
         _nextEvent = next;
     }
 
-    // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, as MAME's 6526 does; the
-    // data sheet says only that it loads, so this is provisional until the CIA test programs (phase C1e) settle it.
+    // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, as the data sheet and
+    // MAME's 6526 have it, without setting the toggle output, which only START written to the control register does
+    // (Lorenz's CIA1PB6).
     private static byte WriteLatchHigh(Cia6526Timer timer, byte control, byte value)
     {
         timer.Latch = (ushort)((value << 8) | (timer.Latch & 255));
@@ -709,8 +713,9 @@ public sealed class Cia6526
             return control;
         }
 
+        // Only START written to the control register sets the toggle output high, so this start leaves it.
         timer.LoadRequested = true;
-        return (control & OneShot) != 0 ? WriteControl(timer, control, (byte)(control | Start)) : control;
+        return (control & OneShot) != 0 ? (byte)(control | Start) : control;
     }
 
     private static byte WriteControl(Cia6526Timer timer, byte control, byte value)

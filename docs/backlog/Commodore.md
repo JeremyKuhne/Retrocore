@@ -621,6 +621,30 @@ changed:
   throughout on the netlist but not on measured 6581s, so they stay the AND; the slow fill of a TEST-held noise
   register with ones and the fade of floating waveform lines, both analog; and everything after the DAC.
 
+**C1e started 2026-12-01** after "Start C1e". The joysticks and the test programs' harness, with the CIA's timers
+fixed by them; the rest of C1e works through the programs still failing.
+
+- The joysticks: `C64Bus.Joystick1` and `Joystick2` pull CIA 1's port B and port A lines 0-4 low, through the
+  keyboard's matrix, so a stick reads as keys and port 1's fire button is the light pen's pin.
+- The programs, shown before they were fetched and approved in four groups: Lorenz's suite, VICE's CIA programs, and
+  its VIC-II programs that pass by exit code and by screenshot, all as VICE's testbench lists them for `x64sc`.
+  Fetched into `vice-testprogs` under `RETROCORE_CACHE` and never committed; `C64TestProgramTests` puts each in
+  memory as a load would, runs it with VICE's debug cartridge at `$D7FF` (a write of 0 a pass), and compares the
+  screenshot ones' frames with VICE's reference images colour for colour. The 64 gained the CIAs' revision as a
+  choice and the debug cartridge for this.
+- The CIA's timers now do what Lorenz's CIA1TA, CIA1TB, CIA1TB123, CIA1TAB, CIA1PB6 and CIA1PB7 measure, every case
+  of the first two (about 20,600 each, read straight from the programs' own expected values) matching: a load holds
+  the counter two cycles, the second loading the latch again; the underflow is the counter at 0 when the timer
+  counts next, in place of showing 0; CNT and timer A's underflows count two cycles late; a one-shot underflow
+  stops on RUNMODE before or after the cycle's write; a high-byte write's one-shot start leaves the toggle output.
+- The processor sees the 64's IRQ and NMI a cycle after the devices drive them, which Lorenz's IMR and the CIA
+  programs measure; MAME's boot traces still match.
+- Of the 727 tests, 487 pass, 67 are inconclusive (the 8565 and 8562, or no reference image), and 173 are known
+  failures in `C64TestProgramKnownFailures.txt`: the 6502's interrupt quirks (a taken branch on its page delaying an
+  interrupt, an NMI taking over a BRK), which belong to the shared processor core; the 6526's interrupt delay and
+  its time-of-day clock; timer details in a few of VICE's programs; and the VIC-II's sprite timing, light pen and
+  raster details, which most of the screenshot programs show.
+
 #### C2. Tape, cartridges and the 1541
 
 - The Datasette on the 6510's port and CIA 1's FLAG, and turbo tapes that time pulses themselves.

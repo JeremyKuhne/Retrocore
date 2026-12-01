@@ -38,6 +38,8 @@ internal sealed class C64Machine
         | ProcessorSignals.NonMaskableInterrupt
         | ProcessorSignals.ReadStall;
 
+    private bool _irqBefore;
+    private bool _nmiBefore;
     private bool _irq;
     private bool _nmi;
     private bool _stall;
@@ -48,11 +50,16 @@ internal sealed class C64Machine
     /// <param name="roms">The ROMs.</param>
     /// <param name="model">The VIC-II, which sets the video standard and the clock.</param>
     /// <param name="sid">The SID: the 6581 the 64 shipped with, or the 64C's 8580.</param>
-    public C64Machine(C64Roms roms, VicIIModel model = VicIIModel.Mos6567R8, SidModel sid = SidModel.Mos6581)
+    /// <param name="cia">The CIAs: the first 64s' 6526, or the later 6526A and 8521.</param>
+    public C64Machine(
+        C64Roms roms,
+        VicIIModel model = VicIIModel.Mos6567R8,
+        SidModel sid = SidModel.Mos6581,
+        Cia6526Revision cia = Cia6526Revision.Mos6526)
     {
         ArgumentNullException.ThrowIfNull(roms);
         Model = model;
-        Bus = new(roms, model, sid);
+        Bus = new(roms, model, sid, cia);
         Processor = new(Bus, ProcessorVariant.Mos6502);
         Processor.Reset();
     }
@@ -120,6 +127,7 @@ internal sealed class C64Machine
     {
         Bus.ResetDevices();
         Processor.Reset();
+        _irqBefore = _nmiBefore = false;
     }
 
     /// <summary>
@@ -129,8 +137,12 @@ internal sealed class C64Machine
     public void StepCycle()
     {
         Bus.TickVideo();
-        bool irq = Bus.InterruptRequested;
-        bool nmi = Bus.NonMaskableInterruptRequested;
+        // The processor sees IRQ and NMI as the devices drove them a cycle before, as Lorenz's IMR and the CIA timer
+        // programs measure on a 64.
+        bool irq = _irqBefore;
+        bool nmi = _nmiBefore;
+        _irqBefore = Bus.InterruptRequested;
+        _nmiBefore = Bus.NonMaskableInterruptRequested;
         bool stall = Bus.Vic.BusUnavailable;
         if (irq != _irq || nmi != _nmi || stall != _stall)
         {

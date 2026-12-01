@@ -67,8 +67,9 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  The counter shows the load in the cycle after the write and counts from the cycle after that, and shows 0
-    ///  for a cycle before the underflow reloads it.
+    ///  The counter shows the load in the cycle after the write, loads the latch again the cycle after rather than
+    ///  counting, and reloads it in place of reaching 0, the underflow, which is a load too: a latch of 3 reads 3, 3,
+    ///  2, 1, as Lorenz's CIA1TB123 and CIA1TAB measure a 6526.
     /// </summary>
     [TestMethod]
     public void CounterLoadsWaitsAndReloads()
@@ -85,7 +86,7 @@ public class Cia6526Tests
             counts.Add(cia.Peek(TimerALow));
         }
 
-        counts.Should().Equal(255, 3, 2, 1, 0, 3, 2, 1, 0, 3);
+        counts.Should().Equal(255, 3, 3, 2, 1, 3, 3, 2, 1, 3);
         cia.Peek(TimerAHigh).Should().Be(0);
     }
 
@@ -156,8 +157,8 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  A forced load reaches the counter in the cycle after the write, which does not count, and does not stay set
-    ///  in the control register.
+    ///  A forced load reaches the counter in the cycle after the write, which does not count, nor does the cycle
+    ///  after, and does not stay set in the control register.
     /// </summary>
     [TestMethod]
     public void ForcedLoadReachesTheCounterNextCycle()
@@ -173,6 +174,8 @@ public class Cia6526Tests
         cia.Peek(ControlA).Should().Be(1);
         cia.Tick();
         (cia.Peek(TimerALow) | (cia.Peek(TimerAHigh) << 8)).Should().Be(before - 1);
+        cia.Tick();
+        (cia.Peek(TimerALow) | (cia.Peek(TimerAHigh) << 8)).Should().Be(0x140);
         cia.Tick();
         (cia.Peek(TimerALow) | (cia.Peek(TimerAHigh) << 8)).Should().Be(0x140);
         cia.Tick();
@@ -194,11 +197,16 @@ public class Cia6526Tests
         cia.Write(ControlA, 1);
         cia.Write(ControlB, 0x41);
 
-        // Timer A underflows in the 5th cycle from the writes and every 3rd after, and timer B at timer A's 4th.
-        Advance(cia, 13);
-        (cia.Peek(InterruptControl) & 2).Should().Be(0);
-        cia.Tick();
-        (cia.Peek(InterruptControl) & 2).Should().Be(2);
+        // Timer B counts timer A's underflows two cycles after them, and underflows at the 4th.
+        int first = 0;
+        while ((cia.Peek(InterruptControl) & 2) == 0)
+        {
+            cia.Tick();
+            first++;
+            first.Should().BeLessThan(30);
+        }
+
+        first.Should().Be(15);
         cia.Read(InterruptControl);
         Advance(cia, 11);
         (cia.Peek(InterruptControl) & 2).Should().Be(0);
@@ -446,7 +454,8 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  Timer A counting CNT counts its rising edges, and the count after 0 is the underflow.
+    ///  Timer A counting CNT counts its rising edges two cycles after them, and with the counter at 0 the next edge
+    ///  is the underflow, a cycle before it would count.
     /// </summary>
     [TestMethod]
     public void TimerACountsCntEdges()
@@ -466,11 +475,17 @@ public class Cia6526Tests
             (cia.Peek(InterruptControl) & 1).Should().Be(0);
         }
 
-        cia.Peek(TimerALow).Should().Be(0);
+        cia.Peek(TimerALow).Should().Be(1, "the second edge has not counted yet");
+        cia.Tick();
+        cia.Peek(TimerALow).Should().Be(1);
+        cia.Tick();
+        cia.Peek(TimerALow).Should().Be(0, "it counts two cycles on");
         cia.Cnt = false;
         cia.Cnt = true;
         cia.Tick();
-        cia.Peek(InterruptControl).Should().Be(1, "the count after 0 is the underflow");
+        cia.Peek(InterruptControl).Should().Be(0);
+        cia.Tick();
+        cia.Peek(InterruptControl).Should().Be(1, "the edge after 0 is the underflow, a cycle before it would count");
         cia.Peek(TimerALow).Should().Be(2);
     }
 

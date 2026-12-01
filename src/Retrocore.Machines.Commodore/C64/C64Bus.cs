@@ -70,6 +70,9 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     private C64Bank[] _writeMap = C64Pla.ProcessorMap(C64Pla.Standard, write: true);
     private double _mainsPhase;
     private bool _restore;
+    // VICE's debug cartridge's register, in the SID's last mirror.
+    private const ushort DebugCartridgeAddress = 0xD7FF;
+
     private int _keyboardVersion;
     private CommodoreJoystick _joystick1;
     private CommodoreJoystick _joystick2;
@@ -87,10 +90,11 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     /// <param name="roms">The ROMs.</param>
     /// <param name="model">The VIC-II.</param>
     /// <param name="sid">The SID.</param>
-    internal C64Bus(C64Roms roms, VicIIModel model, SidModel sid)
+    /// <param name="cia">The CIAs' revision: the 6526 of the first 64s, or the 6526A or 8521 of later ones.</param>
+    internal C64Bus(C64Roms roms, VicIIModel model, SidModel sid, Cia6526Revision cia = Cia6526Revision.Mos6526)
     {
-        Cia1 = new(_ciaClock);
-        Cia2 = new(_ciaClock);
+        Cia1 = new(_ciaClock, cia);
+        Cia2 = new(_ciaClock, cia);
         _basic = roms.Basic.ToArray();
         _kernal = roms.Kernal.ToArray();
         _characters = roms.Characters.ToArray();
@@ -145,6 +149,22 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     ///  Gets the keyboard.
     /// </summary>
     public CommodoreKeyboard Keyboard { get; }
+
+    /// <summary>
+    ///  Gets or sets whether VICE's debug cartridge is in: one write-only register at <c>$D7FF</c>, where test
+    ///  programs write their result, 0 for a pass.
+    /// </summary>
+    internal bool DebugCartridge { get; set; }
+
+    /// <summary>
+    ///  Gets the last value written to the debug cartridge's register, or null if none has been.
+    /// </summary>
+    internal byte? DebugExit { get; set; }
+
+    /// <summary>
+    ///  Gets the bus cycles run since power-on.
+    /// </summary>
+    internal ulong Cycles => _cycles;
 
     /// <summary>
     ///  Gets or sets the switches of the joystick in control port 1, which pull CIA 1's port B lines 0-4 low: up,
@@ -559,6 +579,11 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
                 break;
             case 4 or 5 or 6 or 7:
                 Sid.Write(address, value);
+                if (address == DebugCartridgeAddress && DebugCartridge)
+                {
+                    DebugExit = value;
+                }
+
                 break;
             case 8 or 9 or 0xA or 0xB:
                 _colourRam[address & 0x3FF] = (byte)(value & 0x0F);

@@ -11,9 +11,11 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   A start or stop takes effect two cycles after the write, counting the write's own cycle as the first, through
-///   <c>_started</c> and <c>_counting</c>. A load requested in one cycle reaches the counter in the next, which does
-///   not count. A count while the counter is 0 is the underflow, which reloads it from the latch instead of counting,
-///   so the counter shows 0 for a cycle and a latch of N underflows every N + 1 counts.
+///   <c>_started</c> and <c>_counting</c>. A load requested in one cycle reaches the counter in the next, and the
+///   cycle after loads the latch again rather than counting. The counter at 0 after a cycle's count is the underflow
+///   when the timer counts in the next cycle, through <c>_counting</c> and the input's two-cycle delay
+///   (<c>_event1</c>, <c>_event2</c>): it reloads the latch in place of showing 0, so a latch of N underflows every
+///   N + 1 cycles, and a timer that will not count next rests at 0.
 ///  </para>
 /// </remarks>
 internal sealed class ReferenceCia6526Timer
@@ -32,6 +34,10 @@ internal sealed class ReferenceCia6526Timer
     private bool _started;
     private bool _counting;
     private bool _loading;
+    private bool _loaded;
+    private bool _oneShot;
+    private bool _event1;
+    private bool _event2;
     private bool _pulse;
 
     /// <summary>
@@ -62,48 +68,91 @@ internal sealed class ReferenceCia6526Timer
     public bool Output(byte control) => (control & OutputToggles) != 0 ? Toggle : _pulse;
 
     /// <summary>
+    ///  Gets whether the counter counts its source this cycle: a start took effect and no stop has yet.
+    /// </summary>
+    public bool Counting => _counting;
+
+    /// <summary>
+    ///  Gets whether a cycle leaves the timer as it is but for counting down: no start, stop or load under way, and no
+    ///  underflow's pulse to end.
+    /// </summary>
+    /// <param name="control">The timer's control register.</param>
+    /// <returns>Whether the timer is settled.</returns>
+    public bool Settled(byte control)
+    {
+        bool steady = !_loading && !_loaded && !LoadRequested && !_pulse && !_event1 && !_event2;
+        bool runMode = _oneShot == ((control & OneShot) != 0);
+        return steady && runMode && _counting == _started && _started == ((control & Start) != 0);
+    }
+
+    /// <summary>
+    ///  Counts down some cycles' worth at once, for a settled timer counting every cycle, short of its underflow.
+    /// </summary>
+    /// <param name="cycles">The counts, no more than <see cref="Counter"/>.</param>
+    public void CountDown(long cycles) => Counter = (ushort)(Counter - cycles);
+
+    /// <summary>
     ///  Completes one cycle: a start or stop written two cycles ago takes effect, a load requested last cycle reaches
     ///  the counter, and the counter counts if it may.
     /// </summary>
     /// <param name="control">The timer's control register, whose START bit a one-shot underflow clears.</param>
-    /// <param name="source">
-    ///  Whether the timer's input counts in this cycle: φ2, a CNT edge, or timer A's underflow.
+    /// <param name="cycles">Whether the timer counts φ2, every cycle.</param>
+    /// <param name="input">
+    ///  Whether the timer's other input, a CNT edge or timer A's underflow, came this cycle; it counts two cycles on.
     /// </param>
     /// <returns>Whether the counter underflowed.</returns>
-    public bool Tick(ref byte control, bool source)
+    public bool Tick(ref byte control, bool cycles, bool input)
     {
-        bool count = _counting && source;
+        bool source = cycles || _event2;
+        bool sourceNext = cycles || _event1;
+        _event2 = _event1;
+        _event1 = input;
+
+        // The cycle after a load, forced or an underflow's, loads the latch again rather than counting, so a latch
+        // written in it reaches the counter.
+        bool reload = _loaded;
+        bool count = _counting && source && !reload;
+        _loaded = false;
+
+        // An underflow stops the timer if RUNMODE is one-shot either before this cycle's write or after it.
+        bool oneShot = _oneShot || (control & OneShot) != 0;
+        _oneShot = (control & OneShot) != 0;
         _counting = _started;
         _started = (control & Start) != 0;
         _pulse = false;
-        if (_loading)
-        {
-            Counter = Latch;
-            _loading = false;
-            count = false;
-        }
-
+        bool load = _loading;
+        _loading = false;
         if (LoadRequested)
         {
             _loading = true;
             LoadRequested = false;
         }
 
-        if (!count)
+        // The counter, after this cycle's count, at 0 is the underflow when the timer counts in the next cycle: it
+        // reloads the latch in place of showing 0, even in a cycle a load reaches the counter. A timer stopping, or
+        // waiting on CNT or timer A, rests at 0 until then. A load's own cycle does not otherwise count.
+        ushort value = Counter;
+        if (reload)
+        {
+            value = Latch;
+        }
+        else if (count && value > 0)
+        {
+            value--;
+        }
+
+        bool underflow = value == 0 && _counting && sourceNext;
+        Counter = underflow || load ? Latch : value;
+        _loaded |= underflow || load;
+
+        if (!underflow)
         {
             return false;
         }
 
-        if (Counter != 0)
-        {
-            Counter--;
-            return false;
-        }
-
-        Counter = Latch;
         _pulse = true;
         Toggle = !Toggle;
-        if ((control & OneShot) != 0)
+        if (oneShot)
         {
             control &= unchecked((byte)~Start);
             _started = _counting = false;
@@ -118,7 +167,7 @@ internal sealed class ReferenceCia6526Timer
     public void Reset()
     {
         Latch = Counter = ushort.MaxValue;
-        _started = _counting = _loading = _pulse = LoadRequested = false;
+        _started = _counting = _loading = _loaded = _oneShot = _event1 = _event2 = _pulse = LoadRequested = false;
         Toggle = false;
     }
 }

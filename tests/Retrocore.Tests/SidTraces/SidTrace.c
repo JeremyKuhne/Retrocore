@@ -13,7 +13,7 @@
 //
 // Build it with perfect6581's sources, with the flags of perfect6581's Makefile:
 //   cc -std=c99 -O2 -DNDEBUG -I<perfect6581> SidTrace.c <perfect6581>/perfect6581.c <perfect6581>/netlist_sim.c
-// Any other line is an error, as SidTraceTests finds it.
+// A blank line is kept; any other line is an error, as SidTraceTests finds it.
 
 #include "perfect6581.h"
 
@@ -109,7 +109,7 @@ int main(void)
             writeRun(last, run, &column);
             printf("\n");
         }
-        else if (line[0] != '#')
+        else if (line[0] != '#' && line[0] != '\n')
         {
             fprintf(stderr, "Not a trace command: %s", line);
             return EXIT_FAILURE;

@@ -23,8 +23,8 @@ namespace Retrocore.Machines.Chips;
 ///   attack to 255, then down in decay to the sustain level, and down in release to 0, where it freezes until the
 ///   next attack. Decay and release step it only every 1, 2, 4, 8, 16 or 30 periods, as its value passes 255, 93, 54,
 ///   26, 14 and 6, which shapes them like an exponential. It runs as the netlist's pipeline (see
-///   <see cref="ClockEnvelope"/>), so a step shows 3 cycles after the rate counter's match, 4 with the exponential
-///   divider in use, and a gate takes a cycle or two to change the state. The chip's rate counter
+///   <see cref="ClockEnvelope"/>), so a read sees a step 3 cycles after the cycle of the rate counter's match, 4 with
+///   the exponential divider in use, and a gate takes a cycle or two to change the state. The chip's rate counter
 ///   is a 15-bit LFSR of 32,767 states, kept here as a counter of the same length; it only resets on reaching the
 ///   period, so a rate lowered below the count runs on through all its states first: the ADSR delay bug. An attack
 ///   that starts at 255 wraps the envelope to 0, which freezes it there too, and a release that starts at 0 before
@@ -154,7 +154,8 @@ internal sealed class SidVoice
     public bool Syncs => (Control & 2) != 0;
 
     /// <summary>
-    ///  Writes the control register: a rising GATE starts the attack and a falling one the release. TEST holds the
+    ///  Writes the control register; the envelope takes GATE from it the next cycle (see
+    ///  <see cref="ClockEnvelope"/>). TEST holds the
     ///  accumulator at 0 and the noise register as it is, and its end shifts the noise register once, bringing in bit
     ///  17 inverted. Clearing every waveform holds the one shown last.
     /// </summary>
@@ -253,15 +254,11 @@ internal sealed class SidVoice
     ///  above the old bits.
     /// </summary>
     /// <param name="ringSource">The ring modulator's source, the voice before this one.</param>
+    /// <param name="syncedNext">Whether sync resets this voice next cycle, which clears the bit too.</param>
     /// <returns>The waveform.</returns>
-    public int ReadWaveform(SidVoice ringSource)
+    public int ReadWaveform(SidVoice ringSource, bool syncedNext)
     {
-        // A sync reset next cycle clears the bit too; the chain rule, a source itself being reset, is not foreseen.
-        int next = (Control & 8) != 0 ? Accumulator : (Accumulator + Frequency) & 0xFFFFFF;
-        if (Syncs && ringSource.RisesNext)
-        {
-            next = 0;
-        }
+        int next = (Control & 8) != 0 ? Accumulator : syncedNext ? 0 : (Accumulator + Frequency) & 0xFFFFFF;
 
         return Waveform(ringSource, (Accumulator & 0x7FFFFF) | (next & 0x800000));
     }

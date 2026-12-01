@@ -159,10 +159,20 @@ public sealed class Sid
     {
         0x19 => _potX,
         0x1A => _potY,
-        0x1B => (byte)(_voices[2].ReadWaveform(_voices[1]) >> 4),
+        0x1B => (byte)(_voices[2].ReadWaveform(_voices[1], SyncsVoiceThreeNext()) >> 4),
         0x1C => (byte)_voices[2].Envelope,
         _ => _busValue
     };
+
+    // Whether next cycle's sync resets voice 3, by the rule Tick applies: not when voice 2 is itself reset.
+    private bool SyncsVoiceThreeNext()
+    {
+        SidVoice one = _voices[0];
+        SidVoice two = _voices[1];
+        SidVoice three = _voices[2];
+        bool second = two.Syncs && one.RisesNext;
+        return three.Syncs && two.RisesNext && !second;
+    }
 
     /// <summary>
     ///  Writes a register: the byte is on the data lines at once, and reaches the register at the end of the next
@@ -317,6 +327,7 @@ public sealed class Sid
         _busValueAge = _busValueCycles;
         _potCycle = 0;
         _pendingRegister = -1;
+        _pendingValue = 0;
         _potX = _potY = 0xFF;
         _lowPass = _bandPass = 0;
         UpdateFilter();

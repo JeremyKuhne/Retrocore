@@ -18,8 +18,9 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   (low while a key is down), and bit 5 its motor, which reads low as an input. Bits 6 and 7 are not connected, and
 ///   nothing pulls bit 3, which only drives the cassette: each of the three, as an input, keeps the level it last drove
 ///   for about 350,000 cycles before reading 0, as the 6510's pins hold their charge. Lorenz's <c>cpuport</c> checks
-///   that the three keep their level; how long bit 3 keeps it is taken from bits 6 and 7, unmeasured. A write to <c>$00</c> or <c>$01</c> also writes the RAM there with the byte the VIC-II left on the bus,
-///   since the 6510 does not drive its data lines for its own port.
+///   that the three keep their level; how long bit 3 keeps it is taken from bits 6 and 7, unmeasured. A write to
+///   <c>$00</c> or <c>$01</c> also writes the RAM there with the byte the VIC-II left on the bus, since the 6510 does
+///   not drive its data lines for its own port.
 ///  </para>
 ///  <para>
 ///   The I/O at <c>$D000</c>: the VIC-II at <c>$D000-$D3FF</c> (every 64 bytes), the SID at <c>$D400-$D7FF</c> (every

@@ -181,6 +181,67 @@ public class SidTests
     }
 
     /// <summary>
+    ///  OSC3's early bit 23 is clear in the cycle before a sync reset, by the rule the cycle applies: voice 2 reaches
+    ///  bit 23 at cycle 512 and resets voice 3, whose $BFA000 would otherwise show bit 23 set; but when voice 1 resets
+    ///  voice 2 in the same cycle, voice 3 runs on and shows it.
+    /// </summary>
+    [TestMethod]
+    public void OscillatorThreeForeseesTheSyncTheCycleApplies()
+    {
+        Sid Run(bool chain)
+        {
+            Sid sid = Chip();
+            if (chain)
+            {
+                SetFrequency(sid, 0, 0x4000);
+                sid.Write(7 + Control, 0x02);
+            }
+
+            SetFrequency(sid, 1, 0x4000);
+            SetFrequency(sid, 2, 0x6000);
+            sid.Write(Voice3 + Control, 0x22);
+            Advance(sid, 511);
+            return sid;
+        }
+
+        Sid synced = Run(chain: false);
+        synced.Read(Osc3).Should().Be(0x3F, "$BFA000's bits with bit 23 clear, as sync resets the accumulator next");
+        synced.Tick();
+        synced.Read(Osc3).Should().Be(0x00);
+
+        Sid chained = Run(chain: true);
+        chained.Read(Osc3).Should().Be(0xBF, "voice 2 is reset itself, so voice 3 is not");
+        chained.Tick();
+        chained.Read(Osc3).Should().Be(0xC0);
+    }
+
+    /// <summary>
+    ///  Noise and pulse lock the noise register at 0; TEST held $8000 cycles fills it with ones, so its end shifts in a
+    ///  0 and the noise reads $FE, where TEST held less leaves it at 0, its end shifting in a 1.
+    /// </summary>
+    [TestMethod]
+    public void TestHeldLongFillsTheNoiseRegister()
+    {
+        byte Recover(int held)
+        {
+            Sid sid = Chip();
+            SetFrequency(sid, 2, 0x2345);
+            sid.Write(Voice3 + 3, 0x08);
+            sid.Write(Voice3 + Control, 0xC0);
+            Advance(sid, 20_000);
+            sid.Read(Osc3).Should().Be(0, "locked up");
+            sid.Write(Voice3 + Control, 0x88);
+            Advance(sid, held);
+            sid.Write(Voice3 + Control, 0x80);
+            sid.Tick();
+            return sid.Read(Osc3);
+        }
+
+        Recover(0x8000 + 10).Should().Be(0xFE);
+        Recover(0x7000).Should().Be(0x01, "only bit 0, a tap, is set");
+    }
+
+    /// <summary>
     ///  Attack at rate 0 steps the envelope every 9 cycles, each step landing 3 cycles after the rate counter's match,
     ///  to 255 in 2,298.
     /// </summary>

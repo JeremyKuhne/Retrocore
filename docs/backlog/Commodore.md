@@ -608,7 +608,7 @@ changed:
 - A write reaches its register after the cycle's clock; the pulse is high above the width, not at it; OSC3 reads the
   sawtooth's bit 23 a cycle early; RING takes hold a cycle after its write, and the triangle folds the other way:
   inverted while its bit 23 exclusive-or the source's is clear.
-- The noise register shifts the cycle after bit 19 rises; TEST holds it rather than filling it, and TEST's end
+- The noise register shifts the cycle after bit 19 rises; TEST holds it rather than filling it at once (it fills after `$8000` cycles held, a provisional figure for the charge's leak), and TEST's end
   shifts it once with bit 17 inverted fed in, as a reset's end does (so a reset leaves `$7FFFFE`).
 - The envelope runs as the netlist's pipeline, read from its nodes: a match enables a count at the next cycle's
   end, the count happens the cycle after (a step shows 3 cycles after the match, 4 with the divider in use), and the

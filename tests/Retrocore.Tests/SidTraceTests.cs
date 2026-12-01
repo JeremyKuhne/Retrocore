@@ -42,10 +42,42 @@ public class SidTraceTests
     /// <param name="name">The trace.</param>
     [TestMethod]
     [DynamicData(nameof(Traces))]
-    public void ReadsMatchTheNetlist(string name)
+    public void ReadsMatchTheNetlist(string name) => Replay(name, new(SidModel.Mos6581, 1_000_000));
+
+    /// <summary>
+    ///  A chip that ran, every voice busy, then took a <see cref="Sid.Reset"/> replays the trace as a new one does.
+    /// </summary>
+    /// <param name="name">The trace.</param>
+    [TestMethod]
+    [DynamicData(nameof(Traces))]
+    public void ReadsMatchTheNetlistAfterAReset(string name)
+    {
+        Sid sid = new(SidModel.Mos6581, 1_000_000);
+        for (int register = 0; register < 25; register++)
+        {
+            sid.Write(register, (byte)((register * 0x35) + 0x47));
+            sid.Tick();
+        }
+
+        for (int voice = 0; voice < 3; voice++)
+        {
+            sid.Write((7 * voice) + 4, 0xC9);
+            sid.Tick();
+        }
+
+        for (int cycle = 0; cycle < 12_345; cycle++)
+        {
+            sid.Tick();
+        }
+
+        sid.Write(0x12, 0x81);
+        sid.Reset();
+        Replay(name, sid);
+    }
+
+    private static void Replay(string name, Sid sid)
     {
         string[] lines = File.ReadAllLines(Path.Join(AppContext.BaseDirectory, "SidTraces", name + ".trace"));
-        Sid sid = new(SidModel.Mos6581, 1_000_000);
         long cycle = 0;
         int reads = 0;
         for (int index = 0; index < lines.Length; index++)

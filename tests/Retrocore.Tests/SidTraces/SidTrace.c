@@ -109,7 +109,7 @@ int main(void)
             writeRun(last, run, &column);
             printf("\n");
         }
-        else if (line[0] != '#' && line[0] != '\n')
+        else if (line[0] != '#' && line[0] != '\n' && line[0] != '\r')
         {
             fprintf(stderr, "Not a trace command: %s", line);
             return EXIT_FAILURE;

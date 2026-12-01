@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Machines;
 using Retrocore.Machines.Apple3;
 
 namespace Retrocore.Tests;
@@ -239,7 +240,7 @@ public class Apple3VideoTests
         System(bus, 0x87C) = 0x42;               // the fifth names 'B'
         System(bus, 0x47C) = 0x3C;               // its row 1
         bus.Write(0xC0DB, 0);
-        machine.Run(TimeSpan.FromSeconds(0.04));
+        machine.RunFor(TimeSpan.FromSeconds(0.04));
 
         machine.Video.CharacterRam[0x41 * 8].Should().Be(0x5A);
         machine.Video.CharacterRam[(0x42 * 8) + 1].Should().Be(0x3C);

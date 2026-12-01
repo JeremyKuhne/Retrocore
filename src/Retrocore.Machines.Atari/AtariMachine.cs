@@ -173,17 +173,10 @@ public sealed class AtariMachine
     ///  Runs an exact number of machine cycles, DMA included.
     /// </summary>
     /// <param name="cycles">The cycles.</param>
-    public void Run(long cycles)
+    public void Run(ulong cycles)
     {
-        long end = Bus.Cycles + cycles;
-        while (Bus.Cycles < end) { MachineCycle(); }
+        for (ulong index = 0; index < cycles; index++) { MachineCycle(); }
     }
-
-    /// <summary>
-    ///  Runs for a span of emulated time.
-    /// </summary>
-    /// <param name="duration">The time to run.</param>
-    public void Run(TimeSpan duration) => Run((long)(duration.TotalSeconds * AtariTiming.CpuHertz(Bus.Standard)));
 
     /// <summary>
     ///  Runs to the start of the next frame's vertical blank.

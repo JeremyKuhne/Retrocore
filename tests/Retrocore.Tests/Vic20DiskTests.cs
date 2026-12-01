@@ -4,6 +4,7 @@
 
 using System.IO.Compression;
 using Retrocore.Debug;
+using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Machines.Commodore.Vic20;
@@ -116,9 +117,9 @@ public class Vic20DiskTests
         ListsDisk(machine, second, 9, speakez);
 
         first.Drive.Eject();
-        machine.Run(TimeSpan.FromSeconds(0.5));
+        machine.RunFor(TimeSpan.FromSeconds(0.5));
         first.Drive.Insert(D64Format.Read(speakez), "speakeasy.d64", "D64");
-        machine.Run(TimeSpan.FromSeconds(0.5));
+        machine.RunFor(TimeSpan.FromSeconds(0.5));
         ListsDisk(machine, first, 8, speakez);
 
         first.Drive.SetWriteProtected(writeProtected: true);

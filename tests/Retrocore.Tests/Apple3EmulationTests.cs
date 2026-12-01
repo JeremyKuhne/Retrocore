@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Debug;
+using Retrocore.Machines;
 using Retrocore.Machines.Apple3;
 using Retrocore.Media;
 
@@ -58,7 +59,7 @@ public class Apple3EmulationTests
         machine.Bus.AppleIIMode.Should().BeTrue();
         (machine.Bus.Environment & Apple3Bus.SlowSpeed).Should().NotBe(0, "emulation runs at 1 MHz");
         (machine.Bus.Environment & Apple3Bus.RomEnable).Should().Be(0, "the II's ROMs are write-protected RAM");
-        machine.Run(TimeSpan.FromSeconds(1));
+        machine.RunFor(TimeSpan.FromSeconds(1));
 
         Type(machine, "10 HOME\r20 PRINT 6*7\r30 GOTO 30\rRUN\r");
         RunUntil(machine, "42", seconds: 10);

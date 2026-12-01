@@ -4,6 +4,7 @@
 
 using System.IO.Compression;
 using Retrocore.Debug;
+using Retrocore.Machines;
 using Retrocore.Machines.Acorn;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
@@ -87,7 +88,7 @@ public class BbcDiskTests
     internal static string[] Command(BbcMachine machine, string text, double seconds = 3)
     {
         BbcMachineTests.Type(machine, text);
-        machine.Run(TimeSpan.FromSeconds(seconds));
+        machine.RunFor(TimeSpan.FromSeconds(seconds));
         return Screen(machine);
     }
 
@@ -101,7 +102,7 @@ public class BbcDiskTests
     {
         for (double waited = 0; waited < seconds; waited += 0.5)
         {
-            machine.Run(TimeSpan.FromSeconds(0.5));
+            machine.RunFor(TimeSpan.FromSeconds(0.5));
             if (Screen(machine) is [.., ">"]) { break; }
         }
 
@@ -205,7 +206,7 @@ public class BbcDiskTests
     {
         BbcMachine machine = MachineWithDisks();
         machine.PressShiftBreak();
-        machine.Run(TimeSpan.FromSeconds(10));
+        machine.RunFor(TimeSpan.FromSeconds(10));
         machine.Keyboard.IsDown(BbcKey.Shift).Should().BeFalse("SHIFT is let go once the MOS has read it");
         string[] screen = machine.ReadTextScreen();
         screen.Should().Contain(line => line.Trim() == "Press  SPACE  to see them", string.Join('\n', screen));

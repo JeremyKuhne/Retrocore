@@ -161,16 +161,6 @@ public sealed class BbcMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
     }
 
     /// <summary>
-    ///  Runs for a span of emulated time.
-    /// </summary>
-    /// <param name="duration">The time to run.</param>
-    public void Run(TimeSpan duration)
-    {
-        long end = Bus.Cycles + (duration.Ticks / (TimeSpan.TicksPerSecond / BbcTiming.CpuHertz));
-        while (Bus.Cycles < end) { StepCycle(); }
-    }
-
-    /// <summary>
     ///  Finishes the current instruction, or runs one, within a cycle limit.
     /// </summary>
     /// <param name="maximumCycles">The most CPU cycles to run.</param>

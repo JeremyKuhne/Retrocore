@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines;
 using Retrocore.Machines.Atari;
 using Retrocore.Media.Atari;
 using Retrocore.Media.Floppy;
@@ -43,7 +44,7 @@ public class Atari810Tests
         string[] screen = machine.ReadTextScreen();
         for (int second = 0; second < 90 && LastLine(screen) != "SELECT ITEM OR RETURN FOR MENU"; second++)
         {
-            machine.Run(TimeSpan.FromSeconds(1));
+            machine.RunFor(TimeSpan.FromSeconds(1));
             screen = machine.ReadTextScreen();
         }
 
@@ -107,7 +108,7 @@ public class Atari810Tests
 
         AtariMachineTests.RunUntil(machine, line => line.Contains("SELECT ITEM", StringComparison.Ordinal), seconds: 30);
         // The motor runs on for two Restores, each 255 steps at 12 ms, about six seconds.
-        machine.Run(TimeSpan.FromSeconds(10));
+        machine.RunFor(TimeSpan.FromSeconds(10));
         drive.Motor.Should().BeFalse();
         drive.Track.Should().Be(39);
         drive.Head.Motor.Should().BeFalse();

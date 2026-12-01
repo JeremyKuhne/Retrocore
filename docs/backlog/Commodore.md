@@ -531,10 +531,10 @@ user port, where a parallel cable for a drive would need it (Later).
 was. The VIC-20's keyboard became `CommodoreKeyboard` and `CommodoreKey`, which both machines share, the 64 wiring
 the keys to its own places (checked against the kernal's table at `$EB81`).
 
-- The 6510's port with its pull-ups, the cassette's sense and the fading of bits 6 and 7; the PLA's 32 configurations,
-  which match MAME's fuse map of the 906114-01 for every page, read and write, and for the VIC-II's reads
-  (`C64PlaTests`; the map shows its I10 is AEC inverted); colour RAM, the I/O pages, the CIAs on IRQ and NMI with the
-  TOD at the mains, the keyboard on CIA 1's two ports, RESTORE's pulse, and the serial bus's lines on CIA 2.
+- The 6510's port with its pull-ups, the cassette's sense and the fading of bits 6 and 7 (and of bit 3, from C1e); the
+  PLA's 32 configurations, which match MAME's fuse map of the 906114-01 for every page, read and write, and for the
+  VIC-II's reads (`C64PlaTests`; the map shows its I10 is AEC inverted); colour RAM, the I/O pages, the CIAs on IRQ and
+  NMI with the TOD at the mains, the keyboard on CIA 1's two ports, RESTORE's pulse, and the serial bus's lines on CIA 2.
 - The VIC-II for the 6567R8, 6567R56A and 6569: the lines and cycles, VC, VCBASE, RC and VMLI (stepping only in
   display state, so a late bad line shifts its row), the display and idle states, bad lines with BA (cycles 12-54)
   holding the processor's reads through RDY and AEC, three cycles after BA, keeping them off the bus (the c-accesses
@@ -547,12 +547,15 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
 - Every model reaches `READY.` with 38,911 bytes free on the 901227-03 kernal, and the 6567R8 on -01 and -02 too, the
   kernal finds PAL on the 6569, and a typed line runs. `C64OracleTests` matches MAME's `c64` and `c64p` instruction by
   instruction, with the registers, for three seconds from power-on. MAME's VIC-II takes no cycles on bad lines (its beam
-  moves as many cycles as the processor runs, all through the trace), so only the kernal's wait for line 0 is left out;
-  the bad lines' timing waits for the VICE programs (C1e).
+  moves as many cycles as the processor runs, all through the trace), so the kernal's wait for line 0 is left out;
+  the bad lines' timing waits for the VICE programs (C1e). (Since C1e, the START bit of IOINIT's CRA read is left out
+  of MAME's trace too; see below.)
 - The traces found a CIA difference: MAME's 6526 starts a stopped one-shot timer when its high byte is written,
   which shows in the CRA the kernal reads back. The CIA does so too, provisionally: the data sheet says only that the
   write loads the counter, and the 8520 is documented to start, so C1e's CIA programs settle it. (Settled by C1e:
-  it starts, setting START but not the toggle output, as Lorenz's CIA1PB6 shows.)
+  it does not start. VICE's irqdelay-cia1-4-old and irqdelay-cia1-oneshot-4-old, whose expected values come from a
+  6526, see no underflow from it, and Lorenz's CIA1PB6 passes either way. The comparison leaves that bit out of
+  MAME's first CRA read at $FF73.)
 - The 64 runs about 23 times real time with an NTSC VIC-II and 25 with the PAL one, with the screen on, measured by
   timing ten emulated seconds after boot on a four-core machine.
 
@@ -637,22 +640,38 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   of the first two (about 20,600 each, read straight from the programs' own expected values) matching: a load holds
   the counter two cycles, the second loading the latch again; the underflow is the counter at 0 when the timer
   counts next, in place of showing 0; CNT and timer A's underflows count two cycles late; a one-shot underflow
-  stops on RUNMODE before or after the cycle's write; a high-byte write's one-shot start leaves the toggle output.
+  stops on RUNMODE before or after the cycle's write. A high-byte write loads a stopped timer without starting it, as
+  VICE's irqdelay-cia1-4-old and irqdelay-cia1-oneshot-4-old show.
 - The processor sees the 64's IRQ and NMI a cycle after the devices drive them, so a 6526's interrupt two cycles
-  after its flag and an 8521's one, which Lorenz's IMR and CIA timer programs measure (VICE's IRQDELAY programs for the
-  old CIAs still fail, though both IRQDELAY2s pass since the processor's NMI poll below, so the 6526's pin delay
-  stays provisional); MAME's boot traces still match, though they leave the interrupts out of the comparison.
+  after its flag and an 8521's one, which Lorenz's IMR and CIA timer programs and VICE's IRQDELAY programs measure
+  for IRQ, and for NMI since the processor's NMI poll below; MAME's boot traces still match, though the comparison
+  leaves out the interrupts and the START bit of MAME's first CRA read.
 - The shared 6502 core gained the NMOS interrupt quirks Lorenz's IRQ, NMI, CIA2TA and CIA2TB programs measure, kept
   apart from the 64's line delay: an NMI edge is taken after the instruction whose last cycle sees it, as IRQ is,
   and one arriving later waits for the next instruction; a taken branch that stays on its page polls on its second
   cycle, so an interrupt arriving on its third waits an instruction; and an NMI edge by the cycle that pushes P takes
   BRK's or an IRQ's vector, B still set in BRK's pushed P, while one later waits for the handler's first instruction.
-  The same change passes VICE's CIA-TIMER (new CIAs) and TIMER_TEST1 (old) programs.
-- Of the 727 tests, 499 pass, 161 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+  The same change passes VICE's IRQDELAY2 programs, CIA-TIMER (new CIAs) and TIMER_TEST1 (old).
+- The time-of-day clock follows VICE's `CIA/tod` programs: it is stopped after a reset until tenths are written
+  (powerup); each digit is a binary counter that carries only as it passes 9, or 5 for the seconds' and minutes'
+  high digits (fix-sec, fix-min, fix-hour); the alarm's flag is set as the time comes to match the alarm, not while
+  it stays matched (4tod, 5tod); and the 50 or 60 Hz divider is compared only as it counts, wrapping at six
+  (hzsync6). Those and hzsync1 now pass.
+- Of the 727 tests, 501 pass, 159 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
-  each with its reason in the list, are chiefly: the 6526's interrupt delay, its time-of-day clock, CNT, reading
-  `$DD0D` and timer details in some of VICE's programs; the 6510 port's floating bits; and the VIC-II's sprite
-  timing, light pen and raster details, which most of the screenshot programs show.
+  each with its reason in the list, are chiefly: CNT, reading `$DD0D` and timer details in some of VICE's programs, some of them through CIA 2's NMI; and the
+  VIC-II's sprite timing, light pen and raster details, which most of the screenshot programs show.
+- The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
+  as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
+- VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and
+  ef2-inst3 to ef2-inst4c pass. ef2-inst1 uploads code to a 1541 at device 8, which waits for C2. ef2-inst2 reads
+  sprite collisions at a line's end in the open side border, which waits for the VIC-II's sprite work. test-fuxxored
+  chains the tests, each result the key that decrypts the next, so the first wrong one stops it: after the tests of
+  ef2-inst4a to 4c comes ef2-inst3's, collisions with Y expansion switched mid-line (sprite crunch), whose key is `$07`
+  where the 64 reads `$06`. Alone, ef2-inst3 loads `$D000-$D01F` first, Y expansion off, and wants `$06`, which the
+  64 gives; the chain's copy, decrypted and disassembled, starts after that load, so sprite 0 keeps the Y expansion
+  ef2-inst4c left on, the likely cause. Then come ef2-inst2's (`$ED`) and ef2-inst1's drive test; the keys were found by
+  trying each in turn.
 
 #### C2. Tape, cartridges and the 1541
 

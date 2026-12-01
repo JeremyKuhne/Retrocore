@@ -11,19 +11,8 @@ exitcode|CIA/ciavarious/cia6.prg||timer details
 exitcode|CIA/ciavarious/cia9.prg||timer details
 exitcode|CIA/dd0dtest/dd0dtest.prg|cia-new|reading $DD0D
 exitcode|CIA/dd0dtest/dd0dtest.prg|cia-old|reading $DD0D
-exitcode|CIA/irqdelay/irqdelay-cia1-4-old.prg|cia-old|the 6526's interrupt delay
-exitcode|CIA/irqdelay/irqdelay-cia1-oneshot-4-old.prg|cia-old|the 6526's interrupt delay
-exitcode|CIA/irqdelay/irqdelay-oneshot.prg|cia-old|the 6526's interrupt delay
-exitcode|CIA/irqdelay/irqdelay.prg|cia-old|the 6526's interrupt delay
-exitcode|CIA/tod/4tod.prg||the time of day clock
-exitcode|CIA/tod/4todcia1.prg||the time of day clock
-exitcode|CIA/tod/5tod.prg||the time of day clock
-exitcode|CIA/tod/fix-hour.prg||the time of day clock
-exitcode|CIA/tod/fix-min.prg||the time of day clock
-exitcode|CIA/tod/fix-sec.prg||the time of day clock
-exitcode|CIA/tod/hzsync1.prg|vicii-pal|the time of day clock
-exitcode|CIA/tod/hzsync6.prg|vicii-pal comment:not 100% stable - rerun on failure|the time of day clock
-exitcode|CIA/tod/powerup.prg||the time of day clock
+exitcode|CIA/irqdelay/irqdelay-oneshot.prg|cia-old|CIA 2's NMI taken a cycle early, probably the processor's NMI timing
+exitcode|CIA/irqdelay/irqdelay.prg|cia-old|CIA 2's NMI taken a cycle early, probably the processor's NMI timing
 exitcode|VICII/lp-trigger/test2.prg|vicii-pal vicii-old|the VIC-II
 exitcode|VICII/phi1timing/phi1timing_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II
 exitcode|VICII/phi1timing/phi1timing_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II
@@ -44,12 +33,11 @@ exitcode|VICII/vsp-tester/vsp-tester-ntsc.prg|vicii-ntsc|the VIC-II
 exitcode|VICII/vsp-tester/vsp-tester.prg|vicii-pal|the VIC-II
 exitcode|general/Lorenz-2.15/src/cnto2.prg|cia-new|CNT to phi2 delay
 exitcode|general/Lorenz-2.15/src/cnto2.prg|cia-old|CNT to phi2 delay
-exitcode|general/Lorenz-2.15/src/cpuport.prg||the 6510 port's floating bits
 exitcode|general/Lorenz-2.15/src/flipos.prg|cia-new|one-shot set the cycle before the underflow
 exitcode|general/Lorenz-2.15/src/flipos.prg|cia-old|one-shot set the cycle before the underflow
-exitcode|general/fuxxortest/ef2-inst1.prg||the CPU and memory
-exitcode|general/fuxxortest/ef2-inst2.prg||the CPU and memory
-exitcode|general/fuxxortest/test-fuxxored.prg||the CPU and memory
+exitcode|general/fuxxortest/ef2-inst1.prg||a 1541 at device 8, which the 64 gets in phase C2
+exitcode|general/fuxxortest/ef2-inst2.prg||the VIC-II: sprite collisions at a line's end, in the open side border
+exitcode|general/fuxxortest/test-fuxxored.prg||the VIC-II: ef2-inst3's sprite crunch after ef2-inst4c, and ef2-inst2's collisions; then ef2-inst1's 1541 (phase C2)
 screenshot|VICII/border/border-250.prg|vicii-pal|the VIC-II; 7735 pixels differ
 screenshot|VICII/border/border-bm-idle.prg|vicii-pal|the VIC-II; 8112 pixels differ
 screenshot|VICII/border/border-bm-ysh.prg|vicii-pal|the VIC-II; 5522 pixels differ

@@ -27,9 +27,17 @@ public sealed class Riot6532 : RiotBase
     private bool _pa7;
 
     /// <summary>
-    ///  Creates a reset RIOT.
+    ///  Creates a reset RIOT on a clock of its own, which <see cref="RiotBase.Tick"/> advances.
     /// </summary>
-    public Riot6532() : base(128)
+    public Riot6532() : base(128, clock: null)
+    {
+    }
+
+    /// <summary>
+    ///  Creates a reset RIOT whose timer runs as a machine's clock counts.
+    /// </summary>
+    /// <param name="clock">The machine's clock, which the machine advances once a cycle.</param>
+    public Riot6532(CycleClock clock) : base(128, clock ?? throw new ArgumentNullException(nameof(clock)))
     {
     }
 
@@ -65,10 +73,20 @@ public sealed class Riot6532 : RiotBase
     public byte Read(int address)
     {
         if ((address & 0x04) == 0) { return ReadPort(address); }
-        if ((address & 0x01) == 0) { return ReadTimer((address & 0x08) != 0); }
-        byte flags = Flags;
-        EdgeSeen = false;
-        return flags;
+        Sync();
+        byte value;
+        if ((address & 0x01) == 0)
+        {
+            value = ReadTimer((address & 0x08) != 0);
+        }
+        else
+        {
+            value = Flags;
+            EdgeSeen = false;
+        }
+
+        Changed();
+        return value;
     }
 
     /// <summary>
@@ -76,9 +94,12 @@ public sealed class Riot6532 : RiotBase
     /// </summary>
     /// <param name="address">The address's bits 0-4.</param>
     /// <returns>The value.</returns>
-    public byte Peek(int address) => (address & 0x04) == 0
-        ? ReadPort(address)
-        : (address & 0x01) == 0 ? PeekTimer() : Flags;
+    public byte Peek(int address)
+    {
+        if ((address & 0x04) == 0) { return ReadPort(address); }
+        Sync();
+        return (address & 0x01) == 0 ? PeekTimer() : Flags;
+    }
 
     /// <summary>
     ///  Writes an I/O register as the CPU does.
@@ -87,6 +108,7 @@ public sealed class Riot6532 : RiotBase
     /// <param name="value">The value.</param>
     public void Write(int address, byte value)
     {
+        Sync();
         if ((address & 0x04) == 0)
         {
             WritePort(address, value);
@@ -101,6 +123,8 @@ public sealed class Riot6532 : RiotBase
             _edgeRising = (address & 0x01) != 0;
             _edgeEnabled = (address & 0x02) != 0;
         }
+
+        Changed();
     }
 
     /// <summary>
@@ -115,11 +139,17 @@ public sealed class Riot6532 : RiotBase
 
     private byte Flags => (byte)((TimerExpired ? TimerFlag : 0) | (EdgeSeen ? EdgeFlag : 0));
 
-    // PA7 as the pin sees it, an output or an input; the chosen edge sets the flag.
+    // PA7 as the pin sees it, an output or an input; the chosen edge sets the flag, which can change the interrupt, so
+    // the clock's machine looks again. An unchanged pin, as a machine sets every cycle, wakes nothing.
     private void DetectEdge()
     {
         bool pa7 = (((PortAData & PortADirection) | (PortAInput & ~PortADirection)) & 0x80) != 0;
-        if (pa7 != _pa7 && pa7 == _edgeRising) { EdgeSeen = true; }
+        if (pa7 != _pa7 && pa7 == _edgeRising && !EdgeSeen)
+        {
+            EdgeSeen = true;
+            Changed();
+        }
+
         _pa7 = pa7;
     }
 }

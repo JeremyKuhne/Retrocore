@@ -23,9 +23,17 @@ namespace Retrocore.Machines.Chips;
 public sealed class Miot6530 : RiotBase
 {
     /// <summary>
-    ///  Creates a reset MIOT.
+    ///  Creates a reset MIOT on a clock of its own, which <see cref="RiotBase.Tick"/> advances.
     /// </summary>
-    public Miot6530() : base(64)
+    public Miot6530() : base(64, clock: null)
+    {
+    }
+
+    /// <summary>
+    ///  Creates a reset MIOT whose timer runs as a machine's clock counts.
+    /// </summary>
+    /// <param name="clock">The machine's clock, which the machine advances once a cycle.</param>
+    public Miot6530(CycleClock clock) : base(64, clock ?? throw new ArgumentNullException(nameof(clock)))
     {
     }
 
@@ -60,7 +68,11 @@ public sealed class Miot6530 : RiotBase
     public byte Read(int address)
     {
         if ((address & 0x04) == 0) { return ReadPort(address); }
-        return (address & 0x01) == 0 ? ReadTimer((address & 0x08) != 0) : (TimerExpired ? TimerFlag : (byte)0);
+        if ((address & 0x01) != 0) { return TimerExpired ? TimerFlag : (byte)0; }
+        Sync();
+        byte value = ReadTimer((address & 0x08) != 0);
+        Changed();
+        return value;
     }
 
     /// <summary>
@@ -71,6 +83,7 @@ public sealed class Miot6530 : RiotBase
     public byte Peek(int address)
     {
         if ((address & 0x04) == 0) { return ReadPort(address); }
+        Sync();
         return (address & 0x01) == 0 ? PeekTimer() : (TimerExpired ? TimerFlag : (byte)0);
     }
 
@@ -81,12 +94,16 @@ public sealed class Miot6530 : RiotBase
     /// <param name="value">The value.</param>
     public void Write(int address, byte value)
     {
+        Sync();
         if ((address & 0x04) == 0)
         {
             WritePort(address, value);
-            return;
+        }
+        else
+        {
+            WriteTimer(address, value, (address & 0x08) != 0);
         }
 
-        WriteTimer(address, value, (address & 0x08) != 0);
+        Changed();
     }
 }

@@ -39,6 +39,15 @@ public sealed class Cbm4040
     private readonly Ieee488Bus _bus;
     private bool _dosIrq;
 
+    // The DOS processor's 6532s keep time against one clock, which the microsecond advances where it ticked them.
+    private readonly CycleClock _dosClock = new();
+
+    // The 6532s' output counts and ATN as the bus was last driven from them, which it follows alone.
+    private uint _drivenRiot0;
+    private uint _drivenRiot1;
+    private bool _drivenAtn;
+    private bool _driven;
+
     // Whether SO was asserted for an interface clear and is let go after the DOS processor's next cycle.
     private bool _releaseOverflow;
     private bool _controllerIrq;
@@ -60,6 +69,8 @@ public sealed class Cbm4040
         ArgumentNullException.ThrowIfNull(bus);
         ArgumentOutOfRangeException.ThrowIfLessThan(address, 8);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(address, 15);
+        Riot0 = new(_dosClock);
+        Riot1 = new(_dosClock);
         _dos = roms.Dos.ToArray();
         _controller = roms.Controller.ToArray();
         _bus = bus;
@@ -129,12 +140,12 @@ public sealed class Cbm4040
     /// <summary>
     ///  Gets the 6532 at UC1, on the data lines.
     /// </summary>
-    public Riot6532 Riot0 { get; } = new();
+    public Riot6532 Riot0 { get; }
 
     /// <summary>
     ///  Gets the 6532 at UE1, on the handshakes.
     /// </summary>
-    public Riot6532 Riot1 { get; } = new();
+    public Riot6532 Riot1 { get; }
 
     /// <summary>
     ///  Gets the controller's 6530.
@@ -185,6 +196,7 @@ public sealed class Cbm4040
     public void Reset()
     {
         _controllerOutputsKnown = false;
+        _driven = false;
         UpdateInputs();
         Riot0.Reset();
         Riot1.Reset();
@@ -232,8 +244,7 @@ public sealed class Cbm4040
             _releaseOverflow = false;
         }
 
-        Riot0.Tick();
-        Riot1.Tick();
+        _dosClock.Advance();
 
         irq = Miot.InterruptRequested;
         if (irq != _controllerIrq)
@@ -294,11 +305,23 @@ public sealed class Cbm4040
     /// </summary>
     internal void UpdateOutputs()
     {
+        // The lines follow the 6532s' outputs and ATN alone, so unchanged they need driving again no more.
+        bool atn = _bus.High(Ieee488Lines.Atn);
+        uint riot0 = Riot0.OutputVersion;
+        uint riot1 = Riot1.OutputVersion;
+        if (_driven && riot0 == _drivenRiot0 && riot1 == _drivenRiot1 && atn == _drivenAtn)
+        {
+            return;
+        }
+
+        _drivenRiot0 = riot0;
+        _drivenRiot1 = riot1;
+        _drivenAtn = atn;
+        _driven = true;
         byte handshake = Riot1.PortAOutput;
         bool atna = (handshake & 0x01) != 0;
         bool daco = (handshake & 0x02) != 0;
         bool rfdo = (handshake & 0x04) != 0;
-        bool atn = _bus.High(Ieee488Lines.Atn);
 
         Port.Data = Riot0.PortBOutput;
         Port.Drive(Ieee488Lines.Eoi, (handshake & 0x08) != 0);

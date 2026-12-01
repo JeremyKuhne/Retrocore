@@ -15,6 +15,11 @@ namespace Retrocore.Machines.Chips;
 ///   Reading or writing the timer clears the flag, and an address bit chosen at the access enables or disables the
 ///   interrupt.
 ///  </para>
+///  <para>
+///   The timer runs lazily against a <see cref="CycleClock"/>: a register access, a reset or a look at the interrupt
+///   or the outputs catches it up to the clock, the clocks between at once, the last only once its running out is
+///   due. A chip built without a clock keeps its own, which <see cref="Tick"/> advances.
+///  </para>
 /// </remarks>
 public abstract class RiotBase
 {
@@ -31,17 +36,31 @@ public abstract class RiotBase
     private static readonly int[] s_shifts = [0, 3, 6, 10];
 
     private readonly byte[] _ram;
+    private readonly CycleClock _clock;
+    private readonly bool _ownsClock;
     private int _remaining;
     private int _shift;
     private bool _counting;
     private bool _timedOutNow;
+    private bool _timerExpired;
+    private uint _outputVersion;
+
+    // The clock's count the timer has run to, and the count from which it next runs out.
+    private long _cycle;
+    private long _nextEvent;
 
     /// <summary>
-    ///  Creates the chip, reset.
+    ///  Creates the chip, reset, on a clock of its own or a machine's.
     /// </summary>
     /// <param name="ramSize">The bytes of RAM: 64 on the 6530, 128 on the 6532.</param>
-    protected RiotBase(int ramSize)
+    /// <param name="clock">
+    ///  The machine's clock, which the machine advances once a cycle, or null for the chip's own.
+    /// </param>
+    protected RiotBase(int ramSize, CycleClock? clock)
     {
+        _ownsClock = clock is null;
+        _clock = clock ?? new();
+        _cycle = _clock.Cycles;
         _ram = new byte[ramSize];
         _shift = 10;
         _remaining = 256 << 10;
@@ -94,7 +113,25 @@ public abstract class RiotBase
     ///   The count can change without an output changing, but an output never changes without the count.
     ///  </para>
     /// </remarks>
-    public uint OutputVersion { get; private set; }
+    public uint OutputVersion
+    {
+        get
+        {
+            SyncEvents();
+            return _outputVersion;
+        }
+    }
+
+    /// <summary>
+    ///  Gets the clock's count from which the timer next runs out, which can change the interrupt and the outputs.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Until the clock reaches it, the interrupt, the outputs and <see cref="OutputVersion"/> stay as they are
+    ///   unless a register access, a reset or PA7's edge changes them, which wakes the <see cref="CycleClock"/>.
+    ///  </para>
+    /// </remarks>
+    public long NextEventCycle => _nextEvent;
 
     /// <summary>
     ///  Gets what port A drives: the output register on output pins, and high on input pins.
@@ -109,7 +146,14 @@ public abstract class RiotBase
     /// <summary>
     ///  Gets whether the timer has run out since it was last read or written.
     /// </summary>
-    public bool TimerExpired { get; private set; }
+    public bool TimerExpired
+    {
+        get
+        {
+            SyncEvents();
+            return _timerExpired;
+        }
+    }
 
     /// <summary>
     ///  Gets whether the timer's interrupt is enabled.
@@ -126,33 +170,99 @@ public abstract class RiotBase
     /// </summary>
     public virtual void Reset()
     {
+        Sync();
         PortAData = 0;
         PortADirection = 0;
         PortBData = 0;
         PortBDirection = 0;
         TimerInterruptEnabled = false;
-        OutputVersion++;
+        _outputVersion++;
+        Changed();
     }
 
     /// <summary>
-    ///  Advances the timer one clock.
+    ///  Advances the chip's own clock a clock, for a chip built without a machine's.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The chip runs on a machine's clock.</exception>
     public void Tick()
     {
-        _timedOutNow = false;
-        if (--_remaining > 0) { return; }
-
-        // Running out sets the flag once; then the count goes on at every clock, 255 down to 0, again and again.
-        if (_counting)
+        if (!_ownsClock)
         {
-            TimerExpired = true;
-            _timedOutNow = true;
-            _counting = false;
-            OutputVersion++;
+            throw new InvalidOperationException("A RIOT on a machine's clock runs as that clock counts.");
         }
 
-        _remaining = 256;
+        _clock.Advance();
     }
+
+    /// <summary>
+    ///  Brings the timer to the clock, for a member that reads or changes it.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void Sync()
+    {
+        long now = _clock.Cycles;
+        if (now != _cycle)
+        {
+            CatchUp(now);
+        }
+    }
+
+    /// <summary>
+    ///  Finds the timer's next event after a register access or a pin changed the chip, and has the clock's machine
+    ///  look at it now, as its interrupt or outputs may have changed.
+    /// </summary>
+    protected void Changed()
+    {
+        Schedule();
+        _clock.Wake(_cycle);
+    }
+
+    // Brings the timer to the clock if it has run out since, for the interrupt and the outputs, which only that changes
+    // between accesses.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void SyncEvents()
+    {
+        long now = _clock.Cycles;
+        if (now >= _nextEvent)
+        {
+            CatchUp(now);
+        }
+    }
+
+    // Runs the clocks from the chip's count to the clock's at once, as a clock at a time would: the count goes down,
+    // and on reaching 0 the first time since a load sets the flag and goes on at every clock from 256, again and again.
+    private void CatchUp(long now)
+    {
+        long clocks = now - _cycle;
+        _cycle = now;
+        _timedOutNow = false;
+        long remaining = _remaining;
+        if (clocks < remaining)
+        {
+            _remaining = (int)(remaining - clocks);
+        }
+        else
+        {
+            if (_counting)
+            {
+                _timerExpired = true;
+                _counting = false;
+                _outputVersion++;
+
+                // A read in the clock that ran out does not clear the flag it set.
+                _timedOutNow = clocks == remaining;
+            }
+
+            long after = (clocks - remaining) % 256;
+            _remaining = (int)(256 - after);
+        }
+
+        Schedule();
+        _clock.Wake(_nextEvent);
+    }
+
+    // The clock's count after the clock the counting timer runs out on, or never once it has.
+    private void Schedule() => _nextEvent = _counting ? _cycle + _remaining : long.MaxValue;
 
     /// <summary>
     ///  Reads the timer as the CPU does, which clears its flag and sets whether it interrupts.
@@ -164,12 +274,12 @@ public abstract class RiotBase
         byte value = PeekTimer();
 
         // A read can clear the timer's flag or change its interrupt's enable, which a 6530 drives on PB7.
-        OutputVersion++;
+        _outputVersion++;
 
         // A read in the clock the timer runs out does not clear the flag it sets.
         if (!_timedOutNow)
         {
-            TimerExpired = false;
+            _timerExpired = false;
             if (!_counting) { Start(value); }
         }
 
@@ -198,9 +308,9 @@ public abstract class RiotBase
     {
         _shift = s_shifts[prescaler & 3];
         Start(value);
-        TimerExpired = false;
+        _timerExpired = false;
         TimerInterruptEnabled = interruptEnable;
-        OutputVersion++;
+        _outputVersion++;
     }
 
     /// <summary>
@@ -223,7 +333,7 @@ public abstract class RiotBase
     /// <param name="value">The value.</param>
     protected virtual void WritePort(int register, byte value)
     {
-        OutputVersion++;
+        _outputVersion++;
         switch (register & 3)
         {
             case 0:

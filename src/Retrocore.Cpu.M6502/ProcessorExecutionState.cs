@@ -27,7 +27,8 @@ internal struct ProcessorExecutionState
 
     /// <summary>
     ///  Whether an NMI edge is pending: latched on the cycle it arrives, and taken once an instruction's poll has seen
-    ///  it (<see cref="NmiPolled"/>).
+    ///  it (<see cref="NmiPolled"/>), or by BRK's or an interrupt's sequence when it arrives by the cycle that pushes
+    ///  P.
     /// </summary>
     internal bool PendingNmi;
 

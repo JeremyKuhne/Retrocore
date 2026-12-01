@@ -639,9 +639,9 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   counts next, in place of showing 0; CNT and timer A's underflows count two cycles late; a one-shot underflow
   stops on RUNMODE before or after the cycle's write; a high-byte write's one-shot start leaves the toggle output.
 - The processor sees the 64's IRQ and NMI a cycle after the devices drive them, so a 6526's interrupt two cycles
-  after its flag and an 8521's one, which Lorenz's IMR and CIA timer programs measure (VICE's IRQDELAY programs still
-  fail, so the 6526's pin delay stays provisional); MAME's boot traces still match, though
-  they leave the interrupts out of the comparison.
+  after its flag and an 8521's one, which Lorenz's IMR and CIA timer programs measure (VICE's IRQDELAY programs for the
+  old CIAs still fail, though both IRQDELAY2s pass since the processor's NMI poll below, so the 6526's pin delay
+  stays provisional); MAME's boot traces still match, though they leave the interrupts out of the comparison.
 - The shared 6502 core gained the NMOS interrupt quirks Lorenz's IRQ, NMI, CIA2TA and CIA2TB programs measure, kept
   apart from the 64's line delay: an NMI edge is taken after the instruction whose last cycle sees it, as IRQ is,
   and one arriving later waits for the next instruction; a taken branch that stays on its page polls on its second

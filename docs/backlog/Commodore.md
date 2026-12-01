@@ -649,12 +649,12 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   high digits (fix-sec, fix-min, fix-hour); the alarm's flag is set as the time comes to match the alarm, not while
   it stays matched (4tod, 5tod); and the 50 or 60 Hz divider is compared only as it counts, wrapping at six
   (hzsync6). Those and hzsync1 now pass.
-- Of the 727 tests, 489 pass, 171 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 500 pass, 160 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: the 6502's interrupt quirks (a taken branch on its page delaying an
-  interrupt, an NMI taking over a BRK, an NMI arriving within an instruction), which belong to the shared processor
-  core; the 6526's interrupt delay, its time-of-day clock, CNT, reading `$DD0D` and timer
-  details in some of VICE's programs; the 6510 port's floating bits; and the VIC-II's sprite timing, light pen and
+  interrupt, an NMI taking over a BRK, an NMI arriving within an instruction, and NMI taken a cycle earlier than VICE's
+  IRQDELAY programs measure), which belong to the shared processor core; CNT, reading `$DD0D` and timer details in
+  some of VICE's programs, many of them through CIA 2's NMI; the 6510 port's floating bits; and the VIC-II's sprite timing, light pen and
   raster details, which most of the screenshot programs show.
 
 #### C2. Tape, cartridges and the 1541

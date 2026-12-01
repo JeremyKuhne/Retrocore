@@ -2,17 +2,11 @@
 # A listed program still runs: failing, its test is inconclusive; passing, it fails until its line goes. The kind,
 # program and options (the list's, comments and all) must match a test's exactly; KnownFailuresNameListedTests fails
 # on a line that names no test.
-exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-new.prg|cia-new vicii-pal|timer B counting timer A
-exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-new_ntsc.prg|cia-new vicii-ntsc|timer B counting timer A
-exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-old.prg|cia-old vicii-pal|timer B counting timer A
-exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-old_ntsc.prg|cia-old vicii-ntsc|timer B counting timer A
 exitcode|CIA/cia-timer/cia-timer-oldcias.prg|cia-old|timer details
 exitcode|CIA/ciavarious/cia6.prg||timer details
 exitcode|CIA/ciavarious/cia9.prg||timer details
 exitcode|CIA/dd0dtest/dd0dtest.prg|cia-new|reading $DD0D
 exitcode|CIA/dd0dtest/dd0dtest.prg|cia-old|reading $DD0D
-exitcode|CIA/irqdelay/irqdelay-oneshot.prg|cia-old|CIA 2's NMI taken a cycle early, probably the processor's NMI timing
-exitcode|CIA/irqdelay/irqdelay.prg|cia-old|CIA 2's NMI taken a cycle early, probably the processor's NMI timing
 exitcode|VICII/lp-trigger/test2.prg|vicii-pal vicii-old|the VIC-II
 exitcode|VICII/phi1timing/phi1timing_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II
 exitcode|VICII/phi1timing/phi1timing_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II

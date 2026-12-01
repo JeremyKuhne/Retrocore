@@ -26,9 +26,16 @@ internal struct ProcessorExecutionState
     internal ProcessorSignals PreviousSignals;
 
     /// <summary>
-    ///  Whether an NMI edge is pending.
+    ///  Whether an NMI edge is pending: latched on the cycle it arrives, and taken once an instruction's poll has seen
+    ///  it (<see cref="NmiPolled"/>).
     /// </summary>
     internal bool PendingNmi;
+
+    /// <summary>
+    ///  Whether the last instruction's poll saw a pending NMI edge, which the next boundary takes. An edge that
+    ///  arrives after the poll waits for the next instruction's.
+    /// </summary>
+    internal bool NmiPolled;
 
     /// <summary>
     ///  Whether the active hardware interrupt uses the NMI vector.
@@ -77,7 +84,8 @@ internal struct ProcessorExecutionState
     internal bool IrqPending;
 
     /// <summary>
-    ///  Whether interrupt polling has occurred since registers were replaced.
+    ///  Whether interrupt polling has occurred since registers were replaced; until it has, the next boundary takes
+    ///  the lines as they are.
     /// </summary>
     internal bool IrqPolled;
 

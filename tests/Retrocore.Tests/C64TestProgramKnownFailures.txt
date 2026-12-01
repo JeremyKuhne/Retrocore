@@ -46,17 +46,11 @@ exitcode|VICII/spritex/testsuite_ntsc.prg|vicii-ntsc|the VIC-II
 exitcode|VICII/spritex/testsuite_ntscold.prg|vicii-ntscold|the VIC-II
 exitcode|VICII/vsp-tester/vsp-tester-ntsc.prg|vicii-ntsc|the VIC-II
 exitcode|VICII/vsp-tester/vsp-tester.prg|vicii-pal|the VIC-II
-exitcode|general/Lorenz-2.15/src/cia2ta.prg|cia-old|the NMI arriving within an instruction
-exitcode|general/Lorenz-2.15/src/cia2tb.prg|cia-old|the NMI arriving within an instruction
 exitcode|general/Lorenz-2.15/src/cnto2.prg|cia-new|CNT to phi2 delay
 exitcode|general/Lorenz-2.15/src/cnto2.prg|cia-old|CNT to phi2 delay
 exitcode|general/Lorenz-2.15/src/cpuport.prg||the 6510 port's floating bits
 exitcode|general/Lorenz-2.15/src/flipos.prg|cia-new|one-shot set the cycle before the underflow
 exitcode|general/Lorenz-2.15/src/flipos.prg|cia-old|one-shot set the cycle before the underflow
-exitcode|general/Lorenz-2.15/src/irq.prg|cia-old|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
-exitcode|general/Lorenz-2.15/src/irqnew.prg|cia-new|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
-exitcode|general/Lorenz-2.15/src/nmi.prg|cia-old|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
-exitcode|general/Lorenz-2.15/src/nminew.prg|cia-new|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
 exitcode|general/fuxxortest/ef2-inst1.prg||the CPU and memory
 exitcode|general/fuxxortest/ef2-inst2.prg||the CPU and memory
 exitcode|general/fuxxortest/test-fuxxored.prg||the CPU and memory

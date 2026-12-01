@@ -642,13 +642,16 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   after its flag and an 8521's one, which Lorenz's IMR and CIA timer programs measure (VICE's IRQDELAY programs still
   fail, so the 6526's pin delay stays provisional); MAME's boot traces still match, though
   they leave the interrupts out of the comparison.
+- The shared 6502 core gained the NMOS interrupt quirks Lorenz's IRQ, NMI, CIA2TA and CIA2TB programs measure, kept
+  apart from the 64's line delay: an NMI edge is taken after the instruction whose last cycle sees it, as IRQ is,
+  and one arriving later waits for the next instruction; a taken branch that stays on its page polls on its second
+  cycle, so an interrupt arriving on its third waits an instruction; and an NMI edge by the cycle that pushes P takes
+  BRK's or an IRQ's vector, B still set in BRK's pushed P, while one later waits for the handler's first instruction.
 - Of the 727 tests, 489 pass, 171 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
-  each with its reason in the list, are chiefly: the 6502's interrupt quirks (a taken branch on its page delaying an
-  interrupt, an NMI taking over a BRK, an NMI arriving within an instruction), which belong to the shared processor
-  core; the 6526's interrupt delay, its time-of-day clock, CNT, reading `$DD0D` and timer
-  details in some of VICE's programs; the 6510 port's floating bits; and the VIC-II's sprite timing, light pen and
-  raster details, which most of the screenshot programs show.
+  each with its reason in the list, are chiefly: the 6526's interrupt delay, its time-of-day clock, CNT, reading
+  `$DD0D` and timer details in some of VICE's programs; the 6510 port's floating bits; and the VIC-II's sprite
+  timing, light pen and raster details, which most of the screenshot programs show.
 
 #### C2. Tape, cartridges and the 1541
 

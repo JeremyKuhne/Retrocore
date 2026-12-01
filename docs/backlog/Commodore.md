@@ -655,8 +655,11 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   ef2-inst3 to ef2-inst4c pass. ef2-inst1 uploads code to a 1541 at device 8, which waits for C2. ef2-inst2 reads
   sprite collisions at a line's end in the open side border, which waits for the VIC-II's sprite work. test-fuxxored
   chains the tests, each result the key that decrypts the next, so the first wrong one stops it: after the tests of
-  ef2-inst4a to 4c come a collision test with Y expansion switched mid-line (sprite crunch), whose key is `$07` where
-  the 64 reads `$06`, then ef2-inst2's (`$ED`), then ef2-inst1's drive test; found by trying each key in turn.
+  ef2-inst4a to 4c comes ef2-inst3's, collisions with Y expansion switched mid-line (sprite crunch), whose key is `$07`
+  where the 64 reads `$06`. Alone, ef2-inst3 loads every VIC-II register first and wants `$06`, which the 64 gives;
+  the chain's copy, decrypted and disassembled, starts after that load, with sprite 0 as ef2-inst4c leaves it (Y 1,
+  expanded), the likely cause. Then come ef2-inst2's (`$ED`) and ef2-inst1's drive test; the keys were found by
+  trying each in turn.
 
 #### C2. Tape, cartridges and the 1541
 

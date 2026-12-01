@@ -11,11 +11,11 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   Written from the 6526 data sheet. Each cycle of its <see cref="CycleClock"/> is one φ2 cycle, after that cycle's
 ///   register access, which the chip runs lazily: a register access, a change of CNT or FLAG, a time-of-day tick that
-///   advances the clock or a look at what only a cycle can change (the interrupt, port B's timer outputs, CNT and SP) catches it up to the
-///   clock, the last only once one of its events is due. While nothing is under way but the timers counting φ2, it
-///   crosses the cycles to the one before the next underflow in one step; anything else (a start, stop or load reaching
-///   a timer, an underflow's pulse, a CNT edge, an interrupt control register read or an interrupt being armed) runs a
-///   cycle at a time. A CIA built without a clock keeps its own, which <see cref="Tick"/> advances.
+///   advances the clock or a look at what only a cycle can change (the interrupt, port B's timer outputs, CNT and SP)
+///   catches it up to the clock, the last only once one of its events is due. While nothing is under way but the timers
+///   counting φ2, it crosses the cycles to the one before the next underflow in one step; anything else (a start, stop
+///   or load reaching a timer, an underflow's pulse, a CNT edge, an interrupt control register read or an interrupt
+///   being armed) runs a cycle at a time. A CIA built without a clock keeps its own, which <see cref="Tick"/> advances.
 ///  </para>
 ///  <para>
 ///   A timer starts counting two cycles after the write that starts it and stops two cycles after the write that stops
@@ -40,8 +40,8 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   A high-byte write does not start a stopped timer, even in one-shot mode, as VICE's <c>irqdelay-cia1-4-old</c>
-///   program shows on a 6526. The 6526's IRQ a cycle after the flag is what VICE's <c>irqdelay</c> programs measure;
-///   the revisions' other differences remain provisional, as some of VICE's programs for them still fail
+///   program shows on a 6526. The 6526's IRQ pin a cycle after the flag is what VICE's <c>irqdelay</c> programs
+///   measure; the revisions' other differences remain provisional, as some of VICE's programs for them still fail
 ///   (<c>C64TestProgramKnownFailures.txt</c> lists which). The PC handshake pin is not modelled; the 64 has it only on
 ///   the user port.
 ///  </para>

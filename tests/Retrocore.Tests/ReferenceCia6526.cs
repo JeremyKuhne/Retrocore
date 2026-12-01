@@ -28,8 +28,8 @@ namespace Retrocore.Tests;
 ///  <para>
 ///   The timer delays are what Lorenz's CIA programs measure. The time-of-day clock follows VICE's <c>CIA/tod</c>
 ///   programs: it is stopped after a reset, its digits count in binary, and the alarm's flag is set as the time comes
-///   to match it. The revisions' differences remain provisional. The PC handshake pin is not modelled; the 64 has it
-///   only on the user port.
+///   to match it, whether by counting or by a write. The revisions' differences remain provisional. The PC handshake
+///   pin is not modelled; the 64 has it only on the user port.
 ///  </para>
 /// </remarks>
 internal sealed class ReferenceCia6526

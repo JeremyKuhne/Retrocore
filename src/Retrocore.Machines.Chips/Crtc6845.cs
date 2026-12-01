@@ -117,6 +117,11 @@ public sealed class Crtc6845
     public byte this[int register] => _registers[register];
 
     /// <summary>
+    ///  Gets the registers, R0-R17, as last written (or latched, for the light pen).
+    /// </summary>
+    public ReadOnlySpan<byte> Registers => _registers;
+
+    /// <summary>
     ///  Gets the start address, from R12 and R13.
     /// </summary>
     public ushort StartAddress => (ushort)((_registers[12] << 8) | _registers[13]);

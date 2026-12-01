@@ -23,4 +23,5 @@ characters) are SDK sources. What is left is below.
   registers alone. The DFS never issues them.
 - The 6845 starts the vertical sync at the start of a row in both fields, as MAME's does, not half a line later in
   the odd field of an interlaced picture.
-- The TRS-80's partial 6845 could move onto the shared `Crtc6845`.
+- The Model II's 6845 now keeps its registers in the shared `Crtc6845`; the Model III's partial 6845, which uses only
+  R12 and R13, keeps its own.

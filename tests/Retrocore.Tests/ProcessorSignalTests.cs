@@ -194,7 +194,7 @@ public class ProcessorSignalTests
         cpu.Registers.ProgramCounter.Should().Be(0x3001, "the handler's NOP runs before the NMI");
         cpu.Run(cycleBudget: 7);
         cpu.Registers.ProgramCounter.Should().Be(0x5000);
-        ((bus.Memory[0x1FA] << 8) | bus.Memory[0x1F9]).Should().Be(0x3001, "the NMI returns to the handler's NOP's next");
+        ((bus.Memory[0x1FA] << 8) | bus.Memory[0x1F9]).Should().Be(0x3001, "the NMI returns after the NOP");
     }
 
     /// <summary>

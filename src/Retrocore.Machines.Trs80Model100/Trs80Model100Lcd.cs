@@ -20,7 +20,7 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   (any odd one) display data.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Model100Lcd : IVideoSource
+public sealed partial class Trs80Model100Lcd : IVideoSource
 {
     /// <summary>
     ///  The panel's width in dots.

@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   <c>trsm100</c> needs keys held longer, about 100 ms, as its driver's notes say its keyboard is slow.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Model100Keyboard
+public sealed partial class Trs80Model100Keyboard
 {
     private const int Columns = 9;
 

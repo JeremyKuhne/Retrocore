@@ -33,7 +33,7 @@ namespace Retrocore.Machines.Chips;
 ///   read an encoded value while it runs; here they read the counts left.
 ///  </para>
 /// </remarks>
-public sealed class Pio8155
+public sealed partial class Pio8155
 {
     private readonly byte[] _ram = new byte[256];
     private byte _command;

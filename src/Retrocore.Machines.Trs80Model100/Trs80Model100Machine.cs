@@ -25,8 +25,8 @@ namespace Retrocore.Machines.Trs80Model100;
 ///   still valid and carries on where it was.
 ///  </para>
 /// </remarks>
-public sealed class Trs80Model100Machine
-    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection, IPortInspection
+public sealed partial class Trs80Model100Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IMachineState, IAudioSource, IKeyboard, IMemoryInspection, IPortInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<Trs80Model100MemoryArea>();
 

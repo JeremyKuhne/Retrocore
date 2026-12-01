@@ -176,7 +176,7 @@ public class Trs80Model2Tests
         bus.Out(0xF9, 0);
         bus.Read(0x0000).Should().Be(0x55, "the RAM under the ROM");
 
-        bus.Area(0x8000).Should().Be(Trs80Model2MemoryArea.Unmapped, "no bank is selected at reset");
+        bus.Area(0x8000).Should().Be(Trs80Model2MemoryArea.None, "no bank is selected at reset");
         bus.Out(0xFF, 0x01);
         bus.Write(0x8000, 0x11);
         bus.Out(0xFF, 0x02);
@@ -186,7 +186,7 @@ public class Trs80Model2Tests
         bus.Out(0xFF, 0x03);
         bus.Read(0x8000).Should().Be(0x00, "bank 3 is the last 32K of 128K");
         bus.Out(0xFF, 0x04);
-        bus.Area(0x8000).Should().Be(Trs80Model2MemoryArea.Unmapped, "bank 4 is beyond 128K");
+        bus.Area(0x8000).Should().Be(Trs80Model2MemoryArea.None, "bank 4 is beyond 128K");
         bus.Out(0xFF, 0x81);
         bus.Area(0xF800).Should().Be(Trs80Model2MemoryArea.Video);
         bus.Area(0xF7FF).Should().Be(Trs80Model2MemoryArea.Ram);

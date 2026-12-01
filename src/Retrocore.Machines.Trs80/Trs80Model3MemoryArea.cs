@@ -17,7 +17,7 @@ public enum Trs80Model3MemoryArea
     /// <summary>
     ///  Addresses nothing answers, which read <c>$FF</c>.
     /// </summary>
-    Unmapped,
+    None,
 
     /// <summary>
     ///  The printer status at <c>$37E8</c>-<c>$37E9</c>, in memory maps 0 and 1.

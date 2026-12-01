@@ -221,12 +221,12 @@ public sealed partial class Trs80Bus : IProcessorBus, IIoBus
     /// <returns>The region.</returns>
     public Trs80MemoryArea Area(ushort address) => address switch
     {
-        >= RamStart => address - RamStart < _ram.Length ? Trs80MemoryArea.Ram : Trs80MemoryArea.Unmapped,
+        >= RamStart => address - RamStart < _ram.Length ? Trs80MemoryArea.Ram : Trs80MemoryArea.None,
         >= VideoStart => Trs80MemoryArea.Video,
         >= KeyboardStart => Trs80MemoryArea.Keyboard,
         _ when address < _romEnd => Trs80MemoryArea.Rom,
         >= Latches when _expansion => Trs80MemoryArea.ExpansionInterface,
-        _ => Trs80MemoryArea.Unmapped
+        _ => Trs80MemoryArea.None
     };
 
     /// <summary>

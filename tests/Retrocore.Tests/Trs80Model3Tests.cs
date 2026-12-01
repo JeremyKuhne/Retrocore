@@ -252,7 +252,7 @@ public class Trs80Model3Tests
         bus.Area(0x3C00).Should().Be(Trs80Model3MemoryArea.Video);
         bus.Area(0x4000).Should().Be(Trs80Model3MemoryArea.Ram);
         bus.Area(0x7FFF).Should().Be(Trs80Model3MemoryArea.Ram);
-        bus.Area(0x8000).Should().Be(Trs80Model3MemoryArea.Unmapped);
+        bus.Area(0x8000).Should().Be(Trs80Model3MemoryArea.None);
         bus.Read(0x8000).Should().Be(0xFF);
         bus.Write(0x0000, 0x12);
         bus.Read(0x0000).Should().Be(0xF3, "ROM is DI");

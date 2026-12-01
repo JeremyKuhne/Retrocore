@@ -309,7 +309,7 @@ public sealed class Trs80Model2Machine : IMachine, IMachineClock, IMachineLifecy
     private static MemoryKind Kind(Trs80Model2MemoryArea area) => area switch
     {
         Trs80Model2MemoryArea.Rom => MemoryKind.Rom,
-        Trs80Model2MemoryArea.Unmapped => MemoryKind.None,
+        Trs80Model2MemoryArea.None => MemoryKind.None,
         _ => MemoryKind.Ram
     };
 }

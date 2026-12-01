@@ -128,7 +128,7 @@ public sealed class Apple1Bus : IProcessorBus
         >= 0xD000 and < 0xE000 when (address & 0x10) != 0 => Apple1MemoryArea.Pia,
         >= CassetteStart and < CassetteStart + 0x100 when Cassette is not null => Apple1MemoryArea.CassetteInterface,
         >= CassetteStart + 0x100 and < CassetteEnd when Cassette is not null => Apple1MemoryArea.CassetteRom,
-        _ => Apple1MemoryArea.Unmapped
+        _ => Apple1MemoryArea.None
     };
 
     /// <summary>

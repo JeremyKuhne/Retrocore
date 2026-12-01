@@ -467,7 +467,7 @@ public sealed class AtariMachine
     {
         AtariMemoryArea.Ram => MemoryKind.Ram,
         AtariMemoryArea.Io => MemoryKind.Io,
-        AtariMemoryArea.Empty => MemoryKind.None,
+        AtariMemoryArea.None => MemoryKind.None,
         _ => MemoryKind.Rom
     };
 }

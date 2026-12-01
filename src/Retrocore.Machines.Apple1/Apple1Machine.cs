@@ -243,7 +243,7 @@ public sealed class Apple1Machine : IMachine, IMachineClock, IMachineLifecycle, 
 
     private static MemoryKind Kind(Apple1MemoryArea area) => area switch
     {
-        Apple1MemoryArea.Unmapped => MemoryKind.None,
+        Apple1MemoryArea.None => MemoryKind.None,
         Apple1MemoryArea.Ram => MemoryKind.Ram,
         Apple1MemoryArea.CassetteInterface or Apple1MemoryArea.Pia => MemoryKind.Io,
         _ => MemoryKind.Rom

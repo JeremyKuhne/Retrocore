@@ -57,7 +57,7 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
         Sio = new(Transmitted);
         Pio = new(PortA, () => 0xFF, Printer.Send);
         Dma = new(Read, Write, port => In(port), (port, value) => Out(port, value));
-        DaisyChain = [Ctc, Sio, Dma, Pio];
+        DaisyChain = new(Ctc, Sio, Dma, Pio);
     }
 
     /// <summary>
@@ -121,7 +121,7 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
     /// <summary>
     ///  Gets the interrupt daisy chain, highest priority first.
     /// </summary>
-    internal IZ80DaisyDevice[] DaisyChain { get; }
+    internal Z80DaisyChain DaisyChain { get; }
 
     /// <summary>
     ///  Gets whether the boot ROM is switched in.

@@ -555,6 +555,27 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
 - The 64 runs about 23 times real time with an NTSC VIC-II and 25 with the PAL one, with the screen on, measured by
   timing ten emulated seconds after boot on a four-core machine.
 
+**C1c built 2026-12-01** after "Start C1c". `VicII` and `VicIISprite`, with `VicIISpriteTests`.
+
+- Each cycle draws its eight dots at the chip's X coordinates, with the registers as they are in that cycle, so a
+  register written mid-line splits it there. The main and vertical border flip-flops are compared at each dot as
+  Bauer gives them, so CSEL or RSEL written at the right time opens the side or the top and bottom borders.
+- The sprites: p-accesses from the matrix's last eight bytes, s-accesses with BA three cycles before and the bus in
+  their second halves, DMA from cycle 55-56 of the line their Y matches, MC and MCBASE with Y expansion, X expansion,
+  multicolour, the sprites' order and their priority against foreground dots, and sprite-sprite and sprite-data
+  collisions with their interrupts, cleared by a read. A sprite shows on the 21 lines after its Y: its display stops
+  in cycle 58 of a line without DMA, not in cycle 16 as Bauer has it, which would cut the 21st line.
+- The light pen latches X / 2 and the line once a frame and interrupts; on the 64 its pin is CIA 1's PB4.
+- The 6567s' p-access cycles follow the 6569's, wrapping at each line's end, and are provisional with the rest of the
+  timing until C1e's VICE programs. The unscanned frame, drawn from memory, has no sprites.
+- The 64 now runs about 16-18 times real time at `READY.` with an NTSC or PAL VIC-II, from 23-25 before drawing each
+  cycle. With all eight sprites on, expanded both ways and multicolour (the three lines below, typed at `READY.`), it
+  runs 11-12 times real time, where MAME 0.264's `c64` and `c64p` run about 8 times, with sprites or without, as
+  `-bench 60` measures them on a four-core machine. Each cycle looks only at the sprites whose dots reach its eight,
+  which took the sprites' cost from 35-45% to 25-30%; MAME draws each line whole, so its sprites cost it little.
+  `FORI=832TO894:POKEI,255:NEXT`, `FORI=0TO7:POKE2040+I,13:POKE53248+I*2,24+I*28:POKE53249+I*2,80+I*12:NEXT`,
+  `POKE53269,255:POKE53277,255:POKE53271,255:POKE53276,255`.
+
 #### C2. Tape, cartridges and the 1541
 
 - The Datasette on the 6510's port and CIA 1's FLAG, and turbo tapes that time pulses themselves.
@@ -640,8 +661,8 @@ joins it, and state the decision.
 
 - A closer model of the 6581's filter distortion, and the 8580's.
 - The 1581, the 64C (8580 SID, 251913-01's combined ROM), the SX-64, the VIC-1001, the 128D and 128DCR.
-- The 1700/1750 RAM expansion units, the 1351 mouse, the light pen, printers on the serial bus, and RS-232 on the
-  user port, and the CIA's PC handshake pin for user-port parallel cables.
+- The 1700/1750 RAM expansion units, the 1351 mouse, a light pen for the host to point (the VIC-II's latch is built),
+  printers on the serial bus, RS-232 on the user port, and the CIA's PC handshake pin for user-port parallel cables.
 - [Disk speed](MediaSpeed.md) support for verified standard operations.
 
 ## Not planned

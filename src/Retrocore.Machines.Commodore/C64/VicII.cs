@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Numerics;
+
 namespace Retrocore.Machines.Commodore.C64;
 
 /// <summary>
 ///  The 64's VIC-II (6567R8, 6567R56A or 6569): 40 × 25 characters or a 320 × 200 bitmap from 16K of memory, in 16
-///  colours, with raster interrupts, taking the bus from the processor on bad lines.
+///  colours, eight sprites, raster and collision interrupts and a light pen, taking the bus from the processor on bad
+///  lines and for the sprites' data.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -17,25 +20,58 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   three cycles after BA falls the chip takes the bus for both halves of the cycle, to cycle 54, to read the
 ///   characters and their colours into the line buffer at VMLI from VC (the c-accesses); a c-access before then, when
 ///   the condition comes late in a line, reads <c>$FF</c> and light grey. In the first half of cycles 16-55 it reads
-///   the graphics (the g-accesses), each drawn at its cycle's column; in display state they read the line buffer at
-///   VMLI and step VC and VMLI, and in idle state they read <c>$3FFF</c> (<c>$39FF</c> with ECM). So the first
-///   g-access of a bad line that comes late reads a slot no c-access has filled yet, which keeps what the last bad line
-///   left there, as on the chip. Cycles 11-15 refresh the DRAM, and the rest read <c>$3FFF</c>.
+///   the graphics (the g-accesses); in display state they read the line buffer at VMLI and step VC and VMLI, and in
+///   idle state they read <c>$3FFF</c> (<c>$39FF</c> with ECM). So the first g-access of a bad line that comes late
+///   reads a slot no c-access has filled yet, which keeps what the last bad line left there, as on the chip. Cycles
+///   11-15 refresh the DRAM, and the others read <c>$3FFF</c>.
+///  </para>
+///  <para>
+///   Each sprite has a p-access, its pointer from the video matrix's last eight bytes, in the first half of its cycle
+///   (cycle 58 for sprite 0, then every second cycle, wrapping into the next line for sprites 3-7), and while its DMA
+///   is on three s-accesses of its data, in the second half of that cycle and both halves of the next; BA falls three
+///   cycles before the p-access, and the chip has the bus for the s-accesses' second halves. DMA turns on in cycle 55
+///   or 56 of a line whose low eight bits are the sprite's Y, with MCBASE cleared; in cycle 58 MC takes MCBASE and the
+///   sprite shows from the next line; MCBASE advances by three in cycles 15 and 16 while the Y expansion flip-flop is
+///   set (it toggles in cycle 55 while Y expansion is on), and at 63 the sprite's DMA stops. Bauer stops its display
+///   there too, but that would cut the 21st line, fetched in the line before; here the display stops in cycle 58 of a
+///   line without DMA, so a sprite shows on the 21 lines after its Y. The p-access cycles of the 6567s follow the
+///   6569's, each wrapping at the line's end; that is provisional until the VICE test programs check it (phase C1e).
 ///  </para>
 ///  <para>
 ///   The raster counter reads the line, and in the first cycle of line 0 still the frame's last line. A raster
 ///   interrupt is raised when the line becomes the compare value, which is checked from cycle 1 (cycle 2 on line 0),
-///   and also when the compare value is written to the line being drawn. The vertical border flip-flop is set at the
-///   bottom line and cleared at the top line with DEN set, each checked at the left edge (cycle 17) and in cycle 63;
-///   the side borders follow CSEL.
+///   and also when the compare value is written to the line being drawn.
 ///  </para>
 ///  <para>
-///   A line is drawn at its end, from the bytes its g- and c-accesses read and the registers as they are then, in
-///   standard, multicolour and extended colour text, and standard and multicolour bitmap; the invalid modes draw
-///   black. So a register written during a line changes all of it, and one written after its right border the line
-///   already shown. Drawing each cycle's eight dots as the chip does, the sprites, their fetches and collisions, the
-///   light pen and opening the side borders are phase C1c; the sprites' pointer fetches are left out, so those cycles
-///   read <c>$3FFF</c>.
+///   Each cycle draws its eight dots, at the chip's X coordinates: X is the frame's column less 8, and cycle c draws X
+///   8 × c - 116 on, so the 40-column window starts at X <c>$18</c>, the fifth dot of cycle 17, where cycle 16's
+///   g-access is drawn, moved right by XSCROLL. That is Bauer's X counter of the cycle before, as the processor's
+///   writes reach the chip a cycle late: a write of CSEL in cycle 56, as demos make it, misses both right edges. Each
+///   dot takes the registers as they are in its cycle. The 6569's line has 504 X coordinates and the 6567s' 512 (the
+///   6567R8's 65 cycles repeat some), at which the sprites and the light pen wrap; that is provisional with the 6567s'
+///   p-accesses. The main and vertical border flip-flops are compared at each dot as Bauer gives them: the right edge
+///   (X 344, or 335 with 38 columns) sets the main one; at the left edge (24, or 31) the bottom line (251, or 247 with
+///   24 rows) sets the vertical one, the top line (51, or 55) with DEN set clears it, and the main one clears unless
+///   the vertical one is set; and in cycle 63 the bottom and top lines set and clear the vertical one again. So a CSEL
+///   or RSEL written at the right time keeps a border open. Where the vertical one is set the graphics show the
+///   background colour.
+///  </para>
+///  <para>
+///   The graphics are standard, multicolour and extended colour text, and standard and multicolour bitmap; the invalid
+///   modes draw black, though their dots still count as foreground for collisions. A sprite's 24 dots start at the X
+///   its registers give (doubled with X expansion), in pairs in multicolour; a lower-numbered sprite shows over a
+///   higher one, and a sprite whose priority bit is set shows only over the background (graphics dots that are 0, or 00
+///   or 01 in pairs). A sprite's dots run on across the line's wrap. A sprite is drawn from the bytes it last fetched,
+///   not a copy taken as its X comes, so on its Y line, from cycle 58 on (X 348, in the right border), it shows its new
+///   bytes as its s-accesses come (sprite 0's from cycle 58, 1's from 60, 2's from 62), and older ones before them or,
+///   for a sprite that fetches in the next line, all along; and the right part of its last line is cut; what the chip
+///   shows there waits for the VICE programs (phase C1e). Two sprites' dots on one dot set both bits of <c>$D01E</c>,
+///   also past the frame's columns, and a sprite's dot on a foreground dot sets its bit of <c>$D01F</c>; a read clears
+///   either, and each raises its interrupt when a bit is set while it reads 0.
+///  </para>
+///  <para>
+///   A falling edge on the light pen's pin latches X / 2 and the line into <c>$D013</c> and <c>$D014</c> and raises
+///   its interrupt, once a frame. The edge takes X at the start of its cycle.
 ///  </para>
 /// </remarks>
 public sealed class VicII : IVideoSource
@@ -70,6 +106,17 @@ public sealed class VicII : IVideoSource
     private readonly byte[] _lineColours = new byte[40];
     private readonly int _firstLine;
 
+    // The sprites, and for each cycle (from 1) the sprite whose p-access or second s-access it has, or -1, and the
+    // sprites whose DMA holds BA low in it and whose s-accesses take its second half.
+    private readonly VicIISprite[] _sprites = [new(), new(), new(), new(), new(), new(), new(), new()];
+    private readonly int[] _pointerCycle;
+    private readonly int[] _dataCycle;
+    private readonly byte[] _spriteBusMask;
+    private readonly byte[] _spriteDataMask;
+
+    // The X coordinates in a line, at which they wrap: a sprite whose X is at or past it never shows.
+    private readonly int _lineDots;
+
     private int _line;
     private int _cycle;
     private int _rasterCompare;
@@ -84,9 +131,18 @@ public sealed class VicII : IVideoSource
     private int _vmli;
     private byte _refresh = 0xFF;
     private bool _verticalBorder = true;
-    private bool _lineBorder = true;
+    private bool _mainBorder = true;
+    private int _frameRow = -1;
     private int _busUnavailableCycles;
     private byte _lastFetch;
+    private byte _spriteDma;
+    private byte _spriteDisplay;
+    private byte _spriteCollisions;
+    private byte _dataCollisions;
+    private bool _lightPen = true;
+    private bool _lightPenLatched;
+    private byte _lightPenX;
+    private byte _lightPenY;
 
     /// <summary>
     ///  Creates the chip at the start of a frame.
@@ -106,6 +162,26 @@ public sealed class VicII : IVideoSource
         };
 
         _frame = new byte[Width * Height];
+        _lineDots = model == VicIIModel.Mos6569 ? 504 : 512;
+        _pointerCycle = new int[CyclesPerLine + 1];
+        _dataCycle = new int[CyclesPerLine + 1];
+        _spriteBusMask = new byte[CyclesPerLine + 1];
+        _spriteDataMask = new byte[CyclesPerLine + 1];
+        Array.Fill(_pointerCycle, -1);
+        Array.Fill(_dataCycle, -1);
+        for (int sprite = 0; sprite < 8; sprite++)
+        {
+            int pointer = ((57 + (2 * sprite)) % CyclesPerLine) + 1;
+            _pointerCycle[pointer] = sprite;
+            _dataCycle[LineCycle(pointer + 1)] = sprite;
+            for (int offset = -3; offset <= 1; offset++)
+            {
+                _spriteBusMask[LineCycle(pointer + offset)] |= (byte)(1 << sprite);
+            }
+
+            _spriteDataMask[pointer] |= (byte)(1 << sprite);
+            _spriteDataMask[LineCycle(pointer + 1)] |= (byte)(1 << sprite);
+        }
 
         // The first tick runs line 0's first cycle.
         _line = LinesPerFrame - 1;
@@ -153,7 +229,8 @@ public sealed class VicII : IVideoSource
     public int CyclesPerFrame => CyclesPerLine * LinesPerFrame;
 
     /// <summary>
-    ///  Gets the times the beam has returned to the top since the chip was made, counting one on its first cycle, which starts the first frame.
+    ///  Gets the times the beam has returned to the top since the chip was made, counting one on its first cycle, which
+    ///  starts the first frame.
     /// </summary>
     public ulong Frames { get; private set; }
 
@@ -184,6 +261,28 @@ public sealed class VicII : IVideoSource
     public bool InterruptRequested => (_irqFlags & _irqMask) != 0;
 
     /// <summary>
+    ///  Gets or sets the light pen's pin, high (true) unless a pen or the 64's keyboard pulls it low; a falling edge
+    ///  latches the beam's position once a frame.
+    /// </summary>
+    public bool LightPen
+    {
+        get => _lightPen;
+        set
+        {
+            if (_lightPen && !value && !_lightPenLatched)
+            {
+                _lightPenLatched = true;
+                int x = ((8 * (_cycle + 1)) - 116 + _lineDots) % _lineDots;
+                _lightPenX = (byte)(x >> 1);
+                _lightPenY = (byte)_line;
+                _irqFlags |= 8;
+            }
+
+            _lightPen = value;
+        }
+    }
+
+    /// <summary>
     ///  Gets the byte the chip read in the first half of the last cycle, which a read nothing answers sees.
     /// </summary>
     public byte LastFetch => _lastFetch;
@@ -205,12 +304,25 @@ public sealed class VicII : IVideoSource
     private bool DisplayEnabled => (_registers[0x11] & 0x10) != 0;
 
     /// <summary>
-    ///  Reads a register. Until the sprites' collision registers, which a read clears, are modelled (phase C1c), a read
-    ///  has no side effects.
+    ///  Reads a register, clearing the collision registers as a read of them does.
     /// </summary>
     /// <param name="register">The register; the low six bits are decoded.</param>
     /// <returns>Its value.</returns>
-    public byte Read(int register) => Peek(register);
+    public byte Read(int register)
+    {
+        byte value = Peek(register);
+        switch (register & 0x3F)
+        {
+            case 0x1E:
+                _spriteCollisions = 0;
+                break;
+            case 0x1F:
+                _dataCollisions = 0;
+                break;
+        }
+
+        return value;
+    }
 
     /// <summary>
     ///  Reads a register without side effects.
@@ -224,7 +336,10 @@ public sealed class VicII : IVideoSource
         {
             0x11 => (byte)((_registers[0x11] & 0x7F) | ((Raster & 0x100) >> 1)),
             0x12 => (byte)Raster,
-            0x13 or 0x14 or 0x1E or 0x1F => 0,
+            0x13 => _lightPenX,
+            0x14 => _lightPenY,
+            0x1E => _spriteCollisions,
+            0x1F => _dataCollisions,
             0x16 => (byte)(_registers[0x16] | 0xC0),
             0x18 => (byte)(_registers[0x18] | 0x01),
             0x19 => (byte)(_irqFlags | 0x70 | (InterruptRequested ? 0x80 : 0)),
@@ -260,6 +375,19 @@ public sealed class VicII : IVideoSource
             case 0x1A:
                 _irqMask = (byte)(value & 0x0F);
                 break;
+            case 0x17:
+                _registers[0x17] = value;
+
+                // The Y expansion flip-flop is set while Y expansion is off.
+                for (int sprite = 0; sprite < 8; sprite++)
+                {
+                    if ((value & (1 << sprite)) == 0)
+                    {
+                        _sprites[sprite].Expansion = true;
+                    }
+                }
+
+                break;
             case 0x13 or 0x14 or 0x1E or 0x1F or >= 0x2F:
                 break;
             default:
@@ -269,8 +397,8 @@ public sealed class VicII : IVideoSource
     }
 
     /// <summary>
-    ///  Runs the next cycle: its BA and AEC, the chip's reads in both halves, its counters, and at a line's end its
-    ///  drawing. The machine runs it before the processor's half of the cycle, which sees its BA, its first half's
+    ///  Runs the next cycle: its BA and AEC, the chip's reads in both halves, its counters, and the drawing of its
+    ///  eight dots. The machine runs it before the processor's half of the cycle, which sees its BA, its first half's
     ///  fetch on an open bus, and its registers; the processor's writes reach the chip from the next cycle.
     /// </summary>
     public void Tick()
@@ -302,10 +430,15 @@ public sealed class VicII : IVideoSource
             _display = true;
         }
 
-        // BA falls for the processor at once; the chip takes the bus three cycles later.
-        BusUnavailable = badLine && cycle is >= 12 and <= 54;
+        UpdateSprites(cycle);
+
+        // BA falls for the processor at once; the chip takes the bus three cycles later on a bad line, and for a
+        // sprite's s-accesses, which BA has been low for three cycles before.
+        bool spriteBus = (_spriteDma & _spriteBusMask[cycle]) != 0;
+        BusUnavailable = (badLine && cycle is >= 12 and <= 54) || spriteBus;
         _busUnavailableCycles = BusUnavailable ? _busUnavailableCycles + 1 : 0;
-        ProcessorOffBus = BusUnavailable && cycle >= 15 && _busUnavailableCycles > 3;
+        ProcessorOffBus = (badLine && cycle is >= 15 and <= 54 && _busUnavailableCycles > 3)
+            || (_spriteDma & _spriteDataMask[cycle]) != 0;
 
         CompareRaster();
         if (cycle == 14)
@@ -318,10 +451,19 @@ public sealed class VicII : IVideoSource
             }
         }
 
-        // The first half: a g-access, a refresh, or an idle read.
+        // The first half: a g-access, a sprite's p-access or s-access, a refresh, or an idle read.
         if (cycle is >= 16 and <= 55)
         {
             ReadGraphics(cycle - 16);
+        }
+        else if (_pointerCycle[cycle] is int pointer and >= 0)
+        {
+            VicIISprite sprite = _sprites[pointer];
+            sprite.Pointer = _lastFetch = _memory.Fetch(ScreenAddress | 0x3F8 | pointer);
+        }
+        else if (_dataCycle[cycle] is int data and >= 0 && (_spriteDma & (1 << data)) != 0)
+        {
+            _lastFetch = ReadSprite(_sprites[data], 8);
         }
         else if (cycle is >= 11 and <= 15)
         {
@@ -333,19 +475,23 @@ public sealed class VicII : IVideoSource
         }
 
         // The second half: on a bad line, a c-access into the line buffer at VMLI, from VC. Until the chip has the bus
-        // it reads $FF, and light grey from colour RAM's lines.
+        // it reads $FF, and light grey from colour RAM's lines. A sprite's s-accesses take the second halves of its
+        // p-access's cycle and the next.
         if (badLine && cycle is >= 15 and <= 54)
         {
             _characters[_vmli] = ProcessorOffBus ? _memory.Fetch(ScreenAddress | _vc) : (byte)0xFF;
             _colours[_vmli] = ProcessorOffBus ? (byte)(_memory.FetchColour(_vc) & 0x0F) : (byte)0x0F;
         }
-
-        if (cycle == 17)
+        else if (_pointerCycle[cycle] is int first and >= 0 && (_spriteDma & (1 << first)) != 0)
         {
-            CompareBorder();
-            _lineBorder = _verticalBorder;
+            ReadSprite(_sprites[first], 16);
+        }
+        else if (_dataCycle[cycle] is int last and >= 0 && (_spriteDma & (1 << last)) != 0)
+        {
+            ReadSprite(_sprites[last], 0);
         }
 
+        DrawCycle(cycle);
         if (cycle == 58)
         {
             if (_rc == 7)
@@ -362,20 +508,15 @@ public sealed class VicII : IVideoSource
 
         if (cycle == 63)
         {
-            CompareBorder();
-        }
-
-        if (cycle == CyclesPerLine)
-        {
-            DrawLine();
+            CompareVerticalBorder();
         }
     }
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   A scanned frame is the lines as the chip drew them. Otherwise the frame is drawn from memory and the
-    ///   registers as they are now, as the chip would draw an undisturbed frame.
+    ///   A scanned frame is the dots as the chip drew them. Otherwise the frame is drawn from memory and the
+    ///   registers as they are now, as the chip would draw an undisturbed frame, without the sprites.
     ///  </para>
     /// </remarks>
     public void Render(Span<byte> pixels, bool scanned)
@@ -422,13 +563,19 @@ public sealed class VicII : IVideoSource
     private bool IsBadLine(int line) =>
         _badLinesEnabled && line is >= 0x30 and <= 0xF7 && (line & 7) == YScroll;
 
+    private int LineCycle(int cycle) => ((cycle - 1 + CyclesPerLine) % CyclesPerLine) + 1;
+
     private void StartLine()
     {
         if (_line == 0)
         {
             _vcBase = 0;
             _refresh = 0xFF;
+            _lightPenLatched = false;
         }
+
+        int row = (_line - _firstLine + LinesPerFrame) % LinesPerFrame;
+        _frameRow = row < Height ? row * Width : -1;
 
         if (_line == 0x30)
         {
@@ -449,19 +596,101 @@ public sealed class VicII : IVideoSource
         _rasterMatched = match;
     }
 
-    private void CompareBorder()
+    // In cycle 63, the bottom line sets the vertical border flip-flop and the top one with DEN set clears it.
+    private void CompareVerticalBorder()
     {
         bool rows25 = (_registers[0x11] & 8) != 0;
-        int top = rows25 ? 51 : 55;
-        int bottom = rows25 ? 251 : 247;
-        if (_line == bottom)
+        if (_line == (rows25 ? 251 : 247))
         {
             _verticalBorder = true;
         }
-        else if (_line == top && DisplayEnabled)
+        else if (_line == (rows25 ? 51 : 55) && DisplayEnabled)
         {
             _verticalBorder = false;
         }
+    }
+
+    // The sprites' rules for the cycles that have them: in 55 the Y expansion flip-flops toggle, in 55 and 56 a sprite
+    // whose Y matches turns its DMA on, in 58 MC takes MCBASE and a sprite with DMA whose Y matches shows from the next
+    // line while one without DMA stops showing, and in 15 and 16 MCBASE advances, stopping the DMA at 63.
+    private void UpdateSprites(int cycle)
+    {
+        if (cycle is not (15 or 16 or 55 or 56 or 58))
+        {
+            return;
+        }
+
+        byte enabled = _registers[0x15];
+        byte expanded = _registers[0x17];
+        for (int index = 0; index < 8; index++)
+        {
+            VicIISprite sprite = _sprites[index];
+            int bit = 1 << index;
+            bool matches = _registers[1 + (2 * index)] == (byte)_line;
+            switch (cycle)
+            {
+                case 15:
+                    if ((_spriteDma & bit) != 0 && sprite.Expansion)
+                    {
+                        sprite.CounterBase = (sprite.CounterBase + 2) & 63;
+                    }
+
+                    break;
+                case 16:
+                    if ((_spriteDma & bit) != 0)
+                    {
+                        if (sprite.Expansion)
+                        {
+                            sprite.CounterBase = (sprite.CounterBase + 1) & 63;
+                        }
+
+                        if (sprite.CounterBase == 63)
+                        {
+                            _spriteDma &= (byte)~bit;
+                        }
+                    }
+
+                    break;
+                case 55 or 56:
+                    if (cycle == 55 && (expanded & bit) != 0)
+                    {
+                        sprite.Expansion = !sprite.Expansion;
+                    }
+
+                    if ((enabled & bit) != 0 && matches && (_spriteDma & bit) == 0)
+                    {
+                        _spriteDma |= (byte)bit;
+                        sprite.CounterBase = 0;
+                        if ((expanded & bit) != 0)
+                        {
+                            sprite.Expansion = false;
+                        }
+                    }
+
+                    break;
+                default:
+                    sprite.Counter = sprite.CounterBase;
+                    if ((_spriteDma & bit) == 0)
+                    {
+                        _spriteDisplay &= (byte)~bit;
+                    }
+                    else if (matches)
+                    {
+                        _spriteDisplay |= (byte)bit;
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    // An s-access: the byte at MC of the sprite's 63, into the dots at the shift given, stepping MC.
+    private byte ReadSprite(VicIISprite sprite, int shift)
+    {
+        byte value = _memory.Fetch((sprite.Pointer << 6) | sprite.Counter);
+        sprite.Data = (sprite.Data & ~(0xFF << shift)) | (value << shift);
+        sprite.Counter = (sprite.Counter + 1) & 63;
+        return value;
     }
 
     // A g-access, whose byte the sequencer draws at this cycle's column whatever VMLI is; in display state it reads
@@ -496,15 +725,248 @@ public sealed class VicII : IVideoSource
         }
     }
 
-    private void DrawLine()
+    // Draws the cycle's eight dots, frame columns 8 × cycle - 108 on, X 8 × cycle - 116 on; a dot whose column is
+    // outside the frame's runs only the sprites' collisions.
+    private void DrawCycle(int cycle)
     {
-        int row = (_line - _firstLine + LinesPerFrame) % LinesPerFrame;
-        if (row >= Height)
+        int start = (8 * cycle) - 108;
+        bool inFrame = start > -8 && start < Width;
+        if (!inFrame && _spriteDisplay == 0)
         {
             return;
         }
 
-        DrawRow(_frame.AsSpan(row * Width, Width), _lineBorder, _graphics, _lineCharacters, _lineColours);
+        bool rows25 = (_registers[0x11] & 8) != 0;
+        int top = rows25 ? 51 : 55;
+        int bottom = rows25 ? 251 : 247;
+        bool columns40 = (_registers[0x16] & 8) != 0;
+        int left = columns40 ? 24 : 31;
+        int right = columns40 ? 344 : 335;
+        byte borderColour = (byte)(_registers[0x20] & 15);
+        byte background = (byte)(_registers[0x21] & 15);
+        int scroll = _registers[0x16] & 7;
+        int mode = ((_registers[0x11] >> 4) & 6) | ((_registers[0x16] >> 4) & 1);
+        int near = SpritesNear((8 * cycle) - 116);
+        for (int dot = 0; dot < 8; dot++)
+        {
+            int x = start + dot;
+            int dotX = x - 8;
+
+            // Outside the frame's columns no dot is drawn and no border edge falls, but the sprites still collide.
+            if (x < 0 || x >= Width)
+            {
+                if (near != 0)
+                {
+                    SpriteDot(Wrap(dotX), foreground: false, near);
+                }
+
+                continue;
+            }
+
+            if (dotX == right)
+            {
+                _mainBorder = true;
+            }
+
+            if (dotX == left)
+            {
+                if (_line == bottom)
+                {
+                    _verticalBorder = true;
+                }
+                else if (_line == top && DisplayEnabled)
+                {
+                    _verticalBorder = false;
+                }
+
+                if (!_verticalBorder)
+                {
+                    _mainBorder = false;
+                }
+            }
+
+            (byte colour, bool foreground) = _verticalBorder
+                ? (background, false)
+                : GraphicsDot(dotX - 24 - scroll, mode, background);
+
+            if (near != 0)
+            {
+                (int spriteColour, int behind) = SpriteDot(Wrap(dotX), foreground, near);
+                if (spriteColour >= 0 && (behind == 0 || !foreground))
+                {
+                    colour = (byte)spriteColour;
+                }
+            }
+
+            if (_frameRow >= 0)
+            {
+                _frame[_frameRow + x] = _mainBorder ? borderColour : colour;
+            }
+        }
+    }
+
+    // An X from the cycle's arithmetic, which runs from -108 to 411, onto the line.
+    private int Wrap(int x) => x < 0 ? x + _lineDots : x >= _lineDots ? x - _lineDots : x;
+
+    // The sprites shown on this line whose dots reach any of the eight from X: a sprite's offset from its X, taken
+    // round the line's wrap, is below its width at one of them. Only these need looking at, dot by dot.
+    private int SpritesNear(int x)
+    {
+        int near = 0;
+        int shown = _spriteDisplay;
+        while (shown != 0)
+        {
+            int index = BitOperations.TrailingZeroCount(shown);
+            int bit = 1 << index;
+            shown &= shown - 1;
+            int spriteX = _registers[2 * index] | ((_registers[0x10] & bit) != 0 ? 0x100 : 0);
+            if (spriteX >= _lineDots)
+            {
+                continue;
+            }
+
+            int width = (_registers[0x1D] & bit) != 0 ? 48 : 24;
+            int offset = ((x - spriteX) % _lineDots + _lineDots) % _lineDots;
+            if (offset < width || offset > _lineDots - 8)
+            {
+                near |= bit;
+            }
+        }
+
+        return near;
+    }
+
+    // The graphics' dot at a column of the window, and whether it is foreground, which sprites behind the graphics
+    // hide behind and which collides with sprites.
+    private (byte Colour, bool Foreground) GraphicsDot(int dot, int mode, byte background)
+    {
+        if (dot is < 0 or >= 320)
+        {
+            return (mode > 4 ? (byte)0 : background, false);
+        }
+
+        int column = dot >> 3;
+        int shift = 7 - (dot & 7);
+        byte data = _graphics[column];
+        byte character = _lineCharacters[column];
+        byte colour = _lineColours[column];
+        bool bit = ((data >> shift) & 1) != 0;
+        int pair = (data >> (shift & 6)) & 3;
+        bool multicolourText = (mode & 1) != 0 && (mode & 2) == 0 && (colour & 8) != 0;
+        bool pairs = multicolourText || (mode & 3) == 3;
+        bool foreground = pairs ? pair >= 2 : bit;
+        byte shown = mode switch
+        {
+            0 => bit ? colour : background,
+            1 => !multicolourText
+                ? bit ? (byte)(colour & 7) : background
+                : pair switch
+                {
+                    0 => background,
+                    1 => (byte)(_registers[0x22] & 15),
+                    2 => (byte)(_registers[0x23] & 15),
+                    _ => (byte)(colour & 7)
+                },
+            2 => bit ? (byte)(character >> 4) : (byte)(character & 15),
+            3 => pair switch
+            {
+                0 => background,
+                1 => (byte)(character >> 4),
+                2 => (byte)(character & 15),
+                _ => colour
+            },
+            4 => bit ? colour : (byte)(_registers[0x21 + (character >> 6)] & 15),
+            _ => 0
+        };
+
+        return (shown, foreground);
+    }
+
+    // The highest-priority sprite's colour at X, or -1, and its priority bit; records the collisions there.
+    private (int Colour, int Behind) SpriteDot(int x, bool foreground, int near)
+    {
+        int colour = -1;
+        int behind = 0;
+        int hits = 0;
+        for (int index = 7; index >= 0; index--)
+        {
+            int bit = 1 << index;
+            if ((near & bit) == 0)
+            {
+                continue;
+            }
+
+            int spriteX = _registers[2 * index] | ((_registers[0x10] & bit) != 0 ? 0x100 : 0);
+            // The sprite's dots run on across the line's wrap, as the chip's shift register does.
+            int offset = x - spriteX;
+            if (offset < 0)
+            {
+                offset += _lineDots;
+            }
+
+            if (spriteX >= _lineDots)
+            {
+                continue;
+            }
+
+            if ((_registers[0x1D] & bit) != 0)
+            {
+                offset >>= 1;
+            }
+
+            if (offset >= 24)
+            {
+                continue;
+            }
+
+            int data = _sprites[index].Data;
+            int dotColour;
+            if ((_registers[0x1C] & bit) != 0)
+            {
+                dotColour = ((data >> (22 - (offset & ~1))) & 3) switch
+                {
+                    0 => -1,
+                    1 => _registers[0x25] & 15,
+                    2 => _registers[0x27 + index] & 15,
+                    _ => _registers[0x26] & 15
+                };
+            }
+            else
+            {
+                dotColour = ((data >> (23 - offset)) & 1) != 0 ? _registers[0x27 + index] & 15 : -1;
+            }
+
+            if (dotColour < 0)
+            {
+                continue;
+            }
+
+            hits |= bit;
+            colour = dotColour;
+            behind = _registers[0x1B] & bit;
+        }
+
+        if ((hits & (hits - 1)) != 0)
+        {
+            if (_spriteCollisions == 0)
+            {
+                _irqFlags |= 4;
+            }
+
+            _spriteCollisions |= (byte)hits;
+        }
+
+        if (hits != 0 && foreground)
+        {
+            if (_dataCollisions == 0)
+            {
+                _irqFlags |= 2;
+            }
+
+            _dataCollisions |= (byte)hits;
+        }
+
+        return (colour, behind);
     }
 
     private void DrawRow(

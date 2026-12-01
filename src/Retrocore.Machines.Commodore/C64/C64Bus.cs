@@ -29,10 +29,12 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  </para>
 ///  <para>
 ///   CIA 1 (<c>$DC00</c>), whose interrupt is the IRQ with the VIC-II's: port A drives the keyboard's columns and port
-///   B reads its rows; FLAG is the cassette's read line, which the Datasette drives from phase C2. CIA 2
-///   (<c>$DD00</c>), whose interrupt is the NMI with RESTORE: PA0 and PA1 choose the VIC-II's bank (inverted, so
-///   <c>%11</c> is <c>$0000</c>), PA3-PA5 drive the serial bus's ATN, CLK and DATA through inverters, and PA6 and PA7
-///   read CLK and DATA. Both CIAs' TOD inputs take the mains: 60 Hz with an NTSC VIC-II, 50 Hz with the PAL one.
+///   B reads its rows, and its PB4 is also the VIC-II's light pen pin, so a key of row 4 pulls it as a pen would, in
+///   the cycle it goes down or the CIA's port changes; FLAG is the cassette's read line, which the Datasette drives
+///   from phase C2. CIA 2 (<c>$DD00</c>), whose interrupt is the NMI with RESTORE: PA0 and PA1 choose the VIC-II's bank
+///   (inverted, so <c>%11</c> is <c>$0000</c>), PA3-PA5 drive the serial bus's ATN, CLK and DATA through inverters, and
+///   PA6 and PA7 read CLK and DATA. Both CIAs' TOD inputs take the mains: 60 Hz with an NTSC VIC-II, 50 Hz with the PAL
+///   one.
 ///  </para>
 ///  <para>
 ///   While BA is low, a read the held processor makes at the I/O gets the RAM under it, as the PLA selects RAM for a
@@ -64,6 +66,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     private C64Bank[] _writeMap = C64Pla.ProcessorMap(C64Pla.Standard, write: true);
     private double _mainsPhase;
     private bool _restore;
+    private int _keyboardVersion;
     private int _restorePulse;
 
     // The CIAs keep time against the bus's clock, which Tick advances, and the bus keeps their interrupts from one look
@@ -312,6 +315,14 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         }
 
         Keyboard.Tick();
+
+        // A key that changes moves CIA 1's port B, and so the light pen's pin, at once.
+        if (_keyboardVersion != Keyboard.Version)
+        {
+            _keyboardVersion = Keyboard.Version;
+            UpdateInputs();
+        }
+
         if (_restorePulse > 0)
         {
             _restorePulse--;
@@ -332,10 +343,18 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     ///  Sets the levels the CIAs read from outside: the keyboard's, through both of CIA 1's ports, and the serial
     ///  bus's, after pulling its lines as CIA 2 drives them.
     /// </summary>
-    internal void UpdateInputs()
+    /// <param name="lightPen">Whether to move the VIC-II's light pen pin too, which a debugger's peek does not.</param>
+    internal void UpdateInputs(bool lightPen = true)
     {
         Cia1.PortBInput = Keyboard.ReadRows(Cia1.PortAOutput);
         Cia1.PortAInput = Keyboard.ReadColumns(Cia1.PortBOutput);
+
+        // The VIC-II's light pen pin is CIA 1's PB4, so a key of row 4 pulls it too.
+        if (lightPen)
+        {
+            Vic.LightPen = (Cia1.PortB & 0x10) != 0;
+        }
+
         byte serial = Cia2.PortAOutput;
         SerialPort.Pull(SerialLines.Atn, (serial & 0x08) != 0);
         SerialPort.Pull(SerialLines.Clock, (serial & 0x10) != 0);
@@ -446,10 +465,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
             case 8 or 9 or 0xA or 0xB:
                 return (byte)((Vic.LastFetch & 0xF0) | _colourRam[address & 0x3FF]);
             case 0xC:
-                UpdateInputs();
+                UpdateInputs(sideEffects);
                 return sideEffects ? Cia1.Read((byte)address) : Cia1.Peek((byte)address);
             case 0xD:
-                UpdateInputs();
+                UpdateInputs(sideEffects);
                 return sideEffects ? Cia2.Read((byte)address) : Cia2.Peek((byte)address);
             default:
                 return Vic.LastFetch;

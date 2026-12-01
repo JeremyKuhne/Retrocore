@@ -3,16 +3,18 @@
 // See LICENSE file in the project root for full license information
 
 using System.Runtime.InteropServices;
+using Retrocore.Machines.Chips;
 
 namespace Retrocore.Machines.Trs80;
 
 /// <summary>
-///  The Model II family's video: an MC6845 showing 2K of video RAM as 80x24 (or 40x24) characters from a 2K
+///  The Model II family's video: a 6845 showing 2K of video RAM as 80x24 (or 40x24) characters from a 2K
 ///  character generator of 8-pixel rows, with bit 7 of a code showing it inverse.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Port <c>$FC</c> selects a 6845 register and <c>$FD</c> writes it. The picture follows the registers the
+///   Port <c>$FC</c> selects a 6845 register and <c>$FD</c> writes it, or reads back R12-R17 as the HD6845S does;
+///   the 6845's own counters don't run, as the board's timing is fixed. The picture follows the registers the
 ///   display uses: the characters shown per row (R1) and rows (R6), the scanlines per row (R9), the cursor's
 ///   scanlines and blink (R10, R11), the start address (R12, R13) and the cursor's address (R14, R15). Port
 ///   <c>$FF</c> bit 4 doubles each character's width for 40 columns, and bit 6 blanks the picture. Each vertical
@@ -37,11 +39,10 @@ public sealed class Trs80Model2Video : IVideoSource, ICharacterSet
     private readonly byte[] _ram = new byte[0x800];
     private readonly byte[] _scanned = new byte[0x800];
     private readonly byte[] _characterGenerator;
-    private readonly byte[] _registers = new byte[18];
+    private readonly Crtc6845 _crtc = new();
     private readonly byte[] _scannedRegisters = new byte[18];
     private bool _scannedWide;
     private bool _scannedBlank;
-    private int _register;
 
     /// <summary>
     ///  Creates the video, with the 6845 set up as the boot ROM sets it for 80x24.
@@ -50,11 +51,12 @@ public sealed class Trs80Model2Video : IVideoSource, ICharacterSet
     internal Trs80Model2Video(ReadOnlyMemory<byte> characterGenerator)
     {
         _characterGenerator = characterGenerator.ToArray();
-        _registers[1] = 80;
-        _registers[6] = 24;
-        _registers[9] = 9;
-        _registers[10] = 0x20;
-        Array.Copy(_registers, _scannedRegisters, _registers.Length);
+        SetRegister(1, 80);
+        SetRegister(6, 24);
+        SetRegister(9, 9);
+        SetRegister(10, 0x20);
+        _crtc.Write(0, 0);
+        _crtc.Registers.CopyTo(_scannedRegisters);
     }
 
     /// <summary>
@@ -93,30 +95,34 @@ public sealed class Trs80Model2Video : IVideoSource, ICharacterSet
     /// <summary>
     ///  Gets the characters per row the 6845 displays.
     /// </summary>
-    public int Columns => Math.Clamp((int)_registers[1], 1, 80);
+    public int Columns => Math.Clamp((int)_crtc[1], 1, 80);
 
     /// <summary>
     ///  Gets the character rows the 6845 displays.
     /// </summary>
-    public int Rows => Math.Clamp(_registers[6] & 0x7F, 1, MaximumRows);
+    public int Rows => Math.Clamp(_crtc[6] & 0x7F, 1, MaximumRows);
 
     /// <summary>
     ///  Gets the scanlines per character row.
     /// </summary>
-    public int LinesPerRow => Math.Clamp((_registers[9] & 0x1F) + 1, 1, MaximumLinesPerRow);
+    public int LinesPerRow => Math.Clamp((_crtc[9] & 0x1F) + 1, 1, MaximumLinesPerRow);
 
     /// <summary>
     ///  Gets the display's start address in video RAM.
     /// </summary>
-    public int StartAddress => ((_registers[12] & 0x3F) << 8) | _registers[13];
+    public int StartAddress => ((_crtc[12] & 0x3F) << 8) | _crtc[13];
 
     /// <summary>
     ///  Gets the cursor's address in video RAM.
     /// </summary>
-    public int CursorAddress => ((_registers[14] & 0x3F) << 8) | _registers[15];
+    public int CursorAddress => ((_crtc[14] & 0x3F) << 8) | _crtc[15];
 
-    // The scanline vertical sync starts on, after the displayed rows, leaving at least 20 lines of blanking.
-    private int VerticalSyncLine => Math.Min(Rows * LinesPerRow, Trs80Model2Timing.LinesPerFrame - 20);
+    // The scanline vertical sync starts on, after the displayed rows, leaving at least 20 lines of blanking. It
+    // follows R6 and R9, so it is worked out when a register is written rather than every T-state.
+    private int VerticalSyncLine { get; set; }
+
+    private void UpdateVerticalSyncLine() =>
+        VerticalSyncLine = Math.Min(Rows * LinesPerRow, Trs80Model2Timing.LinesPerFrame - 20);
 
     /// <inheritdoc/>
     public int Width => 640;
@@ -150,20 +156,29 @@ public sealed class Trs80Model2Video : IVideoSource, ICharacterSet
     public byte Displayed(int row, int column) => Read(StartAddress + (row * Columns) + column);
 
     /// <summary>
-    ///  Reads a 6845 register: only the cursor address (R14, R15) reads back.
+    ///  Reads the selected 6845 register: as on the Hitachi HD6845S, the start address, cursor and light pen
+    ///  registers, R12-R17, read back, and the others read as 0.
     /// </summary>
     /// <returns>The value.</returns>
-    internal byte CrtcRead() => _register is 14 or 15 ? _registers[_register] : (byte)0;
+    internal byte CrtcRead() => _crtc.Read(1);
 
     /// <summary>
-    ///  Writes the 6845's address register (<paramref name="data"/> false) or the register it selects.
+    ///  Writes the 6845's address register (<paramref name="data"/> false) or the register it selects, with the bits
+    ///  the 6845 doesn't keep cleared; the light pen registers, R16 and R17, can't be written.
     /// </summary>
     /// <param name="data">Whether the selected register is written.</param>
     /// <param name="value">The value.</param>
     internal void CrtcWrite(bool data, byte value)
     {
-        if (!data) { _register = value & 0x1F; }
-        else if (_register < _registers.Length) { _registers[_register] = value; }
+        _crtc.Write(data ? 1 : 0, value);
+        if (data) { UpdateVerticalSyncLine(); }
+    }
+
+    private void SetRegister(int register, byte value)
+    {
+        _crtc.Write(0, (byte)register);
+        _crtc.Write(1, value);
+        UpdateVerticalSyncLine();
     }
 
     /// <summary>
@@ -177,7 +192,7 @@ public sealed class Trs80Model2Video : IVideoSource, ICharacterSet
             // The picture is latched as the beam leaves the active area, where vertical sync starts.
             if (CycleInFrame != VerticalSyncLine * Trs80Model2Timing.CyclesPerLine) { return false; }
             Array.Copy(_ram, _scanned, _ram.Length);
-            Array.Copy(_registers, _scannedRegisters, _registers.Length);
+            _crtc.Registers.CopyTo(_scannedRegisters);
             _scannedWide = WideCharacters;
             _scannedBlank = Blanked;
             return true;
@@ -196,7 +211,7 @@ public sealed class Trs80Model2Video : IVideoSource, ICharacterSet
 
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels)[..(width * Height)];
         output.Fill(s_off);
-        byte[] registers = scanned ? _scannedRegisters : _registers;
+        ReadOnlySpan<byte> registers = scanned ? _scannedRegisters : _crtc.Registers;
         if (scanned ? _scannedBlank : Blanked) { return; }
         byte[] source = scanned ? _scanned : _ram;
         bool wide = scanned ? _scannedWide : WideCharacters;

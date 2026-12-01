@@ -480,6 +480,28 @@ public class Trs80Model2Tests
     }
 
     /// <summary>
+    ///  The 6845 reads back R12-R17 as the HD6845S does, and keeps only the bits each register has: R12's six, and
+    ///  none of the light pen's, which only a strobe latches.
+    /// </summary>
+    [TestMethod]
+    public void CrtcReadsBackAsTheHd6845S()
+    {
+        Trs80Model2Bus bus = Create(new()).Bus;
+        foreach ((int register, byte written, byte read) in new (int, byte, byte)[]
+        {
+            (1, 80, 0), (9, 9, 0), (12, 0xFF, 0x3F), (13, 0x5A, 0x5A), (14, 0xC1, 0x01), (15, 0x77, 0x77),
+            (16, 0x12, 0x00), (17, 0x34, 0x00)
+        })
+        {
+            bus.Out(0xFC, (byte)register);
+            bus.Out(0xFD, written);
+            bus.In(0xFD).Should().Be(read, "R{0} written ${1:X2}", register, written);
+        }
+
+        bus.Video.StartAddress.Should().Be(0x3F5A);
+    }
+
+    /// <summary>
     ///  The 6845's registers set the picture: rows, scanlines, the start address and the cursor.
     /// </summary>
     [TestMethod]

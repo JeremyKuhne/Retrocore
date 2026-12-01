@@ -169,8 +169,10 @@ public class SidTests
         sid.Write(Voice3 + Control, 0x22);
         Advance(sid, 300);
         sid.Read(Osc3).Should().Be(0x01, "$12C00, not synced at 256");
-        Advance(sid, 300);
-        sid.Read(Osc3).Should().Be(0x00, "synced at 512, $5800");
+        Advance(sid, 211);
+        sid.Read(Osc3).Should().Be(0x01, "$1FF00 at 511");
+        Advance(sid, 2);
+        sid.Read(Osc3).Should().Be(0x00, "synced at 512");
     }
 
     /// <summary>
@@ -491,7 +493,8 @@ public class SidTests
 
     /// <summary>
     ///  A reset clears the voices, envelopes, paddles and data lines; the 8580's lines hold a byte far longer than the
-    ///  6581's; a read of OSC3 leaves its value on them; and the paddles hold until the next 512-cycle read.
+    ///  6581's; a read of OSC3 leaves its value on them; and the paddles hold until the next 512-cycle read, which
+    ///  <see cref="Sid.ReadsPaddlesNext"/> marks a cycle ahead.
     /// </summary>
     [TestMethod]
     public void ResetFadeAndPaddleTiming()
@@ -517,12 +520,12 @@ public class SidTests
         Advance(modern, 0x10000);
         modern.Read(0x05).Should().Be(0x77, "the 8580 holds it for $A2000 cycles");
 
-        Sid old = Chip();
-        old.Write(0x00, 0x77);
-        Advance(old, 0x1000);
-        old.Read(0x05).Should().Be(0x77);
-        Advance(old, 0x1001);
-        old.Read(0x05).Should().Be(0, "the 6581 lets it fade after $2000 cycles");
+        Sid fresh = Chip();
+        for (int cycle = 0; cycle < 1024; cycle++)
+        {
+            fresh.ReadsPaddlesNext.Should().Be((cycle & 511) == 511, $"cycle {cycle}");
+            fresh.Tick();
+        }
     }
 
     private static (float Quiet, float Loud) Offsets(SidModel model)

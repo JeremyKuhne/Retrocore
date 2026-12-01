@@ -30,7 +30,8 @@ namespace Retrocore.Machines.Chips;
 ///   With no waveform selected the waveform holds the one shown as the control register was written, as the DAC's
 ///   lines float, so a gated voice holds a level rather than going quiet; the real lines fade, which is not modelled.
 ///   TEST fills the noise register with ones at once, where the chip takes a while and steps it as TEST clears, and
-///   noise with another waveform under TEST is pulled down to 0 by the held accumulator. All of these are provisional
+///   noise with the sawtooth, or a triangle the ring does not invert, under TEST is pulled down to 0 by the held
+///   accumulator, where with the pulse, high under TEST, it is not. All of these are provisional
 ///   (phase C1e).
 ///  </para>
 /// </remarks>

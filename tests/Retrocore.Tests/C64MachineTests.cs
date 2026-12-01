@@ -44,7 +44,7 @@ public class C64MachineTests
     }
 
     /// <summary>
-    ///  The unfinished 64 (no SID or devices, unknown to the debugger) stays out of the public API, so no host
+    ///  The unfinished 64 (no devices, unknown to the debugger) stays out of the public API, so no host
     ///  can pick it up as a supported machine.
     /// </summary>
     [TestMethod]
@@ -341,26 +341,33 @@ public class C64MachineTests
     }
 
     /// <summary>
-    ///  The SID reads the paddles of the control port CIA 1's PA6 and PA7 choose: the kernal leaves PA6 high, port 1.
+    ///  The SID reads the paddles of the control port CIA 1's PA6 and PA7 pins choose: PA6 high port 1, PA7 high port
+    ///  2, both the lower of each pair, neither <c>$FF</c>.
     /// </summary>
+    /// <param name="select">What CIA 1's port A drives.</param>
+    /// <param name="x">POTX's expected reading.</param>
+    /// <param name="y">POTY's expected reading.</param>
     [TestMethod]
-    public void PaddlesComeThroughTheChosenPort()
+    [DataRow(0x40, 40, 70)]
+    [DataRow(0x80, 60, 50)]
+    [DataRow(0xC0, 40, 50)]
+    [DataRow(0x00, 0xFF, 0xFF)]
+    public void PaddlesComeThroughTheChosenPort(int select, int x, int y)
     {
         C64Machine machine = Machine();
         RunToReady(machine);
-        machine.Bus.Paddles[0] = 40;
-        machine.Bus.Paddles[1] = 50;
-        machine.Bus.Paddles[2] = 60;
-        machine.Bus.Paddles[3] = 70;
-        machine.Run(1024);
-        machine.Bus.Peek(0xD419).Should().Be(40);
-        machine.Bus.Peek(0xD41A).Should().Be(50);
 
+        // The kernal's keyboard scan writes port A each jiffy; with its interrupt masked, port A stays as written.
+        machine.Bus.Write(0xDC0D, 0x7F);
         machine.Bus.Write(0xDC02, 0xFF);
-        machine.Bus.Write(0xDC00, 0xBF);
+        machine.Bus.Write(0xDC00, (byte)select);
+        machine.Bus.Paddles[0] = 40;
+        machine.Bus.Paddles[1] = 70;
+        machine.Bus.Paddles[2] = 60;
+        machine.Bus.Paddles[3] = 50;
         machine.Run(1024);
-        machine.Bus.Peek(0xD419).Should().Be(60, "PA7 high, PA6 low: port 2");
-        machine.Bus.Peek(0xD41A).Should().Be(70);
+        machine.Bus.Peek(0xD419).Should().Be((byte)x);
+        machine.Bus.Peek(0xD41A).Should().Be((byte)y);
     }
 
     // The kernal's unshifted PETSCII for each key.

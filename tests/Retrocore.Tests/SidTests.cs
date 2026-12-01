@@ -182,7 +182,7 @@ public class SidTests
 
         sid.Write(Voice3 + SustainRelease, 0xF0);
         int delay = Until(sid, () => sid.Read(Env3) != 255);
-        delay.Should().Be(32768 - 1000 + 9, "the counter runs from 1,000 to 32,767, wraps, and reaches 9");
+        delay.Should().Be(32767 - 1000 + 9, "the 15-bit LFSR runs from 1,000 through its 32,767 states to 9");
     }
 
     /// <summary>
@@ -255,6 +255,18 @@ public class SidTests
         three.FlushAudio();
         off.Spread.Should().BeLessThan(0.01f, "voice 3 is off");
 
+        // Filtered, OFF does not silence it.
+        three.Write(0x15, 7);
+        three.Write(0x16, 0xFF);
+        three.Write(0x17, 0x04);
+        three.Write(0x18, 0x9F);
+        Advance(three, 100_000);
+        three.FlushAudio();
+        off.Clear();
+        Advance(three, 20_000);
+        three.FlushAudio();
+        off.Spread.Should().BeGreaterThan(0.1f, "voice 3 is filtered");
+
         // The step a volume write makes, before the sink's 20 Hz high-pass takes the DC away, is the sound heard.
         (float quiet, float loud) = Offsets(SidModel.Mos6581);
         (loud - quiet).Should().BeGreaterThan(0.05f, "the 6581's volume alone moves the output");
@@ -263,8 +275,8 @@ public class SidTests
     }
 
     /// <summary>
-    ///  The low-pass filter at its lowest cutoff takes most of a 4 kHz sawtooth away, where a voice not filtered keeps
-    ///  it.
+    ///  The low-pass filter at its lowest cutoff, 30 Hz, takes most of a 256 Hz sawtooth away, where a voice not filtered
+    ///  keeps it; at its highest, 12 kHz, it passes most of it.
     /// </summary>
     [TestMethod]
     public void LowPassFilterAttenuates()
@@ -291,6 +303,171 @@ public class SidTests
         float direct = Play(0x00);
         float filtered = Play(0x01);
         filtered.Should().BeLessThan(direct / 10);
+
+        Sid open = Chip();
+        SampleRecorder passed = new();
+        open.AudioSink = passed;
+        SetFrequency(open, 0, 0x10C0);
+        open.Write(SustainRelease, 0xF0);
+        open.Write(Control, 0x21);
+        open.Write(0x15, 7);
+        open.Write(0x16, 0xFF);
+        open.Write(0x17, 0x01);
+        open.Write(0x18, 0x1F);
+        Advance(open, 50_000);
+        passed.Clear();
+        Advance(open, 50_000);
+        open.FlushAudio();
+        passed.Spread.Should().BeGreaterThan(direct / 2);
+    }
+
+    /// <summary>
+    ///  The noise register steps as the specification gives it: from all ones, each rise of bit 19 shifts in bit 22
+    ///  exclusive-or bit 17, and OSC3 reads bits 20, 18, 14, 11, 9, 5, 2 and 0.
+    /// </summary>
+    [TestMethod]
+    public void NoiseFollowsItsRegisterForManySteps()
+    {
+        Sid sid = Chip();
+        SetFrequency(sid, 2, 0x8000);
+        sid.Write(Voice3 + Control, 0x80);
+        int register = 0x7FFFFF;
+        int[] taps = [20, 18, 14, 11, 9, 5, 2, 0];
+        for (int step = 0; step < 200; step++)
+        {
+            Advance(sid, 32);
+            register = ((register << 1) | (((register >> 22) ^ (register >> 17)) & 1)) & 0x7FFFFF;
+            int expected = 0;
+            for (int bit = 0; bit < 8; bit++)
+            {
+                expected |= ((register >> taps[bit]) & 1) << (7 - bit);
+            }
+
+            sid.Read(Osc3).Should().Be((byte)expected, $"step {step}");
+        }
+    }
+
+    /// <summary>
+    ///  Noise with another waveform pulls the noise register's bits down with the AND, every cycle, so it locks up at
+    ///  0 the same way whether the sound is heard or OSC3 is read; a peek changes nothing.
+    /// </summary>
+    [TestMethod]
+    public void CombinedNoiseLocksUpTheSameHeardOrNot()
+    {
+        byte[] Run(bool listen, bool read)
+        {
+            Sid sid = Chip();
+            if (listen)
+            {
+                sid.AudioSink = new SampleRecorder();
+            }
+
+            SetFrequency(sid, 2, 0x2345);
+            sid.Write(Voice3 + 3, 0x08);
+            sid.Write(Voice3 + Control, 0xC0);
+            List<byte> seen = [];
+            for (int step = 0; step < 100; step++)
+            {
+                Advance(sid, 97);
+                if (read)
+                {
+                    sid.Read(Osc3);
+                }
+
+                seen.Add(sid.Peek(Osc3));
+            }
+
+            return [.. seen];
+        }
+
+        byte[] quiet = Run(listen: false, read: false);
+        Run(listen: true, read: false).Should().Equal(quiet);
+        Run(listen: false, read: true).Should().Equal(quiet);
+        quiet[^1].Should().Be(0, "noise and pulse pull the register down to 0");
+    }
+
+    /// <summary>
+    ///  The pulse width takes only the low four bits of its high register, and the AND of the sawtooth and the pulse
+    ///  is the sawtooth while the pulse is high.
+    /// </summary>
+    [TestMethod]
+    public void PulseWidthAndCombinedWaveforms()
+    {
+        Sid sid = Chip();
+        SetFrequency(sid, 2, 0x8000);
+        sid.Write(Voice3 + 2, 0x00);
+        sid.Write(Voice3 + 3, 0xF8);
+        sid.Write(Voice3 + Control, 0x40);
+        Advance(sid, 256);
+        sid.Read(Osc3).Should().Be(0xFF, "the width is $800, its top four bits ignored");
+
+        sid.Write(Voice3 + Control, 0x60);
+        sid.Read(Osc3).Should().Be(0x80, "sawtooth $800 AND a high pulse");
+        Advance(sid, 256);
+        sid.Read(Osc3).Should().Be(0x00, "sawtooth $000, pulse low");
+    }
+
+    /// <summary>
+    ///  Decay stops at the sustain level, the nibble times 17; rate 1 steps every 32 cycles; and an attack begun at 255
+    ///  wraps the envelope to 0, where it freezes until the next gate (release rate 0, so the delay bug does not hold it).
+    /// </summary>
+    [TestMethod]
+    public void EnvelopeSustainsAndFreezesOnTheWrap()
+    {
+        Sid sid = Chip();
+        sid.Write(Voice3 + AttackDecay, 0x10);
+        sid.Write(Voice3 + SustainRelease, 0x80);
+        sid.Write(Voice3 + Control, 0x01);
+        Until(sid, () => sid.Read(Env3) == 1).Should().Be(32, "rate 1's period");
+        Until(sid, () => sid.Read(Env3) == 255);
+        Advance(sid, 200_000);
+        sid.Read(Env3).Should().Be(0x88, "sustain 8 holds at $88");
+
+        Sid wrap = Chip();
+        wrap.Write(Voice3 + AttackDecay, 0x00);
+        wrap.Write(Voice3 + SustainRelease, 0xF0);
+        wrap.Write(Voice3 + Control, 0x01);
+        Until(wrap, () => wrap.Read(Env3) == 255);
+        wrap.Write(Voice3 + Control, 0x00);
+        wrap.Write(Voice3 + Control, 0x01);
+        Until(wrap, () => wrap.Read(Env3) == 0);
+        Advance(wrap, 50_000);
+        wrap.Read(Env3).Should().Be(0, "the wrap froze it");
+        wrap.Write(Voice3 + Control, 0x00);
+        Advance(wrap, 50_000);
+        wrap.Read(Env3).Should().Be(0);
+        wrap.Write(Voice3 + Control, 0x01);
+        Advance(wrap, 100);
+        wrap.Read(Env3).Should().BeGreaterThan(0, "a new gate starts the attack");
+    }
+
+    /// <summary>
+    ///  A reset clears the voices, envelopes, paddles and data lines; the 8580's lines hold a byte far longer than the
+    ///  6581's; a read of OSC3 leaves its value on them; and the paddles hold until the next 512-cycle read.
+    /// </summary>
+    [TestMethod]
+    public void ResetFadeAndPaddleTiming()
+    {
+        Sid sid = Chip();
+        SetFrequency(sid, 2, 0x1000);
+        sid.Write(Voice3 + SustainRelease, 0xF0);
+        sid.Write(Voice3 + Control, 0x21);
+        sid.PaddleX = 9;
+        Advance(sid, 511);
+        sid.Read(0x19).Should().Be(0xFF, "not yet read");
+        sid.Tick();
+        sid.Read(0x19).Should().Be(9);
+        sid.Read(Osc3).Should().Be(sid.Peek(0x00), "the read left OSC3 on the lines");
+        sid.Reset();
+        sid.Read(Osc3).Should().Be(0);
+        sid.Read(Env3).Should().Be(0);
+        sid.Read(0x19).Should().Be(0xFF);
+        sid.Read(0x00).Should().Be(0xFF, "the read of POTX left $FF on the lines");
+
+        Sid modern = new(SidModel.Mos8580, 1_000_000);
+        modern.Write(0x00, 0x77);
+        Advance(modern, 0x10000);
+        modern.Read(0x05).Should().Be(0x77, "the 8580 holds it for $A2000 cycles");
     }
 
     private static (float Quiet, float Loud) Offsets(SidModel model)

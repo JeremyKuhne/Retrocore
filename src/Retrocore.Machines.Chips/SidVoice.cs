@@ -20,8 +20,16 @@ namespace Retrocore.Machines.Chips;
 ///   The envelope is an 8-bit counter stepped when a 15-bit rate counter reaches the period of its rate: up in
 ///   attack to 255, then down in decay to the sustain level, and down in release to 0, where it freezes until the
 ///   next attack. Decay and release step it only every 1, 2, 4, 8, 16 or 30 periods, as its value passes 255, 93, 54,
-///   26, 14 and 6, which shapes them like an exponential. The rate counter only resets on reaching the period, so a
-///   rate lowered below the count runs on to 32,768 first: the ADSR delay bug.
+///   26, 14 and 6, which shapes them like an exponential. The rate counter is a 15-bit LFSR of 32,767 states that only
+///   resets on reaching the period, so a rate lowered below the count runs on through all its states first: the ADSR
+///   delay bug. An attack that starts at 255 wraps the counter to 0, which freezes it there too.
+///  </para>
+///  <para>
+///   The rate periods, the exponential thresholds and the noise's taps are the chip's as published measurements of it
+///   give them, and match perfect6581, a netlist simulation of its digital parts. With no waveform selected the
+///   waveform holds the last one shown, as the DAC's lines float; the real lines fade, which is not modelled. TEST fills
+///   the noise register with ones at once, where the chip takes a while and steps it as TEST clears; both are
+///   provisional (phase C1e).
 ///  </para>
 /// </remarks>
 internal sealed class SidVoice
@@ -36,6 +44,7 @@ internal sealed class SidVoice
     private static readonly int[] s_noiseTaps = [20, 18, 14, 11, 9, 5, 2, 0];
 
     private bool _bit19;
+    private int _held;
 
     /// <summary>
     ///  Gets or sets the frequency, the step the accumulator adds each cycle.
@@ -99,12 +108,23 @@ internal sealed class SidVoice
     private bool HoldZero { get; set; } = true;
 
     /// <summary>
+    ///  Gets whether SYNC is set.
+    /// </summary>
+    public bool Syncs => (Control & 2) != 0;
+
+    /// <summary>
     ///  Writes the control register: a rising GATE starts the attack and a falling one the release, and TEST fills the
-    ///  noise register with ones.
+    ///  noise register with ones. Clearing every waveform holds the one shown last.
     /// </summary>
     /// <param name="value">The value.</param>
-    public void WriteControl(byte value)
+    /// <param name="ringSource">The ring modulator's source, the voice before this one.</param>
+    public void WriteControl(byte value, SidVoice ringSource)
     {
+        if ((value & 0xF0) == 0 && (Control & 0xF0) != 0)
+        {
+            _held = Waveform(ringSource);
+        }
+
         bool gate = (value & 1) != 0;
         if (gate && (Control & 1) == 0)
         {
@@ -150,21 +170,31 @@ internal sealed class SidVoice
     }
 
     /// <summary>
-    ///  Resets the accumulator as the sync source's bit 23 rises, when SYNC is set.
+    ///  Resets the accumulator, as the sync source's bit 23 rises with SYNC set; a voice reset so makes no rise of its
+    ///  own this cycle.
     /// </summary>
-    /// <param name="source">The voice before this one, which syncs it.</param>
-    public void Synchronize(SidVoice source)
+    public void ResetBySync()
     {
-        if ((Control & 2) != 0 && source.MsbRose)
+        Accumulator = 0;
+        MsbRose = false;
+    }
+
+    /// <summary>
+    ///  Lets the waveform pull the noise register: noise with another waveform clears the register's bits the AND leaves
+    ///  low, as the chip's lines pull them down, each cycle, whether the waveform is read or not.
+    /// </summary>
+    /// <param name="ringSource">The ring modulator's source, the voice before this one.</param>
+    public void Settle(SidVoice ringSource)
+    {
+        if ((Control & 0x80) != 0 && (Control & 0x70) != 0)
         {
-            Accumulator = 0;
+            ClearNoise(Waveform(ringSource));
         }
     }
 
     /// <summary>
     ///  Gets the 12-bit waveform the control register selects: the AND of each selected one's bits, as the waveforms
-    ///  pull the same lines, or 0 with none. Noise with another waveform clears the noise register's bits the AND
-    ///  leaves low, as the chip's lines pull them down.
+    ///  pull the same lines, or with none the one shown last. Reading it changes nothing.
     /// </summary>
     /// <param name="ringSource">The ring modulator's source, the voice before this one.</param>
     /// <returns>The waveform.</returns>
@@ -173,7 +203,7 @@ internal sealed class SidVoice
         int selected = Control >> 4;
         if (selected == 0)
         {
-            return 0;
+            return _held;
         }
 
         int output = 0xFFF;
@@ -201,10 +231,6 @@ internal sealed class SidVoice
         if ((selected & 8) != 0)
         {
             output &= NoiseOutput();
-            if (selected != 8)
-            {
-                ClearNoise(output);
-            }
         }
 
         return output;
@@ -222,7 +248,7 @@ internal sealed class SidVoice
             _ => SustainRelease & 15
         };
 
-        RateCounter = (RateCounter + 1) & 0x7FFF;
+        RateCounter = (RateCounter + 1) % 0x7FFF;
         if (RateCounter != s_ratePeriods[rate])
         {
             return;
@@ -232,6 +258,11 @@ internal sealed class SidVoice
         if (State == SidEnvelopeState.Attack)
         {
             ExponentialCounter = 0;
+            if (HoldZero)
+            {
+                return;
+            }
+
             Envelope = (Envelope + 1) & 0xFF;
             if (Envelope == 0xFF)
             {
@@ -267,6 +298,7 @@ internal sealed class SidVoice
         Accumulator = 0;
         Noise = 0x7FFFFF;
         _bit19 = MsbRose = false;
+        _held = 0;
         Envelope = RateCounter = ExponentialCounter = 0;
         ExponentialPeriod = 1;
         HoldZero = true;

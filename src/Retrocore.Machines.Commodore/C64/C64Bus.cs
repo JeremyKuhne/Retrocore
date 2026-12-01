@@ -27,9 +27,10 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   the VIC-II read in the cycle's first half, and so do a colour RAM read's top four bits.
 ///  </para>
 ///  <para>
-///   The SID's paddle inputs come through a 4066 switch that CIA 1's PA6 and PA7 drive: PA6 high connects control
-///   port 1's two paddles, PA7 high port 2's. With both high the lower reading wins, as the two resistances in parallel
-///   charge the capacitor faster; with neither, the SID reads <c>$FF</c>.
+///   The SID's paddle inputs come through a 4066 switch that CIA 1's PA6 and PA7 pins drive: PA6 high connects control
+///   port 1's two paddles, PA7 high port 2's. With both high the two resistances in parallel read lower than either,
+///   taken here as the lower of the two; with neither, the SID reads <c>$FF</c>. Which pin chooses which port is from
+///   the 64's references, to be checked with the rest in phase C1e.
 ///  </para>
 ///  <para>
 ///   CIA 1 (<c>$DC00</c>), whose interrupt is the IRQ with the VIC-II's: port A drives the keyboard's columns and port
@@ -394,7 +395,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     /// </summary>
     internal void UpdatePaddles()
     {
-        byte select = Cia1.PortAOutput;
+        byte select = Cia1.PortA;
         byte x = 0xFF;
         byte y = 0xFF;
         if ((select & 0x40) != 0)
@@ -510,7 +511,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
             case 0 or 1 or 2 or 3:
                 return sideEffects ? Vic.Read(address) : Vic.Peek(address);
             case 4 or 5 or 6 or 7:
-                return Sid.Read(address);
+                return sideEffects ? Sid.Read(address) : Sid.Peek(address);
             case 8 or 9 or 0xA or 0xB:
                 return (byte)((Vic.LastFetch & 0xF0) | _colourRam[address & 0x3FF]);
             case 0xC:

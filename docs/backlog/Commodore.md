@@ -588,8 +588,12 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
   fades; the 64's 4066 switch gives the SID the paddles of the port CIA 1's PA6 and PA7 choose.
 - The sound: each voice's waveform times its envelope, a state-variable filter from 30 Hz to 12 kHz with Q from 0.707
   to 2.1, voice 3 off, and the volume, with the 6581's DC offset so the volume alone plays samples.
-- Provisional until checked against the chip (C1e): combined waveforms, the filter's curves, the DAC, the offset's
-  size, and how fast the data lines fade. perfect6581 (MIT, a transistor-level simulation of the 6581's digital parts
+- Provisional until checked against the chip (C1e): combined waveforms, the filter's curves (the same mapping for
+  both models), the DAC, the offset's size, how fast the data lines fade (the 8580's $A2000 cycles especially), what
+  a voice outputs with no waveform selected (held here), and the paddles' polarity through the 4066.
+- Not modelled: the EXT IN pin, and the filter while no sink listens (it idles, since nothing hears it).
+- Sources: the register and envelope facts follow the 6581 data sheet, public descriptions of the chip and the
+  perfect6581 reference (MIT); no reSID (GPL) code was used. perfect6581 (MIT, a transistor-level simulation of the 6581's digital parts
   from its netlist) was read as a reference; building it as an oracle for OSC3 and ENV3 waits on approval to run it.
 - The 64 runs about 14-16 times real time silent at `READY.` and 10-11 with a voice playing through the filter.
 

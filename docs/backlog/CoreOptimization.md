@@ -296,7 +296,7 @@ The last profile: the inlined `Apple2Machine.Run` (device ticks, IRQ wiring) 57%
 
 | Candidate | Exact? | Estimate | Cost |
 | --- | --- | --- | --- |
-| Lazy catch-up for the AYs: advance them in bulk when read or written | Yes, if each catch-up reproduces the per-cycle counters | Unmeasured (the profile above puts `Ay38910.Tick` at 6%); the estimate for the AYs and VIAs together was up to 7% | Medium: each AY's tone, noise and envelope counters need a closed form, though an AY raises no interrupt. The VIAs' part is done (P-H1, #366: +6.0% with a Mockingboard, in the machine-loop changes below). |
+| Lazy catch-up for the AYs: advance them in bulk when read or written | Yes, if each catch-up reproduces the per-cycle counters | Done (P-H5, #375): +19.3% host and +25.3% `RunCycles` with a Mockingboard, in the lazy-chip changes below | Medium: each AY's tone, noise and envelope counters need a closed form, though an AY raises no interrupt. The VIAs' part is done (P-H1, #366: +6.0% with a Mockingboard, in the machine-loop changes below). |
 | Cache the AY output, recomputing it only when a tone, noise or envelope state or a register changes | Yes | Only with a sink attached (AppleSharp) | Small. |
 | Video scan: skip the per-cycle capture in blanking, or batch a scanline | Yes, if the floating bus stays per cycle | Part of 13% | Medium. |
 
@@ -967,3 +967,162 @@ each run's error was under 1.4% of its mean. These are render costs, not emulate
 | Model I video: draw by character cell, each cell's line of dots once (P-L13, #359) | `Trs80RenderBenchmarks.Model1` | 95.58, 96.36 | 37.33, 35.59 | 62% | Kept. `Trs80RenderExactnessTests.Model1FramesAreUnchanged` matches the old renderer's frame hashes. |
 | | `Model1Wide` (32 characters) | 109.93, 109.85 | 25.71, 25.65 | 77% | Kept. |
 | Model 100 LCD: draw by driver column, its page and bit once a line (P-L13, #359) | `Model100` | 26.61, 26.48 | 6.10, 4.66 | 80% | Kept. `Model100FramesAreUnchanged` matches the old renderer's. |
+
+## Lazy chips, a register split and an idle count (2026-11-30)
+
+Each change was measured on the same machine with interleaved rounds, AB/BA or ABBA; each section names its base and
+rounds, and its load where the run recorded it. Medians unless a section says otherwise. As elsewhere in this ledger, a gain is positive when faster:
+for `MachineLoopBenchmarks` rows in ns per emulated cycle, a gain is the drop in time; for Desktop rows in MHz from
+`--benchmark 5`, the rise in rate.
+
+### Mockingboard: the AYs run only when heard or changed (P-H5, #375)
+
+Four ABBA rounds against `main` 107b3f2d with the new benchmark cherry-picked, load 1–29%. The busier rounds were the
+change's, so these understate the gain.
+
+| Workload | Before | After | Gain | Decision |
+| --- | ---: | ---: | ---: | --- |
+| IIe + Mockingboard Desktop benchmark, host (no sink) | 45.47 MHz | 54.23 MHz | 19.3% | Kept. |
+| IIe + Mockingboard, `RunCycles` | 42.27 MHz | 52.97 MHz | 25.3% | Kept. |
+| `Apple2AudioBenchmarks.PlayingMockingboard` | 5.11 ns | 5.34 ns | −0.23 ns | Kept: about 1% of a 21 ns IIe cycle. |
+| `WithMockingboard` (reads, no ticks; artificial) | | | −0.28 ns | Kept. |
+| `Muted`, `Speaker` | | | none | Kept. |
+
+- The first version caught up on every read, at +2 ns a cycle while listening. Not kept.
+- The kept design ticks the AYs eagerly while their output was read the cycle before, and keeps an at-the-clock flag.
+- Run-equals-step parity held on every IIe run.
+- Feeding the integrator in runs is held back: `Advance` is not bit-identical to `Tick`.
+
+### Registers apart from internal latches (A4, #383)
+
+A refactor, accepted as neutral. Four ABBA rounds against `main` 301130a6, BenchmarkDotNet short job, affinity `0x50`,
+load 9–16%, no disturbed rounds:
+
+| Workload | `main` | A4 | Gain |
+| --- | ---: | ---: | ---: |
+| Z80 `StepCycles` | 1.747 ns | 1.760 ns | −0.7% |
+| 8080 `StepCycles` | 2.418 ns | 2.321 ns | 4.0% |
+| 6809 `StepCycles` | 3.438 ns | 3.456 ns | −0.5% |
+| trs80-model1 | 6.776 ns | 6.874 ns | −1.5% |
+| trs80-model3 | 7.462 ns | 7.445 ns | 0.2% |
+| coco2 | 17.969 ns | 17.984 ns | −0.1% |
+| coco3 | 19.803 ns | 19.651 ns | 0.8% |
+| trs80-model100 | 9.651 ns | 9.668 ns | −0.2% |
+| Fast Model I CLOAD (a 212 s tape) | 7.96 s | 8.05 s | −1.2% |
+
+Kept. Every range overlaps. altair-cpm is bimodal, 5.6–9.0 ns a round on both sides, so it tells nothing.
+
+### The WD controller's idle T-states counted, and the Apple III's Disk II idle on half clocks (P-H2a, #388)
+
+The first A/B, on the PR's first commit against f2eb1796, two AB/BA rounds, each side starting at load 12% or less:
+
+| Workload | Unit | Gain |
+| --- | --- | ---: |
+| Desktop boot, Model I | host MHz | 9.7% |
+| Desktop boot, Model III | host MHz | 14.1% |
+| Desktop boot, Model II | host MHz | 8.1% |
+| Desktop boot, Kaypro | host MHz | 5.1% |
+| trs80-model1-fdc | ns/cycle | 20.2% |
+| trs80-model1-fdc-active | ns/cycle | 6.8% |
+| kaypro2 | ns/cycle | 3.5% |
+| kaypro2-active | ns/cycle | 7.5% |
+| coco2-fdc | ns/cycle | 4.2% |
+| coco2-fdc-active | ns/cycle | 6.1% |
+| trs80-model2 | ns/cycle | 4.3% |
+| trs80-model3-fdc | ns/cycle | 2.0% |
+| atari800-810-active | ns/cycle | −8.4%: 91.9 → 99.6 ns, no overlap |
+
+The Atari 810 regressed: it settled the controller's idle ticks by division, on every cycle through `IndexPulse`. Two
+fixes followed: a division-free path for short settles, and an `IndexPulse` setter that leaves an unchanged level
+alone. The rerun, with both arms on #385's branch (`main` 89bb55b8 with #385), two AB/BA rounds, load 0–4%, no
+disturbed rounds:
+
+| Workload | Unit | Gain |
+| --- | --- | ---: |
+| atari800-810-active | ns/cycle | 0.4%: 92.53 → 92.20 ns |
+| atari800-810 | ns/cycle | 0.3% |
+| trs80-model3-fdc-active | ns/cycle | −0.2% |
+| trs80-model2 | ns/cycle | 5.1% |
+| trs80-model2-active | ns/cycle | 1.9% |
+| apple3 | ns/cycle | 2.5% |
+| apple3-active | ns/cycle | −1.1%, ranges overlap |
+| Desktop boot, Apple III | host MHz | 2.8% |
+| Desktop boot, Atari 810 | host MHz | −0.4% |
+
+Kept, with both fixes. The other rows stand from the first A/B. The BBC's 8271 was left alone: its idle tick is
+already minimal once the head unloads.
+
+### P-H2b: the 4040's and 810's RIOT and MIOT kept lazily, not shipped
+
+Branch `perf/lazy-riot` 98d392f5 against 8ff766f3, two AB/BA rounds:
+
+| Workload | Before | After | Gain |
+| --- | ---: | ---: | ---: |
+| pet-4040 | 61.05 ns | 60.52 ns | 0.9% |
+| pet-4040-active | 86.51 ns | 87.34 ns | −1.0% |
+| atari800-810 | | | −0.9% |
+| atari800-810-active | | | −1.4% |
+| Desktop boot, PET + 4040 | 14.64 MHz | 14.91 MHz | 1.8% |
+| Desktop boot, Atari 810 | 11.00 MHz | 10.62 MHz | −3.5%, with one outlier run (10.07 against 11.17) |
+
+Not shipped: no gain. Parked, with the branch, for P-H2d, where sleeping drives need the lazy timers.
+
+### PGO refreshed after the chips moved (D4, #384)
+
+Moving the chips into `Retrocore.Machines.Chips` (#376, #380) orphaned the profile's VIA and AY entries. The profile
+was retrained on 89bb55b8 with the existing four workloads, and now keys 26 `Via6522` and 12 `Ay38910` methods to
+`Machines.Chips`. Old and new profiles on the same source, AOT, four ABBA rounds, `--benchmark 5`, affinity `0x50`,
+load 0–12%, except two runs: a base run of the silent IIe in round 1 (37%) and a candidate run of the playing IIe in
+round 4 (16%). Medians, old profile then new:
+
+| Workload | Host | `RunCycles` | `StepCycle` |
+| --- | --- | --- | --- |
+| IIe + Mockingboard, playing | 34.82 → 36.31 MHz (4.3%) | 34.70 → 36.25 MHz (4.5%) | 23.44 → 25.24 MHz (7.7%) |
+| IIe + Mockingboard, silent | 38.74 → 40.39 MHz (4.3%) | 38.84 → 40.48 MHz (4.2%) | 32.34 → 35.98 MHz (11.3%) |
+| PET | 37.03 → 37.41 MHz (1.0%) | 0.8% | 0.0% |
+
+Kept. Parity passed on all 48 runs.
+
+### PIA 6821: one-cycle C2 pulses, ended lazily (D4, #386)
+
+AB/BA against `main` 58773253, load 1–11%, ns per emulated cycle:
+
+| Version | pet | coco2 | atari800 | Decision |
+| --- | ---: | ---: | ---: | --- |
+| The pulse ended each cycle | −2.5% (−2.4% guarded) | | | Rejected. |
+| The pulse ended lazily | −1.4%: 18.88 → 19.14 | −1.0%: 20.27 → 20.48 | 1.7%, keeping its `Tick` | Kept: the user accepted the cost for the fix. |
+
+### One Z80 interrupt daisy chain for the Kaypro and the Model II (D4, #390)
+
+Against `main` 8ff766f3, load 0–12% but for runs disturbed at 20–25%. Means of the two runs a side. The first run,
+without inlining:
+
+| Workload | Before | After | Gain |
+| --- | ---: | ---: | ---: |
+| kaypro2 | 19.32 ns | 17.77 ns | 8.0% |
+| kaypro2-active | 22.76 ns | 21.36 ns | 6.2% |
+| trs80-model2 | 36.74 ns | 34.76 ns | 5.4% |
+| trs80-model2-active | 42.67 ns | 41.02 ns | 3.9% |
+
+The kept code inlines the chain's `Request`, `Observe`, `PendingVector` and `Find`. With it:
+
+| Workload | Before | After | Gain |
+| --- | ---: | ---: | ---: |
+| trs80-model2 | 37.15 ns | 36.77 ns | 1% |
+| kaypro2 | 20.10 ns | 21.80 ns | none: bimodal, about 18 or 22 ns either side from run to run |
+| Kaypro boot, host | | | 18% |
+| Kaypro boot, `StepCycle` | | | −12% |
+| Model II boot, host | | | 4.5% |
+| Model II boot, `StepCycle` | | | 3% |
+
+Kept. Inlining fixed the Model II's `StepCycle`, which had measured −6%. The Kaypro's `StepCycle` at −12% costs only
+the debugger, and the user accepted it.
+
+### Pending
+
+- D4 PR 5: not merged yet.
+
+### Postponed
+
+To save credits, these wait: A5.3 and A5.4; D4 PRs 6–8; P-H2c and P-H2d; D5's capture for the remaining families; A9;
+feeding the P-H5 integrator in runs; the crystal-ratio clocks; and P-E2.

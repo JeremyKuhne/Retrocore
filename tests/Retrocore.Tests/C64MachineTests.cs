@@ -342,8 +342,8 @@ public class C64MachineTests
 
     /// <summary>
     ///  The joysticks pull CIA 1's lines low, port 2's stick port A's bits 0-4 and port 1's port B's, up, down, left,
-    ///  right and fire; through the keyboard's matrix port 1's stick reaches port B only where port A drives a column
-    ///  low, so a stick reads as keys, and its fire button pulls the light pen's pin.
+    ///  right and fire, whatever the CIA drives; port 1's fire button pulls the light pen's pin too, even when a
+    ///  debugger peeks the port before the cycle that notices the stick.
     /// </summary>
     [TestMethod]
     public void JoysticksPullCiaOnesLines()
@@ -363,8 +363,8 @@ public class C64MachineTests
         (machine.Bus.Peek(0xDC01) & 0x1F).Should().Be(0x13, "left and right pull PB2 and PB3 low");
 
         machine.Bus.Joystick1 = CommodoreJoystick.Fire;
-        machine.Run(1);
         machine.Bus.Peek(0xDC01).Should().Be(0xEF, "fire pulls PB4, the row SPACE is on");
+        machine.Run(1);
         machine.Bus.Vic.LightPen.Should().BeFalse("PB4 is the light pen's pin");
 
         machine.Bus.Joystick1 = CommodoreJoystick.None;
@@ -396,6 +396,29 @@ public class C64MachineTests
         machine.Run(1);
         machine.Bus.Peek(0xDC01).Should().Be(0xFD, "the stick pulls column 2, and R pulls row 1 with it");
         machine.Bus.Peek(0xDC00).Should().Be(0xFB);
+    }
+
+    /// <summary>
+    ///  Port 1's stick, on the keyboard's rows, reads through port A as the keys it meets, even with port B driven
+    ///  high: R (column 2, row 1) held, the stick pushed down (PB1) pulls R's column low.
+    /// </summary>
+    [TestMethod]
+    public void PortOnesStickReadsAsTheKeysOfItsRow()
+    {
+        C64Machine machine = Machine();
+        RunToReady(machine);
+        machine.Bus.Write(0xDC0D, 0x7F);
+        machine.Bus.Write(0xDC02, 0x00);
+        machine.Bus.Write(0xDC03, 0xFF);
+        machine.Bus.Write(0xDC01, 0xFF);
+        machine.Bus.Keyboard.Set(CommodoreKey.R, pressed: true);
+        machine.Run(1);
+        machine.Bus.Peek(0xDC00).Should().Be(0xFF, "no row is driven");
+
+        machine.Bus.Joystick1 = CommodoreJoystick.Down;
+        machine.Run(1);
+        machine.Bus.Peek(0xDC00).Should().Be(0xFB, "the stick pulls row 1, and R pulls column 2 with it");
+        machine.Bus.Peek(0xDC01).Should().Be(0xFD, "the stick wins over the CIA driving PB1 high");
     }
 
     /// <summary>

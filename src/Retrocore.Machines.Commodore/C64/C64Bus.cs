@@ -71,8 +71,8 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     private double _mainsPhase;
     private bool _restore;
     private int _keyboardVersion;
-    private CommodoreJoystick _joysticks1;
-    private CommodoreJoystick _joysticks2;
+    private CommodoreJoystick _joystick1;
+    private CommodoreJoystick _joystick2;
     private int _restorePulse;
 
     // The CIAs keep time against the bus's clock, which Tick advances, and the bus keeps their interrupts from one look
@@ -148,14 +148,15 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
 
     /// <summary>
     ///  Gets or sets the switches of the joystick in control port 1, which pull CIA 1's port B lines 0-4 low: up,
-    ///  down, left, right and fire. They share the lines with the keyboard's rows, so a stick held while the kernal
-    ///  scans reads as keys, and its fire button is the light pen's pin, PB4, too.
+    ///  down, left, right and fire. They share the lines with the keyboard's rows, so the stick held while the kernal
+    ///  scans reads as keys, and its fire button is the light pen's pin, PB4, too. A paddle pair's buttons are the
+    ///  same port's left and right.
     /// </summary>
     public CommodoreJoystick Joystick1 { get; set; }
 
     /// <summary>
     ///  Gets or sets the switches of the joystick in control port 2, which pull CIA 1's port A lines 0-4 low, the
-    ///  keyboard's columns, as port 1's pull port B's.
+    ///  keyboard's columns: the stick reaches port B as a pressed key in a column it pulls would.
     /// </summary>
     public CommodoreJoystick Joystick2 { get; set; }
 
@@ -357,9 +358,13 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         Keyboard.Tick();
 
         // A key or a stick that changes moves CIA 1's ports, and so the light pen's pin, at once.
-        if (_keyboardVersion != Keyboard.Version || _joysticks1 != Joystick1 || _joysticks2 != Joystick2)
+        // The last values seen are kept here only, so a debugger's peek, which reads the sticks too, cannot hide a
+        // change from the light pen.
+        if (_keyboardVersion != Keyboard.Version || _joystick1 != Joystick1 || _joystick2 != Joystick2)
         {
             _keyboardVersion = Keyboard.Version;
+            _joystick1 = Joystick1;
+            _joystick2 = Joystick2;
             UpdateInputs();
         }
 
@@ -388,10 +393,8 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     {
         // Each stick pulls its port's lines low, which the matrix carries to the other port as a key would: the
         // columns the processor drives meet port 2's stick, and the rows port 1's.
-        _joysticks1 = Joystick1;
-        _joysticks2 = Joystick2;
-        byte stick1 = (byte)~((int)_joysticks1 & 0x1F);
-        byte stick2 = (byte)~((int)_joysticks2 & 0x1F);
+        byte stick1 = (byte)~((int)Joystick1 & 0x1F);
+        byte stick2 = (byte)~((int)Joystick2 & 0x1F);
         byte columns = (byte)(Cia1.PortAOutput & stick2);
         byte rows = (byte)(Cia1.PortBOutput & stick1);
         Cia1.PortBInput = (byte)(Keyboard.ReadRows(columns) & stick1);

@@ -590,12 +590,31 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
   to 2.1, voice 3 off, and the volume, with the 6581's DC offset so the volume alone plays samples.
 - Provisional until checked against the chip (C1e): combined waveforms, the filter's curves (the same mapping for
   both models), the DAC, the offset's size, how fast the data lines fade (the 8580's $A2000 cycles especially), what
-  a voice outputs with no waveform selected (held here), and the paddles' polarity through the 4066.
+  a voice outputs with no waveform selected (held here), and the paddles' polarity through the 4066. The voice's
+  timing was since checked against perfect6581, below.
 - Not modelled: the EXT IN pin, and the filter while no sink listens (it idles, since nothing hears it).
 - Sources: the register and envelope facts follow the 6581 data sheet, public descriptions of the chip and the
-  perfect6581 reference (MIT); no reSID (GPL) code was used. perfect6581 (MIT, a transistor-level simulation of the 6581's digital parts
-  from its netlist) was read as a reference; building it as an oracle for OSC3 and ENV3 waits on approval to run it.
+  perfect6581 reference (MIT); no reSID (GPL) code was used.
 - The 64 runs about 14-16 times real time silent at `READY.` and 10-11 with a voice playing through the filter.
+
+**C1d checked against perfect6581 2026-12-01**, after it was approved as an oracle. perfect6581 (MIT) simulates the
+6581's netlist, its digital parts and of its voices only voice 3. `SidTraceTests` replays eight traces of it
+(`tests/Retrocore.Tests/SidTraces`, with the generator and how to rerun it), and voice 3 now matches it read for read:
+the sawtooth, triangle and pulse, ring with a source whose bit 23 is clear, the noise from reset through TEST, attack
+at every rate, decay to sustain, release at three rates through every divider step, and the ADSR delay bug. What it
+changed:
+
+- A write reaches its register after the cycle's clock; the pulse is high above the width, not at it; OSC3 reads the
+  sawtooth's bit 23 a cycle early; RING takes hold a cycle after its write and inverts while the source's bit 23 is
+  clear.
+- The noise register shifts the cycle after bit 19 rises; TEST holds it rather than filling it, and TEST's end
+  shifts it once with bit 17 inverted fed in, as a reset's end does (so a reset leaves `$7FFFFE`).
+- An envelope step lands 3 cycles after the rate counter's match, 4 with the exponential divider in use, and goes
+  the way the state is when it lands; a release begun at 0 before the freeze wraps to 255 (before, the counter went
+  negative).
+- Not checkable on it, so still provisional: sync, which needs voices 1 and 2; combined waveforms, which read 0
+  throughout on the netlist but not on measured 6581s, so they stay the AND; the slow fill of a TEST-held noise
+  register with ones and the fade of floating waveform lines, both analog; and everything after the DAC.
 
 #### C2. Tape, cartridges and the 1541
 

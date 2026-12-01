@@ -13,10 +13,11 @@ namespace Retrocore.Machines.Chips;
 ///   Each <see cref="Tick"/> is one φ2 cycle. The three voices' oscillators run first, then each voice whose SYNC bit is
 ///   set resets as the voice before it (voice 1's is voice 3) reaches its accumulator's bit 23, each decided from the
 ///   cycle's rises, a voice so reset making none of its own (when all three
-///   would, the rule has no answer and none resets); then the waveforms pull the noise registers, and the
-///   envelopes run. A voice's ring modulator takes the same voice before it, from the level of its bit 23. See
-///   <see cref="SidVoice"/> for the waveforms and envelopes, written from the 6581's data sheet and the counters and
-///   tables the chip is known by.
+///   would, the rule has no answer and none resets); then the waveforms pull the noise registers, the envelopes run,
+///   and last a write of the cycle reaches its register, so the cycle it is written in runs on the old values, as on
+///   the netlist. A voice's ring modulator takes the same voice before it, from the level of its bit 23. See
+///   <see cref="SidVoice"/> for the waveforms and envelopes, written from the 6581's data sheet and checked against
+///   perfect6581's simulation of its netlist.
 ///  </para>
 ///  <para>
 ///   The registers, at <c>$D400</c> on the 64, every 32 bytes. Each voice has seven, voice 1 at 0, voice 2 at 7 and voice
@@ -65,6 +66,7 @@ public sealed class Sid
     private byte _busValue;
     private int _busValueAge;
     private int _potCycle;
+    private int _pendingRegister = -1;
     private byte _potX = 0xFF;
     private byte _potY = 0xFF;
     private float _lowPass;
@@ -136,6 +138,7 @@ public sealed class Sid
     /// <returns>Its value.</returns>
     public byte Read(int register)
     {
+        ApplyWrite();
         byte value = Peek(register);
         if ((register & 0x1F) is >= 0x19 and <= 0x1C)
         {
@@ -155,21 +158,37 @@ public sealed class Sid
     {
         0x19 => _potX,
         0x1A => _potY,
-        0x1B => (byte)(_voices[2].Waveform(_voices[1]) >> 4),
+        0x1B => (byte)(_voices[2].ReadWaveform(_voices[1]) >> 4),
         0x1C => (byte)_voices[2].Envelope,
         _ => _busValue
     };
 
     /// <summary>
-    ///  Writes a register.
+    ///  Writes a register: the byte is on the data lines at once, and reaches the register at the end of the next
+    ///  <see cref="Tick"/>, or at the next read or write if one comes first.
     /// </summary>
     /// <param name="register">The register; the low five bits are decoded.</param>
     /// <param name="value">The value.</param>
     public void Write(int register, byte value)
     {
-        register &= 0x1F;
+        ApplyWrite();
         _busValue = value;
         _busValueAge = 0;
+        _pendingRegister = register & 0x1F;
+    }
+
+    // A write reaches the registers after the cycle's clock, so the cycle it is written in runs on the old values; a
+    // read or another write before the next tick, which the 64 never makes, takes it at once.
+    private void ApplyWrite()
+    {
+        if (_pendingRegister < 0)
+        {
+            return;
+        }
+
+        int register = _pendingRegister;
+        byte value = _busValue;
+        _pendingRegister = -1;
         if (register < 21)
         {
             SidVoice voice = _voices[register / 7];
@@ -258,6 +277,7 @@ public sealed class Sid
         one.ClockEnvelope();
         two.ClockEnvelope();
         three.ClockEnvelope();
+        ApplyWrite();
 
         if (_busValueAge < _busValueCycles && ++_busValueAge == _busValueCycles)
         {
@@ -294,6 +314,7 @@ public sealed class Sid
         _resonanceRouting = _modeVolume = _busValue = 0;
         _busValueAge = _busValueCycles;
         _potCycle = 0;
+        _pendingRegister = -1;
         _potX = _potY = 0xFF;
         _lowPass = _bandPass = 0;
         UpdateFilter();

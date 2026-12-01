@@ -576,6 +576,23 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
   `FORI=832TO894:POKEI,255:NEXT`, `FORI=0TO7:POKE2040+I,13:POKE53248+I*2,24+I*28:POKE53249+I*2,80+I*12:NEXT`,
   `POKE53269,255:POKE53277,255:POKE53271,255:POKE53276,255`.
 
+**C1d built 2026-12-01** after "Start C1d". `Sid`, `SidVoice`, `SidModel` and `SidEnvelopeState` in
+`Retrocore.Machines.Chips`, with `SidTests`; the 64's bus routes the paddles and offers the sound as its audio.
+
+- The voices: the 24-bit accumulator with TEST, SYNC and RING; the triangle, sawtooth, pulse and the 23-bit noise
+  register (bit 22 exclusive-or bit 17, stepped as bit 19 rises, read at bits 20, 18, 14, 11, 9, 5, 2 and 0);
+  combined waveforms as the AND of their parts, clearing the noise register's bits the AND leaves low.
+- The envelopes: the 15-bit rate counter and its periods, attack straight, decay and release through the
+  exponential divider (1, 2, 4, 8, 16, 30 at 255, 93, 54, 26, 14, 6), the freeze at 0, and the ADSR delay bug.
+- OSC3, ENV3, the paddles read every 512 cycles, and the write-only registers reading the last byte written until it
+  fades; the 64's 4066 switch gives the SID the paddles of the port CIA 1's PA6 and PA7 choose.
+- The sound: each voice's waveform times its envelope, a state-variable filter from 30 Hz to 12 kHz with Q from 0.707
+  to 2.1, voice 3 off, and the volume, with the 6581's DC offset so the volume alone plays samples.
+- Provisional until checked against the chip (C1e): combined waveforms, the filter's curves, the DAC, the offset's
+  size, and how fast the data lines fade. perfect6581 (MIT, a transistor-level simulation of the 6581's digital parts
+  from its netlist) was read as a reference; building it as an oracle for OSC3 and ENV3 waits on approval to run it.
+- The 64 runs about 14-16 times real time silent at `READY.` and 10-11 with a voice playing through the filter.
+
 #### C2. Tape, cartridges and the 1541
 
 - The Datasette on the 6510's port and CIA 1's FLAG, and turbo tapes that time pulses themselves.

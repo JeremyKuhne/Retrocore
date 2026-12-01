@@ -333,7 +333,7 @@ public sealed class Trs80Model3Machine : IMachine, IMachineClock, IMachineLifecy
     private static MemoryKind Kind(Trs80Model3MemoryArea area) => area switch
     {
         Trs80Model3MemoryArea.Rom => MemoryKind.Rom,
-        Trs80Model3MemoryArea.Unmapped => MemoryKind.None,
+        Trs80Model3MemoryArea.None => MemoryKind.None,
         Trs80Model3MemoryArea.Printer or Trs80Model3MemoryArea.Keyboard => MemoryKind.Io,
         _ => MemoryKind.Ram
     };

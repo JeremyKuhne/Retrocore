@@ -42,5 +42,5 @@ public enum AtariMemoryArea
     /// <summary>
     ///  Nothing: reads <c>$00</c> at <c>$C000-$CFFF</c> and <c>$FF</c> elsewhere.
     /// </summary>
-    Empty
+    None
 }

@@ -165,14 +165,14 @@ public sealed class Apple1MachineTests
         Apple1Bus bus = machine.Bus;
         bus.Area(0x0000).Should().Be(Apple1MemoryArea.Ram);
         bus.Area(0x1FFF).Should().Be(Apple1MemoryArea.Ram);
-        bus.Area(0x2000).Should().Be(Apple1MemoryArea.Unmapped);
+        bus.Area(0x2000).Should().Be(Apple1MemoryArea.None);
         bus.Area(0xE000).Should().Be(Apple1MemoryArea.Ram);
         bus.Area(0xEFFF).Should().Be(Apple1MemoryArea.Ram);
         bus.Area(0xC000).Should().Be(Apple1MemoryArea.CassetteInterface);
         bus.Area(0xC1FF).Should().Be(Apple1MemoryArea.CassetteRom);
         bus.Area(0xD010).Should().Be(Apple1MemoryArea.Pia);
         bus.Area(0xD0F3).Should().Be(Apple1MemoryArea.Pia);
-        bus.Area(0xD000).Should().Be(Apple1MemoryArea.Unmapped);
+        bus.Area(0xD000).Should().Be(Apple1MemoryArea.None);
         bus.Area(0xF000).Should().Be(Apple1MemoryArea.Monitor);
 
         bus.Read(0xA123).Should().Be(0xA1, "nothing drives the bus, which holds the address's high byte");
@@ -196,9 +196,9 @@ public sealed class Apple1MachineTests
 
         // Without the cards and the bank, those addresses are empty.
         Apple1Machine bare = new(new() { HighRam = false, CassetteInterface = false }, Roms);
-        bare.Bus.Area(0x1000).Should().Be(Apple1MemoryArea.Unmapped);
-        bare.Bus.Area(0xE000).Should().Be(Apple1MemoryArea.Unmapped);
-        bare.Bus.Area(0xC100).Should().Be(Apple1MemoryArea.Unmapped);
+        bare.Bus.Area(0x1000).Should().Be(Apple1MemoryArea.None);
+        bare.Bus.Area(0xE000).Should().Be(Apple1MemoryArea.None);
+        bare.Bus.Area(0xC100).Should().Be(Apple1MemoryArea.None);
         bare.Devices.Should().BeEmpty();
         machine.Devices.Should().ContainSingle().Which.Kind.Should().Be(DeviceKind.TapeDrive);
 
@@ -231,7 +231,7 @@ public sealed class Apple1MachineTests
         int top = (kilobytes * 1024) - 1;
         bus.Area(0x2000).Should().Be(Apple1MemoryArea.Ram);
         bus.Area((ushort)top).Should().Be(Apple1MemoryArea.Ram);
-        bus.Area((ushort)(top + 1)).Should().Be(Apple1MemoryArea.Unmapped);
+        bus.Area((ushort)(top + 1)).Should().Be(Apple1MemoryArea.None);
         bus.Read((ushort)(top + 1)).Should().Be((byte)((top + 1) >> 8));
         bus.Area(0xE000).Should().Be(Apple1MemoryArea.Ram);
         bus.Area(0xC100).Should().Be(Apple1MemoryArea.CassetteRom);

@@ -17,6 +17,6 @@ internal sealed partial class DebugSession
         public byte Peek(ushort address) => Bank.Peek(address) ?? 0xFF;
 
         /// <inheritdoc/>
-        public Enum ReadArea(ushort address) => Bank.AreaOf(address) ?? Unmapped.Nothing;
+        public Enum ReadArea(ushort address) => Bank.AreaOf(address) ?? Unmapped.None;
     }
 }

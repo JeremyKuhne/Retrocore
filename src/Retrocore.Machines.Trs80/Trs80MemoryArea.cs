@@ -17,7 +17,7 @@ public enum Trs80MemoryArea
     /// <summary>
     ///  Addresses nothing answers, which read <c>$FF</c>.
     /// </summary>
-    Unmapped,
+    None,
 
     /// <summary>
     ///  The Expansion Interface's latches, printer and disk controller at <c>$37E0</c>-<c>$37FF</c>.

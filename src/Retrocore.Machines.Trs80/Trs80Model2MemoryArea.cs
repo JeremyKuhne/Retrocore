@@ -17,7 +17,7 @@ public enum Trs80Model2MemoryArea
     /// <summary>
     ///  Addresses nothing answers: the upper 32K with no bank selected, or a bank beyond the RAM fitted.
     /// </summary>
-    Unmapped,
+    None,
 
     /// <summary>
     ///  The 2K of video RAM at <c>$F800</c>-<c>$FFFF</c>, while port <c>$FF</c> bit 7 maps it.

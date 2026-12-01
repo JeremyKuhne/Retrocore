@@ -187,7 +187,7 @@ public sealed class Trs80Model2Bus : IProcessorBus, IIoBus
         }
 
         if (_videoMapped && address >= 0xF800) { return Trs80Model2MemoryArea.Video; }
-        return _bank != 0 && Physical(address) < _ram.Length ? Trs80Model2MemoryArea.Ram : Trs80Model2MemoryArea.Unmapped;
+        return _bank != 0 && Physical(address) < _ram.Length ? Trs80Model2MemoryArea.Ram : Trs80Model2MemoryArea.None;
     }
 
     /// <inheritdoc/>

@@ -469,7 +469,7 @@ public sealed class Trs80Model3Bus : IProcessorBus, IIoBus
 
     private Trs80Model3MemoryArea RamArea(ushort address) => Physical(address) < _ram.Length
         ? Trs80Model3MemoryArea.Ram
-        : Trs80Model3MemoryArea.Unmapped;
+        : Trs80Model3MemoryArea.None;
 
     // Where RAM writes go: maps 1-3 write RAM wherever ROM would read, and a 4P writes the RAM under its boot ROM
     // in map 1. Map 0 writes RAM only where it reads RAM.

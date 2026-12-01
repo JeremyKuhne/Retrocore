@@ -305,7 +305,7 @@ public sealed partial class Trs80Machine
     private MemoryKind Kind(Trs80MemoryArea area) => area switch
     {
         Trs80MemoryArea.Rom => MemoryKind.Rom,
-        Trs80MemoryArea.Unmapped => MemoryKind.None,
+        Trs80MemoryArea.None => MemoryKind.None,
         Trs80MemoryArea.ExpansionInterface or Trs80MemoryArea.Keyboard => MemoryKind.Io,
 
         // Without the lowercase modification video memory keeps seven bits, so a byte stored does not read back.

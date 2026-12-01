@@ -316,13 +316,13 @@ public sealed class AtariBus : IProcessorBus
     {
         >= 0xD800 => address >= 0xE000 ? AtariMemoryArea.OperatingSystem : AtariMemoryArea.FloatingPoint,
         >= 0xD000 => AtariMemoryArea.Io,
-        >= 0xC000 => AtariMemoryArea.Empty,
+        >= 0xC000 => AtariMemoryArea.None,
         _ => _pages[address >> 8] switch
         {
             PageLeft => AtariMemoryArea.LeftCartridge,
             PageRight => AtariMemoryArea.RightCartridge,
             PageRam => AtariMemoryArea.Ram,
-            _ => AtariMemoryArea.Empty
+            _ => AtariMemoryArea.None
         }
     };
 

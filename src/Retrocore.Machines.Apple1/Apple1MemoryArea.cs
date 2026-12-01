@@ -13,7 +13,7 @@ public enum Apple1MemoryArea
     ///  Addresses nothing answers, which read the high byte of the address, the last byte the 6502 fetched for
     ///  most instructions that reach them.
     /// </summary>
-    Unmapped,
+    None,
 
     /// <summary>
     ///  RAM: from <c>$0000</c>, and the 4K bank at <c>$E000</c> where BASIC runs.

@@ -118,9 +118,9 @@ public class Trs80MachineTests
         bus.Write(0x7FFF, 0x5A);
         bus.Read(0x7FFF).Should().Be(0x5A);
         bus.Read(0x8000).Should().Be(0xFF);
-        bus.Area(0x8000).Should().Be(Trs80MemoryArea.Unmapped);
+        bus.Area(0x8000).Should().Be(Trs80MemoryArea.None);
         bus.Area(0x3C10).Should().Be(Trs80MemoryArea.Video);
-        bus.Area(0x37E0).Should().Be(Trs80MemoryArea.Unmapped);
+        bus.Area(0x37E0).Should().Be(Trs80MemoryArea.None);
         bus.Write(0x0000, 0x00);
         bus.Read(0x0000).Should().Be(0xF3, "ROM ignores writes");
 

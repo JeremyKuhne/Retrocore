@@ -25,16 +25,15 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  </para>
 ///  <para>
 ///   Each sprite has a p-access, its pointer from the video matrix's last eight bytes, in the first half of its cycle
-///   (cycle 58 for sprite 0, then every second cycle, wrapping into the next line for sprites 3-7), and while its DMA is
-///   on three s-accesses of its data, in the second half of that cycle and both halves of the next; BA falls three
+///   (cycle 58 for sprite 0, then every second cycle, wrapping into the next line for sprites 3-7), and while its DMA
+///   is on three s-accesses of its data, in the second half of that cycle and both halves of the next; BA falls three
 ///   cycles before the p-access, and the chip has the bus for the s-accesses' second halves. DMA turns on in cycle 55
 ///   or 56 of a line whose low eight bits are the sprite's Y, with MCBASE cleared; in cycle 58 MC takes MCBASE and the
 ///   sprite shows from the next line; MCBASE advances by three in cycles 15 and 16 while the Y expansion flip-flop is
 ///   set (it toggles in cycle 55 while Y expansion is on), and at 63 the sprite's DMA stops. Bauer stops its display
 ///   there too, but that would cut the 21st line, fetched in the line before; here the display stops in cycle 58 of a
-///   line without DMA, so a sprite shows on the 21 lines after its Y. The p-access
-///   cycles of the 6567s follow the 6569's, each wrapping at the line's end; that is provisional until the VICE test
-///   programs check it (phase C1e).
+///   line without DMA, so a sprite shows on the 21 lines after its Y. The p-access cycles of the 6567s follow the
+///   6569's, each wrapping at the line's end; that is provisional until the VICE test programs check it (phase C1e).
 ///  </para>
 ///  <para>
 ///   The raster counter reads the line, and in the first cycle of line 0 still the frame's last line. A raster
@@ -43,16 +42,17 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  </para>
 ///  <para>
 ///   Each cycle draws its eight dots, at the chip's X coordinates: X is the frame's column less 8, and cycle c draws X
-///   8 × c - 116 on, so the 40-column window starts at X <c>$18</c> in cycle 17, where cycle 16's g-access is drawn,
-///   moved right by XSCROLL. That is Bauer's X counter of the cycle before, as the processor's writes reach the chip
-///   a cycle late: a write of CSEL in cycle 56, as demos make it, misses both right edges. Each dot takes the registers
-///   as they are in its cycle. The 6569's line has 504 X coordinates and the 6567s' 512 (the 6567R8's 65 cycles
-///   repeat some), at which the sprites and the light pen wrap; that is provisional with the 6567s' p-accesses. The main and vertical border flip-flops are compared at each dot as Bauer
-///   gives them: the right edge (X 344, or 335 with 38 columns) sets the main one; at the left edge (24, or 31) the
-///   bottom line (251, or 247 with 24 rows) sets the vertical one, the top line (51, or 55) with DEN set clears it,
-///   and the main one clears unless the vertical one is set; and in cycle 63 the bottom and top lines set and clear the
-///   vertical one again. So a CSEL or RSEL written at the right time keeps a border open. Where the vertical one is
-///   set the graphics show the background colour.
+///   8 × c - 116 on, so the 40-column window starts at X <c>$18</c>, the fifth dot of cycle 17, where cycle 16's
+///   g-access is drawn, moved right by XSCROLL. That is Bauer's X counter of the cycle before, as the processor's
+///   writes reach the chip a cycle late: a write of CSEL in cycle 56, as demos make it, misses both right edges. Each
+///   dot takes the registers as they are in its cycle. The 6569's line has 504 X coordinates and the 6567s' 512 (the
+///   6567R8's 65 cycles repeat some), at which the sprites and the light pen wrap; that is provisional with the 6567s'
+///   p-accesses. The main and vertical border flip-flops are compared at each dot as Bauer gives them: the right edge
+///   (X 344, or 335 with 38 columns) sets the main one; at the left edge (24, or 31) the bottom line (251, or 247 with
+///   24 rows) sets the vertical one, the top line (51, or 55) with DEN set clears it, and the main one clears unless
+///   the vertical one is set; and in cycle 63 the bottom and top lines set and clear the vertical one again. So a CSEL
+///   or RSEL written at the right time keeps a border open. Where the vertical one is set the graphics show the
+///   background colour.
 ///  </para>
 ///  <para>
 ///   The graphics are standard, multicolour and extended colour text, and standard and multicolour bitmap; the
@@ -63,9 +63,8 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   fetched, not a copy taken as its X comes, so on its Y line, from cycle 58 on (X 348, in the right border), it
 ///   shows its first line early, and the right part of its last line is cut; what the chip shows there waits for the
 ///   VICE programs (phase C1e). Two sprites' dots on one dot set both bits of <c>$D01E</c>, also past the frame's
-///   columns, and a sprite's dot on a
-///   foreground dot sets its bit of <c>$D01F</c>; a read clears either, and each raises its interrupt when a bit is
-///   set while it reads 0.
+///   columns, and a sprite's dot on a foreground dot sets its bit of <c>$D01F</c>; a read clears either, and each
+///   raises its interrupt when a bit is set while it reads 0.
 ///  </para>
 ///  <para>
 ///   A falling edge on the light pen's pin latches X / 2 and the line into <c>$D013</c> and <c>$D014</c> and raises
@@ -227,7 +226,8 @@ public sealed class VicII : IVideoSource
     public int CyclesPerFrame => CyclesPerLine * LinesPerFrame;
 
     /// <summary>
-    ///  Gets the times the beam has returned to the top since the chip was made, counting one on its first cycle, which starts the first frame.
+    ///  Gets the times the beam has returned to the top since the chip was made, counting one on its first cycle, which
+    ///  starts the first frame.
     /// </summary>
     public ulong Frames { get; private set; }
 
@@ -727,17 +727,9 @@ public sealed class VicII : IVideoSource
     private void DrawCycle(int cycle)
     {
         int start = (8 * cycle) - 108;
-        if (start <= -8 || start >= Width)
+        bool inFrame = start > -8 && start < Width;
+        if (!inFrame && _spriteDisplay == 0)
         {
-            // Past the frame's columns no dot is drawn and no border edge falls, but the sprites still collide.
-            if (_spriteDisplay != 0)
-            {
-                for (int dot = 0; dot < 8; dot++)
-                {
-                    SpriteDot((((8 * cycle) - 116 + dot) % _lineDots + _lineDots) % _lineDots, foreground: false);
-                }
-            }
-
             return;
         }
 
@@ -751,10 +743,23 @@ public sealed class VicII : IVideoSource
         byte background = (byte)(_registers[0x21] & 15);
         int scroll = _registers[0x16] & 7;
         int mode = ((_registers[0x11] >> 4) & 6) | ((_registers[0x16] >> 4) & 1);
-        int end = Math.Min(start + 8, Width);
-        for (int x = Math.Max(start, 0); x < end; x++)
+        for (int dot = 0; dot < 8; dot++)
         {
+            int x = start + dot;
             int dotX = x - 8;
+            int wrapped = ((dotX % _lineDots) + _lineDots) % _lineDots;
+
+            // Past the frame's columns no dot is drawn and no border edge falls, but the sprites still collide.
+            if (x < 0 || x >= Width)
+            {
+                if (_spriteDisplay != 0)
+                {
+                    SpriteDot(wrapped, foreground: false);
+                }
+
+                continue;
+            }
+
             if (dotX == right)
             {
                 _mainBorder = true;
@@ -783,7 +788,7 @@ public sealed class VicII : IVideoSource
 
             if (_spriteDisplay != 0)
             {
-                (int spriteColour, int behind) = SpriteDot(dotX < 0 ? dotX + _lineDots : dotX, foreground);
+                (int spriteColour, int behind) = SpriteDot(wrapped, foreground);
                 if (spriteColour >= 0 && (behind == 0 || !foreground))
                 {
                     colour = (byte)spriteColour;

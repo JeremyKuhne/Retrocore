@@ -30,8 +30,9 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  <para>
 ///   CIA 1 (<c>$DC00</c>), whose interrupt is the IRQ with the VIC-II's: port A drives the keyboard's columns and port
 ///   B reads its rows, and its PB4 is also the VIC-II's light pen pin, so a key of row 4 pulls it as a pen would, in
-///   the cycle it goes down or the CIA's port changes; FLAG is the cassette's read line, which the Datasette drives from phase C2. CIA 2
-///   (<c>$DD00</c>), whose interrupt is the NMI with RESTORE: PA0 and PA1 choose the VIC-II's bank (inverted, so
+///   the cycle it goes down or the CIA's port changes; FLAG is the cassette's read line, which the Datasette drives
+///   from phase C2. CIA 2 (<c>$DD00</c>), whose interrupt is the NMI with RESTORE: PA0 and PA1 choose the VIC-II's bank
+///   (inverted, so
 ///   <c>%11</c> is <c>$0000</c>), PA3-PA5 drive the serial bus's ATN, CLK and DATA through inverters, and PA6 and PA7
 ///   read CLK and DATA. Both CIAs' TOD inputs take the mains: 60 Hz with an NTSC VIC-II, 50 Hz with the PAL one.
 ///  </para>
@@ -348,7 +349,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         Cia1.PortBInput = Keyboard.ReadRows(Cia1.PortAOutput);
         Cia1.PortAInput = Keyboard.ReadColumns(Cia1.PortBOutput);
 
-        // The VIC-II's light pen pin is CIA 1's PB4, so a key of row 4 (or joystick 1's fire button) pulls it too.
+        // The VIC-II's light pen pin is CIA 1's PB4, so a key of row 4 pulls it too, as joystick 1's fire button will.
         if (lightPen)
         {
             Vic.LightPen = (Cia1.PortB & 0x10) != 0;

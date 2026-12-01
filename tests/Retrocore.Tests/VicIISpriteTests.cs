@@ -203,6 +203,27 @@ public class VicIISpriteTests
     }
 
     /// <summary>
+    ///  Sprites collide on the dots of the cycles only partly in the frame: X 376-379, the last four of cycle 61, and
+    ///  X 492-495, the first four of cycle 13.
+    /// </summary>
+    /// <param name="first">The first sprite's X, whose dots 20-23 are set.</param>
+    [TestMethod]
+    [DataRow(356)]
+    [DataRow(472)]
+    public void SpritesCollideOnTheFramesEdgeCycles(int first)
+    {
+        VicIITestMemory memory = Memory();
+        memory.Bytes[0x2002] = 0x0F;
+        memory.Bytes[0x2040] = 0xF0;
+        memory.Bytes[0x07F9] = 0x81;
+        VicII vic = Chip(memory);
+        Sprite(vic, 0, x: first, y: 100, Red);
+        Sprite(vic, 1, x: first + 20, y: 100, 5);
+        Frames(vic, 2);
+        vic.Peek(0x1E).Should().Be(3);
+    }
+
+    /// <summary>
     ///  With Y expansion each of a sprite's 21 lines shows twice, 42 in all, and its fetches take the bus on 42
     ///  lines.
     /// </summary>

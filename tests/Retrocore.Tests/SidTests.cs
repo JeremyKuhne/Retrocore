@@ -492,8 +492,8 @@ public class SidTests
     }
 
     /// <summary>
-    ///  A reset clears the voices, envelopes, paddles and data lines; the 8580's lines hold a byte far longer than the
-    ///  6581's; a read of OSC3 leaves its value on them; and the paddles hold until the next 512-cycle read, which
+    ///  A reset clears the voices, envelopes, paddles and data lines; the 8580's lines hold a byte for 65,536 cycles and
+    ///  more; a read of OSC3 leaves its value on them; and the paddles hold until the next 512-cycle read, which
     ///  <see cref="Sid.ReadsPaddlesNext"/> marks a cycle ahead.
     /// </summary>
     [TestMethod]

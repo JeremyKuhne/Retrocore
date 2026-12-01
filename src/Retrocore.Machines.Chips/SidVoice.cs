@@ -29,10 +29,10 @@ namespace Retrocore.Machines.Chips;
 ///   give them; perfect6581, a netlist simulation of its digital parts, was read but not yet run to check them.
 ///   With no waveform selected the waveform holds the one shown as the control register was written, as the DAC's
 ///   lines float, so a gated voice holds a level rather than going quiet; the real lines fade, which is not modelled.
-///   TEST fills the noise register with ones at once, where the chip takes a while and steps it as TEST clears, and
-///   noise with the sawtooth, or a triangle the ring does not invert, under TEST is pulled down to 0 by the held
-///   accumulator, where with the pulse, high under TEST, it is not. All of these are provisional
-///   (phase C1e).
+///   TEST fills the noise register with ones at once, where the chip takes a while and steps it as TEST clears. Under
+///   TEST the held accumulator pulls noise down to 0 with the sawtooth, or with a triangle whose bit 23 exclusive-or
+///   the ring source's is 0, where with the pulse, high under TEST, it does not. All of these are provisional (phase
+///   C1e).
 ///  </para>
 /// </remarks>
 internal sealed class SidVoice

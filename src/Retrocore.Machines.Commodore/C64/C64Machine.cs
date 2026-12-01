@@ -24,11 +24,12 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   the VICE test programs check it (phase C1e).
 ///  </para>
 ///  <para>
-///   The 64 is unfinished: it has no SID and no devices, and the debugger and Desktop do not offer it, so
+///   The 64 is unfinished: it has no devices, and the debugger and Desktop do not offer it, so
 ///   it stays internal, seen only by its friends (the tests, the debugger and the benchmarks), until it is offered.
 ///  </para>
 /// </remarks>
-internal sealed class C64Machine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
+internal sealed class C64Machine
+    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<C64MemoryArea>();
 
@@ -46,11 +47,12 @@ internal sealed class C64Machine : IMachine, IMachineClock, IMachineLifecycle, I
     /// </summary>
     /// <param name="roms">The ROMs.</param>
     /// <param name="model">The VIC-II, which sets the video standard and the clock.</param>
-    public C64Machine(C64Roms roms, VicIIModel model = VicIIModel.Mos6567R8)
+    /// <param name="sid">The SID: the 6581 the 64 shipped with, or the 64C's 8580.</param>
+    public C64Machine(C64Roms roms, VicIIModel model = VicIIModel.Mos6567R8, SidModel sid = SidModel.Mos6581)
     {
         ArgumentNullException.ThrowIfNull(roms);
         Model = model;
-        Bus = new(roms, model);
+        Bus = new(roms, model, sid);
         Processor = new(Bus, ProcessorVariant.Mos6502);
         Processor.Reset();
     }
@@ -107,7 +109,12 @@ internal sealed class C64Machine : IMachine, IMachineClock, IMachineLifecycle, I
     public ProcessorCycle LastCycle => Processor.LastCycle;
 
     /// <summary>
-    ///  Resets the 6510 and the CIAs, keeping RAM, as the reset line does.
+    ///  Gets the SID.
+    /// </summary>
+    public Sid Sid => Bus.Sid;
+
+    /// <summary>
+    ///  Resets the 6510, the CIAs and the SID, keeping RAM, as the reset line does.
     /// </summary>
     public void Reset()
     {
@@ -343,4 +350,16 @@ internal sealed class C64Machine : IMachine, IMachineClock, IMachineLifecycle, I
         // Colour RAM keeps four bits, so a byte stored does not read back.
         _ => MemoryKind.Io
     };
+
+    /// <inheritdoc/>
+    int IAudioSource.Channels => 1;
+
+    /// <inheritdoc/>
+    int IAudioSource.SampleRate => Sid.SampleRate;
+
+    /// <inheritdoc/>
+    void IAudioSource.Attach(IAudioSink? sink) => Sid.AudioSink = sink;
+
+    /// <inheritdoc/>
+    void IAudioSource.Flush() => Sid.FlushAudio();
 }

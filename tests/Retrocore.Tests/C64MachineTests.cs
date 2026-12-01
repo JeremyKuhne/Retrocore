@@ -44,7 +44,7 @@ public class C64MachineTests
     }
 
     /// <summary>
-    ///  The unfinished 64 (no SID or devices, unknown to the debugger) stays out of the public API, so no host
+    ///  The unfinished 64 (no devices, unknown to the debugger) stays out of the public API, so no host
     ///  can pick it up as a supported machine.
     /// </summary>
     [TestMethod]
@@ -304,6 +304,72 @@ public class C64MachineTests
             cycle.Should().BeLessThan(machine.Vic.CyclesPerFrame);
             machine.StepCycle();
         }
+    }
+
+    /// <summary>
+    ///  The SID at <c>$D400</c>: voice 3's noise read through OSC3 varies, as programs that take random numbers from it
+    ///  rely on, and a note played makes sound through the machine's audio.
+    /// </summary>
+    [TestMethod]
+    public void SidPlaysAndGivesNoise()
+    {
+        C64Machine machine = Machine();
+        RunToReady(machine);
+        machine.Bus.Write(0xD40E, 0xFF);
+        machine.Bus.Write(0xD40F, 0xFF);
+        machine.Bus.Write(0xD412, 0x80);
+        HashSet<byte> seen = [];
+        for (int read = 0; read < 50; read++)
+        {
+            machine.Run(500);
+            seen.Add(machine.Bus.Read(0xD41B));
+        }
+
+        seen.Count.Should().BeGreaterThan(30);
+
+        SampleRecorder samples = new();
+        ((IAudioSource)machine).Attach(samples);
+        machine.Bus.Write(0xD418, 0x0F);
+        machine.Bus.Write(0xD400, 0x00);
+        machine.Bus.Write(0xD401, 0x10);
+        machine.Bus.Write(0xD405, 0x00);
+        machine.Bus.Write(0xD406, 0xF0);
+        machine.Bus.Write(0xD404, 0x21);
+        machine.Run(100_000);
+        ((IAudioSource)machine).Flush();
+        samples.Spread.Should().BeGreaterThan(0.2f);
+    }
+
+    /// <summary>
+    ///  The SID reads the paddles of the control port CIA 1's PA6 and PA7 pins choose: PA6 high port 1, PA7 high port
+    ///  2, both the lower of each pair, neither <c>$FF</c>; they reach the SID as it reads them, not on a debugger's read.
+    /// </summary>
+    /// <param name="select">What CIA 1's port A drives.</param>
+    /// <param name="x">POTX's expected reading.</param>
+    /// <param name="y">POTY's expected reading.</param>
+    [TestMethod]
+    [DataRow(0x40, 40, 70)]
+    [DataRow(0x80, 60, 50)]
+    [DataRow(0xC0, 40, 50)]
+    [DataRow(0x00, 0xFF, 0xFF)]
+    public void PaddlesComeThroughTheChosenPort(int select, int x, int y)
+    {
+        C64Machine machine = Machine();
+        RunToReady(machine);
+
+        // The kernal's keyboard scan writes port A each jiffy; with its interrupt masked, port A stays as written.
+        machine.Bus.Write(0xDC0D, 0x7F);
+        machine.Bus.Write(0xDC02, 0xFF);
+        machine.Bus.Write(0xDC00, (byte)select);
+        machine.Bus.Paddles[0] = 40;
+        machine.Bus.Paddles[1] = 70;
+        machine.Bus.Paddles[2] = 60;
+        machine.Bus.Paddles[3] = 50;
+        machine.Bus.Peek(0xDC00);
+        machine.Sid.PaddleX.Should().Be(0xFF, "a debugger's read does not route the paddles");
+        machine.Run(1024);
+        machine.Bus.Peek(0xD419).Should().Be((byte)x);
+        machine.Bus.Peek(0xD41A).Should().Be((byte)y);
     }
 
     // The kernal's unshifted PETSCII for each key.

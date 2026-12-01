@@ -1,0 +1,364 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+namespace Retrocore.Machines.Chips;
+
+/// <summary>
+///  The SID, the 6581 or 8580 Sound Interface Device of the 64 and 128: three voices of four waveforms with envelopes,
+///  ring modulation and sync, a multimode filter, a volume, and two paddle inputs.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Each <see cref="Tick"/> is one φ2 cycle. The three voices' oscillators run first, then each voice whose SYNC bit is
+///   set resets as the voice before it (voice 1's is voice 3) reaches its accumulator's bit 23, each decided from the
+///   cycle's rises, a voice so reset making none of its own (when all three
+///   would, the rule has no answer and none resets); then the waveforms pull the noise registers, and the
+///   envelopes run. A voice's ring modulator takes the same voice before it, from the level of its bit 23. See
+///   <see cref="SidVoice"/> for the waveforms and envelopes, written from the 6581's data sheet and the counters and
+///   tables the chip is known by.
+///  </para>
+///  <para>
+///   The registers, at <c>$D400</c> on the 64, every 32 bytes. Each voice has seven, voice 1 at 0, voice 2 at 7 and voice
+///   3 at 14: the frequency's low and high bytes, the pulse width's low byte and high four bits, the control register,
+///   attack and decay, and sustain and release. 21 and 22: the filter's cutoff, three bits then eight. 23: the
+///   resonance in bits 4-7, and which voices (bits 0-2) and the external input (bit 3, not modelled: the 64 brings it to its audio
+///   and video port) go through the filter. 24: bit 7
+///   turns voice 3 off unless it is filtered, bits 4-6 choose the low-pass, band-pass and high-pass outputs, and bits
+///   0-3 are the volume. They are written only: 25 and 26 read the paddles, 27 (OSC3) voice 3's waveform's top eight
+///   bits and 28 (ENV3) its envelope, and every other register reads the last byte on the chip's data lines, written
+///   or read, which fades to 0 as they discharge: after <c>$2000</c> cycles on the 6581 and <c>$A2000</c> on the 8580,
+///   commonly measured figures that are provisional, as is the fade's being all at once rather than a bit at a time.
+///  </para>
+///  <para>
+///   The paddles are read every 512 cycles: each register then takes the value its input has.
+///  </para>
+///  <para>
+///   The sound is each voice's waveform times its envelope, those the filter takes summed through a state-variable
+///   filter (two integrators, run each cycle while a sink listens, and idle otherwise, as nothing a program reads
+///   depends on it) whose cutoff runs from 30 Hz to 12 kHz with the 11-bit cutoff and whose
+///   resonance takes its Q from 0.707 to 2.1, and the result scaled by the volume. The 6581's mixer adds a DC offset
+///   that the volume also scales, so writing the volume alone makes a sound, as programs that play samples on it rely
+///   on. Combined waveforms are the AND of their parts. The filter's curves, the combined waveforms' real mixes, the
+///   DAC's non-linearity and the offset's size are approximations to be checked against the chip (phase C1e), and the
+///   6581's filter distortion is Later.
+///  </para>
+/// </remarks>
+public sealed class Sid
+{
+    // How long the data lines hold a written byte for a read of a write-only register, in cycles.
+    private const int BusValueCycles6581 = 0x2000;
+    private const int BusValueCycles8580 = 0xA2000;
+
+    // The 6581's mixer's DC offset, in units of a full voice.
+    private const float Offset6581 = 0.4f;
+    private const float Offset8580 = 0.02f;
+
+    private readonly SidVoice[] _voices = [new(), new(), new()];
+    private readonly PcmIntegrator _pcm;
+    private readonly double _cpuHertz;
+    private readonly int _busValueCycles;
+    private readonly float _offset;
+    private int _cutoff;
+    private byte _resonanceRouting;
+    private byte _modeVolume;
+    private byte _busValue;
+    private int _busValueAge;
+    private int _potCycle;
+    private byte _potX = 0xFF;
+    private byte _potY = 0xFF;
+    private float _lowPass;
+    private float _bandPass;
+    private float _frequency;
+    private float _damping = 1.414f;
+
+    /// <summary>
+    ///  Creates a chip at reset.
+    /// </summary>
+    /// <param name="model">The 6581 or the 8580.</param>
+    /// <param name="cpuHertz">The φ2 clock in hertz.</param>
+    /// <param name="sampleRate">The sound's sample rate in hertz.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///  The clock is not positive, or the sample rate is above it.
+    /// </exception>
+    public Sid(SidModel model, double cpuHertz, int sampleRate = 48000)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cpuHertz);
+        Model = model;
+        _cpuHertz = cpuHertz;
+        _busValueCycles = model == SidModel.Mos6581 ? BusValueCycles6581 : BusValueCycles8580;
+        _offset = model == SidModel.Mos6581 ? Offset6581 : Offset8580;
+        _pcm = new(sampleRate, ClockRate.FromHertz((int)Math.Round(cpuHertz)));
+        UpdateFilter();
+    }
+
+    /// <summary>
+    ///  Gets the chip.
+    /// </summary>
+    public SidModel Model { get; }
+
+    /// <summary>
+    ///  Gets or sets the X paddle's position, 0-255, which POTX takes every 512 cycles; with none connected it reads
+    ///  <c>$FF</c>.
+    /// </summary>
+    public byte PaddleX { get; set; } = 0xFF;
+
+    /// <summary>
+    ///  Gets whether the next <see cref="Tick"/> reads the paddles, so a machine can route them to the chip just
+    ///  before.
+    /// </summary>
+    public bool ReadsPaddlesNext => _potCycle == 511;
+
+    /// <summary>
+    ///  Gets or sets the Y paddle's position, which POTY takes every 512 cycles.
+    /// </summary>
+    public byte PaddleY { get; set; } = 0xFF;
+
+    /// <summary>
+    ///  Gets the sound's sample rate in hertz.
+    /// </summary>
+    public int SampleRate => _pcm.SampleRate;
+
+    /// <summary>
+    ///  Gets or sets where the sound's samples go; null turns sound off, and the filter then idles.
+    /// </summary>
+    public IAudioSink? AudioSink
+    {
+        get => _pcm.Sink;
+        set => _pcm.Sink = value;
+    }
+
+    /// <summary>
+    ///  Reads a register; a read of OSC3, ENV3 or a paddle leaves its value on the data lines, where a read of a
+    ///  write-only register finds it.
+    /// </summary>
+    /// <param name="register">The register; the low five bits are decoded.</param>
+    /// <returns>Its value.</returns>
+    public byte Read(int register)
+    {
+        byte value = Peek(register);
+        if ((register & 0x1F) is >= 0x19 and <= 0x1C)
+        {
+            _busValue = value;
+            _busValueAge = 0;
+        }
+
+        return value;
+    }
+
+    /// <summary>
+    ///  Reads a register without side effects.
+    /// </summary>
+    /// <param name="register">The register; the low five bits are decoded.</param>
+    /// <returns>Its value.</returns>
+    public byte Peek(int register) => (register & 0x1F) switch
+    {
+        0x19 => _potX,
+        0x1A => _potY,
+        0x1B => (byte)(_voices[2].Waveform(_voices[1]) >> 4),
+        0x1C => (byte)_voices[2].Envelope,
+        _ => _busValue
+    };
+
+    /// <summary>
+    ///  Writes a register.
+    /// </summary>
+    /// <param name="register">The register; the low five bits are decoded.</param>
+    /// <param name="value">The value.</param>
+    public void Write(int register, byte value)
+    {
+        register &= 0x1F;
+        _busValue = value;
+        _busValueAge = 0;
+        if (register < 21)
+        {
+            SidVoice voice = _voices[register / 7];
+            switch (register % 7)
+            {
+                case 0:
+                    voice.Frequency = (voice.Frequency & 0xFF00) | value;
+                    break;
+                case 1:
+                    voice.Frequency = (voice.Frequency & 0xFF) | (value << 8);
+                    break;
+                case 2:
+                    voice.PulseWidth = (voice.PulseWidth & 0xF00) | value;
+                    break;
+                case 3:
+                    voice.PulseWidth = (voice.PulseWidth & 0xFF) | ((value & 0x0F) << 8);
+                    break;
+                case 4:
+                    voice.WriteControl(value, _voices[((register / 7) + 2) % 3]);
+                    break;
+                case 5:
+                    voice.AttackDecay = value;
+                    break;
+                default:
+                    voice.SustainRelease = value;
+                    break;
+            }
+
+            return;
+        }
+
+        switch (register)
+        {
+            case 21:
+                _cutoff = (_cutoff & 0x7F8) | (value & 7);
+                UpdateFilter();
+                break;
+            case 22:
+                _cutoff = (_cutoff & 7) | (value << 3);
+                UpdateFilter();
+                break;
+            case 23:
+                _resonanceRouting = value;
+                UpdateFilter();
+                break;
+            case 24:
+                _modeVolume = value;
+                break;
+        }
+    }
+
+    /// <summary>
+    ///  Runs one cycle: the oscillators, sync, the envelopes, the paddles, and the sound.
+    /// </summary>
+    public void Tick()
+    {
+        SidVoice one = _voices[0];
+        SidVoice two = _voices[1];
+        SidVoice three = _voices[2];
+        one.ClockOscillator();
+        two.ClockOscillator();
+        three.ClockOscillator();
+
+        // Each voice syncs from the cycle's rises; a voice reset by its own sync makes no rise for the next.
+        bool first = one.Syncs && three.MsbRose;
+        bool second = two.Syncs && one.MsbRose;
+        bool third = three.Syncs && two.MsbRose;
+        if (first && !third)
+        {
+            one.ResetBySync();
+        }
+
+        if (second && !first)
+        {
+            two.ResetBySync();
+        }
+
+        if (third && !second)
+        {
+            three.ResetBySync();
+        }
+
+        one.Settle(three);
+        two.Settle(one);
+        three.Settle(two);
+        one.ClockEnvelope();
+        two.ClockEnvelope();
+        three.ClockEnvelope();
+
+        if (_busValueAge < _busValueCycles && ++_busValueAge == _busValueCycles)
+        {
+            _busValue = 0;
+        }
+
+        if (++_potCycle == 512)
+        {
+            _potCycle = 0;
+            _potX = PaddleX;
+            _potY = PaddleY;
+        }
+
+        // Without a sink the integrator only counts the cycle, so a sink attached later starts in phase.
+        _pcm.Tick(_pcm.Listening ? Mix() : 0);
+    }
+
+    /// <summary>
+    ///  Sends the sink the samples made so far that a full block has not yet carried.
+    /// </summary>
+    public void FlushAudio() => _pcm.Flush();
+
+    /// <summary>
+    ///  Puts the chip as its RES line leaves it: the registers clear, the voices silent and the filter empty.
+    /// </summary>
+    public void Reset()
+    {
+        foreach (SidVoice voice in _voices)
+        {
+            voice.Reset();
+        }
+
+        _cutoff = 0;
+        _resonanceRouting = _modeVolume = _busValue = 0;
+        _busValueAge = _busValueCycles;
+        _potCycle = 0;
+        _potX = _potY = 0xFF;
+        _lowPass = _bandPass = 0;
+        UpdateFilter();
+    }
+
+    // One cycle's level: each voice's waveform, centred, times its envelope; the filtered ones through the filter and
+    // the modes chosen; the rest added straight; all with the mixer's offset, times the volume.
+    private float Mix()
+    {
+        float filterInput = 0;
+        float direct = 0;
+        for (int index = 0; index < 3; index++)
+        {
+            SidVoice voice = _voices[index];
+            float level = (voice.Waveform(_voices[(index + 2) % 3]) - 0x800) * voice.Envelope / (2048f * 255f);
+            if ((_resonanceRouting & (1 << index)) != 0)
+            {
+                filterInput += level;
+            }
+            else if (index != 2 || (_modeVolume & 0x80) == 0)
+            {
+                direct += level;
+            }
+        }
+
+        float highPass = filterInput - _lowPass - (_damping * _bandPass);
+        _bandPass += _frequency * highPass;
+        _lowPass += _frequency * _bandPass;
+
+        // States decaying after a sound would sink into subnormals, slow to compute with; they are silence.
+        if (MathF.Abs(_bandPass) < 1e-20f)
+        {
+            _bandPass = 0;
+        }
+
+        if (MathF.Abs(_lowPass) < 1e-20f)
+        {
+            _lowPass = 0;
+        }
+
+        float filtered = 0;
+        if ((_modeVolume & 0x10) != 0)
+        {
+            filtered += _lowPass;
+        }
+
+        if ((_modeVolume & 0x20) != 0)
+        {
+            filtered += _bandPass;
+        }
+
+        if ((_modeVolume & 0x40) != 0)
+        {
+            filtered += highPass;
+        }
+
+        return (direct + filtered + _offset) * (_modeVolume & 15) / (15f * 3f);
+    }
+
+    // The cutoff from 30 Hz to 12 kHz with the 11-bit register, and Q from 0.707 to 2.1 with the resonance.
+    private void UpdateFilter()
+    {
+        double cutoff = 30 + (_cutoff * ((12000.0 - 30) / 2047));
+        _frequency = (float)(2 * Math.Sin(Math.PI * cutoff / _cpuHertz));
+        double q = 0.707 + ((_resonanceRouting >> 4) * ((2.1 - 0.707) / 15));
+        _damping = (float)(1 / q);
+    }
+}

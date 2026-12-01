@@ -24,8 +24,13 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   The I/O at <c>$D000</c>: the VIC-II at <c>$D000-$D3FF</c> (every 64 bytes), the SID at <c>$D400-$D7FF</c> (every
 ///   32), the colour RAM's nybbles at <c>$D800-$DBFF</c>, CIA 1 at <c>$DC00</c> and CIA 2 at <c>$DD00</c> (every 16),
 ///   and the expansion port's I/O 1 and I/O 2 at <c>$DE00</c> and <c>$DF00</c>. A read nothing answers sees the byte
-///   the VIC-II read in the cycle's first half, and so do a colour RAM read's top four bits. Until the SID is modelled
-///   (phase C1d) its writes are kept for it, its paddles read <c>$FF</c> and its other registers 0.
+///   the VIC-II read in the cycle's first half, and so do a colour RAM read's top four bits.
+///  </para>
+///  <para>
+///   The SID's paddle inputs come through a 4066 switch that CIA 1's PA6 and PA7 pins drive: PA6 high connects control
+///   port 1's two paddles, PA7 high port 2's. With both high the two resistances in parallel read lower than either,
+///   taken here as the lower of the two; with neither, the SID reads <c>$FF</c>. Which pin chooses which port is from
+///   the 64's references, to be checked with the rest in phase C1e.
 ///  </para>
 ///  <para>
 ///   CIA 1 (<c>$DC00</c>), whose interrupt is the IRQ with the VIC-II's: port A drives the keyboard's columns and port
@@ -49,7 +54,6 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
 
     private readonly byte[] _ram = new byte[0x10000];
     private readonly byte[] _colourRam = new byte[0x400];
-    private readonly byte[] _sid = new byte[0x20];
     private readonly byte[] _basic;
     private readonly byte[] _kernal;
     private readonly byte[] _characters;
@@ -80,7 +84,8 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     /// </summary>
     /// <param name="roms">The ROMs.</param>
     /// <param name="model">The VIC-II.</param>
-    internal C64Bus(C64Roms roms, VicIIModel model)
+    /// <param name="sid">The SID.</param>
+    internal C64Bus(C64Roms roms, VicIIModel model, SidModel sid)
     {
         Cia1 = new(_ciaClock);
         Cia2 = new(_ciaClock);
@@ -100,6 +105,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         }
 
         Vic = new(this, model);
+        Sid = new(sid, Vic.CpuHertz);
         _mainsHertz = model == VicIIModel.Mos6569 ? 50 : 60;
         Keyboard = new(Vic.CpuHertz, CommodoreKeyboardLayout.C64);
         SerialPort = Serial.Attach();
@@ -111,6 +117,17 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     ///  Gets the VIC-II.
     /// </summary>
     public VicII Vic { get; }
+
+    /// <summary>
+    ///  Gets the SID, at <c>$D400</c>.
+    /// </summary>
+    public Sid Sid { get; }
+
+    /// <summary>
+    ///  Gets the paddles in the control ports: port 1's X and Y, then port 2's, each 0-255, or <c>$FF</c> where none is
+    ///  connected. The SID reads the port CIA 1's PA6 and PA7 choose.
+    /// </summary>
+    public byte[] Paddles { get; } = [0xFF, 0xFF, 0xFF, 0xFF];
 
     /// <summary>
     ///  Gets CIA 1, at <c>$DC00</c>: the keyboard, the jiffy timer and the cassette's read line.
@@ -287,6 +304,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     {
         Cia1.Reset();
         Cia2.Reset();
+        Sid.Reset();
         _portDirection = 0;
         _portData = 0;
         _fadingBits = 0;
@@ -314,6 +332,13 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
             Cia2.TodTick();
         }
 
+        // The SID reads its paddles every 512 cycles, so they are routed to it just before.
+        if (Sid.ReadsPaddlesNext)
+        {
+            UpdatePaddles();
+        }
+
+        Sid.Tick();
         Keyboard.Tick();
 
         // A key that changes moves CIA 1's port B, and so the light pen's pin, at once.
@@ -362,6 +387,30 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         int clock = Serial.High(SerialLines.Clock) ? 0x40 : 0;
         int data = Serial.High(SerialLines.Data) ? 0x80 : 0;
         Cia2.PortAInput = (byte)(0x3F | clock | data);
+    }
+
+    /// <summary>
+    ///  Gives the SID the paddles of the port CIA 1's PA6 and PA7 choose.
+    /// </summary>
+    internal void UpdatePaddles()
+    {
+        byte select = Cia1.PortA;
+        byte x = 0xFF;
+        byte y = 0xFF;
+        if ((select & 0x40) != 0)
+        {
+            x = Math.Min(x, Paddles[0]);
+            y = Math.Min(y, Paddles[1]);
+        }
+
+        if ((select & 0x80) != 0)
+        {
+            x = Math.Min(x, Paddles[2]);
+            y = Math.Min(y, Paddles[3]);
+        }
+
+        Sid.PaddleX = x;
+        Sid.PaddleY = y;
     }
 
     // Takes the CIAs' interrupts again if the clock has reached an event of theirs, or something has read or changed
@@ -461,7 +510,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
             case 0 or 1 or 2 or 3:
                 return sideEffects ? Vic.Read(address) : Vic.Peek(address);
             case 4 or 5 or 6 or 7:
-                return (address & 0x1F) is 0x19 or 0x1A ? (byte)0xFF : (byte)0;
+                return sideEffects ? Sid.Read(address) : Sid.Peek(address);
             case 8 or 9 or 0xA or 0xB:
                 return (byte)((Vic.LastFetch & 0xF0) | _colourRam[address & 0x3FF]);
             case 0xC:
@@ -483,7 +532,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
                 Vic.Write(address, value);
                 break;
             case 4 or 5 or 6 or 7:
-                _sid[address & 0x1F] = value;
+                Sid.Write(address, value);
                 break;
             case 8 or 9 or 0xA or 0xB:
                 _colourRam[address & 0x3FF] = (byte)(value & 0x0F);

@@ -342,7 +342,7 @@ public class C64MachineTests
 
     /// <summary>
     ///  The SID reads the paddles of the control port CIA 1's PA6 and PA7 pins choose: PA6 high port 1, PA7 high port
-    ///  2, both the lower of each pair, neither <c>$FF</c>.
+    ///  2, both the lower of each pair, neither <c>$FF</c>; they reach the SID as it reads them, not on a debugger's read.
     /// </summary>
     /// <param name="select">What CIA 1's port A drives.</param>
     /// <param name="x">POTX's expected reading.</param>
@@ -365,6 +365,8 @@ public class C64MachineTests
         machine.Bus.Paddles[1] = 70;
         machine.Bus.Paddles[2] = 60;
         machine.Bus.Paddles[3] = 50;
+        machine.Bus.Peek(0xDC00);
+        machine.Sid.PaddleX.Should().Be(0xFF, "a debugger's read does not route the paddles");
         machine.Run(1024);
         machine.Bus.Peek(0xD419).Should().Be((byte)x);
         machine.Bus.Peek(0xD41A).Should().Be((byte)y);

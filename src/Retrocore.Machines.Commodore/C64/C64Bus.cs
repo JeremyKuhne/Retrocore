@@ -332,8 +332,8 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
             Cia2.TodTick();
         }
 
-        // The SID reads its paddles every 512 cycles, so they are routed to it as often.
-        if ((_cycles & 511) == 0)
+        // The SID reads its paddles every 512 cycles, so they are routed to it just before.
+        if (Sid.ReadsPaddlesNext)
         {
             UpdatePaddles();
         }
@@ -387,7 +387,6 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         int clock = Serial.High(SerialLines.Clock) ? 0x40 : 0;
         int data = Serial.High(SerialLines.Data) ? 0x80 : 0;
         Cia2.PortAInput = (byte)(0x3F | clock | data);
-        UpdatePaddles();
     }
 
     /// <summary>

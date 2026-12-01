@@ -20,16 +20,18 @@ namespace Retrocore.Machines.Chips;
 ///   The envelope is an 8-bit counter stepped when a 15-bit rate counter reaches the period of its rate: up in
 ///   attack to 255, then down in decay to the sustain level, and down in release to 0, where it freezes until the
 ///   next attack. Decay and release step it only every 1, 2, 4, 8, 16 or 30 periods, as its value passes 255, 93, 54,
-///   26, 14 and 6, which shapes them like an exponential. The rate counter is a 15-bit LFSR of 32,767 states that only
-///   resets on reaching the period, so a rate lowered below the count runs on through all its states first: the ADSR
+///   26, 14 and 6, which shapes them like an exponential. The chip's rate counter is a 15-bit LFSR of 32,767 states, kept
+///   here as a counter of the same length; it only resets on reaching the period, so a rate lowered below the count runs on through all its states first: the ADSR
 ///   delay bug. An attack that starts at 255 wraps the counter to 0, which freezes it there too.
 ///  </para>
 ///  <para>
 ///   The rate periods, the exponential thresholds and the noise's taps are the chip's as published measurements of it
-///   give them, and match perfect6581, a netlist simulation of its digital parts. With no waveform selected the
-///   waveform holds the last one shown, as the DAC's lines float; the real lines fade, which is not modelled. TEST fills
-///   the noise register with ones at once, where the chip takes a while and steps it as TEST clears; both are
-///   provisional (phase C1e).
+///   give them; perfect6581, a netlist simulation of its digital parts, was read but not yet run to check them.
+///   With no waveform selected the waveform holds the one shown as the control register was written, as the DAC's
+///   lines float, so a gated voice holds a level rather than going quiet; the real lines fade, which is not modelled.
+///   TEST fills the noise register with ones at once, where the chip takes a while and steps it as TEST clears, and
+///   noise with another waveform under TEST is pulled down to 0 by the held accumulator. All of these are provisional
+///   (phase C1e).
 ///  </para>
 /// </remarks>
 internal sealed class SidVoice

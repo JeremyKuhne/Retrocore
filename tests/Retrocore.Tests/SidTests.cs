@@ -126,6 +126,54 @@ public class SidTests
     }
 
     /// <summary>
+    ///  Ring and sync take the voice before, voice 1 voice 3's: the same voices in each place sound the same, and
+    ///  differ without ring and sync.
+    /// </summary>
+    [TestMethod]
+    public void RingAndSyncWrapFromVoiceOneToThree()
+    {
+        IReadOnlyList<float> Play(int target, byte control)
+        {
+            Sid sid = Chip();
+            SampleRecorder samples = new();
+            sid.AudioSink = samples;
+            int source = (target + 2) % 3;
+            SetFrequency(sid, source, 0x0731);
+            SetFrequency(sid, target, 0x1234);
+            sid.Write((7 * target) + SustainRelease, 0xF0);
+            sid.Write((7 * target) + Control, control);
+            sid.Write(0x18, 0x0F);
+            Advance(sid, 20_000);
+            sid.FlushAudio();
+            return samples.Values;
+        }
+
+        IReadOnlyList<float> first = Play(0, 0x17);
+        Play(1, 0x17).Should().Equal(first);
+        Play(2, 0x17).Should().Equal(first);
+        Play(0, 0x11).Should().NotEqual(first, "ring and sync change the sound");
+    }
+
+    /// <summary>
+    ///  A voice reset by sync makes no sync of its own that cycle: voice 1 and voice 2 both reach bit 23 at cycle 256,
+    ///  voice 1 resets voice 2, and voice 3 runs on until voice 2 next rises, at 512.
+    /// </summary>
+    [TestMethod]
+    public void AVoiceResetBySyncSyncsNothing()
+    {
+        Sid sid = Chip();
+        SetFrequency(sid, 0, 0x8000);
+        SetFrequency(sid, 1, 0x8000);
+        SetFrequency(sid, 2, 0x0100);
+        sid.Write(7 + Control, 0x02);
+        sid.Write(Voice3 + Control, 0x22);
+        Advance(sid, 300);
+        sid.Read(Osc3).Should().Be(0x01, "$12C00, not synced at 256");
+        Advance(sid, 300);
+        sid.Read(Osc3).Should().Be(0x00, "synced at 512, $5800");
+    }
+
+    /// <summary>
     ///  Attack at rate 0 steps the envelope every 9 cycles, to 255 in 2,295.
     /// </summary>
     [TestMethod]
@@ -165,7 +213,7 @@ public class SidTests
     }
 
     /// <summary>
-    ///  The rate counter resets only on reaching its period, so a rate lowered below its count runs on to 32,768
+    ///  The rate counter resets only on reaching its period, so a rate lowered below its count runs through the counter's 32,767 states
     ///  before the envelope steps again.
     /// </summary>
     [TestMethod]
@@ -468,6 +516,13 @@ public class SidTests
         modern.Write(0x00, 0x77);
         Advance(modern, 0x10000);
         modern.Read(0x05).Should().Be(0x77, "the 8580 holds it for $A2000 cycles");
+
+        Sid old = Chip();
+        old.Write(0x00, 0x77);
+        Advance(old, 0x1000);
+        old.Read(0x05).Should().Be(0x77);
+        Advance(old, 0x1001);
+        old.Read(0x05).Should().Be(0, "the 6581 lets it fade after $2000 cycles");
     }
 
     private static (float Quiet, float Loud) Offsets(SidModel model)

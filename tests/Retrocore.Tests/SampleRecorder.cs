@@ -24,6 +24,11 @@ internal sealed class SampleRecorder : IAudioSink
     public float Mean => _values.Count == 0 ? 0 : _values.Average();
 
     /// <summary>
+    ///  Gets the samples kept.
+    /// </summary>
+    public IReadOnlyList<float> Values => _values;
+
+    /// <summary>
     ///  Forgets the samples kept.
     /// </summary>
     public void Clear() => _values.Clear();

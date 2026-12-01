@@ -12,7 +12,8 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   Each <see cref="Tick"/> is one φ2 cycle. The three voices' oscillators run first, then each voice whose SYNC bit is
 ///   set resets as the voice before it (voice 1's is voice 3) reaches its accumulator's bit 23, each decided from the
-///   cycle's rises, a voice so reset making none of its own; then the waveforms pull the noise registers, and the
+///   cycle's rises, a voice so reset making none of its own (when all three
+///   would, the rule has no answer and none resets); then the waveforms pull the noise registers, and the
 ///   envelopes run. A voice's ring modulator takes the same voice before it, from the level of its bit 23. See
 ///   <see cref="SidVoice"/> for the waveforms and envelopes, written from the 6581's data sheet and the counters and
 ///   tables the chip is known by.
@@ -21,8 +22,8 @@ namespace Retrocore.Machines.Chips;
 ///   The registers, at <c>$D400</c> on the 64, every 32 bytes. Each voice has seven, voice 1 at 0, voice 2 at 7 and voice
 ///   3 at 14: the frequency's low and high bytes, the pulse width's low byte and high four bits, the control register,
 ///   attack and decay, and sustain and release. 21 and 22: the filter's cutoff, three bits then eight. 23: the
-///   resonance in bits 4-7, and which voices (bits 0-2) and the external input (bit 3, not modelled, as the 64 leaves it
-///   unconnected) go through the filter. 24: bit 7
+///   resonance in bits 4-7, and which voices (bits 0-2) and the external input (bit 3, not modelled: the 64 brings it to its audio
+///   and video port) go through the filter. 24: bit 7
 ///   turns voice 3 off unless it is filtered, bits 4-6 choose the low-pass, band-pass and high-pass outputs, and bits
 ///   0-3 are the volume. They are written only: 25 and 26 read the paddles, 27 (OSC3) voice 3's waveform's top eight
 ///   bits and 28 (ENV3) its envelope, and every other register reads the last byte on the chip's data lines, written
@@ -101,6 +102,12 @@ public sealed class Sid
     ///  <c>$FF</c>.
     /// </summary>
     public byte PaddleX { get; set; } = 0xFF;
+
+    /// <summary>
+    ///  Gets whether the next <see cref="Tick"/> reads the paddles, so a machine can route them to the chip just
+    ///  before.
+    /// </summary>
+    public bool ReadsPaddlesNext => _potCycle == 511;
 
     /// <summary>
     ///  Gets or sets the Y paddle's position, which POTY takes every 512 cycles.

@@ -26,9 +26,10 @@ namespace Retrocore.Tests;
 ///   control register is read in the cycle timer B underflows; the 8521 does neither.
 ///  </para>
 ///  <para>
-///   The timer delays are what Lorenz's CIA programs measure; the revisions' differences and the alarm comparing as
-///   its registers are written remain provisional. The PC handshake pin is not modelled; the 64 has it only on the
-///   user port.
+///   The timer delays are what Lorenz's CIA programs measure. The time-of-day clock follows VICE's <c>CIA/tod</c>
+///   programs: it is stopped after a reset, its digits count in binary, and the alarm's flag is set as the time comes
+///   to match it. The revisions' differences remain provisional. The PC handshake pin is not modelled; the 64 has it
+///   only on the user port.
 ///  </para>
 /// </remarks>
 internal sealed class ReferenceCia6526
@@ -42,7 +43,6 @@ internal sealed class ReferenceCia6526
     private const byte Start = ReferenceCia6526Timer.Start;
     private const byte PortBOutputOn = 2;
     private const byte ForceLoad = 16;
-    private const byte OneShot = 8;
 
     private readonly ReferenceCia6526Timer _timerA = new();
     private readonly ReferenceCia6526Timer _timerB = new();

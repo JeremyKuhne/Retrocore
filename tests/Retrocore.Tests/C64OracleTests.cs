@@ -60,8 +60,8 @@ public class C64OracleTests
     private static void Compare(C64Machine machine, List<Row> expected)
     {
         ushort irq = (ushort)(machine.Bus.Peek(0xFFFE) | (machine.Bus.Peek(0xFFFF) << 8));
-        List<Row> actual = PetOracleTests.Collapse(WithoutOneShotStart(
-            WithoutRasterWait(PetOracleTests.WithoutInterrupts(RunMachine(machine, seconds: 3), irq, machine.Bus.Peek))));
+        List<Row> actual = PetOracleTests.Collapse(
+            WithoutRasterWait(PetOracleTests.WithoutInterrupts(RunMachine(machine, seconds: 3), irq, machine.Bus.Peek)));
 
         expected.Count.Should().BeGreaterThan(5_000, "MAME ran");
         int count = Math.Min(expected.Count, actual.Count);
@@ -104,11 +104,24 @@ public class C64OracleTests
         rows.Where(row => row.Pc is not (0xFF5E or 0xFF61));
 
     // MAME's 6526 starts a stopped one-shot timer when its high byte is written; the 6526 does not (VICE's
-    // irqdelay-cia1-4-old program, run on one, sees no underflow from it). So the kernal's read of CRA at $FF73, after
-    // IOINIT wrote timer A's latch with CRA one-shot, shows START in MAME's A at $FF76 and not in ours. Its next
-    // instruction masks START off, so only that bit of that row is left out.
-    private static IEnumerable<Row> WithoutOneShotStart(IEnumerable<Row> rows) =>
-        rows.Select(row => row.Pc == 0xFF76 ? row with { A = (byte)(row.A & 0xFE) } : row);
+    // irqdelay-cia1-4-old program, run on one, sees no underflow from it). So the kernal's first read of CRA at $FF73,
+    // after IOINIT wrote timer A's latch with CRA one-shot and stopped, shows START in MAME's A at $FF76. The next
+    // instruction masks START off; only that bit of MAME's first $FF76 row is left out, and ours is compared whole.
+    private static IEnumerable<Row> WithoutOneShotStart(IEnumerable<Row> rows)
+    {
+        bool first = true;
+        foreach (Row row in rows)
+        {
+            if (first && row.Pc == 0xFF76)
+            {
+                first = false;
+                yield return row with { A = (byte)(row.A & 0xFE) };
+                continue;
+            }
+
+            yield return row;
+        }
+    }
 
     private static List<Row> RunMachine(C64Machine machine, int seconds)
     {

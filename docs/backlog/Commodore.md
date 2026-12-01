@@ -547,14 +547,15 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
 - Every model reaches `READY.` with 38,911 bytes free on the 901227-03 kernal, and the 6567R8 on -01 and -02 too, the
   kernal finds PAL on the 6569, and a typed line runs. `C64OracleTests` matches MAME's `c64` and `c64p` instruction by
   instruction, with the registers, for three seconds from power-on. MAME's VIC-II takes no cycles on bad lines (its beam
-  moves as many cycles as the processor runs, all through the trace), so only the kernal's wait for line 0 is left out;
-  the bad lines' timing waits for the VICE programs (C1e).
+  moves as many cycles as the processor runs, all through the trace), so the kernal's wait for line 0 is left out;
+  the bad lines' timing waits for the VICE programs (C1e). (Since C1e, the START bit of IOINIT's CRA read is left out
+  of MAME's trace too; see below.)
 - The traces found a CIA difference: MAME's 6526 starts a stopped one-shot timer when its high byte is written,
   which shows in the CRA the kernal reads back. The CIA does so too, provisionally: the data sheet says only that the
   write loads the counter, and the 8520 is documented to start, so C1e's CIA programs settle it. (Settled by C1e:
   it does not start. VICE's irqdelay-cia1-4-old and irqdelay-cia1-oneshot-4-old, whose expected values come from a
-  6526, see no underflow from it, and Lorenz's CIA1PB6 passes either way. The boot traces leave out the one bit of the
-  kernal's CRA read that shows it.)
+  6526, see no underflow from it, and Lorenz's CIA1PB6 passes either way. The comparison leaves that bit out of
+  MAME's first CRA read at $FF73.)
 - The 64 runs about 23 times real time with an NTSC VIC-II and 25 with the PAL one, with the screen on, measured by
   timing ten emulated seconds after boot on a four-core machine.
 
@@ -639,11 +640,12 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   of the first two (about 20,600 each, read straight from the programs' own expected values) matching: a load holds
   the counter two cycles, the second loading the latch again; the underflow is the counter at 0 when the timer
   counts next, in place of showing 0; CNT and timer A's underflows count two cycles late; a one-shot underflow
-  stops on RUNMODE before or after the cycle's write; a high-byte write loads a stopped timer without starting it.
+  stops on RUNMODE before or after the cycle's write. A high-byte write loads a stopped timer without starting it, as
+  VICE's irqdelay-cia1-4-old and irqdelay-cia1-oneshot-4-old show.
 - The processor sees the 64's IRQ and NMI a cycle after the devices drive them, so a 6526's interrupt two cycles
   after its flag and an 8521's one, which Lorenz's IMR and CIA timer programs and VICE's IRQDELAY programs measure
-  for IRQ (CIA 2's NMI still comes a cycle early); MAME's boot traces still match, though they leave the interrupts
-  out of the comparison.
+  for IRQ (CIA 2's NMI still comes a cycle early); MAME's boot traces still match, though the comparison leaves out
+  the interrupts and the START bit of MAME's first CRA read.
 - The time-of-day clock follows VICE's `CIA/tod` programs: it is stopped after a reset until tenths are written
   (powerup); each digit is a binary counter that carries only as it passes 9, or 5 for the seconds' and minutes'
   high digits (fix-sec, fix-min, fix-hour); the alarm's flag is set as the time comes to match the alarm, not while
@@ -652,10 +654,11 @@ fixed by what the programs measure; the rest of C1e works through the programs s
 - Of the 727 tests, 500 pass, 160 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: the 6502's interrupt quirks (a taken branch on its page delaying an
-  interrupt, an NMI taking over a BRK, an NMI arriving within an instruction, and NMI taken a cycle earlier than VICE's
-  IRQDELAY programs measure), which belong to the shared processor core; CNT, reading `$DD0D` and timer details in
-  some of VICE's programs, many of them through CIA 2's NMI; the 6510 port's floating bits; and the VIC-II's sprite timing, light pen and
-  raster details, which most of the screenshot programs show.
+  interrupt, an NMI taking over a BRK, an NMI arriving within an instruction, and NMI taken a cycle earlier than
+  VICE's IRQDELAY programs measure, probably the processor's NMI timing), which belong to the shared processor core;
+  CNT, reading `$DD0D` and timer details in some of VICE's programs, some of them through CIA 2's NMI; the 6510 port's
+  floating bits; and the VIC-II's sprite timing, light pen and raster details, which most of the screenshot programs
+  show.
 
 #### C2. Tape, cartridges and the 1541
 

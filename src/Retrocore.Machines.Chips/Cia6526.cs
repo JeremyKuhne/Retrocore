@@ -10,8 +10,8 @@ namespace Retrocore.Machines.Chips;
 /// <remarks>
 ///  <para>
 ///   Written from the 6526 data sheet. Each cycle of its <see cref="CycleClock"/> is one φ2 cycle, after that cycle's
-///   register access, which the chip runs lazily: a register access, a change of CNT or FLAG, a time-of-day tick or a
-///   look at what only a cycle can change (the interrupt, port B's timer outputs, CNT and SP) catches it up to the
+///   register access, which the chip runs lazily: a register access, a change of CNT or FLAG, a time-of-day tick that
+///   advances the clock or a look at what only a cycle can change (the interrupt, port B's timer outputs, CNT and SP) catches it up to the
 ///   clock, the last only once one of its events is due. While nothing is under way but the timers counting φ2, it
 ///   crosses the cycles to the one before the next underflow in one step; anything else (a start, stop or load reaching
 ///   a timer, an underflow's pulse, a CNT edge, an interrupt control register read or an interrupt being armed) runs a
@@ -21,14 +21,14 @@ namespace Retrocore.Machines.Chips;
 ///   A timer starts counting two cycles after the write that starts it and stops two cycles after the write that stops
 ///   it, counting the write's own cycle as the first. A forced load, or a load from a high-byte write while the timer
 ///   is stopped, reaches the counter in the cycle after the write, and the cycle after that loads the latch again
-///   rather than counting; that high-byte write does not start the timer, even in one-shot mode. The counter at 0,
-///   after a cycle's count, is the underflow when the timer counts in the next cycle: it reloads the latch in place of
-///   showing 0, and is a load, so a latch of N underflows every N + 1 cycles. A counter at 0 whose timer will not count
-///   next, as it is stopping or waits on CNT or timer A, stays at 0 until it does. CNT edges and timer A's underflows
-///   count two cycles after they come. An underflow stops the timer if RUNMODE was one-shot before the cycle's write or
-///   is after it. These are what Lorenz's CIA1TA, CIA1TB, CIA1TB123, CIA1TAB, CIA1PB6 and CIA1PB7 programs measure, run
-///   against this chip by <c>C64TestProgramTests</c>; how CNT counts, the cascade in some of VICE's programs, and
-///   one-shot set the cycle before an underflow (Lorenz's CNTO2 and FLIPOS) remain provisional.
+///   rather than counting. The counter at 0, after a cycle's count, is the underflow when the timer counts in the next
+///   cycle: it reloads the latch in place of showing 0, and is a load, so a latch of N underflows every N + 1 cycles. A
+///   counter at 0 whose timer will not count next, as it is stopping or waits on CNT or timer A, stays at 0 until it
+///   does. CNT edges and timer A's underflows count two cycles after they come. An underflow stops the timer if RUNMODE
+///   was one-shot before the cycle's write or is after it. These are what Lorenz's CIA1TA, CIA1TB, CIA1TB123, CIA1TAB,
+///   CIA1PB6 and CIA1PB7 programs measure, run against this chip by <c>C64TestProgramTests</c>; how CNT counts, the
+///   cascade in some of VICE's programs, and one-shot set the cycle before an underflow (Lorenz's CNTO2 and FLIPOS)
+///   remain provisional.
 ///  </para>
 ///  <para>
 ///   The original 6526 pulls its IRQ pin low a cycle after the flag, and loses timer B's flag when the interrupt
@@ -39,9 +39,11 @@ namespace Retrocore.Machines.Chips;
 ///   binary, and the alarm's flag is set as the time comes to match it, whether by counting or by a write.
 ///  </para>
 ///  <para>
-///   The revisions' differences, the 6526's IRQ a cycle after the flag among them, remain provisional, as some of
-///   VICE's programs for them still fail (<c>C64TestProgramKnownFailures.txt</c> lists which). The PC handshake pin
-///   is not modelled; the 64 has it only on the user port.
+///   A high-byte write does not start a stopped timer, even in one-shot mode, as VICE's <c>irqdelay-cia1-4-old</c>
+///   program shows on a 6526. The 6526's IRQ a cycle after the flag is what VICE's <c>irqdelay</c> programs measure;
+///   the revisions' other differences remain provisional, as some of VICE's programs for them still fail
+///   (<c>C64TestProgramKnownFailures.txt</c> lists which). The PC handshake pin is not modelled; the 64 has it only on
+///   the user port.
 ///  </para>
 /// </remarks>
 public sealed class Cia6526
@@ -55,7 +57,6 @@ public sealed class Cia6526
     private const byte Start = Cia6526Timer.Start;
     private const byte PortBOutputOn = 2;
     private const byte ForceLoad = 16;
-    private const byte OneShot = 8;
 
     private readonly CycleClock _clock;
     private readonly bool _ownsClock;

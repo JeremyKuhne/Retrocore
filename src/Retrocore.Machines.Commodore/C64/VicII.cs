@@ -724,8 +724,8 @@ public sealed class VicII : IVideoSource
         }
     }
 
-    // Draws the cycle's eight dots, frame columns 8 × cycle - 108 on, X 8 × cycle - 116 on; where the line is outside
-    // the frame it runs their border flip-flops and collisions without drawing.
+    // Draws the cycle's eight dots, frame columns 8 × cycle - 108 on, X 8 × cycle - 116 on; a dot whose column is
+    // outside the frame's runs only the sprites' collisions.
     private void DrawCycle(int cycle)
     {
         int start = (8 * cycle) - 108;
@@ -752,7 +752,7 @@ public sealed class VicII : IVideoSource
             int dotX = x - 8;
             int wrapped = ((dotX % _lineDots) + _lineDots) % _lineDots;
 
-            // Past the frame's columns no dot is drawn and no border edge falls, but the sprites still collide.
+            // Outside the frame's columns no dot is drawn and no border edge falls, but the sprites still collide.
             if (x < 0 || x >= Width)
             {
                 if (near != 0)

@@ -21,10 +21,11 @@ namespace Retrocore.Machines.Chips;
 ///   A timer starts counting two cycles after the write that starts it and stops two cycles after the write that
 ///   stops it, counting the write's own cycle as the first. A forced load, or a load from a high-byte write while the
 ///   timer is stopped, reaches the counter in the cycle after the write, and the cycle after that loads the latch
-///   again rather than counting; in one-shot mode that high-byte write also starts the timer, though START is clear,
+///   again rather than counting; in one-shot mode that high-byte write also starts the timer, setting START but
 ///   leaving the toggle output as it is. The counter at 0, after a cycle's count, is the underflow when the timer
 ///   counts in the next cycle: it reloads the latch in place of showing 0, and is a load, so a latch of N underflows
-///   every N + 1 cycles, while a timer being stopped, or waiting on CNT or timer A, rests at 0. CNT edges and timer
+///   every N + 1 cycles, while a counter at 0 that will not count next, its timer stopping or waiting on CNT or timer
+///   A, rests there. CNT edges and timer
 ///   A's underflows count two cycles after they come. An underflow stops the timer if RUNMODE was one-shot before the
 ///   cycle's write or is after it. These are what Lorenz's CIA1TA, CIA1TB, CIA1TB123, CIA1TAB, CIA1PB6 and CIA1PB7
 ///   programs and VICE's CIA programs measure, run against this chip by <c>C64TestProgramTests</c>.
@@ -34,8 +35,9 @@ namespace Retrocore.Machines.Chips;
 ///   control register is read in the cycle timer B underflows; the 8521 does neither.
 ///  </para>
 ///  <para>
-///   The revisions' differences and the alarm comparing as its registers are written remain provisional, as some of
-///   VICE's programs for them still fail (docs/backlog/Commodore.md lists which). The PC handshake pin is not
+///   The revisions' differences, the 6526's IRQ a cycle after the flag among them, and the alarm comparing as its
+///   registers are written remain provisional, as some of VICE's programs for them still fail
+///   (<c>C64TestProgramKnownFailures.txt</c> lists which). The PC handshake pin is not
 ///   modelled; the 64 has it only on the user port.
 ///  </para>
 /// </remarks>
@@ -702,9 +704,9 @@ public sealed class Cia6526
         _nextEvent = next;
     }
 
-    // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, as the data sheet and
-    // MAME's 6526 have it, without setting the toggle output, which only START written to the control register does
-    // (Lorenz's CIA1PB6).
+    // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, setting START, as MAME's
+    // 6526 does, without setting the toggle output, which only START written to the control register does (Lorenz's
+    // CIA1PB6).
     private static byte WriteLatchHigh(Cia6526Timer timer, byte control, byte value)
     {
         timer.Latch = (ushort)((value << 8) | (timer.Latch & 255));

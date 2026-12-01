@@ -187,14 +187,14 @@ public class C64TestProgramTests
     {
         string folder = Path.Join(Root, Path.GetDirectoryName(program), "references");
         string name = Path.GetFileName(program);
-        string[] suffixes = ["-6569", "", "-8565"];
+        string[] suffixes = ["-6569", ""];
         if (options.Contains("vicii-ntscold", StringComparison.Ordinal))
         {
             suffixes = ["-ntscold", "-ntsc", ""];
         }
         else if (options.Contains("vicii-ntsc", StringComparison.Ordinal))
         {
-            suffixes = ["-ntsc", "-8562", ""];
+            suffixes = ["-ntsc", ""];
         }
 
         return suffixes

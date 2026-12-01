@@ -73,7 +73,7 @@ internal sealed class ReferenceCia6526Timer
     public bool Counting => _counting;
 
     /// <summary>
-    ///  Gets whether a cycle leaves the timer as it is but for counting down: no start, stop or load under way, and no
+    ///  Whether a cycle leaves the timer as it is but for counting down: no start, stop or load under way, and no
     ///  underflow's pulse to end.
     /// </summary>
     /// <param name="control">The timer's control register.</param>

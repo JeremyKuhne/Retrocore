@@ -26,9 +26,9 @@ namespace Retrocore.Tests;
 ///   control register is read in the cycle timer B underflows; the 8521 does neither.
 ///  </para>
 ///  <para>
-///   These delays, the revisions' differences, and the alarm comparing as its registers are written are
-///   provisional: phase C1 checks them against the VICE CIA test programs and MAME's <c>c64</c> traces. The PC
-///   handshake pin is not modelled; the 64 has it only on the user port.
+///   The timer delays are what Lorenz's CIA programs measure; the revisions' differences and the alarm comparing as
+///   its registers are written remain provisional. The PC handshake pin is not modelled; the 64 has it only on the
+///   user port.
 ///  </para>
 /// </remarks>
 internal sealed class ReferenceCia6526
@@ -477,9 +477,9 @@ internal sealed class ReferenceCia6526
         OutputVersion++;
     }
 
-    // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, as the data sheet and
-    // MAME's 6526 have it, without setting the toggle output, which only START written to the control register does
-    // (Lorenz's CIA1PB6).
+    // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, setting START, as MAME's
+    // 6526 does, without setting the toggle output, which only START written to the control register does (Lorenz's
+    // CIA1PB6).
     private static byte WriteLatchHigh(ReferenceCia6526Timer timer, byte control, byte value)
     {
         timer.Latch = (ushort)((value << 8) | (timer.Latch & 255));

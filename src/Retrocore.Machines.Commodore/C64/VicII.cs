@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Numerics;
+
 namespace Retrocore.Machines.Commodore.C64;
 
 /// <summary>
@@ -743,6 +745,7 @@ public sealed class VicII : IVideoSource
         byte background = (byte)(_registers[0x21] & 15);
         int scroll = _registers[0x16] & 7;
         int mode = ((_registers[0x11] >> 4) & 6) | ((_registers[0x16] >> 4) & 1);
+        int near = SpritesNear((8 * cycle) - 116);
         for (int dot = 0; dot < 8; dot++)
         {
             int x = start + dot;
@@ -752,9 +755,9 @@ public sealed class VicII : IVideoSource
             // Past the frame's columns no dot is drawn and no border edge falls, but the sprites still collide.
             if (x < 0 || x >= Width)
             {
-                if (_spriteDisplay != 0)
+                if (near != 0)
                 {
-                    SpriteDot(wrapped, foreground: false);
+                    SpriteDot(wrapped, foreground: false, near);
                 }
 
                 continue;
@@ -786,9 +789,9 @@ public sealed class VicII : IVideoSource
                 ? (background, false)
                 : GraphicsDot(dotX - 24 - scroll, mode, background);
 
-            if (_spriteDisplay != 0)
+            if (near != 0)
             {
-                (int spriteColour, int behind) = SpriteDot(wrapped, foreground);
+                (int spriteColour, int behind) = SpriteDot(wrapped, foreground, near);
                 if (spriteColour >= 0 && (behind == 0 || !foreground))
                 {
                     colour = (byte)spriteColour;
@@ -800,6 +803,34 @@ public sealed class VicII : IVideoSource
                 _frame[_frameRow + x] = _mainBorder ? borderColour : colour;
             }
         }
+    }
+
+    // The sprites shown on this line whose dots reach any of the eight from X: a sprite's offset from its X, taken
+    // round the line's wrap, is below its width at one of them. Only these need looking at, dot by dot.
+    private int SpritesNear(int x)
+    {
+        int near = 0;
+        int shown = _spriteDisplay;
+        while (shown != 0)
+        {
+            int index = BitOperations.TrailingZeroCount(shown);
+            int bit = 1 << index;
+            shown &= shown - 1;
+            int spriteX = _registers[2 * index] | ((_registers[0x10] & bit) != 0 ? 0x100 : 0);
+            if (spriteX >= _lineDots)
+            {
+                continue;
+            }
+
+            int width = (_registers[0x1D] & bit) != 0 ? 48 : 24;
+            int offset = ((x - spriteX) % _lineDots + _lineDots) % _lineDots;
+            if (offset < width || offset > _lineDots - 8)
+            {
+                near |= bit;
+            }
+        }
+
+        return near;
     }
 
     // The graphics' dot at a column of the window, and whether it is foreground, which sprites behind the graphics
@@ -849,7 +880,7 @@ public sealed class VicII : IVideoSource
     }
 
     // The highest-priority sprite's colour at X, or -1, and its priority bit; records the collisions there.
-    private (int Colour, int Behind) SpriteDot(int x, bool foreground)
+    private (int Colour, int Behind) SpriteDot(int x, bool foreground, int near)
     {
         int colour = -1;
         int behind = 0;
@@ -857,7 +888,7 @@ public sealed class VicII : IVideoSource
         for (int index = 7; index >= 0; index--)
         {
             int bit = 1 << index;
-            if ((_spriteDisplay & bit) == 0)
+            if ((near & bit) == 0)
             {
                 continue;
             }

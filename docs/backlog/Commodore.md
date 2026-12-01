@@ -568,7 +568,13 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
 - The light pen latches X / 2 and the line once a frame and interrupts; on the 64 its pin is CIA 1's PB4.
 - The 6567s' p-access cycles follow the 6569's, wrapping at each line's end, and are provisional with the rest of the
   timing until C1e's VICE programs. The unscanned frame, drawn from memory, has no sprites.
-- The 64 now runs about 18 times real time with an NTSC or PAL VIC-II, from 23-25 before drawing each cycle.
+- The 64 now runs about 16-18 times real time at `READY.` with an NTSC or PAL VIC-II, from 23-25 before drawing each
+  cycle. With all eight sprites on, expanded both ways and multicolour (the three lines below, typed at `READY.`), it
+  runs 11-12 times real time, where MAME 0.264's `c64` and `c64p` run about 8 times, with sprites or without, as
+  `-bench 60` measures them on a four-core machine. Each cycle looks only at the sprites whose dots reach its eight,
+  which took the sprites' cost from 35-45% to 25-30%; MAME draws each line whole, so its sprites cost it little.
+  `FORI=832TO894:POKEI,255:NEXT`, `FORI=0TO7:POKE2040+I,13:POKE53248+I*2,24+I*28:POKE53249+I*2,80+I*12:NEXT`,
+  `POKE53269,255:POKE53277,255:POKE53271,255:POKE53276,255`.
 
 #### C2. Tape, cartridges and the 1541
 

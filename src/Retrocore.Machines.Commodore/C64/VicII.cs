@@ -342,7 +342,8 @@ public sealed class VicII : IVideoSource
     }
 
     /// <summary>
-    ///  Reads a register without side effects.
+    ///  Reads a register without side effects; the collision registers read as a read in this cycle would see them,
+    ///  as they stood after its first four dots.
     /// </summary>
     /// <param name="register">The register; the low six bits are decoded.</param>
     /// <returns>Its value.</returns>

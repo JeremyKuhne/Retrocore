@@ -50,16 +50,15 @@ exitcode|general/Lorenz-2.15/src/cia2ta.prg|cia-old|the NMI arriving within an i
 exitcode|general/Lorenz-2.15/src/cia2tb.prg|cia-old|the NMI arriving within an instruction
 exitcode|general/Lorenz-2.15/src/cnto2.prg|cia-new|CNT to phi2 delay
 exitcode|general/Lorenz-2.15/src/cnto2.prg|cia-old|CNT to phi2 delay
-exitcode|general/Lorenz-2.15/src/cpuport.prg||the 6510 port's floating bits
 exitcode|general/Lorenz-2.15/src/flipos.prg|cia-new|one-shot set the cycle before the underflow
 exitcode|general/Lorenz-2.15/src/flipos.prg|cia-old|one-shot set the cycle before the underflow
 exitcode|general/Lorenz-2.15/src/irq.prg|cia-old|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
 exitcode|general/Lorenz-2.15/src/irqnew.prg|cia-new|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
 exitcode|general/Lorenz-2.15/src/nmi.prg|cia-old|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
 exitcode|general/Lorenz-2.15/src/nminew.prg|cia-new|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
-exitcode|general/fuxxortest/ef2-inst1.prg||the CPU and memory
-exitcode|general/fuxxortest/ef2-inst2.prg||the CPU and memory
-exitcode|general/fuxxortest/test-fuxxored.prg||the CPU and memory
+exitcode|general/fuxxortest/ef2-inst1.prg||a 1541 at device 8, which the 64 gets in phase C2
+exitcode|general/fuxxortest/ef2-inst2.prg||the VIC-II: sprite collisions at a line's end, in the open side border
+exitcode|general/fuxxortest/test-fuxxored.prg||the VIC-II: ef2-inst3's sprite crunch after ef2-inst4c, and ef2-inst2's collisions; then ef2-inst1's 1541 (phase C2)
 screenshot|VICII/border/border-250.prg|vicii-pal|the VIC-II; 7735 pixels differ
 screenshot|VICII/border/border-bm-idle.prg|vicii-pal|the VIC-II; 8112 pixels differ
 screenshot|VICII/border/border-bm-ysh.prg|vicii-pal|the VIC-II; 5522 pixels differ

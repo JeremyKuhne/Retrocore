@@ -531,10 +531,10 @@ user port, where a parallel cable for a drive would need it (Later).
 was. The VIC-20's keyboard became `CommodoreKeyboard` and `CommodoreKey`, which both machines share, the 64 wiring
 the keys to its own places (checked against the kernal's table at `$EB81`).
 
-- The 6510's port with its pull-ups, the cassette's sense and the fading of bits 6 and 7; the PLA's 32 configurations,
-  which match MAME's fuse map of the 906114-01 for every page, read and write, and for the VIC-II's reads
-  (`C64PlaTests`; the map shows its I10 is AEC inverted); colour RAM, the I/O pages, the CIAs on IRQ and NMI with the
-  TOD at the mains, the keyboard on CIA 1's two ports, RESTORE's pulse, and the serial bus's lines on CIA 2.
+- The 6510's port with its pull-ups, the cassette's sense and the fading of bits 6 and 7 (and of bit 3, from C1e); the
+  PLA's 32 configurations, which match MAME's fuse map of the 906114-01 for every page, read and write, and for the
+  VIC-II's reads (`C64PlaTests`; the map shows its I10 is AEC inverted); colour RAM, the I/O pages, the CIAs on IRQ and
+  NMI with the TOD at the mains, the keyboard on CIA 1's two ports, RESTORE's pulse, and the serial bus's lines on CIA 2.
 - The VIC-II for the 6567R8, 6567R56A and 6569: the lines and cycles, VC, VCBASE, RC and VMLI (stepping only in
   display state, so a late bad line shifts its row), the display and idle states, bad lines with BA (cycles 12-54)
   holding the processor's reads through RDY and AEC, three cycles after BA, keeping them off the bus (the c-accesses
@@ -642,13 +642,24 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   after its flag and an 8521's one, which Lorenz's IMR and CIA timer programs measure (VICE's IRQDELAY programs still
   fail, so the 6526's pin delay stays provisional); MAME's boot traces still match, though
   they leave the interrupts out of the comparison.
-- Of the 727 tests, 489 pass, 171 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 490 pass, 170 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: the 6502's interrupt quirks (a taken branch on its page delaying an
   interrupt, an NMI taking over a BRK, an NMI arriving within an instruction), which belong to the shared processor
   core; the 6526's interrupt delay, its time-of-day clock, CNT, reading `$DD0D` and timer
-  details in some of VICE's programs; the 6510 port's floating bits; and the VIC-II's sprite timing, light pen and
-  raster details, which most of the screenshot programs show.
+  details in some of VICE's programs; and the VIC-II's sprite timing, light pen and raster details, which most of
+  the screenshot programs show.
+- The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
+  as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
+- VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and
+  ef2-inst3 to ef2-inst4c pass. ef2-inst1 uploads code to a 1541 at device 8, which waits for C2. ef2-inst2 reads
+  sprite collisions at a line's end in the open side border, which waits for the VIC-II's sprite work. test-fuxxored
+  chains the tests, each result the key that decrypts the next, so the first wrong one stops it: after the tests of
+  ef2-inst4a to 4c comes ef2-inst3's, collisions with Y expansion switched mid-line (sprite crunch), whose key is `$07`
+  where the 64 reads `$06`. Alone, ef2-inst3 loads `$D000-$D01F` first, Y expansion off, and wants `$06`, which the
+  64 gives; the chain's copy, decrypted and disassembled, starts after that load, so sprite 0 keeps the Y expansion
+  ef2-inst4c left on, the likely cause. Then come ef2-inst2's (`$ED`) and ef2-inst1's drive test; the keys were found by
+  trying each in turn.
 
 #### C2. Tape, cartridges and the 1541
 

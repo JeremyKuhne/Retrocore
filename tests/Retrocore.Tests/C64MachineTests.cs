@@ -257,6 +257,31 @@ public class C64MachineTests
     }
 
     /// <summary>
+    ///  Bit 3 of the 6510's port, the cassette's write line, which nothing pulls, keeps the level it last drove as an
+    ///  input as bits 6 and 7 do, as Lorenz's <c>cpuport</c> has it: high or low, then fading to 0.
+    /// </summary>
+    [TestMethod]
+    public void CassetteWriteBitHoldsItsLevel()
+    {
+        C64Machine machine = Machine();
+        RunToReady(machine);
+        machine.Bus.Write(0, 0x2F);
+        machine.Bus.Write(1, 0x3F);
+        machine.Bus.Write(0, 0x27);
+        (machine.Bus.Peek(1) & 0x08).Should().Be(0x08, "bit 3 drove high before it became an input");
+        machine.Bus.Write(1, 0x37);
+        (machine.Bus.Peek(1) & 0x08).Should().Be(0x08, "a write to an input does not move its pin");
+        machine.Run(400_000);
+        (machine.Bus.Peek(1) & 0x08).Should().Be(0, "the charge has faded");
+
+        machine.Bus.Write(0, 0x2F);
+        machine.Bus.Write(1, 0x37);
+        machine.Bus.Write(0, 0x27);
+        machine.Bus.Write(1, 0x3F);
+        (machine.Bus.Peek(1) & 0x08).Should().Be(0, "bit 3 drove low before it became an input");
+    }
+
+    /// <summary>
     ///  On the 64 a key joins its column on CIA 1's port A to its row on port B, read either way; on the VIC-20 the
     ///  same key is at its own place, a column on VIA 2's port B and a row on port A.
     /// </summary>

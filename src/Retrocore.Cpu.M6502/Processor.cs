@@ -733,9 +733,9 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
     }
 
     // An NMI edge by the cycle that pushes P takes the vector from BRK or an IRQ, and the NMI handler runs with the P
-    // they pushed, B still set in BRK's, without taking the NMI again (Lorenz's NMI program; visual6502.org's "6502
-    // BRK and B bit"). In an NMI's own sequence such an edge is absorbed the same way. One later waits for the
-    // handler's first instruction's poll. The 65C02s take it here too, though they are said to finish BRK first.
+    // they pushed, B set in BRK's and clear in an IRQ's, without taking the NMI again (Lorenz's NMI program;
+    // visual6502.org's "6502 BRK and B bit"). In an NMI's own sequence such an edge is absorbed the same way. One
+    // later waits for the handler's first instruction's poll. The 65C02s take it here too, which nothing has checked.
     private void TakeNmiVector()
     {
         if (_state.PendingNmi)

@@ -696,8 +696,9 @@ public class Cia6526Tests
         cia.Write(TimerALow, 6);
         cia.Write(TimerAHigh, 0);
         cia.Write(ControlA, 0x19);
-        while (cia.Peek(TimerALow) != 1)
+        for (int cycle = 0; cia.Peek(TimerALow) != 1; cycle++)
         {
+            cycle.Should().BeLessThan(20);
             cia.Tick();
         }
 
@@ -708,6 +709,22 @@ public class Cia6526Tests
         (cia.Peek(ControlA) & 1).Should().Be(0, "and stopped, RUNMODE having been one-shot before the write");
         Advance(cia, 20);
         cia.Peek(TimerALow).Should().Be(6, "it holds its latch");
+
+        // And the other way: one-shot written in the underflow's cycle stops a continuous timer.
+        Cia6526 continuous = new();
+        continuous.Write(TimerALow, 6);
+        continuous.Write(TimerAHigh, 0);
+        continuous.Write(ControlA, 0x11);
+        for (int cycle = 0; continuous.Peek(TimerALow) != 1; cycle++)
+        {
+            cycle.Should().BeLessThan(20);
+            continuous.Tick();
+        }
+
+        continuous.Write(ControlA, 0x09);
+        continuous.Tick();
+        (continuous.Peek(InterruptControl) & 1).Should().Be(1);
+        (continuous.Peek(ControlA) & 1).Should().Be(0, "RUNMODE is one-shot after the write");
     }
 
     private static void Advance(Cia6526 cia, int cycles)

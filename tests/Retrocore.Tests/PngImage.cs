@@ -117,13 +117,14 @@ internal sealed class PngImage
 
         compressed.Position = 0;
         using ZLibStream inflate = new(compressed, CompressionMode.Decompress);
-        int stride = width * channels;
-        byte[] previous = new byte[stride];
-        byte[] row = new byte[stride];
         if (width <= 0 || height <= 0 || (long)width * height > 1 << 24)
         {
             throw new InvalidDataException($"{path}: a size of {width} × {height} is not read.");
         }
+
+        int stride = width * channels;
+        byte[] previous = new byte[stride];
+        byte[] row = new byte[stride];
 
         int[] pixels = new int[width * height];
         for (int y = 0; y < height; y++)

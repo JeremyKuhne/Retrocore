@@ -640,7 +640,8 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   stops on RUNMODE before or after the cycle's write; a high-byte write's one-shot start leaves the toggle output.
 - The processor sees the 64's IRQ and NMI a cycle after the devices drive them, so a 6526's interrupt two cycles
   after its flag and an 8521's one, which Lorenz's IMR and CIA timer programs measure (VICE's IRQDELAY programs still
-  fail, so the 6526's pin delay stays provisional); MAME's boot traces still match, though they take no interrupt.
+  fail, so the 6526's pin delay stays provisional); MAME's boot traces still match, though
+  they leave the interrupts out of the comparison.
 - Of the 727 tests, 489 pass, 171 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: the 6502's interrupt quirks (a taken branch on its page delaying an

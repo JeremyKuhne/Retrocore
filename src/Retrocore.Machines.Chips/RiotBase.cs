@@ -16,9 +16,9 @@ namespace Retrocore.Machines.Chips;
 ///   interrupt.
 ///  </para>
 ///  <para>
-///   The timer runs lazily against a <see cref="CycleClock"/>: a register access, a reset or a look at the interrupt
-///   or the outputs catches it up to the clock, the clocks between at once, the last only once its running out is
-///   due. A chip built without a clock keeps its own, which <see cref="Tick"/> advances.
+///   The timer runs lazily against a <see cref="CycleClock"/>: a register access or a reset catches it up to the
+///   clock, the clocks between at once, and a look at the interrupt or the outputs does only once the timer is due to
+///   run out. A chip built without a clock keeps its own, which <see cref="Tick"/> advances.
 ///  </para>
 /// </remarks>
 public abstract class RiotBase
@@ -188,7 +188,7 @@ public abstract class RiotBase
     {
         if (!_ownsClock)
         {
-            throw new InvalidOperationException("A RIOT on a machine's clock runs as that clock counts.");
+            throw new InvalidOperationException("A 6530 or 6532 on a machine's clock runs as that clock counts.");
         }
 
         _clock.Advance();
@@ -261,7 +261,7 @@ public abstract class RiotBase
         _clock.Wake(_nextEvent);
     }
 
-    // The clock's count after the clock the counting timer runs out on, or never once it has.
+    // The clock's count once the counting timer has run out, or never once it has.
     private void Schedule() => _nextEvent = _counting ? _cycle + _remaining : long.MaxValue;
 
     /// <summary>

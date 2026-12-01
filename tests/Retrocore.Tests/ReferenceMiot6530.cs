@@ -5,8 +5,8 @@
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Frozen as it was ticked every clock, before its timer ran lazily, as the reference the lazy chip is tested
-///  against. A MOS Technology 6530 MIOT (Rockwell's RRIOT): 1K of mask ROM, 64 bytes of RAM, two 8-bit ports and an interval
+///  Frozen as it was ticked every clock, before its timer ran lazily, as the reference the lazy chip is tested against.
+///  A MOS Technology 6530 MIOT (Rockwell's RRIOT): 1K of mask ROM, 64 bytes of RAM, two 8-bit ports and an interval
 ///  timer, whose interrupt comes out on PB7.
 /// </summary>
 /// <remarks>

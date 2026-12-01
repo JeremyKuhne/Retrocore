@@ -5,8 +5,8 @@
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Frozen as it was ticked every clock, before its timer ran lazily, as the reference the lazy chip is tested
-///  against. What MOS Technology's 6530 and 6532 share: RAM, two 8-bit ports with direction registers, and an interval timer
+///  Frozen as it was ticked every clock, before its timer ran lazily, as the reference the lazy chip is tested against.
+///  What MOS Technology's 6530 and 6532 share: RAM, two 8-bit ports with direction registers, and an interval timer
 ///  with a prescaler of 1, 8, 64 or 1024 clocks.
 /// </summary>
 /// <remarks>

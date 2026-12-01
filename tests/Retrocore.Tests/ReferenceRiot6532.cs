@@ -5,8 +5,8 @@
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Frozen as it was ticked every clock, before its timer ran lazily, as the reference the lazy chip is tested
-///  against. A MOS Technology 6532 RIOT: 128 bytes of RAM, two 8-bit ports, an interval timer, and an interrupt on an edge of
+///  Frozen as it was ticked every clock, before its timer ran lazily, as the reference the lazy chip is tested against.
+///  A MOS Technology 6532 RIOT: 128 bytes of RAM, two 8-bit ports, an interval timer, and an interrupt on an edge of
 ///  PA7.
 /// </summary>
 /// <remarks>

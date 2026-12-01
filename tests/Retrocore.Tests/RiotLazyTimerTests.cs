@@ -10,14 +10,20 @@ namespace Retrocore.Tests;
 ///  The 6532 RIOT and 6530 MIOT whose timers run lazily on a machine's clock, against
 ///  <see cref="ReferenceRiot6532"/> and <see cref="ReferenceMiot6530"/>, ticked every clock: the same random register
 ///  accesses, pin changes and resets, with runs of clocks between, short and long enough for the timer to run out
-///  and count on through its 256 clocks many times.
+///  and count on through its 256 clocks many times, some ending on the clock it runs out.
 /// </summary>
+/// <remarks>
+///  <para>
+///   Each clock, the interrupt a machine would keep, looking again only once the clock is due, as the 4040 and the
+///   VIAs' machines do, is compared first, before anything that would catch the chip up could hide a missed wake.
+///  </para>
+/// </remarks>
 [TestClass]
 public class RiotLazyTimerTests
 {
     /// <summary>
-    ///  The RIOT: the interrupt, the outputs and the timer's flag compared every clock, the output count moving with the
-    ///  outputs, and every register now and then.
+    ///  The RIOT: the kept interrupt, the interrupt, the outputs and the timer's flag compared every clock but in
+    ///  silent runs, the output count moving with the outputs, and every register now and then.
     /// </summary>
     /// <param name="seed">The random sequence.</param>
     [TestMethod]
@@ -31,6 +37,7 @@ public class RiotLazyTimerTests
         CycleClock clock = new();
         Riot6532 lazy = new(clock);
         ReferenceRiot6532 reference = new();
+        bool kept = false;
         (byte A, byte B) outputs = (lazy.PortAOutput, lazy.PortBOutput);
         uint version = lazy.OutputVersion;
         for (int operation = 0; operation < 4000; operation++)
@@ -63,35 +70,60 @@ public class RiotLazyTimerTests
             }
 
             int run = Run(random);
+            bool silent = random.Next(3) == 0;
+            bool stopAtRunOut = random.Next(2) == 0;
             for (int tick = 0; tick <= run; tick++)
             {
-                string at = $"clock {tick} of {run} after operation {operation}, {done}";
-                lazy.InterruptRequested.Should().Be(reference.InterruptRequested, at);
-                lazy.TimerExpired.Should().Be(reference.TimerExpired, at);
-                (byte A, byte B) now = (lazy.PortAOutput, lazy.PortBOutput);
-                now.Should().Be((reference.PortAOutput, reference.PortBOutput), at);
-                uint nowVersion = lazy.OutputVersion;
-                if (now != outputs) { nowVersion.Should().NotBe(version, $"the outputs changed at {at}"); }
-                outputs = now;
-                version = nowVersion;
+                if (!silent || tick == run)
+                {
+                    bool keptIrq = KeptInterrupt(clock, lazy, ref kept);
+                    (byte A, byte B) now = (lazy.PortAOutput, lazy.PortBOutput);
+                    if (keptIrq != reference.InterruptRequested
+                        || lazy.InterruptRequested != reference.InterruptRequested
+                        || lazy.TimerExpired != reference.TimerExpired
+                        || now != (reference.PortAOutput, reference.PortBOutput))
+                    {
+                        string at = $"clock {tick} of {run} after operation {operation}, {done}";
+                        keptIrq.Should().Be(reference.InterruptRequested, $"the kept interrupt at {at}");
+                        lazy.InterruptRequested.Should().Be(reference.InterruptRequested, at);
+                        lazy.TimerExpired.Should().Be(reference.TimerExpired, at);
+                        now.Should().Be((reference.PortAOutput, reference.PortBOutput), at);
+                    }
+
+                    uint nowVersion = lazy.OutputVersion;
+                    if (now != outputs)
+                    {
+                        nowVersion.Should().NotBe(version, $"the outputs changed at clock {tick} after {done}");
+                    }
+
+                    outputs = now;
+                    version = nowVersion;
+                }
+
                 if (tick == run) { break; }
+                bool before = reference.TimerExpired;
                 clock.Advance();
                 reference.Tick();
+
+                // Now and then the next access comes in the clock the timer ran out, whose flag it does not clear.
+                if (stopAtRunOut && !before && reference.TimerExpired) { run = tick + 1; }
             }
 
             if (random.Next(8) == 0)
             {
                 for (int register = 0; register < 32; register++)
                 {
-                    lazy.Peek(register).Should().Be(reference.Peek(register), $"register {register}, operation {operation}");
+                    byte expected = reference.Peek(register);
+                    lazy.Peek(register).Should().Be(expected, $"register {register}, operation {operation}");
                 }
             }
         }
     }
 
     /// <summary>
-    ///  The MIOT, whose PB7 is its interrupt while an input: the interrupt and the outputs compared every clock, and
-    ///  every register now and then.
+    ///  The MIOT, whose PB7 is its interrupt while an input: the kept interrupt, the interrupt and the outputs
+    ///  compared every clock but in silent runs, the output count moving with the outputs, and every register now and
+    ///  then.
     /// </summary>
     /// <param name="seed">The random sequence.</param>
     [TestMethod]
@@ -104,6 +136,9 @@ public class RiotLazyTimerTests
         CycleClock clock = new();
         Miot6530 lazy = new(clock);
         ReferenceMiot6530 reference = new();
+        bool kept = false;
+        (byte A, byte B) outputs = (lazy.PortAOutput, lazy.PortBOutput);
+        uint version = lazy.OutputVersion;
         for (int operation = 0; operation < 4000; operation++)
         {
             int address = random.Next(16);
@@ -133,21 +168,47 @@ public class RiotLazyTimerTests
             }
 
             int run = Run(random);
+            bool silent = random.Next(3) == 0;
+            bool stopAtRunOut = random.Next(2) == 0;
             for (int tick = 0; tick <= run; tick++)
             {
-                string at = $"clock {tick} of {run} after operation {operation}, {done}";
-                lazy.InterruptRequested.Should().Be(reference.InterruptRequested, at);
-                lazy.PortBOutput.Should().Be(reference.PortBOutput, at);
+                if (!silent || tick == run)
+                {
+                    bool keptIrq = KeptInterrupt(clock, lazy, ref kept);
+                    (byte A, byte B) now = (lazy.PortAOutput, lazy.PortBOutput);
+                    if (keptIrq != reference.InterruptRequested
+                        || lazy.InterruptRequested != reference.InterruptRequested
+                        || now != (reference.PortAOutput, reference.PortBOutput))
+                    {
+                        string at = $"clock {tick} of {run} after operation {operation}, {done}";
+                        keptIrq.Should().Be(reference.InterruptRequested, $"the kept interrupt at {at}");
+                        lazy.InterruptRequested.Should().Be(reference.InterruptRequested, at);
+                        now.Should().Be((reference.PortAOutput, reference.PortBOutput), at);
+                    }
+
+                    uint nowVersion = lazy.OutputVersion;
+                    if (now != outputs)
+                    {
+                        nowVersion.Should().NotBe(version, $"the outputs changed at clock {tick} after {done}");
+                    }
+
+                    outputs = now;
+                    version = nowVersion;
+                }
+
                 if (tick == run) { break; }
+                bool before = reference.TimerExpired;
                 clock.Advance();
                 reference.Tick();
+                if (stopAtRunOut && !before && reference.TimerExpired) { run = tick + 1; }
             }
 
             if (random.Next(8) == 0)
             {
                 for (int register = 0; register < 16; register++)
                 {
-                    lazy.Peek(register).Should().Be(reference.Peek(register), $"register {register}, operation {operation}");
+                    byte expected = reference.Peek(register);
+                    lazy.Peek(register).Should().Be(expected, $"register {register}, operation {operation}");
                 }
             }
         }
@@ -159,25 +220,52 @@ public class RiotLazyTimerTests
     [TestMethod]
     public void TickAdvancesOnlyTheChipsOwnClock()
     {
+        // A count of 2 at one clock a count runs out on the third clock.
         Riot6532 own = new();
         own.Write(0x1C, 2);
-        for (int i = 0; i < 4; i++) { own.Tick(); }
-        own.TimerExpired.Should().BeTrue("a count of 2 at one clock a count runs out within four clocks");
+        own.Tick();
+        own.Tick();
+        own.TimerExpired.Should().BeFalse("two clocks are short of the count's end");
+        own.Tick();
+        own.TimerExpired.Should().BeTrue("the third clock runs the count out");
 
         Riot6532 bound = new(new CycleClock());
         Action tick = bound.Tick;
         tick.Should().Throw<InvalidOperationException>();
     }
 
-    // Timer loads mostly short, so it runs out often, now and then long.
-    private static byte Value(Random random, int address) =>
-        (address & 0x04) != 0 && random.Next(4) != 0 ? (byte)random.Next(8) : (byte)random.Next(256);
+    // Timer loads short half the time so it runs out often, else from the whole range, its ends a quarter of that;
+    // other values from the whole range, PA7 high half the time.
+    private static byte Value(Random random, int address)
+    {
+        if ((address & 0x04) == 0) { return (byte)random.Next(256); }
+        return random.Next(4) switch
+        {
+            0 or 1 => (byte)random.Next(8),
+            2 => (byte)random.Next(256),
+            _ => (byte)(random.Next(2) == 0 ? random.Next(2) : 254 + random.Next(2))
+        };
+    }
 
-    // Mostly a few clocks, now and then thousands, past the 1024 prescaler's counts and the 256 after running out.
-    private static int Run(Random random) => random.Next(10) switch
+    // Mostly a few clocks, now and then thousands, and rarely enough for a long count at the 1024 prescaler.
+    private static int Run(Random random) => random.Next(20) switch
     {
         0 => random.Next(300_000),
-        1 or 2 => random.Next(3000),
+        < 5 => random.Next(3000),
         _ => random.Next(40)
     };
+
+    // The interrupt as a machine keeps it: looked at again only once the clock is due, when it puts the next event
+    // off, looks, and wakes the clock with the chip's.
+    private static bool KeptInterrupt(CycleClock clock, RiotBase chip, ref bool kept)
+    {
+        if (clock.Due)
+        {
+            clock.Rest();
+            kept = chip.InterruptRequested;
+            clock.Wake(chip.NextEventCycle);
+        }
+
+        return kept;
+    }
 }

@@ -140,7 +140,8 @@ public sealed class Riot6532 : RiotBase
     private byte Flags => (byte)((TimerExpired ? TimerFlag : 0) | (EdgeSeen ? EdgeFlag : 0));
 
     // PA7 as the pin sees it, an output or an input; the chosen edge sets the flag, which can change the interrupt, so
-    // the clock's machine looks again. An unchanged pin, as a machine sets every cycle, wakes nothing.
+    // the clock's machine looks again. An unchanged pin, as a machine sets every cycle, wakes nothing. A pin change
+    // needs no catching up first, as the timer's own count and next event stay as they were.
     private void DetectEdge()
     {
         bool pa7 = (((PortAData & PortADirection) | (PortAInput & ~PortADirection)) & 0x80) != 0;

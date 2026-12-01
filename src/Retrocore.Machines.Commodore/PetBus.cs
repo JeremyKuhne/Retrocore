@@ -42,6 +42,7 @@ public sealed class PetBus : IProcessorBus
     // The VIA's and PIA 1's output versions the screen and EOI last showed.
     private uint _shownVia;
     private uint _shownPia1;
+    private uint _shownPia2;
     private bool _shown;
 
     /// <summary>
@@ -293,7 +294,7 @@ public sealed class PetBus : IProcessorBus
         Audio.Tick(Via.CB2Output);
         TickCassettes();
 
-        // A timer or an input edge can move the chips' outputs with no access: the VIA's CA2 pulse, or a handshake on a
+        // A timer or an input edge can move the chips' outputs with no access: CA2's pulse mode, or a handshake on a
         // cassette's edge. PIA 1's CA2 is both the screen's enable and the bus's EOI. ATN and SRQ reach PIA 2's control
         // inputs as other devices move them.
         if (!_shown || Via.OutputVersion != _shownVia || Pia1.OutputVersion != _shownPia1)
@@ -306,13 +307,15 @@ public sealed class PetBus : IProcessorBus
             _ieeePort.Drive(Ieee488Lines.Eoi, Pia1.CA2Output);
         }
 
-        // An edge there can release PIA 2's handshake outputs, which the bus then sees.
+        // An edge there can release PIA 2's handshake outputs, which the bus then sees, and so can the end of a pulse
+        // on PIA 2's CA2 (NDAC) or CB2 (DAV) a cycle after the access that began it.
         bool atn = Ieee.High(Ieee488Lines.Atn);
         bool srq = Ieee.High(Ieee488Lines.Srq);
-        if (Pia2.CA1 != atn || Pia2.CB1 != srq)
+        if (Pia2.CA1 != atn || Pia2.CB1 != srq || Pia2.OutputVersion != _shownPia2)
         {
             if (Pia2.CA1 != atn) { Pia2.CA1 = atn; }
             if (Pia2.CB1 != srq) { Pia2.CB1 = srq; }
+            _shownPia2 = Pia2.OutputVersion;
             UpdateOutputs();
         }
 
@@ -333,23 +336,6 @@ public sealed class PetBus : IProcessorBus
         if (on && (_frameCycle - PetTiming.BlankingCycles) % PetTiming.CyclesPerLine == 0)
         {
             Video.StartLine((_frameCycle - PetTiming.BlankingCycles) / PetTiming.CyclesPerLine);
-        }
-    }
-
-    /// <summary>
-    ///  Ends the cycle after the disk units have stepped: a PIA's C2 pulse ends, and the screen and bus see it end.
-    /// </summary>
-    /// <remarks>
-    ///  <para>
-    ///   The units sample the bus when they step, after <see cref="Tick"/>, so a pulse ending in it would be gone
-    ///   before they saw it.
-    ///  </para>
-    /// </remarks>
-    internal void EndCycle()
-    {
-        if (Pia1.Tick() | Pia2.Tick())
-        {
-            UpdateOutputs();
         }
     }
 

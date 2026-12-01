@@ -36,6 +36,7 @@ public sealed class Apple1Machine : IMachine, IMachineClock, IMachineLifecycle, 
         Configuration = configuration;
         Bus = new(configuration, roms);
         Processor = new(Bus);
+        Bus.Pia.CycleCount = () => Processor.CycleCount;
         Processor.Reset();
         CassetteDrive = Bus.Cassette is { } cassette ? new(cassette) : null;
         Devices = CassetteDrive is null ? [] : [CassetteDrive];

@@ -442,10 +442,6 @@ public sealed partial class CocoBus : IProcessorBus
 
         DiskController?.Tick(units);
         Audio.Tick(units, Audio.Listening ? SoundLevel : 0);
-
-        // Last, so a C2 pulse stays low for the rest of its access's cycle.
-        _ = Pia0.Tick();
-        _ = Pia1.Tick();
     }
 
     /// <summary>

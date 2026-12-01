@@ -158,7 +158,6 @@ public sealed class Apple1Bus : IProcessorBus
     {
         Terminal.Tick();
         Keyboard.Tick();
-        _ = Pia.Tick();
         Cassette?.Tick();
     }
 

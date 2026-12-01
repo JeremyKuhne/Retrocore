@@ -218,7 +218,7 @@ public class VicIISpriteTests
         vic.Peek(0x1E).Should().Be(0);
         (vic.Peek(0x19) & 4).Should().Be(0);
 
-        // One in the first four dots is read, and keeps its interrupt.
+        // A collision in the first four dots is read, and keeps its interrupt.
         Sprite(vic, 0, x: 124, y: 100, Red);
         Sprite(vic, 1, x: 124, y: 100, 5);
         AdvanceTo(vic, 101, 28);

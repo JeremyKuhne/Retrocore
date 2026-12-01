@@ -22,6 +22,7 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// </remarks>
     public Snapshot CaptureState()
     {
+        Settle();
         State state = new()
         {
             ExternalIndex = _externalIndex,
@@ -58,6 +59,8 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// <param name="snapshot">The snapshot.</param>
     public void RestoreState(Snapshot snapshot)
     {
+        // The state replaces everything the T-states not yet run would have changed.
+        _idleTicks = 0;
         State state = snapshot.State;
         _externalIndex = state.ExternalIndex;
         _motorHeld = state.MotorHeld;

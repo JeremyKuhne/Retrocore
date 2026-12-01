@@ -46,7 +46,7 @@ public sealed partial class DiskIIController
         _halfCycle = snapshot.HalfCycle;
 
         // Whether the stopped controller would stay as it is is worked out again on its next clock.
-        _idleStable = false;
+        _idleStable = _halfStable = false;
         for (int drive = 0; drive < _drives.Length; drive++)
         {
             _drives[drive].RestoreState(snapshot.Drives[drive]);

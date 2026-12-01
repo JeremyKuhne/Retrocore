@@ -70,6 +70,7 @@ public class SidTraceTests
             sid.Tick();
         }
 
+        // Noise and gate on voice 3; the tick lands the write, which a reset would otherwise drop pending.
         sid.Write(0x12, 0x81);
         sid.Tick();
         sid.Reset();

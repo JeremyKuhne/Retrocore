@@ -522,8 +522,8 @@ Commodore plan"):
    before it is fetched, and the fixes they find, including the CIA's delays.
 
 **C1a built 2026-11-28.** `Cia6526` and `Cia6526Tests`. The timer delays, the revisions' differences (the 6526's
-later IRQ and its lost timer B flag) and the alarm comparing as it is written were from the data sheet and
-provisional until C1e's test programs checked them, which fixed the timers (see C1e). The PC handshake pin is not modelled: the 64 has it only on the
+later IRQ and its lost timer B flag) and the alarm comparing as it is written came from the data sheet, provisional
+until C1e's test programs checked them; they fixed the timers (see C1e). The PC handshake pin is not modelled: the 64 has it only on the
 user port, where a parallel cable for a drive would need it (Later).
 
 **C1b built 2026-11-28** after "Start C1b". `C64Machine`, `C64Bus`, `C64Roms`, `C64Pla` and `VicII` in
@@ -637,8 +637,8 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   the counter two cycles, the second loading the latch again; the underflow is the counter at 0 when the timer
   counts next, in place of showing 0; CNT and timer A's underflows count two cycles late; a one-shot underflow
   stops on RUNMODE before or after the cycle's write; a high-byte write's one-shot start leaves the toggle output.
-- The processor sees the 64's IRQ and NMI a cycle after the devices drive them, which Lorenz's IMR and the CIA
-  programs measure; MAME's boot traces still match.
+- The processor sees the 64's IRQ and NMI a cycle after the devices drive them, so a 6526's interrupt two cycles
+  after its flag and an 8521's one, which Lorenz's IMR and the CIA programs measure; MAME's boot traces still match.
 - Of the 727 tests, 489 pass, 171 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: the 6502's interrupt quirks (a taken branch on its page delaying an

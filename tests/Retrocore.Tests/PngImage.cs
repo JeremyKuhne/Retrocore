@@ -48,6 +48,18 @@ internal sealed class PngImage
     /// <exception cref="InvalidDataException">The file is not a PNG this reads.</exception>
     public static PngImage Load(string path)
     {
+        try
+        {
+            return Decode(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or IndexOutOfRangeException or IOException)
+        {
+            throw new InvalidDataException($"{path} is cut short or damaged.", exception);
+        }
+    }
+
+    private static PngImage Decode(string path)
+    {
         byte[] file = File.ReadAllBytes(path);
         if (file.Length < 8 || BinaryPrimitives.ReadUInt64BigEndian(file) != 0x89504E470D0A1A0A)
         {

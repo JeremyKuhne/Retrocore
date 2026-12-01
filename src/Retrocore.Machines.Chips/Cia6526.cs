@@ -24,8 +24,8 @@ namespace Retrocore.Machines.Chips;
 ///   again rather than counting; in one-shot mode that high-byte write also starts the timer, setting START but
 ///   leaving the toggle output as it is. The counter at 0, after a cycle's count, is the underflow when the timer
 ///   counts in the next cycle: it reloads the latch in place of showing 0, and is a load, so a latch of N underflows
-///   every N + 1 cycles, while a counter at 0 that will not count next, its timer stopping or waiting on CNT or timer
-///   A, rests there. CNT edges and timer
+///   every N + 1 cycles. A counter at 0 whose timer will not count next, as it is stopping or waits on CNT or timer A,
+///   stays at 0 until it does. CNT edges and timer
 ///   A's underflows count two cycles after they come. An underflow stops the timer if RUNMODE was one-shot before the
 ///   cycle's write or is after it. These are what Lorenz's CIA1TA, CIA1TB, CIA1TB123, CIA1TAB, CIA1PB6 and CIA1PB7
 ///   programs measure, run against this chip by <c>C64TestProgramTests</c>; how CNT counts, the cascade in some of

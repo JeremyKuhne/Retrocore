@@ -1,6 +1,7 @@
 # Programs of VICE's testprogs that the 64 fails, as C64TestProgramTests runs them: kind|program|options|reason.
 # A listed program still runs: failing, its test is inconclusive; passing, it fails until its line goes. The kind,
-# program and options must match the test's exactly, or the line does not apply.
+# program and options (the list's, comments and all) must match a test's exactly; KnownFailuresNameListedTests fails
+# on a line that names no test.
 exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-new.prg|cia-new vicii-pal|timer B counting timer A
 exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-new_ntsc.prg|cia-new vicii-ntsc|timer B counting timer A
 exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-old.prg|cia-old vicii-pal|timer B counting timer A

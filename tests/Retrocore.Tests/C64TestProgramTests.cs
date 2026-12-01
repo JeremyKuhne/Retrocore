@@ -173,7 +173,7 @@ public class C64TestProgramTests
         Load(machine, file);
         foreach (char key in start == 0x0801 ? "RUN\r" : $"SYS{start}\r")
         {
-            machine.Keyboard.Type((byte)key);
+            machine.Keyboard.Type((byte)key).Should().BeTrue();
         }
 
         // VICE stops at the first write to the debug cartridge, or at the cycles' limit, counted from power-on.
@@ -209,7 +209,7 @@ public class C64TestProgramTests
         List<string> known = [];
         foreach (string line in File.ReadLines(Path.Join(AppContext.BaseDirectory, "C64TestProgramKnownFailures.txt")))
         {
-            if (!line.StartsWith('#'))
+            if (line.Length > 0 && !line.StartsWith('#'))
             {
                 known.Add(line[..(line.LastIndexOf('|') + 1)]);
             }

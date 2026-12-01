@@ -443,8 +443,8 @@ public sealed class Antic
 
     // Hands the 6502 a requested NMI's edge: on time, or with late true, for one enabled on cycle 7. ANTIC pulls NMI
     // on cycle 8; the 6502 takes two cycles to see it, so the interrupt sequence starts on cycle 10 at the earliest,
-    // or 11 for an interrupt enabled on cycle 7 (Altirra 4.8). The 6502 polls NMI on an instruction's last cycle and starts the
-    // sequence on the next, so the edge reaches it a cycle before: on cycle 9, or 10.
+    // or 11 for an interrupt enabled on cycle 7 (Altirra 4.8). The 6502 polls NMI on an instruction's last cycle and
+    // starts the sequence on the next, so the edge reaches it a cycle before: on cycle 9, or 10.
     private void TakeNmiEdge(bool late)
     {
         if (_nmiRequested && _nmiLate == late)

@@ -28,7 +28,8 @@ namespace Retrocore.Machines.Chips;
 ///   A, rests there. CNT edges and timer
 ///   A's underflows count two cycles after they come. An underflow stops the timer if RUNMODE was one-shot before the
 ///   cycle's write or is after it. These are what Lorenz's CIA1TA, CIA1TB, CIA1TB123, CIA1TAB, CIA1PB6 and CIA1PB7
-///   programs and VICE's CIA programs measure, run against this chip by <c>C64TestProgramTests</c>.
+///   programs measure, run against this chip by <c>C64TestProgramTests</c>; how CNT counts, the cascade in some of
+///   VICE's programs, and one-shot set the cycle before an underflow (Lorenz's CNTO2 and FLIPOS) remain provisional.
 ///  </para>
 ///  <para>
 ///   The original 6526 pulls its IRQ pin low a cycle after the flag, and loses timer B's flag when the interrupt
@@ -513,7 +514,7 @@ public sealed class Cia6526
         byte portB = timerOutputs ? DrivenPortB : (byte)0;
         bool cntRose = _cntRose;
         _cntRose = false;
-        bool underflowA = _timerA.Tick(ref _cra, (_cra & 32) == 0, cntRose);
+        bool underflowA = _timerA.Tick(ref _cra, (_cra & 32) == 0, cntRose && (_cra & 32) != 0);
         bool countB = ((_crb >> 5) & 3) switch
         {
             0 => true,

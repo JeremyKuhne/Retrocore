@@ -19,9 +19,9 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   the NMI; the VIC-II's BA is the processor's RDY, which holds it at its next read on a bad line.
 ///  </para>
 ///  <para>
-///   Each cycle the VIC-II runs first, then the processor, then the CIAs, so a raster interrupt reaches the processor
-///   in the cycle the chip raises it and a CIA's in the next. Which cycle each reaches the 6510 in is provisional until
-///   the VICE test programs check it (phase C1e).
+///   Each cycle the VIC-II runs first, then the processor, then the CIAs, and the processor sees IRQ and NMI as the
+///   devices drove them a cycle before: a CIA's interrupt two cycles after the CIA raises it, as Lorenz's IMR and the
+///   CIA test programs measure, and the VIC-II's a cycle after, which no program has checked yet (phase C1e).
 ///  </para>
 ///  <para>
 ///   The 64 is unfinished: it has no devices, and the debugger and Desktop do not offer it, so
@@ -127,7 +127,10 @@ internal sealed class C64Machine
     {
         Bus.ResetDevices();
         Processor.Reset();
-        _irqBefore = _nmiBefore = false;
+
+        // The lines as the devices now drive them, so a reset makes no edge on a line still held.
+        _irqBefore = Bus.InterruptRequested;
+        _nmiBefore = Bus.NonMaskableInterruptRequested;
     }
 
     /// <summary>

@@ -391,7 +391,7 @@ internal sealed class ReferenceCia6526
         byte portB = timerOutputs ? PortBOutput : (byte)0;
         bool cntRose = _cntRose;
         _cntRose = false;
-        bool underflowA = _timerA.Tick(ref _cra, (_cra & 32) == 0, cntRose);
+        bool underflowA = _timerA.Tick(ref _cra, (_cra & 32) == 0, cntRose && (_cra & 32) != 0);
         bool countB = ((_crb >> 5) & 3) switch
         {
             0 => true,

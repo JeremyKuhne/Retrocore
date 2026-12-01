@@ -17,7 +17,6 @@ exitcode|CIA/irqdelay/irqdelay-oneshot.prg|cia-old|the 6526's interrupt delay
 exitcode|CIA/irqdelay/irqdelay.prg|cia-old|the 6526's interrupt delay
 exitcode|CIA/irqdelay/irqdelay2-new.prg|cia-new|the 6526's interrupt delay
 exitcode|CIA/irqdelay/irqdelay2.prg|cia-old|the 6526's interrupt delay
-exitcode|CIA/mirrors/ciamirrors.prg||register mirrors
 exitcode|CIA/timerbasics/timer_test1.prg|cia-old|timer details
 exitcode|CIA/tod/4tod.prg||the time of day clock
 exitcode|CIA/tod/4todcia1.prg||the time of day clock
@@ -60,7 +59,6 @@ exitcode|general/Lorenz-2.15/src/nminew.prg|cia-new|the 6502's interrupt quirks:
 exitcode|general/fuxxortest/ef2-inst1.prg||the CPU and memory
 exitcode|general/fuxxortest/ef2-inst2.prg||the CPU and memory
 exitcode|general/fuxxortest/test-fuxxored.prg||the CPU and memory
-exitcode|general/ram0001/test1.prg||the CPU and memory
 screenshot|VICII/border/border-250.prg|vicii-pal|the VIC-II; 7735 pixels differ
 screenshot|VICII/border/border-bm-idle.prg|vicii-pal|the VIC-II; 8112 pixels differ
 screenshot|VICII/border/border-bm-ysh.prg|vicii-pal|the VIC-II; 5522 pixels differ

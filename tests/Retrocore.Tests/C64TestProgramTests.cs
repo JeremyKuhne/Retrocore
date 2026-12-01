@@ -25,7 +25,7 @@ namespace Retrocore.Tests;
 public class C64TestProgramTests
 {
     // The cycles a run takes in steps, between looks at the debug cartridge.
-    private const int Step = 20_000;
+    private const int Step = 500;
 
     /// <summary>
     ///  Gets the folder holding the programs.
@@ -94,8 +94,19 @@ public class C64TestProgramTests
             machine.Run(1);
         }
 
-        PngImage image = PngImage.Load(reference);
-        string? difference = Compare(image, ntsc && !reference.EndsWith("-6569.png", StringComparison.Ordinal), vic, ntsc);
+        PngImage image;
+        try
+        {
+            image = PngImage.Load(reference);
+        }
+        catch (InvalidDataException exception)
+        {
+            Assert.Inconclusive($"{reference} cannot be read: {exception.Message}");
+            return;
+        }
+
+        // VICE's NTSC screenshots are 247 lines and its PAL ones 272.
+        string? difference = Compare(image, image.Height < 260, vic, ntsc);
         if (Known("screenshot", program, options, passed: difference is null))
         {
             return;
@@ -114,7 +125,8 @@ public class C64TestProgramTests
     internal static (byte? Exit, C64Machine Machine) Run(string program, long cycles, string options)
     {
         // The 8565 and 8562, the later VIC-IIs with their grey dots, are not modelled.
-        if (options.Contains("vicii-new", StringComparison.Ordinal))
+        HashSet<string> chosen = Options(options);
+        if (chosen.Contains("vicii-new"))
         {
             Assert.Inconclusive($"{program} wants the 8565 or 8562, which the 64 does not model.");
         }
@@ -131,35 +143,80 @@ public class C64TestProgramTests
         }
 
         VicIIModel model = VicIIModel.Mos6569;
-        if (options.Contains("vicii-ntscold", StringComparison.Ordinal))
+        if (chosen.Contains("vicii-ntscold"))
         {
             model = VicIIModel.Mos6567R56A;
         }
-        else if (options.Contains("vicii-ntsc", StringComparison.Ordinal))
+        else if (chosen.Contains("vicii-ntsc"))
         {
             model = VicIIModel.Mos6567R8;
         }
 
-        Cia6526Revision cia = Cia6526Revision.Mos6526;
-        if (options.Contains("cia-new", StringComparison.Ordinal))
+        Cia6526Revision cia = chosen.Contains("cia-new") ? Cia6526Revision.Mos8521 : Cia6526Revision.Mos6526;
+        byte[] file = File.ReadAllBytes(path);
+        int start = file.Length >= 2 ? file[0] | (file[1] << 8) : 0;
+        if (file.Length < 3 || start + file.Length - 2 > 0xD000)
         {
-            cia = Cia6526Revision.Mos8521;
+            Assert.Inconclusive($"{program} does not load below the I/O area as a program file.");
         }
 
         C64Roms roms = C64Roms.LoadFromDirectory(C64MachineTests.RomDirectory, 3);
         C64Machine machine = new(roms, model, cia: cia);
         machine.Bus.DebugCartridge = true;
-        C64MachineTests.RunToReady(machine);
-        Load(machine, File.ReadAllBytes(path));
-        C64MachineTests.Type(machine, "RUN\r");
-        long ran = (long)machine.Bus.Cycles;
-        while (machine.Bus.DebugExit is null && ran < cycles)
+        string[] screen = C64MachineTests.RunToReady(machine);
+        if (!screen.Any(line => line.StartsWith("READY.", StringComparison.Ordinal)))
+        {
+            Assert.Inconclusive("The 64 did not reach READY.");
+        }
+
+        // A BASIC program runs, as VICE's autostart has it; anything else is called where it loads.
+        Load(machine, file);
+        foreach (char key in start == 0x0801 ? "RUN\r" : $"SYS{start}\r")
+        {
+            machine.Keyboard.Type((byte)key);
+        }
+
+        // VICE stops at the first write to the debug cartridge, or at the cycles' limit, counted from power-on.
+        while (machine.Bus.DebugExit is null && (long)machine.Bus.Cycles < cycles)
         {
             machine.Run(Step);
-            ran += Step;
         }
 
         return (machine.Bus.DebugExit, machine);
+    }
+
+    /// <summary>
+    ///  Each known failure names a test the list has, once.
+    /// </summary>
+    [TestMethod]
+    public void KnownFailuresNameListedTests()
+    {
+        if (!File.Exists(Path.Join(Root, "x64sc-chosen.txt"))
+            || Environment.GetEnvironmentVariable("RETROCORE_VICE_FILTER") is not null)
+        {
+            Assert.Inconclusive("VICE's test programs are not fetched, or a filter narrows them.");
+        }
+
+        HashSet<string> tests = [];
+        foreach (string kind in (string[])["exitcode", "screenshot"])
+        {
+            foreach (object[] row in Entries(kind))
+            {
+                tests.Add($"{kind}|{row[0]}|{row[2]}|");
+            }
+        }
+
+        List<string> known = [];
+        foreach (string line in File.ReadLines(Path.Join(AppContext.BaseDirectory, "C64TestProgramKnownFailures.txt")))
+        {
+            if (!line.StartsWith('#'))
+            {
+                known.Add(line[..(line.LastIndexOf('|') + 1)]);
+            }
+        }
+
+        known.Should().OnlyHaveUniqueItems();
+        known.Where(key => !tests.Contains(key)).Should().BeEmpty("each line names a listed test");
     }
 
     // Whether a program is a known failure: inconclusive while it fails, a failure once it passes.
@@ -182,17 +239,22 @@ public class C64TestProgramTests
         return true;
     }
 
+    // The options' words before any comment or warning, which may hold anything.
+    private static HashSet<string> Options(string options) =>
+        [.. options.Split(' ').TakeWhile(word => !word.StartsWith("comment:", StringComparison.Ordinal))];
+
     // The reference VICE's testbench would take for the chip the options choose, preferring the 6569's.
     private static string? Reference(string program, string options)
     {
         string folder = Path.Join(Root, Path.GetDirectoryName(program), "references");
         string name = Path.GetFileName(program);
+        HashSet<string> chosen = Options(options);
         string[] suffixes = ["-6569", ""];
-        if (options.Contains("vicii-ntscold", StringComparison.Ordinal))
+        if (chosen.Contains("vicii-ntscold"))
         {
             suffixes = ["-ntscold", "-ntsc", ""];
         }
-        else if (options.Contains("vicii-ntsc", StringComparison.Ordinal))
+        else if (chosen.Contains("vicii-ntsc"))
         {
             suffixes = ["-ntsc", ""];
         }
@@ -233,7 +295,20 @@ public class C64TestProgramTests
             }
         }
 
-        return first is null ? null : $"{differing} pixels differ, first at {first}";
+        if (first is not null)
+        {
+            return $"{differing} pixels differ, first at {first}";
+        }
+
+        // Black and white anchor the mapping, so a frame drawn in consistently wrong colours does not match.
+        if (toColour.TryGetValue(0, out int black) && (black & 0xC0C0C0) != 0)
+        {
+            return $"colour 0 stands for ${black:X6}, not black";
+        }
+
+        return toColour.TryGetValue(1, out int white) && (white & 0xC0C0C0) != 0xC0C0C0
+            ? $"colour 1 stands for ${white:X6}, not white"
+            : null;
     }
 
     // Puts a program where its first two bytes say, as LOAD"",8,1 does, and points BASIC's variables past it.

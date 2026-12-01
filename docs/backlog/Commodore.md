@@ -639,11 +639,11 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   stops on RUNMODE before or after the cycle's write; a high-byte write's one-shot start leaves the toggle output.
 - The processor sees the 64's IRQ and NMI a cycle after the devices drive them, which Lorenz's IMR and the CIA
   programs measure; MAME's boot traces still match.
-- Of the 727 tests, 487 pass, 173 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 489 pass, 171 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: the 6502's interrupt quirks (a taken branch on its page delaying an
   interrupt, an NMI taking over a BRK, an NMI arriving within an instruction), which belong to the shared processor
-  core; the 6526's interrupt delay, its time-of-day clock, CNT, reading `$DD0D`, its register mirrors and timer
+  core; the 6526's interrupt delay, its time-of-day clock, CNT, reading `$DD0D` and timer
   details in some of VICE's programs; the 6510 port's floating bits; and the VIC-II's sprite timing, light pen and
   raster details, which most of the screenshot programs show.
 

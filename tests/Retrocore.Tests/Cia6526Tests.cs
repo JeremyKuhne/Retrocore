@@ -67,8 +67,8 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  The counter shows the load in the cycle after the write, loads the latch again the cycle after rather than
-    ///  counting, and reloads it in place of reaching 0, the underflow, which is a load too: a latch of 3 reads 3, 3,
+    ///  The load reaches the counter at the end of the cycle after the write's, the next cycle loads the latch again
+    ///  rather than counting, and reloads it in place of reaching 0, the underflow, which is a load too: a latch of 3 reads 3, 3,
     ///  2, 1, as Lorenz's CIA1TB123 and CIA1TAB measure a 6526.
     /// </summary>
     [TestMethod]
@@ -157,8 +157,8 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  A forced load reaches the counter in the cycle after the write, which does not count, nor does the cycle
-    ///  after, and does not stay set in the control register.
+    ///  A forced load reaches the counter at the end of the cycle after the write's, which does not count, nor does
+    ///  the cycle after, and does not stay set in the control register.
     /// </summary>
     [TestMethod]
     public void ForcedLoadReachesTheCounterNextCycle()
@@ -454,8 +454,9 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  Timer A counting CNT counts its rising edges two cycles after them, and with the counter at 0 the next edge
-    ///  is the underflow, a cycle before it would count.
+    ///  Timer A counting CNT counts its rising edges two cycles after them; unlike a timer counting φ2, which reloads
+    ///  in place of showing 0, it rests at 0 until the next edge, which is the underflow a cycle before it would
+    ///  count, as timer B counting timer A does in Lorenz's CIA1TAB.
     /// </summary>
     [TestMethod]
     public void TimerACountsCntEdges()

@@ -157,9 +157,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     internal bool DebugCartridge { get; set; }
 
     /// <summary>
-    ///  Gets the last value written to the debug cartridge's register, or null if none has been.
+    ///  Gets the first value written to the debug cartridge's register since power-on or a reset, or null if none
+    ///  has been: the test program's result, as VICE exits on it.
     /// </summary>
-    internal byte? DebugExit { get; set; }
+    internal byte? DebugExit { get; private set; }
 
     /// <summary>
     ///  Gets the bus cycles run since power-on.
@@ -341,6 +342,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         Cia1.Reset();
         Cia2.Reset();
         Sid.Reset();
+        DebugExit = null;
         _portDirection = 0;
         _portData = 0;
         _fadingBits = 0;
@@ -581,7 +583,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
                 Sid.Write(address, value);
                 if (address == DebugCartridgeAddress && DebugCartridge)
                 {
-                    DebugExit = value;
+                    DebugExit ??= value;
                 }
 
                 break;

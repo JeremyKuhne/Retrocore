@@ -52,6 +52,7 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
     private readonly IReadOnlyList<(int Address, byte[] Bytes)> _blocks;
     private readonly int _nameEnd;
     private readonly int _endBlock;
+    private bool _refusedForGood;
 
     /// <summary>
     ///  Prepares the transfer of a verified tape.
@@ -89,15 +90,40 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
     /// <inheritdoc/>
     public ulong EarliestCycle { get; }
 
+    /// <summary>
+    ///  Gets whether a launch should stop looking for the boundary: the tape changed, the head moved past the name's
+    ///  end into the blocks, which the ROM is then reading itself, or the loader's arrival was refused for a stack that
+    ///  isn't its own, a reset held there, a Model III reader set otherwise, or a deck not where the skip needs it.
+    ///  None of those pass by the loader's next arrival, which comes after the head has read on, and once one has
+    ///  refused it the transfer no longer completes. A refusal for an interrupt due or enabled, a WAIT, or the
+    ///  processor being mid-instruction, waiting or elsewhere, leaves it to try again then.
+    /// </summary>
+    public bool Expired =>
+        _refusedForGood
+            || !ReferenceEquals(_deck.Tape, _tape)
+            || _deck.MountGeneration != _mount
+            || _tape.Version != _version
+            || _tape.IsDirty
+            || _deck.Transport.Position > _nameEnd;
+
     /// <inheritdoc/>
     public bool TryComplete()
     {
         Z80Registers registers = _cpu.Registers;
+
+        // Not yet at the loader's arrival, or an interrupt due or enabled there or a WAIT, which pass once taken or
+        // released; the rest doesn't pass by the next arrival.
         if (!_cpu.IsInstructionBoundary
             || _cpu.IsWaiting
-            || (_cpu.Signals & ~Z80Signals.InterruptRequest) != Z80Signals.None
+            || (_cpu.Signals & (Z80Signals.NonMaskableInterrupt | Z80Signals.Wait)) != Z80Signals.None
             || registers.Iff1
-            || registers.PC != LoaderBlocks
+            || registers.PC != LoaderBlocks)
+        {
+            return false;
+        }
+
+        if (_refusedForGood
+            || (_cpu.Signals & Z80Signals.Reset) != Z80Signals.None
             || registers.SP != LoaderStack
             || !ReferenceEquals(_deck.Tape, _tape)
             || _deck.MountGeneration != _mount
@@ -106,6 +132,7 @@ internal sealed class Trs80TapeTransfer<TBus> : ITapeSkip where TBus : IProcesso
             || (_model3 && (_bus.Read(Speed) != 0 || Word(Reader) != Model3Reader500))
             || !_deck.TrySkip(_nameEnd, _endBlock))
         {
+            _refusedForGood = true;
             return false;
         }
 

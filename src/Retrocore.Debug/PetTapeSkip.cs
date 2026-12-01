@@ -36,13 +36,14 @@ internal sealed class PetTapeSkip : ITapeSkip
     private const ushort ProgramStart = 0x0401;
 
     /// <summary>
-    ///  The pulse at which the ROM has accepted the header and stopped the motor, two into the block's 80-pulse tail.
+    ///  The pulse at which the ROM has accepted the header, two into the block's 80-pulse tail: it stops the motor in
+    ///  this pulse, or just as it ends (<see cref="HeaderStop"/>).
     /// </summary>
     internal const int HeaderEnd = 35_299;
 
     /// <summary>
     ///  The pulse after <see cref="HeaderEnd"/>, where the deck is when the ROM stops the motor just as that pulse
-    ///  ends, as it does on the PET 4032's cassette 2.
+    ///  ends, as it does on either 4032's cassette 2.
     /// </summary>
     internal const int HeaderStop = HeaderEnd + 1;
     private const int TailRemaining = 78;
@@ -271,9 +272,9 @@ internal sealed class PetTapeSkip : ITapeSkip
         return true;
     }
 
-    // Moves the deck from the header's tail to the data block's, where the ROM's own read stops it: in the same pulse
-    // and phase, or, from the moment HeaderEnd ended, to the last cycle of the matching pulse, where the read line is
-    // still high as at the ROM's own stop.
+    // Moves the deck from the header's tail to the data block's, to the pulse where the ROM's own read stops it: in
+    // the same phase, or, from the moment HeaderEnd ended, to that pulse's last cycle, where the read line is high as
+    // at the ROM's own stop (its phase within the pulse is not checked).
     private bool SkipDeck() => _deck.Position == HeaderEnd
         ? _deck.TrySkipTo(_tape.Pulses.Count - TailRemaining)
         : _deck.TrySkipToEndOf(_tape.Pulses.Count - TailRemaining);

@@ -66,9 +66,9 @@ public class PetTapeTests
     }
 
     /// <summary>
-    ///  A deck parked just as a pulse ended, its read line low for the next, skips only to a later pulse as long as the
-    ///  one that ended, where it waits on that pulse's last cycle with the read line high; one parked mid-pulse
-    ///  doesn't.
+    ///  A deck parked just as a pulse ended, its read line low for the next, skips only to a later pulse of the same
+    ///  length as the one that ended, where it waits on that pulse's last cycle with the read line high; one parked
+    ///  mid-pulse doesn't.
     /// </summary>
     [TestMethod]
     public void ParkedAtAPulseEndSkipsToAMatchingPulsesEnd()

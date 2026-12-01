@@ -268,7 +268,7 @@ public sealed class CommodoreDatasette : ITapeDrive, IMediumSlot
 
     /// <summary>
     ///  Advances a playing tape parked just as a pulse ended, its read line low for the next, to the last cycle of a
-    ///  later pulse as long as the one that ended, its read line high.
+    ///  later pulse of the same length as the one that ended, where the read line is high.
     /// </summary>
     /// <param name="pulse">The later pulse index.</param>
     /// <returns>Whether the tape head was moved.</returns>

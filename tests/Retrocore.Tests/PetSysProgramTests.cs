@@ -296,6 +296,30 @@ public class PetSysProgramTests
     }
 
     /// <summary>
+    ///  Either 4032's ROM stops cassette 2's motor just as the header's pulse <see cref="PetTapeSkip.HeaderEnd"/> ends,
+    ///  so Skip starts from the next pulse's first cycle, and refuses a deck that has gone on into that pulse.
+    /// </summary>
+    /// <param name="model">The PET model.</param>
+    [TestMethod]
+    [DataRow(PetModel.Pet4032)]
+    [DataRow(PetModel.Pet4032Business)]
+    public void LiveTapeSkipTakesTheDeckAtTheHeadersPulseEnd(PetModel model)
+    {
+        byte[] prg = Program(0);
+        (PetMachine machine, _) = LiveBoundary(prg, "LOAD\"\",2\r", model, port: 2);
+        CommodoreDatasette deck = machine.Bus.Cassette2;
+        deck.Position.Should().Be(PetTapeSkip.HeaderStop);
+        deck.Read.Should().BeFalse();
+
+        deck.Tick(motor: true, write: false);
+        deck.Tick(motor: false, write: false);
+        deck.Position.Should().Be(PetTapeSkip.HeaderStop);
+        PetTapeSkip transfer = PetTapeSkip.Prepare(machine) ?? throw new AssertFailedException("Not prepared.");
+        transfer.TryComplete().Should().BeFalse("the deck is in the middle of the pulse after the header's");
+        deck.Position.Should().Be(PetTapeSkip.HeaderStop);
+    }
+
+    /// <summary>
     ///  A prepared transfer rechecks mutable devices, media and CPU state before changing the machine.
     /// </summary>
     /// <param name="model">The PET model.</param>

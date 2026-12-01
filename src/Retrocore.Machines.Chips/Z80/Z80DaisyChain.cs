@@ -38,14 +38,20 @@ public sealed class Z80DaisyChain
     ///  serviced. Call it before each T-state; an acknowledge in that T-state goes to this device.
     /// </summary>
     /// <returns>The device's vector for the Z80's interrupt data, or null when none may interrupt.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public byte? Request() => Find(out _requester);
 
     /// <summary>
     ///  Gets the vector <see cref="Request"/> would return now, without changing which device an acknowledge goes to.
     /// </summary>
-    public byte? PendingVector => Find(out _);
+    public byte? PendingVector
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Find(out _);
+    }
 
     // The first device on the chain that requests, unless one before it is being serviced.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private byte? Find(out IZ80DaisyDevice? requester)
     {
         foreach (IZ80DaisyDevice device in _devices)
@@ -71,6 +77,7 @@ public sealed class Z80DaisyChain
     ///  and the opcode fetches of <c>ED</c> then <c>4D</c> end the service of the first device being serviced.
     /// </summary>
     /// <param name="cycle">The T-state.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Observe(ProcessorCycle cycle)
     {
         if (cycle.Operation == BusOperation.InterruptAcknowledge)

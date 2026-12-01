@@ -25,8 +25,9 @@ namespace Retrocore.Machines.Chips;
 ///  </para>
 ///  <para>
 ///   A pulse is low for the rest of the cycle of its access. Given the machine's <see cref="CycleCount"/>, the PIA
-///   ends a pulse lazily, when something next looks at C2 in a later cycle, and the machine does nothing each cycle.
-///   Without it, the machine calls <see cref="Tick"/> once a cycle, after the devices that watch C2.
+///   ends a pulse lazily, when something looks at C2 once the count has moved on, and the machine does nothing each
+///   cycle; as the count moves on only when the CPU next steps, a look between cycles still sees the pulse low.
+///   Without the count, the machine calls <see cref="Tick"/> once a cycle, after the devices that watch C2.
 ///  </para>
 /// </remarks>
 public sealed class Pia6821
@@ -47,8 +48,9 @@ public sealed class Pia6821
     public Pia6821() => Reset();
 
     /// <summary>
-    ///  Gets or sets the machine's count of the cycles it has run, constant through each cycle from the CPU's access
-    ///  to the cycle's end; with it, a C2 pulse ends without <see cref="Tick"/>.
+    ///  Gets or sets the machine's count of the cycles it has run, which must move on before the CPU's access in each
+    ///  cycle and hold through the rest of it, as the 6502's and 6809's do; with it, a C2 pulse ends without
+    ///  <see cref="Tick"/>.
     /// </summary>
     public Func<ulong>? CycleCount { get; set; }
 

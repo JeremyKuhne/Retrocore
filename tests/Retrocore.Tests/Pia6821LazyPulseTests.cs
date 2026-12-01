@@ -54,6 +54,35 @@ public class Pia6821LazyPulseTests
     }
 
     /// <summary>
+    ///  A port A read in a later cycle ends port B's earlier pulse before it starts its own, so neither outlasts its
+    ///  cycle.
+    /// </summary>
+    [TestMethod]
+    public void ReadSettlesTheOtherPortsPulse()
+    {
+        ulong cycle = 0;
+        Pia6821 pia = new() { CycleCount = () => cycle };
+        pia.Write(1, 0x2C);
+        pia.Write(3, 0x2C);
+        pia.Write(2, 0x55);
+        cycle++;
+        pia.Read(0);
+        pia.CB2Output.Should().BeTrue("CB2's pulse began a cycle before the read restarted the count");
+        pia.CA2Output.Should().BeFalse();
+        cycle++;
+        pia.CA2Output.Should().BeTrue();
+
+        // In one cycle, both pulses run together and end together.
+        pia.Read(0);
+        pia.Write(2, 0xAA);
+        pia.CA2Output.Should().BeFalse();
+        pia.CB2Output.Should().BeFalse();
+        cycle++;
+        pia.CB2Output.Should().BeTrue();
+        pia.CA2Output.Should().BeTrue();
+    }
+
+    /// <summary>
     ///  Random accesses, pin changes and cycle ends leave the lazy PIA showing what the frozen per-cycle one shows,
     ///  after every step; and an output never changes without <see cref="Pia6821.OutputVersion"/>.
     /// </summary>
@@ -104,6 +133,12 @@ public class Pia6821LazyPulseTests
                 case < 98: reference.PortAInput = lazy.PortAInput = value; what = "port A input"; break;
                 case < 99: reference.PortBInput = lazy.PortBInput = value; what = "port B input"; break;
                 default: reference.Reset(); lazy.Reset(); what = "reset"; break;
+            }
+
+            // Look only some of the time, so a later access, not these looks, is sometimes what settles a pulse.
+            if (random.Next(3) != 0)
+            {
+                continue;
             }
 
             string context = $"seed {seed}, step {step}, after {what}";

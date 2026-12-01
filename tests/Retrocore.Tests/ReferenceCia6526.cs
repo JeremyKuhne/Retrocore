@@ -26,9 +26,9 @@ namespace Retrocore.Tests;
 ///   control register is read in the cycle timer B underflows; the 8521 does neither.
 ///  </para>
 ///  <para>
-///   These delays, the revisions' differences, and the alarm comparing as its registers are written are
-///   provisional: phase C1 checks them against the VICE CIA test programs and MAME's <c>c64</c> traces. The PC
-///   handshake pin is not modelled; the 64 has it only on the user port.
+///   The timer delays are what Lorenz's CIA programs measure; the revisions' differences and the alarm comparing as
+///   its registers are written remain provisional. The PC handshake pin is not modelled; the 64 has it only on the
+///   user port.
 ///  </para>
 /// </remarks>
 internal sealed class ReferenceCia6526
@@ -391,7 +391,7 @@ internal sealed class ReferenceCia6526
         byte portB = timerOutputs ? PortBOutput : (byte)0;
         bool cntRose = _cntRose;
         _cntRose = false;
-        bool underflowA = _timerA.Tick(ref _cra, (_cra & 32) == 0 || cntRose);
+        bool underflowA = _timerA.Tick(ref _cra, (_cra & 32) == 0, cntRose && (_cra & 32) != 0);
         bool countB = ((_crb >> 5) & 3) switch
         {
             0 => true,
@@ -400,7 +400,7 @@ internal sealed class ReferenceCia6526
             _ => underflowA && CntLevel
         };
 
-        bool underflowB = _timerB.Tick(ref _crb, countB);
+        bool underflowB = _timerB.Tick(ref _crb, ((_crb >> 5) & 3) == 0, countB && ((_crb >> 5) & 3) != 0);
         if (underflowA)
         {
             _icrFlags |= TimerAFlag;
@@ -477,8 +477,9 @@ internal sealed class ReferenceCia6526
         OutputVersion++;
     }
 
-    // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, as MAME's 6526 does; the
-    // data sheet says only that it loads, so this is provisional until the CIA test programs (phase C1e) settle it.
+    // A high-byte write to a stopped timer loads its counter, and in one-shot mode starts it, setting START, as MAME's
+    // 6526 does, without setting the toggle output, which only START written to the control register does (Lorenz's
+    // CIA1PB6).
     private static byte WriteLatchHigh(ReferenceCia6526Timer timer, byte control, byte value)
     {
         timer.Latch = (ushort)((value << 8) | (timer.Latch & 255));
@@ -487,8 +488,9 @@ internal sealed class ReferenceCia6526
             return control;
         }
 
+        // Only START written to the control register sets the toggle output high, so this start leaves it.
         timer.LoadRequested = true;
-        return (control & OneShot) != 0 ? WriteControl(timer, control, (byte)(control | Start)) : control;
+        return (control & OneShot) != 0 ? (byte)(control | Start) : control;
     }
 
     private static byte WriteControl(ReferenceCia6526Timer timer, byte control, byte value)

@@ -67,8 +67,9 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  The counter shows the load in the cycle after the write and counts from the cycle after that, and shows 0
-    ///  for a cycle before the underflow reloads it.
+    ///  The load reaches the counter at the end of the cycle after the write's, the next cycle loads the latch again
+    ///  rather than counting, and the counter reloads it in place of reaching 0, the underflow, which is a load too: a
+    ///  latch of 3 reads 3, 3, 2, 1, as Lorenz's CIA1TB123 and CIA1TAB measure a 6526.
     /// </summary>
     [TestMethod]
     public void CounterLoadsWaitsAndReloads()
@@ -85,7 +86,7 @@ public class Cia6526Tests
             counts.Add(cia.Peek(TimerALow));
         }
 
-        counts.Should().Equal(255, 3, 2, 1, 0, 3, 2, 1, 0, 3);
+        counts.Should().Equal(255, 3, 3, 2, 1, 3, 3, 2, 1, 3);
         cia.Peek(TimerAHigh).Should().Be(0);
     }
 
@@ -111,8 +112,8 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  In one-shot mode, writing a stopped timer's high byte loads its counter and starts it, as MAME's 6526 does
-    ///  (provisional until phase C1e's CIA tests); in continuous mode it only loads it.
+    ///  In one-shot mode, writing a stopped timer's high byte loads its counter and starts it, as MAME's 6526 does and
+    ///  Lorenz's CIA1PB6 relies on; in continuous mode it only loads it.
     /// </summary>
     [TestMethod]
     public void HighByteWriteStartsAOneShotTimer()
@@ -156,8 +157,8 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  A forced load reaches the counter in the cycle after the write, which does not count, and does not stay set
-    ///  in the control register.
+    ///  A forced load reaches the counter at the end of the cycle after the write's, which does not count, nor does
+    ///  the cycle after, and does not stay set in the control register.
     /// </summary>
     [TestMethod]
     public void ForcedLoadReachesTheCounterNextCycle()
@@ -173,6 +174,8 @@ public class Cia6526Tests
         cia.Peek(ControlA).Should().Be(1);
         cia.Tick();
         (cia.Peek(TimerALow) | (cia.Peek(TimerAHigh) << 8)).Should().Be(before - 1);
+        cia.Tick();
+        (cia.Peek(TimerALow) | (cia.Peek(TimerAHigh) << 8)).Should().Be(0x140);
         cia.Tick();
         (cia.Peek(TimerALow) | (cia.Peek(TimerAHigh) << 8)).Should().Be(0x140);
         cia.Tick();
@@ -194,11 +197,16 @@ public class Cia6526Tests
         cia.Write(ControlA, 1);
         cia.Write(ControlB, 0x41);
 
-        // Timer A underflows in the 5th cycle from the writes and every 3rd after, and timer B at timer A's 4th.
-        Advance(cia, 13);
-        (cia.Peek(InterruptControl) & 2).Should().Be(0);
-        cia.Tick();
-        (cia.Peek(InterruptControl) & 2).Should().Be(2);
+        // Timer B counts timer A's underflows two cycles after them, and underflows at the 4th.
+        int first = 0;
+        while ((cia.Peek(InterruptControl) & 2) == 0)
+        {
+            cia.Tick();
+            first++;
+            first.Should().BeLessThan(30);
+        }
+
+        first.Should().Be(15);
         cia.Read(InterruptControl);
         Advance(cia, 11);
         (cia.Peek(InterruptControl) & 2).Should().Be(0);
@@ -446,7 +454,9 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  Timer A counting CNT counts its rising edges, and the count after 0 is the underflow.
+    ///  Timer A counting CNT counts its rising edges two cycles after them. Unlike a timer counting φ2, which reloads
+    ///  in place of showing 0, it stays at 0 until the next edge, and underflows the cycle after that edge rather than
+    ///  counting it two cycles on; Lorenz's CIA1TAB shows timer B, counting timer A, doing the same.
     /// </summary>
     [TestMethod]
     public void TimerACountsCntEdges()
@@ -466,11 +476,17 @@ public class Cia6526Tests
             (cia.Peek(InterruptControl) & 1).Should().Be(0);
         }
 
-        cia.Peek(TimerALow).Should().Be(0);
+        cia.Peek(TimerALow).Should().Be(1, "the second edge has not counted yet");
+        cia.Tick();
+        cia.Peek(TimerALow).Should().Be(1);
+        cia.Tick();
+        cia.Peek(TimerALow).Should().Be(0, "it counts two cycles on");
         cia.Cnt = false;
         cia.Cnt = true;
         cia.Tick();
-        cia.Peek(InterruptControl).Should().Be(1, "the count after 0 is the underflow");
+        cia.Peek(InterruptControl).Should().Be(0);
+        cia.Tick();
+        cia.Peek(InterruptControl).Should().Be(1, "the edge after 0 is the underflow, a cycle before it would count");
         cia.Peek(TimerALow).Should().Be(2);
     }
 
@@ -640,6 +656,76 @@ public class Cia6526Tests
         {
             cia.TodTick();
         }
+    }
+
+    /// <summary>
+    ///  A high-byte write that starts a stopped one-shot timer leaves PB6's toggle as it was, low after a reset, where
+    ///  START written to the control register sets it high; the underflow then toggles it (Lorenz's CIA1PB6).
+    /// </summary>
+    [TestMethod]
+    public void HighByteStartLeavesTheToggle()
+    {
+        Cia6526 cia = new();
+        cia.Write(TimerALow, 4);
+        cia.Write(ControlA, 0x0E);
+        (cia.Peek(1) & 0x40).Should().Be(0, "PB6 shows the toggle, low after a reset");
+        cia.Write(TimerAHigh, 0);
+        (cia.Peek(ControlA) & 1).Should().Be(1, "the high-byte write starts the one-shot timer");
+        cia.Tick();
+        (cia.Peek(1) & 0x40).Should().Be(0, "that start leaves the toggle low");
+        Advance(cia, 20);
+        (cia.Peek(ControlA) & 1).Should().Be(0, "the one-shot timer ran out");
+        (cia.Peek(1) & 0x40).Should().Be(0x40, "its underflow toggled PB6 high");
+
+        Cia6526 written = new();
+        written.Write(TimerALow, 4);
+        written.Write(TimerAHigh, 0);
+        written.Write(ControlA, 0x0F);
+        written.Tick();
+        (written.Peek(1) & 0x40).Should().Be(0x40, "START written to the control register sets the toggle");
+    }
+
+    /// <summary>
+    ///  A one-shot timer stops at its underflow though RUNMODE is cleared in that very cycle, and a continuous one
+    ///  stops when RUNMODE is set in it, as the timer stops on RUNMODE as it was before the cycle's write or after it
+    ///  (Lorenz's CIA1TA, tests $19 and $0B).
+    /// </summary>
+    [TestMethod]
+    public void OneShotClearedAtTheUnderflowStillStops()
+    {
+        Cia6526 cia = new();
+        cia.Write(TimerALow, 6);
+        cia.Write(TimerAHigh, 0);
+        cia.Write(ControlA, 0x19);
+        for (int cycle = 0; cia.Peek(TimerALow) != 1; cycle++)
+        {
+            cycle.Should().BeLessThan(20);
+            cia.Tick();
+        }
+
+        // The next cycle counts from 1, the underflow; continuous mode written in it comes too late.
+        cia.Write(ControlA, 0x01);
+        cia.Tick();
+        (cia.Peek(InterruptControl) & 1).Should().Be(1, "the timer underflowed");
+        (cia.Peek(ControlA) & 1).Should().Be(0, "and stopped, RUNMODE having been one-shot before the write");
+        Advance(cia, 20);
+        cia.Peek(TimerALow).Should().Be(6, "it holds its latch");
+
+        // And the other way: one-shot written in the underflow's cycle stops a continuous timer.
+        Cia6526 continuous = new();
+        continuous.Write(TimerALow, 6);
+        continuous.Write(TimerAHigh, 0);
+        continuous.Write(ControlA, 0x11);
+        for (int cycle = 0; continuous.Peek(TimerALow) != 1; cycle++)
+        {
+            cycle.Should().BeLessThan(20);
+            continuous.Tick();
+        }
+
+        continuous.Write(ControlA, 0x09);
+        continuous.Tick();
+        (continuous.Peek(InterruptControl) & 1).Should().Be(1, "the timer underflowed");
+        (continuous.Peek(ControlA) & 1).Should().Be(0, "RUNMODE is one-shot after the write");
     }
 
     private static void Advance(Cia6526 cia, int cycles)

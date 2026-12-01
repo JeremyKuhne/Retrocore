@@ -1,0 +1,175 @@
+# Programs of VICE's testprogs that the 64 fails, as C64TestProgramTests runs them: kind|program|options|reason.
+# A listed program still runs: failing, its test is inconclusive; passing, it fails until its line goes. The kind,
+# program and options (the list's, comments and all) must match a test's exactly; KnownFailuresNameListedTests fails
+# on a line that names no test.
+exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-new.prg|cia-new vicii-pal|timer B counting timer A
+exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-new_ntsc.prg|cia-new vicii-ntsc|timer B counting timer A
+exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-old.prg|cia-old vicii-pal|timer B counting timer A
+exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-old_ntsc.prg|cia-old vicii-ntsc|timer B counting timer A
+exitcode|CIA/cia-timer/cia-timer-newcias.prg|cia-new|timer details
+exitcode|CIA/cia-timer/cia-timer-oldcias.prg|cia-old|timer details
+exitcode|CIA/ciavarious/cia6.prg||timer details
+exitcode|CIA/ciavarious/cia9.prg||timer details
+exitcode|CIA/dd0dtest/dd0dtest.prg|cia-new|reading $DD0D
+exitcode|CIA/dd0dtest/dd0dtest.prg|cia-old|reading $DD0D
+exitcode|CIA/irqdelay/irqdelay-cia1-4-old.prg|cia-old|the 6526's interrupt delay
+exitcode|CIA/irqdelay/irqdelay-cia1-oneshot-4-old.prg|cia-old|the 6526's interrupt delay
+exitcode|CIA/irqdelay/irqdelay-oneshot.prg|cia-old|the 6526's interrupt delay
+exitcode|CIA/irqdelay/irqdelay.prg|cia-old|the 6526's interrupt delay
+exitcode|CIA/irqdelay/irqdelay2-new.prg|cia-new|the 6526's interrupt delay
+exitcode|CIA/irqdelay/irqdelay2.prg|cia-old|the 6526's interrupt delay
+exitcode|CIA/timerbasics/timer_test1.prg|cia-old|timer details
+exitcode|CIA/tod/4tod.prg||the time of day clock
+exitcode|CIA/tod/4todcia1.prg||the time of day clock
+exitcode|CIA/tod/5tod.prg||the time of day clock
+exitcode|CIA/tod/fix-hour.prg||the time of day clock
+exitcode|CIA/tod/fix-min.prg||the time of day clock
+exitcode|CIA/tod/fix-sec.prg||the time of day clock
+exitcode|CIA/tod/hzsync1.prg|vicii-pal|the time of day clock
+exitcode|CIA/tod/hzsync6.prg|vicii-pal comment:not 100% stable - rerun on failure|the time of day clock
+exitcode|CIA/tod/powerup.prg||the time of day clock
+exitcode|VICII/lp-trigger/test2.prg|vicii-pal vicii-old|the VIC-II
+exitcode|VICII/phi1timing/phi1timing_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II
+exitcode|VICII/phi1timing/phi1timing_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II
+exitcode|VICII/split-tests/lightpen/lightpen.prg||the VIC-II
+exitcode|VICII/split-tests/spritescan/spritescan.prg|vicii-pal|the VIC-II
+exitcode|VICII/spritecollisions/sprite-gfx-collision-cycle.prg|vicii-pal|the VIC-II
+exitcode|VICII/spritecollisions/sprite-sprite-collision-cycle.prg|vicii-pal|the VIC-II
+exitcode|VICII/spritegap/spritegap2.prg||the VIC-II
+exitcode|VICII/spritegap/spritegap3.prg||the VIC-II
+exitcode|VICII/spritesteal/spritesteal_ntsc.prg|vicii-ntsc|the VIC-II
+exitcode|VICII/spritesteal/spritesteal_ntscold.prg|vicii-ntscold|the VIC-II
+exitcode|VICII/spritevssprite/spritevssprite.prg|vicii-pal|the VIC-II
+exitcode|VICII/spritex/demusinterruptus.prg|vicii-pal|the VIC-II
+exitcode|VICII/spritex/testsuite.prg|vicii-pal|the VIC-II
+exitcode|VICII/spritex/testsuite_ntsc.prg|vicii-ntsc|the VIC-II
+exitcode|VICII/spritex/testsuite_ntscold.prg|vicii-ntscold|the VIC-II
+exitcode|VICII/vsp-tester/vsp-tester-ntsc.prg|vicii-ntsc|the VIC-II
+exitcode|VICII/vsp-tester/vsp-tester.prg|vicii-pal|the VIC-II
+exitcode|general/Lorenz-2.15/src/cia2ta.prg|cia-old|the NMI arriving within an instruction
+exitcode|general/Lorenz-2.15/src/cia2tb.prg|cia-old|the NMI arriving within an instruction
+exitcode|general/Lorenz-2.15/src/cnto2.prg|cia-new|CNT to phi2 delay
+exitcode|general/Lorenz-2.15/src/cnto2.prg|cia-old|CNT to phi2 delay
+exitcode|general/Lorenz-2.15/src/cpuport.prg||the 6510 port's floating bits
+exitcode|general/Lorenz-2.15/src/flipos.prg|cia-new|one-shot set the cycle before the underflow
+exitcode|general/Lorenz-2.15/src/flipos.prg|cia-old|one-shot set the cycle before the underflow
+exitcode|general/Lorenz-2.15/src/irq.prg|cia-old|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
+exitcode|general/Lorenz-2.15/src/irqnew.prg|cia-new|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
+exitcode|general/Lorenz-2.15/src/nmi.prg|cia-old|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
+exitcode|general/Lorenz-2.15/src/nminew.prg|cia-new|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
+exitcode|general/fuxxortest/ef2-inst1.prg||the CPU and memory
+exitcode|general/fuxxortest/ef2-inst2.prg||the CPU and memory
+exitcode|general/fuxxortest/test-fuxxored.prg||the CPU and memory
+screenshot|VICII/border/border-250.prg|vicii-pal|the VIC-II; 7735 pixels differ
+screenshot|VICII/border/border-bm-idle.prg|vicii-pal|the VIC-II; 8112 pixels differ
+screenshot|VICII/border/border-bm-ysh.prg|vicii-pal|the VIC-II; 5522 pixels differ
+screenshot|VICII/border/border-bm-ysh2.prg|vicii-pal|the VIC-II; 4850 pixels differ
+screenshot|VICII/border/border-mcbm.prg|vicii-pal|the VIC-II; 40 pixels differ
+screenshot|VICII/border/hvborder1.prg|vicii-pal|the VIC-II; 27 pixels differ
+screenshot|VICII/border/hvborder2.prg|vicii-pal|the VIC-II; 13 pixels differ
+screenshot|VICII/border/vborder2-22.prg|vicii-pal|the VIC-II; 1280 pixels differ
+screenshot|VICII/border/vborder2-36.prg|vicii-pal|the VIC-II; 960 pixels differ
+screenshot|VICII/colorfetchbug/bitmap.prg|vicii-pal|the VIC-II; 16654 pixels differ
+screenshot|VICII/colorfetchbug/main.prg|vicii-pal|the VIC-II; 13444 pixels differ
+screenshot|VICII/colorfetchbug/main2.prg|vicii-pal|the VIC-II; 4918 pixels differ
+screenshot|VICII/colorfetchbug/main3.prg|vicii-pal|the VIC-II; 5621 pixels differ
+screenshot|VICII/colorfetchbug/main4.prg|vicii-pal|the VIC-II; 6601 pixels differ
+screenshot|VICII/colorsplit/colorsplit.prg|vicii-pal|the VIC-II; 5704 pixels differ
+screenshot|VICII/dentest/den01-49-1.prg|vicii-pal|the VIC-II; 33978 pixels differ
+screenshot|VICII/dentest/den10-51-1.prg|vicii-pal|the VIC-II; 64000 pixels differ
+screenshot|VICII/dentest/denrsel-1.prg|vicii-pal|the VIC-II; 87040 pixels differ
+screenshot|VICII/dentest/denrsel-2.prg|vicii-pal|the VIC-II; 87040 pixels differ
+screenshot|VICII/dentest/denrsel-s1.prg|vicii-pal|the VIC-II; 87040 pixels differ
+screenshot|VICII/dentest/denrsel-s2.prg|vicii-pal|the VIC-II; 87040 pixels differ
+screenshot|VICII/dmadelay/test1-2a-18.prg|vicii-pal warn:vicfetch|the VIC-II; 8414 pixels differ
+screenshot|VICII/dmadelay/test1-2e-18-ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II; 8405 pixels differ
+screenshot|VICII/dmadelay/test2-28-18.prg|vicii-pal warn:vicfetch|the VIC-II; 8420 pixels differ
+screenshot|VICII/dmadelay/test2-2c-18-ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II; 8412 pixels differ
+screenshot|VICII/dmadelay/test3-28-1a.prg|vicii-pal warn:vicfetch|the VIC-II; 8420 pixels differ
+screenshot|VICII/dmadelay/test3-2c-1a-ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II; 8412 pixels differ
+screenshot|VICII/fldscroll/fldscroll-20-60.prg|vicii-pal warn:vicfetch|the VIC-II; 27923 pixels differ
+screenshot|VICII/fldscroll/fldscroll-29-60.prg|vicii-pal warn:vicfetch|the VIC-II; 30964 pixels differ
+screenshot|VICII/fldscroll/fldscroll-2A-60.prg|vicii-pal warn:vicfetch|the VIC-II; 5740 pixels differ
+screenshot|VICII/fldscroll/fldscroll-2B-60.prg|vicii-pal warn:vicfetch|the VIC-II; 45571 pixels differ
+screenshot|VICII/flibug/blackmail-ee.prg|vicii-pal warn:vicfetch comment:relies on LAX magic constant being 0xee|the VIC-II; 1136 pixels differ
+screenshot|VICII/flibug/blackmail-fixed.prg|vicii-pal warn:vicfetch|the VIC-II; 1136 pixels differ
+screenshot|VICII/greydot/greydot.prg|vicii-pal|the VIC-II; 21343 pixels differ
+screenshot|VICII/lp-trigger/test1.prg|vicii-pal|the VIC-II; 10018 pixels differ
+screenshot|VICII/rasterirq/rasterirq_hold.prg|vicii-pal|the VIC-II; 13499 pixels differ
+screenshot|VICII/sb_sprite_fetch/sbsprf24-163.prg|vicii-pal|the VIC-II; 474 pixels differ
+screenshot|VICII/sb_sprite_fetch/sbsprf24-164.prg|vicii-pal|the VIC-II; 43 pixels differ
+screenshot|VICII/screenpos/screenpos.prg|vicii-pal|the VIC-II; 23692 pixels differ
+screenshot|VICII/screenpos/screenpos_ntsc.prg|vicii-ntsc|the VIC-II; 669 pixels differ
+screenshot|VICII/sequencer-bug/bug.prg|vicii-pal|the VIC-II; 48143 pixels differ
+screenshot|VICII/split-tests/fetchsplit/fetchsplit.prg|vicii-pal vicii-old warn:vicfetch comment:unsafe reference|the VIC-II; 444 pixels differ
+screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntscold|the VIC-II; 2851 pixels differ
+screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntsc|the VIC-II; 2817 pixels differ
+screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-pal vicii-old|the VIC-II; 1817 pixels differ
+screenshot|VICII/spritebug/spritebug-104.prg|vicii-pal|the VIC-II; 12 pixels differ
+screenshot|VICII/spritebug/spritebug-105.prg|vicii-pal|the VIC-II; 16 pixels differ
+screenshot|VICII/spritebug/spritebug-106.prg|vicii-pal|the VIC-II; 16 pixels differ
+screenshot|VICII/spritecrunch/spritecrunch2-08.prg|vicii-pal warn:vicfetch|the VIC-II; 1604 pixels differ
+screenshot|VICII/spritecrunch/spritecrunch2-25.prg|vicii-pal warn:vicfetch|the VIC-II; 472 pixels differ
+screenshot|VICII/spritecrunch/spritecrunch2-26.prg|vicii-pal warn:vicfetch|the VIC-II; 348 pixels differ
+screenshot|VICII/spritecrunch/spritecrunch2-27.prg|vicii-pal warn:vicfetch|the VIC-II; 286 pixels differ
+screenshot|VICII/spritecrunch/spritecrunch2-28.prg|vicii-pal warn:vicfetch|the VIC-II; 228 pixels differ
+screenshot|VICII/spritecrunch/spritecrunch2-29.prg|vicii-pal warn:vicfetch|the VIC-II; 228 pixels differ
+screenshot|VICII/spriteenable/spriteenable1.prg|vicii-pal warn:vicfetch|the VIC-II; 464 pixels differ
+screenshot|VICII/spriteenable/spriteenable1_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II; 618 pixels differ
+screenshot|VICII/spriteenable/spriteenable1_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II; 620 pixels differ
+screenshot|VICII/spriteenable/spriteenable2.prg|vicii-pal warn:vicfetch|the VIC-II; 367 pixels differ
+screenshot|VICII/spriteenable/spriteenable2_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II; 611 pixels differ
+screenshot|VICII/spriteenable/spriteenable2_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II; 607 pixels differ
+screenshot|VICII/spriteenable/spriteenable3.prg|vicii-pal warn:vicfetch|the VIC-II; 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable3_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II; 90 pixels differ
+screenshot|VICII/spriteenable/spriteenable3_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II; 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable4.prg|vicii-pal warn:vicfetch|the VIC-II; 235 pixels differ
+screenshot|VICII/spriteenable/spriteenable4_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II; 239 pixels differ
+screenshot|VICII/spriteenable/spriteenable4_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II; 235 pixels differ
+screenshot|VICII/spriteenable/spriteenable5.prg|vicii-pal warn:vicfetch|the VIC-II; 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable5_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II; 90 pixels differ
+screenshot|VICII/spriteenable/spriteenable5_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II; 86 pixels differ
+screenshot|VICII/spritefetchbug/test-136-2a.prg|vicii-pal vicii-old|the VIC-II; 3250 pixels differ
+screenshot|VICII/spritesplit/ss-exp-unexp-hires.prg|vicii-pal vicii-old|the VIC-II; 5616 pixels differ
+screenshot|VICII/spritesplit/ss-exp-unexp-mc.prg|vicii-pal vicii-old|the VIC-II; 6012 pixels differ
+screenshot|VICII/spritesplit/ss-hires-color.prg|vicii-pal vicii-old|the VIC-II; 5308 pixels differ
+screenshot|VICII/spritesplit/ss-hires-mc-exp.prg|vicii-pal vicii-old|the VIC-II; 7750 pixels differ
+screenshot|VICII/spritesplit/ss-hires-mc.prg|vicii-pal vicii-old|the VIC-II; 5594 pixels differ
+screenshot|VICII/spritesplit/ss-mc-color0.prg|vicii-pal vicii-old|the VIC-II; 5308 pixels differ
+screenshot|VICII/spritesplit/ss-mc-color1.prg|vicii-pal vicii-old|the VIC-II; 5308 pixels differ
+screenshot|VICII/spritesplit/ss-mc-color2.prg|vicii-pal vicii-old|the VIC-II; 5308 pixels differ
+screenshot|VICII/spritesplit/ss-mc-hires-exp.prg|vicii-pal vicii-old|the VIC-II; 11766 pixels differ
+screenshot|VICII/spritesplit/ss-mc-hires.prg|vicii-pal vicii-old|the VIC-II; 8746 pixels differ
+screenshot|VICII/spritesplit/ss-pri-exp.prg|vicii-pal vicii-old|the VIC-II; 88 pixels differ
+screenshot|VICII/spritesplit/ss-pri-mc-exp.prg|vicii-pal vicii-old|the VIC-II; 176 pixels differ
+screenshot|VICII/spritesplit/ss-pri-mc.prg|vicii-pal vicii-old|the VIC-II; 176 pixels differ
+screenshot|VICII/spritesplit/ss-pri.prg|vicii-pal vicii-old|the VIC-II; 88 pixels differ
+screenshot|VICII/spritesplit/ss-unexp-exp-hires.prg|vicii-pal vicii-old|the VIC-II; 6276 pixels differ
+screenshot|VICII/spritesplit/ss-unexp-exp-mc.prg|vicii-pal vicii-old|the VIC-II; 7002 pixels differ
+screenshot|VICII/spritesplit/ss-xpos.prg|vicii-pal vicii-old|the VIC-II; 9978 pixels differ
+screenshot|VICII/vicii_timing/vicii_reg_timing-a5.prg|vicii-pal vicii-old warn:vicfetch comment:unsafe reference|the VIC-II; 66161 pixels differ
+screenshot|VICII/vicii_timing/vicii_reg_timing-ff.prg|vicii-pal vicii-old warn:vicfetch comment:unsafe reference|the VIC-II; 66063 pixels differ
+screenshot|VICII/vicii_timing/vicii_reg_timing.prg|vicii-pal vicii-old warn:vicfetch comment:unsafe reference|the VIC-II; 66168 pixels differ
+screenshot|VICII/videomode/rmwtest.prg|vicii-pal vicii-old|the VIC-II; 43923 pixels differ
+screenshot|VICII/videomode/rmwtest_ntsc.prg|vicii-ntsc vicii-old|the VIC-II; 55399 pixels differ
+screenshot|VICII/videomode/videomode-v.prg|vicii-pal vicii-old comment:unsafe reference|the VIC-II; 1723 pixels differ
+screenshot|VICII/videomode/videomode-v_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the VIC-II; 1495 pixels differ
+screenshot|VICII/videomode/videomode-v_ntscold.prg|vicii-ntscold comment:unsafe reference|the VIC-II; 1683 pixels differ
+screenshot|VICII/videomode/videomode-w.prg|vicii-pal vicii-old comment:unsafe reference|the VIC-II; 87 pixels differ
+screenshot|VICII/videomode/videomode-w_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the VIC-II; 89 pixels differ
+screenshot|VICII/videomode/videomode-w_ntscold.prg|vicii-ntscold comment:unsafe reference|the VIC-II; 83 pixels differ
+screenshot|VICII/videomode/videomode-x.prg|vicii-pal vicii-old comment:unsafe reference|the VIC-II; 101 pixels differ
+screenshot|VICII/videomode/videomode-x_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the VIC-II; 132 pixels differ
+screenshot|VICII/videomode/videomode-x_ntscold.prg|vicii-ntscold comment:unsafe reference|the VIC-II; 272 pixels differ
+screenshot|VICII/videomode/videomode-y.prg|vicii-pal vicii-old comment:unsafe reference|the VIC-II; 933 pixels differ
+screenshot|VICII/videomode/videomode-y_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the VIC-II; 921 pixels differ
+screenshot|VICII/videomode/videomode-y_ntscold.prg|vicii-ntscold comment:unsafe reference|the VIC-II; 893 pixels differ
+screenshot|VICII/videomode/videomode-z.prg|vicii-pal vicii-old comment:unsafe reference|the VIC-II; 83 pixels differ
+screenshot|VICII/videomode/videomode-z_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the VIC-II; 95 pixels differ
+screenshot|VICII/videomode/videomode-z_ntscold.prg|vicii-ntscold comment:unsafe reference|the VIC-II; 80 pixels differ
+screenshot|VICII/videomode/videomode1.prg|vicii-pal vicii-old comment:unsafe reference|the VIC-II; 83 pixels differ
+screenshot|VICII/videomode/videomode1_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the VIC-II; 2976 pixels differ
+screenshot|VICII/videomode/videomode1_ntscold.prg|vicii-ntscold comment:unsafe reference|the VIC-II; 2998 pixels differ
+screenshot|VICII/videomode/videomode2.prg|vicii-pal vicii-old comment:unsafe reference|the VIC-II; 88 pixels differ
+screenshot|VICII/videomode/videomode2_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the VIC-II; 6076 pixels differ
+screenshot|VICII/videomode/videomode2_ntscold.prg|vicii-ntscold comment:unsafe reference|the VIC-II; 6040 pixels differ

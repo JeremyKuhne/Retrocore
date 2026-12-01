@@ -49,6 +49,9 @@ namespace Retrocore.Machines.Commodore.C64;
 /// </remarks>
 internal sealed class C64Bus : IProcessorBus, IVicIIMemory
 {
+    // VICE's debug cartridge's register, in the SID's last mirror.
+    private const ushort DebugCartridgeAddress = 0xD7FF;
+
     // How long bits 6 and 7 of the 6510's port hold their level as inputs, in cycles.
     private const int FadeCycles = 350_000;
 
@@ -70,7 +73,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     private C64Bank[] _writeMap = C64Pla.ProcessorMap(C64Pla.Standard, write: true);
     private double _mainsPhase;
     private bool _restore;
+
     private int _keyboardVersion;
+    private CommodoreJoystick _joystick1;
+    private CommodoreJoystick _joystick2;
     private int _restorePulse;
 
     // The CIAs keep time against the bus's clock, which Tick advances, and the bus keeps their interrupts from one look
@@ -85,10 +91,11 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     /// <param name="roms">The ROMs.</param>
     /// <param name="model">The VIC-II.</param>
     /// <param name="sid">The SID.</param>
-    internal C64Bus(C64Roms roms, VicIIModel model, SidModel sid)
+    /// <param name="cia">The CIAs' revision: the 6526 of the first 64s, or the 6526A or 8521 of later ones.</param>
+    internal C64Bus(C64Roms roms, VicIIModel model, SidModel sid, Cia6526Revision cia = Cia6526Revision.Mos6526)
     {
-        Cia1 = new(_ciaClock);
-        Cia2 = new(_ciaClock);
+        Cia1 = new(_ciaClock, cia);
+        Cia2 = new(_ciaClock, cia);
         _basic = roms.Basic.ToArray();
         _kernal = roms.Kernal.ToArray();
         _characters = roms.Characters.ToArray();
@@ -143,6 +150,37 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     ///  Gets the keyboard.
     /// </summary>
     public CommodoreKeyboard Keyboard { get; }
+
+    /// <summary>
+    ///  Gets or sets whether VICE's debug cartridge is in: one write-only register at <c>$D7FF</c>, where test
+    ///  programs write their result, 0 for a pass.
+    /// </summary>
+    internal bool DebugCartridge { get; set; }
+
+    /// <summary>
+    ///  Gets the first value written to the debug cartridge's register since power-on or a reset, or null if none
+    ///  has been: the test program's result, as VICE exits on it.
+    /// </summary>
+    internal byte? DebugExit { get; private set; }
+
+    /// <summary>
+    ///  Gets the bus cycles run since power-on.
+    /// </summary>
+    internal ulong Cycles => _cycles;
+
+    /// <summary>
+    ///  Gets or sets the switches of the joystick in control port 1, which pull CIA 1's port B lines 0-4 low: up,
+    ///  down, left, right and fire. They share the lines with the keyboard's rows, so the stick held while the kernal
+    ///  scans reads as keys, and its fire button is the light pen's pin, PB4, too. A paddle pair's buttons are the
+    ///  same port's left and right.
+    /// </summary>
+    public CommodoreJoystick Joystick1 { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the switches of the joystick in control port 2, which pull CIA 1's port A lines 0-4 low, the
+    ///  keyboard's columns: the stick reaches port B as a pressed key in a column it pulls would.
+    /// </summary>
+    public CommodoreJoystick Joystick2 { get; set; }
 
     /// <summary>
     ///  Gets the serial bus.
@@ -305,6 +343,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         Cia1.Reset();
         Cia2.Reset();
         Sid.Reset();
+        DebugExit = null;
         _portDirection = 0;
         _portData = 0;
         _fadingBits = 0;
@@ -341,10 +380,14 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         Sid.Tick();
         Keyboard.Tick();
 
-        // A key that changes moves CIA 1's port B, and so the light pen's pin, at once.
-        if (_keyboardVersion != Keyboard.Version)
+        // A key or a stick that changes moves CIA 1's ports, and so the light pen's pin, at once.
+        // The last values seen are kept here only, so a debugger's peek, which reads the sticks too, cannot hide a
+        // change from the light pen.
+        if (_keyboardVersion != Keyboard.Version || _joystick1 != Joystick1 || _joystick2 != Joystick2)
         {
             _keyboardVersion = Keyboard.Version;
+            _joystick1 = Joystick1;
+            _joystick2 = Joystick2;
             UpdateInputs();
         }
 
@@ -365,14 +408,20 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     }
 
     /// <summary>
-    ///  Sets the levels the CIAs read from outside: the keyboard's, through both of CIA 1's ports, and the serial
-    ///  bus's, after pulling its lines as CIA 2 drives them.
+    ///  Sets the levels the CIAs read from outside: the keyboard's and the joysticks', through both of CIA 1's ports,
+    ///  and the serial bus's, after pulling its lines as CIA 2 drives them.
     /// </summary>
     /// <param name="lightPen">Whether to move the VIC-II's light pen pin too, which a debugger's peek does not.</param>
     internal void UpdateInputs(bool lightPen = true)
     {
-        Cia1.PortBInput = Keyboard.ReadRows(Cia1.PortAOutput);
-        Cia1.PortAInput = Keyboard.ReadColumns(Cia1.PortBOutput);
+        // Each stick pulls its port's lines low, which the matrix carries to the other port as a key would: the
+        // columns the processor drives meet port 2's stick, and the rows port 1's.
+        byte stick1 = (byte)~((int)Joystick1 & 0x1F);
+        byte stick2 = (byte)~((int)Joystick2 & 0x1F);
+        byte columns = (byte)(Cia1.PortAOutput & stick2);
+        byte rows = (byte)(Cia1.PortBOutput & stick1);
+        Cia1.PortBInput = (byte)(Keyboard.ReadRows(columns) & stick1);
+        Cia1.PortAInput = (byte)(Keyboard.ReadColumns(rows) & stick2);
 
         // The VIC-II's light pen pin is CIA 1's PB4, so a key of row 4 pulls it too.
         if (lightPen)
@@ -533,6 +582,11 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
                 break;
             case 4 or 5 or 6 or 7:
                 Sid.Write(address, value);
+                if (address == DebugCartridgeAddress && DebugCartridge)
+                {
+                    DebugExit ??= value;
+                }
+
                 break;
             case 8 or 9 or 0xA or 0xB:
                 _colourRam[address & 0x3FF] = (byte)(value & 0x0F);

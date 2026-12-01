@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 
@@ -54,6 +55,30 @@ public class C64MachineTests
         typeof(C64Bus).IsPublic.Should().BeFalse();
         typeof(C64Roms).IsPublic.Should().BeFalse();
         typeof(C64MemoryArea).IsPublic.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Makes a machine whose kernal only loops at <c>$E000</c>, for tests of the hardware that need no ROM dumps.
+    /// </summary>
+    /// <param name="cia">The CIAs' revision.</param>
+    /// <param name="program">Code to run at <c>$E000</c> instead, with the IRQ vector at <c>$E080</c>.</param>
+    /// <returns>The machine, reset.</returns>
+    internal static C64Machine LoopingMachine(
+        Cia6526Revision cia = Cia6526Revision.Mos6526,
+        byte[]? program = null)
+    {
+        byte[] kernal = new byte[0x2000];
+        (program ?? [0x4C, 0x00, 0xE0]).CopyTo(kernal, 0);
+        kernal[0x80] = 0x4C;
+        kernal[0x81] = 0x80;
+        kernal[0x82] = 0xE0;
+        kernal[0x1FFC] = 0x00;
+        kernal[0x1FFD] = 0xE0;
+        kernal[0x1FFE] = 0x80;
+        kernal[0x1FFF] = 0xE0;
+        C64Machine machine = new(new C64Roms(new byte[0x2000], kernal, new byte[0x1000]), cia: cia);
+        machine.Reset();
+        return machine;
     }
 
     /// <summary>
@@ -338,6 +363,79 @@ public class C64MachineTests
         machine.Run(100_000);
         ((IAudioSource)machine).Flush();
         samples.Spread.Should().BeGreaterThan(0.2f);
+    }
+
+    /// <summary>
+    ///  The joysticks pull CIA 1's lines low, port 2's stick port A's bits 0-4 and port 1's port B's, up, down, left,
+    ///  right and fire, whatever the CIA drives; port 1's fire button pulls the light pen's pin too, even when a
+    ///  debugger peeks the port before the cycle that notices the stick.
+    /// </summary>
+    [TestMethod]
+    public void JoysticksPullCiaOnesLines()
+    {
+        C64Machine machine = LoopingMachine();
+        machine.Bus.Write(0xDC02, 0xFF);
+        machine.Bus.Write(0xDC03, 0x00);
+        machine.Bus.Write(0xDC00, 0xFF);
+        machine.Bus.Joystick2 = CommodoreJoystick.Up | CommodoreJoystick.Fire;
+        machine.Bus.Joystick1 = CommodoreJoystick.Left | CommodoreJoystick.Right;
+        machine.Run(1);
+        (machine.Bus.Peek(0xDC00) & 0x1F).Should().Be(0x0E, "up and fire pull PA0 and PA4 low");
+        (machine.Bus.Peek(0xDC01) & 0x1F).Should().Be(0x13, "left and right pull PB2 and PB3 low");
+
+        machine.Bus.Joystick1 = CommodoreJoystick.Fire;
+        machine.Bus.Peek(0xDC01).Should().Be(0xEF, "fire pulls PB4, the row SPACE is on");
+        machine.Run(1);
+        machine.Bus.Vic.LightPen.Should().BeFalse("PB4 is the light pen's pin");
+
+        machine.Bus.Joystick1 = CommodoreJoystick.None;
+        machine.Bus.Joystick2 = CommodoreJoystick.None;
+        machine.Run(1);
+        machine.Bus.Peek(0xDC00).Should().Be(0xFF);
+        machine.Bus.Peek(0xDC01).Should().Be(0xFF);
+        machine.Bus.Vic.LightPen.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Port 2's stick, on the keyboard's columns, reads through port B as the keys it meets: with no column driven, R
+    ///  (column 2, row 1) held reads nothing, until the stick pushed left pulls column 2 low and R's row with it.
+    /// </summary>
+    [TestMethod]
+    public void PortTwosStickReadsAsTheKeysOfItsColumn()
+    {
+        C64Machine machine = LoopingMachine();
+        machine.Bus.Write(0xDC02, 0xFF);
+        machine.Bus.Write(0xDC03, 0x00);
+        machine.Bus.Write(0xDC00, 0xFF);
+        machine.Bus.Keyboard.Set(CommodoreKey.R, pressed: true);
+        machine.Run(1);
+        machine.Bus.Peek(0xDC01).Should().Be(0xFF, "no column is driven");
+
+        machine.Bus.Joystick2 = CommodoreJoystick.Left;
+        machine.Run(1);
+        machine.Bus.Peek(0xDC01).Should().Be(0xFD, "the stick pulls column 2, and R pulls row 1 with it");
+        machine.Bus.Peek(0xDC00).Should().Be(0xFB);
+    }
+
+    /// <summary>
+    ///  Port 1's stick, on the keyboard's rows, reads through port A as the keys it meets, even with port B driven
+    ///  high: R (column 2, row 1) held, the stick pushed down (PB1) pulls R's column low.
+    /// </summary>
+    [TestMethod]
+    public void PortOnesStickReadsAsTheKeysOfItsRow()
+    {
+        C64Machine machine = LoopingMachine();
+        machine.Bus.Write(0xDC02, 0x00);
+        machine.Bus.Write(0xDC03, 0xFF);
+        machine.Bus.Write(0xDC01, 0xFF);
+        machine.Bus.Keyboard.Set(CommodoreKey.R, pressed: true);
+        machine.Run(1);
+        machine.Bus.Peek(0xDC00).Should().Be(0xFF, "no row is driven");
+
+        machine.Bus.Joystick1 = CommodoreJoystick.Down;
+        machine.Run(1);
+        machine.Bus.Peek(0xDC00).Should().Be(0xFB, "the stick pulls row 1, and R pulls column 2 with it");
+        machine.Bus.Peek(0xDC01).Should().Be(0xFD, "the stick wins over the CIA driving PB1 high");
     }
 
     /// <summary>

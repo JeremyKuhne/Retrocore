@@ -653,9 +653,10 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
 - VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and
   ef2-inst3 to ef2-inst4c pass. ef2-inst1 uploads code to a 1541 at device 8, which waits for C2. ef2-inst2 reads
-  sprite collisions at a line's end in the open side border, and test-fuxxored chains the tests, each result the key
-  that decrypts the next: its third stage needs `$07` from collisions with Y expansion switched mid-line (sprite
-  crunch) where the 64 reads `$06`, and its fourth ef2-inst2's `$ED`. Both wait for the VIC-II's sprite work.
+  sprite collisions at a line's end in the open side border, which waits for the VIC-II's sprite work. test-fuxxored
+  chains the tests, each result the key that decrypts the next, so the first wrong one stops it: after the tests of
+  ef2-inst4a to 4c come a collision test with Y expansion switched mid-line (sprite crunch), whose key is `$07` where
+  the 64 reads `$06`, then ef2-inst2's (`$ED`), then ef2-inst1's drive test; found by trying each key in turn.
 
 #### C2. Tape, cartridges and the 1541
 

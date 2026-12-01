@@ -15,7 +15,7 @@ namespace Retrocore.Machines.Chips;
 ///  The MIT license of true-grue/ayumi was verified; no implementation is copied here.
 ///  <see href="https://archive.org/details/AY-3-8910-8912_Feb-1979">GI data manual</see>.
 /// </remarks>
-public sealed class Ay38910
+public sealed partial class Ay38910
 {
     // The noise register's turn: a 17-bit shift register whose feedback taps bits 0 and 3 runs through all 2^17 - 1
     // states but 0, which it never holds, before it repeats.

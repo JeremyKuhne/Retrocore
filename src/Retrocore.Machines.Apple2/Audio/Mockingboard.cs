@@ -18,7 +18,7 @@ namespace Retrocore.Machines.Apple2;
 ///  state, not repeatedly on CPU ticks. PSGs clock at the CPU rate. Left PSG channels mix
 ///  to the left output, right PSG channels to the right output.
 /// </remarks>
-public sealed class Mockingboard
+public sealed partial class Mockingboard
 {
     // The VIAs keep time against the card's clock, which Tick advances, and the card keeps their interrupt from one
     // look to the next, looking again only once the clock says one of them may have changed it.

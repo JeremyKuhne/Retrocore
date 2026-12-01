@@ -8,12 +8,13 @@ public sealed partial class Apple2Bus
 {
     /// <summary>
     ///  Captures the bus's state: memory, the soft switches and language card, the keyboard, the speaker, the cycle
-    ///  count, the slot 7 block device's status, and its video, game port and Disk II cards.
+    ///  count, the slot 7 block device's status, and its video, game port, Disk II cards and Mockingboard.
     /// </summary>
     /// <returns>The snapshot.</returns>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are fixed and the speaker's sound is the host's output, so neither is captured.
+    ///   The ROMs are fixed, and the speaker's and the Mockingboard's sound is the host's output, so neither is
+    ///   captured; the Mockingboard's sound chips' state is.
     ///  </para>
     /// </remarks>
     internal Snapshot CaptureState() => new(
@@ -47,7 +48,8 @@ public sealed partial class Apple2Bus
         [.. _heldAtReset],
         Video.CaptureState(),
         GamePort.CaptureState(),
-        [.. _diskCards.Select(card => card?.CaptureState())]);
+        [.. _diskCards.Select(card => card?.CaptureState())],
+        Mockingboard.CaptureState());
 
     /// <summary>
     ///  Gets whether the bus has the cards in it that it had when a state was captured: none put in or taken out
@@ -117,5 +119,7 @@ public sealed partial class Apple2Bus
                 card.RestoreState(cardSnapshot);
             }
         }
+
+        Mockingboard.RestoreState(snapshot.Mockingboard);
     }
 }

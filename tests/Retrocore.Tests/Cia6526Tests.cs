@@ -686,8 +686,9 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  A one-shot timer stops at its underflow though RUNMODE is cleared in that very cycle, as it stops on RUNMODE
-    ///  as it was before the cycle's write or after it (Lorenz's CIA1TA, test $19).
+    ///  A one-shot timer stops at its underflow though RUNMODE is cleared in that very cycle, and a continuous one
+    ///  stops when RUNMODE is set in it, as the timer stops on RUNMODE as it was before the cycle's write or after it
+    ///  (Lorenz's CIA1TA, tests $19 and $0B).
     /// </summary>
     [TestMethod]
     public void OneShotClearedAtTheUnderflowStillStops()
@@ -723,7 +724,7 @@ public class Cia6526Tests
 
         continuous.Write(ControlA, 0x09);
         continuous.Tick();
-        (continuous.Peek(InterruptControl) & 1).Should().Be(1);
+        (continuous.Peek(InterruptControl) & 1).Should().Be(1, "the timer underflowed");
         (continuous.Peek(ControlA) & 1).Should().Be(0, "RUNMODE is one-shot after the write");
     }
 

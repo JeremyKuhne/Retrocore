@@ -42,6 +42,7 @@ public sealed class PetBus : IProcessorBus
     // The VIA's and PIA 1's output versions the screen and EOI last showed.
     private uint _shownVia;
     private uint _shownPia1;
+    private uint _shownPia2;
     private bool _shown;
 
     /// <summary>
@@ -306,13 +307,15 @@ public sealed class PetBus : IProcessorBus
             _ieeePort.Drive(Ieee488Lines.Eoi, Pia1.CA2Output);
         }
 
-        // An edge there can release PIA 2's handshake outputs, which the bus then sees.
+        // An edge there can release PIA 2's handshake outputs, which the bus then sees, and so can the end of a pulse
+        // on PIA 2's CA2 (NDAC) or CB2 (DAV) a cycle after the access that began it.
         bool atn = Ieee.High(Ieee488Lines.Atn);
         bool srq = Ieee.High(Ieee488Lines.Srq);
-        if (Pia2.CA1 != atn || Pia2.CB1 != srq)
+        if (Pia2.CA1 != atn || Pia2.CB1 != srq || Pia2.OutputVersion != _shownPia2)
         {
             if (Pia2.CA1 != atn) { Pia2.CA1 = atn; }
             if (Pia2.CB1 != srq) { Pia2.CB1 = srq; }
+            _shownPia2 = Pia2.OutputVersion;
             UpdateOutputs();
         }
 

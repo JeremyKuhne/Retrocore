@@ -44,4 +44,109 @@ public class Pia6821Tests
         port.Data = pia.PortBOutput;
         bus.Data.Should().Be(0xFE, "reset releases every PB pin");
     }
+
+    /// <summary>
+    ///  In the pulse mode (control bits 5-3 = 101), a read of port A takes CA2 low and the next tick takes it back
+    ///  high, changing <see cref="Pia6821.OutputVersion"/>; a tick with no pulse under way does nothing.
+    /// </summary>
+    [TestMethod]
+    public void ReadStrobePulsesCA2ForOneTick()
+    {
+        Pia6821 pia = new();
+        pia.Write(1, 0x2C);
+        pia.CA2Output.Should().BeTrue();
+        uint idle = pia.OutputVersion;
+        pia.Tick().Should().BeFalse();
+        pia.OutputVersion.Should().Be(idle, "a tick with no pulse under way does nothing");
+
+        pia.Read(0);
+        pia.CA2Output.Should().BeFalse("a read of port A starts the pulse");
+        uint version = pia.OutputVersion;
+        pia.Tick().Should().BeTrue();
+        pia.CA2Output.Should().BeTrue("the pulse lasts one cycle");
+        pia.OutputVersion.Should().NotBe(version);
+        pia.Tick().Should().BeFalse();
+
+        // A read of port B's data or of a control register is no strobe for CA2.
+        pia.Write(3, 4);
+        pia.Read(2);
+        pia.Read(1);
+        pia.CA2Output.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A 6502 held by RDY reads again every cycle, and each read starts the pulse again, so CA2 stays low until the
+    ///  reads stop; reset ends a pulse under way.
+    /// </summary>
+    [TestMethod]
+    public void RepeatedReadsHoldThePulseAndResetEndsIt()
+    {
+        Pia6821 pia = new();
+        pia.Write(1, 0x2C);
+        for (int cycle = 0; cycle < 3; cycle++)
+        {
+            pia.Read(0);
+            pia.CA2Output.Should().BeFalse();
+            pia.Tick().Should().BeTrue();
+        }
+
+        pia.CA2Output.Should().BeTrue("the pulse ends a cycle after the last read");
+
+        pia.Read(0);
+        pia.Reset();
+        pia.CA2Output.Should().BeTrue();
+        pia.Tick().Should().BeFalse("reset leaves no pulse to end");
+    }
+
+    /// <summary>
+    ///  In the pulse mode, a write of port B takes CB2 low and the next tick takes it back high; a read of port B
+    ///  doesn't.
+    /// </summary>
+    [TestMethod]
+    public void WriteStrobePulsesCB2ForOneTick()
+    {
+        Pia6821 pia = new();
+        pia.Write(3, 0x2C);
+        pia.Read(2);
+        pia.CB2Output.Should().BeTrue();
+
+        pia.Write(2, 0x55);
+        pia.CB2Output.Should().BeFalse();
+        pia.Tick().Should().BeTrue();
+        pia.CB2Output.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  In the handshake mode (control bits 5-3 = 100), the strobe holds C2 low through ticks until C1's active
+    ///  edge.
+    /// </summary>
+    [TestMethod]
+    public void HandshakeHoldsCA2UntilCA1()
+    {
+        Pia6821 pia = new();
+        pia.CA1 = true;
+        pia.Write(1, 0x24);
+        pia.Read(0);
+        pia.CA2Output.Should().BeFalse();
+        pia.Tick().Should().BeFalse("a handshake isn't a pulse");
+        pia.CA2Output.Should().BeFalse();
+
+        pia.CA1 = false;
+        pia.CA2Output.Should().BeTrue("CA1's falling edge, the active one with bit 1 clear, ends the handshake");
+    }
+
+    /// <summary>
+    ///  A control register write sets C2 for its new mode, so a pulse under way has nothing left for a tick to end.
+    /// </summary>
+    [TestMethod]
+    public void ControlWriteEndsAPulse()
+    {
+        Pia6821 pia = new();
+        pia.Write(1, 0x2C);
+        pia.Read(0);
+        pia.Write(1, 0x34);
+        pia.CA2Output.Should().BeFalse("the manual mode with bit 3 clear drives CA2 low");
+        pia.Tick().Should().BeFalse();
+        pia.CA2Output.Should().BeFalse();
+    }
 }

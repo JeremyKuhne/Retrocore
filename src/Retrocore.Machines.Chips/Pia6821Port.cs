@@ -104,15 +104,19 @@ internal struct Pia6821Port
     public void ClearFlags() => Control &= unchecked((byte)~(C1Flag | C2Flag));
 
     /// <summary>
-    ///  Applies a strobe mode's C2 response to a port A read or port B write: in pulse mode C2 is back high before
-    ///  the next access, so only the handshake mode leaves it low.
+    ///  Applies a strobe mode's C2 response to a port A read or port B write: C2 goes low, until C1's active edge in
+    ///  the handshake mode, or for one cycle in the pulse mode.
     /// </summary>
-    public void Strobe()
+    /// <returns>Whether a pulse started, which the PIA ends.</returns>
+    public bool Strobe()
     {
-        if ((Control & (C2Output | C2Manual)) == C2Output)
+        if ((Control & (C2Output | C2Manual)) != C2Output)
         {
-            C2Out = (Control & C2Bit3) != 0;
+            return false;
         }
+
+        C2Out = false;
+        return (Control & C2Bit3) != 0;
     }
 
     /// <summary>

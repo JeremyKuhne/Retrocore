@@ -20,18 +20,39 @@ namespace Retrocore.Machines.Chips;
 ///   the C1 interrupt flag, both read-only and cleared by reading the port's data register. With bit 5 clear, C2 is
 ///   an input like C1, bit 3 enabling its interrupt and bit 4 picking its edge. With bits 5 and 4 set, C2 outputs bit
 ///   3. With bit 5 set and bit 4 clear, C2 is a strobe: it goes low on a read of port A's data (CA2) or a write of
-///   port B's data (CB2), and returns high on C1's active edge (bit 3 clear) or straight away (bit 3 set).
+///   port B's data (CB2), and returns high on C1's active edge (bit 3 clear, the handshake) or after one cycle (bit 3
+///   set, the pulse).
+///  </para>
+///  <para>
+///   A pulse is low for the rest of the cycle of its access. Given the machine's <see cref="CycleCount"/>, the PIA
+///   ends a pulse lazily, when something looks at C2 once the count has moved on, and the machine does nothing each
+///   cycle; as the count moves on only when the CPU next steps, a look between cycles still sees the pulse low.
+///   Without the count, the machine calls <see cref="Tick"/> once a cycle, after the devices that watch C2.
 ///  </para>
 /// </remarks>
 public sealed class Pia6821
 {
     private Pia6821Port _a;
     private Pia6821Port _b;
+    private uint _outputVersion;
+
+    // A pulse under way: on which ports, and the cycle it began in.
+    private bool _pulsing;
+    private bool _pulseA;
+    private bool _pulseB;
+    private ulong _pulseCycle;
 
     /// <summary>
     ///  Creates a reset PIA.
     /// </summary>
     public Pia6821() => Reset();
+
+    /// <summary>
+    ///  Gets or sets the machine's count of the cycles it has run, which must move on before the CPU's access in each
+    ///  cycle and hold through the rest of it, as the 6502's and 6809's do; with it, a C2 pulse ends without
+    ///  <see cref="Tick"/>.
+    /// </summary>
+    public Func<ulong>? CycleCount { get; set; }
 
     /// <summary>
     ///  Gets or sets the levels on port A's pins from outside, which a read sees on its input bits.
@@ -81,12 +102,26 @@ public sealed class Pia6821
     /// <summary>
     ///  Gets the level CA2 outputs; high while it is an input.
     /// </summary>
-    public bool CA2Output => _a.C2Out;
+    public bool CA2Output
+    {
+        get
+        {
+            if (_pulsing) { Settle(); }
+            return _a.C2Out;
+        }
+    }
 
     /// <summary>
     ///  Gets the level CB2 outputs; high while it is an input.
     /// </summary>
-    public bool CB2Output => _b.C2Out;
+    public bool CB2Output
+    {
+        get
+        {
+            if (_pulsing) { Settle(); }
+            return _b.C2Out;
+        }
+    }
 
     /// <summary>
     ///  Gets a count that changes whenever what the PIA drives may have changed: <see cref="PortAOutput"/>,
@@ -98,7 +133,14 @@ public sealed class Pia6821
     ///   The count can change without an output changing, but an output never changes without the count.
     ///  </para>
     /// </remarks>
-    public uint OutputVersion { get; private set; }
+    public uint OutputVersion
+    {
+        get
+        {
+            if (_pulsing) { Settle(); }
+            return _outputVersion;
+        }
+    }
 
     /// <summary>
     ///  Gets whether IRQA is asserted.
@@ -121,7 +163,7 @@ public sealed class Pia6821
             // An active edge returns a strobe that waits for it.
             bool c2 = _a.C2Out;
             _a.SetC1(value);
-            if (_a.C2Out != c2) { OutputVersion++; }
+            if (_a.C2Out != c2) { _outputVersion++; }
         }
     }
 
@@ -135,7 +177,7 @@ public sealed class Pia6821
         {
             bool c2 = _b.C2Out;
             _b.SetC1(value);
-            if (_b.C2Out != c2) { OutputVersion++; }
+            if (_b.C2Out != c2) { _outputVersion++; }
         }
     }
 
@@ -163,15 +205,16 @@ public sealed class Pia6821
     /// <remarks>
     ///  <para>
     ///   A 6502 held by RDY reads again on every held cycle. Repeated reads act as one: the flags are already clear
-    ///   and a handshake strobe already low. The chip also keeps a C1 edge from setting a flag until it is
-    ///   deselected (Motorola MC6821 data sheet); this model sets the flag on such an edge, and the next read
-    ///   clears it.
+    ///   and a handshake strobe already low; a pulse starts again with each read, so CA2 stays low until the reads
+    ///   stop, as on the chip. The chip also keeps a C1 edge from setting a flag until it is deselected (Motorola
+    ///   MC6821 data sheet); this model sets the flag on such an edge, and the next read clears it.
     ///  </para>
     /// </remarks>
     /// <param name="register">The register select, 0-3.</param>
     /// <returns>The value.</returns>
     public byte Read(int register)
     {
+        if (_pulsing) { Settle(); }
         switch (register & 3)
         {
             case 0:
@@ -184,8 +227,8 @@ public sealed class Pia6821
                 byte a = (byte)((_a.Output & _a.Direction) | (PortAInput & ~_a.Direction));
                 _a.ClearFlags();
                 bool c2 = _a.C2Out;
-                _a.Strobe();
-                if (_a.C2Out != c2) { OutputVersion++; }
+                if (_a.Strobe()) { StartPulse(a: true); }
+                if (_a.C2Out != c2) { _outputVersion++; }
                 return a;
             case 1:
                 return _a.Control;
@@ -244,7 +287,8 @@ public sealed class Pia6821
     /// <param name="value">The value.</param>
     public void Write(int register, byte value)
     {
-        OutputVersion++;
+        if (_pulsing) { Settle(); }
+        _outputVersion++;
         switch (register & 3)
         {
             case 0:
@@ -252,7 +296,10 @@ public sealed class Pia6821
                 else { _a.Output = value; }
                 return;
             case 1:
+                // Every mode sets C2's level afresh, so a pulse under way has nothing left to end.
                 _a.WriteControl(value);
+                _pulseA = false;
+                _pulsing = _pulseB;
                 return;
             case 2:
                 if ((_b.Control & Pia6821Port.DataRegister) == 0)
@@ -262,13 +309,23 @@ public sealed class Pia6821
                 }
 
                 _b.Output = value;
-                _b.Strobe();
+                if (_b.Strobe()) { StartPulse(a: false); }
                 return;
             default:
                 _b.WriteControl(value);
+                _pulseB = false;
+                _pulsing = _pulseA;
                 return;
         }
     }
+
+    /// <summary>
+    ///  Advances one cycle, ending a C2 pulse, for a machine that doesn't give the PIA its <see cref="CycleCount"/>.
+    ///  It does nothing unless a pulse is under way.
+    /// </summary>
+    /// <returns>Whether a pulse ended, taking <see cref="CA2Output"/> or <see cref="CB2Output"/> high.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool Tick() => _pulsing && EndPulse();
 
     /// <summary>
     ///  Clears every register, as the RESET line does; the control lines become inputs.
@@ -279,6 +336,38 @@ public sealed class Pia6821
         _b = new Pia6821Port { C1 = _b.C1, C2In = _b.C2In };
         _a.C2Out = true;
         _b.C2Out = true;
-        OutputVersion++;
+        _pulsing = _pulseA = _pulseB = false;
+        _outputVersion++;
+    }
+
+    // A strobe in the pulse mode took C2 low; it goes back high once its cycle is over. A pulse on the other port
+    // began in this cycle too, or is already over.
+    private void StartPulse(bool a)
+    {
+        if (a) { _pulseA = true; }
+        else { _pulseB = true; }
+        _pulsing = true;
+        _pulseCycle = CycleCount?.Invoke() ?? 0;
+    }
+
+    // Ends the pulse once the cycle it began in is over.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void Settle()
+    {
+        if (CycleCount is { } cycles && cycles() > _pulseCycle)
+        {
+            EndPulse();
+        }
+    }
+
+    // Out of line, so the checks that call it stay small enough to inline.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool EndPulse()
+    {
+        if (_pulseA) { _a.C2Out = true; }
+        if (_pulseB) { _b.C2Out = true; }
+        _pulsing = _pulseA = _pulseB = false;
+        _outputVersion++;
+        return true;
     }
 }

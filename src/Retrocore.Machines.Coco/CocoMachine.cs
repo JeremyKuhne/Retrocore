@@ -46,6 +46,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         Configuration = configuration;
         Bus = new(configuration, roms) { DiskController = diskController };
         Processor = new(Bus);
+        Bus.Pia0.CycleCount = Bus.Pia1.CycleCount = () => Processor.CycleCount;
         Processor.Reset();
         Cassette = new(Bus);
     }

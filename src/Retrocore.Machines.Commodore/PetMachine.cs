@@ -46,6 +46,7 @@ public sealed class PetMachine : IMachine, IMachineClock, IMachineLifecycle, IAu
         // The 2001's board shows snow; the later boards do not.
         Bus.Video.Snow = model == PetModel.Pet2001;
         Processor = new(Bus, ProcessorVariant.Mos6502);
+        Bus.Pia1.CycleCount = Bus.Pia2.CycleCount = () => Processor.CycleCount;
         Processor.Reset();
 
         _disks = [];

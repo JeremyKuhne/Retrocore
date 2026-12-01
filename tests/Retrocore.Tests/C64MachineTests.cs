@@ -341,6 +341,64 @@ public class C64MachineTests
     }
 
     /// <summary>
+    ///  The joysticks pull CIA 1's lines low, port 2's stick port A's bits 0-4 and port 1's port B's, up, down, left,
+    ///  right and fire; through the keyboard's matrix port 1's stick reaches port B only where port A drives a column
+    ///  low, so a stick reads as keys, and its fire button pulls the light pen's pin.
+    /// </summary>
+    [TestMethod]
+    public void JoysticksPullCiaOnesLines()
+    {
+        C64Machine machine = Machine();
+        RunToReady(machine);
+
+        // The kernal's scan writes port A each jiffy; with its interrupt masked, the ports stay as written.
+        machine.Bus.Write(0xDC0D, 0x7F);
+        machine.Bus.Write(0xDC02, 0xFF);
+        machine.Bus.Write(0xDC03, 0x00);
+        machine.Bus.Write(0xDC00, 0xFF);
+        machine.Bus.Joystick2 = CommodoreJoystick.Up | CommodoreJoystick.Fire;
+        machine.Bus.Joystick1 = CommodoreJoystick.Left | CommodoreJoystick.Right;
+        machine.Run(1);
+        (machine.Bus.Peek(0xDC00) & 0x1F).Should().Be(0x0E, "up and fire pull PA0 and PA4 low");
+        (machine.Bus.Peek(0xDC01) & 0x1F).Should().Be(0x13, "left and right pull PB2 and PB3 low");
+
+        machine.Bus.Joystick1 = CommodoreJoystick.Fire;
+        machine.Run(1);
+        machine.Bus.Peek(0xDC01).Should().Be(0xEF, "fire pulls PB4, the row SPACE is on");
+        machine.Bus.Vic.LightPen.Should().BeFalse("PB4 is the light pen's pin");
+
+        machine.Bus.Joystick1 = CommodoreJoystick.None;
+        machine.Bus.Joystick2 = CommodoreJoystick.None;
+        machine.Run(1);
+        machine.Bus.Peek(0xDC00).Should().Be(0xFF);
+        machine.Bus.Peek(0xDC01).Should().Be(0xFF);
+        machine.Bus.Vic.LightPen.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Port 2's stick, on the keyboard's columns, reads through port B as the keys it meets: with no column driven, R
+    ///  (column 2, row 1) held reads nothing, until the stick pushed left pulls column 2 low and R's row with it.
+    /// </summary>
+    [TestMethod]
+    public void PortTwosStickReadsAsTheKeysOfItsColumn()
+    {
+        C64Machine machine = Machine();
+        RunToReady(machine);
+        machine.Bus.Write(0xDC0D, 0x7F);
+        machine.Bus.Write(0xDC02, 0xFF);
+        machine.Bus.Write(0xDC03, 0x00);
+        machine.Bus.Write(0xDC00, 0xFF);
+        machine.Bus.Keyboard.Set(CommodoreKey.R, pressed: true);
+        machine.Run(1);
+        machine.Bus.Peek(0xDC01).Should().Be(0xFF, "no column is driven");
+
+        machine.Bus.Joystick2 = CommodoreJoystick.Left;
+        machine.Run(1);
+        machine.Bus.Peek(0xDC01).Should().Be(0xFD, "the stick pulls column 2, and R pulls row 1 with it");
+        machine.Bus.Peek(0xDC00).Should().Be(0xFB);
+    }
+
+    /// <summary>
     ///  The SID reads the paddles of the control port CIA 1's PA6 and PA7 pins choose: PA6 high port 1, PA7 high port
     ///  2, both the lower of each pair, neither <c>$FF</c>; they reach the SID as it reads them, not on a debugger's read.
     /// </summary>

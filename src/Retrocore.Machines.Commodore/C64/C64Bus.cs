@@ -71,6 +71,8 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     private double _mainsPhase;
     private bool _restore;
     private int _keyboardVersion;
+    private CommodoreJoystick _joysticks1;
+    private CommodoreJoystick _joysticks2;
     private int _restorePulse;
 
     // The CIAs keep time against the bus's clock, which Tick advances, and the bus keeps their interrupts from one look
@@ -143,6 +145,19 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     ///  Gets the keyboard.
     /// </summary>
     public CommodoreKeyboard Keyboard { get; }
+
+    /// <summary>
+    ///  Gets or sets the switches of the joystick in control port 1, which pull CIA 1's port B lines 0-4 low: up,
+    ///  down, left, right and fire. They share the lines with the keyboard's rows, so a stick held while the kernal
+    ///  scans reads as keys, and its fire button is the light pen's pin, PB4, too.
+    /// </summary>
+    public CommodoreJoystick Joystick1 { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the switches of the joystick in control port 2, which pull CIA 1's port A lines 0-4 low, the
+    ///  keyboard's columns, as port 1's pull port B's.
+    /// </summary>
+    public CommodoreJoystick Joystick2 { get; set; }
 
     /// <summary>
     ///  Gets the serial bus.
@@ -341,8 +356,8 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         Sid.Tick();
         Keyboard.Tick();
 
-        // A key that changes moves CIA 1's port B, and so the light pen's pin, at once.
-        if (_keyboardVersion != Keyboard.Version)
+        // A key or a stick that changes moves CIA 1's ports, and so the light pen's pin, at once.
+        if (_keyboardVersion != Keyboard.Version || _joysticks1 != Joystick1 || _joysticks2 != Joystick2)
         {
             _keyboardVersion = Keyboard.Version;
             UpdateInputs();
@@ -365,14 +380,22 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     }
 
     /// <summary>
-    ///  Sets the levels the CIAs read from outside: the keyboard's, through both of CIA 1's ports, and the serial
-    ///  bus's, after pulling its lines as CIA 2 drives them.
+    ///  Sets the levels the CIAs read from outside: the keyboard's and the joysticks', through both of CIA 1's ports,
+    ///  and the serial bus's, after pulling its lines as CIA 2 drives them.
     /// </summary>
     /// <param name="lightPen">Whether to move the VIC-II's light pen pin too, which a debugger's peek does not.</param>
     internal void UpdateInputs(bool lightPen = true)
     {
-        Cia1.PortBInput = Keyboard.ReadRows(Cia1.PortAOutput);
-        Cia1.PortAInput = Keyboard.ReadColumns(Cia1.PortBOutput);
+        // Each stick pulls its port's lines low, which the matrix carries to the other port as a key would: the
+        // columns the processor drives meet port 2's stick, and the rows port 1's.
+        _joysticks1 = Joystick1;
+        _joysticks2 = Joystick2;
+        byte stick1 = (byte)~((int)_joysticks1 & 0x1F);
+        byte stick2 = (byte)~((int)_joysticks2 & 0x1F);
+        byte columns = (byte)(Cia1.PortAOutput & stick2);
+        byte rows = (byte)(Cia1.PortBOutput & stick1);
+        Cia1.PortBInput = (byte)(Keyboard.ReadRows(columns) & stick1);
+        Cia1.PortAInput = (byte)(Keyboard.ReadColumns(rows) & stick2);
 
         // The VIC-II's light pen pin is CIA 1's PB4, so a key of row 4 pulls it too.
         if (lightPen)

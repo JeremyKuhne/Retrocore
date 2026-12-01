@@ -42,9 +42,12 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   and also when the compare value is written to the line being drawn.
 ///  </para>
 ///  <para>
-///   Each cycle draws its eight dots, at the chip's X coordinates: X is the frame's column less 8, so the 40-column
-///   window starts at X <c>$18</c>, where the g-access of cycle 16 is drawn, moved right by XSCROLL. Each dot takes the
-///   registers as they are in its cycle. The main and vertical border flip-flops are compared at each dot as Bauer
+///   Each cycle draws its eight dots, at the chip's X coordinates: X is the frame's column less 8, and cycle c draws X
+///   8 × c - 116 on, so the 40-column window starts at X <c>$18</c> in cycle 17, where cycle 16's g-access is drawn,
+///   moved right by XSCROLL. That is Bauer's X counter of the cycle before, as the processor's writes reach the chip
+///   a cycle late: a write of CSEL in cycle 56, as demos make it, misses both right edges. Each dot takes the registers
+///   as they are in its cycle. The 6569's line has 504 X coordinates and the 6567s' 512 (the 6567R8's 65 cycles
+///   repeat some), at which the sprites and the light pen wrap; that is provisional with the 6567s' p-accesses. The main and vertical border flip-flops are compared at each dot as Bauer
 ///   gives them: the right edge (X 344, or 335 with 38 columns) sets the main one; at the left edge (24, or 31) the
 ///   bottom line (251, or 247 with 24 rows) sets the vertical one, the top line (51, or 55) with DEN set clears it,
 ///   and the main one clears unless the vertical one is set; and in cycle 63 the bottom and top lines set and clear the
@@ -56,7 +59,11 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   invalid modes draw black, though their dots still count as foreground for collisions. A sprite's 24 dots start
 ///   at the X its registers give (doubled with X expansion), in pairs in multicolour; a lower-numbered sprite shows
 ///   over a higher one, and a sprite whose priority bit is set shows only over the background (graphics dots that are
-///   0, or 00 or 01 in pairs). Two sprites' dots on one dot set both bits of <c>$D01E</c>, and a sprite's dot on a
+///   0, or 00 or 01 in pairs). A sprite's dots run on across the line's wrap. A sprite is drawn from the bytes it last
+///   fetched, not a copy taken as its X comes, so on its Y line, from cycle 58 on (X 348, in the right border), it
+///   shows its first line early, and the right part of its last line is cut; what the chip shows there waits for the
+///   VICE programs (phase C1e). Two sprites' dots on one dot set both bits of <c>$D01E</c>, also past the frame's
+///   columns, and a sprite's dot on a
 ///   foreground dot sets its bit of <c>$D01F</c>; a read clears either, and each raises its interrupt when a bit is
 ///   set while it reads 0.
 ///  </para>
@@ -715,13 +722,22 @@ public sealed class VicII : IVideoSource
         }
     }
 
-    // Draws the cycle's eight dots, frame columns 8 × cycle - 108 on, or runs their border flip-flops and collisions
-    // where the line is outside the frame.
+    // Draws the cycle's eight dots, frame columns 8 × cycle - 108 on, X 8 × cycle - 116 on; where the line is outside
+    // the frame it runs their border flip-flops and collisions without drawing.
     private void DrawCycle(int cycle)
     {
         int start = (8 * cycle) - 108;
         if (start <= -8 || start >= Width)
         {
+            // Past the frame's columns no dot is drawn and no border edge falls, but the sprites still collide.
+            if (_spriteDisplay != 0)
+            {
+                for (int dot = 0; dot < 8; dot++)
+                {
+                    SpriteDot((((8 * cycle) - 116 + dot) % _lineDots + _lineDots) % _lineDots, foreground: false);
+                }
+            }
+
             return;
         }
 
@@ -842,8 +858,14 @@ public sealed class VicII : IVideoSource
             }
 
             int spriteX = _registers[2 * index] | ((_registers[0x10] & bit) != 0 ? 0x100 : 0);
+            // The sprite's dots run on across the line's wrap, as the chip's shift register does.
             int offset = x - spriteX;
-            if (spriteX >= _lineDots || offset < 0)
+            if (offset < 0)
+            {
+                offset += _lineDots;
+            }
+
+            if (spriteX >= _lineDots)
             {
                 continue;
             }

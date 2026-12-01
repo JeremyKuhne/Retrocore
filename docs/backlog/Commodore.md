@@ -655,8 +655,8 @@ joins it, and state the decision.
 
 - A closer model of the 6581's filter distortion, and the 8580's.
 - The 1581, the 64C (8580 SID, 251913-01's combined ROM), the SX-64, the VIC-1001, the 128D and 128DCR.
-- The 1700/1750 RAM expansion units, the 1351 mouse, the light pen, printers on the serial bus, and RS-232 on the
-  user port, and the CIA's PC handshake pin for user-port parallel cables.
+- The 1700/1750 RAM expansion units, the 1351 mouse, a light pen for the host to point (the VIC-II's latch is built),
+  printers on the serial bus, RS-232 on the user port, and the CIA's PC handshake pin for user-port parallel cables.
 - [Disk speed](MediaSpeed.md) support for verified standard operations.
 
 ## Not planned

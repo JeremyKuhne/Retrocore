@@ -112,6 +112,9 @@ public class VicIISpriteTests
         vic.ScannedColour(40, row59).Should().Be(5, "sprite 1 alone");
         vic.ScannedColour(44, row59).Should().Be(Background);
 
+        vic.Peek(0x1E).Should().Be(3, "the sprites overlap at 36-39");
+        vic.Peek(0x1F).Should().Be(1, "sprite 0 is on the character's set dots; sprite 1 only on its clear ones");
+
         vic.Write(0x1B, 1);
         Frames(vic, 1);
         vic.ScannedColour(32, row59).Should().Be(Cyan, "sprite 0 is behind the character's set dots");
@@ -155,6 +158,119 @@ public class VicIISpriteTests
         Frames(vic, 2);
         vic.Peek(0x1F).Should().Be(2);
         (vic.Peek(0x19) & 2).Should().Be(2);
+
+        // While the register holds a bit, a new collision raises no interrupt; once a read clears it, one does.
+        vic.Write(0x19, 0x0F);
+        Frames(vic, 1);
+        (vic.Peek(0x19) & 2).Should().Be(0);
+        vic.Read(0x1F);
+        Frames(vic, 1);
+        (vic.Peek(0x19) & 2).Should().Be(2);
+    }
+
+    /// <summary>
+    ///  <c>$D010</c> gives the X's ninth bit, and a sprite's dots run on across the line's wrap, where it still
+    ///  collides, under the border; a sprite at X 504 or more never shows on the 6569.
+    /// </summary>
+    [TestMethod]
+    public void SpritesReachPastX255AndWrap()
+    {
+        VicIITestMemory memory = Memory();
+        memory.Bytes[0x2000] = 0x80;
+        memory.Bytes[0x2040] = 0xFF;
+        memory.Bytes[0x2041] = 0xFF;
+        memory.Bytes[0x2042] = 0xFF;
+        memory.Bytes[0x07F9] = 0x81;
+        memory.Bytes[0x07FA] = 0x81;
+        VicII vic = Chip(memory);
+        Sprite(vic, 0, x: 300, y: 100, Red);
+        Frames(vic, 2);
+        vic.ScannedColour(308, 101 - 16).Should().Be(Red);
+        vic.ScannedColour(52, 101 - 16).Should().Be(Background, "X 300 is not X 44");
+
+        // Sprite 1's 24 dots from X 490 run to 503 and on through X 0-9, where sprite 0 at X 5 meets them.
+        Sprite(vic, 0, x: 5, y: 100, Red);
+        Sprite(vic, 1, x: 490, y: 100, 5);
+        Frames(vic, 2);
+        vic.Peek(0x1E).Should().Be(3);
+        vic.ScannedColour(4, 101 - 16).Should().Be(Border);
+
+        vic.Read(0x1E);
+        Sprite(vic, 1, x: 505, y: 100, 5);
+        Sprite(vic, 2, x: 0, y: 100, 7);
+        Frames(vic, 2);
+        vic.Peek(0x1E).Should().Be(5, "sprite 2 at X 0 meets sprite 0; sprite 1 at X 505 never shows");
+    }
+
+    /// <summary>
+    ///  With Y expansion each of a sprite's 21 lines shows twice, 42 in all, and its fetches take the bus on 42
+    ///  lines.
+    /// </summary>
+    [TestMethod]
+    public void YExpansionDoublesEveryLine()
+    {
+        VicIITestMemory memory = Memory();
+        for (int row = 0; row < 21; row++)
+        {
+            memory.Bytes[0x2000 + (row * 3)] = (row & 1) == 0 ? (byte)0x80 : (byte)0x40;
+        }
+
+        VicII vic = Chip(memory);
+        Sprite(vic, 0, x: 100, y: 60, Red);
+        vic.Write(0x17, 1);
+        Frames(vic, 2);
+        int first = 61 - 16;
+        for (int line = 0; line < 42; line++)
+        {
+            int row = line / 2;
+            vic.ScannedColour(108, first + line).Should().Be((row & 1) == 0 ? Red : Background, $"line {line}");
+            vic.ScannedColour(109, first + line).Should().Be((row & 1) == 0 ? Background : Red, $"line {line}");
+        }
+
+        vic.ScannedColour(108, first + 42).Should().Be(Background);
+        vic.ScannedColour(109, first + 42).Should().Be(Background);
+    }
+
+    /// <summary>
+    ///  Sprite 3, whose fetches fall at the start of the next line, shows its own data on the 21 lines after its Y.
+    /// </summary>
+    [TestMethod]
+    public void SpriteThreeShowsItsData()
+    {
+        VicIITestMemory memory = Memory();
+        memory.Bytes[0x07FB] = 0x80;
+        for (int row = 0; row < 21; row++)
+        {
+            memory.Bytes[0x2000 + (row * 3)] = 0xC0;
+        }
+
+        VicII vic = Chip(memory);
+        Sprite(vic, 3, x: 100, y: 60, Red);
+        Frames(vic, 2);
+        int first = 61 - 16;
+        vic.ScannedColour(108, first - 1).Should().Be(Background);
+        vic.ScannedColour(108, first).Should().Be(Red);
+        vic.ScannedColour(109, first + 20).Should().Be(Red);
+        vic.ScannedColour(110, first + 20).Should().Be(Background);
+        vic.ScannedColour(108, first + 21).Should().Be(Background);
+    }
+
+    /// <summary>
+    ///  The 6567R56A's 64-cycle line puts sprite 3's p-access in cycle 64, so its BA runs from cycle 61 into the next
+    ///  line's first.
+    /// </summary>
+    [TestMethod]
+    public void SixtyFourCycleLinesWrapSpriteFetches()
+    {
+        VicIITestMemory memory = Memory();
+        VicII vic = new(memory, VicIIModel.Mos6567R56A);
+        vic.Write(0x11, 0x0B);
+        Sprite(vic, 3, x: 100, y: 100, Red);
+        AdvanceTo(vic, 99, 64);
+        (List<(int, int)> held, List<(int, int)> off) = Watch(vic, lines: 2);
+        (int, int)[] heldThere = [.. held.Where(at => at.Item1 == 100 || at.Item2 < 10)];
+        heldThere.Should().Equal((100, 61), (100, 62), (100, 63), (100, 64), (101, 1));
+        off.Where(at => at.Item1 == 100 || at.Item2 < 10).Should().Equal((100, 64), (101, 1));
     }
 
     /// <summary>
@@ -239,8 +355,13 @@ public class VicIISpriteTests
 
         vic.ScannedColour(100, 260 - 16).Should().Be(Background);
         vic.ScannedColour(10, 260 - 16).Should().Be(Border, "the side borders still close");
+
+        // The vertical flip-flop stays clear into the next frame's top border, until its bottom line.
+        AdvanceTo(vic, 45, 63);
+        vic.ScannedColour(100, 45 - 16).Should().Be(Background, "the top border is open too");
         Frames(vic, 1);
         vic.ScannedColour(100, 260 - 16).Should().Be(Border, "an undisturbed frame closes it");
+        vic.ScannedColour(100, 45 - 16).Should().Be(Border);
     }
 
     /// <summary>
@@ -264,9 +385,12 @@ public class VicIISpriteTests
         vic.LightPen = false;
         vic.Peek(0x14).Should().Be(100, "once a frame");
         vic.LightPen = true;
-        AdvanceTo(vic, 50, 20);
+        AdvanceTo(vic, 50, 5);
         vic.LightPen = false;
         vic.Peek(0x14).Should().Be(50, "a new frame latches again");
+
+        // Cycle 5 starts at X 8 × 5 - 116 = -76, which is X 428 on the 6569's 504-dot line.
+        vic.Peek(0x13).Should().Be(214);
     }
 
     private static VicIITestMemory Memory()
@@ -290,6 +414,8 @@ public class VicIISpriteTests
     private static void Sprite(VicII vic, int sprite, int x, int y, byte colour)
     {
         vic.Write(2 * sprite, (byte)x);
+        int high = x >= 256 ? vic.Peek(0x10) | (1 << sprite) : vic.Peek(0x10) & ~(1 << sprite);
+        vic.Write(0x10, (byte)high);
         vic.Write((2 * sprite) + 1, (byte)y);
         vic.Write(0x27 + sprite, colour);
         vic.Write(0x15, (byte)(vic.Peek(0x15) | (1 << sprite)));

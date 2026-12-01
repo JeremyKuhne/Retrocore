@@ -5,21 +5,11 @@
 namespace Retrocore.Machines.Commodore.C64;
 
 /// <summary>
-///  One of the VIC-II's eight sprites as the chip keeps it: its DMA and display switches, its counters into its 63
-///  bytes, its Y expansion flip-flop, and the three bytes it last fetched.
+///  One of the VIC-II's eight sprites as the chip keeps it: its counters into its 63 bytes, its Y expansion flip-flop,
+///  its pointer, and the three bytes it last fetched. Its DMA and display switches are the chip's, a bit for each sprite.
 /// </summary>
 internal sealed class VicIISprite
 {
-    /// <summary>
-    ///  Gets or sets whether the sprite's data is being fetched, from the line its Y matches until MCBASE reaches 63.
-    /// </summary>
-    public bool Dma { get; set; }
-
-    /// <summary>
-    ///  Gets or sets whether the sprite is shown on the next line.
-    /// </summary>
-    public bool Display { get; set; }
-
     /// <summary>
     ///  Gets or sets the Y expansion flip-flop: while it is clear, MCBASE does not advance, so a line repeats.
     /// </summary>

@@ -9,9 +9,9 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The Western Digital floppy disk controller as it was ticked every T-state, before it let idle ticks pile up, frozen
-///  as the reference the lazy one is tested against: a Western Digital floppy disk controller, the FD1771 or one of the FD179x and WD179x family, with up to four drives:
-///  four registers (command and status, track, sector, data), and the drive, side, density and motor selects that the
-///  board around it decodes.
+///  as the reference the lazy one is tested against: a Western Digital floppy disk controller, the FD1771 or one of
+///  the FD179x and WD179x family, with up to four drives: four registers (command and status, track, sector, data),
+///  and the drive, side, density and motor selects that the board around it decodes.
 /// </summary>
 /// <remarks>
 ///  <para>

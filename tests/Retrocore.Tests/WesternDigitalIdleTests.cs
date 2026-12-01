@@ -27,9 +27,7 @@ public class WesternDigitalIdleTests
     /// <param name="wd179x">Whether it is a 179x.</param>
     /// <param name="eightInch">Whether its drives are 8-inch.</param>
     /// <param name="rpm">The disks' speed, or 0 for the drives' usual.</param>
-    /// <param name="sensorsWired">
-    ///  Whether its index, ready and track 0 lines are wired, as all but the 810's are.
-    /// </param>
+    /// <param name="wired">Whether its index, ready and track 0 lines are wired, as all but the 810's are.</param>
     [TestMethod]
     [DataRow(1, 100_000, false, false, 6000, true)]
     [DataRow(2, 100_000, true, false, 6000, true)]
@@ -48,12 +46,12 @@ public class WesternDigitalIdleTests
         bool wd179x,
         bool eightInch,
         int rpm,
-        bool sensorsWired)
+        bool wired)
     {
         Random random = new(seed);
-        bool slow = !sensorsWired;
-        WesternDigitalFloppyDiskController lazy = new(clockHertz, wd179x, eightInch, rpm, sensorsWired, slow);
-        ReferenceWesternDigitalFloppyDiskController reference = new(clockHertz, wd179x, eightInch, rpm, sensorsWired, slow);
+        bool slow = !wired;
+        WesternDigitalFloppyDiskController lazy = new(clockHertz, wd179x, eightInch, rpm, wired, slow);
+        ReferenceWesternDigitalFloppyDiskController reference = new(clockHertz, wd179x, eightInch, rpm, wired, slow);
         for (int drive = 0; drive < 2; drive++)
         {
             lazy.Insert(drive, Disk(drive));
@@ -192,7 +190,8 @@ public class WesternDigitalIdleTests
                 {
                     byte[] data = new byte[128];
                     data.AsSpan().Fill((byte)(seed + cylinder + sector));
-                    disk.Add(cylinder, side, new((byte)cylinder, (byte)side, (byte)sector, data, doubleDensity: (sector & 1) != 0));
+                    bool doubleDensity = (sector & 1) != 0;
+                    disk.Add(cylinder, side, new((byte)cylinder, (byte)side, (byte)sector, data, doubleDensity));
                 }
             }
         }

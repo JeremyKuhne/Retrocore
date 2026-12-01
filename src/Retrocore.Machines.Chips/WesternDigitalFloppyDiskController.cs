@@ -328,8 +328,8 @@ public sealed partial class WesternDigitalFloppyDiskController
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   It runs the idle T-states counted, as every member does, so it belongs on the thread that ticks the
-    ///   controller, as all of a machine's members do.
+    ///   It runs the idle T-states counted, as every member that reads what they change does, so it belongs on the
+    ///   thread that ticks the controller, as all of a machine's members do.
     ///  </para>
     /// </remarks>
     /// <param name="register">0 status, 1 track, 2 sector, 3 data.</param>
@@ -416,8 +416,8 @@ public sealed partial class WesternDigitalFloppyDiskController
     // Runs the idle T-states counted, as Step would one at a time with no command: the motor counts down unless held,
     // the disk turns while it runs, and the index's rising edges are counted. A wired index shows for the first
     // pulse's cycles of each turn while the drive is ready, so it rises on the first T-state if it shows then and was
-    // not shown before, and, if the pulse is shorter than a turn, again each time the turn wraps to 0. A state that
-    // only a restore could give, a turn outside one revolution or a negative motor count, comes out in range.
+    // not shown before, and, if the pulse is shorter than a turn, again each time the turn wraps to 0. A turn past
+    // one revolution, which only a restore could give, comes out within one.
     private void Settle()
     {
         long ticks = _idleTicks;

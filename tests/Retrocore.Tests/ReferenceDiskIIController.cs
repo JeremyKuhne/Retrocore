@@ -12,8 +12,7 @@ namespace Retrocore.Tests;
 ///  The Disk II controller as it was before the Apple III's half clocks kept its idle fixed point, frozen as the
 ///  reference the controller is tested against, its half clocks never cached. Slot-six Disk II with caller-supplied
 ///  P5/P6 firmware, two quarter-track drives and a two-half-clock-per-CPU-cycle logic-state sequencer. All even
-///  switches return the latch;
-///  odd switches leave the floating bus visible. Motor-off delay is one emulated second.
+///  switches return the latch; odd switches leave the floating bus visible. Motor-off delay is one emulated second.
 /// </summary>
 /// <remarks>
 ///  <para>

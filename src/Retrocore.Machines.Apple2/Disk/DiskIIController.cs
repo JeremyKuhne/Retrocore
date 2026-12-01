@@ -253,7 +253,7 @@ public sealed partial class DiskIIController
         if (_firmware is not { } firmware) { return; }
 
         // A half clock that leaves the stopped sequencer as it was is a fixed point: the same inputs give the same
-        // step again, so the steps stop until an access or a reset, for Tick's two half clocks too. Tick's own fixed
+        // step again, so the steps stop until an access, a reset or a restore, for Tick's two half clocks too. Tick's own fixed
         // point, two half clocks back where they began, holds from wherever one half clock leaves it, but does not
         // spare the half clock.
         if (!_halfStable)

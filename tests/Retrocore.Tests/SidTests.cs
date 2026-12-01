@@ -21,7 +21,7 @@ public class SidTests
 
     /// <summary>
     ///  The accumulator adds the frequency each cycle; OSC3 reads the sawtooth's top eight bits, the accumulator's bits
-    ///  23-16.
+    ///  23-16, with bit 23 as the next cycle has it, as the netlist does.
     /// </summary>
     [TestMethod]
     public void SawtoothFollowsTheAccumulator()
@@ -31,8 +31,10 @@ public class SidTests
         sid.Write(Voice3 + Control, 0x20);
         Advance(sid, 256);
         sid.Read(Osc3).Should().Be(0x10, "256 × $1000 is $100000");
-        Advance(sid, (256 * 15) - 1);
-        sid.Read(Osc3).Should().Be(0xFF, "4,095 × $1000 is $FFF000");
+        Advance(sid, (256 * 15) - 2);
+        sid.Read(Osc3).Should().Be(0xFF, "4,094 × $1000 is $FFE000");
+        sid.Tick();
+        sid.Read(Osc3).Should().Be(0x7F, "$FFF000's bits with the next cycle's bit 23, 0");
         sid.Tick();
         sid.Read(Osc3).Should().Be(0x00, "the accumulator wraps at 24 bits");
     }
@@ -53,8 +55,8 @@ public class SidTests
     }
 
     /// <summary>
-    ///  The pulse is high while the sawtooth's 12 bits are at or above the pulse width, and while TEST is set; TEST
-    ///  also holds the accumulator at 0.
+    ///  The pulse is high while the sawtooth's 12 bits are above the pulse width, and while TEST is set; TEST also holds
+    ///  the accumulator at 0.
     /// </summary>
     [TestMethod]
     public void PulseComparesWithTheWidth()
@@ -64,10 +66,10 @@ public class SidTests
         sid.Write(Voice3 + 2, 0x00);
         sid.Write(Voice3 + 3, 0x08);
         sid.Write(Voice3 + Control, 0x40);
-        Advance(sid, 255);
-        sid.Read(Osc3).Should().Be(0x00);
+        Advance(sid, 256);
+        sid.Read(Osc3).Should().Be(0x00, "$800000's top 12 bits are not above $800");
         sid.Tick();
-        sid.Read(Osc3).Should().Be(0xFF, "$800000's top 12 bits reach $800");
+        sid.Read(Osc3).Should().Be(0xFF, "$808000's are");
 
         sid.Write(Voice3 + Control, 0x48);
         Advance(sid, 100);
@@ -77,8 +79,8 @@ public class SidTests
     }
 
     /// <summary>
-    ///  The noise starts all ones and steps as bit 19 rises, shifting in bit 22 exclusive-or bit 17; OSC3 reads its taps,
-    ///  bit 0 last.
+    ///  The noise starts as a reset leaves it, all ones shifted once with bit 17 inverted, and steps the cycle after bit
+    ///  19 rises, shifting in bit 22 exclusive-or bit 17; OSC3 reads its taps, bit 0 last.
     /// </summary>
     [TestMethod]
     public void NoiseStepsAsBit19Rises()
@@ -86,11 +88,11 @@ public class SidTests
         Sid sid = Chip();
         SetFrequency(sid, 2, 0x8000);
         sid.Write(Voice3 + Control, 0x80);
-        sid.Read(Osc3).Should().Be(0xFF);
-        Advance(sid, 15);
-        sid.Read(Osc3).Should().Be(0xFF);
+        sid.Read(Osc3).Should().Be(0xFE, "the reset shifted in a 0");
+        Advance(sid, 48);
+        sid.Read(Osc3).Should().Be(0xFE);
         sid.Tick();
-        sid.Read(Osc3).Should().Be(0xFE, "bits 22 and 17 were both 1, so a 0 shifted in");
+        sid.Read(Osc3).Should().Be(0xFC, "bit 19 rose at cycle 48 and the register shifted the cycle after; the first shift, at 17, cleared only bit 1, no tap");
 
         HashSet<byte> seen = [];
         for (int step = 0; step < 64; step++)
@@ -103,8 +105,8 @@ public class SidTests
     }
 
     /// <summary>
-    ///  SYNC resets a voice's accumulator as the voice before it reaches bit 23, and RING inverts its triangle while
-    ///  that voice's bit 23 is set.
+    ///  SYNC resets a voice's accumulator as the voice before it reaches bit 23, and RING, from the cycle after it is
+    ///  written, inverts its triangle while that voice's bit 23 is clear.
     /// </summary>
     [TestMethod]
     public void SyncAndRingFollowTheVoiceBefore()
@@ -119,10 +121,13 @@ public class SidTests
         Sid ring = Chip();
         SetFrequency(ring, 1, 0x8000);
         ring.Write(Voice3 + Control, 0x14);
-        Advance(ring, 255);
-        ring.Read(Osc3).Should().Be(0);
+        ring.Read(Osc3).Should().Be(0, "RING takes hold the cycle after");
         ring.Tick();
-        ring.Read(Osc3).Should().Be(0xFF, "voice 2's bit 23 inverts voice 3's triangle, 0, to $FFF");
+        ring.Read(Osc3).Should().Be(0xFF, "voice 2's bit 23 is clear, which inverts voice 3's triangle, 0, to $FFF");
+        Advance(ring, 254);
+        ring.Read(Osc3).Should().Be(0xFF);
+        ring.Tick();
+        ring.Read(Osc3).Should().Be(0, "voice 2's bit 23 is set");
     }
 
     /// <summary>
@@ -176,7 +181,69 @@ public class SidTests
     }
 
     /// <summary>
-    ///  Attack at rate 0 steps the envelope every 9 cycles, to 255 in 2,295.
+    ///  OSC3's early bit 23 is clear in the cycle before a sync reset, by the rule the cycle applies: voice 2 reaches
+    ///  bit 23 at cycle 512 and resets voice 3, whose $BFA000 would otherwise show bit 23 set; but when voice 1 resets
+    ///  voice 2 in the same cycle, voice 3 runs on and shows it.
+    /// </summary>
+    [TestMethod]
+    public void OscillatorThreeForeseesTheSyncTheCycleApplies()
+    {
+        Sid Run(bool chain)
+        {
+            Sid sid = Chip();
+            if (chain)
+            {
+                SetFrequency(sid, 0, 0x4000);
+                sid.Write(7 + Control, 0x02);
+            }
+
+            SetFrequency(sid, 1, 0x4000);
+            SetFrequency(sid, 2, 0x6000);
+            sid.Write(Voice3 + Control, 0x22);
+            Advance(sid, 511);
+            return sid;
+        }
+
+        Sid synced = Run(chain: false);
+        synced.Read(Osc3).Should().Be(0x3F, "$BFA000's bits with bit 23 clear, as sync resets the accumulator next");
+        synced.Tick();
+        synced.Read(Osc3).Should().Be(0x00);
+
+        Sid chained = Run(chain: true);
+        chained.Read(Osc3).Should().Be(0xBF, "voice 2 is reset itself, so voice 3 is not");
+        chained.Tick();
+        chained.Read(Osc3).Should().Be(0xC0);
+    }
+
+    /// <summary>
+    ///  Noise and pulse lock the noise register at 0; TEST held $8000 cycles fills it with ones, so its end shifts in a
+    ///  0 and the noise reads $FE, where TEST held less leaves it at 0, its end shifting in a 1.
+    /// </summary>
+    [TestMethod]
+    public void TestHeldLongFillsTheNoiseRegister()
+    {
+        byte Recover(int held)
+        {
+            Sid sid = Chip();
+            SetFrequency(sid, 2, 0x2345);
+            sid.Write(Voice3 + 3, 0x08);
+            sid.Write(Voice3 + Control, 0xC0);
+            Advance(sid, 20_000);
+            sid.Read(Osc3).Should().Be(0, "locked up");
+            sid.Write(Voice3 + Control, 0x88);
+            Advance(sid, held);
+            sid.Write(Voice3 + Control, 0x80);
+            sid.Tick();
+            return sid.Read(Osc3);
+        }
+
+        Recover(0x8000 + 10).Should().Be(0xFE);
+        Recover(0x7000).Should().Be(0x01, "only bit 0, a tap, is set");
+    }
+
+    /// <summary>
+    ///  Attack at rate 0 steps the envelope every 9 cycles, each step landing 3 cycles after the rate counter's match,
+    ///  to 255 in 2,298.
     /// </summary>
     [TestMethod]
     public void AttackStepsAtItsRate()
@@ -185,11 +252,11 @@ public class SidTests
         sid.Write(Voice3 + AttackDecay, 0x00);
         sid.Write(Voice3 + SustainRelease, 0xF0);
         sid.Write(Voice3 + Control, 0x01);
-        Advance(sid, 89);
+        Advance(sid, 92);
         sid.Read(Env3).Should().Be(9);
         sid.Tick();
-        sid.Read(Env3).Should().Be(10);
-        Advance(sid, (255 * 9) - 90);
+        sid.Read(Env3).Should().Be(10, "the match at cycle 90 lands at 93");
+        Advance(sid, (255 * 9) + 3 - 93);
         sid.Read(Env3).Should().Be(255);
         Advance(sid, 1000);
         sid.Read(Env3).Should().Be(255, "the sustain level is 255");
@@ -208,10 +275,10 @@ public class SidTests
         sid.Write(Voice3 + Control, 0x01);
         int top = Until(sid, () => sid.Read(Env3) == 255);
         int bottom = Until(sid, () => sid.Read(Env3) == 0);
-        bottom.Should().Be(756 * 9);
+        bottom.Should().Be((756 * 9) + 1, "steps with the divider in use land a cycle later than the attack's");
         Advance(sid, 50_000);
         sid.Read(Env3).Should().Be(0);
-        top.Should().Be(255 * 9);
+        top.Should().Be((255 * 9) + 3);
     }
 
     /// <summary>
@@ -372,8 +439,8 @@ public class SidTests
     }
 
     /// <summary>
-    ///  The noise register steps as the specification gives it: from all ones, each rise of bit 19 shifts in bit 22
-    ///  exclusive-or bit 17, and OSC3 reads bits 20, 18, 14, 11, 9, 5, 2 and 0.
+    ///  The noise register steps as the specification gives it: from <c>$7FFFFE</c>, as a reset leaves it, each rise of
+    ///  bit 19 shifts in bit 22 exclusive-or bit 17, and OSC3 reads bits 20, 18, 14, 11, 9, 5, 2 and 0.
     /// </summary>
     [TestMethod]
     public void NoiseFollowsItsRegisterForManySteps()
@@ -381,7 +448,7 @@ public class SidTests
         Sid sid = Chip();
         SetFrequency(sid, 2, 0x8000);
         sid.Write(Voice3 + Control, 0x80);
-        int register = 0x7FFFFF;
+        int register = 0x7FFFFE;
         int[] taps = [20, 18, 14, 11, 9, 5, 2, 0];
         for (int step = 0; step < 200; step++)
         {
@@ -448,11 +515,11 @@ public class SidTests
         sid.Write(Voice3 + 2, 0x00);
         sid.Write(Voice3 + 3, 0xF8);
         sid.Write(Voice3 + Control, 0x40);
-        Advance(sid, 256);
-        sid.Read(Osc3).Should().Be(0xFF, "the width is $800, its top four bits ignored");
+        Advance(sid, 257);
+        sid.Read(Osc3).Should().Be(0xFF, "the width is $800, its top four bits ignored, and $808 is above it");
 
         sid.Write(Voice3 + Control, 0x60);
-        sid.Read(Osc3).Should().Be(0x80, "sawtooth $800 AND a high pulse");
+        sid.Read(Osc3).Should().Be(0x80, "sawtooth $808 AND a high pulse");
         Advance(sid, 256);
         sid.Read(Osc3).Should().Be(0x00, "sawtooth $000, pulse low");
     }
@@ -468,7 +535,7 @@ public class SidTests
         sid.Write(Voice3 + AttackDecay, 0x10);
         sid.Write(Voice3 + SustainRelease, 0x80);
         sid.Write(Voice3 + Control, 0x01);
-        Until(sid, () => sid.Read(Env3) == 1).Should().Be(32, "rate 1's period");
+        Until(sid, () => sid.Read(Env3) == 1).Should().Be(35, "rate 1's period, and the step 3 cycles later");
         Until(sid, () => sid.Read(Env3) == 255);
         Advance(sid, 200_000);
         sid.Read(Env3).Should().Be(0x88, "sustain 8 holds at $88");

@@ -86,6 +86,22 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_vic20Sound = new("sound", "Sound",
         [new("On", "speaker", "The VIC's three tones and noise, as the TV plays them"), new("Off", "off")], "speaker");
 
+    // The 64's video standard, which picks the VIC-II and the clock, its SID, and its sound.
+    private static readonly MachineChoice s_c64Video = new("video", "Video",
+    [
+        new("NTSC", "ntsc", "The 6567R8: 60 Hz and a 1.02 MHz 6510"),
+        new("PAL", "pal", "The 6569: 50 Hz and a 0.99 MHz 6510"),
+    ], "ntsc");
+
+    private static readonly MachineChoice s_c64Sid = new("sid", "SID",
+    [
+        new("6581", "6581", "The 64's first SID, with its filter and the volume register's samples"),
+        new("8580", "8580", "The 64C's SID"),
+    ], "6581");
+
+    private static readonly MachineChoice s_c64Sound = new("sound", "Sound",
+        [new("On", "speaker", "The SID's three voices, as the TV plays them"), new("Off", "off")], "speaker");
+
     private static readonly MachineChoice s_cocoDisk = new("diskController", "Disk controller",
     [
         new("None", Value: false, "Tapes and ROM packs"),
@@ -271,6 +287,9 @@ internal static class MachineCatalog
         new("vic20", "Commodore VIC-20", "6502, BASIC 2, the VIC's 22x23 colour screen, the Datasette and 5 KB",
             Options(("machine", "vic20")),
             [s_vic20Video, s_vic20Ram, s_vic20Sound]),
+        new("c64", "Commodore 64", "6510, BASIC 2, the VIC-II's 40x25 colour screen and sprites, the SID and 64 KB, from MAME's c64 set",
+            Options(("machine", "c64")),
+            [s_c64Video, s_c64Sid, s_c64Sound]),
         new("bbcb", "BBC Micro Model B", "6502 at 2 MHz, MOS 1.20, BASIC II, DNFS 1.20 and 32 KB",
             Options(("machine", "bbc"), ("model", "bbcb")),
             [

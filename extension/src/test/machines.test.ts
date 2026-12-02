@@ -151,7 +151,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(vic20?.choices.map(choice => choice.default), ["ntsc", "none", "speaker"], "as the launch defaults them");
     const c64 = machineById("c64");
     assert.deepEqual(c64?.configuration, { machine: "c64" }, "no model: NTSC or PAL is the video choice");
-    assert.deepEqual([c64?.diskFormats, c64?.tapeFormats, c64?.cartridgeFormats], [[], [], undefined], "tapes, cartridges and disks wait for C4d, after C2");
+    assert.deepEqual([c64?.diskFormats, c64?.tapeFormats, c64?.cartridgeFormats], [[], [], undefined], "tapes, cartridges and disks wait for C4e, after C2");
     assert.deepEqual(c64?.programFormats, ["prg", "bin"]);
     assert.deepEqual(c64?.basicDialects, ["cbmbasic"]);
     assert.deepEqual(c64?.choices.map(choice => choice.option), ["video", "sid", "sound"]);

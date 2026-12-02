@@ -168,7 +168,7 @@ Done:
     bne Report                      ; always
 .endproc
 
-;; Reports FILE TYPE MISMATCH.
+;; Reports `FILE TYPE MISMATCH`.
 ;;
 ;; At $A6D0 where DOS runs. It does not return.
 ;; Also: ETYP (DOS33), ERNU1 (DOS33, DOS31)
@@ -517,7 +517,7 @@ Done:
 .scope Commands continued
 
 ;; Checks that the file just opened is of the type the command wants, the lock bit aside; on a mismatch closes it
-;; and reports FILE TYPE MISMATCH.
+;; and reports `FILE TYPE MISMATCH`.
 ;;
 ;; At $A7C4 where DOS runs. It returns only if the types match.
 ;; In:    A = the type wanted, a FILE_TYPE_ code, DosFileParameters::FileType = the file's type, from the file

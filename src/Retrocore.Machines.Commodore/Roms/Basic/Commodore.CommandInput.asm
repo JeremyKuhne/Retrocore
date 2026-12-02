@@ -20,7 +20,7 @@
 .macro CommodoreErrorReady clearSuppression
     .assert clearSuppression = 0 || clearSuppression = 1, "clearSuppression is 0 or 1."
 
-    ;; Reports an OUT OF MEMORY error: loads its offset, or with <NUMBERED_ERRORS> its number, and falls into
+    ;; Reports an `OUT OF MEMORY` error: loads its offset, or with <NUMBERED_ERRORS> its number, and falls into
     ;; <ReportError>.
     ;; Also: OMERR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
     .proc ReportOutOfMemory

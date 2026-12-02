@@ -461,7 +461,7 @@ ClearHandler:
 ;; <StatementStack>, sends output back to the `OUTPUT#` device, and goes on at the handler's statements in its line,
 ;; through <ExecuteStatement>.
 ;; In: CurrentFileNumber = the file's number, from 0
-;; Entry: GoToHandler = goes to handler X/3, without setting EOF or the stack
+;; Entry: GoToHandler = goes to handler X/3, without setting <EndOfFileNumber> or restoring the stack pointer
 ;; See: <Statements::OnEof>, <Files::ReadTextLine::ReadFailed>
 ;; Also: CHKEOF (BB13)
 .proc EndOfFile

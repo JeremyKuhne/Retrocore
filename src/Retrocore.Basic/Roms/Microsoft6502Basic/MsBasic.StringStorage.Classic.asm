@@ -53,7 +53,7 @@ Take:
     pla
     rts
 
-;; Collects once (OUT OF MEMORY if already collected) and retries a nonempty request.
+;; Collects once (`OUT OF MEMORY` if already collected) and retries a nonempty request.
 ;; Also: GARBAG (M6502, HV1, HV1R, HV2, BV20)
 Collect:
     ldx #<ERROR_OUT_OF_MEMORY

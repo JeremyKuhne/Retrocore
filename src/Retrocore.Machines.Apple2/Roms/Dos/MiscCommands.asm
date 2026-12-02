@@ -3,8 +3,9 @@
 ;; characters
 ;;
 ;; The last command handler module, $A510-$A6A7 where DOS runs (in both versions): the handlers for WRITE, READ, INIT,
-;; CATALOG, FP, `INT`, EXEC and POSITION, which the command table <CommandHandlers> lists, and the code DOS's input and
-;; output hooks (DosHook.asm) call to move the characters of a text file once READ, WRITE or EXEC has started.
+;; CATALOG, FP, `INT`, EXEC and <POSITION at Commands::Position>, which the command table <CommandHandlers> lists,
+;; and the code DOS's input and output hooks (DosHook.asm) call to move a text file's characters once READ, WRITE
+;; or EXEC has started.
 ;;
 ;; Text files work through BASIC's own PRINT and INPUT. READ and WRITE only open the file and set a state:
 ;; <OutputState>, the state of the output hook, becomes <OUTPUT_STATE_FILE_LINE_START>, so that what the program prints
@@ -53,12 +54,12 @@ DEFAULT_VOLUME = 254
 ;; Finds the file named in <FileName>, opening it as a text file if it is not open, and moves to the record R and byte
 ;; B when R or B is given.
 ;;
-;; At $A526 where DOS runs. R and B are passed straight to the file manager's POSITION request, so they count from
-;; the start of the file: records of the length given when the file was opened.
+;; At $A526 where DOS runs. R and B are passed straight to the file manager's <POSITION at FileManager::Position>
+;; request, so they count from the start of the file: records of the length given when the file was opened.
 ;; In:    KeywordRecord = the record, KeywordByte = the byte, if <GivenKeywords> has R or B
 ;; Out:   WorkPointer = the file's buffer, whose work areas are in the parameter list
-;; Entry: CallPosition = makes the POSITION request with the parameter list as it is (DOS 3.2's APPEND, the 1980
-;;   DOS 3.3's `AppendFix::NextRecord`)
+;; Entry: CallPosition = makes the <POSITION at FileManager::Position> request with the parameter list as it is
+;;   (DOS 3.2's APPEND and the 1980 DOS 3.3's `AppendFix::NextRecord`)
 ;; Also: RWPOSN (DOS33, DOS31)
 .proc FindAndPosition
 .assert MASTER || * = $A526, "Commands::FindAndPosition is at $A526 where DOS runs."
@@ -88,7 +89,7 @@ CopyPosition:
     dex
     bpl CopyPosition
 
-;; Makes the POSITION request.
+;; Makes the <POSITION at FileManager::Position> request.
 ;; Also: RWP3 (DOS33, DOS31)
 CallPosition:
 .assert MASTER || * = $A546, "Commands::FindAndPosition::CallPosition is at $A546 where DOS runs."
@@ -152,7 +153,7 @@ Format:
 ;; BASIC becomes the active BASIC and DOS RUNs the program named APPLESOFT, with <InputState> =
 ;; <INPUT_STATE_STARTING_RAM_APPLESOFT>. That program loads Applesoft into RAM and starts it, and at Applesoft's first
 ;; input the state tells DOS's input hook to finish starting DOS for RAM Applesoft (<FinishStart>). With that state, a
-;; disk without APPLESOFT gives LANGUAGE NOT AVAILABLE rather than FILE NOT FOUND (<FileManager::Open>).
+;; disk without APPLESOFT gives LANGUAGE NOT AVAILABLE rather than `FILE NOT FOUND` (<FileManager::Open>).
 ;;
 ;; <MatchBasic> (LoadSave.asm) comes here to switch to Applesoft for a program of that type.
 ;; Also: EAS (DOS33, DOS31)
@@ -261,11 +262,11 @@ Done:
     bne Position::SkipLines         ; always: a name was given
 .endproc
 
-;; POSITION: moves forward R lines from where the file named in <FileName> is, opening it as a text file if it is not
+;; `POSITION`: moves forward R lines from where the file named in <FileName> is, opening it as a text file if it is not
 ;; open.
 ;;
 ;; At $A5DD where DOS runs. Unlike R in READ and WRITE, this R counts lines, Returns read one byte at a time from the
-;; current position; the file manager's POSITION request is not used.
+;; current position; the file manager's <POSITION at FileManager::Position> request is not used.
 ;; In:    KeywordRecord = the number of lines, if <GivenKeywords> has R
 ;; Errors: END OF DATA if the file ends first
 ;; Entry: SkipLines = with the file open and its work areas in the parameter list (EXEC)
@@ -360,7 +361,7 @@ Done:
 ;; In:    WorkPointer = the file's buffer, its work areas in the parameter list
 ;; Errors: END OF DATA at the end of the file, outside EXEC
 ;; Entry: WithState = with A = the output state to set (<OUTPUT_STATE_ECHO> for EXEC), EndOfData = reports END OF
-;;   DATA (POSITION's)
+;;   DATA (<POSITION at Commands::Position>'s)
 ;; Also: ICFD (DOS33, DOS31)
 .proc ReadCharacter
 .assert MASTER || * = $A626, "TextFile::ReadCharacter is at $A626 where DOS runs."

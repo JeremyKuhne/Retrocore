@@ -5,7 +5,7 @@
 
 ;; EMULATED MOUSE CARD FIRMWARE
 ;;
-;; WHAT THIS FILE IS
+;; What this file is
 ;;
 ;; The 256-byte slot ROM of the emulator's mouse card. It answers the calls that Apple's AppleMouse II
 ;; documentation gives programs, at the places it gives them, so programs written for that card find and drive this

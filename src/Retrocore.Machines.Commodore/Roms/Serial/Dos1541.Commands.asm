@@ -172,7 +172,7 @@ KeepBamFlag:
     tya
     sty Track
 
-;; The scratch command ends here: message A (1, FILES SCRATCHED) with <Track> as the count and Y as the sector. The
+;; The scratch command ends here: message A (1, `FILES SCRATCHED`) with <Track> as the count and Y as the sector. The
 ;; error LED stops flashing.
 ;; Also: SCREND (D1541)
 Report:
@@ -1622,7 +1622,7 @@ Store:
     rts
 .endproc
 
-;; Builds the line 'BLOCKS FREE.' in <ListingLine>, with the free count as its line number (<Bam::CopyFreeBlocks>).
+;; Builds the line `BLOCKS FREE.` in <ListingLine>, with the free count as its line number (<Bam::CopyFreeBlocks>).
 ;; Also: MSGFRE (D1541)
 .proc FreeLine
     jsr BlankLine
@@ -1638,7 +1638,7 @@ Loop:
     jmp Bam::CopyFreeBlocks
 .endproc
 
-;; The text 'BLOCKS FREE.', <BLOCKS_FREE_LENGTH> characters.
+;; The text `BLOCKS FREE.`, <BLOCKS_FREE_LENGTH> characters.
 ;; Also: FREMSG (D1541)
 FreeText:
     .byte "BLOCKS FREE."
@@ -1647,7 +1647,7 @@ FreeText:
 
 ;; S: scratches (deletes) files. A type filter (<TakeType>), the drives, then each matching entry, unless its file is
 ;; open or locked (bit 6): the entry is cleared and written, a relative file's side-sector chain freed, then the file's
-;; chain, unless the file was never closed. Ends with message 01, FILES SCRATCHED, <Track> the count. Reached through
+;; chain, unless the file was never closed. Ends with message 01, `FILES SCRATCHED`, <Track> the count. Reached through
 ;; the command table.
 ;; Also: SCRTCH (D1541)
 .proc Scratch
@@ -1887,12 +1887,12 @@ NoPatterns:
 .endproc
 
 ;; Looks the names up. With two or more sources, the first of which is the destination itself (same drive, entry sector
-;; and index), the rest are appended to it; a relative file or a program cannot be (64 FILE TYPE MISMATCH). Otherwise
+;; and index), the rest are appended to it; a relative file or a program cannot be (64 `FILE TYPE MISMATCH`). Otherwise
 ;; <CreateCopy> makes a new file. Then <Finish>.
 ;; Errors:
-;;   62 = FILE NOT FOUND, a source is missing, through <CheckSources>
-;;   63 = FILE EXISTS, a destination exists, through <CheckFiles>
-;;   64 = FILE TYPE MISMATCH, the destination to append to is a relative file or a program
+;;   62 = `FILE NOT FOUND`, a source is missing, through <CheckSources>
+;;   63 = `FILE EXISTS`, a destination exists, through <CheckFiles>
+;;   64 = `FILE TYPE MISMATCH`, the destination to append to is a relative file or a program
 ;; Also: COPY (D1541)
 .proc CopyFiles
     jsr Directory::FindAll
@@ -1917,7 +1917,7 @@ NoPatterns:
     cmp #TYPE_PROGRAM
     bne Append
 
-;; 64 FILE TYPE MISMATCH.
+;; 64 `FILE TYPE MISMATCH`.
 ;; Also: COP01 (D1541)
 Mismatch:
     lda #ERROR_FILE_TYPE_MISMATCH
@@ -2110,8 +2110,8 @@ Return:
 ;; exist and the new not (<CheckFiles>). The old entry's sector is read, the new name written over the old (16
 ;; characters, padded), and the sector written back. Reached through the command table.
 ;; Errors:
-;;   62 = FILE NOT FOUND, the old name does not exist, through <CheckFiles>
-;;   63 = FILE EXISTS, the new name does, through <CheckFiles>
+;;   62 = `FILE NOT FOUND`, the old name does not exist, through <CheckFiles>
+;;   63 = `FILE EXISTS`, the new name does, through <CheckFiles>
 ;; Also: RENAME (D1541)
 .proc Rename
     jsr SetDrives
@@ -2152,7 +2152,7 @@ LookUp:
 ;; Checks the sources of a copy or rename. <FileType> = the first source's type; each source, <SecondStreamEnd>-1 down
 ;; to <FirstStreamEnd>, must have been found (<FileNameTrack> not 0).
 ;; Out: X = <FirstStreamEnd> - 1
-;; Errors: 62 = FILE NOT FOUND, a source was not found, through <Fail>
+;; Errors: 62 = `FILE NOT FOUND`, a source was not found, through <Fail>
 ;; Also: CHKIN (D1541)
 .proc CheckSources
     lda FileNamePattern+1
@@ -2178,7 +2178,7 @@ Return:
 .endproc
 
 ;; Checks the sources (<CheckSources>), then each destination name, <FirstStreamEnd>-1 down to 0, which must not exist.
-;; Errors: 62 = FILE NOT FOUND, a source was not found; 63 = FILE EXISTS, a destination exists; both through <Fail>
+;; Errors: 62 = `FILE NOT FOUND`, a source was not found; 63 = `FILE EXISTS`, a destination exists; both through <Fail>
 ;; Also: CHKIO (D1541)
 .proc CheckFiles
     jsr CheckSources

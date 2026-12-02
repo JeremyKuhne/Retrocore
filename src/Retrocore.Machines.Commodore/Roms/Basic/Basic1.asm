@@ -102,7 +102,7 @@ ERROR_PADDING5 = 1
 GO_TOKEN = 0
 .endif
 .ifndef BAD_DATA_ERROR
-;; 1 names the file-data error BAD DATA instead of FILE DATA.
+;; 1 names the file-data error BAD DATA instead of `FILE DATA`.
 BAD_DATA_ERROR = 1
 .endif
 .ifndef COMMAND_TEST_CHARACTER

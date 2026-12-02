@@ -24,7 +24,7 @@ DESTROY_COUNT = 1
 ;; `RENAME`'s parameter count.
 RENAME_COUNT = 2
 
-;; GET_FILE_INFO's and SET_FILE_INFO's parameter count.
+;; `GET_FILE_INFO`'s and `SET_FILE_INFO`'s parameter count.
 FILE_INFO_COUNT = 3
 
 ;; `OPEN`'s parameter count.
@@ -45,7 +45,7 @@ CLOSE_COUNT = 1
 ;; `FLUSH`'s parameter count.
 FLUSH_COUNT = 1
 
-;; SET_MARK's and SET_EOF's parameter count.
+;; `SET_MARK`'s and `SET_EOF`'s parameter count.
 SET_MARK_COUNT = 3
 
 ;; GET_MARK's parameter count.
@@ -147,7 +147,7 @@ SOS_JOYSTICK = $64
     KEY .byte                               ;; the attention key
 .endstruct
 
-;; GET_FILE_INFO's and SET_FILE_INFO's parameters.
+;; `GET_FILE_INFO`'s and `SET_FILE_INFO`'s parameters.
 .struct FileInfoList
     COUNT .byte                             ;; <SosCalls::FILE_INFO_COUNT>
     PATHNAME .word                          ;; the pathname's address, its length first
@@ -170,7 +170,7 @@ SOS_JOYSTICK = $64
     NEW_PATHNAME .word                      ;; the new pathname's address
 .endstruct
 
-;; SET_MARK's and SET_EOF's parameters.
+;; `SET_MARK`'s and `SET_EOF`'s parameters.
 .struct MarkList
     COUNT .byte                             ;; <SosCalls::SET_MARK_COUNT>
     REFERENCE .byte                         ;; the file's reference number
@@ -223,7 +223,7 @@ SOS_JOYSTICK = $64
     EOF .dword                              ;; the end of file
 .endstruct
 
-;; GET_FILE_INFO's and SET_FILE_INFO's information list, as far as BASIC keeps it.
+;; `GET_FILE_INFO`'s and `SET_FILE_INFO`'s information list, as far as BASIC keeps it.
 .struct FileInformation
     ACCESS .byte                            ;; the access bits
     FILE_TYPE .byte                         ;; the file type
@@ -815,7 +815,7 @@ NewFileEnd:
 .assert NewFileStorageType = NewFileOptions + FileOptions::STORAGE_TYPE, "NewFileStorageType is CREATE's storage type."
 .assert NewFileEnd = NewFileOptions + FileOptions::EOF, "NewFileEnd is CREATE's end of file."
 
-;; GET_FILE_INFO's and SET_FILE_INFO's information list, a <SosCalls::FileInformation>: the access bits first.
+;; `GET_FILE_INFO`'s and `SET_FILE_INFO`'s information list, a <SosCalls::FileInformation>: the access bits first.
 ;; Also: FATRB (BB13)
 FileAccess:
     .byte 0
@@ -863,7 +863,7 @@ OpenAccess:
 ;; The bytes of the information list <SosCalls::HelloInformation> asks for.
 HELLO_INFORMATION_LENGTH = 3
 
-;; GET_FILE_INFO's parameter list for `HELLO`, which tells <ColdStart> whether there is a program to run.
+;; `GET_FILE_INFO`'s parameter list for `HELLO`, which tells <ColdStart> whether there is a program to run.
 ;; Also: HELF (BB13)
 HelloInformation:
     .byte FILE_INFO_COUNT
@@ -939,7 +939,7 @@ CALL_RENAME = CALL_DESTROY+1
 ;; Also: SFI (BB13)
 CALL_SET_FILE_INFO = CALL_RENAME+1
 
-;; GET_FILE_INFO's index.
+;; `GET_FILE_INFO`'s index.
 ;; Also: GFI (BB13)
 CALL_GET_FILE_INFO = CALL_SET_FILE_INFO+1
 
@@ -979,7 +979,7 @@ CALL_RELEASE_SEG = CALL_GET_MARK+1
 ;; Also: FND (BB13)
 CALL_FIND_SEG = CALL_RELEASE_SEG+1
 
-;; SET_EOF's index.
+;; `SET_EOF`'s index.
 ;; Also: STE (BB13)
 CALL_SET_EOF = CALL_FIND_SEG+1
 

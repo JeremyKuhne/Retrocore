@@ -1074,7 +1074,7 @@ public sealed class VicII : IVideoSource
                 _spriteExpand = _registers[0x1D];
                 break;
             case 3:
-                _spriteMulticolour = _registers[0x1C];
+                TakeMulticolour();
                 if (_dataCycle[previous] is int released and >= 0)
                 {
                     _spriteHalt &= (byte)~(1 << released);
@@ -1110,6 +1110,15 @@ public sealed class VicII : IVideoSource
         }
     }
 
+    // The multicolour bits reach the sequencer; a sprite whose bit changes has its multicolour flip-flop cleared, so
+    // its next pair starts a dot late, as VICE's spritesplit ss-hires-mc programs show on the 6569.
+    private void TakeMulticolour()
+    {
+        byte multicolour = _registers[0x1C];
+        _spriteMulticolourFlops &= (byte)~(multicolour ^ _spriteMulticolour);
+        _spriteMulticolour = multicolour;
+    }
+
     // A cycle's sequencer events, for one in which no sprite is going out or can start.
     private void SpriteEventsAtOnce(int cycle, int previous)
     {
@@ -1122,7 +1131,7 @@ public sealed class VicII : IVideoSource
 
         _spritePriority = _registers[0x1B];
         _spriteExpand = _registers[0x1D];
-        _spriteMulticolour = _registers[0x1C];
+        TakeMulticolour();
         if (_spriteXWritten)
         {
             SpriteEvents(cycle, previous, 4);

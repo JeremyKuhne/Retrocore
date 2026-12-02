@@ -69,6 +69,17 @@ test("a saved machine comes back only while the launch's hardware options are th
 
     // Options added since saved machines began leave a launch without them with the fingerprint it always had: the
     // first 45 options, one by one.
+    const original = [
+        "machine", "model", "romDirectory", "rom", "revision", "ramKilobytes", "expansionInterface",
+        "diskController", "lowercase", "characterGenerator", "doubler", "cassette", "disks", "diskImage", "dos",
+        "dosYear", "diskSectors", "diskBootRom", "diskSequencerRom", "sequencerLayout", "mockingboard", "mouse",
+        "proFiles", "disk35", "disk35Images", "sound", "slot0", "monitor", "boardRevision", "firmwareCardRoms",
+        "programmersAid", "softCard", "softCard3", "cassetteInterface", "console", "basicRevision", "cassette1",
+        "cassette2", "diskUnits", "diskModel", "driveRomDirectory", "proms", "project", "target", "retrocoreTarget"
+    ];
+    // Without retrocoreTarget, which stands in for a project launch's project and target.
+    const every = Object.fromEntries(original.slice(0, -1).map(option => [option, option]));
+    assert.equal(fingerprint(every), JSON.stringify([...original.slice(0, -1), null]), "each original option in its place");
     assert.equal(fingerprint({ machine: "pet" }), JSON.stringify(["pet", ...Array(44).fill(null)]));
     assert.notEqual(fingerprint({ machine: "pet", roms: "sdk" }), fingerprint({ machine: "pet" }));
 

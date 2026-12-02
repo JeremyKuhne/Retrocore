@@ -117,7 +117,7 @@ The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists eac
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102 (from your ROM), Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64 (from MAME's `c64` set), the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, and the Kaypro II. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, and the Kaypro II. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -1256,7 +1256,8 @@ by:
   unit's (without `diskUnits`, as many units as they need, from device 8, and on a 4032
   at least one; `[]` leaves it out). A 4040 runs
   its own DOS 2.0 and controller ROMs, MAME's `c4040` set, and a 2040 DOS 1.2, its
-  `c2040` set, from `driveRomDirectory`, else the folder the PET's dumps came from.
+  `c2040` set, from `driveRomDirectory`, else the folder the PET's dumps are looked for
+  in, whatever `roms` says.
 
 BASIC, the screen editor and the kernal are the SDK sources `Basic1.asm`,
 `Basic2.asm` and `Basic4.asm`, `Editor1.asm`, `Editor2.asm` and `Editor4.asm`, and
@@ -1327,7 +1328,7 @@ cycle counts and `Keeps:` checks. The machine is configured by:
   those drives in the order `diskUnits` lists them (without `diskUnits`, as many drives
   as they need, from device 8). Each drive runs its own DOS on its own 6502, from MAME's
   `c1541` set (901229-06) or `c1540` set, in `driveRomDirectory`, else the folder the
-  VIC-20's dumps came from.
+  VIC-20's dumps are looked for in, whatever `roms` says.
 
 BASIC, the kernal and the character ROM are the SDK sources `Vic20/Basic.asm`,
 `Vic20/Kernal.asm` and `Vic20/CharacterGenerator.asm`, which assemble byte-identically

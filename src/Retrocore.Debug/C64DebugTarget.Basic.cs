@@ -24,7 +24,7 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Commodore BASIC 2, whose tokens are the PET's BASIC 2's and whose page zero is the VIC-20's.
+    ///   Commodore BASIC 2, whose tokens are the PET's BASIC 2's and whose page zero is the VIC-20's but for USR's jump.
     ///  </para>
     /// </remarks>
     public BasicDialect? Basic => BasicDialect.C64Basic;

@@ -133,24 +133,71 @@ public class C64TapeTests
     }
 
     /// <summary>
-    ///  Tapes from MAME's <c>c64_cass</c> list load their first program with the kernal's LOAD.
+    ///  Tapes from MAME's <c>c64_cass</c> list load with the kernal's LOAD, are RUN unless they start themselves, and
+    ///  reach their programs' screens: TAP images and WAV recordings.
     /// </summary>
     /// <param name="software">The list's name for the tape.</param>
-    /// <param name="found">The name LOAD finds.</param>
+    /// <param name="text">Text the program shows once it runs.</param>
     [TestMethod]
-    [DataRow("mono64", "FOUND")]
-    public void MameTapeLoads(string software, string found)
+    [DataRow("mono64", "RESONANCE")]
+    [DataRow("getrdyrd", "ARE YOU USING")]
+    [DataRow("smoothtk", "EXCEPTION DICTIONARY")]
+    public void MameTapeLoads(string software, string text)
     {
-        (string name, byte[] image) = Unzip(software);
-        (CommodoreTape tape, CommodoreTapeCodec codec) = CommodoreTapeCodec.Load(image);
-        C64Machine machine = C64MachineTests.Machine();
-        C64MachineTests.RunToReady(machine);
-        machine.Cassette.Insert(tape, name, codec.Format);
-        machine.Cassette.Play();
-        C64MachineTests.Type(machine, "LOAD\r");
-        WaitForReady(machine);
-        Shows(machine, found);
+        C64Machine machine = Play(software);
+        bool typedRun = false;
+        for (int tenth = 0; tenth < 6000 && !Screen(machine).Contains(text, StringComparison.Ordinal); tenth++)
+        {
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
+            if (!typedRun && AtReady(machine))
+            {
+                C64MachineTests.Type(machine, "RUN\r");
+                typedRun = true;
+            }
+        }
+
+        Shows(machine, text);
         machine.ReadTextScreen().Should().NotContain(line => line.Contains("ERROR", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  Jack the Nipper II's tape is a turbo tape: the kernal loads its loader, which reads the rest of the tape
+    ///  itself from RAM at <c>$02xx</c>, timing the pulses at CIA 1's FLAG, to the tape's end, and the game then runs.
+    ///  Its screens use its own characters, so the test reads where the processor is rather than the screen.
+    /// </summary>
+    [TestMethod]
+    public void TurboTapeLoads()
+    {
+        C64Machine machine = Play("jacknip2");
+        if (machine.Cassette.Tape is not { } tape)
+        {
+            Assert.Fail("The tape went in.");
+            return;
+        }
+
+        bool typedRun = false;
+        int turbo = 0;
+        for (int tenth = 0; tenth < 4000 && machine.Cassette.Position < tape.Pulses.Count; tenth++)
+        {
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
+            if (!typedRun && AtReady(machine))
+            {
+                C64MachineTests.Type(machine, "RUN\r");
+                typedRun = true;
+            }
+
+            if (machine.Processor.Registers.ProgramCounter is >= 0x0200 and < 0x0400)
+            {
+                turbo++;
+            }
+        }
+
+        machine.Cassette.Position.Should().Be(tape.Pulses.Count, "the loader read the whole tape");
+        turbo.Should().BeGreaterThan(1000, "the turbo loader in page 2 and 3 read most of the tape");
+
+        // The game runs: its own code, not BASIC, the kernal or the loader.
+        machine.RunFor(TimeSpan.FromSeconds(5));
+        machine.Processor.Registers.ProgramCounter.Should().BeInRange(0x0800, 0x9FFF);
     }
 
     /// <summary>
@@ -201,6 +248,30 @@ public class C64TapeTests
         }
 
         return (archive.Entries[0].Name, stream.ToArray());
+    }
+
+    // Puts a tape from MAME's list in a machine at READY., presses PLAY and types LOAD.
+    private static C64Machine Play(string software)
+    {
+        (string name, byte[] image) = Unzip(software);
+        (CommodoreTape tape, CommodoreTapeCodec codec) = CommodoreTapeCodec.Load(image);
+        C64Machine machine = C64MachineTests.Machine();
+        C64MachineTests.RunToReady(machine);
+        machine.Cassette.Insert(tape, name, codec.Format);
+        machine.Cassette.Play();
+        C64MachineTests.Type(machine, "LOAD\r");
+        return machine;
+    }
+
+    // Whether the load is done and BASIC waits: READY. the last thing on the screen, after LOADING.
+    private static bool AtReady(C64Machine machine)
+    {
+        string[] screen = machine.ReadTextScreen();
+        int last = Array.FindLastIndex(screen, line => line.Trim().Length != 0);
+        return !machine.Keyboard.IsTyping
+            && last >= 0
+            && screen[last].StartsWith("READY.", StringComparison.Ordinal)
+            && screen.Any(line => line.StartsWith("LOADING", StringComparison.Ordinal));
     }
 
     // Types the program and saves it as PROG onto a blank tape.

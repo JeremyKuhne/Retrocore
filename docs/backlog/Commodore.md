@@ -777,6 +777,24 @@ lists the drives.
   without a drive, about 9-12 times real time on both; about 7 times real time with a 1541 attached.
 - PGO: no refresh. The profile trains Apple II workloads only, and the 6502 core the drive runs on is unchanged.
 
+**C2b built 2026-12-02.** The VIC-20's `CommodoreDatasette` on the 64's cassette port, unchanged: the 6510's port
+senses its keys on bit 4 (low while one is down), runs its motor while bit 5 drives low (an input, as at power-on,
+leaves it off), and writes with bit 3; the tape's read line is CIA 1's FLAG, whose falling edge interrupts. TAP images
+it saves name the 64 (machine 0) and its standard. `C64Machine.Cassette`, and `Devices` lists the Datasette first.
+
+- `C64TapeTests`: a program saved to tape loads, runs and verifies on NTSC and PAL, and loads on the other standard;
+  the kernal's interrupt runs the motor only while a key is down; the TAP header names the 64 and its standard.
+- MAME's `c64_cass` list: Mono-64 (TAP), Get Ready to Read (which starts itself) and Smoothtalker (a WAV recording)
+  load and reach their screens, and Jack the Nipper II, the list's turbo tape, loads: the kernal loads its loader,
+  which reads the rest of the tape from RAM in pages 2 and 3, timing the pulses at FLAG, and the game runs.
+- Run by hand over the whole list, not as tests, for up to 15 emulated minutes each: all ten tapes load and reach
+  their programs (CMK49, Midway Campaign, Poly-64, Robbers, Shado and Speakeasy too). The kernal's loads are slow:
+  Midway Campaign's 16K takes about six minutes.
+- Not modelled: SRQ, which shares FLAG with the read line on the 64, is pulled by no device yet.
+- Speed, timed by hand as for C2a: no measurable cost (about 7-13 times real time on both branches, the same spread
+  each).
+- PGO: no refresh, as for C2a.
+
 #### C3. ROM sources
 
 - `C64/Basic.asm` (901226-01), over the shared Commodore modules.

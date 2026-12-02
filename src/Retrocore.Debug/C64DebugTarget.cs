@@ -24,7 +24,8 @@ namespace Retrocore.Debug;
 ///   breakpoint at <c>basic:$A7AE</c> stops only while BASIC is mapped, and one at <c>ram:$A7AE</c> only while RAM is.
 ///  </para>
 ///  <para>
-///   The Datasette, cartridges and the 1541 come with phase C2.
+///   The 1541, which the machine takes since phase C2a, comes to the debugger with phase C4e; the Datasette and
+///   cartridges with C2's later steps.
 ///  </para>
 /// </remarks>
 internal sealed partial class C64DebugTarget
@@ -138,7 +139,7 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Never, until the Datasette and the 1541 come with phase C2.
+    ///   Never, until the debugger has the 64's drives (C4e) or Datasette.
     ///  </para>
     /// </remarks>
     public bool Accelerated => false;

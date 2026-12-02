@@ -186,7 +186,8 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The 64 has no devices until phase C2.
+    ///   The debugger puts no devices on the 64 yet: its 1541s, which the machine takes since phase C2a, come with
+    ///   phase C4e, and the Datasette and cartridges with C2's later steps.
     ///  </para>
     /// </remarks>
     public void DeviceAction(IDevice device, string action, JsonObject args) =>

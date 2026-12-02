@@ -184,7 +184,7 @@ Mismatch:
     ldx #<ERROR_TYPE_MISMATCH
 
 ;; Jumps to <ReportError>; <Statements::Next::ToError> relays here unless the build passes its `jumpToError` (the
-;; VIC-20).
+;; VIC-20 and the 64).
 ;; Also: ERRGO4 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ToError:
     jmp ReportError

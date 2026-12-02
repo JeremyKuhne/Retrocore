@@ -44,7 +44,7 @@
     .endproc
 
     ;; Prints <Fac> as a decimal number through <Float::FormatFac> and <PrintText>; where the build passes `keepY` (the
-    ;; VIC-20), through <Float::FormatFacAtOffset> with the caller's Y instead of <Float::FormatFac>.
+    ;; VIC-20 and the 64), through <Float::FormatFacAtOffset> with the caller's Y instead of <Float::FormatFac>.
     ;; Entry:
     ;;   ToPrintString = Jumps on to <PrintText>, printing the string at Y:A
     .proc PrintFac

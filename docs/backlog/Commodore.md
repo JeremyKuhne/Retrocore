@@ -1028,9 +1028,12 @@ a machine starts, and the Desktop's training workloads are Apple II programs.
 where BASIC's part of the chip ends (`$E4AD` with 901227-01, `$E4B7` with -02 and -03) to `$FFFF` while the PLA maps the
 kernal, when its build is the machine's kernal byte for byte, dumps included; so a stop at `READY.` is in the editor's
 keyboard wait, documented from its source, and a breakpoint on `ScanKeyboard` stops in the jiffy interrupt.
-`tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`, which need no dumps since C4f, run in CI. PGO: no refresh; the
-debug host's source modules gained one for the kernal, which is read when the debugger stops, and no 6502, Apple II,
-emulation or Desktop path changed. Still to come: C4h, `.tap` and `.crt`.
+`tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`, which need no dumps since C4f, run in CI. PGO: no refresh,
+assessed: the debug host now finds a source position for each kernal instruction the 64 runs, and checks the kernal's
+routines' contracts, which is a debug-host hot path; but it is the same `SourceMapModule` lookup the PET's, the VIC-20's
+and the Apple II's ROM modules already take, with no method changed or renamed, so the profile's entries still match,
+and its training workloads are Apple II programs, which do not run the 64. The kernal is assembled and checked once, at
+launch. Still to come: C4h, `.tap` and `.crt`.
 
 ### The Commodore 128
 

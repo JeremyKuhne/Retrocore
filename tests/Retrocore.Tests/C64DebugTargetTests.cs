@@ -129,6 +129,8 @@ public sealed class C64DebugTargetTests
         earlyPart.Position(first, 0xE4AD).Should().BeNull("the kernal's own code");
         earlyKernal.Position(first, 0xE4AC).Should().BeNull("BASIC's code");
         earlyKernal.Position(first, 0xE4AD).Should().NotBeNull("the kernal's own code, from its source");
+        earlyPart.DocumentsAt(0xE4AC).Should().BeTrue("BASIC's part documents its own frames");
+        earlyPart.DocumentsAt(0xE4AD).Should().BeFalse("but not the kernal's, past its range");
 
         C64DebugTarget target = Launch([]);
         target.Boot(3);

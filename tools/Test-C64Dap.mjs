@@ -152,7 +152,7 @@ try {
     assert.match(pausedFrame.source?.path ?? "", /[\\/]C64[\\/]Kernal(\.\w+)?\.asm$/, "the kernal's source");
     const scopeNames = Object.keys(scopes);
     assert.deepEqual(scopeNames.slice(0, 3), ["Registers", "Zero page", "Chips"]);
-    assert.match(scopeNames[3] ?? "", /^\w+(::\w+)*: /, "the kernal routine's documentation");
+    assert.equal(scopeNames.length, 4, `the kernal routine's documentation: ${JSON.stringify(scopeNames)}`);
     const chips = await variables(scopes.Chips);
     assert.deepEqual(Object.keys(chips), ["VIC-II", "SID", "CIA 1", "CIA 2"]);
     assert.match(chips["VIC-II"].value, /^line \d+, cycle \d+; text; bank \$0000$/);

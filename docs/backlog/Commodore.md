@@ -674,6 +674,23 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   6567R8 their display too. With these, 17 more programs pass, the PAL and NTSC spritex testsuites, spritesteal and
   phi1timing among them. The sequencer's per-dot work costs about 7% of the 64's speed with no sprites and 14% with
   all eight on, measured against the code before it on the same machine.
+- The VIC-II's sprites at their edges, its light pen and the VSP cycle, from VICE's spritegap3, spritecrunch,
+  spriteenable, fuxxortest, lp-trigger, split-tests lightpen and vsp-tester programs. The sequencer takes the display
+  switches before the comparison of their dot, so a sprite's last line still starts at X $163. MCBASE takes MC in cycle
+  16, as VICE has it, and clearing Y expansion in cycle 15 crunches the sprite, MC becoming a mix of MC and MCBASE. A
+  second-half s-access without DMA, or before BA has been low three cycles, latches the chip's data bus, `$FF` unless
+  the processor reads or writes a register then (without DMA the middle byte is the idle read), so a sprite started
+  before its first fetch shows `$FF`, the idle byte, `$FF`, which ef2-inst2's collisions in the open border need. The
+  light pen latches in the cycle after its pin falls, X being the chip's cycle's first X plus four, halved; a fall in
+  the frame's last line is lost, and a pin held low latches X `$D1` in the frame's second cycle. In the cycle a late bad
+  line starts in idle state, that cycle's idle g-access reads `$38FF`, not `$3FFF`, which vsp-tester reads back through
+  sprite-to-background collisions on the 6569 and 6567R8; and fldscroll-20-60 and -29-60 now pass too. spritegap3's log
+  matches the 6569R1 dump, which the program accepts as a 6569; the R3 dump differs only for sprite 0 at X 0,
+  unexplained. Still failing, for the colour timing the border and video mode work owns: a `$D020` or `$D021` write
+  shows from the last 3 dots of its own cycle on the chip, which is all that spriteenable's 15 programs now differ by,
+  and spritesplit's first difference. Measured as before, 10 emulated seconds after `READY.` against the code before it,
+  the speed is unchanged within the noise: 18.6 against 19.0 times real time with no sprites and 17.4 against 17.3 with
+  all eight on.
 - The rest of VICE's CIA programs. A timer's choice of φ2 or its other input waits two cycles, as a start or stop
   does, which Lorenz's CNTO2 measures and FLIPOS, cia6 and cia9 depend on (each switched to or from φ2 while counting,
   where the old timer took the new input at once). Reading the interrupt control register, as dd0dtest measures
@@ -684,7 +701,7 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   interrupt two cycles after a read takes back one due. A 6526's timer B underflowing in the cycle of a read still
   interrupts but hides its flag from the next read (cia-timer-oldcias), where it had been dropped. With these, all
   of VICE's CIA programs the list chooses pass.
-- Of the 727 tests, 585 pass, 75 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 610 pass, 50 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly the VIC-II's sprite timing, light pen and raster details, which most
   of the screenshot programs show.
@@ -700,19 +717,16 @@ fixed by what the programs measure; the rest of C1e works through the programs s
 - The VIC-II's colour registers (`$D020-$D02E`) reach a cycle's last three dots after the processor's write in that
   cycle, as VICE's colour latency has it, on all three chips: a colour written shows three dots before the cycle that
   sees the write. Each dot's colour is kept as the register it comes from until then. With it, colorsplit,
-  fetchsplit, greydot, rmwtest and rmwtest_ntsc, and screenpos and screenpos_ntsc pass, and among the sprite programs
-  spriteenable3 and spriteenable5 (PAL, NTSC and NTSC-old) and eleven of spritesplit's.
+  fetchsplit, greydot, rmwtest and rmwtest_ntsc, screenpos and screenpos_ntsc, lp-trigger's test1 and sequencer-bug
+  pass, and among the sprite programs all of spriteenable's (PAL, NTSC and NTSC-old) and eleven of spritesplit's.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
 - VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and
-  ef2-inst3 to ef2-inst4c pass. ef2-inst1 uploads code to a 1541 at device 8, which waits for C2. ef2-inst2 reads
-  sprite collisions at a line's end in the open side border, which waits for the VIC-II's sprite work. test-fuxxored
-  chains the tests, each result the key that decrypts the next, so the first wrong one stops it: after the tests of
-  ef2-inst4a to 4c comes ef2-inst3's, collisions with Y expansion switched mid-line (sprite crunch), whose key is `$07`
-  where the 64 reads `$06`. Alone, ef2-inst3 loads `$D000-$D01F` first, Y expansion off, and wants `$06`, which the
-  64 gives; the chain's copy, decrypted and disassembled, starts after that load, so sprite 0 keeps the Y expansion
-  ef2-inst4c left on, the likely cause. Then come ef2-inst2's (`$ED`) and ef2-inst1's drive test; the keys were found by
-  trying each in turn.
+  ef2-inst2 to ef2-inst4c pass. ef2-inst1 uploads code to a 1541 at device 8, which waits for C2. ef2-inst2 reads
+  sprite collisions at a line's end in the open side border, from sprites started before their first fetch.
+  test-fuxxored chains the tests, each result the key that decrypts the next, so the first wrong one stops it: it now
+  passes ef2-inst4a to 4c, ef2-inst3's sprite crunch (key `$07`, sprite 0 keeping ef2-inst4c's Y expansion) and
+  ef2-inst2's collisions, and stops at ef2-inst1's drive test.
 
 #### C2. Tape, cartridges and the 1541
 

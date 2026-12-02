@@ -701,7 +701,7 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   interrupt two cycles after a read takes back one due. A 6526's timer B underflowing in the cycle of a read still
   interrupts but hides its flag from the next read (cia-timer-oldcias), where it had been dropped. With these, all
   of VICE's CIA programs the list chooses pass.
-- Of the 727 tests, 575 pass, 85 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 610 pass, 50 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly the VIC-II's sprite timing, light pen and raster details, which most
   of the screenshot programs show.
@@ -714,6 +714,11 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   in idle state (DMA delay) leaves its first cycle's g-access idle and the row starts a column later, as VICE's
   dmadelay programs measure: test1-2a-18, test2-28-18 and test3-28-1a and their NTSC versions (test1-2e-18-ntsc,
   test2-2c-18-ntsc, test3-2c-1a-ntsc) pass, and colorfetchbug's bitmap.
+- The VIC-II's colour registers (`$D020-$D02E`) reach a cycle's last three dots after the processor's write in that
+  cycle, as VICE's colour latency has it, on all three chips: a colour written shows three dots before the cycle that
+  sees the write. Each dot's colour is kept as the register it comes from until then. With it, colorsplit,
+  fetchsplit, greydot, rmwtest and rmwtest_ntsc, screenpos and screenpos_ntsc, lp-trigger's test1 and sequencer-bug
+  pass, and among the sprite programs all of spriteenable's (PAL, NTSC and NTSC-old) and eleven of spritesplit's.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
 - VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and

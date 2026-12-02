@@ -17,9 +17,10 @@ namespace Retrocore.Debug;
 ///  <para>
 ///   Each part applies only while its own chip is mapped, so a breakpoint on a line in either stops only while the
 ///   chip that holds the line is mapped. Names resolve through every part, as through the whole module, and its
-///   address constants and documentation are the whole module's; positions, entries, labels at an address and the
-///   routine a frame is in are the range's own, though the label an address takes can be one before the range, as
-///   a routine that runs on from one chip into the other has.
+///   address constants and documentation are the whole module's. Positions, entries and labels at an address are the
+///   range's own, and a frame takes its routine from a part only at an address in the part's range; the label or
+///   routine it takes is the whole module's nearest before it, which can be before the range, as for a routine that
+///   runs on from one chip into the other.
 ///  </para>
 /// </remarks>
 /// <param name="inner">The whole module.</param>

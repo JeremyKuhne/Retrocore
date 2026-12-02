@@ -1383,6 +1383,10 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
 - `sid`: `6581` (the default) or `8580`, and `sound`: `speaker` (the default; the SID)
   or `off`;
 - `cia`: `6526` (the default) or `8521`;
+- `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down;
+- `cartridge`: a `.crt` (any type the 64 has: normal, the bank-switching ones, the
+  Action Replay, the Final Cartridges and EasyFlash) or a raw 8K or 16K ROM, with
+  `cartridgeUltimax` for a raw 4K or 8K Ultimax one;
 - `diskUnits` and `disks`: 1541s on the serial bus as devices 8 to 11, and `.d64` or
   `.g64` images for them, as on the VIC-20 (the 64 takes no 1540), running MAME's
   `c1541` set from `driveRomDirectory`, else beside the 64's dumps, else the SDK's build
@@ -1411,15 +1415,15 @@ is mapped.
 The panel shows the VIC-II's picture in colour. The keys are the VIC-20's: **Escape** is
 RUN/STOP, **Home** HOME, the arrows the cursor keys, **Backspace** DEL and **Insert**
 INST. The key bar has **Run/Stop**, **Restore**, **Stop+Restore**, **Clr**, **Home**,
-**C= Shift**, **f1** to **f8**, **Joystick** and **Reset**: the 64 has no RESET key, so
+**C= Shift**, **f1** to **f8**, **Joystick**, **Freeze** (a freezer cartridge's button) and **Reset**: the 64 has no RESET key, so
 Reset, **Ctrl+F12** and **Ctrl+Break** pull the expansion port's reset line. **Joystick**
 makes the numeric keypad a joystick: off, then control port 2, then port 1. 8, 2, 4 and 6
 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's Enter fire. As on a 64, a stick held in
 either port shares the keyboard's lines, so typing while it is held reads extra keys.
 
-The Machine view's **Add Card** puts a 1541 on a free device, 8 to 11. The Datasette's
-keys and tape work from its row in the Drives view; its launch options, and
-cartridges, come with phase C4h of the [Commodore plan](../docs/backlog/Commodore.md).
+The Machine view's **Add Card** puts a 1541 on a free device, 8 to 11, and lists the
+Datasette, whose keys and tape work from its row in the Drives view, and the cartridge.
+**Start Machine** takes a tape, a cartridge or a disk for the 64 too.
 
 ## Debugging on the Atari 400 and 800
 

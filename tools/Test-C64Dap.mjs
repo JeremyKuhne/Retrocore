@@ -9,10 +9,11 @@
 // chip and in the kernal's source (C64/Kernal.asm), stops in BASIC through the basic: bank and BASIC's source only
 // while BASIC is mapped and through the ram: bank only while RAM is, stops where the machine resets, warm starts with
 // RUN/STOP and RESTORE, reads a joystick from the display's keys, and launches a .prg BASIC program and an assembly
-// source that prints through the kernal. Then PAL changes the VIC-II and the thread, and a 1541 on device 8 formats a
-// blank disk, saves a program on it, saves the disk as a D64 image, lists it, and loads and runs the program.
+// source that prints through the kernal, and an 8K cartridge that starts itself. Then PAL changes the VIC-II and the
+// thread, and a 1541 on device 8 formats a blank disk, saves a program on it, saves the disk as a D64 image, lists it,
+// and loads and runs the program.
 
-import { resolve, join } from "node:path";
+import path, { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import assert from "node:assert/strict";
@@ -110,6 +111,7 @@ async function variables(reference) {
 
 const prg = join(tmpdir(), `retrocore-c64-${process.pid}.prg`);
 const disk = join(tmpdir(), `retrocore-c64-${process.pid}.d64`);
+const cartridge = join(tmpdir(), `retrocore-c64-${process.pid}-counter.bin`);
 const driveRoms = [join(dumpRoot, "c1541"), join(dumpRoot, "c64", "c1541")]
     .find(folder => existsSync(join(folder, "325302-01.uab4"))) ?? join(dumpRoot, "c1541");
 const hello = join(tmpdir(), `retrocore-c64-${process.pid}.asm`);
@@ -126,7 +128,8 @@ try {
     assert.equal((await request("threads")).threads[1].name, "BASIC", "BASIC's thread from the SDK's C64/Basic.asm");
     const hardware = await rows();
     assert.deepEqual(Object.keys(hardware), [
-        "video", "cpu", "rom", "memory", "sound", "cia", "joysticks", "serial8", "serial9", "serial10", "serial11"
+        "video", "cpu", "rom", "memory", "sound", "cia", "joysticks", "cassette", "cartridge",
+        "serial8", "serial9", "serial10", "serial11"
     ]);
     assert.equal(hardware.serial8.value, "empty", "no drive unless the launch asks for one");
     assert.equal(hardware.video.value, "NTSC, the 6567R8");
@@ -307,6 +310,25 @@ try {
     await request("continue", { threadId: 1 });
     await screen(screen => screen.includes("HELLO"), "the program's output");
 
+    // A cartridge that signs itself starts at power-on: 8K at $8000 that counts the border colour in a loop. Freeze
+    // presses nothing without a freezer.
+    {
+        const rom = Buffer.alloc(0x2000);
+        Buffer.from([0x09, 0x80, 0x09, 0x80, 0xC3, 0xC2, 0xCD, 0x38, 0x30, 0xEE, 0x20, 0xD0, 0x4C, 0x09, 0x80]).copy(rom);
+        writeFileSync(cartridge, rom);
+        await launch({ cartridge });
+        await settle(1);
+        const units = await rows();
+        assert.equal(units.cartridge.value, path.parse(cartridge).name);
+        assert.equal(units.cassette.devices[0], "cassette");
+        await request("pause", { threadId: 1 });
+        await event("stopped");
+        const counter = await pc();
+        assert.ok(counter >= 0x8009 && counter <= 0x800E, `the cartridge's loop, not ${counter.toString(16)}`);
+        assert.equal((await request("retro/key", { code: 259 })).delivered, 0, "no freezer, no Freeze");
+        await request("continue", { threadId: 1 });
+    }
+
     // PAL: the 6569, its thread, and the same BASIC.
     await launch({ video: "pal" });
     await screen(screen => screen.includes("38911 BASIC BYTES FREE") && ready(screen), "PAL's READY.");
@@ -371,7 +393,7 @@ try {
 } finally {
     clearTimeout(timeout);
     close();
-    for (const file of [prg, hello, disk]) if (existsSync(file)) unlinkSync(file);
+    for (const file of [prg, hello, disk, cartridge]) if (existsSync(file)) unlinkSync(file);
 }
 
 if (failure()) throw failure();

@@ -470,7 +470,7 @@ test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, H
     assert.match(bar, /id="vic20-reset"[^>]*>Reset</);
 });
 
-test("the 64's key bar has the VIC-20's keys and Joystick", () => {
+test("the 64's key bar has the VIC-20's keys, Joystick and Freeze", () => {
     const html = webviewHtml("NONCE");
     const bar = /<span class="keys" data-machine="c64">([\s\S]*?)<\/span>/.exec(html)?.[1] ?? "";
     for (const [code, label] of [[3, "Run\\/Stop"], [256, "Restore"], [257, "Stop\\+Restore"], [147, "Clr"], [19, "Home"], [258, "C= Shift"]]) {
@@ -480,6 +480,7 @@ test("the 64's key bar has the VIC-20's keys and Joystick", () => {
     const keys = [...bar.matchAll(/data-code="(\d+)"[^>]*>f(\d)</g)].map(match => [Number(match[2]), Number(match[1])]);
     assert.deepEqual(keys.sort((a, b) => a[0] - b[0]).map(key => key[1]), [133, 137, 134, 138, 135, 139, 136, 140], "f1-f8 in PETSCII");
     assert.match(bar, /id="joystick"[^>]*>Joystick: off</);
+    assert.match(bar, /data-code="259"[^>]*>Freeze</);
     assert.match(bar, /id="c64-reset"[^>]*>Reset</);
 });
 

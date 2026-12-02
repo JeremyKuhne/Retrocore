@@ -113,8 +113,8 @@ public sealed class C64DebugTargetTests
     /// <summary>
     ///  BASIC's source debugs as two modules over its one assembly: its chip at <c>$A000</c> while the PLA maps BASIC,
     ///  and its part of the kernal's chip from <c>$E000</c> to its end for the kernal's revision while the PLA maps the
-    ///  kernal. The kernal's source goes on from there while the PLA maps the kernal, so a copy of either ROM in the RAM
-    ///  under it has no source.
+    ///  kernal. The kernal's source goes on from there while the PLA maps the kernal, so a copy of either ROM in the
+    ///  RAM under it has no source.
     /// </summary>
     [TestMethod]
     public void BasicSourceFollowsTheChipsMapped()
@@ -145,7 +145,8 @@ public sealed class C64DebugTargetTests
         const string patchEnd = "BASIC's last byte with kernal 901227-03, after its PRINT# patch";
         debug.Modules[1].Position(target, 0xE4B6).Should().NotBeNull(patchEnd);
         debug.Modules[1].Position(target, 0xE4B7).Should().BeNull("the kernal's own code");
-        debug.Modules[2].Position(target, 0xE4B7).Should().NotBeNull("the kernal's source, from where BASIC's part ends");
+        const string kernalStart = "the kernal's source, from where BASIC's part ends";
+        debug.Modules[2].Position(target, 0xE4B7).Should().NotBeNull(kernalStart);
         debug.Position(target, 0xFF48).Should().NotBeNull("the kernal's IRQ entry, in its source");
 
         // BASIC copied into the RAM under it, and both ROMs mapped out: the same bytes, but no source.
@@ -331,7 +332,7 @@ public sealed class C64DebugTargetTests
     public void KeysThatTypeNothingAreHeldBriefly()
     {
         C64DebugTarget target = Launch([]);
-        target.MaximumKey.Should().Be(C64DebugTarget.CommodoreShiftKey);
+        target.MaximumKey.Should().Be(C64DebugTarget.FreezeKey);
         target.Key(C64DebugTarget.CommodoreShiftKey + 1).Should().BeFalse();
         target.Key(C64DebugTarget.StopRestoreKey).Should().BeTrue();
         CommodoreKeyboard keyboard = target.Machine.Keyboard;
@@ -376,7 +377,8 @@ public sealed class C64DebugTargetTests
         C64DebugTarget pal = Launch(new() { ["video"] = "pal", ["sid"] = "8580", ["cia"] = "8521", ["kernal"] = 2 });
         Dictionary<string, string> rows = pal.Hardware().ToDictionary(row => row.Id, row => row.Value);
         string[] serial = ["serial8", "serial9", "serial10", "serial11"];
-        rows.Keys.Should().Equal(["video", "cpu", "rom", "memory", "sound", "cia", "joysticks", .. serial]);
+        string[] media = ["cassette", "cartridge"];
+        rows.Keys.Should().Equal(["video", "cpu", "rom", "memory", "sound", "cia", "joysticks", .. media, .. serial]);
         rows["video"].Should().Be("PAL, the 6569");
         rows["cpu"].Should().Be("6510 at 0.99 MHz");
         rows["rom"].Should().StartWith("BASIC 2 901226-01 and kernal 901227-02", "from the dumps or the SDK's build");
@@ -546,6 +548,55 @@ public sealed class C64DebugTargetTests
         target.DeviceAction(deck, "eject", []);
         deck.Tape.Should().BeNull();
         FluentActions.Invoking(() => target.DeviceAction(deck, "fly", [])).Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  The launch's <c>cartridge</c> goes in the expansion port, and one that signs itself starts at power-on, which
+    ///  the Machine view names; its <c>cassette</c> goes in the Datasette with PLAY down; Freeze presses only a
+    ///  freezer's button; and a cartridge that cannot be read, or <c>cartridgeUltimax</c> without one, refuses.
+    /// </summary>
+    [TestMethod]
+    public void CartridgeAndTapeComeFromTheLaunch()
+    {
+        // An 8K cartridge at $8000 that signs itself (CBM80 at $8004) and counts in a loop from its cold start, $8009.
+        byte[] rom = new byte[0x2000];
+        rom[0] = 0x09;
+        rom[1] = 0x80;
+        rom[2] = 0x09;
+        rom[3] = 0x80;
+        byte[] signature = [0xC3, 0xC2, 0xCD, 0x38, 0x30];
+        signature.CopyTo(rom, 4);
+        byte[] loop = [0xEE, 0x20, 0xD0, 0x4C, 0x09, 0x80];
+        loop.CopyTo(rom, 9);
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-c64-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        string cartridge = Path.Join(folder, "counter.bin");
+        string tape = Path.Join(folder, "tape.tap");
+        File.WriteAllBytes(cartridge, rom);
+        int[] pulses = [.. Enumerable.Repeat(400, 1000)];
+        File.WriteAllBytes(tape, TapFormat.Write(pulses, TapFormat.C64Machine, TapFormat.Ntsc));
+        try
+        {
+            C64DebugTarget target = Launch(new() { ["cartridge"] = cartridge, ["cassette"] = tape });
+            target.Boot(0.5);
+            target.ProgramCounter.Should().BeInRange(0x8009, 0x800E, "the cartridge started at power-on");
+            Dictionary<string, HardwareRow> rows = target.Hardware().ToDictionary(row => row.Id);
+            rows["cartridge"].Value.Should().Be("counter");
+            rows["cassette"].Devices.Should().Equal(target.Machine.Cassette.Id);
+            target.Machine.Cassette.Mode.Should().Be(TapeMode.Playing, "the launch's tape goes in with PLAY down");
+            target.Key(C64DebugTarget.FreezeKey).Should().BeFalse("a plain cartridge has no freeze button");
+            Launch([]).Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("empty");
+
+            Action ultimax = () => Launch(new() { ["cartridgeUltimax"] = true }).Dispose();
+            ultimax.Should().Throw<ArgumentException>().WithMessage("cartridgeUltimax needs a cartridge.");
+            File.WriteAllBytes(cartridge, new byte[100]);
+            Action unread = () => Launch(new() { ["cartridge"] = cartridge }).Dispose();
+            unread.Should().Throw<ArgumentException>().WithMessage("The cartridge cannot be loaded: *");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     private static C64DebugTarget Launch(JsonObject args)

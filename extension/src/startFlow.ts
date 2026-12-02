@@ -75,8 +75,8 @@ export function runChoices(machine: Machine): RunChoice[] {
     }
 
     if (machine.cartridgeFormats !== undefined && machine.cartridgeFormats.length !== 0) {
-        // The VIC-20's cartridge goes in the expansion port, beside BASIC; the Atari's left slot is BASIC's.
-        const detail = machine.configuration.machine === "vic20"
+        // The VIC-20's and the 64's cartridge goes in the expansion port, beside BASIC; the Atari's left slot is BASIC's.
+        const detail = machine.configuration.machine === "vic20" || machine.configuration.machine === "c64"
             ? "Plugs it into the expansion port; one that starts itself runs at power-on"
             : "Plugs it into the left slot in place of BASIC";
         choices.push({ kind: "cartridge", label: "A cartridge", detail, extensions: machine.cartridgeFormats });
@@ -92,7 +92,7 @@ export function runChoices(machine: Machine): RunChoice[] {
     }
 
     if (machine.tapeFormats.length !== 0) {
-        const commodore = machine.configuration.machine === "pet" || machine.configuration.machine === "vic20";
+        const commodore = ["pet", "vic20", "c64"].includes(machine.configuration.machine);
         const player = commodore ? "the Datasette, with PLAY down" : "the cassette player";
         choices.push({ kind: "tape", label: "A tape", detail: `Puts it in ${player}`, extensions: machine.tapeFormats });
     }
@@ -212,7 +212,9 @@ export function setupConfiguration(setup: Setup): Record<string, unknown> {
         case "cartridge":
             // An Atari's cartridge takes the left slot, so BASIC comes out whatever revision the options chose; the
             // VIC-20's goes in the expansion port beside BASIC.
-            Object.assign(configuration, machine.configuration.machine === "vic20" ? { cartridge: path } : { cartridge: path, basicCartridge: "none" });
+            Object.assign(configuration, machine.configuration.machine === "vic20" || machine.configuration.machine === "c64"
+                ? { cartridge: path }
+                : { cartridge: path, basicCartridge: "none" });
             break;
         case "dosSource":
             Object.assign(configuration, { source: path, dos: setup.dos ?? "3.3", stopOnEntry: false });

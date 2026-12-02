@@ -173,6 +173,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="135" title="f5">f5</button><button data-code="139" title="f6, the shifted f5">f6</button>
 <button data-code="136" title="f7">f7</button><button data-code="140" title="f8, the shifted f7">f8</button>
 <button id="joystick" aria-pressed="false" title="The numeric keypad as a joystick: 8, 2, 4 and 6 (7, 9, 1 and 3 diagonally) push it, and 0, 5 or the keypad's Enter fire. Off, then control port 2, which most games read, then port 1. A game controller drives port 2 (or the launch's joystickPort) as well.">Joystick: off</button>
+<button data-code="259" title="A freezer cartridge's button, as an Action Replay's or a Final Cartridge's: it stops the program in the cartridge's menu; nothing without one">Freeze</button>
 <button id="c64-reset" title="A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6510, the CIAs and the SID reset, keeping memory; the 64 has no RESET key">Reset</button>
 </span>
 <span class="keys end">

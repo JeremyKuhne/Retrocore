@@ -538,7 +538,7 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
 - The VIC-II for the 6567R8, 6567R56A and 6569: the lines and cycles, VC, VCBASE, RC and VMLI (stepping only in display
   state, so a late bad line shifts its row), the display and idle states, bad lines with BA (cycles 12-54) holding the
   processor's reads through RDY and AEC, three cycles after BA, keeping them off the bus (the c-accesses before it read
-  `$FF` in light grey, and since C1e coloured from the processor's byte), raster interrupts, the vertical border
+  `$FF` in light grey, until C1e coloured them from the processor's byte), raster interrupts, the vertical border
   flip-flop and CSEL and RSEL, and the five valid modes. The chip runs each cycle before the processor's half of it, so
   an open-bus read sees that cycle's fetch. NTSC frames show line 41 on, past the vertical blank. Sprites, their
   fetches, the light pen, the side-border tricks, and drawing each cycle's dots rather than each line at its end (so a

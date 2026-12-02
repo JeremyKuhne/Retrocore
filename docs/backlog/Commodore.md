@@ -535,13 +535,14 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
   PLA's 32 configurations, which match MAME's fuse map of the 906114-01 for every page, read and write, and for the
   VIC-II's reads (`C64PlaTests`; the map shows its I10 is AEC inverted); colour RAM, the I/O pages, the CIAs on IRQ and
   NMI with the TOD at the mains, the keyboard on CIA 1's two ports, RESTORE's pulse, and the serial bus's lines on CIA 2.
-- The VIC-II for the 6567R8, 6567R56A and 6569: the lines and cycles, VC, VCBASE, RC and VMLI (stepping only in
-  display state, so a late bad line shifts its row), the display and idle states, bad lines with BA (cycles 12-54)
-  holding the processor's reads through RDY and AEC, three cycles after BA, keeping them off the bus (the c-accesses
-  before it read `$FF` in light grey), raster interrupts, the vertical border flip-flop and CSEL and RSEL, and the five
-  valid modes. The chip runs each cycle before the processor's half of it, so an open-bus read sees that cycle's fetch.
-  NTSC frames show line 41 on, past the vertical blank. Sprites, their fetches, the light pen, the side-border tricks,
-  and drawing each cycle's dots rather than each line at its end (so a split lands where it is written) are C1c.
+- The VIC-II for the 6567R8, 6567R56A and 6569: the lines and cycles, VC, VCBASE, RC and VMLI (stepping only in display
+  state, so a late bad line shifts its row), the display and idle states, bad lines with BA (cycles 12-54) holding the
+  processor's reads through RDY and AEC, three cycles after BA, keeping them off the bus (the c-accesses before it read
+  `$FF` in light grey, until C1e coloured them from the processor's byte), raster interrupts, the vertical border
+  flip-flop and CSEL and RSEL, and the five valid modes. The chip runs each cycle before the processor's half of it, so
+  an open-bus read sees that cycle's fetch. NTSC frames show line 41 on, past the vertical blank. Sprites, their
+  fetches, the light pen, the side-border tricks, and drawing each cycle's dots rather than each line at its end (so a
+  split lands where it is written) are C1c.
 - The PLA's tests take VA14, VA13, VA12, BA and, for the VIC-II, the port's lines and R/W at every level; the map
   shows a read with BA low selects no I/O, which the held processor makes again once BA is high.
 - Every model reaches `READY.` with 38,911 bytes free on the 901227-03 kernal, and the 6567R8 on -01 and -02 too, the
@@ -701,7 +702,7 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   interrupt two cycles after a read takes back one due. A 6526's timer B underflowing in the cycle of a read still
   interrupts but hides its flag from the next read (cia-timer-oldcias), where it had been dropped. With these, all
   of VICE's CIA programs the list chooses pass.
-- Of the 727 tests, 623 pass, 37 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 630 pass, 30 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly the VIC-II's sprite timing, light pen and raster details, which most
   of the screenshot programs show.
@@ -719,15 +720,20 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   sees the write. Each dot's colour is kept as the register it comes from until then. With it, colorsplit,
   fetchsplit, greydot, rmwtest and rmwtest_ntsc, screenpos and screenpos_ntsc, lp-trigger's test1 and sequencer-bug
   pass, and among the sprite programs all of spriteenable's (PAL, NTSC and NTSC-old) and eleven of spritesplit's.
-- The VIC-II's graphics are drawn by a sequencer, as VICE's x64sc draws them: a shift register that takes the
-  g-access of the cycle before, with XSCROLL, at the chip's cycle start and loads it at the dot XSCROLL gives, with
-  its multicolour flip-flop; the mode bits it takes in steps (MCM for the colours, and ECM and BMM set, at the chip
-  cycle's fifth dot, ECM and BMM clear at its seventh, MCM for the pixels at its eighth); and outside the window and
-  under the vertical border 0s with the matrix and colour bytes it last took, so an open border in bitmap mode shows
-  the last column's colours. A g-access takes BMM set at once and clear a cycle late, and going from a RAM address
-  to the character ROM's the address's low byte from the last cycle's mode. With these, all of border's programs (border-250,
-  border-bm-idle, border-bm-ysh, border-bm-ysh2, border-mcbm, hvborder1 and hvborder2), vicii_reg_timing,
-  videomode2, videomode-z_ntsc and _ntscold, and sbsprf24-163 and -164 pass.
+- The VIC-II's graphics are drawn by a sequencer, as VICE's x64sc draws them: a shift register that takes the g-access
+  of the cycle before, with XSCROLL, at the chip's cycle start and loads it at the dot XSCROLL gives, with its
+  multicolour flip-flop; the mode bits it takes in steps (MCM for the colours, and ECM and BMM set, at the chip cycle's
+  fifth dot, ECM and BMM clear at its seventh, MCM for the pixels at its eighth); and outside the window and under the
+  vertical border 0s with the matrix and colour bytes it last took, so an open border in bitmap mode shows the last
+  column's colours. A g-access takes BMM set at once and clear a cycle late, and going from a RAM address to the
+  character ROM's the address's low byte from the last cycle's mode. With these, all of border's programs (border-250,
+  border-bm-idle, border-bm-ysh, border-bm-ysh2, border-mcbm, hvborder1 and hvborder2), vicii_reg_timing, videomode2,
+  videomode-z_ntsc and _ntscold, and sbsprf24-163 and -164 pass.
+- A c-access before the VIC-II has the bus reads `$FF`, and its colour, which the chip reads on four more lines, from
+  the processor's side of the bus: the low four bits of the byte of RAM at the processor's program counter, as VICE has
+  it, in place of light grey. With it, colorfetchbug's main2, main3 and main4, flibug's blackmail-ee and
+  blackmail-fixed, and fldscroll-2A-60 and -2B-60 pass; colorfetchbug's main still differs in 7 dots of line `$30`'s
+  first characters.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
 - VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and

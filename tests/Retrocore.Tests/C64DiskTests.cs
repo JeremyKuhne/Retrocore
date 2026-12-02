@@ -101,7 +101,7 @@ public class C64DiskTests
         Shows(machine, drive, "DOS MANAGER");
         // The wedge lists the directory without a READY.
         C64MachineTests.Type(machine, "@$\r");
-        machine.RunFor(TimeSpan.FromSeconds(5));
+        WaitForText(machine, "BLOCKS FREE.");
         Shows(machine, drive, "BLOCKS FREE.");
     }
 
@@ -186,13 +186,13 @@ public class C64DiskTests
         ushort vector = (ushort)(drive.Bus.Read(0xFFFC) | (drive.Bus.Read(0xFFFD) << 8));
         machine.Reset();
 
-        // About twelve drive cycles: the reset's seven, then the first instruction or two at the vector.
+        // Twelve of the 64's cycles, about twelve of the drive's: the reset's seven, then an instruction or two.
         machine.Run(12);
         drive.Processor.Registers.ProgramCounter.Should().BeInRange(vector, (ushort)(vector + 4));
     }
 
     /// <summary>
-    ///  Programs from MAME's <c>c64_flop</c> list load from their disks with <c>LOAD"*",8,1</c>.
+    ///  Programs from MAME's <c>c64_flop</c> list load from their disks with <c>LOAD"*",8</c>, to BASIC's start.
     /// </summary>
     /// <param name="software">The list's name for the disk.</param>
     [TestMethod]
@@ -233,7 +233,9 @@ public class C64DiskTests
     public void FastLoadersLoad(string software, VicIIModel model, string text, bool startsItself)
     {
         (C64Machine machine, Cbm1541 drive) = Machine(model);
-        bool ranInDrive = LoadAndRun(machine, drive, software, writeProtected: true, startsItself, seconds: 60, text);
+        const bool writeProtected = true;
+        const int seconds = 60;
+        bool ranInDrive = LoadAndRun(machine, drive, software, writeProtected, startsItself, seconds, until: text);
         Shows(machine, drive, text);
         ranInDrive.Should().BeTrue("the loader ran code it put in the drive's RAM");
     }
@@ -260,11 +262,10 @@ public class C64DiskTests
         bool failed = message.AsSpan().SequenceEqual("CHECKSUM ERROR"u8);
         failed.Should().Be(!writeProtected, Screen(machine));
 
-        // The copy's loader stops in a loop at $021B; the original's goes on loading.
-        if (writeProtected)
-        {
-            machine.Processor.Registers.ProgramCounter.Should().NotBe(0x021B, "the original's loader went on");
-        }
+        // The copy's loader stops in a loop, BMI $021B, whose program counter reads $021B-$021D; the original's goes
+        // on.
+        bool stopped = machine.Processor.Registers.ProgramCounter is >= 0x021B and <= 0x021D;
+        stopped.Should().Be(!writeProtected, "only the copy's loader stops");
     }
 
     // Puts a disk from MAME's list in, loads its first program with LOAD"*",8,1, RUNs it unless it starts itself, and
@@ -321,6 +322,15 @@ public class C64DiskTests
         }
 
         Assert.Fail($"Never READY:\n{Screen(machine)}");
+    }
+
+    // Runs until the screen shows the text, for up to 120 emulated seconds; Shows then fails if it never does.
+    private static void WaitForText(C64Machine machine, string text)
+    {
+        for (int tenth = 0; tenth < 1200 && !Screen(machine).Contains(text, StringComparison.Ordinal); tenth++)
+        {
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
+        }
     }
 
     // Whether the line above the kernal's cursor row, at $D6, reads READY., as it does once a command is done.

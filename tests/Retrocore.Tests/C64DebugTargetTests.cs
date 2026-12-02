@@ -132,6 +132,36 @@ public sealed class C64DebugTargetTests
             program.AddRange([0xA9, value, 0x8D, (byte)address, (byte)(address >> 8)]);
     }
 
+    /// <summary>
+    ///  VIC-II DMA holds reads but does not stop the 6510 from completing writes.
+    /// </summary>
+    [TestMethod]
+    public void VideoDmaReportsHeldReadsButNotWrites()
+    {
+        using C64DebugTarget target = Launch(new() { ["video"] = "pal", ["sound"] = "off" });
+        target.Load(0xC000, [0x78, 0xA9, 0x1B, 0x8D, 0x11, 0xD0, 0xEE, 0x00, 0x20, 0x4C, 0x06, 0xC0]);
+        target.ProgramCounter = 0xC000;
+
+        bool heldRead = false;
+        bool dmaWrite = false;
+        for (int cycle = 0; cycle < 20_000 && !(heldRead && dmaWrite); cycle++)
+        {
+            target.StepCycle();
+            if (target.Machine.Vic.BusUnavailable && target.LastCycle.Operation == BusOperation.Write)
+            {
+                target.IsHeld.Should().BeFalse();
+                dmaWrite = true;
+            }
+            else if (target.LastCycle.IsStalled)
+            {
+                target.IsHeld.Should().BeTrue();
+                heldRead = true;
+            }
+        }
+
+        (heldRead && dmaWrite).Should().BeTrue("the loop must exercise both a stalled read and a write during DMA");
+    }
+
     private static void StopAtProgramBreakpoint(
         byte[] program, string video, string vicModel, ushort address, int bootSeconds = 4, ushort? fallback = null)
     {

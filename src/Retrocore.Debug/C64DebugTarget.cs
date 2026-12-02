@@ -152,7 +152,7 @@ internal sealed partial class C64DebugTarget
     ///   Bad lines and sprite DMA can stretch one instruction past the debugger's cycle budget.
     ///  </para>
     /// </remarks>
-    public bool IsHeld => (_machine.Processor.Signals & ProcessorSignals.ReadStall) != 0;
+    public bool IsHeld => _machine.Processor.IsHeld;
 
     /// <inheritdoc/>
     /// <remarks>

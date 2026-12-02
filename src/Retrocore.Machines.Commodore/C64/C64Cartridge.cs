@@ -32,6 +32,9 @@ internal sealed class C64Cartridge
     private readonly byte[]?[] _romH;
     private readonly bool _exromAtReset;
     private readonly bool _gameAtReset;
+
+    // Where an Ocean cartridge's second chip, which loads at $A000 in a .crt, starts in its run of banks; 0 for none.
+    private readonly int _secondChip;
     private int _bank;
 
     /// <summary>
@@ -88,6 +91,7 @@ internal sealed class C64Cartridge
             run.AddRange(romH);
             romL = run;
             romH = run;
+            _secondChip = second;
         }
 
         _romL = [.. romL];
@@ -353,7 +357,8 @@ internal sealed class C64Cartridge
         bool exrom = data[0x18] != 0;
         bool game = data[0x19] != 0;
         string name = System.Text.Encoding.ASCII.GetString(data.Slice(0x20, 0x20)).TrimEnd('\0', ' ');
-        // Some files give the header as $20 bytes long, though it is $40, as other readers allow.
+        // Some files give the header as $20 bytes long, though it is $40, as other readers allow; a length read as
+        // negative is taken as $40 too.
         headerLength = Math.Max(headerLength, 0x40);
         if (headerLength > data.Length)
         {
@@ -385,6 +390,7 @@ internal sealed class C64Cartridge
                 throw new InvalidDataException("The .crt file has RAM, which no cartridge type here has.");
             }
 
+            // Type 2 is flash, whose image is its contents at power-on, read here as ROM.
             if (chipType > 2)
             {
                 throw new InvalidDataException($"The .crt file has a chip of type {chipType}, which is no ROM.");
@@ -400,10 +406,6 @@ internal sealed class C64Cartridge
                 case (0x8000, _):
                     Put(low, bank, Mirror(bytes));
                     break;
-                case (0xA000, _) when type == C64CartridgeType.Ocean:
-                    // A 256K Ocean cartridge's second chip, banks 16 to 31, loads at $A000; its banks are one run.
-                    Put(low, bank, Mirror(bytes));
-                    break;
                 case (0xA000 or 0xE000, _):
                     Put(high, bank, Mirror(bytes));
                     break;
@@ -416,6 +418,13 @@ internal sealed class C64Cartridge
             }
 
             offset += length;
+        }
+
+        // An Ocean cartridge's second chip loads at $A000 with its bank numbers following the first chip's, 16 to 31 on
+        // a 256K cartridge; the constructor puts it back after the first.
+        if (type == C64CartridgeType.Ocean && high.FindIndex(bank => bank is not null) is > 0 and int first)
+        {
+            high.RemoveRange(0, first);
         }
 
         try
@@ -459,11 +468,10 @@ internal sealed class C64Cartridge
         bool ultimax = _exromAtReset && !_gameAtReset;
         if (Type == C64CartridgeType.Ocean)
         {
-            // In 16K mode, a 256K cartridge's banks from 16 are its second chip, at $A000.
-            bool sixteen = !_exromAtReset && !_gameAtReset;
+            // A second chip, as a 256K cartridge's banks 16-31 are, loads at $A000.
             for (int bank = 0; bank < _romL.Length; bank++)
             {
-                Chip(_romL, bank, sixteen && bank >= 16 ? 0xA000 : 0x8000);
+                Chip(_romL, bank, _secondChip > 0 && bank >= _secondChip ? 0xA000 : 0x8000);
             }
 
             return stream.ToArray();

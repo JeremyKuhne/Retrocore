@@ -17,7 +17,7 @@ namespace Retrocore.Tests;
 /// <remarks>
 ///  <para>
 ///   The tests that start cartridges need MAME's <c>c64</c> set and its <c>c64_cart</c> list, with the list's
-///   <c>c64_cart.xml</c> from MAME 0.202 in <c>c64-media\hash</c>, which names each cartridge's board, EXROM and GAME;
+///   <c>c64_cart.xml</c> from MAME 0.202 in <c>c64-media/hash</c>, which names each cartridge's board, EXROM and GAME;
 ///   they are inconclusive without them.
 ///  </para>
 /// </remarks>
@@ -78,6 +78,22 @@ public class C64CartridgeTests
         {
             cartridge.ToCrt()[0x17].Should().Be((byte)hardware, cartridge.Name);
         }
+
+        // A 128K Ocean cartridge on two 64K chips: the second is banks 8-15, at $A000 in the file and back again.
+        C64Cartridge small = new(C64CartridgeType.Ocean, exrom: false, game: false, Banks(8, 0), Banks(8, 8), "SMALL");
+        byte[] smallCrt = small.ToCrt();
+        int bank8 = 0x40 + (8 * (0x10 + 0x2000));
+        (smallCrt[bank8 + 11], smallCrt[bank8 + 12]).Should().Be(((byte)8, (byte)0xA0));
+        smallCrt[0x40 + 12].Should().Be(0x80, "the first chip loads at $8000");
+        C64Cartridge smallRead = C64Cartridge.Load(smallCrt);
+        smallRead.WriteIo1(0xDE00, 11);
+        (smallRead.ReadRomL(0x8000), smallRead.ReadRomH(0xA000)).Should().Be(((byte)11, (byte)11));
+        smallRead.ToCrt().Should().Equal(smallCrt);
+
+        // A header that gives its length as $20, as some files do, is read as the $40 it is.
+        byte[] shortHeader = [.. cartridges[0].ToCrt()];
+        shortHeader[0x13] = 0x20;
+        C64Cartridge.Load(shortHeader).ReadRomL(0x8000).Should().Be(1);
 
         // The 256K Ocean cartridge's banks are one run: bank 18 is its second chip's third bank, at $8000 and $A000;
         // its second chip loads at $A000 as banks 16-31.
@@ -189,6 +205,7 @@ public class C64CartridgeTests
         ((IVicIIMemory)bus).Fetch(0x3005).Should().Be(unchecked((byte)(0x33 + 0x1005)), "ROMH's last 4K at $3000");
         bus.Cia2.Write(0x02, 0x03);
         bus.Cia2.Write(0x00, 0x01);
+        bus.VideoBank.Should().Be(0x8000);
         ((IVicIIMemory)bus).Fetch(0x3005).Should().Be(unchecked((byte)(0x33 + 0x1005)), "in the VIC-II's other banks");
 
         bus = Bus(new(C64CartridgeType.Ocean, exrom: false, game: true, Banks(32, 0), []));
@@ -264,8 +281,7 @@ public class C64CartridgeTests
 
     private static string Screen(C64Machine machine) => string.Join('\n', machine.ReadTextScreen());
 
-    // An 8K bank whose first byte, and every 256th, is a value, the rest its offset's low byte added in, so that a
-    // byte read from the wrong place shows.
+    // An 8K bank whose every byte is a value plus its offset, so that a byte read from the wrong place shows.
     private static byte[] Bank(int value) => [.. Enumerable.Range(0, 0x2000).Select(offset => (byte)(value + offset))];
 
     // Banks numbered from a first value, each filled with its number.

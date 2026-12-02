@@ -45,9 +45,9 @@ DELETE_CHARACTER = $14
     jsr CheckCharacter
 
 ;; Selects the channel for output, records it in <CurrentChannel> and enters PRINT, which reads A as the character
-;; after the channel's comma. CHKOUT leaves A changed, so where `CheckedSelectOutput` calls it directly (the VIC-20,
-;; and the 64 with its kernal chip 901227-01) PRINT starts from another A; the 64's later chips call it through a patch
-;; that keeps A (<PRINT_CHANNEL_PATCH>).
+;; after the channel's comma. The VIC-20's and the 64's <KernalSelectOutput> leaves A changed, so where
+;; `CheckedSelectOutput` calls it directly (the VIC-20, and the 64 with its kernal chip 901227-01) PRINT starts from
+;; another A; the 64's later chips call it through a patch that keeps A (<PRINT_CHANNEL_PATCH>).
 ;; Also: SAVEIT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SelectChannel:
     php

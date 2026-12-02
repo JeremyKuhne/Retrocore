@@ -99,11 +99,11 @@ export function mediumOf(device: Device): "tape" | "disk" {
 }
 
 /**
- * The files a device's Insert offers: its formats, and on a PET or VIC-20 a .prg too, which goes in as the tape SAVE
- * writes.
+ * The files a device's Insert offers: its formats, and on a PET, VIC-20 or 64 a .prg too, which goes in as the tape
+ * SAVE writes.
  */
 export function insertFormats(device: Device, machine: unknown): string[] {
-    return (machine === "pet" || machine === "vic20") && device.kind === "tapeDrive" && !device.formats.includes("prg") ? [...device.formats, "prg"] : device.formats;
+    return (machine === "pet" || machine === "vic20" || machine === "c64") && device.kind === "tapeDrive" && !device.formats.includes("prg") ? [...device.formats, "prg"] : device.formats;
 }
 
 /** The icons of the Machine view's rows, by hardware id, when the row is not a slot. */

@@ -124,6 +124,7 @@ export const hardwareOptions = [
     "diskBootRom", "diskSequencerRom", "sequencerLayout", "mockingboard", "mouse", "proFiles", "disk35", "disk35Images",
     "sound", "slot0", "monitor", "boardRevision", "firmwareCardRoms", "programmersAid", "softCard", "softCard3",
     "cassetteInterface", "console", "basicRevision", "cassette1", "cassette2", "diskUnits", "diskModel", "driveRomDirectory",
+    "cartridge", "cartridgeUltimax",
     "proms", "project", "target", "retrocoreTarget"
 ] as const;
 

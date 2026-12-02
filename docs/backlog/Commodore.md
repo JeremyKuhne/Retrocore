@@ -1051,12 +1051,16 @@ C4h, `.tap` and `.crt`.
 
 **C4h built 2026-12-02.** Tapes and cartridges for the 64 in the debugger and the extension, with C2b's Datasette and
 C2c's and C2d's cartridges: the launch's `cassette` puts a `.tap`, `.wav`, `.prg` or `.t64` in the Datasette with PLAY
-down; its `cartridge` puts a `.crt` (whatever hardware its header names) or a raw 8K or 16K ROM in the expansion port,
-`cartridgeUltimax` taking a raw 4K or 8K one as Ultimax; the Machine view lists the Datasette and the cartridge; key
-259, the display's **Freeze**, presses a freezer's button; and Start Machine takes the 64's tapes and cartridges, as the
-VIC-20's. The Desktop has no way to start with a tape or a cartridge on any machine, so it gains nothing here. Not done:
-saving EasyFlash's flash, which C2d does not model. PGO: no refresh; only the debug host's launch, Machine view and a
-key code changed, and no 6502, Apple II, emulation or Desktop path. C4 is done.
+down; its `cartridge` puts one in the expansion port, a `.crt` of any type `C64CartridgeType` has (normal, Ocean, Fun
+Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash; others are refused) or a raw
+8K or 16K ROM, `cartridgeUltimax` taking a raw 4K or 8K one as Ultimax; the Machine view lists the Datasette and the
+cartridge; key 259, the display's **Freeze**, presses a freezer's button; and Start Machine takes the 64's tapes and
+cartridges, as the VIC-20's, and the Drives view's Insert a `.prg` tape. A change of cartridge starts a saved machine
+afresh. The Desktop runs these launch options from its `--machine` configuration, but its machine picker offers no tape
+or cartridge for any machine, so that is left for the Desktop's own backlog. Not done: saving EasyFlash's flash, which
+C2d does not model. PGO: no refresh; the launch and the Machine view run once, and `Key`, which the Desktop calls on a
+key press, gained one comparison, far from the profiled paths (the 6502, the Apple II's memory and devices, and frame
+stepping).
 
 ### The Commodore 128
 

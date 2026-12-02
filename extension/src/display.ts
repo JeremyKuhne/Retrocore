@@ -556,7 +556,7 @@ const hints={
     'bbc':'Esc: ESCAPE · End: COPY · Scroll Lock: SHIFT LOCK · arrows: the cursor keys · the buttons: f0-f9 · Ctrl+F12: BREAK · Ctrl+Shift+F12: SHIFT-BREAK',
     'altair':'Ctrl+letter: control character · arrows: ^H ^J ^K ^L, as the ADM-3A sends them · Ctrl+F12: RESET',
     'pet':'Esc: STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · Tab: TAB (business keyboard) · Ctrl+F12: reset',
-    'c64':'Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · the buttons: RESTORE, CLR, the Commodore key and f1-f8 · Joystick: the numeric keypad · Ctrl+F12: reset',
+    'c64':'Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · the buttons: RESTORE, CLR, the Commodore key, f1-f8 and Freeze, for freezer cartridges · Joystick: the numeric keypad · Ctrl+F12: reset',
     'vic20':'Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · the buttons: RESTORE, CLR, the Commodore key and f1-f8 · Ctrl+F12: reset',
     'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · arrows: the cursor keys · Pause: BREAK · the buttons: START, SELECT, OPTION and SYSTEM RESET · Ctrl+F12: off and on',
 };

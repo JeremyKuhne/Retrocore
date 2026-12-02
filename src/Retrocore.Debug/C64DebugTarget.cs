@@ -518,7 +518,6 @@ internal sealed partial class C64DebugTarget
 
     private static string SidText(SidModel model) => model == SidModel.Mos8580 ? "SID 8580" : "SID 6581";
 
-    // What the PLA maps over RAM now.
     // The cartridge in the expansion port: its name and hardware, and whether it freezes.
     private string CartridgeText()
     {
@@ -542,6 +541,7 @@ internal sealed partial class C64DebugTarget
         return name + type + (cartridge.CanFreeze ? ", which Freeze stops" : "");
     }
 
+    // What the PLA maps over RAM now.
     private string MemoryText()
     {
         List<string> mapped = [];

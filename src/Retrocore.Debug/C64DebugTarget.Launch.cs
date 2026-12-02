@@ -7,6 +7,7 @@ using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
@@ -229,21 +230,25 @@ internal sealed partial class C64DebugTarget
     // The launch's cartridge, a VICE .crt or a raw ROM, and its file name for the Machine view.
     private static (C64Cartridge? Cartridge, string? Name) LoadCartridge(JsonObject args)
     {
+        JsonValueKind kind = args["cartridge"]?.GetValueKind() ?? JsonValueKind.Null;
+        if (kind is not (JsonValueKind.String or JsonValueKind.Null))
+        {
+            throw new ArgumentException("cartridge is one file's path on the 64.");
+        }
+
         if (args.String("cartridge") is not { } path)
         {
-            return args.Bool("cartridgeUltimax") is null
-                ? (null, null)
-                : throw new ArgumentException("cartridgeUltimax needs a cartridge.");
+            return args.Bool("cartridgeUltimax") == true
+                ? throw new ArgumentException("cartridgeUltimax needs a cartridge.")
+                : (null, null);
         }
 
         string full = Path.GetFullPath(path);
         string name = Path.GetFileName(full);
         try
         {
-            C64Cartridge cartridge = C64Cartridge.Load(
-                File.ReadAllBytes(full),
-                Path.GetFileNameWithoutExtension(full),
-                args.Bool("cartridgeUltimax") ?? false);
+            bool ultimax = args.Bool("cartridgeUltimax") ?? false;
+            C64Cartridge cartridge = C64Cartridge.Load(File.ReadAllBytes(full), name, ultimax);
 
             return (cartridge, name);
         }

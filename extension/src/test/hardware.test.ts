@@ -66,6 +66,13 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.deepEqual(restorable(tape, altair), tape.configuration);
     assert.equal(restorable(tape, { ...altair, cassetteInterface: false }), undefined, "without the 88-ACR it starts afresh");
     assert.equal(restorable(tape, { ...altair, console: "sio" }), undefined, "so it does on the other terminal board");
+
+    // A 64's saved machine belongs to the cartridge it was saved with.
+    const c64 = { machine: "c64", cartridge: "a.crt" };
+    const saved64 = { fingerprint: fingerprint(c64), configuration: { cards: { "8": "1541" } } };
+    assert.deepEqual(restorable(saved64, c64), saved64.configuration);
+    assert.equal(restorable(saved64, { ...c64, cartridge: "b.crt" }), undefined, "another cartridge starts afresh");
+    assert.equal(restorable(saved64, { ...c64, cartridgeUltimax: true }), undefined);
 });
 
 test("a saved machine's changes are what differs from the launch's own machine", () => {

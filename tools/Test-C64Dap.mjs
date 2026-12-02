@@ -319,7 +319,7 @@ try {
         await launch({ cartridge });
         await settle(1);
         const units = await rows();
-        assert.equal(units.cartridge.value, path.parse(cartridge).name);
+        assert.equal(units.cartridge.value, path.basename(cartridge));
         assert.equal(units.cassette.devices[0], "cassette");
         await request("pause", { threadId: 1 });
         await event("stopped");

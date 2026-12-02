@@ -333,7 +333,7 @@ public sealed class C64DebugTargetTests
     {
         C64DebugTarget target = Launch([]);
         target.MaximumKey.Should().Be(C64DebugTarget.FreezeKey);
-        target.Key(C64DebugTarget.CommodoreShiftKey + 1).Should().BeFalse();
+        target.Key(C64DebugTarget.FreezeKey + 1).Should().BeFalse("past the keys the 64 has");
         target.Key(C64DebugTarget.StopRestoreKey).Should().BeTrue();
         CommodoreKeyboard keyboard = target.Machine.Keyboard;
         keyboard.IsPressed(CommodoreKey.Stop).Should().BeTrue();
@@ -581,17 +581,20 @@ public sealed class C64DebugTargetTests
             target.Boot(0.5);
             target.ProgramCounter.Should().BeInRange(0x8009, 0x800E, "the cartridge started at power-on");
             Dictionary<string, HardwareRow> rows = target.Hardware().ToDictionary(row => row.Id);
-            rows["cartridge"].Value.Should().Be("counter");
+            rows["cartridge"].Value.Should().Be("counter.bin");
             rows["cassette"].Devices.Should().Equal(target.Machine.Cassette.Id);
             target.Machine.Cassette.Mode.Should().Be(TapeMode.Playing, "the launch's tape goes in with PLAY down");
             target.Key(C64DebugTarget.FreezeKey).Should().BeFalse("a plain cartridge has no freeze button");
             Launch([]).Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("empty");
 
+            Launch(new() { ["cartridgeUltimax"] = false }).Dispose();
             Action ultimax = () => Launch(new() { ["cartridgeUltimax"] = true }).Dispose();
             ultimax.Should().Throw<ArgumentException>().WithMessage("cartridgeUltimax needs a cartridge.");
             File.WriteAllBytes(cartridge, new byte[100]);
             Action unread = () => Launch(new() { ["cartridge"] = cartridge }).Dispose();
             unread.Should().Throw<ArgumentException>().WithMessage("The cartridge cannot be loaded: *");
+            Action list = () => Launch(new() { ["cartridge"] = new JsonArray(cartridge) }).Dispose();
+            list.Should().Throw<ArgumentException>().WithMessage("cartridge is one file's path on the 64.");
         }
         finally
         {

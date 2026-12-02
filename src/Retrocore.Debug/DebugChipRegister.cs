@@ -9,7 +9,7 @@ namespace Retrocore.Debug;
 ///  it now.
 /// </summary>
 /// <param name="Name">Its name, such as <c>$DC04 Timer A</c>.</param>
-/// <param name="Value">Its value and what it means, such as <c>$4025 (latch $4025)</c>.</param>
+/// <param name="Value">Its value and what it means, such as <c>$4025, latch $4025, running</c>.</param>
 /// <param name="Address">
 ///  Its address, for Open in Retrocore Memory, in the chip's <see cref="DebugChip.Bank"/>; null for a value no address
 ///  reads.

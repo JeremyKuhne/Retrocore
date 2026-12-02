@@ -128,8 +128,8 @@ async function session(video) {
         const hits = (await request("retro/breakpoints")).breakpoints.map(breakpoint => breakpoint.hits);
         assert.equal(hits[0], 2000, `each pass is one hit: ${JSON.stringify(hits)}`);
 
-        // RAM mapped over BASIC by machine code that SYS calls, which then waits in a loop at $0338: no BASIC thread, as
-        // no BASIC runs.
+        // RAM mapped over BASIC by machine code that SYS calls, which then waits in a loop at $0338: no BASIC thread,
+        // as no BASIC runs.
         await request("setBreakpoints", { source: { path: document }, breakpoints: [] });
         const unmap = Buffer.from([0xA9, 0x36, 0x85, 0x01, 0x4C, 0x38, 0x03]).toString("base64");
         await request("writeMemory", { memoryReference: "0x334", data: unmap });

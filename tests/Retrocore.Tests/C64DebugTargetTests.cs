@@ -100,7 +100,7 @@ public sealed class C64DebugTargetTests
         C64DebugTarget target = Launch([]);
         target.Basic.Should().BeSameAs(c64);
         target.BasicRom.Should().NotBeNull("the 64's ROM matches the VIC-20's BASIC moved");
-        target.BasicRom?.Gone.Should().BeInRange(0xA000, 0xBFFF);
+        target.BasicRom?.Gone.Should().Be(0xA7E1, "GONE, the VIC-20's at $C7E1, moved");
         bool other = C64BasicSymbols.Matches(vic20.Sections[0].Bytes.Span, symbols, _ => 0xEA);
         other.Should().BeFalse("another ROM gets no BASIC thread");
     }

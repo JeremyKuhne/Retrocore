@@ -106,8 +106,8 @@ public class MachineCapabilityTests
 
     /// <summary>
     ///  Every machine has every capability but sound, which only the machines with a speaker or a sound chip the
-    ///  debugger plays have, the key matrix, which only the Atari, the VIC-20 and the 64 have, and port inspection, which only
-    ///  the CPUs with an I/O space whose devices can be read without side effects have.
+    ///  debugger plays have, the key matrix, which only the Atari, the VIC-20 and the 64 have, and port inspection,
+    ///  which only the CPUs with an I/O space whose devices can be read without side effects have.
     /// </summary>
     /// <param name="id">The machine.</param>
     [TestMethod]

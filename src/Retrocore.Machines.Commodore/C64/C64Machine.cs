@@ -26,7 +26,7 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  </para>
 ///  <para>
 ///   The 64 has no devices until phase C2 adds the Datasette, cartridges and the 1541, so it stays internal, seen only
-///   by its friends (the tests, the debugger, the Desktop and the benchmarks).
+///   by its friends (the tests, the debugger and the benchmarks).
 ///  </para>
 /// </remarks>
 internal sealed class C64Machine

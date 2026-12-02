@@ -352,7 +352,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
 
     /// <summary>
     ///  Reads a ROM's byte at an address where the PLA can map it: BASIC at <c>$A000-$BFFF</c>, the kernal at
-    ///  <c>$E000-$FFFF</c>, the character ROM at <c>$D000-$DFFF</c>, whatever the PLA maps now; null for another bank
+    ///  <c>$E000-$FFFF</c>, the character ROM at <c>$D000-$DFFF</c>, regardless of what the PLA maps now; null for another bank
     ///  or address.
     /// </summary>
     /// <param name="bank">

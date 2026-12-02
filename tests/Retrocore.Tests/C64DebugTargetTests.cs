@@ -4,9 +4,11 @@
 
 using Retrocore.Basic;
 using Retrocore.Debug;
+using Retrocore.Machines;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Devices;
+using Retrocore.Media.Commodore;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -388,6 +390,49 @@ public sealed class C64DebugTargetTests
                 .OfType<JsonObject>()
                 .Single(row => row.String("id") == "joysticks")
                 .String("value");
+    }
+
+    /// <summary>
+    ///  The Datasette is the target's device, and its keys and tape work through the device actions: RECORD puts in a
+    ///  blank tape, a TAP file goes in, PLAY moves it, rewind brings it back, STOP and eject reach the deck, and an
+    ///  unknown action is refused.
+    /// </summary>
+    [TestMethod]
+    public void DatasetteWorksThroughDeviceActions()
+    {
+        C64DebugTarget target = Launch(new() { ["machine"] = "c64" });
+        CommodoreDatasette deck = target.Machine.Cassette;
+        target.Devices.Should().Equal(deck);
+
+        target.DeviceAction(deck, "record", []);
+        deck.Tape.Should().NotBeNull();
+        deck.Mode.Should().Be(TapeMode.Recording);
+        target.DeviceAction(deck, "stop", []);
+        deck.Mode.Should().Be(TapeMode.Stopped);
+        string path = Path.Join(Path.GetTempPath(), $"c64-deck-{Guid.NewGuid():N}.tap");
+        try
+        {
+            int[] pulses = [.. Enumerable.Repeat(400, 50_000)];
+            File.WriteAllBytes(path, TapFormat.Write(pulses, TapFormat.C64Machine, TapFormat.Ntsc));
+            target.DeviceAction(deck, "insert", new() { ["path"] = path });
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        (deck.Tape?.Pulses.Count ?? 0).Should().Be(50_000, "the TAP file went in");
+        target.DeviceAction(deck, "play", []);
+        deck.Mode.Should().Be(TapeMode.Playing);
+
+        // Once the kernal is up, its interrupt runs the motor while PLAY is down, so the tape moves.
+        target.Machine.RunFor(TimeSpan.FromSeconds(3));
+        deck.Position.Should().BeGreaterThan(1000, "the kernal's interrupt ran the motor");
+        target.DeviceAction(deck, "rewind", []);
+        deck.Position.Should().Be(0);
+        target.DeviceAction(deck, "eject", []);
+        deck.Tape.Should().BeNull();
+        FluentActions.Invoking(() => target.DeviceAction(deck, "fly", [])).Should().Throw<ArgumentException>();
     }
 
     private static C64DebugTarget Launch(JsonObject args)

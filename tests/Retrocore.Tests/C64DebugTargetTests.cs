@@ -65,6 +65,145 @@ public sealed class C64DebugTargetTests
     }
 
     /// <summary>
+    ///  Sprite DMA overlapping a bad line can stretch one instruction past 64 cycles. The debugger must wait for
+    ///  the VIC-II to release the bus rather than stopping the program on its instruction budget.
+    /// </summary>
+    /// <param name="video">The video standard.</param>
+    /// <param name="vicModel">The VIC-II.</param>
+    [TestMethod]
+    [DataRow("pal", "6569")]
+    [DataRow("ntsc", "6567r8")]
+    [DataRow("ntsc", "6567r56a")]
+    public void VideoDmaDoesNotExhaustInstructionBudget(string video, string vicModel)
+    {
+        List<byte> program = [0x00, 0xC0, 0x78];
+        Store(0xDC0D, 0x7F);
+        Store(0xDD0D, 0x7F);
+        Store(0xD011, 0x1B);
+        Store(0xD015, 0xFF);
+        for (ushort address = 0xD001; address <= 0xD00F; address += 2)
+        {
+            Store(address, 0x32);
+        }
+
+        // Run 32 batches of 256 indexed INCs across several frames with all eight sprites active on bad lines.
+        Store(0x2000, 32);
+        program.AddRange([0xA2, 0x00, 0xA0, 0x00, 0xFE, 0x00, 0x21, 0x88, 0xD0, 0xFA, 0xCE, 0x00, 0x20, 0xD0, 0xF5]);
+        ushort done = (ushort)(0xC000 + program.Count - 2);
+        program.AddRange([0x4C, (byte)done, (byte)(done >> 8)]);
+        StopAtProgramBreakpoint([.. program], video, vicModel, done);
+
+        void Store(ushort address, byte value) =>
+            program.AddRange([0xA9, value, 0x8D, (byte)address, (byte)(address >> 8)]);
+    }
+
+    /// <summary>
+    ///  If a bad line holds the IRQ vector read, the handler's first instruction still sees its breakpoint.
+    /// </summary>
+    [TestMethod]
+    public void VideoDmaPreservesIrqEntryBreakpoint()
+    {
+        List<byte> program = [0x00, 0xC0, 0x78];
+        Store(0xDC0D, 0x7F);
+        Store(0xDD0D, 0x7F);
+        Store(0xD01A, 0);
+        Store(0xD011, 0x1B);
+        Store(0x0000, 0x2F);
+        Store(0x0001, 0x35);
+        Store(0xFFFE, 0x80);
+        Store(0xFFFF, 0xC0);
+        Store(0xDC0E, 0);
+        Store(0xDC04, 44);
+        Store(0xDC05, 0);
+        program.AddRange([0xAD, 0x0D, 0xDC]);
+        Store(0xDC0D, 0x81);
+
+        // Start CIA 1's one-shot on line $32 so the IRQ vector fetch overlaps the bad line at $33.
+        program.AddRange([0xAD, 0x12, 0xD0, 0xC9, 0x32, 0xD0, 0xF9]);
+        Store(0xDC0E, 0x19);
+        program.Add(0x58);
+        ushort wait = (ushort)(0xC000 + program.Count - 2);
+        program.AddRange([0x4C, (byte)wait, (byte)(wait >> 8)]);
+        while (program.Count < 0x82) { program.Add(0xEA); }
+        program.AddRange([0xEA, 0x4C, 0x81, 0xC0]);
+        StopAtProgramBreakpoint([.. program], "pal", "6569", 0xC080, bootSeconds: 0, fallback: 0xC081);
+
+        void Store(ushort address, byte value) =>
+            program.AddRange([0xA9, value, 0x8D, (byte)address, (byte)(address >> 8)]);
+    }
+
+    /// <summary>
+    ///  VIC-II DMA holds reads but does not stop the 6510 from completing writes.
+    /// </summary>
+    [TestMethod]
+    public void VideoDmaReportsHeldReadsButNotWrites()
+    {
+        using C64DebugTarget target = Launch(new() { ["video"] = "pal", ["sound"] = "off" });
+        target.Load(0xC000, [0x78, 0xA9, 0x1B, 0x8D, 0x11, 0xD0, 0xEE, 0x00, 0x20, 0x4C, 0x06, 0xC0]);
+        target.ProgramCounter = 0xC000;
+
+        bool heldRead = false;
+        bool dmaWrite = false;
+        for (int cycle = 0; cycle < 20_000 && !(heldRead && dmaWrite); cycle++)
+        {
+            target.StepCycle();
+            if (target.Machine.Vic.BusUnavailable && target.LastCycle.Operation == BusOperation.Write)
+            {
+                target.IsHeld.Should().BeFalse();
+                dmaWrite = true;
+            }
+            else if (target.LastCycle.IsStalled)
+            {
+                target.IsHeld.Should().BeTrue();
+                heldRead = true;
+            }
+        }
+
+        (heldRead && dmaWrite).Should().BeTrue("the loop must exercise both a stalled read and a write during DMA");
+    }
+
+    private static void StopAtProgramBreakpoint(
+        byte[] program, string video, string vicModel, ushort address, int bootSeconds = 4, ushort? fallback = null)
+    {
+        string path = Path.Join(Path.GetTempPath(), $"c64-dma-{Guid.NewGuid():N}.prg");
+        try
+        {
+            File.WriteAllBytes(path, program);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "c64",
+                ["video"] = video,
+                ["vicModel"] = vicModel,
+                ["program"] = path,
+                ["bootSeconds"] = bootSeconds,
+                ["controllers"] = false,
+                ["sound"] = "off",
+                ["speed"] = "max",
+                ["textOnly"] = true,
+                ["stopOnEntry"] = true
+            });
+
+            JsonArray breakpoints = [new JsonObject { ["name"] = $"ram:${address:X4}" }];
+            if (fallback is ushort missed) { breakpoints.Add(new JsonObject { ["name"] = $"ram:${missed:X4}" }); }
+            client.Request("setFunctionBreakpoints", new() { ["breakpoints"] = breakpoints });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            JsonObject stopped = client.Event("stopped");
+            stopped.String("reason").Should().Be("function breakpoint", stopped.ToJsonString());
+            client.Request("evaluate", new() { ["expression"] = "PC" }).String("result")
+                .Should().StartWith($"${address:X4}");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
     ///  The 64's BASIC's dialect is the VIC-20's, with programs from <c>$0801</c>, and the BASIC thread's addresses
     ///  come from the SDK's source of the 64's BASIC, which builds the machine's ROM, for each kernal revision.
     /// </summary>

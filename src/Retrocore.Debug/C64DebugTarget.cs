@@ -149,6 +149,14 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
+    ///   Bad lines and sprite DMA can stretch one instruction past the debugger's cycle budget.
+    ///  </para>
+    /// </remarks>
+    public bool IsHeld => _machine.Processor.IsHeld;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
     ///   S is a byte: the stack is page one.
     ///  </para>
     /// </remarks>

@@ -64,7 +64,7 @@ internal sealed partial class C64DebugTarget
     /// <remarks>
     ///  <para>
     ///   While the 6510's port maps BASIC at <c>$A000</c>; with RAM there, anything that runs at <c>$A000</c> is a
-    ///   program's, while its part in the kernal's chip still runs from ROM whenever the kernal is mapped.
+    ///   program's, while BASIC's part in the kernal's chip still runs from ROM whenever the kernal is mapped.
     ///  </para>
     /// </remarks>
     public bool BasicPagedIn => _machine.Bus.Area(0xA000) == C64MemoryArea.Basic;

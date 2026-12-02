@@ -15,9 +15,11 @@ namespace Retrocore.Debug;
 ///   address in BASIC. The 34 are the cold- and warm-start vectors, USR's entry in the function table, the addresses
 ///   of and calls to the routines BASIC has in the kernal's chip, which are elsewhere on the 64, the comma's print
 ///   zone (10 columns rather than 11), a byte after the error messages, a spare byte, and the jump on into the
-///   kernal's chip at the end. The page zero, page two and page three the two BASICs use are the same. So a name for
-///   page zero to page three keeps its address, a name in <c>$C000-$DFFF</c> moves down <c>$2000</c>, and a name in
-///   BASIC's part of the VIC-20's kernal chip, which the 64 has elsewhere, is left out.
+///   kernal's chip at the end. The page zero, page two and page three the two BASICs use are the same but for USR's
+///   jump, at <c>$00-$02</c> on the VIC-20 and <c>$0310</c> on the 64, whose <c>$00</c> and <c>$01</c> are the 6510's
+///   port. So a name for <c>$03-$03FF</c> keeps its address, a name in <c>$C000-$DFFF</c> moves down <c>$2000</c>,
+///   and a name at <c>$00-$02</c> or in BASIC's part of the VIC-20's kernal chip, which the 64 has elsewhere, is left
+///   out.
 ///  </para>
 ///  <para>
 ///   <see cref="Matches"/> checks each name the BASIC thread runs on against the machine's ROM, so a different BASIC
@@ -30,6 +32,9 @@ internal static class C64BasicSymbols
     ///  The distance the 64's BASIC is below the VIC-20's.
     /// </summary>
     internal const int Offset = 0x2000;
+
+    // Past the VIC-20's USR jump in page zero, which the 64 has at $0310 instead.
+    private const int UsrJumpEnd = 3;
 
     // The VIC-20's BASIC chip, which the 64's BASIC is, moved.
     private const int Vic20Start = 0xC000;
@@ -44,13 +49,13 @@ internal static class C64BasicSymbols
     ///  Moves the VIC-20's BASIC's names to the 64's.
     /// </summary>
     /// <param name="vic20">The VIC-20's BASIC's symbols, with their historical names.</param>
-    /// <returns>The 64's: page zero to page three as they are, BASIC's chip moved down <see cref="Offset"/>.</returns>
+    /// <returns>The 64's: <c>$03-$03FF</c> as they are, BASIC's chip moved down <see cref="Offset"/>.</returns>
     internal static Dictionary<string, long> FromVic20(IReadOnlyDictionary<string, long> vic20)
     {
         Dictionary<string, long> symbols = [];
         foreach ((string name, long value) in vic20)
         {
-            if (value is >= 0 and < 0x0400)
+            if (value is >= UsrJumpEnd and < 0x0400)
             {
                 symbols[name] = value;
             }

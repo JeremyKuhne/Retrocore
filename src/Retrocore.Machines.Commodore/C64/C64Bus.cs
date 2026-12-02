@@ -351,9 +351,8 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         address is >= 0xD000 and < 0xE000 ? ReadIo(address, sideEffects: false) : null;
 
     /// <summary>
-    ///  Reads a ROM's byte at an address where the PLA can map it: BASIC at <c>$A000-$BFFF</c>, the kernal at
-    ///  <c>$E000-$FFFF</c>, the character ROM at <c>$D000-$DFFF</c>, regardless of what the PLA maps now; null for another bank
-    ///  or address.
+    ///  Reads a ROM's byte at its own addresses, whatever the PLA maps there now: BASIC at <c>$A000-$BFFF</c>, the
+    ///  kernal at <c>$E000-$FFFF</c>, the character ROM at <c>$D000-$DFFF</c>; null for another bank or address.
     /// </summary>
     /// <param name="bank">
     ///  The ROM: <see cref="C64Bank.Basic"/>, <see cref="C64Bank.Kernal"/> or <see cref="C64Bank.CharacterRom"/>.

@@ -750,8 +750,8 @@ Chips scope (`DebugChip`), with `C64DebugTargetTests`, `tools/Test-C64Dap.mjs` a
 - The Chips scope, under the top frame, lists the VIC-II's, SID's and both CIAs' registers, decoded, with what no read
   shows: the raster compare, the timers' latches, the interrupt masks, the TOD alarm and the SID's write-only registers.
 - BASIC's thread, from the SDK's VIC-20 BASIC source: the 64's BASIC is the VIC-20's moved down `$2000` (all but 34 of
-  its 8,192 bytes, which `C64BasicSymbols` describes), with the same page zero, so its names are the VIC-20's moved, checked
-  against the running ROM. The thread is there while BASIC is mapped. `BasicDialect.C64Basic` is the VIC-20's with
+  its 8,192 bytes, which `C64BasicSymbols` describes), with the same page zero but for USR's jump, so its names are the
+  VIC-20's moved, checked against the running ROM. The thread is there while BASIC is mapped. `BasicDialect.C64Basic` is the VIC-20's with
   programs from `$0801` and two 40-column rows; a `.prg` at `$0801` is linked where BASIC starts.
 - The joysticks: game controllers drive port 2 (or `joystickPort`), the second the other port, and `retro/joystick`
   holds a port's switches from the display's keys. RESTORE, RUN/STOP with RESTORE, and SHIFT with the Commodore key are

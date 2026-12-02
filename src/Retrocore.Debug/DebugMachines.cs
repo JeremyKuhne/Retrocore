@@ -120,7 +120,7 @@ internal static class DebugMachines
         null => throw new ArgumentException($"machine is required, such as \"{Apple2}\", \"{Apple3}\", \"{Trs80Model1}\" or \"{Coco}\"."),
         _ => throw new ArgumentException(
             $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
-                + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", \"{Pet}\", "
-                + $"\"{Vic20}\", \"{C64}\", \"{Altair}\", \"{Kaypro2}\", \"{Bbc}\" and \"{Atari}\".")
+                + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", "
+                + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{Altair}\", \"{Kaypro2}\", \"{Bbc}\" and \"{Atari}\".")
     };
 }

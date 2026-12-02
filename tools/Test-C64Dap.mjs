@@ -68,8 +68,9 @@ async function command(line, what) {
     await screen(screen => joined(screen).includes(line) && ready(screen.slice(screen.lastIndexOf(line.slice(-10)))), what);
 }
 
-// Waits for about as many emulated seconds, a million cycles each, to pass: a reset leaves the last READY. on the screen until the kernal clears it, and
-// keys typed before then, while the kernal tests RAM for about two seconds, are lost.
+// Waits for about as many emulated seconds, a million cycles each, to pass: a reset leaves the last READY. on the
+// screen until the kernal clears it, and keys typed before then, while the kernal tests RAM for about two seconds, are
+// lost.
 async function settle(seconds = 1) {
     drop("retro/frame");
     const start = (await event("retro/frame")).cycles;

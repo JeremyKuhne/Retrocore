@@ -323,7 +323,8 @@ internal interface IDebugTarget : IDebugMemory
     /// <summary>
     ///  Gets whether <see cref="BasicRom"/> is given only while the interpreter's code is in memory, as a target
     ///  whose BASIC is a program checks, so that the debugger need not find <see cref="Debug.BasicRom.Gone"/>'s
-    ///  statement through the CPU's view of memory, which may have a ROM banked over it.
+    ///  statement, or <see cref="Debug.BasicRom.StatementStart"/>'s when it brings BASIC back to its prompt, through
+    ///  the CPU's view of memory, which may have a ROM banked over it, or in a source the machine's ROM has none of.
     /// </summary>
     bool BasicRomInMemory => false;
 

@@ -83,13 +83,13 @@ public sealed class C64DebugTargetTests
         AssemblyResult vic20 = Vic20SdkModules.AssembleBasic(sdk, VicVideoStandard.Ntsc);
         Dictionary<string, long> symbols = C64BasicSymbols.FromVic20(vic20.SymbolsWithHistoricalNames);
 
-        // Page zero to page three as they are, BASIC's chip moved down $2000, and BASIC's part of the kernal's chip,
-        // which the 64 has elsewhere, left out.
+        // $03-$03FF as they are, BASIC's chip moved down $2000, and USR's jump at $00-$02, where the 64 has its
+        // 6510's port, and BASIC's part of the kernal's chip, which the 64 has elsewhere, left out.
         foreach ((string name, long value) in vic20.SymbolsWithHistoricalNames)
         {
             long? expected = value switch
             {
-                >= 0 and < 0x0400 => value,
+                >= 3 and < 0x0400 => value,
                 >= 0xC000 and < 0xE000 => value - 0x2000,
                 _ => null
             };

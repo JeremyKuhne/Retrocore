@@ -555,7 +555,8 @@ public class VicIISpriteTests
     }
 
     /// <summary>
-    ///  The light pen's falling edge latches X / 2 and the line once a frame and raises its interrupt.
+    ///  The light pen's falling edge latches in the next cycle, once a frame: the chip's cycle's first X plus four,
+    ///  halved, and the line, raising its interrupt.
     /// </summary>
     [TestMethod]
     public void LightPenLatchesOncePerFrame()
@@ -565,22 +566,48 @@ public class VicIISpriteTests
         Frames(vic, 1);
         AdvanceTo(vic, 100, 20);
         vic.LightPen = false;
+        vic.InterruptRequested.Should().BeFalse("the latch waits for the next cycle");
+        vic.Tick();
 
-        // Cycle 20 starts at X 8 × 20 - 116 = 44.
-        vic.Peek(0x13).Should().Be(22);
+        // Cycle 21's X starts at 8 × 21 - 112 = 56, our cycle's fifth dot: (56 + 4) / 2.
+        vic.Peek(0x13).Should().Be(30);
         vic.Peek(0x14).Should().Be(100);
         vic.InterruptRequested.Should().BeTrue();
         vic.LightPen = true;
         AdvanceTo(vic, 150, 20);
         vic.LightPen = false;
+        vic.Tick();
         vic.Peek(0x14).Should().Be(100, "once a frame");
         vic.LightPen = true;
         AdvanceTo(vic, 50, 5);
         vic.LightPen = false;
+        vic.Tick();
         vic.Peek(0x14).Should().Be(50, "a new frame latches again");
 
-        // Cycle 5 starts at X 8 × 5 - 116 = -76, which is X 428 on the 6569's 504-dot line.
-        vic.Peek(0x13).Should().Be(214);
+        // Cycle 6's X is 8 × 6 - 112 = -64, which is X 440 on the 6569's 504-dot line.
+        vic.Peek(0x13).Should().Be(222);
+    }
+
+    /// <summary>
+    ///  A fall in the frame's last line, latching after the line's first cycle, is lost, and a pin held low into the
+    ///  next frame latches X $D1 and line 0 in the frame's second cycle.
+    /// </summary>
+    [TestMethod]
+    public void LightPenHeldLowLatchesAtTheFrameStart()
+    {
+        VicII vic = Chip(Memory());
+        Frames(vic, 1);
+        AdvanceTo(vic, vic.LinesPerFrame - 1, 10);
+        vic.Write(0x19, 0x0F);
+        vic.LightPen = false;
+        vic.Tick();
+        vic.Peek(0x14).Should().Be(0, "a fall in the last line latches nothing");
+        AdvanceTo(vic, 0, 1);
+        vic.Peek(0x19).Should().Be(0x70, "nor raises the interrupt");
+        vic.Tick();
+        vic.Peek(0x13).Should().Be(0xD1);
+        vic.Peek(0x14).Should().Be(0);
+        (vic.Peek(0x19) & 8).Should().Be(8);
     }
 
     private static VicIITestMemory Memory()

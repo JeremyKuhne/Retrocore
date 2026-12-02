@@ -286,7 +286,7 @@ public class C64CartridgeTests
         bus.Area(0xA000).Should().Be(C64MemoryArea.Basic);
         bus.Write(0xDE00, (3 << 3) | 1);
         bus.Peek(0xA000).Should().Be(13, "bit 0 pulls GAME low for 16K, and ROMH shows ROML's bank");
-        bus.Write(0xDE00, 0x20);
+        bus.Write(0xDE00, 0x20 | (2 << 3));
         bus.Write(0xDF05, 0x5A);
         bus.Peek(0x9F05).Should().Be(0x5A, "RAM at I/O 2 is ROML's last page");
         bus.Peek(0xDF05).Should().Be(0x5A);
@@ -305,7 +305,7 @@ public class C64CartridgeTests
         bus.Write(0xDE00, 0x04);
         bus.Area(0x8000).Should().Be(C64MemoryArea.Ram, "bit 2 takes the cartridge out");
         bus.Write(0xDE00, 0x00);
-        bus.Area(0x8000).Should().Be(C64MemoryArea.Ram, "until a reset");
+        bus.Area(0x8000).Should().Be(C64MemoryArea.Ram, "until a reset or a freeze");
         bus.ResetDevices();
         bus.Area(0x8000).Should().Be(C64MemoryArea.Cartridge);
 
@@ -317,6 +317,13 @@ public class C64CartridgeTests
         bus.Area(0x8000).Should().Be(C64MemoryArea.Ram, "a debugger's peek switches nothing");
         bus.Write(0xDF00, 0);
         bus.Area(0x8000).Should().Be(C64MemoryArea.Cartridge, "an access to I/O 2 switches it on");
+        bus.FreezeCartridge().Should().BeTrue();
+        bus.NonMaskableInterruptRequested.Should().BeTrue();
+        bus.Area(0xE000).Should().Be(C64MemoryArea.Kernal, "the memory stays until the NMI vector fetch");
+        bus.Read(0xFFFA);
+        bus.Area(0xE000).Should().Be(C64MemoryArea.Cartridge, "which maps the Final Cartridge in Ultimax");
+        bus.Read(0xDF00);
+        bus.NonMaskableInterruptRequested.Should().BeFalse("an access to its I/O lets NMI go");
 
         bus = Bus(new(C64CartridgeType.FinalCartridgeIII, exrom: true, game: true, Banks(4, 0), Banks(4, 4)));
         bus.Write(0xDFFF, 0x40 | 0x02);
@@ -330,6 +337,8 @@ public class C64CartridgeTests
         bus.Write(0xDFFF, 0x40);
         bus.Area(0x8000).Should().Be(C64MemoryArea.Ram, "bit 7 hid the register");
         bus.FreezeCartridge().Should().BeTrue();
+        bus.NonMaskableInterruptRequested.Should().BeTrue();
+        bus.Area(0x8000).Should().Be(C64MemoryArea.Ram, "the memory stays until the NMI vector fetch");
         bus.Read(0xFFFA);
         bus.Area(0xE000).Should().Be(C64MemoryArea.Cartridge, "a freeze brings it back in Ultimax");
 
@@ -370,6 +379,10 @@ public class C64CartridgeTests
 
         RunUntil(machine, " 246");
         Screen(machine).Should().NotContain("F3 - RESTART", "the frozen screen is back, with what BASIC printed");
+        // A moment for the freezer to let the F3 key go, as a person would wait, then BASIC answers.
+        machine.RunFor(TimeSpan.FromSeconds(1));
+        C64MachineTests.Type(machine, "PRINT 7*11\r");
+        RunUntil(machine, " 77");
         machine.Cartridge.Should().NotBeNull();
         machine.Cartridge?.Nmi.Should().BeFalse("the freezer let NMI go");
     }

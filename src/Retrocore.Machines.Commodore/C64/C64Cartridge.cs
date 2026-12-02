@@ -40,8 +40,8 @@ internal sealed class C64Cartridge
     private readonly byte[]? _ram;
     private int _bank;
 
-    // An Action Replay's state: its control register disabled until a reset, and RAM in ROML's place. A Final
-    // Cartridge III's register hidden until a reset or a freeze.
+    // An Action Replay's state: its control register disabled until a reset or a freeze, and RAM in ROML's place. A
+    // Final Cartridge III's register hidden until a reset or a freeze.
     private bool _disabled;
     private bool _ramEnabled;
 
@@ -500,7 +500,8 @@ internal sealed class C64Cartridge
     /// <param name="exrom">EXROM's level after a reset, true for high.</param>
     /// <param name="game">GAME's level after a reset, true for high.</param>
     /// <param name="romL">
-    ///  ROML's image, cut into 8K banks; a normal 16K cartridge's image with no ROMH image is ROML then ROMH.
+    ///  ROML's image, cut into 8K banks; a normal 16K cartridge's image with no ROMH image, and the Final Cartridges'
+    ///  images, are 16K banks of ROML then ROMH.
     /// </param>
     /// <param name="romH">ROMH's image, cut into 8K banks, a 4K one mirrored.</param>
     /// <param name="name">Its name.</param>

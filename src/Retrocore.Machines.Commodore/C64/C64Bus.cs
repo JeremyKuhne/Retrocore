@@ -79,9 +79,6 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     private double _mainsPhase;
     private bool _restore;
 
-    // Whether a cartridge's freeze waits for the processor's NMI vector fetch.
-    private bool _freezePending;
-
     // The cassette port's motor and write lines, as the 6510's port drives them.
     private bool _motor;
     private bool _tapeWrite;
@@ -274,10 +271,9 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     public byte Read(ushort address)
     {
         // A freezer maps itself in at the processor's next read of $FFFA, which in practice is the NMI vector fetch.
-        if (_freezePending && address == 0xFFFA)
+        if (address == 0xFFFA && Cartridge is { FreezePending: true } frozen)
         {
-            _freezePending = false;
-            Cartridge?.EnterFreeze();
+            frozen.EnterFreeze();
             UpdateLines();
         }
 
@@ -450,7 +446,6 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         Cia2.Reset();
         Sid.Reset();
         Cartridge?.Reset();
-        _freezePending = false;
         DebugExit = null;
         _portDirection = 0;
         _portData = 0;
@@ -751,7 +746,6 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     internal bool FreezeCartridge()
     {
         bool frozen = Cartridge?.Freeze() == true;
-        _freezePending |= frozen;
         FollowCartridge();
         return frozen;
     }

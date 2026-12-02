@@ -859,21 +859,23 @@ when the processor then reads the NMI vector at `$FFFA`, so the interrupted prog
 
 - Action Replay (4.x to 6, VICE type 1): 32K in four banks and 8K of RAM; its control register at I/O 1 sets GAME (bit
   0, low when set), EXROM (bit 1), the bank (bits 3-4) and RAM in ROML's place (bit 5), ends a freeze (bit 6) and takes
-  the cartridge out until a reset (bit 2); a freeze clears it; I/O 2 shows ROML's or the RAM's last page, and ROMH
-  shows ROML's bank. The Final Cartridge and II (13): 16K, switched off by any access to I/O 1 and on by any to I/O 2,
-  both showing ROML's last 512 bytes: BASIC's vectors point into its I/O 2 page, and a call there switches it on. The
-  Final Cartridge III (3): four 16K banks and a register at `$DFFF` (the bank, EXROM, GAME, NMI while bit 6 is low, and
-  bit 7 hiding it until a reset or a freeze). EasyFlash (32): 64 banks of ROML and ROMH, `$DE00` the bank and `$DE02`
-  the lines, booting in Ultimax by its jumper, and 256 bytes of RAM at I/O 2; its flash is read as ROM.
-- `C64CartridgeTests`: the four types round-trip through `.crt`; each type's registers, the RAM, and a freeze's NMI and
-  its Ultimax at the vector fetch are checked on the bus; Action Replay v5 and v6 start to their menus; v5's freeze
-  stops BASIC in the freezer's menu, whose F3 restarts the frozen program with its screen back; the Final Cartridge
-  hooks BASIC's vectors into its I/O 2 page and BASIC runs; the Final Cartridge III's desktop and Prince of Persia's
-  menu (EasyFlash) draw their bitmaps, counted by pixel.
+  the cartridge out until a reset or a freeze (bit 2); a freeze clears it; I/O 2 shows ROML's or the RAM's last page,
+  and ROMH shows ROML's bank. The Final Cartridge and II (13): 16K, switched off by any access to I/O 1 and on by any to
+  I/O 2, both showing ROML's last 512 bytes: BASIC's vectors point into its I/O 2 page, and a call there switches it on.
+  The Final Cartridge III (3): four 16K banks and a register at `$DFFF` (the bank, EXROM, GAME, NMI while bit 6 is low,
+  and bit 7 hiding it until a reset or a freeze). EasyFlash (32): 64 banks of ROML and ROMH, `$DE00` the bank and
+  `$DE02` the lines, booting in Ultimax by its jumper, and 256 bytes of RAM at I/O 2; its flash is read as ROM.
+- `C64CartridgeTests`: the four types round-trip through `.crt`; each type's registers and the RAM, and each freezer's
+  NMI and its Ultimax at the vector fetch, are checked on the bus; Action Replay v5 and v6 start to their menus; v5's
+  freeze stops BASIC in the freezer's menu, whose F3 restarts the frozen program with its screen back, BASIC then
+  answering a PRINT; the Final Cartridge hooks BASIC's vectors into its I/O 2 page and BASIC runs; the Final Cartridge
+  III's desktop and Prince of Persia's menu (EasyFlash) draw their bitmaps, counted by pixel.
 - Not modelled: writing EasyFlash's flash (the AM29F040's commands) and its boot jumper (always fitted here), the
   Action Replay Mk2-Mk4 boards and other freezers. The Final Cartridge III's and Final Cartridge's freezes are
   modelled but tested only on the bus, not through their ROMs. The bus maps a freeze in at any processor read of
-  `$FFFA` while it is pending, which in practice is the NMI vector fetch.
+  `$FFFA` while it is pending, which in practice is the NMI vector fetch; with NMI already held low, as by an
+  unacknowledged CIA 2, it waits for the next NMI the processor takes. Unchecked: whether a Final Cartridge III
+  freeze selects bank 0 (here it keeps its bank).
 - Speed, timed by hand as for C2c, against C2c's head timed again alongside, twice: the cartridge's NMI line, which
   the 64 now reads each cycle, and the freeze's check of the processor's reads cost little if anything. The medians
   were 9.7 and 10.0 (NTSC) against C2c's 9.7 and 10.2, and 10.9 and 10.5 (PAL) against 11.3 and 11.0: within the

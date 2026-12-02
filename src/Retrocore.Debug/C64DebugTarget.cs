@@ -346,6 +346,7 @@ internal sealed partial class C64DebugTarget
         ["video"] = VideoState(),
         ["sound"] = SoundMode,
         ["joysticks"] = JoystickState(),
+        ["media"] = MediaState(),
         ["screen"] = _screen,
         ["screens"] = Screens.ToJsonArray(),
         ["running"] = running

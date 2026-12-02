@@ -11,8 +11,8 @@ namespace Retrocore.Debug;
 
 internal sealed partial class C64DebugTarget
 {
-    // The drive model, the only one the 64 takes: the 1540 is timed for the VIC-20's serial bus, which the 64's
-    // VIC-II, stealing cycles, cannot keep up with.
+    // The drive model, the only one the 64 takes: the 1540 is timed for the VIC-20's serial bus, which the 64's 6510,
+    // its cycles stolen by the VIC-II, cannot keep up with.
     private const string DiskModel = "1541";
 
     /// <summary>

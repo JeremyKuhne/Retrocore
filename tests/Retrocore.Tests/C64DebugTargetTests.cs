@@ -410,6 +410,8 @@ public sealed class C64DebugTargetTests
             Rows(target).Should().Equal("1541 disk drive", "empty", "1541 disk drive", "empty");
             Disks(target).Single(disk => disk.String("device") == "disk8").Bool("mounted").Should().BeTrue();
             Disks(target).Single(disk => disk.String("device") == "disk10").Bool("mounted").Should().BeFalse();
+            JsonArray? shown = target.DisplayState(running: false)["media"]?["disks"] as JsonArray;
+            (shown?.Count ?? 0).Should().Be(2, "the panel's frame shows each drive's track and motor");
 
             JsonObject media = target.Requests["retro/media"](new()
             {

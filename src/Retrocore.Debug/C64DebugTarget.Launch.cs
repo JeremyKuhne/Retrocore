@@ -120,7 +120,6 @@ internal sealed partial class C64DebugTarget
         };
 
         target.SetSound(args.String("sound") ?? "speaker");
-        target.StartControllers(args);
 
         // BASIC's addresses, from the SDK's source of the 64's BASIC when it builds this machine's ROM; another BASIC
         // gets no thread.
@@ -132,6 +131,10 @@ internal sealed partial class C64DebugTarget
         string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
         target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
         target.LaunchDisks(args, folder);
+
+        // Last, as nothing disposes a target whose launch throws: a controller monitor started before a refused disk
+        // would be left reading the game controllers.
+        target.StartControllers(args);
 
         // Power-up's reset sequence takes seven cycles, after which the kernal's first instruction is next.
         machine.Run(7);

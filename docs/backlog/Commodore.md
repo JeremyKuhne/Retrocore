@@ -874,7 +874,8 @@ the 64's DAP scripts in `docs/Development.md`.
   those two small methods unmatched, a negligible part of a frame beside the machine's own stepping, so the Apple II
   profile needs no refresh. Revisit once C3b lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
 - Still to come: C4d, BASIC at source level from C3a's source; C4e, `.tap`, `.crt`, `.d64` and `.g64` in Start
-  Machine and the Desktop once C2's pieces are on `main`; and the kernal at source level, and the DAP scripts in CI,
+  Machine and the Desktop once C2's pieces are on `main` (since split into C4e, the disks, and C4f, tape and
+  cartridges); and the kernal at source level, and the DAP scripts in CI,
   once C3b's kernal lets the 64 start without dumps.
 
 **C4d built 2026-12-02.** BASIC at source level from C3a's `C64/Basic.asm`, built for the machine's kernal revision and

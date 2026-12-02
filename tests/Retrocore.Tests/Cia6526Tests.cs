@@ -55,12 +55,19 @@ public class Cia6526Tests
         cia.InterruptRequested.Should().BeTrue();
         cia.Read(InterruptControl).Should().Be((byte)(128 | flag));
         cia.InterruptRequested.Should().BeFalse();
-        cia.Peek(InterruptControl).Should().Be(0, "reading the register clears it");
+        cia.Peek(InterruptControl).Should().Be((byte)(128 | flag), "the 8521 clears the register a cycle after the read");
 
         for (int period = 0; period < 3; period++)
         {
             Advance(cia, latch);
-            cia.Peek(InterruptControl).Should().Be(0);
+
+            // The flags show until the read's acknowledgement at the end of the next cycle, which a latch of 0 or 1
+            // reaches no sooner than its next underflow.
+            if (latch > 1)
+            {
+                cia.Peek(InterruptControl).Should().Be(0);
+            }
+
             cia.Tick();
             cia.Read(InterruptControl).Should().Be((byte)(128 | flag));
         }
@@ -237,6 +244,9 @@ public class Cia6526Tests
         cia.Write(InterruptControl, 0x10);
         cia.Tick();
         cia.InterruptRequested.Should().BeFalse();
+
+        // The read's acknowledgement, a cycle on, clears bit 7 and spares the flag set since.
+        cia.Tick();
         cia.Peek(InterruptControl).Should().Be(16);
     }
 
@@ -532,14 +542,15 @@ public class Cia6526Tests
     }
 
     /// <summary>
-    ///  The original 6526 loses timer B's flag when the interrupt control register is read in the cycle timer B
-    ///  underflows; the 8521 keeps it.
+    ///  When the interrupt control register is read in the cycle timer B underflows, both chips still interrupt, but
+    ///  the original 6526 hides timer B's flag from the next read, as VICE's cia-timer-oldcias program measures; the
+    ///  8521 shows it.
     /// </summary>
     /// <param name="revision">The chip.</param>
     [TestMethod]
     [DataRow(Cia6526Revision.Mos6526)]
     [DataRow(Cia6526Revision.Mos8521)]
-    public void ReadingAsTimerBUnderflowsLosesItsFlagOnTheOriginalChip(Cia6526Revision revision)
+    public void ReadingAsTimerBUnderflowsHidesItsFlagOnTheOriginalChip(Cia6526Revision revision)
     {
         Cia6526 cia = new(revision);
         cia.Write(TimerBLow, 4);
@@ -548,10 +559,9 @@ public class Cia6526Tests
         cia.Write(ControlB, 9);
         Advance(cia, 6);
         cia.Read(InterruptControl).Should().Be(0);
-        cia.Tick();
-        (cia.Peek(InterruptControl) & 2).Should().Be(revision == Cia6526Revision.Mos6526 ? 0 : 2);
-        Advance(cia, 2);
-        cia.InterruptRequested.Should().Be(revision == Cia6526Revision.Mos8521);
+        Advance(cia, 3);
+        cia.InterruptRequested.Should().BeTrue();
+        cia.Read(InterruptControl).Should().Be(revision == Cia6526Revision.Mos6526 ? (byte)0x80 : (byte)0x82);
     }
 
     /// <summary>

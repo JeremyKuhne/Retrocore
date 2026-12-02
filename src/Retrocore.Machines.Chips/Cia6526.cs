@@ -834,8 +834,8 @@ public sealed class Cia6526
             _ackNext |= (byte)(value | 128);
         }
 
-        // A flag the read returns, set by FLAG or the alarm earlier in its cycle, no longer raises an interrupt: what
-        // the acknowledgement implies, as no program here measures it.
+        // A flag the read returns, set by FLAG, CNT or the alarm earlier in its cycle, no longer raises an interrupt:
+        // what the acknowledgement implies, as no program here measures it.
         _newFlags &= (byte)~value;
 
         _irqArmingRead = _irqArming;

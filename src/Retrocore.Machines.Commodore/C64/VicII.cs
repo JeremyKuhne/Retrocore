@@ -194,8 +194,9 @@ public sealed class VicII : IVideoSource
     private byte _lightPenX;
     private byte _lightPenY;
 
-    // The frame's indexes of the last cycle's last three dots, or -1, and their colours as the drawing gave them: their
-    // colour registers are taken in the next cycle, after the processor's write.
+    // The frame's indexes of the last cycle's last three dots, or -1, and their colours as the drawing gave them: a
+    // processor's write to a colour register in that cycle takes their registers again, until the next cycle's drawing
+    // forgets them.
     private readonly int[] _lateDots = [-1, -1, -1];
     private readonly byte[] _lateColours = new byte[3];
 

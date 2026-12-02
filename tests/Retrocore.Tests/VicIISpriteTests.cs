@@ -487,8 +487,8 @@ public class VicIISpriteTests
     }
 
     /// <summary>
-    ///  Each cycle draws its eight dots with the registers as they are then, so a colour written mid-line splits the
-    ///  line.
+    ///  A colour written mid-line splits the line three dots before the cycle that sees the write: the last three dots
+    ///  of the write's own cycle take their colour registers after it.
     /// </summary>
     [TestMethod]
     public void ColourWrittenMidLineSplitsIt()
@@ -499,10 +499,10 @@ public class VicIISpriteTests
         vic.Write(0x21, Red);
         AdvanceTo(vic, 100, 63);
 
-        // Cycle 31's dots start at frame column 8 × 31 - 108 = 140.
+        // Cycle 30's dots start at frame column 8 × 30 - 108 = 132, so its last three at 137.
         int row = 100 - 16;
-        vic.ScannedColour(139, row).Should().Be(Background);
-        vic.ScannedColour(140, row).Should().Be(Red);
+        vic.ScannedColour(136, row).Should().Be(Background);
+        vic.ScannedColour(137, row).Should().Be(Red);
         vic.ScannedColour(300, row).Should().Be(Red);
     }
 

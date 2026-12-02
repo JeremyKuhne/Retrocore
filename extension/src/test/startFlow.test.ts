@@ -61,6 +61,8 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.match(vic20.find(choice => choice.kind === "cartridge")?.detail ?? "", /expansion port/);
     assert.match(vic20.find(choice => choice.kind === "disk")?.detail ?? "", /1541/);
     assert.match(vic20.find(choice => choice.kind === "tape")?.detail ?? "", /Datasette/);
+    assert.deepEqual(kinds("c64"), ["machine", "source", "program", "basic"]);
+    assert.match(runChoices(machine("c64")).find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 2 \(64\)/);
     assert.deepEqual(runChoices(machine("coco2")).find(choice => choice.kind === "program")?.extensions, ["bin"], "other machines load binaries");
     assert.deepEqual(kinds("kaypro2"), ["machine", "source", "program", "basic", "disk"], "the Kaypro II boots CP/M disks and runs MBASIC");
     for (const id of ["atari800", "atari400"]) {
@@ -143,7 +145,7 @@ test("a kept setup is used only while it still names a machine and something it 
     assert.ok(!isUsable({ machineId: "apple4", kind: "machine", options: {} }), "an unknown machine");
     assert.ok(!isUsable({ machineId: "trs80-model1-level1", kind: "disk", path: "x.dsk", options: {} }), "Level I has no disks");
     assert.ok(!isUsable({ machineId: "apple2-iie", kind: "source", options: {} }), "a source needs its file");
-    assert.equal(machines.length, 31);
+    assert.equal(machines.length, 32);
 });
 
 test("a BBC Micro's disk boots from drive 0 with SHIFT held as it starts, as SHIFT-BREAK does", () => {

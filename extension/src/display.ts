@@ -536,9 +536,9 @@ const keys={
     // The PET's keys are PETSCII: DEL 20, INST 148, the cursor keys 157, 29, 145 and 17, HOME 19 and STOP 3; Tab is
     // the business keyboard's TAB, which the graphics keyboard lacks.
     'pet':{Enter:13,Backspace:20,Delete:20,Insert:148,ArrowLeft:157,ArrowRight:29,ArrowUp:145,ArrowDown:17,Home:19,Escape:3,Tab:9},
-    // The VIC-20's are PETSCII too, as the PET's are; it has no TAB.
     // The 64's are the VIC-20's.
     'c64':{Enter:13,Backspace:20,Delete:20,Insert:148,ArrowLeft:157,ArrowRight:29,ArrowUp:145,ArrowDown:17,Home:19,Escape:3},
+    // The VIC-20's are PETSCII too, as the PET's are; it has no TAB.
     'vic20':{Enter:13,Backspace:20,Delete:20,Insert:148,ArrowLeft:157,ArrowRight:29,ArrowUp:145,ArrowDown:17,Home:19,Escape:3}
 };
 const hints={
@@ -570,7 +570,8 @@ const ctrl=document.getElementById('ctrl');
 // show its lines twice over, about 4:3; the PET's 320x200 doubles to 640x400, and the
 // Atari's 376 dots by 240 lines to 752x480, a little wider than 4:3. The VIC-20's dots are three wide by two tall,
 // 600x496 on NTSC and 672x592 on PAL, a little narrower than its 4:3 TV. The 64's dots double, square: 768x470 on
-// NTSC's 6567R8, 768x468 on its 6567R56A and 768x544 on PAL, twice the frame's lines. Sizes are in CSS pixels for the display's scaling, ratio physical pixels to each.
+// NTSC's 6567R8, 768x468 on its 6567R56A and 768x544 on PAL, twice the frame's lines. Sizes are in CSS pixels for
+// the display's scaling, ratio physical pixels to each.
 const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'

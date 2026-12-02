@@ -51,9 +51,10 @@
 ;;   lines take the background colour; the tape's wait after FOUND ends after 8.5 to 12.8 seconds; RS-232's OPEN calls
 ;;   the DSR check with JSR, where -01 jumps to it and returns without its buffers; the version byte at $FF80 is 0, and
 ;;   BASIC's part of the chip gains a patch for PRINT#.
-;; - 3: 901227-03. Cleared lines take the cursor's colour; the colour pointer follows the cursor (fixing DEL from a
-;;   line's first column, which put the colour on the wrong line); RS-232 starts each received byte's parity afresh; the
-;;   screen editor finds the start of the line being input differently; and the version byte is 3.
+;; - 3: 901227-03. Cleared lines take the cursor's colour; the colour pointer follows the cursor, as the listing says
+;;   (by the code, in -01 and -02 a DEL from a line's first column leaves it on the wrong line); RS-232 starts each
+;;   received byte's parity afresh; the screen editor finds the start of the line being input differently; and the
+;;   version byte is 3.
 ;;
 ;; Assembles byte-identically to the kernal chips from $E4AD (<REVISION> = 1) or $E4B7 (2 and 3); with BASIC's source
 ;; (C64/Basic.asm, built with the same <REVISION>), which ends just before, they make the whole chip. Maintained

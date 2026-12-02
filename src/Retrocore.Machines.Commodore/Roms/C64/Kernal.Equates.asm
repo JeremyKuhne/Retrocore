@@ -527,8 +527,8 @@ Cia1ControlB = $DC0F
 ; CIA 2, the 6526 at $DD00: the serial bus, the VIC-II's bank, and RS-232 on the user port. Its interrupts are NMIs,
 ; which only RS-232 turns on. The time-of-day clock and the shift register are not used.
 
-;; CIA 2's port A: bits 0-1 the VIC-II's 16K bank, bit 2 RS-232's sent data, bits 3-5 the serial bus's ATN, CLK and
-;; DATA out, bits 6-7 its CLK and DATA in (the CIA2_* constants).
+;; CIA 2's port A: bits 0-1 the VIC-II's 16K bank, inverted (%11 picks the first, $0000-$3FFF), bit 2 RS-232's sent
+;; data, bits 3-5 the serial bus's ATN, CLK and DATA out, bits 6-7 its CLK and DATA in (the CIA2_* constants).
 ;; Also: D2PRA (K64R1, K64R2, K64R3)
 Cia2PortA = $DD00
 

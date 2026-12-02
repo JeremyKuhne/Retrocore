@@ -943,6 +943,7 @@ internal sealed class MachinePane : ScrollViewer
         {
             "apple3" => "What you hear while the machine runs at its real speed: off, or the speaker and the DAC",
             "vic20" => "What you hear while the machine runs at its real speed: off, or the three tones and noise of the VIC, through the TV",
+            "c64" => "What you hear while the machine runs at its real speed: off, or the three voices of the SID, through the TV",
             _ => "What you hear while the machine runs at its real speed: off, the speaker, or, with the Mockingboard in slot 4, the speaker and the Mockingboard (which slows emulation by about a quarter)"
         }));
 

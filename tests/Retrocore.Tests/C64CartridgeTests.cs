@@ -147,6 +147,17 @@ public class C64CartridgeTests
         Refused(huge, "past");
         Refused(With(good, 0x49, 3), "type 3");
 
+        // An Ocean cartridge's chips are 8K; one 16K packet at $8000 is refused.
+        byte[] ocean = new byte[0x40 + 0x10 + 0x4000];
+        good.AsSpan(0, 0x40).CopyTo(ocean);
+        ocean[0x17] = 5;
+        "CHIP"u8.CopyTo(ocean.AsSpan(0x40));
+        ocean[0x40 + 6] = 0x40;
+        ocean[0x40 + 7] = 0x10;
+        ocean[0x40 + 12] = 0x80;
+        ocean[0x40 + 14] = 0x40;
+        Refused(ocean, "16K chip in an Ocean");
+
         static byte[] With(byte[] bytes, int offset, byte value)
         {
             byte[] copy = [.. bytes];

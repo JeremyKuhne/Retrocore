@@ -34,11 +34,11 @@ FOUND_NAME_LENGTH = 16
 
 ; Writing: the leaders and the pulses' lengths.
 
-;; A header's leader, in <Tape::ShortCountHigh>'s counts: 106 times about 256 short pulses, to bring the tape up to
-;; speed before a file.
+;; A header's leader, in <ShortCountHigh>'s counts: 106 times about 256 short pulses, to bring the tape up to speed
+;; before a file.
 HEADER_LEADER = $69
 
-;; A data block's leader, in <Tape::ShortCountHigh>'s counts: 21 times about 256 short pulses.
+;; A data block's leader, in <ShortCountHigh>'s counts: 21 times about 256 short pulses.
 DATA_LEADER = 20
 
 ;; The short pulses after each copy of a block, its trailer; the second copy's countdown follows straight on.
@@ -47,7 +47,7 @@ TRAILER_LENGTH = 80
 ;; How many countdown bytes come before a block's data, 9 down to 1.
 COUNTDOWN_LENGTH = 9
 
-;; Every block is written twice; <Tape::BlockCount> counts the copies down from this.
+;; Every block is written twice; <BlockCount> counts the copies down from this.
 BLOCK_COPIES = 2
 
 ;; The bit set in the first copy's countdown bytes and clear in the second's, so that a reader can tell them apart.
@@ -68,10 +68,10 @@ LEADER_HALF = 120
 
 ; Reading: the pulses' lengths, in units of 4 cycles, and the timeouts.
 
-;; A pulse no longer than this (plus <Tape::TimeCorrection>) is noise, and is not counted.
+;; A pulse no longer than this (plus <TimeCorrection>) is noise, and is not counted.
 NOISE_LIMIT = 60
 
-;; From the noise limit to the longest short pulse; each limit adds <Tape::TimeCorrection> once more.
+;; From the noise limit to the longest short pulse; each limit adds <TimeCorrection> once more.
 SHORT_STEP = 48
 
 ;; From the longest short pulse to the longest long one.
@@ -80,8 +80,8 @@ LONG_STEP = 38
 ;; From the longest long pulse to the longest marker; a pulse longer still is an error.
 MARKER_STEP = 44
 
-;; How far below its limit a short or a long pulse's ideal length is: <Tape::TimingAdjust> adds up each pulse's distance
-;; from its ideal.
+;; How far below its limit a short or a long pulse's ideal length is: <TimingAdjust> adds up each pulse's distance from
+;; its ideal.
 IDEAL_MARGIN = 19
 
 ;; The short pulses (more than long ones) since the last byte that make block sync: a leader.
@@ -96,8 +96,8 @@ PARITY_TIMEOUT = 166
 ;; The base of timer A's time after a marker, for <SetTimeout>: the marker's own length is taken off it.
 MARKER_TIMEOUT = 147
 
-;; <Tape::FirstPassErrors> must be at most this for another bad byte's address to be logged: 31 addresses of two bytes,
-;; <Tape::BadBytes> to $013D.
+;; <FirstPassErrors> must be at most this for another bad byte's address to be logged: 31 addresses of two bytes,
+;; <BadBytes> to $013D.
 BAD_BYTES_LIMIT = 61
 
 ;; <SetTimeout> reads timer B only once its low byte is at least this, so that the high byte it reads next goes with
@@ -107,17 +107,16 @@ TIMER_ROLLOVER_MARGIN = 22
 ;; Timer B is started again from $FFFF at each edge, so the count it has gone down by is the pulse's length.
 PULSE_TIMER_START = $FF
 
-;; <Tape::ReadMode>'s bit 7: passing over bytes until the next leader.
+;; <ReadMode>'s bit 7: passing over bytes until the next leader.
 READ_IGNORE = $80
 
-;; <Tape::ReadMode>'s bit 6: storing (or verifying) the block's data.
+;; <ReadMode>'s bit 6: storing (or verifying) the block's data.
 READ_LOADING = $40
 
-;; A countdown byte's count, 9 to 1, in its low bits; <Tape::ReadMode> counts the rest of the countdown in the same
-;; bits.
+;; A countdown byte's count, 9 to 1, in its low bits; <ReadMode> counts the rest of the countdown in the same bits.
 COUNTDOWN_COUNT = $0F
 
-; The interrupt handlers, numbered for <SetIrqVector> as their places in <Tape::InterruptHandlers>, from 8.
+; The interrupt handlers, numbered for <SetIrqVector> as their places in <InterruptHandlers>, from 8.
 
 ;; <WriteLeader>, the leader's and trailer's handler.
 LEADER_HANDLER = 8
@@ -128,34 +127,13 @@ DATA_HANDLER = 10
 ;; <ReadInterrupt>, the read's handler.
 READ_HANDLER = 14
 
-; CIA 1, whose timers and FLAG input the tape uses.
-
-; The 6510's port and the VIC-II.
+; The 6510's port, which runs the motor.
 
 ;; The 6510's port lines, bits 0-5; bits 6 and 7 of <ProcessorPort> have none.
 PORT_LINES = %00111111
 
-;; The port's bit 3, the cassette's write line.
-WRITE_LINE = %00001000
-
-;; The port's bit 4, the cassette's sense line: low while one of the Datasette's keys is down.
-CASSETTE_SENSE = %00010000
-
-;; The port's bit 5, the cassette motor's line: set, the motor stops; clear, it runs.
-MOTOR_OFF = %00100000
-
 ;; <Run>'s delay for the motor's start: this many passes of this many loops, about a third of a second.
 MOTOR_DELAY = $FF
-
-;; The VIC-II's control register 1 ($D011), whose bit 4 shows the screen.
-VicControl = VicRegisters + 17
-
-;; <VicControl>'s bit 4: clear, the screen is the border's colour and the VIC-II stops taking the processor's cycles
-;; to fetch characters.
-SCREEN_VISIBLE = %00010000
-
-;; <StopKeyRow>'s value while none of the keys in the STOP key's row is down.
-ROW_NO_KEYS = $FF
 
 ; The tape's names for shared bytes.
 
@@ -166,11 +144,11 @@ FirstPulse = Editor::Character
 WriteChecksum = Editor::Character
 
 ;; Writing: bit 7 set once the block's last byte, its checksum, is written, so that the next marker ends the block
-;; (<Tape::ByteErrors>, the read's errors for a byte).
-BlockEnding = Tape::ByteErrors
+;; (<ByteErrors>, the read's errors for a byte).
+BlockEnding = ByteErrors
 
-;; Reading: the pulse's length, in units of 4 cycles, while <ReadInterrupt> classifies it (<Tape::Temporary>).
-PulseLength = Tape::Temporary
+;; Reading: the pulse's length, in units of 4 cycles, while <ReadInterrupt> classifies it (<Temporary>).
+PulseLength = Temporary
 
 ;; Reads blocks until a header: a program's, a fixed program's or a data file's, or the end of the tape. With messages
 ;; on, prints FOUND and the first 16 characters of the header's name, then pauses.
@@ -178,10 +156,10 @@ PulseLength = Tape::Temporary
 ;; Every block is read as a load, whatever <VerifyFlag> says, and <VerifyFlag> is put back after each. Data blocks, and
 ;; blocks of any other type, are passed over.
 ;;
-;; The pause, after the name, waits for a key in the STOP key's row (STOP, the space bar, C=, CTRL, Q, 1, 2 or the left
-;; arrow), as the jiffy interrupt reads that row into <StopKeyRow>. In 901227-01 it has no end without one; 901227-02
-;; and -03 also end it when the jiffy clock's middle byte has gone three steps on (in their patch at $E4E0), after about
-;; 8.5 to 12.8 seconds.
+;; The pause, after the name, waits for a key in the STOP key's column (STOP, the space bar, C=, CTRL, Q, 1, 2 or the
+;; left arrow), as the jiffy interrupt reads that column's rows into <StopKeyRow>. In 901227-01 it has no end without
+;; one; 901227-02 and -03 also end it when the jiffy clock's middle byte has gone three steps on (in their patch at
+;; $E4E0), after about 8.5 to 12.8 seconds.
 ;; In: TapeBuffer = the tape buffer
 ;; Out: carry = clear, X = the header's type (<TAPE_PROGRAM>, <TAPE_PROGRAM_FIXED> or <TAPE_DATA_HEADER>), the header in
 ;;   the tape buffer
@@ -228,13 +206,13 @@ PrintName:
     cpy #HEADER_NAME + FOUND_NAME_LENGTH
     bne PrintName
 
-;; The pause after the name: until a key in the STOP key's row is down, or (901227-02 and -03) the time is up.
+;; The pause after the name: until a key in the STOP key's column is down, or (901227-02 and -03) the time is up.
 ;; Also: FAH56 (K64R1, K64R2, K64R3)
 Pause:
 .if REVISION = 1
     ; 901227-01 waits for the key however long it takes.
     lda StopKeyRow
-    cmp #ROW_NO_KEYS
+    cmp #Editor::NO_ROWS
     beq Pause
 .endif
 .if REVISION >= 2
@@ -242,7 +220,7 @@ Pause:
     ; compare left set adds one to the patch's 2, so the wait is three steps of the byte; the nop keeps 901227-01's
     ; length.
     lda JiffyClock + 1
-    jsr Tape::WaitForKeyOrTimeout
+    jsr WaitForKeyOrTimeout
     nop
 .endif
 
@@ -267,7 +245,7 @@ Done:
 ;;   FileNameLength = its length, TapeBuffer = the tape buffer
 ;; Out: carry = clear, A = 0 (the type when there is no buffer)
 ;; Errors: carry = set if STOP was pressed (A = 0)
-;; Keeps: Tape::LoadAddress, Tape::LoadAddressHigh, EndAddress, EndAddressHigh
+;; Keeps: Tape::LoadAddress, LoadAddressHigh, EndAddress, EndAddressHigh
 ;; Also: TAPEH (K64R1, K64R2, K64R3)
 .proc WriteHeader
     sta Temporary1
@@ -275,7 +253,7 @@ Done:
     bcc Done
 
     ; The file's addresses are kept on the stack while the buffer's are in their place.
-    lda Tape::LoadAddressHigh
+    lda LoadAddressHigh
     pha
     lda Tape::LoadAddress
     pha
@@ -300,7 +278,7 @@ Blank:
     lda Tape::LoadAddress
     sta (TapeBuffer),y
     iny
-    lda Tape::LoadAddressHigh
+    lda LoadAddressHigh
     sta (TapeBuffer),y
     iny
     lda EndAddress
@@ -309,21 +287,21 @@ Blank:
     lda EndAddressHigh
     sta (TapeBuffer),y
     iny
-    sty Tape::Temporary2
+    sty Temporary2
     ldy #0
     sty Temporary1
 
-;; Copies the file name after the addresses: <Temporary1> indexes the name, <Tape::Temporary2> the buffer.
+;; Copies the file name after the addresses: <Temporary1> indexes the name, <Temporary2> the buffer.
 ;; Also: TH20 (K64R1, K64R2, K64R3)
 CopyName:
     ldy Temporary1
     cpy FileNameLength
     beq Write
     lda (FileName),y
-    ldy Tape::Temporary2
+    ldy Temporary2
     sta (TapeBuffer),y
     inc Temporary1
-    inc Tape::Temporary2
+    inc Temporary2
     bne CopyName
 
 ;; Writes the buffer as a block, with the header's long leader, then puts the file's addresses back.
@@ -331,7 +309,7 @@ CopyName:
 Write:
     jsr BufferBounds
     lda #HEADER_LEADER
-    sta Tape::ShortCountHigh
+    sta ShortCountHigh
     jsr WriteBlock::WithLeader
     tay
     pla
@@ -341,7 +319,7 @@ Write:
     pla
     sta Tape::LoadAddress
     pla
-    sta Tape::LoadAddressHigh
+    sta LoadAddressHigh
     tya
 
 ;; Returns.
@@ -376,7 +354,7 @@ Done:
     adc #TAPE_BUFFER_SIZE
     sta EndAddress
     tya
-    sta Tape::LoadAddressHigh
+    sta LoadAddressHigh
     adc #0
     sta EndAddressHigh
     rts
@@ -393,21 +371,21 @@ Done:
     jsr FindHeader
     bcs Done
     ldy #HEADER_NAME
-    sty Tape::Temporary2
+    sty Temporary2
     ldy #0
     sty Temporary1
 
-;; Compares each character of the name: <Temporary1> indexes the name, <Tape::Temporary2> the header.
+;; Compares each character of the name: <Temporary1> indexes the name, <Temporary2> the header.
 ;; Also: FAF20 (K64R1, K64R2, K64R3)
 Compare:
     cpy FileNameLength
     beq Found
     lda (FileName),y
-    ldy Tape::Temporary2
+    ldy Temporary2
     cmp (TapeBuffer),y
     bne FindFile
     inc Temporary1
-    inc Tape::Temporary2
+    inc Temporary2
     ldy Temporary1
     bne Compare
 
@@ -422,15 +400,15 @@ Done:
     rts
 .endproc
 
-;; Moves <Tape::BufferIndex> to the next byte of the tape buffer, for the channel routines' reads and writes.
-;; In: Tape::BufferIndex = the byte last used
+;; Moves <BufferIndex> to the next byte of the tape buffer, for the channel routines' reads and writes.
+;; In: BufferIndex = the byte last used
 ;; Out: Y = the new index, carry = set when it has reached the buffer's end, X = <TapeBuffer>'s low byte
 ;; Keeps: A
 ;; Also: JTP20 (K64R1, K64R2, K64R3)
 .proc NextBufferByte
     jsr BufferAddress
-    inc Tape::BufferIndex
-    ldy Tape::BufferIndex
+    inc BufferIndex
+    ldy BufferIndex
     cpy #TAPE_BUFFER_SIZE
     rts
 .endproc
@@ -466,13 +444,13 @@ Wait:
 
 ;; Checks the Datasette's keys: the cassette's sense line, bit 4 of the 6510's port, is low while one is down. It
 ;; reads the line a second time before it decides, so a key must still be down.
-;; Out: zero = set while a key is down, carry = clear, A = <CASSETTE_SENSE>
+;; Out: zero = set while a key is down, carry = clear, A = <PORT_CASSETTE_SWITCH>
 ;; Keeps: X, Y
 ;; Entry:
 ;;   Done = returns carry clear (the prompts return through it when a key is already down)
 ;; Also: CS10 (K64R1, K64R2, K64R3)
 .proc KeysDown
-    lda #CASSETTE_SENSE
+    lda #PORT_CASSETTE_SWITCH
     bit ProcessorPort
     bne Done
     bit ProcessorPort
@@ -523,12 +501,12 @@ Done:
     ; Nothing found yet: waiting for a countdown, no sync, no errors logged.
     sei
     lda #0
-    sta Tape::ReadMode
-    sta Tape::SyncFound
-    sta Tape::TimeCorrection
-    sta Tape::FirstPassErrors
-    sta Tape::SecondPassErrors
-    sta Tape::ByteMarkerSeen
+    sta ReadMode
+    sta SyncFound
+    sta TimeCorrection
+    sta FirstPassErrors
+    sta SecondPassErrors
+    sta ByteMarkerSeen
 
     ; The FLAG input's edges, through the read's handler.
     lda #CIA_INTERRUPTS_ON | CIA_INTERRUPT_FLAG
@@ -551,14 +529,14 @@ Done:
 ;; Out: carry = clear, A = 0
 ;; Errors: carry = set if STOP was pressed (A = 0)
 ;; Entry:
-;;   WithLeader = with the leader the caller has put in <Tape::ShortCountHigh> (<WriteHeader>'s is longer)
+;;   WithLeader = with the leader the caller has put in <ShortCountHigh> (<WriteHeader>'s is longer)
 ;;   Begin = with carry set, returns (<ReadBlock> comes here when STOP ended its prompt); clear, starts writing
 ;; Also: TWRT (K64R1, K64R2, K64R3)
 .proc WriteBlock
     lda #DATA_LEADER
-    sta Tape::ShortCountHigh
+    sta ShortCountHigh
 
-;; With the leader the caller has put in <Tape::ShortCountHigh> (<WriteHeader>'s is longer).
+;; With the leader the caller has put in <ShortCountHigh> (<WriteHeader>'s is longer).
 ;; Also: TWRT2 (K64R1, K64R2, K64R3)
 WithLeader:
     jsr WaitForRecord
@@ -573,17 +551,17 @@ Begin:
     ldx #LEADER_HANDLER
 .endproc
 
-;; Runs a tape operation: takes CIA 1's interrupts and the IRQ over (keeping the vector in <Tape::SavedIrq>), blanks the
+;; Runs a tape operation: takes CIA 1's interrupts and the IRQ over (keeping the vector in <SavedIrq>), blanks the
 ;; screen, turns the motor on, and waits until the handler has finished and put the vector back (<Finish>), or STOP
 ;; is pressed.
 ;;
 ;; Timer B is started here, one-shot from whatever its latch holds: writing, its first interrupt begins the leader;
 ;; reading, the first edge starts it again for the first pulse. Timer A's control, with its 50 Hz bit, is kept in
-;; <Tape::TimerAControl> for <SetTimeout>. (Timer B's control gets timer A's bits too, its 50 Hz bit there the alarm
-;; bit, until the first half pulse or edge writes it again.)
+;; <TimerAControl> for <SetTimeout>. (Timer B's control gets timer A's bits too, its 50 Hz bit there the alarm bit,
+;; until the first half pulse or edge writes it again.)
 ;;
 ;; The jiffy interrupt is off meanwhile, so the jiffy clock stands still for the whole operation (the VIC-20's ticks it
-;; in this wait). The wait reads the STOP key's row itself (<Clock::Tick::ReadStopRow>), for <CheckStop>. It compares
+;; in this wait). The wait reads the STOP key's column itself (<Clock::Tick::ReadStopRow>), for <CheckStop>. It compares
 ;; only the vector's high byte, which the tape's handlers ($F92C-$FC92) never share with the kernal's IRQ, $EA31.
 ;; In: A = the CIA 1 interrupts to turn on, X = the handler (<READ_HANDLER> or <LEADER_HANDLER>), interrupt = set
 ;;   (masked)
@@ -601,30 +579,30 @@ Begin:
     ora #CIA_TIMER_ONE_SHOT_START
     sta Cia1ControlB
     and #CIA_TOD_50_HZ | CIA_TIMER_LOAD | CIA_TIMER_START
-    sta Tape::TimerAControl
+    sta TimerAControl
     jsr Rs232::Pause
 
     ; The screen blanked, so that the VIC-II takes no cycles from the timing.
-    lda VicControl
-    and #<(~SCREEN_VISIBLE)
-    sta VicControl
+    lda VicControl1
+    and #<~VIC_DISPLAY_ON
+    sta VicControl1
 
     ; The IRQ vector kept, and pointed at the handler.
     lda IrqVector
-    sta Tape::SavedIrq
+    sta SavedIrq
     lda IrqVector + 1
-    sta Tape::SavedIrq + 1
+    sta SavedIrq + 1
     jsr SetIrqVector
 
     ; Two copies, a new byte.
     lda #BLOCK_COPIES
-    sta Tape::BlockCount
+    sta BlockCount
     jsr NewByte
 
-    ; The motor on: its line low (bits 6 and 7, outside the port, cleared too), and CAS1 set from the port (non-zero,
-    ; since bit 1 maps this ROM in) so that the jiffy IRQ leaves the motor alone.
+    ; The motor on: its line low (bits 6 and 7, outside the port, cleared too), and CassetteMotorMode set from the port
+    ; (non-zero, since bit 1 maps this ROM in) so that the jiffy IRQ leaves the motor alone.
     lda ProcessorPort
-    and #PORT_LINES & ~MOTOR_OFF
+    and #PORT_LINES & ~PORT_CASSETTE_MOTOR_OFF
     sta ProcessorPort
     sta CassetteMotorMode
     ldx #MOTOR_DELAY
@@ -646,7 +624,7 @@ DelayInner:
 ;; Waits until the IRQ vector is back, watching STOP.
 ;; Also: TP40 (K64R1, K64R2, K64R3)
 WaitDone:
-    lda Tape::SavedIrq + 1
+    lda SavedIrq + 1
     cmp IrqVector + 1
     clc
     beq CheckStop::ReleaseIrq
@@ -662,7 +640,7 @@ WaitDone:
 ;; Out: carry = clear, A = <StopKeyRow>, when STOP is not down
 ;; Errors: carry = set, A = 0, when STOP stopped the tape: the return skips the caller
 ;; Entry:
-;;   ReleaseIrq = marks <Tape::SavedIrq> as holding no vector (its high byte 0), A = 0, carry as it was (<Run> and
+;;   ReleaseIrq = marks <SavedIrq> as holding no vector (its high byte 0), A = 0, carry as it was (<Run> and
 ;;     <WriteBlock> return through it)
 ;; Also: TSTOP (K64R1, K64R2, K64R3)
 .proc CheckStop
@@ -676,12 +654,12 @@ WaitDone:
     pla
     pla
 
-;; Marks <Tape::SavedIrq> as holding no vector (its high byte 0); A = 0, carry as it was. <Run> and <WriteBlock> return
+;; Marks <SavedIrq> as holding no vector (its high byte 0); A = 0, carry as it was. <Run> and <WriteBlock> return
 ;; through it.
 ;; Also: STOP3 (K64R1, K64R2, K64R3)
 ReleaseIrq:
     lda #0
-    sta Tape::SavedIrq + 1
+    sta SavedIrq + 1
 
 ;; Returns.
 ;; Also: STOP4 (K64R1, K64R2, K64R3)
@@ -689,42 +667,42 @@ Done:
     rts
 .endproc
 
-;; Sets CIA 1's timer A to run out when the next bit (or the marker's end) is overdue: (X + 5 times
-;; <Tape::TimeCorrection>) times 4 cycles after <ReadInterrupt> started timer B again, just after the edge. It works
-;; from timer B's count: timer B started from $FFFF, so its count plus the time is the time left.
+;; Sets CIA 1's timer A to run out when the next bit (or the marker's end) is overdue: (X + 5 times <TimeCorrection>)
+;; times 4 cycles after <ReadInterrupt> started timer B again, just after the edge. It works from timer B's count: timer
+;; B started from $FFFF, so its count plus the time is the time left.
 ;;
-;; Timer A is started again running continuously from that time, and <Tape::TimeoutPending> set to say it has not run
-;; out yet. Its read of the interrupt flags clears the timer's old flag, and with it the flag of any edge that came
-;; meanwhile; for such an edge it calls the IRQ handler itself (<Interrupts::SimulateIrq>), as if the edge had
-;; interrupted, so that it is not lost.
+;; Timer A is started again running continuously from that time, and <TimeoutPending> set to say it has not run out yet.
+;; Its read of the interrupt flags clears the timer's old flag, and with it the flag of any edge that came meanwhile;
+;; for such an edge it calls the IRQ handler itself (<Interrupts::SimulateIrq>), as if the edge had interrupted, so that
+;; it is not lost.
 ;;
 ;; It ends with interrupts on, so the rest of the handler that called it can itself be interrupted.
-;; In: X = the time, in units of 4 cycles, Tape::TimeCorrection = the correction for the tape's speed (signed)
+;; In: X = the time, in units of 4 cycles, TimeCorrection = the correction for the tape's speed (signed)
 ;; Out: interrupt = clear (enabled)
 ;; Keeps: Y
 ;; Also: STT1 (K64R1, K64R2, K64R3)
 .proc SetTimeout
     ; X plus 5 times the correction.
-    stx Tape::Temporary
-    lda Tape::TimeCorrection
+    stx Temporary
+    lda TimeCorrection
     asl a
     asl a
     clc
-    adc Tape::TimeCorrection
+    adc TimeCorrection
     clc
-    adc Tape::Temporary
-    sta Tape::Temporary
+    adc Temporary
+    sta Temporary
     lda #0
-    bit Tape::TimeCorrection
+    bit TimeCorrection
     bmi Scale
     rol a
 
-;; Times four: A and <Tape::Temporary> are the time in cycles, high and low.
+;; Times four: A and <Temporary> are the time in cycles, high and low.
 ;; Also: STT2 (K64R1, K64R2, K64R3)
 Scale:
-    asl Tape::Temporary
+    asl Temporary
     rol a
-    asl Tape::Temporary
+    asl Temporary
     rol a
     tax
 
@@ -735,14 +713,14 @@ WaitTimer:
     lda Cia1TimerB
     cmp #TIMER_ROLLOVER_MARGIN
     bcc WaitTimer
-    adc Tape::Temporary
+    adc Temporary
     sta Cia1TimerA
     txa
     adc Cia1TimerBHigh
     sta Cia1TimerAHigh
-    lda Tape::TimerAControl
+    lda TimerAControl
     sta Cia1ControlA
-    sta Tape::TimeoutPending
+    sta TimeoutPending
 
     ; The flags cleared; an edge that came meanwhile is handled now, the handler returning to Resume.
     lda Cia1InterruptControl
@@ -767,13 +745,13 @@ Resume:
 ;; checks it.
 ;;
 ;; The first byte of a block (the countdown) is found by block sync, <SYNC_SHORTS> short pulses from a leader, then byte
-;; sync, the first marker after it. The first copy's bad bytes are logged in <Tape::BadBytes>, and only they are taken
-;; from the second copy. Errors go to <IoStatus>. When the block is done, <Finish> puts the IRQ vector back, which ends
+;; sync, the first marker after it. The first copy's bad bytes are logged in <BadBytes>, and only they are taken from
+;; the second copy. Errors go to <IoStatus>. When the block is done, <Finish> puts the IRQ vector back, which ends
 ;; <Run>'s wait.
 ;;
 ;; It runs for timer A's interrupt as well as for the read line's edges, and times either as a pulse; reading the
-;; interrupt flags clears them, so it keeps them in <Tape::InterruptFlags> to tell later whether timer A has run out. It
-;; runs from the kernal's IRQ entry, which has pushed A, X and Y, while <IrqVector> points here, or from <SetTimeout>'s
+;; interrupt flags clears them, so it keeps them in <InterruptFlags> to tell later whether timer A has run out. It runs
+;; from the kernal's IRQ entry, which has pushed A, X and Y, while <IrqVector> points here, or from <SetTimeout>'s
 ;; simulated interrupt, and <Interrupts::NmiHandler::Return> ends it, pulling them back. Its low byte's subtraction from
 ;; timer B uses whatever carry it was entered with, so a length can be one count off.
 ;; Also: READ (K64R1, K64R2, K64R3)
@@ -785,7 +763,7 @@ Resume:
     sbc Cia1TimerB
     cpx Cia1TimerBHigh
     bne ReadInterrupt
-    stx Tape::Temporary
+    stx Temporary
     tax
 
     ; Timer B started again for the next pulse; the interrupt's flags kept (and so cleared); the length's high byte
@@ -795,9 +773,9 @@ Resume:
     lda #CIA_TIMER_ONE_SHOT_START
     sta Cia1ControlB
     lda Cia1InterruptControl
-    sta Tape::InterruptFlags
+    sta InterruptFlags
     tya
-    sbc Tape::Temporary
+    sbc Temporary
 
     ; The length in units of 4 cycles, in PulseLength (bits above the low byte are dropped).
     stx PulseLength
@@ -807,33 +785,33 @@ Resume:
     ror PulseLength
 
     ; Noise is passed over.
-    lda Tape::TimeCorrection
+    lda TimeCorrection
     clc
     adc #NOISE_LIMIT
     cmp PulseLength
     bcs CheckTimer
-    ldx Tape::ByteMarkerSeen
+    ldx ByteMarkerSeen
     beq ClassifyPulse
     jmp FinishByte
 
 ;; Classifies the pulse by its length: a short (X = 0), a long (X = 1), or a marker, against limits that each add
-;; <Tape::TimeCorrection> once more. After the parity bit, any pulse is taken as a marker.
+;; <TimeCorrection> once more. After the parity bit, any pulse is taken as a marker.
 ;; Also: RJDJ (K64R1, K64R2, K64R3)
 ClassifyPulse:
-    ldx Tape::BitCount
+    ldx BitCount
     bmi ToLongLong
     ldx #0
     adc #SHORT_STEP
-    adc Tape::TimeCorrection
+    adc TimeCorrection
     cmp PulseLength
     bcs Short
     inx
     adc #LONG_STEP
-    adc Tape::TimeCorrection
+    adc TimeCorrection
     cmp PulseLength
     bcs One
     adc #MARKER_STEP
-    adc Tape::TimeCorrection
+    adc TimeCorrection
     cmp PulseLength
     bcc SetError
 
@@ -842,71 +820,71 @@ ClassifyPulse:
 ToLongLong:
     jmp LongLong
 
-;; A pulse longer than a marker: once byte sync is found, the byte's <Tape::ReadError> is set.
+;; A pulse longer than a marker: once byte sync is found, the byte's <ReadError> is set.
 ;; Also: SRER (K64R1, K64R2, K64R3)
 SetError:
-    lda Tape::SyncFound
+    lda SyncFound
     beq CheckTimer
-    sta Tape::ReadError
+    sta ReadError
     bne CheckTimer                  ; always
 
-;; A short pulse: <Tape::ZeroesCount> up.
+;; A short pulse: <ZeroesCount> up.
 ;; Also: RADX2 (K64R1, K64R2, K64R3)
 Short:
-    inc Tape::ZeroesCount
+    inc ZeroesCount
     bcs Servo                       ; always: the compare set carry
 
-;; A long pulse: <Tape::ZeroesCount> down.
+;; A long pulse: <ZeroesCount> down.
 ;; Also: RADL (K64R1, K64R2, K64R3)
 One:
-    dec Tape::ZeroesCount
+    dec ZeroesCount
 
-;; Adds the pulse's distance from its ideal (its limit less <IDEAL_MARGIN>) to <Tape::TimingAdjust>, and moves to the
-;; dipole's other pulse. After the first, keeps its kind in <FirstPulse>.
+;; Adds the pulse's distance from its ideal (its limit less <IDEAL_MARGIN>) to <TimingAdjust>, and moves to the dipole's
+;; other pulse. After the first, keeps its kind in <FirstPulse>.
 ;; Also: RAD5 (K64R1, K64R2, K64R3)
 Servo:
     sec
     sbc #IDEAL_MARGIN
     sbc PulseLength
-    adc Tape::TimingAdjust
-    sta Tape::TimingAdjust
-    lda Tape::Dipole
+    adc TimingAdjust
+    sta TimingAdjust
+    lda Dipole
     eor #1
-    sta Tape::Dipole
+    sta Dipole
     beq SecondHalf
     stx FirstPulse
 
 ;; Once byte sync is found, checks whether timer A has run out, the bit's time up: its flag in this interrupt's
-;; flags (<Tape::InterruptFlags>), or <Tape::TimeoutPending> still 0 from the last time out. Otherwise returns.
+;; flags (<InterruptFlags>), or <TimeoutPending> still 0 from the last time out. Otherwise returns.
 ;; Also: RDBK (K64R1, K64R2, K64R3)
 CheckTimer:
-    lda Tape::SyncFound
+    lda SyncFound
     beq Return
-    lda Tape::InterruptFlags
+    lda InterruptFlags
     and #CIA_INTERRUPT_TIMER_A
     bne TimedOut
-    lda Tape::TimeoutPending
+    lda TimeoutPending
     bne Return
 
-;; The bit's time is up: it ends with what came, X as its second pulse (a pulse out of range has set <Tape::ReadError>);
-;; after the parity bit, on to <LongLong>, for the marker. <Tape::TimeoutPending> is cleared until <SetTimeout> sets the
-;; timer again.
+;; The bit's time is up: it ends with what came, X as its second pulse (a pulse out of range has set <ReadError>); after
+;; the parity bit, on to <LongLong>, for the marker. <TimeoutPending> is cleared until <SetTimeout> sets the timer
+;; again.
 ;; Also: RADKX (K64R1, K64R2, K64R3)
 TimedOut:
     lda #0
-    sta Tape::Dipole
-    sta Tape::TimeoutPending
-    lda Tape::BitCount
+    sta Dipole
+    sta TimeoutPending
+    lda BitCount
     bpl DataBit
     bmi ToLongLong                  ; always
 
 ;; After the parity bit: timer A set for the marker, and the parity, over the nine bits' second pulses, must come to
-;; 0, or the byte's <Tape::ReadError> is set.
+;; 0, or the byte's <ReadError> is set.
 ;; Also: RADP (K64R1, K64R2, K64R3)
 CheckParity:
     ldx #PARITY_TIMEOUT
     jsr SetTimeout
-    lda Tape::Parity
+    lda Parity
     bne SetError
 
 ;; Returns from the interrupt.
@@ -914,52 +892,51 @@ CheckParity:
 Return:
     jmp Interrupts::NmiHandler::Return
 
-;; The dipole's second pulse: moves <Tape::TimeCorrection> one step by <Tape::TimingAdjust>'s sign, down for pulses that
-;; came short, up for long ones.
+;; The dipole's second pulse: moves <TimeCorrection> one step by <TimingAdjust>'s sign, down for pulses that came short,
+;; up for long ones.
 ;; Also: RAD3 (K64R1, K64R2, K64R3)
 SecondHalf:
-    lda Tape::TimingAdjust
+    lda TimingAdjust
     beq CompareHalves
     bmi Slower
-    dec Tape::TimeCorrection
-    .byte $2C                       ; bit absolute: skips the inc
+    dec TimeCorrection
+    .byte OPCODE_BIT                ; skips the inc
 
 ;; The pulses came long: each limit later.
 ;; Also: ROUT2 (K64R1, K64R2, K64R3)
 Slower:
-    inc Tape::TimeCorrection
+    inc TimeCorrection
 
 ;; Compares the dipole's two pulses. Unlike, they are a data bit. Two longs are an error; two shorts are a leader's, and
-;; once <Tape::ZeroesCount> has counted <SYNC_SHORTS> more short pulses than long (about 8 dipoles), they set
-;; <Tape::BlockSync>.
+;; once <ZeroesCount> has counted <SYNC_SHORTS> more short pulses than long (about 8 dipoles), they set <BlockSync>.
 ;; Also: ROUT1 (K64R1, K64R2, K64R3)
 CompareHalves:
     lda #0
-    sta Tape::TimingAdjust
+    sta TimingAdjust
     cpx FirstPulse
     bne DataBit
     txa
     bne SetError
-    lda Tape::ZeroesCount
+    lda ZeroesCount
     bmi CheckTimer
     cmp #SYNC_SHORTS
     bcc CheckTimer
-    sta Tape::BlockSync
+    sta BlockSync
     bcs CheckTimer                  ; always
 
 ;; A data bit: the second pulse added to the parity; once byte sync is found, the first pulse's kind (the bit's value)
-;; shifted into <Tape::ByteBuffer>, and timer A set for the next bit. The ninth is the parity bit.
+;; shifted into <ByteBuffer>, and timer A set for the next bit. The ninth is the parity bit.
 ;; Also: RAD4 (K64R1, K64R2, K64R3)
 DataBit:
     txa
-    eor Tape::Parity
-    sta Tape::Parity
-    lda Tape::SyncFound
+    eor Parity
+    sta Parity
+    lda SyncFound
     beq Return
-    dec Tape::BitCount
+    dec BitCount
     bmi CheckParity
     lsr FirstPulse
-    ror Tape::ByteBuffer
+    ror ByteBuffer
     ldx #BIT_TIMEOUT
     jsr SetTimeout
     jmp Interrupts::NmiHandler::Return
@@ -968,17 +945,16 @@ DataBit:
 ;; <EndOfByte>.
 ;; Also: RAD2 (K64R1, K64R2, K64R3)
 LongLong:
-    lda Tape::BlockSync
+    lda BlockSync
     beq EndOfByte
-    lda Tape::SyncFound
+    lda SyncFound
     beq ByteMarker
 
 ;; Within a byte's bits, a marker-length pulse is taken as a long; after the parity bit, it is the next byte's marker.
-;; (On the way to <One>, A holds <Tape::BitCount>, not a limit, so <Servo> adds a wrong distance to
-;; <Tape::TimingAdjust>.)
+;; (On the way to <One>, A holds <BitCount>, not a limit, so <Servo> adds a wrong distance to <TimingAdjust>.)
 ;; Also: RAD2Y (K64R1, K64R2, K64R3)
 EndOfByte:
-    lda Tape::BitCount
+    lda BitCount
     bmi ByteMarker
     jmp One
 
@@ -990,42 +966,42 @@ ByteMarker:
     lda #MARKER_TIMEOUT
     sec
     sbc PulseLength
-    adc Tape::TimeCorrection
+    adc TimeCorrection
     asl a
     tax
     jsr SetTimeout
-    inc Tape::ByteMarkerSeen
-    lda Tape::SyncFound
+    inc ByteMarkerSeen
+    lda SyncFound
     bne PassByte
-    lda Tape::BlockSync
+    lda BlockSync
     beq ReturnFromMarker
-    sta Tape::ReadError
+    sta ReadError
     lda #0
-    sta Tape::BlockSync
+    sta BlockSync
     lda #CIA_INTERRUPTS_ON | CIA_INTERRUPT_TIMER_A
     sta Cia1InterruptControl
-    sta Tape::SyncFound
+    sta SyncFound
 
-;; Keeps <Tape::BlockSync> in <Tape::BlockSyncSaved> for the byte handler. Block sync while synchronized is the next
-;; leader, the block's end: byte sync is dropped, and timer A's interrupt goes off.
+;; Keeps <BlockSync> in <BlockSyncSaved> for the byte handler. Block sync while synchronized is the next leader, the
+;; block's end: byte sync is dropped, and timer A's interrupt goes off.
 ;; Also: RADQ2 (K64R1, K64R2, K64R3)
 PassByte:
-    lda Tape::BlockSync
-    sta Tape::BlockSyncSaved
+    lda BlockSync
+    sta BlockSyncSaved
     beq HandBack
     lda #0
-    sta Tape::SyncFound
+    sta SyncFound
     lda #CIA_INTERRUPT_TIMER_A
     sta Cia1InterruptControl
 
-;; Hands the byte just read on: <Tape::OutputCharacter> = it, <Tape::ByteErrors> = its errors and short pulses counted.
+;; Hands the byte just read on: <OutputCharacter> = it, <ByteErrors> = its errors and short pulses counted.
 ;; Also: RADK (K64R1, K64R2, K64R3)
 HandBack:
-    lda Tape::ByteBuffer
-    sta Tape::OutputCharacter
-    lda Tape::ReadError
-    ora Tape::ZeroesCount
-    sta Tape::ByteErrors
+    lda ByteBuffer
+    sta OutputCharacter
+    lda ReadError
+    ora ZeroesCount
+    sta ByteErrors
 
 ;; Returns; the byte is handled at the marker's next edge.
 ;; Also: RDBK2 (K64R1, K64R2, K64R3)
@@ -1033,30 +1009,30 @@ ReturnFromMarker:
     jmp Interrupts::NmiHandler::Return
 
 ;; The edge after a marker: a new byte begins, timer A is set for its first bit, and the byte handed on is handled.
-;; While copies are left, <Tape::ShortCountLow> follows <Tape::BlockCount>.
+;; While copies are left, <ShortCountLow> follows <BlockCount>.
 ;; Also: RADJ (K64R1, K64R2, K64R3)
 FinishByte:
     jsr NewByte
-    sta Tape::ByteMarkerSeen
+    sta ByteMarkerSeen
     ldx #BIT_TIMEOUT
     jsr SetTimeout
-    lda Tape::BlockCount
+    lda BlockCount
     beq HandleByte
-    sta Tape::ShortCountLow
+    sta ShortCountLow
 
-;; The byte handler, by <Tape::ReadMode>: passing over bytes until a leader (<READ_IGNORE>), loading (<READ_LOADING>),
+;; The byte handler, by <ReadMode>: passing over bytes until a leader (<READ_IGNORE>), loading (<READ_LOADING>),
 ;; counting the countdown down (a count), or waiting for the countdown (0).
 ;;
-;; Passing over: a leader means a countdown comes next. Without one, after the first copy (<Tape::BlockCount> 1), the
-;; bytes go on past the block's end: <STATUS_LONG_BLOCK>.
+;; Passing over: a leader means a countdown comes next. Without one, after the first copy (<BlockCount> 1), the bytes go
+;; on past the block's end: <STATUS_LONG_BLOCK>.
 ;; Also: RD15 (K64R1, K64R2, K64R3)
 HandleByte:
     lda #COUNTDOWN_COUNT
-    bit Tape::ReadMode
+    bit ReadMode
     bpl Mode
-    lda Tape::BlockSyncSaved
+    lda BlockSyncSaved
     bne WaitForSync
-    ldx Tape::BlockCount
+    ldx BlockCount
     dex
     bne Exit
     lda #STATUS_LONG_BLOCK
@@ -1067,7 +1043,7 @@ HandleByte:
 ;; Also: RD12 (K64R1, K64R2, K64R3)
 WaitForSync:
     lda #0
-    sta Tape::ReadMode
+    sta ReadMode
 
 ;; Returns from the interrupt.
 ;; Also: RD10 (K64R1, K64R2, K64R3)
@@ -1075,53 +1051,53 @@ Exit:
     jmp Interrupts::NmiHandler::Return
 
 ;; Not passing over: loading, counting down, or waiting for the countdown. A good byte while waiting is the countdown's
-;; first; its bit 7 says which copy it is, against <Tape::ShortCountLow> (even for the first copy, odd for the second).
+;; first; its bit 7 says which copy it is, against <ShortCountLow> (even for the first copy, odd for the second).
 ;; Also: RD20 (K64R1, K64R2, K64R3)
 Mode:
     bvs Loading
     bne Countdown
-    lda Tape::BlockSyncSaved
+    lda BlockSyncSaved
     bne Exit
-    lda Tape::ByteErrors
+    lda ByteErrors
     bne Exit
-    lda Tape::ShortCountLow
+    lda ShortCountLow
     lsr a
-    lda Tape::OutputCharacter
+    lda OutputCharacter
     bmi CheckBlock
     bcc IgnoreBytes
     clc
 
-;; Carry set here is the wrong copy, passed over; the right one's count goes into <Tape::ReadMode>.
+;; Carry set here is the wrong copy, passed over; the right one's count goes into <ReadMode>.
 ;; Also: RD22 (K64R1, K64R2, K64R3)
 CheckBlock:
     bcs IgnoreBytes
     and #COUNTDOWN_COUNT
-    sta Tape::ReadMode
+    sta ReadMode
 
 ;; Counts the countdown down (its later bytes are not checked); at its end, loading begins, at <Tape::LoadAddress>.
 ;; Also: RD200 (K64R1, K64R2, K64R3)
 Countdown:
-    dec Tape::ReadMode
+    dec ReadMode
     bne Exit
     lda #READ_LOADING
-    sta Tape::ReadMode
+    sta ReadMode
     jsr ResetAddress
     lda #0
-    sta Tape::ShortCountHigh
+    sta ShortCountHigh
     beq Exit                        ; always
 
 ;; Not the copy wanted: passes over bytes until the next leader.
 ;; Also: RD40 (K64R1, K64R2, K64R3)
 IgnoreBytes:
     lda #READ_IGNORE
-    sta Tape::ReadMode
+    sta ReadMode
     bne Exit                        ; always
 
 ;; While loading, a leader in the data means the block ended early, <STATUS_SHORT_BLOCK>, and the next countdown is
 ;; waited for.
 ;; Also: RD60 (K64R1, K64R2, K64R3)
 Loading:
-    lda Tape::BlockSyncSaved
+    lda BlockSyncSaved
     beq CheckEnd
     lda #STATUS_SHORT_BLOCK
     jsr Channels::ReadStatus::SetStatus
@@ -1136,64 +1112,64 @@ CheckEnd:
     bcc BeforeEnd
     jmp BlockEnd
 BeforeEnd:
-    ldx Tape::ShortCountLow
+    ldx ShortCountLow
     dex
     beq SecondPass
     lda VerifyFlag
     beq LogError
     ldy #0
-    lda Tape::OutputCharacter
+    lda OutputCharacter
     cmp (StartAddress),y
     beq LogError
     lda #1
-    sta Tape::ByteErrors
+    sta ByteErrors
 
-;; The first copy: a bad byte's address is logged in <Tape::BadBytes>, while the log has room (<BAD_BYTES_LIMIT>); a bad
-;; byte past it is <STATUS_SECOND_PASS_ERROR> at once, and is not stored. A logged byte is stored all the same.
+;; The first copy: a bad byte's address is logged in <BadBytes>, while the log has room (<BAD_BYTES_LIMIT>); a bad byte
+;; past it is <STATUS_SECOND_PASS_ERROR> at once, and is not stored. A logged byte is stored all the same.
 ;; Also: RD80 (K64R1, K64R2, K64R3)
 LogError:
-    lda Tape::ByteErrors
+    lda ByteErrors
     beq StoreByte
     ldx #BAD_BYTES_LIMIT
-    cpx Tape::FirstPassErrors
+    cpx FirstPassErrors
     bcc SecondPassError
-    ldx Tape::FirstPassErrors
+    ldx FirstPassErrors
     lda StartAddressHigh
-    sta Tape::BadBytes + 1,x
+    sta BadBytes + 1,x
     lda StartAddress
-    sta Tape::BadBytes,x
+    sta BadBytes,x
     inx
     inx
-    stx Tape::FirstPassErrors
+    stx FirstPassErrors
     jmp StoreByte
 
 ;; The second copy: only the next logged address is taken again; verifying, it is compared with memory instead.
 ;; Also: RD58 (K64R1, K64R2, K64R3)
 SecondPass:
-    ldx Tape::SecondPassErrors
-    cpx Tape::FirstPassErrors
+    ldx SecondPassErrors
+    cpx FirstPassErrors
     beq Advance
     lda StartAddress
-    cmp Tape::BadBytes,x
+    cmp BadBytes,x
     bne Advance
     lda StartAddressHigh
-    cmp Tape::BadBytes + 1,x
+    cmp BadBytes + 1,x
     bne Advance
-    inc Tape::SecondPassErrors
-    inc Tape::SecondPassErrors
+    inc SecondPassErrors
+    inc SecondPassErrors
     lda VerifyFlag
     beq CheckRetry
-    lda Tape::OutputCharacter
+    lda OutputCharacter
     ldy #0
     cmp (StartAddress),y
     beq Advance
     iny
-    sty Tape::ByteErrors
+    sty ByteErrors
 
 ;; A byte the second copy also got wrong is a second pass error; a good one is stored.
 ;; Also: RD52 (K64R1, K64R2, K64R3)
 CheckRetry:
-    lda Tape::ByteErrors
+    lda ByteErrors
     beq StoreByte
 
 ;; <IoStatus> gets <STATUS_SECOND_PASS_ERROR>.
@@ -1209,7 +1185,7 @@ StoreByte:
     lda VerifyFlag
     bne Advance
     tay
-    lda Tape::OutputCharacter
+    lda OutputCharacter
     sta (StartAddress),y
 
 ;; On to the next address; only an address that wraps to $0000 falls into the block's end.
@@ -1223,29 +1199,29 @@ Advance:
 BlockEnd:
     lda #READ_IGNORE
 
-;; <Tape::ReadMode> = A; timer A's interrupt off and the interrupt flags cleared, with interrupts masked (until the
-;; interrupt returns); one copy fewer in <Tape::BlockCount> (not below 0).
+;; <ReadMode> = A; timer A's interrupt off and the interrupt flags cleared, with interrupts masked (until the interrupt
+;; returns); one copy fewer in <BlockCount> (not below 0).
 ;; Also: RD161 (K64R1, K64R2, K64R3)
 SetMode:
-    sta Tape::ReadMode
+    sta ReadMode
     sei
     ldx #CIA_INTERRUPT_TIMER_A
     stx Cia1InterruptControl
     ldx Cia1InterruptControl
-    ldx Tape::BlockCount
+    ldx BlockCount
     dex
     bmi NextPass
-    stx Tape::BlockCount
+    stx BlockCount
 
-;; A copy fewer left in <Tape::ShortCountLow>; with none, the read is done. With no bad bytes on the first copy,
-;; <Tape::BlockCount> goes to 0: the second copy is still read through, but nothing is taken from it.
+;; A copy fewer left in <ShortCountLow>; with none, the read is done. With no bad bytes on the first copy, <BlockCount>
+;; goes to 0: the second copy is still read through, but nothing is taken from it.
 ;; Also: RD167 (K64R1, K64R2, K64R3)
 NextPass:
-    dec Tape::ShortCountLow
+    dec ShortCountLow
     beq AllRead
-    lda Tape::FirstPassErrors
+    lda FirstPassErrors
     bne ToReturn
-    sta Tape::BlockCount
+    sta BlockCount
     beq ToReturn                    ; always
 
 ;; Both copies read: <Finish> stops the tape and puts the IRQ vector back, and the checksum is worked out over memory.
@@ -1254,21 +1230,21 @@ AllRead:
     jsr Finish
     jsr ResetAddress
     ldy #0
-    sty Tape::ShortCountHigh
+    sty ShortCountHigh
 
-;; The exclusive or of every byte in memory from <Tape::LoadAddress> to <EndAddress>, in <Tape::ShortCountHigh>, against
-;; the block's checksum, the last byte read; a difference is <STATUS_CHECKSUM_ERROR>. Verifying, memory was not loaded,
-;; so this checks it.
+;; The exclusive or of every byte in memory from <Tape::LoadAddress> to <EndAddress>, in <ShortCountHigh>, against the
+;; block's checksum, the last byte read; a difference is <STATUS_CHECKSUM_ERROR>. Verifying, memory was not loaded, so
+;; this checks it.
 ;; Also: VPRTY (K64R1, K64R2, K64R3)
 Checksum:
     lda (StartAddress),y
-    eor Tape::ShortCountHigh
-    sta Tape::ShortCountHigh
+    eor ShortCountHigh
+    sta ShortCountHigh
     jsr NextAddress
     jsr CompareAddresses
     bcc Checksum
-    lda Tape::ShortCountHigh
-    eor Tape::OutputCharacter
+    lda ShortCountHigh
+    eor OutputCharacter
     beq ToReturn
     lda #STATUS_CHECKSUM_ERROR
     jsr Channels::ReadStatus::SetStatus
@@ -1285,7 +1261,7 @@ ToReturn:
 ;; Keeps: X, Y
 ;; Also: RD300 (K64R1, K64R2, K64R3)
 .proc ResetAddress
-    lda Tape::LoadAddressHigh
+    lda LoadAddressHigh
     sta StartAddressHigh
     lda Tape::LoadAddress
     sta StartAddress
@@ -1293,30 +1269,29 @@ ToReturn:
 .endproc
 
 ;; Clears the counters for a new byte: 8 bits to come, the first pulse of a dipole, no error, even parity and no pulses
-;; counted. Writing, <Tape::ReadError> and <Tape::ZeroesCount> say the marker's halves are written, so it clears those
-;; too.
-;; Out: A = 0, zero = set, Tape::BitCount = 8, Tape::Dipole = 0, Tape::ReadError = 0, Tape::Parity = 0,
-;;   Tape::ZeroesCount = 0
+;; counted. Writing, <ReadError> and <ZeroesCount> say the marker's halves are written, so it clears those too.
+;; Out: A = 0, zero = set, BitCount = 8, Dipole = 0, ReadError = 0, Parity = 0,
+;;   ZeroesCount = 0
 ;; Keeps: X, Y
 ;; Also: NEWCH (K64R1, K64R2, K64R3)
 .proc NewByte
     lda #8
-    sta Tape::BitCount
+    sta BitCount
     lda #0
-    sta Tape::Dipole
-    sta Tape::ReadError
-    sta Tape::Parity
-    sta Tape::ZeroesCount
+    sta Dipole
+    sta ReadError
+    sta Parity
+    sta ZeroesCount
     rts
 .endproc
 
 ;; Writes half a pulse: loads and starts timer B, whose interrupt ends the half, and toggles the cassette's write line.
-;; The half is a short's or a long's by <Tape::OutputCharacter>'s bit 0 (0 short, 1 long). Reading the interrupt flags
+;; The half is a short's or a long's by <OutputCharacter>'s bit 0 (0 short, 1 long). Reading the interrupt flags
 ;; acknowledges the timer's last interrupt.
 ;;
 ;; The line is low between operations, so it is low again when a pulse is done, unless STOP ended a write in a pulse's
 ;; first half: <Finish> leaves the line as it is (the VIC-20's sets it low).
-;; In: Tape::OutputCharacter = the bit in bit 0
+;; In: OutputCharacter = the bit in bit 0
 ;; Out: zero = set when the line went low (the pulse is done), A = the line's bit, X = 0
 ;; Keeps: Y
 ;; Entry:
@@ -1325,7 +1300,7 @@ ToReturn:
 ;;   TimeHigh = a half of X times 256 plus A counts; X is kept
 ;; Also: WRITE (K64R1, K64R2, K64R3)
 .proc WritePulse
-    lda Tape::OutputCharacter
+    lda OutputCharacter
     lsr a
     lda #SHORT_HALF
     bcc Time
@@ -1349,9 +1324,9 @@ TimeHigh:
     lda #CIA_TIMER_ONE_SHOT_START
     sta Cia1ControlB
     lda ProcessorPort
-    eor #WRITE_LINE
+    eor #PORT_CASSETTE_WRITE
     sta ProcessorPort
-    and #WRITE_LINE
+    and #PORT_CASSETTE_WRITE
     rts
 .endproc
 
@@ -1366,7 +1341,7 @@ TimeHigh:
 ;; Entry:
 ;;   Interrupt = the vector's target: the marker's halves, then the bits'
 ;;   NextByte = starts a copy's next byte, from the countdown while it lasts (<WriteLeader> comes here, with
-;;     <Tape::SyncCountdown> set, when a leader ends)
+;;     <SyncCountdown> set, when a leader ends)
 ;;   ToReturn = ends the interrupt (<WriteLeader> and <AllWritten> come here)
 ;; Also: WRTL3 (K64R1, K64R2, K64R3)
 .proc WriteData
@@ -1378,13 +1353,13 @@ TimeHigh:
 ;; marker's second half goes on to <BlockDone>.
 ;; Also: WRTN (K64R1, K64R2, K64R3)
 Interrupt:
-    lda Tape::ReadError
+    lda ReadError
     bne NotLong
     lda #<MARKER_HALF
     ldx #>MARKER_HALF
     jsr WritePulse::TimeHigh
     bne Return
-    inc Tape::ReadError
+    inc ReadError
     lda BlockEnding
     bpl Return
     jmp BlockDone
@@ -1392,29 +1367,28 @@ Interrupt:
 ;; The long after the marker.
 ;; Also: WRTN1 (K64R1, K64R2, K64R3)
 NotLong:
-    lda Tape::ZeroesCount
+    lda ZeroesCount
     bne DataBit
     jsr WritePulse::Long
     bne Return
-    inc Tape::ZeroesCount
+    inc ZeroesCount
     bne Return                      ; always
 
-;; A bit: its dipole's two pulses, the second with <Tape::OutputCharacter>'s bit 0 turned over, which is added to the
-;; parity.
+;; A bit: its dipole's two pulses, the second with <OutputCharacter>'s bit 0 turned over, which is added to the parity.
 ;; Also: WRTN2 (K64R1, K64R2, K64R3)
 DataBit:
     jsr WritePulse
     bne Return
-    lda Tape::Dipole
+    lda Dipole
     eor #1
-    sta Tape::Dipole
+    sta Dipole
     beq NextBit
-    lda Tape::OutputCharacter
+    lda OutputCharacter
     eor #1
-    sta Tape::OutputCharacter
+    sta OutputCharacter
     and #1
-    eor Tape::Parity
-    sta Tape::Parity
+    eor Parity
+    sta Parity
 
 ;; Returns from the interrupt.
 ;; Also: WRT3 (K64R1, K64R2, K64R3)
@@ -1424,9 +1398,9 @@ Return:
 ;; The next bit; after the eighth the parity bit, and after that a new byte.
 ;; Also: WRT2 (K64R1, K64R2, K64R3)
 NextBit:
-    lsr Tape::OutputCharacter
-    dec Tape::BitCount
-    lda Tape::BitCount
+    lsr OutputCharacter
+    dec BitCount
+    lda BitCount
     beq ParityBit
     bpl Return
 
@@ -1435,16 +1409,16 @@ NextBit:
 NextByte:
     jsr NewByte
     cli
-    lda Tape::SyncCountdown
+    lda SyncCountdown
     beq DataByte
     ldx #0
     stx WriteChecksum
 
-;; The countdown's next byte: its count, A, one fewer left in <Tape::SyncCountdown>.
+;; The countdown's next byte: its count, A, one fewer left in <SyncCountdown>.
 ;; Also: WRTS1 (K64R1, K64R2, K64R3)
 NextCount:
-    dec Tape::SyncCountdown
-    ldx Tape::BlockCount
+    dec SyncCountdown
+    ldx BlockCount
     cpx #BLOCK_COPIES
     bne CountByte
     ora #FIRST_COPY
@@ -1452,7 +1426,7 @@ NextCount:
 ;; A countdown byte, 9 to 1, with <FIRST_COPY> set on the first copy.
 ;; Also: WRT61 (K64R1, K64R2, K64R3)
 CountByte:
-    sta Tape::OutputCharacter
+    sta OutputCharacter
     bne Return                      ; always
 
 ;; At <EndAddress>, the checksum is next, marked by one past <StartAddressHigh>; past it, the block's end.
@@ -1463,7 +1437,7 @@ DataByte:
     bne WriteData
     inc StartAddressHigh
     lda WriteChecksum
-    sta Tape::OutputCharacter
+    sta OutputCharacter
     bcs Return                      ; always
 
 ;; The next data byte, added to the checksum. Only an address that wraps to $0000 falls into <ParityBit>.
@@ -1471,7 +1445,7 @@ DataByte:
 FetchByte:
     ldy #0
     lda (StartAddress),y
-    sta Tape::OutputCharacter
+    sta OutputCharacter
     eor WriteChecksum
     sta WriteChecksum
     jsr NextAddress
@@ -1480,9 +1454,9 @@ FetchByte:
 ;; The parity bit: 1 when the byte's 1s are even, so that they come out odd.
 ;; Also: WRT4 (K64R1, K64R2, K64R3)
 ParityBit:
-    lda Tape::Parity
+    lda Parity
     eor #1
-    sta Tape::OutputCharacter
+    sta OutputCharacter
 
 ;; On to the interrupt's end.
 ;; Also: WRTBK (K64R1, K64R2, K64R3)
@@ -1492,7 +1466,7 @@ ToReturn:
 ;; A copy is written. After the last, the motor goes off first, so the last trailer goes out as the tape stops.
 ;; Also: WRNC (K64R1, K64R2, K64R3)
 BlockDone:
-    dec Tape::BlockCount
+    dec BlockCount
     bne Trailer
     jsr MotorOff
 
@@ -1500,71 +1474,71 @@ BlockDone:
 ;; Also: WREND (K64R1, K64R2, K64R3)
 Trailer:
     lda #TRAILER_LENGTH
-    sta Tape::ShortCountLow
+    sta ShortCountLow
     ldx #LEADER_HANDLER
     sei
     jsr SetIrqVector
     bne ToReturn                    ; always: the handler's high byte is not 0
 .endproc
 
-;; The IRQ handler while writing a leader or a trailer of short pulses, counted in <Tape::ShortCountLow> and
-;; <Tape::ShortCountHigh>. At its end, the data's handler takes over with a new countdown, or after the last copy's
-;; trailer <AllWritten> ends the operation.
+;; The IRQ handler while writing a leader or a trailer of short pulses, counted in <ShortCountLow> and <ShortCountHigh>.
+;; At its end, the data's handler takes over with a new countdown, or after the last copy's trailer <AllWritten> ends
+;; the operation.
 ;;
-;; <Tape::ShortCountLow> is not set for a leader, so its first count runs from what the byte holds (0 after a tape
-;; operation, so 256). It runs from the kernal's IRQ entry, as <WriteData> does.
+;; <ShortCountLow> is not set for a leader, so its first count runs from what the byte holds (0 after a tape operation,
+;; so 256). It runs from the kernal's IRQ entry, as <WriteData> does.
 ;; Also: WRTZ (K64R1, K64R2, K64R3)
 .proc WriteLeader
     ; A pulse; each 256 a new byte's counters for the data.
     lda #LEADER_HALF
     jsr WritePulse::Time
     bne WriteData::ToReturn
-    dec Tape::ShortCountLow
+    dec ShortCountLow
     bne WriteData::ToReturn
     jsr NewByte
-    dec Tape::ShortCountHigh
+    dec ShortCountHigh
     bpl WriteData::ToReturn
 
-    ; The leader done: the data's handler, SHCNH at 0 for the trailer.
+    ; The leader done: the data's handler, ShortCountHigh at 0 for the trailer.
     ldx #DATA_HANDLER
     jsr SetIrqVector
     cli
-    inc Tape::ShortCountHigh
-    lda Tape::BlockCount
-    beq Tape::AllWritten
+    inc ShortCountHigh
+    lda BlockCount
+    beq AllWritten
 
     ; A copy to write: from its start, after the countdown, the block's end not yet marked.
     jsr ResetAddress
     ldx #COUNTDOWN_LENGTH
-    stx Tape::SyncCountdown
+    stx SyncCountdown
     stx BlockEnding
     bne WriteData::NextByte         ; always
 .endproc
 
 ;; Ends a tape operation: the screen shown again, the motor off, CIA 1's interrupts off and then the jiffy timer and its
 ;; interrupt started again (<Startup::InitializeIo::StartJiffyTimer>, which also sets the serial bus's clock line as
-;; start-up does), and the IRQ vector put back from <Tape::SavedIrq> if it holds one. Interrupts are masked meanwhile,
-;; and the status register is put back. The write line is left as it is.
-;; In: Tape::SavedIrq = the vector to put back, or a high byte of 0 for none
-;; Out: IrqVector = the vector kept in <Tape::SavedIrq>, if any
+;; start-up does), and the IRQ vector put back from <SavedIrq> if it holds one. Interrupts are masked meanwhile, and the
+;; status register is put back. The write line is left as it is.
+;; In: SavedIrq = the vector to put back, or a high byte of 0 for none
+;; Out: IrqVector = the vector kept in <SavedIrq>, if any
 ;; Keeps: X, Y, P
 ;; Also: TNIF (K64R1, K64R2, K64R3)
 .proc Finish
     php
     sei
-    lda VicControl
-    ora #SCREEN_VISIBLE
-    sta VicControl
+    lda VicControl1
+    ora #VIC_DISPLAY_ON
+    sta VicControl1
     jsr MotorOff
     lda #CIA_INTERRUPTS_ALL
     sta Cia1InterruptControl
     jsr Startup::InitializeIo::StartJiffyTimer
 
     ; The vector, if one was kept.
-    lda Tape::SavedIrq + 1
+    lda SavedIrq + 1
     beq Done
     sta IrqVector + 1
-    lda Tape::SavedIrq
+    lda SavedIrq
     sta IrqVector
 
 ;; Puts the status register back and returns.
@@ -1579,19 +1553,19 @@ Done:
 ;; Also: STKY (K64R1, K64R2, K64R3)
 .proc AllWritten
     jsr Finish
-    beq WriteData::ToReturn         ; always: Finish puts back the zero flag from FSBLK's test
+    beq WriteData::ToReturn         ; always: Finish puts back the zero flag from BlockCount's test
 .endproc
 
-;; Points <IrqVector> at the tape's handler X names in <Tape::InterruptHandlers>: <LEADER_HANDLER>, <DATA_HANDLER>, 12
-;; for the kernal's own IRQ, or <READ_HANDLER>.
+;; Points <IrqVector> at the tape's handler X names in <InterruptHandlers>: <LEADER_HANDLER>, <DATA_HANDLER>, 12 for the
+;; kernal's own IRQ, or <READ_HANDLER>.
 ;; In: X = the handler's number
 ;; Out: IrqVector = the handler, A = its high byte, zero = clear
 ;; Keeps: X, Y
 ;; Also: BSIV (K64R1, K64R2, K64R3)
 .proc SetIrqVector
-    lda Tape::InterruptHandlers - LEADER_HANDLER,x
+    lda InterruptHandlers - LEADER_HANDLER,x
     sta IrqVector
-    lda Tape::InterruptHandlers + 1 - LEADER_HANDLER,x
+    lda InterruptHandlers + 1 - LEADER_HANDLER,x
     sta IrqVector + 1
     rts
 .endproc
@@ -1602,7 +1576,7 @@ Done:
 ;; Also: TNOF (K64R1, K64R2, K64R3)
 .proc MotorOff
     lda ProcessorPort
-    ora #MOTOR_OFF
+    ora #PORT_CASSETTE_MOTOR_OFF
     sta ProcessorPort
     rts
 .endproc

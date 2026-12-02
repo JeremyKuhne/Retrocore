@@ -6,37 +6,20 @@
 ; errors. RS-232's OPEN sits among them. The same addresses in all three chips, 901227-01, -02 and -03; only RS-232's
 ; OPEN differs between them.
 
-; Shared values this part uses, with the VIC-20 kernal's names (its Kernal.Equates.asm has them); kept here until
-; they are merged with this kernal's Kernal.Equates.asm.
-
-; The kernal's error numbers, which <Channels::Error> returns in A.
-
-;; Written to a 6526 CIA's interrupt control register: with bit 7 clear, each enable bit whose bit is set here is
-;; cleared, and bits 0-4 are all five of the CIA's interrupts, so this turns every one of them off.
-CIA_INTERRUPTS_OFF = $7F
-
 ; RS-232: the values its OPEN and CLOSE use (the rest of RS-232 is in Kernal.Rs232.asm).
 .scope Rs232 continued
 
-;; How many bytes of the file name OPEN takes as RS-232's settings: <Rs232::Control>, <Rs232::Command> and the two bytes
-;; of <Rs232::HalfBitTime>.
+;; How many bytes of the file name OPEN takes as RS-232's settings: <Control>, <Command> and the two bytes of
+;; <HalfBitTime>.
 PARAMETER_BYTES = 4
 
 ;; What RS-232's OPEN and CLOSE return in A, with carry set: BASIC's I/O error check takes $F0 as a signal, not an
 ;; error, sets its own top of memory to X and Y and clears its variables (a CLR), since the buffers moved the top.
 MEMORY_TOP_MOVED = $F0
 
-;; <Rs232::Control>'s bits 0-3: the baud rate, 1 to 10 for 50 to 2400 baud, an index into the baud rate tables; 0 for
-;; the rate in <Rs232::HalfBitTime>.
+;; <Control>'s bits 0-3: the baud rate, 1 to 10 for 50 to 2400 baud, an index into the baud rate tables; 0 for the rate
+;; in <HalfBitTime>.
 CONTROL_BAUD_RATE = %00001111
-
-; The user port's lines, in CIA 2's ports.
-
-; The bits of <Rs232::Status>, RS-232's status, which BASIC's ST reads for device 2.
-
-;; Bit 5: DCD, Data Carrier Detect, was missing, as Commodore's listings call it; CHRIN tests it, but nothing in the
-;; kernal sets it.
-STATUS_NO_DCD = %00100000
 
 .endscope
 
@@ -268,7 +251,7 @@ NotScreen:
 
     ; The byte after it is 0: this character is the file's last.
     lda #STATUS_END_OF_FILE
-    jsr Channels::ReadStatus::SetStatus
+    jsr ReadStatus::SetStatus
 
 ;; Puts back the byte looked at, for the next call, and returns the character with X restored; carry clear.
 ;; Also: JTG35 (K64R1, K64R2, K64R3)
@@ -632,14 +615,14 @@ Found:
 
     ; Each buffer's page goes back: the top of memory, in X and Y, a page higher for each.
     jsr Startup::MemoryTop::Read
-    lda Rs232::InputBuffer+1
+    lda Rs232::InputBuffer + 1
     beq InputFreed
     iny
 
 ;; The input buffer's page is back, if it had one; now the output buffer's.
 ;; Also: CLS010 (K64R1, K64R2, K64R3)
 InputFreed:
-    lda Rs232::OutputBuffer+1
+    lda Rs232::OutputBuffer + 1
     beq Deallocate
     iny
 
@@ -647,8 +630,8 @@ InputFreed:
 ;; Also: CLS020 (K64R1, K64R2, K64R3)
 Deallocate:
     lda #0
-    sta Rs232::InputBuffer+1
-    sta Rs232::OutputBuffer+1
+    sta Rs232::InputBuffer + 1
+    sta Rs232::OutputBuffer + 1
     jmp Rs232::Open::LowerMemoryTop
 
 ;; The tape: a file being read needs nothing; one being written gets its end-of-file 0 in the buffer, through
@@ -917,7 +900,7 @@ Write:
 ;; block's type byte, <TAPE_DATA>, for one being written.
 ;; Also: OP171 (K64R1, K64R2, K64R3)
 SetBuffer:
-    lda #TAPE_BUFFER_SIZE-1
+    lda #TAPE_BUFFER_SIZE - 1
     ldy SecondaryAddress
     cpy #SECONDARY_TAPE_READ
     beq SetIndex
@@ -1008,21 +991,21 @@ Unlisten:
 ;; four bytes as the settings, the bit time for the baud rate, and a 256-byte buffer each way, taken from the top of
 ;; memory.
 ;;
-;; The name's bytes go to <Rs232::Control> (the baud rate, word length and stop bits) and <Rs232::Command> (parity,
-;; duplex and handshake), as a 6551's registers have them, and to the two bytes of <Rs232::HalfBitTime>, a rate of the
-;; caller's own. The bit time, <Rs232::BitTime>, is twice a half bit's time less <START_BIT_LATENCY> plus twice
-;; <START_BIT_LATENCY>: a whole bit's time, in clock cycles.
+;; The name's bytes go to <Control> (the baud rate, word length and stop bits) and <Command> (parity, duplex and
+;; handshake), as a 6551's registers have them, and to the two bytes of <HalfBitTime>, a rate of the caller's own. The
+;; bit time, <Rs232::BitTime>, is twice a half bit's time less <START_BIT_LATENCY> plus twice <START_BIT_LATENCY>: a
+;; whole bit's time, in clock cycles.
 ;;
-;; In 901227-01 the half bit's time is the baud rate's entry in <Rs232::BaudRates>, worked out for a 1 MHz clock, or
-;; <Rs232::HalfBitTime> for rate 0. 901227-02 and -03 take the entry from <Rs232::BaudRates> on an NTSC machine and from
-;; the PAL table they add in the patch area on a PAL one (as the TV standard flag they add says), for the two machines'
-;; clocks, and keep it in <Rs232::HalfBitTime>, from which the NMI also times the start bit; rate 0 still uses
-;; <Rs232::HalfBitTime> as given. In every revision, rates 11 to 15 read past the tables' ten entries.
+;; In 901227-01 the half bit's time is the baud rate's entry in <BaudRates>, worked out for a 1 MHz clock, or
+;; <HalfBitTime> for rate 0. 901227-02 and -03 take the entry from <BaudRates> on an NTSC machine and from the PAL table
+;; they add in the patch area on a PAL one (as the TV standard flag they add says), for the two machines' clocks, and
+;; keep it in <HalfBitTime>, from which the NMI also times the start bit; rate 0 still uses <HalfBitTime> as given. In
+;; every revision, rates 11 to 15 read past the tables' ten entries.
 ;;
-;; With x-line handshaking (<Rs232::Command>'s bit 0), DSR (bit 7 of <Cia2PortB>) must be on. In 901227-01 it returns at
-;; once if it isn't, through <Rs232::SelectOutput::DsrError>, with <Rs232::Status> = <STATUS_NO_DSR>, carry clear and no
-;; buffers: a buffer pointer still 0 would then put RS-232's bytes in page 0 once the file is used. 901227-02 and -03
-;; call <Rs232::SelectOutput::DsrError> and go on, so the buffers are always there.
+;; With x-line handshaking (<Command>'s bit 0), DSR (bit 7 of <Cia2PortB>) must be on. In 901227-01 it returns at once
+;; if it isn't, through <SelectOutput::DsrError>, with <Status> = <STATUS_NO_DSR>, carry clear and no buffers: a buffer
+;; pointer still 0 would then put RS-232's bytes in page 0 once the file is used. 901227-02 and -03 call
+;; <SelectOutput::DsrError> and go on, so the buffers are always there.
 ;; In: FileName = the settings, FileNameLength = how many, up to 4
 ;; Out: carry = set, A = <MEMORY_TOP_MOVED>, X = the new top of memory's low byte, Y = its high byte
 ;; Errors: carry = clear, A = <STATUS_NO_DSR>, in 901227-01 when x-line handshaking finds DSR off
@@ -1032,73 +1015,73 @@ Unlisten:
 ;; Also: OPN232 (K64R1, K64R2, K64R3)
 .proc Open
     jsr ResetPort
-    sty Rs232::Status
+    sty Status
 
-;; Up to four bytes of the file name, into <Rs232::Control> and on.
+;; Up to four bytes of the file name, into <Control> and on.
 ;; Also: OPN020 (K64R1, K64R2, K64R3)
 CopyParameters:
     cpy FileNameLength
     beq Bits
     lda (FileName),y
-    sta Rs232::Control,y
+    sta Control,y
     iny
     cpy #PARAMETER_BYTES
     bne CopyParameters
 
-;; <Rs232::WordBits> = <Rs232::CountWordBits>'s count: the word's bits plus one. Then the baud rate.
+;; <WordBits> = <CountWordBits>'s count: the word's bits plus one. Then the baud rate.
 ;; Also: OPN025 (K64R1, K64R2, K64R3)
 Bits:
-    jsr Rs232::CountWordBits
-    stx Rs232::WordBits
-    lda Rs232::Control
+    jsr CountWordBits
+    stx WordBits
+    lda Control
     and #CONTROL_BAUD_RATE
 .if REVISION = 1
-    ; 901227-01: rates 1 to 15 from the table at BaudTime; rate 0 from M51AJB, doubled here.
+    ; 901227-01: rates 1 to 15 from the table at BaudTime; rate 0 from HalfBitTime, doubled here.
     bne BaudTime
 .else
-    ; 901227-02 and -03: rates 1 to 15 from the standard's table into M51AJB; rate 0 keeps M51AJB as it is.
+    ; 901227-02 and -03: rates 1 to 15 from the standard's table into HalfBitTime; rate 0 keeps it as it is.
     beq BitTime
     asl a
     tax
     lda PalSystem
     bne PalRate
-    ldy Rs232::BaudRates-1,x
-    lda Rs232::BaudRates-2,x
+    ldy BaudRates - 1,x
+    lda BaudRates - 2,x
     jmp StoreRate
 
-;; PAL: the rate's entry in <Rs232::PalBaudRates>.
+;; PAL: the rate's entry in <PalBaudRates>.
 ;; Also: OPN026 (K64R2, K64R3)
 PalRate:
-    ldy Rs232::PalBaudRates-1,x
-    lda Rs232::PalBaudRates-2,x
+    ldy PalBaudRates - 1,x
+    lda PalBaudRates - 2,x
 
-;; <Rs232::HalfBitTime> = the rate's entry, the half bit's time less <START_BIT_LATENCY>.
+;; <HalfBitTime> = the rate's entry, the half bit's time less <START_BIT_LATENCY>.
 ;; Also: OPN027 (K64R2, K64R3)
 StoreRate:
-    sty Rs232::HalfBitTime+1
-    sta Rs232::HalfBitTime
+    sty HalfBitTime + 1
+    sta HalfBitTime
 
-;; <Rs232::BitTime> = twice <Rs232::HalfBitTime> plus twice <START_BIT_LATENCY>, the doubling started here and finished
-;; by <Rs232::SetBitTime>.
+;; <Rs232::BitTime> = twice <HalfBitTime> plus twice <START_BIT_LATENCY>, the doubling started here and finished by
+;; <SetBitTime>.
 ;; Also: OPN028 (K64R2, K64R3)
 BitTime:
 .endif
-    lda Rs232::HalfBitTime
+    lda HalfBitTime
     asl a
 .if REVISION = 1
     tay
-    lda Rs232::HalfBitTime+1
+    lda HalfBitTime + 1
     jmp AddLatency
 
-;; A rate from the table: its entry in <Rs232::BaudRates>, doubled.
+;; A rate from the table: its entry in <BaudRates>, doubled.
 ;; Also: OPN010 (K64R1)
 BaudTime:
     asl a
     tax
-    lda Rs232::BaudRates-2,x
+    lda BaudRates - 2,x
     asl a
     tay
-    lda Rs232::BaudRates-1,x
+    lda BaudRates - 1,x
 
 ;; <Rs232::BitTime> = the doubled time, its low byte in Y and the high byte's carry still to come in, plus twice
 ;; <START_BIT_LATENCY>.
@@ -1107,20 +1090,20 @@ AddLatency:
     rol a
     pha
     tya
-    adc #START_BIT_LATENCY+START_BIT_LATENCY
+    adc #START_BIT_LATENCY + START_BIT_LATENCY
     sta Rs232::BitTime
     pla
     adc #0
-    sta Rs232::BitTime+1
+    sta Rs232::BitTime + 1
 .else
-    jsr Rs232::SetBitTime
+    jsr SetBitTime
 .endif
 
-;; With x-line handshaking (<Rs232::Command>'s bit 0), DSR (<Cia2PortB>'s bit 7) must be on, or
-;; <Rs232::SelectOutput::DsrError> records it missing.
+;; With x-line handshaking (<Command>'s bit 0), DSR (<Cia2PortB>'s bit 7) must be on, or <SelectOutput::DsrError>
+;; records it missing.
 ;; Also: OPN030 (K64R1, K64R2, K64R3)
 CheckDsr:
-    lda Rs232::Command
+    lda Command
     lsr a
     bcc ResetBuffers
     lda Cia2PortB
@@ -1128,39 +1111,39 @@ CheckDsr:
     bcs ResetBuffers
 .if REVISION = 1
     ; 901227-01 returns from OPEN here, with no buffers.
-    jmp Rs232::SelectOutput::DsrError
+    jmp SelectOutput::DsrError
 .else
     ; 901227-02 and -03 record the error and take the buffers all the same.
-    jsr Rs232::SelectOutput::DsrError
+    jsr SelectOutput::DsrError
 .endif
 
 ;; Both buffers empty.
 ;; Also: OPN050 (K64R1, K64R2, K64R3)
 ResetBuffers:
-    lda Rs232::InputEnd
-    sta Rs232::InputStart
-    lda Rs232::OutputEnd
-    sta Rs232::OutputStart
+    lda InputEnd
+    sta InputStart
+    lda OutputEnd
+    sta OutputStart
 
 ;; The input buffer, if it has no page yet, gets the one below the top of memory, which <Startup::MemoryTop::Read>
 ;; leaves in X and Y.
 ;; Also: OPN055 (K64R1, K64R2, K64R3)
 TakeInputPage:
     jsr Startup::MemoryTop::Read
-    lda Rs232::InputBuffer+1
+    lda Rs232::InputBuffer + 1
     bne TakeOutputPage
     dey
-    sty Rs232::InputBuffer+1
+    sty Rs232::InputBuffer + 1
     stx Rs232::InputBuffer
 
 ;; The output buffer, if it has no page yet, gets the one below that.
 ;; Also: OPN060 (K64R1, K64R2, K64R3)
 TakeOutputPage:
-    lda Rs232::OutputBuffer+1
+    lda OutputBuffer + 1
     bne LowerMemoryTop
     dey
-    sty Rs232::OutputBuffer+1
-    stx Rs232::OutputBuffer
+    sty OutputBuffer + 1
+    stx OutputBuffer
 
 ;; Sets the top of memory to X and Y, and returns carry set with A = <MEMORY_TOP_MOVED>, which BASIC takes as the
 ;; signal to use the new top (<Channels::Close> comes here to raise it again).
@@ -1171,22 +1154,22 @@ LowerMemoryTop:
     jmp Startup::MemoryTop::SetTop
 .endproc
 
-;; Puts RS-232's lines at rest, for OPEN and CLOSE: CIA 2's NMIs all off and none enabled in <Rs232::EnabledInterrupts>,
-;; RTS and DTR made outputs and raised, and the send line high.
+;; Puts RS-232's lines at rest, for OPEN and CLOSE: CIA 2's NMIs all off and none enabled in <EnabledInterrupts>, RTS
+;; and DTR made outputs and raised, and the send line high.
 ;; Out: Y = 0
 ;; Keeps: X
 ;; Also: CLN232 (K64R1, K64R2, K64R3)
 .proc ResetPort
-    lda #CIA_INTERRUPTS_OFF
+    lda #CIA_INTERRUPTS_ALL
     sta Cia2InterruptControl
     lda #REQUEST_TO_SEND | DATA_TERMINAL_READY
     sta Cia2DirectionB
     sta Cia2PortB
-    lda #SEND_LINE_HIGH
+    lda #CIA2_RS232_SEND
     ora Cia2PortA
     sta Cia2PortA
     ldy #0
-    sty Rs232::EnabledInterrupts
+    sty EnabledInterrupts
     rts
 .endproc
 
@@ -1201,7 +1184,7 @@ LowerMemoryTop:
 ;; Also: LOADSP (K64R1, K64R2, K64R3)
 .proc LoadToAddress
     stx LoadAddress
-    sty LoadAddress+1
+    sty LoadAddress + 1
     ; Falls into LoadThroughVector.
 .endproc
 
@@ -1280,7 +1263,7 @@ SerialDevice:
     bne Loading
     lda LoadAddress
     sta EndAddress
-    lda LoadAddress+1
+    lda LoadAddress + 1
     sta EndAddressHigh
 
 ;; LOADING or VERIFYING.
@@ -1315,7 +1298,7 @@ Receive:
     cmp (EndAddress),y
     beq Advance
     lda #STATUS_SECOND_PASS_ERROR
-    jsr Channels::ReadStatus::SetStatus
+    jsr ReadStatus::SetStatus
     .byte OPCODE_BIT                ; skips the store
 
 ;; Stores the byte (Y = 0, from <VerifyFlag>).
@@ -1405,7 +1388,7 @@ Fixed:
     sta LoadAddress
     iny
     lda (TapeBuffer),y
-    sta LoadAddress+1
+    sta LoadAddress + 1
     bcs SetEnd                      ; always taken: carry is set from the compare that matched
 
 ;; A relocatable program loads at <LoadAddress>, unless the secondary address asks for its own.
@@ -1434,15 +1417,15 @@ SetEnd:
     adc LoadAddress
     sta EndAddress
     tya
-    adc LoadAddress+1
+    adc LoadAddress + 1
     sta EndAddressHigh
     lda LoadAddress
     sta Tape::LoadAddress
-    lda LoadAddress+1
+    lda LoadAddress + 1
     sta Tape::LoadAddressHigh
     jsr PrintLoading
     jsr Tape::ReadBlock
-    .byte OPCODE_BIT_ZERO_PAGE      ; skips the CLC: carry as TRD left it, set after STOP
+    .byte OPCODE_BIT_ZERO_PAGE      ; skips the CLC: carry as Tape::ReadBlock left it, set after STOP
 
 ;; Carry clear; X and Y = the address after the last byte.
 ;; Also: LD180 (K64R1, K64R2, K64R3)
@@ -1466,11 +1449,11 @@ Done:
 .proc PrintSearching
     lda MessageMode
     bpl Done
-    ldy #SearchingMessage-Messages
+    ldy #SearchingMessage - Messages
     jsr PrintControlMessage::Always
     lda FileNameLength
     beq Done
-    ldy #ForMessage-Messages
+    ldy #ForMessage - Messages
     jsr PrintControlMessage::Always
 
 ;; Prints the file name, if there is one, whatever <MessageMode> says (<PrintSaving> comes here).
@@ -1501,10 +1484,10 @@ Done:
 ;; Keeps: X
 ;; Also: LODING (K64R1, K64R2, K64R3)
 .proc PrintLoading
-    ldy #LoadingMessage-Messages
+    ldy #LoadingMessage - Messages
     lda VerifyFlag
     beq Print
-    ldy #VerifyingMessage-Messages
+    ldy #VerifyingMessage - Messages
 
 ;; Prints the message in Y through <PrintControlMessage>.
 ;; Also: LD410 (K64R1, K64R2, K64R3)
@@ -1699,7 +1682,7 @@ WriteHeader:
     beq Success
     lda #TAPE_END_OF_TAPE
     jsr Tape::WriteHeader
-    .byte OPCODE_BIT_ZERO_PAGE      ; skips the CLC: carry as TAPEH left it
+    .byte OPCODE_BIT_ZERO_PAGE      ; skips the CLC: carry as Tape::WriteHeader left it
 
 ;; Carry clear.
 ;; Also: SV110 (K64R1, K64R2, K64R3)
@@ -1719,7 +1702,7 @@ Done:
 .proc PrintSaving
     lda MessageMode
     bpl SaveToTape::Done
-    ldy #SavingMessage-Messages
+    ldy #SavingMessage - Messages
     jsr PrintControlMessage::Always
     jmp PrintSearching::PrintName
 .endproc
@@ -1728,7 +1711,8 @@ Done:
 
 ; The jiffy clock, <JiffyClock>: three bytes that the IRQ, timed by CIA 1's timer A, counts up 60 times a second, a
 ; jiffy each time, which BASIC reads as TI and TI$. (901227-01 sets the timer for a 1 MHz clock, so its jiffies come
-; about 61.4 times a second on an NTSC machine; 901227-02 and -03 set it for each standard's clock.)
+; about 61.4 times a second on an NTSC machine and 59.1 on a PAL one; 901227-02 and -03 set it for each standard's
+; clock.)
 .scope Clock continued
 
 ;; A day's jiffies, 24 hours of 60 a second: 5,184,000.
@@ -1754,8 +1738,8 @@ SHIFT_KEY_COLUMNS = <~(1 << 1 | 1 << 6)
 ;; Out: A = the keyboard's rows for column 7
 ;; Keeps: Y
 ;; Entry:
-;;   ReadStopRow = reads the STOP key's row into <StopKeyRow>, without counting a jiffy (the NMI, for RESTORE, and the
-;;     tape's wait for the end of an operation come here)
+;;   ReadStopRow = reads the STOP key's column into <StopKeyRow>, without counting a jiffy (the NMI, for RESTORE, and
+;;     the tape's wait for the end of an operation come here)
 ;; Also: UDTIM (K64R1, K64R2, K64R3)
 .proc Tick
     ldx #0
@@ -1763,9 +1747,9 @@ SHIFT_KEY_COLUMNS = <~(1 << 1 | 1 << 6)
 ;; One jiffy more on the clock.
 ;; Also: UD20 (K64R1, K64R2, K64R3)
 Count:
-    inc JiffyClock+2
+    inc JiffyClock + 2
     bne CheckWrap
-    inc JiffyClock+1
+    inc JiffyClock + 1
     bne CheckWrap
     inc JiffyClock
 
@@ -1773,16 +1757,16 @@ Count:
 ;; Also: UD30 (K64R1, K64R2, K64R3)
 CheckWrap:
     sec
-    lda JiffyClock+2
+    lda JiffyClock + 2
     sbc #<CLOCK_WRAP
-    lda JiffyClock+1
+    lda JiffyClock + 1
     sbc #<(CLOCK_WRAP >> 8)
     lda JiffyClock
     sbc #<(CLOCK_WRAP >> 16)
     bcc ReadStopRow
     stx JiffyClock
-    stx JiffyClock+1
-    stx JiffyClock+2
+    stx JiffyClock + 1
+    stx JiffyClock + 2
 
 ;; Reads <KeyboardRows> until two reads agree; bit 7 set means STOP is up, and the rows go to <StopKeyRow>.
 ;; Also: UD60 (K64R1, K64R2, K64R3)
@@ -1820,7 +1804,7 @@ Done:
 .endproc
 
 ;; Reads the jiffy clock into A, X and Y, lowest byte first, with interrupts off so the IRQ can't count between the
-;; bytes; it falls into <Clock::Set>, which stores the same bytes back and turns interrupts on.
+;; bytes; it falls into <Set>, which stores the same bytes back and turns interrupts on.
 ;;
 ;; So it returns with interrupts on, even if they were off when it was called. The jump table's RDTIM, at $FFDE,
 ;; comes here.
@@ -1828,8 +1812,8 @@ Done:
 ;; Also: RDTIM (K64R1, K64R2, K64R3)
 .proc Read
     sei
-    lda JiffyClock+2
-    ldx JiffyClock+1
+    lda JiffyClock + 2
+    ldx JiffyClock + 1
     ldy JiffyClock
     ; Falls into Set.
 .endproc
@@ -1842,8 +1826,8 @@ Done:
 ;; Also: SETTIM (K64R1, K64R2, K64R3)
 .proc Set
     sei
-    sta JiffyClock+2
-    stx JiffyClock+1
+    sta JiffyClock + 2
+    stx JiffyClock + 1
     sty JiffyClock
     cli
     rts
@@ -1953,7 +1937,7 @@ IllegalDevice:
     jsr KernalResetChannels
 
     ; I/O ERROR # and the number, as a digit, if <MessageMode>'s bit 6 lets the error messages through.
-    ldy #Messages-Messages
+    ldy #Messages - Messages
     bit MessageMode
     bvc Return
     jsr PrintControlMessage::Always

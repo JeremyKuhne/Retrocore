@@ -1,18 +1,17 @@
 ; retrocore: style=strict ignore=unlinked-name:PAL|SCREEN -- the television standard and the kernal call SCREEN in prose
 ; COMMODORE 64 KERNAL: THE SCREEN EDITOR AND THE KEYBOARD ($E500-$ED08)
 ;
-; The screen is 25 rows of 40 columns, but the editor works in logical lines of up to two rows (80 characters): a
-; line typed or printed past a row's end takes the row below. LDTB1 holds one byte a row, which says whether the row
-; starts a line and which page of screen memory it is in; PNT points at the cursor's line, PNTR is the cursor's column
-; in it, 0 to 79, and TBLX its row on the screen. Each character's colour is in the colour RAM at $D800, at the same
-; offset as the character is in screen memory; USER points at the cursor's line there.
+; The screen is 25 rows of 40 columns, but the editor works in logical lines of up to two rows (80 characters): a line
+; typed or printed past a row's end takes the row below. Editor::LineLinks holds one byte a row, which says whether the
+; row starts a line and which page of screen memory it is in; Editor::Line points at the cursor's line, Editor::Column
+; is the cursor's column in it, 0 to 79, and Editor::Row its row on the screen. Each character's colour is in the colour
+; RAM at $D800, at the same offset as the character is in screen memory; Editor::ColourLine points at the cursor's line
+; there.
 ;
 ; The 64's editor is the VIC-20's, for the VIC-II and two rows a line. Its three revisions differ here: -03 makes
-; PlaceCursor point USER at the line too, compares the cursor's row with the input row before going back to the
-; line's start (FindInputRow), and clears rows in the text colour, where -02 clears them in the background colour
+; PlaceCursor point Editor::ColourLine at the line too, compares the cursor's row with the input row before going back
+; to the line's start (FindInputRow), and clears rows in the text colour, where -02 clears them in the background colour
 ; and -01 in white; -02 and -03 also set the VIC-II's raster compare to line 311, for start-up's test of PAL.
-
-; The devices and the colour CINT starts with. The VIC-20's kernal keeps these in its equates.
 
 .scope Editor continued
 
@@ -97,7 +96,7 @@ PI_SCREEN_CODE = $5E
 ;; The characters shifted RUN/STOP types, the length of <RunKeyText>.
 RUN_KEY_TEXT_LENGTH = 9
 
-; The line links in LDTB1.
+; The line links in LineLinks.
 
 ;; A link's bit 7: the row starts a logical line; clear, it continues the row above.
 LINE_START = $80
@@ -114,16 +113,13 @@ LINKS_END = $FF
 ;; The VIC-II's registers, $D000-$D02E, that <InitializeVic> sets.
 VIC_REGISTER_COUNT = 47
 
-;; The VIC-II's register 24's bit 1: the characters from $1800, the set with lower case, rather than from $1000.
-LOWER_CASE_SET = $02
-
 ;; <CaseSwitchLock>'s bit 7: SHIFT with C= does not switch the character set.
 CASE_LOCKED = $80
 
 ; The cursor.
 
-;; Jiffies to the cursor's first blink at start-up. <Initialize> also puts it in <Editor::BlinkOff>, so the cursor does
-;; not blink until input waits for a key.
+;; Jiffies to the cursor's first blink at start-up. <Initialize> also puts it in <BlinkOff>, so the cursor does not
+;; blink until input waits for a key.
 BLINK_START = 12
 
 ;; Jiffies to the cursor's next blink after a character is put on the screen.
@@ -132,11 +128,11 @@ BLINK_AFTER_PRINT = 2
 ;; The colour codes in <ColourCodes>, one for each of the sixteen character colours.
 COLOUR_CODE_COUNT = 16
 
-; The keyboard. Its 64 keys are a matrix of 8 columns and 8 rows, on CIA 1: COLM, its port A, drives the columns, a
-; bit low for each column read, and ROWS, its port B, reads the rows, a bit low for each key down in those columns. A
-; key's matrix code is its column times 8 plus its row.
+; The keyboard. Its 64 keys are a matrix of 8 columns and 8 rows, on CIA 1: KeyboardColumns, its port A, drives the
+; columns, a bit low for each column read, and KeyboardRows, its port B, reads the rows, a bit low for each key down in
+; those columns. A key's matrix code is its column times 8 plus its row.
 
-;; The matrix code <Editor::KeyDown> and <Editor::LastKey> hold when no key is down, which each key table maps to $FF.
+;; The matrix code <KeyDown> and <LastKey> hold when no key is down, which each key table maps to $FF.
 NO_KEY = 64
 
 ;; <KeyboardRows> with no key down.
@@ -173,8 +169,7 @@ STOP_COLUMN = $7F
 ;; <ControlKeys>' entry in <KeyTables>, which CTRL picks with or without the other shift keys.
 CONTROL_TABLE = 3
 
-;; The keyboard buffer's size at start-up, in <KeyboardBufferSize>. <Initialize> also starts <Editor::RepeatDelay> at
-;; it.
+;; The keyboard buffer's size at start-up, in <KeyboardBufferSize>. <Initialize> also starts <RepeatDelay> at it.
 KEYBOARD_BUFFER_LENGTH = 10
 
 ;; Jiffies a new key is held before it starts to repeat.
@@ -215,15 +210,15 @@ REPEAT_JIFFIES = 4
 ;; Also: PLOT (K64R1, K64R2, K64R3)
 .proc Plot
     bcs Read
-    stx Editor::Row
-    sty Editor::Column
+    stx Row
+    sty Column
     jsr PlaceCursor
 
 ;; Reads the cursor's place back.
 ;; Also: PLOT10 (K64R1, K64R2, K64R3)
 Read:
-    ldx Editor::Row
-    ldy Editor::Column
+    ldx Row
+    ldy Column
     rts
 .endproc
 
@@ -239,27 +234,27 @@ Read:
     ; Not locked: SHIFT with C= switches the character set. The cursor isn't showing.
     lda #0
     sta CaseSwitchLock
-    sta Editor::CursorShown
+    sta CursorShown
 
     ; The shift keys pick the key tables through SelectKeyTable.
     lda #<SelectKeyTable
     sta KeyTableSetup
     lda #>SelectKeyTable
-    sta KeyTableSetup+1
+    sta KeyTableSetup + 1
 
     ; The keyboard buffer's size, the key repeat's timing and the text colour.
     lda #KEYBOARD_BUFFER_LENGTH
     sta KeyboardBufferSize
-    sta Editor::RepeatDelay
+    sta RepeatDelay
     lda #COLOUR_LIGHT_BLUE
     sta TextColour
     lda #REPEAT_JIFFIES
-    sta Editor::RepeatInterval
+    sta RepeatInterval
 
     ; The cursor does not blink until input waits.
     lda #BLINK_START
-    sta Editor::BlinkCountdown
-    sta Editor::BlinkOff
+    sta BlinkCountdown
+    sta BlinkOff
     ; Falls into ClearScreen.
 .endproc
 
@@ -268,9 +263,9 @@ Read:
 ;; The rows' colour is white in -01, the background colour in -02, and the text colour in -03 (<ClearRow>). Called
 ;; by CLR, shifted HOME.
 ;;
-;; The 64's 26 links fill $D9-$F2, so the end marker this writes after them lands in <Editor::ColourLine>'s low byte,
-;; $F3, which the first <ClearRow> overwrites: a slip from the VIC-20's code, where the marker follows its 24 links. The
-;; searches down the links stop at the 26th, a line's start that nothing clears, before they would reach it.
+;; The 64's 26 links fill $D9-$F2, so the end marker this writes after them lands in <ColourLine>'s low byte, $F3, which
+;; the first <ClearRow> overwrites: a slip from the VIC-20's code, where the marker follows its 24 links. The searches
+;; down the links stop at the 26th, a line's start that nothing clears, before they would reach it.
 ;; In:    ScreenPage = the screen's page
 ;; Also: CLSR (K64R1, K64R2, K64R3)
 .proc ClearScreen
@@ -284,7 +279,7 @@ Read:
 ;; screen, where the cursor may be for a moment before the screen scrolls.
 ;; Also: LPS1 (K64R1, K64R2, K64R3)
 NextLink:
-    sty Editor::LineLinks,x
+    sty LineLinks,x
     clc
     adc #SCREEN_COLUMNS
     bcc SamePage
@@ -294,11 +289,11 @@ NextLink:
 ;; Also: LPS2 (K64R1, K64R2, K64R3)
 SamePage:
     inx
-    cpx #SCREEN_ROWS+1
+    cpx #SCREEN_ROWS + 1
     bne NextLink
     lda #LINKS_END
-    sta Editor::LineLinks,x
-    ldx #SCREEN_ROWS-1
+    sta LineLinks,x
+    ldx #SCREEN_ROWS - 1
 
 ;; Clears the rows, from the bottom one up.
 ;; Also: CLEAR1 (K64R1, K64R2, K64R3)
@@ -310,75 +305,72 @@ NextRow:
 .endproc
 
 ;; HOME: moves the cursor to the top left.
-;; Out:   Editor::Row = 0, Editor::Column = 0, Editor::Line = the top row's address, Editor::LineLength = the line's
-;;          last column, Editor::ColourLine = the line's colour address (-03 only)
+;; Out:   Row = 0, Column = 0, Line = the top row's address, LineLength = the line's last column, ColourLine = the
+;;          line's colour address (-03 only)
 ;; Also: NXTD (K64R1, K64R2, K64R3)
 .proc Home
     ldy #0
-    sty Editor::Column
-    sty Editor::Row
+    sty Column
+    sty Row
     ; Falls into PlaceCursor.
 .endproc
 
-;; Finds the logical line the cursor is in, from <Editor::Row> and <Editor::Column>: the line's first row, the cursor's
-;; column in the line, and the line's length.
+;; Finds the logical line the cursor is in, from <Row> and <Column>: the line's first row, the cursor's column in the
+;; line, and the line's length.
 ;;
-;; -03 points <Editor::ColourLine> at the line's colour too, through <SetColourPointer>, so that DEL from a line's first
-;; column colours the line it goes to (<ScreenOut::NoInserts>); -01 and -02 leave <Editor::ColourLine> as it was, and
-;; return with A = <Editor::LineLength>. To make room, -03 sets <Editor::Line> through <SetLinePointer>, the same code
-;; -01 and -02 have here.
-;; In:    Editor::Row = the cursor's row, Editor::Column = its column in that row, or in the line from that row
-;; Out:   Editor::Line = the line's first row's address, Editor::Column = the cursor's column in the line,
-;;          Editor::LineLength = the line's last column, 39 or 79, Editor::ColourLine = the line's colour address (-03
-;;          only), A = <Editor::LineLength> (-01 and -02) or <Editor::ColourLine>'s high byte (-03), X = the row after
-;;          the line, negative = set, zero = clear
+;; -03 points <ColourLine> at the line's colour too, through <SetColourPointer>, so that DEL from a line's first column
+;; colours the line it goes to (<ScreenOut::NoInserts>); -01 and -02 leave <ColourLine> as it was, and return with
+;; A = <LineLength>. To make room, -03 sets <Line> through <SetLinePointer>, the same code -01 and -02 have here.
+;; In:    Row = the cursor's row, Column = its column in that row, or in the line from that row
+;; Out:   Line = the line's first row's address, Column = the cursor's column in the line, LineLength = the line's last
+;;          column, 39 or 79, ColourLine = the line's colour address (-03 only), A = <LineLength> (-01 and -02) or
+;;          <ColourLine>'s high byte (-03), X = the row after the line, negative = set, zero = clear
 ;; Also: STUPT (K64R1, K64R2, K64R3)
 .proc PlaceCursor
-    ldx Editor::Row
-    lda Editor::Column
+    ldx Row
+    lda Column
 
 ;; Back up to the line's first row, adding 40 to the column for each row above the cursor's.
 ;; Also: FNDSTR (K64R1, K64R2, K64R3)
 FindLineStart:
-    ldy Editor::LineLinks,x
+    ldy LineLinks,x
     bmi LineStartFound
     clc
     adc #SCREEN_COLUMNS
-    sta Editor::Column
+    sta Column
     dex
     bpl FindLineStart
 
-;; The line's first row is row X: <Editor::Line> = its address, from the page in its link and the low byte in
-;; <RowStarts>.
+;; The line's first row is row X: <Line> = its address, from the page in its link and the low byte in <RowStarts>.
 ;; Also: STOK (K64R1, K64R2, K64R3)
 LineStartFound:
 .if REVISION <= 2
-    lda Editor::LineLinks,x
+    lda LineLinks,x
     and #LINK_PAGE
     ora ScreenPage
-    sta Editor::Line+1
+    sta Line + 1
     lda RowStarts,x
-    sta Editor::Line
+    sta Line
 .else
     jsr SetLinePointer
 .endif
-    lda #SCREEN_COLUMNS-1
+    lda #SCREEN_COLUMNS - 1
     inx
 
 ;; On down the rows that continue the line, adding 40 to its length for each.
 ;; Also: FNDEND (K64R1, K64R2, K64R3)
 FindLineEnd:
-    ldy Editor::LineLinks,x
+    ldy LineLinks,x
     bmi Done
     clc
     adc #SCREEN_COLUMNS
     inx
     bpl FindLineEnd
 
-;; <Editor::LineLength> = the line's last column; -03 then points <Editor::ColourLine> at the line's colour.
+;; <LineLength> = the line's last column; -03 then points <ColourLine> at the line's colour.
 ;; Also: STDONE (K64R1, K64R2, K64R3)
 Done:
-    sta Editor::LineLength
+    sta LineLength
 .if REVISION = 3
     jmp SetColourPointer
 .else
@@ -387,19 +379,18 @@ Done:
 .endproc
 
 .if REVISION = 3
-;; -03's patch for keyboard input: leaves X alone when it is the input row, <Editor::InputRow>, and otherwise backs it
-;; up to the first row of its line, for <Input> to compare with the input row.
+;; -03's patch for keyboard input: leaves X alone when it is the input row, <InputRow>, and otherwise backs it up to the
+;; first row of its line, for <Input> to compare with the input row.
 ;;
 ;; -01 and -02 always back up (<AdvanceCursor::FindLineStart>), so when input started on a line's second row, after a
 ;; prompt longer than a row, the row they find is never the input row, and the answer is read from the line's start,
 ;; prompt and all. Commodore's listing calls it the fix for INPUT with a prompt past 40 characters.
 ;; In:    X = the cursor's row
-;; Out:   X = the cursor's row, if it is <Editor::InputRow>, or the first row of its line, with Editor::Line = that
-;;   row's address
+;; Out:   X = the cursor's row, if it is <InputRow>, or the first row of its line, with Line = that row's address
 ;; Keeps: Y
 ;; Also: FINPUT (K64R3)
 .proc FindInputRow
-    cpx Editor::InputRow
+    cpx InputRow
     beq Done
     jmp AdvanceCursor::FindLineStart
 
@@ -445,8 +436,8 @@ Done:
 ;; Each register, from the last.
 ;; Also: PX4 (K64R1, K64R2, K64R3)
 Next:
-    lda VicSetup-1,x
-    sta VicRegisters-1,x
+    lda VicSetup - 1,x
+    sta VicRegisters - 1,x
     dex
     bne Next
     rts
@@ -466,7 +457,7 @@ Next:
 ;; Moves each key up one.
 ;; Also: LP1 (K64R1, K64R2, K64R3)
 Shift:
-    lda KeyboardBuffer+1,x
+    lda KeyboardBuffer + 1,x
     sta KeyboardBuffer,x
     inx
     cpx KeyboardBufferCount
@@ -482,40 +473,38 @@ Shift:
 ;;
 ;; It prints each key typed (moving the cursor, editing the screen), until RETURN; then it reads the logical line the
 ;; cursor is in back from the screen, a character each call. The routine starts at the echo of a typed key; callers
-;; enter at <Input::NextCharacter>, which saves X and Y for the return. When the cursor's line starts on
-;; <Editor::InputRow>, as when INPUT's prompt is on it, the line is read from <Editor::InputColumn>, past the prompt;
-;; otherwise from its start. -03 also takes the line from <Editor::InputColumn> when the cursor is on <Editor::InputRow>
-;; itself, the line's second row when a prompt filled the first (`FindInputRow`). Trailing spaces are left off. With the
-;; screen as the input device, CHRIN sets <Editor::LineEnd> to the line's last column, so that column comes back as
-;; RETURN.
-;; In:    A = the key to print (at the start), Editor::InputRow = the row input started on, Editor::InputColumn = the
-;;   column
+;; enter at <Input::NextCharacter>, which saves X and Y for the return. When the cursor's line starts on <InputRow>, as
+;; when INPUT's prompt is on it, the line is read from <InputColumn>, past the prompt; otherwise from its start. -03
+;; also takes the line from <InputColumn> when the cursor is on <InputRow> itself, the line's second row when a prompt
+;; filled the first (`FindInputRow`). Trailing spaces are left off. With the screen as the input device, CHRIN sets
+;; <LineEnd> to the line's last column, so that column comes back as RETURN.
+;; In:    A = the key to print (at the start), InputRow = the row input started on, InputColumn = the column
 ;; Out:   A = the character, RETURN at the line's end, carry = clear
 ;; Keeps: X, Y
 ;; Entry:
 ;;   NextCharacter = CHRIN's entry: the line's next character, after waiting for the line to be typed if none is
-;;     being read (<Editor::InputFromScreen> = 0).
+;;     being read (<InputFromScreen> = 0).
 ;; Also: LOOP4 (K64R1, K64R2, K64R3)
 .proc Input
     jsr ScreenOut
 
-;; Waits for a key in the buffer, with the cursor blinking; while it waits <Editor::ScrollDownOff> is 0, and with a key
-;; it is non-zero, so a line typed past a row's end opens a new row below.
+;; Waits for a key in the buffer, with the cursor blinking; while it waits <ScrollDownOff> is 0, and with a key it is
+;; non-zero, so a line typed past a row's end opens a new row below.
 ;; Also: LOOP3 (K64R1, K64R2, K64R3)
 WaitForKey:
     lda KeyboardBufferCount
-    sta Editor::BlinkOff
-    sta Editor::ScrollDownOff
+    sta BlinkOff
+    sta ScrollDownOff
     beq WaitForKey
 
     ; A key: the character under the cursor goes back, if the cursor is showing.
     sei
-    lda Editor::CursorShown
+    lda CursorShown
     beq CursorRestored
-    lda Editor::CharacterUnderCursor
-    ldx Editor::ColourUnderCursor
+    lda CharacterUnderCursor
+    ldx ColourUnderCursor
     ldy #0
-    sty Editor::CursorShown
+    sty CursorShown
     jsr Display
 
 ;; The cursor is off: takes the key.
@@ -533,8 +522,8 @@ CursorRestored:
 ;; Copies <RunKeyText> into the buffer, from its last character, and waits again.
 ;; Also: LP23 (K64R1, K64R2, K64R3)
 TypeRun:
-    lda RunKeyText-1,x
-    sta KeyboardBuffer-1,x
+    lda RunKeyText - 1,x
+    sta KeyboardBuffer - 1,x
     dex
     bne TypeRun
     beq WaitForKey
@@ -544,33 +533,33 @@ TypeRun:
 NotRun:
     cmp #CARRIAGE_RETURN
     bne Input
-    ldy Editor::LineLength
-    sty Editor::InputFromScreen
+    ldy LineLength
+    sty InputFromScreen
 
 ;; RETURN: back from the line's last column past the trailing spaces. Column 0 is not looked at.
 ;; Also: CLP5 (K64R1, K64R2, K64R3)
 FindLineEnd:
-    lda (Editor::Line),y
+    lda (Line),y
     cmp #SPACE_CHARACTER
     bne LineEndFound
     dey
     bne FindLineEnd
 
-;; <Editor::LineEnd> = the column after the last character. The line is then read from its start, or from
-;; <Editor::InputColumn> if it is the line input started on.
+;; <LineEnd> = the column after the last character. The line is then read from its start, or from <InputColumn> if it is
+;; the line input started on.
 ;; Also: CLP6 (K64R1, K64R2, K64R3)
 LineEndFound:
     iny
-    sty Editor::LineEnd
+    sty LineEnd
     ldy #0
-    sty Editor::ScrollDownOff
-    sty Editor::Column
-    sty Editor::QuoteMode
+    sty ScrollDownOff
+    sty Column
+    sty QuoteMode
 
     ; The input row has scrolled off the top (negative): from the start.
-    lda Editor::InputRow
+    lda InputRow
     bmi ReadScreen
-    ldx Editor::Row
+    ldx Row
 .if REVISION <= 2
     ; -01 and -02: the first row of the cursor's line, compared with the input row.
     jsr AdvanceCursor::FindLineStart
@@ -578,11 +567,11 @@ LineEndFound:
     ; -03: the cursor's row, if it is the input row, or else its line's first row.
     jsr FindInputRow
 .endif
-    cpx Editor::InputRow
+    cpx InputRow
     bne ReadScreen
-    lda Editor::InputColumn
-    sta Editor::Column
-    cmp Editor::LineEnd
+    lda InputColumn
+    sta Column
+    cmp LineEnd
     bcc ReadScreen
     bcs LineDone
 
@@ -593,27 +582,27 @@ NextCharacter:
     pha
     txa
     pha
-    lda Editor::InputFromScreen
+    lda InputFromScreen
     beq WaitForKey
 
-;; Reads the screen code at <Editor::Column> and converts it to a character code.
+;; Reads the screen code at <Column> and converts it to a character code.
 ;; Also: LOP5 (K64R1, K64R2, K64R3)
 ReadScreen:
-    ldy Editor::Column
-    lda (Editor::Line),y
+    ldy Column
+    lda (Line),y
 
-;; Keeps the screen code in <Editor::Character>, whose bits 5-7 the conversion tests.
+;; Keeps the screen code in <Character>, whose bits 5-7 the conversion tests.
 ;; Also: NOTONE (K64R1, K64R2, K64R3)
 SaveScreenCode:
-    sta Editor::Character
+    sta Character
 
-;; The code's bits 0-5 stay. Shifted, <Editor::Character> gives the code's bit 7 (reversed) in carry, its bit 6
-;; (shifted) in negative and its bit 5 in overflow; a shifted screen code is a shifted character.
+;; The code's bits 0-5 stay. Shifted, <Character> gives the code's bit 7 (reversed) in carry, its bit 6 (shifted) in
+;; negative and its bit 5 in overflow; a shifted screen code is a shifted character.
 ;; Also: LOP51 (K64R1, K64R2, K64R3)
 Convert:
     and #CHARACTER_BITS
-    asl Editor::Character
-    bit Editor::Character
+    asl Character
+    bit Character
     bpl CheckShift
     ora #SHIFTED_BIT
 
@@ -622,7 +611,7 @@ Convert:
 ;; Also: LOP54 (K64R1, K64R2, K64R3)
 CheckShift:
     bcc CheckGraphic
-    ldx Editor::QuoteMode
+    ldx QuoteMode
     bne Converted
 
 ;; Screen codes with bit 5 clear are the letters: $00-$1F become $40-$5F, and the shifted $40-$5F become $C0-$DF.
@@ -632,13 +621,12 @@ CheckGraphic:
     bvs Converted
     ora #LETTER_GROUP
 
-;; The cursor moves on a column, and a quote turns quote mode on or off. The column at <Editor::LineEnd> comes back as
-;; RETURN.
+;; The cursor moves on a column, and a quote turns quote mode on or off. The column at <LineEnd> comes back as RETURN.
 ;; Also: LOP53 (K64R1, K64R2, K64R3)
 Converted:
-    inc Editor::Column
+    inc Column
     jsr ToggleQuote
-    cpy Editor::LineEnd
+    cpy LineEnd
     bne Return
 
 ;; The line's end: reading from the screen is over. RETURN is printed if the screen is the input device, or if the
@@ -646,7 +634,7 @@ Converted:
 ;; Also: CLP2 (K64R1, K64R2, K64R3)
 LineDone:
     lda #0
-    sta Editor::InputFromScreen
+    sta InputFromScreen
     lda #CARRIAGE_RETURN
     ldx InputDevice
     cpx #DEVICE_SCREEN
@@ -668,12 +656,12 @@ EndOfLine:
 ;; Restores X and Y and returns the character, with pi as <PI_CHARACTER>.
 ;; Also: CLP1 (K64R1, K64R2, K64R3)
 Return:
-    sta Editor::Character
+    sta Character
     pla
     tax
     pla
     tay
-    lda Editor::Character
+    lda Character
     cmp #PI_FROM_SCREEN
     bne NotPi
     lda #PI_CHARACTER
@@ -688,15 +676,15 @@ NotPi:
 ; retrocore: ignore=keeps:A -- the LDA #QUOTE_CHARACTER runs only when CMP found A is that character, so it gives A back
 ;; A quote turns quote mode on or off.
 ;; In:    A = the character
-;; Out:   Editor::QuoteMode = toggled, for a quote
+;; Out:   QuoteMode = toggled, for a quote
 ;; Keeps: A, X, Y
 ;; Also: QTSWC (K64R1, K64R2, K64R3)
 .proc ToggleQuote
     cmp #QUOTE_CHARACTER
     bne Done
-    lda Editor::QuoteMode
+    lda QuoteMode
     eor #1
-    sta Editor::QuoteMode
+    sta QuoteMode
     lda #QUOTE_CHARACTER
 
 ;; Returns.
@@ -725,7 +713,7 @@ Done:
 ;; Shows the screen code as it is, reversed after RVS ON.
 ;; Also: NXT3 (K64R1, K64R2, K64R3)
 Unshifted:
-    ldx Editor::Reverse
+    ldx Reverse
     beq UseInsert
 
 ;; Shows the screen code reversed: a control code in quote mode or in an insert.
@@ -736,9 +724,9 @@ Reversed:
 ;; A character typed into an insert uses one of the spaces it opened.
 ;; Also: NVS (K64R1, K64R2, K64R3)
 UseInsert:
-    ldx Editor::Inserts
+    ldx Inserts
     beq Show
-    dec Editor::Inserts
+    dec Inserts
 
 ;; Puts it at the cursor in <TextColour>, and moves the cursor on.
 ;; Also: NVS1 (K64R1, K64R2, K64R3)
@@ -753,9 +741,9 @@ Show:
 Finish:
     pla
     tay
-    lda Editor::Inserts
+    lda Inserts
     beq RestoreRegisters
-    lsr Editor::QuoteMode
+    lsr QuoteMode
 
 ;; Restores X and A.
 ;; Also: LOP2 (K64R1, K64R2, K64R3)
@@ -770,26 +758,26 @@ RestoreRegisters:
 
 ;; Moves the cursor on after a character is put on the screen, growing the line by a row past its last column.
 ;;
-;; A line grows to two rows: while typing (<Editor::ScrollDownOff> non-zero) <InsertLine> opens a new row below;
-;; otherwise, as when a program prints, the row below joins the line as it is, and the screen scrolls first if the line
-;; is at the bottom. A line already 80 long ends, and the cursor goes to the next line.
-;; In:    Editor::Column = the cursor's column, Editor::LineLength = the line's last column
-;; Out:   Editor::Column = the cursor's new column, Editor::Row = its row, Editor::Line = its line's address,
-;;   Editor::LineLength = the line's last column
+;; A line grows to two rows: while typing (<ScrollDownOff> non-zero) <InsertLine> opens a new row below; otherwise, as
+;; when a program prints, the row below joins the line as it is, and the screen scrolls first if the line is at the
+;; bottom. A line already 80 long ends, and the cursor goes to the next line.
+;; In:    Column = the cursor's column, LineLength = the line's last column
+;; Out:   Column = the cursor's new column, Row = its row, Line = its line's address,
+;;   LineLength = the line's last column
 ;; Entry:
-;;   JoinRow = Joins row X to the line above, makes the row below a line's start, and adds a row to <Editor::LineLength>
+;;   JoinRow = Joins row X to the line above, makes the row below a line's start, and adds a row to <LineLength>
 ;;     (<InsertLine> enters here).
-;;   FindLineStart = Points <Editor::Line> at the first row of row X's line (<Input> calls it in -01 and -02).
+;;   FindLineStart = Points <Line> at the first row of row X's line (<Input> calls it in -01 and -02).
 ;; Also: WLOGIC (K64R1, K64R2, K64R3)
 .proc AdvanceCursor
     jsr CheckRowForward
-    inc Editor::Column
-    lda Editor::LineLength
-    cmp Editor::Column
+    inc Column
+    lda LineLength
+    cmp Column
     bcs Done
-    cmp #LONGEST_LINE-1
+    cmp #LONGEST_LINE - 1
     beq LineFull
-    lda Editor::ScrollDownOff
+    lda ScrollDownOff
     beq GrowLine
     jmp InsertLine::FindLastRow
 
@@ -797,41 +785,41 @@ RestoreRegisters:
 ;; scrolls up first.
 ;; Also: WLOG20 (K64R1, K64R2, K64R3)
 GrowLine:
-    ldx Editor::Row
+    ldx Row
     cpx #SCREEN_ROWS
     bcc JoinRow
     jsr ScrollUp
-    dec Editor::Row
-    ldx Editor::Row
+    dec Row
+    ldx Row
 
 ;; Joins row X to the line above, and makes the row below a line's start, in case it continued the line row X
 ;; belonged to (<InsertLine> enters here). The VIC-20 does the second step in a patch; the 64 has it in place.
 ;; Also: WLOG30 (K64R1, K64R2, K64R3)
 JoinRow:
-    asl Editor::LineLinks,x
-    lsr Editor::LineLinks,x
+    asl LineLinks,x
+    lsr LineLinks,x
     inx
-    lda Editor::LineLinks,x
+    lda LineLinks,x
     ora #LINE_START
-    sta Editor::LineLinks,x
+    sta LineLinks,x
     dex
 
     ; The line is a row longer.
-    lda Editor::LineLength
+    lda LineLength
     clc
     adc #SCREEN_COLUMNS
-    sta Editor::LineLength
+    sta LineLength
 
-;; Back to the first row of row X's line, which <SetLinePointer> points <Editor::Line> at (<Input> calls it in -01 and
-;; -02, `FindInputRow` in -03). Row 0 is taken as a start without looking at its link.
+;; Back to the first row of row X's line, which <SetLinePointer> points <Line> at (<Input> calls it in -01 and -02,
+;; `FindInputRow` in -03). Row 0 is taken as a start without looking at its link.
 ;; Also: FINDST (K64R1, K64R2, K64R3)
 FindLineStart:
-    lda Editor::LineLinks,x
+    lda LineLinks,x
     bmi LineStartFound
     dex
     bne FindLineStart
 
-;; <Editor::Line> = that row's address.
+;; <Line> = that row's address.
 ;; Also: FINX (K64R1, K64R2, K64R3)
 LineStartFound:
     jmp SetLinePointer
@@ -839,10 +827,10 @@ LineStartFound:
 ;; The line is already 80 characters: the cursor goes to the next line's start.
 ;; Also: WLOG10 (K64R1, K64R2, K64R3)
 LineFull:
-    dec Editor::Row
+    dec Row
     jsr NextLine
     lda #0
-    sta Editor::Column
+    sta Column
 
 ;; Returns.
 ;; Also: WLGRTS (K64R1, K64R2, K64R3)
@@ -853,14 +841,14 @@ Done:
 ;; Cursor left, or DEL, from the first column of a logical line: to the last column of the line above.
 ;;
 ;; On the top row it stays at column 0 and ends <ScreenOut>, dropping the caller's return.
-;; In:    Editor::Row = the cursor's row
-;; Out:   Editor::Row = the row above, Editor::Line = its line's address, Editor::LineLength = that line's last column,
-;;          Editor::Column = the same, Y = the same, Editor::ColourLine = the line's colour address (-03 only)
+;; In:    Row = the cursor's row
+;; Out:   Row = the row above, Line = its line's address, LineLength = that line's last column, Column = the same,
+;;          Y = the same, ColourLine = the line's colour address (-03 only)
 ;; Also: BKLN (K64R1, K64R2, K64R3)
 .proc BackUpRow
-    ldx Editor::Row
+    ldx Row
     bne Previous
-    stx Editor::Column
+    stx Column
     pla
     pla
     bne ShowCharacter::Finish       ; always: the return's high byte is not 0
@@ -869,10 +857,10 @@ Done:
 ;; Also: BKLN1 (K64R1, K64R2, K64R3)
 Previous:
     dex
-    stx Editor::Row
+    stx Row
     jsr PlaceCursor
-    ldy Editor::LineLength
-    sty Editor::Column
+    ldy LineLength
+    sty Column
     rts
 .endproc
 
@@ -1117,7 +1105,7 @@ ShiftedNotReturn:
 ;; has two, when INST does nothing.
 ;; Also: INS3 (K64R1, K64R2, K64R3)
 InsertRow:
-    cpy #LONGEST_LINE-1
+    cpy #LONGEST_LINE - 1
     beq InsertDone
     jsr InsertLine
 
@@ -1241,15 +1229,14 @@ ShiftedColour:
 
 ;; Moves the cursor to the first row of the next logical line, scrolling the screen up when there is none below.
 ;;
-;; <Editor::InputRow> is halved on the way (LSR), which turns a row that has scrolled off ($FF) into one no line starts
-;; on ($7F); it halves an input row on the screen too, which looks unintended.
-;; In:    Editor::Row = the cursor's row, Editor::Column = its column in its row (the callers set it)
-;; Out:   Editor::Row = the next line's first row, Editor::Line = its address, Editor::LineLength = its last column, as
-;;   <PlaceCursor> sets them
+;; <InputRow> is halved on the way (LSR), which turns a row that has scrolled off ($FF) into one no line starts on
+;; ($7F); it halves an input row on the screen too, which looks unintended.
+;; In:    Row = the cursor's row, Column = its column in its row (the callers set it)
+;; Out:   Row = the next line's first row, Line = its address, LineLength = its last column, as <PlaceCursor> sets them
 ;; Also: NXLN (K64R1, K64R2, K64R3)
 .proc NextLine
-    lsr Editor::InputRow
-    ldx Editor::Row
+    lsr InputRow
+    ldx Row
 
 ;; The next row; past the bottom, the screen scrolls up and X is the row after the cursor's line.
 ;; Also: NXLN2 (K64R1, K64R2, K64R3)
@@ -1262,9 +1249,9 @@ NextRow:
 ;; On until a row that starts a line.
 ;; Also: NXLN1 (K64R1, K64R2, K64R3)
 CheckRow:
-    lda Editor::LineLinks,x
+    lda LineLinks,x
     bpl NextRow
-    stx Editor::Row
+    stx Row
     jmp PlaceCursor
 .endproc
 
@@ -1274,10 +1261,10 @@ CheckRow:
 ;; Also: NXT1 (K64R1, K64R2, K64R3)
 .proc CarriageReturn
     ldx #0
-    stx Editor::Inserts
-    stx Editor::Reverse
-    stx Editor::QuoteMode
-    stx Editor::Column
+    stx Inserts
+    stx Reverse
+    stx QuoteMode
+    stx Column
     jsr NextLine
 
 ;; Ends <ScreenOut>.
@@ -1286,10 +1273,10 @@ Done:
     jmp ShowCharacter::Finish
 .endproc
 
-;; When the cursor is on the first column of one of its line's rows (0 or 40), <Editor::Row> moves up one, for a cursor
-;; about to move back a column.
-;; In:    Editor::Column = the cursor's column in its line
-;; Out:   Editor::Row = one less at a row's first column
+;; When the cursor is on the first column of one of its line's rows (0 or 40), <Row> moves up one, for a cursor about to
+;; move back a column.
+;; In:    Column = the cursor's column in its line
+;; Out:   Row = one less at a row's first column
 ;; Keeps: Y
 ;; Also: CHKBAK (K64R1, K64R2, K64R3)
 .proc CheckRowBack
@@ -1299,7 +1286,7 @@ Done:
 ;; Each row's first column.
 ;; Also: CHKLUP (K64R1, K64R2, K64R3)
 Next:
-    cmp Editor::Column
+    cmp Column
     beq Back
     clc
     adc #SCREEN_COLUMNS
@@ -1310,27 +1297,27 @@ Next:
 ;; Up a row.
 ;; Also: BACK (K64R1, K64R2, K64R3)
 Back:
-    dec Editor::Row
+    dec Row
     rts
 .endproc
 
-;; When the cursor is on the last column of one of its line's rows (39 or 79), <Editor::Row> moves down one, for a
-;; cursor about to move on a column.
+;; When the cursor is on the last column of one of its line's rows (39 or 79), <Row> moves down one, for a cursor about
+;; to move on a column.
 ;;
 ;; From the bottom row it goes to 25, below the screen, which the caller scrolls or steps back from; from 25 it
 ;; stays.
-;; In:    Editor::Column = the cursor's column in its line
-;; Out:   Editor::Row = one more at a row's last column
+;; In:    Column = the cursor's column in its line
+;; Out:   Row = one more at a row's last column
 ;; Keeps: Y
 ;; Also: CHKDWN (K64R1, K64R2, K64R3)
 .proc CheckRowForward
     ldx #ROWS_PER_LINE
-    lda #SCREEN_COLUMNS-1
+    lda #SCREEN_COLUMNS - 1
 
 ;; Each row's last column.
 ;; Also: DWNCHK (K64R1, K64R2, K64R3)
 Next:
-    cmp Editor::Column
+    cmp Column
     beq Down
     clc
     adc #SCREEN_COLUMNS
@@ -1341,10 +1328,10 @@ Next:
 ;; Down a row, unless already below the screen.
 ;; Also: DNLINE (K64R1, K64R2, K64R3)
 Down:
-    ldx Editor::Row
+    ldx Row
     cpx #SCREEN_ROWS
     beq Done
-    inc Editor::Row
+    inc Row
 
 ;; Returns.
 ;; Also: DWNBYE (K64R1, K64R2, K64R3)
@@ -1358,7 +1345,7 @@ Done:
 ;; Keeps: A, Y
 ;; Also: CHKCOL (K64R1, K64R2, K64R3)
 .proc CheckColour
-    ldx #COLOUR_CODE_COUNT-1
+    ldx #COLOUR_CODE_COUNT - 1
 
 ;; Each of the sixteen codes, from light grey's.
 ;; Also: CHK1A (K64R1, K64R2, K64R3)
@@ -1387,11 +1374,11 @@ ColourCodes:
 
 ;; Scrolls the screen up by the top logical line, characters, colours and links, and clears the rows it frees.
 ;;
-;; <Editor::InputRow> moves up with the text; <Editor::Row> and <Editor::LinkSave> move up one row less, so a one-row
-;; scroll leaves them as they were, and a caller on row 25, below the screen, steps back to the bottom row itself.
-;; Holding CTRL slows the scroll and empties the keyboard buffer.
-;; In:    Editor::Row = the cursor's row
-;; Out:   X = <Editor::Row>, KeyboardColumns = only the STOP key's column driven
+;; <InputRow> moves up with the text; <Row> and <LinkSave> move up one row less, so a one-row scroll leaves them as they
+;; were, and a caller on row 25, below the screen, steps back to the bottom row itself. Holding CTRL slows the scroll
+;; and empties the keyboard buffer.
+;; In:    Row = the cursor's row
+;; Out:   X = <Row>, KeyboardColumns = only the STOP key's column driven
 ;; Keeps: StartAddress, StartAddressHigh, EndAddress, EndAddressHigh
 ;; Entry:
 ;;   RestorePointers = Restores the pointers from the stack and returns (<InsertLine> ends here).
@@ -1410,20 +1397,20 @@ ColourCodes:
 ;; Also: SCRO0 (K64R1, K64R2, K64R3)
 Again:
     ldx #$FF                        ; the first INX makes it row 0
-    dec Editor::Row
-    dec Editor::InputRow
-    dec Editor::LinkSave
+    dec Row
+    dec InputRow
+    dec LinkSave
 
 ;; Copies each row from the row below it.
 ;; Also: SCR10 (K64R1, K64R2, K64R3)
 NextRow:
     inx
     jsr SetLinePointer
-    cpx #SCREEN_ROWS-1
+    cpx #SCREEN_ROWS - 1
     bcs ClearBottom
-    lda RowStarts+1,x
+    lda RowStarts + 1,x
     sta StartAddress
-    lda Editor::LineLinks+1,x
+    lda LineLinks + 1,x
     jsr CopyRow
     bmi NextRow                     ; always: CopyRow returns Y = $FF
 
@@ -1436,28 +1423,28 @@ ClearBottom:
 ;; Moves each row's line start bit up a row; its page bits stay.
 ;; Also: SCRL5 (K64R1, K64R2, K64R3)
 NextLink:
-    lda Editor::LineLinks,x
+    lda LineLinks,x
     and #<~LINE_START
-    ldy Editor::LineLinks+1,x
+    ldy LineLinks + 1,x
     bpl StoreLink
     ora #LINE_START
 
 ;; Stores the link.
 ;; Also: SCRL3 (K64R1, K64R2, K64R3)
 StoreLink:
-    sta Editor::LineLinks,x
+    sta LineLinks,x
     inx
-    cpx #SCREEN_ROWS-1
+    cpx #SCREEN_ROWS - 1
     bne NextLink
 
     ; The cleared bottom row is a line of its own.
-    lda Editor::LineLinks+SCREEN_ROWS-1
+    lda LineLinks + SCREEN_ROWS - 1
     ora #LINE_START
-    sta Editor::LineLinks+SCREEN_ROWS-1
-    lda Editor::LineLinks
+    sta LineLinks + SCREEN_ROWS - 1
+    lda LineLinks
     bpl Again
-    inc Editor::Row
-    inc Editor::LinkSave
+    inc Row
+    inc LinkSave
 
     ; Is CTRL down, alone in its column? The column is driven again after, for the STOP key's test: on the 64 it is
     ; the same column, so the second write changes nothing.
@@ -1485,7 +1472,7 @@ Delay:
 ;; X = the cursor's row.
 ;; Also: MLP42 (K64R1, K64R2, K64R3)
 Done:
-    ldx Editor::Row
+    ldx Row
 
 ;; Restores the pointers the copies used, and returns (<InsertLine> ends here).
 ;; Also: PULIND (K64R1, K64R2, K64R3)
@@ -1505,35 +1492,36 @@ RestorePointers:
 ;; bottom line falling off the screen, and the new row joins the line.
 ;;
 ;; When the line ends on the bottom row, the screen scrolls up instead.
-;; In:    Editor::Row = the cursor's row
-;; Out:   Editor::Line = the line's first row's address, Editor::LineLength = 40 more, Editor::LinkSave = the new row
+;; In:    Row = the cursor's row
+;; Out:   Line = the line's first row's address, LineLength = 40 more, LinkSave = the new row
 ;; Keeps: StartAddress, StartAddressHigh, EndAddress, EndAddressHigh
-;; Entry: FindLastRow = Opens the row below the line row X is in (<AdvanceCursor> enters here, with X = <Editor::Row>
-;;     less one, the row the cursor has just left).
+;; Entry:
+;;   FindLastRow = Opens the row below the line row X is in (<AdvanceCursor> enters here, with X = <Row> less one, the
+;;     row the cursor has just left).
 ;; Also: NEWLIN (K64R1, K64R2, K64R3)
 .proc InsertLine
-    ldx Editor::Row
+    ldx Row
 
-;; Down to the row after the line's last: the row to open, in <Editor::LinkSave> (<AdvanceCursor> enters here).
+;; Down to the row after the line's last: the row to open, in <LinkSave> (<AdvanceCursor> enters here).
 ;; Also: BMT1 (K64R1, K64R2, K64R3)
 FindLastRow:
     inx
-    lda Editor::LineLinks,x
+    lda LineLinks,x
     bpl FindLastRow
 
 ;; The row to open is X.
 ;; Also: BMT2 (K64R1, K64R2, K64R3)
 LastRowFound:
-    stx Editor::LinkSave
-    cpx #SCREEN_ROWS-1
+    stx LinkSave
+    cpx #SCREEN_ROWS - 1
     beq ScrollDown
     bcc ScrollDown
 
     ; The line ends on the bottom row: the screen scrolls up, and the row below the line joins it.
     jsr ScrollUp
-    ldx Editor::LinkSave
+    ldx LinkSave
     dex
-    dec Editor::Row
+    dec Row
     jmp AdvanceCursor::JoinRow
 
 ;; Saves the pointers the copies use, then moves the rows below down.
@@ -1554,12 +1542,12 @@ ScrollDown:
 NextRow:
     dex
     jsr SetLinePointer
-    cpx Editor::LinkSave
+    cpx LinkSave
     bcc ClearOpenedRow
     beq ClearOpenedRow
-    lda RowStarts-1,x
+    lda RowStarts - 1,x
     sta StartAddress
-    lda Editor::LineLinks-1,x
+    lda LineLinks - 1,x
     jsr CopyRow
     bmi NextRow                     ; always: CopyRow returns Y = $FF
 
@@ -1567,103 +1555,102 @@ NextRow:
 ;; Also: SCR40 (K64R1, K64R2, K64R3)
 ClearOpenedRow:
     jsr ClearRow
-    ldx #SCREEN_ROWS-2
+    ldx #SCREEN_ROWS - 2
 
 ;; Moves each row's line start bit down a row, from the bottom, to the opened row; its page bits stay.
 ;; Also: SCRD21 (K64R1, K64R2, K64R3)
 NextLink:
-    cpx Editor::LinkSave
+    cpx LinkSave
     bcc Done
-    lda Editor::LineLinks+1,x
+    lda LineLinks + 1,x
     and #<~LINE_START
-    ldy Editor::LineLinks,x
+    ldy LineLinks,x
     bpl StoreLink
     ora #LINE_START
 
 ;; Stores the link.
 ;; Also: SCRD19 (K64R1, K64R2, K64R3)
 StoreLink:
-    sta Editor::LineLinks+1,x
+    sta LineLinks + 1,x
     dex
     bne NextLink
 
 ;; Joins the opened row to the line, and restores the pointers through <ScrollUp::RestorePointers>.
 ;; Also: SCRD22 (K64R1, K64R2, K64R3)
 Done:
-    ldx Editor::LinkSave
+    ldx LinkSave
     jsr AdvanceCursor::JoinRow
     jmp ScrollUp::RestorePointers
 .endproc
 
-;; Copies a row's 40 characters and their colours to the row <Editor::Line> points at.
-;; In:    A = the source row's link, StartAddress = the low byte of its address, Editor::Line = the destination's
-;;   address
-;; Out:   SAL/StartAddressHigh = the source row's address, EAL/EAH = its colour's address, Editor::ColourLine = the
-;;          destination's colour address, Y = $FF, negative = set
+;; Copies a row's 40 characters and their colours to the row <Line> points at.
+;; In:    A = the source row's link, StartAddress = the low byte of its address, Line = the destination's address
+;; Out:   StartAddressHigh = the source row's page, EndAddress = its colour's address, ColourLine = the destination's
+;;          colour address, Y = $FF, negative = set
 ;; Keeps: X
 ;; Also: SCRLIN (K64R1, K64R2, K64R3)
 .proc CopyRow
     and #LINK_PAGE
     ora ScreenPage
-    sta StartAddress+1
+    sta StartAddressHigh
     jsr ColourPointers
-    ldy #SCREEN_COLUMNS-1
+    ldy #SCREEN_COLUMNS - 1
 
 ;; Each column, from the last.
 ;; Also: SCD20 (K64R1, K64R2, K64R3)
 Next:
     lda (StartAddress),y
-    sta (Editor::Line),y
+    sta (Line),y
     lda (EndAddress),y
-    sta (Editor::ColourLine),y
+    sta (ColourLine),y
     dey
     bpl Next
     rts
 .endproc
 
-;; Points <Editor::ColourLine> and <EndAddress> at the colour RAM for <Editor::Line> and for <StartAddress>, for a row
-;; copy.
-;; In:    Editor::Line = the destination row's address, SAL/SAH = the source row's
-;; Out:   Editor::ColourLine = the colour RAM address for <Editor::Line>, EAL/EAH = the one for <StartAddress>
+;; Points <ColourLine> and <EndAddress> at the colour RAM for <Line> and for <StartAddress>, for a row copy.
+;; In:    Line = the destination row's address, StartAddress = the source row's
+;; Out:   ColourLine = the colour RAM address for <Line>, EndAddress = the one for <StartAddress>
 ;; Keeps: X, Y
 ;; Also: TOFROM (K64R1, K64R2, K64R3)
 .proc ColourPointers
     jsr SetColourPointer
     lda StartAddress
     sta EndAddress
-    lda StartAddress+1
+    lda StartAddressHigh
     and #LINK_PAGE
     ora #>ColourMemory
-    sta EndAddress+1
+    sta EndAddressHigh
     rts
 .endproc
 
-;; Points <Editor::Line> at row X: the low byte from <RowStarts>, the page from the row's link.
+;; Points <Line> at row X: the low byte from <RowStarts>, the page from the row's link.
 ;; In:    X = the row
-;; Out:   Editor::Line = the row's address
+;; Out:   Line = the row's address
 ;; Keeps: X, Y
 ;; Also: SETPNT (K64R1, K64R2, K64R3)
 .proc SetLinePointer
     lda RowStarts,x
-    sta Editor::Line
-    lda Editor::LineLinks,x
+    sta Line
+    lda LineLinks,x
     and #LINK_PAGE
     ora ScreenPage
-    sta Editor::Line+1
+    sta Line + 1
     rts
 .endproc
 
 ;; Clears row X to spaces, in a colour each revision chooses differently.
 ;;
 ;; -01 makes the row white, whatever the text colour. -02 makes it the background colour, through the patch area's
-;; CPATCH, so a character a program then pokes into screen memory there, without its colour, is invisible. -03 makes
-;; it the text colour (<TextColour>), through CPATCH too, and writes each column's colour before its space.
+;; `ClearCharacterColour`, so a character a program then pokes into screen memory there, without its colour, is
+;; invisible. -03 makes it the text colour (<TextColour>), through `ClearCharacterColour` too, and writes each column's
+;; colour before its space.
 ;; In:    X = the row
-;; Out:   Editor::Line = the row's address, Editor::ColourLine = its colour's address, Y = $FF
+;; Out:   Line = the row's address, ColourLine = its colour's address, Y = $FF
 ;; Keeps: X
 ;; Also: CLRLN (K64R1, K64R2, K64R3)
 .proc ClearRow
-    ldy #SCREEN_COLUMNS-1
+    ldy #SCREEN_COLUMNS - 1
     jsr SetLinePointer
     jsr SetColourPointer
 
@@ -1672,18 +1659,18 @@ Next:
 Next:
 .if REVISION = 3
     ; -03: the column's colour first, in the text colour.
-    jsr Editor::ClearCharacterColour
+    jsr ClearCharacterColour
 .endif
     lda #SPACE_CHARACTER
-    sta (Editor::Line),y
+    sta (Line),y
 .if REVISION = 1
     ; -01: white.
     lda #COLOUR_WHITE
-    sta (Editor::ColourLine),y
+    sta (ColourLine),y
 .endif
 .if REVISION = 2
     ; -02: the background colour, in the space -01's two instructions took.
-    jsr Editor::ClearCharacterColour
+    jsr ClearCharacterColour
     nop
 .endif
     dey
@@ -1696,43 +1683,43 @@ Next:
 
 ;; Puts a screen code at the cursor in a colour, and restarts the cursor's blink, which comes back
 ;; <BLINK_AFTER_PRINT> jiffies later.
-;; In:    A = the screen code, X = the colour, Editor::Line = the cursor's line, Editor::Column = the cursor's column
-;; Out:   Editor::ColourLine = the line's colour RAM address, A = the colour, Y = <Editor::Column>
+;; In:    A = the screen code, X = the colour, Line = the cursor's line, Column = the cursor's column
+;; Out:   ColourLine = the line's colour RAM address, A = the colour, Y = <Column>
 ;; Keeps: X
-;; Entry: AtCursor = Puts it there without touching the blink, with <Editor::ColourLine> already set
-;;     (<Interrupts::Jiffy> blinks the cursor through it).
+;; Entry:
+;;   AtCursor = Puts it there without touching the blink, with <ColourLine> already set (<Interrupts::Jiffy> blinks the
+;;     cursor through it).
 ;; Also: DSPP (K64R1, K64R2, K64R3)
 .proc Display
     tay
     lda #BLINK_AFTER_PRINT
-    sta Editor::BlinkCountdown
+    sta BlinkCountdown
     jsr SetColourPointer
     tya
 
-;; Puts it there without touching the blink, with <Editor::ColourLine> already set (<Interrupts::Jiffy> blinks the
-;; cursor through it).
+;; Puts it there without touching the blink, with <ColourLine> already set (<Interrupts::Jiffy> blinks the cursor
+;; through it).
 ;; Also: DSPP2 (K64R1, K64R2, K64R3)
 AtCursor:
-    ldy Editor::Column
-    sta (Editor::Line),y
+    ldy Column
+    sta (Line),y
     txa
-    sta (Editor::ColourLine),y
+    sta (ColourLine),y
     rts
 .endproc
 
-;; Points <Editor::ColourLine> at the colour RAM for <Editor::Line>: the same offset, in the colour RAM's page for the
-;; screen's.
-;; In:    Editor::Line = a row's address in screen memory
-;; Out:   Editor::ColourLine = its colour's address
+;; Points <ColourLine> at the colour RAM for <Line>: the same offset, in the colour RAM's page for the screen's.
+;; In:    Line = a row's address in screen memory
+;; Out:   ColourLine = its colour's address
 ;; Keeps: X, Y
 ;; Also: SCOLOR (K64R1, K64R2, K64R3)
 .proc SetColourPointer
-    lda Editor::Line
-    sta Editor::ColourLine
-    lda Editor::Line+1
+    lda Line
+    sta ColourLine
+    lda Line + 1
     and #LINK_PAGE
     ora #>ColourMemory
-    sta Editor::ColourLine+1
+    sta ColourLine + 1
     rts
 .endproc
 
@@ -1745,12 +1732,6 @@ AtCursor:
 ;; The cursor's blink: jiffies between its changes, 3 a second.
 BLINK_JIFFIES = 20
 
-;; <ProcessorPort>'s bit 4: the cassette's switch sense, low while one of the Datasette's keys is down.
-CASSETTE_SENSE = $10
-
-;; <ProcessorPort>'s bit 5: the cassette motor's control; set turns the motor off.
-CASSETTE_MOTOR_OFF = $20
-
 ;; ANDed with <ProcessorPort>, runs the motor: bit 5 clear, and bits 6 and 7, which the 6510's port does not have.
 CASSETTE_MOTOR_ON = %00011111
 
@@ -1762,9 +1743,9 @@ CASSETTE_MOTOR_ON = %00011111
 ;; Out:   A = the interrupted program's A, X = its X, Y = its Y, from the stack
 ;; Also: KEY (K64R1, K64R2, K64R3)
 .proc Jiffy
-    jsr $FFEA                       ; the jump table's UDTIM: ticks the clock and reads the STOP key
+    jsr KernalTickClock             ; ticks the clock and reads the STOP key
 
-    ; The cursor blinks while input waits (BLNSW = 0): each BLINK_JIFFIES it shows or hides.
+    ; The cursor blinks while input waits (Editor::BlinkOff = 0): each BLINK_JIFFIES it shows or hides.
     lda Editor::BlinkOff
     bne Cassette
     dec Editor::BlinkCountdown
@@ -1800,12 +1781,12 @@ Blink:
 ;; Also: KEY4 (K64R1, K64R2, K64R3)
 Cassette:
     lda ProcessorPort
-    and #CASSETTE_SENSE
+    and #PORT_CASSETTE_SWITCH
     beq PlayDown
     ldy #0
     sty CassetteMotorMode
     lda ProcessorPort
-    ora #CASSETTE_MOTOR_OFF
+    ora #PORT_CASSETTE_MOTOR_OFF
     bne SetMotor                    ; always
 
 ;; A key is down: the motor runs, unless a tape routine has it (<CassetteMotorMode> non-zero).
@@ -1848,25 +1829,26 @@ Return:
 ;; The kernal call SCNKEY: scans the keyboard's matrix and puts a new key, or a held key's repeat, in the keyboard
 ;; buffer.
 ;;
-;; It finds the shift keys down (<ShiftKeys>) and the last other key down (<Editor::KeyDown>), then jumps through
+;; It finds the shift keys down (<ShiftKeys>) and the last other key down (<KeyDown>), then jumps through
 ;; <KeyTableSetup>, normally to <SelectKeyTable>, which picks the key table for the shift keys and comes back at
 ;; <ScanKeyboard::Decode>. A new key starts the delay before repeating; a held key repeats as <KeyRepeat> says: bit 7
 ;; set, every key; bit 6 set, none; otherwise only the space, DEL and INST, and the cursor keys. A repeat goes in only
 ;; when the buffer is empty, and no key goes in a full buffer. <Interrupts::Jiffy> calls it each jiffy; a program that
 ;; turns the IRQ off can call it through the jump table.
-;; Out:   Editor::LastKey = this scan's key and LSTSHF = its shift keys, written at <ScanKeyboard::StoreKey>: with no
+;; Out:   LastKey = this scan's key and LastShiftKeys = its shift keys, written at <ScanKeyboard::StoreKey>: with no
 ;;          key, a new key, a held key with no character (<NO_CHARACTER>, unless <KeyRepeat>'s bit 7 or 6 is set), and a
 ;;          repeat that comes due with the buffer empty; every other scan, SHIFT with C= held among them, leaves them as
 ;;          they were, KeyboardColumns = only the STOP key's column driven
-;; Entry: Decode = Looks the key up in <Editor::KeyTable> and buffers it, as new or repeating (<SelectKeyTable> comes
-;;     back here). Done = Drives the STOP key's column for the clock's STOP test, and returns (<SelectKeyTable> ends
-;;     here while SHIFT and C= stay down).
+;; Entry:
+;;   Decode = Looks the key up in <KeyTable> and buffers it, as new or repeating (<SelectKeyTable> comes back here).
+;;   Done = Drives the STOP key's column for the clock's STOP test, and returns (<SelectKeyTable> ends here while SHIFT
+;;     and C= stay down).
 ;; Also: SCNKEY (K64R1, K64R2, K64R3)
 .proc ScanKeyboard
     lda #0
     sta ShiftKeys
     ldy #NO_KEY
-    sty Editor::KeyDown
+    sty KeyDown
 
     ; Every column driven: no row low means no key at all.
     sta KeyboardColumns
@@ -1878,9 +1860,9 @@ Return:
     ; bits.
     tay
     lda #<UnshiftedKeys
-    sta Editor::KeyTable
+    sta KeyTable
     lda #>UnshiftedKeys
-    sta Editor::KeyTable+1
+    sta KeyTable + 1
     lda #FIRST_COLUMN
     sta KeyboardColumns
 
@@ -1904,8 +1886,8 @@ NextRow:
     lsr a
     bcs NextKey
     pha
-    lda (Editor::KeyTable),y
-    cmp #CONTROL_DOWN+1
+    lda (KeyTable),y
+    cmp #CONTROL_DOWN + 1
     bcs KeyFound
     cmp #STOP_KEY
     beq KeyFound
@@ -1913,10 +1895,10 @@ NextRow:
     sta ShiftKeys
     bpl RowDone                     ; always
 
-;; A key that isn't a shift key: <Editor::KeyDown> = its code; the last found wins.
+;; A key that isn't a shift key: <KeyDown> = its code; the last found wins.
 ;; Also: SPCK2 (K64R1, K64R2, K64R3)
 KeyFound:
-    sty Editor::KeyDown
+    sty KeyDown
 
 ;; Takes the rows back.
 ;; Also: CKUT (K64R1, K64R2, K64R3)
@@ -1928,7 +1910,7 @@ RowDone:
 ;; Also: CKIT (K64R1, K64R2, K64R3)
 NextKey:
     iny
-    cpy #NO_KEY+1
+    cpy #NO_KEY + 1
     bcs Shifts
     dex
     bne NextRow
@@ -1944,16 +1926,16 @@ Shifts:
     pla
     jmp (KeyTableSetup)
 
-;; The key's character from <Editor::KeyTable>. A new key starts the delay before it repeats, and goes in the buffer.
+;; The key's character from <KeyTable>. A new key starts the delay before it repeats, and goes in the buffer.
 ;; Also: REKEY (K64R1, K64R2, K64R3)
 Decode:
-    ldy Editor::KeyDown
-    lda (Editor::KeyTable),y
+    ldy KeyDown
+    lda (KeyTable),y
     tax
-    cpy Editor::LastKey
+    cpy LastKey
     beq SameKey
     ldy #REPEAT_DELAY_JIFFIES
-    sty Editor::RepeatDelay
+    sty RepeatDelay
     bne StoreKey                    ; always
 
 ;; The same key as at the last scan: it repeats if <KeyRepeat> says every key does, never if it says none do.
@@ -1982,18 +1964,18 @@ ToStoreKey:
 ;; A held key that repeats: first the delay counts down.
 ;; Also: RPT20 (K64R1, K64R2, K64R3)
 Repeat:
-    ldy Editor::RepeatDelay
+    ldy RepeatDelay
     beq CountInterval
-    dec Editor::RepeatDelay
+    dec RepeatDelay
     bne Done
 
-;; Then <Editor::RepeatInterval> counts down, and at 0 the key goes in again, if the buffer is empty.
+;; Then <RepeatInterval> counts down, and at 0 the key goes in again, if the buffer is empty.
 ;; Also: RPT40 (K64R1, K64R2, K64R3)
 CountInterval:
-    dec Editor::RepeatInterval
+    dec RepeatInterval
     bne Done
     ldy #REPEAT_JIFFIES
-    sty Editor::RepeatInterval
+    sty RepeatInterval
     ldy KeyboardBufferCount
     dey
     bpl Done
@@ -2001,10 +1983,10 @@ CountInterval:
 ;; Remembers the key and the shift keys.
 ;; Also: CKIT2 (K64R1, K64R2, K64R3)
 StoreKey:
-    ldy Editor::KeyDown
-    sty Editor::LastKey
+    ldy KeyDown
+    sty LastKey
     ldy ShiftKeys
-    sty Editor::LastShiftKeys
+    sty LastShiftKeys
 
 ;; Puts the character in the buffer, if it is one and there is room.
 ;; Also: CKIT3 (K64R1, K64R2, K64R3)
@@ -2032,20 +2014,19 @@ Done:
 .endproc
 
 ;; <KeyTableSetup>'s default, which <ScanKeyboard> jumps to: SHIFT with C= switches the character set, once each time
-;; they go down, unless <CaseSwitchLock> locks it; otherwise the shift keys pick <Editor::KeyTable>.
+;; they go down, unless <CaseSwitchLock> locks it; otherwise the shift keys pick <KeyTable>.
 ;;
 ;; It ends with a jump to <ScanKeyboard::Decode>, or to <ScanKeyboard::Done> while SHIFT and C= stay down, as a
 ;; replacement must. CTRL picks <ControlKeys> whatever else is down. With SHIFT and C= down, the key is looked up
 ;; unshifted.
-;; In:    ShiftKeys = the shift keys down, Editor::LastShiftKeys = those at the last scan, Editor::KeyTable =
-;;   <UnshiftedKeys>
-;; Out:   Editor::KeyTable = the table for the shift keys
+;; In:    ShiftKeys = the shift keys down, LastShiftKeys = those at the last scan, KeyTable = <UnshiftedKeys>
+;; Out:   KeyTable = the table for the shift keys
 ;; Also: SHFLOG (K64R1, K64R2, K64R3)
 .proc SelectKeyTable
     lda ShiftKeys
     cmp #SHIFT_DOWN | COMMODORE_DOWN
     bne NotCaseSwitch
-    cmp Editor::LastShiftKeys
+    cmp LastShiftKeys
     beq ScanKeyboard::Done
     lda CaseSwitchLock
     bmi Done
@@ -2053,9 +2034,9 @@ Done:
 ;; Switches the character set.
 ;; Also: SWITCH (K64R1, K64R2, K64R3)
 SwitchCase:
-    lda VicRegisters+24
-    eor #LOWER_CASE_SET
-    sta VicRegisters+24
+    lda VicMemorySetup
+    eor #VIC_LOWER_CASE
+    sta VicMemorySetup
     jmp Done
 
 ;; The table's entry is the shift keys times 2; with CTRL down, it is CTRL's, the fourth.
@@ -2066,14 +2047,14 @@ NotCaseSwitch:
     bcc NotControl
     lda #CONTROL_TABLE * 2
 
-;; The table's address goes in <Editor::KeyTable>.
+;; The table's address goes in <KeyTable>.
 ;; Also: NCTRL (K64R1, K64R2, K64R3), NOTKAT (K64R1, K64R2, K64R3)
 NotControl:
     tax
     lda KeyTables,x
-    sta Editor::KeyTable
-    lda KeyTables+1,x
-    sta Editor::KeyTable+1
+    sta KeyTable
+    lda KeyTables + 1,x
+    sta KeyTable + 1
 
 ;; Back to <ScanKeyboard::Decode>.
 ;; Also: SHFOUT (K64R1, K64R2, K64R3)
@@ -2149,8 +2130,8 @@ CommodoreKeys:
 .proc CaseCodes
     cmp #LOWER_CASE
     bne Shifted
-    lda VicRegisters+24
-    ora #LOWER_CASE_SET
+    lda VicMemorySetup
+    ora #VIC_LOWER_CASE
     bne SetCharacterSet             ; always
 
 ;; CHR$(142) switches back to the set with upper case and graphics; CHR$(8) locks the switch and CHR$(9) unlocks it
@@ -2159,13 +2140,13 @@ CommodoreKeys:
 Shifted:
     cmp #UPPER_CASE
     bne Lock
-    lda VicRegisters+24
-    and #<~LOWER_CASE_SET
+    lda VicMemorySetup
+    and #<~VIC_LOWER_CASE
 
-;; Writes the VIC-II's register 24.
+;; Writes <VicMemorySetup>.
 ;; Also: ULSET (K64R1, K64R2, K64R3)
 SetCharacterSet:
-    sta VicRegisters+24
+    sta VicMemorySetup
 
 ;; Ends <ScreenOut>, through <ShowCharacter::Finish>.
 ;; Also: OUTHRE (K64R1, K64R2, K64R3)
@@ -2248,7 +2229,7 @@ RunKeyText:
 .assert * - RunKeyText = RUN_KEY_TEXT_LENGTH, "RUN_KEY_TEXT_LENGTH must be RunKeyText's length."
 .assert RunKeyText = VicSetup + VIC_REGISTER_COUNT - 1, "InitializeVic reads RunKeyText's first byte as register 46."
 
-;; The low byte of each row's address in screen memory; the row's link in <Editor::LineLinks> has its page.
+;; The low byte of each row's address in screen memory; the row's link in <LineLinks> has its page.
 ;;
 ;; A screen anywhere on a kilobyte's boundary starts at a page's start, as $0400 does, so the same low bytes serve it.
 ;; Commodore's listing builds the table from LINZ0 to LINZ24, each row's address.
@@ -2279,5 +2260,5 @@ RowStarts:
     .byte <(ScreenMemory + 22 * SCREEN_COLUMNS)
     .byte <(ScreenMemory + 23 * SCREEN_COLUMNS)
     .byte <(ScreenMemory + 24 * SCREEN_COLUMNS)
-.assert * - RowStarts = NLINES, "RowStarts has a byte for each row."
+.assert * - RowStarts = SCREEN_ROWS, "RowStarts has a byte for each row."
 .endscope

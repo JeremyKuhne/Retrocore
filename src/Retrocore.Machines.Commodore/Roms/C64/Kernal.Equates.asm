@@ -34,7 +34,7 @@ SavedX = $0097
 ;; Also: LDTND (K64R1, K64R2, K64R3)
 OpenFileCount = $0098
 
-;; The device CHRIN and GETIN read from: 0 the keyboard, 1 the tape, 2 RS-232, 3 the screen, 4-31 the serial bus.
+;; The device CHRIN and GETIN read from: 0 the keyboard, 1 the tape, 2 RS-232, 3 the screen, 4-30 the serial bus.
 ;;
 ;; CHKIN sets it, and CLRCHN puts it back to 0.
 ;; Also: DFLTN (K64R1, K64R2, K64R3)
@@ -56,9 +56,11 @@ MessageMode = $009D
 ;; Also: T1 (K64R1, K64R2, K64R3)
 Temporary1 = $009E
 
-;; The time of day in jiffies, sixtieths of a second, in three bytes from the highest: BASIC's TI.
+;; The time of day in jiffies, in three bytes from the highest: BASIC's TI.
 ;;
-;; The jiffy interrupt counts it, and puts it back to 0 after 24 hours.
+;; The jiffy interrupt counts it, and puts it back to 0 after 24 hours' worth. A jiffy is a sixtieth of a second from
+;; 901227-02; 901227-01's timer (<JIFFY_TIMER_COUNT>) gives about 61.4 a second on an NTSC 64 and 59.1 on a PAL one, so
+;; its clock runs fast or slow.
 ;; Also: TIME (K64R1, K64R2, K64R3)
 JiffyClock = $00A0
 
@@ -284,108 +286,6 @@ ScreenMemory = $0400
 ;; Also: VICCOL (K64R1, K64R2, K64R3)
 ColourMemory = $D800
 
-; The rows' addresses on the screen, from which the editor's table of the rows' low bytes is made.
-
-;; The address of the screen's row 0, the top one.
-;; Also: LINZ0 (K64R1, K64R2, K64R3)
-ScreenRow0 = ScreenMemory + 0 * SCREEN_COLUMNS
-
-;; The address of the screen's row 1.
-;; Also: LINZ1 (K64R1, K64R2, K64R3)
-ScreenRow1 = ScreenMemory + 1 * SCREEN_COLUMNS
-
-;; The address of the screen's row 2.
-;; Also: LINZ2 (K64R1, K64R2, K64R3)
-ScreenRow2 = ScreenMemory + 2 * SCREEN_COLUMNS
-
-;; The address of the screen's row 3.
-;; Also: LINZ3 (K64R1, K64R2, K64R3)
-ScreenRow3 = ScreenMemory + 3 * SCREEN_COLUMNS
-
-;; The address of the screen's row 4.
-;; Also: LINZ4 (K64R1, K64R2, K64R3)
-ScreenRow4 = ScreenMemory + 4 * SCREEN_COLUMNS
-
-;; The address of the screen's row 5.
-;; Also: LINZ5 (K64R1, K64R2, K64R3)
-ScreenRow5 = ScreenMemory + 5 * SCREEN_COLUMNS
-
-;; The address of the screen's row 6.
-;; Also: LINZ6 (K64R1, K64R2, K64R3)
-ScreenRow6 = ScreenMemory + 6 * SCREEN_COLUMNS
-
-;; The address of the screen's row 7.
-;; Also: LINZ7 (K64R1, K64R2, K64R3)
-ScreenRow7 = ScreenMemory + 7 * SCREEN_COLUMNS
-
-;; The address of the screen's row 8.
-;; Also: LINZ8 (K64R1, K64R2, K64R3)
-ScreenRow8 = ScreenMemory + 8 * SCREEN_COLUMNS
-
-;; The address of the screen's row 9.
-;; Also: LINZ9 (K64R1, K64R2, K64R3)
-ScreenRow9 = ScreenMemory + 9 * SCREEN_COLUMNS
-
-;; The address of the screen's row 10.
-;; Also: LINZ10 (K64R1, K64R2, K64R3)
-ScreenRow10 = ScreenMemory + 10 * SCREEN_COLUMNS
-
-;; The address of the screen's row 11.
-;; Also: LINZ11 (K64R1, K64R2, K64R3)
-ScreenRow11 = ScreenMemory + 11 * SCREEN_COLUMNS
-
-;; The address of the screen's row 12.
-;; Also: LINZ12 (K64R1, K64R2, K64R3)
-ScreenRow12 = ScreenMemory + 12 * SCREEN_COLUMNS
-
-;; The address of the screen's row 13.
-;; Also: LINZ13 (K64R1, K64R2, K64R3)
-ScreenRow13 = ScreenMemory + 13 * SCREEN_COLUMNS
-
-;; The address of the screen's row 14.
-;; Also: LINZ14 (K64R1, K64R2, K64R3)
-ScreenRow14 = ScreenMemory + 14 * SCREEN_COLUMNS
-
-;; The address of the screen's row 15.
-;; Also: LINZ15 (K64R1, K64R2, K64R3)
-ScreenRow15 = ScreenMemory + 15 * SCREEN_COLUMNS
-
-;; The address of the screen's row 16.
-;; Also: LINZ16 (K64R1, K64R2, K64R3)
-ScreenRow16 = ScreenMemory + 16 * SCREEN_COLUMNS
-
-;; The address of the screen's row 17.
-;; Also: LINZ17 (K64R1, K64R2, K64R3)
-ScreenRow17 = ScreenMemory + 17 * SCREEN_COLUMNS
-
-;; The address of the screen's row 18.
-;; Also: LINZ18 (K64R1, K64R2, K64R3)
-ScreenRow18 = ScreenMemory + 18 * SCREEN_COLUMNS
-
-;; The address of the screen's row 19.
-;; Also: LINZ19 (K64R1, K64R2, K64R3)
-ScreenRow19 = ScreenMemory + 19 * SCREEN_COLUMNS
-
-;; The address of the screen's row 20.
-;; Also: LINZ20 (K64R1, K64R2, K64R3)
-ScreenRow20 = ScreenMemory + 20 * SCREEN_COLUMNS
-
-;; The address of the screen's row 21.
-;; Also: LINZ21 (K64R1, K64R2, K64R3)
-ScreenRow21 = ScreenMemory + 21 * SCREEN_COLUMNS
-
-;; The address of the screen's row 22.
-;; Also: LINZ22 (K64R1, K64R2, K64R3)
-ScreenRow22 = ScreenMemory + 22 * SCREEN_COLUMNS
-
-;; The address of the screen's row 23.
-;; Also: LINZ23 (K64R1, K64R2, K64R3)
-ScreenRow23 = ScreenMemory + 23 * SCREEN_COLUMNS
-
-;; The address of the screen's row 24.
-;; Also: LINZ24 (K64R1, K64R2, K64R3)
-ScreenRow24 = ScreenMemory + 24 * SCREEN_COLUMNS
-
 ; The 6510's port: the 64's processor is a 6502 with a six-bit I/O port at $00 and $01, which maps the ROMs and the
 ; I/O in and out and drives the Datasette.
 
@@ -394,9 +294,10 @@ ScreenRow24 = ScreenMemory + 24 * SCREEN_COLUMNS
 ;; Also: D6510 (K64R1, K64R2, K64R3)
 ProcessorPortDirection = $0000
 
-;; The port's lines: bits 0-2 pick what the processor sees at $A000, $D000 and $E000 (the PORT_* constants), bit 3
-;; is the cassette's write line, bit 4 its switch sense and bit 5 its motor. Start-up writes %11100111: BASIC, the
-;; I/O and the kernal in, and the motor off.
+;; The port's lines: bits 0-2 pick what the processor sees at $A000, $D000 and $E000 (bit 0, with bit 1, BASIC's ROM
+;; rather than RAM; bit 1 the kernal's ROM; bit 2 the I/O rather than the character ROM), bit 3 is the cassette's write
+;; line, bit 4 its switch sense and bit 5 its motor (the PORT_CASSETTE_* constants). Start-up writes %11100111: BASIC,
+;; the I/O and the kernal in, and the motor off.
 ;; Also: R6510 (K64R1, K64R2, K64R3)
 ProcessorPort = $0001
 
@@ -570,7 +471,7 @@ Cia1DirectionA = $DC02
 ;; Also: D1DDRB (K64R1, K64R2, K64R3)
 Cia1DirectionB = $DC03
 
-;; CIA 1's timer A, low byte: the jiffy interrupt, 60 times a second, and while the tape reads its pulse timeouts.
+;; CIA 1's timer A, low byte: the jiffy interrupt, about 60 times a second, and while the tape reads its pulse timeouts.
 ;; Reading gives the count; writing sets the latch it is loaded from.
 ;; Also: D1T1L (K64R1, K64R2, K64R3)
 Cia1TimerA = $DC04
@@ -724,18 +625,17 @@ OPCODE_BIT = $2C
 ;; Also: CR (K64R1, K64R2, K64R3)
 CARRIAGE_RETURN = $0D
 
-; The devices, as <InputDevice>, <OutputDevice> and <Device> number them.
+; The devices, as <InputDevice>, <OutputDevice> and <Device> number them. The Datasette is device 1, which the code
+; never names: it is what is left after the others' tests.
 
 ;; The keyboard, device 0.
 DEVICE_KEYBOARD = 0
 
-;; The Datasette, device 1.
-DEVICE_TAPE = 1
-
 ;; RS-232 on the user port, device 2.
 DEVICE_RS232 = 2
 
-;; The screen, device 3; devices 4 to 31 are on the serial bus.
+;; The screen, device 3; devices 4 to 30 are on the serial bus (31 can't be addressed there: LISTEN and TALK with 31 are
+;; UNLISTEN and UNTALK).
 DEVICE_SCREEN = 3
 
 ; The tape: a header's type, the first byte of a header block, and the buffer's size.
@@ -782,58 +682,18 @@ LONGEST_LINE = 80
 ;; Also: NWRAP (K64R1, K64R2, K64R3)
 ROWS_PER_LINE = 2
 
-; The colours, as the colour RAM and the VIC-II's colour registers number them.
-
-;; Black, colour 0.
-COLOUR_BLACK = 0
+; The colours, as the colour RAM and the VIC-II's colour registers number them: 0 black, 1 white, 2 red, 3 cyan, 4
+; purple, 5 green, 6 blue, 7 yellow, 8 orange, 9 brown, 10 light red, 11 dark grey, 12 grey, 13 light green, 14 light
+; blue and 15 light grey. The kernal names the two it uses; the listings also declare BLUE, 6, which the code does
+; not use by name.
 
 ;; White, colour 1: 901227-01 gives a cleared row's colour RAM this colour, where -02 gives it the background's and
 ;; -03 <TextColour>.
 ;; Also: WHITE (K64R1, K64R2, K64R3)
 COLOUR_WHITE = 1
 
-;; Red, colour 2.
-COLOUR_RED = 2
-
-;; Cyan, colour 3.
-COLOUR_CYAN = 3
-
-;; Purple, colour 4.
-COLOUR_PURPLE = 4
-
-;; Green, colour 5.
-COLOUR_GREEN = 5
-
-;; Blue, colour 6: the background's from start-up.
-;; Also: BLUE (K64R1, K64R2, K64R3)
-COLOUR_BLUE = 6
-
-;; Yellow, colour 7.
-COLOUR_YELLOW = 7
-
-;; Orange, colour 8.
-COLOUR_ORANGE = 8
-
-;; Brown, colour 9.
-COLOUR_BROWN = 9
-
-;; Light red, colour 10.
-COLOUR_LIGHT_RED = 10
-
-;; Dark grey, colour 11.
-COLOUR_DARK_GREY = 11
-
-;; Grey, colour 12.
-COLOUR_GREY = 12
-
-;; Light green, colour 13.
-COLOUR_LIGHT_GREEN = 13
-
 ;; Light blue, colour 14: the border's and the characters' from start-up.
 COLOUR_LIGHT_BLUE = 14
-
-;; Light grey, colour 15.
-COLOUR_LIGHT_GREY = 15
 
 ; The bits of <IoStatus>.
 
@@ -906,15 +766,6 @@ KERNAL_ERROR_ILLEGAL_DEVICE = 9
 
 ; The 6510's port: the bits of <ProcessorPort>.
 
-;; <ProcessorPort>, bit 0: set, with bit 1, puts BASIC's ROM at $A000-$BFFF; clear, the RAM there.
-PORT_BASIC_ROM = %00000001
-
-;; <ProcessorPort>, bit 1: set puts the kernal's ROM at $E000-$FFFF; clear, the RAM there.
-PORT_KERNAL_ROM = %00000010
-
-;; <ProcessorPort>, bit 2: set puts the I/O at $D000-$DFFF; clear, the character ROM (while bit 0 or 1 is set).
-PORT_IO = %00000100
-
 ;; <ProcessorPort>, bit 3: the cassette's write line.
 PORT_CASSETTE_WRITE = %00001000
 
@@ -973,15 +824,6 @@ CIA_TIMER_ONE_SHOT_START = CIA_TIMER_LOAD | CIA_TIMER_ONE_SHOT | CIA_TIMER_START
 ;; timer B's register the same bit makes writes to the clock set its alarm instead.
 CIA_TOD_50_HZ = %10000000
 
-;; A direction register's value: every line an input.
-CIA_ALL_INPUTS = %00000000
-
-;; A direction register's value: every line an output.
-CIA_ALL_OUTPUTS = %11111111
-
-;; <Cia2PortA>, bits 0-1: the VIC-II's 16K bank, inverted: %11 is the first, $0000-$3FFF, as at start-up.
-CIA2_VIDEO_BANK = %00000011
-
 ;; <Cia2PortA>, bit 2: RS-232's sent data.
 CIA2_RS232_SEND = %00000100
 
@@ -1027,7 +869,7 @@ JIFFY_TIMER_COUNT_PAL = 16421
 
 ; Zero page.
 
-;; Reading: how far the last dipole's time was from what it should be, which moves <Tape::TimeCorrection>.
+;; Reading: how far the last dipole's time was from what it should be, which moves <TimeCorrection>.
 ;; Also: SVXT (K64R1, K64R2, K64R3)
 TimingAdjust = $0092
 
@@ -1044,12 +886,12 @@ Parity = $009B
 ;; Also: DPSW (K64R1, K64R2, K64R3)
 ByteMarkerSeen = $009C
 
-;; Reading: the index in <Tape::BadBytes> of its next entry: two bytes for each byte the first copy of a block had
-;; wrong, at most 31 (to $013D).
+;; Reading: the index in <BadBytes> of its next entry: two bytes for each byte the first copy of a block had wrong, at
+;; most 31 (to $013D).
 ;; Also: PTR1 (K64R1, K64R2, K64R3)
 FirstPassErrors = $009E
 
-;; Reading: how far the second copy of a block has come through <Tape::BadBytes>, correcting the logged bytes.
+;; Reading: how far the second copy of a block has come through <BadBytes>, correcting the logged bytes.
 ;; Also: PTR2 (K64R1, K64R2, K64R3)
 SecondPassErrors = $009F
 
@@ -1075,30 +917,30 @@ SyncCountdown = $00A5
 BufferIndex = $00A6
 
 ;; Writing: the short pulses still to write in a leader or trailer, low byte. Reading, the same byte is
-;; <Tape::CopiesLeft>.
+;; <CopiesLeft>.
 ;; Also: SHCNL (K64R1, K64R2, K64R3)
 ShortCountLow = $00A7
 
 ;; Reading: the block's copies still to read, which steers the byte handler.
-;; The listings' name for the byte, SHCNL, is <Tape::ShortCountLow>'s.
+;; The listings' name for the byte, SHCNL, is <ShortCountLow>'s.
 CopiesLeft = $00A7
 
 ;; Reading: set when a pulse goes wrong in the byte being read. Writing, the same byte is
-;; <Tape::MarkerLongWritten>.
+;; <MarkerLongWritten>.
 ;; Also: RER (K64R1, K64R2, K64R3)
 ReadError = $00A8
 
 ;; Writing: set once the byte marker's long half is written.
-;; The listings' name for the byte, RER, is <Tape::ReadError>'s.
+;; The listings' name for the byte, RER, is <ReadError>'s.
 MarkerLongWritten = $00A8
 
 ;; Reading: the zeros counted less the ones, for finding a leader. Writing, the same byte is
-;; <Tape::MarkerOneWritten>.
+;; <MarkerOneWritten>.
 ;; Also: REZ (K64R1, K64R2, K64R3)
 ZeroesCount = $00A9
 
 ;; Writing: set once the byte marker's second half is written.
-;; The listings' name for the byte, REZ, is <Tape::ZeroesCount>'s.
+;; The listings' name for the byte, REZ, is <ZeroesCount>'s.
 MarkerOneWritten = $00A9
 
 ;; Reading: what the byte handler does with each byte: $80 ignores bytes to the next leader, $40 loads them, 1-15
@@ -1106,13 +948,13 @@ MarkerOneWritten = $00A9
 ;; Also: RDFLG (K64R1, K64R2, K64R3)
 ReadMode = $00AA
 
-;; Writing: the leader's short pulses still to write, high byte. Reading, the same byte is <Tape::LoadChecksum>.
+;; Writing: the leader's short pulses still to write, high byte. Reading, the same byte is <LoadChecksum>.
 ;; Also: SHCNH (K64R1, K64R2, K64R3)
 ShortCountHigh = $00AB
 
 ;; Reading: the exclusive or of a block's bytes, checked against the checksum at the block's end. Writing keeps its
 ;; checksum in <Editor::Character>'s byte.
-;; The listings' name for the byte, SHCNH, is <Tape::ShortCountHigh>'s.
+;; The listings' name for the byte, SHCNH, is <ShortCountHigh>'s.
 LoadChecksum = $00AB
 
 ;; Reading: the correction to the pulses' expected lengths, which follows the tape's speed.
@@ -1127,7 +969,7 @@ Temporary = $00B1
 ;; Also: SNSW1 (K64R1, K64R2, K64R3)
 SyncFound = $00B4
 
-;; Reading: <Tape::BlockSync> as the last byte marker found it, for the byte handler.
+;; Reading: <BlockSync> as the last byte marker found it, for the byte handler.
 ;; Also: DIFF (K64R1, K64R2, K64R3)
 BlockSyncSaved = $00B5
 
@@ -1167,7 +1009,7 @@ BadBytes = $0100
 SavedIrq = $029F
 
 ;; The value the tape routines write to <Cia1ControlA> to start timer A for a bit's timeout: loaded, started and
-;; reloading, with the time-of-day clock's 50 Hz bit kept as <Tape::Run> found it.
+;; reloading, with the time-of-day clock's 50 Hz bit kept as <Run> found it.
 ;; Also: CASTON (K64R1, K64R2, K64R3)
 TimerAControl = $02A2
 
@@ -1176,8 +1018,8 @@ TimerAControl = $02A2
 ;; Also: KIKA26 (K64R1, K64R2, K64R3)
 InterruptFlags = $02A3
 
-;; Reading: non-zero from when <Tape::SetTimeout> starts timer A until a pulse handles its timeout. The read interrupt
-;; goes on to the timeout's handling when <Tape::InterruptFlags> shows that timer A has run out, or when this is 0.
+;; Reading: non-zero from when <SetTimeout> starts timer A until a pulse handles its timeout. The read interrupt goes on
+;; to the timeout's handling when <InterruptFlags> shows that timer A has run out, or when this is 0.
 ;; Also: STUPID (K64R1, K64R2, K64R3)
 TimeoutPending = $02A4
 
@@ -1189,8 +1031,8 @@ TimeoutPending = $02A4
 
 ; Zero page.
 
-;; Bit 7 set while a character waits in <Serial::BufferedCharacter>: each is sent when the next comes, so that the
-;; last can go with EOI.
+;; Bit 7 set while a character waits in <BufferedCharacter>: each is sent when the next comes, so that the last can go
+;; with EOI.
 ;; Also: C3P0 (K64R1, K64R2, K64R3)
 CharacterWaiting = $0094
 
@@ -1271,7 +1113,7 @@ OutputBuffer = $00F9
 ; Page 2.
 
 ;; Like a 6551's control register, the first byte of OPEN's file name: bits 0-3 the baud rate (0 for the rate in
-;; <Rs232::HalfBitTime>), bits 5-6 the word length (8 to 5 bits), bit 7 two stop bits.
+;; <HalfBitTime>), bits 5-6 the word length (8 to 5 bits), bit 7 two stop bits.
 ;; Also: M51CTR (K64R1, K64R2, K64R3)
 Control = $0293
 
@@ -1283,10 +1125,10 @@ Command = $0294
 ;; Half a bit's time in clock cycles less <START_BIT_LATENCY>, two bytes: the count CIA 2's timer B starts from at a
 ;; start bit's edge, so that it runs out near the middle of the start bit.
 ;;
-;; For a user-defined baud rate, 0 in <Rs232::Control>, it is the third and fourth bytes of OPEN's file name. In
-;; 901227-01 the standard rates take their counts from the baud rate table instead, and only the user-defined rate
-;; uses this; -02 and -03 fill it from the table for the standard rates too (from the PAL table on a PAL 64), and work
-;; out <Rs232::BitTime> from it for every rate.
+;; For a user-defined baud rate, 0 in <Control>, it is the third and fourth bytes of OPEN's file name. In 901227-01 the
+;; standard rates take their counts from the baud rate table instead, and only the user-defined rate uses this; -02 and
+;; -03 fill it from the table for the standard rates too (from the PAL table on a PAL 64), and work out <BitTime> from
+;; it for every rate.
 ;; Also: M51AJB (K64R1, K64R2, K64R3)
 HalfBitTime = $0295
 
@@ -1295,12 +1137,12 @@ HalfBitTime = $0295
 ;; Also: RSSTAT (K64R1, K64R2, K64R3)
 Status = $0297
 
-;; The word's data bits plus one, 6 to 9, which OPEN works out from <Rs232::Control>: the count each byte starts from.
+;; The word's data bits plus one, 6 to 9, which OPEN works out from <Control>: the count each byte starts from.
 ;; Also: BITNUM (K64R1, K64R2, K64R3)
 WordBits = $0298
 
 ;; A bit's time in clock cycles for the baud rate, two bytes, which OPEN works out: twice a half bit's time from the
-;; table or <Rs232::HalfBitTime>, plus twice <START_BIT_LATENCY>.
+;; table or <HalfBitTime>, plus twice <START_BIT_LATENCY>.
 ;; Also: BAUDOF (K64R1, K64R2, K64R3)
 BitTime = $0299
 
@@ -1336,8 +1178,7 @@ EnabledInterrupts = $02A1
 ;; Also: TMP0 (K64R1, K64R2, K64R3)
 Pointer = $00C1
 
-;; <Startup::RestoreVectors::Copy>'s pointer to the caller's 32 bytes of vectors. <::LoadAddress> (MEMUSS) is the same
-;; byte.
+;; <RestoreVectors::Copy>'s pointer to the caller's 32 bytes of vectors. <::LoadAddress> is the same byte.
 ;; Also: TMP2 (K64R1, K64R2, K64R3)
 Temporary = $00C3
 
@@ -1425,10 +1266,10 @@ Inserts = $00D8
 
 ;; The rows' links, one for each row and one more, 26 bytes to $F2.
 ;;
-;; A link's bit 7 is set on a row that starts a logical line, clear on one that continues the row above; its low
-;; bits, with <ScreenPage>'s, are the high byte of the row's address. The screen clear writes $FF after the links,
-;; as the VIC-20's does to end them, but on the 64 that byte, $F3, is <Editor::ColourLine>'s low byte, which the
-;; clear sets again as it clears the rows.
+;; A link's bit 7 is set on a row that starts a logical line, clear on one that continues the row above; its low bits,
+;; with <ScreenPage>'s, are the high byte of the row's address. The screen clear writes $FF after the links, as the
+;; VIC-20's does to end them, but on the 64 that byte, $F3, is <ColourLine>'s low byte, which the clear sets again as it
+;; clears the rows.
 ;; Also: LDTB1 (K64R1, K64R2, K64R3)
 LineLinks = $00D9
 

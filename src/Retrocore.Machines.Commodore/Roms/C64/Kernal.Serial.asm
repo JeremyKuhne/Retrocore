@@ -5,14 +5,15 @@
 ; part SERIAL4.0; it is the same in 901227-01, -02 and -03. Unlike the VIC-20's, the 64's kernal keeps all of its line
 ; routines here, none in the patch area.
 ;
-; The bus is Commodore's serial version of the PET's IEEE-488, for the disk drives and printers (devices 4 to 31).
-; It has three shared lines, ATN, CLK and DATA, each pulled up: any device may pull a line low, and it is high only
-; while every device has released it. The 64 drives them from CIA 2's port A, bit 3 for ATN (<ATN_OUT>), bit 4 for CLK
-; (<CLOCK_OUT>) and bit 5 for DATA (<DATA_OUT>), each through an inverter, so a set bit pulls its line low; it reads
-; CLK and DATA back, not inverted, on bits 6 and 7 (<CLOCK_IN>, <DATA_IN>), set while the line is high. The port's
-; other bits pick the VIC-II's memory bank (bits 0 and 1) and send RS-232 (bit 2), so each line routine changes its
-; one bit by reading the port and writing it back; RS-232's NMI writes bit 2 the same way, which is why <Listen> first
-; stops RS-232 (<Rs232::Pause>). The timeouts are counted by CIA 1's timer B.
+; The bus is Commodore's serial version of the PET's IEEE-488, for the disk drives and printers (devices 4 to 30: device
+; 31 can't be addressed, since LISTEN and TALK with 31 are the UNLISTEN and UNTALK commands). It has three shared lines,
+; ATN, CLK and DATA, each pulled up: any device may pull a line low, and it is high only while every device has released
+; it. The 64 drives them from CIA 2's port A, bit 3 for ATN (<CIA2_SERIAL_ATN>), bit 4 for CLK (<CIA2_SERIAL_CLOCK_OUT>)
+; and bit 5 for DATA (<CIA2_SERIAL_DATA_OUT>), each through an inverter, so a set bit pulls its line low; it reads CLK
+; and DATA back, not inverted, on bits 6 and 7 (<CIA2_SERIAL_CLOCK_IN>, <CIA2_SERIAL_DATA_IN>), set while the line is
+; high. The port's other bits pick the VIC-II's memory bank (bits 0 and 1) and send RS-232 (bit 2), so each line routine
+; changes its one bit by reading the port and writing it back; RS-232's NMI writes bit 2 the same way, which is why
+; <Listen> first stops RS-232 (<Rs232::Pause>). The timeouts are counted by CIA 1's timer B.
 ;
 ; A byte goes from the talker, which holds CLK, to the listeners, which hold DATA. The talker releases CLK when it
 ; is ready to send, and the listeners release DATA when they are ready to take it. Then, for each of the eight bits,
@@ -38,31 +39,11 @@ COMMAND_UNLISTEN = $3F
 ;; The UNTALK command: the talker stops talking.
 COMMAND_UNTALK = $5F
 
-; The lines' bits in CIA 2's port A (<Cia2PortA>). Bits 3 to 5 are outputs, each through an inverter: set, it pulls its
-; line low. Bits 6 and 7 are inputs, read from the lines as they are: set while the line is high.
-
-;; Port A's bit 3, an output: set, the inverter pulls ATN low.
-ATN_OUT = %00001000
-
-;; Port A's bit 4, an output: set, the inverter pulls CLK low.
-CLOCK_OUT = %00010000
-
-;; Port A's bit 5, an output: set, the inverter pulls DATA low.
-DATA_OUT = %00100000
-
-;; Port A's bit 6, an input: set while CLK is high (released by every device). <ReadLines>' shift puts it in the
-;; negative flag.
-CLOCK_IN = %01000000
-
-;; Port A's bit 7, an input: set while DATA is high (released by every device). <ReadLines>' shift puts it in carry.
-DATA_IN = %10000000
-
-.assert DATA_IN = $80 && CLOCK_IN = $40, "A left shift of port A must put DATA in carry and CLK in negative."
+; The lines' inputs in CIA 2's port A: <ReadLines> shifts the port left, which puts DATA's bit in carry and CLK's in the
+; negative flag.
+.assert CIA2_SERIAL_DATA_IN = $80 && CIA2_SERIAL_CLOCK_IN = $40, "The shift must put DATA in carry and CLK in negative."
 
 ; The timing.
-
-;; CIA 1's interrupt control register's bit 1 (<Cia1InterruptControl>, read): timer B has run out.
-TIMER_B_DONE = %00000010
 
 ;; Timer B's high byte for a wait of about a millisecond: at least $0400 counts, 1024 cycles, the low byte being
 ;; whatever was last latched (the tape's routines set it).
@@ -84,10 +65,9 @@ MILLISECOND_LOOPS = 200 - 16
 
 ;; Sends the TALK command for the device in A, under ATN, so that it sends to the 64; ATN stays pulled.
 ;;
-;; It skips <Listen>'s first instruction to share its code: the byte waiting in <Serial::BufferedCharacter> goes first,
-;; with EOI, then the command. Follow it with <SendTalkSecondary>, or with <TurnAround> when there is no secondary
-;; address.
-;; In: A = the device, 4 to 31
+;; It skips <Listen>'s first instruction to share its code: the byte waiting in <BufferedCharacter> goes first, with
+;; EOI, then the command. Follow it with <SendTalkSecondary>, or with <TurnAround> when there is no secondary address.
+;; In: A = the device, 4 to 30
 ;; Out: carry = clear
 ;; Errors: IoStatus = <STATUS_DEVICE_NOT_PRESENT> or both timeout bits ORed in when a device does not answer
 ;; Keeps: X, Y
@@ -103,9 +83,9 @@ MILLISECOND_LOOPS = 200 - 16
 ;;
 ;; It first stops RS-232 (<Rs232::Pause>: it waits until RS-232 has nothing left to send and no byte half received, and
 ;; turns off its start-bit interrupt), whose NMIs would upset the bus's timing and write the port the bus is on. Then it
-;; sends any byte still waiting in <Serial::BufferedCharacter>, with EOI, since it was the last of what went before.
-;; Follow it with <SendSecondary>, or release ATN with <ReleaseAtn>.
-;; In: A = the device, 4 to 31
+;; sends any byte still waiting in <BufferedCharacter>, with EOI, since it was the last of what went before. Follow it
+;; with <SendSecondary>, or release ATN with <ReleaseAtn>.
+;; In: A = the device, 4 to 30
 ;; Out: carry = clear
 ;; Errors: IoStatus = <STATUS_DEVICE_NOT_PRESENT> or both timeout bits ORed in when a device does not answer
 ;; Keeps: X, Y
@@ -120,25 +100,26 @@ MILLISECOND_LOOPS = 200 - 16
 ;; Also: LIST1 (K64R1, K64R2, K64R3)
 SendCommand:
     pha
-    bit Serial::CharacterWaiting
+    bit CharacterWaiting
     bpl NoneWaiting
 
     ; The byte waiting goes with EOI, and then nothing waits.
     sec
-    ror Serial::EndOfFile
+    ror EndOfFile
     jsr SendBufferedByte
-    lsr Serial::CharacterWaiting
-    lsr Serial::EndOfFile
+    lsr CharacterWaiting
+    lsr EndOfFile
 
-;; Puts the command in <Serial::BufferedCharacter>, turns interrupts off and releases DATA.
+;; Puts the command in <BufferedCharacter>, turns interrupts off and releases DATA.
 ;;
 ;; The compare that follows was meant to release CLK too before UNLISTEN, but <ReleaseData> has just loaded A with
-;; CIA 2's port A, less <DATA_OUT>, so A is never <COMMAND_UNLISTEN>, which has that bit set, and CLK stays pulled.
-;; Nothing is lost: CLK would be pulled again at once, and <Unlisten> releases every line when the command is sent.
+;; CIA 2's port A, less <CIA2_SERIAL_DATA_OUT>, so A is never <COMMAND_UNLISTEN>, which has that bit set, and CLK stays
+;; pulled. Nothing is lost: CLK would be pulled again at once, and <Unlisten> releases every line when the command is
+;; sent.
 ;; Also: LIST2 (K64R1, K64R2, K64R3)
 NoneWaiting:
     pla
-    sta Serial::BufferedCharacter
+    sta BufferedCharacter
     sei
     jsr ReleaseData
     cmp #COMMAND_UNLISTEN           ; A is CIA 2's port A here, not the command
@@ -149,14 +130,14 @@ NoneWaiting:
 ;; Also: LIST5 (K64R1, K64R2, K64R3)
 PullAtn:
     lda Cia2PortA
-    ora #ATN_OUT
+    ora #CIA2_SERIAL_ATN
     sta Cia2PortA
     ; Falls into SendCommandByte.
 .endproc
 
-;; Sends <Serial::BufferedCharacter> as the first byte under ATN: turns interrupts off, pulls CLK, releases DATA and
-;; gives the devices a millisecond to answer ATN by pulling DATA.
-;; In: Serial::BufferedCharacter = the byte, Serial::EndOfFile = bit 7 set to send it with EOI
+;; Sends <BufferedCharacter> as the first byte under ATN: turns interrupts off, pulls CLK, releases DATA and gives the
+;; devices a millisecond to answer ATN by pulling DATA.
+;; In: BufferedCharacter = the byte, EndOfFile = bit 7 set to send it with EOI
 ;; Out: carry = clear
 ;; Errors: IoStatus = <STATUS_DEVICE_NOT_PRESENT> or both timeout bits ORed in when a device does not answer
 ;; Keeps: X, Y
@@ -169,16 +150,15 @@ PullAtn:
     ; Falls into SendBufferedByte.
 .endproc
 
-;; Sends <Serial::BufferedCharacter> to the listeners, with EOI if <Serial::EndOfFile>'s bit 7 is set, with interrupts
-;; off meanwhile.
+;; Sends <BufferedCharacter> to the listeners, with EOI if <EndOfFile>'s bit 7 is set, with interrupts off meanwhile.
 ;;
 ;; It finds no device when DATA is high (no listener holds it), waits for the listeners to be ready, clocks the eight
 ;; bits out, low bit first, and waits up to a millisecond on CIA 1's timer B for a listener to accept the byte. It
-;; ends with interrupts on, on every path, and <Serial::BufferedCharacter> shifted out (a byte of 1s).
+;; ends with interrupts on, on every path, and <BufferedCharacter> shifted out (a byte of 1s).
 ;;
 ;; Reading <Cia1InterruptControl> for timer B clears all of CIA 1's interrupt flags, not only timer B's: a jiffy-clock
 ;; interrupt (timer A's) that comes due while interrupts are off, before the last read, is lost.
-;; In: Serial::BufferedCharacter = the byte, Serial::EndOfFile = bit 7 set to send it with EOI
+;; In: BufferedCharacter = the byte, EndOfFile = bit 7 set to send it with EOI
 ;; Out: carry = clear
 ;; Errors: IoStatus = <STATUS_DEVICE_NOT_PRESENT> ORed in with no device, both timeout bits when a listener pulls DATA
 ;;   during the byte or does not accept it; the lines are then released
@@ -194,7 +174,7 @@ PullAtn:
 
     ; Ready to send: CLK released. With EOI, the listeners must see the wait first.
     jsr ReleaseClock
-    bit Serial::EndOfFile
+    bit EndOfFile
     bpl WaitReady
 
 ;; EOI: waits for the listeners to release DATA, ready for the byte, and then hold back, so they see the wait...
@@ -216,7 +196,7 @@ WaitReady:
     bcc WaitReady
     jsr PullClock
     lda #BITS_PER_BYTE
-    sta Serial::BitCount
+    sta BitCount
 
 ;; Each bit, low bit first. DATA must be released when a bit starts: a listener pulling it is a timeout.
 ;; Also: ISR01 (K64R1, K64R2, K64R3)
@@ -226,7 +206,7 @@ NextBit:
     bne NextBit                     ; until two reads agree
     asl a                           ; carry = DATA
     bcc BusError::Timeout
-    ror Serial::BufferedCharacter
+    ror BufferedCharacter
     bcs BitOne
     jsr PullData
     bne ClockBit                    ; always: PullData leaves A nonzero
@@ -245,10 +225,10 @@ ClockBit:
     nop
     nop
     lda Cia2PortA
-    and #<~DATA_OUT
-    ora #CLOCK_OUT
+    and #<~CIA2_SERIAL_DATA_OUT
+    ora #CIA2_SERIAL_CLOCK_OUT
     sta Cia2PortA
-    dec Serial::BitCount
+    dec BitCount
     bne NextBit
 
     ; Timer B, one-shot from its latch, and its flags cleared.
@@ -262,7 +242,7 @@ ClockBit:
 ;; Also: ISR04 (K64R1, K64R2, K64R3)
 WaitAccepted:
     lda Cia1InterruptControl
-    and #TIMER_B_DONE
+    and #CIA_INTERRUPT_TIMER_B
     bne BusError::Timeout
     jsr ReadLines
     bcs WaitAccepted
@@ -310,19 +290,19 @@ SetStatus:
 ;; Keeps: X, Y
 ;; Also: SECND (K64R1, K64R2, K64R3)
 .proc SendSecondary
-    sta Serial::BufferedCharacter
+    sta BufferedCharacter
     jsr SendCommandByte
     ; Falls into ReleaseAtn.
 .endproc
 
 ;; Releases ATN, ending the commands.
-;; Out: A = CIA 2's port A without <ATN_OUT>; the channel routines branch on it as nonzero, which it is while CLK is
-;;   still pulled after a byte sent (<CLOCK_OUT>)
+;; Out: A = CIA 2's port A without <CIA2_SERIAL_ATN>; the channel routines branch on it as nonzero, which it is while
+;;   CLK is still pulled after a byte sent (<CIA2_SERIAL_CLOCK_OUT>)
 ;; Keeps: X, Y, carry
 ;; Also: SCATN (K64R1, K64R2, K64R3)
 .proc ReleaseAtn
     lda Cia2PortA
-    and #<~ATN_OUT
+    and #<~CIA2_SERIAL_ATN
     sta Cia2PortA
     rts
 .endproc
@@ -339,7 +319,7 @@ SetStatus:
 ;; Keeps: X, Y
 ;; Also: TKSA (K64R1, K64R2, K64R3)
 .proc SendTalkSecondary
-    sta Serial::BufferedCharacter
+    sta BufferedCharacter
     jsr SendCommandByte
     ; Falls into TurnAround.
 .endproc
@@ -366,21 +346,21 @@ WaitForTalker:
     rts
 .endproc
 
-;; Sends a byte to the listeners, one byte late: it keeps A in <Serial::BufferedCharacter> and sends the byte kept
-;; before, so that the last byte, still kept at <Unlisten>, can go with EOI.
+;; Sends a byte to the listeners, one byte late: it keeps A in <BufferedCharacter> and sends the byte kept before, so
+;; that the last byte, still kept at <Unlisten>, can go with EOI.
 ;; In: A = the byte
 ;; Out: carry = clear
 ;; Errors: IoStatus = <STATUS_DEVICE_NOT_PRESENT> or both timeout bits ORed in when the earlier byte is not taken
 ;; Keeps: A, X, Y
 ;; Also: CIOUT (K64R1, K64R2, K64R3)
 .proc SendByte
-    bit Serial::CharacterWaiting
+    bit CharacterWaiting
     bmi SendPrevious
 
     ; The first byte only waits.
     sec
-    ror Serial::CharacterWaiting
-    bne Buffer                      ; always: C3P0 is $80 or more
+    ror CharacterWaiting
+    bne Buffer                      ; always: CharacterWaiting is $80 or more
 
 ;; Sends the byte already waiting.
 ;; Also: CI2 (K64R1, K64R2, K64R3)
@@ -389,10 +369,10 @@ SendPrevious:
     jsr SendBufferedByte
     pla
 
-;; Keeps A in <Serial::BufferedCharacter>, until the next byte or <Unlisten>.
+;; Keeps A in <BufferedCharacter>, until the next byte or <Unlisten>.
 ;; Also: CI4 (K64R1, K64R2, K64R3)
 Buffer:
-    sta Serial::BufferedCharacter
+    sta BufferedCharacter
     clc
     rts
 .endproc
@@ -409,7 +389,7 @@ Buffer:
     sei
     jsr PullClock
     lda Cia2PortA
-    ora #ATN_OUT
+    ora #CIA2_SERIAL_ATN
     sta Cia2PortA
     lda #COMMAND_UNTALK
     .byte OPCODE_BIT                ; skips Unlisten's LDA, so the command stays UNTALK
@@ -471,7 +451,7 @@ Delay:
 .proc ReceiveByte
     sei
     lda #0
-    sta Serial::BitCount                       ; 0 until the EOI wait has been seen
+    sta BitCount                    ; 0 until the EOI wait has been seen
     jsr ReleaseClock
 
 ;; Waits for the talker to release CLK: ready to send.
@@ -494,7 +474,7 @@ StartTimer:
 ;; Also: ACP00 (K64R1, K64R2, K64R3)
 WaitForClock:
     lda Cia1InterruptControl
-    and #TIMER_B_DONE
+    and #CIA_INTERRUPT_TIMER_B
     bne TimedOut
     jsr ReadLines
     bmi WaitForClock
@@ -503,7 +483,7 @@ WaitForClock:
 ;; Out of time a second time: a read timeout.
 ;; Also: ACP00B (K64R1, K64R2, K64R3)
 TimedOut:
-    lda Serial::BitCount
+    lda BitCount
     beq Eoi
     lda #STATUS_READ_TIMEOUT
     jmp BusError::SetStatus
@@ -516,16 +496,16 @@ Eoi:
     jsr ReleaseClock
     lda #STATUS_END_OF_FILE
     jsr Channels::ReadStatus::SetStatus
-    inc Serial::BitCount
-    bne StartTimer                  ; always: COUNT is now 1
+    inc BitCount
+    bne StartTimer                  ; always: BitCount is now 1
 
 ;; The talker has pulled CLK: eight bits follow.
 ;; Also: ACP01 (K64R1, K64R2, K64R3)
 ReadBits:
     lda #BITS_PER_BYTE
-    sta Serial::BitCount
+    sta BitCount
 
-;; Each bit, as the talker releases CLK: DATA, into <Serial::ReceivedByte>'s top.
+;; Each bit, as the talker releases CLK: DATA, into <ReceivedByte>'s top.
 ;; Also: ACP03 (K64R1, K64R2, K64R3)
 WaitClockHigh:
     lda Cia2PortA
@@ -533,7 +513,7 @@ WaitClockHigh:
     bne WaitClockHigh               ; until two reads agree
     asl a                           ; carry = DATA, negative = CLK
     bpl WaitClockHigh
-    ror Serial::ReceivedByte
+    ror ReceivedByte
 
 ;; And CLK pulled again, before the next bit.
 ;; Also: ACP03A (K64R1, K64R2, K64R3)
@@ -543,65 +523,67 @@ WaitClockLow:
     bne WaitClockLow
     asl a
     bmi WaitClockLow
-    dec Serial::BitCount
+    dec BitCount
     bne WaitClockHigh
 
     ; Accepts the byte; after EOI, releases the lines again.
     jsr PullData
-    bit IoStatus                      ; overflow = the end-of-file bit
+    bit IoStatus                    ; overflow = the end-of-file bit
     bvc Done
     jsr ReleaseLines::ClockAndData
 
 ;; Returns the byte, with interrupts on.
 ;; Also: ACP04 (K64R1, K64R2, K64R3)
 Done:
-    lda Serial::ReceivedByte
+    lda ReceivedByte
     cli
     clc
     rts
 .endproc
 
-;; Releases CLK, letting it go high unless a device holds it: clears <CLOCK_OUT>, so the inverter stops pulling.
+;; Releases CLK, letting it go high unless a device holds it: clears <CIA2_SERIAL_CLOCK_OUT>, so the inverter stops
+;; pulling.
 ;; Out: A = CIA 2's port A as written
 ;; Keeps: X, Y, carry
 ;; Also: CLKHI (K64R1, K64R2, K64R3)
 .proc ReleaseClock
     lda Cia2PortA
-    and #<~CLOCK_OUT
+    and #<~CIA2_SERIAL_CLOCK_OUT
     sta Cia2PortA
     rts
 .endproc
 
-;; Pulls CLK low: sets <CLOCK_OUT>, so the inverter pulls the line.
+;; Pulls CLK low: sets <CIA2_SERIAL_CLOCK_OUT>, so the inverter pulls the line.
 ;; Out: A = CIA 2's port A as written
 ;; Keeps: X, Y, carry
 ;; Also: CLKLO (K64R1, K64R2, K64R3)
 .proc PullClock
     lda Cia2PortA
-    ora #CLOCK_OUT
+    ora #CIA2_SERIAL_CLOCK_OUT
     sta Cia2PortA
     rts
 .endproc
 
-;; Releases DATA, letting it go high unless a device holds it: clears <DATA_OUT>, so the inverter stops pulling.
+;; Releases DATA, letting it go high unless a device holds it: clears <CIA2_SERIAL_DATA_OUT>, so the inverter stops
+;; pulling.
 ;; Out: A = CIA 2's port A as written, never <COMMAND_UNLISTEN>
 ;; Keeps: X, Y, carry
 ;; Also: DATAHI (K64R1, K64R2, K64R3)
 .proc ReleaseData
     lda Cia2PortA
-    and #<~DATA_OUT
+    and #<~CIA2_SERIAL_DATA_OUT
     sta Cia2PortA
     rts
 .endproc
 
-;; Pulls DATA low: sets <DATA_OUT>, so the inverter pulls the line.
-;; Out: A = CIA 2's port A as written, zero = clear, always (the byte has <DATA_OUT> set), so a caller can follow
-;;   it with BNE
+;; Pulls DATA low: sets <CIA2_SERIAL_DATA_OUT>, so the inverter pulls the line.
+;; Out: A = CIA 2's port A as written, zero = clear, always (the byte has <CIA2_SERIAL_DATA_OUT> set), so a caller can
+;;   follow it with BNE
 ;; Keeps: X, Y, carry
 ;; Also: DATALO (K64R1, K64R2, K64R3)
 .proc PullData
     lda Cia2PortA
-    ora #DATA_OUT
+    ora #CIA2_SERIAL_DATA_OUT
     sta Cia2PortA
     rts
 .endproc

@@ -258,7 +258,7 @@ KernalCloseAll:
     jmp (CloseAllFilesVector)
 
 .assert * = $FFEA, "UDTIM is at $FFEA."
-;; $FFEA: counts a jiffy on the clock and reads the STOP key's row, for a program that takes the IRQ over.
+;; $FFEA: counts a jiffy on the clock and reads the STOP key's column, for a program that takes the IRQ over.
 ;; Inherit: <Clock::Tick> In, Out, Errors, Keeps
 KernalTickClock:
     jmp Clock::Tick

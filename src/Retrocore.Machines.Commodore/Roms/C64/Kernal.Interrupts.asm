@@ -17,9 +17,6 @@ RELOAD_CYCLES = 22 + 6
 ;; that <SampleBit> can tell from its count how long ago that was.
 LATCH_FROM_TOP = $FF
 
-;; CIA 2's port A's bit 2: RS-232's TXD, the line bits are sent on.
-SEND_LINE = %00000100
-
 ;; CIA 2's port B's bit 0: RS-232's RXD, the line bits come in on (which is wired to FLAG too).
 RECEIVED_DATA = %00000001
 
@@ -82,7 +79,7 @@ RestoreKey:
     jmp (CartridgeWarmStart)
 
 ;; RESTORE without a cartridge: only with STOP down does the warm start follow. <Clock::Tick::ReadStopRow> reads the
-;; STOP key's row without counting a jiffy, and neither it nor STOP changes Y.
+;; STOP key's column without counting a jiffy, and neither it nor STOP changes Y.
 ;; Also: NNMI19 (K64R1, K64R2, K64R3)
 StopKey:
     jsr Clock::Tick::ReadStopRow
@@ -91,7 +88,7 @@ StopKey:
 
 ;; The default of <BreakVector>, and RESTORE with STOP: restores the RAM vectors, the I/O and the screen, and
 ;; warm-starts BASIC. The screen is set up by <Editor::Initialize>, so it does not find the television standard again;
-;; `PALNTS` keeps it.
+;; in -02 and -03, `PalSystem` keeps it.
 ;; Also: TIMB (K64R1, K64R2, K64R3)
 Break:
     jsr Startup::RestoreVectors
@@ -111,7 +108,7 @@ Rs232Bits:
 
     ; Timer A: the bit goes out, and the interrupts back on.
     lda Cia2PortA
-    and #<~SEND_LINE
+    and #<~CIA2_RS232_SEND
     ora Rs232::NextBit
     sta Cia2PortA
     lda Rs232::EnabledInterrupts
@@ -177,22 +174,22 @@ Return:
 
 .scope Rs232 continued
 
-;; Half a bit's time, in clock cycles, for each of the baud rates <Rs232::Control> can ask for, 50 to 2400 (codes 1 to
-;; 10), less <START_BIT_LATENCY>, the cycles the NMI takes to start timer B at a start bit's edge, so that it samples
-;; each bit at its middle.
+;; Half a bit's time, in clock cycles, for each of the baud rates <Control> can ask for, 50 to 2400 (codes 1 to 10),
+;; less <START_BIT_LATENCY>, the cycles the NMI takes to start timer B at a start bit's edge, so that it samples each
+;; bit at its middle.
 ;;
 ;; In 901227-01 the entries are 1 MHz over twice the baud rate, and <Interrupts::StartBitTimer> reads the table at each
 ;; start bit (a code of 11 to 15 reads the code after it). In -02 and -03 they are the NTSC 64's clock, 1022727 Hz, over
-;; twice the baud rate, and RS-232's OPEN copies the entry, or `PalBaudRates`' on a PAL 64, into <Rs232::HalfBitTime>
-;; once, from which `SetBitTime` works out the bit time. Commodore's figures are rounded, so each entry is written as
-;; its figure.
+;; twice the baud rate, and RS-232's OPEN copies the entry, or `PalBaudRates`' on a PAL 64, into <HalfBitTime> once,
+;; from which `SetBitTime` works out the bit time. Commodore's figures are rounded, so each entry is written as its
+;; figure.
 ;; Also: BAUDO (K64R1, K64R2, K64R3)
 BaudRates:
 .if REVISION = 1
     .word 10000 - START_BIT_LATENCY              ; 50 baud
     .word 6667 - START_BIT_LATENCY               ; 75
     .word 4545 - START_BIT_LATENCY               ; 110
-    .word 3715 - START_BIT_LATENCY               ; 134.5
+    .word 3715 - START_BIT_LATENCY               ; 134.6
     .word 3333 - START_BIT_LATENCY               ; 150
     .word 1667 - START_BIT_LATENCY               ; 300
     .word 833 - START_BIT_LATENCY                ; 600
@@ -204,7 +201,7 @@ BaudRates:
     .word 10277 - START_BIT_LATENCY              ; 50 baud
     .word 6818 - START_BIT_LATENCY               ; 75
     .word 4649 - START_BIT_LATENCY               ; 110
-    .word 3800 - START_BIT_LATENCY               ; 134.5
+    .word 3800 - START_BIT_LATENCY               ; 134.6
     .word 3409 - START_BIT_LATENCY               ; 150
     .word 1705 - START_BIT_LATENCY               ; 300
     .word 852 - START_BIT_LATENCY                ; 600
@@ -232,7 +229,7 @@ BaudRates:
     sta Rs232::ReceivedBit
 
     ; The next bit's middle.
-    lda Cia2TimerB                       ; the count since the timer ran out
+    lda Cia2TimerB                  ; the count since the timer ran out
     sbc #RELOAD_CYCLES
     adc Rs232::BitTime
     sta Cia2TimerB
@@ -263,7 +260,7 @@ BaudRates:
 .proc StartBitTimer
 .if REVISION = 1
     lda Rs232::Control
-    and #$0F                        ; the baud rate's code
+    and #Rs232::CONTROL_BAUD_RATE
     bne SetBaudTimer
 .endif
     lda Rs232::HalfBitTime
@@ -309,22 +306,22 @@ SetTimerHigh:
 .if REVISION >= 2
 .scope Rs232 continued
 
-;; Works out the bit time, <Rs232::BitTime>, in 901227-02 and -03: twice <Rs232::HalfBitTime>, the half bit's time less
+;; Works out the bit time, <BitTime>, in 901227-02 and -03: twice <HalfBitTime>, the half bit's time less
 ;; <START_BIT_LATENCY>, plus twice <START_BIT_LATENCY>. RS-232's OPEN calls it with the low byte doubled.
-;; In: A = <Rs232::HalfBitTime> shifted left, carry = its bit 7
-;; Out: Rs232::BitTime = the bit time, in clock cycles
+;; In: A = <HalfBitTime> shifted left, carry = its bit 7
+;; Out: BitTime = the bit time, in clock cycles
 ;; Also: POPEN (K64R2, K64R3)
 .proc SetBitTime
     tax
-    lda Rs232::HalfBitTime + 1
+    lda HalfBitTime + 1
     rol a
     tay
     txa
     adc #START_BIT_LATENCY + START_BIT_LATENCY
-    sta Rs232::BitTime
+    sta BitTime
     tya
     adc #0
-    sta Rs232::BitTime + 1
+    sta BitTime + 1
     rts
 .endproc
 
@@ -356,7 +353,8 @@ SetTimerHigh:
 ;; a BRK, or through <IrqVector> for an IRQ, telling them apart by the break flag in the P the processor pushed.
 ;;
 ;; The kernal's IRQ handlers end by restoring Y, X and A and returning from the interrupt, as <NmiHandler::Return> does.
-;; The default IRQ handler is <Interrupts::Jiffy>, sixty times a second; the default for BRK is <NmiHandler::Break>.
+;; The default IRQ handler is <Jiffy>, about 60 times a second (60 from 901227-02; in -01 about 61.4 on an NTSC 64 and
+;; 59.1 on a PAL one); the default for BRK is <NmiHandler::Break>.
 ;; Calls: <BreakVector>, <IrqVector>
 ;; Also: PULS (K64R1, K64R2, K64R3)
 .proc Irq
@@ -388,9 +386,6 @@ NotBreak:
 ;; lines, 0 to 311, and an NTSC one 263, so only a PAL VIC-II reaches it.
 PAL_ONLY_LINE = 311
 
-;; The VIC-II's interrupt register's bit 0: the raster line has reached the compare line.
-RASTER_INTERRUPT = %00000001
-
 ;; CINT's target, and the reset's, in 901227-02 and -03: sets the screen editor up through <Editor::Initialize>, finds
 ;; whether the VIC-II is a PAL or an NTSC one, and sets the jiffy timer for it.
 ;;
@@ -406,10 +401,10 @@ RASTER_INTERRUPT = %00000001
 ;; Waits for line 0 or 256.
 ;; Also: P0010 (K64R2, K64R3)
 WaitForLine:
-    lda VicRegisters + 18                 ; the raster line's low byte
+    lda VicRaster                   ; the raster line's low byte
     bne WaitForLine
-    lda VicRegisters + 25                 ; the VIC-II's interrupt flags
-    and #RASTER_INTERRUPT
+    lda VicInterruptFlags
+    and #VIC_INTERRUPT_RASTER
     sta PalSystem
     jmp InitializeIo::StartJiffyTimer
 .endproc
@@ -417,9 +412,10 @@ WaitForLine:
 ;; Turns CIA 1's timer A interrupt on and starts the timer, free-running, keeping the time of day clock's 50 Hz bit;
 ;; then pulls the serial bus's CLK, in 901227-02 and -03 (-01 does the same in <InitializeIo::StartJiffyTimer>).
 ;;
-;; Commodore's -01 and -02 listings jump to <Serial::PullClock> here, saying it releases the clock line, which it pulls;
-;; the -03 listing jumps to <Serial::ReleaseClock>, which would release it, marking the change "901227-03". The -03 chip
-;; still jumps to <Serial::PullClock>, at $FF7D, so all three pull CLK.
+;; Commodore's -02 listing jumps to <Serial::PullClock> here, saying it releases the clock line, which it pulls, as the
+;; -01 listing's <InitializeIo::StartJiffyTimer> does; the -03 listing jumps to <Serial::ReleaseClock>, which would
+;; release it, marking the change "901227-03". The -03 chip still jumps to <Serial::PullClock>, at $FF7D, so all three
+;; pull CLK.
 ;; Keeps: X, Y
 ;; Also: PIOKEY (K64R2, K64R3)
 .proc StartJiffyInterrupt
@@ -429,7 +425,7 @@ WaitForLine:
     and #CIA_TOD_50_HZ
     ora #CIA_TIMER_LOAD | CIA_TIMER_START
     sta Cia1ControlA
-    jmp Serial::PullClock                       ; pulls CLK; the -03 listing has CLKHI
+    jmp Serial::PullClock           ; pulls CLK; the -03 listing jumps to ReleaseClock
 .endproc
 
 .endscope

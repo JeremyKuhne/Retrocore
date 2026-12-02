@@ -167,6 +167,7 @@ internal sealed class C64Cartridge
         _disabled = false;
         _ramEnabled = false;
         Nmi = false;
+        FreezePending = false;
         (ExRom, Game) = Type switch
         {
             // The control register's reset value, 0: GAME high and EXROM low, 8K at $8000 with the cartridge's start.
@@ -182,8 +183,16 @@ internal sealed class C64Cartridge
     }
 
     /// <summary>
-    ///  Presses the freeze button: the cartridge pulls NMI and maps itself in Ultimax, so the NMI vector at
-    ///  <c>$FFFA</c> is its own. An Action Replay's disabled register works again.
+    ///  Gets whether the freeze button has pulled NMI and the cartridge waits for the processor to fetch the NMI
+    ///  vector, when it maps itself in (<see cref="EnterFreeze"/>).
+    /// </summary>
+    public bool FreezePending { get; private set; }
+
+    /// <summary>
+    ///  Presses the freeze button: the cartridge pulls NMI, and maps itself in Ultimax once the processor takes the
+    ///  interrupt, as the board does on seeing it, not before, so the program it interrupts finishes its instruction
+    ///  and pushes its state with the memory as it was. An Action Replay's register comes back as a reset leaves it,
+    ///  enabled, at bank 0, without RAM.
     /// </summary>
     /// <returns>Whether the cartridge has the button.</returns>
     public bool Freeze()
@@ -193,11 +202,27 @@ internal sealed class C64Cartridge
             return false;
         }
 
+        if (Type == C64CartridgeType.ActionReplay)
+        {
+            _bank = 0;
+            _ramEnabled = false;
+        }
+
         _disabled = false;
         Nmi = true;
+        FreezePending = true;
+        return true;
+    }
+
+    /// <summary>
+    ///  Maps the cartridge in Ultimax for a freeze, as the processor fetches the NMI vector at <c>$FFFA</c>, which is
+    ///  then the cartridge's own.
+    /// </summary>
+    public void EnterFreeze()
+    {
+        FreezePending = false;
         ExRom = true;
         Game = false;
-        return true;
     }
 
     /// <summary>
@@ -410,14 +435,15 @@ internal sealed class C64Cartridge
                 SwitchFinalCartridge(on: false);
                 break;
             case C64CartridgeType.EasyFlash:
+                // Only address bit 1 is decoded: $DE00 is the bank, $DE02 the control register, each mirrored.
                 if ((address & 0x02) == 0)
                 {
                     _bank = value & 0x3F;
                 }
                 else
                 {
-                    // $DE02: bit 2 lets bit 0 set GAME, which the boot jumper holds low otherwise; bit 1 sets EXROM;
-                    // both active (low) when set.
+                    // $DE02: bit 1 set pulls EXROM low; bit 2 set lets bit 0 set pull GAME low, and with bit 2 clear
+                    // the boot jumper, assumed fitted, holds GAME low.
                     Game = (value & 0x04) != 0 && (value & 0x01) == 0;
                     ExRom = (value & 0x02) == 0;
                 }

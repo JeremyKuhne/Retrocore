@@ -63,8 +63,8 @@ internal enum C64CartridgeType : ushort
     MagicDesk = 19,
 
     /// <summary>
-    ///  EasyFlash: 64 banks of ROML and ROMH chosen at <c>$DE00</c>, its lines set at <c>$DE02</c>, booting in Ultimax by
-    ///  its jumper, and 256 bytes of RAM at I/O 2. Its flash is read as ROM.
+    ///  EasyFlash: 64 banks of ROML and ROMH chosen at <c>$DE00</c>, its lines set at <c>$DE02</c>, booting in Ultimax
+    ///  by its jumper, and 256 bytes of RAM at I/O 2. Its flash is read as ROM.
     /// </summary>
     EasyFlash = 32
 }

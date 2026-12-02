@@ -78,7 +78,9 @@ public class C64CartridgeTests
         byte[] ultimax = cartridges[2].ToCrt();
         (ultimax[0x18], ultimax[0x19]).Should().Be(((byte)1, (byte)0));
         ultimax[0x4C].Should().Be(0xE0, "Ultimax's ROMH loads at $E000");
-        foreach ((C64Cartridge cartridge, int hardware) in cartridges.Skip(4).Zip((int[])[19, 7, 15, 17, 1, 13, 3, 32]))
+        int[] hardwares = [19, 7, 15, 17, 1, 13, 3, 32];
+        cartridges.Skip(4).Should().HaveCount(hardwares.Length);
+        foreach ((C64Cartridge cartridge, int hardware) in cartridges.Skip(4).Zip(hardwares))
         {
             cartridge.ToCrt()[0x17].Should().Be((byte)hardware, cartridge.Name);
         }
@@ -279,18 +281,23 @@ public class C64CartridgeTests
     [TestMethod]
     public void FreezersAndEasyFlashFollowTheirRegisters()
     {
-        C64Bus bus = Bus(new(C64CartridgeType.ActionReplay, exrom: false, game: false, Banks(4, 0), []));
-        bus.Peek(0x8000).Should().Be(0, "an Action Replay starts in 8K at bank 0");
+        C64Bus bus = Bus(new(C64CartridgeType.ActionReplay, exrom: false, game: false, Banks(4, 10), []));
+        bus.Peek(0x8000).Should().Be(10, "an Action Replay starts in 8K at bank 0");
         bus.Area(0xA000).Should().Be(C64MemoryArea.Basic);
-        bus.Write(0xDE00, 3 << 3 | 1);
-        bus.Peek(0xA000).Should().Be(3, "bit 0 pulls GAME low for 16K, and ROMH shows ROML's bank");
+        bus.Write(0xDE00, (3 << 3) | 1);
+        bus.Peek(0xA000).Should().Be(13, "bit 0 pulls GAME low for 16K, and ROMH shows ROML's bank");
         bus.Write(0xDE00, 0x20);
         bus.Write(0xDF05, 0x5A);
         bus.Peek(0x9F05).Should().Be(0x5A, "RAM at I/O 2 is ROML's last page");
         bus.Peek(0xDF05).Should().Be(0x5A);
         bus.FreezeCartridge().Should().BeTrue();
         bus.NonMaskableInterruptRequested.Should().BeTrue();
-        bus.Area(0xE000).Should().Be(C64MemoryArea.Cartridge, "a freeze maps the cartridge in Ultimax");
+        bus.Area(0x8000).Should().Be(C64MemoryArea.Cartridge);
+        bus.Area(0xE000).Should().Be(C64MemoryArea.Kernal, "the memory stays until the processor takes the NMI");
+        bus.Read(0xFFFA);
+        bus.Area(0xE000).Should().Be(C64MemoryArea.Cartridge, "its vector fetch maps the cartridge in Ultimax");
+        bus.Peek(0x8001).Should().Be(11, "the freeze brought back bank 0, without RAM");
+        bus.Write(0xDE00, 0x23);
         bus.Write(0x8001, 0xA5);
         bus.Peek(0x8001).Should().Be(0xA5, "Ultimax writes reach the enabled RAM");
         bus.Write(0xDE00, 0x40);
@@ -323,6 +330,7 @@ public class C64CartridgeTests
         bus.Write(0xDFFF, 0x40);
         bus.Area(0x8000).Should().Be(C64MemoryArea.Ram, "bit 7 hid the register");
         bus.FreezeCartridge().Should().BeTrue();
+        bus.Read(0xFFFA);
         bus.Area(0xE000).Should().Be(C64MemoryArea.Cartridge, "a freeze brings it back in Ultimax");
 
         bus = Bus(new(C64CartridgeType.EasyFlash, exrom: true, game: false, Banks(64, 0), Banks(64, 64)));
@@ -347,12 +355,22 @@ public class C64CartridgeTests
     {
         C64Machine machine = Start("ar5");
         RunUntil(machine, "F3 - NORMAL RESET");
-        machine.Keyboard.Type(134);
+        machine.Keyboard.Type(134).Should().BeTrue("134 is f3");
         RunUntil(machine, "READY.");
+        C64MachineTests.Type(machine, "PRINT 123*2\r");
+        RunUntil(machine, " 246");
         machine.FreezeCartridge().Should().BeTrue();
         RunUntil(machine, "F3 - RESTART");
-        machine.Keyboard.Type(134);
-        RunUntil(machine, "38911 BASIC BYTES FREE");
+        Screen(machine).Should().NotContain("38911", "the freezer's menu is on the screen");
+        machine.Keyboard.Type(134).Should().BeTrue();
+        for (int tenth = 0; tenth < 300 && Screen(machine).Contains("F3 - RESTART", StringComparison.Ordinal); tenth++)
+        {
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
+        }
+
+        RunUntil(machine, " 246");
+        Screen(machine).Should().NotContain("F3 - RESTART", "the frozen screen is back, with what BASIC printed");
+        machine.Cartridge.Should().NotBeNull();
         machine.Cartridge?.Nmi.Should().BeFalse("the freezer let NMI go");
     }
 
@@ -375,34 +393,40 @@ public class C64CartridgeTests
     }
 
     /// <summary>
-    ///  The Final Cartridge III starts its desktop, whose white menu bar runs across the top of the blue screen, and
-    ///  EasyFlash's Prince of Persia, booting in Ultimax, reaches its menu; both drawn in bitmaps, so the test counts
-    ///  their pixels.
+    ///  The Final Cartridge III starts its desktop, blue to its border with a white menu bar across the top, and
+    ///  EasyFlash's Prince of Persia, booting in Ultimax, reaches its menu, white and grey on black; both are drawn in
+    ///  bitmaps, so the test counts their pixels. BASIC's screen, its border light blue, has neither.
     /// </summary>
     /// <param name="software">The list's name for the cartridge.</param>
-    /// <param name="rows">The picture's rows to look at, from its top.</param>
-    /// <param name="lit">The fewest pixels that are neither black nor the background's blue.</param>
+    /// <param name="background">The colour that fills nearly all the picture, border too.</param>
+    /// <param name="rows">The picture's rows to look for the content in, from its top.</param>
+    /// <param name="content">The content's colours, white and grey.</param>
+    /// <param name="lit">How many content pixels there must be more than.</param>
     [TestMethod]
-    [DataRow("final3", 30, 2000)]
-    [DataRow("pop", 235, 1000)]
-    public void BitmapCartridgeStarts(string software, int rows, int lit)
+    [DataRow("final3", 0x352879, 30, new[] { 0xFFFFFF }, 2000)]
+    [DataRow("pop", 0x000000, 235, new[] { 0xFFFFFF, 0x959595, 0x444444 }, 1500)]
+    public void BitmapCartridgeStarts(string software, int background, int rows, int[] content, int lit)
     {
         C64Machine machine = Start(software);
-        machine.RunFor(TimeSpan.FromSeconds(15));
         VicII video = machine.Vic;
         byte[] pixels = new byte[video.Width * video.Height * 4];
-        video.Render(pixels, scanned: true);
-        int count = 0;
-        for (int offset = 0; offset < Math.Min(rows, video.Height) * video.Width * 4; offset += 4)
+        (int filled, int shown) = (0, 0);
+        for (int tenth = 0; tenth < 300 && (filled <= 85_000 || shown <= lit); tenth++)
         {
-            int colour = (pixels[offset] << 16) | (pixels[offset + 1] << 8) | pixels[offset + 2];
-            if (colour is not 0x000000 and not 0x352879)
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
+            video.Render(pixels, scanned: true);
+            (filled, shown) = (0, 0);
+            for (int pixel = 0; pixel < video.Width * video.Height; pixel++)
             {
-                count++;
+                int offset = pixel * 4;
+                int colour = (pixels[offset] << 16) | (pixels[offset + 1] << 8) | pixels[offset + 2];
+                filled += colour == background ? 1 : 0;
+                shown += pixel < rows * video.Width && content.Contains(colour) ? 1 : 0;
             }
         }
 
-        count.Should().BeGreaterThan(lit);
+        filled.Should().BeGreaterThan(85_000, "the cartridge's background fills the picture, border too");
+        shown.Should().BeGreaterThan(lit, "its menu shows");
     }
 
     // Starts the 64 with a cartridge from MAME's list, written as .crt and read back, or marks the test inconclusive.
@@ -451,17 +475,7 @@ public class C64CartridgeTests
     [DataRow("ar5", "ACTION REPLAY V5.0")]
     public void MameCartridgeStarts(string software, string text)
     {
-        C64Cartridge cartridge = C64Cartridge.Load(FromList(software).ToCrt(), software);
-
-        // Inconclusive without the 64's ROMs.
-        C64MachineTests.Machine();
-        C64Machine machine = new(C64Roms.LoadFromDirectory(C64MachineTests.RomDirectory, 3), cartridge: cartridge);
-        for (int tenth = 0; tenth < 300 && !Screen(machine).Contains(text, StringComparison.Ordinal); tenth++)
-        {
-            machine.RunFor(TimeSpan.FromSeconds(0.1));
-        }
-
-        Screen(machine).Should().Contain(text);
+        RunUntil(Start(software), text);
     }
 
     private static string Screen(C64Machine machine) => string.Join('\n', machine.ReadTextScreen());
@@ -469,7 +483,7 @@ public class C64CartridgeTests
     // An 8K bank whose every byte is a value plus its offset, so that a byte read from the wrong place shows.
     private static byte[] Bank(int value) => [.. Enumerable.Range(0, 0x2000).Select(offset => (byte)(value + offset))];
 
-    // Banks numbered from a first value, each filled with its number.
+    // Banks numbered from a first value, each the Bank of its number.
     private static byte[]?[] Banks(int count, int first) => [.. Enumerable.Range(first, count).Select(Bank)];
 
     /// <summary>

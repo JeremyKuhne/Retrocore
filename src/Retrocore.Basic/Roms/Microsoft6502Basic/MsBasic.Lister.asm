@@ -25,7 +25,7 @@
     ;; set, so `LIST 10-X` lists from line 10 to the end and the text after the minus is ignored.
     ;; In: A = current character, carry = clear for a digit, zero = set for a null or colon
     ;; See: <ReadLineNumber>, <FindLine>, <Statements::List::NextLine>
-    ;; Also: LIST (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: LIST (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc List
     bcc ReadFirstBound
     beq ReadFirstBound
@@ -36,7 +36,7 @@
     .endif
     bne ResetStack::Done
 ;; <ReadLineNumber>, <FindLine>, then checks for the end, minus (or comma).
-;; Also: GOLST (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: GOLST (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ReadFirstBound:
     jsr ReadLineNumber
     jsr FindLine
@@ -56,7 +56,7 @@ ReadSecondBound:
     jsr ReadLineNumber
     bne secondBoundReturn
 ;; Drops the statement loop's return; a zero upper bound becomes $FFFF; falls into <Statements::List::NextLine>.
-;; Also: LSTEND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: LSTEND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 StartListing:
     pla
     pla
@@ -87,7 +87,7 @@ StartListing:
 ;; ends the listing. With `trackQuotes`, each line starts with <TokenizeState> = 1, complemented for each quote.
 ;; In: SourceStart = link field of the first line, LineNumber = inclusive upper bound
 ;; See: <CheckStop>, <Statements::List::CheckToken>
-;; Also: LIST4 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: LIST4 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NextLine:
     ldy #$01
     .if trackQuotes
@@ -107,22 +107,22 @@ NextLine:
     cpx LineNumber
     beq ListLine
 ;; Carry set (line above the bound) finishes.
-;; Also: TSTDUN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TSTDUN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CheckPastEnd:
     bcs Finish
 ;; Saves the offset in <ListOffset>, prints the line number, then a space.
-;; Also: TYPLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TYPLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ListLine:
     sty ListOffset
     jsr linePrinter
     lda #' '
 ;; Reloads the line offset, clears bit 7 of A, falls into <Statements::List::ListCharacter>.
-;; Also: PRIT4 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: PRIT4 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ResumeLine:
     ldy ListOffset
     and #$7F
 ;; Outputs A; with columnMode wraps at the column and indents to 5.
-;; Also: PLOOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: PLOOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ListCharacter:
     jsr PrintCharacter
     .if columnMode
@@ -158,7 +158,7 @@ CheckQuote:
         sta TokenizeState
     .endif
 ;; Next byte: nonzero to <Statements::List::CheckToken>; zero follows the link to the next line.
-;; Also: PLOOP1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: PLOOP1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NextByte:
     iny
     .if guardOffset
@@ -175,7 +175,7 @@ NextByte:
     sta SourceStart+1
     bne NextLine
 ;; Optional carriage return, then jmp to the resume entry.
-;; Also: GRODY (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: GRODY (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Finish:
     .if finalCr
         lda #$0D
@@ -226,7 +226,7 @@ ReadTableByte:
 ;; passes `vector` (the VIC-20), it jumps through it first, to `CheckTokenDefault` unless a program has changed it.
 ;; In: A = nonzero stored byte, Y = offset in the current line, negative = bit 7 of A
 ;; See: <Statements::List::NextLine>, <PrintCharacter>
-;; Also: QPLOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: QPLOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CheckToken:
     .ifnblank vector
         jmp (vector)
@@ -267,7 +267,7 @@ CheckTokenDefault:
         ldy #$FF
     .endif
 ;; Dex per keyword; reaching the token's count prints that word.
-;; Also: RESRCH (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: RESRCH (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FindWord:
     dex
     .if tableMode = 1
@@ -276,7 +276,7 @@ FindWord:
         beq ListWord
     .endif
 ;; Reads table bytes until one with bit 7 set (a word's last byte).
-;; Also: RESCR1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: RESCR1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SkipWord:
     .if tableMode = 1
         inc Pointer1
@@ -294,7 +294,7 @@ ReadWordByte:
     bpl SkipWord
     bmi FindWord
 ;; Prints the keyword's bytes up to the one with bit 7 set.
-;; Also: PRIT3 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: PRIT3 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ListWord:
     .if tableMode = 1
         iny

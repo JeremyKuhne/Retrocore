@@ -53,7 +53,7 @@ Convert:
 
 ;; Adds the next two digits to <Fac>, as (<Fac> + first) * 10 + second, and multiplies it by 6 unless it is zero. With
 ;; the last multiplication by 10, the clock gets HH * 216000 + MM * 3600 + SS * 60, the time in sixtieths of a second.
-;; Also: TIMELP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TIMELP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NextPair:
     sty NumberBufferPointer
     jsr AddClockDigit
@@ -69,7 +69,7 @@ NextPair:
     jsr Float::AddScaledArgAndDouble
 
 ;; Counts to six digits; then multiplies the whole value by 10 more, converts <Fac> to an integer and stores the clock.
-;; Also: NOML6 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: NOML6 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SkipScale:
     ldy NumberBufferPointer
     iny
@@ -104,20 +104,20 @@ StoreClock:
     ;; Entry:
     ;;   ToIllegalQuantity = jumps to <IllegalQuantityError>; the length check branches here where `longLengthError`
     ;;     is 0
-    ;; Also: TIMNUM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: TIMNUM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc AddClockDigit
     lda (Pointer1),y
     jsr ClassifyCharacter
     bcc Digit
 
 ;; Jumps to <IllegalQuantityError>.
-;; Also: FCERR2 (M6502, CBM4S79, HV2, HV4, HV4R, BV20)
+;; Also: FCERR2 (M6502, CBM4S79, HV2, HV4, HV4R, BV20, BC64)
 ToIllegalQuantity:
     jmp IllegalQuantityError
 
 ;; A digit, or any byte above it: subtracts the character `0` (the operand is one less, since the carry is clear)
 ;; and adds the value with <Float::AddSignedByte>.
-;; Also: GOTNUM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: GOTNUM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Digit:
     sbc #('0'-1)
     jmp Float::AddSignedByte

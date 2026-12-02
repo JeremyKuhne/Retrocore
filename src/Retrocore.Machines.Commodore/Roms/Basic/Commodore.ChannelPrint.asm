@@ -26,7 +26,7 @@ DELETE_CHARACTER = $14
     .scope Statements continued
 
     ;; `PRINT#`: prints to a logical channel through <Statements::Cmd>, then restores the default channels.
-    ;; Also: PRINTN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: PRINTN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc PrintNumber
     jsr Statements::Cmd
     jmp RestoreChannels
@@ -37,7 +37,7 @@ DELETE_CHARACTER = $14
     ;; reports the kernal's error.
     ;; Out: CurrentChannel = the selected logical channel
     ;; See: <KernalSelectOutput>
-    ;; Also: CMD (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: CMD (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Cmd
     jsr EvaluateByte
     beq SelectChannel
@@ -45,7 +45,7 @@ DELETE_CHARACTER = $14
     jsr CheckCharacter
 
 ;; Selects the channel for output, records it in <CurrentChannel> and enters PRINT.
-;; Also: SAVEIT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: SAVEIT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SelectChannel:
     php
     .if STANDARD_KERNAL
@@ -77,7 +77,7 @@ SelectChannel:
     ;; Advances one space on the selected output channel: loads a space for a file, or <CURSOR_RIGHT> for the screen,
     ;; and skips <PrintQuestionMark>'s load, into <PrintCharacter>. Where `alwaysSkip` is 1 (BASIC 1), every channel
     ;; gets <CURSOR_RIGHT>.
-    ;; Also: OUTSPC (M6502, CBM4S79, HV2, HV4, HV4R, BV20)
+    ;; Also: OUTSPC (M6502, CBM4S79, HV2, HV4, HV4R, BV20, BC64)
     .proc PrintSpace
     .if alwaysSkip
 
@@ -91,7 +91,7 @@ CursorRight:
         .byte $2C                   ; BIT absolute skips the next LDA
 
 ;; Loads the cursor-right code.
-;; Also: CRTSKP (M6502, CBM4S79, HV2, HV4, HV4R, BV20)
+;; Also: CRTSKP (M6502, CBM4S79, HV2, HV4, HV4R, BV20, BC64)
 CursorRight:
     .endif
     lda #CURSOR_RIGHT
@@ -100,7 +100,7 @@ CursorRight:
     .endproc
 
     ;; Prints a question mark.
-    ;; Also: OUTQST (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: OUTQST (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc PrintQuestionMark
     lda #'?'
     ; Falls into PrintCharacter.
@@ -115,7 +115,7 @@ CursorRight:
     ;; In: A = character
     ;; Out: A = the character if output is suppressed, else the output routine's result, zero = set when A is zero
     ;; See: <KernalCharacterOut>
-    ;; Also: OUTDO (M6502, HV1, HV1R, HV2, HV4, HV4R, CBM4S79, BV20)
+    ;; Also: OUTDO (M6502, HV1, HV1R, HV2, HV4, HV4R, CBM4S79, BV20, BC64)
     .proc PrintCharacter
     .if honorSuppression
         bit OutputSuppressed
@@ -170,7 +170,7 @@ Send:
     .endif
 
 ;; Sets zero from A and returns; where output can be suppressed, suppressed output branches here.
-;; Also: OUTRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: OUTRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SetFlags:
     and #$FF
     .if returnAlias
@@ -198,7 +198,7 @@ Return:
     ;; Terminates an input line, and prints a newline only for terminal input.
     ;; In: X = number of input bytes
     ;; Out: X = the low byte of the address before <InputBuffer>, Y = its high byte
-    ;; Also: FININL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: FININL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc FinishInputLine
     .if bufferPage
         lda #$00
@@ -225,7 +225,7 @@ Return:
     ;; Entry:
     ;;   Finish = finishes the newline (padding, column, or A complemented); the shared <PrintString> enters here
     ;;   Return = returns; <FinishInputLine>, the shared PRINT and <PrintString> branch here
-    ;; Also: CRDO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: CRDO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc PrintNewline
     .if localPosition
         lda CurrentChannel
@@ -249,7 +249,7 @@ SendReturn:
     jsr PrintCharacter
 
 ;; Finishes the newline after a string's return or the newline itself.
-;; Also: CRFIN (M6502, HV1, HV1R, HV2, HV4, HV4R, CBM4S79, BV20)
+;; Also: CRFIN (M6502, HV1, HV1R, HV2, HV4, HV4R, CBM4S79, BV20, BC64)
 Finish:
     .if localPosition
         lda CurrentChannel
@@ -280,7 +280,7 @@ ResetColumn:
     .endif
 
 ;; Returns.
-;; Also: PRTRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: PRTRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Return:
     rts
     .endproc
@@ -293,7 +293,7 @@ Return:
 
     ;; PRINT's comma: prints spaces to the next <ZONE_WIDTH> zone from <TerminalPosition>, or with
     ;; <CURSOR_COLUMN_FROM_PLOT> (the VIC-20) from the cursor's column, which it reads through `KernalPlot`.
-    ;; Also: COMPRT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: COMPRT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc PrintComma
     .if CURSOR_COLUMN_FROM_PLOT
         sec
@@ -309,7 +309,7 @@ Modulus:
     sec
 
 ;; Subtracts <ZONE_WIDTH> until the column goes negative, then negates it to the spaces needed.
-;; Also: MORCO1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: MORCO1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SubtractZone:
     sbc #ZONE_WIDTH
     bcs SubtractZone
@@ -327,7 +327,7 @@ SubtractZone:
     ;; <TerminalPosition>.
     ;; In: A = the token where `tokenDispatch` is 1; carry = set for `TAB`, clear for `SPC`, where it is 0
     ;; Errors: SYNTAX if the closing parenthesis is missing
-    ;; Also: TABER (M6502, HV1, HV1R, HV2, HV4, HV4R, CBM4S79, BV20)
+    ;; Also: TABER (M6502, HV1, HV1R, HV2, HV4, HV4R, CBM4S79, BV20, BC64)
     .proc PrintTabOrSpace
     .if tokenDispatch
         pha
@@ -366,7 +366,7 @@ SubtractZone:
         ;;   CountInX = prints X spaces, 256 for zero; <PrintTabOrSpace>'s `SPC` enters here
         ;;   ContinuePrint = reads the next character and continues PRINT at <Statements::Print::Item> without
         ;;     a newline; the shared PRINT and <PrintTabOrSpace> branch here
-        ;; Also: ASPAC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+        ;; Also: ASPAC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
         .proc PrintSpaces
         tax
 
@@ -393,29 +393,29 @@ ContinuePrint:
         ;;   CountInX = prints X spaces (zero prints none); <PrintTabOrSpace>'s `SPC` enters here
         ;;   ContinuePrint = reads the next character and continues PRINT at <Statements::Print::Item> without
         ;;     a newline; the shared PRINT and <PrintTabOrSpace> branch here
-        ;; Also: ASPAC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+        ;; Also: ASPAC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
         .proc PrintSpaces
         tax
 
 ;; Prints X spaces; zero prints none.
-;; Also: XSPAC (M6502, CBM4S79, HV2, HV4, HV4R, BV20)
+;; Also: XSPAC (M6502, CBM4S79, HV2, HV4, HV4R, BV20, BC64)
 CountInX:
         inx
 
 ;; Counts down; zero goes on to `ContinuePrint`.
-;; Also: XSPAC2 (M6502, CBM4S79, HV2, HV4, HV4R, BV20)
+;; Also: XSPAC2 (M6502, CBM4S79, HV2, HV4, HV4R, BV20, BC64)
 Next:
         dex
         bne One
 
 ;; Reads the next character and continues PRINT without a newline.
-;; Also: NOTABR (M6502, CBM4S79, HV2, HV4, HV4R, BV20)
+;; Also: NOTABR (M6502, CBM4S79, HV2, HV4, HV4R, BV20, BC64)
 ContinuePrint:
         jsr GetNextCharacter
         jmp Statements::Print::Item
 
 ;; Prints one space and loops.
-;; Also: XSPAC1 (M6502, CBM4S79, HV2, HV4, HV4R, BV20)
+;; Also: XSPAC1 (M6502, CBM4S79, HV2, HV4, HV4R, BV20, BC64)
 One:
         jsr PrintSpace
         bne Next

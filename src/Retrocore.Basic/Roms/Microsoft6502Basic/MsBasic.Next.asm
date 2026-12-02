@@ -25,19 +25,19 @@
     ;;   ToError = with zero set, relays to <RequireType::ToError>, as for NEXT WITHOUT FOR (offset 0) and for
     ;;     `READ`'s input path (<AssignVariableList>), which branches here with `beq`; with zero clear, falls into
     ;;     <Statements::Next::AddStep>; where the build passes `jumpToError` (the VIC-20), jumps to <ReportError>
-    ;; Also: NEXT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: NEXT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Next
     bne WithVariable
     ldy #$00
     beq SearchFrame
 
 ;; NEXT names a variable: <FindVariable>; the comma path jsr's here for the next variable.
-;; Also: GETFOR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: GETFOR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 WithVariable:
     jsr FindVariable
 
 ;; <AssignedVariable> = A/Y (Y = 0: any), <FindForFrame>; no frame: NEXT WITHOUT FOR.
-;; Also: STXFOR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: STXFOR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SearchFrame:
     sta AssignedVariable
     sty AssignedVariable+1
@@ -48,7 +48,7 @@ SearchFrame:
 ;; With zero set, relays to <RequireType::ToError>, as for NEXT WITHOUT FOR (offset 0) and for `READ`'s input path
 ;; (<AssignVariableList>), which branches here with `beq`; with zero clear, falls into <AddStep>. Where the build
 ;; passes `jumpToError` (the VIC-20), only those paths come here, and it jumps to <ReportError>.
-;; Also: ERRGO5 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ERRGO5 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ToError:
     .ifnblank jumpToError
         .assert jumpToError = 1, "jumpToError is 1 when given."
@@ -59,7 +59,7 @@ ToError:
 
 ;; Sets the stack to the frame, adds <ForFrame::STEP> to the variable, stores, compares with <ForFrame::LIMIT> signed by
 ;; STEP_SIGN.
-;; Also: HAVFOR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: HAVFOR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 AddStep:
     txs
     .if countedStack
@@ -109,12 +109,12 @@ AddStep:
     sta TextPointer+1
 
 ;; Jumps to the continuation.
-;; Also: NEWSGO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: NEWSGO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ToNextStatement:
     jmp nextStatement
 
 ;; Removes the frame (adds <FOR_FRAME_SIZE>); a comma continues with the next variable.
-;; Also: LOOPDN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: LOOPDN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 EndLoop:
     txa
     adc #(FOR_FRAME_SIZE - 1)           ; carry is set
@@ -132,7 +132,7 @@ EndLoop:
     ;; In: TextPointer = first character of the expression
     ;; Out: Fac = numeric result, TextPointer = terminating character
     ;; Errors: TYPE MISMATCH for a string
-    ;; Also: FRMNUM (M6502, ASTIL, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20)
+    ;; Also: FRMNUM (M6502, ASTIL, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
     .proc EvaluateNumber
     jsr EvaluateExpression
     .endproc
@@ -140,7 +140,7 @@ EndLoop:
     ;; Requires the current expression result to be numeric.
     ;; In: ValueType = result type
     ;; Errors: TYPE MISMATCH for a string
-    ;; Also: CHKNUM (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: CHKNUM (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc RequireNumber
     clc
     .byte $24                   ; BIT zero-page skips the next byte
@@ -149,7 +149,7 @@ EndLoop:
     ;; Requires the current expression result to be a string.
     ;; In: ValueType = result type
     ;; Errors: TYPE MISMATCH for a number
-    ;; Also: CHKSTR (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: CHKSTR (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc RequireString
     sec
     .endproc
@@ -161,30 +161,30 @@ EndLoop:
     ;; Entry:
     ;;   ToError = jumps to <ReportError>; <Statements::Next::ToError> relays here unless the build passes its
     ;;     `jumpToError` (the VIC-20)
-    ;; Also: CHKVAL (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: CHKVAL (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc RequireType
     bit ValueType
     bmi IsString
     bcs Mismatch
 
 ;; Returns.
-;; Also: CHKOK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CHKOK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Done:
     rts
 
 ;; A string result: succeeds only with carry set.
-;; Also: DOCSTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: DOCSTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 IsString:
     bcs Done
 
 ;; Reports `TYPE MISMATCH`: loads its error offset into X and jumps on to the error handler.
-;; Also: CHKERR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CHKERR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Mismatch:
     ldx #<ERROR_TYPE_MISMATCH
 
 ;; Jumps to <ReportError>; <Statements::Next::ToError> relays here unless the build passes its `jumpToError` (the
 ;; VIC-20).
-;; Also: ERRGO4 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ERRGO4 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ToError:
     jmp ReportError
     .endproc

@@ -51,7 +51,7 @@ RandomAddend:
     ;; Out: Fac = pseudorandom value
     ;; Entry:
     ;;   ToStoreFac = Jumps on to <Float::StoreFac>
-    ;; Also: RND (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: RND (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Rnd
     jsr Float::GetSign
     .if .not useTimers
@@ -92,7 +92,7 @@ RandomAddend:
 ;; Loads <RandomValue>. Without timers, a zero argument returns it unchanged through
 ;; <Float::EvaluateStoredPolynomial::Done>; otherwise it is multiplied by <Float::RandomMultiplier> and
 ;; <Float::RandomAddend> is added.
-;; Also: QSETNR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: QSETNR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NextValue:
     lda #<RandomValue
     ldy #>RandomValue
@@ -109,7 +109,7 @@ NextValue:
     jsr Float::AddPacked
 
 ;; Swaps the top and bottom mantissa bytes (and the middle two, timer build).
-;; Also: RND1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: RND1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Scramble:
     ldx FacMantissa4
     lda FacMantissa1
@@ -123,7 +123,7 @@ Scramble:
     .endif
 
 ;; Normalizes and saves the current mantissa.
-;; Also: STRNEX (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: STRNEX (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NormalizeAndSave:
     lda #0
     sta FacSign
@@ -136,7 +136,7 @@ NormalizeAndSave:
     ldy #>RandomValue
 
 ;; Stores <Fac> in the floating-point variable addressed by X and Y via <Float::StoreFac>.
-;; Also: GMOVMF (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: GMOVMF (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ToStoreFac:
     jmp Float::StoreFac
     .endproc

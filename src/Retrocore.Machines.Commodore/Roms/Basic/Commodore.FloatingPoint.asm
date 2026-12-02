@@ -45,6 +45,12 @@ SQR_PATCH_SPACE = 0
 .endif
 .assert SQR_PATCH_SPACE = 0 || SQR_PATCH_SPACE = 1, "SQR_PATCH_SPACE is 0 or 1."
 
+.ifndef CONTINUATION_ORIGIN
+;; Where BASIC goes on when its first ROM ends inside `EXP`, or 0 for a BASIC that has no such gap: the 64's is $E000,
+;; in its kernal chip.
+CONTINUATION_ORIGIN = 0
+.endif
+
 .ifndef UNSPACED_LINE_NUMBERS
 ;; 1 prints line numbers without the space before them (the VIC-20's): <Float::PrintDecimalAX> enters
 ;; <Float::FormatFacAtOffset> with the Y of 0 that the conversion leaves, so the sign's place falls before the string.
@@ -145,14 +151,18 @@ BasicRomChecksumAdjustment:
     .byte BASIC_ROM_CHECKSUM
 
 ;; Unused patch space, filled with $AA, up to `SQR`.
-;; Also: PATCHS (BV20)
+;; Also: PATCHS (BV20, BC64)
 PatchSpace:
     .res ROM_ORIGIN + $1F71 - *, $AA
 .endif
 
     PowerRoutines
     ExponentialConstants
+.if CONTINUATION_ORIGIN
+    ExponentialRoutine CONTINUATION_ORIGIN
+.else
     ExponentialRoutine
+.endif
     PolynomialRoutines
 .if STANDARD_KERNAL
     RandomRoutine 2

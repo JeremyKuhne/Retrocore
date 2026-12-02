@@ -76,6 +76,21 @@ public sealed class BuildLinkTests
     }
 
     /// <summary>
+    ///  Each build of the 64's BASIC, for each kernal chip, links only what it assembles.
+    /// </summary>
+    /// <param name="revision">The kernal chip's revision.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void C64BasicLinksOnlyWhatItsBuildAssembles(int revision)
+    {
+        string inputs = BasicNames.Inputs;
+        AssemblyResult result = C64SdkModules.AssembleBasic(Path.Join(inputs, "Pet", "C64"), revision);
+        AssertLinksAssembled(result, "C64Basic", sdkBuild: false, others: false);
+    }
+
+    /// <summary>
     ///  The VIC-20's kernal's links reach what the standard's build assembles: 901486-06's for NTSC, -07's for PAL.
     /// </summary>
     /// <param name="standard">The video standard.</param>

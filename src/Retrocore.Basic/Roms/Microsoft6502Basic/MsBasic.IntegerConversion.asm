@@ -18,7 +18,7 @@
 ;;
 ;; <Float::Compare> reads five bytes: without `fifthByte` the fifth is the $20 JSR opcode at <EvaluateSubscript>, not a
 ;; zero byte; `fifthByte` gives it a zero of its own.
-;; Also: N32768 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: N32768 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 MinimumInteger:
     .byte $90, $80, $00, $00
     .ifnblank fifthByte
@@ -61,7 +61,7 @@ MinimumInteger:
     ;; Errors: TYPE MISMATCH if the selected evaluator or <FacToNonnegativeInteger> checks the type and the result is a
     ;;   string, ILLEGAL QUANTITY if <FacToNonnegativeInteger> rejects the value
     ;; See: <FacToNonnegativeInteger>
-    ;; Also: INTIDX (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: INTIDX (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc EvaluateSubscript
     jsr GetNextCharacter
     jsr evaluateEntry
@@ -76,7 +76,7 @@ MinimumInteger:
     ;; Out: FacMantissa3 = the integer's high byte, FacMantissa4 = its low byte
     ;; Errors: TYPE MISMATCH if the selected type check rejects a string, ILLEGAL QUANTITY if negative or too large
     ;; See: <FacToInteger>
-    ;; Also: POSINT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: POSINT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc FacToNonnegativeInteger
     .if checkType
         jsr CHKNUM
@@ -99,7 +99,7 @@ MinimumInteger:
     ;; Entry:
     ;;   FailUnlessEqual = A nonzero result (Compare unequal, or <FacSign> negative) goes to ILLEGAL QUANTITY
     ;; See: <Float::Compare>, <MinimumInteger>, <Float::ToLongInteger>
-    ;; Also: AYINT (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: AYINT (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc FacToInteger
     lda FacExponent
     cmp #$90
@@ -109,13 +109,13 @@ MinimumInteger:
     jsr Float::Compare
 
 ;; A nonzero result (Compare unequal, or <FacSign> negative) goes to ILLEGAL QUANTITY.
-;; Also: NONONO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: NONONO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FailUnlessEqual:
     bne IllegalQuantityError
 
 ;; Converts <Fac> without checking its type, sign or range.
 ;; See: <Float::ToLongInteger>
-;; Also: QINTGO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: QINTGO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ToLongInteger:
     jmp Float::ToLongInteger
     .endproc

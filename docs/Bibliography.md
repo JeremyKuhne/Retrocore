@@ -37,6 +37,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | HVK4 | PET operating system 4.0 (901465-21, 901447-29, 901465-22), reconstructed source | | Martin Hoffmann-Vetter | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_PET_4.0_REC> |
 | KV20 | VIC-20 kernal source, listing of October 9, 1980 | 1980 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_VIC_04> |
 | BV20 | VIC-20 BASIC source, with revisions to March 6, 1981 | 1981 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/BASIC_VIC> |
+| BC64 | Commodore 64 BASIC source, with revisions to July 2, 1982 | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/BASIC_C64> |
 | V20PRG | VIC-20 Programmer's Reference Guide, first edition, sixth printing | 1982 | Commodore | <https://archive.org/details/VIC-20ProgrammersReferenceGuide1stEdition6thPrinti> |
 | MTV | COMPUTE!'s Mapping the VIC, by Russ Davies | 1984 | COMPUTE! Books | <https://archive.org/details/Computes_Mapping_the_VIC> |
 | D1541 | Commodore 1541 DOS source, 901229-05 and 325302-01 | 1982-1983 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/DOS_1541_05> |
@@ -103,6 +104,10 @@ where the check found that the document gives that name for that thing:
 - **BV20:** assembled by a script, which puts each label where the ROMs have its code (901486-01 and the start of
   901486-06); a name is cited where its address or value equals the SDK's VIC-20 build's, and, under the lineage rule
   below, on the same definition in the PET builds, since the VIC-20's BASIC is in the PET's line.
+- **BC64:** assembled by a script, which puts each label where 901226-01 and the start of 901227-03 have its code
+  (9,362 of the listing's 9,369 bytes match; the others are single bytes); a name is cited where its address or value
+  equals the SDK's 64 build's, and, under the lineage rule below, on the same definition in the PET and VIC-20 builds,
+  since the 64's BASIC is in the PET's line.
 - **KV20:** assembled by a script, which puts each label where 901486-06 has its code; a name is cited where its
   address or value equals the SDK build's. Where 901486-06 changed the listing's code, the ROM's code is what the source
   has, and the listing's names for code it removed are given in prose.

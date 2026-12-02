@@ -17,7 +17,7 @@
     ;;   SetDataPointer = Stores A/Y in <DataPointer>; `READ`'s finish enters here
     ;;   Done = returns; the statement dispatcher, except BASIC 1's early one, returns through it at end of statement
     ;; See: <Statements::Read>, <DataPointer>
-    ;; Also: RESTOR (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: RESTOR (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Restore
     sec
     lda ProgramStart
@@ -26,12 +26,12 @@
     bcs SetDataPointer
     dey
 ;; Stores A/Y in <DataPointer>; `READ`'s finish enters here.
-;; Also: RESFIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: RESFIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SetDataPointer:
     sta DataPointer
     sty DataPointer+1
 ;; Returns; the statement dispatcher, except BASIC 1's early one, returns through it at end of statement.
-;; Also: ISCRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ISCRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Done:
     rts
     .endproc
@@ -43,8 +43,9 @@ Done:
 ;; Parameters: lineNumberDirect = 1 to detect direct execution through <CurrentLine>, 0 through the text-pointer page;
 ;;   clearOutput = 1 to clear the output-suppression flag as the program stops, with or without the break message;
 ;;   stopTest = optional, the operating system's STOP-key test, for a <CheckStop> of BASIC's own that calls it and
-;;   falls into `STOP` (the VIC-20's)
-.macro StopAndContinue lineNumberDirect, clearOutput, stopTest
+;;   falls into `STOP` (the VIC-20's); ready = optional, where the program's end goes instead of <ReadyForCommand>
+;;   (the 64's, through its error vector)
+.macro StopAndContinue lineNumberDirect, clearOutput, stopTest, ready
     .assert lineNumberDirect = 0 || lineNumberDirect = 1, "lineNumberDirect is 0 or 1."
     .assert clearOutput = 0 || clearOutput = 1, "clearOutput is 0 or 1."
 
@@ -52,7 +53,7 @@ Done:
         ;; Tests the STOP key, between statements, and falls into <Statements::Stop>: with the key down, the program
         ;; stops at BREAK. The kernal's test leaves zero set while the key is down, and carry set then too.
         ;; See: <Statements::StopOrEnd>
-        ;; Also: ISCNTC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+        ;; Also: ISCNTC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
         .proc CheckStop
         jsr stopTest
         ; Falls into Statements::Stop.
@@ -69,13 +70,13 @@ Done:
     ;; reconstruction of the kernal (HVK4) call this entry `BSTOP`, an equate of the kernal's.
     ;; In: carry = set for BREAK, zero = set at the end of the statement
     ;; See: <Statements::End>, <Statements::Cont>
-    ;; Also: STOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: STOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Stop
     bcs StopOrEnd
     .endproc
     ;; Ends the program without a message: clears carry and falls into <Statements::StopOrEnd>.
     ;; In: zero = set at the end of the statement
-    ;; Also: END (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: END (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc End
     clc
     .endproc
@@ -87,7 +88,7 @@ Done:
     ;;   SaveLine = saves <CurrentLine> in <StoppedLine>; the PET's `INPUT` stop paths enter here
     ;;   Finish = reports BREAK through <ReportMessage> with carry set, or goes to <ReadyForCommand>; the dispatchers
     ;;     enter here at the end of the program
-    ;; Also: STOPC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: STOPC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc StopOrEnd
     bne Cont::Done
     lda TextPointer
@@ -100,20 +101,20 @@ Done:
     sta StoppedText
     sty StoppedText+1
 ;; Saves <CurrentLine> in <StoppedLine>; the PET's `INPUT` stop paths enter here.
-;; Also: STPEND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: STPEND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SaveLine:
     lda CurrentLine
     ldy CurrentLine+1
     sta StoppedLine
     sty StoppedLine+1
 ;; Drops the statement loop's return address.
-;; Also: DIRIS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: DIRIS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 DiscardReturn:
     pla
     pla
 ;; Reports BREAK through <ReportMessage> with carry set, or goes to <ReadyForCommand>; the dispatchers enter here at
 ;; the end of the program.
-;; Also: ENDCON (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ENDCON (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Finish:
     lda #<BreakMessage
     ldy #>BreakMessage
@@ -123,10 +124,14 @@ Finish:
     .endif
     bcc ToReady
     jmp ReportMessage
-;; Jumps to <ReadyForCommand>.
-;; Also: GORDY (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Jumps to <ReadyForCommand>, or to the macro's `ready` where it gives one.
+;; Also: GORDY (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ToReady:
-    jmp ReadyForCommand
+    .ifblank ready
+        jmp ReadyForCommand
+    .else
+        jmp ready
+    .endif
     .endproc
 
     ;; Resumes at the saved line and text position, or reports CAN'T CONTINUE.
@@ -134,7 +139,7 @@ ToReady:
     ;;   Done = returns; STOP and END (through <Statements::StopOrEnd>), NULL, BASIC 1's CLEAR and its early
     ;;     dispatcher return through it
     ;; See: <Statements::Stop>, <ResetStack>
-    ;; Also: CONT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: CONT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Cont
     bne Done
     ldx #ERROR_CANT_CONTINUE
@@ -152,7 +157,7 @@ Resume:
     sty CurrentLine+1
 ;; Returns; STOP and END (through <Statements::StopOrEnd>), NULL, BASIC 1's CLEAR and its early dispatcher return
 ;; through it.
-;; Also: CONTRT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CONTRT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Done:
     rts
     .endproc
@@ -172,7 +177,7 @@ Done:
     ;;   line <ReadLineNumber> reads there (line 0 when it reads no digits) after clearing the variables
     ;; Errors: UNDEF'D STATEMENT if the program lacks that line, line 0 included
     ;; See: <ResetProgramState>, <ClearVariables>, <Statements::GoSub::Transfer>
-    ;; Also: RUN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: RUN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Run
     .ifnblank setMessages
         php
@@ -206,7 +211,7 @@ WithLine:
     ;; Entry:
     ;;   Transfer = <GetCurrentCharacter>, <Statements::GoTo>, jmp to the statement loop; RUN with a line enters here
     ;; See: <Statements::GoTo>, <CheckStack>
-    ;; Also: GOSUB (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: GOSUB (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc GoSub
     lda #$03
     jsr CheckStack
@@ -221,7 +226,7 @@ WithLine:
     lda #TOKEN_GOSUB
     pha
 ;; <GetCurrentCharacter>, <Statements::GoTo>, jmp to the statement loop; RUN with a line enters here.
-;; Also: RUNC2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: RUNC2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Transfer:
     jsr GetCurrentCharacter
     jsr GoTo
@@ -238,7 +243,7 @@ Transfer:
     ;; Entry:
     ;;   Done = returns; RETURN with trailing text returns through it
     ;; See: <ReadLineNumber>, <FindLine::FromAddress>
-    ;; Also: GOTO (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: GOTO (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc GoTo
     jsr ReadLineNumber
     jsr FindLineEnd
@@ -266,12 +271,12 @@ Transfer:
     inx
     bcs Search
 ;; A/X = <ProgramStart>.
-;; Also: LUK4IT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: LUK4IT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SearchFromStart:
     lda ProgramStart
     ldx ProgramStart+1
 ;; <FindLine::FromAddress>.
-;; Also: LUKALL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: LUKALL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Search:
     jsr FindLine::FromAddress
 ;; Not found: `UNDEF'D STATEMENT`.
@@ -285,7 +290,7 @@ CheckFound:
     sbc #$00
     sta TextPointer+1
 ;; Returns; RETURN with trailing text returns through it.
-;; Also: GORTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: GORTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Done:
     rts
     .endproc
@@ -319,7 +324,7 @@ Done:
     ;;     <Statements::GoTo> enters here
     ;;   ToSyntaxError = jumps to <SyntaxError>; <Statements::On> enters here
     ;; See: <Statements::GoSub>, <FindForFrame>
-    ;; Also: RETURN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: RETURN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Return
     bne GoTo::Done
     lda #$FF
@@ -331,17 +336,17 @@ Done:
     ldx #ERROR_RETURN_WITHOUT_GOSUB
     .byte $2C                   ; BIT absolute skips the following LDX on the RETURN error path
 ;; Reports `UNDEF'D STATEMENT` through <ReportError> (RETURN's error skips its load); <Statements::GoTo> enters here.
-;; Also: USERR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: USERR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 UndefinedStatement:
     ldx #ERROR_UNDEFINED_STATEMENT
     jmp ReportError
 ;; Jumps to <SyntaxError>; <Statements::On> enters here.
-;; Also: SNERR2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: SNERR2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ToSyntaxError:
     jmp SyntaxError
 ;; Pops the frame into <CurrentLine> and <TextPointer> (POP: to AppleSoft's POP finish), falls into <Statements::Data>
 ;; to skip the rest.
-;; Also: RETU1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: RETU1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 RestoreCaller:
     pla
     pla

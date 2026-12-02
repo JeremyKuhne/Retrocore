@@ -22,7 +22,7 @@
 
     ;; Reports an `OUT OF MEMORY` error: loads its offset, or with <NUMBERED_ERRORS> its number, and falls into
     ;; <ReportError>.
-    ;; Also: OMERR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: OMERR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ReportOutOfMemory
     ldx #<ERROR_OUT_OF_MEMORY
     ; Falls into ReportError.
@@ -36,7 +36,7 @@
     ;; `ErrorMessageAddresses`, and the channels are reset whether or not one is selected.
     ;; In: X = the message's offset in `ErrorMessages`, or with <NUMBERED_ERRORS> the error's number
     ;; See: <KernalResetChannels>, <PrintCharacter>, <ReportMessage>
-    ;; Also: ERROR (M6502, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, CBM4S79, BV20)
+    ;; Also: ERROR (M6502, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, CBM4S79, BV20, BC64)
     .proc ReportError
     .if BASIC_RAM_VECTORS
         jmp (ErrorVector)
@@ -65,7 +65,7 @@ Default:
     sta CurrentChannel
 
 ;; Starts a new line and prints the question mark.
-;; Also: ERRCRD (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ERRCRD (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 PrintMessage:
     jsr PrintNewline
     jsr PrintQuestionMark
@@ -74,7 +74,7 @@ PrintMessage:
     .endif
 
 ;; Prints the message's characters until the one with bit 7 set, then falls into <ReportError::AddErrorSuffix>.
-;; Also: GETERR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: GETERR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NextCharacter:
     .if NUMBERED_ERRORS
         lda (Pointer1),y
@@ -136,13 +136,13 @@ NextCharacter:
     ;; With <BASIC_RAM_VECTORS> (the VIC-20), it jumps through `CommandLoopVector`, to its `Default` entry unless a
     ;; program has changed the vector.
     ;; See: <InputLine>, <Tokenize>, <FindLine>, <LinkProgram>
-    ;; Also: MAIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: MAIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc CommandLoop
     .if BASIC_RAM_VECTORS
         jmp (CommandLoopVector)
 
 ;; The ROM's command loop, where <CommandLoopVector> points unless a program changes it.
-;; Also: NMAIN (BV20)
+;; Also: NMAIN (BV20, BC64)
 Default:
     .endif
     jsr InputLine
@@ -162,7 +162,7 @@ Default:
     DeleteOldLine Pointer1
 
 ;; After any deletion: an empty line relinks; otherwise opens space with <MoveRangeUp>.
-;; Also: NODEL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: NODEL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 InsertLine:
     .if resetBeforeInsert
         jsr ResetProgramState
@@ -188,7 +188,7 @@ InsertLine:
     iny
 
 ;; Stores the high byte of the move's end and opens the gap with <MoveRangeUp>.
-;; Also: NODELC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: NODELC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 OpenGap:
     sty DestinationEnd+1
     jsr MoveRangeUp
@@ -206,7 +206,7 @@ OpenGap:
     dey
 
 ;; Copies the tokenized line from the input buffer into the program.
-;; Also: STOLOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: STOLOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CopyLine:
     lda InputBuffer-4,y
     sta (SourceStart),y
@@ -218,7 +218,7 @@ CopyLine:
     ;; Clears execution state and relinks the program after an edit, then enters <CommandLoop>; where `linkReturns`
     ;; is 0 (BASIC 1) it falls into <LinkProgram>, which enters <CommandLoop> itself.
     ;; See: <ResetProgramState>, <LinkProgram>
-    ;; Also: FINI (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20)
+    ;; Also: FINI (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
     .proc ClearAndRelink
     jsr ResetProgramState
     .if linkReturns
@@ -231,7 +231,7 @@ CopyLine:
     ;;
     ;; Where `linkReturns` is 0 (BASIC 1) it enters <CommandLoop> at the end; in BASIC 2 and 4 it returns.
     ;; In: ProgramStart = the first line, with a zero high link byte marking the end of the program
-    ;; Also: LNKPRG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: LNKPRG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc LinkProgram
     lda ProgramStart
     ldy ProgramStart+1
@@ -240,7 +240,7 @@ CopyLine:
     clc
 
 ;; Tests a line's link high byte; zero ends the program.
-;; Also: CHEAD (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CHEAD (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NextLine:
     ldy #ProgramLine::LINK + 1
     lda (Pointer1),y
@@ -257,7 +257,7 @@ StoreLink:
     .if linkReturns
 
 ;; Returns at the end of the program.
-;; Also: LNKRTS (M6502, CBM4S79, HV2, HV4, HV4R, BV20)
+;; Also: LNKRTS (M6502, CBM4S79, HV2, HV4, HV4R, BV20, BC64)
 Return:
         rts
     .endif
@@ -300,12 +300,12 @@ Return:
     ;; Errors: STRING TOO LONG for a full buffer where `checkedInput` is 1
     ;; Entry:
     ;;   NextCharacter = reads and stores the next character; BASIC 1's erase step branches here
-    ;; Also: INLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: INLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc InputLine
     ldx #$00
 
 ;; Reads and stores the next character.
-;; Also: INLINC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: INLINC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NextCharacter:
     .if checkedInput && STANDARD_KERNAL
         jsr CheckedCharacterIn
@@ -338,7 +338,7 @@ StoreCharacter:
     .endif
 
 ;; Jumps on to <FinishInputLine>.
-;; Also: FININ1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FININ1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ToFinishInputLine:
     jmp FinishInputLine
     .endproc
@@ -393,13 +393,13 @@ Return:
     ;; Out: TextPointer = address before <InputBuffer>, Y = encoded line length including the link and line-number
     ;;   header
     ;; See: <Statements::List>
-    ;; Also: CRUNCH (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: CRUNCH (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Tokenize
     .if BASIC_RAM_VECTORS
         jmp (TokenizeVector)
 
 ;; The ROM's tokenizer, where <TokenizeVector> points unless a program changes it.
-;; Also: NCRNCH (BV20)
+;; Also: NCRNCH (BV20, BC64)
 Default:
     .endif
     ldx TextPointer
@@ -407,7 +407,7 @@ Default:
     sty TokenizeState
 
 ;; Reads the next input character; a high-bit character other than pi is skipped.
-;; Also: KLOOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: KLOOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NextCharacter:
     lda INPUT_BUFFER_BASE,x
     bpl CheckSpace
@@ -417,7 +417,7 @@ NextCharacter:
     bne NextCharacter
 
 ;; Copies a space; records the end delimiter and starts a quoted copy at a quote.
-;; Also: CMPSPC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CMPSPC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CheckSpace:
     cmp #' '
     beq StoreByte
@@ -432,7 +432,7 @@ CheckSpace:
     bne StoreByte
 
 ;; Copies digits, `:` and `;` unchanged.
-;; Also: KLOOP1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: KLOOP1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CheckDigit:
     cmp #'0'
     bcc SearchWords
@@ -440,7 +440,7 @@ CheckDigit:
     bcc StoreByte
 
 ;; Sets up the walk of <ReservedWords> from the current input position.
-;; Also: MUSTCR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: MUSTCR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SearchWords:
     sty TokenizePointer
     ldy #$00
@@ -454,7 +454,7 @@ SearchWords:
         bne CompareCharacter
 
 ;; A character matched: advances in the table and the input.
-;; Also: RESER (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: RESER (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CharacterMatched:
         inx
         inc Pointer1
@@ -466,7 +466,7 @@ CharacterMatched:
         dex
 
 ;; A character matched: advances in the table and the input.
-;; Also: RESER (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: RESER (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CharacterMatched:
         iny
 
@@ -477,7 +477,7 @@ AdvanceInput:
     .endif
 
 ;; Compares the input character with the table's.
-;; Also: RESCON (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: RESCON (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CompareCharacter:
     lda INPUT_BUFFER_BASE,x
     .if skipKeywordSpaces
@@ -498,13 +498,13 @@ CompareCharacter:
     TokenStore INPUT_BUFFER_BASE, 0
 
 ;; A mismatch: restores the input index, counts the word and skips to its end.
-;; Also: NTHIS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: NTHIS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NextWord:
     ldx TextPointer
     inc Counter
 
 ;; Reads table bytes until the word's last character.
-;; Also: NTHIS1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: NTHIS1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SkipWord:
     .if indirectTable
         lda (Pointer1),y
@@ -532,7 +532,7 @@ TestWordEnd:
     bpl StoreToken
 
 ;; Stores the line's end and sets <TextPointer> to the byte before <InputBuffer>.
-;; Also: CRDONE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CRDONE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Finish:
     sta InputBuffer-3,y
     .if INPUT_BUFFER_PAGE

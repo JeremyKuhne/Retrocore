@@ -149,6 +149,13 @@ which the PET and AppleSoft builds leave out (or give their earlier values), so 
 | `SimpleFunctions` | `cursorRead` | `KernalPlot` | `POS` reads the cursor's column through the kernal's `KernalPlot`. |
 | `VariableInput` | `space` | 1 | `READ`'s search finds a `DATA` after spaces. |
 
+The [64's root](../../../Retrocore.Machines.Commodore/Roms/C64/Basic.asm) passes the VIC-20's, and two more:
+
+| Macro | Parameter | 64 | Effect |
+| --- | --- | --- | --- |
+| `ExponentialRoutine` | `continuation` | `$E000` (through `CONTINUATION_ORIGIN`) | `EXP` jumps across the gap between the BASIC chip, which ends inside it, and the kernal chip, where its rest is. |
+| `StopAndContinue` | `ready` | `Ready` | The program's end goes to READY through the error vector at `$0300`. |
+
 ### BASIC 1's independent choices
 
 The [BASIC 1 root](../../../Retrocore.Machines.Commodore/Roms/Basic/Basic1.asm) gives each choice below an

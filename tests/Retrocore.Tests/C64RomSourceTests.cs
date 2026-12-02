@@ -1,0 +1,133 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Security.Cryptography;
+using Retrocore.Debug;
+using Retrocore.Machines.Commodore.C64;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Verifies the SDK's sources for the 64's ROMs: BASIC, 901226-01 and its part of the kernal chips 901227-01, -02 and
+///  -03, and the character ROM, 901225-01.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Digests pin each build, so no ROM is needed. With the dumps (see <see cref="C64MachineTests"/>), a build that
+///   differs names its first different byte.
+///  </para>
+/// </remarks>
+[TestClass]
+public sealed class C64RomSourceTests
+{
+    private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "C64");
+
+    /// <summary>
+    ///  The character ROM builds byte-identically to 901225-01.
+    /// </summary>
+    [TestMethod]
+    public void CharactersMatchTheChip()
+    {
+        byte[] image = C64SdkModules.AssembleCharacters(Sources);
+        image.Length.Should().Be(0x1000);
+        string hash = Convert.ToHexString(SHA256.HashData(image));
+        if (hash == "FD0D53B8480E86163AC98998976C72CC58D5DD8EB824ED7B829774E74213B420") { return; }
+
+        string because = "the digest pins the chip (without its dump the first different byte can't be named)";
+        string chip = Path.Join(C64MachineTests.RomDirectory, "901225-01.u5");
+        if (File.Exists(chip))
+        {
+            because = $"the first difference is at ${image.AsSpan().CommonPrefixLength(File.ReadAllBytes(chip)):X3}";
+        }
+
+        hash.Should().Be("FD0D53B8480E86163AC98998976C72CC58D5DD8EB824ED7B829774E74213B420", because);
+    }
+
+    /// <summary>
+    ///  Each set is followed by its reversed copy, as the 64's editor expects, but for one byte: the sixth row of the
+    ///  reversed @, <c>$405</c> and <c>$C05</c>, is <c>$99</c>, not <c>$9D</c>.
+    /// </summary>
+    [TestMethod]
+    public void EachSetIsFollowedByItsReversedCopy()
+    {
+        byte[] image = C64SdkModules.AssembleCharacters(Sources);
+        foreach (int set in (ReadOnlySpan<int>)[0x000, 0x800])
+        {
+            for (int i = 0; i < 0x400; i++)
+            {
+                byte expected = i == 5 ? (byte)0x99 : (byte)~image[set + i];
+                image[set + 0x400 + i].Should().Be(expected, $"${set + 0x400 + i:X3} reverses ${set + i:X3}");
+            }
+        }
+
+        image[5].Should().Be(0x62, "the @'s sixth row");
+    }
+
+    /// <summary>
+    ///  BASIC builds byte-identically to 901226-01 and to its part of each kernal chip, <c>$E000-$E4AC</c> of 901227-01
+    ///  and <c>$E000-$E4B6</c> of -02 and -03, which add the patch for <c>PRINT#</c>.
+    /// </summary>
+    /// <param name="revision">The kernal chip's revision.</param>
+    /// <param name="expected">
+    ///  The SHA-256 of the BASIC chip's bytes followed by BASIC's part of the kernal chip.
+    /// </param>
+    [TestMethod]
+    [DataRow(1, "289B942C88E1A239412700037EF9C89E8C101A1AD8A658ACA42EEC46A524774D")]
+    [DataRow(2, "E21B19ACC62F0ACE7EB3668EFB1C5122FBE8B98D9F24405F0C30584CA66449DE")]
+    [DataRow(3, "2A00DBAD54BD37C26C6894C59722BF579845D8BE4330618E38879B39642859CA")]
+    public void BasicMatchesTheChips(int revision, string expected)
+    {
+        (byte[] basic, byte[] kernalPart) = C64SdkModules.BuildBasic(Sources, revision);
+        basic.Length.Should().Be(C64SdkModules.ChipSize);
+        kernalPart.Length.Should().Be(C64SdkModules.BasicEnd(revision) - C64SdkModules.KernalChipOrigin);
+        string hash = Convert.ToHexString(SHA256.HashData([.. basic, .. kernalPart]));
+        if (hash == expected) { return; }
+
+        string because = "the digest pins the chips (without their dumps the first different byte can't be named)";
+        string directory = C64MachineTests.RomDirectory;
+        string kernalFile = Path.Join(directory, C64Roms.KernalFile(revision));
+        if (File.Exists(Path.Join(directory, "901226-01.u3")) && File.Exists(kernalFile))
+        {
+            int first = basic.AsSpan().CommonPrefixLength(File.ReadAllBytes(Path.Join(directory, "901226-01.u3")));
+            because = first < basic.Length
+                ? $"the first difference is at ${C64SdkModules.BasicOrigin + first:X4}"
+                : $"the first difference is at ${C64SdkModules.KernalChipOrigin + kernalPart.AsSpan().CommonPrefixLength(File.ReadAllBytes(kernalFile)):X4}";
+        }
+
+        hash.Should().Be(expected, because);
+    }
+
+    /// <summary>
+    ///  With the dumps, the machine starts on the SDK's BASIC and characters, with the rest of each kernal chip from its
+    ///  dump, to the banner, the bytes free and <c>READY.</c>, and runs a line typed there.
+    /// </summary>
+    /// <param name="revision">The kernal chip's revision.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void BootsOnTheSdkBasic(int revision)
+    {
+        string directory = C64MachineTests.RomDirectory;
+        if (!File.Exists(Path.Join(directory, C64Roms.KernalFile(revision))))
+        {
+            Assert.Inconclusive("Set RETROCORE_C64_ROMS to a folder with MAME's c64 set unzipped as c64.");
+        }
+
+        C64Roms dumps = C64Roms.LoadFromDirectory(directory, revision);
+        (byte[] basic, byte[] kernalPart) = C64SdkModules.BuildBasic(Sources, revision);
+        byte[] kernal = dumps.Kernal.ToArray();
+        kernalPart.CopyTo(kernal, 0);
+        C64Machine machine = new(new C64Roms(basic, kernal, C64SdkModules.AssembleCharacters(Sources)));
+
+        string[] screen = C64MachineTests.RunToReady(machine);
+        string text = string.Join('\n', screen);
+        text.Should().Contain("**** COMMODORE 64 BASIC V2 ****");
+        text.Should().Contain("64K RAM SYSTEM  38911 BASIC BYTES FREE");
+        screen.Should().Contain(line => line.StartsWith("READY.", StringComparison.Ordinal));
+
+        C64MachineTests.Type(machine, "PRINT 6*7\r");
+        machine.ReadTextScreen().Should().Contain(line => line.Trim() == "42");
+    }
+}

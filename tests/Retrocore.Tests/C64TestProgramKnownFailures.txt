@@ -2,7 +2,7 @@
 # A listed program still runs: failing, its test is inconclusive; passing, it fails until its line goes. The kind,
 # program and options (the list's, comments and all) must match a test's exactly; KnownFailuresNameListedTests fails
 # on a line that names no test.
-screenshot|VICII/colorfetchbug/main.prg|vicii-pal|the VIC-II: dots of the first characters of line $30, where the FLI bug shows; 7 pixels differ
+screenshot|VICII/colorfetchbug/main.prg|vicii-pal|the VIC-II or the reference: line $30's second column is the idle g-access of the cycle its bad line starts (17), where the reference shows $3FFF's byte and the 64 reads $38FF, as vsp-tester wants; 7 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntscold|the VIC-II: dots at the mode switches, not yet traced; 1320 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntsc|the VIC-II: dots at the mode switches, not yet traced; 1286 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-pal vicii-old|the VIC-II or the reference: most of the PAL difference goes if ECM's clearing reaches the g-access's address a cycle late, which the NTSC references and the passing references of videomode-z_ntsc and vicii_reg_timing contradict; 348 pixels differ

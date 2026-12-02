@@ -749,7 +749,9 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   address a cycle late, which modesplit's NTSC references and the passing references of videomode-z_ntsc and
   vicii_reg_timing contradict. Each of these changes, tried, broke the passing references named. Still open, on the
   chip's side or not yet traced: videomode-v's PAL difference, modesplit's NTSC differences, a dot column of
-  vicii_reg_timing-a5 and -ff, colorfetchbug's main, and spritefetchbug's test-136-2a.
+  vicii_reg_timing-a5 and -ff, and spritefetchbug's test-136-2a. colorfetchbug's main differs only in the idle g-access
+  of the cycle line $30's bad line starts, where its reference shows $3FFF's byte and vsp-tester wants the 64's `$38FF`:
+  the two references disagree.
 - A sprite's multicolour flip-flop clears when its multicolour bit changes, as the bits reach the sequencer, so on a
   switch from hires to multicolour its first pair comes a shift later (two dots with X expansion), as VICE's spritesplit
   ss-hires-mc and ss-hires-mc-exp show on the 6569; with them all 17 spritesplit programs pass on the 6569. The one

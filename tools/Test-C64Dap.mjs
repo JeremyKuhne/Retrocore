@@ -4,18 +4,22 @@
 
 // Commodore 64 DAP integration, on MAME's c64 ROM set (in RETROCORE_C64_ROMS or ~/Retrocore/c64-roms/extract, never
 // committed): boots BASIC 2 to READY. with 38911 bytes free on NTSC, shows the VIC-II's picture in colour and the
-// VIC-II's, SID's and CIAs' registers in the Chips scope, stops in BASIC through the basic: bank only while BASIC is
-// mapped and through the ram: bank only while RAM is, stops where the machine resets, warm starts with RUN/STOP and
-// RESTORE, reads a joystick from the display's keys, and launches a .prg BASIC program and an assembly source that
-// prints through the kernal. Then PAL changes the VIC-II and the thread.
+// VIC-II's, SID's and CIAs' registers in the Chips scope, stops in BASIC's source (the SDK's C64/Basic.asm and the
+// shared modules) in its chip and in its part of the kernal's chip, stops in BASIC through the basic: bank and BASIC's
+// source only while BASIC is mapped and through the ram: bank only while RAM is, stops where the machine resets, warm
+// starts with RUN/STOP and RESTORE, reads a joystick from the display's keys, and launches a .prg BASIC program and an
+// assembly source that prints through the kernal. Then PAL changes the VIC-II and the thread.
 
 import { resolve, join } from "node:path";
-import { writeFileSync, existsSync, unlinkSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
 
 const root = resolve(import.meta.dirname, "..");
+const sdkRoms = join(root, "src", "Retrocore.Machines.Commodore", "Roms");
+const coldStart = join(sdkRoms, "Basic", "Commodore.KernalStartup.asm");
+const formatFac = join(root, "src", "Retrocore.Basic", "Roms", "Microsoft6502Basic", "MsBasic.OutputCore.asm");
 const romDirectory = process.env.RETROCORE_C64_ROMS || join(homedir(), "Retrocore", "c64-roms", "extract");
 if (!existsSync(join(romDirectory, "c64", "901226-01.u3"))) {
     console.error(`C64 DAP integration needs MAME's c64 set unzipped as c64 in ${romDirectory} (RETROCORE_C64_ROMS).`);
@@ -26,6 +30,14 @@ const { request, event, events, fail, close, failure } = startDap(root);
 let last = "";
 const timeout = setTimeout(() => fail(new Error(`C64 DAP integration timed out; the screen was:
 ${last}`)), Number(process.env.RETROCORE_DAP_TIMEOUT ?? 240000));
+
+// The line after a routine's .proc: its first instruction.
+function lineOf(file, label) {
+    const lines = readFileSync(file, "utf8").split(/\r?\n/);
+    const index = lines.findIndex(line => line === `${label}:` || line.trim() === `.proc ${label}`);
+    assert.ok(index >= 0, `${label} is in ${file}`);
+    return index + 2;
+}
 
 // Forgets queued events of a kind, so a wait sees only what happens next.
 function drop(name) {
@@ -80,7 +92,9 @@ async function settle(seconds = 1) {
 async function launch(args, filters) {
     events.length = 0;
     await request("setExceptionBreakpoints", { filters: filters ?? [] });
-    await request("launch", { machine: "c64", romDirectory, controllers: false, stopOnEntry: false, speed: "max", ...args });
+    await request("launch", {
+        machine: "c64", romDirectory, sdkRoms, controllers: false, stopOnEntry: false, speed: "max", ...args,
+    });
     await request("configurationDone");
 }
 
@@ -105,7 +119,7 @@ try {
     await launch({});
     await screen(screen => screen.includes("**** COMMODORE 64 BASIC V2 ****") && screen.includes("38911 BASIC BYTES FREE") && ready(screen), "READY.");
     assert.equal((await request("threads")).threads[0].name, "C64 6510");
-    assert.equal((await request("threads")).threads[1].name, "BASIC", "BASIC's thread from the VIC-20's BASIC, moved");
+    assert.equal((await request("threads")).threads[1].name, "BASIC", "BASIC's thread from the SDK's C64/Basic.asm");
     const hardware = await rows();
     assert.deepEqual(Object.keys(hardware), ["video", "cpu", "rom", "memory", "sound", "cia", "joysticks"]);
     assert.equal(hardware.video.value, "NTSC, the 6567R8");
@@ -123,6 +137,10 @@ try {
     assert.deepEqual(paused.screens, ["color", "white", "green", "amber"]);
     const frameId = (await request("stackTrace", { threadId: 1 })).stackFrames[0].id;
     const scopes = Object.fromEntries((await request("scopes", { frameId })).scopes.map(scope => [scope.name, scope.variablesReference]));
+    // Waiting at READY., the 6510 is in the kernal's own code, which has no source: BASIC's part of the kernal's chip
+    // lends it no routine's documentation.
+    assert.ok(await pc() >= 0xE4B7, "paused in the kernal's own code");
+    assert.deepEqual(Object.keys(scopes), ["Registers", "Zero page", "Chips"]);
     const chips = await variables(scopes.Chips);
     assert.deepEqual(Object.keys(chips), ["VIC-II", "SID", "CIA 1", "CIA 2"]);
     assert.match(chips["VIC-II"].value, /^line \d+, cycle \d+; text; bank \$0000$/);
@@ -136,6 +154,20 @@ try {
     assert.match(sid["$D418 Mode and volume (SIGVOL)"].value, /^\$[0-9A-F]{2}: .*, volume \d+$/);
     await request("continue", { threadId: 1 });
 
+    // A numeric PRINT stops in the shared Microsoft source, which the 64's BASIC builds at $BDDD in its own chip.
+    const outputLine = lineOf(formatFac, "FormatFac");
+    const setOutput = await request("setBreakpoints", {
+        source: { path: formatFac }, breakpoints: [{ line: outputLine }],
+    });
+    assert.equal(setOutput.breakpoints[0].verified, true, JSON.stringify(setOutput.breakpoints[0]));
+    await type("PRINT 42\r");
+    assert.equal((await event("stopped")).reason, "breakpoint");
+    const outputFrame = (await request("stackTrace", { threadId: 1 })).stackFrames[0];
+    assert.equal(outputFrame.source.path.toLowerCase(), formatFac.toLowerCase());
+    await request("setBreakpoints", { source: { path: formatFac }, breakpoints: [] });
+    await request("continue", { threadId: 1 });
+    await screen(screen => screen.includes(" 42") && ready(screen), "READY. after PRINT 42");
+
     // A breakpoint in BASIC's bank: NEWSTT, which fetches each statement, stops as a command runs.
     const newstt = await request("setFunctionBreakpoints", { breakpoints: [{ name: "basic:$A7AE" }] });
     assert.equal(newstt.breakpoints[0].verified, true, JSON.stringify(newstt.breakpoints[0]));
@@ -147,21 +179,45 @@ try {
     await screen(screen => screen.includes(" 42") && ready(screen), "PRINT's answer");
 
     // BASIC copied into the RAM under it and RAM mapped in its place, as programs that change BASIC do: BASIC runs
-    // from RAM, so the basic: breakpoint no longer stops and the ram: one does.
+    // from RAM, so neither the basic: breakpoint nor the one on BASIC's source stops, and the ram: one does.
     await command("FORI=40960TO49151:POKEI,PEEK(I):NEXT", "BASIC's copy into RAM");
     await command("POKE1,54", "RAM mapped over BASIC");
     assert.equal((await rows()).memory.value, "64 KB, with I/O and the kernal mapped");
     await request("setFunctionBreakpoints", { breakpoints: [{ name: "basic:$A7AE" }, { name: "ram:$A7AE" }] });
+    await request("setBreakpoints", { source: { path: formatFac }, breakpoints: [{ line: outputLine }] });
     await type("PRINT 7*6\r");
     const inRam = await event("stopped");
     assert.equal(inRam.reason, "function breakpoint");
     assert.deepEqual(inRam.hitBreakpointIds.length, 1);
     const set = (await request("retro/breakpoints")).breakpoints;
-    assert.deepEqual(set.map(breakpoint => breakpoint.hits), [0, 1], `only the ram: breakpoint hits: ${JSON.stringify(set)}`);
+    const hits = set.map(breakpoint => breakpoint.hits).sort();
+    assert.deepEqual(hits, [0, 0, 1], `only the ram: breakpoint hits: ${JSON.stringify(set)}`);
     await request("setFunctionBreakpoints", { breakpoints: [] });
     await request("continue", { threadId: 1 });
-    await screen(screen => joined(screen).includes("PRINT 7*6") && ready(screen), "PRINT from RAM's BASIC");
+    await screen(
+        screen => {
+            const after = screen.slice(screen.lastIndexOf("PRINT 7*6"));
+            return after.includes(" 42") && ready(after);
+        },
+        "PRINT from RAM's BASIC");
+    assert.deepEqual((await request("retro/breakpoints")).breakpoints.map(breakpoint => breakpoint.hits), [0],
+        "BASIC's source does not stop in its copy in RAM");
+    await request("setBreakpoints", { source: { path: formatFac }, breakpoints: [] });
     await command("POKE1,55", "BASIC mapped back");
+
+    // BASIC's cold start, in its part of the kernal's chip, at $E394, stops in its source after a reset.
+    const initLine = lineOf(coldStart, "ColdStart");
+    const setInit = await request("setBreakpoints", { source: { path: coldStart }, breakpoints: [{ line: initLine }] });
+    assert.equal(setInit.breakpoints[0].verified, true, JSON.stringify(setInit.breakpoints[0]));
+    await request("retro/reset");
+    assert.equal((await event("stopped")).reason, "breakpoint");
+    const init = (await request("stackTrace", { threadId: 1 })).stackFrames[0];
+    assert.equal(init.source.path.toLowerCase(), coldStart.toLowerCase());
+    assert.equal(await pc(), 0xE394);
+    await request("setBreakpoints", { source: { path: coldStart }, breakpoints: [] });
+    await request("continue", { threadId: 1 });
+    await settle(3);
+    await screen(ready, "READY. after BASIC's cold start");
 
     // RESET stops at the kernal's reset handler, from its vector.
     await request("setExceptionBreakpoints", { filters: ["machineReset"] });

@@ -1999,7 +1999,7 @@
                   "amber"
                 ],
                 "enumDescriptions": [
-                  "A color monitor or television (the default on the Apple II family, the Apple III, the Color Computer, the VIC-20 and the Atari).",
+                  "A color monitor or television (the default on the Apple II family, the Apple III, the Color Computer, the VIC-20, the 64 and the Atari).",
                   "Apple IIe: an RGB card and color monitor, without the composite signal's fringing: white runs stay white to their edges, colored areas are solid, and text is white.",
                   "A black and white monochrome monitor: on an Apple II, every dot sharp, as double hi-res desktops need.",
                   "A green-phosphor monochrome monitor.",

@@ -1029,11 +1029,11 @@ where BASIC's part of the chip ends (`$E4AD` with 901227-01, `$E4B7` with -02 an
 kernal, when its build is the machine's kernal byte for byte, dumps included; so a stop at `READY.` is in the editor's
 keyboard wait, documented from its source, and a breakpoint on `ScanKeyboard` stops in the jiffy interrupt.
 `tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`, which need no dumps since C4f, run in CI. PGO: no refresh,
-assessed: the debug host now finds a source position for each kernal instruction the 64 runs, and checks the kernal's
-routines' contracts, which is a debug-host hot path; but it is the same `SourceMapModule` lookup the PET's, the VIC-20's
-and the Apple II's ROM modules already take, with no method changed or renamed, so the profile's entries still match,
-and its training workloads are Apple II programs, which do not run the 64. The kernal is assembled and checked once, at
-launch. Still to come: C4h, `.tap` and `.crt`.
+assessed. While the 64 runs under the debugger, the debug host now finds a source position for each kernal instruction,
+and checks the kernal's routines' contracts when contracts are on: a debug-host hot path. But only the Desktop's publish
+consumes the profile (`MibcFile` is set only in `Retrocore.Desktop.csproj`), the Desktop runs no debug session, and
+`SourceMapModule` and `DebugInfo` are unchanged, so the profile's entries are untouched; its training workloads are
+Apple II programs. The kernal is assembled and checked once, at launch. Still to come: C4h, `.tap` and `.crt`.
 
 ### The Commodore 128
 

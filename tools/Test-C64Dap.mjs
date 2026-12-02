@@ -153,6 +153,7 @@ try {
     const scopeNames = Object.keys(scopes);
     assert.deepEqual(scopeNames.slice(0, 3), ["Registers", "Zero page", "Chips"]);
     assert.equal(scopeNames.length, 4, `the kernal routine's documentation: ${JSON.stringify(scopeNames)}`);
+    assert.match(scopeNames[3], /^\w+(::\w+)*(: |$)/, "a kernal routine's name, and its summary when it has one");
     const chips = await variables(scopes.Chips);
     assert.deepEqual(Object.keys(chips), ["VIC-II", "SID", "CIA 1", "CIA 2"]);
     assert.match(chips["VIC-II"].value, /^line \d+, cycle \d+; text; bank \$0000$/);

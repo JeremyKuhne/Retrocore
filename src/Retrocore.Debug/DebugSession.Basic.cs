@@ -146,9 +146,11 @@ internal sealed partial class DebugSession
                 throw new InvalidOperationException(away);
             }
 
-            prompt = Target.BasicRom is { } rom && _debug.Position(Target, rom.StatementStart) is not null
-                ? rom
-                : throw new InvalidOperationException(Target.BasicAwayMessage ?? NoPromptMessage);
+            // The ROM's addresses where its source maps them, or where the target says BASIC's code is in memory.
+            prompt = Target.BasicRom is { } rom
+                && (Target.BasicRomInMemory || _debug.Position(Target, rom.StatementStart) is not null)
+                    ? rom
+                    : throw new InvalidOperationException(Target.BasicAwayMessage ?? NoPromptMessage);
 
             if (!ReachStatement(prompt))
             {

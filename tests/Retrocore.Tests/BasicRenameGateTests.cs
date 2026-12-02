@@ -93,6 +93,9 @@ public sealed partial class BasicRenameGateTests
         // Hands BASIC's symbols to the debug target, as a launch does, and looks no name up itself.
         ["PetSysProgramTests.cs"] = "looks no name up",
 
+        // Moves every one of the VIC-20 BASIC's symbols to the 64's addresses and checks them by value.
+        ["C64DebugTargetTests.cs"] = "looks no name up",
+
         // The lookups themselves and this gate.
         ["BasicNames.cs"] = "the lookups",
         ["BasicRenameGateTests.cs"] = "this gate"

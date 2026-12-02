@@ -84,7 +84,7 @@ internal sealed class PetBasicDialect : BasicDialect
         DataPointer = 0x3E
     };
 
-    // The VIC-20's BASIC 2 keeps the same pointers three bytes higher, after its kernal's page zero.
+    // The VIC-20's and the 64's BASIC 2 keep the same pointers three bytes higher, after their kernal's page zero.
     private static readonly BasicPointers s_vic20Pointers = new()
     {
         ProgramStart = 0x2B,
@@ -101,9 +101,10 @@ internal sealed class PetBasicDialect : BasicDialect
     private readonly string[] _keywords;
     private readonly bool _spacesInWords;
 
-    private PetBasicDialect(int version, bool vic20 = false)
+    private PetBasicDialect(int version, bool vic20 = false, bool c64 = false)
     {
         IsVic20 = vic20;
+        IsC64 = c64;
         Version = version;
         _spacesInWords = version == 1;
         _keywords = version switch
@@ -113,8 +114,9 @@ internal sealed class PetBasicDialect : BasicDialect
             _ => s_keywords
         };
 
-        DisplayName = vic20 ? "Commodore BASIC 2 (VIC-20)" : $"Commodore BASIC {version} (PET)";
-        Pointers = vic20 ? s_vic20Pointers : version == 1 ? s_basic1Pointers : s_basic2Pointers;
+        string machine = vic20 ? "VIC-20" : c64 ? "64" : "PET";
+        DisplayName = $"Commodore BASIC {version} ({machine})";
+        Pointers = vic20 || c64 ? s_vic20Pointers : version == 1 ? s_basic1Pointers : s_basic2Pointers;
     }
 
     /// <summary>
@@ -138,9 +140,19 @@ internal sealed class PetBasicDialect : BasicDialect
     internal static PetBasicDialect Vic20 { get; } = new(version: 2, vic20: true);
 
     /// <summary>
+    ///  Gets the 64's BASIC 2, the VIC-20's moved to <c>$A000</c>, with the same words, tokens and page zero.
+    /// </summary>
+    internal static PetBasicDialect C64 { get; } = new(version: 2, c64: true);
+
+    /// <summary>
     ///  Gets whether this is the VIC-20's BASIC rather than a PET's.
     /// </summary>
     internal bool IsVic20 { get; }
+
+    /// <summary>
+    ///  Gets whether this is the 64's BASIC.
+    /// </summary>
+    internal bool IsC64 { get; }
 
     /// <summary>
     ///  Gets the version: 1, 2 or 4.
@@ -195,7 +207,7 @@ internal sealed class PetBasicDialect : BasicDialect
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Commodore BASIC, which every version of it is: the PET's and the VIC-20's.
+    ///   Commodore BASIC, which every version of it is: the PET's, the VIC-20's and the 64's.
     ///  </para>
     /// </remarks>
     public override string Name => "cbmbasic";
@@ -216,16 +228,17 @@ internal sealed class PetBasicDialect : BasicDialect
     /// <remarks>
     ///  <para>
     ///   BASIC's RAM starts at <c>$0400</c>, whose zero comes before the first line. On the VIC-20 the unexpanded
-    ///   machine's starts at <c>$1000</c>; its BASIC reads where from <c>TXTTAB</c>, which the RAM decides.
+    ///   machine's starts at <c>$1000</c>; its BASIC reads where from <c>TXTTAB</c>, which the RAM decides. On the 64
+    ///   it starts at <c>$0800</c>, above the screen.
     ///  </para>
     /// </remarks>
-    public override int DefaultLoadAddress => IsVic20 ? 0x1001 : 0x0401;
+    public override int DefaultLoadAddress => IsVic20 ? 0x1001 : IsC64 ? 0x0801 : 0x0401;
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   BASIC 1 keeps its input buffer in page zero, so its pointers are higher there than BASIC 2's and 4's; the
-    ///   VIC-20's are three bytes above BASIC 2's.
+    ///   VIC-20's and the 64's are three bytes above BASIC 2's.
     ///  </para>
     /// </remarks>
     public override BasicPointers Pointers { get; }
@@ -233,7 +246,7 @@ internal sealed class PetBasicDialect : BasicDialect
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The screen editor's logical line: two rows of 40 columns, or on the VIC-20 four rows of 22.
+    ///   The screen editor's logical line: two rows of 40 columns, as on the 64, or on the VIC-20 four rows of 22.
     ///  </para>
     /// </remarks>
     public override int InputLimit => IsVic20 ? 88 : 80;

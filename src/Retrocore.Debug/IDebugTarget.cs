@@ -259,6 +259,12 @@ internal interface IDebugTarget : IDebugMemory
     IReadOnlyList<DebugMemoryBank> Banks => [];
 
     /// <summary>
+    ///  Gets the chips whose registers the Variables view lists under Chips, such as the 64's VIC-II, SID and CIAs;
+    ///  none on most machines.
+    /// </summary>
+    IReadOnlyList<DebugChip> Chips => [];
+
+    /// <summary>
     ///  Gets the largest code <see cref="Key"/> takes: 127, ASCII, on most machines; 255 where keys send codes with
     ///  bit 7 set, as the Kaypro's cursor keys do.
     /// </summary>
@@ -317,7 +323,8 @@ internal interface IDebugTarget : IDebugMemory
     /// <summary>
     ///  Gets whether <see cref="BasicRom"/> is given only while the interpreter's code is in memory, as a target
     ///  whose BASIC is a program checks, so that the debugger need not find <see cref="Debug.BasicRom.Gone"/>'s
-    ///  statement through the CPU's view of memory, which may have a ROM banked over it.
+    ///  statement, or <see cref="Debug.BasicRom.StatementStart"/>'s when it brings BASIC back to its prompt, through
+    ///  the CPU's view of memory, which may have a ROM banked over it, or where no loaded source covers it.
     /// </summary>
     bool BasicRomInMemory => false;
 

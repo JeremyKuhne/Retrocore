@@ -431,6 +431,7 @@ internal static class OffMachine
             DebugMachines.Coco => CocoDebugTarget.Launch(args),
             DebugMachines.Pet => PetDebugTarget.Launch(args),
             DebugMachines.Vic20 => Vic20DebugTarget.Launch(args),
+            DebugMachines.C64 => C64DebugTarget.Launch(args),
             DebugMachines.Altair => AltairDebugTarget.Launch(args),
             DebugMachines.Bbc => BbcDebugTarget.Launch(args),
             DebugMachines.Atari => AtariDebugTarget.Launch(args),
@@ -440,10 +441,10 @@ internal static class OffMachine
         };
     }
 
-    // The rows as the machine will have them when it runs: the game port reads controllers then, unless the launch
-    // turns them off.
+    // The rows as the machine will have them when it runs: the game port, or the 64's joysticks, read controllers
+    // then, unless the launch turns them off.
     private static IEnumerable<HardwareRow> Off(IEnumerable<HardwareRow> rows, JsonObject configuration) =>
-        rows.Select(row => row.Id == "gamePort" && (configuration.Bool("controllers") ?? true)
+        rows.Select(row => row.Id is "gamePort" or "joysticks" && (configuration.Bool("controllers") ?? true)
             ? row with { Value = "Controllers, read while it runs" }
             : row);
 }

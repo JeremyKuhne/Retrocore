@@ -25,6 +25,7 @@ public class DebugTargetVideoSizeTests
     [DataRow("apple3")]
     [DataRow("atari")]
     [DataRow("bbc")]
+    [DataRow("c64")]
     [DataRow("coco")]
     [DataRow("coco3")]
     [DataRow("kaypro")]
@@ -65,6 +66,7 @@ public class DebugTargetVideoSizeTests
         "apple3" => Apple3DebugTarget.Launch(new() { ["sound"] = "off" }),
         "atari" => AtariDebugTarget.Launch([]),
         "bbc" => BbcDebugTarget.Launch([]),
+        "c64" => C64(),
         "coco" => CocoDebugTarget.Launch([]),
         "coco3" => CocoDebugTarget.Launch(new() { ["model"] = "coco3" }),
         "kaypro" => KayproDebugTarget.Launch([]),
@@ -77,6 +79,18 @@ public class DebugTargetVideoSizeTests
         "vic20" => Vic20DebugTarget.Launch([]),
         _ => throw new ArgumentException(machine, nameof(machine))
     };
+
+    // The 64 needs MAME's c64 set; without it the test is inconclusive.
+    private static C64DebugTarget C64()
+    {
+        C64MachineTests.Machine();
+        return C64DebugTarget.Launch(new()
+        {
+            ["romDirectory"] = C64MachineTests.RomRoot,
+            ["controllers"] = false,
+            ["sound"] = "off"
+        });
+    }
 
     // The Model 100 needs its ROM, which isn't part of Retrocore; without it the test is inconclusive.
     private static Trs80Model100DebugTarget Model100()

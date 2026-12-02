@@ -113,7 +113,8 @@ public sealed class C64DebugTargetTests
     /// <summary>
     ///  BASIC's source debugs as two modules over its one assembly: its chip at <c>$A000</c> while the PLA maps BASIC,
     ///  and its part of the kernal's chip from <c>$E000</c> to its end for the kernal's revision while the PLA maps the
-    ///  kernal, so a copy of BASIC in the RAM under either has no source.
+    ///  kernal. The kernal's source goes on from there while the PLA maps the kernal, so a copy of either ROM in the RAM
+    ///  under it has no source.
     /// </summary>
     [TestMethod]
     public void BasicSourceFollowsTheChipsMapped()
@@ -122,21 +123,30 @@ public sealed class C64DebugTargetTests
         C64DebugTarget first = Launch(new() { ["kernal"] = 1 });
         DebugInfo early = new();
         first.AddSdkModules(early, directory: null);
-        early.Position(first, 0xE4AC).Should().NotBeNull("BASIC's last byte with kernal 901227-01");
-        early.Position(first, 0xE4AD).Should().BeNull("the kernal's own code");
+        IDebugModule earlyPart = early.Modules[1];
+        IDebugModule earlyKernal = early.Modules[2];
+        earlyPart.Position(first, 0xE4AC).Should().NotBeNull("BASIC's last byte with kernal 901227-01");
+        earlyPart.Position(first, 0xE4AD).Should().BeNull("the kernal's own code");
+        earlyKernal.Position(first, 0xE4AC).Should().BeNull("BASIC's code");
+        earlyKernal.Position(first, 0xE4AD).Should().NotBeNull("the kernal's own part of the chip, from its source");
+        earlyPart.DocumentsAt(0xE4AC).Should().BeTrue("BASIC's part documents its own frames");
+        earlyPart.DocumentsAt(0xE4AD).Should().BeFalse("but not the kernal's, past its range");
 
         C64DebugTarget target = Launch([]);
         target.Boot(3);
         DebugInfo debug = new();
         target.AddSdkModules(debug, directory: null);
-        debug.Modules.Select(module => module.Area).Should().Equal(C64MemoryArea.Basic, C64MemoryArea.Kernal);
+        debug.Modules.Select(module => module.Area)
+            .Should().Equal(C64MemoryArea.Basic, C64MemoryArea.Kernal, C64MemoryArea.Kernal);
 
         ushort gone = (ushort)(target.BasicRom?.Gone ?? 0);
         debug.Position(target, gone).Should().NotBeNull("BASIC is mapped");
         debug.Position(target, 0xE000).Should().NotBeNull("BASIC goes on in the kernal's chip, which is mapped");
         const string patchEnd = "BASIC's last byte with kernal 901227-03, after its PRINT# patch";
-        debug.Position(target, 0xE4B6).Should().NotBeNull(patchEnd);
-        debug.Position(target, 0xE4B7).Should().BeNull("the kernal's own code has no source yet");
+        debug.Modules[1].Position(target, 0xE4B6).Should().NotBeNull(patchEnd);
+        debug.Modules[1].Position(target, 0xE4B7).Should().BeNull("the kernal's own code");
+        debug.Modules[2].Position(target, 0xE4B7).Should().NotBeNull("the kernal's source, from where BASIC's part ends");
+        debug.Position(target, 0xFF48).Should().NotBeNull("the kernal's IRQ entry, in its source");
 
         // BASIC copied into the RAM under it, and both ROMs mapped out: the same bytes, but no source.
         C64Bus bus = target.Machine.Bus;
@@ -153,6 +163,7 @@ public sealed class C64DebugTargetTests
         target.Peek(gone).Should().Be(bus.PeekRom(C64Bank.Basic, gone) ?? 0, "RAM holds BASIC's bytes");
         debug.Position(target, gone).Should().BeNull("RAM is mapped, not BASIC");
         debug.Position(target, 0xE000).Should().BeNull("RAM is mapped, not the kernal");
+        debug.Position(target, 0xFF48).Should().BeNull("RAM is mapped, not the kernal");
     }
 
     /// <summary>

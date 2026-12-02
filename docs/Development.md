@@ -34,6 +34,8 @@ node tools/Test-PetDap.mjs
 node tools/Test-PetBasicDap.mjs
 node tools/Test-Vic20Dap.mjs
 node tools/Test-Vic20BasicDap.mjs
+node tools/Test-C64Dap.mjs
+node tools/Test-C64BasicDap.mjs
 node tools/Test-IntegerBasicDap.mjs
 node tools/Test-Breakpoints.mjs
 node tools/Test-InterruptHitsDap.mjs
@@ -60,10 +62,6 @@ node tools/Test-FreshClone.mjs
 # Additional local debug-adapter scripts (need nothing external)
 node tools/Test-CycleEvents.mjs
 node tools/Test-RecoveryDap.mjs
-
-# The 64's debug-adapter scripts, on MAME's c64 set when the debug host finds it, else the SDK's build
-node tools/Test-C64Dap.mjs
-node tools/Test-C64BasicDap.mjs
 
 # VS Code extension grammar, language-server, and full editor + debugger suites
 npm --prefix extension ci

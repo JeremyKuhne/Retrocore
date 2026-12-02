@@ -1037,6 +1037,18 @@ now gets its 4040 as device 8. PGO: no refresh. The checklist's triggers are exe
 devices, Desktop and debug-host hot paths); this step changed only how a launch chooses its ROMs, which runs once before
 a machine starts, and the Desktop's training workloads are Apple II programs.
 
+**C4g built 2026-12-02.** The kernal at source level: `C64/Kernal.asm`, built for the machine's revision, debugs from
+where BASIC's part of the chip ends (`$E4AD` with 901227-01, `$E4B7` with -02 and -03) to `$FFFF` while the PLA maps the
+kernal, when its build is the machine's kernal byte for byte, dumps included; so a stop at `READY.` is in the editor's
+keyboard wait, documented from its source, and a breakpoint on `ScanKeyboard` stops in the jiffy interrupt.
+`tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`, which need no dumps since C4f, run in CI. PGO: no refresh,
+assessed. While the 64 runs under the debugger, the debug host now finds a source position for each kernal instruction,
+and checks the kernal's routines' contracts when contracts are on: a debug-host hot path. But only the Desktop's publish
+consumes the profile (`MibcFile` is set only in `Retrocore.Desktop.csproj`), the Desktop runs no debug session, and
+`SourceMapModule` and `DebugInfo` are unchanged, so the profile's entries are untouched; its training workloads are
+Apple II programs. The kernal's source is assembled and checked at launch, not while the machine runs. Still to come:
+C4h, `.tap` and `.crt`.
+
 ### The Commodore 128
 
 #### D1. C128 mode

@@ -273,7 +273,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     /// <inheritdoc/>
     public byte Read(ushort address)
     {
-        // A freezer maps itself in as the processor fetches the NMI vector.
+        // A freezer maps itself in at the processor's next read of $FFFA, which in practice is the NMI vector fetch.
         if (_freezePending && address == 0xFFFA)
         {
             _freezePending = false;

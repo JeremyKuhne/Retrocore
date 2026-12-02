@@ -56,18 +56,17 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   8 × c - 116 on, so the 40-column window starts at X <c>$18</c>, the fifth dot of cycle 17, where cycle 16's
 ///   g-access is drawn, moved right by XSCROLL. That is Bauer's X counter of the cycle before, as the processor's
 ///   writes reach the chip a cycle late: a write of CSEL in cycle 56, as demos make it, misses both right edges. Each
-///   dot takes the registers as they are in its cycle, but for the sprite sequencer's, below, and the colour
-///   registers (<c>$D020-$D02E</c>), which a cycle's last three dots take as the processor's write in that cycle
+///   dot takes the registers as they are in its cycle, but for the graphics and sprite sequencers', below, and the
+///   colour registers (<c>$D020-$D02E</c>), which a cycle's last three dots take as the processor's write in that cycle
 ///   leaves them, so a colour written shows three dots before the cycle that sees it, as VICE's colorsplit, screenpos
 ///   and rmwtest programs measure. The 6569's line has 504 X coordinates and the 6567s' 512 (the 6567R8's 65 cycles
-///   repeat some), at which the sprites and the light pen wrap.
-///   The main border flip-flop is compared at each dot as Bauer gives it: the right edge (X 344, or 335 with 38
-///   columns) sets it, and the left edge (24, or 31) clears it unless the vertical one is set. The vertical one is
-///   compared in every cycle, after its dots, as VICE has it: the top line (51, or 55) with DEN set clears it at once,
-///   while the bottom line (251, or 247 with 24 rows) sets it only at the end of a line's first cycle, or at the left
-///   edge, where the bottom line is compared again. So a CSEL or RSEL written at the right time keeps a border open,
-///   and a DEN set in any cycle of the top line opens it. Where the vertical one is set the graphics sequencer takes
-///   0s, below.
+///   repeat some), at which the sprites and the light pen wrap. The main border flip-flop is compared at each dot as
+///   Bauer gives it: the right edge (X 344, or 335 with 38 columns) sets it, and the left edge (24, or 31) clears it
+///   unless the vertical one is set. The vertical one is compared in every cycle, after its dots, as VICE has it: the
+///   top line (51, or 55) with DEN set clears it at once, while the bottom line (251, or 247 with 24 rows) sets it only
+///   at the end of a line's first cycle, or at the left edge, where the bottom line is compared again. So a CSEL or
+///   RSEL written at the right time keeps a border open, and a DEN set in any cycle of the top line opens it. Where the
+///   vertical one is set the graphics sequencer takes 0s, below.
 ///  </para>
 ///  <para>
 ///   The graphics are standard, multicolour and extended colour text, and standard and multicolour bitmap; the invalid
@@ -82,10 +81,10 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   Its fetch halts it from its p-access to its s-access cycle, as the chip counts cycles, from four dots into ours
 ///   (<c>SpriteEvents</c> gives the dots), still showing its dot, unmoved, until it stops showing in the s-access
 ///   cycle: a sprite whose X falls there does not start. A sprite starts only on the line its display is on, which the
-///   sequencer takes from the fifth dot of the chip's display check cycle. A lower-numbered sprite shows over a higher
-///   one, and a sprite whose priority bit is set shows only over the background (graphics dots that are 0, or 00 or 01
-///   in pairs). The sprite sequencer takes the processor's writes in the next cycle, and the 6567s fetch the sprites a
-///   cycle later than the 6569, as VICE's spritex, spritegap, spritesteal and spritesplit programs measure
+///   sprite sequencer takes from the fifth dot of the chip's display check cycle. A lower-numbered sprite shows over a
+///   higher one, and a sprite whose priority bit is set shows only over the background (graphics dots that are 0, or 00
+///   or 01 in pairs). The sprite sequencer takes the processor's writes in the next cycle, and the 6567s fetch the
+///   sprites a cycle later than the 6569, as VICE's spritex, spritegap, spritesteal and spritesplit programs measure
 ///   (<c>SpriteEvents</c> gives the dots). Two sprites' dots on one dot set both bits of <c>$D01E</c>, also past the
 ///   frame's columns, and a sprite's dot on a foreground dot sets its bit of <c>$D01F</c>; a read clears either, and
 ///   each raises its interrupt when a bit is set while it reads 0. A read sees the collisions of its cycle's first four

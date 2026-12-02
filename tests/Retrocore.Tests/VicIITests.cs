@@ -41,9 +41,9 @@ public class VicIITests
 
     /// <summary>
     ///  A raster interrupt comes in the first cycle of the compare line, once the mask enables it, and writing the
-    ///  line being drawn as the compare value raises it in the next cycle; writing the flag back clears it. The
-    ///  comparison is made once a cycle and raises the interrupt only as it starts to match, so a compare value
-    ///  written as the next line in a line's last cycle never stops matching and raises none.
+    ///  line being drawn as the compare value raises it in the next cycle, while that line lasts; writing the flag back
+    ///  clears it. The comparison is made once a cycle and raises the interrupt only as it starts to match, so a
+    ///  compare value written as the next line in a line's last cycle never stops matching and raises none.
     /// </summary>
     [TestMethod]
     public void RasterInterruptsAtTheCompareLine()

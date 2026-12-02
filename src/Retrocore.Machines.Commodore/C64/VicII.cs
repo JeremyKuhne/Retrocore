@@ -51,8 +51,8 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   The raster counter reads the line, and in the first cycle of line 0 still the frame's last line. It is compared
 ///   with the compare value once a cycle, before the processor's access, and a raster interrupt is raised as they start
 ///   to match: in the compare line's first cycle (the second of line 0), or in the cycle after the line being drawn is
-///   written as the compare value. So a compare value written as the next line in a line's last cycle never stops
-///   matching and raises none, as VICE's rasterirq_hold measures.
+///   written as the compare value, while that line lasts. So a compare value written as the next line in a line's last
+///   cycle never stops matching and raises none, as VICE's rasterirq_hold measures.
 ///  </para>
 ///  <para>
 ///   Each cycle draws its eight dots, at the chip's X coordinates: X is the frame's column less 8, and cycle c draws X

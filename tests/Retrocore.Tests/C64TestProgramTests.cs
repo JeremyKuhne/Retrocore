@@ -20,7 +20,7 @@ namespace Retrocore.Tests;
 ///  <c>RETROCORE_VICE_FILTER</c> keeps only the programs whose path contains it. A program listed in
 ///  <c>C64TestProgramKnownFailures.txt</c> is run too: failing, its test is inconclusive with the list's reason, and
 ///  passing, it fails until it leaves the list, so the list only shrinks. The programs that use a drive get a 1541 at
-///  device 8, as VICE's testbench runs with one, from MAME's <c>c1541</c> set beside the 64's (see
+///  device 8, from MAME's <c>c1541</c> set beside the 64's (see
 ///  <see cref="C64DiskTests"/>); without it they are inconclusive.
 /// </remarks>
 [TestClass]
@@ -29,8 +29,9 @@ public class C64TestProgramTests
     // The cycles a run takes in steps, between looks at the debug cartridge.
     private const int Step = 500;
 
-    // The programs that talk to a drive at device 8, which get a 1541 as VICE's testbench runs with one; the others
-    // run without, as a drive steps every cycle.
+    // The programs that talk to a drive at device 8, which get a 1541: fuxxortest's readme says ef2-inst1, whose drive
+    // test test-fuxxored also runs, fails without true drive emulation. The others run without, as a drive steps
+    // every cycle.
     private static readonly HashSet<string> s_drivePrograms =
     [
         "general/fuxxortest/ef2-inst1.prg",
@@ -333,6 +334,7 @@ public class C64TestProgramTests
     {
         int start = file[0] | (file[1] << 8);
         int end = start + file.Length - 2;
+        machine.Bus.Write(0xBA, 8);
         for (int index = 2; index < file.Length; index++)
         {
             machine.Bus.Write((ushort)(start + index - 2), file[index]);
@@ -343,8 +345,6 @@ public class C64TestProgramTests
             machine.Bus.Write(pointer, (byte)end);
             machine.Bus.Write((ushort)(pointer + 1), (byte)(end >> 8));
         }
-
-        machine.Bus.Write(0xBA, 8);
     }
 
     private static IEnumerable<object[]> Entries(string kind)

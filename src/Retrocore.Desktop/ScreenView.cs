@@ -408,7 +408,7 @@ internal sealed class ScreenView : Control
     }
 
     // The keypad's keys and what each pushes, by physical key so Num Lock does not matter: 8, 2, 4 and 6 a direction,
-    // 7, 9, 1 and 3 two, and 0, 5 or Enter fire.
+    // 7, 9, 1 and 3 two, and 0, 5 or the keypad's Enter fire.
     private static readonly Dictionary<PhysicalKey, CommodoreJoystick> s_stick = new()
     {
         [PhysicalKey.NumPad8] = CommodoreJoystick.Up,

@@ -1402,7 +1402,7 @@ INST. The key bar has **Run/Stop**, **Restore**, **Stop+Restore**, **Clr**, **Ho
 **C= Shift**, **f1** to **f8**, **Joystick** and **Reset**: the 64 has no RESET key, so
 Reset, **Ctrl+F12** and **Ctrl+Break** pull the expansion port's reset line. **Joystick**
 makes the numeric keypad a joystick: off, then control port 2, then port 1. 8, 2, 4 and 6
-push it (7, 9, 1 and 3 diagonally), and 0, 5 or Enter fire. As on a 64, a stick held in
+push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's Enter fire. As on a 64, a stick held in
 either port shares the keyboard's lines, so typing while it is held reads extra keys.
 
 Tapes, cartridges and the 1541 come with phases C2 and C4e of the [Commodore

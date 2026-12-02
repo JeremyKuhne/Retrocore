@@ -843,8 +843,8 @@ Restore, Stop+Restore, Clr, Home, C= Shift, f1-f8, Joystick and Reset), its keys
 projects' catalog entry.
 
 - **Joystick** makes the numeric keypad a joystick in port 2, then port 1: 8, 2, 4 and 6 push it (7, 9, 1 and 3
-  diagonally), and 0, 5 or Enter fire, through `retro/joystick`. A game controller drives port 2 by default, or the
-  port `joystickPort` names, from C4a.
+  diagonally), and 0, 5 or the keypad's Enter fire, through `retro/joystick`. A game controller drives port 2 by
+  default, or the port `joystickPort` names, from C4a.
 - The extension's unit tests, the panel's fake-DOM tests and the VS Code editor suite (under xvfb) pass. The keypad
   joystick and key bar were not tried in a real editor window, which the container has no way to drive.
 
@@ -857,8 +857,9 @@ the 64's DAP scripts in `docs/Development.md`.
   pinned sources that need nothing external, and the 64 runs only from MAME's dumps until C3b's kernal lets it start
   without them. C4 changed no 6502 or Apple II path. The chips gained read-only accessors, and the Desktop's
   ScreenView.Aspect and SharpBase, which every drawn frame calls through PictureRect, take the frame's height and gained
-  the 64's switch arm, which an Apple II frame does not reach; so the Apple II profile needs no refresh. Revisit once
-  C3b lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
+  the 64's switch arm, which an Apple II frame does not reach. Their changed signatures leave the profile's entries for
+  those two small methods unmatched, a negligible part of a frame beside the machine's own stepping, so the Apple II
+  profile needs no refresh. Revisit once C3b lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
 - Still to come: C4d, BASIC at source level from C3a's source; C4e, `.tap`, `.crt`, `.d64` and `.g64` in Start
   Machine and the Desktop once C2's pieces are on `main`; and the kernal at source level, and the DAP scripts in CI,
   once C3b's kernal lets the 64 start without dumps.

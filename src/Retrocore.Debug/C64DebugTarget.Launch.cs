@@ -37,8 +37,8 @@ internal sealed partial class C64DebugTarget
     ///   <see cref="LaunchDisks"/>. <c>cassette</c> puts a tape (<c>.tap</c>, <c>.wav</c>, <c>.prg</c> or
     ///   <c>.t64</c>) in the Datasette with PLAY down. <c>cartridge</c> puts one in the expansion port: a VICE
     ///   <c>.crt</c>, whose header says its hardware, or a raw ROM, 8K at <c>$8000</c> or 16K at <c>$8000-$BFFF</c>,
-    ///   or with <c>cartridgeUltimax</c> a 4K or 8K Ultimax one at <c>$E000</c>; one that signs itself starts at
-    ///   power-on.
+    ///   or with <c>cartridgeUltimax</c> a 4K or 8K Ultimax one at <c>$E000</c>, which starts from its own reset
+    ///   vector; one at <c>$8000</c> that signs itself starts at power-on.
     ///  </para>
     ///  <para>
     ///   BASIC's thread takes its addresses from the SDK's source of the 64's BASIC, <c>C64/Basic.asm</c>, beside the

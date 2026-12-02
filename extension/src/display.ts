@@ -6,14 +6,15 @@
 // written doubled, or it becomes the character itself; display.test.ts checks that the script parses.
 
 /**
- * The key code in a message from the display panel, or undefined for another message: a whole number from 0 to 258,
+ * The key code in a message from the display panel, or undefined for another message: a whole number from 0 to 259,
  * since the BBC Micro's COPY, cursor and function keys and the Atari's START, SELECT, OPTION, BREAK and SYSTEM RESET
- * have codes above 127, and the VIC-20's RESTORE, RUN/STOP with RESTORE, and SHIFT with the Commodore key are 256-258.
+ * have codes above 127, the VIC-20's and the 64's RESTORE, RUN/STOP with RESTORE, and SHIFT with the Commodore key are
+ * 256-258, and the 64's freezer button is 259.
  * The debug host refuses a code above its machine's own largest.
  */
 export function panelKeyCode(input: unknown): number | undefined {
     return typeof input === "object" && input !== null && "code" in input && typeof input.code === "number"
-        && Number.isInteger(input.code) && input.code >= 0 && input.code <= 258 ? input.code : undefined;
+        && Number.isInteger(input.code) && input.code >= 0 && input.code <= 259 ? input.code : undefined;
 }
 
 /** A control port's joystick as the display panel's keys hold it, for retro/joystick. */

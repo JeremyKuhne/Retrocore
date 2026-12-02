@@ -587,6 +587,22 @@ public sealed class C64DebugTargetTests
             target.Key(C64DebugTarget.FreezeKey).Should().BeFalse("a plain cartridge has no freeze button");
             Launch([]).Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("empty");
 
+            // A freezer's button: an Action Replay, as a .crt, which Freeze presses.
+            string freezer = Path.Join(folder, "replay.crt");
+            byte[] replay = C64Cartridge.FromImages(
+                C64CartridgeType.ActionReplay,
+                exrom: false,
+                game: false,
+                new byte[0x8000],
+                romH: null,
+                "ACTION REPLAY").ToCrt();
+
+            File.WriteAllBytes(freezer, replay);
+            C64DebugTarget frozen = Launch(new() { ["cartridge"] = freezer });
+            string replayRow = frozen.Hardware().Single(row => row.Id == "cartridge").Value;
+            replayRow.Should().Be("ACTION REPLAY, Action Replay, which Freeze stops");
+            frozen.Key(C64DebugTarget.FreezeKey).Should().BeTrue("an Action Replay has the button");
+
             Launch(new() { ["cartridgeUltimax"] = false }).Dispose();
             Action ultimax = () => Launch(new() { ["cartridgeUltimax"] = true }).Dispose();
             ultimax.Should().Throw<ArgumentException>().WithMessage("cartridgeUltimax needs a cartridge.");

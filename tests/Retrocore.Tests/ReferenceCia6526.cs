@@ -374,8 +374,9 @@ internal sealed class ReferenceCia6526
                 _icrMask = (value & 128) != 0 ? (byte)(_icrMask | (value & 31)) : (byte)(_icrMask & ~value & 31);
 
                 // A mask write that leaves a set flag's interrupt enabled, with the pin high, raises it as a newly set
-                // flag would, but not on the 8521 in the cycle after a read, whose acknowledgement is still to come. On the 6526, disabling it two
-                // cycles after a read takes back an interrupt due, as VICE's dd0dtest measures.
+                // flag would, but not on the 8521 in the cycle after a read, whose acknowledgement is still to come. On
+                // the 6526, a mask write leaving none enabled two cycles after a read takes back an interrupt due, as
+                // VICE's dd0dtest measures.
                 bool enabled = (_icrFlags & _icrMask) != 0;
                 if (enabled && !_irq && !(Revision == Cia6526Revision.Mos8521 && (_icrReads & 1) != 0))
                 {

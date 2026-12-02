@@ -493,8 +493,8 @@ overlay.addEventListener('change',()=>{
     api.setState?.({...(api.getState?.()??{}),overlay:overlay.checked});
     if(lastFrame)draw(lastFrame);
 });
-// The 64's frame's lines, as its last picture had them: 235 until one comes.
-const c64Lines=frame=>Number.isInteger(frame?.video?.height)?frame.video.height:235;
+// The 64's frame's lines, as a frame gives them: 235, the 6567R8's, for a frame that gives none.
+const c64Lines=frame=>Number.isInteger(frame?.video?.height)&&frame.video.height>0?frame.video.height:235;
 // The 64's joystick on the numeric keypad, by key code, while the Joystick button names a port: the keys held now,
 // sent whole to retro/joystick at each change.
 let joystickPort=0;
@@ -608,7 +608,8 @@ function watchRatio(){
 watchRatio();
 function showKeys(){
     layout();
-    // Keypad keys held as another machine came in send nothing more: their keyup is not the 64's.
+    // Keypad keys held as the machine, its model or its standard changed send nothing more: their keyup may not be the
+    // 64's.
     stickHeld.clear();
     for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
     const hint=board()?boardHint:(hints[machine()]??'');

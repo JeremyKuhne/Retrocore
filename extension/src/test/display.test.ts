@@ -602,7 +602,7 @@ test("Beam overlay shows on the IIe running or stopped, starts off, and is kept 
 });
 
 test("sharp scales are whole physical pixels per dot, in the screen's shape, as large as fit", () => {
-    const { sharpSize, window } = loadPanel();
+    const { sharpSize, window, byId } = loadPanel();
     const size = (machine: string, width: number, height: number, ratio: number): unknown =>
         JSON.parse(JSON.stringify(sharpSize(machine, width, height, ratio)));
     assert.deepEqual(size("apple2", 1200, 900, 1), { width: 1120, height: 768, scale: 2 });
@@ -619,6 +619,7 @@ test("sharp scales are whole physical pixels per dot, in the screen's shape, as 
         video: { width: 384, height: 234, pixelFormat: "rgba", pixels: Buffer.alloc(384 * 234 * 4).toString("base64") }
     } });
     assert.deepEqual(size("c64", 1600, 1000, 1), { width: 1536, height: 936, scale: 2 }, "the 6567R56A's 234 lines");
+    assert.equal(byId.get("display")?.style.aspectRatio, "384/234", "its shape, square dots");
     // A PAL VIC-20's frame says so, and its 224x296 frame sizes larger.
     window.dispatch("message", { data: {
         machine: "vic20", standard: "pal", rows: [""], cycles: 1, running: false,

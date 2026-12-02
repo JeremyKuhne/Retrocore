@@ -2,8 +2,6 @@
 # A listed program still runs: failing, its test is inconclusive; passing, it fails until its line goes. The kind,
 # program and options (the list's, comments and all) must match a test's exactly; KnownFailuresNameListedTests fails
 # on a line that names no test.
-exitcode|general/fuxxortest/ef2-inst1.prg||a 1541 at device 8, which the 64 gets in phase C2
-exitcode|general/fuxxortest/test-fuxxored.prg||a 1541 at device 8: the chain passes ef2-inst4a to 4c, ef2-inst3 and ef2-inst2, then stops at ef2-inst1's drive test (phase C2)
 screenshot|VICII/colorfetchbug/main.prg|vicii-pal|the VIC-II: dots of the first characters of line $30, where the FLI bug shows; 7 pixels differ
 screenshot|VICII/rasterirq/rasterirq_hold.prg|vicii-pal|the VIC-II; 13499 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntscold|the VIC-II; 2851 pixels differ

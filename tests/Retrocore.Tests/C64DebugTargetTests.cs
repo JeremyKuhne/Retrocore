@@ -128,7 +128,7 @@ public sealed class C64DebugTargetTests
         earlyPart.Position(first, 0xE4AC).Should().NotBeNull("BASIC's last byte with kernal 901227-01");
         earlyPart.Position(first, 0xE4AD).Should().BeNull("the kernal's own code");
         earlyKernal.Position(first, 0xE4AC).Should().BeNull("BASIC's code");
-        earlyKernal.Position(first, 0xE4AD).Should().NotBeNull("the kernal's own code, from its source");
+        earlyKernal.Position(first, 0xE4AD).Should().NotBeNull("the kernal's own part of the chip, from its source");
         earlyPart.DocumentsAt(0xE4AC).Should().BeTrue("BASIC's part documents its own frames");
         earlyPart.DocumentsAt(0xE4AD).Should().BeFalse("but not the kernal's, past its range");
 
@@ -145,7 +145,7 @@ public sealed class C64DebugTargetTests
         const string patchEnd = "BASIC's last byte with kernal 901227-03, after its PRINT# patch";
         debug.Modules[1].Position(target, 0xE4B6).Should().NotBeNull(patchEnd);
         debug.Modules[1].Position(target, 0xE4B7).Should().BeNull("the kernal's own code");
-        debug.Modules[2].Position(target, 0xE4B7).Should().NotBeNull("the kernal's source, from BASIC's end");
+        debug.Modules[2].Position(target, 0xE4B7).Should().NotBeNull("the kernal's source, from where BASIC's part ends");
         debug.Position(target, 0xFF48).Should().NotBeNull("the kernal's IRQ entry, in its source");
 
         // BASIC copied into the RAM under it, and both ROMs mapped out: the same bytes, but no source.

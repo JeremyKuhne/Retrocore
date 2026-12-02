@@ -1033,7 +1033,8 @@ assessed. While the 64 runs under the debugger, the debug host now finds a sourc
 and checks the kernal's routines' contracts when contracts are on: a debug-host hot path. But only the Desktop's publish
 consumes the profile (`MibcFile` is set only in `Retrocore.Desktop.csproj`), the Desktop runs no debug session, and
 `SourceMapModule` and `DebugInfo` are unchanged, so the profile's entries are untouched; its training workloads are
-Apple II programs. The kernal is assembled and checked once, at launch. Still to come: C4h, `.tap` and `.crt`.
+Apple II programs. The kernal's source is assembled and checked at launch, not while the machine runs. Still to come:
+C4h, `.tap` and `.crt`.
 
 ### The Commodore 128
 

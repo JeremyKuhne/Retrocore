@@ -101,8 +101,15 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     /// <param name="model">The VIC-II.</param>
     /// <param name="sid">The SID.</param>
     /// <param name="cia">The CIAs' revision: the 6526 of the first 64s, or the 6526A or 8521 of later ones.</param>
-    internal C64Bus(C64Roms roms, VicIIModel model, SidModel sid, Cia6526Revision cia = Cia6526Revision.Mos6526)
+    /// <param name="cartridge">The cartridge in the expansion port, or null.</param>
+    internal C64Bus(
+        C64Roms roms,
+        VicIIModel model,
+        SidModel sid,
+        Cia6526Revision cia = Cia6526Revision.Mos6526,
+        C64Cartridge? cartridge = null)
     {
+        Cartridge = cartridge;
         Cia1 = new(_ciaClock, cia);
         Cia2 = new(_ciaClock, cia);
         _basic = roms.Basic.ToArray();
@@ -199,6 +206,11 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     ///  keyboard's columns: the stick reaches port B as a pressed key in a column it pulls would.
     /// </summary>
     public CommodoreJoystick Joystick2 { get; set; }
+
+    /// <summary>
+    ///  Gets the cartridge in the expansion port, or null: its ROML and ROMH, its EXROM and GAME lines, and I/O 1.
+    /// </summary>
+    public C64Cartridge? Cartridge { get; }
 
     /// <summary>
     ///  Gets the Datasette on the cassette port.
@@ -393,7 +405,8 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         return C64Pla.Video(address, (Cia2.PortAOutput & 1) != 0, _lines) switch
         {
             C64Bank.CharacterRom => _characters[address & 0x0FFF],
-            C64Bank.RomH => Vic.LastFetch,
+            // In Ultimax the VIC-II's $3000-$3FFF, in each bank, is ROMH's last 4K, as the processor's $F000 is.
+            C64Bank.RomH => Cartridge?.ReadRomH(0x1000 | (address & 0x0FFF)) ?? Vic.LastFetch,
             _ => _ram[VideoBank | address]
         };
     }
@@ -421,6 +434,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         Cia1.Reset();
         Cia2.Reset();
         Sid.Reset();
+        Cartridge?.Reset();
         DebugExit = null;
         _portDirection = 0;
         _portData = 0;
@@ -613,7 +627,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     private void UpdateLines()
     {
         int port = (_portData & _portDirection) | (~_portDirection & 0x07);
-        _lines = (_lines & (C64Pla.Game | C64Pla.ExRom)) | (port & 7);
+        _lines = (Cartridge?.Lines ?? (C64Pla.Game | C64Pla.ExRom)) | (port & 7);
         _readMap = C64Pla.ProcessorMap(_lines, write: false);
         _writeMap = C64Pla.ProcessorMap(_lines, write: true);
 
@@ -639,6 +653,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
                 return _characters[address & 0x0FFF];
             case C64Bank.Io:
                 return ReadIo(address, sideEffects);
+            case C64Bank.RomL:
+                return Cartridge?.ReadRomL(address) ?? Vic.LastFetch;
+            case C64Bank.RomH:
+                return Cartridge?.ReadRomH(address) ?? Vic.LastFetch;
             default:
                 return Vic.LastFetch;
         }
@@ -660,6 +678,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
             case 0xD:
                 UpdateInputs(sideEffects);
                 return sideEffects ? Cia2.Read((byte)address) : Cia2.Peek((byte)address);
+            case 0xE when Cartridge is not null:
+                byte? io1 = Cartridge.ReadIo1(address, sideEffects);
+                FollowCartridge();
+                return io1 ?? Vic.LastFetch;
             default:
                 return Vic.LastFetch;
         }
@@ -689,8 +711,21 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
             case 0xD:
                 Cia2.Write((byte)address, value);
                 break;
+            case 0xE:
+                Cartridge?.WriteIo1(address, value);
+                FollowCartridge();
+                break;
         }
 
         UpdateInputs();
+    }
+
+    // Maps the memory again if the cartridge has moved its EXROM or GAME line.
+    private void FollowCartridge()
+    {
+        if (Cartridge is not null && (_lines & (C64Pla.Game | C64Pla.ExRom)) != Cartridge.Lines)
+        {
+            UpdateLines();
+        }
     }
 }

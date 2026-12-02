@@ -598,10 +598,10 @@ public class VicIISpriteTests
         VicII vic = Chip(Memory());
         Frames(vic, 1);
         AdvanceTo(vic, vic.LinesPerFrame - 1, 10);
+        vic.Write(0x19, 0x0F);
         vic.LightPen = false;
         vic.Tick();
         vic.Peek(0x14).Should().Be(0, "a fall in the last line latches nothing");
-        vic.Write(0x19, 0x0F);
         AdvanceTo(vic, 0, 1);
         vic.Peek(0x19).Should().Be(0x70, "nor raises the interrupt");
         vic.Tick();

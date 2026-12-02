@@ -679,17 +679,19 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   switches before the comparison of their dot, so a sprite's last line still starts at X $163. MCBASE takes MC in cycle
   16, as VICE has it, and clearing Y expansion in cycle 15 crunches the sprite, MC becoming a mix of MC and MCBASE. A
   second-half s-access without DMA, or before BA has been low three cycles, latches the chip's data bus, `$FF` unless
-  the processor reads or writes a register then (the middle byte is the idle read), so a sprite started before its first
-  fetch shows `$FF`, the idle byte, `$FF`, which ef2-inst2's collisions in the open border need. The light pen latches
-  in the cycle after its pin falls, X being the chip's cycle's first X plus four, halved; a fall in the frame's last
-  line is lost, and a pin held low latches X `$D1` in the frame's second cycle. In the cycle a late bad line starts in
-  idle state, that cycle's idle g-access reads `$38FF`, not `$3FFF`, which vsp-tester reads back through
+  the processor reads or writes a register then (without DMA the middle byte is the idle read), so a sprite started
+  before its first fetch shows `$FF`, the idle byte, `$FF`, which ef2-inst2's collisions in the open border need. The
+  light pen latches in the cycle after its pin falls, X being the chip's cycle's first X plus four, halved; a fall in
+  the frame's last line is lost, and a pin held low latches X `$D1` in the frame's second cycle. In the cycle a late bad
+  line starts in idle state, that cycle's idle g-access reads `$38FF`, not `$3FFF`, which vsp-tester reads back through
   sprite-to-background collisions on the 6569 and 6567R8; and fldscroll-20-60 and -29-60 now pass too. spritegap3's log
   matches the 6569R1 dump, which the program accepts as a 6569; the R3 dump differs only for sprite 0 at X 0,
   unexplained. Still failing, for the colour timing the border and video mode work owns: a `$D020` or `$D021` write
   shows from the last 3 dots of its own cycle on the chip, which is all that spriteenable's 15 programs now differ by,
-  and spritesplit's first difference.
-- Of the 727 tests, 552 pass, 108 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+  and spritesplit's first difference. Measured as before, 10 emulated seconds after `READY.` against the code before it,
+  the speed is unchanged within the noise: 18.6 against 19.0 times real time with no sprites and 17.4 against 17.3 with
+  all eight on.
+- Of the 727 tests, 566 pass, 94 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: CNT, reading `$DD0D` and timer details in some of VICE's programs;
   and the VIC-II's sprite timing, light pen and raster details, which most of the screenshot programs show.

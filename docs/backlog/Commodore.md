@@ -659,7 +659,11 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   high digits (fix-sec, fix-min, fix-hour); the alarm's flag is set as the time comes to match the alarm, not while
   it stays matched (4tod, 5tod); and the 50 or 60 Hz divider is compared only as it counts, wrapping at six
   (hzsync6). Those and hzsync1 now pass.
-- Of the 727 tests, 517 pass, 143 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- The VIC-II's collision registers: a read sees the collisions of its cycle's first four dots, and the read that
+  clears one loses those of the last four and of the next cycle, and their interrupts, which VICE's spritevssprite
+  program shows as a window 20 dots wide between two reads four cycles apart; with it, spritevssprite and both
+  spritecollisions cycle programs pass.
+- Of the 727 tests, 520 pass, 140 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: CNT, reading `$DD0D` and timer details in some of VICE's programs;
   and the VIC-II's sprite timing, light pen and raster details, which most of the screenshot programs show.

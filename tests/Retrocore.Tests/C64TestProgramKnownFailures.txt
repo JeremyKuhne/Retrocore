@@ -12,13 +12,10 @@ exitcode|VICII/phi1timing/phi1timing_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-I
 exitcode|VICII/phi1timing/phi1timing_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II
 exitcode|VICII/split-tests/lightpen/lightpen.prg||the VIC-II
 exitcode|VICII/split-tests/spritescan/spritescan.prg|vicii-pal|the VIC-II
-exitcode|VICII/spritecollisions/sprite-gfx-collision-cycle.prg|vicii-pal|the VIC-II
-exitcode|VICII/spritecollisions/sprite-sprite-collision-cycle.prg|vicii-pal|the VIC-II
 exitcode|VICII/spritegap/spritegap2.prg||the VIC-II
 exitcode|VICII/spritegap/spritegap3.prg||the VIC-II
 exitcode|VICII/spritesteal/spritesteal_ntsc.prg|vicii-ntsc|the VIC-II
 exitcode|VICII/spritesteal/spritesteal_ntscold.prg|vicii-ntscold|the VIC-II
-exitcode|VICII/spritevssprite/spritevssprite.prg|vicii-pal|the VIC-II
 exitcode|VICII/spritex/demusinterruptus.prg|vicii-pal|the VIC-II
 exitcode|VICII/spritex/testsuite.prg|vicii-pal|the VIC-II
 exitcode|VICII/spritex/testsuite_ntsc.prg|vicii-ntsc|the VIC-II

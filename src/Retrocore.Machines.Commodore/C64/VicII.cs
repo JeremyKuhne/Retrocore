@@ -67,7 +67,9 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   for a sprite that fetches in the next line, all along; and the right part of its last line is cut; what the chip
 ///   shows there waits for the VICE programs (phase C1e). Two sprites' dots on one dot set both bits of <c>$D01E</c>,
 ///   also past the frame's columns, and a sprite's dot on a foreground dot sets its bit of <c>$D01F</c>; a read clears
-///   either, and each raises its interrupt when a bit is set while it reads 0.
+///   either, and each raises its interrupt when a bit is set while it reads 0. A read sees the collisions of its
+///   cycle's first four dots, and the read that clears a register loses the collisions of the last four and of the next
+///   cycle, with their interrupts, as VICE's spritevssprite and spritecollisions programs measure.
 ///  </para>
 ///  <para>
 ///   A falling edge on the light pen's pin latches X / 2 and the line into <c>$D013</c> and <c>$D014</c> and raises
@@ -139,6 +141,17 @@ public sealed class VicII : IVideoSource
     private byte _spriteDisplay;
     private byte _spriteCollisions;
     private byte _dataCollisions;
+
+    // The collision registers as a read sees them: as they stood after the first four of the cycle's eight dots, with
+    // the collision interrupts' flags as they stood then.
+    private byte _spriteCollisionsRead;
+    private byte _dataCollisionsRead;
+    private byte _collisionFlagsRead;
+
+    // A read clears its register, losing the collisions of its cycle's last four dots and of the next cycle's, and
+    // their interrupts.
+    private bool _spriteCollisionsCleared;
+    private bool _dataCollisionsCleared;
     private bool _lightPen = true;
     private bool _lightPenLatched;
     private byte _lightPenX;
@@ -314,10 +327,14 @@ public sealed class VicII : IVideoSource
         switch (register & 0x3F)
         {
             case 0x1E:
-                _spriteCollisions = 0;
+                _spriteCollisions = _spriteCollisionsRead = 0;
+                _spriteCollisionsCleared = true;
+                _irqFlags = (byte)((_irqFlags & ~4) | (_collisionFlagsRead & 4));
                 break;
             case 0x1F:
-                _dataCollisions = 0;
+                _dataCollisions = _dataCollisionsRead = 0;
+                _dataCollisionsCleared = true;
+                _irqFlags = (byte)((_irqFlags & ~2) | (_collisionFlagsRead & 2));
                 break;
         }
 
@@ -325,7 +342,8 @@ public sealed class VicII : IVideoSource
     }
 
     /// <summary>
-    ///  Reads a register without side effects.
+    ///  Reads a register without side effects; the collision registers read as a read in this cycle would see them,
+    ///  as they stood after its first four dots.
     /// </summary>
     /// <param name="register">The register; the low six bits are decoded.</param>
     /// <returns>Its value.</returns>
@@ -338,8 +356,8 @@ public sealed class VicII : IVideoSource
             0x12 => (byte)Raster,
             0x13 => _lightPenX,
             0x14 => _lightPenY,
-            0x1E => _spriteCollisions,
-            0x1F => _dataCollisions,
+            0x1E => _spriteCollisionsRead,
+            0x1F => _dataCollisionsRead,
             0x16 => (byte)(_registers[0x16] | 0xC0),
             0x18 => (byte)(_registers[0x18] | 0x01),
             0x19 => (byte)(_irqFlags | 0x70 | (InterruptRequested ? 0x80 : 0)),
@@ -492,6 +510,7 @@ public sealed class VicII : IVideoSource
         }
 
         DrawCycle(cycle);
+        _spriteCollisionsCleared = _dataCollisionsCleared = false;
         if (cycle == 58)
         {
             if (_rc == 7)
@@ -729,6 +748,9 @@ public sealed class VicII : IVideoSource
     // outside the frame's runs only the sprites' collisions.
     private void DrawCycle(int cycle)
     {
+        _spriteCollisionsRead = _spriteCollisions;
+        _dataCollisionsRead = _dataCollisions;
+        _collisionFlagsRead = (byte)(_irqFlags & 6);
         int start = (8 * cycle) - 108;
         bool inFrame = start > -8 && start < Width;
         if (!inFrame && _spriteDisplay == 0)
@@ -749,6 +771,15 @@ public sealed class VicII : IVideoSource
         int near = SpritesNear((8 * cycle) - 116);
         for (int dot = 0; dot < 8; dot++)
         {
+            // A read in this cycle sees the collisions of its first four dots, not the last four, and their
+            // interrupts' flags as they stood then, as VICE's spritevssprite program measures.
+            if (dot == 4)
+            {
+                _spriteCollisionsRead = _spriteCollisions;
+                _dataCollisionsRead = _dataCollisions;
+                _collisionFlagsRead = (byte)(_irqFlags & 6);
+            }
+
             int x = start + dot;
             int dotX = x - 8;
 
@@ -946,7 +977,7 @@ public sealed class VicII : IVideoSource
             behind = _registers[0x1B] & bit;
         }
 
-        if ((hits & (hits - 1)) != 0)
+        if ((hits & (hits - 1)) != 0 && !_spriteCollisionsCleared)
         {
             if (_spriteCollisions == 0)
             {
@@ -956,7 +987,7 @@ public sealed class VicII : IVideoSource
             _spriteCollisions |= (byte)hits;
         }
 
-        if (hits != 0 && foreground)
+        if (hits != 0 && foreground && !_dataCollisionsCleared)
         {
             if (_dataCollisions == 0)
             {

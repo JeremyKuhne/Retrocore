@@ -383,7 +383,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     byte IVicIIMemory.FetchColour(int index) => _colourRam[index & 0x3FF];
 
     /// <inheritdoc/>
-    byte IVicIIMemory.ProcessorByte() => ProgramCounter is { } counter ? Peek(counter()) : (byte)0xFF;
+    byte IVicIIMemory.ProcessorByte() => ProgramCounter is { } counter ? _ram[counter()] : (byte)0xFF;
 
     /// <summary>
     ///  Gets or sets what reads the processor's program counter, for the VIC-II's c-accesses before it has the bus.

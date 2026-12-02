@@ -20,7 +20,7 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   its next read, and three cycles after BA falls the chip takes the bus for both halves of the cycle, to cycle 54,
 ///   to read the characters and their colours into the line buffer at VMLI from VC (the c-accesses); a c-access before
 ///   then, when the condition comes late in a line, reads <c>$FF</c>, and its colour from the processor's side of the
-///   bus, the low four bits of the byte at the processor's program counter, as VICE's colorfetchbug, flibug and
+///   bus, the low four bits of the byte of RAM at the processor's program counter, as VICE's colorfetchbug, flibug and
 ///   fldscroll programs measure. In the first half of cycles 16-55 it reads the graphics (the g-accesses); in display
 ///   state they read the line buffer at VMLI and step VC and VMLI, and in idle state they read <c>$3FFF</c>
 ///   (<c>$39FF</c> with ECM). The condition turns display state on after its cycle's g-access, so in idle state a bad
@@ -615,8 +615,8 @@ public sealed class VicII : IVideoSource
         }
 
         // The second half: on a bad line, a c-access into the line buffer at VMLI, from VC. Until the chip has the bus
-        // it reads $FF, and its colour from the byte at the processor's program counter. A sprite's s-accesses take
-        // the second halves of its p-access's cycle and the next.
+        // it reads $FF, and its colour from the byte of RAM at the processor's program counter. A sprite's s-accesses
+        // take the second halves of its p-access's cycle and the next.
         if (badLine && cycle is >= 15 and <= 54)
         {
             _characters[_vmli] = ProcessorOffBus ? _memory.Fetch(ScreenAddress | _vc) : (byte)0xFF;

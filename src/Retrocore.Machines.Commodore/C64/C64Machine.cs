@@ -96,6 +96,7 @@ internal sealed class C64Machine
         Model = model;
         Bus = new(roms, model, sid, cia);
         Processor = new(Bus, ProcessorVariant.Mos6502);
+        Bus.ProgramCounter = () => Processor.Registers.ProgramCounter;
         Processor.Reset();
         (_driveStep, _cpuStep) = Bus.Vic.CpuHertz == VicII.PalCpuHertz
             ? (18_000_000L, 17_734_472L)

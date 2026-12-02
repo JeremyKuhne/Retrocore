@@ -29,4 +29,11 @@ public interface IVicIIMemory
     /// <param name="address">The chip's 14-bit address.</param>
     /// <returns><see langword="true"/> if the character ROM answers it.</returns>
     bool IsCharacterRom(int address) => false;
+
+    /// <summary>
+    ///  Gets the byte at the processor's program counter, which the processor's side of the bus holds while BA holds
+    ///  the processor: a c-access before the chip has the bus takes its colour from the low four bits.
+    /// </summary>
+    /// <returns>The byte, or <c>$FF</c> where no processor is known.</returns>
+    byte ProcessorByte() => 0xFF;
 }

@@ -269,7 +269,7 @@ public class VicIITests
     ///  A bad line that begins late in a line, in idle state, turns display state on after its first cycle's g-access:
     ///  each g-access then reads the line buffer at VMLI and steps VC, and each c-access fills the next slot, so the
     ///  row's characters start where its first full g-access falls, shifted right. The first three c-accesses, before
-    ///  the chip has the bus, read $FF in light grey.
+    ///  the chip has the bus, read $FF, coloured from the processor's byte, which this memory gives as $FF: light grey.
     /// </summary>
     [TestMethod]
     public void LateBadLineShiftsTheRow()

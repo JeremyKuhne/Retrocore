@@ -364,10 +364,10 @@ test("the manifest repeats no key in any object", () => {
     assert.deepEqual(duplicateKeys(readFileSync(path.join(extension, "package.json"), "utf8")), []);
 });
 
-test("manifest keeps highlighting declarative and debugger-compatible, and claims .asm and .mac but not .s", () => {
+test("manifest keeps highlighting declarative and debugger-compatible, and claims .asm, .inc and .mac but not .s", () => {
     const manifest = JSON.parse(readFileSync(path.join(extension, "package.json"), "utf8"));
     const language = manifest.contributes.languages.find((item: { id: string }) => item.id === "retrocore-asm");
-    assert.deepEqual(language.extensions, [".asm", ".retrocore.asm", ".rom.asm"]);
+    assert.deepEqual(language.extensions, [".asm", ".retrocore.asm", ".rom.asm", ".inc"]);
     const macro10 = manifest.contributes.languages.find((item: { id: string }) => item.id === "retrocore-macro10");
     assert.deepEqual(macro10.extensions, [".mac"]);
     assert.ok(manifest.contributes.debuggers[0].languages.includes(language.id));

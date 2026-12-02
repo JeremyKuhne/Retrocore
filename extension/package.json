@@ -79,7 +79,8 @@
         "extensions": [
           ".asm",
           ".retrocore.asm",
-          ".rom.asm"
+          ".rom.asm",
+          ".inc"
         ],
         "configuration": "./language-configuration.json"
       },

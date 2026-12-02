@@ -725,22 +725,24 @@ lists the drives.
 - `C64DiskTests`: `LOAD"$",8` lists the 1541 demo disk on the 6567R8, 6567R56A and 6569; its HOW TO USE runs, and
   C-64 WEDGE loads DOS 5.1, whose `@$` lists the disk. On a blank disk, `N` formats, SAVE, LOAD and VERIFY work and
   `R`, `S`, `V` and `I` answer, on NTSC and PAL; two drives list their own disks, and one taken off the bus is not
-  present; the c64demo and Boulder Dash disks load.
+  present; the list's `c64demo` and `bldrdash` (Boulder Dash) disks load with `LOAD"*",8` (the program's end checked,
+  not run).
 - Fast loaders, which put code in the drive and move bytes over CLK and DATA on their own timing: the 1660 modem demo
-  (NTSC, as its loader is timed for it), 2nd Reality on both standards, and Bounty Bob Strikes Back. Bounty Bob's
-  loader shows the drive's ATN acknowledge works as the board wires it: it sets port B's directions from the write
+  (NTSC, as its loader is timed for it), 2nd Reality on both standards, and Bounty Bob Strikes Back on PAL. Bounty
+  Bob's loader shows the drive's ATN acknowledge works as the board wires it: it sets port B's directions from the write
   protect sensor, so on a writable disk, a copy, ATNA is an input that floats high into the XOR gate, which pulls
   DATA whenever the 64 lets ATN go, and the copy stops with the loader's checksum error. The list's disks go in
   write protected for this, as MAME mounts its originals.
-- Run over the whole `c64_flop` list (`LOAD"*",8,1` and RUN, 40 emulated seconds each): most disks reach their menus
+- Run by hand over the whole `c64_flop` list, not as a test (`LOAD"*",8,1` and RUN, 40 emulated seconds each, the
+  screens read): most disks reach their menus
   or title screens. Not loading yet: Defender of the Crown (V-MAX!) and Rambo III, whose protected loaders run on in
   the drive without finishing; Bionic Commando reached its menu once and stopped at its first screen in the test.
   Expected failures: the 1660 and 1670 demos on PAL (NTSC loaders), the Finnish school programs and the Magic Voice
   demo (they need the Magic Voice module), and disks whose first file is not a program (`1764demo`, `geckos`).
-- Speed: no measurable cost without a drive (10 emulated seconds after `READY.`, about 9-12 times real time on
-  both branches, interleaved on a four-core container, where runs differ by 20%); about 7 times real time with a
-  1541 attached.
-- PGO: no refresh. Nothing the profile trains changed; the new code runs only on the 64.
+- Speed, timed once by hand (`C64Machine.Run` over 10 emulated seconds after `READY.`, three runs each of NTSC and
+  PAL, the branch and `main` interleaved on a four-core container, where runs differ by 20%): no measurable cost
+  without a drive, about 9-12 times real time on both; about 7 times real time with a 1541 attached.
+- PGO: no refresh. The profile trains Apple II workloads only, and the 6502 core the drive runs on is unchanged.
 
 #### C3. ROM sources
 

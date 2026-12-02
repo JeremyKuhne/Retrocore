@@ -68,6 +68,7 @@ public class C64DiskTests
         C64MachineTests.Type(machine, "LOAD\"$\",8\r");
         WaitForReady(machine);
         C64MachineTests.Type(machine, "LIST\r");
+        WaitForReady(machine);
         Shows(machine, drive, $"{FreeBlocks(image)} BLOCKS FREE.");
         Shows(machine, drive, "\"PERFORMANCE TEST\"");
     }
@@ -89,7 +90,9 @@ public class C64DiskTests
         machine.RunFor(TimeSpan.FromSeconds(3));
         Shows(machine, drive, "DISKETTE INSTRUCTIONS");
 
+        // The reset keeps RAM, and so the old screen, until the kernal clears it.
         machine.Reset();
+        machine.RunFor(TimeSpan.FromSeconds(1));
         C64MachineTests.RunToReady(machine);
         C64MachineTests.Type(machine, "LOAD\"C-64 WEDGE\",8\r");
         WaitForReady(machine);
@@ -124,6 +127,7 @@ public class C64DiskTests
         C64MachineTests.Type(machine, "NEW\rLOAD\"PROG\",8\r");
         WaitForReady(machine);
         C64MachineTests.Type(machine, "RUN\r");
+        WaitForReady(machine);
         Shows(machine, drive, "DISK 42");
         C64MachineTests.Type(machine, "VERIFY\"PROG\",8\r");
         WaitForReady(machine);
@@ -180,6 +184,8 @@ public class C64DiskTests
         machine.RunFor(TimeSpan.FromSeconds(0.5));
         ushort vector = (ushort)(drive.Bus.Read(0xFFFC) | (drive.Bus.Read(0xFFFD) << 8));
         machine.Reset();
+
+        // About twelve drive cycles: the reset's seven, then the first instruction or two at the vector.
         machine.Run(12);
         drive.Processor.Registers.ProgramCounter.Should().BeInRange(vector, (ushort)(vector + 4));
     }
@@ -211,8 +217,8 @@ public class C64DiskTests
     /// <summary>
     ///  Fast loaders from MAME's <c>c64_flop</c> list, which upload code to the drive and move bytes over CLK and DATA
     ///  on their own timing, load their programs to their menus or title screens. The disks go in write protected, as
-    ///  MAME mounts a list's originals, which had no notch. The 1660 and 1670 modem demos time their loader for NTSC,
-    ///  so they run on the 6567R8.
+    ///  MAME mounts a list's originals, which had no notch. The 1660 modem demo times its loader for NTSC, so it runs
+    ///  on the 6567R8; its text is read in the upper-case set, which drops its capitals.
     /// </summary>
     /// <param name="software">The list's name for the disk.</param>
     /// <param name="model">The VIC-II.</param>
@@ -243,10 +249,17 @@ public class C64DiskTests
     public void BountyBobChecksTheWriteProtectThroughAtna(bool writeProtected)
     {
         (C64Machine machine, Cbm1541 drive) = Machine(VicIIModel.Mos6569);
-        LoadAndRun(machine, drive, "bbsb", writeProtected, seconds: 60, until: null);
+        bool ranInDrive = LoadAndRun(machine, drive, "bbsb", writeProtected, seconds: 60, until: null);
+        ranInDrive.Should().BeTrue("the loader ran its code in the drive");
         byte[] message = [.. Enumerable.Range(0x065D, 14).Select(address => machine.Bus.Peek((ushort)address))];
         bool failed = message.AsSpan().SequenceEqual("CHECKSUM ERROR"u8);
         failed.Should().Be(!writeProtected, Screen(machine));
+
+        // The copy's loader stops in a loop at $021B; the original's goes on loading.
+        if (writeProtected)
+        {
+            machine.Processor.Registers.ProgramCounter.Should().NotBe(0x021B, "the original's loader went on");
+        }
     }
 
     // Puts a disk from MAME's list in, loads its first program with LOAD"*",8,1, RUNs it, and runs for up to the
@@ -281,7 +294,7 @@ public class C64DiskTests
     }
 
     /// <summary>
-    ///  Runs until the screen's last <c>READY.</c> is below the last line typed, for up to 120 emulated seconds.
+    ///  Runs until the line above the cursor reads <c>READY.</c>, failing after 120 emulated seconds.
     /// </summary>
     /// <param name="machine">The machine.</param>
     internal static void WaitForReady(C64Machine machine)
@@ -295,6 +308,8 @@ public class C64DiskTests
                 return;
             }
         }
+
+        Assert.Fail($"Never READY:\n{Screen(machine)}");
     }
 
     // Whether the line above the kernal's cursor row, at $D6, reads READY., as it does once a command is done.
@@ -335,7 +350,9 @@ public class C64DiskTests
     // Sends a command to the drive's command channel and prints its answer: RESULT, the number and the message.
     private static string Command(C64Machine machine, string command)
     {
-        string program = "NEW\r10 OPEN15,8,15,\"" + command + "\":INPUT#15,A,B$:PRINT\"RESULT\";A;B$:CLOSE15\rRUN\r";
+        // The program clears the screen first, so only its answer shows.
+        string program = "NEW\r10 PRINTCHR$(147):OPEN15,8,15,\"" + command
+            + "\":INPUT#15,A,B$:PRINT\"RESULT\";A;B$:CLOSE15\rRUN\r";
         C64MachineTests.Type(machine, program);
         WaitForReady(machine);
         return string.Concat(machine.ReadTextScreen());

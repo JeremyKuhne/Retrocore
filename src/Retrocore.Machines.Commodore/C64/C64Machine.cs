@@ -75,7 +75,7 @@ internal sealed class C64Machine
         Bus = new(roms, model, sid, cia);
         Processor = new(Bus, ProcessorVariant.Mos6502);
         Processor.Reset();
-        (_driveStep, _cpuStep) = model == VicIIModel.Mos6569
+        (_driveStep, _cpuStep) = Bus.Vic.CpuHertz == VicII.PalCpuHertz
             ? (18_000_000L, 17_734_472L)
             : (14_000_000L, 14_318_181L);
     }
@@ -88,6 +88,12 @@ internal sealed class C64Machine
     /// <summary>
     ///  Connects a 1541 to the serial bus, at power-on, as plugging one in and switching it on does.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A 1540's ROMs make a 1540, which the 64 can talk to only unreliably, as on the real machine: its DOS answers
+    ///   at the VIC-20's pace, which the 64's kernal, slowed by bad lines, cannot always keep.
+    ///  </para>
+    /// </remarks>
     /// <param name="roms">The drive's ROMs.</param>
     /// <param name="address">Its device number, 8-11.</param>
     /// <returns>The drive.</returns>

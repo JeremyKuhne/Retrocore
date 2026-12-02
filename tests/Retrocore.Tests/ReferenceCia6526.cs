@@ -594,6 +594,9 @@ internal sealed class ReferenceCia6526
             _ackNext |= (byte)(value | 128);
         }
 
+        // A flag the read returns, set by FLAG or the alarm earlier in its cycle, no longer raises an interrupt.
+        _newFlags &= (byte)~value;
+
         _irqArmingRead = _irqArming;
         _irq = false;
         _icrRead = true;

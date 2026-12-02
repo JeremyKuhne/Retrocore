@@ -565,6 +565,26 @@ public class Cia6526Tests
     }
 
     /// <summary>
+    ///  A FLAG edge in the cycle the interrupt control register is read is returned and acknowledged by the read, and
+    ///  raises no interrupt after it.
+    /// </summary>
+    /// <param name="revision">The chip.</param>
+    [TestMethod]
+    [DataRow(Cia6526Revision.Mos6526)]
+    [DataRow(Cia6526Revision.Mos8521)]
+    public void ReadingAFlagAsItIsSetAcknowledgesIt(Cia6526Revision revision)
+    {
+        Cia6526 cia = new(revision);
+        cia.Write(InterruptControl, 0x90);
+        cia.Tick();
+        cia.Flag = false;
+        cia.Read(InterruptControl).Should().Be(16);
+        Advance(cia, 3);
+        cia.InterruptRequested.Should().BeFalse();
+        cia.Peek(InterruptControl).Should().Be(0);
+    }
+
+    /// <summary>
     ///  Clearing an interrupt's mask bit after it pulled the IRQ pin low leaves the pin low until the register is
     ///  read, and a write without bit 7 only clears mask bits.
     /// </summary>

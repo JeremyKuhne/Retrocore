@@ -39,8 +39,8 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Only while the PLA maps BASIC: its source's module at <c>$A000</c> applies then, and a program that maps RAM
-    ///   there runs no BASIC.
+    ///   Only while the PLA maps BASIC: its source's module at <c>$A000</c> applies then, and a copy of BASIC that a
+    ///   program puts in the RAM there may be a changed one, whose addresses the debugger does not know.
     ///  </para>
     /// </remarks>
     public BasicRom? BasicRom => BasicPagedIn ? _basicRom : null;
@@ -63,7 +63,7 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   While the 6510's port maps BASIC at <c>$A000</c>; a program that maps RAM there runs no BASIC.
+    ///   While the 6510's port maps BASIC at <c>$A000</c>; with RAM there, any BASIC that runs is a program's copy.
     ///  </para>
     /// </remarks>
     public bool BasicPagedIn => _machine.Bus.Area(0xA000) == C64MemoryArea.Basic;

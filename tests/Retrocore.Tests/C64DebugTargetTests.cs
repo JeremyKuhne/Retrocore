@@ -83,7 +83,7 @@ public sealed class C64DebugTargetTests
             C64DebugTarget target = Launch(new() { ["kernal"] = revision });
             target.Basic.Should().BeSameAs(c64);
             target.HasBasicSource.Should().BeTrue($"C64/Basic.asm builds BASIC with kernal 901227-0{revision}");
-            target.BasicRom?.Gone.Should().Be(0xA7E1, "GONE, where the 64's BASIC starts a statement");
+            (target.BasicRom?.Gone ?? 0).Should().Be(0xA7E1, "GONE, where the 64's BASIC starts a statement");
         }
 
         string empty = Path.Join(Path.GetTempPath(), $"retrocore-c64-{Guid.NewGuid():N}");
@@ -126,6 +126,8 @@ public sealed class C64DebugTargetTests
         ushort gone = (ushort)(target.BasicRom?.Gone ?? 0);
         debug.Position(target, gone).Should().NotBeNull("BASIC is mapped");
         debug.Position(target, 0xE000).Should().NotBeNull("BASIC goes on in the kernal's chip, which is mapped");
+        const string patchEnd = "BASIC's last byte with kernal 901227-03, after its PRINT# patch";
+        debug.Position(target, 0xE4B6).Should().NotBeNull(patchEnd);
         debug.Position(target, 0xE4B7).Should().BeNull("the kernal's own code has no source yet");
 
         // BASIC copied into the RAM under it, and both ROMs mapped out: the same bytes, but no source.

@@ -92,7 +92,9 @@ async function settle(seconds = 1) {
 async function launch(args, filters) {
     events.length = 0;
     await request("setExceptionBreakpoints", { filters: filters ?? [] });
-    await request("launch", { machine: "c64", romDirectory, sdkRoms, controllers: false, stopOnEntry: false, speed: "max", ...args });
+    await request("launch", {
+        machine: "c64", romDirectory, sdkRoms, controllers: false, stopOnEntry: false, speed: "max", ...args,
+    });
     await request("configurationDone");
 }
 
@@ -154,11 +156,14 @@ try {
 
     // A numeric PRINT stops in the shared Microsoft source, which the 64's BASIC builds at $BDDD in its own chip.
     const outputLine = lineOf(formatFac, "FormatFac");
-    const setOutput = await request("setBreakpoints", { source: { path: formatFac }, breakpoints: [{ line: outputLine }] });
+    const setOutput = await request("setBreakpoints", {
+        source: { path: formatFac }, breakpoints: [{ line: outputLine }],
+    });
     assert.equal(setOutput.breakpoints[0].verified, true, JSON.stringify(setOutput.breakpoints[0]));
     await type("PRINT 42\r");
     assert.equal((await event("stopped")).reason, "breakpoint");
-    assert.equal((await request("stackTrace", { threadId: 1 })).stackFrames[0].source.path.toLowerCase(), formatFac.toLowerCase());
+    const outputFrame = (await request("stackTrace", { threadId: 1 })).stackFrames[0];
+    assert.equal(outputFrame.source.path.toLowerCase(), formatFac.toLowerCase());
     await request("setBreakpoints", { source: { path: formatFac }, breakpoints: [] });
     await request("continue", { threadId: 1 });
     await screen(screen => screen.includes(" 42") && ready(screen), "READY. after PRINT 42");
@@ -185,10 +190,16 @@ try {
     assert.equal(inRam.reason, "function breakpoint");
     assert.deepEqual(inRam.hitBreakpointIds.length, 1);
     const set = (await request("retro/breakpoints")).breakpoints;
-    assert.deepEqual(set.map(breakpoint => breakpoint.hits).sort(), [0, 0, 1], `only the ram: breakpoint hits: ${JSON.stringify(set)}`);
+    assert.deepEqual(
+        set.map(breakpoint => breakpoint.hits).sort(), [0, 0, 1], `only the ram: breakpoint hits: ${JSON.stringify(set)}`);
     await request("setFunctionBreakpoints", { breakpoints: [] });
     await request("continue", { threadId: 1 });
-    await screen(screen => joined(screen).includes("PRINT 7*6") && screen.includes(" 42") && ready(screen), "PRINT from RAM's BASIC");
+    await screen(
+        screen => {
+            const after = screen.slice(screen.lastIndexOf("PRINT 7*6"));
+            return after.includes(" 42") && ready(after);
+        },
+        "PRINT from RAM's BASIC");
     assert.deepEqual((await request("retro/breakpoints")).breakpoints.map(breakpoint => breakpoint.hits), [0],
         "BASIC's source does not stop in its copy in RAM");
     await request("setBreakpoints", { source: { path: formatFac }, breakpoints: [] });

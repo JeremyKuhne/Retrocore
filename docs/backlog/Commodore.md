@@ -870,7 +870,8 @@ from `$E000` while the PLA maps the kernal, as two parts of one assembly (`Range
 source stops only while the chip holding the line is mapped, not in a copy of BASIC in the RAM under it. The BASIC
 thread takes its addresses from the same build; the VIC-20's, moved (`C64BasicSymbols`), are gone.
 `tools/Test-C64Dap.mjs` stops in the shared output routine at `$BDDD` and the cold start at `$E394`, and not in BASIC's
-copy in RAM.
+copy in RAM. PGO: no refresh; the debug host's module lookups gained a range check for the 64's two parts, and
+FrameTopic one call, and no 6502, Apple II or Desktop path changed.
 
 ### The Commodore 128
 

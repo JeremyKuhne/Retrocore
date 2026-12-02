@@ -6,7 +6,8 @@ file. The table is generated from the builds: each row's new name is the definit
 revision that has the name resolves it to, and "Listings" names the listings that give it there, or give the same-named
 constant in their revision's branch (SIXTY, -01's jiffy count). "Against the VIC-20" says whether the VIC-20's kernal
 ([Vic20KernalRenames.md](Vic20KernalRenames.md)) gives the same old name the same new name, another (with the VIC-20's),
-or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
+dropped the name (C64-D6), or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to
+C64-D8).
 
 
 ## Kernal.Equates.asm
@@ -42,7 +43,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | COLM | `KeyboardColumns` | K64R1, K64R2, K64R3 | same |
 | COLOR | `TextColour` | K64R1, K64R2, K64R3 | same |
 | COUNT | `Serial::BitCount` | K64R1, K64R2, K64R3 | same |
-| CR | `CARRIAGE_RETURN` | K64R1, K64R2, K64R3 | 64 only |
+| CR | `CARRIAGE_RETURN` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | CRSW | `Editor::InputFromScreen` | K64R1, K64R2, K64R3 | same |
 | D1CRA | `Cia1ControlA` | K64R1, K64R2, K64R3 | 64 only |
 | D1CRB | `Cia1ControlB` | K64R1, K64R2, K64R3 | 64 only |
@@ -129,7 +130,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | LSTSHF | `Editor::LastShiftKeys` | K64R1, K64R2, K64R3 | same |
 | LSTX | `Editor::LastKey` | K64R1, K64R2, K64R3 | same |
 | LSXP | `Editor::InputRow` | K64R1, K64R2, K64R3 | same |
-| M51AJB | `Rs232::HalfBitTime` | K64R1, K64R2, K64R3 | 64 only |
+| M51AJB | `Rs232::HalfBitTime` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | M51CDR | `Rs232::Command` | K64R1, K64R2, K64R3 | same |
 | M51CTR | `Rs232::Control` | K64R1, K64R2, K64R3 | same |
 | MAXCHR | `LONGEST_LINE` | K64R1, K64R2, K64R3 | same |
@@ -234,7 +235,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | BACK | `Editor::CheckRowBack::Back` | K64R1, K64R2, K64R3 | same |
 | BAK1UP | `ScreenOut::Delete` | K64R1, K64R2, K64R3 | same |
 | BAKBAK | `ScreenOut::LeftToPreviousRow` | K64R1, K64R2, K64R3 | same |
-| BK1 | `ScreenOut::PointColours` | K64R1, K64R2, K64R3 | 64 only |
+| BK1 | `ScreenOut::PointColours` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | BK15 | `ScreenOut::CloseUp` | K64R1, K64R2, K64R3 | same |
 | BK2 | `ScreenOut::BlankLast` | K64R1, K64R2, K64R3 | same |
 | BKLN | `Editor::BackUpRow` | K64R1, K64R2, K64R3 | same |
@@ -251,7 +252,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | CKIT | `Editor::ScanKeyboard::NextKey` | K64R1, K64R2, K64R3 | same |
 | CKIT1 | `Editor::ScanKeyboard::Shifts` | K64R1, K64R2, K64R3 | same |
 | CKIT2 | `Editor::ScanKeyboard::StoreKey` | K64R1, K64R2, K64R3 | same |
-| CKIT3 | `Editor::ScanKeyboard::BufferKey` | K64R1, K64R2, K64R3 | 64 only |
+| CKIT3 | `Editor::ScanKeyboard::BufferKey` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | CKUT | `Editor::ScanKeyboard::RowDone` | K64R1, K64R2, K64R3 | same |
 | CLEAR1 | `Editor::ClearScreen::NextRow` | K64R1, K64R2, K64R3 | same |
 | CLP1 | `Editor::Input::Return` | K64R1, K64R2, K64R3 | same |
@@ -264,7 +265,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | CLR10 | `Editor::ClearRow::Next` | K64R1, K64R2, K64R3 | same |
 | CLRLN | `Editor::ClearRow` | K64R1, K64R2, K64R3 | same |
 | CLSR | `Editor::ClearScreen` | K64R1, K64R2, K64R3 | same |
-| CNC3 | `ScreenOut::Quoted` | K64R1, K64R2, K64R3 | 64 only |
+| CNC3 | `ScreenOut::Quoted` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | CNC3X | `ScreenOut::NoInserts` | K64R1, K64R2, K64R3 | same |
 | COLR1 | `ScreenOut::Colour` | K64R1, K64R2, K64R3 | same |
 | COLTAB | `Editor::ColourCodes` | K64R1, K64R2, K64R3 | same |
@@ -291,8 +292,8 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | JPL2 | `ScreenOut::ShiftedDone` | K64R1, K64R2, K64R3 | same |
 | JPL3 | `ScreenOut::DownDone` | K64R1, K64R2, K64R3 | same |
 | JPL4 | `ScreenOut::SetColumn` | K64R1, K64R2, K64R3 | same |
-| JPL5 | `Editor::CarriageReturn::Done` | K64R1, K64R2, K64R3 | 64 only |
-| KEEPIT | `ScreenOut::Shifted` | K64R1, K64R2, K64R3 | 64 only |
+| JPL5 | `Editor::CarriageReturn::Done` | K64R1, K64R2, K64R3 | VIC-20: dropped |
+| KEEPIT | `ScreenOut::Shifted` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | KEY | `Interrupts::Jiffy` | K64R1, K64R2, K64R3 | same |
 | KEY3 | `Interrupts::Jiffy::PlayDown` | K64R1, K64R2, K64R3 | same |
 | KEY4 | `Interrupts::Jiffy::Cassette` | K64R1, K64R2, K64R3 | same |
@@ -301,7 +302,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | KEYLG2 | `Editor::SelectKeyTable::NotCaseSwitch` | K64R1, K64R2, K64R3 | same |
 | KL2 | `Interrupts::Jiffy::Scan` | K64R1, K64R2, K64R3 | same |
 | KL24 | `Interrupts::Jiffy::SetMotor` | K64R1, K64R2, K64R3 | same |
-| KPREND | `Interrupts::Jiffy::Return` | K64R1, K64R2, K64R3 | 64 only |
+| KPREND | `Interrupts::Jiffy::Return` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | LDTB2 | `Editor::RowStarts` | K64R1, K64R2, K64R3 | same |
 | LEXIT | `Editor::CaseCodes::StoreLock` | K64R1, K64R2, K64R3 | 64 only |
 | LOCK | `Editor::CaseCodes::Lock` | K64R1, K64R2, K64R3 | same |
@@ -311,7 +312,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | LOOP5 | `Editor::Input::NextCharacter` | K64R1, K64R2, K64R3 | same |
 | LOP2 | `Editor::ShowCharacter::RestoreRegisters` | K64R1, K64R2, K64R3 | same |
 | LOP5 | `Editor::Input::ReadScreen` | K64R1, K64R2, K64R3 | same |
-| LOP51 | `Editor::Input::Convert` | K64R1, K64R2, K64R3 | 64 only |
+| LOP51 | `Editor::Input::Convert` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | LOP52 | `Editor::Input::CheckGraphic` | K64R1, K64R2, K64R3 | same |
 | LOP53 | `Editor::Input::Converted` | K64R1, K64R2, K64R3 | same |
 | LOP54 | `Editor::Input::CheckShift` | K64R1, K64R2, K64R3 | same |
@@ -340,8 +341,8 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | NJT1 | `ScreenOut::NotReturn` | K64R1, K64R2, K64R3 | same |
 | NJT8 | `ScreenOut::ToScreenCode` | K64R1, K64R2, K64R3 | same |
 | NJT9 | `ScreenOut::Show` | K64R1, K64R2, K64R3 | same |
-| NOTKAT | `Editor::SelectKeyTable::NotControl` | K64R1, K64R2, K64R3 | 64 only |
-| NOTONE | `Editor::Input::SaveScreenCode` | K64R1, K64R2, K64R3 | 64 only |
+| NOTKAT | `Editor::SelectKeyTable::NotControl` | K64R1, K64R2, K64R3 | VIC-20: dropped |
+| NOTONE | `Editor::Input::SaveScreenCode` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | NTCN | `ScreenOut::Control` | K64R1, K64R2, K64R3 | same |
 | NTCN1 | `ScreenOut::NotDelete` | K64R1, K64R2, K64R3 | same |
 | NVS | `Editor::ShowCharacter::UseInsert` | K64R1, K64R2, K64R3 | same |
@@ -358,19 +359,19 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | NXTD | `Editor::Home` | K64R1, K64R2, K64R3 | same |
 | NXTX | `ScreenOut::Shifted` | K64R1, K64R2, K64R3 | same |
 | NXTX1 | `ScreenOut::NotPi` | K64R1, K64R2, K64R3 | same |
-| NXTXA | `ScreenOut::NotPi` | K64R1, K64R2, K64R3 | 64 only |
+| NXTXA | `ScreenOut::NotPi` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | OUTHRE | `Editor::CaseCodes::Done` | K64R1, K64R2, K64R3 | same |
 | PANIC | `Editor::ResetDevices` | K64R1, K64R2, K64R3 | same |
 | PLOT | `Editor::Plot` | K64R1, K64R2, K64R3 | VIC-20: `KernalPlot` |
 | PLOT10 | `Editor::Plot::Read` | K64R1, K64R2, K64R3 | same |
 | PRT | `ScreenOut` | K64R1, K64R2, K64R3 | same |
 | PULIND | `Editor::ScrollUp::RestorePointers` | K64R1, K64R2, K64R3 | 64 only |
-| PUTQUE | `Editor::ScanKeyboard::PutInBuffer` | K64R1, K64R2, K64R3 | 64 only |
+| PUTQUE | `Editor::ScanKeyboard::PutInBuffer` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | PX4 | `Editor::InitializeVic::Next` | K64R1, K64R2, K64R3 | same |
 | QTSWC | `Editor::ToggleQuote` | K64R1, K64R2, K64R3 | same |
 | QTSWL | `Editor::ToggleQuote::Done` | K64R1, K64R2, K64R3 | same |
 | REKEY | `Editor::ScanKeyboard::Decode` | K64R1, K64R2, K64R3 | same |
-| REPDO | `Interrupts::Jiffy::SetCountdown` | K64R1, K64R2, K64R3 | 64 only |
+| REPDO | `Interrupts::Jiffy::SetCountdown` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | RPT10 | `Editor::ScanKeyboard::SameKey` | K64R1, K64R2, K64R3 | same |
 | RPT20 | `Editor::ScanKeyboard::Repeat` | K64R1, K64R2, K64R3 | same |
 | RPT40 | `Editor::ScanKeyboard::CountInterval` | K64R1, K64R2, K64R3 | same |
@@ -404,7 +405,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | STDONE | `Editor::PlaceCursor::Done` | K64R1, K64R2, K64R3 | same |
 | STOK | `Editor::PlaceCursor::LineStartFound` | K64R1, K64R2, K64R3 | same |
 | STUPT | `Editor::PlaceCursor` | K64R1, K64R2, K64R3 | same |
-| SWITCH | `Editor::SelectKeyTable::SwitchCase` | K64R1, K64R2, K64R3 | 64 only |
+| SWITCH | `Editor::SelectKeyTable::SwitchCase` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | TOFROM | `Editor::ColourPointers` | K64R1, K64R2, K64R3 | same |
 | TVIC | `Editor::VicSetup` | K64R1, K64R2, K64R3 | same |
 | UHUH | `ScreenOut::ShiftedControl` | K64R1, K64R2, K64R3 | same |
@@ -485,7 +486,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | BREAKE | `Rs232::ReceiveBit::Break` | K64R1, K64R2, K64R3 | same |
 | BSI010 | `Rs232::CharacterIn::Empty` | K64R1, K64R2, K64R3 | same |
 | BSI232 | `Rs232::CharacterIn` | K64R1, K64R2, K64R3 | same |
-| BSO100 | `Rs232::CharacterOut::StartSending` | K64R1, K64R2, K64R3 | 64 only |
+| BSO100 | `Rs232::CharacterOut::StartSending` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | BSO110 | `Rs232::CharacterOut::StartSender` | K64R1, K64R2, K64R3 | same |
 | BSO120 | `Rs232::CharacterOut::Done` | K64R1, K64R2, K64R3 | 64 only |
 | BSO232 | `Rs232::CharacterOut` | K64R1, K64R2, K64R3 | same |
@@ -504,7 +505,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | CKO232 | `Rs232::SelectOutput` | K64R1, K64R2, K64R3 | same |
 | CTSERR | `Rs232::SendError::ClearToSendLost` | K64R1, K64R2, K64R3 | same |
 | DSRERR | `Rs232::SendError` | K64R1, K64R2, K64R3 | same |
-| ERR232 | `Rs232::ReceiveBit::RecordError` | K64R1, K64R2, K64R3 | 64 only |
+| ERR232 | `Rs232::ReceiveBit::RecordError` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | FRAMEE | `Rs232::ReceiveBit::FrameError` | K64R1, K64R2, K64R3 | same |
 | OENABL | `Rs232::SwitchInterrupts` | K64R1, K64R2, K64R3 | 64 only |
 | RECERR | `Rs232::ReceiveBit::Overrun` | K64R1, K64R2, K64R3 | same |
@@ -524,7 +525,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | RSRABL | `Rs232::ReceiveBit::Rearm` | K64R1, K64R2, K64R3 | same |
 | RSRCVR | `Rs232::ReceiveBit` | K64R1, K64R2, K64R3 | same |
 | RSREXT | `Rs232::ReceiveBit::Return` | K64R1, K64R2, K64R3 | same |
-| RSRSXT | `Rs232::ReceiveBit::StopSampling` | K64R1, K64R2, K64R3 | 64 only |
+| RSRSXT | `Rs232::ReceiveBit::StopSampling` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | RSRTRT | `Rs232::ReceiveBit::StartBit` | K64R1, K64R2, K64R3 | same |
 | RST005 | `Rs232::SendNextBit::Parity` | K64R1, K64R2, K64R3 | same |
 | RST010 | `Rs232::SendNextBit::ParityBit` | K64R1, K64R2, K64R3 | same |
@@ -532,8 +533,8 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | RST040 | `Rs232::SendNextBit::Fixed` | K64R1, K64R2, K64R3 | same |
 | RST050 | `Rs232::SendNextBit::StopBit` | K64R1, K64R2, K64R3 | same |
 | RST060 | `Rs232::StartByte::NoHandshake` | K64R1, K64R2, K64R3 | same |
-| RST070 | `Rs232::StartByte::SetCount` | K64R1, K64R2, K64R3 | 64 only |
-| RST080 | `Rs232::StartByte::NextByte` | K64R1, K64R2, K64R3 | 64 only |
+| RST070 | `Rs232::StartByte::SetCount` | K64R1, K64R2, K64R3 | VIC-20: dropped |
+| RST080 | `Rs232::StartByte::NextByte` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | RSTBGN | `Rs232::StartByte` | K64R1, K64R2, K64R3 | same |
 | RSTEXT | `Rs232::SendNextBit::SetBit` | K64R1, K64R2, K64R3 | same |
 | RSTRAB | `Rs232::SendNextBit` | K64R1, K64R2, K64R3 | same |
@@ -687,9 +688,9 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | OPN026 | `Rs232::Open::PalRate` | K64R2, K64R3 | 64 only |
 | OPN027 | `Rs232::Open::StoreRate` | K64R2, K64R3 | 64 only |
 | OPN028 | `Rs232::Open::BitTime` | K64R2, K64R3 | 64 only |
-| OPN030 | `Rs232::Open::CheckDsr` | K64R1, K64R2, K64R3 | 64 only |
+| OPN030 | `Rs232::Open::CheckDsr` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | OPN050 | `Rs232::Open::ResetBuffers` | K64R1, K64R2, K64R3 | same |
-| OPN055 | `Rs232::Open::TakeInputPage` | K64R1, K64R2, K64R3 | 64 only |
+| OPN055 | `Rs232::Open::TakeInputPage` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | OPN060 | `Rs232::Open::TakeOutputPage` | K64R1, K64R2, K64R3 | same |
 | OPN232 | `Rs232::Open` | K64R1, K64R2, K64R3 | same |
 | OUTFN | `Channels::PrintSearching::PrintName` | K64R1, K64R2, K64R3 | same |
@@ -706,7 +707,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | SV10 | `Channels::Save::BadDevice` | K64R1, K64R2, K64R3 | same |
 | SV100 | `Channels::SaveToTape` | K64R1, K64R2, K64R3 | same |
 | SV102 | `Channels::SaveToTape::NotRs232` | K64R1, K64R2, K64R3 | same |
-| SV105 | `Channels::SaveToTape::ChooseHeader` | K64R1, K64R2, K64R3 | 64 only |
+| SV105 | `Channels::SaveToTape::ChooseHeader` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | SV106 | `Channels::SaveToTape::WriteHeader` | K64R1, K64R2, K64R3 | same |
 | SV110 | `Channels::SaveToTape::Success` | K64R1, K64R2, K64R3 | same |
 | SV115 | `Channels::SaveToTape::Done` | K64R1, K64R2, K64R3 | same |
@@ -715,7 +716,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | SV30 | `Channels::Save::NextByte` | K64R1, K64R2, K64R3 | same |
 | SV40 | `Channels::Save::Advance` | K64R1, K64R2, K64R3 | same |
 | SV50 | `Channels::Save::Unlisten` | K64R1, K64R2, K64R3 | same |
-| UD20 | `Clock::Tick::Count` | K64R1, K64R2, K64R3 | 64 only |
+| UD20 | `Clock::Tick::Count` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | UD30 | `Clock::Tick::CheckWrap` | K64R1, K64R2, K64R3 | same |
 | UD60 | `Clock::Tick::ReadStopRow` | K64R1, K64R2, K64R3 | same |
 | UD70 | `Clock::Tick::ReadShiftRows` | K64R1, K64R2, K64R3 | 64 only |
@@ -836,7 +837,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | WRTN1 | `Tape::WriteData::NotLong` | K64R1, K64R2, K64R3 | same |
 | WRTN2 | `Tape::WriteData::DataBit` | K64R1, K64R2, K64R3 | same |
 | WRTS | `Tape::WriteData::NextByte` | K64R1, K64R2, K64R3 | same |
-| WRTS1 | `Tape::WriteData::NextCount` | K64R1, K64R2, K64R3 | 64 only |
+| WRTS1 | `Tape::WriteData::NextCount` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | WRTW | `Tape::WritePulse::Long` | K64R1, K64R2, K64R3 | same |
 | WRTX | `Tape::WritePulse::TimeHigh` | K64R1, K64R2, K64R3 | same |
 | WRTZ | `Tape::WriteLeader` | K64R1, K64R2, K64R3 | same |
@@ -860,7 +861,7 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | MOVOS1 | `Startup::RestoreVectors::Next` | K64R1, K64R2, K64R3 | same |
 | MOVOS2 | `Startup::RestoreVectors::Store` | K64R1, K64R2, K64R3 | same |
 | RAMTAS | `Startup::TestMemory` | K64R1, K64R2, K64R3 | same |
-| RAMTBT | `Startup::TestMemory::SeekTop` | K64R1, K64R2, K64R3 | 64 only |
+| RAMTBT | `Startup::TestMemory::SeekTop` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | RAMTZ0 | `Startup::TestMemory::ClearPages` | K64R1, K64R2, K64R3 | same |
 | RAMTZ1 | `Startup::TestMemory::NextPage` | K64R1, K64R2, K64R3 | VIC-20: `Startup::TestMemory::NextAddress` |
 | RAMTZ2 | `Startup::TestMemory::Check` | K64R1, K64R2, K64R3 | same |
@@ -892,8 +893,8 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | NMI | `Interrupts::Nmi` | K64R1, K64R2, K64R3 | same |
 | NMIRTI | `Interrupts::NmiHandler::EnableAndReturn` | K64R1, K64R2, K64R3 | VIC-20: `Interrupts::NmiHandler::Return` |
 | NNMI | `Interrupts::NmiHandler` | K64R1, K64R2, K64R3 | same |
-| NNMI10 | `Interrupts::NmiHandler::ReadFlags` | K64R1, K64R2, K64R3 | 64 only |
-| NNMI18 | `Interrupts::NmiHandler::RestoreKey` | K64R1, K64R2, K64R3 | 64 only |
+| NNMI10 | `Interrupts::NmiHandler::ReadFlags` | K64R1, K64R2, K64R3 | VIC-20: dropped |
+| NNMI18 | `Interrupts::NmiHandler::RestoreKey` | K64R1, K64R2, K64R3 | VIC-20: dropped |
 | NNMI19 | `Interrupts::NmiHandler::StopKey` | K64R1, K64R2, K64R3 | same |
 | NNMI20 | `Interrupts::NmiHandler::Rs232Bits` | K64R1, K64R2, K64R3 | same |
 | NNMI22 | `Interrupts::NmiHandler::StartBit` | K64R1, K64R2, K64R3 | 64 only |

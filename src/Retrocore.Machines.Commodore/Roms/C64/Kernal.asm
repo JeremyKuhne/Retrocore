@@ -48,11 +48,11 @@
 ;;   clears the colour RAM to white with each screen line, and the tape waits for a key after FOUND.
 ;; - 2: 901227-02, the "universal" kernal for NTSC and PAL 64s. Start-up tells a PAL VIC-II from an NTSC one
 ;;   (`Startup::InitializeEditor`), and the jiffy timer and RS-232's bit times follow the standard's clock; cleared
-;;   lines take the background colour; the tape's wait after FOUND ends after 8.5 to 12.8 seconds; RS-232's OPEN calls
-;;   the DSR check with JSR, where -01 jumps to it and returns without its buffers; the version byte at $FF80 is 0, and
-;;   BASIC's part of the chip gains a patch for PRINT#.
+;;   lines take the background colour; the tape's wait after FOUND ends after 8.5 to 12.8 seconds; when RS-232's OPEN
+;;   finds DSR missing, it records the error with JSR and goes on, where -01 jumps to it and returns without its
+;;   buffers; the version byte at $FF80 is 0, and BASIC's part of the chip gains a patch for PRINT#.
 ;; - 3: 901227-03. Cleared lines take the cursor's colour; the colour pointer follows the cursor, as the listing says
-;;   (by the code, in -01 and -02 a DEL from a line's first column leaves it on the wrong line); RS-232 starts each
+;;   (reading the code, in -01 and -02 a DEL from a line's first column leaves it on another line); RS-232 starts each
 ;;   received byte's parity afresh; the screen editor finds the start of the line being input differently; and the
 ;;   version byte is 3.
 ;;

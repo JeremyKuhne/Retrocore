@@ -252,7 +252,7 @@ public class C64DiskTests
         const bool startsItself = false;
         const int seconds = 150;
         const string title = "START GAME";
-        bool ranInDrive = LoadAndRun(machine, drive, "bionicco", writeProtected, startsItself, seconds, title);
+        bool ranInDrive = LoadAndRun(machine, drive, "bionicco", writeProtected, startsItself, seconds, until: title);
         Shows(machine, drive, title);
         ranInDrive.Should().BeTrue("the loader ran code it put in the drive's RAM");
     }

@@ -66,6 +66,42 @@ public class PetTapeTests
     }
 
     /// <summary>
+    ///  A deck parked just as a pulse ended, its read line low for the next, skips only to a later pulse of the same
+    ///  length as the one that ended, where it waits on that pulse's last cycle with the read line high; one parked
+    ///  mid-pulse doesn't.
+    /// </summary>
+    [TestMethod]
+    public void ParkedAtAPulseEndSkipsToAMatchingPulsesEnd()
+    {
+        PetMachine machine = new(new PetRoms(new byte[0x7000], new byte[0x800]), PetModel.Pet4032);
+        CommodoreDatasette deck = machine.Bus.Cassette1;
+        deck.Insert(new CommodoreTape([3, 5, 3, 5, 3]), "test.tap", "TAP");
+        deck.Play();
+        Run(4);
+        deck.Position.Should().Be(1);
+        deck.TrySkipToEndOf(3).Should().BeFalse("the deck is in the middle of pulse 1");
+
+        Run(4);
+        deck.Position.Should().Be(2);
+        deck.Read.Should().BeFalse();
+        deck.TrySkipToEndOf(4).Should().BeFalse("pulse 4 is shorter than pulse 1, which ended");
+        deck.TrySkipToEndOf(5).Should().BeFalse("there is no pulse 5");
+        deck.TrySkipToEndOf(3).Should().BeTrue();
+        deck.Position.Should().Be(3);
+        deck.Read.Should().BeTrue();
+
+        Run(1);
+        deck.Position.Should().Be(4, "the deck waited on pulse 3's last cycle");
+        deck.Read.Should().BeFalse();
+
+        void Run(int cycles)
+        {
+            for (int i = 0; i < cycles; i++) { deck.Tick(motor: true, write: false); }
+            deck.Tick(motor: false, write: false);
+        }
+    }
+
+    /// <summary>
     ///  A program saved to tape loads back, runs, and VERIFY finds it the same.
     /// </summary>
     /// <param name="model">The model.</param>

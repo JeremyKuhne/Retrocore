@@ -247,6 +247,7 @@ public class PetSysProgramTests
     [DataRow(PetModel.Pet4032, "LOAD\"SYSOK\",2\r", 2)]
     [DataRow(PetModel.Pet4032, "LOAD\"\",2\r", 2)]
     [DataRow(PetModel.Pet4032Business, "LOAD\"SYSOK\",2\r", 2)]
+    [DataRow(PetModel.Pet4032Business, "LOAD\"\",2\r", 2)]
     [DataRow(PetModel.Pet2001Basic2, "LOAD\"SYSOK\",2\r", 2)]
     public void LiveTapeSkipMatchesRomLoad(PetModel model, string command, int port)
     {
@@ -295,6 +296,30 @@ public class PetSysProgramTests
     }
 
     /// <summary>
+    ///  Either 4032's ROM stops cassette 2's motor just as the header's pulse <see cref="PetTapeSkip.HeaderEnd"/> ends,
+    ///  so Skip starts from the moment that pulse ended, and refuses a deck that has gone on into the next.
+    /// </summary>
+    /// <param name="model">The PET model.</param>
+    [TestMethod]
+    [DataRow(PetModel.Pet4032)]
+    [DataRow(PetModel.Pet4032Business)]
+    public void LiveTapeSkipTakesTheDeckAtTheHeadersPulseEnd(PetModel model)
+    {
+        byte[] prg = Program(0);
+        (PetMachine machine, _) = LiveBoundary(prg, "LOAD\"\",2\r", model, port: 2);
+        CommodoreDatasette deck = machine.Bus.Cassette2;
+        deck.Position.Should().Be(PetTapeSkip.HeaderStop);
+        deck.Read.Should().BeFalse();
+
+        deck.Tick(motor: true, write: false);
+        deck.Tick(motor: false, write: false);
+        deck.Position.Should().Be(PetTapeSkip.HeaderStop);
+        PetTapeSkip transfer = PetTapeSkip.Prepare(machine) ?? throw new AssertFailedException("Not prepared.");
+        transfer.TryComplete().Should().BeFalse("the deck is in the middle of the pulse after the header's");
+        deck.Position.Should().Be(PetTapeSkip.HeaderStop);
+    }
+
+    /// <summary>
     ///  A prepared transfer rechecks mutable devices, media and CPU state before changing the machine.
     /// </summary>
     /// <param name="model">The PET model.</param>
@@ -320,11 +345,14 @@ public class PetSysProgramTests
 
         if (port == 2)
         {
-            machine.Bus.Via.CB1 = false;
+            // A falling edge, which the ROM's VIA flags, from either level the read line is parked at.
+            bool level = machine.Bus.Via.CB1;
             machine.Bus.Via.CB1 = true;
+            machine.Bus.Via.CB1 = false;
             (machine.Bus.Via.Peek(13) & 0x10).Should().Be(0x10);
             Refused("cassette 2's VIA read-line flag is pending");
             machine.Bus.Via.Write(13, 0x10);
+            machine.Bus.Via.CB1 = level;
         }
         else
         {
@@ -482,6 +510,7 @@ public class PetSysProgramTests
     [DataRow(PetModel.Pet4032, "LOAD\"SYSOK\",2\r", false, 2)]
     [DataRow(PetModel.Pet4032, "LOAD\"SYSOK\",2\r", true, 2)]
     [DataRow(PetModel.Pet4032Business, "LOAD\"SYSOK\",2\r", false, 2)]
+    [DataRow(PetModel.Pet4032Business, "LOAD\"\",2\r", false, 2)]
     [DataRow(PetModel.Pet2001Basic2, "LOAD\"SYSOK\",2\r", true, 2)]
     public void LiveTapeSkipMatchesTheRomReturn(PetModel model, string command, bool checksumBit, int port)
     {

@@ -36,9 +36,16 @@ internal sealed class PetTapeSkip : ITapeSkip
     private const ushort ProgramStart = 0x0401;
 
     /// <summary>
-    ///  The pulse at which the ROM has accepted the header and stopped the motor, two into the block's 80-pulse tail.
+    ///  The pulse at which the ROM has accepted the header, two into the block's 80-pulse tail: it stops the motor in
+    ///  this pulse, or just as it ends (<see cref="HeaderStop"/>).
     /// </summary>
     internal const int HeaderEnd = 35_299;
+
+    /// <summary>
+    ///  The pulse after <see cref="HeaderEnd"/>, where the deck is when the ROM stops the motor just as that pulse
+    ///  ends, as it does on either 4032's cassette 2.
+    /// </summary>
+    internal const int HeaderStop = HeaderEnd + 1;
     private const int TailRemaining = 78;
     private const int HeaderLeader = 0x6A00;
     private const int ProgramLeader = 0x1500;
@@ -83,7 +90,7 @@ internal sealed class PetTapeSkip : ITapeSkip
         !ReferenceEquals(_deck.Tape, _tape)
             || _deck.MountGeneration != _mount
             || _tape.Version != _version
-            || _deck.Position > HeaderEnd;
+            || _deck.Position > HeaderStop;
 
     /// <summary>
     ///  Gets whether the prepared tape and the deck it is in are unchanged since it was verified.
@@ -210,7 +217,7 @@ internal sealed class PetTapeSkip : ITapeSkip
             || _deck.MountGeneration != _mount
             || _tape.Version != _version
             || _tape.IsDirty
-            || _deck.Position != HeaderEnd
+            || _deck.Position is not (HeaderEnd or HeaderStop)
             || other.Motor
             || _machine.Keyboard.IsTyping
             || _machine.Keyboard.AnyPressed)
@@ -248,7 +255,7 @@ internal sealed class PetTapeSkip : ITapeSkip
             || (bus.Pia1.ControlB & 1) == 0
             || (bus.Via.Peek(14) & 0x7F) != 0
             || (!first && (bus.Via.Peek(13) & 0x10) != 0)
-            || !_deck.TrySkipTo(_tape.Pulses.Count - TailRemaining))
+            || !SkipDeck())
         {
             return false;
         }
@@ -264,6 +271,13 @@ internal sealed class PetTapeSkip : ITapeSkip
         cpu.Registers = registers;
         return true;
     }
+
+    // Moves the deck from the header's tail to the data block's, to the pulse where the ROM's own read stops it: in the
+    // phase the header's stop left it, or, from the moment HeaderEnd ended, at that pulse's last cycle, where the read
+    // line is high as at the ROM's own stop. The tests compare the pulse and the read line, not the phase.
+    private bool SkipDeck() => _deck.Position == HeaderEnd
+        ? _deck.TrySkipTo(_tape.Pulses.Count - TailRemaining)
+        : _deck.TrySkipToEndOf(_tape.Pulses.Count - TailRemaining);
 
     private static bool CanonicalProgram(CommodoreTape tape, out string name, out byte[] prg)
     {

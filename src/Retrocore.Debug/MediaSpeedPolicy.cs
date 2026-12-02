@@ -188,7 +188,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
             && (DeckMaySkip(pet.Machine.Bus.Cassette1) || DeckMaySkip(pet.Machine.Bus.Cassette2));
 
     private static bool DeckMaySkip(CommodoreDatasette deck) =>
-        deck.Mode == TapeMode.Playing && deck.Tape is not null && deck.Position <= PetTapeSkip.HeaderEnd;
+        deck.Mode == TapeMode.Playing && deck.Tape is not null && deck.Position <= PetTapeSkip.HeaderStop;
 
     /// <summary>
     ///  Attempts a supported transfer at the machine's current instruction boundary.
@@ -343,7 +343,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
         CommodoreDatasette deck = port == 1 ? machine.Bus.Cassette1 : machine.Bus.Cassette2;
         if (deck.Mode != TapeMode.Playing
             || deck.Tape is not { } tape
-            || deck.Position > PetTapeSkip.HeaderEnd
+            || deck.Position > PetTapeSkip.HeaderStop
             || Prepared(machine, port) is null)
         {
             return false;

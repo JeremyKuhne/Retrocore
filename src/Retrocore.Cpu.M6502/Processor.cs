@@ -214,6 +214,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
         _state.Status = ProcessorExecutionStatus.Running;
         _state.Jammed = false;
         _state.PendingNmi = false;
+        _state.NmiPolled = false;
         _state.IrqPending = false;
         _state.IrqPolled = false;
     }
@@ -409,6 +410,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
             _state.IrqPending = (_state.Signals & ProcessorSignals.InterruptRequest) != 0
                 && (_state.Registers.Status & StatusRegister.IRQBDisable) == 0;
 
+            _state.NmiPolled = _state.PendingNmi;
             _state.IrqPolled = true;
         }
 
@@ -437,13 +439,20 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
 
         if (_state.Phase == 0)
         {
-            if (_state.PendingNmi
+            // The lines as the last instruction polled them; an NMI edge since then waits for the next poll.
+            bool nmi = _state.PendingNmi && (_state.NmiPolled || !_state.IrqPolled);
+            if (nmi
                 || (_state.IrqPolled ? _state.IrqPending
                     : ((_state.Signals & ProcessorSignals.InterruptRequest) != 0
                         && (_state.Registers.Status & StatusRegister.IRQBDisable) == 0)))
             {
-                _state.InterruptNmi = _state.PendingNmi;
-                _state.PendingNmi = false;
+                _state.InterruptNmi = nmi;
+                if (nmi)
+                {
+                    _state.PendingNmi = false;
+                    _state.NmiPolled = false;
+                }
+
                 _state.Sequence = ProcessorSequence.Interrupt;
                 _state.Phase = 1;
                 AdvanceInterrupt();
@@ -514,12 +523,6 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
 
     private void AdvanceInterrupt()
     {
-        if (_state.Phase == 6 && _state.PendingNmi)
-        {
-            _state.InterruptNmi = true;
-            _state.PendingNmi = false;
-        }
-
         switch (_state.Phase++)
         {
             case 1:
@@ -538,6 +541,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
             case 5:
                 Push((byte)((_state.Registers.Status | StatusRegister.Unused) & ~StatusRegister.BRKCommand));
                 SetInterruptFlags();
+                TakeNmiVector();
                 break;
             case 6:
                 _state.Data = Read(_state.InterruptNmi ? (ushort)0xFFFA : (ushort)0xFFFE);
@@ -713,10 +717,10 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
             case 4:
                 Push((byte)(_state.Registers.Status | StatusRegister.Unused | StatusRegister.BRKCommand));
                 SetInterruptFlags();
+                _state.InterruptNmi = false;
+                TakeNmiVector();
                 break;
             case 5:
-                _state.InterruptNmi = _state.PendingNmi;
-                _state.PendingNmi = false;
                 _state.Data = Read(_state.InterruptNmi ? (ushort)0xFFFA : (ushort)0xFFFE);
                 break;
             case 6:
@@ -725,6 +729,20 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
 
                 Complete();
                 break;
+        }
+    }
+
+    // An NMI edge by the cycle that pushes P takes the vector from BRK or an IRQ, and the NMI handler runs with the P
+    // they pushed, B set in BRK's and clear in an IRQ's, without taking the NMI again (Lorenz's NMI program;
+    // visual6502.org's "6502 BRK and B bit"). In an NMI's own sequence such an edge is absorbed the same way. One
+    // later waits for the handler's first instruction's poll. The 65C02s take it here too, which nothing has checked.
+    private void TakeNmiVector()
+    {
+        if (_state.PendingNmi)
+        {
+            _state.InterruptNmi = true;
+            _state.PendingNmi = false;
+            _state.NmiPolled = false;
         }
     }
 
@@ -865,15 +883,45 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
         _state.BusStalled = stalled;
     }
 
+    // Polls IRQ and NMI as they are on an instruction's last cycle, for the next boundary to take, then ends it. BRK,
+    // an interrupt's sequence and reset leave an NMI edge to the poll of the handler's first instruction, which always
+    // runs, as Lorenz's NMI program measures on a 64: an edge that comes too late to take BRK's vector waits for it.
+    // NmiPolled is only ever set while PendingNmi is, and cleared with it, so it needs no write while no edge waits.
     private void Complete()
     {
-        bool masked = _state.Sequence == ProcessorSequence.Instruction
+        bool instruction = _state.Sequence == ProcessorSequence.Instruction;
+        bool masked = instruction
             && _state.Instruction.Instruction is Instruction.CLI or Instruction.SEI or Instruction.PLP
                 ? _state.InterruptMasked
                 : (_state.Registers.Status & StatusRegister.IRQBDisable) != 0;
 
         _state.IrqPending = (_state.PreviousSignals & ProcessorSignals.InterruptRequest) != 0 && !masked;
+        if (_state.PendingNmi)
+        {
+            _state.NmiPolled = instruction && _state.Instruction.Instruction != Instruction.BRK;
+        }
+
         _state.IrqPolled = true;
+        Finish();
+    }
+
+    // Complete's poll for a taken branch on its second cycle, which changes no mask and is no BRK.
+    private void PollBranch()
+    {
+        _state.IrqPending = (_state.PreviousSignals & ProcessorSignals.InterruptRequest) != 0
+            && (_state.Registers.Status & StatusRegister.IRQBDisable) == 0;
+
+        if (_state.PendingNmi)
+        {
+            _state.NmiPolled = true;
+        }
+
+        _state.IrqPolled = true;
+    }
+
+    // Ends an instruction or a sequence without polling, as a taken branch that stays on its page does.
+    private void Finish()
+    {
         _state.Phase = 0;
         _state.Continuation = ProcessorContinuation.None;
         _state.Sequence = ProcessorSequence.Instruction;

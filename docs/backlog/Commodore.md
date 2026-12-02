@@ -646,8 +646,16 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   VICE's irqdelay-cia1-4-old and irqdelay-cia1-oneshot-4-old show.
 - The processor sees the 64's IRQ and NMI a cycle after the devices drive them, so a 6526's interrupt two cycles
   after its flag and an 8521's one, which Lorenz's IMR and CIA timer programs and VICE's IRQDELAY programs measure
-  for IRQ (CIA 2's NMI still comes a cycle early); MAME's boot traces still match, though the comparison leaves out
-  the interrupts and the START bit of MAME's first CRA read.
+  for IRQ, and for NMI since the processor's NMI poll below; MAME's boot traces still match, though the comparison
+  leaves out the interrupts and the START bit of MAME's first CRA read.
+- The shared 6502 core gained the NMOS interrupt quirks Lorenz's IRQ, NMI, CIA2TA and CIA2TB programs measure, kept
+  apart from the 64's line delay: an NMI edge is taken after the instruction whose last cycle sees it, as IRQ is,
+  and one arriving later waits for the next instruction; a taken branch that stays on its page polls on its second
+  cycle, so an interrupt arriving on its third waits an instruction; and an NMI edge by the cycle that pushes P takes
+  BRK's or an IRQ's vector, B still set in BRK's pushed P, while one later waits for the handler's first instruction.
+  With the CIA's high-byte write fix, it passes all of VICE's IRQDELAY programs, the old CIAs' IRQDELAY and
+  IRQDELAY-ONESHOT (CIA 2's NMI) included, CIA-TIMER (new CIAs), TIMER_TEST1 (old) and the four CIA-AcountsB
+  programs (timer B counting timer A).
 - The time-of-day clock follows VICE's `CIA/tod` programs: it is stopped after a reset until tenths are written
   (powerup); each digit is a binary counter that carries only as it passes 9, or 5 for the seconds' and minutes'
   high digits (fix-sec, fix-min, fix-hour); the alarm's flag is set as the time comes to match the alarm, not while
@@ -665,13 +673,10 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   and check their DMA a cycle later, and the 6567R8 their display too. With these, 17 more programs pass, the PAL and
   NTSC spritex testsuites, spritesteal and phi1timing among them. The sequencer's per-dot work costs about 7% of the
   64's speed with no sprites and 14% with all eight on, measured against the code before it on the same machine.
-- Of the 727 tests, 521 pass, 139 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 537 pass, 123 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
-  each with its reason in the list, are chiefly: the 6502's interrupt quirks (a taken branch on its page delaying an
-  interrupt, an NMI taking over a BRK, an NMI arriving within an instruction, and NMI taken a cycle earlier than
-  VICE's IRQDELAY programs measure, probably the processor's NMI timing), which belong to the shared processor core;
-  CNT, reading `$DD0D` and timer details in some of VICE's programs, some of them through CIA 2's NMI; and the
-  VIC-II's sprite timing, light pen and raster details, which most of the screenshot programs show.
+  each with its reason in the list, are chiefly: CNT, reading `$DD0D` and timer details in some of VICE's programs;
+  and the VIC-II's sprite timing, light pen and raster details, which most of the screenshot programs show.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
 - VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and

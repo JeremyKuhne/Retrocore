@@ -2,36 +2,20 @@
 # A listed program still runs: failing, its test is inconclusive; passing, it fails until its line goes. The kind,
 # program and options (the list's, comments and all) must match a test's exactly; KnownFailuresNameListedTests fails
 # on a line that names no test.
-exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-new.prg|cia-new vicii-pal|timer B counting timer A
-exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-new_ntsc.prg|cia-new vicii-ntsc|timer B counting timer A
-exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-old.prg|cia-old vicii-pal|timer B counting timer A
-exitcode|CIA/CIA-AcountsB/cmp-b-counts-a-old_ntsc.prg|cia-old vicii-ntsc|timer B counting timer A
-exitcode|CIA/cia-timer/cia-timer-newcias.prg|cia-new|timer details
 exitcode|CIA/cia-timer/cia-timer-oldcias.prg|cia-old|timer details
 exitcode|CIA/ciavarious/cia6.prg||timer details
 exitcode|CIA/ciavarious/cia9.prg||timer details
 exitcode|CIA/dd0dtest/dd0dtest.prg|cia-new|reading $DD0D
 exitcode|CIA/dd0dtest/dd0dtest.prg|cia-old|reading $DD0D
-exitcode|CIA/irqdelay/irqdelay-oneshot.prg|cia-old|CIA 2's NMI taken a cycle early, probably the processor's NMI timing
-exitcode|CIA/irqdelay/irqdelay.prg|cia-old|CIA 2's NMI taken a cycle early, probably the processor's NMI timing
-exitcode|CIA/irqdelay/irqdelay2-new.prg|cia-new|CIA 2's NMI taken a cycle early, probably the processor's NMI timing
-exitcode|CIA/irqdelay/irqdelay2.prg|cia-old|CIA 2's NMI taken a cycle early, probably the processor's NMI timing
-exitcode|CIA/timerbasics/timer_test1.prg|cia-old|timer details
 exitcode|VICII/lp-trigger/test2.prg|vicii-pal vicii-old|the VIC-II
 exitcode|VICII/split-tests/lightpen/lightpen.prg||the VIC-II
 exitcode|VICII/spritegap/spritegap3.prg||the VIC-II
 exitcode|VICII/vsp-tester/vsp-tester-ntsc.prg|vicii-ntsc|the VIC-II
 exitcode|VICII/vsp-tester/vsp-tester.prg|vicii-pal|the VIC-II
-exitcode|general/Lorenz-2.15/src/cia2ta.prg|cia-old|the NMI arriving within an instruction
-exitcode|general/Lorenz-2.15/src/cia2tb.prg|cia-old|the NMI arriving within an instruction
 exitcode|general/Lorenz-2.15/src/cnto2.prg|cia-new|CNT to phi2 delay
 exitcode|general/Lorenz-2.15/src/cnto2.prg|cia-old|CNT to phi2 delay
 exitcode|general/Lorenz-2.15/src/flipos.prg|cia-new|one-shot set the cycle before the underflow
 exitcode|general/Lorenz-2.15/src/flipos.prg|cia-old|one-shot set the cycle before the underflow
-exitcode|general/Lorenz-2.15/src/irq.prg|cia-old|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
-exitcode|general/Lorenz-2.15/src/irqnew.prg|cia-new|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
-exitcode|general/Lorenz-2.15/src/nmi.prg|cia-old|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
-exitcode|general/Lorenz-2.15/src/nminew.prg|cia-new|the 6502's interrupt quirks: a taken branch on its page, BRK and NMI
 exitcode|general/fuxxortest/ef2-inst1.prg||a 1541 at device 8, which the 64 gets in phase C2
 exitcode|general/fuxxortest/ef2-inst2.prg||the VIC-II: sprite collisions at a line's end, in the open side border
 exitcode|general/fuxxortest/test-fuxxored.prg||the VIC-II: ef2-inst3's sprite crunch after ef2-inst4c, and ef2-inst2's collisions; then ef2-inst1's 1541 (phase C2)

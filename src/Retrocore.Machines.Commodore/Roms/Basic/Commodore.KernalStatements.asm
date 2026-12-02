@@ -1,14 +1,15 @@
 ; retrocore: style=strict
 ;; COMMODORE BASIC: THE STANDARD KERNAL'S CALLS AND BASIC'S OWN I/O STATEMENTS
 ;;
-;; With the VIC-20's kernal (<STANDARD_KERNAL> = 1), BASIC calls the kernal through small wrappers that report the
-;; error a kernal routine returns with carry set, and parses `LOAD`, `SAVE`, `VERIFY`, `OPEN` and `CLOSE` itself,
-;; handing the file's name, number, device and secondary address to the kernal's `KernalSetFileName` and
+;; With the VIC-20's and the 64's kernal (<STANDARD_KERNAL> = 1), BASIC calls the kernal through small wrappers that
+;; report the error a kernal routine returns with carry set, and parses `LOAD`, `SAVE`, `VERIFY`, `OPEN` and `CLOSE`
+;; itself, handing the file's name, number, device and secondary address to the kernal's `KernalSetFileName` and
 ;; `KernalSetFile`. `SYS` is here too: it loads the registers from the bytes at $030C, which it keeps them in after the
-;; call. The floating-point package emits <CommodoreKernalStatements> after `RND`, where the VIC-20's ROM has this
-;; code. Including this file emits no bytes.
+;; call. The floating-point package emits <CommodoreKernalStatements> after `RND`, where the VIC-20's and the 64's ROMs
+;; have this code. Including this file emits no bytes.
 ;;
-;; Commodore's names, from its listing of the VIC-20's BASIC (BV20), are kept in each definition's `Also:`.
+;; Commodore's names, from its listings of the VIC-20's BASIC (BV20) and the 64's (BC64), are kept in each
+;; definition's `Also:`.
 
 ;; Emits the kernal calls' error check and wrappers, `SYS`, `SAVE`, `VERIFY`, `LOAD`, `OPEN` and `CLOSE`, and the
 ;; parsing of their parameters.
@@ -37,7 +38,7 @@
     ;; Entry:
     ;;   ReportCode = reports error A
     ;; See: <ReportError>, <ClearVariables::AfterClose>
-    ;; Also: EREXIT (BV20)
+    ;; Also: EREXIT (BV20, BC64)
     .proc ReportKernalError
     cmp #KERNAL_MEMORY_TOP_MOVED
     bne ReportCode
@@ -46,14 +47,14 @@
     jmp ClearVariables::AfterClose
 
 ;; Reports error A, taking 0 as BREAK.
-;; Also: EREXIX (BV20)
+;; Also: EREXIX (BV20, BC64)
 ReportCode:
     tax
     bne Report
     ldx #ERROR_BREAK
 
 ;; Reports error X.
-;; Also: EREXIY (BV20)
+;; Also: EREXIY (BV20, BC64)
 Report:
     jmp ReportError
     .endproc
@@ -61,7 +62,7 @@ Report:
     ;; Writes a character to the output channel through <KernalCharacterOut>, reporting its error.
     ;; In: A = the character
     ;; Errors: the kernal's, through <ReportKernalError>
-    ;; Also: OUTCH (BV20)
+    ;; Also: OUTCH (BV20, BC64)
     .proc CheckedCharacterOut
     jsr KernalCharacterOut
     bcs ReportKernalError
@@ -71,19 +72,25 @@ Report:
     ;; Reads a character from the input channel through <KernalCharacterIn>, reporting its error.
     ;; Out: A = the character
     ;; Errors: the kernal's, through <ReportKernalError>
-    ;; Also: INCHR (BV20)
+    ;; Also: INCHR (BV20, BC64)
     .proc CheckedCharacterIn
     jsr KernalCharacterIn
     bcs ReportKernalError
     rts
     .endproc
 
-    ;; Makes a logical file the output channel through <KernalSelectOutput>, reporting its error.
+    ;; Makes a logical file the output channel through <KernalSelectOutput>, reporting its error. Where
+    ;; <PRINT_CHANNEL_PATCH> is 1 it calls the kernal through the root's `SelectOutputKeepingA`, which returns with A as
+    ;; it was unless there is an error.
     ;; In: X = the logical file number
     ;; Errors: the kernal's, through <ReportKernalError>
-    ;; Also: COOUT (BV20)
+    ;; Also: COOUT (BV20, BC64)
     .proc CheckedSelectOutput
-    jsr KernalSelectOutput
+    .if PRINT_CHANNEL_PATCH
+        jsr SelectOutputKeepingA
+    .else
+        jsr KernalSelectOutput
+    .endif
     bcs ReportKernalError
     rts
     .endproc
@@ -91,7 +98,7 @@ Report:
     ;; Makes a logical file the input channel through <KernalSelectInput>, reporting its error.
     ;; In: X = the logical file number
     ;; Errors: the kernal's, through <ReportKernalError>
-    ;; Also: COIN (BV20)
+    ;; Also: COIN (BV20, BC64)
     .proc CheckedSelectInput
     jsr KernalSelectInput
     bcs ReportKernalError
@@ -102,7 +109,7 @@ Report:
     ;; character.
     ;; Out: A = the character, 0 when there is none
     ;; Errors: the kernal's, through <ReportKernalError>
-    ;; Also: CZGETL (M6502), CGETL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: CZGETL (M6502), CGETL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc GetCharacter
     jsr KernalGetInput
     bcs ReportKernalError
@@ -117,7 +124,7 @@ Report:
     ;; Entry:
     ;;   Returned = where the called routine's RTS comes back to
     ;; See: <ConvertToAddress>
-    ;; Also: CSYS (BV20)
+    ;; Also: CSYS (BV20, BC64)
     .proc Sys
     jsr EvaluateNumber
     jsr ConvertToAddress
@@ -146,13 +153,13 @@ Returned:
     rts
 
     ;; The address the called routine's RTS takes, one before <Statements::Sys::Returned>.
-    ;; Also: CSYSRZ (BV20)
+    ;; Also: CSYSRZ (BV20, BC64)
     ReturnAddress = Returned - 1
     .endproc
 
     ;; `SAVE`: saves the program, from <ProgramStart> to <VariablesStart>, to the file its parameters name.
     ;; Errors: the kernal's, through <ReportKernalError>; those of <ParseLoadSave>
-    ;; Also: CSAVE (BV20)
+    ;; Also: CSAVE (BV20, BC64)
     .proc Save
     jsr ParseLoadSave
     ldx VariablesStart
@@ -168,7 +175,7 @@ Returned:
     ;; The `BIT` absolute opcode after its first instruction makes `LOAD`'s first instruction an operand, so it goes on
     ;; with <LoadVerifyFlag> 1.
     ;; Errors: VERIFY for a difference; the kernal's, through <ReportKernalError>
-    ;; Also: CVERF (BV20)
+    ;; Also: CVERF (BV20, BC64)
     .proc Verify
     lda #LOAD_MODE_VERIFY
     .byte $2C                       ; BIT absolute skips Load's LDA
@@ -180,22 +187,23 @@ Returned:
     ;;
     ;; Typed directly, a load sets the program's end, prints READY. and relinks the program. In a program, it puts the
     ;; text pointer back to the program's start and relinks it, keeping the variables, so that the program runs from
-    ;; its start with the variables it had. A verify that matches prints OK, which the code means for direct mode;
-    ;; but it tests the text pointer's low byte, not its page (unlike the load's test), so it prints OK whenever that
-    ;; byte is not 2, in a program too.
+    ;; its start with the variables it had; the VIC-20 relinks in a patch at the end of its BASIC,
+    ;; `RelinkLoadedProgram`, and the 64 here (<INLINE_LOAD_RELINK>). A verify that matches prints OK, which the code
+    ;; means for direct mode; but it tests the text pointer's low byte, not its page (unlike the load's test), so it
+    ;; prints OK whenever that byte is not 2, in a program too.
     ;; Errors: LOAD for a status other than the end of the file, VERIFY for a difference; the kernal's, through
     ;;   <ReportKernalError>
     ;; Entry:
     ;;   Return = returns
-    ;; See: <ParseLoadSave>, <RelinkLoadedProgram>
-    ;; Also: CLOAD (BV20)
+    ;; See: <ParseLoadSave>
+    ;; Also: CLOAD (BV20, BC64)
     .proc Load
     lda #LOAD_MODE_LOAD
     sta LoadVerifyFlag
     jsr ParseLoadSave
 
 ;; Loads or verifies. Commodore's listing has a wait for the STOP key here, commented out.
-;; Also: CLD10 (BV20)
+;; Also: CLD10 (BV20, BC64)
 CallLoad:
     lda LoadVerifyFlag
     ldx ProgramStart
@@ -209,11 +217,17 @@ CallLoad:
     ldx #ERROR_VERIFY
     jsr KernalReadStatus
     and #STATUS_SECOND_PASS_ERROR
-    beq Verified
-    jmp ReportError
+    .if SHARED_LOAD_ERROR_JUMP
+        bne ToReportError
+
+        ; The file matched: prints OK, meant for direct mode.
+    .else
+        beq Verified
+        jmp ReportError
 
 ;; The file matched: prints OK, meant for direct mode.
 Verified:
+    .endif
     lda TextPointer                 ; the low byte, where the page was meant
     cmp #INPUT_BUFFER_PAGE
     beq Return
@@ -222,21 +236,27 @@ Verified:
     jmp PrintText
 
 ;; Returns.
-;; Also: CLD20 (BV20)
+;; Also: CLD20 (BV20, BC64)
 Return:
     rts
 
 ;; A load: any status but the end of the file is an error.
-;; Also: CLD50 (BV20)
+;; Also: CLD50 (BV20, BC64)
 Loaded:
     jsr KernalReadStatus
     and #<~STATUS_END_OF_FILE
     beq CheckDirect
     ldx #ERROR_LOAD
+    .if SHARED_LOAD_ERROR_JUMP
+
+;; Jumps to <ReportError> with the error in X: LOAD, or VERIFY for a verify's mismatch.
+;; Also: CLD55 (BC64)
+ToReportError:
+    .endif
     jmp ReportError
 
 ;; In direct mode, the end of the load is the program's end: sets <VariablesStart>, prints READY. and relinks.
-;; Also: CLD60 (BV20)
+;; Also: CLD60 (BV20, BC64)
 CheckDirect:
     lda TextPointer+1
     cmp #INPUT_BUFFER_PAGE
@@ -249,15 +269,20 @@ CheckDirect:
     jmp ClearAndRelink
 
 ;; In a program: goes back to the program's start and relinks it, keeping the variables.
-;; Also: CLD70 (BV20)
+;; Also: CLD70 (BV20, BC64)
 InProgram:
     jsr RewindTextPointer
-    jmp RelinkLoadedProgram
+    .if INLINE_LOAD_RELINK
+        jsr LinkProgram
+        jmp ClearVariables::RestoreData
+    .else
+        jmp RelinkLoadedProgram
+    .endif
     .endproc
 
     ;; `OPEN`: opens the file its parameters describe.
     ;; Errors: the kernal's, through <ReportKernalError>; those of <ParseOpenClose>
-    ;; Also: COPEN (BV20)
+    ;; Also: COPEN (BV20, BC64)
     .proc Open
     jsr ParseOpenClose
     jsr KernalOpen
@@ -270,7 +295,7 @@ InProgram:
     ;;   it; those of <ParseOpenClose>
     ;; Entry:
     ;;   ToReportKernalError = jumps on to <ReportKernalError>
-    ;; Also: CCLOS (BV20)
+    ;; Also: CCLOS (BV20, BC64)
     .proc Close
     jsr ParseOpenClose
     lda FileParameter
@@ -278,7 +303,7 @@ InProgram:
     bcc Load::Return
 
 ;; Jumps on to <ReportKernalError>.
-;; Also: JERXIT (BV20)
+;; Also: JERXIT (BV20, BC64)
 ToReportKernalError:
     jmp ReportKernalError
     .endproc
@@ -288,7 +313,7 @@ ToReportKernalError:
     ;; them to the kernal: no name, the tape and secondary address 0 unless given.
     ;; Errors: SYNTAX for a comma with nothing after it, TYPE MISMATCH for a name that is not a string, ILLEGAL
     ;;   QUANTITY for a number outside 0-255
-    ;; Also: PLSV (BV20)
+    ;; Also: PLSV (BV20, BC64)
     .proc ParseLoadSave
     lda #0                          ; no name
     jsr KernalSetFileName
@@ -313,7 +338,7 @@ ToReportKernalError:
     ;; Reads a comma and the byte after it.
     ;; Out: X = the byte
     ;; Errors: SYNTAX without the comma or with nothing after it, ILLEGAL QUANTITY for a number outside 0-255
-    ;; Also: PLSV7 (BV20)
+    ;; Also: PLSV7 (BV20, BC64)
     .proc ParseCommaByte
     jsr RequireCommaAndValue
     jmp EvaluateByte
@@ -324,7 +349,7 @@ ToReportKernalError:
     ;; Out: A = the current character, when it returns to its caller
     ;; Entry:
     ;;   Return = returns
-    ;; Also: PAOC20 (BV20)
+    ;; Also: PAOC20 (BV20, BC64)
     .proc ReturnIfEnd
     jsr GetCurrentCharacter
     bne Return
@@ -332,7 +357,7 @@ ToReportKernalError:
     pla
 
 ;; Returns.
-;; Also: PAOCX (BV20)
+;; Also: PAOCX (BV20, BC64)
 Return:
     rts
     .endproc
@@ -342,18 +367,18 @@ Return:
     ;; Errors: SYNTAX without the comma or at the end of the statement
     ;; Entry:
     ;;   Value = requires more of the statement, without a comma
-    ;; Also: PAOC30 (BV20)
+    ;; Also: PAOC30 (BV20, BC64)
     .proc RequireCommaAndValue
     jsr CheckComma
 
 ;; Requires more of the statement.
-;; Also: PAOC32 (BV20)
+;; Also: PAOC32 (BV20, BC64)
 Value:
     jsr GetCurrentCharacter
     bne ReturnIfEnd::Return
 
 ;; Nothing follows: a syntax error.
-;; Also: PAOC40 (BV20)
+;; Also: PAOC40 (BV20, BC64)
 Fail:
     jmp SyntaxError
     .endproc
@@ -366,7 +391,7 @@ Fail:
     ;;   a string, ILLEGAL QUANTITY for a number outside 0-255
     ;; Entry:
     ;;   Name = evaluates a name and gives it to <KernalSetFileName>
-    ;; Also: PAOC (BV20)
+    ;; Also: PAOC (BV20, BC64)
     .proc ParseOpenClose
     lda #0                          ; no name
     jsr KernalSetFileName
@@ -389,7 +414,7 @@ Fail:
     dey                             ; $FF for the screen and the serial bus
 
 ;; Gives the file, the device and the default secondary address to the kernal.
-;; Also: PAOC5 (BV20)
+;; Also: PAOC5 (BV20, BC64)
 SetDevice:
     jsr KernalSetFile
     jsr ReturnIfEnd
@@ -403,13 +428,13 @@ SetDevice:
     jsr KernalSetFile
 
 ;; The name, after a comma.
-;; Also: PAOC7 (BV20)
+;; Also: PAOC7 (BV20, BC64)
 CommaAndName:
     jsr ReturnIfEnd
     jsr RequireCommaAndValue
 
 ;; Evaluates a string and gives it to <KernalSetFileName>.
-;; Also: PAOC15 (BV20)
+;; Also: PAOC15 (BV20, BC64)
 Name:
     jsr EvaluateExpression
     jsr Strings::ReleaseFacString

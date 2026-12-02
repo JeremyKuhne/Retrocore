@@ -104,11 +104,17 @@ internal static class C64SdkModules
     internal static AssemblyResult AssembleKernal(string directory, int revision)
     {
         int origin = BasicEnd(revision);
-        return Assemble(
+        AssemblyResult result = Assemble(
             Path.Join(directory, "Kernal.asm"),
             origin,
             0x10000 - origin,
             new Dictionary<string, long> { ["REVISION"] = revision });
+
+        // The source sets its own origin for each revision; it must be where BASIC's part of the chip ends, and fill
+        // the chip to its end.
+        return result.Sections is [{ Origin: int start, Size: int size }] && start == origin && size == 0x10000 - origin
+            ? result
+            : throw new InvalidDataException($"The kernal's source must start at ${origin:X4} for revision {revision}.");
     }
 
     /// <summary>

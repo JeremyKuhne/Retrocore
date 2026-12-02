@@ -180,8 +180,8 @@ public sealed class C64RomSourceTests
     }
 
     /// <summary>
-    ///  In each build of the kernal, every old name in a file the build assembles cites only Commodore's listings of
-    ///  the three kernals, each in the bibliography, and is one of the build's historical names.
+    ///  In each build of the kernal, every old name in a comment the build assembles cites only Commodore's listings
+    ///  of the three kernals, each in the bibliography, and is one of the build's historical names.
     /// </summary>
     /// <param name="revision">The kernal chip's revision.</param>
     [TestMethod]
@@ -245,7 +245,7 @@ public sealed class C64RomSourceTests
 
     /// <summary>
     ///  The machine starts from the SDK's builds alone, with no dumps, to BASIC's banner, the bytes free and
-    ///  <c>READY.</c>, on each kernal and on both standards, and runs a line typed there.
+    ///  <c>READY.</c>, on each kernal with an NTSC VIC-II and on the last with a PAL one, and runs a line typed there.
     /// </summary>
     /// <param name="revision">The kernal chip's revision.</param>
     /// <param name="model">The VIC-II.</param>

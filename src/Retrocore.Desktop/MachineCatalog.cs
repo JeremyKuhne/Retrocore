@@ -287,7 +287,7 @@ internal static class MachineCatalog
         new("vic20", "Commodore VIC-20", "6502, BASIC 2, the VIC's 22x23 colour screen, the Datasette and 5 KB",
             Options(("machine", "vic20")),
             [s_vic20Video, s_vic20Ram, s_vic20Sound]),
-        new("c64", "Commodore 64", "6510, BASIC 2, the VIC-II's 40x25 colour screen and sprites, the SID and 64 KB, from MAME's c64 set",
+        new("c64", "Commodore 64", "6510, BASIC 2, the VIC-II's 40x25 colour screen and sprites, the SID and 64 KB",
             Options(("machine", "c64")),
             [s_c64Video, s_c64Sid, s_c64Sound]),
         new("bbcb", "BBC Micro Model B", "6502 at 2 MHz, MOS 1.20, BASIC II, DNFS 1.20 and 32 KB",

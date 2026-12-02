@@ -61,7 +61,7 @@ node tools/Test-FreshClone.mjs
 node tools/Test-CycleEvents.mjs
 node tools/Test-RecoveryDap.mjs
 
-# The 64's debug-adapter scripts, not in CI: they need MAME's c64 set (RETROCORE_C64_ROMS)
+# The 64's debug-adapter scripts, on MAME's c64 set when the debug host finds it, else the SDK's build
 node tools/Test-C64Dap.mjs
 node tools/Test-C64BasicDap.mjs
 
@@ -167,9 +167,9 @@ Code, and normal terminals.
 | `RETROCORE_TRS80M100_ROMS` | Model 100 and Tandy 102 ROMs (`m100rom.m12` and `m102rom.m12`, or `m100.bin` and `t102.bin`; default `<cache>\trs80m100-roms` for tests); required to run either; the ROM's source tests need them only to name a first difference. |
 | `RETROCORE_COCO_ROMS` | Color Computer ROM dumps under MAME's names (default `<cache>\coco-roms\extract`); optional for debugging. |
 | `RETROCORE_BBC_ROMS` | BBC Micro ROM dumps: MAME's `bbcb` set unzipped (default `<cache>\bbc-roms\extract\bbcb` for tests); optional for debugging. |
-| `RETROCORE_PET_ROMS` | MAME's `pet2001`, `pet2001n`, `pet4016`, `pet4032b`, `c4040`, and `c2040` sets unzipped, each in its folder (default `<cache>\pet-roms\extract`); optional for PET machines themselves, while the 4040 and 2040 drives use `c4040` and `c2040`. |
-| `RETROCORE_VIC20_ROMS` | MAME's `vic20`, `vic20p`, `c1541`, and `c1540` sets unzipped, each in its folder (default `<cache>\vic20-roms\extract`); optional for the VIC-20 itself, whose ROMs are built from the SDK's sources without them, while the 1541 and 1540 drives use `c1541` and `c1540`. |
-| `RETROCORE_C64_ROMS` | MAME's `c64` set unzipped as `c64` (default `<cache>\c64-roms\extract`); required to run the 64, whose kernal has no SDK source yet, and by `tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`, which are not in CI. |
+| `RETROCORE_PET_ROMS` | MAME's `pet2001`, `pet2001n`, `pet4016`, `pet4032b`, `c4040`, and `c2040` sets unzipped, each in its folder (default `<cache>\pet-roms\extract`, where the debug host also looks); optional for PET machines themselves, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 4040 and 2040 drives use `c4040` and `c2040`. |
+| `RETROCORE_VIC20_ROMS` | MAME's `vic20`, `vic20p`, `c1541`, and `c1540` sets unzipped, each in its folder (default `<cache>\vic20-roms\extract`, where the debug host also looks); optional for the VIC-20 itself, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 1541 and 1540 drives use `c1541` and `c1540`. |
+| `RETROCORE_C64_ROMS` | MAME's `c64` set unzipped as `c64` (default `<cache>\c64-roms\extract`, where the debug host also looks); needed by the 64's machine tests, and optional for the 64 and its DAP scripts, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
 | `RETROCORE_VICE_T64` | Folder with `autostart-{pet,vic20}-none.t64` and the matching `.prg` files from [VICE's autostart tests](https://github.com/libsidplayfp/VICE-testprogs/tree/e7aa2aab2e5ac4208fcd53acd4bb237902149e4f/testbench/autostart). The tests load each tape through the machine's kernal and compare memory with the PRG. |
 | `RETROCORE_ATARI_ROMS` | MAME's `a800` set unzipped (default `<cache>\atari8-roms\extract\a800`), with the 810's firmware in an `atari810` folder beside it (a PAL launch takes the folder holding `a800` and `a800pal`); optional for debugging. |
 | `RETROCORE_ALTAIR_BASIC`, `RETROCORE_ALTAIR_DISK` | SIMH Altair BASIC memory/tape images and 8-inch CP/M, Disk BASIC, and Altair DOS disks plus PROM dumps for Altair tests and `Test-AltairDap.mjs` (defaults `<cache>\altair-basic` and `<cache>\altair-disk`). |

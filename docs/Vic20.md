@@ -80,7 +80,9 @@ are present, which they match byte for byte. [The conversion log](conversions/Vi
 table](conversions/Vic20KernalRenames.md) record how the computer's sources were written, and
 [Dos1541.md](conversions/Dos1541.md) and [its rename table](conversions/Dos1541Renames.md) the DOS's. Dumps from
 `romDirectory` or `RETROCORE_VIC20_ROMS`, MAME's `vic20` and `vic20p` chips, in the folder or its folder for the set,
-replace the sources' builds when given.
+replace the sources' builds when given, and without either, those in the cache's `vic20-roms/extract` folder when they
+load. The launch's `roms` chooses: `auto` (the default), `sdk` to build from the sources whatever dumps there are, or
+`dumps` to refuse the launch without them.
 
 ## Debugging
 

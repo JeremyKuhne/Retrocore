@@ -14,13 +14,13 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 64 under the debugger, on MAME's <c>c64</c> set (in <c>RETROCORE_C64_ROMS</c>): its launch options, the keys
-///  that type nothing, its BASIC's source, its errors and screen, the banks the PLA maps, the chips' registers, the
-///  joysticks, the 1541s on its serial bus and what the Machine view says.
+///  The 64 under the debugger, on the ROMs the host chooses (MAME's <c>c64</c> set, or the SDK's build of the same
+///  chips): its launch options, the keys that type nothing, its BASIC's source, its errors and screen, the banks the
+///  PLA maps, the chips' registers, the joysticks, the 1541s on its serial bus and what the Machine view says.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Without the dumps, the tests that run the machine are inconclusive. <c>tools/Test-C64Dap.mjs</c> and
+///   Sources that build another BASIC are checked only against the dumps. <c>tools/Test-C64Dap.mjs</c> and
 ///   <c>tools/Test-C64BasicDap.mjs</c> run the target through the debug adapter.
 ///  </para>
 /// </remarks>
@@ -66,8 +66,7 @@ public sealed class C64DebugTargetTests
 
     /// <summary>
     ///  The 64's BASIC's dialect is the VIC-20's, with programs from <c>$0801</c>, and the BASIC thread's addresses
-    ///  come from the SDK's source of the 64's BASIC, which builds the machine's ROM; sources that do not build it give
-    ///  no BASIC thread.
+    ///  come from the SDK's source of the 64's BASIC, which builds the machine's ROM, for each kernal revision.
     /// </summary>
     [TestMethod]
     public void BasicComesFromItsOwnSource()
@@ -87,21 +86,28 @@ public sealed class C64DebugTargetTests
             target.HasBasicSource.Should().BeTrue($"C64/Basic.asm builds BASIC with kernal 901227-0{revision}");
             (target.BasicRom?.Gone ?? 0).Should().Be(0xA7E1, "GONE, where the 64's BASIC starts a statement");
         }
+    }
+
+    /// <summary>
+    ///  On MAME's dumps, sources that do not build the machine's BASIC give no BASIC thread: another BASIC's, the
+    ///  VIC-20's, or none. Without the dumps, which only they can run beside such sources, the test is inconclusive.
+    /// </summary>
+    [TestMethod]
+    public void OtherSourcesGiveNoBasicThread()
+    {
+        DumpsLaunch(new() { ["sdkRoms"] = Vic20SdkModules.RomDirectory })
+            .HasBasicSource.Should().BeFalse("the VIC-20's BASIC, another BASIC, is not the 64's ROM");
 
         string empty = Path.Join(Path.GetTempPath(), $"retrocore-c64-{Guid.NewGuid():N}");
         Directory.CreateDirectory(empty);
         try
         {
-            Launch(new() { ["sdkRoms"] = empty }).HasBasicSource.Should().BeFalse("no source, no BASIC thread");
+            DumpsLaunch(new() { ["sdkRoms"] = empty }).HasBasicSource.Should().BeFalse("no source, no BASIC thread");
         }
         finally
         {
             Directory.Delete(empty);
         }
-
-        // A Basic.asm that is another BASIC, the VIC-20's, does not build the 64's ROM.
-        bool other = Launch(new() { ["sdkRoms"] = Vic20SdkModules.RomDirectory }).HasBasicSource;
-        other.Should().BeFalse("the VIC-20's BASIC is not the 64's ROM");
     }
 
     /// <summary>
@@ -362,7 +368,7 @@ public sealed class C64DebugTargetTests
         rows.Keys.Should().Equal(["video", "cpu", "rom", "memory", "sound", "cia", "joysticks", .. serial]);
         rows["video"].Should().Be("PAL, the 6569");
         rows["cpu"].Should().Be("6510 at 0.99 MHz");
-        rows["rom"].Should().Be("BASIC 2 901226-01 and kernal 901227-02");
+        rows["rom"].Should().StartWith("BASIC 2 901226-01 and kernal 901227-02", "from the dumps or the SDK's build");
         rows["sound"].Should().Be("SID 8580");
         rows["cia"].Should().Be("Two 8521s");
         rows["joysticks"].Should().Be("controllers off; port 1 centred, port 2 centred");
@@ -379,11 +385,9 @@ public sealed class C64DebugTargetTests
     [TestMethod]
     public void OffMachineSaysControllersAreReadWhileItRuns()
     {
-        C64MachineTests.Machine();
-        string roms = C64MachineTests.RomRoot;
-        string? on = Joysticks(new() { ["machine"] = "c64", ["romDirectory"] = roms });
+        string? on = Joysticks(new() { ["machine"] = "c64" });
         on.Should().Be("Controllers, read while it runs");
-        string? off = Joysticks(new() { ["machine"] = "c64", ["romDirectory"] = roms, ["controllers"] = false });
+        string? off = Joysticks(new() { ["machine"] = "c64", ["controllers"] = false });
         off.Should().StartWith("controllers off");
 
         static string? Joysticks(JsonObject configuration) =>
@@ -476,8 +480,6 @@ public sealed class C64DebugTargetTests
     [TestMethod]
     public void LaunchRefusesDrivesItCannotHave()
     {
-        // Without the dumps the test is inconclusive here, not inside the launches it expects to throw.
-        C64MachineTests.Machine();
         Refuses(new() { ["diskModel"] = "1540", ["diskUnits"] = new JsonArray(8) }, "diskModel is 1541 on the 64.");
         Refuses(new() { ["diskUnits"] = new JsonArray(7) }, "diskUnits holds different device numbers, 8 to 11.");
         Refuses(new() { ["diskUnits"] = 8 }, "diskUnits must be a list of device numbers, 8 to 11, such as [8].");
@@ -537,10 +539,25 @@ public sealed class C64DebugTargetTests
 
     private static C64DebugTarget Launch(JsonObject args)
     {
-        // The tests' ROMs, and no controller thread.
-        C64MachineTests.Machine();
-        args["romDirectory"] ??= C64MachineTests.RomRoot;
+        // The ROMs the host chooses, MAME's dumps or the SDK's build, and no controller thread.
         args["controllers"] = false;
         return C64DebugTarget.Launch(args);
+    }
+
+    // A launch on MAME's dumps, or the test inconclusive without a whole set where the host looks for them.
+    private static C64DebugTarget DumpsLaunch(JsonObject args)
+    {
+        args["roms"] = "dumps";
+        try
+        {
+            return Launch(args);
+        }
+        catch (ArgumentException exception)
+            when (exception.Message.StartsWith("roms is dumps, but there are none")
+                || exception.Message.Contains("is missing; romDirectory needs"))
+        {
+            Assert.Inconclusive($"MAME's c64 set, where the debug host looks for it: {exception.Message}");
+            throw;
+        }
     }
 }

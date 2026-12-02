@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// Commodore 64 BASIC through the debug adapter, on MAME's c64 ROM set (in RETROCORE_C64_ROMS or
-// ~/Retrocore/c64-roms/extract, never committed), on NTSC and PAL, with BASIC's addresses taken from the SDK's
+// Commodore 64 BASIC through the debug adapter, on the ROMs the debug host chooses (MAME's c64 set in
+// RETROCORE_C64_ROMS or the cache's c64-roms/extract, never committed, or the SDK's build of the same chips), on NTSC
+// and PAL, with BASIC's addresses taken from the SDK's
 // C64/Basic.asm: a file launched on the BASIC thread, stopping on its first statement; stepping statement by statement
 // through colons; a breakpoint inside a GOSUB, with the GOSUB's frame below it; the variables and the FOR loop; the
 // program in memory read and written as text; an error with BASIC's message, found by number; Step Into on SYS stopping
@@ -12,17 +13,11 @@
 
 import { startDap } from "./DapClient.mjs";
 import { resolve, join } from "node:path";
-import { writeFileSync, unlinkSync, mkdirSync, existsSync } from "node:fs";
-import { homedir } from "node:os";
+import { writeFileSync, unlinkSync, mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Commodore", "Roms");
-const romDirectory = process.env.RETROCORE_C64_ROMS || join(homedir(), "Retrocore", "c64-roms", "extract");
-if (!existsSync(join(romDirectory, "c64", "901226-01.u3"))) {
-    console.error(`C64 BASIC DAP needs MAME's c64 set unzipped as c64 in ${romDirectory} (RETROCORE_C64_ROMS).`);
-    process.exit(1);
-}
 
 const folder = join(root, "artifacts", "c64-basic-dap");
 mkdirSync(folder, { recursive: true });
@@ -45,7 +40,7 @@ async function session(video) {
     const stopped = async reason => assert.equal((await event("stopped")).reason, reason);
     try {
         await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
-        await request("launch", { machine: "c64", video, romDirectory, sdkRoms, controllers: false, basic: file, stopOnEntry: true, speed: "max" });
+        await request("launch", { machine: "c64", video, sdkRoms, controllers: false, basic: file, stopOnEntry: true, speed: "max" });
         await request("configurationDone");
 
         // The BASIC thread, stopped on the first statement, in the file's own line.

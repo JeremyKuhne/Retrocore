@@ -106,8 +106,9 @@ bytes read and encodes the bytes written. Each mechanism steps its head a half t
 - **ROMs:** each unit runs its own ROMs. The 4040's are MAME's `c4040` set: DOS 2.0 (901468-14 to -16), the
   controller's 901466-04 and the GCR PROM 901467. The 2040's are its `c2040` set: DOS 1.2 (901468-06 and -07, at
   `$6000`, with the first socket empty), the controller's 901466-01 and the same PROM. They load from
-  `driveRomDirectory`, else `romDirectory` or `RETROCORE_PET_ROMS`: the directory, its `c4040` or `c2040` folder,
-  or one beside it. There are no SDK sources for the drives' ROMs, so a unit needs the dumps.
+  `driveRomDirectory`, else the folder the PET's dumps are looked for in, whatever `roms` says: the directory, its
+  `c4040` or `c2040` folder (and for the 4040, its `pet2001n` or `pet4016` folder), or one beside it, each model's set
+  on its own. There are no SDK sources for the drives' ROMs, so a unit needs the dumps.
 - **DOS 1** reads a disk only once the `I` command has initialized it, as `OPEN 15,8,15,"I0":CLOSE 15` does; until
   then a LOAD waits for good. DOS 2 initializes a disk itself.
 
@@ -182,10 +183,12 @@ and 3, and constants) and name each other's routines through `EditorEntries.asm`
 round from the 2001-N's: capitals at `$01-$1A` and lowercase at `$41-$5A`. BASIC 1's editor stores an unshifted letter
 at `$01-$1A`, so on a 2001 in the lowercase set, unshifted letters show as capitals and shifted ones as lowercase.
 
-By default, every PET model's ROMs are built from these SDK sources; matching dumps can also be loaded from a directory
-under MAME's names: `romDirectory`, or `RETROCORE_PET_ROMS`, in the directory itself or its
+Without dumps, every PET model's ROMs are built from these SDK sources; matching dumps can also be loaded from a
+directory under MAME's names: `romDirectory`, or `RETROCORE_PET_ROMS`, in the directory itself or its
 `pet2001`, `pet2001n`, `pet4016` and `pet4032b` folders. A blank `romDirectory`, as `${env:RETROCORE_PET_ROMS}` gives when the variable is
-not set, names no dumps.
+not set, names no dumps; without either, the dumps in the cache's `pet-roms/extract` folder are used when they load.
+The launch's `roms` chooses: `auto` (the default), `sdk` to build from the sources whatever dumps there are, or
+`dumps` to refuse the launch without them.
 
 | Model | Files |
 | --- | --- |

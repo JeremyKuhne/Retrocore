@@ -91,6 +91,11 @@ internal sealed partial class C64DebugTarget
     /// </summary>
     internal int KernalRevision { get; set; } = 3;
 
+    /// <summary>
+    ///  Gets or sets whether the ROMs were built from the SDK's sources rather than loaded from dumps.
+    /// </summary>
+    internal bool SdkRoms { get; set; }
+
     /// <inheritdoc/>
     public string ThreadName => _machine.Model == VicIIModel.Mos6569 ? "C64 (PAL) 6510" : "C64 6510";
 
@@ -264,7 +269,7 @@ internal sealed partial class C64DebugTarget
     ///   BASIC, as two modules over the one assembly: its chip at <c>$A000-$BFFF</c>, which applies while the PLA maps
     ///   BASIC there, and its part of the kernal's chip from <c>$E000</c>, which applies while the PLA maps the kernal.
     ///   So a breakpoint on a line of BASIC's source stops only while the chip that holds the line is mapped, not in a
-    ///   copy of BASIC a program has made in the RAM under it. The kernal has no source until phase C3b.
+    ///   copy of BASIC a program has made in the RAM under it. The debugger steps into the kernal's source from phase C4g.
     ///  </para>
     /// </remarks>
     public void AddSdkModules(DebugInfo debug, string? directory)
@@ -395,9 +400,9 @@ internal sealed partial class C64DebugTarget
             new(
                 "rom",
                 "ROM",
-                $"BASIC 2 901226-01 and kernal 901227-0{KernalRevision}",
-                "The dumps in romDirectory or RETROCORE_C64_ROMS, under MAME's names; the launch's kernal option "
-                    + "chooses the revision."),
+                $"BASIC 2 901226-01 and kernal 901227-0{KernalRevision}" + (SdkRoms ? ", from the SDK's sources" : ""),
+                "MAME's dumps, from romDirectory, RETROCORE_C64_ROMS or the cache's c64-roms folder, or the SDK's build "
+                    + "of the same chips; the launch's roms option chooses, and its kernal option the revision."),
             new(
                 "memory",
                 "Memory",

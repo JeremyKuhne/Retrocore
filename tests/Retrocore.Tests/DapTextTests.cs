@@ -459,7 +459,8 @@ public sealed class DapTextTests
         client.Request("initialize", []);
         Launch(client, new JsonObject
         {
-            ["machine"] = "pet", ["model"] = model, ["textOnly"] = true, ["stopOnEntry"] = true, ["sound"] = "off", ["speed"] = "max"
+            ["machine"] = "pet", ["model"] = model, ["textOnly"] = true, ["stopOnEntry"] = true, ["sound"] = "off", ["speed"] = "max",
+            ["diskUnits"] = new JsonArray()
         });
 
         const string Line = "PRINT \"BOOKKEEPER\"\n";

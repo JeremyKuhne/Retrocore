@@ -80,17 +80,9 @@ public class DebugTargetVideoSizeTests
         _ => throw new ArgumentException(machine, nameof(machine))
     };
 
-    // The 64 needs MAME's c64 set; without it the test is inconclusive.
-    private static C64DebugTarget C64()
-    {
-        C64MachineTests.Machine();
-        return C64DebugTarget.Launch(new()
-        {
-            ["romDirectory"] = C64MachineTests.RomRoot,
-            ["controllers"] = false,
-            ["sound"] = "off"
-        });
-    }
+    // The 64 on the ROMs the host chooses, with no controller thread or sound.
+    private static C64DebugTarget C64() =>
+        C64DebugTarget.Launch(new() { ["controllers"] = false, ["sound"] = "off" });
 
     // The Model 100 needs its ROM, which isn't part of Retrocore; without it the test is inconclusive.
     private static Trs80Model100DebugTarget Model100()

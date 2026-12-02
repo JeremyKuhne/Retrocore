@@ -19,9 +19,10 @@ internal sealed partial class Vic20DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   <c>video</c> is <c>ntsc</c> (the 6560, the default) or <c>pal</c> (the 6561). The ROMs are the dumps in
-    ///   <c>romDirectory</c> (or <c>RETROCORE_VIC20_ROMS</c>) under MAME's names, in the directory or in its
-    ///   <c>vic20</c> (NTSC) or <c>vic20p</c> (PAL) folder; without them, they are built from the SDK's sources.
+    ///   <c>video</c> is <c>ntsc</c> (the 6560, the default) or <c>pal</c> (the 6561). The ROMs are MAME's dumps or
+    ///   the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>,
+    ///   <c>RETROCORE_VIC20_ROMS</c> or the cache's <c>vic20-roms/extract</c>, each holding the dumps under MAME's
+    ///   names in the folder or its <c>vic20</c> (NTSC) or <c>vic20p</c> (PAL) folder.
     ///   <c>ramExpansion</c> is <c>none</c> (the default), <c>3k</c>, <c>8k</c>, <c>16k</c>, <c>24k</c> or <c>32k</c>
     ///   (3K and 24K).
     ///  </para>
@@ -57,38 +58,15 @@ internal sealed partial class Vic20DebugTarget
             _ => throw new ArgumentException("ramExpansion must be none, 3k, 8k, 16k, 24k or 32k.")
         };
 
-        // A blank romDirectory, as ${env:RETROCORE_VIC20_ROMS} gives when it is not set, names no dumps.
-        string? directory = args.String("romDirectory");
-        if (string.IsNullOrWhiteSpace(directory))
-        {
-            directory = Environment.GetEnvironmentVariable("RETROCORE_VIC20_ROMS");
-        }
-
-        bool sdkRoms = string.IsNullOrWhiteSpace(directory);
         string sdk = SdkDirectory(args.String("sdkRoms") is { } given ? Path.GetFullPath(given) : null);
-        Vic20Roms roms;
-        if (directory is null || sdkRoms)
-        {
-            roms = Vic20SdkModules.BuildRoms(standard, sdk);
-        }
-        else
-        {
-            string folder = DumpFolder(Path.GetFullPath(directory), standard);
-            try
-            {
-                roms = Vic20Roms.LoadFromDirectory(folder, standard);
-            }
-            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-            {
-                string chip = exception is FileNotFoundException missing ? Path.GetFileName(missing.FileName) ?? "A chip" : folder;
-                throw new ArgumentException(
-                    $"{chip} is missing; romDirectory needs MAME's {(standard == VicVideoStandard.Ntsc ? "vic20" : "vic20p")} ROM set.");
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                throw new ArgumentException($"romDirectory's chips cannot be read: {exception.Message}");
-            }
-        }
+        (Vic20Roms roms, string? directory) = LaunchRoms.Choose(
+            args,
+            "RETROCORE_VIC20_ROMS",
+            "vic20-roms",
+            dumps => LoadRoms(dumps, standard),
+            () => Vic20SdkModules.BuildRoms(standard, sdk));
+
+        bool sdkRoms = directory is null;
 
         (Vic20Cartridge? cartridge, string? cartridgeName) = LoadCartridge(args);
         Vic20Machine machine = new(roms, standard, expansion, cartridge);
@@ -111,7 +89,7 @@ internal sealed partial class Vic20DebugTarget
         // The drives' DOS source beside the VIC-20's, as the SDK and the repository lay them out.
         string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
         target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
-        target.LaunchDisks(args, sdkRoms ? Environment.GetEnvironmentVariable("RETROCORE_VIC20_ROMS") : directory);
+        target.LaunchDisks(args, directory ?? LaunchRoms.Folder(args, "RETROCORE_VIC20_ROMS", "vic20-roms"));
         if (args.String("cassette") is { } tape) { CommodoreTapeMedia.Insert(machine.Cassette, tape); }
 
         // Power-up's reset sequence takes seven cycles, after which the kernal's first instruction is next.
@@ -208,6 +186,26 @@ internal sealed partial class Vic20DebugTarget
     ///  Gets whether BASIC's screen shows its READY prompt on a line of its own.
     /// </summary>
     internal bool ShowsReady => _machine.ReadTextScreen().Any(line => line.TrimEnd() == "READY.");
+
+    // MAME's dumps for a standard, from a directory or its set's folder.
+    private static Vic20Roms LoadRoms(string directory, VicVideoStandard standard)
+    {
+        string folder = DumpFolder(directory, standard);
+        try
+        {
+            return Vic20Roms.LoadFromDirectory(folder, standard);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            string chip = exception is FileNotFoundException missing ? Path.GetFileName(missing.FileName) ?? "A chip" : folder;
+            throw new ArgumentException(
+                $"{chip} is missing; romDirectory needs MAME's {(standard == VicVideoStandard.Ntsc ? "vic20" : "vic20p")} ROM set.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new ArgumentException($"romDirectory's chips cannot be read: {exception.Message}");
+        }
+    }
 
     // The folder of a standard's chips: the directory, or its MAME set's folder.
     private static string DumpFolder(string directory, VicVideoStandard standard)

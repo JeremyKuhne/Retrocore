@@ -356,7 +356,7 @@ internal sealed partial class Vic20DebugTarget
                 "Processor",
                 ntsc ? "6502 at 1.02 MHz" : "6502 at 1.11 MHz",
                 "The board's processor, clocked from the VIC's crystal: NTSC's 14.318 MHz divided by 14, PAL's 4.434 MHz divided by 4."),
-            new("rom", "ROM", RomText(), "The dumps in romDirectory or RETROCORE_VIC20_ROMS, under MAME's names; without them, built from the SDK's sources."),
+            new("rom", "ROM", RomText(), "MAME's dumps, from romDirectory, RETROCORE_VIC20_ROMS or the cache's vic20-roms folder, or the SDK's build of the same chips; the launch's roms option chooses."),
             new("memory", "Memory", MemoryText(machine.Bus.Expansion), "The launch's ramExpansion option: none, 3k, 8k, 16k, 24k or 32k."),
             new("sound", "Sound", SoundMode == "off" ? "off" : "the VIC's four voices", "The launch's sound option: speaker plays the VIC's three tones and noise, as the TV does; off is silent."),
             new("cassette", "Cassette", "C2N Datasette", "The Datasette on the cassette port.", [machine.Cassette.Id]),

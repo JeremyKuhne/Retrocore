@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// Commodore 64 DAP integration, on MAME's c64 ROM set (in RETROCORE_C64_ROMS or ~/Retrocore/c64-roms/extract, never
-// committed): boots BASIC 2 to READY. with 38911 bytes free on NTSC, shows the VIC-II's picture in colour and the
+// Commodore 64 DAP integration, on the ROMs the debug host chooses (MAME's c64 set in RETROCORE_C64_ROMS or the
+// cache's c64-roms/extract, never committed, or the SDK's build of the same chips): boots BASIC 2 to READY. with 38911 bytes free on NTSC, shows the VIC-II's picture in colour and the
 // VIC-II's, SID's and CIAs' registers in the Chips scope, stops in BASIC's source (the SDK's C64/Basic.asm and the
 // shared modules) in its chip and in its part of the kernal's chip, stops in BASIC through the basic: bank and BASIC's
 // source only while BASIC is mapped and through the ram: bank only while RAM is, stops where the machine resets, warm
@@ -21,11 +21,10 @@ const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Commodore", "Roms");
 const coldStart = join(sdkRoms, "Basic", "Commodore.KernalStartup.asm");
 const formatFac = join(root, "src", "Retrocore.Basic", "Roms", "Microsoft6502Basic", "MsBasic.OutputCore.asm");
-const romDirectory = process.env.RETROCORE_C64_ROMS || join(homedir(), "Retrocore", "c64-roms", "extract");
-if (!existsSync(join(romDirectory, "c64", "901226-01.u3"))) {
-    console.error(`C64 DAP integration needs MAME's c64 set unzipped as c64 in ${romDirectory} (RETROCORE_C64_ROMS).`);
-    process.exit(1);
-}
+// The ROMs are the host's choice: MAME's dumps from RETROCORE_C64_ROMS or the cache's c64-roms folder, or the SDK's
+// build of the same chips.
+const cache = process.env.RETROCORE_CACHE || join(homedir(), "Retrocore");
+const dumpRoot = process.env.RETROCORE_C64_ROMS || join(cache, "c64-roms", "extract");
 
 const { request, event, events, fail, close, failure } = startDap(root);
 let last = "";
@@ -94,7 +93,7 @@ async function launch(args, filters) {
     events.length = 0;
     await request("setExceptionBreakpoints", { filters: filters ?? [] });
     await request("launch", {
-        machine: "c64", romDirectory, sdkRoms, controllers: false, stopOnEntry: false, speed: "max", ...args,
+        machine: "c64", sdkRoms, controllers: false, stopOnEntry: false, speed: "max", ...args,
     });
     await request("configurationDone");
 }
@@ -110,13 +109,13 @@ async function variables(reference) {
 
 const prg = join(tmpdir(), `retrocore-c64-${process.pid}.prg`);
 const disk = join(tmpdir(), `retrocore-c64-${process.pid}.d64`);
-const driveRoms = [join(romDirectory, "c1541"), join(romDirectory, "c64", "c1541")]
-    .find(folder => existsSync(join(folder, "325302-01.uab4"))) ?? join(romDirectory, "c1541");
+const driveRoms = [join(dumpRoot, "c1541"), join(dumpRoot, "c64", "c1541")]
+    .find(folder => existsSync(join(folder, "325302-01.uab4"))) ?? join(dumpRoot, "c1541");
 const hello = join(tmpdir(), `retrocore-c64-${process.pid}.asm`);
 try {
     await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
-    await assert.rejects(request("launch", { machine: "c64", romDirectory, video: "secam" }), /video must be ntsc or pal/);
-    await assert.rejects(request("launch", { machine: "c64", romDirectory, sid: "6582" }), /sid must be 6581 or 8580/);
+    await assert.rejects(request("launch", { machine: "c64", video: "secam" }), /video must be ntsc or pal/);
+    await assert.rejects(request("launch", { machine: "c64", sid: "6582" }), /sid must be 6581 or 8580/);
     await assert.rejects(request("launch", { machine: "c64", romDirectory: tmpdir() }), /901226-01\.u3 is missing/);
 
     // Boot: BASIC 2's banner, the free bytes and READY.
@@ -130,7 +129,8 @@ try {
     ]);
     assert.equal(hardware.serial8.value, "empty", "no drive unless the launch asks for one");
     assert.equal(hardware.video.value, "NTSC, the 6567R8");
-    assert.equal(hardware.rom.value, "BASIC 2 901226-01 and kernal 901227-03");
+    assert.ok(hardware.rom.value.startsWith("BASIC 2 901226-01 and kernal 901227-03"), hardware.rom.value);
+    console.log(`The 64 runs ${hardware.rom.value}.`);
     assert.equal(hardware.memory.value, "64 KB, with BASIC, I/O and the kernal mapped");
 
     // A stop shows the VIC-II's picture in colour, and the chips' registers.
@@ -281,7 +281,7 @@ try {
         ""
     ].join("\n"));
     events.length = 0;
-    await request("launch", { machine: "c64", romDirectory, controllers: false, source: hello, stopOnEntry: true, speed: "max" });
+    await request("launch", { machine: "c64", controllers: false, source: hello, stopOnEntry: true, speed: "max" });
     await request("setExceptionBreakpoints", { filters: [] });
     await request("configurationDone");
     assert.equal((await event("stopped")).reason, "entry");
@@ -341,10 +341,10 @@ try {
             /does not support add1540/);
 
         await assert.rejects(
-            request("launch", { machine: "c64", romDirectory, controllers: false, ...drives, diskUnits: [12] }),
+            request("launch", { machine: "c64", controllers: false, ...drives, diskUnits: [12] }),
             /diskUnits holds different device numbers, 8 to 11/);
         await assert.rejects(
-            request("launch", { machine: "c64", romDirectory, controllers: false, ...drives, diskModel: "1540" }),
+            request("launch", { machine: "c64", controllers: false, ...drives, diskModel: "1540" }),
             /diskModel is 1541 on the 64/);
     }
 

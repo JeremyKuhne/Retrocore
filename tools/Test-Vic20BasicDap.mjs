@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// VIC-20 BASIC through the debug adapter, from the SDK's sources, on NTSC and PAL, unexpanded and with the 3K, 8K
-// and 32K expansions, which move BASIC's program to $0401 and $1201: a file launched on the BASIC thread, stopping
-// on its first statement; stepping statement by statement through colons; a breakpoint inside a GOSUB, with the GOSUB's
-// frame below it; the variables and the FOR loop; the program in memory read and written as text; an error with
-// BASIC's message, which the VIC-20 finds by number; Step Into on SYS stopping in the machine code; and a statement
-// started once though an interrupt returns to GONE.
+// VIC-20 BASIC through the debug adapter, on the ROMs the debug host chooses, on NTSC and PAL, unexpanded and with the
+// 3K, 8K and 32K expansions, which move BASIC's program to $0401 and $1201: a file launched on the BASIC thread,
+// stopping on its first statement; stepping statement by statement through colons; a breakpoint inside a GOSUB, with
+// the GOSUB's frame below it; the variables and the FOR loop; the program in memory read and written as text; an error
+// with BASIC's message, which the VIC-20 finds by number; Step Into on SYS stopping in the machine code; and a
+// statement started once though an interrupt returns to GONE.
 
 import { startDap } from "./DapClient.mjs";
 import { resolve, join } from "node:path";

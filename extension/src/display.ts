@@ -373,7 +373,7 @@ window.addEventListener('message',event=>{
     if(event.data&&typeof event.data.basic==='boolean'){document.getElementById('basic').hidden=!event.data.basic;return;}
     if(event.data&&event.data.ended){showOff(event.data.ended);return;}
     off.hidden=true;
-    // A VIC-20 that changes standard changes its frame's size too, and a 64 that changes VIC-II its frame's lines.
+    // A VIC-20 that changes standard changes its frame's size too, and a 64 whose VIC-II changes its frame's lines.
     const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard
         ||(event.data?.machine==='c64'&&c64Lines(lastFrame)!==c64Lines(event.data));
     lastFrame=event.data;draw(lastFrame);

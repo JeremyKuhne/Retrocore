@@ -704,6 +704,44 @@ fixed by what the programs measure; the rest of C1e works through the programs s
 - **Done when** LOAD and SAVE work to tape and disk, the 1541 demo disk runs, a sample of disk fast loaders and turbo
   tapes from MAME's lists loads, and a sample of each cartridge type starts.
 
+Built in steps, each a pull request reviewed before the next (started 2026-12-02 after "Build phase C2"):
+
+1. **C2a. The 1541 on the serial bus.** The VIC-20's `Cbm1541` on CIA 2, so LOAD and SAVE work to disk, the 1541
+   demo disk runs, and a sample of the `c64_flop` list's fast loaders loads.
+2. **C2b. The Datasette** on the 6510's port and CIA 1's FLAG: LOAD and SAVE to tape, then turbo tapes from the
+   `c64_cass` list.
+3. **C2c. `.crt` cartridges:** 8 KB, 16 KB and Ultimax, then the bank-switched types above, from the `c64_cart` list.
+
+Fetched for C2 on 2026-12-02, shown before they were fetched: MAME 0.264's `c64`, `c64p` and `c1541` sets into
+`c64-roms`, and MAME 0.202's `c64_flop`, `c64_cass` and `c64_cart` lists into `c64-media`, each with a `README.txt`
+of its sources and hashes.
+
+**C2a built 2026-12-02.** `C64Machine.AddDisk` and `RemoveDisk` put the VIC-20's `Cbm1541` on the 64's serial bus as
+devices 8-11, unchanged: the bus already pulled ATN, CLK and DATA from CIA 2's PA3-PA5 and read CLK and DATA on PA6 and
+PA7 at each of its reads. Each drive runs at its 1 MHz against the 64's 14.318 MHz / 14 or 17.734 MHz / 18, counted
+without drift, after the 64's cycle, and the 64's reset resets the drives, as the bus's RESET line does. `Devices`
+lists the drives.
+
+- `C64DiskTests`: `LOAD"$",8` lists the 1541 demo disk on the 6567R8, 6567R56A and 6569; its HOW TO USE runs, and
+  C-64 WEDGE loads DOS 5.1, whose `@$` lists the disk. On a blank disk, `N` formats, SAVE, LOAD and VERIFY work and
+  `R`, `S`, `V` and `I` answer, on NTSC and PAL; two drives list their own disks, and one taken off the bus is not
+  present; the c64demo and Boulder Dash disks load.
+- Fast loaders, which put code in the drive and move bytes over CLK and DATA on their own timing: the 1660 modem demo
+  (NTSC, as its loader is timed for it), 2nd Reality on both standards, and Bounty Bob Strikes Back. Bounty Bob's
+  loader shows the drive's ATN acknowledge works as the board wires it: it sets port B's directions from the write
+  protect sensor, so on a writable disk, a copy, ATNA is an input that floats high into the XOR gate, which pulls
+  DATA whenever the 64 lets ATN go, and the copy stops with the loader's checksum error. The list's disks go in
+  write protected for this, as MAME mounts its originals.
+- Run over the whole `c64_flop` list (`LOAD"*",8,1` and RUN, 40 emulated seconds each): most disks reach their menus
+  or title screens. Not loading yet: Defender of the Crown (V-MAX!) and Rambo III, whose protected loaders run on in
+  the drive without finishing; Bionic Commando reached its menu once and stopped at its first screen in the test.
+  Expected failures: the 1660 and 1670 demos on PAL (NTSC loaders), the Finnish school programs and the Magic Voice
+  demo (they need the Magic Voice module), and disks whose first file is not a program (`1764demo`, `geckos`).
+- Speed: no measurable cost without a drive (10 emulated seconds after `READY.`, about 9-12 times real time on
+  both branches, interleaved on a four-core container, where runs differ by 20%); about 7 times real time with a
+  1541 attached.
+- PGO: no refresh. Nothing the profile trains changed; the new code runs only on the 64.
+
 #### C3. ROM sources
 
 - `C64/Basic.asm` (901226-01), over the shared Commodore modules.

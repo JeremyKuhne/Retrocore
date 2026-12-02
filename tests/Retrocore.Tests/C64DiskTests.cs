@@ -41,7 +41,8 @@ public class C64DiskTests
     internal static Cbm1541Roms DriveRoms()
     {
         string directory = Path.Join(C64MachineTests.RomRoot, "c1541");
-        if (!File.Exists(Path.Join(directory, "325302-01.uab4")) || !File.Exists(Path.Join(directory, "901229-06 aa.uab5")))
+        string[] chips = ["325302-01.uab4", "901229-06 aa.uab5"];
+        if (!chips.All(chip => File.Exists(Path.Join(directory, chip))))
         {
             Assert.Inconclusive("MAME's c1541 set is missing; unzip it as c1541 beside the c64 set.");
         }
@@ -208,6 +209,78 @@ public class C64DiskTests
     }
 
     /// <summary>
+    ///  Fast loaders from MAME's <c>c64_flop</c> list, which upload code to the drive and move bytes over CLK and DATA
+    ///  on their own timing, load their programs to their menus or title screens. The disks go in write protected, as
+    ///  MAME mounts a list's originals, which had no notch. The 1660 and 1670 modem demos time their loader for NTSC,
+    ///  so they run on the 6567R8.
+    /// </summary>
+    /// <param name="software">The list's name for the disk.</param>
+    /// <param name="model">The VIC-II.</param>
+    /// <param name="text">Text the program's screen shows once it has loaded.</param>
+    [TestMethod]
+    [DataRow("1660demo", VicIIModel.Mos6567R8, "FTER VIEWING THE MAIN MENU")]
+    [DataRow("2ndreal", VicIIModel.Mos6567R8, "1 - AUTOSTART DEMO")]
+    [DataRow("2ndreal", VicIIModel.Mos6569, "1 - AUTOSTART DEMO")]
+    public void FastLoadersLoad(string software, VicIIModel model, string text)
+    {
+        (C64Machine machine, Cbm1541 drive) = Machine(model);
+        bool ranInDrive = LoadAndRun(machine, drive, software, writeProtected: true, seconds: 60, text);
+        Shows(machine, drive, text);
+        ranInDrive.Should().BeTrue("the loader ran code it put in the drive's RAM");
+    }
+
+    /// <summary>
+    ///  Bounty Bob Strikes Back's loader sets the drive's port B directions from the write protect sensor, so that
+    ///  on a disk with a notch, a copy, ATNA becomes an input: it floats high into the 1541's XOR gate, which then
+    ///  pulls DATA whenever the 64 lets ATN go, and the loader's bytes reach the 64 with bits 2 and 6 set. The
+    ///  original, protected, loads; the copy stops with the loader's checksum error, which it writes into the screen at
+    ///  <c>$065D</c> in ASCII.
+    /// </summary>
+    /// <param name="writeProtected">Whether the disk is protected, as the original was.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    public void BountyBobChecksTheWriteProtectThroughAtna(bool writeProtected)
+    {
+        (C64Machine machine, Cbm1541 drive) = Machine(VicIIModel.Mos6569);
+        LoadAndRun(machine, drive, "bbsb", writeProtected, seconds: 60, until: null);
+        byte[] message = [.. Enumerable.Range(0x065D, 14).Select(address => machine.Bus.Peek((ushort)address))];
+        bool failed = message.AsSpan().SequenceEqual("CHECKSUM ERROR"u8);
+        failed.Should().Be(!writeProtected, Screen(machine));
+    }
+
+    // Puts a disk from MAME's list in, loads its first program with LOAD"*",8,1, RUNs it, and runs for up to the
+    // seconds given or until the screen shows the text; returns whether the drive ran code from its RAM meanwhile.
+    private static bool LoadAndRun(
+        C64Machine machine,
+        Cbm1541 drive,
+        string software,
+        bool writeProtected,
+        int seconds,
+        string? until)
+    {
+        (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(Image(software));
+        drive.Drive.Insert(disk, software, codec.Format);
+        drive.Drive.SetWriteProtected(writeProtected);
+        C64MachineTests.RunToReady(machine);
+        C64MachineTests.Type(machine, "LOAD\"*\",8,1\r");
+        WaitForReady(machine);
+        C64MachineTests.Type(machine, "RUN\r");
+        bool ranInDrive = false;
+        for (int tenth = 0; tenth < seconds * 10; tenth++)
+        {
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
+            ranInDrive |= drive.Processor.Registers.ProgramCounter < 0x0800;
+            if (until is not null && Screen(machine).Contains(until, StringComparison.Ordinal))
+            {
+                break;
+            }
+        }
+
+        return ranInDrive;
+    }
+
+    /// <summary>
     ///  Runs until the screen's last <c>READY.</c> is below the last line typed, for up to 120 emulated seconds.
     /// </summary>
     /// <param name="machine">The machine.</param>
@@ -217,14 +290,20 @@ public class C64DiskTests
         {
             machine.RunFor(TimeSpan.FromSeconds(0.1));
 
-            // The kernal's cursor row, at $D6; the line above it reads READY. once the command is done.
-            int row = machine.Bus.Peek(0xD6);
-            string[] screen = machine.ReadTextScreen();
-            if (row > 0 && screen[row - 1].StartsWith("READY.", StringComparison.Ordinal) && !machine.Keyboard.IsTyping)
+            if (IsReady(machine))
             {
                 return;
             }
         }
+    }
+
+    // Whether the line above the kernal's cursor row, at $D6, reads READY., as it does once a command is done.
+    private static bool IsReady(C64Machine machine)
+    {
+        int row = machine.Bus.Peek(0xD6);
+        return row is > 0 and < 25
+            && !machine.Keyboard.IsTyping
+            && machine.ReadTextScreen()[row - 1].StartsWith("READY.", StringComparison.Ordinal);
     }
 
     // LOAD "$" from a device and LIST, which must show the disk's blocks free, as its BAM counts them.
@@ -277,7 +356,8 @@ public class C64DiskTests
     /// <returns>The image.</returns>
     internal static byte[] Image(string software, string? entry = null)
     {
-        string zip = Path.Join(ExternalTestData.Root, "c64-media", "extract", "c64_flop", "c64_flop", software + ".zip");
+        string list = Path.Join(ExternalTestData.Root, "c64-media", "extract", "c64_flop", "c64_flop");
+        string zip = Path.Join(list, software + ".zip");
         if (!File.Exists(zip))
         {
             Assert.Inconclusive("MAME's c64_flop list is missing; see c64-media's README.");

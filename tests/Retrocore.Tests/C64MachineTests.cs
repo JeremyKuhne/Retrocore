@@ -45,7 +45,7 @@ public class C64MachineTests
     }
 
     /// <summary>
-    ///  The unfinished 64 (no devices, unknown to the debugger) stays out of the public API, so no host
+    ///  The unfinished 64 (unknown to the debugger) stays out of the public API, so no host
     ///  can pick it up as a supported machine.
     /// </summary>
     [TestMethod]

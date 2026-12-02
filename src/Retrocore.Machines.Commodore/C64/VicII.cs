@@ -905,12 +905,12 @@ public sealed class VicII : IVideoSource
     private int Wrap(int x) => x < 0 ? x + _lineDots : x >= _lineDots ? x - _lineDots : x;
 
     // The sprite sequencer's events at a dot. The chip's cycle for them begins at a cycle's fifth dot here, so the
-    // first four dots are the last four of its previous cycle. In a sprite's p-access cycle it halts from the fourth of
-    // its dots; in its s-access cycle it stops showing from the third, its shift register takes the bytes fetched at
-    // the fifth, and it starts again from the eighth. The priority and X expansion bits reach the sequencer at the
-    // seventh dot, multicolour at the eighth, and X at the cycle's end: so a processor's write reaches them in the next
-    // cycle. VICE's spritegap programs, Krestage's ninth sprite in its spritex testsuite and its spritex X tests
-    // measure these.
+    // first four dots are the last four of its previous cycle. Counting the chip's cycle's dots: in a sprite's p-access
+    // cycle it halts from the fourth; in its s-access cycle it stops showing from the third, its shift register takes
+    // the bytes fetched at the fifth, and it starts again from the eighth. The priority and X expansion bits reach the
+    // sequencer at the seventh dot, multicolour at the eighth, and X at the cycle's end: so a processor's write reaches
+    // them in the next cycle. VICE's spritegap programs, Krestage's ninth sprite in its spritex testsuite and its
+    // spritex X tests measure these.
     private void SpriteEvents(int cycle, int previous, int dot)
     {
         switch (dot)

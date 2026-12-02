@@ -867,9 +867,10 @@ gives the cartridge I/O 2 as well as I/O 1, writes to ROML and ROMH in Ultimax, 
   Action Replay Mk2-Mk4 boards and other
   freezers. The Final Cartridge III's and Final Cartridge's freezes are modelled but tested only on the bus, not
   through their ROMs.
-- Speed, timed by hand as for C2c, against C2c's head timed again alongside: no measurable cost from the cartridge's
-  NMI line, which the 64 now reads each cycle; the branch's medians 9.7 (NTSC) and 10.9 (PAL) times real time against
-  C2c's 9.7 and 11.3 in the same runs.
+- Speed, timed by hand as for C2c, against C2c's head timed again alongside, twice: the cartridge's NMI line, which
+  the 64 now reads each cycle, and the freeze's check of the processor's reads cost little if anything. The medians
+  were 9.7 and 10.0 (NTSC) against C2c's 9.7 and 10.2, and 10.9 and 10.5 (PAL) against 11.3 and 11.0: within the
+  four-core container's noise, though PAL came out 4-5% slower both times.
 - PGO: no refresh, as for C2a.
 
 **C2 done 2026-12-02.** Its "Done when" holds: LOAD and SAVE work to tape (C2b) and disk (C2a), the 1541 demo disk

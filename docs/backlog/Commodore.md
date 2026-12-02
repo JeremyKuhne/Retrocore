@@ -825,18 +825,20 @@ Ultimax gives the VIC-II ROMH's last 4K at `$3000` of each bank. A reset shows b
   control options only so; read as two chips sharing the bank's low bits, it hung. Magic Desk: bits 0-6 choose the
   bank, bit 7 takes the cartridge out. Fun Play: bits 3-5 and 0 choose it, `$86` takes it out. System 3: the address
   written chooses it. Dinamic: the address read chooses it (a debugger's peek does not). A bank number wraps at the
-  cartridge's banks.
+  next power of two of the cartridge's banks, and a bank a dump leaves out reads as open bus.
 - `C64CartridgeTests`: every kind round-trips through `.crt`; malformed files are refused; the bus maps and switches
   each type; and a sample of each type from MAME's `c64_cart` list, written as `.crt` and read back, starts and shows
   its screen: Dead Test (Ultimax), Print Technik Help (8K), Block Copy (16K), Magic Desk and Megafun (Magic Desk),
   Chase HQ II (Ocean, 256K in 16K mode), Fun Play, the C64 Game System (System 3) and After the War (Dinamic). The
-  cartridges' boards come from MAME 0.202's `c64_cart.xml`, fetched into `c64-media\hash`, shown before fetching.
+  cartridges' boards come from MAME 0.202's `c64_cart.xml`, fetched into `c64-media/hash`, shown before fetching;
+  without it, the list or the 64's ROMs, those tests are inconclusive.
 - Run by hand, not as tests: Batman, Robocop 2, Shadow of the Beast (Ocean), Last Ninja Remix (System 3), the Magic
-  Desk games and Power Play start too. The Terminator 2 multicart (Ocean, 512K) waits in its own code with a blank
-  screen.
-- The debugger's launch option for a cartridge is C4e's.
-- Speed, timed once by hand against C2b's head (three interleaved rounds of three runs each of NTSC and PAL, ten
-  emulated seconds after `READY.`): no measurable cost, medians 9.5 and 10.3 times real time against 9.8 and 10.0.
+  Desk games and Power Play start too. The Terminator 2 multicart (Ocean, 512K) has not been seen to start: it runs
+  its own code in ROML with the screen blank, which is not yet looked into.
+- The debugger's launch option for a cartridge is left to C4e.
+- Speed, timed by hand as for C2b, against C2b's head (three interleaved rounds of three runs each of NTSC and PAL,
+  ten emulated seconds after `READY.`): no measurable cost, the branch's medians 9.5 (NTSC) and 10.3 (PAL) times real
+  time against C2b's 9.8 and 10.0.
   The per-cycle paths change only where the PLA maps the cartridge.
 - PGO: no refresh, as for C2a.
 

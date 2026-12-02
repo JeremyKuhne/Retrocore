@@ -26,8 +26,8 @@ public class C64CartridgeTests
 {
     /// <summary>
     ///  Each kind of cartridge goes through VICE's <c>.crt</c> and back with the same type, lines and banks: an 8K, a
-    ///  16K and an Ultimax cartridge, a 256K Ocean cartridge, whose second chip loads at <c>$A000</c> as banks 16-31, and
-    ///  a 512K Magic Desk one.
+    ///  16K and an Ultimax cartridge, a 256K Ocean cartridge, whose second chip loads at <c>$A000</c> as banks 16-31,
+    ///  and a 512K Magic Desk one.
     /// </summary>
     [TestMethod]
     public void CrtRoundTrips()
@@ -54,16 +54,39 @@ public class C64CartridgeTests
             {
                 Select(cartridge, bank);
                 Select(read, bank);
-                read.ReadRomL(0x8123).Should().Be(cartridge.ReadRomL(0x8123), $"{cartridge.Name} bank {bank}'s ROML");
-                read.ReadRomH(0xA123).Should().Be(cartridge.ReadRomH(0xA123), $"{cartridge.Name} bank {bank}'s ROMH");
+                foreach (int offset in (int[])[0x0000, 0x0123, 0x1FFF])
+                {
+                    read.ReadRomL(0x8000 + offset).Should().Be(cartridge.ReadRomL(0x8000 + offset), cartridge.Name);
+                    read.ReadRomH(0xA000 + offset).Should().Be(cartridge.ReadRomH(0xA000 + offset), cartridge.Name);
+                }
             }
         }
 
-        // The 256K Ocean cartridge's banks are one run: bank 18 is its second chip's third bank, at $8000 and $A000.
-        C64Cartridge ocean = C64Cartridge.Load(cartridges[3].ToCrt());
-        ocean.WriteIo1(0xDE00, 0x80 | 18);
-        ocean.ReadRomL(0x8000).Should().Be(18);
-        ocean.ReadRomH(0xA000).Should().Be(18);
+        // The file itself, as VICE's format lays it out: the hardware number at $16, EXROM and GAME at $18 and $19,
+        // and each CHIP packet's bank and load address, a 16K cartridge's ROMH at $A000 and an Ultimax one's at $E000.
+        byte[] ocean = cartridges[3].ToCrt();
+        ocean[0x17].Should().Be(5);
+        (ocean[0x18], ocean[0x19]).Should().Be(((byte)0, (byte)0));
+        byte[] sixteen = cartridges[1].ToCrt();
+        (sixteen[0x18], sixteen[0x19]).Should().Be(((byte)0, (byte)0));
+        (sixteen[0x4C], sixteen[0x4D]).Should().Be(((byte)0x80, (byte)0x00), "ROML loads at $8000");
+        (sixteen[0x205C], sixteen[0x205D]).Should().Be(((byte)0xA0, (byte)0x00), "ROMH loads at $A000");
+        byte[] ultimax = cartridges[2].ToCrt();
+        (ultimax[0x18], ultimax[0x19]).Should().Be(((byte)1, (byte)0));
+        ultimax[0x4C].Should().Be(0xE0, "Ultimax's ROMH loads at $E000");
+        foreach ((C64Cartridge cartridge, int hardware) in cartridges.Skip(4).Zip((int[])[19, 7, 15, 17]))
+        {
+            cartridge.ToCrt()[0x17].Should().Be((byte)hardware, cartridge.Name);
+        }
+
+        // The 256K Ocean cartridge's banks are one run: bank 18 is its second chip's third bank, at $8000 and $A000;
+        // its second chip loads at $A000 as banks 16-31.
+        C64Cartridge read16 = C64Cartridge.Load(ocean);
+        read16.WriteIo1(0xDE00, 0x80 | 18);
+        read16.ReadRomL(0x8000).Should().Be(18);
+        read16.ReadRomH(0xA000).Should().Be(18);
+        int bank16 = 0x40 + (16 * (0x10 + 0x2000));
+        (ocean[bank16 + 10], ocean[bank16 + 11], ocean[bank16 + 12]).Should().Be(((byte)0, (byte)16, (byte)0xA0));
 
         static void Select(C64Cartridge cartridge, int bank)
         {
@@ -101,7 +124,12 @@ public class C64CartridgeTests
         Refused(With(good, 0x49, 1), "RAM");
         Refused(With(good, 0x4C, 0x90), "$9000");
         FluentActions.Invoking(() => C64Cartridge.Load(new byte[0x3000], "odd.bin"))
-            .Should().Throw<InvalidDataException>();
+            .Should().Throw<InvalidDataException>().Which.Message.Should().Contain("12288 bytes");
+
+        byte[] huge = [.. good];
+        huge[0x44] = 0x7F;
+        Refused(huge, "past");
+        Refused(With(good, 0x49, 3), "type 3");
 
         static byte[] With(byte[] bytes, int offset, byte value)
         {
@@ -119,10 +147,31 @@ public class C64CartridgeTests
     }
 
     /// <summary>
+    ///  A raw ROM with no <c>.crt</c> header is an 8K cartridge at <c>$8000</c>, a 16K one at <c>$8000-$BFFF</c>, or,
+    ///  when asked, an Ultimax one's ROMH, a 4K chip seen twice in its 8K.
+    /// </summary>
+    [TestMethod]
+    public void RawImagesLoadByTheirSize()
+    {
+        C64Cartridge eight = C64Cartridge.Load(Bank(1), "eight.bin");
+        (eight.ExRom, eight.Game).Should().Be((false, true));
+        eight.ReadRomL(0x8005).Should().Be(6);
+        eight.ReadRomH(0xA000).Should().BeNull();
+
+        C64Cartridge sixteen = C64Cartridge.Load([.. Bank(1), .. Bank(2)], "sixteen.bin");
+        (sixteen.ExRom, sixteen.Game).Should().Be((false, false));
+        sixteen.ReadRomH(0xA005).Should().Be(7);
+
+        C64Cartridge ultimax = C64Cartridge.Load(Bank(3)[..0x1000], "ultimax.bin", ultimax: true);
+        (ultimax.ExRom, ultimax.Game).Should().Be((true, false));
+        ultimax.ReadRomH(0xF005).Should().Be(ultimax.ReadRomH(0xE005)).And.Be(8);
+    }
+
+    /// <summary>
     ///  The bus maps the cartridge as the PLA does: an 8K cartridge's ROML at <c>$8000</c>, a 16K one's ROMH at
-    ///  <c>$A000</c> in BASIC's place, an Ultimax one's ROMH at <c>$E000</c> for the processor and at <c>$3000</c> of each
-    ///  of the VIC-II's banks; and each type switches its banks through I/O 1 as it should, Magic Desk's bit 7 and Fun
-    ///  Play's <c>$86</c> taking the cartridge out of the map, until a reset brings bank 0 back.
+    ///  <c>$A000</c> in BASIC's place, an Ultimax one's ROMH at <c>$E000</c> for the processor and at <c>$3000</c> of
+    ///  each of the VIC-II's banks; and each type switches its banks through I/O 1 as it should, Magic Desk's bit 7 and
+    ///  Fun Play's <c>$86</c> taking the cartridge out of the map, until a reset brings bank 0 back.
     /// </summary>
     [TestMethod]
     public void BusMapsAndSwitchesTheCartridge()
@@ -136,8 +185,11 @@ public class C64CartridgeTests
         bus.Peek(0xA000).Should().Be(0x22);
 
         bus = Bus(new(C64CartridgeType.Normal, exrom: true, game: false, [], [Bank(0x33)]));
-        bus.Peek(0xFFFC).Should().Be(0x33);
-        ((IVicIIMemory)bus).Fetch(0x3000).Should().Be(0x33, "the VIC-II sees ROMH's last 4K at $3000");
+        bus.Peek(0xFFFC).Should().Be(unchecked((byte)(0x33 + 0x1FFC)));
+        ((IVicIIMemory)bus).Fetch(0x3005).Should().Be(unchecked((byte)(0x33 + 0x1005)), "ROMH's last 4K at $3000");
+        bus.Cia2.Write(0x02, 0x03);
+        bus.Cia2.Write(0x00, 0x01);
+        ((IVicIIMemory)bus).Fetch(0x3005).Should().Be(unchecked((byte)(0x33 + 0x1005)), "in the VIC-II's other banks");
 
         bus = Bus(new(C64CartridgeType.Ocean, exrom: false, game: true, Banks(32, 0), []));
         bus.Write(0xDE00, 0x80 | 21);
@@ -148,6 +200,9 @@ public class C64CartridgeTests
         bus.Peek(0x8000).Should().Be(5);
         bus.Write(0xDE00, 0x80);
         bus.Area(0x8000).Should().Be(C64MemoryArea.Ram, "bit 7 lets EXROM go high");
+        bus.ResetDevices();
+        bus.Area(0x8000).Should().Be(C64MemoryArea.Cartridge, "a reset brings the cartridge back");
+        bus.Write(0xDE00, 0x80);
         bus.Write(0xDE00, 3);
         bus.Peek(0x8000).Should().Be(3, "a bank without bit 7 brings the cartridge back");
 
@@ -156,6 +211,8 @@ public class C64CartridgeTests
         bus.Peek(0x8000).Should().Be(13, "bits 3-5 are the bank's low bits and bit 0 its fourth");
         bus.Write(0xDE00, 0x86);
         bus.Area(0x8000).Should().Be(C64MemoryArea.Ram, "$86 switches the cartridge off");
+        bus.Write(0xDE00, 0x00);
+        bus.Peek(0x8000).Should().Be(0, "$00 switches it on again at bank 0");
 
         bus = Bus(new(C64CartridgeType.System3, exrom: false, game: true, Banks(64, 0), []));
         bus.Write(0xDE00 + 42, 0);
@@ -193,6 +250,8 @@ public class C64CartridgeTests
     public void MameCartridgeStarts(string software, string text)
     {
         C64Cartridge cartridge = C64Cartridge.Load(FromList(software).ToCrt(), software);
+
+        // Inconclusive without the 64's ROMs.
         C64MachineTests.Machine();
         C64Machine machine = new(C64Roms.LoadFromDirectory(C64MachineTests.RomDirectory, 3), cartridge: cartridge);
         for (int tenth = 0; tenth < 300 && !Screen(machine).Contains(text, StringComparison.Ordinal); tenth++)
@@ -205,8 +264,9 @@ public class C64CartridgeTests
 
     private static string Screen(C64Machine machine) => string.Join('\n', machine.ReadTextScreen());
 
-    // An 8K bank filled with one value.
-    private static byte[] Bank(int value) => Enumerable.Repeat((byte)value, 0x2000).ToArray();
+    // An 8K bank whose first byte, and every 256th, is a value, the rest its offset's low byte added in, so that a
+    // byte read from the wrong place shows.
+    private static byte[] Bank(int value) => [.. Enumerable.Range(0, 0x2000).Select(offset => (byte)(value + offset))];
 
     // Banks numbered from a first value, each filled with its number.
     private static byte[]?[] Banks(int count, int first) => [.. Enumerable.Range(first, count).Select(Bank)];
@@ -259,7 +319,12 @@ public class C64CartridgeTests
             foreach (XElement rom in area.Elements("rom"))
             {
                 string file = Text(rom, "name");
-                ZipArchiveEntry? chip = archive.Entries.FirstOrDefault(e => e.FullName.EndsWith(file, StringComparison.Ordinal));
+                if (file.Length == 0)
+                {
+                    continue;
+                }
+
+                ZipArchiveEntry? chip = archive.Entries.FirstOrDefault(e => e.Name == file || e.FullName == file);
                 if (chip is null)
                 {
                     Assert.Inconclusive($"{file} is missing from {software}.zip.");

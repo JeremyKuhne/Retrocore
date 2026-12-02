@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using System.Numerics;
 
 namespace Retrocore.Machines.Commodore.C64;
 
@@ -42,7 +43,9 @@ internal sealed class C64Cartridge
     /// <param name="romL">ROML's 8K banks, by number; a missing one reads as open bus.</param>
     /// <param name="romH">ROMH's 8K banks, by number.</param>
     /// <param name="name">Its name.</param>
-    /// <exception cref="ArgumentException">A bank is not 8K, or the cartridge has no ROM.</exception>
+    /// <exception cref="ArgumentException">
+    ///  The type is not one the 64 runs, a bank is not 8K, or the cartridge has no ROM.
+    /// </exception>
     public C64Cartridge(
         C64CartridgeType type,
         bool exrom,
@@ -73,9 +76,11 @@ internal sealed class C64Cartridge
         if (type == C64CartridgeType.Ocean && romH.Any(bank => bank is not null))
         {
             // Ocean's banks are one run, up to 64, that ROML and ROMH both read: a 256K cartridge's second chip is
-            // banks 16-31, chosen with bit 4, and in 16K mode shows the same bank at $8000 and $A000.
+            // banks 16-31, chosen with bit 4, and in 16K mode shows the same bank at $8000 and $A000. The second chip
+            // follows the first at the next power of two of its banks.
             List<byte[]?> run = [.. romL];
-            while (run.Count < 16)
+            int second = (int)BitOperations.RoundUpToPowerOf2((uint)Math.Max(1, romL.Count));
+            while (run.Count < second)
             {
                 run.Add(item: null);
             }
@@ -232,7 +237,8 @@ internal sealed class C64Cartridge
                     [data[..BankSize]],
                     [data[BankSize..]],
                     name),
-                _ => throw new InvalidDataException($"A raw cartridge is 8K or 16K, or 4K for Ultimax; {name} is not.")
+                _ => throw new InvalidDataException(
+                    $"A raw cartridge is 8K or 16K, or 4K or 8K for Ultimax; this one is {data.Length} bytes.")
             };
         }
         catch (ArgumentException e)
@@ -247,10 +253,14 @@ internal sealed class C64Cartridge
     /// <param name="type">Its hardware.</param>
     /// <param name="exrom">EXROM's level after a reset, true for high.</param>
     /// <param name="game">GAME's level after a reset, true for high.</param>
-    /// <param name="romL">ROML's image, cut into 8K banks; 16K or more with no ROMH image fills ROMH too.</param>
+    /// <param name="romL">
+    ///  ROML's image, cut into 8K banks; a normal 16K cartridge's image with no ROMH image is ROML then ROMH.
+    /// </param>
     /// <param name="romH">ROMH's image, cut into 8K banks, a 4K one mirrored.</param>
     /// <param name="name">Its name.</param>
     /// <returns>The cartridge.</returns>
+    /// <exception cref="InvalidDataException">A chip is smaller than a bank and does not divide it.</exception>
+    /// <exception cref="ArgumentException">The cartridge has no ROM.</exception>
     public static C64Cartridge FromImages(
         C64CartridgeType type,
         bool exrom,
@@ -309,9 +319,18 @@ internal sealed class C64Cartridge
         return bank;
     }
 
-    // A bank number wraps at the cartridge's banks, as the bank lines its chips do not have go nowhere.
-    private static byte[]? Chip(byte[]?[] banks, int bank) =>
-        banks.Length == 0 ? null : banks[bank % banks.Length];
+    // A bank number's lines past the cartridge's go nowhere, so it wraps at the next power of two of its banks; a
+    // bank a dump leaves out, inside that, reads as open bus.
+    private static byte[]? Chip(byte[]?[] banks, int bank)
+    {
+        if (banks.Length == 0)
+        {
+            return null;
+        }
+
+        int index = bank & ((int)BitOperations.RoundUpToPowerOf2((uint)banks.Length) - 1);
+        return index < banks.Length ? banks[index] : null;
+    }
 
     // VICE's CRT: a header (its length at $10, the hardware type at $16, EXROM and GAME at $18 and $19, the name at
     // $20), then CHIP packets: their length at 4, the chip's type at 8 (0 ROM), its bank at 10, its load address at 12
@@ -334,7 +353,9 @@ internal sealed class C64Cartridge
         bool exrom = data[0x18] != 0;
         bool game = data[0x19] != 0;
         string name = System.Text.Encoding.ASCII.GetString(data.Slice(0x20, 0x20)).TrimEnd('\0', ' ');
-        if (headerLength < 0x40 || headerLength > data.Length)
+        // Some files give the header as $20 bytes long, though it is $40, as other readers allow.
+        headerLength = Math.Max(headerLength, 0x40);
+        if (headerLength > data.Length)
         {
             throw new InvalidDataException("The .crt file's header length is wrong.");
         }
@@ -354,7 +375,7 @@ internal sealed class C64Cartridge
             int bank = BinaryPrimitives.ReadUInt16BigEndian(data[(offset + 10)..]);
             int address = BinaryPrimitives.ReadUInt16BigEndian(data[(offset + 12)..]);
             int size = BinaryPrimitives.ReadUInt16BigEndian(data[(offset + 14)..]);
-            if (length < 0x10 + size || size > data.Length - offset - 0x10)
+            if (length < 0x10 + size || length > data.Length - offset)
             {
                 throw new InvalidDataException($"The .crt file's CHIP packet at {offset} runs past its end.");
             }
@@ -362,6 +383,11 @@ internal sealed class C64Cartridge
             if (chipType == 1)
             {
                 throw new InvalidDataException("The .crt file has RAM, which no cartridge type here has.");
+            }
+
+            if (chipType > 2)
+            {
+                throw new InvalidDataException($"The .crt file has a chip of type {chipType}, which is no ROM.");
             }
 
             byte[] bytes = data.Slice(offset + 0x10, size).ToArray();

@@ -16,15 +16,15 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   Each <see cref="Tick"/> is one cycle, numbered from 1 as in Christian Bauer's VIC-II article, whose description
 ///   of the chip's counters this follows: VC, VCBASE, RC and VMLI, the display and idle states, and the bad line
 ///   condition (a line from <c>$30</c> to <c>$F7</c> whose low three bits are YSCROLL's, in a frame whose line
-///   <c>$30</c> had DEN set). On a bad line BA falls for cycles 12-54, holding the processor at its next read, and
-///   three cycles after BA falls the chip takes the bus for both halves of the cycle, to cycle 54, to read the
-///   characters and their colours into the line buffer at VMLI from VC (the c-accesses); a c-access before then, when
-///   the condition comes late in a line, reads <c>$FF</c> and light grey. In the first half of cycles 16-55 it reads
-///   the graphics (the g-accesses); in display state they read the line buffer at VMLI and step VC and VMLI, and in
-///   idle state they read <c>$3FFF</c> (<c>$39FF</c> with ECM). So the first g-access of a bad line that comes late
-///   reads a slot no c-access has filled yet, which keeps what the last bad line left there, as on the chip; but in the
-///   cycle such a bad line starts in idle state the g-access is still idle, reads <c>$38FF</c> and leaves VC and VMLI.
-///   Cycles 11-15 refresh the DRAM, and the others read <c>$3FFF</c>.
+///   <c>$30</c>, or the first cycle of line <c>$31</c>, had DEN set). On a bad line BA falls for cycles 12-54,
+///   holding the processor at its next read, and three cycles after BA falls the chip takes the bus for both halves of
+///   the cycle, to cycle 54, to read the characters and their colours into the line buffer at VMLI from VC (the
+///   c-accesses); a c-access before then, when the condition comes late in a line, reads <c>$FF</c> and light grey.
+///   In the first half of cycles 16-55 it reads the graphics (the g-accesses); in display state they read the line
+///   buffer at VMLI and step VC and VMLI, and in idle state they read <c>$3FFF</c> (<c>$39FF</c> with ECM). So the
+///   first g-access of a bad line that comes late reads a slot no c-access has filled yet, which keeps what the last
+///   bad line left there, as on the chip; but in the cycle such a bad line starts in idle state the g-access is still
+///   idle, reads <c>$38FF</c> and leaves VC and VMLI. Cycles 11-15 refresh the DRAM, and the others read <c>$3FFF</c>.
 ///  </para>
 ///  <para>
 ///   Each sprite has a p-access, its pointer from the video matrix's last eight bytes, in the first half of its cycle
@@ -56,12 +56,13 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   writes reach the chip a cycle late: a write of CSEL in cycle 56, as demos make it, misses both right edges. Each
 ///   dot takes the registers as they are in its cycle, but for the sprite sequencer's, below. The 6569's line has 504 X
 ///   coordinates and the 6567s' 512 (the 6567R8's 65 cycles repeat some), at which the sprites and the light pen wrap.
-///   The main and vertical border flip-flops are compared at each dot as Bauer gives them: the right edge (X 344, or
-///   335 with 38 columns) sets the main one; at the left edge (24, or 31) the bottom line (251, or 247 with 24 rows)
-///   sets the vertical one, the top line (51, or 55) with DEN set clears it, and the main one clears unless the
-///   vertical one is set; and in cycle 63 the bottom and top lines set and clear the vertical one again. So a CSEL or
-///   RSEL written at the right time keeps a border open. Where the vertical one is set the graphics show the background
-///   colour.
+///   The main border flip-flop is compared at each dot as Bauer gives it: the right edge (X 344, or 335 with 38
+///   columns) sets it, and the left edge (24, or 31) clears it unless the vertical one is set. The vertical one is
+///   compared in every cycle, after its dots, as VICE has it: the top line (51, or 55) with DEN set clears it at once,
+///   while the bottom line (251, or 247 with 24 rows) sets it only at the end of a line's first cycle, or at the left
+///   edge, where the bottom line is compared again. So a CSEL or RSEL written at the right time keeps a border open,
+///   and a DEN set in any cycle of the top line opens it. Where the vertical one is set the graphics show the
+///   background colour.
 ///  </para>
 ///  <para>
 ///   The graphics are standard, multicolour and extended colour text, and standard and multicolour bitmap; the invalid
@@ -148,6 +149,10 @@ public sealed class VicII : IVideoSource
     private int _vmli;
     private byte _refresh = 0xFF;
     private bool _verticalBorder = true;
+
+    // What the vertical border flip-flop takes at the end of each line's first cycle and at its left edge: set by the
+    // bottom line.
+    private bool _verticalBorderNext = true;
     private bool _mainBorder = true;
     private int _frameRow = -1;
     private int _busUnavailableCycles;
@@ -494,7 +499,9 @@ public sealed class VicII : IVideoSource
             StartLine();
         }
 
-        if (_line == 0x30 && DisplayEnabled)
+        // DEN enables the frame's bad lines in any cycle of line $30, and in the first of line $31, as the chip
+        // still checks line $30's DEN at the next line's start, as VICE's dentest programs measure.
+        if ((_line == 0x30 || (_line == 0x31 && cycle == 1)) && DisplayEnabled)
         {
             _badLinesEnabled = true;
         }
@@ -508,8 +515,8 @@ public sealed class VicII : IVideoSource
 
         UpdateSprites(cycle);
 
-        // BA falls for the processor at once; the chip takes the bus three cycles later on a bad line, and for a
-        // sprite's s-accesses, which BA has been low for three cycles before.
+        // BA falls for the processor at once; the chip takes the bus once BA has been low for three cycles, on a bad
+        // line and for a sprite's s-accesses.
         bool spriteBus = (_spriteDma & _spriteBusMask[cycle]) != 0;
         BusUnavailable = (badLine && cycle is >= 12 and <= 54) || spriteBus;
         _busUnavailableCycles = BusUnavailable ? _busUnavailableCycles + 1 : 0;
@@ -586,10 +593,7 @@ public sealed class VicII : IVideoSource
             }
         }
 
-        if (cycle == 63)
-        {
-            CompareVerticalBorder();
-        }
+        CompareVerticalBorder(cycle);
 
         UpdateLightPen(cycle);
     }
@@ -728,17 +732,26 @@ public sealed class VicII : IVideoSource
         _rasterMatched = match;
     }
 
-    // In cycle 63, the bottom line sets the vertical border flip-flop and the top one with DEN set clears it.
-    private void CompareVerticalBorder()
+    // In every cycle, after its dots, the top line with DEN set clears the vertical border flip-flop and what it
+    // takes next, and the bottom line sets what it takes next, which it takes at the end of each line's first cycle,
+    // the bottom line's own included; so a DEN set in any cycle of the top line opens the border, as VICE's dentest
+    // programs measure.
+    private void CompareVerticalBorder(int cycle)
     {
         bool rows25 = (_registers[0x11] & 8) != 0;
+        if (_line == (rows25 ? 51 : 55) && DisplayEnabled)
+        {
+            _verticalBorder = _verticalBorderNext = false;
+        }
+
         if (_line == (rows25 ? 251 : 247))
         {
-            _verticalBorder = true;
+            _verticalBorderNext = true;
         }
-        else if (_line == (rows25 ? 51 : 55) && DisplayEnabled)
+
+        if (cycle == 1)
         {
-            _verticalBorder = false;
+            _verticalBorder = _verticalBorderNext;
         }
     }
 
@@ -895,7 +908,6 @@ public sealed class VicII : IVideoSource
         }
 
         bool rows25 = (_registers[0x11] & 8) != 0;
-        int top = rows25 ? 51 : 55;
         int bottom = rows25 ? 251 : 247;
         bool columns40 = (_registers[0x16] & 8) != 0;
         int left = columns40 ? 24 : 31;
@@ -954,13 +966,10 @@ public sealed class VicII : IVideoSource
             {
                 if (_line == bottom)
                 {
-                    _verticalBorder = true;
-                }
-                else if (_line == top && DisplayEnabled)
-                {
-                    _verticalBorder = false;
+                    _verticalBorderNext = true;
                 }
 
+                _verticalBorder = _verticalBorderNext;
                 if (!_verticalBorder)
                 {
                     _mainBorder = false;

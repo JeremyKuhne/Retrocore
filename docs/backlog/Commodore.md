@@ -688,10 +688,15 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   which the program accepts as a 6569; the R3 dump differs only for sprite 0 at X 0, unexplained. Still failing, for the
   colour timing the border and video mode work owns: a `$D020` or `$D021` write shows from the last 3 dots of its own
   cycle on the chip, which is all that spriteenable's 15 programs now differ by, and spritesplit's first difference.
-- Of the 727 tests, 537 pass, 123 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 545 pass, 115 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: CNT, reading `$DD0D` and timer details in some of VICE's programs;
   and the VIC-II's sprite timing, light pen and raster details, which most of the screenshot programs show.
+- The VIC-II's vertical border and DEN, as VICE's dentest and vborder2 programs measure: the top line with DEN set
+  clears the vertical border flip-flop in any of its cycles, not only at the left edge and in cycle 63, while the
+  bottom line sets it at the end of a line's first cycle or at its left edge; and DEN set in the first cycle of line
+  `$31`, where the chip still checks line `$30`'s DEN, enables the frame's bad lines. With these, den01-49-1,
+  den10-51-1, denrsel-1, -2, -s1 and -s2, and vborder2-22 and -36 pass.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
 - VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and

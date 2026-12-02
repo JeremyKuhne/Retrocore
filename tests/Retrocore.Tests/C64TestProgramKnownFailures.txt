@@ -20,19 +20,11 @@ screenshot|VICII/border/border-bm-ysh2.prg|vicii-pal|the VIC-II; 4850 pixels dif
 screenshot|VICII/border/border-mcbm.prg|vicii-pal|the VIC-II; 40 pixels differ
 screenshot|VICII/border/hvborder1.prg|vicii-pal|the VIC-II; 27 pixels differ
 screenshot|VICII/border/hvborder2.prg|vicii-pal|the VIC-II; 13 pixels differ
-screenshot|VICII/border/vborder2-22.prg|vicii-pal|the VIC-II; 1280 pixels differ
-screenshot|VICII/border/vborder2-36.prg|vicii-pal|the VIC-II; 960 pixels differ
 screenshot|VICII/colorfetchbug/main.prg|vicii-pal|the VIC-II; 13444 pixels differ
 screenshot|VICII/colorfetchbug/main2.prg|vicii-pal|the VIC-II; 4918 pixels differ
 screenshot|VICII/colorfetchbug/main3.prg|vicii-pal|the VIC-II; 5621 pixels differ
 screenshot|VICII/colorfetchbug/main4.prg|vicii-pal|the VIC-II; 6601 pixels differ
 screenshot|VICII/colorsplit/colorsplit.prg|vicii-pal|the VIC-II; 5704 pixels differ
-screenshot|VICII/dentest/den01-49-1.prg|vicii-pal|the VIC-II; 33978 pixels differ
-screenshot|VICII/dentest/den10-51-1.prg|vicii-pal|the VIC-II; 64000 pixels differ
-screenshot|VICII/dentest/denrsel-1.prg|vicii-pal|the VIC-II; 87040 pixels differ
-screenshot|VICII/dentest/denrsel-2.prg|vicii-pal|the VIC-II; 87040 pixels differ
-screenshot|VICII/dentest/denrsel-s1.prg|vicii-pal|the VIC-II; 87040 pixels differ
-screenshot|VICII/dentest/denrsel-s2.prg|vicii-pal|the VIC-II; 87040 pixels differ
 screenshot|VICII/fldscroll/fldscroll-2A-60.prg|vicii-pal warn:vicfetch|the VIC-II; 5740 pixels differ
 screenshot|VICII/fldscroll/fldscroll-2B-60.prg|vicii-pal warn:vicfetch|the VIC-II; 45571 pixels differ
 screenshot|VICII/flibug/blackmail-ee.prg|vicii-pal warn:vicfetch comment:relies on LAX magic constant being 0xee|the VIC-II; 1136 pixels differ

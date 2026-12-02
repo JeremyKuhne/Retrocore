@@ -3,27 +3,27 @@
 # program and options (the list's, comments and all) must match a test's exactly; KnownFailuresNameListedTests fails
 # on a line that names no test.
 screenshot|VICII/colorfetchbug/main.prg|vicii-pal|the VIC-II: dots of the first characters of line $30, where the FLI bug shows; 7 pixels differ
-screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntscold|the VIC-II; 2851 pixels differ
-screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntsc|the VIC-II; 2817 pixels differ
-screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-pal vicii-old|the VIC-II; 1817 pixels differ
+screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntscold|the VIC-II or the reference: dots at the mode switches; the PAL reference wants BMM's clearing a dot earlier and ECM's a cycle late in the g-access's address, which the NTSC references and the passing videomode2, videomode-z_ntsc and vicii_reg_timing references contradict; 1320 pixels differ
+screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntsc|the VIC-II or the reference: dots at the mode switches; the PAL reference wants BMM's clearing a dot earlier and ECM's a cycle late in the g-access's address, which the NTSC references and the passing videomode2, videomode-z_ntsc and vicii_reg_timing references contradict; 1286 pixels differ
+screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-pal vicii-old|the VIC-II or the reference: dots at the mode switches; the PAL reference wants BMM's clearing a dot earlier and ECM's a cycle late in the g-access's address, which the NTSC references and the passing videomode2, videomode-z_ntsc and vicii_reg_timing references contradict; 348 pixels differ
 screenshot|VICII/spritefetchbug/test-136-2a.prg|vicii-pal vicii-old|the VIC-II: sprite 0's last multicolour pair before its fetch halts it shows as hires (the sprite fetch bug, which the readme says varies between machines); 160 pixels differ
-screenshot|VICII/vicii_timing/vicii_reg_timing-a5.prg|vicii-pal vicii-old warn:vicfetch comment:unsafe reference|the VIC-II; 66161 pixels differ
-screenshot|VICII/vicii_timing/vicii_reg_timing-ff.prg|vicii-pal vicii-old warn:vicfetch comment:unsafe reference|the VIC-II; 66063 pixels differ
-screenshot|VICII/videomode/videomode-v.prg|vicii-pal vicii-old comment:unsafe reference|the VIC-II; 1723 pixels differ
-screenshot|VICII/videomode/videomode-v_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the VIC-II; 1495 pixels differ
-screenshot|VICII/videomode/videomode-v_ntscold.prg|vicii-ntscold comment:unsafe reference|the VIC-II; 1683 pixels differ
-screenshot|VICII/videomode/videomode-w.prg|vicii-pal vicii-old comment:unsafe reference|the VIC-II; 87 pixels differ
-screenshot|VICII/videomode/videomode-w_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the VIC-II; 89 pixels differ
-screenshot|VICII/videomode/videomode-w_ntscold.prg|vicii-ntscold comment:unsafe reference|the VIC-II; 83 pixels differ
-screenshot|VICII/videomode/videomode-x.prg|vicii-pal vicii-old comment:unsafe reference|the VIC-II; 101 pixels differ
-screenshot|VICII/videomode/videomode-x_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the VIC-II; 132 pixels differ
-screenshot|VICII/videomode/videomode-x_ntscold.prg|vicii-ntscold comment:unsafe reference|the VIC-II; 272 pixels differ
-screenshot|VICII/videomode/videomode-y.prg|vicii-pal vicii-old comment:unsafe reference|the VIC-II; 933 pixels differ
-screenshot|VICII/videomode/videomode-y_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the VIC-II; 921 pixels differ
-screenshot|VICII/videomode/videomode-y_ntscold.prg|vicii-ntscold comment:unsafe reference|the VIC-II; 893 pixels differ
-screenshot|VICII/videomode/videomode-z.prg|vicii-pal vicii-old comment:unsafe reference|the VIC-II; 83 pixels differ
-screenshot|VICII/videomode/videomode1.prg|vicii-pal vicii-old comment:unsafe reference|the VIC-II; 83 pixels differ
-screenshot|VICII/videomode/videomode1_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the VIC-II; 2976 pixels differ
-screenshot|VICII/videomode/videomode1_ntscold.prg|vicii-ntscold comment:unsafe reference|the VIC-II; 2998 pixels differ
-screenshot|VICII/videomode/videomode2_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the VIC-II; 6076 pixels differ
-screenshot|VICII/videomode/videomode2_ntscold.prg|vicii-ntscold comment:unsafe reference|the VIC-II; 6040 pixels differ
+screenshot|VICII/vicii_timing/vicii_reg_timing-a5.prg|vicii-pal vicii-old warn:vicfetch comment:unsafe reference|the VIC-II: one dot column (text window X 77) of lines 153-159, light grey in the reference; 7 pixels differ
+screenshot|VICII/vicii_timing/vicii_reg_timing-ff.prg|vicii-pal vicii-old warn:vicfetch comment:unsafe reference|the VIC-II: one dot column (text window X 77) of lines 153-159, light grey in the reference; 7 pixels differ
+screenshot|VICII/videomode/videomode-v.prg|vicii-pal vicii-old comment:unsafe reference|the reference: it wants ECM's clearing to reach the next g-access's address a cycle late, which videomode-z_ntsc's and vicii_reg_timing's references, which pass, contradict; 6 pixels differ
+screenshot|VICII/videomode/videomode-v_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the reference: its multicolour text shows red and white where the program's $D023 and $D022 (green and yellow) show, as videomode-v's and videomode-y's PAL references and the 64 show them; 1484 pixels differ
+screenshot|VICII/videomode/videomode-v_ntscold.prg|vicii-ntscold comment:unsafe reference|the reference: its multicolour text shows red and white where the program's $D023 and $D022 (green and yellow) show, as videomode-v's and videomode-y's PAL references and the 64 show them; 1522 pixels differ
+screenshot|VICII/videomode/videomode-w.prg|vicii-pal vicii-old comment:unsafe reference|the reference: its multicolour text shows red and white where the program's $D023 and $D022 (green and yellow) show, as videomode-v's and videomode-y's PAL references and the 64 show them; 41 pixels differ
+screenshot|VICII/videomode/videomode-w_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the reference: its multicolour text shows red and white where the program's $D023 and $D022 (green and yellow) show, as videomode-v's and videomode-y's PAL references and the 64 show them; 41 pixels differ
+screenshot|VICII/videomode/videomode-w_ntscold.prg|vicii-ntscold comment:unsafe reference|the reference: its multicolour text shows red and white where the program's $D023 and $D022 (green and yellow) show, as videomode-v's and videomode-y's PAL references and the 64 show them; 41 pixels differ
+screenshot|VICII/videomode/videomode-x.prg|vicii-pal vicii-old comment:unsafe reference|the reference: it wants ECM's clearing to reach the next g-access's address a cycle late, which videomode-z_ntsc's and vicii_reg_timing's references, which pass, contradict; 10 pixels differ
+screenshot|VICII/videomode/videomode-x_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the reference: its multicolour text shows red and white where the program's $D023 and $D022 (green and yellow) show, as videomode-v's and videomode-y's PAL references and the 64 show them; 126 pixels differ
+screenshot|VICII/videomode/videomode-x_ntscold.prg|vicii-ntscold comment:unsafe reference|the reference: its multicolour text shows red and white where the program's $D023 and $D022 (green and yellow) show, as videomode-v's and videomode-y's PAL references and the 64 show them; 182 pixels differ
+screenshot|VICII/videomode/videomode-y.prg|vicii-pal vicii-old comment:unsafe reference|the reference: it wants BMM's clearing a dot earlier, which videomode2's, videomode-z_ntsc's and vicii_reg_timing's references, which pass, contradict; 463 pixels differ
+screenshot|VICII/videomode/videomode-y_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the reference: its multicolour text shows red and white where the program's $D023 and $D022 (green and yellow) show, as videomode-v's and videomode-y's PAL references and the 64 show them; 450 pixels differ
+screenshot|VICII/videomode/videomode-y_ntscold.prg|vicii-ntscold comment:unsafe reference|the reference: its multicolour text shows red and white where the program's $D023 and $D022 (green and yellow) show, as videomode-v's and videomode-y's PAL references and the 64 show them; 438 pixels differ
+screenshot|VICII/videomode/videomode-z.prg|vicii-pal vicii-old comment:unsafe reference|the reference: it wants MCM's clearing a dot later, which videomode-z_ntsc's, videomode2's and vicii_reg_timing's references, which pass, contradict; 2 pixels differ
+screenshot|VICII/videomode/videomode1.prg|vicii-pal vicii-old comment:unsafe reference|the reference: it wants MCM's clearing a dot later, which videomode-z_ntsc's, videomode2's and vicii_reg_timing's references, which pass, contradict; 2 pixels differ
+screenshot|VICII/videomode/videomode1_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the reference: it lacks the digit row and patterns the program writes, which the PAL reference shows and the 64 draws; 2976 pixels differ
+screenshot|VICII/videomode/videomode1_ntscold.prg|vicii-ntscold comment:unsafe reference|the reference: it lacks the digit row and patterns the program writes, which the PAL reference shows and the 64 draws; 2997 pixels differ
+screenshot|VICII/videomode/videomode2_ntsc.prg|vicii-ntsc vicii-old comment:unsafe reference|the reference: it lacks the digit row and patterns the program writes, which the PAL reference shows and the 64 draws; 6074 pixels differ
+screenshot|VICII/videomode/videomode2_ntscold.prg|vicii-ntscold comment:unsafe reference|the reference: it lacks the digit row and patterns the program writes, which the PAL reference shows and the 64 draws; 6039 pixels differ

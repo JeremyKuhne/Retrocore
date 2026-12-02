@@ -469,7 +469,8 @@ public sealed class VicII : IVideoSource
     /// <summary>
     ///  Runs the next cycle: its BA and AEC, the chip's reads in both halves, its counters, and the drawing of its
     ///  eight dots. The machine runs it before the processor's half of the cycle, which sees its BA, its first half's
-    ///  fetch on an open bus, and its registers; the processor's writes reach the chip from the next cycle.
+    ///  fetch on an open bus, and its registers; the processor's writes reach the chip from the next cycle, but for the
+    ///  colour registers, which reach this cycle's last three dots.
     /// </summary>
     public void Tick()
     {

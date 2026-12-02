@@ -97,6 +97,7 @@ internal sealed class C64Machine
         Bus = new(roms, model, sid, cia);
         Processor = new(Bus, ProcessorVariant.Mos6502);
         Processor.Reset();
+        Devices = [Bus.Cassette];
         (_driveStep, _cpuStep) = Bus.Vic.CpuHertz == VicII.PalCpuHertz
             ? (18_000_000L, 17_734_472L)
             : (14_000_000L, 14_318_181L);
@@ -123,7 +124,7 @@ internal sealed class C64Machine
 
         Cbm1541 added = new(roms, Bus.Serial, address);
         _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
-        Devices = [.. _disks.Select(unit => unit.Drive)];
+        Devices = [Bus.Cassette, .. _disks.Select(unit => unit.Drive)];
         return added;
     }
 
@@ -141,7 +142,7 @@ internal sealed class C64Machine
 
         Bus.Serial.Detach(unit.Port);
         _disks = [.. _disks.Where(other => other != unit)];
-        Devices = [.. _disks.Select(unit => unit.Drive)];
+        Devices = [Bus.Cassette, .. _disks.Select(unit => unit.Drive)];
         return true;
     }
 
@@ -188,10 +189,15 @@ internal sealed class C64Machine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Each disk drive, by device number.
+    ///   The Datasette, then each disk drive, by device number.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<IDevice> Devices { get; private set; } = [];
+    public IReadOnlyList<IDevice> Devices { get; private set; }
+
+    /// <summary>
+    ///  Gets the Datasette.
+    /// </summary>
+    public CommodoreDatasette Cassette => Bus.Cassette;
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;

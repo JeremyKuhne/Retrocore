@@ -13,7 +13,6 @@ screenshot|VICII/fldscroll/fldscroll-2B-60.prg|vicii-pal warn:vicfetch|the VIC-I
 screenshot|VICII/flibug/blackmail-ee.prg|vicii-pal warn:vicfetch comment:relies on LAX magic constant being 0xee|the VIC-II; 1136 pixels differ
 screenshot|VICII/flibug/blackmail-fixed.prg|vicii-pal warn:vicfetch|the VIC-II; 1136 pixels differ
 screenshot|VICII/rasterirq/rasterirq_hold.prg|vicii-pal|the VIC-II; 13499 pixels differ
-screenshot|VICII/sb_sprite_fetch/sbsprf24-164.prg|vicii-pal|the VIC-II; 43 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntscold|the VIC-II; 2851 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntsc|the VIC-II; 2817 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-pal vicii-old|the VIC-II; 1817 pixels differ

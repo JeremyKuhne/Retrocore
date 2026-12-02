@@ -674,15 +674,29 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   6567R8 their display too. With these, 17 more programs pass, the PAL and NTSC spritex testsuites, spritesteal and
   phi1timing among them. The sequencer's per-dot work costs about 7% of the 64's speed with no sprites and 14% with
   all eight on, measured against the code before it on the same machine.
-- Of the 727 tests, 545 pass, 115 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- The rest of VICE's CIA programs. A timer's choice of φ2 or its other input waits two cycles, as a start or stop
+  does, which Lorenz's CNTO2 measures and FLIPOS, cia6 and cia9 depend on (each switched to or from φ2 while counting,
+  where the old timer took the new input at once). Reading the interrupt control register, as dd0dtest measures
+  with the two reads of `INC $DD0D,X`: the read lets the IRQ pin go at once; the 6526 clears the flags at once and
+  bit 7 a cycle later, and the 8521 both a cycle later, so a second read sees them; a read in the cycle an interrupt
+  is due keeps the pin from falling, though the 6526 still sets bit 7 and the 8521 shows it in the read; an 8521
+  read in the cycle a flag is set delays the interrupt a cycle; and on the 6526, a mask write that disables the flag's
+  interrupt two cycles after a read takes back one due. A 6526's timer B underflowing in the cycle of a read still
+  interrupts but hides its flag from the next read (cia-timer-oldcias), where it had been dropped. With these, all
+  of VICE's CIA programs the list chooses pass.
+- Of the 727 tests, 561 pass, 99 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
-  each with its reason in the list, are chiefly: CNT, reading `$DD0D` and timer details in some of VICE's programs;
-  and the VIC-II's sprite timing, light pen and raster details, which most of the screenshot programs show.
+  each with its reason in the list, are chiefly the VIC-II's sprite timing, light pen and raster details, which most
+  of the screenshot programs show.
 - The VIC-II's vertical border and DEN, as VICE's dentest and vborder2 programs measure: the top line with DEN set
   clears the vertical border flip-flop in any of its cycles, not only at the left edge and in cycle 63, while the
   bottom line sets it at the end of a line's first cycle or at its left edge; and DEN set in the first cycle of line
   `$31`, where the chip still checks line `$30`'s DEN, enables the frame's bad lines. With these, den01-49-1,
   den10-51-1, denrsel-1, -2, -s1 and -s2, and vborder2-22 and -36 pass.
+- The bad line condition turns display state on after its cycle's g-access, not before, so a bad line that comes late
+  in idle state (DMA delay) leaves its first cycle's g-access idle and the row starts a column later, as VICE's
+  dmadelay programs measure: test1-2a-18, test2-28-18 and test3-28-1a and their NTSC versions (test1-2e-18-ntsc,
+  test2-2c-18-ntsc, test3-2c-1a-ntsc) pass, and colorfetchbug's bitmap.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
 - VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and

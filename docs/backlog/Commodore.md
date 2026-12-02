@@ -835,6 +835,10 @@ Ultimax gives the VIC-II ROMH's last 4K at `$3000` of each bank. A reset shows b
   Desk games and Power Play start too. The Terminator 2 multicart (Ocean, 512K) waits in its own code with a blank
   screen.
 - The debugger's launch option for a cartridge is C4e's.
+- Speed, timed once by hand against C2b's head (three interleaved rounds of three runs each of NTSC and PAL, ten
+  emulated seconds after `READY.`): no measurable cost, medians 9.5 and 10.3 times real time against 9.8 and 10.0.
+  The per-cycle paths change only where the PLA maps the cartridge.
+- PGO: no refresh, as for C2a.
 
 #### C3. ROM sources
 

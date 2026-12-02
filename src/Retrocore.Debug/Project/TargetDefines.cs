@@ -162,23 +162,34 @@ internal static class TargetDefines
     }
 
     /// <summary>
-    ///  Gets whether a path names one of the SDK's target-specific headers under the given SDK directory.
+    ///  Gets the target marker needed to browse a stock SDK header outside a build.
     /// </summary>
     /// <param name="path">The full path to check.</param>
     /// <param name="sdk">The SDK directory.</param>
-    /// <returns>Whether the file is a CPU, machine, or environment header.</returns>
-    internal static bool IsTargetHeader(string path, string sdk)
+    /// <returns>The marker, or null if the path does not name a target-specific header in this SDK.</returns>
+    internal static string? HeaderMarker(string path, string sdk)
     {
         string[] parts = Path.GetRelativePath(sdk, path).Split(Path.DirectorySeparatorChar);
         if (parts.Length != 4 || !RetrocoreProject.SdkVersions.Contains(parts[0], StringComparer.Ordinal))
         {
-            return false;
+            return null;
         }
 
         StringComparison comparison = LaunchMedia.PathComparison;
-        return string.Equals(parts[1], "cpus", comparison) && string.Equals(parts[3], "cpu.inc", comparison)
-            || string.Equals(parts[1], "machines", comparison) && string.Equals(parts[3], "machine.inc", comparison)
-            || string.Equals(parts[1], "environments", comparison) && string.Equals(parts[3], "environment.inc", comparison);
+        string id = Part(parts[2]);
+        if (string.Equals(parts[1], "cpus", comparison) && string.Equals(parts[3], "cpu.inc", comparison))
+        {
+            return $"RC_CPU_{id}";
+        }
+
+        if (string.Equals(parts[1], "machines", comparison) && string.Equals(parts[3], "machine.inc", comparison))
+        {
+            // The TRS-80 header requires a Level II ROM model, not just the machine family.
+            return id == "TRS80" ? "RC_MODEL_TRS80_MODEL1_LEVEL2" : $"RC_MACHINE_{id}";
+        }
+
+        return string.Equals(parts[1], "environments", comparison) && string.Equals(parts[3], "environment.inc", comparison)
+            ? $"RC_ENV_{id}" : null;
     }
 
     /// <summary>

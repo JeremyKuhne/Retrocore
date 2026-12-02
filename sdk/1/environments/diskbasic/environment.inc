@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The diskbasic environment: a Color Computer program on an RS-DOS disk, loaded by <LOADM at DiskBasic:LOADM>
+;; The diskbasic environment: a Color Computer program on an RS-DOS disk, loaded by `LOADM`
 ;;
 ;; A project includes it as <environment.inc>. The build writes the program as a machine-language file, .BIN, under
 ;; the project's name in capitals cut to eight, on a disk with the target's files: one block of its bytes from its load

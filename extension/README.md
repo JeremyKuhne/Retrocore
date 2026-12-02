@@ -34,8 +34,9 @@ extension's language where it should not. This extension does not edit your
 settings automatically.
 
 Opening one of the SDK's CPU, machine, or environment headers on its own
-still shows its documentation, but only an assembly that includes it reports
-assembly errors.
+supplies the header's target marker for browsing, so its target assertion does
+not fail. Other diagnostics still appear. An assembly that includes the header
+uses its own defines.
 
 MACRO-10 sources, including the retained AppleSoft source (`m6502.asm` and
 its `applesoft.mac` overlay), can use **MACRO-10 Assembly** (`retrocore-macro10`)

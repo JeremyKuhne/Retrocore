@@ -16,12 +16,12 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  <para>
 ///   The 6510's port is at <c>$00</c> (its data direction) and <c>$01</c> (its data). Bits 0-2 are LORAM, HIRAM and
 ///   CHAREN, which pull-ups hold high while they are inputs; bit 3 is the cassette's write line, bit 4 its key sense
-///   (low while a key is down), and bit 5 its motor, which runs while the bit drives low and reads low as an input.
-///   Bits 6 and 7 are not connected, and nothing pulls bit 3, which only drives the cassette: each of the three, as an
-///   input, keeps the level it last drove for about 350,000 cycles before reading 0, as the 6510's pins hold their
-///   charge. Lorenz's <c>cpuport</c> checks that the three keep their level; how long bit 3 keeps it is taken from
-///   bits 6 and 7, unmeasured. A write to <c>$00</c> or <c>$01</c> also writes the RAM there with the byte the VIC-II
-///   left on the bus, since the 6510 does not drive its data lines for its own port.
+///   (low while a key is down), and bit 5 its motor, which runs unless the bit drives high, the motor's driver holding
+///   it low as an input. Bits 6 and 7 are not connected, and nothing pulls bit 3, which only drives the cassette: each
+///   of the three, as an input, keeps the level it last drove for about 350,000 cycles before reading 0, as the 6510's
+///   pins hold their charge. Lorenz's <c>cpuport</c> checks that the three keep their level; how long bit 3 keeps it is
+///   taken from bits 6 and 7, unmeasured. A write to <c>$00</c> or <c>$01</c> also writes the RAM there with the byte
+///   the VIC-II left on the bus, since the 6510 does not drive its data lines for its own port.
 ///  </para>
 ///  <para>
 ///   The I/O at <c>$D000</c>: the VIC-II at <c>$D000-$D3FF</c> (every 64 bytes), the SID at <c>$D400-$D7FF</c> (every
@@ -605,9 +605,11 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         _readMap = C64Pla.ProcessorMap(_lines, write: false);
         _writeMap = C64Pla.ProcessorMap(_lines, write: true);
 
-        // The motor runs while bit 5 drives low, as the kernal drives it; an input, as at power-on, leaves it off. The
-        // write line is bit 3's level, which as an input keeps what it last drove.
-        _motor = (_portDirection & 0x20) != 0 && (_portData & 0x20) == 0;
+        // The motor runs unless bit 5 drives high: the motor driver's transistor holds the pin low as an input, which
+        // is why it reads 0, so an input (as at power-on, until the kernal sets the port's direction) runs it too. The
+        // write line is bit 3's level, which as an input keeps what it last drove; it is not let fall when the read's
+        // fade ends, which only a write after a long float could tell.
+        _motor = (_portData & _portDirection & 0x20) == 0;
         _tapeWrite = (((_portData & _portDirection) | (_fadingBits & ~_portDirection)) & 0x08) != 0;
     }
 

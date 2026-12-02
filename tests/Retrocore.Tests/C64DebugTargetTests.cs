@@ -348,6 +348,31 @@ public sealed class C64DebugTargetTests
                 .String("value");
     }
 
+    /// <summary>
+    ///  The Datasette is the target's device, and its keys and tape work through the device actions: RECORD puts in a
+    ///  blank tape, PLAY, STOP, rewind and eject reach the deck, and an unknown action is refused.
+    /// </summary>
+    [TestMethod]
+    public void DatasetteWorksThroughDeviceActions()
+    {
+        C64DebugTarget target = Launch(new() { ["machine"] = "c64" });
+        CommodoreDatasette deck = target.Machine.Cassette;
+        target.Devices.Should().Equal(deck);
+
+        target.DeviceAction(deck, "record", []);
+        deck.Tape.Should().NotBeNull();
+        deck.Mode.Should().Be(TapeMode.Recording);
+        target.DeviceAction(deck, "stop", []);
+        deck.Mode.Should().Be(TapeMode.Stopped);
+        target.DeviceAction(deck, "play", []);
+        deck.Mode.Should().Be(TapeMode.Playing);
+        target.DeviceAction(deck, "rewind", []);
+        deck.Position.Should().Be(0);
+        target.DeviceAction(deck, "eject", []);
+        deck.Tape.Should().BeNull();
+        FluentActions.Invoking(() => target.DeviceAction(deck, "fly", [])).Should().Throw<ArgumentException>();
+    }
+
     private static C64DebugTarget Launch(JsonObject args)
     {
         // The tests' ROMs, and no controller thread.

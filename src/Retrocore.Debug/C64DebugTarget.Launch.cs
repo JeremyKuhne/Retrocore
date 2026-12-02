@@ -3,8 +3,10 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Devices;
+using Retrocore.Media.Commodore;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
@@ -186,11 +188,47 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The 64 has no devices until phase C2.
+    ///   The Datasette's keys and tape, as the VIC-20's are worked.
     ///  </para>
     /// </remarks>
-    public void DeviceAction(IDevice device, string action, JsonObject args) =>
-        throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+    public void DeviceAction(IDevice device, string action, JsonObject args)
+    {
+        if (device is not CommodoreDatasette deck)
+        {
+            throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+
+        switch (action)
+        {
+            case "insert":
+                string path = args.String("path") ?? throw new ArgumentException("path is required.");
+                CommodoreTapeMedia.Insert(deck, path);
+                break;
+            case "play":
+                deck.Play();
+                break;
+            case "record":
+                // RECORD over the tape in it at the head, or a blank one put in for it.
+                if (deck.Tape is null)
+                {
+                    deck.Insert(new CommodoreTape(), "Blank tape", "TAP", changed: true);
+                }
+
+                deck.Record();
+                break;
+            case "stop":
+                deck.Stop();
+                break;
+            case "rewind":
+                deck.Rewind();
+                break;
+            case "eject":
+                deck.Eject();
+                break;
+            default:
+                throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+    }
 
     // The folder of the chips: the directory, or its MAME set's folder.
     private static string DumpFolder(string directory)

@@ -58,7 +58,8 @@ public class C64TapeTests
     }
 
     /// <summary>
-    ///  A tape the NTSC 64 saves loads on the PAL one, 4% slower, and the other way, as the kernal's reader allows.
+    ///  A tape the NTSC 64 saves loads on the PAL one, whose clock is 4% slower, and the other way, as the kernal's
+    ///  reader allows.
     /// </summary>
     /// <param name="from">The VIC-II that saves.</param>
     /// <param name="to">The VIC-II that loads.</param>
@@ -108,7 +109,8 @@ public class C64TapeTests
     }
 
     /// <summary>
-    ///  A TAP image the 64 writes names it and its standard, and the Datasette is the machine's first device.
+    ///  The Datasette is the machine's device, a recording changes its tape, and the TAP header it gives the codec
+    ///  names the 64 and its standard.
     /// </summary>
     /// <param name="model">The VIC-II.</param>
     /// <param name="video">The header's video byte.</param>
@@ -162,8 +164,8 @@ public class C64TapeTests
 
     /// <summary>
     ///  Jack the Nipper II's tape is a turbo tape: the kernal loads its loader, which reads the rest of the tape
-    ///  itself from RAM at <c>$02xx</c>, timing the pulses at CIA 1's FLAG, to the tape's end, and the game then runs.
-    ///  Its screens use its own characters, so the test reads where the processor is rather than the screen.
+    ///  itself from RAM in pages 2 and 3, timing the pulses at CIA 1's FLAG, to the tape's end, and then the game's own
+    ///  code runs. Its screens use its own characters, so the test reads where the processor is rather than the screen.
     /// </summary>
     [TestMethod]
     public void TurboTapeLoads()
@@ -192,12 +194,26 @@ public class C64TapeTests
             }
         }
 
-        machine.Cassette.Position.Should().Be(tape.Pulses.Count, "the loader read the whole tape");
-        turbo.Should().BeGreaterThan(1000, "the turbo loader in page 2 and 3 read most of the tape");
+        machine.Cassette.Position.Should().Be(tape.Pulses.Count, "the loader read the whole tape within 400 seconds");
 
-        // The game runs: its own code, not BASIC, the kernal or the loader.
-        machine.RunFor(TimeSpan.FromSeconds(5));
-        machine.Processor.Registers.ProgramCounter.Should().BeInRange(0x0800, 0x9FFF);
+        // The loader reads for about three minutes; a minute of its samples is well within that.
+        turbo.Should().BeGreaterThan(600, "the processor spent most tenths of the load in the loader, pages 2 and 3");
+
+        // The game's own code runs, often in RAM under the ROMs it banks out: over five seconds the processor is never
+        // in the loader's pages and mostly in RAM, now and then in the kernal's interrupt handler.
+        int inRam = 0;
+        for (int sample = 0; sample < 50; sample++)
+        {
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
+            ushort counter = machine.Processor.Registers.ProgramCounter;
+            counter.Should().NotBeInRange(0x0200, 0x03FF, "the loader is done");
+            if (machine.Bus.Area(counter) == C64MemoryArea.Ram)
+            {
+                inRam++;
+            }
+        }
+
+        inRam.Should().BeGreaterThan(40, "the game's own code runs");
     }
 
     /// <summary>

@@ -895,8 +895,8 @@ the VIC-20's (whose launch and drive helpers the 64 shares); a disk in Start Mac
 extension's and the Desktop's Add Card offer the 1541 for the 64 but not the 1540. `tools/Test-C64Dap.mjs` formats a
 blank disk, saves a program and the D64 image, lists the directory, and loads and runs the program. PGO: no refresh; no
 6502, Apple II, emulation or Desktop drawing path changed, and the VIC-20's drive helpers became shared: its launch's
-unit parsing moved into DiskUnits, and DiskState took the drives as an argument, with the same checks and messages.
-Still to come: C4f, `.tap` and `.crt`, once C2b's Datasette and C2c's cartridges are on `main`.
+unit parsing moved into DiskUnits, and DiskState gained a static overload that takes the drives, with the same checks
+and messages. Still to come: C4f, `.tap` and `.crt`, once C2b's Datasette and C2c's cartridges are on `main`.
 
 ### The Commodore 128
 

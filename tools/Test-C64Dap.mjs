@@ -299,7 +299,9 @@ try {
     // drive runs MAME's c1541 set when it is there, else the SDK's build of its DOS.
     {
         const dumps = ["325302-01.uab4", "901229-06 aa.uab5"].every(chip => existsSync(join(driveRoms, chip)));
-        console.log(dumps ? "The 1541 runs MAME's c1541 set." : "The 1541 runs the SDK's build of its DOS.");
+        console.log(dumps
+            ? "The 1541 runs MAME's c1541 set."
+            : `No c1541 set in ${driveRoms}: the 1541 runs one beside the 64's, or else the SDK's build of its DOS.`);
         const drives = dumps ? { driveRomDirectory: driveRoms } : {};
         writeFileSync(disk, Buffer.alloc(174848));
         await launch({ ...drives, disks: [disk] });

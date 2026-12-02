@@ -132,8 +132,8 @@ internal sealed partial class C64DebugTarget
         target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
         target.LaunchDisks(args, folder);
 
-        // Last, as nothing disposes a target whose launch throws: a controller monitor started before a refused disk
-        // would be left reading the game controllers.
+        // After every step that can refuse the launch, as nothing disposes a target whose launch throws: a controller
+        // monitor started before a refused disk would be left reading the game controllers.
         target.StartControllers(args);
 
         // Power-up's reset sequence takes seven cycles, after which the kernal's first instruction is next.

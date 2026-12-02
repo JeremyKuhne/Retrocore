@@ -17,8 +17,8 @@
 .assert .defined(RC_ENV_SOS), "environment.inc for sos is for targets whose environment is sos."
 
 ;; The interpreter's extend page: the X-byte of the pointer in zero page at zp is at EXTEND_PAGE + zp + 1, the page that
-;; is its zero page's ($1A00) with $0C00 flipped; SOS's listing calls it CXPAGE. With its bit 7 clear, (zp),Y and (zp,X)
-;; read memory as an absolute address does; with it set, the bank it names.
+;; is its zero page's ($1A00) with $0C00 flipped; SOS's listing calls it `CXPAGE`. With bit 7 of the X-byte clear,
+;; (zp),Y and (zp,X) read memory as an absolute address does; with it set, they read the bank it names.
 EXTEND_PAGE = $1600
 
 ;; The system RAM above the interpreter's bank, $A000 to the kernel at $B800: the program's, as SOS gives the

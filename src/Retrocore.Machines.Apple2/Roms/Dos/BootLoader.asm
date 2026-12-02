@@ -813,7 +813,7 @@ ClearFlag:
 .endproc
 .else
 ;; The end of APPEND, once it has read to the end of the file: if <EndOfFile> is set, moves the record number in
-;; the parameter list on by one; then clears the flag and goes on to POSITION's file manager call.
+;; the parameter list on by one; then clears the flag and goes on to <Commands::FindAndPosition::CallPosition>.
 ;; Also: BUMPER (DOS33)
 .proc NextRecord
     lda EndOfFile

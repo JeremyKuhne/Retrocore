@@ -552,9 +552,10 @@ broken link.
   the exclusion goes above that block, not above the routine it comes from. In a file several builds include, as a
   shared BASIC source, an analysis rule's exclusion is reported unused only by the build the file belongs to.
 
-  For terms that should remain plain throughout a workspace, set `retrocore.lint.unlinkedNameWords` to a list of
-  case-sensitive names in VS Code's workspace or user settings. The editor combines the user, workspace and folder
-  lists; there are no default words. This affects `unlinked-name` warnings only, not explicit links or other rules.
+  Link an actual definition; use backticks for literal error messages, commands as typed, and spellings quoted from a
+  listing. For ordinary prose that should remain plain throughout a workspace, set `retrocore.lint.unlinkedNameWords`
+  to a list of case-sensitive names in VS Code's workspace or user settings. The editor combines the user, workspace
+  and folder lists; there are no default words. This affects `unlinked-name` warnings only, not explicit links or other rules.
   The warning's quick fixes add its name to the workspace's or the user's list.
 
 ## 6. Open questions

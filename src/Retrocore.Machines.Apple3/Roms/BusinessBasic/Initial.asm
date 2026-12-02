@@ -88,7 +88,8 @@ Done:
 ;; - calls <ResetInterpreter>, <Console::Initialize> (which opens the console and prints the sign-on) and
 ;;   <EraseProgram> (which leaves an empty program, no variables and the stack pointer at <STACK_END>);
 ;; - points the <ModuleCallJump> jump at <Modules::CallBasic>, for invokable modules;
-;; - runs `HELLO` as the direct command `RUN HELLO`, through <Statements::Run>, when GET_FILE_INFO finds it, and
+;; - runs `HELLO` as the direct command `RUN HELLO`, through <Statements::Run>, when
+;; <GET_FILE_INFO at SOS_GET_FILE_INFO> finds it, and
 ;;   otherwise goes to <CommandLoop> without a message (the run-time build reports the SOS error).
 ;;
 ;; 1.3 first takes a program name the program selector left in zero page and runs that program instead.

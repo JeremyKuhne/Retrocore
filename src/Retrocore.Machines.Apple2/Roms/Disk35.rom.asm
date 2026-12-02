@@ -5,7 +5,7 @@
 
 ;; THE EMULATED 3.5 DISK CONTROLLER CARD'S FIRMWARE
 ;;
-;; WHAT THIS FILE IS
+;; What this file is
 ;;
 ;; The 256-byte slot ROM of the emulator's 3.5-inch disk controller, a card that answers as Apple's Apple II 3.5 Disk
 ;; Controller Card does: a SmartPort with two drives that take 400K and 800K Apple disks and 720K and 1440K MFM disks.

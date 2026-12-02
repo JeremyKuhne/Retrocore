@@ -31,6 +31,13 @@ internal sealed class RecordingLanguageClient : ILanguageClient
     /// <returns>The hints, none before the document's first diagnostics.</returns>
     public List<Diagnostic> Inactive(DocumentUri uri) => _inactive.TryGetValue(uri.Text, out List<Diagnostic>? found) ? found : [];
 
+    /// <summary>
+    ///  Gets whether the workspace has published diagnostics for this document, even an empty list.
+    /// </summary>
+    /// <param name="uri">The document.</param>
+    /// <returns>Whether diagnostics were published.</returns>
+    public bool HasPublished(DocumentUri uri) => _published.ContainsKey(uri.Text);
+
     private static bool IsInactive(Diagnostic diagnostic) =>
         diagnostic.IsUnnecessary && diagnostic.Severity == DiagnosticSeverity.Hint;
 

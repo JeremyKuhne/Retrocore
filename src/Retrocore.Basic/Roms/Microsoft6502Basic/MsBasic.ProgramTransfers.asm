@@ -274,7 +274,7 @@ SearchFromStart:
 ;; Also: LUKALL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
 Search:
     jsr FindLine::FromAddress
-;; Not found: UNDEF'D STATEMENT.
+;; Not found: `UNDEF'D STATEMENT`.
 ;; Also: QFOUND (M6502)
 CheckFound:
     bcc Return::UndefinedStatement
@@ -315,7 +315,7 @@ Done:
     ;;   FOR frame it matched; a matched frame whose variable address ends in the GOSUB token raises no error, and
     ;;   RETURN restores the caller from that FOR frame's bytes
     ;; Entry:
-    ;;   UndefinedStatement = reports UNDEF'D STATEMENT through <ReportError> (RETURN's error skips its load);
+    ;;   UndefinedStatement = reports `UNDEF'D STATEMENT` through <ReportError> (RETURN's error skips its load);
     ;;     <Statements::GoTo> enters here
     ;;   ToSyntaxError = jumps to <SyntaxError>; <Statements::On> enters here
     ;; See: <Statements::GoSub>, <FindForFrame>
@@ -330,7 +330,7 @@ Done:
     beq RestoreCaller
     ldx #ERROR_RETURN_WITHOUT_GOSUB
     .byte $2C                   ; BIT absolute skips the following LDX on the RETURN error path
-;; Reports UNDEF'D STATEMENT through <ReportError> (RETURN's error skips its load); <Statements::GoTo> enters here.
+;; Reports `UNDEF'D STATEMENT` through <ReportError> (RETURN's error skips its load); <Statements::GoTo> enters here.
 ;; Also: USERR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
 UndefinedStatement:
     ldx #ERROR_UNDEFINED_STATEMENT

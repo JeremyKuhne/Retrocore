@@ -52,8 +52,9 @@ NonzeroBase:
     tya
     ldy SmallInteger
 
-;; <Fac> = Arg with its sign from A: positive for a negative base's whole power, so the parity negates the result,
-;; and negative for a fractional power, which <Functions::Log> rejects. Then EXP(power * LOG(base)), negated for an
+;; Copies the argument accumulator to <Fac>, taking its sign from A: positive for a negative base's whole power, so
+;; the parity negates the result, and negative for a fractional power, which <Functions::Log> rejects.
+;; Then EXP(power * LOG(base)), negated for an
 ;; odd power.
 ;; Also: FPWR1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
 TakeLog:
@@ -115,7 +116,7 @@ Done:
     bcc CheckRange
     jsr Float::Round::Increment
 
-;; Saves the rounding byte, copies <Fac> to Arg; exponent $88 or more is out of range.
+;; Saves the rounding byte, copies <Fac> to the argument accumulator; exponent $88 or more is out of range.
 ;; Also: STOLD (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
 CheckRange:
     sta RoundingByte
@@ -142,7 +143,7 @@ Reduce:
     pha
     ldx #5
 
-;; Exchanges <Fac> and Arg byte by byte.
+;; Exchanges <Fac> and the argument accumulator byte by byte.
 ;; Also: SWAPLP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
 SwapLoop:
     lda ArgExponent,x

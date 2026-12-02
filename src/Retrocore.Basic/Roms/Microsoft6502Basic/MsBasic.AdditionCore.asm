@@ -106,8 +106,8 @@
     ldx #Fac
     bne Align
 
-;; Arg has the smaller exponent: clears <FacExtension>, so the bits shifted out of Arg, returned in A, are its only
-;; low bits.
+;; <ArgExponent> is smaller than <FacExponent>: clears <FacExtension>, so the argument mantissa's shifted-out bits,
+;; returned in A, are its only low bits.
 ;; Also: FADDA (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
 ArgSmaller:
     ldy #$00
@@ -222,7 +222,7 @@ ShiftBytes:
     rts
     .endproc
 
-    ;; Equal signs: adds Arg's mantissa and the saved guard byte to <Fac>'s, then goes to
+    ;; Equal signs: adds the argument accumulator's mantissa and the saved guard byte to <Fac>'s, then goes to
     ;; <Float::NormalizeBits::CheckCarry>.
     ;; Also: FADD2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
     .proc AddMantissas

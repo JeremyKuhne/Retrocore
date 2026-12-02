@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Debug.Project;
 using System.Collections.Concurrent;
 
 namespace Retrocore.Debug.Language;
@@ -158,9 +159,15 @@ internal sealed partial class LanguageWorkspace
         bool IsTarget(string root) => root.EndsWith(ProjectSources.Extension, StringComparison.OrdinalIgnoreCase) && InProject(root);
 
         ProjectSources.Forget(folder);
+        List<string> releasedHeaders = [];
         foreach ((string path, string root) in _owners)
         {
-            if (IsTarget(root) || InProject(path)) { _owners.TryRemove(KeyValuePair.Create(path, root)); }
+            if ((IsTarget(root) || InProject(path))
+                && _owners.TryRemove(KeyValuePair.Create(path, root))
+                && SdkHeaderMarker(path) is not null)
+            {
+                releasedHeaders.Add(path);
+            }
         }
 
         List<string> dropped = [.. _analyses.Keys.Concat(_pending.Keys).Where(IsTarget).Distinct(StringComparer.OrdinalIgnoreCase)];
@@ -202,6 +209,8 @@ internal sealed partial class LanguageWorkspace
             {
                 if (_pending.TryRemove(root, out CancellationTokenSource? waiting)) { waiting.Cancel(); }
             }
+
+            foreach (string header in releasedHeaders) { RecheckReleasedHeader(header); }
         }
     }
 
@@ -316,9 +325,16 @@ internal sealed partial class LanguageWorkspace
     /// <param name="path">The full path.</param>
     /// <param name="cancellation">Cancels the wait.</param>
     /// <returns>A task that completes when the root is idle.</returns>
-    internal async Task IdleAsync(string path, CancellationToken cancellation)
+    internal Task IdleAsync(string path, CancellationToken cancellation) => IdleRootAsync(RootOf(path), cancellation);
+
+    /// <summary>
+    ///  Waits for the given root's attempt, even if another root has since taken ownership of its file.
+    /// </summary>
+    /// <param name="root">The scheduled root's full path.</param>
+    /// <param name="cancellation">Cancels the wait.</param>
+    /// <returns>A task that completes when the root is idle.</returns>
+    internal async Task IdleRootAsync(string root, CancellationToken cancellation)
     {
-        string root = RootOf(path);
         while (true)
         {
             TaskCompletionSource released = Released(root);
@@ -358,7 +374,7 @@ internal sealed partial class LanguageWorkspace
         // target no longer lists can change without an analysis; files a source includes go by the last that did.
         if (ProjectSources.RootOf(path) is { } target) { return target; }
         if (_owners.TryGetValue(path, out string? root)) { return root; }
-        return SourceIncludes.RootOf(path);
+        return SdkHeaderMarker(path) is not null ? path : SourceIncludes.RootOf(path);
     }
 
     private void Schedule(string root)
@@ -404,19 +420,42 @@ internal sealed partial class LanguageWorkspace
     {
         bool target = root.EndsWith(ProjectSources.Extension, StringComparison.OrdinalIgnoreCase);
         if (!target && OpenText(root) is null && !File.Exists(root)) { return; }
-        SourceAnalysis analysis = SourceAnalysis.Assemble(root, OpenText);
-        cancellation.ThrowIfCancellationRequested();
-        _analyses[root] = analysis;
-        if (analysis.Result.Success) { _lastGood[root] = analysis; }
-
-        // A project's source in several targets belongs only to the one it prefers: the active target, or the first
-        // that assembles it.
-        foreach (string member in analysis.Members.Where(analysis.Owns))
+        string? headerMarker = SdkHeaderMarker(root);
+        bool standaloneHeader = headerMarker is not null;
+        SourceAnalysis analysis = SourceAnalysis.Assemble(root, OpenText, headerMarker: headerMarker);
+        List<string> releasedHeaders = [];
+        lock (_scheduling)
         {
-            _owners[member] = root;
+            if (!Current(root, cancellation)) { return; }
+            if (_analyses.TryGetValue(root, out SourceAnalysis? previous))
+            {
+                foreach (string member in previous.Members.Where(member => !analysis.Members.Contains(member)))
+                {
+                    if (_owners.TryRemove(KeyValuePair.Create(member, root))
+                        && SdkHeaderMarker(member) is not null)
+                    {
+                        releasedHeaders.Add(member);
+                    }
+                }
+            }
+
+            _analyses[root] = analysis;
+            if (analysis.Result.Success) { _lastGood[root] = analysis; }
+
+            // Browsing owns only the header, not its dependencies, and cannot take it away from an assembly.
+            if (standaloneHeader)
+            {
+                _owners.TryAdd(root, root);
+            }
+            else
+            {
+                foreach (string member in analysis.Members.Where(analysis.Owns)) { _owners[member] = root; }
+            }
+
+            foreach (string member in releasedHeaders) { RecheckReleasedHeader(member); }
+            Release(root);
         }
 
-        Release(root);
         // Until the analyses run again, what they found last stays, so their diagnostics do not flicker off with each
         // edit while typing; an assembly they will not run on, as one with errors, drops them.
         bool analyzing = _sdkIndexed && analysis.Result.Success;
@@ -438,7 +477,7 @@ internal sealed partial class LanguageWorkspace
                 last = Unmoved(analysis, earlier.Found, earlier.Lines);
             }
 
-            Send(analysis, Joined(published, last));
+            Send(analysis, Joined(published, last), standaloneHeader);
         }
 
         // The static analyses come after, off the edit path: the next edit cancels them, and what they find joins
@@ -456,7 +495,7 @@ internal sealed partial class LanguageWorkspace
             {
                 if (!Current(root, cancellation)) { return; }
                 _analysisPublished.TryRemove(root, out _);
-                Send(analysis, published);
+                Send(analysis, published, standaloneHeader);
             }
 
             return;
@@ -472,7 +511,7 @@ internal sealed partial class LanguageWorkspace
             if (!Current(root, cancellation)) { return; }
             _analysisPublished[root] = (found, found.Keys.ToDictionary(path => path, path => analysis.LinesOf(path).Length, StringComparer.OrdinalIgnoreCase));
             if (found.Count == 0 && last is not { Count: > 0 }) { return; }
-            Send(analysis, all);
+            Send(analysis, all, standaloneHeader);
         }
     }
 
@@ -520,6 +559,7 @@ internal sealed partial class LanguageWorkspace
     {
         Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string member in analysis.Members) { byFile[member] = []; }
+
         foreach (AssemblyDiagnostic diagnostic in analysis.Result.Diagnostics)
         {
             (string path, Diagnostic item) = Convert(diagnostic, analysis.Root);
@@ -555,21 +595,57 @@ internal sealed partial class LanguageWorkspace
         return byFile;
     }
 
+    private static string? SdkHeaderMarker(string root)
+    {
+        if (!Path.GetExtension(root).Equals(".inc", LaunchMedia.PathComparison)) { return null; }
+        string? sdk = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(SdkModules.RomDirectory));
+        return TargetDefines.HeaderMarker(root, SdkModules.SdkDirectory)
+            ?? (sdk is not null ? TargetDefines.HeaderMarker(root, sdk) : null)
+            ?? (RepositoryRoot(root) is { } repository
+                ? TargetDefines.HeaderMarker(root, Path.Join(repository, "sdk")) : null);
+    }
+
+    // Called under _scheduling, after the previous owning analysis no longer includes the header.
+    private void RecheckReleasedHeader(string path)
+    {
+        string? including = _analyses.Values
+            .Where(other => other.Members.Contains(path) && other.Owns(path) && SdkHeaderMarker(other.Root) is null)
+            .Select(other => other.Root)
+            .Min(StringComparer.OrdinalIgnoreCase);
+
+        if (including is not null && _owners.TryAdd(path, including))
+        {
+            Schedule(including);
+        }
+        else if (OpenText(path) is not null)
+        {
+            Schedule(RootOf(path));
+        }
+    }
+
     // Publishes diagnostics by file: on the files the analysis owns, and none on those it reported on before but no
     // longer includes.
-    private void Send(SourceAnalysis analysis, Dictionary<string, List<Diagnostic>> diagnostics)
+    private void Send(SourceAnalysis analysis, Dictionary<string, List<Diagnostic>> diagnostics, bool standaloneHeader)
     {
         Dictionary<string, List<Diagnostic>> byFile = new(diagnostics, StringComparer.OrdinalIgnoreCase);
 
-        // A target reports only on the sources it owns, so a source two targets assemble shows its own target's.
-        foreach (string path in byFile.Keys.Where(path => !analysis.Owns(path)).ToList()) { byFile.Remove(path); }
+        bool NoOtherOwner(string path) => !_owners.TryGetValue(path, out string? owner)
+            || string.Equals(owner, analysis.Root, StringComparison.OrdinalIgnoreCase);
+
+        // Browsing owns only the header, and not even that if an including assembly has taken over.
+        bool Owns(string path) => standaloneHeader
+            ? string.Equals(path, analysis.Root, StringComparison.OrdinalIgnoreCase) && NoOtherOwner(path)
+            : analysis.Owns(path);
+
+        foreach (string path in byFile.Keys.Where(path => !Owns(path)).ToList()) { byFile.Remove(path); }
 
         // Files this root reported before but no longer includes get their diagnostics cleared.
         HashSet<string> previous = _published.GetOrAdd(analysis.Root, _ => [with(StringComparer.OrdinalIgnoreCase)]);
         lock (previous)
         {
             // A file that another target owns now is that target's to report on, so it is not cleared here.
-            foreach (string stale in previous.Where(path => !byFile.ContainsKey(path) && analysis.Owns(path)).ToList())
+            foreach (string stale in previous.Where(path =>
+                !byFile.ContainsKey(path) && Owns(path) && NoOtherOwner(path)).ToList())
             {
                 byFile[stale] = [];
             }

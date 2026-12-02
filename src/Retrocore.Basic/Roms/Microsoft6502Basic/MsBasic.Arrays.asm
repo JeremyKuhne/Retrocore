@@ -136,12 +136,13 @@ NextArray:
     ;; Reports ILLEGAL QUANTITY.
     ;; Errors: ILLEGAL QUANTITY
     ;; Entry:
-    ;;   ToError = jumps to <ReportError> with the error in X; <Variables::ArrayFound> branches here with REDIM'D ARRAY
+    ;;   ToError = jumps to <ReportError> with the error in X; <Variables::ArrayFound> branches here with
+    ;;   `REDIM'D ARRAY`
     ;; Also: FCERR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
     .proc IllegalQuantityError
     ldx #<ERROR_ILLEGAL_QUANTITY
 
-;; Jumps to <ReportError> with the error in X; <Variables::ArrayFound> branches here with REDIM'D ARRAY.
+;; Jumps to <ReportError> with the error in X; <Variables::ArrayFound> branches here with `REDIM'D ARRAY`.
 ;; Also: ERRGO3 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
 ToError:
     jmp ReportError
@@ -149,12 +150,12 @@ ToError:
 
     .scope Variables continued
 
-    ;; Goes on to the element of an array <Variables::FindArray> found, or reports REDIM'D ARRAY when dimensioning.
+    ;; Goes on to the element of an array <Variables::FindArray> found, or reports `REDIM'D ARRAY` when dimensioning.
     ;;
     ;; Where `existingArrays` is 1 (AppleSoft), a nonzero <SubscriptMode> (the existing-array lookup) returns at once
     ;; with carry set and the header at <SourceStart>.
     ;; In: SourceStart = the array's header, Counter = the number of subscripts on the stack
-    ;; Errors: REDIM'D ARRAY when dimensioning, BAD SUBSCRIPT for a different number of subscripts or one out of
+    ;; Errors: `REDIM'D ARRAY` when dimensioning, BAD SUBSCRIPT for a different number of subscripts or one out of
     ;;   bounds, OUT OF MEMORY if the element offset overflows
     ;; Also: GOTARY (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
     .proc ArrayFound

@@ -798,7 +798,7 @@ export const machines: readonly Machine[] = [
         choices: [vic20Video, vic20Ram, vic20Sound]
     },
     // The 64 runs MAME's c64 set, from romDirectory (or RETROCORE_C64_ROMS), until the SDK has its sources. Tapes,
-    // cartridges and disks come with phase C2.
+    // cartridges and disks join Start Machine in phase C4d, once phase C2 brings them.
     {
         id: "c64",
         label: "Commodore 64",

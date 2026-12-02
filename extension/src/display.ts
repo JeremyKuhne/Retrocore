@@ -172,7 +172,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="134" title="f3">f3</button><button data-code="138" title="f4, the shifted f3">f4</button>
 <button data-code="135" title="f5">f5</button><button data-code="139" title="f6, the shifted f5">f6</button>
 <button data-code="136" title="f7">f7</button><button data-code="140" title="f8, the shifted f7">f8</button>
-<button id="joystick" aria-pressed="false" title="The numeric keypad as a joystick: 8, 2, 4 and 6 (7, 9, 1 and 3 diagonally) push it, and 0, 5 or Enter fire. Off, then control port 2, which most games read, then port 1. A game controller drives port 2 as well.">Joystick: off</button>
+<button id="joystick" aria-pressed="false" title="The numeric keypad as a joystick: 8, 2, 4 and 6 (7, 9, 1 and 3 diagonally) push it, and 0, 5 or Enter fire. Off, then control port 2, which most games read, then port 1. A game controller drives port 2 (or the launch's joystickPort) as well.">Joystick: off</button>
 <button id="c64-reset" title="A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6510, the CIAs and the SID reset, keeping memory; the 64 has no RESET key">Reset</button>
 </span>
 <span class="keys end">
@@ -210,9 +210,10 @@ const screen=document.getElementById('screen');
 let lastFrame;
 // The IIe's 560 dots span its 280-dot-wide picture; the Model I's 384x192 and the Color Computer's picture, with its
 // border, fill a 4:3 screen. The PET's 320x200 dots are square, and the Atari's 376 dots by 240
-// lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by 235 lines (272 on
-// PAL), its picture and borders, are shown square, as PAL's nearly are; NTSC's are narrower on a TV.
-const aspect={'c64':'384/235','c64pal':'384/272','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3'};
+// lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by its frame's lines
+// (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
+// are; NTSC's are narrower on a TV.
+const aspect={'vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -272,8 +273,8 @@ function draw(frame){
     }
     const iie=frame.machine==='apple2';
     const running=frame.running===true;
-    const shape=frame.machine==='c64'&&frame.standard==='pal'?'c64pal':frame.machine;
-    document.getElementById('display').style.aspectRatio=aspect[shape]??aspect['apple2'];
+    document.getElementById('display').style.aspectRatio=frame.machine==='c64'?'384/'+c64Lines(frame)
+        :aspect[frame.machine]??aspect['apple2'];
     document.getElementById('text').textContent=frame.rows.join('\\n');
     const ctx=screen.getContext('2d');
     const sized=image!==undefined&&image.width===video.width&&image.height===video.height;
@@ -492,8 +493,8 @@ overlay.addEventListener('change',()=>{
     api.setState?.({...(api.getState?.()??{}),overlay:overlay.checked});
     if(lastFrame)draw(lastFrame);
 });
-// Each machine's codes for its special keys: the Model I and Color Computer have arrows, CLEAR (Home) and BREAK
-// (Escape).
+// The 64's frame's lines, as its last picture had them: 235 until one comes.
+const c64Lines=frame=>Number.isInteger(frame?.video?.height)?frame.video.height:235;
 // The 64's joystick on the numeric keypad, by key code, while the Joystick button names a port: the keys held now,
 // sent whole to retro/joystick at each change.
 let joystickPort=0;
@@ -506,6 +507,8 @@ function sendStick(){
     for(const code of stickHeld)for(const name of stickKeys[code])state[name]=true;
     api.postMessage({joystick:state});
 }
+// Each machine's codes for its special keys: the Model I and Color Computer have arrows, CLEAR (Home) and BREAK
+// (Escape).
 const keys={
     'apple2':{Enter:13,Backspace:8,ArrowLeft:8,ArrowRight:21,ArrowUp:11,ArrowDown:10,Escape:27,Tab:9,Delete:127},
     'apple3':{Enter:13,Backspace:8,ArrowLeft:8,ArrowRight:21,ArrowUp:11,ArrowDown:10,Escape:27,Tab:9,Delete:127},
@@ -567,12 +570,12 @@ const ctrl=document.getElementById('ctrl');
 // show its lines twice over, about 4:3; the PET's 320x200 doubles to 640x400, and the
 // Atari's 376 dots by 240 lines to 752x480, a little wider than 4:3. The VIC-20's dots are three wide by two tall,
 // 600x496 on NTSC and 672x592 on PAL, a little narrower than its 4:3 TV. The 64's dots double, square: 768x470 on
-// NTSC and 768x544 on PAL. Sizes are in CSS pixels for the display's scaling, ratio physical pixels to each.
-const sharpBase={'c64':[768,470],'c64pal':[768,544],'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480]};
+// NTSC's 6567R8, 768x468 on its 6567R56A and 768x544 on PAL, twice the frame's lines. Sizes are in CSS pixels for the display's scaling, ratio physical pixels to each.
+const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
-        :(machine==='vic20'||machine==='c64')&&lastFrame?.standard==='pal'?machine+'pal':machine;
-    const [w,h]=sharpBase[key]??sharpBase['apple2'];
+        :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
+    const [w,h]=machine==='c64'?[768,c64Lines(lastFrame)*2]:sharpBase[key]??sharpBase['apple2'];
     const scale=Math.floor(Math.min(width*ratio/w,height*ratio/h));
     return scale>=1?{width:w*scale/ratio,height:h*scale/ratio,scale}:null;
 }
@@ -604,6 +607,8 @@ function watchRatio(){
 watchRatio();
 function showKeys(){
     layout();
+    // Keypad keys held as another machine came in send nothing more: their keyup is not the 64's.
+    stickHeld.clear();
     for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
     const hint=board()?boardHint:(hints[machine()]??'');
     document.getElementById('hint').textContent=hint+' · right-click or Shift+Insert: paste · F1-F11 and Ctrl+Shift+P stay with VS Code';

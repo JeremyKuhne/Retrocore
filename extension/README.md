@@ -1405,7 +1405,7 @@ makes the numeric keypad a joystick: off, then control port 2, then port 1. 8, 2
 push it (7, 9, 1 and 3 diagonally), and 0, 5 or Enter fire. As on a 64, a stick held in
 either port shares the keyboard's lines, so typing while it is held reads extra keys.
 
-Tapes, cartridges and the 1541 come with the next phase of the [Commodore
+Tapes, cartridges and the 1541 come with phases C2 and C4d of the [Commodore
 plan](../docs/backlog/Commodore.md).
 
 ## Debugging on the Atari 400 and 800

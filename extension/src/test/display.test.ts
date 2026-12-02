@@ -382,7 +382,7 @@ test("the 64 types PETSCII, shows its PAL frame's shape, and the numeric keypad 
     const { posted, screen, byId, window } = loadPanel();
     window.dispatch("message", { data: {
         machine: "c64", standard: "pal", rows: [""], cycles: 1, running: true,
-        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+        video: { width: 384, height: 272, pixelFormat: "rgba", pixels: Buffer.alloc(384 * 272 * 4).toString("base64") }
     } });
     assert.deepEqual(posted.filter(message => "error" in (message as object)), [], "the frame draws without an error");
     assert.equal(byId.get("display")?.style.aspectRatio, "384/272", "PAL's 384 dots by 272 lines, square");
@@ -423,6 +423,16 @@ test("the 64 types PETSCII, shows its PAL frame's shape, and the numeric keypad 
     assert.equal(panelJoystick({ code: 3 }), undefined);
     byId.get("c64-reset")?.dispatch("click");
     assert.deepEqual(posted.splice(0), [{ command: "reset" }], "the reset switch");
+
+    // A keypad key held as another machine comes in sends nothing when it is let go, nor when the panel loses focus.
+    joystick.dispatch("click");
+    keypad("keydown", "Numpad8");
+    assert.deepEqual(posted.splice(0), [{ joystick: { port: 2, up: true } }]);
+    window.dispatch("message", { data: { machine: "pet", rows: [""], cycles: 1, running: true } });
+    posted.splice(0);
+    keypad("keyup", "Numpad8");
+    window.dispatch("blur");
+    assert.deepEqual(posted.filter(message => "joystick" in (message as object)), [], "no joystick request reaches the PET");
 });
 
 test("the page focuses its screen as it loads only when asked, and when the panel gains the focus", () => {
@@ -603,6 +613,12 @@ test("sharp scales are whole physical pixels per dot, in the screen's shape, as 
     assert.deepEqual(size("pet", 1300, 900, 1), { width: 1280, height: 800, scale: 2 }, "the PET's 320x200 square dots, doubled at 1x");
     assert.deepEqual(size("vic20", 1300, 1000, 1), { width: 1200, height: 992, scale: 2 }, "the VIC-20's dots three wide by two tall");
     assert.deepEqual(size("c64", 1600, 1000, 1), { width: 1536, height: 940, scale: 2 }, "the 64's NTSC dots doubled, square");
+    // The first NTSC VIC-II's frame has a line fewer, which its frame's size says.
+    window.dispatch("message", { data: {
+        machine: "c64", standard: "ntsc", rows: [""], cycles: 1, running: false,
+        video: { width: 384, height: 234, pixelFormat: "rgba", pixels: Buffer.alloc(384 * 234 * 4).toString("base64") }
+    } });
+    assert.deepEqual(size("c64", 1600, 1000, 1), { width: 1536, height: 936, scale: 2 }, "the 6567R56A's 234 lines");
     // A PAL VIC-20's frame says so, and its 224x296 frame sizes larger.
     window.dispatch("message", { data: {
         machine: "vic20", standard: "pal", rows: [""], cycles: 1, running: false,

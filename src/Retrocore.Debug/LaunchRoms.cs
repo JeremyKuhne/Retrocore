@@ -84,12 +84,24 @@ internal static class LaunchRoms
     }
 
     /// <summary>
-    ///  Gets the folder in the cache where a machine's dumps are looked for without <c>romDirectory</c> or its
-    ///  variable.
+    ///  Gets the folder a machine's dumps are looked for in, whichever ROMs it runs: for its drives' ROMs, which sit
+    ///  beside its own in MAME's layout.
     /// </summary>
-    /// <param name="folder">The machine's folder, such as <c>c64-roms</c>.</param>
-    /// <returns><c>&lt;cache&gt;/&lt;folder&gt;/extract</c>.</returns>
-    internal static string DefaultDirectory(string folder) => Path.Join(BootMedia.CacheDirectory, folder, "extract");
+    /// <param name="args">The launch's arguments.</param>
+    /// <param name="variable">The machine's variable, such as <c>RETROCORE_PET_ROMS</c>.</param>
+    /// <param name="folder">The machine's folder in the cache, such as <c>pet-roms</c>.</param>
+    /// <param name="cache">The cache, or null for <see cref="BootMedia.CacheDirectory"/>.</param>
+    /// <returns>
+    ///  A non-blank <c>romDirectory</c>, else the variable, else the cache's folder when it is there, as a full path;
+    ///  else null.
+    /// </returns>
+    internal static string? Folder(JsonObject args, string variable, string folder, string? cache = null)
+    {
+        string? named = NonBlank(args.String("romDirectory")) ?? NonBlank(Environment.GetEnvironmentVariable(variable));
+        if (named is not null) { return Path.GetFullPath(named); }
+        string cached = Path.Join(cache ?? BootMedia.CacheDirectory, folder, "extract");
+        return Directory.Exists(cached) ? cached : null;
+    }
 
     private static string? NonBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 }

@@ -933,9 +933,9 @@ as V6 was:
 8. **C4h. Tape and cartridges**, `.tap` and `.crt` in Start Machine, the Machine view and the Desktop, with C2b's
    Datasette and C2c's and C2d's cartridges.
 
-Until C3b's kernal source is on `main`, the 64 runs MAME's `c64` set only (`romDirectory` or `RETROCORE_C64_ROMS`), so
-its DAP scripts are not in CI, which has no dumps; the kernal has no source to step through, and the debugger steps
-through C3a's BASIC source only from C4d.
+Until C3b's kernal source was on `main`, the 64 ran MAME's `c64` set only (`romDirectory` or `RETROCORE_C64_ROMS`), so
+its DAP scripts were not in CI, which has no dumps; C4f runs it from the SDK's build without them, and C4g puts the
+scripts in CI and steps through the kernal's source.
 
 **C4a built 2026-12-02.** `C64DebugTarget` (machine `c64`), `C64BasicSymbols`, `C64CharacterSet`, and the debugger's
 Chips scope (`DebugChip`), with `C64DebugTargetTests`, `tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`.
@@ -1014,7 +1014,10 @@ without dumps, and the Machine view's ROM row says which. The drives look for th
 64's debugger tests and DAP scripts, like the PET's and the VIC-20's, pass no `romDirectory` of their own and assert
 what the dumps and the SDK's build share, with `roms` where a check needs one kind; the Desktop already passed none. The
 other machines are to follow the same rule ([MachineLaunch.md](MachineLaunch.md#agreed-one-rom-rule-for-every-machine)).
-PGO: no refresh; only the debug host's launch changed, and no 6502, Apple II, emulation or Desktop path.
+The drives look for their ROMs in that same folder whichever ROMs the machine runs, so with dumps in the cache a 4032
+now gets its 4040 as device 8. PGO: no refresh. The checklist's triggers are execution paths (6502, Apple II memory and
+devices, Desktop and debug-host hot paths); this step changed only how a launch chooses its ROMs, which runs once before
+a machine starts, and the Desktop's training workloads are Apple II programs.
 
 ### The Commodore 128
 

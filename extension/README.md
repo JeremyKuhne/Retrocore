@@ -1383,7 +1383,8 @@ part of the kernal's chip while the kernal is. The machine is configured by:
 - `cia`: `6526` (the default) or `8521`;
 - `diskUnits` and `disks`: 1541s on the serial bus as devices 8 to 11, and `.d64` or
   `.g64` images for them, as on the VIC-20 (the 64 takes no 1540), running MAME's
-  `c1541` set from `driveRomDirectory` or `romDirectory`, else the SDK's build of its DOS;
+  `c1541` set from `driveRomDirectory`, else beside the 64's dumps, else the SDK's build
+  of its DOS;
 - `controllers` (on by default) and `joystickPort`: the first game controller's left
   stick or d-pad is the joystick in control port 2, or the port `joystickPort` names,
   and any of A, B, X and Y fires; a second controller is the other port's;

@@ -81,11 +81,11 @@ internal sealed partial class PetDebugTarget
     ///   its drive 1, then the next unit's, a null leaving a drive empty. Disks without units connect as many units,
     ///   from 8, as they need. With neither, a BASIC 4 PET gets one unit as 8 when its ROMs are found, and an empty
     ///   <c>diskUnits</c> leaves it out. The ROMs are MAME's <c>c4040</c> or <c>c2040</c> set, in
-    ///   <c>driveRomDirectory</c>, else the folder the PET's dumps came from.
+    ///   <c>driveRomDirectory</c>, else the folder its dumps are looked for in (<see cref="LaunchRoms.Folder"/>).
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
-    /// <param name="romDirectory">The folder the PET's dumps came from, or null for the SDK's build.</param>
+    /// <param name="romDirectory">The folder the PET's dumps are looked for in, or null.</param>
     /// <exception cref="ArgumentException">A number, model or path is invalid, or the ROMs are missing.</exception>
     internal void LaunchDisks(JsonObject args, string? romDirectory)
     {
@@ -150,7 +150,7 @@ internal sealed partial class PetDebugTarget
     private Cbm4040Roms RomsFor(string model) => DiskRoms.TryGetValue(model, out Cbm4040Roms? roms)
         ? roms
         : throw new ArgumentException(
-            $"A {model} needs MAME's c{model} ROM set, in driveRomDirectory or romDirectory.");
+            $"A {model} needs MAME's c{model} ROM set, in driveRomDirectory or beside the PET's dumps.");
 
     // A row for each device number a disk unit can take: the unit, with its two drives, or a free number.
     private IEnumerable<HardwareRow> DiskRows()
@@ -173,7 +173,7 @@ internal sealed partial class PetDebugTarget
             else
             {
                 string description = DiskRoms.Count == 0
-                    ? "Free. A 4040 or 2040 needs MAME's c4040 or c2040 ROM set, in driveRomDirectory or romDirectory."
+                    ? "Free. A 4040 or 2040 needs MAME's c4040 or c2040 ROM set, in driveRomDirectory or beside the PET's dumps."
                     : $"Free: Add Card connects a {string.Join(" or ", DiskModels.Where(DiskRoms.ContainsKey))} dual drive as device {address}.";
 
                 yield return new(id, name, "empty", description, Actions: DiskRoms.Count == 0 ? null : ["addCard"]);

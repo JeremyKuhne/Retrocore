@@ -89,7 +89,7 @@ internal sealed partial class Vic20DebugTarget
         // The drives' DOS source beside the VIC-20's, as the SDK and the repository lay them out.
         string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
         target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
-        target.LaunchDisks(args, directory);
+        target.LaunchDisks(args, directory ?? LaunchRoms.Folder(args, "RETROCORE_VIC20_ROMS", "vic20-roms"));
         if (args.String("cassette") is { } tape) { CommodoreTapeMedia.Insert(machine.Cassette, tape); }
 
         // Power-up's reset sequence takes seven cycles, after which the kernal's first instruction is next.

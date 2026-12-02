@@ -109,7 +109,8 @@ internal sealed partial class C64DebugTarget
         // The drives' DOS source beside the 64's, as the SDK and the repository lay them out.
         string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
         target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
-        target.LaunchDisks(args, directory, directory is null ? null : DumpFolder(directory));
+        string? drives = directory ?? LaunchRoms.Folder(args, "RETROCORE_C64_ROMS", "c64-roms");
+        target.LaunchDisks(args, drives, drives is null ? null : DumpFolder(drives));
 
         // After every step that can refuse the launch, as nothing disposes a target whose launch throws: a controller
         // monitor started before a refused disk would be left reading the game controllers.

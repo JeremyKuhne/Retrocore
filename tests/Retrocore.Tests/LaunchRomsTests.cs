@@ -39,6 +39,16 @@ public sealed class LaunchRomsTests
             Choose(new() { ["romDirectory"] = "" }, root).Should().Be(("dumps", named), "a blank romDirectory");
             Environment.SetEnvironmentVariable(variable, value: null);
 
+            // The variable over the cache's folder, and roms over both.
+            Directory.CreateDirectory(cached);
+            File.WriteAllText(Path.Join(cached, "chip"), "");
+            Environment.SetEnvironmentVariable(variable, named);
+            Choose([], root).Should().Be(("dumps", named), "the variable before the cache");
+            Choose(new() { ["roms"] = "dumps" }, root).Should().Be(("dumps", named));
+            Choose(new() { ["roms"] = "sdk" }, root).Should().Be(("sdk", null));
+            Environment.SetEnvironmentVariable(variable, value: null);
+            File.Delete(Path.Join(cached, "chip"));
+
             // The cache's folder: its dumps when they load, else the SDK's build, which dumps refuses.
             Directory.CreateDirectory(cached);
             Choose([], root).Should().Be(("sdk", null), "the cache's folder holds no set");
@@ -76,30 +86,61 @@ public sealed class LaunchRomsTests
     }
 
     /// <summary>
-    ///  <c>roms</c> <c>sdk</c> builds each Commodore's ROMs from the SDK's sources, whatever dumps there are, and the
-    ///  Machine view's ROM row says so.
+    ///  <c>roms</c> <c>sdk</c> builds each Commodore's ROMs from the SDK's sources, even with a <c>romDirectory</c> that,
+    ///  holding no chips, refuses the launch without it, and the Machine view's ROM row says so.
     /// </summary>
     [TestMethod]
     public void SdkForcesTheBuildOnEachCommodore()
     {
-        using (PetDebugTarget pet = PetDebugTarget.Launch(new() { ["roms"] = "sdk" }))
+        string empty = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(empty);
+        try
         {
-            pet.SdkRoms.Should().BeTrue();
-            Rom(pet.Hardware()).Should().EndWith(", from the SDK's sources");
+            Action pet = () => PetDebugTarget.Launch(Args(sdk: false)).Dispose();
+            pet.Should().Throw<ArgumentException>().WithMessage("*is missing*");
+            using (PetDebugTarget target = PetDebugTarget.Launch(Args(sdk: true)))
+            {
+                target.SdkRoms.Should().BeTrue();
+                Rom(target.Hardware()).Should().EndWith(", from the SDK's sources");
+            }
+
+            Action vic20 = () => Vic20DebugTarget.Launch(Args(sdk: false)).Dispose();
+            vic20.Should().Throw<ArgumentException>().WithMessage("*is missing*");
+            using (Vic20DebugTarget target = Vic20DebugTarget.Launch(Args(sdk: true)))
+            {
+                target.SdkRoms.Should().BeTrue();
+                Rom(target.Hardware()).Should().EndWith(", from the SDK's sources");
+            }
+
+            Action c64 = () => C64DebugTarget.Launch(Args(sdk: false)).Dispose();
+            c64.Should().Throw<ArgumentException>().WithMessage("*is missing*");
+            using (C64DebugTarget target = C64DebugTarget.Launch(Args(sdk: true)))
+            {
+                target.SdkRoms.Should().BeTrue();
+                Rom(target.Hardware()).Should().EndWith(", from the SDK's sources");
+            }
+
+            JsonObject unknown = new() { ["roms"] = "mame", ["controllers"] = false };
+            Action mame = () => C64DebugTarget.Launch(unknown).Dispose();
+            mame.Should().Throw<ArgumentException>().WithMessage("roms must be auto, sdk or dumps.");
+        }
+        finally
+        {
+            Directory.Delete(empty);
         }
 
-        using (Vic20DebugTarget vic20 = Vic20DebugTarget.Launch(new() { ["roms"] = "sdk" }))
+        JsonObject Args(bool sdk)
         {
-            vic20.SdkRoms.Should().BeTrue();
-            Rom(vic20.Hardware()).Should().EndWith(", from the SDK's sources");
+            JsonObject args = new()
+            {
+                ["romDirectory"] = empty,
+                ["controllers"] = false,
+                ["diskUnits"] = new JsonArray()
+            };
+
+            if (sdk) { args["roms"] = "sdk"; }
+            return args;
         }
-
-        using C64DebugTarget c64 = C64DebugTarget.Launch(new() { ["roms"] = "sdk", ["controllers"] = false });
-        c64.SdkRoms.Should().BeTrue();
-        Rom(c64.Hardware()).Should().EndWith(", from the SDK's sources");
-
-        Action unknown = () => C64DebugTarget.Launch(new() { ["roms"] = "mame", ["controllers"] = false }).Dispose();
-        unknown.Should().Throw<ArgumentException>().WithMessage("roms must be auto, sdk or dumps.");
 
         static string Rom(IReadOnlyList<HardwareRow> rows) => rows.Single(row => row.Id == "rom").Value;
     }

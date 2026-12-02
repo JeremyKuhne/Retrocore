@@ -99,7 +99,7 @@ internal sealed partial class PetDebugTarget
             target.SetBasicSymbols(PetSdkModules.AssembleBasic(sdk, model, original, basicSource).SymbolsWithHistoricalNames);
         }
 
-        target.LaunchDisks(args, directory);
+        target.LaunchDisks(args, directory ?? LaunchRoms.Folder(args, "RETROCORE_PET_ROMS", "pet-roms"));
         if (args.String("cassette1") is { } first) { CommodoreTapeMedia.Insert(machine.Bus.Cassette1, first); }
         if (args.String("cassette2") is { } second) { CommodoreTapeMedia.Insert(machine.Bus.Cassette2, second); }
 
@@ -196,6 +196,11 @@ internal sealed partial class PetDebugTarget
         catch (FileNotFoundException exception)
         {
             throw new ArgumentException($"{exception.FileName} is missing; romDirectory needs MAME's PET ROM chips.");
+        }
+        catch (Exception exception)
+            when (exception is DirectoryNotFoundException or IOException or UnauthorizedAccessException)
+        {
+            throw new ArgumentException($"romDirectory's chips cannot be read: {exception.Message}");
         }
     }
 

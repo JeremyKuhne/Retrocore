@@ -269,7 +269,7 @@ internal sealed partial class C64DebugTarget
     ///   BASIC, as two modules over the one assembly: its chip at <c>$A000-$BFFF</c>, which applies while the PLA maps
     ///   BASIC there, and its part of the kernal's chip from <c>$E000</c>, which applies while the PLA maps the kernal.
     ///   So a breakpoint on a line of BASIC's source stops only while the chip that holds the line is mapped, not in a
-    ///   copy of BASIC a program has made in the RAM under it. The kernal has no source until phase C3b.
+    ///   copy of BASIC a program has made in the RAM under it. The debugger steps into the kernal's source from phase C4g.
     ///  </para>
     /// </remarks>
     public void AddSdkModules(DebugInfo debug, string? directory)

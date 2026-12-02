@@ -248,7 +248,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
                 // An NMOS 6502's taken branch that stays on its page polls here, as one not taken would, and not on
                 // its last cycle, so an interrupt arriving then waits for the next instruction (Lorenz's IRQ and NMI
                 // programs; visual6502.org's "6502 Timing of Interrupt Handling").
-                Poll();
+                PollBranch();
             }
         }
         else if (phase == relativePhase + 1)

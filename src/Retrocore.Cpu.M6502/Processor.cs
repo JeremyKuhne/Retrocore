@@ -440,7 +440,7 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
         if (_state.Phase == 0)
         {
             // The lines as the last instruction polled them; an NMI edge since then waits for the next poll.
-            bool nmi = _state.IrqPolled ? _state.NmiPolled : _state.PendingNmi;
+            bool nmi = _state.PendingNmi && (_state.NmiPolled || !_state.IrqPolled);
             if (nmi
                 || (_state.IrqPolled ? _state.IrqPending
                     : ((_state.Signals & ProcessorSignals.InterruptRequest) != 0
@@ -883,17 +883,11 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
         _state.BusStalled = stalled;
     }
 
-    // Polls the interrupts on an instruction's last cycle, then ends it.
+    // Polls IRQ and NMI as they are on an instruction's last cycle, for the next boundary to take, then ends it. BRK,
+    // an interrupt's sequence and reset leave an NMI edge to the poll of the handler's first instruction, which always
+    // runs, as Lorenz's NMI program measures on a 64: an edge that comes too late to take BRK's vector waits for it.
+    // NmiPolled is only ever set while PendingNmi is, and cleared with it, so it needs no write while no edge waits.
     private void Complete()
-    {
-        Poll();
-        Finish();
-    }
-
-    // Polls IRQ and NMI as they are on this cycle, for the next boundary to take. BRK, an interrupt's sequence and
-    // reset leave an NMI edge to the poll of the handler's first instruction, which always runs, as Lorenz's NMI
-    // program measures on a 64: an edge that comes too late to take BRK's vector waits for it.
-    private void Poll()
     {
         bool instruction = _state.Sequence == ProcessorSequence.Instruction;
         bool masked = instruction
@@ -902,7 +896,26 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
                 : (_state.Registers.Status & StatusRegister.IRQBDisable) != 0;
 
         _state.IrqPending = (_state.PreviousSignals & ProcessorSignals.InterruptRequest) != 0 && !masked;
-        _state.NmiPolled = instruction && _state.Instruction.Instruction != Instruction.BRK && _state.PendingNmi;
+        if (_state.PendingNmi)
+        {
+            _state.NmiPolled = instruction && _state.Instruction.Instruction != Instruction.BRK;
+        }
+
+        _state.IrqPolled = true;
+        Finish();
+    }
+
+    // Complete's poll for a taken branch on its second cycle, which changes no mask and is no BRK.
+    private void PollBranch()
+    {
+        _state.IrqPending = (_state.PreviousSignals & ProcessorSignals.InterruptRequest) != 0
+            && (_state.Registers.Status & StatusRegister.IRQBDisable) == 0;
+
+        if (_state.PendingNmi)
+        {
+            _state.NmiPolled = true;
+        }
+
         _state.IrqPolled = true;
     }
 

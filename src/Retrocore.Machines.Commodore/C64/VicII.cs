@@ -34,8 +34,9 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   sprite shows from the next line; MCBASE advances by three in cycles 15 and 16 while the Y expansion flip-flop is
 ///   set (it toggles in cycle 55 while Y expansion is on), and at 63 the sprite's DMA stops. Bauer stops its display
 ///   there too, but that would cut the 21st line, fetched in the line before; here the display stops in cycle 58 of a
-///   line without DMA, so a sprite shows on the 21 lines after its Y. The p-access cycles of the 6567s follow the
-///   6569's, each wrapping at the line's end; that is provisional until the VICE test programs check it (phase C1e).
+///   line without DMA, so a sprite shows on the 21 lines after its Y. Those are the 6569's cycles: the 6567s' p- and
+///   s-accesses, their BA and the DMA check come a cycle later, each wrapping at the line's end, and the 6567R8's
+///   display check too, in cycle 59, as VICE's spritesteal and spritex programs measure.
 ///  </para>
 ///  <para>
 ///   The raster counter reads the line, and in the first cycle of line 0 still the frame's last line. A raster
@@ -63,16 +64,16 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   and it shows its top bit (a pair in multicolour, doubled with X expansion) at each dot, moving on, until it is
 ///   empty, whatever X becomes, across the line's wrap too. So a sprite moved after its dots went out shows nothing
 ///   more until its next fetch, and shows the next line's bytes if started after it. Its fetch halts it from its
-///   p-access to its s-access cycle, when it also stops showing: a sprite whose X falls there does not start. A
-///   lower-numbered sprite shows over a higher one, and a sprite whose priority bit is set shows only over the
-///   background (graphics dots that are 0, or 00 or 01 in pairs). The sequencer takes the processor's writes in the
-///   next cycle, and the 6567s fetch the sprites a cycle later than the 6569, as VICE's spritex, spritegap, spritesteal
-///   and spritesplit programs measure (<c>SpriteEvents</c> gives the dots). Two sprites' dots on one dot set both bits
-///   of <c>$D01E</c>, also past the frame's columns, and a sprite's dot on a foreground dot sets its bit of
-///   <c>$D01F</c>; a read clears either, and each raises its interrupt when a bit is set while it reads 0. A read sees
-///   the collisions of its cycle's first four dots, and the read that clears a register loses the collisions of the
-///   last four and of the next cycle, with their interrupts, as VICE's spritevssprite and spritecollisions programs
-///   measure.
+///   p-access to its s-access cycle, holding its dot unmoved, until it stops showing in the s-access cycle: a sprite
+///   whose X falls there does not start. A lower-numbered sprite shows over a higher one, and a sprite whose priority
+///   bit is set shows only over the background (graphics dots that are 0, or 00 or 01 in pairs). The sequencer takes
+///   the processor's writes in the next cycle, and the 6567s fetch the sprites a cycle later than the 6569, as VICE's
+///   spritex, spritegap, spritesteal and spritesplit programs measure (<c>SpriteEvents</c> gives the dots). Two
+///   sprites' dots on one dot set both bits of <c>$D01E</c>, also past the frame's columns, and a sprite's dot on a
+///   foreground dot sets its bit of <c>$D01F</c>; a read clears either, and each raises its interrupt when a bit is set
+///   while it reads 0. A read sees the collisions of its cycle's first four dots, and the read that clears a register
+///   loses the collisions of the last four and of the next cycle, with their interrupts, as VICE's spritevssprite and
+///   spritecollisions programs measure.
 ///  </para>
 ///  <para>
 ///   A falling edge on the light pen's pin latches X / 2 and the line into <c>$D013</c> and <c>$D014</c> and raises
@@ -434,7 +435,7 @@ public sealed class VicII : IVideoSource
                 break;
             default:
                 _registers[register] = value;
-                _spriteXWritten |= register <= 0x10;
+                _spriteXWritten |= register == 0x10 || (register < 0x10 && (register & 1) == 0);
                 break;
         }
     }
@@ -654,9 +655,10 @@ public sealed class VicII : IVideoSource
         }
     }
 
-    // The sprites' rules for the cycles that have them: in 55 the Y expansion flip-flops toggle, in 55 and 56 a sprite
-    // whose Y matches turns its DMA on, in 58 MC takes MCBASE and a sprite with DMA whose Y matches shows from the next
-    // line while one without DMA stops showing, and in 15 and 16 MCBASE advances, stopping the DMA at 63.
+    // The sprites' rules for the cycles that have them, the 6569's (the 6567s check DMA a cycle later, and the 6567R8
+    // the display): in 55 the Y expansion flip-flops toggle, in 55 and 56 a sprite whose Y matches turns its DMA on, in
+    // 58 MC takes MCBASE and a sprite with DMA whose Y matches shows from the next line while one without DMA stops
+    // showing, and in 15 and 16 MCBASE advances, stopping the DMA at 63.
     private void UpdateSprites(int cycle)
     {
         if (cycle is not (15 or 16) && cycle - _spriteShift is not (55 or 56) && cycle != _displayCycle)

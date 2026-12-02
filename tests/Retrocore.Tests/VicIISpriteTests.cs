@@ -338,12 +338,15 @@ public class VicIISpriteTests
         }
 
         VicII vic = Chip(memory);
-        Sprite(vic, 0, x: 360, y: 100, Red);
-        Sprite(vic, 7, x: 360, y: 100, 5);
-        Frames(vic, 2);
-        vic.Read(0x1E);
-        Frames(vic, 1);
-        vic.Peek(0x1E).Should().Be(0, "sprite 0 at X 360 waits out its fetch and never starts");
+        foreach ((int x, byte expected) in ((int, byte)[])[(354, 0x81), (355, 0), (360, 0), (366, 0), (367, 0x81)])
+        {
+            Sprite(vic, 0, x, y: 100, Red);
+            Sprite(vic, 7, x, y: 100, 5);
+            Frames(vic, 1);
+            vic.Read(0x1E);
+            Frames(vic, 1);
+            vic.Peek(0x1E).Should().Be(expected, $"sprite 0 at X {x}, halted from X 355 to 366, starts only outside them");
+        }
 
         Sprite(vic, 0, x: 100, y: 100, Red);
         Sprite(vic, 6, x: 200, y: 100, 5);
@@ -356,7 +359,7 @@ public class VicIISpriteTests
         vic.Write(0x00, 370 - 256);
         vic.Write(0x10, (byte)(vic.Peek(0x10) | 1));
         AdvanceTo(vic, 101, 63);
-        vic.Peek(0x1E).Should().Be(0x81, "after its fetch, sprite 0 shows the next line's bytes at X 370");
+        vic.Peek(0x1E).Should().Be(0x81, "after its fetch has reloaded it, sprite 0 shows again at X 370");
     }
 
     /// <summary>
@@ -369,9 +372,8 @@ public class VicIISpriteTests
     [DataRow(472)]
     public void SpritesCollideOnTheFramesEdgeCycles(int first)
     {
-        // Rows 1-20 of both, not row 0, so the dots meet only on the lines the sprites show, not on their Y line, where
-        // a sprite placed after its fetch draws its first row early. Sprites 2 and 3, as sprite 0 at X 356 would wait
-        // out its own fetch there and never start.
+        // Rows 1-20 of both, not row 0. Sprites 2 and 3, as sprite 0 at X 356, or sprite 1 at X 376, would wait out
+        // its own fetch there and never start.
         VicIITestMemory memory = Memory();
         for (int row = 1; row < 21; row++)
         {

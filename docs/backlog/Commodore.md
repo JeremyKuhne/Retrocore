@@ -570,15 +570,16 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
   collisions with their interrupts, cleared by a read. A sprite shows on the 21 lines after its Y: its display stops
   in cycle 58 of a line without DMA, not in cycle 16 as Bauer has it, which would cut the 21st line.
 - The light pen latches X / 2 and the line once a frame and interrupts; on the 64 its pin is CIA 1's PB4.
-- The 6567s' p-access cycles follow the 6569's, wrapping at each line's end, and are provisional with the rest of the
-  timing until C1e's VICE programs. (Settled by C1e: the 6567s fetch a cycle later than the 6569.) The unscanned
-  frame, drawn from memory, has no sprites.
-- The 64 now runs about 16-18 times real time at `READY.` with an NTSC or PAL VIC-II, from 23-25 before drawing each
-  cycle. With all eight sprites on, expanded both ways and multicolour (the three lines below, typed at `READY.`), it
-  runs 11-12 times real time, where MAME 0.264's `c64` and `c64p` run about 8 times, with sprites or without, as
-  `-bench 60` measures them on a four-core machine. Each cycle looks only at the sprites whose dots reach its eight,
-  which took the sprites' cost from 35-45% to 25-30%; MAME draws each line whole, so its sprites cost it little.
-  `FORI=832TO894:POKEI,255:NEXT`, `FORI=0TO7:POKE2040+I,13:POKE53248+I*2,24+I*28:POKE53249+I*2,80+I*12:NEXT`,
+- The 6567s' p-access cycles were taken from the 6569's, wrapping at each line's end, provisionally until C1e's VICE
+  programs. (Settled by C1e: the 6567s fetch a cycle later than the 6569.) The unscanned frame, drawn from memory,
+  has no sprites.
+- Before C1e's sprite sequencer, the 64 ran about 16-18 times real time at `READY.` with an NTSC or PAL VIC-II, from
+  23-25 before drawing each cycle. With all eight sprites on, expanded both ways and multicolour (the three lines
+  below, typed at `READY.`), it runs 11-12 times real time, where MAME 0.264's `c64` and `c64p` run about 8 times,
+  with sprites or without, as `-bench 60` measures them on a four-core machine. Each cycle looks only at the sprites
+  whose dots reach its eight, which took the sprites' cost from 35-45% to 25-30%; MAME draws each line whole, so its
+  sprites cost it little. `FORI=832TO894:POKEI,255:NEXT`,
+  `FORI=0TO7:POKE2040+I,13:POKE53248+I*2,24+I*28:POKE53249+I*2,80+I*12:NEXT`,
   `POKE53269,255:POKE53277,255:POKE53271,255:POKE53276,255`.
 
 **C1d built 2026-12-01** after "Start C1d". `Sid`, `SidVoice`, `SidModel` and `SidEnvelopeState` in
@@ -661,9 +662,9 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   running out its dots whatever X becomes, until it is empty; its fetch halts it from its p-access to its s-access
   cycle, when it also stops showing, so a sprite whose X falls there does not start (the gap spritegap shows); and the
   sequencer takes the processor's writes in the next cycle. The 6567s fetch the sprites a cycle later than the 6569,
-  and check their DMA a cycle later. With these, 17 more programs pass, the PAL and NTSC spritex testsuites,
-  spritesteal and phi1timing among them. The sequencer's per-dot work costs about 7% of the 64's speed with no
-  sprites and 14% with all eight on.
+  and check their DMA a cycle later, and the 6567R8 their display too. With these, 17 more programs pass, the PAL and
+  NTSC spritex testsuites, spritesteal and phi1timing among them. The sequencer's per-dot work costs about 7% of the
+  64's speed with no sprites and 14% with all eight on, measured against the code before it on the same machine.
 - Of the 727 tests, 521 pass, 139 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: the 6502's interrupt quirks (a taken branch on its page delaying an

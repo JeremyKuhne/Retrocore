@@ -6,8 +6,8 @@ namespace Retrocore.Machines.Commodore.C64;
 
 /// <summary>
 ///  One of the VIC-II's eight sprites as the chip keeps it: its counters into its 63 bytes, its Y expansion flip-flop,
-///  its pointer, and the three bytes it last fetched. Its DMA and display switches are the chip's, a bit for each
-///  sprite.
+///  its pointer, the three bytes it last fetched, and its sequencer's shift register, dot and X. Its DMA, display and
+///  sequencer switches are the chip's, a bit for each sprite.
 /// </summary>
 internal sealed class VicIISprite
 {

@@ -412,7 +412,7 @@ internal sealed class C64Cartridge
                 break;
             case C64CartridgeType.ActionReplay when !_disabled:
                 // GAME low for bit 0, EXROM high for bit 1, the bank in bits 3 and 4, RAM in ROML for bit 5; bit 6 ends
-                // a freeze, letting NMI go, and bit 2 takes the cartridge out until a reset.
+                // a freeze, letting NMI go, and bit 2 takes the cartridge out until a reset or a freeze.
                 Game = (value & 0x01) == 0;
                 ExRom = (value & 0x02) != 0;
                 _bank = (value >> 3) & 0x03;

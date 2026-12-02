@@ -271,8 +271,8 @@ public class C64CartridgeTests
     }
 
     /// <summary>
-    ///  The freezers' and EasyFlash's registers, on the bus: an Action Replay's control register (8K, then GAME low
-    ///  for 16K, its banks, RAM in ROML's place and at I/O 2, and bit 2 taking it out until a reset); a Final
+    ///  The freezers' and EasyFlash's registers, on the bus: an Action Replay's control register (8K, then GAME low for
+    ///  16K, its banks, RAM in ROML's place and at I/O 2, and bit 2 taking it out until a reset or a freeze); a Final
     ///  Cartridge switched off by I/O 1 and on by I/O 2, both showing ROML's last 512 bytes; a Final Cartridge III's
     ///  register at <c>$DFFF</c> with its bank, lines and NMI, hidden by bit 7; an EasyFlash booting in Ultimax, its
     ///  bank and lines at <c>$DE00</c> and <c>$DE02</c> and its RAM at I/O 2; and a freeze pulling NMI with the

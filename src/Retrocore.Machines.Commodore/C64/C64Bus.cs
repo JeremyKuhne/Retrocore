@@ -271,9 +271,9 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     public byte Read(ushort address)
     {
         // A freezer maps itself in at the processor's next read of $FFFA, which in practice is the NMI vector fetch.
-        if (address == 0xFFFA && Cartridge is { FreezePending: true } frozen)
+        if (address == 0xFFFA && Cartridge is { FreezePending: true } cartridge)
         {
-            frozen.EnterFreeze();
+            cartridge.EnterFreeze();
             UpdateLines();
         }
 
@@ -740,7 +740,8 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     }
 
     /// <summary>
-    ///  Presses the cartridge's freeze button, if it has one: it pulls NMI and maps itself in Ultimax.
+    ///  Presses the cartridge's freeze button, if it has one: it pulls NMI, and maps itself in Ultimax when the
+    ///  processor fetches the NMI vector.
     /// </summary>
     /// <returns>Whether the cartridge has the button.</returns>
     internal bool FreezeCartridge()

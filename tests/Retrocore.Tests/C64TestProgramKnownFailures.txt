@@ -3,7 +3,6 @@
 # program and options (the list's, comments and all) must match a test's exactly; KnownFailuresNameListedTests fails
 # on a line that names no test.
 screenshot|VICII/colorfetchbug/main.prg|vicii-pal|the VIC-II: dots of the first characters of line $30, where the FLI bug shows; 7 pixels differ
-screenshot|VICII/rasterirq/rasterirq_hold.prg|vicii-pal|the VIC-II; 13499 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntscold|the VIC-II; 2851 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntsc|the VIC-II; 2817 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-pal vicii-old|the VIC-II; 1817 pixels differ

@@ -41,7 +41,9 @@ public class VicIITests
 
     /// <summary>
     ///  A raster interrupt comes in the first cycle of the compare line, once the mask enables it, and writing the
-    ///  line being drawn as the compare value raises it at once; writing the flag back clears it.
+    ///  line being drawn as the compare value raises it in the next cycle, while that line lasts; writing the flag back
+    ///  clears it. The comparison is made once a cycle and raises the interrupt only as it starts to match, so a
+    ///  compare value written as the next line in a line's last cycle never stops matching and raises none.
     /// </summary>
     [TestMethod]
     public void RasterInterruptsAtTheCompareLine()
@@ -66,10 +68,22 @@ public class VicIITests
 
         Advance(vic, 30);
         vic.Write(0x12, 100);
+        vic.Tick();
         vic.InterruptRequested.Should().BeFalse("the line already matched");
         vic.Write(0x12, 101);
+        vic.Tick();
         vic.Write(0x12, 100);
+        vic.InterruptRequested.Should().BeFalse("the comparison is made in the next cycle");
+        vic.Tick();
         vic.InterruptRequested.Should().BeTrue("writing the line being drawn matches it");
+        vic.Write(0x19, 1);
+
+        // Written as the next line in the line's last cycle, the compare value matches through the line's change.
+        AdvanceTo(vic, 100, 63);
+        vic.Write(0x12, 101);
+        vic.Tick();
+        vic.Line.Should().Be(101);
+        vic.InterruptRequested.Should().BeFalse("the comparison never stopped matching");
     }
 
     /// <summary>

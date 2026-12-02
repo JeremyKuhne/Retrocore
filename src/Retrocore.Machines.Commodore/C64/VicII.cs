@@ -48,9 +48,11 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   6567R8's display check too, in cycle 59, as VICE's spritesteal and spritex programs measure.
 ///  </para>
 ///  <para>
-///   The raster counter reads the line, and in the first cycle of line 0 still the frame's last line. A raster
-///   interrupt is raised when the line becomes the compare value, which is checked from cycle 1 (cycle 2 on line 0),
-///   and also when the compare value is written to the line being drawn.
+///   The raster counter reads the line, and in the first cycle of line 0 still the frame's last line. It is compared
+///   with the compare value once a cycle, before the processor's access, and a raster interrupt is raised as they start
+///   to match: in the compare line's first cycle (the second of line 0), or in the cycle after the line being drawn is
+///   written as the compare value, while that line lasts. So a compare value written as the next line in a line's last
+///   cycle never stops matching and raises none, as VICE's rasterirq_hold measures.
 ///  </para>
 ///  <para>
 ///   Each cycle draws its eight dots, at the chip's X coordinates: X is the frame's column less 8, and cycle c draws X
@@ -469,11 +471,9 @@ public sealed class VicII : IVideoSource
             case 0x11:
                 _registers[0x11] = value;
                 _rasterCompare = (_rasterCompare & 0xFF) | ((value & 0x80) << 1);
-                CompareRaster();
                 break;
             case 0x12:
                 _rasterCompare = (_rasterCompare & 0x100) | value;
-                CompareRaster();
                 break;
             case 0x19:
                 _irqFlags &= (byte)(~value & 0x0F);
@@ -772,13 +772,11 @@ public sealed class VicII : IVideoSource
         {
             _badLinesEnabled = false;
         }
-
-        _rasterMatched = false;
     }
 
     private void CompareRaster()
     {
-        bool match = (_line != 0 || _cycle != 0) && _line == _rasterCompare;
+        bool match = Raster == _rasterCompare;
         if (match && !_rasterMatched)
         {
             _irqFlags |= 1;

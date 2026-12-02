@@ -746,7 +746,7 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   part of each kernal chip (`REVISION` 1-3). The 64 starts to `READY.` on the SDK's BASIC and characters with each
   kernal chip's own code (`C64RomSourceTests`).
 - C3b, **built**: the kernal, `C64/Kernal.asm` with `REVISION` for 901227-01, -02 and -03, byte-identical to each chip,
-  in the VIC-20's arrangement and names (898 old names, [the rename table](../conversions/C64KernalRenames.md)). The 64
+  in the VIC-20's arrangement and names (872 old names, [the rename table](../conversions/C64KernalRenames.md)). The 64
   boots from the SDK's builds alone, with no dumps, on each kernal with an NTSC VIC-II and on -03 with a PAL one too
   (`C64RomSourceTests`).
 

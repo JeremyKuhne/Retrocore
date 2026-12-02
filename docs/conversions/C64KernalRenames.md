@@ -1,12 +1,13 @@
 # The 64's kernal: rename table
 
-Every name Commodore's listings of the 64's three kernals give (`KERNAL_C64_01`, `-02` and `-03` in mist64/cbmsrc, the
-bibliography's K64R1, K64R2 and K64R3), with its name in `C64/Kernal*.asm`, by file. The table is generated from the
-builds: each row's new name is the definition the 64's build of the latest revision that has the name resolves it to,
-and "Listings" names the listings that give it there, or give the same-named constant in their revision's branch (SIXTY,
--01's jiffy count). "Against the VIC-20" says whether the VIC-20's kernal
+Every name Commodore's listings of the 64's three kernals give that a definition keeps in `Also:` (`KERNAL_C64_01`,
+`-02` and `-03` in mist64/cbmsrc, the bibliography's K64R1, K64R2 and K64R3), with its name in `C64/Kernal*.asm`, by
+file. The table is generated from the builds: each row's new name is the definition the 64's build of the latest
+revision that has the name resolves it to, and "Listings" names the listings that give it there, or give the same-named
+constant in their revision's branch (SIXTY, -01's jiffy count). "Against the VIC-20" says whether the VIC-20's kernal
 ([Vic20KernalRenames.md](Vic20KernalRenames.md)) gives the same old name the same new name, another (with the VIC-20's),
 or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
+
 
 ## Kernal.Equates.asm
 
@@ -24,7 +25,6 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | BLNCT | `Editor::BlinkCountdown` | K64R1, K64R2, K64R3 | same |
 | BLNON | `Editor::CursorShown` | K64R1, K64R2, K64R3 | same |
 | BLNSW | `Editor::BlinkOff` | K64R1, K64R2, K64R3 | same |
-| BLUE | `COLOUR_BLUE` | K64R1, K64R2, K64R3 | same |
 | BSOUR | `Serial::BufferedCharacter` | K64R1, K64R2, K64R3 | same |
 | BSOUR1 | `Serial::ReceivedByte` | K64R1, K64R2, K64R3 | same |
 | BUF | `InputBuffer` | K64R1, K64R2, K64R3 | same |
@@ -123,31 +123,6 @@ or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-
 | LDTB1 | `Editor::LineLinks` | K64R1, K64R2, K64R3 | same |
 | LDTND | `OpenFileCount` | K64R1, K64R2, K64R3 | same |
 | LINTMP | `Editor::LinkSave` | K64R1, K64R2, K64R3 | same |
-| LINZ0 | `ScreenRow0` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ1 | `ScreenRow1` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ10 | `ScreenRow10` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ11 | `ScreenRow11` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ12 | `ScreenRow12` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ13 | `ScreenRow13` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ14 | `ScreenRow14` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ15 | `ScreenRow15` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ16 | `ScreenRow16` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ17 | `ScreenRow17` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ18 | `ScreenRow18` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ19 | `ScreenRow19` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ2 | `ScreenRow2` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ20 | `ScreenRow20` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ21 | `ScreenRow21` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ22 | `ScreenRow22` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ23 | `ScreenRow23` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ24 | `ScreenRow24` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ3 | `ScreenRow3` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ4 | `ScreenRow4` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ5 | `ScreenRow5` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ6 | `ScreenRow6` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ7 | `ScreenRow7` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ8 | `ScreenRow8` | K64R1, K64R2, K64R3 | 64 only |
-| LINZ9 | `ScreenRow9` | K64R1, K64R2, K64R3 | 64 only |
 | LLEN | `SCREEN_COLUMNS` | K64R1, K64R2, K64R3 | same |
 | LNMX | `Editor::LineLength` | K64R1, K64R2, K64R3 | same |
 | LSTP | `Editor::InputColumn` | K64R1, K64R2, K64R3 | same |

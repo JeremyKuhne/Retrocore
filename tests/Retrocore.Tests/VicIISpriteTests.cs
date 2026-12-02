@@ -169,6 +169,102 @@ public class VicIISpriteTests
     }
 
     /// <summary>
+    ///  A read of a collision register sees the collisions of its cycle's first four dots, not the last four, and the
+    ///  read that clears it loses the next cycle's too, as VICE's spritevssprite program measures. Cycle c draws X
+    ///  8 × c - 116 on, so X 128 is cycle 30's fifth dot and X 132 cycle 31's first.
+    /// </summary>
+    [TestMethod]
+    public void CollisionReadsTakeHalfACycleAndClearTheNext()
+    {
+        VicIITestMemory memory = Memory();
+        memory.Bytes[0x2000] = 0x80;
+        memory.Bytes[0x2040] = 0x80;
+        memory.Bytes[0x07F9] = 0x81;
+        VicII vic = Chip(memory);
+        vic.Write(0x1A, 4);
+        Sprite(vic, 0, x: 128, y: 100, Red);
+        Sprite(vic, 1, x: 128, y: 100, 5);
+        AdvanceTo(vic, 101, 28);
+        vic.Read(0x1E);
+        AdvanceTo(vic, 101, 30);
+        vic.Peek(0x1E).Should().Be(0, "the collision is at the fifth dot of the read's cycle");
+        vic.Tick();
+        vic.Peek(0x1E).Should().Be(3, "the next cycle's read sees it");
+
+        // An AdvanceTo to a point already passed runs on to that point in the next frame.
+        Sprite(vic, 0, x: 132, y: 100, Red);
+        Sprite(vic, 1, x: 132, y: 100, 5);
+        AdvanceTo(vic, 101, 30);
+        vic.Read(0x1E);
+        vic.Write(0x19, 0x0F);
+        AdvanceTo(vic, 101, 40);
+        vic.Peek(0x1E).Should().Be(0, "the read in cycle 30 lost cycle 31's collision");
+        (vic.Peek(0x19) & 4).Should().Be(0, "and its interrupt");
+
+        AdvanceTo(vic, 101, 29);
+        vic.Read(0x1E);
+        AdvanceTo(vic, 101, 40);
+        vic.Peek(0x1E).Should().Be(3, "a read a cycle earlier loses nothing of cycle 31");
+
+        // A collision in the last four dots of the read's own cycle is lost with its interrupt.
+        Sprite(vic, 0, x: 128, y: 100, Red);
+        Sprite(vic, 1, x: 128, y: 100, 5);
+        AdvanceTo(vic, 101, 28);
+        vic.Read(0x1E);
+        vic.Write(0x19, 0x0F);
+        AdvanceTo(vic, 101, 30);
+        vic.Read(0x1E).Should().Be(0);
+        AdvanceTo(vic, 101, 40);
+        vic.Peek(0x1E).Should().Be(0);
+        (vic.Peek(0x19) & 4).Should().Be(0);
+
+        // A collision in the first four dots is read, and keeps its interrupt.
+        Sprite(vic, 0, x: 124, y: 100, Red);
+        Sprite(vic, 1, x: 124, y: 100, 5);
+        AdvanceTo(vic, 101, 28);
+        vic.Read(0x1E);
+        vic.Write(0x19, 0x0F);
+        AdvanceTo(vic, 101, 30);
+        vic.Read(0x1E).Should().Be(3);
+        (vic.Peek(0x19) & 4).Should().Be(4);
+    }
+
+    /// <summary>
+    ///  <c>$D01F</c> is read and cleared as <c>$D01E</c> is: a sprite's dot on a character's at X 24, the fifth dot of
+    ///  cycle 17, is not seen by a read in cycle 17, which loses it and its interrupt, but is by one in cycle 18.
+    /// </summary>
+    [TestMethod]
+    public void DataCollisionReadsTakeHalfACycle()
+    {
+        VicIITestMemory memory = Memory();
+        memory.Bytes[0x2000] = 0x80;
+        memory.Bytes[0x0400 + 40] = 1;
+        memory.Colours[40] = Cyan;
+        for (int line = 0; line < 8; line++)
+        {
+            memory.Bytes[0x1008 + line] = 0x80;
+        }
+
+        VicII vic = Chip(memory);
+        vic.Write(0x1A, 2);
+        Sprite(vic, 0, x: 24, y: 58, Red);
+        AdvanceTo(vic, 59, 15);
+        vic.Read(0x1F);
+        vic.Write(0x19, 0x0F);
+        AdvanceTo(vic, 59, 17);
+        vic.Read(0x1F).Should().Be(0, "the collision is at the fifth dot of the read's cycle");
+        AdvanceTo(vic, 59, 40);
+        vic.Peek(0x1F).Should().Be(0, "the read lost it");
+        (vic.Peek(0x19) & 2).Should().Be(0, "and its interrupt");
+
+        AdvanceTo(vic, 59, 15);
+        vic.Read(0x1F);
+        AdvanceTo(vic, 59, 18);
+        vic.Read(0x1F).Should().Be(1, "the next cycle's read sees it");
+        (vic.Peek(0x19) & 2).Should().Be(2);
+    }
+
+    /// <summary>
     ///  <c>$D010</c> gives the X's ninth bit, and a sprite's dots run on across the line's wrap, where it still
     ///  collides, under the border; a sprite at X 504 or more never shows on the 6569.
     /// </summary>

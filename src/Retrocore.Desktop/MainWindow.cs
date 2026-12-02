@@ -701,8 +701,7 @@ internal sealed class MainWindow : Window
                 Code("C= Shift", 258, "SHIFT and the Commodore key: switches between the upper-case and graphics characters and the lower-case ones");
                 TextBlock joystick = new() { Text = JoystickLabel() };
                 string tip = "The numeric keypad as a joystick: 8, 2, 4 and 6 (7, 9, 1 and 3 diagonally) push it, and "
-                    + "0, 5 or Enter fire. Off, then control port 2, which most games read, then port 1. A game "
-                    + "controller drives port 2 as well.";
+                    + "0, 5 or Enter fire. Off, then control port 2, which most games read, then port 1.";
 
                 _keys.Children.Add(StatusItem(joystick, tip, () =>
                 {

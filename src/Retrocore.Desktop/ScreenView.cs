@@ -65,6 +65,9 @@ internal sealed class ScreenView : Control
             _frameSeen = 0;
             Array.Clear(_held);
             Array.Clear(_latched);
+
+            // Keypad keys held as another machine came in are not sent again: their keyup may not be a 64's.
+            _stickKeys.Clear();
             _mouseDown = false;
             HidePointer(hide: false);
             KeysChanged?.Invoke(this, EventArgs.Empty);
@@ -367,12 +370,19 @@ internal sealed class ScreenView : Control
             _host.PlaceMouse(across: null, down: null, pressed: false);
         }
 
-        // A key let go while the screen lacks the keyboard never says so, so a held Apple key lets go here.
+        // A key let go while the screen lacks the keyboard never says so, so a held Apple key or the keypad's joystick
+        // lets go here.
         for (int button = 0; button < 2; button++)
         {
             if (!_held[button]) { continue; }
             _held[button] = false;
             SendButton(button);
+        }
+
+        if (_stickKeys.Count != 0)
+        {
+            _stickKeys.Clear();
+            SendStick();
         }
     }
 
@@ -397,40 +407,42 @@ internal sealed class ScreenView : Control
         }
     }
 
-    // The keypad's keys and what each pushes: 8, 2, 4 and 6 a direction, 7, 9, 1 and 3 two, and 0, 5 or Enter fire.
-    private static readonly Dictionary<Key, CommodoreJoystick> s_stick = new()
+    // The keypad's keys and what each pushes, by physical key so Num Lock does not matter: 8, 2, 4 and 6 a direction,
+    // 7, 9, 1 and 3 two, and 0, 5 or Enter fire.
+    private static readonly Dictionary<PhysicalKey, CommodoreJoystick> s_stick = new()
     {
-        [Key.NumPad8] = CommodoreJoystick.Up,
-        [Key.NumPad2] = CommodoreJoystick.Down,
-        [Key.NumPad4] = CommodoreJoystick.Left,
-        [Key.NumPad6] = CommodoreJoystick.Right,
-        [Key.NumPad7] = CommodoreJoystick.Up | CommodoreJoystick.Left,
-        [Key.NumPad9] = CommodoreJoystick.Up | CommodoreJoystick.Right,
-        [Key.NumPad1] = CommodoreJoystick.Down | CommodoreJoystick.Left,
-        [Key.NumPad3] = CommodoreJoystick.Down | CommodoreJoystick.Right,
-        [Key.NumPad0] = CommodoreJoystick.Fire,
-        [Key.NumPad5] = CommodoreJoystick.Fire
+        [PhysicalKey.NumPad8] = CommodoreJoystick.Up,
+        [PhysicalKey.NumPad2] = CommodoreJoystick.Down,
+        [PhysicalKey.NumPad4] = CommodoreJoystick.Left,
+        [PhysicalKey.NumPad6] = CommodoreJoystick.Right,
+        [PhysicalKey.NumPad7] = CommodoreJoystick.Up | CommodoreJoystick.Left,
+        [PhysicalKey.NumPad9] = CommodoreJoystick.Up | CommodoreJoystick.Right,
+        [PhysicalKey.NumPad1] = CommodoreJoystick.Down | CommodoreJoystick.Left,
+        [PhysicalKey.NumPad3] = CommodoreJoystick.Down | CommodoreJoystick.Right,
+        [PhysicalKey.NumPad0] = CommodoreJoystick.Fire,
+        [PhysicalKey.NumPad5] = CommodoreJoystick.Fire,
+        [PhysicalKey.NumPadEnter] = CommodoreJoystick.Fire
     };
 
     private int _joystickPort;
-    private readonly HashSet<Key> _stickKeys = [];
+    private readonly HashSet<PhysicalKey> _stickKeys = [];
 
     // Whether a key is the keypad's joystick now, and the keys held then push the port's stick.
     private bool StickKey(KeyEventArgs e, bool down)
     {
-        // Avalonia names the keypad's Enter as the main Enter; its physical key tells them apart.
-        Key key = e.PhysicalKey == PhysicalKey.NumPadEnter ? Key.NumPad0 : e.Key;
-        if (_joystickPort == 0 || _host.KeyMapName != "c64" || !s_stick.ContainsKey(key)) { return false; }
-        bool changed = down ? _stickKeys.Add(key) : _stickKeys.Remove(key);
-        if (changed)
-        {
-            CommodoreJoystick stick = CommodoreJoystick.None;
-            foreach (Key held in _stickKeys) { stick |= s_stick[held]; }
-            _host.Joystick(_joystickPort, stick);
-        }
-
+        if (_joystickPort == 0 || _host.KeyMapName != "c64" || !s_stick.ContainsKey(e.PhysicalKey)) { return false; }
+        bool changed = down ? _stickKeys.Add(e.PhysicalKey) : _stickKeys.Remove(e.PhysicalKey);
+        if (changed) { SendStick(); }
         e.Handled = true;
         return true;
+    }
+
+    // Sends the port's stick as the keys held push it.
+    private void SendStick()
+    {
+        CommodoreJoystick stick = CommodoreJoystick.None;
+        foreach (PhysicalKey held in _stickKeys) { stick |= s_stick[held]; }
+        _host.Joystick(_joystickPort, stick);
     }
 
     /// <inheritdoc/>

@@ -425,6 +425,9 @@ public sealed class C64DebugTargetTests
             (eight?.Bool("writeProtected") ?? false).Should().BeTrue("device 8's disk is protected");
             target.Requests["retro/media"](new() { ["action"] = "eject", ["device"] = "disk8" });
             Disks(target).Should().OnlyContain(disk => disk.Bool("mounted") == false);
+            target.Requests["retro/media"](new() { ["action"] = "insert", ["device"] = "disk10", ["path"] = image });
+            Disks(target).Single(disk => disk.String("device") == "disk10").Bool("mounted").Should().BeTrue();
+            target.Requests["retro/media"](new() { ["action"] = "eject", ["device"] = "disk10" });
             target.StatusEvents().Single().Event.Should().Be("retro/media");
 
             target.HardwareAction("serial9", "add1541", []);
@@ -449,7 +452,9 @@ public sealed class C64DebugTargetTests
         }
 
         static IEnumerable<string> Rows(C64DebugTarget target) =>
-            target.Hardware().Where(row => row.Id.StartsWith("serial", StringComparison.Ordinal)).Select(row => row.Value);
+            target.Hardware()
+                .Where(row => row.Id.StartsWith("serial", StringComparison.Ordinal))
+                .Select(row => row.Value);
 
         static IEnumerable<JsonObject> Disks(C64DebugTarget target) =>
             (target.StatusEvents().Single().Body["disks"] as JsonArray ?? []).OfType<JsonObject>();

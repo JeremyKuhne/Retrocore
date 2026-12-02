@@ -36,22 +36,25 @@ internal sealed partial class C64DebugTarget
     ///   (<c>.d64</c> or <c>.g64</c>) for those drives in the order <c>diskUnits</c> lists them, a null leaving a
     ///   drive empty. Disks without units connect as many drives, from 8, as they need; with neither, no drive is
     ///   connected. <c>diskModel</c>, if given, is <c>1541</c>. The ROMs are MAME's <c>c1541</c> set (325302-01 and
-    ///   901229-06) in <c>driveRomDirectory</c>, else <c>romDirectory</c> or <c>RETROCORE_C64_ROMS</c>, found as
-    ///   the VIC-20 finds it; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>.
+    ///   901229-06) in <c>driveRomDirectory</c>, else <c>romDirectory</c> (or <c>RETROCORE_C64_ROMS</c>), else the
+    ///   folder the 64's chips came from, each searched as the VIC-20 searches its own; without it, the SDK's build
+    ///   of the same chips from <c>Serial/Dos1541.asm</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
-    /// <param name="romDirectory">The folder the 64's chips came from, or null.</param>
+    /// <param name="romDirectory">The 64's ROM directory, or null.</param>
+    /// <param name="chipFolder">The folder in it the 64's chips came from, or null.</param>
     /// <exception cref="ArgumentException">A number, model or path is invalid.</exception>
     /// <exception cref="IOException">MAME's set is missing and the SDK's DOS source cannot be read.</exception>
     /// <exception cref="InvalidDataException">MAME's set is missing and the SDK's DOS source has errors.</exception>
     /// <exception cref="UnauthorizedAccessException">
     ///  MAME's set is missing and the SDK's DOS source cannot be read.
     /// </exception>
-    internal void LaunchDisks(JsonObject args, string? romDirectory)
+    internal void LaunchDisks(JsonObject args, string? romDirectory, string? chipFolder = null)
     {
-        DiskRoms = Vic20DebugTarget.LoadDiskRoms(args.String("driveRomDirectory")).GetValueOrDefault(DiskModel)
-            ?? Vic20DebugTarget.LoadDiskRoms(romDirectory).GetValueOrDefault(DiskModel);
+        DiskRoms = ((string?[])[args.String("driveRomDirectory"), romDirectory, chipFolder])
+            .Select(directory => Vic20DebugTarget.LoadDiskRoms(directory).GetValueOrDefault(DiskModel))
+            .FirstOrDefault(roms => roms is not null);
 
         if ((args.String("diskModel") ?? DiskModel) != DiskModel)
         {

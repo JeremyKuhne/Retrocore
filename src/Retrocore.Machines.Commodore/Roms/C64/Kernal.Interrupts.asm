@@ -182,7 +182,7 @@ Return:
 ;; start bit (a code of 11 to 15 reads the code after it). In -02 and -03 they are the NTSC 64's clock, 1022727 Hz, over
 ;; twice the baud rate, and RS-232's OPEN copies the entry, or `PalBaudRates`' on a PAL 64, into <HalfBitTime> once,
 ;; from which `SetBitTime` works out the bit time. Commodore's figures are rounded, so each entry is written as its
-;; figure. One is not: -02's and -03's 50-baud entry is 10277 where the clock gives 10227, digits that look swapped,
+;; figure. One is not: -02's and -03's 50-baud entry is 10277 where the clock gives 10227, one digit off,
 ;; so 50 baud is about 0.5% slow.
 ;; Also: BAUDO (K64R1, K64R2, K64R3)
 BaudRates:

@@ -6,8 +6,8 @@ file. The table is generated from the builds: each row's new name is the definit
 revision that has the name resolves it to, and "Listings" names the listings that give it there, or give the same-named
 constant in their revision's branch (SIXTY, -01's jiffy count). "Against the VIC-20" says whether the VIC-20's kernal
 ([Vic20KernalRenames.md](Vic20KernalRenames.md)) gives the same old name the same new name, another (with the VIC-20's),
-dropped the name (C64-D6), or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to
-C64-D8).
+dropped the name (a local, C64-D6, or for CR and M51AJB an unused declaration), or has no such old name ("64 only"). The
+decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 
 
 ## Kernal.Equates.asm

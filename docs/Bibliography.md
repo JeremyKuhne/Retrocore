@@ -38,9 +38,9 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | KV20 | VIC-20 kernal source, listing of October 9, 1980 | 1980 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_VIC_04> |
 | BV20 | VIC-20 BASIC source, with revisions to March 6, 1981 | 1981 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/BASIC_VIC> |
 | BC64 | Commodore 64 BASIC source, with revisions to July 2, 1982 | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/BASIC_C64> |
-| K64R1 | Commodore 64 kernal source, 901227-01 (`KERNAL_C64_01` in mist64/cbmsrc) | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_01> |
-| K64R2 | Commodore 64 kernal source, 901227-02 (`KERNAL_C64_02` in mist64/cbmsrc) | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_02> |
-| K64R3 | Commodore 64 kernal source, 901227-03 (`KERNAL_C64_03` in mist64/cbmsrc) | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_03> |
+| K64R1 | Commodore 64 kernal source, 901227-01, listing of May 14, 1982 (`KERNAL_C64_01` in mist64/cbmsrc) | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_01> |
+| K64R2 | Commodore 64 kernal source, 901227-02, listing of July 6, 1982 (`KERNAL_C64_02` in mist64/cbmsrc) | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_02> |
+| K64R3 | Commodore 64 kernal source, 901227-03, listing of August 5, 1983 (`KERNAL_C64_03` in mist64/cbmsrc) | 1983 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_03> |
 | V20PRG | VIC-20 Programmer's Reference Guide, first edition, sixth printing | 1982 | Commodore | <https://archive.org/details/VIC-20ProgrammersReferenceGuide1stEdition6thPrinti> |
 | MTV | COMPUTE!'s Mapping the VIC, by Russ Davies | 1984 | COMPUTE! Books | <https://archive.org/details/Computes_Mapping_the_VIC> |
 | D1541 | Commodore 1541 DOS source, 901229-05 and 325302-01 | 1982-1983 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/DOS_1541_05> |

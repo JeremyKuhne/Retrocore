@@ -1,11 +1,12 @@
 # The 64's kernal: rename table
 
-Every name Commodore's listings of the 64's three kernals give (`KERNAL_C64_01`, `-02` and `-03` in mist64/cbmsrc,
-the bibliography's K64R1, K64R2 and K64R3), with its name in `C64/Kernal*.asm`, by file. The table is generated from
-the builds: each row's new name is the definition the 64's build of the latest revision that has the name resolves it
-to, and "Listings" names the listings that give it there. "Against the VIC-20" says whether the VIC-20's kernal
-([Vic20KernalRenames.md](Vic20KernalRenames.md)) gives the same old name the same new name, another (with the
-VIC-20's), or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
+Every name Commodore's listings of the 64's three kernals give (`KERNAL_C64_01`, `-02` and `-03` in mist64/cbmsrc, the
+bibliography's K64R1, K64R2 and K64R3), with its name in `C64/Kernal*.asm`, by file. The table is generated from the
+builds: each row's new name is the definition the 64's build of the latest revision that has the name resolves it to,
+and "Listings" names the listings that give it there, or give the same-named constant in their revision's branch (SIXTY,
+-01's jiffy count). "Against the VIC-20" says whether the VIC-20's kernal
+([Vic20KernalRenames.md](Vic20KernalRenames.md)) gives the same old name the same new name, another (with the VIC-20's),
+or has no such old name ("64 only"). The decisions are in [C64.md](C64.md) (C64-D4 to C64-D8).
 
 ## Kernal.Equates.asm
 

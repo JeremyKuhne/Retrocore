@@ -5,6 +5,7 @@
 using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.Serial;
+using Retrocore.Media.Commodore;
 
 namespace Retrocore.Machines.Commodore.C64;
 
@@ -15,12 +16,12 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  <para>
 ///   The 6510's port is at <c>$00</c> (its data direction) and <c>$01</c> (its data). Bits 0-2 are LORAM, HIRAM and
 ///   CHAREN, which pull-ups hold high while they are inputs; bit 3 is the cassette's write line, bit 4 its key sense
-///   (low while a key is down), and bit 5 its motor, which reads low as an input. Bits 6 and 7 are not connected, and
-///   nothing pulls bit 3, which only drives the cassette: each of the three, as an input, keeps the level it last drove
-///   for about 350,000 cycles before reading 0, as the 6510's pins hold their charge. Lorenz's <c>cpuport</c> checks
-///   that the three keep their level; how long bit 3 keeps it is taken from bits 6 and 7, unmeasured. A write to
-///   <c>$00</c> or <c>$01</c> also writes the RAM there with the byte the VIC-II left on the bus, since the 6510 does
-///   not drive its data lines for its own port.
+///   (low while a key is down), and bit 5 its motor, which runs unless the bit drives high, the motor's driver holding
+///   it low as an input. Bits 6 and 7 are not connected, and nothing pulls bit 3, which only drives the cassette: each
+///   of the three, as an input, keeps the level it last drove for about 350,000 cycles before reading 0, as the 6510's
+///   pins hold their charge. Lorenz's <c>cpuport</c> checks that the three keep their level; how long bit 3 keeps it is
+///   taken from bits 6 and 7, unmeasured. A write to <c>$00</c> or <c>$01</c> also writes the RAM there with the byte
+///   the VIC-II left on the bus, since the 6510 does not drive its data lines for its own port.
 ///  </para>
 ///  <para>
 ///   The I/O at <c>$D000</c>: the VIC-II at <c>$D000-$D3FF</c> (every 64 bytes), the SID at <c>$D400-$D7FF</c> (every
@@ -37,8 +38,8 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  <para>
 ///   CIA 1 (<c>$DC00</c>), whose interrupt is the IRQ with the VIC-II's: port A drives the keyboard's columns and port
 ///   B reads its rows, and its PB4 is also the VIC-II's light pen pin, so a key of row 4 pulls it as a pen would, in
-///   the cycle it goes down or the CIA's port changes; FLAG is the cassette's read line, which the Datasette drives
-///   from phase C2. CIA 2 (<c>$DD00</c>), whose interrupt is the NMI with RESTORE: PA0 and PA1 choose the VIC-II's bank
+///   the cycle it goes down or the CIA's port changes; FLAG is the cassette's read line, which the Datasette drives.
+///   CIA 2 (<c>$DD00</c>), whose interrupt is the NMI with RESTORE: PA0 and PA1 choose the VIC-II's bank
 ///   (inverted, so <c>%11</c> is <c>$0000</c>), PA3-PA5 drive the serial bus's ATN, CLK and DATA through inverters, and
 ///   PA6 and PA7 read CLK and DATA. Both CIAs' TOD inputs take the mains: 60 Hz with an NTSC VIC-II, 50 Hz with the PAL
 ///   one.
@@ -77,6 +78,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     private C64Bank[] _writeMap = C64Pla.ProcessorMap(C64Pla.Standard, write: true);
     private double _mainsPhase;
     private bool _restore;
+
+    // The cassette port's motor and write lines, as the 6510's port drives them.
+    private bool _motor;
+    private bool _tapeWrite;
 
     private int _keyboardVersion;
     private CommodoreJoystick _joystick1;
@@ -120,6 +125,15 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         _mainsHertz = model == VicIIModel.Mos6569 ? 50 : 60;
         Keyboard = new(Vic.CpuHertz, CommodoreKeyboardLayout.C64);
         SerialPort = Serial.Attach();
+        byte tapVideo = model == VicIIModel.Mos6569 ? TapFormat.Pal : TapFormat.Ntsc;
+        Cassette = new(
+            "cassette",
+            "Cassette",
+            "6510 port: bit 4 senses the keys, bit 5 runs the motor, bit 3 writes; CIA 1: FLAG reads the tape",
+            Vic.CpuHertz,
+            TapFormat.C64Machine,
+            tapVideo);
+
         UpdateLines();
         UpdateInputs();
     }
@@ -185,6 +199,11 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     ///  keyboard's columns: the stick reaches port B as a pressed key in a column it pulls would.
     /// </summary>
     public CommodoreJoystick Joystick2 { get; set; }
+
+    /// <summary>
+    ///  Gets the Datasette on the cassette port.
+    /// </summary>
+    public CommodoreDatasette Cassette { get; }
 
     /// <summary>
     ///  Gets the serial bus.
@@ -439,6 +458,13 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         Sid.Tick();
         Keyboard.Tick();
 
+        // The tape's read line is CIA 1's FLAG, whose falling edge interrupts.
+        Cassette.Tick(_motor, _tapeWrite);
+        if (Cia1.Flag != Cassette.Read)
+        {
+            Cia1.Flag = Cassette.Read;
+        }
+
         // A key or a stick that changes moves CIA 1's ports, and so the light pen's pin, at once.
         // The last values seen are kept here only, so a debugger's peek, which reads the sticks too, cannot hide a
         // change from the light pen.
@@ -555,7 +581,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
             }
         }
 
-        int inputs = 0x17 | fading;
+        int inputs = 0x07 | (Cassette.KeyDown ? 0 : 0x10) | fading;
         return (byte)((_portData & _portDirection) | (inputs & ~_portDirection));
     }
 
@@ -590,6 +616,13 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         _lines = (_lines & (C64Pla.Game | C64Pla.ExRom)) | (port & 7);
         _readMap = C64Pla.ProcessorMap(_lines, write: false);
         _writeMap = C64Pla.ProcessorMap(_lines, write: true);
+
+        // The motor runs unless bit 5 drives high: the motor driver's transistor holds the pin low as an input, which
+        // is why it reads 0, so an input (as at power-on, until the kernal sets the port's direction) runs it too. The
+        // write line is bit 3's level, which as an input keeps what it last drove; it is not let fall when the read's
+        // fade ends, which only a write after a long float could tell.
+        _motor = (_portData & _portDirection & 0x20) == 0;
+        _tapeWrite = (((_portData & _portDirection) | (_fadingBits & ~_portDirection)) & 0x08) != 0;
     }
 
     private byte ReadMapped(ushort address, bool sideEffects)

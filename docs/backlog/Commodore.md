@@ -701,7 +701,7 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   interrupt two cycles after a read takes back one due. A 6526's timer B underflowing in the cycle of a read still
   interrupts but hides its flag from the next read (cia-timer-oldcias), where it had been dropped. With these, all
   of VICE's CIA programs the list chooses pass.
-- Of the 727 tests, 561 pass, 99 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 575 pass, 85 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly the VIC-II's sprite timing, light pen and raster details, which most
   of the screenshot programs show.

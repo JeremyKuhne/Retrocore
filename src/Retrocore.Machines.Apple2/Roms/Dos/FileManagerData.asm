@@ -60,7 +60,8 @@ FREE_MAP_BYTES_PER_TRACK = 4
         IMAGE_PAGE .byte
     .endunion
     .union
-        ;; For POSITION and positioned transfers: the record number; on return, the record of the last byte moved.
+        ;; For <POSITION at FileManager::Position> and positioned transfers: the record number; on return, the record of
+        ;; the last byte moved.
         RECORD .word
         ;; For RENAME: the address of the new name.
         NEW_NAME .addr
@@ -68,8 +69,8 @@ FREE_MAP_BYTES_PER_TRACK = 4
         RECORD_LENGTH .word
     .endunion
     .union
-        ;; For POSITION and positioned transfers: the byte in the record; on return, as <RECORD at
-        ;; FileParameters::RECORD>.
+        ;; For <POSITION at FileManager::Position> and positioned transfers: the byte in the record; on return, as
+        ;; <RECORD at FileParameters::RECORD>.
         BYTE_OFFSET .word
         .struct
             ;; For the requests that name a disk: the volume, 0 for any; on return, the volume found.
@@ -220,11 +221,11 @@ ERROR_WRITE_PROTECTED = 4
 ;; Also: CREEOF (DOS33, DOS31)
 ERROR_END_OF_DATA = 5
 
-;; Error 6, FILE NOT FOUND. With the carry clear, OPEN created the file.
+;; Error 6, `FILE NOT FOUND`. With the carry clear, OPEN created the file.
 ;; Also: CREFNF (DOS33, DOS31)
 ERROR_FILE_NOT_FOUND = 6
 
-;; Error 7, VOLUME MISMATCH: the disk's volume is not the one asked for.
+;; Error 7, `VOLUME MISMATCH`: the disk's volume is not the one asked for.
 ;; Also: CREVMM (DOS33, DOS31)
 ERROR_VOLUME_MISMATCH = 7
 
@@ -236,7 +237,7 @@ ERROR_IO = 8
 ;; Also: CRENSA (DOS33, DOS31)
 ERROR_DISK_FULL = 9
 
-;; Error 10, FILE LOCKED.
+;; Error 10, `FILE LOCKED`.
 ;; Also: CREFLK (DOS33, DOS31)
 ERROR_FILE_LOCKED = 10
 
@@ -246,14 +247,14 @@ ERROR_SYNTAX = 11
 ;; Error 12, NO BUFFERS AVAILABLE: every file buffer is in use.
 ERROR_NO_BUFFERS = 12
 
-;; Error 13, FILE TYPE MISMATCH: the file is not of the type the command needs.
+;; Error 13, `FILE TYPE MISMATCH`: the file is not of the type the command needs.
 ERROR_FILE_TYPE_MISMATCH = 13
 
 ;; Error 14, PROGRAM TOO LARGE: the program does not fit in memory; SAVE also gives it for a run-only Applesoft
 ;; program.
 ERROR_PROGRAM_TOO_LARGE = 14
 
-;; Error 15, NOT DIRECT COMMAND: a command a program must give was typed.
+;; Error 15, `NOT DIRECT COMMAND`: a command a program must give was typed.
 ERROR_NOT_DIRECT = 15
 
 ; The VTOC and the catalog.

@@ -1,10 +1,10 @@
 ; retrocore: style=strict
 ;; The card's firmware: control and status
 ;;
-;; The command handlers that answer SmartPort CONTROL and STATUS, the 3.5 controller's FORMATOPTIONS and SETFORMAT,
-;; and the eject they share with the rest of the firmware. A handler's lists move through the transfer buffer,
-;; <TransferBuffer>: CONTROL asks the host for its list there, and the status and format lists are built there for the
-;; host to take.
+;; The command handlers that answer SmartPort <CONTROL at COMMAND_CONTROL> and STATUS, the 3.5 controller's
+;; FORMATOPTIONS and SETFORMAT, and the eject they share with the rest of the firmware. The handlers use
+;; <TransferBuffer>: <CONTROL at Control::Run> asks the host for its list there; the status and format handlers
+;; build their lists there for the host to take.
 
 ;; The buffer code of <TransferBuffer>: its card address divided by $200.
 TRANSFER_BUFFER_CODE = TransferBuffer / $200
@@ -14,8 +14,8 @@ TRANSFER_BUFFER_CODE = TransferBuffer / $200
 ;; Control $0A's interleave is 13 or more.
 ERROR_BAD_INTERLEAVE = $32
 
-;; SmartPort CONTROL ($04) and the control calls the card takes, $00-$13. A drive takes every code that has a handler;
-;; unit 0, the controller, takes only the ones that reach the card's RAM ($0C and $0E-$13).
+;; SmartPort <CONTROL at COMMAND_CONTROL> ($04) and the control calls the card takes, $00-$13. A drive takes every
+;; code that has a handler; unit 0, the controller, takes only the ones that reach the card's RAM ($0C and $0E-$13).
 .scope Control
 
 ;; How many control codes there are.

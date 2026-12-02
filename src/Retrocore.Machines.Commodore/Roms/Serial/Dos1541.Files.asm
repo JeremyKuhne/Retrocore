@@ -2678,7 +2678,7 @@ CheckExists:
     bne Exists
     jmp OpenWrite
 
-;; There: error 63, FILE EXISTS, unless @; for a pattern, error 33.
+;; There: error 63, `FILE EXISTS`, unless @; for a pattern, error 33.
 ;; Also: OP81 (D1541)
 Exists:
     lda CommandBuffer
@@ -2732,7 +2732,7 @@ Replace:
     jsr Jobs::WriteTrackSector
     jmp OpenWrite::Finish
 
-;; Reading: error 62, FILE NOT FOUND, if not there.
+;; Reading: error 62, `FILE NOT FOUND`, if not there.
 ;; Also: OP90 (D1541)
 ForRead:
     lda FileNameTrack
@@ -2740,7 +2740,7 @@ ForRead:
     lda #ERROR_FILE_NOT_FOUND
     jmp Commands::Fail
 
-;; Unless modifying, a file not closed is error 60, WRITE FILE OPEN.
+;; Unless modifying, a file not closed is error 60, `WRITE FILE OPEN`.
 ;; Also: OP100 (D1541)
 Found:
     lda Mode
@@ -2760,7 +2760,7 @@ CheckType:
     cmp FileType
     beq TypeMatches
 
-;; Error 64, FILE TYPE MISMATCH.
+;; Error 64, `FILE TYPE MISMATCH`.
 ;; Also: OP115 (D1541)
 TypeMismatch:
     lda #ERROR_FILE_TYPE_MISMATCH

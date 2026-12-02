@@ -820,7 +820,7 @@ NextArray:
 ;; Ends the statement with ILLEGAL QUANTITY.
 ;; Errors: <ERROR_ILLEGAL_QUANTITY>
 ;; Entry:
-;;   ToError = ends the statement with the error in X; <Variables::ArrayFound> branches here with REDIM'D ARRAY
+;;   ToError = ends the statement with the error in X; <Variables::ArrayFound> branches here with `REDIM'D ARRAY`
 ;; Also: FCERR (BB13)
 .proc IllegalQuantityError
     ldx #ERROR_ILLEGAL_QUANTITY
@@ -833,7 +833,7 @@ ToError:
 
 .scope Variables continued
 
-;; Found the array: in `DIM`, a REDIM'D ARRAY error; otherwise checks the count of subscripts and finds the element.
+;; Found the array: in `DIM`, a `REDIM'D ARRAY` error; otherwise checks the count of subscripts and finds the element.
 ;;
 ;; With <SubscriptMode> set it returns with carry set and <SourceStart> at the entry, for a statement that names a whole
 ;; array; nothing in this BASIC sets it here.

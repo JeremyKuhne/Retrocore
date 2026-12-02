@@ -1105,7 +1105,7 @@ LastSideSector:
     lda #ERROR_NO_CHANNEL
     jsr Commands::Fail                  ; does not return
 
-;; The channel found (else 70 NO CHANNEL); its flags cleared. It is a relative file, or 64 FILE TYPE MISMATCH.
+;; The channel found (else 70 NO CHANNEL); its flags cleared. It is a relative file, or 64 `FILE TYPE MISMATCH`.
 ;; Also: R20 (D1541)
 HaveChannel:
     lda #RELATIVE_LAST_RECORD+RELATIVE_OVERFLOW
@@ -1356,10 +1356,10 @@ Done:
 ;; Entry:
 ;;   CheckRoom = with the end found (<Commands::CopyRelative>, the C command's code, enters here)
 ;; Errors:
-;;   52 = FILE TOO LARGE
+;;   52 = `FILE TOO LARGE`
 ;;   50 = RECORD NOT PRESENT
 ;;   67 = ILLEGAL TRACK OR SECTOR, a bad side sector (<SeekEnd>)
-;;   72 = DISK FULL, and 71 = DIR ERROR, from allocating a block (<Bam::AllocateNext>)
+;;   72 = DISK FULL, and 71 = `DIR ERROR`, from allocating a block (<Bam::AllocateNext>)
 ;; Also: ADDREL (D1541)
 .proc AddBlocks
     ; Finds the file's end and loads its last block, with a second buffer to build the new blocks in.
@@ -1409,7 +1409,7 @@ SetPointer:
     cmp #SIDE_SECTOR_COUNT
     bcc CountNeeded
 
-;; 52 FILE TOO LARGE: more than 6 side sectors, or not enough free blocks. It does not return.
+;; 52 `FILE TOO LARGE`: more than 6 side sectors, or not enough free blocks. It does not return.
 ;; Also: AR20 (D1541)
 TooBig:
     lda #ERROR_FILE_TOO_LARGE

@@ -628,31 +628,31 @@ START_BIT_LATENCY = 100
 ; The kernal's errors: the numbers the jump table's routines return in A, with carry set, and print as I/O ERROR #n
 ; when <MessageMode>'s bit 6 is set.
 
-;; Error 1, TOO MANY FILES: ten files are open already.
+;; Error 1, `TOO MANY FILES`: ten files are open already.
 KERNAL_ERROR_TOO_MANY_FILES = 1
 
-;; Error 2, FILE OPEN: the logical file number is in use.
+;; Error 2, `FILE OPEN`: the logical file number is in use.
 KERNAL_ERROR_FILE_OPEN = 2
 
-;; Error 3, FILE NOT OPEN: no open file has the logical file number.
+;; Error 3, `FILE NOT OPEN`: no open file has the logical file number.
 KERNAL_ERROR_FILE_NOT_OPEN = 3
 
-;; Error 4, FILE NOT FOUND: the tape or the serial bus has no file of the name.
+;; Error 4, `FILE NOT FOUND`: the tape or the serial bus has no file of the name.
 KERNAL_ERROR_FILE_NOT_FOUND = 4
 
-;; Error 5, DEVICE NOT PRESENT: no device answered on the serial bus.
+;; Error 5, `DEVICE NOT PRESENT`: no device answered on the serial bus.
 KERNAL_ERROR_DEVICE_NOT_PRESENT = 5
 
-;; Error 6, NOT INPUT FILE: the file was opened for output.
+;; Error 6, `NOT INPUT FILE`: the file was opened for output.
 KERNAL_ERROR_NOT_INPUT_FILE = 6
 
-;; Error 7, NOT OUTPUT FILE: the file was opened for input.
+;; Error 7, `NOT OUTPUT FILE`: the file was opened for input.
 KERNAL_ERROR_NOT_OUTPUT_FILE = 7
 
-;; Error 8, MISSING FILE NAME: the operation needs a file name and was given none.
+;; Error 8, `MISSING FILE NAME`: the operation needs a file name and was given none.
 KERNAL_ERROR_MISSING_FILE_NAME = 8
 
-;; Error 9, ILLEGAL DEVICE NUMBER: the device cannot do what was asked, such as LOAD from the screen.
+;; Error 9, `ILLEGAL DEVICE NUMBER`: the device cannot do what was asked, such as LOAD from the screen.
 KERNAL_ERROR_ILLEGAL_DEVICE = 9
 
 ; The VIAs.

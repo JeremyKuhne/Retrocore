@@ -70,7 +70,7 @@ NonZero:
     lsr a
     ora #$80
 
-;; Carry set: adds Arg's mantissa to <Result1> through <Result4>.
+;; Carry set: adds the argument accumulator's mantissa to <Result1> through <Result4>.
 ;; Also: MLTPL2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
 NextBit:
     tay
@@ -313,14 +313,14 @@ SaveBit:
     bpl Finish
     lda #$01
 
-;; Restores the comparison's flags: Arg >= <Fac> subtracts.
+;; Restores the comparison's flags: subtracts when the argument accumulator is at least <Fac>.
 ;; Also: QSHFT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
 TestSubtract:
     plp
     bcs Subtract
 
-;; Shifts Arg left one bit. A carry out gives quotient bit 1 and a clear top bit gives 0, both without comparing;
-;; otherwise it compares again.
+;; Shifts the argument accumulator left one bit. A carry out gives quotient bit 1 and a clear top bit gives 0,
+;; both without comparing; otherwise it compares again.
 ;; Also: SHFARG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
 ShiftDividend:
     asl ArgMantissa4
@@ -331,7 +331,7 @@ ShiftDividend:
     bmi Compare
     bpl SaveBit
 
-;; Subtracts <Fac>'s mantissa from Arg's, then shifts.
+;; Subtracts <Fac>'s mantissa from the argument accumulator's, then shifts.
 ;; Also: DIVSUB (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
 Subtract:
     ; A quotient bit was set: subtract the divisor, then shift the remainder.

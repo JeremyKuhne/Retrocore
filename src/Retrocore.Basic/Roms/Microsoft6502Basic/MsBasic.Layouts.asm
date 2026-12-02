@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ; Derived from Microsoft's BASIC for 6502 (m6502.asm, MIT license; see LICENSE in this folder).
 
-;; MICROSOFT 6502 BASIC: MEMORY LAYOUTS
+;; Microsoft 6502 BASIC: memory layouts
 ;;
 ;; The layouts of the records BASIC keeps in memory and on the stack, which AppleSoft and every PET build share:
 ;; a simple variable, an array's header, a string descriptor, the `FOR` and `GOSUB` frames, an operator's table entry,

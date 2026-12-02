@@ -120,7 +120,7 @@ ITEM_CALL_ENDING_ALTERNATIVE = ITEM_LAST | ITEM_CALL_THEN_OPTIONAL
 ;; Places a keyword, stored backward as <Keyword> does, that is the last item of its alternative.
 ;;
 ;; Its last character, at the lowest address, has <Syntax::ITEM_LAST> set. Earlier versions of this source called
-;; it KEYEND.
+;; it `KEYEND`.
 ;; Parameters:
 ;;   text = the keyword
 .macro KeywordEndingAlternative text

@@ -417,7 +417,7 @@ CheckStop:
     beq Break
 .endproc
 
-;; LOAD and SAVE on device 2, which RS-232 cannot do: ILLEGAL DEVICE NUMBER.
+;; LOAD and SAVE on device 2, which RS-232 cannot do: `ILLEGAL DEVICE NUMBER`.
 ;; Errors: carry = set, A = <KERNAL_ERROR_ILLEGAL_DEVICE>
 ;; Also: RS232 (KV20)
 .proc NoLoadOrSave

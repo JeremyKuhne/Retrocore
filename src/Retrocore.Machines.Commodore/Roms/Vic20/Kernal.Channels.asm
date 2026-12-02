@@ -473,7 +473,7 @@ SerialDevice:
 SendSecondary:
     jsr Serial::SendTalkSecondary
 
-;; A = the device again: DEVICE NOT PRESENT if <IoStatus>'s bit 7 says nothing answered.
+;; A = the device again: `DEVICE NOT PRESENT` if <IoStatus>'s bit 7 says nothing answered.
 ;; Also: JX350 (KV20)
 CheckPresent:
     txa
@@ -504,7 +504,7 @@ Found:
     lda Device
     bne NotKeyboard
 
-;; NOT OUTPUT FILE: the keyboard, or a tape file opened for reading.
+;; `NOT OUTPUT FILE`: the keyboard, or a tape file opened for reading.
 ;; Also: CK20 (KV20)
 NotOutputFile:
     jmp Error::NotOutputFile
@@ -551,7 +551,7 @@ SerialDevice:
 SendSecondary:
     jsr Serial::SendSecondary
 
-;; A = the device again: DEVICE NOT PRESENT if <IoStatus>'s bit 7 says nothing answered.
+;; A = the device again: `DEVICE NOT PRESENT` if <IoStatus>'s bit 7 says nothing answered.
 ;; Also: CK60 (KV20)
 CheckPresent:
     txa
@@ -781,7 +781,7 @@ Defaults:
 ;;
 ;; The file stays in the tables when its device then fails, and STOP while a tape header is written is not reported.
 ;; On the tape, an end-of-tape header ends the search as STOP does, carry set with no error and A = 5; and since
-;; <Tape::FindHeader> loads <VerifyFlag> back into A, STOP during the search reports FILE NOT FOUND when the last
+;; <Tape::FindHeader> loads <VerifyFlag> back into A, STOP during the search reports `FILE NOT FOUND` when the last
 ;; LOAD was a VERIFY.
 ;; In: LogicalFile = the file's number, Device = its device, SecondaryAddress = 0-15, or $FF for none,
 ;;   FileName = the name, FileNameLength = its length
@@ -794,14 +794,14 @@ Defaults:
     bne NotKeyboard
     jmp Error::NotInputFile
 
-;; Not logical file 0, which is refused as NOT INPUT FILE: FILE OPEN if this one is open already.
+;; Not logical file 0, which is refused as `NOT INPUT FILE`: `FILE OPEN` if this one is open already.
 ;; Also: OP98 (KV20)
 NotKeyboard:
     jsr FindFile
     bne NotOpen
     jmp Error::FileOpen
 
-;; Not open yet: TOO MANY FILES if <OPEN_FILES_LIMIT> are.
+;; Not open yet: `TOO MANY FILES` if <OPEN_FILES_LIMIT> are.
 ;; Also: OP100 (KV20)
 NotOpen:
     ldx OpenFileCount
@@ -836,7 +836,7 @@ OnTape:
     bne NotRs232
     jmp Rs232::Open
 
-;; The tape: ILLEGAL DEVICE NUMBER if <TapeBuffer> has been taken away (moved below $0200).
+;; The tape: `ILLEGAL DEVICE NUMBER` if <TapeBuffer> has been taken away (moved below $0200).
 ;; Also: OP152 (KV20)
 NotRs232:
     jsr Tape::BufferAddress
@@ -858,7 +858,7 @@ Buffer:
     bcc SetBuffer
     beq Done
 
-;; FILE NOT FOUND.
+;; `FILE NOT FOUND`.
 ;; Also: OP160 (KV20)
 NotFound:
     jmp Error::FileNotFound
@@ -1113,7 +1113,7 @@ LowerMemoryTop:
 ;; and reads it as one block; read errors are left in <IoStatus>.
 ;;
 ;; On the tape, an end-of-tape header ends the search as STOP does, carry set with no error and A = 5; and since
-;; <Tape::FindHeader> loads <VerifyFlag> back into A, STOP during a VERIFY's search reports FILE NOT FOUND.
+;; <Tape::FindHeader> loads <VerifyFlag> back into A, STOP during a VERIFY's search reports `FILE NOT FOUND`.
 ;; In: A = 0 to load, otherwise to verify, Device = the device, SecondaryAddress = 0 to load at <LoadAddress>,
 ;;   LoadAddress = where to load, FileName = the name, FileNameLength = its length
 ;; Out: carry = clear, X = the low byte of the address after the last byte loaded, Y = its high byte
@@ -1128,7 +1128,7 @@ LowerMemoryTop:
     lda Device
     bne NotKeyboard
 
-;; ILLEGAL DEVICE NUMBER: the keyboard or the screen.
+;; `ILLEGAL DEVICE NUMBER`: the keyboard or the screen.
 ;; Also: LD10 (KV20)
 BadDevice:
     jmp Error::IllegalDevice
@@ -1145,7 +1145,7 @@ NotKeyboard:
     jmp Error::MissingFileName
 
 ;; The serial bus: SEARCHING, the file opened on channel 0, TALK, and the file's first two bytes, its address; a read
-;; timeout on the first is FILE NOT FOUND. <LoadAddressPatch> then picks where the bytes go, and prints LOADING.
+;; timeout on the first is `FILE NOT FOUND`. <LoadAddressPatch> then picks where the bytes go, and prints LOADING.
 ;; Also: LD25 (KV20)
 SerialDevice:
     jsr LoadSearchPatch
@@ -1217,19 +1217,19 @@ CheckEnd:
     jsr CloseSerialFile
     bcc Success                     ; always taken: CloseSerialFile returns carry clear
 
-;; FILE NOT FOUND.
+;; `FILE NOT FOUND`.
 ;; Also: LD90 (KV20)
 NotFound:
     jmp Error::FileNotFound
 
-;; RS-232 can't load: <Rs232::NoLoadOrSave> is ILLEGAL DEVICE NUMBER.
+;; RS-232 can't load: <Rs232::NoLoadOrSave> is `ILLEGAL DEVICE NUMBER`.
 ;; Also: LD100 (KV20)
 OnTape:
     cmp #DEVICE_RS232
     bne NotRs232
     jmp Rs232::NoLoadOrSave
 
-;; The tape: ILLEGAL DEVICE NUMBER if <TapeBuffer> has been taken away.
+;; The tape: `ILLEGAL DEVICE NUMBER` if <TapeBuffer> has been taken away.
 ;; Also: LD102 (KV20)
 NotRs232:
     jsr Tape::BufferAddress
@@ -1244,7 +1244,7 @@ Buffer:
     jsr PrintSearching
 
 ;; The next header, by the name if there is one: the end of the tape and STOP return (as above), and any other
-;; failure is FILE NOT FOUND.
+;; failure is `FILE NOT FOUND`.
 ;; Also: LD112 (KV20)
 Search:
     lda FileNameLength
@@ -1431,7 +1431,7 @@ Print:
     lda Device
     bne NotKeyboard
 
-;; ILLEGAL DEVICE NUMBER: the keyboard or the screen.
+;; `ILLEGAL DEVICE NUMBER`: the keyboard or the screen.
 ;; Also: SV10 (KV20)
 BadDevice:
     jmp Error::IllegalDevice
@@ -1539,7 +1539,7 @@ Done:
     bne NotRs232
     jmp Rs232::NoLoadOrSave
 
-;; The tape: ILLEGAL DEVICE NUMBER if <TapeBuffer> has been taken away; then PRESS RECORD & PLAY ON TAPE, SAVING, and
+;; The tape: `ILLEGAL DEVICE NUMBER` if <TapeBuffer> has been taken away; then PRESS RECORD & PLAY ON TAPE, SAVING, and
 ;; the header's type in X.
 ;; Also: SV102 (KV20)
 NotRs232:
@@ -1711,65 +1711,66 @@ Done:
 ;; A routine jumps to its error, so the error returns to that routine's caller.
 ;; Out: A = the error number, carry = set
 ;; Entry:
-;;   TooManyFiles = error 1, TOO MANY FILES, at the start
-;;   FileOpen = error 2, FILE OPEN
-;;   FileNotOpen = error 3, FILE NOT OPEN
-;;   FileNotFound = error 4, FILE NOT FOUND
-;;   DeviceNotPresent = error 5, DEVICE NOT PRESENT
-;;   NotInputFile = error 6, NOT INPUT FILE
-;;   NotOutputFile = error 7, NOT OUTPUT FILE
-;;   MissingFileName = error 8, MISSING FILE NAME
-;;   IllegalDevice = error 9, ILLEGAL DEVICE NUMBER, which every error goes on from
+;;   TooManyFiles = error 1, `TOO MANY FILES`, at the start
+;;   FileOpen = error 2, `FILE OPEN`
+;;   FileNotOpen = error 3, `FILE NOT OPEN`
+;;   FileNotFound = error 4, `FILE NOT FOUND`
+;;   DeviceNotPresent = error 5, `DEVICE NOT PRESENT`
+;;   NotInputFile = error 6, `NOT INPUT FILE`
+;;   NotOutputFile = error 7, `NOT OUTPUT FILE`
+;;   MissingFileName = error 8, `MISSING FILE NAME`
+;;   IllegalDevice = error 9, `ILLEGAL DEVICE NUMBER`, which every error goes on from
 .proc Error
-;; TOO MANY FILES, error 1: OPEN with ten files open. <Error> itself starts here.
+;; `TOO MANY FILES`, error 1: OPEN with ten files open. <Error> itself starts here.
 ;; Also: ERROR1 (KV20)
 TooManyFiles:
     lda #KERNAL_ERROR_TOO_MANY_FILES
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; FILE OPEN, error 2: OPEN of a logical file that is open already.
+;; `FILE OPEN`, error 2: OPEN of a logical file that is open already.
 ;; Also: ERROR2 (KV20)
 FileOpen:
     lda #KERNAL_ERROR_FILE_OPEN
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; FILE NOT OPEN, error 3: CHKIN or CHKOUT of a logical file that isn't open.
+;; `FILE NOT OPEN`, error 3: CHKIN or CHKOUT of a logical file that isn't open.
 ;; Also: ERROR3 (KV20)
 FileNotOpen:
     lda #KERNAL_ERROR_FILE_NOT_OPEN
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; FILE NOT FOUND, error 4: LOAD or OPEN found no such file.
+;; `FILE NOT FOUND`, error 4: LOAD or OPEN found no such file.
 ;; Also: ERROR4 (KV20)
 FileNotFound:
     lda #KERNAL_ERROR_FILE_NOT_FOUND
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; DEVICE NOT PRESENT, error 5: nothing answered on the serial bus.
+;; `DEVICE NOT PRESENT`, error 5: nothing answered on the serial bus.
 ;; Also: ERROR5 (KV20)
 DeviceNotPresent:
     lda #KERNAL_ERROR_DEVICE_NOT_PRESENT
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; NOT INPUT FILE, error 6: CHKIN of a tape file being written, or OPEN of logical file 0.
+;; `NOT INPUT FILE`, error 6: CHKIN of a tape file being written, or OPEN of logical file 0.
 ;; Also: ERROR6 (KV20)
 NotInputFile:
     lda #KERNAL_ERROR_NOT_INPUT_FILE
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; NOT OUTPUT FILE, error 7: CHKOUT of the keyboard or of a tape file being read.
+;; `NOT OUTPUT FILE`, error 7: CHKOUT of the keyboard or of a tape file being read.
 ;; Also: ERROR7 (KV20)
 NotOutputFile:
     lda #KERNAL_ERROR_NOT_OUTPUT_FILE
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; MISSING FILE NAME, error 8: LOAD or SAVE on the serial bus with no name.
+;; `MISSING FILE NAME`, error 8: LOAD or SAVE on the serial bus with no name.
 ;; Also: ERROR8 (KV20)
 MissingFileName:
     lda #KERNAL_ERROR_MISSING_FILE_NAME
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; ILLEGAL DEVICE NUMBER, error 9: LOAD or SAVE on the keyboard, the screen or RS-232, or the tape with its buffer taken
+;; `ILLEGAL DEVICE NUMBER`, error 9: LOAD or SAVE on the keyboard, the screen or RS-232, or the tape with its buffer
+;; taken
 ;; away. Every error goes on from here: the channels reset, I/O ERROR # and the number printed if the error messages
 ;; are on, and A = the number with carry set.
 ;; Also: ERROR9 (KV20)

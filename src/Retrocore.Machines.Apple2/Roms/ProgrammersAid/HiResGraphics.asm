@@ -2,12 +2,13 @@
 ;; Programmer's Aid #1: high-resolution graphics ($D000-$D3FF)
 ;;
 ;; Steve Wozniak's hi-res graphics routines (1977), which Integer BASIC programs CALL: INIT clears page 1 and shows
-;; hi-res graphics with four lines of text below, and then PLOT, LINE, DRAW (a shape from a shape table, scaled and
-;; rotated) and FIND (where the last point plotted is) draw on it. The screen is 280 dots across (`X0`, 0 to 279) by 192
-;; down (`Y0`, 0 to 191).
+;; hi-res graphics with four lines of text below. PLOT, <LINE at HiResGraphics::BasicLine>, DRAW (a shape from a shape
+;; table, scaled and rotated) and FIND (where the last point plotted is) then draw on it. The screen is 280 dots
+;; across (`X0`, 0 to 279) by 192 down (`Y0`, 0 to 191).
 ;;
-;; The routines BASIC calls, from $D2F9 on (POSN, PLOT, LINE, DRAW and the others), take their parameters from BASIC's
-;; first variables, in the order a program must define them: `X0`, `Y0`, `COLR`, `SHAPE`, `ROT` and `SCALE`. They read
+;; The routines BASIC calls, from $D2F9 on (POSN, PLOT, <LINE at HiResGraphics::BasicLine>, DRAW and the others),
+;; take their parameters from BASIC's first variables, in the order a program must define them: `X0`, `Y0`, `COLR`,
+;; `SHAPE`, `ROT` and `SCALE`. They read
 ;; each variable's value at a fixed offset from <LowMemory>, so a program starts with a line such as
 ;; `0 X0 = Y0 = COLR = SHAPE = ROT = SCALE`. The routines under them take theirs in the 6502's registers, for
 ;; machine-language programs: <HiResGraphics::Position>, <HiResGraphics::Plot>, <HiResGraphics::Line>,
@@ -19,9 +20,9 @@
 ;; default, or $40 for $4000-$5FFF.
 ;;
 ;; The listing's names are those of Apple's listing in the Programmer's Aid #1 manual (1978,
-;; https://archive.org/details/programmers-aid-1); its UP, DOWN and RTS1 are given in prose, as here they would clash
-;; with the Monitor's UP and with Music's and the RAM test's names. Part of ProgrammersAid.asm, which includes it
-;; first.
+;; https://archive.org/details/programmers-aid-1); its `UP`, `DOWN` and `RTS1` are given in prose because they would
+;; clash with the Monitor's UP and with Music's and the RAM test's names. Part of ProgrammersAid.asm, which includes
+;; it first.
 
 .scope HiResGraphics
 
@@ -399,8 +400,8 @@ Right:
 ;;
 ;; A shape's vectors are 3 bits each: bit 2 says to plot, and bits 0 and 1 are the direction, 0 up, 1 right, 2 down
 ;; and 3 left, to which <Direction>'s quadrant and the carry add. The carry is clear for the step along the
-;; direction, and set for the step at right angles to it. Apple's listing calls the move up UP, and the move down DOWN;
-;; nothing in Programmer's Aid enters DOWN.
+;; direction, and set for the step at right angles to it. Apple's listing calls the moves `UP` and `DOWN`;
+;; nothing in Programmer's Aid enters `DOWN`.
 ;; In: ShapeBits = the vector in bits 0 to 2, Y = the byte index
 ;; Out: Y = the byte index
 ;; Keeps: X
@@ -519,7 +520,7 @@ StoreHigh:
     sta LineBaseHigh
     rts
 
-;; Moves down a line. Apple's listing calls it DOWN.
+;; Moves down a line. Apple's listing calls it `DOWN`.
 Down:
     clc
 
@@ -946,7 +947,7 @@ NextShapeByte:
 .endproc
 
 ; retrocore: ignore=keeps:X -- ReadX stores X in KeptX, and the end loads it back
-;; LINE (CALL -11500): draws a line in the color `COLR` from the last point to (`X0`, `Y0`).
+;; `LINE` (CALL -11500): draws a line in the color `COLR` from the last point to (`X0`, `Y0`).
 ;; Keeps: X
 ;; Also: BLIN1 (PA1)
 .proc BasicLine

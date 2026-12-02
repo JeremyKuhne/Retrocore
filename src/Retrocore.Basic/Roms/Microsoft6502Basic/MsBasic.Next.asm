@@ -177,7 +177,7 @@ Done:
 IsString:
     bcs Done
 
-;; Reports TYPE MISMATCH: loads its error offset into X and jumps on to the error handler.
+;; Reports `TYPE MISMATCH`: loads its error offset into X and jumps on to the error handler.
 ;; Also: CHKERR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
 Mismatch:
     ldx #<ERROR_TYPE_MISMATCH

@@ -46,7 +46,7 @@ COMMAND_EXEC = 10
 ;; WRITE, which sends BASIC's output to a text file.
 COMMAND_WRITE = 11
 
-;; POSITION, which moves through a text file by lines.
+;; `POSITION`, which moves through a text file by lines.
 COMMAND_POSITION = 12
 
 ;; OPEN, which opens a text file, creating it if need be.
@@ -120,7 +120,7 @@ SYNTAX_SLOT = $08
 ;; Also: NUM2 (DOS33, DOS31)
 SYNTAX_COUNT = $04
 
-;; The command may only be given by a running program: typed in direct mode, it is NOT DIRECT COMMAND.
+;; The command may only be given by a running program: typed in direct mode, it is `NOT DIRECT COMMAND`.
 ;; Also: RNONLY (DOS33)
 SYNTAX_PROGRAM_ONLY = $02
 
@@ -148,7 +148,7 @@ OPTION_SLOT = $10
 ;; Also: L (DOS33, DOS31)
 OPTION_LENGTH = $08
 
-;; ,R: the record number (READ, WRITE, POSITION, EXEC).
+;; ,R: the record number (READ, WRITE, `POSITION`, EXEC).
 ;; Also: R (DOS33, DOS31)
 OPTION_RECORD = $04
 
@@ -358,11 +358,11 @@ MESSAGE_WRITE_PROTECTED = 36
 ;; Also: EM5 (DOS33, DOS31)
 MESSAGE_END_OF_DATA = 51
 
-;; The offset of error 6's text, FILE NOT FOUND, in <ErrorMessages>.
+;; The offset of error 6's text, `FILE NOT FOUND`, in <ErrorMessages>.
 ;; Also: EM6 (DOS33, DOS31)
 MESSAGE_FILE_NOT_FOUND = 62
 
-;; The offset of error 7's text, VOLUME MISMATCH, in <ErrorMessages>.
+;; The offset of error 7's text, `VOLUME MISMATCH`, in <ErrorMessages>.
 ;; Also: EM7 (DOS33, DOS31)
 MESSAGE_VOLUME_MISMATCH = 76
 
@@ -374,7 +374,7 @@ MESSAGE_IO = 91
 ;; Also: EM9 (DOS33, DOS31)
 MESSAGE_DISK_FULL = 100
 
-;; The offset of error 10's text, FILE LOCKED, in <ErrorMessages>.
+;; The offset of error 10's text, `FILE LOCKED`, in <ErrorMessages>.
 ;; Also: EM10 (DOS33, DOS31)
 MESSAGE_FILE_LOCKED = 109
 
@@ -386,7 +386,7 @@ MESSAGE_SYNTAX = 120
 ;; Also: EM12 (DOS33, DOS31)
 MESSAGE_NO_BUFFERS = 132
 
-;; The offset of error 13's text, FILE TYPE MISMATCH, in <ErrorMessages>.
+;; The offset of error 13's text, `FILE TYPE MISMATCH`, in <ErrorMessages>.
 ;; Also: EM13 (DOS33, DOS31)
 MESSAGE_FILE_TYPE_MISMATCH = 152
 
@@ -394,7 +394,7 @@ MESSAGE_FILE_TYPE_MISMATCH = 152
 ;; Also: EM14 (DOS33, DOS31)
 MESSAGE_PROGRAM_TOO_LARGE = 170
 
-;; The offset of error 15's text, NOT DIRECT COMMAND, in <ErrorMessages>.
+;; The offset of error 15's text, `NOT DIRECT COMMAND`, in <ErrorMessages>.
 ;; Also: EM15 (DOS33)
 MESSAGE_NOT_DIRECT = 187
 

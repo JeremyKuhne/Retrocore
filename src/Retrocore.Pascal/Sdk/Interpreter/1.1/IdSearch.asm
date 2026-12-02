@@ -437,7 +437,7 @@ WordsR:
     FirstReservedWord 2, "REPEAT", $16, $00
     ReservedWord "RECORD", $2D, $00
 
-;; The reserved words that start with "S". SEGMENT has PROGRAM's token.
+;; The reserved words that start with "S". `SEGMENT` has `PROGRAM`'s token.
 ;; Also: SETK (WK11)
 WordsS:
     FirstReservedWord 3, "SET", $2A, $00

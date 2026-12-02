@@ -244,7 +244,7 @@ Integer:
     jmp Close
 .endproc
 
-;; Reports FILE TYPE MISMATCH for LOAD, RUN or CHAIN of a file that is not a BASIC program.
+;; Reports `FILE TYPE MISMATCH` for LOAD, RUN or CHAIN of a file that is not a BASIC program.
 ;;
 ;; At $A410 where DOS runs.
 ;; Also: NBPER (DOS33, DOS31)

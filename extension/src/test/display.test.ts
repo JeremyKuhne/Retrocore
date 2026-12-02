@@ -964,9 +964,9 @@ test("the panel's keys reach the machine up to code 259, for the BBC Micro's and
     }
 
     // Every key bar button's code goes through.
-    for (const match of webviewHtml("NONCE").matchAll(/data-code="(\d+)"/g)) {
-        assert.equal(panelKeyCode({ code: Number(match[1]) }), Number(match[1]), `data-code ${match[1]}`);
-    }
+    const codes = [...webviewHtml("NONCE").matchAll(/data-code="(\d+)"/g)].map(match => Number(match[1]));
+    assert.ok(codes.includes(259), "the 64's Freeze is among the key bars' codes");
+    for (const code of codes) assert.equal(panelKeyCode({ code }), code, `data-code ${code}`);
 
     for (const input of [{ code: 260 }, { code: -1 }, { code: 1.5 }, { code: "A" }, { button: 0 }, null, 13]) {
         assert.equal(panelKeyCode(input), undefined);

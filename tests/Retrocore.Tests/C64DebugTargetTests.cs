@@ -598,7 +598,7 @@ public sealed class C64DebugTargetTests
                 "ACTION REPLAY").ToCrt();
 
             File.WriteAllBytes(freezer, replay);
-            C64DebugTarget frozen = Launch(new() { ["cartridge"] = freezer });
+            using C64DebugTarget frozen = Launch(new() { ["cartridge"] = freezer });
             string replayRow = frozen.Hardware().Single(row => row.Id == "cartridge").Value;
             replayRow.Should().Be("ACTION REPLAY, Action Replay, which Freeze stops");
             frozen.Key(C64DebugTarget.FreezeKey).Should().BeTrue("an Action Replay has the button");

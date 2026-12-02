@@ -22,7 +22,7 @@ namespace Retrocore.Debug;
 ///  </para>
 ///  <para>
 ///   A machine's drives, whose ROMs are not the machine's, look for theirs in <see cref="Folder"/>, the same folders
-///   whatever <c>roms</c> says, so <c>sdk</c> builds only the machine's own chips.
+///   whatever <c>roms</c> says, so <c>roms</c> chooses only the machine's own chips.
 ///  </para>
 /// </remarks>
 internal static class LaunchRoms

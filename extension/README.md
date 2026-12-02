@@ -1368,8 +1368,8 @@ changed disk, which saves back to its D64 or G64 image.
 ## Debugging on the Commodore 64
 
 `"machine": "c64"` debugs a 64, with the same source debugging, 6502 call stack, cycle
-counts and `Keeps:` checks. Its ROMs are MAME's `c64` set (BASIC 901226-01, the kernal
-901227-01, -02 or -03, and the characters 901225-01), from `romDirectory`,
+counts and `Keeps:` checks. Its ROMs are MAME's `c64` set when the debug host finds it
+(BASIC 901226-01, the kernal 901227-01, -02 or -03, and the characters 901225-01), from `romDirectory`,
 `RETROCORE_C64_ROMS` or the cache's `c64-roms/extract`, in the folder or its `c64`
 folder; without them, the SDK's build of the same chips, and `roms` chooses, as on the
 PET. Debugging steps into BASIC's source,

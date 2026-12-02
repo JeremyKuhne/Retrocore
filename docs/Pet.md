@@ -107,7 +107,8 @@ bytes read and encodes the bytes written. Each mechanism steps its head a half t
   controller's 901466-04 and the GCR PROM 901467. The 2040's are its `c2040` set: DOS 1.2 (901468-06 and -07, at
   `$6000`, with the first socket empty), the controller's 901466-01 and the same PROM. They load from
   `driveRomDirectory`, else the folder the PET's dumps are looked for in, whatever `roms` says: the directory, its
-  `c4040` or `c2040` folder, or one beside it. There are no SDK sources for the drives' ROMs, so a unit needs the dumps.
+  `c4040` or `c2040` folder (and for the 4040, its `pet2001n` or `pet4016` folder), or one beside it, each model's set
+  on its own. There are no SDK sources for the drives' ROMs, so a unit needs the dumps.
 - **DOS 1** reads a disk only once the `I` command has initialized it, as `OPEN 15,8,15,"I0":CLOSE 15` does; until
   then a LOAD waits for good. DOS 2 initializes a disk itself.
 

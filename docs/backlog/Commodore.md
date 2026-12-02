@@ -701,7 +701,7 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   interrupt two cycles after a read takes back one due. A 6526's timer B underflowing in the cycle of a read still
   interrupts but hides its flag from the next read (cia-timer-oldcias), where it had been dropped. With these, all
   of VICE's CIA programs the list chooses pass.
-- Of the 727 tests, 610 pass, 50 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 612 pass, 48 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly the VIC-II's sprite timing, light pen and raster details, which most
   of the screenshot programs show.
@@ -719,6 +719,12 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   sees the write. Each dot's colour is kept as the register it comes from until then. With it, colorsplit,
   fetchsplit, greydot, rmwtest and rmwtest_ntsc, screenpos and screenpos_ntsc, lp-trigger's test1 and sequencer-bug
   pass, and among the sprite programs all of spriteenable's (PAL, NTSC and NTSC-old) and eleven of spritesplit's.
+- A sprite's multicolour flip-flop clears when its multicolour bit changes, as the bits reach the sequencer, so after a
+  switch between hires and multicolour its next pair starts a dot later, as VICE's spritesplit ss-hires-mc and
+  ss-hires-mc-exp show on the 6569; with them all 17 spritesplit programs pass. The sprite programs still listed:
+  sb_sprite_fetch's two, whose remaining differences are in the text past column 40 in the open side border, where
+  XSCROLL changes; and spritefetchbug's test-136-2a, where the reference shows sprite 0's last multicolour pair before
+  its fetch halts it as hires, the sprite fetch bug, which its readme says varies between machines.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
 - VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and

@@ -1,0 +1,90 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Assembler;
+using Retrocore.Documentation;
+using Retrocore.Isa;
+
+namespace Retrocore.Debug;
+
+/// <summary>
+///  The part of a module's code in one range of addresses, tied to the memory area that range runs from: for a source
+///  whose code is in two chips the memory map maps apart, such as the 64's BASIC, at <c>$A000</c> in its own chip and
+///  at <c>$E000</c> in the kernal's.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Each part applies only while its own chip is mapped, so a breakpoint on a line in either stops only while the
+///   chip that holds the line is mapped. Names resolve through every part, as through the whole module; labels,
+///   positions and entries are the range's own.
+///  </para>
+/// </remarks>
+/// <param name="inner">The whole module.</param>
+/// <param name="result">The assembly the module reads, whose bytes say whether the range's code is in memory.</param>
+/// <param name="area">The memory area the range runs from.</param>
+/// <param name="start">The range's first address.</param>
+/// <param name="end">The address after the range's last.</param>
+internal sealed class RangeModule(IDebugModule inner, AssemblyResult result, Enum area, int start, int end) : IDebugModule
+{
+    /// <inheritdoc/>
+    public Enum? Area => area;
+
+    /// <inheritdoc/>
+    public DocumentationSet Documentation => inner.Documentation;
+
+    /// <inheritdoc/>
+    public IEnumerable<(string Name, long Value)> Labels => inner.Labels.Where(label => InRange(label.Value));
+
+    /// <inheritdoc/>
+    public IEnumerable<(string Name, long Value, IsaDescription Cpu, string? Path)> AddressConstants =>
+        inner.AddressConstants;
+
+    /// <inheritdoc/>
+    public IEnumerable<ushort> DataStatements => inner.DataStatements.Where(address => InRange(address));
+
+    /// <inheritdoc/>
+    public bool Covers(ushort address) => InRange(address) && inner.Covers(address);
+
+    /// <inheritdoc/>
+    public DebugPosition? Position(IDebugMemory memory, ushort address) =>
+        InRange(address) ? inner.Position(memory, address) : null;
+
+    /// <inheritdoc/>
+    public IEnumerable<ushort> Entries(string path, int line) =>
+        inner.Entries(path, line).Where(address => InRange(address));
+
+    /// <inheritdoc/>
+    public bool TryResolve(string name, out long value) => inner.TryResolve(name, out value);
+
+    /// <inheritdoc/>
+    public string? Label(ushort address) => InRange(address) ? inner.Label(address) : null;
+
+    /// <inheritdoc/>
+    public bool LabelApplies(IDebugMemory memory, ushort address) => InRange(address) && inner.LabelApplies(memory, address);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   When most of the range's bytes are the assembly's.
+    ///  </para>
+    /// </remarks>
+    public bool InMemory(IDebugMemory memory)
+    {
+        int held = 0, missed = 0;
+        foreach (AssemblySection section in result.Sections)
+        {
+            ReadOnlySpan<byte> bytes = section.Bytes.Span;
+            for (int offset = 0; offset < bytes.Length; offset++)
+            {
+                int address = section.Origin + offset;
+                if (!InRange(address)) { continue; }
+                if (memory.Peek((ushort)address) == bytes[offset]) { held++; } else { missed++; }
+            }
+        }
+
+        return held > missed;
+    }
+
+    private bool InRange(long address) => address >= start && address < end;
+}

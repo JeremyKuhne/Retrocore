@@ -535,13 +535,14 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
   PLA's 32 configurations, which match MAME's fuse map of the 906114-01 for every page, read and write, and for the
   VIC-II's reads (`C64PlaTests`; the map shows its I10 is AEC inverted); colour RAM, the I/O pages, the CIAs on IRQ and
   NMI with the TOD at the mains, the keyboard on CIA 1's two ports, RESTORE's pulse, and the serial bus's lines on CIA 2.
-- The VIC-II for the 6567R8, 6567R56A and 6569: the lines and cycles, VC, VCBASE, RC and VMLI (stepping only in
-  display state, so a late bad line shifts its row), the display and idle states, bad lines with BA (cycles 12-54)
-  holding the processor's reads through RDY and AEC, three cycles after BA, keeping them off the bus (the c-accesses
-  before it read `$FF` in light grey), raster interrupts, the vertical border flip-flop and CSEL and RSEL, and the five
-  valid modes. The chip runs each cycle before the processor's half of it, so an open-bus read sees that cycle's fetch.
-  NTSC frames show line 41 on, past the vertical blank. Sprites, their fetches, the light pen, the side-border tricks,
-  and drawing each cycle's dots rather than each line at its end (so a split lands where it is written) are C1c.
+- The VIC-II for the 6567R8, 6567R56A and 6569: the lines and cycles, VC, VCBASE, RC and VMLI (stepping only in display
+  state, so a late bad line shifts its row), the display and idle states, bad lines with BA (cycles 12-54) holding the
+  processor's reads through RDY and AEC, three cycles after BA, keeping them off the bus (the c-accesses before it read
+  `$FF` in light grey, and since C1e coloured from the processor's byte), raster interrupts, the vertical border
+  flip-flop and CSEL and RSEL, and the five valid modes. The chip runs each cycle before the processor's half of it, so
+  an open-bus read sees that cycle's fetch. NTSC frames show line 41 on, past the vertical blank. Sprites, their
+  fetches, the light pen, the side-border tricks, and drawing each cycle's dots rather than each line at its end (so a
+  split lands where it is written) are C1c.
 - The PLA's tests take VA14, VA13, VA12, BA and, for the VIC-II, the port's lines and R/W at every level; the map
   shows a read with BA low selects no I/O, which the held processor makes again once BA is high.
 - Every model reaches `READY.` with 38,911 bytes free on the 901227-03 kernal, and the 6567R8 on -01 and -02 too, the

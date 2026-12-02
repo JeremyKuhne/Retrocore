@@ -38,6 +38,9 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | KV20 | VIC-20 kernal source, listing of October 9, 1980 | 1980 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_VIC_04> |
 | BV20 | VIC-20 BASIC source, with revisions to March 6, 1981 | 1981 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/BASIC_VIC> |
 | BC64 | Commodore 64 BASIC source, with revisions to July 2, 1982 | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/BASIC_C64> |
+| K64R1 | Commodore 64 kernal source, 901227-01 (`KERNAL_C64_01` in mist64/cbmsrc) | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_01> |
+| K64R2 | Commodore 64 kernal source, 901227-02 (`KERNAL_C64_02` in mist64/cbmsrc) | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_02> |
+| K64R3 | Commodore 64 kernal source, 901227-03 (`KERNAL_C64_03` in mist64/cbmsrc) | 1982 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/KERNAL_C64_03> |
 | V20PRG | VIC-20 Programmer's Reference Guide, first edition, sixth printing | 1982 | Commodore | <https://archive.org/details/VIC-20ProgrammersReferenceGuide1stEdition6thPrinti> |
 | MTV | COMPUTE!'s Mapping the VIC, by Russ Davies | 1984 | COMPUTE! Books | <https://archive.org/details/Computes_Mapping_the_VIC> |
 | D1541 | Commodore 1541 DOS source, 901229-05 and 325302-01 | 1982-1983 | Commodore | <https://github.com/mist64/cbmsrc/tree/01bd60f162ef92212ef0cb67546ae8f42be34168/DOS_1541_05> |
@@ -108,6 +111,11 @@ where the check found that the document gives that name for that thing:
   of the listing's 9,369 bytes match but the two checksum bytes, which it leaves as zeros); a name is cited where its
   address or value equals the SDK's 64 build's, and, under the lineage rule below, on the same definition in the PET and
   VIC-20 builds, since the 64's BASIC is in the PET's line.
+- **K64R1, K64R2, K64R3:** each assembled by a script, which puts each label where its chip has the code: the -01 and
+  -02 listings match 901227-01 and -02 at every byte, and -03's all but one, the jump at `$FF7D`, which the chip
+  aims at CLKLO where the listing says CLKHI. A name cites a listing where that listing puts the label at the
+  definition's address in the SDK's build of the same revision, or gives the constant its value; the two table ends
+  the code uses only for a length (TBLA0E, VECTSE) are cited on those lengths, as KV20's are.
 - **KV20:** assembled by a script, which puts each label where 901486-06 has its code; a name is cited where its
   address or value equals the SDK build's. Where 901486-06 changed the listing's code, the ROM's code is what the source
   has, and the listing's names for code it removed are given in prose.

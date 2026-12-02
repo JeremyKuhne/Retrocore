@@ -12,7 +12,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Verifies the SDK's sources for the 64's ROMs: BASIC, 901226-01 and its part of the kernal chips 901227-01, -02 and
-///  -03, and the character ROM, 901225-01.
+///  -03, the kernal, the rest of those chips, and the character ROM, 901225-01.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -23,6 +23,12 @@ namespace Retrocore.Tests;
 [TestClass]
 public sealed class C64RomSourceTests
 {
+    // The documents the kernal's old names cite: Commodore's listings of 901227-01, -02 and -03.
+    private static readonly string[] s_kernalKeys = ["K64R1", "K64R2", "K64R3"];
+
+    // Fewer old names than this means the check found almost none: the kernal keeps about 900.
+    private const int MinimumKernalOldNames = 800;
+
     private static string Sources => Path.Join(BasicNames.Inputs, "Pet", "C64");
 
     /// <summary>
@@ -142,6 +148,147 @@ public sealed class C64RomSourceTests
 
         missing.Should().BeEmpty($"each BC64 name reaches its definition:{Environment.NewLine}{string.Join(Environment.NewLine, missing)}");
         count.Should().BeGreaterThan(900, "the listing names most of BASIC's definitions");
+    }
+
+    /// <summary>
+    ///  The kernal builds byte-identically to each chip from where BASIC's part ends: <c>$E4AD</c> in 901227-01,
+    ///  <c>$E4B7</c> in -02 and -03.
+    /// </summary>
+    /// <param name="revision">The kernal chip's revision.</param>
+    /// <param name="expected">The build's SHA-256.</param>
+    [TestMethod]
+    [DataRow(1, "ADF0B25810AAA63F11A14C246AA3CE832A1330B40640857A45A0243FD02C3156")]
+    [DataRow(2, "D0CA0C8324C80756972E6AA4FE31CEF95781706DF793299C32CC5E93517A5E4B")]
+    [DataRow(3, "D762AA333EDD15A0CCD70C83998E81408A7C22BED947CB42E49497296BA12B43")]
+    public void KernalMatchesTheChip(int revision, string expected)
+    {
+        ReadOnlySpan<byte> image = C64SdkModules.AssembleKernal(Sources, revision).Sections[0].Bytes.Span;
+        int origin = C64SdkModules.BasicEnd(revision);
+        image.Length.Should().Be(0x10000 - origin);
+        string hash = Convert.ToHexString(SHA256.HashData(image));
+        if (hash == expected) { return; }
+
+        string because = "the digest pins the chip (without its dump the first different byte can't be named)";
+        string path = Path.Join(C64MachineTests.RomDirectory, C64Roms.KernalFile(revision));
+        if (File.Exists(path))
+        {
+            int first = image.CommonPrefixLength(File.ReadAllBytes(path).AsSpan(origin - C64SdkModules.KernalChipOrigin));
+            because = $"the first difference is at ${origin + first:X4}";
+        }
+
+        hash.Should().Be(expected, because);
+    }
+
+    /// <summary>
+    ///  In each build of the kernal, every old name in a file the build assembles cites only Commodore's listings of
+    ///  the three kernals, each in the bibliography, and is one of the build's historical names.
+    /// </summary>
+    /// <param name="revision">The kernal chip's revision.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void KernalOldNamesCiteItsDocuments(int revision)
+    {
+        AssemblyResult result = C64SdkModules.AssembleKernal(Sources, revision);
+        string[] files = result.SourceMap
+            .Select(entry => entry.Location?.Path)
+            .OfType<string>()
+            .Where(File.Exists)
+            .Where(path => Path.GetFileName(path).StartsWith("Kernal", StringComparison.Ordinal))
+            .Select(Path.GetFullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        files.Length.Should().Be(11, "the kernal is Kernal.asm and the ten files it includes");
+
+        // Only the comments this build assembles: a name in another revision's branch is that revision's.
+        DocumentationSet set = DocumentationSet.Create(
+            [.. files.Select(path => DocumentationParser.Parse(File.ReadAllText(path), path))], result, "C64Kernal", model: null);
+
+        List<string> wrong = [];
+        int count = 0;
+        foreach (DocumentationComment comment in set.Files.SelectMany(file => file.Comments).Where(set.CommentInBuild))
+        {
+            string name = Path.GetFileName(comment.Path);
+            foreach (DocumentationAlso also in DocumentationAlso.Of(comment.Sections))
+            {
+                count++;
+                if (also.Sources.Count == 0)
+                {
+                    wrong.Add($"{name}: {also.Name} cites no document");
+                }
+
+                foreach (string key in also.Sources)
+                {
+                    if (!s_kernalKeys.Contains(key))
+                    {
+                        wrong.Add($"{name}: {also.Name} cites {key}, not a kernal document");
+                    }
+
+                    if (BasicAttribution.Bibliography.Find(key) is null)
+                    {
+                        wrong.Add($"{name}: {also.Name} cites {key}, not in the bibliography");
+                    }
+                }
+
+                if (!result.HistoricalNames.ContainsKey(also.Name))
+                {
+                    wrong.Add($"{name}: {also.Name} is not an old name of the build");
+                }
+            }
+        }
+
+        wrong.Should().BeEmpty($"the kernal's old names cite its documents:{Environment.NewLine}{string.Join(Environment.NewLine, wrong)}");
+        count.Should().BeGreaterThan(MinimumKernalOldNames, "the kernal keeps the listings' names");
+    }
+
+    /// <summary>
+    ///  The machine starts from the SDK's builds alone, with no dumps, to BASIC's banner, the bytes free and
+    ///  <c>READY.</c>, on each kernal and on both standards, and runs a line typed there.
+    /// </summary>
+    /// <param name="revision">The kernal chip's revision.</param>
+    /// <param name="model">The VIC-II.</param>
+    [TestMethod]
+    [DataRow(1, VicIIModel.Mos6567R8)]
+    [DataRow(2, VicIIModel.Mos6567R8)]
+    [DataRow(3, VicIIModel.Mos6567R8)]
+    [DataRow(3, VicIIModel.Mos6569)]
+    public void BootsFromTheSdkBuilds(int revision, VicIIModel model)
+    {
+        C64Machine machine = new(C64SdkModules.BuildRoms(revision, Sources), model);
+        string[] screen = C64MachineTests.RunToReady(machine);
+        string text = string.Join('\n', screen);
+        text.Should().Contain("**** COMMODORE 64 BASIC V2 ****");
+        text.Should().Contain("64K RAM SYSTEM  38911 BASIC BYTES FREE");
+        screen.Should().Contain(line => line.StartsWith("READY.", StringComparison.Ordinal));
+
+        C64MachineTests.Type(machine, "PRINT 6*7\r");
+        machine.ReadTextScreen().Should().Contain(line => line.Trim() == "42");
+    }
+
+    /// <summary>
+    ///  With the dumps, the SDK's BASIC, kernal and characters are each chip's bytes.
+    /// </summary>
+    /// <param name="revision">The kernal chip's revision.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void SdkBuildsAreTheChips(int revision)
+    {
+        string directory = C64MachineTests.RomDirectory;
+        string[] chips = ["901226-01.u3", C64Roms.KernalFile(revision), "901225-01.u5"];
+        if (!chips.All(file => File.Exists(Path.Join(directory, file))))
+        {
+            Assert.Inconclusive("Set RETROCORE_C64_ROMS to a folder with MAME's c64 set unzipped as c64.");
+        }
+
+        C64Roms dumps = C64Roms.LoadFromDirectory(directory, revision);
+        C64Roms built = C64SdkModules.BuildRoms(revision, Sources);
+        built.Basic.SequenceEqual(dumps.Basic).Should().BeTrue("BASIC is 901226-01");
+        built.Kernal.SequenceEqual(dumps.Kernal).Should().BeTrue($"the kernal is {C64Roms.KernalFile(revision)}");
+        built.Characters.SequenceEqual(dumps.Characters).Should().BeTrue("the characters are 901225-01");
     }
 
     /// <summary>

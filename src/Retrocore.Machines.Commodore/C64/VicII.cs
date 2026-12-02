@@ -63,17 +63,18 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   its s-access cycle loads with the three bytes it fetched: on a line it shows, the beam reaching its X starts it,
 ///   and it shows its top bit (a pair in multicolour, doubled with X expansion) at each dot, moving on, until it is
 ///   empty, whatever X becomes, across the line's wrap too. So a sprite moved after its dots went out shows nothing
-///   more until its next fetch, and shows the next line's bytes if started after it. Its fetch halts it from the eighth
-///   dot of its p-access cycle to the fourth of the cycle after its s-access cycle, still showing its dot, unmoved,
-///   until it stops showing in the s-access cycle: a sprite whose X falls there does not start. A lower-numbered sprite
-///   shows over a higher one, and a sprite whose priority bit is set shows only over the background (graphics dots that
-///   are 0, or 00 or 01 in pairs). The sequencer takes the processor's writes in the next cycle, and the 6567s fetch
-///   the sprites a cycle later than the 6569, as VICE's spritex, spritegap, spritesteal and spritesplit programs
-///   measure (<c>SpriteEvents</c> gives the dots). Two sprites' dots on one dot set both bits of <c>$D01E</c>, also
-///   past the frame's columns, and a sprite's dot on a foreground dot sets its bit of <c>$D01F</c>; a read clears
-///   either, and each raises its interrupt when a bit is set while it reads 0. A read sees the collisions of its
-///   cycle's first four dots, and the read that clears a register loses the collisions of the last four and of the next
-///   cycle, with their interrupts, as VICE's spritevssprite and spritecollisions programs measure.
+///   more until its next fetch, and shows the next line's bytes if started after it. Its fetch halts it from its
+///   p-access to its s-access cycle, as the chip counts cycles, from four dots into ours (<c>SpriteEvents</c> gives the
+///   dots), still showing its dot, unmoved, until it stops showing in the s-access cycle: a sprite whose X falls there
+///   does not start. A lower-numbered sprite shows over a higher one, and a sprite whose priority bit is set shows only
+///   over the background (graphics dots that are 0, or 00 or 01 in pairs). The sequencer takes the processor's writes
+///   in the next cycle, and the 6567s fetch the sprites a cycle later than the 6569, as VICE's spritex, spritegap,
+///   spritesteal and spritesplit programs measure (<c>SpriteEvents</c> gives the dots). Two sprites' dots on one dot
+///   set both bits of <c>$D01E</c>, also past the frame's columns, and a sprite's dot on a foreground dot sets its bit
+///   of <c>$D01F</c>; a read clears either, and each raises its interrupt when a bit is set while it reads 0. A read
+///   sees the collisions of its cycle's first four dots, and the read that clears a register loses the collisions of
+///   the last four and of the next cycle, with their interrupts, as VICE's spritevssprite and spritecollisions programs
+///   measure.
 ///  </para>
 ///  <para>
 ///   A falling edge on the light pen's pin latches X / 2 and the line into <c>$D013</c> and <c>$D014</c> and raises
@@ -656,9 +657,9 @@ public sealed class VicII : IVideoSource
     }
 
     // The sprites' rules for the cycles that have them, the 6569's (the 6567s check DMA and toggle Y expansion a cycle
-    // later, and the 6567R8 checks the display a cycle later): in 55 the Y expansion flip-flops toggle, in 55 and 56 a sprite whose Y matches turns its DMA on, in
-    // 58 MC takes MCBASE and a sprite with DMA whose Y matches shows from the next line while one without DMA stops
-    // showing, and in 15 and 16 MCBASE advances, stopping the DMA at 63.
+    // later, and the 6567R8 checks the display a cycle later): in 55 the Y expansion flip-flops toggle, in 55 and 56 a
+    // sprite whose Y matches turns its DMA on, in 58 MC takes MCBASE and a sprite with DMA whose Y matches shows from
+    // the next line while one without DMA stops showing, and in 15 and 16 MCBASE advances, stopping the DMA at 63.
     private void UpdateSprites(int cycle)
     {
         if (cycle is not (15 or 16) && cycle - _spriteShift is not (55 or 56) && cycle != _displayCycle)
@@ -787,7 +788,8 @@ public sealed class VicII : IVideoSource
 
         // With no sprite going out or waiting for its X, none can start this cycle, and the sequencer's events can be
         // taken at once.
-        bool sequencer = _spriteActive != 0 || _spritePending != 0 || (previous == _displayCycle && _spriteDisplay != 0);
+        bool sequencer = _spriteActive != 0 || _spritePending != 0;
+        sequencer |= previous == _displayCycle && _spriteDisplay != 0;
         if (!sequencer)
         {
             SpriteEventsAtOnce(cycle, previous);
@@ -902,12 +904,13 @@ public sealed class VicII : IVideoSource
     // An X from the cycle's arithmetic, which runs from -108 to 411, onto the line.
     private int Wrap(int x) => x < 0 ? x + _lineDots : x >= _lineDots ? x - _lineDots : x;
 
-    // The sprite sequencer's events at a dot. The chip's cycle for them begins at a cycle's fifth dot here, so the first
-    // four dots are the last four of its previous cycle. In a sprite's p-access cycle it halts from the fourth of its
-    // dots; in its s-access cycle it stops showing from the third, its shift register takes the bytes fetched at the
-    // fifth, and it starts again from the eighth. The priority and X expansion bits reach the sequencer at the seventh
-    // dot, multicolour at the eighth, and X at the cycle's end: so a processor's write reaches them in the next cycle.
-    // VICE's spritegap programs, Krestage's ninth sprite in its spritex testsuite and its spritex X tests measure these.
+    // The sprite sequencer's events at a dot. The chip's cycle for them begins at a cycle's fifth dot here, so the
+    // first four dots are the last four of its previous cycle. In a sprite's p-access cycle it halts from the fourth of
+    // its dots; in its s-access cycle it stops showing from the third, its shift register takes the bytes fetched at
+    // the fifth, and it starts again from the eighth. The priority and X expansion bits reach the sequencer at the
+    // seventh dot, multicolour at the eighth, and X at the cycle's end: so a processor's write reaches them in the next
+    // cycle. VICE's spritegap programs, Krestage's ninth sprite in its spritex testsuite and its spritex X tests
+    // measure these.
     private void SpriteEvents(int cycle, int previous, int dot)
     {
         switch (dot)

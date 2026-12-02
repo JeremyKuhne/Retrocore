@@ -323,10 +323,11 @@ public class VicIISpriteTests
     }
 
     /// <summary>
-    ///  A sprite is halted from the eighth dot of its p-access cycle to the fourth of the cycle after its s-access
-    ///  cycle, so one whose X falls there (355-366 for sprite 0 on the 6569) never starts; and one moved on after its
-    ///  dots went out shows again only once its fetch has reloaded it, as Krestage's ninth sprite does (VICE's spritegap
-    ///  and spritex programs).
+    ///  A sprite is halted from its p-access to its s-access cycle as the chip counts cycles, here from the eighth dot
+    ///  of its p-access cycle to the fourth after its s-access cycle, so one whose X falls there (355-366 for sprite 0
+    ///  on the 6569) never starts; and one moved on after its dots went out shows again only once its fetch has
+    ///  reloaded it with the next line's bytes, as Krestage's ninth sprite does (VICE's spritegap and spritex
+    ///  programs).
     /// </summary>
     [TestMethod]
     public void SpriteFetchesHaltAndReload()
@@ -346,7 +347,7 @@ public class VicIISpriteTests
             Frames(vic, 1);
             vic.Read(0x1E);
             Frames(vic, 1);
-            vic.Peek(0x1E).Should().Be(expected, $"sprite 0 at X {x}, halted from X 355 to 366, starts only outside them");
+            vic.Peek(0x1E).Should().Be(expected, $"sprite 0 at X {x}, halted for X 355-366, starts only outside them");
         }
 
         Sprite(vic, 0, x: 100, y: 100, Red);

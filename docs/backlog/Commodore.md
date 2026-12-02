@@ -667,13 +667,13 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   spritecollisions cycle programs pass.
 - The VIC-II's sprite sequencer, as VICE's spritex, spritegap, spritesteal, spritesplit and spritebug programs
   measure: each sprite is a shift register that its s-access cycle loads, started by the beam reaching its X and
-  running out its dots whatever X becomes, until it is empty; its fetch halts it from its p-access cycle to the one
-  after its s-access cycle, in which it stops showing, so a sprite whose X falls there does not start (the gap
-  spritegap shows); and the sequencer takes the processor's writes in the next cycle. The 6567s fetch the sprites a
-  cycle later than the 6569, and check their DMA a cycle later, and the 6567R8 their display too. With these, 17 more
-  programs pass, the PAL and NTSC spritex testsuites, spritesteal and phi1timing among them. The sequencer's per-dot
-  work costs about 7% of the 64's speed with no sprites and 14% with all eight on, measured against the code before it
-  on the same machine.
+  running out its dots whatever X becomes, until it is empty; its fetch halts it from its p-access to its s-access
+  cycle, as the chip counts cycles, when it also stops showing, so a sprite whose X falls there does not start (the
+  gap spritegap shows); and the sequencer takes the processor's writes in the next cycle. The 6567s fetch the sprites
+  a cycle later than the 6569, and check their DMA a cycle later, and the 6567R8 their display too. With these, 17
+  more programs pass, the PAL and NTSC spritex testsuites, spritesteal and phi1timing among them. The sequencer's
+  per-dot work costs about 7% of the 64's speed with no sprites and 14% with all eight on, measured against the code
+  before it on the same machine.
 - Of the 727 tests, 537 pass, 123 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: CNT, reading `$DD0D` and timer details in some of VICE's programs;

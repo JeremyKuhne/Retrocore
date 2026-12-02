@@ -14,6 +14,53 @@ namespace Retrocore.Tests;
 public sealed partial class LanguageAnalysisTests
 {
     /// <summary>
+    ///  Browsing a stock SDK header does not report standalone assembly errors, but an assembly including it still
+    ///  reports that it lacks the required target define.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task SdkHeaderAssemblyDiagnosticsRequireAnIncludingRoot()
+    {
+        string header = Path.Join(SdkModules.SdkDirectory, "1", "environments", "sos", "environment.inc");
+        DocumentUri uri = DocumentUri.FromFileSystemPath(header);
+        RecordingLanguageClient client = new();
+        LanguageWorkspace workspace = new(client);
+        workspace.Update(header, File.ReadAllText(header) + "\n\n;; See <MissingSdkHeaderDocTarget>.\nLintProbe = 0\n");
+
+        (await client.Wait(uri, _ => true)).Should().NotContain(diagnostic => diagnostic.Code == "RETROCOREASM001");
+        List<Diagnostic> standalone = await client.Wait(uri, items => items.Any(diagnostic => diagnostic.Code == "link"));
+        standalone.Should().Contain(diagnostic => diagnostic.Code == "link"
+            && diagnostic.Message.Contains("MissingSdkHeaderDocTarget"));
+
+        standalone.Should().NotContain(diagnostic => diagnostic.Code == "RETROCOREASM001");
+
+        string directory = Directory.CreateTempSubdirectory("retrocore-sdk-header").FullName;
+        try
+        {
+            string root = Path.Join(directory, "main.asm");
+            string text = $".include \"{header.Replace('\\', '/')}\"";
+            File.WriteAllText(root, text);
+            workspace.Update(root, text);
+
+            List<Diagnostic> diagnostics = await client.Wait(uri, items =>
+                items.Any(diagnostic => diagnostic.Code == "RETROCOREASM001"));
+
+            diagnostics.Should().Contain(diagnostic => diagnostic.Message.Contains("whose environment is sos"));
+            await workspace.IdleAsync(root, CancellationToken.None);
+
+            // A recheck of the old browsing root can finish after the including root has published its error.
+            workspace.ConfigurationChanged(Path.ChangeExtension(header, ".cfg"));
+            await workspace.IdleRootAsync(header, CancellationToken.None);
+            (await client.Wait(uri, _ => true)).Should().Contain(diagnostic => diagnostic.Code == "RETROCOREASM001");
+            (workspace.AnalysisOf(header)?.Root).Should().Be(root);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The comment's folder selects its words, even in an include: a nested folder wins over its parent, and a
     ///  similarly named sibling is not part of that parent.
     /// </summary>

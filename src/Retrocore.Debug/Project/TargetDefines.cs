@@ -162,6 +162,26 @@ internal static class TargetDefines
     }
 
     /// <summary>
+    ///  Gets whether a path names one of the SDK's target-specific headers under the given SDK directory.
+    /// </summary>
+    /// <param name="path">The full path to check.</param>
+    /// <param name="sdk">The SDK directory.</param>
+    /// <returns>Whether the file is a CPU, machine, or environment header.</returns>
+    internal static bool IsTargetHeader(string path, string sdk)
+    {
+        string[] parts = Path.GetRelativePath(sdk, path).Split(Path.DirectorySeparatorChar);
+        if (parts.Length != 4 || !RetrocoreProject.SdkVersions.Contains(parts[0], StringComparer.Ordinal))
+        {
+            return false;
+        }
+
+        StringComparison comparison = LaunchMedia.PathComparison;
+        return string.Equals(parts[1], "cpus", comparison) && string.Equals(parts[3], "cpu.inc", comparison)
+            || string.Equals(parts[1], "machines", comparison) && string.Equals(parts[3], "machine.inc", comparison)
+            || string.Equals(parts[1], "environments", comparison) && string.Equals(parts[3], "environment.inc", comparison);
+    }
+
+    /// <summary>
     ///  Gets a name as it appears in a define: capitals, with <c>-</c> and <c>.</c> as <c>_</c>.
     /// </summary>
     /// <param name="name">The name, such as <c>apple2-iie-enhanced</c>.</param>

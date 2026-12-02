@@ -190,8 +190,8 @@ try {
     assert.equal(inRam.reason, "function breakpoint");
     assert.deepEqual(inRam.hitBreakpointIds.length, 1);
     const set = (await request("retro/breakpoints")).breakpoints;
-    assert.deepEqual(
-        set.map(breakpoint => breakpoint.hits).sort(), [0, 0, 1], `only the ram: breakpoint hits: ${JSON.stringify(set)}`);
+    const hits = set.map(breakpoint => breakpoint.hits).sort();
+    assert.deepEqual(hits, [0, 0, 1], `only the ram: breakpoint hits: ${JSON.stringify(set)}`);
     await request("setFunctionBreakpoints", { breakpoints: [] });
     await request("continue", { threadId: 1 });
     await screen(

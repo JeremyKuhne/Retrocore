@@ -24,8 +24,8 @@ namespace Retrocore.Debug;
 ///   breakpoint at <c>basic:$A7AE</c> stops only while BASIC is mapped, and one at <c>ram:$A7AE</c> only while RAM is.
 ///  </para>
 ///  <para>
-///   The 1541, which the machine takes since phase C2a, comes to the debugger with phase C4e, and the Datasette and
-///   cartridges with it too, once C2's later steps give them to the machine.
+///   1541s join the serial bus as devices 8-11, from the launch or the Machine view's Add Card. The Datasette and
+///   cartridges join them once phase C2's later steps give them to the machine.
 ///  </para>
 /// </remarks>
 internal sealed partial class C64DebugTarget
@@ -69,6 +69,7 @@ internal sealed partial class C64DebugTarget
         Chips = CreateChips();
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
+            ["retro/media"] = Media,
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["retro/sound"] = args =>
             {
@@ -139,7 +140,8 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Never, until the debugger has the 64's drives or Datasette (phase C4e).
+    ///   Never: the 1541s run at the machine's speed, and the Datasette, which would outpace the clock, is still to
+    ///   come.
     ///  </para>
     /// </remarks>
     public bool Accelerated => false;
@@ -328,7 +330,10 @@ internal sealed partial class C64DebugTarget
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
+    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    {
+        yield return ("retro/media", MediaState());
+    }
 
     /// <inheritdoc/>
     public JsonObject DisplayState(bool running) => new JsonObject
@@ -411,7 +416,8 @@ internal sealed partial class C64DebugTarget
                 "Joysticks",
                 JoysticksText(),
                 "Game controllers drive control port 2, or the port the launch's joystickPort names; the second "
-                    + "controller the other port. The display's keys can drive them too.")
+                    + "controller the other port. The display's keys can drive them too."),
+            .. DiskRows()
         ];
     }
 

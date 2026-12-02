@@ -13,8 +13,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The 64 under the debugger, on MAME's <c>c64</c> set (in <c>RETROCORE_C64_ROMS</c>): its launch options, the keys
-///  that type nothing, its BASIC's addresses taken from the VIC-20's, its errors and screen, the banks the PLA maps,
-///  the chips' registers, the joysticks and what the Machine view says.
+///  that type nothing, its BASIC's source, its errors and screen, the banks the PLA maps, the chips' registers, the
+///  joysticks, the 1541s on its serial bus and what the Machine view says.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -356,7 +356,8 @@ public sealed class C64DebugTargetTests
     {
         C64DebugTarget pal = Launch(new() { ["video"] = "pal", ["sid"] = "8580", ["cia"] = "8521", ["kernal"] = 2 });
         Dictionary<string, string> rows = pal.Hardware().ToDictionary(row => row.Id, row => row.Value);
-        rows.Keys.Should().Equal("video", "cpu", "rom", "memory", "sound", "cia", "joysticks");
+        string[] serial = ["serial8", "serial9", "serial10", "serial11"];
+        rows.Keys.Should().Equal(["video", "cpu", "rom", "memory", "sound", "cia", "joysticks", .. serial]);
         rows["video"].Should().Be("PAL, the 6569");
         rows["cpu"].Should().Be("6510 at 0.99 MHz");
         rows["rom"].Should().Be("BASIC 2 901226-01 and kernal 901227-02");
@@ -388,6 +389,88 @@ public sealed class C64DebugTargetTests
                 .OfType<JsonObject>()
                 .Single(row => row.String("id") == "joysticks")
                 .String("value");
+    }
+
+    /// <summary>
+    ///  The launch's <c>diskUnits</c> and <c>disks</c> put 1541s on the serial bus, running the SDK's build of the
+    ///  DOS without MAME's <c>c1541</c> set; the Machine view adds and removes them, a saved machine's cards come
+    ///  back, and <c>retro/media</c> puts disks in them, protects them and takes them out.
+    /// </summary>
+    [TestMethod]
+    public void DrivesJoinTheSerialBus()
+    {
+        string image = Path.Join(Path.GetTempPath(), $"retrocore-c64-{Guid.NewGuid():N}.d64");
+        File.WriteAllBytes(image, new byte[174848]);
+        try
+        {
+            JsonObject args = new() { ["diskUnits"] = new JsonArray(8, 10), ["disks"] = new JsonArray(image) };
+            C64DebugTarget target = Launch(args);
+            target.Machine.Disks.Select(unit => unit.Address).Should().Equal(8, 10);
+            target.Machine.Disks.Select(unit => unit.Model).Should().Equal("1541", "1541");
+            Rows(target).Should().Equal("1541 disk drive", "empty", "1541 disk drive", "empty");
+            Disks(target).Single(disk => disk.String("device") == "disk8").Bool("mounted").Should().BeTrue();
+            Disks(target).Single(disk => disk.String("device") == "disk10").Bool("mounted").Should().BeFalse();
+
+            JsonObject media = target.Requests["retro/media"](new()
+            {
+                ["action"] = "writeProtect",
+                ["device"] = "disk8",
+                ["writeProtected"] = true
+            });
+
+            JsonObject? eight = (media["disks"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault();
+            eight?.String("device").Should().Be("disk8");
+            (eight?.Bool("writeProtected") ?? false).Should().BeTrue("device 8's disk is protected");
+            target.Requests["retro/media"](new() { ["action"] = "eject", ["device"] = "disk8" });
+            Disks(target).Should().OnlyContain(disk => disk.Bool("mounted") == false);
+            target.StatusEvents().Single().Event.Should().Be("retro/media");
+
+            target.HardwareAction("serial9", "add1541", []);
+            target.HardwareAction("serial10", "removeCard", []);
+            Rows(target).Should().Equal("1541 disk drive", "1541 disk drive", "empty", "empty");
+            Action vic20 = () => target.HardwareAction("serial11", "add1540", []);
+            vic20.Should().Throw<ArgumentException>().WithMessage("The serial11 hardware does not support add1540.");
+            Action twice = () => target.HardwareAction("serial9", "add1541", []);
+            twice.Should().Throw<ArgumentException>();
+
+            target.Cards()?.ToJsonString().Should().Be("""{"8":"1541","9":"1541","10":"empty","11":"empty"}""");
+            JsonObject saved = new() { ["8"] = "empty", ["11"] = "1541", ["12"] = "1541", ["10"] = "1540" };
+            target.RestoreCards(saved).Should().Equal(
+                "Device 12 cannot take the saved '1541'.",
+                "Device 10 cannot take the saved '1540'.");
+
+            target.Machine.Disks.Select(unit => unit.Address).Should().Equal(9, 11);
+        }
+        finally
+        {
+            File.Delete(image);
+        }
+
+        static IEnumerable<string> Rows(C64DebugTarget target) =>
+            target.Hardware().Where(row => row.Id.StartsWith("serial", StringComparison.Ordinal)).Select(row => row.Value);
+
+        static IEnumerable<JsonObject> Disks(C64DebugTarget target) =>
+            (target.StatusEvents().Single().Body["disks"] as JsonArray ?? []).OfType<JsonObject>();
+    }
+
+    /// <summary>
+    ///  A launch refuses drives the 64 cannot have: a 1540, a device number outside 8-11 and more disks than drives.
+    /// </summary>
+    [TestMethod]
+    public void LaunchRefusesDrivesItCannotHave()
+    {
+        Refuses(new() { ["diskModel"] = "1540", ["diskUnits"] = new JsonArray(8) }, "diskModel is 1541 on the 64.");
+        Refuses(new() { ["diskUnits"] = new JsonArray(7) }, "diskUnits holds different device numbers, 8 to 11.");
+        Refuses(new() { ["diskUnits"] = 8 }, "diskUnits must be a list of device numbers, 8 to 11, such as [8].");
+        Refuses(
+            new() { ["diskUnits"] = new JsonArray(8), ["disks"] = new JsonArray("a.d64", "b.d64") },
+            "disks names 2 images for 1 drives.");
+
+        static void Refuses(JsonObject args, string message)
+        {
+            Action launch = () => Launch(args).Dispose();
+            launch.Should().Throw<ArgumentException>().WithMessage(message);
+        }
     }
 
     private static C64DebugTarget Launch(JsonObject args)

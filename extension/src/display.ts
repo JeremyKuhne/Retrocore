@@ -316,7 +316,7 @@ function draw(frame){
         // The Atari's drives are D1: to D4:, numbered from 0 like the others'.
         const drive=disk=>frame.machine==='atari800'?'D'+(disk.drive+1)+':':'D'+disk.drive;
         // The TRS-80s name a drive and its cylinder; the PET's 4040 and 2040 name a unit's drive, as disk8-0, and a track,
-        // and the VIC-20's 1541 and 1540 their device, as disk8.
+        // and the VIC-20's and the 64's 1541s (and the VIC-20's 1540) their device, as disk8.
         const diskLabel=disk=>typeof disk.device==='string'
             ?disk.device.replace(/^disk(\\d+)-(\\d)$/,'Unit $1 drive $2').replace(/^disk(\\d+)$/,'Device $1')+' track '+(Number.isInteger(disk.track)?disk.track:disk.track.toFixed(1))+(disk.motor?' · motor on':'')
             :drive(disk)+' cylinder '+disk.cylinder+(disk.selected?' · selected':'');

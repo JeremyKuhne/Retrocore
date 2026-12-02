@@ -797,14 +797,14 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [vic20Video, vic20Ram, vic20Sound]
     },
-    // The 64 runs MAME's c64 set, from romDirectory (or RETROCORE_C64_ROMS), until the SDK has its sources. Tapes,
-    // cartridges and disks join Start Machine in phase C4e, once phase C2 brings them.
+    // The 64 runs MAME's c64 set, from romDirectory (or RETROCORE_C64_ROMS), until the SDK has its sources. A disk
+    // goes in a 1541 as device 8; tapes and cartridges join Start Machine once phase C2 brings them.
     {
         id: "c64",
         label: "Commodore 64",
         detail: "6510, BASIC 2, 64 KB, the VIC-II's 40x25 colour screen and sprites, and the SID",
         configuration: { machine: "c64" },
-        diskFormats: [],
+        diskFormats: ["d64", "g64"],
         tapeFormats: [],
         programFormats: ["prg", "bin"],
         basicDialects: ["cbmbasic"],

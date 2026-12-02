@@ -130,7 +130,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      VIC-20 and the 64, a `.prg` too, which loads where its first two bytes say);
    - a BASIC file, for the machine's own BASIC;
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
-     the VIC-20, in a 1541 as device 8);
+     the VIC-20 and the 64, in a 1541 as device 8);
    - a tape, on the Model I, the Apple-1, the Color Computer, the BBC Micro, the Atari,
      the PET (in its built-in Datasette, with PLAY down) and the VIC-20 (in its Datasette);
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
@@ -1376,6 +1376,9 @@ part of the kernal's chip while the kernal is. The machine is configured by:
 - `sid`: `6581` (the default) or `8580`, and `sound`: `speaker` (the default; the SID)
   or `off`;
 - `cia`: `6526` (the default) or `8521`;
+- `diskUnits` and `disks`: 1541s on the serial bus as devices 8 to 11, and `.d64` or
+  `.g64` images for them, as on the VIC-20 (the 64 takes no 1540), running MAME's
+  `c1541` set from `driveRomDirectory` or `romDirectory`, else the SDK's build of its DOS;
 - `controllers` (on by default) and `joystickPort`: the first game controller's left
   stick or d-pad is the joystick in control port 2, or the port `joystickPort` names,
   and any of A, B, X and Y fires; a second controller is the other port's;
@@ -1406,8 +1409,9 @@ makes the numeric keypad a joystick: off, then control port 2, then port 1. 8, 2
 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's Enter fire. As on a 64, a stick held in
 either port shares the keyboard's lines, so typing while it is held reads extra keys.
 
-Tapes, cartridges and the 1541 come with phases C2 and C4e of the [Commodore
-plan](../docs/backlog/Commodore.md).
+The Machine view's **Add Card** puts a 1541 on a free device, 8 to 11. Tapes and
+cartridges come once phase C2 of the [Commodore plan](../docs/backlog/Commodore.md)
+brings them to the machine.
 
 ## Debugging on the Atari 400 and 800
 

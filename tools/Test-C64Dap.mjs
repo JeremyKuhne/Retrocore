@@ -8,7 +8,8 @@
 // shared modules) in its chip and in its part of the kernal's chip, stops in BASIC through the basic: bank and BASIC's
 // source only while BASIC is mapped and through the ram: bank only while RAM is, stops where the machine resets, warm
 // starts with RUN/STOP and RESTORE, reads a joystick from the display's keys, and launches a .prg BASIC program and an
-// assembly source that prints through the kernal. Then PAL changes the VIC-II and the thread.
+// assembly source that prints through the kernal. Then PAL changes the VIC-II and the thread, and a 1541 on device 8
+// formats a blank disk, saves a program on it, saves the disk as a D64 image and lists it.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
@@ -108,6 +109,8 @@ async function variables(reference) {
 }
 
 const prg = join(tmpdir(), `retrocore-c64-${process.pid}.prg`);
+const disk = join(tmpdir(), `retrocore-c64-${process.pid}.d64`);
+const driveRoms = join(romDirectory, "c1541");
 const hello = join(tmpdir(), `retrocore-c64-${process.pid}.asm`);
 try {
     await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
@@ -121,7 +124,10 @@ try {
     assert.equal((await request("threads")).threads[0].name, "C64 6510");
     assert.equal((await request("threads")).threads[1].name, "BASIC", "BASIC's thread from the SDK's C64/Basic.asm");
     const hardware = await rows();
-    assert.deepEqual(Object.keys(hardware), ["video", "cpu", "rom", "memory", "sound", "cia", "joysticks"]);
+    assert.deepEqual(Object.keys(hardware), [
+        "video", "cpu", "rom", "memory", "sound", "cia", "joysticks", "serial8", "serial9", "serial10", "serial11"
+    ]);
+    assert.equal(hardware.serial8.value, "empty", "no drive unless the launch asks for one");
     assert.equal(hardware.video.value, "NTSC, the 6567R8");
     assert.equal(hardware.rom.value, "BASIC 2 901226-01 and kernal 901227-03");
     assert.equal(hardware.memory.value, "64 KB, with BASIC, I/O and the kernal mapped");
@@ -288,12 +294,63 @@ try {
     assert.equal((await request("threads")).threads[0].name, "C64 (PAL) 6510");
     assert.equal((await rows()).video.value, "PAL, the 6569");
 
+    // A 1541 on device 8: a blank disk formatted, a program saved on it, the disk saved as a D64 image and listed. The
+    // drive runs MAME's c1541 set when it is there, else the SDK's build of its DOS.
+    {
+        const dumps = ["325302-01.uab4", "901229-06 aa.uab5"].every(chip => existsSync(join(driveRoms, chip)));
+        console.log(dumps ? "The 1541 runs MAME's c1541 set." : "The 1541 runs the SDK's build of its DOS.");
+        const drives = dumps ? { driveRomDirectory: driveRoms } : {};
+        writeFileSync(disk, Buffer.alloc(174848));
+        await launch({ ...drives, disks: [disk] });
+        await screen(ready, "READY. with a 1541");
+        const units = await rows();
+        assert.equal(units.serial8.value, "1541 disk drive");
+        assert.deepEqual(units.serial8.devices, ["disk8"]);
+        assert.deepEqual(units.serial9.actions, ["addCard"]);
+        await command("OPEN15,8,15,\"N:RETROCORE,RC\":CLOSE15", "the format's command");
+        await type("10 PRINT \"DISK\";6*7\r");
+        await command("SAVE \"PROG\",8", "the save to disk");
+        const driveState = (await request("retro/devices")).devices.find(device => device.id === "disk8");
+        assert.equal(driveState.media.changed, true, "the formatted disk is changed");
+        const written = await request("retro/device", { id: "disk8", action: "save", supportsRetrocoreMedia: true });
+        assert.equal(written.outcome, "saved", JSON.stringify(written));
+        const d64 = readFileSync(disk);
+        assert.equal(d64.length, 174848);
+        assert.equal(d64.subarray(0x165A2, 0x165A4).toString(), "RC", "the disk ID is in the BAM");
+        await command("NEW", "NEW");
+        await command("LOAD \"$\",8", "the directory's load");
+        await type("LIST\r");
+        await screen(
+            screen => joined(screen).includes("\"PROG\"") && joined(screen).includes("BLOCKS FREE"),
+            "the directory");
+
+        await command("LOAD \"PROG\",8", "the program's load");
+        await type("RUN\r");
+        await screen(screen => joined(screen).includes("DISK 42") && ready(screen), "the program from the disk");
+
+        // A second drive connects as device 9 and leaves again; the 64 takes no 1540.
+        await request("retro/hardware", { id: "serial9", action: "add1541" });
+        assert.ok((await request("retro/devices")).devices.some(device => device.id === "disk9"));
+        await request("retro/hardware", { id: "serial9", action: "removeCard" });
+        assert.ok(!(await request("retro/devices")).devices.some(device => device.id === "disk9"));
+        await assert.rejects(
+            request("retro/hardware", { id: "serial9", action: "add1540" }),
+            /does not support add1540/);
+
+        await assert.rejects(
+            request("launch", { machine: "c64", romDirectory, controllers: false, ...drives, diskUnits: [12] }),
+            /diskUnits holds different device numbers, 8 to 11/);
+        await assert.rejects(
+            request("launch", { machine: "c64", romDirectory, controllers: false, ...drives, diskModel: "1540" }),
+            /diskModel is 1541 on the 64/);
+    }
+
     await request("disconnect", {});
     console.log("C64 DAP integration passed.");
 } finally {
     clearTimeout(timeout);
     close();
-    for (const file of [prg, hello]) if (existsSync(file)) unlinkSync(file);
+    for (const file of [prg, hello, disk]) if (existsSync(file)) unlinkSync(file);
 }
 
 if (failure()) throw failure();

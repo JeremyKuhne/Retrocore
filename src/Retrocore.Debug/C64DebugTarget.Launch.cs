@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -26,6 +27,10 @@ internal sealed partial class C64DebugTarget
     ///  <para>
     ///   Game controllers drive the joysticks unless <c>controllers</c> is false: the first in control port 2, or
     ///   the port <c>joystickPort</c> names, and the second in the other.
+    ///  </para>
+    ///  <para>
+    ///   <c>diskUnits</c> and <c>disks</c> connect 1541s to the serial bus and put disks in them; see
+    ///   <see cref="LaunchDisks"/>.
     ///  </para>
     ///  <para>
     ///   BASIC's thread takes its addresses from the SDK's source of the 64's BASIC, <c>C64/Basic.asm</c>, beside the
@@ -120,7 +125,13 @@ internal sealed partial class C64DebugTarget
         // BASIC's addresses, from the SDK's source of the 64's BASIC when it builds this machine's ROM; another BASIC
         // gets no thread.
         string? sources = args.String("sdkRoms") is { } given ? Path.GetFullPath(given) : null;
-        target.SetBasicSymbols(SdkDirectory(sources));
+        string sdk = SdkDirectory(sources);
+        target.SetBasicSymbols(sdk);
+
+        // The drives' DOS source beside the 64's, as the SDK and the repository lay them out.
+        string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
+        target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
+        target.LaunchDisks(args, folder);
 
         // Power-up's reset sequence takes seven cycles, after which the kernal's first instruction is next.
         machine.Run(7);
@@ -176,12 +187,19 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The debugger puts no devices on the 64 yet: its 1541s, which the machine takes since phase C2a, come with
-    ///   phase C4e, and the Datasette and cartridges with it too, once C2's later steps give them to the machine.
+    ///   The 1541s' disks: insert, eject and writeProtect. The Datasette and cartridges come once phase C2's later
+    ///   steps give them to the machine.
     ///  </para>
     /// </remarks>
-    public void DeviceAction(IDevice device, string action, JsonObject args) =>
-        throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+    public void DeviceAction(IDevice device, string action, JsonObject args)
+    {
+        if (device is not CommodoreFloppyDrive drive)
+        {
+            throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+
+        Vic20DebugTarget.DriveAction(drive, action, args);
+    }
 
     // The folder of the chips: the directory, or its MAME set's folder.
     private static string DumpFolder(string directory)

@@ -9,7 +9,7 @@ screenshot|VICII/rasterirq/rasterirq_hold.prg|vicii-pal|the VIC-II; 13499 pixels
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntscold|the VIC-II; 2851 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntsc|the VIC-II; 2817 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-pal vicii-old|the VIC-II; 1817 pixels differ
-screenshot|VICII/spritefetchbug/test-136-2a.prg|vicii-pal vicii-old|the VIC-II: sprite 0's last multicolour pair before its fetch halts it shows as hires (the sprite fetch bug, which the readme says varies between machines); 168 pixels differ
+screenshot|VICII/spritefetchbug/test-136-2a.prg|vicii-pal vicii-old|the VIC-II: sprite 0's last multicolour pair before its fetch halts it shows as hires (the sprite fetch bug, which the readme says varies between machines); 160 pixels differ
 screenshot|VICII/vicii_timing/vicii_reg_timing-a5.prg|vicii-pal vicii-old warn:vicfetch comment:unsafe reference|the VIC-II; 66161 pixels differ
 screenshot|VICII/vicii_timing/vicii_reg_timing-ff.prg|vicii-pal vicii-old warn:vicfetch comment:unsafe reference|the VIC-II; 66063 pixels differ
 screenshot|VICII/videomode/videomode-v.prg|vicii-pal vicii-old comment:unsafe reference|the VIC-II; 1723 pixels differ

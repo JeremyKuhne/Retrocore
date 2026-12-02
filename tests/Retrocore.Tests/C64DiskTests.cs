@@ -186,7 +186,7 @@ public class C64DiskTests
         ushort vector = (ushort)(drive.Bus.Read(0xFFFC) | (drive.Bus.Read(0xFFFD) << 8));
         machine.Reset();
 
-        // Twelve of the 64's cycles, about twelve of the drive's: the reset's seven, then an instruction or two.
+        // Twelve of the 64's cycles, 11 or 12 of the drive's: the reset's seven, then an instruction or two.
         machine.Run(12);
         drive.Processor.Registers.ProgramCounter.Should().BeInRange(vector, (ushort)(vector + 4));
     }
@@ -241,11 +241,34 @@ public class C64DiskTests
     }
 
     /// <summary>
+    ///  Bionic Commando, Capcom U.S.A.'s release, loads with its fast loader on NTSC to its title, whose menu offers to
+    ///  start the game.
+    /// </summary>
+    [TestMethod]
+    public void BionicCommandoLoads()
+    {
+        (C64Machine machine, Cbm1541 drive) = Machine();
+        const bool writeProtected = true;
+        const bool startsItself = false;
+        const int seconds = 60;
+        LoadAndRun(machine, drive, "bionicco", writeProtected, startsItself, seconds, until: "USE JOYSTICK PORT 2.");
+        bool ranInDrive = false;
+        for (int tenth = 0; tenth < 1200 && !Screen(machine).Contains("START GAME", StringComparison.Ordinal); tenth++)
+        {
+            machine.RunFor(TimeSpan.FromSeconds(0.1));
+            ranInDrive |= drive.Processor.Registers.ProgramCounter < 0x0800;
+        }
+
+        Shows(machine, drive, "START GAME");
+        ranInDrive.Should().BeTrue("the loader ran code it put in the drive's RAM");
+    }
+
+    /// <summary>
     ///  Bounty Bob Strikes Back's loader sets the drive's port B directions from the write protect sensor, so that
     ///  on a disk with a notch, a copy, ATNA becomes an input: it floats high into the 1541's XOR gate, which then
-    ///  pulls DATA whenever the 64 lets ATN go, and the loader's bytes reach the 64 with bits 2 and 6 set. The
-    ///  original, protected, loads; the copy stops with the loader's checksum error, which it writes into the screen at
-    ///  <c>$065D</c> in ASCII.
+    ///  pulls DATA whenever the 64 lets ATN go, corrupting the bytes the loader sends. The
+    ///  original, protected, passes the drive's check and loads on; the copy stops with the loader's checksum error,
+    ///  which it writes into the screen at <c>$065D</c> in ASCII.
     /// </summary>
     /// <param name="writeProtected">Whether the disk is protected, as the original was.</param>
     [TestMethod]
@@ -266,6 +289,11 @@ public class C64DiskTests
         // on.
         bool stopped = machine.Processor.Registers.ProgramCounter is >= 0x021B and <= 0x021D;
         stopped.Should().Be(!writeProtected, "only the copy's loader stops");
+
+        // The drive's check of the original's track 12 passes and marks itself so by INC $0390, which turns the
+        // LDA #$00 of the drive's own lock-up into LDA #$01.
+        byte passed = writeProtected ? (byte)1 : (byte)0;
+        drive.Ram[0x0390].Should().Be(passed, "the drive's check passed only for the original");
     }
 
     // Puts a disk from MAME's list in, loads its first program with LOAD"*",8,1, RUNs it unless it starts itself, and

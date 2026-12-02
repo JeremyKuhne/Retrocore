@@ -728,17 +728,17 @@ lists the drives.
   present; the list's `c64demo` and `bldrdash` (Boulder Dash) disks load with `LOAD"*",8` (the program's end checked,
   not run).
 - Fast loaders, which put code in the drive and move bytes over CLK and DATA on their own timing: the 1660 modem demo
-  (NTSC, as its loader is timed for it), 2nd Reality on both standards, and Bounty Bob Strikes Back on PAL. Bounty
-  Bob's loader shows the drive's ATN acknowledge works as the board wires it: it sets port B's directions from the write
-  protect sensor, so on a writable disk, a copy, ATNA is an input that floats high into the XOR gate, which pulls
-  DATA whenever the 64 lets ATN go, and the copy stops with the loader's checksum error. The list's disks go in
-  write protected for this, as MAME mounts its originals.
+  and Bionic Commando on NTSC (US releases, their loaders timed for it), 2nd Reality on both standards, and Bounty
+  Bob Strikes Back on PAL. Bounty Bob's loader shows the drive's ATN acknowledge works as the board wires it: it
+  sets port B's directions from the write protect sensor, so on a writable disk, a copy, ATNA is an input that
+  floats high into the XOR gate, which pulls DATA whenever the 64 lets ATN go, and the copy stops with the loader's
+  checksum error; on the original, protected, the drive's check of track 12 passes and the load goes on. The list's
+  disks go in write protected for this, as MAME mounts its originals.
 - Run by hand over the whole `c64_flop` list, not as a test (`LOAD"*",8,1` and RUN, 40 emulated seconds each, the
-  screens read): most disks reach their menus
-  or title screens. Not loading yet: Defender of the Crown (V-MAX!) and Rambo III, whose protected loaders run on in
-  the drive without finishing; Bionic Commando reached its menu once and stopped at its first screen in the test.
-  Expected failures: the 1660 and 1670 demos on PAL (NTSC loaders), the Finnish school programs and the Magic Voice
-  demo (they need the Magic Voice module), and disks whose first file is not a program (`1764demo`, `geckos`).
+  screens read): most disks reach their menus or title screens. Not loading yet: Defender of the Crown (V-MAX!) and
+  Rambo III, whose protected loaders run on in the drive without finishing. Expected failures: the 1660 and 1670
+  demos and Bionic Commando on PAL (NTSC loaders), the Finnish school programs and the Magic Voice demo (they need the
+  Magic Voice module), and disks whose first file is not a program (`1764demo`, `geckos`).
 - Speed, timed once by hand (`C64Machine.Run` over 10 emulated seconds after `READY.`, three runs each of NTSC and
   PAL, the branch and `main` interleaved on a four-core container, where runs differ by 20%): no measurable cost
   without a drive, about 9-12 times real time on both; about 7 times real time with a 1541 attached.

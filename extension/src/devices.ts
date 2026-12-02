@@ -87,6 +87,7 @@ const screens: Record<string, string> = {
     "trs80-model3": "trs80-model1", "trs80-model4": "trs80-model1", altair: "trs80-model1", "trs80-model2": "apple2",
     pet: "trs80-model1",
     vic20: "coco",
+    c64: "coco",
     kaypro2: "apple2",
     bbc: "coco",
     atari800: "coco"
@@ -108,7 +109,7 @@ export function insertFormats(device: Device, machine: unknown): string[] {
 /** The icons of the Machine view's rows, by hardware id, when the row is not a slot. */
 const hardwareIcons: Record<string, string> = {
     cpu: "chip", rom: "file-binary", memory: "server", video: "device-desktop", builtIn: "plug", gamePort: "game",
-    cassette: "record-keys", auxiliary: "extensions"
+    joysticks: "game", cassette: "record-keys", auxiliary: "extensions"
 };
 
 /** Escapes Markdown in a value shown in a tooltip. */

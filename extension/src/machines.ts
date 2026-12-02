@@ -308,6 +308,37 @@ const vic20Sound: MachineChoice = {
     ],
     default: "speaker"
 };
+// The 64's choices: the video standard, which picks the VIC-II and the clock, the SID, and its sound.
+const c64Video: MachineChoice = {
+    option: "video",
+    label: "Video",
+    values: [
+        { label: "NTSC", detail: "The 6567R8: 60 Hz and a 1.02 MHz 6510", value: "ntsc" },
+        { label: "PAL", detail: "The 6569: 50 Hz and a 0.99 MHz 6510", value: "pal" }
+    ],
+    default: "ntsc"
+};
+
+const c64Sid: MachineChoice = {
+    option: "sid",
+    label: "SID",
+    values: [
+        { label: "6581", detail: "The 64's first SID, with its filter and the volume register's samples", value: "6581" },
+        { label: "8580", detail: "The 64C's SID", value: "8580" }
+    ],
+    default: "6581"
+};
+
+const c64Sound: MachineChoice = {
+    option: "sound",
+    label: "Sound",
+    values: [
+        { label: "Speaker", detail: "The SID's three voices, as the TV plays them", value: "speaker" },
+        { label: "Off", value: "off" }
+    ],
+    default: "speaker"
+};
+
 // The Atari 400's and 800's choices: Atari BASIC's revision in the left slot, the video standard (PAL brings the
 // PAL OS), how the disk drives are emulated, and sound.
 const atariChoices: MachineChoice[] = [
@@ -765,6 +796,20 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["a0", "20", "40", "60", "70", "prg", "crt", "bin"],
         dos: false,
         choices: [vic20Video, vic20Ram, vic20Sound]
+    },
+    // The 64 runs MAME's c64 set, from romDirectory (or RETROCORE_C64_ROMS), until the SDK has its sources. Tapes,
+    // cartridges and disks come with phase C2.
+    {
+        id: "c64",
+        label: "Commodore 64",
+        detail: "6510, BASIC 2, 64 KB, the VIC-II's 40x25 colour screen and sprites, and the SID",
+        configuration: { machine: "c64" },
+        diskFormats: [],
+        tapeFormats: [],
+        programFormats: ["prg", "bin"],
+        basicDialects: ["cbmbasic"],
+        dos: false,
+        choices: [c64Video, c64Sid, c64Sound]
     },
     // Without dumps, the BBC Micro builds its ROMs from the SDK's sources: MOS 1.20, BASIC II, DNFS 1.20 and the
     // SAA5050's characters.

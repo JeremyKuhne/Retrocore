@@ -504,6 +504,7 @@
                   "pet4032",
                   "pet4032-business",
                   "vic20",
+                  "c64",
                   "bbcb",
                   "bbca",
                   "atari800",
@@ -1627,6 +1628,7 @@
                   "coco",
                   "pet",
                   "vic20",
+                  "c64",
                   "altair",
                   "kaypro2",
                   "bbc",
@@ -1645,6 +1647,7 @@
                   "The TRS-80 Color Computer 1, 2 or 3; model says which.",
                   "The Commodore PET: the 2001 with BASIC 1 or the BASIC 2 upgrade ROMs, or the 4032 with BASIC 4; model says which (pet2001-basic2 by default).",
                   "The Commodore VIC-20: a 6502, BASIC 2, the VIC's colour screen and sound, and 5 KB; video picks NTSC or PAL, and ramExpansion the RAM in the expansion port.",
+                  "The Commodore 64: a 6510, BASIC 2, 64 KB, the VIC-II and the SID, from MAME's c64 set in romDirectory or RETROCORE_C64_ROMS; video picks NTSC or PAL.",
                   "The MITS Altair 8800: an 8080 with RAM and a terminal on the 88-2SIO; it has no ROM.",
                   "The Kaypro II: a 2.5 MHz Z80, 64 KB, 80x24 and two drives, running CP/M 2.2.",
                   "The BBC Micro, Model B or A; model says which (bbcb by default).",
@@ -1652,11 +1655,11 @@
                   "The older name for apple2, from when only the IIe was emulated."
                 ],
                 "default": "apple2",
-                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), altair a MITS Altair 8800, kaypro2 a Kaypro II, bbc a BBC Micro (model picks the Model B or A), and atari800 an Atari 800 or 400 (model picks which)."
+                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), altair a MITS Altair 8800, kaypro2 a Kaypro II, bbc a BBC Micro (model picks the Model B or A), and atari800 an Atari 800 or 400 (model picks which)."
               },
               "romDirectory": {
                 "type": "string",
-                "description": "Directory of externally supplied ROM dumps; defaults to RETROCORE_IIE_ROMS for the IIe, RETROCORE_IIPLUS_ROMS for the II Plus, RETROCORE_II_ROMS for the II, RETROCORE_APPLE3_ROMS for the Apple III (MAME's apple3 set), RETROCORE_TRS80_ROMS for the Model I, III, 4, 4P, II, 12 and 16 (the Model III, 4 and II families' dumps are under MAME's names, in the directory or its trs80m3, trs80m4, trs80m4p, trs80m2 or trs80m16 folder), RETROCORE_APPLE1_ROMS for the Apple-1 (wozmon.bin and aci.bin), RETROCORE_COCO_ROMS for the Color Computer, RETROCORE_PET_ROMS for the PET (MAME's pet2001, pet2001n, pet4016 and pet4032b chips, in the directory or its folder for the set), RETROCORE_VIC20_ROMS for the VIC-20 (MAME's vic20 or vic20p chips, 901486-01, 901486-06 or -07 and 901460-03, in the directory or its vic20 or vic20p folder) and RETROCORE_KAYPRO_ROMS for the Kaypro II (81-149c.u47 or 81-149c.rom, and 81-146.u43 or 81-146a.bin, in the directory or its kayproii folder), RETROCORE_BBC_ROMS for the BBC Micro and RETROCORE_ATARI_ROMS for the Atari 400 and 800. Without dumps the ROMs are assembled from the SDK's sources, which are byte-identical to them; the Color Computer's dumps are under MAME's names (such as bas12.rom, extbas11.rom, coco3.rom and disk11.rom), in the directory or its coco, coco2b, coco3 and coco_fdc folders, and the BBC Micro's too (os12.rom, basic2.rom, dnfs120.rom and saa5050), in the directory or its bbcb, bbc_acorn8271 and saa5050 folders, and the Atari's too (MAME's a800 and a800pal chips, such as co12399b.rom, co12499b.rom and co14599b.rom), with the 810's firmware in an atari810 folder beside them and Atari BASIC as basic-revc.rom (or -reva or -revb) in the directory or its basic folder. The Model 100 and Tandy 102 default to RETROCORE_TRS80M100_ROMS, and need m100rom.m12 or m102rom.m12 (or m100.bin, m100rom.bin, t102.bin, t102_rom.bin or m102rom.bin) there or in its trs80m100, tandy102 or trs80m100-roms folder."
+                "description": "Directory of externally supplied ROM dumps; defaults to RETROCORE_IIE_ROMS for the IIe, RETROCORE_IIPLUS_ROMS for the II Plus, RETROCORE_II_ROMS for the II, RETROCORE_APPLE3_ROMS for the Apple III (MAME's apple3 set), RETROCORE_TRS80_ROMS for the Model I, III, 4, 4P, II, 12 and 16 (the Model III, 4 and II families' dumps are under MAME's names, in the directory or its trs80m3, trs80m4, trs80m4p, trs80m2 or trs80m16 folder), RETROCORE_APPLE1_ROMS for the Apple-1 (wozmon.bin and aci.bin), RETROCORE_COCO_ROMS for the Color Computer, RETROCORE_PET_ROMS for the PET (MAME's pet2001, pet2001n, pet4016 and pet4032b chips, in the directory or its folder for the set), RETROCORE_VIC20_ROMS for the VIC-20 (MAME's vic20 or vic20p chips, 901486-01, 901486-06 or -07 and 901460-03, in the directory or its vic20 or vic20p folder), RETROCORE_C64_ROMS for the 64 (MAME's c64 set, 901226-01, 901227-01, -02 or -03 and 901225-01, in the directory or its c64 folder, which the 64 needs: the SDK has no source of them yet) and RETROCORE_KAYPRO_ROMS for the Kaypro II (81-149c.u47 or 81-149c.rom, and 81-146.u43 or 81-146a.bin, in the directory or its kayproii folder), RETROCORE_BBC_ROMS for the BBC Micro and RETROCORE_ATARI_ROMS for the Atari 400 and 800. Without dumps the ROMs are assembled from the SDK's sources, which are byte-identical to them; the Color Computer's dumps are under MAME's names (such as bas12.rom, extbas11.rom, coco3.rom and disk11.rom), in the directory or its coco, coco2b, coco3 and coco_fdc folders, and the BBC Micro's too (os12.rom, basic2.rom, dnfs120.rom and saa5050), in the directory or its bbcb, bbc_acorn8271 and saa5050 folders, and the Atari's too (MAME's a800 and a800pal chips, such as co12399b.rom, co12499b.rom and co14599b.rom), with the 810's firmware in an atari810 folder beside them and Atari BASIC as basic-revc.rom (or -reva or -revb) in the directory or its basic folder. The Model 100 and Tandy 102 default to RETROCORE_TRS80M100_ROMS, and need m100rom.m12 or m102rom.m12 (or m100.bin, m100rom.bin, t102.bin, t102_rom.bin or m102rom.bin) there or in its trs80m100, tandy102 or trs80m100-roms folder."
               },
               "highRam": {
                 "type": "boolean",
@@ -1912,7 +1915,7 @@
               },
               "bootSeconds": {
                 "type": "number",
-                "description": "Model I, III, 4 and Color Computer: emulated seconds the ROM runs before a program loads, to set up its RAM; defaults to 1 on a Model I, III or 4 and 2 on a Color Computer or an Atari when loading a program. Model 100 and Tandy 102: 3 when loading a program, else 0. PET: 3 when loading a program; VIC-20: 4, as its RAM test takes over two seconds with 32K. Model II and Kaypro II: 0 by default. Apple II project launches: 0.25 by default, so the Monitor is set up for a bare program."
+                "description": "Model I, III, 4 and Color Computer: emulated seconds the ROM runs before a program loads, to set up its RAM; defaults to 1 on a Model I, III or 4 and 2 on a Color Computer or an Atari when loading a program. Model 100 and Tandy 102: 3 when loading a program, else 0. PET: 3 when loading a program; VIC-20: 4, as its RAM test takes over two seconds with 32K; 64: 4, as its RAM test takes about two. Model II and Kaypro II: 0 by default. Apple II project launches: 0.25 by default, so the Monitor is set up for a bare program."
               },
               "command": {
                 "type": "string",
@@ -1921,7 +1924,7 @@
               "controllers": {
                 "type": "boolean",
                 "default": true,
-                "description": "Apple II: read game controllers (Xbox, PlayStation and others) into the game port while the machine runs, even with VS Code in the background. The first controller's left stick or d-pad is the joystick (paddles 0 and 1) and its A, B and X buttons are buttons 0, 1 and 2; a second controller is paddles 2 and 3. False leaves the paddles unconnected."
+                "description": "Apple II: read game controllers (Xbox, PlayStation and others) into the game port while the machine runs, even with VS Code in the background. The first controller's left stick or d-pad is the joystick (paddles 0 and 1) and its A, B and X buttons are buttons 0, 1 and 2; a second controller is paddles 2 and 3. False leaves the paddles unconnected. 64: the first controller's left stick or d-pad is the joystick in control port 2 (or joystickPort) and any of its A, B, X and Y buttons is fire; a second controller is the other port's. False leaves the ports to the display's keys."
               },
               "programmersAid": {
                 "type": "boolean",
@@ -1964,11 +1967,11 @@
                 ],
                 "enumDescriptions": [
                   "No sound, and no cost.",
-                  "The IIe's speaker, in mono. Costs about 2% of emulation speed. On a Color Computer, its sound through the TV: the DAC, cassette and single-bit sound. On a PET, the VIA's CB2, as a speaker on the user port plays it. On a VIC-20, the VIC's three tones and noise, as the TV plays them. On a BBC Micro, the SN76489. On an Atari, POKEY through the TV, in mono. On a Model 100, its piezo buzzer.",
+                  "The IIe's speaker, in mono. Costs about 2% of emulation speed. On a Color Computer, its sound through the TV: the DAC, cassette and single-bit sound. On a PET, the VIA's CB2, as a speaker on the user port plays it. On a VIC-20, the VIC's three tones and noise, as the TV plays them. On a 64, the SID. On a BBC Micro, the SN76489. On an Atari, POKEY through the TV, in mono. On a Model 100, its piezo buzzer.",
                   "The speaker and the Mockingboard's two sound chips, in stereo, and the Mockingboard in slot 4 unless mockingboard is false. Slows emulation by about a quarter, because the chips' output is worked out every cycle."
                 ],
                 "default": "speaker",
-                "description": "IIe, Color Computer, PET, VIC-20, BBC Micro, Atari and Model 100: what the display panel plays while the machine runs. Sound plays in time only at the machine's real speed (speed 1); the panel's Sound button changes it while debugging."
+                "description": "IIe, Color Computer, PET, VIC-20, 64, BBC Micro, Atari and Model 100: what the display panel plays while the machine runs. Sound plays in time only at the machine's real speed (speed 1); the panel's Sound button changes it while debugging."
               },
               "mockingboard": {
                 "type": "boolean",
@@ -2002,7 +2005,7 @@
                   "A green-phosphor monochrome monitor.",
                   "An amber-phosphor monochrome monitor."
                 ],
-                "description": "The monitor the video is shown on: color on the Apple II family, the Apple III, the Color Computer, the VIC-20 and the Atari, or a white, green or amber monochrome one on any machine (green is the default on the Apple-1, the Model I and the Kaypro II, which have no color; the PET 2001 is white, and with BASIC 2 green). The display panel's Screen menu changes it, and its choice is kept for later launches on machines that have it."
+                "description": "The monitor the video is shown on: color on the Apple II family, the Apple III, the Color Computer, the VIC-20, the 64 and the Atari, or a white, green or amber monochrome one on any machine (green is the default on the Apple-1, the Model I and the Kaypro II, which have no color; the PET 2001 is white, and with BASIC 2 green). The display panel's Screen menu changes it, and its choice is kept for later launches on machines that have it."
               },
               "mouse": {
                 "type": "integer",
@@ -2284,11 +2287,65 @@
                   "pal"
                 ],
                 "enumDescriptions": [
-                  "NTSC: 60 Hz; on an Atari a 1.79 MHz 6502, on a VIC-20 the 6560 and a 1.02 MHz 6502.",
-                  "PAL: 50 Hz; on an Atari a 1.77 MHz 6502 and the PAL OS, on a VIC-20 the 6561, a 1.11 MHz 6502 and the PAL kernal."
+                  "NTSC: 60 Hz; on an Atari a 1.79 MHz 6502, on a VIC-20 the 6560 and a 1.02 MHz 6502, on a 64 the 6567R8 (or vicModel's) and a 1.02 MHz 6510.",
+                  "PAL: 50 Hz; on an Atari a 1.77 MHz 6502 and the PAL OS, on a VIC-20 the 6561, a 1.11 MHz 6502 and the PAL kernal, on a 64 the 6569 and a 0.99 MHz 6510."
                 ],
                 "default": "ntsc",
-                "description": "Atari 800 and 400: the video standard, which picks the OS: os on NTSC, the PAL OS on PAL. VIC-20: the video standard, which picks the VIC and the kernal, 901486-06 on NTSC and -07 on PAL."
+                "description": "Atari 800 and 400: the video standard, which picks the OS: os on NTSC, the PAL OS on PAL. VIC-20: the video standard, which picks the VIC and the kernal, 901486-06 on NTSC and -07 on PAL. 64: the video standard, which picks the VIC-II and the clock."
+              },
+              "vicModel": {
+                "enum": [
+                  "6567r8",
+                  "6567r56a",
+                  "6569"
+                ],
+                "enumDescriptions": [
+                  "NTSC's VIC-II from 1984 on, with 65 cycles a line (the default with video ntsc).",
+                  "The first NTSC VIC-II, with 64 cycles a line.",
+                  "PAL's VIC-II (the default, and the only choice, with video pal)."
+                ],
+                "description": "64: the VIC-II, which must match video."
+              },
+              "kernal": {
+                "enum": [
+                  1,
+                  2,
+                  3
+                ],
+                "default": 3,
+                "description": "64: the kernal's revision, 901227-01, -02 or -03 (the last, the default)."
+              },
+              "sid": {
+                "enum": [
+                  "6581",
+                  "8580"
+                ],
+                "enumDescriptions": [
+                  "The 64's first SID, whose volume register plays samples.",
+                  "The 64C's SID."
+                ],
+                "default": "6581",
+                "description": "64: the SID."
+              },
+              "cia": {
+                "enum": [
+                  "6526",
+                  "8521"
+                ],
+                "enumDescriptions": [
+                  "The first 64s' CIAs, whose timer interrupts come a cycle later.",
+                  "The later CIAs."
+                ],
+                "default": "6526",
+                "description": "64: the CIAs."
+              },
+              "joystickPort": {
+                "enum": [
+                  1,
+                  2
+                ],
+                "default": 2,
+                "description": "64: the control port the first game controller drives; the second controller drives the other. Most games read port 2."
               },
               "os": {
                 "enum": [
@@ -2388,11 +2445,11 @@
               "run": {
                 "type": "boolean",
                 "default": true,
-                "description": "With basic, or a PET program whose .prg loads at $0401, or a VIC-20 program whose .prg loads at BASIC's start ($0401, $1001 or $1201): RUN the program once it is loaded; false leaves BASIC at its prompt."
+                "description": "With basic, or a PET program whose .prg loads at $0401, or a VIC-20 program whose .prg loads at BASIC's start ($0401, $1001 or $1201), or a 64 program whose .prg loads at $0801: RUN the program once it is loaded; false leaves BASIC at its prompt."
               },
               "program": {
                 "type": "string",
-                "description": "Binary to load into RAM. PET: a .prg loads where its first two bytes say; one at $0401 is a BASIC program, which is RUN, and any other starts at its load address or entryAddress. VIC-20: one at $0401, $1001 or $1201 is a BASIC program, which moves to where this machine's BASIC starts, is linked again there and is RUN; any other starts at its load address or entryAddress."
+                "description": "Binary to load into RAM. PET: a .prg loads where its first two bytes say; one at $0401 is a BASIC program, which is RUN, and any other starts at its load address or entryAddress. VIC-20: one at $0401, $1001 or $1201 is a BASIC program, which moves to where this machine's BASIC starts, is linked again there and is RUN; any other starts at its load address or entryAddress. 64: one at $0801 is a BASIC program, linked where BASIC starts and RUN; any other goes into RAM, under whatever the PLA maps there, and starts at its load address or entryAddress."
               },
               "debugFile": {
                 "type": "string",
@@ -2400,7 +2457,7 @@
               },
               "loadAddress": {
                 "type": "number",
-                "description": "Load address of program, or origin of source when no linker configuration places it; defaults to $6000 on the IIe, $7000 on the Model I, $0800 on the PET, $1400 on the VIC-20 and $E000 on the Model 100."
+                "description": "Load address of program, or origin of source when no linker configuration places it; defaults to $6000 on the IIe, $7000 on the Model I, $0800 on the PET, $1400 on the VIC-20, $C000 on the 64 and $E000 on the Model 100."
               },
               "entryAddress": {
                 "type": "number",
@@ -2560,6 +2617,25 @@
             "machine": "vic20",
             "name": "Debug VIC-20 6502 source",
             "debugHost": "${workspaceFolder}/artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll",
+            "source": "${file}",
+            "stopOnEntry": true
+          },
+          {
+            "type": "retrocore",
+            "request": "launch",
+            "machine": "c64",
+            "name": "Boot Commodore 64",
+            "debugHost": "${workspaceFolder}/artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll",
+            "romDirectory": "${env:RETROCORE_C64_ROMS}",
+            "stopOnEntry": false
+          },
+          {
+            "type": "retrocore",
+            "request": "launch",
+            "machine": "c64",
+            "name": "Debug 64 6510 source",
+            "debugHost": "${workspaceFolder}/artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll",
+            "romDirectory": "${env:RETROCORE_C64_ROMS}",
             "source": "${file}",
             "stopOnEntry": true
           },

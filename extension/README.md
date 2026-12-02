@@ -1,7 +1,7 @@
 # Retrocore Assembly and Debugger
 
 Native Retrocore assembly highlighting, language features and source debugging on
-the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, and the MITS Altair 8800 in one extension. Highlighting is declarative and needs no C# process,
+the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, and the MITS Altair 8800 in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
 which starts when a `retrocore-asm` document opens; see
@@ -117,7 +117,7 @@ The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists eac
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102 (from your ROM), Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, and the Kaypro II. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64 (from MAME's `c64` set), the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, and the Kaypro II. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -127,7 +127,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
    - just the machine;
    - a source file, which is assembled and loaded, then stops at its start;
    - a binary program, loaded at the machine's usual address (on the PET and the
-     VIC-20, a `.prg` too, which loads where its first two bytes say);
+     VIC-20 and the 64, a `.prg` too, which loads where its first two bytes say);
    - a BASIC file, for the machine's own BASIC;
    - a disk image, booted from the first drive (on the BBC Micro with SHIFT-BREAK; on the PET, inserted in it; on
      the VIC-20, in a 1541 as device 8);
@@ -145,7 +145,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      last ran with come back, as [Machine and Drives](#machine-and-drives) describes.
    - **Options…** lists that machine's own choices, such as the II's Monitor, the II
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
-     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, and the Atari's BASIC revision, video standard, disk drives and sound. Each shows its current value; Esc goes back.
+     Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface, the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard, SID and sound, and the Atari's BASIC revision, video standard, disk drives and sound. Each shows its current value; Esc goes back.
      The ROM picks Level I or Level II BASIC (and on the Model I, Level II 1.3 or 1.2), so
      the Level I and Level II entries are the same machine with a different ROM. Level I
      cannot start from a disk, so it is refused for one, and a BASIC file that names its
@@ -1275,7 +1275,7 @@ machine-language monitor; ticking the Breakpoints view's BRK filter stops there 
 
 A `basic` launch runs a Commodore BASIC file: `.cbmbasic.bas`, or a `.bas` whose first
 line is `REM retrocore cbmbasic` (`petbasic`, the dialect's old name, still works in
-both). One dialect serves every PET and the VIC-20: the machine's ROMs decide, BASIC 1
+both). One dialect serves every PET, the VIC-20 and the 64: the machine's ROMs decide, BASIC 1
 on a `pet2001`, BASIC 4 on a 4032 and BASIC 2 otherwise. The editor knows BASIC 4's
 words, `DLOAD`, `DIRECTORY` and the rest, which have hovers. These files' language id
 is now `retrocore-cbmbasic`; a `files.associations` entry or `[retrocore-petbasic]`
@@ -1359,6 +1359,54 @@ the 6502, the VIAs and the drives and keeping memory. The Datasette's row in the
 11** row connects a 1541 or a 1540 there: `OPEN 15,8,15,"N:NAME,ID"` formats a disk,
 and `SAVE "NAME",8` and `LOAD "$",8` work as on a VIC-20. A disk the drive wrote is a
 changed disk, which saves back to its D64 or G64 image.
+
+## Debugging on the Commodore 64
+
+`"machine": "c64"` debugs a 64, with the same source debugging, 6502 call stack, cycle
+counts and `Keeps:` checks. Its ROMs are MAME's `c64` set (BASIC 901226-01, the kernal
+901227-01, -02 or -03, and the characters 901225-01), from `romDirectory` or
+`RETROCORE_C64_ROMS`, in the folder or its `c64` folder: the SDK has no source of them
+yet, so BASIC and the kernal have no source to step through. The machine is configured
+by:
+
+- `video`: `ntsc` (the default: the 6567R8 and a 1.02 MHz 6510) or `pal` (the 6569 and a
+  0.99 MHz 6510), and `vicModel` `6567r56a` for the first NTSC VIC-II;
+- `kernal`: the kernal's revision, `1`, `2` or `3` (the default);
+- `sid`: `6581` (the default) or `8580`, and `sound`: `speaker` (the default; the SID)
+  or `off`;
+- `cia`: `6526` (the default) or `8521`;
+- `controllers` (on by default) and `joystickPort`: the first game controller's left
+  stick or d-pad is the joystick in control port 2, or the port `joystickPort` names,
+  and any of A, B, X and Y fires; a second controller is the other port's;
+- `screen`: `color` (the default), `white`, `green` or `amber`.
+
+Each address reads what the PLA maps there now, as the 6510's port at `$01` chooses,
+and the [Memory](#memory) view names `$A000`, `$D000` and `$E000` by it. Memory
+references and breakpoints can name a bank: `ram:`, `basic:`, `kernal:`, `char:` (the
+character ROM) and `io:` read their own bytes wherever they are mapped, so a function
+breakpoint on `basic:$A7AE` stops only while BASIC is mapped, and one on `ram:$A7AE`
+only while the RAM under it is. The Variables view's **Chips** scope lists the VIC-II's,
+the SID's and both CIAs' registers, decoded, with what no read shows, such as the raster
+interrupt's line, the timers' latches and the SID's write-only registers.
+
+A `program` that is a `.prg` loads as the kernal's LOAD does: one at `$0801` is a BASIC
+program, whose lines are linked where BASIC starts, BASIC's pointers set, and `RUN` typed
+(`"run": false` leaves it at the prompt). Any other starts at its load address, or
+`entryAddress`. A plain binary, or a `source`, loads at `$C000` by default. A `basic`
+launch runs a Commodore BASIC file in the 64's BASIC 2, on the BASIC thread, while BASIC
+is mapped.
+
+The panel shows the VIC-II's picture in colour. The keys are the VIC-20's: **Escape** is
+RUN/STOP, **Home** HOME, the arrows the cursor keys, **Backspace** DEL and **Insert**
+INST. The key bar has **Run/Stop**, **Restore**, **Stop+Restore**, **Clr**, **Home**,
+**C= Shift**, **f1** to **f8**, **Joystick** and **Reset**: the 64 has no RESET key, so
+Reset, **Ctrl+F12** and **Ctrl+Break** pull the expansion port's reset line. **Joystick**
+makes the numeric keypad a joystick: off, then control port 2, then port 1. 8, 2, 4 and 6
+push it (7, 9, 1 and 3 diagonally), and 0, 5 or Enter fire. As on a 64, a stick held in
+either port shares the keyboard's lines, so typing while it is held reads extra keys.
+
+Tapes, cartridges and the 1541 come with the next phase of the [Commodore
+plan](../docs/backlog/Commodore.md).
 
 ## Debugging on the Atari 400 and 800
 

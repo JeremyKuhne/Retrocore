@@ -392,8 +392,8 @@ public sealed class C64DebugTargetTests
     }
 
     /// <summary>
-    ///  The launch's <c>diskUnits</c> and <c>disks</c> put 1541s on the serial bus, running the SDK's build of the
-    ///  DOS without MAME's <c>c1541</c> set; the Machine view adds and removes them, a saved machine's cards come
+    ///  The launch's <c>diskUnits</c> and <c>disks</c> put 1541s on the serial bus, running MAME's <c>c1541</c> set
+    ///  beside the 64's when it is there, else the SDK's build of the DOS; the Machine view adds and removes them, a saved machine's cards come
     ///  back, and <c>retro/media</c> puts disks in them, protects them and takes them out.
     /// </summary>
     [TestMethod]

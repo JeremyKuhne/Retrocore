@@ -9,7 +9,7 @@
 // source only while BASIC is mapped and through the ram: bank only while RAM is, stops where the machine resets, warm
 // starts with RUN/STOP and RESTORE, reads a joystick from the display's keys, and launches a .prg BASIC program and an
 // assembly source that prints through the kernal. Then PAL changes the VIC-II and the thread, and a 1541 on device 8
-// formats a blank disk, saves a program on it, saves the disk as a D64 image and lists it.
+// formats a blank disk, saves a program on it, saves the disk as a D64 image, lists it, and loads and runs the program.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
@@ -110,7 +110,8 @@ async function variables(reference) {
 
 const prg = join(tmpdir(), `retrocore-c64-${process.pid}.prg`);
 const disk = join(tmpdir(), `retrocore-c64-${process.pid}.d64`);
-const driveRoms = join(romDirectory, "c1541");
+const driveRoms = [join(romDirectory, "c1541"), join(romDirectory, "c64", "c1541")]
+    .find(folder => existsSync(join(folder, "325302-01.uab4"))) ?? join(romDirectory, "c1541");
 const hello = join(tmpdir(), `retrocore-c64-${process.pid}.asm`);
 try {
     await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });

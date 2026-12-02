@@ -888,14 +888,15 @@ copy in RAM. PGO: no refresh. No 6502, Apple II or emulation path changed. The s
 looks up a paused frame's routine and documentation, which runs when the debugger stops, never while a machine runs; the
 rest is the 64's debug target; and the Desktop's training workloads run Apple II programs without stopping in it.
 
-**C4e built 2026-12-02.** The 64's 1541s in the debugger and clients, with C2a's drives: `diskUnits` and `disks`
-connect them as devices 8 to 11 and put `.d64` or `.g64` images in them, on MAME's `c1541` set or the SDK's build of
-its DOS; the Machine view's Add Card and Remove Card, saved cards, and `retro/media`'s insert, eject, write protect and
-save, as the VIC-20's (whose launch and drive helpers the 64 shares); a disk in Start Machine goes in a 1541 as device
-8, and the extension's and the Desktop's Add Card offer the 1541 for the 64 but not the 1540. `tools/Test-C64Dap.mjs`
-formats a blank disk, saves a program and the D64 image, lists the directory, and loads and runs the program. PGO: no
-refresh; no 6502, Apple II, emulation or Desktop drawing path changed, and the VIC-20's drive helpers only moved from
-private to shared. Still to come: C4f, `.tap` and `.crt`, once C2b's Datasette and C2c's cartridges are on `main`.
+**C4e built 2026-12-02.** The 64's 1541s in the debugger and clients, with C2a's drives: `diskUnits` and `disks` connect
+them as devices 8 to 11 and put `.d64` or `.g64` images in them, on MAME's `c1541` set or the SDK's build of its DOS;
+the Machine view's Add Card and Remove Card, saved cards, and `retro/media`'s insert, eject, write protect and save, as
+the VIC-20's (whose launch and drive helpers the 64 shares); a disk in Start Machine goes in a 1541 as device 8, and the
+extension's and the Desktop's Add Card offer the 1541 for the 64 but not the 1540. `tools/Test-C64Dap.mjs` formats a
+blank disk, saves a program and the D64 image, lists the directory, and loads and runs the program. PGO: no refresh; no
+6502, Apple II, emulation or Desktop drawing path changed, and the VIC-20's drive helpers became shared: its launch's
+unit parsing moved into DiskUnits, and DiskState took the drives as an argument, with the same checks and messages.
+Still to come: C4f, `.tap` and `.crt`, once C2b's Datasette and C2c's cartridges are on `main`.
 
 ### The Commodore 128
 

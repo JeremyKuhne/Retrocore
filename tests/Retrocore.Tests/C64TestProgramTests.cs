@@ -19,13 +19,23 @@ namespace Retrocore.Tests;
 ///  out as in VICE's repository, with the list as <c>x64sc-chosen.txt</c>; without them the tests are inconclusive.
 ///  <c>RETROCORE_VICE_FILTER</c> keeps only the programs whose path contains it. A program listed in
 ///  <c>C64TestProgramKnownFailures.txt</c> is run too: failing, its test is inconclusive with the list's reason, and
-///  passing, it fails until it leaves the list, so the list only shrinks.
+///  passing, it fails until it leaves the list, so the list only shrinks. The programs that use a drive get a 1541 at
+///  device 8, as VICE's testbench runs with one, from MAME's <c>c1541</c> set beside the 64's (see
+///  <see cref="C64DiskTests"/>); without it they are inconclusive.
 /// </remarks>
 [TestClass]
 public class C64TestProgramTests
 {
     // The cycles a run takes in steps, between looks at the debug cartridge.
     private const int Step = 500;
+
+    // The programs that talk to a drive at device 8, which get a 1541 as VICE's testbench runs with one; the others
+    // run without, as a drive steps every cycle.
+    private static readonly HashSet<string> s_drivePrograms =
+    [
+        "general/fuxxortest/ef2-inst1.prg",
+        "general/fuxxortest/test-fuxxored.prg"
+    ];
 
     /// <summary>
     ///  Gets the folder holding the programs.
@@ -163,6 +173,11 @@ public class C64TestProgramTests
 
         C64Roms roms = C64Roms.LoadFromDirectory(C64MachineTests.RomDirectory, 3);
         C64Machine machine = new(roms, model, cia: cia);
+        if (s_drivePrograms.Contains(program))
+        {
+            machine.AddDisk(C64DiskTests.DriveRoms());
+        }
+
         machine.Bus.DebugCartridge = true;
         string[] screen = C64MachineTests.RunToReady(machine);
         if (!screen.Any(line => line.StartsWith("READY.", StringComparison.Ordinal)))
@@ -312,7 +327,8 @@ public class C64TestProgramTests
             : null;
     }
 
-    // Puts a program where its first two bytes say, as LOAD"",8,1 does, and points BASIC's variables past it.
+    // Puts a program where its first two bytes say, as LOAD"",8,1 does, points BASIC's variables past it, and leaves
+    // device 8 as the current device (FA, $BA), as the load does; test-fuxxored's drive test relies on that.
     private static void Load(C64Machine machine, byte[] file)
     {
         int start = file[0] | (file[1] << 8);
@@ -327,6 +343,8 @@ public class C64TestProgramTests
             machine.Bus.Write(pointer, (byte)end);
             machine.Bus.Write((ushort)(pointer + 1), (byte)(end >> 8));
         }
+
+        machine.Bus.Write(0xBA, 8);
     }
 
     private static IEnumerable<object[]> Entries(string kind)

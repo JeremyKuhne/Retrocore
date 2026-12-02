@@ -702,7 +702,7 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   interrupt two cycles after a read takes back one due. A 6526's timer B underflowing in the cycle of a read still
   interrupts but hides its flag from the next read (cia-timer-oldcias), where it had been dropped. With these, all
   of VICE's CIA programs the list chooses pass.
-- Of the 727 tests, 632 pass, 28 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 634 pass, 26 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly the VIC-II's sprite timing, light pen and raster details, which most
   of the screenshot programs show.
@@ -741,12 +741,12 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   pair before its fetch halts it as hires, the sprite fetch bug, which its readme says varies between machines.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
-- VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and
-  ef2-inst2 to ef2-inst4c pass. ef2-inst1 uploads code to a 1541 at device 8, which waits for C2. ef2-inst2 reads
-  sprite collisions at a line's end in the open side border, from sprites started before their first fetch.
-  test-fuxxored chains the tests, each result the key that decrypts the next, so the first wrong one stops it: it now
-  passes ef2-inst4a to 4c, ef2-inst3's sprite crunch (key `$07`, sprite 0 keeping ef2-inst4c's Y expansion) and
-  ef2-inst2's collisions, and stops at ef2-inst1's drive test.
+- VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators, all pass. ef2-inst2
+  reads sprite collisions at a line's end in the open side border, from sprites started before their first fetch.
+  ef2-inst1 uploads code to a 1541 at device 8 and checks its answer on the serial bus, so since C2's drive the test
+  programs' harness gives the programs that use one a 1541 (the others run without, as a drive steps every cycle).
+  test-fuxxored chains the tests, each result the key that decrypts the next; its drive test takes the current device
+  from `$BA`, as the load left it, so the harness's load now leaves device 8 there, as `LOAD"",8` does.
 
 #### C2. Tape, cartridges and the 1541
 

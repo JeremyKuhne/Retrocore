@@ -466,6 +466,8 @@ public sealed class C64DebugTargetTests
     [TestMethod]
     public void LaunchRefusesDrivesItCannotHave()
     {
+        // Without the dumps the test is inconclusive here, not inside the launches it expects to throw.
+        C64MachineTests.Machine();
         Refuses(new() { ["diskModel"] = "1540", ["diskUnits"] = new JsonArray(8) }, "diskModel is 1541 on the 64.");
         Refuses(new() { ["diskUnits"] = new JsonArray(7) }, "diskUnits holds different device numbers, 8 to 11.");
         Refuses(new() { ["diskUnits"] = 8 }, "diskUnits must be a list of device numbers, 8 to 11, such as [8].");

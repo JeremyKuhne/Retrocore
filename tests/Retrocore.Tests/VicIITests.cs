@@ -266,17 +266,17 @@ public class VicIITests
     }
 
     /// <summary>
-    ///  A bad line that begins late in a line, in idle state, turns display state on there: each g-access then reads the
-    ///  line buffer at VMLI and steps VC, and each c-access fills the next slot, so the row's characters start where its
-    ///  first full g-access falls, shifted right. The first three c-accesses, before the chip has the bus, read $FF in
-    ///  light grey.
+    ///  A bad line that begins late in a line, in idle state, turns display state on after its first cycle's g-access:
+    ///  each g-access then reads the line buffer at VMLI and steps VC, and each c-access fills the next slot, so the
+    ///  row's characters start where its first full g-access falls, shifted right. The first three c-accesses, before
+    ///  the chip has the bus, read $FF in light grey.
     /// </summary>
     [TestMethod]
     public void LateBadLineShiftsTheRow()
     {
         VicIITestMemory memory = new();
-        memory.Bytes[0x0404] = 2;
-        memory.Colours[4] = 7;
+        memory.Bytes[0x0403] = 2;
+        memory.Colours[3] = 7;
         for (int row = 0; row < 8; row++)
         {
             memory.Bytes[0x1010 + row] = 0xFF;
@@ -297,11 +297,10 @@ public class VicIITests
         vic.Write(0x11, 0x1B);
         AdvanceTo(vic, 0x33, 63);
 
-        // The g-access of cycle 30, where the bad line starts, is still idle and leaves VMLI, so the c-access of cycle c
-        // fills slot c - 30, which the g-access of cycle c + 1 draws at column c - 15. The chip has the bus for the
-        // c-accesses from cycle 33, so slots 0-2 read $FF and light grey, slot 3 $0403 (character 0) and slot 4 $0404.
-        int[] columns = [.. Enumerable.Range(15, 5).Select(column => vic.ScannedColour(32 + (column * 8), 35))];
-        columns.Should().Equal(15, 15, 15, 6, 7);
+        // Cycle 30's g-access is idle; the c-access of cycle c fills slot c - 30, from VC c - 30, which the g-access of
+        // cycle c + 1 draws at column c - 15.
+        int[] columns = [.. Enumerable.Range(14, 5).Select(column => vic.ScannedColour(32 + (column * 8), 35))];
+        columns.Should().Equal(6, 15, 15, 15, 7);
         vic.ScannedColour(32, 35).Should().Be(6, "the columns before are idle");
     }
 

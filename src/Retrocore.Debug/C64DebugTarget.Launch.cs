@@ -19,9 +19,9 @@ internal sealed partial class C64DebugTarget
     ///   <c>video</c> is <c>ntsc</c> (the 6567R8, the default) or <c>pal</c> (the 6569); <c>vicModel</c>
     ///   <c>6567r56a</c> is the first NTSC VIC-II, with 64 cycles a line. The ROMs are the dumps in
     ///   <c>romDirectory</c> (or <c>RETROCORE_C64_ROMS</c>) under MAME's names, in the directory or in its <c>c64</c>
-    ///   folder, as the SDK has no source of the kernal until phase C3b. <c>kernal</c> is the kernal's revision, 1, 2 or 3 (the
-    ///   default). <c>sid</c> is <c>6581</c> (the default) or <c>8580</c>; <c>cia</c> is <c>6526</c> (the default)
-    ///   or <c>8521</c>. <c>sound</c> is <c>speaker</c> (the default), which plays the SID, or <c>off</c>.
+    ///   folder, as the SDK has no source of the kernal until phase C3b. <c>kernal</c> is the kernal's revision, 1, 2
+    ///   or 3 (the default). <c>sid</c> is <c>6581</c> (the default) or <c>8580</c>; <c>cia</c> is <c>6526</c> (the
+    ///   default) or <c>8521</c>. <c>sound</c> is <c>speaker</c> (the default), which plays the SID, or <c>off</c>.
     ///  </para>
     ///  <para>
     ///   Game controllers drive the joysticks unless <c>controllers</c> is false: the first in control port 2, or
@@ -187,7 +187,7 @@ internal sealed partial class C64DebugTarget
     /// <remarks>
     ///  <para>
     ///   The debugger puts no devices on the 64 yet: its 1541s, which the machine takes since phase C2a, come with
-    ///   phase C4e, and the Datasette and cartridges with C2's later steps.
+    ///   phase C4e, and the Datasette and cartridges with it too, once C2's later steps give them to the machine.
     ///  </para>
     /// </remarks>
     public void DeviceAction(IDevice device, string action, JsonObject args) =>

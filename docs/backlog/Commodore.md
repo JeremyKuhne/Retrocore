@@ -806,8 +806,8 @@ the pin low as an input, so the motor runs from power-on until the kernal sets t
 bit 3; the tape's read line is CIA 1's FLAG, whose falling edge interrupts. TAP images it saves name the 64 (machine
 0) and its standard. `C64Machine.Cassette`, and `Devices` lists the Datasette first. The debug target works the
 Datasette's keys and tape through its device actions, as the VIC-20's does, and the session's media speed runs the 64
-unthrottled while it plays (Fast, the default); its launch options, `retro/media` and its Machine view row are left
-to C4h (first planned as C4e, which now covers the disks).
+unthrottled while it plays (Fast, the default); its launch options and Machine view row are left to C4h (first planned
+as C4e, which now covers the disks, and gave it `retro/media` beside them).
 
 - `C64TapeTests`: a program saved to tape loads, runs and verifies on NTSC and PAL, and loads on the other standard;
   the kernal's interrupt runs the motor only while a key is down; the TAP header names the 64 and its standard.
@@ -979,9 +979,8 @@ the 64's DAP scripts in `docs/Development.md`.
   the 64's switch arm, which an Apple II frame does not reach. Their changed signatures leave the profile's entries for
   those two small methods unmatched, a negligible part of a frame beside the machine's own stepping, so the Apple II
   profile needs no refresh. Revisit once C3b lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
-- Still to come: C4d, BASIC at source level from C3a's source; C4e, `.tap`, `.crt`, `.d64` and `.g64` in Start
-  Machine and the Desktop once C2's pieces are on `main` (since split into C4e, the disks, and C4h, tape and
-  cartridges); and the kernal at source level, and the DAP scripts in CI,
+- Still to come: C4d, BASIC at source level from C3a's source; C4e, `.d64` and `.g64`, and C4h, `.tap` and `.crt`,
+  in Start Machine and the Desktop once C2's pieces are on `main`; and the kernal at source level, and the DAP scripts in CI,
   once C3b's kernal lets the 64 start without dumps.
 
 **C4d built 2026-12-02.** BASIC at source level from C3a's `C64/Basic.asm`, built for the machine's kernal revision and
@@ -996,14 +995,15 @@ rest is the 64's debug target; and the Desktop's training workloads run Apple II
 
 **C4e built 2026-12-02.** The 64's 1541s in the debugger and clients, with C2a's drives: `diskUnits` and `disks` connect
 them as devices 8 to 11 and put `.d64` or `.g64` images in them, on MAME's `c1541` set or the SDK's build of its DOS;
-the Machine view's Add Card and Remove Card, saved cards, and `retro/media`'s insert, eject, write protect and save, as
-the VIC-20's (whose launch and drive helpers the 64 shares); a disk in Start Machine goes in a 1541 as device 8, and the
-extension's and the Desktop's Add Card offer the 1541 for the 64 but not the 1540. `tools/Test-C64Dap.mjs` formats a
-blank disk, saves a program and the D64 image, lists the directory, and loads and runs the program. PGO: no refresh; no
-6502, Apple II, emulation or Desktop drawing path changed, and the VIC-20's drive helpers became shared: its launch's
-unit parsing moved into DiskUnits, and DiskState gained a static overload that takes the drives, with the same checks
-and messages. Still to come: C4f, one ROM rule for the Commodores; C4g, the kernal at source level and the DAP scripts
-in CI; and C4h, `.tap` and `.crt` with C2's Datasette and cartridges, now on `main`.
+the Machine view's Add Card and Remove Card, saved cards, and `retro/media`'s insert, eject, write protect and save,
+with C2b's Datasette beside them, as the VIC-20's (whose launch and drive helpers the 64 shares); a disk in Start
+Machine goes in a 1541 as device 8, and the extension's and the Desktop's Add Card offer the 1541 for the 64 but not the
+1540. `tools/Test-C64Dap.mjs` formats a blank disk, saves a program and the D64 image, lists the directory, and loads
+and runs the program. PGO: no refresh; this step's own commits changed no 6502, Apple II, emulation or Desktop drawing
+path (the merged C2 steps record their own decisions), and the VIC-20's drive helpers became shared: its launch's unit
+parsing moved into DiskUnits, and DiskState gained a static overload that takes the drives, with the same checks and
+messages. Still to come: C4f, one ROM rule for the Commodores; C4g, the kernal at source level and the DAP scripts in
+CI; and C4h, `.tap` and `.crt` with C2's Datasette and cartridges, now on `main`.
 
 ### The Commodore 128
 

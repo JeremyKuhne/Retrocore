@@ -1409,9 +1409,9 @@ makes the numeric keypad a joystick: off, then control port 2, then port 1. 8, 2
 push it (7, 9, 1 and 3 diagonally), and 0, 5 or the keypad's Enter fire. As on a 64, a stick held in
 either port shares the keyboard's lines, so typing while it is held reads extra keys.
 
-The Machine view's **Add Card** puts a 1541 on a free device, 8 to 11. Tapes and
-cartridges come once phase C2 of the [Commodore plan](../docs/backlog/Commodore.md)
-brings them to the machine.
+The Machine view's **Add Card** puts a 1541 on a free device, 8 to 11. The Datasette's
+keys and tape work through the Machine view's media actions; its launch options, and
+cartridges, come with phase C4h of the [Commodore plan](../docs/backlog/Commodore.md).
 
 ## Debugging on the Atari 400 and 800
 

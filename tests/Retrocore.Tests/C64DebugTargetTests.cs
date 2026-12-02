@@ -432,6 +432,12 @@ public sealed class C64DebugTargetTests
             target.Requests["retro/media"](new() { ["action"] = "eject", ["device"] = "disk10" });
             target.StatusEvents().Single().Event.Should().Be("retro/media");
 
+            // Without a device, retro/media works the Datasette, as on the VIC-20, and reports its tape.
+            JsonObject recording = target.Requests["retro/media"](new() { ["action"] = "record" });
+            (recording["cassette"] as JsonObject)?.Bool("recording").Should().BeTrue("RECORD over a blank tape");
+            target.Requests["retro/media"](new() { ["action"] = "stop", ["device"] = "cassette" });
+            target.Requests["retro/media"](new() { ["action"] = "eject", ["device"] = "cassette", ["discard"] = true });
+
             target.HardwareAction("serial9", "add1541", []);
             target.HardwareAction("serial10", "removeCard", []);
             Rows(target).Should().Equal("1541 disk drive", "1541 disk drive", "empty", "empty");

@@ -182,15 +182,16 @@ internal sealed partial class C64DebugTarget
         return problems;
     }
 
-    // retro/media: the drives' disks, by device disk8 to disk11.
+    // retro/media, as the VIC-20's: the Datasette's keys and tape, by device cassette, and the drives' disks, by device
+    // disk8 to disk11.
     private JsonObject Media(JsonObject args)
     {
         string action = args.String("action") ?? throw new ArgumentException("action is required.");
-        string? id = args.String("device");
+        string id = args.String("device") ?? "cassette";
         IDevice device = _machine.Devices.FirstOrDefault(candidate => candidate.Id == id)
-            ?? throw new ArgumentException("device must be a disk drive the 64 has, such as disk8.");
+            ?? throw new ArgumentException("device must be cassette or a disk drive the 64 has, such as disk8.");
 
-        // As retro/device does: the host saves and reverts, and keeps a changed disk that leaves for Undo.
+        // As retro/device does: the host saves and reverts, and keeps a changed disk or tape that leaves for Undo.
         if (MediaActions.Device(device, action, args, (what, with) => DeviceAction(device, what, with)) is { } answer)
         {
             return answer;
@@ -200,5 +201,9 @@ internal sealed partial class C64DebugTarget
         return MediaState();
     }
 
-    private JsonObject MediaState() => new JsonObject { ["disks"] = Vic20DebugTarget.DiskState(_machine.Disks) };
+    private JsonObject MediaState() => new JsonObject
+    {
+        ["cassette"] = Vic20DebugTarget.Cassette(_machine.Bus.Cassette),
+        ["disks"] = Vic20DebugTarget.DiskState(_machine.Disks)
+    };
 }

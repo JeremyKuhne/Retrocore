@@ -143,7 +143,7 @@ internal sealed partial class C64DebugTarget
     ///  <para>
     ///   Never from the 64 itself: the session's media speed runs the machine unthrottled while the Datasette plays at
     ///   its default Fast speed, as for the other machines' tapes; Skip has no transfer to skip on the 64 and runs at
-    ///   Fast. The 1541s run at the machine's speed.
+    ///   Fast. A busy 1541 runs it unthrottled too, at the default Fast disk speed, as other machines' disks do.
     ///  </para>
     /// </remarks>
     public bool Accelerated => false;

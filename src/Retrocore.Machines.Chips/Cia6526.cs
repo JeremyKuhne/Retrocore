@@ -353,7 +353,8 @@ public sealed class Cia6526
 
     /// <summary>
     ///  Reads a register, with the side effects of the access: the interrupt control register clears its flags,
-    ///  and the hours register latches the time-of-day clock until tenths are read.
+    ///  at once or a cycle later as the revision has it, and the hours register latches the time-of-day clock until
+    ///  tenths are read.
     /// </summary>
     /// <param name="register">The register number; the low four bits are decoded.</param>
     /// <returns>The register's value.</returns>
@@ -839,8 +840,8 @@ public sealed class Cia6526
     }
 
     // Completes a cycle's interrupt: the acknowledgement of a read a cycle ago, then an interrupt due from the cycle
-    // before, then a flag newly set while enabled, or a mask newly enabling one. That pulls the IRQ pin low and sets
-    // bit 7 in this cycle on the 8521, and a cycle later on the 6526 or on an 8521 read in this cycle.
+    // before, then a flag newly set while enabled, or a mask write enabling one already set. That pulls the IRQ pin
+    // low and sets bit 7 in this cycle on the 8521, and a cycle later on the 6526 or on an 8521 read in this cycle.
     private void UpdateInterrupt()
     {
         if (_ack != 0)

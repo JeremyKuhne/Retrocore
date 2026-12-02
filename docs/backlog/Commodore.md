@@ -675,8 +675,8 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   phi1timing among them. The sequencer's per-dot work costs about 7% of the 64's speed with no sprites and 14% with
   all eight on, measured against the code before it on the same machine.
 - The rest of VICE's CIA programs. A timer's choice of φ2 or its other input waits two cycles, as a start or stop
-  does, which Lorenz's CNTO2 measures and FLIPOS, cia6 and cia9 depend on (each switched modes while counting, so
-  the old timer counted φ2 twice it should not have). Reading the interrupt control register, as dd0dtest measures
+  does, which Lorenz's CNTO2 measures and FLIPOS, cia6 and cia9 depend on (each switched to or from φ2 while counting,
+  where the old timer took the new input at once). Reading the interrupt control register, as dd0dtest measures
   with the two reads of `INC $DD0D,X`: the read lets the IRQ pin go at once; the 6526 clears the flags at once and
   bit 7 a cycle later, and the 8521 both a cycle later, so a second read sees them; a read in the cycle an interrupt
   is due keeps the pin from falling, though the 6526 still sets bit 7 and the 8521 shows it in the read; an 8521

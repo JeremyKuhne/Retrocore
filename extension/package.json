@@ -1911,7 +1911,7 @@
               },
               "driveRomDirectory": {
                 "type": "string",
-                "description": "PET: a folder with the drives' ROMs under MAME's names: the 4040's c4040 set (901468-14 to -16, 901466-04 and 901467) or the 2040's c2040 set (901468-06 and -07, 901466-01 and 901467), or a folder holding c4040 and c2040 folders, or one beside them. Defaults to romDirectory, then RETROCORE_PET_ROMS. VIC-20: the 1541's c1541 set (325302-01 and 901229-06) or the 1540's c1540 set (325302-01 and 325303-01), or a folder holding c1541 and c1540 folders, or one beside them; defaults to romDirectory, then RETROCORE_VIC20_ROMS. 64: the 1541's c1541 set, found as for the VIC-20; defaults to romDirectory, then RETROCORE_C64_ROMS, then its c64 folder. Without them, the drives run the SDK's build of their DOS."
+                "description": "PET: a folder with the drives' ROMs under MAME's names: the 4040's c4040 set (901468-14 to -16, 901466-04 and 901467) or the 2040's c2040 set (901468-06 and -07, 901466-01 and 901467), or a folder holding c4040 and c2040 folders, or one beside them. Defaults to romDirectory, then RETROCORE_PET_ROMS. VIC-20: the 1541's c1541 set (325302-01 and 901229-06) or the 1540's c1540 set (325302-01 and 325303-01), or a folder holding c1541 and c1540 folders, or one beside them; defaults to romDirectory, then RETROCORE_VIC20_ROMS. 64: the 1541's c1541 set, found as for the VIC-20; defaults to romDirectory, then RETROCORE_C64_ROMS, then the c64 folder in it, if it has one. Without them, the drives run the SDK's build of their DOS."
               },
               "bootSeconds": {
                 "type": "number",

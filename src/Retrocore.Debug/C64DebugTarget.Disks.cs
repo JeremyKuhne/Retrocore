@@ -37,8 +37,8 @@ internal sealed partial class C64DebugTarget
     ///   drive empty. Disks without units connect as many drives, from 8, as they need; with neither, no drive is
     ///   connected. <c>diskModel</c>, if given, is <c>1541</c>. The ROMs are MAME's <c>c1541</c> set (325302-01 and
     ///   901229-06) in <c>driveRomDirectory</c>, else <c>romDirectory</c> (or <c>RETROCORE_C64_ROMS</c>), else the
-    ///   folder the 64's chips came from, each searched as the VIC-20 searches its own; without it, the SDK's build
-    ///   of the same chips from <c>Serial/Dos1541.asm</c>.
+    ///   folder the 64's chips came from (its <c>c64</c> folder, if it has one), each searched as the VIC-20 searches
+    ///   its own; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>

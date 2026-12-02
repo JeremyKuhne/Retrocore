@@ -50,8 +50,11 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   8 × c - 116 on, so the 40-column window starts at X <c>$18</c>, the fifth dot of cycle 17, where cycle 16's
 ///   g-access is drawn, moved right by XSCROLL. That is Bauer's X counter of the cycle before, as the processor's
 ///   writes reach the chip a cycle late: a write of CSEL in cycle 56, as demos make it, misses both right edges. Each
-///   dot takes the registers as they are in its cycle, but for the sprite sequencer's, below. The 6569's line has 504 X
-///   coordinates and the 6567s' 512 (the 6567R8's 65 cycles repeat some), at which the sprites and the light pen wrap.
+///   dot takes the registers as they are in its cycle, but for the sprite sequencer's, below, and the colour
+///   registers (<c>$D020-$D02E</c>), which a cycle's last three dots take as the processor's write in that cycle
+///   leaves them, so a colour written shows three dots before the cycle that sees it, as VICE's colorsplit, screenpos
+///   and rmwtest programs measure. The 6569's line has 504 X coordinates and the 6567s' 512 (the 6567R8's 65 cycles
+///   repeat some), at which the sprites and the light pen wrap.
 ///   The main border flip-flop is compared at each dot as Bauer gives it: the right edge (X 344, or 335 with 38
 ///   columns) sets it, and the left edge (24, or 31) clears it unless the vertical one is set. The vertical one is
 ///   compared in every cycle, after its dots, as VICE has it: the top line (51, or 55) with DEN set clears it at once,
@@ -98,6 +101,11 @@ public sealed class VicII : IVideoSource
 
     // The window's 40 columns start at frame column 32, so the side borders are 32 pixels wide.
     private const int WindowLeft = 32;
+
+    // A dot's colour as the drawing gives it: 0-15 a colour, or from here a colour register's address, which the dot
+    // shows as it is when the dot's colour is taken.
+    private const byte BorderColour = 0x20;
+    private const byte Background = 0x21;
 
     // Philip "Pepto" Timmermann's measured colours.
     private static readonly uint[] s_palette =
@@ -185,6 +193,11 @@ public sealed class VicII : IVideoSource
     private bool _lightPenLatched;
     private byte _lightPenX;
     private byte _lightPenY;
+
+    // The frame's indexes of the last cycle's last three dots, or -1, and their colours as the drawing gave them: their
+    // colour registers are taken in the next cycle, after the processor's write.
+    private readonly int[] _lateDots = [-1, -1, -1];
+    private readonly byte[] _lateColours = new byte[3];
 
     /// <summary>
     ///  Creates the chip at the start of a frame.
@@ -444,6 +457,11 @@ public sealed class VicII : IVideoSource
             default:
                 _registers[register] = value;
                 _spriteXWritten |= register == 0x10 || (register < 0x10 && (register & 1) == 0);
+                if (register >= BorderColour)
+                {
+                    ColourLateDots();
+                }
+
                 break;
         }
     }
@@ -800,6 +818,7 @@ public sealed class VicII : IVideoSource
         _spriteCollisionsRead = _spriteCollisions;
         _dataCollisionsRead = _dataCollisions;
         _collisionFlagsRead = (byte)(_irqFlags & 6);
+        _lateDots[0] = _lateDots[1] = _lateDots[2] = -1;
         int start = (8 * cycle) - 108;
         bool inFrame = start > -8 && start < Width;
         int previous = cycle == 1 ? CyclesPerLine : cycle - 1;
@@ -822,8 +841,6 @@ public sealed class VicII : IVideoSource
         bool columns40 = (_registers[0x16] & 8) != 0;
         int left = columns40 ? 24 : 31;
         int right = columns40 ? 344 : 335;
-        byte borderColour = (byte)(_registers[0x20] & 15);
-        byte background = (byte)(_registers[0x21] & 15);
         int scroll = _registers[0x16] & 7;
         int mode = ((_registers[0x11] >> 4) & 6) | ((_registers[0x16] >> 4) & 1);
         int waiting = 0;
@@ -891,8 +908,8 @@ public sealed class VicII : IVideoSource
             }
 
             (byte colour, bool foreground) = _verticalBorder
-                ? (background, false)
-                : GraphicsDot(dotX - 24 - scroll, mode, background);
+                ? ((byte)Background, false)
+                : GraphicsDot(dotX - 24 - scroll, mode);
 
             if (sprites != 0)
             {
@@ -910,7 +927,28 @@ public sealed class VicII : IVideoSource
 
             if (_frameRow >= 0)
             {
-                _frame[_frameRow + x] = _mainBorder ? borderColour : colour;
+                byte shown = _mainBorder ? (byte)BorderColour : colour;
+                int index = _frameRow + x;
+                _frame[index] = shown >= BorderColour ? (byte)(_registers[shown] & 15) : shown;
+                if (dot >= 5)
+                {
+                    _lateDots[dot - 5] = index;
+                    _lateColours[dot - 5] = shown;
+                }
+            }
+        }
+    }
+
+    // The last cycle's last three dots take their colour registers as the processor's write in that cycle leaves them,
+    // as VICE's screenpos program measures.
+    private void ColourLateDots()
+    {
+        for (int index = 0; index < 3; index++)
+        {
+            byte colour = _lateColours[index];
+            if (_lateDots[index] >= 0 && colour >= BorderColour)
+            {
+                _frame[_lateDots[index]] = (byte)(_registers[colour] & 15);
             }
         }
     }
@@ -1038,10 +1076,11 @@ public sealed class VicII : IVideoSource
         }
     }
 
-    // The graphics' dot at a column of the window, and whether it is foreground, which sprites behind the graphics
-    // hide behind and which collides with sprites.
-    private (byte Colour, bool Foreground) GraphicsDot(int dot, int mode, byte background)
+    // The graphics' dot at a column of the window, as a colour or the colour register it comes from, and whether it
+    // is foreground, which sprites behind the graphics hide behind and which collides with sprites.
+    private (byte Colour, bool Foreground) GraphicsDot(int dot, int mode)
     {
+        const byte background = Background;
         if (dot is < 0 or >= 320)
         {
             return (mode > 4 ? (byte)0 : background, false);
@@ -1065,8 +1104,8 @@ public sealed class VicII : IVideoSource
                 : pair switch
                 {
                     0 => background,
-                    1 => (byte)(_registers[0x22] & 15),
-                    2 => (byte)(_registers[0x23] & 15),
+                    1 => (byte)0x22,
+                    2 => (byte)0x23,
                     _ => (byte)(colour & 7)
                 },
             2 => bit ? (byte)(character >> 4) : (byte)(character & 15),
@@ -1077,16 +1116,16 @@ public sealed class VicII : IVideoSource
                 2 => (byte)(character & 15),
                 _ => colour
             },
-            4 => bit ? colour : (byte)(_registers[0x21 + (character >> 6)] & 15),
+            4 => bit ? colour : (byte)(Background + (character >> 6)),
             _ => 0
         };
 
         return (shown, foreground);
     }
 
-    // The highest-priority sprite's colour at X, or -1, and its priority bit; records the collisions there. A sprite
-    // waiting for its X starts at it unless halted, and one started shows its shift register's top bit, or pair in
-    // multicolour, moving it on every dot (every other with X expansion) unless halted, until it is empty.
+    // The highest-priority sprite's colour register at X, or -1, and its priority bit; records the collisions there.
+    // A sprite waiting for its X starts at it unless halted, and one started shows its shift register's top bit, or
+    // pair in multicolour, moving it on every dot (every other with X expansion) unless halted, until it is empty.
     private (int Colour, int Behind) SpriteDot(int x, bool foreground, int sprites)
     {
         int colour = -1;
@@ -1150,9 +1189,9 @@ public sealed class VicII : IVideoSource
             int dotColour = sprite.Pixel switch
             {
                 0 => -1,
-                1 => _registers[0x25] & 15,
-                2 => _registers[0x27 + index] & 15,
-                _ => _registers[0x26] & 15
+                1 => 0x25,
+                2 => 0x27 + index,
+                _ => 0x26
             };
 
             if (dotColour < 0)

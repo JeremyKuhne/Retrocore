@@ -674,7 +674,7 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   6567R8 their display too. With these, 17 more programs pass, the PAL and NTSC spritex testsuites, spritesteal and
   phi1timing among them. The sequencer's per-dot work costs about 7% of the 64's speed with no sprites and 14% with
   all eight on, measured against the code before it on the same machine.
-- Of the 727 tests, 552 pass, 108 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 576 pass, 84 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: CNT, reading `$DD0D` and timer details in some of VICE's programs;
   and the VIC-II's sprite timing, light pen and raster details, which most of the screenshot programs show.
@@ -687,6 +687,11 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   in idle state (DMA delay) leaves its first cycle's g-access idle and the row starts a column later, as VICE's
   dmadelay programs measure: test1-2a-18, test2-28-18 and test3-28-1a and their NTSC versions (test1-2e-18-ntsc,
   test2-2c-18-ntsc, test3-2c-1a-ntsc) pass, and colorfetchbug's bitmap.
+- The VIC-II's colour registers (`$D020-$D02E`) reach a cycle's last three dots after the processor's write in that
+  cycle, as VICE's colour latency has it, on all three chips: a colour written shows three dots before the cycle that
+  sees the write. Each dot's colour is kept as the register it comes from until then. With it, colorsplit,
+  fetchsplit, greydot, rmwtest and rmwtest_ntsc, and screenpos and screenpos_ntsc pass, and among the sprite programs
+  spriteenable3 and spriteenable5 (PAL, NTSC and NTSC-old) and eleven of spritesplit's.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
 - VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and

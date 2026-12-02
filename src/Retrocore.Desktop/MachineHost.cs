@@ -4,6 +4,7 @@
 
 using Retrocore.Basic;
 using Retrocore.Debug;
+using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
@@ -446,6 +447,28 @@ internal sealed class MachineHost : DisposableBase
             {
                 _target.Requests[request](new JsonObject { ["button"] = button, ["pressed"] = pressed });
             }
+        }
+    }
+
+    /// <summary>
+    ///  Sets a control port's joystick on the 64, as the numeric keypad holds it; nothing on another machine.
+    /// </summary>
+    /// <param name="port">The port, 1 or 2.</param>
+    /// <param name="stick">The switches held.</param>
+    internal void Joystick(int port, CommodoreJoystick stick)
+    {
+        using (Gate())
+        {
+            if (!_target.Requests.TryGetValue("retro/joystick", out Func<JsonObject, JsonObject>? joystick)) { return; }
+            joystick(new JsonObject
+            {
+                ["port"] = port,
+                ["up"] = stick.HasFlag(CommodoreJoystick.Up),
+                ["down"] = stick.HasFlag(CommodoreJoystick.Down),
+                ["left"] = stick.HasFlag(CommodoreJoystick.Left),
+                ["right"] = stick.HasFlag(CommodoreJoystick.Right),
+                ["fire"] = stick.HasFlag(CommodoreJoystick.Fire)
+            });
         }
     }
 

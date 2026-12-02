@@ -809,12 +809,14 @@ as V6 was:
    bar, the joystick on the host's keys, and the projects' catalog entry.
 3. **C4c. The Desktop and the docs.** The catalog entry, icon, key map, key bar and joystick, `docs/C64.md`, and the
    Desktop's PGO decision.
-4. **C4d. Tape, cartridges and disks**, `.tap`, `.crt`, `.d64` and `.g64` in Start Machine and the Machine view, once
+4. **C4d. BASIC at source level**, from C3a's `C64/Basic.asm`, tied to BASIC's bank, and the kernal's once C3b's
+   source is on `main`.
+5. **C4e. Tape, cartridges and disks**, `.tap`, `.crt`, `.d64` and `.g64` in Start Machine and the Machine view, once
    C2's pieces are on `main`.
 
-Until C3's sources are on `main`, the 64 runs MAME's `c64` set only (`romDirectory` or `RETROCORE_C64_ROMS`), so its
-DAP scripts are not in CI, which has no dumps, and the 64's BASIC and kernal have no source of their own to step
-through.
+Until C3b's kernal source is on `main`, the 64 runs MAME's `c64` set only (`romDirectory` or `RETROCORE_C64_ROMS`), so
+its DAP scripts are not in CI, which has no dumps; the kernal has no source to step through, and the debugger steps
+through C3a's BASIC source only from C4d.
 
 **C4a built 2026-12-02.** `C64DebugTarget` (machine `c64`), `C64BasicSymbols`, `C64CharacterSet`, and the debugger's
 Chips scope (`DebugChip`), with `C64DebugTargetTests`, `tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`.
@@ -841,10 +843,26 @@ Restore, Stop+Restore, Clr, Home, C= Shift, f1-f8, Joystick and Reset), its keys
 projects' catalog entry.
 
 - **Joystick** makes the numeric keypad a joystick in port 2, then port 1: 8, 2, 4 and 6 push it (7, 9, 1 and 3
-  diagonally), and 0, 5 or Enter fire, through `retro/joystick`. A game controller drives port 2 by default, or the
-  port `joystickPort` names, from C4a.
+  diagonally), and 0, 5 or the keypad's Enter fire, through `retro/joystick`. A game controller drives port 2 by
+  default, or the port `joystickPort` names, from C4a.
 - The extension's unit tests, the panel's fake-DOM tests and the VS Code editor suite (under xvfb) pass. The keypad
   joystick and key bar were not tried in a real editor window, which the container has no way to drive.
+
+**C4c built 2026-12-02.** The Desktop's `c64` catalog entry (video, SID and sound), its icon, key map (F1-F8 as
+f1-f8), key bar with **Joystick** (the numeric keypad, in port 2 then port 1), the frame's square dots at its own
+height, and the SID's sound tooltip. [`docs/C64.md`](../C64.md), linked from the README, and `RETROCORE_C64_ROMS` and
+the 64's DAP scripts in `docs/Development.md`.
+
+- **PGO.** No Commodore workload joins the Desktop's profile yet. The profile's corpus is trained on Windows x64 from
+  pinned sources that need nothing external, and the 64 runs only from MAME's dumps until C3b's kernal lets it start
+  without them. C4 changed no 6502 or Apple II path. The chips gained read-only accessors, and the Desktop's
+  ScreenView.Aspect and SharpBase, which every drawn frame calls through PictureRect, take the frame's height and gained
+  the 64's switch arm, which an Apple II frame does not reach. Their changed signatures leave the profile's entries for
+  those two small methods unmatched, a negligible part of a frame beside the machine's own stepping, so the Apple II
+  profile needs no refresh. Revisit once C3b lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
+- Still to come: C4d, BASIC at source level from C3a's source; C4e, `.tap`, `.crt`, `.d64` and `.g64` in Start
+  Machine and the Desktop once C2's pieces are on `main`; and the kernal at source level, and the DAP scripts in CI,
+  once C3b's kernal lets the 64 start without dumps.
 
 ### The Commodore 128
 

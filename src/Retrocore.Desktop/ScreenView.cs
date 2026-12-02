@@ -9,6 +9,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Retrocore.Machines.Commodore;
 
 namespace Retrocore.Desktop;
 
@@ -64,6 +65,9 @@ internal sealed class ScreenView : Control
             _frameSeen = 0;
             Array.Clear(_held);
             Array.Clear(_latched);
+
+            // Keypad keys held as another machine came in are not sent again: their keyup may not be a 64's.
+            _stickKeys.Clear();
             _mouseDown = false;
             HidePointer(hide: false);
             KeysChanged?.Invoke(this, EventArgs.Empty);
@@ -228,12 +232,12 @@ internal sealed class ScreenView : Control
     private Rect PictureRect(WriteableBitmap bitmap)
     {
         double width = bitmap.PixelSize.Width;
-        double aspect = Aspect(_host.KeyMapName);
+        double aspect = Aspect(_host.KeyMapName, bitmap.PixelSize.Height);
         double height = width / aspect;
         Size area = Sharp ? SizingArea ?? Bounds.Size : Bounds.Size;
         Size size;
         double device = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        (double across, double down) = SharpBase(_host.KeyMapName, width);
+        (double across, double down) = SharpBase(_host.KeyMapName, width, bitmap.PixelSize.Height);
         double times = Math.Floor(Math.Min(area.Width * device / across, area.Height * device / down));
         if (Sharp && times >= 1)
         {
@@ -253,8 +257,9 @@ internal sealed class ScreenView : Control
     // Each machine's picture at 1x in Sharp, in device pixels, as the display panel's sharpBase has them: each dot a
     // whole number of pixels across and down in the screen's shape. The IIe's rows are twice as tall as its dots are
     // wide; the Model I's dots are 2 wide by 3 tall; the Kaypro II's 560x240 shows each line twice; the CoCo 3's
-    // 704 dots by 249 lines show each line twice; the VIC-20's dots are 3 wide by 2 tall, its PAL frame 224 dots wide.
-    private static (double Across, double Down) SharpBase(string machine, double width) => machine switch
+    // 704 dots by 249 lines show each line twice; the VIC-20's dots are 3 wide by 2 tall, its PAL frame 224 dots wide;
+    // the 64's dots double, square, 384 by 235 lines on NTSC and 272 on PAL.
+    private static (double Across, double Down) SharpBase(string machine, double width, double height) => machine switch
     {
         "trs80-model1" => (768, 576),
         "trs80-model3" or "altair" => (640, 480),
@@ -265,13 +270,16 @@ internal sealed class ScreenView : Control
         "bbc" => (704, 576),
         "pet" => (640, 400),
         "vic20" => width == 224 ? (672, 592) : (600, 496),
+        "c64" => (width * 2, height * 2),
         "atari800" => (752, 480),
         _ => (560, 384),
     };
 
-    // The width to height of each machine's picture, as the display panel's aspect map has them.
-    private static double Aspect(string machine) => machine switch
+    // The width to height of each machine's picture, as the display panel's aspect map has them; the 64's dots are
+    // square, so its picture is as wide and tall as its frame.
+    private static double Aspect(string machine, double height) => machine switch
     {
+        "c64" => 384.0 / height,
         "bbc" => 704.0 / 576.0,
         "trs80-model100" => 240.0 / 64.0,
         "trs80-model1" or "trs80-model3" or "trs80-model2" or "coco" or "altair" or "kaypro2" or "atari800" or "vic20" => 4.0 / 3.0,
@@ -362,12 +370,19 @@ internal sealed class ScreenView : Control
             _host.PlaceMouse(across: null, down: null, pressed: false);
         }
 
-        // A key let go while the screen lacks the keyboard never says so, so a held Apple key lets go here.
+        // A key let go while the screen lacks the keyboard never says so, so a held Apple key or the keypad's joystick
+        // lets go here.
         for (int button = 0; button < 2; button++)
         {
             if (!_held[button]) { continue; }
             _held[button] = false;
             SendButton(button);
+        }
+
+        if (_stickKeys.Count != 0)
+        {
+            _stickKeys.Clear();
+            SendStick();
         }
     }
 
@@ -377,9 +392,64 @@ internal sealed class ScreenView : Control
         KeysChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    ///  Gets or sets the 64's control port the numeric keypad drives as a joystick, 1 or 2, or 0 for none. Changing it
+    ///  lets go of the old port's switches.
+    /// </summary>
+    internal int JoystickPort
+    {
+        get => _joystickPort;
+        set
+        {
+            if (_joystickPort != 0) { _host.Joystick(_joystickPort, CommodoreJoystick.None); }
+            _stickKeys.Clear();
+            _joystickPort = value;
+        }
+    }
+
+    // The keypad's keys and what each pushes, by physical key so Num Lock does not matter: 8, 2, 4 and 6 a direction,
+    // 7, 9, 1 and 3 two, and 0, 5 or the keypad's Enter fire.
+    private static readonly Dictionary<PhysicalKey, CommodoreJoystick> s_stick = new()
+    {
+        [PhysicalKey.NumPad8] = CommodoreJoystick.Up,
+        [PhysicalKey.NumPad2] = CommodoreJoystick.Down,
+        [PhysicalKey.NumPad4] = CommodoreJoystick.Left,
+        [PhysicalKey.NumPad6] = CommodoreJoystick.Right,
+        [PhysicalKey.NumPad7] = CommodoreJoystick.Up | CommodoreJoystick.Left,
+        [PhysicalKey.NumPad9] = CommodoreJoystick.Up | CommodoreJoystick.Right,
+        [PhysicalKey.NumPad1] = CommodoreJoystick.Down | CommodoreJoystick.Left,
+        [PhysicalKey.NumPad3] = CommodoreJoystick.Down | CommodoreJoystick.Right,
+        [PhysicalKey.NumPad0] = CommodoreJoystick.Fire,
+        [PhysicalKey.NumPad5] = CommodoreJoystick.Fire,
+        [PhysicalKey.NumPadEnter] = CommodoreJoystick.Fire
+    };
+
+    private int _joystickPort;
+    private readonly HashSet<PhysicalKey> _stickKeys = [];
+
+    // Whether a key is the keypad's joystick now, and the keys held then push the port's stick.
+    private bool StickKey(KeyEventArgs e, bool down)
+    {
+        if (_joystickPort == 0 || _host.KeyMapName != "c64" || !s_stick.ContainsKey(e.PhysicalKey)) { return false; }
+        bool changed = down ? _stickKeys.Add(e.PhysicalKey) : _stickKeys.Remove(e.PhysicalKey);
+        if (changed) { SendStick(); }
+        e.Handled = true;
+        return true;
+    }
+
+    // Sends the port's stick as the keys held push it.
+    private void SendStick()
+    {
+        CommodoreJoystick stick = CommodoreJoystick.None;
+        foreach (PhysicalKey held in _stickKeys) { stick |= s_stick[held]; }
+        _host.Joystick(_joystickPort, stick);
+    }
+
     /// <inheritdoc/>
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (StickKey(e, down: true)) { return; }
+
         // The Alt keys hold the Apple keys, or the II's game-port buttons, while they are down.
         if (e.Key is Key.LeftAlt or Key.RightAlt && _host.HasButtons)
         {
@@ -424,6 +494,8 @@ internal sealed class ScreenView : Control
     /// <inheritdoc/>
     protected override void OnKeyUp(KeyEventArgs e)
     {
+        if (StickKey(e, down: false)) { return; }
+
         if (e.Key is Key.LeftAlt or Key.RightAlt && _host.HasButtons)
         {
             int button = e.Key == Key.LeftAlt ? 0 : 1;

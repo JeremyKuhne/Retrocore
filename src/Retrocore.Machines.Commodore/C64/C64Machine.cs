@@ -86,15 +86,20 @@ internal sealed class C64Machine
     /// <param name="model">The VIC-II, which sets the video standard and the clock.</param>
     /// <param name="sid">The SID: the 6581 the 64 shipped with, or the 64C's 8580.</param>
     /// <param name="cia">The CIAs: the first 64s' 6526, or the later 6526A and 8521.</param>
+    /// <param name="cartridge">
+    ///  A cartridge in the expansion port, or null. Its EXROM and GAME lines map its ROM in, and the kernal starts it
+    ///  when its ROML holds <c>CBM80</c>.
+    /// </param>
     public C64Machine(
         C64Roms roms,
         VicIIModel model = VicIIModel.Mos6567R8,
         SidModel sid = SidModel.Mos6581,
-        Cia6526Revision cia = Cia6526Revision.Mos6526)
+        Cia6526Revision cia = Cia6526Revision.Mos6526,
+        C64Cartridge? cartridge = null)
     {
         ArgumentNullException.ThrowIfNull(roms);
         Model = model;
-        Bus = new(roms, model, sid, cia);
+        Bus = new(roms, model, sid, cia, cartridge);
         Processor = new(Bus, ProcessorVariant.Mos6502);
         Processor.Reset();
         Devices = [Bus.Cassette];
@@ -193,6 +198,11 @@ internal sealed class C64Machine
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices { get; private set; }
+
+    /// <summary>
+    ///  Gets the cartridge in the expansion port, or null.
+    /// </summary>
+    public C64Cartridge? Cartridge => Bus.Cartridge;
 
     /// <summary>
     ///  Gets the Datasette.

@@ -752,7 +752,10 @@ Built in steps, each a pull request reviewed before the next (started 2026-12-02
    demo disk runs, and a sample of the `c64_flop` list's fast loaders loads.
 2. **C2b. The Datasette** on the 6510's port and CIA 1's FLAG: LOAD and SAVE to tape, then turbo tapes from the
    `c64_cass` list.
-3. **C2c. `.crt` cartridges:** 8 KB, 16 KB and Ultimax, then the bank-switched types above, from the `c64_cart` list.
+3. **C2c. `.crt` cartridges:** 8 KB, 16 KB and Ultimax, then the bank-switched types that need only ROM and I/O 1
+   (Ocean, Magic Desk, Fun Play, System 3, Dinamic), from the `c64_cart` list.
+4. **C2d. The freezers and flash:** Action Replay, the Final Cartridge and EasyFlash, which need RAM or flash, I/O 2,
+   the freeze button's NMI and their own register sets (split from C2c when it was built).
 
 Fetched for C2 on 2026-12-02, shown before they were fetched: MAME 0.264's `c64`, `c64p` and `c1541` sets into
 `c64-roms`, and MAME 0.202's `c64_flop`, `c64_cass` and `c64_cart` lists into `c64-media`, each with a `README.txt`
@@ -808,6 +811,30 @@ to C4e.
 - Speed, timed once by hand as for C2a (the branch and `main` interleaved, three runs each of NTSC and PAL): no
   measurable cost, both about 7-13 times real time with the same spread.
 - PGO: no refresh, as for C2a.
+
+**C2c built 2026-12-02.** `C64Cartridge` and `C64CartridgeType`: a cartridge's ROML and ROMH in 8K banks, its EXROM
+and GAME lines, and the bank switching of its type through I/O 1, from the descriptions of VICE's `.crt` format and the
+cartridges' documentation (no VICE or MAME code). `C64Machine` takes one in its constructor, as the VIC-20 does; the
+bus reads ROML and ROMH where the PLA maps them, routes I/O 1 to the cartridge, takes its lines into the PLA, and in
+Ultimax gives the VIC-II ROMH's last 4K at `$3000` of each bank. A reset shows bank 0.
+
+- Read from VICE's `.crt` (header, CHIP packets) or a raw 8K, 16K or Ultimax image, and written back as `.crt`;
+  `FromImages` takes MAME's chips. Types other than these are refused by number.
+- Ocean: the low six bits of a write to `$DE00` choose one of up to 64 banks, which ROML shows and, in 16K mode, ROMH
+  too, as one run: a 256K cartridge's second chip is banks 16-31. Chase HQ II, which selects banks 28-30, reaches its
+  control options only so; read as two chips sharing the bank's low bits, it hung. Magic Desk: bits 0-6 choose the
+  bank, bit 7 takes the cartridge out. Fun Play: bits 3-5 and 0 choose it, `$86` takes it out. System 3: the address
+  written chooses it. Dinamic: the address read chooses it (a debugger's peek does not). A bank number wraps at the
+  cartridge's banks.
+- `C64CartridgeTests`: every kind round-trips through `.crt`; malformed files are refused; the bus maps and switches
+  each type; and a sample of each type from MAME's `c64_cart` list, written as `.crt` and read back, starts and shows
+  its screen: Dead Test (Ultimax), Print Technik Help (8K), Block Copy (16K), Magic Desk and Megafun (Magic Desk),
+  Chase HQ II (Ocean, 256K in 16K mode), Fun Play, the C64 Game System (System 3) and After the War (Dinamic). The
+  cartridges' boards come from MAME 0.202's `c64_cart.xml`, fetched into `c64-media\hash`, shown before fetching.
+- Run by hand, not as tests: Batman, Robocop 2, Shadow of the Beast (Ocean), Last Ninja Remix (System 3), the Magic
+  Desk games and Power Play start too. The Terminator 2 multicart (Ocean, 512K) waits in its own code with a blank
+  screen.
+- The debugger's launch option for a cartridge is C4e's.
 
 #### C3. ROM sources
 

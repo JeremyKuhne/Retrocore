@@ -99,8 +99,9 @@ public class C64DiskTests
         C64MachineTests.Type(machine, "RUN\r");
         WaitForReady(machine);
         Shows(machine, drive, "DOS MANAGER");
+        // The wedge lists the directory without a READY.
         C64MachineTests.Type(machine, "@$\r");
-        WaitForReady(machine);
+        machine.RunFor(TimeSpan.FromSeconds(5));
         Shows(machine, drive, "BLOCKS FREE.");
     }
 
@@ -218,19 +219,21 @@ public class C64DiskTests
     ///  Fast loaders from MAME's <c>c64_flop</c> list, which upload code to the drive and move bytes over CLK and DATA
     ///  on their own timing, load their programs to their menus or title screens. The disks go in write protected, as
     ///  MAME mounts a list's originals, which had no notch. The 1660 modem demo times its loader for NTSC, so it runs
-    ///  on the 6567R8; its text is read in the upper-case set, which drops its capitals.
+    ///  on the 6567R8; it waits for a key on its first page, whose text is read in the upper-case set, which drops its
+    ///  capitals.
     /// </summary>
     /// <param name="software">The list's name for the disk.</param>
     /// <param name="model">The VIC-II.</param>
     /// <param name="text">Text the program's screen shows once it has loaded.</param>
+    /// <param name="startsItself">Whether the program starts itself once loaded, so needs no RUN.</param>
     [TestMethod]
-    [DataRow("1660demo", VicIIModel.Mos6567R8, "FTER VIEWING THE MAIN MENU")]
-    [DataRow("2ndreal", VicIIModel.Mos6567R8, "1 - AUTOSTART DEMO")]
-    [DataRow("2ndreal", VicIIModel.Mos6569, "1 - AUTOSTART DEMO")]
-    public void FastLoadersLoad(string software, VicIIModel model, string text)
+    [DataRow("1660demo", VicIIModel.Mos6567R8, "ELCOME TO", true)]
+    [DataRow("2ndreal", VicIIModel.Mos6567R8, "1 - AUTOSTART DEMO", false)]
+    [DataRow("2ndreal", VicIIModel.Mos6569, "1 - AUTOSTART DEMO", false)]
+    public void FastLoadersLoad(string software, VicIIModel model, string text, bool startsItself)
     {
         (C64Machine machine, Cbm1541 drive) = Machine(model);
-        bool ranInDrive = LoadAndRun(machine, drive, software, writeProtected: true, seconds: 60, text);
+        bool ranInDrive = LoadAndRun(machine, drive, software, writeProtected: true, startsItself, seconds: 60, text);
         Shows(machine, drive, text);
         ranInDrive.Should().BeTrue("the loader ran code it put in the drive's RAM");
     }
@@ -249,7 +252,9 @@ public class C64DiskTests
     public void BountyBobChecksTheWriteProtectThroughAtna(bool writeProtected)
     {
         (C64Machine machine, Cbm1541 drive) = Machine(VicIIModel.Mos6569);
-        bool ranInDrive = LoadAndRun(machine, drive, "bbsb", writeProtected, seconds: 60, until: null);
+        const bool startsItself = false;
+        const int seconds = 60;
+        bool ranInDrive = LoadAndRun(machine, drive, "bbsb", writeProtected, startsItself, seconds, until: null);
         ranInDrive.Should().BeTrue("the loader ran its code in the drive");
         byte[] message = [.. Enumerable.Range(0x065D, 14).Select(address => machine.Bus.Peek((ushort)address))];
         bool failed = message.AsSpan().SequenceEqual("CHECKSUM ERROR"u8);
@@ -262,13 +267,15 @@ public class C64DiskTests
         }
     }
 
-    // Puts a disk from MAME's list in, loads its first program with LOAD"*",8,1, RUNs it, and runs for up to the
-    // seconds given or until the screen shows the text; returns whether the drive ran code from its RAM meanwhile.
+    // Puts a disk from MAME's list in, loads its first program with LOAD"*",8,1, RUNs it unless it starts itself, and
+    // runs for up to the seconds given or until the screen shows the text; returns whether the drive ran code from its
+    // RAM meanwhile.
     private static bool LoadAndRun(
         C64Machine machine,
         Cbm1541 drive,
         string software,
         bool writeProtected,
+        bool startsItself,
         int seconds,
         string? until)
     {
@@ -277,8 +284,12 @@ public class C64DiskTests
         drive.Drive.SetWriteProtected(writeProtected);
         C64MachineTests.RunToReady(machine);
         C64MachineTests.Type(machine, "LOAD\"*\",8,1\r");
-        WaitForReady(machine);
-        C64MachineTests.Type(machine, "RUN\r");
+        if (!startsItself)
+        {
+            WaitForReady(machine);
+            C64MachineTests.Type(machine, "RUN\r");
+        }
+
         bool ranInDrive = false;
         for (int tenth = 0; tenth < seconds * 10; tenth++)
         {
@@ -350,9 +361,9 @@ public class C64DiskTests
     // Sends a command to the drive's command channel and prints its answer: RESULT, the number and the message.
     private static string Command(C64Machine machine, string command)
     {
-        // The program clears the screen first, so only its answer shows.
-        string program = "NEW\r10 PRINTCHR$(147):OPEN15,8,15,\"" + command
-            + "\":INPUT#15,A,B$:PRINT\"RESULT\";A;B$:CLOSE15\rRUN\r";
+        // The program clears the screen first, so only its answer shows; BASIC's lines take 80 characters at most.
+        string open = "OPEN15,8,15,\"" + command + "\"";
+        string program = "NEW\r5 PRINTCHR$(147)\r10 " + open + ":INPUT#15,A,B$:PRINT\"RESULT\";A;B$:CLOSE15\rRUN\r";
         C64MachineTests.Type(machine, program);
         WaitForReady(machine);
         return string.Concat(machine.ReadTextScreen());

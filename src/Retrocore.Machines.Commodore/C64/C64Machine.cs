@@ -206,6 +206,13 @@ internal sealed class C64Machine
     public C64Cartridge? Cartridge => Bus.Cartridge;
 
     /// <summary>
+    ///  Presses the cartridge's freeze button, as an Action Replay's or a Final Cartridge's: it pulls NMI and maps
+    ///  itself in Ultimax, and its code takes over.
+    /// </summary>
+    /// <returns>Whether the cartridge has the button.</returns>
+    public bool FreezeCartridge() => Bus.FreezeCartridge();
+
+    /// <summary>
     ///  Gets the Datasette.
     /// </summary>
     public CommodoreDatasette Cassette => Bus.Cassette;

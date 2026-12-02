@@ -847,6 +847,34 @@ Ultimax gives the VIC-II ROMH's last 4K at `$3000` of each bank. A reset shows b
   time against C2b's 9.8 and 10.0. The per-cycle paths change only where the PLA maps the cartridge.
 - PGO: no refresh, as for C2a.
 
+**C2d built 2026-12-02.** The freezers and EasyFlash, in `C64Cartridge` with four more `C64CartridgeType`s: the bus
+gives the cartridge I/O 2 as well as I/O 1, writes to ROML and ROMH in Ultimax, and its NMI line, and
+`C64Machine.FreezeCartridge` presses a freezer's button, which pulls NMI and maps the cartridge in Ultimax.
+
+- Action Replay (4.x to 6, VICE type 1): 32K in four banks and 8K of RAM; its control register at I/O 1 sets GAME
+  (bit 0, low when set), EXROM (bit 1), the bank (bits 3-4) and RAM in ROML's place (bit 5), ends a freeze (bit 6)
+  and takes the cartridge out until a reset (bit 2); I/O 2 shows ROML's or the RAM's last page, and ROMH shows ROML's
+  bank. The Final Cartridge and II (13): 16K, switched off by any access to I/O 1 and on by any to I/O 2, both showing
+  ROML's last 512 bytes, which BASIC's vectors call into while the cartridge is off. The Final Cartridge III (3): four
+  16K banks and a register at `$DFFF` (the bank, EXROM, GAME, NMI while bit 6 is low, and bit 7 hiding it until a
+  reset or a freeze). EasyFlash (32): 64 banks of ROML and ROMH, `$DE00` the bank and `$DE02` the lines, booting in
+  Ultimax by its jumper, and 256 bytes of RAM at I/O 2; its flash is read as ROM.
+- `C64CartridgeTests`: the four types round-trip through `.crt`; each type's registers, the RAM and a freeze's NMI
+  and Ultimax are checked on the bus; Action Replay v5 and v6 start to their menus; v5's freeze stops BASIC in the
+  freezer's menu, whose F3 restarts it; the Final Cartridge hooks BASIC's vectors into its I/O 2 page and BASIC runs;
+  the Final Cartridge III's desktop and Prince of Persia's menu (EasyFlash) draw their bitmaps, counted by pixel.
+- Not modelled: writing EasyFlash's flash (the AM29F040's commands), the Action Replay Mk2-Mk4 boards and other
+  freezers. The Final Cartridge III's and Final Cartridge's freezes are modelled but tested only on the bus, not
+  through their ROMs.
+- Speed, timed by hand as for C2c, against C2c's head: no measurable cost from the cartridge's NMI line, which the
+  64 now reads each cycle; the branch's medians 9.7 (NTSC) and 10.9 (PAL) times real time against C2c's 9.7 and 11.3.
+- PGO: no refresh, as for C2a.
+
+**C2 done 2026-12-02.** Its "Done when" holds: LOAD and SAVE work to tape (C2b) and disk (C2a), the 1541 demo disk
+runs, a sample of disk fast loaders (C2a) and the `c64_cass` list's turbo tape (C2b) load, and a sample of each
+cartridge type the section lists starts (C2c, C2d). The debugger's launch options for tapes, disks and cartridges
+are C4e's.
+
 #### C3. ROM sources
 
 - `C64/Basic.asm` (901226-01), over the shared Commodore modules.

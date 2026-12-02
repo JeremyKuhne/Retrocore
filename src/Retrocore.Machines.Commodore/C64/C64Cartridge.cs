@@ -35,7 +35,15 @@ internal sealed class C64Cartridge
 
     // Where an Ocean cartridge's second chip, which loads at $A000 in a .crt, starts in its run of banks; 0 for none.
     private readonly int _secondChip;
+
+    // The RAM an Action Replay (8K) or an EasyFlash (256 bytes) has, or null.
+    private readonly byte[]? _ram;
     private int _bank;
+
+    // An Action Replay's state: its control register disabled until a reset, and RAM in ROML's place. A Final
+    // Cartridge III's register hidden until a reset or a freeze.
+    private bool _disabled;
+    private bool _ramEnabled;
 
     /// <summary>
     ///  Builds a cartridge from its banks.
@@ -98,6 +106,13 @@ internal sealed class C64Cartridge
         _romH = type == C64CartridgeType.Ocean ? _romL : [.. romH];
         _exromAtReset = exrom;
         _gameAtReset = game;
+        _ram = type switch
+        {
+            C64CartridgeType.ActionReplay => new byte[BankSize],
+            C64CartridgeType.EasyFlash => new byte[0x100],
+            _ => null
+        };
+
         Reset();
     }
 
@@ -127,6 +142,18 @@ internal sealed class C64Cartridge
     public bool Game { get; private set; }
 
     /// <summary>
+    ///  Gets whether the cartridge pulls NMI: a freezer after its button is pressed, until its code lets it go.
+    /// </summary>
+    public bool Nmi { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the cartridge has a freeze button: the Action Replay and the Final Cartridges.
+    /// </summary>
+    public bool CanFreeze => Type is C64CartridgeType.ActionReplay
+        or C64CartridgeType.FinalCartridge
+        or C64CartridgeType.FinalCartridgeIII;
+
+    /// <summary>
     ///  Gets the PLA's GAME and EXROM inputs as the cartridge drives them.
     /// </summary>
     public int Lines => (Game ? C64Pla.Game : 0) | (ExRom ? C64Pla.ExRom : 0);
@@ -137,8 +164,40 @@ internal sealed class C64Cartridge
     public void Reset()
     {
         _bank = 0;
-        ExRom = _exromAtReset;
-        Game = _gameAtReset;
+        _disabled = false;
+        _ramEnabled = false;
+        Nmi = false;
+        (ExRom, Game) = Type switch
+        {
+            // The control register's reset value, 0: GAME high and EXROM low, 8K at $8000 with the cartridge's start.
+            C64CartridgeType.ActionReplay => (false, true),
+
+            // 16K, with the start in ROML.
+            C64CartridgeType.FinalCartridge or C64CartridgeType.FinalCartridgeIII => (false, false),
+
+            // $DE02 at 0 lets the boot jumper hold GAME low, with EXROM high: Ultimax, from ROMH's bank 0.
+            C64CartridgeType.EasyFlash => (true, false),
+            _ => (_exromAtReset, _gameAtReset)
+        };
+    }
+
+    /// <summary>
+    ///  Presses the freeze button: the cartridge pulls NMI and maps itself in Ultimax, so the NMI vector at
+    ///  <c>$FFFA</c> is its own. An Action Replay's disabled register works again.
+    /// </summary>
+    /// <returns>Whether the cartridge has the button.</returns>
+    public bool Freeze()
+    {
+        if (!CanFreeze)
+        {
+            return false;
+        }
+
+        _disabled = false;
+        Nmi = true;
+        ExRom = true;
+        Game = false;
+        return true;
     }
 
     /// <summary>
@@ -146,31 +205,150 @@ internal sealed class C64Cartridge
     /// </summary>
     /// <param name="address">The address; its low 13 bits choose the byte.</param>
     /// <returns>The byte, or null where no chip answers.</returns>
-    public byte? ReadRomL(int address) => Chip(_romL, _bank) is { } bank ? bank[address & (BankSize - 1)] : null;
+    public byte? ReadRomL(int address)
+    {
+        if (_ramEnabled && _ram is not null)
+        {
+            return _ram[address & (BankSize - 1)];
+        }
+
+        return Chip(_romL, _bank) is { } bank ? bank[address & (BankSize - 1)] : null;
+    }
+
+    /// <summary>
+    ///  Writes ROML or ROMH, as the processor can only in Ultimax: an Action Replay's RAM takes it, where enabled.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="value">The byte.</param>
+    public void WriteRom(int address, byte value)
+    {
+        if (_ramEnabled && _ram is not null && address is >= 0x8000 and < 0xA000)
+        {
+            _ram[address & (BankSize - 1)] = value;
+        }
+    }
 
     /// <summary>
     ///  Reads ROMH, at <c>$A000-$BFFF</c>, or <c>$E000-$FFFF</c> in Ultimax.
     /// </summary>
     /// <param name="address">The address; its low 13 bits choose the byte.</param>
     /// <returns>The byte, or null where no chip answers.</returns>
-    public byte? ReadRomH(int address) => Chip(_romH, _bank) is { } bank ? bank[address & (BankSize - 1)] : null;
+    /// <remarks>
+    ///  <para>
+    ///   An Action Replay has one ROM, so ROMH shows ROML's bank, as in Ultimax after a freeze.
+    ///  </para>
+    /// </remarks>
+    public byte? ReadRomH(int address)
+    {
+        byte[]?[] banks = Type == C64CartridgeType.ActionReplay ? _romL : _romH;
+        return Chip(banks, _bank) is { } bank ? bank[address & (BankSize - 1)] : null;
+    }
 
     /// <summary>
-    ///  Reads I/O 1, <c>$DE00-$DEFF</c>, which only Dinamic's cartridges answer, by switching banks.
+    ///  Reads I/O 1, <c>$DE00-$DEFF</c>: Dinamic's cartridges switch banks by it, a Final Cartridge switches off, and
+    ///  the Final Cartridges answer with ROML's <c>$1E00</c> page.
     /// </summary>
     /// <param name="address">The address.</param>
     /// <param name="sideEffects">
     ///  Whether the read is the processor's, which can switch banks, or a debugger's peek.
     /// </param>
-    /// <returns>Null: no cartridge here drives the data lines, so the read sees open bus.</returns>
+    /// <returns>The byte, or null where the cartridge leaves the data lines alone and the read sees open bus.</returns>
     public byte? ReadIo1(int address, bool sideEffects)
     {
-        if (sideEffects && Type == C64CartridgeType.Dinamic)
+        switch (Type)
         {
-            _bank = address & 0x0F;
-        }
+            case C64CartridgeType.Dinamic:
+                if (sideEffects)
+                {
+                    _bank = address & 0x0F;
+                }
 
-        return null;
+                return null;
+            case C64CartridgeType.FinalCartridge:
+                byte? page = RomPage(0x1E00, address);
+                if (sideEffects)
+                {
+                    SwitchFinalCartridge(on: false);
+                }
+
+                return page;
+            case C64CartridgeType.FinalCartridgeIII:
+                return RomPage(0x1E00, address);
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    ///  Reads I/O 2, <c>$DF00-$DFFF</c>: an Action Replay's ROML or RAM's last page, a Final Cartridge's ROML
+    ///  <c>$1F00</c> page (switching it on), and an EasyFlash's RAM.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="sideEffects">Whether the read is the processor's, or a debugger's peek.</param>
+    /// <returns>The byte, or null where the cartridge leaves the data lines alone.</returns>
+    public byte? ReadIo2(int address, bool sideEffects)
+    {
+        switch (Type)
+        {
+            case C64CartridgeType.ActionReplay:
+                return _disabled ? null : ReadRomL(0x1F00 | (address & 0xFF));
+            case C64CartridgeType.FinalCartridge:
+                byte? page = RomPage(0x1F00, address);
+                if (sideEffects)
+                {
+                    SwitchFinalCartridge(on: true);
+                }
+
+                return page;
+            case C64CartridgeType.FinalCartridgeIII:
+                return RomPage(0x1F00, address);
+            case C64CartridgeType.EasyFlash:
+                return _ram?[address & 0xFF];
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    ///  Writes I/O 2, <c>$DF00-$DFFF</c>: an Action Replay's RAM where enabled, a Final Cartridge switching on, a
+    ///  Final Cartridge III's register at <c>$DFFF</c>, and an EasyFlash's RAM.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="value">The byte.</param>
+    public void WriteIo2(int address, byte value)
+    {
+        switch (Type)
+        {
+            case C64CartridgeType.ActionReplay when _ramEnabled && !_disabled && _ram is not null:
+                _ram[0x1F00 | (address & 0xFF)] = value;
+                break;
+            case C64CartridgeType.FinalCartridge:
+                SwitchFinalCartridge(on: true);
+                break;
+            case C64CartridgeType.FinalCartridgeIII when (address & 0xFF) == 0xFF && !_disabled:
+                // The bank, EXROM and GAME as levels, NMI pulled while bit 6 is low, and bit 7 hiding the register.
+                _bank = value & 0x03;
+                ExRom = (value & 0x10) != 0;
+                Game = (value & 0x20) != 0;
+                Nmi = (value & 0x40) == 0;
+                _disabled = (value & 0x80) != 0;
+                break;
+            case C64CartridgeType.EasyFlash when _ram is not null:
+                _ram[address & 0xFF] = value;
+                break;
+        }
+    }
+
+    // A page of ROML in the current bank, which the Final Cartridges show at I/O 1 and I/O 2.
+    private byte? RomPage(int page, int address) =>
+        Chip(_romL, _bank) is { } bank ? bank[page | (address & 0xFF)] : null;
+
+    // A Final Cartridge in 16K, or out of the map, and a freeze's NMI let go.
+    private void SwitchFinalCartridge(bool on)
+    {
+        ExRom = !on;
+        Game = !on;
+        Nmi = false;
     }
 
     /// <summary>
@@ -206,6 +384,44 @@ internal sealed class C64Cartridge
                 break;
             case C64CartridgeType.System3:
                 _bank = address & 0x3F;
+                break;
+            case C64CartridgeType.ActionReplay when !_disabled:
+                // GAME low for bit 0, EXROM high for bit 1, the bank in bits 3 and 4, RAM in ROML for bit 5; bit 6 ends
+                // a freeze, letting NMI go, and bit 2 takes the cartridge out until a reset.
+                Game = (value & 0x01) == 0;
+                ExRom = (value & 0x02) != 0;
+                _bank = (value >> 3) & 0x03;
+                _ramEnabled = (value & 0x20) != 0;
+                if ((value & 0x40) != 0)
+                {
+                    Nmi = false;
+                }
+
+                if ((value & 0x04) != 0)
+                {
+                    _disabled = true;
+                    _ramEnabled = false;
+                    ExRom = true;
+                    Game = true;
+                }
+
+                break;
+            case C64CartridgeType.FinalCartridge:
+                SwitchFinalCartridge(on: false);
+                break;
+            case C64CartridgeType.EasyFlash:
+                if ((address & 0x02) == 0)
+                {
+                    _bank = value & 0x3F;
+                }
+                else
+                {
+                    // $DE02: bit 2 lets bit 0 set GAME, which the boot jumper holds low otherwise; bit 1 sets EXROM;
+                    // both active (low) when set.
+                    Game = (value & 0x04) != 0 && (value & 0x01) == 0;
+                    ExRom = (value & 0x02) == 0;
+                }
+
                 break;
         }
     }
@@ -276,11 +492,15 @@ internal sealed class C64Cartridge
         List<byte[]?> low = Banks(romL);
         List<byte[]?> high = Banks(romH);
 
-        // A normal 16K cartridge in one image is ROML then ROMH.
-        if (type == C64CartridgeType.Normal && high.Count == 0 && low.Count == 2 && !game)
+        // A normal 16K cartridge in one image is ROML then ROMH, and the Final Cartridges' images are 16K banks of
+        // ROML then ROMH each.
+        bool sixteen = type is C64CartridgeType.FinalCartridge or C64CartridgeType.FinalCartridgeIII
+            || (type == C64CartridgeType.Normal && low.Count == 2 && !game);
+
+        if (sixteen && high.Count == 0)
         {
-            high.Add(low[1]);
-            low.RemoveAt(1);
+            high = [.. low.Where((_, index) => index % 2 == 1)];
+            low = [.. low.Where((_, index) => index % 2 == 0)];
         }
 
         return new(type, exrom, game, low, high, name);
@@ -400,7 +620,9 @@ internal sealed class C64Cartridge
             switch (address, size)
             {
                 case (0x8000, 0x4000) when type == C64CartridgeType.Ocean:
-                    throw new InvalidDataException("The .crt file has a 16K chip in an Ocean cartridge, whose chips are 8K.");
+                    throw new InvalidDataException(
+                        "The .crt file has a 16K chip in an Ocean cartridge, whose chips are 8K.");
+
                 case (0x8000, 0x4000):
                     Put(low, bank, bytes[..BankSize]);
                     Put(high, bank, bytes[BankSize..]);

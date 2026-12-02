@@ -263,7 +263,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         get
         {
             LookAtCias();
-            return _cia2Interrupt || _restorePulse > 0;
+            return _cia2Interrupt || _restorePulse > 0 || Cartridge?.Nmi == true;
         }
     }
 
@@ -304,6 +304,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
                 break;
             case C64Bank.Io:
                 WriteIo(address, value);
+                break;
+            case C64Bank.RomL or C64Bank.RomH:
+                // Only in Ultimax: the cartridge's RAM may take it.
+                Cartridge?.WriteRom(address, value);
                 break;
         }
     }
@@ -682,6 +686,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
                 byte? io1 = Cartridge.ReadIo1(address, sideEffects);
                 FollowCartridge();
                 return io1 ?? Vic.LastFetch;
+            case 0xF when Cartridge is not null:
+                byte? io2 = Cartridge.ReadIo2(address, sideEffects);
+                FollowCartridge();
+                return io2 ?? Vic.LastFetch;
             default:
                 return Vic.LastFetch;
         }
@@ -715,9 +723,24 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
                 Cartridge?.WriteIo1(address, value);
                 FollowCartridge();
                 break;
+            case 0xF:
+                Cartridge?.WriteIo2(address, value);
+                FollowCartridge();
+                break;
         }
 
         UpdateInputs();
+    }
+
+    /// <summary>
+    ///  Presses the cartridge's freeze button, if it has one: it pulls NMI and maps itself in Ultimax.
+    /// </summary>
+    /// <returns>Whether the cartridge has the button.</returns>
+    internal bool FreezeCartridge()
+    {
+        bool frozen = Cartridge?.Freeze() == true;
+        FollowCartridge();
+        return frozen;
     }
 
     // Maps the memory again if the cartridge has moved its EXROM or GAME line.

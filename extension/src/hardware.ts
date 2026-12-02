@@ -115,17 +115,26 @@ export function group<T extends { id: string }>(hardware: HardwareRow[] | undefi
 }
 
 /**
- * The launch options that decide a machine's hardware and media. A change to any of them starts it afresh. A project
- * launch's are its project, its target and what the extension read of the target (retrocoreTarget, project.ts).
+ * The hardware options a saved machine's fingerprint lists one by one, in this order. Saved machines keep these
+ * fingerprints, so options added later go in {@link addedHardwareOptions} instead, never here.
  */
-export const hardwareOptions = [
-    "machine", "model", "romDirectory", "roms", "rom", "revision", "ramKilobytes", "expansionInterface", "diskController",
+const fingerprintedOptions = [
+    "machine", "model", "romDirectory", "rom", "revision", "ramKilobytes", "expansionInterface", "diskController",
     "lowercase", "characterGenerator", "doubler", "cassette", "disks", "diskImage", "dos", "dosYear", "diskSectors",
     "diskBootRom", "diskSequencerRom", "sequencerLayout", "mockingboard", "mouse", "proFiles", "disk35", "disk35Images",
     "sound", "slot0", "monitor", "boardRevision", "firmwareCardRoms", "programmersAid", "softCard", "softCard3",
     "cassetteInterface", "console", "basicRevision", "cassette1", "cassette2", "diskUnits", "diskModel", "driveRomDirectory",
     "proms", "project", "target", "retrocoreTarget"
 ] as const;
+
+/** The hardware options added since, which a fingerprint names only when a launch gives them. */
+const addedHardwareOptions = ["roms", "cartridge", "cartridgeUltimax"] as const;
+
+/**
+ * The launch options that decide a machine's hardware and media. A change to any of them starts it afresh. A project
+ * launch's are its project, its target and what the extension read of the target (retrocoreTarget, project.ts).
+ */
+export const hardwareOptions = [...fingerprintedOptions, ...addedHardwareOptions] as const;
 
 /** A saved machine: the configuration from the debug host, and the hardware options it was saved under. */
 export interface SavedMachine {
@@ -137,8 +146,12 @@ export interface SavedMachine {
 export function fingerprint(configuration: Record<string, unknown>): string {
     // A project launch's target the extension read names its file and target one way, however the launch gives them.
     const resolved = configuration.retrocoreTarget !== undefined;
-    return JSON.stringify(hardwareOptions.map(option =>
-        resolved && (option === "project" || option === "target") ? null : configuration[option] ?? null));
+    const listed = fingerprintedOptions.map(option =>
+        resolved && (option === "project" || option === "target") ? null : configuration[option] ?? null);
+
+    // An added option a launch gives follows, by name, so a launch without one keeps the fingerprint it always had.
+    const added = addedHardwareOptions.filter(option => configuration[option] !== undefined && configuration[option] !== null);
+    return JSON.stringify(added.length === 0 ? listed : [...listed, Object.fromEntries(added.map(option => [option, configuration[option]]))]);
 }
 
 /**

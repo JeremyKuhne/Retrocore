@@ -26,8 +26,8 @@ namespace Retrocore.Debug;
 ///  </para>
 ///  <para>
 ///   1541s join the serial bus as devices 8-11, from the launch or the Machine view's Add Card. The Datasette's keys
-///   and tape work through the device actions, and the session's media speed runs it Fast; its launch options and
-///   Machine view row, and cartridges, come to the debugger in a later step of phase C4.
+///   and tape work through the device actions and the launch's cassette option, and the session's media speed runs it
+///   Fast. The launch's cartridge goes in the expansion port, and a freezer's button is a key.
 ///  </para>
 /// </remarks>
 internal sealed partial class C64DebugTarget
@@ -41,6 +41,11 @@ internal sealed partial class C64DebugTarget
 
     /// <inheritdoc cref="C64Machine.CommodoreShiftKey"/>
     internal const int CommodoreShiftKey = C64Machine.CommodoreShiftKey;
+
+    /// <summary>
+    ///  The key code for a freezer cartridge's button, which <see cref="C64Machine.FreezeCartridge"/> presses.
+    /// </summary>
+    internal const int FreezeKey = 259;
 
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
@@ -96,6 +101,11 @@ internal sealed partial class C64DebugTarget
     ///  Gets or sets whether the ROMs were built from the SDK's sources rather than loaded from dumps.
     /// </summary>
     internal bool SdkRoms { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the cartridge's file name, for the Machine view when the cartridge carries no name.
+    /// </summary>
+    internal string? CartridgeName { get; set; }
 
     /// <inheritdoc/>
     public string ThreadName => _machine.Model == VicIIModel.Mos6569 ? "C64 (PAL) 6510" : "C64 6510";
@@ -342,12 +352,13 @@ internal sealed partial class C64DebugTarget
     ///   PETSCII, as <see cref="CommodoreKeyboard.Type(byte)"/> takes it: a letter of either case types its key
     ///   unshifted; 3 is RUN/STOP, 19 HOME, 147 CLR and 133-140 f1-f8. Above them, <see cref="RestoreKey"/>,
     ///   <see cref="StopRestoreKey"/> and <see cref="CommodoreShiftKey"/> hold keys that type nothing for a tenth of a
-    ///   second.
+    ///   second, and <see cref="FreezeKey"/> presses a freezer cartridge's button, false without one.
     ///  </para>
     /// </remarks>
     public override bool Key(int code)
     {
         if (code is >= 0 and <= 0xFF) { return _machine.Keyboard.Type((byte)code); }
+        if (code == FreezeKey) { return _machine.FreezeCartridge(); }
         if (code is < RestoreKey or > CommodoreShiftKey) { return false; }
         Release();
         _held = code;
@@ -357,7 +368,7 @@ internal sealed partial class C64DebugTarget
     }
 
     /// <inheritdoc/>
-    public override int MaximumKey => CommodoreShiftKey;
+    public override int MaximumKey => FreezeKey;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -438,8 +449,8 @@ internal sealed partial class C64DebugTarget
                 "rom",
                 "ROM",
                 $"BASIC 2 901226-01 and kernal 901227-0{KernalRevision}" + (SdkRoms ? ", from the SDK's sources" : ""),
-                "MAME's dumps, from romDirectory, RETROCORE_C64_ROMS or the cache's c64-roms folder, or the SDK's build "
-                    + "of the same chips; the launch's roms option chooses, and its kernal option the revision."),
+                "MAME's dumps, from romDirectory, RETROCORE_C64_ROMS or the cache's c64-roms folder, or the SDK's "
+                    + "build of the same chips; the launch's roms option chooses, and its kernal option the revision."),
             new(
                 "memory",
                 "Memory",
@@ -462,6 +473,18 @@ internal sealed partial class C64DebugTarget
                 JoysticksText(),
                 "Game controllers drive control port 2, or the port the launch's joystickPort names; the second "
                     + "controller the other port. The display's keys can drive them too."),
+            new(
+                "cassette",
+                "Cassette",
+                "C2N Datasette",
+                "The Datasette on the cassette port; the launch's cassette option puts a tape in it with PLAY down.",
+                [_machine.Cassette.Id]),
+            new(
+                "cartridge",
+                "Cartridge",
+                CartridgeText(),
+                "The launch's cartridge option: a VICE .crt, or a raw 8K or 16K ROM (4K or 8K Ultimax with "
+                    + "cartridgeUltimax); the display's Freeze presses a freezer's button."),
             .. DiskRows()
         ];
     }
@@ -494,6 +517,29 @@ internal sealed partial class C64DebugTarget
     };
 
     private static string SidText(SidModel model) => model == SidModel.Mos8580 ? "SID 8580" : "SID 6581";
+
+    // The cartridge in the expansion port: its name and hardware, and whether it freezes.
+    private string CartridgeText()
+    {
+        if (_machine.Cartridge is not { } cartridge) { return "empty"; }
+        string name = cartridge.Name.Length != 0 ? cartridge.Name : CartridgeName ?? "a cartridge";
+        string type = cartridge.Type switch
+        {
+            C64CartridgeType.Normal => "",
+            C64CartridgeType.ActionReplay => ", Action Replay",
+            C64CartridgeType.FinalCartridge => ", the Final Cartridge",
+            C64CartridgeType.FinalCartridgeIII => ", the Final Cartridge III",
+            C64CartridgeType.EasyFlash => ", EasyFlash",
+            C64CartridgeType.Ocean => ", Ocean's banks",
+            C64CartridgeType.FunPlay => ", Fun Play's banks",
+            C64CartridgeType.System3 => ", System 3's banks",
+            C64CartridgeType.Dinamic => ", Dinamic's banks",
+            C64CartridgeType.MagicDesk => ", Magic Desk's banks",
+            _ => $", {cartridge.Type}"
+        };
+
+        return name + type + (cartridge.CanFreeze ? ", which Freeze stops" : "");
+    }
 
     // What the PLA maps over RAM now.
     private string MemoryText()

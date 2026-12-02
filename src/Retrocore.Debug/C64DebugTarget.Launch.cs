@@ -7,6 +7,7 @@ using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
@@ -33,7 +34,11 @@ internal sealed partial class C64DebugTarget
     ///  </para>
     ///  <para>
     ///   <c>diskUnits</c> and <c>disks</c> connect 1541s to the serial bus and put disks in them; see
-    ///   <see cref="LaunchDisks"/>.
+    ///   <see cref="LaunchDisks"/>. <c>cassette</c> puts a tape (<c>.tap</c>, <c>.wav</c>, <c>.prg</c> or
+    ///   <c>.t64</c>) in the Datasette with PLAY down. <c>cartridge</c> puts one in the expansion port: a VICE
+    ///   <c>.crt</c>, whose header says its hardware, or a raw ROM, 8K at <c>$8000</c> or 16K at <c>$8000-$BFFF</c>,
+    ///   or with <c>cartridgeUltimax</c> a 4K or 8K Ultimax one at <c>$E000</c>, which starts from its own reset
+    ///   vector; one at <c>$8000</c> that signs itself starts at power-on.
     ///  </para>
     ///  <para>
     ///   BASIC's thread takes its addresses from the SDK's source of the 64's BASIC, <c>C64/Basic.asm</c>, beside the
@@ -92,12 +97,14 @@ internal sealed partial class C64DebugTarget
             dumps => LoadRoms(DumpFolder(dumps), revision),
             () => BuildRoms(sdk, revision));
 
-        C64Machine machine = new(roms, model, sid, cia);
+        (C64Cartridge? cartridge, string? cartridgeName) = LoadCartridge(args);
+        C64Machine machine = new(roms, model, sid, cia, cartridge);
         C64DebugTarget target = new(machine)
         {
             KernalRevision = revision,
             ControllerPort = port,
-            SdkRoms = directory is null
+            SdkRoms = directory is null,
+            CartridgeName = cartridgeName
         };
 
         target.SetSound(args.String("sound") ?? "speaker");
@@ -111,6 +118,7 @@ internal sealed partial class C64DebugTarget
         target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
         string? drives = directory ?? LaunchRoms.Folder(args, "RETROCORE_C64_ROMS", "c64-roms");
         target.LaunchDisks(args, drives, drives is null ? null : DumpFolder(drives));
+        if (args.String("cassette") is { } tape) { CommodoreTapeMedia.Insert(machine.Cassette, tape); }
 
         // After every step that can refuse the launch, as nothing disposes a target whose launch throws: a controller
         // monitor started before a refused disk would be left reading the game controllers.
@@ -171,7 +179,7 @@ internal sealed partial class C64DebugTarget
     /// <remarks>
     ///  <para>
     ///   The 1541s' disks (insert, eject and writeProtect), as the VIC-20's are worked, and the Datasette's keys and
-    ///   tape; cartridges come in a later step of phase C4.
+    ///   tape. The cartridge is the launch's, fixed while the machine runs.
     ///  </para>
     /// </remarks>
     public void DeviceAction(IDevice device, string action, JsonObject args)
@@ -216,6 +224,38 @@ internal sealed partial class C64DebugTarget
                 break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+    }
+
+    // The launch's cartridge, a VICE .crt or a raw ROM, and its file name for the Machine view.
+    private static (C64Cartridge? Cartridge, string? Name) LoadCartridge(JsonObject args)
+    {
+        JsonValueKind kind = args["cartridge"]?.GetValueKind() ?? JsonValueKind.Null;
+        if (kind is not (JsonValueKind.String or JsonValueKind.Null))
+        {
+            throw new ArgumentException("cartridge is one file's path on the 64.");
+        }
+
+        if (args.String("cartridge") is not { } path)
+        {
+            return args.Bool("cartridgeUltimax") == true
+                ? throw new ArgumentException("cartridgeUltimax needs a cartridge.")
+                : (null, null);
+        }
+
+        string full = Path.GetFullPath(path);
+        string name = Path.GetFileName(full);
+        try
+        {
+            bool ultimax = args.Bool("cartridgeUltimax") ?? false;
+            C64Cartridge cartridge = C64Cartridge.Load(File.ReadAllBytes(full), name, ultimax);
+
+            return (cartridge, name);
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new ArgumentException($"The cartridge cannot be loaded: {exception.Message}");
         }
     }
 

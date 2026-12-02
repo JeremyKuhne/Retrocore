@@ -6,14 +6,15 @@
 // written doubled, or it becomes the character itself; display.test.ts checks that the script parses.
 
 /**
- * The key code in a message from the display panel, or undefined for another message: a whole number from 0 to 258,
+ * The key code in a message from the display panel, or undefined for another message: a whole number from 0 to 259,
  * since the BBC Micro's COPY, cursor and function keys and the Atari's START, SELECT, OPTION, BREAK and SYSTEM RESET
- * have codes above 127, and the VIC-20's RESTORE, RUN/STOP with RESTORE, and SHIFT with the Commodore key are 256-258.
+ * have codes above 127, the VIC-20's and the 64's RESTORE, RUN/STOP with RESTORE, and SHIFT with the Commodore key are
+ * 256-258, and the 64's freezer button is 259.
  * The debug host refuses a code above its machine's own largest.
  */
 export function panelKeyCode(input: unknown): number | undefined {
     return typeof input === "object" && input !== null && "code" in input && typeof input.code === "number"
-        && Number.isInteger(input.code) && input.code >= 0 && input.code <= 258 ? input.code : undefined;
+        && Number.isInteger(input.code) && input.code >= 0 && input.code <= 259 ? input.code : undefined;
 }
 
 /** A control port's joystick as the display panel's keys hold it, for retro/joystick. */
@@ -173,6 +174,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="135" title="f5">f5</button><button data-code="139" title="f6, the shifted f5">f6</button>
 <button data-code="136" title="f7">f7</button><button data-code="140" title="f8, the shifted f7">f8</button>
 <button id="joystick" aria-pressed="false" title="The numeric keypad as a joystick: 8, 2, 4 and 6 (7, 9, 1 and 3 diagonally) push it, and 0, 5 or the keypad's Enter fire. Off, then control port 2, which most games read, then port 1. A game controller drives port 2 (or the launch's joystickPort) as well.">Joystick: off</button>
+<button data-code="259" title="A freezer cartridge's button, as an Action Replay's or a Final Cartridge's: it stops the program in the cartridge's menu; nothing without one">Freeze</button>
 <button id="c64-reset" title="A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6510, the CIAs and the SID reset, keeping memory; the 64 has no RESET key">Reset</button>
 </span>
 <span class="keys end">
@@ -555,7 +557,7 @@ const hints={
     'bbc':'Esc: ESCAPE · End: COPY · Scroll Lock: SHIFT LOCK · arrows: the cursor keys · the buttons: f0-f9 · Ctrl+F12: BREAK · Ctrl+Shift+F12: SHIFT-BREAK',
     'altair':'Ctrl+letter: control character · arrows: ^H ^J ^K ^L, as the ADM-3A sends them · Ctrl+F12: RESET',
     'pet':'Esc: STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · Tab: TAB (business keyboard) · Ctrl+F12: reset',
-    'c64':'Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · the buttons: RESTORE, CLR, the Commodore key and f1-f8 · Joystick: the numeric keypad · Ctrl+F12: reset',
+    'c64':'Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · the buttons: RESTORE, CLR, the Commodore key, f1-f8 and Freeze, for freezer cartridges · Joystick: the numeric keypad · Ctrl+F12: reset',
     'vic20':'Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · the buttons: RESTORE, CLR, the Commodore key and f1-f8 · Ctrl+F12: reset',
     'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · arrows: the cursor keys · Pause: BREAK · the buttons: START, SELECT, OPTION and SYSTEM RESET · Ctrl+F12: off and on',
 };

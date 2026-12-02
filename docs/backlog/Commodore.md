@@ -1049,6 +1049,25 @@ consumes the profile (`MibcFile` is set only in `Retrocore.Desktop.csproj`), the
 Apple II programs. The kernal's source is assembled and checked at launch, not while the machine runs. Still to come:
 C4h, `.tap` and `.crt`.
 
+**C4h built 2026-12-02.** Tapes and cartridges for the 64 in the debugger and the extension, with C2b's Datasette and
+C2c's and C2d's cartridges: the launch's `cassette` puts a `.tap`, `.wav`, `.prg` or `.t64` in the Datasette with PLAY
+down; its `cartridge` puts one in the expansion port, a `.crt` of any type `C64CartridgeType` has (normal, Ocean, Fun
+Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash; others are refused) or a raw
+8K or 16K ROM, `cartridgeUltimax` taking a raw 4K or 8K one as Ultimax; the Machine view lists the Datasette and the
+cartridge; key 259, the display's **Freeze**, presses a freezer's button; and Start Machine takes the 64's tapes and
+cartridges, as the VIC-20's, and the Drives view's Insert a `.prg` tape. A change of the `cartridge` option now starts a
+saved machine afresh, on every machine that takes it (the VIC-20, the Atari's left slot and the Color Computer too), as
+a change of tape or disk does; the Atari's `rightCartridge` and `basicCartridge` still do not. A saved machine's
+fingerprint lists the options it always did and names an added one (`roms` since C4f, `cartridge` and
+`cartridgeUltimax`) only when the launch gives it, so adding options no longer starts every saved machine afresh, as
+C4f's `roms` did; machines saved in the hour between C4f's merge and this step's start afresh once more, and those saved
+before C4f restore again, unless their launch gives `cartridge` or `cartridgeUltimax`, which now count. The Desktop runs
+these launch options from its `--machine` configuration, but its machine picker offers no tape or cartridge for any
+machine, so that is left for the Desktop's own backlog. Not done: saving EasyFlash's flash, which C2d does not model.
+PGO: no refresh, assessed against the checklist's Desktop and debug-host execution paths: the launch and the Machine
+view run once, and `Key`, which the Desktop calls on a key press, gained one comparison, far from the profiled paths
+(the 6502, the Apple II's memory and devices, and frame stepping).
+
 ### The Commodore 128
 
 #### D1. C128 mode

@@ -798,15 +798,16 @@ export const machines: readonly Machine[] = [
         choices: [vic20Video, vic20Ram, vic20Sound]
     },
     // The 64 runs MAME's c64 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
-    // 1541 as device 8; tapes and cartridges join Start Machine in phase C4h.
+    // 1541 as device 8, a tape in the Datasette and a cartridge in the expansion port.
     {
         id: "c64",
         label: "Commodore 64",
         detail: "6510, BASIC 2, 64 KB, the VIC-II's 40x25 colour screen and sprites, and the SID",
         configuration: { machine: "c64" },
         diskFormats: ["d64", "g64"],
-        tapeFormats: [],
+        tapeFormats: ["tap", "wav", "prg", "t64"],
         programFormats: ["prg", "bin"],
+        cartridgeFormats: ["crt", "bin"],
         basicDialects: ["cbmbasic"],
         dos: false,
         choices: [c64Video, c64Sid, c64Sound]

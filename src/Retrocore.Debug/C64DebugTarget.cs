@@ -24,8 +24,9 @@ namespace Retrocore.Debug;
 ///   breakpoint at <c>basic:$A7AE</c> stops only while BASIC is mapped, and one at <c>ram:$A7AE</c> only while RAM is.
 ///  </para>
 ///  <para>
-///   1541s join the serial bus as devices 8-11, from the launch or the Machine view's Add Card. The Datasette and
-///   cartridges join them once phase C2's later steps give them to the machine.
+///   1541s join the serial bus as devices 8-11, from the launch or the Machine view's Add Card. The Datasette's keys
+///   and tape work through the device actions, and the session's media speed runs it Fast; its launch options and
+///   Machine view row, and cartridges, come to the debugger in a later step of phase C4.
 ///  </para>
 /// </remarks>
 internal sealed partial class C64DebugTarget
@@ -140,8 +141,9 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Never: the 1541s run at the machine's speed, and the Datasette, which would outpace the clock, is still to
-    ///   come.
+    ///   Never from the 64 itself: the session's media speed runs the machine unthrottled while the Datasette plays at
+    ///   its default Fast speed, as for the other machines' tapes; Skip has no transfer to skip on the 64 and runs at
+    ///   Fast. The 1541s run at the machine's speed.
     ///  </para>
     /// </remarks>
     public bool Accelerated => false;

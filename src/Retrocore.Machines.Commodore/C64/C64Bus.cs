@@ -5,6 +5,7 @@
 using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore.Serial;
+using Retrocore.Media.Commodore;
 
 namespace Retrocore.Machines.Commodore.C64;
 
@@ -15,12 +16,12 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  <para>
 ///   The 6510's port is at <c>$00</c> (its data direction) and <c>$01</c> (its data). Bits 0-2 are LORAM, HIRAM and
 ///   CHAREN, which pull-ups hold high while they are inputs; bit 3 is the cassette's write line, bit 4 its key sense
-///   (low while a key is down), and bit 5 its motor, which reads low as an input. Bits 6 and 7 are not connected, and
-///   nothing pulls bit 3, which only drives the cassette: each of the three, as an input, keeps the level it last drove
-///   for about 350,000 cycles before reading 0, as the 6510's pins hold their charge. Lorenz's <c>cpuport</c> checks
-///   that the three keep their level; how long bit 3 keeps it is taken from bits 6 and 7, unmeasured. A write to
-///   <c>$00</c> or <c>$01</c> also writes the RAM there with the byte the VIC-II left on the bus, since the 6510 does
-///   not drive its data lines for its own port.
+///   (low while a key is down), and bit 5 its motor, which runs unless the bit drives high, the motor's driver holding
+///   it low as an input. Bits 6 and 7 are not connected, and nothing pulls bit 3, which only drives the cassette: each
+///   of the three, as an input, keeps the level it last drove for about 350,000 cycles before reading 0, as the 6510's
+///   pins hold their charge. Lorenz's <c>cpuport</c> checks that the three keep their level; how long bit 3 keeps it is
+///   taken from bits 6 and 7, unmeasured. A write to <c>$00</c> or <c>$01</c> also writes the RAM there with the byte
+///   the VIC-II left on the bus, since the 6510 does not drive its data lines for its own port.
 ///  </para>
 ///  <para>
 ///   The I/O at <c>$D000</c>: the VIC-II at <c>$D000-$D3FF</c> (every 64 bytes), the SID at <c>$D400-$D7FF</c> (every
@@ -37,8 +38,8 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  <para>
 ///   CIA 1 (<c>$DC00</c>), whose interrupt is the IRQ with the VIC-II's: port A drives the keyboard's columns and port
 ///   B reads its rows, and its PB4 is also the VIC-II's light pen pin, so a key of row 4 pulls it as a pen would, in
-///   the cycle it goes down or the CIA's port changes; FLAG is the cassette's read line, which the Datasette drives
-///   from phase C2. CIA 2 (<c>$DD00</c>), whose interrupt is the NMI with RESTORE: PA0 and PA1 choose the VIC-II's bank
+///   the cycle it goes down or the CIA's port changes; FLAG is the cassette's read line, which the Datasette drives.
+///   CIA 2 (<c>$DD00</c>), whose interrupt is the NMI with RESTORE: PA0 and PA1 choose the VIC-II's bank
 ///   (inverted, so <c>%11</c> is <c>$0000</c>), PA3-PA5 drive the serial bus's ATN, CLK and DATA through inverters, and
 ///   PA6 and PA7 read CLK and DATA. Both CIAs' TOD inputs take the mains: 60 Hz with an NTSC VIC-II, 50 Hz with the PAL
 ///   one.
@@ -78,6 +79,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     private double _mainsPhase;
     private bool _restore;
 
+    // The cassette port's motor and write lines, as the 6510's port drives them.
+    private bool _motor;
+    private bool _tapeWrite;
+
     private int _keyboardVersion;
     private CommodoreJoystick _joystick1;
     private CommodoreJoystick _joystick2;
@@ -96,8 +101,15 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     /// <param name="model">The VIC-II.</param>
     /// <param name="sid">The SID.</param>
     /// <param name="cia">The CIAs' revision: the 6526 of the first 64s, or the 6526A or 8521 of later ones.</param>
-    internal C64Bus(C64Roms roms, VicIIModel model, SidModel sid, Cia6526Revision cia = Cia6526Revision.Mos6526)
+    /// <param name="cartridge">The cartridge in the expansion port, or null.</param>
+    internal C64Bus(
+        C64Roms roms,
+        VicIIModel model,
+        SidModel sid,
+        Cia6526Revision cia = Cia6526Revision.Mos6526,
+        C64Cartridge? cartridge = null)
     {
+        Cartridge = cartridge;
         Cia1 = new(_ciaClock, cia);
         Cia2 = new(_ciaClock, cia);
         _basic = roms.Basic.ToArray();
@@ -120,6 +132,15 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         _mainsHertz = model == VicIIModel.Mos6569 ? 50 : 60;
         Keyboard = new(Vic.CpuHertz, CommodoreKeyboardLayout.C64);
         SerialPort = Serial.Attach();
+        byte tapVideo = model == VicIIModel.Mos6569 ? TapFormat.Pal : TapFormat.Ntsc;
+        Cassette = new(
+            "cassette",
+            "Cassette",
+            "6510 port: bit 4 senses the keys, bit 5 runs the motor, bit 3 writes; CIA 1: FLAG reads the tape",
+            Vic.CpuHertz,
+            TapFormat.C64Machine,
+            tapVideo);
+
         UpdateLines();
         UpdateInputs();
     }
@@ -187,6 +208,16 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     public CommodoreJoystick Joystick2 { get; set; }
 
     /// <summary>
+    ///  Gets the cartridge in the expansion port, or null: its ROML and ROMH, its EXROM and GAME lines, and I/O 1.
+    /// </summary>
+    public C64Cartridge? Cartridge { get; }
+
+    /// <summary>
+    ///  Gets the Datasette on the cassette port.
+    /// </summary>
+    public CommodoreDatasette Cassette { get; }
+
+    /// <summary>
     ///  Gets the serial bus.
     /// </summary>
     public SerialBus Serial { get; } = new();
@@ -225,20 +256,27 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     }
 
     /// <summary>
-    ///  Gets whether CIA 2 or RESTORE asserts NMI.
+    ///  Gets whether CIA 2, RESTORE or a cartridge's freeze button asserts NMI.
     /// </summary>
     public bool NonMaskableInterruptRequested
     {
         get
         {
             LookAtCias();
-            return _cia2Interrupt || _restorePulse > 0;
+            return _cia2Interrupt || _restorePulse > 0 || Cartridge?.Nmi == true;
         }
     }
 
     /// <inheritdoc/>
     public byte Read(ushort address)
     {
+        // A freezer maps itself in at the processor's next read of $FFFA, which in practice is the NMI vector fetch.
+        if (address == 0xFFFA && Cartridge is { FreezePending: true } cartridge)
+        {
+            cartridge.EnterFreeze();
+            UpdateLines();
+        }
+
         if (Vic.BusUnavailable)
         {
             return address >= 2 && _readMap[address >> 12] == C64Bank.Io
@@ -273,6 +311,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
                 break;
             case C64Bank.Io:
                 WriteIo(address, value);
+                break;
+            case C64Bank.RomL or C64Bank.RomH:
+                // Only in Ultimax: the cartridge's RAM may take it.
+                Cartridge?.WriteRom(address, value);
                 break;
         }
     }
@@ -374,13 +416,22 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         return C64Pla.Video(address, (Cia2.PortAOutput & 1) != 0, _lines) switch
         {
             C64Bank.CharacterRom => _characters[address & 0x0FFF],
-            C64Bank.RomH => Vic.LastFetch,
+            // In Ultimax the VIC-II's $3000-$3FFF, in each bank, is ROMH's last 4K, as the processor's $F000 is.
+            C64Bank.RomH => Cartridge?.ReadRomH(0x1000 | (address & 0x0FFF)) ?? Vic.LastFetch,
             _ => _ram[VideoBank | address]
         };
     }
 
     /// <inheritdoc/>
     byte IVicIIMemory.FetchColour(int index) => _colourRam[index & 0x3FF];
+
+    /// <inheritdoc/>
+    byte IVicIIMemory.ProcessorByte() => ProgramCounter is { } counter ? _ram[counter()] : (byte)0xFF;
+
+    /// <summary>
+    ///  Gets or sets what reads the processor's program counter, for the VIC-II's c-accesses before it has the bus.
+    /// </summary>
+    internal Func<ushort>? ProgramCounter { get; set; }
 
     /// <inheritdoc/>
     bool IVicIIMemory.IsCharacterRom(int address) =>
@@ -394,6 +445,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         Cia1.Reset();
         Cia2.Reset();
         Sid.Reset();
+        Cartridge?.Reset();
         DebugExit = null;
         _portDirection = 0;
         _portData = 0;
@@ -430,6 +482,13 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
 
         Sid.Tick();
         Keyboard.Tick();
+
+        // The tape's read line is CIA 1's FLAG, whose falling edge interrupts.
+        Cassette.Tick(_motor, _tapeWrite);
+        if (Cia1.Flag != Cassette.Read)
+        {
+            Cia1.Flag = Cassette.Read;
+        }
 
         // A key or a stick that changes moves CIA 1's ports, and so the light pen's pin, at once.
         // The last values seen are kept here only, so a debugger's peek, which reads the sticks too, cannot hide a
@@ -547,7 +606,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
             }
         }
 
-        int inputs = 0x17 | fading;
+        int inputs = 0x07 | (Cassette.KeyDown ? 0 : 0x10) | fading;
         return (byte)((_portData & _portDirection) | (inputs & ~_portDirection));
     }
 
@@ -579,9 +638,16 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     private void UpdateLines()
     {
         int port = (_portData & _portDirection) | (~_portDirection & 0x07);
-        _lines = (_lines & (C64Pla.Game | C64Pla.ExRom)) | (port & 7);
+        _lines = (Cartridge?.Lines ?? (C64Pla.Game | C64Pla.ExRom)) | (port & 7);
         _readMap = C64Pla.ProcessorMap(_lines, write: false);
         _writeMap = C64Pla.ProcessorMap(_lines, write: true);
+
+        // The motor runs unless bit 5 drives high: the motor driver's transistor holds the pin low as an input, which
+        // is why it reads 0, so an input (as at power-on, until the kernal sets the port's direction) runs it too. The
+        // write line is bit 3's level, which as an input keeps what it last drove; it is not let fall when the read's
+        // fade ends, which only a write after a long float could tell.
+        _motor = (_portData & _portDirection & 0x20) == 0;
+        _tapeWrite = (((_portData & _portDirection) | (_fadingBits & ~_portDirection)) & 0x08) != 0;
     }
 
     private byte ReadMapped(ushort address, bool sideEffects)
@@ -598,6 +664,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
                 return _characters[address & 0x0FFF];
             case C64Bank.Io:
                 return ReadIo(address, sideEffects);
+            case C64Bank.RomL:
+                return Cartridge?.ReadRomL(address) ?? Vic.LastFetch;
+            case C64Bank.RomH:
+                return Cartridge?.ReadRomH(address) ?? Vic.LastFetch;
             default:
                 return Vic.LastFetch;
         }
@@ -619,6 +689,14 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
             case 0xD:
                 UpdateInputs(sideEffects);
                 return sideEffects ? Cia2.Read((byte)address) : Cia2.Peek((byte)address);
+            case 0xE when Cartridge is not null:
+                byte? io1 = Cartridge.ReadIo1(address, sideEffects);
+                FollowCartridge();
+                return io1 ?? Vic.LastFetch;
+            case 0xF when Cartridge is not null:
+                byte? io2 = Cartridge.ReadIo2(address, sideEffects);
+                FollowCartridge();
+                return io2 ?? Vic.LastFetch;
             default:
                 return Vic.LastFetch;
         }
@@ -648,8 +726,37 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
             case 0xD:
                 Cia2.Write((byte)address, value);
                 break;
+            case 0xE:
+                Cartridge?.WriteIo1(address, value);
+                FollowCartridge();
+                break;
+            case 0xF:
+                Cartridge?.WriteIo2(address, value);
+                FollowCartridge();
+                break;
         }
 
         UpdateInputs();
+    }
+
+    /// <summary>
+    ///  Presses the cartridge's freeze button, if it has one: it pulls NMI, and maps itself in Ultimax when the
+    ///  processor fetches the NMI vector.
+    /// </summary>
+    /// <returns>Whether the cartridge has the button.</returns>
+    internal bool FreezeCartridge()
+    {
+        bool frozen = Cartridge?.Freeze() == true;
+        FollowCartridge();
+        return frozen;
+    }
+
+    // Maps the memory again if the cartridge has moved its EXROM or GAME line.
+    private void FollowCartridge()
+    {
+        if (Cartridge is not null && (_lines & (C64Pla.Game | C64Pla.ExRom)) != Cartridge.Lines)
+        {
+            UpdateLines();
+        }
     }
 }

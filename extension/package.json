@@ -45,6 +45,7 @@
     "vscode-textmate": "9.2.0"
   },
   "contributes": {
+    "markdown.markdownItPlugins": true,
     "colors": [
       {
         "id": "retrocore.inactiveCodeBackground",

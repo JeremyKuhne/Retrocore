@@ -386,6 +386,12 @@ test(";; documentation comments highlight sections, links, references and code",
     assertScope(";; Plots one block; see <SCRN> and `lda`.", "`lda`", "markup.inline.raw.retrocore");
     assertScope(";; In:    A = row, Y = {COLUMN}", "In", "keyword.other.documentation.retrocore");
     assertScope(";; In:    A = row, Y = {COLUMN}", "{COLUMN}", "variable.parameter.documentation.retrocore");
+    assertScope(";; Also: DIM3 (M6502)", "Also", "keyword.other.documentation.retrocore");
+    assertScope(";; Deprecated: use the new entry.", "Deprecated", "keyword.other.documentation.retrocore");
+    const citation = ";; Also: DIM3 (M6502)";
+    const key = citation.indexOf("M6502");
+    assert.deepEqual(tokens(citation).find(token => token.startIndex <= key && token.endIndex > key)?.scopes,
+        ["source.retrocore", documentation]);
     assertScope("KEY_CR = $8D ;; Return, A < 10", "Return", documentation);
     assertScope("    lda #1 ; $F800 ordinary", "ordinary", scope.comment);
     assert.ok(!tokens("    lda #1 ; In: x").some(token => token.scopes.includes("keyword.other.documentation.retrocore")));

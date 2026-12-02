@@ -154,7 +154,7 @@ public class C64DiskTests
         (C64Machine machine, Cbm1541 first) = Machine();
         Cbm1541 second = machine.AddDisk(DriveRoms(), 9);
         machine.Disks.Select(unit => unit.Address).Should().Equal(8, 9);
-        machine.Devices.Should().Equal(first.Drive, second.Drive);
+        machine.Devices.Should().Equal(machine.Cassette, first.Drive, second.Drive);
         FluentActions.Invoking(() => machine.AddDisk(DriveRoms(), 9)).Should().Throw<ArgumentException>();
 
         byte[] demo = Image("1541demo", "1541-demo.1540024-02.d64");
@@ -168,7 +168,7 @@ public class C64DiskTests
 
         machine.RemoveDisk(9).Should().BeTrue();
         machine.RemoveDisk(9).Should().BeFalse();
-        machine.Devices.Should().Equal(first.Drive);
+        machine.Devices.Should().Equal(machine.Cassette, first.Drive);
         C64MachineTests.Type(machine, "NEW\rLOAD\"$\",9\r");
         WaitForReady(machine);
         Shows(machine, first, "DEVICE NOT PRESENT");

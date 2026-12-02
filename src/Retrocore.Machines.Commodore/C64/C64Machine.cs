@@ -86,17 +86,24 @@ internal sealed class C64Machine
     /// <param name="model">The VIC-II, which sets the video standard and the clock.</param>
     /// <param name="sid">The SID: the 6581 the 64 shipped with, or the 64C's 8580.</param>
     /// <param name="cia">The CIAs: the first 64s' 6526, or the later 6526A and 8521.</param>
+    /// <param name="cartridge">
+    ///  A cartridge in the expansion port, or null. Its EXROM and GAME lines map its ROM in, and the kernal starts it
+    ///  when its ROML holds <c>CBM80</c>.
+    /// </param>
     public C64Machine(
         C64Roms roms,
         VicIIModel model = VicIIModel.Mos6567R8,
         SidModel sid = SidModel.Mos6581,
-        Cia6526Revision cia = Cia6526Revision.Mos6526)
+        Cia6526Revision cia = Cia6526Revision.Mos6526,
+        C64Cartridge? cartridge = null)
     {
         ArgumentNullException.ThrowIfNull(roms);
         Model = model;
-        Bus = new(roms, model, sid, cia);
+        Bus = new(roms, model, sid, cia, cartridge);
         Processor = new(Bus, ProcessorVariant.Mos6502);
+        Bus.ProgramCounter = () => Processor.Registers.ProgramCounter;
         Processor.Reset();
+        Devices = [Bus.Cassette];
         (_driveStep, _cpuStep) = Bus.Vic.CpuHertz == VicII.PalCpuHertz
             ? (18_000_000L, 17_734_472L)
             : (14_000_000L, 14_318_181L);
@@ -123,7 +130,7 @@ internal sealed class C64Machine
 
         Cbm1541 added = new(roms, Bus.Serial, address);
         _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
-        Devices = [.. _disks.Select(unit => unit.Drive)];
+        Devices = [Bus.Cassette, .. _disks.Select(unit => unit.Drive)];
         return added;
     }
 
@@ -141,7 +148,7 @@ internal sealed class C64Machine
 
         Bus.Serial.Detach(unit.Port);
         _disks = [.. _disks.Where(other => other != unit)];
-        Devices = [.. _disks.Select(unit => unit.Drive)];
+        Devices = [Bus.Cassette, .. _disks.Select(unit => unit.Drive)];
         return true;
     }
 
@@ -188,10 +195,27 @@ internal sealed class C64Machine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Each disk drive, by device number.
+    ///   The Datasette, then each disk drive, by device number.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<IDevice> Devices { get; private set; } = [];
+    public IReadOnlyList<IDevice> Devices { get; private set; }
+
+    /// <summary>
+    ///  Gets the cartridge in the expansion port, or null.
+    /// </summary>
+    public C64Cartridge? Cartridge => Bus.Cartridge;
+
+    /// <summary>
+    ///  Presses the cartridge's freeze button, as an Action Replay's or a Final Cartridge's: it pulls NMI and maps
+    ///  itself in Ultimax, and its code takes over.
+    /// </summary>
+    /// <returns>Whether the cartridge has the button.</returns>
+    public bool FreezeCartridge() => Bus.FreezeCartridge();
+
+    /// <summary>
+    ///  Gets the Datasette.
+    /// </summary>
+    public CommodoreDatasette Cassette => Bus.Cassette;
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;

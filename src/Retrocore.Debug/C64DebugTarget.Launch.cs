@@ -6,6 +6,7 @@ using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Devices;
+using Retrocore.Media.Commodore;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
@@ -190,18 +191,53 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The 1541s' disks: insert, eject and writeProtect. The Datasette and cartridges come once phase C2's later
-    ///   steps give them to the machine.
+    ///   The 1541s' disks (insert, eject and writeProtect), as the VIC-20's are worked, and the Datasette's keys and
+    ///   tape; cartridges come in a later step of phase C4.
     ///  </para>
     /// </remarks>
     public void DeviceAction(IDevice device, string action, JsonObject args)
     {
-        if (device is not CommodoreFloppyDrive drive)
+        if (device is CommodoreFloppyDrive drive)
+        {
+            Vic20DebugTarget.DriveAction(drive, action, args);
+            return;
+        }
+
+        if (device is not CommodoreDatasette deck)
         {
             throw new ArgumentException($"{device.Info.Name} does not support {action}.");
         }
 
-        Vic20DebugTarget.DriveAction(drive, action, args);
+        switch (action)
+        {
+            case "insert":
+                string path = args.String("path") ?? throw new ArgumentException("path is required.");
+                CommodoreTapeMedia.Insert(deck, path);
+                break;
+            case "play":
+                deck.Play();
+                break;
+            case "record":
+                // RECORD over the tape in it at the head, or a blank one put in for it.
+                if (deck.Tape is null)
+                {
+                    deck.Insert(new CommodoreTape(), "Blank tape", "TAP", changed: true);
+                }
+
+                deck.Record();
+                break;
+            case "stop":
+                deck.Stop();
+                break;
+            case "rewind":
+                deck.Rewind();
+                break;
+            case "eject":
+                deck.Eject();
+                break;
+            default:
+                throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
     }
 
     // The folder of the chips: the directory, or its MAME set's folder.

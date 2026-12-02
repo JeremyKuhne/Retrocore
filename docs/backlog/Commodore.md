@@ -535,13 +535,14 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
   PLA's 32 configurations, which match MAME's fuse map of the 906114-01 for every page, read and write, and for the
   VIC-II's reads (`C64PlaTests`; the map shows its I10 is AEC inverted); colour RAM, the I/O pages, the CIAs on IRQ and
   NMI with the TOD at the mains, the keyboard on CIA 1's two ports, RESTORE's pulse, and the serial bus's lines on CIA 2.
-- The VIC-II for the 6567R8, 6567R56A and 6569: the lines and cycles, VC, VCBASE, RC and VMLI (stepping only in
-  display state, so a late bad line shifts its row), the display and idle states, bad lines with BA (cycles 12-54)
-  holding the processor's reads through RDY and AEC, three cycles after BA, keeping them off the bus (the c-accesses
-  before it read `$FF` in light grey), raster interrupts, the vertical border flip-flop and CSEL and RSEL, and the five
-  valid modes. The chip runs each cycle before the processor's half of it, so an open-bus read sees that cycle's fetch.
-  NTSC frames show line 41 on, past the vertical blank. Sprites, their fetches, the light pen, the side-border tricks,
-  and drawing each cycle's dots rather than each line at its end (so a split lands where it is written) are C1c.
+- The VIC-II for the 6567R8, 6567R56A and 6569: the lines and cycles, VC, VCBASE, RC and VMLI (stepping only in display
+  state, so a late bad line shifts its row), the display and idle states, bad lines with BA (cycles 12-54) holding the
+  processor's reads through RDY and AEC, three cycles after BA, keeping them off the bus (the c-accesses before it read
+  `$FF` in light grey, until C1e coloured them from the processor's byte), raster interrupts, the vertical border
+  flip-flop and CSEL and RSEL, and the five valid modes. The chip runs each cycle before the processor's half of it, so
+  an open-bus read sees that cycle's fetch. NTSC frames show line 41 on, past the vertical blank. Sprites, their
+  fetches, the light pen, the side-border tricks, and drawing each cycle's dots rather than each line at its end (so a
+  split lands where it is written) are C1c.
 - The PLA's tests take VA14, VA13, VA12, BA and, for the VIC-II, the port's lines and R/W at every level; the map
   shows a read with BA low selects no I/O, which the held processor makes again once BA is high.
 - Every model reaches `READY.` with 38,911 bytes free on the 901227-03 kernal, and the 6567R8 on -01 and -02 too, the
@@ -701,7 +702,7 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   interrupt two cycles after a read takes back one due. A 6526's timer B underflowing in the cycle of a read still
   interrupts but hides its flag from the next read (cia-timer-oldcias), where it had been dropped. With these, all
   of VICE's CIA programs the list chooses pass.
-- Of the 727 tests, 623 pass, 37 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 632 pass, 28 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly the VIC-II's sprite timing, light pen and raster details, which most
   of the screenshot programs show.
@@ -719,15 +720,25 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   sees the write. Each dot's colour is kept as the register it comes from until then. With it, colorsplit,
   fetchsplit, greydot, rmwtest and rmwtest_ntsc, screenpos and screenpos_ntsc, lp-trigger's test1 and sequencer-bug
   pass, and among the sprite programs all of spriteenable's (PAL, NTSC and NTSC-old) and eleven of spritesplit's.
-- The VIC-II's graphics are drawn by a sequencer, as VICE's x64sc draws them: a shift register that takes the
-  g-access of the cycle before, with XSCROLL, at the chip's cycle start and loads it at the dot XSCROLL gives, with
-  its multicolour flip-flop; the mode bits it takes in steps (MCM for the colours, and ECM and BMM set, at the chip
-  cycle's fifth dot, ECM and BMM clear at its seventh, MCM for the pixels at its eighth); and outside the window and
-  under the vertical border 0s with the matrix and colour bytes it last took, so an open border in bitmap mode shows
-  the last column's colours. A g-access takes BMM set at once and clear a cycle late, and going from a RAM address
-  to the character ROM's the address's low byte from the last cycle's mode. With these, all of border's programs (border-250,
-  border-bm-idle, border-bm-ysh, border-bm-ysh2, border-mcbm, hvborder1 and hvborder2), vicii_reg_timing,
-  videomode2, videomode-z_ntsc and _ntscold, and sbsprf24-163 and -164 pass.
+- The VIC-II's graphics are drawn by a sequencer, as VICE's x64sc draws them: a shift register that takes the g-access
+  of the cycle before, with XSCROLL, at the chip's cycle start and loads it at the dot XSCROLL gives, with its
+  multicolour flip-flop; the mode bits it takes in steps (MCM for the colours, and ECM and BMM set, at the chip cycle's
+  fifth dot, ECM and BMM clear at its seventh, MCM for the pixels at its eighth); and outside the window and under the
+  vertical border 0s with the matrix and colour bytes it last took, so an open border in bitmap mode shows the last
+  column's colours. A g-access takes BMM set at once and clear a cycle late, and going from a RAM address to the
+  character ROM's the address's low byte from the last cycle's mode. With these, all of border's programs (border-250,
+  border-bm-idle, border-bm-ysh, border-bm-ysh2, border-mcbm, hvborder1 and hvborder2), vicii_reg_timing, videomode2,
+  videomode-z_ntsc and _ntscold, and sbsprf24-163 and -164 pass.
+- A c-access before the VIC-II has the bus reads `$FF`, and its colour, which the chip reads on four more lines, from
+  the processor's side of the bus: the low four bits of the byte of RAM at the processor's program counter, as VICE has
+  it, in place of light grey. With it, colorfetchbug's main2, main3 and main4, flibug's blackmail-ee and
+  blackmail-fixed, and fldscroll-2A-60 and -2B-60 pass; colorfetchbug's main still differs in 7 dots of line `$30`'s
+  first characters.
+- A sprite's multicolour flip-flop clears when its multicolour bit changes, as the bits reach the sequencer, so on a
+  switch from hires to multicolour its first pair comes a shift later (two dots with X expansion), as VICE's spritesplit
+  ss-hires-mc and ss-hires-mc-exp show on the 6569; with them all 17 spritesplit programs pass on the 6569. The one
+  sprite program still listed is spritefetchbug's test-136-2a, where the reference shows sprite 0's last multicolour
+  pair before its fetch halts it as hires, the sprite fetch bug, which its readme says varies between machines.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
 - VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and
@@ -752,7 +763,10 @@ Built in steps, each a pull request reviewed before the next (started 2026-12-02
    demo disk runs, and a sample of the `c64_flop` list's fast loaders loads.
 2. **C2b. The Datasette** on the 6510's port and CIA 1's FLAG: LOAD and SAVE to tape, then turbo tapes from the
    `c64_cass` list.
-3. **C2c. `.crt` cartridges:** 8 KB, 16 KB and Ultimax, then the bank-switched types above, from the `c64_cart` list.
+3. **C2c. `.crt` cartridges:** 8 KB, 16 KB and Ultimax, then the bank-switched types that need only ROM and I/O 1
+   (Ocean, Magic Desk, Fun Play, System 3, Dinamic), from the `c64_cart` list.
+4. **C2d. The freezers and flash:** Action Replay, the Final Cartridge and EasyFlash, which need RAM or flash, I/O 2,
+   the freeze button's NMI and their own register sets (split from C2c when it was built).
 
 Fetched for C2 on 2026-12-02, shown before they were fetched: MAME 0.264's `c64`, `c64p` and `c1541` sets into
 `c64-roms`, and MAME 0.202's `c64_flop`, `c64_cass` and `c64_cart` lists into `c64-media`, each with a `README.txt`
@@ -785,6 +799,94 @@ lists the drives.
   PAL, the branch and `main` interleaved on a four-core container, where runs differ by 20%): no measurable cost
   without a drive, about 9-12 times real time on both; about 7 times real time with a 1541 attached.
 - PGO: no refresh. The profile trains Apple II workloads only, and the 6502 core the drive runs on is unchanged.
+
+**C2b built 2026-12-02.** The VIC-20's `CommodoreDatasette` on the 64's cassette port, unchanged: the 6510's port
+senses its keys on bit 4 (low while one is down), runs its motor unless bit 5 drives high (the motor's driver holds
+the pin low as an input, so the motor runs from power-on until the kernal sets the port's direction), and writes with
+bit 3; the tape's read line is CIA 1's FLAG, whose falling edge interrupts. TAP images it saves name the 64 (machine
+0) and its standard. `C64Machine.Cassette`, and `Devices` lists the Datasette first. The debug target works the
+Datasette's keys and tape through its device actions, as the VIC-20's does, and the session's media speed runs the 64
+unthrottled while it plays (Fast, the default); its launch options, `retro/media` and its Machine view row are left
+to C4h (first planned as C4e, which now covers the disks).
+
+- `C64TapeTests`: a program saved to tape loads, runs and verifies on NTSC and PAL, and loads on the other standard;
+  the kernal's interrupt runs the motor only while a key is down; the TAP header names the 64 and its standard.
+- MAME's `c64_cass` list: Mono-64 (TAP), Get Ready to Read (which starts itself) and Smoothtalker (a WAV recording)
+  load and reach their screens, and Jack the Nipper II, the list's turbo tape, loads: the kernal loads its loader,
+  which reads the rest of the tape from RAM in pages 2 and 3, timing the pulses at FLAG, and then the game's own code
+  runs (its screens use its own characters, so the test follows the processor).
+- Run by hand over the whole list, not as a test, for up to 15 emulated minutes each: all ten tapes load and reach
+  their programs (CMK49, Midway Campaign, Poly-64, Robbers, Shado and Speakeasy too). The kernal's loads are slow:
+  Midway Campaign's 16K takes about six minutes.
+- Not modelled: SRQ, which the 64's schematic wires to FLAG with the read line, is pulled by no device yet.
+- Speed, timed once by hand as for C2a (the branch and `main` interleaved, three runs each of NTSC and PAL): no
+  measurable cost, both about 7-13 times real time with the same spread.
+- PGO: no refresh, as for C2a.
+
+**C2c built 2026-12-02.** `C64Cartridge` and `C64CartridgeType`: a cartridge's ROML and ROMH in 8K banks, its EXROM
+and GAME lines, and the bank switching of its type through I/O 1, from the descriptions of VICE's `.crt` format and the
+cartridges' documentation (no VICE or MAME code). `C64Machine` takes one in its constructor, as the VIC-20 does; the
+bus reads ROML and ROMH where the PLA maps them, routes I/O 1 to the cartridge, takes its lines into the PLA, and in
+Ultimax gives the VIC-II ROMH's last 4K at `$3000` of each bank. A reset shows bank 0.
+
+- Read from VICE's `.crt` (header, CHIP packets) or a raw 8K, 16K or Ultimax image, and written back as `.crt`;
+  `FromImages` takes MAME's chips. Types other than these are refused by number.
+- Ocean: the low six bits of a write to `$DE00` choose one of up to 64 banks, which ROML shows and, in 16K mode, ROMH
+  too, as one run: a 256K cartridge's second chip is banks 16-31. Chase HQ II, which selects banks 28-30, reaches its
+  control options only so; read as two chips sharing the bank's low bits, it hung. Magic Desk: bits 0-6 choose the
+  bank, bit 7 takes the cartridge out. Fun Play: bits 3-5 and 0 choose it, `$86` takes it out. System 3: the address
+  written chooses it. Dinamic: the address read chooses it (a debugger's peek does not). A bank number wraps at the
+  next power of two of the cartridge's banks, and a bank a dump leaves out reads as open bus.
+- `C64CartridgeTests`: every kind round-trips through `.crt`; malformed files are refused; the bus maps and switches
+  each type; and a sample of each type from MAME's `c64_cart` list, written as `.crt` and read back, starts and shows
+  its screen: Dead Test (Ultimax), Print Technik Help (8K), Block Copy (16K), Magic Desk and Megafun (Magic Desk),
+  Chase HQ II (Ocean, 256K in 16K mode), Fun Play, the C64 Game System (System 3) and After the War (Dinamic). The
+  cartridges' boards come from MAME 0.202's `c64_cart.xml`, fetched into `c64-media/hash`, shown before fetching;
+  without it, the list or the 64's ROMs, those tests are inconclusive.
+- Run by hand, not as tests: Batman, Robocop 2, Shadow of the Beast (Ocean), Last Ninja Remix (System 3), the Magic
+  Desk games and Power Play start too. The Terminator 2 multicart (Ocean, 512K) has not been seen to start: it runs
+  its own code in ROML with the screen blank, which is not yet looked into.
+- The debugger's launch option for a cartridge is left to C4h (first planned as C4e, which now covers the disks).
+- Speed, timed by hand as for C2b, against C2b's head (three interleaved rounds of three runs each of NTSC and PAL,
+  ten emulated seconds after `READY.`): no measurable cost, the branch's medians 9.5 (NTSC) and 10.3 (PAL) times real
+  time against C2b's 9.8 and 10.0. The per-cycle paths change only where the PLA maps the cartridge.
+- PGO: no refresh, as for C2a.
+
+**C2d built 2026-12-02.** The freezers and EasyFlash, in `C64Cartridge` with four more `C64CartridgeType`s: the bus
+gives the cartridge I/O 2 as well as I/O 1, writes to ROML and ROMH in Ultimax, and its NMI line, and
+`C64Machine.FreezeCartridge` presses a freezer's button, which pulls NMI; the cartridge maps itself in Ultimax only
+when the processor then reads the NMI vector at `$FFFA`, so the interrupted program finishes with its memory intact.
+
+- Action Replay (4.x to 6, VICE type 1): 32K in four banks and 8K of RAM; its control register at I/O 1 sets GAME (bit
+  0, low when set), EXROM (bit 1), the bank (bits 3-4) and RAM in ROML's place (bit 5), ends a freeze (bit 6) and takes
+  the cartridge out until a reset or a freeze (bit 2); a freeze clears it; I/O 2 shows ROML's or the RAM's last page,
+  and ROMH shows ROML's bank. The Final Cartridge and II (13): 16K, switched off by any access to I/O 1 and on by any to
+  I/O 2, both showing ROML's last 512 bytes: BASIC's vectors point into its I/O 2 page, and a call there switches it on.
+  The Final Cartridge III (3): four 16K banks and a register at `$DFFF` (the bank, EXROM, GAME, NMI while bit 6 is low,
+  and bit 7 hiding it until a reset or a freeze). EasyFlash (32): 64 banks of ROML and ROMH, `$DE00` the bank and
+  `$DE02` the lines, booting in Ultimax by its jumper, and 256 bytes of RAM at I/O 2; its flash is read as ROM.
+- `C64CartridgeTests`: the four types round-trip through `.crt`; each type's registers and the RAM, and each freezer's
+  NMI and its Ultimax at the vector fetch, are checked on the bus; Action Replay v5 and v6 start to their menus; v5's
+  freeze stops BASIC in the freezer's menu, whose F3 restarts the frozen program with its screen back, BASIC then
+  answering a PRINT; the Final Cartridge hooks BASIC's vectors into its I/O 2 page and BASIC runs; the Final Cartridge
+  III's desktop and Prince of Persia's menu (EasyFlash) draw their bitmaps, counted by pixel.
+- Not modelled: writing EasyFlash's flash (the AM29F040's commands) and its boot jumper (always fitted here), the
+  Action Replay Mk2-Mk4 boards and other freezers. The Final Cartridge III's and Final Cartridge's freezes are
+  modelled but tested only on the bus, not through their ROMs. The bus maps a freeze in at any processor read of
+  `$FFFA` while it is pending, which in practice is the NMI vector fetch; with NMI already held low, as by an
+  unacknowledged CIA 2, it waits for the next NMI the processor takes. Unchecked: whether a Final Cartridge III
+  freeze selects bank 0 (here it keeps its bank).
+- Speed, timed by hand as for C2c, against C2c's head timed again alongside, twice: the cartridge's NMI line, which
+  the 64 now reads each cycle, and the freeze's check of the processor's reads cost little if anything. The medians
+  were 9.7 and 10.0 (NTSC) against C2c's 9.7 and 10.2, and 10.9 and 10.5 (PAL) against 11.3 and 11.0: within the
+  four-core container's noise, though PAL came out 3.5% and 4.5% slower.
+- PGO: no refresh. The profile trains Apple II workloads only, which never reach the 64's bus, where the new checks
+  are; the 6502 core is unchanged.
+
+**C2 done 2026-12-02.** Its "Done when" holds: LOAD and SAVE work to tape (C2b) and disk (C2a), the 1541 demo disk
+runs, a sample of disk fast loaders (C2a) and the `c64_cass` list's turbo tape (C2b) load, and a sample of each
+cartridge type the section lists starts (C2c, C2d). The debugger's launch options for disks are C4e's, and for
+tapes and cartridges C4h's.
 
 #### C3. ROM sources
 
@@ -824,8 +926,12 @@ as V6 was:
 4. **C4d. BASIC at source level**, from C3a's `C64/Basic.asm`, tied to BASIC's bank, and the kernal's once C3b's
    source is on `main`.
 5. **C4e. Disks**, `.d64` and `.g64` in Start Machine, the Machine view and the Desktop, with C2a's 1541s.
-6. **C4f. Tape and cartridges**, `.tap` and `.crt` in Start Machine and the Machine view, once C2b's and C2c's pieces
-   are on `main`.
+6. **C4f. One ROM rule for the Commodores.** The PET, the VIC-20 and the 64 choose MAME's dumps or the SDK's build
+   by one rule, `roms` (`auto`, `sdk` or `dumps`), then `romDirectory`, the machine's variable and the cache's
+   folder; the 64 runs from the SDK's build without dumps. Every other machine is to follow the same rule.
+7. **C4g. The kernal at source level**, from C3b's `C64/Kernal.asm`, and the 64's DAP scripts in CI.
+8. **C4h. Tape and cartridges**, `.tap` and `.crt` in Start Machine, the Machine view and the Desktop, with C2b's
+   Datasette and C2c's and C2d's cartridges.
 
 Until C3b's kernal source is on `main`, the 64 runs MAME's `c64` set only (`romDirectory` or `RETROCORE_C64_ROMS`), so
 its DAP scripts are not in CI, which has no dumps; the kernal has no source to step through, and the debugger steps
@@ -874,7 +980,7 @@ the 64's DAP scripts in `docs/Development.md`.
   those two small methods unmatched, a negligible part of a frame beside the machine's own stepping, so the Apple II
   profile needs no refresh. Revisit once C3b lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
 - Still to come: C4d, BASIC at source level from C3a's source; C4e, `.tap`, `.crt`, `.d64` and `.g64` in Start
-  Machine and the Desktop once C2's pieces are on `main` (since split into C4e, the disks, and C4f, tape and
+  Machine and the Desktop once C2's pieces are on `main` (since split into C4e, the disks, and C4h, tape and
   cartridges); and the kernal at source level, and the DAP scripts in CI,
   once C3b's kernal lets the 64 start without dumps.
 
@@ -896,7 +1002,8 @@ extension's and the Desktop's Add Card offer the 1541 for the 64 but not the 154
 blank disk, saves a program and the D64 image, lists the directory, and loads and runs the program. PGO: no refresh; no
 6502, Apple II, emulation or Desktop drawing path changed, and the VIC-20's drive helpers became shared: its launch's
 unit parsing moved into DiskUnits, and DiskState gained a static overload that takes the drives, with the same checks
-and messages. Still to come: C4f, `.tap` and `.crt`, once C2b's Datasette and C2c's cartridges are on `main`.
+and messages. Still to come: C4f, one ROM rule for the Commodores; C4g, the kernal at source level and the DAP scripts
+in CI; and C4h, `.tap` and `.crt` with C2's Datasette and cartridges, now on `main`.
 
 ### The Commodore 128
 

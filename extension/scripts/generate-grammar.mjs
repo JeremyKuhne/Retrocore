@@ -403,7 +403,7 @@ const grammar = {
                     name: "comment.line.documentation.retrocore",
                     patterns: [
                         {
-                            match: "\\G[ \\t]*((?i:In|Out|Flags|Errors|Uses|Keeps|Entry|Calls|Cycles|Stack|Model|Parameters|Members|Example|See(?: also)?|Deprecated|Inherit|Include)):",
+                            match: "\\G[ \\t]*((?i:In|Out|Flags|Errors|Uses|Keeps|Entry|Calls|Cycles|Stack|Model|Parameters|Members|Example|See(?: also)?|Deprecated|Inherit|Include|Also)):",
                             captures: { "1": { name: "keyword.other.documentation.retrocore" } }
                         },
                         { match: "<(?![\\s=\\d])[^<>]+>", name: "markup.underline.link.retrocore" },

@@ -1,8 +1,8 @@
 # Bibliography
 
 The documents that the SDK's sources take historical names from. A `;; Also:` entry cites them by key, as
-`;; Also: COUT (A2RM78)`: hover shows the document, and the lint reports a key that is not in this table. See
-[DocComments.md](DocComments.md) (section 2.4).
+`;; Also: COUT (A2RM78)`: hover on the key for a link to this bibliography in Markdown Preview. The lint
+reports a key that is not in this table. See [DocComments.md](DocComments.md) (section 2.4).
 
 The language server reads this table from the SDK's copy of this file. A `Bibliography.md` at the root of a
 workspace adds documents of its own, or replaces a key, with the same columns.

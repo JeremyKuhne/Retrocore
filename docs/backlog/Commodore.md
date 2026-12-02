@@ -685,9 +685,9 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   line is lost, and a pin held low latches X `$D1` in the frame's second cycle. In the cycle a late bad line starts in
   idle state, the g-access is still idle and reads `$38FF`, leaving VC and VMLI, which vsp-tester measures and six of
   the dmadelay programs, two fldscroll ones and colorfetchbug's bitmap show. spritegap3's log matches the 6569R1 dump,
-  which the program accepts as a 6569; the R3 dump differs only for sprite 0 at X 0, unexplained. Still failing:
-  spriteenable, whose 15 programs differ only where `$D021` writes land, three dots later than on the chip, and
-  spritesplit, whose colour writes land the same three dots late before its sprites can be judged.
+  which the program accepts as a 6569; the R3 dump differs only for sprite 0 at X 0, unexplained. Still failing, for the
+  colour timing the border and video mode work owns: a `$D020` or `$D021` write shows from the last 3 dots of its own
+  cycle on the chip, which is all that spriteenable's 15 programs now differ by, and spritesplit's first difference.
 - Of the 727 tests, 537 pass, 123 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: CNT, reading `$DD0D` and timer details in some of VICE's programs;

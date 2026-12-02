@@ -589,8 +589,8 @@ public class VicIISpriteTests
     }
 
     /// <summary>
-    ///  A fall in the frame's last line is lost, but for its first cycle, and a pin held low into the next frame
-    ///  latches X $D1 and line 0 in the frame's second cycle.
+    ///  A fall in the frame's last line, latching after the line's first cycle, is lost, and a pin held low into the
+    ///  next frame latches X $D1 and line 0 in the frame's second cycle.
     /// </summary>
     [TestMethod]
     public void LightPenHeldLowLatchesAtTheFrameStart()

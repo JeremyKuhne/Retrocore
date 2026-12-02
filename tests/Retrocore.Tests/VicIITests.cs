@@ -287,7 +287,7 @@ public class VicIITests
 
         // The g-access of cycle 30, where the bad line starts, is still idle and leaves VMLI, so the c-access of cycle c
         // fills slot c - 30, which the g-access of cycle c + 1 draws at column c - 15. The chip has the bus for the
-        // c-accesses from cycle 33, so slots 0-2 read $FF and light grey and slot 3 the matrix's fourth byte.
+        // c-accesses from cycle 33, so slots 0-2 read $FF and light grey, slot 3 $0403 (character 0) and slot 4 $0404.
         int[] columns = [.. Enumerable.Range(15, 5).Select(column => vic.ScannedColour(32 + (column * 8), 35))];
         columns.Should().Equal(15, 15, 15, 6, 7);
         vic.ScannedColour(32, 35).Should().Be(6, "the columns before are idle");

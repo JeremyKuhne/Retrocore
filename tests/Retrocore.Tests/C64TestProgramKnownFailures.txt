@@ -49,35 +49,35 @@ screenshot|VICII/split-tests/fetchsplit/fetchsplit.prg|vicii-pal vicii-old warn:
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntscold|the VIC-II; 2851 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntsc|the VIC-II; 2817 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-pal vicii-old|the VIC-II; 1817 pixels differ
-screenshot|VICII/spriteenable/spriteenable1.prg|vicii-pal warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 86 pixels differ
-screenshot|VICII/spriteenable/spriteenable1_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 86 pixels differ
-screenshot|VICII/spriteenable/spriteenable1_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 86 pixels differ
-screenshot|VICII/spriteenable/spriteenable2.prg|vicii-pal warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 218 pixels differ
-screenshot|VICII/spriteenable/spriteenable2_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 218 pixels differ
-screenshot|VICII/spriteenable/spriteenable2_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 218 pixels differ
-screenshot|VICII/spriteenable/spriteenable3.prg|vicii-pal warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 86 pixels differ
-screenshot|VICII/spriteenable/spriteenable3_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 86 pixels differ
-screenshot|VICII/spriteenable/spriteenable3_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 86 pixels differ
-screenshot|VICII/spriteenable/spriteenable4.prg|vicii-pal warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 86 pixels differ
-screenshot|VICII/spriteenable/spriteenable4_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 86 pixels differ
-screenshot|VICII/spriteenable/spriteenable4_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 86 pixels differ
-screenshot|VICII/spriteenable/spriteenable5.prg|vicii-pal warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 86 pixels differ
-screenshot|VICII/spriteenable/spriteenable5_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 86 pixels differ
-screenshot|VICII/spriteenable/spriteenable5_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II: background colour writes land 1-3 dots off; 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable1.prg|vicii-pal warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable1_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable1_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable2.prg|vicii-pal warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable2_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable2_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable3.prg|vicii-pal warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable3_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable3_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable4.prg|vicii-pal warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable4_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable4_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable5.prg|vicii-pal warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable5_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
+screenshot|VICII/spriteenable/spriteenable5_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing); 86 pixels differ
 screenshot|VICII/spritefetchbug/test-136-2a.prg|vicii-pal vicii-old|the VIC-II; 3250 pixels differ
-screenshot|VICII/spritesplit/ss-exp-unexp-hires.prg|vicii-pal vicii-old|the VIC-II: colour writes land 3 dots late, then the sprites; 4890 pixels differ
-screenshot|VICII/spritesplit/ss-exp-unexp-mc.prg|vicii-pal vicii-old|the VIC-II: colour writes land 3 dots late, then the sprites; 4890 pixels differ
-screenshot|VICII/spritesplit/ss-hires-color.prg|vicii-pal vicii-old|the VIC-II: colour writes land 3 dots late, then the sprites; 5308 pixels differ
-screenshot|VICII/spritesplit/ss-hires-mc-exp.prg|vicii-pal vicii-old|the VIC-II: colour writes land 3 dots late, then the sprites; 7530 pixels differ
-screenshot|VICII/spritesplit/ss-hires-mc.prg|vicii-pal vicii-old|the VIC-II: colour writes land 3 dots late, then the sprites; 5374 pixels differ
-screenshot|VICII/spritesplit/ss-mc-color0.prg|vicii-pal vicii-old|the VIC-II: colour writes land 3 dots late, then the sprites; 5308 pixels differ
-screenshot|VICII/spritesplit/ss-mc-color1.prg|vicii-pal vicii-old|the VIC-II: colour writes land 3 dots late, then the sprites; 5308 pixels differ
-screenshot|VICII/spritesplit/ss-mc-color2.prg|vicii-pal vicii-old|the VIC-II: colour writes land 3 dots late, then the sprites; 5308 pixels differ
-screenshot|VICII/spritesplit/ss-mc-hires-exp.prg|vicii-pal vicii-old|the VIC-II: colour writes land 3 dots late, then the sprites; 10490 pixels differ
-screenshot|VICII/spritesplit/ss-mc-hires.prg|vicii-pal vicii-old|the VIC-II: colour writes land 3 dots late, then the sprites; 8526 pixels differ
-screenshot|VICII/spritesplit/ss-unexp-exp-hires.prg|vicii-pal vicii-old|the VIC-II: colour writes land 3 dots late, then the sprites; 4890 pixels differ
-screenshot|VICII/spritesplit/ss-unexp-exp-mc.prg|vicii-pal vicii-old|the VIC-II: colour writes land 3 dots late, then the sprites; 4890 pixels differ
-screenshot|VICII/spritesplit/ss-xpos.prg|vicii-pal vicii-old|the VIC-II: colour writes land 3 dots late, then the sprites; 4890 pixels differ
+screenshot|VICII/spritesplit/ss-exp-unexp-hires.prg|vicii-pal vicii-old|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing), then the sprites; 4890 pixels differ
+screenshot|VICII/spritesplit/ss-exp-unexp-mc.prg|vicii-pal vicii-old|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing), then the sprites; 4890 pixels differ
+screenshot|VICII/spritesplit/ss-hires-color.prg|vicii-pal vicii-old|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing), then the sprites; 5308 pixels differ
+screenshot|VICII/spritesplit/ss-hires-mc-exp.prg|vicii-pal vicii-old|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing), then the sprites; 7530 pixels differ
+screenshot|VICII/spritesplit/ss-hires-mc.prg|vicii-pal vicii-old|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing), then the sprites; 5374 pixels differ
+screenshot|VICII/spritesplit/ss-mc-color0.prg|vicii-pal vicii-old|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing), then the sprites; 5308 pixels differ
+screenshot|VICII/spritesplit/ss-mc-color1.prg|vicii-pal vicii-old|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing), then the sprites; 5308 pixels differ
+screenshot|VICII/spritesplit/ss-mc-color2.prg|vicii-pal vicii-old|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing), then the sprites; 5308 pixels differ
+screenshot|VICII/spritesplit/ss-mc-hires-exp.prg|vicii-pal vicii-old|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing), then the sprites; 10490 pixels differ
+screenshot|VICII/spritesplit/ss-mc-hires.prg|vicii-pal vicii-old|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing), then the sprites; 8526 pixels differ
+screenshot|VICII/spritesplit/ss-unexp-exp-hires.prg|vicii-pal vicii-old|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing), then the sprites; 4890 pixels differ
+screenshot|VICII/spritesplit/ss-unexp-exp-mc.prg|vicii-pal vicii-old|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing), then the sprites; 4890 pixels differ
+screenshot|VICII/spritesplit/ss-xpos.prg|vicii-pal vicii-old|the VIC-II: a $D020 or $D021 write shows from the last 3 dots of its own cycle on the chip (colour timing), then the sprites; 4890 pixels differ
 screenshot|VICII/vicii_timing/vicii_reg_timing-a5.prg|vicii-pal vicii-old warn:vicfetch comment:unsafe reference|the VIC-II; 66161 pixels differ
 screenshot|VICII/vicii_timing/vicii_reg_timing-ff.prg|vicii-pal vicii-old warn:vicfetch comment:unsafe reference|the VIC-II; 66063 pixels differ
 screenshot|VICII/vicii_timing/vicii_reg_timing.prg|vicii-pal vicii-old warn:vicfetch comment:unsafe reference|the VIC-II; 66168 pixels differ

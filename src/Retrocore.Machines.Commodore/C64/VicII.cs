@@ -32,17 +32,17 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   is on three s-accesses of its data, in the second half of that cycle and both halves of the next; BA falls three
 ///   cycles before the p-access, and the chip has the bus for the s-accesses' second halves once BA has been low for
 ///   three cycles. Before then, and without DMA, a second half latches the chip's data bus, <c>$FF</c> unless the
-///   processor reads or writes a register in that cycle, and the first half reads <c>$3FFF</c>; so a sprite started
-///   before its first fetch shows <c>$FF</c>, the idle byte and <c>$FF</c>, and one whose DMA turns on late shows
-///   <c>$FF</c> first, as VICE's spritegap, spriteenable and fuxxortest programs show. DMA turns on in cycle 55 or 56
-///   of a line whose low eight bits are the sprite's Y (and the sprite enabled), with MCBASE cleared and the Y expansion
-///   flip-flop set; the flip-flop toggles in cycle 56 while DMA and Y expansion are on; in cycle 58 MC takes MCBASE and
-///   the sprite shows from the next line; and in cycle 16 MCBASE takes MC while the flip-flop is set, the DMA stopping
-///   at 63. Clearing Y expansion in cycle 15 crunches the sprite (see <c>Write</c>). Bauer stops the display at 63 too,
-///   but that would cut the 21st line, fetched in the line before; here the display stops in cycle 58 of a line
-///   without DMA, so a sprite shows on the 21 lines after its Y. Those are the 6569's cycles: the 6567s' p- and
-///   s-accesses, their BA and the DMA check come a cycle later, each wrapping at the line's end, and the 6567R8's
-///   display check too, in cycle 59, as VICE's spritesteal and spritex programs measure.
+///   processor reads or writes a register in that cycle, and without DMA the first half reads <c>$3FFF</c>; so a sprite
+///   started before its first fetch shows <c>$FF</c>, the idle byte and <c>$FF</c>, and one whose DMA turns on late
+///   shows <c>$FF</c> first, as VICE's spritegap, spriteenable and fuxxortest programs show. DMA turns on in cycle 55
+///   or 56 of a line whose low eight bits are the sprite's Y (and the sprite enabled), with MCBASE cleared and the Y
+///   expansion flip-flop set; the flip-flop toggles in cycle 56 while DMA and Y expansion are on; in cycle 58 MC takes
+///   MCBASE and the sprite shows from the next line; and in cycle 16 MCBASE takes MC while the flip-flop is set, the
+///   DMA stopping at 63. Clearing Y expansion in cycle 15 crunches the sprite (see <c>Write</c>). Bauer stops the
+///   display at 63 too, but that would cut the 21st line, fetched in the line before; here the display stops in cycle
+///   58 of a line without DMA, so a sprite shows on the 21 lines after its Y. Those are the 6569's cycles: the 6567s'
+///   p- and s-accesses, their BA and the DMA check come a cycle later, each wrapping at the line's end, and the
+///   6567R8's display check too, in cycle 59, as VICE's spritesteal and spritex programs measure.
 ///  </para>
 ///  <para>
 ///   The raster counter reads the line, and in the first cycle of line 0 still the frame's last line. A raster
@@ -169,8 +169,8 @@ public sealed class VicII : IVideoSource
     private byte _spriteExpand;
     private byte _spriteMulticolour;
 
-    // The sprite (times 32) and shift of an s-access without DMA in the last cycle's second half, or -1, and the
-    // chip's data bus in the processor's half of the cycle: $FF, or the byte of a register access.
+    // The sprite (times 32) and shift of an s-access in the last cycle's second half that latched the bus, or -1, and
+    // the chip's data bus in the processor's half of the cycle: $FF, or the byte of a register access.
     private int _spriteLatch = -1;
     private byte _registerBus = 0xFF;
 
@@ -478,8 +478,8 @@ public sealed class VicII : IVideoSource
             }
         }
 
-        // A sprite's s-access without DMA in the last cycle's second half latched the chip's data bus: $FF, or the byte
-        // the processor read from or wrote to a register in that cycle.
+        // A sprite's s-access in the last cycle's second half, without DMA or the bus, latched the chip's data bus: $FF,
+        // or the byte the processor read from or wrote to a register in that cycle.
         if (_spriteLatch >= 0)
         {
             LatchSprite(_sprites[_spriteLatch >> 5], _spriteLatch & 31, _registerBus);
@@ -595,10 +595,11 @@ public sealed class VicII : IVideoSource
     }
 
     // The light pen latches in the cycle after its pin falls, once a frame: X is the chip's cycle's first X (four dots
-    // into ours; on the 6567R8 four dots before it in cycles 63-65, which repeat X) plus four, halved, and Y the raster
-    // counter. A fall in the frame's last line is lost, but in its first cycle. In the frame's second cycle the latch
-    // is freed, and a pin still held low latches X $D1 ($D5 on the 6567R8) and line 0 again. Each latch raises the
-    // interrupt. VICE's lp-trigger, lplatency and split-tests lightpen programs measure these.
+    // into our cycle, but on the 6567R8 four dots before our cycle's first in cycles 63-65, which repeat X) plus four,
+    // halved, and Y the raster counter. A latch while the raster counter reads the frame's last line is lost unless it
+    // is in a line's first cycle (line 0's included, whose counter still reads the last line). In the frame's second
+    // cycle the latch is freed, and a pin still held low latches X $D1 ($D5 on the 6567R8) and line 0 again. Each
+    // latch raises the interrupt. VICE's lp-trigger, lplatency and split-tests lightpen programs measure these.
     private void UpdateLightPen(int cycle)
     {
         if (_line == 0 && cycle == 2)

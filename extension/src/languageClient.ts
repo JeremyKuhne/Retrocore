@@ -158,7 +158,8 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
             if (event.affectsConfiguration("retrocore.lint.unlinkedNameWords")) updateWords();
         }),
         vscode.workspace.onDidChangeWorkspaceFolders(updateWords),
-        vscode.commands.registerCommand("retrocore.lint.addUnlinkedNameWord", addUnlinkedNameWord));
+        vscode.commands.registerCommand("retrocore.lint.addUnlinkedNameWord", addUnlinkedNameWord),
+        vscode.commands.registerCommand(openBibliographyCommand, openBibliography));
 
     let current = host;
     const start = async (from: string = current): Promise<void> => {
@@ -235,6 +236,32 @@ async function addUnlinkedNameWord(word?: unknown, scope?: unknown): Promise<boo
     return true;
 }
 
+const openBibliographyCommand = "retrocore.openBibliography";
+
+function bibliographyUri(target: string): vscode.Uri | undefined {
+    const uri = vscode.Uri.parse(target);
+    return uri.scheme === "file" && !uri.query && path.basename(uri.fsPath) === "Bibliography.md" ? uri : undefined;
+}
+
+async function openBibliography(target: unknown): Promise<void> {
+    const uri = typeof target === "string" ? bibliographyUri(target) : undefined;
+    if (uri === undefined) throw new Error("Retrocore: expected a local Bibliography.md file.");
+    await vscode.commands.executeCommand("markdown.showPreview", uri);
+}
+
+function bibliographyPreviewHover(hover: vscode.Hover | null | undefined): typeof hover {
+    const contents = hover?.contents.length === 1 ? hover.contents[0] : undefined;
+    if (!(contents instanceof vscode.MarkdownString)) return hover;
+    // Replace only the server's link-only citation hover; never trust Markdown from source comments.
+    const target = /^\[Open bibliography\]\(<(file:\/\/[^<>\r\n]+#L[1-9]\d*)>\)$/.exec(contents.value)?.[1];
+    if (target === undefined || bibliographyUri(target) === undefined) return hover;
+
+    const command = vscode.Uri.from({ scheme: "command", path: openBibliographyCommand, query: JSON.stringify([target]) });
+    const preview = new vscode.MarkdownString(`[Open bibliography](${command})`);
+    preview.isTrusted = { enabledCommands: [openBibliographyCommand] };
+    return new vscode.Hover(preview, hover?.range);
+}
+
 async function startFrom(context: vscode.ExtensionContext, host: string, watchers: vscode.FileSystemWatcher[]): Promise<void> {
     let server = host;
     try {
@@ -253,7 +280,11 @@ async function startFrom(context: vscode.ExtensionContext, host: string, watcher
     };
     const clientOptions: LanguageClientOptions = {
         documentSelector,
-        synchronize: { fileEvents: watchers }
+        synchronize: { fileEvents: watchers },
+        middleware: {
+            provideHover: async (document, position, token, next) =>
+                bibliographyPreviewHover(await next(document, position, token))
+        }
     };
     const started = new LanguageClient("retrocore", "Retrocore Assembly", serverOptions, clientOptions);
     client = started;

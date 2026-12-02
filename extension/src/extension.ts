@@ -26,8 +26,9 @@ import { registerToolStatus } from "./toolStatus";
 import { panelKeyCode, webviewHtml } from "./display";
 import { PictureCache } from "./pictures";
 import { groupCycleLines, type CycleLine } from "./cycles";
+import { extendMarkdownIt } from "./bibliographyPreview";
 
-export function activate(context: vscode.ExtensionContext): void {
+export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: typeof extendMarkdownIt } {
     const targets = registerActiveTarget(context);
     registerProjectLanguage(context, targets);
     // The first start, queued as a restart is, so a restart asked for during it waits for it.
@@ -420,6 +421,7 @@ export function activate(context: vscode.ExtensionContext): void {
             };
         }
     }));
+    return { extendMarkdownIt };
 }
 
 /** The prefix of an Apple session's own requests: apple3 for the Apple III, apple2 for the II family. */

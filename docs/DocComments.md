@@ -269,7 +269,9 @@ CharacterOut = $FDED
   the bibliography (`COUT (A2RM78, A2RM79)`). A definition may have several names.
 - **The bibliography** is the table in [Bibliography.md](Bibliography.md), which the SDK ships. A
   `Bibliography.md` in a source's folder, or any folder above it, adds documents of its own or replaces a key.
-  Hover shows each key's title, publisher and year.
+  Hover on a definition lists the historical names without citations. In the source comment, hover on a key
+  for an **Open bibliography** link to the cited row in VS Code's Markdown Preview. Go to Definition opens
+  the same row in the Markdown source.
 - **The assembler** reads `Also:` sections and resolves an old name to its definition wherever no symbol has
   that name, so a listing typed in from a book (`jsr COUT`) assembles. A definition of the same name wins. An
   old name that two definitions in the assembly give is an error where code uses it, naming both. Old names are

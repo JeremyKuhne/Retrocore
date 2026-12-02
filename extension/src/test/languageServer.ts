@@ -33,6 +33,7 @@ export async function testLanguageServer(root: string): Promise<void> {
 
     const folder = path.join(root, "artifacts", "vscode-m1-tests", "language-server");
     fs.mkdirSync(folder, { recursive: true });
+    await testBibliographyPreview(folder);
     fs.writeFileSync(path.join(folder, "equates.retrocore.asm"),
         "; Keyboard data, bit 7 set when a key is waiting.\nKBD = $C000\n\n.macro show value\n    lda #value\n.endmacro\n");
     const mainPath = path.join(folder, "main.retrocore.asm");
@@ -286,6 +287,49 @@ export async function testLanguageServer(root: string): Promise<void> {
     });
     assert.ok(overlaySymbols.length > 0, "The server outlines a MACRO-10 source.");
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+}
+
+async function testBibliographyPreview(folder: string): Promise<void> {
+    const fixture = path.join(folder, "citations (preview)");
+    fs.mkdirSync(fixture, { recursive: true });
+    const bibliography = path.join(fixture, "Bibliography.md");
+    fs.writeFileSync(bibliography,
+        "# Bibliography\n\n| Key | Title | Year | Publisher | Link |\n| --- | --- | --- | --- | --- |\n"
+        + "| FIRSTBOOK | First book | 1976 | Example | |\n"
+        + "| TESTBOOK | Test book | 1978 | Example | <https://example.com/book> |\n");
+    const source = path.join(fixture, "citations.retrocore.asm");
+    fs.writeFileSync(source, ";; Prints a byte.\n;; Also: PRINTBYTE (TESTBOOK)\nPrintByte:\n    rts\n");
+    const document = await vscode.workspace.openTextDocument(source);
+    await vscode.window.showTextDocument(document);
+
+    const key = document.lineAt(1).text.indexOf("TESTBOOK");
+    const citation = await until("citation hover", async () => {
+        const found = await vscode.commands.executeCommand<vscode.Hover[]>(
+            "vscode.executeHoverProvider", document.uri, new vscode.Position(1, key));
+        return found[0];
+    });
+    assert.deepEqual(citation.range, new vscode.Range(1, key, 1, key + "TESTBOOK".length));
+    const content = citation.contents[0];
+    assert.ok(content instanceof vscode.MarkdownString);
+    const link = /^\[Open bibliography\]\(command:(retrocore\.openBibliography)\?([^)]+)\)$/.exec(content.value);
+    assert.ok(link, content.value);
+    assert.deepEqual(content.isTrusted, { enabledCommands: [link[1]] });
+    const args: unknown[] = JSON.parse(decodeURIComponent(link[2]));
+    assert.equal(args.length, 1);
+    assert.ok(typeof args[0] === "string");
+    const destination = vscode.Uri.parse(args[0]);
+    assert.equal(destination.fsPath, vscode.Uri.file(bibliography).fsPath);
+    assert.equal(destination.fragment, "L6");
+
+    const markdown = await vscode.workspace.openTextDocument(bibliography);
+    const rendered = await vscode.commands.executeCommand<string>("markdown.api.render", markdown);
+    assert.match(rendered, /<tr\b[^>]*\bid="L6"[^>]*>\s*<td>TESTBOOK<\/td>/);
+
+    await vscode.commands.executeCommand(link[1], ...args);
+    const preview = await until("Bibliography.md Markdown Preview tab", () => vscode.window.tabGroups.activeTabGroup.tabs
+        .find(tab => tab.input instanceof vscode.TabInputWebview && tab.label.includes("Bibliography.md")));
+    assert.ok(preview.isActive);
+    await vscode.window.tabGroups.close(preview);
 }
 
 async function testProcedureFixtures(configured: string, broken: string, diskFolder: string): Promise<void> {

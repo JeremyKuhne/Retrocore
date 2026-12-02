@@ -807,7 +807,7 @@ bit 3; the tape's read line is CIA 1's FLAG, whose falling edge interrupts. TAP 
 0) and its standard. `C64Machine.Cassette`, and `Devices` lists the Datasette first. The debug target works the
 Datasette's keys and tape through its device actions, as the VIC-20's does, and the session's media speed runs the 64
 unthrottled while it plays (Fast, the default); its launch options and Machine view row are left to C4h (first planned
-as C4e, which now covers the disks, and gave it `retro/media` beside them).
+as C4e, which now covers the disks and works the Datasette through `retro/media` beside them).
 
 - `C64TapeTests`: a program saved to tape loads, runs and verifies on NTSC and PAL, and loads on the other standard;
   the kernal's interrupt runs the motor only while a key is down; the TAP header names the 64 and its standard.

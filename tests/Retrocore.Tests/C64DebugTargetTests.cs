@@ -396,7 +396,7 @@ public sealed class C64DebugTargetTests
     /// <summary>
     ///  The launch's <c>diskUnits</c> and <c>disks</c> put 1541s on the serial bus; the Machine view adds and removes
     ///  them, a saved machine's cards come back, and <c>retro/media</c> puts disks in them, protects them and takes
-    ///  them out.
+    ///  them out, and works the Datasette beside them.
     /// </summary>
     [TestMethod]
     public void DrivesJoinTheSerialBus()
@@ -436,7 +436,9 @@ public sealed class C64DebugTargetTests
             JsonObject recording = target.Requests["retro/media"](new() { ["action"] = "record" });
             (recording["cassette"] as JsonObject)?.Bool("recording").Should().BeTrue("RECORD over a blank tape");
             target.Requests["retro/media"](new() { ["action"] = "stop", ["device"] = "cassette" });
+            target.Machine.Bus.Cassette.Mode.Should().Be(TapeMode.Stopped);
             target.Requests["retro/media"](new() { ["action"] = "eject", ["device"] = "cassette", ["discard"] = true });
+            target.Machine.Bus.Cassette.Tape.Should().BeNull("the blank tape, discarded");
 
             target.HardwareAction("serial9", "add1541", []);
             target.HardwareAction("serial10", "removeCard", []);

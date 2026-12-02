@@ -303,7 +303,7 @@ function draw(frame){
     }
     if(!iie){
         const media=frame.media;
-        // The Apple-1 has a cassette and no disks; the VIC-20's one Datasette has keys, as the PET's have.
+        // The Apple-1 has a cassette and no disks; the VIC-20's and the 64's one Datasette has keys, as the PET's have.
         const cassette=media?.cassette;
         const state=cassette?.recording?'recording':cassette?.mode===undefined||cassette.mode==='playing'?'playing':'stopped';
         const tape=cassette?.path?['Tape '+state+(cassette.motor?' · motor on':'')]:[];

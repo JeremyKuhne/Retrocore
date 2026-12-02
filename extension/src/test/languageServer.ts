@@ -330,6 +330,19 @@ async function testBibliographyPreview(folder: string): Promise<void> {
         .find(tab => tab.input instanceof vscode.TabInputWebview && tab.label.includes("Bibliography.md")));
     assert.ok(preview.isActive);
     await vscode.window.tabGroups.close(preview);
+
+    const config = vscode.workspace.getConfiguration("markdown.preview", markdown);
+    const setting = "scrollPreviewWithEditor";
+    const previous = config.inspect<boolean>(setting)?.globalValue;
+    try {
+        await config.update(setting, false, vscode.ConfigurationTarget.Global);
+        await vscode.commands.executeCommand(link[1], ...args);
+        const editor = vscode.window.activeTextEditor;
+        assert.equal(editor?.document.uri.fsPath, markdown.uri.fsPath);
+        assert.equal(editor?.selection.active.line, 5);
+    } finally {
+        await config.update(setting, previous, vscode.ConfigurationTarget.Global);
+    }
 }
 
 async function testProcedureFixtures(configured: string, broken: string, diskFolder: string): Promise<void> {

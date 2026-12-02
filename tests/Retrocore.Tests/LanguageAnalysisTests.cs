@@ -2016,6 +2016,8 @@ public sealed partial class LanguageAnalysisTests
                 CharacterOut:
                     rts
                     jsr CharacterOut
+                Other = 1 ;; Also: OLD_OTHER (OLDBOOK)
+                .include "library/Library.asm"
 
                 """.ReplaceLineEndings("\n");
 
@@ -2026,6 +2028,10 @@ public sealed partial class LanguageAnalysisTests
                 "| Key | Title | Year | Publisher | Link |\n| --- | --- | --- | --- | --- |\n"
                     + "| OLDBOOK | The \"Old\" Book | 1978 | Me | <https://example.com/old> |\n"
                     + "| NEWBOOK | The New Book | 1980 | Me | |\n");
+
+            string library = Directory.CreateDirectory(Path.Join(folder, "library")).FullName;
+            File.WriteAllText(Path.Join(library, "Library.asm"), "LibraryValue = 2\n");
+            File.WriteAllText(Path.Join(library, "Bibliography.md"), "| OLDBOOK | A different book | 1980 | Me | |\n");
 
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
@@ -2041,6 +2047,8 @@ public sealed partial class LanguageAnalysisTests
 
             Hover? old = await hover.Handle(Request(uri, 1, lines[1].IndexOf("OLDBOOK", StringComparison.Ordinal) + 2));
             (old?.Contents.Value).Should().Be($"[Open bibliography](<{row}#L3>)");
+            Hover? trailing = await hover.Handle(Request(uri, 6, lines[6].IndexOf("OLDBOOK", StringComparison.Ordinal) + 2));
+            (trailing?.Contents.Value).Should().Be(old?.Contents.Value);
             Hover? continued = await hover.Handle(Request(uri, 2, lines[2].IndexOf("NEWBOOK", StringComparison.Ordinal)));
             (continued?.Contents.Value).Should().Be($"[Open bibliography](<{row}#L4>)");
             (continued?.Range?.Start).Should().Be(new Position(2, lines[2].IndexOf("NEWBOOK", StringComparison.Ordinal)));

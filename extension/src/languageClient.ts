@@ -245,8 +245,16 @@ function bibliographyUri(target: string): vscode.Uri | undefined {
 
 async function openBibliography(target: unknown): Promise<void> {
     const uri = typeof target === "string" ? bibliographyUri(target) : undefined;
-    if (uri === undefined) throw new Error("Retrocore: expected a local Bibliography.md file.");
-    await vscode.commands.executeCommand("markdown.showPreview", uri);
+    const row = uri?.fragment.match(/^L([1-9]\d*)$/)?.[1];
+    if (uri === undefined || row === undefined) throw new Error("Retrocore: expected a row in a local Bibliography.md file.");
+    if (vscode.workspace.getConfiguration("markdown.preview", uri).get("scrollPreviewWithEditor", true)) {
+        await vscode.commands.executeCommand("markdown.showPreview", uri);
+    } else {
+        // VS Code ignores the preview's initial anchor when scroll synchronization is off.
+        const document = await vscode.workspace.openTextDocument(uri.with({ fragment: "" }));
+        const position = document.validatePosition(new vscode.Position(Number(row) - 1, 0));
+        await vscode.window.showTextDocument(document, { selection: new vscode.Range(position, position) });
+    }
 }
 
 function bibliographyPreviewHover(hover: vscode.Hover | null | undefined): typeof hover {

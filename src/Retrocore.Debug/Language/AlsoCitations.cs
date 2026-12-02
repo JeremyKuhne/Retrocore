@@ -25,11 +25,13 @@ internal static class AlsoCitations
     {
         string[] lines = workspace.LinesOf(path);
         if (KeyAt(lines, position.Line, position.Character) is not { } found) { return null; }
-        DocumentationBibliography bibliography = workspace.AnalysisOf(path) is { } analysis
-            ? SourceBibliography.For(analysis.Root, analysis.Members)
-            : SourceBibliography.For(path);
+        DocumentationSource? source = SourceBibliography.For(path).Find(found.Key);
+        if (source is null && workspace.AnalysisOf(path) is { } analysis)
+        {
+            source = SourceBibliography.For(analysis.Root, analysis.Members).Find(found.Key);
+        }
 
-        return bibliography.Find(found.Key) is { } source
+        return source is not null
             ? (source, new LspRange(position.Line, found.Start, position.Line, found.Start + found.Key.Length))
             : null;
     }
@@ -71,7 +73,7 @@ internal static class AlsoCitations
                 {
                     int start = index;
                     while (index < text.Length && IsKeyCharacter(text[index])) { index++; }
-                    if (at == line && column >= start && column <= index)
+                    if (at == line && column >= start && column < index)
                     {
                         return depth > 0 ? (text[start..index], start) : null;
                     }
@@ -89,8 +91,8 @@ internal static class AlsoCitations
     // Where a ";;" line's text starts, after the marker and its one space; null for any other line.
     private static int? Body(string line)
     {
-        int marker = line.Length - line.TrimStart().Length;
-        if (!line.AsSpan(marker).StartsWith(";;", StringComparison.Ordinal)) { return null; }
+        int marker = SourceText.CommentStart(line);
+        if (marker < 0 || !line.AsSpan(marker).StartsWith(";;", StringComparison.Ordinal)) { return null; }
         int body = marker + 2;
         return body < line.Length && line[body] == ' ' ? body + 1 : body;
     }

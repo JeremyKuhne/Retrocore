@@ -846,6 +846,19 @@ projects' catalog entry.
 - The extension's unit tests, the panel's fake-DOM tests and the VS Code editor suite (under xvfb) pass. The keypad
   joystick and key bar were not tried in a real editor window, which the container has no way to drive.
 
+**C4c built 2026-12-02.** The Desktop's `c64` catalog entry (video, SID and sound), its icon, key map (F1-F8 as
+f1-f8), key bar with **Joystick** (the numeric keypad, in port 2 then port 1), the frame's square dots at its own
+height, and the SID's sound tooltip. [`docs/C64.md`](../C64.md), linked from the README, and `RETROCORE_C64_ROMS` and
+the 64's DAP scripts in `docs/Development.md`.
+
+- **PGO.** No Commodore workload joins the Desktop's profile yet. The profile's corpus is trained on Windows x64 from
+  pinned sources that need nothing external, and the 64 runs only from MAME's dumps until C3's sources build its ROMs.
+  C4 changed no 6502, Apple II or Desktop hot path (the chips
+  gained read-only accessors, and the Desktop's per-frame sizing a height), so the Apple II profile needs no refresh.
+  Revisit once C3 lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
+- Still to come: C4d, `.tap`, `.crt`, `.d64` and `.g64` in Start Machine and the Desktop once C2's pieces are on
+  `main`; source-level BASIC and kernal, and the DAP scripts in CI, once C3's sources are.
+
 ### The Commodore 128
 
 #### D1. C128 mode

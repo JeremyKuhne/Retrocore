@@ -870,9 +870,9 @@ from `$E000` while the PLA maps the kernal, as two parts of one assembly (`Range
 source stops only while the chip holding the line is mapped, not in a copy of BASIC in the RAM under it. The BASIC
 thread takes its addresses from the same build; the VIC-20's, moved (`C64BasicSymbols`), are gone.
 `tools/Test-C64Dap.mjs` stops in the shared output routine at `$BDDD` and the cold start at `$E394`, and not in BASIC's
-copy in RAM. PGO: no refresh. No 6502, Apple II or emulation path changed. The debug host changed only where it looks up
-a paused frame's routine and documentation, which runs when the debugger stops, never while a machine runs, and the
-Desktop's training workloads run Apple II programs without stopping in it.
+copy in RAM. PGO: no refresh. No 6502, Apple II or emulation path changed. The shared debug host changed only where it
+looks up a paused frame's routine and documentation, which runs when the debugger stops, never while a machine runs; the
+rest is the 64's debug target; and the Desktop's training workloads run Apple II programs without stopping in it.
 
 ### The Commodore 128
 

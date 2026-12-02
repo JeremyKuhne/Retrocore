@@ -782,8 +782,9 @@ senses its keys on bit 4 (low while one is down), runs its motor unless bit 5 dr
 the pin low as an input, so the motor runs from power-on until the kernal sets the port's direction), and writes with
 bit 3; the tape's read line is CIA 1's FLAG, whose falling edge interrupts. TAP images it saves name the 64 (machine
 0) and its standard. `C64Machine.Cassette`, and `Devices` lists the Datasette first. The debug target works the
-Datasette's keys and tape through its device actions, as the VIC-20's does; its launch options, `retro/media` and a
-fast tape are left to C4d.
+Datasette's keys and tape through its device actions, as the VIC-20's does, and the session's media speed runs the 64
+unthrottled while it plays (Fast, the default); its launch options, `retro/media` and its Machine view row are left
+to C4d.
 
 - `C64TapeTests`: a program saved to tape loads, runs and verifies on NTSC and PAL, and loads on the other standard;
   the kernal's interrupt runs the motor only while a key is down; the TAP header names the 64 and its standard.

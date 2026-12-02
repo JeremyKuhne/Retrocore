@@ -24,8 +24,8 @@ namespace Retrocore.Debug;
 ///   breakpoint at <c>basic:$A7AE</c> stops only while BASIC is mapped, and one at <c>ram:$A7AE</c> only while RAM is.
 ///  </para>
 ///  <para>
-///   The Datasette's keys and tape work through the device actions; its launch options and fast tape, the 1541s and
-///   cartridges come with phase C4d.
+///   The Datasette's keys and tape work through the device actions, and the session's media speed runs it Fast; its
+///   launch options, its Machine view row, the 1541s and cartridges come with phase C4d.
 ///  </para>
 /// </remarks>
 internal sealed partial class C64DebugTarget
@@ -139,7 +139,8 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Never yet: the Datasette runs at its own pace until phase C4d gives it a fast mode.
+    ///   Never from the 64 itself: the session's media speed runs the machine unthrottled while the Datasette plays at
+    ///   its default Fast speed, as for the other machines' tapes; the PET's Skip is not offered.
     ///  </para>
     /// </remarks>
     public bool Accelerated => false;

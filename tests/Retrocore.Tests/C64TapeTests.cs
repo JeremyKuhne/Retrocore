@@ -135,7 +135,7 @@ public class C64TapeTests
         deck.TapVideo.Should().Be(video);
 
         C64MachineTests.RunToReady(machine);
-        CommodoreTape tape = Save(machine);
+        CommodoreTape tape = Save(machine, changed: false);
         CommodoreTapeCodec codec = new("TAP", deck.TapMachine, deck.TapVideo);
         EncodedImage image = codec.Encode(tape.Snapshot());
         image.Bytes[13].Should().Be(TapFormat.C64Machine);
@@ -299,11 +299,11 @@ public class C64TapeTests
             && screen.Any(line => line.StartsWith("LOADING", StringComparison.Ordinal));
     }
 
-    // Types the program and saves it as PROG onto a blank tape.
-    private static CommodoreTape Save(C64Machine machine)
+    // Types the program and saves it as PROG onto a blank tape, put in marked changed or not.
+    private static CommodoreTape Save(C64Machine machine, bool changed = true)
     {
         CommodoreTape tape = new();
-        machine.Cassette.Insert(tape, "blank", "TAP", changed: true);
+        machine.Cassette.Insert(tape, "blank", "TAP", changed);
         C64MachineTests.Type(machine, Program);
         machine.Cassette.Record();
         C64MachineTests.Type(machine, "SAVE \"PROG\"\r");

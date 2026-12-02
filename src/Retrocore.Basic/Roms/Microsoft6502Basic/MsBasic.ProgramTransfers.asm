@@ -42,9 +42,9 @@ Done:
 ;; Emits STOP, END and CONT.
 ;; Parameters: lineNumberDirect = 1 to detect direct execution through <CurrentLine>, 0 through the text-pointer page;
 ;;   clearOutput = 1 to clear the output-suppression flag as the program stops, with or without the break message;
-;;   stopTest = optional, the operating system's STOP-key test, for a <CheckStop> of BASIC's own that calls it and
-;;   falls into `STOP` (the VIC-20's); ready = optional, where the program's end goes instead of <ReadyForCommand>
-;;   (the 64's, through its error vector)
+;;   stopTest = optional, the operating system's STOP-key test, for a <CheckStop> of BASIC's own that calls it and falls
+;;   into `STOP` (the VIC-20's and the 64's); ready = optional, where the program's end goes instead of
+;;   <ReadyForCommand> (the 64's, through its error vector)
 .macro StopAndContinue lineNumberDirect, clearOutput, stopTest, ready
     .assert lineNumberDirect = 0 || lineNumberDirect = 1, "lineNumberDirect is 0 or 1."
     .assert clearOutput = 0 || clearOutput = 1, "clearOutput is 0 or 1."
@@ -167,7 +167,7 @@ Done:
 
 ;; Emits the <Statements::Run> statement entry.
 ;; Parameters: setMessages = optional, the operating system's message switch, called with 0 to turn its messages off
-;;   while the program runs (the VIC-20's)
+;;   while the program runs (the VIC-20's and the 64's)
 .macro RunStatement setMessages
 
     .scope Statements continued
@@ -198,8 +198,8 @@ WithLine:
 .endmacro
 
 ;; Emits the <Statements::GoSub> and <Statements::GoTo> entries.
-;; Parameters: nextStatement = entry that resumes the statement loop after the transfer;
-;;   wholeLineCompare = optional, 1 to search on from the current line whenever the target is above it (the VIC-20's)
+;; Parameters: nextStatement = entry that resumes the statement loop after the transfer; wholeLineCompare = optional, 1
+;;   to search on from the current line whenever the target is above it (the VIC-20's and the 64's)
 .macro GosubAndGoto nextStatement, wholeLineCompare
 
     .scope Statements continued
@@ -235,9 +235,9 @@ Transfer:
 
     ;; Finds the requested line and points <TextPointer> just before its link field.
     ;;
-    ;; It searches from just after the current statement's line when the target's high byte is greater than the
-    ;; current line's, a later block of 256 line numbers; otherwise, a forward jump within the same block included,
-    ;; it searches from <ProgramStart>. Where `wholeLineCompare` is 1 (the VIC-20), it compares the whole line numbers
+    ;; It searches from just after the current statement's line when the target's high byte is greater than the current
+    ;; line's, a later block of 256 line numbers; otherwise, a forward jump within the same block included, it searches
+    ;; from <ProgramStart>. Where `wholeLineCompare` is 1 (the VIC-20 and the 64), it compares the whole line numbers
     ;; instead, so it searches on from the current line whenever the target is greater.
     ;; Errors: UNDEF'D STATEMENT if the line is absent
     ;; Entry:

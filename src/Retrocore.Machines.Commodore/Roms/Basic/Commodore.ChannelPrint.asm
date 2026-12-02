@@ -44,7 +44,10 @@ DELETE_CHARACTER = $14
     lda #','
     jsr CheckCharacter
 
-;; Selects the channel for output, records it in <CurrentChannel> and enters PRINT.
+;; Selects the channel for output, records it in <CurrentChannel> and enters PRINT, which reads A as the character
+;; after the channel's comma. CHKOUT leaves A changed, so where `CheckedSelectOutput` calls it directly (the VIC-20,
+;; and the 64 with its kernal chip 901227-01) PRINT starts from another A; the 64's later chips call it through a patch
+;; that keeps A (<PRINT_CHANNEL_PATCH>).
 ;; Also: SAVEIT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SelectChannel:
     php
@@ -292,7 +295,7 @@ Return:
     .assert tokenDispatch = 0 || tokenDispatch = 1, "tokenDispatch is 0 or 1."
 
     ;; PRINT's comma: prints spaces to the next <ZONE_WIDTH> zone from <TerminalPosition>, or with
-    ;; <CURSOR_COLUMN_FROM_PLOT> (the VIC-20) from the cursor's column, which it reads through `KernalPlot`.
+    ;; <CURSOR_COLUMN_FROM_PLOT> (the VIC-20 and the 64) from the cursor's column, which it reads through `KernalPlot`.
     ;; Also: COMPRT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc PrintComma
     .if CURSOR_COLUMN_FROM_PLOT
@@ -323,8 +326,8 @@ SubtractZone:
     ;;
     ;; Where `tokenDispatch` is 1 (BASIC 1), it tells them apart by the token it saved, and `SPC(0)` prints 256 spaces;
     ;; the later builds tell them apart by carry, and print none. Where `tokenDispatch` is 0 and
-    ;; <CURSOR_COLUMN_FROM_PLOT> is 1 (the VIC-20), it first reads the cursor's column through `KernalPlot` into
-    ;; <TerminalPosition>.
+    ;; <CURSOR_COLUMN_FROM_PLOT> is 1 (the VIC-20 and the 64), it first reads the cursor's column through `KernalPlot`
+    ;; into <TerminalPosition>.
     ;; In: A = the token where `tokenDispatch` is 1; carry = set for `TAB`, clear for `SPC`, where it is 0
     ;; Errors: SYNTAX if the closing parenthesis is missing
     ;; Also: TABER (M6502, HV1, HV1R, HV2, HV4, HV4R, CBM4S79, BV20, BC64)

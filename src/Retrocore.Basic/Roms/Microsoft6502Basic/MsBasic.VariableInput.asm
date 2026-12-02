@@ -34,7 +34,7 @@ INPUT_MODE_READ = $98
 ;;   patchedGetString = 1 to use the early `BeginGetString` patch, channelInput = 1 to honor input channels,
 ;;   blankNumericRetry = 1 to retry an empty terminal `INPUT` numeric value;
 ;;   space = optional, 1 (when given) for `READ`'s search to find a `DATA` after spaces, reading each statement's
-;;   first character through <GetCurrentCharacter> (the VIC-20's)
+;;   first character through <GetCurrentCharacter> (the VIC-20's and the 64's)
 .macro VariableInput bufferPage, maskGetBit7, getPointerYFirst, patchedGetString, channelInput, blankNumericRetry, space
     .assert bufferPage >= 0 && bufferPage <= 255, "bufferPage must fit in a byte."
     .assert InputBuffer > 0 && InputBuffer / 256 = bufferPage, "InputBuffer must be in bufferPage, after a byte."

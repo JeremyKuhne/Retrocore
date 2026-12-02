@@ -275,10 +275,11 @@ KernalRomChecksumAdjustment:
 
 .if PRINT_CHANNEL_PATCH
 ;; Makes a logical file the output channel through <KernalSelectOutput>, keeping A unless there is an error: the
-;; patch Commodore's listing dates 2 July 1982, for `PRINT#`, which the kernal chips 901227-02 and -03 carry.
+;; patch Commodore's listing dates 2 July 1982, for `PRINT#`, which the kernal chips 901227-02 and -03 carry. `CMD` and
+;; `PRINT#` go on into PRINT with A, the character after the channel's comma.
 ;; In: X = the logical file number
 ;; Out: carry = set for an error, with the kernal's error number in A and Y as the kernal's error exit leaves it
-;;   (0, or after the message when the kernal's messages are on); without an error, A as it was
+;;   (0, or after the message when the kernal's messages are on); without an error, A as it was; X is changed either way
 ;; Also: PPACH (BC64)
 .proc SelectOutputKeepingA
     pha

@@ -96,7 +96,7 @@ Release:
 ;;   editorPatch = 1 to use the BASIC 1 editor-ROM stop helper;
 ;;   localStopLabel = 1 to define the blank-line stop, `StopEmptyInput`, here (BASIC 4);
 ;;   blankSkips = optional, 1 (when given) for a blank terminal line to skip the rest of the statement rather than stop
-;;   the program (the VIC-20's)
+;;   the program (the VIC-20's and the 64's)
 .macro CommodoreInputStatement clearSuppression, statusMask, revisedEof, editorPatch, localStopLabel, blankSkips
     .assert clearSuppression = 0 || clearSuppression = 1, "clearSuppression is 0 or 1."
     .assert statusMask = 2 || statusMask = 3, "statusMask is 2 or 3."
@@ -112,8 +112,9 @@ Release:
     ;; An optional quoted prompt is printed first. Terminal input receives a question-mark prompt and a blank line stops
     ;; the program; a file error releases the channel and skips to the next statement. Where `revisedEof` is 1 (the
     ;; revised BASIC 4), its patch `HandleBlankInput`, in BASIC's patch area, takes the blank-line and end-of-file
-    ;; handling. Where the build passes `blankSkips` (the VIC-20), a blank terminal line skips the rest of the statement
-    ;; instead. With <STANDARD_KERNAL> (the VIC-20 and the 64), the channel's status comes from `KernalReadStatus`.
+    ;; handling. Where the build passes `blankSkips` (the VIC-20 and the 64), a blank terminal line skips the rest of
+    ;; the statement instead. With <STANDARD_KERNAL> (the VIC-20 and the 64), the channel's status comes from
+    ;; `KernalReadStatus`.
     ;; Entry:
     ;;   CheckDirect = rejects direct mode and puts a comma before the buffer; <Statements::InputNumber> enters here
     ;;   ReadLine = reads a line and checks the channel's status; the revised BASIC 4's `HandleBlankInput` re-enters
@@ -155,7 +156,7 @@ ReadLine:
     jmp Statements::Data
 
 ;; A nonempty line goes to the shared value parser; an empty one retries a channel, and from the terminal stops the
-;; program or, where the build passes `blankSkips` (the VIC-20), skips the rest of the statement.
+;; program or, where the build passes `blankSkips` (the VIC-20 and the 64), skips the rest of the statement.
 ;; Also: BUFFUL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CheckEmpty:
     lda InputBuffer

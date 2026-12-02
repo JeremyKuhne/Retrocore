@@ -920,7 +920,7 @@ CloseAllFiles = KernalGetInput + 3
 ;; Also: PLOT (BV20, BC64)
 KernalPlot = $FFF0
 
-;; Returns the address of the I/O, the first VIA's, in X/Y.
+;; Returns the address of the I/O in X/Y: the VIC-20's first VIA, or the 64's CIA 1.
 ;; Also: RDBAS (BV20, BC64)
 KernalIoBase = $FFF3
 
@@ -937,11 +937,12 @@ DEVICE_TAPE = 1
 ;; The screen's device number; this and the devices above it are not tape or RS-232.
 DEVICE_SCREEN = 3
 
-;; The offset, from the address <KernalIoBase> returns, of the first VIA's timer 1 counter, whose two bytes `RND(0)`
-;; reads.
+;; The offset, from the address <KernalIoBase> returns, of the VIC-20's first VIA's timer 1 counter, whose two bytes
+;; `RND(0)` reads; on the 64 they are CIA 1's timer A.
 VIA_TIMER1_LOW = 4
 
-;; The offset of the first VIA's timer 2 counter, whose two bytes `RND(0)` also reads.
+;; The offset of the VIC-20's first VIA's timer 2 counter, whose two bytes `RND(0)` also reads; on the 64 they are CIA
+;; 1's time-of-day tenths and seconds.
 VIA_TIMER2_LOW = 8
 .else
 ; PET kernal jump table, named as Microsoft's BASIC calls its entries.

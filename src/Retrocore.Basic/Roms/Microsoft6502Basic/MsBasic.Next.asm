@@ -10,7 +10,7 @@
 ;; Parameters: countedStack = 1 to advance X through the frame, 0 to calculate the offsets in A;
 ;;   nextStatement = the platform's continuation after <Statements::Next>;
 ;;   jumpToError = optional, 1 (when given) to report NEXT WITHOUT FOR by a jump to <ReportError>, for error numbers in
-;;   which it is not 0 (the VIC-20's)
+;;   which it is not 0 (the VIC-20's and the 64's)
 .macro NextEntries countedStack, nextStatement, jumpToError
     .assert countedStack = 0 || countedStack = 1, "countedStack must be 0 or 1."
 
@@ -24,7 +24,8 @@
     ;; Entry:
     ;;   ToError = with zero set, relays to <RequireType::ToError>, as for NEXT WITHOUT FOR (offset 0) and for
     ;;     `READ`'s input path (<AssignVariableList>), which branches here with `beq`; with zero clear, falls into
-    ;;     <Statements::Next::AddStep>; where the build passes `jumpToError` (the VIC-20), jumps to <ReportError>
+    ;;     <Statements::Next::AddStep>; where the build passes `jumpToError` (the VIC-20 and the 64), jumps to
+    ;;     <ReportError>
     ;; Also: NEXT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Next
     bne WithVariable
@@ -47,7 +48,7 @@ SearchFrame:
 
 ;; With zero set, relays to <RequireType::ToError>, as for NEXT WITHOUT FOR (offset 0) and for `READ`'s input path
 ;; (<AssignVariableList>), which branches here with `beq`; with zero clear, falls into <AddStep>. Where the build
-;; passes `jumpToError` (the VIC-20), only those paths come here, and it jumps to <ReportError>.
+;; passes `jumpToError` (the VIC-20 and the 64), only those paths come here, and it jumps to <ReportError>.
 ;; Also: ERRGO5 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ToError:
     .ifnblank jumpToError
@@ -160,7 +161,7 @@ EndLoop:
     ;; Errors: TYPE MISMATCH if the types differ
     ;; Entry:
     ;;   ToError = jumps to <ReportError>; <Statements::Next::ToError> relays here unless the build passes its
-    ;;     `jumpToError` (the VIC-20)
+    ;;     `jumpToError` (the VIC-20 and the 64)
     ;; Also: CHKVAL (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc RequireType
     bit ValueType

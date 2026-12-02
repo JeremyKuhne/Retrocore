@@ -43,11 +43,12 @@ RandomAddend:
     ;;
     ;; A negative argument starts a sequence from that argument. A positive argument advances the saved value using
     ;; <Float::RandomMultiplier> and <Float::RandomAddend>. Zero returns the last value in <RandomValue> unless the
-    ;; timer variant reads hardware timers: the PET's at fixed addresses or, in mode 2 (the VIC-20), timer 1 and timer
-    ;; 2 of the VIA whose address the kernal's `KernalIoBase` returns. For a nonzero argument the high and low mantissa
-    ;; bytes are exchanged (and, in the timer variants, the middle two); a zero argument's timer bytes are loaded
-    ;; already permuted and skip the exchange. The exponent is shifted into the mantissa during normalization, and the
-    ;; positive result is saved in <RandomValue>.
+    ;; timer variant reads hardware timers: the PET's at fixed addresses or, in mode 2 (the VIC-20 and the 64), four
+    ;; bytes at offsets 4, 5, 8 and 9 from the address the kernal's `KernalIoBase` returns: the VIC-20's first VIA's
+    ;; timers 1 and 2, or the 64's CIA 1's timer A and time-of-day tenths and seconds. For a nonzero argument the high
+    ;; and low mantissa bytes are exchanged (and, in the timer variants, the middle two); a zero argument's timer bytes
+    ;; are loaded already permuted and skip the exchange. The exponent is shifted into the mantissa during
+    ;; normalization, and the positive result is saved in <RandomValue>.
     ;; Out: Fac = pseudorandom value
     ;; Entry:
     ;;   ToStoreFac = Jumps on to <Float::StoreFac>

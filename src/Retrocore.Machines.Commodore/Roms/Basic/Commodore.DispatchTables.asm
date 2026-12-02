@@ -10,7 +10,7 @@
 .include "Commodore.Switches.asm"
 
 ;; Emits the Commodore statement, function and operator tables, reserved words and messages. With <STANDARD_KERNAL>
-;; (the VIC-20), `LOAD`, `SAVE`, `VERIFY`, `SYS`, `OPEN` and `CLOSE` are BASIC's own statements; with
+;; (the VIC-20 and the 64), `LOAD`, `SAVE`, `VERIFY`, `SYS`, `OPEN` and `CLOSE` are BASIC's own statements; with
 ;; <NUMBERED_ERRORS>, the messages are `CommodoreNumberedErrors`' numbered ones, which have `FILE DATA` and `CR/LF`,
 ;; so `badData` and `singleReturn` must then be 0.
 ;; Parameters: goToken = 1 to include the `GO` spelling; diskCommands = 1 to add the disk statements;

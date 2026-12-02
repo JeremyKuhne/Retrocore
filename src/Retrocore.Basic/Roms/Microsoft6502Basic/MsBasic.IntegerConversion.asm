@@ -14,7 +14,7 @@
 .macro IntegerConversionBoundary fifthByte
 
 ;; The packed -32768 that <FacToInteger> compares with <Fac>: a four-byte prefix, or all five bytes where the build
-;; passes `fifthByte` (the VIC-20).
+;; passes `fifthByte` (the VIC-20 and the 64).
 ;;
 ;; <Float::Compare> reads five bytes: without `fifthByte` the fifth is the $20 JSR opcode at <EvaluateSubscript>, not a
 ;; zero byte; `fifthByte` gives it a zero of its own.

@@ -139,8 +139,8 @@ ToIllegalQuantity:
 
     ;; Resets string, variable and array storage, then falls into the DATA and stack reset.
     ;;
-    ;; Where `closeFiles` is 2 (the VIC-20), it closes the files first, and `AfterClose` resets the storage without
-    ;; closing them.
+    ;; Where `closeFiles` is 2 (the VIC-20 and the 64), it closes the files first, and `AfterClose` resets the storage
+    ;; without closing them.
     ;; See: <ResetStack>, <Statements::Restore>
     ;; Also: CLEARC (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ClearVariables

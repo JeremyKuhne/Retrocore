@@ -31,9 +31,9 @@
     ;; Restores the default channels when one is selected and prints the error, then returns to the command prompt.
     ;;
     ;; Where `clearSuppression` is 1 (BASIC 1 and 2), it first clears the output-suppression flag. With
-    ;; <BASIC_RAM_VECTORS> (the VIC-20), it jumps through `ErrorVector`, to its `Default` entry unless a program has
-    ;; changed the vector; with <NUMBERED_ERRORS>, X is the error's number, its message is found through
-    ;; `ErrorMessageAddresses`, and the channels are reset whether or not one is selected.
+    ;; <BASIC_RAM_VECTORS> (the VIC-20 and the 64), it jumps through `ErrorVector`, by default to its `Default` entry
+    ;; (on the 64 through `ReportErrorOrReady`); with <NUMBERED_ERRORS>, X is the error's number, its message is found
+    ;; through `ErrorMessageAddresses`, and the channels are reset whether or not one is selected.
     ;; In: X = the message's offset in `ErrorMessages`, or with <NUMBERED_ERRORS> the error's number
     ;; See: <KernalResetChannels>, <PrintCharacter>, <ReportMessage>
     ;; Also: ERROR (M6502, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, CBM4S79, BV20, BC64)
@@ -134,8 +134,8 @@ NextCharacter:
     ;; Reads and executes a direct command, or inserts, replaces or deletes a numbered program line.
     ;;
     ;; Where `resetBeforeInsert` is 1 (BASIC 2 and 4), a new line first clears the variables and relinks the program.
-    ;; With <BASIC_RAM_VECTORS> (the VIC-20), it jumps through `CommandLoopVector`, to its `Default` entry unless a
-    ;; program has changed the vector.
+    ;; With <BASIC_RAM_VECTORS> (the VIC-20 and the 64), it jumps through `CommandLoopVector`, to its `Default` entry
+    ;; unless a program has changed the vector.
     ;; See: <InputLine>, <Tokenize>, <FindLine>, <LinkProgram>
     ;; Also: MAIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc CommandLoop
@@ -384,12 +384,12 @@ Return:
 
     ;; Replaces reserved words in the input buffer with tokens from <ReservedWords>.
     ;;
-    ;; Spaces are retained. Quoted strings, `DATA` fields and `REM` text are copied without tokenization; a colon
-    ;; ends a `DATA` field and `?` abbreviates `PRINT`. High-bit characters other than pi are discarded outside
-    ;; quoted strings and `REM` text, including in an unquoted `DATA` field. Where `skipKeywordSpaces` is 1
-    ;; (BASIC 1), the walker ignores spaces within a word; where `indirectTable` is 1 (BASIC 4), it walks the table
-    ;; through <Pointer1>. With <BASIC_RAM_VECTORS> (the VIC-20), it jumps through `TokenizeVector`, to its `Default`
-    ;; entry unless a program has changed the vector.
+    ;; Spaces are retained. Quoted strings, `DATA` fields and `REM` text are copied without tokenization; a colon ends a
+    ;; `DATA` field and `?` abbreviates `PRINT`. High-bit characters other than pi are discarded outside quoted strings
+    ;; and `REM` text, including in an unquoted `DATA` field. Where `skipKeywordSpaces` is 1 (BASIC 1), the walker
+    ;; ignores spaces within a word; where `indirectTable` is 1 (BASIC 4), it walks the table through <Pointer1>. With
+    ;; <BASIC_RAM_VECTORS> (the VIC-20 and the 64), it jumps through `TokenizeVector`, to its `Default` entry unless a
+    ;; program has changed the vector.
     ;; In: TextPointer = the first character's address, whose low byte is its offset in <InputBuffer>'s page
     ;; Out: TextPointer = address before <InputBuffer>, Y = encoded line length including the link and line-number
     ;;   header

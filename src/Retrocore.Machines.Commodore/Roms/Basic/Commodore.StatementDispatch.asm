@@ -99,8 +99,8 @@ ReadLine:
     ;; Fetches a statement's first character, dispatches it with <DispatchStatement>, then continues at
     ;; <NextStatement>.
     ;;
-    ;; With <BASIC_RAM_VECTORS> (the VIC-20), it jumps through `StatementVector`, to its `Default` entry unless a
-    ;; program has changed the vector.
+    ;; With <BASIC_RAM_VECTORS> (the VIC-20 and the 64), it jumps through `StatementVector`, to its `Default` entry
+    ;; unless a program has changed the vector.
     ;; Also: GONE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ExecuteStatement
     .if BASIC_RAM_VECTORS

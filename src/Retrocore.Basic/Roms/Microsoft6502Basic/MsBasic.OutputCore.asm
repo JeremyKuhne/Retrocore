@@ -8,7 +8,7 @@
 ;;   includeTime = 1 to use the time-conversion table, otherwise 0;
 ;;   keepY = optional, 1 (when given) for <Float::PrintFac> to call <Float::FormatFacAtOffset>, past the `LDY #1` of
 ;;   <Float::FormatFac>, with the Y of 0 that <Float::PrintDecimalAX>'s conversion leaves, so that a line number prints
-;;   without the space for its sign (the VIC-20's)
+;;   without the space for its sign (the VIC-20's and the 64's)
 .macro DecimalOutput omitPositiveSpace, includeTime, keepY
 
     .assert omitPositiveSpace = 0 || omitPositiveSpace = 1, "omitPositiveSpace is 0 or 1."

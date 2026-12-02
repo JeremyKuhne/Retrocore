@@ -66,28 +66,31 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   compared in every cycle, after its dots, as VICE has it: the top line (51, or 55) with DEN set clears it at once,
 ///   while the bottom line (251, or 247 with 24 rows) sets it only at the end of a line's first cycle, or at the left
 ///   edge, where the bottom line is compared again. So a CSEL or RSEL written at the right time keeps a border open,
-///   and a DEN set in any cycle of the top line opens it. Where the vertical one is set the graphics show the
-///   background colour.
+///   and a DEN set in any cycle of the top line opens it. Where the vertical one is set the graphics sequencer takes
+///   0s, below.
 ///  </para>
 ///  <para>
 ///   The graphics are standard, multicolour and extended colour text, and standard and multicolour bitmap; the invalid
-///   modes draw black, though their dots still count as foreground for collisions. A sprite is a shift register, which
-///   its s-access cycle loads with the three bytes it fetched: on a line it shows, the beam reaching its X starts it,
-///   and it shows its top bit (a pair in multicolour, doubled with X expansion) at each dot, moving on, until it is
-///   empty, whatever X becomes, across the line's wrap too. So a sprite moved after its dots went out shows nothing
-///   more until its next fetch, and shows the next line's bytes if started after it. Its fetch halts it from its
-///   p-access to its s-access cycle, as the chip counts cycles, from four dots into ours (<c>SpriteEvents</c> gives the
-///   dots), still showing its dot, unmoved, until it stops showing in the s-access cycle: a sprite whose X falls there
-///   does not start. A sprite starts only on the line its display is on, which the sequencer takes from the fifth dot
-///   of the chip's display check cycle. A lower-numbered sprite shows over a higher one, and a sprite whose priority
-///   bit is set shows only over the background (graphics dots that are 0, or 00 or 01 in pairs). The sequencer takes
-///   the processor's writes in the next cycle, and the 6567s fetch the sprites a cycle later than the 6569, as VICE's
-///   spritex, spritegap, spritesteal and spritesplit programs measure (<c>SpriteEvents</c> gives the dots). Two
-///   sprites' dots on one dot set both bits of <c>$D01E</c>, also past the frame's columns, and a sprite's dot on a
-///   foreground dot sets its bit of <c>$D01F</c>; a read clears either, and each raises its interrupt when a bit is set
-///   while it reads 0. A read sees the collisions of its cycle's first four dots, and the read that clears a register
-///   loses the collisions of the last four and of the next cycle, with their interrupts, as VICE's spritevssprite and
-///   spritecollisions programs measure.
+///   modes draw black, though their dots still count as foreground for collisions. A sequencer draws them, a shift
+///   register that loads each g-access at the dot XSCROLL gives and takes the mode bits in steps, so a mode written
+///   mid-line changes over a few dots, as VICE's videomode programs measure (<c>GraphicsDot</c> gives the dots);
+///   outside the window and under the vertical border it takes 0s with the matrix and colour bytes it last took. A
+///   sprite is a shift register, which its s-access cycle loads with the three bytes it fetched: on a line it shows,
+///   the beam reaching its X starts it, and it shows its top bit (a pair in multicolour, doubled with X expansion) at
+///   each dot, moving on, until it is empty, whatever X becomes, across the line's wrap too. So a sprite moved after
+///   its dots went out shows nothing more until its next fetch, and shows the next line's bytes if started after it.
+///   Its fetch halts it from its p-access to its s-access cycle, as the chip counts cycles, from four dots into ours
+///   (<c>SpriteEvents</c> gives the dots), still showing its dot, unmoved, until it stops showing in the s-access
+///   cycle: a sprite whose X falls there does not start. A sprite starts only on the line its display is on, which the
+///   sequencer takes from the fifth dot of the chip's display check cycle. A lower-numbered sprite shows over a higher
+///   one, and a sprite whose priority bit is set shows only over the background (graphics dots that are 0, or 00 or 01
+///   in pairs). The sprite sequencer takes the processor's writes in the next cycle, and the 6567s fetch the sprites a
+///   cycle later than the 6569, as VICE's spritex, spritegap, spritesteal and spritesplit programs measure
+///   (<c>SpriteEvents</c> gives the dots). Two sprites' dots on one dot set both bits of <c>$D01E</c>, also past the
+///   frame's columns, and a sprite's dot on a foreground dot sets its bit of <c>$D01F</c>; a read clears either, and
+///   each raises its interrupt when a bit is set while it reads 0. A read sees the collisions of its cycle's first four
+///   dots, and the read that clears a register loses the collisions of the last four and of the next cycle, with their
+///   interrupts, as VICE's spritevssprite and spritecollisions programs measure.
 ///  </para>
 ///  <para>
 ///   A falling edge on the light pen's pin latches X / 2 and the line into <c>$D013</c> and <c>$D014</c> and raises
@@ -207,6 +210,27 @@ public sealed class VicII : IVideoSource
     private bool _lightPenEdge;
     private byte _lightPenX;
     private byte _lightPenY;
+
+    // The graphics sequencer: its shift register and the matrix and colour bytes it was loaded with, the multicolour
+    // flip-flop and the pixel it holds; the next load and where it falls; and the mode bits as it has taken them (ECM
+    // 4, BMM 2), and MCM as the colours and as the pixels take it.
+    private byte _shifter;
+    private byte _shifterCharacter;
+    private byte _shifterColour;
+    private bool _pairFlop;
+    private int _pixel;
+    private byte _nextGraphics;
+    private byte _nextCharacter;
+    private byte _nextColour;
+    private int _nextScroll;
+    private int _loadCycle = -1;
+    private int _loadDot;
+    private int _graphicsMode;
+    private bool _multicolourColours;
+    private bool _multicolourPixels;
+
+    // $D011 as the last cycle had it: a g-access takes BMM set at once and cleared a cycle late.
+    private byte _lastMode;
 
     // The frame's indexes of the last cycle's last three dots, or -1, and their colours as the drawing gave them: a
     // processor's write to a colour register in that cycle takes their registers again, until the next cycle's drawing
@@ -624,6 +648,7 @@ public sealed class VicII : IVideoSource
         }
 
         CompareVerticalBorder(cycle);
+        _lastMode = _registers[0x11];
 
         UpdateLightPen(cycle);
     }
@@ -897,13 +922,17 @@ public sealed class VicII : IVideoSource
         else
         {
             byte character = _characters[_vmli];
-            int address = (mode & 0x20) != 0
-                ? ((_registers[0x18] & 0x08) << 10) | ((_vc & 0x3FF) << 3) | _rc
-                : CharacterAddress | (character << 3) | _rc;
-
-            if (extended)
+            int address = GraphicsAddress(mode | (_lastMode & 0x20), character);
+            if (((mode ^ _lastMode) & 0x20) != 0)
             {
-                address &= 0x39FF;
+                // Switching BMM between RAM and the character ROM, the address's low byte comes from the last cycle's
+                // mode and the rest from this one's, as VICE has it.
+                int from = GraphicsAddress(_lastMode, character);
+                int to = GraphicsAddress(mode, character);
+                if (!_memory.IsCharacterRom(from) && _memory.IsCharacterRom(to))
+                {
+                    address = (from & 0xFF) | (to & 0x3F00);
+                }
             }
 
             _lineCharacters[column] = character;
@@ -912,6 +941,17 @@ public sealed class VicII : IVideoSource
             _vc = (_vc + 1) & 0x3FF;
             _vmli = (_vmli + 1) & 63;
         }
+    }
+
+    // A g-access's address in display state, in a mode: the bitmap's with BMM, the character's without, ECM clearing
+    // bits 9 and 10.
+    private int GraphicsAddress(int mode, byte character)
+    {
+        int address = (mode & 0x20) != 0
+            ? ((_registers[0x18] & 0x08) << 10) | ((_vc & 0x3FF) << 3) | _rc
+            : CharacterAddress | (character << 3) | _rc;
+
+        return (mode & 0x40) != 0 ? address & 0x39FF : address;
     }
 
     // Draws the cycle's eight dots, frame columns 8 × cycle - 108 on, X 8 × cycle - 116 on; a dot whose column is
@@ -937,6 +977,16 @@ public sealed class VicII : IVideoSource
             {
                 return;
             }
+
+            // Under both borders, which neither edge changes within the cycle, every dot shows the border's colour,
+            // and with an empty shift register and nothing for it to load, the graphics sequencer's whole cycle can
+            // be taken at once.
+            if (_mainBorder && _verticalBorder && _shifter == 0 && (_loadCycle != cycle || _nextGraphics == 0))
+            {
+                GraphicsAtOnce(cycle);
+                DrawBorder(start);
+                return;
+            }
         }
 
         bool rows25 = (_registers[0x11] & 8) != 0;
@@ -944,8 +994,6 @@ public sealed class VicII : IVideoSource
         bool columns40 = (_registers[0x16] & 8) != 0;
         int left = columns40 ? 24 : 31;
         int right = columns40 ? 344 : 335;
-        int scroll = _registers[0x16] & 7;
-        int mode = ((_registers[0x11] >> 4) & 6) | ((_registers[0x16] >> 4) & 1);
         int waiting = 0;
         for (int dot = 0; dot < 8; dot++)
         {
@@ -1006,9 +1054,7 @@ public sealed class VicII : IVideoSource
                 }
             }
 
-            (byte colour, bool foreground) = _verticalBorder
-                ? ((byte)Background, false)
-                : GraphicsDot(dotX - 24 - scroll, mode);
+            (byte colour, bool foreground) = GraphicsDot(cycle, dot);
 
             if (sprites != 0)
             {
@@ -1171,51 +1217,153 @@ public sealed class VicII : IVideoSource
         }
     }
 
-    // The graphics' dot at a column of the window, as a colour or the colour register it comes from, and whether it
-    // is foreground, which sprites behind the graphics hide behind and which collides with sprites.
-    private (byte Colour, bool Foreground) GraphicsDot(int dot, int mode)
+    // The graphics sequencer's dot, as a colour or the colour register it comes from, and whether it is foreground,
+    // which sprites behind the graphics hide behind and which collides with sprites. The chip's cycle for it begins at
+    // a cycle's fifth dot here, as the sprite sequencer's does. Counting the chip's cycle's dots: at the first the
+    // sequencer takes the g-access of our cycle before, with XSCROLL, and its shift register loads it at the dot
+    // XSCROLL gives; at the fifth it takes MCM for the colours, and ECM and BMM where they are set; at the seventh ECM
+    // and BMM where they are clear; and at the eighth MCM for the pixels, a rising one clearing the multicolour flip-
+    // flop. So a mode written mid-line changes in steps, as VICE's videomode programs measure. Outside the window, and
+    // under the vertical border, the sequencer takes 0s with the matrix and colour bytes it took last.
+    private (byte Colour, bool Foreground) GraphicsDot(int cycle, int dot)
     {
-        const byte background = Background;
-        if (dot is < 0 or >= 320)
+        switch (dot)
         {
-            return (mode > 4 ? (byte)0 : background, false);
+            case 0:
+                _multicolourColours = (_registers[0x16] & 0x10) != 0;
+                _graphicsMode |= (_registers[0x11] >> 4) & 6;
+                break;
+            case 2:
+                _graphicsMode &= (_registers[0x11] >> 4) & 6;
+                break;
+            case 3:
+                if (_multicolourColours && !_multicolourPixels)
+                {
+                    _pairFlop = false;
+                }
+
+                _multicolourPixels = _multicolourColours;
+                break;
+            case 4:
+                NextGraphics(cycle);
+                break;
         }
 
-        int column = dot >> 3;
-        int shift = 7 - (dot & 7);
-        byte data = _graphics[column];
-        byte character = _lineCharacters[column];
-        byte colour = _lineColours[column];
-        bool bit = ((data >> shift) & 1) != 0;
-        int pair = (data >> (shift & 6)) & 3;
-        bool multicolourText = (mode & 1) != 0 && (mode & 2) == 0 && (colour & 8) != 0;
-        bool pairs = multicolourText || (mode & 3) == 3;
-        bool foreground = pairs ? pair >= 2 : bit;
-        byte shown = mode switch
+        if (dot == _loadDot && cycle == _loadCycle)
         {
-            0 => bit ? colour : background,
-            1 => !multicolourText
-                ? bit ? (byte)(colour & 7) : background
-                : pair switch
-                {
-                    0 => background,
-                    1 => (byte)0x22,
-                    2 => (byte)0x23,
-                    _ => (byte)(colour & 7)
-                },
-            2 => bit ? (byte)(character >> 4) : (byte)(character & 15),
-            3 => pair switch
+            _shifter = _nextGraphics;
+            _shifterCharacter = _nextCharacter;
+            _shifterColour = _nextColour;
+            _pairFlop = true;
+        }
+
+        bool pairs = (_graphicsMode & 2) != 0 || (_shifterColour & 8) != 0;
+        if (_multicolourPixels)
+        {
+            if (!pairs)
             {
-                0 => background,
+                _pixel = (_shifter & 0x80) != 0 ? 3 : 0;
+            }
+            else if (_pairFlop)
+            {
+                _pixel = _shifter >> 6;
+            }
+        }
+        else
+        {
+            _pixel = (_shifter & 0x80) == 0 ? 0 : pairs ? 2 : 3;
+        }
+
+        _shifter = (byte)(_shifter << 1);
+        _pairFlop = !_pairFlop;
+        byte character = _shifterCharacter;
+        byte colour = _shifterColour;
+        byte shown = (_graphicsMode | (_multicolourColours ? 1 : 0)) switch
+        {
+            0 => _pixel < 2 ? Background : colour,
+            1 => _pixel switch
+            {
+                0 => Background,
+                1 => 0x22,
+                2 => 0x23,
+                _ => (byte)(colour & 7)
+            },
+            2 => _pixel < 2 ? (byte)(character & 15) : (byte)(character >> 4),
+            3 => _pixel switch
+            {
+                0 => Background,
                 1 => (byte)(character >> 4),
                 2 => (byte)(character & 15),
                 _ => colour
             },
-            4 => bit ? colour : (byte)(Background + (character >> 6)),
+            4 => _pixel < 2 ? (byte)(Background + (character >> 6)) : colour,
             _ => 0
         };
 
-        return (shown, foreground);
+        return (shown, (_pixel & 2) != 0);
+    }
+
+    // A cycle of the graphics sequencer's, for one under the vertical border with its shift register empty and
+    // nothing to load: it takes the mode bits, its next load of 0s and the matrix and colour bytes of its loads.
+    private void GraphicsAtOnce(int cycle)
+    {
+        _multicolourColours = (_registers[0x16] & 0x10) != 0;
+        _multicolourPixels = _multicolourColours;
+        _graphicsMode = (_registers[0x11] >> 4) & 6;
+        bool loaded = _loadCycle == cycle;
+        NextGraphics(cycle);
+        if (loaded || _loadCycle == cycle)
+        {
+            _shifterCharacter = _nextCharacter;
+            _shifterColour = _nextColour;
+        }
+
+        _pixel = 0;
+    }
+
+    // Draws a cycle's eight dots in the border's colour, frame columns from start, and keeps the last three's.
+    private void DrawBorder(int start)
+    {
+        if (_frameRow < 0)
+        {
+            return;
+        }
+
+        byte colour = (byte)(_registers[BorderColour] & 15);
+        for (int dot = 0; dot < 8; dot++)
+        {
+            int x = start + dot;
+            if (x >= 0 && x < Width)
+            {
+                _frame[_frameRow + x] = colour;
+                if (dot >= 5)
+                {
+                    _lateDots[dot - 5] = _frameRow + x;
+                    _lateColours[dot - 5] = BorderColour;
+                }
+            }
+        }
+    }
+
+    // The graphics sequencer's next load, at the start of the chip's cycle: the g-access of the cycle before, which it
+    // loads at the dot XSCROLL gives, or outside the window and under the vertical border 0s.
+    private void NextGraphics(int cycle)
+    {
+        int column = cycle - 17;
+        if (column is >= 0 and < 40 && !_verticalBorder)
+        {
+            _nextGraphics = _graphics[column];
+            _nextCharacter = _lineCharacters[column];
+            _nextColour = _lineColours[column];
+            _nextScroll = _registers[0x16] & 7;
+        }
+        else
+        {
+            _nextGraphics = 0;
+        }
+
+        _loadDot = (4 + _nextScroll) & 7;
+        _loadCycle = _nextScroll < 4 ? cycle : cycle % CyclesPerLine + 1;
     }
 
     // The highest-priority sprite's colour register at X, or -1, and its priority bit; records the collisions there.

@@ -20,6 +20,10 @@ namespace Retrocore.Debug;
 ///   <c>RETROCORE_CACHE</c> or <c>~/Retrocore</c>: <c>auto</c> uses them when they load from it and the SDK's build
 ///   when they do not, and <c>dumps</c> refuses the launch without them.
 ///  </para>
+///  <para>
+///   A machine's drives, whose ROMs are not the machine's, look for theirs in <see cref="Folder"/>, the same folders
+///   whatever <c>roms</c> says, so <c>sdk</c> builds only the machine's own chips.
+///  </para>
 /// </remarks>
 internal static class LaunchRoms
 {

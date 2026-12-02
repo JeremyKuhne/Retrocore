@@ -553,7 +553,8 @@ public sealed class C64DebugTargetTests
             return Launch(args);
         }
         catch (ArgumentException exception)
-            when (exception.Message.StartsWith("roms is dumps, but there are none") || exception.Message.Contains("romDirectory"))
+            when (exception.Message.StartsWith("roms is dumps, but there are none")
+                || exception.Message.Contains("is missing; romDirectory needs"))
         {
             Assert.Inconclusive($"MAME's c64 set, where the debug host looks for it: {exception.Message}");
             throw;

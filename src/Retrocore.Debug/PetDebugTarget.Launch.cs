@@ -198,7 +198,7 @@ internal sealed partial class PetDebugTarget
             throw new ArgumentException($"{exception.FileName} is missing; romDirectory needs MAME's PET ROM chips.");
         }
         catch (Exception exception)
-            when (exception is DirectoryNotFoundException or IOException or UnauthorizedAccessException)
+            when (exception is IOException or UnauthorizedAccessException)
         {
             throw new ArgumentException($"romDirectory's chips cannot be read: {exception.Message}");
         }

@@ -739,6 +739,19 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   raises it in the next cycle, not at the write, and the match no longer resets at each line's start. So a compare value
   written as the next line in a line's last cycle never stops matching and raises none, which rasterirq_hold measures,
   holding the flag clear while it rewrites the compare value line by line; it now passes.
+- Most of the remaining videomode failures, which VICE marks unsafe, look like their references rather than the chip;
+  the list gives each one's evidence. The NTSC references of videomode-v, -x and -y, and all three of videomode-w's,
+  show multicolour text in red and white where the programs set $D023 and $D022 to green and yellow, as videomode-v's
+  and -y's PAL references and the 64 show them; videomode1's and videomode2's NTSC references lack the digit row the
+  programs write. The PAL references of videomode-z and videomode1 want MCM's clearing a dot later, and videomode-y's
+  BMM's a dot earlier, which the passing references of videomode-z_ntsc, videomode2 (PAL) and vicii_reg_timing
+  contradict; most of videomode-x's and modesplit's PAL differences go if ECM's clearing reaches the next g-access's
+  address a cycle late, which modesplit's NTSC references and the passing references of videomode-z_ntsc and
+  vicii_reg_timing contradict. Each of these changes, tried, broke the passing references named. Still open, on the
+  chip's side or not yet traced: videomode-v's PAL difference, modesplit's NTSC differences, a dot column of
+  vicii_reg_timing-a5 and -ff, and spritefetchbug's test-136-2a. colorfetchbug's main differs only in the idle g-access
+  of the cycle line $30's bad line starts, where its reference shows `$3FFF`'s byte and vsp-tester wants `$38FF`, which
+  the 64 reads: the two references disagree.
 - A sprite's multicolour flip-flop clears when its multicolour bit changes, as the bits reach the sequencer, so on a
   switch from hires to multicolour its first pair comes a shift later (two dots with X expansion), as VICE's spritesplit
   ss-hires-mc and ss-hires-mc-exp show on the 6569; with them all 17 spritesplit programs pass on the 6569. The one

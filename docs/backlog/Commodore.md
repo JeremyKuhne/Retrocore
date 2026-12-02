@@ -724,8 +724,8 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   its multicolour flip-flop; the mode bits it takes in steps (MCM for the colours, and ECM and BMM set, at the chip
   cycle's fifth dot, ECM and BMM clear at its seventh, MCM for the pixels at its eighth); and outside the window and
   under the vertical border 0s with the matrix and colour bytes it last took, so an open border in bitmap mode shows
-  the last column's colours. A g-access takes BMM set at once and clear a cycle late, between RAM and the character
-  ROM the address's low byte from the last cycle's mode. With these, all of border's programs (border-250,
+  the last column's colours. A g-access takes BMM set at once and clear a cycle late, and going from a RAM address
+  to the character ROM's the address's low byte from the last cycle's mode. With these, all of border's programs (border-250,
   border-bm-idle, border-bm-ysh, border-bm-ysh2, border-mcbm, hvborder1 and hvborder2), vicii_reg_timing,
   videomode2, videomode-z_ntsc and _ntscold, and sbsprf24-163 pass.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,

@@ -925,8 +925,8 @@ public sealed class VicII : IVideoSource
             int address = GraphicsAddress(mode | (_lastMode & 0x20), character);
             if (((mode ^ _lastMode) & 0x20) != 0)
             {
-                // Switching BMM between RAM and the character ROM, the address's low byte comes from the last cycle's
-                // mode and the rest from this one's, as VICE has it.
+                // Switching BMM from a RAM address to the character ROM's, the address's low byte comes from the last
+                // cycle's mode and the rest from this one's, as VICE has it.
                 int from = GraphicsAddress(_lastMode, character);
                 int to = GraphicsAddress(mode, character);
                 if (!_memory.IsCharacterRom(from) && _memory.IsCharacterRom(to))
@@ -980,7 +980,8 @@ public sealed class VicII : IVideoSource
 
             // Under both borders, which neither edge changes within the cycle, every dot shows the border's colour,
             // and with an empty shift register and nothing for it to load, the graphics sequencer's whole cycle can
-            // be taken at once.
+            // be taken at once: what it leaves differently, the multicolour flip-flop, no dot can show, as the next
+            // load sets it.
             if (_mainBorder && _verticalBorder && _shifter == 0 && (_loadCycle != cycle || _nextGraphics == 0))
             {
                 GraphicsAtOnce(cycle);

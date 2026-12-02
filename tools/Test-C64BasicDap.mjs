@@ -3,12 +3,12 @@
 // See LICENSE file in the project root for full license information
 
 // Commodore 64 BASIC through the debug adapter, on MAME's c64 ROM set (in RETROCORE_C64_ROMS or
-// ~/Retrocore/c64-roms/extract, never committed), on NTSC and PAL, with BASIC's addresses taken from the SDK's VIC-20
-// BASIC source, which the 64's BASIC is, moved: a file launched on the BASIC thread, stopping on its first statement;
-// stepping statement by statement through colons; a breakpoint inside a GOSUB, with the GOSUB's frame below it; the
-// variables and the FOR loop; the program in memory read and written as text; an error with BASIC's message, found
-// by number; Step Into on SYS stopping in the machine code; a statement started once though an interrupt returns to
-// GONE; and no BASIC thread while RAM is mapped over BASIC.
+// ~/Retrocore/c64-roms/extract, never committed), on NTSC and PAL, with BASIC's addresses taken from the SDK's
+// C64/Basic.asm: a file launched on the BASIC thread, stopping on its first statement; stepping statement by statement
+// through colons; a breakpoint inside a GOSUB, with the GOSUB's frame below it; the variables and the FOR loop; the
+// program in memory read and written as text; an error with BASIC's message, found by number; Step Into on SYS stopping
+// in the machine code; a statement started once though an interrupt returns to GONE; and no BASIC thread while RAM is
+// mapped over BASIC.
 
 import { startDap } from "./DapClient.mjs";
 import { resolve, join } from "node:path";

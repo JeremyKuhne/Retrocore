@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Basic;
 using Retrocore.Machines.Commodore.C64;
 
 namespace Retrocore.Debug;
 
 // The 64's BASIC, for the BASIC thread and the program document. It is the VIC-20's BASIC 2 moved to $A000: NEWSTT
-// fetches each statement and GONE starts it, the text pointer before the statement. Every address comes from the
-// VIC-20's BASIC's assembled symbols, moved as C64BasicSymbols says, or from BASIC's pointers.
+// fetches each statement and GONE starts it, the text pointer before the statement. Every address comes from the SDK's
+// assembly of the 64's BASIC, C64/Basic.asm, when it builds the machine's ROM, or from BASIC's pointers.
 internal sealed partial class C64DebugTarget
 {
     private const byte RtiOpcode = 0x40;
@@ -20,6 +21,11 @@ internal sealed partial class C64DebugTarget
 
     private BasicRom? _basicRom;
     private IReadOnlyDictionary<string, long>? _basicSymbols;
+
+    // The assembly of the 64's BASIC that builds the machine's ROM, for its source modules, and the directory of the
+    // sources it was assembled from.
+    private AssemblyResult? _basicAssembly;
+    private string? _basicSdk;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -33,7 +39,8 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Only while the PLA maps BASIC, since no source of the 64's BASIC is mapped to tell the debugger where it is.
+    ///   Only while the PLA maps BASIC: its source's module at <c>$A000</c> applies then, and a copy of BASIC that a
+    ///   program puts in the RAM there may be a changed one, whose addresses the debugger does not know.
     ///  </para>
     /// </remarks>
     public BasicRom? BasicRom => BasicPagedIn ? _basicRom : null;
@@ -56,7 +63,8 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   While the 6510's port maps BASIC at <c>$A000</c>; a program that maps RAM there runs no BASIC.
+    ///   While the 6510's port maps BASIC at <c>$A000</c>; with RAM there, anything that runs at <c>$A000</c> is a
+    ///   program's, while BASIC's part in the kernal's chip still runs from ROM whenever the kernal is mapped.
     ///  </para>
     /// </remarks>
     public bool BasicPagedIn => _machine.Bus.Area(0xA000) == C64MemoryArea.Basic;
@@ -181,6 +189,25 @@ internal sealed partial class C64DebugTarget
     }
 
     /// <summary>
+    ///  Assembles the SDK's source of the 64's BASIC for the machine's kernal revision and, when it builds the BASIC
+    ///  the machine runs, takes BASIC's addresses from it: its page zero, and where it runs statements, stops and
+    ///  reports errors. Another BASIC, or none in the SDK, gets no BASIC thread.
+    /// </summary>
+    /// <param name="sdk">The 64's sources' directory.</param>
+    internal void SetBasicSymbols(string sdk)
+    {
+        _basicSdk = sdk;
+        _basicAssembly = null;
+        _basicSymbols = null;
+        _basicRom = null;
+        if (!File.Exists(Path.Join(sdk, "Basic.asm"))) { return; }
+        AssemblyResult basic = C64SdkModules.AssembleBasic(sdk, KernalRevision);
+        if (!BuildsTheRom(basic)) { return; }
+        _basicAssembly = basic;
+        SetBasicSymbols(basic.SymbolsWithHistoricalNames);
+    }
+
+    /// <summary>
     ///  Takes the running BASIC's addresses: its page zero, and where it runs statements, stops and reports errors.
     /// </summary>
     /// <param name="symbols">BASIC's symbols at the 64's addresses, with their historical names.</param>
@@ -198,7 +225,33 @@ internal sealed partial class C64DebugTarget
     private ushort Symbol(string name) => _basicSymbols?.TryGetValue(name, out long value) == true
         ? (ushort)value
         : throw new InvalidOperationException(
-            $"BASIC's {name} is not known without the SDK's VIC-20 BASIC source, whose names the 64's BASIC shares.");
+            $"BASIC's {name} is not known without the SDK's source of the 64's BASIC, C64/Basic.asm.");
+
+    // Whether an assembly of BASIC is the machine's ROM, byte for byte: BASIC's chip at $A000, and its part of the
+    // kernal's chip from $E000, whatever the PLA maps now.
+    private bool BuildsTheRom(AssemblyResult basic)
+    {
+        int chipEnd = C64SdkModules.BasicOrigin + C64SdkModules.ChipSize;
+        int partEnd = C64SdkModules.BasicEnd(KernalRevision);
+        int compared = 0;
+        foreach (AssemblySection section in basic.Sections)
+        {
+            ReadOnlySpan<byte> bytes = section.Bytes.Span;
+            for (int offset = 0; offset < bytes.Length; offset++)
+            {
+                int address = section.Origin + offset;
+                bool inKernal = address >= C64SdkModules.KernalChipOrigin && address < partEnd;
+                C64Bank? chip = address < chipEnd ? C64Bank.Basic : inKernal ? C64Bank.Kernal : null;
+
+                if (chip is not { } rom) { continue; }
+                if (_machine.Bus.PeekRom(rom, (ushort)address) != bytes[offset]) { return false; }
+                compared++;
+            }
+        }
+
+        // Every byte of both parts, none left out.
+        return compared == C64SdkModules.ChipSize + partEnd - C64SdkModules.KernalChipOrigin;
+    }
 
     // A byte of BASIC's ROM, whatever the PLA maps at its address now.
     private byte BasicRomByte(ushort address) => _machine.Bus.PeekRom(C64Bank.Basic, address) ?? Peek(address);

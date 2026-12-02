@@ -34,6 +34,15 @@ internal interface IDebugModule
     bool Covers(ushort address) => true;
 
     /// <summary>
+    ///  Gets whether the module's routines can be the one a frame at an address is in: every module's can, but a part
+    ///  of a module tied to one range of addresses only within it, so the code after the range, such as the 64's
+    ///  kernal after BASIC's part of its chip, is not taken for the range's last routine.
+    /// </summary>
+    /// <param name="address">The frame's address.</param>
+    /// <returns>Whether the module's routines can hold the address.</returns>
+    bool DocumentsAt(ushort address) => true;
+
+    /// <summary>
     ///  Gets the addresses where a breakpoint on a source line stops: each start of that line's code.
     /// </summary>
     /// <param name="path">The full source path.</param>

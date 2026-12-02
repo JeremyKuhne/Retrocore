@@ -3,16 +3,19 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Machines.Commodore.C64;
 
 namespace Retrocore.Debug;
 
 /// <summary>
-///  Assembles the SDK's sources for the 64's ROMs: BASIC, with its part of the kernal chip, and the character ROM.
+///  Assembles the SDK's sources for the 64's ROMs: BASIC, with its part of the kernal chip, the kernal, and the
+///  character ROM.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   BASIC fills <c>$A000-$BFFF</c> and goes on at <c>$E000</c>, in the kernal chip, to <c>$E4AC</c>, or with the
-///   kernal chips 901227-02 and -03 to <c>$E4B6</c>; the build's <c>REVISION</c> picks the chip.
+///   kernal chips 901227-02 and -03 to <c>$E4B6</c>; the kernal's source goes on from there to <c>$FFFF</c>. Both
+///   are built with the same <c>REVISION</c>, which picks the chip.
 ///  </para>
 /// </remarks>
 internal static class C64SdkModules
@@ -88,6 +91,49 @@ internal static class C64SdkModules
         }
 
         return (image[..ChipSize], image[(KernalChipOrigin - BasicOrigin)..(end - BasicOrigin)]);
+    }
+
+    /// <summary>
+    ///  Assembles the kernal, from where BASIC's part of the chip ends (<see cref="BasicEnd"/>) to <c>$FFFF</c>.
+    /// </summary>
+    /// <param name="directory">The 64's sources' directory.</param>
+    /// <param name="revision">The kernal chip's revision, 1-3.</param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The revision is not 1-3.</exception>
+    internal static AssemblyResult AssembleKernal(string directory, int revision)
+    {
+        int origin = BasicEnd(revision);
+        AssemblyResult result = Assemble(
+            Path.Join(directory, "Kernal.asm"),
+            origin,
+            0x10000 - origin,
+            new Dictionary<string, long> { ["REVISION"] = revision });
+
+        // The source sets its own origin for each revision; it must be where BASIC's part of the chip ends, and fill
+        // the chip to its end.
+        return result.Sections is [{ Origin: int start, Size: int size }] && start == origin && size == 0x10000 - origin
+            ? result
+            : throw new InvalidDataException($"The kernal's source must start at ${origin:X4} for revision {revision}.");
+    }
+
+    /// <summary>
+    ///  Builds the ROMs from the sources, byte-identical to the chips: BASIC 901226-01, the kernal 901227-01, -02 or
+    ///  -03, and the characters 901225-01.
+    /// </summary>
+    /// <param name="revision">The kernal chip's revision, 1-3.</param>
+    /// <param name="directory">The 64's sources' directory, or null for the copy beside the debug host.</param>
+    /// <returns>The ROMs.</returns>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The revision is not 1-3.</exception>
+    internal static C64Roms BuildRoms(int revision, string? directory = null)
+    {
+        string roms = directory ?? RomDirectory;
+        (byte[] basic, byte[] kernalPart) = BuildBasic(roms, revision);
+        byte[] kernal = new byte[ChipSize];
+        kernalPart.CopyTo(kernal, 0);
+        AssembleKernal(roms, revision).Sections[0].Bytes.Span.CopyTo(kernal.AsSpan(BasicEnd(revision) - KernalChipOrigin));
+        return new(basic, kernal, AssembleCharacters(roms));
     }
 
     /// <summary>

@@ -45,6 +45,7 @@ internal sealed partial class DebugSession
         "apple3/fastDisk",
         "retro/media",
         "retro/sound",
+        "retro/joystick",
         "apple1/clearScreen",
         "altair/clearScreen"
     ];
@@ -1168,6 +1169,7 @@ internal sealed partial class DebugSession
             DebugMachines.Coco => LaunchCoco(args, loads),
             DebugMachines.Pet => LaunchPet(args, loads),
             DebugMachines.Vic20 => LaunchVic20(args, loads),
+            DebugMachines.C64 => LaunchC64(args, loads),
             DebugMachines.Altair => AltairDebugTarget.Launch(args),
             DebugMachines.Bbc => LaunchBbc(args, loads),
             DebugMachines.Kaypro2 => LaunchKaypro(args),
@@ -1309,6 +1311,12 @@ internal sealed partial class DebugSession
             {
                 // As on the PET; a BASIC program moves to where this machine's BASIC starts, which its RAM decides.
                 vic20.LoadPrg(File.ReadAllBytes(program), args.Bool("run") ?? true, args.Int("entryAddress"));
+            }
+            else if (Target is C64DebugTarget c64
+                && Path.GetExtension(program).Equals(".prg", StringComparison.OrdinalIgnoreCase))
+            {
+                // As on the VIC-20: a BASIC program, at $0801, goes where BASIC's program starts.
+                c64.LoadPrg(File.ReadAllBytes(program), args.Bool("run") ?? true, args.Int("entryAddress"));
             }
             else
             {
@@ -1539,6 +1547,14 @@ internal sealed partial class DebugSession
         return target;
     }
 
+    // As on the VIC-20: the kernal tests RAM, about two seconds, and BASIC starts before a program loads.
+    private static C64DebugTarget LaunchC64(JsonObject args, bool loads)
+    {
+        C64DebugTarget target = C64DebugTarget.Launch(args);
+        target.Boot(args.Double("bootSeconds") ?? (loads ? 4 : 0));
+        return target;
+    }
+
     // Send startup stops after the launch response when configurationDone arrived early.
     private void StartConfiguredLaunch()
     {
@@ -1700,6 +1716,17 @@ internal sealed partial class DebugSession
             },
         ];
 
+        // The machine's chips, as they are now, beside the frame the machine stopped in.
+        if (FrameIndex(frameId) is (1, 0) && Target.Chips.Count != 0)
+        {
+            scopes.Add(new JsonObject
+            {
+                ["name"] = "Chips",
+                ["variablesReference"] = ChipScope,
+                ["expensive"] = false
+            });
+        }
+
         // The documented routine the frame is in: its summary names the scope, and its sections fill it.
         if (FrameTopic(frameId) is { } topic)
         {
@@ -1718,6 +1745,9 @@ internal sealed partial class DebugSession
 
     // Variables references at and above this are documentation scopes, by frame.
     private const int DocumentationScope = 100000;
+
+    // The Chips scope's variables reference; each chip's registers are the ones after it, by the chip's place.
+    private const int ChipScope = 500000;
 
     /// <summary>
     ///  Gets the <c>;;</c> summary of a name the program's or the ROMs' sources document, inheritance followed, as
@@ -1843,6 +1873,7 @@ internal sealed partial class DebugSession
     {
         if (reference >= PascalReferences) { return PascalVariablesOf(reference); }
         if (reference >= BasicReferences) { return BasicVariablesOf(reference); }
+        if (reference >= ChipScope) { return ChipVariables(reference - ChipScope); }
         if (reference > DocumentationScope) { return DocumentationVariables(reference - DocumentationScope); }
         List<JsonNode?> variables = [];
         int frameId = (reference + 1) / 2;
@@ -1887,6 +1918,29 @@ internal sealed partial class DebugSession
                 });
             }
         }
+
+        return new JsonObject { ["variables"] = variables.ToJsonArray() };
+    }
+
+    // The Chips scope (0): each chip with what it is doing; or a chip's registers (its place from 1).
+    private JsonObject ChipVariables(int index)
+    {
+        IReadOnlyList<DebugChip> chips = Target.Chips;
+        if (index < 0 || index > chips.Count) { throw new ArgumentOutOfRangeException(nameof(index)); }
+        IEnumerable<JsonObject> variables = index == 0
+            ? chips.Select((chip, place) => new JsonObject
+            {
+                ["name"] = chip.Name,
+                ["value"] = chip.Summary(),
+                ["variablesReference"] = ChipScope + place + 1
+            })
+            : chips[index - 1].Registers().Select(register => new JsonObject
+            {
+                ["name"] = register.Name,
+                ["value"] = register.Value,
+                ["variablesReference"] = 0,
+                ["memoryReference"] = register.Address is { } address ? Reference(chips[index - 1].Bank, address) : null
+            });
 
         return new JsonObject { ["variables"] = variables.ToJsonArray() };
     }

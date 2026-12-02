@@ -45,8 +45,8 @@ public class C64MachineTests
     }
 
     /// <summary>
-    ///  The unfinished 64 (no devices, unknown to the debugger) stays out of the public API, so no host
-    ///  can pick it up as a supported machine.
+    ///  The 64, which has no devices until phase C2, stays out of the public API; the debugger, one of its friends,
+    ///  offers it.
     /// </summary>
     [TestMethod]
     public void UnfinishedMachineIsNotPublic()

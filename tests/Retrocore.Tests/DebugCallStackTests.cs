@@ -138,11 +138,13 @@ public class DebugCallStackTests
         PetDebugTarget batched = CreatePet();
 
         Compare(10, frames: 1); // Reset and the first three cycles of JSR.
-        Compare(3, frames: 2);
-        batched.BasicStatementStart(batched.ProgramCounter).Should().NotBeNull();
+        Compare(2, frames: 1);
 
+        // On JSR's last cycle, which polls it, so the NMI comes before GONE's first instruction.
         reference.Machine.Processor.Signals = ProcessorSignals.NonMaskableInterrupt;
         batched.Machine.Processor.Signals = ProcessorSignals.NonMaskableInterrupt;
+        Compare(1, frames: 2);
+        batched.BasicStatementStart(batched.ProgramCounter).Should().NotBeNull();
         Compare(4, frames: 2); // The NMI is still stacking its return state.
         Compare(3, frames: 3);
         Compare(8, frames: 2); // NOP, then RTI back to GONE: no new BASIC statement began.

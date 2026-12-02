@@ -132,7 +132,8 @@ public class ProcessorSignalTests
     }
 
     /// <summary>
-    ///  Verifies NMI can redirect an IRQ or BRK before vector acquisition without mixing vector bytes.
+    ///  An NMI edge by the cycle that pushes P takes the vector from an IRQ or BRK, without mixing the vector's bytes,
+    ///  and BRK's pushed P keeps B.
     /// </summary>
     /// <param name="software">Whether the interrupted sequence is BRK.</param>
     [TestMethod]
@@ -147,12 +148,125 @@ public class ProcessorSignalTests
         registers.Status = StatusRegister.Unused;
         cpu.Registers = registers;
         cpu.Signals = software ? ProcessorSignals.None : ProcessorSignals.InterruptRequest;
-        cpu.Run(cycleBudget: 5);
+        cpu.Run(cycleBudget: 4);
         cpu.Signals = ProcessorSignals.NonMaskableInterrupt;
-        cpu.Run(cycleBudget: 2);
+        cpu.Run(cycleBudget: 3);
+        cpu.IsInstructionBoundary.Should().BeTrue();
         cpu.Registers.ProgramCounter.Should().Be(0x5000);
         bus.Accesses.TakeLast(2).Select(access => access.Address).Should().Equal((ushort)0xFFFA, (ushort)0xFFFB);
         ((bus.Memory[0x1FB] & 0x10) != 0).Should().Be(software);
+
+        // The NMI was taken by the redirection, not again after the handler's first instruction.
+        cpu.Signals = ProcessorSignals.None;
+        cpu.StepInstruction().Cycles.Should().Be(2);
+        cpu.StepInstruction().Cycles.Should().Be(2);
+        cpu.Registers.ProgramCounter.Should().Be(0x5002);
+    }
+
+    /// <summary>
+    ///  An NMI edge after the cycle that pushes P leaves an IRQ or BRK its own vector, and waits for the poll of the
+    ///  handler's first instruction, which runs.
+    /// </summary>
+    /// <param name="software">Whether the interrupted sequence is BRK.</param>
+    /// <param name="cycle">The cycle of the sequence the edge arrives on: the vector's low or high byte.</param>
+    [TestMethod]
+    [DataRow(false, 6)]
+    [DataRow(false, 7)]
+    [DataRow(true, 6)]
+    [DataRow(true, 7)]
+    public void LateNmiWaitsForTheHandlersFirstInstruction(bool software, int cycle)
+    {
+        RecordingBus bus = Memory();
+        bus.Memory[0x200] = software ? (byte)0x00 : (byte)0xEA;
+        Processor<RecordingBus> cpu = Create(bus, ProcessorVariant.Mos6502);
+        ProcessorRegisters registers = cpu.Registers;
+        registers.Status = StatusRegister.Unused;
+        cpu.Registers = registers;
+        cpu.Signals = software ? ProcessorSignals.None : ProcessorSignals.InterruptRequest;
+        cpu.Run(cycleBudget: (ulong)cycle - 1);
+        cpu.Signals = ProcessorSignals.NonMaskableInterrupt;
+        cpu.Run(cycleBudget: (ulong)(8 - cycle));
+        cpu.IsInstructionBoundary.Should().BeTrue();
+        cpu.Registers.ProgramCounter.Should().Be(0x3000);
+        ((bus.Memory[0x1FB] & 0x10) != 0).Should().Be(software);
+
+        cpu.Run(cycleBudget: 2);
+        cpu.Registers.ProgramCounter.Should().Be(0x3001, "the handler's NOP runs before the NMI");
+        cpu.Run(cycleBudget: 7);
+        cpu.Registers.ProgramCounter.Should().Be(0x5000);
+        ((bus.Memory[0x1FA] << 8) | bus.Memory[0x1F9]).Should().Be(0x3001, "the NMI returns after the NOP");
+    }
+
+    /// <summary>
+    ///  An NMI edge is taken after the instruction whose last cycle sees it, and one arriving after that waits for the
+    ///  next instruction, as IRQ does.
+    /// </summary>
+    /// <param name="variant">The CPU variant.</param>
+    /// <param name="cycle">The cycle the edge arrives on: the NOP's second and last, or the next NOP's first.</param>
+    /// <param name="returnAddress">Where the NMI returns to: after the first NOP, or after the second.</param>
+    [TestMethod]
+    [DataRow(ProcessorVariant.Mos6502, 2, 0x201)]
+    [DataRow(ProcessorVariant.Mos6502, 3, 0x202)]
+    [DataRow(ProcessorVariant.Wdc65C02, 2, 0x201)]
+    [DataRow(ProcessorVariant.Wdc65C02, 3, 0x202)]
+    public void NmiIsPolledOnTheLastCycle(ProcessorVariant variant, int cycle, int returnAddress)
+    {
+        RecordingBus bus = Memory();
+        Processor<RecordingBus> cpu = Create(bus, variant);
+        cpu.Run(cycleBudget: (ulong)cycle - 1);
+        cpu.Signals = ProcessorSignals.NonMaskableInterrupt;
+        while (cpu.Registers.ProgramCounter != 0x5000 || !cpu.IsInstructionBoundary)
+        {
+            cpu.StepCycle();
+            cpu.CycleCount.Should().BeLessThan(20);
+        }
+
+        cpu.CycleCount.Should().Be((ulong)(returnAddress - 0x200) * 2 + 7);
+        ((bus.Memory[0x1FD] << 8) | bus.Memory[0x1FC]).Should().Be(returnAddress);
+    }
+
+    /// <summary>
+    ///  An NMOS 6502's taken branch that stays on its page polls the interrupts on its second cycle, as one not taken
+    ///  would, so an IRQ arriving on its third waits for the next instruction. A branch that crosses a page, and a CMOS
+    ///  one, polls on its last cycle.
+    /// </summary>
+    /// <param name="variant">The CPU variant.</param>
+    /// <param name="crossesPage">Whether the branch crosses a page.</param>
+    /// <param name="cycle">The branch's cycle the IRQ arrives on.</param>
+    /// <param name="takenAfterBranch">Whether the IRQ is taken after the branch, not one instruction later.</param>
+    [TestMethod]
+    [DataRow(ProcessorVariant.Mos6502, false, 2, true)]
+    [DataRow(ProcessorVariant.Mos6502, false, 3, false)]
+    [DataRow(ProcessorVariant.Mos6502, true, 3, true)]
+    [DataRow(ProcessorVariant.Mos6502, true, 4, true)]
+    [DataRow(ProcessorVariant.Wdc65C02, false, 3, true)]
+    [DataRow(ProcessorVariant.Rockwell65C02, false, 3, true)]
+    public void TakenBranchPollsOnItsPage(ProcessorVariant variant, bool crossesPage, int cycle, bool takenAfterBranch)
+    {
+        RecordingBus bus = Memory();
+        ushort start = crossesPage ? (ushort)0x2FD : (ushort)0x200;
+        bus.Memory[start] = 0xD0;
+        bus.Memory[start + 1] = 0x01;
+        Processor<RecordingBus> cpu = Create(bus, variant);
+        ProcessorRegisters registers = cpu.Registers;
+        registers.ProgramCounter = start;
+        registers.Status = StatusRegister.Unused;
+        cpu.Registers = registers;
+        cpu.Run(cycleBudget: (ulong)cycle - 1);
+        cpu.Signals = ProcessorSignals.InterruptRequest;
+        while (!cpu.IsInstructionBoundary)
+        {
+            cpu.StepCycle();
+        }
+
+        ushort target = (ushort)(start + 3);
+        cpu.Registers.ProgramCounter.Should().Be(target);
+        cpu.StepCycle();
+        cpu.IsTakingInterrupt.Should().Be(takenAfterBranch);
+        cpu.Run(cycleBudget: takenAfterBranch ? 6UL : 8UL);
+        cpu.Registers.ProgramCounter.Should().Be(0x3000);
+        int returnAddress = takenAfterBranch ? target : target + 1;
+        ((bus.Memory[0x1FD] << 8) | bus.Memory[0x1FC]).Should().Be(returnAddress);
     }
 
     /// <summary>

@@ -242,15 +242,29 @@ public sealed partial class Processor<TBus> where TBus : IProcessorBus
             {
                 Complete();
             }
+            else if (Variant == ProcessorVariant.Mos6502
+                && (_state.BaseAddress & 0xFF00) == (_state.Address & 0xFF00))
+            {
+                // An NMOS 6502's taken branch that stays on its page polls here, as one not taken would, and not on
+                // its last cycle, so an interrupt arriving then waits for the next instruction (Lorenz's IRQ and NMI
+                // programs; visual6502.org's "6502 Timing of Interrupt Handling").
+                PollBranch();
+            }
         }
         else if (phase == relativePhase + 1)
         {
             Read(_state.BaseAddress);
-            if ((_state.BaseAddress & 0xFF00) == (_state.Address & 0xFF00)
-                )
+            if ((_state.BaseAddress & 0xFF00) == (_state.Address & 0xFF00))
             {
                 _state.Registers.ProgramCounter = _state.Address;
-                Complete();
+                if (Variant == ProcessorVariant.Mos6502)
+                {
+                    Finish();
+                }
+                else
+                {
+                    Complete();
+                }
             }
         }
         else if (bitBranch)

@@ -674,6 +674,20 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   6567R8 their display too. With these, 17 more programs pass, the PAL and NTSC spritex testsuites, spritesteal and
   phi1timing among them. The sequencer's per-dot work costs about 7% of the 64's speed with no sprites and 14% with
   all eight on, measured against the code before it on the same machine.
+- The VIC-II's sprites at their edges, its light pen and the VSP cycle, from VICE's spritegap3, spritecrunch,
+  spriteenable, fuxxortest, lp-trigger, split-tests lightpen and vsp-tester programs. The sequencer takes the display
+  switches before the comparison of their dot, so a sprite's last line still starts at X $163. MCBASE takes MC in cycle
+  16, as VICE has it, and clearing Y expansion in cycle 15 crunches the sprite, MC becoming a mix of MC and MCBASE. A
+  second-half s-access without DMA, or before BA has been low three cycles, latches the chip's data bus, `$FF` unless
+  the processor reads or writes a register then (the middle byte is the idle read), so a sprite started before its first
+  fetch shows `$FF`, the idle byte, `$FF`, which ef2-inst2's collisions in the open border need. The light pen latches
+  in the cycle after its pin falls, X being the chip's cycle's first X plus four, halved; a fall in the frame's last
+  line is lost, and a pin held low latches X `$D1` in the frame's second cycle. In the cycle a late bad line starts in
+  idle state, the g-access is still idle and reads `$38FF`, leaving VC and VMLI, which vsp-tester measures and six of
+  the dmadelay programs, two fldscroll ones and colorfetchbug's bitmap show. spritegap3's log matches the 6569R1 dump,
+  which the program accepts as a 6569; the R3 dump differs only for sprite 0 at X 0, unexplained. Still failing:
+  spriteenable, whose 15 programs differ only where `$D021` writes land, three dots later than on the chip, and
+  spritesplit, whose colour writes land the same three dots late before its sprites can be judged.
 - Of the 727 tests, 537 pass, 123 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: CNT, reading `$DD0D` and timer details in some of VICE's programs;
@@ -681,14 +695,11 @@ fixed by what the programs measure; the rest of C1e works through the programs s
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
 - VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and
-  ef2-inst3 to ef2-inst4c pass. ef2-inst1 uploads code to a 1541 at device 8, which waits for C2. ef2-inst2 reads
-  sprite collisions at a line's end in the open side border, which waits for the VIC-II's sprite work. test-fuxxored
-  chains the tests, each result the key that decrypts the next, so the first wrong one stops it: after the tests of
-  ef2-inst4a to 4c comes ef2-inst3's, collisions with Y expansion switched mid-line (sprite crunch), whose key is `$07`
-  where the 64 reads `$06`. Alone, ef2-inst3 loads `$D000-$D01F` first, Y expansion off, and wants `$06`, which the
-  64 gives; the chain's copy, decrypted and disassembled, starts after that load, so sprite 0 keeps the Y expansion
-  ef2-inst4c left on, the likely cause. Then come ef2-inst2's (`$ED`) and ef2-inst1's drive test; the keys were found by
-  trying each in turn.
+  ef2-inst2 to ef2-inst4c pass. ef2-inst1 uploads code to a 1541 at device 8, which waits for C2. ef2-inst2 reads
+  sprite collisions at a line's end in the open side border, from sprites started before their first fetch.
+  test-fuxxored chains the tests, each result the key that decrypts the next, so the first wrong one stops it: it now
+  passes ef2-inst4a to 4c, ef2-inst3's sprite crunch (key `$07`, sprite 0 keeping ef2-inst4c's Y expansion) and
+  ef2-inst2's collisions, and stops at ef2-inst1's drive test.
 
 #### C2. Tape, cartridges and the 1541
 

@@ -18,18 +18,8 @@ exitcode|CIA/irqdelay/irqdelay2-new.prg|cia-new|CIA 2's NMI taken a cycle early,
 exitcode|CIA/irqdelay/irqdelay2.prg|cia-old|CIA 2's NMI taken a cycle early, probably the processor's NMI timing
 exitcode|CIA/timerbasics/timer_test1.prg|cia-old|timer details
 exitcode|VICII/lp-trigger/test2.prg|vicii-pal vicii-old|the VIC-II
-exitcode|VICII/phi1timing/phi1timing_ntsc.prg|vicii-ntsc warn:vicfetch|the VIC-II
-exitcode|VICII/phi1timing/phi1timing_ntscold.prg|vicii-ntscold warn:vicfetch|the VIC-II
 exitcode|VICII/split-tests/lightpen/lightpen.prg||the VIC-II
-exitcode|VICII/split-tests/spritescan/spritescan.prg|vicii-pal|the VIC-II
-exitcode|VICII/spritegap/spritegap2.prg||the VIC-II
 exitcode|VICII/spritegap/spritegap3.prg||the VIC-II
-exitcode|VICII/spritesteal/spritesteal_ntsc.prg|vicii-ntsc|the VIC-II
-exitcode|VICII/spritesteal/spritesteal_ntscold.prg|vicii-ntscold|the VIC-II
-exitcode|VICII/spritex/demusinterruptus.prg|vicii-pal|the VIC-II
-exitcode|VICII/spritex/testsuite.prg|vicii-pal|the VIC-II
-exitcode|VICII/spritex/testsuite_ntsc.prg|vicii-ntsc|the VIC-II
-exitcode|VICII/spritex/testsuite_ntscold.prg|vicii-ntscold|the VIC-II
 exitcode|VICII/vsp-tester/vsp-tester-ntsc.prg|vicii-ntsc|the VIC-II
 exitcode|VICII/vsp-tester/vsp-tester.prg|vicii-pal|the VIC-II
 exitcode|general/Lorenz-2.15/src/cia2ta.prg|cia-old|the NMI arriving within an instruction
@@ -90,9 +80,6 @@ screenshot|VICII/split-tests/fetchsplit/fetchsplit.prg|vicii-pal vicii-old warn:
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntscold|the VIC-II; 2851 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-ntsc|the VIC-II; 2817 pixels differ
 screenshot|VICII/split-tests/modesplit/modesplit.prg|vicii-pal vicii-old|the VIC-II; 1817 pixels differ
-screenshot|VICII/spritebug/spritebug-104.prg|vicii-pal|the VIC-II; 12 pixels differ
-screenshot|VICII/spritebug/spritebug-105.prg|vicii-pal|the VIC-II; 16 pixels differ
-screenshot|VICII/spritebug/spritebug-106.prg|vicii-pal|the VIC-II; 16 pixels differ
 screenshot|VICII/spritecrunch/spritecrunch2-08.prg|vicii-pal warn:vicfetch|the VIC-II; 1604 pixels differ
 screenshot|VICII/spritecrunch/spritecrunch2-25.prg|vicii-pal warn:vicfetch|the VIC-II; 472 pixels differ
 screenshot|VICII/spritecrunch/spritecrunch2-26.prg|vicii-pal warn:vicfetch|the VIC-II; 348 pixels differ
@@ -125,10 +112,6 @@ screenshot|VICII/spritesplit/ss-mc-color1.prg|vicii-pal vicii-old|the VIC-II; 53
 screenshot|VICII/spritesplit/ss-mc-color2.prg|vicii-pal vicii-old|the VIC-II; 5308 pixels differ
 screenshot|VICII/spritesplit/ss-mc-hires-exp.prg|vicii-pal vicii-old|the VIC-II; 11766 pixels differ
 screenshot|VICII/spritesplit/ss-mc-hires.prg|vicii-pal vicii-old|the VIC-II; 8746 pixels differ
-screenshot|VICII/spritesplit/ss-pri-exp.prg|vicii-pal vicii-old|the VIC-II; 88 pixels differ
-screenshot|VICII/spritesplit/ss-pri-mc-exp.prg|vicii-pal vicii-old|the VIC-II; 176 pixels differ
-screenshot|VICII/spritesplit/ss-pri-mc.prg|vicii-pal vicii-old|the VIC-II; 176 pixels differ
-screenshot|VICII/spritesplit/ss-pri.prg|vicii-pal vicii-old|the VIC-II; 88 pixels differ
 screenshot|VICII/spritesplit/ss-unexp-exp-hires.prg|vicii-pal vicii-old|the VIC-II; 6276 pixels differ
 screenshot|VICII/spritesplit/ss-unexp-exp-mc.prg|vicii-pal vicii-old|the VIC-II; 7002 pixels differ
 screenshot|VICII/spritesplit/ss-xpos.prg|vicii-pal vicii-old|the VIC-II; 9978 pixels differ

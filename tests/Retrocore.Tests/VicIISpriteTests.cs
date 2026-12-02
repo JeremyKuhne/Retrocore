@@ -299,6 +299,67 @@ public class VicIISpriteTests
     }
 
     /// <summary>
+    ///  The beam reaching a sprite's X starts its shift register, which runs out its 24 dots whatever X becomes; X
+    ///  written later on the line takes effect only for the next line.
+    /// </summary>
+    [TestMethod]
+    public void StartedSpriteKeepsGoingWhenItsXMoves()
+    {
+        VicIITestMemory memory = Memory();
+        Array.Fill(memory.Bytes, (byte)0xFF, 0x2000, 63);
+        VicII vic = Chip(memory);
+        Sprite(vic, 0, x: 100, y: 100, Red);
+        AdvanceTo(vic, 101, 28);
+        vic.Write(0x00, 200);
+        AdvanceTo(vic, 102, 1);
+
+        int row101 = 101 - 16;
+        vic.ScannedColour(100 + 8, row101).Should().Be(Red);
+        vic.ScannedColour(123 + 8, row101).Should().Be(Red, "the 24th dot, though X moved after the first");
+        vic.ScannedColour(124 + 8, row101).Should().Be(Background);
+        vic.ScannedColour(200 + 8, row101).Should().Be(Background, "the emptied register shows nothing more");
+        AdvanceTo(vic, 103, 1);
+        vic.ScannedColour(200 + 8, row101 + 1).Should().Be(Red, "the next line starts at the new X");
+    }
+
+    /// <summary>
+    ///  A sprite is halted from its p-access to its s-access cycle, so one whose X falls there (355-366 for sprite
+    ///  0 on the 6569) never starts; and one moved on after its dots went out shows again only once its fetch has
+    ///  loaded the next line's bytes, as Krestage's ninth sprite does (VICE's spritegap and spritex programs).
+    /// </summary>
+    [TestMethod]
+    public void SpriteFetchesHaltAndReload()
+    {
+        VicIITestMemory memory = Memory();
+        Array.Fill(memory.Bytes, (byte)0xFF, 0x2000, 64 * 8);
+        for (int pointer = 1; pointer < 8; pointer++)
+        {
+            memory.Bytes[0x07F8 + pointer] = (byte)(0x80 + pointer);
+        }
+
+        VicII vic = Chip(memory);
+        Sprite(vic, 0, x: 360, y: 100, Red);
+        Sprite(vic, 7, x: 360, y: 100, 5);
+        Frames(vic, 2);
+        vic.Read(0x1E);
+        Frames(vic, 1);
+        vic.Peek(0x1E).Should().Be(0, "sprite 0 at X 360 waits out its fetch and never starts");
+
+        Sprite(vic, 0, x: 100, y: 100, Red);
+        Sprite(vic, 6, x: 200, y: 100, 5);
+        Sprite(vic, 7, x: 370, y: 100, 5);
+        AdvanceTo(vic, 101, 30);
+        vic.Read(0x1E);
+        vic.Write(0x00, 200);
+        AdvanceTo(vic, 101, 45);
+        vic.Peek(0x1E).Should().Be(0, "sprite 0, its dots gone at X 100, shows nothing at X 200");
+        vic.Write(0x00, 370 - 256);
+        vic.Write(0x10, (byte)(vic.Peek(0x10) | 1));
+        AdvanceTo(vic, 101, 63);
+        vic.Peek(0x1E).Should().Be(0x81, "after its fetch, sprite 0 shows the next line's bytes at X 370");
+    }
+
+    /// <summary>
     ///  Sprites collide on the dots of the cycles only partly in the frame: X 376-379, the last four of cycle 61, and
     ///  X 492-495, the first four of cycle 13.
     /// </summary>
@@ -308,8 +369,9 @@ public class VicIISpriteTests
     [DataRow(472)]
     public void SpritesCollideOnTheFramesEdgeCycles(int first)
     {
-        // Rows 1-20 of both, not row 0, so the dots meet only on the lines the sprites show, not on sprite 0's Y line,
-        // where it draws its first row early (from cycle 58, whose dots begin at X 348).
+        // Rows 1-20 of both, not row 0, so the dots meet only on the lines the sprites show, not on their Y line, where
+        // a sprite placed after its fetch draws its first row early. Sprites 2 and 3, as sprite 0 at X 356 would wait
+        // out its own fetch there and never start.
         VicIITestMemory memory = Memory();
         for (int row = 1; row < 21; row++)
         {
@@ -317,12 +379,13 @@ public class VicIISpriteTests
             memory.Bytes[0x2040 + (row * 3)] = 0xF0;
         }
 
-        memory.Bytes[0x07F9] = 0x81;
+        memory.Bytes[0x07FA] = 0x80;
+        memory.Bytes[0x07FB] = 0x81;
         VicII vic = Chip(memory);
-        Sprite(vic, 0, x: first, y: 100, Red);
-        Sprite(vic, 1, x: first + 20, y: 100, 5);
+        Sprite(vic, 2, x: first, y: 100, Red);
+        Sprite(vic, 3, x: first + 20, y: 100, 5);
         Frames(vic, 2);
-        vic.Peek(0x1E).Should().Be(3);
+        vic.Peek(0x1E).Should().Be(0x0C);
     }
 
     /// <summary>
@@ -379,8 +442,8 @@ public class VicIISpriteTests
     }
 
     /// <summary>
-    ///  The 6567R56A's 64-cycle line puts sprite 3's p-access in cycle 64, so its BA runs from cycle 61 into the next
-    ///  line's first.
+    ///  The 6567s fetch the sprites a cycle later than the 6569, so the 6567R56A's 64-cycle line puts sprite 3's
+    ///  p-access in the next line's first cycle and its BA from cycle 62 (VICE's spritesteal_ntscold program).
     /// </summary>
     [TestMethod]
     public void SixtyFourCycleLinesWrapSpriteFetches()
@@ -392,8 +455,8 @@ public class VicIISpriteTests
         AdvanceTo(vic, 99, 64);
         (List<(int, int)> held, List<(int, int)> off) = Watch(vic, lines: 2);
         (int, int)[] heldThere = [.. held.Where(at => at.Item1 == 100 || at.Item2 < 10)];
-        heldThere.Should().Equal((100, 61), (100, 62), (100, 63), (100, 64), (101, 1));
-        off.Where(at => at.Item1 == 100 || at.Item2 < 10).Should().Equal((100, 64), (101, 1));
+        heldThere.Should().Equal((100, 62), (100, 63), (100, 64), (101, 1), (101, 2));
+        off.Where(at => at.Item1 == 100 || at.Item2 < 10).Should().Equal((101, 1), (101, 2));
     }
 
     /// <summary>

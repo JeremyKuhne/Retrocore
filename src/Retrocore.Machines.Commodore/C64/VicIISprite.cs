@@ -34,5 +34,21 @@ internal sealed class VicIISprite
     /// <summary>
     ///  Gets or sets the 24 dots the s-accesses read, the first in bit 23.
     /// </summary>
+    public int Fetched { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the shift register, which takes <see cref="Fetched"/> in the sprite's s-access cycle and shifts
+    ///  left as its dots go out, the next in bit 23.
+    /// </summary>
     public int Data { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the dot going out: 0 none, 1 multicolour 0, 2 the sprite's colour, 3 multicolour 1.
+    /// </summary>
+    public int Pixel { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the X the sequencer compares, its registers' X as at the end of the last cycle.
+    /// </summary>
+    public int X { get; set; }
 }

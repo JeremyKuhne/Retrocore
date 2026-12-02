@@ -1055,12 +1055,15 @@ down; its `cartridge` puts one in the expansion port, a `.crt` of any type `C64C
 Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash; others are refused) or a raw
 8K or 16K ROM, `cartridgeUltimax` taking a raw 4K or 8K one as Ultimax; the Machine view lists the Datasette and the
 cartridge; key 259, the display's **Freeze**, presses a freezer's button; and Start Machine takes the 64's tapes and
-cartridges, as the VIC-20's, and the Drives view's Insert a `.prg` tape. A change of cartridge starts a saved machine
-afresh. The Desktop runs these launch options from its `--machine` configuration, but its machine picker offers no tape
-or cartridge for any machine, so that is left for the Desktop's own backlog. Not done: saving EasyFlash's flash, which
-C2d does not model. PGO: no refresh; the launch and the Machine view run once, and `Key`, which the Desktop calls on a
-key press, gained one comparison, far from the profiled paths (the 6502, the Apple II's memory and devices, and frame
-stepping).
+cartridges, as the VIC-20's, and the Drives view's Insert a `.prg` tape. A change of cartridge now starts a saved
+machine afresh, on every machine that takes one (the VIC-20, the Atari and the Color Computer too), as a change of tape
+or disk does. A saved machine's fingerprint lists the options it always did and names an added one (`roms` since C4f,
+`cartridge` and `cartridgeUltimax`) only when the launch gives it, so adding options no longer starts every saved
+machine afresh, as C4f's `roms` briefly did. The Desktop runs these launch options from its `--machine` configuration,
+but its machine picker offers no tape or cartridge for any machine, so that is left for the Desktop's own backlog. Not
+done: saving EasyFlash's flash, which C2d does not model. PGO: no refresh, assessed against the checklist's Desktop and
+debug-host execution paths: the launch and the Machine view run once, and `Key`, which the Desktop calls on a key press,
+gained one comparison, far from the profiled paths (the 6502, the Apple II's memory and devices, and frame stepping).
 
 ### The Commodore 128
 

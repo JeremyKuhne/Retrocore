@@ -67,6 +67,11 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(restorable(tape, { ...altair, cassetteInterface: false }), undefined, "without the 88-ACR it starts afresh");
     assert.equal(restorable(tape, { ...altair, console: "sio" }), undefined, "so it does on the other terminal board");
 
+    // Options added since saved machines began leave a launch without them with the fingerprint it always had: the
+    // first 45 options, one by one.
+    assert.equal(fingerprint({ machine: "pet" }), JSON.stringify(["pet", ...Array(44).fill(null)]));
+    assert.notEqual(fingerprint({ machine: "pet", roms: "sdk" }), fingerprint({ machine: "pet" }));
+
     // A 64's saved machine belongs to the cartridge it was saved with.
     const c64 = { machine: "c64", cartridge: "a.crt" };
     const saved64 = { fingerprint: fingerprint(c64), configuration: { cards: { "8": "1541" } } };

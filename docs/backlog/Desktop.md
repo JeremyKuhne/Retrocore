@@ -244,9 +244,9 @@ The app opens and writes `.machine.retrocore` files and shares settings, the rec
 those plans' phases land. This is where the two hosts are tested against each other.
 
 Starting a machine with media, as the extension's Start Machine does, is part of this phase: the machine picker offers
-no tape, cartridge or disk to start with on any machine, though the hosts run those launch options from a `--machine`
-configuration. The Commodores' tapes and cartridges (phase C4h of the [Commodore plan](Commodore.md)) are the first to
-want it.
+no tape, cartridge or disk of the user's to start with on any machine, though the hosts run those launch options from a
+`--machine` configuration. The 64's tapes and cartridges (phase C4h of the [Commodore plan](Commodore.md)) are the
+newest to want it, beside the VIC-20's, the Atari's and the Color Computer's.
 
 ### Phase 4: Linux and macOS
 

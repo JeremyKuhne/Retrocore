@@ -2098,8 +2098,8 @@ internal sealed partial class DebugSession
         if (!atBoundary && !cpu.IsIdle) { LeftBoundary(cpu); }
         IDebugTarget? host = cpu is SoftCardDebugTarget && !IsMachineCpu(cpu) ? Target : null;
 
-        // An interrupt's response that fetches no opcode, as on the 6502 and 6809, is not an instruction.
-        bool responding = false;
+        // A held CPU can resume on the last cycle of an interrupt response, which clears IsTakingInterrupt.
+        bool responding = !instruction && !atBoundary && cpu.IsTakingInterrupt;
 
         // Once the 6502 starts an instruction beside the Z80, its line counts the Apple's cycles from there, each as it
         // ends, as the 6502's own steps do; the Z80's line counts the rest of its instruction's T-states (_z80Tail).

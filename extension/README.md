@@ -35,8 +35,9 @@ settings automatically.
 
 Opening one of the SDK's CPU, machine, or environment headers on its own
 supplies the header's target marker for browsing, so its target assertion does
-not fail. Other diagnostics still appear. An assembly that includes the header
-uses its own defines.
+not fail. Other diagnostics in the header still appear; files it includes are
+checked in their own assembly context. An assembly that includes the header uses
+its own defines.
 
 MACRO-10 sources, including the retained AppleSoft source (`m6502.asm` and
 its `applesoft.mac` overlay), can use **MACRO-10 Assembly** (`retrocore-macro10`)

@@ -629,11 +629,13 @@ internal sealed partial class LanguageWorkspace
     {
         Dictionary<string, List<Diagnostic>> byFile = new(diagnostics, StringComparer.OrdinalIgnoreCase);
 
-        // Even if browsing finished first, an assembly may have taken ownership before the browsing results are ready.
         bool NoOtherOwner(string path) => !_owners.TryGetValue(path, out string? owner)
             || string.Equals(owner, analysis.Root, StringComparison.OrdinalIgnoreCase);
 
-        bool Owns(string path) => analysis.Owns(path) && (!standaloneHeader || NoOtherOwner(path));
+        // Browsing owns only the header, and not even that if an including assembly has taken over.
+        bool Owns(string path) => standaloneHeader
+            ? string.Equals(path, analysis.Root, StringComparison.OrdinalIgnoreCase) && NoOtherOwner(path)
+            : analysis.Owns(path);
 
         foreach (string path in byFile.Keys.Where(path => !Owns(path)).ToList()) { byFile.Remove(path); }
 
@@ -643,7 +645,7 @@ internal sealed partial class LanguageWorkspace
         {
             // A file that another target owns now is that target's to report on, so it is not cleared here.
             foreach (string stale in previous.Where(path =>
-                !byFile.ContainsKey(path) && analysis.Owns(path) && NoOtherOwner(path)).ToList())
+                !byFile.ContainsKey(path) && Owns(path) && NoOtherOwner(path)).ToList())
             {
                 byFile[stale] = [];
             }

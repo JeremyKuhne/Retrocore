@@ -128,6 +128,40 @@ public sealed partial class LanguageAnalysisTests
     }
 
     /// <summary>
+    ///  Standalone SDK header analysis reports errors in the header, not on unopened files it includes.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task SdkHeaderBrowsingPublishesOnlyOnTheHeader()
+    {
+        string directory = Directory.CreateTempSubdirectory("retrocore-sdk-header").FullName;
+        try
+        {
+            string header = Path.Join(SdkModules.SdkDirectory, "1", "environments", "sos", "environment.inc");
+            string dependency = Path.Join(directory, "dependency.asm");
+            File.WriteAllText(dependency, "    .byte MissingDependencySymbol");
+            string text = File.ReadAllText(header)
+                + $"\n.include \"{dependency.Replace('\\', '/')}\"\n    .byte MissingHeaderSymbol\n";
+
+            RecordingLanguageClient client = new();
+            LanguageWorkspace workspace = new(client);
+            workspace.Update(header, text);
+            await workspace.IdleAsync(header, CancellationToken.None);
+
+            (workspace.AnalysisOf(header)?.Result.Diagnostics).Should().Contain(diagnostic =>
+                diagnostic.Message.Contains("MissingDependencySymbol"));
+
+            List<Diagnostic> diagnostics = await client.Wait(DocumentUri.FromFileSystemPath(header), _ => true);
+            diagnostics.Should().Contain(diagnostic => diagnostic.Message.Contains("MissingHeaderSymbol"));
+            client.HasPublished(DocumentUri.FromFileSystemPath(dependency)).Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///  The comment's folder selects its words, even in an include: a nested folder wins over its parent, and a
     ///  similarly named sibling is not part of that parent.
     /// </summary>

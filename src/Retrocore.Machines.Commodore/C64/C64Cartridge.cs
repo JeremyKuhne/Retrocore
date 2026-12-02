@@ -215,8 +215,8 @@ internal sealed class C64Cartridge
     ///  at <c>$8000-$BFFF</c>, or 4K or 8K in Ultimax by <paramref name="ultimax"/>.
     /// </summary>
     /// <param name="data">The file's bytes.</param>
-    /// <param name="name">Its name.</param>
-    /// <param name="ultimax">Whether a raw ROM is an Ultimax one's ROMH.</param>
+    /// <param name="name">Its name, for a raw ROM; a <c>.crt</c> carries its own.</param>
+    /// <param name="ultimax">Whether a raw 4K or 8K ROM is an Ultimax one's ROMH; a 16K one never is.</param>
     /// <returns>The cartridge.</returns>
     /// <exception cref="InvalidDataException">The file is not a cartridge this reads.</exception>
     public static C64Cartridge Load(byte[] data, string name = "", bool ultimax = false)
@@ -399,6 +399,8 @@ internal sealed class C64Cartridge
             byte[] bytes = data.Slice(offset + 0x10, size).ToArray();
             switch (address, size)
             {
+                case (0x8000, 0x4000) when type == C64CartridgeType.Ocean:
+                    throw new InvalidDataException("The .crt file has a 16K chip in an Ocean cartridge, whose are 8K.");
                 case (0x8000, 0x4000):
                     Put(low, bank, bytes[..BankSize]);
                     Put(high, bank, bytes[BankSize..]);

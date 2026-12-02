@@ -838,8 +838,7 @@ Ultimax gives the VIC-II ROMH's last 4K at `$3000` of each bank. A reset shows b
 - The debugger's launch option for a cartridge is left to C4e.
 - Speed, timed by hand as for C2b, against C2b's head (three interleaved rounds of three runs each of NTSC and PAL,
   ten emulated seconds after `READY.`): no measurable cost, the branch's medians 9.5 (NTSC) and 10.3 (PAL) times real
-  time against C2b's 9.8 and 10.0.
-  The per-cycle paths change only where the PLA maps the cartridge.
+  time against C2b's 9.8 and 10.0. The per-cycle paths change only where the PLA maps the cartridge.
 - PGO: no refresh, as for C2a.
 
 #### C3. ROM sources

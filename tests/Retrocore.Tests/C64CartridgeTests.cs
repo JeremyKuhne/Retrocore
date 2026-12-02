@@ -187,7 +187,8 @@ public class C64CartridgeTests
     ///  The bus maps the cartridge as the PLA does: an 8K cartridge's ROML at <c>$8000</c>, a 16K one's ROMH at
     ///  <c>$A000</c> in BASIC's place, an Ultimax one's ROMH at <c>$E000</c> for the processor and at <c>$3000</c> of
     ///  each of the VIC-II's banks; and each type switches its banks through I/O 1 as it should, Magic Desk's bit 7 and
-    ///  Fun Play's <c>$86</c> taking the cartridge out of the map, until a reset brings bank 0 back.
+    ///  Fun Play's <c>$86</c> taking the cartridge out of the map, until a reset, or Fun Play's <c>$00</c>, brings it
+    ///  back.
     /// </summary>
     [TestMethod]
     public void BusMapsAndSwitchesTheCartridge()
@@ -223,7 +224,7 @@ public class C64CartridgeTests
         bus.Write(0xDE00, 3);
         bus.Peek(0x8000).Should().Be(3, "a bank without bit 7 brings the cartridge back");
 
-        bus = Bus(new(C64CartridgeType.FunPlay, exrom: false, game: false, Banks(16, 0), []));
+        bus = Bus(new(C64CartridgeType.FunPlay, exrom: false, game: true, Banks(16, 0), []));
         bus.Write(0xDE00, (byte)((5 << 3) | 1));
         bus.Peek(0x8000).Should().Be(13, "bits 3-5 are the bank's low bits and bit 0 its fourth");
         bus.Write(0xDE00, 0x86);

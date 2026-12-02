@@ -23,7 +23,7 @@ import { registerProjectLanguage } from "./projectLanguage";
 import { registerInactiveRanges } from "./inactiveRanges";
 import { newProject, type NewProjectAnswers } from "./newProject";
 import { registerToolStatus } from "./toolStatus";
-import { panelKeyCode, webviewHtml } from "./display";
+import { panelJoystick, panelKeyCode, webviewHtml } from "./display";
 import { PictureCache } from "./pictures";
 import { groupCycleLines, type CycleLine } from "./cycles";
 
@@ -296,6 +296,7 @@ export function activate(context: vscode.ExtensionContext): void {
                             : machine === "apple1" ? "Apple-1"
                                 : machine === "pet" ? petTitle(model)
                                 : machine === "vic20" ? (standard === "pal" ? "Commodore VIC-20 (PAL)" : "Commodore VIC-20")
+                                : machine === "c64" ? (standard === "pal" ? "Commodore 64 (PAL)" : "Commodore 64")
                                     : machine === "bbc" ? `BBC Micro ${model ?? "Model B"}`
                                         : machine === "atari800" ? model ?? "Atari 800"
                                             : machine === "altair" ? "Altair 8800" : model ?? "Apple IIe";
@@ -304,7 +305,7 @@ export function activate(context: vscode.ExtensionContext): void {
                     // its title.
                     const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "pet" ? "trs80-model1"
                         : machine === "apple1" || machine === "coco" ? machine
-                            : machine === "bbc" || machine === "atari800" || machine === "vic20" ? "coco" : "apple2";
+                            : machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64" ? "coco" : "apple2";
                     // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.
                     const running = typeof message.body === "object" && message.body !== null && "running" in message.body && message.body.running === true;
                     const screen = running ? phosphor : "off";
@@ -337,6 +338,11 @@ export function activate(context: vscode.ExtensionContext): void {
                             if (panelKeyCode(input) !== undefined) {
                                 if (displaySession !== undefined) {
                                     void displaySession.customRequest("retro/key", { code: panelKeyCode(input) }).then(undefined, showError);
+                                }
+                            } else if (panelJoystick(input) !== undefined) {
+                                // The 64's joystick, from the numeric keypad.
+                                if (displaySession !== undefined) {
+                                    void displaySession.customRequest("retro/joystick", panelJoystick(input)).then(undefined, showError);
                                 }
                             } else if (typeof input === "object" && input !== null && "button" in input && typeof input.button === "number"
                                 && Number.isInteger(input.button) && input.button >= 0 && input.button <= 1

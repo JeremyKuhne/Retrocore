@@ -834,6 +834,18 @@ Chips scope (`DebugChip`), with `C64DebugTargetTests`, `tools/Test-C64Dap.mjs` a
   holds a port's switches from the display's keys. RESTORE, RUN/STOP with RESTORE, and SHIFT with the Commodore key are
   the key codes 256-258, as on the VIC-20.
 
+**C4b built 2026-12-02.** The extension's `c64` entry (video, SID and sound), its launch schema (`vicModel`, `kernal`,
+`sid`, `cia`, `joystickPort`, and the 64 in `video`, `sound`, `controllers`, `romDirectory`, `program` and the rest)
+and two launch configurations, Start Machine for a source, a `.prg` or a `.bas`, the display's key bar (Run/Stop,
+Restore, Stop+Restore, Clr, Home, C= Shift, f1-f8, Joystick and Reset), its keys, title and square dots, and the
+projects' catalog entry.
+
+- **Joystick** makes the numeric keypad a joystick in port 2, then port 1: 8, 2, 4 and 6 push it (7, 9, 1 and 3
+  diagonally), and 0, 5 or Enter fire, through `retro/joystick`. A game controller drives port 2 by default, or the
+  port `joystickPort` names, from C4a.
+- The extension's unit tests, the panel's fake-DOM tests and the VS Code editor suite (under xvfb) pass. The keypad
+  joystick and key bar were not tried in a real editor window, which the container has no way to drive.
+
 ### The Commodore 128
 
 #### D1. C128 mode

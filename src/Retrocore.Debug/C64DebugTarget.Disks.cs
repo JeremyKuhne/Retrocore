@@ -43,9 +43,7 @@ internal sealed partial class C64DebugTarget
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
     /// <param name="romDirectory">The folder the 64's dumps are looked for in, or null.</param>
-    /// <param name="chipFolder">
-    ///  The <c>c64</c> folder in that folder, if it has one, else that folder, or null.
-    /// </param>
+    /// <param name="chipFolder">Its <c>c64</c> folder, if it has one, else that folder, or null.</param>
     /// <exception cref="ArgumentException">A number, model or path is invalid.</exception>
     /// <exception cref="IOException">MAME's set is missing and the SDK's DOS source cannot be read.</exception>
     /// <exception cref="InvalidDataException">MAME's set is missing and the SDK's DOS source has errors.</exception>

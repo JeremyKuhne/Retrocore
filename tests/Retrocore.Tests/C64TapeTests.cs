@@ -84,7 +84,7 @@ public class C64TapeTests
 
     /// <summary>
     ///  The Datasette's keys reach the 6510's port: bit 4 reads low while PLAY is down, and the kernal's motor control,
-    ///  bit 5 driven low, runs the motor only then.
+    ///  bit 5 driven low, runs the motor only then; bit 5 made an input runs it too.
     /// </summary>
     [TestMethod]
     public void PortSensesTheKeysAndRunsTheMotor()
@@ -106,6 +106,15 @@ public class C64TapeTests
         machine.Cassette.Stop();
         machine.RunFor(TimeSpan.FromSeconds(0.1));
         machine.Cassette.Motor.Should().BeFalse("the kernal turns it off once the keys are up");
+
+        // Bit 5 as an input: the motor's driver holds the pin low, so the motor runs, as from power-on until the
+        // kernal sets the port's direction.
+        machine.Bus.Write(0x00, 0x0F);
+        machine.Run(4);
+        machine.Cassette.Motor.Should().BeTrue("an input bit 5 reads low and runs the motor");
+        machine.Bus.Write(0x00, 0x2F);
+        machine.Run(4);
+        machine.Cassette.Motor.Should().BeFalse("bit 5 drives high again");
     }
 
     /// <summary>
@@ -197,7 +206,7 @@ public class C64TapeTests
         machine.Cassette.Position.Should().Be(tape.Pulses.Count, "the loader read the whole tape within 400 seconds");
 
         // The loader reads for about three minutes; a minute of its samples is well within that.
-        turbo.Should().BeGreaterThan(600, "the processor spent most tenths of the load in the loader, pages 2 and 3");
+        turbo.Should().BeGreaterThan(600, "the processor spent over a minute of the load in the loader, pages 2 and 3");
 
         // The game's own code runs, often in RAM under the ROMs it banks out: over five seconds the processor is never
         // in the loader's pages and mostly in RAM, now and then in the kernal's interrupt handler.

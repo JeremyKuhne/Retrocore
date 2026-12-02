@@ -25,7 +25,7 @@ namespace Retrocore.Debug;
 ///  </para>
 ///  <para>
 ///   The Datasette's keys and tape work through the device actions; its launch options and fast tape, the 1541s and
-///   cartridges come with phase C4d, on phase C2's machine.
+///   cartridges come with phase C4d.
 ///  </para>
 /// </remarks>
 internal sealed partial class C64DebugTarget

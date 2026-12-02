@@ -9,8 +9,7 @@
 ;; - has 40 columns and 10-column `PRINT` zones;
 ;; - keeps the `USR` jump at $0310, since the 6510's port is at $00 and $01 (<USR_JUMP_IN_PAGE_THREE>);
 ;; - goes to READY through the error vector at $0300, with X = $80, whose default sends errors on and an X with bit 7
-;; set to READY
-;;   (<READY_THROUGH_ERROR_VECTOR>);
+;;   set to READY (<READY_THROUGH_ERROR_VECTOR>);
 ;; - starts the " ERROR" after an error's name with a space, not a carriage return (<SPACED_ERROR_SUFFIX>);
 ;; - relinks a program `LOAD` read while a program ran in `LOAD` itself (<INLINE_LOAD_RELINK>), and has `VERIFY`
 ;;   share `LOAD`'s jump to the error (<SHARED_LOAD_ERROR_JUMP>);
@@ -278,8 +277,8 @@ KernalRomChecksumAdjustment:
 ;; Makes a logical file the output channel through <KernalSelectOutput>, keeping A unless there is an error: the
 ;; patch Commodore's listing dates 2 July 1982, for `PRINT#`, which the kernal chips 901227-02 and -03 carry.
 ;; In: X = the logical file number
-;; Out: carry = set for an error, with the kernal's error number in A and Y = 0 (the kernal's error exit clears
-;;   it); without an error, A and Y as they were
+;; Out: carry = set for an error, with the kernal's error number in A and Y as the kernal's error exit leaves it
+;;   (0, or after the message when the kernal's messages are on); without an error, A as it was
 ;; Also: PPACH (BC64)
 .proc SelectOutputKeepingA
     pha

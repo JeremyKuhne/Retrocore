@@ -189,8 +189,8 @@ CopyVector:
     .endproc
 .endmacro
 
-;; Emits `WarmStart`, and where <READY_THROUGH_ERROR_VECTOR> is 1 the `Ready` it falls into and the error vector's
-;; default, `ReportErrorOrReady`.
+;; Emits `WarmStart`, and where <READY_THROUGH_ERROR_VECTOR> is 1 the `ReadyThroughErrorVector` it falls into and the
+;; error vector's default, `ReportErrorOrReady`.
 .macro CommodoreKernalWarmStart
 
     ;; Warm-starts BASIC, as STOP-RESTORE and BRK do: puts the channels back to the keyboard and screen, resets the
@@ -204,7 +204,7 @@ CopyVector:
     jsr ResetStack
     cli
     .if READY_THROUGH_ERROR_VECTOR
-        ; Falls into Ready.
+        ; Falls into ReadyThroughErrorVector.
     .else
         jmp ReadyForCommand
     .endif

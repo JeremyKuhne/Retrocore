@@ -41,8 +41,8 @@
     .if BASIC_RAM_VECTORS
         jmp (ErrorVector)
 
-;; The ROM's error handler, where <ErrorVector> points unless a program changes it; on the 64 the vector's default
-;; is `ReportErrorOrReady`, which comes here for an error.
+;; The ROM's error handler, where the PET's and VIC-20's <ErrorVector> points unless a program changes it; the 64's
+;; points at `ReportErrorOrReady`, which comes here for an error.
 ;; Also: NERROR (BV20)
 Default:
     .endif

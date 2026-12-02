@@ -16,8 +16,10 @@ namespace Retrocore.Debug;
 /// <remarks>
 ///  <para>
 ///   Each part applies only while its own chip is mapped, so a breakpoint on a line in either stops only while the
-///   chip that holds the line is mapped. Names resolve through every part, as through the whole module; labels,
-///   positions and entries are the range's own.
+///   chip that holds the line is mapped. Names resolve through every part, as through the whole module, and its
+///   address constants and documentation are the whole module's; positions, entries, labels at an address and the
+///   routine a frame is in are the range's own, though the label an address takes can be one before the range, as
+///   a routine that runs on from one chip into the other has.
 ///  </para>
 /// </remarks>
 /// <param name="inner">The whole module.</param>
@@ -25,7 +27,8 @@ namespace Retrocore.Debug;
 /// <param name="area">The memory area the range runs from.</param>
 /// <param name="start">The range's first address.</param>
 /// <param name="end">The address after the range's last.</param>
-internal sealed class RangeModule(IDebugModule inner, AssemblyResult result, Enum area, int start, int end) : IDebugModule
+internal sealed class RangeModule(IDebugModule inner, AssemblyResult result, Enum area, int start, int end)
+    : IDebugModule
 {
     /// <inheritdoc/>
     public Enum? Area => area;
@@ -47,6 +50,9 @@ internal sealed class RangeModule(IDebugModule inner, AssemblyResult result, Enu
     public bool Covers(ushort address) => InRange(address) && inner.Covers(address);
 
     /// <inheritdoc/>
+    public bool DocumentsAt(ushort address) => InRange(address);
+
+    /// <inheritdoc/>
     public DebugPosition? Position(IDebugMemory memory, ushort address) =>
         InRange(address) ? inner.Position(memory, address) : null;
 
@@ -61,7 +67,8 @@ internal sealed class RangeModule(IDebugModule inner, AssemblyResult result, Enu
     public string? Label(ushort address) => InRange(address) ? inner.Label(address) : null;
 
     /// <inheritdoc/>
-    public bool LabelApplies(IDebugMemory memory, ushort address) => InRange(address) && inner.LabelApplies(memory, address);
+    public bool LabelApplies(IDebugMemory memory, ushort address) =>
+        InRange(address) && inner.LabelApplies(memory, address);
 
     /// <inheritdoc/>
     /// <remarks>

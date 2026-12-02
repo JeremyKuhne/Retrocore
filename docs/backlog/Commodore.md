@@ -864,9 +864,9 @@ the 64's DAP scripts in `docs/Development.md`.
   Machine and the Desktop once C2's pieces are on `main`; and the kernal at source level, and the DAP scripts in CI,
   once C3b's kernal lets the 64 start without dumps.
 
-**C4d built 2026-12-02.** BASIC at source level from C3a's `C64/Basic.asm`, built for the machine's kernal revision
-and checked against its ROM byte for byte: its chip at `$A000` while the PLA maps BASIC, and its part of the kernal's
-chip from `$E000` while the PLA maps the kernal, as two parts of one assembly (`RangeModule`), so a breakpoint on BASIC's
+**C4d built 2026-12-02.** BASIC at source level from C3a's `C64/Basic.asm`, built for the machine's kernal revision and
+checked against its ROM byte for byte: its chip at `$A000` while the PLA maps BASIC, and its part of the kernal's chip
+from `$E000` while the PLA maps the kernal, as two parts of one assembly (`RangeModule`), so a breakpoint on BASIC's
 source stops only while the chip holding the line is mapped, not in a copy of BASIC in the RAM under it. The BASIC
 thread takes its addresses from the same build; the VIC-20's, moved (`C64BasicSymbols`), are gone.
 `tools/Test-C64Dap.mjs` stops in the shared output routine at `$BDDD` and the cold start at `$E394`, and not in BASIC's

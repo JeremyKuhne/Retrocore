@@ -96,16 +96,27 @@ public sealed class C64DebugTargetTests
         {
             Directory.Delete(empty);
         }
+
+        // A Basic.asm that is another BASIC, the VIC-20's, does not build the 64's ROM.
+        bool other = Launch(new() { ["sdkRoms"] = Vic20SdkModules.RomDirectory }).HasBasicSource;
+        other.Should().BeFalse("the VIC-20's BASIC is not the 64's ROM");
     }
 
     /// <summary>
     ///  BASIC's source debugs as two modules over its one assembly: its chip at <c>$A000</c> while the PLA maps BASIC,
-    ///  and its part of the kernal's chip at <c>$E000</c> while the PLA maps the kernal, so a copy of BASIC in the RAM
-    ///  under either has no source.
+    ///  and its part of the kernal's chip from <c>$E000</c> to its end for the kernal's revision while the PLA maps the
+    ///  kernal, so a copy of BASIC in the RAM under either has no source.
     /// </summary>
     [TestMethod]
     public void BasicSourceFollowsTheChipsMapped()
     {
+        // With kernal 901227-01, BASIC's part ends at $E4AC, before -02's and -03's patch for PRINT#.
+        C64DebugTarget first = Launch(new() { ["kernal"] = 1 });
+        DebugInfo early = new();
+        first.AddSdkModules(early, directory: null);
+        early.Position(first, 0xE4AC).Should().NotBeNull("BASIC's last byte with kernal 901227-01");
+        early.Position(first, 0xE4AD).Should().BeNull("the kernal's own code");
+
         C64DebugTarget target = Launch([]);
         target.Boot(3);
         DebugInfo debug = new();

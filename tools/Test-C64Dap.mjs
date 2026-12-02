@@ -6,10 +6,9 @@
 // committed): boots BASIC 2 to READY. with 38911 bytes free on NTSC, shows the VIC-II's picture in colour and the
 // VIC-II's, SID's and CIAs' registers in the Chips scope, stops in BASIC's source (the SDK's C64/Basic.asm and the
 // shared modules) in its chip and in its part of the kernal's chip, stops in BASIC through the basic: bank and BASIC's
-// source only while BASIC is mapped and through the ram: bank only while RAM is, stops where the machine resets,
-// warm starts with RUN/STOP and
-// RESTORE, reads a joystick from the display's keys, and launches a .prg BASIC program and an assembly source that
-// prints through the kernal. Then PAL changes the VIC-II and the thread.
+// source only while BASIC is mapped and through the ram: bank only while RAM is, stops where the machine resets, warm
+// starts with RUN/STOP and RESTORE, reads a joystick from the display's keys, and launches a .prg BASIC program and an
+// assembly source that prints through the kernal. Then PAL changes the VIC-II and the thread.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
@@ -118,7 +117,7 @@ try {
     await launch({});
     await screen(screen => screen.includes("**** COMMODORE 64 BASIC V2 ****") && screen.includes("38911 BASIC BYTES FREE") && ready(screen), "READY.");
     assert.equal((await request("threads")).threads[0].name, "C64 6510");
-    assert.equal((await request("threads")).threads[1].name, "BASIC", "BASIC's thread from the VIC-20's BASIC, moved");
+    assert.equal((await request("threads")).threads[1].name, "BASIC", "BASIC's thread from the SDK's C64/Basic.asm");
     const hardware = await rows();
     assert.deepEqual(Object.keys(hardware), ["video", "cpu", "rom", "memory", "sound", "cia", "joysticks"]);
     assert.equal(hardware.video.value, "NTSC, the 6567R8");
@@ -136,6 +135,10 @@ try {
     assert.deepEqual(paused.screens, ["color", "white", "green", "amber"]);
     const frameId = (await request("stackTrace", { threadId: 1 })).stackFrames[0].id;
     const scopes = Object.fromEntries((await request("scopes", { frameId })).scopes.map(scope => [scope.name, scope.variablesReference]));
+    // Waiting at READY., the 6510 is in the kernal's own code, which has no source: BASIC's part of the kernal's chip
+    // lends it no routine's documentation.
+    assert.ok(await pc() >= 0xE4B7, "paused in the kernal's own code");
+    assert.deepEqual(Object.keys(scopes), ["Registers", "Zero page", "Chips"]);
     const chips = await variables(scopes.Chips);
     assert.deepEqual(Object.keys(chips), ["VIC-II", "SID", "CIA 1", "CIA 2"]);
     assert.match(chips["VIC-II"].value, /^line \d+, cycle \d+; text; bank \$0000$/);

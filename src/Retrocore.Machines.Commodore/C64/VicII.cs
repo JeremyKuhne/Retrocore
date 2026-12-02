@@ -940,7 +940,7 @@ public sealed class VicII : IVideoSource
     }
 
     // The last cycle's last three dots take their colour registers as the processor's write in that cycle leaves them,
-    // as VICE's screenpos program measures.
+    // as VICE's colorsplit, screenpos and rmwtest programs measure.
     private void ColourLateDots()
     {
         for (int index = 0; index < 3; index++)

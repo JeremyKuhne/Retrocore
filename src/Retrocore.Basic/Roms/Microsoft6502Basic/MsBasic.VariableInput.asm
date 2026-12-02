@@ -2,6 +2,7 @@
 ; Derived from Microsoft's BASIC for 6502 (m6502.asm, MIT license; see LICENSE in this folder).
 
 .include "MsBasic.Families.asm"
+.include <ascii.inc>
 
 ; MICROSOFT 6502 BASIC: READ AND VARIABLE INPUT
 ;
@@ -356,9 +357,9 @@ Done:
 ;; Zero-terminated warning for extra terminal `INPUT` values.
 ;; Also: EXIGNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ExtraIgnoredMessage:
-    .byte "?EXTRA IGNORED", $0D
+    .byte "?EXTRA IGNORED", Ascii::CR
     .if lineFeed
-        .byte $0A
+        .byte Ascii::LF
     .endif
     .byte $00
 
@@ -366,12 +367,12 @@ ExtraIgnoredMessage:
 ;; Also: TRYAGN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 RetryMessage:
     .if shortRetry
-        .byte "?REENTER", $0D
+        .byte "?REENTER", Ascii::CR
     .else
-        .byte "?REDO FROM START", $0D
+        .byte "?REDO FROM START", Ascii::CR
     .endif
     .if lineFeed
-        .byte $0A
+        .byte Ascii::LF
     .endif
     .byte $00
 .endmacro

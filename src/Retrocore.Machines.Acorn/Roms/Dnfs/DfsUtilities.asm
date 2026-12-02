@@ -9,8 +9,10 @@
 ; Constants
 ; ---------------------------------------------------------------------------------------------------------------------
 
-DFS_CARRIAGE_RETURN = $0D           ;; the carriage return that ends a line of text
-DFS_LINE_FEED = $0A                 ;; a line feed, which *TYPE and *LIST leave out
+.include <ascii.inc>
+
+DFS_CARRIAGE_RETURN = Ascii::CR      ;; the carriage return that ends a line of text
+DFS_LINE_FEED = Ascii::LF           ;; a line feed, which *TYPE and *LIST leave out
 
 ; The OSBYTE calls the DFS makes through the routines here (in A).
 DFS_OSBYTE_SELECT_OUTPUT = $03      ;; OSBYTE 3: selects the output streams from X

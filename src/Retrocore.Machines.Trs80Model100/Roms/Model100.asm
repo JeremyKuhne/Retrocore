@@ -85,6 +85,7 @@ MODEL = 100
 .assert (MODEL = 100) | (MODEL = 102), "MODEL is 100 or 102."
 
 .cpu I8085
+.include <ascii.inc>
 
 ;; A reserved word: its first letter with bit 7 set marks where it starts.
 .macro KEYWORD word

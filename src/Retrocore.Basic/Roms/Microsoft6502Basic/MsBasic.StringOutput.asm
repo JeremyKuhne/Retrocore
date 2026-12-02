@@ -2,6 +2,7 @@
 ; Derived from Microsoft's BASIC for 6502 (m6502.asm, MIT license; see LICENSE in this folder).
 
 .include "MsBasic.Families.asm"
+.include <ascii.inc>
 
 ; MICROSOFT 6502 BASIC: STRING OUTPUT
 
@@ -34,7 +35,7 @@ NextCharacter:
     lda (Pointer1),y
     jsr PrintCharacter
     iny
-    cmp #$0D                    ; carriage return
+    cmp #Ascii::CR
     bne NextCharacter
     jsr PrintNewline::Finish
     jmp NextCharacter

@@ -33,7 +33,7 @@ BIOS_VECTOR_OFFSET = $5A
 ;; it <ExecutionError::Interrupted>).
 ;; Also: TOBREAK (A2PBIOS), TOBRK (WK11)
 .proc BreakJump
-    lda LCBANK1
+    lda LanguageCardBank1ReadWrite
     jmp (ConsoleBreakVector)
 .endproc
 
@@ -41,21 +41,21 @@ BIOS_VECTOR_OFFSET = $5A
 ;; puts this address in the reset vector, so that RESET boots again once a boot disk is in.
 ;; Also: NOTOST (WK11)
 .proc Boot
-    lda LCBANK2
+    lda LanguageCardBank2ReadWrite
     jmp Startup
 .endproc
 
 ;; Where the 6502's NMI, reset and IRQ vectors go: switches bank 1 in and jumps through <ResetHandler>, which
 ;; <Initialize> sets to <Pcodes::ExitSystem>.
 .proc Reset
-    lda LCBANK1
+    lda LanguageCardBank1ReadWrite
     jmp (ResetHandler)
 .endproc
 
 ;; Where <Startup> ends: switches bank 1 in and goes to <Restart>, through <RestartJump> in bank 1.
 ;; Also: JPASCAL (A2PBIOS), OST (WK11)
 .proc EnterRestart
-    lda LCBANK1
+    lda LanguageCardBank1ReadWrite
     jmp RestartJump
 .endproc
 
@@ -340,7 +340,7 @@ VectorIdSearch:
     sta BiosCaller+1
 
     ; Switch bank 2 in and run the routine, which returns to Return.
-    lda LCBANK2
+    lda LanguageCardBank2ReadWrite
     lda BiosSavedA
     jsr Jump
 
@@ -355,7 +355,7 @@ Return:
     pha
     lda BiosCaller
     pha
-    lda LCBANK1
+    lda LanguageCardBank1ReadWrite
     lda BiosSavedA
     rts
 

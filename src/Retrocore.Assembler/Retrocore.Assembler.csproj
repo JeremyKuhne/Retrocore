@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <PackageReference Include="KlutzyNinja.Touki" Version="0.10.0" />
+    <EmbeddedResource Include="..\..\sdk\ascii.inc" LogicalName="Retrocore.Sdk.ascii.inc" />
     <InternalsVisibleTo Include="Retrocore.Tests" />
     <InternalsVisibleTo Include="Retrocore.Perf" />
     <InternalsVisibleTo Include="Retrocore.Debug" />

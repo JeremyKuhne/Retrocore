@@ -43,6 +43,7 @@
 ;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .PRINTER 1.10.
 
 .cpu Mos6502
+.include <ascii.inc>
 
 ;; The device type in the device information block: a character device that writes.
 DEVTYPE = $41
@@ -170,9 +171,9 @@ B_REG = $FFEF
 
 TRUE = $80                          ;; a flag that is on: bit 7 set
 FALSE = $00                         ;; a flag that is off
-ASC_LF = $0A                        ;; line feed
-ASC_FF = $0C                        ;; form feed
-ASC_CR = $0D                        ;; carriage return
+ASC_LF = Ascii::LF                   ;; line feed
+ASC_FF = Ascii::FF                   ;; form feed
+ASC_CR = Ascii::CR                   ;; carriage return
 BITON4 = $10                        ;; bit 4 alone
 BITON7 = $80                        ;; bit 7 alone
 

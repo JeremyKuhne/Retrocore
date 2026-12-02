@@ -175,7 +175,7 @@ L_6C5B:
     JMP READY
 
 D_6C78:
-    .byte "llist", $0D, $00
+    .byte "llist", Ascii::CR, $00
 
 L_6C7F:
     LHLD VARTAB

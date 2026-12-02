@@ -154,7 +154,7 @@ LOPCRS:
     CP '"'
     LD A,C
     JP Z,NOTQTL                     ; in quotes, returns and line feeds are text
-    CP $0D
+    CP Ascii::CR
     PUSH HL
     JP Z,ICASLF                     ; a return ends the item: eat a line feed after it
     POP HL
@@ -167,7 +167,7 @@ LOPCRS:
     CALL NZ,STRCHR
     CALL INDSKC
     JP C,QUITSI
-    CP $0D                          ; a return after the line feed?
+    CP Ascii::CR                          ; a return after the line feed?
     JP NZ,NOTQTL
     LD A,E
     CP ' '
@@ -199,7 +199,7 @@ MORSPC:
     JP Z,MORSPC
     CP ','
     JP Z,NOSKCR                     ; a comma: skipped
-    CP $0D
+    CP Ascii::CR
     JP NZ,BAKUPT                    ; anything else is read again
 ICASLF:
     CALL INDSKC

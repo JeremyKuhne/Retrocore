@@ -28,11 +28,12 @@ WordPointer = $0C
 ; The Woz Monitor's routines and the PIA.
 
 .include <machine.inc>
+.include <ascii.inc>
 
 ; Characters, with bit 7 set as the terminal and keyboard take and give them.
 
 ;; A Return.
-RETURN = $8D
+RETURN = Ascii::CR | $80
 
 ;; The Apple-1's rubout, an underscore, which takes back the last character typed.
 RUBOUT = $DF

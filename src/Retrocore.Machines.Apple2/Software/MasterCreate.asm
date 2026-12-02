@@ -544,75 +544,75 @@ MessagePointers:
 ;; The title and copyright, <TEXT_TITLE>.
 TitleText:
     .byte $0D
-    .byte "   DOS 3.3   MASTER - CREATE UTILITY", $0D
+    .byte "   DOS 3.3   MASTER - CREATE UTILITY", Ascii::CR
     .byte $0D
-    .byte "  COPYRIGHT 1980 BY APPLE COMPUTER INC", $0D
-    .byte "          ALL RIGHTS RESERVED.", $0D
+    .byte "  COPYRIGHT 1980 BY APPLE COMPUTER INC", Ascii::CR
+    .byte "          ALL RIGHTS RESERVED.", Ascii::CR
     .byte $0D, $0D, $0D
     .byte "        (NOW LOADING DOS IMAGE)", KEY_RETURN
 
 ;; The name prompt, <TEXT_NAME_PROMPT>.
 NamePromptText:
     .byte $0D
-    .byte "PLEASE INPUT THE ", $22, "GREETING", $22, " PROGRAM'S", $0D
+    .byte "PLEASE INPUT THE ", '"', "GREETING", '"', " PROGRAM'S", Ascii::CR
     .byte "FILE NAME:", BLANK
 
 ;; The reminder and the name, <TEXT_NAME_SUMMARY>.
 NameSummaryText:
     .byte $0D, $0D
-    .byte "REMEMBER THAT ", $22, "MASTER", $22, " DOES NOT CREATE", $0D
-    .byte "THE ", $22, "GREETING", $22, " PROGRAM, OR PLACE IT IN", $0D
-    .byte "THE DISK DIRECTORY", $0D, $0D
-    .byte "  THIS IS THE FILE NAME THAT WILL BE", $0D
-    .byte "PLACED WITHIN THE IMAGE:", $0D, $0D
+    .byte "REMEMBER THAT ", '"', "MASTER", '"', " DOES NOT CREATE", Ascii::CR
+    .byte "THE ", '"', "GREETING", '"', " PROGRAM, OR PLACE IT IN", Ascii::CR
+    .byte "THE DISK DIRECTORY", Ascii::CR, Ascii::CR
+    .byte "  THIS IS THE FILE NAME THAT WILL BE", Ascii::CR
+    .byte "PLACED WITHIN THE IMAGE:", Ascii::CR, Ascii::CR
     .byte "   ", BLANK
 
 ;; The prompt for the disk to write, <TEXT_INSERT_TARGET>.
 InsertTargetText:
     .byte $0D
-    .byte "  PLACE THE DISKETTE TO BE MASTERED  IN", $0D
-    .byte "THE DISK DRIVE.", $0D, $0D
-    .byte "  PRESS [RETURN] WHEN READY", $0D, $0D
+    .byte "  PLACE THE DISKETTE TO BE MASTERED  IN", Ascii::CR
+    .byte "THE DISK DRIVE.", Ascii::CR, Ascii::CR
+    .byte "  PRESS [RETURN] WHEN READY", Ascii::CR, Ascii::CR
     .byte "NOTE: IF YOU WANT A DIFFERENT FILE NAME,PRESS [ESC].", KEY_RETURN
 
 ;; The success message, <TEXT_SUCCESS>.
 SuccessText:
     .byte $0D
-    .byte "  THE DISKETTE HAS BEEN UPDATED, YOU MAYREMOVE IT AT THIS TIME.", $0D, $0D
-    .byte "  IF YOU WISH TO ", $22, "MASTER", $22, " ANOTHER DISK-", $0D
-    .byte "ETTE, PRESS [RETURN].", $0D, $0D
+    .byte "  THE DISKETTE HAS BEEN UPDATED, YOU MAYREMOVE IT AT THIS TIME.", Ascii::CR, Ascii::CR
+    .byte "  IF YOU WISH TO ", '"', "MASTER", '"', " ANOTHER DISK-", Ascii::CR
+    .byte "ETTE, PRESS [RETURN].", Ascii::CR, Ascii::CR
     .byte "  OTHERWISE PRESS [ESC] TO EXIT ", $22, "MASTER", $22, KEY_RETURN
 
 ;; The offer to try again, <TEXT_RETRY>.
 RetryText:
     .byte $0D, $0D
-    .byte "  IF YOU WISH TO RETRY PRESS [RETURN]", $0D, $0D
+    .byte "  IF YOU WISH TO RETRY PRESS [RETURN]", Ascii::CR, Ascii::CR
     .byte "  OTHERWISE PRESS [ESC] TO EXIT ", $22, "MASTER", $22, KEY_RETURN
 
 ;; The reboot prompt, <TEXT_REBOOT>.
 RebootText:
     .byte $0D
-    .byte "  INSERT A SYSTEM DISKETTE AND PRESS", $0D
+    .byte "  INSERT A SYSTEM DISKETTE AND PRESS", Ascii::CR
     .byte "[RETURN] TO REBOOT DOS", BLANK
 
 ;; The read error, <TEXT_READ_ERROR>.
 ReadErrorText:
-    .byte $0D, $07, $07, $07, "  UNABLE TO READ IMAGE.", $0D, KEY_RETURN
+    .byte Ascii::CR, Ascii::BEL, Ascii::BEL, Ascii::BEL, "  UNABLE TO READ IMAGE.", Ascii::CR, KEY_RETURN
 
 ;; The invalid image message, <TEXT_INVALID_IMAGE>.
 InvalidImageText:
-    .byte $0D, $07, $07, $07, "  IMAGE OF DOS 3.3   (MASTER) IS NOT", $0D, $0D
-    .byte "AVAILABLE.  CHECK INSTRUCTIONS.", $0D, KEY_RETURN
+    .byte Ascii::CR, Ascii::BEL, Ascii::BEL, Ascii::BEL, "  IMAGE OF DOS 3.3   (MASTER) IS NOT", Ascii::CR, Ascii::CR
+    .byte "AVAILABLE.  CHECK INSTRUCTIONS.", Ascii::CR, KEY_RETURN
 
 ;; The write error, <TEXT_WRITE_ERROR>.
 WriteErrorText:
-    .byte $0D, $07, $07, $07, "  UNABLE TO WRITE.  DISKETTE MUST BE", $0D
-    .byte "INITIALIZED PROPERLY.  CHECK DISKETTE", $0D
+    .byte Ascii::CR, Ascii::BEL, Ascii::BEL, Ascii::BEL, "  UNABLE TO WRITE.  DISKETTE MUST BE", Ascii::CR
+    .byte "INITIALIZED PROPERLY.  CHECK DISKETTE", Ascii::CR
     .byte "FOR PROPER INSERTION.", KEY_RETURN
 
 ;; The write-protected message, <TEXT_WRITE_PROTECTED>.
 WriteProtectedText:
-    .byte $0D, $07, $07, $07, "  DISKETTE IS WRITE PROTECTED.  REMOVE", $0D
+    .byte Ascii::CR, Ascii::BEL, Ascii::BEL, Ascii::BEL, "  DISKETTE IS WRITE PROTECTED.  REMOVE", Ascii::CR
     .byte "WRITE PROTECT TAB.", KEY_RETURN
 
 ;; Workspace for the greeting name; its original bytes are replaced by <ParseName>.

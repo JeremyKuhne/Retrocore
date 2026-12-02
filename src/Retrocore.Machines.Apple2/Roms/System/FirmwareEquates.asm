@@ -10,6 +10,8 @@
 ;; Each definition lists the names the firmware sources used before as its historical names, so the code that still
 ;; uses them assembles unchanged.
 
+.include <ascii.inc>
+
 ; Page zero not in IIeEquates.asm, because DOS has names of its own spelled the same.
 
 ;; Inherit: <Monitor:LOC1>
@@ -167,96 +169,96 @@ MODE_UPPERCASE = %10000000
 
 ;; Control-D: on the Enhanced IIe, typed after the escape key, disables the control characters.
 ;; Also: CTRL_D (UNKN)
-CONTROL_D = $04
+CONTROL_D = Ascii::EOT
 
 ;; Control-E: on the Enhanced IIe, Pascal's cursor on, and typed after the escape key, enables the control characters.
 ;; Also: CTRL_E (UNKN)
-CONTROL_E = $05
+CONTROL_E = Ascii::ENQ
 
 ;; Control-F: on the Enhanced IIe, Pascal's cursor off.
 ;; Also: CTRL_F (UNKN)
-CONTROL_F = $06
+CONTROL_F = Ascii::ACK
 
 ;; Control-G: the bell.
 ;; Also: CTRL_G (UNKN)
-CONTROL_G = $07
+CONTROL_G = Ascii::BEL
 
 ;; Control-H: the cursor left, a backspace.
 ;; Also: CTRL_H (UNKN)
-CONTROL_H = $08
+CONTROL_H = Ascii::BS
 
 ;; Control-J: the cursor down, a line feed.
 ;; Also: CTRL_J (UNKN)
-CONTROL_J = $0A
+CONTROL_J = Ascii::LF
 
 ;; Control-K: clears to the end of the window.
 ;; Also: CTRL_K (UNKN)
-CONTROL_K = $0B
+CONTROL_K = Ascii::VT
 
 ;; Control-L: homes the cursor and clears the window.
 ;; Also: CTRL_L (UNKN)
-CONTROL_L = $0C
+CONTROL_L = Ascii::FF
 
 ;; Control-M: a return.
 ;; Also: CTRL_M (UNKN)
-CONTROL_M = $0D
+CONTROL_M = Ascii::CR
 
 ;; Control-N: normal text.
 ;; Also: CTRL_N (UNKN)
-CONTROL_N = $0E
+CONTROL_N = Ascii::SO
 
 ;; Control-O: inverse text.
 ;; Also: CTRL_O (UNKN)
-CONTROL_O = $0F
+CONTROL_O = Ascii::SI
 
 ;; Control-Q: 40 columns; typed after the escape key, quits the 80-column firmware.
 ;; Also: CTRL_Q (UNKN)
-CONTROL_Q = $11
+CONTROL_Q = Ascii::DC1
 
 ;; Control-R: 80 columns.
 ;; Also: CTRL_R (UNKN)
-CONTROL_R = $12
+CONTROL_R = Ascii::DC2
 
 ;; Control-U: quits the 80-column firmware.
 ;; Also: CTRL_U (UNKN)
-CONTROL_U = $15
+CONTROL_U = Ascii::NAK
 
 ;; Control-V: scrolls the window down a line.
 ;; Also: CTRL_V (UNKN)
-CONTROL_V = $16
+CONTROL_V = Ascii::SYN
 
 ;; Control-W: scrolls the window up a line.
 ;; Also: CTRL_W (UNKN)
-CONTROL_W = $17
+CONTROL_W = Ascii::ETB
 
 ;; Control-X: on the Enhanced IIe, MouseText off.
 ;; Also: CTRL_X (UNKN)
-CONTROL_X = $18
+CONTROL_X = Ascii::CAN
 
 ;; Control-Y: homes the cursor.
 ;; Also: CTRL_Y (UNKN)
-CONTROL_Y = $19
+CONTROL_Y = Ascii::EM
 
 ;; Control-Z: clears the line.
 ;; Also: CTRL_Z (UNKN)
-CONTROL_Z = $1A
+CONTROL_Z = Ascii::SUB
 
 ;; The escape key's code as a control character, Control-[: on the Enhanced IIe, MouseText on.
 ;; Also: CTRL_ESC (UNKN)
-CONTROL_ESCAPE = $1B
+CONTROL_ESCAPE = Ascii::ESC
 
 ;; Control-\: the cursor right.
 ;; Also: CTRL_BACKSLASH (UNKN)
-CONTROL_BACKSLASH = $1C
+CONTROL_BACKSLASH = Ascii::FS
 
 ;; Control-]: clears to the end of the line.
 ;; Also: CTRL_RBRACKET (UNKN)
-CONTROL_RIGHT_BRACKET = $1D
+CONTROL_RIGHT_BRACKET = Ascii::GS
 
 ;; Control-^: starts Pascal's GOTOXY, whose column and line follow.
 ;; Also: CTRL_CARET (UNKN)
-CONTROL_CARET = $1E
+CONTROL_CARET = Ascii::RS
 
 ;; Control-_: the cursor up.
 ;; Also: CTRL_UNDERSCORE (UNKN)
-CONTROL_UNDERSCORE = $1F
+CONTROL_UNDERSCORE = Ascii::US

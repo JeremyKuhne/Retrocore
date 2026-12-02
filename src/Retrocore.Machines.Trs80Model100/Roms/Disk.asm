@@ -533,7 +533,7 @@ LOPCRS:
     CPI $22
     MOV A,C
     JZ NOTQTL
-    CPI $0D
+    CPI Ascii::CR
     PUSH H
     JZ ICASLF
     POP H
@@ -550,7 +550,7 @@ L_4FB0:
     JC QUITSI
     CPI $0A
     JZ L_4FB0
-    CPI $0D
+    CPI Ascii::CR
     JNZ NOTQTL
     MOV A,E
     CPI $20
@@ -586,7 +586,7 @@ MORSPC:
     JZ MORSPC
     CPI $2C
     JZ NOSKCR
-    CPI $0D
+    CPI Ascii::CR
     JNZ BAKUPT
 
 ICASLF:

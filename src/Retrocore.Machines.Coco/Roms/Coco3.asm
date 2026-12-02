@@ -23,6 +23,7 @@
 ;; Color and Extended BASIC below it.
 
 .cpu M6809
+.include <ascii.inc>
 
 .include "ColorBasicEquates.asm"
 .include "ColorBasicEntries.asm"
@@ -554,7 +555,7 @@ AUTHCODED:
 
 ;; Patches the copy of Disk BASIC in RAM: its sign-on goes to <DISK20MS> or <DISK21MS>, which show Disk BASIC 2.0 or
 ;; 2.1 with Microware's copyright, and 1.1's quick keyboard check before each statement goes, as Color BASIC's
-;; <KEYCHK> went.
+;; <ColorBasic:KEYCHK> went.
 DSKPATCH:
     LDA DCNVEC                      ; DSKCON's high byte tells the versions apart
     CMPA #$D6                       ; 1.0's DSKCON is at $D6xx
@@ -2550,7 +2551,7 @@ VERLINE_COUNT:
     BRA HLINEDRAW
 
 ;; Draws a line in the working color from <HORBEG>, <VERBEG> to <HOREND>, <VEREND>: a row or a column when it is
-;; straight, and otherwise stepping along the longer side, as Extended BASIC's <DLINE> does.
+;; straight, and otherwise stepping along the longer side, as <ExtendedBasic:DLINE> does.
 HDLINE:
     LDY #HINCY                      ; downward
     JSR HDIFFY
@@ -4519,7 +4520,7 @@ PUTCHR20:
     BSR HBACKSP
     BRA PUTCHR20_DONE
 PUTCHR20_CR:
-    CMPA #$0D
+    CMPA #Ascii::CR
     BNE PUTCHR20_CHAR
     BSR HNEWLINE
     BRA PUTCHR20_SCROLL
@@ -4672,8 +4673,8 @@ NEWLIN20_HIRES:
     LBNE PRNTCR                     ; no: a new line
     RTS
 
-;; PRINT @: the patch in <PRINT_AT> comes here, since PRINT @ is only for the 32-column screen; on the hi-res text
-;; screen it raises ?HP ERROR.
+;; PRINT @: the patch in <ColorBasic:PRINT_AT> comes here. PRINT @ is only for the 32-column screen; on the
+;; hi-res text screen it raises ?HP ERROR.
 ;;
 ;; In:   D = the position
 PRINTAT20:

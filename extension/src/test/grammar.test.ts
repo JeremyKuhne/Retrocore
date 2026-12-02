@@ -210,7 +210,7 @@ test("ca65-tagged inputs highlight the supported directives and builtins", () =>
 
 test("ca65 SDK type, text and conditional directives have directive scopes", () => {
     for (const directive of ["define", "undefine", "struct", "endstruct", "union", "endunion", "enum", "endenum",
-        "tag", "charmap", "asciiz", "byt", "dbyt", "faraddr", "lobytes", "hibytes",
+        "tag", "charmap", "ascii", "asciiz", "byt", "dbyt", "faraddr", "lobytes", "hibytes",
         "ifconst", "ifnconst", "ifnblank", "ifpc02", "ifp02", "ifp816", "out", "warning", "error", "fatal",
         "global", "globalzp", "import", "importzp", "exportzp", "macpack", "reloc", "mac"]) {
         assertScope(`.${directive} operand`, "." + directive, scope.directive);

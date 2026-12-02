@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <Using Include="System.Diagnostics.CodeAnalysis" />
+    <EmbeddedResource Include="..\..\sdk\ascii.inc" LogicalName="Retrocore.Sdk.ascii.inc" />
     <!-- Analysis consumes generated runtime opcode tables and is not part of the assembler bootstrap. -->
     <Compile Include="..\Retrocore.Assembler\Assembler\*.cs"
              Exclude="..\Retrocore.Assembler\Assembler\*.Runtime.cs;..\Retrocore.Assembler\Assembler\Analysis*.cs;..\Retrocore.Assembler\Assembler\Disassembl*.cs"

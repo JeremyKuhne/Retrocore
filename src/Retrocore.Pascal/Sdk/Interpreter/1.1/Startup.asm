@@ -219,11 +219,11 @@ CopyPointers:
     sta KeyboardCase
 
     ; Show text page 1 on the whole screen (with hi-res, which text hides), and clear the keyboard's strobe.
-    lda TXTSET
-    lda MIXCLR
-    lda LOWSCR
-    lda HIRES
-    lda KBDSTRB
+    lda TextOn
+    lda MixedOff
+    lda Page2Off
+    lda HiResOn
+    lda KeyboardStrobe
 
     ; Clear the screen and show the cursor, and reset the disks.
     jsr ClearScreen

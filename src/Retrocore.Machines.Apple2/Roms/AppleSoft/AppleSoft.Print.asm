@@ -5,6 +5,7 @@
 ; error reporting, listing and other statements.
 
 .include "../Microsoft6502Basic/MsBasic.Print.asm"
+.include <ascii.inc>
 
     PrintItems PrintTabOrSpace, 1, 1, 0
 
@@ -22,7 +23,7 @@ COMMA_NEWLINE_COLUMN = 24
 ;;   Return = returns; the shared PRINT and <PrintString> branch here to end
 ;; Also: CRDO (M6502, ASTIL)
 .proc PrintNewline
-    lda #$0D                        ; carriage return
+    lda #Ascii::CR
     jsr PrintCharacter
 
 ;; Complements A.

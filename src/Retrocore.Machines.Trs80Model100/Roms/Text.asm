@@ -175,7 +175,7 @@ D_5F48:
     .byte $00
 
 D_5F49:
-    .byte $0D, $0A, "Press space ba"
+    .byte Ascii::CR, Ascii::LF, "Press space ba"
     .byte "r for ", $00
 
 D_5F60:
@@ -369,7 +369,7 @@ L_60BE:
     JNZ L_60A3
     CALL L_6253
     CALL L_6AF9
-    MVI A,$0D
+    MVI A,Ascii::CR
     CALL L_6396
     MVI A,$0A
     JMP L_6095
@@ -433,7 +433,7 @@ L_612E:
     CALL L_6256
     POP H
     POP PSW
-    CPI $0D
+    CPI Ascii::CR
     JNZ L_6146
     MOV A,M
     CPI $0A
@@ -1086,7 +1086,7 @@ L_64C7:
     LDAX D
     CPI $1A
     JZ L_64E4
-    CPI $0D
+    CPI Ascii::CR
     JNZ L_64E3
     INX D
     LDAX D
@@ -1299,7 +1299,7 @@ L_6612:
     ANA A
     JZ L_6612
     POP H
-    CPI $0D
+    CPI Ascii::CR
     JZ L_6654
     PUSH PSW
     CALL L_63DB
@@ -1557,7 +1557,7 @@ L_67EC:
     INX D
     CPI $1A
     JZ L_6887
-    CPI $0D
+    CPI Ascii::CR
     JZ L_6897
     CPI $09
     JZ L_6807
@@ -1652,7 +1652,7 @@ L_6887:
 L_6897:
     LDAX D
     CPI $0A
-    MVI A,$0D
+    MVI A,Ascii::CR
     JNZ L_685D
     PUSH D
     CALL L_6912
@@ -1725,7 +1725,7 @@ L_68EF:
     CALL L_68D0
 
 L_6908:
-    MVI A,$0D
+    MVI A,Ascii::CR
     CALL L_68D0
     MVI A,$0A
     JMP L_68D0
@@ -2000,7 +2000,7 @@ L_6A72:
     JNC L_6A8A
     LDAX D
     INX D
-    CPI $0D
+    CPI Ascii::CR
     JNZ L_6A72
     INX D
 
@@ -2107,7 +2107,7 @@ L_6B0C:
     JNZ L_6B1B
     DCX D
     LDAX D
-    CPI $0D
+    CPI Ascii::CR
     JZ L_6B1B
     INX D
 

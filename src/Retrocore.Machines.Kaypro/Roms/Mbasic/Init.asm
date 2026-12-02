@@ -352,7 +352,7 @@ SMLSTK:
     JP INITSA
 
 ; A message nothing prints, perhaps for an OEM's or owner's name to be patched in.
-    .byte $0D, $0A, $0A, "Owned by Microsoft", $0D, $0A, 0
+    .byte Ascii::CR, Ascii::LF, Ascii::LF, "Owned by Microsoft", Ascii::CR, Ascii::LF, 0
 
 ;; The message after the free bytes count.
 BYTFRE:
@@ -360,10 +360,10 @@ BYTFRE:
 
 ;; The sign-on banner.
 HEDING:
-    .byte "BASIC-80 Rev. 5.21", $0D, $0A
-    .byte "[CP/M Version]", $0D, $0A
-    .byte "Copyright 1977-1981 (C) by Microsoft", $0D, $0A
-    .byte "Created: 28-Jul-81", $0D, $0A, 0
+    .byte "BASIC-80 Rev. 5.21", Ascii::CR, Ascii::LF
+    .byte "[CP/M Version]", Ascii::CR, Ascii::LF
+    .byte "Copyright 1977-1981 (C) by Microsoft", Ascii::CR, Ascii::LF
+    .byte "Created: 28-Jul-81", Ascii::CR, Ascii::LF, 0
 
 ; The rest of the image's last record.
     .byte $00, $00, $00, $00, $00, $00, $00

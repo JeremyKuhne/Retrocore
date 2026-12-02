@@ -27,11 +27,12 @@ WordPointer = $FC
 ; The Monitor's routines and locations the console uses, and the Apple II's hardware.
 
 .include <machine.inc>
+.include <ascii.inc>
 
 ; Characters.
 
 ;; A Return, with its high bit set, as the screen takes it.
-RETURN = $8D
+RETURN = Ascii::CR | $80
 
 ;; The high bit the Apple II's screen and keyboard give characters.
 HIGH_BIT = $80

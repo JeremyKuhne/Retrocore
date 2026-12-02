@@ -31,6 +31,7 @@ VERSION = 11
 .assert (VERSION = 10) | (VERSION = 11), "VERSION is 10 or 11."
 
 .cpu M6809
+.include <ascii.inc>
 
 .include "ColorBasicEquates.asm"
 .include "ColorBasicEntries.asm"
@@ -216,11 +217,11 @@ DVECTAB:
 DSIGNON:
     .byte "DISK EXTENDED COLOR BASIC 1."
 .if VERSION = 10
-    .byte "0", $0D, "COPYRIGHT (C) 1981 BY TANDY", $0D
+    .byte "0", Ascii::CR, "COPYRIGHT (C) 1981 BY TANDY", Ascii::CR
 .else
-    .byte "1", $0D, "COPYRIGHT (C) 1982 BY TANDY", $0D
+    .byte "1", Ascii::CR, "COPYRIGHT (C) 1982 BY TANDY", Ascii::CR
 .endif
-    .byte "UNDER LICENSE FROM MICROSOFT", $0D, $0D, 0
+    .byte "UNDER LICENSE FROM MICROSOFT", Ascii::CR, Ascii::CR, 0
 
 ;; The commands' reserved words, in token order from <TK_DIR>.
 DCOMWRD:
@@ -1961,7 +1962,7 @@ DCONOUT:
     LDB ,X
     CMPB #INPFIL
     BEQ DCONOUT_DONE
-    CMPA #$0D
+    CMPA #Ascii::CR
     BNE DCONOUT_PRINT
     CLR FCBPOS,X
 DCONOUT_PRINT:
@@ -2150,14 +2151,14 @@ DVEC10_SPACE:
 DVEC10_CHAR:
     CMPB #'"'
     BEQ DVEC10_TEST                 ; within quotes a carriage return is kept
-    CMPA #$0D
+    CMPA #Ascii::CR
     BNE DVEC10_TEST
     CMPX #LINBUF+1
     BEQ DVEC10_LF
     LDA -1,X
     CMPA #$0A
     BNE DVEC10_LF
-    LDA #$0D                        ; a line feed and then a carriage return: keep it
+    LDA #Ascii::CR                        ; a line feed and then a carriage return: keep it
 DVEC10_TEST:
     TSTA
     BEQ DVEC10_NEXT                 ; a zero is left out
@@ -2194,7 +2195,7 @@ DVEC10_SKIP:
     CMPA #','
     BEQ DVEC10_END                  ; and a comma
 DVEC10_CR:
-    CMPA #$0D
+    CMPA #Ascii::CR
     BNE DVEC10_BACK
 DVEC10_LF:
     BSR INFILE                      ; and a line feed after a carriage return
@@ -2652,7 +2653,7 @@ WRITE_NEXT:
     JSR SETPRM
     TST PRTDEV
     BEQ WRITE_SEP
-    LDA #$0D
+    LDA #Ascii::CR
 WRITE_SEP:
     BSR WRITE_OUT
     BRA WRITE_COMMA
@@ -3084,7 +3085,7 @@ SWAPDSK_SHOW:
     JSR SOUND_DURATION
 SWAPDSK_WAIT:
     JSR INCHR
-    CMPA #$0D
+    CMPA #Ascii::CR
     BNE SWAPDSK_WAIT
 SWAPDSK_DONE:
     RTS
@@ -3095,7 +3096,7 @@ SRCMSG:
 DSTMSG:
     .byte "INSERT DESTINATION"
 DSKMSG:
-    .byte " DISKETTE AND", $0D, "PRESS 'ENTER'"
+    .byte " DISKETTE AND", Ascii::CR, "PRESS 'ENTER'"
 
 ;; Pushes the file name, extension and drive onto the stack, under the return address, for COPY.
 PUSHNAM:

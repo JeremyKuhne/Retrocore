@@ -7,6 +7,7 @@
 ;; platform supplies the output and continuation entries and chooses the independent listing behaviors.
 
 .include "MsBasic.Families.asm"
+.include <ascii.inc>
 
 ;; Emits the <Statements::List> argument parser.
 ;; Parameters: commaRange = 1 to accept a comma as well as a minus token between bounds;
@@ -178,7 +179,7 @@ NextByte:
 ;; Also: GRODY (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Finish:
     .if finalCr
-        lda #$0D
+        lda #Ascii::CR
         jsr PrintCharacter
     .endif
     jmp resume

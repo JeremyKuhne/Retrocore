@@ -323,9 +323,10 @@ public class VicIISpriteTests
     }
 
     /// <summary>
-    ///  A sprite is halted from its p-access to its s-access cycle, so one whose X falls there (355-366 for sprite
-    ///  0 on the 6569) never starts; and one moved on after its dots went out shows again only once its fetch has
-    ///  loaded the next line's bytes, as Krestage's ninth sprite does (VICE's spritegap and spritex programs).
+    ///  A sprite is halted from the eighth dot of its p-access cycle to the fourth of the cycle after its s-access
+    ///  cycle, so one whose X falls there (355-366 for sprite 0 on the 6569) never starts; and one moved on after its
+    ///  dots went out shows again only once its fetch has reloaded it, as Krestage's ninth sprite does (VICE's spritegap
+    ///  and spritex programs).
     /// </summary>
     [TestMethod]
     public void SpriteFetchesHaltAndReload()

@@ -18,7 +18,7 @@ CLEAR_SCREEN = $93
 .macro CommodoreKernalColdStart
 
     ;; Cold-starts BASIC: sets the RAM vectors, the workspace and the character reader, prints the sign-on and the
-    ;; free bytes, and enters <ReadyForCommand> with the stack reset.
+    ;; free bytes, and enters <ReadyForCommand> with the stack reset (on the 64, through `ReadyThroughErrorVector`).
     ;; See: <InitializeVectors>, <InitializeWorkspace>, <PrintSignOn>
     ;; Also: INIT (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
     .proc ColdStart
@@ -28,7 +28,7 @@ CLEAR_SCREEN = $93
     ldx #<(STACK_END-$100)
     txs
     .if READY_THROUGH_ERROR_VECTOR
-        bne Ready                       ; always: X is the stack's top
+        bne ReadyThroughErrorVector     ; always: X is the stack's top
     .else
         jmp ReadyForCommand
     .endif
@@ -46,9 +46,9 @@ CLEAR_SCREEN = $93
 ;; Emits `InitializeWorkspace` and `PrintSignOn`.
 .macro CommodoreKernalWorkspace
 
-    ;; Sets up the page-zero workspace: the `USR` and function jumps, the conversion vectors, the character reader and
-    ;; the random seed, the flags, and the bottom and top of BASIC's RAM from the kernal, with a zero before the first
-    ;; line.
+    ;; Sets up the workspace: the `USR` jump (at $00, or the 64's at $0310) and the function jump, the conversion
+    ;; vectors, the character reader and the random seed, the flags, and the bottom and top of BASIC's RAM from the
+    ;; kernal, with a zero before the first line.
     ;; Out: ProgramStart = the first line's address, one after the kernal's bottom of memory; MemoryTop and
     ;;   StringsBottom = the kernal's top of memory
     ;; Also: INITCZ (BV20, BC64)
@@ -215,7 +215,7 @@ CopyVector:
         ;; program's handler there sees READY as well as the errors. Commodore's listing of the 64's BASIC names this
         ;; READY, and the routine it reaches READYX.
         ;; See: <ReportErrorOrReady>
-        .proc Ready
+        .proc ReadyThroughErrorVector
         ldx #READY_CODE
         jmp (ErrorVector)
         .endproc
@@ -236,7 +236,8 @@ ToReady:
         jmp ReadyForCommand
         .endproc
 
-        ;; What <Ready> passes in X, for <ReportErrorOrReady>: bit 7 set, which no error's number has.
+        ;; What <ReadyThroughErrorVector> passes in X, for <ReportErrorOrReady>: bit 7 set, which no error's number
+        ;; has.
         READY_CODE = $80
     .endif
 .endmacro

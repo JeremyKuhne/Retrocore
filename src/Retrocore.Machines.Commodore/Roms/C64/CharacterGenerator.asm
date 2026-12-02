@@ -16,9 +16,9 @@
 ;; when the 6510's port maps it in; bit 1 of the VIC-II's memory pointers ($D018) picks the set. SHIFT and the
 ;; Commodore key together switch between them.
 ;;
-;; The sets are the PET's and the VIC-20's (the shared ../CharacterGenerator.asm), character for character, drawn
-;; again for the 64's screen: most strokes are two dots wide, so that a character stays sharp on a television. Each
-;; code holds the same character, so the macros below have the same shape as the PET's.
+;; The sets are the VIC-20's (the 2001-N's with £ at $1C, in the shared ../CharacterGenerator.asm), character for
+;; character, drawn again for the 64's screen: most strokes are two dots wide, so that a character stays sharp on a
+;; television. Each code holds the same character, so the macros below have the same shape as the PET's.
 ;;
 ;; One byte is not the reverse of its character: the sixth row of the reversed @ in each set ($405 and $C05) is
 ;; $99, the reverse of ".##..##.", where the @'s own row, ".##...#.", reversed would be $9D. <AtSign> draws it.

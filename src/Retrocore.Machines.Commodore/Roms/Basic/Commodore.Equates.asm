@@ -182,9 +182,9 @@ TOKEN_PI = 255
 ;; Also: RAMLOC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R)
 RAM_ORIGIN = $0400
 
-; The writable USR jump is followed either by the terminal block or by general scratch.
-; Page zero's workspace starts at $03, after the `USR` jump's three bytes, which on the 64 are the 6510's port and a
-; spare byte (USR_JUMP_IN_PAGE_THREE).
+; The writable USR jump is at $00-$02, but on the 64 at $0310 (USR_JUMP_IN_PAGE_THREE), since there those bytes are the
+; 6510's two port registers and a spare byte. Page zero's workspace starts at $03, with either the terminal block or
+; general scratch.
 .if USR_JUMP_IN_PAGE_THREE
 ;; Three-byte writable jump used by `USR`, after `SYS`'s registers.
 ;; Also: USRPOK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
@@ -793,7 +793,8 @@ RandomTimer = $E844
 
 .if BASIC_RAM_VECTORS
 ; BASIC's RAM vectors at $0300: six of BASIC's routines jump through these, so a program can put its own in front of
-; them. Start-up points each at the ROM's routine, the `Default` entry of the routine that jumps through it.
+; them. Start-up points each at the ROM's routine, the `Default` entry of the routine that jumps through it (on the 64,
+; the error vector at `ReportErrorOrReady`).
 ;; Where <ReportError> goes, with the error's number in X.
 ;; Also: IERROR (BV20, BC64)
 ErrorVector = $0300

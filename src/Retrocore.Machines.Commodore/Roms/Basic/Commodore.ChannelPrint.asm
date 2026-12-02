@@ -33,8 +33,8 @@ DELETE_CHARACTER = $14
     .endproc
 
     ;; `CMD`: selects an output channel and prints any following items; the channel stays selected. With
-    ;; <STANDARD_KERNAL> (the VIC-20), it records the channel first and selects it through `CheckedSelectOutput`, which
-    ;; reports the kernal's error.
+    ;; <STANDARD_KERNAL> (the VIC-20 and the 64), it records the channel first and selects it through
+    ;; `CheckedSelectOutput`, which reports the kernal's error.
     ;; Out: CurrentChannel = the selected logical channel
     ;; See: <KernalSelectOutput>
     ;; Also: CMD (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)

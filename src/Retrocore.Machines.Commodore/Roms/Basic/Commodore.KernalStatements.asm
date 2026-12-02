@@ -218,7 +218,7 @@ CallLoad:
     jsr KernalReadStatus
     and #STATUS_SECOND_PASS_ERROR
     .if SHARED_LOAD_ERROR_JUMP
-        bne ReportStatusError
+        bne ToReportError
 
         ; The file matched: prints OK, meant for direct mode.
     .else
@@ -249,9 +249,9 @@ Loaded:
     ldx #ERROR_LOAD
     .if SHARED_LOAD_ERROR_JUMP
 
-;; Reports the error in X: LOAD, or VERIFY for a verify's mismatch.
+;; Jumps to <ReportError> with the error in X: LOAD, or VERIFY for a verify's mismatch.
 ;; Also: CLD55 (BC64)
-ReportStatusError:
+ToReportError:
     .endif
     jmp ReportError
 

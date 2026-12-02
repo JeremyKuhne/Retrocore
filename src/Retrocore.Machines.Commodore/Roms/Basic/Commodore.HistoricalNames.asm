@@ -279,7 +279,7 @@ ReleaseSkipLink = Strings::ReleaseDescriptor::SkipLink
 ReleaseReadDescriptor = Strings::ReleaseDescriptor::ReadDescriptor
 .endif
 
-; The VIC-20's BASIC (BV20): the shared entries only its build has.
+; The VIC-20's and the 64's BASIC (BV20, BC64): the shared entries only their builds have.
 .ifdef ClearVariables::AfterClose
 ;; Inherit: <ClearVariables::AfterClose>
 ;; Also: CLEART (BV20, BC64)
@@ -302,7 +302,9 @@ FloatToInteger = ::FacToSignedWord
 .endif
 
 ; The 64's: `EXP`'s jump across the gap between its ROMs, and the routines its error vector's default reaches, which
-; the 64's listing names NERROX and READYX, since it gives NERROR and READY to the routines that go through the vector.
+; the 64's listing names NERROX and READYX, since it gives NERROR to the vector's new default and READY to the jump
+; through the vector.
+; The 64's root includes this file after its start-up code, so that ReportErrorOrReady is defined here.
 .ifdef Functions::Exp::ToCheckRange
 ;; Inherit: <Functions::Exp::ToCheckRange>
 ;; Also: STOLDX (BC64)

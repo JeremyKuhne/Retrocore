@@ -41,7 +41,8 @@
     .if BASIC_RAM_VECTORS
         jmp (ErrorVector)
 
-;; The ROM's error handler, where <ErrorVector> points unless a program changes it.
+;; The ROM's error handler, where <ErrorVector> points unless a program changes it; on the 64 the vector's default
+;; is `ReportErrorOrReady`, which comes here for an error.
 ;; Also: NERROR (BV20)
 Default:
     .endif
@@ -99,7 +100,7 @@ NextCharacter:
     ;; Prints the READY message and falls into <CommandLoop>.
     ;;
     ;; Where `clearSuppression` is 1 (BASIC 1 and 2), it first clears the output-suppression flag. With
-    ;; <STANDARD_KERNAL> (the VIC-20), it then turns the kernal's control messages on, for direct mode.
+    ;; <STANDARD_KERNAL> (the VIC-20 and the 64), it then turns the kernal's control messages on, for direct mode.
     ;; See: <CommandLoop>
     ;; Also: READY (M6502, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, CBM4S79, BV20)
     .proc ReadyForCommand
@@ -294,8 +295,8 @@ Return:
     ;; Reads a carriage-return-terminated line into <InputBuffer>.
     ;;
     ;; Where `checkedInput` is 1 (BASIC 4), it reports STRING TOO LONG when it fills the buffer. The earlier readers
-    ;; rely on the editor's limit and continue until carriage return or an eight-bit index wrap. With
-    ;; <STANDARD_KERNAL> (the VIC-20), it reads through `CheckedCharacterIn`, which reports the kernal's errors.
+    ;; rely on the editor's limit and continue until carriage return or an eight-bit index wrap. With <STANDARD_KERNAL>
+    ;; (the VIC-20 and the 64), it reads through `CheckedCharacterIn`, which reports the kernal's errors.
     ;; Out: X/Y = address before <InputBuffer> after <FinishInputLine>
     ;; Errors: STRING TOO LONG for a full buffer where `checkedInput` is 1
     ;; Entry:

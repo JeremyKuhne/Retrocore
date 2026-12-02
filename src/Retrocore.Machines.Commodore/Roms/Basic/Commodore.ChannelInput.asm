@@ -12,7 +12,8 @@
     .scope Statements continued
 
     ;; `GET`: reads characters into the variable list, from a numbered input channel when `#` follows. With
-    ;; <STANDARD_KERNAL> (the VIC-20), it records the channel first and selects it through `CheckedSelectInput`.
+    ;; <STANDARD_KERNAL> (the VIC-20 and the 64), it records the channel first and selects it through
+    ;; `CheckedSelectInput`.
     ;; Errors: ILLEGAL DIRECT when used in direct mode
     ;; Also: GET (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Get
@@ -50,7 +51,8 @@ ReadCharacters:
     .endproc
 
     ;; `INPUT#`: selects the input channel, runs INPUT from its direct-mode check, then falls into <RestoreChannels>.
-    ;; With <STANDARD_KERNAL> (the VIC-20), it records the channel first and selects it through `CheckedSelectInput`.
+    ;; With <STANDARD_KERNAL> (the VIC-20 and the 64), it records the channel first and selects it through
+    ;; `CheckedSelectInput`.
     ;; Also: INPUTN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc InputNumber
     jsr EvaluateByte
@@ -111,7 +113,7 @@ Release:
     ;; the program; a file error releases the channel and skips to the next statement. Where `revisedEof` is 1 (the
     ;; revised BASIC 4), its patch `HandleBlankInput`, in BASIC's patch area, takes the blank-line and end-of-file
     ;; handling. Where the build passes `blankSkips` (the VIC-20), a blank terminal line skips the rest of the statement
-    ;; instead. With <STANDARD_KERNAL> (the VIC-20), the channel's status comes from `KernalReadStatus`.
+    ;; instead. With <STANDARD_KERNAL> (the VIC-20 and the 64), the channel's status comes from `KernalReadStatus`.
     ;; Entry:
     ;;   CheckDirect = rejects direct mode and puts a comma before the buffer; <Statements::InputNumber> enters here
     ;;   ReadLine = reads a line and checks the channel's status; the revised BASIC 4's `HandleBlankInput` re-enters

@@ -61,7 +61,7 @@ public sealed class BasicExpressionsConversionTests
     };
 
     // The classic collector's steps, whose Microsoft names BASIC 1 and 2 give them and BASIC 4 gives its array
-    // back-link steps instead (K12), with the documents that give them in BASIC 1 and 2 and the VIC-20's.
+    // back-link steps instead (K12), with the documents that give them in BASIC 1 and 2, the VIC-20's and the 64's.
     private static readonly Dictionary<string, string[]> s_classicCollectorNames = new(StringComparer.Ordinal)
     {
         ["ARYVA2"] = ["M6502", "HV1", "HV1R", "HV2", "BV20", "BC64"],

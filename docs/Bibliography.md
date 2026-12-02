@@ -104,10 +104,10 @@ where the check found that the document gives that name for that thing:
 - **BV20:** assembled by a script, which puts each label where the ROMs have its code (901486-01 and the start of
   901486-06); a name is cited where its address or value equals the SDK's VIC-20 build's, and, under the lineage rule
   below, on the same definition in the PET builds, since the VIC-20's BASIC is in the PET's line.
-- **BC64:** assembled by a script, which puts each label where 901226-01 and the start of 901227-03 have its code
-  (9,362 of the listing's 9,369 bytes match; the others are single bytes); a name is cited where its address or value
-  equals the SDK's 64 build's, and, under the lineage rule below, on the same definition in the PET and VIC-20 builds,
-  since the 64's BASIC is in the PET's line.
+- **BC64:** assembled by a script, which puts each label where 901226-01 and the start of 901227-03 have its code (all
+  of the listing's 9,369 bytes match but the two checksum bytes, which it leaves as zeros); a name is cited where its
+  address or value equals the SDK's 64 build's, and, under the lineage rule below, on the same definition in the PET and
+  VIC-20 builds, since the 64's BASIC is in the PET's line.
 - **KV20:** assembled by a script, which puts each label where 901486-06 has its code; a name is cited where its
   address or value equals the SDK build's. Where 901486-06 changed the listing's code, the ROM's code is what the source
   has, and the listing's names for code it removed are given in prose.

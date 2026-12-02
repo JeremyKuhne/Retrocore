@@ -1,14 +1,15 @@
 ; retrocore: style=strict
 ;; COMMODORE 64 BASIC 2
 ;;
-;; The 64's BASIC is the VIC-20's moved to $A000. It fills the BASIC chip, 901226-01 at $A000-$BFFF, and, since the
-;; I/O and the character ROM take $C000-$DFFF, goes on at $E000 in the first 1197 bytes of the kernal chip, to $E4AC,
-;; or with the kernal chips 901227-02 and -03 to $E4B6. The chip ends inside `EXP`, which jumps to its rest at $E000.
-;; Against the VIC-20's BASIC it:
+;; The 64's BASIC is the VIC-20's moved to $A000. It fills the BASIC chip, 901226-01 at $A000-$BFFF, and, since
+;; $C000-$CFFF is RAM and the I/O and the character ROM share $D000-$DFFF, goes on at $E000 in the first 1197 bytes of
+;; the kernal chip, to $E4AC, or with the kernal chips 901227-02 and -03 to $E4B6. The chip ends inside `EXP`, which
+;; jumps to its rest at $E000. Against the VIC-20's BASIC it:
 ;;
 ;; - has 40 columns and 10-column `PRINT` zones;
 ;; - keeps the `USR` jump at $0310, since the 6510's port is at $00 and $01 (<USR_JUMP_IN_PAGE_THREE>);
-;; - goes to READY through the error vector at $0300, with X = $80, whose default sends errors on and $80 to READY
+;; - goes to READY through the error vector at $0300, with X = $80, whose default sends errors on and an X with bit 7
+;; set to READY
 ;;   (<READY_THROUGH_ERROR_VECTOR>);
 ;; - starts the " ERROR" after an error's name with a space, not a carriage return (<SPACED_ERROR_SUFFIX>);
 ;; - relinks a program `LOAD` read while a program ran in `LOAD` itself (<INLINE_LOAD_RELINK>), and has `VERIFY`
@@ -79,7 +80,7 @@ CONVERSION_VECTORS = 1
 ;; The cursor's column read through the kernal's <KernalPlot>.
 CURSOR_COLUMN_FROM_PLOT = 1
 
-;; The VIC-20's kernal.
+;; The standard kernal's jump table, which the VIC-20 and the 64 share.
 STANDARD_KERNAL = 1
 
 ;; The RAM vectors at $0300.
@@ -128,7 +129,8 @@ BASIC4_OUTPUT_PADDING = 0
 ;; The BASIC chip's checksum byte and patch space before `SQR`.
 SQR_PATCH_SPACE = 1
 
-;; The byte at $BF52 that makes the BASIC chip's checksum come out to $A0, its page.
+;; The byte at $BF52 that makes the BASIC chip's checksum come out to $A0, its page, adding each carry into the next
+;; byte.
 BASIC_ROM_CHECKSUM = $EC
 
 ;; BASIC goes on at $E000, in the kernal chip, from the middle of `EXP`.
@@ -175,13 +177,13 @@ BasicSignature:
     ClearStorage 2, 0
     ExecutionReset 0, 0, $FA
     ListRange 0, FindLine::Done
-    ListLines 1, 1, 0, Float::PrintDecimalAX, 0, Ready
+    ListLines 1, 1, 0, Float::PrintDecimalAX, 0, ReadyThroughErrorVector
     ListTokens 0, 1, 1, 0, ListTokenVector
     SharedFor
     CommodoreStatementFetch 1, 0, 0, GetNextCharacter
     CommodoreStatementDispatch 0, 0
     RestoreStatement
-    StopAndContinue 1, 0, KernalTestStopKey, Ready
+    StopAndContinue 1, 0, KernalTestStopKey, ReadyThroughErrorVector
     RunStatement KernalSetMessages
     GosubAndGoto NextStatement, 1
     ReturnStatement 0, 0
@@ -237,7 +239,6 @@ BasicSignature:
     PokeStatement
     WaitStatement Statements::Wait::StoreMask
 .include "../Basic/Commodore.FloatingPoint.asm"
-.include "../Basic/Commodore.HistoricalNames.asm"
     CommodoreKernalWarmStart
     CommodoreKernalColdStart
     CharacterReader $58
@@ -261,8 +262,9 @@ SignOnMessage:
     .byte CLEAR_SCREEN, CARRIAGE_RETURN, "    **** COMMODORE 64 BASIC V2 ****", CARRIAGE_RETURN, CARRIAGE_RETURN
     .byte " 64K RAM SYSTEM  ", $00
 
-;; The byte that makes the kernal chip's checksum come out to $E0, its page, counting with the end-around carry. Each
-;; revision of the chip differs, so the byte does; <REVISION> picks it. Commodore's listing has it as a zero.
+;; The kernal chip's checksum byte, which sets the 8-bit sum of the chip's bytes: added with each carry into the next
+;; byte, 901227-01 and -02 come to $E0, their page; 901227-03 comes to $DF, or $E0 with the last carry added back.
+;; Each revision differs, so the byte does; <REVISION> picks it. Commodore's listing has it as a zero.
 KernalRomChecksumAdjustment:
 .if REVISION = 1
     .byte $2B
@@ -276,8 +278,8 @@ KernalRomChecksumAdjustment:
 ;; Makes a logical file the output channel through <KernalSelectOutput>, keeping A unless there is an error: the
 ;; patch Commodore's listing dates 2 July 1982, for `PRINT#`, which the kernal chips 901227-02 and -03 carry.
 ;; In: X = the logical file number
-;; Out: carry = set for an error, with the kernal's error number in A; without an error, A as it was
-;; Keeps: Y
+;; Out: carry = set for an error, with the kernal's error number in A and Y = 0 (the kernal's error exit clears
+;;   it); without an error, A and Y as they were
 ;; Also: PPACH (BC64)
 .proc SelectOutputKeepingA
     pha
@@ -293,6 +295,9 @@ Return:
     rts
 .endproc
 .endif
+
+; Commodore's names for shared definitions, after the start-up code, whose error-vector default guards two of them.
+.include "../Basic/Commodore.HistoricalNames.asm"
 
 ;; The address after the interpreter's last byte, in the kernal chip, where the kernal's own code begins. `PEEK` has
 ;; no ROM guard, so nothing refers to it.

@@ -16,8 +16,8 @@ namespace Retrocore.Tests;
 ///  In each build of a source that builds several variants with <c>.if</c>, every link in a comment the build
 ///  assembles reaches a definition the build assembles. The resolver resolves a link only to what its set's build
 ///  assembles and the lint reports the rest, so each build's lint finds the links only another build can follow;
-///  this lints AppleSoft's, PET BASIC's and the VIC-20's BASIC and kernal builds, and <see cref="RomBuildLinkTests"/>
-///  the Apple II's ROM and DOS builds.
+///  this lints AppleSoft's, PET BASIC's, the VIC-20's BASIC and kernal builds and the 64's BASIC builds, and
+///  <see cref="RomBuildLinkTests"/> the Apple II's ROM and DOS builds.
 /// </summary>
 /// <remarks>
 ///  <para>

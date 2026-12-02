@@ -44,7 +44,8 @@ USR_JUMP_IN_PAGE_THREE = 0
 .endif
 .ifndef READY_THROUGH_ERROR_VECTOR
 ;; 1 goes to READY through `ErrorVector`, with X = $80, at start-up, at the end of a program and after `LIST`, so that a
-;; program's handler there sees READY too, and the vector's default sends errors on and $80 to READY (the 64's).
+;; program's handler there sees READY too, and the vector's default sends errors on and an X with bit 7 set to READY
+;; (the 64's).
 READY_THROUGH_ERROR_VECTOR = 0
 .endif
 .ifndef SPACED_ERROR_SUFFIX

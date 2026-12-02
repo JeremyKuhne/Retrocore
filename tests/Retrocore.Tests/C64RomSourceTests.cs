@@ -3,7 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using System.Security.Cryptography;
+using Retrocore.Assembler;
 using Retrocore.Debug;
+using Retrocore.Documentation;
 using Retrocore.Machines.Commodore.C64;
 
 namespace Retrocore.Tests;
@@ -99,6 +101,50 @@ public sealed class C64RomSourceTests
     }
 
     /// <summary>
+    ///  In each build of BASIC, every old name that cites Commodore's listing of the 64's BASIC (BC64), in a file the
+    ///  build assembles, is one of the build's historical names, and BC64 is in the bibliography.
+    /// </summary>
+    /// <param name="revision">The kernal chip's revision.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void BasicOldNamesFromTheListingResolve(int revision)
+    {
+        BasicAttribution.Bibliography.Find("BC64").Should().NotBeNull("BC64 is in docs/Bibliography.md");
+        AssemblyResult result = C64SdkModules.AssembleBasic(Sources, revision);
+        string[] files = result.SourceMap
+            .Select(entry => entry.Location?.Path)
+            .OfType<string>()
+            .Where(File.Exists)
+            .Select(Path.GetFullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        List<string> missing = [];
+        int count = 0;
+        foreach (string path in files)
+        {
+            foreach (DocumentationAlso also in DocumentationParser.Parse(File.ReadAllText(path), path).Comments
+                .SelectMany(comment => DocumentationAlso.Of(comment.Sections))
+                .Where(also => also.Sources.Contains("BC64")))
+            {
+                // The patch for PRINT# is only in the kernal chips 901227-02 and -03.
+                if (revision == 1 && also.Name is "PPACH" or "PPACH0") { continue; }
+
+                count++;
+                if (!result.HistoricalNames.ContainsKey(also.Name))
+                {
+                    missing.Add($"{Path.GetFileName(path)}: {also.Name}");
+                }
+            }
+        }
+
+        missing.Should().BeEmpty($"each BC64 name reaches its definition:{Environment.NewLine}{string.Join(Environment.NewLine, missing)}");
+        count.Should().BeGreaterThan(900, "the listing names most of BASIC's definitions");
+    }
+
+    /// <summary>
     ///  With the dumps, the machine starts on the SDK's BASIC and characters, with the rest of each kernal chip from its
     ///  dump, to the banner, the bytes free and <c>READY.</c>, and runs a line typed there.
     /// </summary>
@@ -110,7 +156,8 @@ public sealed class C64RomSourceTests
     public void BootsOnTheSdkBasic(int revision)
     {
         string directory = C64MachineTests.RomDirectory;
-        if (!File.Exists(Path.Join(directory, C64Roms.KernalFile(revision))))
+        string[] chips = ["901226-01.u3", C64Roms.KernalFile(revision), "901225-01.u5"];
+        if (!chips.All(file => File.Exists(Path.Join(directory, file))))
         {
             Assert.Inconclusive("Set RETROCORE_C64_ROMS to a folder with MAME's c64 set unzipped as c64.");
         }

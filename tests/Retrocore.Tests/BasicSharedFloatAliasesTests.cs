@@ -86,7 +86,8 @@ public sealed class BasicSharedFloatAliasesTests
         ["GFDIV"] = ["M6502"]
     };
 
-    // Commodore's spellings of the character reader's labels, in its BASIC 4 and VIC-20 sources and the reconstructions.
+    // Commodore's spellings of the character reader's labels, in its BASIC 4, VIC-20 and 64 sources and the
+    // reconstructions.
     private static readonly Dictionary<string, string[]> s_hoffmannVetterNames = new(StringComparer.Ordinal)
     {
         ["CHDGOT"] = ["CBM4S79", "HV1", "HV1R", "HV2", "HV4", "HV4R", "BV20", "BC64"],

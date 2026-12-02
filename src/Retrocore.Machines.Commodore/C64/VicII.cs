@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Numerics;
+
 namespace Retrocore.Machines.Commodore.C64;
 
 /// <summary>
@@ -156,6 +158,9 @@ public sealed class VicII : IVideoSource
     private byte _spritePriority;
     private byte _spriteExpand;
     private byte _spriteMulticolour;
+
+    // Whether a sprite's X was written since the sequencer last took them.
+    private bool _spriteXWritten = true;
 
     // The collision registers as a read sees them: as they stood after the first four of the cycle's eight dots, with
     // the collision interrupts' flags as they stood then.
@@ -429,6 +434,7 @@ public sealed class VicII : IVideoSource
                 break;
             default:
                 _registers[register] = value;
+                _spriteXWritten |= register <= 0x10;
                 break;
         }
     }
@@ -776,14 +782,17 @@ public sealed class VicII : IVideoSource
         int start = (8 * cycle) - 108;
         bool inFrame = start > -8 && start < Width;
         int previous = cycle == 1 ? CyclesPerLine : cycle - 1;
-        if (!inFrame && _spriteActive == 0 && _spritePending == 0 && previous != _displayCycle)
-        {
-            for (int dot = 0; dot < 8; dot++)
-            {
-                SpriteEvents(cycle, previous, dot);
-            }
 
-            return;
+        // With no sprite going out or waiting for its X, none can start this cycle, and the sequencer's events can be
+        // taken at once.
+        bool sequencer = _spriteActive != 0 || _spritePending != 0 || (previous == _displayCycle && _spriteDisplay != 0);
+        if (!sequencer)
+        {
+            SpriteEventsAtOnce(cycle, previous);
+            if (!inFrame)
+            {
+                return;
+            }
         }
 
         bool rows25 = (_registers[0x11] & 8) != 0;
@@ -796,6 +805,7 @@ public sealed class VicII : IVideoSource
         byte background = (byte)(_registers[0x21] & 15);
         int scroll = _registers[0x16] & 7;
         int mode = ((_registers[0x11] >> 4) & 6) | ((_registers[0x16] >> 4) & 1);
+        int waiting = 0;
         for (int dot = 0; dot < 8; dot++)
         {
             // A read in this cycle sees the collisions of its first four dots, not the last four, and their
@@ -807,8 +817,19 @@ public sealed class VicII : IVideoSource
                 _collisionFlagsRead = (byte)(_irqFlags & 6);
             }
 
-            SpriteEvents(cycle, previous, dot);
-            bool sprites = (_spriteActive | _spritePending) != 0;
+            // The sequencer has no events at the second and sixth dots.
+            if (sequencer && (dot & 3) != 1)
+            {
+                SpriteEvents(cycle, previous, dot);
+            }
+
+            // Which sprites may start: again once X is taken at the fifth dot, and after the display switches are.
+            if (sequencer && (dot == 0 || dot == 4 || (dot == 1 && previous == _displayCycle)))
+            {
+                waiting = SpritesStarting(Wrap((8 * cycle) - 116 + dot), 8 - dot);
+            }
+
+            int sprites = _spriteActive | waiting;
 
             int x = start + dot;
             int dotX = x - 8;
@@ -816,12 +837,16 @@ public sealed class VicII : IVideoSource
             // Outside the frame's columns no dot is drawn and no border edge falls, but the sprites still collide.
             if (x < 0 || x >= Width)
             {
-                if (sprites)
+                if (sprites != 0)
                 {
-                    SpriteDot(Wrap(dotX), foreground: false);
+                    SpriteDot(Wrap(dotX), foreground: false, sprites);
                 }
 
-                SpritePending(previous, dot);
+                if (sequencer)
+                {
+                    SpritePending(previous, dot);
+                }
+
                 continue;
             }
 
@@ -851,16 +876,19 @@ public sealed class VicII : IVideoSource
                 ? (background, false)
                 : GraphicsDot(dotX - 24 - scroll, mode, background);
 
-            if (sprites)
+            if (sprites != 0)
             {
-                (int spriteColour, int behind) = SpriteDot(Wrap(dotX), foreground);
+                (int spriteColour, int behind) = SpriteDot(Wrap(dotX), foreground, sprites);
                 if (spriteColour >= 0 && (behind == 0 || !foreground))
                 {
                     colour = (byte)spriteColour;
                 }
             }
 
-            SpritePending(previous, dot);
+            if (sequencer)
+            {
+                SpritePending(previous, dot);
+            }
 
             if (_frameRow >= 0)
             {
@@ -903,10 +931,14 @@ public sealed class VicII : IVideoSource
 
                 break;
             case 4:
-                byte high = _registers[0x10];
-                for (int index = 0; index < 8; index++)
+                if (_spriteXWritten)
                 {
-                    _sprites[index].X = _registers[2 * index] | ((high & (1 << index)) != 0 ? 0x100 : 0);
+                    _spriteXWritten = false;
+                    byte high = _registers[0x10];
+                    for (int index = 0; index < 8; index++)
+                    {
+                        _sprites[index].X = _registers[2 * index] | ((high & (1 << index)) != 0 ? 0x100 : 0);
+                    }
                 }
 
                 break;
@@ -925,6 +957,56 @@ public sealed class VicII : IVideoSource
 
                 break;
         }
+    }
+
+    // A cycle's sequencer events, for one in which no sprite is going out or can start.
+    private void SpriteEventsAtOnce(int cycle, int previous)
+    {
+        if (_dataCycle[previous] is int loaded and >= 0)
+        {
+            VicIISprite sprite = _sprites[loaded];
+            sprite.Data = sprite.Fetched;
+            _spriteHalt &= (byte)~(1 << loaded);
+        }
+
+        _spritePriority = _registers[0x1B];
+        _spriteExpand = _registers[0x1D];
+        _spriteMulticolour = _registers[0x1C];
+        if (_spriteXWritten)
+        {
+            SpriteEvents(cycle, previous, 4);
+        }
+
+        if (_pointerCycle[cycle] is int halted and >= 0)
+        {
+            _spriteHalt |= (byte)(1 << halted);
+        }
+
+        SpritePending(previous, 0);
+    }
+
+    // The sprites waiting for their X that may start at one of the dots from X on: those whose X is among them.
+    private int SpritesStarting(int x, int dots)
+    {
+        int starting = 0;
+        int waiting = _spritePending & ~_spriteActive;
+        while (waiting != 0)
+        {
+            int index = BitOperations.TrailingZeroCount(waiting);
+            waiting &= waiting - 1;
+            int offset = _sprites[index].X - x;
+            if (offset < 0)
+            {
+                offset += _lineDots;
+            }
+
+            if (offset < dots)
+            {
+                starting |= 1 << index;
+            }
+        }
+
+        return starting;
     }
 
     // The sprites waiting for their X take the display switches at the first dot, after that dot's own comparison, in
@@ -986,14 +1068,16 @@ public sealed class VicII : IVideoSource
     // The highest-priority sprite's colour at X, or -1, and its priority bit; records the collisions there. A sprite
     // waiting for its X starts at it unless halted, and one started shows its shift register's top bit, or pair in
     // multicolour, moving it on every dot (every other with X expansion) unless halted, until it is empty.
-    private (int Colour, int Behind) SpriteDot(int x, bool foreground)
+    private (int Colour, int Behind) SpriteDot(int x, bool foreground, int sprites)
     {
         int colour = -1;
         int behind = 0;
         int hits = 0;
-        for (int index = 7; index >= 0; index--)
+        while (sprites != 0)
         {
+            int index = 31 - BitOperations.LeadingZeroCount((uint)sprites);
             int bit = 1 << index;
+            sprites &= ~bit;
             VicIISprite sprite = _sprites[index];
             if ((_spriteActive & bit) == 0)
             {

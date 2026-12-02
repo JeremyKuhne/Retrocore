@@ -571,7 +571,8 @@ the keys to its own places (checked against the kernal's table at `$EB81`).
   in cycle 58 of a line without DMA, not in cycle 16 as Bauer has it, which would cut the 21st line.
 - The light pen latches X / 2 and the line once a frame and interrupts; on the 64 its pin is CIA 1's PB4.
 - The 6567s' p-access cycles follow the 6569's, wrapping at each line's end, and are provisional with the rest of the
-  timing until C1e's VICE programs. The unscanned frame, drawn from memory, has no sprites.
+  timing until C1e's VICE programs. (Settled by C1e: the 6567s fetch a cycle later than the 6569.) The unscanned
+  frame, drawn from memory, has no sprites.
 - The 64 now runs about 16-18 times real time at `READY.` with an NTSC or PAL VIC-II, from 23-25 before drawing each
   cycle. With all eight sprites on, expanded both ways and multicolour (the three lines below, typed at `READY.`), it
   runs 11-12 times real time, where MAME 0.264's `c64` and `c64p` run about 8 times, with sprites or without, as
@@ -655,7 +656,15 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   clears one loses those of the last four and of the next cycle, and their interrupts, which VICE's spritevssprite
   program shows as a window 20 dots wide between two reads four cycles apart; with it, spritevssprite and both
   spritecollisions cycle programs pass.
-- Of the 727 tests, 504 pass, 156 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- The VIC-II's sprite sequencer, as VICE's spritex, spritegap, spritesteal, spritesplit and spritebug programs
+  measure: each sprite is a shift register that its s-access cycle loads, started by the beam reaching its X and
+  running out its dots whatever X becomes, until it is empty; its fetch halts it from its p-access to its s-access
+  cycle, when it also stops showing, so a sprite whose X falls there does not start (the gap spritegap shows); and the
+  sequencer takes the processor's writes in the next cycle. The 6567s fetch the sprites a cycle later than the 6569,
+  and check their DMA a cycle later. With these, 17 more programs pass, the PAL and NTSC spritex testsuites,
+  spritesteal and phi1timing among them. The sequencer's per-dot work costs about 7% of the 64's speed with no
+  sprites and 14% with all eight on.
+- Of the 727 tests, 521 pass, 139 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly: the 6502's interrupt quirks (a taken branch on its page delaying an
   interrupt, an NMI taking over a BRK, an NMI arriving within an instruction, and NMI taken a cycle earlier than

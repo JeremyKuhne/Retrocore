@@ -855,9 +855,10 @@ the 64's DAP scripts in `docs/Development.md`.
 
 - **PGO.** No Commodore workload joins the Desktop's profile yet. The profile's corpus is trained on Windows x64 from
   pinned sources that need nothing external, and the 64 runs only from MAME's dumps until C3b's kernal lets it start
-  without them. C4 changed no 6502, Apple II or Desktop hot path (the chips gained read-only accessors, and the
-  Desktop's cold sizing methods, Aspect, SharpBase and PictureRect, the frame's height), so the Apple II profile needs
-  no refresh. Revisit once C3b lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
+  without them. C4 changed no 6502 or Apple II path. The chips gained read-only accessors, and the Desktop's
+  ScreenView.Aspect and SharpBase, which every drawn frame calls through PictureRect, take the frame's height and gained
+  the 64's switch arm, which an Apple II frame does not reach; so the Apple II profile needs no refresh. Revisit once
+  C3b lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
 - Still to come: C4d, BASIC at source level from C3a's source; C4e, `.tap`, `.crt`, `.d64` and `.g64` in Start
   Machine and the Desktop once C2's pieces are on `main`; and the kernal at source level, and the DAP scripts in CI,
   once C3b's kernal lets the 64 start without dumps.

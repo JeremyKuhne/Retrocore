@@ -101,6 +101,42 @@ public sealed class Sid
     public SidModel Model { get; }
 
     /// <summary>
+    ///  Gets a write-only register's value as the chip holds it, which a read does not show: a voice's frequency,
+    ///  pulse width, control and envelope (<c>$00-$14</c>), the filter's cutoff, resonance and routing, and the mode
+    ///  and volume (<c>$15-$18</c>). A write reaches its register after the next <see cref="Tick"/>, so it shows from
+    ///  then. The read-only registers (<c>$19-$1C</c>) read as <see cref="Peek"/> does.
+    /// </summary>
+    /// <param name="register">The register; the low five bits are decoded.</param>
+    /// <returns>Its value.</returns>
+    public byte Written(int register)
+    {
+        register &= 0x1F;
+        if (register < 21)
+        {
+            SidVoice voice = _voices[register / 7];
+            return (register % 7) switch
+            {
+                0 => (byte)voice.Frequency,
+                1 => (byte)(voice.Frequency >> 8),
+                2 => (byte)voice.PulseWidth,
+                3 => (byte)(voice.PulseWidth >> 8),
+                4 => voice.Control,
+                5 => voice.AttackDecay,
+                _ => voice.SustainRelease
+            };
+        }
+
+        return register switch
+        {
+            21 => (byte)(_cutoff & 7),
+            22 => (byte)(_cutoff >> 3),
+            23 => _resonanceRouting,
+            24 => _modeVolume,
+            _ => Peek(register)
+        };
+    }
+
+    /// <summary>
     ///  Gets or sets the X paddle's position, 0-255, which POTX takes every 512 cycles; with none connected it reads
     ///  <c>$FF</c>.
     /// </summary>

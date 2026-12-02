@@ -259,6 +259,12 @@ internal interface IDebugTarget : IDebugMemory
     IReadOnlyList<DebugMemoryBank> Banks => [];
 
     /// <summary>
+    ///  Gets the chips whose registers the Variables view lists under Chips, such as the 64's VIC-II, SID and CIAs;
+    ///  none on most machines.
+    /// </summary>
+    IReadOnlyList<DebugChip> Chips => [];
+
+    /// <summary>
     ///  Gets the largest code <see cref="Key"/> takes: 127, ASCII, on most machines; 255 where keys send codes with
     ///  bit 7 set, as the Kaypro's cursor keys do.
     /// </summary>

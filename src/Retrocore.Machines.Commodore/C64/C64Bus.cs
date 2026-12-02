@@ -282,14 +282,24 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The area.</returns>
-    public C64MemoryArea Area(ushort address)
+    public C64MemoryArea Area(ushort address) => Area(address, _readMap);
+
+    /// <summary>
+    ///  Gets what a write to an address reaches, as the PLA maps writes now: RAM under BASIC, the kernal, the
+    ///  character ROM and a cartridge's ROM, the I/O while it is mapped, and in Ultimax what the cartridge maps.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The area.</returns>
+    public C64MemoryArea WriteArea(ushort address) => Area(address, _writeMap);
+
+    private static C64MemoryArea Area(ushort address, C64Bank[] map)
     {
         if (address < 2)
         {
             return C64MemoryArea.ProcessorPort;
         }
 
-        return _readMap[address >> 12] switch
+        return map[address >> 12] switch
         {
             C64Bank.Ram => C64MemoryArea.Ram,
             C64Bank.Basic => C64MemoryArea.Basic,
@@ -323,6 +333,40 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
 
         bytes.CopyTo(_ram.AsSpan(address));
     }
+
+    /// <summary>
+    ///  Reads the RAM at an address, under whatever the PLA maps over it, for the debugger and loading.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The byte.</returns>
+    public byte PeekRam(ushort address) => _ram[address];
+
+    /// <summary>
+    ///  Reads the I/O at an address in <c>$D000-$DFFF</c> without a read's side effects, whatever the PLA maps there
+    ///  now, for the debugger.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <returns>The byte, or null outside the I/O's addresses.</returns>
+    public byte? PeekIo(ushort address) =>
+        address is >= 0xD000 and < 0xE000 ? ReadIo(address, sideEffects: false) : null;
+
+    /// <summary>
+    ///  Reads a ROM's byte at an address where the PLA can map it: BASIC at <c>$A000-$BFFF</c>, the kernal at
+    ///  <c>$E000-$FFFF</c>, the character ROM at <c>$D000-$DFFF</c>, whatever the PLA maps now; null for another bank
+    ///  or address.
+    /// </summary>
+    /// <param name="bank">
+    ///  The ROM: <see cref="C64Bank.Basic"/>, <see cref="C64Bank.Kernal"/> or <see cref="C64Bank.CharacterRom"/>.
+    /// </param>
+    /// <param name="address">The address.</param>
+    /// <returns>The byte, or null where the ROM has none.</returns>
+    public byte? PeekRom(C64Bank bank, ushort address) => bank switch
+    {
+        C64Bank.Basic when address is >= 0xA000 and < 0xC000 => _basic[address & 0x1FFF],
+        C64Bank.Kernal when address >= 0xE000 => _kernal[address & 0x1FFF],
+        C64Bank.CharacterRom when address is >= 0xD000 and < 0xE000 => _characters[address & 0x0FFF],
+        _ => null
+    };
 
     /// <inheritdoc/>
     byte IVicIIMemory.Fetch(int address)

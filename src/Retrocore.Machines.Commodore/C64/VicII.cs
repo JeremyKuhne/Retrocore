@@ -289,6 +289,12 @@ public sealed class VicII : IVideoSource
     public int Cycle => _cycle + 1;
 
     /// <summary>
+    ///  Gets the line the raster interrupt compares against, which writes to <c>$D012</c> and bit 7 of <c>$D011</c>
+    ///  set, and which reading them does not show.
+    /// </summary>
+    public int RasterCompare => _rasterCompare;
+
+    /// <summary>
     ///  Gets whether BA is low in the cycle the chip last ran, so the processor stops at its next read.
     /// </summary>
     public bool BusUnavailable { get; private set; }

@@ -163,6 +163,29 @@ public sealed class Cia6526
     public long NextEventCycle => _nextEvent;
 
     /// <summary>
+    ///  Gets timer A's latch, the value it loads, which writes set and reads do not show.
+    /// </summary>
+    public ushort TimerALatch => _timerA.Latch;
+
+    /// <summary>
+    ///  Gets timer B's latch.
+    /// </summary>
+    public ushort TimerBLatch => _timerB.Latch;
+
+    /// <summary>
+    ///  Gets the interrupt mask: the sources whose flags interrupt, as writes to the interrupt control register with
+    ///  bit 7 set and clear set and clear them.
+    /// </summary>
+    public byte InterruptMask => _icrMask;
+
+    /// <summary>
+    ///  Gets the time-of-day alarm, as BCD tenths, seconds, minutes and hours (bit 7 PM), which writes with CRB's bit 7
+    ///  set store.
+    /// </summary>
+    public (byte Tenths, byte Seconds, byte Minutes, byte Hours) Alarm =>
+        (_alarmTenths, _alarmSeconds, _alarmMinutes, _alarmHours);
+
+    /// <summary>
     ///  Gets or sets what other devices do to PA's pins: a bit is 0 where a device pulls the pin low, as a key or a
     ///  joystick does, and 1 where nothing does.
     /// </summary>

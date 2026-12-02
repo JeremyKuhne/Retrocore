@@ -25,13 +25,35 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   a cycle after the chip raises it, which no program pins to the cycle yet.
 ///  </para>
 ///  <para>
-///   The 64 is unfinished: it has no devices, and the debugger and Desktop do not offer it, so
-///   it stays internal, seen only by its friends (the tests, the debugger and the benchmarks), until it is offered.
+///   The 64 has no devices until phase C2 adds the Datasette, cartridges and the 1541, so it stays internal, seen only
+///   by its friends (the tests, the debugger, the Desktop and the benchmarks).
 ///  </para>
 /// </remarks>
 internal sealed class C64Machine
-    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IMemoryInspection
+    : IMachine, IMachineClock, IMachineLifecycle, IAudioSource, IKeyboard, IKeyMatrix, IMemoryInspection
 {
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for RESTORE, whose 556 timer pulses the NMI.
+    /// </summary>
+    public const int RestoreKey = 256;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for RUN/STOP and RESTORE together, the kernal's warm start: back to BASIC's
+    ///  READY with the program kept.
+    /// </summary>
+    public const int StopRestoreKey = 257;
+
+    /// <summary>
+    ///  The <see cref="IKeyMatrix"/> code for SHIFT and the Commodore key together, which switch the characters between
+    ///  the upper-case and graphics set and the lower-case set.
+    /// </summary>
+    public const int CommodoreShiftKey = 258;
+
+    /// <summary>
+    ///  The address a BASIC program file names: BASIC's program starts at <c>$0801</c> on every 64.
+    /// </summary>
+    public const int BasicStart = 0x0801;
+
     private static readonly string[] s_memoryAreas = Enum.GetNames<C64MemoryArea>();
 
     // The lines the machine drives: IRQ, NMI and RDY.
@@ -254,6 +276,71 @@ internal sealed class C64Machine
         return lines;
     }
 
+    /// <summary>
+    ///  Loads a <c>.prg</c> file as the kernal's LOAD does into RAM, under whatever the PLA maps over it.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A BASIC program, one whose address is <see cref="BasicStart"/>, goes to where <c>TXTTAB</c> (<c>$2B</c>) says
+    ///   BASIC's program starts, its lines are linked again for where they now are, and <c>VARTAB</c>, <c>ARYTAB</c>
+    ///   and <c>STREND</c> are set past it, so <c>RUN</c> runs it. Anything else is machine code and goes where its
+    ///   address says.
+    ///  </para>
+    /// </remarks>
+    /// <param name="prg">The file's bytes: the address, low byte first, then the program.</param>
+    /// <returns>Where it went, and the address past its last byte.</returns>
+    /// <exception cref="ArgumentException">The file is too short, or does not fit in RAM.</exception>
+    public (ushort Start, ushort End) LoadProgram(ReadOnlySpan<byte> prg)
+    {
+        if (prg.Length < 3)
+        {
+            throw new ArgumentException("A .prg file is its address and at least a byte.", nameof(prg));
+        }
+
+        int address = prg[0] | (prg[1] << 8);
+        bool basic = address == BasicStart;
+        int start = basic ? Bus.Peek(0x2B) | (Bus.Peek(0x2C) << 8) : address;
+        int end = start + prg.Length - 2;
+        if (start < 2 || end > 0x10000)
+        {
+            throw new ArgumentException("The program must fit in RAM from $0002 to $FFFF.", nameof(prg));
+        }
+
+        Bus.Load((ushort)start, prg[2..]);
+        if (!basic)
+        {
+            return ((ushort)start, (ushort)end);
+        }
+
+        // Each line is its link, its number, its text and a zero; a zero link ends the program. The links are written
+        // into RAM, as the program is, whatever is mapped over it.
+        Span<byte> link = stackalloc byte[2];
+        int line = start;
+        while (line + 4 < end && (Bus.PeekRam((ushort)line) | Bus.PeekRam((ushort)(line + 1))) != 0)
+        {
+            int next = line + 4;
+            while (next < end && Bus.PeekRam((ushort)next) != 0)
+            {
+                next++;
+            }
+
+            next++;
+            link[0] = (byte)next;
+            link[1] = (byte)(next >> 8);
+            Bus.Load((ushort)line, link);
+            line = next;
+        }
+
+        link[0] = (byte)end;
+        link[1] = (byte)(end >> 8);
+        foreach (ushort pointer in (ReadOnlySpan<ushort>)[0x2D, 0x2F, 0x31])
+        {
+            Bus.Load(pointer, link);
+        }
+
+        return ((ushort)start, (ushort)end);
+    }
+
     /// <inheritdoc/>
     string IMachine.Id => "c64";
 
@@ -314,10 +401,16 @@ internal sealed class C64Machine
     int? IKeyboard.Pending => null;
 
     /// <inheritdoc/>
+    bool IKeyMatrix.Press(int key) => Hold(key, pressed: true);
+
+    /// <inheritdoc/>
+    void IKeyMatrix.Release(int key) => Hold(key, pressed: false);
+
+    /// <inheritdoc/>
     Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
 
     /// <inheritdoc/>
-    Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
+    Enum IMemoryInspection.WriteArea(ushort address) => Bus.WriteArea(address);
 
     /// <inheritdoc/>
     MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
@@ -354,6 +447,27 @@ internal sealed class C64Machine
 
     // The CPU's cycles a second, to the nearest, as budgets count them.
     private int ReferenceHertz => (int)Math.Round(CpuHertz);
+
+    // Holds or lets go of a key that types no character.
+    private bool Hold(int key, bool pressed)
+    {
+        switch (key)
+        {
+            case RestoreKey:
+                Keyboard.Restore = pressed;
+                return true;
+            case StopRestoreKey:
+                Keyboard.Set(CommodoreKey.Stop, pressed);
+                Keyboard.Restore = pressed;
+                return true;
+            case CommodoreShiftKey:
+                Keyboard.Set(CommodoreKey.LeftShift, pressed);
+                Keyboard.Set(CommodoreKey.Commodore, pressed);
+                return true;
+            default:
+                return false;
+        }
+    }
 
     private static MemoryKind Kind(C64MemoryArea area) => area switch
     {

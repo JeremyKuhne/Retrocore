@@ -139,6 +139,9 @@ internal sealed partial class DebugSession
             // A BRK on the VIC-20 goes to the kernal's BRK handler, which warm starts BASIC.
             DebugMachines.Vic20 => [reset, brk, .. checks, .. BasicFilters],
 
+            // And on the 64, the same.
+            DebugMachines.C64 => [reset, brk, .. checks, .. BasicFilters],
+
             // The Model 100's BASIC is not a dialect here yet, and the 8085 has no break instruction.
             DebugMachines.Trs80Model100 => [reset, .. checks],
 

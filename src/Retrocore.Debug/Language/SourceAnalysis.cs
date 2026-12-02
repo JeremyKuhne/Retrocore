@@ -437,8 +437,13 @@ internal sealed partial class SourceAnalysis
     ///  The files read from disk, shared with other analyses made at the same time, such as the SDK index's; null for a
     ///  cache of this analysis's own.
     /// </param>
+    /// <param name="headerMarker">The SDK marker to supply when browsing a target-specific header.</param>
     /// <returns>The analysis.</returns>
-    internal static SourceAnalysis Assemble(string root, Func<string, string?> openText, SourceFileCache? files = null)
+    internal static SourceAnalysis Assemble(
+        string root,
+        Func<string, string?> openText,
+        SourceFileCache? files = null,
+        string? headerMarker = null)
     {
         files ??= new();
         if (root.EndsWith(ProjectSources.Extension, StringComparison.OrdinalIgnoreCase))
@@ -488,7 +493,10 @@ internal sealed partial class SourceAnalysis
             SourceResolver = resolver,
             SdkPaths = [SdkModules.SdkDirectory],
             BuildTime = DateTimeOffset.UnixEpoch,
-            LinkerConfiguration = linker
+            LinkerConfiguration = linker,
+            PredefinedSymbols = headerMarker is null
+                ? System.Collections.Immutable.ImmutableDictionary<string, long>.Empty
+                : new Dictionary<string, long> { [headerMarker] = 1 }
         };
     }
 

@@ -15,7 +15,7 @@
 ;; is the only reliable test for zero in either representation.
 ;;
 ;; Binary operations normally take a packed operand at Y:A, unpack it into the argument accumulator, and combine it
-;; with <Fac>. Their Arg entries instead take both operands already unpacked; except for <Float::SubtractFromArg>,
+;; with <Fac>. Their other entries take both operands already unpacked; except for <Float::SubtractFromArg>,
 ;; they also expect the zero flag to reflect <FacExponent> and <ResultSign> to hold the exclusive OR of the signs. The
 ;; result is in <Fac>. Subtraction and division take the argument accumulator minus <Fac> and divided by <Fac>.
 ;;

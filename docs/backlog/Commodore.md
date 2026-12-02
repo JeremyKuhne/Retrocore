@@ -684,10 +684,15 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   interrupt two cycles after a read takes back one due. A 6526's timer B underflowing in the cycle of a read still
   interrupts but hides its flag from the next read (cia-timer-oldcias), where it had been dropped. With these, all
   of VICE's CIA programs the list chooses pass.
-- Of the 727 tests, 546 pass, 114 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 554 pass, 106 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly the VIC-II's sprite timing, light pen and raster details, which most
   of the screenshot programs show.
+- The VIC-II's vertical border and DEN, as VICE's dentest and vborder2 programs measure: the top line with DEN set
+  clears the vertical border flip-flop in any of its cycles, not only at the left edge and in cycle 63, while the
+  bottom line sets it at the end of a line's first cycle or at its left edge; and DEN set in the first cycle of line
+  `$31`, where the chip still checks line `$30`'s DEN, enables the frame's bad lines. With these, den01-49-1,
+  den10-51-1, denrsel-1, -2, -s1 and -s2, and vborder2-22 and -36 pass.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
 - VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and

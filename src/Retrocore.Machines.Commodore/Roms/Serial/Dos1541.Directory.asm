@@ -44,7 +44,7 @@ ENTRY_SIDE_SECTOR_TRACK = $13
 ;; The program's first two bytes are its load address, <LISTING_LOAD_ADDRESS>. Then each line is a link word
 ;; (<LINK_PLACEHOLDER>), its line number, the line's 27 bytes of text from <ListingLine> and a 0, 32 bytes with the line
 ;; number's two bytes, so a buffer holds eight lines. The first line is the disk's header, with the drive as its number,
-;; which <Files::LoadDirectory> has built with <HeaderLine>; the others come from <NextLine>, until the BLOCKS FREE
+;; which <Files::LoadDirectory> has built with <HeaderLine>; the others come from <NextLine>, until the `BLOCKS FREE`
 ;; line, then the three zero bytes that end the program. The header's text is two bytes shorter than the others', which
 ;; makes room for the load address, so the first buffer holds eight lines as well.
 ;; In: BlockTotal = the header line's number, ListingLine = its text, with the first matching entry already found
@@ -131,7 +131,7 @@ BufferFull:
     lda DataByte
     rts
 
-;; Puts in the last line, BLOCKS FREE with the drive's free blocks as its number, then the program's end, three zeros:
+;; Puts in the last line, `BLOCKS FREE` with the drive's free blocks as its number, then the program's end, three zeros:
 ;; the line's own, and the zero link that no next line follows. The channel's last byte is the one before the buffer's
 ;; pointer, so reading stops there, with EOI. Ends in <BufferFull>.
 ;; Also: DIR3 (D1541)
@@ -1341,7 +1341,7 @@ FindSector:
     beq DirectoryError
     jmp FlushAndMarkUsed
 
-;; Ends the command with error 71, DIR ERROR: the BAM counted a free block that the track's bits do not show. Reached
+;; Ends the command with error 71, `DIR ERROR`: the BAM counted a free block that the track's bits do not show. Reached
 ;; when a search for a free sector of a track that has one finds none.
 ;; Also: FND2 (D1541), DERR (D1541)
 DirectoryError:
@@ -1433,7 +1433,7 @@ NextBit:
     sta Temporary
     rts
 
-;; Ends the command with error 71, DIR ERROR.
+;; Ends the command with error 71, `DIR ERROR`.
 ;; Also: AC40 (D1541)
 Mismatch:
     lda #ERROR_DIRECTORY

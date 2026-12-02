@@ -1006,7 +1006,7 @@ CountBytes:
     jmp SendData
 .endproc
 
-;; CONTROL: the control list starts with its length, which the card takes, then the list.
+;; `CONTROL`: the control list starts with its length, which the card takes, then the list.
 .proc ControlCall
     ldy #0
     bit Identity

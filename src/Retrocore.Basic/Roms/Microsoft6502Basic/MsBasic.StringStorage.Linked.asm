@@ -80,7 +80,7 @@ Take:
 Done:
     rts
 
-;; Collects once (OUT OF MEMORY if already collected) and retries.
+;; Collects once (`OUT OF MEMORY` if already collected) and retries.
 ;; Also: GARBAG (M6502, CBM4S79, HV4, HV4R)
 Collect:
     ldx #<ERROR_OUT_OF_MEMORY

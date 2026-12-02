@@ -30,7 +30,7 @@ COMMA_LIMIT_80 = 73
 ;; Calls the internal slot 5 ROM's AppleSoft cassette code, with the slot ROMs switched out around it; carry selects
 ;; the shape-table load (set) or setting the cassette range to an array's data (clear).
 ;;
-;; The OUT OF MEMORY branch is reached only if the ROM returns with carry set. Where a shape table does not fit, the
+;; The `OUT OF MEMORY` branch is reached only if the ROM returns with carry set. Where a shape table does not fit, the
 ;; ROM returns with a byte of the start still on the stack, so its return goes astray before the carry test: AppleSoft
 ;; reports no error, and the slot ROMs stay switched out.
 ;; Also: CALLC5 (UNKN)

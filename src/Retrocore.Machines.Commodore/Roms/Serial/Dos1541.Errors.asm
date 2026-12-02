@@ -57,13 +57,13 @@ WORD_ERROR = $09
 ;; The token for the word WRITE.
 WORD_WRITE = $0A
 
-;; The token for the word FILE.
+;; The token for the word `FILE`.
 WORD_FILE = $03
 
 ;; The token for the word OPEN.
 WORD_OPEN = $04
 
-;; The token for the word MISMATCH.
+;; The token for the word `MISMATCH`.
 WORD_MISMATCH = $05
 
 ;; The token for the word NOT.

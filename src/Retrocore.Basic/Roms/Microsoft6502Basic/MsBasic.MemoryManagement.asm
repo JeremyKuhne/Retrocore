@@ -1,7 +1,7 @@
 ; retrocore: style=strict
 ; Derived from Microsoft's BASIC for 6502 (m6502.asm, MIT license; see LICENSE in this folder).
 
-;; MICROSOFT 6502 BASIC: MEMORY MANAGEMENT
+;; Microsoft 6502 BASIC: memory management
 ;;
 ;; The FOR-frame search, backward block transfer, stack check and string-space check are contiguous in
 ;; AppleSoft and PET BASIC 1, 2 and 4. They use five-byte floating-point storage and the workspace from

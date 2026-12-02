@@ -128,7 +128,7 @@ Done:
 ;; In: Y = the statement's index in <StatementTable>, times two, zero = set for a terminator
 ;; Errors: RETURN WITHOUT GOSUB when no `GOSUB` entry is under the `FOR` entries
 ;; Entry:
-;;   UndefinedStatement = ends the statement with UNDEF'D STATEMENT; <Statements::GoTo> branches here
+;;   UndefinedStatement = ends the statement with `UNDEF'D STATEMENT`; <Statements::GoTo> branches here
 ;; See: <Statements::GoSub>, <PushGoSubEntry>, <FindForFrame>
 ;; Also: RETURN (BB13)
 .proc Return
@@ -141,7 +141,7 @@ Done:
     ldx #ERROR_RETURN_WITHOUT_GOSUB
     .byte $2C                               ; BIT absolute skips the next LDX
 
-;; Ends the statement with UNDEF'D STATEMENT.
+;; Ends the statement with `UNDEF'D STATEMENT`.
 ;; Also: USERR (BB13)
 UndefinedStatement:
     ldx #ERROR_UNDEFINED_STATEMENT

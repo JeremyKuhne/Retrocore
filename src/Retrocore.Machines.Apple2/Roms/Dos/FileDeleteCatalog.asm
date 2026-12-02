@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; DOS 3.3 and 3.2 file manager: LOCK, UNLOCK, POSITION, VERIFY, DELETE and CATALOG, and the work area's copies
+;; DOS 3.3 and 3.2 file manager: LOCK, UNLOCK, `POSITION`, VERIFY, DELETE and CATALOG, and the work area's copies
 ;;
 ;; Apple's FDELCAT module, at $ACEF-$AE8D where DOS runs: the file manager's requests that work on a file as a
 ;; whole, which <CallFileManager::ForDos> reaches through <FileManager::RequestHandlers>, and the two routines that
@@ -70,7 +70,7 @@ ANY_VOLUME = 0
 ToSucceed:
     jmp Succeed
 
-;; The POSITION request: sets the file's position from the record number and the byte offset, ready for the next
+;; The `POSITION` request: sets the file's position from the record number and the byte offset, ready for the next
 ;; READ or WRITE. Nothing is read from the disk until then.
 ;; In: DosFileParameters::Record = the record number, DosFileParameters::ByteOffset = the byte in the record
 ;; Out: DosFileParameters::ReturnCode = 0

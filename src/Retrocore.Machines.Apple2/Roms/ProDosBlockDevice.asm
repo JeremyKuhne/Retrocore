@@ -3,7 +3,7 @@
 ; SPDX-License-Identifier: MIT
 ; See LICENSE file in the project root for full license information
 
-;; THE PRODOS BLOCK-DEVICE INTERFACE
+;; The ProDOS block-device interface
 ;;
 ;; What a ProDOS block device's card ROM shares with ProDOS: the mailbox in page zero that the caller fills before it
 ;; calls the card's driver, the commands, the errors the drivers return, and the bits of the capability byte at $CnFE.

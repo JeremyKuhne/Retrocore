@@ -74,7 +74,7 @@ public class VicIITests
 
     /// <summary>
     ///  On a bad line BA falls for cycles 12-54 and the chip takes the bus for cycles 15-54, and bad lines need DEN
-    ///  set during line <c>$30</c>.
+    ///  set during line <c>$30</c> or the first cycle of line <c>$31</c>.
     /// </summary>
     [TestMethod]
     public void BadLinesTakeTheBus()
@@ -101,7 +101,7 @@ public class VicIITests
         held.Should().Equal(Enumerable.Range(12, 43));
         off.Should().Equal(Enumerable.Range(15, 40));
 
-        // In the next frame DEN is set only after line $30, so it has no bad lines.
+        // In the next frame DEN is set only after the first cycle of line $31, so it has no bad lines.
         vic.Write(0x11, 0x0B);
         AdvanceTo(vic, 0x31, 1);
         vic.Write(0x11, 0x1B);
@@ -113,6 +113,18 @@ public class VicIITests
         }
 
         stolen.Should().BeFalse();
+
+        // In the next, DEN reaches the chip in the first cycle of line $31, which still enables them.
+        vic.Write(0x11, 0x0B);
+        AdvanceTo(vic, 0x30, 63);
+        vic.Write(0x11, 0x1B);
+        while (vic.Line < 0xF8)
+        {
+            vic.Tick();
+            stolen |= vic.BusUnavailable;
+        }
+
+        stolen.Should().BeTrue();
     }
 
     /// <summary>

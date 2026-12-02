@@ -398,8 +398,9 @@ RequestAndClose:
 ;; APPEND: opens a text file and reads it to its end, so that the next WRITE adds to it.
 ;;
 ;; At $A298 where DOS runs. A text file ends at its first zero byte, and <RunFileRequest> also hands back a zero
-;; when the file manager reports the end of the data. DOS 3.2 ends with the file manager's POSITION request that
-;; READ and WRITE make (<FindAndPosition::CallPosition>), with the parameter list as the reads left it, so the
+;; when the file manager reports the end of the data. DOS 3.2 ends with the file manager's
+;; <POSITION at FileManager::Position> request that READ and WRITE make (<FindAndPosition::CallPosition>), with the
+;; parameter list as the reads left it, so the
 ;; record number is not corrected as DOS 3.3's patch corrects it.
 ;; Also: EAPND (DOS33, DOS31)
 .proc Append
@@ -420,8 +421,8 @@ ReadToEnd:
 ;; At $A298 where DOS runs. A text file ends at its first zero byte, and <RunFileRequest> also hands back a zero when
 ;; the file manager reports the end of the data. <AppendFix::NextRecord>, a patch in the boot loader's page
 ;; (BootLoader.asm), then steps the record number on when the end flag <AppendFix::EndOfFile> is set, and finishes: in
-;; the 1980 DOS with the file manager's POSITION request, in the 1983 DOS through `AppendFix::Finish`, which sets the
-;; file's position itself.
+;; the 1980 DOS with the file manager's <POSITION at FileManager::Position> request, in the 1983 DOS through
+;; `AppendFix::Finish`, which sets the file's position itself.
 ;; Also: EAPND (DOS33, DOS31)
 .proc Append
 .assert MASTER || * = $A298, "Commands::Append is at $A298 where DOS runs."
@@ -439,7 +440,7 @@ ReadToEnd:
 ;; OPEN: opens the file named in <FileName> as a text file, creating it if it is missing.
 ;;
 ;; At $A2A3 where DOS runs. <FILE_TYPE_TEXT> goes in the file type, and <OpenAsType> opens the file and checks that
-;; its type matches, giving FILE TYPE MISMATCH if not. The L option gives the record length, 1 by default.
+;; its type matches, giving `FILE TYPE MISMATCH` if not. The L option gives the record length, 1 by default.
 ;; Also: EOPEN (DOS33, DOS31)
 .proc Open
 .assert MASTER || * = $A2A3, "Commands::Open is at $A2A3 where DOS runs."

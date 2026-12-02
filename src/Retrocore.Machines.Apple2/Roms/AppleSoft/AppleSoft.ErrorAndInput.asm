@@ -6,7 +6,7 @@
 
 .include "../Microsoft6502Basic/MsBasic.CommandCore.asm"
 
-;; Reports an OUT OF MEMORY error: loads its offset and falls into <ReportError>.
+;; Reports an `OUT OF MEMORY` error: loads its offset and falls into <ReportError>.
 ;; Also: OMERR (M6502)
 .proc ReportOutOfMemory
     ldx #ERROR_OUT_OF_MEMORY

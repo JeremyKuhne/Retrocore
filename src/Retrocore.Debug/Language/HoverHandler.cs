@@ -73,6 +73,19 @@ internal sealed class HoverHandler
         int comment = SourceText.CommentStart(lines[line]);
         if (comment >= 0 && request.Position.Character >= comment)
         {
+            if (AlsoCitations.SourceAt(_workspace, path, request.Position) is { Source.Path: { } bibliography } cited)
+            {
+                return Task.FromResult<Hover?>(new Hover
+                {
+                    Contents = new MarkupContent
+                    {
+                        Kind = MarkupKind.Markdown,
+                        Value = $"[Open bibliography](<{new Uri(bibliography).AbsoluteUri}#L{cited.Source.Line + 1}>)"
+                    },
+                    Range = cited.Range
+                });
+            }
+
             return Task.FromResult(LinkAt(analysis, lines, path, line, request.Position.Character, comment));
         }
 

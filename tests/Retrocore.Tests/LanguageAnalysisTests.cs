@@ -1996,6 +1996,80 @@ public sealed partial class LanguageAnalysisTests
         }
     }
 
+    /// <summary>
+    ///  A symbol hover shows historical names without citations. A key in the comment, on the heading or a
+    ///  continuation line, offers a link to the bibliography without showing the document's details.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task AlsoCitationsOpenTheBibliography()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-cite").FullName;
+        try
+        {
+            string path = Path.GetFullPath(Path.Join(folder, "Cite.asm"));
+            string bibliography = Path.GetFullPath(Path.Join(folder, "Bibliography.md"));
+            string text = """
+                ;; Prints a character.
+                ;; Also: COUT (OLDBOOK,
+                ;;   NEWBOOK)
+                CharacterOut:
+                    rts
+                    jsr CharacterOut
+                Other = 1 ;; Also: OLD_OTHER (OLDBOOK)
+                .include "library/Library.asm"
+
+                """.ReplaceLineEndings("\n");
+
+            string[] lines = text.Split('\n');
+            File.WriteAllText(path, text);
+            File.WriteAllText(
+                bibliography,
+                "| Key | Title | Year | Publisher | Link |\n| --- | --- | --- | --- | --- |\n"
+                    + "| OLDBOOK | The \"Old\" Book | 1978 | Me | <https://example.com/old> |\n"
+                    + "| NEWBOOK | The New Book | 1980 | Me | |\n");
+
+            string library = Directory.CreateDirectory(Path.Join(folder, "library")).FullName;
+            File.WriteAllText(Path.Join(library, "Library.asm"), "LibraryValue = 2\n");
+            File.WriteAllText(Path.Join(library, "Bibliography.md"), "| OLDBOOK | A different book | 1980 | Me | |\n");
+
+            RecordingLanguageClient client = new();
+            LanguageWorkspace workspace = new(client);
+            workspace.Update(path, text);
+            (await workspace.AnalysisOfAsync(path, CancellationToken.None)).Should().NotBeNull();
+            DocumentUri uri = DocumentUri.FromFileSystemPath(path);
+            HoverHandler hover = new(workspace, new BasicDocuments(client));
+            string row = new Uri(bibliography).AbsoluteUri;
+
+            Hover? symbol = await hover.Handle(Request(uri, 5, lines[5].IndexOf("CharacterOut", StringComparison.Ordinal) + 1));
+            (symbol?.Contents.Value).Should().Contain("**Also**: `COUT`")
+                .And.NotContain("OLDBOOK").And.NotContain("NEWBOOK").And.NotContain("Bibliography.md");
+
+            Hover? old = await hover.Handle(Request(uri, 1, lines[1].IndexOf("OLDBOOK", StringComparison.Ordinal) + 2));
+            (old?.Contents.Value).Should().Be($"[Open bibliography](<{row}#L3>)");
+            Hover? trailing = await hover.Handle(Request(uri, 6, lines[6].IndexOf("OLDBOOK", StringComparison.Ordinal) + 2));
+            (trailing?.Contents.Value).Should().Be(old?.Contents.Value);
+            Hover? continued = await hover.Handle(Request(uri, 2, lines[2].IndexOf("NEWBOOK", StringComparison.Ordinal)));
+            (continued?.Contents.Value).Should().Be($"[Open bibliography](<{row}#L4>)");
+            (continued?.Range?.Start).Should().Be(new Position(2, lines[2].IndexOf("NEWBOOK", StringComparison.Ordinal)));
+
+            // The historical name before the parentheses is not a key.
+            Hover? name = await hover.Handle(Request(uri, 1, lines[1].IndexOf("COUT", StringComparison.Ordinal) + 1));
+            name.Should().BeNull();
+
+            List<LspLocation> definitions = [.. await new DefinitionHandler(workspace, new BasicDocuments(client))
+                .Handle(Request(uri, 2, lines[2].IndexOf("NEWBOOK", StringComparison.Ordinal) + 1))];
+
+            LspLocation found = definitions.Should().ContainSingle().Which;
+            found.Uri.GetFileSystemPath().Should().BeEquivalentTo(bibliography);
+            found.Range.Start.Line.Should().Be(3);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     // The references to a name an assembly defines, each as file:line:column.
     private static string[] References(SourceAnalysis analysis, string name, SourceAnalysis[] analyses, bool declarations) =>
     [

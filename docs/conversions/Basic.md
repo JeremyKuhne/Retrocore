@@ -4,7 +4,7 @@ The BASIC sources (plan item B5): the shared Microsoft modules
 `src/Retrocore.Basic/Roms/Microsoft6502Basic/MsBasic.*.asm`, AppleSoft's
 `src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft*.asm`, and Commodore's
 `src/Retrocore.Machines.Commodore/Roms/Basic/{Basic1,Basic2,Basic4,Commodore.*}.asm`. Together they assemble eight
-ROMs byte for byte, and with the VIC-20's root a ninth, V20 (below):
+ROMs byte for byte, with the VIC-20's root a ninth, V20, and with the 64's a tenth, C64B (below):
 
 | Tag | Build | Root and switches |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ ROMs byte for byte, and with the VIC-20's root a ninth, V20 (below):
 | P4 | PET BASIC 4, original | `Basic4.asm`, REVISD = 0 |
 | P4R | PET BASIC 4, revised | `Basic4.asm`, REVISD = 1 |
 | V20 | VIC-20 BASIC 2 | `Vic20/Basic.asm`, PAL = 0 (NTSC kernal chip) or 1 (PAL) |
+| C64B | Commodore 64 BASIC 2 | `C64/Basic.asm`, REVISION = 1, 2 or 3 (the kernal chip 901227-01, -02 or -03) |
 
 "AS" is the three AppleSoft builds, "PET" the five PET builds, "all" the eight before the VIC-20 (V20). The unconverted
 sources keep Microsoft's six-letter names. This log covers steps 1 to 3 of [the method](../ConvertingSources.md): the
@@ -34,6 +35,12 @@ under S11's lineage rule (the owner's decision on the VIC-20's PR): each definit
 gives at the same address or value cites BV20, in every build that has the definition, and each switch-given value
 of it cites BV20 too; BV20's own names for shared definitions (EPSGN, STRNGI) are further `Also:` names beside
 Microsoft's.
+
+C64B, the 64's BASIC, came the same way, over the VIC-20's switches and seven of its own (USR_JUMP_IN_PAGE_THREE,
+READY_THROUGH_ERROR_VECTOR, SPACED_ERROR_SUFFIX, SHARED_LOAD_ERROR_JUMP, INLINE_LOAD_RELINK, PRINT_CHANNEL_PATCH and
+CONTINUATION_ORIGIN), with two new optional macro parameters (`ExponentialRoutine`'s `continuation`,
+`StopAndContinue`'s `ready`). Its listing, BC64, is in the PET's line in the same way, cited on every definition whose
+name it gives at the same address or value; see [C64.md](C64.md).
 
 ## Decisions accepted by the owner
 

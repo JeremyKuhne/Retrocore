@@ -16,8 +16,8 @@ namespace Retrocore.Tests;
 ///  In each build of a source that builds several variants with <c>.if</c>, every link in a comment the build
 ///  assembles reaches a definition the build assembles. The resolver resolves a link only to what its set's build
 ///  assembles and the lint reports the rest, so each build's lint finds the links only another build can follow;
-///  this lints AppleSoft's, PET BASIC's and the VIC-20's BASIC and kernal builds, and <see cref="RomBuildLinkTests"/>
-///  the Apple II's ROM and DOS builds.
+///  this lints AppleSoft's, PET BASIC's, the VIC-20's BASIC and kernal builds and the 64's BASIC builds, and
+///  <see cref="RomBuildLinkTests"/> the Apple II's ROM and DOS builds.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -73,6 +73,21 @@ public sealed class BuildLinkTests
         string inputs = BasicNames.Inputs;
         AssemblyResult result = Vic20SdkModules.AssembleBasic(Path.Join(inputs, "Pet", "Vic20"), VicVideoStandard.Ntsc);
         AssertLinksAssembled(result, "Vic20Basic", sdkBuild: false, others: false);
+    }
+
+    /// <summary>
+    ///  Each build of the 64's BASIC, for each kernal chip, links only what it assembles.
+    /// </summary>
+    /// <param name="revision">The kernal chip's revision.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void C64BasicLinksOnlyWhatItsBuildAssembles(int revision)
+    {
+        string inputs = BasicNames.Inputs;
+        AssemblyResult result = C64SdkModules.AssembleBasic(Path.Join(inputs, "Pet", "C64"), revision);
+        AssertLinksAssembled(result, "C64Basic", sdkBuild: false, others: false);
     }
 
     /// <summary>

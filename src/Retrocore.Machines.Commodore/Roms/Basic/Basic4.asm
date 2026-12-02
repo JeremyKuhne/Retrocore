@@ -45,7 +45,7 @@ EXTENDED_DISK_VECTORS = 1
 .endif
 
 ;; Start of the BASIC 4 ROM.
-;; Also: ROMLOC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ROMLOC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ROM_ORIGIN = $B000
 
 ;; Use the later multiply-by-zero branch.

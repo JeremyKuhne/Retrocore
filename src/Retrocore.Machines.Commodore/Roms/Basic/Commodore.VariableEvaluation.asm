@@ -21,7 +21,7 @@
         .endproc
     .else
         ;; Looks up the variable operand with <FindVariable> and falls into <LoadVariableValue>.
-        ;; Also: ISVAR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+        ;; Also: ISVAR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
         .proc EvaluateVariable
         jsr FindVariable
         ; Falls into LoadVariableValue.
@@ -39,7 +39,7 @@
     ;;   type, IntegerType = negative for an integer variable
     ;; Out: Fac = the numeric value; for a string, FacMantissa3 = its descriptor's address (low byte), FacMantissa4 =
     ;;   its high byte
-    ;; Also: ISVRET (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: ISVRET (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc LoadVariableValue
     sta FacMantissa3
     sty FacMantissa4
@@ -103,7 +103,7 @@ DiskStatusString:
     .endif
 
 ;; Returns with a string's descriptor address in <FacMantissa3> and <FacMantissa4>.
-;; Also: STRRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: STRRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Return:
     rts
 
@@ -149,7 +149,7 @@ EnsureDiskStatus:
     .endif
 
 ;; Copies the jiffy clock into <Fac> with interrupts off.
-;; Also: GETTIM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: GETTIM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ReadClock:
     lda #<(JiffyClock-2)            ; the clock's three bytes as the mantissa's low three
     ldy #>(JiffyClock-2)
@@ -160,7 +160,7 @@ ReadClock:
     rts
 
 ;; `ST` returns the channel status as a number; BASIC 1's editor-ROM `RouteNumericVariable` enters here.
-;; Also: QSTATV (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: QSTATV (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 MatchStatus:
     cmp #'S'
     .if diskStatus
@@ -203,7 +203,7 @@ DiskStatusNumber:
     .endif
 
 ;; Moves the real variable into <Fac>; BASIC 1's editor-ROM `RouteNumericVariable` enters here too.
-;; Also: GOMOVF (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: GOMOVF (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 LoadFloat:
     lda FacMantissa3
     ldy FacMantissa4
@@ -221,7 +221,7 @@ LoadFloat:
     ;; In: FacMantissa3 = the value's address (low byte), FacMantissa4 = its high byte
     ;; Out: carry = set for an address in that range
     ;; Keeps: X, Y
-    ;; Also: TSTROM (BV20)
+    ;; Also: TSTROM (BV20, BC64)
     .proc IsRomVariable
     sec
     lda FacMantissa3
@@ -235,13 +235,13 @@ LoadFloat:
     sbc FacMantissa4
 
 ;; Returns.
-;; Also: TSTR10 (BV20)
+;; Also: TSTR10 (BV20, BC64)
 Return:
     rts
     .endproc
 
     ;; Looks up the variable operand with <FindVariable> and falls into <LoadVariableValue>.
-    ;; Also: ISVAR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: ISVAR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc EvaluateVariable
     jsr FindVariable
     ; Falls into LoadVariableValue.
@@ -253,7 +253,7 @@ Return:
     ;;   type, IntegerType = negative for an integer variable
     ;; Out: Fac = the numeric value; for a string, FacMantissa3 = its descriptor's address (low byte), FacMantissa4 =
     ;;   its high byte
-    ;; Also: ISVRET (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+    ;; Also: ISVRET (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc LoadVariableValue
     sta FacMantissa3
     sty FacMantissa4
@@ -282,7 +282,7 @@ Return:
     jmp Strings::FromNumberBuffer
 
 ;; Returns with a string's descriptor address in <FacMantissa3> and <FacMantissa4>.
-;; Also: STRRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: STRRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Return:
     rts
 
@@ -302,7 +302,7 @@ Return:
 
 ;; Reads the jiffy clock through <KernalReadClock> into <Fac>'s low three mantissa bytes, with zero above them.
 ;; Out: Y = 0
-;; Also: GETTIM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: GETTIM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ReadClock:
     jsr KernalReadClock
     stx FacMantissa3
@@ -313,7 +313,7 @@ ReadClock:
     rts
 
 ;; `ST` returns <KernalReadStatus>'s status as a number.
-;; Also: QSTATV (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: QSTATV (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 MatchStatus:
     cpx #'S'
     bne LoadFloat
@@ -323,7 +323,7 @@ MatchStatus:
     jmp Float::ConvertSignedByte
 
 ;; Moves the real variable into <Fac>.
-;; Also: GOMOVF (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: GOMOVF (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 LoadFloat:
     lda FacMantissa3
     ldy FacMantissa4

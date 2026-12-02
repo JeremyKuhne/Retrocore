@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// Commodore 64 DAP integration, on the ROMs the debug host chooses (MAME's c64 set in RETROCORE_C64_ROMS or the
-// cache's c64-roms/extract, never committed, or the SDK's build of the same chips): boots BASIC 2 to READY. with 38911 bytes free on NTSC, shows the VIC-II's picture in colour and the
-// VIC-II's, SID's and CIAs' registers in the Chips scope, stops in BASIC's source (the SDK's C64/Basic.asm and the
-// shared modules) in its chip and in its part of the kernal's chip, stops in BASIC through the basic: bank and BASIC's
-// source only while BASIC is mapped and through the ram: bank only while RAM is, stops where the machine resets, warm
-// starts with RUN/STOP and RESTORE, reads a joystick from the display's keys, and launches a .prg BASIC program and an
-// assembly source that prints through the kernal. Then PAL changes the VIC-II and the thread, and a 1541 on device 8
-// formats a blank disk, saves a program on it, saves the disk as a D64 image, lists it, and loads and runs the program.
+// Commodore 64 DAP integration, on the ROMs the debug host chooses (MAME's c64 set in RETROCORE_C64_ROMS or the cache's
+// c64-roms/extract, never committed, or the SDK's build of the same chips): boots BASIC 2 to READY. with 38911 bytes
+// free on NTSC, shows the VIC-II's picture in colour and the VIC-II's, SID's and CIAs' registers in the Chips scope,
+// stops in BASIC's source (the SDK's C64/Basic.asm and the shared modules) in its chip and in its part of the kernal's
+// chip and in the kernal's source (C64/Kernal.asm), stops in BASIC through the basic: bank and BASIC's source only
+// while BASIC is mapped and through the ram: bank only while RAM is, stops where the machine resets, warm starts with
+// RUN/STOP and RESTORE, reads a joystick from the display's keys, and launches a .prg BASIC program and an assembly
+// source that prints through the kernal. Then PAL changes the VIC-II and the thread, and a 1541 on device 8 formats a
+// blank disk, saves a program on it, saves the disk as a D64 image, lists it, and loads and runs the program.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
@@ -142,12 +143,16 @@ try {
     assert.equal(paused.columns, 40);
     assert.equal(Buffer.from(paused.video.pixels, "base64").length, paused.video.width * paused.video.height * 4);
     assert.deepEqual(paused.screens, ["color", "white", "green", "amber"]);
-    const frameId = (await request("stackTrace", { threadId: 1 })).stackFrames[0].id;
+    const pausedFrame = (await request("stackTrace", { threadId: 1 })).stackFrames[0];
+    const frameId = pausedFrame.id;
     const scopes = Object.fromEntries((await request("scopes", { frameId })).scopes.map(scope => [scope.name, scope.variablesReference]));
-    // Waiting at READY., the 6510 is in the kernal's own code, which has no source: BASIC's part of the kernal's chip
-    // lends it no routine's documentation.
+    // Waiting at READY., the 6510 is in the kernal's own code, which debugs against the SDK's C64/Kernal.asm, and the
+    // routine it waits in documents the frame.
     assert.ok(await pc() >= 0xE4B7, "paused in the kernal's own code");
-    assert.deepEqual(Object.keys(scopes), ["Registers", "Zero page", "Chips"]);
+    assert.match(pausedFrame.source?.path ?? "", /[\\/]C64[\\/]Kernal(\.\w+)?\.asm$/, "the kernal's source");
+    const scopeNames = Object.keys(scopes);
+    assert.deepEqual(scopeNames.slice(0, 3), ["Registers", "Zero page", "Chips"]);
+    assert.match(scopeNames[3] ?? "", /^\w+(::\w+)*: /, "the kernal routine's documentation");
     const chips = await variables(scopes.Chips);
     assert.deepEqual(Object.keys(chips), ["VIC-II", "SID", "CIA 1", "CIA 2"]);
     assert.match(chips["VIC-II"].value, /^line \d+, cycle \d+; text; bank \$0000$/);
@@ -159,6 +164,18 @@ try {
     const sid = await variables(chips.SID.variablesReference);
     assert.match(sid["$D400 Voice 1 (FRELO1-SUREL1)"].value, /^frequency \$[0-9A-F]{4} \([0-9.]+ Hz\), pulse /);
     assert.match(sid["$D418 Mode and volume (SIGVOL)"].value, /^\$[0-9A-F]{2}: .*, volume \d+$/);
+    await request("continue", { threadId: 1 });
+
+    // The jiffy interrupt's keyboard scan stops in the kernal's source.
+    const scan = join(sdkRoms, "C64", "Kernal.Editor.asm");
+    const setScan = await request("setBreakpoints", {
+        source: { path: scan }, breakpoints: [{ line: lineOf(scan, "ScanKeyboard") }],
+    });
+    assert.equal(setScan.breakpoints[0].verified, true, JSON.stringify(setScan.breakpoints[0]));
+    assert.equal((await event("stopped")).reason, "breakpoint");
+    const scanFrame = (await request("stackTrace", { threadId: 1 })).stackFrames[0];
+    assert.equal(scanFrame.source.path.toLowerCase(), scan.toLowerCase());
+    await request("setBreakpoints", { source: { path: scan }, breakpoints: [] });
     await request("continue", { threadId: 1 });
 
     // A numeric PRINT stops in the shared Microsoft source, which the 64's BASIC builds at $BDDD in its own chip.

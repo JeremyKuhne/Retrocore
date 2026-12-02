@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
@@ -269,19 +270,55 @@ internal sealed partial class C64DebugTarget
     ///   BASIC, as two modules over the one assembly: its chip at <c>$A000-$BFFF</c>, which applies while the PLA maps
     ///   BASIC there, and its part of the kernal's chip from <c>$E000</c>, which applies while the PLA maps the kernal.
     ///   So a breakpoint on a line of BASIC's source stops only while the chip that holds the line is mapped, not in a
-    ///   copy of BASIC a program has made in the RAM under it. The debugger steps into the kernal's source from phase C4g.
+    ///   copy of BASIC a program has made in the RAM under it.
+    ///  </para>
+    ///  <para>
+    ///   The kernal debugs against <c>C64/Kernal.asm</c> likewise, from where BASIC's part of its chip ends to
+    ///   <c>$FFFF</c>, when its build for the revision is the machine's kernal, dumps included, and applies while the
+    ///   PLA maps the kernal.
     ///  </para>
     /// </remarks>
     public void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = SdkDirectory(directory);
         if (sdk != _basicSdk) { SetBasicSymbols(sdk); }
-        if (_basicAssembly is not { } basic) { return; }
-        SourceMapModule whole = new(basic, area: null, collapseSingleStatementMacros: true);
-        int chipEnd = C64SdkModules.BasicOrigin + C64SdkModules.ChipSize;
-        debug.Add(new RangeModule(whole, basic, C64MemoryArea.Basic, C64SdkModules.BasicOrigin, chipEnd));
-        int partEnd = C64SdkModules.BasicEnd(KernalRevision);
-        debug.Add(new RangeModule(whole, basic, C64MemoryArea.Kernal, C64SdkModules.KernalChipOrigin, partEnd));
+        if (_basicAssembly is { } basic)
+        {
+            SourceMapModule whole = new(basic, area: null, collapseSingleStatementMacros: true);
+            int chipEnd = C64SdkModules.BasicOrigin + C64SdkModules.ChipSize;
+            debug.Add(new RangeModule(whole, basic, C64MemoryArea.Basic, C64SdkModules.BasicOrigin, chipEnd));
+            int partEnd = C64SdkModules.BasicEnd(KernalRevision);
+            debug.Add(new RangeModule(whole, basic, C64MemoryArea.Kernal, C64SdkModules.KernalChipOrigin, partEnd));
+        }
+
+        if (AssembleKernal(sdk) is { } kernal) { debug.Add(new SourceMapModule(kernal, C64MemoryArea.Kernal)); }
+    }
+
+    // The kernal's source, built for the machine's revision, when it builds the machine's kernal byte for byte; null
+    // when there is no source, it has errors, or it builds another kernal.
+    private AssemblyResult? AssembleKernal(string sdk)
+    {
+        if (!File.Exists(Path.Join(sdk, "Kernal.asm"))) { return null; }
+        AssemblyResult kernal;
+        try
+        {
+            kernal = C64SdkModules.AssembleKernal(sdk, KernalRevision);
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
+
+        AssemblySection section = kernal.Sections[0];
+        ReadOnlySpan<byte> bytes = section.Bytes.Span;
+        for (int offset = 0; offset < bytes.Length; offset++)
+        {
+            ushort address = (ushort)(section.Origin + offset);
+            if (_machine.Bus.PeekRom(C64Bank.Kernal, address) != bytes[offset]) { return null; }
+        }
+
+        return kernal;
     }
 
     /// <summary>

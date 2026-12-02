@@ -1373,8 +1373,9 @@ counts and `Keeps:` checks. Its ROMs are MAME's `c64` set when the debug host fi
 `RETROCORE_C64_ROMS` or the cache's `c64-roms/extract`, in the folder or its `c64`
 folder; without them, the SDK's build of the same chips, and `roms` chooses, as on the
 PET. Debugging steps into BASIC's source,
-`C64/Basic.asm` and the shared modules: its chip's part while BASIC is mapped, and its
-part of the kernal's chip while the kernal is. The machine is configured by:
+`C64/Basic.asm` and the shared modules (its chip's part while BASIC is mapped, and its
+part of the kernal's chip while the kernal is), and the kernal's, `C64/Kernal.asm`, while
+the kernal is mapped, when their builds are the machine's ROMs. The machine is configured by:
 
 - `video`: `ntsc` (the default: the 6567R8 and a 1.02 MHz 6510) or `pal` (the 6569 and a
   0.99 MHz 6510), and `vicModel` `6567r56a` for the first NTSC VIC-II;

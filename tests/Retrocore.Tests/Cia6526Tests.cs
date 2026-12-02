@@ -55,7 +55,7 @@ public class Cia6526Tests
         cia.InterruptRequested.Should().BeTrue();
         cia.Read(InterruptControl).Should().Be((byte)(128 | flag));
         cia.InterruptRequested.Should().BeFalse();
-        cia.Peek(InterruptControl).Should().Be((byte)(128 | flag), "the 8521 clears the register a cycle after the read");
+        cia.Peek(InterruptControl).Should().Be((byte)(128 | flag), "the 8521 clears it a cycle after the read");
 
         for (int period = 0; period < 3; period++)
         {

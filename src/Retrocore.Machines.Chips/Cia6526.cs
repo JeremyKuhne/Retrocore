@@ -839,8 +839,8 @@ public sealed class Cia6526
     }
 
     // Completes a cycle's interrupt: the acknowledgement of a read a cycle ago, then an interrupt due from the cycle
-    // before, then a flag newly set while enabled, or a mask newly enabling one. That pulls the IRQ pin low and sets bit
-    // 7 in this cycle on the 8521, and a cycle later on the 6526 or on an 8521 read in this cycle.
+    // before, then a flag newly set while enabled, or a mask newly enabling one. That pulls the IRQ pin low and sets
+    // bit 7 in this cycle on the 8521, and a cycle later on the 6526 or on an 8521 read in this cycle.
     private void UpdateInterrupt()
     {
         if (_ack != 0)

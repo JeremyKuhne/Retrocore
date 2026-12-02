@@ -55,20 +55,20 @@ PAL = 0
 .assert PAL = 0 || PAL = 1, "PAL is 0 or 1."
 
 ;; Start of the BASIC ROM.
-;; Also: ROMLOC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ROMLOC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ROM_ORIGIN = $C000
 
 ; The workspace.
 ;; The input buffer's length: four of the VIC-20's 22-column lines and one character more.
-;; Also: BUFLEN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: BUFLEN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 INPUT_BUFFER_LENGTH = 89
 
 ;; The screen's width.
-;; Also: LINLEN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: LINLEN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 LINE_LENGTH = 22
 
 ;; `PRINT`'s comma zones: 11 columns, two to a line.
-;; Also: CLMWID (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CLMWID (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ZONE_WIDTH = 11
 
 ;; No line-width bytes.

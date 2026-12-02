@@ -362,14 +362,15 @@ Run these by script after every change, rather than by eye:
 - **Each comment's build condition**: list every changed comment with the builds that assemble it (the `.if`
   branches around it), so each is read against those builds: a comment must be true in every build that
   assembles it.
-- **Links per build**: a link in a comment must name a definition in every build that assembles the comment. A
-  check that resolves a conditional source's links against all its builds at once can accept a definition some
-  builds lack, so check each build; [BuildLinkTests](../tests/Retrocore.Tests/BuildLinkTests.cs) does
-  for the nine BASIC builds and the VIC-20 kernal's two.
+- **Links per build**: a link in a comment must name a definition in every build that assembles the comment. A check
+  that resolves a conditional source's links against all its builds at once can accept a definition some builds lack, so
+  check each build; [BuildLinkTests](../tests/Retrocore.Tests/BuildLinkTests.cs) does for the twelve BASIC builds
+  (AppleSoft's three, the PET's five, the VIC-20's one and the 64's three) and the VIC-20 kernal's two.
 - **Citations**: every key in the bibliography, every name in the document it cites, and each lineage complete
   (`FirmwareLineagesCiteBothListings` and `DosLineagesCiteBothVersions` in
   [ConvertedSourceTests](../tests/Retrocore.Tests/ConvertedSourceTests.cs), the conversion tests above, and
-  `KernalOldNamesCiteItsDocuments` in [Vic20RomSourceTests](../tests/Retrocore.Tests/Vic20RomSourceTests.cs), per
+  `KernalOldNamesCiteItsDocuments` in [Vic20RomSourceTests](../tests/Retrocore.Tests/Vic20RomSourceTests.cs) and
+  `BasicOldNamesFromTheListingResolve` in [C64RomSourceTests](../tests/Retrocore.Tests/C64RomSourceTests.cs), per
   build).
 - **Old names left behind**: code in a converted file uses the current names (`ConvertedSourcesUseCurrentNames`, for
   the Apple II's sources and Business BASIC), and nothing else still uses an old one: other sources, `Software/`, C#, docs and the

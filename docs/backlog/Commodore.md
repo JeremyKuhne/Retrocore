@@ -779,6 +779,14 @@ lists the drives.
 - `C64/CharacterGenerator.asm` (901225-01).
 - **Done when** each build is byte-identical, the docs lint is clean, and the 64 boots from the SDK's builds.
 
+**Started 2026-12-02**, in two steps; see [the conversion log](../conversions/C64.md).
+
+- C3a, **built**: the character ROM, `C64/CharacterGenerator.asm`, byte-identical to 901225-01, and BASIC,
+  `C64/Basic.asm`, over the VIC-20's shared modules with seven new switches, byte-identical to 901226-01 and to its
+  part of each kernal chip (`REVISION` 1-3). The 64 starts to `READY.` on the SDK's BASIC and characters with each
+  kernal chip's own code (`C64RomSourceTests`).
+- C3b, next: the kernal, `C64/Kernal.asm` with `REVISION`, and the 64 booting from the SDK's builds alone.
+
 #### C4. The debugger and clients
 
 - `C64DebugTarget` (machine `c64`), with the CIAs', VIC-II's and SID's registers, the bank the PLA has mapped shown

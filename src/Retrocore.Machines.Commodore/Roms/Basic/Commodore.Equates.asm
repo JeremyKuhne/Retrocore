@@ -32,12 +32,12 @@ REALIO = 3
 
 .ifndef INPUT_BUFFER_PAGE
 ;; Input buffer page: 0 for page zero or 2 for page two.
-;; Also: BUFPAG (M6502, CBM4S79, HV2, HV4, HV4R, BV20)
+;; Also: BUFPAG (M6502, CBM4S79, HV2, HV4, HV4R, BV20, BC64)
 INPUT_BUFFER_PAGE = 2
 .endif
 .ifndef INPUT_BUFFER_LENGTH
 ;; Input buffer length in bytes.
-;; Also: BUFLEN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: BUFLEN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 INPUT_BUFFER_LENGTH = 81
 .endif
 .ifndef NULL_COMMAND
@@ -96,7 +96,7 @@ ERROR_PADDING5 = 0
 EXTENDED_DISK_VECTORS = 0
 .endif
 
-; The VIC-20's switches, which the modules read too.
+; The VIC-20's and the 64's switches, which the modules read too.
 .include "Commodore.Switches.asm"
 
 .ifndef STACK_LEVELS
@@ -105,22 +105,22 @@ EXTENDED_DISK_VECTORS = 0
 ;;
 ;; The documents give NUMLEV as 23, the other builds' value: BASIC 1's reconstructions (HV1, HV1R) write this build's
 ;; 54-byte reserve as 23 levels plus eight bytes, where this build adds three and thirteen to nineteen levels.
-;; Also: NUMLEV (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: NUMLEV (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 STACK_LEVELS = 19
 .else
 ;; Stack reserve, counted in two-byte levels.
-;; Also: NUMLEV (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: NUMLEV (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 STACK_LEVELS = 23
 .endif
 .endif
 .ifndef STACK_END
 .if FULL_STACK_TOP
 ;; Upper stack limit.
-;; Also: STKEND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: STKEND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 STACK_END = $01FF
 .else
 ;; Upper stack limit.
-;; Also: STKEND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: STKEND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 STACK_END = $01FB
 .endif
 .endif
@@ -155,19 +155,19 @@ TEMPORARY_COUNT = 3
 
 .ifndef LINE_LENGTH
 ;; Default terminal line width.
-;; Also: LINLEN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: LINLEN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 LINE_LENGTH = 40
 .endif
 
 .ifndef ZONE_WIDTH
 ;; Width of a print zone.
-;; Also: CLMWID (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CLMWID (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ZONE_WIDTH = 10
 .endif
 
 ;; Column beyond which there are no more print zones. No code uses it: the VIC-20's listing (BV20) leaves its NCMPOS at
 ;; the 40-column screen's 30.
-;; Also: NCMPOS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R)
+;; Also: NCMPOS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BC64)
 LAST_COMMA_COLUMN = ((LINE_LENGTH / ZONE_WIDTH) - 1) * ZONE_WIDTH
 
 ;; Control-O, the output-suppression character.
@@ -175,35 +175,43 @@ LAST_COMMA_COLUMN = ((LINE_LENGTH / ZONE_WIDTH) - 1) * ZONE_WIDTH
 SUPPRESS_OUTPUT_KEY = 15
 
 ;; The PET's token for pi, a character of its own.
-;; Also: PI (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: PI (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 TOKEN_PI = 255
 
 ;; Microsoft build's initial RAM location, not the current memory limit.
 ;; Also: RAMLOC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R)
 RAM_ORIGIN = $0400
 
-; The writable USR jump is followed either by the terminal block or by general scratch.
+; The writable USR jump is at $00-$02, but on the 64 at $0310 (USR_JUMP_IN_PAGE_THREE), since there those bytes are the
+; 6510's two port registers and a spare byte. Page zero's workspace starts at $03, with either the terminal block or
+; general scratch.
+.if USR_JUMP_IN_PAGE_THREE
+;; Three-byte writable jump used by `USR`, after `SYS`'s registers.
+;; Also: USRPOK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+UserVector = $0310
+.else
 ;; Three-byte writable jump used by `USR`.
-;; Also: USRPOK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: USRPOK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 UserVector = $00
+.endif
 .if CONVERSION_VECTORS
 ;; The address of the routine that converts <Fac> to a signed two-byte integer in A and Y, high byte first, for machine
 ;; code to call: start-up points it at <FacToSignedWord>.
-;; Also: ADRAY1 (BV20)
-FloatToIntegerVector = UserVector + 3
+;; Also: ADRAY1 (BV20, BC64)
+FloatToIntegerVector = $03
 
 ;; The address of the routine that converts the signed two-byte integer in A and Y, high byte first, to a number in
 ;; <Fac>, for machine code to call: start-up points it at <ReturnSignedWord>.
-;; Also: ADRAY2 (BV20)
+;; Also: ADRAY2 (BV20, BC64)
 IntegerToFloatVector = FloatToIntegerVector + 2
 .endif
 .if TERMINAL_FIRST
 ;; Current logical channel number.
-;; Also: CHANNL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20), CHANL (K4S79, HVK4)
-CurrentChannel = UserVector + 3
+;; Also: CHANNL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64), CHANL (K4S79, HVK4)
+CurrentChannel = $03
 .else
 ;; Current logical channel number, after the flags.
-;; Also: CHANNL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20), CHANL (K4S79, HVK4)
+;; Also: CHANNL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64), CHANL (K4S79, HVK4)
 CurrentChannel = TangentSign + 1 + 3 * DISK_STATUS_STRING + OUTPUT_SUPPRESSION_FLAG * (1 - DISK_STATUS_STRING)
 .endif
 .if NULL_COMMAND
@@ -213,7 +221,7 @@ NullCount = CurrentChannel + 1
 .endif
 .if LOCAL_TERMINAL_POSITION
 ;; BASIC's own terminal position.
-;; Also: TRMPOS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TRMPOS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 TerminalPosition = CurrentChannel + 1 + NULL_COMMAND
 
 ;; Early screen editor's cursor column, used when <TerminalPosition> wraps.
@@ -221,11 +229,11 @@ TerminalPosition = CurrentChannel + 1 + NULL_COMMAND
 EditorCursorColumn = $E2
 .elseif CURSOR_COLUMN_FROM_PLOT
 ;; The cursor's column, which `TAB` reads through <KernalPlot> and keeps here while it evaluates its argument.
-;; Also: TRMPOS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TRMPOS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 TerminalPosition = EndDelimiter + 1
 .else
 ;; Screen editor's terminal position.
-;; Also: TRMPOS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TRMPOS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 TerminalPosition = $C6
 .endif
 .if LINE_WIDTH_STORAGE
@@ -238,85 +246,85 @@ LineWidth = CurrentChannel + 1 + NULL_COMMAND + LOCAL_TERMINAL_POSITION
 LastCommaColumn = LineWidth + 1
 .endif
 ;; Two-byte input line number, shared with <PokeAddress>.
-;; Also: LINNUM (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20)
+;; Also: LINNUM (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
 LineNumber = CurrentChannel + 1 + NULL_COMMAND + LOCAL_TERMINAL_POSITION + 2 * LINE_WIDTH_STORAGE
 .if INPUT_BUFFER_PAGE = 0
 ;; Page-zero input buffer after the line-number and comma bytes.
-;; Also: BUF (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20)
+;; Also: BUF (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
 InputBuffer = LineNumber + 2
 .else
 ;; Page-two input and tokenization buffer.
-;; Also: BUF (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20)
+;; Also: BUF (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
 InputBuffer = INPUT_BUFFER_PAGE * 256
 .endif
 ;; Page base used when indexing the input buffer.
-;; Also: BUFOFS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: BUFOFS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 INPUT_BUFFER_BASE = INPUT_BUFFER_PAGE * 256
 
 ; General scratch and flags; aliases deliberately share their storage.
 .if TERMINAL_FIRST
 .if INPUT_BUFFER_PAGE = 0
 ;; Delimiter character after the page-zero input buffer.
-;; Also: CHARAC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CHARAC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Delimiter = InputBuffer + INPUT_BUFFER_LENGTH
 .else
 ;; Delimiter character after the terminal block.
-;; Also: CHARAC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CHARAC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Delimiter = LineNumber + 2
 .endif
 .else
 ;; Delimiter character after the `USR` jump and any conversion vectors.
-;; Also: CHARAC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
-Delimiter = UserVector + 3 + 4 * CONVERSION_VECTORS
+;; Also: CHARAC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+Delimiter = $03 + 4 * CONVERSION_VECTORS
 .endif
 ;; One-byte integer result, sharing <Delimiter>.
-;; Also: INTEGR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: INTEGR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SmallInteger = Delimiter
 
 ;; Second delimiter character.
-;; Also: ENDCHR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ENDCHR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 EndDelimiter = Delimiter + 1
 
 .if STANDARD_KERNAL
 ;; 0 while `LOAD` runs, 1 while `VERIFY` does: the mode <KernalLoad> is called with, and how BASIC finishes.
-;; Also: VERCK (BV20)
+;; Also: VERCK (BV20, BC64)
 LoadVerifyFlag = EndDelimiter + 1 + CURSOR_COLUMN_FROM_PLOT
 .endif
 
 ;; General counter.
-;; Also: COUNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: COUNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Counter = EndDelimiter + 1 + CURSOR_COLUMN_FROM_PLOT + STANDARD_KERNAL
 
 ;; Array-dimensioning flag: set while `DIM` is defining arrays.
-;; Also: DIMFLG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20), KIMY (M6502)
+;; Also: DIMFLG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64), KIMY (M6502)
 Dimensioning = Counter + 1
 
 ;; Value type: zero for numeric, $FF for string.
-;; Also: VALTYP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: VALTYP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ValueType = Dimensioning + 1
 
 ;; Integer-variable type flag.
-;; Also: INTFLG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: INTFLG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 IntegerType = ValueType + 1
 
 ;; Tokenizer flag suppressing reserved words in `DATA`, shared with <CollectionState>.
-;; Also: DORES (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: DORES (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 TokenizeState = IntegerType + 1
 
 ;; Garbage-collection flag sharing <TokenizeState>.
-;; Also: GARBFL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: GARBFL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CollectionState = TokenizeState
 
 ;; Suppresses subscripted-variable recognition.
-;; Also: SUBFLG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: SUBFLG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SubscriptMode = TokenizeState + 1
 
 ;; Distinguishes `INPUT` from `READ`.
-;; Also: INPFLG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: INPFLG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 InputMode = SubscriptMode + 1
 
 ;; Tangent sign scratch, shared with <RelationMask>.
-;; Also: TANSGN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TANSGN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 TangentSign = InputMode + 1
 .if DISK_STATUS_STRING
 ;; Three-byte DS$ disk-status string descriptor.
@@ -332,386 +340,386 @@ OutputSuppressed = TangentSign + 1
 .if TERMINAL_FIRST
 .if DISK_STATUS_STRING
 ;; Page-zero pointer to the next free temporary descriptor.
-;; Also: TEMPPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TEMPPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NextTemporary = DiskStatusDescriptor + 3
 .else
 ;; Page-zero pointer to the next free temporary descriptor.
-;; Also: TEMPPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TEMPPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NextTemporary = OutputSuppressed + 1
 .endif
 .else
 .if INPUT_BUFFER_PAGE = 0
 ;; Page-zero pointer to the next free temporary descriptor.
-;; Also: TEMPPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TEMPPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NextTemporary = InputBuffer + INPUT_BUFFER_LENGTH
 .else
 ;; Page-zero pointer to the next free temporary descriptor.
-;; Also: TEMPPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TEMPPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NextTemporary = LineNumber + 2
 .endif
 .endif
 ;; Two-byte pointer to the last-used temporary descriptor.
-;; Also: LASTPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: LASTPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 LastTemporary = NextTemporary + 1
 
 ;; Three consecutive three-byte temporary string descriptors.
-;; Also: TEMPST (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TEMPST (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 TemporaryDescriptors = LastTemporary + 2
 
 ;; Two-byte index scratch.
-;; Also: INDEX1 (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20), INDEX (M6502, CBM4S79, HV1, HV1R, HV2,
-;;   HV4, HV4R, BV20)
+;; Also: INDEX1 (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64), INDEX (M6502, CBM4S79, HV1, HV1R,
+;;   HV2, HV4, HV4R, BV20)
 Pointer1 = TemporaryDescriptors + DESCRIPTOR_SIZE * TEMPORARY_COUNT
 
 ;; Second two-byte index scratch.
-;; Also: INDEX2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: INDEX2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Pointer2 = Pointer1 + 2
 
 ;; High byte of multiplication or division result scratch.
-;; Also: RESHO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: RESHO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Result1 = Pointer2 + 2
 
 ;; Second byte of multiplication or division result scratch.
-;; Also: RESMOH (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: RESMOH (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Result2 = Result1 + 1
 
 ;; Third result byte, shared with <Addend>.
-;; Also: RESMO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: RESMO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Result3 = Result2 + 1
 
 ;; Low byte of multiplication or division result scratch.
-;; Also: RESLO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: RESLO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Result4 = Result3 + 1
 
 ;; Multiplication addend scratch, sharing <Result3>.
-;; Also: ADDEND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ADDEND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Addend = Result3
 
 ;; Two-byte pointer to the first program line, after the result overflow byte.
-;; Also: TXTTAB (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20)
+;; Also: TXTTAB (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
 ProgramStart = Result4 + 2
 
 ;; Two-byte pointer to simple variables after the program.
-;; Also: VARTAB (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20)
+;; Also: VARTAB (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
 VariablesStart = ProgramStart + 2
 
 ;; Two-byte pointer to arrays after the simple variables.
-;; Also: ARYTAB (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ARYTAB (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ArraysStart = VariablesStart + 2
 
 ;; Two-byte pointer to the end of variable and array storage.
-;; Also: STREND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: STREND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ArraysEnd = ArraysStart + 2
 
 ;; Two-byte pointer to the bottom of allocated string space.
-;; Also: FRETOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FRETOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 StringsBottom = ArraysEnd + 2
 
 ;; Two-byte pointer to a newly allocated string.
-;; Also: FRESPC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FRESPC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NewString = StringsBottom + 2
 
 ;; Two-byte upper limit of BASIC's string storage.
-;; Also: MEMSIZ (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: MEMSIZ (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 MemoryTop = NewString + 2
 
 ;; Current two-byte line number; its high byte is $FF for direct execution.
-;; Also: CURLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CURLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CurrentLine = MemoryTop + 2
 
 ;; Two-byte line number saved for `CONT`.
-;; Also: OLDLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: OLDLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 StoppedLine = CurrentLine + 2
 
 ;; Two-byte `POKE` and WAIT address scratch, sharing <LineNumber>.
-;; Also: POKER (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20)
+;; Also: POKER (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
 PokeAddress = LineNumber
 
 ;; Two-byte text pointer saved for `CONT`.
-;; Also: OLDTXT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: OLDTXT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 StoppedText = StoppedLine + 2
 
 ;; Two-byte line number of the current `DATA` statement.
-;; Also: DATLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: DATLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 DataLine = StoppedText + 2
 
 ;; Two-byte pointer into `DATA` for `READ`.
-;; Also: DATPTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: DATPTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 DataPointer = DataLine + 2
 
 ;; Two-byte pointer into input for `INPUT` or `READ`.
-;; Also: INPPTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: INPPTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 InputPointer = DataPointer + 2
 
 ; Variable, expression and transfer scratch.
 ;; Two-byte encoded variable name.
-;; Also: VARNAM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: VARNAM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 VariableName = InputPointer + 2
 
 ;; Two-byte pointer to a variable's value, shared with <PowerTablePointer>.
-;; Also: VARPNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: VARPNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 VariablePointer = VariableName + 2
 
 ;; Power-of-ten table pointer for numeric output, sharing <VariablePointer>.
-;; Also: FDECPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FDECPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 PowerTablePointer = VariablePointer
 
 ;; Two-byte `FOR` or assignment pointer, also used for the WAIT masks.
-;; Also: FORPNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FORPNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 AssignedVariable = VariablePointer + 2
 
 ;; `LIST`'s saved index into the line it is listing, sharing <AssignedVariable>.
-;; Also: LSTPNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: LSTPNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ListOffset = AssignedVariable
 
 ;; WAIT AND mask, sharing the first byte of <AssignedVariable>.
-;; Also: ANDMSK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ANDMSK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 WaitAndMask = AssignedVariable
 
 ;; WAIT exclusive-OR mask, sharing the second byte of <AssignedVariable>.
-;; Also: EORMSK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: EORMSK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 WaitXorMask = AssignedVariable + 1
 
 ;; Two-byte pointer to the current operator table entry.
-;; Also: OPPTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: OPPTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 OperatorPointer = AssignedVariable + 2
 .if VARIABLE_LIST_IN_LINE_NUMBER
 ;; Variable-list pointer sharing <LineNumber>.
-;; Also: VARTXT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: VARTXT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 VariableListPointer = LineNumber
 .else
 ;; Variable-list pointer sharing <OperatorPointer>.
-;; Also: VARTXT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: VARTXT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 VariableListPointer = OperatorPointer
 .endif
 ;; Current relational-operator mask.
-;; Also: OPMASK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: OPMASK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 OperatorMask = OperatorPointer + 2
 
 ;; Relation-operation mask, sharing <TangentSign>.
-;; Also: DOMASK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: DOMASK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 RelationMask = TangentSign
 
 ;; Two-byte function-definition pointer, shared with <CollectorPointer> and <FloatTemporary3>.
-;; Also: DEFPNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: DEFPNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FunctionPointer = OperatorMask + 1
 
 ;; Garbage-collection pointer, sharing <FunctionPointer>.
-;; Also: GRBPNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: GRBPNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CollectorPointer = FunctionPointer
 
 ;; Two-byte pointer to a string descriptor.
-;; Also: DSCPNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: DSCPNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 DescriptorPointer = FunctionPointer + 2
 
 ;; Garbage collector's descriptor-size scratch, after the extra temporary byte.
-;; Also: FOUR6 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FOUR6 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CollectorStep = DescriptorPointer + 3
 
 ;; Writable three-byte jump whose operand bytes are <CollectorOffset> and <FunctionJumpHigh>.
-;; Also: JMPER (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: JMPER (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FunctionJump = CollectorStep + 1
 
 ;; The string collector's descriptor-offset scratch, sharing the first operand byte of <FunctionJump>.
-;; Also: SIZE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: SIZE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CollectorOffset = FunctionJump + 1
 
 ;; The second operand byte of <FunctionJump>, which the floating-point code borrows: while adding, the extension
 ;; (rounding) byte of the operand that is not shifted, the shifted one's being in <FacExtension>; `EXP` keeps its
 ;; rounding byte here.
-;; Also: OLDOV (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: OLDOV (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FunctionJumpHigh = FunctionJump + 2
 
 ;; Five-byte floating-point temporary overlapping <FunctionPointer> and <DescriptorPointer>.
-;; Also: TEMPF3 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TEMPF3 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FloatTemporary3 = FunctionPointer
 
 ;; Five-byte floating-point temporary overlapping transfer scratch.
-;; Also: TEMPF1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TEMPF1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FloatTemporary1 = FunctionJump + 3
 
 ;; Two-byte end of the destination block, shared with <ArrayPointer>.
-;; Also: HIGHDS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: HIGHDS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 DestinationEnd = FloatTemporary1 + 1
 
 ;; Two-byte end of the source block.
-;; Also: HIGHTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: HIGHTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SourceEnd = DestinationEnd + 2
 
 ;; Five-byte floating-point temporary overlapping transfer scratch.
-;; Also: TEMPF2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TEMPF2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FloatTemporary2 = SourceEnd + 2
 
 ;; Two-byte transfer scratch, shared with <DigitCount> and <DecimalExponent>.
-;; Also: LOWDS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: LOWDS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 DestinationStart = FloatTemporary2 + 1
 
 ;; Two-byte start of the source block, shared with <CollectorTop>.
-;; Also: LOWTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: LOWTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SourceStart = DestinationStart + 2
 
 ;; Two-byte array-building pointer, sharing <DestinationEnd>.
-;; Also: ARYPNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ARYPNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ArrayPointer = DestinationEnd
 
 ;; Two-byte garbage-collection pointer, sharing <SourceStart>.
-;; Also: GRBTOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: GRBTOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CollectorTop = SourceStart
 
 ;; Decimal digit-count scratch, sharing <DestinationStart>.
-;; Also: DECCNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: DECCNT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 DigitCount = DestinationStart
 
 ;; Decimal exponent scratch, sharing the second byte of <DestinationStart>.
-;; Also: TENEXP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: TENEXP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 DecimalExponent = DestinationStart + 1
 
 ;; Decimal-point flag, sharing the first byte of <SourceStart>.
-;; Also: DPTFLG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: DPTFLG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 DecimalPointSeen = SourceStart
 
 ;; Decimal exponent sign flag, sharing the second byte of <SourceStart>.
-;; Also: EXPSGN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20), EPSGN (BV20)
+;; Also: EXPSGN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64), EPSGN (BV20, BC64)
 ExponentSign = SourceStart + 1
 
 ; Unpacked floating-point accumulators and reused string scratch.
 ;; Floating-point accumulator, also descriptor scratch <NewDescriptor>.
-;; Also: FAC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FAC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 Fac = SourceStart + 2
 
 ;; Exponent of <Fac>.
-;; Also: FACEXP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FACEXP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FacExponent = Fac
 
 ;; High mantissa byte of <Fac>.
-;; Also: FACHO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FACHO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FacMantissa1 = FacExponent + 1
 
 ;; Second mantissa byte of <Fac>.
-;; Also: FACMOH (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FACMOH (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FacMantissa2 = FacMantissa1 + 1
 
 ;; Third mantissa byte of <Fac>, shared with <ArrayIndex>.
-;; Also: FACMO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FACMO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FacMantissa3 = FacMantissa2 + 1
 
 ;; Low mantissa byte of <Fac>.
-;; Also: FACLO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FACLO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FacMantissa4 = FacMantissa3 + 1
 
 ;; Unpacked sign of <Fac>.
-;; Also: FACSGN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FACSGN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FacSign = FacMantissa4 + 1
 
 ;; The sign of the number being read: set by a leading minus, tested to negate it at the end. Shared with
 ;; <PolynomialDegree>.
-;; Also: SGNFLG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: SGNFLG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 InputSign = FacSign + 1
 
 ;; Polynomial degree counter, sharing <InputSign>.
-;; Also: DEGREE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: DEGREE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 PolynomialDegree = InputSign
 
 ;; Temporary string descriptor built in <Fac>.
-;; Also: DSCTMP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: DSCTMP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NewDescriptor = Fac
 
 ;; Integer-conversion scratch, sharing <FacMantissa3>.
-;; Also: INDICE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: INDICE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ArrayIndex = FacMantissa3
 
 ;; The fill byte for whole-byte right shifts: 0, or $FF to extend a sign.
-;; Also: BITS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: BITS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ShiftFill = InputSign + 1
 
 ;; Floating-point argument exponent.
-;; Also: ARGEXP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ARGEXP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ArgExponent = ShiftFill + 1
 
 ;; High mantissa byte of the floating-point argument.
-;; Also: ARGHO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ARGHO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ArgMantissa1 = ArgExponent + 1
 
 ;; Second mantissa byte of the floating-point argument.
-;; Also: ARGMOH (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ARGMOH (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ArgMantissa2 = ArgMantissa1 + 1
 
 ;; Third mantissa byte of the floating-point argument.
-;; Also: ARGMO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ARGMO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ArgMantissa3 = ArgMantissa2 + 1
 
 ;; Low mantissa byte of the floating-point argument.
-;; Also: ARGLO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ARGLO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ArgMantissa4 = ArgMantissa3 + 1
 
 ;; Unpacked sign of the floating-point argument.
-;; Also: ARGSGN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ARGSGN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ArgSign = ArgMantissa4 + 1
 
 ;; Arithmetic result-sign scratch, shared with <StringPointer>.
-;; Also: ARISGN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ARISGN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ResultSign = ArgSign + 1
 
 ;; Floating-point accumulator overflow byte.
-;; Also: FACOV (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FACOV (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 FacExtension = ResultSign + 1
 
 ;; Two-byte string or descriptor pointer, sharing <ResultSign> and <FacExtension>.
-;; Also: STRNG1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20), STRNGI (BV20)
+;; Also: STRNG1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64), STRNGI (BV20, BC64)
 StringPointer = ResultSign
 
 ;; Two-byte numeric-output pointer, shared with <TokenizePointer>, <SecondStringPointer>, <PolynomialPointer> and
 ;; <LinearIndex>.
-;; Also: FBUFPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FBUFPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NumberBufferPointer = FacExtension + 1
 
 ;; Two-byte tokenizer buffer pointer, sharing <NumberBufferPointer>.
-;; Also: BUFPTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: BUFPTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 TokenizePointer = NumberBufferPointer
 
 ;; Two-byte string or descriptor pointer, sharing <NumberBufferPointer>.
-;; Also: STRNG2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: STRNG2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 SecondStringPointer = NumberBufferPointer
 
 ;; Two-byte polynomial-coefficient pointer, sharing <NumberBufferPointer>.
-;; Also: POLYPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: POLYPT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 PolynomialPointer = NumberBufferPointer
 
 ;; Two-byte linear array index, sharing <NumberBufferPointer>.
-;; Also: CURTOL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CURTOL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 LinearIndex = NumberBufferPointer
 
 ; Addresses of code and data copied into RAM, followed by the page-one output buffer.
 ;; Character-fetch entry in the code copied to page zero.
-;; Also: CHRGET (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20)
+;; Also: CHRGET (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
 GetNextCharacter = NumberBufferPointer + 2
 
 ;; Fetch entry that does not first increment <TextPointer>; it skips spaces.
-;; Also: CHRGOT (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20)
+;; Also: CHRGOT (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
 GetCurrentCharacter = GetNextCharacter + 6
 
 ;; Two-byte load operand in <GetCurrentCharacter>, the current BASIC text pointer.
-;; Also: TXTPTR (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20)
+;; Also: TXTPTR (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
 TextPointer = GetCurrentCharacter + 1
 
 ;; Character-classification entry in the copied <GetNextCharacter> code.
-;; Also: QNUM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: QNUM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 ClassifyCharacter = GetCurrentCharacter + 7
 
 ;; Return instruction in the copied <GetNextCharacter> code.
-;; Also: CHRRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CHRRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CharacterReaderReturn = ClassifyCharacter + 10
 
 ;; Five-byte packed random-number state.
-;; Also: RNDX (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: RNDX (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 RandomValue = CharacterReaderReturn + 1
 
 ;; Byte immediately before <NumberBuffer>, usable by `STR$` output.
-;; Also: LOFBUF (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: LOFBUF (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NumberBufferPrefix = $FF
 
 ;; Sixteen-byte numeric output buffer at the bottom of page one.
-;; Also: FBUFFR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: FBUFFR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 NumberBuffer = NumberBufferPrefix + 1
 .assert RandomValue + 5 <= NumberBufferPrefix, "The page-zero workspace must not overlap NumberBufferPrefix."
 
@@ -785,53 +793,57 @@ RandomTimer = $E844
 
 .if BASIC_RAM_VECTORS
 ; BASIC's RAM vectors at $0300: six of BASIC's routines jump through these, so a program can put its own in front of
-; them. Start-up points each at the ROM's routine, the `Default` entry of the routine that jumps through it.
+; them. Start-up points each at the ROM's routine, the `Default` entry of the routine that jumps through it (on the 64,
+; the error vector at `ReportErrorOrReady`).
 ;; Where <ReportError> goes, with the error's number in X.
-;; Also: IERROR (BV20)
+;; Also: IERROR (BV20, BC64)
 ErrorVector = $0300
 
 ;; Where <CommandLoop> goes to read the next line typed.
-;; Also: IMAIN (BV20)
+;; Also: IMAIN (BV20, BC64)
 CommandLoopVector = ErrorVector + 2
 
 ;; Where <Tokenize> goes to turn a typed line's keywords into tokens.
-;; Also: ICRNCH (BV20)
+;; Also: ICRNCH (BV20, BC64)
 TokenizeVector = CommandLoopVector + 2
 
 ;; Where `LIST` goes to print a character or token of a program line.
-;; Also: IQPLOP (BV20)
+;; Also: IQPLOP (BV20, BC64)
 ListTokenVector = TokenizeVector + 2
 
 ;; Where <ExecuteStatement> goes to run the statement at the text pointer.
-;; Also: IGONE (BV20)
+;; Also: IGONE (BV20, BC64)
 StatementVector = ListTokenVector + 2
 
 ;; Where <EvaluateOperand> goes to read an operand: a number, a variable, a function or a bracketed expression.
-;; Also: IEVAL (BV20)
+;; Also: IEVAL (BV20, BC64)
 OperandVector = StatementVector + 2
 
 ;; The accumulator `SYS` loads before it calls, and keeps when the routine returns.
-;; Also: SAREG (BV20)
+;; Also: SAREG (BV20, BC64)
 SysAccumulator = OperandVector + 2
 
 ;; The X register `SYS` loads before it calls, and keeps when the routine returns.
-;; Also: SXREG (BV20)
+;; Also: SXREG (BV20, BC64)
 SysX = SysAccumulator + 1
 
 ;; The Y register `SYS` loads before it calls, and keeps when the routine returns.
-;; Also: SYREG (BV20)
+;; Also: SYREG (BV20, BC64)
 SysY = SysX + 1
 
 ;; The status register `SYS` loads before it calls, and keeps when the routine returns.
-;; Also: SPREG (BV20)
+;; Also: SPREG (BV20, BC64)
 SysStatus = SysY + 1
+.if USR_JUMP_IN_PAGE_THREE
+.assert UserVector = SysStatus + 1, "The USR jump follows SYS's registers."
+.endif
 .endif
 
 .if STANDARD_KERNAL
 ; The standard kernal's jump table, the entries BASIC calls, named for what they do. Their contracts are the kernal's;
 ; the old names are BASIC's (BV20) and Microsoft's.
 ;; Sets which messages the kernal prints: bit 7 of A for the control messages, bit 6 for the errors.
-;; Also: SETMSG (BV20)
+;; Also: SETMSG (BV20, BC64)
 KernalSetMessages = $FF90
 
 ;; The bit of <KernalSetMessages>' mode that turns on the control messages, such as SEARCHING and LOADING, which BASIC
@@ -845,7 +857,7 @@ KernalMemoryTop = $FF99
 KernalMemoryBottom = $FF9C
 
 ;; Returns the status of the last input or output in A.
-;; Also: READST (BV20)
+;; Also: READST (BV20, BC64)
 KernalReadStatus = $FFB7
 
 ;; Sets the logical file number (A), the device (X) and the secondary address (Y) for OPEN, LOAD and SAVE.
@@ -867,7 +879,8 @@ KernalSelectInput = KernalClose + 3
 KernalSelectOutput = KernalSelectInput + 3
 
 ;; Puts input back to the keyboard and output to the screen.
-;; Also: CQCCHN (M6502), CCCHN (CBM4S79, HV1, HV1R, HV2, HV4, HV4R), CLSCHN (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CQCCHN (M6502), CCCHN (CBM4S79, HV1, HV1R, HV2, HV4, HV4R), CLSCHN (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20,
+;;   BC64)
 KernalResetChannels = KernalSelectOutput + 3
 
 ;; Reads a character from the input channel into A; carry set on an error, code in A.
@@ -885,11 +898,11 @@ KernalLoad = KernalCharacterOut + 3
 KernalSave = KernalLoad + 3
 
 ;; Sets the jiffy clock from A (the lowest byte), X and Y (the highest).
-;; Also: SETTIM (BV20)
+;; Also: SETTIM (BV20, BC64)
 KernalSetClock = KernalSave + 3
 
 ;; Reads the jiffy clock into A (the lowest byte), X and Y (the highest).
-;; Also: RDTIM (BV20)
+;; Also: RDTIM (BV20, BC64)
 KernalReadClock = KernalSetClock + 3
 
 ;; Tests the STOP key: zero set while it is down. BASIC calls it through <CheckStop>.
@@ -900,15 +913,15 @@ KernalTestStopKey = KernalReadClock + 3
 KernalGetInput = KernalTestStopKey + 3
 
 ;; Forgets every open file and resets the channels.
-;; Also: CQCALL (M6502), CCALL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CQCALL (M6502), CCALL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CloseAllFiles = KernalGetInput + 3
 
 ;; Reads the cursor's row and column into X and Y, with carry set, or moves the cursor there, with carry clear.
-;; Also: PLOT (BV20)
+;; Also: PLOT (BV20, BC64)
 KernalPlot = $FFF0
 
-;; Returns the address of the I/O, the first VIA's, in X/Y.
-;; Also: RDBAS (BV20)
+;; Returns the address of the I/O in X/Y: the VIC-20's first VIA, or the 64's CIA 1.
+;; Also: RDBAS (BV20, BC64)
 KernalIoBase = $FFF3
 
 ;; What RS-232's OPEN and CLOSE return in A, with carry set, after moving the top of memory to X/Y for their buffers:
@@ -924,11 +937,12 @@ DEVICE_TAPE = 1
 ;; The screen's device number; this and the devices above it are not tape or RS-232.
 DEVICE_SCREEN = 3
 
-;; The offset, from the address <KernalIoBase> returns, of the first VIA's timer 1 counter, whose two bytes `RND(0)`
-;; reads.
+;; The offset, from the address <KernalIoBase> returns, of the VIC-20's first VIA's timer 1 counter, whose two bytes
+;; `RND(0)` reads; on the 64 they are CIA 1's timer A.
 VIA_TIMER1_LOW = 4
 
-;; The offset of the first VIA's timer 2 counter, whose two bytes `RND(0)` also reads.
+;; The offset of the VIC-20's first VIA's timer 2 counter, whose two bytes `RND(0)` also reads; on the 64 they are CIA
+;; 1's time-of-day tenths and seconds.
 VIA_TIMER2_LOW = 8
 .else
 ; PET kernal jump table, named as Microsoft's BASIC calls its entries.
@@ -949,7 +963,8 @@ KernalSelectInput = KernalClose + 3
 KernalSelectOutput = KernalSelectInput + 3
 
 ;; Restore the default input and output channels.
-;; Also: CQCCHN (M6502), CCCHN (CBM4S79, HV1, HV1R, HV2, HV4, HV4R), CLSCHN (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CQCCHN (M6502), CCCHN (CBM4S79, HV1, HV1R, HV2, HV4, HV4R), CLSCHN (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20,
+;;   BC64)
 KernalResetChannels = KernalSelectOutput + 3
 
 ;; Read a character from the current input.
@@ -980,15 +995,15 @@ KernalVerify = KernalSave + 3
 KernalSys = KernalVerify + 3
 
 ;; Test the `STOP` key.
-;; Also: ISCNTC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: ISCNTC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CheckStop = KernalSys + 3
 
 ;; Get one character for BASIC's `GET`.
-;; Also: CZGETL (M6502), CGETL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CZGETL (M6502), CGETL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 GetCharacter = CheckStop + 3
 
 ;; Close all open channels.
-;; Also: CQCALL (M6502), CCALL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20)
+;; Also: CQCALL (M6502), CCALL (CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 CloseAllFiles = GetCharacter + 3
 .endif
 

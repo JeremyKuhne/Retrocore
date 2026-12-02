@@ -256,20 +256,27 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     }
 
     /// <summary>
-    ///  Gets whether CIA 2 or RESTORE asserts NMI.
+    ///  Gets whether CIA 2, RESTORE or a cartridge's freeze button asserts NMI.
     /// </summary>
     public bool NonMaskableInterruptRequested
     {
         get
         {
             LookAtCias();
-            return _cia2Interrupt || _restorePulse > 0;
+            return _cia2Interrupt || _restorePulse > 0 || Cartridge?.Nmi == true;
         }
     }
 
     /// <inheritdoc/>
     public byte Read(ushort address)
     {
+        // A freezer maps itself in at the processor's next read of $FFFA, which in practice is the NMI vector fetch.
+        if (address == 0xFFFA && Cartridge is { FreezePending: true } cartridge)
+        {
+            cartridge.EnterFreeze();
+            UpdateLines();
+        }
+
         if (Vic.BusUnavailable)
         {
             return address >= 2 && _readMap[address >> 12] == C64Bank.Io
@@ -304,6 +311,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
                 break;
             case C64Bank.Io:
                 WriteIo(address, value);
+                break;
+            case C64Bank.RomL or C64Bank.RomH:
+                // Only in Ultimax: the cartridge's RAM may take it.
+                Cartridge?.WriteRom(address, value);
                 break;
         }
     }
@@ -682,6 +693,10 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
                 byte? io1 = Cartridge.ReadIo1(address, sideEffects);
                 FollowCartridge();
                 return io1 ?? Vic.LastFetch;
+            case 0xF when Cartridge is not null:
+                byte? io2 = Cartridge.ReadIo2(address, sideEffects);
+                FollowCartridge();
+                return io2 ?? Vic.LastFetch;
             default:
                 return Vic.LastFetch;
         }
@@ -715,9 +730,25 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
                 Cartridge?.WriteIo1(address, value);
                 FollowCartridge();
                 break;
+            case 0xF:
+                Cartridge?.WriteIo2(address, value);
+                FollowCartridge();
+                break;
         }
 
         UpdateInputs();
+    }
+
+    /// <summary>
+    ///  Presses the cartridge's freeze button, if it has one: it pulls NMI, and maps itself in Ultimax when the
+    ///  processor fetches the NMI vector.
+    /// </summary>
+    /// <returns>Whether the cartridge has the button.</returns>
+    internal bool FreezeCartridge()
+    {
+        bool frozen = Cartridge?.Freeze() == true;
+        FollowCartridge();
+        return frozen;
     }
 
     // Maps the memory again if the cartridge has moved its EXROM or GAME line.

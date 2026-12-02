@@ -5,8 +5,8 @@
 namespace Retrocore.Debug;
 
 /// <summary>
-///  The 64's BASIC's addresses, taken from the VIC-20's BASIC source, until the 64's own source (phase C3's
-///  <c>C64/Basic.asm</c>) is in the SDK.
+///  The 64's BASIC's addresses, taken from the VIC-20's BASIC source, until the debugger takes them from the 64's own,
+///  C3a's <c>C64/Basic.asm</c> (phase C4d).
 /// </summary>
 /// <remarks>
 ///  <para>

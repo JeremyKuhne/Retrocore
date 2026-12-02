@@ -5,10 +5,10 @@
 using Retrocore.Assembler;
 using Retrocore.Basic;
 using Retrocore.Debug;
+using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
-using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
 using System.Text.Json.Nodes;
@@ -385,7 +385,7 @@ public sealed class C64DebugTargetTests
 
         // Once the kernal is up, its interrupt runs the motor while PLAY is down, so the tape moves.
         target.Machine.RunFor(TimeSpan.FromSeconds(3));
-        deck.Position.Should().BePositive();
+        deck.Position.Should().BeGreaterThan(1000, "the kernal's interrupt ran the motor");
         target.DeviceAction(deck, "rewind", []);
         deck.Position.Should().Be(0);
         target.DeviceAction(deck, "eject", []);

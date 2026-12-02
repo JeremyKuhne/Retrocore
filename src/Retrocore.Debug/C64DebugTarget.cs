@@ -25,7 +25,7 @@ namespace Retrocore.Debug;
 ///  </para>
 ///  <para>
 ///   The Datasette's keys and tape work through the device actions, and the session's media speed runs it Fast; its
-///   launch options, its Machine view row, the 1541s and cartridges come with phase C4d.
+///   launch options and Machine view row, the 1541s and cartridges come to the debugger with phase C4e.
 ///  </para>
 /// </remarks>
 internal sealed partial class C64DebugTarget
@@ -140,7 +140,8 @@ internal sealed partial class C64DebugTarget
     /// <remarks>
     ///  <para>
     ///   Never from the 64 itself: the session's media speed runs the machine unthrottled while the Datasette plays at
-    ///   its default Fast speed, as for the other machines' tapes; the PET's Skip is not offered.
+    ///   its default Fast speed, as for the other machines' tapes; Skip has no transfer to skip on the 64 and runs at
+    ///   Fast.
     ///  </para>
     /// </remarks>
     public bool Accelerated => false;

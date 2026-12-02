@@ -128,7 +128,7 @@ Hardware details, system sources, media formats, and launch options are covered 
 
 - **MOS 6502 / 65C02:** [Apple-1](docs/Apple1.md) · [Apple II, II Plus, and IIe (original and enhanced)](docs/Apple2.md) ·
   [Apple III](docs/Apple3.md) ([SOS](docs/Sos.md), [Business BASIC](docs/BusinessBasic.md)) ·
-  [Commodore PET 2001 and 4032](docs/Pet.md) · [Commodore VIC-20](docs/Vic20.md) ·
+  [Commodore PET 2001 and 4032](docs/Pet.md) · [Commodore VIC-20](docs/Vic20.md) · [Commodore 64](docs/C64.md) ·
   [BBC Micro Model B and Model A](docs/BbcMicro.md) ·
   [Atari 400 and 800](docs/Atari800.md)
 - **Zilog Z80:** [TRS-80 Model I](docs/Trs80ModelI.md) ·

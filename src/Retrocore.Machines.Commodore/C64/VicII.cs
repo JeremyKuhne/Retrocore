@@ -1110,8 +1110,9 @@ public sealed class VicII : IVideoSource
         }
     }
 
-    // The multicolour bits reach the sequencer; a sprite whose bit changes has its multicolour flip-flop cleared, so
-    // its next pair starts a dot late, as VICE's spritesplit ss-hires-mc programs show on the 6569.
+    // The multicolour bits reach the sequencer; a sprite whose bit changes has its multicolour flip-flop cleared, so on
+    // a switch from hires to multicolour its first pair comes a shift later (two dots with X expansion), as VICE's
+    // spritesplit ss-hires-mc programs show on the 6569.
     private void TakeMulticolour()
     {
         byte multicolour = _registers[0x1C];

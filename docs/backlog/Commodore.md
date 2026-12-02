@@ -806,8 +806,8 @@ the pin low as an input, so the motor runs from power-on until the kernal sets t
 bit 3; the tape's read line is CIA 1's FLAG, whose falling edge interrupts. TAP images it saves name the 64 (machine
 0) and its standard. `C64Machine.Cassette`, and `Devices` lists the Datasette first. The debug target works the
 Datasette's keys and tape through its device actions, as the VIC-20's does, and the session's media speed runs the 64
-unthrottled while it plays (Fast, the default); its launch options, `retro/media` and its Machine view row are left
-to C4e.
+unthrottled while it plays (Fast, the default); its launch options and Machine view row are left to C4h (first planned
+as C4e, which now covers the disks and works the Datasette through `retro/media` beside them).
 
 - `C64TapeTests`: a program saved to tape loads, runs and verifies on NTSC and PAL, and loads on the other standard;
   the kernal's interrupt runs the motor only while a key is down; the TAP header names the 64 and its standard.
@@ -846,7 +846,7 @@ Ultimax gives the VIC-II ROMH's last 4K at `$3000` of each bank. A reset shows b
 - Run by hand, not as tests: Batman, Robocop 2, Shadow of the Beast (Ocean), Last Ninja Remix (System 3), the Magic
   Desk games and Power Play start too. The Terminator 2 multicart (Ocean, 512K) has not been seen to start: it runs
   its own code in ROML with the screen blank, which is not yet looked into.
-- The debugger's launch option for a cartridge is left to C4e.
+- The debugger's launch option for a cartridge is left to C4h (first planned as C4e, which now covers the disks).
 - Speed, timed by hand as for C2b, against C2b's head (three interleaved rounds of three runs each of NTSC and PAL,
   ten emulated seconds after `READY.`): no measurable cost, the branch's medians 9.5 (NTSC) and 10.3 (PAL) times real
   time against C2b's 9.8 and 10.0. The per-cycle paths change only where the PLA maps the cartridge.
@@ -885,8 +885,8 @@ when the processor then reads the NMI vector at `$FFFA`, so the interrupted prog
 
 **C2 done 2026-12-02.** Its "Done when" holds: LOAD and SAVE work to tape (C2b) and disk (C2a), the 1541 demo disk
 runs, a sample of disk fast loaders (C2a) and the `c64_cass` list's turbo tape (C2b) load, and a sample of each
-cartridge type the section lists starts (C2c, C2d). The debugger's launch options for tapes, disks and cartridges
-are C4e's.
+cartridge type the section lists starts (C2c, C2d). The debugger's launch options for disks are C4e's, and for
+tapes and cartridges C4h's.
 
 #### C3. ROM sources
 
@@ -925,8 +925,13 @@ as V6 was:
    Desktop's PGO decision.
 4. **C4d. BASIC at source level**, from C3a's `C64/Basic.asm`, tied to BASIC's bank, and the kernal's once C3b's
    source is on `main`.
-5. **C4e. Tape, cartridges and disks**, `.tap`, `.crt`, `.d64` and `.g64` in Start Machine and the Machine view, once
-   C2's pieces are on `main`.
+5. **C4e. Disks**, `.d64` and `.g64` in Start Machine, the Machine view and the Desktop, with C2a's 1541s.
+6. **C4f. One ROM rule for the Commodores.** The PET, the VIC-20 and the 64 choose MAME's dumps or the SDK's build
+   by one rule, `roms` (`auto`, `sdk` or `dumps`), then `romDirectory`, the machine's variable and the cache's
+   folder; the 64 runs from the SDK's build without dumps. Every other machine is to follow the same rule.
+7. **C4g. The kernal at source level**, from C3b's `C64/Kernal.asm`, and the 64's DAP scripts in CI.
+8. **C4h. Tape and cartridges**, `.tap` and `.crt` in Start Machine, the Machine view and the Desktop, with C2b's
+   Datasette and C2c's and C2d's cartridges.
 
 Until C3b's kernal source is on `main`, the 64 runs MAME's `c64` set only (`romDirectory` or `RETROCORE_C64_ROMS`), so
 its DAP scripts are not in CI, which has no dumps; the kernal has no source to step through, and the debugger steps
@@ -974,8 +979,8 @@ the 64's DAP scripts in `docs/Development.md`.
   the 64's switch arm, which an Apple II frame does not reach. Their changed signatures leave the profile's entries for
   those two small methods unmatched, a negligible part of a frame beside the machine's own stepping, so the Apple II
   profile needs no refresh. Revisit once C3b lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
-- Still to come: C4d, BASIC at source level from C3a's source; C4e, `.tap`, `.crt`, `.d64` and `.g64` in Start
-  Machine and the Desktop once C2's pieces are on `main`; and the kernal at source level, and the DAP scripts in CI,
+- Still to come: C4d, BASIC at source level from C3a's source; C4e, `.d64` and `.g64`, and C4h, `.tap` and `.crt`,
+  in Start Machine and the Desktop once C2's pieces are on `main`; and the kernal at source level, and the DAP scripts in CI,
   once C3b's kernal lets the 64 start without dumps.
 
 **C4d built 2026-12-02.** BASIC at source level from C3a's `C64/Basic.asm`, built for the machine's kernal revision and
@@ -987,6 +992,18 @@ thread takes its addresses from the same build; the VIC-20's, moved (`C64BasicSy
 copy in RAM. PGO: no refresh. No 6502, Apple II or emulation path changed. The shared debug host changed only where it
 looks up a paused frame's routine and documentation, which runs when the debugger stops, never while a machine runs; the
 rest is the 64's debug target; and the Desktop's training workloads run Apple II programs without stopping in it.
+
+**C4e built 2026-12-02.** The 64's 1541s in the debugger and clients, with C2a's drives: `diskUnits` and `disks` connect
+them as devices 8 to 11 and put `.d64` or `.g64` images in them, on MAME's `c1541` set or the SDK's build of its DOS;
+the Machine view's Add Card and Remove Card, saved cards, and `retro/media`'s insert, eject, write protect and save,
+with C2b's Datasette beside them, as the VIC-20's (whose launch and drive helpers the 64 shares); a disk in Start
+Machine goes in a 1541 as device 8, and the extension's and the Desktop's Add Card offer the 1541 for the 64 but not the
+1540. `tools/Test-C64Dap.mjs` formats a blank disk, saves a program and the D64 image, lists the directory, and loads
+and runs the program. PGO: no refresh; this step's own commits changed no 6502, Apple II, emulation or Desktop drawing
+path (the merged C2 steps record their own decisions), and the VIC-20's drive helpers became shared: its launch's unit
+parsing moved into DiskUnits, and DiskState gained a static overload that takes the drives, with the same checks and
+messages. Still to come: C4f, one ROM rule for the Commodores; C4g, the kernal at source level and the DAP scripts in
+CI; and C4h, `.tap` and `.crt` with C2's Datasette and cartridges, now on `main`.
 
 ### The Commodore 128
 

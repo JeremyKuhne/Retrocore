@@ -42,6 +42,9 @@ test("the Apple III's slots are offered the ProFile card and the SoftCard ///", 
     assert.deepEqual(cardsFor("slot4", "apple3").map(card => card.label), ["ProFile interface card", "SoftCard ///"]);
     assert.deepEqual(cardsFor("slot1", "apple3").find(card => card.label === "SoftCard ///")?.args, { action: "addSoftCard3" });
     assert.ok(!cardsFor("slot5").some(card => card.label === "SoftCard ///"), "the Apple II takes its own SoftCard");
+    assert.deepEqual(cardsFor("serial8", "c64").map(card => card.args), [{ action: "add1541" }],
+        "the 64 takes the 1541, not the 1540 timed for the VIC-20");
+    assert.deepEqual(cardsFor("serial11", "vic20").map(card => card.args), [{ action: "add1541" }, { action: "add1540" }]);
 });
 
 test("a saved machine comes back only while the launch's hardware options are the ones it was saved under", () => {

@@ -85,7 +85,8 @@ export function runChoices(machine: Machine): RunChoice[] {
     if (machine.diskFormats.length !== 0) {
         // The BBC Micro boots a disk with SHIFT held as it starts, as SHIFT-BREAK does.
         const detail = machine.configuration.machine === "pet" ? "Puts it in drive 0 of the 4040 at device 8"
-            : machine.configuration.machine === "vic20" ? "Puts it in a 1541 on the serial bus as device 8"
+            : machine.configuration.machine === "vic20" || machine.configuration.machine === "c64"
+                ? "Puts it in a 1541 on the serial bus as device 8"
             : machine.configuration.machine === "bbc" ? "Boots it from drive 0, as SHIFT-BREAK does" : "Boots it from the first drive";
         choices.push({ kind: "disk", label: "A disk image", detail, extensions: machine.diskFormats });
     }

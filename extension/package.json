@@ -1887,7 +1887,7 @@
                   "type": "string"
                 },
                 "maxItems": 16,
-                "description": "Model I, III, 4 and 4P: JV1, JV3, DMK or IMD images for drives 0-3, chosen by extension or, for .dsk, by contents. Model II, 12 and 16: IMD, DMK or JV3 images of 8-inch disks. Apple III: DOS- or ProDOS-order (.po) or WOZ images for .D1, the built-in drive, then .D2-.D4. Color Computer: JVC (.dsk) images for drives 0-3, which put the disk controller in the slot. PET: .d64, .d67 or .g64 images for the first disk unit's drive 0, its drive 1, then the next unit's; without diskUnits, as many units as they need, from device 8. VIC-20: .d64 or .g64 images for the drives in diskUnits' order; without diskUnits, as many drives as they need, from device 8. Kaypro II: IMG, DSK, IMD or DMK images of single-sided double-density 5.25-inch disks for drive A, then B. BBC Micro: SSD or DSD images for drives 0 and 1; a DSD's second side is drive 2 or 3. Atari 800 and 400: ATR or XFD images for D1:-D4:; an .xex boots from a disk built for it. Altair 8800: SIMH .dsk images of 8-inch disks (77 tracks of 32 137-byte sectors) for the 88-DCDD's drives 0-3, which fit the controller and the DBL PROM and boot drive 0."
+                "description": "Model I, III, 4 and 4P: JV1, JV3, DMK or IMD images for drives 0-3, chosen by extension or, for .dsk, by contents. Model II, 12 and 16: IMD, DMK or JV3 images of 8-inch disks. Apple III: DOS- or ProDOS-order (.po) or WOZ images for .D1, the built-in drive, then .D2-.D4. Color Computer: JVC (.dsk) images for drives 0-3, which put the disk controller in the slot. PET: .d64, .d67 or .g64 images for the first disk unit's drive 0, its drive 1, then the next unit's; without diskUnits, as many units as they need, from device 8. VIC-20 and 64: .d64 or .g64 images for the drives in diskUnits' order; without diskUnits, as many drives as they need, from device 8. Kaypro II: IMG, DSK, IMD or DMK images of single-sided double-density 5.25-inch disks for drive A, then B. BBC Micro: SSD or DSD images for drives 0 and 1; a DSD's second side is drive 2 or 3. Atari 800 and 400: ATR or XFD images for D1:-D4:; an .xex boots from a disk built for it. Altair 8800: SIMH .dsk images of 8-inch disks (77 tracks of 32 137-byte sectors) for the 88-DCDD's drives 0-3, which fit the controller and the DBL PROM and boot drive 0."
               },
               "diskUnits": {
                 "type": "array",
@@ -1897,7 +1897,7 @@
                   "maximum": 15
                 },
                 "uniqueItems": true,
-                "description": "PET: the device numbers of the dual disk drives on the IEEE-488 bus, such as [8, 9], each the diskModel. Each needs its ROMs, MAME's c4040 or c2040 set, in driveRomDirectory or romDirectory. A 4032 has one as 8 when the ROMs are found; [] leaves it out. VIC-20: the device numbers, 8 to 11, of the drives on the serial bus, each the diskModel, with MAME's c1541 or c1540 set when it is found, else the SDK's build of the same DOS."
+                "description": "PET: the device numbers of the dual disk drives on the IEEE-488 bus, such as [8, 9], each the diskModel. Each needs its ROMs, MAME's c4040 or c2040 set, in driveRomDirectory or romDirectory. A 4032 has one as 8 when the ROMs are found; [] leaves it out. VIC-20 and 64: the device numbers, 8 to 11, of the drives on the serial bus, each the diskModel, with MAME's c1541 or c1540 set when it is found, else the SDK's build of the same DOS."
               },
               "diskModel": {
                 "type": "string",
@@ -1905,14 +1905,14 @@
                 "enumDescriptions": [
                   "PET: the 4040, with DOS 2.0: D64 disks.",
                   "PET: the 2040, with DOS 1.2: D67 disks, each initialized with the I command before it is read.",
-                  "VIC-20: the 1541, with DOS 2.6 (901229-06): D64 and G64 disks.",
+                  "VIC-20 and 64: the 1541, with DOS 2.6 (901229-06): D64 and G64 disks.",
                   "VIC-20: the 1540, the 1541's forerunner, timed for the VIC-20's serial bus alone."
                 ],
-                "description": "PET: what the diskUnits are, a 4040 (DOS 2.0, the default) or a 2040 (DOS 1.2). VIC-20: a 1541 (the default) or a 1540."
+                "description": "PET: what the diskUnits are, a 4040 (DOS 2.0, the default) or a 2040 (DOS 1.2). VIC-20: a 1541 (the default) or a 1540. 64: a 1541, the only drive it takes."
               },
               "driveRomDirectory": {
                 "type": "string",
-                "description": "PET: a folder with the drives' ROMs under MAME's names: the 4040's c4040 set (901468-14 to -16, 901466-04 and 901467) or the 2040's c2040 set (901468-06 and -07, 901466-01 and 901467), or a folder holding c4040 and c2040 folders, or one beside them. Defaults to romDirectory, then RETROCORE_PET_ROMS. VIC-20: the 1541's c1541 set (325302-01 and 901229-06) or the 1540's c1540 set (325302-01 and 325303-01), or a folder holding c1541 and c1540 folders, or one beside them; defaults to romDirectory, then RETROCORE_VIC20_ROMS. Without them, the drives run the SDK's build of their DOS."
+                "description": "PET: a folder with the drives' ROMs under MAME's names: the 4040's c4040 set (901468-14 to -16, 901466-04 and 901467) or the 2040's c2040 set (901468-06 and -07, 901466-01 and 901467), or a folder holding c4040 and c2040 folders, or one beside them. Defaults to romDirectory, then RETROCORE_PET_ROMS. VIC-20: the 1541's c1541 set (325302-01 and 901229-06) or the 1540's c1540 set (325302-01 and 325303-01), or a folder holding c1541 and c1540 folders, or one beside them; defaults to romDirectory, then RETROCORE_VIC20_ROMS. 64: the 1541's c1541 set, found as for the VIC-20; defaults to romDirectory, then RETROCORE_C64_ROMS, then the c64 folder in that folder, if it has one. Without them, the drives run the SDK's build of their DOS."
               },
               "bootSeconds": {
                 "type": "number",

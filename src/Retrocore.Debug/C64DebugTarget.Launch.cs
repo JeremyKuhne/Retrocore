@@ -30,6 +30,10 @@ internal sealed partial class C64DebugTarget
     ///   the port <c>joystickPort</c> names, and the second in the other.
     ///  </para>
     ///  <para>
+    ///   <c>diskUnits</c> and <c>disks</c> connect 1541s to the serial bus and put disks in them; see
+    ///   <see cref="LaunchDisks"/>.
+    ///  </para>
+    ///  <para>
     ///   BASIC's thread takes its addresses from the SDK's source of the 64's BASIC, <c>C64/Basic.asm</c>, beside the
     ///   debug host or in <c>sdkRoms</c>, when it builds the machine's BASIC.
     ///  </para>
@@ -117,12 +121,21 @@ internal sealed partial class C64DebugTarget
         };
 
         target.SetSound(args.String("sound") ?? "speaker");
-        target.StartControllers(args);
 
         // BASIC's addresses, from the SDK's source of the 64's BASIC when it builds this machine's ROM; another BASIC
         // gets no thread.
         string? sources = args.String("sdkRoms") is { } given ? Path.GetFullPath(given) : null;
-        target.SetBasicSymbols(SdkDirectory(sources));
+        string sdk = SdkDirectory(sources);
+        target.SetBasicSymbols(sdk);
+
+        // The drives' DOS source beside the 64's, as the SDK and the repository lay them out.
+        string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
+        target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
+        target.LaunchDisks(args, Path.GetFullPath(directory), folder);
+
+        // After every step that can refuse the launch, as nothing disposes a target whose launch throws: a controller
+        // monitor started before a refused disk would be left reading the game controllers.
+        target.StartControllers(args);
 
         // Power-up's reset sequence takes seven cycles, after which the kernal's first instruction is next.
         machine.Run(7);
@@ -178,11 +191,18 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The Datasette's keys and tape, as the VIC-20's are worked; the 1541s and cartridges come with phase C4e.
+    ///   The 1541s' disks (insert, eject and writeProtect), as the VIC-20's are worked, and the Datasette's keys and
+    ///   tape; cartridges come in a later step of phase C4.
     ///  </para>
     /// </remarks>
     public void DeviceAction(IDevice device, string action, JsonObject args)
     {
+        if (device is CommodoreFloppyDrive drive)
+        {
+            Vic20DebugTarget.DriveAction(drive, action, args);
+            return;
+        }
+
         if (device is not CommodoreDatasette deck)
         {
             throw new ArgumentException($"{device.Info.Name} does not support {action}.");

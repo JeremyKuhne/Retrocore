@@ -266,7 +266,12 @@ internal sealed partial class Vic20DebugTarget
         ["disks"] = DiskState()
     };
 
-    private static JsonObject Cassette(CommodoreDatasette deck) => new JsonObject
+    /// <summary>
+    ///  Describes a Datasette for <c>retro/media</c>: its tape, keys, motor and position.
+    /// </summary>
+    /// <param name="deck">The Datasette.</param>
+    /// <returns>Its state.</returns>
+    internal static JsonObject Cassette(CommodoreDatasette deck) => new JsonObject
     {
         ["path"] = deck.Media?.Label,
         ["mode"] = deck.Mode.ToString().ToLowerInvariant(),

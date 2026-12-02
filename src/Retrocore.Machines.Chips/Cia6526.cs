@@ -24,15 +24,18 @@ namespace Retrocore.Machines.Chips;
 ///   rather than counting. The counter at 0, after a cycle's count, is the underflow when the timer counts in the next
 ///   cycle: it reloads the latch in place of showing 0, and is a load, so a latch of N underflows every N + 1 cycles. A
 ///   counter at 0 whose timer will not count next, as it is stopping or waits on CNT or timer A, stays at 0 until it
-///   does. CNT edges and timer A's underflows count two cycles after they come. An underflow stops the timer if RUNMODE
+///   does. CNT edges and timer A's underflows count two cycles after they come, and a change between counting φ2 and
+///   the other input takes effect two cycles after the write, as a start does. An underflow stops the timer if RUNMODE
 ///   was one-shot before the cycle's write or is after it. These are what Lorenz's CIA1TA, CIA1TB, CIA1TB123, CIA1TAB,
-///   CIA1PB6 and CIA1PB7 programs measure, run against this chip by <c>C64TestProgramTests</c>; how CNT counts, the
-///   cascade in some of VICE's programs, and one-shot set the cycle before an underflow (Lorenz's CNTO2 and FLIPOS)
-///   remain provisional.
+///   CIA1PB6, CIA1PB7, CNTO2 and FLIPOS programs measure, run against this chip by <c>C64TestProgramTests</c>.
 ///  </para>
 ///  <para>
-///   The original 6526 pulls its IRQ pin low a cycle after the flag, and loses timer B's flag when the interrupt
-///   control register is read in the cycle timer B underflows; the 8521 does neither.
+///   The original 6526 pulls its IRQ pin low and sets bit 7 of the interrupt control register a cycle after the flag,
+///   the 8521 in the same cycle. A read of the register lets the pin go at once; the 6526 clears the flags at once and
+///   bit 7 a cycle later, the 8521 both a cycle later. A read in the cycle an interrupt is due keeps the pin from
+///   falling; an 8521 read in the cycle a flag is set delays its interrupt a cycle; and a 6526 timer B underflow in a
+///   read's cycle interrupts but hides its flag from the next read. These are what VICE's dd0dtest and
+///   cia-timer-oldcias programs measure.
 ///  </para>
 ///  <para>
 ///   The time-of-day clock follows VICE's <c>CIA/tod</c> programs: it is stopped after a reset, its digits count in
@@ -41,9 +44,7 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   A high-byte write does not start a stopped timer, even in one-shot mode, as VICE's <c>irqdelay-cia1-4-old</c>
 ///   program shows on a 6526. The 6526's IRQ pin a cycle after the flag is what VICE's <c>irqdelay</c> programs
-///   measure; the revisions' other differences remain provisional, as some of VICE's programs for them still fail
-///   (<c>C64TestProgramKnownFailures.txt</c> lists which). The PC handshake pin is not modelled; the 64 has it only on
-///   the user port.
+///   measure. The PC handshake pin is not modelled; the 64 has it only on the user port.
 ///  </para>
 /// </remarks>
 public sealed class Cia6526
@@ -71,13 +72,23 @@ public sealed class Cia6526
     private byte _crb;
     private byte _icrFlags;
     private byte _icrMask;
+    private bool _ir;
     private bool _irq;
     private bool _irqArming;
+    private bool _irqArmingRead;
+    private byte _newFlags;
+    private bool _maskRaise;
+    private byte _ack;
+    private byte _ackNext;
     private byte _portAInput = 255;
     private byte _portBInput = 255;
     private bool _cnt = true;
     private bool _cntRose;
     private bool _icrRead;
+
+    // Whether the interrupt control register was read a cycle ago (bit 0) and two cycles ago (bit 1).
+    private byte _icrReads;
+    private bool _timerBHidden;
     private bool _flag = true;
     private byte _todTenths;
     private byte _todSeconds;
@@ -307,7 +318,7 @@ public sealed class Cia6526
             Sync();
             if (_flag && !value)
             {
-                _icrFlags |= FlagPinFlag;
+                SetFlags(FlagPinFlag);
             }
 
             _flag = value;
@@ -342,7 +353,8 @@ public sealed class Cia6526
 
     /// <summary>
     ///  Reads a register, with the side effects of the access: the interrupt control register clears its flags,
-    ///  and the hours register latches the time-of-day clock until tenths are read.
+    ///  at once or a cycle later as the revision has it, and the hours register latches the time-of-day clock until
+    ///  tenths are read.
     /// </summary>
     /// <param name="register">The register number; the low four bits are decoded.</param>
     /// <returns>The register's value.</returns>
@@ -367,9 +379,7 @@ public sealed class Cia6526
 
                 break;
             case 13:
-                _icrFlags = 0;
-                _irq = _irqArming = false;
-                _icrRead = true;
+                value = ReadInterruptControl();
                 break;
         }
 
@@ -429,7 +439,7 @@ public sealed class Cia6526
         10 => _todLatched ? _todLatch[2] : _todMinutes,
         11 => _todLatched ? _todLatch[3] : _todHours,
         12 => _sdr,
-        13 => (byte)(_icrFlags | (_irq ? 128 : 0)),
+        13 => InterruptControl,
         14 => _cra,
         _ => _crb
     };
@@ -490,6 +500,21 @@ public sealed class Cia6526
                 break;
             case 13:
                 _icrMask = (value & 128) != 0 ? (byte)(_icrMask | (value & 31)) : (byte)(_icrMask & ~value & 31);
+
+                // A mask write that leaves a set flag's interrupt enabled, with the pin high, raises it as a newly set
+                // flag would, but not on the 8521 in the cycle after a read, whose acknowledgement is still to come. On
+                // the 6526, a mask write leaving none enabled two cycles after a read takes back an interrupt due, as
+                // VICE's dd0dtest measures.
+                bool enabled = (_icrFlags & _icrMask) != 0;
+                if (enabled && !_irq && !(Revision == Cia6526Revision.Mos8521 && (_icrReads & 1) != 0))
+                {
+                    _maskRaise = true;
+                }
+                else if (!enabled && Revision == Cia6526Revision.Mos6526 && (_icrReads & 2) != 0)
+                {
+                    _irqArming = false;
+                }
+
                 break;
             case 14:
                 if (((_cra ^ value) & 64) != 0)
@@ -530,16 +555,19 @@ public sealed class Cia6526
         bool underflowB = _timerB.Tick(ref _crb, ((_crb >> 5) & 3) == 0, countB && ((_crb >> 5) & 3) != 0);
         if (underflowA)
         {
-            _icrFlags |= TimerAFlag;
+            SetFlags(TimerAFlag);
             if ((_cra & 64) != 0)
             {
                 ShiftOut();
             }
         }
 
-        if (underflowB && !(_icrRead && Revision == Cia6526Revision.Mos6526))
+        if (underflowB)
         {
-            _icrFlags |= TimerBFlag;
+            // On the 6526, an underflow in the cycle the interrupt control register is read still interrupts, but the
+            // next read does not show its flag, as VICE's cia-timer-oldcias program measures.
+            SetFlags(TimerBFlag);
+            _timerBHidden = _icrRead && Revision == Cia6526Revision.Mos6526;
         }
 
         if (timerOutputs && DrivenPortB != portB)
@@ -547,23 +575,7 @@ public sealed class Cia6526
             _outputVersion++;
         }
 
-        _icrRead = false;
-
-        if ((_icrFlags & _icrMask) == 0)
-        {
-            _irqArming = false;
-        }
-        else if (!_irq)
-        {
-            if (Revision == Cia6526Revision.Mos8521 || _irqArming)
-            {
-                _irq = true;
-            }
-            else
-            {
-                _irqArming = true;
-            }
-        }
+        UpdateInterrupt();
     }
 
     /// <summary>
@@ -611,7 +623,8 @@ public sealed class Cia6526
         // Reset replaces everything the cycles not yet run would have changed.
         _cycle = _clock.Cycles;
         _pra = _prb = _ddra = _ddrb = _cra = _crb = _icrFlags = _icrMask = 0;
-        _irq = _irqArming = _icrRead = _cntRose = false;
+        _ir = _irq = _irqArming = _irqArmingRead = _maskRaise = _icrRead = _timerBHidden = _cntRose = false;
+        _newFlags = _ack = _ackNext = _icrReads = 0;
         _timerA.Reset();
         _timerB.Reset();
         _todTenths = _todSeconds = _todMinutes = 0;
@@ -652,13 +665,16 @@ public sealed class Cia6526
     }
 
     // Whether the next cycle can change more than the counters: a start, stop or load reaching a timer, an underflow's
-    // pulse to end, a CNT edge to count, an interrupt control register read to forget, or an interrupt to arm.
+    // pulse to end, a CNT edge to count, an interrupt control register read to acknowledge or forget, or an interrupt
+    // to raise.
     private bool RunsEveryCycle => _cntRose
         || _icrRead
+        || _icrReads != 0
         || _irqArming
-        || ((_icrFlags & _icrMask) != 0 && !_irq)
-        || !_timerA.Settled(_cra)
-        || !_timerB.Settled(_crb);
+        || _maskRaise
+        || (_newFlags | _ack | _ackNext) != 0
+        || !_timerA.Settled(_cra, (_cra & 32) == 0)
+        || !_timerB.Settled(_crb, (_crb & 96) == 0);
 
     // Whether each timer counts φ2, the only source that runs while nothing else is under way.
     private bool TimerACountsCycles => _timerA.Counting && (_cra & 32) == 0;
@@ -773,6 +789,97 @@ public sealed class Cia6526
         }
 
         return (byte)(((high + 1) & 7) << 4);
+    }
+
+    // The interrupt control register as a read would return it: the flags, but for a hidden timer B flag, and bit 7.
+    private byte InterruptControl =>
+        (byte)((_icrFlags & (_timerBHidden ? ~TimerBFlag : 0xFF)) | (_ir ? 128 : 0));
+
+    // Sets interrupt flags, which the acknowledgement of a read before they were set leaves set.
+    private void SetFlags(byte flags)
+    {
+        _icrFlags |= flags;
+        _newFlags |= flags;
+        _ack &= (byte)~flags;
+        _ackNext &= (byte)~flags;
+    }
+
+    // A read of the interrupt control register returns the flags and bit 7 and lets the IRQ pin go. The 6526 clears
+    // the flags at once and bit 7 a cycle later; the 8521 clears both a cycle later, so a read in the next cycle sees
+    // them again. A read in the cycle an interrupt is due keeps the pin from falling: the 6526 still sets bit 7 in
+    // that cycle, and the 8521 shows it in this read. These are what VICE's dd0dtest program measures, reading $DD0D
+    // twice in a row with INC $DD0D,X.
+    private byte ReadInterruptControl()
+    {
+        if (_timerBHidden)
+        {
+            _icrFlags &= unchecked((byte)~TimerBFlag);
+            _timerBHidden = false;
+        }
+
+        byte value = InterruptControl;
+        if (Revision == Cia6526Revision.Mos8521 && _irqArming && _icrFlags != 0)
+        {
+            _ir = true;
+            value |= 128;
+        }
+
+        if (Revision == Cia6526Revision.Mos6526)
+        {
+            _icrFlags = 0;
+            _ackNext |= 128;
+        }
+        else if (value != 0)
+        {
+            _ackNext |= (byte)(value | 128);
+        }
+
+        // A flag the read returns, set by FLAG, CNT or the alarm earlier in its cycle, no longer raises an interrupt:
+        // what the acknowledgement implies, as no program here measures it.
+        _newFlags &= (byte)~value;
+
+        _irqArmingRead = _irqArming;
+        _irq = false;
+        _icrRead = true;
+        return value;
+    }
+
+    // Completes a cycle's interrupt: the acknowledgement of a read a cycle ago, then an interrupt due from the cycle
+    // before, then a flag newly set while enabled, or a mask write leaving a set one enabled. That pulls the IRQ pin
+    // low and sets bit 7 in this cycle on the 8521, and a cycle later on the 6526 or on an 8521 read in this cycle.
+    private void UpdateInterrupt()
+    {
+        if (_ack != 0)
+        {
+            _icrFlags &= (byte)(~_ack & 31);
+            _ir &= (_ack & 128) == 0;
+        }
+
+        _ack = _ackNext;
+        _ackNext = 0;
+        if (_irqArming)
+        {
+            _ir |= !(_irqArmingRead && Revision == Cia6526Revision.Mos8521);
+            _irq |= !_irqArmingRead;
+            _irqArming = _irqArmingRead = false;
+        }
+
+        if ((_newFlags & _icrMask) != 0 || _maskRaise)
+        {
+            if (Revision == Cia6526Revision.Mos6526 || _icrRead)
+            {
+                _irqArming = true;
+            }
+            else
+            {
+                _ir = _irq = true;
+            }
+        }
+
+        _newFlags = 0;
+        _maskRaise = false;
+        _icrReads = (byte)(((_icrReads << 1) | (_icrRead ? 1 : 0)) & 3);
+        _icrRead = false;
     }
 
     private void CntChanged(bool before)
@@ -902,7 +1009,7 @@ public sealed class Cia6526
         matched = matched && _todMinutes == _alarmMinutes && _todHours == _alarmHours;
         if (matched && !_alarmMatched)
         {
-            _icrFlags |= AlarmFlag;
+            SetFlags(AlarmFlag);
         }
 
         _alarmMatched = matched;
@@ -942,7 +1049,7 @@ public sealed class Cia6526
             return;
         }
 
-        _icrFlags |= SerialFlag;
+        SetFlags(SerialFlag);
         _shiftBits = 0;
         if (_sdrWritten)
         {
@@ -965,6 +1072,6 @@ public sealed class Cia6526
 
         _shiftBits = 0;
         _sdr = _shifter;
-        _icrFlags |= SerialFlag;
+        SetFlags(SerialFlag);
     }
 }

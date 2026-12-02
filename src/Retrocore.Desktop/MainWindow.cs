@@ -597,6 +597,9 @@ internal sealed class MainWindow : Window
         Text = label
     }, tip, press);
 
+    // The 64's Joystick button's label: the port the numeric keypad drives, or off.
+    private string JoystickLabel() => _screen.JoystickPort == 0 ? "Joystick: off" : $"Joystick: port {_screen.JoystickPort}";
+
     // The machine's own keys, as the display panel's key bar has them for each machine.
     private void BuildKeys(MachineHost host)
     {
@@ -690,6 +693,24 @@ internal sealed class MainWindow : Window
                 Code("C= Shift", 258, "SHIFT and the Commodore key: switches between the upper-case and graphics characters and the lower-case ones");
                 Reset("Reset", "A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6502, the VIAs and the drives reset, keeping memory");
                 break;
+            case "c64":
+                Code("Run/Stop", 3, "RUN/STOP (or Esc)");
+                Code("Restore", 256, "RESTORE: the NMI, which does nothing unless a program asks it to, or RUN/STOP is down");
+                Code("Stop+Restore", 257, "RUN/STOP and RESTORE together: the kernal's warm start, back to READY. with the program kept");
+                Code("Clr", 147, "CLR, the shifted CLR/HOME: clears the screen and homes the cursor");
+                Code("C= Shift", 258, "SHIFT and the Commodore key: switches between the upper-case and graphics characters and the lower-case ones");
+                TextBlock joystick = new() { Text = JoystickLabel() };
+                string tip = "The numeric keypad as a joystick: 8, 2, 4 and 6 (7, 9, 1 and 3 diagonally) push it, and "
+                    + "0, 5 or the keypad's Enter fire. Off, then control port 2, which most games read, then port 1.";
+
+                _keys.Children.Add(StatusItem(joystick, tip, () =>
+                {
+                    _screen.JoystickPort = _screen.JoystickPort switch { 0 => 2, 2 => 1, _ => 0 };
+                    joystick.Text = JoystickLabel();
+                }));
+
+                Reset("Reset", "A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6510, the CIAs and the SID reset, keeping memory");
+                break;
             case "atari800":
                 Code("Start", 0xF0, "START (or F2)");
                 Code("Select", 0xF1, "SELECT (or F3)");
@@ -725,6 +746,7 @@ internal sealed class MainWindow : Window
                 "apple1" => "Backspace: the back arrow (_) · Esc: ESC · Ctrl+F12: RESET · letters arrive as capitals",
                 "altair" => "Ctrl+letter: control character · arrows: ^H ^J ^K ^L, as the ADM-3A sends them · Ctrl+F12: RESET",
                 "vic20" => "Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · F1-F8: f1-f8 · Ctrl+F12: reset",
+                "c64" => "Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · F1-F8: f1-f8 · Joystick: the numeric keypad · Ctrl+F12: reset",
                 "bbc" => "Esc: ESCAPE · End: COPY · arrows: the cursor keys · F1-F9 and F10: f1-f9 and f0 · Ctrl+F12: BREAK",
                 "atari800" => "Backspace: BACK S · Home: CLEAR · arrows: the cursor keys · F2-F4: START, SELECT, OPTION · Pause: BREAK · Ctrl+F12: power",
                 _ => "",

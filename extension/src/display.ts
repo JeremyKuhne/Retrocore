@@ -16,6 +16,21 @@ export function panelKeyCode(input: unknown): number | undefined {
         && Number.isInteger(input.code) && input.code >= 0 && input.code <= 258 ? input.code : undefined;
 }
 
+/** A control port's joystick as the display panel's keys hold it, for retro/joystick. */
+export interface PanelJoystick { port: 1 | 2; up: boolean; down: boolean; left: boolean; right: boolean; fire: boolean }
+
+/**
+ * The 64's joystick in a message from the display panel, as the numeric keypad holds it while the Joystick button
+ * names a port, or undefined for another message: a port, 1 or 2, and each switch, held when true.
+ */
+export function panelJoystick(input: unknown): PanelJoystick | undefined {
+    if (typeof input !== "object" || input === null || !("joystick" in input)) return undefined;
+    const stick = input.joystick;
+    if (typeof stick !== "object" || stick === null || !("port" in stick) || (stick.port !== 1 && stick.port !== 2)) return undefined;
+    const held = (name: string): boolean => (stick as Record<string, unknown>)[name] === true;
+    return { port: stick.port, up: held("up"), down: held("down"), left: held("left"), right: held("right"), fire: held("fire") };
+}
+
 /**
  * The display panel's page, with its script allowed by the nonce. With focusOnLoad, the page gives its screen the
  * keyboard as it loads, which in a webview also takes VS Code's focus; without it, the panel opens behind whatever has
@@ -146,13 +161,27 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 <button data-code="136" title="f7">f7</button><button data-code="140" title="f8, the shifted f7">f8</button>
 <button id="vic20-reset" title="A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6502, the VIAs and the drives reset, keeping memory; the VIC-20 has no RESET key">Reset</button>
 </span>
+<span class="keys" data-machine="c64">
+<button data-code="3" title="RUN/STOP (or Esc)">Run/Stop</button>
+<button data-code="256" title="RESTORE: the NMI, which does nothing unless a program asks it to, or RUN/STOP is down">Restore</button>
+<button data-code="257" title="RUN/STOP and RESTORE together: the kernal's warm start, back to READY. with the program kept">Stop+Restore</button>
+<button data-code="147" title="CLR, the shifted CLR/HOME: clears the screen and homes the cursor">Clr</button>
+<button data-code="19" title="HOME (or Home)">Home</button>
+<button data-code="258" title="SHIFT and the Commodore key: switches between the upper-case and graphics characters and the lower-case ones">C= Shift</button>
+<button data-code="133" title="f1">f1</button><button data-code="137" title="f2, the shifted f1">f2</button>
+<button data-code="134" title="f3">f3</button><button data-code="138" title="f4, the shifted f3">f4</button>
+<button data-code="135" title="f5">f5</button><button data-code="139" title="f6, the shifted f5">f6</button>
+<button data-code="136" title="f7">f7</button><button data-code="140" title="f8, the shifted f7">f8</button>
+<button id="joystick" aria-pressed="false" title="The numeric keypad as a joystick: 8, 2, 4 and 6 (7, 9, 1 and 3 diagonally) push it, and 0, 5 or the keypad's Enter fire. Off, then control port 2, which most games read, then port 1. A game controller drives port 2 (or the launch's joystickPort) as well.">Joystick: off</button>
+<button id="c64-reset" title="A reset switch on the expansion port (or Ctrl+F12 or Ctrl+Break): the 6510, the CIAs and the SID reset, keeping memory; the 64 has no RESET key">Reset</button>
+</span>
 <span class="keys end">
 <button id="basic" hidden title="Opens the BASIC program in the machine's memory in an editor; saving puts it back">BASIC program</button>
 <label class="speed" title="How fast the machine runs, as a multiple of its clock. Sound plays only at 1x.">Speed <select id="speed" aria-label="Speed">
 <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="max">Max</option>
 </select></label>
 </span>
-<span class="keys" data-machine="apple2 apple3 coco pet vic20 bbc atari800">
+<span class="keys" data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800">
 <button id="sound" title="What you hear while the machine runs at its real speed: off, the speaker, or, with the Mockingboard in slot 4, the speaker and the Mockingboard (which slows emulation by about a quarter)">Sound: speaker</button>
 <label class="volume" title="The sound's volume">Volume <input id="volume" type="range" min="0" max="100" step="1" value="50" aria-label="Volume"></label>
 </span>
@@ -181,7 +210,9 @@ const screen=document.getElementById('screen');
 let lastFrame;
 // The IIe's 560 dots span its 280-dot-wide picture; the Model I's 384x192 and the Color Computer's picture, with its
 // border, fill a 4:3 screen. The PET's 320x200 dots are square, and the Atari's 376 dots by 240
-// lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do.
+// lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by its frame's lines
+// (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
+// are; NTSC's are narrower on a TV.
 const aspect={'vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','altair':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
@@ -242,7 +273,8 @@ function draw(frame){
     }
     const iie=frame.machine==='apple2';
     const running=frame.running===true;
-    document.getElementById('display').style.aspectRatio=aspect[frame.machine]??aspect['apple2'];
+    document.getElementById('display').style.aspectRatio=frame.machine==='c64'?'384/'+c64Lines(frame)
+        :aspect[frame.machine]??aspect['apple2'];
     document.getElementById('text').textContent=frame.rows.join('\\n');
     const ctx=screen.getContext('2d');
     const sized=image!==undefined&&image.width===video.width&&image.height===video.height;
@@ -341,8 +373,9 @@ window.addEventListener('message',event=>{
     if(event.data&&typeof event.data.basic==='boolean'){document.getElementById('basic').hidden=!event.data.basic;return;}
     if(event.data&&event.data.ended){showOff(event.data.ended);return;}
     off.hidden=true;
-    // A VIC-20 that changes standard changes its frame's size too.
-    const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard;
+    // A VIC-20 that changes standard changes its frame's size too, and a 64 whose VIC-II changes its frame's lines.
+    const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard
+        ||(event.data?.machine==='c64'&&c64Lines(lastFrame)!==c64Lines(event.data));
     lastFrame=event.data;draw(lastFrame);
     // A frame without it, as the Apple III's or the Color Computer's, is a machine with no Mockingboard.
     mockingboard=lastFrame?.mockingboard===true;
@@ -461,6 +494,20 @@ overlay.addEventListener('change',()=>{
     api.setState?.({...(api.getState?.()??{}),overlay:overlay.checked});
     if(lastFrame)draw(lastFrame);
 });
+// The 64's frame's lines, as a frame gives them: 235, the 6567R8's, for a frame that gives none.
+const c64Lines=frame=>Number.isInteger(frame?.video?.height)&&frame.video.height>0?frame.video.height:235;
+// The 64's joystick on the numeric keypad, by key code, while the Joystick button names a port: the keys held now,
+// sent whole to retro/joystick at each change.
+let joystickPort=0;
+const stickKeys={Numpad8:['up'],Numpad2:['down'],Numpad4:['left'],Numpad6:['right'],Numpad7:['up','left'],Numpad9:['up','right'],
+    Numpad1:['down','left'],Numpad3:['down','right'],Numpad0:['fire'],Numpad5:['fire'],NumpadEnter:['fire']};
+const stickHeld=new Set();
+const stickKey=event=>machine()==='c64'&&joystickPort!==0&&event.code in stickKeys;
+function sendStick(){
+    const state={port:joystickPort};
+    for(const code of stickHeld)for(const name of stickKeys[code])state[name]=true;
+    api.postMessage({joystick:state});
+}
 // Each machine's codes for its special keys: the Model I and Color Computer have arrows, CLEAR (Home) and BREAK
 // (Escape).
 const keys={
@@ -490,6 +537,8 @@ const keys={
     // The PET's keys are PETSCII: DEL 20, INST 148, the cursor keys 157, 29, 145 and 17, HOME 19 and STOP 3; Tab is
     // the business keyboard's TAB, which the graphics keyboard lacks.
     'pet':{Enter:13,Backspace:20,Delete:20,Insert:148,ArrowLeft:157,ArrowRight:29,ArrowUp:145,ArrowDown:17,Home:19,Escape:3,Tab:9},
+    // The 64's are the VIC-20's.
+    'c64':{Enter:13,Backspace:20,Delete:20,Insert:148,ArrowLeft:157,ArrowRight:29,ArrowUp:145,ArrowDown:17,Home:19,Escape:3},
     // The VIC-20's are PETSCII too, as the PET's are; it has no TAB.
     'vic20':{Enter:13,Backspace:20,Delete:20,Insert:148,ArrowLeft:157,ArrowRight:29,ArrowUp:145,ArrowDown:17,Home:19,Escape:3}
 };
@@ -506,6 +555,7 @@ const hints={
     'bbc':'Esc: ESCAPE · End: COPY · Scroll Lock: SHIFT LOCK · arrows: the cursor keys · the buttons: f0-f9 · Ctrl+F12: BREAK · Ctrl+Shift+F12: SHIFT-BREAK',
     'altair':'Ctrl+letter: control character · arrows: ^H ^J ^K ^L, as the ADM-3A sends them · Ctrl+F12: RESET',
     'pet':'Esc: STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · Tab: TAB (business keyboard) · Ctrl+F12: reset',
+    'c64':'Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · the buttons: RESTORE, CLR, the Commodore key and f1-f8 · Joystick: the numeric keypad · Ctrl+F12: reset',
     'vic20':'Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · the buttons: RESTORE, CLR, the Commodore key and f1-f8 · Ctrl+F12: reset',
     'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · arrows: the cursor keys · Pause: BREAK · the buttons: START, SELECT, OPTION and SYSTEM RESET · Ctrl+F12: off and on',
 };
@@ -520,13 +570,14 @@ const ctrl=document.getElementById('ctrl');
 // screen (768x576); the CoCo 1 and 2's 320x240 frame doubles to 640x480, and the CoCo 3's 704 dots by 249 lines
 // show its lines twice over, about 4:3; the PET's 320x200 doubles to 640x400, and the
 // Atari's 376 dots by 240 lines to 752x480, a little wider than 4:3. The VIC-20's dots are three wide by two tall,
-// 600x496 on NTSC and 672x592 on PAL, a little narrower than its 4:3 TV. Sizes are in CSS pixels for the
-// display's scaling, ratio physical pixels to each.
+// 600x496 on NTSC and 672x592 on PAL, a little narrower than its 4:3 TV. The 64's dots double, square: 768x470 on
+// NTSC's 6567R8, 768x468 on its 6567R56A and 768x544 on PAL, twice the frame's lines. Sizes are in CSS pixels for
+// the display's scaling, ratio physical pixels to each.
 const sharpBase={'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'altair':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480]};
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
-    const [w,h]=sharpBase[key]??sharpBase['apple2'];
+    const [w,h]=machine==='c64'?[768,c64Lines(lastFrame)*2]:sharpBase[key]??sharpBase['apple2'];
     const scale=Math.floor(Math.min(width*ratio/w,height*ratio/h));
     return scale>=1?{width:w*scale/ratio,height:h*scale/ratio,scale}:null;
 }
@@ -558,6 +609,9 @@ function watchRatio(){
 watchRatio();
 function showKeys(){
     layout();
+    // Keypad keys held as the machine, its model, its standard or a 64's VIC-II changed are not sent again: their keyup
+    // may not be the 64's.
+    stickHeld.clear();
     for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
     const hint=board()?boardHint:(hints[machine()]??'');
     document.getElementById('hint').textContent=hint+' · right-click or Shift+Insert: paste · F1-F11 and Ctrl+Shift+P stay with VS Code';
@@ -569,6 +623,7 @@ function showKeys(){
         :'CONTROL-RESET (or Ctrl+F12 or Ctrl+Break); with Open Apple down it restarts the machine';
     document.getElementById('sound').title=three?'What you hear while the machine runs at its real speed: off, or the speaker and the DAC'
         :machine()==='pet'?'What you hear while the machine runs at its real speed: off, or the speaker on the user port, which the VIA drives'
+        :machine()==='c64'?'What you hear while the machine runs at its real speed: off, or the three voices of the SID, through the TV'
         :machine()==='vic20'?'What you hear while the machine runs at its real speed: off, or the three tones and noise of the VIC, through the TV'
         :'What you hear while the machine runs at its real speed: off, the speaker, or, with the Mockingboard in slot 4, the speaker and the Mockingboard (which slows emulation by about a quarter)';
     for(const button of [0,1]){
@@ -604,6 +659,10 @@ screen.addEventListener('keydown',event=>{
     if(forVsCode(event))return;
     event.stopPropagation();
     if(soundMode!=='off')startAudio();
+    if(stickKey(event)){
+        if(!event.repeat){stickHeld.add(event.code);sendStick();}
+        event.preventDefault();return;
+    }
     if(machine()==='apple2'||machine()==='apple3'){
         if(event.code==='AltLeft'||event.code==='AltRight'){
             const button=event.code==='AltLeft'?0:1;
@@ -637,6 +696,7 @@ screen.addEventListener('keydown',event=>{
 screen.addEventListener('keyup',event=>{
     if(forVsCode(event))return;
     event.stopPropagation();
+    if(stickKey(event)){stickHeld.delete(event.code);sendStick();event.preventDefault();return;}
     if(event.code==='AltLeft'||event.code==='AltRight'){
         const button=event.code==='AltLeft'?0:1;
         apple[button].held=false;setApple(button);event.preventDefault();
@@ -649,8 +709,22 @@ screen.addEventListener('paste',event=>{
     event.preventDefault();
     if(text)api.postMessage({command:'paste',text});
 });
-// A key released while the panel lacks focus never sends its keyup, so a held Apple key lets go here.
-window.addEventListener('blur',()=>{for(const button of [0,1])if(apple[button].held){apple[button].held=false;setApple(button);}});
+// A key released while the panel lacks focus never sends its keyup, so a held Apple key or joystick lets go here.
+window.addEventListener('blur',()=>{
+    for(const button of [0,1])if(apple[button].held){apple[button].held=false;setApple(button);}
+    if(stickHeld.size!==0){stickHeld.clear();sendStick();}
+});
+// The 64's joystick button: off, then control port 2, then port 1. Changing port lets go of the old one's switches.
+document.getElementById('joystick').addEventListener('click',()=>{
+    const old=joystickPort;
+    stickHeld.clear();
+    if(old!==0)api.postMessage({joystick:{port:old}});
+    joystickPort=old===0?2:old===2?1:0;
+    const button=document.getElementById('joystick');
+    button.textContent='Joystick: '+(joystickPort===0?'off':'port '+joystickPort);
+    button.setAttribute('aria-pressed',String(joystickPort!==0));
+    screen.focus();
+});
 for(const button of document.querySelectorAll('[data-button]')){
     button.addEventListener('click',()=>{const state=apple[button.dataset.button];state.latched=!state.latched;setApple(button.dataset.button);screen.focus();});
 }
@@ -658,7 +732,7 @@ for(const button of document.querySelectorAll('[data-code]')){
     button.addEventListener('click',()=>{api.postMessage({code:Number(button.dataset.code)});screen.focus();});
 }
 ctrl.addEventListener('click',()=>{ctrl.setAttribute('aria-pressed',String(ctrl.getAttribute('aria-pressed')!=='true'));screen.focus();});
-for(const id of ['reset','trs80-reset','model3-reset','model2-reset','model100-reset','kaypro-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','altair-reset','bbc-reset']){
+for(const id of ['reset','trs80-reset','model3-reset','model2-reset','model100-reset','kaypro-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','altair-reset','bbc-reset']){
     document.getElementById(id).addEventListener('click',event=>{api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});screen.focus();});
 }
 for(const id of ['apple1-clear','altair-clear']){

@@ -701,7 +701,7 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   interrupt two cycles after a read takes back one due. A 6526's timer B underflowing in the cycle of a read still
   interrupts but hides its flag from the next read (cia-timer-oldcias), where it had been dropped. With these, all
   of VICE's CIA programs the list chooses pass.
-- Of the 727 tests, 575 pass, 85 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 623 pass, 37 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly the VIC-II's sprite timing, light pen and raster details, which most
   of the screenshot programs show.
@@ -714,6 +714,20 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   in idle state (DMA delay) leaves its first cycle's g-access idle and the row starts a column later, as VICE's
   dmadelay programs measure: test1-2a-18, test2-28-18 and test3-28-1a and their NTSC versions (test1-2e-18-ntsc,
   test2-2c-18-ntsc, test3-2c-1a-ntsc) pass, and colorfetchbug's bitmap.
+- The VIC-II's colour registers (`$D020-$D02E`) reach a cycle's last three dots after the processor's write in that
+  cycle, as VICE's colour latency has it, on all three chips: a colour written shows three dots before the cycle that
+  sees the write. Each dot's colour is kept as the register it comes from until then. With it, colorsplit,
+  fetchsplit, greydot, rmwtest and rmwtest_ntsc, screenpos and screenpos_ntsc, lp-trigger's test1 and sequencer-bug
+  pass, and among the sprite programs all of spriteenable's (PAL, NTSC and NTSC-old) and eleven of spritesplit's.
+- The VIC-II's graphics are drawn by a sequencer, as VICE's x64sc draws them: a shift register that takes the
+  g-access of the cycle before, with XSCROLL, at the chip's cycle start and loads it at the dot XSCROLL gives, with
+  its multicolour flip-flop; the mode bits it takes in steps (MCM for the colours, and ECM and BMM set, at the chip
+  cycle's fifth dot, ECM and BMM clear at its seventh, MCM for the pixels at its eighth); and outside the window and
+  under the vertical border 0s with the matrix and colour bytes it last took, so an open border in bitmap mode shows
+  the last column's colours. A g-access takes BMM set at once and clear a cycle late, and going from a RAM address
+  to the character ROM's the address's low byte from the last cycle's mode. With these, all of border's programs (border-250,
+  border-bm-idle, border-bm-ysh, border-bm-ysh2, border-mcbm, hvborder1 and hvborder2), vicii_reg_timing,
+  videomode2, videomode-z_ntsc and _ntscold, and sbsprf24-163 and -164 pass.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
 - VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and
@@ -731,6 +745,46 @@ fixed by what the programs measure; the rest of C1e works through the programs s
 - The 1541 from V3 on the 64's CIA 2.
 - **Done when** LOAD and SAVE work to tape and disk, the 1541 demo disk runs, a sample of disk fast loaders and turbo
   tapes from MAME's lists loads, and a sample of each cartridge type starts.
+
+Built in steps, each a pull request reviewed before the next (started 2026-12-02 after "Build phase C2"):
+
+1. **C2a. The 1541 on the serial bus.** The VIC-20's `Cbm1541` on CIA 2, so LOAD and SAVE work to disk, the 1541
+   demo disk runs, and a sample of the `c64_flop` list's fast loaders loads.
+2. **C2b. The Datasette** on the 6510's port and CIA 1's FLAG: LOAD and SAVE to tape, then turbo tapes from the
+   `c64_cass` list.
+3. **C2c. `.crt` cartridges:** 8 KB, 16 KB and Ultimax, then the bank-switched types above, from the `c64_cart` list.
+
+Fetched for C2 on 2026-12-02, shown before they were fetched: MAME 0.264's `c64`, `c64p` and `c1541` sets into
+`c64-roms`, and MAME 0.202's `c64_flop`, `c64_cass` and `c64_cart` lists into `c64-media`, each with a `README.txt`
+of its sources and hashes.
+
+**C2a built 2026-12-02.** `C64Machine.AddDisk` and `RemoveDisk` put the VIC-20's `Cbm1541` on the 64's serial bus as
+devices 8-11, unchanged: the bus already pulled ATN, CLK and DATA from CIA 2's PA3-PA5 and read CLK and DATA on PA6 and
+PA7 at each of its reads. Each drive runs at its 1 MHz against the 64's 14.318 MHz / 14 or 17.734 MHz / 18, counted
+without drift, after the 64's cycle, and the 64's reset resets the drives, as the bus's RESET line does. `Devices`
+lists the drives.
+
+- `C64DiskTests`: `LOAD"$",8` lists the 1541 demo disk on the 6567R8, 6567R56A and 6569; its HOW TO USE runs, and
+  C-64 WEDGE loads DOS 5.1, whose `@$` lists the disk. On a blank disk, `N` formats, SAVE, LOAD and VERIFY work and
+  `R`, `S`, `V` and `I` answer, on NTSC and PAL; two drives list their own disks, and one taken off the bus is not
+  present; the list's `c64demo` and `bldrdash` (Boulder Dash) disks load with `LOAD"*",8` (the program's end checked,
+  not run).
+- Fast loaders, which put code in the drive and move bytes over CLK and DATA on their own timing: the 1660 modem demo
+  and Bionic Commando on NTSC (US releases, their loaders timed for it), 2nd Reality on both standards, and Bounty
+  Bob Strikes Back on PAL. Bounty Bob's loader shows the drive's ATN acknowledge works as the board wires it: it
+  sets port B's directions from the write protect sensor, so on a writable disk, a copy, ATNA is an input that
+  floats high into the XOR gate, which pulls DATA whenever the 64 lets ATN go, and the copy stops with the loader's
+  checksum error; on the original, protected, the drive's check of track 12 passes and the load goes on. The list's
+  disks go in write protected for this, as MAME mounts its originals.
+- Run by hand over the whole `c64_flop` list, not as a test (`LOAD"*",8,1` and RUN, 40 emulated seconds each, the
+  screens read): most disks reach their menus or title screens. Not loading yet: Defender of the Crown (V-MAX!) and
+  Rambo III, whose protected loaders run on in the drive without finishing. Expected failures: the 1660 and 1670
+  demos and Bionic Commando on PAL (NTSC loaders), the Finnish school programs and the Magic Voice demo (they need the
+  Magic Voice module), and disks whose first file is not a program (`1764demo`, `geckos`).
+- Speed, timed once by hand (`C64Machine.Run` over 10 emulated seconds after `READY.`, three runs each of NTSC and
+  PAL, the branch and `main` interleaved on a four-core container, where runs differ by 20%): no measurable cost
+  without a drive, about 9-12 times real time on both; about 7 times real time with a 1541 attached.
+- PGO: no refresh. The profile trains Apple II workloads only, and the 6502 core the drive runs on is unchanged.
 
 #### C3. ROM sources
 
@@ -767,12 +821,14 @@ as V6 was:
    bar, the joystick on the host's keys, and the projects' catalog entry.
 3. **C4c. The Desktop and the docs.** The catalog entry, icon, key map, key bar and joystick, `docs/C64.md`, and the
    Desktop's PGO decision.
-4. **C4d. Tape, cartridges and disks**, `.tap`, `.crt`, `.d64` and `.g64` in Start Machine and the Machine view, once
+4. **C4d. BASIC at source level**, from C3a's `C64/Basic.asm`, tied to BASIC's bank, and the kernal's once C3b's
+   source is on `main`.
+5. **C4e. Tape, cartridges and disks**, `.tap`, `.crt`, `.d64` and `.g64` in Start Machine and the Machine view, once
    C2's pieces are on `main`.
 
-Until C3's sources are on `main`, the 64 runs MAME's `c64` set only (`romDirectory` or `RETROCORE_C64_ROMS`), so its
-DAP scripts are not in CI, which has no dumps, and the 64's BASIC and kernal have no source of their own to step
-through.
+Until C3b's kernal source is on `main`, the 64 runs MAME's `c64` set only (`romDirectory` or `RETROCORE_C64_ROMS`), so
+its DAP scripts are not in CI, which has no dumps; the kernal has no source to step through, and the debugger steps
+through C3a's BASIC source only from C4d.
 
 **C4a built 2026-12-02.** `C64DebugTarget` (machine `c64`), `C64BasicSymbols`, `C64CharacterSet`, and the debugger's
 Chips scope (`DebugChip`), with `C64DebugTargetTests`, `tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`.
@@ -791,6 +847,34 @@ Chips scope (`DebugChip`), with `C64DebugTargetTests`, `tools/Test-C64Dap.mjs` a
 - The joysticks: game controllers drive port 2 (or `joystickPort`), the second the other port, and `retro/joystick`
   holds a port's switches from the display's keys. RESTORE, RUN/STOP with RESTORE, and SHIFT with the Commodore key are
   the key codes 256-258, as on the VIC-20.
+
+**C4b built 2026-12-02.** The extension's `c64` entry (video, SID and sound), its launch schema (`vicModel`, `kernal`,
+`sid`, `cia`, `joystickPort`, and the 64 in `video`, `sound`, `controllers`, `romDirectory`, `program` and the rest)
+and two launch configurations, Start Machine for a source, a `.prg` or a `.bas`, the display's key bar (Run/Stop,
+Restore, Stop+Restore, Clr, Home, C= Shift, f1-f8, Joystick and Reset), its keys, title and square dots, and the
+projects' catalog entry.
+
+- **Joystick** makes the numeric keypad a joystick in port 2, then port 1: 8, 2, 4 and 6 push it (7, 9, 1 and 3
+  diagonally), and 0, 5 or the keypad's Enter fire, through `retro/joystick`. A game controller drives port 2 by
+  default, or the port `joystickPort` names, from C4a.
+- The extension's unit tests, the panel's fake-DOM tests and the VS Code editor suite (under xvfb) pass. The keypad
+  joystick and key bar were not tried in a real editor window, which the container has no way to drive.
+
+**C4c built 2026-12-02.** The Desktop's `c64` catalog entry (video, SID and sound), its icon, key map (F1-F8 as
+f1-f8), key bar with **Joystick** (the numeric keypad, in port 2 then port 1), the frame's square dots at its own
+height, and the SID's sound tooltip. [`docs/C64.md`](../C64.md), linked from the README, and `RETROCORE_C64_ROMS` and
+the 64's DAP scripts in `docs/Development.md`.
+
+- **PGO.** No Commodore workload joins the Desktop's profile yet. The profile's corpus is trained on Windows x64 from
+  pinned sources that need nothing external, and the 64 runs only from MAME's dumps until C3b's kernal lets it start
+  without them. C4 changed no 6502 or Apple II path. The chips gained read-only accessors, and the Desktop's
+  ScreenView.Aspect and SharpBase, which every drawn frame calls through PictureRect, take the frame's height and gained
+  the 64's switch arm, which an Apple II frame does not reach. Their changed signatures leave the profile's entries for
+  those two small methods unmatched, a negligible part of a frame beside the machine's own stepping, so the Apple II
+  profile needs no refresh. Revisit once C3b lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
+- Still to come: C4d, BASIC at source level from C3a's source; C4e, `.tap`, `.crt`, `.d64` and `.g64` in Start
+  Machine and the Desktop once C2's pieces are on `main`; and the kernal at source level, and the DAP scripts in CI,
+  once C3b's kernal lets the 64 start without dumps.
 
 ### The Commodore 128
 

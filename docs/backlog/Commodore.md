@@ -745,10 +745,11 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   and -y's PAL references and the 64 show them; videomode1's and videomode2's NTSC references lack the digit row the
   programs write. The PAL references of videomode-z and videomode1 want MCM's clearing a dot later, and videomode-y's
   BMM's a dot earlier, which the passing references of videomode-z_ntsc, videomode2 (PAL) and vicii_reg_timing
-  contradict; most of videomode-v's, -x's and modesplit's PAL differences go if ECM's clearing reaches the next
-  g-access's address a cycle late, which modesplit's NTSC references and the passing references of videomode-z_ntsc and
-  vicii_reg_timing contradict. Each of these changes, tried, broke the passing references named. Still open on the
-  chip's side: modesplit's NTSC differences, a dot column of vicii_reg_timing-a5 and -ff, and colorfetchbug's main.
+  contradict; most of videomode-x's and modesplit's PAL differences go if ECM's clearing reaches the next g-access's
+  address a cycle late, which modesplit's NTSC references and the passing references of videomode-z_ntsc and
+  vicii_reg_timing contradict. Each of these changes, tried, broke the passing references named. Still open, on the
+  chip's side or not yet traced: videomode-v's PAL difference, modesplit's NTSC differences, a dot column of
+  vicii_reg_timing-a5 and -ff, colorfetchbug's main, and spritefetchbug's test-136-2a.
 - A sprite's multicolour flip-flop clears when its multicolour bit changes, as the bits reach the sequencer, so on a
   switch from hires to multicolour its first pair comes a shift later (two dots with X expansion), as VICE's spritesplit
   ss-hires-mc and ss-hires-mc-exp show on the 6569; with them all 17 spritesplit programs pass on the 6569. The one

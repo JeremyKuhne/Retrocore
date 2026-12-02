@@ -685,7 +685,8 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   den10-51-1, denrsel-1, -2, -s1 and -s2, and vborder2-22 and -36 pass.
 - The bad line condition turns display state on after its cycle's g-access, not before, so a bad line that comes late
   in idle state (DMA delay) leaves its first cycle's g-access idle and the row starts a column later, as VICE's
-  dmadelay programs measure: the PAL and NTSC test1-18, test2-18 and test3-1a pass, and colorfetchbug's bitmap.
+  dmadelay programs measure: test1-2a-18, test2-28-18 and test3-28-1a and their NTSC versions (test1-2e-18-ntsc,
+  test2-2c-18-ntsc, test3-2c-1a-ntsc) pass, and colorfetchbug's bitmap.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
 - VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and

@@ -809,7 +809,9 @@ as V6 was:
    bar, the joystick on the host's keys, and the projects' catalog entry.
 3. **C4c. The Desktop and the docs.** The catalog entry, icon, key map, key bar and joystick, `docs/C64.md`, and the
    Desktop's PGO decision.
-4. **C4d. Tape, cartridges and disks**, `.tap`, `.crt`, `.d64` and `.g64` in Start Machine and the Machine view, once
+4. **C4d. BASIC at source level**, from C3a's `C64/Basic.asm`, tied to BASIC's bank, and the kernal's once C3b's
+   source is on `main`.
+5. **C4e. Tape, cartridges and disks**, `.tap`, `.crt`, `.d64` and `.g64` in Start Machine and the Machine view, once
    C2's pieces are on `main`.
 
 Until C3's sources are on `main`, the 64 runs MAME's `c64` set only (`romDirectory` or `RETROCORE_C64_ROMS`), so its
@@ -856,8 +858,9 @@ the 64's DAP scripts in `docs/Development.md`.
   C4 changed no 6502, Apple II or Desktop hot path (the chips
   gained read-only accessors, and the Desktop's per-frame sizing a height), so the Apple II profile needs no refresh.
   Revisit once C3 lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
-- Still to come: C4d, `.tap`, `.crt`, `.d64` and `.g64` in Start Machine and the Desktop once C2's pieces are on
-  `main`; source-level BASIC and kernal, and the DAP scripts in CI, once C3's sources are.
+- Still to come: C4d, BASIC at source level from C3a's source; C4e, `.tap`, `.crt`, `.d64` and `.g64` in Start
+  Machine and the Desktop once C2's pieces are on `main`; and the kernal at source level, and the DAP scripts in CI,
+  once C3b's kernal lets the 64 start without dumps.
 
 ### The Commodore 128
 

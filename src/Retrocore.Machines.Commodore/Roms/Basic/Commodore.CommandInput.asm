@@ -6,10 +6,10 @@
 ; BASIC 1      1                    0, 0, 0, 0            1, 0                    0, 1
 ; BASIC 2      1                    1, 1, 1, 0            0, 0                    0, 0
 ; BASIC 4      0                    1, 1, 1, 1            0, 1                    1, 0
-; VIC-20       0                    1, 1, 1, 0            0, 1                    0, 0
+; VIC-20, 64   0                    1, 1, 1, 0            0, 1                    0, 0
 ; Both revisions of BASIC 1 and BASIC 4 use their version's same settings. The next entry is FindLine. The workspace's
-; <BASIC_RAM_VECTORS>, <NUMBERED_ERRORS> and <STANDARD_KERNAL> select the VIC-20's code: the jumps through the RAM
-; vectors, the numbered messages and the kernal's calls.
+; <BASIC_RAM_VECTORS>, <NUMBERED_ERRORS> and <STANDARD_KERNAL> select the VIC-20's and the 64's code: the jumps
+; through the RAM vectors, the numbered messages and the kernal's calls.
 
 .include "../../Microsoft6502Basic/MsBasic.CommandCore.asm"
 .include "Commodore.Switches.asm"
@@ -31,9 +31,10 @@
     ;; Restores the default channels when one is selected and prints the error, then returns to the command prompt.
     ;;
     ;; Where `clearSuppression` is 1 (BASIC 1 and 2), it first clears the output-suppression flag. With
-    ;; <BASIC_RAM_VECTORS> (the VIC-20 and the 64), it jumps through `ErrorVector`, by default to its `Default` entry
-    ;; (on the 64 through `ReportErrorOrReady`); with <NUMBERED_ERRORS>, X is the error's number, its message is found
-    ;; through `ErrorMessageAddresses`, and the channels are reset whether or not one is selected.
+    ;; <BASIC_RAM_VECTORS> (the VIC-20 and the 64), it jumps through `ErrorVector`, which a program may change; by
+    ;; default it goes to `Default` (on the 64 to `ReportErrorOrReady`, which comes here for an error); with
+    ;; <NUMBERED_ERRORS>, X is the error's number, its message is found through `ErrorMessageAddresses`, and the
+    ;; channels are reset whether or not one is selected.
     ;; In: X = the message's offset in `ErrorMessages`, or with <NUMBERED_ERRORS> the error's number
     ;; See: <KernalResetChannels>, <PrintCharacter>, <ReportMessage>
     ;; Also: ERROR (M6502, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, CBM4S79, BV20, BC64)

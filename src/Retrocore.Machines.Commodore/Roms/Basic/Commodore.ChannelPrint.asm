@@ -112,7 +112,7 @@ CursorRight:
     ;; Sends A to the selected output channel unless output is suppressed.
     ;;
     ;; Where `localPosition` is 1 (BASIC 1), it tracks the screen column itself and calls its editor-ROM patch on an
-    ;; advance. Where `honorSuppression` is 0 (BASIC 4 and the VIC-20), output is never suppressed. With
+    ;; advance. Where `honorSuppression` is 0 (BASIC 4, the VIC-20 and the 64), output is never suppressed. With
     ;; <STANDARD_KERNAL>, it sends through `CheckedCharacterOut`, which reports the kernal's error. Every build sets
     ;; zero from A before returning.
     ;; In: A = character
@@ -221,9 +221,9 @@ Return:
     ;; Prints a carriage return and the line feed and padding this build needs.
     ;;
     ;; Where `localPosition` is 1 (BASIC 1), the screen's return also resets the column; where `channelLineFeed` is 1
-    ;; (BASIC 4) or 2 (the VIC-20, testing with `BIT`), only a channel with bit 7 set gets the line feed, so the
-    ;; complement at the end is of the line feed for such a channel, and for another of the channel number where it is
-    ;; 1 or of the return where it is 2; where `nullPadding` is 1 (BASIC 1), it sends as many zero bytes as its
+    ;; (BASIC 4) or 2 (the VIC-20 and the 64, testing with `BIT`), only a channel with bit 7 set gets the line feed, so
+    ;; the complement at the end is of the line feed for such a channel, and for another of the channel number where it
+    ;; is 1 or of the return where it is 2; where `nullPadding` is 1 (BASIC 1), it sends as many zero bytes as its
     ;; null-padding count holds, and the other builds complement A instead.
     ;; Entry:
     ;;   Finish = finishes the newline (padding, column, or A complemented); the shared <PrintString> enters here

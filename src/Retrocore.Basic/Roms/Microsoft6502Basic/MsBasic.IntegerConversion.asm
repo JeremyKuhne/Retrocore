@@ -10,7 +10,7 @@
 ; EvaluateNumber without the extra check; PET BASIC 2 and 4 use EvaluateExpression and the check.
 
 ;; Emits the prefix of the integer-conversion boundary constant.
-;; Parameters: fifthByte = optional, 1 (when given) to emit the constant's fifth byte, 0, as the VIC-20 does
+;; Parameters: fifthByte = optional, 1 (when given) to emit the constant's fifth byte, 0, as the VIC-20 and the 64 do
 .macro IntegerConversionBoundary fifthByte
 
 ;; The packed -32768 that <FacToInteger> compares with <Fac>: a four-byte prefix, or all five bytes where the build
@@ -88,8 +88,8 @@ MinimumInteger:
     ;; Converts <Fac> to a signed integer after the exponent and boundary checks.
     ;;
     ;; Exponents below $90 go directly to <Float::ToLongInteger>; otherwise <Float::Compare> must report equality with
-    ;; <MinimumInteger>. Where its fifth byte is the $20 after it (all builds but the VIC-20, which passes
-    ;; `fifthByte`), exact -32768 with a zero guard compares unequal, while the packed value $90 $80 $00 $00 $20
+    ;; <MinimumInteger>. Where its fifth byte is the $20 after it (all builds but the VIC-20 and the 64, which
+    ;; pass `fifthByte`), exact -32768 with a zero guard compares unequal, while the packed value $90 $80 $00 $00 $20
     ;; compares equal; with its own zero fifth byte, exact -32768 compares equal. <Float::Compare> also uses the
     ;; <FacExtension> guard in its last-byte comparison. <Float::ToLongInteger> rounds fractions down and the result
     ;; here is its low 16 bits.

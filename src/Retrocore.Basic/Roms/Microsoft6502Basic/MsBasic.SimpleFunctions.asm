@@ -10,7 +10,7 @@
 ;; Emits the free-space, position and integer-to-float entries.
 ;; Parameters: setCarry = 1 to set carry before the <ReturnByte> branch, 0 to leave it unchanged;
 ;;   cursorRead = optional, the operating system's routine that returns the cursor's column in Y when called with carry
-;;   set, for `POS` to call instead of reading <TerminalPosition> (the VIC-20's `KernalPlot`)
+;;   set, for `POS` to call instead of reading <TerminalPosition> (the VIC-20's and the 64's `KernalPlot`)
 .macro SimpleFunctions setCarry, cursorRead
     .assert setCarry = 0 || setCarry = 1, "setCarry must be 0 or 1."
 

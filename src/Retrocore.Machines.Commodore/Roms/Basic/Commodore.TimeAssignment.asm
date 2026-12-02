@@ -20,7 +20,7 @@ CLOCK_STRING_LENGTH = 6
     ;; reserved string variable). The string must be six characters, `HHMMSS`; it is converted to 60 Hz ticks
     ;; (sixtieths of a second), and the low three bytes of the integer are stored in <JiffyClock>
     ;; with interrupts off, so the clock interrupt never sees half of the new value (with <STANDARD_KERNAL>, the
-    ;; VIC-20's, by the kernal's `KernalSetClock`). The value is not checked against
+    ;; VIC-20's and the 64's, by the kernal's `KernalSetClock`). The value is not checked against
     ;; 24 hours: `TI$ = "999999"` sets the clock past a day. Nor are the digits checked as digits: <ClassifyCharacter>
     ;; is the reader's entry after its colon test, so it takes every byte from `0` up for a digit, with the value of
     ;; its distance from `0` (`A` counts 17), and rejects only the bytes below `0`. A space it skips by going on to

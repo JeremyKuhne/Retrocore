@@ -24,8 +24,8 @@ CURSOR_COLUMN_FROM_PLOT = 0
 OUTPUT_SUPPRESSION_FLAG = 1
 .endif
 .ifndef STANDARD_KERNAL
-;; 1 for the VIC-20's kernal: its jump table, status and clock, its errors returned with carry set, and BASIC's own
-;; `LOAD`, `SAVE`, `VERIFY`, `OPEN`, `CLOSE` and `SYS` over it.
+;; 1 for the VIC-20's and the 64's kernal: its jump table, status and clock, its errors returned with carry set, and
+;; BASIC's own `LOAD`, `SAVE`, `VERIFY`, `OPEN`, `CLOSE` and `SYS` over it.
 STANDARD_KERNAL = 0
 .endif
 .ifndef BASIC_RAM_VECTORS

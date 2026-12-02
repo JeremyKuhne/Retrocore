@@ -96,7 +96,7 @@ ERROR_PADDING5 = 0
 EXTENDED_DISK_VECTORS = 0
 .endif
 
-; The VIC-20's switches, which the modules read too.
+; The VIC-20's and the 64's switches, which the modules read too.
 .include "Commodore.Switches.asm"
 
 .ifndef STACK_LEVELS

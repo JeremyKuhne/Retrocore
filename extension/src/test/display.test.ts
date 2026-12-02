@@ -629,6 +629,20 @@ test("sharp scales are whole physical pixels per dot, in the screen's shape, as 
     assert.equal(size("trs80-model1", 700, 900, 1), null, "too small for 1x");
 });
 
+test("a 64 that changes VIC-II on NTSC sizes its screen again for the new chip's lines", () => {
+    const { window, byId } = loadPanel();
+    const frame = (lines: number): Record<string, unknown> => ({ data: {
+        machine: "c64", standard: "ntsc", rows: [""], cycles: 1, running: true,
+        video: { width: 384, height: lines, pixelFormat: "rgba", pixels: Buffer.alloc(384 * lines * 4).toString("base64") }
+    } });
+    const display = byId.get("display") as Element;
+    window.dispatch("message", frame(235));
+    const r8 = display.style.height;
+    window.dispatch("message", frame(234));
+    assert.notEqual(display.style.height, r8, "the 6567R56A's 234 lines size the screen afresh");
+    assert.equal(display.style.height, `${234 * Number.parseInt(r8, 10) / 235}px`, "at the same whole scale");
+});
+
 test("Scale starts sharp, sizes the screen, follows resizing, and keeps Fit with the panel's state", () => {
     const first = loadPanel();
     const display = first.byId.get("display") as Element;

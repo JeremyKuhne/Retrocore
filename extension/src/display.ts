@@ -373,8 +373,9 @@ window.addEventListener('message',event=>{
     if(event.data&&typeof event.data.basic==='boolean'){document.getElementById('basic').hidden=!event.data.basic;return;}
     if(event.data&&event.data.ended){showOff(event.data.ended);return;}
     off.hidden=true;
-    // A VIC-20 that changes standard changes its frame's size too.
-    const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard;
+    // A VIC-20 that changes standard changes its frame's size too, and a 64 that changes VIC-II its frame's lines.
+    const changed=lastFrame?.machine!==event.data?.machine||lastFrame?.model!==event.data?.model||lastFrame?.standard!==event.data?.standard
+        ||(event.data?.machine==='c64'&&c64Lines(lastFrame)!==c64Lines(event.data));
     lastFrame=event.data;draw(lastFrame);
     // A frame without it, as the Apple III's or the Color Computer's, is a machine with no Mockingboard.
     mockingboard=lastFrame?.mockingboard===true;
@@ -608,8 +609,8 @@ function watchRatio(){
 watchRatio();
 function showKeys(){
     layout();
-    // Keypad keys held as the machine, its model or its standard changed send nothing more: their keyup may not be the
-    // 64's.
+    // Keypad keys held as the machine, its model or its standard changed are not sent again: their keyup may not be
+    // the 64's.
     stickHeld.clear();
     for(const group of document.querySelectorAll('[data-machine]'))group.hidden=!group.dataset.machine.split(' ').includes(machine());
     const hint=board()?boardHint:(hints[machine()]??'');

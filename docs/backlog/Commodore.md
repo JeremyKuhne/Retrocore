@@ -788,7 +788,8 @@ Restore, Stop+Restore, Clr, Home, C= Shift, f1-f8, Joystick and Reset), its keys
 projects' catalog entry.
 
 - **Joystick** makes the numeric keypad a joystick in port 2, then port 1: 8, 2, 4 and 6 push it (7, 9, 1 and 3
-  diagonally), and 0, 5 or Enter fire, through `retro/joystick`. A game controller drives port 2 by default, or the port `joystickPort` names, from C4a.
+  diagonally), and 0, 5 or Enter fire, through `retro/joystick`. A game controller drives port 2 by default, or the
+  port `joystickPort` names, from C4a.
 - The extension's unit tests, the panel's fake-DOM tests and the VS Code editor suite (under xvfb) pass. The keypad
   joystick and key bar were not tried in a real editor window, which the container has no way to drive.
 

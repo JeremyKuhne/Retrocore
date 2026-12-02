@@ -119,7 +119,7 @@ export function group<T extends { id: string }>(hardware: HardwareRow[] | undefi
  * launch's are its project, its target and what the extension read of the target (retrocoreTarget, project.ts).
  */
 export const hardwareOptions = [
-    "machine", "model", "romDirectory", "rom", "revision", "ramKilobytes", "expansionInterface", "diskController",
+    "machine", "model", "romDirectory", "roms", "rom", "revision", "ramKilobytes", "expansionInterface", "diskController",
     "lowercase", "characterGenerator", "doubler", "cassette", "disks", "diskImage", "dos", "dosYear", "diskSectors",
     "diskBootRom", "diskSequencerRom", "sequencerLayout", "mockingboard", "mouse", "proFiles", "disk35", "disk35Images",
     "sound", "slot0", "monitor", "boardRevision", "firmwareCardRoms", "programmersAid", "softCard", "softCard3",

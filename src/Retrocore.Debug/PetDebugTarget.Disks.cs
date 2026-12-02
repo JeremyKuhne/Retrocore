@@ -81,11 +81,11 @@ internal sealed partial class PetDebugTarget
     ///   its drive 1, then the next unit's, a null leaving a drive empty. Disks without units connect as many units,
     ///   from 8, as they need. With neither, a BASIC 4 PET gets one unit as 8 when its ROMs are found, and an empty
     ///   <c>diskUnits</c> leaves it out. The ROMs are MAME's <c>c4040</c> or <c>c2040</c> set, in
-    ///   <c>driveRomDirectory</c>, else <c>romDirectory</c> or <c>RETROCORE_PET_ROMS</c>.
+    ///   <c>driveRomDirectory</c>, else the folder the PET's dumps came from.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
-    /// <param name="romDirectory">The PET's ROM directory, or null.</param>
+    /// <param name="romDirectory">The folder the PET's dumps came from, or null for the SDK's build.</param>
     /// <exception cref="ArgumentException">A number, model or path is invalid, or the ROMs are missing.</exception>
     internal void LaunchDisks(JsonObject args, string? romDirectory)
     {

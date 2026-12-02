@@ -17,6 +17,20 @@ the next round:
 - **Named machine profiles**, chosen from the dropdown or a status bar item. Agreed below, as favorites.
 - **Configuring from the Retro Devices view** before a session starts. Agreed below, as the powered-off machine.
 
+## Agreed: one ROM rule for every machine
+
+Every machine whose ROMs the SDK can build is to choose between MAME's dumps and that build by one rule,
+[`LaunchRoms`](../../src/Retrocore.Debug/LaunchRoms.cs), so the debug host, the Desktop, the tests and the DAP scripts
+never decide for themselves: the launch's `roms` option, `auto` (the default), `sdk` or `dumps`; then `romDirectory`,
+else the machine's `RETROCORE_*_ROMS` variable, which must hold the dumps; else the cache's `<machine>-roms/extract`
+folder, used when the dumps load from it; else the SDK's build, which `dumps` refuses.
+
+- **Done:** the PET, the VIC-20 and the 64 (phase C4f of the [Commodore plan](Commodore.md)).
+- **To follow:** the Apple II family, the Apple III, the Apple-1, the TRS-80 Model I, III, 4 and II families, the Color
+  Computer, the Kaypro II, the BBC Micro, the Atari 400 and 800, and the Altair 8800's PROMs, each with its tests and DAP
+  scripts passing no `romDirectory` of their own and `roms` where they need one kind. Each machine keeps its own variable
+  and folder; the Model 100, whose ROM has no SDK source, takes `roms` only as `dumps`.
+
 ## Agreed: the powered-off machine and favorites
 
 Status: **done.** The Retrocore activity bar's Machine and Drives views

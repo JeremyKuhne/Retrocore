@@ -411,7 +411,7 @@ internal sealed partial class PetDebugTarget
         [
             new("model", "Model", ModelName(machine.Model), "The launch's model: pet2001, pet2001-basic2, pet4032 or pet4032-business."),
             new("cpu", "Processor", "6502 at 1 MHz", "The board's processor, with the kernal's reset vector at $FFFC."),
-            new("rom", "ROM", RomText(), "The dumps in romDirectory or RETROCORE_PET_ROMS, under MAME's names; without them, built from the SDK's sources."),
+            new("rom", "ROM", RomText(), "MAME's dumps, from romDirectory, RETROCORE_PET_ROMS or the cache's pet-roms folder, or the SDK's build of the same chips; the launch's roms option chooses."),
             new("memory", "Memory", $"{ram} KB at $0000, 1 KB of video RAM at $8000", "The launch's ramKilobytes option: 4, 8, 16 or 32; 16 is the 4016."),
             new(
                 "video",

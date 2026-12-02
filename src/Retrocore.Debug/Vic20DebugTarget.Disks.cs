@@ -88,12 +88,12 @@ internal sealed partial class Vic20DebugTarget
     ///   default) or 1540; <c>disks</c> lists images (<c>.d64</c> or <c>.g64</c>) for those drives in the order
     ///   <c>diskUnits</c> lists them, a null leaving a drive empty. Disks without units connect as many drives, from 8,
     ///   as they need. With neither, no drive is connected, as a VIC-20 came without one. The ROMs are MAME's
-    ///   <c>c1541</c> (901229-06) or <c>c1540</c> set, in <c>driveRomDirectory</c>, else <c>romDirectory</c> or
-    ///   <c>RETROCORE_VIC20_ROMS</c>; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>.
+    ///   <c>c1541</c> (901229-06) or <c>c1540</c> set, in <c>driveRomDirectory</c>, else the folder the VIC-20's dumps
+    ///   came from; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
-    /// <param name="romDirectory">The VIC-20's ROM directory, or null.</param>
+    /// <param name="romDirectory">The folder the VIC-20's dumps came from, or null for the SDK's build.</param>
     /// <exception cref="ArgumentException">A number, model or path is invalid.</exception>
     /// <exception cref="IOException">MAME's set is missing and the SDK's DOS source cannot be read.</exception>
     /// <exception cref="InvalidDataException">MAME's set is missing and the SDK's DOS source has errors.</exception>

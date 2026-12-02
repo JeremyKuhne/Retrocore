@@ -1256,7 +1256,7 @@ by:
   unit's (without `diskUnits`, as many units as they need, from device 8, and on a 4032
   at least one; `[]` leaves it out). A 4040 runs
   its own DOS 2.0 and controller ROMs, MAME's `c4040` set, and a 2040 DOS 1.2, its
-  `c2040` set, from `driveRomDirectory`, else `romDirectory` or `RETROCORE_PET_ROMS`.
+  `c2040` set, from `driveRomDirectory`, else the folder the PET's dumps came from.
 
 BASIC, the screen editor and the kernal are the SDK sources `Basic1.asm`,
 `Basic2.asm` and `Basic4.asm`, `Editor1.asm`, `Editor2.asm` and `Editor4.asm`, and
@@ -1265,7 +1265,10 @@ chips, so the PET needs no external files, and debugging steps into the sources 
 modules. `basicSource: "macro10"` instead selects the original Microsoft source with the
 PET's `Basic1.mac`, `Basic2.mac` or `Basic4.mac` overlay. Dumps from `romDirectory` or `RETROCORE_PET_ROMS`, MAME's `pet2001`,
 `pet2001n`, `pet4016` and `pet4032b` chips, in the folder or its folder for the set,
-replace the sources' ROMs when given.
+replace the sources' ROMs when given, and without either, those in the cache's
+`pet-roms/extract` folder when they load. `roms` chooses: `auto` (the default), `sdk`
+to build from the sources whatever dumps there are, or `dumps` to refuse the launch
+without them.
 
 A `program` that is a `.prg` loads where its first two bytes say. One at `$0401` is a
 BASIC program: BASIC's pointers are set and `RUN` is typed (`"run": false` leaves it
@@ -1323,8 +1326,8 @@ cycle counts and `Keeps:` checks. The machine is configured by:
   and `diskModel`, `1541` (the default) or `1540`; `disks`: `.d64` or `.g64` images for
   those drives in the order `diskUnits` lists them (without `diskUnits`, as many drives
   as they need, from device 8). Each drive runs its own DOS on its own 6502, from MAME's
-  `c1541` set (901229-06) or `c1540` set, in `driveRomDirectory`, else `romDirectory`
-  or `RETROCORE_VIC20_ROMS`.
+  `c1541` set (901229-06) or `c1540` set, in `driveRomDirectory`, else the folder the
+  VIC-20's dumps came from.
 
 BASIC, the kernal and the character ROM are the SDK sources `Vic20/Basic.asm`,
 `Vic20/Kernal.asm` and `Vic20/CharacterGenerator.asm`, which assemble byte-identically
@@ -1332,7 +1335,8 @@ to the chips, so the VIC-20 needs no external files, and debugging steps into th
 sources as ROM modules: BASIC in the shared Commodore and Microsoft modules, through its
 end in the kernal's chip, and the kernal in its own files. Dumps from `romDirectory` or
 `RETROCORE_VIC20_ROMS`, MAME's `vic20` or `vic20p` chips, in the folder or its folder
-for the set, replace the sources' ROMs when given.
+for the set, replace the sources' ROMs when given, and without either, those in the
+cache's `vic20-roms/extract` folder when they load; `roms` chooses, as on the PET.
 
 A `program` that is a `.prg` loads as the kernal's LOAD does. A BASIC program, one at
 BASIC's start on some VIC-20 (`$0401`, `$1001` or `$1201`), moves to this machine's
@@ -1364,9 +1368,10 @@ changed disk, which saves back to its D64 or G64 image.
 
 `"machine": "c64"` debugs a 64, with the same source debugging, 6502 call stack, cycle
 counts and `Keeps:` checks. Its ROMs are MAME's `c64` set (BASIC 901226-01, the kernal
-901227-01, -02 or -03, and the characters 901225-01), from `romDirectory` or
-`RETROCORE_C64_ROMS`, in the folder or its `c64` folder: the SDK has sources of BASIC and
-the characters but not yet of the kernal. Debugging steps into BASIC's source,
+901227-01, -02 or -03, and the characters 901225-01), from `romDirectory`,
+`RETROCORE_C64_ROMS` or the cache's `c64-roms/extract`, in the folder or its `c64`
+folder; without them, the SDK's build of the same chips, and `roms` chooses, as on the
+PET. Debugging steps into BASIC's source,
 `C64/Basic.asm` and the shared modules: its chip's part while BASIC is mapped, and its
 part of the kernal's chip while the kernal is. The machine is configured by:
 

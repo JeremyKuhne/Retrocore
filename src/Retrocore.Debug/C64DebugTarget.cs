@@ -91,6 +91,11 @@ internal sealed partial class C64DebugTarget
     /// </summary>
     internal int KernalRevision { get; set; } = 3;
 
+    /// <summary>
+    ///  Gets or sets whether the ROMs were built from the SDK's sources rather than loaded from dumps.
+    /// </summary>
+    internal bool SdkRoms { get; set; }
+
     /// <inheritdoc/>
     public string ThreadName => _machine.Model == VicIIModel.Mos6569 ? "C64 (PAL) 6510" : "C64 6510";
 
@@ -395,9 +400,9 @@ internal sealed partial class C64DebugTarget
             new(
                 "rom",
                 "ROM",
-                $"BASIC 2 901226-01 and kernal 901227-0{KernalRevision}",
-                "The dumps in romDirectory or RETROCORE_C64_ROMS, under MAME's names; the launch's kernal option "
-                    + "chooses the revision."),
+                $"BASIC 2 901226-01 and kernal 901227-0{KernalRevision}" + (SdkRoms ? ", from the SDK's sources" : ""),
+                "MAME's dumps, from romDirectory, RETROCORE_C64_ROMS or the cache's c64-roms folder, or the SDK's build "
+                    + "of the same chips; the launch's roms option chooses, and its kernal option the revision."),
             new(
                 "memory",
                 "Memory",

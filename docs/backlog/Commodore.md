@@ -1005,6 +1005,17 @@ parsing moved into DiskUnits, and DiskState gained a static overload that takes 
 messages. Still to come: C4f, one ROM rule for the Commodores; C4g, the kernal at source level and the DAP scripts in
 CI; and C4h, `.tap` and `.crt` with C2's Datasette and cartridges, now on `main`.
 
+**C4f built 2026-12-02.** One ROM rule for the PET, the VIC-20 and the 64,
+[`LaunchRoms`](../../src/Retrocore.Debug/LaunchRoms.cs): the launch's `roms` (`auto`, the default, `sdk` or `dumps`);
+then `romDirectory`, else the machine's variable, which must hold MAME's dumps; else the cache's `pet-roms`,
+`vic20-roms` or `c64-roms` `extract` folder, used when the dumps load from it; else the SDK's build, which `dumps`
+refuses. The 64 now runs from the SDK's build of BASIC, the kernal and the characters (`C64SdkModules.BuildRoms`)
+without dumps, and the Machine view's ROM row says which. The drives look for their ROMs beside the machine's dumps. The
+64's debugger tests and DAP scripts, like the PET's and the VIC-20's, pass no `romDirectory` of their own and assert
+what the dumps and the SDK's build share, with `roms` where a check needs one kind; the Desktop already passed none. The
+other machines are to follow the same rule ([MachineLaunch.md](MachineLaunch.md#agreed-one-rom-rule-for-every-machine)).
+PGO: no refresh; only the debug host's launch changed, and no 6502, Apple II, emulation or Desktop path.
+
 ### The Commodore 128
 
 #### D1. C128 mode

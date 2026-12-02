@@ -702,7 +702,7 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   interrupt two cycles after a read takes back one due. A 6526's timer B underflowing in the cycle of a read still
   interrupts but hides its flag from the next read (cia-timer-oldcias), where it had been dropped. With these, all
   of VICE's CIA programs the list chooses pass.
-- Of the 727 tests, 634 pass, 26 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 635 pass, 25 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly the VIC-II's sprite timing, light pen and raster details, which most
   of the screenshot programs show.
@@ -734,6 +734,11 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   it, in place of light grey. With it, colorfetchbug's main2, main3 and main4, flibug's blackmail-ee and
   blackmail-fixed, and fldscroll-2A-60 and -2B-60 pass; colorfetchbug's main still differs in 7 dots of line `$30`'s
   first characters.
+- The VIC-II compares the raster counter with the compare value once a cycle, before the processor's access, and raises
+  the raster interrupt only as they start to match, as VICE has it: a compare value written as the line being drawn
+  raises it in the next cycle, not at the write, and the match no longer resets at each line's start. So a compare value
+  written as the next line in a line's last cycle never stops matching and raises none, which rasterirq_hold measures,
+  holding the flag clear while it rewrites the compare value line by line; it now passes.
 - A sprite's multicolour flip-flop clears when its multicolour bit changes, as the bits reach the sequencer, so on a
   switch from hires to multicolour its first pair comes a shift later (two dots with X expansion), as VICE's spritesplit
   ss-hires-mc and ss-hires-mc-exp show on the 6569; with them all 17 spritesplit programs pass on the 6569. The one

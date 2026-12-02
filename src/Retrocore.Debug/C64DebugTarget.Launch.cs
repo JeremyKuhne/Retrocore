@@ -30,8 +30,8 @@ internal sealed partial class C64DebugTarget
     ///   the port <c>joystickPort</c> names, and the second in the other.
     ///  </para>
     ///  <para>
-    ///   BASIC's thread takes its addresses from the VIC-20's BASIC source in the SDK, or in <c>sdkRoms</c>, which the
-    ///   64's BASIC shares (<see cref="C64BasicSymbols"/>).
+    ///   BASIC's thread takes its addresses from the SDK's source of the 64's BASIC, <c>C64/Basic.asm</c>, beside the
+    ///   debug host or in <c>sdkRoms</c>, when it builds the machine's BASIC.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -119,20 +119,10 @@ internal sealed partial class C64DebugTarget
         target.SetSound(args.String("sound") ?? "speaker");
         target.StartControllers(args);
 
-        // BASIC's addresses, from the VIC-20's BASIC, which the 64's is moved; a BASIC that is not gets no thread.
+        // BASIC's addresses, from the SDK's source of the 64's BASIC when it builds this machine's ROM; another BASIC
+        // gets no thread.
         string? sources = args.String("sdkRoms") is { } given ? Path.GetFullPath(given) : null;
-        string sdk = Vic20DebugTarget.SdkDirectory(sources);
-        if (File.Exists(Path.Join(sdk, "Basic.asm")))
-        {
-            Assembler.AssemblyResult vic20 = Vic20SdkModules.AssembleBasic(sdk, VicVideoStandard.Ntsc);
-            Dictionary<string, long> symbols = C64BasicSymbols.FromVic20(vic20.SymbolsWithHistoricalNames);
-            C64Bus bus = machine.Bus;
-            Func<ushort, byte> rom = address => bus.PeekRom(C64Bank.Basic, address) ?? 0;
-            if (C64BasicSymbols.Matches(vic20.Sections[0].Bytes.Span, symbols, rom))
-            {
-                target.SetBasicSymbols(symbols);
-            }
-        }
+        target.SetBasicSymbols(SdkDirectory(sources));
 
         // Power-up's reset sequence takes seven cycles, after which the kernal's first instruction is next.
         machine.Run(7);

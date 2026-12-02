@@ -258,11 +258,38 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   None yet: the 64's BASIC and kernal sources are phase C3's.
+    ///   BASIC debugs against <c>C64/Basic.asm</c> when its build for the machine's kernal revision is the machine's
+    ///   BASIC, as two modules over the one assembly: its chip at <c>$A000-$BFFF</c>, which applies while the PLA maps
+    ///   BASIC there, and its part of the kernal's chip from <c>$E000</c>, which applies while the PLA maps the kernal.
+    ///   So a breakpoint on a line of BASIC's source stops only while the chip that holds the line is mapped, not in a
+    ///   copy of BASIC a program has made in the RAM under it. The kernal has no source until phase C3b.
     ///  </para>
     /// </remarks>
     public void AddSdkModules(DebugInfo debug, string? directory)
     {
+        string sdk = SdkDirectory(directory);
+        if (sdk != _basicSdk) { SetBasicSymbols(sdk); }
+        if (_basicAssembly is not { } basic) { return; }
+        SourceMapModule whole = new(basic, area: null, collapseSingleStatementMacros: true);
+        int chipEnd = C64SdkModules.BasicOrigin + C64SdkModules.ChipSize;
+        debug.Add(new RangeModule(whole, basic, C64MemoryArea.Basic, C64SdkModules.BasicOrigin, chipEnd));
+        int partEnd = C64SdkModules.BasicEnd(KernalRevision);
+        debug.Add(new RangeModule(whole, basic, C64MemoryArea.Kernal, C64SdkModules.KernalChipOrigin, partEnd));
+    }
+
+    /// <summary>
+    ///  Gets the directory of the 64's ROM sources: a directory that holds them, its <c>C64</c> folder, or its
+    ///  <c>Pet/C64</c> folder.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the debug host.</param>
+    /// <returns>The directory.</returns>
+    internal static string SdkDirectory(string? directory)
+    {
+        if (directory is null) { return C64SdkModules.RomDirectory; }
+        string c64 = Path.Join(directory, "C64");
+        if (Directory.Exists(c64)) { return c64; }
+        string pet = Path.Join(directory, "Pet", "C64");
+        return Directory.Exists(pet) ? pet : directory;
     }
 
     /// <inheritdoc/>

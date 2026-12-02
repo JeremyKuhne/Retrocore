@@ -1811,7 +1811,7 @@ internal sealed partial class DebugSession
             {
                 bool before = topic.Kind == DocumentationKind.Routine && topic.Value is { } value && value <= pc;
                 if (!before || (best is { } found && found.Topic.Value >= topic.Value)) { continue; }
-                if (DebugInfo.Active(module, view, pc)) { best = (topic, module); }
+                if (module.DocumentsAt(pc) && DebugInfo.Active(module, view, pc)) { best = (topic, module); }
             }
         }
 

@@ -402,6 +402,14 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
     byte IVicIIMemory.FetchColour(int index) => _colourRam[index & 0x3FF];
 
     /// <inheritdoc/>
+    byte IVicIIMemory.ProcessorByte() => ProgramCounter is { } counter ? _ram[counter()] : (byte)0xFF;
+
+    /// <summary>
+    ///  Gets or sets what reads the processor's program counter, for the VIC-II's c-accesses before it has the bus.
+    /// </summary>
+    internal Func<ushort>? ProgramCounter { get; set; }
+
+    /// <inheritdoc/>
     bool IVicIIMemory.IsCharacterRom(int address) =>
         C64Pla.Video(address & 0x3FFF, (Cia2.PortAOutput & 1) != 0, _lines) == C64Bank.CharacterRom;
 

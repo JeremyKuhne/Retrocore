@@ -13,20 +13,21 @@ namespace Retrocore.Machines.Commodore.C64;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Each <see cref="Tick"/> is one cycle, numbered from 1 as in Christian Bauer's VIC-II article, whose description
-///   of the chip's counters this follows: VC, VCBASE, RC and VMLI, the display and idle states, and the bad line
-///   condition (a line from <c>$30</c> to <c>$F7</c> whose low three bits are YSCROLL's, in a frame whose line
-///   <c>$30</c>, or the first cycle of line <c>$31</c>, had DEN set). On a bad line BA falls for cycles 12-54,
-///   holding the processor at its next read, and three cycles after BA falls the chip takes the bus for both halves of
-///   the cycle, to cycle 54, to read the characters and their colours into the line buffer at VMLI from VC (the
-///   c-accesses); a c-access before then, when the condition comes late in a line, reads <c>$FF</c> and light grey.
-///   In the first half of cycles 16-55 it reads the graphics (the g-accesses); in display state they read the line
-///   buffer at VMLI and step VC and VMLI, and in idle state they read <c>$3FFF</c> (<c>$39FF</c> with ECM). The
-///   condition turns display state on after its cycle's g-access, so in idle state a bad line that comes late leaves
-///   its first cycle's g-access idle, as VICE's dmadelay programs measure, and that g-access reads <c>$38FF</c>, as
-///   its vsp-tester measures on the 6569 and 6567R8; in display state, as FLI makes it, that
-///   g-access reads a slot no c-access has filled yet, which keeps what the last bad line left there, as on the chip.
-///   Cycles 11-15 refresh the DRAM, and the others read <c>$3FFF</c>.
+///   Each <see cref="Tick"/> is one cycle, numbered from 1 as in Christian Bauer's VIC-II article, whose description of
+///   the chip's counters this follows: VC, VCBASE, RC and VMLI, the display and idle states, and the bad line condition
+///   (a line from <c>$30</c> to <c>$F7</c> whose low three bits are YSCROLL's, in a frame whose line <c>$30</c>, or the
+///   first cycle of line <c>$31</c>, had DEN set). On a bad line BA falls for cycles 12-54, holding the processor at
+///   its next read, and three cycles after BA falls the chip takes the bus for both halves of the cycle, to cycle 54,
+///   to read the characters and their colours into the line buffer at VMLI from VC (the c-accesses); a c-access before
+///   then, when the condition comes late in a line, reads <c>$FF</c>, and its colour from the processor's side of the
+///   bus, the low four bits of the byte of RAM at the processor's program counter, as VICE's colorfetchbug, flibug and
+///   fldscroll programs measure. In the first half of cycles 16-55 it reads the graphics (the g-accesses); in display
+///   state they read the line buffer at VMLI and step VC and VMLI, and in idle state they read <c>$3FFF</c>
+///   (<c>$39FF</c> with ECM). The condition turns display state on after its cycle's g-access, so in idle state a bad
+///   line that comes late leaves its first cycle's g-access idle, as VICE's dmadelay programs measure, and that
+///   g-access reads <c>$38FF</c>, as its vsp-tester measures on the 6569 and 6567R8; in display state, as FLI makes it,
+///   that g-access reads a slot no c-access has filled yet, which keeps what the last bad line left there, as on the
+///   chip. Cycles 11-15 refresh the DRAM, and the others read <c>$3FFF</c>.
 ///  </para>
 ///  <para>
 ///   Each sprite has a p-access, its pointer from the video matrix's last eight bytes, in the first half of its cycle
@@ -614,12 +615,12 @@ public sealed class VicII : IVideoSource
         }
 
         // The second half: on a bad line, a c-access into the line buffer at VMLI, from VC. Until the chip has the bus
-        // it reads $FF, and light grey from colour RAM's lines. A sprite's s-accesses take the second halves of its
-        // p-access's cycle and the next.
+        // it reads $FF, and its colour from the byte of RAM at the processor's program counter. A sprite's s-accesses
+        // take the second halves of its p-access's cycle and the next.
         if (badLine && cycle is >= 15 and <= 54)
         {
             _characters[_vmli] = ProcessorOffBus ? _memory.Fetch(ScreenAddress | _vc) : (byte)0xFF;
-            _colours[_vmli] = ProcessorOffBus ? (byte)(_memory.FetchColour(_vc) & 0x0F) : (byte)0x0F;
+            _colours[_vmli] = (byte)((ProcessorOffBus ? _memory.FetchColour(_vc) : _memory.ProcessorByte()) & 0x0F);
         }
         else if (_pointerCycle[cycle] is int first and >= 0)
         {

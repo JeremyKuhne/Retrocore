@@ -2,11 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Assembler;
 using Retrocore.Basic;
 using Retrocore.Debug;
 using Retrocore.Machines;
-using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Devices;
@@ -67,11 +65,12 @@ public sealed class C64DebugTargetTests
     }
 
     /// <summary>
-    ///  The 64's BASIC is the VIC-20's moved down <c>$2000</c>: its statement and error addresses taken from the
-    ///  VIC-20's source match the 64's ROM, and its pointers are the VIC-20's, with programs from <c>$0801</c>.
+    ///  The 64's BASIC's dialect is the VIC-20's, with programs from <c>$0801</c>, and the BASIC thread's addresses
+    ///  come from the SDK's source of the 64's BASIC, which builds the machine's ROM; sources that do not build it give
+    ///  no BASIC thread.
     /// </summary>
     [TestMethod]
-    public void BasicIsTheVic20sMoved()
+    public void BasicComesFromItsOwnSource()
     {
         BasicDialect c64 = BasicDialect.C64Basic;
         c64.Keywords.Should().Equal(BasicDialect.Vic20Basic.Keywords);
@@ -81,30 +80,73 @@ public sealed class C64DebugTargetTests
         c64.DisplayName.Should().Be("Commodore BASIC 2 (64)");
         c64.Name.Should().Be("cbmbasic");
 
-        string sdk = Vic20DebugTarget.SdkDirectory(directory: null);
-        AssemblyResult vic20 = Vic20SdkModules.AssembleBasic(sdk, VicVideoStandard.Ntsc);
-        Dictionary<string, long> symbols = C64BasicSymbols.FromVic20(vic20.SymbolsWithHistoricalNames);
-
-        // $03-$03FF as they are, BASIC's chip moved down $2000, and USR's jump at $00-$02, where the 64 has its
-        // 6510's port, and BASIC's part of the kernal's chip, which the 64 has elsewhere, left out.
-        foreach ((string name, long value) in vic20.SymbolsWithHistoricalNames)
+        foreach (int revision in (int[])[1, 2, 3])
         {
-            long? expected = value switch
-            {
-                >= 3 and < 0x0400 => value,
-                >= 0xC000 and < 0xE000 => value - 0x2000,
-                _ => null
-            };
-
-            symbols.GetValueOrDefault(name, -1).Should().Be(expected ?? -1, name);
+            C64DebugTarget target = Launch(new() { ["kernal"] = revision });
+            target.Basic.Should().BeSameAs(c64);
+            target.HasBasicSource.Should().BeTrue($"C64/Basic.asm builds BASIC with kernal 901227-0{revision}");
+            (target.BasicRom?.Gone ?? 0).Should().Be(0xA7E1, "GONE, where the 64's BASIC starts a statement");
         }
 
+        string empty = Path.Join(Path.GetTempPath(), $"retrocore-c64-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(empty);
+        try
+        {
+            Launch(new() { ["sdkRoms"] = empty }).HasBasicSource.Should().BeFalse("no source, no BASIC thread");
+        }
+        finally
+        {
+            Directory.Delete(empty);
+        }
+
+        // A Basic.asm that is another BASIC, the VIC-20's, does not build the 64's ROM.
+        bool other = Launch(new() { ["sdkRoms"] = Vic20SdkModules.RomDirectory }).HasBasicSource;
+        other.Should().BeFalse("the VIC-20's BASIC is not the 64's ROM");
+    }
+
+    /// <summary>
+    ///  BASIC's source debugs as two modules over its one assembly: its chip at <c>$A000</c> while the PLA maps BASIC,
+    ///  and its part of the kernal's chip from <c>$E000</c> to its end for the kernal's revision while the PLA maps the
+    ///  kernal, so a copy of BASIC in the RAM under either has no source.
+    /// </summary>
+    [TestMethod]
+    public void BasicSourceFollowsTheChipsMapped()
+    {
+        // With kernal 901227-01, BASIC's part ends at $E4AC, before -02's and -03's patch for PRINT#.
+        C64DebugTarget first = Launch(new() { ["kernal"] = 1 });
+        DebugInfo early = new();
+        first.AddSdkModules(early, directory: null);
+        early.Position(first, 0xE4AC).Should().NotBeNull("BASIC's last byte with kernal 901227-01");
+        early.Position(first, 0xE4AD).Should().BeNull("the kernal's own code");
+
         C64DebugTarget target = Launch([]);
-        target.Basic.Should().BeSameAs(c64);
-        target.BasicRom.Should().NotBeNull("the 64's ROM matches the VIC-20's BASIC moved");
-        target.BasicRom?.Gone.Should().Be(0xA7E1, "GONE, the VIC-20's at $C7E1, moved");
-        bool other = C64BasicSymbols.Matches(vic20.Sections[0].Bytes.Span, symbols, _ => 0xEA);
-        other.Should().BeFalse("another ROM gets no BASIC thread");
+        target.Boot(3);
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, directory: null);
+        debug.Modules.Select(module => module.Area).Should().Equal(C64MemoryArea.Basic, C64MemoryArea.Kernal);
+
+        ushort gone = (ushort)(target.BasicRom?.Gone ?? 0);
+        debug.Position(target, gone).Should().NotBeNull("BASIC is mapped");
+        debug.Position(target, 0xE000).Should().NotBeNull("BASIC goes on in the kernal's chip, which is mapped");
+        const string patchEnd = "BASIC's last byte with kernal 901227-03, after its PRINT# patch";
+        debug.Position(target, 0xE4B6).Should().NotBeNull(patchEnd);
+        debug.Position(target, 0xE4B7).Should().BeNull("the kernal's own code has no source yet");
+
+        // BASIC copied into the RAM under it, and both ROMs mapped out: the same bytes, but no source.
+        C64Bus bus = target.Machine.Bus;
+        for (int address = 0xA000; address < 0x10000; address++)
+        {
+            byte? rom = bus.PeekRom(C64Bank.Basic, (ushort)address) ?? bus.PeekRom(C64Bank.Kernal, (ushort)address);
+            if (rom is { } value)
+            {
+                bus.Load((ushort)address, [value]);
+            }
+        }
+
+        bus.Write(0x01, 0x34);
+        target.Peek(gone).Should().Be(bus.PeekRom(C64Bank.Basic, gone) ?? 0, "RAM holds BASIC's bytes");
+        debug.Position(target, gone).Should().BeNull("RAM is mapped, not BASIC");
+        debug.Position(target, 0xE000).Should().BeNull("RAM is mapped, not the kernal");
     }
 
     /// <summary>

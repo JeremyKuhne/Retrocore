@@ -1366,8 +1366,9 @@ changed disk, which saves back to its D64 or G64 image.
 counts and `Keeps:` checks. Its ROMs are MAME's `c64` set (BASIC 901226-01, the kernal
 901227-01, -02 or -03, and the characters 901225-01), from `romDirectory` or
 `RETROCORE_C64_ROMS`, in the folder or its `c64` folder: the SDK has sources of BASIC and
-the characters but not yet of the kernal, and the debugger steps through BASIC's source
-only from phase C4d. The machine is configured by:
+the characters but not yet of the kernal. Debugging steps into BASIC's source,
+`C64/Basic.asm` and the shared modules: its chip's part while BASIC is mapped, and its
+part of the kernal's chip while the kernal is. The machine is configured by:
 
 - `video`: `ntsc` (the default: the 6567R8 and a 1.02 MHz 6510) or `pal` (the 6569 and a
   0.99 MHz 6510), and `vicModel` `6567r56a` for the first NTSC VIC-II;

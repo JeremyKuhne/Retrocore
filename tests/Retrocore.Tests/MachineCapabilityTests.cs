@@ -106,8 +106,8 @@ public class MachineCapabilityTests
 
     /// <summary>
     ///  Every machine has every capability but sound, which only the machines with a speaker or a sound chip the
-    ///  debugger plays have, the key matrix, which only the Atari and the VIC-20 have, and port inspection, which only
-    ///  the CPUs with an I/O space whose devices can be read without side effects have.
+    ///  debugger plays have, the key matrix, which only the Atari, the VIC-20 and the 64 have, and port inspection,
+    ///  which only the CPUs with an I/O space whose devices can be read without side effects have.
     /// </summary>
     /// <param name="id">The machine.</param>
     [TestMethod]
@@ -120,7 +120,7 @@ public class MachineCapabilityTests
         machine.Should().BeAssignableTo<IKeyboard>();
         machine.Should().BeAssignableTo<IMemoryInspection>();
         (machine is IAudioSource).Should().Be(s_channels.ContainsKey(id));
-        (machine is IKeyMatrix).Should().Be(id is "atari800" or "vic20");
+        (machine is IKeyMatrix).Should().Be(id is "atari800" or "vic20" or "c64");
         (machine is IPortInspection).Should().Be(id is "altair" or "trs80-model100");
         ((IMachineLifecycle)machine).Supported.Should().Be(s_resets.GetValueOrDefault(id, ResetKind.Warm));
     }

@@ -747,6 +747,40 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   bar, joystick on the host's keys or a game controller, the Desktop, `docs/C64.md` and DAP scripts.
 - **Done when** as for the VIC-20.
 
+**C4 started 2026-12-02**, in parallel with C2 and C3, so built in steps, each a pull request reviewed before the next,
+as V6 was:
+
+1. **C4a. The debug host.** `C64DebugTarget`, its banks and the Chips scope, BASIC's thread, the joysticks, and the DAP
+   scripts.
+2. **C4b. The extension.** The `c64` entry, launch schema, Start Machine for a source, a `.prg` or a `.bas`, the key
+   bar, the joystick on the host's keys, and the projects' catalog entry.
+3. **C4c. The Desktop and the docs.** The catalog entry, icon, key map, key bar and joystick, `docs/C64.md`, and the
+   Desktop's PGO decision.
+4. **C4d. Tape, cartridges and disks**, `.tap`, `.crt`, `.d64` and `.g64` in Start Machine and the Machine view, once
+   C2's pieces are on `main`.
+
+Until C3's sources are on `main`, the 64 runs MAME's `c64` set only (`romDirectory` or `RETROCORE_C64_ROMS`), so its
+DAP scripts are not in CI, which has no dumps, and the 64's BASIC and kernal have no source of their own to step
+through.
+
+**C4a built 2026-12-02.** `C64DebugTarget` (machine `c64`), `C64BasicSymbols`, `C64CharacterSet`, and the debugger's
+Chips scope (`DebugChip`), with `C64DebugTargetTests`, `tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`.
+
+- Launch options: `video` (`ntsc` or `pal`), `vicModel` (`6567r56a` for the first NTSC chip), `kernal` (1-3), `sid`
+  (`6581` or `8580`), `cia` (`6526` or `8521`), `sound`, `romDirectory`, `controllers` and `joystickPort`.
+- The banks `ram`, `basic`, `kernal`, `char` and `io` read their own bytes wherever the PLA maps them, so a breakpoint
+  at `basic:$A7AE` stops only while BASIC is mapped and one at `ram:$A7AE` only while RAM is; the Memory view names
+  `$8000`, `$A000`, `$D000` and `$E000` by what is mapped there now, and writes under the ROMs reach RAM.
+- The Chips scope, under the top frame, lists the VIC-II's, SID's and both CIAs' registers, decoded, with what no read
+  shows: the raster compare, the timers' latches, the interrupt masks, the TOD alarm and the SID's write-only registers.
+- BASIC's thread, from the SDK's VIC-20 BASIC source: the 64's BASIC is the VIC-20's moved down `$2000` (all but 34 of
+  its 8,192 bytes, which `C64BasicSymbols` describes), with the same page zero but for USR's jump, so its names are the
+  VIC-20's moved, checked against the running ROM. The thread is there while BASIC is mapped. `BasicDialect.C64Basic` is
+  the VIC-20's with programs from `$0801` and two 40-column rows; a `.prg` at `$0801` is linked where BASIC starts.
+- The joysticks: game controllers drive port 2 (or `joystickPort`), the second the other port, and `retro/joystick`
+  holds a port's switches from the display's keys. RESTORE, RUN/STOP with RESTORE, and SHIFT with the Commodore key are
+  the key codes 256-258, as on the VIC-20.
+
 ### The Commodore 128
 
 #### D1. C128 mode

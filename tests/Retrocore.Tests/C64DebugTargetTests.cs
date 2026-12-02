@@ -1,0 +1,359 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Assembler;
+using Retrocore.Basic;
+using Retrocore.Debug;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore;
+using Retrocore.Machines.Commodore.C64;
+using Retrocore.Machines.Devices;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The 64 under the debugger, on MAME's <c>c64</c> set (in <c>RETROCORE_C64_ROMS</c>): its launch options, the keys
+///  that type nothing, its BASIC's addresses taken from the VIC-20's, its errors and screen, the banks the PLA maps,
+///  the chips' registers, the joysticks and what the Machine view says.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Without the dumps, the tests that run the machine are inconclusive. <c>tools/Test-C64Dap.mjs</c> and
+///   <c>tools/Test-C64BasicDap.mjs</c> run the target through the debug adapter.
+///  </para>
+/// </remarks>
+[TestClass]
+public sealed class C64DebugTargetTests
+{
+    /// <summary>
+    ///  A launch refuses a video standard, chip, kernal or port it does not know, and says where the ROMs go when it
+    ///  has none.
+    /// </summary>
+    [TestMethod]
+    public void LaunchRefusesWhatItDoesNotKnow()
+    {
+        Refuses(new() { ["video"] = "secam" }, "video must be ntsc or pal.");
+        Refuses(
+            new() { ["vicModel"] = "6569" },
+            "vicModel is 6567r8 or 6567r56a with video ntsc, and 6569 with video pal.");
+
+        Refuses(new() { ["vicModel"] = "8562" }, "vicModel must be 6567r8, 6567r56a or 6569.");
+        Refuses(new() { ["kernal"] = 4 }, "kernal must be 1, 2 or 3.");
+        Refuses(new() { ["sid"] = "6582" }, "sid must be 6581 or 8580.");
+        Refuses(new() { ["cia"] = "6526a" }, "cia must be 6526 or 8521.");
+        Refuses(new() { ["joystickPort"] = 3 }, "joystickPort must be 1 or 2.");
+        string empty = Path.Join(Path.GetTempPath(), $"retrocore-c64-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(empty);
+        try
+        {
+            string missing = "901226-01.u3 is missing; romDirectory needs MAME's c64 ROM set.";
+            Refuses(new() { ["romDirectory"] = empty }, missing);
+        }
+        finally
+        {
+            Directory.Delete(empty);
+        }
+
+        static void Refuses(JsonObject args, string message)
+        {
+            args["controllers"] = false;
+            Action launch = () => C64DebugTarget.Launch(args).Dispose();
+            launch.Should().Throw<ArgumentException>().WithMessage(message);
+        }
+    }
+
+    /// <summary>
+    ///  The 64's BASIC is the VIC-20's moved down <c>$2000</c>: its statement and error addresses taken from the
+    ///  VIC-20's source match the 64's ROM, and its pointers are the VIC-20's, with programs from <c>$0801</c>.
+    /// </summary>
+    [TestMethod]
+    public void BasicIsTheVic20sMoved()
+    {
+        BasicDialect c64 = BasicDialect.C64Basic;
+        c64.Keywords.Should().Equal(BasicDialect.Vic20Basic.Keywords);
+        c64.Pointers.Should().Be(BasicDialect.Vic20Basic.Pointers);
+        c64.DefaultLoadAddress.Should().Be(0x0801);
+        c64.InputLimit.Should().Be(80);
+        c64.DisplayName.Should().Be("Commodore BASIC 2 (64)");
+        c64.Name.Should().Be("cbmbasic");
+
+        string sdk = Vic20DebugTarget.SdkDirectory(directory: null);
+        AssemblyResult vic20 = Vic20SdkModules.AssembleBasic(sdk, VicVideoStandard.Ntsc);
+        Dictionary<string, long> symbols = C64BasicSymbols.FromVic20(vic20.SymbolsWithHistoricalNames);
+
+        // $03-$03FF as they are, BASIC's chip moved down $2000, and USR's jump at $00-$02, where the 64 has its
+        // 6510's port, and BASIC's part of the kernal's chip, which the 64 has elsewhere, left out.
+        foreach ((string name, long value) in vic20.SymbolsWithHistoricalNames)
+        {
+            long? expected = value switch
+            {
+                >= 3 and < 0x0400 => value,
+                >= 0xC000 and < 0xE000 => value - 0x2000,
+                _ => null
+            };
+
+            symbols.GetValueOrDefault(name, -1).Should().Be(expected ?? -1, name);
+        }
+
+        C64DebugTarget target = Launch([]);
+        target.Basic.Should().BeSameAs(c64);
+        target.BasicRom.Should().NotBeNull("the 64's ROM matches the VIC-20's BASIC moved");
+        target.BasicRom?.Gone.Should().Be(0xA7E1, "GONE, the VIC-20's at $C7E1, moved");
+        bool other = C64BasicSymbols.Matches(vic20.Sections[0].Bytes.Span, symbols, _ => 0xEA);
+        other.Should().BeFalse("another ROM gets no BASIC thread");
+    }
+
+    /// <summary>
+    ///  Booted, the screen reads as text through the target's character set, and an error number reads as BASIC's
+    ///  message through its table, wherever the PLA maps BASIC.
+    /// </summary>
+    [TestMethod]
+    public void BootedScreenAndErrorsRead()
+    {
+        C64DebugTarget target = Launch([]);
+        target.Boot(3);
+        target.ShowsReady.Should().BeTrue();
+        Rows().Select(row => row.Trim()).Should().Contain("**** COMMODORE 64 BASIC V2 ****");
+        target.DisplayState(running: false)["columns"]?.GetValue<int>().Should().Be(40);
+        Machines.ICharacterSet characters = target.CharacterSet
+            ?? throw new InvalidOperationException("No character set.");
+
+        characters.Character(0x01).Should().Be('A');
+        characters.Character(0x81).Should().Be('A', "reversed characters read as their own");
+
+        // In the lower-case set, as SHIFT with the Commodore key or POKE 53272,23 chooses, the screen reads lower case.
+        target.Machine.Bus.Write(0xD018, 0x17);
+        Rows().Select(row => row.TrimEnd()).Should().Contain("ready.");
+
+        SetX(11);
+        target.BasicError().Message.Should().Be("?SYNTAX ERROR");
+        SetX(4);
+        target.BasicError().Message.Should().Be("?FILE NOT FOUND ERROR", "the kernal's errors share the table");
+
+        // With RAM mapped over BASIC, the messages are still BASIC's.
+        target.Machine.Bus.Write(0x01, 0x36);
+        target.ReadArea(0xA000).Should().Be(C64MemoryArea.Ram);
+        target.BasicPagedIn.Should().BeFalse();
+        target.BasicError().Message.Should().Be("?FILE NOT FOUND ERROR");
+
+        IEnumerable<string> Rows() => (target.DisplayState(running: false)["rows"] as JsonArray ?? [])
+            .Select(row => row?.GetValue<string>() ?? "");
+
+        void SetX(byte x)
+        {
+            ProcessorRegisters registers = target.Machine.Processor.Registers;
+            registers.X = x;
+            target.Machine.Processor.Registers = registers;
+        }
+    }
+
+    /// <summary>
+    ///  Each bank reads its own bytes wherever the PLA maps them, and the CPU's view, its areas and the Memory view's
+    ///  regions follow the 6510's port.
+    /// </summary>
+    [TestMethod]
+    public void BanksFollowThePla()
+    {
+        C64DebugTarget target = Launch([]);
+        target.Boot(3);
+        C64Bus bus = target.Machine.Bus;
+        Dictionary<string, DebugMemoryBank> banks = target.Banks.ToDictionary(bank => bank.Name);
+        banks.Keys.Should().Equal("ram", "basic", "kernal", "char", "io");
+
+        // RAM under BASIC, written through the RAM bank, while BASIC reads at $A000.
+        banks["ram"].Poke?.Invoke(0xA000, 0x42).Should().BeTrue();
+        banks["ram"].Peek(0xA000).Should().Be(0x42);
+        target.Peek(0xA000).Should().Be(0x94, "BASIC's cold-start vector is mapped");
+        banks["basic"].Peek(0xA000).Should().Be(0x94);
+        banks["basic"].ReadBy(target, 0xA000).Should().BeTrue();
+        banks["ram"].ReadBy(target, 0xA000).Should().BeFalse();
+        banks["ram"].WrittenBy(target, 0xA000).Should().BeTrue("a write under ROM reaches RAM");
+        Region(0xA000).Should().Be("BASIC ROM");
+        Region(0xD000).Should().StartWith("I/O");
+
+        // LORAM, HIRAM and CHAREN low: all RAM; the ROMs' banks still read their bytes.
+        bus.Write(0x01, 0x30);
+        target.ReadArea(0xA000).Should().Be(C64MemoryArea.Ram);
+        target.Peek(0xA000).Should().Be(0x42);
+        banks["basic"].Peek(0xA000).Should().Be(0x94);
+        banks["basic"].ReadBy(target, 0xA000).Should().BeFalse();
+        banks["ram"].ReadBy(target, 0xA000).Should().BeTrue();
+        Region(0xA000).Should().Be("RAM");
+        Region(0xE000).Should().Be("RAM");
+
+        // CHAREN low with the ROMs in: the character ROM at $D000.
+        bus.Write(0x01, 0x33);
+        target.ReadArea(0xD000).Should().Be(C64MemoryArea.CharacterRom);
+        Region(0xD000).Should().Be("Character ROM");
+        banks["char"].ReadBy(target, 0xD000).Should().BeTrue();
+        banks["io"].Peek(0xD020).Should().NotBeNull("the I/O bank reads the chips whatever is mapped");
+        string memory = target.Hardware().Single(row => row.Id == "memory").Value;
+        memory.Should().Be("64 KB, with BASIC, the character ROM and the kernal mapped");
+
+        string? Region(ushort address) => DebugRegion.At(target.Regions, address)?.Name;
+    }
+
+    /// <summary>
+    ///  The Chips scope lists the VIC-II, SID and both CIAs, with the values no read shows: the raster compare, the
+    ///  timers' latches and the SID's write-only registers.
+    /// </summary>
+    [TestMethod]
+    public void ChipsShowTheirRegisters()
+    {
+        C64DebugTarget target = Launch([]);
+        target.Boot(3);
+        target.Chips.Select(chip => chip.Name).Should().Equal("VIC-II", "SID", "CIA 1", "CIA 2");
+        C64Bus bus = target.Machine.Bus;
+        bus.Write(0xD012, 0x80);
+        bus.Write(0xD020, 2);
+        bus.Write(0xD400, 0x00);
+        bus.Write(0xD401, 0x1D);
+        bus.Write(0xD404, 0x11);
+        target.RunCycles(2);
+
+        Dictionary<string, string> vic = Registers("VIC-II");
+        vic["$D012 Raster (RASTER)"].Should().EndWith(
+            "interrupt at line 384",
+            "the kernal leaves bit 7 of $D011, the compare's bit 8, set");
+
+        vic["$D020 Border (EXTCOL)"].Should().Be("2 (red)");
+        vic["$D018 Memory (VMCSB)"].Should().Contain("screen $0400, characters $1000");
+        target.Chips[0].Summary().Should().Contain("text").And.Contain("bank $0000");
+
+        Dictionary<string, string> sid = Registers("SID");
+        sid["$D400 Voice 1 (FRELO1-SUREL1)"].Should().StartWith("frequency $1D00").And.Contain("triangle, gate on");
+
+        // The kernal's IRQ timer: CIA 1's timer A, running continuously, its latch a sixtieth of a second.
+        Dictionary<string, string> cia1 = Registers("CIA 1");
+        cia1["$DC04 Timer A (TIMALO, TIMAHI)"].Should().Contain("latch $4295, running, continuous, counting cycles");
+        cia1["$DC0D Interrupts (CIAICR)"].Should().Contain("mask $01: timer A");
+        Registers("CIA 2")["VIC-II bank"].Should().StartWith("$0000-$3FFF");
+
+        Dictionary<string, string> Registers(string chip) =>
+            target.Chips.Single(each => each.Name == chip).Registers()
+                .ToDictionary(register => register.Name, register => register.Value);
+    }
+
+    /// <summary>
+    ///  The display's keys and a game controller each move a control port's joystick, together.
+    /// </summary>
+    [TestMethod]
+    public void JoysticksTakeKeysAndControllers()
+    {
+        C64DebugTarget target = Launch([]);
+        Func<JsonObject, JsonObject> joystick = target.Requests["retro/joystick"];
+        JsonObject state = joystick(new() { ["port"] = 2, ["up"] = true, ["fire"] = true });
+        state["port2"]?.GetValue<string>().Should().Be("up, fire");
+        target.Machine.Bus.Joystick2.Should().Be(CommodoreJoystick.Up | CommodoreJoystick.Fire);
+
+        target.ApplyControllers([new("Pad", 32767, 0, ControllerButtons.None)]);
+        target.Machine.Bus.Joystick2.Should().Be(
+            CommodoreJoystick.Up | CommodoreJoystick.Fire | CommodoreJoystick.Right,
+            "a stick past half way pushes, as the keys do");
+
+        target.ControllerPort = 1;
+        target.ApplyControllers([new("Pad", 0, 0, ControllerButtons.Down | ControllerButtons.South)]);
+        target.Machine.Bus.Joystick1.Should().Be(CommodoreJoystick.Down | CommodoreJoystick.Fire);
+        target.Machine.Bus.Joystick2.Should().Be(CommodoreJoystick.Up | CommodoreJoystick.Fire);
+
+        Action wrong = () => joystick(new() { ["port"] = 3 });
+        wrong.Should().Throw<ArgumentException>().WithMessage("port must be 1 or 2.");
+    }
+
+    /// <summary>
+    ///  Above PETSCII, RESTORE, RUN/STOP with RESTORE, and SHIFT with the Commodore key are held for a tenth of a
+    ///  second and let go; nothing above them is a key.
+    /// </summary>
+    [TestMethod]
+    public void KeysThatTypeNothingAreHeldBriefly()
+    {
+        C64DebugTarget target = Launch([]);
+        target.MaximumKey.Should().Be(C64DebugTarget.CommodoreShiftKey);
+        target.Key(C64DebugTarget.CommodoreShiftKey + 1).Should().BeFalse();
+        target.Key(C64DebugTarget.StopRestoreKey).Should().BeTrue();
+        CommodoreKeyboard keyboard = target.Machine.Keyboard;
+        keyboard.IsPressed(CommodoreKey.Stop).Should().BeTrue();
+        keyboard.Restore.Should().BeTrue();
+        target.RunCycles((target.ClockHertz / 10) + 1);
+        keyboard.IsPressed(CommodoreKey.Stop).Should().BeFalse();
+        keyboard.Restore.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A BASIC <c>.prg</c> at <c>$0801</c> is linked where BASIC starts with BASIC's pointers past it; one loaded
+    ///  before the kernal has set where BASIC's program starts is refused, not written over page zero.
+    /// </summary>
+    [TestMethod]
+    public void BasicProgramLoadsAtItsStart()
+    {
+        C64DebugTarget early = Launch([]);
+        Action load = () => early.LoadPrg([0x01, 0x08, 0x00, 0x00, 0x00], run: false, entry: null);
+        load.Should().Throw<ArgumentException>().WithMessage("*bootSeconds*");
+
+        C64DebugTarget target = Launch([]);
+        target.Boot(3);
+
+        // 10 PRINT 42, with a link the file's author left wrong.
+        byte[] prg = [0x01, 0x08, 0xFF, 0xFF, 0x0A, 0x00, 0x99, 0x20, 0x34, 0x32, 0x00, 0x00, 0x00];
+        target.LoadPrg(prg, run: false, entry: null);
+        target.Peek(0x0801).Should().Be(0x0A);
+        target.Peek(0x0802).Should().Be(0x08, "the line is linked to the next, at $080A");
+        (target.Peek(0x2D) | (target.Peek(0x2E) << 8)).Should().Be(0x080C, "VARTAB is past the program");
+
+        target.LoadPrg([0x00, 0xC0, 0x60], run: false, entry: null);
+        target.ProgramCounter.Should().Be(0xC000, "machine code starts at its first byte");
+    }
+
+    /// <summary>
+    ///  The Machine view names the VIC-II, the processor, the ROMs, the SID, the CIAs and the joysticks.
+    /// </summary>
+    [TestMethod]
+    public void MachineViewDescribesTheMachine()
+    {
+        C64DebugTarget pal = Launch(new() { ["video"] = "pal", ["sid"] = "8580", ["cia"] = "8521", ["kernal"] = 2 });
+        Dictionary<string, string> rows = pal.Hardware().ToDictionary(row => row.Id, row => row.Value);
+        rows.Keys.Should().Equal("video", "cpu", "rom", "memory", "sound", "cia", "joysticks");
+        rows["video"].Should().Be("PAL, the 6569");
+        rows["cpu"].Should().Be("6510 at 0.99 MHz");
+        rows["rom"].Should().Be("BASIC 2 901226-01 and kernal 901227-02");
+        rows["sound"].Should().Be("SID 8580");
+        rows["cia"].Should().Be("Two 8521s");
+        rows["joysticks"].Should().Be("controllers off; port 1 centred, port 2 centred");
+        pal.ThreadName.Should().Be("C64 (PAL) 6510");
+
+        C64DebugTarget old = Launch(new() { ["vicModel"] = "6567r56a" });
+        old.Hardware()[0].Value.Should().Be("NTSC, the 6567R56A");
+        old.ThreadName.Should().Be("C64 6510");
+    }
+
+    /// <summary>
+    ///  Off, the Machine view's joystick row says controllers are read once it runs, unless the launch turns them off.
+    /// </summary>
+    [TestMethod]
+    public void OffMachineSaysControllersAreReadWhileItRuns()
+    {
+        C64MachineTests.Machine();
+        string roms = C64MachineTests.RomRoot;
+        string? on = Joysticks(new() { ["machine"] = "c64", ["romDirectory"] = roms });
+        on.Should().Be("Controllers, read while it runs");
+        string? off = Joysticks(new() { ["machine"] = "c64", ["romDirectory"] = roms, ["controllers"] = false });
+        off.Should().StartWith("controllers off");
+
+        static string? Joysticks(JsonObject configuration) =>
+            (OffMachine.Describe(new() { ["configuration"] = configuration })["hardware"] as JsonArray ?? [])
+                .OfType<JsonObject>()
+                .Single(row => row.String("id") == "joysticks")
+                .String("value");
+    }
+
+    private static C64DebugTarget Launch(JsonObject args)
+    {
+        // The tests' ROMs, and no controller thread.
+        C64MachineTests.Machine();
+        args["romDirectory"] ??= C64MachineTests.RomRoot;
+        args["controllers"] = false;
+        return C64DebugTarget.Launch(args);
+    }
+}

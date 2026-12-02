@@ -138,6 +138,11 @@ public abstract partial class BasicDialect
     public static BasicDialect Vic20Basic => PetBasicDialect.Vic20;
 
     /// <summary>
+    ///  Gets the 64's BASIC 2: the VIC-20's, with its programs from <c>$0801</c>.
+    /// </summary>
+    public static BasicDialect C64Basic => PetBasicDialect.C64;
+
+    /// <summary>
     ///  Gets the PET's BASIC by its version.
     /// </summary>
     /// <param name="version">1 for the PET 2001's first ROMs, 4 for the 4000 series', else BASIC 2.</param>

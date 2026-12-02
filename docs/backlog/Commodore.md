@@ -814,9 +814,9 @@ as V6 was:
 5. **C4e. Tape, cartridges and disks**, `.tap`, `.crt`, `.d64` and `.g64` in Start Machine and the Machine view, once
    C2's pieces are on `main`.
 
-Until C3's sources are on `main`, the 64 runs MAME's `c64` set only (`romDirectory` or `RETROCORE_C64_ROMS`), so its
-DAP scripts are not in CI, which has no dumps, and the 64's BASIC and kernal have no source of their own to step
-through.
+Until C3b's kernal source is on `main`, the 64 runs MAME's `c64` set only (`romDirectory` or `RETROCORE_C64_ROMS`), so
+its DAP scripts are not in CI, which has no dumps; the kernal has no source to step through, and the debugger steps
+through C3a's BASIC source only from C4d.
 
 **C4a built 2026-12-02.** `C64DebugTarget` (machine `c64`), `C64BasicSymbols`, `C64CharacterSet`, and the debugger's
 Chips scope (`DebugChip`), with `C64DebugTargetTests`, `tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`.
@@ -854,10 +854,10 @@ height, and the SID's sound tooltip. [`docs/C64.md`](../C64.md), linked from the
 the 64's DAP scripts in `docs/Development.md`.
 
 - **PGO.** No Commodore workload joins the Desktop's profile yet. The profile's corpus is trained on Windows x64 from
-  pinned sources that need nothing external, and the 64 runs only from MAME's dumps until C3's sources build its ROMs.
-  C4 changed no 6502, Apple II or Desktop hot path (the chips
-  gained read-only accessors, and the Desktop's per-frame sizing a height), so the Apple II profile needs no refresh.
-  Revisit once C3 lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
+  pinned sources that need nothing external, and the 64 runs only from MAME's dumps until C3b's kernal lets it start
+  without them. C4 changed no 6502, Apple II or Desktop hot path (the chips gained read-only accessors, and the
+  Desktop's cold sizing methods, Aspect, SharpBase and PictureRect, the frame's height), so the Apple II profile needs
+  no refresh. Revisit once C3b lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
 - Still to come: C4d, BASIC at source level from C3a's source; C4e, `.tap`, `.crt`, `.d64` and `.g64` in Start
   Machine and the Desktop once C2's pieces are on `main`; and the kernal at source level, and the DAP scripts in CI,
   once C3b's kernal lets the 64 start without dumps.

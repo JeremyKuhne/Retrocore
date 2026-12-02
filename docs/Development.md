@@ -89,7 +89,7 @@ Test coverage spans:
   suite queues them early to overlap the longest groups with other tests; ZEXDOC is optional), FUSE Z80 tests,
   Motorola 6809 tests, and Intel 8080/8085 exercisers;
 - **Machines** against their ROMs, Apple2TS (for IIe ProDOS boot and double hi-res video), and MAME oracles (for the
-  Model I, Model III, Apple III, Color Computer, PET and 4040/2040 drives, VIC-20 and 1540/1541 drives, BBC Micro,
+  Model I, Model III, Apple III, Color Computer, PET and 4040/2040 drives, VIC-20 and 1540/1541 drives, 64, BBC Micro,
   Atari, and SoftCard);
 - **SDK ROM, DOS, and SOS sources** pinned byte for byte by SHA-256 and compared against chip or disk dumps when
   present;
@@ -169,13 +169,13 @@ Code, and normal terminals.
 | `RETROCORE_BBC_ROMS` | BBC Micro ROM dumps: MAME's `bbcb` set unzipped (default `<cache>\bbc-roms\extract\bbcb` for tests); optional for debugging. |
 | `RETROCORE_PET_ROMS` | MAME's `pet2001`, `pet2001n`, `pet4016`, `pet4032b`, `c4040`, and `c2040` sets unzipped, each in its folder (default `<cache>\pet-roms\extract`); optional for PET machines themselves, while the 4040 and 2040 drives use `c4040` and `c2040`. |
 | `RETROCORE_VIC20_ROMS` | MAME's `vic20`, `vic20p`, `c1541`, and `c1540` sets unzipped, each in its folder (default `<cache>\vic20-roms\extract`); optional for the VIC-20 itself, whose ROMs are built from the SDK's sources without them, while the 1541 and 1540 drives use `c1541` and `c1540`. |
-| `RETROCORE_C64_ROMS` | MAME's `c64` set unzipped as `c64` (default `<cache>\c64-roms\extract`); required to run the 64, whose ROMs have no SDK source yet, and by `tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`, which are not in CI. |
+| `RETROCORE_C64_ROMS` | MAME's `c64` set unzipped as `c64` (default `<cache>\c64-roms\extract`); required to run the 64, whose kernal has no SDK source yet, and by `tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`, which are not in CI. |
 | `RETROCORE_VICE_T64` | Folder with `autostart-{pet,vic20}-none.t64` and the matching `.prg` files from [VICE's autostart tests](https://github.com/libsidplayfp/VICE-testprogs/tree/e7aa2aab2e5ac4208fcd53acd4bb237902149e4f/testbench/autostart). The tests load each tape through the machine's kernal and compare memory with the PRG. |
 | `RETROCORE_ATARI_ROMS` | MAME's `a800` set unzipped (default `<cache>\atari8-roms\extract\a800`), with the 810's firmware in an `atari810` folder beside it (a PAL launch takes the folder holding `a800` and `a800pal`); optional for debugging. |
 | `RETROCORE_ALTAIR_BASIC`, `RETROCORE_ALTAIR_DISK` | SIMH Altair BASIC memory/tape images and 8-inch CP/M, Disk BASIC, and Altair DOS disks plus PROM dumps for Altair tests and `Test-AltairDap.mjs` (defaults `<cache>\altair-basic` and `<cache>\altair-disk`). |
 | `RETROCORE_KAYPRO` | Kaypro II dumps and disks for tests and `tools\Test-KayproDap.mjs`: `81-149c.rom`, `81-146a.bin`, `cpm22-rom149.img` (CP/M 2.2), and `MBasic.img` (default `<cache>\kaypro`). |
 | `RETROCORE_KAYPRO_ROMS` | Kaypro II chip dumps for debugging in place of the SDK's builds (MAME's `kayproii` names, or the names above); optional. |
-| `RETROCORE_MAME` | `mame.exe` path for the Model I, Model III, Apple III, Color Computer, PET, 4040, 2040, VIC-20, 1540, 1541, BBC Micro, Atari, and SoftCard oracle tests (default `<cache>\mame\mame.exe`). |
+| `RETROCORE_MAME` | `mame.exe` path for the Model I, Model III, Apple III, Color Computer, PET, 4040, 2040, VIC-20, 1540, 1541, 64, BBC Micro, Atari, and SoftCard oracle tests (default `<cache>\mame\mame.exe`). |
 | `RETROCORE_TEST_CACHE` | Processor test suites fetched by `tools\Fetch-ProcessorTests.ps1` (~3 GiB), `tools\Fetch-Z80Tests.ps1` (~1.4 GiB), `tools\Fetch-M6809Tests.ps1`, and `tools\Fetch-I8080Tests.ps1`, all requiring `gh` and `git` (default `<cache>\processor-tests`). |
 | `RETROCORE_ZEXDOC` | Set to any value to run ZEXDOC in addition to ZEXALL. Skipped by default because ZEXALL runs the same instructions and checks all flags; ZEXDOC only isolates whether a ZEXALL failure is in undocumented flags. |
 | `RETROCORE_CC65`, `RETROCORE_CA65_CORPUS`, `RETROCORE_CA65_ASMINC` | Directory containing `ca65` and `ld65`, optional `rom4x` ca65 source corpus, and `cc65`'s `asminc` header directory for the ca65 differential and SDK tests. |

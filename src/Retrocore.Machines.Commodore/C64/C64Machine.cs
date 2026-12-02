@@ -20,9 +20,9 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  </para>
 ///  <para>
 ///   Each cycle the VIC-II runs first, then the processor, then the CIAs, and the processor sees IRQ and NMI as the
-///   devices drove them a cycle before, as Lorenz's IMR and CIA timer programs measure: a 6526's interrupt two
-///   cycles after its flag (its pin falling a cycle after it, provisional while VICE's IRQDELAY programs fail), an
-///   8521's one, and the VIC-II's a cycle after the chip raises it, which no program pins to the cycle yet.
+///   devices drove them a cycle before, as Lorenz's IMR and CIA timer programs and VICE's IRQDELAY programs measure:
+///   a 6526's interrupt two cycles after its flag (its pin falling a cycle after it), an 8521's one, and the VIC-II's
+///   a cycle after the chip raises it, which no program pins to the cycle yet.
 ///  </para>
 ///  <para>
 ///   The 64 is unfinished: it has no devices, and the debugger and Desktop do not offer it, so

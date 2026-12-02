@@ -400,7 +400,9 @@ internal sealed class C64Cartridge
             switch (address, size)
             {
                 case (0x8000, 0x4000) when type == C64CartridgeType.Ocean:
-                    throw new InvalidDataException("The .crt file has a 16K chip in an Ocean cartridge, whose chips are 8K.");
+                    throw new InvalidDataException(
+                        "The .crt file has a 16K chip in an Ocean cartridge, whose chips are 8K.");
+
                 case (0x8000, 0x4000):
                     Put(low, bank, bytes[..BankSize]);
                     Put(high, bank, bytes[BankSize..]);

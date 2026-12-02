@@ -5,6 +5,7 @@
 using Retrocore.Cpu;
 using Retrocore.Cpu.M6502;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Commodore.C64;
@@ -25,8 +26,12 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   a cycle after the chip raises it, which no program pins to the cycle yet.
 ///  </para>
 ///  <para>
-///   The 64 is unfinished: it has no devices, and the debugger and Desktop do not offer it, so
-///   it stays internal, seen only by its friends (the tests, the debugger and the benchmarks), until it is offered.
+///   1541s join the serial bus as devices 8-11 (<see cref="AddDisk"/>), each running at its own 1 MHz against the
+///   64's clock, after the 64's cycle.
+///  </para>
+///  <para>
+///   The 64 is unfinished: the debugger and Desktop do not offer it, so it stays internal, seen only by its friends
+///   (the tests, the debugger and the benchmarks), until it is offered.
 ///  </para>
 /// </remarks>
 internal sealed class C64Machine
@@ -44,6 +49,13 @@ internal sealed class C64Machine
     private bool _irq;
     private bool _nmi;
     private bool _stall;
+
+    // The drives' 1 MHz against the 64's clock, 14.318 MHz / 14 or 17.734 MHz / 18: each of the 64's cycles adds the
+    // first to the count, and each drive cycle takes the second off.
+    private readonly long _driveStep;
+    private readonly long _cpuStep;
+    private long _driveTime;
+    private Cbm1541[] _disks = [];
 
     /// <summary>
     ///  Constructs a machine at power-on.
@@ -63,6 +75,52 @@ internal sealed class C64Machine
         Bus = new(roms, model, sid, cia);
         Processor = new(Bus, ProcessorVariant.Mos6502);
         Processor.Reset();
+        (_driveStep, _cpuStep) = model == VicIIModel.Mos6569
+            ? (18_000_000L, 17_734_472L)
+            : (14_000_000L, 14_318_181L);
+    }
+
+    /// <summary>
+    ///  Gets the disk drives on the serial bus, by device number.
+    /// </summary>
+    public IReadOnlyList<Cbm1541> Disks => _disks;
+
+    /// <summary>
+    ///  Connects a 1541 to the serial bus, at power-on, as plugging one in and switching it on does.
+    /// </summary>
+    /// <param name="roms">The drive's ROMs.</param>
+    /// <param name="address">Its device number, 8-11.</param>
+    /// <returns>The drive.</returns>
+    /// <exception cref="ArgumentException">A drive already has the number.</exception>
+    public Cbm1541 AddDisk(Cbm1541Roms roms, int address = 8)
+    {
+        if (_disks.Any(unit => unit.Address == address))
+        {
+            throw new ArgumentException($"Device {address} is already on the bus.", nameof(address));
+        }
+
+        Cbm1541 added = new(roms, Bus.Serial, address);
+        _disks = [.. _disks.Append(added).OrderBy(unit => unit.Address)];
+        Devices = [.. _disks.Select(unit => unit.Drive)];
+        return added;
+    }
+
+    /// <summary>
+    ///  Takes a drive off the serial bus, with any disk in it.
+    /// </summary>
+    /// <param name="address">Its device number.</param>
+    /// <returns>Whether there was one.</returns>
+    public bool RemoveDisk(int address)
+    {
+        if (_disks.FirstOrDefault(unit => unit.Address == address) is not { } unit)
+        {
+            return false;
+        }
+
+        Bus.Serial.Detach(unit.Port);
+        _disks = [.. _disks.Where(other => other != unit)];
+        Devices = [.. _disks.Select(unit => unit.Drive)];
+        return true;
     }
 
     /// <summary>
@@ -108,10 +166,10 @@ internal sealed class C64Machine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   None yet: the Datasette and the drives join in phase C2.
+    ///   Each disk drive, by device number.
     ///  </para>
     /// </remarks>
-    public IReadOnlyList<IDevice> Devices => [];
+    public IReadOnlyList<IDevice> Devices { get; private set; } = [];
 
     /// <inheritdoc/>
     public ProcessorCycle LastCycle => Processor.LastCycle;
@@ -122,12 +180,18 @@ internal sealed class C64Machine
     public Sid Sid => Bus.Sid;
 
     /// <summary>
-    ///  Resets the 6510, the CIAs and the SID, keeping RAM, as the reset line does.
+    ///  Resets the 6510, the CIAs, the SID and the drives on the serial bus, keeping RAM, as the reset line does.
     /// </summary>
     public void Reset()
     {
         Bus.ResetDevices();
         Processor.Reset();
+
+        // The reset line is on the serial bus too, and resets the drives.
+        foreach (Cbm1541 unit in _disks)
+        {
+            unit.Reset();
+        }
 
         // The lines as the devices now drive them, so a reset makes no edge on a line still held.
         _irqBefore = Bus.InterruptRequested;
@@ -174,6 +238,25 @@ internal sealed class C64Machine
 
         Processor.StepCycle();
         Bus.Tick();
+        if (_disks.Length != 0)
+        {
+            StepDisks();
+        }
+    }
+
+    // Runs the drives' cycles due by this one of the 64's. CIA 2 reads the bus's levels as each read of it finds them,
+    // so it needs nothing from them here.
+    private void StepDisks()
+    {
+        _driveTime += _driveStep;
+        while (_driveTime >= _cpuStep)
+        {
+            _driveTime -= _cpuStep;
+            foreach (Cbm1541 unit in _disks)
+            {
+                unit.StepCycle();
+            }
+        }
     }
 
     /// <summary>

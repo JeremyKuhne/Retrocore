@@ -1172,7 +1172,7 @@ TRMOK_1:
 
 ;; "?Extra ignored", when an INPUT reply has more values than variables.
 EXTIGN:
-    .byte "?Extra ignored", $0D, $0A
+    .byte "?Extra ignored", Ascii::CR, Ascii::LF
     .byte $00
 
 ;; Skips to the next DATA statement for READ, keeping each line's number in DATLIN for errors.

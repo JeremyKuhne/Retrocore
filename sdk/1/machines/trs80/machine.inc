@@ -13,6 +13,7 @@
 LEVEL2_ROM = .defined(RC_MODEL_TRS80_MODEL1_LEVEL2) | .defined(RC_MODEL_TRS80_MODEL3) | .defined(RC_MODEL_TRS80_MODEL4)
 
 .assert LEVEL2_ROM, "machine.inc for the TRS-80 is for its Level II ROMs."
+.include <ascii.inc>
 
 ; The hardware.
 
@@ -59,4 +60,4 @@ Delay = $0060
 ; Characters.
 
 ;; The character <DisplayCharacter> takes as Return, which ends a line, and <KeyboardWait> gives for ENTER.
-RETURN = $0D
+RETURN = Ascii::CR

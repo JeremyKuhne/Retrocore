@@ -562,7 +562,7 @@ internal sealed partial class LanguageWorkspace
 
         foreach (AssemblyDiagnostic diagnostic in analysis.Result.Diagnostics)
         {
-            (string path, Diagnostic item) = Convert(diagnostic, analysis.Root);
+            (string path, Diagnostic item) = Convert(diagnostic, analysis.Root, analysis);
             if (!byFile.TryGetValue(path, out List<Diagnostic>? list)) { byFile[path] = list = []; }
             list.Add(item);
         }
@@ -688,7 +688,8 @@ internal sealed partial class LanguageWorkspace
         });
     }
 
-    private (string Path, Diagnostic Diagnostic) Convert(AssemblyDiagnostic diagnostic, string root)
+    private (string Path, Diagnostic Diagnostic) Convert(
+        AssemblyDiagnostic diagnostic, string root, SourceAnalysis? analysis = null)
     {
         // Report where the error is; the include and macro chain is the related information.
         AssemblyLocation? location = diagnostic.Location;
@@ -699,6 +700,7 @@ internal sealed partial class LanguageWorkspace
 
         string path = location is null || location.Path.Length == 0 ? root : Path.GetFullPath(location.Path);
         int line = location?.Line ?? 0;
+        int column = location?.Column ?? 0;
         List<DiagnosticRelatedInformation> related = [];
         for (AssemblyLocation? from = location?.ExpandedFrom; from is not null; from = from.ExpandedFrom)
         {
@@ -715,9 +717,26 @@ internal sealed partial class LanguageWorkspace
             });
         }
 
+        // A borrowed equates file is linted in its own ROM, but assembly errors in the borrowing ROM still matter.
+        if (analysis is { IsTarget: false } && !analysis.Owns(path))
+        {
+            DiagnosticRelatedInformation? include = related.Find(item =>
+                string.Equals(item.Location.Uri.GetFileSystemPath(), root, StringComparison.OrdinalIgnoreCase));
+
+            related.Add(new()
+            {
+                Location = new() { Uri = DocumentUri.FromFileSystemPath(path), Range = LineRange(path, line, column) },
+                Message = "error in the included file"
+            });
+
+            path = root;
+            line = include?.Location.Range.Start.Line ?? 0;
+            column = include?.Location.Range.Start.Character ?? 0;
+        }
+
         return (path, new Diagnostic
         {
-            Range = LineRange(path, line, location?.Column ?? 0),
+            Range = LineRange(path, line, column),
             Severity = DiagnosticSeverity.Error,
             Code = diagnostic.Code,
             Source = "retrocore",

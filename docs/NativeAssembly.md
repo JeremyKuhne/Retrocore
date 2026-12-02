@@ -93,7 +93,7 @@ Expressions are evaluated in 64-bit signed integers, and overflow is an error.
 | Hexadecimal | `$1F`, `0x1F` | |
 | Binary | `%1010` | `%` is never the remainder operator; use `.mod`. |
 | Character | `'A'` | One character, no escapes; its code goes through the [character map](#character-maps). `'AB'` is an error: strings use double quotes. |
-| String | `"text"` | Only as a whole operand of `.byte`, `.hiascii`, `.asciiz` or a function; no escapes and no embedded `"`. |
+| String | `"text"` | Used in data directives and string functions. Backslashes are literal by default; see [string escapes](#string-escapes) for data. |
 | Current address | `*` | The address of the current instruction, or of the current element in a data list. |
 
 ### Operators
@@ -343,8 +343,9 @@ to the next (named by a parameter, a `.local` name or a cheap local such as `@lo
 | Directive | Emits |
 | --- | --- |
 | `.byte e, "text", ...` | One byte per expression (0-255) or per string character (ASCII). `.byt` is a synonym. |
-| `.hiascii e, "text", ...` | As `.byte`, with bit 7 set in every byte, as Apple II text uses. |
-| `.asciiz "text", ...` | Each string's characters, then a zero byte. |
+| `.hiascii e, "text", ...` | Bytes and string characters with bit 7 set, as Apple II text uses. |
+| `.ascii "text", ...` | The strings concatenated, without a terminator. |
+| `.asciiz "text", ...` | The strings concatenated, then one zero byte. |
 | `.word e, ...` | 16-bit little-endian values, 0-$FFFF. |
 | `.dbyt e, ...` | 16-bit big-endian values. |
 | `.faraddr e, ...` | 24-bit little-endian values. |
@@ -364,6 +365,23 @@ Table:  .byte 1, 2, "AB", $0D
         .dword -1
         .lobytes Table, $1234
         .res 4, $FF
+```
+
+### String escapes
+
+`.feature string_escapes` enables escapes in subsequent double-quoted `.byte` (or `.byt`), `.ascii`, and
+`.asciiz` operands. It does not change character literals, `.hiascii`, or include paths. The character map
+applies after escape decoding, but not to numeric operands or the zero byte added by `.asciiz`.
+
+Use `\\`, `\"`, and `\'` for literal punctuation; `\0`, `\a`, `\b`, `\f`, `\n`, `\r`, `\t`, and `\v`
+for NUL, bell, backspace, form feed, line feed, carriage return, horizontal tab, and vertical tab;
+and `\xNN` for exactly two hexadecimal digits. Unknown or incomplete escapes are errors.
+
+```asm
+.feature string_escapes
+    .ascii "line one\r\n"
+    .byte "line two\r\n\0"
+    .asciiz "DONE\r"
 ```
 
 ## Layout and sections
@@ -894,7 +912,9 @@ Buffer:   .word 0
 ## Includes
 
 `.include "file"` reads another source at that point. A quoted path is looked for beside the including file,
-then in the host's include paths. `.include <file>` looks only in the host's SDK paths. A suffix
+then in the host's include paths. `.include <file>` looks in the host's SDK paths. The standard
+[ASCII header](../sdk/1/README.md#ascii-characters), `.include <ascii.inc>`, is also available to standalone
+assembly without SDK paths. A suffix
 `dialect=native|ca65|merlin|macro10` names the included file's dialect. Includes nest up to the depth limit and
 cannot form a cycle.
 
@@ -999,7 +1019,8 @@ the assembler would encode differently export as `.byte`.
 | Directive | Section |
 | --- | --- |
 | `.align` | [Layout](#layout-and-sections) |
-| `.asciiz` | [Data](#data) |
+| `.ascii`, `.asciiz` | [Data](#data) |
+| `.feature string_escapes` | [String escapes](#string-escapes) |
 | `.assert` | [Exports, assertions](#exports-assertions-and-messages) |
 | `.byte`, `.byt` | [Data](#data) |
 | `.charmap` | [Character maps](#character-maps) |

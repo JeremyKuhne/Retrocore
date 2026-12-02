@@ -15,6 +15,7 @@
 ;; memory above the bank is <SYSTEM_RAM>.
 
 .assert .defined(RC_ENV_SOS), "environment.inc for sos is for targets whose environment is sos."
+.include <ascii.inc>
 
 ;; The interpreter's extend page: the X-byte of the pointer in zero page at zp is at EXTEND_PAGE + zp + 1, the page that
 ;; is its zero page's ($1A00) with $0C00 flipped; SOS's listing calls it `CXPAGE`. With bit 7 of the X-byte clear,
@@ -85,10 +86,10 @@ TERMINATE_COUNT = 0
 ;; The Return that ends a line the console reads, and that new-line mode ends a READ at, the console driver's ASC_CR.
 ;; Written, it moves the cursor to the start of its line, and down a line only when the console's automatic line feed
 ;; is on, as it is not at first. The driver does not echo it, as it echoes no control characters.
-CONSOLE_RETURN = $0D
+CONSOLE_RETURN = Ascii::CR
 
 ;; The line feed, the driver's ASC_LF, which written moves the cursor down a line, scrolling at the bottom.
-CONSOLE_LINE_FEED = $0A
+CONSOLE_LINE_FEED = Ascii::LF
 
 ;; The console's control code that clears its viewport and puts the cursor at its top left corner, the driver's ASC_FS.
-CONSOLE_CLEAR = $1C
+CONSOLE_CLEAR = Ascii::FS

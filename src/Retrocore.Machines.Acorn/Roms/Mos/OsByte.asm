@@ -35,7 +35,7 @@ SERIAL_RS423 = %01000000            ;; the serial ULA's bit that selects RS-423 
 
 LINE_BELL = $07                     ;; the character OSWORD 0 echoes when the line is full
 LINE_CANCEL = $15                   ;; CTRL-U, which deletes the whole line
-LINE_RETURN = $0D                   ;; RETURN, which ends the line
+LINE_RETURN = Ascii::CR             ;; RETURN, which ends the line
 LINE_DELETE = $7F                   ;; DELETE, which deletes the last character
 
 OS_VERSION_ERROR = $F7              ;; the error number of OSBYTE 0's "OS 1.20" error

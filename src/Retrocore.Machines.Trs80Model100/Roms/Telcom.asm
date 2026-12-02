@@ -751,7 +751,7 @@ L_562D:
     ANA A
     JNZ L_5646
     LDA D_FAC6
-    CPI $0D
+    CPI Ascii::CR
 
 L_5646:
     MOV A,M
@@ -867,13 +867,13 @@ L_56FE:
     CPI $0A
     JNZ L_5711
     LDA D_FAC6
-    CPI $0D
+    CPI Ascii::CR
 
 L_5711:
     MOV A,C
     STA D_FAC6
     RZ
-    CPI $0D
+    CPI Ascii::CR
     STC
     CMC
     RNZ
@@ -918,10 +918,10 @@ D_5768:
     .byte "Download", $00
 
 D_5771:
-    .byte " aborted", $0D, $0A, $00
+    .byte " aborted", Ascii::CR, Ascii::LF, $00
 
 D_577C:
-    .byte "No file", $0D, $0A, $00
+    .byte "No file", Ascii::CR, Ascii::LF, $00
 
 D_5786:
     .byte "Disconnect", $00

@@ -320,8 +320,9 @@ internal static class Ca65Frontend
     ///  Splits comma-delimited ca65 operands without splitting quoted or grouped text.
     /// </summary>
     /// <param name="text">The operand list.</param>
+    /// <param name="stringEscapes">Whether double-quoted strings can contain escaped characters.</param>
     /// <returns>Trimmed operand strings.</returns>
-    internal static List<string> Split(string text)
+    internal static List<string> Split(string text, bool stringEscapes = false)
     {
         List<string> items = [];
         if (string.IsNullOrWhiteSpace(text)) { return items; }
@@ -332,7 +333,7 @@ internal static class Ca65Frontend
             char character = text[index];
             if (character is '"' or '\'')
             {
-                int close = text.IndexOf(character, index + 1);
+                int close = AssemblySyntax.ClosingQuote(text, index + 1, character, stringEscapes);
                 if (close < 0) { break; }
                 index = close;
             }

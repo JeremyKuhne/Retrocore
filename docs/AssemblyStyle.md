@@ -143,6 +143,9 @@ The rest of this guide is the rules this follows.
 
 ## Files
 
+Use the SDK's [ASCII header](../sdk/1/README.md#ascii-characters) for ASCII control codes. Keep platform-specific
+character names where they describe an interface; their values can refer to `Ascii::` when they really are ASCII.
+
 - **One subject per file**, a few hundred lines at most: the disk driver's sector code, the console, the heap. A
   program's main file holds its file comment, `.cpu`, its sections and the includes, in address order.
 - **Shared definitions** have files of their own: constants, zero page, hardware, system tables. Definitions one

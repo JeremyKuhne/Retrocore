@@ -331,7 +331,7 @@ ST_LINE:
 
 ;; The message INPUT prints when the reply does not fit the variables.
 TRYAGN:
-    .byte "?Redo from start", $0D, $0A, 0
+    .byte "?Redo from start", Ascii::CR, Ascii::LF, 0
 
 ;; Skips a quoted string in a subscript of INPUT's variable list, for the first pass.
 ;;

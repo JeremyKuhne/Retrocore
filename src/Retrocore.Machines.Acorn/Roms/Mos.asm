@@ -28,6 +28,7 @@
 ;; Maintained by hand. BbcMosSourceTests check that it assembles byte-identically to MOS 1.20.
 
 .cpu Mos6502
+.include <ascii.inc>
 
 .include "MosEquates.asm"
 

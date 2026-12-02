@@ -396,7 +396,7 @@ L_2478:
     JMP L_2473
 
 D_2481:
-    .byte "Verify failed", $0D, $0A, $00
+    .byte "Verify failed", Ascii::CR, Ascii::LF, $00
 
 L_2491:
     RST 2

@@ -47,6 +47,7 @@
 ;; Maintained by hand. KayproTests check that it assembles to a program compatible byte for byte with MBASIC.COM.
 
 .cpu Z80
+.include <ascii.inc>
 
 .include "Equates.asm"
 

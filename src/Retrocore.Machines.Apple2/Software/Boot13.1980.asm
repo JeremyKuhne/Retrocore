@@ -229,7 +229,7 @@ BootDct:
 ;; is already set.
 TitleText:
     .byte $0D, $0D
-    .byte "           13-SECTOR BOOT UTILITY", $0D, $0D
+    .byte "           13-SECTOR BOOT UTILITY", Ascii::CR, Ascii::CR
     .byte "SLOT TO BOOT FROM (DEFAULT=6)", $A0
 
     ; Leftover: another copy of the question, and spaces, that nothing prints.

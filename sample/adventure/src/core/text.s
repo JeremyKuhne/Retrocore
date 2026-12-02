@@ -10,8 +10,10 @@
 ;; The game's strings are compressed: a byte below <FIRST_TOKEN> is a character, and one from it up is an entry of the
 ;; game's dictionary, which <Printer::WriteEntry> expands.
 
+.include <ascii.inc>
+
 ;; The character that ends a line, in the engine's text and the game's.
-NEW_LINE = $0A
+NEW_LINE = Ascii::LF
 
 ;; The byte that ends each of the game's strings, and each of the engine's.
 STRING_END = 0

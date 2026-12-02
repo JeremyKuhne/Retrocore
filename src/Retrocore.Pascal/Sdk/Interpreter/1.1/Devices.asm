@@ -88,7 +88,7 @@ FIRMWARE_STATUS = $10
 ;; Keeps: X, Y
 ;; Also: GINIT (WK11), GRAFINIT (A2PBIOS)
 .proc GraphicsInit
-    lda TXTSET
+    lda TextOn
     rts
 .endproc
 

@@ -764,7 +764,7 @@ COMPARE_EXTENT:
 ;; The command that boot option 1 runs: *LOAD !BOOT.
 ;; See: <SELECT_DFS>
 DFS_BOOT_LOAD_COMMAND:
-    .byte "L.!BOOT", $0D
+    .byte "L.!BOOT", Ascii::CR
 ;; The command that boot option 3 runs, *EXEC !BOOT, whose tail is option 2's.
 ;; See: <DFS_BOOT_RUN_COMMAND>
 DFS_BOOT_EXEC_COMMAND:
@@ -772,7 +772,7 @@ DFS_BOOT_EXEC_COMMAND:
 ;; The command that boot option 2 runs: *!BOOT, which runs the file.
 ;; See: <DFS_BOOT_EXEC_COMMAND>
 DFS_BOOT_RUN_COMMAND:
-    .byte "!BOOT", $0D
+    .byte "!BOOT", Ascii::CR
     .assert >DFS_BOOT_LOAD_COMMAND = >DFS_BOOT_RUN_COMMAND, "The boot commands share a page."
 
 ;; Starts the DFS at BREAK, from service call 3: prints "Acorn DFS" and selects the DFS, running !BOOT when asked.
@@ -781,7 +781,7 @@ DFS_BOOT_RUN_COMMAND:
 START_DFS:
     lda DFS_BOOT_FLAG
     jsr DFS_PRINT_INLINE
-    .byte "Acorn DFS", $0D, $0D     ; ends at the BCC, whose opcode has bit 7 set
+    .byte "Acorn DFS", Ascii::CR, Ascii::CR     ; ends at the BCC, whose opcode has bit 7 set
     bcc SELECT_DFS                  ; always: DFS_PRINT_INLINE returns carry clear
 ;; *DISC and *DISK, and service call &12 for filing system 4: selects the DFS without running !BOOT.
 ;; See: <SELECT_DFS>
@@ -1016,7 +1016,7 @@ DFS_SERVICE_HELP_CHECK:
     bne DFS_SERVICE_STATIC_WORKSPACE_CHECK
     lda (TEXT_POINTER),y
     ldx #$9E                        ; three before the *HELP topics at &A593, from DFS_COMMAND_TABLE
-    cmp #$0D
+    cmp #Ascii::CR
     bne DFS_SERVICE_COMMAND_SEARCH  ; *HELP with a topic
     tya
     inx                             ; the topics, two of them

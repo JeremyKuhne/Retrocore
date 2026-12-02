@@ -471,7 +471,7 @@ INTXT:
 
 ;; "Ok", BASIC's prompt.
 REDDY:
-    .byte "Ok", $0D, $0A, $00
+    .byte "Ok", Ascii::CR, Ascii::LF, $00
 
 ;; "Break", when BREAK stops a program.
 BRKTXT:

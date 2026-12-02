@@ -65,9 +65,9 @@ ByCard:
     beq FirmwareKey
 
     ; Take a key from the keyboard, if there is one.
-    lda KBD
+    lda Keyboard
     bpl NoKey
-    sta KBDSTRB
+    sta KeyboardStrobe
     and #ASCII_BITS
     tax
 

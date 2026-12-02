@@ -4,6 +4,8 @@
 ;
 ; Names follow Apple's SOS 1.3 listing.
 
+.include <ascii.inc>
+
 ZZORG:
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -133,7 +135,7 @@ OPR110:
     lda (MSGPTR),y
     beq OPR110
     bmi OPR200                      ; the end of the message
-    cmp #$0D
+    cmp #Ascii::CR
     beq OPR120
     ldy SCRNIDX
     inc SCRNIDX

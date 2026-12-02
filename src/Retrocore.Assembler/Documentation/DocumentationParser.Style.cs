@@ -19,7 +19,7 @@ public static partial class DocumentationParser
     // The directives that emit data, which sit with the instructions.
     private static readonly string[] s_dataDirectives =
     [
-        ".byte", ".word", ".res", ".dbyt", ".dword", ".asciiz", ".hiascii", ".addr", ".lobytes", ".hibytes",
+        ".byte", ".word", ".res", ".dbyt", ".dword", ".ascii", ".asciiz", ".hiascii", ".addr", ".lobytes", ".hibytes",
         ".faraddr", ".byt", ".dw", ".db"
     ];
 

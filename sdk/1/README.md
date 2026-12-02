@@ -24,6 +24,14 @@ A target's angle-bracket includes search, in order:
 
 A `source` launch and `--assemble` search only `Sdk/`.
 
+## ASCII characters
+
+Include `<ascii.inc>` at file scope to use `Ascii::CR`, `Ascii::LF`, `Ascii::ESC`, and the other standard
+ASCII control character names, including `Ascii::SP` and `Ascii::DEL`. The header emits no bytes and can be
+included more than once. Its constants are raw 7-bit codes and do not follow `.charmap`. Use character and
+string literals for printable text, and keep machine-specific encodings such as PETSCII under their own names.
+For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii::CR` reads from memory.
+
 ## The headers
 
 | Header | Targets | What it gives |

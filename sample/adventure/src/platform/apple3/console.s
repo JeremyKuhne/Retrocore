@@ -35,6 +35,7 @@ ScrollPointer = $10
 ; The Apple III's hardware.
 
 .include <machine.inc>
+.include <ascii.inc>
 
 ;; Clears the video's page 2 switch, so the screen shows text page 1.
 Page1Switch = $C054
@@ -45,7 +46,7 @@ TextSwitch = $C056
 ; Characters.
 
 ;; A Return, as the keyboard gives it without its high bit.
-RETURN = $0D
+RETURN = Ascii::CR
 
 ;; The keyboard's left arrow, which takes back the last character typed.
 LEFT_ARROW = $08

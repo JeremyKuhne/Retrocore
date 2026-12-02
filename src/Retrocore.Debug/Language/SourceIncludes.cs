@@ -144,8 +144,9 @@ internal static partial class SourceIncludes
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The file's own folder is searched first, then neighboring folders; candidates within a folder are
-    ///   searched by descending name, so the later of two versions (<c>Dos33.asm</c> over <c>Dos32.asm</c>,
+    ///   A same-folder module that directly includes its namesake equates takes precedence over other consumers.
+    ///   Otherwise the file's own folder is searched first, then neighboring folders; candidates within a folder
+    ///   are searched by descending name, so the later of two versions (<c>Dos33.asm</c> over <c>Dos32.asm</c>,
     ///   <c>Boot16.asm</c> over <c>Boot13.asm</c>) wins. Shared BASIC also searches the other ROM projects.
     ///  </para>
     /// </remarks>
@@ -182,13 +183,40 @@ internal static partial class SourceIncludes
         }
 
         string current = path;
-        while (candidates.FirstOrDefault(candidate => !seen.Contains(candidate) && Includes(candidate).Contains(current)) is { } includer)
+        while (Includer() is { } includer)
         {
             seen.Add(includer);
             current = includer;
         }
 
         return current;
+
+        string? Includer()
+        {
+            if (NamesakeModule(current) is { } module)
+            {
+                string? sibling = candidates.Find(candidate => string.Equals(candidate, module, LaunchMedia.PathComparison));
+                if (sibling is not null && Reaches(sibling)) { return sibling; }
+            }
+
+            return candidates.FirstOrDefault(Reaches);
+        }
+
+        bool Reaches(string candidate) => !seen.Contains(candidate) && Includes(candidate).Contains(current);
+    }
+
+    /// <summary>
+    ///  Gets the candidate module beside a namesake equates file, without checking whether it includes the file.
+    /// </summary>
+    /// <param name="path">The source's path.</param>
+    /// <returns>The candidate module's path, or null for a file without the suffix.</returns>
+    internal static string? NamesakeModule(string path)
+    {
+        string stem = Path.GetFileNameWithoutExtension(path);
+        const string suffix = "Equates";
+        return stem.Length > suffix.Length && stem.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+            ? Path.Join(Path.GetDirectoryName(path), $"{stem[..^suffix.Length]}.asm")
+            : null;
     }
 
     // A file's folder, the folders beside it and the folder above, its own first, the others by name and the folder

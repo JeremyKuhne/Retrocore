@@ -7,6 +7,7 @@ namespace Retrocore.Assembler;
 internal sealed partial class AssemblyPreprocessor
 {
     private Ca65State? _ca65State;
+    private bool _stringEscapes;
 
     private Ca65State Ca65 => _ca65State ??= new() { Cpu = Ca65CpuNumber(_cpu ?? _options.Cpu) };
 
@@ -86,9 +87,15 @@ internal sealed partial class AssemblyPreprocessor
         if (operation is ".OUT" or ".WARNING" or ".DEBUGINFO" or ".LIST" or ".SMART") { return true; }
         if (operation == ".FEATURE")
         {
-            return operand.ToString().Equals("ubiquitous_idents", StringComparison.OrdinalIgnoreCase)
+            if (operand.Equals("string_escapes", StringComparison.OrdinalIgnoreCase))
+            {
+                _stringEscapes = true;
+                return true;
+            }
+
+            return operand.Equals("ubiquitous_idents", StringComparison.OrdinalIgnoreCase)
                 ? true
-                : throw new AssemblyError(0, $"Unsupported ca65 feature '{operand}'.");
+                : throw new AssemblyError(0, $"Unsupported {(_nativeSyntax ? "native" : "ca65")} feature '{operand}'.");
         }
 
         if (operation is ".IFREF" or ".IFNREF")
@@ -121,7 +128,8 @@ internal sealed partial class AssemblyPreprocessor
             if (!label.IsEmpty) { Ca65.Sizes[ConstantQualified(_constantScope, label.ToString())] = total; }
             text = (label.IsEmpty ? $".res {total}" : $"{label}: .res {total}").AsMemory();
         }
-        else if (operation is ".BYTE" or ".BYT" or ".ASCIIZ" or ".LOBYTES" or ".HIBYTES")
+        else if (operation is ".BYTE" or ".BYT" or ".ASCIIZ" or ".LOBYTES" or ".HIBYTES"
+            || (_nativeSyntax && operation == ".ASCII"))
         {
             text = MapCa65Data(AssemblySyntax.AsString(text)).AsMemory();
         }
@@ -198,7 +206,12 @@ internal sealed partial class AssemblyPreprocessor
             }
         }
 
-        if (operand.IndexOfAny('.', '\'') >= 0 || operand.IndexOf("CPU_", StringComparison.Ordinal) >= 0)
+        if (operand.IndexOfAny('.', '\'') >= 0
+            || operand.IndexOf("CPU_", StringComparison.Ordinal) >= 0
+            || (_stringEscapes
+                && operand.IndexOf('\\') >= 0
+                && (operation.Equals(".byte", StringComparison.OrdinalIgnoreCase)
+                    || operation.Equals(".byt", StringComparison.OrdinalIgnoreCase))))
         {
             return true;
         }
@@ -215,6 +228,7 @@ internal sealed partial class AssemblyPreprocessor
             || operation.Equals(".define", StringComparison.OrdinalIgnoreCase)
             || operation.Equals(".undefine", StringComparison.OrdinalIgnoreCase)
             || operation.Equals(".charmap", StringComparison.OrdinalIgnoreCase)
+            || operation.Equals(".ascii", StringComparison.OrdinalIgnoreCase)
             || operation.Equals(".asciiz", StringComparison.OrdinalIgnoreCase)
             || operation.Equals(".byt", StringComparison.OrdinalIgnoreCase)
             || operation.Equals(".lobytes", StringComparison.OrdinalIgnoreCase)

@@ -317,7 +317,7 @@ CopyRow:
 Click:
     lda #BEEP_CLICK_TIME
     jsr Wait
-    lda SPKR
+    lda Speaker
     dey
     bne Click
 

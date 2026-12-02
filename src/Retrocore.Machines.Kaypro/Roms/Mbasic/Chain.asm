@@ -819,7 +819,7 @@ WRTMLP:
     INC HL
     LD D,[HL]
     LD A,[DE]
-    CP $20                          ; the space of a positive number?
+    CP Ascii::SP                    ; the space of a positive number?
     JP NZ,WRTNEG
     INC DE                          ; drop it
     LD [HL],D

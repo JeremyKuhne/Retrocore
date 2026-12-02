@@ -18,7 +18,7 @@ internal sealed partial class AssemblyPreprocessor
 
         StringBuilder? result = null;
         int copied = 0;
-        AssemblyNameReferences cursor = new(text.AsMemory());
+        AssemblyNameReferences cursor = new(text.AsMemory(), stringEscapes: _stringEscapes);
         while (cursor.MoveNext())
         {
             int start = cursor.Start;
@@ -144,7 +144,7 @@ internal sealed partial class AssemblyPreprocessor
             ? value[1..^1] : throw new AssemblyError(0, "Expected a ca65 string.");
 
 
-    private static int Ca65FunctionEnd(string text, int opening)
+    private int Ca65FunctionEnd(string text, int opening)
     {
         int depth = 1;
         int end = opening + 1;
@@ -153,7 +153,8 @@ internal sealed partial class AssemblyPreprocessor
             char character = text[end++];
             if (character is '\'' or '"')
             {
-                while (end < text.Length && text[end++] != character) { }
+                int close = AssemblySyntax.ClosingQuote(text, end, character, _stringEscapes);
+                end = close < 0 ? text.Length : close + 1;
             }
             else if (character == '(')
             {
@@ -172,9 +173,12 @@ internal sealed partial class AssemblyPreprocessor
     {
         Split(text, out ReadOnlySpan<char> label, out ReadOnlySpan<char> op, out ReadOnlySpan<char> operand);
         string operation = op.ToString().ToUpperInvariant();
-        if (operation is not (".BYTE" or ".BYT" or ".ASCIIZ" or ".LOBYTES" or ".HIBYTES")) { return text; }
+        bool stringsOnly = operation is ".ASCII" or ".ASCIIZ";
+        bool escapes = _stringEscapes && (stringsOnly || operation is ".BYTE" or ".BYT");
         List<string> bytes = [];
-        foreach (string item in Ca65Frontend.Split(operand.ToString()))
+        List<string> items = Ca65Frontend.Split(operand.ToString(), escapes);
+        if (stringsOnly && items.Count == 0) { throw new AssemblyError(0, $"{op} requires strings."); }
+        foreach (string item in items)
         {
             if (_nativeSyntax && item.Length is 2 or > 3 && item[0] == '\'' && item[^1] == '\'')
             {
@@ -182,18 +186,24 @@ internal sealed partial class AssemblyPreprocessor
                 throw new AssemblyError(0, ExpressionEvaluator.CharacterLiteralMessage);
             }
 
-            if (item.Length >= 2 && item[0] is '"' or '\'' && item[^1] == item[0])
+            if (item.Length != 0 && item[0] == '"' && (escapes || operation == ".ASCII"))
             {
-                ReadOnlySpan<char> characters = item;
-                foreach (char character in characters[1..^1])
+                int close = AssemblySyntax.ClosingQuote(item, 1, '"', escapes);
+                if (close < 0) { throw new AssemblyError(0, "Unterminated string literal."); }
+                if (close != item.Length - 1)
                 {
-                    if (character > 255) { throw new AssemblyError(0, "ca65 strings require byte characters."); }
-                    bytes.Add(Ca65.Characters[character].ToString());
+                    throw new AssemblyError(0, "Expected one string literal per operand.");
                 }
+
+                AddStringBytes(bytes, item.AsSpan(1, close - 1), escapes);
             }
-            else if (operation == ".ASCIIZ")
+            else if (operation != ".ASCII" && item.Length >= 2 && item[0] is '"' or '\'' && item[^1] == item[0])
             {
-                throw new AssemblyError(0, ".asciiz requires strings.");
+                AddStringBytes(bytes, item.AsSpan(1, item.Length - 2), escapes: false);
+            }
+            else if (stringsOnly)
+            {
+                throw new AssemblyError(0, $"{op} requires strings.");
             }
             else if (operation is ".LOBYTES" or ".HIBYTES")
             {
@@ -211,4 +221,54 @@ internal sealed partial class AssemblyPreprocessor
         string data = string.Join(", ", bytes);
         return label.IsEmpty ? $" .byte {data}" : $"{label}: .byte {data}";
     }
+
+    private void AddStringBytes(List<string> bytes, ReadOnlySpan<char> characters, bool escapes)
+    {
+        for (int index = 0; index < characters.Length; index++)
+        {
+            char character = characters[index];
+            if (escapes && character == '\\') { character = ReadStringEscape(characters, ref index); }
+            if (character > 255) { throw new AssemblyError(0, "Strings require byte characters."); }
+            bytes.Add(Ca65.Characters[character].ToString());
+        }
+    }
+
+    private static char ReadStringEscape(ReadOnlySpan<char> text, ref int index)
+    {
+        if (++index >= text.Length) { throw new AssemblyError(0, "Incomplete string escape."); }
+        char escape = text[index];
+        if (escape == 'x')
+        {
+            if (index + 2 >= text.Length || HexValue(text[index + 1]) is < 0 || HexValue(text[index + 2]) is < 0)
+            {
+                throw new AssemblyError(0, "A \\x string escape requires two hexadecimal digits.");
+            }
+
+            int value = HexValue(text[index + 1]) * 16 + HexValue(text[index + 2]);
+            index += 2;
+            return (char)value;
+        }
+
+        return escape switch
+        {
+            '\\' or '"' or '\'' => escape,
+            '0' => '\0',
+            'a' => '\a',
+            'b' => '\b',
+            'f' => '\f',
+            'n' => '\n',
+            'r' => '\r',
+            't' => '\t',
+            'v' => '\v',
+            _ => throw new AssemblyError(0, $"Unknown string escape '\\{escape}'.")
+        };
+    }
+
+    private static int HexValue(char digit) => digit switch
+    {
+        >= '0' and <= '9' => digit - '0',
+        >= 'A' and <= 'F' => digit - 'A' + 10,
+        >= 'a' and <= 'f' => digit - 'a' + 10,
+        _ => -1
+    };
 }

@@ -497,7 +497,10 @@ broken link.
   - `{references}`, links and `Inherit:` targets;
   - that `Entry:` labels lie inside the routine;
   - that each `;;` block sits directly above a definition it can document (section 1.2);
-  - uses of a definition with a `Deprecated:` section, at each use;
+  - uses of a definition with a `Deprecated:` section, at each use; mnemonics, register operands, and
+    section names are not symbol uses, even if a deprecated or historical name has the same spelling.
+    Name-use diagnostics also skip lines known to be inactive in the build and definition tests such as
+    `.defined(OLD_NAME)` and `.ifdef OLD_NAME`, where the spelling being tested matters;
   - `Also:` items: their form, that their keys are in the bibliography, and that an old name is not also a
     definition or another definition's old name; in a macro's body, that the build doesn't define it more than once
     and its name doesn't differ by expansion (section 2.4); and, as information with a quick fix, each use of an

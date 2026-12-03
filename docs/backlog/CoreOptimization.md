@@ -1157,9 +1157,10 @@ Off; it catches the 1541 up in batches where Retrocore steps it every cycle. An 
 `SidTests.SkippedEnvelopeCyclesMatchFullSteps` compares a skipping voice with one forced through every cycle for
 4,000,000 cycles of random writes; the netlist traces and the existing sync and combined-noise tests still pass.
 
-The IEC row is four rounds with no overlap in either window; an earlier three-round batch found the same 0.9% in B
-but nothing in A. `SerialBusTests` compares the bus with its ports combined afresh over 200,000 random attaches,
-detaches and line changes.
+The IEC row is four rounds against the SID change built alone, in a batch of its own, where that build ran 6.40 and
+6.98 MHz; no overlap in either window. An earlier three-round batch found the same 0.9% in B but nothing in A.
+`SerialBusTests` compares the bus with its ports combined afresh over 200,000 random attaches, detaches and line
+changes.
 
 ### Screened in an earlier session
 

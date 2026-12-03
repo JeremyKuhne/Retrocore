@@ -325,6 +325,67 @@ these before choosing.
 | --- | --- | --- | --- |
 | Answer "is there a breakpoint here?" from a 64K-bit map (8 KB per address space), falling back to the set only on a hit | Yes | Unknown; likely more than any runtime upgrade | Small; the map must follow every breakpoint, BASIC stop and filter change. |
 
+### A 64 demo with nothing configured (2026-12-03): nothing exact pays
+
+The question was whether the 64 runs faster under the debugger, with no breakpoints, watches or hooks, if the 6502
+stepper follows calls only on the cycles that can change the call stack. Measured on main 59bd7f5b, Native AOT
+win-x64 Release, affinity `0x50`, Ryzen 7 9700X, in a scratch harness that drives a real `DebugSession` over pipes,
+as the tests' `DapTestClient` does: a PAL 64 with *Edge of Disgrace* (`speed: "max"`, `textOnly`, sound off), timed
+from 200 to 220 seconds of machine time after power-on, by polling `retro/cycles`, while the demo runs disk 1A.
+
+**The run must be the same every time.** With media skipping on, and still with it off while keys were typed and
+the disk swapped as it ran, main measured 4.15-4.19 or 4.42-4.48 MHz from run to run, as the demo was at a
+different place by second 200. The harness launches with `diskSpeed: "normal"` and `stopOnEntry`, types
+`LOAD"*",8,1` while stopped, inserts disk 1A and types `RUN` at a function breakpoint on `basic:$A480` (BASIC's
+main loop, after the load), then clears it. Main then measured 4.04-4.14 MHz across batches, and up to 1.5% apart
+within one, so each figure below is three or four interleaved runs against main in the same batch, min-max; a row
+measured in two batches gives both batches' runs together.
+
+**A probe must delete the code it removes.** The first probes switched code off behind an `Environment.TickCount` test,
+which costs a call of its own; per cycle, it hid 3-4%. Every ceiling below deletes the code outright, except
+the last two, gated once per instruction, which therefore understate theirs by an amount not measured.
+
+| Removed (a ceiling, not exact; the last two understate theirs) | Against main |
+| --- | --- |
+| The stepper's call tracking: `DebugCallStack.Observe` is never called | +4.2% (4.29-4.30 against 4.11-4.12) |
+| The stepper's register snapshots and call tracking: `Step` steps, runs the core's `Stepped` with no registers, checks for a stop and returns the opcode fetch | +5% (4.32-4.33 against 4.12) |
+| `Prune` alone, which reads each tracked call's return from the stack at every boundary | +1% (4.15-4.18 against 4.11-4.12) |
+| `Execute` asking the target for a beam break each cycle (`CycleBreak`), on top of the boundary-once candidate below | +1.3% (4.17-4.20 against 4.12; that candidate alone 4.09-4.12) |
+| `Execute` returning to `Continue` on each cycle the VIC-II holds the 6502, likewise (its cycle budget raised to fit) | +3% (4.21-4.25 against 4.12) |
+| All of `DebugSession.Observe` per instruction (gated) | +6% (4.28-4.31 against 4.04-4.07) |
+| Its source position and line cycles (gated likewise) | +2% (4.13-4.15 against 4.04-4.07) |
+
+Exact candidates, each against main as above. Each is exact by the argument given or by inspection; the
+call-stack test below was not run for the first, as it measured slower:
+
+| Candidate | Result |
+| --- | --- |
+| The stepper observes only cycles that start or end at a boundary, or that fall in an interrupt's pushes, and reads the registers before a cycle only at a boundary (an opcode fetch always starts at one: a cycle RDY holds restores the 6502's state) | 1% slower (4.04-4.08 against 4.11-4.14). |
+| `Execute` asks for a beam break only when the target `HasBeam` (the Apple II and the SoftCard through it; the rest keep the default null) | Level (4.12-4.13 against 4.11-4.14). |
+| Both | 1% slower (4.07-4.10 against 4.11-4.14). |
+| `Execute` reads the boundary once per cycle, resolves the SoftCard view once per call, and counts the Z80's tail only while there is one | Level (4.09-4.12 and one run of 3.90, against 4.05-4.12). |
+| Each statement keeps its `DebugPosition` at its first byte, rather than allocating one per instruction | 1% slower (4.08-4.10 against 4.12-4.13). |
+| That, and the 64's `ReadArea` returning kept boxes rather than boxing the area per lookup | Level (4.10-4.12 against 4.12-4.13). |
+
+Leaving the held cycles in `Execute`, +3%, is not exact as it stands: `Continue` observes
+scripted input and console capture at every return from `Execute`, held cycles included, so they would be seen at
+other cycles.
+
+Why nothing exact pays: at this size the work removed is not what moves the speed. `DebugCallStack.Observe` still
+called but returning at once measured 3.3% *slower* than main by medians (3.95-3.98 against 4.11-4.12), where removing
+the call measured 4.2% faster. The likeliest cause is how Native AOT compiles and places the code around the inlined
+machine step, which a change of a few percent in this loop moves; it is not isolated. Either way, the ceilings
+above are not budgets that an exact change can claim piece by piece, and a 1-2% result from one build may not hold
+across builds. An EventPipe profile of the same run under JIT pointed at contracts and the list of pending contract
+calls; contracts off (`checkContracts: "off"`) measured level, so trust only interleaved AOT runs.
+
+What could pay is a different shape rather than less work per cycle: running more than one instruction per
+`Execute`, or the held cycles within it, with the checks `Continue` makes at every return hoisted, which changes
+when scripted input, console capture and requests are seen and needs its own exactness case. For any change to the
+stepper, the exactness check is a test that compares the call stack at every boundary with a tracker observing
+every cycle, over each 6502 machine's boot; one was written for the stepper candidate above but not run, as the
+candidate measured slower.
+
 ### Debug targets on `MachineDebugTarget` and per-CPU steppers (D1, 2026-11-30)
 
 D1 moved the machines' debug targets onto one base, `MachineDebugTarget<TStepper>`, with a stepper struct per kind of

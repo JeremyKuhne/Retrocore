@@ -1,6 +1,6 @@
-# Trains equal-cycle math, graphics, active-stereo, and active Disk II workloads on the IIe, and a PAL 64 running
-# tools\PgoWorkloads\C64\Training.asm: raster splits through each graphics mode, sprites, three SID voices and loads
-# from a 1541.
+# Trains equal-cycle math, graphics, active-stereo, and active Disk II workloads on the IIe, a PAL 64 running
+# tools\PgoWorkloads\C64\Training.asm (raster splits through each graphics mode, sprites, three SID voices and loads
+# from a 1541), and the other cores idling at their prompts.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$OutputDirectory,
@@ -68,6 +68,16 @@ $configuration = [ordered]@{
 & (Join-Path $PSScriptRoot 'Update-DesktopPgo.ps1') -OutputDirectory (Join-Path $output 'C64') -PgoTool $PgoTool `
     -OutputProfile $trainingProfile -Configuration $configuration -Media @($cartridge, $disk) -Seconds 5
 $profiles.Add($trainingProfile)
+
+# The other cores shipped in the same binary, idling as a launch builds them, so the 64's and the IIe's counts don't
+# tune the code they share against these: the PET, VIC-20, Atari 800 and BBC Micro (6502 on other buses), the Model I
+# (Z80) and the CoCo 2 (6809).
+foreach ($machine in @('pet', 'vic20', 'atari800', 'bbc', 'trs80-model1', 'coco')) {
+    $trainingProfile = Join-Path $output "$machine.mibc"
+    & (Join-Path $PSScriptRoot 'Update-DesktopPgo.ps1') -OutputDirectory (Join-Path $output $machine) -PgoTool $PgoTool `
+        -OutputProfile $trainingProfile -Configuration (@{ machine = $machine } | ConvertTo-Json -Compress) -Seconds 5
+    $profiles.Add($trainingProfile)
+}
 
 $merged = Join-Path $output 'merged.mibc'
 $mergeArguments = @('merge', '--output', $merged)

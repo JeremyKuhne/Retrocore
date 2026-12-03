@@ -18,6 +18,7 @@ namespace Retrocore.Machines.Commodore.Serial;
 public sealed class SerialBus
 {
     private readonly List<SerialPort> _ports = [];
+    private SerialLines _low;
 
     /// <summary>
     ///  Connects a device.
@@ -25,7 +26,7 @@ public sealed class SerialBus
     /// <returns>The device's port, all lines released.</returns>
     public SerialPort Attach()
     {
-        SerialPort port = new();
+        SerialPort port = new(this);
         _ports.Add(port);
         return port;
     }
@@ -34,19 +35,34 @@ public sealed class SerialBus
     ///  Disconnects a device, releasing whatever it held low.
     /// </summary>
     /// <param name="port">Its port.</param>
-    public void Detach(SerialPort port) => _ports.Remove(port);
+    public void Detach(SerialPort port)
+    {
+        if (_ports.Remove(port))
+        {
+            port.Disconnect();
+            Update();
+        }
+    }
 
     /// <summary>
     ///  Gets the lines some device pulls low.
     /// </summary>
-    public SerialLines Low
+    /// <remarks>
+    ///  <para>
+    ///   Devices read the lines far more often than they change them, so the bus keeps their combination, made again
+    ///   whenever a port's lines change or a port leaves.
+    ///  </para>
+    /// </remarks>
+    public SerialLines Low => _low;
+
+    /// <summary>
+    ///  Combines the ports' lines again, after one changed or left.
+    /// </summary>
+    internal void Update()
     {
-        get
-        {
-            SerialLines low = SerialLines.None;
-            foreach (SerialPort port in _ports) { low |= port.Low; }
-            return low;
-        }
+        SerialLines low = SerialLines.None;
+        foreach (SerialPort port in _ports) { low |= port.Low; }
+        _low = low;
     }
 
     /// <summary>

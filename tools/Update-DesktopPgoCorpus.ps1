@@ -52,7 +52,8 @@ $cartridge = Join-Path $c64 'Training.cart'
 dotnet build (Join-Path $root 'src\Retrocore.Media') -c Release -v minimal --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Building the media library failed.' }
 $library = Join-Path $c64 'Retrocore.Media.dll'
-Copy-Item -LiteralPath (Join-Path $root 'artifacts\AnyCPU\Release\Retrocore.Media\net11.0\Retrocore.Media.dll') -Destination $library
+# The .NET 10 build, which PowerShell 7.6 and later can load.
+Copy-Item -LiteralPath (Join-Path $root 'artifacts\AnyCPU\Release\Retrocore.Media\net10.0\Retrocore.Media.dll') -Destination $library
 Add-Type -LiteralPath $library
 $training = [Retrocore.Media.Commodore.CbmDosDisk]::Format('TRAINING', 'TR')
 $program = [byte[]](@(0x00, 0xC0) + [IO.File]::ReadAllBytes($cartridge)[0..2047])

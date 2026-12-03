@@ -6,7 +6,7 @@
 ;; and extended colour; moves eight sprites, some multicolour, some expanded and some behind the graphics; and plays
 ;; three SID voices, among them noise, sync, ring modulation and the filter. Meanwhile the main loop loads a file from
 ;; the 1541 on device 8 over and over through the kernal, with the sprites off, counting the loads and the failures
-;; in the screen's top left corner, in hexadecimal.
+;; in the screen's top left corner, in hexadecimal; between loads, the sprites show for <SHOW_FRAMES> frames.
 ;;
 ;; tools/Update-DesktopPgoCorpus.ps1 assembles it with `--assemble Training.asm Training.bin --origin $8000` and
 ;; puts its first 2K on a disk as the file it loads.
@@ -318,6 +318,9 @@ Failures = $CF06
 ;; The first voice's waveform, which <StepSound> switches each note between sawtooth and noise.
 Voice1Waveform = $CF07
 
+;; The frame <ShowSprites> waits for.
+ShowUntil = $CF08
+
 ; Timing.
 
 ;; The splits each frame.
@@ -340,6 +343,9 @@ NOTE_FRAMES = 7
 
 ;; The frame within a note when its gate goes off.
 GATE_OFF_FRAME = 4
+
+;; The frames the sprites show between loads, about 4 seconds.
+SHOW_FRAMES = 200
 
 ; The file.
 
@@ -411,8 +417,9 @@ LOW_NIBBLE = $0F
     sta InterruptEnable
     cli
 
-    ; Loads the file over and over.
+    ; Shows the sprites for a while, then loads the file, over and over.
 Loop:
+    jsr ShowSprites
     jsr LoadFile
     jmp Loop
 .endproc
@@ -705,12 +712,27 @@ Play:
     rts
 .endproc
 
-;; The notes' frequencies' high bytes, from about 120 to 480 Hz on a PAL 64.
+;; The notes' frequencies' high bytes, from about 120 to 480 Hz on a PAL 64, each even so that the voices halving
+;; and doubling it stay octaves apart.
 Notes:
-    .byte $08, $0A, $0C, $0D, $10, $12, $15, $18, $1B, $20, $1B, $18, $15, $12, $10, $0D
+    .byte $08, $0A, $0C, $0E, $10, $12, $16, $18, $1C, $20, $1C, $18, $16, $12, $10, $0E
 
 ;; The notes.
 NOTE_COUNT = * - Notes
+
+;; Waits <SHOW_FRAMES> frames, while the raster interrupt shows the sprites and the modes and plays the sound.
+;; Keeps: X, Y
+.proc ShowSprites
+    lda Frame
+    clc
+    adc #SHOW_FRAMES
+    sta ShowUntil
+Wait:
+    lda Frame
+    cmp ShowUntil
+    bne Wait
+    rts
+.endproc
 
 ;; Loads the file to <LoadAddress> through the kernal, and counts it on the screen as loaded or failed.
 .proc LoadFile

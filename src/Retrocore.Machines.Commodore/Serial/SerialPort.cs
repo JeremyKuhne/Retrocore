@@ -9,10 +9,40 @@ namespace Retrocore.Machines.Commodore.Serial;
 /// </summary>
 public sealed class SerialPort
 {
+    private SerialBus? _bus;
+    private SerialLines _low;
+
+    /// <summary>
+    ///  Creates a port on no bus.
+    /// </summary>
+    public SerialPort() { }
+
+    /// <summary>
+    ///  Creates a port on a bus, which it tells when its lines change.
+    /// </summary>
+    /// <param name="bus">The bus.</param>
+    internal SerialPort(SerialBus bus) => _bus = bus;
+
     /// <summary>
     ///  Gets or sets the lines the device pulls low.
     /// </summary>
-    public SerialLines Low { get; set; }
+    public SerialLines Low
+    {
+        get => _low;
+        set
+        {
+            if (value != _low)
+            {
+                _low = value;
+                _bus?.Update();
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Takes the port off its bus, which no longer hears from it.
+    /// </summary>
+    internal void Disconnect() => _bus = null;
 
     /// <summary>
     ///  Pulls a line low or releases it.

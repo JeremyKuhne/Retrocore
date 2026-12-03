@@ -1127,7 +1127,8 @@ the debugger, and the user accepted it.
 
 To save credits, these wait: A5.3 and A5.4; D4 PRs 6–8; P-H2c and P-H2d; D5's capture for the remaining families; A9;
 feeding the P-H5 integrator in runs; the crystal-ratio clocks; and P-E2.
-## The 64 at Max speed (2026-12-03)
+
+## The 64 at Max speed (2026-12-02)
 
 The workload is *Edge of Disgrace*'s second disk on a PAL 64 with an emulated 1541 and the Speaker attached: `LOAD"*",8,1`
 at cycle 4,000,000, `RUN` at 89,000,000, side 1a inserted at 103,778,720 without a reset, and the Booze Design logo
@@ -1153,7 +1154,7 @@ Off; it catches the 1541 up in batches where Retrocore steps it every cycle. An 
 | SID: envelopes count through the cycles between rate-counter events; sync and combined-noise passes skipped when no voice needs them | 5.99 → 6.46 MHz | 6.51 → 6.97 MHz | 7.8%, 7.1% |
 
 `SidTests.SkippedEnvelopeCyclesMatchFullSteps` compares a skipping voice with one forced through every cycle for
-4,000,000 cycles of random writes; the netlist traces still pass.
+4,000,000 cycles of random writes; the netlist traces and the existing sync and combined-noise tests still pass.
 
 ### Screened in an earlier session, not kept
 

@@ -1215,6 +1215,23 @@ of that gain, and Mockingboard's loss went; that the sprites made the difference
 the sprites on through its loads, the kernal's serial transfer misses bits and waits for the drive forever, in VICE
 3.10 as here, so the cartridge turns them off while loading.
 
+### VIC-II spans (2026-12-03)
+
+A cycle inside the frame with no sprite active, waiting or about to start, no border edge among its dots and the mode
+bits as the last cycle left them now runs the graphics sequencer's per-dot step alone (`VicII.DrawSpan`), skipping the
+dot loop's sprite, border, bounds and mode-event checks. In VICE's mode, border, scroll and bad-line test programs
+about one drawn cycle in five qualifies. `C64TestProgramTests.SpansDrawAsTheDotLoopDoes` runs 14 of them with and
+without spans and compares every scanned frame for 250 frames; drawing a span's last dot wrong fails all 14.
+
+Against main (all of the above and the refreshed profile), four rounds, medians the upper middle run:
+
+| Window (as above) | Main, MHz | Spans, MHz | Gain |
+| --- | ---: | ---: | ---: |
+| A | 7.20 (7.11-7.22) | 7.83 (7.81-7.83) | +8.8% |
+| B | 8.16 (8.10-8.22) | 8.79 (8.75-8.82) | +7.7% |
+
+Identical end frames. The shipped profile was trained before `DrawSpan` existed.
+
 ### Screened in an earlier session
 
 Measured on the visible Desktop at Max against adjacent controls, mostly one pair each, where noise is about ±2%:

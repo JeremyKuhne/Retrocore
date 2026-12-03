@@ -136,6 +136,69 @@ public class C64TestProgramTests
     /// <returns>What it wrote, or null, and the machine.</returns>
     internal static (byte? Exit, C64Machine Machine) Run(string program, long cycles, string options)
     {
+        C64Machine machine = Start(program, options);
+
+        // VICE stops at the first write to the debug cartridge, or at the cycles' limit, counted from power-on.
+        while (machine.Bus.DebugExit is null && (long)machine.Bus.Cycles < cycles)
+        {
+            machine.Run(Step);
+        }
+
+        return (machine.Bus.DebugExit, machine);
+    }
+
+    /// <summary>
+    ///  The VIC-II's spans draw every frame as its dot loop does, over programs that switch modes mid-line, open the
+    ///  borders, scroll and move the bad lines: two machines run each in step, one with spans and one without.
+    /// </summary>
+    /// <param name="program">The program.</param>
+    [TestMethod]
+    [DataRow("VICII/videomode/videomode-v.prg")]
+    [DataRow("VICII/videomode/videomode-w.prg")]
+    [DataRow("VICII/videomode/rmwtest.prg")]
+    [DataRow("VICII/border/border-bm-ysh.prg")]
+    [DataRow("VICII/border/border-mcbm.prg")]
+    [DataRow("VICII/border/hvborder1.prg")]
+    [DataRow("VICII/colorsplit/colorsplit.prg")]
+    [DataRow("VICII/fldscroll/fldscroll-2A-60.prg")]
+    [DataRow("VICII/screenpos/screenpos.prg")]
+    [DataRow("VICII/D011Test/disable-bad.prg")]
+    [DataRow("VICII/vsp-tester/vsp-tester.prg")]
+    [DataRow("VICII/dentest/den01-48-1.prg")]
+    [DataRow("VICII/gfxfetch/gfxfetch.prg")]
+    [DataRow("VICII/flibug/blackmail-fixed.prg")]
+    public void SpansDrawAsTheDotLoopDoes(string program)
+    {
+        C64Machine spans = Start(program, "vicii-pal");
+        C64Machine dots = Start(program, "vicii-pal");
+        dots.Vic.DrawsSpans = false;
+        int size = spans.Vic.Width * spans.Vic.Height * 4;
+        byte[] spanFrame = new byte[size];
+        byte[] dotFrame = new byte[size];
+        for (int frame = 0; frame < 250; frame++)
+        {
+            spans.Run((ulong)spans.Vic.CyclesPerFrame);
+            dots.Run((ulong)dots.Vic.CyclesPerFrame);
+            spans.Vic.Render(spanFrame, scanned: true);
+            dots.Vic.Render(dotFrame, scanned: true);
+            if (!spanFrame.AsSpan().SequenceEqual(dotFrame))
+            {
+                int pixel = spanFrame.AsSpan().CommonPrefixLength(dotFrame) / 4;
+                Assert.Fail($"Frame {frame} differs first at ({pixel % spans.Vic.Width}, {pixel / spans.Vic.Width}).");
+            }
+        }
+
+        spans.Bus.Cycles.Should().Be(dots.Bus.Cycles);
+    }
+
+    /// <summary>
+    ///  Builds a machine for a program from power-on, through READY., and starts the program.
+    /// </summary>
+    /// <param name="program">The program's path.</param>
+    /// <param name="options">The options.</param>
+    /// <returns>The machine, the program typed in.</returns>
+    private static C64Machine Start(string program, string options)
+    {
         // The 8565 and 8562, the later VIC-IIs with their grey dots, are not modelled.
         HashSet<string> chosen = Options(options);
         if (chosen.Contains("vicii-new"))
@@ -193,13 +256,7 @@ public class C64TestProgramTests
             machine.Keyboard.Type((byte)key).Should().BeTrue();
         }
 
-        // VICE stops at the first write to the debug cartridge, or at the cycles' limit, counted from power-on.
-        while (machine.Bus.DebugExit is null && (long)machine.Bus.Cycles < cycles)
-        {
-            machine.Run(Step);
-        }
-
-        return (machine.Bus.DebugExit, machine);
+        return machine;
     }
 
     /// <summary>

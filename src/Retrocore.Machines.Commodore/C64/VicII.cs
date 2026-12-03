@@ -523,6 +523,13 @@ public sealed class VicII : IVideoSource
     }
 
     /// <summary>
+    ///  Gets or sets whether a cycle with no sprite active, waiting or about to start, all its dots inside the frame, no
+    ///  border edge among them and a settled mode is drawn as a span of the graphics sequencer's dots alone, rather
+    ///  than by the dot loop; tests turn it off to compare the two.
+    /// </summary>
+    internal bool DrawsSpans { get; set; } = true;
+
+    /// <summary>
     ///  Runs the next cycle: its BA and AEC, the chip's reads in both halves, its counters, and the drawing of its
     ///  eight dots. The machine runs it before the processor's half of the cycle, which sees its BA, its first half's
     ///  fetch on an open bus, and its registers; the processor's writes reach the chip from the next cycle, but for the
@@ -991,6 +998,14 @@ public sealed class VicII : IVideoSource
                 DrawBorder(start);
                 return;
             }
+
+            // Inside the frame, with no border edge among its dots and the mode as the last cycle left it, only the
+            // graphics sequencer's shift, loads and pixels change from dot to dot.
+            if (DrawsSpans && start >= 0 && start + 8 <= Width && ModeSettled() && !BorderEdgeIn(start))
+            {
+                DrawSpan(cycle, start);
+                return;
+            }
         }
 
         bool rows25 = (_registers[0x11] & 8) != 0;
@@ -1231,6 +1246,52 @@ public sealed class VicII : IVideoSource
         }
     }
 
+    // Whether the mode bits the graphics sequencer takes at a cycle's dots are the ones it holds, so that taking them
+    // changes nothing: the processor's writes reach the registers only between cycles.
+    private bool ModeSettled()
+    {
+        bool multicolour = (_registers[0x16] & 0x10) != 0;
+        return _graphicsMode == ((_registers[0x11] >> 4) & 6)
+            && _multicolourColours == multicolour
+            && _multicolourPixels == multicolour;
+    }
+
+    // Whether the left or right border edge falls on one of the cycle's dots, X 8 × cycle - 116 on.
+    private bool BorderEdgeIn(int start)
+    {
+        bool columns40 = (_registers[0x16] & 8) != 0;
+        int first = start - 8;
+        return (uint)((columns40 ? 24 : 31) - first) < 8 || (uint)((columns40 ? 344 : 335) - first) < 8;
+    }
+
+    // Draws a cycle of the graphics sequencer's dots alone, the main border's colour over them where it is closed, as
+    // DrawCycle's loop does for a cycle with no sprite, no border edge and the mode as the last cycle left it.
+    private void DrawSpan(int cycle, int start)
+    {
+        int row = _frameRow;
+        bool border = _mainBorder;
+        for (int dot = 0; dot < 8; dot++)
+        {
+            if (dot == 4)
+            {
+                NextGraphics(cycle);
+            }
+
+            byte colour = GraphicsPixel(cycle, dot);
+            if (row >= 0)
+            {
+                byte shown = border ? BorderColour : colour;
+                int index = row + start + dot;
+                _frame[index] = shown >= BorderColour ? (byte)(_registers[shown] & 15) : shown;
+                if (dot >= 5)
+                {
+                    _lateDots[dot - 5] = index;
+                    _lateColours[dot - 5] = shown;
+                }
+            }
+        }
+    }
+
     // The graphics sequencer's dot, as a colour or the colour register it comes from, and whether it is foreground,
     // which sprites behind the graphics hide behind and which collides with sprites. The chip's cycle for it begins at
     // a cycle's fifth dot here, as the sprite sequencer's does. Counting the chip's cycle's dots: at the first the
@@ -1263,6 +1324,15 @@ public sealed class VicII : IVideoSource
                 break;
         }
 
+        byte shown = GraphicsPixel(cycle, dot);
+        return (shown, (_pixel & 2) != 0);
+    }
+
+    // The graphics sequencer's dot after its mode events: the load the dot may bring, the pixel shifted out, and its
+    // colour, or the colour register it comes from.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private byte GraphicsPixel(int cycle, int dot)
+    {
         if (dot == _loadDot && cycle == _loadCycle)
         {
             _shifter = _nextGraphics;
@@ -1298,8 +1368,7 @@ public sealed class VicII : IVideoSource
             _pixelColours = PixelColours(mode, _shifterCharacter, _shifterColour);
         }
 
-        byte shown = (byte)(_pixelColours >> (_pixel << 3));
-        return (shown, (_pixel & 2) != 0);
+        return (byte)(_pixelColours >> (_pixel << 3));
     }
 
     // The colour, or the colour register it comes from, of each pixel value 0-3 in a mode (ECM 4, BMM 2, MCM 1), a

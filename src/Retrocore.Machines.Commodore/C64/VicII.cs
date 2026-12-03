@@ -523,8 +523,9 @@ public sealed class VicII : IVideoSource
     }
 
     /// <summary>
-    ///  Gets or sets whether a cycle the dot loop would draw with no sprite, no border edge and a settled mode is drawn
-    ///  as a span of the graphics sequencer's dots alone; tests turn it off to compare the two.
+    ///  Gets or sets whether a cycle with no sprite active, waiting or about to start, all its dots inside the frame, no
+    ///  border edge among them and a settled mode is drawn as a span of the graphics sequencer's dots alone, rather
+    ///  than by the dot loop; tests turn it off to compare the two.
     /// </summary>
     internal bool DrawsSpans { get; set; } = true;
 

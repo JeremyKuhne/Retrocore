@@ -309,7 +309,7 @@ public sealed class Sid
         three.ClockOscillator();
 
         // Each voice syncs from the cycle's rises; a voice reset by its own sync makes no rise for the next. Most
-        // tunes set no SYNC and no noise with another waveform, so the masks of the voices that do skip both.
+        // tunes set no SYNC and no noise with another waveform, so both passes wait for a voice in the masks.
         if (_syncVoices != 0)
         {
             bool first = (_syncVoices & 1) != 0 && three.MsbRose;

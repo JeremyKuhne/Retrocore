@@ -1185,31 +1185,33 @@ changes. The VIC-II change is checked by the frames of `C64TestProgramTests.Scre
 ### The Desktop's profile trained on the 64 and the other cores (2026-12-03)
 
 The corpus adds a 64 workload, a cartridge that starts itself (`tools/PgoWorkloads/C64/Training.asm`: raster splits
-through each graphics mode, eight sprites, three SID voices and repeated loads from a 1541), and the PET, VIC-20,
-Atari 800, BBC Micro, Model I and CoCo 2 idling at their prompts. The demo is not in the training, so both windows
-are held out. Same code (the VIC-II row's build), shipped profile against the new one, Release Native AOT,
-`x86-64-v3`, alternating rounds:
+through each graphics mode, eight sprites shown between loads, three SID voices, and repeated loads from a 1541), and
+the PET, VIC-20, Atari 800, BBC Micro, Model I and CoCo 2 idling at their prompts. The demo is not in the training,
+so both windows are held out. Same code (the VIC-II row's build), shipped profile against the new one, Release Native
+AOT, `x86-64-v3`, alternating rounds:
 
 | Workload | Shipped | New | Change |
 | --- | ---: | ---: | ---: |
-| 64, window A (4 rounds) | 6.57 (6.55-6.62) | 7.32 (7.23-7.36) | +11.3% |
-| 64, window B (4 rounds) | 7.24 (7.20-7.26) | 8.38 (8.24-8.40) | +15.8% |
-| IIe math (3 rounds) | 64.34 (63.86-64.40) | 64.82 (63.47-65.37) | +0.7% |
-| IIe Graphics | 61.90 (61.43-62.64) | 62.23 (62.12-62.47) | +0.5% |
-| IIe ActiveDisk | 37.96 (37.65-37.96) | 37.74 (37.22-37.77) | -0.6% |
-| IIe Mockingboard | 36.29 (36.09-36.49) | 34.93 (34.80-35.06) | -3.7% |
-| PET, idle | 36.53 (35.23-36.68) | 54.91 (54.17-55.28) | +50% |
-| VIC-20, idle | 25.05 (24.94-25.15) | 36.74 (36.35-37.71) | +47% |
-| Atari 800, idle | 10.49 (10.46-10.56) | 13.77 (13.68-13.78) | +31% |
-| BBC Micro, idle | 17.98 (17.98-18.02) | 26.68 (26.57-26.74) | +48% |
-| Model I, idle | 73.56 (73.12-73.65) | 160.17 (158.91-160.33) | +118% |
-| CoCo 2, idle | 31.15 (31.02-31.42) | 57.03 (56.93-57.26) | +83% |
+| 64, window A (4 rounds) | 6.63 (6.63-6.64) | 7.20 (7.18-7.22) | +8.6% |
+| 64, window B (4 rounds) | 7.28 (7.25-7.28) | 8.18 (8.18-8.19) | +12.4% |
+| IIe math (3 rounds) | 65.09 (64.55-65.24) | 65.35 (65.12-65.44) | +0.4% |
+| IIe Graphics | 62.46 (61.79-62.67) | 62.30 (61.76-62.51) | -0.3% |
+| IIe ActiveDisk | 37.86 (37.83-37.96) | 38.00 (35.05-38.06) | +0.4% |
+| IIe Mockingboard | 36.35 (36.19-36.35) | 36.54 (36.04-36.55) | +0.5% |
+| PET, idle | 36.79 (36.61-37.25) | 56.41 (54.38-57.21) | +53% |
+| VIC-20, idle | 24.98 (24.88-25.09) | 38.04 (37.85-38.36) | +52% |
+| Atari 800, idle | 10.54 (10.50-10.54) | 13.65 (13.46-13.65) | +30% |
+| BBC Micro, idle | 18.04 (17.99-18.04) | 26.91 (26.89-26.92) | +49% |
+| Model I, idle | 73.84 (72.81-73.93) | 162.24 (161.16-162.42) | +120% |
+| CoCo 2, idle | 31.27 (31.23-31.40) | 57.55 (56.92-57.72) | +84% |
 
-The IIe and idle rows are the Desktop's own `--benchmark` host figure (MHz); the IIe disks are the corpus's. Only
-Mockingboard lost without overlap. A first corpus with the 64 but not the other cores gave the 64 +12.0% and +14.3%
-but cost the PET 3.7%, the BBC Micro 1.6% and the Atari 1.6%, which training their idle loops turned into the gains
-above. With the cartridge's sprites on through its loads, the kernal's serial transfer misses bits and waits for the
-drive forever, in VICE 3.10 as here, so it turns them off while loading.
+The IIe and idle rows are the Desktop's own `--benchmark` host figure (MHz); the IIe disks are the corpus's. The IIe's
+ranges all overlap. Two earlier corpora show what each part does. With the 64 but not the other cores, the 64 gained
+12.0% and 14.3% but the PET lost 3.7% and the BBC Micro and Atari 1.6% each. With the other cores too, but the
+cartridge's sprites showing only for a few lines between loads, the 64 gained 11.3% and 15.8% and IIe Mockingboard
+lost 3.7%; showing them for 200 frames between loads traded a little of the 64's gain for the IIe's. With the
+sprites on through its loads, the kernal's serial transfer misses bits and waits for the drive forever, in VICE 3.10
+as here, so the cartridge turns them off while loading.
 
 ### Screened in an earlier session
 

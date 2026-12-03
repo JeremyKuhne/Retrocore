@@ -231,6 +231,11 @@ public sealed class VicII : IVideoSource
     private bool _multicolourColours;
     private bool _multicolourPixels;
 
+    // The colours of the four pixel values, a byte each, for the mode, matrix byte and colour byte in the key, which
+    // change at most a few times a cycle where the pixel changes every dot.
+    private uint _pixelColours;
+    private int _pixelColoursKey = -1;
+
     // $D011 as the last cycle had it: a g-access takes BMM set at once and cleared a cycle late.
     private byte _lastMode;
 
@@ -1285,31 +1290,51 @@ public sealed class VicII : IVideoSource
 
         _shifter = (byte)(_shifter << 1);
         _pairFlop = !_pairFlop;
-        byte character = _shifterCharacter;
-        byte colour = _shifterColour;
-        byte shown = (_graphicsMode | (_multicolourColours ? 1 : 0)) switch
+        int mode = _graphicsMode | (_multicolourColours ? 1 : 0);
+        int key = mode | (_shifterCharacter << 3) | (_shifterColour << 11);
+        if (key != _pixelColoursKey)
         {
-            0 => _pixel < 2 ? Background : colour,
-            1 => _pixel switch
-            {
-                0 => Background,
-                1 => 0x22,
-                2 => 0x23,
-                _ => (byte)(colour & 7)
-            },
-            2 => _pixel < 2 ? (byte)(character & 15) : (byte)(character >> 4),
-            3 => _pixel switch
-            {
-                0 => Background,
-                1 => (byte)(character >> 4),
-                2 => (byte)(character & 15),
-                _ => colour
-            },
-            4 => _pixel < 2 ? (byte)(Background + (character >> 6)) : colour,
-            _ => 0
-        };
+            _pixelColoursKey = key;
+            _pixelColours = PixelColours(mode, _shifterCharacter, _shifterColour);
+        }
 
+        byte shown = (byte)(_pixelColours >> (_pixel << 3));
         return (shown, (_pixel & 2) != 0);
+    }
+
+    // The colour, or the colour register it comes from, of each pixel value 0-3 in a mode (ECM 4, BMM 2, MCM 1), a
+    // byte each from the lowest.
+    private static uint PixelColours(int mode, byte character, byte colour)
+    {
+        uint colours = 0;
+        for (int pixel = 3; pixel >= 0; pixel--)
+        {
+            byte shown = mode switch
+            {
+                0 => pixel < 2 ? Background : colour,
+                1 => pixel switch
+                {
+                    0 => Background,
+                    1 => 0x22,
+                    2 => 0x23,
+                    _ => (byte)(colour & 7)
+                },
+                2 => pixel < 2 ? (byte)(character & 15) : (byte)(character >> 4),
+                3 => pixel switch
+                {
+                    0 => Background,
+                    1 => (byte)(character >> 4),
+                    2 => (byte)(character & 15),
+                    _ => colour
+                },
+                4 => pixel < 2 ? (byte)(Background + (character >> 6)) : colour,
+                _ => 0
+            };
+
+            colours = (colours << 8) | shown;
+        }
+
+        return colours;
     }
 
     // A cycle of the graphics sequencer's, for one under the vertical border with its shift register empty and

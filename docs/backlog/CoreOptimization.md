@@ -1141,7 +1141,8 @@ at cycle 130,748,984. Two windows from there are timed, each checked by the hash
 
 A session-only harness replaces Desktop's `--benchmark` with that script and runs the Release Native AOT build
 headless on its run thread (no window or SDL playback; the SID still renders into the Speaker's sink), pinned to
-`0x50`. Timings are on a Ryzen 7 9700X, three rounds alternating control and candidate, medians.
+`0x50`. Timings are on a Ryzen 7 9700X, rounds alternating control and candidate, medians; each row
+gives its rounds.
 
 Stock: A 5.99 MHz, B 6.51 MHz (6.08x and 6.61x PAL). VICE 3.10's x64sc ran the same scene at 26-27 MHz with Sound
 Off; it catches the 1541 up in batches where Retrocore steps it every cycle. An ETW profile of the stock build put
@@ -1157,10 +1158,10 @@ Off; it catches the 1541 up in batches where Retrocore steps it every cycle. An 
 `SidTests.SkippedEnvelopeCyclesMatchFullSteps` compares a skipping voice with one forced through every cycle for
 4,000,000 cycles of random writes; the netlist traces and the existing sync and combined-noise tests still pass.
 
-The IEC row is four rounds against the SID change built alone, in a batch of its own, where that build ran 6.40 and
-6.98 MHz; no overlap in either window. An earlier three-round batch found the same 0.9% in B but nothing in A.
-`SerialBusTests` compares the bus with its ports combined afresh over 200,000 random attaches, detaches and line
-changes.
+The SID row is three rounds. The IEC row is four, against the SID change built alone in a batch of its own, where
+that build ran 6.40 and 6.98 MHz; no overlap in either window. An earlier three-round batch found the same 0.9% in
+B but nothing in A. `SerialBusTests` compares the bus with its ports combined afresh over 200,000 random attaches,
+detaches and line changes.
 
 ### Screened in an earlier session
 
@@ -1168,8 +1169,9 @@ Measured on the visible Desktop at Max against adjacent controls, mostly one pai
 VIC-II sprite-free interior cycle (−1.1%), forced `GraphicsDot` inlining (−4.2%), deferred colour resolution (−0.2%),
 four-dot batching (−1.3%), late-dot packing (+0.3%), direct RAM fetch (−4.6%); SID rate-counter wrap without modulo
 (−1.3%), mixer specialization (+0.9%), exact-zero filter shortcut (−0.9%); 1541 CPU bus as a value type (+0.7%),
-separate CPU read path (+2.4%), IEC output masks (no gain against fresh stock), single-drive scheduler (+0.2%);
-6510 bus as a value type (−1.5%); idle Datasette skip (+2.8%, one pair); the Desktop built without the bundled PGO
-profile (−0.1%). Disconnecting the 1541 at the logo ran 40% faster but changed the demo, so it is no bound. The
-VIC-II packed palette (+2.6%) had no overlap over three pairs and is being measured again; the cached IEC line state
-(+2.4% over the SID change with Sound Off, +3.4% with the Speaker) is kept above.
+separate CPU read path (+2.4%), IEC output masks (no gain against fresh stock), single-drive scheduler (+0.2%); 6510
+bus as a value type (−1.5%); idle Datasette skip (+2.8%, one pair); the Desktop built without the bundled PGO profile
+(−0.1%). Disconnecting the 1541 at the logo ran 40% faster but changed the demo, so it is no bound. The VIC-II packed
+palette (+2.6%, three pairs without overlap) is being measured again. The cached IEC line state (+2.4% over the SID
+change with Sound Off, +3.4% with the Speaker) was screened there on the visible Desktop; its row above, measured
+headless, supersedes those figures.

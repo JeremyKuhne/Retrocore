@@ -148,7 +148,7 @@ ROWS_25 = %00001000
 DISPLAY_ON = %00010000
 
 ;; <ScreenControl1>'s bitmap mode.
-BITMAP = %00100000
+BITMAP_MODE = %00100000
 
 ;; <ScreenControl1>'s extended colour mode.
 EXTENDED_COLOUR = %01000000
@@ -224,7 +224,7 @@ VOICE2_ATTACK_DECAY = $22
 ;; The second voice's sustain and release: sustain 10 and release 6 (204 ms).
 VOICE2_SUSTAIN_RELEASE = $A6
 
-;; The third voice's attack and decay: attack 0 and decay 0 (6 ms).
+;; The third voice's attack and decay: attack 0 (2 ms) and decay 0 (6 ms).
 VOICE3_ATTACK_DECAY = $00
 
 ;; The third voice's sustain and release: sustain 15, the peak, and release 4 (114 ms).
@@ -234,7 +234,7 @@ VOICE3_SUSTAIN_RELEASE = $F4
 SQUARE_PULSE_HIGH = $08
 
 ;; <FilterRouting>'s resonance at its most and the first voice through the filter.
-FILTER_ROUTING = $F0 | $01
+RESONANT_FIRST_VOICE = $F0 | $01
 
 ;; <ModeVolume>'s low pass and full volume.
 LOW_PASS_FULL_VOLUME = $10 | $0F
@@ -323,9 +323,6 @@ Voice1Waveform = $CF07
 ;; The splits each frame.
 SPLIT_COUNT = 3
 
-;; The split at the frame's end.
-SPLIT_FRAME_END = 0
-
 ;; The split at the top half's start.
 SPLIT_TOP = 1
 
@@ -372,7 +369,7 @@ LOW_NIBBLE = $0F
 
 .org $8000
 
-; The cartridge's header: where reset and the RESTORE key go, then its signature.
+    ; The cartridge's header: where reset and the RESTORE key go, then its signature.
     .word Start
     .word Start
     CartridgeSignature
@@ -507,7 +504,7 @@ NextSprite:
     sta Voice3 + VOICE_SUSTAIN_RELEASE
     lda #SQUARE_PULSE_HIGH
     sta Voice2 + VOICE_PULSE_HIGH
-    lda #FILTER_ROUTING
+    lda #RESONANT_FIRST_VOICE
     sta FilterRouting
     lda #LOW_PASS_FULL_VOLUME
     sta ModeVolume
@@ -580,7 +577,7 @@ CONTROL2 = CONTROL2_UNUSED | COLUMNS_40
 
 ;; The modes' <ScreenControl1> values.
 ModeControl1:
-    .byte CONTROL1, CONTROL1, CONTROL1 | BITMAP, CONTROL1 | BITMAP, CONTROL1 | EXTENDED_COLOUR
+    .byte CONTROL1, CONTROL1, CONTROL1 | BITMAP_MODE, CONTROL1 | BITMAP_MODE, CONTROL1 | EXTENDED_COLOUR
 .assert * - ModeControl1 = MODE_COUNT, "One for each mode."
 
 ;; The modes' <ScreenControl2> values, multicolour or not.

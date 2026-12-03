@@ -1182,6 +1182,35 @@ small gain in B, none shown in A.
 changes. The VIC-II change is checked by the frames of `C64TestProgramTests.ScreenshotMatchesVice`, `VicIITests` and
 `VicIISpriteTests`, and by the demo's frame hashes; no test targets the cache itself.
 
+### The Desktop's profile trained on the 64 and the other cores (2026-12-03)
+
+The corpus adds a 64 workload, a cartridge that starts itself (`tools/PgoWorkloads/C64/Training.asm`: raster splits
+through each graphics mode, eight sprites, three SID voices and repeated loads from a 1541), and the PET, VIC-20,
+Atari 800, BBC Micro, Model I and CoCo 2 idling at their prompts. The demo is not in the training, so both windows
+are held out. Same code (the VIC-II row's build), shipped profile against the new one, Release Native AOT,
+`x86-64-v3`, alternating rounds:
+
+| Workload | Shipped | New | Change |
+| --- | ---: | ---: | ---: |
+| 64, window A (4 rounds) | 6.57 (6.55-6.62) | 7.32 (7.23-7.36) | +11.3% |
+| 64, window B (4 rounds) | 7.24 (7.20-7.26) | 8.38 (8.24-8.40) | +15.8% |
+| IIe math (3 rounds) | 64.34 (63.86-64.40) | 64.82 (63.47-65.37) | +0.7% |
+| IIe Graphics | 61.90 (61.43-62.64) | 62.23 (62.12-62.47) | +0.5% |
+| IIe ActiveDisk | 37.96 (37.65-37.96) | 37.74 (37.22-37.77) | -0.6% |
+| IIe Mockingboard | 36.29 (36.09-36.49) | 34.93 (34.80-35.06) | -3.7% |
+| PET, idle | 36.53 (35.23-36.68) | 54.91 (54.17-55.28) | +50% |
+| VIC-20, idle | 25.05 (24.94-25.15) | 36.74 (36.35-37.71) | +47% |
+| Atari 800, idle | 10.49 (10.46-10.56) | 13.77 (13.68-13.78) | +31% |
+| BBC Micro, idle | 17.98 (17.98-18.02) | 26.68 (26.57-26.74) | +48% |
+| Model I, idle | 73.56 (73.12-73.65) | 160.17 (158.91-160.33) | +118% |
+| CoCo 2, idle | 31.15 (31.02-31.42) | 57.03 (56.93-57.26) | +83% |
+
+The IIe and idle rows are the Desktop's own `--benchmark` host figure (MHz); the IIe disks are the corpus's. Only
+Mockingboard lost without overlap. A first corpus with the 64 but not the other cores gave the 64 +12.0% and +14.3%
+but cost the PET 3.7%, the BBC Micro 1.6% and the Atari 1.6%, which training their idle loops turned into the gains
+above. With the cartridge's sprites on through its loads, the kernal's serial transfer misses bits and waits for the
+drive forever, in VICE 3.10 as here, so it turns them off while loading.
+
 ### Screened in an earlier session
 
 Measured on the visible Desktop at Max against adjacent controls, mostly one pair each, where noise is about ±2%:

@@ -1321,29 +1321,34 @@ demo's two windows, 3-4 runs a cell, medians in MHz:
 Retrocore ran the harness above, with sound on the Speaker or off. VICE ran from its own snapshots at the logo and
 about 90 guest seconds later, through its remote monitor, for 29.4-29.7 and 57.5-59.3 guest seconds: the same scenes
 but not cycle-identical windows. VICE had its window up; Retrocore ran headless. Turning sound off speeds Retrocore up
-8-9% and VICE about 75%, so what is left of the gap is mostly the processors, the VIC-II and the 1541, which VICE runs
-from scheduled events where Retrocore ticks every chip every cycle. x64sc 3.10 crashed (access violation) restoring a
-snapshot saved with sound off after sound was switched on at run time, and at times restoring the +90 s snapshot, so
-each sound setting had snapshots of its own, window B ran in fresh processes, and only finished runs count.
+8-9% and VICE about 75%: VICE's sound costs it far more than Retrocore's does, so the 3.1x with sound off is the gap
+in everything but sound, the processors, the VIC-II and the 1541. Like Retrocore, x64sc clocks its processor and
+VIC-II every cycle; it catches the 1541 up in batches and runs the CIAs from alarms. x64sc 3.10 crashed (access
+violation) restoring a snapshot saved with sound off after sound was switched on at run time, and at times restoring
+the +90 s snapshot, so each sound setting had snapshots of its own, window B ran in fresh processes, and only finished
+runs count.
 
-A WPR CPU profile of main over the demo after the logo (about 17,400 samples on the emulation thread, Speaker on)
-puts the VIC-II at 42% inclusive (its per-dot loop, which still draws every cycle with a sprite, 21.5%; spans 8%; its
-tick 7% self; sprite sequencing about 8%), the SID at 25% (the mixer 16% self, against the 8-9% that sound off saves,
-so sampling likely charges the mixer more than it costs), per-cycle stepping about 16% self (`C64Machine.StepCycle`,
-with the 1541's step inlined, 7%; the VIC-II tick 7%; the bus 2%), the processors, whose shared generic body serves
-both the 64 and the 1541, 10-12% with 2.3% of interface dispatch, and the 1541's gate array and buses 6-8%. A profile
-needs WPR (`wpr -start CPU`, elevated) and a filtrace build that applies local native PDBs to the Native AOT image;
-`filtrace collect` and the 0.6.3 tool left its frames unnamed.
+A WPR CPU profile of main over the demo after the logo (17,424 samples on the emulation thread, Speaker on) gives
+these shares, which overlap, as inclusive shares nest: the VIC-II 42% inclusive, of which its per-dot loop, which
+draws every cycle while a sprite is active or waiting for its X, is 21.5%, spans 8%, sprite sequencing about 8% and
+its tick's own code 7%; the SID 25%, of which the mixer is 15.5% self, against the 8-9% that sound off, which skips
+only the mixer, saves, so sampling likely charges the mixer more than it costs; per-cycle stepping about 16% self, in
+`C64Machine.StepCycle` (7%, with the 1541's step apparently inlined), the VIC-II's tick (the 7% above) and the bus
+(2%); the processors, whose shared generic body serves both the 64 and the 1541 and whose entries nest (the largest,
+`AdvanceContinuation`, 5.8% inclusive), with 2.3% of interface dispatch in the process; and the 1541's gate array and
+its bus about 7%. A profile needs WPR (`wpr -start CPU`, elevated) and a filtrace build that applies local native PDBs
+to the Native AOT image; `filtrace collect` and the 0.6.3 tool left its frames unnamed.
 
 Parked, each exact unless marked, with rough estimates on this workload:
 
 | Work | Estimate | Notes |
 | --- | ---: | --- |
-| VIC-II spans through cycles with sprites | 8-12% | Split each span at the sequencer's events and collision snapshot; `SpansDrawAsTheDotLoopDoes` proves it. |
-| The VIC-II's tick from a schedule per line | 3-6% | Fetches, BA and sprite DMA are fixed by line and cycle; table them instead of branching every cycle. |
+| VIC-II spans through cycles with sprites waiting | 3-6% | A cycle whose sprites only wait for their X can split its span at the sequencer's events. `SpansDrawAsTheDotLoopDoes` would need sprite programs (spritegap, spritevssprite) and to compare the collision registers and interrupt flags too. |
+| VIC-II spans through cycles with sprites shifting out | 5-8% | Every such dot still resolves priority and collisions; a span would fold that work per dot, not skip it. |
+| The VIC-II's tick from tables | 2-4% | It already tables sprite fetch cycles; a bad line can start or end within a line by a write to $D011, so any table must follow those writes. |
 | SID mixer | 2-5% | Skip voices that cannot be heard and work that changes only on writes; the PCM must stay bit-identical. |
 | The profile retrained with spans | 1-3% | The shipped profile predates `DrawSpan`. |
 | The processors' buses specialized | 2-4% | Earlier screens were single noisy pairs; measure over rounds. |
 | 1541 caught up in batches | 2-5% | Before each CIA 2 access, media change and debugger look; most of its cost is its own processor. |
 | Stepping by events | 20-50% | Run the processor to the next chip event instead of ticking every chip; touches every timing contract. |
-| Skipping the 1541's idle loop, not exact | 20-30% | As VICE's trap idle; only as an option a user turns on. |
+| Skipping the 1541's idle loop, not exact | 20-30% | As VICE's trap idle; it would have to be an option a user turns on. |

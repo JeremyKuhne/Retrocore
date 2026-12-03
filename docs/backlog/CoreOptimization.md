@@ -1163,7 +1163,9 @@ that build ran 6.40 and 6.98 MHz; no overlap in either window. An earlier three-
 B but nothing in A. `SerialBusTests` compares the bus with its ports combined afresh over 200,000 random attaches,
 detaches and line changes.
 
-The VIC-II row is the same four rounds. The VICE screenshot tests and the VIC-II and sprite tests check its frames.
+The VIC-II row is from the IEC row's batch, whose four rounds rotated the SID, IEC and VIC-II builds, so its
+control is the IEC build. `C64TestProgramTests.ScreenshotMatchesVice`, `VicIITests` and `VicIISpriteTests` check
+its frames.
 
 ### Screened in an earlier session
 
@@ -1171,8 +1173,9 @@ Measured on the visible Desktop at Max against adjacent controls, mostly one pai
 VIC-II sprite-free interior cycle (−1.1%), forced `GraphicsDot` inlining (−4.2%), deferred colour resolution (−0.2%),
 four-dot batching (−1.3%), late-dot packing (+0.3%), direct RAM fetch (−4.6%); SID rate-counter wrap without modulo
 (−1.3%), mixer specialization (+0.9%), exact-zero filter shortcut (−0.9%); 1541 CPU bus as a value type (+0.7%),
-separate CPU read path (+2.4%), IEC output masks (no gain against fresh stock), single-drive scheduler (+0.2%);
-6510 bus as a value type (−1.5%); idle Datasette skip (+2.8%, one pair); the Desktop built without the bundled PGO
-profile (−0.1%). Disconnecting the 1541 at the logo ran 40% faster but changed the demo, so it is no bound. Two
-screens below 3% had no overlap over three pairs and are being measured again: the VIC-II packed palette (+2.6%)
-and a cached IEC line state (+2.4% over the SID change with Sound Off, +3.4% with the Speaker).
+separate CPU read path (+2.4%), IEC output masks (no gain against fresh stock), single-drive scheduler (+0.2%); 6510
+bus as a value type (−1.5%); idle Datasette skip (+2.8%, one pair); the Desktop built without the bundled PGO profile
+(−0.1%). Disconnecting the 1541 at the logo ran 40% faster but changed the demo, so it is no bound. The VIC-II packed
+palette (+2.6%, three pairs without overlap) and the cached IEC line state (+2.4% over the SID change with Sound Off
+and 3.4% with the Speaker) were screened there on the visible Desktop; their rows above, measured headless, supersede
+those figures.

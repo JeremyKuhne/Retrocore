@@ -1152,11 +1152,20 @@ Off; it catches the 1541 up in batches where Retrocore steps it every cycle. An 
 | Change | A | B | Gain |
 | --- | ---: | ---: | ---: |
 | SID: envelopes count through the cycles between rate-counter events; sync and combined-noise passes skipped when no voice needs them | 5.99 → 6.46 MHz | 6.51 → 6.97 MHz | 7.8%, 7.1% |
+| IEC: the serial bus keeps its ports' combined lines, made again when one changes, over the SID change | 6.40 → 6.47 MHz | 6.98 → 7.04 MHz | 1.1%, 0.9% |
+| VIC-II: the four pixel values' colours kept for the current mode, matrix byte and colour byte, over IEC | 6.47 → 6.64 MHz | 7.04 → 7.25 MHz | 2.6%, 3.0% |
 
 `SidTests.SkippedEnvelopeCyclesMatchFullSteps` compares a skipping voice with one forced through every cycle for
 4,000,000 cycles of random writes; the netlist traces and the existing sync and combined-noise tests still pass.
 
-### Screened in an earlier session, not kept
+The SID row is three rounds. The IEC row is four, against the SID change built alone in a batch of its own, where
+that build ran 6.40 and 6.98 MHz; no overlap in either window. An earlier three-round batch found the same 0.9% in
+B but nothing in A. `SerialBusTests` compares the bus with its ports combined afresh over 200,000 random attaches,
+detaches and line changes.
+
+The VIC-II row is the same four rounds. The VICE screenshot tests and the VIC-II and sprite tests check its frames.
+
+### Screened in an earlier session
 
 Measured on the visible Desktop at Max against adjacent controls, mostly one pair each, where noise is about ±2%:
 VIC-II sprite-free interior cycle (−1.1%), forced `GraphicsDot` inlining (−4.2%), deferred colour resolution (−0.2%),

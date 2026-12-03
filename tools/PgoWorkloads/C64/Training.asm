@@ -720,7 +720,8 @@ Notes:
 ;; The notes.
 NOTE_COUNT = * - Notes
 
-;; Waits <SHOW_FRAMES> frames, while the raster interrupt shows the sprites and the modes and plays the sound.
+;; Waits about <SHOW_FRAMES> frames with the sprites on, while the raster interrupt moves them, switches the modes
+;; and plays the sound.
 ;; Keeps: X, Y
 .proc ShowSprites
     lda Frame

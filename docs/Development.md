@@ -122,7 +122,7 @@ $env:RETROCORE_DAP_HOST = "$PWD\artifacts\aot\Retrocore.Debug.exe"; node tools/T
 dotnet publish src\Retrocore.Desktop -c Release -r win-x64 -o artifacts\desktop
 ```
 
-The Windows x64 Desktop AOT publish consumes its checked-in instrumented Apple IIe profile
+The Windows x64 Desktop AOT publish consumes its checked-in instrumented profile of the IIe and the 64
 ([`Apple2-win-x64-net11.mibc`](../src/Retrocore.Desktop/Profiles/Apple2-win-x64-net11.mibc)). Set
 `-p:RetrocorePgoProfile=` to measure or publish without it, or set that property to an absolute `.mibc` path to use a
 different profile. Other runtime identifiers do not implicitly consume this Windows profile. To refresh it after
@@ -133,10 +133,13 @@ changes to hot code (Windows, .NET 11, PowerShell 7, Git, and `dotnet-trace` req
 .\tools\Update-DesktopPgoCorpus.ps1 -PgoTool .\artifacts\pgo-tool\bin\dotnet-pgo.exe -OutputDirectory .\artifacts\pgo-training-new
 ```
 
-The converter is built from pinned official runtime sources. Training generates fresh SDK DOS disks for math/string,
-graphics, and active stereo Mockingboard workloads, runs the JIT application with instrumented PGO, and validates
-nonempty edge/block counts before replacing the profile. The adjacent JSON records provenance.
-`tools\Update-DesktopPgo.ps1` can also train one custom disk independently. Recheck normal-speed behavior before
+The converter is built from pinned official runtime sources. Training generates fresh SDK DOS disks for the IIe's
+math/string, graphics, active stereo Mockingboard and active Disk II workloads, and assembles the 64's workload
+([`tools\PgoWorkloads\C64\Training.asm`](../tools/PgoWorkloads/C64/Training.asm), a cartridge with a disk it loads),
+adds the PET, VIC-20, Atari 800, BBC Micro, Model I and CoCo 2 idling at their prompts, runs the JIT application with
+instrumented PGO, and validates nonempty edge/block counts before replacing the
+profile. The 64 needs its ROMs and the 1541's, found as its launches find them. The adjacent JSON records provenance.
+`tools\Update-DesktopPgo.ps1` can also train one custom disk, or any launch configuration, independently. Recheck normal-speed behavior before
 accepting a refreshed profile; training throughput alone is not the acceptance test.
 
 ## External files

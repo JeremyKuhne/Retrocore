@@ -67,8 +67,9 @@ try {
     else {
         Write-Verbose 'Keeping inherited processor affinity; cores selected by 0x50 are unavailable.'
     }
-    $configuration = $Configuration ? $Configuration : (@{machine='apple2'; diskImage=$disk; sound=$Sound} | ConvertTo-Json -Compress)
-    $escaped = '"' + $configuration.Replace('"','\"') + '"'
+    # PowerShell's names ignore case, so this is not $Configuration.
+    $launch = $Configuration ? $Configuration : (@{machine='apple2'; diskImage=$disk; sound=$Sound} | ConvertTo-Json -Compress)
+    $escaped = '"' + $launch.Replace('"','\"') + '"'
     $benchmarkSeconds = $Seconds.ToString([Globalization.CultureInfo]::InvariantCulture)
     $trace = Join-Path $output 'training.nettrace'
     dotnet-trace collect --providers 'Microsoft-Windows-DotNETRuntime:0x1E000080018:5' --show-child-io `
@@ -99,9 +100,16 @@ try {
         Provider='Microsoft-Windows-DotNETRuntime:0x1E000080018:5'
     }
     if ($Configuration) {
-        $provenance.Configuration = $Configuration
+        # The media by their names alone, which the hashes identify, rather than this machine's paths.
+        $recorded = $Configuration
         $provenance.MediaSha256 = [ordered]@{}
-        foreach ($file in $Media) { $provenance.MediaSha256[(Split-Path -Leaf $file)] = (Get-FileHash -LiteralPath $file).Hash }
+        foreach ($file in $Media) {
+            $name = Split-Path -Leaf $file
+            $recorded = $recorded.Replace($file.Replace('\', '/'), $name).Replace($file.Replace('\', '\\'), $name)
+            $provenance.MediaSha256[$name] = (Get-FileHash -LiteralPath $file).Hash
+        }
+
+        $provenance.Configuration = $recorded
         $provenance.Seconds = $Seconds
     }
     else {

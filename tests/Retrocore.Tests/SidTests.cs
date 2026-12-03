@@ -559,6 +559,65 @@ public class SidTests
     }
 
     /// <summary>
+    ///  An envelope passes the cycles between its rate counter's events by counting alone, and lands on each event as
+    ///  a voice stepped in full each cycle does. Writing the attack and decay their own value makes a voice step in
+    ///  full, so one written so every cycle is the reference. Random writes come close together, to land on both sides
+    ///  of matches and in the count pipeline, and far apart, to run the delay bug's 32,767 states, with sustain,
+    ///  release to the freeze, and resets.
+    /// </summary>
+    [TestMethod]
+    public void SkippedEnvelopeCyclesMatchFullSteps()
+    {
+        SidVoice source = new();
+        SidVoice skipping = new();
+        SidVoice stepped = new();
+        Random random = new(6581);
+        int next = 0;
+        for (int cycle = 0; cycle < 4_000_000; cycle++)
+        {
+            if (cycle == next)
+            {
+                int action = random.Next(100);
+                byte value = (byte)((Rate(random) << 4) | Rate(random));
+                switch (action)
+                {
+                    case < 30:
+                        skipping.AttackDecay = stepped.AttackDecay = value;
+                        break;
+                    case < 55:
+                        skipping.SustainRelease = stepped.SustainRelease = value;
+                        break;
+                    case < 99:
+                        byte control = (byte)((skipping.Control & 0xF0) | (random.Next(2) == 0 ? 0 : 1));
+                        skipping.WriteControl(control, source);
+                        stepped.WriteControl(control, source);
+                        break;
+                    default:
+                        skipping.Reset();
+                        stepped.Reset();
+                        break;
+                }
+
+                next = cycle + 1 + (random.Next(4) == 0 ? random.Next(70_000) : random.Next(40));
+            }
+
+            stepped.AttackDecay = stepped.AttackDecay;
+            skipping.ClockEnvelope();
+            stepped.ClockEnvelope();
+            if (skipping.Envelope != stepped.Envelope
+                || skipping.State != stepped.State
+                || skipping.RateCounter != stepped.RateCounter)
+            {
+                (skipping.Envelope, skipping.State, skipping.RateCounter).Should().Be(
+                    (stepped.Envelope, stepped.State, stepped.RateCounter), $"cycle {cycle}");
+            }
+        }
+
+        // Mostly the fast rates, so the counter meets its period often.
+        static int Rate(Random random) => random.Next(2) == 0 ? random.Next(4) : random.Next(16);
+    }
+
+    /// <summary>
     ///  A reset clears the voices, envelopes, paddles and data lines; the 8580's lines hold a byte for 65,536 cycles and
     ///  more; a read of OSC3 leaves its value on them; and the paddles hold until the next 512-cycle read, which
     ///  <see cref="Sid.ReadsPaddlesNext"/> marks a cycle ahead.

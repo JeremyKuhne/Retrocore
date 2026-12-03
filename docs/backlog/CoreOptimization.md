@@ -1127,3 +1127,42 @@ the debugger, and the user accepted it.
 
 To save credits, these wait: A5.3 and A5.4; D4 PRs 6–8; P-H2c and P-H2d; D5's capture for the remaining families; A9;
 feeding the P-H5 integrator in runs; the crystal-ratio clocks; and P-E2.
+## The 64 at Max speed (2026-12-03)
+
+The workload is *Edge of Disgrace*'s second disk on a PAL 64 with an emulated 1541 and the Speaker attached: `LOAD"*",8,1`
+at cycle 4,000,000, `RUN` at 89,000,000, side 1a inserted at 103,778,720 without a reset, and the Booze Design logo
+at cycle 130,748,984. Two windows from there are timed, each checked by the hashes of its first and last frames:
+
+| Window | Cycles from the logo | Scenes |
+| --- | --- | --- |
+| A | 0-30 emulated seconds | logo, checkerboard, star; also the C64 PGO training window |
+| B | 90-150 emulated seconds | plasma, then the eyes; held out of training |
+
+A session-only harness replaces Desktop's `--benchmark` with that script and runs the Release Native AOT build
+headless on its run thread (no window or SDL playback; the SID still renders into the Speaker's sink), pinned to
+`0x50`. Timings are on a Ryzen 7 9700X, three rounds alternating control and candidate, medians.
+
+Stock: A 5.99 MHz, B 6.51 MHz (6.08x and 6.61x PAL). VICE 3.10's x64sc ran the same scene at 26-27 MHz with Sound
+Off; it catches the 1541 up in batches where Retrocore steps it every cycle. An ETW profile of the stock build put
+37% of samples under the VIC-II, 23% under 1541 stepping and 16% under the SID (inclusive, overlapping).
+
+### Kept
+
+| Change | A | B | Gain |
+| --- | ---: | ---: | ---: |
+| SID: envelopes count through the cycles between rate-counter events; sync and combined-noise passes skipped when no voice needs them | 5.99 → 6.46 MHz | 6.51 → 6.97 MHz | 7.8%, 7.1% |
+
+`SidTests.SkippedEnvelopeCyclesMatchFullSteps` compares a skipping voice with one forced through every cycle for
+4,000,000 cycles of random writes; the netlist traces still pass.
+
+### Screened in an earlier session, not kept
+
+Measured on the visible Desktop at Max against adjacent controls, mostly one pair each, where noise is about ±2%:
+VIC-II sprite-free interior cycle (−1.1%), forced `GraphicsDot` inlining (−4.2%), deferred colour resolution (−0.2%),
+four-dot batching (−1.3%), late-dot packing (+0.3%), direct RAM fetch (−4.6%); SID rate-counter wrap without modulo
+(−1.3%), mixer specialization (+0.9%), exact-zero filter shortcut (−0.9%); 1541 CPU bus as a value type (+0.7%),
+separate CPU read path (+2.4%), IEC output masks (no gain against fresh stock), single-drive scheduler (+0.2%);
+6510 bus as a value type (−1.5%); idle Datasette skip (+2.8%, one pair); the Desktop built without the bundled PGO
+profile (−0.1%). Disconnecting the 1541 at the logo ran 40% faster but changed the demo, so it is no bound. Two
+screens below 3% had no overlap over three pairs and are being measured again: the VIC-II packed palette (+2.6%)
+and a cached IEC line state (+2.4% over the SID change with Sound Off, +3.4% with the Speaker).

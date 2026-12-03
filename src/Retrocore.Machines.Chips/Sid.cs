@@ -68,6 +68,9 @@ public sealed class Sid
     private int _potCycle;
     private int _pendingRegister = -1;
     private byte _pendingValue;
+    // The voices whose control register sets SYNC, and those that select noise with another waveform, a bit each.
+    private int _syncVoices;
+    private int _combinedNoiseVoices;
     private byte _potX = 0xFF;
     private byte _potY = 0xFF;
     private float _lowPass;
@@ -258,6 +261,9 @@ public sealed class Sid
                     break;
                 case 4:
                     voice.WriteControl(value, _voices[((register / 7) + 2) % 3]);
+                    int bit = 1 << (register / 7);
+                    _syncVoices = (_syncVoices & ~bit) | ((value & 2) != 0 ? bit : 0);
+                    _combinedNoiseVoices = (_combinedNoiseVoices & ~bit) | (value > 0x8F ? bit : 0);
                     break;
                 case 5:
                     voice.AttackDecay = value;
@@ -302,28 +308,36 @@ public sealed class Sid
         two.ClockOscillator();
         three.ClockOscillator();
 
-        // Each voice syncs from the cycle's rises; a voice reset by its own sync makes no rise for the next.
-        bool first = one.Syncs && three.MsbRose;
-        bool second = two.Syncs && one.MsbRose;
-        bool third = three.Syncs && two.MsbRose;
-        if (first && !third)
+        // Each voice syncs from the cycle's rises; a voice reset by its own sync makes no rise for the next. Most
+        // tunes set no SYNC and no noise with another waveform, so the masks of the voices that do skip both.
+        if (_syncVoices != 0)
         {
-            one.ResetBySync();
+            bool first = (_syncVoices & 1) != 0 && three.MsbRose;
+            bool second = (_syncVoices & 2) != 0 && one.MsbRose;
+            bool third = (_syncVoices & 4) != 0 && two.MsbRose;
+            if (first && !third)
+            {
+                one.ResetBySync();
+            }
+
+            if (second && !first)
+            {
+                two.ResetBySync();
+            }
+
+            if (third && !second)
+            {
+                three.ResetBySync();
+            }
         }
 
-        if (second && !first)
+        if (_combinedNoiseVoices != 0)
         {
-            two.ResetBySync();
+            one.Settle(three);
+            two.Settle(one);
+            three.Settle(two);
         }
 
-        if (third && !second)
-        {
-            three.ResetBySync();
-        }
-
-        one.Settle(three);
-        two.Settle(one);
-        three.Settle(two);
         one.ClockEnvelope();
         two.ClockEnvelope();
         three.ClockEnvelope();
@@ -366,6 +380,7 @@ public sealed class Sid
         _potCycle = 0;
         _pendingRegister = -1;
         _pendingValue = 0;
+        _syncVoices = _combinedNoiseVoices = 0;
         _potX = _potY = 0xFF;
         _lowPass = _bandPass = 0;
         UpdateFilter();

@@ -137,10 +137,10 @@ The converter is built from pinned official runtime sources. Training generates 
 math/string, graphics, active stereo Mockingboard and active Disk II workloads, and assembles the 64's workload
 ([`tools\PgoWorkloads\C64\Training.asm`](../tools/PgoWorkloads/C64/Training.asm), a cartridge with a disk it loads),
 adds the PET, VIC-20, Atari 800, BBC Micro, Model I and CoCo 2 idling at their prompts, runs the JIT application with
-instrumented PGO, and validates nonempty edge/block counts before replacing the
-profile. The 64 needs its ROMs and the 1541's, found as its launches find them. The adjacent JSON records provenance.
-`tools\Update-DesktopPgo.ps1` can also train one custom disk, or any launch configuration, independently. Recheck normal-speed behavior before
-accepting a refreshed profile; training throughput alone is not the acceptance test.
+instrumented PGO, and validates nonempty edge/block counts before replacing the profile. The 64 needs its ROMs and the
+1541's, found as its launches find them. The adjacent JSON records provenance. `tools\Update-DesktopPgo.ps1` can also
+train one custom disk, or any launch configuration, independently. Recheck normal-speed behavior before accepting a
+refreshed profile; training throughput alone is not the acceptance test.
 
 ## External files
 

@@ -9,7 +9,7 @@
 ;; in the screen's top left corner, in hexadecimal.
 ;;
 ;; tools/Update-DesktopPgoCorpus.ps1 assembles it with `--assemble Training.asm Training.bin --origin $8000` and
-;; puts it on a disk as the file it loads.
+;; puts its first 2K on a disk as the file it loads.
 .cpu Mos6502
 
 ; The kernal's entries, through its jump table, and its interrupt vector.
@@ -54,7 +54,8 @@ IrqVector = $0314
 ;; Also: KEY (K64R1, K64R2, K64R3)
 KernalIrq = $EA31
 
-;; The end of <KernalIrq>, past its read of CIA 1's flags: restores Y, X and A and returns from the interrupt.
+;; The end of <KernalIrq>, past its read of CIA 1's flags: restores Y, X and A and returns from the interrupt. The
+;; listings' KPREND is the read, three bytes before.
 KernalIrqReturn = $EA81
 
 ; The VIC-II's registers.
@@ -113,8 +114,62 @@ SpriteShared2 = $D026
 ;; The sprites' own colours, one a sprite.
 SpriteColours = $D027
 
+;; The sprites.
+SPRITE_COUNT = 8
+
 ;; All eight sprites, in <SpriteEnable>.
 ALL_SPRITES = $FF
+
+;; The sprites in multicolour: the last four.
+MULTICOLOUR_SPRITES = %11110000
+
+;; The sprites twice as wide: every other one.
+WIDE_SPRITES = %01010101
+
+;; The sprites twice as tall: two on, two off.
+TALL_SPRITES = %00110011
+
+;; The sprites behind the graphics: the first four.
+SPRITES_BEHIND = %00001111
+
+;; The sprites' first shared multicolour: red.
+SHARED_COLOUR_1 = 2
+
+;; The sprites' second shared multicolour: green.
+SHARED_COLOUR_2 = 5
+
+;; <ScreenControl1>'s vertical scroll as the kernal leaves it.
+DEFAULT_SCROLL_Y = 3
+
+;; <ScreenControl1>'s 25 rows.
+ROWS_25 = %00001000
+
+;; <ScreenControl1>'s display on.
+DISPLAY_ON = %00010000
+
+;; <ScreenControl1>'s bitmap mode.
+BITMAP = %00100000
+
+;; <ScreenControl1>'s extended colour mode.
+EXTENDED_COLOUR = %01000000
+
+;; <ScreenControl2>'s unused bits, which the kernal sets.
+CONTROL2_UNUSED = %11000000
+
+;; <ScreenControl2>'s 40 columns.
+COLUMNS_40 = %00001000
+
+;; <ScreenControl2>'s multicolour mode.
+MULTICOLOUR = %00010000
+
+;; <MemorySetup>'s screen at $0400.
+SCREEN_AT_0400 = $10
+
+;; <MemorySetup>'s characters from the character ROM's image at $1000.
+CHARACTERS_AT_1000 = $04
+
+;; <MemorySetup>'s bitmap at $2000.
+BITMAP_AT_2000 = $08
 
 ;; The raster interrupt's bit in <InterruptFlags> and <InterruptEnable>.
 RASTER_INTERRUPT = %00000001
@@ -157,6 +212,33 @@ FilterRouting = $D417
 ;; The filter's modes (bits 6-4) and the volume (bits 3-0).
 ModeVolume = $D418
 
+;; The first voice's attack and decay: attack 0 (2 ms) and decay 9 (750 ms).
+VOICE1_ATTACK_DECAY = $09
+
+;; The first voice's sustain and release: sustain 0 and release 0 (6 ms), a short pluck.
+VOICE1_SUSTAIN_RELEASE = $00
+
+;; The second voice's attack and decay: attack 2 (16 ms) and decay 2 (48 ms).
+VOICE2_ATTACK_DECAY = $22
+
+;; The second voice's sustain and release: sustain 10 and release 6 (204 ms).
+VOICE2_SUSTAIN_RELEASE = $A6
+
+;; The third voice's attack and decay: attack 0 and decay 0 (6 ms).
+VOICE3_ATTACK_DECAY = $00
+
+;; The third voice's sustain and release: sustain 15, the peak, and release 4 (114 ms).
+VOICE3_SUSTAIN_RELEASE = $F4
+
+;; The second voice's pulse width's high byte: a square wave, half the 12-bit width.
+SQUARE_PULSE_HIGH = $08
+
+;; <FilterRouting>'s resonance at its most and the first voice through the filter.
+FILTER_ROUTING = $F0 | $01
+
+;; <ModeVolume>'s low pass and full volume.
+LOW_PASS_FULL_VOLUME = $10 | $0F
+
 ;; A control register's gate.
 GATE = %00000001
 
@@ -198,8 +280,11 @@ Bitmap = $2000
 ;; The bitmap's pages, to the end of the VIC-II's half-bank.
 BITMAP_PAGES = $20
 
-;; The sprites' data, inside the bitmap, as a pointer: its address over 64.
-SPRITE_DATA = $3000 / 64
+;; The sprites' data, in the bitmap's second half.
+SpriteData = Bitmap + $1000
+
+;; <SpriteData> as a sprite's data pointer: its address over 64.
+SPRITE_DATA = SpriteData / 64
 
 ;; Where the file loads, above BASIC's RAM.
 LoadAddress = $C000
@@ -238,6 +323,18 @@ Voice1Waveform = $CF07
 ;; The splits each frame.
 SPLIT_COUNT = 3
 
+;; The split at the frame's end.
+SPLIT_FRAME_END = 0
+
+;; The split at the top half's start.
+SPLIT_TOP = 1
+
+;; The split at the bottom half's start.
+SPLIT_BOTTOM = 2
+
+;; The bitmap mode, the bottom half's first.
+MODE_BITMAP = 2
+
 ;; The frames each pair of modes lasts, less 1: a power of 2, less 1, as a mask.
 MODE_FRAMES = 31
 
@@ -258,8 +355,14 @@ DRIVE = 8
 ;; The secondary address that loads to the address <Load> is given.
 LOAD_TO_ADDRESS = 0
 
-;; The column of the screen where the loads show, the failures three further.
+;; The column of the screen where the loads show.
 COUNT_COLUMN = 0
+
+;; The column where the failures show, after the loads' two digits and a space.
+FAILURES_COLUMN = COUNT_COLUMN + 3
+
+;; A byte's low nibble.
+LOW_NIBBLE = $0F
 
 ;; The cartridge's signature, after its two vectors, which the kernal checks at reset: CBM, with their high bits
 ;; set, then 80.
@@ -269,8 +372,7 @@ COUNT_COLUMN = 0
 
 .org $8000
 
-;; The cartridge's header: where reset and the RESTORE key go, then its signature.
-Header:
+; The cartridge's header: where reset and the RESTORE key go, then its signature.
     .word Start
     .word Start
     CartridgeSignature
@@ -299,7 +401,7 @@ Header:
     sta Note
     sta Loads
     sta Failures
-    lda #2
+    lda #MODE_BITMAP
     sta BottomMode
     lda #SAWTOOTH
     sta Voice1Waveform
@@ -360,8 +462,9 @@ SkipLastPage:
 .endproc
 
 ;; Shows all eight sprites, from the bitmap's data, with each kind of each setting among them.
+;; Keeps: Y
 .proc SetUpSprites
-    ldx #7
+    ldx #SPRITE_COUNT - 1
 NextSprite:
     lda #SPRITE_DATA
     sta SpritePointers,x
@@ -372,40 +475,41 @@ NextSprite:
 
     lda #ALL_SPRITES
     sta SpriteEnable
-    lda #%11110000
+    lda #MULTICOLOUR_SPRITES
     sta SpriteMulticolour
-    lda #%01010101
+    lda #WIDE_SPRITES
     sta SpriteExpandX
-    lda #%00110011
+    lda #TALL_SPRITES
     sta SpriteExpandY
-    lda #%00001111
+    lda #SPRITES_BEHIND
     sta SpritePriority
-    lda #2
+    lda #SHARED_COLOUR_1
     sta SpriteShared1
-    lda #5
+    lda #SHARED_COLOUR_2
     sta SpriteShared2
     rts
 .endproc
 
 ;; Sets the voices' envelopes and pulse width, and the filter on the first voice.
+;; Keeps: X, Y
 .proc SetUpSound
-    lda #$09
+    lda #VOICE1_ATTACK_DECAY
     sta Voice1 + VOICE_ATTACK_DECAY
-    lda #$00
+    lda #VOICE1_SUSTAIN_RELEASE
     sta Voice1 + VOICE_SUSTAIN_RELEASE
-    lda #$22
+    lda #VOICE2_ATTACK_DECAY
     sta Voice2 + VOICE_ATTACK_DECAY
-    lda #$A6
+    lda #VOICE2_SUSTAIN_RELEASE
     sta Voice2 + VOICE_SUSTAIN_RELEASE
-    lda #$00
+    lda #VOICE3_ATTACK_DECAY
     sta Voice3 + VOICE_ATTACK_DECAY
-    lda #$F4
+    lda #VOICE3_SUSTAIN_RELEASE
     sta Voice3 + VOICE_SUSTAIN_RELEASE
-    lda #$08
+    lda #SQUARE_PULSE_HIGH
     sta Voice2 + VOICE_PULSE_HIGH
-    lda #$F1
+    lda #FILTER_ROUTING
     sta FilterRouting
-    lda #$1F
+    lda #LOW_PASS_FULL_VOLUME
     sta ModeVolume
     rts
 .endproc
@@ -425,9 +529,9 @@ Raster:
     sty Split
     lda Splits,y
     sta RasterCompare
-    cpx #1
+    cpx #SPLIT_TOP
     beq Top
-    cpx #2
+    cpx #SPLIT_BOTTOM
     beq Bottom
     jsr EndFrame
     jmp KernalIrqReturn
@@ -454,6 +558,7 @@ NextSplits:
 
 ;; Sets a graphics mode.
 ;; In: X = the mode, 0 to <MODE_COUNT> - 1
+;; Keeps: X, Y
 .proc SetMode
     lda ModeControl1,x
     sta ScreenControl1
@@ -464,22 +569,30 @@ NextSplits:
     rts
 .endproc
 
-;; The modes' <ScreenControl1> values: text, multicolour text, bitmap, multicolour bitmap and extended colour, each
-;; with the display on, 25 rows and the default scroll.
-ModeControl1:
-    .byte $1B, $1B, $3B, $3B, $5B
-
-;; The modes' <ScreenControl2> values, multicolour or not, with 40 columns.
-ModeControl2:
-    .byte $C8, $D8, $C8, $D8, $C8
-
-;; The modes' <MemorySetup> values: the screen at $0400, with the character ROM's image at $1000 or the bitmap.
-ModeMemory:
-    .byte $14, $14, $18, $18, $14
-
-;; The graphics modes.
+;; The graphics modes: text, multicolour text, bitmap, multicolour bitmap and extended colour.
 MODE_COUNT = 5
-.assert ModeMemory - ModeControl2 = MODE_COUNT, "Each mode has a value in each table."
+
+;; <ScreenControl1> as every mode has it: the display on, 25 rows and the default scroll.
+CONTROL1 = DISPLAY_ON | ROWS_25 | DEFAULT_SCROLL_Y
+
+;; <ScreenControl2> as every mode has it: 40 columns.
+CONTROL2 = CONTROL2_UNUSED | COLUMNS_40
+
+;; The modes' <ScreenControl1> values.
+ModeControl1:
+    .byte CONTROL1, CONTROL1, CONTROL1 | BITMAP, CONTROL1 | BITMAP, CONTROL1 | EXTENDED_COLOUR
+.assert * - ModeControl1 = MODE_COUNT, "One for each mode."
+
+;; The modes' <ScreenControl2> values, multicolour or not.
+ModeControl2:
+    .byte CONTROL2, CONTROL2 | MULTICOLOUR, CONTROL2, CONTROL2 | MULTICOLOUR, CONTROL2
+.assert * - ModeControl2 = MODE_COUNT, "One for each mode."
+
+;; The modes' <MemorySetup> values: the screen at $0400, with the character ROM's image or the bitmap.
+ModeMemory:
+    .byte SCREEN_AT_0400 | CHARACTERS_AT_1000, SCREEN_AT_0400 | CHARACTERS_AT_1000, SCREEN_AT_0400 | BITMAP_AT_2000
+    .byte SCREEN_AT_0400 | BITMAP_AT_2000, SCREEN_AT_0400 | CHARACTERS_AT_1000
+.assert * - ModeMemory = MODE_COUNT, "One for each mode."
 
 ;; The frame's end: moves the sprites, steps the sound, and every so often changes the modes.
 .proc EndFrame
@@ -533,7 +646,7 @@ NextSprite:
     inx
     inx
     iny
-    cpy #8
+    cpy #SPRITE_COUNT
     bne NextSprite
 
     lda Frame
@@ -566,7 +679,8 @@ Done:
 Done:
     rts
 
-    ; The next note's pitches, the voices a fifth and an octave apart, and the gates on.
+    ; The next note's pitches, the second voice an octave below the first and the third an octave above, and the
+    ; gates on.
 NextNote:
     ldx Note
     inx
@@ -594,7 +708,7 @@ Play:
     rts
 .endproc
 
-;; The notes' frequencies' high bytes, from about 130 to 520 Hz.
+;; The notes' frequencies' high bytes, from about 120 to 480 Hz on a PAL 64.
 Notes:
     .byte $08, $0A, $0C, $0D, $10, $12, $15, $18, $1B, $20, $1B, $18, $15, $12, $10, $0D
 
@@ -635,12 +749,13 @@ Show:
     ldx #COUNT_COLUMN
     jsr ShowHex
     lda Failures
-    ldx #COUNT_COLUMN + 3
+    ldx #FAILURES_COLUMN
     ; Falls into ShowHex.
 .endproc
 
 ;; Shows a byte as two hexadecimal digits on the screen's top row.
 ;; In: A = the byte, X = the column
+;; Keeps: X
 .proc ShowHex
     pha
     lsr a
@@ -651,7 +766,7 @@ Show:
     lda Digits,y
     sta Screen,x
     pla
-    and #$0F
+    and #LOW_NIBBLE
     tay
     lda Digits,y
     sta Screen + 1,x
@@ -662,13 +777,13 @@ Show:
 Digits:
     .byte $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $01, $02, $03, $04, $05, $06
 
-;; The file's name, which the training script gives the copy of this cartridge it puts on the disk.
+;; The file's name, which the training script gives the cartridge's first 2K on the disk.
 FileName:
     .byte "TRAINING"
 
 ;; The name's length.
 FILE_NAME_LENGTH = * - FileName
 
-;; The rest of the cartridge's 8K.
-CARTRIDGE_END = $A000
-    .res CARTRIDGE_END - *
+;; The end of the cartridge's 8K, which the rest fills.
+CartridgeEnd = $A000
+    .res CartridgeEnd - *

@@ -1182,6 +1182,39 @@ small gain in B, none shown in A.
 changes. The VIC-II change is checked by the frames of `C64TestProgramTests.ScreenshotMatchesVice`, `VicIITests` and
 `VicIISpriteTests`, and by the demo's frame hashes; no test targets the cache itself.
 
+### The Desktop's profile trained on the 64 and the other cores (2026-12-03)
+
+The corpus adds a 64 workload, a cartridge that starts itself (`tools/PgoWorkloads/C64/Training.asm`: raster splits
+through each graphics mode, eight sprites shown between loads, three SID voices, and repeated loads from a 1541), and
+the PET, VIC-20, Atari 800, BBC Micro, Model I and CoCo 2 idling at their prompts. The demo is not in the training,
+so both windows are held out. Same code (the VIC-II row's build), shipped profile against the new one, Release Native
+AOT, `x86-64-v3`, alternating rounds:
+
+| Workload | Shipped | New | Change |
+| --- | ---: | ---: | ---: |
+| 64, window A (4 rounds) | 6.63 (6.63-6.64) | 7.20 (7.18-7.22) | +8.6% |
+| 64, window B (4 rounds) | 7.28 (7.25-7.28) | 8.18 (8.18-8.19) | +12.4% |
+| IIe math (3 rounds) | 65.09 (64.55-65.24) | 65.35 (65.12-65.44) | +0.4% |
+| IIe Graphics | 62.46 (61.79-62.67) | 62.30 (61.76-62.51) | -0.3% |
+| IIe ActiveDisk | 37.86 (37.83-37.96) | 38.00 (35.05-38.06) | +0.4% |
+| IIe Mockingboard | 36.35 (36.19-36.35) | 36.54 (36.04-36.55) | +0.5% |
+| PET, idle | 36.79 (36.61-37.25) | 56.41 (54.38-57.21) | +53% |
+| VIC-20, idle | 24.98 (24.88-25.09) | 38.04 (37.85-38.36) | +52% |
+| Atari 800, idle | 10.54 (10.50-10.54) | 13.65 (13.46-13.65) | +30% |
+| BBC Micro, idle | 18.04 (17.99-18.04) | 26.91 (26.89-26.92) | +49% |
+| Model I, idle | 73.84 (72.81-73.93) | 162.24 (161.16-162.42) | +120% |
+| CoCo 2, idle | 31.27 (31.23-31.40) | 57.55 (56.92-57.72) | +84% |
+
+The IIe and idle rows are the Desktop's own `--benchmark` host figure (MHz); the IIe disks are the corpus's. The IIe's
+ranges all overlap; ActiveDisk's new range includes one slow run. Two earlier corpora, each measured in its own batch
+against the shipped profile (whose 64 medians there were 6.57-6.62 and 7.24-7.27), show what each part does. With the
+64 but not the other cores, the 64 gained 12.0% and 14.3% but the PET lost 3.7% and the BBC Micro and Atari 1.6% each.
+With the other cores too, but the cartridge's sprites showing only for a few lines between loads, the 64 gained 11.3%
+and 15.8% and IIe Mockingboard lost 3.7%. Showing the sprites for 200 frames between loads cost the 64 about 3 points
+of that gain, and Mockingboard's loss went; that the sprites made the difference is inferred from one batch each. With
+the sprites on through its loads, the kernal's serial transfer misses bits and waits for the drive forever, in VICE
+3.10 as here, so the cartridge turns them off while loading.
+
 ### Screened in an earlier session
 
 Measured on the visible Desktop at Max against adjacent controls, mostly one pair each, where noise is about ±2%:

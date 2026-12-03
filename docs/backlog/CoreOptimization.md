@@ -1152,11 +1152,11 @@ Off; it catches the 1541 up in batches where Retrocore steps it every cycle. An 
 
 | Change | A | B | Gain |
 | --- | ---: | ---: | ---: |
-| SID: envelopes count through the cycles between rate-counter events; sync and combined-noise passes skipped when no voice needs them | 5.99 → 6.46 MHz | 6.51 → 6.97 MHz | 7.8%, 7.1% |
-| IEC: the serial bus keeps its ports' combined lines, made again when one changes | 6.40 → 6.47 MHz | 6.98 → 7.04 MHz | 1.1%, 0.9% |
-| VIC-II: the colours of the four pixel values kept for the current mode, matrix byte and colour byte | 6.47 → 6.64 MHz | 7.04 → 7.25 MHz | 2.6%, 3.0% |
+| SID: envelopes count through the cycles between rate-counter events; sync and combined-noise passes skipped when no voice needs them | 5.99 → 6.46 MHz | 6.51 → 6.97 MHz | 7.9%, 7.1% |
+| IEC: the serial bus keeps its ports' combined lines, made again when one changes | 6.40 → 6.47 MHz | 6.98 → 7.04 MHz | 1.0%, 0.9% |
+| VIC-II: the colours of the four pixel values kept for the current mode, matrix byte and colour byte | 6.47 → 6.64 MHz | 7.04 → 7.25 MHz | 2.7%, 3.0% |
 
-Each row is against the build before it. The SID row is three rounds against main:
+Each row is against the build before it, its gain from the unrounded medians. The SID row is three rounds against main:
 
 | Build | A | B |
 | --- | --- | --- |
@@ -1191,5 +1191,5 @@ four-dot batching (−1.3%), late-dot packing (+0.3%), direct RAM fetch (−4.6%
 separate CPU read path (+2.4%), IEC output masks (no gain against fresh stock), single-drive scheduler (+0.2%); 6510
 bus as a value type (−1.5%); idle Datasette skip (+2.8%, one pair); the Desktop built without the bundled PGO profile
 (−0.1%). Disconnecting the 1541 at the logo ran 40% faster but changed the demo, so it is no bound. The VIC-II packed
-palette, kept above as the VIC-II row, and the cached IEC line state screened there at +2.6% and at +2.4% (Sound Off)
-and 3.4% (Speaker); the rows above, from a different harness, are the figures to use.
+palette, kept above as the VIC-II row, and the cached IEC line state screened there at +2.6%, and at +2.4% with Sound
+Off and +3.4% with the Speaker over the SID change; the rows above, from a different harness, are the figures to use.

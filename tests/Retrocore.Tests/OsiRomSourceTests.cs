@@ -1,0 +1,88 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Security.Cryptography;
+using Retrocore.Assembler;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  Verifies the native sources for Ohio Scientific's 6502 PROMs: the 65A serial monitor and the H/D/M boot PROM.
+/// </summary>
+/// <remarks>
+///  <para>
+///   Digests pin each build, so no PROM image is needed. With the images in <c>RETROCORE_OSI_ROMS</c> or the external
+///   test data's <c>osi-roms</c> folder (<c>65A_FE00.bin</c> and <c>65A_boot_FF00.bin</c>, 256 bytes each), each also
+///   compares byte for byte, which names the first difference. The folder's third image, <c>68A2.bin</c>, is a 6800
+///   monitor, which Retrocore does not assemble.
+///  </para>
+/// </remarks>
+[TestClass]
+public sealed class OsiRomSourceTests
+{
+    private const int PromSize = 0x100;
+
+    private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs", "Osi");
+
+    /// <summary>
+    ///  The 65A monitor builds byte-identically at $FE00, with reset at $FE35 in the vectors its last six bytes keep.
+    /// </summary>
+    [TestMethod]
+    public void SerialMonitorMatchesThePromImage()
+    {
+        byte[] monitor = Build("Monitor65A.asm", 0xFE00);
+        Hash(monitor).Should().Be("A582C2B17CF0CA915F6F048551FA881273B37816DB92373D6C2EE34A12F75F1F");
+
+        // NMI at $0130, RESET at $FE35 and IRQ at $01C0; the boot PROM jumps through the copy of RESET at $FEFC.
+        monitor.AsSpan(0xFA).ToArray().Should().Equal(0x30, 0x01, 0x35, 0xFE, 0xC0, 0x01);
+        CompareWithImage("65A_FE00.bin", monitor);
+    }
+
+    /// <summary>
+    ///  The boot PROM builds byte-identically at $FF00, with its prompt at $FF9A and reset at $FFA0.
+    /// </summary>
+    [TestMethod]
+    public void BootPromMatchesThePromImage()
+    {
+        byte[] boot = Build("Boot.asm", 0xFF00);
+        Hash(boot).Should().Be("4692348893DBE65EAB7E17A7A4CC8E37A4DDDBD8F8C313A56BB701946221C3B5");
+
+        boot.AsSpan(0x9A, 6).ToArray().Should().Equal("H/D/M?"u8.ToArray());
+        boot.AsSpan(0xFA).ToArray().Should().Equal(0x30, 0x01, 0xA0, 0xFF, 0xC0, 0x01);
+        CompareWithImage("65A_boot_FF00.bin", boot);
+    }
+
+    private static byte[] Build(string name, int origin)
+    {
+        string path = Path.GetFullPath(Path.Join(Inputs, name));
+        AssemblyOptions options = new("Mos6502", origin, PromSize)
+        {
+            SourceResolver = new FileAssemblySourceResolver()
+        };
+
+        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);
+        result.Success.Should().BeTrue(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
+        result.Diagnostics.Should().BeEmpty();
+
+        byte[] image = result.Sections[0].Bytes.ToArray();
+        image.Should().HaveCount(PromSize);
+        return image;
+    }
+
+    private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+
+    private static void CompareWithImage(string name, byte[] built)
+    {
+        string directory = Environment.GetEnvironmentVariable("RETROCORE_OSI_ROMS") is { Length: > 0 } configured
+            ? configured
+            : Path.Join(ExternalTestData.Root, "osi-roms");
+
+        string path = Path.Join(directory, name);
+        if (!File.Exists(path)) { return; }
+        byte[] image = File.ReadAllBytes(path);
+        int difference = Enumerable.Range(0, Math.Min(image.Length, built.Length)).FirstOrDefault(index => image[index] != built[index], -1);
+        difference.Should().Be(-1, "{0} should match the build", name);
+        image.Should().HaveCount(built.Length);
+    }
+}

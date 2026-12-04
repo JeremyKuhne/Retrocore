@@ -70,6 +70,43 @@ public sealed partial class LanguageAnalysisTests
             lda #2
             IfEqual Twice
             rts
+
+        ;; Compares, then a routine others call starts at the branch.
+        Entered:
+            cmp #4
+            .proc Check
+            bne Entered
+            rts
+            .endproc
+
+        ;; The skip trick: falling through runs the compare as BIT's operand.
+        Skip:
+            lda #0
+            .byte $2C
+        Alternative:
+            cmp #5
+            bne Skip
+            rts
+
+        ;; A row.
+        Row = $10
+
+        ;; A column.
+        Col = $20
+
+        ;; Subtracts from a cell.
+        Grid:
+            lda (Row)*2+(Col)
+            sbc #1
+            bmi Grid
+            rts
+
+        .cpu Wdc65C02
+
+        ;; The 65C02 sets the flags from the decimal result too.
+        Corrected:
+            sbc #2
+            rts
         """;
 
     /// <summary>
@@ -128,6 +165,17 @@ public sealed partial class LanguageAnalysisTests
             (await HoverAt("cmp TextPointer")).Should().Contain("- **C**: set if A ≥ the byte at `TextPointer` (unsigned)");
             (await HoverAt("beq target")).Should().Contain("2 expansions")
                 .And.NotContain("taken when", "the second expansion follows a load, not the compare");
+
+            (await HoverAt("bne Entered")).Should().NotContain("taken when", "Check starts at the branch, so callers reach it");
+            (await HoverAt("bne Skip")).Should().NotContain("taken when", "falling through runs CMP #5 as BIT's operand");
+            (await HoverAt("lda (Row)*2+(Col)")).Should().Contain("Address: `(Row)*2+(Col)` = `$40`");
+            (await HoverAt("sbc #1")).Should().Contain("- **C**: set if the subtraction did not borrow\n")
+                .And.Contain("- **N**: bit 7 of the result, in binary mode")
+                .And.Contain("- **V**: set if the signed result overflows, in binary mode")
+                .And.Contain("- **Z**: set if the result is zero, in binary mode");
+
+            (await HoverAt("bmi Grid")).Should().Contain("After `SBC #1`, taken when bit 7 of the result is set, in binary mode.");
+            (await HoverAt("sbc #2")).Should().Contain("- **N**: bit 7 of the result").And.NotContain("binary mode");
 
             // An edit that does not assemble leaves the last good analysis, whose lines are not the text's now.
             workspace.Update(path, $"    lda Undefined\n{text}");

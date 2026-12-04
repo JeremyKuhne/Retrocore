@@ -184,14 +184,15 @@ internal static partial class InstructionInstance
     }
 
     // When a branch is taken, from the CMP, CPX, CPY or SBC just before it; null where something else sets the flags
-    // it tests, or a label at the branch lets other code reach it with other flags.
+    // it tests, a label or routine at the branch lets other code reach it with other flags, or data before the setter
+    // could run it as an operand (the skip trick's .byte $2C).
     private static string? Condition(SourceAnalysis analysis, AssemblySourceMapEntry entry, string branch)
     {
         AssemblySourceMapEntry? previous = null;
         foreach (AssemblySourceMapEntry candidate in analysis.Result.SourceMap)
         {
             if (candidate.Section != entry.Section) { continue; }
-            if (candidate.Label is not null && candidate.Address == entry.Address) { return null; }
+            if (candidate.Address == entry.Address && NamesAddress(candidate)) { return null; }
             if (candidate.Size != 0
                 && candidate.Address + candidate.Size == entry.Address
                 && candidate.Offset + candidate.Size == entry.Offset)
@@ -200,16 +201,56 @@ internal static partial class InstructionInstance
             }
         }
 
-        if (previous is null || Decode(analysis, previous) is not { } setter) { return null; }
+        if (previous is null || Decode(analysis, previous) is not { } setter || Skipped(analysis, previous, setter))
+        {
+            return null;
+        }
+
         string? register = Compared(setter.InstructionName);
         string operand = Phrase(setter, setter.OpCode.AddressMode, previous.Operand.Trim());
         string? condition = register is not null
             ? AfterCompare(branch, register, operand)
-            : setter.InstructionName == "SBC" ? AfterSubtract(branch) : null;
+            : setter.InstructionName == "SBC" ? AfterSubtract(branch, BinaryFlags(setter)) : null;
 
         if (condition is null) { return null; }
         string source = previous.Operand.Trim().Length == 0 ? previous.Operation : $"{previous.Operation} {previous.Operand.Trim()}";
         return $"After {Code(source)}, taken when {condition}.";
+    }
+
+    // Whether a statement names its address, so that other code can reach it: a label of any kind, or a .proc.
+    private static bool NamesAddress(AssemblySourceMapEntry entry) =>
+        entry.Label is not null || entry.Operation.Equals(".proc", StringComparison.OrdinalIgnoreCase);
+
+    // Whether data just before an instruction could run it as an operand: a last byte or two that decode as an
+    // instruction reaching into it, as .byte $2C makes a BIT absolute of the next two bytes.
+    private static bool Skipped(SourceAnalysis analysis, AssemblySourceMapEntry entry, in DisassembledInstruction instruction)
+    {
+        InstructionSet set = instruction.InstructionSet;
+        foreach (AssemblySourceMapEntry before in analysis.Result.SourceMap)
+        {
+            if (before.Section != entry.Section
+                || before.Size == 0
+                || before.Address + before.Size != entry.Address
+                || before.Offset + before.Size != entry.Offset
+                || Decode(analysis, before) is not null)
+            {
+                continue;
+            }
+
+            ReadOnlySpan<byte> data = Bytes(analysis, before);
+            ReadOnlySpan<byte> code = Bytes(analysis, entry);
+            for (int back = 1; back <= Math.Min(2, data.Length); back++)
+            {
+                byte[] bytes = [.. data[^back..], .. code];
+                if (Disassembler.TryDecode(bytes, (ushort)(entry.Address - back), set, out DisassembledInstruction spanning)
+                    && spanning.Size > back)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     // When a branch after a compare is taken; null for one that tests V, which a compare leaves.
@@ -224,19 +265,29 @@ internal static partial class InstructionInstance
         _ => null
     };
 
-    // When a branch after SBC is taken.
-    private static string? AfterSubtract(string branch) => branch switch
+    // When a branch after SBC is taken; on the NMOS 6502, the flags other than carry hold only in binary mode.
+    private static string? AfterSubtract(string branch, bool binaryOnly)
     {
-        "BCC" => "the subtraction borrowed",
-        "BCS" => "the subtraction did not borrow",
-        "BEQ" => "the result is zero",
-        "BNE" => "the result is not zero",
-        "BMI" => "bit 7 of the result is set",
-        "BPL" => "bit 7 of the result is clear",
-        "BVS" => "the signed result overflowed",
-        "BVC" => "the signed result did not overflow",
-        _ => null
-    };
+        string binary = binaryOnly ? ", in binary mode" : "";
+        return branch switch
+        {
+            "BCC" => "the subtraction borrowed",
+            "BCS" => "the subtraction did not borrow",
+            "BEQ" => $"the result is zero{binary}",
+            "BNE" => $"the result is not zero{binary}",
+            "BMI" => $"bit 7 of the result is set{binary}",
+            "BPL" => $"bit 7 of the result is clear{binary}",
+            "BVS" => $"the signed result overflowed{binary}",
+            "BVC" => $"the signed result did not overflow{binary}",
+            _ => null
+        };
+    }
+
+    // Whether an add or subtract sets negative, overflow and zero from its binary result even in decimal mode, as the
+    // NMOS 6502's ADC and SBC (and the undocumented ARR, ISC and RRA that use them) do; the 65C02 corrects them.
+    private static bool BinaryFlags(in DisassembledInstruction instruction) =>
+        instruction.InstructionName is "ADC" or "SBC" or "ARR" or "ISC" or "RRA"
+            && M6502Isa.VariantOf(instruction.InstructionSet) == ProcessorVariant.Mos6502;
 
     // The register a compare compares, or null for another instruction.
     private static string? Compared(string instruction) => instruction switch
@@ -267,6 +318,7 @@ internal static partial class InstructionInstance
     private static string Flags(in DisassembledInstruction instruction, AddressMode mode, string operand)
     {
         InstructionSet set = instruction.InstructionSet;
+        bool binaryOnly = BinaryFlags(instruction);
         InstructionEffects effects = instruction.Effects;
         int changed = effects.FlagsWritten | effects.FlagsMayWrite;
         string name = instruction.InstructionName;
@@ -279,6 +331,7 @@ internal static partial class InstructionInstance
             if (flag.Words.Count == 0 || (changed & (1 << flag.Bit)) == 0) { continue; }
             string letter = flag.Name.Replace("/", "", StringComparison.Ordinal);
             string? meaning = Meaning(name, letter, register, value);
+            if (meaning is not null && letter is "N" or "V" or "Z" && binaryOnly) { meaning += ", in binary mode"; }
             int same = lines.FindIndex(existing => existing.Meaning is not null && existing.Meaning == meaning);
             if (same >= 0) { lines[same] = ($"{lines[same].Letters} {letter}", meaning); }
             else { lines.Add((letter, meaning)); }
@@ -353,8 +406,21 @@ internal static partial class InstructionInstance
         string text = operand.Trim().TrimStart('#').Trim();
         text = WidthPrefix().Replace(text, "");
         text = IndexSuffix().Replace(text, "");
-        if (text.StartsWith('(') && text.EndsWith(')')) { text = text[1..^1].Trim(); }
+        if (text.StartsWith('(') && Closing(text) == text.Length - 1) { text = text[1..^1].Trim(); }
         return IndexSuffix().Replace(text, "");
+    }
+
+    // The index of the parenthesis that closes the one a text starts with, or -1.
+    private static int Closing(string text)
+    {
+        int depth = 0;
+        for (int index = 0; index < text.Length; index++)
+        {
+            if (text[index] == '(') { depth++; }
+            else if (text[index] == ')' && --depth == 0) { return index; }
+        }
+
+        return -1;
     }
 
     private static bool IsLiteral(string expression) => Literal().IsMatch(expression);

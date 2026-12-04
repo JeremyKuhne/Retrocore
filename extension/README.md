@@ -286,7 +286,10 @@ includes and macros:
     and as a character, or the symbol's address), what each flag it changes then
     says, its bytes and cycles, and its address in each expansion of its macro.
     A branch says when it is taken after the `CMP`, `CPX`, `CPY` or `SBC` just
-    before it, unless a label lets other code reach it. **All *mnemonic* modes**
+    before it, unless a label or `.proc` lets other code reach it, or data just
+    before could run that instruction as an operand (`.byte $2C`). On the NMOS
+    6502, `ADC` and `SBC` set negative, overflow and zero from the binary result,
+    so those say "in binary mode". **All *mnemonic* modes**
     opens every form in a Markdown preview;
   - for a directive: what it does;
   - for any line that emits code: its address and bytes.

@@ -279,8 +279,8 @@ public class Vic20DiskOracleTests
         return collapsed;
     }
 
-    // Drops a wait's pass that only one side ran. A wait's pass is up to 16 rows of polls (BIT, LDA, AND or CMP, read
-    // as immediate, zero page or absolute, which write no memory and no register but A and the flags) and branches;
+    // Drops a wait's full passes, leaving the one that leaves it. A wait's pass is up to 16 rows of polls (IsPoll's
+    // reads, which write no memory and no register but A and the flags) and branches;
     // its last row is a branch or JMP, and the next row is its own first row. The pass after it takes the same
     // addresses for at least one row and then leaves the pass's address range, as a wait does once its poll succeeds.
     // The collapsed stream keeps one such pass of however many a side polled, so a wait such as $E902's for ATN to go,
@@ -339,8 +339,8 @@ public class Vic20DiskOracleTests
     // A relative branch (BPL, BMI, BVC, BVS, BCC, BCS, BNE, BEQ) or JMP absolute.
     private static bool IsBranchOrJump(byte opcode) => (opcode & 0x1F) == 0x10 || opcode == 0x4C;
 
-    // A read that writes no memory and no register but A and the flags: BIT zero page or absolute, or LDA, AND or CMP immediate, zero page or
-    // absolute.
+    // A read that writes no memory and no register but A and the flags: BIT zero page or absolute, or LDA, AND or CMP
+    // immediate, zero page or absolute.
     private static bool IsPoll(byte opcode) =>
         opcode is 0x24 or 0x2C or 0xA9 or 0xA5 or 0xAD or 0x29 or 0x25 or 0x2D or 0xC9 or 0xC5 or 0xCD;
 

@@ -447,7 +447,8 @@ public class PetTapeTests
     }
 
     // MAME's release, such as 289 for 0.289, from the first line of its -version: "0.289 (mame0289)". A version it
-    // cannot read counts as a new release, so the test runs.
+    // cannot read counts as a new release, so the test runs. A build from master between releases reports the last
+    // release, such as "0.289 (mame0289-123-gabcdef0)", so it counts as that release even if it has later fixes.
     private static int MameRelease(string mame)
     {
         ProcessStartInfo start = new(mame, "-version")

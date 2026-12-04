@@ -809,6 +809,17 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Lists a drive's disk's versions in the media history, or compares two, as <c>retro/mediaHistory</c> does.
+    /// </summary>
+    /// <param name="args">The request's arguments: the drive's <c>id</c>, and <c>compare</c> to compare.</param>
+    /// <returns>The versions, or the comparison.</returns>
+    /// <exception cref="ArgumentException">There is no such device.</exception>
+    internal JsonObject History(JsonObject args)
+    {
+        using (Gate()) { return DebugSession.MediaHistoryRequest(_target.Devices, args); }
+    }
+
+    /// <summary>
     ///  Changes a device's media, as <c>retro/device</c> does: inserts, records, ejects, protects or saves.
     /// </summary>
     /// <param name="id">The device's id.</param>

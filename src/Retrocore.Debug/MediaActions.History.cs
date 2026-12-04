@@ -23,6 +23,10 @@ internal static partial class MediaActions
     // has, so Undo puts back the disk it replaced without asking about it.
     private static readonly ConditionalWeakTable<IMedium, StrongBox<long>> s_restored = [];
 
+    // Each history's own choice as a host with no keeper last read it, and when, so the device list, sent often while a
+    // machine runs, reads the store at most every two seconds for it.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, (bool? Own, long At)> s_ownChoices = [];
+
     // What keeps each drive's history, in a host whose machine keeps a journal for its session.
     private static readonly ConditionalWeakTable<IDevice, HistoryKeeper> s_keepers = [];
 
@@ -74,7 +78,7 @@ internal static partial class MediaActions
         if ((device as IMediumSlot)?.Medium is not { } medium) { return null; }
         HistoryKeeper? keeper = KeeperOf(device);
         Guid history = HistoryId(medium, device, keeper?.RecoveryId);
-        bool? own = keeper is not null ? keeper.Own(history) : new MediaHistory().OwnChoice(history);
+        bool? own = keeper is not null ? keeper.Own(history) : OwnChoice(history);
         return new JsonObject { ["enabled"] = own ?? MediaHistory.Enabled, ["own"] = own, ["id"] = $"{history:N}" };
     }
 
@@ -156,6 +160,7 @@ internal static partial class MediaActions
                 bool? own = args["enabled"] is null ? null : args.Bool("enabled");
                 store.Describe(history, Source(disk)?.Path, own, follow: own is null);
                 KeeperOf(device)?.Chose(history, own);
+                s_ownChoices.TryRemove(history, out _);
                 if (args.Bool("clear") == true) { answer["cleared"] = store.Clear(history); }
                 answer["outcome"] = "history";
                 answer["enabled"] = own ?? MediaHistory.Enabled;
@@ -307,6 +312,16 @@ internal static partial class MediaActions
     // A version as a comparison's title names it: its time, local, and what took it.
     private static string Describe(HistoryVersion version) =>
         $"{version.When.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} ({version.Label ?? version.Why})";
+
+    // A history's own choice, read again once two seconds old; a change through this host is seen at once.
+    private static bool? OwnChoice(Guid history)
+    {
+        long now = Environment.TickCount64;
+        if (s_ownChoices.TryGetValue(history, out (bool? Own, long At) known) && now - known.At < 2000) { return known.Own; }
+        bool? own = new MediaHistory().OwnChoice(history);
+        s_ownChoices[history] = (own, now);
+        return own;
+    }
 
     // Whether a drive holds a disk a restore put there, unchanged since.
     private static bool HoldsRestored(IDevice device) =>

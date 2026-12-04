@@ -373,6 +373,11 @@ internal sealed class MachinePane : ScrollViewer
             menu.Add([new(Icon: null, saveAs, () => _ = SaveAs(device))]);
         }
 
+        if (device.Media is not null && device.Can(MediaOperations.Save))
+        {
+            menu.Add([new("history", "Show History...", () => _ = ShowHistory(device))]);
+        }
+
         return new TreeNode
         {
             Id = device.Id,
@@ -425,6 +430,89 @@ internal sealed class MachinePane : ScrollViewer
         }
 
         Refresh();
+    }
+
+    // The drive's disk's versions, newest first, and what to do with the one picked: restore it to the drive, with
+    // Undo, pin or unpin it, or delete it.
+    private async Task ShowHistory(DeviceState device)
+    {
+        JsonObject? list = null;
+        Try(() => list = _session.Host.History(new JsonObject { ["id"] = device.Id }));
+        if (list?["versions"] is not JsonArray { Count: > 0 } versions)
+        {
+            if (list is not null)
+            {
+                _window.Notify($"The history keeps no versions of the {Medium(device)} in {device.Info.Name} yet.", "info");
+            }
+
+            return;
+        }
+
+        List<QuickPickItem<JsonObject>> items = [.. versions.OfType<JsonObject>().Select(version => new QuickPickItem<JsonObject>
+        {
+            Label = VersionTime(version),
+            Description = string.Join(" · ", new[]
+            {
+                version["why"]?.GetValue<string>(),
+                version["label"]?.GetValue<string>(),
+                version["differences"]?["summary"]?.GetValue<string>(),
+                version["pinned"]?.GetValue<bool>() == true ? "pinned" : null,
+            }.Where(part => !string.IsNullOrEmpty(part))),
+            Icon = "history",
+            Value = version,
+        })];
+
+        QuickPickItem<JsonObject>? picked = await _window.Pick(items, $"History of {Path.GetFileName(device.Media?.Label ?? device.Info.Name)}", "Which version?");
+        if (picked?.Value is not { } chosen || chosen["id"]?.GetValue<string>() is not { } id) { return; }
+        bool pinned = chosen["pinned"]?.GetValue<bool>() == true;
+        QuickPickItem<string>? action = await _window.Pick<string>(
+            [
+                new() { Label = "Restore to Drive", Icon = "history", Value = "restore" },
+                new() { Label = pinned ? "Unpin" : "Pin", Value = "pin" },
+                new() { Label = "Delete", Icon = "trash", Value = "delete" },
+            ],
+            picked.Label,
+            "What to do with this version?");
+
+        switch (action?.Value)
+        {
+            case "restore":
+                JsonObject? restored = null;
+                Try(() => restored = _session.Device(device.Id, "restoreVersion", new JsonObject
+                {
+                    ["version"] = id, ["supportsRetrocoreMedia"] = 1
+                }));
+
+                if (restored?["undo"]?.GetValue<string>() is { } undo)
+                {
+                    _window.Notify($"Restored the {Medium(device)} in {device.Info.Name} to {picked.Label}.", "info",
+                        [("Undo", () => Act(device, "undo", new JsonObject { ["medium"] = undo }))]);
+                }
+
+                break;
+            case "pin":
+                Act(device, "pinVersion", new JsonObject { ["version"] = id, ["pinned"] = !pinned });
+                break;
+            case "delete":
+                if (await _window.Ask($"Delete the {picked.Label} version from the history?", ["Delete"]) == "Delete")
+                {
+                    Act(device, "deleteVersion", new JsonObject { ["version"] = id });
+                }
+
+                break;
+        }
+    }
+
+    // A version's time as its row shows it: the clock today, with its date before.
+    private static string VersionTime(JsonObject version)
+    {
+        if (!DateTime.TryParse(version["when"]?.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out DateTime when))
+        {
+            return version["id"]?.GetValue<string>() ?? "";
+        }
+
+        DateTime local = when.ToLocalTime();
+        return local.Date == DateTime.Today ? local.ToString("T", System.Globalization.CultureInfo.CurrentCulture) : local.ToString("g", System.Globalization.CultureInfo.CurrentCulture);
     }
 
     private void Act(DeviceState device, string action, JsonObject? args = null) =>

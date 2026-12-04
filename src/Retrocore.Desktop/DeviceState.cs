@@ -104,7 +104,8 @@ internal sealed record DeviceState(
             if (Media?.WriteProtected == true) { parts.Add("read-only"); }
             if (Media?.Changed == true) { parts.Add("changed"); }
             if (Media?.Changed == true && Kept) { parts.Add("kept from the last run"); }
-            if (Media?.Changed == true && Recovery is { Behind: true }) { parts.Add("recovery behind"); }
+            // Marked as a warning, as the Drives view marks the row, since its changes would not survive a crash.
+            if (Media?.Changed == true && Recovery is { Behind: true }) { parts.Add("⚠ recovery behind"); }
             if (Activity != DeviceActivity.Idle)
             {
                 parts.Add(Activity.ToString().ToLowerInvariant());

@@ -108,12 +108,13 @@ internal static class Program
         }
 
         // The machine last shown, with its cards and media, unless the command line names one. Another machine named
-        // takes a recovery journal of its own, leaving the last one's in local data.
+        // takes a recovery journal of its own, and the last one is set aside with its own, which is offered as the app
+        // starts until the person decides for what it keeps; a machine set aside, named again, has its cards and media.
         JsonObject? kept = named ? null : settings.Machine;
-        if (named && !JsonNode.DeepEquals(configuration, settings.Machine)) { settings.RecoveryId = null; }
+        JsonObject? taken = named ? settings.ShowNamed(configuration) : null;
         using MachineSession session = new(
             kept ?? configuration,
-            kept is null ? null : settings.MachineState,
+            kept is null ? taken : settings.MachineState,
             settings,
             keep: !trial);
 

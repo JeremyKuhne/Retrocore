@@ -286,6 +286,11 @@ internal sealed class MainWindow : Window
     internal void OfferRecovery() => _machinePane.OfferRecovery();
 
     /// <summary>
+    ///  Offers the disks and tapes the machines set aside for another keep, as the app starts.
+    /// </summary>
+    internal void OfferSetAside() => _machinePane.OfferSetAside();
+
+    /// <summary>
     ///  Gets the messages of the notifications showing now, oldest first, as a screen reader names them.
     /// </summary>
     internal IEnumerable<string?> Notifications => _notifications.Children.Select(AutomationProperties.GetName);

@@ -9,9 +9,9 @@ using Retrocore.Debug;
 namespace Retrocore.Desktop;
 
 /// <summary>
-///  The desktop app's own settings, its theme, zoom, pane opacity and fast drives, and the machine it last showed with
-///  its cards and media, kept under <c>desktop</c> in Retrocore's roaming <c>settings.json</c>, beside the settings the
-///  hosts share.
+///  The desktop app's own settings, its theme, zoom, pane opacity and fast drives, the machine it last showed with its
+///  cards and media and recovery id, and the machines set aside for another, kept under <c>desktop</c> in
+///  Retrocore's roaming <c>settings.json</c>, beside the settings the hosts share.
 /// </summary>
 internal sealed class DesktopSettings
 {
@@ -106,7 +106,8 @@ internal sealed class DesktopSettings
     ///   The extension gives each launch configuration one, kept in its workspace state; the app has one machine kept in
     ///   its settings, and keeps its id beside it, until machine files give each machine an id of its own
     ///   (<c>docs/backlog/MachineFiles.md</c>). It stays with the settings as the machine shown changes, as the journal
-    ///   is emptied for another machine.
+    ///   is emptied for another machine, except that a <c>--machine</c> start of another machine sets it aside with that
+    ///   machine (<see cref="ShowNamed"/>), and putting a machine set aside back takes that machine's own.
     ///  </para>
     /// </remarks>
     internal string? RecoveryId { get; set; }
@@ -116,6 +117,41 @@ internal sealed class DesktopSettings
     /// </summary>
     /// <returns>The id.</returns>
     internal static string NewRecoveryId() => $"desktop-{Guid.NewGuid():N}";
+
+    /// <summary>
+    ///  Gets the machines set aside for another, by a <c>--machine</c> start or by a set-aside machine put back in
+    ///  place of the one shown, each with its recovery id, so what their journals keep is offered as the app starts
+    ///  until the person shows the machine again or discards it.
+    /// </summary>
+    internal List<SetAsideMachine> SetAside { get; } = [];
+
+    /// <summary>
+    ///  Makes the machine a <c>--machine</c> start names the one kept: the machine kept until now, when it is another,
+    ///  is set aside with its recovery id, and a machine set aside before that is the one named takes its own id and
+    ///  its cards and media back; any other takes a new id, and none yet.
+    /// </summary>
+    /// <param name="configuration">The machine the command line names.</param>
+    /// <returns>
+    ///  The cards and media of the machine set aside that it takes the id of, to set it up with, or null for none.
+    /// </returns>
+    internal JsonObject? ShowNamed(JsonObject configuration)
+    {
+        if (JsonNode.DeepEquals(configuration, Machine)) { return null; }
+        if (RecoveryId is { } id && Machine is { } machine)
+        {
+            SetAside.RemoveAll(entry => entry.RecoveryId == id);
+            SetAside.Add(new(id, (JsonObject)machine.DeepClone(), (JsonObject?)MachineState?.DeepClone()));
+        }
+
+        // The machine named is the one kept from here, so the settings never name one machine with another's id.
+        int back = SetAside.FindIndex(entry => JsonNode.DeepEquals(entry.Machine, configuration));
+        SetAsideMachine? taken = back < 0 ? null : SetAside[back];
+        if (taken is not null) { SetAside.RemoveAt(back); }
+        Machine = (JsonObject)configuration.DeepClone();
+        MachineState = (JsonObject?)taken?.MachineState?.DeepClone();
+        RecoveryId = taken?.RecoveryId;
+        return taken?.MachineState;
+    }
 
     /// <summary>
     ///  Gets the roaming settings file: <c>%APPDATA%\Retrocore\settings.json</c> on Windows.
@@ -138,6 +174,7 @@ internal sealed class DesktopSettings
         JsonObject? machine = null;
         JsonObject? machineState = null;
         string? recoveryId = null;
+        List<SetAsideMachine> setAside = [];
         if (path is not null && Read(path).Root?["desktop"] is JsonObject desktop)
         {
             if (desktop["theme"] is JsonValue themeValue && themeValue.GetValueKind() == JsonValueKind.String)
@@ -180,16 +217,27 @@ internal sealed class DesktopSettings
             }
 
             // An id that names no journal, as one edited by hand, is left out, and a new one made.
-            if (desktop["recoveryId"] is JsonValue idValue
-                && idValue.TryGetValue(out string? id)
-                && id.Length is > 0 and <= 64
-                && id.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_'))
+            if (IsRecoveryId(desktop["recoveryId"]) is { } id)
             {
                 recoveryId = id;
             }
+
+            // A machine set aside that is not a machine with an id is left out, as its journal cannot be named.
+            foreach (JsonObject entry in (desktop["setAside"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (IsRecoveryId(entry["recoveryId"]) is { } asideId
+                    && entry["machine"] is JsonObject { } asideMachine
+                    && asideMachine["machine"] is JsonValue asideName
+                    && asideName.GetValueKind() == JsonValueKind.String
+                    && asideId != recoveryId
+                    && setAside.All(kept => kept.RecoveryId != asideId))
+                {
+                    setAside.Add(new(asideId, (JsonObject)asideMachine.DeepClone(), entry["machineState"] is JsonObject asideState ? (JsonObject)asideState.DeepClone() : null));
+                }
+            }
         }
 
-        return new(
+        DesktopSettings settings = new(
             path,
             theme is "light" or "dark" ? theme : "system",
             Math.Clamp(zoom, MinimumZoom, MaximumZoom),
@@ -201,6 +249,17 @@ internal sealed class DesktopSettings
         {
             RecoveryId = recoveryId
         };
+
+        settings.SetAside.AddRange(setAside);
+        return settings;
+    }
+
+    // An id that can name a journal: letters, digits, - and _, at most 64; or null.
+    private static string? IsRecoveryId(JsonNode? node)
+    {
+        if (node is not JsonValue value || !value.TryGetValue(out string? id)) { return null; }
+        bool named = id.Length is > 0 and <= 64 && id.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_');
+        return named ? id : null;
     }
 
     /// <summary>
@@ -235,7 +294,13 @@ internal sealed class DesktopSettings
                 ["diskSpeed"] = MediaSpeedPolicy.Name(DiskSpeed),
                 ["machine"] = Machine?.DeepClone(),
                 ["machineState"] = MachineState?.DeepClone(),
-                ["recoveryId"] = RecoveryId
+                ["recoveryId"] = RecoveryId,
+                ["setAside"] = new JsonArray([.. SetAside.Select(entry => (JsonNode)new JsonObject
+                {
+                    ["recoveryId"] = entry.RecoveryId,
+                    ["machine"] = entry.Machine.DeepClone(),
+                    ["machineState"] = entry.MachineState?.DeepClone(),
+                })]),
             };
 
             string temporary = $"{_path}.{Environment.ProcessId}.{Guid.NewGuid():N}.saving";

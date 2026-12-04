@@ -439,6 +439,34 @@ public sealed class StyleLintTests
     }
 
     /// <summary>
+    ///  A <c>.proc</c> after a cheap-local or anonymous label opens a routine level too.
+    /// </summary>
+    [TestMethod]
+    public void RoutinesAfterLocalLabelsAreIndented()
+    {
+        string text = Pragma + """
+            .cpu Mos6502
+            .org $0300
+
+            ;; A routine with routines inside.
+            .proc Outer
+                @Alias: .proc Inner
+                rts
+                .endproc
+                : .proc Other
+                rts
+                .endproc
+            .endproc
+            """;
+
+        Problems(text).Should().BeEquivalentTo(
+            "7: Put the label @Alias on its own line.",
+            "8: Indent instructions and data 8 columns.",
+            "10: Put the label : on its own line.",
+            "11: Indent instructions and data 8 columns.");
+    }
+
+    /// <summary>
     ///  A word that looks like a one-letter prefix and four hex letters (LACED, DECAF) is not an address name; one
     ///  with a digit (LF8C2) is.
     /// </summary>

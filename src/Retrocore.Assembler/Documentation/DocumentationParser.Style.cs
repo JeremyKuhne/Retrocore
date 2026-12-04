@@ -322,11 +322,14 @@ public static partial class DocumentationParser
         return end >= 0 && end == code.Length - 1 && code[end] == ':';
     }
 
-    // The code after a label that starts it ("Name: .proc Inner" gives ".proc Inner"), or all of it.
+    // The code after a label that starts it ("Name: .proc Inner" gives ".proc Inner"), or all of it. The label may be
+    // a cheap local (@name) or anonymous (a ':' alone).
     private static string AfterLabel(string code)
     {
-        int end = IdentifierLength(code, 0);
-        return end != 0 && end < code.Length && code[end] == ':' ? code[(end + 1)..].TrimStart() : code;
+        int end = LabelLength(code);
+        return end < 0 || end >= code.Length || code[end] != ':' || code.StartsWith("::", StringComparison.Ordinal)
+            ? code
+            : code[(end + 1)..].TrimStart();
     }
 
     // How many routines a file closes, outside macros, that it didn't open: those an earlier file opened, which the

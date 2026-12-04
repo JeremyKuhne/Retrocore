@@ -5,10 +5,10 @@ without losing what the machine wrote.
 
 **Status:** proposed 2026-11-14 and revised the same day after two reviews. Phase 1 is built for the Disk II
 ([phases](#phases)); phase 2, every drive saving, is built: the Apple II's block drives and the TRS-80's and Color
-Computer's floppies save. Phase 3, the UI, is built: the Drives view's rows, Save in each state, Revert and Discard
-with Undo, the eject prompt, and the disks the machine ejects. The
-[decisions](#decisions-agreed-2026-11-14) were agreed with the review's findings in mind. Where machines and their
-unsaved disks are kept is [machine files, data folders and libraries](MachineFiles.md).
+Computer's floppies save. Phase 3, the UI, is built: the Drives view's rows, Save in each state, Revert and Discard with
+Undo, the eject prompt, and the disks the machine ejects. Phase 4, the recovery journal, and phase 5, the history, are
+built. The [decisions](#decisions-agreed-2026-11-14) were agreed with the review's findings in mind. Where machines and
+their unsaved disks are kept is [machine files, data folders and libraries](MachineFiles.md).
 
 Today one drive saves: the Disk II's `save` ([Devices.md](../Devices.md#the-debug-protocol)), on the Apple II and
 the Apple III. Every other disk keeps its changes in memory until the session ends, and then they are gone, and so
@@ -1110,8 +1110,63 @@ After the reviews:
      than one (favorites, or machine files' ids, which replace `desktop.recoveryId` and `desktop.setAside`); and a
      crash test that ends the app's process rather than letting go of the journal in process, which needs a way to run
      the app without a display.
-5. **The history.** The chunk store with its lock and grace window, thinning to a target, the History rows, Compare,
-   the clocks and gears. Done when the *History* tests pass and a disk restores to any version, running or off.
+5. **The history.** The chunk store with its lock and grace window, thinning to a target, the History rows, Compare, the
+   clocks and gears. Done when the *History* tests pass and a disk restores to any version, running or off. *(built)*
+   - **The store (built).** `MediaHistory` keeps `History\` in local data: each version's snapshot in 4 KB chunks named
+     by their SHA-256 under `Chunks\`, stored once however many versions and media share them, and a manifest per
+     version under `Media\<history>\`, beside the medium's `medium.json` (the image it follows and the disk's own
+     choice). A version writes its chunks, touching any already there, then publishes its manifest in one step under
+     `store.lock`, writing again any chunk thinning took meanwhile; thinning and clearing take the same lock and remove
+     a chunk no manifest names only once it is an hour old, and leftover temporary files likewise. A manifest that
+     cannot be read is listed as unreadable, and a version with chunks gone is listed with `missing` and refused when
+     read. The same snapshot twice is one version. Thinning (`Thin`) keeps the last hour, the newest of each hour for a
+     day, of each day for a month and of each week before, then drops the oldest it may toward the target, never a
+     pinned version, a medium's newest or its newest that is its image as loaded or saved, and reports how far over what
+     it keeps is. `HistoryDifferences` says what changed between two snapshots by track (WOZ2's quarter tracks, DMK's
+     tracks and sides), block (2MG) or byte, and whether the lock did.
+   - **Taking versions (built).** `JournalCheckpoints` has a `HistoryKeeper`, so the debug host and Retrocore Desktop
+     both keep the history from the looks they take for the journal: a medium as it first goes in (`inserted`, or
+     `built`), each checkpoint that changed it, reusing the journal's snapshot (`checkpoint`), the session's last
+     (`stopped`), what a revert, restore or discard drops (`reverted`, `restored`, `discarded`), a disk the machine
+     ejected (`ejected`) and what each save wrote (`saved`). Snapshots are taken under the machine's lock and written on
+     the keeper's own thread; the stop waits up to ten seconds for them and thins. Only a session that claims its
+     journal has a keeper, so the off machine never adds a version. A disk's history follows its image's path
+     (`HistoryId`), so a disk inserted again, in any session, goes on with it, and the journal keeps a kept disk's
+     history id; Save As starts a new history, and a built disk's history is its drive's in that machine.
+   - **Using a version (built).** `retro/device`'s `restoreVersion` (Restore to Drive, the disk changed against its
+     image unless the version is the image, the disk replaced kept for Undo, which puts it back without asking while the
+     restored disk is unchanged), `saveVersion` (Restore to Image without a path, Save As... with one, through `save`'s
+     steps and answers), `pinVersion` (pin and label), `deleteVersion`, `history` (the disk's own choice, with `clear`)
+     and `clearHistory`; `retro/mediaHistory` lists a drive's versions with their differences and sizes, compares a
+     version with the disk, the one before or another, and takes the settings (`enabled`, `size`) and `clearAll`; the
+     language server answers it for a machine while off as `retrocore/machine/history`. A drive's `media` has `history:
+     { enabled, own, id }`. [Devices.md](../Devices.md#the-media-history) has the protocol.
+   - **The UI (built).** In the Drives view each drive with a disk has a **History** row, its clock lit or crossed out,
+     listing its versions (time, what took it, its label and what changed) with **Restore to Drive** and **Compare with
+     Disk** inline, and in the menu **Restore to Image**, **Save As...**, **Compare with Previous**, **Pin** or
+     **Unpin**, **Label...** and **Delete**; Compare opens a read-only document. The row's clock turns the disk's
+     history off (asking whether to keep or clear its versions) or on, and its gear lists the disk's choices, **Clear
+     This Disk's History...** with its count and size, and **Media Settings...** with the whole history's size against
+     its target. The view's title has the clock for all media (written at the scope its value comes from, asking once
+     whether to keep or clear) and the gear; the Command Palette has **Turn On Media History**, **Turn Off Media
+     History**, **Media Settings** and **Clear Media History...**. `retrocore.media.history.enabled` and
+     `retrocore.media.history.size` go with each launch and to a running session as they change. Retrocore Desktop's
+     drive menu has **Show History...**: a version restored to the drive, with Undo, pinned or unpinned, or deleted.
+   - **Tests.** `MediaHistoryTests` (shared chunks and the same snapshot once; a chunk gone reported, not failed;
+     interrupted chunk and manifest writes cleaned after the grace window, and a new version keeping unnamed chunks;
+     thinning by period; pinned versions over the target reported; two hosts adding, pinning, thinning and clearing at
+     once; a running disk restored to each version, compared, pinned, labelled and deleted, with Undo; a version saved
+     as another image and over its own; history off still journalling and backing up; an off machine listing the running
+     machine's history and restoring a TRS-80 disk to each version, adding none), and the extension's `history.test.ts`.
+   - **Left for later.** The built disk's notice as a launch rebuilds a disk the last run changed (**Save Disk As...**,
+     with a `rebuilt` version); the history keeps that disk's versions under its drive meanwhile. A revision of an image
+     written outside Retrocore that a save replaces is kept only as the save's one backup, not as a version. Chunks are
+     4 KB of the lossless snapshot rather than a Disk II's or floppy's own tracks, and the differences are by track or
+     block, not sector; by file waits for the media library's filesystems. A disk's own choice is kept in the history's
+     `medium.json`, not in the machine's state, until machine files give media ids there. The clock's tooltip cannot
+     carry the history's size (a view title's tooltip is fixed), so the gear and **Clear Media History...** say it.
+     Retrocore Desktop has no history setting of its own yet (on, 1 GB), no per-disk toggle, and no Save As, Restore to
+     Image or Compare from its list. The costs with four 32 MB ProFiles and two sessions are still to be measured.
 6. **Machine files.** The `Unsaved\` mirror and machine ids, with [machine files](MachineFiles.md#phases)' fourth
    phase.
 7. **New media.** `new` for blank disks and tapes. Done when a blank 800K disk formatted under ProDOS saves as `.po`.

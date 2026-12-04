@@ -160,6 +160,7 @@ internal static partial class LanguageHost
         server.OnNotification("retrocore/unlinkedNameWords", parameters => UnlinkedNameWordsChanged(workspace, parameters));
         server.OnNotification("retrocore/activeTarget", parameters => ActiveTargetChanged(workspace, parameters));
         server.OnRequest("retrocore/inactiveRanges", parameters => InactiveRanges(workspace, parameters));
+        server.OnRequest("retrocore/instructionModes", InstructionModes);
         server.OnRequest("textDocument/definition", parameters => Answer(definition.Handle, parameters, Locations));
         server.OnRequest("textDocument/references", parameters => Answer(references.Handle, parameters, Locations));
         server.OnRequest("textDocument/hover", parameters => Answer(hover.Handle, parameters, found => found?.ToJson()));
@@ -229,6 +230,21 @@ internal static partial class LanguageHost
     // A project given as a file URI or a path.
     private static string ProjectPath(string project) =>
         Uri.TryCreate(project, UriKind.Absolute, out Uri? uri) && uri.IsFile ? PathOf(new DocumentUri(project)) : Path.GetFullPath(project);
+
+    /// <summary>
+    ///  Answers every form of a mnemonic for a CPU, for the instruction hover's link.
+    /// </summary>
+    /// <param name="parameters"><c>mnemonic</c>, and <c>cpu</c>, an instruction set's name.</param>
+    /// <returns><c>markdown</c>: the forms, or null where the CPU or the mnemonic is unknown.</returns>
+    internal static JsonNode? InstructionModes(JsonObject? parameters)
+    {
+        string? mnemonic = parameters.String("mnemonic");
+        string? cpu = parameters.String("cpu");
+        Retrocore.Isa.InstructionSet? set = null;
+        if (cpu is not null) { _ = Retrocore.Assembler.CpuCatalog.InstructionSets.TryGetValue(cpu, out set); }
+        string? markdown = mnemonic is null || set is null ? null : InstructionDocs.Describe(mnemonic, set);
+        return new JsonObject { ["markdown"] = markdown };
+    }
 
     /// <summary>
     ///  Answers which lines of a document its conditional assembly left out, for the editor to dim.

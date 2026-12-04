@@ -256,18 +256,52 @@ internal static partial class InstructionDocs
         if (!s_docs.TryGetValue(key, out string? summary)) { return null; }
         InstructionSet set = M6502Isa.Get(variant);
         List<string> modes = [];
+        bool crosses = false;
         foreach ((AddressMode mode, byte code) in Encodings(variant, mnemonic))
         {
             string flags = set.TryDecode([code], out int encoding) ? EncodingFlags(set, encoding) : "";
-            modes.Add($"| {Syntax(mode)} | ${code:X2} | {flags} |");
+            string cycles = TableCycles(variant, code, out bool across);
+            crosses |= across;
+            modes.Add($"| {Syntax(mode)} | ${code:X2} | {cycles} | {flags} |");
         }
 
         string rows = string.Join('\n', modes);
+        string footnote = crosses ? "\n\n\\+ one cycle more when the index, or a branch taken, crosses a page." : "";
         string table = modes.Count == 0
             ? $"\n\nNot an instruction of the {variant}."
-            : $"\n\n| Mode | Opcode | Flags |\n| --- | --- | --- |\n{rows}";
+            : $"\n\n| Mode | Opcode | Cycles | Flags |\n| --- | --- | --- | --- |\n{rows}{footnote}";
 
         return $"**{mnemonic.ToUpperInvariant()}**: {summary}\n\nFlags: {MnemonicFlags(mnemonic, set)}{table}";
+    }
+
+    // Each 6502 family opcode's cycles in the modes table, which depend only on the CPU and the opcode, so that a hover
+    // does not run the CPU again for each form.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(ProcessorVariant Variant, byte Code), (string Text, bool Across)> s_tableCycles = new();
+
+    // An opcode's cycles, run with operands of zero: taken/not for a branch, as the Z80's table gives them, with a +
+    // where crossing a page costs one more.
+    private static string TableCycles(ProcessorVariant variant, byte code, out bool across)
+    {
+        (string text, across) = s_tableCycles.GetOrAdd((variant, code), static key => RunTableCycles(key.Variant, key.Code));
+        return text;
+    }
+
+    private static (string Text, bool Across) RunTableCycles(ProcessorVariant variant, byte code)
+    {
+        if (!Disassembler.TryDecode([code, 0, 0], 0x0200, variant, out DisassembledInstruction instruction)
+            || InstructionCycles.Of(instruction) is not { } cycles)
+        {
+            return ("", false);
+        }
+
+        bool branch = instruction.Flow == DisassemblyFlow.ConditionalBranch || instruction.Form.RelativeField >= 0;
+        bool across = branch || InstructionCycles.AcrossPage(instruction) is not null;
+        string plus = across ? "+" : "";
+        string text = cycles.Cycles == cycles.Taken
+            ? $"{cycles.Cycles}{plus}"
+            : $"{cycles.Taken}{plus}/{cycles.Cycles}";
+
+        return (text, across);
     }
 
     /// <summary>
@@ -332,6 +366,18 @@ internal static partial class InstructionDocs
     }
 
     private const byte InstructionEncodingNop = 0xEA;
+
+    /// <summary>
+    ///  Gets an addressing mode's name, such as <c>zero page,X</c>, without its syntax.
+    /// </summary>
+    /// <param name="mode">The mode.</param>
+    /// <returns>The name.</returns>
+    internal static string ModeName(AddressMode mode)
+    {
+        string syntax = Syntax(mode);
+        int code = syntax.IndexOf(" `", StringComparison.Ordinal);
+        return code < 0 ? syntax : syntax[..code];
+    }
 
     private static string Syntax(AddressMode mode) => mode switch
     {

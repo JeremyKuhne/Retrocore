@@ -281,6 +281,16 @@ includes and macros:
     above its definition when it has none;
   - for an instruction: what it does, the flags it changes, and its addressing modes
     and opcodes for the CPU selected by the nearest `.cpu`;
+  - for an assembled 6502 family instruction: that instruction instead, as it was
+    assembled: its operand and addressing mode, the operand's value (in hex, decimal
+    and as a character, or the symbol's address), what each flag it changes then
+    says, its bytes and cycles, and its address in each expansion of its macro.
+    A branch says when it is taken after the `CMP`, `CPX`, `CPY` or `SBC` just
+    before it, unless a label or `.proc` lets other code reach it, or data just
+    before could run that instruction as an operand (`.byte $2C`). On the NMOS
+    6502, `ADC` and `SBC` set negative, overflow and zero from the binary result,
+    so those say "in binary mode". **All *mnemonic* modes**
+    opens every form in a Markdown preview;
   - for a directive: what it does;
   - for any line that emits code: its address and bytes.
 
@@ -366,8 +376,8 @@ The native dialect, Retrocore's own, is specified in
 - Macros, conditionals, `.repeat`, `.define`, `.struct`, `.enum`, `.charmap`, includes, `.incbin`, scopes,
   cheap `@` locals and `:` anonymous labels work as ca65's do, with native expressions.
 
-Hover help lists each instruction's opcode bytes and cycles, and each directive's syntax. The disassembler writes
-the same syntax.
+Hover help lists each instruction's opcode bytes and cycles, and each directive's syntax; for an assembled 6502
+instruction, it describes that instruction with its operand. The disassembler writes the same syntax.
 
 ### ca65 and single-object ld65 support
 

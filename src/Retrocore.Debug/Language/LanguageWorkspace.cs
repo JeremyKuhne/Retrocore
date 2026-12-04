@@ -87,14 +87,19 @@ internal sealed partial class LanguageWorkspace
     /// <param name="text">The text.</param>
     internal void Update(string path, string text)
     {
-        _open[path] = text;
-        if (Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))
+        // The text changes and its root is in flight together, so that IsCurrent never sees the new text with the old
+        // analysis as current.
+        lock (_scheduling)
         {
-            ConfigurationChanged(path);
-            return;
-        }
+            _open[path] = text;
+            if (Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))
+            {
+                ConfigurationChanged(path);
+                return;
+            }
 
-        Schedule(RootOf(path));
+            Schedule(RootOf(path));
+        }
     }
 
     /// <summary>
@@ -103,24 +108,27 @@ internal sealed partial class LanguageWorkspace
     /// <param name="path">The full path.</param>
     internal void Close(string path)
     {
-        _open.TryRemove(path, out _);
-
-        // A root with no open document left keeps no analyses for the next edit, which a new open makes afresh, nor
-        // their last findings to carry, as the files may change on disk while closed.
-        string closed = RootOf(path);
-        if (!_open.Keys.Any(open => string.Equals(RootOf(open), closed, StringComparison.OrdinalIgnoreCase)))
+        lock (_scheduling)
         {
-            _lints.TryRemove(closed, out _);
-            _analysisPublished.TryRemove(closed, out _);
-        }
+            _open.TryRemove(path, out _);
 
-        if (Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))
-        {
-            ConfigurationChanged(path);
-            return;
-        }
+            // A root with no open document left keeps no analyses for the next edit, which a new open makes afresh,
+            // nor their last findings to carry, as the files may change on disk while closed.
+            string closed = RootOf(path);
+            if (!_open.Keys.Any(open => string.Equals(RootOf(open), closed, StringComparison.OrdinalIgnoreCase)))
+            {
+                _lints.TryRemove(closed, out _);
+                _analysisPublished.TryRemove(closed, out _);
+            }
 
-        Schedule(RootOf(path));
+            if (Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase))
+            {
+                ConfigurationChanged(path);
+                return;
+            }
+
+            Schedule(RootOf(path));
+        }
     }
 
     /// <summary>
@@ -283,6 +291,38 @@ internal sealed partial class LanguageWorkspace
         _analyses.TryGetValue(root, out SourceAnalysis? latest);
         if (latest is { Result.Success: true }) { return latest; }
         return _lastGood.TryGetValue(root, out SourceAnalysis? good) ? good : latest;
+    }
+
+    /// <summary>
+    ///  Gets whether an analysis is of a file's root as it is now: the latest, with no newer one scheduled or running,
+    ///  and assembled from the text each of its open files has now, which an edit to a file another root owns (an
+    ///  include several roots share) changes without scheduling this one.
+    /// </summary>
+    /// <param name="analysis">The analysis, as <see cref="AnalysisOf"/> gave it.</param>
+    /// <param name="path">The full path.</param>
+    /// <returns>Whether no edit since has yet to be analyzed.</returns>
+    internal bool IsCurrent(SourceAnalysis analysis, string path)
+    {
+        string root = RootOf(path);
+        lock (_scheduling)
+        {
+            if (_inFlight.ContainsKey(root)
+                || !_analyses.TryGetValue(root, out SourceAnalysis? latest)
+                || !ReferenceEquals(latest, analysis))
+            {
+                return false;
+            }
+
+            foreach (string member in analysis.Members)
+            {
+                if (OpenText(member) is { } text && !analysis.LinesOf(member).AsSpan().SequenceEqual(SourceText.Lines(text)))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
     }
 
     /// <summary>

@@ -881,7 +881,9 @@ internal sealed class MachineHost : DisposableBase
             try
             {
                 if (MediaActions.Hardware(ids, _target.Devices, action, args) is { } held) { return held; }
+                Action? removed = MediaActions.Removed(ids, _target.Devices, action);
                 _target.HardwareAction(id, action, args);
+                removed?.Invoke();
                 MediaActions.MachineOf(_target.Devices, _recoveryId);
                 _checkpoints?.History.Look(_target.Devices);
             }

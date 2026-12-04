@@ -495,7 +495,9 @@ internal sealed partial class DebugSession
                 return WithAnswer(DevicesBody(), held);
             }
 
+            Action? removed = MediaActions.Removed(ids, Target.Devices, action);
             Target.HardwareAction(id, action, args);
+            removed?.Invoke();
             Invalidate();
             MediaActions.MachineOf(Target.Devices, _recoveryId);
             _checkpoints?.History.Look(Target.Devices);

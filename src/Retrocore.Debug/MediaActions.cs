@@ -309,24 +309,43 @@ internal static partial class MediaActions
         if (action != "removeCard" || ids is null) { return null; }
         List<IDevice> card = [.. devices.Where(device => ids.Contains(device.Id))];
 
-        if ((Detach(card, args, "remove its card") ?? HoldEjected(card, args)) is { } held) { return held; }
+        return Detach(card, args, "remove its card") ?? HoldEjected(card, args);
+    }
 
-        // The changed disks the card takes with it, which nothing puts back, are kept in the history first.
-        foreach (IDevice device in card)
+    /// <summary>
+    ///  Gets what keeps in the history the changed disks a card's removal lets go, which nothing puts back: run once
+    ///  the machine has removed the card, so a removal that fails keeps no version of disks still in their drives.
+    /// </summary>
+    /// <param name="ids">The ids of the devices on the card's row, or null for a row with none.</param>
+    /// <param name="devices">The machine's devices.</param>
+    /// <param name="action">The action, such as <c>removeCard</c>.</param>
+    /// <returns>What to run after the removal, or null when there is nothing to keep.</returns>
+    internal static Action? Removed(IReadOnlyCollection<string>? ids, IEnumerable<IDevice> devices, string action)
+    {
+        if (action != "removeCard" || ids is null) { return null; }
+        List<(HistoryKeeper Keeper, IDevice Device, IMedium Disk, string Label)> leaving = [];
+        foreach (IDevice device in devices.Where(device => ids.Contains(device.Id)))
         {
             if (KeeperOf(device) is not { } keeper) { continue; }
             if (device is IMediumSlot { Medium: { IsDirty: true } disk } && device.Media is { } media)
             {
-                keeper.Dropping(device, disk, media.Label, "discarded");
+                leaving.Add((keeper, device, disk, media.Label));
             }
 
             foreach (KeptDisk kept in Ejected(device).Where(kept => kept.Medium.IsDirty))
             {
-                keeper.Dropping(device, kept.Medium, kept.Label, "discarded");
+                leaving.Add((keeper, device, kept.Medium, kept.Label));
             }
         }
 
-        return null;
+        if (leaving.Count == 0) { return null; }
+        return () =>
+        {
+            foreach ((HistoryKeeper keeper, IDevice device, IMedium disk, string label) in leaving)
+            {
+                keeper.Dropping(device, disk, label, "discarded");
+            }
+        };
     }
 
     /// <summary>
@@ -477,7 +496,7 @@ internal static partial class MediaActions
             {
                 Keep(disk, now);
                 disk.MarkChanged();
-                KeeperOf(device)?.Restored(device, disk, device.Media?.Label ?? Path.GetFileName(path), version, now);
+                KeeperOf(device)?.Restored(device, disk, device.Media?.Label ?? Path.GetFileName(path), version, encoded.IsLossless ? now : null);
             }
         }
         else if (still())

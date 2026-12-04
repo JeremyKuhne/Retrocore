@@ -208,11 +208,11 @@ internal sealed class HistoryKeeper : DisposableBase
     /// <param name="medium">The disk, which is not that version.</param>
     /// <param name="label">Its label.</param>
     /// <param name="version">The version's snapshot.</param>
-    /// <param name="source">The image as written.</param>
-    internal void Restored(IDevice device, IMedium medium, string label, MediumSnapshot version, DiskSource source)
+    /// <param name="source">The image as written, or null for a lossy write, whose file is not the version.</param>
+    internal void Restored(IDevice device, IMedium medium, string label, MediumSnapshot version, DiskSource? source)
     {
         if (_disposed) { return; }
-        Take(device, medium, label, version, "saved", (source.Path, source.Baseline.Sha256), isMedium: false);
+        Take(device, medium, label, version, "saved", source is null ? null : (source.Path, source.Baseline.Sha256), isMedium: false);
     }
 
     /// <summary>

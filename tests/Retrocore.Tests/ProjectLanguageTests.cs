@@ -179,4 +179,39 @@ public sealed class ProjectLanguageTests
         SourceIncludes.RootOf(Path.Join(_folder, "src", "main.s")).Should().EndWith($"game.a{ProjectSources.Extension}");
         SourceIncludes.RootOf(Path.Join(_folder, "tools", "alone.s")).Should().Be(Path.Join(_folder, "tools", "alone.s"));
     }
+
+    /// <summary>
+    ///  A source created in a target's platform folder, which no analysis has read yet, joins the target's analysis
+    ///  once the client reports it, though the target assembled before.
+    /// </summary>
+    /// <returns>A task.</returns>
+    [TestMethod]
+    public async Task WatchedCreationOfAProjectSourceReanalyzesItsTarget()
+    {
+        File.WriteAllText(Path.Join(_folder, "retrocore.json"), """
+            { "sdk": "1", "cpu": "6502", "sources": ["src/main.s"], "targets": {
+                "iiplus": { "machine": "apple2-iiplus", "environment": "bare" } } }
+            """);
+
+        string main = Path.Join(_folder, "src", "main.s");
+        string platform = Path.Join(_folder, "src", "platform", "apple2");
+        Directory.CreateDirectory(platform);
+        File.WriteAllText(Path.Join(platform, "screen.s"), ".include <machine.inc>\n");
+        File.WriteAllText(main, "    rts\n");
+        RecordingLanguageClient client = new();
+        LanguageWorkspace workspace = new(client);
+        workspace.Update(main, File.ReadAllText(main));
+        await workspace.IdleAsync(main, CancellationToken.None);
+        SourceAnalysis? before = workspace.AnalysisOf(main);
+        (before?.Result.Success).Should().BeTrue("the target assembles");
+        (before?.Members).Should().NotContain(Path.Join(platform, "more.s"));
+
+        string more = Path.Join(platform, "more.s");
+        File.WriteAllText(more, "    nop\n");
+        JsonObject created = new() { ["uri"] = new Uri(more).AbsoluteUri, ["type"] = 1 };
+        LanguageHost.WatchedFilesChanged(workspace, new JsonObject { ["changes"] = new JsonArray(created) });
+
+        await workspace.IdleAsync(main, CancellationToken.None);
+        (workspace.AnalysisOf(main)?.Members).Should().Contain(more, "the target's sources now include the new file");
+    }
 }

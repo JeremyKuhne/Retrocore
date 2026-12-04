@@ -117,6 +117,8 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
     const projects = vscode.workspace.createFileSystemWatcher("**/retrocore.json");
     // A Pascal file changed on disk, such as an include no editor has open, changes the programs that read it.
     const pascal = vscode.workspace.createFileSystemWatcher("**/*.{text,TEXT,Text,pas,PAS,Pas,pascal,PASCAL,Pascal}");
+    // An assembly source changed on disk, such as an include no editor has open, changes the roots that read it.
+    const assembly = vscode.workspace.createFileSystemWatcher(assemblySourceGlob);
     const isConfiguration = (document: vscode.TextDocument): boolean =>
         document.uri.scheme === "file" && path.extname(document.uri.fsPath).toLowerCase() === ".cfg";
     const notify = (method: string, params: object): void => {
@@ -145,7 +147,7 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
     });
     const updateTarget = (): void => notify("retrocore/activeTarget", activeTargetParams(targets?.active));
     if (targets !== undefined) context.subscriptions.push(targets.onDidChange(updateTarget));
-    context.subscriptions.push(configurations, projects, pascal, vscode.workspace.onDidOpenTextDocument(opened),
+    context.subscriptions.push(configurations, projects, pascal, assembly, vscode.workspace.onDidOpenTextDocument(opened),
         vscode.workspace.onDidChangeTextDocument(event => {
             if (isConfiguration(event.document)) notify("textDocument/didChange", {
                 textDocument: { uri: event.document.uri.toString(), version: event.document.version },
@@ -166,7 +168,7 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
     let current = host;
     const start = async (from: string = current): Promise<void> => {
         current = from;
-        await startFrom(context, from, [configurations, projects, pascal]);
+        await startFrom(context, from, [configurations, projects, pascal, assembly]);
         updateWords();
         updateTarget();
         for (const document of vscode.workspace.textDocuments) opened(document);
@@ -307,6 +309,12 @@ async function startFrom(context: vscode.ExtensionContext, host: string, watcher
 export const basicLanguages = ["retrocore-applesoft", "retrocore-level2", "retrocore-integer", "retrocore-apple1", "retrocore-business",
     "retrocore-level1", "retrocore-colorbasic", "retrocore-mbasic", "retrocore-model100",
     "retrocore-cbmbasic", "retrocore-bbcbasic", "retrocore-atari", "retrocore-basic"];
+
+/**
+ * The assembly sources the server reads, as the assembler's includes do: `.asm` (with `.retrocore.asm` and `.rom.asm`),
+ * `.s`, `.mac` and `.inc`, in lower, upper or title case, as the Pascal watcher lists them.
+ */
+export const assemblySourceGlob = "**/*.{asm,ASM,Asm,s,S,mac,MAC,Mac,inc,INC,Inc}";
 
 /** Assembly and Pascal documents must be files, read with the files they include; BASIC also supports virtual documents. */
 export const documentSelector = [

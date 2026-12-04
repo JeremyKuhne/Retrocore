@@ -202,6 +202,20 @@ internal static class ProjectSources
         return root;
     }
 
+    /// <summary>
+    ///  Gets whether a target root's target assembles a file, listing its sources afresh, as after the file was
+    ///  created.
+    /// </summary>
+    /// <param name="root">The target root.</param>
+    /// <param name="path">The file's full path.</param>
+    /// <returns>Whether the target's sources include the file; false when the root names no target.</returns>
+    internal static bool AssemblesAfresh(string root, string path)
+    {
+        if (Target(root) is not { } target) { return false; }
+        s_sources.TryRemove((target.Project.File, target.Name), out _);
+        return Assembles(target, Path.GetFullPath(path));
+    }
+
     // Whether a target assembles a file: its platform folders' and sources' files, as the build lists them.
     private static bool Assembles(ProjectTarget target, string path)
     {

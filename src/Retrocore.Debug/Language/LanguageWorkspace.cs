@@ -155,6 +155,51 @@ internal sealed partial class LanguageWorkspace
     }
 
     /// <summary>
+    ///  Reanalyzes the roots that read a file changed on disk, such as an include several roots share that no editor
+    ///  has open; an open file's text is the editor's, so its changes on disk change nothing.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A root is analyzed again when its latest analysis, or the last one that assembled, read the file. So is any
+    ///   root whose analysis is scheduled or running, as which files it reads is not known until it ends, and, when the
+    ///   file is new, a root whose latest analysis failed, as one may for the include that was missing, and a project
+    ///   target whose sources now include it. The SDK's ROM sources are indexed once and never change while the server
+    ///   runs.
+    ///  </para>
+    /// </remarks>
+    /// <param name="path">The file's full path.</param>
+    /// <param name="created">Whether the file was created, rather than changed or deleted.</param>
+    internal void SourceChanged(string path, bool created)
+    {
+        bool source = SourceIncludes.IsAssemblySource(path);
+
+        // Listing a target's sources walks the disk, so it is done before taking the lock, which edits wait on.
+        List<string> roots = created && source && !_open.ContainsKey(path)
+            ? [.. _analyses.Keys.Where(root => ProjectSources.AssemblesAfresh(root, path))]
+            : [];
+
+        lock (_scheduling)
+        {
+            if (_open.ContainsKey(path)) { return; }
+
+            // A target its project dropped since is not analyzed again.
+            roots.RemoveAll(root => !_analyses.ContainsKey(root));
+            foreach ((string root, SourceAnalysis latest) in _analyses)
+            {
+                if (latest.Members.Contains(path)
+                    || (_lastGood.TryGetValue(root, out SourceAnalysis? good) && good.Members.Contains(path))
+                    || (created && source && !latest.Result.Success))
+                {
+                    roots.Add(root);
+                }
+            }
+
+            if (source) { roots.AddRange(_inFlight.Keys); }
+            foreach (string root in roots.Distinct(StringComparer.OrdinalIgnoreCase)) { Schedule(root); }
+        }
+    }
+
+    /// <summary>
     ///  Analyzes a project's targets and open sources again, each source through the target it now belongs to, after
     ///  its file or its active target changed. Its targets' analyses are forgotten and their diagnostics cleared
     ///  first, since a source may now be analyzed through another target.

@@ -195,13 +195,30 @@ internal static partial class LanguageHost
         await server.Run().ConfigureAwait(continueOnCapturedContext: false);
     }
 
-    private static void WatchedFilesChanged(LanguageWorkspace workspace, JsonObject? parameters)
+    // A watched file's change type for a new file (LSP's FileChangeType.Created).
+    private const int FileCreated = 1;
+
+    /// <summary>
+    ///  Reanalyzes after files changed on disk: a configuration or project file, the roots it configures; any other
+    ///  file, the roots that read it.
+    /// </summary>
+    /// <param name="workspace">The workspace to reanalyze.</param>
+    /// <param name="parameters"><c>changes</c>, each a file's <c>uri</c> and LSP's change <c>type</c>.</param>
+    internal static void WatchedFilesChanged(LanguageWorkspace workspace, JsonObject? parameters)
     {
         foreach (JsonNode? change in parameters.Array("changes") ?? [])
         {
-            if (change.String("uri") is { } uri)
+            if (change.String("uri") is not { } uri) { continue; }
+            string path = PathOf(new DocumentUri(uri));
+            if (Path.GetExtension(path).Equals(".cfg", StringComparison.OrdinalIgnoreCase)
+                || Path.GetFileName(path).Equals(Project.RetrocoreProject.FileName, StringComparison.OrdinalIgnoreCase))
             {
-                workspace.ConfigurationChanged(PathOf(new DocumentUri(uri)));
+                workspace.ConfigurationChanged(path);
+            }
+            else
+            {
+                // An assembly source or include; a Pascal file, which no assembly reads, changes nothing here.
+                workspace.SourceChanged(path, created: change.Int("type") == FileCreated);
             }
         }
     }

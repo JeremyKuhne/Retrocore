@@ -322,6 +322,12 @@ are found from the machine ROM roots across projects, as they are from the SDK's
 sibling folders. If the root has a same-named `.cfg` beside it, the server
 uses that linker configuration when assembling and reanalyzes on open-document
 edits and watched workspace file changes (subject to `files.watcherExclude`).
+An assembly source or include changed, created or deleted on disk (`.asm`, `.s`,
+`.mac`, `.inc`), such as an include several roots share that no editor has open,
+reanalyzes every root that read it, and, for a new file, any root whose assembly
+failed, as one may for the missing include, and any project target whose sources
+now include it; an open file's editor text wins over disk. Binary `.incbin` inputs are not watched: a root reads one again on its next
+edit.
 In a `.rom.asm` source, `.rom` metadata supplies the image's origin and size, as
 it does for the source generator; a companion ca65 configuration takes precedence
 for linking. The metadata is read before conditional assembly.

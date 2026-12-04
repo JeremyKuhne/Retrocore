@@ -193,13 +193,16 @@ try {
     await request("retro/media", { device: "cassette", action: "eject" });
     assert.ok(readFileSync(tape).length > 1000, "the recording is saved");
 
-    // Reading it back restores the bytes.
+    // Reading it back restores the bytes. The tape plays from the moment it goes in, as the Apple-1's has no motor
+    // control, and a read that starts after the leader's first eight seconds misses it: at max speed, a few tens of
+    // milliseconds of the keys typed. The read waits for the tape's first change of level, so the tape goes in once the
+    // read is waiting.
     await request("apple1/clearScreen");
     await type("300: 0 0 0 0\r");
-    await request("retro/media", { device: "cassette", action: "insert", path: tape });
     await type("C100R\r");
     await screen(screen => screen.includes("C100: A9*"), "the cassette interface's prompt again");
     await type("300.303R\r");
+    await request("retro/media", { device: "cassette", action: "insert", path: tape });
     await screen(screen => /300\.303R\n\\/.test(screen), "the Monitor again after reading");
     await type("300.303\r");
     await screen(screen => screen.includes("0300: 11 22 33 44"), "the bytes read from tape");

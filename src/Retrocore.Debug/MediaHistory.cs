@@ -211,7 +211,16 @@ internal sealed partial class MediaHistory
             }
         }
 
-        HistoryVersion version = new(HistoryVersion.NewId(now), medium, now, why, type, snapshot.Kind, snapshot.WriteProtected, image.Length, chunks)
+        // A version taken in the same millisecond as the newest still sorts after it, as a fresh build after the last
+        // run's disk kept again as rebuilt.
+        string id = HistoryVersion.NewId(now);
+        while (newest is not null && string.CompareOrdinal(id, newest.Id) <= 0)
+        {
+            now = now.AddMilliseconds(1);
+            id = HistoryVersion.NewId(now);
+        }
+
+        HistoryVersion version = new(id, medium, now, why, type, snapshot.Kind, snapshot.WriteProtected, image.Length, chunks)
         {
             Machine = facts?.Machine,
             Drive = facts?.Drive,

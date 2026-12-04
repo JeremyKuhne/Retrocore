@@ -45,8 +45,8 @@ test("a launch that rebuilt a disk the last run changed says so, as the plan dra
     assert.equal(rebuiltMessage(rebuilt), "Drive 1 has a fresh build of hello.s. The last run's disk had changes; it is in History.");
     assert.deepEqual([...rebuiltButtons], ["Save Disk As...", "Show"]);
     assert.equal(versionDescription(version({ why: "rebuilt" })), "the last run's disk");
-    assert.equal(rebuiltSavePath(rebuilt, ["woz", "dsk"]), "C:\\work\\hello.woz");
-    assert.equal(rebuiltSavePath({ ...rebuilt, source: "/work/hello" }, undefined), "/work/hello.dsk");
+    assert.equal(rebuiltSavePath(rebuilt, ["woz", "dsk"]), "C:\\work\\hello-last-run.woz");
+    assert.equal(rebuiltSavePath({ ...rebuilt, source: "/work/hello" }, undefined), "/work/hello-last-run.dsk");
     assert.equal(rebuiltSavePath({ ...rebuilt, source: null }, ["dsk"]), undefined);
 });
 

@@ -7,6 +7,7 @@ using Retrocore.Debug.Project;
 using Retrocore.Documentation;
 using Retrocore.Isa;
 using Retrocore.Machines.Devices;
+using Retrocore.Media;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -164,6 +165,9 @@ internal sealed partial class DebugSession
 
     // The file the launch built its disk from, such as hello.s, which the notice of a rebuilt disk names; or null.
     private string? _builtFrom;
+
+    // The disks the launch built afresh, for the keeper to keep each drive's last run as rebuilt when it changed.
+    private readonly List<IMedium> _launchDisks = [];
 
     // Whether the console last said the journal cannot be written.
     private bool _journalFailing;
@@ -754,6 +758,7 @@ internal sealed partial class DebugSession
                 RecoveryJournal journal = _journal;
                 _checkpoints = new(journal, take => UnderMachine(journal, take), Kept);
                 _checkpoints.History.Rebuilt = (device, label, version) => Rebuilt(journal, device, label, version);
+                foreach (IMedium disk in _launchDisks) { _checkpoints.History.LaunchBuilt(disk); }
 
                 // The disks and tapes as the launch put them in, the first versions of their history this session.
                 _checkpoints.History.Look(Target.Devices);
@@ -819,6 +824,10 @@ internal sealed partial class DebugSession
             // The client has gone.
         }
     }
+
+    // The media in a machine's drives.
+    private static IEnumerable<IMedium> MediaIn(IEnumerable<IDevice> devices) =>
+        devices.OfType<IMediumSlot>().Select(slot => slot.Medium).OfType<IMedium>();
 
     // Says that a launch built a drive's disk afresh while the last run's had changes, which the history keeps: in the
     // console, and to the client as retro/rebuilt, { id, drive, built, source, version, history }, for its notice
@@ -1231,6 +1240,7 @@ internal sealed partial class DebugSession
 
         _devices = null;
         _builtFrom = null;
+        _launchDisks.Clear();
         _basicVersion = null;
         _basicStatement = null;
         _basicGoal = null;
@@ -1285,6 +1295,7 @@ internal sealed partial class DebugSession
             {
                 LoadOnDosDisk(dosTarget, SourceBuild.Emitted(result), args.Int("entryAddress"), sourceFile);
                 _builtFrom = sourceFile;
+                if (((IMediumSlot)dosTarget.BootDrive).Medium is { } disk) { _launchDisks.Add(disk); }
             }
             else if (booted)
             {
@@ -1319,6 +1330,7 @@ internal sealed partial class DebugSession
             {
                 LoadOnDosDisk(dosTarget, [(address, File.ReadAllBytes(program))], args.Int("entryAddress"), program);
                 _builtFrom = program;
+                if (((IMediumSlot)dosTarget.BootDrive).Medium is { } disk) { _launchDisks.Add(disk); }
             }
             else if (Target is PetDebugTarget pet && Path.GetExtension(program).Equals(".prg", StringComparison.OrdinalIgnoreCase))
             {
@@ -1359,10 +1371,20 @@ internal sealed partial class DebugSession
             try
             {
                 _builtFrom = built.Media.Image;
+                HashSet<IMedium> before = [with(ReferenceEqualityComparer.Instance), .. MediaIn(Target.Devices)];
                 BootImage(built);
                 _transport?.ThrowIfLaunchCancelled();
 
-                // The image it booted is kept in the history as built, after the last run's disk if that one changed.
+                // The disk it booted is kept in the history as built, after the last run's disk if that one changed; a
+                // tape it booted is not a disk the notice speaks of.
+                foreach (IMedium medium in MediaIn(Target.Devices))
+                {
+                    if (!before.Contains(medium) && MediaActions.Source(medium) is null && !MediaActions.IsTape(medium.GetType().Name))
+                    {
+                        _checkpoints?.History.LaunchBuilt(medium);
+                    }
+                }
+
                 _checkpoints?.History.Look(Target.Devices);
             }
             catch (OperationCanceledException)

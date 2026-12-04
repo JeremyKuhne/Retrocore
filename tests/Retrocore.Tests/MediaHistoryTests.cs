@@ -688,6 +688,58 @@ public sealed class MediaHistoryTests
         }
     }
 
+    /// <summary>
+    ///  Only a disk the launch built keeps its drive's last run as <c>rebuilt</c>: a disk with no image put in later, in
+    ///  a drive whose last run changed its disk, is kept as <c>built</c> alone.
+    /// </summary>
+    [TestMethod]
+    public void OnlyALaunchsOwnBuildKeepsTheLastRunAsRebuilt()
+    {
+        string id = $"test-{Guid.NewGuid():N}";
+        Apple2Machine machine = new(Apple2Model.IIeEnhanced, s_roms.Value);
+        machine.Bus.InstallDisk35(5);
+        Apple2Disk35Drive drive = machine.Bus.Disk35.Drives[0];
+
+        // The last run: a built disk, changed, as the session stopped.
+        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 1)), "built", "PO");
+        using (HistoryKeeper last = new(id, "Apple IIe"))
+        {
+            last.LaunchBuilt((drive.Medium ?? throw new InvalidOperationException("The drive is empty.")));
+            last.Look([drive]);
+            Write(drive, block: 2, 0x77);
+            last.Look([drive], why: "stopped");
+            last.Flush();
+        }
+
+        Guid history = Guid.Parse(MediaActions.HistoryState(drive)?.String("id") ?? "");
+        MediaHistory store = new();
+        store.Versions(history).Select(version => version.Why).Should().Equal("stopped", "built");
+
+        // A disk with no image the person puts in is not the launch's build.
+        using HistoryKeeper next = new(id, "Apple IIe");
+        List<HistoryVersion> told = [];
+        next.Rebuilt = (_, _, version) => told.Add(version);
+        drive.Unmount();
+        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 2)), "inserted", "PO");
+        next.Look([drive]);
+        next.Flush();
+        store.Versions(history).Select(version => version.Why).Should().Equal("built", "stopped", "built");
+        told.Should().BeEmpty();
+
+        // The launch's own build keeps the last run's disk, which is newest again once that build changed it.
+        drive.Unmount();
+        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 3)), "built", "PO");
+        Write(drive, block: 3, 0x78);
+        next.Look([drive], why: "checkpoint");
+        drive.Unmount();
+        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 4)), "built", "PO");
+        next.LaunchBuilt((drive.Medium ?? throw new InvalidOperationException("The drive is empty.")));
+        next.Look([drive]);
+        next.Flush();
+        store.Versions(history).Select(version => version.Why).Should().StartWith(["built", "rebuilt", "checkpoint"]);
+        told.Should().ContainSingle().Which.Why.Should().Be("rebuilt");
+    }
+
     // Reads the machine's memory until it holds the bytes, as the program running there writes them.
     private static void Wait(DapTestClient client, int address, byte[] expected, string because)
     {

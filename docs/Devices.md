@@ -387,9 +387,11 @@ The Debug Console says so, and the client is told by `retro/rebuilt`:
   "version": "20261204T101530123-3f9c1a2b", "history": "0a2d58d5ab87da65119d8ddabc22dac6" }
 ```
 
-The extension's notice says "Drive 1 has a fresh build of hello.s. The last run's disk had changes; it is in History.",
-with **Save Disk As...**, which saves that `version` as `saveVersion` with a `path` does (beside the source, by
-default), and **Show**, which reveals the drive's History row. Retrocore Desktop builds no disks for its machines, so
+`built` and `source` are the file it was built from: a `dos` launch's source or program, or a project target's image.
+Only the disks the launch built count; a disk or tape with no image put in later, or a tape a project target boots,
+is kept as `built` without this. The extension's notice says "Drive 1 has a fresh build of hello.s. The last run's disk had changes; it is in History.",
+with **Save Disk As...**, which saves that `version` as `saveVersion` with a `path` does (beside the source, as
+`hello-last-run.dsk`, by default), and **Show**, which reveals the drive's History row. Retrocore Desktop builds no disks for its machines, so
 it has no such notice.
 
 Thinning keeps every version from the last hour, the newest of each hour for the last day, of each day for the last

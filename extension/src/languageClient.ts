@@ -9,6 +9,7 @@ import { LanguageClient, LanguageClientOptions, ServerOptions, TransportKind } f
 import { defaultHost, isBundled } from "./host";
 import type { ActiveTargets } from "./activeTarget";
 import { activeTargetParams } from "./project";
+import { registerInstructionModes, trustInstructionModes } from "./instructionModes";
 
 let client: LanguageClient | undefined;
 // The current client's start, which requests wait for.
@@ -160,6 +161,7 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
         vscode.workspace.onDidChangeWorkspaceFolders(updateWords),
         vscode.commands.registerCommand("retrocore.lint.addUnlinkedNameWord", addUnlinkedNameWord),
         vscode.commands.registerCommand(openBibliographyCommand, openBibliography));
+    registerInstructionModes(context, languageRequest);
 
     let current = host;
     const start = async (from: string = current): Promise<void> => {
@@ -291,7 +293,7 @@ async function startFrom(context: vscode.ExtensionContext, host: string, watcher
         synchronize: { fileEvents: watchers },
         middleware: {
             provideHover: async (document, position, token, next) =>
-                bibliographyPreviewHover(await next(document, position, token))
+                trustInstructionModes(bibliographyPreviewHover(await next(document, position, token)))
         }
     };
     const started = new LanguageClient("retrocore", "Retrocore Assembly", serverOptions, clientOptions);

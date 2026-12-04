@@ -34,6 +34,7 @@ export async function testLanguageServer(root: string): Promise<void> {
     const folder = path.join(root, "artifacts", "vscode-m1-tests", "language-server");
     fs.mkdirSync(folder, { recursive: true });
     await testBibliographyPreview(folder);
+    await testInstructionModes(folder);
     fs.writeFileSync(path.join(folder, "equates.retrocore.asm"),
         "; Keyboard data, bit 7 set when a key is waiting.\nKBD = $C000\n\n.macro show value\n    lda #value\n.endmacro\n");
     const mainPath = path.join(folder, "main.retrocore.asm");
@@ -343,6 +344,37 @@ async function testBibliographyPreview(folder: string): Promise<void> {
     } finally {
         await config.update(setting, previous, vscode.ConfigurationTarget.Global);
     }
+}
+
+async function testInstructionModes(folder: string): Promise<void> {
+    const fixture = path.join(folder, "instruction modes");
+    fs.mkdirSync(fixture, { recursive: true });
+    const source = path.join(fixture, "modes.retrocore.asm");
+    fs.writeFileSync(source, ".cpu Mos6502\n.org $0300\nStart:\n    cmp #$41\n    rts\n");
+    const document = await vscode.workspace.openTextDocument(source);
+    await vscode.window.showTextDocument(document);
+
+    // The instance hover comes once the file is assembled; before that, the mnemonic's table.
+    const content = await until("instance hover", async () => {
+        const found = await vscode.commands.executeCommand<vscode.Hover[]>(
+            "vscode.executeHoverProvider", document.uri, new vscode.Position(3, 5));
+        const markdown = found[0]?.contents[0];
+        return markdown instanceof vscode.MarkdownString && markdown.value.includes("All CMP modes") ? markdown : undefined;
+    });
+    assert.match(content.value, /^\*\*CMP\*\* `#\$41` · immediate/);
+    const link = /\[All CMP modes\]\(command:(retrocore\.instructionModes)\?([^)]+)\)/.exec(content.value);
+    assert.ok(link, content.value);
+    assert.deepEqual(content.isTrusted, { enabledCommands: [link[1]] });
+    const args: unknown[] = JSON.parse(decodeURIComponent(link[2]));
+    assert.deepEqual(args, ["CMP", "Mos6502"]);
+
+    await vscode.commands.executeCommand(link[1], ...args);
+    const page = await vscode.workspace.openTextDocument(vscode.Uri.from({ scheme: "retrocore-modes", path: "/CMP (Mos6502).md" }));
+    assert.match(page.getText(), /\| immediate `#value` \| \$C9 \| 2 \| N Z C \|/);
+    const preview = await until("CMP modes Markdown Preview tab", () => vscode.window.tabGroups.all.flatMap(group => group.tabs)
+        .find(tab => tab.input instanceof vscode.TabInputWebview && tab.label.includes("CMP (Mos6502)")));
+    await vscode.window.tabGroups.close(preview);
+    await assert.rejects(Promise.resolve(vscode.commands.executeCommand(link[1], "LDA)", "Mos6502")), /expected a mnemonic/);
 }
 
 async function testProcedureFixtures(configured: string, broken: string, diskFolder: string): Promise<void> {

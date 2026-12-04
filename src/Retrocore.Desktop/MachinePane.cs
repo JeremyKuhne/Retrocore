@@ -480,7 +480,7 @@ internal sealed class MachinePane : ScrollViewer
                 JsonObject? restored = null;
                 Try(() => restored = _session.Device(device.Id, "restoreVersion", new JsonObject
                 {
-                    ["version"] = id, ["supportsRetrocoreMedia"] = 1
+                    ["version"] = id, ["generation"] = device.Generation, ["supportsRetrocoreMedia"] = 1
                 }));
 
                 if (restored?["undo"]?.GetValue<string>() is { } undo)
@@ -491,12 +491,19 @@ internal sealed class MachinePane : ScrollViewer
 
                 break;
             case "pin":
-                Act(device, "pinVersion", new JsonObject { ["version"] = id, ["pinned"] = !pinned });
+                Act(device, "pinVersion", new JsonObject
+                {
+                    ["version"] = id, ["pinned"] = !pinned, ["generation"] = device.Generation
+                });
+
                 break;
             case "delete":
                 if (await _window.Ask($"Delete the {picked.Label} version from the history?", ["Delete"]) == "Delete")
                 {
-                    Act(device, "deleteVersion", new JsonObject { ["version"] = id });
+                    Act(device, "deleteVersion", new JsonObject
+                    {
+                        ["version"] = id, ["generation"] = device.Generation
+                    });
                 }
 
                 break;

@@ -79,8 +79,8 @@ internal static partial class MediaActions
         }
 
         KeptDisk kept = new(disk, media.Label, media.Format, "reverted");
-        KeeperOf(device)?.Dropping(device, disk, media.Label, "reverted");
         machine("insert", new JsonObject { ["path"] = source.Path });
+        KeeperOf(device)?.Dropping(device, disk, media.Label, "reverted");
         if (disk.IsDirty) { s_undo.AddOrUpdate(device, kept); }
         JsonObject answer = Answer(device, "reverted", Source(drive.Medium ?? disk));
         answer["undo"] = disk.IsDirty ? kept.Id : null;
@@ -133,8 +133,8 @@ internal static partial class MediaActions
     {
         if (machine is null || Outgoing(device) is not { } outgoing) { return null; }
 
-        KeeperOf(device)?.Dropping(device, outgoing.Medium, outgoing.Label, "discarded");
         machine(action, args);
+        KeeperOf(device)?.Dropping(device, outgoing.Medium, outgoing.Label, "discarded");
         s_undo.AddOrUpdate(device, outgoing);
         JsonObject answer = Answer(device, "discarded", Source(outgoing.Medium));
         answer["undo"] = outgoing.Id;

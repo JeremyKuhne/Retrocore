@@ -367,7 +367,7 @@ Every disk and tape keeps a history of versions in local data, under `History\`,
 session that keeps a recovery journal adds a version of each medium as it goes in (`inserted`, or `built` for a disk the
 launch built), at each checkpoint that changed it (`checkpoint`), as the session stops (`stopped`), before a revert, a
 restore or a discard drops it (`reverted`, `restored`, `discarded`), as the machine ejects it (`ejected`), and after each
-save (`saved`). A version is a manifest of 4 KB chunks of the medium's lossless snapshot, each chunk named by its
+save (`saved`); a disk put back from the journal is first kept as `recovered`. A version is a manifest of 4 KB chunks of the medium's lossless snapshot, each chunk named by its
 SHA-256 and stored once, however many versions and media share it; a manifest is published in one step under a short
 store lock, which thinning and clearing take too, and a chunk no manifest names is removed only once it is an hour old.
 A version whose chunks are gone is listed with `missing`, the count gone, and refused when read; the history is not

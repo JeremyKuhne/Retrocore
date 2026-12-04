@@ -44,16 +44,24 @@ internal static class HistoryDifferences
                 case WozDisk.SnapshotKind:
                     if (Woz(older) is { } first && Woz(newer) is { } second)
                     {
-                        List<int> changed = [];
+                        // A track's bits are mapped to the quarter tracks around it, 4n-1 to 4n+1, and a half track's to
+                        // 4n+2, so a changed quarter is named by the track or half track it reads as.
+                        List<string> changed = [];
                         for (int quarter = 0; quarter < 160; quarter++)
                         {
-                            if (!Track(older, first, quarter).SequenceEqual(Track(newer, second, quarter)))
+                            if (Track(older, first, quarter).SequenceEqual(Track(newer, second, quarter)))
                             {
-                                changed.Add(quarter);
+                                continue;
+                            }
+
+                            string name = TrackName(quarter);
+                            if (!changed.Contains(name))
+                            {
+                                changed.Add(name);
                             }
                         }
 
-                        return new("track", changed.Count, [.. changed.Select(QuarterName)], first.Locked != second.Locked);
+                        return new("track", changed.Count, changed, first.Locked != second.Locked);
                     }
 
                     break;
@@ -163,10 +171,10 @@ internal static class HistoryDifferences
     private static ReadOnlySpan<byte> Unit(ReadOnlySpan<byte> image, int offset, int size) =>
         offset >= image.Length ? [] : image.Slice(offset, Math.Min(size, image.Length - offset));
 
-    // A quarter track's name: 17 for a whole track, 17.25 for one a quarter on.
-    private static string QuarterName(int quarter) => quarter % 4 == 0
-        ? (quarter / 4).ToString(CultureInfo.InvariantCulture)
-        : (quarter / 4.0).ToString("0.##", CultureInfo.InvariantCulture);
+    // The track a quarter track reads as: 17 for quarters 67 to 69, 17.5 for quarter 70.
+    private static string TrackName(int quarter) => quarter % 4 == 2
+        ? (quarter / 4.0).ToString("0.#", CultureInfo.InvariantCulture)
+        : ((quarter + 1) / 4).ToString(CultureInfo.InvariantCulture);
 
     // Where a WOZ2 keeps its lock, its track map and its track descriptors.
     private static (bool Locked, int Map, int Tracks)? Woz(ReadOnlySpan<byte> image)

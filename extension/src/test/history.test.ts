@@ -66,3 +66,18 @@ test("the gear lists the disk's own choices, clearing and the settings", () => {
     assert.equal(choices[3].description, "312 MB of 1 GB in all");
     assert.deepEqual(historyChoices("work.woz", { ...list, enabled: false, own: null }, false).map(choice => choice.action), ["on", "clear", "settings"]);
 });
+
+test("the Drives view's menus match the words the rows carry", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const path = await import("node:path");
+    const manifest = JSON.parse(await readFile(path.join(__dirname, "..", "..", "package.json"), "utf8")) as {
+        contributes: { menus: Record<string, { command: string; when?: string }[]> };
+    };
+    // A \b written once in JSON is a backspace, and a clause with one never matches.
+    for (const [menu, entries] of Object.entries(manifest.contributes.menus)) {
+        for (const entry of entries) assert.ok(!(entry.when ?? "").includes("\b"), `${menu}'s ${entry.command} has a backspace in its when clause`);
+    }
+    const when = manifest.contributes.menus["view/item/context"].find(entry => entry.command === "retrocore.version.pin")?.when ?? "";
+    const pattern = new RegExp(/viewItem =~ \/(.*)\/$/.exec(when)?.[1] ?? "^$");
+    assert.ok(pattern.test(versionContext(version(), false, false)));
+});

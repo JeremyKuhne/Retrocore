@@ -118,7 +118,7 @@ internal sealed partial class MediaHistory
         foreach (string medium in SafeEnumerate(() => Directory.EnumerateDirectories(folder)))
         {
             if (!Guid.TryParseExact(Path.GetFileName(medium), "N", out Guid id)) { continue; }
-            if (ReadJson(Path.Join(medium, MediumFile)) is not { } described || described.String("path") is not { } named)
+            if (TryReadJson(Path.Join(medium, MediumFile)) is not { } described || described.String("path") is not { } named)
             {
                 continue;
             }
@@ -140,7 +140,7 @@ internal sealed partial class MediaHistory
     /// </summary>
     /// <param name="medium">The history's id.</param>
     /// <returns>The choice.</returns>
-    internal bool? OwnChoice(Guid medium) => ReadJson(MediumPath(medium))?.Bool("history");
+    internal bool? OwnChoice(Guid medium) => TryReadJson(MediumPath(medium))?.Bool("history");
 
     /// <summary>
     ///  Records what image a history follows, and the disk's own choice of whether it is on.
@@ -289,14 +289,22 @@ internal sealed partial class MediaHistory
     /// <param name="medium">The history's id.</param>
     /// <param name="id">The version's id.</param>
     /// <returns>The version.</returns>
+    /// <exception cref="ArgumentException">The id is not a version's.</exception>
     /// <exception cref="InvalidOperationException">The medium's history has no such version.</exception>
+    /// <exception cref="InvalidDataException">Its manifest cannot be read.</exception>
     internal HistoryVersion Version(Guid medium, string? id)
     {
         if (!HistoryVersion.IsId(id)) { throw new ArgumentException($"{id} is not a version."); }
         string file = Path.Join(MediumFolder(medium), id + Manifest);
+        if (!File.Exists(file))
+        {
+            throw new InvalidOperationException($"The history has no version {id}; it was deleted or thinned.");
+        }
+
         try
         {
-            return HistoryVersion.FromManifest(ReadJson(file) ?? throw new InvalidOperationException($"The history has no version {id}; it was deleted or thinned."));
+            HistoryVersion version = HistoryVersion.FromManifest(ReadJson(file) ?? throw new InvalidDataException($"Version {id}'s manifest cannot be read."));
+            return version.Id == id && version.Medium == medium ? version : throw new InvalidDataException($"Version {id}'s manifest names another version.");
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -528,13 +536,41 @@ internal sealed partial class MediaHistory
         second,
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
+    // A JSON file, or null for none or one that is not JSON. It is read sharing every access, so a writer in another
+    // process can replace or delete it meanwhile, as a manifest is replaced by a pin.
     private static JsonObject? ReadJson(string path)
     {
         try
         {
-            return JsonNode.Parse(File.ReadAllBytes(path)) as JsonObject;
+            return JsonNode.Parse(ReadShared(path)) as JsonObject;
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///  Reads a file sharing every access, so a writer's replace or delete of it is never refused by this read.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>Its bytes.</returns>
+    internal static byte[] ReadShared(string path)
+    {
+        using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        byte[] bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        return bytes;
+    }
+
+    // A file a host reads only to show, such as medium.json, or null when it cannot be read now.
+    private static JsonObject? TryReadJson(string path)
+    {
+        try
+        {
+            return ReadJson(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return null;
         }

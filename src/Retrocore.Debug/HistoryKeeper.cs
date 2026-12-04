@@ -19,7 +19,8 @@ namespace Retrocore.Debug;
 /// <remarks>
 ///  <para>
 ///   Snapshots are taken under the machine's lock, as the checkpoints' are, and written to the store on a thread of
-///   the keeper's own, one at a time and in order, so the machine never waits for the history.
+///   the keeper's own, one at a time and in order, so the machine waits only for the snapshot and, the first time it
+///   sees a medium, a look in the store for its image's history; the session's end waits for the writes.
 ///  </para>
 /// </remarks>
 internal sealed class HistoryKeeper : DisposableBase
@@ -108,6 +109,20 @@ internal sealed class HistoryKeeper : DisposableBase
     internal void Look(IReadOnlyList<IDevice> devices, IReadOnlyList<JournalDisk>? journaled = null, string why = "look")
     {
         if (_disposed) { return; }
+        try
+        {
+            LookNow(devices, journaled, why);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            // The history is never why the journal or the machine fails: the next look tries again.
+            Failure = exception.Message;
+        }
+    }
+
+    // Look's work, which may fail on the history's store.
+    private void LookNow(IReadOnlyList<IDevice> devices, IReadOnlyList<JournalDisk>? journaled, string why)
+    {
         Dictionary<IMedium, JournalDisk> taken = [with(ReferenceEqualityComparer.Instance)];
         foreach (JournalDisk disk in journaled ?? [])
         {
@@ -167,12 +182,20 @@ internal sealed class HistoryKeeper : DisposableBase
     /// <param name="medium">The disk.</param>
     /// <param name="label">Its label.</param>
     /// <param name="snapshot">The snapshot the save encoded.</param>
-    /// <param name="source">The image it now comes from.</param>
-    internal void Saved(IDevice device, IMedium medium, string label, MediumSnapshot snapshot, DiskSource source)
+    /// <param name="source">
+    ///  The image it now comes from, which the version matches; or null for a lossy save, whose file is not the disk.
+    /// </param>
+    internal void Saved(IDevice device, IMedium medium, string label, MediumSnapshot snapshot, DiskSource? source)
     {
         if (_disposed) { return; }
-        Take(device, medium, label, snapshot, "saved", (source.Path, source.Baseline.Sha256));
+        Take(device, medium, label, snapshot, "saved", source is null ? null : (source.Path, source.Baseline.Sha256));
     }
+
+    /// <summary>
+    ///  Records a medium as kept as it is, as a disk a restore made a version the history has.
+    /// </summary>
+    /// <param name="medium">The medium.</param>
+    internal void Seen(IMedium medium) => _kept.AddOrUpdate(medium, new StrongBox<long>(medium.Version));
 
     /// <summary>
     ///  Waits for the versions taken so far to be written, and thins the history, as the session ends.

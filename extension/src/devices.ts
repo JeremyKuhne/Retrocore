@@ -947,7 +947,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         show,
         devices: () => sessionDevices.get(session.id)?.devices ?? (tree.session?.id === session.id ? tree.devices : []),
         undoes: true,
-        history: async args => await session.customRequest("retro/mediaHistory", { ...args, settings: historySettings() }) as Record<string, unknown>
+        history: async args => await session.customRequest("retro/mediaHistory", { settings: historySettings(), ...args }) as Record<string, unknown>
     });
     // The off machine as a target: a question about it stands while no session runs and it is still the one shown,
     // or, for a stopped machine's kept disks saved from its notice, while it is still the one shown. Its views follow
@@ -960,7 +960,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             show: () => undefined,
             devices: () => off.devices,
             undoes: false,
-            history: async args => await off.history({ ...args, settings: historySettings() })
+            history: async args => await off.history({ settings: historySettings(), ...args })
         };
     };
     // The machine the views show: the active session's, or the off one.
@@ -1264,7 +1264,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         const on = targetNow();
         return on !== undefined
             ? await on.history(args)
-            : await languageRequest<Record<string, unknown>>("retrocore/machine/history", { arguments: { ...args, settings: historySettings() } });
+            : await languageRequest<Record<string, unknown>>("retrocore/machine/history", { arguments: { settings: historySettings(), ...args } });
     };
     // A version written to another image: Save As... from its menu, or from a question about writing it over the image.
     const saveVersionAs = async (on: Target | undefined, id: string, version: string, format?: string): Promise<boolean> => {

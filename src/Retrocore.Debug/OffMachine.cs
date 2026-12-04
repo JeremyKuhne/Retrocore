@@ -147,6 +147,7 @@ internal static class OffMachine
                     problems.AddRange(MachineConfiguration.Restore(target, saved));
                 }
 
+                MediaActions.MachineOf(target.Devices, configuration.String("recoveryId"));
                 if (journal is not null)
                 {
                     s_snapshots = Snapshots(journal);

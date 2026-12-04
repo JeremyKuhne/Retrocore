@@ -159,6 +159,13 @@ internal sealed record HistoryVersion(
                 chunks.Add(hash);
             }
 
+            // The length and the chunks agree, so reading the version back never allocates past what it names.
+            long length = json.Long("length") ?? throw new InvalidDataException("It has no length.");
+            if (length < 0 || length > int.MaxValue || chunks.Count != (length + MediaHistory.ChunkSize - 1) / MediaHistory.ChunkSize)
+            {
+                throw new InvalidDataException("Its length is not that of its chunks.");
+            }
+
             JsonObject? image = json["image"] as JsonObject;
             return new(
                 id,
@@ -168,7 +175,7 @@ internal sealed record HistoryVersion(
                 json.String("type") ?? throw new InvalidDataException("It names no type."),
                 json.String("kind") ?? throw new InvalidDataException("It names no kind."),
                 json.Bool("writeProtected") == true,
-                json.Long("length") ?? throw new InvalidDataException("It has no length."),
+                length,
                 chunks)
             {
                 Machine = json.String("machine"),

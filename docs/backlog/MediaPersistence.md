@@ -1151,7 +1151,8 @@ After the reviews:
      whether to keep or clear) and the gear; the Command Palette has **Turn On Media History**, **Turn Off Media
      History**, **Media Settings** and **Clear Media History...**. `retrocore.media.history.enabled` and
      `retrocore.media.history.size` go with each launch and to a running session as they change. Retrocore Desktop's
-     drive menu has **Show History...**: a version restored to the drive, with Undo, pinned or unpinned, or deleted.
+     menu of a drive that saves has **Show History...**: a version restored to the drive, with Undo, pinned or
+     unpinned, or deleted.
    - **Tests.** `MediaHistoryTests` (shared chunks and the same snapshot once; a chunk gone reported, not failed;
      interrupted chunk and manifest writes cleaned after the grace window, and a new version keeping unnamed chunks;
      thinning by period; pinned versions over the target reported; two hosts adding, pinning, thinning and clearing at

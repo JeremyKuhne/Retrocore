@@ -65,6 +65,51 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
+    ///  A Disk II disk's versions differ by whole track: the quarter tracks a track is mapped to are one track, and a
+    ///  lock change is told apart.
+    /// </summary>
+    [TestMethod]
+    public void AWozDiskDiffersByWholeTrack()
+    {
+        byte[] sectors = Bytes(143360, seed: 40);
+        byte[] changed = (byte[])sectors.Clone();
+        changed[(17 * 16 + 3) * 256] ^= 0xFF;
+        WozDisk first = DiskIIImage.Load(sectors, "dsk").Disk;
+        first.IsWriteProtected = false;
+        byte[] older = first.Snapshot().Image.ToArray();
+        WozDisk newer = DiskIIImage.Load(changed, "dsk").Disk;
+        newer.IsWriteProtected = true;
+
+        HistoryComparison comparison = HistoryDifferences.Compare(WozDisk.SnapshotKind, older, newer.Snapshot().Image.Span);
+        comparison.Unit.Should().Be("track");
+        comparison.Changed.Should().Equal("17");
+        comparison.Count.Should().Be(1);
+        comparison.Lock.Should().BeTrue();
+        HistoryDifferences.Summary(comparison).String("summary").Should().Be("track 17");
+    }
+
+    /// <summary>
+    ///  A manifest whose length is not its chunks' is unreadable, never a version read past what it names.
+    /// </summary>
+    [TestMethod]
+    public void AManifestWhoseLengthIsNotItsChunksIsUnreadable()
+    {
+        MediaHistory store = Store(out string root);
+        Guid medium = Guid.NewGuid();
+        HistoryVersion version = store.Add(medium, "Test", Snapshot(Bytes(5000, seed: 41)), "inserted") ?? throw new InvalidOperationException("No version.");
+        string file = Path.Join(root, "Media", $"{medium:N}", version.Id + ".json");
+        JsonObject manifest = JsonNode.Parse(File.ReadAllText(file))?.AsObject() ?? [];
+        manifest["length"] = -1;
+        File.WriteAllText(file, manifest.ToJsonString());
+
+        List<string> unreadable = [];
+        store.Versions(medium, unreadable).Should().BeEmpty();
+        unreadable.Should().ContainSingle();
+        Action read = () => store.Version(medium, version.Id);
+        read.Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
     ///  A version whose chunk is gone is listed, says how much is gone, and is refused when read, rather than failing
     ///  the history.
     /// </summary>
@@ -85,7 +130,7 @@ public sealed class MediaHistoryTests
     /// <summary>
     ///  Interrupted writes leave nothing a reader takes for a version: a manifest left half written is told as
     ///  unreadable, a temporary file is not a version, and chunks no manifest names stay through the grace window and go
-    ///  after it. A version whose chunks were left unnamed meanwhile keeps them.
+    ///  after it. Chunks left unnamed past the grace window that a new version uses again are kept for it.
     /// </summary>
     [TestMethod]
     public void InterruptedChunkAndManifestWritesAreCleanedAfterTheGraceWindow()
@@ -195,20 +240,25 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
-    ///  Two hosts adding, pinning, thinning and clearing at once each leave every version they listed readable whole.
+    ///  Two hosts, each with a store of its own on one folder, adding, pinning, thinning and clearing at once, with every
+    ///  chunk past the grace window as each thins, leave every version they listed readable whole: a chunk a version
+    ///  still being written was about to name, and thinning took, is written again as it publishes.
     /// </summary>
     [TestMethod]
     public void TwoHostsAddThinAndClearAtOnce()
     {
         _ = Store(out string root);
+
+        // Thinning sees every chunk as more than an hour old, so only the manifests' names keep them.
+        DateTime Later() => DateTime.UtcNow + TimeSpan.FromHours(2);
         Guid kept = Guid.NewGuid();
         Guid cleared = Guid.NewGuid();
         byte[] shared = Bytes(32 * 1024, seed: 30);
 
-        // Both media share most chunks, so a clear of one never takes a chunk the other names.
+        // Both media share most chunks, so a clear of one must not take a chunk the other names.
         void Host(Guid medium, bool clears, int seed)
         {
-            MediaHistory store = new(root);
+            MediaHistory store = new(root, Later);
             Random random = new(seed);
             for (int round = 0; round < 25; round++)
             {
@@ -428,7 +478,18 @@ public sealed class MediaHistoryTests
         media.Bool("changed").Should().BeTrue("the journal keeps the restored disk");
         media.Bool("kept").Should().BeTrue();
 
-        OffMachine.Change(Change(configuration, "restoreVersion", inserted)).String("outcome").Should().Be("restored");
+        // Over the changed kept disk, which the off machine keeps no version of, a restore asks first, as an eject does.
+        JsonObject asked = OffMachine.Change(Change(configuration, "restoreVersion", inserted));
+        asked.String("outcome").Should().Be("changed");
+        JsonObject over = Change(configuration, "restoreVersion", inserted);
+        JsonObject discard = new()
+        {
+            ["device"] = "disk0",
+            ["generation"] = asked.Int("generation"),
+        };
+
+        over.Object("arguments")?.Add("discards", new JsonArray(discard));
+        OffMachine.Change(over).String("outcome").Should().Be("restored");
         media = Device(OffMachine.Describe(new JsonObject
         {
             ["configuration"] = configuration.DeepClone()

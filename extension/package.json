@@ -776,77 +776,77 @@
       "view/item/context": [
         {
           "command": "retrocore.device.history",
-          "when": "view == retrocore.drives && viewItem =~ /\bhasHistory\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bhasHistory\\b/",
           "group": "1_save@4"
         },
         {
           "command": "retrocore.device.historyOff",
-          "when": "view == retrocore.drives && viewItem =~ /\bmediaHistoryOn\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaHistoryOn\\b/",
           "group": "inline@1"
         },
         {
           "command": "retrocore.device.historyOn",
-          "when": "view == retrocore.drives && viewItem =~ /\bmediaHistoryOff\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaHistoryOff\\b/",
           "group": "inline@1"
         },
         {
           "command": "retrocore.device.historySettings",
-          "when": "view == retrocore.drives && viewItem =~ /\bmediaHistory(On|Off)\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaHistory(On|Off)\\b/",
           "group": "inline@2"
         },
         {
           "command": "retrocore.version.restore",
-          "when": "view == retrocore.drives && viewItem =~ /\bmediaVersion\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
           "group": "inline@1"
         },
         {
           "command": "retrocore.version.compareDisk",
-          "when": "view == retrocore.drives && viewItem =~ /\bmediaVersion\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
           "group": "inline@2"
         },
         {
           "command": "retrocore.version.restore",
-          "when": "view == retrocore.drives && viewItem =~ /\bmediaVersion\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
           "group": "1_restore@1"
         },
         {
           "command": "retrocore.version.restoreImage",
-          "when": "view == retrocore.drives && viewItem =~ /\bversionToImage\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bversionToImage\\b/",
           "group": "1_restore@2"
         },
         {
           "command": "retrocore.version.saveAs",
-          "when": "view == retrocore.drives && viewItem =~ /\bmediaVersion\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
           "group": "1_restore@3"
         },
         {
           "command": "retrocore.version.compareDisk",
-          "when": "view == retrocore.drives && viewItem =~ /\bmediaVersion\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
           "group": "2_compare@1"
         },
         {
           "command": "retrocore.version.comparePrevious",
-          "when": "view == retrocore.drives && viewItem =~ /\bversionPrevious\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bversionPrevious\\b/",
           "group": "2_compare@2"
         },
         {
           "command": "retrocore.version.pin",
-          "when": "view == retrocore.drives && viewItem =~ /\bversionUnpinned\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bversionUnpinned\\b/",
           "group": "3_keep@1"
         },
         {
           "command": "retrocore.version.unpin",
-          "when": "view == retrocore.drives && viewItem =~ /\bversionPinned\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bversionPinned\\b/",
           "group": "3_keep@1"
         },
         {
           "command": "retrocore.version.label",
-          "when": "view == retrocore.drives && viewItem =~ /\bmediaVersion\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
           "group": "3_keep@2"
         },
         {
           "command": "retrocore.version.delete",
-          "when": "view == retrocore.drives && viewItem =~ /\bmediaVersion\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
           "group": "3_keep@3"
         },
         {

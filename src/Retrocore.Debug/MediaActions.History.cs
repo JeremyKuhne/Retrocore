@@ -27,6 +27,10 @@ internal static partial class MediaActions
     // machine runs, reads the store at most every two seconds for it.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, (bool? Own, long At)> s_ownChoices = [];
 
+    // The recovery id of each drive's machine, which names the history of a disk its launch built: a keeper's, or the
+    // off machine's, which has none.
+    private static readonly ConditionalWeakTable<IDevice, string> s_machineIds = [];
+
     // What keeps each drive's history, in a host whose machine keeps a journal for its session.
     private static readonly ConditionalWeakTable<IDevice, HistoryKeeper> s_keepers = [];
 
@@ -35,7 +39,23 @@ internal static partial class MediaActions
     /// </summary>
     /// <param name="device">The drive.</param>
     /// <param name="keeper">The keeper.</param>
-    internal static void KeepHistory(IDevice device, HistoryKeeper keeper) => s_keepers.AddOrUpdate(device, keeper);
+    internal static void KeepHistory(IDevice device, HistoryKeeper keeper)
+    {
+        s_keepers.AddOrUpdate(device, keeper);
+        if (keeper.RecoveryId is { } id) { s_machineIds.AddOrUpdate(device, id); }
+    }
+
+    /// <summary>
+    ///  Records the recovery id of a machine with no keeper, as the off machine's, so a disk its launch built has the
+    ///  history of its drive in that machine.
+    /// </summary>
+    /// <param name="devices">The machine's devices.</param>
+    /// <param name="recoveryId">Its recovery id, or null for none.</param>
+    internal static void MachineOf(IEnumerable<IDevice> devices, string? recoveryId)
+    {
+        if (recoveryId is null) { return; }
+        foreach (IDevice device in devices) { s_machineIds.AddOrUpdate(device, recoveryId); }
+    }
 
     /// <summary>
     ///  Gets the history a disk belongs to: the one it was given, else its image's, found by the image's path, so a
@@ -77,7 +97,7 @@ internal static partial class MediaActions
     {
         if ((device as IMediumSlot)?.Medium is not { } medium) { return null; }
         HistoryKeeper? keeper = KeeperOf(device);
-        Guid history = HistoryId(medium, device, keeper?.RecoveryId);
+        Guid history = HistoryId(medium, device, MachineIdOf(device));
         bool? own = keeper is not null ? keeper.Own(history) : OwnChoice(history);
         return new JsonObject { ["enabled"] = own ?? MediaHistory.Enabled, ["own"] = own, ["id"] = $"{history:N}" };
     }
@@ -98,7 +118,7 @@ internal static partial class MediaActions
     internal static JsonObject History(IDevice device, JsonObject args)
     {
         IMedium disk = (device as IMediumSlot)?.Medium ?? throw new InvalidOperationException($"{device.Info.Name} is empty.");
-        Guid history = HistoryId(disk, device, KeeperOf(device)?.RecoveryId);
+        Guid history = HistoryId(disk, device, MachineIdOf(device));
         MediaHistory store = new();
         if (args.Object("compare") is { } compare) { return Compare(device, disk, history, store, compare); }
 
@@ -140,7 +160,7 @@ internal static partial class MediaActions
         }
 
         IMedium disk = (device as IMediumSlot)?.Medium ?? throw new InvalidOperationException($"{device.Info.Name} is empty.");
-        Guid history = HistoryId(disk, device, KeeperOf(device)?.RecoveryId);
+        Guid history = HistoryId(disk, device, MachineIdOf(device));
         MediaHistory store = new();
         JsonObject answer = Answer(device, action, Source(disk));
         answer["history"] = $"{history:N}";
@@ -189,7 +209,7 @@ internal static partial class MediaActions
             throw new InvalidOperationException($"The {Medium(device)} in {device.Info.Name} goes in only as the machine starts, so it cannot be restored now.");
         }
 
-        Guid history = HistoryId(disk, device, KeeperOf(device)?.RecoveryId);
+        Guid history = HistoryId(disk, device, MachineIdOf(device));
         MediaHistory store = new();
         HistoryVersion version = store.Version(history, args.String("version"));
         if (version.Type != disk.GetType().Name)
@@ -197,10 +217,18 @@ internal static partial class MediaActions
             throw new InvalidOperationException($"That version is a {version.Type}, which {device.Info.Name} cannot hold.");
         }
 
+        // A changed disk is kept by the history and Undo only where a keeper keeps its history on; elsewhere, as on the
+        // off machine, it is asked about first, as an eject asks.
+        HistoryKeeper? keeper = KeeperOf(device);
+        if ((keeper is null || !keeper.IsOn(history)) && Detach([device], args, "restore a version over it") is { } held)
+        {
+            return held;
+        }
+
         IMedium restored = Load(version.Type, version.Kind, store.Read(version).Image.ToArray(), version.WriteProtected);
 
         // What the restore drops, kept first: in the history, and for Undo when it had changes.
-        KeeperOf(device)?.Dropping(device, disk, media.Label, "restored");
+        keeper?.Dropping(device, disk, media.Label, "restored");
         KeptDisk? outgoing = Outgoing(device);
 
         // A new medium id, so the journal keeps the restored disk afresh rather than take it for the one it replaced.
@@ -225,6 +253,9 @@ internal static partial class MediaActions
 
         if (outgoing is not null) { s_undo.AddOrUpdate(device, outgoing); }
         s_restored.AddOrUpdate(restored, new StrongBox<long>(restored.Version));
+
+        // The restored disk is that version already, so the keeper's next look does not take it again.
+        keeper?.Seen(restored);
         JsonObject answer = Answer(device, "restored", Source(restored));
         answer["version"] = version.Id;
         answer["undo"] = outgoing?.Id;
@@ -237,7 +268,7 @@ internal static partial class MediaActions
     {
         IMediumSlot drive = device as IMediumSlot ?? throw new ArgumentException($"{device.Info.Name} holds no medium to save.");
         IMedium disk = drive.Medium ?? throw new InvalidOperationException($"{device.Info.Name} is empty.");
-        Guid history = HistoryId(disk, device, KeeperOf(device)?.RecoveryId);
+        Guid history = HistoryId(disk, device, MachineIdOf(device));
         MediaHistory store = new();
         HistoryVersion version = store.Version(history, args.String("version"));
         if (version.Type != disk.GetType().Name)
@@ -330,6 +361,8 @@ internal static partial class MediaActions
     // Whether a drive holds a disk a restore put there, unchanged since.
     private static bool HoldsRestored(IDevice device) =>
         (device as IMediumSlot)?.Medium is { } medium && s_restored.TryGetValue(medium, out StrongBox<long>? version) && version.Value == medium.Version;
+
+    private static string? MachineIdOf(IDevice device) => s_machineIds.TryGetValue(device, out string? id) ? id : null;
 
     private static HistoryKeeper? KeeperOf(IDevice device) => s_keepers.TryGetValue(device, out HistoryKeeper? keeper) ? keeper : null;
 }

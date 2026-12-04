@@ -468,7 +468,10 @@ internal static partial class MediaActions
             if (mine is null) { s_histories.AddOrUpdate(disk, new StrongBox<Guid>(Guid.NewGuid())); }
             Keep(disk, now);
             saved(path, codec.Format, encoded.IsLossless);
-            KeeperOf(device)?.Saved(device, disk, device.Media?.Label ?? Path.GetFileName(path), snapshot, now);
+            // A lossy save's version is the whole disk, not the file it wrote; a disk the machine ejected is labelled by
+            // its own image, not the drive's disk.
+            string label = ReferenceEquals((device as IMediumSlot)?.Medium, disk) && device.Media is { } media ? media.Label : path;
+            KeeperOf(device)?.Saved(device, disk, label, snapshot, encoded.IsLossless ? now : null);
         }
 
         JsonObject answer = Answer(device, "saved", now);

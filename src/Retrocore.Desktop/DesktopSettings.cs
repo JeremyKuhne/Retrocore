@@ -99,6 +99,25 @@ internal sealed class DesktopSettings
     internal JsonObject? MachineState { get; set; }
 
     /// <summary>
+    ///  Gets or sets that machine's recovery id, which names its recovery journal in local data, or null for none yet.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The extension gives each launch configuration one, kept in its workspace state; the app has one machine kept in
+    ///   its settings, and keeps its id beside it, until machine files give each machine an id of its own
+    ///   (<c>docs/backlog/MachineFiles.md</c>). It stays with the settings as the machine shown changes, as the journal
+    ///   is emptied for another machine.
+    ///  </para>
+    /// </remarks>
+    internal string? RecoveryId { get; set; }
+
+    /// <summary>
+    ///  Makes a new recovery id for the app's machine: <c>desktop-</c> and 32 hexadecimal digits.
+    /// </summary>
+    /// <returns>The id.</returns>
+    internal static string NewRecoveryId() => $"desktop-{Guid.NewGuid():N}";
+
+    /// <summary>
     ///  Gets the roaming settings file: <c>%APPDATA%\Retrocore\settings.json</c> on Windows.
     /// </summary>
     internal static string DefaultPath =>
@@ -118,6 +137,7 @@ internal sealed class DesktopSettings
         MediaSpeed diskSpeed = MediaSpeed.Fast;
         JsonObject? machine = null;
         JsonObject? machineState = null;
+        string? recoveryId = null;
         if (path is not null && Read(path).Root?["desktop"] is JsonObject desktop)
         {
             if (desktop["theme"] is JsonValue themeValue && themeValue.GetValueKind() == JsonValueKind.String)
@@ -158,6 +178,15 @@ internal sealed class DesktopSettings
                 machine = (JsonObject)kept.DeepClone();
                 machineState = desktop["machineState"] is JsonObject state ? (JsonObject)state.DeepClone() : null;
             }
+
+            // An id that names no journal, as one edited by hand, is left out, and a new one made.
+            if (desktop["recoveryId"] is JsonValue idValue
+                && idValue.TryGetValue(out string? id)
+                && id.Length is > 0 and <= 64
+                && id.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_'))
+            {
+                recoveryId = id;
+            }
         }
 
         return new(
@@ -168,7 +197,10 @@ internal sealed class DesktopSettings
             tapeSpeed,
             diskSpeed,
             machine,
-            machineState);
+            machineState)
+        {
+            RecoveryId = recoveryId
+        };
     }
 
     /// <summary>
@@ -202,7 +234,8 @@ internal sealed class DesktopSettings
                 ["tapeSpeed"] = MediaSpeedPolicy.Name(TapeSpeed),
                 ["diskSpeed"] = MediaSpeedPolicy.Name(DiskSpeed),
                 ["machine"] = Machine?.DeepClone(),
-                ["machineState"] = MachineState?.DeepClone()
+                ["machineState"] = MachineState?.DeepClone(),
+                ["recoveryId"] = RecoveryId
             };
 
             string temporary = $"{_path}.{Environment.ProcessId}.{Guid.NewGuid():N}.saving";

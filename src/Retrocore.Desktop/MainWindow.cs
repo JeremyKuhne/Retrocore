@@ -268,7 +268,22 @@ internal sealed class MainWindow : Window
     /// </summary>
     /// <param name="message">The message.</param>
     /// <param name="icon"><c>error</c>, <c>warning</c> or <c>info</c>.</param>
-    internal void Notify(string message, string icon = "error") => Notification.Show(_notifications, message, icon);
+    /// <param name="actions">The notification's buttons, first the primary one; or none.</param>
+    internal void Notify(string message, string icon = "error", IReadOnlyList<(string Label, Action Act)>? actions = null) =>
+        Notification.Show(_notifications, message, icon, actions);
+
+    /// <summary>
+    ///  Shows the machine's view in the side pane, where its Drives section is, as Review does.
+    /// </summary>
+    internal void ShowDrives()
+    {
+        if (!_pane.IsVisible || _settingsShown) { ShowView(settings: false); }
+    }
+
+    /// <summary>
+    ///  Offers the disks and tapes kept by the machine's last session, which did not end cleanly, as the app starts.
+    /// </summary>
+    internal void OfferRecovery() => _machinePane.OfferRecovery();
 
     /// <summary>
     ///  Gets the messages of the notifications showing now, oldest first, as a screen reader names them.
@@ -818,8 +833,9 @@ internal sealed class MainWindow : Window
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The machine holds still first, so it cannot change a disk as the window closes. A disk with changes not
-    ///   saved to its image then asks, as closing would lose them; the window closes once each is saved or let go.
+    ///   The machine holds still first, so it cannot change a disk as the window closes. Its recovery journal keeps
+    ///   its changed disks and tapes for the next time it starts; one the journal cannot keep, or every one when the
+    ///   machine keeps no journal, then asks, as closing would lose it; the window closes once each is saved or let go.
     ///   One close asks at a time, and not while Stop, Restart or another change asks: a close request then waits on
     ///   its answer.
     ///  </para>
@@ -835,7 +851,7 @@ internal sealed class MainWindow : Window
         }
 
         _machinePane.Hold();
-        if (!_machinePane.HasUnsaved) { return; }
+        if (!_machinePane.HasUnsavedToLose) { return; }
         e.Cancel = true;
         _ = CloseAfterAsking();
     }
@@ -845,7 +861,7 @@ internal sealed class MainWindow : Window
         _closing = true;
         try
         {
-            if (!await _machinePane.ReleaseMedia("closing")) { return; }
+            if (!await _machinePane.ReleaseMedia("closing", keeping: true)) { return; }
             _mayClose = true;
         }
         finally

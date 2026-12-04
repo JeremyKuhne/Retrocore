@@ -377,10 +377,10 @@ path, so a disk inserted again goes on with it; Save As starts a new one. The of
 adds to it.
 
 A disk a launch built (a `dos` launch's, or a project target's booted image) has the history of its drive in that
-machine, named by the launch's `recoveryId` and the drive's id; a `dos` launch's goes in locked. When a launch builds it afresh and
-that history's newest version is one the last run changed (`checkpoint` or `stopped`), the last run's disk is kept
-again as `rebuilt` before the fresh build's `built`, so it stays beside the build rather than going back in the drive.
-The Debug Console says so, and the client is told by `retro/rebuilt`:
+machine, named by the launch's `recoveryId` and the drive's id; a `dos` launch's goes in locked. When a launch builds it
+afresh and that history's newest version is one the last run changed (`checkpoint` or `stopped`), the last run's disk is
+kept again as `rebuilt` before the fresh build's `built`, so it stays beside the build rather than going back in the
+drive. The Debug Console says so, and the client is told by `retro/rebuilt`:
 
 ```json
 { "id": "disk1", "drive": "Drive 1", "built": "hello.s", "source": "C:\\work\\hello.s",
@@ -391,8 +391,8 @@ The Debug Console says so, and the client is told by `retro/rebuilt`:
 Only the disks the launch built count; a disk or tape with no image put in later, or a tape a project target boots,
 is kept as `built` without this. The extension's notice says "Drive 1 has a fresh build of hello.s. The last run's
 disk had changes; it is in History.", with **Save Disk As...**, which saves that `version` as `saveVersion` with a
-`path` does (by default beside the source, named for it as the last run's in the drive's first save format, as
-`hello-last-run.woz` for a Disk II), and **Show**, which reveals the drive's History row. Retrocore Desktop builds no
+`path` does (by default beside the source, named for the last run, in the drive's first save format: for a Disk II,
+`hello-last-run.woz`), and **Show**, which reveals the drive's History row. Retrocore Desktop builds no
 disks for its machines, so it has no such notice.
 
 Thinning keeps every version from the last hour, the newest of each hour for the last day, of each day for the last

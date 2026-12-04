@@ -1137,12 +1137,12 @@ After the reviews:
      project target's booted image) and that drive's history's newest version is one the last run changed (a
      `checkpoint`, or `stopped`), the keeper takes that version again as `rebuilt` (`MediaHistory.AddAgain`, a manifest
      naming the same chunks) before the fresh build's `built`. The debug host says so in the Debug Console and sends
-     `retro/rebuilt` (`{ id, drive, built, source, version, history }`), and the extension shows
-     [the notice](#a-built-disk-the-last-run-changed): **Save Disk As...** saves the version through `saveVersion` with
-     a path, beside the source as `hello-last-run.woz` by default for a Disk II, and **Show** reveals the drive's
-     History row. Retrocore Desktop builds no disks for its machines, so it has no notice. A built disk still goes in locked, so the last run changed it only
-     when the person unlocked it. A project target's image is first looked at once its boot is done, so one its boot
-     already changed is kept as a `checkpoint`, with no notice.
+     `retro/rebuilt` (`{ id, drive, built, source, version, history }`), and the extension shows [the
+     notice](#a-built-disk-the-last-run-changed): **Save Disk As...** saves the version through `saveVersion` with a
+     path, beside the source as `hello-last-run.woz` by default for a Disk II, and **Show** reveals the drive's History
+     row. Retrocore Desktop builds no disks for its machines, so it has no notice. A built disk still goes in locked, so
+     the last run changed it only when the person unlocked it. A project target's image is first looked at once its boot
+     is done, so one its boot already changed is kept as a `checkpoint`, with no notice.
    - **Using a version (built).** `retro/device`'s `restoreVersion` (Restore to Drive, the disk changed against its
      image unless the version is the image, the disk replaced kept in the history and for Undo, which puts it back
      without asking while the restored disk is unchanged, or, where the session keeps no history of it, as on the

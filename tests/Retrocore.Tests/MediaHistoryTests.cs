@@ -741,6 +741,28 @@ public sealed class MediaHistoryTests
         told.Should().ContainSingle().Which.Why.Should().Be("rebuilt");
     }
 
+    /// <summary>
+    ///  Versions list in the order they were taken: one taken in the newest's millisecond, or after the clock went back,
+    ///  still sorts after it, as the last run's disk kept again as <c>rebuilt</c> and the fresh build after it do.
+    /// </summary>
+    [TestMethod]
+    public void VersionsSortInTheOrderTakenWhenTheClockGoesBack()
+    {
+        DateTime now = new(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+        MediaHistory store = Store(out _, () => now);
+        Guid medium = Guid.NewGuid();
+        HistoryVersion stopped = store.Add(medium, "test", Snapshot(Bytes(8192, 1)), "stopped") ?? throw new InvalidOperationException("Not added.");
+
+        now -= TimeSpan.FromHours(1);
+        HistoryVersion rebuilt = store.AddAgain(stopped, "rebuilt") ?? throw new InvalidOperationException("Not added.");
+        HistoryVersion built = store.Add(medium, "test", Snapshot(Bytes(8192, 2)), "built") ?? throw new InvalidOperationException("Not added.");
+        HistoryVersion again = store.Add(medium, "test", Snapshot(Bytes(8192, 3)), "checkpoint") ?? throw new InvalidOperationException("Not added.");
+
+        store.Versions(medium).Select(version => version.Id).Should().Equal(again.Id, built.Id, rebuilt.Id, stopped.Id);
+        rebuilt.Chunks.Should().Equal(stopped.Chunks);
+        store.Read(rebuilt).Image.ToArray().Should().Equal(Bytes(8192, 1));
+    }
+
     // Reads the machine's memory until it holds the bytes, as the program running there writes them.
     private static void Wait(DapTestClient client, int address, byte[] expected, string because)
     {

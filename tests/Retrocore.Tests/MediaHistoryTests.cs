@@ -381,6 +381,10 @@ public sealed class MediaHistoryTests
         MediaActions.Device(drive, "saveVersion", Args(checkpoint))?.String("outcome").Should().Be("saved");
         File.ReadAllBytes(image).AsSpan(3 * 512, 512).ToArray().Should().AllBeEquivalentTo((byte)0x55);
         drive.Media?.Changed.Should().BeTrue("the disk is the image as it was, not the version written over it");
+        keeper.Flush();
+        JsonObject written = (MediaActions.History(drive, []).Array("versions") ?? [])[0]?.AsObject() ?? [];
+        written.String("why").Should().Be("saved", "the version written over the image is the one the image now matches");
+        written.Object("image")?.String("sha256").Should().Be(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(image))));
 
         // Save As makes the disk another image's, with its own history.
         string other = Path.Join(s_root, $"other-{Guid.NewGuid():N}.po");
@@ -390,6 +394,33 @@ public sealed class MediaHistoryTests
         keeper.Flush();
         MediaActions.HistoryState(drive)?.String("id").Should().NotBe(history);
         (MediaActions.History(drive, []).Array("versions") ?? []).Select(version => version.String("why")).Should().Equal("saved");
+    }
+
+    /// <summary>
+    ///  A disk changed while its history was off, then turned on, is kept in the history before a restore drops it.
+    /// </summary>
+    [TestMethod]
+    public void ADiskChangedWhileItsHistoryWasOffIsKeptBeforeARestore()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("offon.po");
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe");
+        keeper.Look([drive]);
+        keeper.Flush();
+        string inserted = (MediaActions.History(drive, []).Array("versions") ?? [])[0].String("id") ?? "";
+
+        JsonObject off = Speaking();
+        off["enabled"] = false;
+        MediaActions.Device(drive, "history", off);
+        Write(drive, block: 9, 0x77);
+        keeper.Look([drive], why: "checkpoint");
+        JsonObject on = Speaking();
+        on["enabled"] = true;
+        MediaActions.Device(drive, "history", on);
+
+        MediaActions.Device(drive, "restoreVersion", Args(inserted))?.String("outcome").Should().Be("restored");
+        keeper.Flush();
+        (MediaActions.History(drive, []).Array("versions") ?? []).Select(version => version.String("why"))
+            .Should().Equal(["restored", "inserted"], "the changed disk the restore dropped is in the history");
     }
 
     /// <summary>

@@ -217,7 +217,7 @@ internal sealed partial class MediaHistory
             Drive = facts?.Drive,
             Disk = facts?.Disk,
             Image = facts?.Image,
-            Differences = same ? newest?.Differences : differences,
+            Differences = same ? null : differences,
         };
 
         using FileStream held = TakeLock();

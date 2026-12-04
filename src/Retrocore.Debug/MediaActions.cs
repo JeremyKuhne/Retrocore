@@ -309,7 +309,24 @@ internal static partial class MediaActions
         if (action != "removeCard" || ids is null) { return null; }
         List<IDevice> card = [.. devices.Where(device => ids.Contains(device.Id))];
 
-        return Detach(card, args, "remove its card") ?? HoldEjected(card, args);
+        if ((Detach(card, args, "remove its card") ?? HoldEjected(card, args)) is { } held) { return held; }
+
+        // The changed disks the card takes with it, which nothing puts back, are kept in the history first.
+        foreach (IDevice device in card)
+        {
+            if (KeeperOf(device) is not { } keeper) { continue; }
+            if (device is IMediumSlot { Medium: { IsDirty: true } disk } && device.Media is { } media)
+            {
+                keeper.Dropping(device, disk, media.Label, "discarded");
+            }
+
+            foreach (KeptDisk kept in Ejected(device).Where(kept => kept.Medium.IsDirty))
+            {
+                keeper.Dropping(device, kept.Medium, kept.Label, "discarded");
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -460,6 +477,7 @@ internal static partial class MediaActions
             {
                 Keep(disk, now);
                 disk.MarkChanged();
+                KeeperOf(device)?.Restored(device, disk, device.Media?.Label ?? Path.GetFileName(path), version, now);
             }
         }
         else if (still())

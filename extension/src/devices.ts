@@ -529,23 +529,30 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
         const state = device.media?.history;
         const item = new vscode.TreeItem("History", vscode.TreeItemCollapsibleState.Collapsed);
         item.id = `${device.id}/history`;
-        item.description = historyDescription(state, this.histories.get(device.id)?.versions.length);
+        const known = this.listed(device);
+        item.description = historyDescription(state, known?.versions.length);
         item.iconPath = new vscode.ThemeIcon(state?.enabled === false ? "circle-slash" : "history");
-        const total = totalWords(this.histories.get(device.id)?.total);
+        const total = totalWords(known?.total);
         item.tooltip = `${state?.enabled === false ? historyDescription(state) : "Versions of this disk, any of which can come back"}`
             + (total === undefined ? "" : `\n\nThe media history holds ${total}.`);
         item.contextValue = historyContext(state);
         return item;
     }
 
+    /** The versions last listed for a drive's disk, or none when they were listed for another disk in that drive. */
+    listed(device: Device): HistoryList | undefined {
+        const list = this.histories.get(device.id);
+        return list !== undefined && list.history === device.media?.history?.id ? list : undefined;
+    }
+
     // A drive's disk's versions, newest first, as the host lists them.
     private async versions(device: Device): Promise<Node[]> {
         const list = await this.listHistory(device);
         if (list === undefined) return [];
-        const had = this.histories.get(device.id)?.versions.length;
+        const had = this.listed(device)?.versions.length;
         this.histories.set(device.id, list);
         // The row's count comes from the list, so the row is drawn again once it is known or has changed.
-        if (had !== list.versions.length) setTimeout(() => this.changed.fire({ history: device }), 0);
+        if (had !== list.versions.length) setTimeout(() => this.changed.fire(undefined), 0);
         return list.versions.map((version, index) => ({ version, device, previous: index + 1 < list.versions.length }));
     }
 }
@@ -1036,6 +1043,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
                 case "conflict": {
                     // An image changed on disk since the disk was read can also be read again in its place.
                     const own = body.baseline && body.current && current.ejected === undefined && typeof current.path !== "string"
+                        && current.action !== "saveVersion"
                         && device?.operations.includes("insert") === true;
                     const question = conflictQuestion(body.path ? path.basename(body.path) : file, name, body.baseline, body.current, undefined, medium);
                     const choice = await ask(own ? { ...question, buttons: [...question.buttons, "Revert to Image"] } : question);
@@ -1101,6 +1109,7 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             : args.action === "record" ? `recording a new tape in ${name}`
             : args.action === "undo" ? `putting back the ${medium} ${name} had`
             : args.action === "insertAgain" ? `putting the ejected disk back in ${name}`
+            : args.action === "restoreVersion" ? `restoring an earlier version in ${name}`
             : args.action === "removeCard" ? `removing the card ${name} is on`
             : `ejecting it from ${name}`;
     // What a drive's disk changed against its image, which the host works out on request; undefined when it cannot.
@@ -1350,10 +1359,10 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.historySettings", async (node?: Node) => {
         if (node === undefined || !("history" in node)) return;
         const device = node.history;
-        const list = drives.histories.get(device.id) ?? await historyOf(device);
+        const list = drives.listed(device) ?? await historyOf(device);
         if (list === undefined) return;
         const disk = path.basename(device.media?.label ?? device.name);
-        const choice = await vscode.window.showQuickPick(historyChoices(disk, list, historySettings().enabled), { title: `History of ${disk}` });
+        const choice = await vscode.window.showQuickPick(historyChoices(list, historySettings().enabled), { title: `History of ${disk}` });
         switch (choice?.action) {
             case "off": await diskHistory(device, false); break;
             case "on": await diskHistory(device, true); break;

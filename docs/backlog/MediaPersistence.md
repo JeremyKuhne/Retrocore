@@ -1134,13 +1134,14 @@ After the reviews:
      (`HistoryId`), so a disk inserted again, in any session, goes on with it, and the journal keeps a kept disk's
      history id; Save As starts a new history, and a built disk's history is its drive's in that machine.
    - **Using a version (built).** `retro/device`'s `restoreVersion` (Restore to Drive, the disk changed against its
-     image unless the version is the image, the disk replaced kept for Undo, which puts it back without asking while the
-     restored disk is unchanged), `saveVersion` (Restore to Image without a path, Save As... with one, through `save`'s
-     steps and answers), `pinVersion` (pin and label), `deleteVersion`, `history` (the disk's own choice, with `clear`)
-     and `clearHistory`; `retro/mediaHistory` lists a drive's versions with their differences and sizes, compares a
-     version with the disk, the one before or another, and takes the settings (`enabled`, `size`) and `clearAll`; the
-     language server answers it for a machine while off as `retrocore/machine/history`. A drive's `media` has `history:
-     { enabled, own, id }`. [Devices.md](../Devices.md#the-media-history) has the protocol.
+     image unless the version is the image, the disk replaced kept in the history and for Undo, which puts it back
+     without asking while the restored disk is unchanged, or, where the session keeps no history of it, as on the
+     machine while off, a changed disk asked about first), `saveVersion` (Restore to Image without a path, Save As...
+     with one, through `save`'s steps and answers), `pinVersion` (pin and label), `deleteVersion`, `history` (the disk's
+     own choice, with `clear`) and `clearHistory`; `retro/mediaHistory` lists a drive's versions with their differences
+     and sizes, compares a version with the disk, the one before or another, and takes the settings (`enabled`, `size`)
+     and `clearAll`; the language server answers it for a machine while off as `retrocore/machine/history`. A drive's
+     `media` has `history: { enabled, own, id }`. [Devices.md](../Devices.md#the-media-history) has the protocol.
    - **The UI (built).** In the Drives view each drive with a disk has a **History** row, its clock lit or crossed out,
      listing its versions (time, what took it, its label and what changed) with **Restore to Drive** and **Compare with
      Disk** inline, and in the menu **Restore to Image**, **Save As...**, **Compare with Previous**, **Pin** or
@@ -1156,7 +1157,7 @@ After the reviews:
    - **Tests.** `MediaHistoryTests` (shared chunks and the same snapshot once; a chunk gone reported, not failed;
      interrupted chunk and manifest writes cleaned after the grace window, and a new version keeping unnamed chunks;
      thinning by period; pinned versions over the target reported; two hosts adding, pinning, thinning and clearing at
-     once; a running disk restored to each version, compared, pinned, labelled and deleted, with Undo; a version saved
+     once; a running disk restored to any version, compared, pinned, labelled and deleted, with Undo; a version saved
      as another image and over its own; history off still journalling and backing up; an off machine listing the running
      machine's history and restoring a TRS-80 disk to each version, adding none), and the extension's `history.test.ts`.
    - **Left for later.** The built disk's notice as a launch rebuilds a disk the last run changed (**Save Disk As...**,

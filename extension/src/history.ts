@@ -156,14 +156,14 @@ export function totalWords(total: HistorySize | undefined): string | undefined {
 export interface HistoryChoice { label: string; description?: string; action: "off" | "on" | "follow" | "clear" | "settings" }
 
 /** The gear's list for one disk, as the plan draws it. */
-export function historyChoices(disk: string, list: HistoryList, settingOn: boolean): HistoryChoice[] {
+export function historyChoices(list: HistoryList, settingOn: boolean): HistoryChoice[] {
     const choices: HistoryChoice[] = [];
     if (list.enabled) choices.push({ label: "$(history) Turn Off History for This Disk", action: "off" });
     else choices.push({ label: "$(history) Turn On History for This Disk", action: "on" });
     if (list.own !== null) choices.push({ label: `$(history) Follow the Media Setting (${settingOn ? "on" : "off"})`, action: "follow" });
     const count = list.versions.length;
     choices.push({
-        label: `$(trash) Clear ${disk}'s History...`,
+        label: "$(trash) Clear This Disk's History...",
         description: `${count === 1 ? "1 version" : `${count} versions`}${list.size === undefined ? "" : ` · ${sizeWords(list.size)}`}`,
         action: "clear"
     });

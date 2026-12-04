@@ -159,6 +159,9 @@ internal sealed partial class DebugSession
     private RecoveryJournal? _looked;
     private JournalCheckpoints? _checkpoints;
 
+    // The launch's recovery id, which names the history of a disk it built.
+    private string? _recoveryId;
+
     // Whether the console last said the journal cannot be written.
     private bool _journalFailing;
 
@@ -494,6 +497,7 @@ internal sealed partial class DebugSession
 
             Target.HardwareAction(id, action, args);
             Invalidate();
+            MediaActions.MachineOf(Target.Devices, _recoveryId);
             _checkpoints?.History.Look(Target.Devices);
 
             // Putting a SoftCard in or taking it out starts or ends the Z80's thread.
@@ -624,7 +628,12 @@ internal sealed partial class DebugSession
         MediaHistory.Configure(args.Object("settings"));
         MediaHistory store = new();
         JsonObject answer = [];
-        if (args.Bool("clearAll") == true) { answer["cleared"] = store.Clear(medium: null); }
+        if (args.Bool("clearAll") == true)
+        {
+            answer["cleared"] = store.Clear(medium: null);
+            MediaActions.ForgetHistory(devices);
+        }
+
         if (args.String("id") is not { } id)
         {
             answer["enabled"] = MediaHistory.Enabled;
@@ -719,6 +728,10 @@ internal sealed partial class DebugSession
         _journalFailing = false;
         MediaHistory.Configure(args.Object("mediaHistory"));
         if (args.String("recoveryId") is not { } id) { return; }
+
+        // A built disk's history is its drive's in this machine, whether or not the session gets the journal.
+        _recoveryId = id;
+        MediaActions.MachineOf(Target.Devices, id);
         RecoveryJournal? looked = _looked;
         _looked = null;
         List<string> problems = [];

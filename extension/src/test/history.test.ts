@@ -59,12 +59,12 @@ test("the gear lists the disk's own choices, clearing and the settings", () => {
         enabled: true, own: true, versions: [version(), version()], size: 3.1 * 1024 * 1024,
         total: { bytes: 312 * 1024 * 1024, target: 1024 * 1024 * 1024, over: 0 }
     };
-    const choices = historyChoices("work.woz", list, true);
+    const choices = historyChoices(list, true);
     assert.deepEqual(choices.map(choice => choice.action), ["off", "follow", "clear", "settings"]);
     assert.equal(choices[1].label, "$(history) Follow the Media Setting (on)");
     assert.equal(choices[2].description, "2 versions · 3.1 MB");
     assert.equal(choices[3].description, "312 MB of 1 GB in all");
-    assert.deepEqual(historyChoices("work.woz", { ...list, enabled: false, own: null }, false).map(choice => choice.action), ["on", "clear", "settings"]);
+    assert.deepEqual(historyChoices({ ...list, enabled: false, own: null }, false).map(choice => choice.action), ["on", "clear", "settings"]);
 });
 
 test("no menu's when clause has a backspace, and Pin matches an unpinned version's row", async () => {

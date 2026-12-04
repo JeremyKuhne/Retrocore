@@ -182,6 +182,7 @@ internal static partial class MediaActions
                 KeeperOf(device)?.Chose(history, own);
                 s_ownChoices.TryRemove(history, out _);
                 if (args.Bool("clear") == true) { answer["cleared"] = store.Clear(history); }
+                KeeperOf(device)?.Forget();
                 answer["outcome"] = "history";
                 answer["enabled"] = own ?? MediaHistory.Enabled;
                 answer["own"] = own;
@@ -189,6 +190,7 @@ internal static partial class MediaActions
             case "clearHistory":
                 answer["outcome"] = "cleared";
                 answer["cleared"] = store.Clear(history);
+                KeeperOf(device)?.Forget();
                 break;
             default:
                 return null;
@@ -198,7 +200,7 @@ internal static partial class MediaActions
     }
 
     // Makes the drive's disk the version asked for, changed against its image, keeping the disk it replaces in the
-    // history first and for Undo. A version that is its image as it is now loads unchanged.
+    // history first and for Undo. A version that is the image as the disk last read or saved it loads unchanged.
     private static JsonObject RestoreVersion(IDevice device, JsonObject args)
     {
         IMediumSlot drive = device as IMediumSlot ?? throw new ArgumentException($"{device.Info.Name} holds no medium to restore.");
@@ -361,6 +363,15 @@ internal static partial class MediaActions
     // Whether a drive holds a disk a restore put there, unchanged since.
     private static bool HoldsRestored(IDevice device) =>
         (device as IMediumSlot)?.Medium is { } medium && s_restored.TryGetValue(medium, out StrongBox<long>? version) && version.Value == medium.Version;
+
+    /// <summary>
+    ///  Forgets what the keepers of a machine's drives kept, as every medium's history is cleared.
+    /// </summary>
+    /// <param name="devices">The machine's devices.</param>
+    internal static void ForgetHistory(IEnumerable<IDevice> devices)
+    {
+        foreach (IDevice device in devices) { KeeperOf(device)?.Forget(); }
+    }
 
     private static string? MachineIdOf(IDevice device) => s_machineIds.TryGetValue(device, out string? id) ? id : null;
 

@@ -409,7 +409,7 @@
           "description": "Keep a history of versions for each disk and tape, in local data, any of which can be restored. A disk's own choice, from its History row, wins."
         },
         "retrocore.media.history.size": {
-          "type": "number",
+          "type": "integer",
           "default": 1024,
           "minimum": 16,
           "description": "Megabytes the media history aims to stay within. Thinning drops the oldest versions it may; pinned versions, each disk's newest and the version matching each image are always kept."

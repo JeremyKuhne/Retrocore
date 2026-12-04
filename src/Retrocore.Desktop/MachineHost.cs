@@ -73,6 +73,9 @@ internal sealed class MachineHost : DisposableBase
     private RecoveryJournal? _journal;
     private readonly string? _name;
     private JournalCheckpoints? _checkpoints;
+
+    // The machine's recovery id, which names the history of a disk its launch built.
+    private string? _recoveryId;
     private bool _journalFailing;
     private readonly ConcurrentQueue<string> _journalNotes = new();
 
@@ -123,6 +126,10 @@ internal sealed class MachineHost : DisposableBase
         try
         {
             _target = OffMachine.Build(_journal is null ? launch : OffMachine.WithoutGoneImages(launch, _journal, problems));
+
+            // A built disk's history is its drive's in this machine, whether or not it gets the journal.
+            _recoveryId = recoveryId;
+            MediaActions.MachineOf(_target.Devices, recoveryId);
         }
         catch
         {
@@ -875,6 +882,8 @@ internal sealed class MachineHost : DisposableBase
             {
                 if (MediaActions.Hardware(ids, _target.Devices, action, args) is { } held) { return held; }
                 _target.HardwareAction(id, action, args);
+                MediaActions.MachineOf(_target.Devices, _recoveryId);
+                _checkpoints?.History.Look(_target.Devices);
             }
             finally
             {

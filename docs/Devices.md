@@ -406,12 +406,14 @@ to follow the setting) and the history's id. `retro/mediaHistory` (and the langu
 { "id": "disk2", "action": "clearHistory" }
 ```
 
-`restoreVersion` makes the drive's disk that version (Restore to Drive), changed against its image unless the version
-is the image as it is, and answers `restored`; the disk it replaces is kept in the history first, and for `undo`, which
-puts it back without asking while the restored disk is unchanged. `saveVersion` writes the version as `save` writes the
-disk, with the same answers: to `path` (Save As...), or without one over the disk's own image (Restore to Image), after
-which the disk is changed against the file. `pinVersion` pins or labels a version (an empty label removes it),
-`deleteVersion` deletes one, `history` sets the disk's own choice (`enabled` true or false, or null to follow the
+`restoreVersion` makes the drive's disk that version (Restore to Drive), changed against its image unless the version is
+the image as it is, and answers `restored`. Where the session keeps the disk's history, the disk it replaces is kept in
+the history first, and for `undo`, which puts it back without asking while the restored disk is unchanged; where it does
+not, as on a machine while off or with the disk's history off, a changed disk is asked about first, answering `changed`
+as an eject does, and a disk let go is kept for `undo` as a discard's is. `saveVersion` writes the version as `save`
+writes the disk, with the same answers: to `path` (Save As...), or without one over the disk's own image (Restore to
+Image), after which the disk is changed against the file. `pinVersion` pins or labels a version (an empty label removes
+it), `deleteVersion` deletes one, `history` sets the disk's own choice (`enabled` true or false, or null to follow the
 setting) and with `clear` empties its history, and `clearHistory` empties it. With its history off a disk keeps no
 versions, while the journal still keeps it, a save still keeps one backup and Undo still works.
 

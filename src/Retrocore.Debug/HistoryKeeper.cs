@@ -31,8 +31,9 @@ internal sealed class HistoryKeeper : DisposableBase
     private readonly BlockingCollection<Action> _work = [];
     private readonly Thread _thread;
 
-    // The version each medium was last kept as, so a medium unchanged since is not kept again.
-    private readonly ConditionalWeakTable<IMedium, StrongBox<long>> _kept = [];
+    // The version each medium was last kept as in the history, so a medium unchanged since is not kept again; only
+    // versions the history took are here, and a clear forgets them all.
+    private ConditionalWeakTable<IMedium, StrongBox<long>> _kept = [];
 
     // Each history's own choice, as last read or set, so the store is not read for every look.
     private readonly ConcurrentDictionary<Guid, bool?> _own = [];
@@ -145,6 +146,9 @@ internal sealed class HistoryKeeper : DisposableBase
 
         void Consider(IDevice device, IMedium medium, string label, bool ejected)
         {
+            // A disk whose history is off is not looked at: turned on, it is kept as it is then.
+            if (!IsOn(MediaActions.HistoryId(medium, device, RecoveryId))) { return; }
+
             bool first = !_kept.TryGetValue(medium, out StrongBox<long>? last);
             if (last is not null && last.Value == medium.Version) { return; }
             if (!first && why == "look") { return; }
@@ -198,6 +202,26 @@ internal sealed class HistoryKeeper : DisposableBase
     internal void Seen(IMedium medium) => _kept.AddOrUpdate(medium, new StrongBox<long>(medium.Version));
 
     /// <summary>
+    ///  Keeps a version written over a disk's image (Restore to Image) as the one the image now matches.
+    /// </summary>
+    /// <param name="device">The disk's drive.</param>
+    /// <param name="medium">The disk, which is not that version.</param>
+    /// <param name="label">Its label.</param>
+    /// <param name="version">The version's snapshot.</param>
+    /// <param name="source">The image as written.</param>
+    internal void Restored(IDevice device, IMedium medium, string label, MediumSnapshot version, DiskSource source)
+    {
+        if (_disposed) { return; }
+        Take(device, medium, label, version, "saved", (source.Path, source.Baseline.Sha256), isMedium: false);
+    }
+
+    /// <summary>
+    ///  Forgets which versions each medium was kept as, as a history is cleared or turned on, so the next look or
+    ///  drop keeps each again.
+    /// </summary>
+    internal void Forget() => _kept = [];
+
+    /// <summary>
     ///  Waits for the versions taken so far to be written, and thins the history, as the session ends.
     /// </summary>
     /// <param name="timeout">How long to wait.</param>
@@ -233,11 +257,20 @@ internal sealed class HistoryKeeper : DisposableBase
 
     // Records the medium as kept at its snapshot's version, and writes the version on the keeper's thread when its
     // history is on.
-    private void Take(IDevice device, IMedium medium, string label, MediumSnapshot snapshot, string why, (string, string)? image = null)
+    private void Take(
+        IDevice device,
+        IMedium medium,
+        string label,
+        MediumSnapshot snapshot,
+        string why,
+        (string, string)? image = null,
+        bool isMedium = true)
     {
-        _kept.AddOrUpdate(medium, new StrongBox<long>(snapshot.Version));
         Guid history = MediaActions.HistoryId(medium, device, RecoveryId);
         if (!IsOn(history)) { return; }
+
+        // A version written over the image, not taken of the disk, says nothing of what the disk is.
+        if (isMedium) { _kept.AddOrUpdate(medium, new StrongBox<long>(snapshot.Version)); }
 
         DiskSource? source = MediaActions.Source(medium);
 

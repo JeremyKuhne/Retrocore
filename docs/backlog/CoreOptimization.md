@@ -1305,3 +1305,50 @@ bus as a value type (−1.5%); idle Datasette skip (+2.8%, one pair); the Deskto
 are kept above, where the rows, from a different harness, are the figures to use: the VIC-II packed palette, the
 VIC-II row, at +2.6% over stock, and the cached IEC line state at +2.4% with Sound Off and +3.4% with the Speaker over
 the SID change.
+
+### Against VICE, and the headroom left (2026-12-03)
+
+Main (with the SID, IEC, VIC-II colour cache, profile and spans above) against VICE x64sc 3.10 at Warp, both on the
+demo's two windows, 3-4 runs a cell, medians in MHz:
+
+| Window, sound | Retrocore | VICE | VICE / Retrocore |
+| --- | ---: | ---: | ---: |
+| A, on | 7.83 (7.82-7.88) | 15.56 (15.54-15.57) | 1.99 |
+| B, on | 8.79 (8.78-8.81) | 16.82 (16.76-16.84) | 1.91 |
+| A, off | 8.45 (8.44-8.47) | 26.57 (26.50-26.62) | 3.14 |
+| B, off | 9.59 (9.51-9.60) | 30.00 (29.85-30.19) | 3.13 |
+
+Retrocore ran the harness above, with sound on the Speaker or off. VICE ran from its own snapshots at the logo and
+about 90 guest seconds later, through its remote monitor, for 29.4-29.7 and 57.5-59.3 guest seconds: the same scenes
+but not cycle-identical windows. VICE had its window up; Retrocore ran headless. Turning sound off speeds Retrocore up
+8-9% and VICE about 75%: VICE's sound costs it far more than Retrocore's does, so the 3.1x with sound off is the gap
+in the processors, the VIC-II, the 1541, the CIAs and the rest of the SID, with the mixer removed. Like Retrocore,
+x64sc clocks its processor and VIC-II every cycle; it catches the 1541 up in batches and runs the CIAs from alarms.
+x64sc 3.10 crashed (access violation) restoring a snapshot saved with sound off after sound was switched on at run
+time, and at times restoring the +90 s snapshot, so each sound setting had snapshots of its own, window B ran in fresh
+processes, and only finished runs count.
+
+A WPR CPU profile of main over the demo after the logo (17,424 samples on the emulation thread, Speaker on) gives
+these shares; inclusive ones nest, so they don't add. The VIC-II's tick is 42% inclusive and its own code 7%; within
+it the cycle's drawing (`DrawCycle`, which takes its shortcuts, among them the span, where it can and otherwise runs
+the per-dot loop) is 21.5% inclusive, with `DrawSpan` 8% of all samples inside it, and the sprite sequencer's methods
+about 8% self. The SID's tick is 25% inclusive and its mixer 15.5% self, against the 8-9% that sound off, which skips
+only the mixer, saves, so sampling likely charges the mixer more than it costs. `C64Machine.StepCycle`, with the
+1541's step apparently inlined, is 7% self and the bus's tick 2%. The processors' shared generic body has its largest
+entry, `AdvanceContinuation`, at 5.8% inclusive. Interface dispatch is 2.3% self, from the processors' calls to their
+buses and the VIC-II's fetches, both through interfaces. The 1541's gate array is 3.8% inclusive and its bus's reads
+1.9%. A profile needs WPR (`wpr -start CPU`, elevated) and a filtrace build that applies local native PDBs to the
+Native AOT image; `filtrace collect` and the 0.6.3 tool left its frames unnamed.
+
+Parked, each exact unless marked, with rough estimates on this workload:
+
+| Work | Estimate | Notes |
+| --- | ---: | --- |
+| VIC-II spans through cycles with sprites | 3-6% | Cycles whose sprites only wait for their X could split a span at the sequencer's events; the estimate is for those; while sprites shift out each dot still needs priority and collisions, and that case is unestimated. `SpansDrawAsTheDotLoopDoes` would need sprite programs (spritegap, spritevssprite) and to compare collision registers and interrupt flags too. |
+| The VIC-II's tick from tables | 2-4% | It already tables sprite fetch cycles; a bad line can start or end within a line by a write to $D011, so any table must follow those writes. |
+| SID mixer | 2-5% | Skip voices that cannot be heard and work that changes only on writes; the PCM must stay bit-identical. |
+| The profile retrained with spans | 1-3% | The shipped profile predates `DrawSpan`. |
+| The processors' buses specialized | 2-4% | Earlier screens were single noisy pairs; measure over rounds. |
+| 1541 caught up in batches | 2-5%, unmeasured | Before each CIA 2 access, media change and debugger look; the profile cannot split its processor's share from the 64's. |
+| Stepping by events | 20-50% | Run the processor to the next chip event instead of ticking every chip; touches every timing contract. |
+| Skipping the 1541's idle loop, not exact | 20-30% | As VICE's trap idle; it would have to be an option a user turns on. |

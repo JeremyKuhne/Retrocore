@@ -69,6 +69,32 @@ internal sealed partial class RecoveryJournal
         return found;
     }
 
+    /// <summary>
+    ///  Finds one machine's journal if its session did not end cleanly and its process is gone, holding changed disks,
+    ///  as a host that knows its machine's id looks for it as it starts.
+    /// </summary>
+    /// <param name="id">The machine's recovery id.</param>
+    /// <returns>
+    ///  What <see cref="Unclean"/> gives for it; or null when it ended cleanly, holds nothing, another process has it,
+    ///  or it cannot be read now.
+    /// </returns>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    internal static JsonObject? Crashed(string id)
+    {
+        string folder = FolderOf(id);
+        if (!Directory.Exists(folder)) { return null; }
+        try
+        {
+            using FileStream? held = Take(folder, GlanceMilliseconds);
+            return held is null ? null : Offer(folder, id, any: false);
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            // A journal that cannot be read now is offered when it can; its next open sets it aside.
+            return null;
+        }
+    }
+
     // What a journal offers, or null when it holds no disks or, unless any session will do, its session ended cleanly.
     private static JsonObject? Offer(string folder, string id, bool any)
     {
@@ -93,7 +119,16 @@ internal sealed partial class RecoveryJournal
         };
     }
 
-    // The journal's revision: a hash of what it says, which every commit changes, or empty for no journal.
+    /// <summary>
+    ///  Gets the journal's revision as it is now, as <see cref="Unclean"/> gives it: what a question about its disks
+    ///  can name, so that a disk kept since is asked about again rather than let go.
+    /// </summary>
+    /// <returns>
+    ///  The revision, which changes whenever what the journal keeps changes; empty before the first commit.
+    /// </returns>
+    internal string Revision() => Revision(_folder);
+
+    // The journal's revision: a hash of what it says, which changes as what it keeps changes, or empty for no journal.
     private static string Revision(string folder)
     {
         string path = Path.Join(folder, JournalFile);

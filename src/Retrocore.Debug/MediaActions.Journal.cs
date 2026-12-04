@@ -140,32 +140,50 @@ internal static partial class MediaActions
     internal static void Recovery(JsonObject body, IReadOnlyList<IDevice> devices, RecoveryJournal journal, TimeSpan interval)
     {
         if (body["devices"] is not JsonArray written) { return; }
-        bool late = DateTime.UtcNow - journal.LastCommitted > interval * 2;
         foreach (JsonObject row in written.OfType<JsonObject>())
         {
-            // Only the disks a checkpoint keeps: not one only the launch can put in its drive, as slot 7's.
             IDevice? device = devices.FirstOrDefault(candidate => candidate.Id == row.String("id"));
-            IMedium? disk = (device as IMediumSlot)?.Medium;
-            if (row["media"] is not JsonObject media
-                || disk is not { IsDirty: true }
-                || device?.Info.Operations.HasFlag(MediaOperations.Insert) != true
-                || Source(disk) is not { } source)
+            if (row["media"] is not JsonObject media || device is null || RecoveryOf(device, journal, interval) is not { } kept)
             {
                 continue;
             }
 
-            JournalKept? kept = journal.KeptOf(source.Id);
-            bool behind = kept?.Version != disk.Version && (journal.Failure is not null || late);
             JsonObject recovery = new()
             {
-                ["lastCheckpoint"] = kept?.When.ToString("O", CultureInfo.InvariantCulture),
-                ["behind"] = behind,
+                ["lastCheckpoint"] = kept.LastCheckpoint?.ToString("O", CultureInfo.InvariantCulture),
+                ["behind"] = kept.Behind,
             };
 
-            if (kept is { MidWrite: true }) { recovery["midWrite"] = true; }
-            if (behind && journal.Failure is { } failure) { recovery["problem"] = failure; }
+            if (kept.MidWrite) { recovery["midWrite"] = true; }
+            if (kept.Problem is { } problem) { recovery["problem"] = problem; }
             media["recovery"] = recovery;
         }
+    }
+
+    /// <summary>
+    ///  Gets how the recovery journal keeps the changed disk in a drive, as <see cref="Recovery"/> says it for the
+    ///  debug protocol and Retrocore Desktop's drive rows show it.
+    /// </summary>
+    /// <param name="device">The drive.</param>
+    /// <param name="journal">The machine's journal.</param>
+    /// <param name="interval">How often checkpoints are taken; one twice as late as that is behind.</param>
+    /// <returns>
+    ///  How it is kept; or null when the drive holds no changed disk a checkpoint keeps, as slot 7's, which only the
+    ///  launch can put in its drive.
+    /// </returns>
+    internal static MediumRecovery? RecoveryOf(IDevice device, RecoveryJournal journal, TimeSpan interval)
+    {
+        if ((device as IMediumSlot)?.Medium is not { IsDirty: true } disk
+            || !device.Info.Operations.HasFlag(MediaOperations.Insert)
+            || Source(disk) is not { } source)
+        {
+            return null;
+        }
+
+        bool late = DateTime.UtcNow - journal.LastCommitted > interval * 2;
+        JournalKept? kept = journal.KeptOf(source.Id);
+        bool behind = kept?.Version != disk.Version && (journal.Failure is not null || late);
+        return new(kept?.When, behind, kept is { MidWrite: true }, behind ? journal.Failure : null);
     }
 
     /// <summary>

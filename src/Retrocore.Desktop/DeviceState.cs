@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Debug;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Globalization;
@@ -34,6 +35,17 @@ internal sealed record DeviceState(
     int? Generation = null,
     (int Held, long Written)? Output = null)
 {
+    /// <summary>
+    ///  Gets whether the drive's changed disk or tape is one the recovery journal kept from the machine's last run.
+    /// </summary>
+    internal bool Kept { get; init; }
+
+    /// <summary>
+    ///  Gets how the recovery journal keeps the drive's changed disk or tape while the machine runs, or null when it
+    ///  keeps none: no journal, or a disk only the launch puts in its drive.
+    /// </summary>
+    internal MediumRecovery? Recovery { get; init; }
+
     /// <summary>
     ///  Reads a device.
     /// </summary>
@@ -91,6 +103,8 @@ internal sealed record DeviceState(
 
             if (Media?.WriteProtected == true) { parts.Add("read-only"); }
             if (Media?.Changed == true) { parts.Add("changed"); }
+            if (Media?.Changed == true && Kept) { parts.Add("kept from the last run"); }
+            if (Media?.Changed == true && Recovery is { Behind: true }) { parts.Add("recovery behind"); }
             if (Activity != DeviceActivity.Idle)
             {
                 parts.Add(Activity.ToString().ToLowerInvariant());
@@ -120,7 +134,8 @@ internal sealed record DeviceState(
             if (Media is { } loaded && Output is null)
             {
                 rows.Add(("Write protected", loaded.WriteProtected ? "yes" : "no"));
-                rows.Add(("Changed", loaded.Changed ? "yes, not saved to the image" : "no"));
+                rows.Add(("Changed", loaded.Changed ? Kept ? "yes, kept from the last run" : "yes, not saved to the image" : "no"));
+                if (loaded.Changed && RecoveryLine(DateTime.Now) is { } recovery) { rows.Add(("Recovery", recovery)); }
             }
 
             if (Head is { } head)
@@ -166,6 +181,32 @@ internal sealed record DeviceState(
             return rows;
         }
     }
+
+    /// <summary>
+    ///  Gets what the drive's row says of how the recovery journal keeps its changed disk or tape, as the extension's
+    ///  Drives view says it, or null when it keeps none yet.
+    /// </summary>
+    /// <param name="now">The time now, local, for saying when it was kept.</param>
+    /// <returns>The line, or null.</returns>
+    internal string? RecoveryLine(DateTime now)
+    {
+        if (Recovery is not { } recovery) { return null; }
+        string? kept = recovery.LastCheckpoint is { } when ? When(when.ToLocalTime(), now) : null;
+        string midWrite = recovery.MidWrite ? ", caught while the drive was writing" : "";
+        if (recovery.Behind)
+        {
+            string why = recovery.Problem is { } problem ? $"the journal could not be written: {problem.TrimEnd('.')}" : "checkpoints are late";
+            const string Lost = "would be lost if Retrocore stopped unexpectedly";
+            return $"behind: {why}. " + (kept is null ? $"The changes {Lost}" : $"Changes up to {kept} are kept{midWrite}; later ones {Lost}");
+        }
+
+        return kept is null ? null : $"kept at {kept}{midWrite}";
+    }
+
+    // A time, as a person reads it: 10:52 today, or the date and time.
+    private static string When(DateTime time, DateTime now) => time.Date == now.Date
+        ? time.ToShortTimeString() + " today"
+        : time.ToShortDateString() + " " + time.ToShortTimeString();
 
     // The media's file name, or its format when it has none, as a tape recorded in memory has.
     private static string FileName(MediaState media)

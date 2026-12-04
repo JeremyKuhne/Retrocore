@@ -1048,10 +1048,43 @@ After the reviews:
      the next launch puts it back among the drive's ejected disks, changed, with the drive's image as it was. Tests:
      `RecoveryJournalTests` (`ADiskTheProgramEjectsIsKeptAsTheMachineRuns`, which fails if the host waits for the
      checkpoint).
+   - **Retrocore Desktop's journal (built).** The checkpoints are shared: `JournalCheckpoints` keeps a running
+     machine's changed media every 30 seconds and as the machine ejects a disk, one checkpoint at a time, waiting for
+     a drive that is writing, given a look at the machine under its host's lock, and the debug host and Retrocore
+     Desktop each run one. Until machine files give machines ids, the app's one machine, kept in its settings, has a
+     recovery id kept beside it (`desktop.recoveryId`, `desktop-` and a GUID), made with the settings' first machine
+     and kept as the machine shown changes; a `--machine` start of another machine takes a new one. Each `MachineHost`
+     holds the journal from building the machine to disposing it, so the machine while off opens it only to look, as
+     the language server's off machine does (gone launch images left out, the kept media put back over the saved
+     machine, marked kept), claims it as it starts, checkpoints it while it runs, and closes it as cleanly ended as it
+     stops or the app closes; the machine replaced lets it go before the next is built, and one that then fails to
+     build is left without it. A change while off (a kept disk saved, or ejected and let go) commits at once. Stop,
+     Restart and closing hold the machine still and take a checkpoint, then ask only about media the journal cannot
+     keep (slot 7's, or an ejected disk from no image), or every one when the machine keeps no journal or that
+     checkpoint failed; Stop's notice says what was kept, with **Save All**, **Review** and **Discard** (asked once,
+     and refused if the journal committed since the question). Switching machines and Reset Saved Machine, which ask
+     about every changed disk first, empty the journal the app held (`resolve`'s discard), as another machine must
+     not get its disks. As the app starts it looks for its
+     machine's session that did not end cleanly (`RecoveryJournal.Crashed`); found, the machine waits, off, with the
+     kept media in its drives, and a warning offers **Recover**, **Review** (both `resolve`'s recover) and **Discard**
+     (asked once, with the revision it was asked about); starting the machine instead adopts them. A drive's row says
+     `kept from the last run` and `recovery behind`, and its details say when the journal kept the disk, caught
+     mid-write, or why it is behind (`MediaActions.RecoveryOf`, which `media.recovery` now comes from too). A journal
+     another process has, a second copy of the app's or a debug session's with the same id, leaves the app keeping
+     none and asking as before. Smoke runs and the tour keep no journal. Tests: `DesktopRecoveryTests` (a machine
+     stopped keeps its changed WOZ, which is back, changed, off, after the app starts again and running, and saves; a
+     run ended without stopping, after a checkpoint, offered off and recovered, discarded, or adopted by starting;
+     switching empties the journal; the app and an in-process debug session never both take one id; the drive row's
+     recovery line; the shared checkpoints with a host whose machine is gone).
    - **Left for the next parts.** Built disks (kept in the history once it is built, with a notice; until
      then a built disk still loads locked), slot 7's device (which cannot be mounted again in a running machine, so it
-     still loads locked, as the journal cannot keep it), Retrocore Desktop's journal, a library's lock (with
-     [machine files](MachineFiles.md#libraries)), and the ATR's lock flag, which the Atari's disks do not read yet.
+     still loads locked, as the journal cannot keep it), a library's lock (with
+     [machine files](MachineFiles.md#libraries)), and the ATR's lock flag, which the Atari's disks do not read yet. In
+     Retrocore Desktop: a recovery id per machine once it keeps more than one (favorites, or machine files' ids,
+     which replace `desktop.recoveryId`); the journal of the machine a `--machine` start replaced, which stays in local
+     data and is not offered; a crash test that ends the app's process rather than letting go of the journal in
+     process, which needs a way to run the app without a display; and the drive row's warning mark, as the Drives
+     view's, for a disk whose recovery is behind.
 5. **The history.** The chunk store with its lock and grace window, thinning to a target, the History rows, Compare,
    the clocks and gears. Done when the *History* tests pass and a disk restores to any version, running or off.
 6. **Machine files.** The `Unsaved\` mirror and machine ids, with [machine files](MachineFiles.md#phases)' fourth

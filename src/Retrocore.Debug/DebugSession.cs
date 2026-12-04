@@ -7,7 +7,6 @@ using Retrocore.Debug.Project;
 using Retrocore.Documentation;
 using Retrocore.Isa;
 using Retrocore.Machines.Devices;
-using Retrocore.Media;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -153,29 +152,14 @@ internal sealed partial class DebugSession
     // Target.Peek, made once rather than at every instruction the contracts observe.
     private Func<ushort, byte>? _peek;
 
-    // How often the machine's changed disks are kept in its recovery journal: every 30 seconds, or as
-    // RETROCORE_CHECKPOINT_SECONDS says, as the tests that end a host without stopping it do.
-    private static readonly int s_checkpointMilliseconds =
-        int.TryParse(Environment.GetEnvironmentVariable("RETROCORE_CHECKPOINT_SECONDS"), out int seconds) && seconds > 0
-            ? seconds * 1000
-            : 30_000;
-
-    // How long a checkpoint waits for a drive that is writing to stop, before it takes the disk as it is, marked as
-    // caught mid-write; and how often it looks meanwhile, letting the machine run.
-    private const int IdleWaitMilliseconds = 5000;
-    private const int IdleLookMilliseconds = 50;
-
-    // The machine's recovery journal, when its launch gave a recoveryId, and the timer that checkpoints it.
+    // The machine's recovery journal, when its launch gave a recoveryId, and the checkpoints that keep it.
     private RecoveryJournal? _journal;
 
     // The journal a launch looked at before building its machine, held until the launch takes it or fails.
     private RecoveryJournal? _looked;
-    private Timer? _checkpoints;
-    private readonly Lock _checkpointing = new();
+    private JournalCheckpoints? _checkpoints;
 
-    // Whether a checkpoint is asked for, as the timer or the machine's own eject asks, until one starts after it; and
-    // whether the console last said the journal cannot be written.
-    private int _checkpointWanted;
+    // Whether the console last said the journal cannot be written.
     private bool _journalFailing;
 
     // The run whose worker is running the machine now, under the lock: a stop the worker makes itself, at a
@@ -713,7 +697,8 @@ internal sealed partial class DebugSession
             else
             {
                 problems.AddRange(MediaActions.Recover(Target.Devices, _journal));
-                _checkpoints = new(_ => Checkpoint(), state: null, s_checkpointMilliseconds, s_checkpointMilliseconds);
+                RecoveryJournal journal = _journal;
+                _checkpoints = new(journal, take => UnderMachine(journal, take), Kept);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -727,84 +712,26 @@ internal sealed partial class DebugSession
         foreach (string problem in problems) { Say(problem); }
     }
 
-    // Keeps the machine's changed disks in its journal: snapshots under the lock, written off the machine's thread. One
-    // checkpoint at a time, from taking its snapshots to committing them, so an older one never commits after a newer;
-    // one asked for while another runs follows it.
-    private void Checkpoint()
+    // Runs a checkpoint's look at the machine under the lock, while the journal is still the machine's and it runs.
+    private List<JournalDisk>? UnderMachine(RecoveryJournal journal, Func<IReadOnlyList<IDevice>, bool, List<JournalDisk>> take)
     {
-        Volatile.Write(ref _checkpointWanted, 1);
-        do
+        List<JournalDisk>? disks = null;
+        Reply(() =>
         {
-            if (!_checkpointing.TryEnter()) { return; }
-            try
+            if (ReferenceEquals(journal, _journal) && _target is not null && !_ended)
             {
-                while (Interlocked.Exchange(ref _checkpointWanted, 0) == 1) { CheckpointOnce(); }
+                bool running = _running is { CanBeCanceled: true, IsCancellationRequested: false };
+                disks = take(_target.Devices, running);
             }
-            finally
-            {
-                _checkpointing.Exit();
-            }
-        }
-        while (Volatile.Read(ref _checkpointWanted) == 1);
+
+            return [];
+        });
+
+        return disks;
     }
 
     // A checkpoint soon, off the machine's thread, as the machine ejects a disk.
-    private void CheckpointSoon() => ThreadPool.QueueUserWorkItem(_ => Checkpoint());
-
-    // One checkpoint. A disk whose drive is writing waits for it to stop, while the machine runs, for up to five
-    // seconds; then, or at once when the machine is stopped, it is taken as it is, marked as caught mid-write. The
-    // disks that can be kept now are committed meanwhile, so a disk the machine ejected waits for no other drive.
-    private void CheckpointOnce()
-    {
-        long deadline = Environment.TickCount64 + IdleWaitMilliseconds;
-        for (bool first = true; ; first = false)
-        {
-            RecoveryJournal? journal = null;
-            List<JournalDisk>? disks = null;
-            try
-            {
-                Reply(() =>
-                {
-                    journal = _journal;
-                    if (journal is not null && _target is not null && !_ended)
-                    {
-                        bool running = _running is { CanBeCanceled: true, IsCancellationRequested: false };
-                        disks = MediaActions.Journal(_target.Devices, journal, idle: running && Environment.TickCount64 < deadline);
-                    }
-
-                    return [];
-                });
-
-                if (journal is null || disks is null) { return; }
-                bool waiting = disks.Any(disk => disk.Waiting);
-                if (first || disks.Any(disk => disk.Snapshot is not null))
-                {
-                    try
-                    {
-                        journal.Commit(disks);
-                    }
-                    finally
-                    {
-                        Kept(journal);
-                    }
-                }
-
-                if (!waiting) { return; }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // The previous commit stands; the next checkpoint tries again, and the drives say they are behind.
-                return;
-            }
-            catch (Exception exception) when (exception is ObjectDisposedException or InvalidOperationException)
-            {
-                // The session is ending or between machines, which keeps the journal itself.
-                return;
-            }
-
-            Thread.Sleep(IdleLookMilliseconds);
-        }
-    }
+    private void CheckpointSoon() => _checkpoints?.Soon();
 
     // After a commit, tells the client how its drives are kept, and says in the console when the journal cannot be
     // written, and when it can again. A checkpoint of a journal closed meanwhile says nothing.
@@ -836,31 +763,28 @@ internal sealed partial class DebugSession
     }
 
     // Whether the machine ejected a disk the host has not kept yet, which a checkpoint keeps at once.
-    private bool HasEjected()
-    {
-        if (_journal is null || _target is null) { return false; }
-        IReadOnlyList<IDevice> devices = _target.Devices;
-        for (int index = 0; index < devices.Count; index++)
-        {
-            if (devices[index] is IEjectingSlot { HasEjected: true }) { return true; }
-        }
-
-        return false;
-    }
+    private bool HasEjected() => _journal is not null && _target is not null && JournalCheckpoints.HasEjected(_target.Devices);
 
     // Keeps the machine's changed disks one last time and closes its journal as cleanly ended, as the machine stops or
     // another launch replaces it.
     private void CloseJournal()
     {
-        _checkpoints?.Dispose();
+        JournalCheckpoints? checkpoints = _checkpoints;
         _checkpoints = null;
         if (_journal is not { } journal) { return; }
         _journal = null;
         _journalFailing = false;
         try
         {
-            // Every changed disk whole: a checkpoint still being written may drop a snapshot this one would reuse.
-            journal.Commit(_target is null ? [] : MediaActions.Journal(_target.Devices, journal, whole: true), close: true);
+            if (checkpoints is not null)
+            {
+                checkpoints.Close(_target?.Devices);
+            }
+            else
+            {
+                // Every changed disk whole: a checkpoint still being written may drop a snapshot this one would reuse.
+                journal.Commit(_target is null ? [] : MediaActions.Journal(_target.Devices, journal, whole: true), close: true);
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -2754,7 +2678,7 @@ internal sealed partial class DebugSession
         body["recovery"] = _journal is not null;
         if (_journal is { } journal)
         {
-            MediaActions.Recovery(body, Target.Devices, journal, TimeSpan.FromMilliseconds(s_checkpointMilliseconds));
+            MediaActions.Recovery(body, Target.Devices, journal, JournalCheckpoints.Interval);
         }
 
         return body;

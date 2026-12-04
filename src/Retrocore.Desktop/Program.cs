@@ -107,8 +107,10 @@ internal static class Program
             settings.Zoom = Math.Clamp(steps, DesktopSettings.MinimumZoom, DesktopSettings.MaximumZoom);
         }
 
-        // The machine last shown, with its cards and media, unless the command line names one.
+        // The machine last shown, with its cards and media, unless the command line names one. Another machine named
+        // takes a recovery journal of its own, leaving the last one's in local data.
         JsonObject? kept = named ? null : settings.Machine;
+        if (named && !JsonNode.DeepEquals(configuration, settings.Machine)) { settings.RecoveryId = null; }
         using MachineSession session = new(
             kept ?? configuration,
             kept is null ? null : settings.MachineState,

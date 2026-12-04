@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Platform.Storage;
 using Retrocore.Debug;
 using Retrocore.Machines.Devices;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 
@@ -196,7 +197,7 @@ internal sealed class MachinePane : ScrollViewer
                 State = TreeState.Expanded,
                 Children = children,
                 Inline = running
-                    ? [new("debug-restart", "Restart", () => _ = Release("Restart", _session.Restart)), new("debug-stop", "Stop", () => _ = Release("Stop", _session.Stop))]
+                    ? [new("debug-restart", "Restart", () => _ = Release("Restart", _session.Restart, keeping: true)), new("debug-stop", "Stop", () => _ = Stop())]
                     : [new("arrow-swap", "Switch Machine...", () => _ = SwitchMachine()), new("play", "Start This Machine", () => Try(_session.Start))],
             },
         ];
@@ -319,7 +320,8 @@ internal sealed class MachinePane : ScrollViewer
         string details = string.Join("\n", device.Details.Select(row => $"- {row.Detail}: {Tip.Escape(row.Value)}"));
         string tooltip = $"**{Tip.Escape(device.Info.Name)}**: {Tip.Escape(device.Info.Description)}\n\n{details}{warning}";
 
-        // While the machine is off, a tape cannot record and nothing has changed a disk to save.
+        // While the machine is off, a tape cannot record, and the only changed disks and tapes to save are those the
+        // recovery journal kept from its last run.
         List<TreeAction> inline = [];
         if (device.Can(MediaOperations.Insert)) { inline.Add(new("add", "Insert Media...", () => _ = Insert(device))); }
         // A tape drive with keys, as the PET's Datasettes have, presses them on the tape in it. Others record to a
@@ -359,13 +361,13 @@ internal sealed class MachinePane : ScrollViewer
                 })));
         }
 
-        if (running && device.Media?.Changed == true && device.Can(MediaOperations.Save))
+        if (device.Media?.Changed == true && device.Can(MediaOperations.Save))
         {
             inline.Add(new("save", "Save to Its Image", () => _ = Save(device)));
         }
 
         List<IReadOnlyList<TreeAction>> menu = [];
-        if (running && device.Media is not null && device.Can(MediaOperations.Save))
+        if ((running || device.Media?.Changed == true) && device.Media is not null && device.Can(MediaOperations.Save))
         {
             string saveAs = device.Kind == DeviceKind.TapeDrive ? "Save Tape As..." : "Save Disk As...";
             menu.Add([new(Icon: null, saveAs, () => _ = SaveAs(device))]);
@@ -439,6 +441,14 @@ internal sealed class MachinePane : ScrollViewer
     internal bool HasUnsaved => Unsaved.Count != 0 || _session.Host.UnsavedEjected().Count != 0;
 
     /// <summary>
+    ///  Gets whether stopping or closing would lose a disk's or tape's changes: one the recovery journal cannot keep,
+    ///  as slot 7's, or one the machine ejected that came from no image, or any when the machine keeps no journal.
+    /// </summary>
+    internal bool HasUnsavedToLose => _session.KeepsChanges
+        ? Unsaved.Any(device => !_session.Host.Keeps(device.Id)) || _session.Host.UnsavedEjected(unkept: true).Count != 0
+        : HasUnsaved;
+
+    /// <summary>
     ///  Asks about each disk whose changes are not saved before something that sets the machine up again would lose
     ///  them: save it, or let the changes go.
     /// </summary>
@@ -451,11 +461,15 @@ internal sealed class MachinePane : ScrollViewer
     ///  </para>
     /// </remarks>
     /// <param name="what">What would lose them, such as <c>Stop</c>, for the question.</param>
+    /// <param name="keeping">
+    ///  Whether what follows keeps the machine's changed media in its recovery journal, as Stop, Restart and closing
+    ///  do: then only those the journal cannot keep are asked about, or every one when the machine keeps no journal.
+    /// </param>
     /// <returns>
-    ///  True when every disk was saved or let go, with the machine held; false when the person cancelled or a save
-    ///  failed, with the machine running on.
+    ///  True when every disk was saved, let go or kept, with the machine held; false when the person cancelled or a
+    ///  save failed, with the machine running on.
     /// </returns>
-    internal async Task<bool> ReleaseMedia(string what)
+    internal async Task<bool> ReleaseMedia(string what, bool keeping = false)
     {
         // One at a time: Stop, Restart, switching, starting, resetting and closing each hold the machine for their
         // questions, so one asking while another is would let go of the other's hold.
@@ -467,11 +481,16 @@ internal sealed class MachinePane : ScrollViewer
 
         Busy = true;
         MachineHost held = _session.Host;
-        held.Pause();
         bool released = false;
         try
         {
-            released = await AskAboutUnsaved(what);
+            held.Pause();
+
+            // Kept now, as the machine holds still: a journal that cannot be written asks about every changed disk
+            // rather than lose what changed since its last checkpoint.
+            if (keeping) { held.CheckpointNow(); }
+
+            released = await AskAboutUnsaved(what, keeping && _session.KeepsChanges);
             return released;
         }
         finally
@@ -488,16 +507,23 @@ internal sealed class MachinePane : ScrollViewer
 
     /// <summary>
     ///  Holds the machine still, as before something that sets it up again: the window closing holds it, and asks
-    ///  only when a disk has changes not saved.
+    ///  only when a disk has changes that would be lost. Its recovery journal keeps them first, so one that cannot be
+    ///  written then asks about them rather than lose them as the app closes.
     /// </summary>
-    internal void Hold() => _session.Host.Pause();
+    internal void Hold()
+    {
+        _session.Host.Pause();
+        _session.Host.CheckpointNow();
+    }
 
     // Asks about each changed disk until it is saved or let go; says whether all were, or false when one was not.
-    private async Task<bool> AskAboutUnsaved(string what)
+    // Kept, the disks the recovery journal keeps are left to it.
+    private async Task<bool> AskAboutUnsaved(string what, bool kept)
     {
         HashSet<(string Id, int? Generation)> discarded = [];
         HashSet<(string Id, int? Generation)> saved = [];
-        while (Unsaved.FirstOrDefault(device => !discarded.Contains((device.Id, device.Generation))) is { } device)
+        while (Unsaved.FirstOrDefault(device => !discarded.Contains((device.Id, device.Generation))
+            && !(kept && _session.Host.Keeps(device.Id))) is { } device)
         {
             (string Id, int? Generation) mount = (device.Id, device.Generation);
             string file = Path.GetFileName(device.Media?.Label) ?? "its image";
@@ -519,10 +545,10 @@ internal sealed class MachinePane : ScrollViewer
         }
 
         // The changed disks the machine ejected, which the host holds only while the machine does: asked about the same
-        // way, by their ejected ids.
+        // way, by their ejected ids, unless the journal keeps them.
         HashSet<string> discardedEjected = [];
         HashSet<string> savedEjected = [];
-        while (_session.Host.UnsavedEjected().FirstOrDefault(kept => !discardedEjected.Contains(kept.Ejected)) is var (drive, ejected, label)
+        while (_session.Host.UnsavedEjected(unkept: kept).FirstOrDefault(disk => !discardedEjected.Contains(disk.Ejected)) is var (drive, ejected, label)
             && ejected is not null)
         {
             string file = Path.GetFileName(label) is { Length: > 0 } name ? name : "its image";
@@ -551,12 +577,206 @@ internal sealed class MachinePane : ScrollViewer
     // Lets changed disks go, then acts, as Stop, Restart, switching, starting another machine and resetting do. The
     // machine held for the questions runs on if the action left it in place, as when Stop could not write the Model
     // 100's RAM image or the new machine could not be built.
-    private async Task Release(string what, Action action)
+    private async Task Release(string what, Action action, bool keeping = false)
     {
         MachineHost held = _session.Host;
-        if (!await ReleaseMedia(what)) { return; }
+        if (!await ReleaseMedia(what, keeping)) { return; }
         Try(action);
         if (ReferenceEquals(_session.Host, held)) { held.Resume(); }
+    }
+
+    // Stops the machine, keeping its changed disks and tapes in its recovery journal, and says which it kept, with Save
+    // All, Review and Discard, as the extension's stop notice does.
+    private async Task Stop()
+    {
+        MachineHost running = _session.Host;
+        await Release("Stop", _session.Stop, keeping: true);
+        if (ReferenceEquals(_session.Host, running) || _session.Running) { return; }
+        List<string> kept = KeptMedia(out int tapes);
+        if (kept.Count == 0) { return; }
+        string machine = _session.Name;
+        string media = $"{kept.Count} {MediaNoun(kept.Count, tapes)}";
+        MachineHost off = _session.Host;
+        string after = _session.KeptAll
+            ? $"{(kept.Count == 1 ? "It is" : "They are")} kept, still changed, for its next start."
+            : "The recovery journal could not keep their last changes, only those of its last checkpoint: save them now.";
+
+        _window.Notify(
+            $"{machine} stopped with {media} not saved: {string.Join(", ", kept)}. {after}",
+            "info",
+            [
+                ("Save All", () => _ = WhileOff(off, SaveAll)),
+                ("Review", Review),
+                ("Discard", () => _ = WhileOff(off, () => DiscardKept(off, machine))),
+            ]);
+    }
+
+    /// <summary>
+    ///  Offers the disks and tapes the machine's last session kept, when it did not end cleanly, with Recover, Review
+    ///  and Discard, as the extension does as it starts. The machine waits, off, meanwhile.
+    /// </summary>
+    internal void OfferRecovery()
+    {
+        if (_session.Crashed is not { } crashed) { return; }
+        string machine = crashed["name"]?.GetValue<string>() is { Length: > 0 } name ? name : _session.Name;
+        List<string> files = [.. (crashed["disks"] as JsonArray ?? []).Select(FileOf)];
+
+        int tapes = crashed["tapes"]?.GetValue<int>() ?? 0;
+        string last = "";
+        if (DateTime.TryParse(crashed["kept"]?.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime when))
+        {
+            DateTime local = when.ToLocalTime();
+            last = ", the last kept at " + (local.Date == DateTime.Now.Date ? local.ToShortTimeString() + " today" : local.ToString("g", CultureInfo.CurrentCulture));
+        }
+
+        string what = MediaNoun(files.Count, tapes);
+        _window.Notify(
+            $"{machine} did not stop cleanly. {files.Count} {MediaNoun(files.Count, tapes)} had changes not saved: {string.Join(", ", files)}{last}.",
+            "warning",
+            [
+                ("Recover", () =>
+                {
+                    if (Resolve(recover: true))
+                    {
+                        _window.Notify($"Retrocore: {machine} has the {what} it kept in its drives, still changed: start it to use them, or save them now.", "info");
+                    }
+                }),
+                ("Review", () =>
+                {
+                    if (Resolve(recover: true)) { Review(); }
+                }),
+                ("Discard", () => _ = DiscardCrashed(machine, files, tapes)),
+            ]);
+    }
+
+    // A kept medium's file name, as the crash notice names it.
+    private static string FileOf(JsonNode? label) =>
+        Path.GetFileName(label?.GetValue<string>()) is { Length: > 0 } file ? file : "a disk";
+
+    // Decides for the last session that did not end cleanly, saying why when it cannot.
+    private bool Resolve(bool recover)
+    {
+        if (Busy)
+        {
+            _window.Notify("Retrocore: answer the open question about the disks first.", "info");
+            return false;
+        }
+
+        bool done = false;
+        Try(() =>
+        {
+            if (!_session.ResolveCrash(recover))
+            {
+                throw new InvalidOperationException("The kept disks and tapes changed since you were asked, so nothing was discarded: they are in the drives, kept from the last run.");
+            }
+
+            done = true;
+        });
+
+        return done;
+    }
+
+    // Discard asks once, as nothing can put them back.
+    private async Task DiscardCrashed(string machine, List<string> files, int tapes)
+    {
+        string media = files.Count == 1 ? $"the {MediaNoun(1, tapes)}" : $"{files.Count} {MediaNoun(files.Count, tapes)}";
+        string? answer = await _window.Ask(
+            $"Discard the changes to {media} {machine} kept? {string.Join(", ", files)}. Their images stay as they are; the changes cannot be put back.",
+            ["Discard"]);
+
+        if (answer == "Discard") { Resolve(recover: false); }
+    }
+
+    // Lets go of what the stopped machine kept, asked once: only while that machine, off, is still the one shown once
+    // the person answers.
+    private async Task DiscardKept(MachineHost off, string machine)
+    {
+        List<string> kept = KeptMedia(out int tapes);
+        if (kept.Count == 0) { return; }
+        string media = kept.Count == 1 ? $"the {MediaNoun(1, tapes)}" : $"{kept.Count} {MediaNoun(kept.Count, tapes)}";
+        if (off.JournalRevision is not { } revision)
+        {
+            _window.Notify($"Retrocore: the recovery journal cannot be read now, so nothing {machine} kept can be discarded.");
+            return;
+        }
+
+        string? answer = await _window.Ask(
+            $"Discard the changes to {media} {machine} kept? {string.Join(", ", kept)}. Their images stay as they are; the changes cannot be put back.",
+            ["Discard"]);
+
+        if (answer != "Discard") { return; }
+        if (Busy || !ReferenceEquals(_session.Host, off) || _session.Running)
+        {
+            _window.Notify($"Retrocore: {_session.Name} started or changed while you were asked, so nothing was discarded.", "info");
+            return;
+        }
+
+        Try(() => _session.DiscardKept(revision));
+    }
+
+    // Saves each kept disk and tape in turn, asking only as Save does.
+    private async Task SaveAll()
+    {
+        foreach (DeviceState device in Unsaved)
+        {
+            JsonObject save = new() { ["generation"] = device.Generation };
+            if (!await Send(args => _session.Device(device.Id, "save", args), save)) { return; }
+        }
+
+        foreach ((DeviceState drive, string ejected, _) in _session.Host.UnsavedEjected())
+        {
+            JsonObject save = new() { ["ejected"] = ejected };
+            if (!await Send(args => _session.Device(drive.Id, "save", args), save)) { return; }
+        }
+    }
+
+    // Acts on the stopped machine's kept media only while that machine is still the one shown, off.
+    private async Task WhileOff(MachineHost off, Func<Task> act)
+    {
+        if (Busy)
+        {
+            _window.Notify("Retrocore: answer the open question about the disks first.", "info");
+            return;
+        }
+
+        if (!ReferenceEquals(_session.Host, off) || _session.Running)
+        {
+            _window.Notify($"Retrocore: {_session.Name} started or changed since; its drives show what it has now.", "info");
+            return;
+        }
+
+        await act();
+    }
+
+    // Shows the Drives section, where the kept media are.
+    private void Review() => _window.ShowDrives();
+
+    // The changed disks and tapes in the machine, in drives and ejected, by file name, and how many are tapes.
+    private List<string> KeptMedia(out int tapes)
+    {
+        List<string> kept = [];
+        tapes = 0;
+        foreach (DeviceState device in Unsaved)
+        {
+            string file = Path.GetFileName(device.Media?.Label) ?? "";
+            kept.Add(file.Length != 0 ? file : device.Media?.Format ?? "a disk");
+            if (device.Kind == DeviceKind.TapeDrive) { tapes++; }
+        }
+
+        foreach ((DeviceState drive, _, string label) in _session.Host.UnsavedEjected())
+        {
+            kept.Add(Path.GetFileName(label) is { Length: > 0 } file ? file : "a disk");
+            if (drive.Kind == DeviceKind.TapeDrive) { tapes++; }
+        }
+
+        return kept;
+    }
+
+    // What count media, tapes of them tapes, are called: disk, tapes, or disks and tapes, as the extension says it.
+    private static string MediaNoun(int count, int tapes)
+    {
+        string many = count == 1 ? "" : "s";
+        return tapes == 0 ? $"disk{many}" : tapes == count ? $"tape{many}" : "disks and tapes";
     }
 
     // Sends a media action and answers what comes back, as the extension does: a changed disk that would leave its

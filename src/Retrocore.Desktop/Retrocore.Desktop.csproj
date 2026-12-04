@@ -32,6 +32,10 @@
     <!-- The spike reaches the debug host's machines through its internals; phase 1 moves them to a library. -->
     <ProjectReference Include="..\Retrocore.Debug\Retrocore.Debug.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The recovery journal's tests drive the app's machine without its window. -->
+    <InternalsVisibleTo Include="Retrocore.Tests" />
+  </ItemGroup>
   <ItemGroup Condition="'$(Configuration)' == 'Release' and '$(PublishAot)' == 'true' and '$(RetrocorePgoProfile)' != ''">
     <MibcFile Include="$(RetrocorePgoProfile)" />
   </ItemGroup>

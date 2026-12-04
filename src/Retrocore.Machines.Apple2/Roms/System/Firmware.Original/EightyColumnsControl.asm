@@ -3,18 +3,18 @@
 ;; write, the keyboard wait, the card test and the line base, and the first control characters: performing one,
 ;; the bell, the cursor left and the start of the carriage return.
 
-; CharacterIo: the end of finishing a key, which EightyColumnsEntry.asm starts.
+    ; CharacterIo: the end of finishing a key, which EightyColumnsEntry.asm starts.
 
-;; Leaves quotes: clears <MODE_QUOTES>.
-;; Also: B_CANLIT (IIEROM82)
-LeaveQuotes:
+    ;; Leaves quotes: clears <MODE_QUOTES>.
+    ;; Also: B_CANLIT (IIEROM82)
+    LeaveQuotes:
     lda EightyColumns::Mode
     and #<~MODE_QUOTES
     sta EightyColumns::Mode
 
-;; Makes a lowercase key uppercase while <MODE_UPPERCASE> is set and the line is outside quotes.
-;; Also: B_FIXCHR (IIEROM82), UPSHIFT (UNKN), UPSHFT (IIETRM85)
-Upshift:
+    ;; Makes a lowercase key uppercase while <MODE_UPPERCASE> is set and the line is outside quotes.
+    ;; Also: B_FIXCHR (IIEROM82), UPSHIFT (UNKN), UPSHFT (IIETRM85)
+    Upshift:
     lda EightyColumns::Mode
     and #MODE_UPPERCASE
     beq Done
@@ -28,9 +28,9 @@ Upshift:
     and #UPPERCASE_MASK
     sta EightyColumns::CurrentCharacter
 
-;; Returns the key through <CharacterIo::Finish>.
-;; Also: B_INRET (IIEROM82)
-Done:
+    ;; Returns the key through <CharacterIo::Finish>.
+    ;; Also: B_INRET (IIEROM82)
+    Done:
     jmp Finish
 .endproc
 

@@ -10,15 +10,15 @@
 ;; $80). In memory the top bit's place holds the sign instead: a real variable is four bytes, the exponent and then the
 ;; mantissa's top three bytes, rounded; a constant in BASIC's own bank keeps the fourth mantissa byte as a fifth byte.
 
-; Float::ToLongInteger, part two, inside the scope Float that B3MathL.asm opened.
+    ; Float::ToLongInteger, part two, inside the scope Float that B3MathL.asm opened.
 
     ; Eight places or more to shift go through ShiftRightFilled, which shifts whole bytes first.
     jmp ShiftRightFilled
 
-;; Shifts <Fac>'s mantissa right a few places, keeping a negative number's sign bits.
-;; In: A = minus the count of places, X = <Fac>'s address
-;; Also: QINT1 (BB13)
-ShortShift:
+    ;; Shifts <Fac>'s mantissa right a few places, keeping a negative number's sign bits.
+    ;; In: A = minus the count of places, X = <Fac>'s address
+    ;; Also: QINT1 (BB13)
+    ShortShift:
     tay                                     ; the count
     lda FacSign
     and #$80

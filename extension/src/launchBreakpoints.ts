@@ -28,7 +28,7 @@ export function labelLine(text: string, label: string): number | undefined {
     const lines = text.split(/\r?\n/);
     const name = label.toUpperCase();
     const index = lines.findIndex(line => {
-        const match = /^([A-Za-z_.@][\w.@$%]*):/.exec(line);
+        const match = /^\s*([A-Za-z_.@][\w.@$%]*):/.exec(line);
         return match !== null && match[1].toUpperCase() === name;
     });
     if (index < 0) return undefined;

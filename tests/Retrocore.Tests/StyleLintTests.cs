@@ -390,6 +390,55 @@ public sealed class StyleLintTests
     }
 
     /// <summary>
+    ///  A macro defined inside a routine has its body one level in from its <c>.macro</c> line, which is at the
+    ///  routine's level; and a file that closes a routine another file opened (one <c>.proc</c> spanning an include)
+    ///  indents that routine's lines, up to its <c>.endproc</c>, as inside it.
+    /// </summary>
+    [TestMethod]
+    public void MacrosInRoutinesAndContinuedRoutinesAreIndented()
+    {
+        string macro = Pragma + """
+            .cpu Mos6502
+            .org $0300
+
+            ;; A routine with a macro of its own.
+            .proc Outer
+                ;; Emits a return.
+                .macro Return
+                    rts
+                .endmacro
+
+                ;; Emits a return, unindented.
+                .macro Flat
+                rts
+                .endmacro
+
+                Return
+            .endproc
+            """;
+
+        Problems(macro).Should().BeEquivalentTo("14: Indent this line of the macro 8 columns.");
+
+        string continued = Pragma + """
+                lda #0
+
+                ;; Where the routine's second half starts.
+                SecondHalf:
+                rts
+            .endproc
+
+            ;; Then a routine of the file's own.
+            .proc Next
+            Flat:
+                rts
+            .endproc
+            """;
+
+        Problems(continued).Should().BeEquivalentTo(
+            "11: Indent this line 4 columns: a routine's lines are one level in from its .proc.");
+    }
+
+    /// <summary>
     ///  A word that looks like a one-letter prefix and four hex letters (LACED, DECAF) is not an address name; one
     ///  with a digit (LF8C2) is.
     /// </summary>

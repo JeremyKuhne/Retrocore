@@ -142,14 +142,16 @@ AssignString:
         .if linkedCollector
             LinkedStringRelease
             ; Falls into StoreDescriptor, BASIC 4's linked copy.
-        .endproc
+        .else
+            lda #<NewDescriptor
+            ldy #$00
+            ; Falls into StoreDescriptor.
+        .endif
+    .endproc
+
+    .if linkedCollector
         LinkedStringStore
     .else
-        lda #<NewDescriptor
-        ldy #$00
-        ; Falls into StoreDescriptor.
-        .endproc
-
         ;; Releases the descriptor addressed by Y:A if it is the latest temporary and copies it to <AssignedVariable>:
         ;; the classic collector's copy (BASIC 4's is its own, in its vendor's file).
         ;; In: A = descriptor address (low byte), Y = its high byte, AssignedVariable = the destination variable

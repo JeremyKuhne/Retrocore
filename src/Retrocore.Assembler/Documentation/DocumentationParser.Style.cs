@@ -64,8 +64,9 @@ public static partial class DocumentationParser
         int macroDepth = 0;
 
         // How many routines are open, outside macros and in the macro being read: a .proc's lines are one level in
-        // from its .proc line. A .proc is counted open from the line after it.
-        int procDepth = 0;
+        // from its .proc line. A .proc is counted open from the line after it. A file that continues a routine another
+        // file opens (one .proc spanning an include) starts inside it.
+        int procDepth = ContinuedRoutines(lines);
         int macroProcDepth = 0;
         bool procOpening = false;
 
@@ -145,13 +146,13 @@ public static partial class DocumentationParser
             string directive = Directive(trimmed);
             if (directive is ".endmacro") { inMacro = false; }
 
-            // Inside a macro, each body is one level in, and a .repeat, .if or .proc body one more.
+            // Inside a macro, each body is one level in from the .macro line, and a .repeat, .if or .proc body one more.
             if (inMacro)
             {
                 if (directive is ".endrepeat" or ".endif" or ".else" or ".elseif") { macroDepth--; }
-                int expected = StyleIndent * (1 + macroDepth + macroProcDepth);
+                int expected = StyleIndent * (procDepth + 1 + macroDepth + macroProcDepth);
                 bool label = IsLabelOnly(trimmed);
-                if (indent != expected && !(label && indent == 0 && macroProcDepth == 0))
+                if (indent != expected && !(label && indent == 0 && procDepth + macroProcDepth == 0))
                 {
                     Warn(DocumentationRules.Indent, $"Indent this line of the macro {expected} columns.", index);
                 }
@@ -326,6 +327,26 @@ public static partial class DocumentationParser
     {
         int end = IdentifierLength(code, 0);
         return end != 0 && end < code.Length && code[end] == ':' ? code[(end + 1)..].TrimStart() : code;
+    }
+
+    // How many routines a file closes, outside macros, that it didn't open: those an earlier file opened, which the
+    // file continues.
+    private static int ContinuedRoutines(string[] lines)
+    {
+        int depth = 0;
+        int lowest = 0;
+        bool inMacro = false;
+        for (int index = 1; index < lines.Length; index++)
+        {
+            string directive = Directive(AfterLabel(TrimmedCode(lines[index])));
+            if (directive is ".macro") { inMacro = true; }
+            else if (directive is ".endmacro") { inMacro = false; }
+            else if (inMacro) { continue; }
+            else if (directive is ".proc") { depth++; }
+            else if (directive is ".endproc") { lowest = Math.Min(lowest, --depth); }
+        }
+
+        return -lowest;
     }
 
     // The length of a label's name at a line's start: an ordinary or cheap-local (@) name, or 0 for an anonymous ':'.

@@ -190,7 +190,8 @@ These held across the Monitor, IIeEquates, the IIe firmware and DOS; the logs sa
   carries the Apple II's CLEOLZ and the IIe's CLREOLZ). A document whose builds lack the routine is not cited.
   The lineage stays within one vendor's builds; code several vendors share follows
   [Code several sources share](#code-several-sources-share).
-- **A routine split over two files** (as Apple split RWTS for size) may be one `.proc` spanning the include.
+- **A routine split over two files** (as Apple split RWTS for size) may be one `.proc` spanning the include; the
+  second file's lines, up to the `.endproc`, are indented as inside the routine.
 - **Numbers shared between sources** (the firmware's function numbers, the mode bits) go in one shared file the
   sources include, with `.assert`s tying them to the tables that use them.
 - **Fall-through** between routines is written as separate `.proc`s with a "Falls into X" comment; each keeps

@@ -311,9 +311,10 @@ Code typed in from a listing (`ldy #IBTRK`) assembles to the same bytes, and the
 - **Indentation:** directives that open and close blocks (`.proc`, `.scope`, `.macro`), definitions and labels
   are at column 0; instructions and data are four spaces in. Everything inside a `.proc` (its instructions, data,
   labels, definitions and comments) is one level in from its `.proc` and `.endproc` lines, and a `.proc` inside it
-  one more. A `.scope` doesn't indent, so a `.proc` inside a `.scope` is at the scope's level. A type's members are
-  one level in, and a nested type's one more. Inside a macro, the body is one level in, and a `.repeat`, `.if` or
-  `.proc` body one more.
+  one more; where a routine continues in another file, that file's lines up to its `.endproc` are one level in too.
+  A `.scope` doesn't indent, so a `.proc` inside a `.scope` is at the scope's level. A type's members are
+  one level in, and a nested type's one more. Inside a macro, the body is one level in from the `.macro` line, and
+  a `.repeat`, `.if` or `.proc` body one more.
 - **Mnemonics and registers are lowercase.**
 - **Steps:** inside a routine, each logical step starts with a blank line and a short `;` heading at the code's
   indentation, as in `PrintHex` above.

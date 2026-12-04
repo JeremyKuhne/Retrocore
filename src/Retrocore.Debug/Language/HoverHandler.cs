@@ -107,7 +107,8 @@ internal sealed class HoverHandler
 
         // An assembled instruction is described as it is, with its operand; a mnemonic not yet assembled, by its forms.
         // An analysis older than an edit anywhere in its files may have the line at another address or for another
-        // CPU, so only the current one describes it.
+        // CPU, so only the current one describes it. The lines were read before this check, and an edit records its
+        // text and schedules its assembly at once, so text newer than the analysis always fails it.
         string? instance = null;
         if (operation && !expanded && analysis is not null && _workspace.IsCurrent(analysis, path))
         {

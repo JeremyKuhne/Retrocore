@@ -169,13 +169,13 @@ try {
     assert.equal(reset.line, lineOf("RESET"));
     await request("continue", { threadId: 1 });
     await request("setExceptionBreakpoints", { filters: [] });
-    // The Monitor shows its backslash after the reset, before or after the screen is cleared: after, it is above what
-    // is typed, as the Monitor reads keys only once it has shown its prompt.
+    // The Monitor shows its backslash after the reset, before or after the screen is cleared, and again for an Escape
+    // still to be read: after the clear, each is above what is typed, as the Monitor reads keys only after its prompt.
 
     // CLEAR SCREEN blanks the screen and puts the cursor at the top left.
     await request("apple1/clearScreen");
     await type("300: 11 22 33 44\r");
-    await screen(screen => /^(\\\n)?300: 11 22 33 44\n\n0300: /.test(screen), "the store after CLEAR SCREEN");
+    await screen(screen => /^(\\\n)*300: 11 22 33 44\n\n0300: /.test(screen), "the store after CLEAR SCREEN");
 
     // The cassette interface writes the bytes to a tape whose WAV file is written blank as the recording starts. The
     // recording is a changed tape, which an eject holds back until it is saved. It starts at the interface's prompt,
@@ -196,7 +196,7 @@ try {
 
     // Reading it back restores the bytes. The tape plays from the moment it goes in, as the Apple-1's has no motor
     // control, and a read that starts after the leader's first eight emulated seconds misses it, which at max speed is
-    // well under a second of wall time spent typing. The read waits for the tape's first change of level, so the tape
+    // under half a second of wall time spent typing (a run here measured about 20 million cycles a second). The read waits for the tape's first change of level, so the tape
     // goes in right after the read command, and only the keys the Monitor has still to read take part of the leader.
     await request("apple1/clearScreen");
     await type("300: 0 0 0 0\r");

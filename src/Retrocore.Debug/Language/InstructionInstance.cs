@@ -3,16 +3,17 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Cpu.I8080;
+using Retrocore.Cpu.M6809;
+using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
 using System.Globalization;
-using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 
 namespace Retrocore.Debug.Language;
 
 /// <summary>
-///  Describes one assembled 6502 family instruction for a hover: what this instruction, with its operand, does, rather
-///  than every form of its mnemonic.
+///  Describes one assembled instruction for a hover: what this instruction, with its operand, does, rather than every
+///  form of its mnemonic.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -28,8 +29,6 @@ internal static partial class InstructionInstance
     /// </summary>
     internal const string ModesCommand = "retrocore.instructionModes";
 
-    private const int MostAddressesListed = 8;
-
     /// <summary>
     ///  Describes the instruction a line assembled to.
     /// </summary>
@@ -41,7 +40,7 @@ internal static partial class InstructionInstance
     /// <param name="mnemonic">The mnemonic under the cursor.</param>
     /// <param name="text">The line's text now, which an earlier build's analysis may not have.</param>
     /// <returns>
-    ///  Markdown text; null where the line assembled no 6502 family instruction with that mnemonic, so the hover
+    ///  Markdown text; null where the line assembled no supported instruction with that mnemonic, so the hover
     ///  describes the mnemonic instead.
     /// </returns>
     internal static string? Describe(
@@ -59,65 +58,44 @@ internal static partial class InstructionInstance
         if (entries.Count == 0) { return null; }
         AssemblySourceMapEntry first = entries[0];
         if (Decode(analysis, first) is not { } instruction
-            || !instruction.Mnemonic.Equals(mnemonic, StringComparison.OrdinalIgnoreCase))
+            || instruction.InstructionSet.GetMnemonic(mnemonic) != instruction.Encoding.Mnemonic)
         {
             return null;
         }
 
         InstructionSet set = instruction.InstructionSet;
-        AddressMode mode = instruction.OpCode.AddressMode;
+        bool m6502 = ReferenceEquals(set.Description, M6502Isa.Description);
+        AddressMode mode = m6502 ? instruction.OpCode.AddressMode : default;
         string operand = first.Operand.Trim();
-        bool branch = instruction.Form.RelativeField >= 0;
+        bool branch = instruction.Form.RelativeField >= 0 || (!m6502 && instruction.Effects.ConditionFlags != 0);
         List<string> sections = [];
 
-        string header = $"**{instruction.Mnemonic}**{(operand.Length == 0 ? "" : $" {Code(operand)}")} · {InstructionDocs.ModeName(mode)}";
-        string? summary = InstructionDocs.Brief(instruction.Mnemonic, set)?.Summary;
+        string writtenMnemonic = mnemonic.ToUpperInvariant();
+        string header = $"**{writtenMnemonic}**{(operand.Length == 0 ? "" : $" {Code(operand)}")} · {(m6502 ? InstructionDocs.ModeName(mode) : ModeName(instruction))}";
+        string? summary = InstructionDocs.Brief(writtenMnemonic, set)?.Summary ?? InstructionDocs.Brief(instruction.Mnemonic, set)?.Summary;
         sections.Add(summary is null ? header : $"{header}\n\n{summary}");
 
         if (branch)
         {
-            sections.Add(Branch(analysis, entries, instruction, operand));
+            sections.Add(m6502 ? Branch(analysis, entries, instruction, operand) : OtherBranch(analysis, entries, instruction, operand));
         }
-        else if (OperandLine(instruction, mode, operand) is { } value)
+        else if ((m6502 ? OperandLine(instruction, mode, operand) : OtherOperandLine(instruction, operand)) is { } value)
         {
             sections.Add(value);
         }
 
-        if (!branch) { sections.Add(Flags(instruction, mode, operand)); }
+        if (!branch) { sections.Add(m6502 ? Flags(instruction, mode, operand) : OtherFlags(instruction)); }
         sections.Add(Encoding(analysis, entries, instruction, target, otherBuilds));
-        sections.Add(ModesLink(instruction.Mnemonic, set));
+        sections.Add(ModesLink(writtenMnemonic, set));
         return string.Join("\n\n", sections);
     }
 
-    /// <summary>
-    ///  Gets the link to every form of a mnemonic, which runs <see cref="ModesCommand"/>.
-    /// </summary>
-    /// <param name="mnemonic">The mnemonic.</param>
-    /// <param name="set">The CPU.</param>
-    /// <returns>The Markdown link.</returns>
-    internal static string ModesLink(string mnemonic, InstructionSet set)
-    {
-        string arguments = new JsonArray(mnemonic.ToUpperInvariant(), set.Name).ToJsonString();
-        return $"[All {mnemonic.ToUpperInvariant()} modes](command:{ModesCommand}?{Uri.EscapeDataString(arguments)})";
-    }
-
-    // The statements written at the line itself, not through a macro it invokes: one, or one per expansion of the
-    // macro whose body the line is in.
-    private static List<AssemblySourceMapEntry> Statements(SourceAnalysis analysis, string path, int line) =>
-        [.. analysis.Result.SourceMap.Where(entry => entry.Size != 0
-            && entry.Location is { } location
-            && location.Line == line
-            && string.Equals(Path.GetFullPath(location.Path), path, StringComparison.OrdinalIgnoreCase))];
-
-    private static ReadOnlySpan<byte> Bytes(SourceAnalysis analysis, AssemblySourceMapEntry entry) =>
-        analysis.Result.Sections[entry.Section].Bytes.Span.Slice(entry.Offset, entry.Size);
-
-    // The 6502 family instruction a statement wrote, or null for data (even data whose bytes decode as an instruction,
-    // as .byte $C9,$05 does) or another CPU's.
+    // A supported CPU instruction a statement wrote, or null for data (even data whose bytes decode as an instruction,
+    // as .byte $C9,$05 does) or an unsupported CPU.
     private static DisassembledInstruction? Decode(SourceAnalysis analysis, AssemblySourceMapEntry entry)
     {
         if (entry.InstructionSet is not { IsMacroOnly: false } set
-            || !ReferenceEquals(set.Description, M6502Isa.Description)
+            || !Supported(set)
             || !Disassembler.TryDecode(Bytes(analysis, entry), (ushort)entry.Address, set, out DisassembledInstruction instruction)
             || instruction.Size != entry.Size
             || !WrittenAs(entry, instruction))
@@ -128,15 +106,16 @@ internal static partial class InstructionInstance
         return instruction;
     }
 
-    // Whether a statement was written as the instruction it assembled to: its operation is the mnemonic, with any width
-    // suffix such as LDA.W.
-    private static bool WrittenAs(AssemblySourceMapEntry entry, in DisassembledInstruction instruction)
-    {
-        string operation = entry.Operation;
-        int suffix = operation.IndexOf('.', 1);
-        if (suffix > 0) { operation = operation[..suffix]; }
-        return operation.Equals(instruction.Mnemonic, StringComparison.OrdinalIgnoreCase);
-    }
+    private static bool Supported(InstructionSet set) =>
+        ReferenceEquals(set.Description, M6502Isa.Description)
+            || ReferenceEquals(set.Description, Z80Isa.Description)
+            || ReferenceEquals(set.Description, I8080Isa.Description)
+            || ReferenceEquals(set.Description, M6809Isa.Description);
+
+    private static DisassembledInstruction? Decode6502(SourceAnalysis analysis, AssemblySourceMapEntry entry) =>
+        entry.InstructionSet is { } set && ReferenceEquals(set.Description, M6502Isa.Description)
+            ? Decode(analysis, entry)
+            : null;
 
     // What the operand is, where the line names it: an immediate's value in each base, and as a character; a
     // symbol's or expression's address. A literal address says nothing the header does not.
@@ -167,6 +146,321 @@ internal static partial class InstructionInstance
         };
     }
 
+    private static string ModeName(in DisassembledInstruction instruction)
+    {
+        OperandForm form = instruction.Form;
+        if (ConditionalReturn(instruction)) { return "conditional return"; }
+
+        if (ReferenceEquals(instruction.InstructionSet.Description, M6809Isa.Description))
+        {
+            return InstructionDocs.M6809ModeText(form);
+        }
+
+        if (form.RelativeField >= 0)
+        {
+            return "relative";
+        }
+
+        if (form.Fields.Contains(OperandFieldKind.Restart) || form.Fields.Contains(OperandFieldKind.RestartNumber))
+        {
+            return "restart";
+        }
+
+        if (form.Fields.Contains(OperandFieldKind.BitNumber))
+        {
+            return "bit operation";
+        }
+
+        if (instruction.InstructionName is "IN" or "OUT") { return "I/O port"; }
+        string name = form.Name;
+        if (ReferenceEquals(instruction.InstructionSet.Description, Z80Isa.Description))
+        {
+            if (instruction.InstructionName == "JP" && name is "[HL]" or "[IX]" or "[IY]")
+            {
+                return "register-indirect target";
+            }
+
+            if (name.Contains("[IX", StringComparison.Ordinal) || name.Contains("[IY", StringComparison.Ordinal))
+            {
+                return "indexed memory";
+            }
+
+            if (name.Contains("[nn]", StringComparison.Ordinal) || name.Contains("[n]", StringComparison.Ordinal))
+            {
+                return "absolute memory";
+            }
+
+            if (name.Contains('[', StringComparison.Ordinal)) { return "register-indirect memory"; }
+            if (form.FieldCount != 0 && form.Role == OperandRole.None) { return "immediate or register"; }
+            return name == "Implied" ? "implied" : "register operands";
+        }
+
+        if (form.Role == OperandRole.Memory)
+        {
+            return instruction.Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch
+                ? "absolute target"
+                : "absolute memory";
+        }
+
+        if (name == "Implied") { return "implied"; }
+        if (name == "M") { return "register-indirect memory"; }
+        if (form.Fields.Count == 1 && form.Field(0) is OperandFieldKind.Byte or OperandFieldKind.Word)
+        {
+            return "immediate";
+        }
+
+        return "register operands";
+    }
+
+    // Operand-specific information for the Z80, Intel and 6809 forms. Source spelling stays in the heading; where
+    // the encoded field can be read unambiguously, show its value or its address without guessing register state.
+    private static string? OtherOperandLine(in DisassembledInstruction instruction, string operand)
+    {
+        OperandForm form = instruction.Form;
+        InstructionSet set = instruction.InstructionSet;
+        string expression = Expression(operand);
+
+        if (ReferenceEquals(set.Description, M6809Isa.Description))
+        {
+            return M6809OperandLine(instruction, operand, expression, form);
+        }
+
+        if (ReferenceEquals(set.Description, Z80Isa.Description)
+            && instruction.InstructionName == "JP"
+            && form.Name is "[HL]" or "[IX]" or "[IY]")
+        {
+            return $"Target: the address in {Code(form.Name[1..^1])}.";
+        }
+
+        if (form.Name == "M")
+        {
+            return "Memory operand: `M` (the byte at HL).";
+        }
+
+        if (ReferenceEquals(set.Description, I8080Isa.Description)
+            && (form.Name is "B" or "D")
+            && (instruction.InstructionName is "LDAX" or "STAX"))
+        {
+            string register = form.Name == "B" ? "BC" : "DE";
+            return $"Memory operand: `{form.Name}` (the byte at {register}).";
+        }
+
+        if (form.Fields.Count == 1 && form.Field(0) is OperandFieldKind.Byte or OperandFieldKind.Word)
+        {
+            string field = FirstOperandField(form, operand);
+            bool bracketed = field.StartsWith('[') && field.EndsWith(']');
+            expression = Expression(bracketed ? field[1..^1] : field);
+            int width = form.Field(0) == OperandFieldKind.Byte ? 2 : 4;
+            ushort value = instruction.Operand;
+            bool immediate = form.Role == OperandRole.None
+                && instruction.Flow is DisassemblyFlow.Next or DisassemblyFlow.ConditionalBranch
+                && !bracketed;
+
+            if (immediate)
+            {
+                string named = expression.Length == 0 || IsLiteral(expression) ? "" : $"{Code(expression)} = ";
+                string text = $"Value: {named}{Code(Hex(value, width))} = {value.ToString(CultureInfo.InvariantCulture)}";
+                return form.Field(0) == OperandFieldKind.Byte ? text + Character((byte)value) : text;
+            }
+
+            if (form.Role == OperandRole.Memory || instruction.Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch)
+            {
+                string named = expression.Length == 0 || IsLiteral(expression) ? "" : $"{Code(expression)} = ";
+                string kind = instruction.Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch
+                    ? "Target"
+                    : form.Role == OperandRole.Pointer ? "Pointer at" : "Address";
+
+                return $"{kind}: {named}{Code(Hex(value, width))}";
+            }
+        }
+
+        List<string> fields = [];
+        for (int index = 0; index < form.FieldCount; index++)
+        {
+            OperandFieldKind field = form.Field(index);
+            if (field == OperandFieldKind.BitNumber)
+            {
+                fields.Add($"Bit: {instruction.Field(index)}");
+            }
+            else if (field == OperandFieldKind.Displacement8)
+            {
+                fields.Add($"Displacement: {(sbyte)instruction.Field(index):+0;-0;0}");
+            }
+        }
+
+        if (fields.Count != 0) { return string.Join(" · ", fields); }
+
+        if (operand.Contains('[', StringComparison.Ordinal))
+        {
+            if (operand.Contains("[IX", StringComparison.OrdinalIgnoreCase) || operand.Contains("[IY", StringComparison.OrdinalIgnoreCase))
+            {
+                return $"Effective address depends on the index register: {Code(operand)}.";
+            }
+
+            if (operand.Contains("[HL]", StringComparison.OrdinalIgnoreCase)
+                || operand.Contains("[BC]", StringComparison.OrdinalIgnoreCase)
+                || operand.Contains("[DE]", StringComparison.OrdinalIgnoreCase))
+            {
+                return $"Memory operand: {Code(operand)}.";
+            }
+        }
+
+        return null;
+    }
+
+    private static string? M6809OperandLine(
+        in DisassembledInstruction instruction,
+        string operand,
+        string expression,
+        OperandForm form)
+    {
+        if (form.Name is "Immediate8" or "Immediate16")
+        {
+            int width = form.Name == "Immediate8" ? 2 : 4;
+            ushort value = instruction.Operand;
+            string text = $"Value: {(IsLiteral(expression) ? "" : $"{Code(expression)} = ")}{Code(Hex(value, width))} = {value.ToString(CultureInfo.InvariantCulture)}";
+            return width == 2 ? text + Character((byte)value) : text;
+        }
+
+        if (form.Name == "Direct")
+        {
+            string named = IsLiteral(expression) ? "" : $"{Code(expression)} = ";
+            return $"Direct-page offset: {named}{Code(Hex(instruction.Operand, 2))}; effective address depends on DP.";
+        }
+
+        if (form.Name == "Extended")
+        {
+            string named = IsLiteral(expression) ? "" : $"{Code(expression)} = ";
+            string kind = instruction.Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call ? "Target" : "Address";
+            return $"{kind}: {named}{Code(Hex(instruction.Operand, 4))}";
+        }
+
+        if (form.Name == "Indexed")
+        {
+            if (instruction.PostbyteReference == PostbyteReference.Target && instruction.RelativeTarget is { } target)
+            {
+                return $"Target: {Code(Hex(target, 4))}";
+            }
+
+            string kind = instruction.PostbyteReference == PostbyteReference.Pointer ? "Pointer address" : "Effective address";
+            return $"{kind} depends on the indexed operand: {Code(operand)}.";
+        }
+
+        return null;
+    }
+
+    // What each documented flag says after the instruction, using exact effects where the ISA description supplies
+    // them and the CPU's flag documentation for the rest.
+    private static string OtherFlags(in DisassembledInstruction instruction)
+    {
+        InstructionSet set = instruction.InstructionSet;
+        InstructionEffects effects = instruction.Effects;
+        byte changed = (byte)(effects.FlagsWritten | effects.FlagsMayWrite);
+        if (!effects.IsKnown) { return "Flag effects are not documented."; }
+        if (changed == 0) { return "Changes no documented flags."; }
+
+        List<string> lines = [];
+        foreach (IsaFlag flag in set.Description.Flags)
+        {
+            int mask = 1 << flag.Bit;
+            if (flag.Words.Count == 0 || (changed & mask) == 0) { continue; }
+            string meaning;
+            if ((effects.FlagsSet & mask) != 0)
+            {
+                meaning = "set";
+            }
+            else if ((effects.FlagsCleared & mask) != 0)
+            {
+                meaning = "cleared";
+            }
+            else if ((effects.FlagsHidden & mask) != 0)
+            {
+                meaning = "depends on hidden CPU state";
+            }
+            else if (effects.OperandBit(flag.Bit) >= 0)
+            {
+                meaning = $"bit {effects.OperandBit(flag.Bit)} of the operand";
+            }
+            else if (effects.Pulled != 0)
+            {
+                meaning = "restored from the stack";
+            }
+            else if (ReferenceEquals(set.Description, M6809Isa.Description)
+                && instruction.InstructionName is "ANDCC" or "ORCC" or "XANDCC" or "CWAI")
+            {
+                bool selected = (instruction.Operand & mask) != 0;
+                meaning = instruction.InstructionName == "CWAI" && flag.Name == "E"
+                    ? "set"
+                    : instruction.InstructionName == "ORCC"
+                        ? selected ? "set" : "unchanged"
+                        : selected ? "unchanged" : "cleared";
+            }
+            else if (ReferenceEquals(set.Description, M6809Isa.Description)
+                && instruction.InstructionName is "TFR" or "EXG")
+            {
+                meaning = "copied from a register";
+            }
+            else if (ReferenceEquals(set.Description, Z80Isa.Description) && instruction.InstructionName == "EX")
+            {
+                meaning = "exchanged with the alternate flag register";
+            }
+            else
+            {
+                meaning = OtherFlagMeaning(instruction, flag);
+            }
+
+            string maybe = (effects.FlagsMayWrite & mask) != 0 ? "May change" : "";
+            lines.Add($"- **{flag.Name.Replace("/", "", StringComparison.Ordinal)}**{(maybe.Length == 0 ? "" : $" ({maybe})")}: {meaning}");
+        }
+
+        return lines.Count == 0 ? "Changes no documented flags." : string.Join('\n', lines);
+    }
+
+    private static string OtherFlagMeaning(in DisassembledInstruction instruction, IsaFlag flag)
+    {
+        string name = instruction.InstructionName;
+        if (flag.Name == "N" && ReferenceEquals(instruction.InstructionSet.Description, Z80Isa.Description))
+        {
+            return "set for subtraction";
+        }
+
+        if (flag.Name is "S" or "N") { return "the sign bit of the result"; }
+        if (flag.Name == "Z") { return "set if the result is zero"; }
+        if (flag.Name == "P/V")
+        {
+            if (name is "CPI" or "CPD" or "CPIR" or "CPDR" or "LDI" or "LDD" or "LDIR" or "LDDR")
+            {
+                return "set while BC is nonzero";
+            }
+
+            if (name == "BIT") { return "set when the tested bit is clear"; }
+            if (name is "ADD" or "ADC" or "SUB" or "SBC" or "CP" or "NEG" or "INC" or "DEC")
+            {
+                return "signed overflow";
+            }
+
+            if (name == "LD" && instruction.Form.Name is "A,I" or "A,R") { return "the value of IFF2"; }
+            return "set when the result has even parity";
+        }
+
+        if (flag.Name is "C" or "CY" && name.StartsWith("CMP", StringComparison.Ordinal))
+        {
+            return "set if the comparison borrows";
+        }
+
+        if (flag.Words.Contains("carry", StringComparer.OrdinalIgnoreCase)
+            && name is "ADD" or "ADC" or "SUB" or "SBC" or "CMP" or "DAD")
+        {
+            return "set on carry out, or borrow for subtraction";
+        }
+
+        if (flag.Name is "E" or "F" or "I") { return flag.Description; }
+        if (flag.Words.Contains("half-carry", StringComparer.OrdinalIgnoreCase)) { return flag.Description; }
+        if (flag.Words.Contains("parity", StringComparer.OrdinalIgnoreCase)) { return flag.Description; }
+        if (flag.Words.Contains("overflow", StringComparer.OrdinalIgnoreCase)) { return "signed overflow"; }
+        return flag.Description.Length == 0 ? "changed by the instruction" : flag.Description;
+    }
+
     // A branch's target and offset, and when it is taken in terms of the compare or subtraction just before it, where
     // every expansion says the same; the target's address only where the line assembled once, as each expansion has
     // its own.
@@ -195,6 +489,273 @@ internal static partial class InstructionInstance
         return conditions is [{ } condition] ? $"{condition}\n\n{text}" : text;
     }
 
+    // Branch and conditional-call/return detail for CPUs whose conditions are described by their instruction forms.
+    private static string OtherBranch(
+        SourceAnalysis analysis,
+        List<AssemblySourceMapEntry> entries,
+        in DisassembledInstruction instruction,
+        string operand)
+    {
+        List<AssemblySourceMapEntry> placed = [.. entries.DistinctBy(entry => entry.Address)];
+        List<string> parts = OperandParts(operand);
+        string expression = ConditionalReturn(instruction) || parts.Count == 0 ? "" : parts[^1];
+        ushort? target = instruction.DirectTarget ?? instruction.RelativeTarget;
+        bool named = expression.Length != 0 && !IsLiteral(Expression(expression));
+        List<string> targetParts = [];
+        if (named) { targetParts.Add(Code(expression)); }
+        if (target is { } address && (placed.Count == 1 || !named)) { targetParts.Add(Code(Hex(address, 4))); }
+
+        string targetText = targetParts.Count == 0
+            ? ""
+            : $"\n\nTarget: {string.Join(" = ", targetParts)}{(placed.Count == 1 && instruction.RelativeTarget is { } relative ? $" (offset {(short)(relative - unchecked((ushort)(instruction.Address + instruction.Size))):+0;-0;0})" : "")}";
+
+        List<string?> conditions = [.. placed.Select(entry => Decode(analysis, entry) is { } branch
+            ? OtherCondition(analysis, entry, entry.Operation, branch)
+            : null).Distinct()];
+
+        return conditions is [{ } condition] ? $"{condition}{targetText}" : targetText.TrimStart('\n');
+    }
+
+    private static bool ConditionalReturn(in DisassembledInstruction instruction)
+    {
+        if (ReferenceEquals(instruction.InstructionSet.Description, Z80Isa.Description))
+        {
+            return instruction.InstructionName == "RET" && instruction.Form.Name != "Implied";
+        }
+
+        return instruction.InstructionName is "RNZ" or "RZ" or "RNC" or "RC" or "RPO" or "RPE" or "RP" or "RM";
+    }
+
+    // The branch condition, stated by the instruction or, when one compare immediately supplies it in every
+    // expansion, as the relation that compare established.
+    private static string? OtherCondition(
+        SourceAnalysis analysis,
+        AssemblySourceMapEntry entry,
+        string branchName,
+        in DisassembledInstruction branch)
+    {
+        string? direct = ConditionText(branchName, branch);
+        if (direct is null) { return null; }
+        string directCondition = $"Taken when {direct}.";
+        if (analysis.Result.SourceMap.Any(candidate => candidate.Section == entry.Section
+            && candidate.Address == entry.Address
+            && NamesAddress(candidate)))
+        {
+            return directCondition;
+        }
+
+        AssemblySourceMapEntry? previous = analysis.Result.SourceMap
+            .Where(candidate => candidate.Section == entry.Section
+                && candidate.Size != 0
+                && candidate.Address + candidate.Size == entry.Address
+                && candidate.Offset + candidate.Size == entry.Offset)
+            .LastOrDefault();
+
+        if (previous is null
+            || Decode(analysis, previous) is not { } setter
+            || setter.InstructionSet.Name != branch.InstructionSet.Name
+            || Skipped(analysis, previous, setter))
+        {
+            return directCondition;
+        }
+
+        string compare = setter.InstructionName;
+        string? relation = CompareCondition(branchName, compare, setter, previous.Operand, ConditionCode(branchName, branch));
+        if (relation is null) { return directCondition; }
+
+        string source = previous.Operand.Trim().Length == 0 ? previous.Operation : $"{previous.Operation} {previous.Operand.Trim()}";
+        return $"After {Code(source)}, taken when {relation}.";
+    }
+
+    private static string? ConditionCode(string operation, in DisassembledInstruction branch)
+    {
+        string name = operation.ToUpperInvariant();
+        if (!ReferenceEquals(branch.InstructionSet.Description, Z80Isa.Description))
+        {
+            return ConditionFromMnemonic(name);
+        }
+
+        if (name == "DJNZ") { return "DJNZ"; }
+        string condition = branch.Form.Name.Split(',')[0];
+        return condition is "rel" or "nn" or "Implied" ? null : condition;
+    }
+
+    private static string? ConditionText(string operation, in DisassembledInstruction branch)
+    {
+        string name = operation.ToUpperInvariant();
+        if (name == "DJNZ") { return "B is not zero after decrement"; }
+        string? condition = ConditionCode(operation, branch);
+        if (ReferenceEquals(branch.InstructionSet.Description, I8080Isa.Description))
+        {
+            return condition switch
+            {
+                "NC" => "CY is clear",
+                "C" => "CY is set",
+                "PO" => "P is clear",
+                "PE" => "P is set",
+                _ => ConditionWord(condition)
+            };
+        }
+
+        return ConditionWord(condition);
+    }
+
+    // The source mnemonic names an Intel or Motorola condition; the Z80 takes it from its operand form.
+    private static string? ConditionFromMnemonic(string name) => name switch
+    {
+        "JNZ" or "CNZ" or "RNZ" => "NZ",
+        "JZ" or "CZ" or "RZ" => "Z",
+        "JNC" or "CNC" or "RNC" or "BCC" or "BHS" or "LBCC" or "LBHS" => "NC",
+        "JC" or "CC" or "RC" or "BCS" or "BLO" or "LBCS" or "LBLO" => "C",
+        "JPO" or "CPO" or "RPO" => "PO",
+        "JPE" or "CPE" or "RPE" => "PE",
+        "JP" or "CP" or "RP" => "P",
+        "JM" or "CM" or "RM" => "M",
+        "JNK" => "NK",
+        "JK" => "K",
+        "BHI" or "LBHI" => "HI",
+        "BLS" or "LBLS" => "LS",
+        "BGE" or "LBGE" => "GE",
+        "BLT" or "LBLT" => "LT",
+        "BGT" or "LBGT" => "GT",
+        "BLE" or "LBLE" => "LE",
+        "BEQ" or "LBEQ" => "Z",
+        "BNE" or "LBNE" => "NZ",
+        "BMI" or "LBMI" => "MI",
+        "BPL" or "LBPL" => "PL",
+        "BVC" or "LBVC" => "VC",
+        "BVS" or "LBVS" => "VS",
+        "BRA" or "LBRA" => "AL",
+        "BRN" or "LBRN" => "NEVER",
+        _ => null
+    };
+
+    private static string? ConditionWord(string? condition) => condition switch
+    {
+        "NZ" => "Z is clear",
+        "Z" => "Z is set",
+        "NC" => "C is clear",
+        "C" => "C is set",
+        "PO" => "P/V is clear",
+        "PE" => "P/V is set",
+        "P" => "S is clear",
+        "M" => "S is set",
+        "NK" => "K is clear",
+        "K" => "K is set",
+        "HI" => "C and Z are clear",
+        "LS" => "C or Z is set",
+        "GE" => "N equals V",
+        "LT" => "N differs from V",
+        "GT" => "Z is clear and N equals V",
+        "LE" => "Z is set or N differs from V",
+        "MI" => "N is set",
+        "PL" => "N is clear",
+        "VC" => "V is clear",
+        "VS" => "V is set",
+        "AL" => "always",
+        "NEVER" => "never",
+        _ => null
+    };
+
+    // A relational condition after a compare has a useful meaning beyond its flag test; never infer signed 8080
+    // comparisons, which have no overflow flag.
+    private static string? CompareCondition(
+        string branchName,
+        string compare,
+        in DisassembledInstruction setter,
+        string sourceOperand,
+        string? branchCondition)
+    {
+        string name = branchName.ToUpperInvariant();
+        string register;
+        if (ReferenceEquals(setter.InstructionSet.Description, M6809Isa.Description))
+        {
+            register = compare switch
+            {
+                "CMPA" => "A",
+                "CMPB" => "B",
+                "CMPD" => "D",
+                "CMPX" => "X",
+                "CMPY" => "Y",
+                "CMPU" => "U",
+                "CMPS" => "S",
+                _ => ""
+            };
+        }
+        else
+        {
+            register = compare is "CMP" or "CPI" or "CP" ? "A" : "";
+        }
+
+        if (register.Length == 0) { return null; }
+
+        bool m6809 = ReferenceEquals(setter.InstructionSet.Description, M6809Isa.Description);
+        List<string> operands = OperandParts(sourceOperand);
+        string operand = m6809 ? sourceOperand.Trim() : operands.Count == 0 ? "" : operands[^1];
+        string expression = operand.Length == 0 ? "memory" : Phrase(setter, setter.Form, operand);
+        bool intel = ReferenceEquals(setter.InstructionSet.Description, I8080Isa.Description);
+        return name switch
+        {
+            "BCC" or "BHS" or "LBCC" or "LBHS" or "JNC" or "CNC" or "RNC" =>
+                $"{register} ≥ {expression}{(intel || !m6809 ? " (unsigned)" : "")}",
+            "BCS" or "BLO" or "LBCS" or "LBLO" or "JC" or "CC" or "RC" =>
+                $"{register} < {expression}{(intel || !m6809 ? " (unsigned)" : "")}",
+            "BHI" or "LBHI" => $"{register} > {expression} (unsigned)",
+            "BLS" or "LBLS" => $"{register} ≤ {expression} (unsigned)",
+            "BGE" or "LBGE" when m6809 => $"{register} ≥ {expression} (signed)",
+            "BLT" or "LBLT" when m6809 => $"{register} < {expression} (signed)",
+            "BGT" or "LBGT" when m6809 => $"{register} > {expression} (signed)",
+            "BLE" or "LBLE" when m6809 => $"{register} ≤ {expression} (signed)",
+            "BEQ" or "LBEQ" or "JZ" or "CZ" or "RZ" =>
+                $"{register} = {expression}",
+            "BNE" or "LBNE" or "JNZ" or "CNZ" or "RNZ" => $"{register} ≠ {expression}",
+            "JR" or "JP" or "CALL" or "RET" when branchCondition == "Z" => $"{register} = {expression}",
+            "JR" or "JP" or "CALL" or "RET" when branchCondition == "NZ" => $"{register} ≠ {expression}",
+            "JR" or "JP" or "CALL" or "RET" when branchCondition == "C" => $"{register} < {expression} (unsigned)",
+            "JR" or "JP" or "CALL" or "RET" when branchCondition == "NC" => $"{register} ≥ {expression} (unsigned)",
+            _ => null
+        };
+    }
+
+    // The value a compare reads: immediate data, addressed memory, or an indexed/indirect memory operand.
+    private static string Phrase(in DisassembledInstruction instruction, OperandForm form, string operand)
+    {
+        string expression = Expression(operand);
+        bool immediate = operand.TrimStart().StartsWith('#')
+            || form.Role == OperandRole.None
+                && form.FieldCount == 1
+                && form.Field(0) is OperandFieldKind.Byte or OperandFieldKind.Word
+                && instruction.Flow == DisassemblyFlow.Next
+                && !operand.StartsWith('[', StringComparison.Ordinal);
+
+        if (immediate)
+        {
+            int width = form.FieldCount != 0 && form.Field(0) == OperandFieldKind.Byte ? 2 : 4;
+            return Code(expression.Length == 0 ? Hex(instruction.Operand, width) : expression);
+        }
+
+        bool m6809 = ReferenceEquals(instruction.InstructionSet.Description, M6809Isa.Description);
+        bool word = m6809 && instruction.InstructionName is "CMPD" or "CMPX" or "CMPY" or "CMPU" or "CMPS";
+        if (m6809 && form.Name == "Indexed")
+        {
+            return $"the {(word ? "word" : "byte")} addressed by {Code(operand.Trim())}";
+        }
+
+        if (m6809 && form.Name == "Direct")
+        {
+            return $"the {(word ? "word" : "byte")} at direct-page offset {Code(operand.Trim())} (address depends on DP)";
+        }
+
+        if (form.Role == OperandRole.Memory && expression.Length != 0)
+        {
+            return $"the {(word ? "word" : "byte")} at {Code(expression)}";
+        }
+
+        if (operand.Equals("M", StringComparison.OrdinalIgnoreCase)) { return "the byte at HL"; }
+        if (form.Role == OperandRole.None && expression.Length != 0) { return Code(expression); }
+        return "memory";
+    }
+
     // When a branch is taken, from the CMP, CPX, CPY or SBC just before it; null where something else sets the flags
     // it tests, a label or routine at the branch lets other code reach it with other flags, or data before the setter
     // could run it as an operand (the skip trick's .byte $2C).
@@ -213,7 +774,7 @@ internal static partial class InstructionInstance
             }
         }
 
-        if (previous is null || Decode(analysis, previous) is not { } setter || Skipped(analysis, previous, setter))
+        if (previous is null || Decode6502(analysis, previous) is not { } setter || Skipped(analysis, previous, setter))
         {
             return null;
         }
@@ -233,8 +794,8 @@ internal static partial class InstructionInstance
     private static bool NamesAddress(AssemblySourceMapEntry entry) =>
         entry.Label is not null || entry.Operation.Equals(".proc", StringComparison.OrdinalIgnoreCase);
 
-    // Whether data just before an instruction could run it as an operand: a last byte or two that decode as an
-    // instruction reaching into it, as .byte $2C makes a BIT absolute of the next two bytes.
+    // Whether data just before an instruction could run it as an operand, as .byte $2C makes a BIT absolute of the
+    // next two bytes. An instruction can be at most five bytes, so at most four preceding bytes can overlap it.
     private static bool Skipped(SourceAnalysis analysis, AssemblySourceMapEntry entry, in DisassembledInstruction instruction)
     {
         InstructionSet set = instruction.InstructionSet;
@@ -242,6 +803,7 @@ internal static partial class InstructionInstance
         {
             if (before.Section != entry.Section
                 || before.Size == 0
+                || !IsDataDirective(before.Operation)
                 || before.Address + before.Size != entry.Address
                 || before.Offset + before.Size != entry.Offset
                 || Decode(analysis, before) is not null)
@@ -251,7 +813,7 @@ internal static partial class InstructionInstance
 
             ReadOnlySpan<byte> data = Bytes(analysis, before);
             ReadOnlySpan<byte> code = Bytes(analysis, entry);
-            for (int back = 1; back <= Math.Min(2, data.Length); back++)
+            for (int back = 1; back <= Math.Min(4, data.Length); back++)
             {
                 byte[] bytes = [.. data[^back..], .. code];
                 if (Disassembler.TryDecode(bytes, (ushort)(entry.Address - back), set, out DisassembledInstruction spanning)
@@ -264,6 +826,15 @@ internal static partial class InstructionInstance
 
         return false;
     }
+
+    private static bool IsDataDirective(string operation) => operation switch
+    {
+        ".BYTE" or ".BYT" => true,
+        ".WORD" or ".ADDR" or ".DWORD" or ".FARADDR" or ".DBYT" => true,
+        ".RES" or ".ALIGN" or ".HIASCII" or ".ASCII" or ".ASCIIZ" or ".LOBYTES" or ".HIBYTES" or ".INCBIN" => true,
+        "DB" or "DW" or "DFB" or "DEFB" or "DEFW" or "DEFM" or "DS" => true,
+        _ => false
+    };
 
     // When a branch after a compare is taken; null for one that tests V, which a compare leaves.
     private static string? AfterCompare(string branch, string register, string operand) => branch switch
@@ -377,94 +948,4 @@ internal static partial class InstructionInstance
         _ => null
     };
 
-    // The bytes, size and cycles, and where the line assembled: each expansion's address in this target, and how
-    // many other builds also assemble it.
-    private static string Encoding(
-        SourceAnalysis analysis,
-        List<AssemblySourceMapEntry> entries,
-        in DisassembledInstruction instruction,
-        string target,
-        Func<int> otherBuilds)
-    {
-        string bytes = Hexes(Bytes(analysis, entries[0]));
-        List<string> parts = [Code(bytes), instruction.Size == 1 ? "1 byte" : $"{instruction.Size} bytes"];
-        if (InstructionCycles.Of(instruction) is { } cycles)
-        {
-            string text = cycles.Cycles == cycles.Taken
-                ? $"{cycles.Cycles} cycles"
-                : $"{cycles.Cycles} cycles, {cycles.Taken} taken";
-
-            if (InstructionCycles.AcrossPage(instruction) is { } across) { text += $", {across} across a page"; }
-            parts.Add(text);
-        }
-
-        string encoding = string.Join(" · ", parts);
-        List<AssemblySourceMapEntry> placed = [.. entries.DistinctBy(entry => entry.Address)];
-        bool same = placed.All(entry => Hexes(Bytes(analysis, entry)) == bytes);
-        IEnumerable<string> addresses = placed.Take(MostAddressesListed).Select(entry => same
-            ? Code(Hex(entry.Address, 4))
-            : $"{Code(Hex(entry.Address, 4))} ({Code(Hexes(Bytes(analysis, entry)))})");
-
-        string more = placed.Count > MostAddressesListed ? $" and {placed.Count - MostAddressesListed} more" : "";
-        string expansions = placed.Count > 1 ? $", {placed.Count} expansions" : "";
-        int others = otherBuilds();
-        string elsewhere = others == 0 ? "" : $"; also in {others} other build{(others == 1 ? "" : "s")}";
-        return $"{encoding}\n\nAt {string.Join(", ", addresses)}{more} in {target}{expansions}{elsewhere}";
-    }
-
-    // An operand's value or address: without #, a width prefix, parentheses or an index register.
-    private static string Expression(string operand)
-    {
-        string text = operand.Trim().TrimStart('#').Trim();
-        text = WidthPrefix().Replace(text, "");
-        text = IndexSuffix().Replace(text, "");
-        if (text.StartsWith('(') && Closing(text) == text.Length - 1) { text = text[1..^1].Trim(); }
-        return IndexSuffix().Replace(text, "");
-    }
-
-    // The index of the parenthesis that closes the one a text starts with, or -1.
-    private static int Closing(string text)
-    {
-        int depth = 0;
-        for (int index = 0; index < text.Length; index++)
-        {
-            if (text[index] == '(') { depth++; }
-            else if (text[index] == ')' && --depth == 0) { return index; }
-        }
-
-        return -1;
-    }
-
-    private static bool IsLiteral(string expression) => Literal().IsMatch(expression);
-
-    // A printable character, or one with bit 7 set as the Apple II's text has them.
-    private static string Character(byte value)
-    {
-        int character = value & 0x7F;
-        if (character < 0x20 || character == 0x7F) { return ""; }
-        string text = Code($"'{(char)character}'");
-        return value >= 0x80 ? $" = {text} with bit 7 set" : $" = {text}";
-    }
-
-    private static string Hex(int value, int digits) => "$" + value.ToString($"X{digits}", CultureInfo.InvariantCulture);
-
-    private static string Hexes(ReadOnlySpan<byte> bytes) =>
-        string.Join(' ', bytes.ToArray().Select(value => value.ToString("X2", CultureInfo.InvariantCulture)));
-
-    // Inline code, fenced past any backticks the text has.
-    private static string Code(string text)
-    {
-        string fence = text.Contains('`', StringComparison.Ordinal) ? "``" : "`";
-        string pad = text.StartsWith('`') || text.EndsWith('`') ? " " : "";
-        return $"{fence}{pad}{text}{pad}{fence}";
-    }
-
-    [GeneratedRegex(@"^[aAzZ]:(?!:)")]
-    private static partial Regex WidthPrefix();
-
-    [GeneratedRegex(@"\s*,\s*[xXyY]\s*$")]
-    private static partial Regex IndexSuffix();
-
-    [GeneratedRegex(@"^(?:\$[0-9A-Fa-f]+|0[xX][0-9A-Fa-f]+|%[01]+|[0-9]+)$")]
-    private static partial Regex Literal();
 }

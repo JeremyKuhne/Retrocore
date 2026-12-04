@@ -169,9 +169,8 @@ try {
     assert.equal(reset.line, lineOf("RESET"));
     await request("continue", { threadId: 1 });
     await request("setExceptionBreakpoints", { filters: [] });
-    // The Monitor shows its backslash after the reset, before the screen is cleared; on a slow host it may come just
-    // after, above what is typed.
-    await new Promise(resolve => setTimeout(resolve, 500));
+    // The Monitor shows its backslash after the reset, before or after the screen is cleared: after, it is above what
+    // is typed, as the Monitor reads keys only once it has shown its prompt.
 
     // CLEAR SCREEN blanks the screen and puts the cursor at the top left.
     await request("apple1/clearScreen");
@@ -197,8 +196,8 @@ try {
 
     // Reading it back restores the bytes. The tape plays from the moment it goes in, as the Apple-1's has no motor
     // control, and a read that starts after the leader's first eight emulated seconds misses it, which at max speed is
-    // a few tens of milliseconds of wall time spent typing. The read waits for the tape's first change of level, so the
-    // tape goes in right after the read command: the keys still queued then take a fraction of a second of the leader.
+    // well under a second of wall time spent typing. The read waits for the tape's first change of level, so the tape
+    // goes in right after the read command, and only the keys the Monitor has still to read take part of the leader.
     await request("apple1/clearScreen");
     await type("300: 0 0 0 0\r");
     await type("C100R\r");

@@ -93,6 +93,35 @@ internal static class OffMachine
         }, changes: true);
     }
 
+    /// <summary>
+    ///  Answers <c>retro/mediaHistory</c> for a machine while it is off: a drive's disk's versions or a comparison, by
+    ///  the drive's <c>id</c> in <c>arguments</c>; the history's <c>settings</c>; and <c>clearAll</c>. The off machine
+    ///  reads the history and never adds to it.
+    /// </summary>
+    /// <param name="parameters">
+    ///  The launch configuration and the saved machine, as <see cref="Describe"/> takes them, and <c>arguments</c>;
+    ///  without a configuration, only the settings, clearAll and the history's size.
+    /// </param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="ArgumentException">The configuration or the drive is not one.</exception>
+    internal static JsonObject History(JsonObject parameters)
+    {
+        JsonObject arguments = parameters["arguments"] as JsonObject ?? [];
+        if (parameters["configuration"] is null || arguments.String("id") is null)
+        {
+            return DebugSession.MediaHistoryRequest([], arguments);
+        }
+
+        JsonObject? listed = null;
+        With(parameters, target =>
+        {
+            listed = DebugSession.MediaHistoryRequest(target.Devices, arguments);
+            return null;
+        }, changes: false);
+
+        return listed ?? [];
+    }
+
     // Builds the machine with its saved cards and media, and the disks its recovery journal kept from its last run,
     // acts on it, and describes it, with media's answer. A change commits the journal, so a disk saved or let go
     // leaves it; describing only looks.
@@ -118,6 +147,7 @@ internal static class OffMachine
                     problems.AddRange(MachineConfiguration.Restore(target, saved));
                 }
 
+                MediaActions.MachineOf(target.Devices, configuration.String("recoveryId"));
                 if (journal is not null)
                 {
                     s_snapshots = Snapshots(journal);

@@ -25,7 +25,7 @@
     "generate:grammar": "node scripts/generate-grammar.mjs && node scripts/generate-basic-grammar.mjs",
     "compile": "npm run generate:grammar && node scripts/copy-schema.mjs && tsc -p .",
     "check:grammar": "node scripts/generate-grammar.mjs --check && node scripts/generate-basic-grammar.mjs --check",
-    "test:grammar": "npm run check:grammar && node --test out/test/grammar.test.js out/test/basicGrammar.test.js out/test/pascalGrammar.test.js out/test/display.test.js out/test/pictures.test.js out/test/hardware.test.js out/test/machines.test.js out/test/startFlow.test.js out/test/favorite.test.js out/test/memory.test.js out/test/drives.test.js out/test/cycles.test.js out/test/project.test.js out/test/pinnedTool.test.js out/test/labelLine.test.js",
+    "test:grammar": "npm run check:grammar && node --test out/test/grammar.test.js out/test/basicGrammar.test.js out/test/pascalGrammar.test.js out/test/display.test.js out/test/pictures.test.js out/test/hardware.test.js out/test/machines.test.js out/test/startFlow.test.js out/test/favorite.test.js out/test/memory.test.js out/test/drives.test.js out/test/history.test.js out/test/cycles.test.js out/test/project.test.js out/test/pinnedTool.test.js out/test/labelLine.test.js",
     "test:language": "node out/test/runTest.js --language-only",
     "test:memory-integration": "node out/test/runTest.js --memory-only",
     "test:editor": "node out/test/runTest.js",
@@ -403,6 +403,17 @@
     "configuration": {
       "title": "Retrocore",
       "properties": {
+        "retrocore.media.history.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Keep a history of versions for each disk and tape, in local data, any of which can be restored. A disk's own choice, from its History row, wins."
+        },
+        "retrocore.media.history.size": {
+          "type": "integer",
+          "default": 1024,
+          "minimum": 16,
+          "description": "Megabytes the media history aims to stay within. Thinning drops the oldest versions it may; pinned versions, each disk's newest and the version matching each image are always kept."
+        },
         "retrocore.languageServer.enabled": {
           "type": "boolean",
           "default": true,
@@ -697,6 +708,21 @@
       ],
       "view/title": [
         {
+          "command": "retrocore.media.history.toggle",
+          "when": "view == retrocore.drives && config.retrocore.media.history.enabled",
+          "group": "navigation@7"
+        },
+        {
+          "command": "retrocore.media.history.toggleOn",
+          "when": "view == retrocore.drives && !config.retrocore.media.history.enabled",
+          "group": "navigation@7"
+        },
+        {
+          "command": "retrocore.media.history.settings",
+          "when": "view == retrocore.drives",
+          "group": "navigation@8"
+        },
+        {
           "command": "retrocore.machine.switch",
           "when": "view == retrocore.machine && debugType != retrocore",
           "group": "navigation@1"
@@ -748,6 +774,81 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "retrocore.device.history",
+          "when": "view == retrocore.drives && viewItem =~ /\\bhasHistory\\b/",
+          "group": "1_save@4"
+        },
+        {
+          "command": "retrocore.device.historyOff",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaHistoryOn\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "retrocore.device.historyOn",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaHistoryOff\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "retrocore.device.historySettings",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaHistory(On|Off)\\b/",
+          "group": "inline@2"
+        },
+        {
+          "command": "retrocore.version.restore",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "retrocore.version.compareDisk",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "group": "inline@2"
+        },
+        {
+          "command": "retrocore.version.restore",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "group": "1_restore@1"
+        },
+        {
+          "command": "retrocore.version.restoreImage",
+          "when": "view == retrocore.drives && viewItem =~ /\\bversionToImage\\b/",
+          "group": "1_restore@2"
+        },
+        {
+          "command": "retrocore.version.saveAs",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "group": "1_restore@3"
+        },
+        {
+          "command": "retrocore.version.compareDisk",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "group": "2_compare@1"
+        },
+        {
+          "command": "retrocore.version.comparePrevious",
+          "when": "view == retrocore.drives && viewItem =~ /\\bversionPrevious\\b/",
+          "group": "2_compare@2"
+        },
+        {
+          "command": "retrocore.version.pin",
+          "when": "view == retrocore.drives && viewItem =~ /\\bversionUnpinned\\b/",
+          "group": "3_keep@1"
+        },
+        {
+          "command": "retrocore.version.unpin",
+          "when": "view == retrocore.drives && viewItem =~ /\\bversionPinned\\b/",
+          "group": "3_keep@1"
+        },
+        {
+          "command": "retrocore.version.label",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "group": "3_keep@2"
+        },
+        {
+          "command": "retrocore.version.delete",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "group": "3_keep@3"
+        },
         {
           "command": "retrocore.machine.boot",
           "when": "view == retrocore.machine && viewItem =~ /\\boff\\b/ && viewItem =~ /\\bmachine\\b/",
@@ -977,6 +1078,66 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "retrocore.media.history.toggle",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.media.history.toggleOn",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.device.history",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.device.historyOff",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.device.historyOn",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.device.historySettings",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.restore",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.restoreImage",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.saveAs",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.compareDisk",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.comparePrevious",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.pin",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.unpin",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.label",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.delete",
+          "when": "false"
+        },
         {
           "command": "retrocore.activeTarget",
           "when": "false"
@@ -1234,6 +1395,95 @@
       ]
     },
     "commands": [
+      {
+        "command": "retrocore.media.history.toggle",
+        "title": "Turn Off Media History",
+        "icon": "$(history)"
+      },
+      {
+        "command": "retrocore.media.history.toggleOn",
+        "title": "Turn On Media History",
+        "icon": "$(circle-slash)"
+      },
+      {
+        "command": "retrocore.media.history.turnOn",
+        "title": "Turn On Media History",
+        "category": "Retrocore"
+      },
+      {
+        "command": "retrocore.media.history.turnOff",
+        "title": "Turn Off Media History",
+        "category": "Retrocore"
+      },
+      {
+        "command": "retrocore.media.history.settings",
+        "title": "Media Settings",
+        "category": "Retrocore",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "retrocore.media.history.clear",
+        "title": "Clear Media History...",
+        "category": "Retrocore"
+      },
+      {
+        "command": "retrocore.device.history",
+        "title": "Show History",
+        "icon": "$(history)"
+      },
+      {
+        "command": "retrocore.device.historyOff",
+        "title": "Turn Off History for This Disk",
+        "icon": "$(history)"
+      },
+      {
+        "command": "retrocore.device.historyOn",
+        "title": "Turn On History for This Disk",
+        "icon": "$(circle-slash)"
+      },
+      {
+        "command": "retrocore.device.historySettings",
+        "title": "History Settings for This Disk...",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "retrocore.version.restore",
+        "title": "Restore to Drive",
+        "icon": "$(history)"
+      },
+      {
+        "command": "retrocore.version.restoreImage",
+        "title": "Restore to Image"
+      },
+      {
+        "command": "retrocore.version.saveAs",
+        "title": "Save As..."
+      },
+      {
+        "command": "retrocore.version.compareDisk",
+        "title": "Compare with Disk",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "retrocore.version.comparePrevious",
+        "title": "Compare with Previous"
+      },
+      {
+        "command": "retrocore.version.pin",
+        "title": "Pin"
+      },
+      {
+        "command": "retrocore.version.unpin",
+        "title": "Unpin"
+      },
+      {
+        "command": "retrocore.version.label",
+        "title": "Label..."
+      },
+      {
+        "command": "retrocore.version.delete",
+        "title": "Delete"
+      },
       {
         "command": "retrocore.newProject",
         "title": "Retrocore: New Project..."

@@ -49,6 +49,7 @@ internal sealed class JournalCheckpoints : DisposableBase
     internal JournalCheckpoints(RecoveryJournal journal, CheckpointLook underMachine, Action<RecoveryJournal> kept)
     {
         Journal = journal;
+        History = new(journal.Id, journal.Name);
         _underMachine = underMachine;
         _kept = kept;
         _timer = new(_ => Checkpoint(), state: null, IntervalMilliseconds, IntervalMilliseconds);
@@ -72,6 +73,25 @@ internal sealed class JournalCheckpoints : DisposableBase
     ///  Gets the journal the machine is kept in.
     /// </summary>
     internal RecoveryJournal Journal { get; }
+
+    /// <summary>
+    ///  Gets what keeps the machine's media history, from the same looks at the machine as its checkpoints.
+    /// </summary>
+    internal HistoryKeeper History { get; }
+
+    /// <summary>
+    ///  Takes the last checkpoint's disks, under the machine's lock, as the machine stops: every changed disk whole, as
+    ///  a checkpoint still being written may drop a snapshot this one would reuse; and keeps each changed one in the
+    ///  history as the session left it.
+    /// </summary>
+    /// <param name="devices">The machine's devices.</param>
+    /// <returns>The disks for the journal's last commit.</returns>
+    internal List<JournalDisk> Last(IReadOnlyList<IDevice> devices)
+    {
+        List<JournalDisk> disks = MediaActions.Journal(devices, Journal, whole: true);
+        History.Look(devices, disks, "stopped");
+        return disks;
+    }
 
     /// <summary>
     ///  Gets whether the machine ejected a disk the host has not kept yet, which a checkpoint keeps at once
@@ -150,8 +170,20 @@ internal sealed class JournalCheckpoints : DisposableBase
     internal void Close(IReadOnlyList<IDevice>? devices)
     {
         Dispose();
-        Journal.Commit(devices is null ? [] : MediaActions.Journal(devices, Journal, whole: true), close: true);
+        try
+        {
+            Journal.Commit(devices is null ? [] : Last(devices), close: true);
+        }
+        finally
+        {
+            History.Finish(FinishTimeout);
+        }
     }
+
+    /// <summary>
+    ///  Gets how long a stop waits for the history's last versions to be written.
+    /// </summary>
+    internal static TimeSpan FinishTimeout { get; } = TimeSpan.FromSeconds(10);
 
     /// <summary>
     ///  Stops taking checkpoints; one already running finishes, and the journal stays open.
@@ -174,7 +206,11 @@ internal sealed class JournalCheckpoints : DisposableBase
             try
             {
                 List<JournalDisk>? disks = _underMachine((devices, running) =>
-                    MediaActions.Journal(devices, Journal, idle: running && Environment.TickCount64 < deadline));
+                {
+                    List<JournalDisk> taken = MediaActions.Journal(devices, Journal, idle: running && Environment.TickCount64 < deadline);
+                    History.Look(devices, taken, "checkpoint");
+                    return taken;
+                });
 
                 if (disks is null) { return; }
                 bool waiting = disks.Any(disk => disk.Waiting);

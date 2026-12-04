@@ -159,6 +159,9 @@ internal sealed partial class DebugSession
     private RecoveryJournal? _looked;
     private JournalCheckpoints? _checkpoints;
 
+    // The launch's recovery id, which names the history of a disk it built.
+    private string? _recoveryId;
+
     // Whether the console last said the journal cannot be written.
     private bool _journalFailing;
 
@@ -457,9 +460,16 @@ internal sealed partial class DebugSession
             // The host saves disks, and holds back a changed disk that would leave its drive; the machine does the rest.
             JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => Target.DeviceAction(device, what, with));
             if (answer is null) { Target.DeviceAction(device, action, args); }
+
+            // A disk or tape that went in is kept in the history as it went in.
+            _checkpoints?.History.Look(Target.Devices);
             NotifyDevices();
             return WithAnswer(DevicesBody(), answer);
         }));
+
+        // retro/mediaHistory: a drive's disk's versions, listed or compared, by its id; the history's settings,
+        // { enabled, size }, which apply at once; and clearAll, which empties every medium's history.
+        transport.On("retro/mediaHistory", args => Reply(() => MediaHistoryRequest(Target.Devices, args)));
 
         // retro/speed: the speed running keeps to, from now on: 1, 2, 4 or 8 times the machine's clock, or "max".
         transport.On("retro/speed", args => Reply(() =>
@@ -485,8 +495,12 @@ internal sealed partial class DebugSession
                 return WithAnswer(DevicesBody(), held);
             }
 
+            Action? removed = MediaActions.Removed(ids, Target.Devices, action);
             Target.HardwareAction(id, action, args);
+            removed?.Invoke();
             Invalidate();
+            MediaActions.MachineOf(Target.Devices, _recoveryId);
+            _checkpoints?.History.Look(Target.Devices);
 
             // Putting a SoftCard in or taking it out starts or ends the Z80's thread.
             bool hasCoprocessor = Target.Coprocessor is not null;
@@ -601,6 +615,38 @@ internal sealed partial class DebugSession
         return body;
     }
 
+    /// <summary>
+    ///  Answers <c>retro/mediaHistory</c>, as the debug adapter, the off machine and Retrocore Desktop take it: the
+    ///  history's <c>settings</c>, <c>{ enabled, size }</c>, applied at once; <c>clearAll</c>, which empties every
+    ///  medium's history; and with a drive's <c>id</c>, its disk's versions, or a comparison of two
+    ///  (<see cref="MediaActions.History"/>). Without an id it answers how large the whole history is.
+    /// </summary>
+    /// <param name="devices">The machine's devices.</param>
+    /// <param name="args">The request's arguments.</param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="ArgumentException">There is no such device.</exception>
+    internal static JsonObject MediaHistoryRequest(IReadOnlyList<IDevice> devices, JsonObject args)
+    {
+        MediaHistory.Configure(args.Object("settings"));
+        MediaHistory store = new();
+        JsonObject answer = [];
+        if (args.Bool("clearAll") == true)
+        {
+            answer["cleared"] = store.Clear(medium: null);
+            MediaActions.ForgetHistory(devices);
+        }
+
+        if (args.String("id") is not { } id)
+        {
+            answer["enabled"] = MediaHistory.Enabled;
+            answer["total"] = store.Size(MediaHistory.TargetBytes).ToJson();
+            return answer;
+        }
+
+        IDevice device = devices.FirstOrDefault(device => device.Id == id) ?? throw new ArgumentException($"There is no device '{id}'.");
+        return WithAnswer(answer, MediaActions.History(device, args));
+    }
+
     // The display as the panel draws it, while running or stopped.
     private JsonObject DisplayNow() => Target.DisplayFrame(running: _run is { IsCancellationRequested: false });
 
@@ -682,7 +728,12 @@ internal sealed partial class DebugSession
     private void OpenJournal(JsonObject args)
     {
         _journalFailing = false;
+        MediaHistory.Configure(args.Object("mediaHistory"));
         if (args.String("recoveryId") is not { } id) { return; }
+
+        // A built disk's history is its drive's in this machine, whether or not the session gets the journal.
+        _recoveryId = id;
+        MediaActions.MachineOf(Target.Devices, id);
         RecoveryJournal? looked = _looked;
         _looked = null;
         List<string> problems = [];
@@ -699,6 +750,9 @@ internal sealed partial class DebugSession
                 problems.AddRange(MediaActions.Recover(Target.Devices, _journal));
                 RecoveryJournal journal = _journal;
                 _checkpoints = new(journal, take => UnderMachine(journal, take), Kept);
+
+                // The disks and tapes as the launch put them in, the first versions of their history this session.
+                _checkpoints.History.Look(Target.Devices);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

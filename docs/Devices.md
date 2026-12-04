@@ -361,6 +361,62 @@ journal and the snapshots it names. Either is refused while a session has the jo
 discard given the `revision` it asked about lets nothing go and answers `{ outcome: "changed" }` once the journal has
 changed since, as when the machine ran again.
 
+### The media history
+
+Every disk and tape keeps a history of versions in local data, under `History\`, as Time Machine keeps a file's. A
+session that keeps a recovery journal adds a version of each medium as it goes in (`inserted`, or `built` for a disk the
+launch built), at each checkpoint that changed it (`checkpoint`), as the session stops (`stopped`), before a revert, a
+restore or a discard drops it (`reverted`, `restored`, `discarded`), as the machine ejects it (`ejected`), and after
+each save (`saved`); a disk put back from the journal is first kept as `recovered`. A version is a manifest of 4 KB
+chunks of the medium's lossless snapshot, each chunk named by its SHA-256 and stored once, however many versions and
+media share it; a manifest is published in one step under a short store lock, which thinning and clearing take too, and
+a chunk no manifest names is removed only once it is an hour old. A version whose chunks are gone is listed with
+`missing`, the count gone, and refused when read; the history is not failed by it. The history of an image follows its
+path, so a disk inserted again goes on with it; Save As starts a new one. The off machine reads the history and never
+adds to it.
+
+Thinning keeps every version from the last hour, the newest of each hour for the last day, of each day for the last
+month and of each week before that; then, while the history is larger than its target (1 GB, or the `size` setting
+in megabytes), it drops the oldest it may. It never drops a pinned version, a medium's newest, or the newest that is its
+image as loaded or saved; what must be kept past the target is reported as `over`.
+
+A drive's `media` has `history`: `{ enabled, own, id }`, whether its disk keeps a history, the disk's own choice (null
+to follow the setting) and the history's id. `retro/mediaHistory` (and the language server's
+`retrocore/machine/history`, with `configuration`, `machineState` and `arguments`, for a machine while off) takes:
+
+- `{ id }`: the drive's disk's versions, newest first, as `{ history, enabled, own, versions, unreadable, size, total }`,
+  each version `{ id, when, why, machine, drive, disk, writeProtected, length, pinned, label, image, differences,
+  missing }`, where `differences` is what changed since the version before (`{ unit, count, summary }`, by `track` for
+  WOZ and DMK, `block` for 2MG, `byte` for anything else), `size` the bytes this disk's history takes and `total`
+  `{ bytes, target, over }` for the whole history;
+- `{ id, compare: { version, with } }`, `with` being `disk`, `previous` or another version's id: `{ title, text,
+  differences }`, the text a document listing each track or block that differs;
+- `{ settings: { enabled, size } }`, which apply at once, and `{ clearAll: true }`, which empties every medium's history.
+  The launch takes the same settings as `mediaHistory`.
+
+`retro/device` acts on a version, named by its `version` id:
+
+```json
+{ "id": "disk2", "action": "restoreVersion", "version": "20261204T101530123-3f9c1a2b" }
+{ "id": "disk2", "action": "saveVersion", "version": "20261204T101530123-3f9c1a2b", "path": "before-format.woz" }
+{ "id": "disk2", "action": "saveVersion", "version": "20261204T101530123-3f9c1a2b" }
+{ "id": "disk2", "action": "pinVersion", "version": "20261204T101530123-3f9c1a2b", "pinned": true, "label": "before FORMAT" }
+{ "id": "disk2", "action": "deleteVersion", "version": "20261204T101530123-3f9c1a2b" }
+{ "id": "disk2", "action": "history", "enabled": false, "clear": true }
+{ "id": "disk2", "action": "clearHistory" }
+```
+
+`restoreVersion` makes the drive's disk that version (Restore to Drive), changed against its image unless the version is
+the image as it is, and answers `restored`. Where the session keeps the disk's history, the disk it replaces is kept in
+the history first, and for `undo`, which puts it back without asking while the restored disk is unchanged; where it does
+not, as on a machine while off or with the disk's history off, a changed disk is asked about first, answering `changed`
+as an eject does, and a disk let go is kept for `undo` as a discard's is. `saveVersion` writes the version as `save`
+writes the disk, with the same answers: to `path` (Save As...), or without one over the disk's own image (Restore to
+Image), after which the disk is changed against the file. `pinVersion` pins or labels a version (an empty label removes
+it), `deleteVersion` deletes one, `history` sets the disk's own choice (`enabled` true or false, or null to follow the
+setting) and with `clear` empties its history, and `clearHistory` empties it. With its history off a disk keeps no
+versions, while the journal still keeps it, a save still keeps one backup and Undo still works.
+
 ## A machine that is off
 
 The language server, which is the same `Retrocore.Debug.dll`, answers two requests about a machine with no debug

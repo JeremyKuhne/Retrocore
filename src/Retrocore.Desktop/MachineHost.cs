@@ -73,6 +73,9 @@ internal sealed class MachineHost : DisposableBase
     private RecoveryJournal? _journal;
     private readonly string? _name;
     private JournalCheckpoints? _checkpoints;
+
+    // The machine's recovery id, which names the history of a disk its launch built.
+    private string? _recoveryId;
     private bool _journalFailing;
     private readonly ConcurrentQueue<string> _journalNotes = new();
 
@@ -123,6 +126,10 @@ internal sealed class MachineHost : DisposableBase
         try
         {
             _target = OffMachine.Build(_journal is null ? launch : OffMachine.WithoutGoneImages(launch, _journal, problems));
+
+            // A built disk's history is its drive's in this machine, whether or not it gets the journal.
+            _recoveryId = recoveryId;
+            MediaActions.MachineOf(_target.Devices, recoveryId);
         }
         catch
         {
@@ -399,6 +406,7 @@ internal sealed class MachineHost : DisposableBase
             {
                 journal.Claim(_name);
                 _checkpoints = new(journal, UnderMachine, Kept);
+                using (Gate()) { _checkpoints.History.Look(_target.Devices); }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -727,7 +735,7 @@ internal sealed class MachineHost : DisposableBase
                 // this one would reuse.
                 devices = _target.Devices;
                 checkpoints.Dispose();
-                journal.Commit(MediaActions.Journal(devices, journal, whole: true), close: true);
+                journal.Commit(checkpoints.Last(devices), close: true);
             }
 
             return null;
@@ -735,6 +743,11 @@ internal sealed class MachineHost : DisposableBase
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return $"The recovery journal could not be written as the machine stopped; it keeps the disks and tapes as of its last checkpoint: {exception.Message}";
+        }
+        finally
+        {
+            // The versions the run took are written before the next machine takes the history.
+            checkpoints.History.Finish(JournalCheckpoints.FinishTimeout);
         }
     }
 
@@ -753,6 +766,7 @@ internal sealed class MachineHost : DisposableBase
     internal void Abandon()
     {
         _checkpoints?.Dispose();
+        _checkpoints?.History.Dispose();
         _checkpoints = null;
         _stopping = true;
         if (_thread.IsAlive) { _thread.Join(); }
@@ -802,6 +816,17 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Lists a drive's disk's versions in the media history, or compares two, as <c>retro/mediaHistory</c> does.
+    /// </summary>
+    /// <param name="args">The request's arguments: the drive's <c>id</c>, and <c>compare</c> to compare.</param>
+    /// <returns>The versions, or the comparison.</returns>
+    /// <exception cref="ArgumentException">There is no such device.</exception>
+    internal JsonObject History(JsonObject args)
+    {
+        using (Gate()) { return DebugSession.MediaHistoryRequest(_target.Devices, args); }
+    }
+
+    /// <summary>
     ///  Changes a device's media, as <c>retro/device</c> does: inserts, records, ejects, protects or saves.
     /// </summary>
     /// <param name="id">The device's id.</param>
@@ -827,6 +852,7 @@ internal sealed class MachineHost : DisposableBase
             {
                 answer = MediaActions.Device(device, action, args, (what, with) => _target.DeviceAction(device, what, with));
                 if (answer is null) { _target.DeviceAction(device, action, args); }
+                _checkpoints?.History.Look(_target.Devices);
             }
             finally
             {
@@ -855,7 +881,11 @@ internal sealed class MachineHost : DisposableBase
             try
             {
                 if (MediaActions.Hardware(ids, _target.Devices, action, args) is { } held) { return held; }
+                Action? removed = MediaActions.Removed(ids, _target.Devices, action);
                 _target.HardwareAction(id, action, args);
+                removed?.Invoke();
+                MediaActions.MachineOf(_target.Devices, _recoveryId);
+                _checkpoints?.History.Look(_target.Devices);
             }
             finally
             {

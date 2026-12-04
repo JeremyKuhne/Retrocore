@@ -227,6 +227,9 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                 if (isMediaSpeed(mode)) defaults[kind] = mode;
             }
             if (Object.keys(defaults).length !== 0) configuration.mediaSpeedDefaults = defaults;
+            // The media history's settings, which the session takes as it starts; a change later is sent to it.
+            const history = vscode.workspace.getConfiguration("retrocore.media.history");
+            configuration.mediaHistory = { enabled: history.get<boolean>("enabled", true), size: history.get<number>("size", 1024) };
             return configuration;
         }
     }));

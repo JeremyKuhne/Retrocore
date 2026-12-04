@@ -135,6 +135,7 @@ as a format that holds it, save anyway, or cancel.
 | **WOZ** | physical: tracks, lengths, the quarter-track map, unknown chunks, and the write-protect flag, now kept in step with the lock | a WOZ1 image is written as WOZ2, and the save says so |
 | **`.dsk`, `.do`, `.po` (5.25)** | guest-equivalent while every track is standard | the reader grows to 35-40 tracks, as the converter reads; a quarter track, a track that no longer decodes as 16 sectors, and a DOS volume other than 254 are reported. On load, a `.dsk`'s order is found from its filesystem, not assumed, and saved back the same |
 | **`.d13`** | reads only | no writer from WOZ yet: save as `.woz` |
+| **ATR** | guest-equivalent: the sectors, and the lock in bit 0 of the header's flags | the header's other bytes, such as APE's CRC, are not kept; a double-density image whose boot sectors were padded to 256 bytes is written with them at 128 |
 | **2MG** | physical, once the header is kept: creator, version, comment, creator data, flags and unknown bytes | today `Disk35Disk` drops the header; it keeps it and rewraps on export. Its locked flag is the lock |
 | **`.po`, `.hdv`, `.img`, 3.5 `.dsk`** | physical: raw blocks | nothing |
 | **JV1** | guest-equivalent for one side, single density, sectors 0-9 of 256 bytes on every track, `$FA` marks on track 17 and `$FB` elsewhere, no CRC errors, IDs matching the track | the writer lists each of these it finds otherwise, and does not keep a track's sector order |
@@ -151,8 +152,8 @@ as a format that holds it, save anyway, or cancel.
 Two things are kept apart:
 
 - **The lock** says whether the machine can write the disk, as a real disk's write-protect tab does. It belongs to
-  the medium: WOZ, 2MG and JV3 store it, saving writes it back, and changing it is a change to save. Formats without
-  one forget it, though the machine's state keeps it.
+  the medium: WOZ, 2MG, JV3, DMK and ATR store it, saving writes it back, and changing it is a change to save.
+  Formats without one forget it, though the machine's state keeps it.
 - **A read-only image** is one the host cannot write: a read-only file or folder, an image under
   `RETROCORE_CACHE`, or one in a read-only library ([machine files](MachineFiles.md#libraries)). It saves only with
   save as.
@@ -1011,8 +1012,9 @@ After the reviews:
      unlocked (`DiskIIImage.Load`'s `writable`), where every one loaded locked; the 3.5 drive's, the ProFile's and the
      TRS-80's, Color Computer's and Kaypro's floppies already took their image's lock. An image under the cache saves
      only as another file (`readOnly`, reason `cache`, worded in the Drives view and Retrocore Desktop). A codec says
-     whether its format keeps a lock (`IImageCodec.KeepsLock`: WOZ, 2MG, JV3, DMK), and a medium from such an image
-     (`IImageLock`) counts a change of lock as a change to save, so the lock joins `changed` as phase 1 left for here.
+     whether its format keeps a lock (`IImageCodec.KeepsLock`: WOZ, 2MG, JV3, DMK and ATR), and a medium from
+     such an image (`IImageLock`) counts a change of lock as a change to save, so the lock joins `changed` as phase 1
+     left for here.
      The machine's saved state keeps a drive's `lock` only where it differs from the lock the disk loads with (which a
      save or a recovery that gives the disk another image updates), and wins, and restoring it is no change to the
      disk; a state from before gives `writeProtected`, a choice except for a Disk II's locked disk, which every one
@@ -1048,43 +1050,66 @@ After the reviews:
      the next launch puts it back among the drive's ejected disks, changed, with the drive's image as it was. Tests:
      `RecoveryJournalTests` (`ADiskTheProgramEjectsIsKeptAsTheMachineRuns`, which fails if the host waits for the
      checkpoint).
-   - **Retrocore Desktop's journal (built).** The checkpoints are shared: `JournalCheckpoints` keeps a running
-     machine's changed media every 30 seconds and as the machine ejects a disk, one checkpoint at a time, waiting for
-     a drive that is writing, given a look at the machine under its host's lock, and the debug host and Retrocore
-     Desktop each run one. Until machine files give machines ids, the app's one machine, kept in its settings, has a
-     recovery id kept beside it (`desktop.recoveryId`, `desktop-` and a GUID), made with the settings' first machine
-     and kept as the machine shown changes; a `--machine` start of another machine takes a new one. Each `MachineHost`
-     holds the journal from building the machine to disposing it, so the machine while off opens it only to look, as
-     the language server's off machine does (gone launch images left out, the kept media put back over the saved
-     machine, marked kept), claims it as it starts, checkpoints it while it runs, and closes it as cleanly ended as it
-     stops or the app closes; the machine replaced lets it go before the next is built, and one that then fails to
-     build is left without it. A change while off (a kept disk saved, or ejected and let go) commits at once. Stop,
-     Restart and closing hold the machine still and take a checkpoint, then ask only about media the journal cannot
-     keep (slot 7's, or an ejected disk from no image), or every one when the machine keeps no journal or that
-     checkpoint failed; Stop's notice says what was kept, with **Save All**, **Review** and **Discard** (asked once,
-     and refused if the journal committed since the question). Switching machines and Reset Saved Machine, which ask
-     about every changed disk first, empty the journal the app held (`resolve`'s discard), as another machine must
-     not get its disks. As the app starts it looks for its
-     machine's session that did not end cleanly (`RecoveryJournal.Crashed`); found, the machine waits, off, with the
-     kept media in its drives, and a warning offers **Recover**, **Review** (both `resolve`'s recover) and **Discard**
-     (asked once, with the revision it was asked about); starting the machine instead adopts them. A drive's row says
-     `kept from the last run` and `recovery behind`, and its details say when the journal kept the disk, caught
-     mid-write, or why it is behind (`MediaActions.RecoveryOf`, which `media.recovery` now comes from too). A journal
-     another process has, a second copy of the app's or a debug session's with the same id, leaves the app keeping
-     none and asking as before. Smoke runs and the tour keep no journal. Tests: `DesktopRecoveryTests` (a machine
-     stopped keeps its changed WOZ, which is back, changed, off, after the app starts again and running, and saves; a
-     run ended without stopping, after a checkpoint, offered off and recovered, discarded, or adopted by starting;
-     switching empties the journal; the app and an in-process debug session never both take one id; the drive row's
-     recovery line; the shared checkpoints with a host whose machine is gone).
+   - **Retrocore Desktop's journal (built).** The checkpoints are shared: `JournalCheckpoints` keeps a running machine's
+     changed media every 30 seconds and as the machine ejects a disk, one checkpoint at a time, waiting for a drive that
+     is writing, given a look at the machine under its host's lock, and the debug host and Retrocore Desktop each run
+     one. Until machine files give machines ids, the app's one machine, kept in its settings, has a recovery id kept
+     beside it (`desktop.recoveryId`, `desktop-` and a GUID), made with the settings' first machine and kept as the
+     machine shown changes; a `--machine` start of another machine takes a new one, or, as below, its own back from a
+     machine set aside, and sets the last one aside. Each `MachineHost` holds the journal from building the machine to
+     disposing it, so the machine while off opens it only to look, as the language server's off machine does (gone
+     launch images left out, the kept media put back over the saved machine, marked kept), claims it as it starts,
+     checkpoints it while it runs, and closes it as cleanly ended as it stops or the app closes; the machine replaced
+     lets it go before the next is built, and one that then fails to build is left without it. A change while off (a
+     kept disk saved, or ejected and let go) commits at once. Stop, Restart and closing hold the machine still and take
+     a checkpoint, then ask only about media the journal cannot keep (slot 7's, or an ejected disk from no image), or
+     every one when the machine keeps no journal or that checkpoint failed; Stop's notice says what was kept, with
+     **Save All**, **Review** and **Discard** (asked once, and refused if the journal committed since the question).
+     Switching machines and Reset Saved Machine, which ask about every changed disk first, empty the journal the app
+     held (`resolve`'s discard), as another machine must not get its disks. As the app starts it looks for its machine's
+     session that did not end cleanly (`RecoveryJournal.Crashed`); found, the machine waits, off, with the kept media in
+     its drives, and a warning offers **Recover**, **Review** (both `resolve`'s recover) and **Discard** (asked once,
+     with the revision it was asked about); starting the machine instead adopts them. A drive's row says `kept from the
+     last run` and `recovery behind`, and its details say when the journal kept the disk, caught mid-write, or why it is
+     behind (`MediaActions.RecoveryOf`, which `media.recovery` now comes from too). A journal another process has, a
+     second copy of the app's or a debug session's with the same id, leaves the app keeping none and asking as before.
+     Smoke runs and the tour keep no journal. Tests: `DesktopRecoveryTests` (a machine stopped keeps its changed WOZ,
+     which is back, changed, off, after the app starts again and running, and saves; a run ended without stopping, after
+     a checkpoint, offered off and recovered, discarded, or adopted by starting; switching empties the journal; the app
+     and an in-process debug session never both take one id; the drive row's recovery line; the shared checkpoints with
+     a host whose machine is gone).
+   - **The ATR's lock (built).** An Atari disk loads with its `.atr`'s lock, bit 0 of the header's flags at offset 15
+     (APE's read-only flag, which atari800 reads as any bit set there; checked against atari800's `AFILE_ATR_Header`
+     and `SIO_Mount`, and the ATR format notes APE's flag comes from). `AtariDisk` is an `IImageLock`, its ATR writes
+     the flag, and `AtariDiskCodec.KeepsLock` is true for an ATR, so a lock-only change is a change to save, as for
+     WOZ, 2MG, JV3 and DMK; an `.xfd` has no header, so its disk loads unlocked and its lock is not saved. Tests:
+     `DefaultLockTests` (an ATR's flag set and clear through the Atari's insert, a lock-only change saved to the flag,
+     an XFD's none, and only bit 0 locking).
+   - **Retrocore Desktop: the behind mark, a `--machine` start's journal and failed journal writes (built).** A
+     drive's row whose changed disk's recovery is behind says `⚠ recovery behind`, in the row's own style for a
+     warning (an output device's row says `⚠ the file could not be written`), as the Drives view marks it. A
+     `--machine` start of another machine sets the machine kept until then aside with its recovery id, its
+     configuration and its cards and media (`desktop.setAside`, `DesktopSettings.ShowNamed`); a `--machine` start that
+     names a machine set aside takes its id back. Nothing empties a set-aside journal unasked: as the app starts, each
+     one that keeps disks or tapes, cleanly ended or not, is offered with **Show It**, which puts that machine back,
+     off, with them in its drives, setting the machine shown aside in turn while its own journal keeps anything (asking
+     first only about what its journal cannot keep, as Stop does, and offering a set-aside run that did not end
+     cleanly as one found starting is), and **Discard** (asked once, with the revision it was asked about); a notice
+     closed leaves it for the next start, and one whose journal is known to keep nothing is no longer set aside
+     (`RecoveryJournal.Keeps`). Tests: `DesktopRecoveryTests` (the saved machine set aside by a `--machine` start,
+     offered with its disk, and shown again with it, changed; a discard by a stale revision letting nothing go; a
+     machine named again taking its id back, kept as the app starts again; a journal that cannot be taken as the
+     machine starts, with a folder where its session file goes, leaving the machine keeping nothing, so Stop asks
+     about every changed disk, and a later switch still emptying it; a journal that cannot be written, with a folder
+     where its file goes, marking the row behind, and a stop whose last commit fails, which says so, `KeptAll` false,
+     keeping the disk as of the last checkpoint).
    - **Left for the next parts.** Built disks (kept in the history once it is built, with a notice; until
      then a built disk still loads locked), slot 7's device (which cannot be mounted again in a running machine, so it
-     still loads locked, as the journal cannot keep it), a library's lock (with
-     [machine files](MachineFiles.md#libraries)), and the ATR's lock flag, which the Atari's disks do not read yet. In
-     Retrocore Desktop: a recovery id per machine once it keeps more than one (favorites, or machine files' ids,
-     which replace `desktop.recoveryId`); the journal of the machine a `--machine` start replaced, which stays in local
-     data and is not offered; a crash test that ends the app's process rather than letting go of the journal in
-     process, which needs a way to run the app without a display; and the drive row's warning mark, as the Drives
-     view's, for a disk whose recovery is behind.
+     still loads locked, as the journal cannot keep it) and a library's lock (with
+     [machine files](MachineFiles.md#libraries)). In Retrocore Desktop: a recovery id per machine once it keeps more
+     than one (favorites, or machine files' ids, which replace `desktop.recoveryId` and `desktop.setAside`); and a
+     crash test that ends the app's process rather than letting go of the journal in process, which needs a way to run
+     the app without a display.
 5. **The history.** The chunk store with its lock and grace window, thinning to a target, the History rows, Compare,
    the clocks and gears. Done when the *History* tests pass and a disk restores to any version, running or off.
 6. **Machine files.** The `Unsaved\` mirror and machine ids, with [machine files](MachineFiles.md#phases)' fourth

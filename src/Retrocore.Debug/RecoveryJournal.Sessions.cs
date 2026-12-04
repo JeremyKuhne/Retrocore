@@ -95,6 +95,31 @@ internal sealed partial class RecoveryJournal
         }
     }
 
+    /// <summary>
+    ///  Gets whether a machine's journal may keep disks or tapes, cleanly ended or not: false only when it is known to
+    ///  keep none, its folder or journal gone or naming no disk; true when it keeps some, or another process has it, or
+    ///  it cannot be read now.
+    /// </summary>
+    /// <param name="id">The machine's recovery id.</param>
+    /// <returns>Whether it may keep any.</returns>
+    /// <exception cref="ArgumentException">The id is not one.</exception>
+    internal static bool Keeps(string id)
+    {
+        string folder = FolderOf(id);
+        if (!Directory.Exists(folder)) { return false; }
+        try
+        {
+            using FileStream? held = Take(folder, GlanceMilliseconds);
+            if (held is null) { return true; }
+            return Read(Path.Join(folder, JournalFile))?["disks"] is JsonArray disks && disks.OfType<JsonObject>().Any();
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            // A journal that cannot be read now may keep something.
+            return true;
+        }
+    }
+
     // What a journal offers, or null when it holds no disks or, unless any session will do, its session ended cleanly.
     private static JsonObject? Offer(string folder, string id, bool any)
     {

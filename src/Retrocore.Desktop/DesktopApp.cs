@@ -49,6 +49,9 @@ internal sealed class DesktopApp(MachineSession session, DesktopSettings setting
                 window.OfferRecovery();
             }
 
+            // The machines set aside for another, with what their journals keep.
+            window.OfferSetAside();
+
             if (smokeSeconds is { } seconds) { SmokeRun.Start(window, session, seconds, desktop); }
             if (tour is { } walk) { Tour.Start(window, session, walk.Folder, walk.Disk, desktop); }
         }

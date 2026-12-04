@@ -38,8 +38,10 @@ BREAK, and SYSTEM RESET, which is an NMI the OS takes as a warm start.
 **Serial bus.** SIO at 19,200 baud, with the command line, motor control and the proceed and interrupt lines.
 The 410 Program Recorder plays and records `.cas` tapes at 600 baud. The disk drives are 810s at the hardware level,
 each its own 6507, 6532 and FD1771 running the 810's firmware on a 288 rpm disk, or drives that answer SIO commands at
-the command level. They read and write `.atr` and `.xfd` images. A binary load file (`.xex`) boots from a disk, or
-a tape, built for it.
+the command level. They read and write `.atr` and `.xfd` images. A disk loads with its `.atr`'s lock (bit 0 of the
+header's flags, at offset 15, APE's read-only flag; atari800 takes any bit set there), which a save writes back, so
+locking or unlocking it is a change to save; an `.xfd` has no header, so its disk loads unlocked. A binary load file
+(`.xex`) boots from a disk, or a tape, built for it.
 
 **Cartridges.** 8K and 16K cartridges, the 800's right cartridge, and the bank-switched kinds a `.car` header names:
 Williams, Express, Diamond, OSS, XEGS and Atarimax.

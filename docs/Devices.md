@@ -250,15 +250,15 @@ start; a save or a snapshot while it records takes the bytes those bits make so 
 
 ### The default lock
 
-A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only, or
-any image under `RETROCORE_CACHE` (by default `%USERPROFILE%\Retrocore`), where the SDK's boot media are kept as they
-came, which saves only as another file. Any other disk loads with the lock its image stores (a WOZ's write-protection
-flag, a 2MG's locked flag, a JV3's or DMK's), and unlocked when its format stores none. Slot 7's device, and a disk a
-launch builds, still load locked. The machine's saved state keeps a drive's choice, where it differs from that, and the
-choice wins; a disk put back from the recovery journal has the lock it had. For an image that keeps its lock, locking
-or unlocking the disk is a change to save, as a write is, except slot 7's, whose lock is the session's; a format that keeps none forgets it, though the machine's
-state keeps the drive's choice; restoring that choice is no change to the disk. A tape keeps its own lock, as its
-deck plays or records it.
+A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only, or any
+image under `RETROCORE_CACHE` (by default `%USERPROFILE%\Retrocore`), where the SDK's boot media are kept as they came,
+which saves only as another file. Any other disk loads with the lock its image stores (a WOZ's write-protection flag, a
+2MG's locked flag, a JV3's or DMK's, bit 0 of an ATR's header flags), and unlocked when its format stores none. Slot 7's
+device, and a disk a launch builds, still load locked. The machine's saved state keeps a drive's choice, where it
+differs from that, and the choice wins; a disk put back from the recovery journal has the lock it had. For an image that
+keeps its lock, locking or unlocking the disk is a change to save, as a write is, except slot 7's, whose lock is the
+session's; a format that keeps none forgets it, though the machine's state keeps the drive's choice; restoring that
+choice is no change to the disk. A tape keeps its own lock, as its deck plays or records it.
 
 ### Saving
 

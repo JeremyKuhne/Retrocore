@@ -618,6 +618,9 @@ internal sealed class MachinePane : ScrollViewer
     internal void OfferRecovery()
     {
         if (_session.Crashed is not { } crashed) { return; }
+
+        // The answer is for this journal alone: a machine set aside, put back meanwhile, has its own.
+        string? id = crashed["id"]?.GetValue<string>();
         string machine = crashed["name"]?.GetValue<string>() is { Length: > 0 } name ? name : _session.Name;
         List<string> files = [.. (crashed["disks"] as JsonArray ?? []).Select(FileOf)];
 
@@ -636,17 +639,78 @@ internal sealed class MachinePane : ScrollViewer
             [
                 ("Recover", () =>
                 {
-                    if (Resolve(recover: true))
+                    if (Resolve(recover: true, id))
                     {
                         _window.Notify($"Retrocore: {machine} has the {what} it kept in its drives, still changed: start it to use them, or save them now.", "info");
                     }
                 }),
                 ("Review", () =>
                 {
-                    if (Resolve(recover: true)) { Review(); }
+                    if (Resolve(recover: true, id)) { Review(); }
                 }),
-                ("Discard", () => _ = DiscardCrashed(machine, files, tapes)),
+                ("Discard", () => _ = DiscardCrashed(machine, files, tapes, id)),
             ]);
+    }
+
+    /// <summary>
+    ///  Offers, one notice each, the disks and tapes kept by the machines set aside for another: Show It
+    ///  puts that machine back in place of this one, off, with them in its drives, setting this one aside in turn, and
+    ///  Discard lets them go, asked once. A notice closed leaves them for the next start.
+    /// </summary>
+    internal void OfferSetAside()
+    {
+        foreach (JsonObject aside in _session.SetAside)
+        {
+            if (aside["id"]?.GetValue<string>() is not { } id)
+            {
+                continue;
+            }
+
+            string machine = aside["name"]?.GetValue<string>() is { Length: > 0 } name ? name : "A machine";
+            List<string> files = [.. (aside["disks"] as JsonArray ?? []).Select(FileOf)];
+            int tapes = aside["tapes"]?.GetValue<int>() ?? 0;
+            string? revision = aside["revision"]?.GetValue<string>();
+            _window.Notify(
+                $"{machine}, set aside for another machine, keeps {files.Count} {MediaNoun(files.Count, tapes)} with changes not saved: {string.Join(", ", files)}.",
+                "warning",
+                [
+                    ("Show It", () => _ = ShowSetAside(id)),
+                    ("Discard", () => _ = DiscardSetAside(id, machine, files, tapes, revision)),
+                ]);
+        }
+    }
+
+    // Puts a machine set aside back, asking first only about what this one's journal cannot keep, as Stop does.
+    private async Task ShowSetAside(string id)
+    {
+        if (Busy)
+        {
+            _window.Notify("Retrocore: answer the open question about the disks first.", "info");
+            return;
+        }
+
+        // A machine put back whose last run did not end cleanly is offered; one left in place was offered already.
+        MachineHost before = _session.Host;
+        await Release("switching machines", () => _session.ShowSetAside(id), keeping: true);
+        if (!ReferenceEquals(_session.Host, before) && _session.Crashed is not null) { OfferRecovery(); }
+    }
+
+    // Discard asks once, as nothing can put them back, and lets go only of what the person was asked about.
+    private async Task DiscardSetAside(string id, string machine, List<string> files, int tapes, string? revision)
+    {
+        string media = files.Count == 1 ? $"the {MediaNoun(1, tapes)}" : $"{files.Count} {MediaNoun(files.Count, tapes)}";
+        string? answer = await _window.Ask(
+            $"Discard the changes to {media} {machine} kept? {string.Join(", ", files)}. Their images stay as they are; the changes cannot be put back.",
+            ["Discard"]);
+
+        if (answer != "Discard") { return; }
+        Try(() =>
+        {
+            if (!_session.DiscardSetAside(id, revision))
+            {
+                throw new InvalidOperationException($"What {machine} keeps changed since you were asked, so nothing was discarded.");
+            }
+        });
     }
 
     // A kept medium's file name, as the crash notice names it.
@@ -654,7 +718,7 @@ internal sealed class MachinePane : ScrollViewer
         Path.GetFileName(label?.GetValue<string>()) is { Length: > 0 } file ? file : "a disk";
 
     // Decides for the last session that did not end cleanly, saying why when it cannot.
-    private bool Resolve(bool recover)
+    private bool Resolve(bool recover, string? id)
     {
         if (Busy)
         {
@@ -665,7 +729,7 @@ internal sealed class MachinePane : ScrollViewer
         bool done = false;
         Try(() =>
         {
-            if (!_session.ResolveCrash(recover))
+            if (!_session.ResolveCrash(recover, id))
             {
                 throw new InvalidOperationException("The kept disks and tapes changed since you were asked, so nothing was discarded: they are in the drives, kept from the last run.");
             }
@@ -677,14 +741,14 @@ internal sealed class MachinePane : ScrollViewer
     }
 
     // Discard asks once, as nothing can put them back.
-    private async Task DiscardCrashed(string machine, List<string> files, int tapes)
+    private async Task DiscardCrashed(string machine, List<string> files, int tapes, string? id)
     {
         string media = files.Count == 1 ? $"the {MediaNoun(1, tapes)}" : $"{files.Count} {MediaNoun(files.Count, tapes)}";
         string? answer = await _window.Ask(
             $"Discard the changes to {media} {machine} kept? {string.Join(", ", files)}. Their images stay as they are; the changes cannot be put back.",
             ["Discard"]);
 
-        if (answer == "Discard") { Resolve(recover: false); }
+        if (answer == "Discard") { Resolve(recover: false, id); }
     }
 
     // Lets go of what the stopped machine kept, asked once: only while that machine, off, is still the one shown once

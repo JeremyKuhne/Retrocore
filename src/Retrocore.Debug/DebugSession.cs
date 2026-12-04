@@ -162,6 +162,9 @@ internal sealed partial class DebugSession
     // The launch's recovery id, which names the history of a disk it built.
     private string? _recoveryId;
 
+    // The file the launch built its disk from, such as hello.s, which the notice of a rebuilt disk names; or null.
+    private string? _builtFrom;
+
     // Whether the console last said the journal cannot be written.
     private bool _journalFailing;
 
@@ -750,6 +753,7 @@ internal sealed partial class DebugSession
                 problems.AddRange(MediaActions.Recover(Target.Devices, _journal));
                 RecoveryJournal journal = _journal;
                 _checkpoints = new(journal, take => UnderMachine(journal, take), Kept);
+                _checkpoints.History.Rebuilt = (device, label, version) => Rebuilt(journal, device, label, version);
 
                 // The disks and tapes as the launch put them in, the first versions of their history this session.
                 _checkpoints.History.Look(Target.Devices);
@@ -815,6 +819,39 @@ internal sealed partial class DebugSession
             // The client has gone.
         }
     }
+
+    // Says that a launch built a drive's disk afresh while the last run's had changes, which the history keeps: in the
+    // console, and to the client as retro/rebuilt, { id, drive, built, source, version, history }, for its notice
+    // with Save Disk As... and Show. The keeper tells it on its own thread, which must not wait for the session's lock
+    // (the session's end holds it while it waits for the keeper), so it is said from the thread pool.
+    private void Rebuilt(RecoveryJournal journal, IDevice device, string label, HistoryVersion version) =>
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try
+            {
+                Reply(() =>
+                {
+                    if (!ReferenceEquals(journal, _journal) || _target is null || _ended) { return []; }
+                    string built = _builtFrom is { } from ? Path.GetFileName(from) : label;
+                    Say($"{device.Info.Name} has a fresh build of {built}. The last run's disk had changes; it is in History.");
+                    Notify("retro/rebuilt", new JsonObject
+                    {
+                        ["id"] = device.Id,
+                        ["drive"] = device.Info.Name,
+                        ["built"] = built,
+                        ["source"] = _builtFrom,
+                        ["version"] = version.Id,
+                        ["history"] = $"{version.Medium:N}",
+                    });
+
+                    return [];
+                });
+            }
+            catch (Exception gone) when (gone is IOException or ObjectDisposedException or InvalidOperationException)
+            {
+                // The client has gone; the history still keeps the last run's disk.
+            }
+        });
 
     // Whether the machine ejected a disk the host has not kept yet, which a checkpoint keeps at once.
     private bool HasEjected() => _journal is not null && _target is not null && JournalCheckpoints.HasEjected(_target.Devices);
@@ -1193,6 +1230,7 @@ internal sealed partial class DebugSession
         }
 
         _devices = null;
+        _builtFrom = null;
         _basicVersion = null;
         _basicStatement = null;
         _basicGoal = null;
@@ -1246,6 +1284,7 @@ internal sealed partial class DebugSession
             if (sourceFile is not null && z80 is null && Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
                 LoadOnDosDisk(dosTarget, SourceBuild.Emitted(result), args.Int("entryAddress"), sourceFile);
+                _builtFrom = sourceFile;
             }
             else if (booted)
             {
@@ -1279,6 +1318,7 @@ internal sealed partial class DebugSession
             if (Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
                 LoadOnDosDisk(dosTarget, [(address, File.ReadAllBytes(program))], args.Int("entryAddress"), program);
+                _builtFrom = program;
             }
             else if (Target is PetDebugTarget pet && Path.GetExtension(program).Equals(".prg", StringComparison.OrdinalIgnoreCase))
             {
@@ -1318,8 +1358,12 @@ internal sealed partial class DebugSession
         {
             try
             {
+                _builtFrom = built.Media.Image;
                 BootImage(built);
                 _transport?.ThrowIfLaunchCancelled();
+
+                // The image it booted is kept in the history as built, after the last run's disk if that one changed.
+                _checkpoints?.History.Look(Target.Devices);
             }
             catch (OperationCanceledException)
             {

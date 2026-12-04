@@ -73,6 +73,12 @@ internal sealed class HistoryKeeper : DisposableBase
     internal MediaHistory Store { get; } = new();
 
     /// <summary>
+    ///  Gets or sets what is told, on the keeper's thread, when a launch rebuilt a built disk the last run changed: its
+    ///  drive, the label of the fresh build, and the last run's disk as the history now keeps it, as <c>rebuilt</c>.
+    /// </summary>
+    internal Action<IDevice, string, HistoryVersion>? Rebuilt { get; set; }
+
+    /// <summary>
     ///  Gets why the last version could not be written, or null when it was.
     /// </summary>
     internal string? Failure { get; private set; }
@@ -165,9 +171,21 @@ internal sealed class HistoryKeeper : DisposableBase
                     : MediaActions.Source(medium) is null ? "built" : "inserted";
 
             MediumSnapshot snapshot = disk?.Snapshot is { } journal && journal.Version == medium.Version ? journal : medium.Snapshot();
+
+            // A built disk is built afresh by each launch, so the last run's, if it changed, is kept before the new one.
+            if (reason == "built") { LastRun(device, label, MediaActions.HistoryId(medium, device, RecoveryId)); }
             Take(device, medium, label, snapshot, reason);
         }
     }
+
+    // Keeps the last run's disk of a drive whose launch just built its disk afresh, on the keeper's thread before the
+    // build is kept: when the drive's history's newest version is one the last run changed (a checkpoint, or as it
+    // stopped), it is taken again as rebuilt, so the history lists it beside the fresh build, and Rebuilt is told.
+    private void LastRun(IDevice device, string label, Guid history) => Enqueue(() =>
+    {
+        if (Store.Versions(history).FirstOrDefault() is not { Why: "checkpoint" or "stopped" } changed) { return; }
+        if (Store.AddAgain(changed, "rebuilt") is { } rebuilt) { Rebuilt?.Invoke(device, label, rebuilt); }
+    });
 
     /// <summary>
     ///  Keeps a disk about to be dropped by a revert, a restore or a discard, under the machine's lock, so Undo and the

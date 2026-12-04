@@ -559,6 +559,156 @@ public sealed class MediaHistoryTests
             .Array("versions").Should().HaveCount(2, "the off machine never adds to the history");
     }
 
+    /// <summary>
+    ///  Built disks: a <c>dos</c> launch whose program writes its disk, stops, and launches again runs the new build,
+    ///  and the last run's disk is in the history as <c>rebuilt</c>, which the console and <c>retro/rebuilt</c> say.
+    /// </summary>
+    [TestMethod]
+    public void ALaunchRebuildsADiskTheLastRunChangedAndKeepsTheOld()
+    {
+        // Through DOS 3.3's RWTS, the program writes its own first page to track 32, sector 0, then marks $0300.
+        byte[] writes =
+        [
+            0x20, 0xE3, 0x03,       // jsr $03E3, RWTS's IOB in A (high) and Y (low)
+            0x84, 0x06,             // sty $06
+            0x85, 0x07,             // sta $07
+            0xA0, 0x03,             // ldy #3
+            0xA9, 0x00,             // lda #0
+            0x91, 0x06,             // sta ($06),y, any volume
+            0xC8,                   // iny
+            0xA9, 0x20,             // lda #32
+            0x91, 0x06,             // sta ($06),y, track 32
+            0xC8,                   // iny
+            0xA9, 0x00,             // lda #0
+            0x91, 0x06,             // sta ($06),y, sector 0
+            0xA0, 0x08,             // ldy #8
+            0x91, 0x06,             // sta ($06),y, the buffer at $6000
+            0xC8,                   // iny
+            0xA9, 0x60,             // lda #$60
+            0x91, 0x06,             // sta ($06),y
+            0xA0, 0x0C,             // ldy #12
+            0xA9, 0x02,             // lda #2
+            0x91, 0x06,             // sta ($06),y, write
+            0x20, 0xE3, 0x03,       // jsr $03E3
+            0x20, 0xD9, 0x03,       // jsr $03D9, RWTS
+            0xA9, 0xA5,             // lda #$A5
+            0x8D, 0x00, 0x03,       // sta $0300, written
+            0x4C, 0x31, 0x60        // jmp $6031, waiting
+        ];
+
+        string folder = Path.Join(s_root, $"built-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        string program = Path.Join(folder, "game.bin");
+        File.WriteAllBytes(program, writes);
+        string id = $"test-{Guid.NewGuid():N}";
+        JsonObject configuration = new()
+        {
+            ["machine"] = "apple2",
+            ["model"] = "iie-enhanced",
+            ["sdkRoms"] = s_inputs,
+            ["controllers"] = false,
+            ["sound"] = "off",
+            ["speed"] = "max",
+            ["dos"] = "3.3",
+            ["program"] = program,
+            ["loadAddress"] = 0x6000,
+            ["stopOnEntry"] = false,
+            ["recoveryId"] = id,
+        };
+
+        Guid history;
+        using (DapTestClient client = new())
+        {
+            client.Request("initialize", Speaking());
+            client.Request("launch", (JsonObject)configuration.DeepClone());
+
+            // A built disk goes in locked, so the program writes it once the person unlocks it.
+            JsonObject unlock = Speaking();
+            unlock["id"] = "disk1";
+            unlock["action"] = "writeProtect";
+            unlock["writeProtected"] = false;
+            client.Request("retro/device", unlock);
+            client.Request("configurationDone", []);
+            Wait(client, 0x0300, [0xA5], "the program wrote its disk");
+            JsonObject media = Device(client.Request("retro/devices", []), "disk1").Object("media") ?? [];
+            media.Object("source")?.String("kind").Should().Be("built");
+            media.Bool("changed").Should().BeTrue("the program wrote its disk: " + media.ToJsonString());
+            history = Guid.Parse(media.Object("history")?.String("id") ?? "");
+            client.Request("disconnect", []);
+        }
+
+        MediaHistory store = new();
+        store.Versions(history).Select(version => version.Why).Should().Equal("stopped", "built");
+        HistoryVersion changed = store.Versions(history)[0];
+
+        // The next build waits at its own first address, so it writes nothing.
+        File.WriteAllBytes(program, [0x4C, 0x00, 0x60]);
+        using (DapTestClient client = new())
+        {
+            client.Request("initialize", Speaking());
+            client.Request("launch", (JsonObject)configuration.DeepClone());
+            client.Request("configurationDone", []);
+
+            // The console says it, and then the client is told, for its notice.
+            string said = "";
+            while (!said.Contains("has a fresh build", StringComparison.Ordinal))
+            {
+                said = client.Event("output").String("output") ?? "";
+            }
+
+            said.Should().Be("Drive 1 has a fresh build of game.bin. The last run's disk had changes; it is in History.\n");
+            JsonObject rebuilt = client.Event("retro/rebuilt");
+            rebuilt.String("id").Should().Be("disk1");
+            rebuilt.String("built").Should().Be("game.bin");
+            rebuilt.String("source").Should().Be(program);
+            rebuilt.String("history").Should().Be($"{history:N}");
+
+            Wait(client, 0x6000, [0x4C, 0x00, 0x60], "the machine runs the new build");
+            JsonObject media = Device(client.Request("retro/devices", []), "disk1").Object("media") ?? [];
+            media.Bool("changed").Should().BeFalse("the drive has the fresh build");
+
+            // Save Disk As... writes the last run's disk as an image, with what its program wrote on track 32.
+            string saved = Path.Join(folder, "game.dsk");
+            JsonObject saveAs = Args(rebuilt.String("version") ?? "");
+            saveAs["id"] = "disk1";
+            saveAs["action"] = "saveVersion";
+            saveAs["path"] = saved;
+            JsonObject answer = client.Request("retro/device", saveAs);
+            answer.String("outcome").Should().Be("saved", answer.ToJsonString());
+            File.ReadAllBytes(saved).AsSpan(32 * 16 * 256, writes.Length).ToArray().Should().Equal(writes);
+            Device(answer, "disk1").Object("media")?.Bool("changed").Should().BeFalse("saving a version elsewhere leaves the drive's disk");
+            client.Request("disconnect", []);
+
+            List<HistoryVersion> versions = store.Versions(history);
+            versions.Select(version => version.Why).Should().Equal("built", "rebuilt", "stopped", "built");
+            versions[1].Id.Should().Be(rebuilt.String("version"));
+            versions[1].Chunks.Should().Equal(changed.Chunks, "the rebuilt version is the last run's disk");
+            versions[0].Chunks.Should().NotEqual(versions[3].Chunks, "each build has its own program");
+            store.Read(versions[1]).Image.ToArray().Should().Equal(store.Read(changed).Image.ToArray());
+        }
+    }
+
+    // Reads the machine's memory until it holds the bytes, as the program running there writes them.
+    private static void Wait(DapTestClient client, int address, byte[] expected, string because)
+    {
+        JsonObject read = new()
+        {
+            ["memoryReference"] = $"0x{address:X4}",
+            ["count"] = expected.Length,
+        };
+
+        System.Diagnostics.Stopwatch waiting = System.Diagnostics.Stopwatch.StartNew();
+        byte[] bytes = [];
+        while (waiting.Elapsed < TimeSpan.FromSeconds(60))
+        {
+            bytes = Convert.FromBase64String(client.Request("readMemory", (JsonObject)read.DeepClone()).String("data") ?? "");
+            if (bytes.AsSpan().SequenceEqual(expected)) { return; }
+            Thread.Sleep(50);
+        }
+
+        bytes.Should().Equal(expected, because);
+    }
+
     private static JsonObject Change(JsonObject configuration, string action, string version) => new()
     {
         ["configuration"] = configuration.DeepClone(),

@@ -5,8 +5,8 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-    differencesWords, historyChoices, historyContext, historyDescription, sizeWords, totalWords, versionContext, versionDescription,
-    versionLabel, versionTooltip, type HistoryList, type MediaVersion
+    differencesWords, historyChoices, historyContext, historyDescription, rebuiltButtons, rebuiltMessage, rebuiltSavePath, sizeWords,
+    totalWords, versionContext, versionDescription, versionLabel, versionTooltip, type HistoryList, type MediaVersion, type RebuiltDisk
 } from "../history";
 
 const now = new Date(2026, 11, 4, 11, 0, 0);
@@ -38,6 +38,16 @@ test("a version's row says what took it, its label and what changed", () => {
     assert.equal(versionLabel(version(), now), new Date(2026, 11, 4, 10, 52, 30).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     assert.ok(versionLabel(version({ when: new Date(2026, 11, 3, 9, 0, 0).toISOString() }), now).startsWith(new Date(2026, 11, 3).toLocaleDateString()));
     assert.ok(versionTooltip(version({ pinned: true, missing: 1 }), now).some(line => line.includes("cannot be restored")));
+});
+
+test("a launch that rebuilt a disk the last run changed says so, as the plan draws it", () => {
+    const rebuilt: RebuiltDisk = { id: "disk1", drive: "Drive 1", built: "hello.s", source: "C:\\work\\hello.s", version: "20261204T105230000-3f9c1a2b" };
+    assert.equal(rebuiltMessage(rebuilt), "Drive 1 has a fresh build of hello.s. The last run's disk had changes; it is in History.");
+    assert.deepEqual([...rebuiltButtons], ["Save Disk As...", "Show"]);
+    assert.equal(versionDescription(version({ why: "rebuilt" })), "the last run's disk");
+    assert.equal(rebuiltSavePath(rebuilt, ["woz", "dsk"]), "C:\\work\\hello.woz");
+    assert.equal(rebuiltSavePath({ ...rebuilt, source: "/work/hello" }, undefined), "/work/hello.dsk");
+    assert.equal(rebuiltSavePath({ ...rebuilt, source: null }, ["dsk"]), undefined);
 });
 
 test("a version's menu offers what fits it", () => {

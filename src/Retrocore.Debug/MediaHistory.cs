@@ -248,6 +248,38 @@ internal sealed partial class MediaHistory
     }
 
     /// <summary>
+    ///  Takes one of a medium's versions again, as a new version for another reason, such as the last run's disk as a
+    ///  launch rebuilds it: a manifest naming the same chunks, so nothing is written but the manifest.
+    /// </summary>
+    /// <param name="version">The version to take again.</param>
+    /// <param name="why">What takes it now, such as <c>rebuilt</c>.</param>
+    /// <returns>The new version; or null when a chunk of it is gone, as it then cannot be read back.</returns>
+    /// <exception cref="IOException">The store could not be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal HistoryVersion? AddAgain(HistoryVersion version, string why)
+    {
+        DateTime now = Now;
+        HistoryVersion again = version with
+        {
+            Id = HistoryVersion.NewId(now),
+            When = now,
+            Why = why,
+            Pinned = false,
+            Label = null,
+            Image = null,
+            Differences = null,
+        };
+
+        // Under the lock, so thinning cannot take a chunk no other manifest names between the look and the write.
+        using FileStream held = TakeLock();
+        if (version.Chunks.Any(chunk => !HasChunk(chunk))) { return null; }
+        string folder = MediumFolder(version.Medium);
+        Directory.CreateDirectory(folder);
+        WriteAtomically(Path.Join(folder, again.Id + Manifest), Utf8(again.ToManifest()));
+        return again;
+    }
+
+    /// <summary>
     ///  Lists a medium's versions, newest first. A manifest that cannot be read is left out, and listed in
     ///  <paramref name="unreadable"/> when given.
     /// </summary>

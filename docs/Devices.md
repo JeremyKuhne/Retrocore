@@ -366,14 +366,31 @@ changed since, as when the machine ran again.
 Every disk and tape keeps a history of versions in local data, under `History\`, as Time Machine keeps a file's. A
 session that keeps a recovery journal adds a version of each medium as it goes in (`inserted`, or `built` for a disk the
 launch built), at each checkpoint that changed it (`checkpoint`), as the session stops (`stopped`), before a revert, a
-restore or a discard drops it (`reverted`, `restored`, `discarded`), as the machine ejects it (`ejected`), and after
-each save (`saved`); a disk put back from the journal is first kept as `recovered`. A version is a manifest of 4 KB
+restore or a discard drops it (`reverted`, `restored`, `discarded`), as the machine ejects it (`ejected`), after
+each save (`saved`), and as a launch rebuilds a disk the last run changed (`rebuilt`, below); a disk put back from the
+journal is first kept as `recovered`. A version is a manifest of 4 KB
 chunks of the medium's lossless snapshot, each chunk named by its SHA-256 and stored once, however many versions and
 media share it; a manifest is published in one step under a short store lock, which thinning and clearing take too, and
 a chunk no manifest names is removed only once it is an hour old. A version whose chunks are gone is listed with
 `missing`, the count gone, and refused when read; the history is not failed by it. The history of an image follows its
 path, so a disk inserted again goes on with it; Save As starts a new one. The off machine reads the history and never
 adds to it.
+
+A disk a launch built (a `dos` launch's, or a project target's booted image) has the history of its drive in that
+machine, named by the launch's `recoveryId` and the drive's id; a `dos` launch's goes in locked. When a launch builds it afresh and
+that history's newest version is one the last run changed (`checkpoint` or `stopped`), the last run's disk is kept
+again as `rebuilt` before the fresh build's `built`, so it stays beside the build rather than going back in the drive.
+The Debug Console says so, and the client is told by `retro/rebuilt`:
+
+```json
+{ "id": "disk1", "drive": "Drive 1", "built": "hello.s", "source": "C:\\work\\hello.s",
+  "version": "20261204T101530123-3f9c1a2b", "history": "0a2d58d5ab87da65119d8ddabc22dac6" }
+```
+
+The extension's notice says "Drive 1 has a fresh build of hello.s. The last run's disk had changes; it is in History.",
+with **Save Disk As...**, which saves that `version` as `saveVersion` with a `path` does (beside the source, by
+default), and **Show**, which reveals the drive's History row. Retrocore Desktop builds no disks for its machines, so
+it has no such notice.
 
 Thinning keeps every version from the last hour, the newest of each hour for the last day, of each day for the last
 month and of each week before that; then, while the history is larger than its target (1 GB, or the `size` setting

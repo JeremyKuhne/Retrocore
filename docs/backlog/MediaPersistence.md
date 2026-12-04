@@ -1133,6 +1133,15 @@ After the reviews:
      journal has a keeper, so the off machine never adds a version. A disk's history follows its image's path
      (`HistoryId`), so a disk inserted again, in any session, goes on with it, and the journal keeps a kept disk's
      history id; Save As starts a new history, and a built disk's history is its drive's in that machine.
+   - **A built disk the last run changed (built).** When a launch builds a drive's disk afresh (a `dos` launch's, or a
+     project target's booted image) and that drive's history's newest version is one the last run changed (a
+     `checkpoint`, or `stopped`), the keeper takes that version again as `rebuilt` (`MediaHistory.AddAgain`, a manifest
+     naming the same chunks) before the fresh build's `built`. The debug host says so in the Debug Console and sends
+     `retro/rebuilt` (`{ id, drive, built, source, version, history }`), and the extension shows
+     [the notice](#a-built-disk-the-last-run-changed): **Save Disk As...** saves the version through `saveVersion` with
+     a path, beside the source by default, and **Show** reveals the drive's History row. Retrocore Desktop builds no
+     disks for its machines, so it has no notice. A built disk still goes in locked, so the last run changed it only
+     when the person unlocked it.
    - **Using a version (built).** `retro/device`'s `restoreVersion` (Restore to Drive, the disk changed against its
      image unless the version is the image, the disk replaced kept in the history and for Undo, which puts it back
      without asking while the restored disk is unchanged, or, where the session keeps no history of it, as on the
@@ -1162,9 +1171,10 @@ After the reviews:
      over its own, which is then the image's `saved` version; a disk changed while its history was off kept before a
      restore drops it; a cleared disk kept again at the next checkpoint, as a checkpoint; history off still journalling
      and backing up; an off machine listing the running machine's history and restoring a TRS-80 disk to each version,
-     adding none), and the extension's `history.test.ts`.
-   - **Left for later.** The built disk's notice as a launch rebuilds a disk the last run changed (**Save Disk As...**,
-     with a `rebuilt` version); the history keeps that disk's versions under its drive meanwhile. A revision of an image
+     adding none; a `dos` launch whose program writes its unlocked disk, stopped and launched again with a new build,
+     running the build and keeping the last run's disk as `rebuilt`, said in the console and by `retro/rebuilt`), and
+     the extension's `history.test.ts` (with the notice's wording, buttons and save path).
+   - **Left for later.** A revision of an image
      written outside Retrocore that a save replaces is kept only as the save's one backup, not as a version. Chunks are
      4 KB of the lossless snapshot rather than a Disk II's or floppy's own tracks, and the differences are by track or
      block, not sector; by file waits for the media library's filesystems. A disk's own choice is kept in the history's

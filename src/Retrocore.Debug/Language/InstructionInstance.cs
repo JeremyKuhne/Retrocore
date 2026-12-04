@@ -339,7 +339,8 @@ internal static partial class InstructionInstance
         {
             if (instruction.PostbyteReference == PostbyteReference.Target && instruction.RelativeTarget is { } target)
             {
-                return $"Target: {Code(Hex(target, 4))}";
+                string targetKind = instruction.Flow is DisassemblyFlow.Jump or DisassemblyFlow.Call ? "Target" : "Effective address";
+                return $"{targetKind}: {Code(Hex(target, 4))}";
             }
 
             string kind = instruction.PostbyteReference == PostbyteReference.Pointer ? "Pointer address" : "Effective address";
@@ -624,7 +625,7 @@ internal static partial class InstructionInstance
         "BMI" or "LBMI" => "MI",
         "BPL" or "LBPL" => "PL",
         "BVC" or "LBVC" => "VC",
-        "BVS" or "LBVS" => "VS",
+        "BVS" or "LBVS" or "RSTV" => "VS",
         "BRA" or "LBRA" => "AL",
         "BRN" or "LBRN" => "NEVER",
         _ => null

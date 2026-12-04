@@ -306,6 +306,7 @@ public sealed partial class LanguageAnalysisTests
                 .org $3000
                     cpi 6
                     jnz I8085Done
+                    rstv
                 I8085Done:
                     nop
 
@@ -315,6 +316,10 @@ public sealed partial class LanguageAnalysisTests
                     bhi MDone
                     lda <$12
                     lda [5,y]
+                    lda $4100,pcr
+                    jmp $4100,pcr
+                    jsr $4100,pcr
+                    lda [$4100,pcr]
                     cmpx >$9000
                     bne MDone
                     cmpa 5,y
@@ -433,6 +438,12 @@ public sealed partial class LanguageAnalysisTests
 
             (await HoverAt("lda [5,y]")).Should().Contain("indexed `,R` / `[...]`")
                 .And.Contain("Effective address depends on the indexed operand");
+
+            (await HoverAt("lda $4100,pcr")).Should().Contain("Effective address: `$4100`").And.NotContain("Target:");
+            (await HoverAt("jmp $4100,pcr")).Should().Contain("Target: `$4100`");
+            (await HoverAt("jsr $4100,pcr")).Should().Contain("Target: `$4100`");
+            (await HoverAt("lda [$4100,pcr]")).Should().Contain("Pointer address").And.NotContain("Target:");
+            (await HoverAt("rstv")).Should().Contain("Taken when V is set.").And.Contain("Target: `$0040`");
 
             (await HoverAt("bne MDone")).Should().Contain("X ≠ the word at `>$9000`");
             (await HoverAt("beq MDone")).Should().Contain("A = the byte addressed by `5,y`");

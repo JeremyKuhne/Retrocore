@@ -106,8 +106,10 @@ internal sealed class HoverHandler
         string mnemonic = word.Word.EndsWith(".w", StringComparison.OrdinalIgnoreCase) ? word.Word[..^2] : word.Word;
 
         // An assembled instruction is described as it is, with its operand; a mnemonic not yet assembled, by its forms.
+        // An analysis older than an edit anywhere in its files may have the line at another address or for another
+        // CPU, so only the current one describes it.
         string? instance = null;
-        if (operation && !expanded && analysis is not null)
+        if (operation && !expanded && analysis is not null && _workspace.IsCurrent(analysis, path))
         {
             instance = InstructionInstance.Describe(
                 analysis, TargetName(analysis.Root), () => OtherBuilds(analysis, path, line), path, line, mnemonic, lines[line]);

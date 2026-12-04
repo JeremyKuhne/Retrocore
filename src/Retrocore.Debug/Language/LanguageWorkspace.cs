@@ -286,6 +286,20 @@ internal sealed partial class LanguageWorkspace
     }
 
     /// <summary>
+    ///  Gets whether an analysis is of a file's root as it is now: the latest, with no newer one scheduled or running.
+    /// </summary>
+    /// <param name="analysis">The analysis, as <see cref="AnalysisOf"/> gave it.</param>
+    /// <param name="path">The full path.</param>
+    /// <returns>Whether no edit since has yet to be analyzed.</returns>
+    internal bool IsCurrent(SourceAnalysis analysis, string path)
+    {
+        string root = RootOf(path);
+        return !_inFlight.ContainsKey(root)
+            && _analyses.TryGetValue(root, out SourceAnalysis? latest)
+            && ReferenceEquals(latest, analysis);
+    }
+
+    /// <summary>
     ///  Gets the analysis a file belongs to, waiting for its first assembly when it has none yet.
     /// </summary>
     /// <remarks>

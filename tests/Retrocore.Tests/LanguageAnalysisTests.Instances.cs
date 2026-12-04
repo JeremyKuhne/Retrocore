@@ -101,6 +101,12 @@ public sealed partial class LanguageAnalysisTests
             bmi Grid
             rts
 
+        ;; Data that reads as a compare.
+        Table:
+            .byte $C9, $05
+            bne Table
+            rts
+
         .cpu Wdc65C02
 
         ;; The 65C02 sets the flags from the decimal result too.
@@ -176,6 +182,15 @@ public sealed partial class LanguageAnalysisTests
 
             (await HoverAt("bmi Grid")).Should().Contain("After `SBC #1`, taken when bit 7 of the result is set, in binary mode.");
             (await HoverAt("sbc #2")).Should().Contain("- **N**: bit 7 of the result").And.NotContain("binary mode");
+            (await HoverAt("bne Table")).Should().NotContain("taken when", ".byte $C9, $05 is data, not a compare");
+
+            // An edit to another line leaves this line's text alone but moves it: the hover doesn't describe it at its
+            // old address while the new analysis is pending (the mnemonic's forms stand in, with the line's bytes from
+            // the last analysis, as before), and does at the new one after it.
+            workspace.Update(path, text.Replace(".org $0300", ".org $0400", StringComparison.Ordinal));
+            (await HoverAt("inc TextPointer")).Should().NotContain("At `$0314`");
+            await workspace.IdleAsync(path, CancellationToken.None);
+            (await HoverAt("inc TextPointer")).Should().Contain("At `$0414` in Probe.asm");
 
             // An edit that does not assemble leaves the last good analysis, whose lines are not the text's now.
             workspace.Update(path, $"    lda Undefined\n{text}");

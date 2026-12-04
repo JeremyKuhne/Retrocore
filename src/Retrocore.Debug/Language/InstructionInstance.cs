@@ -112,18 +112,30 @@ internal static partial class InstructionInstance
     private static ReadOnlySpan<byte> Bytes(SourceAnalysis analysis, AssemblySourceMapEntry entry) =>
         analysis.Result.Sections[entry.Section].Bytes.Span.Slice(entry.Offset, entry.Size);
 
-    // The 6502 family instruction a statement wrote, or null for data or another CPU's.
+    // The 6502 family instruction a statement wrote, or null for data (even data whose bytes decode as an instruction,
+    // as .byte $C9,$05 does) or another CPU's.
     private static DisassembledInstruction? Decode(SourceAnalysis analysis, AssemblySourceMapEntry entry)
     {
         if (entry.InstructionSet is not { IsMacroOnly: false } set
             || !ReferenceEquals(set.Description, M6502Isa.Description)
             || !Disassembler.TryDecode(Bytes(analysis, entry), (ushort)entry.Address, set, out DisassembledInstruction instruction)
-            || instruction.Size != entry.Size)
+            || instruction.Size != entry.Size
+            || !WrittenAs(entry, instruction))
         {
             return null;
         }
 
         return instruction;
+    }
+
+    // Whether a statement was written as the instruction it assembled to: its operation is the mnemonic, with any width
+    // suffix such as LDA.W.
+    private static bool WrittenAs(AssemblySourceMapEntry entry, in DisassembledInstruction instruction)
+    {
+        string operation = entry.Operation;
+        int suffix = operation.IndexOf('.', 1);
+        if (suffix > 0) { operation = operation[..suffix]; }
+        return operation.Equals(instruction.Mnemonic, StringComparison.OrdinalIgnoreCase);
     }
 
     // What the operand is, where the line names it: an immediate's value in each base, and as a character; a

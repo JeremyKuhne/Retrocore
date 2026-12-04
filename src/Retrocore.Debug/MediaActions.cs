@@ -470,7 +470,7 @@ internal static partial class MediaActions
             saved(path, codec.Format, encoded.IsLossless);
             // A lossy save's version is the whole disk, not the file it wrote; a disk the machine ejected is labelled by
             // its own image, not the drive's disk.
-            string label = ReferenceEquals((device as IMediumSlot)?.Medium, disk) && device.Media is { } media ? media.Label : path;
+            string label = ReferenceEquals((device as IMediumSlot)?.Medium, disk) && device.Media is { } media ? media.Label : Path.GetFileName(path);
             KeeperOf(device)?.Saved(device, disk, label, snapshot, encoded.IsLossless ? now : null);
         }
 

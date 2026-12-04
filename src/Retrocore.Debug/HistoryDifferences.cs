@@ -171,10 +171,10 @@ internal static class HistoryDifferences
     private static ReadOnlySpan<byte> Unit(ReadOnlySpan<byte> image, int offset, int size) =>
         offset >= image.Length ? [] : image.Slice(offset, Math.Min(size, image.Length - offset));
 
-    // The track a quarter track reads as: 17 for quarters 67 to 69, 17.5 for quarter 70.
+    // The track a quarter track reads as: 17 for quarters 67 to 69, 17.5 for quarter 70, and 39 for 159, the last.
     private static string TrackName(int quarter) => quarter % 4 == 2
         ? (quarter / 4.0).ToString("0.#", CultureInfo.InvariantCulture)
-        : ((quarter + 1) / 4).ToString(CultureInfo.InvariantCulture);
+        : Math.Min((quarter + 1) / 4, 39).ToString(CultureInfo.InvariantCulture);
 
     // Where a WOZ2 keeps its lock, its track map and its track descriptors.
     private static (bool Locked, int Map, int Tracks)? Woz(ReadOnlySpan<byte> image)

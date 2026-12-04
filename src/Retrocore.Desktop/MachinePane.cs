@@ -477,13 +477,11 @@ internal sealed class MachinePane : ScrollViewer
         switch (action?.Value)
         {
             case "restore":
+                // Through media's answers: a changed disk the history does not keep is asked about first.
                 JsonObject? restored = null;
-                Try(() => restored = _session.Device(device.Id, "restoreVersion", new JsonObject
-                {
-                    ["version"] = id, ["generation"] = device.Generation, ["supportsRetrocoreMedia"] = 1
-                }));
-
-                if (restored?["undo"]?.GetValue<string>() is { } undo)
+                JsonObject restore = new() { ["version"] = id, ["generation"] = device.Generation };
+                bool done = await Send(args => restored = _session.Device(device.Id, "restoreVersion", args), restore);
+                if (done && restored?["undo"]?.GetValue<string>() is { } undo)
                 {
                     _window.Notify($"Restored the {Medium(device)} in {device.Info.Name} to {picked.Label}.", "info",
                         [("Undo", () => Act(device, "undo", new JsonObject { ["medium"] = undo }))]);

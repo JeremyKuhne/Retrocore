@@ -67,7 +67,7 @@ test("the gear lists the disk's own choices, clearing and the settings", () => {
     assert.deepEqual(historyChoices("work.woz", { ...list, enabled: false, own: null }, false).map(choice => choice.action), ["on", "clear", "settings"]);
 });
 
-test("the Drives view's menus match the words the rows carry", async () => {
+test("no menu's when clause has a backspace, and Pin matches an unpinned version's row", async () => {
     const { readFile } = await import("node:fs/promises");
     const path = await import("node:path");
     const manifest = JSON.parse(await readFile(path.join(__dirname, "..", "..", "package.json"), "utf8")) as {

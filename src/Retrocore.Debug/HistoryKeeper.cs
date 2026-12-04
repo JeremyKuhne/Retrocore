@@ -35,6 +35,9 @@ internal sealed class HistoryKeeper : DisposableBase
     // versions the history took are here, and a clear forgets them all.
     private ConditionalWeakTable<IMedium, StrongBox<long>> _kept = [];
 
+    // Each medium the keeper has seen, which a clear does not forget, so a disk is kept as it went in only once.
+    private readonly ConditionalWeakTable<IMedium, object> _seen = [];
+
     // Each history's own choice, as last read or set, so the store is not read for every look.
     private readonly ConcurrentDictionary<Guid, bool?> _own = [];
     private long _thinnedAt = Environment.TickCount64;
@@ -146,10 +149,12 @@ internal sealed class HistoryKeeper : DisposableBase
 
         void Consider(IDevice device, IMedium medium, string label, bool ejected)
         {
-            // A disk whose history is off is not looked at: turned on, it is kept as it is then.
+            // A disk whose history is off is not kept: turned on, it is kept at the next checkpoint as it is then.
+            bool first = !_seen.TryGetValue(medium, out _);
+            _seen.AddOrUpdate(medium, medium);
             if (!IsOn(MediaActions.HistoryId(medium, device, RecoveryId))) { return; }
 
-            bool first = !_kept.TryGetValue(medium, out StrongBox<long>? last);
+            _kept.TryGetValue(medium, out StrongBox<long>? last);
             if (last is not null && last.Value == medium.Version) { return; }
             if (!first && why == "look") { return; }
 
@@ -199,7 +204,11 @@ internal sealed class HistoryKeeper : DisposableBase
     ///  Records a medium as kept as it is, as a disk a restore made a version the history has.
     /// </summary>
     /// <param name="medium">The medium.</param>
-    internal void Seen(IMedium medium) => _kept.AddOrUpdate(medium, new StrongBox<long>(medium.Version));
+    internal void Seen(IMedium medium)
+    {
+        _seen.AddOrUpdate(medium, medium);
+        _kept.AddOrUpdate(medium, new StrongBox<long>(medium.Version));
+    }
 
     /// <summary>
     ///  Keeps a version written over a disk's image (Restore to Image) as the one the image now matches.
@@ -216,8 +225,8 @@ internal sealed class HistoryKeeper : DisposableBase
     }
 
     /// <summary>
-    ///  Forgets which versions each medium was kept as, as a history is cleared or turned on, so the next look or
-    ///  drop keeps each again.
+    ///  Forgets which versions each medium was kept as, as a history is cleared or turned on, so the next checkpoint
+    ///  or drop keeps each again, as a checkpoint or a drop rather than as it went in.
     /// </summary>
     internal void Forget() => _kept = [];
 

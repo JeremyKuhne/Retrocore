@@ -549,10 +549,11 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
     private async versions(device: Device): Promise<Node[]> {
         const list = await this.listHistory(device);
         if (list === undefined) return [];
-        const had = this.listed(device)?.versions.length;
+        const had = this.histories.get(device.id);
         this.histories.set(device.id, list);
-        // The row's count comes from the list, so the row is drawn again once it is known or has changed.
-        if (had !== list.versions.length) setTimeout(() => this.changed.fire(undefined), 0);
+        // The row's count comes from the list, so the view is drawn again once it is known or has changed, and only
+        // then, so a redraw that lists the same versions again draws nothing more.
+        if (had?.history !== list.history || had.versions.length !== list.versions.length) setTimeout(() => this.changed.fire(undefined), 0);
         return list.versions.map((version, index) => ({ version, device, previous: index + 1 < list.versions.length }));
     }
 }

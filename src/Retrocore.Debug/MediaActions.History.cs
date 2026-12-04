@@ -27,8 +27,8 @@ internal static partial class MediaActions
     // machine runs, reads the store at most every two seconds for it.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, (bool? Own, long At)> s_ownChoices = [];
 
-    // The recovery id of each drive's machine, which names the history of a disk its launch built: a keeper's, or the
-    // off machine's, which has none.
+    // The recovery id of each drive's machine, which names the history of a disk its launch built: its launch's, whether
+    // or not the machine has a keeper.
     private static readonly ConditionalWeakTable<IDevice, string> s_machineIds = [];
 
     // What keeps each drive's history, in a host whose machine keeps a journal for its session.
@@ -46,8 +46,8 @@ internal static partial class MediaActions
     }
 
     /// <summary>
-    ///  Records the recovery id of a machine with no keeper, as the off machine's, so a disk its launch built has the
-    ///  history of its drive in that machine.
+    ///  Records the recovery id of a machine's launch, whether or not the machine has a keeper (the off machine has
+    ///  none), so a disk its launch built has the history of its drive in that machine.
     /// </summary>
     /// <param name="devices">The machine's devices.</param>
     /// <param name="recoveryId">Its recovery id, or null for none.</param>

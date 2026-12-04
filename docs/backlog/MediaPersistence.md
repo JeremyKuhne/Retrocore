@@ -1154,12 +1154,14 @@ After the reviews:
      `retrocore.media.history.size` go with each launch and to a running session as they change. Retrocore Desktop's
      menu of a drive that saves has **Show History...**: a version restored to the drive, with Undo, pinned or
      unpinned, or deleted.
-   - **Tests.** `MediaHistoryTests` (shared chunks and the same snapshot once; a chunk gone reported, not failed;
-     interrupted chunk and manifest writes cleaned after the grace window, and a new version keeping unnamed chunks;
-     thinning by period; pinned versions over the target reported; two hosts adding, pinning, thinning and clearing at
-     once; a running disk restored to any version, compared, pinned, labelled and deleted, with Undo; a version saved
-     as another image and over its own; history off still journalling and backing up; an off machine listing the running
-     machine's history and restoring a TRS-80 disk to each version, adding none), and the extension's `history.test.ts`.
+   - **Tests.** `MediaHistoryTests` (shared chunks and the same snapshot once; a WOZ disk's versions differing by whole
+     track; a manifest whose length is not its chunks' unreadable; a chunk gone reported, not failed; interrupted chunk
+     and manifest writes cleaned after the grace window, and a new version keeping unnamed chunks; thinning by period;
+     pinned versions over the target reported; two hosts adding, pinning, thinning and clearing at once; a running disk
+     restored to any version, compared, pinned, labelled and deleted, with Undo; a version saved as another image and
+     over its own, which is then the image's `saved` version; a disk changed while its history was off kept before a
+     restore drops it; history off still journalling and backing up; an off machine listing the running machine's
+     history and restoring a TRS-80 disk to each version, adding none), and the extension's `history.test.ts`.
    - **Left for later.** The built disk's notice as a launch rebuilds a disk the last run changed (**Save Disk As...**,
      with a `rebuilt` version); the history keeps that disk's versions under its drive meanwhile. A revision of an image
      written outside Retrocore that a save replaces is kept only as the save's one backup, not as a version. Chunks are

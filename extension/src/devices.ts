@@ -553,7 +553,7 @@ class DriveTree implements vscode.TreeDataProvider<Node> {
         this.histories.set(device.id, list);
         // The row's count comes from the list, so the view is drawn again once it is known or has changed, and only
         // then, so a redraw that lists the same versions again draws nothing more.
-        if (had?.history !== list.history || had.versions.length !== list.versions.length) setTimeout(() => this.changed.fire(undefined), 0);
+        if (had === undefined || had.history !== list.history || had.versions.length !== list.versions.length) setTimeout(() => this.changed.fire(undefined), 0);
         return list.versions.map((version, index) => ({ version, device, previous: index + 1 < list.versions.length }));
     }
 }

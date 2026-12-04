@@ -91,6 +91,7 @@ internal static partial class MediaActions
             JsonObject entry = new()
             {
                 ["drive"] = device.Id,
+                ["history"] = $"{HistoryId(medium, device, recoveryId: null):N}",
                 ["label"] = label,
                 ["format"] = format,
                 ["source"] = new JsonObject
@@ -114,15 +115,21 @@ internal static partial class MediaActions
             long version = medium.Version;
             if (!whole && journal.Holds(source.Id, version))
             {
-                disks.Add(new(source.Id, medium.GetType().Name, version, Snapshot: null, entry));
+                disks.Add(new(source.Id, medium.GetType().Name, version, Snapshot: null, entry) { Disk = medium });
             }
             else if (writing && idle)
             {
-                disks.Add(new(source.Id, medium.GetType().Name, version, Snapshot: null, entry, Waiting: true));
+                disks.Add(new(source.Id, medium.GetType().Name, version, Snapshot: null, entry, Waiting: true)
+                {
+                    Disk = medium
+                });
             }
             else
             {
-                disks.Add(new(source.Id, medium.GetType().Name, version, medium.Snapshot(), entry, MidWrite: writing));
+                disks.Add(new(source.Id, medium.GetType().Name, version, medium.Snapshot(), entry, MidWrite: writing)
+                {
+                    Disk = medium
+                });
             }
         }
     }
@@ -246,6 +253,11 @@ internal static partial class MediaActions
                 medium.MarkChanged();
                 Keep(medium, from);
                 s_recovered.AddOrUpdate(medium, from);
+                if (Guid.TryParseExact(disk.String("history") ?? "", "N", out Guid history))
+                {
+                    s_histories.AddOrUpdate(medium, new StrongBox<Guid>(history));
+                }
+
                 if (outside is not null)
                 {
                     s_ejected.GetValue(device, _ => []).Add(outside);

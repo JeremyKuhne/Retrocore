@@ -1,0 +1,196 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Globalization;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Debug;
+
+/// <summary>
+///  One version in a medium's history: its manifest, which names the chunks its snapshot is made of.
+/// </summary>
+/// <param name="Id">Its id, which sorts as its time does, such as <c>20261204T101530123-3f9c1a2b</c>.</param>
+/// <param name="Medium">The history it belongs to.</param>
+/// <param name="When">When it was taken, in UTC.</param>
+/// <param name="Why">
+///  What took it: <c>inserted</c>, <c>saved</c>, <c>checkpoint</c>, <c>stopped</c>, <c>reverted</c>,
+///  <c>restored</c>, <c>discarded</c>, <c>ejected</c> or <c>rebuilt</c>.
+/// </param>
+/// <param name="Type">What kind of medium it is, such as <c>WozDisk</c>, to read it back as.</param>
+/// <param name="Kind">The kind of lossless image its snapshot is, such as <c>woz2</c>.</param>
+/// <param name="WriteProtected">The medium's lock when it was taken.</param>
+/// <param name="Length">The snapshot's length in bytes.</param>
+/// <param name="Chunks">Its chunks, in order, by their SHA-256.</param>
+internal sealed record HistoryVersion(
+    string Id,
+    Guid Medium,
+    DateTime When,
+    string Why,
+    string Type,
+    string Kind,
+    bool WriteProtected,
+    long Length,
+    IReadOnlyList<string> Chunks)
+{
+    /// <summary>
+    ///  Gets the machine that took it, as its launch or settings name it.
+    /// </summary>
+    internal string? Machine { get; init; }
+
+    /// <summary>
+    ///  Gets the drive it was in, by its device id, such as <c>disk0</c>.
+    /// </summary>
+    internal string? Drive { get; init; }
+
+    /// <summary>
+    ///  Gets the disk's label as its drive showed it, such as <c>work.woz</c>.
+    /// </summary>
+    internal string? Disk { get; init; }
+
+    /// <summary>
+    ///  Gets the image file this version is the same as, as it was loaded or saved: its path and SHA-256; or null.
+    /// </summary>
+    internal (string Path, string Sha256)? Image { get; init; }
+
+    /// <summary>
+    ///  Gets whether the user pinned it, so thinning never drops it.
+    /// </summary>
+    internal bool Pinned { get; init; }
+
+    /// <summary>
+    ///  Gets the label the user gave it, such as <c>before FORMAT</c>, or null.
+    /// </summary>
+    internal string? Label { get; init; }
+
+    /// <summary>
+    ///  Gets what changed since the version before it, as <c>{ unit, count, summary }</c>, or null when there was none.
+    /// </summary>
+    internal JsonObject? Differences { get; init; }
+
+    /// <summary>
+    ///  Gets whether a string is a version id this store makes, so one from a request names no other file.
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <returns>True when it is one.</returns>
+    internal static bool IsId(string? id)
+    {
+        if (id is not { Length: 27 } || id[8] != 'T' || id[18] != '-') { return false; }
+        for (int index = 0; index < id.Length; index++)
+        {
+            char character = id[index];
+            bool ok = index switch
+            {
+                8 or 18 => true,
+                < 18 => char.IsAsciiDigit(character),
+                _ => char.IsAsciiHexDigitLower(character) || char.IsAsciiDigit(character),
+            };
+
+            if (!ok) { return false; }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///  Makes a new version id for a time.
+    /// </summary>
+    /// <param name="when">The time, in UTC.</param>
+    /// <returns>The id.</returns>
+    internal static string NewId(DateTime when) =>
+        $"{when.ToString("yyyyMMdd'T'HHmmssfff", CultureInfo.InvariantCulture)}-{Convert.ToHexStringLower(Guid.NewGuid().ToByteArray().AsSpan(0, 4))}";
+
+    /// <summary>
+    ///  Writes the manifest as it is kept in the store.
+    /// </summary>
+    /// <returns>The manifest.</returns>
+    internal JsonObject ToManifest()
+    {
+        JsonObject json = Describe();
+        json["format"] = 1;
+        json["type"] = Type;
+        json["kind"] = Kind;
+        json["chunks"] = new JsonArray([.. Chunks.Select(chunk => (JsonNode)chunk)]);
+        return json;
+    }
+
+    /// <summary>
+    ///  Writes the version as the protocol lists it, without its chunks.
+    /// </summary>
+    /// <returns>Its description.</returns>
+    internal JsonObject Describe()
+    {
+        JsonObject json = new()
+        {
+            ["id"] = Id,
+            ["medium"] = $"{Medium:N}",
+            ["when"] = When.ToString("O", CultureInfo.InvariantCulture),
+            ["why"] = Why,
+            ["machine"] = Machine,
+            ["drive"] = Drive,
+            ["disk"] = Disk,
+            ["writeProtected"] = WriteProtected,
+            ["length"] = Length,
+            ["pinned"] = Pinned,
+            ["label"] = Label,
+            ["differences"] = Differences?.DeepClone(),
+        };
+
+        if (Image is { } image) { json["image"] = new JsonObject { ["path"] = image.Path, ["sha256"] = image.Sha256 }; }
+        return json;
+    }
+
+    /// <summary>
+    ///  Reads a manifest as <see cref="ToManifest"/> writes it.
+    /// </summary>
+    /// <param name="json">The manifest.</param>
+    /// <returns>The version.</returns>
+    /// <exception cref="InvalidDataException">The manifest is not one.</exception>
+    internal static HistoryVersion FromManifest(JsonObject json)
+    {
+        try
+        {
+            string id = json.String("id") is { } named && IsId(named) ? named : throw new InvalidDataException("It has no id.");
+            List<string> chunks = [];
+            foreach (JsonNode? chunk in json["chunks"] as JsonArray ?? throw new InvalidDataException("It names no chunks."))
+            {
+                string hash = chunk?.GetValue<string>() ?? "";
+                if (!IsHash(hash)) { throw new InvalidDataException("A chunk it names is not a SHA-256."); }
+                chunks.Add(hash);
+            }
+
+            JsonObject? image = json["image"] as JsonObject;
+            return new(
+                id,
+                Guid.ParseExact(json.String("medium") ?? "", "N"),
+                DateTime.Parse(json.String("when") ?? "", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ToUniversalTime(),
+                json.String("why") ?? "",
+                json.String("type") ?? throw new InvalidDataException("It names no type."),
+                json.String("kind") ?? throw new InvalidDataException("It names no kind."),
+                json.Bool("writeProtected") == true,
+                json.Long("length") ?? throw new InvalidDataException("It has no length."),
+                chunks)
+            {
+                Machine = json.String("machine"),
+                Drive = json.String("drive"),
+                Disk = json.String("disk"),
+                Image = image?.String("path") is { } path && image.String("sha256") is { } sha ? (path, sha) : null,
+                Pinned = json.Bool("pinned") == true,
+                Label = json.String("label"),
+                Differences = json["differences"] is JsonObject differences ? (JsonObject)differences.DeepClone() : null,
+            };
+        }
+        catch (Exception exception) when (exception is FormatException or InvalidOperationException or ArgumentException)
+        {
+            throw new InvalidDataException(exception.Message, exception);
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether a string is a chunk's name: a SHA-256 in lower-case hexadecimal.
+    /// </summary>
+    /// <param name="hash">The string.</param>
+    /// <returns>True when it is.</returns>
+    internal static bool IsHash(string hash) =>
+        hash.Length == 64 && hash.All(character => char.IsAsciiDigit(character) || character is >= 'a' and <= 'f');
+}

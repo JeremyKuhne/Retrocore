@@ -163,6 +163,8 @@ internal static class DeviceJson
             {
                 json["source"] = new JsonObject { ["kind"] = "built", ["saves"] = false };
             }
+
+            if (MediaActions.HistoryState(device) is { } history) { json["history"] = history; }
         }
 
         return json;

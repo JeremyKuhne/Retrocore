@@ -26,4 +26,10 @@ internal sealed record JournalDisk(
     MediumSnapshot? Snapshot,
     JsonObject Entry,
     bool MidWrite = false,
-    bool Waiting = false);
+    bool Waiting = false)
+{
+    /// <summary>
+    ///  Gets the medium itself, as the media history keeps the snapshot taken of it.
+    /// </summary>
+    internal IMedium? Disk { get; init; }
+}

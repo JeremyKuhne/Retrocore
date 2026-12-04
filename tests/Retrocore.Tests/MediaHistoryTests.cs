@@ -1,0 +1,525 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Debug;
+using Retrocore.Machines.Apple2;
+using Retrocore.Media;
+using Retrocore.Media.Floppy;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Tests;
+
+/// <summary>
+///  The media history, as the media persistence plan's fifth phase has it: versions kept in chunks named by their
+///  SHA-256 under a short store lock, a grace window before an unnamed chunk goes, a reader that reports what is gone,
+///  thinning to a target, and a disk restored to any version, running or off.
+/// </summary>
+[TestClass]
+public sealed class MediaHistoryTests
+{
+    private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
+    private static readonly Lazy<Apple2Roms> s_roms = new(() => SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs));
+    private static string s_root = "";
+
+    /// <summary>
+    ///  Makes the tests' folder.
+    /// </summary>
+    /// <param name="context">The test context.</param>
+    [ClassInitialize]
+    public static void Initialize(TestContext context)
+    {
+        _ = context;
+        s_root = Path.Join(Path.GetTempPath(), $"retrocore-history-{Environment.ProcessId}");
+        Directory.CreateDirectory(s_root);
+    }
+
+    /// <summary>
+    ///  Removes the tests' folder.
+    /// </summary>
+    [ClassCleanup]
+    public static void Cleanup() => Directory.Delete(s_root, recursive: true);
+
+    /// <summary>
+    ///  Versions share the chunks they have in common, the same snapshot twice is one version, and each reads back as
+    ///  it was, with what changed since the one before it.
+    /// </summary>
+    [TestMethod]
+    public void VersionsShareChunksAndReadBack()
+    {
+        MediaHistory store = Store(out _);
+        Guid medium = Guid.NewGuid();
+        byte[] first = Bytes(64 * 1024, seed: 1);
+        byte[] second = (byte[])first.Clone();
+        second[5000] ^= 0xFF;
+
+        HistoryVersion one = store.Add(medium, "Test", Snapshot(first), "inserted") ?? throw new InvalidOperationException("No version.");
+        store.Add(medium, "Test", Snapshot(first), "checkpoint").Should().BeNull("the same snapshot again needs no version");
+        HistoryVersion two = store.Add(medium, "Test", Snapshot(second), "checkpoint") ?? throw new InvalidOperationException("No version.");
+
+        Chunks(store).Should().HaveCount(17, "16 chunks are shared and one differs");
+        store.Read(one).Image.ToArray().Should().Equal(first);
+        store.Read(two).Image.ToArray().Should().Equal(second);
+        two.Differences?.String("summary").Should().Be("bytes 5000");
+        store.Versions(medium).Select(version => version.Id).Should().Equal(two.Id, one.Id);
+    }
+
+    /// <summary>
+    ///  A version whose chunk is gone is listed, says how much is gone, and is refused when read, rather than failing
+    ///  the history.
+    /// </summary>
+    [TestMethod]
+    public void AVersionWithAChunkGoneIsReportedNotFailed()
+    {
+        MediaHistory store = Store(out _);
+        Guid medium = Guid.NewGuid();
+        HistoryVersion version = store.Add(medium, "Test", Snapshot(Bytes(10_000, seed: 2)), "inserted") ?? throw new InvalidOperationException("No version.");
+        File.Delete(Chunks(store).First(chunk => Path.GetFileName(chunk) == version.Chunks[1]));
+
+        store.Versions(medium).Should().ContainSingle();
+        store.Missing(version).Should().Be(1);
+        Action read = () => store.Read(version);
+        read.Should().Throw<InvalidDataException>().WithMessage("1 of the 3 parts of this version are gone*");
+    }
+
+    /// <summary>
+    ///  Interrupted writes leave nothing a reader takes for a version: a manifest left half written is told as
+    ///  unreadable, a temporary file is not a version, and chunks no manifest names stay through the grace window and go
+    ///  after it. A version whose chunks were left unnamed meanwhile keeps them.
+    /// </summary>
+    [TestMethod]
+    public void InterruptedChunkAndManifestWritesAreCleanedAfterTheGraceWindow()
+    {
+        DateTime now = DateTime.UtcNow;
+        MediaHistory store = Store(out string root, () => now);
+        Guid medium = Guid.NewGuid();
+        HistoryVersion kept = store.Add(medium, "Test", Snapshot(Bytes(8192, seed: 3)), "inserted") ?? throw new InvalidOperationException("No version.");
+        string folder = Path.Join(root, "Media", $"{medium:N}");
+
+        // A manifest torn as it was written, and a temporary one left by a crash before its move.
+        File.WriteAllText(Path.Join(folder, "20260101T000000000-00000000.json"), "{ \"id\": ");
+        File.WriteAllText(Path.Join(folder, $"20260101T000000001-00000000.json.{Guid.NewGuid():N}.tmp"), "{}");
+
+        // A version's chunks written, its manifest never published.
+        string orphan = Path.Join(root, "Chunks", "ab", "ab" + new string('0', 62));
+        Directory.CreateDirectory(Path.Join(root, "Chunks", "ab"));
+        File.WriteAllBytes(orphan, [1, 2, 3]);
+
+        List<string> unreadable = [];
+        store.Versions(medium, unreadable).Should().ContainSingle().Which.Id.Should().Be(kept.Id);
+        unreadable.Should().ContainSingle();
+
+        store.Thin(long.MaxValue);
+        File.Exists(orphan).Should().BeTrue("a chunk no manifest names is kept for an hour, for a version still being written");
+
+        now += TimeSpan.FromHours(2);
+        store.Thin(long.MaxValue);
+        File.Exists(orphan).Should().BeFalse("after the grace window it goes");
+        Directory.EnumerateFiles(folder, "*.tmp").Should().BeEmpty();
+        store.Read(kept).Image.Length.Should().Be(8192, "the chunks a manifest names stay");
+
+        // A deleted version's chunks, unnamed and past the grace window, are kept by a new version that uses them.
+        store.Delete(medium, kept.Id);
+        foreach (string chunk in Chunks(store)) { File.SetLastWriteTimeUtc(chunk, now - TimeSpan.FromHours(3)); }
+        HistoryVersion again = store.Add(medium, "Test", Snapshot(Bytes(8192, seed: 3)), "inserted") ?? throw new InvalidOperationException("No version.");
+        store.Thin(long.MaxValue);
+        store.Read(again).Image.Length.Should().Be(8192);
+    }
+
+    /// <summary>
+    ///  Thinning keeps every version from the last hour, the newest of each hour for the last day, of each day for the
+    ///  last month and of each week before that.
+    /// </summary>
+    [TestMethod]
+    public void ThinningKeepsTheNewestOfEachPeriod()
+    {
+        DateTime start = new(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+        DateTime now = start;
+        MediaHistory store = Store(out _, () => now);
+        Guid medium = Guid.NewGuid();
+        TimeSpan[] ages =
+        [
+            TimeSpan.FromDays(40) + TimeSpan.FromHours(1),
+            TimeSpan.FromDays(40),                          // the same day and week: the newer of the two stays
+            TimeSpan.FromDays(10) + TimeSpan.FromHours(4),
+            TimeSpan.FromDays(10),                          // the same day: the newer stays
+            TimeSpan.FromHours(5) + TimeSpan.FromMinutes(20),
+            TimeSpan.FromHours(5) + TimeSpan.FromMinutes(10), // the same hour: the newer stays
+            TimeSpan.FromMinutes(30),
+            TimeSpan.FromMinutes(10),
+            TimeSpan.Zero,
+        ];
+
+        List<HistoryVersion> versions = [];
+        for (int index = 0; index < ages.Length; index++)
+        {
+            now = start - ages[index];
+            versions.Add(store.Add(medium, "Test", Snapshot(Bytes(100, seed: 10 + index)), "checkpoint") ?? throw new InvalidOperationException("No version."));
+        }
+
+        now = start;
+        HistorySize size = store.Thin(long.MaxValue);
+        size.Dropped.Should().Be(3);
+        store.Versions(medium).Select(version => version.Id).Should().BeEquivalentTo(
+            new[]
+            {
+                versions[1], versions[3], versions[5], versions[6], versions[7], versions[8]
+            }.Select(version => version.Id));
+    }
+
+    /// <summary>
+    ///  Over its target, thinning drops the oldest versions it may, never a pinned one or a medium's newest, and says by
+    ///  how much what it keeps is over.
+    /// </summary>
+    [TestMethod]
+    public void PinnedVersionsOverTheTargetAreKeptAndReported()
+    {
+        MediaHistory store = Store(out _);
+        Guid medium = Guid.NewGuid();
+        List<HistoryVersion> versions = [];
+        for (int index = 0; index < 5; index++)
+        {
+            versions.Add(store.Add(medium, "Test", Snapshot(Bytes(16 * 1024, seed: 20 + index)), "checkpoint") ?? throw new InvalidOperationException("No version."));
+        }
+
+        store.Pin(medium, versions[1].Id, pinned: true, label: "before FORMAT").Label.Should().Be("before FORMAT");
+        HistorySize size = store.Thin(target: 1);
+        store.Versions(medium).Select(version => version.Id).Should().BeEquivalentTo(
+        [
+            versions[4].Id, versions[1].Id
+        ]);
+
+        size.Dropped.Should().Be(3);
+        store.Size(1).Bytes.Should().Be(32 * 1024);
+        size.Over.Should().Be((32 * 1024) - 1, "the pinned version and the newest are over the target, and must be kept");
+    }
+
+    /// <summary>
+    ///  Two hosts adding, pinning, thinning and clearing at once each leave every version they listed readable whole.
+    /// </summary>
+    [TestMethod]
+    public void TwoHostsAddThinAndClearAtOnce()
+    {
+        _ = Store(out string root);
+        Guid kept = Guid.NewGuid();
+        Guid cleared = Guid.NewGuid();
+        byte[] shared = Bytes(32 * 1024, seed: 30);
+
+        // Both media share most chunks, so a clear of one never takes a chunk the other names.
+        void Host(Guid medium, bool clears, int seed)
+        {
+            MediaHistory store = new(root);
+            Random random = new(seed);
+            for (int round = 0; round < 25; round++)
+            {
+                byte[] bytes = (byte[])shared.Clone();
+                bytes[random.Next(bytes.Length)] = (byte)random.Next(256);
+                HistoryVersion? version = store.Add(medium, "Test", Snapshot(bytes), "checkpoint");
+                if (version is not null && round % 5 == 0) { store.Pin(medium, version.Id, pinned: true, label: null); }
+                if (round % 7 == 0) { store.Thin(long.MaxValue); }
+                if (clears && round % 9 == 0) { store.Clear(medium); }
+            }
+        }
+
+        Parallel.Invoke(() => Host(kept, clears: false, seed: 1), () => Host(cleared, clears: true, seed: 2));
+        MediaHistory reader = new(root);
+        List<HistoryVersion> versions = reader.Versions(kept);
+        versions.Should().HaveCount(25);
+        foreach (HistoryVersion version in versions.Concat(reader.Versions(cleared)))
+        {
+            reader.Missing(version).Should().Be(0);
+            reader.Read(version).Image.Length.Should().Be(shared.Length);
+        }
+    }
+
+    /// <summary>
+    ///  A running disk's history: kept as it went in and at each checkpoint that changed it, compared by block,
+    ///  restored to any version with the disk it replaces kept for Undo, pinned, labelled and deleted.
+    /// </summary>
+    [TestMethod]
+    public void ARunningDiskRestoresToAnyVersion()
+    {
+        (Apple2Disk35Drive drive, string image) = Drive("running.po");
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe");
+        keeper.Look([drive]);
+        Write(drive, block: 7, 0x42);
+        keeper.Look([drive], why: "checkpoint");
+        Write(drive, block: 8, 0x43);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+
+        JsonArray versions = MediaActions.History(drive, []).Array("versions") ?? [];
+        versions.Select(version => version.String("why")).Should().Equal("checkpoint", "checkpoint", "inserted");
+        versions[0]?["differences"]?.String("summary").Should().Be("block 8");
+        versions[1]?["differences"]?.String("summary").Should().Be("block 7");
+        string inserted = versions[2].String("id") ?? "";
+        string first = versions[1].String("id") ?? "";
+        string second = versions[0].String("id") ?? "";
+
+        JsonObject compare = MediaActions.History(drive, new JsonObject
+        {
+            ["compare"] = new JsonObject
+            {
+                ["version"] = second, ["with"] = "previous"
+            }
+        });
+
+        compare.String("text").Should().Contain("Block 8").And.NotContain("Block 7");
+        JsonObject withDisk = MediaActions.History(drive, new JsonObject
+        {
+            ["compare"] = new JsonObject
+            {
+                ["version"] = inserted, ["with"] = "disk"
+            }
+        });
+
+        withDisk.Object("differences")?.String("summary").Should().Be("blocks 7-8");
+
+        // Restored to the first checkpoint, the disk is changed against its image, and Undo puts back the one it replaced.
+        IMedium before = drive.Medium ?? throw new InvalidOperationException("The drive is empty.");
+        JsonObject restored = MediaActions.Device(drive, "restoreVersion", Args(first)) ?? throw new InvalidOperationException("No answer.");
+        restored.String("outcome").Should().Be("restored");
+        Block(drive, 7).Should().AllBeEquivalentTo((byte)0x42);
+        Block(drive, 8).Should().NotBeEquivalentTo(Enumerable.Repeat((byte)0x43, 512));
+        drive.Media?.Changed.Should().BeTrue();
+        JsonObject undo = Speaking();
+        undo["medium"] = restored.String("undo");
+        MediaActions.Device(drive, "undo", undo)?.String("outcome").Should().Be("undone");
+        drive.Medium.Should().BeSameAs(before);
+
+        // The version as it went in is the image, so restoring it leaves the disk the same as its image.
+        JsonObject discard = Speaking();
+        discard["version"] = inserted;
+        MediaActions.Device(drive, "restoreVersion", discard);
+        drive.Media?.Changed.Should().BeFalse();
+        Block(drive, 7).Should().Equal(File.ReadAllBytes(image).AsSpan(7 * 512, 512).ToArray());
+
+        JsonObject pin = Args(first);
+        pin["pinned"] = true;
+        pin["label"] = "before FORMAT";
+        MediaActions.Device(drive, "pinVersion", pin)?["version"]?.String("label").Should().Be("before FORMAT");
+        MediaActions.Device(drive, "deleteVersion", Args(second))?.String("outcome").Should().Be("deleted");
+        MediaActions.History(drive, []).Array("versions")?.Select(version => version.String("id")).Should().NotContain(second);
+        MediaActions.History(drive, []).Array("versions")?.Single(version => version.String("id") == first).Bool("pinned").Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A version saves as another image, and Restore to Image writes it over the disk's own, as a save does, leaving
+    ///  the disk changed against it; Save As starts a fresh history.
+    /// </summary>
+    [TestMethod]
+    public void AVersionSavesAsAnImageAndRestoresToTheImage()
+    {
+        (Apple2Disk35Drive drive, string image) = Drive("toimage.po");
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe");
+        keeper.Look([drive]);
+        Write(drive, block: 3, 0x55);
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        string checkpoint = (MediaActions.History(drive, []).Array("versions") ?? [])[0].String("id") ?? "";
+        string history = MediaActions.HistoryState(drive)?.String("id") ?? "";
+
+        string copy = Path.Join(s_root, $"copy-{Guid.NewGuid():N}.po");
+        JsonObject saveAs = Args(checkpoint);
+        saveAs["path"] = copy;
+        MediaActions.Device(drive, "saveVersion", saveAs)?.String("outcome").Should().Be("saved");
+        File.ReadAllBytes(copy).AsSpan(3 * 512, 512).ToArray().Should().AllBeEquivalentTo((byte)0x55);
+        MediaActions.HistoryState(drive)?.String("id").Should().Be(history, "writing a version elsewhere leaves the disk's history");
+
+        // Back to the image as it went in, then the checkpoint over the image: the disk is changed against the file.
+        MediaActions.Device(drive, "revert", Speaking(), Machine(drive));
+        MediaActions.Device(drive, "saveVersion", Args(checkpoint))?.String("outcome").Should().Be("saved");
+        File.ReadAllBytes(image).AsSpan(3 * 512, 512).ToArray().Should().AllBeEquivalentTo((byte)0x55);
+        drive.Media?.Changed.Should().BeTrue("the disk is the image as it was, not the version written over it");
+
+        // Save As makes the disk another image's, with its own history.
+        string other = Path.Join(s_root, $"other-{Guid.NewGuid():N}.po");
+        JsonObject save = Speaking();
+        save["path"] = other;
+        MediaActions.Device(drive, "save", save)?.String("outcome").Should().Be("saved");
+        keeper.Flush();
+        MediaActions.HistoryState(drive)?.String("id").Should().NotBe(history);
+        (MediaActions.History(drive, []).Array("versions") ?? []).Select(version => version.String("why")).Should().Equal("saved");
+    }
+
+    /// <summary>
+    ///  With its history off, a disk keeps no versions, while the journal still keeps it and a save still keeps one
+    ///  backup.
+    /// </summary>
+    [TestMethod]
+    public void HistoryOffStillJournalsAndBacksUp()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("off.po");
+        string id = $"test-{Guid.NewGuid():N}";
+        using HistoryKeeper keeper = new(id, "Apple IIe");
+        keeper.Look([drive]);
+        keeper.Flush();
+        JsonObject off = Speaking();
+        off["enabled"] = false;
+        off["clear"] = true;
+        MediaActions.Device(drive, "history", off)?.Bool("enabled").Should().BeFalse();
+        MediaActions.HistoryState(drive)?.Bool("own").Should().BeFalse();
+
+        Write(drive, block: 2, 0x66);
+        RecoveryJournal journal = RecoveryJournal.Open(id, []) ?? throw new InvalidOperationException("The journal is taken.");
+        List<JournalDisk> disks = MediaActions.Journal([drive], journal);
+        keeper.Look([drive], disks, "checkpoint");
+        journal.Commit(disks, close: true);
+        keeper.Flush();
+
+        MediaActions.History(drive, []).Array("versions").Should().BeEmpty("the disk's history is off and was cleared");
+        disks.Where(disk => disk.Snapshot is not null).Should().ContainSingle("the journal still keeps the changed disk");
+        MediaActions.Device(drive, "save", Speaking())?.String("backup").Should().NotBeNull("a save still keeps one backup");
+    }
+
+    /// <summary>
+    ///  A disk restores to any version while its machine is off: the off machine lists the history the running machine
+    ///  kept, restores a version into the kept disk, which the journal then keeps, and restores the image's own version
+    ///  as the image, adding no version of its own.
+    /// </summary>
+    [TestMethod]
+    public void AnOffMachineRestoresToAnyVersion()
+    {
+        string id = $"test-{Guid.NewGuid():N}";
+        FloppyDisk blank = new();
+        foreach (int number in Enumerable.Range(1, 10))
+        {
+            blank.Add(0, 0, new FloppySector(0, 0, (byte)number, new byte[256], doubleDensity: false));
+        }
+
+        string image = Path.Join(s_root, $"off-{Guid.NewGuid():N}.dmk");
+        File.WriteAllBytes(image, DmkFormat.Write(blank));
+        JsonObject configuration = new()
+        {
+            ["machine"] = "trs80-model1", ["disks"] = new JsonArray(image), ["recoveryId"] = id
+        };
+
+        using (Trs80DebugTarget running = Trs80DebugTarget.Launch((JsonObject)configuration.DeepClone()))
+        using (HistoryKeeper keeper = new(id, "TRS-80 Model I"))
+        {
+            keeper.Look(running.Devices);
+            FloppyDisk disk = running.Machine.Drives[0].Disk ?? throw new InvalidOperationException("The drive is empty.");
+            disk.Write(disk.Track(0, 0)[4], [.. Enumerable.Repeat((byte)0x42, 256)], 0xFB);
+            keeper.Look(running.Devices, why: "checkpoint");
+            keeper.Flush();
+        }
+
+        JsonObject listed = OffMachine.History(new JsonObject
+        {
+            ["configuration"] = configuration.DeepClone(), ["arguments"] = new JsonObject
+            {
+                ["id"] = "disk0"
+            }
+        });
+
+        JsonArray versions = listed.Array("versions") ?? [];
+        versions.Select(version => version.String("why")).Should().Equal("checkpoint", "inserted");
+        versions[0]?["differences"]?.String("summary").Should().Be("track 0");
+        string checkpoint = versions[0].String("id") ?? "";
+        string inserted = versions[1].String("id") ?? "";
+
+        JsonObject restored = OffMachine.Change(Change(configuration, "restoreVersion", checkpoint));
+        restored.String("outcome").Should().Be("restored");
+        JsonObject media = Device(OffMachine.Describe(new JsonObject
+        {
+            ["configuration"] = configuration.DeepClone()
+        }), "disk0").Object("media") ?? [];
+
+        media.Bool("changed").Should().BeTrue("the journal keeps the restored disk");
+        media.Bool("kept").Should().BeTrue();
+
+        OffMachine.Change(Change(configuration, "restoreVersion", inserted)).String("outcome").Should().Be("restored");
+        media = Device(OffMachine.Describe(new JsonObject
+        {
+            ["configuration"] = configuration.DeepClone()
+        }), "disk0").Object("media") ?? [];
+
+        media.Bool("changed").Should().BeFalse("the version as it went in is the image");
+
+        OffMachine.History(new JsonObject
+        {
+            ["configuration"] = configuration.DeepClone(), ["arguments"] = new JsonObject
+            {
+                ["id"] = "disk0"
+            }
+        })
+            .Array("versions").Should().HaveCount(2, "the off machine never adds to the history");
+    }
+
+    private static JsonObject Change(JsonObject configuration, string action, string version) => new()
+    {
+        ["configuration"] = configuration.DeepClone(),
+        ["request"] = "device",
+        ["arguments"] = new JsonObject
+        {
+            ["id"] = "disk0",
+            ["action"] = action,
+            ["version"] = version,
+            ["supportsRetrocoreMedia"] = 1,
+        },
+    };
+
+    private static JsonObject Device(JsonObject machine, string id) =>
+        (machine.Array("devices") ?? []).OfType<JsonObject>().First(device => device.String("id") == id);
+
+    private static MediaHistory Store(out string root, Func<DateTime>? clock = null)
+    {
+        root = Path.Join(s_root, $"store-{Guid.NewGuid():N}");
+        return new MediaHistory(root, clock);
+    }
+
+    private static List<string> Chunks(MediaHistory store) =>
+        [.. Directory.EnumerateFiles(Path.Join(store.Root, "Chunks"), "*", SearchOption.AllDirectories)];
+
+    private static MediumSnapshot Snapshot(byte[] bytes) => new("test", 0, WriteProtected: false, bytes);
+
+    private static byte[] Bytes(int length, int seed)
+    {
+        byte[] bytes = new byte[length];
+        new Random(seed).NextBytes(bytes);
+        return bytes;
+    }
+
+    private static JsonObject Args(string version)
+    {
+        JsonObject args = Speaking();
+        args["version"] = version;
+        return args;
+    }
+
+    // A 3.5 drive on a IIe with a block image in it, inserted as the debug host inserts one.
+    private static (Apple2Disk35Drive Drive, string Image) Drive(string name)
+    {
+        byte[] bytes = Bytes(1600 * 512, name.Length);
+        string image = Path.Join(s_root, $"{Path.GetFileNameWithoutExtension(name)}-{Guid.NewGuid():N}{Path.GetExtension(name)}");
+        File.WriteAllBytes(image, bytes);
+        Apple2Machine machine = new(Apple2Model.IIeEnhanced, s_roms.Value);
+        machine.Bus.InstallDisk35(5);
+        Apple2Disk35Drive drive = machine.Bus.Disk35.Drives[0];
+        Apple2Loader.Insert(drive, image);
+        return (drive, image);
+    }
+
+    // The machine's own action on the drive, as the debug host passes it: an insert reads the image.
+    private static Action<string, JsonObject> Machine(Apple2Disk35Drive drive) => (action, args) =>
+        Apple2Loader.Insert(drive, args.String("path") ?? throw new ArgumentException($"{action} needs a path."));
+
+    private static void Write(Apple2Disk35Drive drive, uint block, byte value)
+    {
+        Disk35Disk disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
+        disk.IsWriteProtected = false;
+        byte[] bytes = new byte[512];
+        bytes.AsSpan().Fill(value);
+        disk.WriteBlock(block, bytes);
+    }
+
+    private static byte[] Block(Apple2Disk35Drive drive, uint block)
+    {
+        Disk35Disk disk = drive.Disk ?? throw new InvalidOperationException("The drive is empty.");
+        byte[] bytes = new byte[512];
+        disk.ReadBlock(block, bytes);
+        return bytes;
+    }
+
+    private static JsonObject Speaking() => new() { ["supportsRetrocoreMedia"] = 1 };
+}

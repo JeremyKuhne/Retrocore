@@ -399,6 +399,7 @@ internal sealed class MachineHost : DisposableBase
             {
                 journal.Claim(_name);
                 _checkpoints = new(journal, UnderMachine, Kept);
+                using (Gate()) { _checkpoints.History.Look(_target.Devices); }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -727,7 +728,7 @@ internal sealed class MachineHost : DisposableBase
                 // this one would reuse.
                 devices = _target.Devices;
                 checkpoints.Dispose();
-                journal.Commit(MediaActions.Journal(devices, journal, whole: true), close: true);
+                journal.Commit(checkpoints.Last(devices), close: true);
             }
 
             return null;
@@ -735,6 +736,11 @@ internal sealed class MachineHost : DisposableBase
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return $"The recovery journal could not be written as the machine stopped; it keeps the disks and tapes as of its last checkpoint: {exception.Message}";
+        }
+        finally
+        {
+            // The versions the run took are written before the next machine takes the history.
+            checkpoints.History.Finish(JournalCheckpoints.FinishTimeout);
         }
     }
 
@@ -753,6 +759,7 @@ internal sealed class MachineHost : DisposableBase
     internal void Abandon()
     {
         _checkpoints?.Dispose();
+        _checkpoints?.History.Dispose();
         _checkpoints = null;
         _stopping = true;
         if (_thread.IsAlive) { _thread.Join(); }
@@ -827,6 +834,7 @@ internal sealed class MachineHost : DisposableBase
             {
                 answer = MediaActions.Device(device, action, args, (what, with) => _target.DeviceAction(device, what, with));
                 if (answer is null) { _target.DeviceAction(device, action, args); }
+                _checkpoints?.History.Look(_target.Devices);
             }
             finally
             {

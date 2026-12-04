@@ -247,6 +247,11 @@ internal static partial class MediaActions
             return Unspoken(device, Kept(device, ejected, action, args), args);
         }
 
+        if (action is "restoreVersion" or "saveVersion" or "pinVersion" or "deleteVersion" or "history" or "clearHistory")
+        {
+            return HistoryAction(device, action, args);
+        }
+
         switch (action)
         {
             case "save" when device.Info.Operations.HasFlag(MediaOperations.Save) && device is IMediumSlot:
@@ -384,8 +389,15 @@ internal static partial class MediaActions
     }
 
     // Saves a disk, in its drive or out of it, completing only while still says the disk is where it was, and then
-    // telling saved what it now comes from.
-    private static JsonObject Save(IDevice device, IMedium disk, JsonObject args, Func<bool> still, Action<string, string, bool> saved)
+    // telling saved what it now comes from. With a version, it writes that version rather than the disk: to the disk's
+    // image (Restore to Image), after which the disk is changed against the image it now comes from, or to another.
+    private static JsonObject Save(
+        IDevice device,
+        IMedium disk,
+        JsonObject args,
+        Func<bool> still,
+        Action<string, string, bool> saved,
+        MediumSnapshot? version = null)
     {
         DiskSource? source = Source(disk);
         if ((args.String("path") ?? source?.Path) is not { } asked) { return ReadOnly(device, "noImage"); }
@@ -402,7 +414,7 @@ internal static partial class MediaActions
         }
 
         // An unchanged disk saved to its own image as it was read writes nothing.
-        if (mine is not null && !disk.IsDirty && mine.Baseline.SameAs(FileRevision.Read(path)))
+        if (version is null && mine is not null && !disk.IsDirty && mine.Baseline.SameAs(FileRevision.Read(path)))
         {
             return Answer(device, "saved", mine);
         }
@@ -411,7 +423,8 @@ internal static partial class MediaActions
         if (mine is not null && IsCached(path)) { return ReadOnly(device, "cache"); }
 
         // 1. The snapshot, under the machine's lock, which the caller holds; 2. its encoding.
-        EncodedImage encoded = codec.Encode(disk.Snapshot());
+        MediumSnapshot snapshot = version ?? disk.Snapshot();
+        EncodedImage encoded = codec.Encode(snapshot);
         if (!encoded.IsLossless && args.Bool("acceptLosses") != true)
         {
             JsonObject losses = Answer(device, "losses", source);
@@ -439,10 +452,23 @@ internal static partial class MediaActions
         // 4. Complete, only for the disk the snapshot was taken of: it now comes from the image just written, which a
         // lossy save leaves it changed against.
         DiskSource now = new(source?.Id ?? Guid.NewGuid(), path, codec, written.Revision ?? FileRevision.Of(path, encoded.Bytes));
-        if (still())
+        if (version is not null)
         {
+            // A version written over the disk's own image: the disk now comes from the file as written, which it is
+            // not. One written elsewhere leaves the disk as it was.
+            if (mine is not null && still())
+            {
+                Keep(disk, now);
+                disk.MarkChanged();
+            }
+        }
+        else if (still())
+        {
+            // Save As starts a new history for the disk, which now follows the image just written.
+            if (mine is null) { s_histories.AddOrUpdate(disk, new StrongBox<Guid>(Guid.NewGuid())); }
             Keep(disk, now);
             saved(path, codec.Format, encoded.IsLossless);
+            KeeperOf(device)?.Saved(device, disk, device.Media?.Label ?? Path.GetFileName(path), snapshot, now);
         }
 
         JsonObject answer = Answer(device, "saved", now);

@@ -52,8 +52,8 @@ Column = ScrollBaseHigh
     sta Line
     sta Store80On
 
-;; Also: SCR40 (IIEROM82), SCR1 (IIETRM85)
-NextLine:
+    ;; Also: SCR40 (IIEROM82), SCR1 (IIETRM85)
+    NextLine:
     lda Line
     jsr LineBase::Row
     jsr LineTo40
@@ -65,9 +65,9 @@ NextLine:
     cmp #MIXED_TEXT_TOP
     bcs NextLine
 
-;; Turns 80STORE and 80 columns off, then goes to <Finish>.
-;; Also: SCR40RET (IIEROM82), SCR4 (IIETRM85)
-Done:
+    ;; Turns 80STORE and 80 columns off, then goes to <Finish>.
+    ;; Also: SCR40RET (IIEROM82), SCR4 (IIETRM85)
+    Done:
     sta Store80Off
     sta Columns80Off
     jmp Finish
@@ -84,8 +84,8 @@ Done:
     bit Page2Off
 
     ; An odd column from main memory, then the even one before it from auxiliary memory.
-;; Also: ATEFOR1 (IIEROM82)
-NextColumn:
+    ;; Also: ATEFOR1 (IIEROM82)
+    NextColumn:
     jsr CopyColumnTo40
     bit Page2On
     jsr CopyColumnTo40
@@ -131,8 +131,8 @@ NextColumn:
     lda #LAST_LINE
     sta Line
 
-;; Also: SCR80 (IIEROM82), SCR5 (IIETRM85)
-NextLine:
+    ;; Also: SCR80 (IIEROM82), SCR5 (IIETRM85)
+    NextLine:
     lda Line
     jsr LineBase::Row
     jsr LineTo80
@@ -144,9 +144,9 @@ NextLine:
     cmp #MIXED_TEXT_TOP
     bcs NextLine
 
-;; Turns 80 columns on.
-;; Also: SCR80RET (IIEROM82), SCR9 (IIETRM85)
-Done:
+    ;; Turns 80 columns on.
+    ;; Also: SCR80RET (IIEROM82), SCR9 (IIETRM85)
+    Done:
     sta Columns80On
     ; Falls into Finish.
 .endproc
@@ -178,9 +178,9 @@ Done:
     sty Store80On
     bit Page2Off
 
-;; An even column into auxiliary memory, then the odd one after it into main memory.
-;; Also: FORATE1 (IIEROM82)
-NextColumn:
+    ;; An even column into auxiliary memory, then the odd one after it into main memory.
+    ;; Also: FORATE1 (IIEROM82)
+    NextColumn:
     lda (TextBase),y
     bit Page2On
     jsr StoreColumn
@@ -210,8 +210,8 @@ NextColumn:
     bmi Loop
     and #MASK_INVERSE
 
-;; Also: CLRHALF2 (IIEROM82)
-Loop:
+    ;; Also: CLRHALF2 (IIEROM82)
+    Loop:
     sta (TextBase),y
     iny
     cpy #COLUMNS_40
@@ -248,7 +248,7 @@ Loop:
 ;; Keeps: X, Y
 ;; Also: SETCH (IIEROM82)
 .proc SetCursorColumn
-.assert * = $CEAF, "SetCursorColumn must stay at $CEAF."
+    .assert * = $CEAF, "SetCursorColumn must stay at $CEAF."
     sta EightyColumns::CursorColumn
     sta CursorColumn
     sta EightyColumns::LastCursorColumn
@@ -273,8 +273,8 @@ Loop:
     sta CursorColumn
     sta EightyColumns::LastCursorColumn
 
-;; Also: SETCHRTS (IIEROM82)
-Done:
+    ;; Also: SETCHRTS (IIEROM82)
+    Done:
     lda EightyColumns::CursorColumn
     rts
 .endproc
@@ -323,9 +323,9 @@ SavedColumn = $1F
     bmi Store
     eor #NORMAL_BIT
 
-;; Writes the character: <OverflowByte> sets overflow for <Access>.
-;; Also: STOR2 (IIEROM82, IIETRM85)
-Store:
+    ;; Writes the character: <OverflowByte> sets overflow for <Access>.
+    ;; Also: STOR2 (IIEROM82, IIETRM85)
+    Store:
     bit OverflowByte
     jsr Access
     pla
@@ -373,9 +373,9 @@ OverflowByte:
     bcc Read80
     lda Page2Off
 
-;; Reads the byte, then main memory back, and leaves the character on the stack.
-;; Also: C8_SCRN2 (UNKN), SCRN2 (IIEROM82)
-Read80:
+    ;; Reads the byte, then main memory back, and leaves the character on the stack.
+    ;; Also: C8_SCRN2 (UNKN), SCRN2 (IIEROM82)
+    Read80:
     lda (TextBase),y
     tay
     lda Page2Off
@@ -385,9 +385,9 @@ Read80:
     pha
     bvc Done                        ; always: the read left overflow clear
 
-;; Writes the byte in its half, then main memory back.
-;; Also: STOR80 (IIEROM82)
-Write80:
+    ;; Writes the byte in its half, then main memory back.
+    ;; Also: STOR80 (IIEROM82)
+    Write80:
     pla
     pha
     php
@@ -397,17 +397,17 @@ Write80:
     bcc Write80Byte
     lda Page2Off
 
-;; Also: SCRN3 (IIEROM82)
-Write80Byte:
+    ;; Also: SCRN3 (IIEROM82)
+    Write80Byte:
     pla
     sta (TextBase),y
     lda Page2Off
     plp
     bvs Done                        ; always: the write left overflow set
 
-;; 40 columns: byte Y.
-;; Also: SCRN40 (IIEROM82)
-Column40:
+    ;; 40 columns: byte Y.
+    ;; Also: SCRN40 (IIEROM82)
+    Column40:
     ldy SavedColumn
     bvs Write40
     pla
@@ -415,15 +415,15 @@ Column40:
     pha
     bvc Done                        ; always: this is the read
 
-;; Also: STOR40 (IIEROM82, IIETRM85)
-Write40:
+    ;; Also: STOR40 (IIEROM82, IIETRM85)
+    Write40:
     pla
     pha
     sta (TextBase),y
 
-;; The character from the stack, and the column back.
-;; Also: STPKEXIT (IIEROM82)
-Done:
+    ;; The character from the stack, and the column back.
+    ;; Also: STPKEXIT (IIEROM82)
+    Done:
     pla
     ldy SavedColumn
     rts
@@ -459,10 +459,10 @@ Done:
     ldy EightyColumns::CursorColumn
     lda EightyColumns::CurrentCharacter
 
-;; Writes A at column Y, then takes Y and A back from the stack, where the caller pushed A, then Y.
-;; In: A = the character, Y = the column
-;; Also: ESCRET (IIEROM82, IIETRM85)
-Store:
+    ;; Writes A at column Y, then takes Y and A back from the stack, where the caller pushed A, then Y.
+    ;; In: A = the character, Y = the column
+    ;; Also: ESCRET (IIEROM82, IIETRM85)
+    Store:
     bit OverflowByte
     jsr Access
     pla
@@ -482,7 +482,7 @@ Store:
 ;; Keeps: A
 ;; Also: COPYROM (IIEROM82, IIETRM85), LCMONCOPY (UNKN)
 .proc CopyMonitorToRam
-.assert * = $CF78, "CopyMonitorToRam must stay at $CF78."
+    .assert * = $CF78, "CopyMonitorToRam must stay at $CF78."
     pha
     php
     sei
@@ -505,8 +505,8 @@ Store:
     lda #0
     sta OutputHook
 
-;; Also: COPYROM2 (IIEROM82, IIETRM85)
-CopyByte:
+    ;; Also: COPYROM2 (IIEROM82, IIETRM85)
+    CopyByte:
     lda (OutputHook),y
     sta (OutputHook),y
     iny
@@ -528,27 +528,27 @@ CopyByte:
     lda LanguageCardBank2ReadOnly
     jmp Done
 
-;; Bank 2, ROM read.
-;; Also: LCB2ROM (IIEROM82)
-Bank2Rom:
+    ;; Bank 2, ROM read.
+    ;; Also: LCB2ROM (IIEROM82)
+    Bank2Rom:
     lda LanguageCardRomWriteBank2
     jmp Done
 
-;; Bank 1, RAM read.
-;; Also: LCB1 (IIEROM82)
-Bank1:
+    ;; Bank 1, RAM read.
+    ;; Also: LCB1 (IIEROM82)
+    Bank1:
     txa
     bpl Bank1Rom
     lda LanguageCardBank1ReadOnly
     jmp Done
 
-;; Bank 1, ROM read.
-;; Also: LCB1ROM (IIEROM82)
-Bank1Rom:
+    ;; Bank 1, ROM read.
+    ;; Also: LCB1ROM (IIEROM82)
+    Bank1Rom:
     lda LanguageCardRomWriteBank1
 
-;; Also: COPYRET (IIEROM82), ROMOK (IIETRM85)
-Done:
+    ;; Also: COPYRET (IIEROM82), ROMOK (IIETRM85)
+    Done:
     plp
     pla
     rts
@@ -567,9 +567,9 @@ Done:
     bne SetVideo
     jsr FullWindow80
 
-;; Normal video, or inverse with <MODE_INVERSE>: <MASK_NORMAL> shifted right is <MASK_INVERSE>.
-;; Also: PSETUP2 (IIEROM82)
-SetVideo:
+    ;; Normal video, or inverse with <MODE_INVERSE>: <MASK_NORMAL> shifted right is <MASK_INVERSE>.
+    ;; Also: PSETUP2 (IIEROM82)
+    SetVideo:
     lda #MASK_NORMAL
     sta InverseMask
     lda EightyColumns::Mode
@@ -577,8 +577,8 @@ SetVideo:
     beq RestoreBase
     lsr InverseMask
 
-;; Also: PSETUPRET (IIEROM82, IIETRM85)
-RestoreBase:
+    ;; Also: PSETUPRET (IIEROM82, IIETRM85)
+    RestoreBase:
     lda EightyColumns::SavedTextBase
     sta TextBase
     lda EightyColumns::SavedTextBaseHigh

@@ -26,14 +26,14 @@ COMMA_NEWLINE_COLUMN = 24
     lda #Ascii::CR
     jsr PrintCharacter
 
-;; Complements A.
-;; Also: CRFIN (M6502)
-Finish:
+    ;; Complements A.
+    ;; Also: CRFIN (M6502)
+    Finish:
     eor #$FF
 
-;; Returns.
-;; Also: PRTRTS (M6502)
-Return:
+    ;; Returns.
+    ;; Also: PRTRTS (M6502)
+    Return:
     rts
 .endproc
 
@@ -43,93 +43,93 @@ Return:
 ;; column in <TerminalPosition>.
 ;; Also: COMPRT (M6502)
 .proc PrintComma
-.if ENHNCD
+    .if ENHNCD
     jsr CompareCommaColumn
     bmi NextZone
-.else
+    .else
     lda TerminalPosition
-.endif
+    .endif
     cmp #COMMA_NEWLINE_COLUMN
     bcc NextZone
     jsr PrintNewline
     bne PrintSpaces::ContinuePrint
 
-.if ENHNCD
-;; Rounds the column up to the next zone and goes on to set it. The overlay's LINCHK is here; Microsoft's is the
-;; PET's PRINT number item, `Statements::Print::NumberItem`, which AppleSoft does not have.
-;; Also: LINCHK (UNKN)
-NextZone:
-.else
-;; Rounds the column up to the next zone and sets it. The overlay's LINCHK, the enhanced IIe's label here, falls
-;; inside the `and`'s operand in these builds, at <PrintComma::ZoneMaskOperand>, and its TABER inside the next `jsr`'s
-;; operand.
-;; Also: COMPR1 (UNKN)
-NextZone:
-.endif
+    .if ENHNCD
+    ;; Rounds the column up to the next zone and goes on to set it. The overlay's LINCHK is here; Microsoft's is the
+    ;; PET's PRINT number item, `Statements::Print::NumberItem`, which AppleSoft does not have.
+    ;; Also: LINCHK (UNKN)
+    NextZone:
+    .else
+    ;; Rounds the column up to the next zone and sets it. The overlay's LINCHK, the enhanced IIe's label here, falls
+    ;; inside the `and`'s operand in these builds, at <PrintComma::ZoneMaskOperand>, and its TABER inside the next
+    ;; `jsr`'s operand.
+    ;; Also: COMPR1 (UNKN)
+    NextZone:
+    .endif
     adc #$10
-.if ENHNCD
+    .if ENHNCD
     and #$F0
     tax
     sec
     bcs PrintTabOrSpace::MoveToColumn
-.else
+    .else
 
-;; The `and`'s operand, where the overlay's LINCHK falls in these builds; nothing enters it here.
-;; Also: LINCHK (UNKN)
-ZoneMaskOperand = * + 1
+    ;; The `and`'s operand, where the overlay's LINCHK falls in these builds; nothing enters it here.
+    ;; Also: LINCHK (UNKN)
+    ZoneMaskOperand = * + 1
     and #$F0
     sta TerminalPosition
     bcc PrintSpaces::ContinuePrint
-.endif
+    .endif
 .endproc
 
 ;; `TAB(` or `SPC(`: reads the byte argument and the `)`, then prints spaces to the column (`TAB`) or the count (`SPC`),
 ;; and continues PRINT. The enhanced IIe's <PrintComma> enters at `MoveToColumn` to set the column.
 ;; In: carry = set for `TAB`, clear for `SPC`
 .proc PrintTabOrSpace
-.if ENHNCD
+    .if ENHNCD
 
-;; Saves the carry and reads the argument.
-;; Also: TABER (M6502)
-ReadArgument:
-.else
+    ;; Saves the carry and reads the argument.
+    ;; Also: TABER (M6502)
+    ReadArgument:
+    .else
 
-;; Saves the carry and reads the argument. The overlay's TABER, the enhanced IIe's name for this routine, falls inside
-;; the `jsr`'s operand in these builds, at <PrintTabOrSpace::EvaluateCallHigh>.
-;; Also: LINCH1 (UNKN)
-ReadArgument:
-.endif
+    ;; Saves the carry and reads the argument. The overlay's TABER, the enhanced IIe's name for this routine, falls
+    ;; inside the `jsr`'s operand in these builds, at <PrintTabOrSpace::EvaluateCallHigh>.
+    ;; Also: LINCH1 (UNKN)
+    ReadArgument:
+    .endif
     php
-.if .not ENHNCD
+    .if .not ENHNCD
 
-;; The `jsr`'s high address byte, where the overlay's TABER falls in these builds; nothing enters it here.
-;; Also: TABER (UNKN)
-EvaluateCallHigh = * + 2
-.endif
+    ;; The `jsr`'s high address byte, where the overlay's TABER falls in these builds; nothing enters it here.
+    ;; Also: TABER (UNKN)
+    EvaluateCallHigh = * + 2
+    .endif
     jsr SkipAndEvaluateByte
     cmp #')'
-.if ENHNCD
+    .if ENHNCD
     bne HandleBadInput::ToSyntaxError
-.else
+    .else
     beq ClosedParenthesis
     jmp SyntaxError
-.endif
+    .endif
 
-;; After the `)`: `SPC` prints X spaces; `TAB` subtracts the column.
-;; Also: TABER1 (UNKN)
-ClosedParenthesis:
+    ;; After the `)`: `SPC` prints X spaces; `TAB` subtracts the column.
+    ;; Also: TABER1 (UNKN)
+    ClosedParenthesis:
     plp
     bcc PrintSpaces::CountInX
     dex
-.if ENHNCD
-;; Computes the spaces to the target column through <DistanceToColumn>; the enhanced IIe's <PrintComma> enters here.
-;; Also: TABER2 (UNKN)
-MoveToColumn:
+    .if ENHNCD
+    ;; Computes the spaces to the target column through <DistanceToColumn>; the enhanced IIe's <PrintComma> enters here.
+    ;; Also: TABER2 (UNKN)
+    MoveToColumn:
     jsr DistanceToColumn
-.else
+    .else
     txa
     sbc TerminalPosition
-.endif
+    .endif
     bcc PrintSpaces::ContinuePrint
     ; Falls into PrintSpaces.
 .endproc
@@ -143,26 +143,26 @@ MoveToColumn:
 .proc PrintSpaces
     tax
 
-;; Prints X spaces; zero prints none.
-;; Also: XSPAC (M6502)
-CountInX:
+    ;; Prints X spaces; zero prints none.
+    ;; Also: XSPAC (M6502)
+    CountInX:
     inx
 
-;; Counts down; zero goes on to `ContinuePrint`.
-;; Also: XSPAC2 (M6502)
-Next:
+    ;; Counts down; zero goes on to `ContinuePrint`.
+    ;; Also: XSPAC2 (M6502)
+    Next:
     dex
     bne One
 
-;; Reads the next character and continues PRINT without a newline.
-;; Also: NOTABR (M6502)
-ContinuePrint:
+    ;; Reads the next character and continues PRINT without a newline.
+    ;; Also: NOTABR (M6502)
+    ContinuePrint:
     jsr GetNextCharacter
     jmp Statements::Print::Item
 
-;; Prints one space and loops.
-;; Also: XSPAC1 (M6502)
-One:
+    ;; Prints one space and loops.
+    ;; Also: XSPAC1 (M6502)
+    One:
     jsr PrintSpace
     bne Next
 .endproc
@@ -197,9 +197,9 @@ One:
     bcc Send
     ora FlashMask
 
-;; Sends the character through <CharacterOut> and applies the output delay.
-;; Also: OUTLOC (M6502), TRYOUT (M6502)
-Send:
+    ;; Sends the character through <CharacterOut> and applies the output delay.
+    ;; Also: OUTLOC (M6502), TRYOUT (M6502)
+    Send:
     jsr CharacterOut
     and #$7F
     pha
@@ -207,8 +207,8 @@ Send:
     jsr Delay
     pla
 
-;; Returns; nothing in AppleSoft branches here, and the label is kept for its old name.
-;; Also: GETRTS (M6502)
-Return:
+    ;; Returns; nothing in AppleSoft branches here, and the label is kept for its old name.
+    ;; Also: GETRTS (M6502)
+    Return:
     rts
 .endproc

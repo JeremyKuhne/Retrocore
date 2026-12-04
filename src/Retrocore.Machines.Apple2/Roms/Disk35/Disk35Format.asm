@@ -83,9 +83,9 @@ RETRIES = $03
     ldx Drive
     jsr Drives::CheckDisk
     bcc Checked
-Fail:
+    Fail:
     jmp SetError
-Checked:
+    Checked:
     bne Fail                        ; write-protected
     lda #DISK_TWO_SIDES
     sta DiskSides,x
@@ -98,17 +98,17 @@ Checked:
     beq AskHook
     cmp #KIND_720K
     bcs BadKind
-AskHook:
+    AskHook:
     jsr CallHook
     bcs BadKind
     bra Start
 
     ; Calls FormatHook, which ColdStart points at RunCommand::Done, a CLC and RTS, so the format goes on.
-CallHook:
+    CallHook:
     jmp (FormatHook)
 
     ; An FDHD drive: 720K or GCR on a double-density disk, 1440K on a high-density one.
-FdhdDrive:
+    FdhdDrive:
     lda #SENSE_NOT_HIGH_DENSITY
     jsr Drives::SenseLine
     bcc HighDensity
@@ -120,13 +120,13 @@ FdhdDrive:
     lda #MEDIA_MODE_720K
     sta MediaMode,x
     bra Mfm
-NotMfm:
+    NotMfm:
     cpy #KIND_720K
     bcc Start
-BadKind:
+    BadKind:
     lda #ERROR_BAD_CONTROL
     bra Fail
-HighDensity:
+    HighDensity:
     lda #MEDIA_MODE_1440K
     sta MediaMode,x
     lda #INTERLEAVE_1440K
@@ -140,13 +140,13 @@ HighDensity:
     beq Mfm
     cmp #KIND_1440K_ALTERNATE
     bne BadKind
-Mfm:
+    Mfm:
     jsr Swim::UseMfm
     stz NibbleHighBits
     stz Nibble0
 
     ; The head to track 0, and the interleave and sides SETFORMAT chose.
-Start:
+    Start:
     jsr Cache::Forget
     jsr Drives::MotorOn
     jsr Drives::Recalibrate
@@ -163,13 +163,13 @@ Start:
     stz TwoSided
 
     ; Each side of each track, written and read back, with up to four tries.
-FirstTrack:
+    FirstTrack:
     stz Side
     stz Track
-NextSide:
+    NextSide:
     lda #RETRIES
     sta Retries
-Try:
+    Try:
     jsr Format::WriteTrack
     bcs Failed
     jsr Format::VerifyTrack
@@ -177,13 +177,13 @@ Try:
     jsr CountRetry
     bcc Try
     bra Failed
-Verified:
+    Verified:
     bit TwoSided
     bmi OtherSide
     lda #SIDE_SECOND
     sta Side
     jsr Format::WipeSecondSide
-OtherSide:
+    OtherSide:
     lda #SIDE_SECOND
     eor Side
     sta Side
@@ -205,9 +205,9 @@ OtherSide:
     rts
 
     ; A failure ejects the disk.
-Failed:
+    Failed:
     lda #ERROR_IO
-Eject:
+    Eject:
     pha
     ldx Drive
     jsr Format::ForgetChoice
@@ -231,7 +231,7 @@ Eject:
     sta Interleave
     stz FormatInterleave,x
     stz FormatKind,x
-Done:
+    Done:
     rts
 .endproc
 
@@ -263,7 +263,7 @@ WIPE_BYTE = $BB
     lda #WIPE_BYTE
     bit Iwm::LoadLatch
     sta Iwm::WriteMode
-Wait:
+    Wait:
     bit Iwm::DataLatch
     bpl Wait
     sta Iwm::LoadLatch
@@ -273,7 +273,7 @@ Wait:
     bne Wait
     bit Iwm::ReadMode
     bit Iwm::DataLatch
-Done:
+    Done:
     rts
 .endproc
 
@@ -289,7 +289,7 @@ WipeLengths:
     bit SwimState
     bpl Gcr
     jmp Format::WriteMfmTrack
-Gcr:
+    Gcr:
     jmp WriteTrackVector
 .endproc
 
@@ -301,33 +301,33 @@ Gcr:
 ;; zone's speed.
 ;; Out: carry = set if the IWM ran out of bytes to write (<DiskErrors> bit 6)
 .proc WriteGcrTrack
-;; The sync groups before the first sector.
-FIRST_SYNC_GROUPS = $C8
+    ;; The sync groups before the first sector.
+    FIRST_SYNC_GROUPS = $C8
 
-;; The sync groups before each later sector.
-SYNC_GROUPS = $0A
+    ;; The sync groups before each later sector.
+    SYNC_GROUPS = $0A
 
-;; The bytes of a sync group: <SyncBytes>.
-SYNC_GROUP_LENGTH = 5
+    ;; The bytes of a sync group: <SyncBytes>.
+    SYNC_GROUP_LENGTH = 5
 
-;; The bytes of the address field's mark, from its last: <AddressMark>.
-ADDRESS_MARK_LENGTH = 4
+    ;; The bytes of the address field's mark, from its last: <AddressMark>.
+    ADDRESS_MARK_LENGTH = 4
 
-;; The address field's bytes, <AddressChecksum> through <AddressTrack>.
-ADDRESS_FIELD_LENGTH = 5
+    ;; The address field's bytes, <AddressChecksum> through <AddressTrack>.
+    ADDRESS_FIELD_LENGTH = 5
 
-;; The bytes from <DataMark> to the address field's epilogue: DE AA, $FF, a sync group, $FF, D5 AA AD, written last
-;; first.
-DATA_LEAD_LENGTH = $0C
+    ;; The bytes from <DataMark> to the address field's epilogue: DE AA, $FF, a sync group, $FF, D5 AA AD, written last
+    ;; first.
+    DATA_LEAD_LENGTH = $0C
 
-;; The epilogue's DE AA.
-EPILOGUE_LENGTH = 2
+    ;; The epilogue's DE AA.
+    EPILOGUE_LENGTH = 2
 
-;; A zero, encoded.
-ENCODED_ZERO = $96
+    ;; A zero, encoded.
+    ENCODED_ZERO = $96
 
-;; The IWM's handshake bit that is clear once it has run out of bytes to write.
-IWM_HANDSHAKE_NO_UNDERRUN = $40
+    ;; The IWM's handshake bit that is clear once it has run out of bytes to write.
+    IWM_HANDSHAKE_NO_UNDERRUN = $40
 
     jsr Drives::Seek
     jsr Format::MakeAddressField
@@ -350,7 +350,7 @@ IWM_HANDSHAKE_NO_UNDERRUN = $40
     jsr DelayMillisecondPairs
 
     ; Writing starts with $FF; 200 sync groups lead the first sector, 10 each of the others.
-Start:
+    Start:
     jsr SelectReadHead
     lda SectorsPerTrack
     sta SectorCount
@@ -358,11 +358,11 @@ Start:
     lda #$FF
     bit Iwm::LoadLatch
     sta Iwm::WriteMode
-NextSector:
+    NextSector:
     ldx #SYNC_GROUP_LENGTH - 1
-SyncByte:
+    SyncByte:
     lda SyncBytes,x
-WaitSync:
+    WaitSync:
     bit Iwm::DataLatch
     bpl WaitSync
     sta Iwm::LoadLatch
@@ -373,19 +373,19 @@ WaitSync:
 
     ; The address field: its mark, then track, sector, side, format and checksum, each encoded.
     ldx #ADDRESS_MARK_LENGTH - 1
-MarkByte:
+    MarkByte:
     lda AddressMark,x
-WaitMark:
+    WaitMark:
     bit Iwm::DataLatch
     bpl WaitMark
     sta Iwm::LoadLatch
     dex
     bpl MarkByte
     ldx #ADDRESS_FIELD_LENGTH - 1
-AddressByte:
+    AddressByte:
     ldy AddressChecksum,x
     lda GcrEncodeTable,y
-WaitAddress:
+    WaitAddress:
     bit Iwm::DataLatch
     bpl WaitAddress
     sta Iwm::LoadLatch
@@ -394,9 +394,9 @@ WaitAddress:
 
     ; The address field's epilogue, a sync group and the data field's mark, which lie in that order in page zero.
     ldx #DATA_LEAD_LENGTH - 1
-LeadByte:
+    LeadByte:
     lda DataMark,x
-WaitLead:
+    WaitLead:
     bit Iwm::DataLatch
     bpl WaitLead
     sta Iwm::LoadLatch
@@ -406,18 +406,18 @@ WaitLead:
     ; The data field: the sector, then 703 encoded zeros ($EB + 2 * $EA).
     ldx AddressSector
     lda GcrEncodeTable,x
-WaitSector:
+    WaitSector:
     bit Iwm::DataLatch
     bpl WaitSector
     sta Iwm::LoadLatch
     ldx #$03
     ldy #$EB
     bra Zero
-NextRun:
+    NextRun:
     ldy #$EA
-Zero:
+    Zero:
     lda #ENCODED_ZERO
-WaitZero:
+    WaitZero:
     bit Iwm::DataLatch
     bpl WaitZero
     sta Iwm::LoadLatch
@@ -428,9 +428,9 @@ WaitZero:
 
     ; Its epilogue.
     ldx #EPILOGUE_LENGTH - 1
-EpilogueByte:
+    EpilogueByte:
     lda Epilogue + 1,x
-WaitEpilogue:
+    WaitEpilogue:
     bit Iwm::DataLatch
     bpl WaitEpilogue
     sta Iwm::LoadLatch
@@ -453,17 +453,17 @@ WaitEpilogue:
     jmp NextSector
 
     ; An underrun so far (bit 6 of the handshake clear) is an error; then a last $FF, and the wait for it to go out.
-Finish:
+    Finish:
     lda #IWM_HANDSHAKE_NO_UNDERRUN
     and Iwm::DataLatch
     eor #IWM_HANDSHAKE_NO_UNDERRUN
     tsb DiskErrors
-WaitLast:
+    WaitLast:
     lda Iwm::DataLatch
     bpl WaitLast
     lda #$FF
     sta Iwm::LoadLatch
-WaitEmpty:
+    WaitEmpty:
     bit Iwm::DataLatch
     bvs WaitEmpty
     bit Iwm::ReadMode
@@ -505,13 +505,13 @@ ZoneDelays:
     ; No sector seen yet.
     ldx SectorsPerTrack
     stx SectorCount
-Clear:
+    Clear:
     stz SectorFlags,x
     dex
     bpl Clear
 
     ; Each sector, once.
-NextSector:
+    NextSector:
     jsr ReadAddressField
     bcs Failed
     ldx AddressSector
@@ -527,9 +527,9 @@ NextSector:
     bne NextSector
     clc
     rts
-Bad:
+    Bad:
     jsr Swim::EnsureIwm
-Failed:
+    Failed:
     sec
     rts
 .endproc
@@ -567,11 +567,11 @@ SIDE_HIGH_TRACK = $01
     and #$40
     beq LowTrack
     inc a
-LowTrack:
+    LowTrack:
     ldx Side
     beq FirstSide
     ora #SIDE_BIT
-FirstSide:
+    FirstSide:
     sta AddressSide
 
     ; The format byte, then the checksum of the four (the sector is 0).
@@ -579,7 +579,7 @@ FirstSide:
     bit TwoSided
     bpl OneSide
     ora #MFM_FORMAT_TWO_SIDES
-OneSide:
+    OneSide:
     sta AddressFormat
     eor AddressSide
     eor AddressTrack
@@ -598,7 +598,7 @@ OneSide:
     bne Limit
     lda #1
     sta Interleave
-Limit:
+    Limit:
     lda SectorsPerTrack
     dec a
     dec a
@@ -607,11 +607,11 @@ Limit:
     sta Interleave
 
     ; Every place free ($FF).
-Clear:
+    Clear:
     ldx SectorsPerTrack
     inx
     lda #$FF
-ClearPlace:
+    ClearPlace:
     sta InterleaveMap,x
     dex
     bpl ClearPlace
@@ -620,7 +620,7 @@ ClearPlace:
     ldx SectorsPerTrack
     dex
     ldy #0
-Place:
+    Place:
     tya
     sta InterleaveMap,x
     iny
@@ -630,20 +630,20 @@ Place:
     sec
     sbc Interleave
     tax
-Wrap:
+    Wrap:
     bpl Free
     txa
     clc
     adc SectorsPerTrack
     tax
-Free:
+    Free:
     bit InterleaveMap,x
     bmi Place
     dex
     bra Wrap
-Done:
+    Done:
     clc
-Return:
+    Return:
     rts
 .endproc
 
@@ -694,8 +694,8 @@ WRITE_TIMEOUT = $35
 ;; Out: carry = set if the drive was not ready, the ISM reported an error (DiskErrors = $34) or a wait ran out
 ;;      (DiskErrors = $35); else DiskErrors = 0
 .proc WriteMfmTrack
-;; <UnitWithHighBit>, borrowed: negative for 720K, which is double density.
-DoubleDensity = UnitWithHighBit
+    ;; <UnitWithHighBit>, borrowed: negative for 720K, which is double density.
+    DoubleDensity = UnitWithHighBit
 
     jsr Drives::Seek
 
@@ -708,7 +708,7 @@ DoubleDensity = UnitWithHighBit
     bne Sectors
     lda #MFM_720_SECTORS
     dec DoubleDensity
-Sectors:
+    Sectors:
     sta SectorsPerTrack
     sta SectorCount
     jsr Format::MakeInterleave
@@ -724,7 +724,7 @@ Sectors:
     jsr DelayMillisecondPairs
 
     ; The ISM ready to write, with an empty FIFO; the first sector is 1.
-Ready:
+    Ready:
     jsr SelectReadHead
     jsr Swim::EnterIsm
     bit Ism::ReadError
@@ -745,13 +745,13 @@ Ready:
     bpl StartWrite
     ldy #$9A
     ldx #$1A
-StartWrite:
+    StartWrite:
     lda #MFM_GAP
     sta Ism::WriteData
     sta Ism::WriteData
     lda #ISM_MODE_ACTION
     sta Ism::SetMode
-WaitLow:
+    WaitLow:
     bit Ism::ReadHandshake
     bpl WaitLow
     beq Low
@@ -763,11 +763,11 @@ WaitLow:
     dex
     bne WaitLow
     jmp Timeout
-Low:
+    Low:
     lda #MFM_GAP
     sta Ism::WriteData
     lda #ISM_HANDSHAKE_SENSE
-WaitHigh:
+    WaitHigh:
     bit Ism::ReadHandshake
     bpl WaitHigh
     bne High
@@ -781,42 +781,42 @@ WaitHigh:
     jmp Timeout
 
     ; The index gap, 12 zeros, the index mark and the gap after it.
-High:
+    High:
     lda #MFM_GAP
     sta Ism::WriteData
     lda #PHASES_LOW
     sta Ism::WritePhase
     ldx #MFM_INDEX_GAP
     lda #MFM_GAP
-IndexGap:
+    IndexGap:
     bit Ism::ReadHandshake
     bpl IndexGap
     sta Ism::WriteData
     dex
     bne IndexGap
     ldx #MFM_SYNC_ZEROS
-IndexZeros:
+    IndexZeros:
     bit Ism::ReadHandshake
     bpl IndexZeros
     stz Ism::WriteData
     dex
     bne IndexZeros
     ldx #MFM_SYNC_MARKS
-IndexSync:
+    IndexSync:
     bit Ism::ReadHandshake
     bpl IndexSync
     lda #MFM_INDEX_MARK
     sta Ism::WriteMark
     dex
     bne IndexSync
-IndexMark:
+    IndexMark:
     bit Ism::ReadHandshake
     bpl IndexMark
     lda #MFM_INDEX_ID
     sta Ism::WriteData
     ldx #MFM_GAP1
     lda #MFM_GAP
-Gap1:
+    Gap1:
     bit Ism::ReadHandshake
     bpl Gap1
     sta Ism::WriteData
@@ -825,10 +825,10 @@ Gap1:
     bra IdZeros
 
     ; Each later sector starts with the gap after a data field (gap 3).
-NextSector:
+    NextSector:
     ldx MfmGap
     lda #MFM_GAP
-Gap3:
+    Gap3:
     bit Ism::ReadHandshake
     bpl Gap3
     sta Ism::WriteData
@@ -836,29 +836,29 @@ Gap3:
     bne Gap3
 
     ; The ID field: 12 zeros, three A1 marks, FE, the cylinder, side, sector and size, and its CRC.
-IdZeros:
+    IdZeros:
     ldx #MFM_SYNC_ZEROS
-IdZero:
+    IdZero:
     bit Ism::ReadHandshake
     bpl IdZero
     stz Ism::WriteData
     dex
     bne IdZero
     ldx #MFM_SYNC_MARKS
-IdSync:
+    IdSync:
     bit Ism::ReadHandshake
     bpl IdSync
     lda #MFM_MARK
     sta Ism::WriteMark
     dex
     bne IdSync
-IdMark:
+    IdMark:
     bit Ism::ReadHandshake
     bpl IdMark
     lda #MFM_ADDRESS_ID
     sta Ism::WriteData
     lda Track
-IdCylinder:
+    IdCylinder:
     bit Ism::ReadHandshake
     bpl IdCylinder
     sta Ism::WriteData
@@ -866,21 +866,21 @@ IdCylinder:
     ldx Side
     beq IdSide
     inc a
-IdSide:
+    IdSide:
     bit Ism::ReadHandshake
     bpl IdSide
     sta Ism::WriteData
     lda AddressSector
-IdSector:
+    IdSector:
     bit Ism::ReadHandshake
     bpl IdSector
     sta Ism::WriteData
-IdSize:
+    IdSize:
     bit Ism::ReadHandshake
     bpl IdSize
     lda #MFM_SIZE_512
     sta Ism::WriteData
-IdCrc:
+    IdCrc:
     bit Ism::ReadHandshake
     bpl IdCrc
     stz Ism::WriteCrc
@@ -888,7 +888,7 @@ IdCrc:
     ; The gap after it (gap 2).
     ldx #MFM_GAP2
     lda #MFM_GAP
-Gap2:
+    Gap2:
     bit Ism::ReadHandshake
     bpl Gap2
     sta Ism::WriteData
@@ -897,40 +897,40 @@ Gap2:
 
     ; The data field: 12 zeros, three A1 marks, FB, 512 zeros and its CRC.
     ldx #MFM_SYNC_ZEROS
-DataZero:
+    DataZero:
     bit Ism::ReadHandshake
     bpl DataZero
     stz Ism::WriteData
     dex
     bne DataZero
     ldx #MFM_SYNC_MARKS
-DataSync:
+    DataSync:
     bit Ism::ReadHandshake
     bpl DataSync
     lda #MFM_MARK
     sta Ism::WriteMark
     dex
     bne DataSync
-DataMarkByte:
+    DataMarkByte:
     bit Ism::ReadHandshake
     bpl DataMarkByte
     lda #MFM_DATA_ID
     sta Ism::WriteData
     ldx #0
     lda #0
-FirstPage:
+    FirstPage:
     bit Ism::ReadHandshake
     bpl FirstPage
     sta Ism::WriteData
     dex
     bne FirstPage
-SecondPage:
+    SecondPage:
     bit Ism::ReadHandshake
     bpl SecondPage
     sta Ism::WriteData
     dex
     bne SecondPage
-DataCrc:
+    DataCrc:
     bit Ism::ReadHandshake
     bpl DataCrc
     stz Ism::WriteCrc
@@ -945,11 +945,11 @@ DataCrc:
     jmp NextSector
 
     ; Five gap bytes, then gap bytes until the sense line, with phase 2 high, reads 1, for up to 1024 bytes.
-Finish:
+    Finish:
     lda #4
     sta Scratch
     ldx #5
-EndGap:
+    EndGap:
     bit Ism::ReadHandshake
     bpl EndGap
     lda #MFM_GAP
@@ -960,7 +960,7 @@ EndGap:
     lda #PHASES_PHASE2
     sta Ism::WritePhase
     ldx #MFM_GAP
-WaitEnd:
+    WaitEnd:
     lda Ism::ReadHandshake
     bpl WaitEnd
     stx Ism::WriteData
@@ -973,16 +973,16 @@ WaitEnd:
     bra Timeout
 
     ; The result, from the handshake's error bit; the write stopped and the SWIM back to the IWM.
-End:
+    End:
     and #ISM_HANDSHAKE_ERROR
     beq Written
     lda #WRITE_ERROR
     sec
     bra Result
-Written:
+    Written:
     lda #0
     clc
-Result:
+    Result:
     sta DiskErrors
     php
     lda #ISM_MODE_WRITE | ISM_MODE_ACTION
@@ -990,7 +990,7 @@ Result:
     jsr Swim::LeaveIsm
     plp
     rts
-Timeout:
+    Timeout:
     lda #WRITE_TIMEOUT
     sec
     bra Result

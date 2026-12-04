@@ -289,9 +289,9 @@ KernalRomChecksumAdjustment:
     bcc Return
     txa
 
-;; Returns.
-;; Also: PPACH0 (BC64)
-Return:
+    ;; Returns.
+    ;; Also: PPACH0 (BC64)
+    Return:
     rts
 .endproc
 .endif

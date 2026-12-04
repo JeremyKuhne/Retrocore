@@ -49,25 +49,25 @@ INTERLEAVE_LIMIT = 13
     bra BadCode
 
     ; The list, from the host.
-TakeList:
+    TakeList:
     ldx CountHigh
     cpx #LIST_LIMIT_HIGH
     bcs BadParameter
     lda #TRANSFER_BUFFER_CODE
     sta CardData
-WaitList:
+    WaitList:
     lda CardData
     bpl WaitList
     lda ParameterLow
     asl a
     tax
     jmp (Handlers,x)
-BadCode:
+    BadCode:
     lda #ERROR_BAD_CONTROL
     bra Finish
-BadParameter:
+    BadParameter:
     lda #ERROR_BAD_CONTROL_PARAMETER
-Finish:
+    Finish:
     jmp SetError
 .endproc
 
@@ -89,7 +89,7 @@ Handlers:
 ;; Out: carry = clear, ErrorCode = 0
 .proc RestoreMarks
     ldx #MARKS_LENGTH
-Loop:
+    Loop:
     lda ZeroPageImage + Marks - 1,x
     sta Marks - 1,x
     dex
@@ -105,7 +105,7 @@ MARKS_LENGTH = $16
 ;; Out: carry = clear, ErrorCode = 0
 .proc RestoreVectors
     ldx ZeroPageImage + VectorLength
-Loop:
+    Loop:
     lda ZeroPageImage + Vectors - 1,x
     sta Vectors - 1,x
     dex
@@ -154,7 +154,7 @@ Loop:
     lda TransferBuffer
     and #$80
     sta TwoSided
-Succeed:
+    Succeed:
     lda #$00
     jmp Run::Finish
 .endproc
@@ -168,10 +168,10 @@ Succeed:
     jsr Drives::CheckDisk
     bpl Checked
     jsr Drives::IdentifyMedia
-Checked:
+    Checked:
     bcc Done
     jmp SetError
-Done:
+    Done:
     rts
 .endproc
 
@@ -249,7 +249,7 @@ Done:
     sta UserPointer + 1
     clc
     rts
-ToBadParameter:
+    ToBadParameter:
     jmp Run::BadParameter
 .endproc
 
@@ -264,14 +264,14 @@ ToBadParameter:
     sta WorkPointer
     lda #>TransferBuffer
     sta WorkPointer + 1
-Loop:
+    Loop:
     lda (WorkPointer),y
     sta (UserPointer),y
     iny
     bne Counted
     inc WorkPointer + 1
     inc UserPointer + 1
-Counted:
+    Counted:
     dec Count
     bne Loop
     dec CountHigh
@@ -305,7 +305,7 @@ Counted:
     ldy CountHigh
     bne Done
     cmp Count
-Done:
+    Done:
     rts
 .endproc
 
@@ -329,13 +329,13 @@ Done:
     jsr Drives::SendCommand
     lda #MOTOR_STOP_DELAY
     jsr DelayMilliseconds
-Eject:
+    Eject:
     lda #$03
     sta Retries
     lda #DRIVE_EJECT
     jsr Drives::SendCommand
     ldy #EJECT_POLLS
-Wait:
+    Wait:
     lda #EJECT_POLL_DELAY
     jsr DelayMilliseconds
     lda #SENSE_NO_DISK
@@ -346,9 +346,9 @@ Wait:
     lda #ERROR_IO
     sta ErrorCode
     bra Done
-Gone:
+    Gone:
     jsr Drives::ForgetDisk
-Done:
+    Done:
     lda #$80
     sta EjectDrive
     clc
@@ -400,7 +400,7 @@ ControllerName:
     ; Code 1: the controller's name, after its length.
     ldx #CONTROLLER_NAME_LENGTH
     stx TransferBuffer
-CopyName:
+    CopyName:
     lda ControllerName - 1,x
     sta TransferBuffer,x
     dex
@@ -410,7 +410,7 @@ CopyName:
     bra Done
 
     ; A drive: codes 0, 3 and 5.
-ForDrive:
+    ForDrive:
     ldx ParameterLow
     beq DriveStatus
     cpx #$03
@@ -418,16 +418,16 @@ ForDrive:
     cpx #$05
     bne NotLastResult
     jmp LastResult
-NotLastResult:
+    NotLastResult:
     cpx #$06
     bne BadCode
-BadCode:
+    BadCode:
     lda #ERROR_BAD_CONTROL
     jmp SetError
 
     ; The list is X bytes long: gives it to the host, and lets the drive's motor go unless the call named
     ; the unit with bit 7 set (UnitWithHighBit).
-Done:
+    Done:
     stx Count
     lda #TRANSFER_BUFFER_CODE
     sta CardData
@@ -437,17 +437,17 @@ Done:
     jsr Drives::Release
     clc
     rts
-KeepDrive:
+    KeepDrive:
     clc
     rts
 
     ; Code 0 for unit 0: the number of units, then 0, $01 in byte 2 and $0100 in bytes 4 and 5.
-Controller:
+    Controller:
     lda UnitCount
     sta TransferBuffer
     ldx #$01
     lda #$00
-ClearController:
+    ClearController:
     sta TransferBuffer,x
     inx
     cpx #$08
@@ -458,13 +458,13 @@ ClearController:
     sta TransferBuffer + 4
     lda #$01
     sta TransferBuffer + 5
-ToDone:
+    ToDone:
     bra Done
 
     ; Code 5: the last command's result.
-LastResult:
+    LastResult:
     ldx #$00
-CopyResult:
+    CopyResult:
     lda ErrorCode,x
     sta TransferBuffer,x
     inx
@@ -475,7 +475,7 @@ CopyResult:
     ; Codes 0 and 3: the status byte. Bits 7, 6, 5 and 3: a block device that can be written, read and formatted;
     ; bit 4, a disk is in; bit 2, it is write protected; bit 0, for an extended call, the drive's switched latch
     ; is set (a disk taken out or put in), or a disk is in that was not at the last look.
-DriveStatus:
+    DriveStatus:
     ldx Drive
     jsr Drives::ReadStatus
     php
@@ -486,24 +486,24 @@ DriveStatus:
     ora #$E8
     bvs NoDisk
     ora #$10
-NoDisk:
+    NoDisk:
     plp
     bmi Switched
     bvs StatusByte
     bit PreviousSense
     bvc StatusByte
-Switched:
+    Switched:
     bit CardCommand
     bvc StatusByte
     ora #$01
-StatusByte:
+    StatusByte:
     sta TransferBuffer
 
     ; The block count, three bytes, or four for an extended call.
     jsr Drives::CheckDisk
     bpl Blocks
     jsr Drives::IdentifyMedia
-Blocks:
+    Blocks:
     ldx #$04
     ldy Drive
     lda BlockCount,y
@@ -515,7 +515,7 @@ Blocks:
     bvc General
     stz TransferBuffer + 4
     inx
-General:
+    General:
     lda ParameterLow
     beq ToDone
 
@@ -526,7 +526,7 @@ General:
     bit #$02
     beq CopyDib
     ldy #FdhdInformation - Apple35Information
-CopyDib:
+    CopyDib:
     lda Apple35Information,y
     sta TransferBuffer,x
     inx
@@ -591,15 +591,15 @@ KIND_LIMIT = $0D
     bpl Find
     lda #ERROR_BAD_UNIT
     jmp SetError
-Find:
+    Find:
     jsr Drives::CheckDisk
     bpl Clear
     jsr Drives::IdentifyMedia
 
     ; Clears the buffer (but for the second page's first byte), then the header.
-Clear:
+    Clear:
     ldx #$FF
-ClearByte:
+    ClearByte:
     stz TransferBuffer,x
     stz TransferBuffer + $100,x
     dex
@@ -625,7 +625,7 @@ ClearByte:
     bne Fdhd
     lda #$06
     sta TransferBuffer + FormatOptionList::DEFAULT
-Fdhd:
+    Fdhd:
     lda #$0A
     jsr Add
     lda #$06
@@ -635,14 +635,14 @@ Fdhd:
     bra Length
 
     ; An Apple 3.5 Drive.
-Apple35:
+    Apple35:
     lda #$06
     sta TransferBuffer + FormatOptionList::DEFAULT
     lda #$06
     jsr Add
 
     ; The length, 16 bytes a format and the header, must fit what the host asked for.
-Length:
+    Length:
     ldy #$00
     lda TransferBuffer + FormatOptionList::OPTIONS
     asl a
@@ -651,19 +651,19 @@ Length:
     asl a
     bcc AddHeader
     iny
-AddHeader:
+    AddHeader:
     clc
     adc #.sizeof(FormatOptionList)
     cpy ParameterMiddle
     bcc Fits
     beq CheckLow
-TooShort:
+    TooShort:
     jmp FailBadParameter
-CheckLow:
+    CheckLow:
     cmp ParameterLow
     beq Fits
     bcs TooShort
-Fits:
+    Fits:
     sta Count
     sty CountHigh
     lda #TRANSFER_BUFFER_CODE
@@ -719,11 +719,11 @@ Fits:
     sta SecondBufferPointer
     bcc Next
     inc SecondBufferPointer + 1
-Next:
+    Next:
     lda Kinds + 1,x
     beq Done
     bpl Add
-Done:
+    Done:
     rts
 .endproc
 
@@ -761,9 +761,9 @@ BlockCounts:
 .proc Set
     lda ParameterMiddle
     beq CheckKind
-Bad:
+    Bad:
     jmp Control::Run::BadCode
-CheckKind:
+    CheckKind:
     lda ParameterLow
     cmp #KIND_LIMIT
     bcs Bad
@@ -776,7 +776,7 @@ CheckKind:
     sta FormatKind,x
     jsr Format::ForgetChoice
     bra Done
-Kind:
+    Kind:
     sta FormatKind,x
     tay
     lda Kinds,y
@@ -790,7 +790,7 @@ Kind:
     cmp #Control::INTERLEAVE_LIMIT
     bcs Bad
     sta FormatInterleave,x
-Done:
+    Done:
     stz CardData
     clc
     rts

@@ -29,11 +29,11 @@
     jsr ElementsStart::SizesPlus            ; ArrayPointer: where the sizes go
     ldy #0
 
-;; Writes each dimension's size, high byte first: one more than its subscript in `DIM`, or 11.
-;;
-;; The subscripts come off the stack last first, so the last subscript's size is written first.
-;; Also: INDLP1 (BB13)
-WriteSize:
+    ;; Writes each dimension's size, high byte first: one more than its subscript in `DIM`, or 11.
+    ;;
+    ;; The subscripts come off the stack last first, so the last subscript's size is written first.
+    ;; Also: INDLP1 (BB13)
+    WriteSize:
     ldx #DEFAULT_HIGHEST_SUBSCRIPT+1        ; not `DIM`
     lda #0
     bit Dimensioning
@@ -45,9 +45,9 @@ WriteSize:
     pla                                     ; and high byte, plus the carry
     adc #0
 
-;; Stores the size's two bytes, high byte first.
-;; Also: NTDIMD (BB13)
-StoreSize:
+    ;; Stores the size's two bytes, high byte first.
+    ;; Also: NTDIMD (BB13)
+    StoreSize:
     sta (ArrayPointer),Y
     iny
     txa
@@ -66,10 +66,10 @@ StoreSize:
     dex
     stx Pointer1                            ; the offset of the name's last character
 
-;; Copies the name from the program into the entry, upper-casing it, then writes the type byte and the count of
-;; dimensions.
-;; Also: NAMLOP (BB13)
-CopyName:
+    ;; Copies the name from the program into the entry, upper-casing it, then writes the type byte and the count of
+    ;; dimensions.
+    ;; Also: NAMLOP (BB13)
+    CopyName:
     dey
     lda (VariableNamePointer),Y
     iny
@@ -77,7 +77,7 @@ CopyName:
     cmp #'a'
     bcc Upper
     sbc #'a'-'A'
-Upper:
+    Upper:
     sta (SourceStart),Y
     cpy Pointer1
     bne CopyName
@@ -91,11 +91,11 @@ Upper:
     ldx VariablesStart+1
     ldy ArrayPointer
 
-;; Zeroes the elements, from <ArrayPointer> up to <VariablesStart>, the start of the simple variables.
-;;
-;; <ArrayPointer>'s low byte is kept in Y and its own low byte zero, so the store indexes through the page.
-;; Also: ZERITA (BB13)
-ClearLoop:
+    ;; Zeroes the elements, from <ArrayPointer> up to <VariablesStart>, the start of the simple variables.
+    ;;
+    ;; <ArrayPointer>'s low byte is kept in Y and its own low byte zero, so the store indexes through the page.
+    ;; Also: ZERITA (BB13)
+    ClearLoop:
     lda #0
     sta ArrayPointer
     sta (ArrayPointer),Y
@@ -109,9 +109,9 @@ ClearLoop:
     sta ArrayPointer+1
     inc ArrayPointerXByte
 
-;; Goes on until <VariablesStart>; then returns in `DIM`, and otherwise finds the element.
-;; Also: CHKUPR (BB13)
-CheckEnd:
+    ;; Goes on until <VariablesStart>; then returns in `DIM`, and otherwise finds the element.
+    ;; Also: CHKUPR (BB13)
+    CheckEnd:
     cpx ArrayPointer+1
     bne ClearLoop
     lda ArrayPointerXByte
@@ -155,9 +155,9 @@ CheckEnd:
     sty LinearIndex                         ; the offset so far
     sty LinearIndex+1
 
-;; Takes the next subscript off the stack and checks it is below its dimension's size.
-;; Also: INLPNM (BB13)
-NextSubscript:
+    ;; Takes the next subscript off the stack and checks it is below its dimension's size.
+    ;; Also: INLPNM (BB13)
+    NextSubscript:
     pla                                     ; the low byte
     tax
     sta ArrayIndex
@@ -171,24 +171,24 @@ NextSubscript:
     cmp (ArrayPointer),Y                    ; and low byte
     bcc InBounds
 
-;; Ends the statement with BAD SUBSCRIPT.
-;; Also: BSERR7 (BB13)
-ToBadSubscriptError:
+    ;; Ends the statement with BAD SUBSCRIPT.
+    ;; Also: BSERR7 (BB13)
+    ToBadSubscriptError:
     jmp BadSubscriptError
 
-;; Ends the statement with `OUT OF MEMORY`, for <Variables::MultiplyUnsigned>.
-;; Also: OMERR1 (BB13)
-ToOutOfMemoryError:
+    ;; Ends the statement with `OUT OF MEMORY`, for <Variables::MultiplyUnsigned>.
+    ;; Also: OMERR1 (BB13)
+    ToOutOfMemoryError:
     jmp ReportOutOfMemory
 
-;; Steps Y past the size's high byte, for a subscript whose high byte is below it.
-;; Also: INLPN2 (BB13)
-SkipLow:
+    ;; Steps Y past the size's high byte, for a subscript whose high byte is below it.
+    ;; Also: INLPN2 (BB13)
+    SkipLow:
     iny
 
-;; Multiplies the offset by this dimension's size and adds the subscript; an offset of zero just takes it.
-;; Also: INLPN1 (BB13)
-InBounds:
+    ;; Multiplies the offset by this dimension's size and adds the subscript; an offset of zero just takes it.
+    ;; Also: INLPN1 (BB13)
+    InBounds:
     lda LinearIndex+1
     ora LinearIndex
     clc
@@ -208,9 +208,10 @@ InBounds:
     tya
     ldy Pointer1
 
-;; Adds the subscript's high byte, and goes on to the next subscript; past the last, works out the element's address.
-;; Also: ADDIND (BB13)
-AddSubscript:
+    ;; Adds the subscript's high byte, and goes on to the next subscript; past the last, works out the element's
+    ;; address.
+    ;; Also: ADDIND (BB13)
+    AddSubscript:
     adc ArrayIndex+1
     iny
     stx LinearIndex
@@ -232,21 +233,21 @@ AddSubscript:
     tya
     adc #0
 
-;; Sets <VariablePointerXByte> and <ArrayElementFound> ($80, an array element), then finishes as
-;; <FindVariable::SetIntegerFlag> does.
-;; In: A = the element's bank, VariablePointer = its address
-;; Out: A = <VariablePointer>'s low byte, Y = its page
-;; Also: DIMRTS2 (BB13)
-SetArrayFlags:
+    ;; Sets <VariablePointerXByte> and <ArrayElementFound> ($80, an array element), then finishes as
+    ;; <FindVariable::SetIntegerFlag> does.
+    ;; In: A = the element's bank, VariablePointer = its address
+    ;; Out: A = <VariablePointer>'s low byte, Y = its page
+    ;; Also: DIMRTS2 (BB13)
+    SetArrayFlags:
     sta VariablePointerXByte
     lda #$80
     sta ArrayElementFound
     ldy VariablePointer+1
     lda VariablePointer
 
-;; Finishes the variable search in <FindVariable::SetIntegerFlag>, which sorts out an integer's type.
-;; Also: DIMRTS1 (BB13)
-ToSetIntegerFlag:
+    ;; Finishes the variable search in <FindVariable::SetIntegerFlag>, which sorts out an integer's type.
+    ;; Also: DIMRTS1 (BB13)
+    ToSetIntegerFlag:
     jmp FindVariable::SetIntegerFlag
 .endproc
 
@@ -264,8 +265,8 @@ ToSetIntegerFlag:
 ;; See: <Variables::ElementAddress>, <Variables::CreateArray>
 ;; Also: UMULT (BB13)
 .proc MultiplyUnsigned
-;; The bits of <LinearIndex>, one round each.
-BIT_COUNT = 16
+    ;; The bits of <LinearIndex>, one round each.
+    BIT_COUNT = 16
 
     lda #BIT_COUNT
     sta DigitCount
@@ -274,9 +275,9 @@ BIT_COUNT = 16
     ldx #0
     ldy #0
 
-;; Doubles the product, then adds the number when the next bit of <LinearIndex>, from the top, is set.
-;; Also: UMULTC (BB13)
-NextBit:
+    ;; Doubles the product, then adds the number when the next bit of <LinearIndex>, from the top, is set.
+    ;; Also: UMULTC (BB13)
+    NextBit:
     txa
     asl
     tax
@@ -296,15 +297,15 @@ NextBit:
     tay
     bcs ElementAddress::ToOutOfMemoryError
 
-;; Counts the bits down.
-;; Also: UMLCNT (BB13)
-CountBit:
+    ;; Counts the bits down.
+    ;; Also: UMLCNT (BB13)
+    CountBit:
     dec DigitCount
     bne NextBit
 
-;; Returns.
-;; Also: UMLRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: UMLRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -372,9 +373,9 @@ Done:
     jsr ReadCursorPosition
     ldy Console::CursorColumn
 
-;; Adds 1, to count from 1 as `TAB` and `HPOS` do, and gives Y as a real.
-;; Also: VPOS2 (BB13)
-CountFromOne:
+    ;; Adds 1, to count from 1 as `TAB` and `HPOS` do, and gives Y as a real.
+    ;; Also: VPOS2 (BB13)
+    CountFromOne:
     iny
     ; Falls into ReturnByte.
 .endproc
@@ -429,9 +430,9 @@ CountFromOne:
     ldx #ERROR_ILLEGAL_DIRECT
     .byte $2C                               ; BIT absolute skips UndefinedFunction's LDX
 
-;; Ends the statement with UNDEF'D FUNCTION.
-;; Also: ERRGUF (BB13)
-UndefinedFunction:
+    ;; Ends the statement with UNDEF'D FUNCTION.
+    ;; Also: ERRGUF (BB13)
+    UndefinedFunction:
     ldx #ERROR_UNDEFINED_FUNCTION
     jmp ReportError
 .endproc
@@ -487,14 +488,14 @@ UndefinedFunction:
     lda #TOKEN_FN
     jsr RequireTwoByteToken
 
-;; Finds or makes the entry of the function named at <TextPointer>.
-;;
-;; <SubscriptMode> gets the name's first character with bit 7 set: bits 7 and 6 both set for a letter, which
-;; <FindVariable::KeepDimensionFlag> takes as an `FN` name.
-;; In: A = the name's first character
-;; Out: FunctionPointer = the entry's value (<FunctionPointerXByte> its bank), ValueType = 0
-;; Also: GETFN1 (BB13)
-AfterFn:
+    ;; Finds or makes the entry of the function named at <TextPointer>.
+    ;;
+    ;; <SubscriptMode> gets the name's first character with bit 7 set: bits 7 and 6 both set for a letter, which
+    ;; <FindVariable::KeepDimensionFlag> takes as an `FN` name.
+    ;; In: A = the name's first character
+    ;; Out: FunctionPointer = the entry's value (<FunctionPointerXByte> its bank), ValueType = 0
+    ;; Also: GETFN1 (BB13)
+    AfterFn:
     ora #$80
     sta SubscriptMode
     jsr FindVariable::KeepDimensionFlag
@@ -546,19 +547,19 @@ AfterFn:
     lda (FunctionPointer),Y
     bne Defined                             ; a zero bank: `DEF` has not filled the entry
 
-;; Ends the statement with UNDEF'D FUNCTION.
-;; Also: NOFUN (BB13)
-ToUndefinedFunction:
+    ;; Ends the statement with UNDEF'D FUNCTION.
+    ;; Also: NOFUN (BB13)
+    ToUndefinedFunction:
     jmp RejectDirectMode::UndefinedFunction
-Defined:
+    Defined:
     sta Pointer1XByte
     ldx #Pointer1
     jsr Variables::SimpleVariableOffset::OfPointerAtX ; makes Pointer1 an address again
     ldy #Variables::SIZE_REAL-1
 
-;; Pushes the argument variable's old value, four bytes.
-;; Also: DEFSTF (BB13)
-SaveArgument:
+    ;; Pushes the argument variable's old value, four bytes.
+    ;; Also: DEFSTF (BB13)
+    SaveArgument:
     lda (Pointer1),Y
     pha
     dey
@@ -600,7 +601,7 @@ SaveArgument:
     jsr GetCurrentCharacter
     beq RestoreText
     jmp SyntaxError                         ; more after the formula
-RestoreText:
+    RestoreText:
     pla
     sta TextPointer
     pla
@@ -620,9 +621,9 @@ RestoreText:
 .proc PopToFunctionPointer
     ldy #$FF
 
-;; Stores the next byte.
-;; Also: DEFLOP (BB13)
-Loop:
+    ;; Stores the next byte.
+    ;; Also: DEFLOP (BB13)
+    Loop:
     iny
     pla
     sta (FunctionPointer),Y

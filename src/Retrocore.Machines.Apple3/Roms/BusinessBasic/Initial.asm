@@ -47,9 +47,9 @@ Stack = $0100
     bne GetCurrent
     inc TextPointer+1
 
-;; Reads the character at <TextPointer> again, without stepping first.
-;; Also: CHSGOT (BB13)
-GetCurrent:
+    ;; Reads the character at <TextPointer> again, without stepping first.
+    ;; Also: CHSGOT (BB13)
+    GetCurrent:
     lda $EA60                               ; The copy's operand is TextPointer
     cmp #':'                                ; Most characters are at or above the colon
     bcs Done
@@ -60,9 +60,9 @@ GetCurrent:
     sec
     sbc #$100-'0'
 
-;; Returns, with the seed after it.
-;; Also: CHSRT (BB13)
-Done:
+    ;; Returns, with the seed after it.
+    ;; Also: CHSRT (BB13)
+    Done:
     rts
     .byte 0, 0, 0, 0                        ; The random seed; ColdStart replaces two bytes of it
     .byte $10, $D6, $3A, $F1
@@ -97,14 +97,14 @@ Done:
 ;; Also: INIT (BB13)
 .proc ColdStart
 
-;; The Apple III's bank register, which says the bank $2000-$9FFF shows.
-BankRegister = $FFEF
+    ;; The Apple III's bank register, which says the bank $2000-$9FFF shows.
+    BankRegister = $FFEF
 
-;; The high byte of a timer of the 6522 at $FFD0.
-FirstTimerHigh = $FFD9
+    ;; The high byte of a timer of the 6522 at $FFD0.
+    FirstTimerHigh = $FFD9
 
-;; The high byte of a timer of the 6522 at $FFE0.
-SecondTimerHigh = $FFE9
+    ;; The high byte of a timer of the 6522 at $FFE0.
+    SecondTimerHigh = $FFE9
 
     lda BankRegister
     sta a:Console::AnyKeyBank
@@ -114,13 +114,13 @@ SecondTimerHigh = $FFE9
     .byte SOS_REQUEST_SEGMENT
     .word Segments::ReserveList
     pha                                     ; The zero that stops FindForFrame
-.if VERSION >= 130
+    .if VERSION >= 130
 
-;; Where 1.3's program selector leaves <SELECTOR_SIGNATURE> twice, to say it started BASIC.
-SelectorMark = 0
+    ;; Where 1.3's program selector leaves <SELECTOR_SIGNATURE> twice, to say it started BASIC.
+    SelectorMark = 0
 
-;; Where 1.3's program selector leaves the address of the program's pathname, an extended pointer.
-SelectorPathname = 2
+    ;; Where 1.3's program selector leaves the address of the program's pathname, an extended pointer.
+    SelectorPathname = 2
 
     ; 1.3: when the program selector started BASIC, it left $EE in locations 0 and 1 and a pointer to the program's
     ; pathname in 2 and 3. Copy the pathname to ProgramPath and set StartedBySelector.
@@ -133,24 +133,24 @@ SelectorPathname = 2
     lda (SelectorPathname),Y                ; The pathname's length
     tay
 
-;; Copies the pathname, with its length, last byte first.
-CopyPathname:
+    ;; Copies the pathname, with its length, last byte first.
+    CopyPathname:
     lda (SelectorPathname),Y
     sta ProgramPath,Y
     dey
     bpl CopyPathname
     sty StartedBySelector                   ; $FF: the selector started BASIC
-.endif
+    .endif
 
-;; Clears zero page and its X-bytes, then carries on with the start.
-;; Also: NOTSEL (BB13)
-ClearZeroPage:
+    ;; Clears zero page and its X-bytes, then carries on with the start.
+    ;; Also: NOTSEL (BB13)
+    ClearZeroPage:
     ldx #0
     txa
     inx
 
-;; Clears a zero-page byte and its X-byte.
-ClearNext:
+    ;; Clears a zero-page byte and its X-byte.
+    ClearNext:
     sta 0,X                                 ; $01-$FF
     sta X_BYTE_OFFSET-1,X                   ; and their X-bytes
     inx
@@ -158,10 +158,10 @@ ClearNext:
     jsr Segments::FindForBasic              ; The program's memory
     ldx #.sizeof(CharacterReaderTemplate)
 
-;; Copies <CharacterReaderTemplate> and the seed to <GetNextCharacter> and <RandomValue>, last byte first, clearing
-;; their X-bytes.
-;; Also: MOVCHG (BB13)
-CopyCharacterReader:
+    ;; Copies <CharacterReaderTemplate> and the seed to <GetNextCharacter> and <RandomValue>, last byte first, clearing
+    ;; their X-bytes.
+    ;; Also: MOVCHG (BB13)
+    CopyCharacterReader:
     lda CharacterReaderTemplate-1,X
     sta GetNextCharacter-1,X
     lda #0
@@ -191,14 +191,14 @@ CopyCharacterReader:
     jsr ResetInterpreter
     jsr Console::Initialize
     jsr EraseProgram
-.if VERSION >= 130
+    .if VERSION >= 130
     jsr ProgramPrefix::SaveSos              ; 1.3: keep SOS's prefix in SosPrefix
-.endif
+    .endif
     lda #<(Modules::CallBasic)
     sta ModuleCallJump+1
     lda #>(Modules::CallBasic)
     sta ModuleCallJump+2
-.if VERSION >= 130
+    .if VERSION >= 130
     ; 1.3: with the selector, run the program it named, or, with no name, carry on as without it. The run-time
     ; version reports FILE NOT FOUND for no name.
     lda StartedBySelector
@@ -214,16 +214,16 @@ CopyCharacterReader:
     .word SosCalls::HelloInformation
     beq RunSelected
 
-;; Reports the SOS error in A as a direct command's, for 1.3's selector.
-;; Also: nopgm1 (BB13)
-ReportDirect:
+    ;; Reports the SOS error in A as a direct command's, for 1.3's selector.
+    ;; Also: nopgm1 (BB13)
+    ReportDirect:
     ldx #DIRECT_LINE
     stx CurrentLine+1
     jmp ReportSosError
 
-;; Runs the program the selector named, as <ColdStart::RunHello> runs `HELLO`.
-;; Also: SELLO (BB13)
-RunSelected:
+    ;; Runs the program the selector named, as <ColdStart::RunHello> runs `HELLO`.
+    ;; Also: SELLO (BB13)
+    RunSelected:
     sta LineNumber                          ; RUN the program, as RunHello runs HELLO
     sta LineNumber+1
     sta TextPointerXByte
@@ -234,46 +234,46 @@ RunSelected:
     sta TextPointer+1
     jsr GetCurrentCharacter
     jmp Statements::Run
-.if RUNTIME
+    .if RUNTIME
 
-;; The selector named no program: the run-time version reports `FILE NOT FOUND`.
-;; Also: nopgm (BB13)
-NoProgramName:
+    ;; The selector named no program: the run-time version reports `FILE NOT FOUND`.
+    ;; Also: nopgm (BB13)
+    NoProgramName:
     lda #SOS_ERROR_FILE_NOT_FOUND
     bne ReportDirect
-.else
+    .else
 
-;; The selector named no program: carries on as without the selector.
-;; Also: nopgm (BB13)
-NoProgramName:
-.endif
-.endif
+    ;; The selector named no program: carries on as without the selector.
+    ;; Also: nopgm (BB13)
+    NoProgramName:
+    .endif
+    .endif
 
-;; Runs `HELLO` if it is there; otherwise goes to the prompt, or, in the run-time version, reports the error.
-;;
-;; The run is the direct command `RUN HELLO`: <TextPointer> points at <SosCalls::HelloName>, and <CurrentLine> is direct
-;; ($FF in its high byte, one less than the zero <EraseProgram> left).
-;; Also: BOOTRUN (BB13)
-RunHello:
-.if VERSION >= 130
+    ;; Runs `HELLO` if it is there; otherwise goes to the prompt, or, in the run-time version, reports the error.
+    ;;
+    ;; The run is the direct command `RUN HELLO`: <TextPointer> points at <SosCalls::HelloName>, and <CurrentLine> is
+    ;; direct ($FF in its high byte, one less than the zero <EraseProgram> left).
+    ;; Also: BOOTRUN (BB13)
+    RunHello:
+    .if VERSION >= 130
     jsr ProgramPrefix::CopySosToProgram     ; 1.3: the program's prefix is SOS's
-.endif
+    .endif
     brk                                     ; GET_FILE_INFO on HELLO
     .byte SOS_GET_FILE_INFO
     .word SosCalls::HelloInformation
     beq Found
-.if RUNTIME
+    .if RUNTIME
     ldx #DIRECT_LINE
     stx CurrentLine+1
     jmp ReportSosError
-.else
+    .else
     ldx CurrentLine+1                       ; Does nothing
     stx CurrentLine+1
     jmp CommandLoop
-.endif
+    .endif
 
-;; Runs `HELLO`, found: line 0 of the direct command at <SosCalls::HelloName>.
-Found:
+    ;; Runs `HELLO`, found: line 0 of the direct command at <SosCalls::HelloName>.
+    Found:
     sta LineNumber                          ; A = 0: line 0
     sta LineNumber+1
     sta TextPointerXByte
@@ -378,9 +378,9 @@ SET_LINE = $19
     bne Failed
     rts
 
-;; Ends with the SOS error of one of the calls.
-;; Also: FUK2 (BB13)
-Failed:
+    ;; Ends with the SOS error of one of the calls.
+    ;; Also: FUK2 (BB13)
+    Failed:
     jmp ReportSosError
 .endproc
 
@@ -448,17 +448,17 @@ SIGN_ON_LENGTH = * - SignOn
 ;; Also: P1INIT (BB13)
 .proc ResetInterpreter
 
-;; The JMP opcode, before the addresses in <ModuleCallJump> and <FunctionJump>.
-OPCODE_JMP = $4C
+    ;; The JMP opcode, before the addresses in <ModuleCallJump> and <FunctionJump>.
+    OPCODE_JMP = $4C
 
-;; `LIST`'s right margin at start, `OUTREC`'s default.
-DEFAULT_OUTREC = 80
+    ;; `LIST`'s right margin at start, `OUTREC`'s default.
+    DEFAULT_OUTREC = 80
 
-;; The spaces `LIST` indents each `FOR` loop by at start, `INDENT`'s default.
-DEFAULT_INDENT = 2
+    ;; The spaces `LIST` indents each `FOR` loop by at start, `INDENT`'s default.
+    DEFAULT_INDENT = 2
 
-;; The bytes of an empty program: a zero length, and the two bytes of its line number.
-EMPTY_PROGRAM_SIZE = 3
+    ;; The bytes of an empty program: a zero length, and the two bytes of its line number.
+    EMPTY_PROGRAM_SIZE = 3
 
     ldx #DIRECT_LINE
     stx CurrentLine+1                       ; Direct
@@ -491,8 +491,8 @@ EMPTY_PROGRAM_SIZE = 3
     sty OutputFileNumber+1
     ldy #FILE_CONTROL_BLOCK_SIZE*FILE_COUNT ; The ten files' control blocks
 
-;; Clears the control blocks, from the top.
-ClearControlBlocks:
+    ;; Clears the control blocks, from the top.
+    ClearControlBlocks:
     sta FileControlBlocks-1,Y
     dey
     bne ClearControlBlocks
@@ -550,9 +550,9 @@ FOR_FRAME_SIZE = $14
     inx
     inx                                     ; Above the two return addresses
 
-;; Checks the stack entry at X: stops at one that isn't a `FOR`.
-;; Also: FFLOOP (BB13)
-NextFrame:
+    ;; Checks the stack entry at X: stops at one that isn't a `FOR`.
+    ;; Also: FFLOOP (BB13)
+    NextFrame:
     lda Stack+1+ForFrame::TOKEN,X
     cmp #TOKEN_FOR
     bne Done                                ; Not a FOR: no more to look at
@@ -569,9 +569,9 @@ NextFrame:
     ror
     ror ArrayElementFound
 
-;; Compares the entry's variable and type with <AssignedVariable> and <ForVariableType>.
-;; Also: CMPFOR (BB13)
-Compare:
+    ;; Compares the entry's variable and type with <AssignedVariable> and <ForVariableType>.
+    ;; Also: CMPFOR (BB13)
+    Compare:
     lda AssignedVariable+1
     cmp Stack+1+ForFrame::VARIABLE+1,X
     bne SkipFrame
@@ -582,18 +582,18 @@ Compare:
     cmp Stack+1+ForFrame::TYPE,X
     beq Done                                ; Found
 
-;; Steps to the next entry down the stack.
-;; Also: ADDFRS (BB13)
-SkipFrame:
+    ;; Steps to the next entry down the stack.
+    ;; Also: ADDFRS (BB13)
+    SkipFrame:
     txa
     clc
     adc #FOR_FRAME_SIZE
     tax
     bne NextFrame
 
-;; Returns.
-;; Also: FFRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: FFRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -624,9 +624,9 @@ Done:
     sty VariablesEnd+1
     stx VariablesEndXByte
 
-;; Moves the block: whole pages while a page or more is left, then the rest.
-;; Also: BLTUC (BB13)
-Unchecked:
+    ;; Moves the block: whole pages while a page or more is left, then the rest.
+    ;; Also: BLTUC (BB13)
+    Unchecked:
     ldy SourceEnd                           ; How much is left to move
     cpy SourceStart
     lda SourceEnd+1
@@ -639,18 +639,18 @@ Unchecked:
     cmp #1
     bcc MoveRest                            ; Less than a page
 
-;; Moves the top page of what is left down from <SourceEnd> to <DestinationEnd>, lowering both by a page.
-;; Also: MV256 (BB13)
-MovePage:
+    ;; Moves the top page of what is left down from <SourceEnd> to <DestinationEnd>, lowering both by a page.
+    ;; Also: MV256 (BB13)
+    MovePage:
     ldx #DestinationEnd
     jsr SubtractPage
     ldx #SourceEnd
     jsr SubtractPage
     ldy #$FF
 
-;; Copies a page, from the top down.
-;; Also: BLK2 (BB13)
-CopyPage:
+    ;; Copies a page, from the top down.
+    ;; Also: BLK2 (BB13)
+    CopyPage:
     lda (SourceEnd),Y
     sta (DestinationEnd),Y
     dey
@@ -659,9 +659,9 @@ CopyPage:
     sta (DestinationEnd),Y
     jmp Unchecked
 
-;; Moves the last part of a page, from <SourceStart>, lowering <DestinationEnd> to its start.
-;; Also: MVEND (BB13)
-MoveRest:
+    ;; Moves the last part of a page, from <SourceStart>, lowering <DestinationEnd> to its start.
+    ;; Also: MVEND (BB13)
+    MoveRest:
     lda SourceEnd
     sec
     sbc SourceStart
@@ -679,25 +679,25 @@ MoveRest:
     bcc StoreDestinationPage
     jsr Memory::NormalizePage               ; Keep its page in range
 
-;; Stores <DestinationEnd>'s page and X-byte, then copies the bytes.
-StoreDestinationPage:
+    ;; Stores <DestinationEnd>'s page and X-byte, then copies the bytes.
+    StoreDestinationPage:
     sta DestinationEnd+1
     sty DestinationEndXByte
     pla
     tay
     dey
 
-;; Copies a byte, from the top down.
-CopyByte:
+    ;; Copies a byte, from the top down.
+    CopyByte:
     lda (SourceStart),Y
     sta (DestinationEnd),Y
     dey
     cpy #$FF
     bne CopyByte
 
-;; Returns.
-;; Also: MVDONE (BB13)
-Done:
+    ;; Returns.
+    ;; Also: MVDONE (BB13)
+    Done:
     rts
 .endproc
 
@@ -738,9 +738,9 @@ Done:
     pha
     ldy #0
 
-;; Stops the loop when <Pointer1> reaches <VariablesEnd>.
-;; Also: MVDWN0 (BB13)
-CheckEnd:
+    ;; Stops the loop when <Pointer1> reaches <VariablesEnd>.
+    ;; Also: MVDWN0 (BB13)
+    CheckEnd:
     lda Pointer1
     cmp VariablesEnd
     bne MoveByte
@@ -751,9 +751,9 @@ CheckEnd:
     cmp VariablesEndXByte
     beq RestoreDestination
 
-;; Moves a byte and steps both pointers, keeping their pages in range.
-;; Also: MVDWN1 (BB13)
-MoveByte:
+    ;; Moves a byte and steps both pointers, keeping their pages in range.
+    ;; Also: MVDWN1 (BB13)
+    MoveByte:
     lda (Pointer1),Y
     sta (SourceStart),Y
     inc Pointer1
@@ -765,13 +765,13 @@ MoveByte:
     ldx #POINTER_PAGE_FIRST                 ; Into the next bank pair
     inc Pointer1XByte
 
-;; Stores <Pointer1>'s page.
-StoreSourcePage:
+    ;; Stores <Pointer1>'s page.
+    StoreSourcePage:
     stx Pointer1+1
 
-;; Steps <SourceStart>.
-;; Also: MVDWN4 (BB13)
-StepDestination:
+    ;; Steps <SourceStart>.
+    ;; Also: MVDWN4 (BB13)
+    StepDestination:
     inc SourceStart
     bne CheckEnd
     ldx SourceStart+1
@@ -781,14 +781,14 @@ StepDestination:
     ldx #POINTER_PAGE_FIRST
     inc SourceStartXByte
 
-;; Stores <SourceStart>'s page.
-StoreDestinationPage:
+    ;; Stores <SourceStart>'s page.
+    StoreDestinationPage:
     stx SourceStart+1
     bne CheckEnd                            ; Always
 
-;; Gets <SourceStart> back, then adjusts the pointers.
-;; Also: MVDWN3 (BB13)
-RestoreDestination:
+    ;; Gets <SourceStart> back, then adjusts the pointers.
+    ;; Also: MVDWN3 (BB13)
+    RestoreDestination:
     pla
     sta SourceStartXByte
     pla
@@ -797,9 +797,9 @@ RestoreDestination:
     sta SourceStart
     ldx #5                                  ; VariablesEnd, ArraysStart, VariablesStart
 
-;; Adds <MoveDistance> to the pointer at <VariablesStart>-1+X, then to those below it.
-;; Also: MVDWN2 (BB13)
-AdjustPointers:
+    ;; Adds <MoveDistance> to the pointer at <VariablesStart>-1+X, then to those below it.
+    ;; Also: MVDWN2 (BB13)
+    AdjustPointers:
     clc
     lda VariablesStart-1,X
     adc MoveDistance
@@ -894,18 +894,18 @@ AdjustPointers:
     cmp StringsBottom
     bcc Done
 
-;; Collects the strings' garbage and checks again.
-;; Also: TRYMOR (BB13)
-Collect:
+    ;; Collects the strings' garbage and checks again.
+    ;; Also: TRYMOR (BB13)
+    Collect:
     pha
     txa
     pha
     ldx #10+1
     tya
 
-;; Pushes Y, then <DestinationEnd> through <SourceStart>+1, eleven bytes.
-;; Also: REASAV (BB13)
-SaveScratch:
+    ;; Pushes Y, then <DestinationEnd> through <SourceStart>+1, eleven bytes.
+    ;; Also: REASAV (BB13)
+    SaveScratch:
     pha
     lda DestinationEnd-1,X
     dex
@@ -929,9 +929,9 @@ SaveScratch:
     sta DestinationStartXByte
     ldx #$F5                                ; -11; the index wraps within zero page
 
-;; Pulls <DestinationEnd> through <SourceStart>+1 back.
-;; Also: REASTO (BB13)
-RestoreScratch:
+    ;; Pulls <DestinationEnd> through <SourceStart>+1 back.
+    ;; Also: REASTO (BB13)
+    RestoreScratch:
     pla
     sta DestinationEnd+10+1,X
     inx
@@ -950,9 +950,9 @@ RestoreScratch:
     cmp StringsBottom
     bcs ReportOutOfMemory
 
-;; Returns.
-;; Also: REARTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: REARTS (BB13)
+    Done:
     rts
 .endproc
 

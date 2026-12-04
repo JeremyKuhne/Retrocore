@@ -130,14 +130,14 @@ ScreenControlRoutines:
 ;; Also: VOUT2 (A2PBIOS, WK11)
 .proc ScreenWrite
 
-;; The character <ConsoleWrite> gives <ScreenWrite> to write, which <PutScreen> also reads.
-Character = CardPointer
+    ;; The character <ConsoleWrite> gives <ScreenWrite> to write, which <PutScreen> also reads.
+    Character = CardPointer
 
-;; GOTOXY's column, kept until its row comes.
-GotoColumn = CardPointer + 1
+    ;; GOTOXY's column, kept until its row comes.
+    GotoColumn = CardPointer + 1
 
-;; The address of the control character's routine, for the JMP indirect.
-ControlRoutine = PagesLeft
+    ;; The address of the control character's routine, for the JMP indirect.
+    ControlRoutine = PagesLeft
 
     ; In a sequence?
     lda EscapeState
@@ -153,23 +153,23 @@ ControlRoutine = PagesLeft
     bmi FirstColumn
     cmp #SCREEN_COLUMNS
     bcc KeepColumn
-FirstColumn:
+    FirstColumn:
     lda #0
-KeepColumn:
+    KeepColumn:
     sta GotoColumn
     jmp NextState
 
     ; GOTOXY's row: less 32, or 0 when that is out of range. Move the cursor, and end the sequence.
-Row:
+    Row:
     lda Character
     sec
     sbc #' '
     bmi FirstRow
     cmp #SCREEN_ROWS
     bcc KeepRow
-FirstRow:
+    FirstRow:
     lda #0
-KeepRow:
+    KeepRow:
     sta CursorRow
     jsr SetTextLine
     lda GotoColumn
@@ -179,13 +179,13 @@ KeepRow:
     rts
 
     ; Go on to the sequence's next state: ESCAPE_COLUMN to ESCAPE_ROW, or ESCAPE_DROP to ESCAPE_NONE.
-NextState:
+    NextState:
     .assert ESCAPE_ROW = ESCAPE_COLUMN - 1 && ESCAPE_NONE = ESCAPE_DROP - 1, "ScreenWrite steps EscapeState down."
     dec EscapeState
     rts
 
     ; A printable character: raise lower case, and write it as a normal screen code.
-Plain:
+    Plain:
     lda Character
     and #ASCII_BITS
     cmp #' '
@@ -193,15 +193,15 @@ Plain:
     cmp #'`'
     bcc Upper
     sbc #'a' - 'A'
-Upper:
+    Upper:
     and #SCREEN_CHARACTER_BITS
     ora #SCREEN_NORMAL
     jmp PutAndAdvance
 
     ; A control character: find it in ScreenControls, or ignore it.
-Control:
+    Control:
     ldx #ScreenControlRoutines - ScreenControls - 1
-FindControl:
+    FindControl:
     cmp ScreenControls,x
     beq RunControl
     dex
@@ -209,7 +209,7 @@ FindControl:
     rts
 
     ; Run its routine.
-RunControl:
+    RunControl:
     txa
     asl a
     tax
@@ -255,9 +255,9 @@ RunControl:
     cmp #SCREEN_ROWS - 1
     beq ScrollUp
 
-;; Moves the cursor down a row, without checking for the bottom.
-;; Keeps: X, Y
-CursorDown:
+    ;; Moves the cursor down a row, without checking for the bottom.
+    ;; Keeps: X, Y
+    CursorDown:
     inc CursorRow
     jmp SetTextLine
 .endproc
@@ -265,11 +265,11 @@ CursorDown:
 ;; Scrolls all 80 columns up a row and clears the bottom row, leaving the cursor on the bottom row in its column.
 .proc ScrollUp
 
-;; The row above's address in text page 1, which <SaveTextLine> sets.
-AboveLine = DiskReturn + 1
+    ;; The row above's address in text page 1, which <SaveTextLine> sets.
+    AboveLine = DiskReturn + 1
 
-;; The row above's address in text page 2, which <SaveTextLine> sets.
-AboveLine2 = SectorsLeft
+    ;; The row above's address in text page 2, which <SaveTextLine> sets.
+    AboveLine2 = SectorsLeft
 
     lda ConsoleColumn
     pha
@@ -280,13 +280,13 @@ AboveLine2 = SectorsLeft
     jsr SetTextLine
 
     ; Copy each row up to the one above it.
-NextRow:
+    NextRow:
     jsr SaveTextLine
     inx
     stx CursorRow
     jsr SetTextLine
     ldy #PAGE_COLUMNS - 1
-CopyRow:
+    CopyRow:
     lda (TextLine),y
     sta (AboveLine),y
     lda (TextLine2),y
@@ -314,16 +314,16 @@ CopyRow:
     lda #BEEP_PAUSE
     jsr Wait
     ldy #BEEP_CLICKS
-Click:
+    Click:
     lda #BEEP_CLICK_TIME
     jsr Wait
     lda Speaker
     dey
     bne Click
 
-;; Returns after the last click.
-;; Also: ANRTS (WK11)
-Done:
+    ;; Returns after the last click.
+    ;; Also: ANRTS (WK11)
+    Done:
     rts
 .endproc
 
@@ -345,7 +345,7 @@ Done:
     cpy #0
     beq Done
     dec ConsoleColumn
-Done:
+    Done:
     rts
 .endproc
 
@@ -376,7 +376,7 @@ Done:
     pha
 
     ; Clear the rest of this row, and all of each row below it.
-NextRow:
+    NextRow:
     jsr ClearToLineEnd
     jsr CarriageReturn
     jsr LineFeed::CursorDown
@@ -395,7 +395,7 @@ NextRow:
 ;; Control-]: clears from the cursor to column 79; the cursor stays where it is.
 .proc ClearToLineEnd
     ldx ConsoleColumn
-Clear:
+    Clear:
     lda #SCREEN_SPACE
     jsr PutAndAdvance
     bcc Clear
@@ -411,17 +411,17 @@ Clear:
 .proc PutAndAdvance
     jsr PutScreen
 
-;; Control-\: moves the cursor right, unless it is in column 79.
-;; Out: carry = set when the cursor was in column 79, Y = <ConsoleColumn>
-;; Keeps: A, X
-;; Also: ADVC (WK11)
-CursorRight:
+    ;; Control-\: moves the cursor right, unless it is in column 79.
+    ;; Out: carry = set when the cursor was in column 79, Y = <ConsoleColumn>
+    ;; Keeps: A, X
+    ;; Also: ADVC (WK11)
+    CursorRight:
     ldy ConsoleColumn
     cpy #SCREEN_COLUMNS - 1
     bcs Done
     iny
     sty ConsoleColumn
-Done:
+    Done:
     rts
 .endproc
 
@@ -449,7 +449,7 @@ Done:
     pha
 
     ; Find the column in the view.
-Place:
+    Place:
     lda ConsoleColumn
     sec
     sbc ViewLeft
@@ -463,25 +463,25 @@ Place:
     bne Store
     lda (TextLine),y
     eor #SCREEN_NORMAL
-Store:
+    Store:
     sta (TextLine),y
     rts
 
     ; Out of the view: text page 2, 40 columns round from the view.
-LeftOfView:
+    LeftOfView:
     clc
     adc #PAGE_COLUMNS
     jmp InPage2
-RightOfView:
+    RightOfView:
     sec
     sbc #PAGE_COLUMNS
-InPage2:
+    InPage2:
     tay
     pla
     bne Store2
     lda (TextLine2),y
     eor #SCREEN_NORMAL
-Store2:
+    Store2:
     sta (TextLine2),y
     rts
 .endproc
@@ -510,7 +510,7 @@ Store2:
     and #ROW_THIRD_BITS
     bcc EvenRow
     adc #$7F
-EvenRow:
+    EvenRow:
     sta TextLine
     asl a
     asl a
@@ -536,7 +536,7 @@ EvenRow:
     lda TextLine
     sta ScrollUp::AboveLine
     sta ScrollUp::AboveLine2
-Done:
+    Done:
     rts
 .endproc
 
@@ -558,18 +558,18 @@ Done:
     bpl KeepStart
     clc
     adc #SCREEN_COLUMNS
-KeepStart:
+    KeepStart:
     pha
 
     ; From the bottom row up.
     lda #SCREEN_ROWS - 1
     sta CursorRow
-NextRow:
+    NextRow:
     jsr SetTextLine
 
     ; Copy the row's 80 columns to ScratchBuffer, in view order: page 1, then page 2.
     ldy #PAGE_COLUMNS - 1
-Gather:
+    Gather:
     lda (TextLine),y
     sta ScratchBuffer,y
     lda (TextLine2),y
@@ -582,11 +582,11 @@ Gather:
     pha
     tax
     ldy #PAGE_COLUMNS - 1
-Page1:
+    Page1:
     dex
     bpl Page1Column
     ldx #SCREEN_COLUMNS - 1
-Page1Column:
+    Page1Column:
     lda ScratchBuffer,x
     sta (TextLine),y
     dey
@@ -594,11 +594,11 @@ Page1Column:
 
     ; Then page 2 from its last column down, the view's columns 79 to 40, counting X on down.
     ldy #PAGE_COLUMNS - 1
-Page2:
+    Page2:
     dex
     bpl Page2Column
     ldx #SCREEN_COLUMNS - 1
-Page2Column:
+    Page2Column:
     lda ScratchBuffer,x
     sta (TextLine2),y
     dey
@@ -633,27 +633,27 @@ Page2Column:
     jmp ViewHalf::ShowLeft
 
     ; In the view's first 37 columns?
-NotLeftHalf:
+    NotLeftHalf:
     sec
     sbc ViewLeft
     bmi LeftOfView
     cmp #FOLLOW_VIEW_COLUMNS
     bcs RightOfView
-Done:
+    Done:
     rts
 
     ; Right of them: the right half, or the view moved to put the cursor in its last one.
-RightOfView:
+    RightOfView:
     ldy ConsoleColumn
     cpy #FOLLOW_RIGHT_COLUMN
     bcs RightHalf
     sec
     sbc #FOLLOW_VIEW_COLUMNS - 1
     jmp ScrollView
-RightHalf:
+    RightHalf:
     jmp ViewHalf::ShowRight
 
     ; Left of the view: move it left to the cursor.
-LeftOfView:
+    LeftOfView:
     jmp ScrollView
 .endproc

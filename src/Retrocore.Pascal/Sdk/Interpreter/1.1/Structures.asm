@@ -10,8 +10,8 @@
 ;; Also: IND (A2POSRM, UCSD20, WK11)
 .proc LoadIndirect
 
-;; The word's address.
-WordAddress = ProcedureNumber
+    ;; The word's address.
+    WordAddress = ProcedureNumber
 
     ; Add the operand's byte offset to the address.
     ldy #1
@@ -57,14 +57,14 @@ WordAddress = ProcedureNumber
 ;; Also: IXA (A2POSRM, UCSD20, WK11)
 .proc IndexArray
 
-;; The index, which becomes the element's byte offset.
-Index = Multiply::Multiplicand
+    ;; The index, which becomes the element's byte offset.
+    Index = Multiply::Multiplicand
 
-;; The element's size in bytes, for <Multiply>.
-ElementSize = Multiply::Multiplier
+    ;; The element's size in bytes, for <Multiply>.
+    ElementSize = Multiply::Multiplier
 
-;; The element's address's low byte, kept while the high byte is worked out.
-ElementLow = ProcedureNumber
+    ;; The element's address's low byte, kept while the high byte is worked out.
+    ElementLow = ProcedureNumber
 
     ; Pop the index, and read the element's size.
     pla
@@ -85,7 +85,7 @@ ElementLow = ProcedureNumber
     jmp AddIndex
 
     ; Multiply the index by the size in bytes.
-MultiplyIndex:
+    MultiplyIndex:
     lda Offset
     sta ElementSize
     lda Offset+1
@@ -97,7 +97,7 @@ MultiplyIndex:
     sta Index+1
 
     ; Add the offset to the array's address, and push it.
-AddIndex:
+    AddIndex:
     clc
     pla
     adc Index
@@ -119,20 +119,20 @@ AddIndex:
 ;; Also: IXP (A2POSRM, UCSD20, WK11)
 .proc IndexPackedArray
 
-;; The elements in each word, the divisor.
-ElementsPerWord = Divide::Divisor
+    ;; The elements in each word, the divisor.
+    ElementsPerWord = Divide::Divisor
 
-;; The index, which <Divide> leaves as the element's place in its word.
-Index = Divide::Remainder
+    ;; The index, which <Divide> leaves as the element's place in its word.
+    Index = Divide::Remainder
 
-;; The word's index in the array, as <Divide> leaves it.
-WordIndex = Divide::Quotient
+    ;; The word's index in the array, as <Divide> leaves it.
+    WordIndex = Divide::Quotient
 
-;; Each element's width in bits.
-FieldWidth = Buffer
+    ;; Each element's width in bits.
+    FieldWidth = Buffer
 
-;; The word's address's low byte, kept while the high byte is worked out.
-WordLow = ProcedureNumber
+    ;; The word's address's low byte, kept while the high byte is worked out.
+    WordLow = ProcedureNumber
 
     ; Read the operands, as words.
     ldy #1
@@ -177,11 +177,11 @@ WordLow = ProcedureNumber
     ldx Index
     beq PushBit
     clc
-AddWidth:
+    AddWidth:
     adc FieldWidth
     dex
     bne AddWidth
-PushBit:
+    PushBit:
     pha
     pha
     jmp Fetch::Skip3
@@ -192,17 +192,17 @@ PushBit:
 ;; Also: LDP (A2POSRM, UCSD20, WK11)
 .proc LoadPackedField
 
-;; The number of the field's lowest bit, 0-15.
-RightBit = Procedure
+    ;; The number of the field's lowest bit, 0-15.
+    RightBit = Procedure
 
-;; The field's width in bits.
-Width = Buffer
+    ;; The field's width in bits.
+    Width = Buffer
 
-;; The address of the word that holds the field.
-WordAddress = ProcedureNumber
+    ;; The address of the word that holds the field.
+    WordAddress = ProcedureNumber
 
-;; The word, shifted until the field is at its bottom.
-Field = Mark
+    ;; The word, shifted until the field is at its bottom.
+    Field = Mark
 
     ; Pop the bit number, the width and the address.
     pla
@@ -239,20 +239,20 @@ Field = Mark
     cpx #0
     bne ShiftRight
     beq Mask
-FewerThan8:
+    FewerThan8:
     adc #8
     tax
     beq Mask
 
     ; Shift the field down to bit 0. What comes in above it is masked off.
-ShiftRight:
+    ShiftRight:
     ror Field+1
     ror Field
     dex
     bne ShiftRight
 
     ; Keep the width's bits, and push them.
-Mask:
+    Mask:
     lda Width
     asl a
     tax
@@ -272,23 +272,23 @@ Mask:
 ;; Also: STP (A2POSRM, UCSD20, WK11)
 .proc StorePackedField
 
-;; The value, cut to the width and shifted to the field's place.
-Value = Pointer
+    ;; The value, cut to the width and shifted to the field's place.
+    Value = Pointer
 
-;; The field's bits in the word: the width's low bits, shifted the same way.
-FieldMask = Pointer2
+    ;; The field's bits in the word: the width's low bits, shifted the same way.
+    FieldMask = Pointer2
 
-;; The number of the field's lowest bit, 0-15.
-RightBit = Procedure
+    ;; The number of the field's lowest bit, 0-15.
+    RightBit = Procedure
 
-;; The field's width in bits.
-Width = Buffer
+    ;; The field's width in bits.
+    Width = Buffer
 
-;; The address of the word that holds the field.
-WordAddress = ProcedureNumber
+    ;; The address of the word that holds the field.
+    WordAddress = ProcedureNumber
 
-;; The word, with the field replaced.
-Word = Mark
+    ;; The word, with the field replaced.
+    Word = Mark
 
     ; Pop the value, the bit number and the width.
     pla
@@ -335,13 +335,13 @@ Word = Mark
     cpx #0
     bne ShiftLeft
     beq Store
-FewerThan8:
+    FewerThan8:
     adc #8
     tax
     beq Store
 
     ; Shift the value and the mask up to the field's place.
-ShiftLeft:
+    ShiftLeft:
     asl Value
     rol Value+1
     asl FieldMask
@@ -350,7 +350,7 @@ ShiftLeft:
     bne ShiftLeft
 
     ; Pop the address, and read the word.
-Store:
+    Store:
     pla
     sta WordAddress
     pla

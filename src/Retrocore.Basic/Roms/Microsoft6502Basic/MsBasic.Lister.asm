@@ -28,45 +28,45 @@
     ;; See: <ReadLineNumber>, <FindLine>, <Statements::List::NextLine>
     ;; Also: LIST (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc List
-    bcc ReadFirstBound
-    beq ReadFirstBound
-    cmp #TOKEN_MINUS
-    .if commaRange
+        bcc ReadFirstBound
         beq ReadFirstBound
-        cmp #','
-    .endif
-    bne ResetStack::Done
-;; <ReadLineNumber>, <FindLine>, then checks for the end, minus (or comma).
-;; Also: GOLST (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-ReadFirstBound:
-    jsr ReadLineNumber
-    jsr FindLine
-    jsr GetCurrentCharacter
-    beq StartListing
-    cmp #TOKEN_MINUS
-    .if commaRange
-        beq ReadSecondBound
-        cmp #','
-    .endif
-    bne FindLine::Done
-    .if commaRange
-;; AppleSoft: after minus or comma, reads the upper bound.
-ReadSecondBound:
-    .endif
-    jsr GetNextCharacter
-    jsr ReadLineNumber
-    bne secondBoundReturn
-;; Drops the statement loop's return; a zero upper bound becomes $FFFF; falls into <Statements::List::NextLine>.
-;; Also: LSTEND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-StartListing:
-    pla
-    pla
-    lda LineNumber
-    ora LineNumber+1
-    bne NextLine
-    lda #$FF
-    sta LineNumber
-    sta LineNumber+1
+        cmp #TOKEN_MINUS
+        .if commaRange
+            beq ReadFirstBound
+            cmp #','
+        .endif
+        bne ResetStack::Done
+        ;; <ReadLineNumber>, <FindLine>, then checks for the end, minus (or comma).
+        ;; Also: GOLST (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        ReadFirstBound:
+        jsr ReadLineNumber
+        jsr FindLine
+        jsr GetCurrentCharacter
+        beq StartListing
+        cmp #TOKEN_MINUS
+        .if commaRange
+            beq ReadSecondBound
+            cmp #','
+        .endif
+        bne FindLine::Done
+        .if commaRange
+            ;; AppleSoft: after minus or comma, reads the upper bound.
+            ReadSecondBound:
+        .endif
+        jsr GetNextCharacter
+        jsr ReadLineNumber
+        bne secondBoundReturn
+        ;; Drops the statement loop's return; a zero upper bound becomes $FFFF; falls into <Statements::List::NextLine>.
+        ;; Also: LSTEND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        StartListing:
+        pla
+        pla
+        lda LineNumber
+        ora LineNumber+1
+        bne NextLine
+        lda #$FF
+        sta LineNumber
+        sta LineNumber+1
 .endmacro
 
 ;; Emits the line walker and its normal listing exit.

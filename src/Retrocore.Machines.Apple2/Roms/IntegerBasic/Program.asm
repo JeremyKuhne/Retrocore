@@ -19,19 +19,19 @@
 ;; See: <LeadingZero>, <WarmStart>
 ;; Also: PRDEC (IBSM)
 .proc PrintDecimal
-.assert * = $E51B, "PrintDecimal must stay at $E51B, where Programmer's Aid calls it."
+    .assert * = $E51B, "PrintDecimal must stay at $E51B, where Programmer's Aid calls it."
     sta DecimalNumber+1
     stx DecimalNumber
 
     ; From the ten thousands down. Bit 7 of DigitPlace stays clear until a digit other than 0 is printed.
     ldx #DECIMAL_PLACES - 1
     stx DigitPlace
-StartPlace:
+    StartPlace:
     lda #'0'
     sta DigitCharacter
 
     ; Subtracts the place's power of ten while it goes, counting the digit up.
-Subtract:
+    Subtract:
     lda DecimalNumber
     cmp PowersOfTenLow,x
     lda DecimalNumber+1
@@ -44,7 +44,7 @@ Subtract:
     inc DigitCharacter
     bne Subtract
 
-PlaceDone:
+    PlaceDone:
     ; The units are always printed.
     lda DigitCharacter
     inx
@@ -55,7 +55,7 @@ PlaceDone:
     cmp #'0'
     beq CheckLeading
     sta DigitPlace
-CheckLeading:
+    CheckLeading:
     bit DigitPlace
     bmi PrintCharacter
 
@@ -63,33 +63,33 @@ CheckLeading:
     lda LeadingZero
     beq NextPlace
 
-;; Prints the character in A, and copies it into <InputBuffer> at Y in `AUTO` mode.
-;; Also: PRDEC5 (IBSM)
-PrintCharacter:
+    ;; Prints the character in A, and copies it into <InputBuffer> at Y in `AUTO` mode.
+    ;; Also: PRDEC5 (IBSM)
+    PrintCharacter:
     jsr CharacterOut
     bit AutoNumbering
     bpl NextPlace
     sta InputBuffer,y
     iny
 
-;; Goes on to the next place, or returns after the units.
-;; Also: PRDEC6 (IBSM)
-NextPlace:
+    ;; Goes on to the next place, or returns after the units.
+    ;; Also: PRDEC6 (IBSM)
+    NextPlace:
     dex
     bpl StartPlace
     rts
 
-;; The number of places printed.
-DECIMAL_PLACES = 5
+    ;; The number of places printed.
+    DECIMAL_PLACES = 5
 
-;; The low bytes of the powers of ten it subtracts, by place: 1, 10, 100, 1000 and 10000.
-;; Also: NUMLOW (IBSM)
-PowersOfTenLow:
+    ;; The low bytes of the powers of ten it subtracts, by place: 1, 10, 100, 1000 and 10000.
+    ;; Also: NUMLOW (IBSM)
+    PowersOfTenLow:
     .byte <1, <10, <100, <1000, <10000
 
-;; The high bytes of the powers of ten, as <PowersOfTenLow>.
-;; Also: NUMHI (IBSM)
-PowersOfTenHigh:
+    ;; The high bytes of the powers of ten, as <PowersOfTenLow>.
+    ;; Also: NUMHI (IBSM)
+    PowersOfTenHigh:
     .byte >1, >10, >100, >1000, >10000
 .endproc
 
@@ -116,17 +116,17 @@ PowersOfTenHigh:
     lda ProgramStart+1
     sta Pointer3+1
 
-;; Takes an entry off the noun stack, then searches from the line at <Pointer3>.
-;; In: Accumulator = the line number, Pointer3 = the line to start at
-;; Out: X = one entry higher, the rest as <FindLine>'s
-;; Also: FINDP3POP (UNKN)
-PopFromPointer3:
+    ;; Takes an entry off the noun stack, then searches from the line at <Pointer3>.
+    ;; In: Accumulator = the line number, Pointer3 = the line to start at
+    ;; Out: X = one entry higher, the rest as <FindLine>'s
+    ;; Also: FINDP3POP (UNKN)
+    PopFromPointer3:
     inx
 
-;; Searches from the line at <Pointer3>: the next line to look at.
-;; In: Accumulator = the line number, Pointer3 = the line to start at
-;; Also: FINDFROMP3 (UNKN)
-FromPointer3:
+    ;; Searches from the line at <Pointer3>: the next line to look at.
+    ;; In: Accumulator = the line number, Pointer3 = the line to start at
+    ;; Also: FINDFROMP3 (UNKN)
+    FromPointer3:
     lda Pointer3+1
     sta Pointer2+1
     lda Pointer3
@@ -155,7 +155,7 @@ FromPointer3:
     bcc CompareNumber
     inc Pointer3+1
     clc
-CompareNumber:
+    CompareNumber:
     ; Carry is clear: Accumulator - the number - 1. Below Accumulator, keeps looking; equal, returns with carry
     ; clear.
     iny
@@ -165,7 +165,7 @@ CompareNumber:
     lda Accumulator+1
     sbc (Pointer2),y
     bcs FromPointer3
-Done:
+    Done:
     rts
 .endproc
 
@@ -194,8 +194,8 @@ Done:
 ;; Also: CLR (IBSM)
 .proc Clr
 
-;; A page-zero byte that `CLR` clears and no other code in Integer BASIC reads.
-Cleared = $1D
+    ;; A page-zero byte that `CLR` clears and no other code in Integer BASIC reads.
+    Cleared = $1D
 
     lda LowMemory
     sta VariablesEnd

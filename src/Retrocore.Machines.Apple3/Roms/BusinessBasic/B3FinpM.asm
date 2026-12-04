@@ -79,9 +79,9 @@ ShortShift:
     sta FacMantissa4
     tay
 
-;; Returns.
-;; Also: INTRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: INTRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -109,9 +109,9 @@ FRACTION_DIGITS = 9
 ;; Also: FIN (BB13)
 .proc ReadNumber
 
-;; The bytes the routine clears from <DigitCount>: <DigitCount> and <DecimalExponent>, <DecimalPointSeen> and
-;; <ExponentSign>, <Fac>'s six and <InputSign>.
-CLEARED_BYTES = 11
+    ;; The bytes the routine clears from <DigitCount>: <DigitCount> and <DecimalExponent>, <DecimalPointSeen> and
+    ;; <ExponentSign>, <Fac>'s six and <InputSign>.
+    CLEARED_BYTES = 11
 
     jsr GetCurrentCharacter
     ldy #0
@@ -119,9 +119,9 @@ CLEARED_BYTES = 11
     sty DigitsSeen                          ; no digits yet
     ldx #CLEARED_BYTES - 1
 
-;; Zeros <DigitCount> and the bytes after it, leaving the carry from <GetCurrentCharacter>.
-;; Also: FINZLP (BB13)
-ClearLoop:
+    ;; Zeros <DigitCount> and the bytes after it, leaving the carry from <GetCurrentCharacter>.
+    ;; Also: FINZLP (BB13)
+    ClearLoop:
     sty DigitCount,x
     dex
     bpl ClearLoop
@@ -131,27 +131,27 @@ ClearLoop:
     stx InputSign                           ; X = $FF: negative
     beq NextCharacter                       ; always
 
-;; Skips a plus sign.
-;; Also: QPLUS (BB13)
-CheckPlus:
+    ;; Skips a plus sign.
+    ;; Also: QPLUS (BB13)
+    CheckPlus:
     cmp #'+'
     bne CheckPoint
 
-;; Takes the next character; after the ninth digit past the period, skips the remaining digits.
-;; Also: FINC (BB13)
-NextCharacter:
+    ;; Takes the next character; after the ninth digit past the period, skips the remaining digits.
+    ;; Also: FINC (BB13)
+    NextCharacter:
     jsr GetNextCharacter
     dec DigitsLeft
     beq SkipDigits
 
-;; Takes a digit.
-;; Also: FINDGQ (BB13)
-TestDigit:
+    ;; Takes a digit.
+    ;; Also: FINDGQ (BB13)
+    TestDigit:
     bcc Digit
 
-;; Takes a character other than a digit: a period, an exponent, or the number's end.
-;; Also: FIN1 (BB13)
-CheckPoint:
+    ;; Takes a character other than a digit: a period, an exponent, or the number's end.
+    ;; Also: FIN1 (BB13)
+    CheckPoint:
     cmp #'.'
     beq DecimalPoint
     eor #'E'
@@ -168,24 +168,24 @@ CheckPoint:
     beq NextExponentCharacter
     bne ExponentDone
 
-;; Notes a negative exponent.
-;; Also: FINEC1 (BB13)
-NegativeExponent:
+    ;; Notes a negative exponent.
+    ;; Also: FINEC1 (BB13)
+    NegativeExponent:
     ror ExponentSign                        ; the carry from the CMP: set
 
-;; Takes the exponent's next character.
-;; Also: FINEC (BB13)
-NextExponentCharacter:
+    ;; Takes the exponent's next character.
+    ;; Also: FINEC (BB13)
+    NextExponentCharacter:
     jsr GetNextCharacter
 
-;; Takes an exponent digit.
-;; Also: FNEDG1 (BB13)
-TestExponentDigit:
+    ;; Takes an exponent digit.
+    ;; Also: FNEDG1 (BB13)
+    TestExponentDigit:
     bcc AccumulateExponentDigit
 
-;; Ends the exponent, negating it when its sign was minus.
-;; Also: FINEC2 (BB13)
-ExponentDone:
+    ;; Ends the exponent, negating it when its sign was minus.
+    ;; Also: FINEC2 (BB13)
+    ExponentDone:
     bit ExponentSign
     bpl EndOfNumber
     lda #0
@@ -193,88 +193,88 @@ ExponentDone:
     sbc DecimalExponent
     jmp AdjustExponent
 
-;; Takes the period, with nine digits after it; a second period ends the number.
-;; Also: FINDP (BB13)
-DecimalPoint:
+    ;; Takes the period, with nine digits after it; a second period ends the number.
+    ;; Also: FINDP (BB13)
+    DecimalPoint:
     ror DecimalPointSeen                    ; bit 7 for the first, bit 6 too for a second
     lda #FRACTION_DIGITS + 1
     sta DigitsLeft
     bit DecimalPointSeen
     bvc NextCharacter
 
-;; Ends the number: scales <Fac> by the power of ten, then gives it its sign.
-;; Also: FINE (BB13)
-EndOfNumber:
+    ;; Ends the number: scales <Fac> by the power of ten, then gives it its sign.
+    ;; Also: FINE (BB13)
+    EndOfNumber:
     lda DecimalExponent
 
-;; Scales <Fac> by 10 to the power of A less <DigitCount>.
-;; Also: FINE1 (BB13)
-AdjustExponent:
+    ;; Scales <Fac> by 10 to the power of A less <DigitCount>.
+    ;; Also: FINE1 (BB13)
+    AdjustExponent:
     sec
     sbc DigitCount
     sta DecimalExponent
     beq ApplySign
     bpl MultiplyLoop
 
-;; Divides <Fac> by 10 for each negative power.
-;; Also: FINDIV (BB13)
-DivideLoop:
+    ;; Divides <Fac> by 10 for each negative power.
+    ;; Also: FINDIV (BB13)
+    DivideLoop:
     jsr DivideByTen
     inc DecimalExponent
     bne DivideLoop
     beq ApplySign
 
-;; Multiplies <Fac> by 10 for each positive power.
-;; Also: FINMUL (BB13)
-MultiplyLoop:
+    ;; Multiplies <Fac> by 10 for each positive power.
+    ;; Also: FINMUL (BB13)
+    MultiplyLoop:
     jsr MultiplyByTen
     dec DecimalExponent
     bne MultiplyLoop
 
-;; Checks for digits and gives <Fac> its sign.
-;; Also: FINQNG (BB13)
-ApplySign:
+    ;; Checks for digits and gives <Fac> its sign.
+    ;; Also: FINQNG (BB13)
+    ApplySign:
     lda DigitsSeen
     beq NoDigits
     lda InputSign
     bmi ToNegate
     rts
 
-;; Negates <Fac> for a minus sign.
-;; Also: NEGXQS (BB13)
-ToNegate:
+    ;; Negates <Fac> for a minus sign.
+    ;; Also: NEGXQS (BB13)
+    ToNegate:
     jmp Negate
 
-;; Marks the number as having no digits, setting <DigitsSeen> to $FF.
-;; Also: BADNMB (BB13)
-NoDigits:
+    ;; Marks the number as having no digits, setting <DigitsSeen> to $FF.
+    ;; Also: BADNMB (BB13)
+    NoDigits:
     lda #$FF
     sta DigitsSeen
     rts
 
-;; Skips a digit past the ninth after the period.
-;; Also: FINED1 (BB13)
-SkipDigit:
+    ;; Skips a digit past the ninth after the period.
+    ;; Also: FINED1 (BB13)
+    SkipDigit:
     jsr GetNextCharacter
 
-;; Skips the remaining digits, then takes the next character.
-;; Also: FINEND (BB13)
-SkipDigits:
+    ;; Skips the remaining digits, then takes the next character.
+    ;; Also: FINEND (BB13)
+    SkipDigits:
     bcc SkipDigit
     bcs CheckPoint
 
-;; Takes a digit: <Fac> = <Fac> * 10 + the digit, counting it when after the period.
-;; In: A = the digit's character
-;; Also: FINDIG (BB13)
-Digit:
+    ;; Takes a digit: <Fac> = <Fac> * 10 + the digit, counting it when after the period.
+    ;; In: A = the digit's character
+    ;; Also: FINDIG (BB13)
+    Digit:
     pha
     bit DecimalPointSeen
     bpl AddDigit
     inc DigitCount                          ; a digit after the period
 
-;; Multiplies <Fac> by 10 and adds the digit.
-;; Also: FINDG1 (BB13)
-AddDigit:
+    ;; Multiplies <Fac> by 10 and adds the digit.
+    ;; Also: FINDG1 (BB13)
+    AddDigit:
     jsr MultiplyByTen
     pla
     inc DigitsSeen
@@ -308,8 +308,8 @@ AddDigit:
 ;; Also: FINEDG (BB13)
 .proc AccumulateExponentDigit
 
-;; What a negative exponent of three digits or more is taken as.
-NEGATIVE_EXPONENT_LIMIT = 100
+    ;; What a negative exponent of three digits or more is taken as.
+    NEGATIVE_EXPONENT_LIMIT = 100
 
     lda DecimalExponent
     cmp #10
@@ -319,9 +319,9 @@ NEGATIVE_EXPONENT_LIMIT = 100
     bmi ClampNegative
     jmp OverflowError
 
-;; Multiplies the exponent by 10 and adds the digit.
-;; Also: MLEX10 (BB13)
-TimesTen:
+    ;; Multiplies the exponent by 10 and adds the digit.
+    ;; Also: MLEX10 (BB13)
+    TimesTen:
     asl a
     asl a
     clc
@@ -333,9 +333,9 @@ TimesTen:
     sec
     sbc #'0'
 
-;; Keeps the new exponent and takes the next character.
-;; Also: MLEXMI (BB13)
-ClampNegative:
+    ;; Keeps the new exponent and takes the next character.
+    ;; Also: MLEXMI (BB13)
+    ClampNegative:
     sta DecimalExponent
     jmp ReadNumber::NextExponentCharacter
 .endproc
@@ -420,9 +420,9 @@ Million:
     iny
     sta NumberBuffer-1,y
 
-;; Makes <Fac> positive and checks for zero.
-;; Also: FOUT1_1 (BB13)
-SignDone:
+    ;; Makes <Fac> positive and checks for zero.
+    ;; Also: FOUT1_1 (BB13)
+    SignDone:
     sta FacSign                             ; '-', $2D: positive
     sty NumberBufferPointer
     iny
@@ -435,22 +435,22 @@ SignDone:
     beq ScaleUpSmall                        ; from 1/2 to 1
     bcs SetScale                            ; 1 or more
 
-;; Multiplies a number below 1 by a million first.
-;; Also: FOUT37 (BB13)
-ScaleUpSmall:
+    ;; Multiplies a number below 1 by a million first.
+    ;; Also: FOUT37 (BB13)
+    ScaleUpSmall:
     lda #<(Million)
     ldy #>(Million)
     jsr MultiplyPacked
     lda #$100-OUTPUT_DIGITS                 ; the power of ten so far
 
-;; Sets the power of ten so far.
-;; Also: FOUT7 (BB13)
-SetScale:
+    ;; Sets the power of ten so far.
+    ;; Also: FOUT7 (BB13)
+    SetScale:
     sta DigitCount
 
-;; Brings the number to 999999.5 or below, dividing by 10.
-;; Also: FOUT4 (BB13)
-CheckUpper:
+    ;; Brings the number to 999999.5 or below, dividing by 10.
+    ;; Also: FOUT4 (BB13)
+    CheckUpper:
     lda #<(UpperOutputLimit)
     ldx #NUMBER_LIMITS_X_BYTE
     ldy #>(UpperOutputLimit)
@@ -458,9 +458,9 @@ CheckUpper:
     beq ConvertInteger                      ; exactly 999999.5: no rounding
     bpl DivideDown                          ; above it: smaller
 
-;; Brings the number above 99999.95, multiplying by 10.
-;; Also: FOUT3 (BB13)
-CheckLower:
+    ;; Brings the number above 99999.95, multiplying by 10.
+    ;; Also: FOUT3 (BB13)
+    CheckLower:
     lda #<(LowerOutputLimit)
     ldx #NUMBER_LIMITS_X_BYTE
     ldy #>(LowerOutputLimit)
@@ -468,28 +468,28 @@ CheckLower:
     beq MultiplyUp
     bpl RoundHalf                           ; in range
 
-;; Multiplies by 10, counting the power down.
-;; Also: FOUT38 (BB13)
-MultiplyUp:
+    ;; Multiplies by 10, counting the power down.
+    ;; Also: FOUT38 (BB13)
+    MultiplyUp:
     jsr MultiplyByTen
     dec DigitCount
     bne CheckLower                          ; always
 
-;; Divides by 10, counting the power up.
-;; Also: FOUT9 (BB13)
-DivideDown:
+    ;; Divides by 10, counting the power up.
+    ;; Also: FOUT9 (BB13)
+    DivideDown:
     jsr DivideByTen
     inc DigitCount
     bne CheckUpper                          ; always
 
-;; Rounds to the nearest integer.
-;; Also: FOUT5 (BB13)
-RoundHalf:
+    ;; Rounds to the nearest integer.
+    ;; Also: FOUT5 (BB13)
+    RoundHalf:
     jsr AddHalf
 
-;; Takes the six-digit integer and decides where the period goes and whether there is an exponent.
-;; Also: BIGGES (BB13)
-ConvertInteger:
+    ;; Takes the six-digit integer and decides where the period goes and whether there is an exponent.
+    ;; Also: BIGGES (BB13)
+    ConvertInteger:
     jsr ToLongInteger
     ldx #1                                  ; one digit before the period, with an exponent
     lda DigitCount
@@ -503,14 +503,14 @@ ConvertInteger:
     tax                                     ; the digits before the period
     lda #2                                  ; no exponent
 
-;; Sets the carry for the subtract.
-;; Also: FOUTPI (BB13)
-UseExponent:
+    ;; Sets the carry for the subtract.
+    ;; Also: FOUTPI (BB13)
+    UseExponent:
     sec
 
-;; Sets the exponent to write, then writes a leading period, or `.0`, when no digit comes before it.
-;; Also: FOUT6 (BB13)
-SetExponent:
+    ;; Sets the exponent to write, then writes a leading period, or `.0`, when no digit comes before it.
+    ;; Also: FOUT6 (BB13)
+    SetExponent:
     sbc #2
     sta DecimalExponent
     stx DigitCount                          ; the digits before the period
@@ -518,9 +518,9 @@ SetExponent:
     beq LeadingPoint
     bpl FirstPower
 
-;; Writes the period before the digits, and a 0 after it for a number below 0.1.
-;; Also: FOUT39 (BB13)
-LeadingPoint:
+    ;; Writes the period before the digits, and a 0 after it for a number below 0.1.
+    ;; Also: FOUT39 (BB13)
+    LeadingPoint:
     ldy NumberBufferPointer
     lda #'.'
     iny
@@ -531,21 +531,21 @@ LeadingPoint:
     iny
     sta NumberBuffer-1,y
 
-;; Keeps the place in the text.
-;; Also: FOUT16 (BB13)
-SavePosition:
+    ;; Keeps the place in the text.
+    ;; Also: FOUT16 (BB13)
+    SavePosition:
     sty NumberBufferPointer
 
-;; Writes the six digits, one for each power of ten in <Float::PowersOfTen>.
-;; Also: FOUT8 (BB13)
-FirstPower:
+    ;; Writes the six digits, one for each power of ten in <Float::PowersOfTen>.
+    ;; Also: FOUT8 (BB13)
+    FirstPower:
     ldy #0
     ldx #$80
 
-;; Takes one digit: adds the power of ten (subtracting for the negative ones) until the number's sign changes,
-;; counting in X.
-;; Also: FOUT2 (BB13)
-AddPower:
+    ;; Takes one digit: adds the power of ten (subtracting for the negative ones) until the number's sign changes,
+    ;; counting in X.
+    ;; Also: FOUT2 (BB13)
+    AddPower:
     lda FacMantissa4
     clc
     adc a:PowersOfTen+3,y
@@ -564,22 +564,22 @@ AddPower:
     bpl AddPower
     bmi DigitFound
 
-;; Goes on adding until the sign changes.
-;; Also: FOUT41 (BB13)
-Carried:
+    ;; Goes on adding until the sign changes.
+    ;; Also: FOUT41 (BB13)
+    Carried:
     bmi AddPower
 
-;; Turns the count into the digit: for a power that was subtracted, the count less one; for one added, 10 less it.
-;; Also: FOUT40 (BB13)
-DigitFound:
+    ;; Turns the count into the digit: for a power that was subtracted, the count less one; for one added, 10 less it.
+    ;; Also: FOUT40 (BB13)
+    DigitFound:
     txa
     bcc StoreDigit
     eor #$FF
     adc #10
 
-;; Writes the digit, and the period after it when its place comes.
-;; Also: FOUTYP (BB13)
-StoreDigit:
+    ;; Writes the digit, and the period after it when its place comes.
+    ;; Also: FOUTYP (BB13)
+    StoreDigit:
     adc #'0'-1
     iny
     iny
@@ -597,9 +597,9 @@ StoreDigit:
     iny
     sta NumberBuffer-1,y
 
-;; Keeps the place in the text and flips the direction for the next power.
-;; Also: STXBUF (BB13)
-SavePointer:
+    ;; Keeps the place in the text and flips the direction for the next power.
+    ;; Also: STXBUF (BB13)
+    SavePointer:
     sty NumberBufferPointer
     ldy PowerTablePointer
     txa
@@ -610,9 +610,9 @@ SavePointer:
     bne AddPower
     ldy NumberBufferPointer
 
-;; Drops trailing zeros, and the period if it ends the number.
-;; Also: FOUT11 (BB13)
-TrimZeros:
+    ;; Drops trailing zeros, and the period if it ends the number.
+    ;; Also: FOUT11 (BB13)
+    TrimZeros:
     lda NumberBuffer-1,y
     dey
     cmp #'0'
@@ -621,9 +621,9 @@ TrimZeros:
     beq Exponent
     iny                                     ; keep this character
 
-;; Writes the exponent, if any: `E`, its sign and two digits.
-;; Also: FOUT12 (BB13)
-Exponent:
+    ;; Writes the exponent, if any: `E`, its sign and two digits.
+    ;; Also: FOUT12 (BB13)
+    Exponent:
     lda #'+'
     ldx DecimalExponent
     beq Terminate
@@ -634,9 +634,9 @@ Exponent:
     tax
     lda #'-'
 
-;; Writes `E`, the sign and the exponent's two digits.
-;; Also: FOUT14 (BB13)
-StoreExponentSign:
+    ;; Writes `E`, the sign and the exponent's two digits.
+    ;; Also: FOUT14 (BB13)
+    StoreExponentSign:
     sta NumberBuffer-1+2,y
     lda #'E'
     sta NumberBuffer-1+1,y
@@ -644,9 +644,9 @@ StoreExponentSign:
     ldx #'0'-1
     sec
 
-;; Counts the exponent's tens in X.
-;; Also: FOUT15 (BB13)
-ExponentTens:
+    ;; Counts the exponent's tens in X.
+    ;; Also: FOUT15 (BB13)
+    ExponentTens:
     inx
     sbc #10
     bcs ExponentTens
@@ -658,20 +658,20 @@ ExponentTens:
     sta NumberBuffer-1+5,y
     beq ReturnBuffer                        ; always
 
-;; Writes the one character in A, for zero.
-;; Also: FOUT19 (BB13)
-StoreZero:
+    ;; Writes the one character in A, for zero.
+    ;; Also: FOUT19 (BB13)
+    StoreZero:
     sta NumberBuffer-1,y
 
-;; Ends the text with a zero.
-;; Also: FOUT17 (BB13)
-Terminate:
+    ;; Ends the text with a zero.
+    ;; Also: FOUT17 (BB13)
+    Terminate:
     lda #0
     sta NumberBuffer-1+1,y
 
-;; Returns the text's address.
-;; Also: FOUT20 (BB13)
-ReturnBuffer:
+    ;; Returns the text's address.
+    ;; Also: FOUT20 (BB13)
+    ReturnBuffer:
     lda #<(NumberBuffer)
     ldx #0
     ldy #>(NumberBuffer)
@@ -754,17 +754,17 @@ PowersOfTenEnd:
 ;; Also: FPWRT (BB13)
 .proc RaiseArg
 
-;; The sign the base is given before its logarithm is taken.
-BaseSign = KeptY
+    ;; The sign the base is given before its logarithm is taken.
+    BaseSign = KeptY
 
     beq ToExp                               ; a zero power: EXP(0)
     lda ArgExponent
     bne NonzeroBase
     jmp SetExponentAndSign                  ; a zero base
 
-;; Saves the power, and checks a negative base's power is an integer.
-;; Also: FPWRT1 (BB13)
-NonzeroBase:
+    ;; Saves the power, and checks a negative base's power is an integer.
+    ;; Also: FPWRT1 (BB13)
+    NonzeroBase:
     ldx #FloatTemporary3
     lda #FLOAT_TEMPORARY3_X_BYTE
     ldy #>(FloatTemporary3)
@@ -774,9 +774,9 @@ NonzeroBase:
     jsr Functions::Int
     ldx #UNPACKED_SIZE - 1
 
-;; Saves <Arg>, which <Float::Compare> overwrites.
-;; Also: FPLP1 (BB13)
-SaveArg:
+    ;; Saves <Arg>, which <Float::Compare> overwrites.
+    ;; Also: FPLP1 (BB13)
+    SaveArg:
     lda Arg,x
     pha
     dex
@@ -789,24 +789,24 @@ SaveArg:
     tya                                     ; an integer: make the base positive
     ldy SmallInteger                        ; and keep whether the power is odd
 
-;; Takes the base's sign from A and restores <Arg>.
-;; Also: FPLP3 (BB13)
-SetBaseSign:
+    ;; Takes the base's sign from A and restores <Arg>.
+    ;; Also: FPLP3 (BB13)
+    SetBaseSign:
     ldx #$100-UNPACKED_SIZE
     sta BaseSign
 
-;; Restores a byte of <Arg>.
-;; Also: FPLP2 (BB13)
-RestoreArg:
+    ;; Restores a byte of <Arg>.
+    ;; Also: FPLP2 (BB13)
+    RestoreArg:
     pla
     sta Arg+UNPACKED_SIZE,x
     inx
     bne RestoreArg
     lda BaseSign
 
-;; Works out `EXP(power * LOG(base))`, then negates it for an odd power.
-;; Also: FPWR1 (BB13)
-TakeLog:
+    ;; Works out `EXP(power * LOG(base))`, then negates it for an odd power.
+    ;; Also: FPWR1 (BB13)
+    TakeLog:
     jsr CopyArgToFacWithSign                ; the base into Fac, with the sign in A
     tya
     pha                                     ; bit 0 set for an odd power
@@ -833,9 +833,9 @@ TakeLog:
     eor #$FF
     sta FacSign
 
-;; Returns.
-;; Also: NEGRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: NEGRTS (BB13)
+    Done:
     rts
 .endproc
 

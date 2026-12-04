@@ -40,7 +40,7 @@ Item:
     cmp #0
     beq Done
     jmp Printer::WriteMessage
-NotEarlyMessage:
+    NotEarlyMessage:
     cmp #LATE_MESSAGES
     bcc Special
     cmp #MESSAGES_END
@@ -50,7 +50,7 @@ NotEarlyMessage:
     jmp Printer::WriteMessage
 
     ; Codes 52 to 88, through the table.
-Special:
+    Special:
     cmp #SPECIAL_END
     bcs Done
     sec
@@ -62,17 +62,17 @@ Special:
     lda Handlers,x
     pha
     ; The rts goes to the handler, which returns to the caller.
-Done:
+    Done:
     rts
 
-;; Each of the codes from 52, as its address less 1 for the `rts` that goes there.
-Handlers:
+    ;; Each of the codes from 52, as its address less 1 for the `rts` that goes there.
+    Handlers:
     .word GetItem - 1, DropItem - 1, GoTo - 1, Destroy - 1, Night - 1, Day - 1, SetFlag - 1, Destroy - 1
     .word ClearFlag - 1, Die - 1, PutItem - 1, EndGame - 1, Look - 1, Score - 1, Inventory - 1, SetFlagZero - 1
     .word ClearFlagZero - 1, Refill - 1, ClearScreen - 1, Save - 1, Swap - 1, Continue - 1, Take - 1, PutWith - 1
     .word Look - 1, CountDown - 1, ShowCounter - 1, SetCounter - 1, SwapRoomZero - 1, SwapCounter - 1
     .word AddCounter - 1, SubtractCounter - 1, SayNoun - 1, SayNounLine - 1, NewLine - 1, SwapRoom - 1, Pause - 1
-.assert * - Handlers = (SPECIAL_END - FIRST_SPECIAL) * 2, "Handlers has a routine for each code from 52 to 88."
+    .assert * - Handlers = (SPECIAL_END - FIRST_SPECIAL) * 2, "Handlers has a routine for each code from 52 to 88."
 .endproc
 
 ; Codes 52 to 55: items and the player.
@@ -86,7 +86,7 @@ Handlers:
     bcc Take
     Print Phrases::TooMuch
     rts
-Take:
+    Take:
     ldx Item
     lda #CARRIED
     sta World::Locations,x
@@ -287,9 +287,9 @@ Take:
     lda Actions::Counter
     bne LowOnly
     dec Actions::Counter + 1
-LowOnly:
+    LowOnly:
     dec Actions::Counter
-Done:
+    Done:
     rts
 .endproc
 
@@ -369,11 +369,11 @@ Done:
     lda Actions::Counter
     cmp #$FF
     beq Done
-Least:
+    Least:
     lda #$FF
     sta Actions::Counter
     sta Actions::Counter + 1
-Done:
+    Done:
     rts
 .endproc
 

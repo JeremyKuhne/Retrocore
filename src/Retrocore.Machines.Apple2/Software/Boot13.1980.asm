@@ -131,12 +131,12 @@ RWTS_WRITE_PROTECTED = $10
     sta BootIob + Iob::PREVIOUS_DRIVE
 
     ; The title and the question, until the character with bit 7 set.
-;; Asks again.
-Ask:
+    ;; Asks again.
+    Ask:
     jsr Home
     ldy #$FF
-;; Prints the next character.
-Title:
+    ;; Prints the next character.
+    Title:
     iny
     lda TitleText,y
     php
@@ -163,8 +163,8 @@ Title:
     sta BootIob + Iob::SLOT_TIMES_16
 
     ; The boot sector, for `BOOT 1`'s first page and last sector.
-;; Reads the boot sector, until it succeeds.
-Load:
+    ;; Reads the boot sector, until it succeeds.
+    Load:
     lda #>BootIob
     ldy #<BootIob
     jsr Rwts
@@ -180,8 +180,8 @@ Load:
     sta LastSector
 
     ; Sectors 0 to the last, a page each, then `BOOT 2` with X = slot * 16.
-;; Reads the next sector, until it succeeds.
-Next:
+    ;; Reads the next sector, until it succeeds.
+    Next:
     lda #>BootIob
     ldy #<BootIob
     jsr Rwts
@@ -266,17 +266,17 @@ HIGH_BIT = $80
 ;; Keeps: X
 .proc MoveHead
 
-;; The number of half-tracks the head has moved so far.
-StepsMoved = LowResBase
+    ;; The number of half-tracks the head has moved so far.
+    StepsMoved = LowResBase
 
-;; The half-track the head is leaving, whose phase goes off once the next one is on.
-PriorHalfTrack = LowResBaseHigh
+    ;; The half-track the head is leaving, whose phase goes off once the next one is on.
+    PriorHalfTrack = LowResBaseHigh
 
-;; The slot times 16, kept while X indexes a phase's switch; <SetPhase> uses it too.
-SlotTimes16 = ScrollBaseHigh
+    ;; The slot times 16, kept while X indexes a phase's switch; <SetPhase> uses it too.
+    SlotTimes16 = ScrollBaseHigh
 
-;; The last index into <OnTimes> and <OffTimes>, which every step from there to 11 before the end uses.
-LAST_STEP = 11
+    ;; The last index into <OnTimes> and <OffTimes>, which every step from there to 11 before the end uses.
+    LAST_STEP = 11
 
     stx SlotTimes16
     sta TargetHalfTrack
@@ -284,8 +284,8 @@ LAST_STEP = 11
     beq SetPhase::Return            ; already there
     lda #0
     sta StepsMoved
-;; One step: which way, and how far from the start and the end.
-NextStep:
+    ;; One step: which way, and how far from the start and the end.
+    NextStep:
     lda CurrentTrack
     sta PriorHalfTrack
     sec
@@ -295,24 +295,24 @@ NextStep:
     eor #$FF                        ; in: A = half-tracks still to go after this step
     inc CurrentTrack
     bcc TakeSmaller                 ; always
-;; Moving out, toward track 0.
-Outward:
+    ;; Moving out, toward track 0.
+    Outward:
     adc #$FE                        ; out: A - 1 (the carry is set), half-tracks still to go after this step
     dec CurrentTrack
-;; The smaller of the half-tracks moved and those left.
-TakeSmaller:
+    ;; The smaller of the half-tracks moved and those left.
+    TakeSmaller:
     cmp StepsMoved
     bcc Limit
     lda StepsMoved
-;; At most <LAST_STEP>: 12 or more keeps Y as it was, 11.
-Limit:
+    ;; At most <LAST_STEP>: 12 or more keeps Y as it was, 11.
+    Limit:
     cmp #LAST_STEP + 1
     bcs Pulse
-;; Sets the index into the tables.
-SetIndex:
+    ;; Sets the index into the tables.
+    SetIndex:
     tay
-;; The new half-track's phase on, wait, the old one's off, wait.
-Pulse:
+    ;; The new half-track's phase on, wait, the old one's off, wait.
+    Pulse:
     sec
     jsr SetPhase
     lda OnTimes,y
@@ -324,8 +324,8 @@ Pulse:
     jsr Wait
     inc StepsMoved
     bne NextStep                    ; always
-;; Arrived: waits 256 times 100 microseconds for the head to settle, then turns the phase off.
-Settle:
+    ;; Arrived: waits 256 times 100 microseconds for the head to settle, then turns the phase off.
+    Settle:
     jsr Wait                        ; A = 0
     clc
     ; Falls into SetPhase.
@@ -337,16 +337,16 @@ Settle:
 ;; Entry: OfHalfTrack = for the half-track in A
 .proc SetPhase
     lda CurrentTrack
-;; The phase of the half-track in A.
-OfHalfTrack:
+    ;; The phase of the half-track in A.
+    OfHalfTrack:
     and #PHASE_MASK
     rol a                           ; times 2, plus the carry: on or off
     ora MoveHead::SlotTimes16
     tax
     lda Phase0Off,x
     ldx MoveHead::SlotTimes16
-;; <MoveHead> returns here too, when the head is already there.
-Return:
+    ;; <MoveHead> returns here too, when the head is already there.
+    Return:
     rts
 .endproc
 
@@ -361,21 +361,21 @@ PHASE_MASK = 3
 ;; Keeps: Y
 .proc Wait
 
-;; The passes of the inner loop, 17, which with the rest of the outer loop make 101 cycles.
-INNER_PASSES = $11
+    ;; The passes of the inner loop, 17, which with the rest of the outer loop make 101 cycles.
+    INNER_PASSES = $11
 
-;; One pass of 100 microseconds.
-NextPass:
+    ;; One pass of 100 microseconds.
+    NextPass:
     ldx #INNER_PASSES
-;; The inner loop: 17 passes, 84 cycles.
-Inner:
+    ;; The inner loop: 17 passes, 84 cycles.
+    Inner:
     dex
     bne Inner
     inc MotorTime
     bne Count
     inc MotorTimeHigh
-;; Counts A down.
-Count:
+    ;; Counts A down.
+    Count:
     sec
     sbc #1
     bne NextPass
@@ -496,43 +496,43 @@ RetriesLeft = $0578
 ;;   Fail = the failure exit
 .proc Rwts
 
-;; The slot times 16 for this call (slot 0's screen-hole byte at $05F8).
-SlotTimes16 = $05F8
+    ;; The slot times 16 for this call (slot 0's screen-hole byte at $05F8).
+    SlotTimes16 = $05F8
 
-;; Where the IOB's DCT and buffer addresses are copied (4 bytes): <DctPointer>, then <SectorBuffer>.
-Pointers = DctPointer
+    ;; Where the IOB's DCT and buffer addresses are copied (4 bytes): <DctPointer>, then <SectorBuffer>.
+    Pointers = DctPointer
 
-;; The motor-on count, <MotorTime> and <MotorTimeHigh>, counting up to 0.
-MotorCount = MotorTime
+    ;; The motor-on count, <MotorTime> and <MotorTimeHigh>, counting up to 0.
+    MotorCount = MotorTime
 
-;; The address fields from a wrong track before RWTS recalibrates.
-MAX_SEEKS = 4
+    ;; The address fields from a wrong track before RWTS recalibrates.
+    MAX_SEEKS = 4
 
-;; The seeks left before recalibrating (slot 0's screen-hole byte at $04F8).
-SeeksLeft = $04F8
+    ;; The seeks left before recalibrating (slot 0's screen-hole byte at $04F8).
+    SeeksLeft = $04F8
 
-;; The recalibrations left, plus 1 (slot 0's screen-hole byte at $06F8).
-RecalibrationsLeft = $06F8
+    ;; The recalibrations left, plus 1 (slot 0's screen-hole byte at $06F8).
+    RecalibrationsLeft = $06F8
 
-;; One more than the recalibrations RWTS allows: it counts down before it tests.
-RECALIBRATIONS = 2
+    ;; One more than the recalibrations RWTS allows: it counts down before it tests.
+    RECALIBRATIONS = 2
 
-;; The reads in a row that must see the same latch value before a drive counts as stopped.
-STOP_READS = 8
+    ;; The reads in a row that must see the same latch value before a drive counts as stopped.
+    STOP_READS = 8
 
-;; The waits before a seek when the motor was off: <DiskII::Wait> with whatever A holds, 25.6 milliseconds once A is
-;; 0.
-START_WAITS = 7
+    ;; The waits before a seek when the motor was off: <DiskII::Wait> with whatever A holds, 25.6 milliseconds once A is
+    ;; 0.
+    START_WAITS = 7
 
-;; The passes of the delay loop, which with the count's step make about 100 cycles, 100 microseconds.
-DELAY_PASSES = $12
+    ;; The passes of the delay loop, which with the count's step make about 100 cycles, 100 microseconds.
+    DELAY_PASSES = $12
 
-;; The address fields read after the first before RWTS gives up: 49 tries in all.
-ADDRESS_RETRIES = $30
+    ;; The address fields read after the first before RWTS gives up: 49 tries in all.
+    ADDRESS_RETRIES = $30
 
-;; The track RWTS records before it recalibrates: track 96, half-track 192, far enough beyond track 34 that the
-;; seek to track 0 stops the head against the stop whatever its real place.
-RECALIBRATION_TRACK = $60
+    ;; The track RWTS records before it recalibrates: track 96, half-track 192, far enough beyond track 34 that the
+    ;; seek to track 0 stops the head against the stop whatever its real place.
+    RECALIBRATION_TRACK = $60
 
     ; The caller's IOB, the counts and the slot.
     sty IobPointer
@@ -558,12 +558,12 @@ RECALIBRATION_TRACK = $60
     pha
     sta (IobPointer),y              ; the new slot becomes the last one used
     lda ReadMode,x
-;; Waits until the latch reads the same eight times in a row.
-WaitForStop:
+    ;; Waits until the latch reads the same eight times in a row.
+    WaitForStop:
     ldy #STOP_READS
     lda DataLatch,x
-;; Compares the latch with its last value.
-CompareLatch:
+    ;; Compares the latch with its last value.
+    CompareLatch:
     cmp DataLatch,x
     bne WaitForStop                 ; it changed: still turning
     dey
@@ -572,8 +572,8 @@ CompareLatch:
     tax                             ; the new slot
 
     ; Is this slot's motor turning? One read of the latch against the one before it.
-;; The test of this slot's motor, then the motor on.
-SameSlot:
+    ;; The test of this slot's motor, then the motor on.
+    SameSlot:
     lda ReadMode,x
     lda DataLatch,x
     lda DataLatch,x
@@ -586,8 +586,8 @@ SameSlot:
 
     ; Copy the DCT and buffer addresses to DctPointer and SectorBuffer, then the motor count's high byte.
     ldy #Iob::DEVICE_TABLE
-;; Copies the next byte.
-CopyPointers:
+    ;; Copies the next byte.
+    CopyPointers:
     lda (IobPointer),y
     sta Pointers - Iob::DEVICE_TABLE,y
     iny
@@ -607,17 +607,17 @@ CopyPointers:
     plp                             ; another drive: replace the saved flags with zero set, "the motor was off"
     ldy #0
     php
-;; Selects the drive: bit 0 of the drive number is 1 for drive 1.
-SameDrive:
+    ;; Selects the drive: bit 0 of the drive number is 1 for drive 1.
+    SameDrive:
     ror a
     bcc Drive2
     lda SelectDrive1,x
     bcs DriveSelected               ; always
-;; Selects drive 2.
-Drive2:
+    ;; Selects drive 2.
+    Drive2:
     lda SelectDrive2,x
-;; Notes the drive: bit 7 set for drive 1.
-DriveSelected:
+    ;; Notes the drive: bit 7 set for drive 1.
+    DriveSelected:
     ror SelectedDrive
 
     ; If the motor was off, wait before moving the head.
@@ -625,14 +625,14 @@ DriveSelected:
     php
     bne GoToTrack
     ldy #START_WAITS
-;; One of the waits.
-StartDelay:
+    ;; One of the waits.
+    StartDelay:
     jsr DiskII::Wait
     dey
     bne StartDelay
     ldx SlotTimes16                 ; Wait used X
-;; Seeks to the IOB's track.
-GoToTrack:
+    ;; Seeks to the IOB's track.
+    GoToTrack:
     ldy #Iob::TRACK
     lda (IobPointer),y
     jsr SeekTrack
@@ -640,11 +640,11 @@ GoToTrack:
     bne TryTrack                    ; the motor was on: go ahead
 
     ; The motor was off: wait until the motor-on count reaches zero.
-;; Counts the motor up to speed.
-WaitForMotor:
+    ;; Counts the motor up to speed.
+    WaitForMotor:
     ldy #DELAY_PASSES
-;; About 100 cycles a pass, with the step of the count.
-DelayLoop:
+    ;; About 100 cycles a pass, with the step of the count.
+    DelayLoop:
     dey
     bne DelayLoop
     inc MotorCount
@@ -653,14 +653,14 @@ DelayLoop:
     bne WaitForMotor
     ; Falls into TryTrack.
 
-;; Carries out the IOB's command with the head on the track: as DOS 3.3's (Rwts2.asm), with the 13-sector routines.
-;;
-;; The address field's sector is compared as it is, without DOS 3.3's interleave, and the formatter gets the volume
-;; in <FormatVolume>. A wrong sector costs a try against <RetriesLeft>, so running out of them recalibrates rather
-;; than failing. RWTS comes here with the motor running and the head on the IOB's track, the flags from its motor
-;; test already taken off the stack.
-;; In: X = slot * 16
-TryTrack:
+    ;; Carries out the IOB's command with the head on the track: as DOS 3.3's (Rwts2.asm), with the 13-sector routines.
+    ;;
+    ;; The address field's sector is compared as it is, without DOS 3.3's interleave, and the formatter gets the volume
+    ;; in <FormatVolume>. A wrong sector costs a try against <RetriesLeft>, so running out of them recalibrates rather
+    ;; than failing. RWTS comes here with the motor running and the head on the IOB's track, the flags from its motor
+    ;; test already taken off the stack.
+    ;; In: X = slot * 16
+    TryTrack:
     ldy #Iob::COMMAND
     lda (IobPointer),y
     beq SeekOnly                    ; 0: only the seek
@@ -670,25 +670,25 @@ TryTrack:
     php
     bcs StartTries
     jsr DiskII::PreNibble           ; a write: make the values first
-;; Starts counting the address fields.
-StartTries:
+    ;; Starts counting the address fields.
+    StartTries:
     ldy #ADDRESS_RETRIES
     sty RetriesLeft
-;; Reads an address field.
-TryAddress:
+    ;; Reads an address field.
+    TryAddress:
     ldx SlotTimes16
     jsr DiskII::ReadAddressField
     bcc CheckTrack
-;; Counts a try, and tries again.
-NextTry:
+    ;; Counts a try, and tries again.
+    NextTry:
     dec RetriesLeft
     bpl TryAddress
 
     ; No good address field in 49 tries: recalibrate. SetTrack records the head at track 96 (half-track 192), so
     ; the seek to track 0 steps out far enough to stop against track 0 whatever the head's real place, then it
     ; seeks the track again. The second time this happens, it's a drive error.
-;; Recalibrates, unless it has once already.
-Recalibrate:
+    ;; Recalibrates, unless it has once already.
+    Recalibrate:
     lda CurrentTrack
     pha
     lda #RECALIBRATION_TRACK
@@ -700,15 +700,15 @@ Recalibrate:
     lda #0
     jsr SeekTrack
     pla
-;; Seeks the track again.
-SeekAgain:
+    ;; Seeks the track again.
+    SeekAgain:
     jsr SeekTrack
     jmp StartTries
 
     ; An address field: is the head on the right track? If not, the drive's record of the track is corrected to the
     ; one read, and it seeks again, up to MAX_SEEKS - 1 times before recalibrating.
-;; Compares the track found with the track the head should be on.
-CheckTrack:
+    ;; Compares the track found with the track the head should be on.
+    CheckTrack:
     ldy FoundTrack
     cpy CurrentTrack
     beq RightTrack
@@ -720,27 +720,27 @@ CheckTrack:
     dec SeeksLeft
     bne SeekAgain
     beq Recalibrate                 ; always
-;; A drive error.
-DriveError:
+    ;; A drive error.
+    DriveError:
     pla
     lda #RWTS_DRIVE_ERROR
-;; Drops the read or write flags from the stack and fails with the error in A.
-FailWithFlags:
+    ;; Drops the read or write flags from the stack and fails with the error in A.
+    FailWithFlags:
     plp
     jmp Fail
-;; Command 0, the seek alone.
-SeekOnly:
+    ;; Command 0, the seek alone.
+    SeekOnly:
     beq Succeed                     ; always
-;; The formatter, with the volume to write.
-Format:
+    ;; The formatter, with the volume to write.
+    Format:
     ldy #Iob::VOLUME
     lda (IobPointer),y
     sta FormatVolume
     jmp Formatter::Format
 
     ; The right track. The volume found goes to the IOB; it must match the one asked for, unless that is 0.
-;; Checks the volume.
-RightTrack:
+    ;; Checks the volume.
+    RightTrack:
     ldy #Iob::VOLUME
     lda (IobPointer),y
     pha
@@ -755,8 +755,8 @@ RightTrack:
     bne FailWithFlags               ; always
 
     ; The right sector? If not, on to the next address field, counting it against RetriesLeft.
-;; Checks the sector.
-RightVolume:
+    ;; Checks the sector.
+    RightVolume:
     ldy #Iob::SECTOR
     lda FoundSector
     cmp (IobPointer),y
@@ -773,24 +773,24 @@ RightVolume:
     ldx SlotTimes16
     ; Falls into Succeed.
 
-;; RWTS's success exit: stores A in the IOB's return code, turns the motor off and returns with the carry clear.
-;; In: A = the return code, X = slot * 16
-;; Out: carry = clear
-Succeed:
+    ;; RWTS's success exit: stores A in the IOB's return code, turns the motor off and returns with the carry clear.
+    ;; In: A = the return code, X = slot * 16
+    ;; Out: carry = clear
+    Succeed:
     clc
     .byte $24                       ; bit zero page: skips the sec
-;; RWTS's failure exit: stores the error in the IOB's return code, turns the motor off and returns with the carry
-;; set.
-;; In: A = the error, X = slot * 16
-;; Out: carry = set
-Fail:
+    ;; RWTS's failure exit: stores the error in the IOB's return code, turns the motor off and returns with the carry
+    ;; set.
+    ;; In: A = the error, X = slot * 16
+    ;; Out: carry = set
+    Fail:
     sec
     ldy #Iob::RETURN_CODE
     sta (IobPointer),y
     lda MotorOff,x
     rts
-;; Writes the data field, failing if the disk is write-protected.
-Write:
+    ;; Writes the data field, failing if the disk is write-protected.
+    Write:
     jsr DiskII::WriteDataField
     bcc Succeed
     lda #RWTS_WRITE_PROTECTED
@@ -825,8 +825,8 @@ Write:
 ;; Keeps: X
 .proc SeekHalfTrack
 
-;; The half-track to seek to, held while the record is read.
-Target = FoundTrack
+    ;; The half-track to seek to, held while the record is read.
+    Target = FoundTrack
 
     sta Target
     jsr SlotNumber
@@ -834,19 +834,19 @@ Target = FoundTrack
     bit SelectedDrive
     bmi HavePosition
     lda Drive2HalfTracks,y
-;; The head's place, from the drive's record.
-HavePosition:
+    ;; The head's place, from the drive's record.
+    HavePosition:
     sta CurrentTrack
     lda Target
     bit SelectedDrive
     bmi RecordDrive1
     sta Drive2HalfTracks,y
     bpl Move                        ; always
-;; Records drive 1's new half-track.
-RecordDrive1:
+    ;; Records drive 1's new half-track.
+    RecordDrive1:
     sta Drive1HalfTracks,y
-;; Moves the head.
-Move:
+    ;; Moves the head.
+    Move:
     jmp DiskII::MoveHead
 .endproc
 
@@ -881,11 +881,11 @@ Move:
     bmi Drive1
     sta Drive2HalfTracks,y
     bpl Return                      ; always
-;; Records drive 1's half-track.
-Drive1:
+    ;; Records drive 1's half-track.
+    Drive1:
     sta Drive1HalfTracks,y
-;; Returns.
-Return:
+    ;; Returns.
+    Return:
     rts
 .endproc
 
@@ -909,36 +909,36 @@ GapLength = SavedY
 ;; Errors: carry = set with <RWTS_DRIVE_ERROR> if the disk is write-protected or the gaps would fall below 16
 .proc Format
 
-;; The runs of $FF nibbles left in a sector's data area.
-GapCount = SavedX
+    ;; The runs of $FF nibbles left in a sector's data area.
+    GapCount = SavedX
 
-;; The half-track the head is taken to be on before the first seek: 128, beyond any track.
-START_HALF_TRACK = $80
+    ;; The half-track the head is taken to be on before the first seek: 128, beyond any track.
+    START_HALF_TRACK = $80
 
-;; The self-sync bytes before each address field on track 0.
-FIRST_GAP = 80
+    ;; The self-sync bytes before each address field on track 0.
+    FIRST_GAP = 80
 
-;; The shortest gap: a track that fails to read back with a shorter one fails the format.
-SHORTEST_GAP = 16
+    ;; The shortest gap: a track that fails to read back with a shorter one fails the format.
+    SHORTEST_GAP = 16
 
-;; One more than the runs of 256 self-sync bytes that erase a track after the first gap's worth: 38 runs.
-ERASE_RUNS = $27
+    ;; One more than the runs of 256 self-sync bytes that erase a track after the first gap's worth: 38 runs.
+    ERASE_RUNS = $27
 
-;; The $FF nibbles of the first run where a sector's data field goes, 173; a run of 256 and one more $FF follow, 430
-;; in all.
-DATA_AREA_FIRST = $AD
+    ;; The $FF nibbles of the first run where a sector's data field goes, 173; a run of 256 and one more $FF follow, 430
+    ;; in all.
+    DATA_AREA_FIRST = $AD
 
-;; The runs of $FF nibbles in a data area, the first <DATA_AREA_FIRST> long and the second 256.
-DATA_AREA_RUNS = 2
+    ;; The runs of $FF nibbles in a data area, the first <DATA_AREA_FIRST> long and the second 256.
+    DATA_AREA_RUNS = 2
 
-;; The sectors on a track.
-SECTOR_COUNT = 13
+    ;; The sectors on a track.
+    SECTOR_COUNT = 13
 
-;; What each sector's number adds, modulo <SECTOR_COUNT>, to the one before it: 10, that is three less.
-SECTOR_STEP = 10
+    ;; What each sector's number adds, modulo <SECTOR_COUNT>, to the one before it: 10, that is three less.
+    SECTOR_STEP = 10
 
-;; The tracks on a disk.
-TRACK_COUNT = 35
+    ;; The tracks on a disk.
+    TRACK_COUNT = 35
 
     ; Track 0, from beyond the last track.
     lda #START_HALF_TRACK
@@ -949,9 +949,9 @@ TRACK_COUNT = 35
     lda #DiskII::FOUR_AND_FOUR_BITS
     sta FormatMask
     ldy #FIRST_GAP
-;; Formats track <FormatTrack>, then the tracks after it.
-;; In: Y = the gap's length, the head on the track
-NextTrack:
+    ;; Formats track <FormatTrack>, then the tracks after it.
+    ;; In: Y = the gap's length, the head on the track
+    NextTrack:
     sty GapLength
     lda #ERASE_RUNS
     sta FormatSector
@@ -965,15 +965,15 @@ NextTrack:
     bit $00                         ; timing
 
     ; The self-sync bytes that erase the track: $FF every 36 cycles. The bcs is always taken.
-;; Counts a byte of the run.
-Erase:
+    ;; Counts a byte of the run.
+    Erase:
     dey
     beq EraseRun
     pha
     pla
     nop
-;; Stores a self-sync byte; the way into each run of 256.
-EraseByte:
+    ;; Stores a self-sync byte; the way into each run of 256.
+    EraseByte:
     pha
     pla
     nop
@@ -981,8 +981,8 @@ EraseByte:
     sta LoadLatch,x
     cmp DataLatch,x
     bcs Erase                       ; always
-;; A run done: counts it.
-EraseRun:
+    ;; A run done: counts it.
+    EraseRun:
     dec FormatSector
     bne EraseByte
 
@@ -991,18 +991,18 @@ EraseRun:
     nop
     nop
     bne FirstGapByte                ; always
-;; The delay before each self-sync byte but the first.
-NextGapByte:
+    ;; The delay before each self-sync byte but the first.
+    NextGapByte:
     pha
     pla
     pha
     pla
     cmp ($00,x)                     ; timing: 6 cycles
-;; The way in for a gap's first byte, 2 cycles into the delay.
-FirstGapByte:
+    ;; The way in for a gap's first byte, 2 cycles into the delay.
+    FirstGapByte:
     nop
-;; Stores a self-sync byte; each later sector comes back here from <Format::WrapSector>.
-StoreGapByte:
+    ;; Stores a self-sync byte; each later sector comes back here from <Format::WrapSector>.
+    StoreGapByte:
     sta LoadLatch,x
     cmp DataLatch,x
     dey
@@ -1046,22 +1046,22 @@ StoreGapByte:
     sty GapCount
     ldy #DATA_AREA_FIRST
     bne StoreDataNibble             ; always
-;; Counts a nibble of the run.
-NextDataNibble:
+    ;; Counts a nibble of the run.
+    NextDataNibble:
     dey
     beq DataRun
     pha
     pla
     nop
-;; Stores a $FF nibble; the way in.
-StoreDataNibble:
+    ;; Stores a $FF nibble; the way in.
+    StoreDataNibble:
     pha
     pla
     sta LoadLatch,x
     cmp DataLatch,x
     bcs NextDataNibble              ; always
-;; A run done: counts it.
-DataRun:
+    ;; A run done: counts it.
+    DataRun:
     dec GapCount
     bne StoreDataNibble
     ldy GapLength
@@ -1079,15 +1079,15 @@ DataRun:
     beq TrackWritten
     bcs WrapSector
     .byte $2C                       ; bit absolute: skips the sta, keeping FormatSector + 10
-;; Stores the sector number less 13, and goes on to the gap before it.
-WrapSector:
+    ;; Stores the sector number less 13, and goes on to the gap before it.
+    WrapSector:
     sta FormatSector
     lda #DiskII::SELF_SYNC
     jmp StoreGapByte
 
     ; The track is written. Back to read mode; if the disk is write-protected, that is an error now.
-;; Read mode, and the write-protect test.
-TrackWritten:
+    ;; Read mode, and the write-protect test.
+    TrackWritten:
     pha
     pla
     ldy GapLength
@@ -1097,8 +1097,8 @@ TrackWritten:
     dey
 
     ; GapLength - 1 passes of 26 cycles, as long as DOS 3.2's wait takes, in two bytes fewer.
-;; One pass of the pause.
-Pause:
+    ;; One pass of the pause.
+    Pause:
     pha
     pla
     pha
@@ -1113,8 +1113,8 @@ Pause:
     bcs ShorterGaps
     lda FoundSector
     beq AdvanceTrack
-;; The track again, with gaps one byte shorter, unless they are too short already.
-ShorterGaps:
+    ;; The track again, with gaps one byte shorter, unless they are too short already.
+    ShorterGaps:
     ldy GapLength
     dey
     cpy #SHORTEST_GAP
@@ -1122,8 +1122,8 @@ ShorterGaps:
     jmp NextTrack
 
     ; On to the next track, with two more self-sync bytes in each gap.
-;; The next track, if there is one.
-AdvanceTrack:
+    ;; The next track, if there is one.
+    AdvanceTrack:
     inc FormatTrack
     lda FormatTrack
     cmp #TRACK_COUNT
@@ -1135,12 +1135,12 @@ AdvanceTrack:
     iny
     sty GapLength
     jmp NextTrack
-;; The disk is write-protected, or a track won't read back: a drive error.
-Failed:
+    ;; The disk is write-protected, or a track won't read back: a drive error.
+    Failed:
     lda #RWTS_DRIVE_ERROR
     jmp Rwts::Fail
-;; All tracks formatted.
-Finish:
+    ;; All tracks formatted.
+    Finish:
     jmp Rwts::Succeed
 .endproc
 
@@ -1174,8 +1174,8 @@ Finish:
 ;; Entry: Shorter = 2 cycles less delay
 .proc WriteFieldNibble
     nop
-;; 2 cycles less delay.
-Shorter:
+    ;; 2 cycles less delay.
+    Shorter:
     pha
     pla
     nop

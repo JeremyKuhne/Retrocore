@@ -10,8 +10,8 @@
 ;; Also: XIT (A2PBIOS, A2POSRM, UCSD20, WK11)
 .proc ExitSystem
 
-;; Where <XIT at Pcodes::ExitSystem> writes its code: zero page's first 6 bytes.
-Code = $00
+    ;; Where <XIT at Pcodes::ExitSystem> writes its code: zero page's first 6 bytes.
+    Code = $00
 
     ; Write LDA LCROM1.
     lda #LDA_ABSOLUTE

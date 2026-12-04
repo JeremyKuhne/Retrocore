@@ -42,11 +42,11 @@ MFM_720_SECTORS = 9
 .proc Flush
     lda #CACHE_EMPTY
     ldx #CACHE_SLOTS
-Loop:
+    Loop:
     bit CacheOwners-1,X
     bvs Next
     sta CacheOwners-1,X
-Next:
+    Next:
     dex
     bne Loop
     rts
@@ -63,7 +63,7 @@ Next:
     bne Claim
     lda #CACHE_EMPTY
     sta CacheOwners-1,Y
-Claim:
+    Claim:
     lda SlotBuffers,Y
     sty CacheSlot
     sta BufferCode
@@ -144,7 +144,7 @@ SectorSlots:
     bcs NotADrive
     sta CacheOwners-1,Y
     rts
-NotADrive:
+    NotADrive:
     lda #CACHE_NOT_A_DRIVE
     sta CacheOwners-1,Y
     rts
@@ -163,7 +163,7 @@ NotADrive:
     sbc BlockCountHigh,X
     bcc Done
     lda #ERROR_BAD_BLOCK
-Done:
+    Done:
     rts
 .endproc
 
@@ -177,7 +177,7 @@ Done:
 .proc Forget
     stx SavedDrive
     ldy #CACHE_SLOTS
-Loop:
+    Loop:
     lda CacheOwners-1,Y
     cmp #CACHE_DRIVE_END
     bcs Next
@@ -185,7 +185,7 @@ Loop:
     bne Next
     lda #CACHE_EMPTY
     sta CacheOwners-1,Y
-Next:
+    Next:
     dey
     bne Loop
     rts
@@ -203,7 +203,7 @@ Next:
     lda SlotBuffers,Y
     sec
     rts
-NotThere:
+    NotThere:
     clc
     rts
 .endproc
@@ -224,7 +224,7 @@ NotThere:
     bne Done
     lda Sector
     cmp CacheSectors-1,Y
-Done:
+    Done:
     rts
 .endproc
 
@@ -365,7 +365,7 @@ Group800Starts:
     ; The run of 10 cylinders (180 blocks) the block is in: the first whose next run's start is not below it, so a
     ; block at a later run's start is taken as the previous run's, 180 blocks in, which gives the same cylinder.
     ldx #$FE
-FindRun:
+    FindRun:
     inx
     inx
     lda Runs1440+2,X
@@ -394,19 +394,19 @@ FindRun:
     adc #7
     tax
     tya
-CountCylinders:
+    CountCylinders:
     cmp #MFM_1440_SECTORS
     bcc Found
-NextCylinder:
+    NextCylinder:
     sec
     sbc #MFM_1440_SECTORS
     bmi Back
     inx
     bra NextCylinder
-Back:
+    Back:
     clc
     adc #MFM_1440_SECTORS
-Found:
+    Found:
     sta Sector
     stx Cylinder
 
@@ -417,7 +417,7 @@ Found:
     lda #0
     bcc SetSide
     lda #SIDE_SECOND
-SetSide:
+    SetSide:
     sta Side
     lda #MFM_1440_SECTORS
     clc
@@ -446,7 +446,7 @@ Cylinders1440:
     ; The run of 10 cylinders (90 blocks) the block is in: the first whose next run's start is not below it, so a
     ; block at a later run's start is taken as the previous run's, 90 blocks in, which gives the same cylinder.
     ldx #$FE
-FindRun:
+    FindRun:
     inx
     inx
     lda Runs720+2,X
@@ -465,16 +465,16 @@ FindRun:
     lda Work0
     cmp #MFM_720_SECTORS
     bcc Found
-NextCylinder:
+    NextCylinder:
     sec
     sbc #MFM_720_SECTORS
     bmi Back
     inx
     bra NextCylinder
-Back:
+    Back:
     clc
     adc #MFM_720_SECTORS
-Found:
+    Found:
     sta Sector
     stx Cylinder
 
@@ -485,7 +485,7 @@ Found:
     lda #0
     bcc SetSide
     lda #SIDE_SECOND
-SetSide:
+    SetSide:
     sta Side
     lda #MFM_720_SECTORS
     clc
@@ -545,7 +545,7 @@ Cylinders720:
     bcc Found
     sbc ZoneSectors,Y
     inc Cylinder
-Found:
+    Found:
     sta Sector
 
     ; The track is the cylinder over 2; an odd cylinder is the second side.
@@ -555,7 +555,7 @@ Found:
     lda #0
     bcc SetSide
     lda #SIDE_SECOND
-SetSide:
+    SetSide:
     sta Side
     lda ZoneSectors,Y
     clc
@@ -602,7 +602,7 @@ SetSide:
     sbc ZoneSectors,Y
     inc Cylinder
     inc Cylinder
-Found:
+    Found:
     sta Sector
     lda Cylinder
     lsr a

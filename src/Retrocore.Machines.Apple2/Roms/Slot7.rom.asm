@@ -227,13 +227,13 @@ SIGNATURE_07 = $3C
     ; Falls into Perform.
 
     ; Performs the command, and returns its error code with the carry set, or 0 with the carry clear.
-Perform:
+    Perform:
     lda CommandPort
     cmp #0                          ; zero for success
     beq Succeed
     sec
     rts
-Succeed:
+    Succeed:
     clc
     rts
 .endproc

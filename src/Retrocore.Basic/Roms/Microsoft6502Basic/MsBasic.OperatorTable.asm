@@ -40,50 +40,50 @@ PRECEDENCE_RELATION = $64
     ;; unary negation, NOT and the shared relational handler.
     ;; Also: OPTAB (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc OperatorTable
-    .byte PRECEDENCE_ADD
-    .word Float::AddArg - 1
-    .byte PRECEDENCE_ADD
-    .word Float::SubtractFromArg - 1
-    .byte PRECEDENCE_MULTIPLY
-    .word Float::MultiplyArg - 1
-    .byte PRECEDENCE_MULTIPLY
-    .word Float::DivideArg - 1
-    .if powerBelowNegation
-        .byte PRECEDENCE_UPPER
-    .else
-        .byte PRECEDENCE_TOP
-    .endif
-    .word Float::RaiseArg - 1
-    .byte PRECEDENCE_AND
-    .word andEntry - 1
-    .byte PRECEDENCE_OR
-    .word Operators::Or - 1
+        .byte PRECEDENCE_ADD
+        .word Float::AddArg - 1
+        .byte PRECEDENCE_ADD
+        .word Float::SubtractFromArg - 1
+        .byte PRECEDENCE_MULTIPLY
+        .word Float::MultiplyArg - 1
+        .byte PRECEDENCE_MULTIPLY
+        .word Float::DivideArg - 1
+        .if powerBelowNegation
+            .byte PRECEDENCE_UPPER
+        .else
+            .byte PRECEDENCE_TOP
+        .endif
+        .word Float::RaiseArg - 1
+        .byte PRECEDENCE_AND
+        .word andEntry - 1
+        .byte PRECEDENCE_OR
+        .word Operators::Or - 1
 
-;; Precedence and handler address minus one for unary negation.
-;; Also: NEGTAB (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Negation:
-    .if powerBelowNegation
-        .byte PRECEDENCE_TOP
-    .else
-        .byte PRECEDENCE_UPPER
-    .endif
-    .word Float::Negate - 1
+        ;; Precedence and handler address minus one for unary negation.
+        ;; Also: NEGTAB (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Negation:
+        .if powerBelowNegation
+            .byte PRECEDENCE_TOP
+        .else
+            .byte PRECEDENCE_UPPER
+        .endif
+        .word Float::Negate - 1
 
-;; Precedence and handler address minus one for NOT.
-;; Also: NOTTAB (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Not:
-    .if highNot
-        .byte PRECEDENCE_TOP
-    .else
-        .byte PRECEDENCE_NOT
-    .endif
-    .word Operators::Not - 1
+        ;; Precedence and handler address minus one for NOT.
+        ;; Also: NOTTAB (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Not:
+        .if highNot
+            .byte PRECEDENCE_TOP
+        .else
+            .byte PRECEDENCE_NOT
+        .endif
+        .word Operators::Not - 1
 
-;; Precedence and handler address minus one for relational comparisons.
-;; Also: PTDORL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Relation:
-    .byte PRECEDENCE_RELATION
-    .word ApplyRelation - 1
+        ;; Precedence and handler address minus one for relational comparisons.
+        ;; Also: PTDORL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Relation:
+        .byte PRECEDENCE_RELATION
+        .word ApplyRelation - 1
     .endproc
 
 .endmacro

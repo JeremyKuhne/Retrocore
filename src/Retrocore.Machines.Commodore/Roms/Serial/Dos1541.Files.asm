@@ -54,9 +54,9 @@
     lda Accumulator+1
     beq Multiply
 
-;; Takes 1 from the record number.
-;; Also: MUL25 (D1541)
-CountFromZero:
+    ;; Takes 1 from the record number.
+    ;; Also: MUL25 (D1541)
+    CountFromZero:
     lda Accumulator+1
     sec
     sbc #$01
@@ -64,22 +64,22 @@ CountFromZero:
     bcs Multiply
     dec Accumulator+2
 
-;; The record size into <Temporary>, the multiplier.
-;; Also: MUL50 (D1541)
-Multiply:
+    ;; The record size into <Temporary>, the multiplier.
+    ;; Also: MUL50 (D1541)
+    Multiply:
     lda ChannelRecordSize,x
     sta Temporary
 
-;; Each bit of the size, low first: a 1 adds the shifted record number to <Product>.
-;; Also: MUL100 (D1541)
-NextBit:
+    ;; Each bit of the size, low first: a 1 adds the shifted record number to <Product>.
+    ;; Also: MUL100 (D1541)
+    NextBit:
     lsr Temporary
     bcc Double
     jsr AddToProduct
 
-;; Doubles the record number for the next bit.
-;; Also: MUL200 (D1541)
-Double:
+    ;; Doubles the record number for the next bit.
+    ;; Also: MUL200 (D1541)
+    Double:
     jsr Relative::Double
     lda Temporary
     bne NextBit
@@ -92,9 +92,9 @@ Double:
     bne Done
     inc Product+2
 
-;; The byte in the record is added: done.
-;; Also: MUL400 (D1541)
-Done:
+    ;; The byte in the record is added: done.
+    ;; Also: MUL400 (D1541)
+    Done:
     rts
 .endproc
 
@@ -127,9 +127,9 @@ Done:
     sta Temporary
     ldx #$03
 
-;; Swaps <Product> with <Accumulator>+1-3: the dividend into the accumulator.
-;; Also: DIV100 (D1541)
-Swap:
+    ;; Swaps <Product> with <Accumulator>+1-3: the dividend into the accumulator.
+    ;; Also: DIV100 (D1541)
+    Swap:
     lda Accumulator,x
     pha
     lda Product-1,x
@@ -140,14 +140,14 @@ Swap:
     bne Swap
     jsr ClearProduct
 
-;; Each step: the accumulator divided by 256...
-;; Also: DIV150 (D1541)
-NextStep:
+    ;; Each step: the accumulator divided by 256...
+    ;; Also: DIV150 (D1541)
+    NextStep:
     ldx #$00
 
-;; ...a byte at a time, leaving the low byte in <Accumulator>.
-;; Also: DIV200 (D1541)
-ShiftDown:
+    ;; ...a byte at a time, leaving the low byte in <Accumulator>.
+    ;; Also: DIV200 (D1541)
+    ShiftDown:
     lda Accumulator+1,x
     sta Accumulator,x
     inx
@@ -163,18 +163,18 @@ ShiftDown:
     plp
     jsr RotateLeft
 
-;; Adds the step's quotient to <Product>, and makes it the leftover: times 2 for 254, times 8 for 120.
-;; Also: DIV300 (D1541)
-AddQuotient:
+    ;; Adds the step's quotient to <Product>, and makes it the leftover: times 2 for 254, times 8 for 120.
+    ;; Also: DIV300 (D1541)
+    AddQuotient:
     jsr AddToProduct
     jsr Double
     bit Temporary
     bmi AddRemainder
     jsr Quadruple
 
-;; Adds the low byte back in.
-;; Also: DIV400 (D1541)
-AddRemainder:
+    ;; Adds the low byte back in.
+    ;; Also: DIV400 (D1541)
+    AddRemainder:
     lda Accumulator
     clc
     adc Accumulator+1
@@ -184,9 +184,9 @@ AddRemainder:
     bne TestSize
     inc Accumulator+3
 
-;; Another step while what is left is 256 or more.
-;; Also: DIV500 (D1541)
-TestSize:
+    ;; Another step while what is left is 256 or more.
+    ;; Also: DIV500 (D1541)
+    TestSize:
     lda Accumulator+3
     ora Accumulator+2
     bne NextStep
@@ -200,14 +200,14 @@ TestSize:
     bne SetRemainder
     inc Product+2
 
-;; Under 256 but not under the divisor: one more in <Product>, the divisor off the remainder.
-;; Also: DIV600 (D1541)
-SetRemainder:
+    ;; Under 256 but not under the divisor: one more in <Product>, the divisor off the remainder.
+    ;; Also: DIV600 (D1541)
+    SetRemainder:
     sta Accumulator+1
 
-;; Done.
-;; Also: DIV700 (D1541)
-Done:
+    ;; Done.
+    ;; Also: DIV700 (D1541)
+    Done:
     rts
 .endproc
 
@@ -260,9 +260,9 @@ Done:
     clc
     ldx #$FD
 
-;; Each byte, X counting up from $FD.
-;; Also: ADD100 (D1541)
-NextByte:
+    ;; Each byte, X counting up from $FD.
+    ;; Also: ADD100 (D1541)
+    NextByte:
     lda Product+3,x
     adc Accumulator+4,x
     sta Product+3,x
@@ -283,9 +283,9 @@ NextByte:
 .proc ResetUseOrder
     ldx #$00
 
-;; Each entry.
-;; Also: LRUILP (D1541)
-Loop:
+    ;; Each entry.
+    ;; Also: LRUILP (D1541)
+    Loop:
     txa
     sta LeastRecentlyUsed,x
     inx
@@ -305,9 +305,9 @@ Loop:
     ldy #COMMAND_CHANNEL
     ldx Channel
 
-;; Each entry, from the end, until <Channel>'s.
-;; Also: LRULP1 (D1541)
-Loop:
+    ;; Each entry, from the end, until <Channel>'s.
+    ;; Also: LRULP1 (D1541)
+    Loop:
     lda a:LeastRecentlyUsed,y
     stx LeastRecentlyUsed,y
     cmp Channel
@@ -317,9 +317,9 @@ Loop:
     tax
     jmp Loop
 
-;; Returns.
-;; Also: LRUEXT (D1541)
-Done:
+    ;; Returns.
+    ;; Also: LRUEXT (D1541)
+    Done:
     rts
 .endproc
 
@@ -361,44 +361,44 @@ Done:
     jsr FlipBuffers
     jmp RestoreBlock
 
-;; Relative, or reading: the swap, and a read of the linked block into the new active buffer.
-;; Also: DBL05 (D1541)
-ReadAhead:
+    ;; Relative, or reading: the swap, and a read of the linked block into the new active buffer.
+    ;; Also: DBL05 (D1541)
+    ReadAhead:
     jsr FlipBuffers
     jsr ReadBlock
 
-;; The saved track and sector are put back.
-;; Also: DBL08 (D1541)
-RestoreBlock:
+    ;; The saved track and sector are put back.
+    ;; Also: DBL08 (D1541)
+    RestoreBlock:
     pla
     sta Sector
     pla
     sta Track
     jmp Wait
 
-;; No link: <Track> and <Sector> back, and the swap alone.
-;; Also: DBL10 (D1541)
-LastBlock:
+    ;; No link: <Track> and <Sector> back, and the swap alone.
+    ;; Also: DBL10 (D1541)
+    LastBlock:
     pla
     sta Sector
     pla
     sta Track
 
-;; Swaps the two.
-;; Also: DBL15 (D1541)
-Swap:
+    ;; Swaps the two.
+    ;; Also: DBL15 (D1541)
+    Swap:
     jsr FlipBuffers
 
-;; Waits for the active buffer's job.
-;; Also: DBL20 (D1541)
-Wait:
+    ;; Waits for the active buffer's job.
+    ;; Also: DBL20 (D1541)
+    Wait:
     jsr GetActiveBuffer
     tax
     jmp Jobs::Wait
 
-;; Error 70, NO CHANNEL (<AddSecondBuffer> comes here too).
-;; Also: DBL30 (D1541)
-NoBuffers:
+    ;; Error 70, NO CHANNEL (<AddSecondBuffer> comes here too).
+    ;; Also: DBL30 (D1541)
+    NoBuffers:
     lda #ERROR_NO_CHANNEL
     jmp Commands::Fail
 .endproc
@@ -416,9 +416,9 @@ NoBuffers:
     bmi SwapBuffers::NoBuffers
     jsr SetInactiveBuffer
 
-;; Returns.
-;; Also: DBS10 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: DBS10 (D1541)
+    Done:
     rts
 .endproc
 
@@ -454,9 +454,9 @@ Done:
     lda #RELATIVE_OVERFLOW
     jsr ClearFlag
 
-;; On to <AcceptByte>'s command or file path, by secondary address.
-;; Also: PBYTE (D1541)
-ToChannel:
+    ;; On to <AcceptByte>'s command or file path, by secondary address.
+    ;; Also: PBYTE (D1541)
+    ToChannel:
     lda SecondaryAddress
     cmp #COMMAND_SECONDARY
     beq AcceptByte::ToCommand
@@ -479,31 +479,31 @@ ToChannel:
     cmp #COMMAND_SECONDARY
     bcs ToCommand
 
-;; A file's byte, by type (<AcceptInternalByte> enters here).
-;; Also: L40 (D1541)
-ToFile:
+    ;; A file's byte, by type (<AcceptInternalByte> enters here).
+    ;; Also: L40 (D1541)
+    ToFile:
     jsr ChannelType
     bcs NotSequential
     lda DataByte
     jmp WriteByte
 
-;; Relative: <Relative::WriteByte>.
-;; Also: L41 (D1541)
-NotSequential:
+    ;; Relative: <Relative::WriteByte>.
+    ;; Also: L41 (D1541)
+    NotSequential:
     bne Direct
     jmp Relative::WriteByte
 
-;; Direct: stored, and the next byte made ready (<NextByte::RandomAtPointer>).
-;; Also: L46 (D1541)
-Direct:
+    ;; Direct: stored, and the next byte made ready (<NextByte::RandomAtPointer>).
+    ;; Also: L46 (D1541)
+    Direct:
     lda DataByte
     jsr PutByte
     ldy Channel
     jmp NextByte::RandomAtPointer
 
-;; Into the command buffer, unless it is full (<AcceptInternalByte> enters here).
-;; Also: L42 (D1541)
-ToCommand:
+    ;; Into the command buffer, unless it is full (<AcceptInternalByte> enters here).
+    ;; Also: L42 (D1541)
+    ToCommand:
     lda #COMMAND_CHANNEL
     sta Channel
     jsr GetPointer
@@ -512,16 +512,16 @@ ToCommand:
     lda DataByte
     jsr PutByte
 
-;; <MoreBytes> is not yet 0: more bytes are to come.
-;; Also: L50 (D1541)
-CheckEnd:
+    ;; <MoreBytes> is not yet 0: more bytes are to come.
+    ;; Also: L50 (D1541)
+    CheckEnd:
     lda MoreBytes
     beq CommandReady
     rts
 
-;; The last byte: <CommandWaiting> up, a command to run.
-;; Also: L45 (D1541)
-CommandReady:
+    ;; The last byte: <CommandWaiting> up, a command to run.
+    ;; Also: L45 (D1541)
+    CommandReady:
     inc CommandWaiting
     rts
 .endproc
@@ -542,9 +542,9 @@ CommandReady:
     lda #ERROR_FILE_NOT_OPEN
     jmp Commands::Fail
 
-;; Stores the byte on the stack into buffer A (PutSideSectorByte enters here for the side sector's buffer).
-;; Also: PUTB1 (D1541)
-IntoBuffer:
+    ;; Stores the byte on the stack into buffer A (PutSideSectorByte enters here for the side sector's buffer).
+    ;; Also: PUTB1 (D1541)
+    IntoBuffer:
     asl
     tax
     pla
@@ -586,18 +586,18 @@ IntoBuffer:
     lda #ERROR_NO_CHANNEL
     jsr Errors::Recover
 
-;; The buffer, marked inactive, as the BAM's.
-;; Also: IT20 (D1541)
-Buffered:
+    ;; The buffer, marked inactive, as the BAM's.
+    ;; Also: IT20 (D1541)
+    Buffered:
     pla
     tay
     txa
     ora #$80
     sta a:ChannelBuffer,y
 
-;; The buffer becomes the job, with the header 18/0, and the seek is run.
-;; Also: IT30 (D1541)
-Seek:
+    ;; The buffer becomes the job, with the header 18/0, and the seek is run.
+    ;; Also: IT30 (D1541)
+    Seek:
     txa
     and #$0F
     sta JobNumber
@@ -655,17 +655,17 @@ Seek:
     lda #$00
     tax
 
-;; Each track's count.
-;; Also: NUMF1 (D1541)
-Add:
+    ;; Each track's count.
+    ;; Also: NUMF1 (D1541)
+    Add:
     clc
     adc (BamPointer),y
     bcc NextTrack
     inx
 
-;; Four bytes on; track 18's entry ($48) skipped.
-;; Also: NUMF2 (D1541)
-NextTrack:
+    ;; Four bytes on; track 18's entry ($48) skipped.
+    ;; Also: NUMF2 (D1541)
+    NextTrack:
     iny
     iny
     iny
@@ -713,9 +713,9 @@ NextTrack:
     bne ReadNext
     rts
 
-;; The second buffer, and the read started in it.
-;; Also: STR1 (D1541)
-ReadNext:
+    ;; The second buffer, and the read started in it.
+    ;; Also: STR1 (D1541)
+    ReadNext:
     jsr SwapBuffers
     jsr Jobs::SetHeader
     jsr ReadFileBlock
@@ -740,10 +740,10 @@ ReadNext:
 .proc WriteFileBlock
     lda #JOB_WRITE
 
-;; Starts the job in A on the active buffer and zeroes its pointer; for types below relative the channel's block count
-;; (<ChannelBlocks>) goes up. X = the buffer (<ReadFileBlock> enters here).
-;; Also: STRTIT (D1541)
-Start:
+    ;; Starts the job in A on the active buffer and zeroes its pointer; for types below relative the channel's block
+    ;; count (<ChannelBlocks>) goes up. X = the buffer (<ReadFileBlock> enters here).
+    ;; Also: STRTIT (D1541)
+    Start:
     sta JobCommand
     jsr GetActiveBuffer
     tax
@@ -761,9 +761,9 @@ Start:
     bne Done
     inc ChannelBlocksHigh,x
 
-;; X = the buffer.
-;; Also: WRTC1 (D1541)
-Done:
+    ;; X = the buffer.
+    ;; Also: WRTC1 (D1541)
+    Done:
     pla
     tax
     rts
@@ -782,16 +782,16 @@ Done:
     bcc InRange
     and #$0F
 
-;; secondary address 15 reads the error channel (secondary address 16).
-;; Also: FNDC20 (D1541)
-InRange:
+    ;; secondary address 15 reads the error channel (secondary address 16).
+    ;; Also: FNDC20 (D1541)
+    InRange:
     cmp #COMMAND_SECONDARY
     bne Lookup
     lda #MESSAGE_SECONDARY
 
-;; The secondary address's entry in <SecondaryChannels>: bit 7 is clear for a read channel.
-;; Also: FNDC25 (D1541)
-Lookup:
+    ;; The secondary address's entry in <SecondaryChannels>: bit 7 is clear for a read channel.
+    ;; Also: FNDC25 (D1541)
+    Lookup:
     tax
     sec
     lda SecondaryChannels,x
@@ -801,9 +801,9 @@ Lookup:
     tax
     clc
 
-;; Returns.
-;; Also: FNDC30 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: FNDC30 (D1541)
+    Done:
     rts
 .endproc
 
@@ -820,9 +820,9 @@ Done:
     bcc Lookup
     and #$0F
 
-;; The secondary address's entry in <SecondaryChannels>, by its two top bits.
-;; Also: FNDW13 (D1541)
-Lookup:
+    ;; The secondary address's entry in <SecondaryChannels>, by its two top bits.
+    ;; Also: FNDW13 (D1541)
+    Lookup:
     tax
     lda SecondaryChannels,x
     tay
@@ -830,9 +830,9 @@ Lookup:
     bcc ReadOnly
     bmi None
 
-;; The channel is found: <Channel> = it, and carry is clear.
-;; Also: FNDW10 (D1541)
-Found:
+    ;; The channel is found: <Channel> = it, and carry is clear.
+    ;; Also: FNDW10 (D1541)
+    Found:
     tya
     and #$0F
     sta Channel
@@ -840,14 +840,14 @@ Found:
     clc
     rts
 
-;; Bit 7 clear: a write channel only if bit 6 is set.
-;; Also: FNDW15 (D1541)
-ReadOnly:
+    ;; Bit 7 clear: a write channel only if bit 6 is set.
+    ;; Also: FNDW15 (D1541)
+    ReadOnly:
     bmi Found
 
-;; Carry set.
-;; Also: FNDW20 (D1541)
-None:
+    ;; Carry set.
+    ;; Also: FNDW20 (D1541)
+    None:
     sec
     rts
 .endproc
@@ -898,16 +898,16 @@ None:
     lda #$FF
     sta BufferPositions,x
 
-;; Pointer on.
-;; Also: GETB2 (D1541)
-Next:
+    ;; Pointer on.
+    ;; Also: GETB2 (D1541)
+    Next:
     pla
     inc BufferPositions,x
     rts
 
-;; No <ChannelLastByte>: Z set when the pointer wraps.
-;; Also: GETB1 (D1541)
-NotLastBlock:
+    ;; No <ChannelLastByte>: Z set when the pointer wraps.
+    ;; Also: GETB1 (D1541)
+    NotLastBlock:
     lda (BufferPositions,x)
     inc BufferPositions,x
     rts
@@ -930,9 +930,9 @@ NotLastBlock:
     lda DataByte
     rts
 
-;; The other buffer: its link, and a read of the block after into this one.
-;; Also: RD1 (D1541)
-NextBlock:
+    ;; The other buffer: its link, and a read of the block after into this one.
+    ;; Also: RD1 (D1541)
+    NextBlock:
     jsr SwapBuffers
     lda #$00
     jsr SetPointer
@@ -949,14 +949,14 @@ NextBlock:
     jsr SwapBuffers
     lda DataByte
 
-;; Returns.
-;; Also: RD3 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: RD3 (D1541)
+    Done:
     rts
 
-;; Link track 0: <ChannelLastByte> = the last byte's place.
-;; Also: RD4 (D1541)
-LastBlock:
+    ;; Link track 0: <ChannelLastByte> = the last byte's place.
+    ;; Also: RD4 (D1541)
+    LastBlock:
     jsr GetByte
     ldy Channel
     sta ChannelLastByte,y
@@ -976,10 +976,10 @@ LastBlock:
     beq NextBlock
     rts
 
-;; Allocates the next block, links the full buffer to it and starts its write, and swaps to the other buffer, its
-;; pointer 2 (<Append> enters here).
-;; Also: WRT0 (D1541)
-NextBlock:
+    ;; Allocates the next block, links the full buffer to it and starts its write, and swaps to the other buffer, its
+    ;; pointer 2 (<Append> enters here).
+    ;; Also: WRT0 (D1541)
+    NextBlock:
     jsr SetDriveFromBuffer
     jsr Bam::AllocateNext
     lda #$00
@@ -1045,9 +1045,9 @@ NextBlock:
 .proc GetReadChannel
     clc
 
-;; Carry set for a write channel (<GetWriteChannel> enters here).
-;; Also: GETR2 (D1541)
-Allocate:
+    ;; Carry set for a write channel (<GetWriteChannel> enters here).
+    ;; Also: GETR2 (D1541)
+    Allocate:
     php
     sta Temporary
     jsr FreeChannel
@@ -1058,9 +1058,9 @@ Allocate:
     bcc SetEntry
     ora #$80
 
-;; The secondary address's entry in <SecondaryChannels> = the channel.
-;; Also: GETR55 (D1541)
-SetEntry:
+    ;; The secondary address's entry in <SecondaryChannels> = the channel.
+    ;; Also: GETR55 (D1541)
+    SetEntry:
     sta SecondaryChannels,x
     and #$3F
     tay
@@ -1073,17 +1073,17 @@ SetEntry:
     jsr GetBuffer
     bpl Second
 
-;; Releases the buffers and gives error 70, NO CHANNEL (<OpenReadChannel> and <OpenWriteChannel> come here without a
-;; side-sector buffer).
-;; Also: GBERR (D1541)
-NoBuffer:
+    ;; Releases the buffers and gives error 70, NO CHANNEL (<OpenReadChannel> and <OpenWriteChannel> come here without a
+    ;; side-sector buffer).
+    ;; Also: GBERR (D1541)
+    NoBuffer:
     jsr ReleaseBuffers
     lda #ERROR_NO_CHANNEL
     jmp Commands::Fail
 
-;; The first buffer is the channel's <ChannelBuffer>; the second, if wanted, comes next.
-;; Also: GETR5 (D1541)
-Second:
+    ;; The first buffer is the channel's <ChannelBuffer>; the second, if wanted, comes next.
+    ;; Also: GETR5 (D1541)
+    Second:
     sta a:ChannelBuffer,y
     dec Temporary
     bmi Done
@@ -1091,9 +1091,9 @@ Second:
     bmi NoBuffer
     sta a:ChannelSecondBuffer,y
 
-;; Returns.
-;; Also: GETR4 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: GETR4 (D1541)
+    Done:
     rts
 .endproc
 
@@ -1108,9 +1108,9 @@ Done:
     bne Free
     rts
 
-;; Releases the channel, whether it was a read or a write channel.
-;; Also: FRECO (D1541), FRERD (D1541), FREWRT (D1541)
-Free:
+    ;; Releases the channel, whether it was a read or a write channel.
+    ;; Also: FRECO (D1541), FRERD (D1541), FREWRT (D1541)
+    Free:
     ldx SecondaryAddress
     lda SecondaryChannels,x
     cmp #$FF
@@ -1126,23 +1126,23 @@ Free:
     ldx Channel
     lda #$01
 
-;; The channel's bit in <FreeChannels>.
-;; Also: REL15 (D1541)
-Shift:
+    ;; The channel's bit in <FreeChannels>.
+    ;; Also: REL15 (D1541)
+    Shift:
     dex
     bmi SetFree
     asl
     bne Shift
 
-;; Set: free.
-;; Also: REL10 (D1541)
-SetFree:
+    ;; Set: free.
+    ;; Also: REL10 (D1541)
+    SetFree:
     ora FreeChannels
     sta FreeChannels
 
-;; Returns.
-;; Also: FRE25 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: FRE25 (D1541)
+    Done:
     rts
 .endproc
 
@@ -1161,9 +1161,9 @@ Done:
     pla
     jsr FreeBuffer
 
-;; The second buffer.
-;; Also: REL1 (D1541)
-Second:
+    ;; The second buffer.
+    ;; Also: REL1 (D1541)
+    Second:
     ldx Channel
     lda ChannelSecondBuffer,x
     cmp #$FF
@@ -1174,9 +1174,9 @@ Second:
     pla
     jsr FreeBuffer
 
-;; SS.
-;; Also: REL2 (D1541)
-SideSector:
+    ;; SS.
+    ;; Also: REL2 (D1541)
+    SideSector:
     ldx Channel
     lda ChannelSideSector,x
     cmp #$FF
@@ -1187,9 +1187,9 @@ SideSector:
     pla
     jsr FreeBuffer
 
-;; Returns.
-;; Also: REL3 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: REL3 (D1541)
+    Done:
     rts
 .endproc
 
@@ -1213,9 +1213,9 @@ Done:
     tax
     bmi Done
 
-;; Waits for its job, then sets it up.
-;; Also: GBF1 (D1541)
-Found:
+    ;; Waits for its job, then sets it up.
+    ;; Also: GBF1 (D1541)
+    Found:
     lda JobQueue,x
     bmi Found
     lda DriveNumber
@@ -1227,9 +1227,9 @@ Found:
     lda #$02
     sta a:BufferPositions,y
 
-;; Y back; A = X.
-;; Also: GBF2 (D1541)
-Done:
+    ;; Y back; A = X.
+    ;; Also: GBF2 (D1541)
+    Done:
     pla
     tay
     txa
@@ -1246,9 +1246,9 @@ Done:
 .proc FindFreeBuffer
     ldx #$07
 
-;; Each bit, from 7.
-;; Also: FB1 (D1541)
-Loop:
+    ;; Each bit, from 7.
+    ;; Also: FB1 (D1541)
+    Loop:
     lda BuffersInUse,y
     and BitMasks,x
     beq Found
@@ -1256,9 +1256,9 @@ Loop:
     bpl Loop
     rts
 
-;; The bit set.
-;; Also: FB2 (D1541)
-Found:
+    ;; The bit set.
+    ;; Also: FB2 (D1541)
+    Found:
     lda BuffersInUse,y
     eor BitMasks,x
     sta BuffersInUse,y
@@ -1268,14 +1268,14 @@ Found:
     clc
     adc #$08
 
-;; X = it.
-;; Also: FB3 (D1541)
-SetX:
+    ;; X = it.
+    ;; Also: FB3 (D1541)
+    SetX:
     tax
 
-;; Returns (<FreeInactiveBuffer> ends here when there is nothing to free).
-;; Also: FRI20 (D1541)
-Return:
+    ;; Returns (<FreeInactiveBuffer> ends here when there is nothing to free).
+    ;; Also: FRI20 (D1541)
+    Return:
     rts
 .endproc
 
@@ -1294,9 +1294,9 @@ Return:
     lda ChannelBuffer,x
     bpl FindFreeBuffer::Return
 
-;; A buffer, if not empty: its slot cleared.
-;; Also: FRI10 (D1541)
-Found:
+    ;; A buffer, if not empty: its slot cleared.
+    ;; Also: FRI10 (D1541)
+    Found:
     cmp #$FF
     beq FindFreeBuffer::Return
     pha
@@ -1317,18 +1317,18 @@ Found:
     iny
     ldx #$10
 
-;; Rotates <BuffersInUse>'s 16 bits once round, the buffer's bit cleared on the way.
-;; Also: FREB1 (D1541)
-Loop:
+    ;; Rotates <BuffersInUse>'s 16 bits once round, the buffer's bit cleared on the way.
+    ;; Also: FREB1 (D1541)
+    Loop:
     ror BuffersInUse+1
     ror BuffersInUse
     dey
     bne Next
     clc
 
-;; The count.
-;; Also: FREB2 (D1541)
-Next:
+    ;; The count.
+    ;; Also: FREB2 (D1541)
+    Next:
     dex
     bpl Loop
     rts
@@ -1341,9 +1341,9 @@ Next:
     lda #COMMAND_SECONDARY-1
     sta SecondaryAddress
 
-;; Each one.
-;; Also: CLRC1 (D1541)
-Loop:
+    ;; Each one.
+    ;; Also: CLRC1 (D1541)
+    Loop:
     jsr FreeChannel
     dec SecondaryAddress
     bne Loop
@@ -1358,9 +1358,9 @@ Loop:
     lda #COMMAND_SECONDARY-1
     sta SecondaryAddress
 
-;; Each secondary address.
-;; Also: CLSD (D1541)
-Next:
+    ;; Each secondary address.
+    ;; Also: CLSD (D1541)
+    Next:
     ldx SecondaryAddress
     lda SecondaryChannels,x
     cmp #$FF
@@ -1375,9 +1375,9 @@ Next:
     bne Skip
     jsr FreeChannel
 
-;; The next.
-;; Also: CLD2 (D1541)
-Skip:
+    ;; The next.
+    ;; Also: CLD2 (D1541)
+    Skip:
     dec SecondaryAddress
     bpl Next
     rts
@@ -1393,18 +1393,18 @@ Skip:
     pha
     ldy #$00
 
-;; Each channel's <ChannelBuffer>.
-;; Also: STL05 (D1541)
-EachChannel:
+    ;; Each channel's <ChannelBuffer>.
+    ;; Also: STL05 (D1541)
+    EachChannel:
     ldx LeastRecentlyUsed,y
     lda ChannelBuffer,x
     bpl OtherSlot
     cmp #$FF
     bne Inactive
 
-;; Its <ChannelSecondBuffer>.
-;; Also: STL10 (D1541)
-OtherSlot:
+    ;; Its <ChannelSecondBuffer>.
+    ;; Also: STL10 (D1541)
+    OtherSlot:
     txa
     clc
     adc #CHANNEL_COUNT+1
@@ -1414,25 +1414,25 @@ OtherSlot:
     cmp #$FF
     bne Inactive
 
-;; The next in <LeastRecentlyUsed>.
-;; Also: STL20 (D1541)
-NextChannel:
+    ;; The next in <LeastRecentlyUsed>.
+    ;; Also: STL20 (D1541)
+    NextChannel:
     iny
     cpy #CHANNEL_COUNT-1
     bcc EachChannel
     ldx #$FF
     bne Done
 
-;; An inactive buffer: T0 = its slot.
-;; Also: STL30 (D1541)
-Inactive:
+    ;; An inactive buffer: T0 = its slot.
+    ;; Also: STL30 (D1541)
+    Inactive:
     stx Temporary
     and #$3F
     tax
 
-;; Its job done; one with an error is passed over.
-;; Also: STL40 (D1541)
-WaitJob:
+    ;; Its job done; one with an error is passed over.
+    ;; Also: STL40 (D1541)
+    WaitJob:
     lda JobQueue,x
     bmi WaitJob
     cmp #$02
@@ -1442,16 +1442,16 @@ WaitJob:
     bcc OtherSlot
     bcs NextChannel
 
-;; Its slot cleared.
-;; Also: STL50 (D1541)
-Take:
+    ;; Its slot cleared.
+    ;; Also: STL50 (D1541)
+    Take:
     ldy Temporary
     lda #$FF
     sta a:ChannelBuffer,y
 
-;; T0 back; A = the buffer.
-;; Also: STL60 (D1541)
-Done:
+    ;; T0 back; A = the buffer.
+    ;; Also: STL60 (D1541)
+    Done:
     pla
     sta Temporary
     txa
@@ -1466,9 +1466,9 @@ Done:
     ldy #$00
     lda #$01
 
-;; Each bit.
-;; Also: FND10 (D1541)
-Loop:
+    ;; Each bit.
+    ;; Also: FND10 (D1541)
+    Loop:
     bit FreeChannels
     bne Found
     iny
@@ -1477,9 +1477,9 @@ Loop:
     lda #ERROR_NO_CHANNEL
     jmp Commands::Fail
 
-;; Marked used.
-;; Also: FND30 (D1541)
-Found:
+    ;; Marked used.
+    ;; Also: FND30 (D1541)
+    Found:
     eor #$FF
     and FreeChannels
     sta FreeChannels
@@ -1518,9 +1518,9 @@ Found:
     bne NotRelative
     jmp Relative::ReadByte
 
-;; Not relative: secondary address 15 is the error channel.
-;; Also: GET00 (D1541)
-NotRelative:
+    ;; Not relative: secondary address 15 is the error channel.
+    ;; Also: GET00 (D1541)
+    NotRelative:
     lda SecondaryAddress
     cmp #COMMAND_SECONDARY
     beq ErrorChannel
@@ -1534,26 +1534,26 @@ NotRelative:
     sta ChannelStatus,x
     jmp RandomByte
 
-;; The last byte went with EOI: the channel is marked not ready.
-;; Also: GET0 (D1541)
-NotReady:
+    ;; The last byte went with EOI: the channel is marked not ready.
+    ;; Also: GET0 (D1541)
+    NotReady:
     lda #CHANNEL_NOT_READY
     sta ChannelStatus,x
     rts
 
-;; Not after EOI: secondary address 0, a load, is the listing or the file; others by type.
-;; Also: GET1 (D1541)
-More:
+    ;; Not after EOI: secondary address 0, a load, is the listing or the file; others by type.
+    ;; Also: GET1 (D1541)
+    More:
     lda SecondaryAddress
     beq Load
     jsr ChannelType
     cmp #TYPE_RELATIVE
     bcc Sequential
 
-;; A direct channel's next byte; after the last the pointer wraps. Only the direct type (7) gets here: a user channel
-;; (type 3) takes <Sequential>.
-;; Also: RNDGET (D1541)
-RandomByte:
+    ;; A direct channel's next byte; after the last the pointer wraps. Only the direct type (7) gets here: a user
+    ;; channel (type 3) takes <Sequential>.
+    ;; Also: RNDGET (D1541)
+    RandomByte:
     jsr BufferIndexes
     lda BufferPositions,x
     cmp ChannelLastByte,y
@@ -1561,15 +1561,15 @@ RandomByte:
     lda #$00
     sta BufferPositions,x
 
-;; The pointer on, then the byte (the block commands enter here).
-;; Also: RNGET1 (D1541)
-NextRandom:
+    ;; The pointer on, then the byte (the block commands enter here).
+    ;; Also: RNGET1 (D1541)
+    NextRandom:
     inc BufferPositions,x
 
-;; The byte at the pointer goes into <ChannelByte>, and the channel is marked ready, with EOI at <ChannelLastByte>
-;; (<AcceptByte> and the block commands enter here).
-;; Also: RNGET2 (D1541)
-RandomAtPointer:
+    ;; The byte at the pointer goes into <ChannelByte>, and the channel is marked ready, with EOI at <ChannelLastByte>
+    ;; (<AcceptByte> and the block commands enter here).
+    ;; Also: RNGET2 (D1541)
+    RandomAtPointer:
     lda (BufferPositions,x)
     sta ChannelByte,y
     lda BufferPositions,x
@@ -1578,34 +1578,34 @@ RandomAtPointer:
     lda #CHANNEL_RANDOM_LAST
     sta a:ChannelStatus,y
 
-;; Returns.
-;; Also: RNGET3 (D1541)
-RandomDone:
+    ;; Returns.
+    ;; Also: RNGET3 (D1541)
+    RandomDone:
     rts
 
-;; A sequential file's byte, through <ReadByte>.
-;; Also: SEQGET (D1541)
-Sequential:
+    ;; A sequential file's byte, through <ReadByte>.
+    ;; Also: SEQGET (D1541)
+    Sequential:
     jsr ReadByte
 
-;; The byte in A goes into <ChannelByte>.
-;; Also: GET3 (D1541)
-Store:
+    ;; The byte in A goes into <ChannelByte>.
+    ;; Also: GET3 (D1541)
+    Store:
     ldx Channel
     sta ChannelByte,x
     rts
 
-;; With the directory listing active, the listing's next byte.
-;; Also: GET6 (D1541)
-Load:
+    ;; With the directory listing active, the listing's next byte.
+    ;; Also: GET6 (D1541)
+    Load:
     lda ListingActive
     beq Sequential
     jsr Directory::NextListingByte
     jmp Store
 
-;; The error channel: after the message's last byte comes a RETURN with EOI, and the error is reset to 00, OK.
-;; Also: GETERC (D1541)
-ErrorChannel:
+    ;; The error channel: after the message's last byte comes a RETURN with EOI, and the error is reset to 00, OK.
+    ;; Also: GETERC (D1541)
+    ErrorChannel:
     jsr GetPointer
     cmp #<ErrorBuffer-1
     bne ErrorByte
@@ -1621,30 +1621,30 @@ ErrorChannel:
     lda #CHANNEL_TALK_LAST
     bne SetError
 
-;; The message's next byte.
-;; Also: GE10 (D1541)
-ErrorByte:
+    ;; The message's next byte.
+    ;; Also: GE10 (D1541)
+    ErrorByte:
     jsr GetByte
     sta DataByte
     bne ErrorReady
 
-;; The message's last byte went: the pointer goes back before <ErrorBuffer>, so a RETURN comes next (the memory-read
-;; command enters here).
-;; Also: GE15 (D1541)
-ErrorEnd:
+    ;; The message's last byte went: the pointer goes back before <ErrorBuffer>, so a RETURN comes next (the memory-read
+    ;; command enters here).
+    ;; Also: GE15 (D1541)
+    ErrorEnd:
     lda #<ErrorBuffer-1
     jsr SetPointer
     lda #>ErrorBuffer
     sta BufferPositions+1,x
 
-;; The channel is marked ready to talk (the memory-read command enters here).
-;; Also: GE20 (D1541)
-ErrorReady:
+    ;; The channel is marked ready to talk (the memory-read command enters here).
+    ;; Also: GE20 (D1541)
+    ErrorReady:
     lda #CHANNEL_TALK
 
-;; The error channel's <ChannelStatus> and <ChannelByte>.
-;; Also: GE30 (D1541)
-SetError:
+    ;; The error channel's <ChannelStatus> and <ChannelByte>.
+    ;; Also: GE30 (D1541)
+    SetError:
     sta ChannelStatus+MESSAGE_CHANNEL
     lda DataByte
     sta ChannelByte+MESSAGE_CHANNEL
@@ -1666,9 +1666,9 @@ SetError:
     dec BufferPositions,x
     jmp ReadByte
 
-;; Returns.
-;; Also: NXTB1 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: NXTB1 (D1541)
+    Done:
     rts
 .endproc
 .endscope
@@ -1691,9 +1691,9 @@ Done:
 .proc WriteTrackSector
     lda #JOB_WRITE
 
-;; The job for <DriveNumber>, its header set, run and waited for; <ReadTrackSector> enters here.
-;; Also: DRT (D1541)
-Start:
+    ;; The job for <DriveNumber>, its header set, run and waited for; <ReadTrackSector> enters here.
+    ;; Also: DRT (D1541)
+    Start:
     ora DriveNumber
     sta JobCommand
     lda JobNumber
@@ -1713,9 +1713,9 @@ Start:
 .proc OpenInternalRead
     lda #$01
 
-;; Of type A (the utility loader enters here).
-;; Also: OPNTYP (D1541)
-WithType:
+    ;; Of type A (the utility loader enters here).
+    ;; Also: OPNTYP (D1541)
+    WithType:
     sta FileType
     lda #INTERNAL_READ_SECONDARY
     sta SecondaryAddress
@@ -1761,9 +1761,9 @@ WithType:
     lda #$00
     jsr Files::SetPointer
 
-;; Zeros to the buffer's end.
-;; Also: NXDB1 (D1541)
-Clear:
+    ;; Zeros to the buffer's end.
+    ;; Also: NXDB1 (D1541)
+    Clear:
     jsr Files::PutByte
     bne Clear
     jsr Files::PutByte
@@ -1811,9 +1811,9 @@ Clear:
 .proc GetPointer
     jsr GetActiveBuffer
 
-;; Loads the pointer of the buffer in A, not the active buffer's: <BufferPointer> gets its position and its page.
-;; Also: SETDIR (D1541), GP1 (D1541)
-OfBuffer:
+    ;; Loads the pointer of the buffer in A, not the active buffer's: <BufferPointer> gets its position and its page.
+    ;; Also: SETDIR (D1541), GP1 (D1541)
+    OfBuffer:
     asl
     tax
     lda BufferPositions+1,x
@@ -1886,21 +1886,21 @@ OfBuffer:
     lda DiskVersion
     bcc CheckVersion
 
-;; A = drive 1's <DiskVersion>.
-;; Also: SJB2 (D1541)
-SecondDriveVersion:
+    ;; A = drive 1's <DiskVersion>.
+    ;; Also: SJB2 (D1541)
+    SecondDriveVersion:
     lda DiskVersion+1
 
-;; A version of 0 (none read yet) passes; any other must be <FormatType>.
-;; Also: SJB3 (D1541)
-CheckVersion:
+    ;; A version of 0 (none read yet) passes; any other must be <FormatType>.
+    ;; Also: SJB3 (D1541)
+    CheckVersion:
     beq CheckSector
     cmp FormatType
     bne VersionError
 
-;; The sector must be below the track's sector count.
-;; Also: SJB4 (D1541)
-CheckSector:
+    ;; The sector must be below the track's sector count.
+    ;; Also: SJB4 (D1541)
+    CheckSector:
     txa
     jsr SectorsOnTrack
     cmp JobCommand
@@ -1919,9 +1919,9 @@ CheckSector:
 .proc TrackSectorError
     jsr LoadTrackSector
 
-;; Reports 66 with <Track> and <Sector> as they are; <CheckTrackSector> branches here.
-;; Also: TSER1 (D1541)
-Report:
+    ;; Reports 66 with <Track> and <Sector> as they are; <CheckTrackSector> branches here.
+    ;; Also: TSER1 (D1541)
+    Report:
     lda #ERROR_ILLEGAL_TRACK_SECTOR
     jmp Errors::Abort
 .endproc
@@ -2011,14 +2011,14 @@ Report:
     ora DriveNumber
     ldx JobNumber
 
-;; Runs command A, which already has its drive bit, for job X.
-;; Also: DOIT (D1541)
-WithDrive:
+    ;; Runs command A, which already has its drive bit, for job X.
+    ;; Also: DOIT (D1541)
+    WithDrive:
     sta JobCommand
 
-;; Runs <JobCommand> again for job X, after a caller has set a new header.
-;; Also: DOIT2 (D1541)
-Repeat:
+    ;; Runs <JobCommand> again for job X, after a caller has set a new header.
+    ;; Also: DOIT2 (D1541)
+    Repeat:
     lda JobCommand
     jsr Start
     ; Falls into Wait.
@@ -2061,29 +2061,29 @@ Repeat:
     cmp #$0F
     bne Recover
 
-;; Write protect (8), ID mismatch (11) and no drive (15) are not retried: returned if <JobErrorReturn> asks, else
-;; reported.
-;; Also: TJ10 (D1541)
-NotRetried:
+    ;; Write protect (8), ID mismatch (11) and no drive (15) are not retried: returned if <JobErrorReturn> asks, else
+    ;; reported.
+    ;; Also: TJ10 (D1541)
+    NotRetried:
     bit JobErrorReturn
     bmi Finished
     jmp ReportError
 
-;; Carry clear: done.
-;; Also: OK (D1541)
-Finished:
+    ;; Carry clear: done.
+    ;; Also: OK (D1541)
+    Finished:
     clc
     rts
 
-;; Carry set: still running.
-;; Also: NOTYET (D1541)
-Busy:
+    ;; Carry set: still running.
+    ;; Also: NOTYET (D1541)
+    Busy:
     sec
     rts
 
-;; Error recovery: selects the job's drive and its LED mask, and retries the job <Retries> times.
-;; Also: RECOV (D1541)
-Recover:
+    ;; Error recovery: selects the job's drive and its LED mask, and retries the job <Retries> times.
+    ;; Also: RECOV (D1541)
+    Recover:
     tya
     pha
     lda DriveNumber
@@ -2099,10 +2099,10 @@ Recover:
     bcs RetriesFailed
     jmp Restore
 
-;; Keeps the job's type, and turns a write into a sector seek (<JOB_SECTOR_SEEK>) for the rest of the recovery, so
-;; nothing is written while the head is off.
-;; Also: REC01 (D1541)
-RetriesFailed:
+    ;; Keeps the job's type, and turns a write into a sector seek (<JOB_SECTOR_SEEK>) for the rest of the recovery, so
+    ;; nothing is written while the head is off.
+    ;; Also: REC01 (D1541)
+    RetriesFailed:
     lda LastJobs,x
     and #$F0
     pha
@@ -2112,18 +2112,18 @@ RetriesFailed:
     ora #JOB_SECTOR_SEEK
     sta LastJobs,x
 
-;; Unless <Retries> bit 6 turns them off, retries with the head offset by each entry of <RecoveryOffsets> in turn.
-;; Also: REC0 (D1541)
-TryOffsets:
+    ;; Unless <Retries> bit 6 turns them off, retries with the head offset by each entry of <RecoveryOffsets> in turn.
+    ;; Also: REC0 (D1541)
+    TryOffsets:
     bit Retries
     bvs CheckBump
     lda #$00
     sta OffsetIndex
     sta TotalOffset
 
-;; Moves the head by the next offset, keeps the total in <TotalOffset>, and retries; a 0 ends the table.
-;; Also: REC1 (D1541)
-NextOffset:
+    ;; Moves the head by the next offset, keeps the total in <TotalOffset>, and retries; a 0 ends the table.
+    ;; Also: REC1 (D1541)
+    NextOffset:
     ldy OffsetIndex
     lda TotalOffset
     sec
@@ -2139,39 +2139,39 @@ NextOffset:
     lda RecoveryOffsets,y
     bne NextOffset
 
-;; Moves the head back by the total offset.
-;; Also: REC3 (D1541)
-Recentre:
+    ;; Moves the head back by the total offset.
+    ;; Also: REC3 (D1541)
+    Recentre:
     lda TotalOffset
     jsr OffsetHead
     lda JobQueue,x
     cmp #$02
     bcc Recovered
 
-;; <Retries> bit 7 clear: tries a bump.
-;; Also: REC5 (D1541)
-CheckBump:
+    ;; <Retries> bit 7 clear: tries a bump.
+    ;; Also: REC5 (D1541)
+    CheckBump:
     bit Retries
     bpl Bump
 
-;; Recovery failed: restores a write job in <LastJobs>.
-;; Also: QUIT (D1541)
-Fail:
+    ;; Recovery failed: restores a write job in <LastJobs>.
+    ;; Also: QUIT (D1541)
+    Fail:
     pla
     cmp #JOB_WRITE
     bne ReportError
     ora DriveNumber
     sta LastJobs,x
 
-;; Reports the job's code as a DOS error through <Errors::JobError>, which does not return.
-;; Also: QUIT2 (D1541)
-ReportError:
+    ;; Reports the job's code as a DOS error through <Errors::JobError>, which does not return.
+    ;; Also: QUIT2 (D1541)
+    ReportError:
     lda JobQueue,x
     jsr Errors::JobError
 
-;; Returns the error if <JobErrorReturn> asks; else queues a bump on the drive.
-;; Also: REC7 (D1541)
-Bump:
+    ;; Returns the error if <JobErrorReturn> asks; else queues a bump on the drive.
+    ;; Also: REC7 (D1541)
+    Bump:
     pla
     bit JobErrorReturn
     bmi Restore
@@ -2180,18 +2180,18 @@ Bump:
     ora DriveNumber
     sta JobQueue,x
 
-;; Waits for the bump, then retries the job once more.
-;; Also: REC8 (D1541)
-WaitBump:
+    ;; Waits for the bump, then retries the job once more.
+    ;; Also: REC8 (D1541)
+    WaitBump:
     lda JobQueue,x
     bmi WaitBump
     jsr Retry
     cmp #$02
     bcs Fail
 
-;; The job, or its sector seek, worked: a write is put back and retried for real.
-;; Also: REC9 (D1541)
-Recovered:
+    ;; The job, or its sector seek, worked: a write is put back and retried for real.
+    ;; Also: REC9 (D1541)
+    Recovered:
     pla
     cmp #JOB_WRITE
     bne Restore
@@ -2201,9 +2201,9 @@ Recovered:
     cmp #$02
     bcs ReportError
 
-;; Restores <DriveNumber> and Y; A = the job's code, carry clear.
-;; Also: REC95 (D1541)
-Restore:
+    ;; Restores <DriveNumber> and Y; A = the job's code, carry clear.
+    ;; Also: REC95 (D1541)
+    Restore:
     pla
     sta DriveNumber
     pla
@@ -2223,9 +2223,9 @@ Restore:
     beq Done
     bmi StepOut
 
-;; One half-track inward (Y = 1).
-;; Also: HOF1 (D1541)
-StepIn:
+    ;; One half-track inward (Y = 1).
+    ;; Also: HOF1 (D1541)
+    StepIn:
     ldy #$01
     jsr StepHead
     sec
@@ -2233,18 +2233,18 @@ StepIn:
     bne StepIn
     beq Done
 
-;; One half-track outward (Y = $FF).
-;; Also: HOF2 (D1541)
-StepOut:
+    ;; One half-track outward (Y = $FF).
+    ;; Also: HOF2 (D1541)
+    StepOut:
     ldy #$FF
     jsr StepHead
     clc
     adc #$01
     bne StepOut
 
-;; Returns.
-;; Also: HOF3 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: HOF3 (D1541)
+    Done:
     rts
 .endproc
 
@@ -2259,9 +2259,9 @@ Done:
     ldy DriveNumber
     sta StepRequest,y
 
-;; Waits for the controller to change <StepRequest>.
-;; Also: MH10 (D1541)
-Wait:
+    ;; Waits for the controller to change <StepRequest>.
+    ;; Also: MH10 (D1541)
+    Wait:
     cmp StepRequest,y
     beq Wait
     lda #$00
@@ -2281,18 +2281,18 @@ Wait:
     and #$3F
     tay
 
-;; Toggles the LED and requeues the job.
-;; Also: DOREC1 (D1541)
-Again:
+    ;; Toggles the LED and requeues the job.
+    ;; Also: DOREC1 (D1541)
+    Again:
     lda ErrorLed
     eor DriveControl
     sta DriveControl
     lda LastJobs,x
     sta JobQueue,x
 
-;; Waits for the job; below 2 is success.
-;; Also: DOREC2 (D1541)
-Wait:
+    ;; Waits for the job; below 2 is success.
+    ;; Also: DOREC2 (D1541)
+    Wait:
     lda JobQueue,x
     bmi Wait
     cmp #$02
@@ -2300,9 +2300,9 @@ Wait:
     dey
     bne Again
 
-;; Turns the LED back on and returns the code.
-;; Also: DOREC3 (D1541)
-Done:
+    ;; Turns the LED back on and returns the code.
+    ;; Also: DOREC3 (D1541)
+    Done:
     pha
     lda ErrorLed
     ora DriveControl
@@ -2321,10 +2321,10 @@ Done:
 .proc SetHeader
     jsr Files::GetActiveBuffer
 
-;; The same for buffer A. Leaves X = <DriveNumber> x 2, which is what is left of the ID copy the 4/12 patch commented
-;; out.
-;; Also: SETH (D1541)
-ForBuffer:
+    ;; The same for buffer A. Leaves X = <DriveNumber> x 2, which is what is left of the ID copy the 4/12 patch
+    ;; commented out.
+    ;; Also: SETH (D1541)
+    ForBuffer:
     asl
     tay
     lda Track
@@ -2376,9 +2376,9 @@ ForBuffer:
     beq NewBlock
     bne WriteEntry
 
-;; The last search's sector is the drive's: its first deleted slot, read in if need be.
-;; Also: AF08 (D1541)
-SameDrive:
+    ;; The last search's sector is the drive's: its first deleted slot, read in if need be.
+    ;; Also: AF08 (D1541)
+    SameDrive:
     lda FreeEntrySector
     beq SearchOn
     cmp Sector
@@ -2387,26 +2387,26 @@ SameDrive:
     jsr Jobs::ReadTrackSector
     jmp WriteEntry
 
-;; No deleted slot noted: the search goes on for one.
-;; Also: AF10 (D1541)
-SearchOn:
+    ;; No deleted slot noted: the search goes on for one.
+    ;; Also: AF10 (D1541)
+    SearchOn:
     lda #$01
     sta FreeEntryIndex
     jsr Search::Next
     bne WriteEntry
 
-;; None: a new block, its first slot.
-;; Also: AF15 (D1541)
-NewBlock:
+    ;; None: a new block, its first slot.
+    ;; Also: AF15 (D1541)
+    NewBlock:
     jsr Directory::NewBlock
     lda Sector
     sta FreeEntrySector
     lda #$02
     sta FreeEntryIndex
 
-;; The entry at <FreeEntryIndex>.
-;; Also: AF20 (D1541)
-WriteEntry:
+    ;; The entry at <FreeEntryIndex>.
+    ;; Also: AF20 (D1541)
+    WriteEntry:
     lda FreeEntryIndex
     jsr Files::SetPointer
     pla
@@ -2415,9 +2415,9 @@ WriteEntry:
     bne StoreType
     ora #$80
 
-;; The type.
-;; Also: AF25 (D1541)
-StoreType:
+    ;; The type.
+    ;; Also: AF25 (D1541)
+    StoreType:
     jsr Files::PutByte
     pla
     sta FileNameTrack
@@ -2434,9 +2434,9 @@ StoreType:
     ldy #$10
     lda #$00
 
-;; Bytes 16-26 cleared.
-;; Also: AF30 (D1541)
-ClearRest:
+    ;; Bytes 16-26 cleared.
+    ;; Also: AF30 (D1541)
+    ClearRest:
     sta (BufferPointer),y
     iny
     cpy #$1B
@@ -2454,9 +2454,9 @@ ClearRest:
     lda RecordSize
     sta (BufferPointer),y
 
-;; The sector written; the variables back.
-;; Also: AF50 (D1541)
-WriteBlock:
+    ;; The sector written; the variables back.
+    ;; Also: AF50 (D1541)
+    WriteBlock:
     jsr Jobs::WriteTrackSector
     pla
     sta Channel
@@ -2514,26 +2514,26 @@ WriteBlock:
     lda #TYPE_PROGRAM+TYPE_PROGRAM
     ora DriveNumber
 
-;; Stores the file type in A, and ends the command. (The store indexes with Y, which the read leaves as the channel; the
-;; code loads X, which has the channel too.)
-;; Also: ENDRD (D1541)
-SetType:
+    ;; Stores the file type in A, and ends the command. (The store indexes with Y, which the read leaves as the channel;
+    ;; the code loads X, which has the channel too.)
+    ;; Also: ENDRD (D1541)
+    SetType:
     ldx Channel
     sta a:ChannelFileType,y
     jmp Commands::Finish
 
-;; "$": the directory.
-;; Also: OP021 (D1541)
-NotLastProgram:
+    ;; "$": the directory.
+    ;; Also: OP021 (D1541)
+    NotLastProgram:
     cpx #'$'
     bne NotDirectory
     lda SavedSecondary
     bne DirectoryAsFile
     jmp LoadDirectory
 
-;; Not secondary address 0: the directory as a sequential file.
-;; Also: OP04 (D1541)
-DirectoryAsFile:
+    ;; Not secondary address 0: the directory as a sequential file.
+    ;; Also: OP04 (D1541)
+    DirectoryAsFile:
     jsr Commands::ParseDriveOnly
     lda DirectoryTrack
     sta Track
@@ -2544,16 +2544,16 @@ DirectoryAsFile:
     ora #TYPE_SEQUENTIAL+TYPE_SEQUENTIAL
     jmp SetType
 
-;; "#": a direct channel (the block command's).
-;; Also: OP041 (D1541)
-NotDirectory:
+    ;; "#": a direct channel (the block command's).
+    ;; Also: OP041 (D1541)
+    NotDirectory:
     cpx #'#'
     bne ParseName
     jmp OpenDirect
 
-;; No program loaded yet: drive 0 initialized, and its first program.
-;; Also: OP0415 (D1541)
-NoLastProgram:
+    ;; No program loaded yet: drive 0 initialized, and its first program.
+    ;; Also: OP0415 (D1541)
+    NoLastProgram:
     lda #TYPE_PROGRAM
     sta MatchType
     lda #$00
@@ -2561,32 +2561,32 @@ NoLastProgram:
     sta LastDrive
     jsr Bam::InitializeDrive
 
-;; The name, after a colon if there is one.
-;; Also: OP042 (D1541)
-ParseName:
+    ;; The name, after a colon if there is one.
+    ;; Also: OP042 (D1541)
+    ParseName:
     jsr Commands::FindColon
     bne HasColon
     ldx #$00
     beq SetName
 
-;; More than a drive before it is error 30, SYNTAX ERROR.
-;; Also: OP049 (D1541)
-HasColon:
+    ;; More than a drive before it is error 30, SYNTAX ERROR.
+    ;; Also: OP049 (D1541)
+    HasColon:
     txa
     beq BeforeColon
     lda #ERROR_SYNTAX
     jmp Commands::Fail
 
-;; Back to the drive number, if any.
-;; Also: OP10 (D1541)
-BeforeColon:
+    ;; Back to the drive number, if any.
+    ;; Also: OP10 (D1541)
+    BeforeColon:
     dey
     beq SetName
     dey
 
-;; The name is parsed into the file name tables and looked up; then the type and mode, if given.
-;; Also: OP20 (D1541)
-SetName:
+    ;; The name is parsed into the file name tables and looked up; then the type and mode, if given.
+    ;; Also: OP20 (D1541)
+    SetName:
     sty FileNameStart
     lda #$8D
     jsr Commands::ScanFor
@@ -2610,9 +2610,9 @@ SetName:
     beq SetRecordSize
     jsr ParseTypeAndMode
 
-;; secondary address back; secondary address 0 or 1, a load or save, is read or write mode, program type.
-;; Also: OP40 (D1541)
-SetMode:
+    ;; secondary address back; secondary address 0 or 1, a load or save, is read or write mode, program type.
+    ;; Also: OP40 (D1541)
+    SetMode:
     ldx SavedSecondary
     stx SecondaryAddress
     cpx #$02
@@ -2625,9 +2625,9 @@ SetMode:
     lda #TYPE_PROGRAM
     sta FileType
 
-;; The type given, else the file's, else sequential.
-;; Also: OP45 (D1541)
-DefaultType:
+    ;; The type given, else the file's, else sequential.
+    ;; Also: OP45 (D1541)
+    DefaultType:
     lda FileType
     bne ByMode
     lda FileNamePattern
@@ -2638,17 +2638,17 @@ DefaultType:
     lda #TYPE_SEQUENTIAL
     sta FileType
 
-;; Write mode, or read.
-;; Also: OP50 (D1541)
-ByMode:
+    ;; Write mode, or read.
+    ;; Also: OP50 (D1541)
+    ByMode:
     lda Mode
     cmp #MODE_WRITE
     beq ForWrite
     jmp ForRead
 
-;; A relative file: its record size follows; one that is not there is opened for writing.
-;; Also: OP60 (D1541)
-SetRecordSize:
+    ;; A relative file: its record size follows; one that is not there is opened for writing.
+    ;; Also: OP60 (D1541)
+    SetRecordSize:
     ldy FileNameStart,x
     lda CommandBuffer,y
     sta RecordSize
@@ -2658,9 +2658,9 @@ SetRecordSize:
     sta Mode
     bne SetMode
 
-;; A pattern or an existing file needs @; a file not closed has its entry deleted first.
-;; Also: OP75 (D1541)
-ForWrite:
+    ;; A pattern or an existing file needs @; a file not closed has its entry deleted first.
+    ;; Also: OP75 (D1541)
+    ForWrite:
     lda FileNamePattern
     and #$80
     tax
@@ -2671,16 +2671,16 @@ ForWrite:
     jsr Directory::DeleteEntry
     jmp OpenWrite
 
-;; A closed entry: there, it needs @; not there, it is written.
-;; Also: OP80 (D1541)
-CheckExists:
+    ;; A closed entry: there, it needs @; not there, it is written.
+    ;; Also: OP80 (D1541)
+    CheckExists:
     lda FileNameTrack
     bne Exists
     jmp OpenWrite
 
-;; There: error 63, `FILE EXISTS`, unless @; for a pattern, error 33.
-;; Also: OP81 (D1541)
-Exists:
+    ;; There: error 63, `FILE EXISTS`, unless @; for a pattern, error 33.
+    ;; Also: OP81 (D1541)
+    Exists:
     lda CommandBuffer
     cmp #'@'
     beq Replace
@@ -2689,16 +2689,16 @@ Exists:
     lda #ERROR_FILE_EXISTS
     jmp Commands::Fail
 
-;; Error 33, SYNTAX ERROR (a pattern).
-;; Also: OP815 (D1541)
-PatternName:
+    ;; Error 33, SYNTAX ERROR (a pattern).
+    ;; Also: OP815 (D1541)
+    PatternName:
     lda #ERROR_INVALID_NAME
     jmp Commands::Fail
 
-;; @: same type, not relative; a write channel, and the old entry marked for replace, with the new chain's start in
-;; bytes 26-27.
-;; Also: OP82 (D1541)
-Replace:
+    ;; @: same type, not relative; a write channel, and the old entry marked for replace, with the new chain's start in
+    ;; bytes 26-27.
+    ;; Also: OP82 (D1541)
+    Replace:
     lda FileNamePattern
     and #TYPE_MASK
     cmp FileType
@@ -2732,17 +2732,17 @@ Replace:
     jsr Jobs::WriteTrackSector
     jmp OpenWrite::Finish
 
-;; Reading: error 62, `FILE NOT FOUND`, if not there.
-;; Also: OP90 (D1541)
-ForRead:
+    ;; Reading: error 62, `FILE NOT FOUND`, if not there.
+    ;; Also: OP90 (D1541)
+    ForRead:
     lda FileNameTrack
     bne Found
     lda #ERROR_FILE_NOT_FOUND
     jmp Commands::Fail
 
-;; Unless modifying, a file not closed is error 60, `WRITE FILE OPEN`.
-;; Also: OP100 (D1541)
-Found:
+    ;; Unless modifying, a file not closed is error 60, `WRITE FILE OPEN`.
+    ;; Also: OP100 (D1541)
+    Found:
     lda Mode
     cmp #MODE_MODIFY
     beq CheckType
@@ -2752,23 +2752,23 @@ Found:
     lda #ERROR_FILE_OPEN
     jmp Commands::Fail
 
-;; Its type must be the one asked.
-;; Also: OP110 (D1541)
-CheckType:
+    ;; Its type must be the one asked.
+    ;; Also: OP110 (D1541)
+    CheckType:
     lda FileNamePattern
     and #TYPE_MASK
     cmp FileType
     beq TypeMatches
 
-;; Error 64, `FILE TYPE MISMATCH`.
-;; Also: OP115 (D1541)
-TypeMismatch:
+    ;; Error 64, `FILE TYPE MISMATCH`.
+    ;; Also: OP115 (D1541)
+    TypeMismatch:
     lda #ERROR_FILE_TYPE_MISMATCH
     jmp Commands::Fail
 
-;; Append (not relative): the entry marked not closed, and written.
-;; Also: OP120 (D1541)
-TypeMatches:
+    ;; Append (not relative): the entry marked not closed, and written.
+    ;; Also: OP120 (D1541)
+    TypeMatches:
     ldy #$00
     sty SecondStreamStart
     ldx Mode
@@ -2788,9 +2788,9 @@ TypeMatches:
     pla
     sta SecondaryAddress
 
-;; Opens the file for reading; append then goes on to <Append>.
-;; Also: OP125 (D1541)
-ReadIt:
+    ;; Opens the file for reading; append then goes on to <Append>.
+    ;; Also: OP125 (D1541)
+    ReadIt:
     jsr OpenRead
     lda Mode
     cmp #MODE_APPEND
@@ -2823,9 +2823,9 @@ ReadIt:
     lda #ERROR_RECORD_NOT_PRESENT
     jsr Commands::Fail
 
-;; The channel on its first block.
-;; Also: OP130 (D1541)
-OpenChannel:
+    ;; The channel on its first block.
+    ;; Also: OP130 (D1541)
+    OpenChannel:
     ldx SecondStreamStart
     lda FileNameTrack,x
     sta Track
@@ -2853,10 +2853,10 @@ OpenChannel:
     jsr OpenWriteChannel
     jsr Directory::AddEntry
 
-;; A load or save keeps the file's start (<LastProgramTrack>, <LastProgramSector>, <LastProgramDrive>) for "*"; the
-;; command ends (<Open> enters here).
-;; Also: OPFIN (D1541)
-Finish:
+    ;; A load or save keeps the file's start (<LastProgramTrack>, <LastProgramSector>, <LastProgramDrive>) for "*"; the
+    ;; command ends (<Open> enters here).
+    ;; Also: OPFIN (D1541)
+    Finish:
     lda SecondaryAddress
     cmp #$02
     bcs Done
@@ -2868,9 +2868,9 @@ Finish:
     lda Sector
     sta LastProgramSector
 
-;; On to the command's end.
-;; Also: OPF1 (D1541)
-Done:
+    ;; On to the command's end.
+    ;; Also: OPF1 (D1541)
+    Done:
     jmp Commands::Finish::KeepBamFlag
 .endproc
 
@@ -2885,32 +2885,32 @@ Done:
     lda CommandBuffer,y
     ldy #MODE_COUNT
 
-;; Each mode letter.
-;; Also: CKM1 (D1541)
-Mode:
+    ;; Each mode letter.
+    ;; Also: CKM1 (D1541)
+    Mode:
     dey
     bmi NoMode
     cmp FileModes,y
     bne Mode
     sty Files::Mode
 
-;; Then the types.
-;; Also: CKM2 (D1541)
-NoMode:
+    ;; Then the types.
+    ;; Also: CKM2 (D1541)
+    NoMode:
     ldy #TYPE_COUNT
 
-;; Each type letter.
-;; Also: CKT1 (D1541)
-Type:
+    ;; Each type letter.
+    ;; Also: CKT1 (D1541)
+    Type:
     dey
     bmi Done
     cmp OpenTypeLetters,y
     bne Type
     sty FileType
 
-;; Returns.
-;; Also: CKT2 (D1541)
-Done:
+    ;; Returns.
+    ;; Also: CKT2 (D1541)
+    Done:
     rts
 .endproc
 
@@ -2931,9 +2931,9 @@ Done:
     jsr WriteByte::NextBlock
     lda #$02
 
-;; The pointer; <ChannelStatus> ready to listen, <SecondaryChannels> marked for writing.
-;; Also: AP30 (D1541)
-SetEnd:
+    ;; The pointer; <ChannelStatus> ready to listen, <SecondaryChannels> marked for writing.
+    ;; Also: AP30 (D1541)
+    SetEnd:
     jsr SetPointer
     ldx Channel
     lda #CHANNEL_LISTEN
@@ -2962,9 +2962,9 @@ SetEnd:
     jsr Commands::DriveDigit
     bmi ByName
 
-;; No name: the pattern "*".
-;; Also: LD02 (D1541)
-AllFiles:
+    ;; No name: the pattern "*".
+    ;; Also: LD02 (D1541)
+    AllFiles:
     sta FileNameDrive
     inc FirstStreamEnd
     inc SecondStreamEnd
@@ -2976,17 +2976,17 @@ AllFiles:
     sta CommandBuffer+1
     bne Search
 
-;; A name, after a colon or not.
-;; Also: LD03 (D1541)
-ByName:
+    ;; A name, after a colon or not.
+    ;; Also: LD03 (D1541)
+    ByName:
     jsr Commands::FindColon
     bne SetName
     jsr Commands::Prepare::ClearTables
     ldy #$03
 
-;; The name is parsed into the file name tables, for both drives.
-;; Also: LD05 (D1541)
-SetName:
+    ;; The name is parsed into the file name tables, for both drives.
+    ;; Also: LD05 (D1541)
+    SetName:
     dey
     dey
     sty FileNameStart
@@ -2994,9 +2994,9 @@ SetName:
     jsr Commands::TakeType
     jsr Commands::SetDrives
 
-;; The drives, the header, the first match, the listing.
-;; Also: LD10 (D1541)
-Search:
+    ;; The drives, the header, the first match, the listing.
+    ;; Also: LD10 (D1541)
+    Search:
     jsr Directory::ChooseDrives
     jsr Directory::HeaderLine
     jsr Directory::FindFile::First
@@ -3028,15 +3028,15 @@ Search:
     sta ListingActive
     jsr FreeChannel
 
-;; The internal channels.
-;; Also: CLS05 (D1541)
-FreeInternal:
+    ;; The internal channels.
+    ;; Also: CLS05 (D1541)
+    FreeInternal:
     jmp FreeInternalChannels
 
-;; Not secondary address 0: secondary address 15 closes every channel; others their own, secondary address 1 the
-;; internal ones too.
-;; Also: CLS10 (D1541)
-NotLoad:
+    ;; Not secondary address 0: secondary address 15 closes every channel; others their own, secondary address 1 the
+    ;; internal ones too.
+    ;; Also: CLS10 (D1541)
+    NotLoad:
     cmp #COMMAND_SECONDARY
     beq CommandChannel
     jsr CloseChannel
@@ -3047,20 +3047,20 @@ NotLoad:
     bne Error
     jmp Commands::Finish
 
-;; The last command's error.
-;; Also: CLS15 (D1541)
-Error:
+    ;; The last command's error.
+    ;; Also: CLS15 (D1541)
+    Error:
     jmp Commands::Finish::NoMessage
 
-;; secondary address 15: secondary address 14 down to 0, each closed.
-;; Also: CLSALL (D1541)
-CommandChannel:
+    ;; secondary address 15: secondary address 14 down to 0, each closed.
+    ;; Also: CLSALL (D1541)
+    CommandChannel:
     lda #COMMAND_SECONDARY-1
     sta SecondaryAddress
 
-;; The next.
-;; Also: CLS20 (D1541)
-Next:
+    ;; The next.
+    ;; Also: CLS20 (D1541)
+    Next:
     jsr CloseChannel
     dec SecondaryAddress
     bpl Next
@@ -3068,9 +3068,9 @@ Next:
     bne AllError
     jmp Commands::Finish
 
-;; The last command's error.
-;; Also: CLS25 (D1541)
-AllError:
+    ;; The last command's error.
+    ;; Also: CLS25 (D1541)
+    AllError:
     jmp Commands::Finish::NoMessage
 .endproc
 
@@ -3085,9 +3085,9 @@ AllError:
     bne Open
     rts
 
-;; The channel, by type.
-;; Also: CLSC28 (D1541)
-Open:
+    ;; The channel, by type.
+    ;; Also: CLSC28 (D1541)
+    Open:
     and #$0F
     sta Channel
     jsr ChannelType
@@ -3100,20 +3100,20 @@ Open:
     jsr CloseWrite
     jsr Directory::CloseEntry
 
-;; The BAM is written out, through <Bam::WriteForChannel>.
-;; Also: CLSC30 (D1541)
-WriteBam:
+    ;; The BAM is written out, through <Bam::WriteForChannel>.
+    ;; Also: CLSC30 (D1541)
+    WriteBam:
     jsr Bam::WriteForChannel
 
-;; The channel is then freed.
-;; Also: CLSC31 (D1541)
-Free:
+    ;; The channel is then freed.
+    ;; Also: CLSC31 (D1541)
+    Free:
     jmp FreeChannel
 
-;; A relative file: its record written, its last side sector found, the block count worked out; a changed file closes
-;; its entry.
-;; Also: CLSREL (D1541)
-RelativeFile:
+    ;; A relative file: its record written, its last side sector found, the block count worked out; a changed file
+    ;; closes its entry.
+    ;; Also: CLSREL (D1541)
+    RelativeFile:
     jsr Flush
     jsr SwapBuffers
     jsr Relative::SeekEnd
@@ -3138,9 +3138,9 @@ RelativeFile:
     beq RelativeDone
     jsr Directory::CloseEntry
 
-;; The channel is then freed.
-;; Also: CLSR1 (D1541)
-RelativeDone:
+    ;; The channel is then freed.
+    ;; Also: CLSR1 (D1541)
+    RelativeDone:
     jmp FreeChannel
 .endproc
 
@@ -3161,9 +3161,9 @@ RelativeDone:
     lda #CARRIAGE_RETURN
     jsr PutByte
 
-;; The buffer's pointer.
-;; Also: CLSW10 (D1541)
-NotEmpty:
+    ;; The buffer's pointer.
+    ;; Also: CLSW10 (D1541)
+    NotEmpty:
     jsr GetPointer
     cmp #$02
     bne SetLast
@@ -3173,15 +3173,15 @@ NotEmpty:
     bne CountDown
     dec ChannelBlocksHigh,x
 
-;; One block fewer.
-;; Also: CLSW15 (D1541)
-CountDown:
+    ;; One block fewer.
+    ;; Also: CLSW15 (D1541)
+    CountDown:
     dec ChannelBlocks,x
     lda #$00
 
-;; The last byte's place = pointer - 1.
-;; Also: CLSW20 (D1541)
-SetLast:
+    ;; The last byte's place = pointer - 1.
+    ;; Also: CLSW20 (D1541)
+    SetLast:
     sec
     sbc #$01
     pha
@@ -3251,9 +3251,9 @@ SetLast:
     lda #ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR
     jsr Errors::Abort
 
-;; The new chain's start into the entry, bytes 26-27 cleared, and the old chain deleted.
-;; Also: CLSD4 (D1541)
-Swap:
+    ;; The new chain's start into the entry, bytes 26-27 cleared, and the old chain deleted.
+    ;; Also: CLSD4 (D1541)
+    Swap:
     pha
     lda #$00
     sta (Work0),y
@@ -3270,17 +3270,17 @@ Swap:
     jsr Bam::FreeChain
     jmp SetBlocks
 
-;; Closed bit set.
-;; Also: CLSD5 (D1541)
-NotReplace:
+    ;; Closed bit set.
+    ;; Also: CLSD5 (D1541)
+    NotReplace:
     lda (Work0),y
     and #$0F
     ora #$80
     sta (Work0),y
 
-;; The block count, the sector written, secondary address and <Channel> back.
-;; Also: CLSD6 (D1541)
-SetBlocks:
+    ;; The block count, the sector written, secondary address and <Channel> back.
+    ;; Also: CLSD6 (D1541)
+    SetBlocks:
     ldx WriteChannel
     ldy #$1C
     lda ChannelBlocks,x
@@ -3327,9 +3327,9 @@ SetBlocks:
     lda Sector
     sta ChannelLastByte,x
 
-;; In the last block <ChannelLastByte> = the link's sector, the last byte's place.
-;; Also: OR10 (D1541)
-NotLast:
+    ;; In the last block <ChannelLastByte> = the link's sector, the last byte's place.
+    ;; Also: OR10 (D1541)
+    NotLast:
     pla
     cmp #TYPE_RELATIVE
     bne Sequential
@@ -3343,9 +3343,9 @@ NotLast:
     bpl SideSector
     jmp GetReadChannel::NoBuffer
 
-;; SS = the buffer; side sector read.
-;; Also: OR20 (D1541)
-SideSector:
+    ;; SS = the buffer; side sector read.
+    ;; Also: OR20 (D1541)
+    SideSector:
     ldx Channel
     sta ChannelSideSector,x
     ldy SideSectorTrack
@@ -3356,10 +3356,10 @@ SideSector:
     jsr Relative::ReadSideSector
     jsr Jobs::Wait
 
-;; The next record is 2, the first record is set up, and <Track> and <Sector> are put back (<OpenWriteChannel> enters
-;; here for a new relative file).
-;; Also: OROW (D1541)
-FirstRecord:
+    ;; The next record is 2, the first record is set up, and <Track> and <Sector> are put back (<OpenWriteChannel>
+    ;; enters here for a new relative file).
+    ;; Also: OROW (D1541)
+    FirstRecord:
     ldx Channel
     lda #$02
     sta ChannelNextRecord,x
@@ -3368,9 +3368,9 @@ FirstRecord:
     jsr Relative::ReadByte::LoadNextRecord
     jmp GetBufferBlock
 
-;; The first byte into <ChannelByte>, ready to talk.
-;; Also: OR30 (D1541)
-Sequential:
+    ;; The first byte into <ChannelByte>, ready to talk.
+    ;; Also: OR30 (D1541)
+    Sequential:
     jsr ReadByte
     ldx Channel
     sta ChannelByte,x
@@ -3431,9 +3431,9 @@ Sequential:
     sta ChannelStatus,x
     rts
 
-;; Read-write, its record size, a side-sector buffer.
-;; Also: OW10 (D1541)
-RelativeFile:
+    ;; Read-write, its record size, a side-sector buffer.
+    ;; Also: OW10 (D1541)
+    RelativeFile:
     ldy SecondaryAddress
     lda SecondaryChannels,y
     and #$3F
@@ -3445,10 +3445,10 @@ RelativeFile:
     bpl SideSector
     jmp GetReadChannel::NoBuffer
 
-;; The side sector: its block, its header (link, last byte, number, record size, its own place), the first data block;
-;; written; then empty records.
-;; Also: OW20 (D1541)
-SideSector:
+    ;; The side sector: its block, its header (link, last byte, number, record size, its own place), the first data
+    ;; block; written; then empty records.
+    ;; Also: OW20 (D1541)
+    SideSector:
     ldx Channel
     sta ChannelSideSector,x
     jsr Relative::ClearBuffer
@@ -3548,9 +3548,9 @@ SideSector:
     eor #$FF
     and ChannelFileType,x
 
-;; Stores A in the file type (<SetFlag> ends here).
-;; Also: CLRF10 (D1541)
-Store:
+    ;; Stores A in the file type (<SetFlag> ends here).
+    ;; Also: CLRF10 (D1541)
+    Store:
     sta ChannelFileType,x
     rts
 .endproc
@@ -3586,26 +3586,26 @@ Store:
 .proc TestEntryOpen
     ldx #$00
 
-;; Each secondary address.
-;; Also: TSTC20 (D1541)
-Next:
+    ;; Each secondary address.
+    ;; Also: TSTC20 (D1541)
+    Next:
     stx Temporary+2
     lda SecondaryChannels,x
     cmp #$FF
     bne Compare
 
-;; Not it: the next.
-;; Also: TSTC30 (D1541)
-Skip:
+    ;; Not it: the next.
+    ;; Also: TSTC30 (D1541)
+    Skip:
     ldx Temporary+2
     inx
     cpx #LAST_SECONDARY-2
     bcc Next
     rts
 
-;; The channel's drive, entry sector and entry index against the entry's.
-;; Also: TSTC40 (D1541)
-Compare:
+    ;; The channel's drive, entry sector and entry index against the entry's.
+    ;; Also: TSTC40 (D1541)
+    Compare:
     stx Temporary+2
     and #$3F
     tay

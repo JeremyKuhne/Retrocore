@@ -38,7 +38,7 @@ Percent:
     bcc Found
     Print Phrases::NotAGame
     jmp Console::Finish
-Found:
+    Found:
     jsr Numbers::Seed
     jsr World::Start
     ; Falls into Turn.
@@ -51,12 +51,12 @@ Found:
     lda World::LookPending
     beq Looked
     jsr World::Look
-Looked:
+    Looked:
     lda World::Ended
     bne Finish
 
     ; A command, after the prompt. A line with no command, or with a word the game doesn't know, takes no turn.
-Prompt:
+    Prompt:
     jsr Printer::EndLine
     Print Phrases::Prompt
     jsr Printer::Flush
@@ -73,11 +73,11 @@ Prompt:
     jmp Turn
 
     ; A command that ends the game shows the room it leaves the player in.
-Ending:
+    Ending:
     lda World::LookPending
     beq Finish
     jsr World::Look
-Finish:
+    Finish:
     Print Phrases::GameOver
     jsr Printer::Flush
     jmp Console::Finish
@@ -96,7 +96,7 @@ Finish:
     ; Whole pages first.
     cpx #0
     beq LastPage
-NextPage:
+    NextPage:
     sta (TablePointer),y
     iny
     bne NextPage
@@ -105,13 +105,13 @@ NextPage:
     bne NextPage
 
     ; Then what is left.
-LastPage:
+    LastPage:
     cpy #<__BSS_SIZE__
     beq Done
     sta (TablePointer),y
     iny
     jmp LastPage
-Done:
+    Done:
     rts
 .endproc
 
@@ -121,7 +121,7 @@ Done:
     lda #0
     sta Actions::Continuing
     jsr Actions::First
-NextAction:
+    NextAction:
     jsr Actions::AtEnd
     beq Done
     ldy #ACTION_VERB
@@ -138,7 +138,7 @@ NextAction:
     jmp Next
 
     ; Verb 0 and a chance happens if the chance comes up.
-Happens:
+    Happens:
     pha
     lda #0
     sta Actions::Continuing
@@ -149,15 +149,15 @@ Happens:
     jmp Next
 
     ; A command's action ends what was being continued.
-Ordinary:
+    Ordinary:
     lda #0
     sta Actions::Continuing
-Next:
+    Next:
     lda World::Ended
     bne Done
     jsr Actions::Next
     jmp NextAction
-Done:
+    Done:
     rts
 .endproc
 
@@ -176,13 +176,13 @@ Done:
     jmp World::Move
 
     ; The actions, in order.
-FindAction:
+    FindAction:
     lda #0
     sta Matched
     sta Performed
     sta Actions::Continuing
     jsr Actions::First
-NextAction:
+    NextAction:
     jsr Actions::AtEnd
     beq NoneLeft
     ldy #ACTION_VERB
@@ -202,7 +202,7 @@ NextAction:
 
     ; Any other action ends a performed action's continuation, and the command with it. One that answers the
     ; command has its verb, and its noun or noun 0, which answers any.
-Answers:
+    Answers:
     lda Performed
     bne Done
     ldy #ACTION_VERB
@@ -214,7 +214,7 @@ Answers:
     beq Matches
     cmp Parser::Noun
     bne Next
-Matches:
+    Matches:
     lda #1
     sta Matched
     jsr Actions::TryPerform
@@ -223,12 +223,12 @@ Matches:
     sta Performed
     lda World::Ended
     bne Done
-Next:
+    Next:
     jsr Actions::Next
     jmp NextAction
 
     ; With no action performed, GET and DROP know the items, and the rest get a reason.
-NoneLeft:
+    NoneLeft:
     lda Performed
     bne Done
     lda Parser::Verb
@@ -236,17 +236,17 @@ NoneLeft:
     bne NotGet
     lda Parser::Noun
     jmp World::Get
-NotGet:
+    NotGet:
     cmp #VERB_DROP
     bne NotDrop
     lda Parser::Noun
     jmp World::Drop
-NotDrop:
+    NotDrop:
     lda Matched
     beq NotMatched
     Print Phrases::NotYet
     rts
-NotMatched:
+    NotMatched:
     lda Parser::Verb
     cmp #VERB_GO
     bne NotUnderstood
@@ -254,12 +254,12 @@ NotMatched:
     bne NoWay
     Print Phrases::NeedDirection
     rts
-NoWay:
+    NoWay:
     Print Phrases::NoWay
     rts
-NotUnderstood:
+    NotUnderstood:
     Print Phrases::NotUnderstood
-Done:
+    Done:
     rts
 .endproc
 
@@ -278,9 +278,9 @@ Done:
     bcs Missed
     sec
     rts
-Missed:
+    Missed:
     clc
-Done:
+    Done:
     rts
 .endproc
 

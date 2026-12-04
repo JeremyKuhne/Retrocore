@@ -14,14 +14,14 @@
     CALL Console::Start
     CALL Console::NewLine
     LD HL,Greeting
-NextCharacter:
+    NextCharacter:
     LD A,[HL]
     OR A
     JR Z,Written
     CALL Console::Write
     INC HL
     JR NextCharacter
-Written:
+    Written:
     CALL Console::NewLine
     JP Exit
 .endproc

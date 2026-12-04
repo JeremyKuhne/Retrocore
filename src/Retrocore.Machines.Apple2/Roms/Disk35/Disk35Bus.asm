@@ -103,13 +103,13 @@ MOST_DEVICES = $02
     stz Groups
     ldx #8
     lda WorkPointer + 1
-Bit:
+    Bit:
     asl WorkPointer
     rol a
     cmp #7
     bcc Shift
     sbc #7
-Shift:
+    Shift:
     rol Groups
     dex
     bne Bit
@@ -124,7 +124,7 @@ Shift:
 ;;      <Bus::BAD_CHECKSUM>
 .proc Receive
     ldx #HEADER_LENGTH
-ClearHeader:
+    ClearHeader:
     stz PacketHeader,x
     dex
     bne ClearHeader
@@ -134,7 +134,7 @@ ClearHeader:
 
     ; Clears the stack page's free bytes, from the stack pointer down to $01E1.
     tsx
-ClearStack:
+    ClearStack:
     stz StackPage,x
     dex
     cpx #$E1
@@ -143,11 +143,11 @@ ClearStack:
     ; Waits for the acknowledgement, about 256 * 100 * 205 polls; X counts from 0, as HeaderChecksum is.
     bit Iwm::LoadLatch
     ldx HeaderChecksum
-Wait:
+    Wait:
     lda #$64
-WaitMore:
+    WaitMore:
     ldy #$CD
-Poll:
+    Poll:
     bit Iwm::ReadMode
     bmi Acknowledged
     dey
@@ -159,20 +159,20 @@ Poll:
     bra Check                       ; zero: no packet
 
     ; REQ, then up to 255 reads for the start byte.
-Acknowledged:
+    Acknowledged:
     lda Iwm::Phase0On
     ldy #0
-FindStart:
+    FindStart:
     lda Iwm::DataLatch
     dey
-Check:
+    Check:
     beq NoPacket
     cmp #PACKET_BEGIN
     bne FindStart
 
     ; The header, last byte first, without the high bits, into the checksum as sent.
     ldy #HEADER_LENGTH
-HeaderByte:
+    HeaderByte:
     lda Iwm::DataLatch
     bpl HeaderByte
     and #$7F
@@ -189,38 +189,38 @@ HeaderByte:
     ; The odd bytes, after their high bits, then each group of seven after its own; GroupHighBits counts the groups.
     ldx OddBytes
     beq NextGroup
-HighBits:
+    HighBits:
     lda Iwm::DataLatch
     bpl HighBits
     asl a
     sta PacketHighBits
-DataByte:
+    DataByte:
     lda Iwm::DataLatch
     bpl DataByte
     asl PacketHighBits
     bcs Store
     and #$7F
-Store:
+    Store:
     sta (BufferPointer),y
     eor HeaderChecksum
     sta HeaderChecksum
     iny
     bne Counted
     inc BufferPointer + 1
-Counted:
+    Counted:
     dex
     bne DataByte
-NextGroup:
+    NextGroup:
     ldx #7
     dec GroupHighBits
     bpl HighBits
 
     ; The checksum, its even bits in the first byte and its odd bits in the second.
-FirstSum:
+    FirstSum:
     lda Iwm::DataLatch
     bpl FirstSum
     sta Scratch
-SecondSum:
+    SecondSum:
     lda Iwm::DataLatch
     bpl SecondSum
     sec
@@ -230,31 +230,31 @@ SecondSum:
     bne BadChecksum
 
     ; The end byte; then REQ falls once the acknowledgement has.
-End:
+    End:
     lda Iwm::DataLatch
     bpl End
     cmp #PACKET_END
     bne NoEnd
     lda Iwm::LoadLatch
-WaitRelease:
+    WaitRelease:
     lda Iwm::ReadMode
     bmi WaitRelease
     lda Iwm::Phase0Off
     clc
     rts
 
-BadGroups:
+    BadGroups:
     lda #BAD_GROUPS
     bra Failed
-NoPacket:
+    NoPacket:
     lda #NO_PACKET
     bra Failed
-NoEnd:
+    NoEnd:
     lda #NO_END
     bra Failed
-BadChecksum:
+    BadChecksum:
     lda #BAD_CHECKSUM
-Failed:
+    Failed:
     sta DiskErrors
     sec
     rts
@@ -275,7 +275,7 @@ Failed:
     lda Iwm::MotorOn
     bit Iwm::LoadLatch
     ldy #$FA
-WaitReady:
+    WaitReady:
     lda Iwm::ReadMode
     bmi Ready
     dey
@@ -284,14 +284,14 @@ WaitReady:
     jmp Fail
 
     ; REQ, then the sync bytes and the start byte.
-Ready:
+    Ready:
     lda Iwm::Phase0On
     ldy #PACKET_START_LENGTH - 1
     lda #$FF
     sta Iwm::WriteMode
-StartByte:
+    StartByte:
     lda Bus::PacketStart,y
-WaitStart:
+    WaitStart:
     bit Iwm::DataLatch
     bpl WaitStart
     sta Iwm::LoadLatch
@@ -322,7 +322,7 @@ WaitStart:
     beq NextGroup
     lda PacketHighBits
     jsr Bus::SendByte
-OddByte:
+    OddByte:
     lda (BufferPointer),y
     jsr Bus::SendChecked
     iny
@@ -330,7 +330,7 @@ OddByte:
     bne OddByte
 
     ; Each group after its high bits, collecting the next group's (seven bytes on, through WorkPointer) as it goes.
-NextGroup:
+    NextGroup:
     dec Groups
     bmi Checksum
     lda GroupHighBits
@@ -338,7 +338,7 @@ NextGroup:
     lda #1
     sta GroupHighBits
     ldx #7
-GroupByte:
+    GroupByte:
     lda (BufferPointer),y
     jsr Bus::SendChecked
     lda (WorkPointer),y
@@ -348,13 +348,13 @@ GroupByte:
     bne Counted
     inc BufferPointer + 1
     inc WorkPointer + 1
-Counted:
+    Counted:
     dex
     bne GroupByte
     beq NextGroup                   ; always
 
     ; The checksum's even bits, its odd bits, and the end byte.
-Checksum:
+    Checksum:
     lda HeaderChecksum
     ora #CHECKSUM_FILL
     jsr Bus::SendByte
@@ -366,26 +366,26 @@ Checksum:
     jsr Bus::SendByte
 
     ; Until the IWM has written the last byte, then up to 249 polls for the acknowledgement to fall.
-WaitEmpty:
+    WaitEmpty:
     bit Iwm::DataLatch
     bvs WaitEmpty
     sta Iwm::LoadLatch
     ldy #$FA
-WaitTaken:
+    WaitTaken:
     dey
     bne Poll
     lda #NOT_TAKEN
-Fail:
+    Fail:
     sec
     bra Done
-Poll:
+    Poll:
     lda Iwm::ReadMode
     bmi WaitTaken
     lda #0
     clc
 
     ; REQ falls, and the IWM goes back to reading.
-Done:
+    Done:
     bit Iwm::Phase0Off
     bit Iwm::DataLatch
     sta DiskErrors
@@ -411,12 +411,12 @@ PACKET_START_LENGTH = 6
     sbc Groups
     bcs Odd
     dec Scratch
-Odd:
+    Odd:
     clc
     adc OddBytes
     bcc Done
     inc Scratch
-Done:
+    Done:
     ldy Scratch
     rts
 .endproc
@@ -444,7 +444,7 @@ Done:
 ;; In: A = the byte
 ;; Keeps: A, X, Y
 .proc SendByte
-Wait:
+    Wait:
     bit Iwm::DataLatch
     bpl Wait
     sta Iwm::LoadLatch
@@ -484,7 +484,7 @@ Wait:
     ldx #7
     lda #1
     sta GroupHighBits
-Next:
+    Next:
     lda (BufferPointer),y
     asl a
     rol GroupHighBits
@@ -535,7 +535,7 @@ Next:
 ;; Out: A = 0
 ;; Keeps: X, Y
 .proc DelayMilliseconds
-Next:
+    Next:
     jsr DelayMillisecond
     dec a
     bne Next
@@ -547,10 +547,10 @@ Next:
 .proc DelayMillisecond
     pha
     lda #$CB
-Turn:
+    Turn:
     dec a
     bne Pad
-Pad:
+    Pad:
     nop
     bne Turn
     pla
@@ -590,7 +590,7 @@ PacketStart:
     stz CommandPacket + 2
     stz CommandPacket + 3
     ldx #6
-Parameter:
+    Parameter:
     lda ParameterLow - 1,x
     sta CommandPacket + 3,x
     dex
@@ -647,7 +647,7 @@ Parameter:
     jsr Bus::MakeCommandPacket
     lda #100
     jsr Bus::SendWithTries
-Done:
+    Done:
     rts
 .endproc
 
@@ -664,13 +664,13 @@ Done:
 .proc SendWithTries
     ldx BusCount + 1
     beq SetTries
-Halve:
+    Halve:
     lsr a
     dex
     bne Halve
-SetTries:
+    SetTries:
     sta Retries
-Try:
+    Try:
     jsr Bus::Send
     bcc Done
     dec Retries
@@ -680,7 +680,7 @@ Try:
     lda #5
     jsr DelayMilliseconds
     bra Try
-Done:
+    Done:
     rts
 .endproc
 
@@ -694,7 +694,7 @@ Done:
     bne Try
     lda #60
     sta Retries
-Try:
+    Try:
     jsr Bus::Receive
     bcc Done
     jsr DelayMillisecond
@@ -703,7 +703,7 @@ Try:
     bit Iwm::DataLatch
     dec Retries
     bne Try
-Done:
+    Done:
     rts
 .endproc
 
@@ -711,7 +711,7 @@ Done:
 ;; bytes 4 to $18 up one, puts a 0 in byte 4, and counts the byte.
 .proc ExtendStatus
     ldy #$19
-Move:
+    Move:
     lda TransferBuffer - 1,y
     sta TransferBuffer,y
     dey
@@ -752,10 +752,10 @@ Move:
     ldy #0
     lda #ERROR_BAD_CONTROL_PARAMETER
     bra Result
-GetData:
+    GetData:
     lda #TransferBuffer / $200
     sta CardData
-WaitData:
+    WaitData:
     lda CardData
     bpl WaitData
     ldx Count
@@ -765,7 +765,7 @@ WaitData:
     bne Length
     ldy #>512
     ldx #<512
-Length:
+    Length:
     sty BusCount + 1
     stx BusCount
     lda #TYPE_DATA
@@ -775,11 +775,11 @@ Length:
     lda #>TransferBuffer
     sta BufferPointer + 1
     jsr Bus::SendData
-SendFailed:
+    SendFailed:
     bcs NoAnswer
 
     ; The reply, into the transfer buffer.
-Reply:
+    Reply:
     stz BufferPointer
     lda #>TransferBuffer
     sta BufferPointer + 1
@@ -790,40 +790,40 @@ Reply:
     sty CountHigh
 
     ; An extended STATUS widens the block count; the result, and the buffer when the reply has data.
-Finish:
+    Finish:
     ldy #0
     ldx CardState
     bne Known
     bit CardCommand
     bvc Known
     jsr Bus::ExtendStatus
-Known:
+    Known:
     cpx #COMMAND_SET_FORMAT
     clv
     bcs Result
     bit Bus::CommandTable,x
     bvc GetStatus
     ldy #TransferBuffer / $200
-GetStatus:
+    GetStatus:
     lda BusResult
-Result:
+    Result:
     sta ErrorCode
     bvc Idle
     sty CardData
-Idle:
+    Idle:
     jsr Bus::Idle
     clc
     rts
 
     ; No packet is the bus's error; any other failure an I/O error.
-ReceiveFailed:
+    ReceiveFailed:
     cmp #NO_PACKET
     beq NoAnswer
     lda #ERROR_IO
     bra Failed
-NoAnswer:
+    NoAnswer:
     lda #ERROR_BUS
-Failed:
+    Failed:
     sta BusResult
     bra Finish
 .endproc
@@ -851,11 +851,11 @@ CommandTable:
 ;; Out: A = the devices found, capped at 2 once a device says it is the last; Drive = the unit after the last device
 ;;      found
 .proc Initialize
-.assert * = CommandTable + COMMAND_WRITE + 1, "PassCommand reads CommandTable on into Initialize's first bytes."
+    .assert * = CommandTable + COMMAND_WRITE + 1, "PassCommand reads CommandTable on into Initialize's first bytes."
     sta CommandPacket + 4
     phx
     lda #0
-Clear:
+    Clear:
     sta DeviceKinds - 1,x
     inx
     cpx #LAST_UNIT
@@ -876,7 +876,7 @@ Clear:
     stz SavedDrive
 
     ; INIT to unit Drive, until a device says it is the last.
-Next:
+    Next:
     lda #TYPE_COMMAND
     sta PacketType
     lda #COMMAND_INIT
@@ -900,7 +900,7 @@ Next:
     sta DeviceKinds - 1,y
     lda #0
     sta MediaMode - 1,y
-Counted:
+    Counted:
     inc SavedDrive
     inc Drive
     lda BusResult
@@ -912,7 +912,7 @@ Counted:
     sta SavedDrive
 
     ; The bus idle and the motor off.
-Done:
+    Done:
     jsr Bus::Idle
     bit Iwm::MotorOff
     lda SavedDrive

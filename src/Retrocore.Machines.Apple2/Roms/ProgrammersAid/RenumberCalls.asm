@@ -43,7 +43,7 @@ HighestLine = Sweet16Registers + HIGHEST_LINE * SWEET16_REGISTER_SIZE
 
 ;; CALL -10531: renumbers every line, from `START` by `STEP`.
 .proc BasicRenumberAll
-.assert * = $D6DD, "Renumber::BasicRenumberAll must stay at $D6DD, CALL -10531."
+    .assert * = $D6DD, "Renumber::BasicRenumberAll must stay at $D6DD, CALL -10531."
 
     ; From line 0 to line 65535.
     ldy #0
@@ -59,7 +59,7 @@ HighestLine = Sweet16Registers + HIGHEST_LINE * SWEET16_REGISTER_SIZE
 ;; Entry:
 ;;   SetNumbering = takes the highest line from A (low) and Y (high), then `START` and `STEP`, and renumbers
 .proc BasicRenumberRange
-.assert * = $D6E7, "Renumber::BasicRenumberRange must stay at $D6E7, CALL -10521."
+    .assert * = $D6E7, "Renumber::BasicRenumberRange must stay at $D6E7, CALL -10521."
     ldy #FROM_VALUE
     jsr ReadVariable
     sta LowestLine
@@ -67,8 +67,8 @@ HighestLine = Sweet16Registers + HIGHEST_LINE * SWEET16_REGISTER_SIZE
     ldy #TO_VALUE
     jsr ReadVariable
 
-;; Takes the highest line from A and Y, then `START` and `STEP`, and renumbers.
-SetNumbering:
+    ;; Takes the highest line from A and Y, then `START` and `STEP`, and renumbers.
+    SetNumbering:
     sta HighestLine
     sty HighestLine + 1
     ldy #START_VALUE

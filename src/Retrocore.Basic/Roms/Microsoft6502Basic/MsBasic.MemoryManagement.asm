@@ -34,43 +34,43 @@
     ;; See: <Statements::For>, <Statements::Next>
     ;; Also: FNDFOR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc FindForFrame
-    tsx
-    inx
-    inx
-    inx
-    inx
-;; Stops at a frame not marked <TOKEN_FOR>; a zero <AssignedVariable> high byte adopts this frame's variable.
-;; Also: FFLOOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-NextFrame:
-    lda Stack + 1 + ForFrame::TOKEN,x
-    cmp #TOKEN_FOR
-    bne Done
-    lda AssignedVariable+1
-    bne Compare
-    lda Stack + 1 + ForFrame::VARIABLE,x
-    sta AssignedVariable
-    lda Stack + 1 + ForFrame::VARIABLE+1,x
-    sta AssignedVariable+1
-;; Compares the frame's variable pointer with <AssignedVariable>.
-;; Also: CMPFOR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Compare:
-    cmp Stack + 1 + ForFrame::VARIABLE+1,x
-    bne SkipFrame
-    lda AssignedVariable
-    cmp Stack + 1 + ForFrame::VARIABLE,x
-    beq Done
-;; Adds <FOR_FRAME_SIZE> to X, modulo 256, and loops unless X is then exactly 0.
-;; Also: ADDFRS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-SkipFrame:
-    txa
-    clc
-    adc #FOR_FRAME_SIZE
-    tax
-    bne NextFrame
-;; Returns.
-;; Also: FFRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Done:
-    rts
+        tsx
+        inx
+        inx
+        inx
+        inx
+        ;; Stops at a frame not marked <TOKEN_FOR>; a zero <AssignedVariable> high byte adopts this frame's variable.
+        ;; Also: FFLOOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        NextFrame:
+        lda Stack + 1 + ForFrame::TOKEN,x
+        cmp #TOKEN_FOR
+        bne Done
+        lda AssignedVariable+1
+        bne Compare
+        lda Stack + 1 + ForFrame::VARIABLE,x
+        sta AssignedVariable
+        lda Stack + 1 + ForFrame::VARIABLE+1,x
+        sta AssignedVariable+1
+        ;; Compares the frame's variable pointer with <AssignedVariable>.
+        ;; Also: CMPFOR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Compare:
+        cmp Stack + 1 + ForFrame::VARIABLE+1,x
+        bne SkipFrame
+        lda AssignedVariable
+        cmp Stack + 1 + ForFrame::VARIABLE,x
+        beq Done
+        ;; Adds <FOR_FRAME_SIZE> to X, modulo 256, and loops unless X is then exactly 0.
+        ;; Also: ADDFRS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        SkipFrame:
+        txa
+        clc
+        adc #FOR_FRAME_SIZE
+        tax
+        bne NextFrame
+        ;; Returns.
+        ;; Also: FFRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Done:
+        rts
     .endproc
 
     ;; Makes room by copying a block toward higher addresses, checking its new end against string space.
@@ -88,59 +88,59 @@ Done:
     ;; See: <CheckFreeMemory>, <Strings::CollectGarbage>
     ;; Also: BLTU (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc MoveRangeUp
-    jsr CheckFreeMemory
-    sta ArraysEnd
-    sty ArraysEnd+1
-;; Copies without the space check or updating <ArraysEnd>.
-;; Also: BLTUC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Unchecked:
-    sec
-    lda SourceEnd
-    sbc SourceStart
-    sta Pointer1
-    tay
-    lda SourceEnd+1
-    sbc SourceStart+1
-    tax
-    inx
-    tya
-    beq NextPage
-    lda SourceEnd
-    sec
-    sbc Pointer1
-    sta SourceEnd
-    bcs SetDestination
-    dec SourceEnd+1
-    sec
-;; Lowers <DestinationEnd> by the partial-page length.
-;; Also: BLT1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-SetDestination:
-    lda DestinationEnd
-    sbc Pointer1
-    sta DestinationEnd
-    bcs NextByte
-    dec DestinationEnd+1
-    bcc NextByte
-;; (<SourceEnd>),y to (<DestinationEnd>),y.
-;; Also: BLTLP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-CopyByte:
-    lda (SourceEnd),y
-    sta (DestinationEnd),y
-;; Dey; loop; then copies offset 0.
-;; Also: MOREN1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-NextByte:
-    dey
-    bne CopyByte
-    lda (SourceEnd),y
-    sta (DestinationEnd),y
-;; Steps both high bytes down a page; X pages.
-;; Also: DECBLT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-NextPage:
-    dec SourceEnd+1
-    dec DestinationEnd+1
-    dex
-    bne NextByte
-    rts
+        jsr CheckFreeMemory
+        sta ArraysEnd
+        sty ArraysEnd+1
+        ;; Copies without the space check or updating <ArraysEnd>.
+        ;; Also: BLTUC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Unchecked:
+        sec
+        lda SourceEnd
+        sbc SourceStart
+        sta Pointer1
+        tay
+        lda SourceEnd+1
+        sbc SourceStart+1
+        tax
+        inx
+        tya
+        beq NextPage
+        lda SourceEnd
+        sec
+        sbc Pointer1
+        sta SourceEnd
+        bcs SetDestination
+        dec SourceEnd+1
+        sec
+        ;; Lowers <DestinationEnd> by the partial-page length.
+        ;; Also: BLT1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        SetDestination:
+        lda DestinationEnd
+        sbc Pointer1
+        sta DestinationEnd
+        bcs NextByte
+        dec DestinationEnd+1
+        bcc NextByte
+        ;; (<SourceEnd>),y to (<DestinationEnd>),y.
+        ;; Also: BLTLP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        CopyByte:
+        lda (SourceEnd),y
+        sta (DestinationEnd),y
+        ;; Dey; loop; then copies offset 0.
+        ;; Also: MOREN1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        NextByte:
+        dey
+        bne CopyByte
+        lda (SourceEnd),y
+        sta (DestinationEnd),y
+        ;; Steps both high bytes down a page; X pages.
+        ;; Also: DECBLT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        NextPage:
+        dec SourceEnd+1
+        dec DestinationEnd+1
+        dex
+        bne NextByte
+        rts
     .endproc
 
     ;; Checks that the hardware stack has room for a requested number of two-byte entries and its reserve.
@@ -154,14 +154,14 @@ NextPage:
     ;; See: <EvaluateExpression>, <Statements::For>, <Statements::GoSub>
     ;; Also: GETSTK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc CheckStack
-    asl a
-    adc #stackReserve
-    bcs ReportOutOfMemory
-    sta Pointer1
-    tsx
-    cpx Pointer1
-    bcc ReportOutOfMemory
-    rts
+        asl a
+        adc #stackReserve
+        bcs ReportOutOfMemory
+        sta Pointer1
+        tsx
+        cpx Pointer1
+        bcc ReportOutOfMemory
+        rts
     .endproc
 
     ;; Checks that an address is below the bottom of allocated string space, collecting strings if necessary.
@@ -176,44 +176,44 @@ NextPage:
     ;; Errors: OUT OF MEMORY if the address is still at or above <StringsBottom>
     ;; Also: REASON (M6502, ASTIL, AS82, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc CheckFreeMemory
-    cpy StringsBottom+1
-    bcc Done
-    bne Collect
-    cmp StringsBottom
-    bcc Done
-;; Pushes A, Y and nine scratch bytes, calls <Strings::CollectGarbage>.
-;; Also: TRYMOR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Collect:
-    pha
-    ldx #$09
-    tya
-;; Pushes <FloatTemporary1>+x for x = 9 down to 1.
-;; Also: REASAV (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-SaveScratch:
-    pha
-    lda FloatTemporary1,x
-    dex
-    bpl SaveScratch
-    jsr Strings::CollectGarbage
-    ldx #$F7
-;; Pulls the nine bytes back after collection.
-;; Also: REASTO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-RestoreScratch:
-    pla
-    sta Fac,x
-    inx
-    bmi RestoreScratch
-    pla
-    tay
-    pla
-    cpy StringsBottom+1
-    bcc Done
-    bne ReportOutOfMemory
-    cmp StringsBottom
-    bcs ReportOutOfMemory
-;; Returns.
-;; Also: REARTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Done:
-    rts
+        cpy StringsBottom+1
+        bcc Done
+        bne Collect
+        cmp StringsBottom
+        bcc Done
+        ;; Pushes A, Y and nine scratch bytes, calls <Strings::CollectGarbage>.
+        ;; Also: TRYMOR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Collect:
+        pha
+        ldx #$09
+        tya
+        ;; Pushes <FloatTemporary1>+x for x = 9 down to 1.
+        ;; Also: REASAV (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        SaveScratch:
+        pha
+        lda FloatTemporary1,x
+        dex
+        bpl SaveScratch
+        jsr Strings::CollectGarbage
+        ldx #$F7
+        ;; Pulls the nine bytes back after collection.
+        ;; Also: REASTO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        RestoreScratch:
+        pla
+        sta Fac,x
+        inx
+        bmi RestoreScratch
+        pla
+        tay
+        pla
+        cpy StringsBottom+1
+        bcc Done
+        bne ReportOutOfMemory
+        cmp StringsBottom
+        bcs ReportOutOfMemory
+        ;; Returns.
+        ;; Also: REARTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Done:
+        rts
     .endproc
 .endmacro

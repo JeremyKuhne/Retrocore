@@ -45,17 +45,17 @@ FIRMWARE_ASK_INPUT = 1
     tya
     pha
 
-;; Counts the poll in <PollCount>.
-;; Also: RNDINC (A2PBIOS)
-Poll:
+    ;; Counts the poll in <PollCount>.
+    ;; Also: RNDINC (A2PBIOS)
+    Poll:
     inc PollCount
     bne ByCard
     inc PollCount+1
 
-;; Polls the console's card, if it has one, or else the keyboard. A <CARD_PASCAL_FIXED> card is read only by
-;; <ConsoleRead>.
-;; Also: RNDOK (A2PBIOS)
-ByCard:
+    ;; Polls the console's card, if it has one, or else the keyboard. A <CARD_PASCAL_FIXED> card is read only by
+    ;; <ConsoleRead>.
+    ;; Also: RNDOK (A2PBIOS)
+    ByCard:
     lda SlotTypes + CONSOLE_SLOT - 1
     cmp #CARD_SERIAL
     beq SerialKey
@@ -82,9 +82,9 @@ ByCard:
     bne NotCtrlK
     lda #'['
 
-;; Control-A: shows the other half of the screen, and stops following the cursor.
-;; Also: NOTK (A2PBIOS)
-NotCtrlK:
+    ;; Control-A: shows the other half of the screen, and stops following the cursor.
+    ;; Also: NOTK (A2PBIOS)
+    NotCtrlK:
     cmp #CTRL_A
     bne NotCtrlA
     jsr ViewHalf::Toggle
@@ -93,9 +93,9 @@ NotCtrlK:
     sta ConsoleFlags
     jmp CheckStopped
 
-;; Control-Z: follows the cursor. ORA leaves A not 0, so its branch is always taken.
-;; Also: NTTAB (A2PBIOS)
-NotCtrlA:
+    ;; Control-Z: follows the cursor. ORA leaves A not 0, so its branch is always taken.
+    ;; Also: NTTAB (A2PBIOS)
+    NotCtrlA:
     cmp #CTRL_Z
     bne CaseKeys
     lda ConsoleFlags
@@ -103,29 +103,29 @@ NotCtrlA:
     sta ConsoleFlags
     bne CheckStopped
 
-;; Takes a key from a <CARD_SERIAL> card's ACIA, if it has one.
-;; Also: COMCK (A2PBIOS, WK11)
-SerialKey:
+    ;; Takes a key from a <CARD_SERIAL> card's ACIA, if it has one.
+    ;; Also: COMCK (A2PBIOS, WK11)
+    SerialKey:
     lda Slot3AciaStatus
     lsr a
     bcc CheckStopped
     lda Slot3AciaData
 
-;; Takes a key in A: strips it to seven bits.
-;; Also: GOTCH (WK11), GOTCHAR (A2PBIOS)
-StripKey:
+    ;; Takes a key in A: strips it to seven bits.
+    ;; Also: GOTCH (WK11), GOTCHAR (A2PBIOS)
+    StripKey:
     and #ASCII_BITS
 
-;; Skips the stop, break and flush keys if <IoControl>'s bit 1 says so.
-;; Also: NOTFOL (A2PBIOS)
-SystemKeys:
+    ;; Skips the stop, break and flush keys if <IoControl>'s bit 1 says so.
+    ;; Also: NOTFOL (A2PBIOS)
+    SystemKeys:
     tax
     lda IoControl
     ror a
 
-;; Rotates <IoControl>'s bit 1 into carry: set skips the stop, break and flush keys.
-;; Also: NOTFOLP2 (A2PBIOS)
-TestSystemKeys:
+    ;; Rotates <IoControl>'s bit 1 into carry: set skips the stop, break and flush keys.
+    ;; Also: NOTFOLP2 (A2PBIOS)
+    TestSystemKeys:
     ror a
     bcs StoreX
     txa
@@ -138,14 +138,14 @@ TestSystemKeys:
     eor #CONSOLE_STOPPED
     sta ConsoleFlags
 
-;; Goes on to poll again while output is stopped.
-;; Also: JDONCK (A2PBIOS)
-NoKey:
+    ;; Goes on to poll again while output is stopped.
+    ;; Also: JDONCK (A2PBIOS)
+    NoKey:
     jmp CheckStopped
 
-;; Takes a key from a <CARD_PASCAL_FIRMWARE> card, if it has one.
-;; Also: FIRMCK (A2PBIOS)
-FirmwareKey:
+    ;; Takes a key from a <CARD_PASCAL_FIRMWARE> card, if it has one.
+    ;; Also: FIRMCK (A2PBIOS)
+    FirmwareKey:
     lda #FIRMWARE_ASK_INPUT
     ldy #CONSOLE_SLOT * 16
     jsr FirmwareStatus
@@ -153,9 +153,9 @@ FirmwareKey:
     jsr FirmwareRead
     jmp StripKey
 
-;; The break key: starts output again, stops flushing it, and runs the break handler.
-;; Also: NOTSTOP (A2PBIOS)
-NotStop:
+    ;; The break key: starts output again, stops flushing it, and runs the break handler.
+    ;; Also: NOTSTOP (A2PBIOS)
+    NotStop:
     .assert SyscomRecord::BREAK_KEY = SyscomRecord::STOP_KEY - 1, "Y steps down to the break key."
     dey
     cmp (SyscomPointer),y
@@ -165,9 +165,9 @@ NotStop:
     sta ConsoleFlags
     jmp BreakJump
 
-;; The flush key: flushes output, or stops flushing it.
-;; Also: NOTBRK (A2PBIOS, WK11)
-NotBreak:
+    ;; The flush key: flushes output, or stops flushing it.
+    ;; Also: NOTBRK (A2PBIOS, WK11)
+    NotBreak:
     .assert SyscomRecord::FLUSH_KEY = SyscomRecord::BREAK_KEY - 1, "Y steps down to the flush key."
     dey
     cmp (SyscomPointer),y
@@ -177,14 +177,14 @@ NotBreak:
     sta ConsoleFlags
     jmp CheckStopped
 
-;; Stores the key in X in <TypeAhead>, or beeps if it is full.
-;; Also: NFMI1 (A2PBIOS)
-StoreX:
+    ;; Stores the key in X in <TypeAhead>, or beeps if it is full.
+    ;; Also: NFMI1 (A2PBIOS)
+    StoreX:
     txa
 
-;; Stores the key in A in <TypeAhead>, or beeps if it is full.
-;; Also: NOTFLUS (A2PBIOS)
-Store:
+    ;; Stores the key in A in <TypeAhead>, or beeps if it is full.
+    ;; Also: NOTFLUS (A2PBIOS)
+    Store:
     ldx TypeAheadIn
     jsr NextTypeAhead
     cpx TypeAheadOut
@@ -192,21 +192,21 @@ Store:
     jsr Beep
     jmp CheckStopped
 
-;; Stores the key at the type-ahead's new write position.
-;; Also: BUFOK (A2PBIOS)
-Stored:
+    ;; Stores the key at the type-ahead's new write position.
+    ;; Also: BUFOK (A2PBIOS)
+    Stored:
     stx TypeAheadIn
     sta TypeAhead,x
 
-;; Polls again while output is stopped.
-;; Also: DONECK (A2PBIOS)
-CheckStopped:
+    ;; Polls again while output is stopped.
+    ;; Also: DONECK (A2PBIOS)
+    CheckStopped:
     bit ConsoleFlags
     bpl Return
     jmp Poll
 
     ; With the shift key up (Button2's bit 7 set) and no upper case lock, lower a capital letter.
-CaseKeys:
+    CaseKeys:
     tax
     bit Button2
     bpl Shifted
@@ -224,30 +224,30 @@ CaseKeys:
     bne Shifted
 
     ; A trampoline for the Control-W test's branch (at NotCtrlE), which cannot reach SystemKeys.
-ToSystemKeys:
+    ToSystemKeys:
     jmp SystemKeys
 
     ; With the shift key down, turn the keys ShiftKeysFrom lists into ShiftKeysTo's.
-Shifted:
+    Shifted:
     ldx #ShiftKeysTo - ShiftKeysFrom - 1
-FindShifted:
+    FindShifted:
     cmp ShiftKeysFrom,x
     beq Unshift
     dex
     bpl FindShifted
     bmi OneKey
-Unshift:
+    Unshift:
     lda ShiftKeysTo,x
 
     ; After a key typed in upper case for one key only, go back to lower case.
-OneKey:
+    OneKey:
     pha
     lda KeyboardCase
     and #KEYBOARD_ONE_KEY
     beq CtrlE
     lda #0
     sta KeyboardCase
-CtrlE:
+    CtrlE:
     pla
 
     ; Control-E: switch the upper case lock.
@@ -258,20 +258,20 @@ CtrlE:
     jmp SetCase
 
     ; Control-W: upper case for the next key. Any other key goes on to the system keys.
-NotCtrlE:
+    NotCtrlE:
     cmp #CTRL_W
     bne ToSystemKeys
     lda #KEYBOARD_UPPER | KEYBOARD_ONE_KEY
 
     ; Either case key shows capital letters inverse. InverseCapitalsOn leaves A not 0, so this always branches.
-SetCase:
+    SetCase:
     sta KeyboardCase
     jsr InverseCapitalsOn
     bne CheckStopped
 
-;; Restores the registers and returns.
-;; Also: CKEXIT (A2PBIOS)
-Return:
+    ;; Restores the registers and returns.
+    ;; Also: CKEXIT (A2PBIOS)
+    Return:
     pla
     tay
     pla
@@ -292,9 +292,9 @@ Return:
     bne Done
     ldx #0
 
-;; Returns with the position in X.
-;; Also: BMPRTS (A2PBIOS)
-Done:
+    ;; Returns with the position in X.
+    ;; Also: BMPRTS (A2PBIOS)
+    Done:
     rts
 .endproc
 
@@ -305,8 +305,8 @@ Done:
 ;; Also: CINIT (A2PBIOS, WK11), CONINIT (A2PBIOS)
 .proc ConsoleInit
 
-;; The return address, kept while <ConsoleInit> pulls its arguments from under it.
-Caller = CardPointer
+    ;; The return address, kept while <ConsoleInit> pulls its arguments from under it.
+    Caller = CardPointer
 
     ; Pull the return address, SYSCOM's address and the break handler's, and put the return address back.
     pla
@@ -344,7 +344,7 @@ Caller = CardPointer
 ;; Out: A = the key, X = <IO_OK>
 ;; Also: CREAD (A2PBIOS, WK11)
 .proc ConsoleRead
-Wait:
+    Wait:
     jsr FollowCursor
 
     ; Read a CARD_PASCAL_FIXED card directly.
@@ -356,9 +356,9 @@ Wait:
     and #ASCII_BITS
     rts
 
-;; Polls until <TypeAhead> has a key, and takes it.
-;; Also: CREAD2 (A2PBIOS)
-FromTypeAhead:
+    ;; Polls until <TypeAhead> has a key, and takes it.
+    ;; Also: CREAD2 (A2PBIOS)
+    FromTypeAhead:
     jsr ConsoleCheck
     ldx TypeAheadOut
     cpx TypeAheadIn

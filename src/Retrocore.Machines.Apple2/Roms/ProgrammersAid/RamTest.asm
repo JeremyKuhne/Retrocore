@@ -85,7 +85,7 @@ PageCount = Address2
 ;; Keeps: X
 ;; Also: SETUP (PA1)
 .proc SetUp
-.assert * = $D5BC, "RamTest::SetUp must stay at $D5BC, where the manual's D5BCG enters it."
+    .assert * = $D5BC, "RamTest::SetUp must stay at $D5BC, where the manual's D5BCG enters it."
     lda #<Command
     ldy #>Command
     jmp SetControlY
@@ -121,9 +121,9 @@ PageCount = Address2
     ldx PageCount
     lda TestData
 
-;; Fills the block.
-;; Also: TEST01 (PA1)
-Fill:
+    ;; Fills the block.
+    ;; Also: TEST01 (PA1)
+    Fill:
     sta (WriteAddress),y
     iny
     bne Fill
@@ -132,9 +132,9 @@ Fill:
     bne Fill
     ldx PageCount
 
-;; Checks the fill; a byte that differs prints `address expected bad ERR` and the failing chips.
-;; Also: TEST02 (PA1)
-Check:
+    ;; Checks the fill; a byte that differs prints `address expected bad ERR` and the failing chips.
+    ;; Also: TEST02 (PA1)
+    Check:
     lda (CheckAddress),y
     cmp TestData
     beq NextCheck
@@ -148,8 +148,8 @@ Check:
     pla
     jsr PrintFailingChips
 
-;; Also: TEST03 (PA1)
-NextCheck:
+    ;; Also: TEST03 (PA1)
+    NextCheck:
     iny
     bne Check
     inc CheckAddressHigh
@@ -157,18 +157,18 @@ NextCheck:
     bne Check
     ldx PageCount
 
-;; Gallops on the next test cell: it gets the inverse while each neighbor is written.
-;; Also: TEST04 (PA1)
-NextTestCell:
+    ;; Gallops on the next test cell: it gets the inverse while each neighbor is written.
+    ;; Also: TEST04 (PA1)
+    NextTestCell:
     lda InverseData
     sta (TestCell),y
     sty GallopMaskHigh
     sty GallopMask
     inc GallopMask
 
-;; Writes the next neighbor with the inverse, then the data, checking the test cell each time.
-;; Also: TEST05 (PA1)
-NextNeighbor:
+    ;; Writes the next neighbor with the inverse, then the data, checking the test cell each time.
+    ;; Also: TEST05 (PA1)
+    NextNeighbor:
     lda InverseData
     jsr TestNeighbor
     lda TestData
@@ -191,9 +191,9 @@ NextNeighbor:
     dex
     bne NextTestCell
 
-;; Returns; <TestNeighbor> branches here too. Apple's listing calls it RTS1, which here would clash with
-;; <HiResGraphics::StepHorizontal::Done>'s.
-Done:
+    ;; Returns; <TestNeighbor> branches here too. Apple's listing calls it RTS1, which here would clash with
+    ;; <HiResGraphics::StepHorizontal::Done>'s.
+    Done:
     rts
 .endproc
 
@@ -227,14 +227,14 @@ Done:
     sta (TestCell),y
     jsr PrintByteSpace
     pla
-.if RAMTESTFIX
+    .if RAMTESTFIX
     ; The bad data, as the manual's listing prints it.
     jsr PrintByteSpace
-.else
+    .else
     ; The chip jumps into the Monitor's input buffer here, where the listing prints the bad data; what it meant to
     ; find there is not known.
     jmp $02CB
-.endif
+    .endif
     lda WriteAddressHigh
     jsr PrintHexByte
     lda WriteAddress
@@ -252,8 +252,8 @@ Done:
     jsr PrintByteSpace
     jsr PrintError
 
-;; Prints a return.
-EndLine:
+    ;; Prints a return.
+    EndLine:
     lda #KEY_RETURN
     jmp CharacterOut
 .endproc
@@ -275,11 +275,11 @@ EndLine:
 ;; Also: ERRBITS (UNKN)
 .proc PrintFailingChips
 
-;; The first page of the chips in row E; the pages below are row D's.
-ROW_E_PAGE = $50
+    ;; The first page of the chips in row E; the pages below are row D's.
+    ROW_E_PAGE = $50
 
-;; The last index into <SocketDigits>, bit 0's; bit n's is 7 - n.
-LAST_BIT = 7
+    ;; The last index into <SocketDigits>, bit 0's; bit n's is 7 - n.
+    LAST_BIT = 7
 
     sty KeptY
     sta BadBits
@@ -290,8 +290,8 @@ LAST_BIT = 7
     sta BadBits
     ldy #LAST_BIT
 
-;; Takes the bits from bit 0 up, Y counting down to its digit in <SocketDigits>.
-NextBit:
+    ;; Takes the bits from bit 0 up, Y counting down to its digit in <SocketDigits>.
+    NextBit:
     lsr BadBits
     bcc SkipBit
     lda #' '
@@ -311,11 +311,11 @@ NextBit:
     lda #'1'
     jsr CharacterOut
 
-PrintColumn:
+    PrintColumn:
     lda SocketDigits,y
     jsr CharacterOut
 
-SkipBit:
+    SkipBit:
     dey
     bpl NextBit
     ldy KeptY

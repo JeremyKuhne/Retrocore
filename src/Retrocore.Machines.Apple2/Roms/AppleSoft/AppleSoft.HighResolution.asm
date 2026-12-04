@@ -100,9 +100,9 @@ ByteAddressHigh = ::LowResBaseHigh
     ldy #0
     sty ShapePointer
 
-;; Stores the pattern, adjusts it for the next byte, and loops to the page's end.
-;; Also: BKGND1 (UNKN)
-NextByte:
+    ;; Stores the pattern, adjusts it for the next byte, and loops to the page's end.
+    ;; Also: BKGND1 (UNKN)
+    NextByte:
     lda HighResColorByte
     sta (ShapePointer),y
     jsr StepHorizontal::AdjustColor
@@ -151,14 +151,14 @@ NextByte:
     ldy #$23                        ; 256 is byte 36, pixel 4: Y counts on from 35
     adc #4
 
-;; Counts one more byte in Y while dividing the column by seven.
-;; Also: HPOSN1 (UNKN)
-CountByte:
+    ;; Counts one more byte in Y while dividing the column by seven.
+    ;; Also: HPOSN1 (UNKN)
+    CountByte:
     iny
 
-;; Subtracts seven until it borrows; the remainder indexes <HighRes::PixelMasks>.
-;; Also: HPOSN2 (UNKN)
-Divide:
+    ;; Subtracts seven until it borrows; the remainder indexes <HighRes::PixelMasks>.
+    ;; Also: HPOSN2 (UNKN)
+    Divide:
     sbc #PIXELS_PER_BYTE
     bcs CountByte
     sty HighResByteIndex
@@ -201,34 +201,34 @@ Divide:
     bcs PreviousByte
     eor #$C0                        ; clears the phase bit the shift moved into bit 6, and sets bit 7
 
-;; Stores the new mask in <PixelMask> and returns.
-;; Also: LFTRT1 (UNKN)
-SetMask:
+    ;; Stores the new mask in <PixelMask> and returns.
+    ;; Also: LFTRT1 (UNKN)
+    SetMask:
     sta PixelMask
     rts
 
-;; Steps <HighResByteIndex> back a byte, from 0 to 39.
-;; Also: LFTRT2 (UNKN)
-PreviousByte:
+    ;; Steps <HighResByteIndex> back a byte, from 0 to 39.
+    ;; Also: LFTRT2 (UNKN)
+    PreviousByte:
     dey
     bpl LastPixel
     ldy #HIGH_RES_ROW_BYTES-1
 
-;; Loads the mask for the byte's last pixel.
-;; Also: LFTRT3 (UNKN)
-LastPixel:
+    ;; Loads the mask for the byte's last pixel.
+    ;; Also: LFTRT3 (UNKN)
+    LastPixel:
     lda #LAST_PIXEL_MASK
 
-;; Stores the mask and <HighResByteIndex> for the new byte, and falls into `AdjustColor` with <HighResColorByte>.
-;; Also: LFTRT4 (UNKN)
-NewByte:
+    ;; Stores the mask and <HighResByteIndex> for the new byte, and falls into `AdjustColor` with <HighResColorByte>.
+    ;; Also: LFTRT4 (UNKN)
+    NewByte:
     sta PixelMask
     sty HighResByteIndex
     lda HighResColorByte
 
-;; Flips <HighResColorByte>'s color bits when the pattern alternates.
-;; Also: LFTRT5 (UNKN)
-AdjustColor:
+    ;; Flips <HighResColorByte>'s color bits when the pattern alternates.
+    ;; Also: LFTRT5 (UNKN)
+    AdjustColor:
     asl a
     cmp #$C0
     bpl Done
@@ -236,14 +236,14 @@ AdjustColor:
     eor #$7F                        ; the color bits
     sta HighResColorByte
 
-;; Returns.
-;; Also: LFTRT6 (UNKN)
-Done:
+    ;; Returns.
+    ;; Also: LFTRT6 (UNKN)
+    Done:
     rts
 
-;; Moves the mask right; past the byte's last pixel, takes the next byte's first, from 39 to 0.
-;; Also: LFTRT7 (UNKN)
-Right:
+    ;; Moves the mask right; past the byte's last pixel, takes the next byte's first, from 39 to 0.
+    ;; Also: LFTRT7 (UNKN)
+    Right:
     lda PixelMask
     asl a
     eor #$80
@@ -267,9 +267,9 @@ Right:
 .proc XorStep
     clc
 
-;; The same with carry set.
-;; Also: DRWPN1 (UNKN)
-Across:
+    ;; The same with carry set.
+    ;; Also: DRWPN1 (UNKN)
+    Across:
     lda HighResDeltaX+1
     and #SHAPE_PLOT_BIT
     beq PlotStep::Move
@@ -296,9 +296,9 @@ Across:
 .proc PlotStep
     clc
 
-;; The same with carry set.
-;; Also: XDRPN1 (UNKN)
-Across:
+    ;; The same with carry set.
+    ;; Also: XDRPN1 (UNKN)
+    Across:
     lda HighResDeltaX+1
     and #SHAPE_PLOT_BIT
     beq Move
@@ -308,21 +308,22 @@ Across:
     bne WritePixel
     inc CollisionCount
 
-;; Writes the masked change into the screen byte.
-;; Also: XDRPN2 (UNKN)
-WritePixel:
+    ;; Writes the masked change into the screen byte.
+    ;; Also: XDRPN2 (UNKN)
+    WritePixel:
     eor (ByteAddress),y
     sta (ByteAddress),y
 
-;; Adds <HighResQuadrant> and carry to the vector's direction and steps horizontally or, falling through, vertically.
-;; Also: XDRPN3 (UNKN)
-Move:
+    ;; Adds <HighResQuadrant> and carry to the vector's direction and steps horizontally or, falling through,
+    ;; vertically.
+    ;; Also: XDRPN3 (UNKN)
+    Move:
     lda HighResDeltaX+1
     adc HighResQuadrant
 
-;; The `and`'s operand, 3, which <HighRes::StepVertical>'s `bit` also reads to test the high byte's bits 0 and 1.
-;; Also: MASK03 (UNKN)
-LowTwoBitsMask = * + 1
+    ;; The `and`'s operand, 3, which <HighRes::StepVertical>'s `bit` also reads to test the high byte's bits 0 and 1.
+    ;; Also: MASK03 (UNKN)
+    LowTwoBitsMask = * + 1
     and #3
     cmp #2
     ror a
@@ -352,9 +353,9 @@ LowTwoBitsMask = * + 1
     sec
     bcs UpRotate
 
-;; Moving up out of a third of the screen: adjusts the high byte and moves <ByteAddress> back across the third.
-;; Also: UPDWN1 (UNKN)
-UpThird:
+    ;; Moving up out of a third of the screen: adjusts the high byte and moves <ByteAddress> back across the third.
+    ;; Also: UPDWN1 (UNKN)
+    UpThird:
     adc #$23
     pha
     lda ByteAddress
@@ -362,43 +363,43 @@ UpThird:
     bcs UpThirdStore
     adc #$F0
 
-;; Stores the adjusted <ByteAddress>.
-;; Also: UPDWN2 (UNKN)
-UpThirdStore:
+    ;; Stores the adjusted <ByteAddress>.
+    ;; Also: UPDWN2 (UNKN)
+    UpThirdStore:
     sta ByteAddress
     pla
     bcs UpRotate
 
-;; Moving up into the previous group of eight rows, where the group bit was set.
-;; Also: UPDWN3 (UNKN)
-UpGroup:
+    ;; Moving up into the previous group of eight rows, where the group bit was set.
+    ;; Also: UPDWN3 (UNKN)
+    UpGroup:
     adc #$1F
 
-;; Rotates the group bit back into <ByteAddress>.
-;; Also: UPDWN4 (UNKN)
-UpRotate:
+    ;; Rotates the group bit back into <ByteAddress>.
+    ;; Also: UPDWN4 (UNKN)
+    UpRotate:
     ror ByteAddress
 
-;; Subtracts 4 from the high byte: the previous row in the group.
-;; Also: UPDWN5 (UNKN)
-UpRow:
+    ;; Subtracts 4 from the high byte: the previous row in the group.
+    ;; Also: UPDWN5 (UNKN)
+    UpRow:
     adc #$FC
 
-;; Stores the high byte and returns.
-;; Also: UPDWN6 (UNKN)
-StoreHigh:
+    ;; Stores the high byte and returns.
+    ;; Also: UPDWN6 (UNKN)
+    StoreHigh:
     sta ByteAddressHigh
     rts
     .byte $18                       ; unused
 
-;; Moving down: adds 4 to the high byte, the next row in the group, crossing groups and thirds when it overflows.
-;; Also: UPDWN7 (UNKN)
-Down:
+    ;; Moving down: adds 4 to the high byte, the next row in the group, crossing groups and thirds when it overflows.
+    ;; Also: UPDWN7 (UNKN)
+    Down:
     lda ByteAddressHigh
 
-;; The `adc`'s operand, 4, which the later `bit BitTwoMask` also reads to test bit 2 of the high byte.
-;; Also: MASK04 (UNKN)
-BitTwoMask = * + 1
+    ;; The `adc`'s operand, 4, which the later `bit BitTwoMask` also reads to test bit 2 of the high byte.
+    ;; Also: MASK04 (UNKN)
+    BitTwoMask = * + 1
     adc #4
     bit RowInGroupMask
     bne StoreHigh
@@ -414,21 +415,21 @@ BitTwoMask = * + 1
     beq DownThirdStore
     eor #$F0
 
-;; Stores <ByteAddress> for the next third, or the page's top, and reloads <HighResPage>.
-;; Also: UPDWN8 (UNKN)
-DownThirdStore:
+    ;; Stores <ByteAddress> for the next third, or the page's top, and reloads <HighResPage>.
+    ;; Also: UPDWN8 (UNKN)
+    DownThirdStore:
     sta ByteAddress
     lda HighResPage
     bcc DownRotate
 
-;; Moving down into the next group, where the group bit was clear.
-;; Also: UPDWN9 (UNKN)
-DownGroup:
+    ;; Moving down into the next group, where the group bit was clear.
+    ;; Also: UPDWN9 (UNKN)
+    DownGroup:
     adc #$E0
 
-;; Rotates the group bit back into <ByteAddress>, then returns through `StoreHigh`.
-;; Also: UPDW10 (UNKN)
-DownRotate:
+    ;; Rotates the group bit back into <ByteAddress>, then returns through `StoreHigh`.
+    ;; Also: UPDW10 (UNKN)
+    DownRotate:
     ror ByteAddress
     bcc StoreHigh
     ; Unreachable: zeroes HighResX and HighResY and falls into Line.
@@ -462,9 +463,9 @@ DownRotate:
     lda #0
     sbc HighResQuadrant
 
-;; Stores the column distance in <HighResDeltaX> and the error term in <HighResError>.
-;; Also: HGLIN1 (UNKN)
-SetDeltaX:
+    ;; Stores the column distance in <HighResDeltaX> and the error term in <HighResError>.
+    ;; Also: HGLIN1 (UNKN)
+    SetDeltaX:
     sta HighResDeltaX+1
     sta HighResError+1
     pla
@@ -480,10 +481,10 @@ SetDeltaX:
     eor #$FF
     adc #$FE
 
-;; Stores the row distance, negative, in <HighResDeltaY>, the new row, the directions in <HighResQuadrant>, and the
-;; step count.
-;; Also: HGLIN2 (UNKN)
-SetDeltaY:
+    ;; Stores the row distance, negative, in <HighResDeltaY>, the new row, the directions in <HighResQuadrant>, and the
+    ;; step count.
+    ;; Also: HGLIN2 (UNKN)
+    SetDeltaY:
     sta HighResDeltaY
     sty HighResY
     ror HighResQuadrant
@@ -496,25 +497,25 @@ SetDeltaY:
     ldy HighResByteIndex
     bcs AddDeltaY
 
-;; Steps horizontally through <HighRes::StepHorizontal>.
-;; Also: HGLIN3 (UNKN)
-Horizontal:
+    ;; Steps horizontally through <HighRes::StepHorizontal>.
+    ;; Also: HGLIN3 (UNKN)
+    Horizontal:
     asl a
     jsr StepHorizontal
     sec
 
-;; Adds <HighResDeltaY> to the error term.
-;; Also: HGLIN4 (UNKN)
-AddDeltaY:
+    ;; Adds <HighResDeltaY> to the error term.
+    ;; Also: HGLIN4 (UNKN)
+    AddDeltaY:
     lda HighResError
     adc HighResDeltaY
     sta HighResError
     lda HighResError+1
     sbc #0
 
-;; Sets the pixel to <HighResColorByte> and counts the step, ending through <HighRes::FindCoordinates::Done>.
-;; Also: HGLIN5 (UNKN)
-PlotPoint:
+    ;; Sets the pixel to <HighResColorByte> and counts the step, ending through <HighRes::FindCoordinates::Done>.
+    ;; Also: HGLIN5 (UNKN)
+    PlotPoint:
     sta HighResError+1
     lda (ByteAddress),y
     eor HighResColorByte
@@ -526,9 +527,9 @@ PlotPoint:
     inc HighResLineCount
     beq FindCoordinates::Done
 
-;; Steps horizontally on carry, else vertically, then adds <HighResDeltaX> to the error term.
-;; Also: HGLIN6 (UNKN)
-ChooseStep:
+    ;; Steps horizontally on carry, else vertically, then adds <HighResDeltaX> to the error term.
+    ;; Also: HGLIN6 (UNKN)
+    ChooseStep:
     lda HighResQuadrant
     bcs Horizontal
     jsr StepVertical
@@ -593,9 +594,9 @@ CosineTable:
     lda PixelMask
     and #$7F                        ; the pixel bits
 
-;; Counts pixels in the column until the mask shifts out.
-;; Also: HFIND1 (UNKN)
-CountPixel:
+    ;; Counts pixels in the column until the mask shifts out.
+    ;; Also: HFIND1 (UNKN)
+    CountPixel:
     inx
     lsr a
     bne CountPixel
@@ -606,14 +607,14 @@ CountPixel:
     bcc StoreColumn
     inc HighResX+1
 
-;; Stores the column's low byte in <HighResX>.
-;; Also: HFIND2 (UNKN)
-StoreColumn:
+    ;; Stores the column's low byte in <HighResX>.
+    ;; Also: HFIND2 (UNKN)
+    StoreColumn:
     sta HighResX
 
-;; Returns.
-;; Also: HFIND3 (UNKN)
-Done:
+    ;; Returns.
+    ;; Also: HFIND3 (UNKN)
+    Done:
     rts
 .endproc
 
@@ -658,18 +659,18 @@ Done:
     stx CollisionCount
     lda (ShapePointer,x)
 
-;; Takes the next three-bit vector and starts its error terms and scale count.
-;; Also: DRAW11 (UNKN)
-NextVector:
+    ;; Takes the next three-bit vector and starts its error terms and scale count.
+    ;; Also: DRAW11 (UNKN)
+    NextVector:
     sta HighResDeltaX+1
     ldx #$80                        ; one half
     stx HighResError
     stx HighResError+1
     ldx ShapeScale
 
-;; Adds the cosine to the first error term and steps along the vector on carry.
-;; Also: DRAW12 (UNKN)
-AlongStep:
+    ;; Adds the cosine to the first error term and steps along the vector on carry.
+    ;; Also: DRAW12 (UNKN)
+    AlongStep:
     lda HighResError
     sec
     adc HighResDeltaX
@@ -678,18 +679,18 @@ AlongStep:
     jsr PlotStep
     clc
 
-;; Adds the sine to the second error term and steps across the vector on carry.
-;; Also: DRAW13 (UNKN)
-AcrossStep:
+    ;; Adds the sine to the second error term and steps across the vector on carry.
+    ;; Also: DRAW13 (UNKN)
+    AcrossStep:
     lda HighResError+1
     adc HighResDeltaY
     sta HighResError+1
     bcc CountScale
     jsr PlotStep::Across
 
-;; Repeats for the scale, then shifts to the byte's next vector.
-;; Also: DRAW14 (UNKN)
-CountScale:
+    ;; Repeats for the scale, then shifts to the byte's next vector.
+    ;; Also: DRAW14 (UNKN)
+    CountScale:
     dex
     bne AlongStep
     lda HighResDeltaX+1
@@ -701,9 +702,9 @@ CountScale:
     bne NextByte
     inc ShapePointerHigh
 
-;; Reads the next shape byte; zero ends the shape.
-;; Also: DRAW15 (UNKN)
-NextByte:
+    ;; Reads the next shape byte; zero ends the shape.
+    ;; Also: DRAW15 (UNKN)
+    NextByte:
     lda (ShapePointer,x)
     bne NextVector
     rts
@@ -745,18 +746,18 @@ NextByte:
     stx CollisionCount
     lda (ShapePointer,x)
 
-;; Takes the next three-bit vector and starts its error terms and scale count.
-;; Also: XDRAW2 (UNKN)
-NextVector:
+    ;; Takes the next three-bit vector and starts its error terms and scale count.
+    ;; Also: XDRAW2 (UNKN)
+    NextVector:
     sta HighResDeltaX+1
     ldx #$80                        ; one half
     stx HighResError
     stx HighResError+1
     ldx ShapeScale
 
-;; Adds the cosine to the first error term and steps along the vector on carry.
-;; Also: XDRAW3 (UNKN)
-AlongStep:
+    ;; Adds the cosine to the first error term and steps along the vector on carry.
+    ;; Also: XDRAW3 (UNKN)
+    AlongStep:
     lda HighResError
     sec
     adc HighResDeltaX
@@ -765,18 +766,18 @@ AlongStep:
     jsr XorStep
     clc
 
-;; Adds the sine to the second error term and steps across the vector on carry.
-;; Also: XDRAW4 (UNKN)
-AcrossStep:
+    ;; Adds the sine to the second error term and steps across the vector on carry.
+    ;; Also: XDRAW4 (UNKN)
+    AcrossStep:
     lda HighResError+1
     adc HighResDeltaY
     sta HighResError+1
     bcc CountScale
     jsr XorStep::Across
 
-;; Repeats for the scale, then shifts to the byte's next vector.
-;; Also: XDRAW5 (UNKN)
-CountScale:
+    ;; Repeats for the scale, then shifts to the byte's next vector.
+    ;; Also: XDRAW5 (UNKN)
+    CountScale:
     dex
     bne AlongStep
     lda HighResDeltaX+1
@@ -788,9 +789,9 @@ CountScale:
     bne NextByte
     inc ShapePointerHigh
 
-;; Reads the next shape byte; zero ends the shape.
-;; Also: XDRAW6 (UNKN)
-NextByte:
+    ;; Reads the next shape byte; zero ends the shape.
+    ;; Also: XDRAW6 (UNKN)
+    NextByte:
     lda (ShapePointer,x)
     bne NextVector
     rts
@@ -816,9 +817,9 @@ NextByte:
     cpx #<HIGH_RES_COLUMNS
     bcs RejectHighResArgument
 
-;; Saves the column, requires a comma and reads the row.
-;; Also: HFNS1 (UNKN)
-ReadRow:
+    ;; Saves the column, requires a comma and reads the row.
+    ;; Also: HFNS1 (UNKN)
+    ReadRow:
     txa
     pha
     tya
@@ -868,9 +869,9 @@ ReadRow:
     lda ColorPatterns,x
     sta HighResColor
 
-;; Returns.
-;; Also: HCOLO1 (UNKN)
-Done:
+    ;; Returns.
+    ;; Also: HCOLO1 (UNKN)
+    Done:
     rts
 .endproc
 
@@ -893,16 +894,16 @@ ColorPatterns:
     jsr ReadHighResCoordinates
     jsr HighRes::Plot
 
-;; Returns unless the next token is `TO`.
-;; Also: HPLOT1 (UNKN)
-NextTo:
+    ;; Returns unless the next token is `TO`.
+    ;; Also: HPLOT1 (UNKN)
+    NextTo:
     jsr GetCurrentCharacter
     cmp #<TOKEN_TO
     bne HighRes::SetColor::Done
 
-;; Skips `TO`, reads the point and draws <HighRes::Line> to it.
-;; Also: HPLOT2 (UNKN)
-LineTo:
+    ;; Skips `TO`, reads the point and draws <HighRes::Line> to it.
+    ;; Also: HPLOT2 (UNKN)
+    LineTo:
     jsr CheckCharacter
     jsr ReadHighResCoordinates
     sty FacExponent
@@ -947,17 +948,17 @@ LineTo:
     beq Index
     bcs RejectHighResArgument
 
-;; Doubles the number for the offset's index, carrying into <ShapePointerHigh>.
-;; Also: SHNUM1 (UNKN)
-Index:
+    ;; Doubles the number for the offset's index, carrying into <ShapePointerHigh>.
+    ;; Also: SHNUM1 (UNKN)
+    Index:
     asl a
     bcc AddOffset
     inc ShapePointerHigh
     clc
 
-;; Adds the shape's offset to the table's address, then positions at `AT` if it is there.
-;; Also: SHNUM2 (UNKN)
-AddOffset:
+    ;; Adds the shape's offset to the table's address, then positions at `AT` if it is there.
+    ;; Also: SHNUM2 (UNKN)
+    AddOffset:
     tay
     lda (ShapePointer),y
     adc ShapePointer
@@ -974,9 +975,9 @@ AddOffset:
     jsr ReadHighResCoordinates
     jsr HighRes::Position
 
-;; Loads <ShapeRotation> and returns.
-;; Also: SHNUM3 (UNKN)
-Rotation:
+    ;; Loads <ShapeRotation> and returns.
+    ;; Also: SHNUM3 (UNKN)
+    Rotation:
     lda ShapeRotation
     rts
 .endproc

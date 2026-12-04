@@ -25,8 +25,8 @@
     ;; See: <EvaluateNumber>, <ConvertToAddress>, <ReadCommaAndByte>
     ;; Also: GETNUM (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ReadAddressAndByte
-    jsr EvaluateNumber
-    jsr ConvertToAddress
+        jsr EvaluateNumber
+        jsr ConvertToAddress
     .endproc
 
     ;; Requires a comma and reads the following byte expression.
@@ -35,8 +35,8 @@
     ;; See: <CheckComma>, <EvaluateByte>
     ;; Also: COMBYT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ReadCommaAndByte
-    jsr CheckComma
-    jmp EvaluateByte
+        jsr CheckComma
+        jmp EvaluateByte
     .endproc
 
     ;; Converts <Fac> to a 16-bit address in <PokeAddress>.
@@ -48,19 +48,19 @@
     ;; Errors: ILLEGAL QUANTITY for an exponent or sign rejected by this configuration
     ;; Also: GETADR (M6502, ASTIL, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
     .proc ConvertToAddress
-    .if rejectNegative
-        lda FacSign
-        bmi Functions::ToIllegalQuantityError
-    .endif
-    lda FacExponent
-    cmp #$91
-    bcs Functions::ToIllegalQuantityError
-    jsr Float::ToLongInteger
-    lda FacMantissa3
-    ldy FacMantissa4
-    sty PokeAddress
-    sta PokeAddress+1
-    rts
+        .if rejectNegative
+            lda FacSign
+            bmi Functions::ToIllegalQuantityError
+        .endif
+        lda FacExponent
+        cmp #$91
+        bcs Functions::ToIllegalQuantityError
+        jsr Float::ToLongInteger
+        lda FacMantissa3
+        ldy FacMantissa4
+        sty PokeAddress
+        sta PokeAddress+1
+        rts
     .endproc
 .endmacro
 
@@ -83,42 +83,42 @@
     ;; Errors: ILLEGAL QUANTITY if <ConvertToAddress> rejects the address
     ;; Also: PEEK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Peek
-    .if preserveAddress
-        lda PokeAddress+highFirst
-        pha
-        lda PokeAddress+1-highFirst
-        pha
-    .endif
-    jsr ConvertToAddress
-    ldy #$00
-    .if guardRom
-        cmp #>ROMLOC
-        bcc Fetch
-        cmp #>LASTWR
-        bcc ToReturnByte
-    .endif
-    .if padGuard
-        .repeat 8
-            nop
-        .endrepeat
-    .endif
+        .if preserveAddress
+            lda PokeAddress+highFirst
+            pha
+            lda PokeAddress+1-highFirst
+            pha
+        .endif
+        jsr ConvertToAddress
+        ldy #$00
+        .if guardRom
+            cmp #>ROMLOC
+            bcc Fetch
+            cmp #>LASTWR
+            bcc ToReturnByte
+        .endif
+        .if padGuard
+            .repeat 8
+                nop
+            .endrepeat
+        .endif
 
-;; Reads the byte at <PokeAddress> into A and Y.
-;; Also: GETCON (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Fetch:
-    lda (PokeAddress),y
-    tay
+        ;; Reads the byte at <PokeAddress> into A and Y.
+        ;; Also: GETCON (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Fetch:
+        lda (PokeAddress),y
+        tay
 
-;; Restores <PokeAddress> where selected, then jumps to <ReturnByte>; the ROM guard branches here with Y = 0.
-;; Also: DOSGFL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-ToReturnByte:
-    .if preserveAddress
-        pla
-        sta PokeAddress+1-highFirst
-        pla
-        sta PokeAddress+highFirst
-    .endif
-    jmp ReturnByte
+        ;; Restores <PokeAddress> where selected, then jumps to <ReturnByte>; the ROM guard branches here with Y = 0.
+        ;; Also: DOSGFL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        ToReturnByte:
+        .if preserveAddress
+            pla
+            sta PokeAddress+1-highFirst
+            pla
+            sta PokeAddress+highFirst
+        .endif
+        jmp ReturnByte
     .endproc
     .endscope
 
@@ -136,11 +136,11 @@ ToReturnByte:
     ;; See: <ReadAddressAndByte>
     ;; Also: POKE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Poke
-    jsr ReadAddressAndByte
-    txa
-    ldy #$00
-    sta (PokeAddress),y
-    rts
+        jsr ReadAddressAndByte
+        txa
+        ldy #$00
+        sta (PokeAddress),y
+        rts
     .endproc
     .endscope
 
@@ -163,32 +163,32 @@ ToReturnByte:
     ;; See: <ReadAddressAndByte>, <ReadCommaAndByte>, <Statements::Wait::StoreMask>
     ;; Also: FNWAIT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Wait
-    jsr ReadAddressAndByte
-    stx WaitAndMask
-    ldx #$00
-    jsr GetCurrentCharacter
-    beq defaultTarget
-    jsr ReadCommaAndByte
+        jsr ReadAddressAndByte
+        stx WaitAndMask
+        ldx #$00
+        jsr GetCurrentCharacter
+        beq defaultTarget
+        jsr ReadCommaAndByte
 
-;; Stores X as <WaitXorMask>; the hidden-message extension (BASIC 2's, and BASIC 1's when `WAIT_EASTER_EGG` is 1)
-;; continues here.
-;; Also: STORDO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-StoreMask:
-    stx WaitXorMask
-    ldy #$00
+        ;; Stores X as <WaitXorMask>; the hidden-message extension (BASIC 2's, and BASIC 1's when `WAIT_EASTER_EGG` is
+        ;; 1) continues here.
+        ;; Also: STORDO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        StoreMask:
+        stx WaitXorMask
+        ldy #$00
 
-;; The polling loop.
-;; Also: WAITER (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Poll:
-    lda (PokeAddress),y
-    eor WaitXorMask
-    and WaitAndMask
-    beq Poll
+        ;; The polling loop.
+        ;; Also: WAITER (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Poll:
+        lda (PokeAddress),y
+        eor WaitXorMask
+        and WaitAndMask
+        beq Poll
 
-;; Returns; <Float::AlignAndAdd> branches here as its own return.
-;; Also: ZERRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Done:
-    rts
+        ;; Returns; <Float::AlignAndAdd> branches here as its own return.
+        ;; Also: ZERRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Done:
+        rts
     .endproc
     .endscope
 

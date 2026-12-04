@@ -27,9 +27,9 @@
     sty SpecCharacter
     sty RepeatCount
 
-;; Skips commas, or at the image's end returns to the caller's caller.
-;; Also: UCOMA (BB13)
-SkipCommas:
+    ;; Skips commas, or at the image's end returns to the caller's caller.
+    ;; Also: UCOMA (BB13)
+    SkipCommas:
     jsr ReadNonSpace
     bne Take
     cmp #','
@@ -38,32 +38,32 @@ SkipCommas:
     pla
     rts
 
-;; Takes a digit of the count, or goes on to a format character.
-;; In: A = the character, carry = clear for a digit
-;; Also: UGOT1 (BB13)
-Take:
+    ;; Takes a digit of the count, or goes on to a format character.
+    ;; In: A = the character, carry = clear for a digit
+    ;; Also: UGOT1 (BB13)
+    Take:
     bcs FormatCharacter
     ldx SpecCharacter
     beq AddDigit                            ; nothing yet
     cpx #COUNT_MARK                         ; only digits so far?
     bne Back                                ; no: a digit after a format character ends it
 
-;; Adds a digit to the count: <RepeatCount> times 10, plus the digit.
-;; Also: UG1STD (BB13)
-AddDigit:
+    ;; Adds a digit to the count: <RepeatCount> times 10, plus the digit.
+    ;; Also: UG1STD (BB13)
+    AddDigit:
     ldy RepeatCount
     cpy #COUNT_LIMIT                        ; would RepeatCount times 10 pass 255?
     bcc TimesTen
 
-;; Frees the mask and ends the statement with an illegal quantity error.
-;; See: <FreeMask>, <IllegalQuantityError>
-;; Also: UIQERR (BB13)
-FreeMaskThenIllegalQuantity:
+    ;; Frees the mask and ends the statement with an illegal quantity error.
+    ;; See: <FreeMask>, <IllegalQuantityError>
+    ;; Also: UIQERR (BB13)
+    FreeMaskThenIllegalQuantity:
     jsr FreeMask
     jmp IllegalQuantityError
 
-;; Multiplies the count by 10 and adds the digit.
-TimesTen:
+    ;; Multiplies the count by 10 and adds the digit.
+    TimesTen:
     ldx #COUNT_MARK
     stx SpecCharacter                       ; marks digits read
     tya
@@ -80,53 +80,53 @@ TimesTen:
     bcs FreeMaskThenIllegalQuantity         ; past 255
     sta RepeatCount
 
-;; Takes the next character of the image.
-;; Also: UGNXTC (BB13)
-NextCharacter:
+    ;; Takes the next character of the image.
+    ;; Also: UGNXTC (BB13)
+    NextCharacter:
     jsr ReadNonSpace
     beq LookUp                              ; the end of the field
     bne Take
 
-;; Backs up so the character that ended the field is read again by the next call.
-;; Also: UGVAL (BB13)
-Back:
+    ;; Backs up so the character that ended the field is read again by the next call.
+    ;; Also: UGVAL (BB13)
+    Back:
     dec ImageIndex
 
-;; Looks the format character up in <FormatCharacters>, in upper case, and returns its type.
-;; Also: UGEND (BB13)
-LookUp:
+    ;; Looks the format character up in <FormatCharacters>, in upper case, and returns its type.
+    ;; Also: UGEND (BB13)
+    LookUp:
     lda SpecCharacter
     cmp #'Z'+1
     bcc Search
     sbc #LOWER_CASE_BIT                     ; lower case to upper
-Search:
+    Search:
     ldy #FORMAT_CHARACTER_COUNT-1
 
-;; Compares the next entry, from the last.
-;; Also: UVALOOP (BB13)
-SearchLoop:
+    ;; Compares the next entry, from the last.
+    ;; Also: UVALOOP (BB13)
+    SearchLoop:
     cmp a:FormatCharacters,Y
     beq Found
     dey
     bpl SearchLoop
 
-;; Frees the mask and ends the statement with a syntax error.
-;; See: <FreeMask>, <ToSyntaxError>
-;; Also: UGERRX (BB13)
-FreeMaskThenSyntaxError:
+    ;; Frees the mask and ends the statement with a syntax error.
+    ;; See: <FreeMask>, <ToSyntaxError>
+    ;; Also: UGERRX (BB13)
+    FreeMaskThenSyntaxError:
     jsr FreeMask
     jmp ToSyntaxError
 
-;; Returns the type of the format character found at Y.
-;; Also: UGETND (BB13)
-Found:
+    ;; Returns the type of the format character found at Y.
+    ;; Also: UGETND (BB13)
+    Found:
     lda a:FormatTypes,Y
     rts
 
-;; Takes a format character: the first, the one after a count, or another of a run.
-;; In: A = the character
-;; Also: UDLCHR (BB13)
-FormatCharacter:
+    ;; Takes a format character: the first, the one after a count, or another of a run.
+    ;; In: A = the character
+    ;; Also: UDLCHR (BB13)
+    FormatCharacter:
     ldy SpecCharacter
     beq First
     cpy #COUNT_MARK                         ; after a count?
@@ -135,23 +135,23 @@ FormatCharacter:
     beq FreeMaskThenIllegalQuantity         ; a count of 0
     bne Record
 
-;; Takes the first format character, with a count of 1.
-;; Also: U1STDL (BB13)
-First:
+    ;; Takes the first format character, with a count of 1.
+    ;; Also: U1STDL (BB13)
+    First:
     ldy #1
     sty RepeatCount
 
-;; Records the format character; a quote ends the reading, as a literal follows it.
-;; Also: USETDL (BB13)
-Record:
+    ;; Records the format character; a quote ends the reading, as a literal follows it.
+    ;; Also: USETDL (BB13)
+    Record:
     sta SpecCharacter
     cmp #'"'
     beq LookUp
     bne NextCharacter
 
-;; Counts another of the same format character, or ends the field at a different one.
-;; Also: UDLCK (BB13)
-Run:
+    ;; Counts another of the same format character, or ends the field at a different one.
+    ;; Also: UDLCK (BB13)
+    Run:
     cmp SpecCharacter
     bne Back
     cmp #'"'
@@ -230,9 +230,9 @@ CommaFlags:
     stx NextHalf                            ; the high digit first
     inx
 
-;; Takes the next digit.
-;; Also: UHLOOP (BB13)
-Loop:
+    ;; Takes the next digit.
+    ;; Also: UHLOOP (BB13)
+    Loop:
     lda FacDecimalDigits,X
     bit NextHalf
     bpl LowDigit
@@ -243,16 +243,16 @@ Loop:
     lsr
     bpl Digit
 
-;; Takes the low digit; the next byte's high digit comes next.
-;; Also: UPUSELOW (BB13)
-LowDigit:
+    ;; Takes the low digit; the next byte's high digit comes next.
+    ;; Also: UPUSELOW (BB13)
+    LowDigit:
     dec NextHalf                            ; the high digit of the next byte next
     inx
     and #$0F
 
-;; Stores the digit, or drops a leading zero.
-;; Also: UPUSEA (BB13)
-Digit:
+    ;; Stores the digit, or drops a leading zero.
+    ;; Also: UPUSEA (BB13)
+    Digit:
     cpy #DIGITS_START+1
     bcs Store                               ; past the first digit, zeros count
     cmp #0
@@ -261,9 +261,9 @@ Digit:
     dec ArrayElementFound
     bne Loop                                ; always, but for a positive zero's 20th
 
-;; Stores the digit.
-;; Also: UGTABYT (BB13)
-Store:
+    ;; Stores the digit.
+    ;; Also: UGTABYT (BB13)
+    Store:
     sta UsingDigits,Y
     iny
     cpy #DIGITS_END
@@ -308,11 +308,11 @@ Store:
     jsr FreeMask
     jmp IllegalQuantityError
 
-;; Fills in a fixed sign, then edits the field: with an exponent at <FormatScientific>, otherwise here.
-;;
-;; With commas, the places before the point are cut to the digits they hold once the commas take their places.
-;; Also: UROKNOW (BB13)
-InRange:
+    ;; Fills in a fixed sign, then edits the field: with an exponent at <FormatScientific>, otherwise here.
+    ;;
+    ;; With commas, the places before the point are cut to the digits they hold once the commas take their places.
+    ;; Also: UROKNOW (BB13)
+    InRange:
     jsr FillFixedSign
     ldy #0
     sty CommaCounter
@@ -321,7 +321,7 @@ InRange:
     bit SpecParts
     beq CheckCommas
     jmp FormatScientific
-CheckCommas:
+    CheckCommas:
     bit FillCharacter
     bpl RoundFixed                          ; no commas
     lda DigitsBeforePoint
@@ -332,9 +332,9 @@ CheckCommas:
     bcc Quarter
     sbc #1                                  ; one off a count that is not a multiple of 4
 
-;; Takes a quarter of the count: the places the commas take.
-;; Also: UNOSBC1 (BB13)
-Quarter:
+    ;; Takes a quarter of the count: the places the commas take.
+    ;; Also: UNOSBC1 (BB13)
+    Quarter:
     lsr
     lsr                                     ; the places the commas take
     sta DigitsBeforePoint
@@ -343,9 +343,9 @@ Quarter:
     sbc DigitsBeforePoint
     sta DigitsBeforePoint
 
-;; Rounds the number at the last decimal place shown and checks the digits before the point fit.
-;; Also: UNOCMAS (BB13)
-RoundFixed:
+    ;; Rounds the number at the last decimal place shown and checks the digits before the point fit.
+    ;; Also: UNOCMAS (BB13)
+    RoundFixed:
     lda #<(0-1)
     sec
     sbc DigitsAfterPoint                    ; the power of ten of the first place dropped
@@ -358,39 +358,39 @@ RoundFixed:
     cmp DigitsBeforePoint
     bcc WriteWhole
 
-;; Fills the field with `!`, for a number that doesn't fit, and prints it.
-;; Also: UTOOBIG (BB13)
-TooBig:
+    ;; Fills the field with `!`, for a number that doesn't fit, and prints it.
+    ;; Also: UTOOBIG (BB13)
+    TooBig:
     lda #'!'
     ldy MaskIndex
 
-;; Fills the next place, from the last.
-;; Also: UEXLOOP (BB13)
-TooBigLoop:
+    ;; Fills the next place, from the last.
+    ;; Also: UEXLOOP (BB13)
+    TooBigLoop:
     dey
     bmi TooBigDone
     sta (MaskPointer),Y
     bne TooBigLoop                          ; always
 
-;; Prints the field.
-;; Also: UEXDONE (BB13)
-TooBigDone:
+    ;; Prints the field.
+    ;; Also: UEXDONE (BB13)
+    TooBigDone:
     jmp PrintField
 
-;; Writes the digits before the point, right to left from the units place, with a comma every three digits when
-;; asked; the units place shows 0 for a number below 1.
-;; Also: UDOLEFT (BB13)
-WriteWhole:
+    ;; Writes the digits before the point, right to left from the units place, with a comma every three digits when
+    ;; asked; the units place shows 0 for a number below 1.
+    ;; Also: UDOLEFT (BB13)
+    WriteWhole:
     lda DigitsBeforePoint
     bne HasWholePlaces
     jmp WriteFraction                       ; no places before the point
-HasWholePlaces:
+    HasWholePlaces:
     ldx #$FF
     ldy UnitsIndex
 
-;; Writes the next place, from the units.
-;; Also: ULEFTLP (BB13)
-WholeLoop:
+    ;; Writes the next place, from the units.
+    ;; Also: ULEFTLP (BB13)
+    WholeLoop:
     inx
     cpx DigitsBeforePoint
     bcs FloatingSigns                       ; every place is done
@@ -400,9 +400,9 @@ WholeLoop:
     bne MinusSign                           ; past the first digit
     lda #'0'                                ; the units place
 
-;; Puts in a comma first, every three digits.
-;; Also: UDOADIG (BB13)
-PlaceDigit:
+    ;; Puts in a comma first, every three digits.
+    ;; Also: UDOADIG (BB13)
+    PlaceDigit:
     bit FillCharacter
     bpl StoreWhole                          ; no commas
     pha
@@ -415,25 +415,25 @@ PlaceDigit:
     lda #0
     sta CommaCounter
 
-;; Counts the digit toward the next comma.
-;; Also: UINCMA (BB13)
-CountComma:
+    ;; Counts the digit toward the next comma.
+    ;; Also: UINCMA (BB13)
+    CountComma:
     inc CommaCounter
     pla
 
-;; Stores the digit.
-;; Also: USTALFT (BB13)
-StoreWhole:
+    ;; Stores the digit.
+    ;; Also: USTALFT (BB13)
+    StoreWhole:
     sta (MaskPointer),Y
     dey
     bpl WholeLoop
 
-;; Puts a minus sign before a negative number whose image has no sign, in a spare digit place; with no place left the
-;; number doesn't fit (-123 through `###` prints `!!!`). When another place of the mask comes before the digits, as a
-;; `$` does, <WholeLoop> goes past this to <FloatingSigns> and the sign is dropped: -123 through `$###` prints `$123`
-;; (Apple's code as found, seen on the emulated Apple III).
-;; Also: UDOISGN (BB13)
-MinusSign:
+    ;; Puts a minus sign before a negative number whose image has no sign, in a spare digit place; with no place left
+    ;; the number doesn't fit (-123 through `###` prints `!!!`). When another place of the mask comes before the digits,
+    ;; as a `$` does, <WholeLoop> goes past this to <FloatingSigns> and the sign is dropped: -123 through `$###` prints
+    ;; `$123` (Apple's code as found, seen on the emulated Apple III).
+    ;; Also: UDOISGN (BB13)
+    MinusSign:
     lda #FIELD_SIGN
     bit SpecParts
     bne FloatingSigns                       ; the image has a sign
@@ -447,10 +447,10 @@ MinusSign:
     sta (MaskPointer),Y
     dey
 
-;; Writes the floating `$` and sign before the digits, right to left in the order the image gave them, from the bits
-;; of <FloatingSymbols>: <FLOAT_DOLLAR_AFTER_SIGN>, <FLOAT_SIGN>, then <FLOAT_DOLLAR>.
-;; Also: UDOFLTS (BB13)
-FloatingSigns:
+    ;; Writes the floating `$` and sign before the digits, right to left in the order the image gave them, from the bits
+    ;; of <FloatingSymbols>: <FLOAT_DOLLAR_AFTER_SIGN>, <FLOAT_SIGN>, then <FLOAT_DOLLAR>.
+    ;; Also: UDOFLTS (BB13)
+    FloatingSigns:
     lda FloatingSymbols
     and #FLOAT_DOLLAR_AFTER_SIGN | FLOAT_SIGN | FLOAT_DOLLAR
     beq FillLeft
@@ -463,9 +463,9 @@ FloatingSigns:
     dey
     txa
 
-;; Writes a floating sign: `-` for a negative number, `+` for a positive one when the image asks for one.
-;; Also: UNODL1 (BB13)
-CheckSign:
+    ;; Writes a floating sign: `-` for a negative number, `+` for a positive one when the image asks for one.
+    ;; Also: UNODL1 (BB13)
+    CheckSign:
     asl
     bcc CheckDollar
     tax
@@ -477,38 +477,38 @@ CheckSign:
     bcc SignDone                            ; positive, and no + asked for
     lda #'+'
 
-;; Stores the sign.
-;; Also: USTORMI (BB13)
-StoreSign:
+    ;; Stores the sign.
+    ;; Also: USTORMI (BB13)
+    StoreSign:
     sta (MaskPointer),Y
     dey
 
-;; Goes on to a floating $ before the sign.
-;; Also: USKPSI (BB13)
-SignDone:
+    ;; Goes on to a floating $ before the sign.
+    ;; Also: USKPSI (BB13)
+    SignDone:
     txa
 
-;; Writes a floating $ before the sign, or with none.
-;; Also: UNOSIGN (BB13)
-CheckDollar:
+    ;; Writes a floating $ before the sign, or with none.
+    ;; Also: UNOSIGN (BB13)
+    CheckDollar:
     asl
     bcc FillLeft
     lda #'$'
     sta (MaskPointer),Y
     dey
 
-;; Fills the digit places left before the number with the fill character: a space, `0` or `*`.
-;; Also: UDOFILL (BB13)
-FillLeft:
+    ;; Fills the digit places left before the number with the fill character: a space, `0` or `*`.
+    ;; Also: UDOFILL (BB13)
+    FillLeft:
     tya
     bmi WriteFraction
     lda FillCharacter
     and #$FF ^ FILL_COMMAS                  ; without the comma flag
     tax
 
-;; Fills the next place, until one that is not a digit place.
-;; Also: UFILLP (BB13)
-FillLoop:
+    ;; Fills the next place, until one that is not a digit place.
+    ;; Also: UFILLP (BB13)
+    FillLoop:
     lda (MaskPointer),Y
     bne WriteFraction                       ; not a digit place
     txa
@@ -516,9 +516,9 @@ FillLoop:
     dey
     bpl FillLoop
 
-;; Writes the digits after the point: the number's own places, or with an exponent its next digits.
-;; Also: URIGHTS (BB13)
-WriteFraction:
+    ;; Writes the digits after the point: the number's own places, or with an exponent its next digits.
+    ;; Also: URIGHTS (BB13)
+    WriteFraction:
     lda DigitsAfterPoint
     beq WriteExponent
     ldy PointIndex
@@ -529,9 +529,9 @@ WriteFraction:
     sbc DigitsAfterPoint
     sta DigitsAfterPoint                    ; the power of ten of the last place
 
-;; Writes the next place.
-;; Also: URITLOP (BB13)
-FractionLoop:
+    ;; Writes the next place.
+    ;; Also: URITLOP (BB13)
+    FractionLoop:
     dex
     cpx DigitsAfterPoint
     bcc WriteExponent
@@ -543,30 +543,30 @@ FractionLoop:
     lda #'0'
     bpl StoreFraction
 
-;; Takes the next of the number's digits, for a field with an exponent.
-;; Also: UEXPTYP (BB13)
-NextOfDigits:
+    ;; Takes the next of the number's digits, for a field with an exponent.
+    ;; Also: UEXPTYP (BB13)
+    NextOfDigits:
     jsr NextDigit
 
-;; Stores the digit.
-;; Also: UDIGRIT (BB13)
-StoreFraction:
+    ;; Stores the digit.
+    ;; Also: UDIGRIT (BB13)
+    StoreFraction:
     sta (MaskPointer),Y
     iny
     jmp FractionLoop
 
-;; Writes the exponent at the image's first E: an upper-case E, the exponent's sign, and two digits, or one when the
-;; image has only three Es; an exponent that needs two digits there doesn't fit.
-;; Also: UDOEXP (BB13)
-WriteExponent:
+    ;; Writes the exponent at the image's first E: an upper-case E, the exponent's sign, and two digits, or one when the
+    ;; image has only three Es; an exponent that needs two digits there doesn't fit.
+    ;; Also: UDOEXP (BB13)
+    WriteExponent:
     lda #FIELD_EXPONENT
     bit SpecParts
     beq PrintField
     ldy #0
 
-;; Looks for the first E.
-;; Also: UDOEXP1 (BB13)
-FindE:
+    ;; Looks for the first E.
+    ;; Also: UDOEXP1 (BB13)
+    FindE:
     lda (MaskPointer),Y
     and #$FF ^ LOWER_CASE_BIT               ; upper case
     iny
@@ -579,24 +579,24 @@ FindE:
     bit FacExponent
     bpl StoreExponentSign
     lda #'-'
-StoreExponentSign:
+    StoreExponentSign:
     sta (MaskPointer),Y
     iny
     lda DecimalExponent
     ldx #0
     sec
 
-;; Counts the tens.
-;; Also: USBCLP (BB13)
-TensLoop:
+    ;; Counts the tens.
+    ;; Also: USBCLP (BB13)
+    TensLoop:
     sbc #10
     bcc Units
     inx                                     ; the tens
     bne TensLoop
 
-;; Takes the units, and checks the room for two digits.
-;; Also: UGOTHI (BB13)
-Units:
+    ;; Takes the units, and checks the room for two digits.
+    ;; Also: UGOTHI (BB13)
+    Units:
     adc #10                                 ; the units
     iny
     cpy MaskIndex                           ; room for two digits?
@@ -606,9 +606,9 @@ Units:
     beq UnitsDigit
     jmp TooBig
 
-;; Writes the tens digit.
-;; Also: UDO1STD (BB13)
-TwoDigits:
+    ;; Writes the tens digit.
+    ;; Also: UDO1STD (BB13)
+    TwoDigits:
     pha
     txa
     ora #'0'
@@ -616,16 +616,16 @@ TwoDigits:
     iny
     pla
 
-;; Writes the units digit.
-;; Also: UDO2NDD (BB13)
-UnitsDigit:
+    ;; Writes the units digit.
+    ;; Also: UDO2NDD (BB13)
+    UnitsDigit:
     ora #'0'
     sta (MaskPointer),Y
 
-;; Prints the field: the mask, <MaskIndex> characters, as a string.
-;; See: <Output::WriteString>
-;; Also: USENDIT (BB13)
-PrintField:
+    ;; Prints the field: the mask, <MaskIndex> characters, as a string.
+    ;; See: <Output::WriteString>
+    ;; Also: USENDIT (BB13)
+    PrintField:
     lda #0
     sta ValueType
     lda MaskPointer
@@ -672,10 +672,10 @@ EXPONENT_MAX = 99
     beq WholeDigits
     iny                                     ; after the sign
 
-;; Writes <DigitsBeforePoint> digits, then those after the point.
-;; In: Y = the first digit's place
-;; Also: UDOSCI1 (BB13)
-WholeDigits:
+    ;; Writes <DigitsBeforePoint> digits, then those after the point.
+    ;; In: Y = the first digit's place
+    ;; Also: UDOSCI1 (BB13)
+    WholeDigits:
     lda DigitsBeforePoint
     beq ToWriteFraction
     jsr NextDigit
@@ -684,46 +684,46 @@ WholeDigits:
     iny
     bne WholeDigits
 
-;; With no places before the point, the exponent is one higher.
-;; Also: UDOSCI0 (BB13)
-NoWholePlaces:
+    ;; With no places before the point, the exponent is one higher.
+    ;; Also: UDOSCI0 (BB13)
+    NoWholePlaces:
     sec
     jsr RaiseExponent
 
-;; Writes the digits after the point.
-;; Also: UDOSCI2 (BB13)
-ToWriteFraction:
+    ;; Writes the digits after the point.
+    ;; Also: UDOSCI2 (BB13)
+    ToWriteFraction:
     jmp FormatNumber::WriteFraction
 
-;; Engineering notation: lowers the exponent to a multiple of three, which leaves one to three digits before the
-;; point, and puts the floating sign and the fill character in the places left before them.
-;;
-;; Only one place gets the fill character (a bug of the original): the fill loop doesn't step Y, so after filling a
-;; place it finds it filled and stops, and any place further left keeps its zero byte. A floating sign's place keeps
-;; its zero byte too for a positive number without `+`, as the fill starts left of it.
-;; Also: UENGNOT (BB13)
-Engineering:
+    ;; Engineering notation: lowers the exponent to a multiple of three, which leaves one to three digits before the
+    ;; point, and puts the floating sign and the fill character in the places left before them.
+    ;;
+    ;; Only one place gets the fill character (a bug of the original): the fill loop doesn't step Y, so after filling a
+    ;; place it finds it filled and stops, and any place further left keeps its zero byte. A floating sign's place keeps
+    ;; its zero byte too for a positive number without `+`, as the fill starts left of it.
+    ;; Also: UENGNOT (BB13)
+    Engineering:
     lda FacExponent
 
-;; Adds 3 to a negative exponent until it is not.
-;; Also: UMOD3LP (BB13)
-ModLoop:
+    ;; Adds 3 to a negative exponent until it is not.
+    ;; Also: UMOD3LP (BB13)
+    ModLoop:
     bpl CheckMod
     clc
     adc #ENGINEERING_STEP
     bmi ModLoop
 
-;; Takes 3 off until the remainder is below 3.
-;; Also: UCHKMD3 (BB13)
-CheckMod:
+    ;; Takes 3 off until the remainder is below 3.
+    ;; Also: UCHKMD3 (BB13)
+    CheckMod:
     cmp #ENGINEERING_STEP
     bcc GotMod
     sbc #ENGINEERING_STEP
     bne ModLoop
 
-;; Lowers the exponent by the remainder, which is the count of digits before the point less one.
-;; Also: UGOTMOD (BB13)
-GotMod:
+    ;; Lowers the exponent by the remainder, which is the count of digits before the point less one.
+    ;; Also: UGOTMOD (BB13)
+    GotMod:
     bit FacExponent                         ; the flags aren't used
     sta DigitsBeforePoint
     sta ExponentAdjustment
@@ -749,32 +749,32 @@ GotMod:
     bcc Fill
     lda #'+'
 
-;; Stores the floating sign.
-;; Also: USTORM (BB13)
-StoreSign:
+    ;; Stores the floating sign.
+    ;; Also: USTORM (BB13)
+    StoreSign:
     sta (MaskPointer),Y
 
-;; Fills the place before the digits, or the sign.
-;; Also: UDOEFIL (BB13)
-Fill:
+    ;; Fills the place before the digits, or the sign.
+    ;; Also: UDOEFIL (BB13)
+    Fill:
     dey
     bmi Digits
     lda FillCharacter
     and #$FF ^ FILL_COMMAS
     tax
 
-;; Fills the place, then finds it filled.
-;; Also: UDOEFLL (BB13)
-FillLoop:
+    ;; Fills the place, then finds it filled.
+    ;; Also: UDOEFLL (BB13)
+    FillLoop:
     lda (MaskPointer),Y
     bne Digits
     txa
     sta (MaskPointer),Y
     bne FillLoop                            ; and the place now reads filled
 
-;; Writes the digits from the place in <FirstDigitPlace>.
-;; Also: UDODIGS (BB13)
-Digits:
+    ;; Writes the digits from the place in <FirstDigitPlace>.
+    ;; Also: UDODIGS (BB13)
+    Digits:
     ldy FirstDigitPlace
     jmp WholeDigits
 .endproc
@@ -802,21 +802,21 @@ Digits:
     jsr PowerToIndex
     bmi Done
 
-;; Takes the digit's index from the first in A.
-;; Also: UGETITA (BB13)
-AtIndex:
+    ;; Takes the digit's index from the first in A.
+    ;; Also: UGETITA (BB13)
+    AtIndex:
     cmp #DIGITS_END
     bcc Read
     lda #'0'
 
-;; Returns.
-;; Also: UNODIGT (BB13)
-Done:
+    ;; Returns.
+    ;; Also: UNODIGT (BB13)
+    Done:
     rts
 
-;; Reads the digit.
-;; Also: UUSEIT (BB13)
-Read:
+    ;; Reads the digit.
+    ;; Also: UUSEIT (BB13)
+    Read:
     tax
     lda UsingDigits+DIGITS_START,X
     ora #'0'
@@ -852,9 +852,9 @@ Read:
     beq Done                                ; no sign
     ldy #NO_INDEX
 
-;; Looks at the mask's next place.
-;; Also: USIGNLP (BB13)
-Loop:
+    ;; Looks at the mask's next place.
+    ;; Also: USIGNLP (BB13)
+    Loop:
     iny
     cpy MaskIndex
     beq Done
@@ -866,23 +866,23 @@ Loop:
     lda #'+'
     bne Store
 
-;; Makes a `-` a space for a positive number.
-;; Also: UDOMSIN (BB13)
-Minus:
+    ;; Makes a `-` a space for a positive number.
+    ;; Also: UDOMSIN (BB13)
+    Minus:
     lda #' '
 
-;; Stores the sign, `-` for a negative number.
-;; Also: USTASIN (BB13)
-Store:
+    ;; Stores the sign, `-` for a negative number.
+    ;; Also: USTASIN (BB13)
+    Store:
     bit FacSign
     bpl StoreIt
     lda #'-'
-StoreIt:
+    StoreIt:
     sta (MaskPointer),Y
 
-;; Returns.
-;; Also: USGNRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: USGNRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -903,18 +903,18 @@ Done:
     adc RepeatCount
     sta FacExponent
 
-;; Puts the exponent's size in <DecimalExponent>.
-;; Also: UABSEXP (BB13)
-Magnitude:
+    ;; Puts the exponent's size in <DecimalExponent>.
+    ;; Also: UABSEXP (BB13)
+    Magnitude:
     lda FacExponent
     bpl Store
     eor #$FF
     clc
     adc #1
 
-;; Stores the size.
-;; Also: USTATEN (BB13)
-Store:
+    ;; Stores the size.
+    ;; Also: USTATEN (BB13)
+    Store:
     sta DecimalExponent
     rts
 .endproc
@@ -950,25 +950,25 @@ Store:
     bcs NoCarryOut                          ; past the digits
     tax
 
-;; Rounds at the place with index X.
-;; Also: UROUNDA (BB13)
-AtIndex:
+    ;; Rounds at the place with index X.
+    ;; Also: UROUNDA (BB13)
+    AtIndex:
     lda UsingDigits+DIGITS_START,X
     cmp #ROUND_UP_DIGIT
     bcc NoCarryOut+1                        ; below 5: carry clear, to the RTS
     lda #9                                  ; 9 plus the carry makes this place 0
     bcs AddCarry
 
-;; Carries into the place before.
-;; Also: UROUNDL (BB13)
-CarryLoop:
+    ;; Carries into the place before.
+    ;; Also: UROUNDL (BB13)
+    CarryLoop:
     dex
     bmi CarryOut                            ; carried out of the first digit
     lda UsingDigits+DIGITS_START,X
 
-;; Adds the carry to the place, in decimal.
-;; Also: UROUNDB (BB13)
-AddCarry:
+    ;; Adds the carry to the place, in decimal.
+    ;; Also: UROUNDB (BB13)
+    AddCarry:
     sed
     adc #0                                  ; plus the carry, in decimal
     cld
@@ -977,15 +977,15 @@ AddCarry:
     sta UsingDigits+DIGITS_START,X
     bcs CarryLoop
 
-;; Returns with carry clear: the exponent stands.
-;; Also: UROUNDX (BB13)
-NoCarryOut:
+    ;; Returns with carry clear: the exponent stands.
+    ;; Also: UROUNDX (BB13)
+    NoCarryOut:
     clc
     rts
 
-;; Makes the number 1 after a carry out of its first digit, the other places now 0, and returns with carry set.
-;; Also: UROUNDO (BB13)
-CarryOut:
+    ;; Makes the number 1 after a carry out of its first digit, the other places now 0, and returns with carry set.
+    ;; Also: UROUNDO (BB13)
+    CarryOut:
     lda #1
     sta UsingDigits+DIGITS_START
     rts

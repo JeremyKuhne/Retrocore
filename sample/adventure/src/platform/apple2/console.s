@@ -97,10 +97,10 @@ Waits:
     bne Character
     lda #RETURN
     bne Show
-Character:
+    Character:
     jsr Capital
     ora #HIGH_BIT
-Show:
+    Show:
     jsr CharacterOut
     lda SavedA
     ldx SavedX
@@ -117,10 +117,10 @@ Show:
     cpx #INPUT_SIZE
     bcc Fits
     ldx #INPUT_SIZE - 1
-Fits:
+    Fits:
     stx SavedX
     ldy #0
-NextCharacter:
+    NextCharacter:
     cpy SavedX
     beq Done
     lda InputBuffer,y
@@ -129,7 +129,7 @@ NextCharacter:
     sta InputLine,y
     iny
     bne NextCharacter
-Done:
+    Done:
     lda #0
     sta InputLine,y
     rts
@@ -145,7 +145,7 @@ Done:
     cmp #'z' + 1
     bcs Done
     and #$FF - LOWERCASE_BIT
-Done:
+    Done:
     rts
 .endproc
 
@@ -158,7 +158,7 @@ Done:
 .proc Pause
     lda #PAUSE_DELAYS
     sta Waits
-NextWait:
+    NextWait:
     lda #LONGEST_DELAY
     jsr Delay
     dec Waits

@@ -56,9 +56,9 @@ Done:
     lda FirmwareScratch
     cmp #'"'
 
-;; Returns.
-;; Also: GPX (IIEROM82)
-Done:
+    ;; Returns.
+    ;; Also: GPX (IIEROM82)
+    Done:
     rts
 .endproc
 
@@ -125,9 +125,9 @@ BELL_TOGGLES = $C0
 .proc Init
     lda #MODE_PASCAL
 
-;; Stores the mode from A, then starts.
-;; Also: PINIT2 (IIEROM82, IIETRM85)
-SetMode:
+    ;; Stores the mode from A, then starts.
+    ;; Also: PINIT2 (IIEROM82, IIETRM85)
+    SetMode:
     sta EightyColumns::Mode
     jsr FullWindow80
     jsr Setup
@@ -136,9 +136,9 @@ SetMode:
     ldx #PASCAL_NO_DEVICE
     rts
 
-;; A card answered: 80 columns, the window cleared and the cursor shown.
-;; Also: PIGOOD (IIEROM82, IIETRM85)
-CardPresent:
+    ;; A card answered: 80 columns, the window cleared and the cursor shown.
+    ;; Also: PIGOOD (IIEROM82, IIETRM85)
+    CardPresent:
     sta Store80On
     sta Columns80On
     sta AlternateCharactersOn
@@ -165,9 +165,9 @@ CardPresent:
     beq Done
     ldx #PASCAL10_READ_X
 
-;; Returns the key.
-;; Also: PREADRET2 (IIEROM82, IIETRM85)
-Done:
+    ;; Returns the key.
+    ;; Also: PREADRET2 (IIEROM82, IIETRM85)
+    Done:
     lda EightyColumns::CurrentCharacter
     rts
 .endproc
@@ -189,9 +189,9 @@ Done:
     and #MODE_GOTOXY
     beq NotGotoXY
 
-;; A GOTOXY's next character: its column first.
-;; Also: PWRITE2 (IIEROM82)
-GotoXY:
+    ;; A GOTOXY's next character: its column first.
+    ;; Also: PWRITE2 (IIEROM82)
+    GotoXY:
     lda EightyColumns::GotoXYColumn
     bpl Row
     lda EightyColumns::CurrentCharacter
@@ -200,9 +200,9 @@ GotoXY:
     sta EightyColumns::GotoXYColumn
     jmp Done
 
-;; The GOTOXY's line, then the cursor moved to it and the column, ending the GOTOXY.
-;; Also: GETY (IIEROM82)
-Row:
+    ;; The GOTOXY's line, then the cursor moved to it and the column, ending the GOTOXY.
+    ;; Also: GETY (IIEROM82)
+    Row:
     lda EightyColumns::CurrentCharacter
     sec
     sbc #GOTOXY_BIAS
@@ -216,9 +216,9 @@ Row:
     ; Always: the mode has MODE_PASCAL.
     bne Done
 
-;; Not in a GOTOXY: Control-^ starts one, another control character is performed, and any other is displayed.
-;; Also: PWRITE3 (IIEROM82)
-NotGotoXY:
+    ;; Not in a GOTOXY: Control-^ starts one, another control character is performed, and any other is displayed.
+    ;; Also: PWRITE3 (IIEROM82)
+    NotGotoXY:
     lda EightyColumns::CurrentCharacter
     cmp #CONTROL_CARET
     beq StartGotoXY
@@ -227,9 +227,9 @@ NotGotoXY:
     jsr Control::Perform
     jmp Done
 
-;; Control-^: sets <MODE_GOTOXY>, with the column not yet received.
-;; Also: STARTXY (IIEROM82, IIETRM85)
-StartGotoXY:
+    ;; Control-^: sets <MODE_GOTOXY>, with the column not yet received.
+    ;; Also: STARTXY (IIEROM82, IIETRM85)
+    StartGotoXY:
     lda EightyColumns::Mode
     ora #MODE_GOTOXY
     sta EightyColumns::Mode
@@ -237,9 +237,9 @@ StartGotoXY:
     sta EightyColumns::GotoXYColumn
     bmi Done
 
-;; Displays the character, in Pascal's current video, and moves the cursor right.
-;; Also: PWRITE4 (IIEROM82)
-Printable:
+    ;; Displays the character, in Pascal's current video, and moves the cursor right.
+    ;; Also: PWRITE4 (IIEROM82)
+    Printable:
     ora #TEXT_HIGH_BIT
     ldy EightyColumns::CursorColumn
     jsr Screen::StoreCharacter
@@ -254,15 +254,15 @@ Printable:
     ; Always: the window is wider than one column.
     bne Done
 
-;; At the window's right edge: a return and a line feed.
-;; Also: PWWRAP (IIEROM82)
-Wrap:
+    ;; At the window's right edge: a return and a line feed.
+    ;; Also: PWWRAP (IIEROM82)
+    Wrap:
     jsr Control::CarriageReturn
     jsr Control::LineFeed
 
-;; Shows the cursor again.
-;; Also: PWRITERET (IIEROM82, IIETRM85)
-Done:
+    ;; Shows the cursor again.
+    ;; Also: PWRITERET (IIEROM82, IIETRM85)
+    Done:
     jsr Screen::InvertCursor
     ldx #0
     rts
@@ -279,9 +279,9 @@ Done:
     bne Poll
     inc RandomSeedHigh
 
-;; Reads the keyboard.
-;; Also: GETK2 (IIEROM82, IIETRM85)
-Poll:
+    ;; Reads the keyboard.
+    ;; Also: GETK2 (IIEROM82, IIETRM85)
+    Poll:
     lda Keyboard
     bpl WaitForKey
     sta KeyboardStrobe
@@ -317,20 +317,20 @@ Poll:
     bcs Restore80Store
     sta Page2Off
 
-;; 80STORE off unless it was on.
-;; Also: STAY2 (IIEROM82, IIETRM85)
-Restore80Store:
+    ;; 80STORE off unless it was on.
+    ;; Also: STAY2 (IIEROM82, IIETRM85)
+    Restore80Store:
     bmi RestoreInterrupts
     sta Store80Off
 
-;; The interrupt flag back.
-;; Also: STAY80 (IIEROM82)
-RestoreInterrupts:
+    ;; The interrupt flag back.
+    ;; Also: STAY80 (IIEROM82)
+    RestoreInterrupts:
     plp
 
-;; Compares the byte read back with the one written.
-;; Also: TESTFAIL (IIEROM82)
-Compare:
+    ;; Compares the byte read back with the one written.
+    ;; Also: TESTFAIL (IIEROM82)
+    Compare:
     cmp #AUX_TEST_BYTE
     rts
 .endproc
@@ -350,21 +350,21 @@ Compare:
     clc
     bcc Calculate
 
-;; The same for the line in A.
-;; Also: BASCALC2 (IIEROM82)
-Row:
+    ;; The same for the line in A.
+    ;; Also: BASCALC2 (IIEROM82)
+    Row:
     sec
 
-;; Picks the line: A with the carry set, the firmware's otherwise.
-;; Also: BSCLC1 (IIEROM82)
-Calculate:
+    ;; Picks the line: A with the carry set, the firmware's otherwise.
+    ;; Also: BSCLC1 (IIEROM82)
+    Calculate:
     pha
     bcs FromA
     lda EightyColumns::CursorLine
 
-;; The high byte: page one's, plus the line's page.
-;; Also: BSCLC1A (IIEROM82)
-FromA:
+    ;; The high byte: page one's, plus the line's page.
+    ;; Also: BSCLC1A (IIEROM82)
+    FromA:
     pha
     lsr a
     and #TEXT_LINE_PAGE_BITS
@@ -379,9 +379,9 @@ FromA:
     ; The carry is set, so this adds TEXT_ODD_LINE.
     adc #TEXT_ODD_LINE - 1
 
-;; Stores the low byte and multiplies its third by five.
-;; Also: BSCLC2 (IIEROM82, IIETRM85)
-StoreLow:
+    ;; Stores the low byte and multiplies its third by five.
+    ;; Also: BSCLC2 (IIEROM82, IIETRM85)
+    StoreLow:
     sta TextBase
     asl a
     asl a
@@ -395,9 +395,9 @@ StoreLow:
     bpl AddLeft
     lsr a
 
-;; Adds the left edge, then lets interrupts in when the caller allowed them, outside Pascal.
-;; Also: BASCLC3 (IIEROM82), VTAB40 (IIETRM85)
-AddLeft:
+    ;; Adds the left edge, then lets interrupts in when the caller allowed them, outside Pascal.
+    ;; Also: BASCLC3 (IIEROM82), VTAB40 (IIETRM85)
+    AddLeft:
     plp
     adc TextBase
     sta TextBase
@@ -410,9 +410,9 @@ AddLeft:
     bne Done
     jsr RestoreAfterFirmware
 
-;; A back.
-;; Also: BASCLCX (IIEROM82)
-Done:
+    ;; A back.
+    ;; Also: BASCLCX (IIEROM82)
+    Done:
     pla
     rts
 .endproc
@@ -449,21 +449,21 @@ Done:
     lda HandlersHigh - CONTROL_G,y
     bne Handle
 
-;; No handler: the carry set.
-;; Also: CTLCHARX (IIEROM82, IIETRM85)
-NotHandled:
+    ;; No handler: the carry set.
+    ;; Also: CTLCHARX (IIEROM82, IIETRM85)
+    NotHandled:
     sec
     bcs Done
 
-;; Runs the handler, then the carry clear.
-;; Also: CTLGO (IIEROM82), CTLGO0 (IIETRM85)
-Handle:
+    ;; Runs the handler, then the carry clear.
+    ;; Also: CTLGO (IIEROM82), CTLGO0 (IIETRM85)
+    Handle:
     jsr Jump
     clc
 
-;; Y and A back.
-;; Also: CTLRET (IIEROM82, IIETRM85)
-Done:
+    ;; Y and A back.
+    ;; Also: CTLRET (IIEROM82, IIETRM85)
+    Done:
     pla
     tay
     pla
@@ -489,9 +489,9 @@ Done:
     jsr Pause
     ldy #BELL_TOGGLES
 
-;; Toggles the speaker once.
-;; Also: C8_BELL2 (UNKN), BELL2 (IIEROM82, IIETRM85)
-Click:
+    ;; Toggles the speaker once.
+    ;; Also: C8_BELL2 (UNKN), BELL2 (IIEROM82, IIETRM85)
+    Click:
     lda #BELL_HALF_CYCLE
     jsr Pause
     lda Speaker
@@ -510,14 +510,14 @@ Click:
 .proc Pause
     sec
 
-;; The outer count.
-;; Also: C8_WAIT2 (UNKN), WAIT2 (IIEROM82, IIETRM85)
-Outer:
+    ;; The outer count.
+    ;; Also: C8_WAIT2 (UNKN), WAIT2 (IIEROM82, IIETRM85)
+    Outer:
     pha
 
-;; The inner count.
-;; Also: C8_WAIT3 (UNKN), WAIT3 (IIEROM82, IIETRM85)
-Inner:
+    ;; The inner count.
+    ;; Also: C8_WAIT3 (UNKN), WAIT3 (IIEROM82, IIETRM85)
+    Inner:
     sbc #1
     bne Inner
     pla
@@ -533,16 +533,16 @@ Inner:
     bpl Done
     lda WindowWidth
 
-;; The last column of the line above.
-;; Also: BS40 (IIEROM82)
-PreviousLine:
+    ;; The last column of the line above.
+    ;; Also: BS40 (IIEROM82)
+    PreviousLine:
     sta EightyColumns::CursorColumn
     dec EightyColumns::CursorColumn
     jsr Up
 
-;; Returns.
-;; Also: BSDONE (IIEROM82, IIETRM85)
-Done:
+    ;; Returns.
+    ;; Also: BSDONE (IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc
 

@@ -91,32 +91,32 @@ WORD_SIZE = WORD_OPERATOR + 1
 ;; In: Stack = under the return address, the buffer's address, then the record's
 .proc IdSearch
 
-;; The return address, kept while <IdSearch> pulls its arguments from under it.
-Caller = Pointer
+    ;; The return address, kept while <IdSearch> pulls its arguments from under it.
+    Caller = Pointer
 
-;; The buffer's address.
-TextBuffer = Work3
+    ;; The buffer's address.
+    TextBuffer = Work3
 
-;; The record's address.
-Record = Work4
+    ;; The record's address.
+    Record = Work4
 
-;; The identifier's first character.
-Identifier = ReturnAddress
+    ;; The identifier's first character.
+    Identifier = ReturnAddress
 
-;; The identifier's first <ID_LENGTH> characters, in upper case and padded with spaces.
-Name = Mark
+    ;; The identifier's first <ID_LENGTH> characters, in upper case and padded with spaces.
+    Name = Mark
 
-;; The entry being compared.
-Entry = Work2
+    ;; The entry being compared.
+    Entry = Work2
 
-;; The entries still to compare, counting the one being compared.
-WordsLeft = Work1
+    ;; The entries still to compare, counting the one being compared.
+    WordsLeft = Work1
 
-;; The reserved word's token.
-Token = Procedure
+    ;; The reserved word's token.
+    Token = Procedure
 
-;; The reserved word's operator.
-Operator = Procedure + 1
+    ;; The reserved word's operator.
+    Operator = Procedure + 1
 
     ; Pull the return address, the buffer's address and the record's.
     pla
@@ -165,12 +165,12 @@ Operator = Procedure + 1
     bcs KeepFirst
     sec
     sbc #'a' - 'A'
-KeepFirst:
+    KeepFirst:
     sta Name
 
     ; Keep each letter or digit after it, a lower case letter raised, up to ID_LENGTH; skip "_", and stop at
     ; anything else.
-NextCharacter:
+    NextCharacter:
     iny
     lda (Identifier),y
     cmp #'a'
@@ -180,13 +180,13 @@ NextCharacter:
     sec
     sbc #'a' - 'A'
     jmp Keep
-NotLower:
+    NotLower:
     cmp #'0'
     bcc NotDigit
     cmp #'9' + 1
     bcs NotDigit
     bcc Keep
-NotDigit:
+    NotDigit:
     cmp #'A'
     bcc EndOfIdentifier
     cmp #'Z' + 1
@@ -194,7 +194,7 @@ NotDigit:
     cmp #'_'
     bne EndOfIdentifier
     beq NextCharacter
-Keep:
+    Keep:
     inx
     cpx #ID_LENGTH
     bcs NextCharacter
@@ -202,7 +202,7 @@ Keep:
     jmp NextCharacter
 
     ; Move the cursor on to the identifier's last character.
-EndOfIdentifier:
+    EndOfIdentifier:
     dey
     tya
     ldy #ID_CURSOR
@@ -232,7 +232,7 @@ EndOfIdentifier:
     ; Compare the entry's word with Name, from their second characters.
     ldx #0
     ldy #WORD_TEXT
-Compare:
+    Compare:
     inx
     iny
     lda (Entry),y
@@ -243,7 +243,7 @@ Compare:
     beq Found
 
     ; Go on to the next entry, unless that was the last.
-Mismatch:
+    Mismatch:
     dec WordsLeft
     beq NotFound
     ldx #0
@@ -254,11 +254,11 @@ Mismatch:
     sta Entry
     bcc NextEntry
     inc Entry+1
-NextEntry:
+    NextEntry:
     jmp Compare
 
     ; A reserved word: set the record's token and operator to its.
-Found:
+    Found:
     .assert WORD_TOKEN = WORD_TEXT + ID_LENGTH, "Found steps Y on from the word's last character."
     iny
     lda (Entry),y
@@ -281,7 +281,7 @@ Found:
     jmp Return
 
     ; Not a reserved word: set the record's token and operator for an identifier, and store Name.
-NotFound:
+    NotFound:
     .assert ID_OPERATOR = ID_TOKEN + 2 && ID_NAME = ID_OPERATOR + 2, "NotFound steps Y through the record."
     ldy #ID_TOKEN
     lda #0
@@ -297,7 +297,7 @@ NotFound:
     .assert IDENTIFIER_TOKEN = 0, "NotFound stores the token's 0 with the operator's high byte."
     ldy #ID_NAME + ID_LENGTH
     ldx #ID_LENGTH - 1
-StoreName:
+    StoreName:
     dey
     lda Name,x
     sta (Record),y
@@ -305,7 +305,7 @@ StoreName:
     bpl StoreName
 
     ; Put the return address back.
-Return:
+    Return:
     lda Caller+1
     pha
     lda Caller

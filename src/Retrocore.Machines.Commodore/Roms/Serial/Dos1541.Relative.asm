@@ -12,9 +12,9 @@
     jsr WriteBuffer
     jsr Jobs::Wait
 
-;; Clean, or written.
-;; Also: SCR1 (D1541)
-Clean:
+    ;; Clean, or written.
+    ;; Also: SCR1 (D1541)
+    Clean:
     rts
 .endproc
 .endscope
@@ -164,13 +164,13 @@ Clean:
 .proc ReadSideSector
     lda #JOB_READ
 
-;; Puts the command in A in <JobCommand>, takes the channel's side-sector buffer into X and, if the channel has one,
-;; starts the job (<Files::StartBlockJob::Start>). <WriteSideSector> branches here, and <ReadSideSector> falls into it.
-;; A channel with none has $FF, which is negative, so the branch is not taken and the routine falls on into
-;; <Files::StartBlockJob>, which would use the active buffer's header instead.
-;; In: A = <JOB_READ> or <JOB_WRITE>
-;; Also: RDS5 (D1541)
-SetCommand:
+    ;; Puts the command in A in <JobCommand>, takes the channel's side-sector buffer into X and, if the channel has one,
+    ;; starts the job (<Files::StartBlockJob::Start>). <WriteSideSector> branches here, and <ReadSideSector> falls into
+    ;; it. A channel with none has $FF, which is negative, so the branch is not taken and the routine falls on into
+    ;; <Files::StartBlockJob>, which would use the active buffer's header instead.
+    ;; In: A = <JOB_READ> or <JOB_WRITE>
+    ;; Also: RDS5 (D1541)
+    SetCommand:
     sta JobCommand
     ldx Channel
     lda ChannelSideSector,x
@@ -197,16 +197,16 @@ SetCommand:
     lda DriveNumber
     sta LastJobs,x
 
-;; ...clears its dirty bit (<MarkClean>) and takes the buffer's number into X...
-;; Also: SJ20 (D1541)
-ClearDirty:
+    ;; ...clears its dirty bit (<MarkClean>) and takes the buffer's number into X...
+    ;; Also: SJ20 (D1541)
+    ClearDirty:
     jsr MarkClean
     jsr GetActiveBuffer
     tax
 
-;; ...and starts the job in <JobCommand> on buffer X, with the drive of its last job (<Jobs::StartOnLastDrive>).
-;; Also: SJ30 (D1541)
-Start:
+    ;; ...and starts the job in <JobCommand> on buffer X, with the drive of its last job (<Jobs::StartOnLastDrive>).
+    ;; Also: SJ30 (D1541)
+    Start:
     jmp Jobs::StartOnLastDrive
 .endproc
 
@@ -244,9 +244,9 @@ Start:
     tay
     dey
 
-;; Each byte, last first.
-;; Also: B02 (D1541)
-NextByte:
+    ;; Each byte, last first.
+    ;; Also: B02 (D1541)
+    NextByte:
     lda (Temporary),y
     sta (Temporary+2),y
     dey
@@ -267,9 +267,9 @@ NextByte:
     sta Temporary
     tay
 
-;; Each of the 256 bytes.
-;; Also: CB10 (D1541)
-NextByte:
+    ;; Each of the 256 bytes.
+    ;; Also: CB10 (D1541)
+    NextByte:
     sta (Temporary),y
     iny
     bne NextByte
@@ -337,16 +337,16 @@ NextByte:
     jsr TestSideSector
     bpl InRange
 
-;; Past the end: points at the last entry (<SeekEnd>), V set.
-;; Also: SSP10 (D1541)
-OutOfRange:
+    ;; Past the end: points at the last entry (<SeekEnd>), V set.
+    ;; Also: SSP10 (D1541)
+    OutOfRange:
     jsr SeekEnd
     bit BitOverflow
     rts
 
-;; In the file: the pointer at <SideSectorIndex>, V clear.
-;; Also: SSP20 (D1541)
-InRange:
+    ;; In the file: the pointer at <SideSectorIndex>, V clear.
+    ;; Also: SSP20 (D1541)
+    InRange:
     lda SideSectorIndex
     jsr SetSideSectorPointer
     bit BitNeither
@@ -367,11 +367,11 @@ InRange:
     sta JobNumber
     lda #JOB_WRITE
 
-;; The command, with the drive from the channel's file type, into <JobCommand>, and the track and sector into the
-;; buffer's header; then <Jobs::Run::Repeat> starts the job and waits. Only <ReadLinkedSideSector>'s first path reaches
-;; it: the write path before it is dead code (Q4).
-;; Also: IBOP (D1541)
-StartJob:
+    ;; The command, with the drive from the channel's file type, into <JobCommand>, and the track and sector into the
+    ;; buffer's header; then <Jobs::Run::Repeat> starts the job and waits. Only <ReadLinkedSideSector>'s first path
+    ;; reaches it: the write path before it is dead code (Q4).
+    ;; Also: IBOP (D1541)
+    StartJob:
     pha
     lda ChannelFileType,x
     and #$01
@@ -411,9 +411,9 @@ StartJob:
     lda #POINTERS_PER_SIDE_SECTOR
     jsr AddToCount
 
-;; Where callers enter: counts X down, adding 120 for each, then the entries and the side sectors' blocks.
-;; Also: SSCALC (D1541)
-Start:
+    ;; Where callers enter: counts X down, adding 120 for each, then the entries and the side sectors' blocks.
+    ;; Also: SSCALC (D1541)
+    Start:
     dex
     bpl CountBlocks
     lda Temporary3
@@ -435,9 +435,9 @@ Start:
     bcc Done
     inc Temporary2
 
-;; No carry out of the low byte.
-;; Also: ADDRTS (D1541)
-Done:
+    ;; No carry out of the low byte.
+    ;; Also: ADDRTS (D1541)
+    Done:
     rts
 .endproc
 
@@ -460,16 +460,16 @@ Done:
     bit BitNeither
     rts
 
-;; In the buffer, but the entry is empty: past the end.
-;; Also: ST10 (D1541)
-PastEnd:
+    ;; In the buffer, but the entry is empty: past the end.
+    ;; Also: ST10 (D1541)
+    PastEnd:
     bit BitNegative
     rts
 
-;; Another side sector: looks for its link in the buffer's table of side sectors (byte 4 on). Leaves <BufferPointer> at
-;; $xx04 and Y = twice the number, ready for <ReadLinkedSideSector>.
-;; Also: ST20 (D1541)
-NotLoaded:
+    ;; Another side sector: looks for its link in the buffer's table of side sectors (byte 4 on). Leaves <BufferPointer>
+    ;; at $xx04 and Y = twice the number, ready for <ReadLinkedSideSector>.
+    ;; Also: ST20 (D1541)
+    NotLoaded:
     lda SideSectorNumber
     cmp #SIDE_SECTOR_COUNT
     bcs NoSuchSideSector
@@ -480,15 +480,15 @@ NotLoaded:
     lda (BufferPointer),y
     bne Exists
 
-;; The number is 6 or more, or has no link: past the end.
-;; Also: ST30 (D1541)
-NoSuchSideSector:
+    ;; The number is 6 or more, or has no link: past the end.
+    ;; Also: ST30 (D1541)
+    NoSuchSideSector:
     bit BitBoth
     rts
 
-;; It exists, but is not in the buffer.
-;; Also: ST40 (D1541)
-Exists:
+    ;; It exists, but is not in the buffer.
+    ;; Also: ST40 (D1541)
+    Exists:
     bit BitOverflow
     rts
 .endproc
@@ -506,9 +506,9 @@ Exists:
     bpl StripDirty
     lda ChannelSecondBuffer,x
 
-;; Takes the dirty bit off.
-;; Also: GA1 (D1541)
-StripDirty:
+    ;; Takes the dirty bit off.
+    ;; Also: GA1 (D1541)
+    StripDirty:
     and #$BF
     rts
 .endproc
@@ -529,9 +529,9 @@ StripDirty:
     sta ActiveBufferSlot
     lda ChannelSecondBuffer,x
 
-;; The buffer number, with N and V from the byte's top bits.
-;; Also: GA3 (D1541)
-TestFlags:
+    ;; The buffer number, with N and V from the byte's top bits.
+    ;; Also: GA3 (D1541)
+    TestFlags:
     sta Temporary1
     and #$1F
     bit Temporary1
@@ -547,9 +547,9 @@ TestFlags:
     bmi Test
     lda ChannelSecondBuffer,x
 
-;; Compares with $FF, the byte for none.
-;; Also: GI10 (D1541)
-Test:
+    ;; Compares with $FF, the byte for none.
+    ;; Also: GI10 (D1541)
+    Test:
     cmp #$FF
     rts
 .endproc
@@ -565,9 +565,9 @@ Test:
     sta ChannelBuffer,x
     rts
 
-;; The first slot is the active one: into the second.
-;; Also: PI1 (D1541)
-SecondSlot:
+    ;; The first slot is the active one: into the second.
+    ;; Also: PI1 (D1541)
+    SecondSlot:
     sta ChannelSecondBuffer,x
     rts
 .endproc
@@ -595,11 +595,11 @@ SecondSlot:
     bne CheckNext
     inc ChannelRecordHigh,x
 
-;; <ChannelNextRecord> 0 means there is no next record (the listing's comment says the opposite; Q10). Otherwise, if the
-;; pointer is at or past <ChannelNextRecord>, the next record starts in the next block, and <NextBuffer> gets that block
-;; first.
-;; Also: NXTR15 (D1541)
-CheckNext:
+    ;; <ChannelNextRecord> 0 means there is no next record (the listing's comment says the opposite; Q10). Otherwise, if
+    ;; the pointer is at or past <ChannelNextRecord>, the next record starts in the next block, and <NextBuffer> gets
+    ;; that block first.
+    ;; Also: NXTR15 (D1541)
+    CheckNext:
     ldx Channel
     lda ChannelNextRecord,x
     beq SetLastRecord
@@ -609,10 +609,10 @@ CheckNext:
     bcc ReadFirstByte
     jsr NextBuffer
 
-;; Puts the pointer at the record's start, its first byte into <DataByte>, and reckons the place after it
-;; (<AddRecordSize>).
-;; Also: NXTR20 (D1541)
-ReadFirstByte:
+    ;; Puts the pointer at the record's start, its first byte into <DataByte>, and reckons the place after it
+    ;; (<AddRecordSize>).
+    ;; Also: NXTR20 (D1541)
+    ReadFirstByte:
     ldx Channel
     lda ChannelNextRecord,x
     jsr Files::SetPointer
@@ -622,10 +622,10 @@ ReadFirstByte:
     jsr Files::ClearFlag
     jsr AddRecordSize
 
-;; With A the next record's place and carry set if it is in the next block: in the last block (track link 0) that place
-;; is the file's end; otherwise it is stored in <ChannelNextRecord>. <SeekRecord> enters here.
-;; Also: NXOUT (D1541)
-CheckEnd:
+    ;; With A the next record's place and carry set if it is in the next block: in the last block (track link 0) that
+    ;; place is the file's end; otherwise it is stored in <ChannelNextRecord>. <SeekRecord> enters here.
+    ;; Also: NXOUT (D1541)
+    CheckEnd:
     pha
     bcc NotLast
     lda #$00
@@ -635,15 +635,15 @@ CheckEnd:
     cmp #$02
     beq EndsAtBlock
 
-;; Sets the last-record flag...
-;; Also: NXTR45 (D1541)
-SetLastRecord:
+    ;; Sets the last-record flag...
+    ;; Also: NXTR45 (D1541)
+    SetLastRecord:
     lda #RELATIVE_LAST_RECORD
     jsr Files::SetFlag
 
-;; ...and the channel's last character at its pointer, and <DataByte> a carriage return.
-;; Also: NXTR40 (D1541)
-AtEnd:
+    ;; ...and the channel's last character at its pointer, and <DataByte> a carriage return.
+    ;; Also: NXTR40 (D1541)
+    AtEnd:
     jsr Files::BufferIndexes
     lda BufferPositions,x
     sta ChannelLastByte,y
@@ -651,23 +651,23 @@ AtEnd:
     sta DataByte
     rts
 
-;; The last record ends at the last block's end: its end found, and the next record's place 0.
-;; Also: NXTR50 (D1541)
-EndsAtBlock:
+    ;; The last record ends at the last block's end: its end found, and the next record's place 0.
+    ;; Also: NXTR50 (D1541)
+    EndsAtBlock:
     jsr SetNext
     ldx Channel
     lda #$00
     sta ChannelNextRecord,x
     rts
 
-;; Not the end: A back...
-;; Also: NXTR30 (D1541)
-NotLast:
+    ;; Not the end: A back...
+    ;; Also: NXTR30 (D1541)
+    NotLast:
     pla
 
-;; ...into <ChannelNextRecord>, and on to <FindRecordEnd>. Called with `jsr` inside the routine, and fallen into.
-;; Also: NXTR35 (D1541)
-SetNext:
+    ;; ...into <ChannelNextRecord>, and on to <FindRecordEnd>. Called with `jsr` inside the routine, and fallen into.
+    ;; Also: NXTR35 (D1541)
+    SetNext:
     ldx Channel
     sta ChannelNextRecord,x
     jmp FindRecordEnd
@@ -692,18 +692,18 @@ SetNext:
     jsr Files::ReadBlock
     jmp Jobs::Wait
 
-;; Clean: swaps without writing.
-;; Also: NRBU50 (D1541)
-Clean:
+    ;; Clean: swaps without writing.
+    ;; Also: NRBU50 (D1541)
+    Clean:
     jsr Files::SwapBuffers
     jsr Files::TestWriteJob
     bne ReadAhead
     jsr Files::ReadBlock
     jsr Jobs::Wait
 
-;; Starts reading the following block into the inactive buffer, unless this is the last.
-;; Also: NRBU70 (D1541)
-ReadAhead:
+    ;; Starts reading the following block into the inactive buffer, unless this is the last.
+    ;; Also: NRBU70 (D1541)
+    ReadAhead:
     jsr Files::ReadLink
     lda Track
     beq Done
@@ -711,9 +711,9 @@ ReadAhead:
     jsr Files::ReadBlock
     jsr Files::SwapBuffers
 
-;; Done.
-;; Also: NRBU20 (D1541)
-Done:
+    ;; Done.
+    ;; Also: NRBU20 (D1541)
+    Done:
     rts
 .endproc
 
@@ -736,30 +736,30 @@ Done:
     beq Overflow
     ldy #$02
 
-;; The next place (past the link if the block ended): is it the record's end?
-;; Also: RELP05 (D1541)
-CompareEnd:
+    ;; The next place (past the link if the block ended): is it the record's end?
+    ;; Also: RELP05 (D1541)
+    CompareEnd:
     tya
     ldy Channel
     cmp a:ChannelNextRecord,y
     bne Advance
 
-;; It is: the overflow flag.
-;; Also: RELP07 (D1541)
-Overflow:
+    ;; It is: the overflow flag.
+    ;; Also: RELP07 (D1541)
+    Overflow:
     lda #RELATIVE_OVERFLOW
     jmp Files::SetFlag
 
-;; Moves the pointer on, to <NextBuffer> if it wraps.
-;; Also: RELP10 (D1541)
-Advance:
+    ;; Moves the pointer on, to <NextBuffer> if it wraps.
+    ;; Also: RELP10 (D1541)
+    Advance:
     inc BufferPositions,x
     bne Done
     jsr NextBuffer
 
-;; Done.
-;; Also: RELP20 (D1541)
-Done:
+    ;; Done.
+    ;; Also: RELP20 (D1541)
+    Done:
     rts
 .endproc
 
@@ -776,51 +776,51 @@ Done:
     jsr Files::TestFlag
     bne FlagSet
 
-;; Puts <DataByte> (<PutByte>); jumped to after <Extend>. Then at EOI the record is ended.
-;; Also: WR10 (D1541)
-Put:
+    ;; Puts <DataByte> (<PutByte>); jumped to after <Extend>. Then at EOI the record is ended.
+    ;; Also: WR10 (D1541)
+    Put:
     lda DataByte
     jsr PutByte
     lda MoreBytes
     beq EndRecord
     rts
 
-;; EOI after an overflow: the overflow error into <PendingError>.
-;; Also: WR30 (D1541)
-CheckOverflow:
+    ;; EOI after an overflow: the overflow error into <PendingError>.
+    ;; Also: WR30 (D1541)
+    CheckOverflow:
     lda #RELATIVE_OVERFLOW
     jsr Files::TestFlag
     beq EndRecord
     lda #ERROR_RECORD_OVERFLOW
     sta PendingError
 
-;; Fills the record's rest (<FillRecord>), moves to the next (<ReadByte::LoadNextRecord>), and reports the error in
-;; <PendingError> or OK.
-;; Also: WR40 (D1541)
-EndRecord:
+    ;; Fills the record's rest (<FillRecord>), moves to the next (<ReadByte::LoadNextRecord>), and reports the error in
+    ;; <PendingError> or OK.
+    ;; Also: WR40 (D1541)
+    EndRecord:
     jsr FillRecord
     jsr ReadByte::LoadNextRecord
     lda PendingError
     beq Ok
     jmp Commands::Fail
 
-;; No error: <Errors::SetOk>.
-;; Also: WR45 (D1541)
-Ok:
+    ;; No error: <Errors::SetOk>.
+    ;; Also: WR45 (D1541)
+    Ok:
     jmp Errors::SetOk
 
-;; The last-record or overflow flag is set: past the last record, extend the file; otherwise drop the byte.
-;; Also: WR50 (D1541)
-FlagSet:
+    ;; The last-record or overflow flag is set: past the last record, extend the file; otherwise drop the byte.
+    ;; Also: WR50 (D1541)
+    FlagSet:
     and #RELATIVE_LAST_RECORD
     bne Extend
     lda MoreBytes
     beq CheckOverflow
     rts
 
-;; Past the last record: <AddBlocks>, keeping <DataByte>, then the flag off and on to <Put>.
-;; Also: WR60 (D1541)
-Extend:
+    ;; Past the last record: <AddBlocks>, keeping <DataByte>, then the flag off and on to <Put>.
+    ;; Also: WR60 (D1541)
+    Extend:
     lda DataByte
     pha
     jsr AddBlocks
@@ -842,9 +842,9 @@ Extend:
     jsr PutByte
     jmp FillRecord
 
-;; Done.
-;; Also: CLR10 (D1541)
-Done:
+    ;; Done.
+    ;; Also: CLR10 (D1541)
+    Done:
     rts
 .endproc
 
@@ -896,19 +896,19 @@ Done:
     bne Load
     jsr NextBuffer
 
-;; The byte at the active buffer's pointer, readied. <SeekRecord> enters here.
-;; Also: RD15 (D1541)
-ReadAtPointer:
+    ;; The byte at the active buffer's pointer, readied. <SeekRecord> enters here.
+    ;; Also: RD15 (D1541)
+    ReadAtPointer:
     jsr Files::BufferIndexes
 
-;; Loads the byte...
-;; Also: RD20 (D1541)
-Load:
+    ;; Loads the byte...
+    ;; Also: RD20 (D1541)
+    Load:
     lda (BufferPositions,x)
 
-;; ...into <ChannelByte>, ready, or with EOI if it is the record's last (<ChannelLastByte>).
-;; Also: RD25 (D1541)
-Store:
+    ;; ...into <ChannelByte>, ready, or with EOI if it is the record's last (<ChannelLastByte>).
+    ;; Also: RD25 (D1541)
+    Store:
     sta ChannelByte,y
     lda #CHANNEL_RANDOM
     sta a:ChannelStatus,y
@@ -917,24 +917,24 @@ Store:
     beq LastByte
     rts
 
-;; The record's last: EOI.
-;; Also: RD30 (D1541)
-LastByte:
+    ;; The record's last: EOI.
+    ;; Also: RD30 (D1541)
+    LastByte:
     lda #CHANNEL_RANDOM_LAST
     sta a:ChannelStatus,y
     rts
 
-;; <NextRecord>, then its first byte readied.
-;; Also: RD40 (D1541)
-LoadNextRecord:
+    ;; <NextRecord>, then its first byte readied.
+    ;; Also: RD40 (D1541)
+    LoadNextRecord:
     jsr NextRecord
     jsr Files::BufferIndexes
     lda DataByte
     jmp Store
 
-;; Past the end: a carriage return with EOI, and 50 RECORD NOT PRESENT. It does not return.
-;; Also: RD05 (D1541)
-NoRecord:
+    ;; Past the end: a carriage return with EOI, and 50 RECORD NOT PRESENT. It does not return.
+    ;; Also: RD05 (D1541)
+    NoRecord:
     ldx Channel
     lda #CARRIAGE_RETURN
     sta ChannelByte,x
@@ -957,10 +957,10 @@ NoRecord:
     lda #$FF
     sta Work1
 
-;; The bytes to look at, the record size, in <Work2> (<Work1>, the record's last place, <ChannelNextRecord> - 1 or $FF
-;; if it ends the block, is set before).
-;; Also: SETL01 (D1541)
-GetSize:
+    ;; The bytes to look at, the record size, in <Work2> (<Work1>, the record's last place, <ChannelNextRecord> - 1 or
+    ;; $FF if it ends the block, is set before).
+    ;; Also: SETL01 (D1541)
+    GetSize:
     lda ChannelRecordSize,x
     sta Work2
     jsr Files::GetPointer
@@ -975,23 +975,23 @@ GetSize:
     sta ChannelLastByte,x
     jmp Files::SwapBuffers
 
-;; Nothing in the next buffer: back, from the block's end.
-;; Also: SETL05 (D1541)
-NotInNext:
+    ;; Nothing in the next buffer: back, from the block's end.
+    ;; Also: SETL05 (D1541)
+    NotInNext:
     jsr Files::SwapBuffers
     lda #$FF
     sta Work1
 
-;; Looks in the active buffer.
-;; Also: SETL10 (D1541)
-SearchThis:
+    ;; Looks in the active buffer.
+    ;; Also: SETL10 (D1541)
+    SearchThis:
     jsr FindLastNonzero
     bcs Store
     jsr Files::GetPointer
 
-;; Into <ChannelLastByte>.
-;; Also: SETL40 (D1541)
-Store:
+    ;; Into <ChannelLastByte>.
+    ;; Also: SETL40 (D1541)
+    Store:
     ldx Channel
     sta ChannelLastByte,x
     rts
@@ -1006,9 +1006,9 @@ Store:
     jsr PointAtBuffer
     ldy Work1
 
-;; Each byte.
-;; Also: FNDL10 (D1541)
-Loop:
+    ;; Each byte.
+    ;; Also: FNDL10 (D1541)
+    Loop:
     lda (BufferPointer),y
     bne Found
     dey
@@ -1017,16 +1017,16 @@ Loop:
     dec Work2
     bne Loop
 
-;; Not found: carry clear.
-;; Also: FNDL30 (D1541)
-NotFound:
+    ;; Not found: carry clear.
+    ;; Also: FNDL30 (D1541)
+    NotFound:
     dec Work2
     clc
     rts
 
-;; Found: carry set, A = its place.
-;; Also: FNDL20 (D1541)
-Found:
+    ;; Found: carry set, A = its place.
+    ;; Also: FNDL20 (D1541)
+    Found:
     tya
     sec
     rts
@@ -1044,16 +1044,16 @@ Found:
     ldy #SIDE_SECTOR_POINTERS-6
     bne TestLink
 
-;; Back a link...
-;; Also: SE10 (D1541)
-PreviousLink:
+    ;; Back a link...
+    ;; Also: SE10 (D1541)
+    PreviousLink:
     dey
     dey
     bmi SideSectorError
 
-;; ...until one is used: that side sector is the last, and is read if it is not the one in the buffer.
-;; Also: SE20 (D1541)
-TestLink:
+    ;; ...until one is used: that side sector is the last, and is read if it is not the one in the buffer.
+    ;; Also: SE20 (D1541)
+    TestLink:
     lda (BufferPointer),y
     beq PreviousLink
     tya
@@ -1065,9 +1065,9 @@ TestLink:
     lda ChannelSideSector,x
     jsr ReadLinkedSideSector
 
-;; Its own link must be 0 (else <SideSectorError>); its byte 1, the last used, less 1, is the last entry.
-;; Also: SE30 (D1541)
-LastSideSector:
+    ;; Its own link must be 0 (else <SideSectorError>); its byte 1, the last used, less 1, is the last entry.
+    ;; Also: SE30 (D1541)
+    LastSideSector:
     ldy #$00
     sty BufferPointer
     lda (BufferPointer),y
@@ -1105,9 +1105,9 @@ LastSideSector:
     lda #ERROR_NO_CHANNEL
     jsr Commands::Fail                  ; does not return
 
-;; The channel found (else 70 NO CHANNEL); its flags cleared. It is a relative file, or 64 `FILE TYPE MISMATCH`.
-;; Also: R20 (D1541)
-HaveChannel:
+    ;; The channel found (else 70 NO CHANNEL); its flags cleared. It is a relative file, or 64 `FILE TYPE MISMATCH`.
+    ;; Also: R20 (D1541)
+    HaveChannel:
     lda #RELATIVE_LAST_RECORD+RELATIVE_OVERFLOW
     jsr Files::ClearFlag
     jsr Files::ChannelType
@@ -1115,9 +1115,9 @@ HaveChannel:
     lda #ERROR_FILE_TYPE_MISMATCH
     jsr Commands::Fail                  ; does not return
 
-;; A relative file: the drive, record number and ready state set; then the offset.
-;; Also: R30 (D1541)
-IsRelative:
+    ;; A relative file: the drive, record number and ready state set; then the offset.
+    ;; Also: R30 (D1541)
+    IsRelative:
     lda ChannelFileType,x
     and #$01
     sta DriveNumber
@@ -1139,12 +1139,12 @@ IsRelative:
     sta PendingError
     lda #$00
 
-;; Sets the offset in the record: A, the command's offset less 1 (0 if it gave none or 1) when that is inside the
-;; record, else 0 after 51 RECORD OVERFLOW is noted in <PendingError>. Then finds the record and its side sector
-;; (<FindRecord>, <PositionSideSector>). The listing labelled this address twice, R35 (reached with an offset inside the
-;; record) and R40 (reached with offset 0 or 1); it is one label here (Q7).
-;; Also: R35 (D1541), R40 (D1541)
-SetOffset:
+    ;; Sets the offset in the record: A, the command's offset less 1 (0 if it gave none or 1) when that is inside the
+    ;; record, else 0 after 51 RECORD OVERFLOW is noted in <PendingError>. Then finds the record and its side sector
+    ;; (<FindRecord>, <PositionSideSector>). The listing labelled this address twice, R35 (reached with an offset inside
+    ;; the record) and R40 (reached with offset 0 or 1); it is one label here (Q7).
+    ;; Also: R35 (D1541), R40 (D1541)
+    SetOffset:
     sta RecordOffset
     jsr FindRecord
     jsr PositionSideSector
@@ -1153,18 +1153,18 @@ SetOffset:
     jsr Files::SetFlag
     jmp ReadByte::NoRecord
 
-;; In the file: <SeekRecord>.
-;; Also: R50 (D1541)
-Found:
+    ;; In the file: <SeekRecord>.
+    ;; Also: R50 (D1541)
+    Found:
     jsr SeekRecord
     lda #RELATIVE_LAST_RECORD
     jsr Files::TestFlag
     beq Done
     jmp ReadByte::NoRecord
 
-;; Ends the command (<Commands::Finish>), which reports the error in <PendingError> if there is one.
-;; Also: R60 (D1541)
-Done:
+    ;; Ends the command (<Commands::Finish>), which reports the error in <PendingError> if there is one.
+    ;; Also: R60 (D1541)
+    Done:
     jmp Commands::Finish
 .endproc
 
@@ -1185,19 +1185,19 @@ Done:
     bcs SetNext
     jmp SideSectorError
 
-;; The record's end: <BlockOffset> + the record size - <RecordOffset>, plus 2 if it runs into the next block. (A size
-;; under the offset cannot happen: <SideSectorError>.)
-;; Also: P2 (D1541)
-SetNext:
+    ;; The record's end: <BlockOffset> + the record size - <RecordOffset>, plus 2 if it runs into the next block. (A
+    ;; size under the offset cannot happen: <SideSectorError>.)
+    ;; Also: P2 (D1541)
+    SetNext:
     clc
     adc BlockOffset
     bcc CheckEnd
     adc #$01
     sec
 
-;; <NextRecord::CheckEnd>, then ReadAtPointer.
-;; Also: P30 (D1541)
-CheckEnd:
+    ;; <NextRecord::CheckEnd>, then ReadAtPointer.
+    ;; Also: P30 (D1541)
+    CheckEnd:
     jsr NextRecord::CheckEnd
     jmp ReadByte::ReadAtPointer
 
@@ -1221,11 +1221,11 @@ CheckEnd:
     bne NotLoaded
     rts
 
-;; Not in the buffer: writes it if dirty (<Files::Flush>) and takes its link. If that is 0 (the last block) it goes to
-;; <ReadWanted>; else, if the block wanted is that link, it swaps and frees the old buffer
-;; (<Files::FreeInactiveBuffer>), reading nothing.
-;; Also: P10 (D1541)
-NotLoaded:
+    ;; Not in the buffer: writes it if dirty (<Files::Flush>) and takes its link. If that is 0 (the last block) it goes
+    ;; to <ReadWanted>; else, if the block wanted is that link, it swaps and frees the old buffer
+    ;; (<Files::FreeInactiveBuffer>), reading nothing.
+    ;; Also: P10 (D1541)
+    NotLoaded:
     jsr Files::Flush
     jsr GetLink
     lda Track
@@ -1235,14 +1235,14 @@ NotLoaded:
     jsr Files::SwapBuffers
     jmp Files::FreeInactiveBuffer
 
-;; Not the next: frees the inactive buffer (<Files::FreeInactiveBuffer>)...
-;; Also: P75 (D1541)
-NotNext:
+    ;; Not the next: frees the inactive buffer (<Files::FreeInactiveBuffer>)...
+    ;; Also: P75 (D1541)
+    NotNext:
     jsr Files::FreeInactiveBuffer
 
-;; ...and reads the block wanted, and the one after into the other buffer (<Files::StartDoubleRead>).
-;; Also: P80 (D1541)
-ReadWanted:
+    ;; ...and reads the block wanted, and the one after into the other buffer (<Files::StartDoubleRead>).
+    ;; Also: P80 (D1541)
+    ReadWanted:
     ldy #$00
     lda (Work3),y
     sta Track
@@ -1274,9 +1274,9 @@ ReadWanted:
     beq TestSector
     rts
 
-;; The track matches: the sector.
-;; Also: BH10 (D1541)
-TestSector:
+    ;; The track matches: the sector.
+    ;; Also: BH10 (D1541)
+    TestSector:
     iny
     lda (Work3),y
     cmp Sector
@@ -1292,17 +1292,17 @@ TestSector:
     ldy #$02
     lda #$00
 
-;; Each byte from 2 to the block's end.
-;; Also: NB10 (D1541)
-ClearByte:
+    ;; Each byte from 2 to the block's end.
+    ;; Also: NB10 (D1541)
+    ClearByte:
     sta (BufferPointer),y
     iny
     bne ClearByte
     jsr AddRecordSize
 
-;; Each record in the block: $FF at its start (the listing's comment says a carriage return; Q10).
-;; Also: NB20 (D1541)
-MarkRecord:
+    ;; Each record in the block: $FF at its start (the listing's comment says a carriage return; Q10).
+    ;; Also: NB20 (D1541)
+    MarkRecord:
     sta ChannelNextRecord,x
     tay
     lda #$FF
@@ -1313,9 +1313,9 @@ MarkRecord:
     lda #$00
     sta ChannelNextRecord,x
 
-;; Done.
-;; Also: NB30 (D1541)
-Done:
+    ;; Done.
+    ;; Also: NB30 (D1541)
+    Done:
     rts
 .endproc
 
@@ -1338,15 +1338,15 @@ Done:
     bit BitZero
     rts
 
-;; In the next block: 2 more, for its link.
-;; Also: AN05 (D1541)
-NextBlock:
+    ;; In the next block: 2 more, for its link.
+    ;; Also: AN05 (D1541)
+    NextBlock:
     adc #$01
     sec
 
-;; Done.
-;; Also: AN10 (D1541)
-Done:
+    ;; Done.
+    ;; Also: AN10 (D1541)
+    Done:
     rts
 .endproc
 
@@ -1380,9 +1380,9 @@ Done:
     sta RecordOffset
     jsr FindRecord
 
-;; With the end found: counts the free blocks (<Bam::CopyFreeBlocks>) and what is needed.
-;; Also: ADDR1 (D1541)
-CheckRoom:
+    ;; With the end found: counts the free blocks (<Bam::CopyFreeBlocks>) and what is needed.
+    ;; Also: ADDR1 (D1541)
+    CheckRoom:
     jsr Bam::CopyFreeBlocks
     ldy Channel
     ldx ChannelRecordSize,y
@@ -1398,9 +1398,9 @@ CheckRoom:
     lda #SIDE_SECTOR_POINTERS
     sta SideSectorIndex
 
-;; The side-sector pointer past the file's last entry.
-;; Also: AR10 (D1541)
-SetPointer:
+    ;; The side-sector pointer past the file's last entry.
+    ;; Also: AR10 (D1541)
+    SetPointer:
     lda Work1
     clc
     adc #$02
@@ -1409,15 +1409,15 @@ SetPointer:
     cmp #SIDE_SECTOR_COUNT
     bcc CountNeeded
 
-;; 52 `FILE TOO LARGE`: more than 6 side sectors, or not enough free blocks. It does not return.
-;; Also: AR20 (D1541)
-TooBig:
+    ;; 52 `FILE TOO LARGE`: more than 6 side sectors, or not enough free blocks. It does not return.
+    ;; Also: AR20 (D1541)
+    TooBig:
     lda #ERROR_FILE_TOO_LARGE
     jsr Commands::Fail                  ; does not return
 
-;; The entries needed...
-;; Also: AR25 (D1541)
-CountNeeded:
+    ;; The entries needed...
+    ;; Also: AR25 (D1541)
+    CountNeeded:
     lda SideSectorIndex
     sec
     sbc Work1
@@ -1425,9 +1425,9 @@ CountNeeded:
     sbc #SIDE_SECTOR_POINTERS-1
     clc
 
-;; ...and the side sectors, into <CountBlocks::Start>; <Work2> set if it is one block.
-;; Also: AR30 (D1541)
-CountSideSectors:
+    ;; ...and the side sectors, into <CountBlocks::Start>; <Work2> set if it is one block.
+    ;; Also: AR30 (D1541)
+    CountSideSectors:
     sta Temporary3
     lda SideSectorNumber
     sbc Work0
@@ -1444,9 +1444,9 @@ CountSideSectors:
     bne CompareFree
     inc Work2
 
-;; Against the free blocks (<BlockTotal>).
-;; Also: AR35 (D1541)
-CompareFree:
+    ;; Against the free blocks (<BlockTotal>).
+    ;; Also: AR35 (D1541)
+    CompareFree:
     cmp BlockTotal+1
     bcc LinkNext
     bne TooBig
@@ -1454,9 +1454,9 @@ CompareFree:
     cmp Temporary1
     bcc TooBig
 
-;; Room: <ChannelNextRecord> from the last block's sector link, and a new block linked to it.
-;; Also: AR40 (D1541)
-LinkNext:
+    ;; Room: <ChannelNextRecord> from the last block's sector link, and a new block linked to it.
+    ;; Also: AR40 (D1541)
+    LinkNext:
     lda #$01
     jsr Files::PeekByte
     clc
@@ -1469,9 +1469,9 @@ LinkNext:
     bne LastBlock
     jsr Files::WriteBuffer
 
-;; Each new block but the last: in the other buffer, linked to one more new block, filled with empty records.
-;; Also: AR45 (D1541)
-NextBlock:
+    ;; Each new block but the last: in the other buffer, linked to one more new block, filled with empty records.
+    ;; Also: AR45 (D1541)
+    NextBlock:
     jsr Files::SwapBuffers
     jsr Jobs::SetHeader
     jsr Bam::AllocateNext
@@ -1479,18 +1479,18 @@ NextBlock:
     jsr FillEmptyRecords
     jmp WriteAndRecord
 
-;; The last new block: empty records, link ended (<EndLink>).
-;; Also: AR50 (D1541)
-LastBlock:
+    ;; The last new block: empty records, link ended (<EndLink>).
+    ;; Also: AR50 (D1541)
+    LastBlock:
     jsr Files::SwapBuffers
     jsr Jobs::SetHeader
     jsr FillEmptyRecords
     jsr EndLink
 
-;; Writes the block and puts its track and sector in the side sector, starting a new side sector (<NewSideSector>) if
-;; that one is full.
-;; Also: AR55 (D1541)
-WriteAndRecord:
+    ;; Writes the block and puts its track and sector in the side sector, starting a new side sector (<NewSideSector>)
+    ;; if that one is full.
+    ;; Also: AR55 (D1541)
+    WriteAndRecord:
     jsr Files::WriteBuffer
     jsr GetLink
     lda Track
@@ -1510,9 +1510,9 @@ WriteAndRecord:
     jsr SetSideSectorPointer
     inc Work0
 
-;; The entry put (<PutSideSectorByte>); on while blocks remain.
-;; Also: AR60 (D1541)
-PutEntry:
+    ;; The entry put (<PutSideSectorByte>); on while blocks remain.
+    ;; Also: AR60 (D1541)
+    PutEntry:
     pla
     jsr PutSideSectorByte
     pla
@@ -1530,9 +1530,9 @@ PutEntry:
     bcc NextBlock
     beq LastBlock
 
-;; Ends the side sector (link 0, its last byte), writes it and the BAM, and finds the record again.
-;; Also: AR65 (D1541)
-Finish:
+    ;; Ends the side sector (link 0, its last byte), writes it and the BAM, and finds the record again.
+    ;; Also: AR65 (D1541)
+    Finish:
     jsr GetSideSectorPointer
     pha
     lda #$00
@@ -1554,9 +1554,9 @@ Finish:
     bvs NoRecord
     jmp SeekRecord
 
-;; Still not in the file: 50 RECORD NOT PRESENT. It does not return.
-;; Also: AR70 (D1541)
-NoRecord:
+    ;; Still not in the file: 50 RECORD NOT PRESENT. It does not return.
+    ;; Also: AR70 (D1541)
+    NoRecord:
     lda #RELATIVE_LAST_RECORD
     jsr Files::SetFlag
     lda #ERROR_RECORD_NOT_PRESENT
@@ -1642,18 +1642,18 @@ NoRecord:
     sta (BufferPointer),y
     jmp AddToTable
 
-;; The side sector before, read into the active buffer...
-;; Also: NS40 (D1541)
-ReadEarlier:
+    ;; The side sector before, read into the active buffer...
+    ;; Also: NS40 (D1541)
+    ReadEarlier:
     jsr Files::GetActiveBuffer
     ldx Channel
     jsr ReadLinkedSideSector
     lda #$00
     jsr Files::SetPointer
 
-;; ...the new side sector's track and sector put in its table, and written; on while earlier ones remain.
-;; Also: NS50 (D1541)
-AddToTable:
+    ;; ...the new side sector's track and sector put in its table, and written; on while earlier ones remain.
+    ;; Also: NS50 (D1541)
+    AddToTable:
     dec Work4
     dec Work4
     ldy Work3

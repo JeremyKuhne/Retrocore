@@ -32,7 +32,7 @@ DEFAULT_VOLUME = 254
 ;; At $A510 where DOS runs.
 ;; Also: EWRITE (DOS33, DOS31)
 .proc Write
-.assert MASTER || * = $A510, "Commands::Write is at $A510 where DOS runs."
+    .assert MASTER || * = $A510, "Commands::Write is at $A510 where DOS runs."
     jsr FindAndPosition
     lda #OUTPUT_STATE_FILE_LINE_START
     sta a:OutputState
@@ -44,7 +44,7 @@ DEFAULT_VOLUME = 254
 ;; At $A51B where DOS runs.
 ;; Also: EREAD (DOS33, DOS31)
 .proc Read
-.assert MASTER || * = $A51B, "Commands::Read is at $A51B where DOS runs."
+    .assert MASTER || * = $A51B, "Commands::Read is at $A51B where DOS runs."
     jsr FindAndPosition
     lda #INPUT_STATE_READING
     sta a:InputState
@@ -62,43 +62,43 @@ DEFAULT_VOLUME = 254
 ;;   (DOS 3.2's APPEND and the 1980 DOS 3.3's `AppendFix::NextRecord`)
 ;; Also: RWPOSN (DOS33, DOS31)
 .proc FindAndPosition
-.assert MASTER || * = $A526, "Commands::FindAndPosition is at $A526 where DOS runs."
+    .assert MASTER || * = $A526, "Commands::FindAndPosition is at $A526 where DOS runs."
     jsr FileBuffers::Find
     bcc Found
     jsr Open
     jmp TestPosition
 
-;; The file is open already: its work areas go in the parameter list.
-;; Also: RWP1 (DOS33, DOS31)
-Found:
+    ;; The file is open already: its work areas go in the parameter list.
+    ;; Also: RWP1 (DOS33, DOS31)
+    Found:
     jsr FileBuffers::CopyPointers
 
-;; Nothing more unless R or B was given.
-;; Also: RWP2 (DOS33, DOS31)
-TestPosition:
+    ;; Nothing more unless R or B was given.
+    ;; Also: RWP2 (DOS33, DOS31)
+    TestPosition:
     lda a:GivenKeywords
     and #OPTION_RECORD + OPTION_BYTE
     beq Done
     ldx #FileParameters::BYTE_OFFSET + 1 - FileParameters::RECORD
 
-;; Copies R, then B, to the parameter list's record and byte offset, from the last byte down.
-;; Also: RWP2A (DOS33, DOS31)
-CopyPosition:
+    ;; Copies R, then B, to the parameter list's record and byte offset, from the last byte down.
+    ;; Also: RWP2A (DOS33, DOS31)
+    CopyPosition:
     lda a:KeywordRecord,x
     sta a:DosFileParameters::Record,x
     dex
     bpl CopyPosition
 
-;; Makes the <POSITION at FileManager::Position> request.
-;; Also: RWP3 (DOS33, DOS31)
-CallPosition:
-.assert MASTER || * = $A546, "Commands::FindAndPosition::CallPosition is at $A546 where DOS runs."
+    ;; Makes the <POSITION at FileManager::Position> request.
+    ;; Also: RWP3 (DOS33, DOS31)
+    CallPosition:
+    .assert MASTER || * = $A546, "Commands::FindAndPosition::CallPosition is at $A546 where DOS runs."
     lda #REQUEST_POSITION
     sta a:DosFileParameters::Request
     jsr RunFileRequest
 
-;; Also: RWPR (DOS33, DOS31)
-Done:
+    ;; Also: RWPR (DOS33, DOS31)
+    Done:
     rts
 .endproc
 
@@ -110,22 +110,22 @@ Done:
 ;; <WriteStartAddress>, $9D on a 48K machine.
 ;; Also: EINIT (DOS33, DOS31)
 .proc Init
-.assert MASTER || * = $A54F, "Commands::Init is at $A54F where DOS runs."
+    .assert MASTER || * = $A54F, "Commands::Init is at $A54F where DOS runs."
     lda #OPTION_VOLUME
     and a:GivenKeywords
     beq DefaultVolume
     lda a:KeywordVolume
     bne Format
 
-;; V not given, or 0.
-;; Also: DFVOL (DOS33)
-DefaultVolume:
+    ;; V not given, or 0.
+    ;; Also: DFVOL (DOS33)
+    DefaultVolume:
     lda #DEFAULT_VOLUME
     sta a:KeywordVolume
 
-;; Makes the INIT request, then saves the program.
-;; Also: EINITA (DOS33)
-Format:
+    ;; Makes the INIT request, then saves the program.
+    ;; Also: EINITA (DOS33)
+    Format:
     lda WriteStartAddress+1
     sta a:DosFileParameters::ImagePage
     lda #REQUEST_INIT
@@ -139,7 +139,7 @@ Format:
 ;; claimed. The volume the file manager found is stored in <KeywordVolume>.
 ;; Also: ECAT (DOS33, DOS31)
 .proc Catalog
-.assert MASTER || * = $A56E, "Commands::Catalog is at $A56E where DOS runs."
+    .assert MASTER || * = $A56E, "Commands::Catalog is at $A56E where DOS runs."
     lda #REQUEST_CATALOG
     jsr FileRequest
     lda a:DosFileParameters::Volume
@@ -158,7 +158,7 @@ Format:
 ;; <MatchBasic> (LoadSave.asm) comes here to switch to Applesoft for a program of that type.
 ;; Also: EAS (DOS33, DOS31)
 .proc Fp
-.assert MASTER || * = $A57A, "Commands::Fp is at $A57A where DOS runs."
+    .assert MASTER || * = $A57A, "Commands::Fp is at $A57A where DOS runs."
     lda #APPLESOFT_ID
     jsr FindBasic
     beq Int::StartDos
@@ -167,24 +167,24 @@ Format:
     lda #0
     sta a:ActiveBasic
 
-;; Blanks <FileName> for the name.
-;; Also: EAS0 (DOS33, DOS31)
-SetName:
+    ;; Blanks <FileName> for the name.
+    ;; Also: EAS0 (DOS33, DOS31)
+    SetName:
     ldy #CATALOG_NAME_LENGTH
     jsr ClearFileNames::FromY
     ldx #APPLESOFT_FILE_NAME_LENGTH
 
-;; Copies "APPLESOFT" in, from the last character down.
-;; Also: EAS1 (DOS33, DOS31)
-CopyName:
+    ;; Copies "APPLESOFT" in, from the last character down.
+    ;; Also: EAS1 (DOS33, DOS31)
+    CopyName:
     lda a:ApplesoftFileName - 1,x
     sta a:FileName - 1,x
     dex
     bne CopyName
 
-;; Runs the program that loads Applesoft into RAM.
-;; Also: EAS2 (DOS33, DOS31)
-RunLoader:
+    ;; Runs the program that loads Applesoft into RAM.
+    ;; Also: EAS2 (DOS33, DOS31)
+    RunLoader:
     lda #INPUT_STATE_STARTING_RAM_APPLESOFT
     sta a:InputState
     jmp Run
@@ -198,23 +198,23 @@ RunLoader:
 ;; Entry: StartDos = starts DOS with whichever BASIC $E000 now shows (FP's)
 ;; Also: EINT (DOS33, DOS31)
 .proc Int
-.assert MASTER || * = $A59E, "Commands::Int is at $A59E where DOS runs."
+    .assert MASTER || * = $A59E, "Commands::Int is at $A59E where DOS runs."
     lda #INTEGER_BASIC_ID
     jsr FindBasic
     beq Found
     lda #ERROR_LANGUAGE_NOT_AVAILABLE
     jmp Errors::Report
 
-;; Integer BASIC is there: no RUN is waiting.
-;; Also: GOINT (DOS33)
-Found:
+    ;; Integer BASIC is there: no RUN is waiting.
+    ;; Also: GOINT (DOS33)
+    Found:
     lda #0
     sta a:RunPending
 
-;; Starts DOS afresh.
-;; Also: GOINIT (DOS33, DOS31)
-StartDos:
-.assert MASTER || * = $A5AF, "Commands::Int::StartDos is at $A5AF where DOS runs."
+    ;; Starts DOS afresh.
+    ;; Also: GOINIT (DOS33, DOS31)
+    StartDos:
+    .assert MASTER || * = $A5AF, "Commands::Int::StartDos is at $A5AF where DOS runs."
     jmp ColdStart
 .endproc
 
@@ -230,7 +230,7 @@ StartDos:
 ;; Keeps: A, X, Y
 ;; Also: SWTST (DOS33, DOS31)
 .proc FindBasic
-.assert MASTER || * = $A5B2, "Commands::FindBasic is at $A5B2 where DOS runs."
+    .assert MASTER || * = $A5B2, "Commands::FindBasic is at $A5B2 where DOS runs."
     cmp RomBasicId
     beq Done
     sta LanguageCardBank2ReadOnly
@@ -239,8 +239,8 @@ StartDos:
     sta LanguageCardRomWriteBank2
     cmp RomBasicId
 
-;; Also: SWTR (DOS33, DOS31)
-Done:
+    ;; Also: SWTR (DOS33, DOS31)
+    Done:
     rts
 .endproc
 
@@ -251,7 +251,7 @@ Done:
 ;; the first character of the name.
 ;; Also: EEXEC (DOS33, DOS31)
 .proc Exec
-.assert MASTER || * = $A5C6, "Commands::Exec is at $A5C6 where DOS runs."
+    .assert MASTER || * = $A5C6, "Commands::Exec is at $A5C6 where DOS runs."
     jsr Open
     lda a:CurrentFileBuffer
     sta a:ExecFileBuffer
@@ -272,50 +272,50 @@ Done:
 ;; Entry: SkipLines = with the file open and its work areas in the parameter list (EXEC)
 ;; Also: EPOS (DOS33, DOS31)
 .proc Position
-.assert MASTER || * = $A5DD, "Commands::Position is at $A5DD where DOS runs."
+    .assert MASTER || * = $A5DD, "Commands::Position is at $A5DD where DOS runs."
     jsr FileBuffers::Find
     bcc Found
     jsr Open
     jmp SkipLines
 
-;; The file is open already: its work areas go in the parameter list.
-;; Also: EXP1 (DOS33, DOS31)
-Found:
+    ;; The file is open already: its work areas go in the parameter list.
+    ;; Also: EXP1 (DOS33, DOS31)
+    Found:
     jsr FileBuffers::CopyPointers
 
-;; Nothing to skip unless R was given.
-;; Also: EXP2 (DOS33, DOS31)
-SkipLines:
-.assert MASTER || * = $A5EB, "Commands::Position::SkipLines is at $A5EB where DOS runs."
+    ;; Nothing to skip unless R was given.
+    ;; Also: EXP2 (DOS33, DOS31)
+    SkipLines:
+    .assert MASTER || * = $A5EB, "Commands::Position::SkipLines is at $A5EB where DOS runs."
     lda a:GivenKeywords
     and #OPTION_RECORD
     beq Done
 
-;; Counts R down to 0, a line at a time.
-;; Also: EX0 (DOS33, DOS31)
-CountLine:
+    ;; Counts R down to 0, a line at a time.
+    ;; Also: EX0 (DOS33, DOS31)
+    CountLine:
     lda a:KeywordRecord
     bne CountLow
     ldx a:KeywordRecord+1
     beq Done
     dec a:KeywordRecord+1
 
-;; Also: EX1A (DOS33, DOS31)
-CountLow:
+    ;; Also: EX1A (DOS33, DOS31)
+    CountLow:
     dec a:KeywordRecord
 
-;; Reads to the end of the line; the zero at the end of the data is END OF DATA.
-;; Also: EX1 (DOS33, DOS31)
-ReadToReturn:
+    ;; Reads to the end of the line; the zero at the end of the data is END OF DATA.
+    ;; Also: EX1 (DOS33, DOS31)
+    ReadToReturn:
     jsr TextFile::ReadByte
     beq TextFile::ReadCharacter::EndOfData
     cmp #KEY_RETURN
     bne ReadToReturn
     beq CountLine                   ; always
 
-;; Returns. <TextFile::ReadCharacter> returns through it too, at the end of an EXEC file.
-;; Also: EX2 (DOS33, DOS31)
-Done:
+    ;; Returns. <TextFile::ReadCharacter> returns through it too, at the end of an EXEC file.
+    ;; Also: EX2 (DOS33, DOS31)
+    Done:
     rts
 .endproc
 
@@ -335,7 +335,7 @@ Done:
 ;; In:    HookA = the character, WorkPointer = the file's buffer, its work areas in the parameter list
 ;; Also: OCTD (DOS33, DOS31)
 .proc WriteCharacter
-.assert MASTER || * = $A60E, "TextFile::WriteCharacter is at $A60E where DOS runs."
+    .assert MASTER || * = $A60E, "TextFile::WriteCharacter is at $A60E where DOS runs."
     jsr TestProgramRunning
     bcs EndTransfer
     lda a:HookA
@@ -364,51 +364,51 @@ Done:
 ;;   DATA (<POSITION at Commands::Position>'s)
 ;; Also: ICFD (DOS33, DOS31)
 .proc ReadCharacter
-.assert MASTER || * = $A626, "TextFile::ReadCharacter is at $A626 where DOS runs."
+    .assert MASTER || * = $A626, "TextFile::ReadCharacter is at $A626 where DOS runs."
 
-;; The first of the characters $E0-$FF, the lowercase letters and five symbols.
-FIRST_LOWERCASE = '`' | $80
+    ;; The first of the characters $E0-$FF, the lowercase letters and five symbols.
+    FIRST_LOWERCASE = '`' | $80
 
-;; Bit 7 of a character, set in the Apple II's normal text.
-HIGH_BIT = $80
+    ;; Bit 7 of a character, set in the Apple II's normal text.
+    HIGH_BIT = $80
 
     jsr TestProgramRunning
     bcs EndTransfer
     lda #OUTPUT_STATE_FILE_ECHO
 
-;; Sets the output state and reads the next byte.
-;; Also: ICFD3 (DOS33, DOS31)
-WithState:
-.assert MASTER || * = $A62D, "TextFile::ReadCharacter::WithState is at $A62D where DOS runs."
+    ;; Sets the output state and reads the next byte.
+    ;; Also: ICFD3 (DOS33, DOS31)
+    WithState:
+    .assert MASTER || * = $A62D, "TextFile::ReadCharacter::WithState is at $A62D where DOS runs."
     sta a:OutputState
     jsr ReadByte
     bne Pass
 
-;; The zero at the end of the file: closes it. For EXEC, returns to the input hook, which reads the keyboard.
-;; Also: ICFD2 (DOS33), ICCFD2 (DOS31)
-EndOfFile:
+    ;; The zero at the end of the file: closes it. For EXEC, returns to the input hook, which reads the keyboard.
+    ;; Also: ICFD2 (DOS33), ICCFD2 (DOS31)
+    EndOfFile:
     jsr Commands::CloseBuffer
     lda #OUTPUT_STATE_ECHO
     cmp a:OutputState
     beq Commands::Position::Done
 
-;; Reports END OF DATA.
-;; Also: ICFD4 (DOS33, DOS31)
-EndOfData:
-.assert MASTER || * = $A63F, "TextFile::ReadCharacter::EndOfData is at $A63F where DOS runs."
+    ;; Reports END OF DATA.
+    ;; Also: ICFD4 (DOS33, DOS31)
+    EndOfData:
+    .assert MASTER || * = $A63F, "TextFile::ReadCharacter::EndOfData is at $A63F where DOS runs."
     lda #ERROR_END_OF_DATA
     jmp Errors::Report
 
-;; Passes the character, a lowercase one with bit 7 off.
-;; Also: ICFD1 (DOS33, DOS31)
-Pass:
+    ;; Passes the character, a lowercase one with bit 7 off.
+    ;; Also: ICFD1 (DOS33, DOS31)
+    Pass:
     cmp #FIRST_LOWERCASE
     bcc NotLowercase
     and #~HIGH_BIT & $FF
 
-;; Keeps the character, and sets bit 7 again on the line's last character, if any.
-;; Also: ICFNLC (DOS33)
-NotLowercase:
+    ;; Keeps the character, and sets bit 7 again on the line's last character, if any.
+    ;; Also: ICFNLC (DOS33)
+    NotLowercase:
     sta a:HookA
     ldx a:HookX
     beq Leave
@@ -417,9 +417,9 @@ NotLowercase:
     ora #HIGH_BIT
     sta InputBuffer,x
 
-;; Leaves DOS with the character.
-;; Also: ICFD0 (DOS33, DOS31)
-Leave:
+    ;; Leaves DOS with the character.
+    ;; Also: ICFD0 (DOS33, DOS31)
+    Leave:
     jmp ExitDos
 .endproc
 
@@ -435,13 +435,13 @@ Leave:
 ;; Keeps: A, Y
 ;; Also: TSTRUN (DOS33, DOS31)
 .proc TestProgramRunning
-.assert MASTER || * = $A65E, "TestProgramRunning is at $A65E where DOS runs."
+    .assert MASTER || * = $A65E, "TestProgramRunning is at $A65E where DOS runs."
 
-;; The high byte of Applesoft's current line number (its <AppleSoft:CurrentLine>), $FF in immediate mode.
-ApplesoftLineHigh = $76
+    ;; The high byte of Applesoft's current line number (its <AppleSoft:CurrentLine>), $FF in immediate mode.
+    ApplesoftLineHigh = $76
 
-;; Integer BASIC's run flag (its <IntegerBasic:Running>): bit 7 is set while a program runs.
-IntegerRunFlag = $D9
+    ;; Integer BASIC's run flag (its <IntegerBasic:Running>): bit 7 is set while a program runs.
+    IntegerRunFlag = $D9
 
     pha
     lda a:ActiveBasic
@@ -453,22 +453,22 @@ IntegerRunFlag = $D9
     cpx #']' + $80
     beq NotRunning
 
-;; A program is running: carry clear.
-;; Also: TR0 (DOS33, DOS31)
-Running:
+    ;; A program is running: carry clear.
+    ;; Also: TR0 (DOS33, DOS31)
+    Running:
     pla
     clc
     rts
 
-;; Integer BASIC: its run flag says.
-;; Also: TR1 (DOS33, DOS31)
-Integer:
+    ;; Integer BASIC: its run flag says.
+    ;; Also: TR1 (DOS33, DOS31)
+    Integer:
     lda IntegerRunFlag
     bmi Running
 
-;; No program is running: carry set.
-;; Also: NOTRUN (DOS33, DOS31)
-NotRunning:
+    ;; No program is running: carry set.
+    ;; Also: NOTRUN (DOS33, DOS31)
+    NotRunning:
     pla
     sec
     rts
@@ -483,7 +483,7 @@ NotRunning:
 ;; At $A679 where DOS runs.
 ;; Also: ICFDB (DOS33, DOS31)
 .proc EndTransfer
-.assert MASTER || * = $A679, "TextFile::EndTransfer is at $A679 where DOS runs."
+    .assert MASTER || * = $A679, "TextFile::EndTransfer is at $A679 where DOS runs."
     jsr Commands::CloseBuffer
     jsr ClearStates
     jmp ExitDos
@@ -496,7 +496,7 @@ NotRunning:
 ;; EXEC character (<Output::Echo>).
 ;; Also: NXTEXC (DOS33, DOS31)
 .proc ReadExecCharacter
-.assert MASTER || * = $A682, "TextFile::ReadExecCharacter is at $A682 where DOS runs."
+    .assert MASTER || * = $A682, "TextFile::ReadExecCharacter is at $A682 where DOS runs."
     jsr PointAtExecBuffer
     jsr FileBuffers::CopyPointers
     lda #OUTPUT_STATE_ECHO
@@ -512,7 +512,7 @@ NotRunning:
 ;;   the data
 ;; Also: RBYTE (DOS33, DOS31)
 .proc ReadByte
-.assert MASTER || * = $A68C, "TextFile::ReadByte is at $A68C where DOS runs."
+    .assert MASTER || * = $A68C, "TextFile::ReadByte is at $A68C where DOS runs."
     lda #REQUEST_READ
     sta a:DosFileParameters::Request
     lda #TRANSFER_NEXT_BYTE
@@ -531,7 +531,7 @@ NotRunning:
 ;; Keeps: X, Y
 ;; Also: MVEFTA (DOS33, DOS31)
 .proc PointAtExecBuffer
-.assert MASTER || * = $A69D, "TextFile::PointAtExecBuffer is at $A69D where DOS runs."
+    .assert MASTER || * = $A69D, "TextFile::PointAtExecBuffer is at $A69D where DOS runs."
     lda a:ExecFileBuffer+1
     sta WorkPointer+1
     lda a:ExecFileBuffer

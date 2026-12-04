@@ -54,92 +54,92 @@ RandomAddend:
     ;;   ToStoreFac = Jumps on to <Float::StoreFac>
     ;; Also: RND (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Rnd
-    jsr Float::GetSign
-    .if .not useTimers
-        tax
-    .endif
-    bmi Scramble
-    .if useTimers = 2
-        bne NextValue
-        jsr KernalIoBase
-        stx Pointer1
-        sty Pointer1+1
-        ldy #VIA_TIMER1_LOW
-        lda (Pointer1),y
-        sta FacMantissa1
-        iny
-        lda (Pointer1),y
-        sta FacMantissa3
-        ldy #VIA_TIMER2_LOW
-        lda (Pointer1),y
-        sta FacMantissa2
-        iny
-        lda (Pointer1),y
+        jsr Float::GetSign
+        .if .not useTimers
+            tax
+        .endif
+        bmi Scramble
+        .if useTimers = 2
+            bne NextValue
+            jsr KernalIoBase
+            stx Pointer1
+            sty Pointer1+1
+            ldy #VIA_TIMER1_LOW
+            lda (Pointer1),y
+            sta FacMantissa1
+            iny
+            lda (Pointer1),y
+            sta FacMantissa3
+            ldy #VIA_TIMER2_LOW
+            lda (Pointer1),y
+            sta FacMantissa2
+            iny
+            lda (Pointer1),y
+            sta FacMantissa4
+            jmp NormalizeAndSave
+        .elseif useTimers
+            bne NextValue
+            lda CQHTIM
+            sta FacMantissa1
+            lda CQHTIM+4
+            sta FacMantissa2
+            lda CQHTIM+1
+            sta FacMantissa3
+            lda CQHTIM+5
+            sta FacMantissa4
+            jmp NormalizeAndSave
+        .endif
+
+        ;; Loads <RandomValue>. Without timers, a zero argument returns it unchanged through
+        ;; <Float::EvaluateStoredPolynomial::Done>; otherwise it is multiplied by <Float::RandomMultiplier> and
+        ;; <Float::RandomAddend> is added.
+        ;; Also: QSETNR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        NextValue:
+        lda #<RandomValue
+        ldy #>RandomValue
+        jsr Float::LoadFac
+        .if .not useTimers
+            txa
+            beq Float::EvaluateStoredPolynomial::Done
+        .endif
+        lda #<Float::RandomMultiplier
+        ldy #>Float::RandomMultiplier
+        jsr Float::MultiplyPacked
+        lda #<Float::RandomAddend
+        ldy #>Float::RandomAddend
+        jsr Float::AddPacked
+
+        ;; Swaps the top and bottom mantissa bytes (and the middle two, timer build).
+        ;; Also: RND1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Scramble:
+        ldx FacMantissa4
+        lda FacMantissa1
         sta FacMantissa4
-        jmp NormalizeAndSave
-    .elseif useTimers
-        bne NextValue
-        lda CQHTIM
-        sta FacMantissa1
-        lda CQHTIM+4
-        sta FacMantissa2
-        lda CQHTIM+1
-        sta FacMantissa3
-        lda CQHTIM+5
-        sta FacMantissa4
-        jmp NormalizeAndSave
-    .endif
+        stx FacMantissa1
+        .if useTimers
+            ldx FacMantissa2
+            lda FacMantissa3
+            sta FacMantissa2
+            stx FacMantissa3
+        .endif
 
-;; Loads <RandomValue>. Without timers, a zero argument returns it unchanged through
-;; <Float::EvaluateStoredPolynomial::Done>; otherwise it is multiplied by <Float::RandomMultiplier> and
-;; <Float::RandomAddend> is added.
-;; Also: QSETNR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-NextValue:
-    lda #<RandomValue
-    ldy #>RandomValue
-    jsr Float::LoadFac
-    .if .not useTimers
-        txa
-        beq Float::EvaluateStoredPolynomial::Done
-    .endif
-    lda #<Float::RandomMultiplier
-    ldy #>Float::RandomMultiplier
-    jsr Float::MultiplyPacked
-    lda #<Float::RandomAddend
-    ldy #>Float::RandomAddend
-    jsr Float::AddPacked
+        ;; Normalizes and saves the current mantissa.
+        ;; Also: STRNEX (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        NormalizeAndSave:
+        lda #0
+        sta FacSign
+        lda FacExponent
+        sta FacExtension
+        lda #$80
+        sta FacExponent
+        jsr Float::Normalize
+        ldx #<RandomValue
+        ldy #>RandomValue
 
-;; Swaps the top and bottom mantissa bytes (and the middle two, timer build).
-;; Also: RND1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Scramble:
-    ldx FacMantissa4
-    lda FacMantissa1
-    sta FacMantissa4
-    stx FacMantissa1
-    .if useTimers
-        ldx FacMantissa2
-        lda FacMantissa3
-        sta FacMantissa2
-        stx FacMantissa3
-    .endif
-
-;; Normalizes and saves the current mantissa.
-;; Also: STRNEX (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-NormalizeAndSave:
-    lda #0
-    sta FacSign
-    lda FacExponent
-    sta FacExtension
-    lda #$80
-    sta FacExponent
-    jsr Float::Normalize
-    ldx #<RandomValue
-    ldy #>RandomValue
-
-;; Stores <Fac> in the floating-point variable addressed by X and Y via <Float::StoreFac>.
-;; Also: GMOVMF (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-ToStoreFac:
-    jmp Float::StoreFac
+        ;; Stores <Fac> in the floating-point variable addressed by X and Y via <Float::StoreFac>.
+        ;; Also: GMOVMF (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        ToStoreFac:
+        jmp Float::StoreFac
     .endproc
     .endscope
 

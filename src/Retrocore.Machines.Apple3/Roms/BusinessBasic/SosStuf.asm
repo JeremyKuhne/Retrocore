@@ -602,8 +602,8 @@ CursorLine:
     beq ExecFailed
     jmp Files::ReadTextLine::ReadFailed     ; GET#'s: ON EOF# may take it
 
-;; Closes the `EXEC` file, and reads the key from the console.
-ExecFailed:
+    ;; Closes the `EXEC` file, and reads the key from the console.
+    ExecFailed:
     jsr Files::CloseExecFile
     ldx LineParameters+SosCalls::ReadList::REFERENCE
     stx KeyReference
@@ -648,15 +648,15 @@ ExecFailed:
 .proc Call
     brk
 
-;; The call number the BRK makes, which <SosCalls::SetUp> sets.
-;; Also: SCN (BB13)
-Number:
+    ;; The call number the BRK makes, which <SosCalls::SetUp> sets.
+    ;; Also: SCN (BB13)
+    Number:
     .byte 0
     .word Parameters
 
-;; Returns.
-;; Also: SOSRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: SOSRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -915,9 +915,9 @@ HelloName:
     lda a:ParameterCounts,Y
     sta Parameters
 
-;; Returns.
-;; Also: NOWRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: NOWRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -1071,18 +1071,18 @@ PATHNAME_LIMIT = 80
     beq Done
     iny
 
-;; Steps back to the last slash.
-;; Also: PRGLP (BB13)
-FindSlash:
+    ;; Steps back to the last slash.
+    ;; Also: PRGLP (BB13)
+    FindSlash:
     dey
     lda ProgramPath,Y
     cmp #'/'
     bne FindSlash
     sty ProgramPath
 
-;; Returns.
-;; Also: PRGRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: PRGRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -1105,8 +1105,8 @@ Done:
     beq SetProgramPrefix                    ; no RUN or CHAIN: ProgramPath stands
     jsr TakeFromName
 
-;; Points the call at <ProgramPath>.
-SetProgramPrefix:
+    ;; Points the call at <ProgramPath>.
+    SetProgramPrefix:
     lda #<(ProgramPath)
     sta a:Pathname
     lda #>(ProgramPath)
@@ -1124,9 +1124,9 @@ SetProgramPrefix:
     .word Parameters
     beq StripFileName::Done
 
-;; Ends the statement with the prefix call's error.
-;; Also: MPERR (BB13)
-Failed:
+    ;; Ends the statement with the prefix call's error.
+    ;; Also: MPERR (BB13)
+    Failed:
     jmp ReportSosError
 .endproc
 
@@ -1139,8 +1139,8 @@ Failed:
     bne Set::Failed
     ldy CatalogBuffer+1                     ; the prefix's length
 
-;; Copies the prefix, with its length, last byte first.
-CopyPrefix:
+    ;; Copies the prefix, with its length, last byte first.
+    CopyPrefix:
     lda CatalogBuffer+1,Y
     sta SosPrefix,Y
     dey
@@ -1158,22 +1158,22 @@ CopyPrefix:
     cmp #'/'                                ; a volume name
     bne Taken
 
-;; Copies the full pathname in <NameBuffer> into <ProgramPath> and strips its file name.
-;; Also: FILPROG2 (BB13)
-CopyPathname:
+    ;; Copies the full pathname in <NameBuffer> into <ProgramPath> and strips its file name.
+    ;; Also: FILPROG2 (BB13)
+    CopyPathname:
     ldy NameBuffer
 
-;; Copies a byte of the pathname, last first.
-CopyByte:
+    ;; Copies a byte of the pathname, last first.
+    CopyByte:
     lda NameBuffer,Y
     sta ProgramPath,Y
     dey
     bpl CopyByte
     jsr StripFileName
 
-;; Clears <ProgramLoading>: the prefix is taken.
-;; Also: FILPROG1 (BB13)
-Taken:
+    ;; Clears <ProgramLoading>: the prefix is taken.
+    ;; Also: FILPROG1 (BB13)
+    Taken:
     lda #0
     sta ProgramLoading
     rts
@@ -1185,8 +1185,8 @@ Taken:
 .proc CopySosToProgram
     ldy SosPrefix
 
-;; Copies a byte, last first.
-CopyByte:
+    ;; Copies a byte, last first.
+    CopyByte:
     lda SosPrefix,Y
     sta ProgramPath,Y
     dey

@@ -17,37 +17,37 @@
     ;; Errors: ILLEGAL DIRECT when used in direct mode
     ;; Also: GET (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Get
-    jsr RejectDirectMode
-    cmp #'#'
-    bne ReadCharacters
-    jsr GetNextCharacter
-    jsr EvaluateByte
-    lda #','
-    jsr CheckCharacter
-    .if STANDARD_KERNAL
-        stx CurrentChannel
-        jsr CheckedSelectInput
-    .else
-        jsr KernalSelectInput
-        stx CurrentChannel
-    .endif
+        jsr RejectDirectMode
+        cmp #'#'
+        bne ReadCharacters
+        jsr GetNextCharacter
+        jsr EvaluateByte
+        lda #','
+        jsr CheckCharacter
+        .if STANDARD_KERNAL
+            stx CurrentChannel
+            jsr CheckedSelectInput
+        .else
+            jsr KernalSelectInput
+            stx CurrentChannel
+        .endif
 
-;; Sets up an empty buffer, reads through the shared input code in GET mode, then releases a selected channel.
-;; Also: GETTTY (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-ReadCharacters:
-    ldx #<(InputBuffer+1)
-    ldy #>(InputBuffer+1)
-    .if bufferPage
-        lda #$00
-        sta InputBuffer+1
-    .else
-        sty InputBuffer+1
-    .endif
-    lda #INPUT_MODE_GET
-    jsr AssignVariableList
-    ldx CurrentChannel
-    bne RestoreChannels::Release
-    rts
+        ;; Sets up an empty buffer, reads through the shared input code in GET mode, then releases a selected channel.
+        ;; Also: GETTTY (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        ReadCharacters:
+        ldx #<(InputBuffer+1)
+        ldy #>(InputBuffer+1)
+        .if bufferPage
+            lda #$00
+            sta InputBuffer+1
+        .else
+            sty InputBuffer+1
+        .endif
+        lda #INPUT_MODE_GET
+        jsr AssignVariableList
+        ldx CurrentChannel
+        bne RestoreChannels::Release
+        rts
     .endproc
 
     ;; `INPUT#`: selects the input channel, runs INPUT from its direct-mode check, then falls into <RestoreChannels>.
@@ -55,18 +55,18 @@ ReadCharacters:
     ;; `CheckedSelectInput`.
     ;; Also: INPUTN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc InputNumber
-    jsr EvaluateByte
-    lda #','
-    jsr CheckCharacter
-    .if STANDARD_KERNAL
-        stx CurrentChannel
-        jsr CheckedSelectInput
-    .else
-        jsr KernalSelectInput
-        stx CurrentChannel
-    .endif
-    jsr Statements::Input::CheckDirect
-    ; Falls into RestoreChannels.
+        jsr EvaluateByte
+        lda #','
+        jsr CheckCharacter
+        .if STANDARD_KERNAL
+            stx CurrentChannel
+            jsr CheckedSelectInput
+        .else
+            jsr KernalSelectInput
+            stx CurrentChannel
+        .endif
+        jsr Statements::Input::CheckDirect
+        ; Falls into RestoreChannels.
     .endproc
 
     .endscope
@@ -77,15 +77,15 @@ ReadCharacters:
     ;;     reading a channel
     ;; Also: IODONE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc RestoreChannels
-    lda CurrentChannel
+        lda CurrentChannel
 
-;; Restores the default channels and clears <CurrentChannel>.
-;; Also: IORELE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Release:
-    jsr KernalResetChannels
-    ldx #$00
-    stx CurrentChannel
-    rts
+        ;; Restores the default channels and clears <CurrentChannel>.
+        ;; Also: IORELE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Release:
+        jsr KernalResetChannels
+        ldx #$00
+        stx CurrentChannel
+        rts
     .endproc
 .endmacro
 
@@ -122,65 +122,65 @@ Release:
     ;; Errors: ILLEGAL DIRECT when used in direct mode; SYNTAX when a quoted prompt is not followed by a semicolon
     ;; Also: INPUT (M6502, HV1, HV1R, HV2, HV4, HV4R, CBM4S79, BV20, BC64)
     .proc Input
-    .if clearSuppression
-        lsr OutputSuppressed
-    .endif
-    cmp #'"'
-    bne CheckDirect
-    jsr ReadQuotedString
-    lda #';'
-    jsr CheckCharacter
-    jsr PrintString
+        .if clearSuppression
+            lsr OutputSuppressed
+        .endif
+        cmp #'"'
+        bne CheckDirect
+        jsr ReadQuotedString
+        lda #';'
+        jsr CheckCharacter
+        jsr PrintString
 
-;; Rejects direct mode and puts a comma before the buffer.
-;; Also: NOTQTI (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-CheckDirect:
-    jsr RejectDirectMode
-    lda #','
-    sta InputBuffer-1
+        ;; Rejects direct mode and puts a comma before the buffer.
+        ;; Also: NOTQTI (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        CheckDirect:
+        jsr RejectDirectMode
+        lda #','
+        sta InputBuffer-1
 
-;; Reads a line and checks the channel's status: a file error releases the channel and skips the statement.
-;; Also: GETAGN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-ReadLine:
-    jsr PromptAndInputLine
-    lda CurrentChannel
-    beq CheckEmpty
-    .if STANDARD_KERNAL
-        jsr KernalReadStatus
-    .else
-        lda IoStatus
-    .endif
-    and #statusMask
-    beq CheckEmpty
-    jsr RestoreChannels
-    jmp Statements::Data
-
-;; A nonempty line goes to the shared value parser; an empty one retries a channel, and from the terminal stops the
-;; program or, where the build passes `blankSkips` (the VIC-20 and the 64), skips the rest of the statement.
-;; Also: BUFFUL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-CheckEmpty:
-    lda InputBuffer
-    bne AssignInputList
-    .if revisedEof
-        jmp HandleBlankInput
-        nop
-    .else
+        ;; Reads a line and checks the channel's status: a file error releases the channel and skips the statement.
+        ;; Also: GETAGN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        ReadLine:
+        jsr PromptAndInputLine
         lda CurrentChannel
-        bne ReadLine
-    .endif
-    .ifnblank blankSkips
-        .assert blankSkips = 1, "blankSkips is 1 when given."
-        .assert editorPatch + localStopLabel + revisedEof = 0, "A blank line either skips or stops."
-        jsr FindStatementEnd
-        jmp AdvanceTextPointer
-    .elseif editorPatch
-        jmp StopEmptyInput
-    .elseif localStopLabel
-        ; Falls into StopEmptyInput, except in the revised BASIC 4, which jumped to HandleBlankInput.
-    .else
-        clc
-        jmp Statements::StopOrEnd::SaveLine
-    .endif
+        beq CheckEmpty
+        .if STANDARD_KERNAL
+            jsr KernalReadStatus
+        .else
+            lda IoStatus
+        .endif
+        and #statusMask
+        beq CheckEmpty
+        jsr RestoreChannels
+        jmp Statements::Data
+
+        ;; A nonempty line goes to the shared value parser; an empty one retries a channel, and from the terminal stops
+        ;; the program or, where the build passes `blankSkips` (the VIC-20 and the 64), skips the rest of the statement.
+        ;; Also: BUFFUL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        CheckEmpty:
+        lda InputBuffer
+        bne AssignInputList
+        .if revisedEof
+            jmp HandleBlankInput
+            nop
+        .else
+            lda CurrentChannel
+            bne ReadLine
+        .endif
+        .ifnblank blankSkips
+            .assert blankSkips = 1, "blankSkips is 1 when given."
+            .assert editorPatch + localStopLabel + revisedEof = 0, "A blank line either skips or stops."
+            jsr FindStatementEnd
+            jmp AdvanceTextPointer
+        .elseif editorPatch
+            jmp StopEmptyInput
+        .elseif localStopLabel
+            ; Falls into StopEmptyInput, except in the revised BASIC 4, which jumped to HandleBlankInput.
+        .else
+            clc
+            jmp Statements::StopOrEnd::SaveLine
+        .endif
     .endproc
 
     .endscope
@@ -189,23 +189,23 @@ CheckEmpty:
         ;; Stops the program, as `END` does, after a blank terminal INPUT line.
         ;; Also: INPSTP (UNKN), PATCH1 (HV1, HV1R), BUFFU1 (HV4R)
         .proc StopEmptyInput
-        clc
-        jmp Statements::StopOrEnd::SaveLine
+            clc
+            jmp Statements::StopOrEnd::SaveLine
         .endproc
     .endif
 
     ;; Reads an input line, printing `? ` first only when the keyboard is selected.
     ;; Also: QINLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc PromptAndInputLine
-    lda CurrentChannel
-    bne ToInputLine
-    jsr PrintQuestionMark
-    jsr PrintSpace
+        lda CurrentChannel
+        bne ToInputLine
+        jsr PrintQuestionMark
+        jsr PrintSpace
 
-;; Jumps on to <InputLine>.
-;; Also: GINLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-ToInputLine:
-    jmp InputLine
+        ;; Jumps on to <InputLine>.
+        ;; Also: GINLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        ToInputLine:
+        jmp InputLine
     .endproc
 .endmacro
 
@@ -226,53 +226,53 @@ ToInputLine:
     ;;   ToSyntaxError = jumps to <SyntaxError>; <PrintTabOrSpace> branches here
     ;; Also: TRMNOK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc HandleBadInput
-    lda InputMode
-    beq CheckChannel
-    .if editorPatch
-        jsr GetDataLine
-        nop
-    .else
-        bmi UseDataLine
-        ldy #$FF
-        bne SetLine
+        lda InputMode
+        beq CheckChannel
+        .if editorPatch
+            jsr GetDataLine
+            nop
+        .else
+            bmi UseDataLine
+            ldy #$FF
+            bne SetLine
 
-;; READ: takes <DataLine> as the error's line.
-;; Also: GETDTL (M6502, CBM4S79, HV2, HV4, HV4R, BV20, BC64)
-UseDataLine:
-        lda DataLine
-        ldy DataLine+1
-    .endif
+            ;; READ: takes <DataLine> as the error's line.
+            ;; Also: GETDTL (M6502, CBM4S79, HV2, HV4, HV4R, BV20, BC64)
+            UseDataLine:
+            lda DataLine
+            ldy DataLine+1
+        .endif
 
-;; Stores the error's line in <CurrentLine>.
-;; Also: STCURL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-SetLine:
-    sta CurrentLine
-    sty CurrentLine+1
+        ;; Stores the error's line in <CurrentLine>.
+        ;; Also: STCURL (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        SetLine:
+        sta CurrentLine
+        sty CurrentLine+1
 
-;; Jumps on to <SyntaxError>.
-;; Also: SNERR4 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-ToSyntaxError:
-    jmp SyntaxError
+        ;; Jumps on to <SyntaxError>.
+        ;; Also: SNERR4 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        ToSyntaxError:
+        jmp SyntaxError
 
-;; INPUT: from a channel reports `FILE DATA` (`BAD DATA` in BASIC 1); from the keyboard retries.
-;; Also: TRMNO1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-CheckChannel:
-    lda CurrentChannel
-    beq RetryInput
-    ldx #<ERROR_FILE_DATA
-    jmp ReportError
+        ;; INPUT: from a channel reports `FILE DATA` (`BAD DATA` in BASIC 1); from the keyboard retries.
+        ;; Also: TRMNO1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        CheckChannel:
+        lda CurrentChannel
+        beq RetryInput
+        ldx #<ERROR_FILE_DATA
+        jmp ReportError
     .endproc
 
     ;; Prints the retry message and restores <TextPointer> from <StoppedText>.
     ;; Also: DOAGIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc RetryInput
-    lda #<RetryMessage
-    ldy #>RetryMessage
-    jsr PrintText
-    lda StoppedText
-    ldy StoppedText+1
-    sta TextPointer
-    sty TextPointer+1
-    rts
+        lda #<RetryMessage
+        ldy #>RetryMessage
+        jsr PrintText
+        lda StoppedText
+        ldy StoppedText+1
+        sta TextPointer
+        sty TextPointer+1
+        rts
     .endproc
 .endmacro

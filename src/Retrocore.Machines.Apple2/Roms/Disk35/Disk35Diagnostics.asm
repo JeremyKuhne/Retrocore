@@ -200,12 +200,12 @@ SIGNAL_READ_WRITE_FAILED = $4E
     txa
     bne Some
     jmp ReadWrite
-Some:
+    Some:
     lda #1                          ; the unit, kept on the stack
     pha
 
     ; Each unit: its number and the kind of drive.
-Unit:
+    Unit:
     pla
     pha
     tay
@@ -216,13 +216,13 @@ Unit:
     lda #<TextApple35
     jsr Print
     jmp Media
-NotApple35:
+    NotApple35:
     cmp #DEVICE_DRIVE | DEVICE_FDHD
     bne NotFdhd
     lda #<TextFdhd
     jsr Print
     jmp Media
-NotFdhd:
+    NotFdhd:
     cmp #DEVICE_BUS
     bne Media                       ; any other kind: no name
     lda #<TextUniDisk
@@ -234,7 +234,7 @@ NotFdhd:
     jmp Next
 
     ; The kind of disk.
-Media:
+    Media:
     pla
     pha
     tay
@@ -244,38 +244,38 @@ Media:
     lda #<Text400K
     jsr Print
     jmp Locked
-Not400K:
+    Not400K:
     cmp #MEDIA_720K
     bne Not720K
     lda #<Text720K
     jsr Print
     jmp Locked
-Not720K:
+    Not720K:
     cmp #MEDIA_800K
     bne Not800K
     jsr Print800K
     jmp Locked
-Not800K:
+    Not800K:
     cmp #MEDIA_800K_2_TO_1
     bne NotOther800K
     jsr Print800K
     jmp Locked
-NotOther800K:
+    NotOther800K:
     cmp #MEDIA_1440K
     bne Not1440K
     jsr Print1440K
     jmp Locked
-Not1440K:
+    Not1440K:
     cmp #MEDIA_1440K + 2
     bne Unknown
     jsr Print1440K
     jmp Locked
-Unknown:
+    Unknown:
     jsr PrintUnknown
     jmp Next
 
     ; Whether the disk is locked, for units 1 and 2 only.
-Locked:
+    Locked:
     pla
     pha
     cmp #3
@@ -287,12 +287,12 @@ Locked:
     lda #<TextYes
     jsr Print
     jmp Next
-Writable:
+    Writable:
     lda #<TextNo
     jsr Print
 
     ; The next unit, up to the last.
-Next:
+    Next:
     pla
     tay
     cmp CardUnitCount
@@ -304,7 +304,7 @@ Next:
     jmp Unit
 
     ; The card's read/write tests of units 1 and 2.
-ReadWrite:
+    ReadWrite:
     jsr CarriageReturn
     jsr CarriageReturn
     jsr AwaitCardStep               ; the card answers SIGNAL_STOP without the fixture
@@ -462,7 +462,7 @@ Signal:
     sta CaseMask
 
     ; The title, and the slot.
-Title:
+    Title:
     lda #>TextTitle
     sta PointerHigh
     lda #<TextTitle
@@ -528,7 +528,7 @@ Title:
     stx Pointer
 
     ; Banks 0 to 15, but for the I/O page's: card $0006-$07FF and $0C00-$3FFF.
-NextBank:
+    NextBank:
     stx Bank
     sty SavedY
     ldy Bank
@@ -537,7 +537,7 @@ NextBank:
     ldx #>CardWindow
     stx PointerHigh
     ldx #>ExpansionWindow
-AddBank:
+    AddBank:
     clc
     adc (Pointer),y
     iny
@@ -549,18 +549,18 @@ AddBank:
     cpx #BANK_IO - 1
     bne NotIo
     inx                             ; skips the bank with the I/O page
-NotIo:
+    NotIo:
     cpx #BANK_LAST
     beq Expansion
     inx
     jmp NextBank
 
     ; Card $7C00-$7FFE: the host's $CC00-$CFFE.
-Expansion:
+    Expansion:
     ldx #>ExpansionWindow
     stx PointerHigh
     ldx #>ExpansionRomOff
-AddExpansion:
+    AddExpansion:
     clc
     adc (Pointer),y
     iny
@@ -568,7 +568,7 @@ AddExpansion:
     inc PointerHigh
     cpx PointerHigh
     bne AddExpansion
-AddLast:
+    AddLast:
     clc
     adc (Pointer),y
     iny
@@ -581,7 +581,7 @@ AddLast:
     ldy #0
     ldx #>CardWindow + 3
     stx PointerHigh
-AddPageB:
+    AddPageB:
     clc
     adc (Pointer),y
     iny
@@ -590,7 +590,7 @@ AddPageB:
     ; The slot page.
     ldx ExpansionRomSlot
     stx PointerHigh
-AddSlot:
+    AddSlot:
     clc
     adc (Pointer),y
     iny
@@ -600,7 +600,7 @@ AddSlot:
     ldx #>CardWindow
     stx PointerHigh
     ldx #>RamUnderIo
-AddLow:
+    AddLow:
     clc
     adc (Pointer),y
     iny
@@ -631,7 +631,7 @@ AddLow:
     ldx #0
     stx Pointer
     inx
-Fill:
+    Fill:
     stx Bank
     jsr Spin
     ldy Bank
@@ -640,7 +640,7 @@ Fill:
     ldx #>CardWindow
     stx PointerHigh
     ldx #>ExpansionWindow
-FillByte:
+    FillByte:
     tya
     clc
     adc Bank
@@ -658,11 +658,11 @@ FillByte:
     jmp Fill
 
     ; Reads each bank back.
-Check:
+    Check:
     ldx #0
     stx Pointer
     inx
-CheckBank:
+    CheckBank:
     stx Bank
     jsr Spin
     ldy Bank
@@ -671,7 +671,7 @@ CheckBank:
     ldx #>CardWindow
     stx PointerHigh
     ldx #>ExpansionWindow
-CheckByte:
+    CheckByte:
     tya
     clc
     adc Bank
@@ -679,7 +679,7 @@ CheckByte:
     cmp (Pointer),y
     beq Same
     jmp Failed
-Same:
+    Same:
     iny
     bne CheckByte
     inc PointerHigh
@@ -690,7 +690,7 @@ Same:
     beq Passed
     inx
     jmp CheckBank
-Passed:
+    Passed:
     jsr PrintPass
     ldy #BANK_SHARED
     sta (BankSwitch),y
@@ -736,10 +736,10 @@ Passed:
     lda KeyboardStrobe
 
     ; Reads every bank, for a probe on the bus.
-Read:
+    Read:
     ldx #0
     stx Pointer
-NextBank:
+    NextBank:
     stx Bank
     ldy Bank
     sta (BankSwitch),y
@@ -747,7 +747,7 @@ NextBank:
     ldx #>CardWindow
     stx PointerHigh
     ldx #>ExpansionWindow
-ReadBank:
+    ReadBank:
     lda (Pointer),y
     iny
     bne ReadBank
@@ -761,24 +761,24 @@ ReadBank:
     jmp NextBank
 
     ; Then the slot page and $CC00-$CFFE.
-SlotPage:
+    SlotPage:
     ldx ExpansionRomSlot
     stx PointerHigh
-ReadSlot:
+    ReadSlot:
     lda (Pointer),y
     iny
     bne ReadSlot
     ldx #>ExpansionWindow
     stx PointerHigh
     ldx #>ExpansionRomOff
-ReadExpansion:
+    ReadExpansion:
     lda (Pointer),y
     iny
     bne ReadExpansion
     inc PointerHigh
     cpx PointerHigh
     bne ReadExpansion
-ReadLast:
+    ReadLast:
     lda (Pointer),y
     iny
     cpy #<ExpansionRomOff
@@ -795,7 +795,7 @@ ReadLast:
     bne Read                        ; always
 
     ; Spoils the power-up byte, so the reset starts cold, and has the card restart.
-Exit:
+    Exit:
     lda SoftEntryVector + 1         ; makes SoftEntryCheck wrong, for a cold start
     sta SoftEntryCheck
     lda ResetVector + 1             ; returns to the reset handler's second byte, past its CLD
@@ -806,7 +806,7 @@ Exit:
     sta (BankSwitch),y
     lda #SIGNAL_EXIT
     sta Signal
-Wait:
+    Wait:
     lda Signal                      ; the card clears it as it restarts
     bne Wait
     rts
@@ -824,13 +824,13 @@ Wait:
     ldy #0
     lda RamUnderIo
     tax
-Fill:
+    Fill:
     inx
     txa
     sta RamUnderIo,y
     iny
     bne Fill
-Check:
+    Check:
     inx
     txa
     cmp RamUnderIo,y
@@ -838,12 +838,12 @@ Check:
     iny
     bne Check
     jmp ReadStatus
-Bad:
+    Bad:
     lda #'E' | $80
     sta ErrorMark
 
     ; The card's report, if there is one yet.
-ReadStatus:
+    ReadStatus:
     ldy #BANK_SHARED
     sta (BankSwitch),y
     lda CardStatus
@@ -852,7 +852,7 @@ ReadStatus:
     beq Passed
     jsr PrintFail
     jmp Finish
-Passed:
+    Passed:
     sty CardStatus                  ; Y = 0: seen
     jmp PrintPass
 .endproc
@@ -863,13 +863,13 @@ Passed:
 .proc Spin
     lda SpinnerOnScreen
     ldy #4
-Find:
+    Find:
     cmp Spinner,y
     beq Next
     dey
     bne Find
     iny                             ; not found: starts again at "-"
-Next:
+    Next:
     lda Spinner - 1,y
     sta SpinnerOnScreen
     rts
@@ -902,15 +902,15 @@ Next:
 .proc Print
     sta Pointer
     ldy #0
-Next:
+    Next:
     lda (Pointer),y
     bne Character
     rts
-Character:
+    Character:
     cmp #MASKED_FIRST
     bcc Show
     and CaseMask
-Show:
+    Show:
     jsr CharacterOut
     iny
     bne Next
@@ -926,13 +926,13 @@ Show:
     sta (BankSwitch),y
     lda #SIGNAL_GO
     sta Signal
-Wait:
+    Wait:
     jsr Spin
     lda Signal
     cmp #SIGNAL_STOP
     bne NotStop
     jmp Finish
-NotStop:
+    NotStop:
     cmp #SIGNAL_READ_WRITE_FAILED
     bne NotFailed
 
@@ -949,7 +949,7 @@ NotStop:
     jsr PrintHexByte
     jsr CarriageReturn
     jmp Finish
-NotFailed:
+    NotFailed:
     cmp #0
     bne Wait                        ; still SIGNAL_GO
     rts

@@ -80,9 +80,9 @@
     sta SosCalls::Reference
     jsr SetNewlineMode                      ; new-line mode, at RETURN
 
-;; Records the type asked for in the file's control block, after the reference number is restored.
-;; Also: GTTYP1 (BB13)
-RecordType:
+    ;; Records the type asked for in the file's control block, after the reference number is restored.
+    ;; Also: GTTYP1 (BB13)
+    RecordType:
     pla
     sta SosCalls::Reference
     ldy FileControlBlockIndex
@@ -91,16 +91,16 @@ RecordType:
     ora SavedFileType
     sta FileControlBlocks+FileControlBlock::TYPE_AND_ACCESS,Y
 
-;; Finishes the open: moves the file to its record, which reads it.
-;; Also: FINOPN (BB13)
-FinishOpen:
+    ;; Finishes the open: moves the file to its record, which reads it.
+    ;; Also: FINOPN (BB13)
+    FinishOpen:
     jsr LoadRecord
     ldy FileControlBlockIndex
 
-;; Ends the statement with a type mismatch unless the file's type is the one in <SavedFileType>.
-;; In: Y = the file's control block index
-;; Also: CKTYP (BB13)
-CheckType:
+    ;; Ends the statement with a type mismatch unless the file's type is the one in <SavedFileType>.
+    ;; In: Y = the file's control block index
+    ;; Also: CKTYP (BB13)
+    CheckType:
     lda FileControlBlocks+FileControlBlock::TYPE_AND_ACCESS,Y
     eor SavedFileType
     and #TYPE_MASK
@@ -137,17 +137,17 @@ CheckType:
 .proc Open
     .using Files
 
-;; The search mode `FIND_SEG` takes for a segment anywhere in memory, across banks.
-SEARCH_ANYWHERE = 2
+    ;; The search mode `FIND_SEG` takes for a segment anywhere in memory, across banks.
+    SEARCH_ANYWHERE = 2
 
-;; The ID BASIC gives the segments it asks for files' buffers.
-BUFFER_SEGMENT_ID = 18
+    ;; The ID BASIC gives the segments it asks for files' buffers.
+    BUFFER_SEGMENT_ID = 18
 
-;; The bit of an X-byte that says the pointer reaches through a bank pair.
-XBYTE_ON = $80
+    ;; The bit of an X-byte that says the pointer reaches through a bank pair.
+    XBYTE_ON = $80
 
-;; What a segment's page, as `FIND_SEG` gives it, is above the page BASIC addresses it at.
-BUFFER_PAGE_BIAS = $20
+    ;; What a segment's page, as `FIND_SEG` gives it, is above the page BASIC addresses it at.
+    BUFFER_PAGE_BIAS = $20
 
     jsr TakeFileNumber
     beq TakeMode                            ; not open under this number
@@ -156,9 +156,9 @@ BUFFER_PAGE_BIAS = $20
     ldx SavedX
     jsr Files::TakeFileNumber::FromIndex
 
-;; Looks for `AS INPUT`, `AS OUTPUT` or `AS EXTENSION`.
-;; Also: DOP2 (BB13)
-TakeMode:
+    ;; Looks for `AS INPUT`, `AS OUTPUT` or `AS EXTENSION`.
+    ;; Also: DOP2 (BB13)
+    TakeMode:
     ldx #$00                                ; no AS
     lda #TOKEN_AS
     jsr MatchTwoByteToken
@@ -168,35 +168,35 @@ TakeMode:
     bne TryOutput
     ldx #ACCESS_READ                        ; INPUT: read only
 
-;; Takes `AS OUTPUT` or `AS EXTENSION`, after `AS INPUT` was looked for.
-;; In: A = the token after `AS`, X = <Files::ACCESS_READ> for `INPUT`, otherwise 0
-;; Also: AS1 (BB13)
-TryOutput:
+    ;; Takes `AS OUTPUT` or `AS EXTENSION`, after `AS INPUT` was looked for.
+    ;; In: A = the token after `AS`, X = <Files::ACCESS_READ> for `INPUT`, otherwise 0
+    ;; Also: AS1 (BB13)
+    TryOutput:
     cmp #TOKEN_OUTPUT
     bne TryExtension
     ldx #ACCESS_WRITE                       ; `OUTPUT`: write only
 
-;; Takes `AS EXTENSION`.
-;; Also: AS2 (BB13)
-TryExtension:
+    ;; Takes `AS EXTENSION`.
+    ;; Also: AS2 (BB13)
+    TryExtension:
     lda #TOKEN_EXTENSION
     jsr MatchTwoByteToken
     bne CheckMode
     ldx #ACCESS_WRITE | ACCESS_END          ; EXTENSION: write, at the end
 
-;; Ends the statement with a syntax error unless one of the modes followed `AS`, then steps over it.
-;; In: X = the mode
-;; Also: AS3 (BB13)
-CheckMode:
+    ;; Ends the statement with a syntax error unless one of the modes followed `AS`, then steps over it.
+    ;; In: X = the mode
+    ;; Also: AS3 (BB13)
+    CheckMode:
     txa
     beq ToSyntaxError
     jsr GetNextCharacter
 
-;; Takes the mode into the control block and `OPEN`'s access (<Files::OPEN_READ> for `INPUT`, otherwise any or to
-;; read and write), then the name and the record length.
-;; In: X = the mode
-;; Also: NOTAS (BB13)
-SetMode:
+    ;; Takes the mode into the control block and `OPEN`'s access (<Files::OPEN_READ> for `INPUT`, otherwise any or to
+    ;; read and write), then the name and the record length.
+    ;; In: X = the mode
+    ;; Also: NOTAS (BB13)
+    SetMode:
     txa
     ldy FileControlBlockIndex
     sta FileControlBlocks+FileControlBlock::TYPE_AND_ACCESS,Y
@@ -207,29 +207,29 @@ SetMode:
     cmp #OPEN_WRITE
     bcc StoreAccess
     lda #OPEN_READ_WRITE                    ; `OUTPUT` and `EXTENSION` read their records too
-StoreAccess:
+    StoreAccess:
     sta SosCalls::OpenAccess
     jsr CheckComma
     jsr TakeName
     jsr TakeRecordLength
     jmp OpenFile
 
-;; Ends the statement with a syntax error.
-;; See: <SyntaxError>
-;; Also: GVERR (BB13)
-ToSyntaxError:
+    ;; Ends the statement with a syntax error.
+    ;; See: <SyntaxError>
+    ;; Also: GVERR (BB13)
+    ToSyntaxError:
     jmp SyntaxError
 
-;; Closes a file of the wrong type and ends the statement with a type mismatch.
-;; See: <Files::CloseControlBlock>, <Files::ToTypeMismatchError>
-;; Also: GVTT (BB13)
-WrongType:
+    ;; Closes a file of the wrong type and ends the statement with a type mismatch.
+    ;; See: <Files::CloseControlBlock>, <Files::ToTypeMismatchError>
+    ;; Also: GVTT (BB13)
+    WrongType:
     jsr CloseControlBlock
     jmp ToTypeMismatchError
 
-;; Opens the file, creating it when it may, and fills in its control block.
-;; Also: NOTAS2 (BB13)
-OpenFile:
+    ;; Opens the file, creating it when it may, and fills in its control block.
+    ;; Also: NOTAS2 (BB13)
+    OpenFile:
     lda #FILE_TYPE_UNKNOWN                  ; a new file's type is decided later
     sta SavedFileType
     jsr Files::OpenNamed::WithName
@@ -249,11 +249,11 @@ OpenFile:
     cmp #FILE_TYPE_TEXT
     bne WrongType
 
-;; Adds the file's type to the control block and takes its record length, the auxiliary type,
-;; <Files::DEFAULT_RECORD_LENGTH> when that is 0.
-;; In: A = the file's type, Y = the control block index
-;; Also: OPG2 (BB13)
-AddType:
+    ;; Adds the file's type to the control block and takes its record length, the auxiliary type,
+    ;; <Files::DEFAULT_RECORD_LENGTH> when that is 0.
+    ;; In: A = the file's type, Y = the control block index
+    ;; Also: OPG2 (BB13)
+    AddType:
     and #TYPE_MASK
     ora FileControlBlocks+FileControlBlock::TYPE_AND_ACCESS,Y
     sta FileControlBlocks+FileControlBlock::TYPE_AND_ACCESS,Y
@@ -267,19 +267,19 @@ AddType:
     sta SosCalls::FileAuxType+1
     sta FileControlBlocks+FileControlBlock::RECORD_LENGTH+1,Y
 
-;; Sends a text file to <TextFile>; any other file gets a buffer.
-;; Also: RNDYSLAB (BB13)
-CheckText:
+    ;; Sends a text file to <TextFile>; any other file gets a buffer.
+    ;; Also: RNDYSLAB (BB13)
+    CheckText:
     lda SosCalls::FileType
     cmp #FILE_TYPE_TEXT
     beq TextFile
 
-;; Gets a buffer for a record from SOS with `FIND_SEG`, anywhere in memory, and if SOS has none frees that many pages
-;; of BASIC's memory (<Segments::Shrink>) and asks again.
-;;
-;; The record length also goes in <Divisor>, for <Files::RecordFromEnd> to find the end of the file `AS EXTENSION`.
-;; Also: OPLP (BB13)
-GetBuffer:
+    ;; Gets a buffer for a record from SOS with `FIND_SEG`, anywhere in memory, and if SOS has none frees that many
+    ;; pages of BASIC's memory (<Segments::Shrink>) and asks again.
+    ;;
+    ;; The record length also goes in <Divisor>, for <Files::RecordFromEnd> to find the end of the file `AS EXTENSION`.
+    ;; Also: OPLP (BB13)
+    GetBuffer:
     ldy SosCalls::FileAuxType+1
     ldx SosCalls::FileAuxType
     stx Divisor
@@ -287,9 +287,9 @@ GetBuffer:
     beq FindSegment
     iny                                     ; a part page needs a page of its own
 
-;; Makes the `FIND_SEG` call for Y pages.
-;; Also: OPGD1 (BB13)
-FindSegment:
+    ;; Makes the `FIND_SEG` call for Y pages.
+    ;; Also: OPGD1 (BB13)
+    FindSegment:
     sty SosCalls::PageCount
     lda #0
     sta SosCalls::PageCount+1
@@ -307,41 +307,42 @@ FindSegment:
     ldx SosCalls::FileAuxType
     beq FreePages
     iny
-FreePages:
+    FreePages:
     tya
     jsr Segments::Shrink
     jmp GetBuffer
 
-;; Opens a directory as a catalog.
-;; See: <Directory::Prepare>
-;; Also: GTDIR (BB13)
-ToDirectory:
+    ;; Opens a directory as a catalog.
+    ;; See: <Directory::Prepare>
+    ;; Also: GTDIR (BB13)
+    ToDirectory:
     jmp Directory::Prepare
 
-;; Ends the statement with the SOS error in A.
-;; See: <ReportSosError>
-;; Also: OPSHIT (BB13)
-ToReportSosError:
+    ;; Ends the statement with the SOS error in A.
+    ;; See: <ReportSosError>
+    ;; Also: OPSHIT (BB13)
+    ToReportSosError:
     jmp ReportSosError
 
-;; Sets new-line mode on a text file and marks it as having no buffer.
-;; Also: GTTXT (BB13)
-TextFile:
+    ;; Sets new-line mode on a text file and marks it as having no buffer.
+    ;; Also: GTTXT (BB13)
+    TextFile:
     jsr SetNewlineMode
     lda #TEXT_SEGMENT
     sta SosCalls::SegmentNumber
 
-;; Records the buffer and its segment in the control block, then, `AS EXTENSION`, moves the file to its end.
-;;
-;; The buffer's address goes in BASIC's form: the bank with bit 7 set, and the page less $20.
-;; <Memory::NormalizeAfterSubtract>'s result isn't stored, so that call changes nothing; <Files::PointAtItem> adjusts
-;; the address when it adds the offset. A text file has no buffer, and gets whatever <SosCalls::SegmentBase> holds.
-;;
-;; At the end of a binary data file, the last record is read and the offset set to its last byte, to write over the
-;; record's end mark, or to a new record when the last one is full. A text file's mark is set to its end. Any other
-;; file, other than a text file, gets its name copied into the buffer for <Files::PrepareTextFile> (<CopyName>).
-;; Also: OPGOOD (BB13)
-Opened:
+    ;; Records the buffer and its segment in the control block, then, `AS EXTENSION`, moves the file to its end.
+    ;;
+    ;; The buffer's address goes in BASIC's form: the bank with bit 7 set, and the page less $20.
+    ;; <Memory::NormalizeAfterSubtract>'s result isn't stored, so that call changes nothing; <Files::PointAtItem>
+    ;; adjusts the address when it adds the offset. A text file has no buffer, and gets whatever <SosCalls::SegmentBase>
+    ;; holds.
+    ;;
+    ;; At the end of a binary data file, the last record is read and the offset set to its last byte, to write over the
+    ;; record's end mark, or to a new record when the last one is full. A text file's mark is set to its end. Any other
+    ;; file, other than a text file, gets its name copied into the buffer for <Files::PrepareTextFile> (<CopyName>).
+    ;; Also: OPGOOD (BB13)
+    Opened:
     ldx FileControlBlockIndex
     lda SosCalls::SegmentBase
     ora #XBYTE_ON
@@ -376,12 +377,12 @@ Opened:
     tya
     bne BackOne
     dec Remainder+1
-BackOne:
+    BackOne:
     dec Remainder                           ; back to the record's end mark
 
-;; Reads the last record and sets the buffer's offset to the place in <Remainder>.
-;; Also: OPGOT (BB13)
-ReadLast:
+    ;; Reads the last record and sets the buffer's offset to the place in <Remainder>.
+    ;; Also: OPGOT (BB13)
+    ReadLast:
     lda Remainder+1
     pha
     lda Remainder
@@ -394,11 +395,11 @@ ReadLast:
     sta FileControlBlocks+FileControlBlock::BUFFER_OFFSET+1,Y
     rts
 
-;; Copies the file's name, with its length first, from <NameBuffer> to the start of its buffer, unless it is a text
-;; file.
-;; See: <Files::PrepareTextFile>
-;; Also: NOEXT (BB13)
-CopyName:
+    ;; Copies the file's name, with its length first, from <NameBuffer> to the start of its buffer, unless it is a text
+    ;; file.
+    ;; See: <Files::PrepareTextFile>
+    ;; Also: NOEXT (BB13)
+    CopyName:
     jsr PointAtItem
     lda SosCalls::SegmentNumber
     bmi Done                                ; a text file
@@ -407,31 +408,31 @@ CopyName:
     inx                                     ; the length byte as well
     ldy #0
 
-;; Copies the name's next byte.
-;; Also: NOX2 (BB13)
-NextByte:
+    ;; Copies the name's next byte.
+    ;; Also: NOX2 (BB13)
+    NextByte:
     sta (DataBufferPointer),Y
     iny
     lda NameBuffer,Y
     dex
     bne NextByte
 
-;; Returns.
-;; Also: XYZZY (BB13)
-Done:
+    ;; Returns.
+    ;; Also: XYZZY (BB13)
+    Done:
     rts
 
-;; Sets a text file's mark to its end (`SET_MARK` from the end of file, by 0), then goes on as <CopyName>.
-;;
-;; The base is SOS's 1, a distance back from the end of file (SOS's `ADJMARK`).
-;; Also: TXTEXT (BB13)
-TextAtEnd:
+    ;; Sets a text file's mark to its end (`SET_MARK` from the end of file, by 0), then goes on as <CopyName>.
+    ;;
+    ;; The base is SOS's 1, a distance back from the end of file (SOS's `ADJMARK`).
+    ;; Also: TXTEXT (BB13)
+    TextAtEnd:
     ldy #POSITION_SIZE
     lda #0
 
-;; Clears the base and the four-byte displacement, from the top.
-;; Also: TE1 (BB13)
-ClearPosition:
+    ;; Clears the base and the four-byte displacement, from the top.
+    ;; Also: TE1 (BB13)
+    ClearPosition:
     sta SosCalls::Displacement-1,Y          ; the base and the four-byte displacement
     dey
     bpl ClearPosition
@@ -466,22 +467,23 @@ ClearPosition:
 ;; See: <TakeName>, <CreateFile>, <Statements::Open>
 ;; Also: OPNPRTB (BB13)
 .proc OpenNamed
-;; The count of `OPEN`'s options BASIC gives: the access alone.
-OPEN_OPTIONS = 1
+    ;; The count of `OPEN`'s options BASIC gives: the access alone.
+    OPEN_OPTIONS = 1
 
-;; How many pages BASIC frees when SOS has no room to open a file.
-OPEN_PAGES = 4
+    ;; How many pages BASIC frees when SOS has no room to open a file.
+    OPEN_PAGES = 4
 
     sta SosCalls::OpenAccess
     stx SavedFileType
     jsr TakeName
-.if VERSION >= 130
+    .if VERSION >= 130
     jsr ProgramPrefix::UseProgram           ; 1.3: SOS's prefix becomes the program's
-.endif
+    .endif
 
-;; Takes the name already in <SosCalls::Pathname>, the access in <SosCalls::OpenAccess> and the type in <SavedFileType>.
-;; Also: OPNP2 (BB13)
-WithName:
+    ;; Takes the name already in <SosCalls::Pathname>, the access in <SosCalls::OpenAccess> and the type in
+    ;; <SavedFileType>.
+    ;; Also: OPNP2 (BB13)
+    WithName:
     jsr PrepareGetFileInfo
     jsr SosCalls::SetUp
     jsr SosCalls::Call                      ; GET_FILE_INFO
@@ -493,11 +495,11 @@ WithName:
     sta SosCalls::FileStorageType           ; and a storage type that isn't a directory's
     bne Open
 
-;; Creates the file when `GET_FILE_INFO` didn't find it and the access isn't read only; any other error ends the
-;; statement.
-;; In: A = the SOS error
-;; Also: OPPP2 (BB13)
-NotFound:
+    ;; Creates the file when `GET_FILE_INFO` didn't find it and the access isn't read only; any other error ends the
+    ;; statement.
+    ;; In: A = the SOS error
+    ;; Also: OPPP2 (BB13)
+    NotFound:
     cmp #SOS_ERROR_FILE_NOT_FOUND
     bne ToReportSosError
     ldx SosCalls::OpenAccess
@@ -508,9 +510,9 @@ NotFound:
     jsr CreateFile
     jmp WithName
 
-;; Makes the `OPEN` call with the access in <SosCalls::OpenAccess>.
-;; Also: OPNP3 (BB13)
-Open:
+    ;; Makes the `OPEN` call with the access in <SosCalls::OpenAccess>.
+    ;; Also: OPNP3 (BB13)
+    Open:
     lda #<(SosCalls::OpenAccess)
     sta SosCalls::OpenOptions
     lda #>(SosCalls::OpenAccess)
@@ -527,17 +529,17 @@ Open:
     jsr Segments::Shrink
     jmp Open
 
-;; Copies the new reference number into <SosCalls::Reference> for the calls that follow.
-;; Also: OPNRTS (BB13)
-Opened:
+    ;; Copies the new reference number into <SosCalls::Reference> for the calls that follow.
+    ;; Also: OPNRTS (BB13)
+    Opened:
     lda SosCalls::OpenedReference
     sta SosCalls::Reference
     rts
 
-;; Ends the statement with the SOS error in A.
-;; See: <ReportSosError>
-;; Also: CMPLAIN (BB13)
-ToReportSosError:
+    ;; Ends the statement with the SOS error in A.
+    ;; See: <ReportSosError>
+    ;; Also: CMPLAIN (BB13)
+    ToReportSosError:
     jmp ReportSosError
 .endproc
 

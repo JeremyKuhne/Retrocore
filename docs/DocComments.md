@@ -520,8 +520,8 @@ broken link.
   | `trailing-doc` | A trailing `;;` comment, which goes above the definition instead (a type's member may have one). |
   | `label-alone` | A label sharing its line with code. |
   | `address-name` | A name that is only an address, such as `L_F8C2`. |
-  | `column-zero` | A definition, label or block directive not at column 0. |
-  | `indent` | Instructions and data not 4 columns in; a macro's body not one level in per block; a type's members not one level in, or a nested type's not one more. |
+  | `column-zero` | A definition, label or block directive outside a routine not at column 0. |
+  | `indent` | Instructions and data not 4 columns in; a routine's lines, labels included, not one level in from its `.proc`; a macro's body not one level in per block; a type's members not one level in, or a nested type's not one more. |
   | `comment-indent` | A comment not indented like the code it describes. |
   | `unlinked-name` | Prose naming a documented definition without a link. |
   | `link` | A link to no definition, file or address. |

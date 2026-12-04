@@ -166,7 +166,7 @@ These held across the Monitor, IIeEquates, the IIe firmware and DOS; the logs sa
       ;; Errors: ILLEGAL QUANTITY where `bitwiseNot` is 1 and the operand is outside -32768 to 32767
       ;; Also: NOTOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R)
       .proc Not
-      .if bitwiseNot
+          .if bitwiseNot
   ```
 
 - **A label other routines enter in the middle of a routine** is an entry of the routine it sits in: a local,
@@ -202,8 +202,8 @@ These held across the Monitor, IIeEquates, the IIe firmware and DOS; the logs sa
   ([MsBasic.Logarithm.asm](../src/Retrocore.Basic/Roms/Microsoft6502Basic/MsBasic.Logarithm.asm)):
 
   ```asm
-      .assert * = Float::MultiplyPacked, "LOG must fall through to FMULT."
-      ; Falls into Float::MultiplyPacked.
+          .assert * = Float::MultiplyPacked, "LOG must fall through to FMULT."
+          ; Falls into Float::MultiplyPacked.
       .endproc
   ```
 
@@ -211,8 +211,8 @@ These held across the Monitor, IIeEquates, the IIe firmware and DOS; the logs sa
   ([MsBasic.VariableInput.asm](../src/Retrocore.Basic/Roms/Microsoft6502Basic/MsBasic.VariableInput.asm)):
 
   ```asm
-          .assert INPUT_MODE_READ = $98, "READ's mode must be the TYA opcode its LDA immediate takes."
-          .byte $A9                   ; LDA immediate takes AssignInputList's TYA opcode as INPUT_MODE_READ
+              .assert INPUT_MODE_READ = $98, "READ's mode must be the TYA opcode its LDA immediate takes."
+              .byte $A9                   ; LDA immediate takes AssignInputList's TYA opcode as INPUT_MODE_READ
   ```
 
 ## Code several sources share

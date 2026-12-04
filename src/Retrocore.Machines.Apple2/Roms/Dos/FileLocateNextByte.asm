@@ -71,30 +71,31 @@ IOB_TYPE = 1
     plp
     bcs Next
 
-;; The first sector, where the VTOC says. The branch is always taken for a valid VTOC, whose catalog is never on
-;; track 0; with track 0 there it falls into <Next> and follows the buffer's old link. Nothing refers to Apple's label.
-;; Also: RVDC (DOS33, DOS31)
-First:
+    ;; The first sector, where the VTOC says. The branch is always taken for a valid VTOC, whose catalog is never on
+    ;; track 0; with track 0 there it falls into <Next> and follows the buffer's old link. Nothing refers to Apple's
+    ;; label.
+    ;; Also: RVDC (DOS33, DOS31)
+    First:
     ldy VtocBuffer::CatalogSector
     ldx VtocBuffer::CatalogTrack
     bne ReadIt
 
-;; The sector the one in the buffer links to; track 0 is the end of the catalog.
-;; Also: RVDA (DOS33, DOS31)
-Next:
+    ;; The sector the one in the buffer links to; track 0 is the end of the catalog.
+    ;; Also: RVDA (DOS33, DOS31)
+    Next:
     ldx CatalogBuffer::NextTrack
     bne Linked
     sec
     rts
 
-;; Takes the linked sector.
-;; Also: RDVC (DOS33, DOS31)
-Linked:
+    ;; Takes the linked sector.
+    ;; Also: RDVC (DOS33, DOS31)
+    Linked:
     ldy CatalogBuffer::NextSector
 
-;; Reads track X, sector Y, remembering where for <WriteCatalogSector>.
-;; Also: RVDGO (DOS33, DOS31)
-ReadIt:
+    ;; Reads track X, sector Y, remembering where for <WriteCatalogSector>.
+    ;; Also: RVDGO (DOS33, DOS31)
+    ReadIt:
     stx CurrentCatalogTrack
     sty CurrentCatalogSector
     lda #RWTS_READ
@@ -148,10 +149,10 @@ ReadIt:
     stx DosIob::Track
     sty DosIob::Sector
 
-;; Calls RWTS with the track and sector already in <DosIob>; <InitDisk> calls it.
-;; In: A = the RWTS command, DosIob::Track/DosIob::Sector = the sector, DosIob::Buffer = the buffer
-;; Also: DCBIO2 (DOS33, DOS31)
-Preset:
+    ;; Calls RWTS with the track and sector already in <DosIob>; <InitDisk> calls it.
+    ;; In: A = the RWTS command, DosIob::Track/DosIob::Sector = the sector, DosIob::Buffer = the buffer
+    ;; Also: DCBIO2 (DOS33, DOS31)
+    Preset:
     sta DosIob::Command
     cmp #RWTS_WRITE
     bne SetDisk
@@ -160,9 +161,9 @@ Preset:
     ora FileControlBlock::WriteFlags
     sta FileControlBlock::WriteFlags
 
-;; Fills in the disk and the length, and calls RWTS.
-;; Also: DCBIO1 (DOS33, DOS31)
-SetDisk:
+    ;; Fills in the disk and the length, and calls RWTS.
+    ;; Also: DCBIO1 (DOS33, DOS31)
+    SetDisk:
     lda FileControlBlock::VolumeComplement
     eor #$FF
     sta DosIob::Volume
@@ -188,9 +189,9 @@ SetDisk:
     bcs DiskError
     rts
 
-;; Turns RWTS's error into a file manager return code, and leaves.
-;; Also: BADIO (DOS33, DOS31)
-DiskError:
+    ;; Turns RWTS's error into a file manager return code, and leaves.
+    ;; Also: BADIO (DOS33, DOS31)
+    DiskError:
     lda DosIob::ReturnCode
     ldy #ERROR_VOLUME_MISMATCH
     cmp #RWTS_VOLUME_MISMATCH
@@ -200,9 +201,9 @@ DiskError:
     beq ToFail
     ldy #ERROR_IO
 
-;; Leaves with the code in Y.
-;; Also: BD2 (DOS33, DOS31)
-ToFail:
+    ;; Leaves with the code in Y.
+    ;; Also: BD2 (DOS33, DOS31)
+    ToFail:
     tya
     jmp Fail
 .endproc
@@ -232,15 +233,15 @@ ToFail:
     cmp FileControlBlock::DataRelativeSector + 1
     beq PointAtByte
 
-;; Another sector: writes the old one back if it has changed.
-;; Also: LNB1 (DOS33, DOS31)
-ChangeSector:
+    ;; Another sector: writes the old one back if it has changed.
+    ;; Also: LNB1 (DOS33, DOS31)
+    ChangeSector:
     jsr WriteDataIfChanged
 
-;; Whether the list in memory covers the sector: it must not be below the list's first sector (carry clear, so
-;; <ReadList> goes back to the first list)...
-;; Also: LNB2 (DOS33, DOS31)
-CheckLow:
+    ;; Whether the list in memory covers the sector: it must not be below the list's first sector (carry clear, so
+    ;; <ReadList> goes back to the first list)...
+    ;; Also: LNB2 (DOS33, DOS31)
+    CheckLow:
     lda FileControlBlock::PositionSector + 1
     cmp FileControlBlock::ListFirstSector + 1
     bcc OtherList
@@ -249,9 +250,9 @@ CheckLow:
     cmp FileControlBlock::ListFirstSector
     bcc OtherList
 
-;; ...and must be below the list's end (carry set, so <ReadList> reads the next list).
-;; Also: LNB3 (DOS33, DOS31)
-CheckHigh:
+    ;; ...and must be below the list's end (carry set, so <ReadList> reads the next list).
+    ;; Also: LNB3 (DOS33, DOS31)
+    CheckHigh:
     lda FileControlBlock::PositionSector + 1
     cmp FileControlBlock::ListEndSector + 1
     bcc FindPair
@@ -260,18 +261,18 @@ CheckHigh:
     cmp FileControlBlock::ListEndSector
     bcc FindPair
 
-;; Reads the file's first list (carry clear) or the next one (carry set), and checks it; no more lists is the end
-;; of the file.
-;; Also: LNB4 (DOS33, DOS31)
-OtherList:
+    ;; Reads the file's first list (carry clear) or the next one (carry set), and checks it; no more lists is the end
+    ;; of the file.
+    ;; Also: LNB4 (DOS33, DOS31)
+    OtherList:
     jsr ReadList
     bcc CheckLow
     rts
 
-;; Finds the sector's pair in the list: (PositionSector - ListFirstSector) * 2 + <TrackSectorList::PAIRS>. The
-;; difference is under 122, so only the low bytes matter, and the ASL leaves the carry clear for the ADC.
-;; Also: LNB6 (DOS33, DOS31)
-FindPair:
+    ;; Finds the sector's pair in the list: (PositionSector - ListFirstSector) * 2 + <TrackSectorList::PAIRS>. The
+    ;; difference is under 122, so only the low bytes matter, and the ASL leaves the carry clear for the ADC.
+    ;; Also: LNB6 (DOS33, DOS31)
+    FindPair:
     sec
     lda FileControlBlock::PositionSector
     sbc FileControlBlock::ListFirstSector
@@ -289,32 +290,32 @@ FindPair:
     sec
     rts
 
-;; Allocates a sector for the write.
-;; Also: LNB7A (DOS33, DOS31)
-Allocate:
+    ;; Allocates a sector for the write.
+    ;; Also: LNB7A (DOS33, DOS31)
+    Allocate:
     jsr AllocateDataSector
     jmp Remember
 
-;; Reads the sector the pair names.
-;; Also: LNB7 (DOS33, DOS31)
-ReadSector:
+    ;; Reads the sector the pair names.
+    ;; Also: LNB7 (DOS33, DOS31)
+    ReadSector:
     sta FileControlBlock::DataTrack
     iny
     lda (FilePointer),y
     sta FileControlBlock::DataSector
     jsr ReadData
 
-;; Records the relative sector as the one in the buffer.
-;; Also: LNBCON (DOS33, DOS31)
-Remember:
+    ;; Records the relative sector as the one in the buffer.
+    ;; Also: LNBCON (DOS33, DOS31)
+    Remember:
     lda FileControlBlock::PositionSector
     sta FileControlBlock::DataRelativeSector
     lda FileControlBlock::PositionSector + 1
     sta FileControlBlock::DataRelativeSector + 1
 
-;; Points at the byte: the data buffer, and Y = the byte in it.
-;; Also: LNB8 (DOS33, DOS31)
-PointAtByte:
+    ;; Points at the byte: the data buffer, and Y = the byte in it.
+    ;; Also: LNB8 (DOS33, DOS31)
+    PointAtByte:
     jsr PointAtDataBuffer
     ldy FileControlBlock::PositionByte
     clc
@@ -377,9 +378,9 @@ PointAtByte:
     bne CheckRecordEnd
     iny
 
-;; At the record length: byte 0 of the next record.
-;; Also: INCR1 (DOS33, DOS31)
-CheckRecordEnd:
+    ;; At the record length: byte 0 of the next record.
+    ;; Also: INCR1 (DOS33, DOS31)
+    CheckRecordEnd:
     cpy FileControlBlock::RecordLength + 1
     bne Store
     cpx FileControlBlock::RecordLength
@@ -390,9 +391,9 @@ CheckRecordEnd:
     bne Store
     inc FileControlBlock::PositionRecord + 1
 
-;; Stores the byte in the record.
-;; Also: INCR2 (DOS33, DOS31)
-Store:
+    ;; Stores the byte in the record.
+    ;; Also: INCR2 (DOS33, DOS31)
+    Store:
     stx FileControlBlock::PositionRecordByte
     sty FileControlBlock::PositionRecordByte + 1
     rts
@@ -410,9 +411,9 @@ Store:
     bne Done
     inc FileControlBlock::PositionSector + 1
 
-;; The return.
-;; Also: INCS2 (DOS33, DOS31)
-Done:
+    ;; The return.
+    ;; Also: INCS2 (DOS33, DOS31)
+    Done:
     rts
 .endproc
 
@@ -430,9 +431,9 @@ Done:
     bne Done
     inc DosFileParameters::RangeAddress + 1
 
-;; The return.
-;; Also: MIB1 (DOS33, DOS31)
-Done:
+    ;; The return.
+    ;; Also: MIB1 (DOS33, DOS31)
+    Done:
     rts
 .endproc
 
@@ -452,15 +453,15 @@ Done:
     beq Finished
     dec DosFileParameters::RangeLength + 1
 
-;; Decrements the low byte.
-;; Also: DTB1 (DOS33, DOS31)
-CountLow:
+    ;; Decrements the low byte.
+    ;; Also: DTB1 (DOS33, DOS31)
+    CountLow:
     dec DosFileParameters::RangeLength
     rts
 
-;; The range is done.
-;; Also: DTB2 (DOS33, DOS31)
-Finished:
+    ;; The range is done.
+    ;; Also: DTB2 (DOS33, DOS31)
+    Finished:
     jmp Succeed
 .endproc
 

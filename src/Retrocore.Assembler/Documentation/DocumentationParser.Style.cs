@@ -63,10 +63,22 @@ public static partial class DocumentationParser
         bool inMacro = false;
         int macroDepth = 0;
 
+        // How many routines are open, outside macros and in the macro being read: a .proc's lines are one level in
+        // from its .proc line. A .proc is counted open from the line after it.
+        int procDepth = 0;
+        int macroProcDepth = 0;
+        bool procOpening = false;
+
         // How many types are open: a type's members are one level in, and each nested type's one more.
         int typeDepth = 0;
         for (int index = 1; index < lines.Length; index++)
         {
+            if (procOpening)
+            {
+                if (inMacro) { macroProcDepth++; } else { procDepth++; }
+                procOpening = false;
+            }
+
             string line = lines[index];
             if (line.Length > StyleLineLength)
             {
@@ -97,6 +109,15 @@ public static partial class DocumentationParser
 
             string trimmed = TrimmedCode(line, codeLength, indent);
 
+            // A .proc's own lines are at the level around it; a label may precede it on the line.
+            string procDirective = Directive(AfterLabel(trimmed));
+            if (procDirective is ".proc") { procOpening = true; }
+            else if (procDirective is ".endproc")
+            {
+                if (inMacro) { macroProcDepth = Math.Max(0, macroProcDepth - 1); }
+                else { procDepth = Math.Max(0, procDepth - 1); }
+            }
+
             // A member of a type may have a trailing ;; comment instead of a block above it; a type's own lines may not.
             // A member that opens a nested type ("NEST .struct Named") is a member line too; a directive such as .org
             // is not a member.
@@ -124,13 +145,13 @@ public static partial class DocumentationParser
             string directive = Directive(trimmed);
             if (directive is ".endmacro") { inMacro = false; }
 
-            // Inside a macro, each body is one level in, and a .repeat or .if body one more.
+            // Inside a macro, each body is one level in, and a .repeat, .if or .proc body one more.
             if (inMacro)
             {
                 if (directive is ".endrepeat" or ".endif" or ".else" or ".elseif") { macroDepth--; }
-                int expected = StyleIndent * (1 + macroDepth);
+                int expected = StyleIndent * (1 + macroDepth + macroProcDepth);
                 bool label = IsLabelOnly(trimmed);
-                if (indent != expected && !(label && indent == 0))
+                if (indent != expected && !(label && indent == 0 && macroProcDepth == 0))
                 {
                     Warn(DocumentationRules.Indent, $"Indent this line of the macro {expected} columns.", index);
                 }
@@ -147,16 +168,18 @@ public static partial class DocumentationParser
             {
                 inMacro = true;
                 macroDepth = 0;
+                macroProcDepth = 0;
             }
 
             // Inside a type, each member is one level in, and a nested type's .struct or .union line is at its
-            // parent's member level, with its own members one more.
+            // parent's member level, with its own members one more. Inside a routine, everything is one level in.
+            int level = StyleIndent * procDepth;
             bool opens = typeDirective is ".struct" or ".union" or ".enum";
             bool closes = typeDirective is ".endstruct" or ".endunion" or ".endenum";
             if (closes && typeDepth != 0) { typeDepth--; }
             if (typeDepth != 0)
             {
-                int expected = StyleIndent * typeDepth;
+                int expected = level + StyleIndent * typeDepth;
                 if (indent != expected)
                 {
                     Warn(DocumentationRules.Indent, $"Indent this line {expected} columns: a type's members one level in, a nested type's one more.", index);
@@ -166,16 +189,24 @@ public static partial class DocumentationParser
             // A cheap-local or anonymous label is a label too, though it defines no name of its own.
             else if (s_blockDirectives.Contains(directive) || defined is not null || IsLabelOnly(trimmed))
             {
-                if (indent != 0)
+                if (procDepth != 0)
+                {
+                    if (indent != level)
+                    {
+                        Warn(DocumentationRules.Indent, $"Indent this line {level} columns: a routine's lines are one level in from its .proc.", index);
+                    }
+                }
+                else if (indent != 0)
                 {
                     Warn(DocumentationRules.ColumnZero, "Put definitions, labels and block directives at column 0.", index);
                 }
             }
             else if (directive.Length == 0 || s_dataDirectives.Contains(directive))
             {
-                if (indent != StyleIndent)
+                int expected = Math.Max(StyleIndent, level);
+                if (indent != expected)
                 {
-                    Warn(DocumentationRules.Indent, $"Indent instructions and data {StyleIndent} columns.", index);
+                    Warn(DocumentationRules.Indent, $"Indent instructions and data {expected} columns.", index);
                 }
             }
 
@@ -288,6 +319,13 @@ public static partial class DocumentationParser
         // An anonymous label is a ':' alone.
         int end = LabelLength(code);
         return end >= 0 && end == code.Length - 1 && code[end] == ':';
+    }
+
+    // The code after a label that starts it ("Name: .proc Inner" gives ".proc Inner"), or all of it.
+    private static string AfterLabel(string code)
+    {
+        int end = IdentifierLength(code, 0);
+        return end != 0 && end < code.Length && code[end] == ':' ? code[(end + 1)..].TrimStart() : code;
     }
 
     // The length of a label's name at a line's start: an ordinary or cheap-local (@) name, or 0 for an anonymous ':'.

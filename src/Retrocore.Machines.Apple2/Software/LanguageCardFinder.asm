@@ -74,10 +74,10 @@ Status:
     lda #STATUS_FOUND
     bne StoreStatus                 ; always taken, as in HELLO
 
-Failed:
+    Failed:
     lda #STATUS_NOT_FOUND
 
-StoreStatus:
+    StoreStatus:
     sta Status
 
     ; Keep the current mapping if it shows the original byte; otherwise select bank 2 RAM.
@@ -86,7 +86,7 @@ StoreStatus:
     beq Done
     lda LanguageCardBank2ReadOnly   ; select bank 2 RAM, with writes off
 
-Done:
+    Done:
     rts
 .endproc
 

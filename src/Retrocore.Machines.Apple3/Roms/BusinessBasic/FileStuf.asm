@@ -19,8 +19,8 @@
 ;; See: <Files::TakeRecordLength>, <Files::CreateWithOptions>
 ;; Also: CREATE (BB13)
 .proc Create
-;; The file type X holds until a word gives one.
-NO_TYPE = $FF
+    ;; The file type X holds until a word gives one.
+    NO_TYPE = $FF
 
     jsr Files::TakeName
     jsr CheckComma
@@ -31,23 +31,23 @@ NO_TYPE = $FF
     ldx #Files::FILE_TYPE_DIRECTORY
     ldy #Files::STORAGE_SUBDIRECTORY
 
-;; Takes `TEXT`.
-;; Also: CR1 (BB13)
-NotCatalog:
+    ;; Takes `TEXT`.
+    ;; Also: CR1 (BB13)
+    NotCatalog:
     cmp #TOKEN_TEXT
     bne NotText
     ldx #FILE_TYPE_TEXT
 
-;; Takes `DATA`.
-;; Also: CR2 (BB13)
-NotText:
+    ;; Takes `DATA`.
+    ;; Also: CR2 (BB13)
+    NotText:
     cmp #TOKEN_DATA
     bne CheckWord
     ldx #FILE_TYPE_BASIC_DATA
 
-;; Ends the statement with a syntax error unless a word gave a type, then takes the size and makes the file.
-;; Also: CR3 (BB13)
-CheckWord:
+    ;; Ends the statement with a syntax error unless a word gave a type, then takes the size and makes the file.
+    ;; Also: CR3 (BB13)
+    CheckWord:
     txa
     bmi ToSyntaxError                       ; none of the three
     sty SosCalls::NewFileStorageType
@@ -62,9 +62,9 @@ CheckWord:
     sta SosCalls::NewFileEnd+1
     jmp Files::CreateWithOptions
 
-;; Ends the statement with a syntax error.
-;; Also: CRSNR (BB13)
-ToSyntaxError:
+    ;; Ends the statement with a syntax error.
+    ;; Also: CRSNR (BB13)
+    ToSyntaxError:
     jmp SyntaxError
 .endproc
 
@@ -92,8 +92,8 @@ ToSyntaxError:
 ;; See: <SosCalls::MakeFileCall>
 ;; Also: CRTDO2 (BB13)
 .proc CreateWithOptions
-;; The length of `CREATE`'s option list.
-CREATE_OPTIONS = 8
+    ;; The length of `CREATE`'s option list.
+    CREATE_OPTIONS = 8
 
     lda #<(SosCalls::NewFileOptions)
     sta SosCalls::CreateOptions
@@ -105,7 +105,7 @@ CREATE_OPTIONS = 8
     sty SosCalls::NewFileEnd+2              ; SosCalls::CALL_CREATE is 0, which clears the size's top bytes
     sty SosCalls::NewFileEnd+3
     jmp SosCalls::MakeFileCall
-.assert SosCalls::CALL_CREATE = 0, "CreateWithOptions clears the end of file's top bytes with CREATE's index."
+    .assert SosCalls::CALL_CREATE = 0, "CreateWithOptions clears the end of file's top bytes with CREATE's index."
 .endproc
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -158,9 +158,9 @@ ProgramPartSize:
     .using Files
     lda #0
     sta ProgramLoading
-.if VERSION >= 130
+    .if VERSION >= 130
     jsr ProgramPrefix::UseProgram           ; 1.3: use the program's prefix
-.endif
+    .endif
     lda #OPEN_WRITE                         ; to write: OpenNamed makes the file if it is missing
     ldx #FILE_TYPE_BASIC_PROGRAM
     jsr OpenOfType
@@ -184,9 +184,9 @@ ProgramPartSize:
     ldy #POSITION_SIZE-1                    ; set the end of file at the mark: 0 forward from it
     lda #0
 
-;; Clears the displacement's next byte.
-;; Also: DSP0LUP (BB13)
-ClearDisplacement:
+    ;; Clears the displacement's next byte.
+    ;; Also: DSP0LUP (BB13)
+    ClearDisplacement:
     sta SosCalls::Displacement,Y
     dey
     bpl ClearDisplacement
@@ -195,9 +195,9 @@ ClearDisplacement:
     ldy #SosCalls::CALL_SET_EOF
     jsr SosCalls::MakeFileCall
     jsr CloseSosFile
-.if VERSION >= 130
+    .if VERSION >= 130
     jsr ProgramPrefix::UseSos               ; 1.3: back to BASIC's own prefix
-.endif
+    .endif
     rts
 .endproc
 
@@ -219,7 +219,7 @@ ClearDisplacement:
     cpx SosCalls::FileType
     beq Done
     jmp WrongTypeError
-Done:
+    Done:
     rts
 .endproc
 
@@ -259,9 +259,9 @@ Done:
     jsr ProgramLengthFromEnd                ; the length, into LengthLeft
     ldy ProgramStartXByte                   ; work out the program's end, ArraysStart
 
-;; Takes 64K at a time off the length, as a bank and a bank's pages.
-;; Also: SVLP1 (BB13)
-TakeBanks:
+    ;; Takes 64K at a time off the length, as a bank and a bank's pages.
+    ;; Also: SVLP1 (BB13)
+    TakeBanks:
     lda LengthLeft+2                        ; 64K or more?
     beq AddRest
     dec LengthLeft+2                        ; take 64K off: 32K onto the page byte,
@@ -275,9 +275,9 @@ TakeBanks:
     iny
     bcs TakeBanks
 
-;; Adds the rest to <ProgramStart> and checks the end is below <MemoryTop>.
-;; Also: SVLP2 (BB13)
-AddRest:
+    ;; Adds the rest to <ProgramStart> and checks the end is below <MemoryTop>.
+    ;; Also: SVLP2 (BB13)
+    AddRest:
     clc                                     ; add what is left to ProgramStart
     lda LengthLeft
     adc ProgramStart
@@ -294,9 +294,9 @@ AddRest:
     pla
     bcs ToOutOfMemoryError
 
-;; Sets <ArraysStart> to the program's end and reads the program.
-;; Also: SVLDPP (BB13)
-Fits:
+    ;; Sets <ArraysStart> to the program's end and reads the program.
+    ;; Also: SVLDPP (BB13)
+    Fits:
     stx ArraysStart
     sta ArraysStart+1
     sty ArraysStartXByte
@@ -347,15 +347,15 @@ Fits:
 .proc Load
     lda #0
     sta ProgramLoading
-.if VERSION >= 130
+    .if VERSION >= 130
     jsr ProgramPrefix::UseProgram           ; 1.3: use the program's prefix
-.endif
+    .endif
     jsr Files::OpenAndLoadProgram
     jsr ClearVariables::KeepFiles
     lsr TraceMode                           ; TRACE off
-.if VERSION >= 130
+    .if VERSION >= 130
     jsr ProgramPrefix::UseSos               ; 1.3: back to BASIC's own prefix
-.endif
+    .endif
     jmp CommandLoop
 .endproc
 
@@ -406,9 +406,9 @@ Fits:
     lda LengthLeft+2                        ; LengthLeft+3 is always 0
     beq LastParts
 
-;; Moves a full part and takes it off the length.
-;; Also: LOOPAGIN (BB13)
-FullPart:
+    ;; Moves a full part and takes it off the length.
+    ;; Also: LOOPAGIN (BB13)
+    FullPart:
     lda ProgramPartSize
     sta SosCalls::Request
     lda ProgramPartSize+1
@@ -431,9 +431,9 @@ FullPart:
     jsr SubtractPart
     jmp TransferProgram
 
-;; Under 64K left: moves a full part while more than one is left, then the rest.
-;; Also: somewhere (BB13)
-LastParts:
+    ;; Under 64K left: moves a full part while more than one is left, then the rest.
+    ;; Also: somewhere (BB13)
+    LastParts:
     lda ProgramPartSize+1
     cmp LengthLeft+1                        ; more than a part left?
     bcc FullPart
@@ -459,9 +459,9 @@ LastParts:
 .proc ProgramLengthFromEnd
     ldy #POSITION_SIZE-1                    ; the top three bytes as they are
 
-;; Copies the end of file's next byte.
-;; Also: LOOP1A (BB13)
-CopyByte:
+    ;; Copies the end of file's next byte.
+    ;; Also: LOOP1A (BB13)
+    CopyByte:
     lda SosCalls::FileEnd,Y
     sta LengthLeft,Y
     dey
@@ -521,8 +521,8 @@ CopyByte:
 ;; See: <Unlock>
 ;; Also: LOCK (BB13)
 .proc Lock
-;; The length of `SET_FILE_INFO`'s list: the access alone.
-ACCESS_ONLY = 1
+    ;; The length of `SET_FILE_INFO`'s list: the access alone.
+    ACCESS_ONLY = 1
 
     lda #Files::FILE_ACCESS_LOCKED
     sta SosCalls::FileAccess
@@ -567,9 +567,9 @@ ACCESS_ONLY = 1
     ldy #PROGRAM_HEADER_SIZE+POSITION_SIZE-1 ; clear all six bytes
     lda #0
 
-;; Clears the next byte.
-;; Also: PGMLEN1 (BB13)
-Clear:
+    ;; Clears the next byte.
+    ;; Also: PGMLEN1 (BB13)
+    Clear:
     sta UsingDigits,Y
     dey
     bpl Clear
@@ -586,14 +586,14 @@ Clear:
     adc #POINTER_PAGE_LIMIT-POINTER_PAGE_FIRST ; yes: one bank's pages
     dey
 
-;; Stores the pages' count.
-;; Also: PGMLEN2 (BB13)
-StorePages:
+    ;; Stores the pages' count.
+    ;; Also: PGMLEN2 (BB13)
+    StorePages:
     sta LengthLeft+1
 
-;; Adds a bank's pages for each bank more.
-;; Also: PGMLEN3 (BB13)
-NextBank:
+    ;; Adds a bank's pages for each bank more.
+    ;; Also: PGMLEN3 (BB13)
+    NextBank:
     cpy ProgramStartXByte
     beq Done
     lda LengthLeft+1
@@ -606,9 +606,9 @@ NextBank:
     dey
     jmp NextBank
 
-;; Returns.
-;; Also: SZRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: SZRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -624,9 +624,9 @@ Done:
     sec
     php
 
-;; Subtracts the next byte.
-;; Also: LOOP (BB13)
-NextByte:
+    ;; Subtracts the next byte.
+    ;; Also: LOOP (BB13)
+    NextByte:
     plp
     lda LengthLeft,Y
     sbc ProgramPartSize,Y
@@ -661,20 +661,20 @@ NextByte:
     cpx #MINIMUM_RECORD_LENGTH
     bcs Store
 
-;; Ends the statement with an illegal quantity error.
-;; Also: BUMSIZ (BB13)
-BadLength:
+    ;; Ends the statement with an illegal quantity error.
+    ;; Also: BUMSIZ (BB13)
+    BadLength:
     jmp IllegalQuantityError
 
-;; Keeps the record length.
-;; Also: GRC2 (BB13)
-Store:
+    ;; Keeps the record length.
+    ;; Also: GRC2 (BB13)
+    Store:
     sta SosCalls::NewFileAuxType+1
     stx SosCalls::NewFileAuxType
 
-;; Returns.
-;; Also: GRCRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: GRCRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -692,12 +692,12 @@ Done:
     jsr WriteRecord
     bne Failed
 
-;; Returns with A = 0 and zero set: no error.
-;; Also: IDNUMR (BB13)
-NoError:
+    ;; Returns with A = 0 and zero set: no error.
+    ;; Also: IDNUMR (BB13)
+    NoError:
     lda #0
     rts
-Failed:
+    Failed:
     jmp ReportSosError
 .endproc
 
@@ -726,9 +726,9 @@ Failed:
     jsr SetRecordTransfer
     plp
 
-;; Sets the count: the offset, and one more for the end mark.
-;; Also: IDNUM2 (BB13)
-SetCount:
+    ;; Sets the count: the offset, and one more for the end mark.
+    ;; Also: IDNUM2 (BB13)
+    SetCount:
     pla
     adc #0                                  ; one more for the end mark
     sta SosCalls::Request
@@ -751,9 +751,9 @@ SetCount:
     bne Load
     inc FileControlBlocks+FileControlBlock::RECORD_NUMBER+1,X
 
-;; Moves to the record and reads it.
-;; Also: NXR2 (BB13)
-Load:
+    ;; Moves to the record and reads it.
+    ;; Also: NXR2 (BB13)
+    Load:
     jmp LoadRecord
 .endproc
 
@@ -803,9 +803,9 @@ Load:
 .proc ReportSosError
     ldx #0
 
-;; Compares the code with the table's next entry.
-;; Also: FNDAER1 (BB13)
-Search:
+    ;; Compares the code with the table's next entry.
+    ;; Also: FNDAER1 (BB13)
+    Search:
     cmp SosErrors,X
     beq Found
     inx
@@ -815,9 +815,9 @@ Search:
     sta SosError
     jmp ReportError
 
-;; Gives BASIC's error for the entry found.
-;; Also: FOUNAR1 (BB13)
-Found:
+    ;; Gives BASIC's error for the entry found.
+    ;; Also: FOUNAR1 (BB13)
+    Found:
     inx
     lda SosErrors,X
     tax
@@ -834,8 +834,8 @@ Found:
 ;; See: <SosCalls::GetFileInfo>, <SosCalls::SetUp>
 ;; Also: GETFISET (BB13)
 .proc PrepareGetFileInfo
-;; The length of `GET_FILE_INFO`'s list.
-FILE_INFO_LENGTH = $B
+    ;; The length of `GET_FILE_INFO`'s list.
+    FILE_INFO_LENGTH = $B
 
     lda #<(SosCalls::FileAccess)
     sta SosCalls::InformationAddress
@@ -872,18 +872,18 @@ FILE_INFO_LENGTH = $B
     jsr Multiply
     ldy #POSITION_SIZE
 
-;; Copies the product's next byte.
-;; Also: QTIP (BB13)
-CopyPosition:
+    ;; Copies the product's next byte.
+    ;; Also: QTIP (BB13)
+    CopyPosition:
     lda Product-1,Y
     sta SosCalls::Displacement-1,Y
     dey
     bne CopyPosition
     sty SosCalls::MarkBase                  ; base 0: from the start of the file
 
-;; Returns; <SeekRecord> branches here.
-;; Also: PPRTS (BB13)
-Return:
+    ;; Returns; <SeekRecord> branches here.
+    ;; Also: PPRTS (BB13)
+    Return:
     rts
 .endproc
 
@@ -905,7 +905,7 @@ Return:
     cmp #SOS_ERROR_POSITION_OUT_OF_RANGE    ; a position past the end of file
     beq PastEnd
     jmp ReportSosError
-PastEnd:
+    PastEnd:
     bit FileAccessMode
     bmi EndOfData                           ; reading
     jsr CheckWriteAccess
@@ -913,7 +913,7 @@ PastEnd:
     inc FileControlBlocks+FileControlBlock::RECORD_NUMBER,X
     bne SetEnd
     inc FileControlBlocks+FileControlBlock::RECORD_NUMBER+1,X
-SetEnd:
+    SetEnd:
     jsr RecordPosition
     ldy #SosCalls::CALL_SET_EOF
     jsr SosCalls::MakeFileCall
@@ -921,13 +921,13 @@ SetEnd:
     lda FileControlBlocks+FileControlBlock::RECORD_NUMBER,X
     bne Back
     dec FileControlBlocks+FileControlBlock::RECORD_NUMBER+1,X
-Back:
+    Back:
     dec FileControlBlocks+FileControlBlock::RECORD_NUMBER,X
     jmp SeekRecord
 
-;; Leaves an empty record and goes to the end-of-file handling.
-;; Also: PSRERR (BB13)
-EndOfData:
+    ;; Leaves an empty record and goes to the end-of-file handling.
+    ;; Also: PSRERR (BB13)
+    EndOfData:
     jsr PointAtItem
     tya                                     ; A = 0, an empty record
     sta (DataBufferPointer),Y

@@ -20,7 +20,7 @@
 ;; Out:   DosFileParameters = as the file manager left it, DosFileParameters::Data = 0 at the end of the data
 ;; Also: DOSGO (DOS33, DOS31)
 .proc RunFileRequest
-.assert MASTER || * = $A6A8, "RunFileRequest is at $A6A8 where DOS runs."
+    .assert MASTER || * = $A6A8, "RunFileRequest is at $A6A8 where DOS runs."
     jsr CallFileManager::ForDos
     bcc Done
 
@@ -31,9 +31,9 @@
     tay
     sta (WorkPointer),y
 
-;; Any error but END OF DATA is reported.
-;; Also: DG2 (DOS31)
-TestEndOfData:
+    ;; Any error but END OF DATA is reported.
+    ;; Also: DG2 (DOS31)
+    TestEndOfData:
     lda a:DosFileParameters::ReturnCode
     cmp #ERROR_END_OF_DATA
     bne Errors::Report
@@ -42,8 +42,8 @@ TestEndOfData:
     ldx #0
     stx a:DosFileParameters::Data
 
-;; Also: DG3 (DOS33)
-Done:
+    ;; Also: DG3 (DOS33)
+    Done:
     rts
 .endproc
 .elseif REVISION_B
@@ -59,7 +59,7 @@ Done:
 ;; Entry: ReturnZero = after <AppendFix::EndOfData>, at the end of the data
 ;; Also: DOSGO (DOS33, DOS31)
 .proc RunFileRequest
-.assert MASTER || * = $A6A8, "RunFileRequest is at $A6A8 where DOS runs."
+    .assert MASTER || * = $A6A8, "RunFileRequest is at $A6A8 where DOS runs."
     jsr CallFileManager::ForDos
     bcc Done
     lda a:DosFileParameters::ReturnCode
@@ -67,23 +67,23 @@ Done:
     beq EndOfData
     jmp AppendFix::CloseOnError
 
-;; The end of the data: <AppendFix::EndOfData> deals with the file's position.
-;; Also: YESEOF (DOS33)
-EndOfData:
+    ;; The end of the data: <AppendFix::EndOfData> deals with the file's position.
+    ;; Also: YESEOF (DOS33)
+    EndOfData:
     jmp AppendFix::EndOfData
     nop                             ; not reached
 
-;; Revision B: <AppendFix::ClearUnlessAppend> (MsWait.asm) clears <AppendFix::EndOfFile> unless the command is APPEND.
-;; Then a 0 byte.
-;; Also: DOSGO2A (DOS33)
-ReturnZero:
-.assert MASTER || * = $A6BB, "RunFileRequest::ReturnZero is at $A6BB where DOS runs."
+    ;; Revision B: <AppendFix::ClearUnlessAppend> (MsWait.asm) clears <AppendFix::EndOfFile> unless the command is
+    ;; APPEND. Then a 0 byte.
+    ;; Also: DOSGO2A (DOS33)
+    ReturnZero:
+    .assert MASTER || * = $A6BB, "RunFileRequest::ReturnZero is at $A6BB where DOS runs."
     jsr AppendFix::ClearUnlessAppend
     ldx #0
     stx a:DosFileParameters::Data
 
-;; Also: DG3 (DOS33)
-Done:
+    ;; Also: DG3 (DOS33)
+    Done:
     rts
 .endproc
 .else
@@ -98,7 +98,7 @@ Done:
 ;; Out:   DosFileParameters = as the file manager left it, DosFileParameters::Data = 0 at the end of the data
 ;; Also: DOSGO (DOS33, DOS31)
 .proc RunFileRequest
-.assert MASTER || * = $A6A8, "RunFileRequest is at $A6A8 where DOS runs."
+    .assert MASTER || * = $A6A8, "RunFileRequest is at $A6A8 where DOS runs."
     jsr CallFileManager::ForDos
     bcc Done
     lda a:DosFileParameters::ReturnCode
@@ -106,9 +106,9 @@ Done:
     beq EndOfData
     jmp AppendFix::CloseOnError
 
-;; The end of the data: <AppendFix::EndOfData> deals with the file's position.
-;; Also: YESEOF (DOS33)
-EndOfData:
+    ;; The end of the data: <AppendFix::EndOfData> deals with the file's position.
+    ;; Also: YESEOF (DOS33)
+    EndOfData:
     jmp AppendFix::EndOfData
 
     ; Two bytes no code reaches: where the 1983 DOS has its own unreached NOP and the first byte of its revision B
@@ -116,17 +116,17 @@ EndOfData:
     nop
     nop
 
-;; Where <AppendFix::EndOfData> comes back at the end of the data: returns as if a 0 byte had been read.
-;; Also: DOSGO2A (DOS33)
-ReturnZero:
-.assert MASTER || * = $A6BC, "RunFileRequest::ReturnZero is at $A6BC where DOS runs."
+    ;; Where <AppendFix::EndOfData> comes back at the end of the data: returns as if a 0 byte had been read.
+    ;; Also: DOSGO2A (DOS33)
+    ReturnZero:
+    .assert MASTER || * = $A6BC, "RunFileRequest::ReturnZero is at $A6BC where DOS runs."
     nop
     nop
     ldx #0
     stx a:DosFileParameters::Data
 
-;; Also: DG3 (DOS33)
-Done:
+    ;; Also: DG3 (DOS33)
+    Done:
     rts
 .endproc
 .endif
@@ -143,7 +143,7 @@ Done:
 ;; At $A6C4 where DOS runs. It does not return.
 ;; Also: ESYNTX (DOS33, DOS31)
 .proc Syntax
-.assert MASTER || * = $A6C4, "Errors::Syntax is at $A6C4 where DOS runs."
+    .assert MASTER || * = $A6C4, "Errors::Syntax is at $A6C4 where DOS runs."
     lda #ERROR_SYNTAX
     bne Report                      ; always
 .endproc
@@ -153,7 +153,7 @@ Done:
 ;; At $A6C8 where DOS runs. It does not return.
 ;; Also: ENFA (DOS33, DOS31)
 .proc NoBuffers
-.assert MASTER || * = $A6C8, "Errors::NoBuffers is at $A6C8 where DOS runs."
+    .assert MASTER || * = $A6C8, "Errors::NoBuffers is at $A6C8 where DOS runs."
     lda #ERROR_NO_BUFFERS
     bne Report                      ; always
 .endproc
@@ -163,7 +163,7 @@ Done:
 ;; At $A6CC where DOS runs. It does not return.
 ;; Also: MFERR (DOS33, DOS31)
 .proc ProgramTooLarge
-.assert MASTER || * = $A6CC, "Errors::ProgramTooLarge is at $A6CC where DOS runs."
+    .assert MASTER || * = $A6CC, "Errors::ProgramTooLarge is at $A6CC where DOS runs."
     lda #ERROR_PROGRAM_TOO_LARGE
     bne Report                      ; always
 .endproc
@@ -173,7 +173,7 @@ Done:
 ;; At $A6D0 where DOS runs. It does not return.
 ;; Also: ETYP (DOS33), ERNU1 (DOS33, DOS31)
 .proc TypeMismatch
-.assert MASTER || * = $A6D0, "Errors::TypeMismatch is at $A6D0 where DOS runs."
+    .assert MASTER || * = $A6D0, "Errors::TypeMismatch is at $A6D0 where DOS runs."
     lda #ERROR_FILE_TYPE_MISMATCH
     ; Falls into Report.
 .endproc
@@ -188,12 +188,12 @@ Done:
 ;; In:    A = the error number, an ERROR_ code (1-15)
 ;; Also: ERROR (DOS33, DOS31)
 .proc Report
-.assert MASTER || * = $A6D2, "Errors::Report is at $A6D2 where DOS runs."
+    .assert MASTER || * = $A6D2, "Errors::Report is at $A6D2 where DOS runs."
 
-;; What A holds for BASIC's error entry: Control-C's code, without bit 7. Applesoft's entry (<ASBRK1>) goes to the
-;; `ONERR` GOTO handler, with X as the error number, if one is in force; otherwise it compares A with Control-C and
-;; stops the program with BREAK and the line's number, as Control-C does. Integer BASIC's entry (<IBBRK>) ignores A.
-CONTROL_C = 3
+    ;; What A holds for BASIC's error entry: Control-C's code, without bit 7. Applesoft's entry (<ASBRK1>) goes to the
+    ;; `ONERR` GOTO handler, with X as the error number, if one is in force; otherwise it compares A with Control-C and
+    ;; stops the program with BREAK and the line's number, as Control-C does. Integer BASIC's entry (<IBBRK>) ignores A.
+    CONTROL_C = 3
 
     ; The error number, and no READ, WRITE or RUN in progress (DosPatches.asm).
     sta a:HookA
@@ -205,18 +205,18 @@ CONTROL_C = 3
     lda ASONERR
     bmi ToBasic
 
-;; Prints a Return, the bell and a Return (message 0), the error's message, and a Return.
-;; Also: ERNAS (DOS33, DOS31)
-PrintMessages:
+    ;; Prints a Return, the bell and a Return (message 0), the error's message, and a Return.
+    ;; Also: ERNAS (DOS33, DOS31)
+    PrintMessages:
     ldx #0
     jsr PrintMessage
     ldx a:HookA
     jsr PrintMessage
     jsr OutputReturn
 
-;; Reconnects DOS and goes to BASIC: its error entry while a program runs, its command level otherwise.
-;; Also: ERRTN (DOS33, DOS31)
-ToBasic:
+    ;; Reconnects DOS and goes to BASIC: its error entry while a program runs, its command level otherwise.
+    ;; Also: ERRTN (DOS33, DOS31)
+    ToBasic:
     jsr ConnectDos
     jsr TestProgramRunning
     ldx a:HookA
@@ -224,9 +224,9 @@ ToBasic:
     bcs ToCommandLevel
     jmp (BasicError)
 
-;; Immediate mode: BASIC's command level.
-;; Also: ERRTN1 (DOS33)
-ToCommandLevel:
+    ;; Immediate mode: BASIC's command level.
+    ;; Also: ERRTN1 (DOS33)
+    ToCommandLevel:
     jmp (BasicWarmStart)
 .endproc
 
@@ -239,17 +239,17 @@ ToCommandLevel:
 ;; Uses:  A, X, InterpreterScratch
 ;; Also: EMPR (DOS33, DOS31)
 .proc PrintMessage
-.assert MASTER || * = $A702, "Errors::PrintMessage is at $A702 where DOS runs."
+    .assert MASTER || * = $A702, "Errors::PrintMessage is at $A702 where DOS runs."
 
-;; Bit 7 of a character, set in the Apple II's normal text.
-HIGH_BIT = $80
+    ;; Bit 7 of a character, set in the Apple II's normal text.
+    HIGH_BIT = $80
 
     lda a:ErrorMessageOffsets,x
     tax
 
-;; Prints the character at offset X in <ErrorMessages>, until the message's last.
-;; Also: EMPR1 (DOS33, DOS31)
-FromOffset:
+    ;; Prints the character at offset X in <ErrorMessages>, until the message's last.
+    ;; Also: EMPR1 (DOS33, DOS31)
+    FromOffset:
     stx a:InterpreterScratch
     lda a:ErrorMessages,x
     pha
@@ -280,7 +280,7 @@ FromOffset:
 ;; Keeps: X, Y
 ;; Also: OPNSUP (DOS33, DOS31)
 .proc SetOpenParameters
-.assert MASTER || * = $A71A, "FileBuffers::SetOpenParameters is at $A71A where DOS runs."
+    .assert MASTER || * = $A71A, "FileBuffers::SetOpenParameters is at $A71A where DOS runs."
     lda a:KeywordVolume
     sta a:DosFileParameters::Volume
     lda a:KeywordDrive
@@ -307,12 +307,12 @@ FromOffset:
 ;; Keeps: X
 ;; Also: MVFN1 (DOS33, DOS31)
 .proc StoreName
-.assert MASTER || * = $A743, "FileBuffers::StoreName is at $A743 where DOS runs."
+    .assert MASTER || * = $A743, "FileBuffers::StoreName is at $A743 where DOS runs."
     ldy #CATALOG_NAME_LENGTH - 1
 
-;; Copies one character, from the last down.
-;; Also: MVFN1A (DOS33, DOS31)
-Loop:
+    ;; Copies one character, from the last down.
+    ;; Also: MVFN1A (DOS33, DOS31)
+    Loop:
     lda a:FileName,y
     sta (WorkPointer),y
     dey
@@ -330,12 +330,12 @@ Loop:
 ;; Keeps: X
 ;; Also: MVBUFP (DOS33, DOS31)
 .proc CopyPointers
-.assert MASTER || * = $A74E, "FileBuffers::CopyPointers is at $A74E where DOS runs."
+    .assert MASTER || * = $A74E, "FileBuffers::CopyPointers is at $A74E where DOS runs."
     ldy #FileBuffer::WORK_AREA
 
-;; Copies one byte.
-;; Also: MVBP1 (DOS33, DOS31)
-Loop:
+    ;; Copies one byte.
+    ;; Also: MVBP1 (DOS33, DOS31)
+    Loop:
     lda (WorkPointer),y
     sta a:DosFileParameters::WorkArea - FileBuffer::WORK_AREA,y
     iny
@@ -353,7 +353,7 @@ Loop:
 ;; Keeps: A, X
 ;; Also: CLRSTS (DOS33, DOS31)
 .proc ClearStates
-.assert MASTER || * = $A75B, "ClearStates is at $A75B where DOS runs."
+    .assert MASTER || * = $A75B, "ClearStates is at $A75B where DOS runs."
     ldy #0
     sty a:InputState
     sty a:OutputState
@@ -373,21 +373,21 @@ Loop:
 ;; Uses:  A, X, Y
 ;; Also: FILSRC (DOS33, DOS31)
 .proc Find
-.assert MASTER || * = $A764, "FileBuffers::Find is at $A764 where DOS runs."
+    .assert MASTER || * = $A764, "FileBuffers::Find is at $A764 where DOS runs."
     lda #0
     sta ParsedNumber+1
     jsr First
     jmp TestBuffer
 
-;; Moves on to the next buffer, until the end of the chain.
-;; Also: FLS1 (DOS33, DOS31)
-NextBuffer:
+    ;; Moves on to the next buffer, until the end of the chain.
+    ;; Also: FLS1 (DOS33, DOS31)
+    NextBuffer:
     jsr Next
     beq NotFound
 
-;; A free buffer is noted; one in use has its name compared.
-;; Also: FLS1A (DOS33, DOS31)
-TestBuffer:
+    ;; A free buffer is noted; one in use has its name compared.
+    ;; Also: FLS1A (DOS33, DOS31)
+    TestBuffer:
     jsr TestInUse
     bne CompareName
     lda WorkPointer
@@ -396,13 +396,13 @@ TestBuffer:
     sta ParsedNumber+1
     bne NextBuffer                  ; always: a buffer is never in page 0
 
-;; Also: FLS2 (DOS33, DOS31)
-CompareName:
+    ;; Also: FLS2 (DOS33, DOS31)
+    CompareName:
     ldy #CATALOG_NAME_LENGTH - 1
 
-;; Compares one character, from the last down; the whole name matches: carry clear.
-;; Also: FLS3 (DOS33, DOS31)
-CompareCharacter:
+    ;; Compares one character, from the last down; the whole name matches: carry clear.
+    ;; Also: FLS3 (DOS33, DOS31)
+    CompareCharacter:
     lda (WorkPointer),y
     cmp a:FileName,y
     bne NextBuffer
@@ -411,9 +411,9 @@ CompareCharacter:
     clc
     rts
 
-;; The end of the chain: carry set.
-;; Also: FLS4 (DOS33, DOS31)
-NotFound:
+    ;; The end of the chain: carry set.
+    ;; Also: FLS4 (DOS33, DOS31)
+    NotFound:
     sec
     rts
 .endproc
@@ -426,7 +426,7 @@ NotFound:
 ;; Keeps: Y
 ;; Also: TSINIT (DOS33, DOS31)
 .proc First
-.assert MASTER || * = $A792, "FileBuffers::First is at $A792 where DOS runs."
+    .assert MASTER || * = $A792, "FileBuffers::First is at $A792 where DOS runs."
     lda FileBuffersAddress
     ldx FileBuffersAddress+1
     bne Next::Point                 ; always: a buffer is never in page 0
@@ -442,7 +442,7 @@ NotFound:
 ;; Entry: Point = with X,A = the buffer's address (<First>'s)
 ;; Also: TSNXT (DOS33, DOS31)
 .proc Next
-.assert MASTER || * = $A79A, "FileBuffers::Next is at $A79A where DOS runs."
+    .assert MASTER || * = $A79A, "FileBuffers::Next is at $A79A where DOS runs."
 
     ; A high byte of 0: no next buffer.
     ldy #FileBuffer::NEXT + 1
@@ -452,16 +452,16 @@ NotFound:
     dey
     lda (WorkPointer),y
 
-;; Stores the address, and gives A = X = the high byte, which is never 0: zero clear.
-;; Also: TSST (DOS33, DOS31)
-Point:
-.assert MASTER || * = $A7A4, "FileBuffers::Next::Point is at $A7A4 where DOS runs."
+    ;; Stores the address, and gives A = X = the high byte, which is never 0: zero clear.
+    ;; Also: TSST (DOS33, DOS31)
+    Point:
+    .assert MASTER || * = $A7A4, "FileBuffers::Next::Point is at $A7A4 where DOS runs."
     stx WorkPointer+1
     sta WorkPointer
     txa
 
-;; Also: TSR (DOS33, DOS31)
-Done:
+    ;; Also: TSR (DOS33, DOS31)
+    Done:
     rts
 .endproc
 
@@ -473,7 +473,7 @@ Done:
 ;; Keeps: X
 ;; Also: TSTOPN (DOS33, DOS31)
 .proc TestInUse
-.assert MASTER || * = $A7AA, "FileBuffers::TestInUse is at $A7AA where DOS runs."
+    .assert MASTER || * = $A7AA, "FileBuffers::TestInUse is at $A7AA where DOS runs."
     ldy #FileBuffer::NAME
     lda (WorkPointer),y
     rts
@@ -492,7 +492,7 @@ Done:
 ;; Keeps: Y
 ;; Also: TSTEXC (DOS33, DOS31)
 .proc TestExec
-.assert MASTER || * = $A7AF, "FileBuffers::TestExec is at $A7AF where DOS runs."
+    .assert MASTER || * = $A7AF, "FileBuffers::TestExec is at $A7AF where DOS runs."
     lda a:ExecState
     beq No
     lda a:ExecFileBuffer
@@ -502,12 +502,12 @@ Done:
     cmp WorkPointer+1
     beq Done                        ; zero set: this one
 
-;; Also: TXC1 (DOS33, DOS31)
-No:
+    ;; Also: TXC1 (DOS33, DOS31)
+    No:
     dex
 
-;; Also: TXC2 (DOS33, DOS31)
-Done:
+    ;; Also: TXC2 (DOS33, DOS31)
+    Done:
     rts
 .endproc
 
@@ -525,7 +525,7 @@ Done:
 ;; Keeps: X, Y
 ;; Also: TSTFUC (DOS33, DOS31)
 .proc CheckFileType
-.assert MASTER || * = $A7C4, "Commands::CheckFileType is at $A7C4 where DOS runs."
+    .assert MASTER || * = $A7C4, "Commands::CheckFileType is at $A7C4 where DOS runs."
     eor a:DosFileParameters::FileType
     beq Done
     and #~FILE_LOCKED & $FF
@@ -533,8 +533,8 @@ Done:
     jsr Close
     jmp Errors::TypeMismatch
 
-;; Also: TFUCR (DOS33, DOS31)
-Done:
+    ;; Also: TFUCR (DOS33, DOS31)
+    Done:
     rts
 .endproc
 

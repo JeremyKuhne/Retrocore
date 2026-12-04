@@ -26,7 +26,7 @@ ProgramLength = Accumulator
 ;; Keeps: X
 ;; Also: TVSETUP (UNKN)
 .proc SetUp
-.assert * = $D52E, "TapeVerify::SetUp must stay at $D52E, where the manual's D52EG enters it."
+    .assert * = $D52E, "TapeVerify::SetUp must stay at $D52E, where the manual's D52EG enters it."
     lda #<VerifyBlock
     ldy #>VerifyBlock
     jmp SetControlY
@@ -37,14 +37,14 @@ ProgramLength = Accumulator
 ;; Keeps: X
 ;; Also: VFYBSC (PA1)
 .proc VerifyProgram
-.assert * = $D535, "TapeVerify::VerifyProgram must stay at $D535, CALL -10955."
+    .assert * = $D535, "TapeVerify::VerifyProgram must stay at $D535, CALL -10955."
     stx BasicSavedX
     sec
     ldx #$FF
 
-;; ProgramLength = <HighMemory> - <ProgramStart>, low byte with X = $FF, then high byte with X = 0.
-;; Also: GETLEN (PA1)
-GetLength:
+    ;; ProgramLength = <HighMemory> - <ProgramStart>, low byte with X = $FF, then high byte with X = 0.
+    ;; Also: GETLEN (PA1)
+    GetLength:
     lda HighMemory + 1,x
     sbc ProgramStart + 1,x
     sta ProgramLength + 1,x
@@ -70,17 +70,17 @@ GetLength:
 ;; Also: TAPEVFY (PA1)
 .proc VerifyBlock
 
-;; How long to let the header play once the tape is heard, as the Monitor's READ_HEADER_DELAY: about 3.5 seconds.
-HEADER_DELAY = $16
+    ;; How long to let the header play once the tape is heard, as the Monitor's READ_HEADER_DELAY: about 3.5 seconds.
+    HEADER_DELAY = $16
 
-;; The count that tells the sync bit from the header, as the Monitor's READ_SYNC_COUNT.
-SYNC_COUNT = $24
+    ;; The count that tells the sync bit from the header, as the Monitor's READ_SYNC_COUNT.
+    SYNC_COUNT = $24
 
-;; The count before the first data byte, as the Monitor's READ_FIRST_COUNT.
-FIRST_COUNT = $3B
+    ;; The count before the first data byte, as the Monitor's READ_FIRST_COUNT.
+    FIRST_COUNT = $3B
 
-;; The count before each later byte: the Monitor's READ_NEXT_COUNT less one, for the compare's extra time.
-NEXT_COUNT = $34
+    ;; The count before each later byte: the Monitor's READ_NEXT_COUNT less one, for the compare's extra time.
+    NEXT_COUNT = $34
 
     ; Waits for the tape's tone, then lets the header play.
     jsr Cassette::ReadBit
@@ -90,25 +90,25 @@ NEXT_COUNT = $34
     sta Checksum
     jsr Cassette::ReadBit
 
-;; Waits out the header's half cycles for the shorter one of the sync bit.
-;; Also: VRFY2 (PA1)
-FindSync:
+    ;; Waits out the header's half cycles for the shorter one of the sync bit.
+    ;; Also: VRFY2 (PA1)
+    FindSync:
     ldy #SYNC_COUNT
     jsr Cassette::ReadHalfCycle
     bcs FindSync
     jsr Cassette::ReadHalfCycle
     ldy #FIRST_COUNT
 
-;; Reads a byte and compares it with the next in memory.
-;; Also: VRFY3 (PA1)
-NextByte:
+    ;; Reads a byte and compares it with the next in memory.
+    ;; Also: VRFY3 (PA1)
+    NextByte:
     jsr Cassette::ReadByte
     ; Always taken: Cassette::ReadByte leaves X at 0.
     beq Compare
 
-;; Adds the byte to the checksum and steps A1, until past A2; then checks the checksum.
-;; Also: VFYLOOP (PA1)
-Matched:
+    ;; Adds the byte to the checksum and steps A1, until past A2; then checks the checksum.
+    ;; Also: VFYLOOP (PA1)
+    Matched:
     eor Checksum
     sta Checksum
     jsr NextInRange
@@ -116,10 +116,10 @@ Matched:
     bcc NextByte
     jmp ReadCassetteChecksum
 
-;; Compares the byte read with memory, after a delay that keeps the timing of the Monitor's read, which stores the
-;; byte here.
-;; Also: EXTDEL (PA1)
-Compare:
+    ;; Compares the byte read with memory, after a delay that keeps the timing of the Monitor's read, which stores the
+    ;; byte here.
+    ;; Also: EXTDEL (PA1)
+    Compare:
     nop
     nop
     nop

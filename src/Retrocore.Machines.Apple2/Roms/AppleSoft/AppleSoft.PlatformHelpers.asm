@@ -42,9 +42,9 @@ COMMA_LIMIT_80 = 73
     bcs ToOutOfMemory
     rts
 
-;; Jumps on to <ReportOutOfMemory>.
-;; Also: CALLC1 (UNKN)
-ToOutOfMemory:
+    ;; Jumps on to <ReportOutOfMemory>.
+    ;; Also: CALLC1 (UNKN)
+    ToOutOfMemory:
     jmp ReportOutOfMemory
 .endproc
 
@@ -94,9 +94,9 @@ ToOutOfMemory:
     bcc RestoreFlags
     and #$5F                        ; clears bits 5 and 7
 
-;; Restores the flags and returns.
-;; Also: UPBUF4 (UNKN)
-RestoreFlags:
+    ;; Restores the flags and returns.
+    ;; Also: UPBUF4 (UNKN)
+    RestoreFlags:
     plp
     rts
 .endproc
@@ -133,9 +133,9 @@ RestoreFlags:
     lda EightyColumns::CursorColumn
     cmp #COMMA_LIMIT_80
 
-;; Returns.
-;; Also: CHKCO1 (UNKN)
-Done:
+    ;; Returns.
+    ;; Also: CHKCO1 (UNKN)
+    Done:
     rts
 .endproc
 
@@ -153,22 +153,22 @@ Done:
     bmi UseFirmwareColumn
     .byte $2C                       ; BIT absolute skips SetPosition's STA
 
-;; Stores A in <TerminalPosition>, then returns X less it.
-;; Also: TRMSE1 (UNKN)
-SetPosition:
+    ;; Stores A in <TerminalPosition>, then returns X less it.
+    ;; Also: TRMSE1 (UNKN)
+    SetPosition:
     sta TerminalPosition
     sec
     txa
     sbc TerminalPosition
 
-;; Returns.
-;; Also: TRMSE2 (UNKN)
-Done:
+    ;; Returns.
+    ;; Also: TRMSE2 (UNKN)
+    Done:
     rts
 
-;; Subtracts <EightyColumns::CursorColumn> with the caller's carry.
-;; Also: TRMSE3 (UNKN)
-UseFirmwareColumn:
+    ;; Subtracts <EightyColumns::CursorColumn> with the caller's carry.
+    ;; Also: TRMSE3 (UNKN)
+    UseFirmwareColumn:
     sbc EightyColumns::CursorColumn
     rts
 .endproc
@@ -207,25 +207,26 @@ UseFirmwareColumn:
     bne StoreEnd
     dey
 
-;; Stores the table's last address high byte in <Address2High> and checks that its first page is above <ArraysEnd>'s.
-;; Also: SHLOD1 (UNKN)
-StoreEnd:
+    ;; Stores the table's last address high byte in <Address2High> and checks that its first page is above
+    ;; <ArraysEnd>'s.
+    ;; Also: SHLOD1 (UNKN)
+    StoreEnd:
     sty Address2High
     sbc LineNumber+1
     cmp ArraysEnd+1
     bcc ToOutOfMemory
     bne SetShapeTable
 
-;; Jumps on to <ReportOutOfMemory>.
-;; Also: SHLOD2 (UNKN)
-ToOutOfMemory:
+    ;; Jumps on to <ReportOutOfMemory>.
+    ;; Also: SHLOD2 (UNKN)
+    ToOutOfMemory:
     jmp ReportOutOfMemory
 
-;; Lowers <MemoryTop> and <StringsBottom> to the table's start, points <ShapeTable> and A1 there, and reads the
-;; table, entering the Monitor's <ReadCassette> past its edge search and delay count with a shorter delay: in the II
-;; Plus's and the original IIe's Monitor, at its `jsr` of the header wait.
-;; Also: SHLOD3 (UNKN)
-SetShapeTable:
+    ;; Lowers <MemoryTop> and <StringsBottom> to the table's start, points <ShapeTable> and A1 there, and reads the
+    ;; table, entering the Monitor's <ReadCassette> past its edge search and delay count with a shorter delay: in the II
+    ;; Plus's and the original IIe's Monitor, at its `jsr` of the header wait.
+    ;; Also: SHLOD3 (UNKN)
+    SetShapeTable:
     sta MemoryTop+1
     sta StringsBottom+1
     sta Address1High
@@ -290,17 +291,17 @@ SetShapeTable:
     jsr EvaluateByte
     dex
 
-;; Starts a line: picks the width, the wider of 40 and <WindowWidth>.
-;; Also: HTAB1 (UNKN)
-NextLine:
+    ;; Starts a line: picks the width, the wider of 40 and <WindowWidth>.
+    ;; Also: HTAB1 (UNKN)
+    NextLine:
     lda #LINE_LENGTH
     cmp WindowWidth
     bcs CompareWidth
     lda WindowWidth
 
-;; Sets <TerminalPosition> to the column if it fits; otherwise subtracts the width and prints a return.
-;; Also: HTAB12 (UNKN)
-CompareWidth:
+    ;; Sets <TerminalPosition> to the column if it fits; otherwise subtracts the width and prints a return.
+    ;; Also: HTAB12 (UNKN)
+    CompareWidth:
     jsr DistanceToColumn::SetPosition
     stx TerminalPosition
     bcc DistanceToColumn::Done
@@ -316,9 +317,9 @@ CompareWidth:
     dex
     txa
 
-;; Starts a line: subtracts 40 and prints a return while the column is 40 or more.
-;; Also: HTAB11 (UNKN)
-NextLine:
+    ;; Starts a line: subtracts 40 and prints a return while the column is 40 or more.
+    ;; Also: HTAB11 (UNKN)
+    NextLine:
     cmp #LINE_LENGTH
     bcc SetColumn
     sbc #LINE_LENGTH
@@ -327,9 +328,9 @@ NextLine:
     pla
     jmp NextLine
 
-;; Stores the column in <TerminalPosition>.
-;; Also: HTAB13 (UNKN)
-SetColumn:
+    ;; Stores the column in <TerminalPosition>.
+    ;; Also: HTAB13 (UNKN)
+    SetColumn:
     sta TerminalPosition
     rts
 .endproc

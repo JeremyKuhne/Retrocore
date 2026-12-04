@@ -137,9 +137,9 @@ OkMessage:
     bit MessageMode
     bpl Done
 
-;; Prints the message at offset Y whatever <MessageMode> says, a character at a time to the one with bit 7 set.
-;; Also: MSG (K64R1, K64R2, K64R3)
-Always:
+    ;; Prints the message at offset Y whatever <MessageMode> says, a character at a time to the one with bit 7 set.
+    ;; Also: MSG (K64R1, K64R2, K64R3)
+    Always:
     lda Messages,y
     php
     and #<~MESSAGE_END
@@ -148,9 +148,9 @@ Always:
     plp
     bpl Always
 
-;; Carry clear.
-;; Also: MSG10 (K64R1, K64R2, K64R3)
-Done:
+    ;; Carry clear.
+    ;; Also: MSG10 (K64R1, K64R2, K64R3)
+    Done:
     clc
     rts
 .endproc
@@ -174,23 +174,23 @@ Done:
     sei
     jmp Editor::TakeKey
 
-;; Not the keyboard: RS-232 here, the other devices through <CharacterIn>.
-;; Also: GN10 (K64R1, K64R2, K64R3)
-NotKeyboard:
+    ;; Not the keyboard: RS-232 here, the other devices through <CharacterIn>.
+    ;; Also: GN10 (K64R1, K64R2, K64R3)
+    NotKeyboard:
     cmp #DEVICE_RS232
     bne CharacterIn::NotKeyboard
 
-;; RS-232's next byte, or 0 when the input buffer is empty (<Rs232::CharacterIn> then sets bit 3 of <Rs232::Status>),
-;; with Y kept in <SavedX> meanwhile.
-;; Also: GN232 (K64R1, K64R2, K64R3)
-FromRs232:
+    ;; RS-232's next byte, or 0 when the input buffer is empty (<Rs232::CharacterIn> then sets bit 3 of
+    ;; <Rs232::Status>), with Y kept in <SavedX> meanwhile.
+    ;; Also: GN232 (K64R1, K64R2, K64R3)
+    FromRs232:
     sty SavedX
     jsr Rs232::CharacterIn
     ldy SavedX
 
-;; Carry clear.
-;; Also: GN20 (K64R1, K64R2, K64R3)
-Done:
+    ;; Carry clear.
+    ;; Also: GN20 (K64R1, K64R2, K64R3)
+    Done:
     clc
     rts
 .endproc
@@ -223,10 +223,10 @@ Done:
     sta Editor::InputRow
     jmp Editor::Input::NextCharacter
 
-;; Any device but the keyboard, by its number in A: the screen reads the logical line from the cursor's column to its
-;; last column (<GetInput> comes here for all but the keyboard and RS-232).
-;; Also: BN10 (K64R1, K64R2, K64R3)
-NotKeyboard:
+    ;; Any device but the keyboard, by its number in A: the screen reads the logical line from the cursor's column to
+    ;; its last column (<GetInput> comes here for all but the keyboard and RS-232).
+    ;; Also: BN10 (K64R1, K64R2, K64R3)
+    NotKeyboard:
     cmp #DEVICE_SCREEN
     bne NotScreen
     sta Editor::InputFromScreen
@@ -234,10 +234,10 @@ NotKeyboard:
     sta Editor::LineEnd
     jmp Editor::Input::NextCharacter
 
-;; The serial bus (carry set by the compare with 3), RS-232, or the tape, which reads a character and looks at the
-;; byte after it, with X kept in <SavedX>.
-;; Also: BN20 (K64R1, K64R2, K64R3)
-NotScreen:
+    ;; The serial bus (carry set by the compare with 3), RS-232, or the tape, which reads a character and looks at the
+    ;; byte after it, with X kept in <SavedX>.
+    ;; Also: BN20 (K64R1, K64R2, K64R3)
+    NotScreen:
     bcs FromSerial
     cmp #DEVICE_RS232
     beq FromRs232
@@ -253,31 +253,31 @@ NotScreen:
     lda #STATUS_END_OF_FILE
     jsr ReadStatus::SetStatus
 
-;; Puts back the byte looked at, for the next call, and returns the character with X restored; carry clear.
-;; Also: JTG35 (K64R1, K64R2, K64R3)
-TapeCharacter:
+    ;; Puts back the byte looked at, for the next call, and returns the character with X restored; carry clear.
+    ;; Also: JTG35 (K64R1, K64R2, K64R3)
+    TapeCharacter:
     dec Tape::BufferIndex
     ldx SavedX
     pla
     rts
 
-;; STOP while looking at the next byte: the character is dropped, and A = the 0 that came back.
-;; Also: JTG36 (K64R1, K64R2, K64R3)
-TapeError:
+    ;; STOP while looking at the next byte: the character is dropped, and A = the 0 that came back.
+    ;; Also: JTG36 (K64R1, K64R2, K64R3)
+    TapeError:
     tax
     pla
     txa
 
-;; Returns carry set, with X restored.
-;; Also: JTG37 (K64R1, K64R2, K64R3)
-TapeReturn:
+    ;; Returns carry set, with X restored.
+    ;; Also: JTG37 (K64R1, K64R2, K64R3)
+    TapeReturn:
     ldx SavedX
     rts
 
-;; The tape buffer's next byte. When the buffer is used up, the file's next block is read into it and the index starts
-;; again past the block's type byte; carry set and A = 0 if STOP gives that up.
-;; Also: JTGET (K64R1, K64R2, K64R3)
-NextTapeByte:
+    ;; The tape buffer's next byte. When the buffer is used up, the file's next block is read into it and the index
+    ;; starts again past the block's type byte; carry set and A = 0 if STOP gives that up.
+    ;; Also: JTGET (K64R1, K64R2, K64R3)
+    NextTapeByte:
     jsr Tape::NextBufferByte
     bne FromBuffer
     jsr Tape::ReadHeader
@@ -286,44 +286,44 @@ NextTapeByte:
     sta Tape::BufferIndex
     beq NextTapeByte
 
-;; A = the byte at Y, <Tape::BufferIndex>, with zero set if it is 0; carry clear.
-;; Also: JTG10 (K64R1, K64R2, K64R3)
-FromBuffer:
+    ;; A = the byte at Y, <Tape::BufferIndex>, with zero set if it is 0; carry clear.
+    ;; Also: JTG10 (K64R1, K64R2, K64R3)
+    FromBuffer:
     lda (TapeBuffer),y
     clc
     rts
 
-;; The serial bus: once <IoStatus> is not 0 (the last byte has come, with EOI, or there was an error), A = RETURN, and
-;; nothing more is asked for.
-;; Also: BN30 (K64R1, K64R2, K64R3)
-FromSerial:
+    ;; The serial bus: once <IoStatus> is not 0 (the last byte has come, with EOI, or there was an error), A = RETURN,
+    ;; and nothing more is asked for.
+    ;; Also: BN30 (K64R1, K64R2, K64R3)
+    FromSerial:
     lda IoStatus
     beq ReceiveByte
 
-;; A = RETURN, the end of the input (RS-232 comes here once DSR is missing too).
-;; Also: BN31 (K64R1, K64R2, K64R3)
-EndOfInput:
+    ;; A = RETURN, the end of the input (RS-232 comes here once DSR is missing too).
+    ;; Also: BN31 (K64R1, K64R2, K64R3)
+    EndOfInput:
     lda #CARRIAGE_RETURN
 
-;; Carry clear.
-;; Also: BN32 (K64R1, K64R2, K64R3)
-Done:
+    ;; Carry clear.
+    ;; Also: BN32 (K64R1, K64R2, K64R3)
+    Done:
     clc
 
-;; Returns.
-;; Also: BN33 (K64R1, K64R2, K64R3)
-Return:
+    ;; Returns.
+    ;; Also: BN33 (K64R1, K64R2, K64R3)
+    Return:
     rts
 
-;; On to <Serial::ReceiveByte>, which returns the byte.
-;; Also: BN35 (K64R1, K64R2, K64R3)
-ReceiveByte:
+    ;; On to <Serial::ReceiveByte>, which returns the byte.
+    ;; Also: BN35 (K64R1, K64R2, K64R3)
+    ReceiveByte:
     jmp Serial::ReceiveByte
 
-;; RS-232: waits for a byte that isn't 0, since 0 is what an empty input buffer gives (so a real 0 is passed over),
-;; unless <Rs232::Status> says DSR (or DCD, which nothing sets) is missing: then A = RETURN.
-;; Also: BN50 (K64R1, K64R2, K64R3)
-FromRs232:
+    ;; RS-232: waits for a byte that isn't 0, since 0 is what an empty input buffer gives (so a real 0 is passed over),
+    ;; unless <Rs232::Status> says DSR (or DCD, which nothing sets) is missing: then A = RETURN.
+    ;; Also: BN50 (K64R1, K64R2, K64R3)
+    FromRs232:
     jsr GetInput::FromRs232
     bcs Return                      ; never taken: GetInput::FromRs232 clears carry
     cmp #0
@@ -359,23 +359,23 @@ FromRs232:
     pla
     jmp ScreenOut
 
-;; Not the screen: a serial device (carry set by the compare with 3) gets it through <Serial::SendByte>.
-;; Also: BO10 (K64R1, K64R2, K64R3)
-NotScreen:
+    ;; Not the screen: a serial device (carry set by the compare with 3) gets it through <Serial::SendByte>.
+    ;; Also: BO10 (K64R1, K64R2, K64R3)
+    NotScreen:
     bcc NotSerial
     pla
     jmp Serial::SendByte
 
-;; The tape or RS-232: carry = the device's bit 0, set for the tape (1) and clear for RS-232 (2).
-;; Also: BO20 (K64R1, K64R2, K64R3)
-NotSerial:
+    ;; The tape or RS-232: carry = the device's bit 0, set for the tape (1) and clear for RS-232 (2).
+    ;; Also: BO20 (K64R1, K64R2, K64R3)
+    NotSerial:
     lsr a
     pla
 
-;; Into the tape buffer with carry set, or to RS-232 with carry clear, with X and Y saved; the character waits in
-;; <Temporary1> (<Close> comes here for the end of file's 0).
-;; Also: CASOUT (K64R1, K64R2, K64R3)
-ToTape:
+    ;; Into the tape buffer with carry set, or to RS-232 with carry clear, with X and Y saved; the character waits in
+    ;; <Temporary1> (<Close> comes here for the end of file's 0).
+    ;; Also: CASOUT (K64R1, K64R2, K64R3)
+    ToTape:
     sta Temporary1
     txa
     pha
@@ -394,20 +394,20 @@ ToTape:
     iny
     sty Tape::BufferIndex
 
-;; Stores the character at Y, <Tape::BufferIndex>.
-;; Also: JTP10 (K64R1, K64R2, K64R3)
-Store:
+    ;; Stores the character at Y, <Tape::BufferIndex>.
+    ;; Also: JTP10 (K64R1, K64R2, K64R3)
+    Store:
     lda Temporary1
     sta (TapeBuffer),y
 
-;; Carry clear (RS-232 comes here too).
-;; Also: RSTOA (K64R1, K64R2, K64R3)
-Success:
+    ;; Carry clear (RS-232 comes here too).
+    ;; Also: RSTOA (K64R1, K64R2, K64R3)
+    Success:
     clc
 
-;; Restores X and Y, and A = the character from <Temporary1>; after STOP, A = 0 with carry set.
-;; Also: RSTOR (K64R1, K64R2, K64R3)
-Restore:
+    ;; Restores X and Y, and A = the character from <Temporary1>; after STOP, A = 0 with carry set.
+    ;; Also: RSTOR (K64R1, K64R2, K64R3)
+    Restore:
     pla
     tay
     pla
@@ -416,14 +416,14 @@ Restore:
     bcc Done
     lda #0
 
-;; Returns.
-;; Also: RSTOR1 (K64R1, K64R2, K64R3)
-Done:
+    ;; Returns.
+    ;; Also: RSTOR1 (K64R1, K64R2, K64R3)
+    Done:
     rts
 
-;; RS-232: <Rs232::CharacterOut> takes the character from <Temporary1>.
-;; Also: BO50 (K64R1, K64R2, K64R3)
-ToRs232:
+    ;; RS-232: <Rs232::CharacterOut> takes the character from <Temporary1>.
+    ;; Also: BO50 (K64R1, K64R2, K64R3)
+    ToRs232:
     jsr Rs232::CharacterOut
     jmp Success
 .endproc
@@ -443,9 +443,9 @@ ToRs232:
     beq Found
     jmp Error::FileNotOpen
 
-;; The file is open: it becomes the current file. The keyboard and the screen need nothing more.
-;; Also: JX310 (K64R1, K64R2, K64R3)
-Found:
+    ;; The file is open: it becomes the current file. The keyboard and the screen need nothing more.
+    ;; Also: JX310 (K64R1, K64R2, K64R3)
+    Found:
     jsr FetchFile
     lda Device
     beq SetDevice
@@ -456,25 +456,25 @@ Found:
     bne OnTape
     jmp Rs232::SelectInput
 
-;; The tape: the file must have been opened for reading, with secondary address 0.
-;; Also: JX315 (K64R1, K64R2, K64R3)
-OnTape:
+    ;; The tape: the file must have been opened for reading, with secondary address 0.
+    ;; Also: JX315 (K64R1, K64R2, K64R3)
+    OnTape:
     ldx SecondaryAddress
     cpx #SECONDARY_TAPE_READ
     beq SetDevice
     jmp Error::NotInputFile
 
-;; <InputDevice> = A, the device; carry clear.
-;; Also: JX320 (K64R1, K64R2, K64R3)
-SetDevice:
+    ;; <InputDevice> = A, the device; carry clear.
+    ;; Also: JX320 (K64R1, K64R2, K64R3)
+    SetDevice:
     sta InputDevice
     clc
     rts
 
-;; The serial bus: TALK, then the secondary address, which also turns the bus around, or with none just the
-;; turnaround.
-;; Also: JX330 (K64R1, K64R2, K64R3)
-SerialDevice:
+    ;; The serial bus: TALK, then the secondary address, which also turns the bus around, or with none just the
+    ;; turnaround.
+    ;; Also: JX330 (K64R1, K64R2, K64R3)
+    SerialDevice:
     tax
     jsr Serial::Talk
     lda SecondaryAddress
@@ -482,14 +482,14 @@ SerialDevice:
     jsr Serial::TurnAround
     jmp CheckPresent
 
-;; The secondary address, through <Serial::SendTalkSecondary>.
-;; Also: JX340 (K64R1, K64R2, K64R3)
-SendSecondary:
+    ;; The secondary address, through <Serial::SendTalkSecondary>.
+    ;; Also: JX340 (K64R1, K64R2, K64R3)
+    SendSecondary:
     jsr Serial::SendTalkSecondary
 
-;; A = the device again: `DEVICE NOT PRESENT` if <IoStatus>'s bit 7 says nothing answered.
-;; Also: JX350 (K64R1, K64R2, K64R3)
-CheckPresent:
+    ;; A = the device again: `DEVICE NOT PRESENT` if <IoStatus>'s bit 7 says nothing answered.
+    ;; Also: JX350 (K64R1, K64R2, K64R3)
+    CheckPresent:
     txa
     bit IoStatus
     bpl SetDevice
@@ -511,21 +511,21 @@ CheckPresent:
     beq Found
     jmp Error::FileNotOpen
 
-;; The file is open: it becomes the current file. The keyboard can't be written.
-;; Also: CK5 (K64R1, K64R2, K64R3)
-Found:
+    ;; The file is open: it becomes the current file. The keyboard can't be written.
+    ;; Also: CK5 (K64R1, K64R2, K64R3)
+    Found:
     jsr FetchFile
     lda Device
     bne NotKeyboard
 
-;; `NOT OUTPUT FILE`: the keyboard, or a tape file opened for reading.
-;; Also: CK20 (K64R1, K64R2, K64R3)
-NotOutputFile:
+    ;; `NOT OUTPUT FILE`: the keyboard, or a tape file opened for reading.
+    ;; Also: CK20 (K64R1, K64R2, K64R3)
+    NotOutputFile:
     jmp Error::NotOutputFile
 
-;; The screen needs nothing; RS-232 goes to <Rs232::SelectOutput>.
-;; Also: CK10 (K64R1, K64R2, K64R3)
-NotKeyboard:
+    ;; The screen needs nothing; RS-232 goes to <Rs232::SelectOutput>.
+    ;; Also: CK10 (K64R1, K64R2, K64R3)
+    NotKeyboard:
     cmp #DEVICE_SCREEN
     beq SetDevice
     bcs SerialDevice
@@ -533,27 +533,27 @@ NotKeyboard:
     bne OnTape
     jmp Rs232::SelectOutput
 
-;; The tape: the file must have been opened for writing, with a secondary address other than 0.
-;; Also: CK15 (K64R1, K64R2, K64R3)
-OnTape:
+    ;; The tape: the file must have been opened for writing, with a secondary address other than 0.
+    ;; Also: CK15 (K64R1, K64R2, K64R3)
+    OnTape:
     ldx SecondaryAddress
     cpx #SECONDARY_TAPE_READ
     beq NotOutputFile
 
-;; <OutputDevice> = A, the device; carry clear.
-;; Also: CK30 (K64R1, K64R2, K64R3)
-SetDevice:
+    ;; <OutputDevice> = A, the device; carry clear.
+    ;; Also: CK30 (K64R1, K64R2, K64R3)
+    SetDevice:
     sta OutputDevice
     clc
     rts
 
-;; The serial bus: LISTEN, then the secondary address, or with none ATN released.
-;;
-;; The BNE after <Serial::ReleaseAtn> counts on CIA 2's port A not reading 0 once ATN's bit is cleared: its bits 0 and
-;; 1, which pick the VIC-II's 16K bank, are both 1 for the bank start-up chooses, and bit 2, RS-232's send line, is high
-;; while idle. Were they all 0, it would fall through and send A = 0 to the device as a secondary address.
-;; Also: CK40 (K64R1, K64R2, K64R3)
-SerialDevice:
+    ;; The serial bus: LISTEN, then the secondary address, or with none ATN released.
+    ;;
+    ;; The BNE after <Serial::ReleaseAtn> counts on CIA 2's port A not reading 0 once ATN's bit is cleared: its bits 0
+    ;; and 1, which pick the VIC-II's 16K bank, are both 1 for the bank start-up chooses, and bit 2, RS-232's send line,
+    ;; is high while idle. Were they all 0, it would fall through and send A = 0 to the device as a secondary address.
+    ;; Also: CK40 (K64R1, K64R2, K64R3)
+    SerialDevice:
     tax
     jsr Serial::Listen
     lda SecondaryAddress
@@ -561,14 +561,14 @@ SerialDevice:
     jsr Serial::ReleaseAtn
     bne CheckPresent
 
-;; The secondary address, through <Serial::SendSecondary>, which releases ATN after it.
-;; Also: CK50 (K64R1, K64R2, K64R3)
-SendSecondary:
+    ;; The secondary address, through <Serial::SendSecondary>, which releases ATN after it.
+    ;; Also: CK50 (K64R1, K64R2, K64R3)
+    SendSecondary:
     jsr Serial::SendSecondary
 
-;; A = the device again: `DEVICE NOT PRESENT` if <IoStatus>'s bit 7 says nothing answered.
-;; Also: CK60 (K64R1, K64R2, K64R3)
-CheckPresent:
+    ;; A = the device again: `DEVICE NOT PRESENT` if <IoStatus>'s bit 7 says nothing answered.
+    ;; Also: CK60 (K64R1, K64R2, K64R3)
+    CheckPresent:
     txa
     bit IoStatus
     bpl SetDevice
@@ -593,10 +593,10 @@ CheckPresent:
     clc
     rts
 
-;; The file is open: it becomes the current file, and its table index goes on the stack. Then by the device: the
-;; keyboard and the screen need nothing.
-;; Also: JX050 (K64R1, K64R2, K64R3)
-Found:
+    ;; The file is open: it becomes the current file, and its table index goes on the stack. Then by the device: the
+    ;; keyboard and the screen need nothing.
+    ;; Also: JX050 (K64R1, K64R2, K64R3)
+    Found:
     jsr FetchFile
     txa
     pha
@@ -619,26 +619,26 @@ Found:
     beq InputFreed
     iny
 
-;; The input buffer's page is back, if it had one; now the output buffer's.
-;; Also: CLS010 (K64R1, K64R2, K64R3)
-InputFreed:
+    ;; The input buffer's page is back, if it had one; now the output buffer's.
+    ;; Also: CLS010 (K64R1, K64R2, K64R3)
+    InputFreed:
     lda Rs232::OutputBuffer + 1
     beq Deallocate
     iny
 
-;; Both buffers' pointers cleared, and the top of memory set to X and Y through <Rs232::Open::LowerMemoryTop>.
-;; Also: CLS020 (K64R1, K64R2, K64R3)
-Deallocate:
+    ;; Both buffers' pointers cleared, and the top of memory set to X and Y through <Rs232::Open::LowerMemoryTop>.
+    ;; Also: CLS020 (K64R1, K64R2, K64R3)
+    Deallocate:
     lda #0
     sta Rs232::InputBuffer + 1
     sta Rs232::OutputBuffer + 1
     jmp Rs232::Open::LowerMemoryTop
 
-;; The tape: a file being read needs nothing; one being written gets its end-of-file 0 in the buffer, through
-;; <CharacterOut::ToTape> with carry set, and its last block. <Tape::BufferAddress>'s answer, whether the buffer has
-;; been taken away, is not looked at.
-;; Also: JX115 (K64R1, K64R2, K64R3)
-OnTape:
+    ;; The tape: a file being read needs nothing; one being written gets its end-of-file 0 in the buffer, through
+    ;; <CharacterOut::ToTape> with carry set, and its last block. <Tape::BufferAddress>'s answer, whether the buffer has
+    ;; been taken away, is not looked at.
+    ;; Also: JX115 (K64R1, K64R2, K64R3)
+    OnTape:
     lda SecondaryAddress
     and #SECONDARY_CHANNEL
     beq RemoveEntry
@@ -654,9 +654,9 @@ OnTape:
     lda #0
     rts
 
-;; The last block is written: a file opened with secondary address 2 gets an end-of-tape header after it.
-;; Also: JX117 (K64R1, K64R2, K64R3)
-LastBlockWritten:
+    ;; The last block is written: a file opened with secondary address 2 gets an end-of-tape header after it.
+    ;; Also: JX117 (K64R1, K64R2, K64R3)
+    LastBlockWritten:
     lda SecondaryAddress
     cmp #SECONDARY_DATA | SECONDARY_TAPE_END
     bne RemoveEntry
@@ -664,20 +664,20 @@ LastBlockWritten:
     jsr Tape::WriteHeader
     jmp RemoveEntry
 
-;; The serial bus: <CloseSerialFile>.
-;; Also: JX120 (K64R1, K64R2, K64R3)
-SerialDevice:
+    ;; The serial bus: <CloseSerialFile>.
+    ;; Also: JX120 (K64R1, K64R2, K64R3)
+    SerialDevice:
     jsr CloseSerialFile
 
-;; Takes the file's table index back off the stack.
-;; Also: JX150 (K64R1, K64R2, K64R3)
-RemoveEntry:
+    ;; Takes the file's table index back off the stack.
+    ;; Also: JX150 (K64R1, K64R2, K64R3)
+    RemoveEntry:
     pla
 
-;; Removes table entry A: <OpenFileCount> goes down one, and unless the entry was the last, the last one moves into its
-;; place (RS-232 comes here).
-;; Also: JXRMV (K64R1, K64R2, K64R3)
-Remove:
+    ;; Removes table entry A: <OpenFileCount> goes down one, and unless the entry was the last, the last one moves into
+    ;; its place (RS-232 comes here).
+    ;; Also: JXRMV (K64R1, K64R2, K64R3)
+    Remove:
     tax
     dec OpenFileCount
     cpx OpenFileCount
@@ -690,14 +690,14 @@ Remove:
     lda FileSecondaryAddresses,y
     sta FileSecondaryAddresses,x
 
-;; Carry clear.
-;; Also: JX170 (K64R1, K64R2, K64R3)
-Done:
+    ;; Carry clear.
+    ;; Also: JX170 (K64R1, K64R2, K64R3)
+    Done:
     clc
 
-;; Returns.
-;; Also: JX175 (K64R1, K64R2, K64R3)
-Return:
+    ;; Returns.
+    ;; Also: JX175 (K64R1, K64R2, K64R3)
+    Return:
     rts
 .endproc
 
@@ -713,14 +713,14 @@ Return:
     sta IoStatus
     txa
 
-;; Looks up logical file A, leaving <IoStatus> as it is (<Close> enters here).
-;; Also: JLTLK (K64R1, K64R2, K64R3)
-FileInA:
+    ;; Looks up logical file A, leaving <IoStatus> as it is (<Close> enters here).
+    ;; Also: JLTLK (K64R1, K64R2, K64R3)
+    FileInA:
     ldx OpenFileCount
 
-;; Each entry, from the last: zero is clear when X goes below 0.
-;; Also: JX600 (K64R1, K64R2, K64R3)
-Next:
+    ;; Each entry, from the last: zero is clear when X goes below 0.
+    ;; Also: JX600 (K64R1, K64R2, K64R3)
+    Next:
     dex
     bmi FetchFile::Done
     cmp FileNumbers,x
@@ -743,9 +743,9 @@ Next:
     lda FileSecondaryAddresses,x
     sta SecondaryAddress
 
-;; Returns (<FindFile> ends here when the file is not found).
-;; Also: JZ101 (K64R1, K64R2, K64R3)
-Done:
+    ;; Returns (<FindFile> ends here when the file is not found).
+    ;; Also: JZ101 (K64R1, K64R2, K64R3)
+    Done:
     rts
 .endproc
 
@@ -771,16 +771,16 @@ Done:
     bcs CheckInput
     jsr Serial::Unlisten
 
-;; The input device: UNTALK if it is on the serial bus.
-;; Also: JX750 (K64R1, K64R2, K64R3)
-CheckInput:
+    ;; The input device: UNTALK if it is on the serial bus.
+    ;; Also: JX750 (K64R1, K64R2, K64R3)
+    CheckInput:
     cpx InputDevice
     bcs Defaults
     jsr Serial::Untalk
 
-;; <OutputDevice> = 3, the screen, and <InputDevice> = 0, the keyboard.
-;; Also: CLALL2 (K64R1, K64R2, K64R3)
-Defaults:
+    ;; <OutputDevice> = 3, the screen, and <InputDevice> = 0, the keyboard.
+    ;; Also: CLALL2 (K64R1, K64R2, K64R3)
+    Defaults:
     stx OutputDevice
     lda #DEVICE_KEYBOARD
     sta InputDevice
@@ -811,25 +811,25 @@ Defaults:
     bne NotKeyboard
     jmp Error::NotInputFile
 
-;; Not logical file 0, which is refused as `NOT INPUT FILE`: `FILE OPEN` if this one is open already.
-;; Also: OP98 (K64R1, K64R2, K64R3)
-NotKeyboard:
+    ;; Not logical file 0, which is refused as `NOT INPUT FILE`: `FILE OPEN` if this one is open already.
+    ;; Also: OP98 (K64R1, K64R2, K64R3)
+    NotKeyboard:
     jsr FindFile
     bne NotOpen
     jmp Error::FileOpen
 
-;; Not open yet: `TOO MANY FILES` if <OPEN_FILES_LIMIT> are.
-;; Also: OP100 (K64R1, K64R2, K64R3)
-NotOpen:
+    ;; Not open yet: `TOO MANY FILES` if <OPEN_FILES_LIMIT> are.
+    ;; Also: OP100 (K64R1, K64R2, K64R3)
+    NotOpen:
     ldx OpenFileCount
     cpx #OPEN_FILES_LIMIT
     bcc AddEntry
     jmp Error::TooManyFiles
 
-;; The new table entry, with <SECONDARY_DATA> added to the secondary address. Then by the device: the keyboard and
-;; the screen are done, and a serial file gets <OpenSerialFile>.
-;; Also: OP110 (K64R1, K64R2, K64R3)
-AddEntry:
+    ;; The new table entry, with <SECONDARY_DATA> added to the secondary address. Then by the device: the keyboard and
+    ;; the screen are done, and a serial file gets <OpenSerialFile>.
+    ;; Also: OP110 (K64R1, K64R2, K64R3)
+    AddEntry:
     inc OpenFileCount
     lda LogicalFile
     sta FileNumbers,x
@@ -846,23 +846,23 @@ AddEntry:
     jsr OpenSerialFile
     bcc Success                     ; always taken: OpenSerialFile returns carry clear
 
-;; RS-232, through <Rs232::Open>, or the tape.
-;; Also: OP150 (K64R1, K64R2, K64R3)
-OnTape:
+    ;; RS-232, through <Rs232::Open>, or the tape.
+    ;; Also: OP150 (K64R1, K64R2, K64R3)
+    OnTape:
     cmp #DEVICE_RS232
     bne NotRs232
     jmp Rs232::Open
 
-;; The tape: `ILLEGAL DEVICE NUMBER` if <TapeBuffer> has been taken away (moved below $0200).
-;; Also: OP152 (K64R1, K64R2, K64R3)
-NotRs232:
+    ;; The tape: `ILLEGAL DEVICE NUMBER` if <TapeBuffer> has been taken away (moved below $0200).
+    ;; Also: OP152 (K64R1, K64R2, K64R3)
+    NotRs232:
     jsr Tape::BufferAddress
     bcs Buffer
     jmp Error::IllegalDevice
 
-;; Secondary address 0 reads: PRESS PLAY ON TAPE, SEARCHING, and the file by its name, or the next header with none.
-;; Also: OP155 (K64R1, K64R2, K64R3)
-Buffer:
+    ;; Secondary address 0 reads: PRESS PLAY ON TAPE, SEARCHING, and the file by its name, or the next header with none.
+    ;; Also: OP155 (K64R1, K64R2, K64R3)
+    Buffer:
     lda SecondaryAddress
     and #SECONDARY_CHANNEL
     bne Write
@@ -875,31 +875,31 @@ Buffer:
     bcc SetBuffer
     beq Done
 
-;; `FILE NOT FOUND`.
-;; Also: OP160 (K64R1, K64R2, K64R3)
-NotFound:
+    ;; `FILE NOT FOUND`.
+    ;; Also: OP160 (K64R1, K64R2, K64R3)
+    NotFound:
     jmp Error::FileNotFound
 
-;; No name: the next header, of any kind.
-;; Also: OP170 (K64R1, K64R2, K64R3)
-AnyFile:
+    ;; No name: the next header, of any kind.
+    ;; Also: OP170 (K64R1, K64R2, K64R3)
+    AnyFile:
     jsr Tape::FindHeader
     beq Done
     bcc SetBuffer
     bcs NotFound
 
-;; Any other secondary address writes: PRESS RECORD & PLAY ON TAPE, then a data file's header with the name.
-;; Also: OP200 (K64R1, K64R2, K64R3)
-Write:
+    ;; Any other secondary address writes: PRESS RECORD & PLAY ON TAPE, then a data file's header with the name.
+    ;; Also: OP200 (K64R1, K64R2, K64R3)
+    Write:
     jsr Tape::WaitForRecord
     bcs Done
     lda #TAPE_DATA_HEADER
     jsr Tape::WriteHeader
 
-;; The buffer index: at the buffer's end for a file being read, so that the first CHRIN reads a block; after the
-;; block's type byte, <TAPE_DATA>, for one being written.
-;; Also: OP171 (K64R1, K64R2, K64R3)
-SetBuffer:
+    ;; The buffer index: at the buffer's end for a file being read, so that the first CHRIN reads a block; after the
+    ;; block's type byte, <TAPE_DATA>, for one being written.
+    ;; Also: OP171 (K64R1, K64R2, K64R3)
+    SetBuffer:
     lda #TAPE_BUFFER_SIZE - 1
     ldy SecondaryAddress
     cpy #SECONDARY_TAPE_READ
@@ -909,19 +909,19 @@ SetBuffer:
     sta (TapeBuffer),y
     tya
 
-;; <Tape::BufferIndex> = A.
-;; Also: OP172 (K64R1, K64R2, K64R3)
-SetIndex:
+    ;; <Tape::BufferIndex> = A.
+    ;; Also: OP172 (K64R1, K64R2, K64R3)
+    SetIndex:
     sta Tape::BufferIndex
 
-;; Carry clear (<OpenSerialFile> returns here when it sends nothing).
-;; Also: OP175 (K64R1, K64R2, K64R3)
-Success:
+    ;; Carry clear (<OpenSerialFile> returns here when it sends nothing).
+    ;; Also: OP175 (K64R1, K64R2, K64R3)
+    Success:
     clc
 
-;; Returns.
-;; Also: OP180 (K64R1, K64R2, K64R3)
-Done:
+    ;; Returns.
+    ;; Also: OP180 (K64R1, K64R2, K64R3)
+    Done:
     rts
 .endproc
 
@@ -960,25 +960,25 @@ Done:
     pla
     jmp Error::DeviceNotPresent
 
-;; The name, if it has one.
-;; Also: OP35 (K64R1, K64R2, K64R3)
-SendName:
+    ;; The name, if it has one.
+    ;; Also: OP35 (K64R1, K64R2, K64R3)
+    SendName:
     lda FileNameLength
     beq Unlisten
     ldy #0
 
-;; Each character, through <Serial::SendByte>.
-;; Also: OP40 (K64R1, K64R2, K64R3)
-NextCharacter:
+    ;; Each character, through <Serial::SendByte>.
+    ;; Also: OP40 (K64R1, K64R2, K64R3)
+    NextCharacter:
     lda (FileName),y
     jsr Serial::SendByte
     iny
     cpy FileNameLength
     bne NextCharacter
 
-;; UNLISTEN, which sends the last character with EOI, and carry clear, through <CloseSerialFile::Unlisten>.
-;; Also: OP45 (K64R1, K64R2, K64R3)
-Unlisten:
+    ;; UNLISTEN, which sends the last character with EOI, and carry clear, through <CloseSerialFile::Unlisten>.
+    ;; Also: OP45 (K64R1, K64R2, K64R3)
+    Unlisten:
     jmp CloseSerialFile::Unlisten
 .endproc
 
@@ -1017,9 +1017,9 @@ Unlisten:
     jsr ResetPort
     sty Status
 
-;; Up to four bytes of the file name, into <Control> and on.
-;; Also: OPN020 (K64R1, K64R2, K64R3)
-CopyParameters:
+    ;; Up to four bytes of the file name, into <Control> and on.
+    ;; Also: OPN020 (K64R1, K64R2, K64R3)
+    CopyParameters:
     cpy FileNameLength
     beq Bits
     lda (FileName),y
@@ -1028,17 +1028,17 @@ CopyParameters:
     cpy #PARAMETER_BYTES
     bne CopyParameters
 
-;; <WordBits> = <CountWordBits>'s count: the word's bits plus one. Then the baud rate.
-;; Also: OPN025 (K64R1, K64R2, K64R3)
-Bits:
+    ;; <WordBits> = <CountWordBits>'s count: the word's bits plus one. Then the baud rate.
+    ;; Also: OPN025 (K64R1, K64R2, K64R3)
+    Bits:
     jsr CountWordBits
     stx WordBits
     lda Control
     and #CONTROL_BAUD_RATE
-.if REVISION = 1
+    .if REVISION = 1
     ; 901227-01: rates 1 to 15 from the table at BaudTime; rate 0 from HalfBitTime, doubled here.
     bne BaudTime
-.else
+    .else
     ; 901227-02 and -03: rates 1 to 15 from the standard's table into HalfBitTime; rate 0 keeps it as it is.
     beq BitTime
     asl a
@@ -1049,33 +1049,33 @@ Bits:
     lda BaudRates - 2,x
     jmp StoreRate
 
-;; PAL: the rate's entry in <PalBaudRates>.
-;; Also: OPN026 (K64R2, K64R3)
-PalRate:
+    ;; PAL: the rate's entry in <PalBaudRates>.
+    ;; Also: OPN026 (K64R2, K64R3)
+    PalRate:
     ldy PalBaudRates - 1,x
     lda PalBaudRates - 2,x
 
-;; <HalfBitTime> = the rate's entry, the half bit's time less <START_BIT_LATENCY>.
-;; Also: OPN027 (K64R2, K64R3)
-StoreRate:
+    ;; <HalfBitTime> = the rate's entry, the half bit's time less <START_BIT_LATENCY>.
+    ;; Also: OPN027 (K64R2, K64R3)
+    StoreRate:
     sty HalfBitTime + 1
     sta HalfBitTime
 
-;; <Rs232::BitTime> = twice <HalfBitTime> plus twice <START_BIT_LATENCY>, the doubling started here and finished by
-;; <SetBitTime>.
-;; Also: OPN028 (K64R2, K64R3)
-BitTime:
-.endif
+    ;; <Rs232::BitTime> = twice <HalfBitTime> plus twice <START_BIT_LATENCY>, the doubling started here and finished by
+    ;; <SetBitTime>.
+    ;; Also: OPN028 (K64R2, K64R3)
+    BitTime:
+    .endif
     lda HalfBitTime
     asl a
-.if REVISION = 1
+    .if REVISION = 1
     tay
     lda HalfBitTime + 1
     jmp AddLatency
 
-;; A rate from the table: its entry in <BaudRates>, doubled.
-;; Also: OPN010 (K64R1)
-BaudTime:
+    ;; A rate from the table: its entry in <BaudRates>, doubled.
+    ;; Also: OPN010 (K64R1)
+    BaudTime:
     asl a
     tax
     lda BaudRates - 2,x
@@ -1083,10 +1083,10 @@ BaudTime:
     tay
     lda BaudRates - 1,x
 
-;; <Rs232::BitTime> = the doubled time, its low byte in Y and the high byte's carry still to come in, plus twice
-;; <START_BIT_LATENCY>.
-;; Also: OPN015 (K64R1)
-AddLatency:
+    ;; <Rs232::BitTime> = the doubled time, its low byte in Y and the high byte's carry still to come in, plus twice
+    ;; <START_BIT_LATENCY>.
+    ;; Also: OPN015 (K64R1)
+    AddLatency:
     rol a
     pha
     tya
@@ -1095,40 +1095,40 @@ AddLatency:
     pla
     adc #0
     sta Rs232::BitTime + 1
-.else
+    .else
     jsr SetBitTime
-.endif
+    .endif
 
-;; With x-line handshaking (<Command>'s bit 0), DSR (<Cia2PortB>'s bit 7) must be on, or <SelectOutput::DsrError>
-;; records it missing.
-;; Also: OPN030 (K64R1, K64R2, K64R3)
-CheckDsr:
+    ;; With x-line handshaking (<Command>'s bit 0), DSR (<Cia2PortB>'s bit 7) must be on, or <SelectOutput::DsrError>
+    ;; records it missing.
+    ;; Also: OPN030 (K64R1, K64R2, K64R3)
+    CheckDsr:
     lda Command
     lsr a
     bcc ResetBuffers
     lda Cia2PortB
     asl a
     bcs ResetBuffers
-.if REVISION = 1
+    .if REVISION = 1
     ; 901227-01 returns from OPEN here, with no buffers.
     jmp SelectOutput::DsrError
-.else
+    .else
     ; 901227-02 and -03 record the error and take the buffers all the same.
     jsr SelectOutput::DsrError
-.endif
+    .endif
 
-;; Both buffers empty.
-;; Also: OPN050 (K64R1, K64R2, K64R3)
-ResetBuffers:
+    ;; Both buffers empty.
+    ;; Also: OPN050 (K64R1, K64R2, K64R3)
+    ResetBuffers:
     lda InputEnd
     sta InputStart
     lda OutputEnd
     sta OutputStart
 
-;; The input buffer, if it has no page yet, gets the one below the top of memory, which <Startup::MemoryTop::Read>
-;; leaves in X and Y.
-;; Also: OPN055 (K64R1, K64R2, K64R3)
-TakeInputPage:
+    ;; The input buffer, if it has no page yet, gets the one below the top of memory, which <Startup::MemoryTop::Read>
+    ;; leaves in X and Y.
+    ;; Also: OPN055 (K64R1, K64R2, K64R3)
+    TakeInputPage:
     jsr Startup::MemoryTop::Read
     lda Rs232::InputBuffer + 1
     bne TakeOutputPage
@@ -1136,19 +1136,19 @@ TakeInputPage:
     sty Rs232::InputBuffer + 1
     stx Rs232::InputBuffer
 
-;; The output buffer, if it has no page yet, gets the one below that.
-;; Also: OPN060 (K64R1, K64R2, K64R3)
-TakeOutputPage:
+    ;; The output buffer, if it has no page yet, gets the one below that.
+    ;; Also: OPN060 (K64R1, K64R2, K64R3)
+    TakeOutputPage:
     lda OutputBuffer + 1
     bne LowerMemoryTop
     dey
     sty OutputBuffer + 1
     stx OutputBuffer
 
-;; Sets the top of memory to X and Y, and returns carry set with A = <MEMORY_TOP_MOVED>, which BASIC takes as the
-;; signal to use the new top (<Channels::Close> comes here to raise it again).
-;; Also: MEMTCF (K64R1, K64R2, K64R3)
-LowerMemoryTop:
+    ;; Sets the top of memory to X and Y, and returns carry set with A = <MEMORY_TOP_MOVED>, which BASIC takes as the
+    ;; signal to use the new top (<Channels::Close> comes here to raise it again).
+    ;; Also: MEMTCF (K64R1, K64R2, K64R3)
+    LowerMemoryTop:
     sec
     lda #MEMORY_TOP_MOVED
     jmp Startup::MemoryTop::SetTop
@@ -1220,15 +1220,15 @@ LowerMemoryTop:
     lda Device
     bne NotKeyboard
 
-;; `ILLEGAL DEVICE NUMBER`: the keyboard or the screen.
-;; Also: LD10 (K64R1, K64R2, K64R3)
-BadDevice:
+    ;; `ILLEGAL DEVICE NUMBER`: the keyboard or the screen.
+    ;; Also: LD10 (K64R1, K64R2, K64R3)
+    BadDevice:
     jmp Error::IllegalDevice
 
-;; Not the keyboard: the screen can't load either, the tape and RS-232 go on at <Load::OnTape>, and the serial bus
-;; needs a name.
-;; Also: LD20 (K64R1, K64R2, K64R3)
-NotKeyboard:
+    ;; Not the keyboard: the screen can't load either, the tape and RS-232 go on at <Load::OnTape>, and the serial bus
+    ;; needs a name.
+    ;; Also: LD20 (K64R1, K64R2, K64R3)
+    NotKeyboard:
     cmp #DEVICE_SCREEN
     beq BadDevice
     bcc OnTape
@@ -1236,10 +1236,10 @@ NotKeyboard:
     bne SerialDevice
     jmp Error::MissingFileName
 
-;; The serial bus: the secondary address kept in X, SEARCHING, the file opened on channel 0, TALK, and the file's first
-;; two bytes, its address; a read timeout on the first is `FILE NOT FOUND`.
-;; Also: LD25 (K64R1, K64R2, K64R3)
-SerialDevice:
+    ;; The serial bus: the secondary address kept in X, SEARCHING, the file opened on channel 0, TALK, and the file's
+    ;; first two bytes, its address; a read timeout on the first is `FILE NOT FOUND`.
+    ;; Also: LD25 (K64R1, K64R2, K64R3)
+    SerialDevice:
     ldx SecondaryAddress
     jsr PrintSearching
     lda #SECONDARY_LOAD
@@ -1266,14 +1266,14 @@ SerialDevice:
     lda LoadAddress + 1
     sta EndAddressHigh
 
-;; LOADING or VERIFYING.
-;; Also: LD30 (K64R1, K64R2, K64R3)
-Loading:
+    ;; LOADING or VERIFYING.
+    ;; Also: LD30 (K64R1, K64R2, K64R3)
+    Loading:
     jsr PrintLoading
 
-;; Each byte until EOI: the read timeout bit cleared, and STOP checked, which closes the file.
-;; Also: LD40 (K64R1, K64R2, K64R3)
-NextByte:
+    ;; Each byte until EOI: the read timeout bit cleared, and STOP checked, which closes the file.
+    ;; Also: LD40 (K64R1, K64R2, K64R3)
+    NextByte:
     lda #<~STATUS_READ_TIMEOUT
     and IoStatus
     sta IoStatus
@@ -1281,10 +1281,10 @@ NextByte:
     bne Receive
     jmp Save::Break
 
-;; A byte; one that timed out is asked for again. VERIFY compares it with memory, and sets <STATUS_SECOND_PASS_ERROR> in
-;; <IoStatus> when it differs.
-;; Also: LD45 (K64R1, K64R2, K64R3)
-Receive:
+    ;; A byte; one that timed out is asked for again. VERIFY compares it with memory, and sets
+    ;; <STATUS_SECOND_PASS_ERROR> in <IoStatus> when it differs.
+    ;; Also: LD45 (K64R1, K64R2, K64R3)
+    Receive:
     jsr Serial::ReceiveByte
     tax
     lda IoStatus
@@ -1301,57 +1301,57 @@ Receive:
     jsr ReadStatus::SetStatus
     .byte OPCODE_BIT                ; skips the store
 
-;; Stores the byte (Y = 0, from <VerifyFlag>).
-;; Also: LD50 (K64R1, K64R2, K64R3)
-Store:
+    ;; Stores the byte (Y = 0, from <VerifyFlag>).
+    ;; Also: LD50 (K64R1, K64R2, K64R3)
+    Store:
     sta (EndAddress),y
 
-;; On to the next address.
-;; Also: LD60 (K64R1, K64R2, K64R3)
-Advance:
+    ;; On to the next address.
+    ;; Also: LD60 (K64R1, K64R2, K64R3)
+    Advance:
     inc EndAddress
     bne CheckEnd
     inc EndAddressHigh
 
-;; Until the byte that came with EOI: then UNTALK, and the file's close command.
-;; Also: LD64 (K64R1, K64R2, K64R3)
-CheckEnd:
+    ;; Until the byte that came with EOI: then UNTALK, and the file's close command.
+    ;; Also: LD64 (K64R1, K64R2, K64R3)
+    CheckEnd:
     bit IoStatus
     bvc NextByte
     jsr Serial::Untalk
     jsr CloseSerialFile
     bcc Success                     ; always taken: CloseSerialFile returns carry clear
 
-;; `FILE NOT FOUND`.
-;; Also: LD90 (K64R1, K64R2, K64R3)
-NotFound:
+    ;; `FILE NOT FOUND`.
+    ;; Also: LD90 (K64R1, K64R2, K64R3)
+    NotFound:
     jmp Error::FileNotFound
 
-;; Device 1 or 2: carry = its bit 0, so RS-232 (2) can't load, `ILLEGAL DEVICE NUMBER`.
-;; Also: LD100 (K64R1, K64R2, K64R3)
-OnTape:
+    ;; Device 1 or 2: carry = its bit 0, so RS-232 (2) can't load, `ILLEGAL DEVICE NUMBER`.
+    ;; Also: LD100 (K64R1, K64R2, K64R3)
+    OnTape:
     lsr a
     bcs NotRs232
     jmp Error::IllegalDevice
 
-;; The tape: `ILLEGAL DEVICE NUMBER` if <TapeBuffer> has been taken away.
-;; Also: LD102 (K64R1, K64R2, K64R3)
-NotRs232:
+    ;; The tape: `ILLEGAL DEVICE NUMBER` if <TapeBuffer> has been taken away.
+    ;; Also: LD102 (K64R1, K64R2, K64R3)
+    NotRs232:
     jsr Tape::BufferAddress
     bcs Buffer
     jmp Error::IllegalDevice
 
-;; PRESS PLAY ON TAPE, then SEARCHING.
-;; Also: LD104 (K64R1, K64R2, K64R3)
-Buffer:
+    ;; PRESS PLAY ON TAPE, then SEARCHING.
+    ;; Also: LD104 (K64R1, K64R2, K64R3)
+    Buffer:
     jsr Tape::WaitForPlay
     bcs Done
     jsr PrintSearching
 
-;; The next header, by the name if there is one: the end of the tape and STOP return (as above), and any other
-;; failure is `FILE NOT FOUND`.
-;; Also: LD112 (K64R1, K64R2, K64R3)
-Search:
+    ;; The next header, by the name if there is one: the end of the tape and STOP return (as above), and any other
+    ;; failure is `FILE NOT FOUND`.
+    ;; Also: LD112 (K64R1, K64R2, K64R3)
+    Search:
     lda FileNameLength
     beq AnyHeader
     jsr Tape::FindFile
@@ -1359,17 +1359,17 @@ Search:
     beq Done
     bcs NotFound
 
-;; No name: the next header of any kind.
-;; Also: LD150 (K64R1, K64R2, K64R3)
-AnyHeader:
+    ;; No name: the next header of any kind.
+    ;; Also: LD150 (K64R1, K64R2, K64R3)
+    AnyHeader:
     jsr Tape::FindHeader
     beq Done
     bcs NotFound
 
-;; A header, of type X: if it could not be read, carry set with A = <STATUS_SECOND_PASS_ERROR>; a data file's is passed
-;; over.
-;; Also: LD170 (K64R1, K64R2, K64R3)
-HeaderFound:
+    ;; A header, of type X: if it could not be read, carry set with A = <STATUS_SECOND_PASS_ERROR>; a data file's is
+    ;; passed over.
+    ;; Also: LD170 (K64R1, K64R2, K64R3)
+    HeaderFound:
     lda IoStatus
     and #STATUS_SECOND_PASS_ERROR
     sec
@@ -1379,10 +1379,10 @@ HeaderFound:
     cpx #TAPE_PROGRAM_FIXED
     bne Search
 
-;; A fixed program, or a secondary address other than 0: <LoadAddress> = the address it was saved from, the header's
-;; bytes 1 and 2.
-;; Also: LD177 (K64R1, K64R2, K64R3)
-Fixed:
+    ;; A fixed program, or a secondary address other than 0: <LoadAddress> = the address it was saved from, the header's
+    ;; bytes 1 and 2.
+    ;; Also: LD177 (K64R1, K64R2, K64R3)
+    Fixed:
     ldy #1
     lda (TapeBuffer),y
     sta LoadAddress
@@ -1391,17 +1391,17 @@ Fixed:
     sta LoadAddress + 1
     bcs SetEnd                      ; always taken: carry is set from the compare that matched
 
-;; A relocatable program loads at <LoadAddress>, unless the secondary address asks for its own.
-;; Also: LD178 (K64R1, K64R2, K64R3)
-Relocatable:
+    ;; A relocatable program loads at <LoadAddress>, unless the secondary address asks for its own.
+    ;; Also: LD178 (K64R1, K64R2, K64R3)
+    Relocatable:
     lda SecondaryAddress
     bne Fixed
 
-;; <EndAddress> = <LoadAddress> plus the program's length, the header's end address less its start, and
-;; <Tape::LoadAddress> = <LoadAddress>; then LOADING or VERIFYING, and the program, as one block, through
-;; <Tape::ReadBlock>.
-;; Also: LD179 (K64R1, K64R2, K64R3)
-SetEnd:
+    ;; <EndAddress> = <LoadAddress> plus the program's length, the header's end address less its start, and
+    ;; <Tape::LoadAddress> = <LoadAddress>; then LOADING or VERIFYING, and the program, as one block, through
+    ;; <Tape::ReadBlock>.
+    ;; Also: LD179 (K64R1, K64R2, K64R3)
+    SetEnd:
     ldy #3
     lda (TapeBuffer),y
     ldy #1
@@ -1427,16 +1427,16 @@ SetEnd:
     jsr Tape::ReadBlock
     .byte OPCODE_BIT_ZERO_PAGE      ; skips the CLC: carry as Tape::ReadBlock left it, set after STOP
 
-;; Carry clear; X and Y = the address after the last byte.
-;; Also: LD180 (K64R1, K64R2, K64R3)
-Success:
+    ;; Carry clear; X and Y = the address after the last byte.
+    ;; Also: LD180 (K64R1, K64R2, K64R3)
+    Success:
     clc
     ldx EndAddress
     ldy EndAddressHigh
 
-;; Returns.
-;; Also: LD190 (K64R1, K64R2, K64R3)
-Done:
+    ;; Returns.
+    ;; Also: LD190 (K64R1, K64R2, K64R3)
+    Done:
     rts
 .endproc
 
@@ -1456,25 +1456,25 @@ Done:
     ldy #ForMessage - Messages
     jsr PrintControlMessage::Always
 
-;; Prints the file name, if there is one, whatever <MessageMode> says (<PrintSaving> comes here).
-;; Also: OUTFN (K64R1, K64R2, K64R3)
-PrintName:
+    ;; Prints the file name, if there is one, whatever <MessageMode> says (<PrintSaving> comes here).
+    ;; Also: OUTFN (K64R1, K64R2, K64R3)
+    PrintName:
     ldy FileNameLength
     beq Done
     ldy #0
 
-;; Each character, through <KernalCharacterOut>.
-;; Also: LD110 (K64R1, K64R2, K64R3)
-NextCharacter:
+    ;; Each character, through <KernalCharacterOut>.
+    ;; Also: LD110 (K64R1, K64R2, K64R3)
+    NextCharacter:
     lda (FileName),y
     jsr KernalCharacterOut
     iny
     cpy FileNameLength
     bne NextCharacter
 
-;; Returns.
-;; Also: LD115 (K64R1, K64R2, K64R3)
-Done:
+    ;; Returns.
+    ;; Also: LD115 (K64R1, K64R2, K64R3)
+    Done:
     rts
 .endproc
 
@@ -1489,9 +1489,9 @@ Done:
     beq Print
     ldy #VerifyingMessage - Messages
 
-;; Prints the message in Y through <PrintControlMessage>.
-;; Also: LD410 (K64R1, K64R2, K64R3)
-Print:
+    ;; Prints the message in Y through <PrintControlMessage>.
+    ;; Also: LD410 (K64R1, K64R2, K64R3)
+    Print:
     jmp PrintControlMessage
 .endproc
 
@@ -1536,15 +1536,15 @@ Print:
     lda Device
     bne NotKeyboard
 
-;; `ILLEGAL DEVICE NUMBER`: the keyboard or the screen.
-;; Also: SV10 (K64R1, K64R2, K64R3)
-BadDevice:
+    ;; `ILLEGAL DEVICE NUMBER`: the keyboard or the screen.
+    ;; Also: SV10 (K64R1, K64R2, K64R3)
+    BadDevice:
     jmp Error::IllegalDevice
 
-;; Not the keyboard: the screen can't be saved to either, the tape and RS-232 are <SaveToTape>'s, and the serial bus
-;; uses channel 1 and needs a name.
-;; Also: SV20 (K64R1, K64R2, K64R3)
-NotKeyboard:
+    ;; Not the keyboard: the screen can't be saved to either, the tape and RS-232 are <SaveToTape>'s, and the serial bus
+    ;; uses channel 1 and needs a name.
+    ;; Also: SV20 (K64R1, K64R2, K64R3)
+    NotKeyboard:
     cmp #DEVICE_SCREEN
     beq BadDevice
     bcc SaveToTape
@@ -1554,9 +1554,9 @@ NotKeyboard:
     bne SerialDevice
     jmp Error::MissingFileName
 
-;; The serial bus: the file opened, SAVING, LISTEN on channel 1, and the start address's two bytes first.
-;; Also: SV25 (K64R1, K64R2, K64R3)
-SerialDevice:
+    ;; The serial bus: the file opened, SAVING, LISTEN on channel 1, and the start address's two bytes first.
+    ;; Also: SV25 (K64R1, K64R2, K64R3)
+    SerialDevice:
     jsr OpenSerialFile
     jsr PrintSaving
     lda Device
@@ -1570,9 +1570,9 @@ SerialDevice:
     lda StartAddressHigh
     jsr Serial::SendByte
 
-;; Each byte up to <EndAddress>, with STOP checked after each.
-;; Also: SV30 (K64R1, K64R2, K64R3)
-NextByte:
+    ;; Each byte up to <EndAddress>, with STOP checked after each.
+    ;; Also: SV30 (K64R1, K64R2, K64R3)
+    NextByte:
     jsr Tape::CompareAddresses
     bcs Unlisten
     lda (StartAddress),y
@@ -1580,23 +1580,23 @@ NextByte:
     jsr KernalTestStopKey
     bne Advance
 
-;; STOP: closes the file; A = 0, carry set (<Load> comes here too).
-;; Also: BREAK (K64R1, K64R2, K64R3)
-Break:
+    ;; STOP: closes the file; A = 0, carry set (<Load> comes here too).
+    ;; Also: BREAK (K64R1, K64R2, K64R3)
+    Break:
     jsr CloseSerialFile
     lda #0
     sec
     rts
 
-;; On to the next address (only a wrap to $0000 falls through).
-;; Also: SV40 (K64R1, K64R2, K64R3)
-Advance:
+    ;; On to the next address (only a wrap to $0000 falls through).
+    ;; Also: SV40 (K64R1, K64R2, K64R3)
+    Advance:
     jsr Tape::NextAddress
     bne NextByte
 
-;; UNLISTEN, which sends the last byte with EOI, then falls into <CloseSerialFile>.
-;; Also: SV50 (K64R1, K64R2, K64R3)
-Unlisten:
+    ;; UNLISTEN, which sends the last byte with EOI, then falls into <CloseSerialFile>.
+    ;; Also: SV50 (K64R1, K64R2, K64R3)
+    Unlisten:
     jsr Serial::Unlisten
     ; Falls into CloseSerialFile.
 .endproc
@@ -1622,14 +1622,14 @@ Unlisten:
     ora #SECONDARY_CLOSE
     jsr Serial::SendSecondary
 
-;; UNLISTEN (<OpenSerialFile> ends here).
-;; Also: CUNLSN (K64R1, K64R2, K64R3)
-Unlisten:
+    ;; UNLISTEN (<OpenSerialFile> ends here).
+    ;; Also: CUNLSN (K64R1, K64R2, K64R3)
+    Unlisten:
     jsr Serial::Unlisten
 
-;; Carry clear.
-;; Also: CLSEI2 (K64R1, K64R2, K64R3)
-Done:
+    ;; Carry clear.
+    ;; Also: CLSEI2 (K64R1, K64R2, K64R3)
+    Done:
     clc
     rts
 .endproc
@@ -1650,28 +1650,28 @@ Done:
     bcs NotRs232
     jmp Error::IllegalDevice
 
-;; The tape (device 1, carry set by its bit 0): `ILLEGAL DEVICE NUMBER` if <TapeBuffer> has been taken away; then PRESS
-;; RECORD & PLAY ON TAPE, and SAVING.
-;; Also: SV102 (K64R1, K64R2, K64R3)
-NotRs232:
+    ;; The tape (device 1, carry set by its bit 0): `ILLEGAL DEVICE NUMBER` if <TapeBuffer> has been taken away; then
+    ;; PRESS RECORD & PLAY ON TAPE, and SAVING.
+    ;; Also: SV102 (K64R1, K64R2, K64R3)
+    NotRs232:
     jsr Tape::BufferAddress
     bcc Save::BadDevice
     jsr Tape::WaitForRecord
     bcs Done
     jsr PrintSaving
 
-;; The header's type in X: a fixed program's if the secondary address asks for one, otherwise a relocatable one's.
-;; Also: SV105 (K64R1, K64R2, K64R3)
-ChooseHeader:
+    ;; The header's type in X: a fixed program's if the secondary address asks for one, otherwise a relocatable one's.
+    ;; Also: SV105 (K64R1, K64R2, K64R3)
+    ChooseHeader:
     ldx #TAPE_PROGRAM_FIXED
     lda SecondaryAddress
     and #SECONDARY_TAPE_FIXED
     bne WriteHeader
     ldx #TAPE_PROGRAM
 
-;; The header, then the program; then the end-of-tape header if it is asked for.
-;; Also: SV106 (K64R1, K64R2, K64R3)
-WriteHeader:
+    ;; The header, then the program; then the end-of-tape header if it is asked for.
+    ;; Also: SV106 (K64R1, K64R2, K64R3)
+    WriteHeader:
     txa
     jsr Tape::WriteHeader
     bcs Done
@@ -1684,14 +1684,14 @@ WriteHeader:
     jsr Tape::WriteHeader
     .byte OPCODE_BIT_ZERO_PAGE      ; skips the CLC: carry as Tape::WriteHeader left it
 
-;; Carry clear.
-;; Also: SV110 (K64R1, K64R2, K64R3)
-Success:
+    ;; Carry clear.
+    ;; Also: SV110 (K64R1, K64R2, K64R3)
+    Success:
     clc
 
-;; Returns (<PrintSaving> comes here with the messages off).
-;; Also: SV115 (K64R1, K64R2, K64R3)
-Done:
+    ;; Returns (<PrintSaving> comes here with the messages off).
+    ;; Also: SV115 (K64R1, K64R2, K64R3)
+    Done:
     rts
 .endproc
 
@@ -1744,18 +1744,18 @@ SHIFT_KEY_COLUMNS = <~(1 << 1 | 1 << 6)
 .proc Tick
     ldx #0
 
-;; One jiffy more on the clock.
-;; Also: UD20 (K64R1, K64R2, K64R3)
-Count:
+    ;; One jiffy more on the clock.
+    ;; Also: UD20 (K64R1, K64R2, K64R3)
+    Count:
     inc JiffyClock + 2
     bne CheckWrap
     inc JiffyClock + 1
     bne CheckWrap
     inc JiffyClock
 
-;; At <CLOCK_WRAP>, back to 0: the clock, less the count, without a borrow.
-;; Also: UD30 (K64R1, K64R2, K64R3)
-CheckWrap:
+    ;; At <CLOCK_WRAP>, back to 0: the clock, less the count, without a borrow.
+    ;; Also: UD30 (K64R1, K64R2, K64R3)
+    CheckWrap:
     sec
     lda JiffyClock + 2
     sbc #<CLOCK_WRAP
@@ -1768,9 +1768,9 @@ CheckWrap:
     stx JiffyClock + 1
     stx JiffyClock + 2
 
-;; Reads <KeyboardRows> until two reads agree; bit 7 set means STOP is up, and the rows go to <StopKeyRow>.
-;; Also: UD60 (K64R1, K64R2, K64R3)
-ReadStopRow:
+    ;; Reads <KeyboardRows> until two reads agree; bit 7 set means STOP is up, and the rows go to <StopKeyRow>.
+    ;; Also: UD60 (K64R1, K64R2, K64R3)
+    ReadStopRow:
     lda KeyboardRows
     cmp KeyboardRows
     bne ReadStopRow
@@ -1781,10 +1781,10 @@ ReadStopRow:
     ldx #SHIFT_KEY_COLUMNS
     stx KeyboardColumns
 
-;; Reads <KeyboardRows> until two reads agree; then <KeyboardColumns> gets column 7's rows back, and any key down leaves
-;; <StopKeyRow> alone.
-;; Also: UD70 (K64R1, K64R2, K64R3)
-ReadShiftRows:
+    ;; Reads <KeyboardRows> until two reads agree; then <KeyboardColumns> gets column 7's rows back, and any key down
+    ;; leaves <StopKeyRow> alone.
+    ;; Also: UD70 (K64R1, K64R2, K64R3)
+    ReadShiftRows:
     ldx KeyboardRows
     cpx KeyboardRows
     bne ReadShiftRows
@@ -1792,14 +1792,14 @@ ReadShiftRows:
     inx
     bne Done
 
-;; <StopKeyRow> = the rows for column 7.
-;; Also: UD80 (K64R1, K64R2, K64R3)
-StoreRow:
+    ;; <StopKeyRow> = the rows for column 7.
+    ;; Also: UD80 (K64R1, K64R2, K64R3)
+    StoreRow:
     sta StopKeyRow
 
-;; Returns.
-;; Also: UD90 (K64R1, K64R2, K64R3)
-Done:
+    ;; Returns.
+    ;; Also: UD90 (K64R1, K64R2, K64R3)
+    Done:
     rts
 .endproc
 
@@ -1854,9 +1854,9 @@ Done:
     sta KeyboardBufferCount
     plp
 
-;; Returns.
-;; Also: STOP2 (K64R1, K64R2, K64R3)
-Done:
+    ;; Returns.
+    ;; Also: STOP2 (K64R1, K64R2, K64R3)
+    Done:
     rts
 .endproc
 
@@ -1877,59 +1877,59 @@ Done:
 ;;   MissingFileName = error 8, `MISSING FILE NAME`
 ;;   IllegalDevice = error 9, `ILLEGAL DEVICE NUMBER`, which every error goes on from
 .proc Error
-;; `TOO MANY FILES`, error 1: OPEN with ten files open. <Error> itself starts here.
-;; Also: ERROR1 (K64R1, K64R2, K64R3)
-TooManyFiles:
+    ;; `TOO MANY FILES`, error 1: OPEN with ten files open. <Error> itself starts here.
+    ;; Also: ERROR1 (K64R1, K64R2, K64R3)
+    TooManyFiles:
     lda #KERNAL_ERROR_TOO_MANY_FILES
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; `FILE OPEN`, error 2: OPEN of a logical file that is open already.
-;; Also: ERROR2 (K64R1, K64R2, K64R3)
-FileOpen:
+    ;; `FILE OPEN`, error 2: OPEN of a logical file that is open already.
+    ;; Also: ERROR2 (K64R1, K64R2, K64R3)
+    FileOpen:
     lda #KERNAL_ERROR_FILE_OPEN
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; `FILE NOT OPEN`, error 3: CHKIN or CHKOUT of a logical file that isn't open.
-;; Also: ERROR3 (K64R1, K64R2, K64R3)
-FileNotOpen:
+    ;; `FILE NOT OPEN`, error 3: CHKIN or CHKOUT of a logical file that isn't open.
+    ;; Also: ERROR3 (K64R1, K64R2, K64R3)
+    FileNotOpen:
     lda #KERNAL_ERROR_FILE_NOT_OPEN
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; `FILE NOT FOUND`, error 4: LOAD or OPEN found no such file.
-;; Also: ERROR4 (K64R1, K64R2, K64R3)
-FileNotFound:
+    ;; `FILE NOT FOUND`, error 4: LOAD or OPEN found no such file.
+    ;; Also: ERROR4 (K64R1, K64R2, K64R3)
+    FileNotFound:
     lda #KERNAL_ERROR_FILE_NOT_FOUND
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; `DEVICE NOT PRESENT`, error 5: nothing answered on the serial bus.
-;; Also: ERROR5 (K64R1, K64R2, K64R3)
-DeviceNotPresent:
+    ;; `DEVICE NOT PRESENT`, error 5: nothing answered on the serial bus.
+    ;; Also: ERROR5 (K64R1, K64R2, K64R3)
+    DeviceNotPresent:
     lda #KERNAL_ERROR_DEVICE_NOT_PRESENT
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; `NOT INPUT FILE`, error 6: CHKIN of a tape file being written, or OPEN of logical file 0.
-;; Also: ERROR6 (K64R1, K64R2, K64R3)
-NotInputFile:
+    ;; `NOT INPUT FILE`, error 6: CHKIN of a tape file being written, or OPEN of logical file 0.
+    ;; Also: ERROR6 (K64R1, K64R2, K64R3)
+    NotInputFile:
     lda #KERNAL_ERROR_NOT_INPUT_FILE
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; `NOT OUTPUT FILE`, error 7: CHKOUT of the keyboard or of a tape file being read.
-;; Also: ERROR7 (K64R1, K64R2, K64R3)
-NotOutputFile:
+    ;; `NOT OUTPUT FILE`, error 7: CHKOUT of the keyboard or of a tape file being read.
+    ;; Also: ERROR7 (K64R1, K64R2, K64R3)
+    NotOutputFile:
     lda #KERNAL_ERROR_NOT_OUTPUT_FILE
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; `MISSING FILE NAME`, error 8: LOAD or SAVE on the serial bus with no name.
-;; Also: ERROR8 (K64R1, K64R2, K64R3)
-MissingFileName:
+    ;; `MISSING FILE NAME`, error 8: LOAD or SAVE on the serial bus with no name.
+    ;; Also: ERROR8 (K64R1, K64R2, K64R3)
+    MissingFileName:
     lda #KERNAL_ERROR_MISSING_FILE_NAME
     .byte OPCODE_BIT                ; skips the next LDA
 
-;; `ILLEGAL DEVICE NUMBER`, error 9: LOAD or SAVE on the keyboard, the screen or RS-232, or the tape with its buffer
-;; taken away. Every error goes on from here: the channels reset, I/O ERROR # and the number printed if the error
-;; messages are on, and A = the number with carry set.
-;; Also: ERROR9 (K64R1, K64R2, K64R3)
-IllegalDevice:
+    ;; `ILLEGAL DEVICE NUMBER`, error 9: LOAD or SAVE on the keyboard, the screen or RS-232, or the tape with its buffer
+    ;; taken away. Every error goes on from here: the channels reset, I/O ERROR # and the number printed if the error
+    ;; messages are on, and A = the number with carry set.
+    ;; Also: ERROR9 (K64R1, K64R2, K64R3)
+    IllegalDevice:
     lda #KERNAL_ERROR_ILLEGAL_DEVICE
 
     ; Every error: the number kept, and the channels reset.
@@ -1946,9 +1946,9 @@ IllegalDevice:
     ora #'0'
     jsr KernalCharacterOut
 
-;; A = the error number, carry set.
-;; Also: EREXIT (K64R1, K64R2, K64R3)
-Return:
+    ;; A = the error number, carry set.
+    ;; Also: EREXIT (K64R1, K64R2, K64R3)
+    Return:
     pla
     sec
     rts

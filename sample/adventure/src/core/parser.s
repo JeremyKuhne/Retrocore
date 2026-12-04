@@ -86,7 +86,7 @@ First:
     bne HasWord
     sec
     rts
-HasWord:
+    HasWord:
 
     ; A letter alone is a direction, or I for INVENTORY.
     lda SecondLength
@@ -97,7 +97,7 @@ HasWord:
     ldx FirstStart
     lda InputLine,x
     ldy #DIRECTIONS - 1
-NextLetter:
+    NextLetter:
     cmp DirectionLetters,y
     beq Direction
     dey
@@ -111,7 +111,7 @@ NextLetter:
     ldx #INVENTORY_LENGTH
     jsr PackWord
     jmp FindVerb
-Direction:
+    Direction:
     iny
     sty Noun
     lda #VERB_GO
@@ -120,11 +120,11 @@ Direction:
     rts
 
     ; The first word is the verb.
-FirstWord:
+    FirstWord:
     lda FirstStart
     ldx FirstLength
     jsr PackInput
-FindVerb:
+    FindVerb:
     ldx #Tables::VERBS
     jsr Find
     bcc KnownVerb
@@ -146,7 +146,7 @@ FindVerb:
     rts
 
     ; The second word, if any, is the noun; one that is no noun is noun 0, which the actions with noun 0 answer.
-KnownVerb:
+    KnownVerb:
     sta Verb
     lda #0
     sta Noun
@@ -159,26 +159,26 @@ KnownVerb:
     jsr Find
     bcs Known
     sta Noun
-Known:
+    Known:
     clc
     rts
-Unknown:
+    Unknown:
     Print Phrases::UnknownWord
     sec
     rts
 
-;; The letters that are directions alone, north to down.
-DirectionLetters:
+    ;; The letters that are directions alone, north to down.
+    DirectionLetters:
     .byte "NSEWUD"
-.assert * - DirectionLetters = DIRECTIONS, "DirectionLetters has a letter for each direction."
+    .assert * - DirectionLetters = DIRECTIONS, "DirectionLetters has a letter for each direction."
 
-;; The word I stands for.
-Inventory:
+    ;; The word I stands for.
+    Inventory:
     .byte "INVENTORY"
 
-;; The length of <Inventory>.
-INVENTORY_LENGTH = 9
-.assert * - Inventory = INVENTORY_LENGTH, "Inventory is INVENTORY_LENGTH letters."
+    ;; The length of <Inventory>.
+    INVENTORY_LENGTH = 9
+    .assert * - Inventory = INVENTORY_LENGTH, "Inventory is INVENTORY_LENGTH letters."
 .endproc
 
 ;; Moves past spaces in <InputLine>.
@@ -190,7 +190,7 @@ INVENTORY_LENGTH = 9
     bne Done
     inx
     bne SkipSpaces
-Done:
+    Done:
     rts
 .endproc
 
@@ -204,7 +204,7 @@ Done:
     beq Done
     inx
     bne SkipWord
-Done:
+    Done:
     rts
 .endproc
 
@@ -225,18 +225,18 @@ Done:
 .proc PackWord
     stx Length
     ldy #0
-NextLetter:
+    NextLetter:
     cpy Game + Header::WORD_LENGTH
     beq Done
     lda #0
     cpy Length
     bcs Store
     lda (WordPointer),y
-Store:
+    Store:
     sta Letters,y
     iny
     bne NextLetter
-Done:
+    Done:
     rts
 .endproc
 
@@ -248,17 +248,17 @@ Done:
     lda #0
     sta Index
     sta First
-NextWord:
+    NextWord:
     ; A word that isn't a synonym starts a new set of them.
     ldy #0
     lda (TablePointer),y
     bmi Compare
     lda Index
     sta First
-Compare:
+    Compare:
     lda Index
     beq Advance
-NextLetter:
+    NextLetter:
     lda (TablePointer),y
     and #$7F
     cmp Letters,y
@@ -271,14 +271,14 @@ NextLetter:
     rts
 
     ; On to the next word.
-Advance:
+    Advance:
     clc
     lda TablePointer
     adc Game + Header::WORD_LENGTH
     sta TablePointer
     bcc Moved
     inc TablePointer + 1
-Moved:
+    Moved:
     inc Index
     lda Index
     cmp Game + Header::WORD_COUNT
@@ -292,13 +292,13 @@ Moved:
     ldx SecondStart
     ldy SecondLength
     beq Done
-NextLetter:
+    NextLetter:
     lda InputLine,x
     jsr Printer::Write
     inx
     dey
     bne NextLetter
-Done:
+    Done:
     rts
 .endproc
 

@@ -99,28 +99,28 @@ STATUS_BREAK = %10000000
     bcc Parity
     dex
 
-;; Adds the bit to the parity; after the data, goes on to the parity bit.
-;; Also: RST005 (K64R1, K64R2, K64R3)
-Parity:
+    ;; Adds the bit to the parity; after the data, goes on to the parity bit.
+    ;; Also: RST005 (K64R1, K64R2, K64R3)
+    Parity:
     txa
     eor SendParity
     sta SendParity
     dec SendBitCount
     beq ParityBit
 
-;; Sets <NextBit> from the bit in X.
-;; Also: RSTEXT (K64R1, K64R2, K64R3)
-SetBit:
+    ;; Sets <NextBit> from the bit in X.
+    ;; Also: RSTEXT (K64R1, K64R2, K64R3)
+    SetBit:
     txa
     and #CIA2_RS232_SEND
     sta NextBit
     rts
 
-;; After the data, the parity bit <Command> asks for: none, odd, even, mark or space. X is a 0 here, which becomes a 1
-;; at <SendNextBit::Flip>, but only if the byte's bits past the word are 0s: the count's last shift takes the next bit,
-;; and adds it to the parity too, so a word shorter than 8 bits needs its unused bits clear.
-;; Also: RST010 (K64R1, K64R2, K64R3)
-ParityBit:
+    ;; After the data, the parity bit <Command> asks for: none, odd, even, mark or space. X is a 0 here, which becomes a
+    ;; 1 at <SendNextBit::Flip>, but only if the byte's bits past the word are 0s: the count's last shift takes the next
+    ;; bit, and adds it to the parity too, so a word shorter than 8 bits needs its unused bits clear.
+    ;; Also: RST010 (K64R1, K64R2, K64R3)
+    ParityBit:
     lda #COMMAND_PARITY
     bit Command
     beq NoParity
@@ -131,42 +131,42 @@ ParityBit:
     lda SendParity
     bne StopBits
 
-;; The bit is a 1.
-;; Also: RSWEXT (K64R1, K64R2, K64R3)
-Flip:
+    ;; The bit is a 1.
+    ;; Also: RSWEXT (K64R1, K64R2, K64R3)
+    Flip:
     dex
 
-;; The parity bit, then one or two stop bits, as <Control>'s bit 7 says.
-;; Also: RSPEXT (K64R1, K64R2, K64R3)
-StopBits:
+    ;; The parity bit, then one or two stop bits, as <Control>'s bit 7 says.
+    ;; Also: RSPEXT (K64R1, K64R2, K64R3)
+    StopBits:
     dec SendBitCount
     lda Control
     bpl SetBit
     dec SendBitCount
     bne SetBit                      ; always: the count is negative
 
-;; No parity: the first stop bit, a 1, takes the parity bit's place.
-;; Also: RSPNO (K64R1, K64R2, K64R3)
-NoParity:
+    ;; No parity: the first stop bit, a 1, takes the parity bit's place.
+    ;; Also: RSPNO (K64R1, K64R2, K64R3)
+    NoParity:
     inc SendBitCount
     bne Flip                        ; always: the count is now 1
 
-;; Even: a 1 when the data has an odd number of 1s.
-;; Also: RST030 (K64R1, K64R2, K64R3)
-Even:
+    ;; Even: a 1 when the data has an odd number of 1s.
+    ;; Also: RST030 (K64R1, K64R2, K64R3)
+    Even:
     lda SendParity
     beq StopBits
     bne Flip
 
-;; Mark, always a 1, or space, always a 0.
-;; Also: RST040 (K64R1, K64R2, K64R3)
-Fixed:
+    ;; Mark, always a 1, or space, always a 0.
+    ;; Also: RST040 (K64R1, K64R2, K64R3)
+    Fixed:
     bvs StopBits
     bvc Flip
 
-;; A stop bit: a 1.
-;; Also: RST050 (K64R1, K64R2, K64R3)
-StopBit:
+    ;; A stop bit: a 1.
+    ;; Also: RST050 (K64R1, K64R2, K64R3)
+    StopBit:
     inc SendBitCount
     ldx #BIT_ONE
     bne SetBit
@@ -191,22 +191,22 @@ StopBit:
     bpl SendError
     bvc SendError::ClearToSendLost
 
-;; The parity cleared, and a start bit next.
-;; Also: RST060 (K64R1, K64R2, K64R3)
-NoHandshake:
+    ;; The parity cleared, and a start bit next.
+    ;; Also: RST060 (K64R1, K64R2, K64R3)
+    NoHandshake:
     lda #0
     sta SendParity
     sta NextBit
     ldx WordBits
 
-;; The word's bits to count.
-;; Also: RST070 (K64R1, K64R2, K64R3)
-SetCount:
+    ;; The word's bits to count.
+    ;; Also: RST070 (K64R1, K64R2, K64R3)
+    SetCount:
     stx SendBitCount
 
-;; The byte, if there is one; with the buffer empty, sending stops.
-;; Also: RST080 (K64R1, K64R2, K64R3)
-NextByte:
+    ;; The byte, if there is one; with the buffer empty, sending stops.
+    ;; Also: RST080 (K64R1, K64R2, K64R3)
+    NextByte:
     ldy OutputStart
     cpy OutputEnd
     beq SendError::StopSending
@@ -227,16 +227,16 @@ NextByte:
     lda #STATUS_NO_DSR
     .byte OPCODE_BIT                ; skips ClearToSendLost's LDA
 
-;; CTS missing: <STATUS_NO_CTS>.
-;; Also: CTSERR (K64R1, K64R2, K64R3)
-ClearToSendLost:
+    ;; CTS missing: <STATUS_NO_CTS>.
+    ;; Also: CTSERR (K64R1, K64R2, K64R3)
+    ClearToSendLost:
     lda #STATUS_NO_CTS
     ora Status
     sta Status
 
-;; Turns timer A's interrupt off: nothing more is sent.
-;; Also: RSODNE (K64R1, K64R2, K64R3)
-StopSending:
+    ;; Turns timer A's interrupt off: nothing more is sent.
+    ;; Also: RSODNE (K64R1, K64R2, K64R3)
+    StopSending:
     lda #CIA_INTERRUPT_TIMER_A
 
     ; Falls into SwitchInterrupts.
@@ -281,16 +281,16 @@ StopSending:
     beq NotSeven
     dex
 
-;; Bit 6 takes two more off.
-;; Also: BIT010 (K64R1, K64R2, K64R3)
-NotSeven:
+    ;; Bit 6 takes two more off.
+    ;; Also: BIT010 (K64R1, K64R2, K64R3)
+    NotSeven:
     bvc Done
     dex
     dex
 
-;; Returns.
-;; Also: BIT020 (K64R1, K64R2, K64R3)
-Done:
+    ;; Returns.
+    ;; Also: BIT020 (K64R1, K64R2, K64R3)
+    Done:
     rts
 .endproc
 
@@ -325,20 +325,20 @@ Done:
     lsr ReceivedBit
     ror ReceivedByte
 
-;; Returns.
-;; Also: RSREXT (K64R1, K64R2, K64R3)
-Return:
+    ;; Returns.
+    ;; Also: RSREXT (K64R1, K64R2, K64R3)
+    Return:
     rts
 
-;; No parity bit: this bit is the first stop bit.
-;; Also: RSR018 (K64R1, K64R2, K64R3)
-NoParity:
+    ;; No parity bit: this bit is the first stop bit.
+    ;; Also: RSR018 (K64R1, K64R2, K64R3)
+    NoParity:
     dec ReceiveBitCount
 
-;; A stop bit must be a 1; a 0 is a break or a frame error. With two stop bits (<Control>'s bit 7, into carry), the
-;; first returns, and the second waits for the next byte.
-;; Also: RSR020 (K64R1, K64R2, K64R3)
-StopBit:
+    ;; A stop bit must be a 1; a 0 is a break or a frame error. With two stop bits (<Control>'s bit 7, into carry), the
+    ;; first returns, and the second waits for the next byte.
+    ;; Also: RSR020 (K64R1, K64R2, K64R3)
+    StopBit:
     lda ReceivedBit
     beq CheckStop
     lda Control
@@ -347,39 +347,40 @@ StopBit:
     adc ReceiveBitCount
     bne Return
 
-;; Waits for the next start bit: FLAG's interrupt on, in the CIA and in <EnabledInterrupts>, with <WaitingForStart> set.
-;; Also: RSRABL (K64R1, K64R2, K64R3)
-Rearm:
+    ;; Waits for the next start bit: FLAG's interrupt on, in the CIA and in <EnabledInterrupts>, with <WaitingForStart>
+    ;; set.
+    ;; Also: RSRABL (K64R1, K64R2, K64R3)
+    Rearm:
     lda #CIA_INTERRUPTS_ON | CIA_INTERRUPT_FLAG
     sta Cia2InterruptControl
     ora EnabledInterrupts
     sta EnabledInterrupts
     sta WaitingForStart
 
-;; Timer B's interrupt off: no more sampling until the next start bit.
-;; Also: RSRSXT (K64R1, K64R2, K64R3)
-StopSampling:
+    ;; Timer B's interrupt off: no more sampling until the next start bit.
+    ;; Also: RSRSXT (K64R1, K64R2, K64R3)
+    StopSampling:
     lda #CIA_INTERRUPT_TIMER_B
     jmp SwitchInterrupts
 
-;; The start bit's middle: still a 1 there was noise, so wait again; a 0 starts the byte.
-;; Also: RSRTRT (K64R1, K64R2, K64R3)
-StartBit:
+    ;; The start bit's middle: still a 1 there was noise, so wait again; a 0 starts the byte.
+    ;; Also: RSRTRT (K64R1, K64R2, K64R3)
+    StartBit:
     lda ReceivedBit
     bne Rearm
-.if REVISION <= 2
+    .if REVISION <= 2
     ; 901227-01 and -02: WaitingForStart cleared; the parity stays as the last byte left it.
     sta WaitingForStart
     rts
-.endif
-.if REVISION = 3
+    .endif
+    .if REVISION = 3
     ; 901227-03: the patch clears WaitingForStart too, and sets the parity to 1.
     jmp BeginByte
-.endif
+    .endif
 
-;; The data bits are in: the byte goes in at <InputEnd>, unless the buffer is full.
-;; Also: RSR030 (K64R1, K64R2, K64R3)
-StoreByte:
+    ;; The data bits are in: the byte goes in at <InputEnd>, unless the buffer is full.
+    ;; Also: RSR030 (K64R1, K64R2, K64R3)
+    StoreByte:
     ldy InputEnd
     iny
     cpy InputStart
@@ -389,18 +390,18 @@ StoreByte:
     lda ReceivedByte
     ldx WordBits
 
-;; Shifts a shorter word down to bit 0, since its bits came in at the top.
-;; Also: RSR031 (K64R1, K64R2, K64R3)
-Align:
+    ;; Shifts a shorter word down to bit 0, since its bits came in at the top.
+    ;; Also: RSR031 (K64R1, K64R2, K64R3)
+    Align:
     cpx #LONGEST_WORD_BITS
     beq Store
     lsr a
     inx
     bne Align                       ; always
 
-;; Into the buffer; then the parity bit, as <Command> asks.
-;; Also: RSR032 (K64R1, K64R2, K64R3)
-Store:
+    ;; Into the buffer; then the parity bit, as <Command> asks.
+    ;; Also: RSR032 (K64R1, K64R2, K64R3)
+    Store:
     sta (Rs232::InputBuffer),y
     lda #COMMAND_PARITY
     bit Command
@@ -414,41 +415,41 @@ Store:
     bvs Return
     .byte OPCODE_BIT                ; skips Even's BVC, to the error
 
-;; The parity bit and <ReceivedParity> come to 0: right for odd parity, as 901227-03 starts <ReceivedParity>; for even,
-;; an error.
-;; Also: RSR050 (K64R1, K64R2, K64R3)
-Even:
+    ;; The parity bit and <ReceivedParity> come to 0: right for odd parity, as 901227-03 starts <ReceivedParity>; for
+    ;; even, an error.
+    ;; Also: RSR050 (K64R1, K64R2, K64R3)
+    Even:
     bvc Return
     lda #STATUS_PARITY_ERROR
     .byte OPCODE_BIT                ; skips the LDAs below
 
-;; The buffer is full: <STATUS_OVERRUN>, and the byte is lost.
-;; Also: RECERR (K64R1, K64R2, K64R3)
-Overrun:
+    ;; The buffer is full: <STATUS_OVERRUN>, and the byte is lost.
+    ;; Also: RECERR (K64R1, K64R2, K64R3)
+    Overrun:
     lda #STATUS_OVERRUN
     .byte OPCODE_BIT
 
-;; A break: <STATUS_BREAK>.
-;; Also: BREAKE (K64R1, K64R2, K64R3)
-Break:
+    ;; A break: <STATUS_BREAK>.
+    ;; Also: BREAKE (K64R1, K64R2, K64R3)
+    Break:
     lda #STATUS_BREAK
     .byte OPCODE_BIT
 
-;; A frame error: <STATUS_FRAME_ERROR>.
-;; Also: FRAMEE (K64R1, K64R2, K64R3)
-FrameError:
+    ;; A frame error: <STATUS_FRAME_ERROR>.
+    ;; Also: FRAMEE (K64R1, K64R2, K64R3)
+    FrameError:
     lda #STATUS_FRAME_ERROR
 
-;; Every error ORs its bit into <Status> here and waits for the next byte.
-;; Also: ERR232 (K64R1, K64R2, K64R3)
-RecordError:
+    ;; Every error ORs its bit into <Status> here and waits for the next byte.
+    ;; Also: ERR232 (K64R1, K64R2, K64R3)
+    RecordError:
     ora Status
     sta Status
     jmp Rearm
 
-;; A 0 stop bit: a break if the byte is all 0s, otherwise a frame error.
-;; Also: RSR060 (K64R1, K64R2, K64R3)
-CheckStop:
+    ;; A 0 stop bit: a break if the byte is all 0s, otherwise a frame error.
+    ;; Also: RSR060 (K64R1, K64R2, K64R3)
+    CheckStop:
     lda ReceivedByte
     bne FrameError
     beq Break
@@ -479,39 +480,39 @@ CheckStop:
     bpl DsrError
     bne Done
 
-;; Until no byte is being received.
-;; Also: CKO020 (K64R1, K64R2, K64R3)
-WaitInputDone:
+    ;; Until no byte is being received.
+    ;; Also: CKO020 (K64R1, K64R2, K64R3)
+    WaitInputDone:
     lda EnabledInterrupts
     and #CIA_INTERRUPT_TIMER_B
     bne WaitInputDone
 
-;; Until CTS is off; then RTS raised.
-;; Also: CKO030 (K64R1, K64R2, K64R3)
-WaitClearToSendOff:
+    ;; Until CTS is off; then RTS raised.
+    ;; Also: CKO030 (K64R1, K64R2, K64R3)
+    WaitClearToSendOff:
     bit Cia2PortB
     bvs WaitClearToSendOff
     lda Cia2PortB
     ora #REQUEST_TO_SEND
     sta Cia2PortB
 
-;; Waits for CTS, as long as DSR holds.
-;; Also: CKO040 (K64R1, K64R2, K64R3)
-WaitClearToSend:
+    ;; Waits for CTS, as long as DSR holds.
+    ;; Also: CKO040 (K64R1, K64R2, K64R3)
+    WaitClearToSend:
     bit Cia2PortB
     bvs Done
     bmi WaitClearToSend
 
-;; DSR missing: <Status> becomes <STATUS_NO_DSR> alone, its other bits cleared; unlike the VIC-20's, this doesn't stop
-;; sending.
-;; Also: CKDSRX (K64R1, K64R2, K64R3)
-DsrError:
+    ;; DSR missing: <Status> becomes <STATUS_NO_DSR> alone, its other bits cleared; unlike the VIC-20's, this doesn't
+    ;; stop sending.
+    ;; Also: CKDSRX (K64R1, K64R2, K64R3)
+    DsrError:
     lda #STATUS_NO_DSR
     sta Status
 
-;; Carry clear.
-;; Also: CKO100 (K64R1, K64R2, K64R3)
-Done:
+    ;; Carry clear.
+    ;; Also: CKO100 (K64R1, K64R2, K64R3)
+    Done:
     clc
     rts
 .endproc
@@ -545,17 +546,17 @@ Done:
     lda Temporary1
     sta (OutputBuffer),y
 
-;; Unless timer A's interrupt is on: sending.
-;; Also: BSO100 (K64R1, K64R2, K64R3)
-StartSending:
+    ;; Unless timer A's interrupt is on: sending.
+    ;; Also: BSO100 (K64R1, K64R2, K64R3)
+    StartSending:
     lda EnabledInterrupts
     lsr a                           ; timer A's interrupt into carry
     bcs Done
 
-;; Starts timer A at the bit time, free-running, with its interrupt on, and the first byte. The timer is stopped and
-;; loaded first, and started only once the byte is ready, so that its first tick doesn't come early.
-;; Also: BSO110 (K64R1, K64R2, K64R3)
-StartSender:
+    ;; Starts timer A at the bit time, free-running, with its interrupt on, and the first byte. The timer is stopped and
+    ;; loaded first, and started only once the byte is ready, so that its first tick doesn't come early.
+    ;; Also: BSO110 (K64R1, K64R2, K64R3)
+    StartSender:
     lda #CIA_TIMER_LOAD
     sta Cia2ControlA
     lda BitTime
@@ -568,9 +569,9 @@ StartSender:
     lda #CIA_TIMER_LOAD | CIA_TIMER_START
     sta Cia2ControlA
 
-;; Returns.
-;; Also: BSO120 (K64R1, K64R2, K64R3)
-Done:
+    ;; Returns.
+    ;; Also: BSO120 (K64R1, K64R2, K64R3)
+    Done:
     rts
 .endproc
 
@@ -602,9 +603,9 @@ Done:
     bpl SelectOutput::DsrError
     beq Done
 
-;; Until nothing is being sent; then RTS dropped.
-;; Also: CKI010 (K64R1, K64R2, K64R3)
-WaitOutputDone:
+    ;; Until nothing is being sent; then RTS dropped.
+    ;; Also: CKI010 (K64R1, K64R2, K64R3)
+    WaitOutputDone:
     lda EnabledInterrupts
     lsr a                           ; timer A's interrupt into carry
     bcs WaitOutputDone
@@ -612,30 +613,30 @@ WaitOutputDone:
     and #<~REQUEST_TO_SEND
     sta Cia2PortB
 
-;; Until the carrier, as the code tests it.
-;; Also: CKI020 (K64R1, K64R2, K64R3)
-WaitCarrier:
+    ;; Until the carrier, as the code tests it.
+    ;; Also: CKI020 (K64R1, K64R2, K64R3)
+    WaitCarrier:
     lda Cia2PortB
     and #DATA_TERMINAL_READY
     beq WaitCarrier
 
-;; FLAG's interrupt on: the receiver waits for a start bit.
-;; Also: CKI080 (K64R1, K64R2, K64R3)
-EnableStartBit:
+    ;; FLAG's interrupt on: the receiver waits for a start bit.
+    ;; Also: CKI080 (K64R1, K64R2, K64R3)
+    EnableStartBit:
     lda #CIA_INTERRUPTS_ON | CIA_INTERRUPT_FLAG
     clc
     jmp SwitchInterrupts
 
-;; Turns the receiver on unless it is already on, waiting or receiving.
-;; Also: CKI100 (K64R1, K64R2, K64R3)
-FullDuplex:
+    ;; Turns the receiver on unless it is already on, waiting or receiving.
+    ;; Also: CKI100 (K64R1, K64R2, K64R3)
+    FullDuplex:
     lda EnabledInterrupts
     and #CIA_INTERRUPT_TIMER_B | CIA_INTERRUPT_FLAG
     beq EnableStartBit
 
-;; Carry clear.
-;; Also: CKI110 (K64R1, K64R2, K64R3)
-Done:
+    ;; Carry clear.
+    ;; Also: CKI110 (K64R1, K64R2, K64R3)
+    Done:
     clc
     rts
 .endproc
@@ -656,9 +657,9 @@ Done:
     inc InputStart
     rts
 
-;; A = 0.
-;; Also: BSI010 (K64R1, K64R2, K64R3)
-Empty:
+    ;; A = 0.
+    ;; Also: BSI010 (K64R1, K64R2, K64R3)
+    Empty:
     ora #STATUS_BUFFER_EMPTY
     sta Status
     lda #0
@@ -675,9 +676,9 @@ Empty:
     lda EnabledInterrupts
     beq Done
 
-;; Until timers A and B are idle: nothing being sent or received.
-;; Also: RSPOFF (K64R1, K64R2, K64R3)
-WaitDone:
+    ;; Until timers A and B are idle: nothing being sent or received.
+    ;; Also: RSPOFF (K64R1, K64R2, K64R3)
+    WaitDone:
     lda EnabledInterrupts
     and #CIA_INTERRUPT_TIMER_A | CIA_INTERRUPT_TIMER_B
     bne WaitDone
@@ -686,9 +687,9 @@ WaitDone:
     lda #0
     sta EnabledInterrupts
 
-;; Restores A.
-;; Also: RSPOK (K64R1, K64R2, K64R3)
-Done:
+    ;; Restores A.
+    ;; Also: RSPOK (K64R1, K64R2, K64R3)
+    Done:
     pla
     rts
 .endproc

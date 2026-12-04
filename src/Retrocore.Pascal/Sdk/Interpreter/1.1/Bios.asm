@@ -344,12 +344,12 @@ VectorIdSearch:
     lda BiosSavedA
     jsr Jump
 
-;; Where a BIOS call's routine returns to: switches bank 1 back in and returns to the stub's caller. The status
-;; routines, which drop their return address, come here with JMP.
-;; In: A = the call's result
-;; Out: A, X, Y, carry = as the routine left them
-;; Also: GOBACK (A2PBIOS)
-Return:
+    ;; Where a BIOS call's routine returns to: switches bank 1 back in and returns to the stub's caller. The status
+    ;; routines, which drop their return address, come here with JMP.
+    ;; In: A = the call's result
+    ;; Out: A, X, Y, carry = as the routine left them
+    ;; Also: GOBACK (A2PBIOS)
+    Return:
     sta BiosSavedA
     lda BiosCaller+1
     pha
@@ -359,9 +359,9 @@ Return:
     lda BiosSavedA
     rts
 
-;; Jumps through the vector <BiosCall> worked out.
-;; Also: SAVRET2 (A2PBIOS)
-Jump:
+    ;; Jumps through the vector <BiosCall> worked out.
+    ;; Also: SAVRET2 (A2PBIOS)
+    Jump:
     jmp (BiosVector)
 .endproc
 

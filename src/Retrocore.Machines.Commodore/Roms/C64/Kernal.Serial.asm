@@ -96,9 +96,9 @@ MILLISECOND_LOOPS = 200 - 16
     ora #COMMAND_LISTEN
     jsr Rs232::Pause
 
-;; Sends the command in A, first sending a byte still waiting, with EOI.
-;; Also: LIST1 (K64R1, K64R2, K64R3)
-SendCommand:
+    ;; Sends the command in A, first sending a byte still waiting, with EOI.
+    ;; Also: LIST1 (K64R1, K64R2, K64R3)
+    SendCommand:
     pha
     bit CharacterWaiting
     bpl NoneWaiting
@@ -110,14 +110,14 @@ SendCommand:
     lsr CharacterWaiting
     lsr EndOfFile
 
-;; Puts the command in <BufferedCharacter>, turns interrupts off and releases DATA.
-;;
-;; The compare that follows was meant to release CLK too before UNLISTEN, but <ReleaseData> has just loaded A with
-;; CIA 2's port A, less <CIA2_SERIAL_DATA_OUT>, so A is never <COMMAND_UNLISTEN>, which has that bit set, and CLK stays
-;; pulled. Nothing is lost: CLK would be pulled again at once, and <Unlisten> releases every line when the command is
-;; sent.
-;; Also: LIST2 (K64R1, K64R2, K64R3)
-NoneWaiting:
+    ;; Puts the command in <BufferedCharacter>, turns interrupts off and releases DATA.
+    ;;
+    ;; The compare that follows was meant to release CLK too before UNLISTEN, but <ReleaseData> has just loaded A with
+    ;; CIA 2's port A, less <CIA2_SERIAL_DATA_OUT>, so A is never <COMMAND_UNLISTEN>, which has that bit set, and CLK
+    ;; stays pulled. Nothing is lost: CLK would be pulled again at once, and <Unlisten> releases every line when the
+    ;; command is sent.
+    ;; Also: LIST2 (K64R1, K64R2, K64R3)
+    NoneWaiting:
     pla
     sta BufferedCharacter
     sei
@@ -126,9 +126,9 @@ NoneWaiting:
     bne PullAtn
     jsr ReleaseClock
 
-;; Pulls ATN, so that every device listens for the command.
-;; Also: LIST5 (K64R1, K64R2, K64R3)
-PullAtn:
+    ;; Pulls ATN, so that every device listens for the command.
+    ;; Also: LIST5 (K64R1, K64R2, K64R3)
+    PullAtn:
     lda Cia2PortA
     ora #CIA2_SERIAL_ATN
     sta Cia2PortA
@@ -177,30 +177,30 @@ PullAtn:
     bit EndOfFile
     bpl WaitReady
 
-;; EOI: waits for the listeners to release DATA, ready for the byte, and then hold back, so they see the wait...
-;; Also: ISR02 (K64R1, K64R2, K64R3)
-EoiReleased:
+    ;; EOI: waits for the listeners to release DATA, ready for the byte, and then hold back, so they see the wait...
+    ;; Also: ISR02 (K64R1, K64R2, K64R3)
+    EoiReleased:
     jsr ReadLines
     bcc EoiReleased
 
-;; ...and for a listener to pull DATA again, which acknowledges the EOI.
-;; Also: ISR03 (K64R1, K64R2, K64R3)
-EoiAcknowledged:
+    ;; ...and for a listener to pull DATA again, which acknowledges the EOI.
+    ;; Also: ISR03 (K64R1, K64R2, K64R3)
+    EoiAcknowledged:
     jsr ReadLines
     bcs EoiAcknowledged
 
-;; Waits for the listeners to release DATA, ready for the byte, then pulls CLK to start it.
-;; Also: NOEOI (K64R1, K64R2, K64R3)
-WaitReady:
+    ;; Waits for the listeners to release DATA, ready for the byte, then pulls CLK to start it.
+    ;; Also: NOEOI (K64R1, K64R2, K64R3)
+    WaitReady:
     jsr ReadLines
     bcc WaitReady
     jsr PullClock
     lda #BITS_PER_BYTE
     sta BitCount
 
-;; Each bit, low bit first. DATA must be released when a bit starts: a listener pulling it is a timeout.
-;; Also: ISR01 (K64R1, K64R2, K64R3)
-NextBit:
+    ;; Each bit, low bit first. DATA must be released when a bit starts: a listener pulling it is a timeout.
+    ;; Also: ISR01 (K64R1, K64R2, K64R3)
+    NextBit:
     lda Cia2PortA
     cmp Cia2PortA
     bne NextBit                     ; until two reads agree
@@ -211,14 +211,14 @@ NextBit:
     jsr PullData
     bne ClockBit                    ; always: PullData leaves A nonzero
 
-;; A 1: DATA released.
-;; Also: ISRHI (K64R1, K64R2, K64R3)
-BitOne:
+    ;; A 1: DATA released.
+    ;; Also: ISRHI (K64R1, K64R2, K64R3)
+    BitOne:
     jsr ReleaseData
 
-;; Releases CLK while the bit is valid, then in one write releases DATA and pulls CLK for the next.
-;; Also: ISRCLK (K64R1, K64R2, K64R3)
-ClockBit:
+    ;; Releases CLK while the bit is valid, then in one write releases DATA and pulls CLK for the next.
+    ;; Also: ISRCLK (K64R1, K64R2, K64R3)
+    ClockBit:
     jsr ReleaseClock
     nop
     nop
@@ -238,9 +238,9 @@ ClockBit:
     sta Cia1ControlB
     lda Cia1InterruptControl
 
-;; Waits up to a millisecond for a listener to pull DATA, which accepts the byte.
-;; Also: ISR04 (K64R1, K64R2, K64R3)
-WaitAccepted:
+    ;; Waits up to a millisecond for a listener to pull DATA, which accepts the byte.
+    ;; Also: ISR04 (K64R1, K64R2, K64R3)
+    WaitAccepted:
     lda Cia1InterruptControl
     and #CIA_INTERRUPT_TIMER_B
     bne BusError::Timeout
@@ -266,14 +266,14 @@ WaitAccepted:
     lda #STATUS_DEVICE_NOT_PRESENT
     .byte OPCODE_BIT                ; skips Timeout's LDA
 
-;; ORs in both timeout bits: a listener did not answer. Commodore's listings call it a framing error.
-;; Also: FRMERR (K64R1, K64R2, K64R3)
-Timeout:
+    ;; ORs in both timeout bits: a listener did not answer. Commodore's listings call it a framing error.
+    ;; Also: FRMERR (K64R1, K64R2, K64R3)
+    Timeout:
     lda #STATUS_WRITE_TIMEOUT | STATUS_READ_TIMEOUT
 
-;; ORs the bits in A into <IoStatus> (through <Channels::ReadStatus::SetStatus>) and releases the lines.
-;; Also: CSBERR (K64R1, K64R2, K64R3)
-SetStatus:
+    ;; ORs the bits in A into <IoStatus> (through <Channels::ReadStatus::SetStatus>) and releases the lines.
+    ;; Also: CSBERR (K64R1, K64R2, K64R3)
+    SetStatus:
     jsr Channels::ReadStatus::SetStatus
     cli
     clc
@@ -337,9 +337,9 @@ SetStatus:
     jsr ReleaseAtn
     jsr ReleaseClock
 
-;; Waits for the talker to pull CLK low.
-;; Also: TKATN1 (K64R1, K64R2, K64R3)
-WaitForTalker:
+    ;; Waits for the talker to pull CLK low.
+    ;; Also: TKATN1 (K64R1, K64R2, K64R3)
+    WaitForTalker:
     jsr ReadLines
     bmi WaitForTalker
     cli
@@ -362,16 +362,16 @@ WaitForTalker:
     ror CharacterWaiting
     bne Buffer                      ; always: CharacterWaiting is $80 or more
 
-;; Sends the byte already waiting.
-;; Also: CI2 (K64R1, K64R2, K64R3)
-SendPrevious:
+    ;; Sends the byte already waiting.
+    ;; Also: CI2 (K64R1, K64R2, K64R3)
+    SendPrevious:
     pha
     jsr SendBufferedByte
     pla
 
-;; Keeps A in <BufferedCharacter>, until the next byte or <Unlisten>.
-;; Also: CI4 (K64R1, K64R2, K64R3)
-Buffer:
+    ;; Keeps A in <BufferedCharacter>, until the next byte or <Unlisten>.
+    ;; Also: CI4 (K64R1, K64R2, K64R3)
+    Buffer:
     sta BufferedCharacter
     clc
     rts
@@ -416,15 +416,15 @@ Buffer:
 .proc ReleaseLines
     jsr ReleaseAtn
 
-;; The wait, then CLK and DATA released.
-;; Also: DLADLH (K64R1, K64R2, K64R3)
-ClockAndData:
+    ;; The wait, then CLK and DATA released.
+    ;; Also: DLADLH (K64R1, K64R2, K64R3)
+    ClockAndData:
     txa
     ldx #RELEASE_DELAY
 
-;; The wait.
-;; Also: DLAD00 (K64R1, K64R2, K64R3)
-Delay:
+    ;; The wait.
+    ;; Also: DLAD00 (K64R1, K64R2, K64R3)
+    Delay:
     dex
     bne Delay
     tax
@@ -454,15 +454,15 @@ Delay:
     sta BitCount                    ; 0 until the EOI wait has been seen
     jsr ReleaseClock
 
-;; Waits for the talker to release CLK: ready to send.
-;; Also: ACP00A (K64R1, K64R2, K64R3)
-WaitForTalker:
+    ;; Waits for the talker to release CLK: ready to send.
+    ;; Also: ACP00A (K64R1, K64R2, K64R3)
+    WaitForTalker:
     jsr ReadLines
     bpl WaitForTalker
 
-;; Times the talker's wait, 256 counts at least, releases DATA (ready for the byte) and clears the timer's flags.
-;; Also: EOIACP (K64R1, K64R2, K64R3)
-StartTimer:
+    ;; Times the talker's wait, 256 counts at least, releases DATA (ready for the byte) and clears the timer's flags.
+    ;; Also: EOIACP (K64R1, K64R2, K64R3)
+    StartTimer:
     lda #EOI_TIMER_HIGH
     sta Cia1TimerBHigh
     lda #CIA_TIMER_ONE_SHOT_START
@@ -470,9 +470,9 @@ StartTimer:
     jsr ReleaseData
     lda Cia1InterruptControl
 
-;; Until the talker pulls CLK or the time is up.
-;; Also: ACP00 (K64R1, K64R2, K64R3)
-WaitForClock:
+    ;; Until the talker pulls CLK or the time is up.
+    ;; Also: ACP00 (K64R1, K64R2, K64R3)
+    WaitForClock:
     lda Cia1InterruptControl
     and #CIA_INTERRUPT_TIMER_B
     bne TimedOut
@@ -480,18 +480,18 @@ WaitForClock:
     bmi WaitForClock
     bpl ReadBits
 
-;; Out of time a second time: a read timeout.
-;; Also: ACP00B (K64R1, K64R2, K64R3)
-TimedOut:
+    ;; Out of time a second time: a read timeout.
+    ;; Also: ACP00B (K64R1, K64R2, K64R3)
+    TimedOut:
     lda BitCount
     beq Eoi
     lda #STATUS_READ_TIMEOUT
     jmp BusError::SetStatus
 
-;; Out of time the first time: EOI. Acknowledges it by pulling DATA, which <ReceiveByte::StartTimer> releases again,
-;; and waits for the byte again. Releasing CLK, which is already released, only lengthens the pulse.
-;; Also: ACP00C (K64R1, K64R2, K64R3)
-Eoi:
+    ;; Out of time the first time: EOI. Acknowledges it by pulling DATA, which <ReceiveByte::StartTimer> releases again,
+    ;; and waits for the byte again. Releasing CLK, which is already released, only lengthens the pulse.
+    ;; Also: ACP00C (K64R1, K64R2, K64R3)
+    Eoi:
     jsr PullData
     jsr ReleaseClock
     lda #STATUS_END_OF_FILE
@@ -499,15 +499,15 @@ Eoi:
     inc BitCount
     bne StartTimer                  ; always: BitCount is now 1
 
-;; The talker has pulled CLK: eight bits follow.
-;; Also: ACP01 (K64R1, K64R2, K64R3)
-ReadBits:
+    ;; The talker has pulled CLK: eight bits follow.
+    ;; Also: ACP01 (K64R1, K64R2, K64R3)
+    ReadBits:
     lda #BITS_PER_BYTE
     sta BitCount
 
-;; Each bit, as the talker releases CLK: DATA, into <ReceivedByte>'s top.
-;; Also: ACP03 (K64R1, K64R2, K64R3)
-WaitClockHigh:
+    ;; Each bit, as the talker releases CLK: DATA, into <ReceivedByte>'s top.
+    ;; Also: ACP03 (K64R1, K64R2, K64R3)
+    WaitClockHigh:
     lda Cia2PortA
     cmp Cia2PortA
     bne WaitClockHigh               ; until two reads agree
@@ -515,9 +515,9 @@ WaitClockHigh:
     bpl WaitClockHigh
     ror ReceivedByte
 
-;; And CLK pulled again, before the next bit.
-;; Also: ACP03A (K64R1, K64R2, K64R3)
-WaitClockLow:
+    ;; And CLK pulled again, before the next bit.
+    ;; Also: ACP03A (K64R1, K64R2, K64R3)
+    WaitClockLow:
     lda Cia2PortA
     cmp Cia2PortA
     bne WaitClockLow
@@ -532,9 +532,9 @@ WaitClockLow:
     bvc Done
     jsr ReleaseLines::ClockAndData
 
-;; Returns the byte, with interrupts on.
-;; Also: ACP04 (K64R1, K64R2, K64R3)
-Done:
+    ;; Returns the byte, with interrupts on.
+    ;; Also: ACP04 (K64R1, K64R2, K64R3)
+    Done:
     lda ReceivedByte
     cli
     clc
@@ -610,9 +610,9 @@ Done:
     txa
     ldx #MILLISECOND_LOOPS
 
-;; The loop, 5 cycles a pass.
-;; Also: W1MS1 (K64R1, K64R2, K64R3)
-Wait:
+    ;; The loop, 5 cycles a pass.
+    ;; Also: W1MS1 (K64R1, K64R2, K64R3)
+    Wait:
     dex
     bne Wait
     tax

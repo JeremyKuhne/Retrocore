@@ -186,10 +186,10 @@ COMMAND_BASIC_OUTPUT = 11 | FIND_SLOT_FROM_MONITOR
 ;; Keeps: Y
 ;; Also: BASICINPUT (IIGSFR87)
 .proc BasicInput
-.assert * = $C405, "BasicInput must stay at $Cn05."
+    .assert * = $C405, "BasicInput must stay at $Cn05."
     sec
     bcs WriteBasicLine              ; the offset is $18: BasicOutput's CLC
-.assert WriteBasicLine - * = OPCODE_CLC, "BasicInput's branch offset must be the CLC at $Cn07."
+    .assert WriteBasicLine - * = OPCODE_CLC, "BasicInput's branch offset must be the CLC at $Cn07."
 
     ; From BasicOutput's CLC.
     bcc WriteBasicCharacter
@@ -223,7 +223,7 @@ BasicOutput = BasicInput + 2
 ;; Out:   A = RETURN, X = the line's length, $11
 ;; Keeps: Y
 .proc WriteBasicLine
-.assert * = $C420, "WriteBasicLine must stay where BasicInput's branch offset points."
+    .assert * = $C420, "WriteBasicLine must stay where BasicInput's branch offset points."
     EnterCommand COMMAND_BASIC_INPUT
 .endproc
 
@@ -352,7 +352,7 @@ BasicOutput = BasicInput + 2
     bne HaveSlot                    ; always: X = $Cn is never 0
 
     ; ... from an RTS at ZeroPageRts, whose JSR leaves its return address's high byte just below the stack, ...
-FromZeroPage:
+    FromZeroPage:
     ldy ZeroPageRts
     lda #OPCODE_RTS
     sta ZeroPageRts
@@ -363,13 +363,13 @@ FromZeroPage:
     bne HaveSlot                    ; always
 
     ; ... or the same, through the Monitor.
-FromMonitor:
+    FromMonitor:
     jsr SaveRegisters::Return
     tsx
     lda StackPage,x
 
     ; The ports, at $C080 + $n0.
-HaveSlot:
+    HaveSlot:
     asl a
     asl a
     asl a

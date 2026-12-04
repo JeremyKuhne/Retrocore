@@ -29,38 +29,38 @@
     ;;   or an error from evaluation or allocation
     ;; Also: CAT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Concatenate
-    lda FacMantissa4
-    pha
-    lda FacMantissa3
-    pha
-    jsr EvaluateOperand
-    jsr RequireString
-    pla
-    sta StringPointer
-    pla
-    sta StringPointer+1
-    ldy #$00
-    lda (StringPointer),y
-    clc
-    adc (FacMantissa3),y
-    bcc LengthOk
-    ldx #<ERROR_STRING_TOO_LONG
-    jmp ReportError
+        lda FacMantissa4
+        pha
+        lda FacMantissa3
+        pha
+        jsr EvaluateOperand
+        jsr RequireString
+        pla
+        sta StringPointer
+        pla
+        sta StringPointer+1
+        ldy #$00
+        lda (StringPointer),y
+        clc
+        adc (FacMantissa3),y
+        bcc LengthOk
+        ldx #<ERROR_STRING_TOO_LONG
+        jmp ReportError
 
-;; Allocates the combined string and copies the two strings into it.
-;; Also: SIZEOK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-LengthOk:
-    jsr AllocateForFac
-    jsr CopyString
-    lda DescriptorPointer
-    ldy DescriptorPointer+1
-    jsr ReleaseDescriptor
-    jsr CopyBytes
-    lda StringPointer
-    ldy StringPointer+1
-    jsr ReleaseDescriptor
-    jsr PushTemporary
-    jmp EvaluateExpression::NextOperator
+        ;; Allocates the combined string and copies the two strings into it.
+        ;; Also: SIZEOK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        LengthOk:
+        jsr AllocateForFac
+        jsr CopyString
+        lda DescriptorPointer
+        ldy DescriptorPointer+1
+        jsr ReleaseDescriptor
+        jsr CopyBytes
+        lda StringPointer
+        ldy StringPointer+1
+        jsr ReleaseDescriptor
+        jsr PushTemporary
+        jmp EvaluateExpression::NextOperator
     .endproc
 
     ;; Copies the characters described by <StringPointer> to <NewString>, from the last character to the first.
@@ -69,17 +69,17 @@ LengthOk:
     ;; See: <Strings::CopyFrom>, <Strings::CopyBytes>
     ;; Also: MOVINS (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc CopyString
-    ldy #$00
-    lda (StringPointer),y
-    pha
-    iny
-    lda (StringPointer),y
-    tax
-    iny
-    lda (StringPointer),y
-    tay
-    pla
-    ; Falls into CopyFrom.
+        ldy #$00
+        lda (StringPointer),y
+        pha
+        iny
+        lda (StringPointer),y
+        tax
+        iny
+        lda (StringPointer),y
+        tay
+        pla
+        ; Falls into CopyFrom.
     .endproc
 
     ;; Copies A bytes from X:Y to <NewString> and advances the destination pointer.
@@ -89,9 +89,9 @@ LengthOk:
     ;; See: <Strings::CopyBytes>
     ;; Also: MOVSTR (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc CopyFrom
-    stx Pointer1
-    sty Pointer1+1
-    ; Falls into CopyBytes.
+        stx Pointer1
+        sty Pointer1+1
+        ; Falls into CopyBytes.
     .endproc
 
     ;; Copies A bytes from <Pointer1> to <NewString> and advances the destination pointer.
@@ -103,37 +103,37 @@ LengthOk:
     ;; Keeps: X
     ;; Also: MOVDO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc CopyBytes
-    tay
-    beq Advance
-    pha
+        tay
+        beq Advance
+        pha
 
-;; Copies one byte downward.
-;; Also: MOVLP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Loop:
-    dey
-    lda (Pointer1),y
-    sta (NewString),y
+        ;; Copies one byte downward.
+        ;; Also: MOVLP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Loop:
+        dey
+        lda (Pointer1),y
+        sta (NewString),y
 
-;; Loops while bytes remain.
-;; Also: QMOVE (M6502)
-CheckMore:
-    tya
-    bne Loop
-    pla
+        ;; Loops while bytes remain.
+        ;; Also: QMOVE (M6502)
+        CheckMore:
+        tya
+        bne Loop
+        pla
 
-;; Adds the length to <NewString>.
-;; Also: MVDONE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Advance:
-    clc
-    adc NewString
-    sta NewString
-    bcc Done
-    inc NewString+1
+        ;; Adds the length to <NewString>.
+        ;; Also: MVDONE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Advance:
+        clc
+        adc NewString
+        sta NewString
+        bcc Done
+        inc NewString+1
 
-;; Returns.
-;; Also: MVSTRT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Done:
-    rts
+        ;; Returns.
+        ;; Also: MVSTRT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Done:
+        rts
     .endproc
 
     ;; Checks the <Fac> type, then releases its descriptor if it is the latest temporary.
@@ -141,8 +141,8 @@ Done:
     ;; See: <Strings::ReleaseFac>, <Strings::ReleaseDescriptor>
     ;; Also: FRESTR (M6502, ASTIL, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
     .proc ReleaseFacString
-    jsr RequireString
-    ; Falls into ReleaseFac.
+        jsr RequireString
+        ; Falls into ReleaseFac.
     .endproc
 
     ;; Releases the <Fac> string without checking its type.
@@ -151,9 +151,9 @@ Done:
     ;; See: <Strings::ReleaseDescriptor>
     ;; Also: FREFAC (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ReleaseFac
-    lda FacMantissa3
-    ldy FacMantissa4
-    ; Falls into ReleaseDescriptor.
+        lda FacMantissa3
+        ldy FacMantissa4
+        ; Falls into ReleaseDescriptor.
     .endproc
 
     ;; Releases a descriptor if it is the latest temporary and returns its characters' address and length.
@@ -167,108 +167,108 @@ Done:
     ;; See: <Strings::ReleaseTemporary>
     ;; Also: FRETMP (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ReleaseDescriptor
-    sta Pointer1
-    sty Pointer1+1
-    jsr ReleaseTemporary
-    .if linkedRelease
-        bne ReadDescriptor
-        jsr FindStringLink
-        bcc ReadDescriptor
-        dey
-        lda #$FF
-        sta (Pointer1),y
-        dey
-        txa
-        sta (Pointer1),y
-        pha
-        eor #$FF
-        sec
-        adc Pointer1
-        ldy Pointer1+1
-        bcs CheckBottom
-        dey
-
-;; Stores the string's start and checks whether it is <StringsBottom>.
-CheckBottom:
         sta Pointer1
         sty Pointer1+1
-        tax
-        pla
-        cpy StringsBottom+1
-        bne ReleaseTemporary::Done
-        cpx StringsBottom
-        bne ReleaseTemporary::Done
-        pha
-        sec
-        adc StringsBottom
-        sta StringsBottom
-        bcc SkipLink
-        inc StringsBottom+1
+        jsr ReleaseTemporary
+        .if linkedRelease
+            bne ReadDescriptor
+            jsr FindStringLink
+            bcc ReadDescriptor
+            dey
+            lda #$FF
+            sta (Pointer1),y
+            dey
+            txa
+            sta (Pointer1),y
+            pha
+            eor #$FF
+            sec
+            adc Pointer1
+            ldy Pointer1+1
+            bcs CheckBottom
+            dey
 
-;; Raises <StringsBottom> past the second link byte.
-SkipLink:
-        inc StringsBottom
-        bne RestoreLength
-        inc StringsBottom+1
+            ;; Stores the string's start and checks whether it is <StringsBottom>.
+            CheckBottom:
+            sta Pointer1
+            sty Pointer1+1
+            tax
+            pla
+            cpy StringsBottom+1
+            bne ReleaseTemporary::Done
+            cpx StringsBottom
+            bne ReleaseTemporary::Done
+            pha
+            sec
+            adc StringsBottom
+            sta StringsBottom
+            bcc SkipLink
+            inc StringsBottom+1
 
-;; Pulls the length back into A.
-;; Also: FREPLA (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-RestoreLength:
-        pla
-        rts
+            ;; Raises <StringsBottom> past the second link byte.
+            SkipLink:
+            inc StringsBottom
+            bne RestoreLength
+            inc StringsBottom+1
 
-;; Loads the length into A and the address into <Pointer1> and X/Y.
-ReadDescriptor:
-        ldy #$00
-        lda (Pointer1),y
-        pha
-        iny
-        lda (Pointer1),y
-        tax
-        iny
-        lda (Pointer1),y
-        tay
-        stx Pointer1
-        sty Pointer1+1
-        pla
-        rts
-    .else
-        php
-        ldy #$00
-        lda (Pointer1),y
-        pha
-        iny
-        lda (Pointer1),y
-        tax
-        iny
-        lda (Pointer1),y
-        tay
-        pla
-        plp
-        bne StoreAddress
-        cpy StringsBottom+1
-        bne StoreAddress
-        cpx StringsBottom
-        bne StoreAddress
-        pha
-        clc
-        adc StringsBottom
-        sta StringsBottom
-        bcc RestoreLength
-        inc StringsBottom+1
+            ;; Pulls the length back into A.
+            ;; Also: FREPLA (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+            RestoreLength:
+            pla
+            rts
 
-;; Pulls the length back into A.
-;; Also: FREPLA (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-RestoreLength:
-        pla
+            ;; Loads the length into A and the address into <Pointer1> and X/Y.
+            ReadDescriptor:
+            ldy #$00
+            lda (Pointer1),y
+            pha
+            iny
+            lda (Pointer1),y
+            tax
+            iny
+            lda (Pointer1),y
+            tay
+            stx Pointer1
+            sty Pointer1+1
+            pla
+            rts
+        .else
+            php
+            ldy #$00
+            lda (Pointer1),y
+            pha
+            iny
+            lda (Pointer1),y
+            tax
+            iny
+            lda (Pointer1),y
+            tay
+            pla
+            plp
+            bne StoreAddress
+            cpy StringsBottom+1
+            bne StoreAddress
+            cpx StringsBottom
+            bne StoreAddress
+            pha
+            clc
+            adc StringsBottom
+            sta StringsBottom
+            bcc RestoreLength
+            inc StringsBottom+1
 
-;; Stores the address in <Pointer1> and returns.
-;; Also: FRETRT (M6502, HV1, HV1R, HV2, BV20, BC64)
-StoreAddress:
-        stx Pointer1
-        sty Pointer1+1
-        rts
-    .endif
+            ;; Pulls the length back into A.
+            ;; Also: FREPLA (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+            RestoreLength:
+            pla
+
+            ;; Stores the address in <Pointer1> and returns.
+            ;; Also: FRETRT (M6502, HV1, HV1R, HV2, BV20, BC64)
+            StoreAddress:
+            stx Pointer1
+            sty Pointer1+1
+            rts
+        .endif
     .endproc
 
     ;; Removes the descriptor A:Y from the temporary stack only if it is the latest entry.
@@ -282,19 +282,19 @@ StoreAddress:
     ;;   Done = returns; where `linkedRelease` is 1 (BASIC 4), <Strings::ReleaseDescriptor> branches here
     ;; Also: FRETMS (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ReleaseTemporary
-    cpy LastTemporary+1
-    bne Done
-    cmp LastTemporary
-    bne Done
-    sta NextTemporary
-    sbc #<DESCRIPTOR_SIZE
-    sta LastTemporary
-    ldy #$00
+        cpy LastTemporary+1
+        bne Done
+        cmp LastTemporary
+        bne Done
+        sta NextTemporary
+        sbc #<DESCRIPTOR_SIZE
+        sta LastTemporary
+        ldy #$00
 
-;; Returns; where `linkedRelease` is 1 (BASIC 4), <Strings::ReleaseDescriptor> branches here.
-;; Also: FRERTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Done:
-    rts
+        ;; Returns; where `linkedRelease` is 1 (BASIC 4), <Strings::ReleaseDescriptor> branches here.
+        ;; Also: FRERTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Done:
+        rts
     .endproc
     .endscope
 

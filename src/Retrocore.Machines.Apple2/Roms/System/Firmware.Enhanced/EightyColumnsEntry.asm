@@ -51,7 +51,7 @@ AuxRamTestOtherByte = $0800
 ;; At $C800. Apple's listing says the three hooks at $C800, $C84D and $C9AA are only used by Pascal 1.0.
 ;; Also: C8ENTRY (UNKN)
 .proc Init10Entry
-.assert * = $C800, "Pascal::Init10Entry must stay at $C800."
+    .assert * = $C800, "Pascal::Init10Entry must stay at $C800."
     jmp Init10
 .endproc
 
@@ -81,9 +81,9 @@ AuxRamTestOtherByte = $0800
     sta Store80On
     sta Columns80On
 
-;; Turns the alternate characters on and clears the window, then prints the character.
-;; Also: CLEARIT (IIEROM82, IIETRM85)
-Clear:
+    ;; Turns the alternate characters on and clears the window, then prints the character.
+    ;; Also: CLEARIT (IIEROM82, IIETRM85)
+    Clear:
     sta AlternateCharactersOn
     jsr Control::HomeAndClear
     ldy EightyColumns::CursorColumn
@@ -103,9 +103,9 @@ Clear:
     lda #>BasicOutput
     sta OutputHookHigh
 
-;; Points the input hook at <BasicInput at BASICIN>.
-;; Also: C3IN (IIETRM85)
-Input:
+    ;; Points the input hook at <BasicInput at BASICIN>.
+    ;; Also: C3IN (IIETRM85)
+    Input:
     lda #<BasicInput
     sta InputHook
     lda #>BasicInput
@@ -122,9 +122,9 @@ Input:
     bne Poll
     inc RandomSeedHigh
 
-;; Reads the keyboard.
-;; Also: GETK2 (IIEROM82, IIETRM85)
-Poll:
+    ;; Reads the keyboard.
+    ;; Also: GETK2 (IIEROM82, IIETRM85)
+    Poll:
     lda Keyboard
     bpl WaitForKey
     sta KeyboardStrobe
@@ -142,7 +142,7 @@ Poll:
 ;; At $C84D.
 ;; Also: C8PASREAD (UNKN)
 .proc Read10Entry
-.assert * = $C84D, "Pascal::Read10Entry must stay at $C84D."
+    .assert * = $C84D, "Pascal::Read10Entry must stay at $C84D."
     jmp ReadEntry
 .endproc
 
@@ -161,9 +161,9 @@ Poll:
     beq CheckColumn
     sty EightyColumns::CursorColumn
 
-;; The column 0 unless it is inside the window.
-;; Also: CS2 (IIETRM85)
-CheckColumn:
+    ;; The column 0 unless it is inside the window.
+    ;; Also: CS2 (IIETRM85)
+    CheckColumn:
     lda WindowWidth
     clc
     sbc EightyColumns::CursorColumn
@@ -172,8 +172,8 @@ CheckColumn:
     sty EightyColumns::CursorColumn
 
     ; Y = the column.
-;; Also: CS3 (IIETRM85)
-Done:
+    ;; Also: CS3 (IIETRM85)
+    Done:
     ldy EightyColumns::CursorColumn
     rts
 .endproc
@@ -238,18 +238,18 @@ Done:
     bne NoWait
     bit KeyboardStrobe
 
-;; Waits for the key after Control-S, and clears it unless it is Control-C.
-;; Also: C8_KBDWAIT (UNKN), KBDWAIT (IIEROM82, IIETRM85)
-WaitForResume:
+    ;; Waits for the key after Control-S, and clears it unless it is Control-C.
+    ;; Also: C8_KBDWAIT (UNKN), KBDWAIT (IIEROM82, IIETRM85)
+    WaitForResume:
     ldx Keyboard
     bpl WaitForResume
     cpx #KEY_CONTROL_C
     beq NoWait
     bit KeyboardStrobe
 
-;; Performs a control character, below the space, or displays any other.
-;; Also: C8_NOWAIT (UNKN), NOWAIT (IIEROM82, IIETRM85)
-NoWait:
+    ;; Performs a control character, below the space, or displays any other.
+    ;; Also: C8_NOWAIT (UNKN), NOWAIT (IIEROM82, IIETRM85)
+    NoWait:
     and #ASCII_BITS
     cmp #' ' & ASCII_BITS
     bcs Display
@@ -291,9 +291,9 @@ NoWait:
     bpl StoreColumn
     lda #0
 
-;; Stores the column in <CursorColumn> and <EightyColumns::LastCursorColumn>, then returns.
-;; Also: SETALL (IIETRM85)
-StoreColumn:
+    ;; Stores the column in <CursorColumn> and <EightyColumns::LastCursorColumn>, then returns.
+    ;; Also: SETALL (IIETRM85)
+    StoreColumn:
     sta CursorColumn
     sta EightyColumns::LastCursorColumn
     pla
@@ -318,9 +318,9 @@ StoreColumn:
     sta (TextBase),y
     jsr SyncCursor
 
-;; Reads a key, with the cursor shown while it waits.
-;; Also: B_INPUT (IIEROM82, IIETRM85)
-NextKey:
+    ;; Reads a key, with the cursor shown while it waits.
+    ;; Also: B_INPUT (IIEROM82, IIETRM85)
+    NextKey:
     jsr Screen::InvertCursor
     jsr WaitForKey
     sta EightyColumns::CurrentCharacter
@@ -335,9 +335,9 @@ NextKey:
     and #<~MODE_ESCAPES
     sta EightyColumns::Mode
 
-;; The escape key enters escape mode; the right arrow takes the character under the cursor.
-;; Also: NOTACR (IIETRM85)
-NotReturn:
+    ;; The escape key enters escape mode; the right arrow takes the character under the cursor.
+    ;; Also: NOTACR (IIETRM85)
+    NotReturn:
     cpy #KEY_ESCAPE
     beq EscapeMode
     cpy #KEY_RIGHT_ARROW
@@ -365,18 +365,18 @@ NotReturn:
     and #ASCII_BITS
     ldy #ESCAPE_COUNT - 1
 
-;; Compares the key with one entry, from the end.
-;; Also: ESC2 (IIEROM82, IIETRM85)
-Compare:
+    ;; Compares the key with one entry, from the end.
+    ;; Also: ESC2 (IIEROM82, IIETRM85)
+    Compare:
     cmp EscapeKeys,y
     beq Perform
     dey
     bpl Compare
     bmi Special
 
-;; Performs the entry's code, then stays in escape mode or reads the next key.
-;; Also: ESC3 (IIEROM82, IIETRM85)
-Perform:
+    ;; Performs the entry's code, then stays in escape mode or reads the next key.
+    ;; Also: ESC3 (IIEROM82, IIETRM85)
+    Perform:
     lda EscapeCodes,y
     and #ASCII_BITS
     jsr Control::Perform
@@ -384,9 +384,9 @@ Perform:
     bmi EscapeMode
     bpl Input::NextKey
 
-;; Control-Q: quits the firmware, and returns Control-X as the key.
-;; Also: ESCSPEC (IIEROM82, IIETRM85)
-Special:
+    ;; Control-Q: quits the firmware, and returns Control-X as the key.
+    ;; Also: ESCSPEC (IIEROM82, IIETRM85)
+    Special:
     tay
     lda EightyColumns::Mode
     cpy #CONTROL_Q
@@ -396,26 +396,26 @@ Special:
     sta EightyColumns::CurrentCharacter
     jmp Finish
 
-;; Control-E: turns the control characters on.
-;; Also: ESCSP1 (IIETRM85)
-ControlsOn:
+    ;; Control-E: turns the control characters on.
+    ;; Also: ESCSP1 (IIETRM85)
+    ControlsOn:
     cpy #CONTROL_E
     bne ControlsOff
     and #<~MODE_CONTROLS_OFF
 
-;; Stores the mode.
-;; Also: ESCSP2 (IIETRM85)
-StoreMode:
+    ;; Stores the mode.
+    ;; Also: ESCSP2 (IIETRM85)
+    StoreMode:
     sta EightyColumns::Mode
 
-;; Leaves escape mode for the next key.
-;; Also: ESCNONE (IIEROM82), ESCSP3 (IIETRM85)
-Done:
+    ;; Leaves escape mode for the next key.
+    ;; Also: ESCNONE (IIEROM82), ESCSP3 (IIETRM85)
+    Done:
     jmp Input::NextKey
 
-;; Control-D: turns the control characters off; any other key just leaves escape mode.
-;; Also: ESCSP4 (IIETRM85)
-ControlsOff:
+    ;; Control-D: turns the control characters off; any other key just leaves escape mode.
+    ;; Also: ESCSP4 (IIETRM85)
+    ControlsOff:
     cpy #CONTROL_D
     bne Done
     ora #MODE_CONTROLS_OFF
@@ -488,9 +488,9 @@ EscapeKeys:
     sta AuxRamTestOtherByte
     cmp AuxRamTestByte
 
-;; Returns.
-;; Also: XSTAUX (IIETRM85)
-Done:
+    ;; Returns.
+    ;; Also: XSTAUX (IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -517,7 +517,7 @@ ArrowLetters:
 ;; At $C9AA.
 ;; Also: C9ENTRY (UNKN)
 .proc Write10Entry
-.assert * = $C9AA, "Pascal::Write10Entry must stay at $C9AA."
+    .assert * = $C9AA, "Pascal::Write10Entry must stay at $C9AA."
     lda EightyColumns::CurrentCharacter
     jmp WriteEntry
 .endproc
@@ -544,9 +544,9 @@ ArrowLetters:
 .proc Init
     lda #MODE_PASCAL | MODE_MOUSETEXT_OFF
 
-;; Starts with the mode in A, unless there is no auxiliary memory.
-;; Also: PINIT2 (IIEROM82, IIETRM85)
-SetMode:
+    ;; Starts with the mode in A, unless there is no auxiliary memory.
+    ;; Also: PINIT2 (IIEROM82, IIETRM85)
+    SetMode:
     pha
     jsr TestAuxMemory
     beq CardPresent
@@ -554,10 +554,10 @@ SetMode:
     ldx #PASCAL_NO_DEVICE
     rts
 
-;; Auxiliary memory answered: the mode, 80 columns and the window cleared, then the cursor shown through
-;; <Pascal::Write::SaveBase>.
-;; Also: PIGOOD (IIEROM82, IIETRM85)
-CardPresent:
+    ;; Auxiliary memory answered: the mode, 80 columns and the window cleared, then the cursor shown through
+    ;; <Pascal::Write::SaveBase>.
+    ;; Also: PIGOOD (IIEROM82, IIETRM85)
+    CardPresent:
     pla
     sta EightyColumns::Mode
     sta Store80On
@@ -585,9 +585,9 @@ CardPresent:
     beq Done
     ldx #PASCAL10_READ_X
 
-;; Returns the key.
-;; Also: PREADRET2 (IIEROM82, IIETRM85)
-Done:
+    ;; Returns the key.
+    ;; Also: PREADRET2 (IIEROM82, IIETRM85)
+    Done:
     lda EightyColumns::CurrentCharacter
     rts
 .endproc

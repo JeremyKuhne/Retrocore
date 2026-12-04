@@ -184,9 +184,9 @@ PulseLength = Temporary
     cmp #TAPE_DATA_HEADER
     bne FindHeader
 
-;; A header: X = its type; FOUND and its name, when <MessageMode> lets the control messages through.
-;; Also: FAH50 (KV20)
-Found:
+    ;; A header: X = its type; FOUND and its name, when <MessageMode> lets the control messages through.
+    ;; Also: FAH50 (KV20)
+    Found:
     tax
     bit MessageMode
     bpl Success
@@ -194,24 +194,24 @@ Found:
     jsr Channels::PrintControlMessage::Always
     ldy #HEADER_NAME
 
-;; Prints the header's first 16 characters of name.
-;; Also: FAH55 (KV20)
-PrintName:
+    ;; Prints the header's first 16 characters of name.
+    ;; Also: FAH55 (KV20)
+    PrintName:
     lda (TapeBuffer),y
     jsr KernalCharacterOut
     iny
     cpy #HEADER_NAME + FOUND_NAME_LENGTH
     bne PrintName
 
-;; Returns carry clear, for a header.
-;; Also: FAH45 (KV20)
-Success:
+    ;; Returns carry clear, for a header.
+    ;; Also: FAH45 (KV20)
+    Success:
     clc
     dey
 
-;; Returns.
-;; Also: FAH40 (KV20)
-Done:
+    ;; Returns.
+    ;; Also: FAH40 (KV20)
+    Done:
     rts
 .endproc
 
@@ -243,9 +243,9 @@ Done:
     ldy #TAPE_BUFFER_SIZE-1
     lda #' '
 
-;; Fills the buffer with spaces, from its end down to byte 1.
-;; Also: BLNK2 (KV20)
-Blank:
+    ;; Fills the buffer with spaces, from its end down to byte 1.
+    ;; Also: BLNK2 (KV20)
+    Blank:
     sta (TapeBuffer),y
     dey
     bne Blank
@@ -270,9 +270,9 @@ Blank:
     ldy #0
     sty Temporary1
 
-;; Copies the file name after the addresses: <Temporary1> indexes the name, <Temporary2> the buffer.
-;; Also: TH20 (KV20)
-CopyName:
+    ;; Copies the file name after the addresses: <Temporary1> indexes the name, <Temporary2> the buffer.
+    ;; Also: TH20 (KV20)
+    CopyName:
     ldy Temporary1
     cpy FileNameLength
     beq Write
@@ -283,9 +283,9 @@ CopyName:
     inc Temporary2
     bne CopyName
 
-;; Writes the buffer as a block, with the header's long leader, then puts the file's addresses back.
-;; Also: TH30 (KV20)
-Write:
+    ;; Writes the buffer as a block, with the header's long leader, then puts the file's addresses back.
+    ;; Also: TH30 (KV20)
+    Write:
     jsr BufferBounds
     lda #HEADER_LEADER
     sta ShortCountHigh
@@ -301,9 +301,9 @@ Write:
     sta LoadAddressHigh
     tya
 
-;; Returns.
-;; Also: TH40 (KV20)
-Done:
+    ;; Returns.
+    ;; Also: TH40 (KV20)
+    Done:
     rts
 .endproc
 
@@ -354,9 +354,9 @@ Done:
     ldy #0
     sty Temporary1
 
-;; Compares each character of the name: <Temporary1> indexes the name, <Temporary2> the header.
-;; Also: FAF20 (KV20)
-Compare:
+    ;; Compares each character of the name: <Temporary1> indexes the name, <Temporary2> the header.
+    ;; Also: FAF20 (KV20)
+    Compare:
     cpy FileNameLength
     beq Found
     lda (FileName),y
@@ -368,14 +368,14 @@ Compare:
     ldy Temporary1
     bne Compare
 
-;; Returns carry clear, for the file.
-;; Also: FAF30 (KV20)
-Found:
+    ;; Returns carry clear, for the file.
+    ;; Also: FAF30 (KV20)
+    Found:
     clc
 
-;; Returns.
-;; Also: FAF40 (KV20)
-Done:
+    ;; Returns.
+    ;; Also: FAF40 (KV20)
+    Done:
     rts
 .endproc
 
@@ -406,14 +406,14 @@ Done:
     beq KeysDown::Done
     ldy #Channels::PressPlayMessage-Channels::Messages
 
-;; Prints message Y, and waits; <WaitForRecord> enters here with its own.
-;; Also: CS30 (KV20)
-Prompt:
+    ;; Prints message Y, and waits; <WaitForRecord> enters here with its own.
+    ;; Also: CS30 (KV20)
+    Prompt:
     jsr Channels::PrintControlMessage::Always
 
-;; Watches STOP and the cassette's keys; then OK.
-;; Also: CS40 (KV20)
-Wait:
+    ;; Watches STOP and the cassette's keys; then OK.
+    ;; Also: CS40 (KV20)
+    Wait:
     jsr CheckStop
     jsr KeysDown
     bne Wait
@@ -434,9 +434,9 @@ Wait:
     bne Done
     bit Via1PortA
 
-;; Returns carry clear (the prompts return through it when a key is already down).
-;; Also: CS25 (KV20)
-Done:
+    ;; Returns carry clear (the prompts return through it when a key is already down).
+    ;; Also: CS25 (KV20)
+    Done:
     clc
     rts
 .endproc
@@ -515,15 +515,15 @@ Done:
     lda #DATA_LEADER
     sta ShortCountHigh
 
-;; With the leader the caller has put in <ShortCountHigh> (<WriteHeader>'s is longer).
-;; Also: TWRT2 (KV20)
-WithLeader:
+    ;; With the leader the caller has put in <ShortCountHigh> (<WriteHeader>'s is longer).
+    ;; Also: TWRT2 (KV20)
+    WithLeader:
     jsr WaitForRecord
 
-;; With carry set (STOP at the prompt), returns; <ReadBlock> comes here for that too. Otherwise starts writing:
-;; timer 2's interrupts, through the leader's handler.
-;; Also: TWRT3 (KV20)
-Begin:
+    ;; With carry set (STOP at the prompt), returns; <ReadBlock> comes here for that too. Otherwise starts writing:
+    ;; timer 2's interrupts, through the leader's handler.
+    ;; Also: TWRT3 (KV20)
+    Begin:
     bcs CheckStop::ReleaseIrq
     sei
     lda #VIA_INTERRUPTS_ON | TIMER2_INTERRUPT
@@ -569,14 +569,14 @@ Begin:
     sta CassetteMotorMode
     ldx #MOTOR_DELAY
 
-;; A delay while the motor comes up to speed.
-;; Also: TP32 (KV20)
-Delay:
+    ;; A delay while the motor comes up to speed.
+    ;; Also: TP32 (KV20)
+    Delay:
     ldy #MOTOR_DELAY
 
-;; The delay's inner loop.
-;; Also: TP35 (KV20)
-DelayInner:
+    ;; The delay's inner loop.
+    ;; Also: TP35 (KV20)
+    DelayInner:
     dey
     bne DelayInner
     dex
@@ -586,9 +586,9 @@ DelayInner:
     sta Via2Timer2High
     cli
 
-;; Waits until the IRQ vector is back, watching STOP and keeping the jiffy clock.
-;; Also: TP40 (KV20)
-WaitDone:
+    ;; Waits until the IRQ vector is back, watching STOP and keeping the jiffy clock.
+    ;; Also: TP40 (KV20)
+    WaitDone:
     lda SavedIrq+1
     cmp IrqVector+1
     clc
@@ -623,16 +623,16 @@ WaitDone:
     pla
     pla
 
-;; Marks <SavedIrq> as holding no vector (its high byte 0); A = 0, carry as it was. <Run> and <WriteBlock> return
-;; through it.
-;; Also: STOP3 (KV20)
-ReleaseIrq:
+    ;; Marks <SavedIrq> as holding no vector (its high byte 0); A = 0, carry as it was. <Run> and <WriteBlock> return
+    ;; through it.
+    ;; Also: STOP3 (KV20)
+    ReleaseIrq:
     lda #0
     sta SavedIrq+1
 
-;; Returns.
-;; Also: STOP4 (KV20)
-Done:
+    ;; Returns.
+    ;; Also: STOP4 (KV20)
+    Done:
     rts
 .endproc
 
@@ -661,19 +661,19 @@ Done:
     bmi Scale
     rol a
 
-;; Times four: A and <Temporary> are the time in cycles, high and low.
-;; Also: STT2 (KV20)
-Scale:
+    ;; Times four: A and <Temporary> are the time in cycles, high and low.
+    ;; Also: STT2 (KV20)
+    Scale:
     asl Temporary
     rol a
     asl Temporary
     rol a
     tax
 
-;; Waits while timer 2's low byte is about to roll over, so that its high byte read next goes with it; then timer 1 =
-;; timer 2's count plus the time.
-;; Also: STT3 (KV20)
-WaitTimer:
+    ;; Waits while timer 2's low byte is about to roll over, so that its high byte read next goes with it; then timer 1
+    ;; = timer 2's count plus the time.
+    ;; Also: STT3 (KV20)
+    WaitTimer:
     lda Via2Timer2
     cmp #TIMER_ROLLOVER_MARGIN
     bcc WaitTimer
@@ -735,10 +735,10 @@ WaitTimer:
     beq ClassifyPulse
     jmp FinishByte
 
-;; Classifies the pulse by its length: a short (X = 0), a long (X = 1), or a marker, against limits that each add
-;; <TimeCorrection> once more. After the parity bit, any pulse is taken as a marker.
-;; Also: RJDJ (KV20)
-ClassifyPulse:
+    ;; Classifies the pulse by its length: a short (X = 0), a long (X = 1), or a marker, against limits that each add
+    ;; <TimeCorrection> once more. After the parity bit, any pulse is taken as a marker.
+    ;; Also: RJDJ (KV20)
+    ClassifyPulse:
     ldx BitCount
     bmi ToLongLong
     ldx #0
@@ -756,34 +756,34 @@ ClassifyPulse:
     cmp PulseLength
     bcc SetError
 
-;; On to <LongLong>, out of a branch's reach.
-;; Also: JRAD2 (KV20)
-ToLongLong:
+    ;; On to <LongLong>, out of a branch's reach.
+    ;; Also: JRAD2 (KV20)
+    ToLongLong:
     jmp LongLong
 
-;; A pulse longer than a marker: once byte sync is found, the byte's <ReadError> is set.
-;; Also: SRER (KV20)
-SetError:
+    ;; A pulse longer than a marker: once byte sync is found, the byte's <ReadError> is set.
+    ;; Also: SRER (KV20)
+    SetError:
     lda SyncFound
     beq CheckTimer
     sta ReadError
     bne CheckTimer                  ; always
 
-;; A short pulse: <ZeroesCount> up.
-;; Also: RADX2 (KV20)
-Short:
+    ;; A short pulse: <ZeroesCount> up.
+    ;; Also: RADX2 (KV20)
+    Short:
     inc ZeroesCount
     bcs Servo                       ; always: the compare set carry
 
-;; A long pulse: <ZeroesCount> down.
-;; Also: RADL (KV20)
-One:
+    ;; A long pulse: <ZeroesCount> down.
+    ;; Also: RADL (KV20)
+    One:
     dec ZeroesCount
 
-;; Adds the pulse's distance from its ideal (its limit less <IDEAL_MARGIN>) to <TimingAdjust>, and moves to the
-;; dipole's other pulse. After the first, keeps its kind in <FirstPulse>.
-;; Also: RAD5 (KV20)
-Servo:
+    ;; Adds the pulse's distance from its ideal (its limit less <IDEAL_MARGIN>) to <TimingAdjust>, and moves to the
+    ;; dipole's other pulse. After the first, keeps its kind in <FirstPulse>.
+    ;; Also: RAD5 (KV20)
+    Servo:
     sec
     sbc #IDEAL_MARGIN
     sbc PulseLength
@@ -795,11 +795,11 @@ Servo:
     beq SecondHalf
     stx FirstPulse
 
-;; Once byte sync is found, checks whether timer 1 has run out, the bit's time up. Then the bit ends with what came, X
-;; as its second pulse (a pulse out of range has set <ReadError>); after the parity bit, on to <LongLong>, for the
-;; marker.
-;; Also: RDBK (KV20)
-CheckTimer:
+    ;; Once byte sync is found, checks whether timer 1 has run out, the bit's time up. Then the bit ends with what came,
+    ;; X as its second pulse (a pulse out of range has set <ReadError>); after the parity bit, on to <LongLong>, for the
+    ;; marker.
+    ;; Also: RDBK (KV20)
+    CheckTimer:
     lda SyncFound
     beq Return
     bit Via2InterruptFlags
@@ -810,40 +810,40 @@ CheckTimer:
     bpl DataBit
     bmi ToLongLong                  ; always
 
-;; After the parity bit: timer 1 set for the marker, and the parity, over the nine bits' second pulses, must come to
-;; 0, or the byte's <ReadError> is set.
-;; Also: RADP (KV20)
-CheckParity:
+    ;; After the parity bit: timer 1 set for the marker, and the parity, over the nine bits' second pulses, must come to
+    ;; 0, or the byte's <ReadError> is set.
+    ;; Also: RADP (KV20)
+    CheckParity:
     ldx #PARITY_TIMEOUT
     jsr SetTimeout
     lda Parity
     bne SetError
 
-;; Returns from the interrupt.
-;; Also: RADBK (KV20)
-Return:
+    ;; Returns from the interrupt.
+    ;; Also: RADBK (KV20)
+    Return:
     jmp Interrupts::NmiHandler::Return
 
-;; The dipole's second pulse: moves <TimeCorrection> one step by <TimingAdjust>'s sign, down for pulses that came
-;; short, up for long ones.
-;; Also: RAD3 (KV20)
-SecondHalf:
+    ;; The dipole's second pulse: moves <TimeCorrection> one step by <TimingAdjust>'s sign, down for pulses that came
+    ;; short, up for long ones.
+    ;; Also: RAD3 (KV20)
+    SecondHalf:
     lda TimingAdjust
     beq CompareHalves
     bmi Slower
     dec TimeCorrection
     .byte $2C                       ; bit absolute: skips the inc
 
-;; The pulses came long: each limit later.
-;; Also: ROUT2 (KV20)
-Slower:
+    ;; The pulses came long: each limit later.
+    ;; Also: ROUT2 (KV20)
+    Slower:
     inc TimeCorrection
 
-;; Compares the dipole's two pulses. Unlike, they are a data bit. Two longs are an error; two shorts are a leader's,
-;; and once <ZeroesCount> has counted <SYNC_SHORTS> more short pulses than long (about 8 dipoles), they set
-;; <BlockSync>.
-;; Also: ROUT1 (KV20)
-CompareHalves:
+    ;; Compares the dipole's two pulses. Unlike, they are a data bit. Two longs are an error; two shorts are a leader's,
+    ;; and once <ZeroesCount> has counted <SYNC_SHORTS> more short pulses than long (about 8 dipoles), they set
+    ;; <BlockSync>.
+    ;; Also: ROUT1 (KV20)
+    CompareHalves:
     lda #0
     sta TimingAdjust
     cpx FirstPulse
@@ -857,10 +857,10 @@ CompareHalves:
     sta BlockSync
     bcs CheckTimer                  ; always
 
-;; A data bit: the second pulse added to the parity; once byte sync is found, the first pulse's kind (the bit's value)
-;; shifted into <ByteBuffer>, and timer 1 set for the next bit. The ninth is the parity bit.
-;; Also: RAD4 (KV20)
-DataBit:
+    ;; A data bit: the second pulse added to the parity; once byte sync is found, the first pulse's kind (the bit's
+    ;; value) shifted into <ByteBuffer>, and timer 1 set for the next bit. The ninth is the parity bit.
+    ;; Also: RAD4 (KV20)
+    DataBit:
     txa
     eor Parity
     sta Parity
@@ -874,26 +874,27 @@ DataBit:
     jsr SetTimeout
     jmp Interrupts::NmiHandler::Return
 
-;; A marker-length pulse: with block sync but not yet byte sync, the marker that starts the block; otherwise see
-;; <EndOfByte>.
-;; Also: RAD2 (KV20)
-LongLong:
+    ;; A marker-length pulse: with block sync but not yet byte sync, the marker that starts the block; otherwise see
+    ;; <EndOfByte>.
+    ;; Also: RAD2 (KV20)
+    LongLong:
     lda BlockSync
     beq EndOfByte
     lda SyncFound
     beq ByteMarker
 
-;; Within a byte's bits, a marker-length pulse is taken as a long; after the parity bit, it is the next byte's marker.
-;; (On the way to <One>, A holds <BitCount>, not a limit, so <Servo> adds a wrong distance to <TimingAdjust>.)
-;; Also: RAD2Y (KV20)
-EndOfByte:
+    ;; Within a byte's bits, a marker-length pulse is taken as a long; after the parity bit, it is the next byte's
+    ;; marker. (On the way to <One>, A holds <BitCount>, not a limit, so <Servo> adds a wrong distance to
+    ;; <TimingAdjust>.)
+    ;; Also: RAD2Y (KV20)
+    EndOfByte:
     lda BitCount
     bpl One
 
-;; A marker: timer 1 set from its length, and the next edge (the marker's long) finishes the byte. The first marker
-;; after a leader is byte sync: timer 1's interrupt goes on, and the nothing read before it is marked bad.
-;; Also: RAD2X (KV20)
-ByteMarker:
+    ;; A marker: timer 1 set from its length, and the next edge (the marker's long) finishes the byte. The first marker
+    ;; after a leader is byte sync: timer 1's interrupt goes on, and the nothing read before it is marked bad.
+    ;; Also: RAD2X (KV20)
+    ByteMarker:
     lsr PulseLength
     lda #MARKER_TIMEOUT
     sec
@@ -914,10 +915,10 @@ ByteMarker:
     sta Via2InterruptEnable
     sta SyncFound
 
-;; Keeps <BlockSync> in <BlockSyncSaved> for the byte handler. Block sync while synchronized is the next leader, the
-;; block's end: byte sync is dropped, and timer 1's interrupt goes off.
-;; Also: RADQ2 (KV20)
-PassByte:
+    ;; Keeps <BlockSync> in <BlockSyncSaved> for the byte handler. Block sync while synchronized is the next leader, the
+    ;; block's end: byte sync is dropped, and timer 1's interrupt goes off.
+    ;; Also: RADQ2 (KV20)
+    PassByte:
     lda BlockSync
     sta BlockSyncSaved
     beq HandBack
@@ -926,24 +927,24 @@ PassByte:
     lda #VIA_INTERRUPT_TIMER1
     sta Via2InterruptEnable
 
-;; Hands the byte just read on: <OutputCharacter> = it, <ByteErrors> = its errors and short pulses counted.
-;; Also: RADK (KV20)
-HandBack:
+    ;; Hands the byte just read on: <OutputCharacter> = it, <ByteErrors> = its errors and short pulses counted.
+    ;; Also: RADK (KV20)
+    HandBack:
     lda ByteBuffer
     sta OutputCharacter
     lda ReadError
     ora ZeroesCount
     sta ByteErrors
 
-;; Returns; the byte is handled at the marker's next edge.
-;; Also: RDBK2 (KV20)
-ReturnFromMarker:
+    ;; Returns; the byte is handled at the marker's next edge.
+    ;; Also: RDBK2 (KV20)
+    ReturnFromMarker:
     jmp Interrupts::NmiHandler::Return
 
-;; The edge after a marker: a new byte begins, timer 1 is set for its first bit, and the byte handed on is handled.
-;; While copies are left, <CopiesLeft> follows <BlockCount>.
-;; Also: RADJ (KV20)
-FinishByte:
+    ;; The edge after a marker: a new byte begins, timer 1 is set for its first bit, and the byte handed on is handled.
+    ;; While copies are left, <CopiesLeft> follows <BlockCount>.
+    ;; Also: RADJ (KV20)
+    FinishByte:
     jsr NewByte
     sta ByteMarkerSeen
     ldx #BIT_TIMEOUT
@@ -952,13 +953,13 @@ FinishByte:
     beq HandleByte
     sta CopiesLeft
 
-;; The byte handler, by <ReadMode>: passing over bytes until a leader (<READ_IGNORE>), loading (<READ_LOADING>),
-;; counting the countdown down (a count), or waiting for the countdown (0).
-;;
-;; Passing over: a leader means a countdown comes next. Without one, after the first copy (<BlockCount> 1), the bytes
-;; go on past the block's end: <STATUS_LONG_BLOCK>.
-;; Also: RD15 (KV20)
-HandleByte:
+    ;; The byte handler, by <ReadMode>: passing over bytes until a leader (<READ_IGNORE>), loading (<READ_LOADING>),
+    ;; counting the countdown down (a count), or waiting for the countdown (0).
+    ;;
+    ;; Passing over: a leader means a countdown comes next. Without one, after the first copy (<BlockCount> 1), the
+    ;; bytes go on past the block's end: <STATUS_LONG_BLOCK>.
+    ;; Also: RD15 (KV20)
+    HandleByte:
     lda #COUNTDOWN_COUNT
     bit ReadMode
     bpl Mode
@@ -971,22 +972,22 @@ HandleByte:
     jsr Channels::ReadStatus::SetStatus
     bne Exit                        ; always: the status is not 0
 
-;; A leader: waits for the countdown.
-;; Also: RD12 (KV20)
-WaitForSync:
+    ;; A leader: waits for the countdown.
+    ;; Also: RD12 (KV20)
+    WaitForSync:
     lda #0
     sta ReadMode
 
-;; Returns from the interrupt.
-;; Also: RD10 (KV20)
-Exit:
+    ;; Returns from the interrupt.
+    ;; Also: RD10 (KV20)
+    Exit:
     jmp Interrupts::NmiHandler::Return
 
-;; Not passing over: loading, counting down, or waiting for the countdown. A good byte while waiting is the
-;; countdown's first; its bit 7 says which copy it is, against <CopiesLeft> (even for the first copy, odd for the
-;; second).
-;; Also: RD20 (KV20)
-Mode:
+    ;; Not passing over: loading, counting down, or waiting for the countdown. A good byte while waiting is the
+    ;; countdown's first; its bit 7 says which copy it is, against <CopiesLeft> (even for the first copy, odd for the
+    ;; second).
+    ;; Also: RD20 (KV20)
+    Mode:
     bvs Loading
     bne Countdown
     lda BlockSyncSaved
@@ -1000,16 +1001,16 @@ Mode:
     bcc IgnoreBytes
     clc
 
-;; Carry set here is the wrong copy, passed over; the right one's count goes into <ReadMode>.
-;; Also: RD22 (KV20)
-CheckBlock:
+    ;; Carry set here is the wrong copy, passed over; the right one's count goes into <ReadMode>.
+    ;; Also: RD22 (KV20)
+    CheckBlock:
     bcs IgnoreBytes
     and #COUNTDOWN_COUNT
     sta ReadMode
 
-;; Counts the countdown down (its later bytes are not checked); at its end, loading begins, at <Tape::LoadAddress>.
-;; Also: RD200 (KV20)
-Countdown:
+    ;; Counts the countdown down (its later bytes are not checked); at its end, loading begins, at <Tape::LoadAddress>.
+    ;; Also: RD200 (KV20)
+    Countdown:
     dec ReadMode
     bne Exit
     lda #READ_LOADING
@@ -1019,17 +1020,17 @@ Countdown:
     sta LoadChecksum
     beq Exit                        ; always
 
-;; Not the copy wanted: passes over bytes until the next leader.
-;; Also: RD40 (KV20)
-IgnoreBytes:
+    ;; Not the copy wanted: passes over bytes until the next leader.
+    ;; Also: RD40 (KV20)
+    IgnoreBytes:
     lda #READ_IGNORE
     sta ReadMode
     bne Exit                        ; always
 
-;; While loading, a leader in the data means the block ended early, <STATUS_SHORT_BLOCK>, and the next countdown is
-;; waited for.
-;; Also: RD60 (KV20)
-Loading:
+    ;; While loading, a leader in the data means the block ended early, <STATUS_SHORT_BLOCK>, and the next countdown is
+    ;; waited for.
+    ;; Also: RD60 (KV20)
+    Loading:
     lda BlockSyncSaved
     beq CheckEnd
     lda #STATUS_SHORT_BLOCK
@@ -1037,14 +1038,14 @@ Loading:
     lda #0
     jmp SetMode
 
-;; At <EndAddress>, the block is done (the byte is its checksum). Otherwise, on the first copy, a verify that finds
-;; memory different marks the byte bad.
-;; Also: RD70 (KV20)
-CheckEnd:
+    ;; At <EndAddress>, the block is done (the byte is its checksum). Otherwise, on the first copy, a verify that finds
+    ;; memory different marks the byte bad.
+    ;; Also: RD70 (KV20)
+    CheckEnd:
     jsr CompareAddresses
     bcc BeforeEnd
     jmp BlockEnd
-BeforeEnd:
+    BeforeEnd:
     ldx CopiesLeft
     dex
     beq SecondPass
@@ -1057,10 +1058,10 @@ BeforeEnd:
     lda #1
     sta ByteErrors
 
-;; The first copy: a bad byte's address is logged in <BadBytes>, while the log has room (<BAD_BYTES_LIMIT>); a bad
-;; byte past it is <STATUS_SECOND_PASS_ERROR> at once, and is not stored. A logged byte is stored all the same.
-;; Also: RD80 (KV20)
-LogError:
+    ;; The first copy: a bad byte's address is logged in <BadBytes>, while the log has room (<BAD_BYTES_LIMIT>); a bad
+    ;; byte past it is <STATUS_SECOND_PASS_ERROR> at once, and is not stored. A logged byte is stored all the same.
+    ;; Also: RD80 (KV20)
+    LogError:
     lda ByteErrors
     beq StoreByte
     ldx #BAD_BYTES_LIMIT
@@ -1076,9 +1077,9 @@ LogError:
     stx FirstPassErrors
     jmp StoreByte
 
-;; The second copy: only the next logged address is taken again; verifying, it is compared with memory instead.
-;; Also: RD58 (KV20)
-SecondPass:
+    ;; The second copy: only the next logged address is taken again; verifying, it is compared with memory instead.
+    ;; Also: RD58 (KV20)
+    SecondPass:
     ldx SecondPassErrors
     cpx FirstPassErrors
     beq Advance
@@ -1099,52 +1100,52 @@ SecondPass:
     iny
     sty ByteErrors
 
-;; A byte the second copy also got wrong is a second pass error; a good one is stored.
-;; Also: RD52 (KV20)
-CheckRetry:
+    ;; A byte the second copy also got wrong is a second pass error; a good one is stored.
+    ;; Also: RD52 (KV20)
+    CheckRetry:
     lda ByteErrors
     beq StoreByte
 
-;; <IoStatus> gets <STATUS_SECOND_PASS_ERROR>.
-;; Also: RD55 (KV20)
-SecondPassError:
+    ;; <IoStatus> gets <STATUS_SECOND_PASS_ERROR>.
+    ;; Also: RD55 (KV20)
+    SecondPassError:
     lda #STATUS_SECOND_PASS_ERROR
     jsr Channels::ReadStatus::SetStatus
     bne Advance                     ; always: the status is not 0
 
-;; Stores the byte at <StartAddress>, unless verifying.
-;; Also: RD59 (KV20)
-StoreByte:
+    ;; Stores the byte at <StartAddress>, unless verifying.
+    ;; Also: RD59 (KV20)
+    StoreByte:
     lda VerifyFlag
     bne Advance
     tay
     lda OutputCharacter
     sta (StartAddress),y
 
-;; On to the next address; only an address that wraps to $0000 falls into the block's end.
-;; Also: RD90 (KV20)
-Advance:
+    ;; On to the next address; only an address that wraps to $0000 falls into the block's end.
+    ;; Also: RD90 (KV20)
+    Advance:
     jsr NextAddress
     bne ToReturn
 
-;; The block's end: passes over bytes until the next leader.
-;; Also: RD160 (KV20)
-BlockEnd:
+    ;; The block's end: passes over bytes until the next leader.
+    ;; Also: RD160 (KV20)
+    BlockEnd:
     lda #READ_IGNORE
 
-;; <ReadMode> = A; one copy fewer in <BlockCount> (not below 0).
-;; Also: RD161 (KV20)
-SetMode:
+    ;; <ReadMode> = A; one copy fewer in <BlockCount> (not below 0).
+    ;; Also: RD161 (KV20)
+    SetMode:
     sta ReadMode
     ldx BlockCount
     dex
     bmi NextPass
     stx BlockCount
 
-;; A copy fewer left in <CopiesLeft>; with none, the read is done. With no bad bytes on the first copy, <BlockCount>
-;; goes to 0: the second copy is still read through, but nothing is taken from it.
-;; Also: RD167 (KV20)
-NextPass:
+    ;; A copy fewer left in <CopiesLeft>; with none, the read is done. With no bad bytes on the first copy, <BlockCount>
+    ;; goes to 0: the second copy is still read through, but nothing is taken from it.
+    ;; Also: RD167 (KV20)
+    NextPass:
     dec CopiesLeft
     beq AllRead
     lda FirstPassErrors
@@ -1152,19 +1153,20 @@ NextPass:
     sta BlockCount
     beq ToReturn                    ; always
 
-;; Both copies read: <Finish> stops the tape and puts the IRQ vector back, and the checksum is worked out over memory.
-;; Also: RD175 (KV20)
-AllRead:
+    ;; Both copies read: <Finish> stops the tape and puts the IRQ vector back, and the checksum is worked out over
+    ;; memory.
+    ;; Also: RD175 (KV20)
+    AllRead:
     jsr Finish
     jsr ResetAddress
     ldy #0
     sty LoadChecksum
 
-;; The exclusive or of every byte in memory from <Tape::LoadAddress> to <EndAddress>, against the block's checksum,
-;; the last byte read; a difference is <STATUS_CHECKSUM_ERROR>. Verifying, memory was not loaded, so this checks it.
-;; MTV spells VPRTY.
-;; Also: VPRTY (KV20)
-Checksum:
+    ;; The exclusive or of every byte in memory from <Tape::LoadAddress> to <EndAddress>, against the block's checksum,
+    ;; the last byte read; a difference is <STATUS_CHECKSUM_ERROR>. Verifying, memory was not loaded, so this checks it.
+    ;; MTV spells VPRTY.
+    ;; Also: VPRTY (KV20)
+    Checksum:
     lda (StartAddress),y
     eor LoadChecksum
     sta LoadChecksum
@@ -1177,9 +1179,9 @@ Checksum:
     lda #STATUS_CHECKSUM_ERROR
     jsr Channels::ReadStatus::SetStatus
 
-;; On to the interrupt's end.
-;; Also: RD180 (KV20)
-ToReturn:
+    ;; On to the interrupt's end.
+    ;; Also: RD180 (KV20)
+    ToReturn:
     jmp Interrupts::NmiHandler::Return
 .endproc
 
@@ -1230,19 +1232,19 @@ ToReturn:
     lda #SHORT_HALF
     bcc Time
 
-;; A long's half, whatever the bit.
-;; Also: WRTW (KV20)
-Long:
+    ;; A long's half, whatever the bit.
+    ;; Also: WRTW (KV20)
+    Long:
     lda #LONG_HALF
 
-;; A half of A counts.
-;; Also: WRT1 (KV20)
-Time:
+    ;; A half of A counts.
+    ;; Also: WRT1 (KV20)
+    Time:
     ldx #0
 
-;; A half of X times 256 plus A counts.
-;; Also: WRTX (KV20)
-TimeHigh:
+    ;; A half of X times 256 plus A counts.
+    ;; Also: WRTX (KV20)
+    TimeHigh:
     sta Via2Timer2
     stx Via2Timer2High
     lda Via2PortB
@@ -1271,10 +1273,10 @@ TimeHigh:
     ror StartAddressHigh
     bmi Return                      ; always
 
-;; The vector's target: the marker's halves first, then the long's, then the bits'. Past the block's end, the
-;; marker's second half goes on to <BlockDone>.
-;; Also: WRTN (KV20)
-Interrupt:
+    ;; The vector's target: the marker's halves first, then the long's, then the bits'. Past the block's end, the
+    ;; marker's second half goes on to <BlockDone>.
+    ;; Also: WRTN (KV20)
+    Interrupt:
     lda MarkerLongWritten
     bne NotLong
     lda #<MARKER_HALF
@@ -1286,9 +1288,9 @@ Interrupt:
     bpl Return
     jmp BlockDone
 
-;; The long after the marker.
-;; Also: WRTN1 (KV20)
-NotLong:
+    ;; The long after the marker.
+    ;; Also: WRTN1 (KV20)
+    NotLong:
     lda MarkerOneWritten
     bne DataBit
     jsr WritePulse::Long
@@ -1296,9 +1298,10 @@ NotLong:
     inc MarkerOneWritten
     bne Return                      ; always
 
-;; A bit: its dipole's two pulses, the second with <OutputCharacter>'s bit 0 turned over, which is added to the parity.
-;; Also: WRTN2 (KV20)
-DataBit:
+    ;; A bit: its dipole's two pulses, the second with <OutputCharacter>'s bit 0 turned over, which is added to the
+    ;; parity.
+    ;; Also: WRTN2 (KV20)
+    DataBit:
     jsr WritePulse
     bne Return
     lda Dipole
@@ -1312,23 +1315,23 @@ DataBit:
     eor Parity
     sta Parity
 
-;; Returns from the interrupt.
-;; Also: WRT3 (KV20)
-Return:
+    ;; Returns from the interrupt.
+    ;; Also: WRT3 (KV20)
+    Return:
     jmp Interrupts::NmiHandler::Return
 
-;; The next bit; after the eighth the parity bit, and after that a new byte.
-;; Also: WRT2 (KV20)
-NextBit:
+    ;; The next bit; after the eighth the parity bit, and after that a new byte.
+    ;; Also: WRT2 (KV20)
+    NextBit:
     lsr OutputCharacter
     dec BitCount
     lda BitCount
     beq ParityBit
     bpl Return
 
-;; A new byte: from the countdown while it lasts (clearing the checksum), then the data. Interrupts go back on.
-;; Also: WRTS (KV20)
-NextByte:
+    ;; A new byte: from the countdown while it lasts (clearing the checksum), then the data. Interrupts go back on.
+    ;; Also: WRTS (KV20)
+    NextByte:
     jsr NewByte
     cli
     lda SyncCountdown
@@ -1341,15 +1344,15 @@ NextByte:
     bne CountByte
     ora #FIRST_COPY
 
-;; A countdown byte, 9 to 1, with <FIRST_COPY> set on the first copy.
-;; Also: WRT61 (KV20)
-CountByte:
+    ;; A countdown byte, 9 to 1, with <FIRST_COPY> set on the first copy.
+    ;; Also: WRT61 (KV20)
+    CountByte:
     sta OutputCharacter
     bne Return                      ; always
 
-;; At <EndAddress>, the checksum is next, marked by one past <StartAddressHigh>; past it, the block's end.
-;; Also: WRT6 (KV20)
-DataByte:
+    ;; At <EndAddress>, the checksum is next, marked by one past <StartAddressHigh>; past it, the block's end.
+    ;; Also: WRT6 (KV20)
+    DataByte:
     jsr CompareAddresses
     bcc FetchByte
     bne WriteData
@@ -1358,9 +1361,9 @@ DataByte:
     sta OutputCharacter
     bcs Return                      ; always
 
-;; The next data byte, added to the checksum. Only an address that wraps to $0000 falls into <ParityBit>.
-;; Also: WRT7 (KV20)
-FetchByte:
+    ;; The next data byte, added to the checksum. Only an address that wraps to $0000 falls into <ParityBit>.
+    ;; Also: WRT7 (KV20)
+    FetchByte:
     ldy #0
     lda (StartAddress),y
     sta OutputCharacter
@@ -1369,28 +1372,28 @@ FetchByte:
     jsr NextAddress
     bne Return
 
-;; The parity bit: 1 when the byte's 1s are even, so that they come out odd.
-;; Also: WRT4 (KV20)
-ParityBit:
+    ;; The parity bit: 1 when the byte's 1s are even, so that they come out odd.
+    ;; Also: WRT4 (KV20)
+    ParityBit:
     lda Parity
     eor #1
     sta OutputCharacter
 
-;; On to the interrupt's end.
-;; Also: WRTBK (KV20)
-ToReturn:
+    ;; On to the interrupt's end.
+    ;; Also: WRTBK (KV20)
+    ToReturn:
     jmp Interrupts::NmiHandler::Return
 
-;; A copy is written. After the last, the motor goes off first, so the last trailer goes out as the tape stops.
-;; Also: WRNC (KV20)
-BlockDone:
+    ;; A copy is written. After the last, the motor goes off first, so the last trailer goes out as the tape stops.
+    ;; Also: WRNC (KV20)
+    BlockDone:
     dec BlockCount
     bne Trailer
     jsr MotorOff
 
-;; The trailer: <TRAILER_LENGTH> short pulses through <WriteLeader>.
-;; Also: WREND (KV20)
-Trailer:
+    ;; The trailer: <TRAILER_LENGTH> short pulses through <WriteLeader>.
+    ;; Also: WREND (KV20)
+    Trailer:
     lda #TRAILER_LENGTH
     sta ShortCountLow
     ldx #LEADER_HANDLER
@@ -1458,9 +1461,9 @@ Trailer:
     lda SavedIrq
     sta IrqVector
 
-;; Puts the status register back and returns.
-;; Also: TNIQ (KV20)
-Done:
+    ;; Puts the status register back and returns.
+    ;; Also: TNIQ (KV20)
+    Done:
     plp
     rts
 .endproc
@@ -1523,9 +1526,9 @@ Done:
     bne Done
     inc StartAddressHigh
 
-;; Returns.
-;; Also: INCR (KV20)
-Done:
+    ;; Returns.
+    ;; Also: INCR (KV20)
+    Done:
     rts
 .endproc
 

@@ -356,56 +356,56 @@ STAGE1_SECTORS = 10
 ;; page.
 ;; Also: TRK0LDR (DOS33), DOSLDR (DOS31)
 .proc Stage1
-.assert MASTER || * = $B600, "BOOT 1's page is at $B600 where DOS runs."
+    .assert MASTER || * = $B600, "BOOT 1's page is at $B600 where DOS runs."
 
-; The macros' variables, in this scope because the macros run only here.
+    ; The macros' variables, in this scope because the macros run only here.
 
-;; The offset at $0300 of `BOOT 1`'s next byte, as the macros record them.
-Stage1Offset .set 0
+    ;; The offset at $0300 of `BOOT 1`'s next byte, as the macros record them.
+    Stage1Offset .set 0
 
-;; Set by <Stage1Operand> when the operand is a zero-page address, a constant below $100.
-Stage1IsZeroPage .set 0
+    ;; Set by <Stage1Operand> when the operand is a zero-page address, a constant below $100.
+    Stage1IsZeroPage .set 0
 
-;; <Stage1Data>'s count, kept before the bytes move <Stage1::Stage1Offset>.
-Stage1Count .set 0
+    ;; <Stage1Data>'s count, kept before the bytes move <Stage1::Stage1Offset>.
+    Stage1Count .set 0
 
-;; <EmitStage1>'s offset at $0300 of the byte it emits next.
-Stage1Source .set 0
+    ;; <EmitStage1>'s offset at $0300 of the byte it emits next.
+    Stage1Source .set 0
 
     ; The page, in DOS's order.
     EmitStage1
 
-;; Where `BOOT 0` loads `BOOT 1`, and where it runs.
-RUN_ADDRESS = $0300
+    ;; Where `BOOT 0` loads `BOOT 1`, and where it runs.
+    RUN_ADDRESS = $0300
 
-;; The 154 values the ROM's reader reads first, each holding three bytes' low bits, shifted up three places.
-RomLowBits = $0800
+    ;; The 154 values the ROM's reader reads first, each holding three bytes' low bits, shifted up three places.
+    RomLowBits = $0800
 
-;; The ROM's table from nibble to five-bit value, whose entries for the nibbles are $08AB-$08FF.
-RomReadTranslate = $0800
+    ;; The ROM's table from nibble to five-bit value, whose entries for the nibbles are $08AB-$08FF.
+    RomReadTranslate = $0800
 
-;; The 256 values the ROM's reader reads next, each a byte's top five bits.
-RomHighBits = $0900
+    ;; The 256 values the ROM's reader reads next, each a byte's top five bits.
+    RomHighBits = $0900
 
-;; The pointer to the page <Stage1::PostNibble> puts the decoded sector in (2 bytes), the same bytes as
-;; <WorkPointer>.
-;;
-;; `BOOT 1` starts it at <Stage1::FirstPage>'s page and moves it up a page after each sector.
-DecodePointer = WorkPointer
+    ;; The pointer to the page <Stage1::PostNibble> puts the decoded sector in (2 bytes), the same bytes as
+    ;; <WorkPointer>.
+    ;;
+    ;; `BOOT 1` starts it at <Stage1::FirstPage>'s page and moves it up a page after each sector.
+    DecodePointer = WorkPointer
 
-;; The groups of five bytes in a sector, <DiskII::GROUP_COUNT>, written again here because the macros need the
-;; number before the DiskII modules define it.
-GROUP_COUNT = 51
+    ;; The groups of five bytes in a sector, <DiskII::GROUP_COUNT>, written again here because the macros need the
+    ;; number before the DiskII modules define it.
+    GROUP_COUNT = 51
 
-;; A byte's low three bits, <DiskII::LOW_BITS_MASK>.
-LOW_BITS_MASK = 7
+    ;; A byte's low three bits, <DiskII::LOW_BITS_MASK>.
+    LOW_BITS_MASK = 7
 
-;; The low bits of each group's fourth byte, which <Stage1::PostNibble> gathers from the group's three low-bit
-;; values.
-FourthBits = ScrollBase
+    ;; The low bits of each group's fourth byte, which <Stage1::PostNibble> gathers from the group's three low-bit
+    ;; values.
+    FourthBits = ScrollBase
 
-;; The low bits of each group's fifth byte, gathered likewise.
-FifthBits = Address1
+    ;; The low bits of each group's fifth byte, gathered likewise.
+    FifthBits = Address1
 
     .dum RUN_ADDRESS
 
@@ -416,8 +416,8 @@ FifthBits = Address1
     ; reader leave each byte's top five bits in place, as DOS's RWTS does with its own table. Y is $99 from the
     ; ROM, so the loop starts at $0899: the entries are $08AB-$08FF, and the bytes below them are shifted too,
     ; harmlessly: the last of RomLowBits' values ($0899), which the reader writes again, and table bytes nothing reads.
-;; The entry, at $0301: shifts the ROM's table, Y from $99 up.
-ShiftTranslate:
+    ;; The entry, at $0301: shifts the ROM's table, Y from $99 up.
+    ShiftTranslate:
     Lda RomReadTranslate,y
     Asl a
     Asl a
@@ -446,9 +446,9 @@ ShiftTranslate:
 
     ; Reads sector Sector, the ROM's choice at first: 0, this sector again. The sectors go to consecutive pages, up
     ; to sector LastSector.
-;; Reads and decodes the next sector.
-;; Also: READNEXT (DOS33)
-NextSector:
+    ;; Reads and decodes the next sector.
+    ;; Also: READNEXT (DOS33)
+    NextSector:
     Jsr JumpThroughVector
     Jsr PostNibble
     Lda Sector
@@ -459,32 +459,32 @@ NextSector:
     Bne NextSector                  ; always
 
     ; All read, A = 0: on to `BOOT 2`, in the page after the first one loaded.
-;; Points <JumpVector> at `BOOT 2` and falls into <JumpThroughVector>.
-;; Also: GOLOADER (DOS33)
-ToStage2:
+    ;; Points <JumpVector> at `BOOT 2` and falls into <JumpThroughVector>.
+    ;; Also: GOLOADER (DOS33)
+    ToStage2:
     Sta JumpVector
     Lda FirstPage
     Sta JumpVector + 1
     Inc JumpVector + 1
-;; Jumps through <JumpVector>: called to read a sector with the ROM's reader, and the way into `BOOT 2`.
-JumpThroughVector:
+    ;; Jumps through <JumpVector>: called to read a sector with the ROM's reader, and the way into `BOOT 2`.
+    JumpThroughVector:
     Jmp (JumpVector)
 
-;; Decodes the sector the ROM's reader has just read, putting its bytes in DOS's order at <DecodePointer>.
-;;
-;; The reader leaves <RomHighBits> holding each byte's top five bits, in place, and <RomLowBits> the low bits,
-;; shifted up three places like every value. Each of the 51 groups of five bytes takes one value from each of
-;; <RomLowBits>' three runs of 51. A value holds the low three bits of one of the group's first three bytes in its
-;; bits 4-2; its bits 1 and 0 are a bit of the fourth byte and a bit of the fifth, which
-;; <Stage1::FourthBits> and <Stage1::FifthBits> gather over the three values. The groups
-;; come backwards: X counts from 50 down while Y counts the bytes up. The last byte comes from the last value. It
-;; does <DiskII::PostNibble>'s job, with the same code shape.
-;; Out: X = slot * 16, Y = $FF
-PostNibble:
+    ;; Decodes the sector the ROM's reader has just read, putting its bytes in DOS's order at <DecodePointer>.
+    ;;
+    ;; The reader leaves <RomHighBits> holding each byte's top five bits, in place, and <RomLowBits> the low bits,
+    ;; shifted up three places like every value. Each of the 51 groups of five bytes takes one value from each of
+    ;; <RomLowBits>' three runs of 51. A value holds the low three bits of one of the group's first three bytes in its
+    ;; bits 4-2; its bits 1 and 0 are a bit of the fourth byte and a bit of the fifth, which
+    ;; <Stage1::FourthBits> and <Stage1::FifthBits> gather over the three values. The groups
+    ;; come backwards: X counts from 50 down while Y counts the bytes up. The last byte comes from the last value. It
+    ;; does <DiskII::PostNibble>'s job, with the same code shape.
+    ;; Out: X = slot * 16, Y = $FF
+    PostNibble:
     Ldx #GROUP_COUNT - 1
     Ldy #0
-;; One group of five bytes, X from 50 down.
-NextGroup:
+    ;; One group of five bytes, X from 50 down.
+    NextGroup:
     Lda RomLowBits,x
     Lsr a
     Lsr a
@@ -541,32 +541,32 @@ NextGroup:
     Ldx SlotTimes16
     Rts
 
-;; The 51 bytes from $0399 that the ROM completes with bit 1 of each of the next 102 values' low bits: here, the end
-;; of `BOOT 1`'s code and then $FF bytes. No code reads them as values.
-RomUpper = $0399
+    ;; The 51 bytes from $0399 that the ROM completes with bit 1 of each of the next 102 values' low bits: here, the end
+    ;; of `BOOT 1`'s code and then $FF bytes. No code reads them as values.
+    RomUpper = $0399
 
-;; The 51 bytes from $03CC that the ROM completes with bit 0, <Stage1::FirstPage> the first of them.
-RomLower = $03CC
+    ;; The 51 bytes from $03CC that the ROM completes with bit 0, <Stage1::FirstPage> the first of them.
+    RomLower = $03CC
 
     ; Unused: $FF to the end of the page, but for the two variables.
     Stage1Data RomLower - RUN_ADDRESS - Stage1Offset, $FF
 
-;; The page `BOOT 1` loads sector 0 into, the boot page; the next sectors go to the pages after it, and `BOOT 2` is in
-;; the second. <WriteDos> sets it, as <Boot::FirstPage>, to where the running DOS is, so a disk takes its loader to
-;; the same place.
-FirstPage:
+    ;; The page `BOOT 1` loads sector 0 into, the boot page; the next sectors go to the pages after it, and `BOOT 2` is
+    ;; in the second. <WriteDos> sets it, as <Boot::FirstPage>, to where the running DOS is, so a disk takes its loader
+    ;; to the same place.
+    FirstPage:
     Stage1Data 1, >Stage1
     Stage1Data $FF - Stage1Offset, $FF
 
-;; The last sector `BOOT 1` reads, 9: only the top five bits of this byte reach $03FF, so DOS stores it shifted left
-;; three places, as <Boot::LastSector>.
-;; Also: BGRPGC (DOS33)
-LastSector:
+    ;; The last sector `BOOT 1` reads, 9: only the top five bits of this byte reach $03FF, so DOS stores it shifted left
+    ;; three places, as <Boot::LastSector>.
+    ;; Also: BGRPGC (DOS33)
+    LastSector:
     Stage1Data 1, STAGE1_SECTORS - 1
-.assert * = RUN_ADDRESS + $100, "BOOT 1 is one page."
+    .assert * = RUN_ADDRESS + $100, "BOOT 1 is one page."
     .dend
-.assert Stage1Offset = 256, "BOOT 1 must be 256 bytes."
-.assert GROUP_COUNT = DiskII::GROUP_COUNT && LOW_BITS_MASK = DiskII::LOW_BITS_MASK, "BOOT 1's layout is RWTS's."
+    .assert Stage1Offset = 256, "BOOT 1 must be 256 bytes."
+    .assert GROUP_COUNT = DiskII::GROUP_COUNT && LOW_BITS_MASK = DiskII::LOW_BITS_MASK, "BOOT 1's layout is RWTS's."
 .endproc
 
 ;; `BOOT 1`'s first page as DOS stores it in the boot page: the byte that runs as <Stage1::FirstPage>, $03CC.
@@ -660,11 +660,11 @@ SLOT_ROM_HIGH = $C0
 ;; In:    X = slot * 16, BufferPointer+1 = the page after the last one read ($09 on the first entry)
 ;; Also: TRK0LDR (DOS33), DOSLDR (DOS31)
 .proc Stage1
-.assert MASTER || * = $B600, "BOOT 1's copy is at $B600 where DOS runs."
+    .assert MASTER || * = $B600, "BOOT 1's copy is at $B600 where DOS runs."
 
-;; The count of sectors `BOOT 0` reads, 1: the boot sector alone. Nothing reads it here.
-;; Also: BOOTCNT (DOS33)
-SectorCount = RunAddress + (* - Stage1)
+    ;; The count of sectors `BOOT 0` reads, 1: the boot sector alone. Nothing reads it here.
+    ;; Also: BOOTCNT (DOS33)
+    SectorCount = RunAddress + (* - Stage1)
     .byte 1
 
     ; `BOOT 0` enters here, at $0801, and the ROM's reader comes back here after each sector.
@@ -689,10 +689,10 @@ SectorCount = RunAddress + (* - Stage1)
 
     ; LastSector counts DOS's logical sectors down from 9 to 0; SectorOrder gives the physical sector to read for
     ; each.
-;; Reads the next sector down into the next page down, through the ROM's reader, which returns to $0801 and so comes
-;; back here.
-;; Also: READNEXT (DOS33)
-NextSector:
+    ;; Reads the next sector down into the next page down, through the ROM's reader, which returns to $0801 and so comes
+    ;; back here.
+    ;; Also: READNEXT (DOS33)
+    NextSector:
     ldx a:LastSector
     bmi ToStage2
     lda a:SectorOrder,x
@@ -705,10 +705,10 @@ NextSector:
     jmp (JumpVector)
 
     ; LoadAddress has gone one page below the boot page; two more make it `BOOT 2`'s page.
-;; All ten sectors are in: sets the input and output hooks back to the keyboard and screen, in case `BOOT 0` was
-;; started with IN# or PR#, resets the text window and jumps to <Stage2>.
-;; Also: GOLOADER (DOS33)
-ToStage2:
+    ;; All ten sectors are in: sets the input and output hooks back to the keyboard and screen, in case `BOOT 0` was
+    ;; started with IN# or PR#, resets the text window and jumps to <Stage2>.
+    ;; Also: GOLOADER (DOS33)
+    ToStage2:
     inc a:LoadAddress+1
     inc a:LoadAddress+1
     jsr SetKeyboard
@@ -717,29 +717,29 @@ ToStage2:
     ldx SlotTimes16
     jmp (LoadAddress)
 
-;; The physical sector holding each of DOS's logical sectors 0 to 15 on track 0, as `BOOT 1` reads the table at
-;; <RunAddress>.
-;;
-;; The address field of each sector holds its physical number, which the ROM's reader looks for; DOS numbers sectors in
-;; a different order, so that sectors it reads one after another are spread around the track. The order is
-;; <PhysicalSectors>'.
-;; Also: TABLE (DOS33)
-SectorOrder = RunAddress + (* - Stage1)
+    ;; The physical sector holding each of DOS's logical sectors 0 to 15 on track 0, as `BOOT 1` reads the table at
+    ;; <RunAddress>.
+    ;;
+    ;; The address field of each sector holds its physical number, which the ROM's reader looks for; DOS numbers sectors
+    ;; in a different order, so that sectors it reads one after another are spread around the track. The order is
+    ;; <PhysicalSectors>'.
+    ;; Also: TABLE (DOS33)
+    SectorOrder = RunAddress + (* - Stage1)
     .byte $00, 13, 11
     .byte 09, 07, 05
     .byte 03, 01, 14
     .byte 12, 10, 08
     .byte 06, 04, 02, 15
 
-;; The page `BOOT 1` loads into next, and at the end `BOOT 2`'s address, as a word at $08FD (2 bytes).
-;;
-;; Its low byte is the boot page's byte $FD, 0, and its high byte <FirstPage>.
-;; Also: LOADADDR (DOS33)
-LoadAddress = RunAddress + (FirstPage - 1 - Stage1)
+    ;; The page `BOOT 1` loads into next, and at the end `BOOT 2`'s address, as a word at $08FD (2 bytes).
+    ;;
+    ;; Its low byte is the boot page's byte $FD, 0, and its high byte <FirstPage>.
+    ;; Also: LOADADDR (DOS33)
+    LoadAddress = RunAddress + (FirstPage - 1 - Stage1)
 
-;; <Boot::LastSector> as `BOOT 1` sees it at $08FF: the next logical sector to read, counted down to -1.
-;; Also: BGRPGC (DOS33)
-LastSector = RunAddress + (Boot::LastSector - Stage1)
+    ;; <Boot::LastSector> as `BOOT 1` sees it at $08FF: the next logical sector to read, counted down to -1.
+    ;; Also: BGRPGC (DOS33)
+    LastSector = RunAddress + (Boot::LastSector - Stage1)
 .endproc
 
 .endscope
@@ -784,9 +784,9 @@ EndOfFile:
     sta EndOfFile
     sta (WorkPointer),y
 
-;; Reports the error, the file's buffer freed or not found.
-;; Also: NOTFOUND (DOS33)
-Report:
+    ;; Reports the error, the file's buffer freed or not found.
+    ;; Also: NOTFOUND (DOS33)
+    Report:
     lda DosFileParameters::ReturnCode
     jmp Errors::Report
 .endproc
@@ -802,9 +802,9 @@ Report:
     bne ClearFlag
     inc DosFileParameters::Record+1
 
-;; Clears <EndOfFile>, then finishes.
-;; Also: GOBACK (DOS33)
-ClearFlag:
+    ;; Clears <EndOfFile>, then finishes.
+    ;; Also: GOBACK (DOS33)
+    ClearFlag:
     lda #0
     sta EndOfFile
 
@@ -822,9 +822,9 @@ ClearFlag:
     bne ClearFlag
     inc DosFileParameters::Record+1
 
-;; Clears <EndOfFile>, then goes on.
-;; Also: GOBACK (DOS33)
-ClearFlag:
+    ;; Clears <EndOfFile>, then goes on.
+    ;; Also: GOBACK (DOS33)
+    ClearFlag:
     lda #0
     sta EndOfFile
 
@@ -859,17 +859,17 @@ ClearFlag:
 ;; Also: EOFFIX (DOS33)
 .proc EndOfData
 
-;; The offset of the file's position, its sector and byte in the sector (4 bytes), in its file control block.
-POSITION = FileManager::FileControlBlock::PositionSector - FileManager::FileControlBlock
+    ;; The offset of the file's position, its sector and byte in the sector (4 bytes), in its file control block.
+    POSITION = FileManager::FileControlBlock::PositionSector - FileManager::FileControlBlock
 
-;; The offset of the file's record number and byte in the record (4 bytes), in its file control block.
-RECORD = FileManager::FileControlBlock::PositionRecord - FileManager::FileControlBlock
+    ;; The offset of the file's record number and byte in the record (4 bytes), in its file control block.
+    RECORD = FileManager::FileControlBlock::PositionRecord - FileManager::FileControlBlock
 
     ldy #POSITION
 
-;; Tests the next byte of the position.
-;; Also: CHKFILE (DOS33)
-CheckPosition:
+    ;; Tests the next byte of the position.
+    ;; Also: CHKFILE (DOS33)
+    CheckPosition:
     lda (FilePointer),y
     bne SetFlag
     iny
@@ -879,23 +879,23 @@ CheckPosition:
     ; The position is 0: copy the record and byte to the parameter list.
     ldy #RECORD
 
-;; Copies the next byte of the record and byte to the parameter list.
-;; Also: MOVE (DOS33)
-CopyPosition:
+    ;; Copies the next byte of the record and byte to the parameter list.
+    ;; Also: MOVE (DOS33)
+    CopyPosition:
     lda (FilePointer),y
     sta DosFileParameters::Record - RECORD,y
     iny
     cpy #RECORD + 4
     bne CopyPosition
 
-;; Goes back to <RunFileRequest>, which returns a zero data byte.
-;; Also: BACK (DOS33)
-Return:
+    ;; Goes back to <RunFileRequest>, which returns a zero data byte.
+    ;; Also: BACK (DOS33)
+    Return:
     jmp RunFileRequest::ReturnZero
 
-;; The position is not 0: sets the flag.
-;; Also: FIXIT (DOS33)
-SetFlag:
+    ;; The position is not 0: sets the flag.
+    ;; Also: FIXIT (DOS33)
+    SetFlag:
     ldx #$FF
     stx EndOfFile
     bne Return                      ; always
@@ -917,25 +917,25 @@ SetFlag:
 ;; Also: UPRCASE (DOS33)
 .proc Uppercase
 
-;; The quote that starts a quoted run, with its high bit set.
-QUOTE = '"' | $80
+    ;; The quote that starts a quoted run, with its high bit set.
+    QUOTE = '"' | $80
 
-;; The first character that is lowercased, $E0 (` with its high bit set): the lowercase letters follow it.
-FIRST_LOWERCASE = $E0
+    ;; The first character that is lowercased, $E0 (` with its high bit set): the lowercase letters follow it.
+    FIRST_LOWERCASE = $E0
 
-;; Clears bit 5, turning a lowercase letter into its capital.
-UPPERCASE_MASK = $DF
+    ;; Clears bit 5, turning a lowercase letter into its capital.
+    UPPERCASE_MASK = $DF
 
-;; Tests the next character: a quote starts a quoted run.
-;; Also: LUP1 (DOS33)
-Scan:
+    ;; Tests the next character: a quote starts a quoted run.
+    ;; Also: LUP1 (DOS33)
+    Scan:
     lda InputBuffer,x
     cmp #QUOTE
     bne CheckLowercase
 
-;; Skips the characters inside quotes, up to the closing quote or the return.
-;; Also: LUP2 (DOS33)
-SkipQuoted:
+    ;; Skips the characters inside quotes, up to the closing quote or the return.
+    ;; Also: LUP2 (DOS33)
+    SkipQuoted:
     inx
     lda InputBuffer,x
     cmp #QUOTE
@@ -943,30 +943,30 @@ SkipQuoted:
     cmp #KEY_RETURN
     bne SkipQuoted
 
-;; At the return: no command yet, and done.
-;; Also: ULFINI (DOS33)
-Finish:
+    ;; At the return: no command yet, and done.
+    ;; Also: ULFINI (DOS33)
+    Finish:
     ldy #$FF
     sty CommandOffset
     rts
 
-;; Capitalizes a lowercase letter.
-;; Also: CHK4UC (DOS33)
-CheckLowercase:
+    ;; Capitalizes a lowercase letter.
+    ;; Also: CHK4UC (DOS33)
+    CheckLowercase:
     cmp #FIRST_LOWERCASE
     bcc CheckReturn
     and #UPPERCASE_MASK
     sta InputBuffer,x
 
-;; The return ends the line.
-;; Also: CHK4CR (DOS33)
-CheckReturn:
+    ;; The return ends the line.
+    ;; Also: CHK4CR (DOS33)
+    CheckReturn:
     cmp #KEY_RETURN
     beq Finish
 
-;; Goes on to the next character.
-;; Also: NEXTCHR (DOS33)
-Next:
+    ;; Goes on to the next character.
+    ;; Also: NEXTCHR (DOS33)
+    Next:
     inx
     bne Scan
 .endproc
@@ -1034,8 +1034,8 @@ DOS_LAST_SECTOR = 4
 ;; In:    X = slot * 16
 ;; Also: DOSLODR (DOS33)
 .proc Stage2
-.assert MASTER || * = $B700, "BOOT 2 is at $B700 where DOS runs."
-.assert <* = 0, "BOOT 2 starts a page."
+    .assert MASTER || * = $B700, "BOOT 2 is at $B700 where DOS runs."
+    .assert <* = 0, "BOOT 2 starts a page."
 
     ; The boot slot and drive 1, as this call's and the last call's.
     stx a:DosIob::SlotTimes16
@@ -1047,14 +1047,14 @@ DOS_LAST_SECTOR = 4
     ; DosPages pages: in DOS 3.3 read from the last one down, in DOS 3.2 from the first one up.
     lda a:DosPages
     sta a:PagesLeft
-.if DOS32
+    .if DOS32
     lda #0
     sta a:DosIob::Track
     lda a:FirstDosSector
     sta a:DosIob::Sector
     lda a:FirstDosPage
     sta a:DosIob::Buffer+1
-.else
+    .else
     lda #DOS_LAST_TRACK
     sta a:DosIob::Track
     lda #DOS_LAST_SECTOR
@@ -1062,7 +1062,7 @@ DOS_LAST_SECTOR = 4
     ldy a:Stage1Address+1
     dey
     sty a:DosIob::Buffer+1          ; the page below Stage1 first
-.endif
+    .endif
     lda #RWTS_READ
     sta a:DosIob::Command
 
@@ -1091,23 +1091,23 @@ DOS_LAST_SECTOR = 4
     ldx #$FF
     txs
     stx a:DosIob::Volume
-.if DOS32
+    .if DOS32
     jsr SetScreen
-.else
+    .else
     jmp ResetScreenAndCard
 
-;; Where <ResetScreenAndCard> (DosPatches.asm) comes back to, once it has reset the screen and language card.
-;; Also: RCBACK (DOS33)
-AfterReset:
-.endif
+    ;; Where <ResetScreenAndCard> (DosPatches.asm) comes back to, once it has reset the screen and language card.
+    ;; Also: RCBACK (DOS33)
+    AfterReset:
+    .endif
     jsr SetKeyboard
 
-;; The end of a boot: jumps to the relocator on a master.
-;;
-;; The relocator rewrites the jump's address to DBINIT, DOS's cold start, in the copy it moves; in the build where
-;; DOS runs, <RelocateDos> is DBINIT itself.
-;; Also: DI3 (DOS33, DOS31)
-ToDos:
+    ;; The end of a boot: jumps to the relocator on a master.
+    ;;
+    ;; The relocator rewrites the jump's address to DBINIT, DOS's cold start, in the copy it moves; in the build where
+    ;; DOS runs, <RelocateDos> is DBINIT itself.
+    ;; Also: DI3 (DOS33, DOS31)
+    ToDos:
     jmp RelocateDos
 .endproc
 
@@ -1167,8 +1167,8 @@ ToDos:
 ;; Also: BOOTIO (DOS33, DOS31)
 .proc TransferPages
 
-;; The sectors on a 13-sector track.
-SECTORS_PER_TRACK = 13
+    ;; The sectors on a 13-sector track.
+    SECTORS_PER_TRACK = 13
 
     lda a:IobAddress + 1
     ldy a:IobAddress
@@ -1179,9 +1179,9 @@ SECTORS_PER_TRACK = 13
     bne NextSector
     ldy #0
     inc a:DosIob::Track
-;; Stores the next sector, steps the page and counts it.
-;; Also: BIO1 (DOS33, DOS31)
-NextSector:
+    ;; Stores the next sector, steps the page and counts it.
+    ;; Also: BIO1 (DOS33, DOS31)
+    NextSector:
     sty a:DosIob::Sector
     inc a:DosIob::Buffer + 1
     dec a:PagesLeft
@@ -1258,9 +1258,9 @@ NextSector:
     nop
     dec a:DosIob::Track
 
-;; Stores the next sector and steps the buffer and the count.
-;; Also: BIO1 (DOS33, DOS31)
-NextSector:
+    ;; Stores the next sector and steps the buffer and the count.
+    ;; Also: BIO1 (DOS33, DOS31)
+    NextSector:
     sty a:DosIob::Sector
     dec a:DosIob::Buffer+1
     dec a:PagesLeft
@@ -1281,7 +1281,7 @@ NextSector:
 ;; Keeps: interrupt, decimal
 ;; Also: DISKIO (DOS33)
 .proc CallRwts
-.assert MASTER || * = $B7B5, "CallRwts is at $B7B5 where DOS runs."
+    .assert MASTER || * = $B7B5, "CallRwts is at $B7B5 where DOS runs."
     php
     sei
     jsr Rwts
@@ -1292,9 +1292,9 @@ NextSector:
     clc
     rts
 
-;; RWTS set the carry: brings back the caller's flags, and sets the carry again.
-;; Also: DSKERR (DOS33)
-Failed:
+    ;; RWTS set the carry: brings back the caller's flags, and sets the carry again.
+    ;; Also: DSKERR (DOS33)
+    Failed:
     plp
     sec
     rts
@@ -1331,9 +1331,9 @@ Failed:
     lda #0
     tay
 
-;; Zeros the next byte.
-;; Also: CS1 (DOS33, DOS31)
-Loop:
+    ;; Zeros the next byte.
+    ;; Also: CS1 (DOS33, DOS31)
+    Loop:
     sta (FilePointer),y
     iny
     bne Loop

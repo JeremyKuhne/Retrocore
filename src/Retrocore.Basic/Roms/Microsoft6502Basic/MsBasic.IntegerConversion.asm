@@ -46,10 +46,10 @@ MinimumInteger:
         ;; Errors: ILLEGAL QUANTITY outside -32768 to 32767
         ;; See: <FacToInteger>
         .proc FacToSignedWord
-        jsr FacToInteger
-        lda FacMantissa3
-        ldy FacMantissa4
-        rts
+            jsr FacToInteger
+            lda FacMantissa3
+            ldy FacMantissa4
+            rts
         .endproc
     .endif
 
@@ -63,9 +63,9 @@ MinimumInteger:
     ;; See: <FacToNonnegativeInteger>
     ;; Also: INTIDX (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc EvaluateSubscript
-    jsr GetNextCharacter
-    jsr evaluateEntry
-    ; Falls into FacToNonnegativeInteger.
+        jsr GetNextCharacter
+        jsr evaluateEntry
+        ; Falls into FacToNonnegativeInteger.
     .endproc
 
     ;; Converts a nonnegative <Fac> to an integer.
@@ -78,11 +78,11 @@ MinimumInteger:
     ;; See: <FacToInteger>
     ;; Also: POSINT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc FacToNonnegativeInteger
-    .if checkType
-        jsr CHKNUM
-    .endif
-    lda FacSign
-    bmi FacToInteger::FailUnlessEqual
+        .if checkType
+            jsr CHKNUM
+        .endif
+        lda FacSign
+        bmi FacToInteger::FailUnlessEqual
     .endproc
 
     ;; Converts <Fac> to a signed integer after the exponent and boundary checks.
@@ -101,22 +101,22 @@ MinimumInteger:
     ;; See: <Float::Compare>, <MinimumInteger>, <Float::ToLongInteger>
     ;; Also: AYINT (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc FacToInteger
-    lda FacExponent
-    cmp #$90
-    bcc ToLongInteger
-    lda #<MinimumInteger
-    ldy #>MinimumInteger
-    jsr Float::Compare
+        lda FacExponent
+        cmp #$90
+        bcc ToLongInteger
+        lda #<MinimumInteger
+        ldy #>MinimumInteger
+        jsr Float::Compare
 
-;; A nonzero result (Compare unequal, or <FacSign> negative) goes to ILLEGAL QUANTITY.
-;; Also: NONONO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-FailUnlessEqual:
-    bne IllegalQuantityError
+        ;; A nonzero result (Compare unequal, or <FacSign> negative) goes to ILLEGAL QUANTITY.
+        ;; Also: NONONO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        FailUnlessEqual:
+        bne IllegalQuantityError
 
-;; Converts <Fac> without checking its type, sign or range.
-;; See: <Float::ToLongInteger>
-;; Also: QINTGO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-ToLongInteger:
-    jmp Float::ToLongInteger
+        ;; Converts <Fac> without checking its type, sign or range.
+        ;; See: <Float::ToLongInteger>
+        ;; Also: QINTGO (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        ToLongInteger:
+        jmp Float::ToLongInteger
     .endproc
 .endmacro

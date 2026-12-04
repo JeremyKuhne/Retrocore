@@ -172,7 +172,7 @@ TEXT_WRITE_PROTECTED = 10
 ;; Escape chooses another name; at the retry or completion prompt it leads to a reboot. The greeting program itself
 ;; must be on the target disk.
 .proc MasterCreate
-.assert * = $0800, "MASTER CREATE starts at $0800."
+    .assert * = $0800, "MASTER CREATE starts at $0800."
     lda #TITLE_ROW
     jsr ClearScreenAtRow
     jsr ConnectConsole
@@ -198,7 +198,7 @@ TEXT_WRITE_PROTECTED = 10
     jsr PrintMessage
     jmp Reboot
 
-ValidateImage:
+    ValidateImage:
     lda ImageFileNameAddress
     eor ImageWriteStartAddress+1
     eor #IMAGE_CHECK
@@ -210,12 +210,12 @@ ValidateImage:
     sta ImageBootVolume             ; the boot RWTS accepts any disk volume
     beq GetName                     ; always
 
-InvalidImage:
+    InvalidImage:
     lda #TEXT_INVALID_IMAGE
     jsr PrintMessage
     jmp Reboot
 
-GetName:
+    GetName:
     lda #PROMPT_ROW
     jsr ClearScreenAtRow
     lda #TEXT_NAME_PROMPT
@@ -225,13 +225,13 @@ GetName:
     bcs GetName
     ldy #NAME_LENGTH-1
 
-CopyName:
+    CopyName:
     lda NameBuffer,y
     sta ImageFileName,y
     dey
     bpl CopyName
 
-AskForDisk:
+    AskForDisk:
     lda #SUMMARY_ROW
     jsr ClearScreenAtRow
     lda #TEXT_NAME_SUMMARY
@@ -253,14 +253,14 @@ AskForDisk:
     asl a                           ; status bit 6: a drive error
     bcc WriteProtected
 
-WriteError:
+    WriteError:
     lda #TEXT_WRITE_ERROR
     bne ShowWriteError              ; always
 
-WriteProtected:
+    WriteProtected:
     lda #TEXT_WRITE_PROTECTED
 
-ShowWriteError:
+    ShowWriteError:
     jsr PrintMessage
     lda #TEXT_RETRY
     jsr PrintMessage
@@ -270,15 +270,15 @@ ShowWriteError:
     jsr ClearScreenAtRow
     jmp AskForDisk
 
-Exit:
+    Exit:
     lda #PROMPT_ROW
     jsr ClearScreenAtRow
 
-Reboot:
+    Reboot:
     lda #TEXT_REBOOT
     jsr PrintMessage
 
-WaitToBoot:
+    WaitToBoot:
     jsr WaitForReturnOrEscape
     bcs WaitToBoot
 
@@ -294,7 +294,7 @@ WaitToBoot:
     sta Pointer
     jmp (Pointer)
 
-Written:
+    Written:
     lda #SUCCESS_ROW
     jsr ClearScreenAtRow
     lda #TEXT_SUCCESS
@@ -315,7 +315,7 @@ Written:
     lda MessagePointers+1,x
     sta Pointer+1
 
-Next:
+    Next:
     ldy #0
     lda (Pointer),y
     pha
@@ -328,7 +328,7 @@ Next:
     inc Pointer+1
     bne Next
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -347,7 +347,7 @@ Done:
     lda #BLANK
     ldx #0
 
-Next:
+    Next:
     jsr CharacterOut
     cpx #NAME_LENGTH
     beq Done
@@ -355,7 +355,7 @@ Next:
     inx
     bne Next
 
-Done:
+    Done:
     lda #KEY_RETURN
     jmp CharacterOut
 .endproc
@@ -385,10 +385,10 @@ Done:
     beq Done                        ; CMP leaves the carry set on equality
     bne WaitForReturnOrEscape
 
-Return:
+    Return:
     clc
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -404,7 +404,7 @@ Done:
     stx Pointer
     ldy #0
 
-SkipSpaces:
+    SkipSpaces:
     lda InputBuffer,y
     iny
     cmp #BLANK
@@ -413,7 +413,7 @@ SkipSpaces:
     bcc Failed
     ldx #0
 
-Copy:
+    Copy:
     sta NameBuffer,x
     inx
     cpx #NAME_LENGTH
@@ -428,20 +428,20 @@ Copy:
     iny
     bne Copy
 
-Failed:
+    Failed:
     sec
     rts
 
-Pad:
+    Pad:
     lda #BLANK
 
-PadNext:
+    PadNext:
     sta NameBuffer,x
     inx
     cpx #NAME_LENGTH
     bne PadNext
 
-Done:
+    Done:
     clc
     rts
 .endproc
@@ -467,7 +467,7 @@ Done:
 .proc TransferImage
     jsr PrepareRequest
 
-Sector:
+    Sector:
     lda #>Request
     ldy #<Request
     jsr RwtsJump
@@ -479,7 +479,7 @@ Sector:
     ldy #0
     inc RequestTrack
 
-NextSector:
+    NextSector:
     sty RequestSector
     inc RequestBufferHigh
     lda RequestBufferHigh
@@ -487,7 +487,7 @@ NextSector:
     bne Sector
     clc
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -513,10 +513,10 @@ Done:
     sta RequestTemplateDrive
     sta RequestTemplateLastDrive
 
-Copy:
+    Copy:
     ldy #REQUEST_LAST
 
-CopyByte:
+    CopyByte:
     lda RequestTemplate,y
     sta Request,y
     dey

@@ -36,17 +36,17 @@
     ldx #$00
     stx FacExtension
 
-;; Returns with a string's descriptor address in <FacMantissa3> and <FacMantissa4>; nothing in AppleSoft branches
-;; here, and the label is kept for its old name.
-;; Also: STRRTS (M6502)
-Return:
+    ;; Returns with a string's descriptor address in <FacMantissa3> and <FacMantissa4>; nothing in AppleSoft branches
+    ;; here, and the label is kept for its old name.
+    ;; Also: STRRTS (M6502)
+    Return:
     rts
 
     IntegerVariableValue
 
-;; A real variable: moves it into <Fac>. AppleSoft has no ST variable to test here, where Microsoft's source does.
-;; Also: QSTATV (M6502)
-LoadFloat:
+    ;; A real variable: moves it into <Fac>. AppleSoft has no ST variable to test here, where Microsoft's source does.
+    ;; Also: QSTATV (M6502)
+    LoadFloat:
     jmp Float::LoadFac
 .endproc
 

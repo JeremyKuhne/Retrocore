@@ -49,69 +49,69 @@ Location:
     rts
 
     ; The tests of where an item is.
-Carried:
+    Carried:
     lda Location
     cmp #CARRIED
     beq True
     bne False
-InRoom:
+    InRoom:
     lda Location
     cmp World::Room
     beq True
     bne False
-Available:
+    Available:
     lda Location
     cmp #CARRIED
     beq True
     cmp World::Room
     beq True
     bne False
-NotInRoom:
+    NotInRoom:
     lda Location
     cmp World::Room
     beq False
     bne True
-NotCarried:
+    NotCarried:
     lda Location
     cmp #CARRIED
     beq False
     bne True
-NotAvailable:
+    NotAvailable:
     lda Location
     cmp #CARRIED
     beq False
     cmp World::Room
     beq False
     bne True
-InPlay:
+    InPlay:
     lda Location
     beq False
     bne True
-OutOfPlay:
+    OutOfPlay:
     lda Location
     beq True
     bne False
-WhereItStarted:
+    WhereItStarted:
     jsr Original
     cmp Location
     beq True
     bne False
-Moved:
+    Moved:
     jsr Original
     cmp Location
     beq False
     bne True
 
     ; The exits most tests take, in the middle of them so each branch reaches.
-True:
+    True:
     sec
     rts
-False:
+    False:
     clc
     rts
 
     ; The test of the counter that is a signed number against a value from 0 to 2047, near the exits.
-CounterIs:
+    CounterIs:
     lda Actions::Counter
     cmp ValueLow
     bne False
@@ -121,58 +121,58 @@ CounterIs:
     beq True
 
     ; The tests of the player.
-PlayerIn:
+    PlayerIn:
     lda ValueHigh
     bne False
     lda World::Room
     cmp ValueLow
     beq True
     bne False
-PlayerNotIn:
+    PlayerNotIn:
     lda ValueHigh
     bne True
     lda World::Room
     cmp ValueLow
     beq False
     bne True
-CarriesSomething:
+    CarriesSomething:
     jsr World::CountCarried
     cmp #1
     rts
-CarriesNothing:
+    CarriesNothing:
     jsr World::CountCarried
     cmp #0
     beq True
     bne False
 
     ; The tests of a flag.
-FlagSet:
+    FlagSet:
     lda ValueLow
     jmp Flags::Test
-FlagClear:
+    FlagClear:
     lda ValueLow
     jsr Flags::Test
     bcs False
     bcc True
 
     ; The counter's other tests.
-CounterAtMost:
+    CounterAtMost:
     jmp IsCounterAtMost
-CounterAbove:
+    CounterAbove:
     jsr IsCounterAtMost
     bcs False
     bcc True
 
-;; Each type's test, as its address less 1 for the `rts` that goes there. Type 0, a parameter, is never tested.
-Tests:
+    ;; Each type's test, as its address less 1 for the `rts` that goes there. Type 0, a parameter, is never tested.
+    Tests:
     .word True - 1, Carried - 1, InRoom - 1, Available - 1, PlayerIn - 1
     .word NotInRoom - 1, NotCarried - 1, PlayerNotIn - 1, FlagSet - 1, FlagClear - 1
     .word CarriesSomething - 1, CarriesNothing - 1, NotAvailable - 1, InPlay - 1, OutOfPlay - 1
     .word CounterAtMost - 1, CounterAbove - 1, WhereItStarted - 1, Moved - 1, CounterIs - 1
 
-;; The number of types with a test; the types above them always hold.
-TEST_COUNT = 20
-.assert * - Tests = TEST_COUNT * 2, "Tests has a test for each type."
+    ;; The number of types with a test; the types above them always hold.
+    TEST_COUNT = 20
+    .assert * - Tests = TEST_COUNT * 2, "Tests has a test for each type."
 .endproc
 
 ;; Tells whether the counter, a signed number, is at most a condition's value, from 0 to 2047.
@@ -187,10 +187,10 @@ TEST_COUNT = 20
     cmp ValueLow
     bcc AtMost
     beq AtMost
-Above:
+    Above:
     clc
     rts
-AtMost:
+    AtMost:
     sec
     rts
 .endproc
@@ -208,7 +208,7 @@ AtMost:
     ldy ValueLow
     lda (TablePointer),y
     rts
-NoItem:
+    NoItem:
     lda #0
     rts
 .endproc

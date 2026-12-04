@@ -161,7 +161,7 @@ QuestionMark:
     bcc Retype
     jmp Lines::Stop
 
-Retype:
+    Retype:
     ; Put back the noun stack and the 6502's stack INPUT had, print RETYPE LINE and ?, and read the line again.
     ldx Accumulator+1
     txs
@@ -198,8 +198,8 @@ Retype:
 .proc InputNumber
     ldy #<Messages::QuestionMark
 
-;; Also: READNUMLINE (UNKN)
-ReadLine:
+    ;; Also: READNUMLINE (UNKN)
+    ReadLine:
     jsr PrintMessage
 
     ; Keep the noun stack and the 6502's stack, for RETYPE LINE.
@@ -243,7 +243,7 @@ ReadLine:
     ldy TextIndex
     asl a
 
-SkipToNumber:
+    SkipToNumber:
     ; Step over the tokens before the next number, keeping the last one in Accumulator.
     sta Accumulator
     iny
@@ -272,7 +272,7 @@ SkipToNumber:
     bne Assign
     jsr Operators::Negate
 
-Assign:
+    Assign:
     jmp Statements::AssignNumber
 .endproc
 

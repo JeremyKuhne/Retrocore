@@ -107,8 +107,8 @@ TypedFormat = $44
     bne Offset
     dey
 
-;; Also: REL2 (A2RM78)
-Offset:
+    ;; Also: REL2 (A2RM78)
+    Offset:
     dex
     txa
     clc
@@ -117,14 +117,14 @@ Offset:
     bpl Page
     iny
 
-;; The high byte must say the offset fits in a signed byte: 0, or $FF for a branch backward.
-;; Also: REL3 (A2RM78)
-Page:
+    ;; The high byte must say the offset fits in a signed byte: 0, or $FF for a branch backward.
+    ;; Also: REL3 (A2RM78)
+    Page:
     tya
     sbc ProgramCounterHigh
 
-;; Also: ERR3 (A2RM78)
-ToError:
+    ;; Also: ERR3 (A2RM78)
+    ToError:
     bne Error
     ; Falls into StoreInstruction.
 .endproc
@@ -138,13 +138,13 @@ ToError:
 ;; Also: FINDOP (A2RM78)
 .proc StoreInstruction
 
-;; The instruction as assembled: the opcode, then the operand.
-Instruction = Address1High
+    ;; The instruction as assembled: the opcode, then the operand.
+    Instruction = Address1High
 
     ldy OperandLength
 
-;; Also: FNDOP2 (A2RM78)
-NextByte:
+    ;; Also: FNDOP2 (A2RM78)
+    NextByte:
     lda Instruction,y
     sta (ProgramCounter),y
     dey
@@ -173,17 +173,17 @@ NextByte:
     jsr Commands::RunCommand
     ldy CommandPosition
 
-;; Reads a number and the key after it.
-;; In: Y = the place in <InputBuffer>
-;; Also: FAKEMON (A2RM78)
-ReadNumber:
+    ;; Reads a number and the key after it.
+    ;; In: Y = the place in <InputBuffer>
+    ;; Also: FAKEMON (A2RM78)
+    ReadNumber:
     jsr ReadHexNumber
     sty CommandPosition
     ldy #COMMAND_KEY_COUNT
 
-;; Looks the key up in <Commands::Keys>, from the end.
-;; Also: FAKEMON2 (A2RM78)
-FindKey:
+    ;; Looks the key up in <Commands::Keys>, from the end.
+    ;; Also: FAKEMON2 (A2RM78)
+    FindKey:
     dey
     bmi Restart
     cmp Commands::Keys,y
@@ -208,8 +208,8 @@ FindKey:
 ;; Also: TRYNEXT (A2RM78)
 .proc FindOpcode
 
-;; The opcode being tried.
-Opcode = Address1High
+    ;; The opcode being tried.
+    Opcode = Address1High
 
     lda Opcode
     jsr Disassembler::Decode::Opcode
@@ -227,14 +227,14 @@ Opcode = Address1High
     cpy #RELATIVE_FORMAT
     beq Branch
 
-;; Also: NREL (A2RM78)
-CompareFormat:
+    ;; Also: NREL (A2RM78)
+    CompareFormat:
     cmp Disassembler::FormatBits
     beq StoreInstruction
 
-;; The next opcode, then the two-byte format once.
-;; Also: NEXTOP (A2RM78)
-NextOpcode:
+    ;; The next opcode, then the two-byte format once.
+    ;; Also: NEXTOP (A2RM78)
+    NextOpcode:
     dec Opcode
     bne FindOpcode
     inc TypedFormat
@@ -254,10 +254,10 @@ NextOpcode:
 .proc Error
     ldy CommandPosition
 
-;; Shows where the line went wrong, under the character before the place in Y.
-;; In: Y = the place in <InputBuffer>
-;; Also: ERR2 (A2RM78)
-AtY:
+    ;; Shows where the line went wrong, under the character before the place in Y.
+    ;; In: Y = the place in <InputBuffer>
+    ;; Also: ERR2 (A2RM78)
+    AtY:
     tya
     tax
     jsr PrintBlanks
@@ -297,9 +297,9 @@ AtY:
     jsr ReadHexNumber
     cmp #COLON_CODE
 
-;; An error unless the character after the address is the colon, and an address came before it.
-;; Also: ERR4 (A2RM78)
-ToError:
+    ;; An error unless the character after the address is the colon, and an address came before it.
+    ;; Also: ERR4 (A2RM78)
+    ToError:
     bne Error::AtY
     txa
     beq Error::AtY
@@ -313,19 +313,19 @@ ToError:
 ;; Also: SPACE (A2RM78)
 .proc ParseMnemonic
 
-;; The mnemonic's letters left to read.
-LettersLeft = Address1High
+    ;; The mnemonic's letters left to read.
+    LettersLeft = Address1High
 
     lda #MNEMONIC_LETTERS
     sta LettersLeft
 
-;; Also: NXTMN (A2RM78)
-NextLetter:
+    ;; Also: NXTMN (A2RM78)
+    NextLetter:
     jsr NextNonBlank
 
-;; Turns the letter into its 5-bit code, in A's top bits.
-;; Also: NXTM (A2RM78)
-LetterCode:
+    ;; Turns the letter into its 5-bit code, in A's top bits.
+    ;; Also: NXTM (A2RM78)
+    LetterCode:
     asl a
     sbc #LETTER_OFFSET
     cmp #FIRST_LETTER_CODE
@@ -334,9 +334,9 @@ LetterCode:
     asl a
     ldx #LETTER_BITS - 1
 
-;; Shifts the letter's bits into the packed mnemonic; after the last letter, one bit more.
-;; Also: NXTM2 (A2RM78)
-PackBits:
+    ;; Shifts the letter's bits into the packed mnemonic; after the last letter, one bit more.
+    ;; Also: NXTM2 (A2RM78)
+    PackBits:
     asl a
     rol Address4
     rol Address4High
@@ -365,9 +365,9 @@ PackBits:
 .proc ParseOperand
     ldx #FORMAT_POSITIONS - 1
 
-;; Looks for the position's first character.
-;; Also: FORM2 (A2RM78)
-NextPosition:
+    ;; Looks for the position's first character.
+    ;; Also: FORM2 (A2RM78)
+    NextPosition:
     jsr NextNonBlank
     sty CommandPosition
     cmp FormatCharacter1,x
@@ -381,19 +381,19 @@ NextPosition:
     beq BackUp
     ldy CommandPosition
 
-;; No match: a 0 bit, and the character read again.
-;; Also: FORM3 (A2RM78)
-NoMatch:
+    ;; No match: a 0 bit, and the character read again.
+    ;; Also: FORM3 (A2RM78)
+    NoMatch:
     clc
 
-;; Backs up a character, so that the next position reads it.
-;; Also: FORM4 (A2RM78)
-BackUp:
+    ;; Backs up a character, so that the next position reads it.
+    ;; Also: FORM4 (A2RM78)
+    BackUp:
     dey
 
-;; Shifts the bit into the format; at the number's position, reads the number.
-;; Also: FORM5 (A2RM78)
-ShiftBit:
+    ;; Shifts the bit into the format; at the number's position, reads the number.
+    ;; Also: FORM5 (A2RM78)
+    ShiftBit:
     rol TypedFormat
     cpx #NUMBER_POSITION
     bne NextFormatPosition
@@ -402,16 +402,16 @@ ShiftBit:
     beq StoreLength
     inx
 
-;; Stores the length: <ReadHexNumber> leaves X 1 after a digit and 0 for none, and a high byte makes it 2.
-;; Also: FORM6 (A2RM78)
-StoreLength:
+    ;; Stores the length: <ReadHexNumber> leaves X 1 after a digit and 0 for none, and a high byte makes it 2.
+    ;; Also: FORM6 (A2RM78)
+    StoreLength:
     stx TypedLength
     ldx #NUMBER_POSITION
     dey
 
-;; The next position. Storing X each time leaves <Address1High> 0 after the last.
-;; Also: FORM7 (A2RM78)
-NextFormatPosition:
+    ;; The next position. Storing X each time leaves <Address1High> 0 after the last.
+    ;; Also: FORM7 (A2RM78)
+    NextFormatPosition:
     stx Address1High
     dex
     bpl NextPosition
@@ -427,9 +427,9 @@ NextFormatPosition:
     beq StoreFormat
     ora #OPERAND_DOLLAR
 
-;; Stores the format; a comment or the end of the line must follow.
-;; Also: FORM8 (A2RM78)
-StoreFormat:
+    ;; Stores the format; a comment or the end of the line must follow.
+    ;; Also: FORM8 (A2RM78)
+    StoreFormat:
     sta TypedFormat
     sty CommandPosition
     lda InputBuffer,y
@@ -438,9 +438,9 @@ StoreFormat:
     cmp #CARRIAGE_RETURN | $80
     bne ReadLine::ToError
 
-;; Goes to <FindOpcode>.
-;; Also: FORM9 (A2RM78)
-ToFind:
+    ;; Goes to <FindOpcode>.
+    ;; Also: FORM9 (A2RM78)
+    ToFind:
     jmp FindOpcode
 .endproc
 
@@ -468,7 +468,7 @@ ToFind:
 ;; Errors: jumps to <Float::OverflowJump> as <Float::ToInteger> does
 ;; Also: FIX1 (A2RM78)
 .proc ShiftTowardInteger
-.assert * = $F63D, "Float::ShiftTowardInteger must stay at $F63D, where FIX1 is."
+    .assert * = $F63D, "Float::ShiftTowardInteger must stay at $F63D, where FIX1 is."
     jsr ShiftRight
     ; Falls into ToInteger.
 .endproc
@@ -489,7 +489,7 @@ ToFind:
 ;; See: <Float::FromInteger>
 ;; Also: FIX (A2RM78)
 .proc ToInteger
-.assert * = $F640, "Float::ToInteger must stay at $F640, where programs call FIX."
+    .assert * = $F640, "Float::ToInteger must stay at $F640, where programs call FIX."
     lda Exponent1
     bpl Zero
     cmp #INTEGER_EXPONENT
@@ -504,14 +504,14 @@ ToFind:
     bne Done
     inc Mantissa1
 
-;; Also: FIXRTS (A2RM78)
-Done:
+    ;; Also: FIXRTS (A2RM78)
+    Done:
     rts
 
-;; Returns 0: clears <Float::Mantissa1> and <Float::Mantissa1>+1.
-;; Out: A = 0
-;; Also: UNDFL (A2RM78)
-Zero:
+    ;; Returns 0: clears <Float::Mantissa1> and <Float::Mantissa1>+1.
+    ;; Out: A = 0
+    ;; Also: UNDFL (A2RM78)
+    Zero:
     lda #0
     sta Mantissa1
     sta Mantissa1 + 1
@@ -531,7 +531,7 @@ Zero:
 ;; At $F666.
 ;; Also: MINIASM (UNKN)
 .proc Run
-.assert * = $F666, "MiniAssembler::Run must stay at $F666, where F666G starts it."
+    .assert * = $F666, "MiniAssembler::Run must stay at $F666, where F666G starts it."
     jmp Restart
 .endproc
 

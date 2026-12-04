@@ -94,9 +94,9 @@ RELEASE_DELAY = 11
     ora #COMMAND_LISTEN
     jsr Rs232::Pause
 
-;; Sends the command in A, first sending a byte still waiting, with EOI.
-;; Also: LIST1 (KV20, MTV)
-SendCommand:
+    ;; Sends the command in A, first sending a byte still waiting, with EOI.
+    ;; Also: LIST1 (KV20, MTV)
+    SendCommand:
     pha
     bit CharacterWaiting
     bpl NoneWaiting
@@ -108,13 +108,13 @@ SendCommand:
     lsr CharacterWaiting
     lsr EndOfFile
 
-;; Puts the command in <BufferedCharacter> and releases DATA.
-;;
-;; The compare that follows was meant to release CLK too before UNLISTEN, but <ReleaseData> has just loaded A with
-;; VIA 2's peripheral control, so A is never <COMMAND_UNLISTEN> and CLK stays pulled. Nothing is lost: CLK would be
-;; pulled again at once, and <Unlisten> releases every line when the command is sent.
-;; Also: LIST2 (KV20)
-NoneWaiting:
+    ;; Puts the command in <BufferedCharacter> and releases DATA.
+    ;;
+    ;; The compare that follows was meant to release CLK too before UNLISTEN, but <ReleaseData> has just loaded A with
+    ;; VIA 2's peripheral control, so A is never <COMMAND_UNLISTEN> and CLK stays pulled. Nothing is lost: CLK would be
+    ;; pulled again at once, and <Unlisten> releases every line when the command is sent.
+    ;; Also: LIST2 (KV20)
+    NoneWaiting:
     pla
     sta BufferedCharacter
     jsr ReleaseData
@@ -122,9 +122,9 @@ NoneWaiting:
     bne PullAtn
     jsr ReleaseClock
 
-;; Pulls ATN, so that every device listens for the command.
-;; Also: LIST5 (KV20)
-PullAtn:
+    ;; Pulls ATN, so that every device listens for the command.
+    ;; Also: LIST5 (KV20)
+    PullAtn:
     lda Via1PortA
     ora #VIA1_SERIAL_ATN
     sta Via1PortA
@@ -170,23 +170,23 @@ PullAtn:
     bit EndOfFile
     bpl WaitReady
 
-;; EOI: waits for the listeners to release DATA, ready for the byte, and then hold back, so they see the wait...
-;; Also: ISR02 (KV20)
-EoiReleased:
+    ;; EOI: waits for the listeners to release DATA, ready for the byte, and then hold back, so they see the wait...
+    ;; Also: ISR02 (KV20)
+    EoiReleased:
     jsr ReadLines
     lsr a
     bcc EoiReleased
 
-;; ...and for a listener to pull DATA again, which acknowledges the EOI.
-;; Also: ISR03 (KV20)
-EoiAcknowledged:
+    ;; ...and for a listener to pull DATA again, which acknowledges the EOI.
+    ;; Also: ISR03 (KV20)
+    EoiAcknowledged:
     jsr ReadLines
     lsr a
     bcs EoiAcknowledged
 
-;; Waits for the listeners to release DATA, ready for the byte, then pulls CLK to start it.
-;; Also: NOEOI (KV20)
-WaitReady:
+    ;; Waits for the listeners to release DATA, ready for the byte, then pulls CLK to start it.
+    ;; Also: NOEOI (KV20)
+    WaitReady:
     jsr ReadLines
     lsr a
     bcc WaitReady
@@ -194,9 +194,9 @@ WaitReady:
     lda #BITS_PER_BYTE
     sta BitCount
 
-;; Each bit, low bit first. DATA must be released when a bit starts: a listener pulling it is a timeout.
-;; Also: ISR01 (KV20)
-NextBit:
+    ;; Each bit, low bit first. DATA must be released when a bit starts: a listener pulling it is a timeout.
+    ;; Also: ISR01 (KV20)
+    NextBit:
     lda Via1PortA
     cmp Via1PortA
     bne NextBit                     ; until two reads agree
@@ -208,14 +208,14 @@ NextBit:
     jsr PullData
     bne ClockBit                    ; always: PullData leaves A nonzero
 
-;; A 1: DATA released.
-;; Also: ISRHI (KV20)
-BitOne:
+    ;; A 1: DATA released.
+    ;; Also: ISRHI (KV20)
+    BitOne:
     jsr ReleaseData
 
-;; Releases CLK while the bit is valid, then in one write releases DATA and pulls CLK for the next.
-;; Also: ISRCLK (KV20)
-ClockBit:
+    ;; Releases CLK while the bit is valid, then in one write releases DATA and pulls CLK for the next.
+    ;; Also: ISRCLK (KV20)
+    ClockBit:
     jsr ReleaseClock
     nop
     nop
@@ -230,9 +230,9 @@ ClockBit:
     lda #MILLISECOND_TIMER_HIGH
     sta Via2Timer2High
 
-;; Waits up to a millisecond for a listener to pull DATA, which accepts the byte.
-;; Also: ISR04 (KV20)
-WaitAccepted:
+    ;; Waits up to a millisecond for a listener to pull DATA, which accepts the byte.
+    ;; Also: ISR04 (KV20)
+    WaitAccepted:
     lda Via2InterruptFlags
     and #TIMER_2_DONE
     bne BusError::Timeout
@@ -259,14 +259,14 @@ WaitAccepted:
     lda #STATUS_DEVICE_NOT_PRESENT
     .byte OPCODE_BIT                ; skips Timeout's LDA
 
-;; ORs in both timeout bits: a listener did not answer. Commodore's listing calls it a framing error.
-;; Also: FRMERR (KV20)
-Timeout:
+    ;; ORs in both timeout bits: a listener did not answer. Commodore's listing calls it a framing error.
+    ;; Also: FRMERR (KV20)
+    Timeout:
     lda #STATUS_WRITE_TIMEOUT | STATUS_READ_TIMEOUT
 
-;; ORs the bits in A into <IoStatus> and releases the lines.
-;; Also: CSBERR (KV20)
-SetStatus:
+    ;; ORs the bits in A into <IoStatus> and releases the lines.
+    ;; Also: CSBERR (KV20)
+    SetStatus:
     jsr Channels::ReadStatus::SetStatus
     cli
     clc
@@ -326,9 +326,9 @@ SetStatus:
     jsr ReleaseAtn
     jsr ReleaseClock
 
-;; Waits for the talker to pull CLK low.
-;; Also: TKATN1 (KV20)
-WaitForTalker:
+    ;; Waits for the talker to pull CLK low.
+    ;; Also: TKATN1 (KV20)
+    WaitForTalker:
     jsr ReadLines
     bcs WaitForTalker
     cli
@@ -352,16 +352,16 @@ WaitForTalker:
     ror CharacterWaiting
     bne Buffer                      ; always: CharacterWaiting is $80 or more
 
-;; Sends the byte already waiting.
-;; Also: CI2 (KV20)
-SendPrevious:
+    ;; Sends the byte already waiting.
+    ;; Also: CI2 (KV20)
+    SendPrevious:
     pha
     jsr SendBufferedByte
     pla
 
-;; Keeps A in <BufferedCharacter>, until the next byte or <Unlisten>.
-;; Also: CI4 (KV20)
-Buffer:
+    ;; Keeps A in <BufferedCharacter>, until the next byte or <Unlisten>.
+    ;; Also: CI4 (KV20)
+    Buffer:
     sta BufferedCharacter
     clc
     rts
@@ -407,15 +407,15 @@ Buffer:
 .proc ReleaseLines
     jsr ReleaseAtn
 
-;; The wait, then CLK and DATA released.
-;; Also: DLADLH (KV20)
-ClockAndData:
+    ;; The wait, then CLK and DATA released.
+    ;; Also: DLADLH (KV20)
+    ClockAndData:
     txa
     ldx #RELEASE_DELAY
 
-;; The wait.
-;; Also: DLAD00 (KV20)
-Delay:
+    ;; The wait.
+    ;; Also: DLAD00 (KV20)
+    Delay:
     dex
     bne Delay
     tax
@@ -442,22 +442,22 @@ Delay:
     sta BitCount                    ; 0 until the EOI wait has been seen
     jsr ReleaseClock
 
-;; Waits for the talker to release CLK, then releases DATA: ready for the byte.
-;; Also: ACP00A (KV20)
-WaitForTalker:
+    ;; Waits for the talker to release CLK, then releases DATA: ready for the byte.
+    ;; Also: ACP00A (KV20)
+    WaitForTalker:
     jsr ReadLines
     bcc WaitForTalker
     jsr ReleaseData
 
-;; Times the talker's wait, 256 counts at least.
-;; Also: EOIACP (KV20)
-StartTimer:
+    ;; Times the talker's wait, 256 counts at least.
+    ;; Also: EOIACP (KV20)
+    StartTimer:
     lda #EOI_TIMER_HIGH
     sta Via2Timer2High
 
-;; Until the talker pulls CLK or the time is up.
-;; Also: ACP00 (KV20)
-WaitForClock:
+    ;; Until the talker pulls CLK or the time is up.
+    ;; Also: ACP00 (KV20)
+    WaitForClock:
     lda Via2InterruptFlags
     and #TIMER_2_DONE
     bne TimedOut
@@ -465,17 +465,17 @@ WaitForClock:
     bcs WaitForClock
     bcc ReadBits
 
-;; Out of time a second time: a read timeout.
-;; Also: ACP00B (KV20)
-TimedOut:
+    ;; Out of time a second time: a read timeout.
+    ;; Also: ACP00B (KV20)
+    TimedOut:
     lda BitCount
     beq Eoi
     lda #STATUS_READ_TIMEOUT
     jmp BusError::SetStatus
 
-;; Out of time the first time: EOI. Acknowledges it by pulsing DATA, and waits for the byte again.
-;; Also: ACP00C (KV20)
-Eoi:
+    ;; Out of time the first time: EOI. Acknowledges it by pulsing DATA, and waits for the byte again.
+    ;; Also: ACP00C (KV20)
+    Eoi:
     jsr PullData
     jsr ReleaseLines::ClockAndData
     lda #STATUS_END_OF_FILE
@@ -483,15 +483,15 @@ Eoi:
     inc BitCount
     bne StartTimer                  ; always: BitCount is now 1
 
-;; The talker has pulled CLK: eight bits follow.
-;; Also: ACP01 (KV20)
-ReadBits:
+    ;; The talker has pulled CLK: eight bits follow.
+    ;; Also: ACP01 (KV20)
+    ReadBits:
     lda #BITS_PER_BYTE
     sta BitCount
 
-;; Each bit, as the talker releases CLK: DATA, into <ReceivedByte>'s top.
-;; Also: ACP03 (KV20)
-WaitClockHigh:
+    ;; Each bit, as the talker releases CLK: DATA, into <ReceivedByte>'s top.
+    ;; Also: ACP03 (KV20)
+    WaitClockHigh:
     lda Via1PortA
     cmp Via1PortA
     bne WaitClockHigh               ; until two reads agree
@@ -500,9 +500,9 @@ WaitClockHigh:
     lsr a                           ; carry = DATA
     ror ReceivedByte
 
-;; And CLK pulled again, before the next bit.
-;; Also: ACP03A (KV20)
-WaitClockLow:
+    ;; And CLK pulled again, before the next bit.
+    ;; Also: ACP03A (KV20)
+    WaitClockLow:
     lda Via1PortA
     cmp Via1PortA
     bne WaitClockLow
@@ -517,9 +517,9 @@ WaitClockLow:
     beq Done
     jsr ReleaseLines::ClockAndData
 
-;; Returns the byte, with interrupts on.
-;; Also: ACP04 (KV20)
-Done:
+    ;; Returns the byte, with interrupts on.
+    ;; Also: ACP04 (KV20)
+    Done:
     lda ReceivedByte
     cli
     clc
@@ -554,9 +554,9 @@ Done:
     lda #MILLISECOND_TIMER_HIGH
     sta Via2Timer2High
 
-;; Until the timer runs out.
-;; Also: W1MS1 (KV20)
-Wait:
+    ;; Until the timer runs out.
+    ;; Also: W1MS1 (KV20)
+    Wait:
     lda Via2InterruptFlags
     and #TIMER_2_DONE
     beq Wait

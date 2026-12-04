@@ -112,28 +112,28 @@ STATUS_BREAK = %10000000
     bcc Parity
     dex
 
-;; Adds the bit to the parity; after the data, goes on to the parity bit.
-;; Also: RST005 (KV20)
-Parity:
+    ;; Adds the bit to the parity; after the data, goes on to the parity bit.
+    ;; Also: RST005 (KV20)
+    Parity:
     txa
     eor SendParity
     sta SendParity
     dec SendBitCount
     beq ParityBit
 
-;; Sets <NextBit> from the bit in X.
-;; Also: RSTEXT (KV20)
-SetBit:
+    ;; Sets <NextBit> from the bit in X.
+    ;; Also: RSTEXT (KV20)
+    SetBit:
     txa
     and #SEND_LINE_HIGH
     sta NextBit
     rts
 
-;; After the data, the parity bit <Command> asks for: none, odd, even, mark or space. X is a 0 here, which becomes
-;; a 1 at <SendNextBit::Flip>, but only if the byte's bits past the word are 0s: the count's last shift takes the
-;; next bit, and adds it to the parity too, so a word shorter than 8 bits needs its unused bits clear.
-;; Also: RST010 (KV20)
-ParityBit:
+    ;; After the data, the parity bit <Command> asks for: none, odd, even, mark or space. X is a 0 here, which becomes
+    ;; a 1 at <SendNextBit::Flip>, but only if the byte's bits past the word are 0s: the count's last shift takes the
+    ;; next bit, and adds it to the parity too, so a word shorter than 8 bits needs its unused bits clear.
+    ;; Also: RST010 (KV20)
+    ParityBit:
     lda #COMMAND_PARITY
     bit Command
     beq NoParity
@@ -144,42 +144,42 @@ ParityBit:
     lda SendParity
     bne StopBits
 
-;; The bit is a 1.
-;; Also: RSWEXT (KV20)
-Flip:
+    ;; The bit is a 1.
+    ;; Also: RSWEXT (KV20)
+    Flip:
     dex
 
-;; The parity bit, then one or two stop bits, as <Control>'s bit 7 says.
-;; Also: RSPEXT (KV20)
-StopBits:
+    ;; The parity bit, then one or two stop bits, as <Control>'s bit 7 says.
+    ;; Also: RSPEXT (KV20)
+    StopBits:
     dec SendBitCount
     lda Control
     bpl SetBit
     dec SendBitCount
     bne SetBit                      ; always: the count is negative
 
-;; No parity: the first stop bit, a 1, takes the parity bit's place.
-;; Also: RSPNO (KV20)
-NoParity:
+    ;; No parity: the first stop bit, a 1, takes the parity bit's place.
+    ;; Also: RSPNO (KV20)
+    NoParity:
     inc SendBitCount
     bne Flip                        ; always: the count is now 1
 
-;; Even: a 1 when the data has an odd number of 1s.
-;; Also: RST030 (KV20)
-Even:
+    ;; Even: a 1 when the data has an odd number of 1s.
+    ;; Also: RST030 (KV20)
+    Even:
     lda SendParity
     beq StopBits
     bne Flip
 
-;; Mark, always a 1, or space, always a 0.
-;; Also: RST040 (KV20)
-Fixed:
+    ;; Mark, always a 1, or space, always a 0.
+    ;; Also: RST040 (KV20)
+    Fixed:
     bvs StopBits
     bvc Flip
 
-;; A stop bit: a 1.
-;; Also: RST050 (KV20)
-StopBit:
+    ;; A stop bit: a 1.
+    ;; Also: RST050 (KV20)
+    StopBit:
     inc SendBitCount
     ldx #BIT_ONE
     bne SetBit
@@ -204,9 +204,9 @@ StopBit:
     bpl SendError
     bvc SendError::ClearToSendLost
 
-;; The parity cleared, a start bit next, and the word's bits to count; then the byte, if there is one.
-;; Also: RST060 (KV20)
-NoHandshake:
+    ;; The parity cleared, a start bit next, and the word's bits to count; then the byte, if there is one.
+    ;; Also: RST060 (KV20)
+    NoHandshake:
     lda #0
     sta SendParity
     sta NextBit
@@ -232,16 +232,16 @@ NoHandshake:
     lda #STATUS_NO_DSR
     .byte OPCODE_BIT                ; skips ClearToSendLost's LDA
 
-;; CTS missing: <STATUS_NO_CTS>.
-;; Also: CTSERR (KV20)
-ClearToSendLost:
+    ;; CTS missing: <STATUS_NO_CTS>.
+    ;; Also: CTSERR (KV20)
+    ClearToSendLost:
     lda #STATUS_NO_CTS
     ora Status
     sta Status
 
-;; Turns timer 1's interrupt off: nothing more is sent.
-;; Also: RSODNE (KV20)
-StopSending:
+    ;; Turns timer 1's interrupt off: nothing more is sent.
+    ;; Also: RSODNE (KV20)
+    StopSending:
     lda #SEND_INTERRUPT
     sta Via1InterruptEnable
     rts
@@ -260,16 +260,16 @@ StopSending:
     beq NotSeven
     dex
 
-;; Bit 6 takes two more off.
-;; Also: BIT010 (KV20)
-NotSeven:
+    ;; Bit 6 takes two more off.
+    ;; Also: BIT010 (KV20)
+    NotSeven:
     bvc Done
     dex
     dex
 
-;; Returns.
-;; Also: BIT020 (KV20)
-Done:
+    ;; Returns.
+    ;; Also: BIT020 (KV20)
+    Done:
     rts
 .endproc
 
@@ -305,20 +305,20 @@ Done:
     lsr ReceivedBit
     ror ReceivedByte
 
-;; Returns.
-;; Also: RSREXT (KV20)
-Return:
+    ;; Returns.
+    ;; Also: RSREXT (KV20)
+    Return:
     rts
 
-;; No parity bit: this bit is the first stop bit.
-;; Also: RSR018 (KV20)
-NoParity:
+    ;; No parity bit: this bit is the first stop bit.
+    ;; Also: RSR018 (KV20)
+    NoParity:
     dec ReceiveBitCount
 
-;; A stop bit must be a 1; a 0 is a break or a frame error. With two stop bits (<Control>'s bit 7, into carry), the
-;; first returns, and the second waits for the next byte.
-;; Also: RSR020 (KV20)
-StopBit:
+    ;; A stop bit must be a 1; a 0 is a break or a frame error. With two stop bits (<Control>'s bit 7, into carry), the
+    ;; first returns, and the second waits for the next byte.
+    ;; Also: RSR020 (KV20)
+    StopBit:
     lda ReceivedBit
     beq CheckStop
     lda Control
@@ -327,9 +327,9 @@ StopBit:
     adc ReceiveBitCount
     bne Return
 
-;; Waits for the next start bit: CB1's interrupt on, with <WaitingForStart> set, and timer 2's off.
-;; Also: RSRABL (KV20)
-Rearm:
+    ;; Waits for the next start bit: CB1's interrupt on, with <WaitingForStart> set, and timer 2's off.
+    ;; Also: RSRABL (KV20)
+    Rearm:
     lda #VIA_INTERRUPTS_ON | START_BIT_INTERRUPT
     sta Via1InterruptEnable
     sta WaitingForStart
@@ -337,17 +337,17 @@ Rearm:
     sta Via1InterruptEnable
     rts
 
-;; The start bit's middle: still a 1 there was noise, so wait again; a 0 starts the byte.
-;; Also: RSRTRT (KV20)
-StartBit:
+    ;; The start bit's middle: still a 1 there was noise, so wait again; a 0 starts the byte.
+    ;; Also: RSRTRT (KV20)
+    StartBit:
     lda ReceivedBit
     bne Rearm
     sta WaitingForStart
     rts
 
-;; The data bits are in: the byte goes in at <InputEnd>, unless the buffer is full.
-;; Also: RSR030 (KV20)
-StoreByte:
+    ;; The data bits are in: the byte goes in at <InputEnd>, unless the buffer is full.
+    ;; Also: RSR030 (KV20)
+    StoreByte:
     ldy InputEnd
     iny
     cpy InputStart
@@ -357,18 +357,18 @@ StoreByte:
     lda ReceivedByte
     ldx WordBits
 
-;; Shifts a shorter word down to bit 0, since its bits came in at the top.
-;; Also: RSR031 (KV20)
-Align:
+    ;; Shifts a shorter word down to bit 0, since its bits came in at the top.
+    ;; Also: RSR031 (KV20)
+    Align:
     cpx #LONGEST_WORD_BITS
     beq Store
     lsr a
     inx
     bne Align                       ; always
 
-;; Into the buffer; then the parity bit, as <Command> asks.
-;; Also: RSR032 (KV20)
-Store:
+    ;; Into the buffer; then the parity bit, as <Command> asks.
+    ;; Also: RSR032 (KV20)
+    Store:
     sta (InputBuffer),y
     lda #COMMAND_PARITY
     bit Command
@@ -382,36 +382,36 @@ Store:
     bvs Return
     .byte OPCODE_BIT                ; skips Even's BVC, to the error
 
-;; Data and parity bit with an even number of 1s.
-;; Also: RSR050 (KV20)
-Even:
+    ;; Data and parity bit with an even number of 1s.
+    ;; Also: RSR050 (KV20)
+    Even:
     bvc Return
     lda #STATUS_PARITY_ERROR
     .byte OPCODE_BIT                ; skips the LDAs below
 
-;; The buffer is full: <STATUS_OVERRUN>, and the byte is lost.
-;; Also: RECERR (KV20)
-Overrun:
+    ;; The buffer is full: <STATUS_OVERRUN>, and the byte is lost.
+    ;; Also: RECERR (KV20)
+    Overrun:
     lda #STATUS_OVERRUN
     .byte OPCODE_BIT
 
-;; A break: <STATUS_BREAK>.
-;; Also: BREAKE (KV20)
-Break:
+    ;; A break: <STATUS_BREAK>.
+    ;; Also: BREAKE (KV20)
+    Break:
     lda #STATUS_BREAK
     .byte OPCODE_BIT
 
-;; A frame error: <STATUS_FRAME_ERROR>. Every error ORs its bit into <Status> here and waits for the next byte.
-;; Also: FRAMEE (KV20)
-FrameError:
+    ;; A frame error: <STATUS_FRAME_ERROR>. Every error ORs its bit into <Status> here and waits for the next byte.
+    ;; Also: FRAMEE (KV20)
+    FrameError:
     lda #STATUS_FRAME_ERROR
     ora Status
     sta Status
     jmp Rearm
 
-;; A 0 stop bit: a break if the byte is all 0s, otherwise a frame error.
-;; Also: RSR060 (KV20)
-CheckStop:
+    ;; A 0 stop bit: a break if the byte is all 0s, otherwise a frame error.
+    ;; Also: RSR060 (KV20)
+    CheckStop:
     lda ReceivedByte
     bne FrameError
     beq Break
@@ -453,37 +453,37 @@ CheckStop:
     bpl DsrError
     bne Done
 
-;; Until nothing is being received.
-;; Also: CKO020 (KV20)
-WaitInputDone:
+    ;; Until nothing is being received.
+    ;; Also: CKO020 (KV20)
+    WaitInputDone:
     lda Via1InterruptEnable
     and #RECEIVE_INTERRUPT | START_BIT_INTERRUPT
     bne WaitInputDone
 
-;; Until CTS is off; then RTS raised.
-;; Also: CKO030 (KV20)
-WaitClearToSendOff:
+    ;; Until CTS is off; then RTS raised.
+    ;; Also: CKO030 (KV20)
+    WaitClearToSendOff:
     bit Via1PortB
     bvs WaitClearToSendOff
     lda Via1PortB
     ora #REQUEST_TO_SEND
     sta Via1PortB
 
-;; Waits for CTS, as long as DSR holds.
-;; Also: CKO040 (KV20)
-WaitClearToSend:
+    ;; Waits for CTS, as long as DSR holds.
+    ;; Also: CKO040 (KV20)
+    WaitClearToSend:
     bit Via1PortB
     bvs Done
     bmi WaitClearToSend
 
-;; DSR missing: <SendError>.
-;; Also: CKDSRX (KV20)
-DsrError:
+    ;; DSR missing: <SendError>.
+    ;; Also: CKDSRX (KV20)
+    DsrError:
     jsr SendError
 
-;; Carry clear.
-;; Also: CKO100 (KV20)
-Done:
+    ;; Carry clear.
+    ;; Also: CKO100 (KV20)
+    Done:
     clc
     rts
 .endproc
@@ -507,9 +507,9 @@ Done:
     bvc StartSender                 ; overflow = timer 1's interrupt, so sending
     rts
 
-;; Starts timer 1 at the bit time, free-running, with its interrupt on, and the first byte.
-;; Also: BSO110 (KV20)
-StartSender:
+    ;; Starts timer 1 at the bit time, free-running, with its interrupt on, and the first byte.
+    ;; Also: BSO110 (KV20)
+    StartSender:
     lda BitTime
     sta Via1Timer1
     lda BitTime+1
@@ -546,37 +546,37 @@ StartSender:
     bpl SelectOutput::DsrError
     beq Done
 
-;; Until nothing is being sent; then RTS dropped.
-;; Also: CKI010 (KV20)
-WaitOutputDone:
+    ;; Until nothing is being sent; then RTS dropped.
+    ;; Also: CKI010 (KV20)
+    WaitOutputDone:
     bit Via1InterruptEnable
     bvs WaitOutputDone
     lda Via1PortB
     and #<~REQUEST_TO_SEND
     sta Via1PortB
 
-;; Until the carrier, as the code tests it.
-;; Also: CKI020 (KV20)
-WaitCarrier:
+    ;; Until the carrier, as the code tests it.
+    ;; Also: CKI020 (KV20)
+    WaitCarrier:
     lda Via1PortB
     and #DATA_TERMINAL_READY
     beq WaitCarrier
 
-;; CB1's interrupt on: the receiver waits for a start bit.
-;; Also: CKI080 (KV20)
-EnableStartBit:
+    ;; CB1's interrupt on: the receiver waits for a start bit.
+    ;; Also: CKI080 (KV20)
+    EnableStartBit:
     lda #VIA_INTERRUPTS_ON | START_BIT_INTERRUPT
     sta Via1InterruptEnable
 
-;; Carry clear.
-;; Also: CKI090 (KV20)
-Done:
+    ;; Carry clear.
+    ;; Also: CKI090 (KV20)
+    Done:
     clc
     rts
 
-;; Turns the receiver on unless it is already on, waiting or receiving.
-;; Also: CKI100 (KV20)
-FullDuplex:
+    ;; Turns the receiver on unless it is already on, waiting or receiving.
+    ;; Also: CKI100 (KV20)
+    FullDuplex:
     lda Via1InterruptEnable
     and #RECEIVE_INTERRUPT | START_BIT_INTERRUPT
     beq EnableStartBit
@@ -596,9 +596,9 @@ FullDuplex:
     inc InputStart
     rts
 
-;; A = 0.
-;; Also: BSI010 (KV20)
-Empty:
+    ;; A = 0.
+    ;; Also: BSI010 (KV20)
+    Empty:
     lda #0
     rts
 .endproc
@@ -614,18 +614,18 @@ Empty:
     lda Via1InterruptEnable
     beq Done                        ; never: bit 7 reads as 1
 
-;; Until timers 1 and 2 are idle: nothing being sent or received.
-;; Also: RSPOFF (KV20)
-WaitDone:
+    ;; Until timers 1 and 2 are idle: nothing being sent or received.
+    ;; Also: RSPOFF (KV20)
+    WaitDone:
     lda Via1InterruptEnable
     and #SEND_INTERRUPT | RECEIVE_INTERRUPT
     bne WaitDone
     lda #START_BIT_INTERRUPT        ; bit 7 clear: off
     sta Via1InterruptEnable
 
-;; Restores A.
-;; Also: RSPOK (KV20)
-Done:
+    ;; Restores A.
+    ;; Also: RSPOK (KV20)
+    Done:
     pla
     rts
 .endproc

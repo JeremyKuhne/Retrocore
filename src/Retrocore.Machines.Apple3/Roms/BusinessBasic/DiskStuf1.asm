@@ -28,18 +28,18 @@ READ_LINE_LIMIT = 255
 ;; See: <InputLine>, <WriteConsoleCharacter>, <Files::CloseExecFile>
 ;; Also: INPUTLIN (BB13)
 .proc ReadLine
-;; The character that marks a cancelled line.
-BACKSLASH = $5C
-;; The console's control code that clears from the cursor to the end of the line.
-CLEAR_TO_LINE_END = 31
+    ;; The character that marks a cancelled line.
+    BACKSLASH = $5C
+    ;; The console's control code that clears from the cursor to the end of the line.
+    CLEAR_TO_LINE_END = 31
     txa
     sta Temporary                           ; the prompt, for a second try
     beq FromConsole
     jsr WriteConsoleCharacter
 
-;; Reads the line from the console, or from the `EXEC` file while one is open.
-;; Also: ILM (BB13)
-FromConsole:
+    ;; Reads the line from the console, or from the `EXEC` file while one is open.
+    ;; Also: ILM (BB13)
+    FromConsole:
     ldx ExecFile
     bne Files::ReadExecLine                 ; `EXEC` is running
     jsr Console::AttentionOff
@@ -50,9 +50,9 @@ FromConsole:
     sta TerminalPosition                    ; A = 0: the cursor is back at the left
     jsr Console::AttentionOn
 
-;; Cancels a line that filled the whole read, or finishes it.
-;; Also: IL4 (BB13)
-CheckLength:
+    ;; Cancels a line that filled the whole read, or finishes it.
+    ;; Also: IL4 (BB13)
+    CheckLength:
     ldx Console::LineLength
     lda #BACKSLASH                          ; should the line be cancelled
     cpx #READ_LINE_LIMIT
@@ -63,9 +63,9 @@ CheckLength:
     jsr PrintNewline
     jmp ReadLine
 
-;; Clears the rest of the screen line and starts the next: the control code, a carriage return and a line feed.
-;; Also: CLR2EOL (BB13)
-ClearRestOfLine:
+    ;; Clears the rest of the screen line and starts the next: the control code, a carriage return and a line feed.
+    ;; Also: CLR2EOL (BB13)
+    ClearRestOfLine:
     lda #CLEAR_TO_LINE_END
     jsr WriteConsoleCharacter
     lda #CHARACTER_RETURN
@@ -80,8 +80,8 @@ ClearRestOfLine:
 ;; See: <Console::CharacterParameters>, <Console::Character>
 ;; Also: PRNACHAR (BB13)
 .proc WriteConsoleCharacter
-;; The count of `WRITE`'s parameters.
-WRITE_PARAMETERS = 3
+    ;; The count of `WRITE`'s parameters.
+    WRITE_PARAMETERS = 3
 
     sta Console::Character
     lda #WRITE_PARAMETERS
@@ -207,11 +207,11 @@ SOS_ERROR_SEGMENT_DENIED = $E1
     cmp #SOS_ERROR_END_OF_FILE
     beq Return
 
-;; Ends the statement with the SOS error in A.
-;; Also: FUK1 (BB13)
-ToReportSosError:
+    ;; Ends the statement with the SOS error in A.
+    ;; Also: FUK1 (BB13)
+    ToReportSosError:
     jmp ReportSosError
-Return:
+    Return:
     rts
 .endproc
 
@@ -250,9 +250,9 @@ Return:
     beq ReturnByteValue
     jsr Files::PrepareDataFile
 
-;; Looks at the next item's descriptor, reading on past the end of a record that held items.
-;; Also: TYP1 (BB13)
-NextItem:
+    ;; Looks at the next item's descriptor, reading on past the end of a record that held items.
+    ;; Also: TYP1 (BB13)
+    NextItem:
     jsr Files::PointAtItem
     lda (DataBufferPointer),Y               ; the next item's descriptor
     bne Classify
@@ -263,9 +263,9 @@ NextItem:
     jsr Files::NextRecord
     jmp NextItem
 
-;; Gives the descriptor's `TYP` number.
-;; Also: TYP2 (BB13)
-Classify:
+    ;; Gives the descriptor's `TYP` number.
+    ;; Also: TYP2 (BB13)
+    Classify:
     jsr Files::DescriptorType
     lda a:Files::DescriptorTypNumbers,Y
     ; Falls into ReturnByteValue.
@@ -299,10 +299,10 @@ Classify:
     beq ReturnRecord                        ; a catalog keeps its own count
     jsr Files::RecordFromMark
 
-;; Returns the record number in the file's control block as `REC`'s value.
-;; In: Y = the file's control block index
-;; Also: GTREC (BB13)
-ReturnRecord:
+    ;; Returns the record number in the file's control block as `REC`'s value.
+    ;; In: Y = the file's control block index
+    ;; Also: GTREC (BB13)
+    ReturnRecord:
     lda FileControlBlocks+FileControlBlock::RECORD_NUMBER+1,Y
     pha
     lda FileControlBlocks+FileControlBlock::RECORD_NUMBER,Y
@@ -342,9 +342,9 @@ ReturnRecord:
     jsr SosCalls::MakeFileCall
     ldy #POSITION_SIZE                      ; the mark is the dividend
 
-;; Copies the mark's bytes.
-;; Also: GTRN0 (BB13)
-CopyMark:
+    ;; Copies the mark's bytes.
+    ;; Also: GTRN0 (BB13)
+    CopyMark:
     lda SosCalls::Mark-1,Y
     sta Dividend-1,Y
     dey
@@ -366,17 +366,17 @@ CopyMark:
 .proc RecordFromEnd
     ldy #POSITION_SIZE
 
-;; Copies the end of file's bytes.
-;; Also: GTRN2 (BB13)
-CopyEnd:
+    ;; Copies the end of file's bytes.
+    ;; Also: GTRN2 (BB13)
+    CopyEnd:
     lda SosCalls::FileEnd-1,Y
     sta Dividend-1,Y
     dey
     bne CopyEnd
 
-;; Divides the position by the record length into the record number.
-;; Also: GTRN3 (BB13)
-DivideByLength:
+    ;; Divides the position by the record length into the record number.
+    ;; Also: GTRN3 (BB13)
+    DivideByLength:
     jsr Divide
     ldy FileControlBlockIndex
     lda Quotient
@@ -412,15 +412,16 @@ DivideByLength:
     sta SubscriptMode                       ; no write error yet
     jsr Files::CloseFile
 
-;; Ends the statement with the write error <Files::CloseFile> kept in <SubscriptMode>, if there was one, and clears it.
-;; Also: CLSDONE (BB13)
-Finish:
+    ;; Ends the statement with the write error <Files::CloseFile> kept in <SubscriptMode>, if there was one, and clears
+    ;; it.
+    ;; Also: CLSDONE (BB13)
+    Finish:
     ldx #0
     lda SubscriptMode
     stx SubscriptMode
     beq Return
     jmp ReportSosError
-Return:
+    Return:
     rts
 .endproc
 
@@ -437,18 +438,18 @@ Return:
     sta SubscriptMode
     lda #FILE_COUNT-1                       ; file 10's index
 
-;; Closes the file whose number less one is in A, if it is open.
-;; Also: CLSA1 (BB13)
-NextFile:
+    ;; Closes the file whose number less one is in A, if it is open.
+    ;; Also: CLSA1 (BB13)
+    NextFile:
     pha
     tax
     jsr TakeFileNumber::FromIndex
     beq Skip                                ; not open
     jsr CloseFile
 
-;; Steps to the file before.
-;; Also: CLSAL2 (BB13)
-Skip:
+    ;; Steps to the file before.
+    ;; Also: CLSAL2 (BB13)
+    Skip:
     pla
     sec
     sbc #1
@@ -470,19 +471,19 @@ Skip:
     sta OutputFileNumber+1
     sta OutputFileNumber
 
-;; Writes the record back, keeping a write error, then frees the buffer.
-;; Also: DNTCLS (BB13)
-WriteBack:
+    ;; Writes the record back, keeping a write error, then frees the buffer.
+    ;; Also: DNTCLS (BB13)
+    WriteBack:
     sty SavedY
     jsr WriteRecord
     beq Written
     sta SubscriptMode                       ; the write failed
-Written:
+    Written:
     ldy SavedY
     lda FileControlBlocks+FileControlBlock::REFERENCE_NUMBER,Y
     bne IsOpen
     jmp NotOpenError
-IsOpen:
+    IsOpen:
     lda FileControlBlocks+FileControlBlock::SEGMENT,Y
     beq CloseControlBlock                   ; a catalog has no buffer
     cmp #TEXT_SEGMENT
@@ -506,9 +507,9 @@ IsOpen:
     ldx #FILE_CONTROL_BLOCK_SIZE
     lda #0
 
-;; Clears the control block's next byte.
-;; Also: CLS3 (BB13)
-Clear:
+    ;; Clears the control block's next byte.
+    ;; Also: CLS3 (BB13)
+    Clear:
     sta FileControlBlocks,Y
     iny
     dex
@@ -543,14 +544,14 @@ Clear:
     jsr CheckNumberSign
     jsr EvaluateByte
 
-;; Takes the file number in X.
-;; Also: GTFLNO0 (BB13)
-FromNumber:
+    ;; Takes the file number in X.
+    ;; Also: GTFLNO0 (BB13)
+    FromNumber:
     dex
 
-;; Takes the file number less one in X.
-;; Also: GTFLNO1 (BB13)
-FromIndex:
+    ;; Takes the file number less one in X.
+    ;; Also: GTFLNO1 (BB13)
+    FromIndex:
     txa
     bmi ToIllegalQuantityError
     cpx #FILE_COUNT
@@ -559,9 +560,9 @@ FromIndex:
     ldy #FILE_CONTROL_BLOCK_SIZE-1          ; the index is the number times FILE_CONTROL_BLOCK_SIZE
     sta ForVariableType
 
-;; Adds the number in once for each byte of a control block.
-;; Also: FCBMUL (BB13)
-Multiply:
+    ;; Adds the number in once for each byte of a control block.
+    ;; Also: FCBMUL (BB13)
+    Multiply:
     adc ForVariableType
     dey
     bne Multiply
@@ -680,9 +681,9 @@ JOYSTICK_AXES = 2
 
     ldx #0
 
-;; Takes the name's place in X.
-;; Also: GETNAM2 (BB13)
-AtIndex:
+    ;; Takes the name's place in X.
+    ;; Also: GETNAM2 (BB13)
+    AtIndex:
     ldy CurrentLine+1
     stx AssignedVariable                    ; where the length goes
     iny
@@ -694,9 +695,9 @@ AtIndex:
     beq TakeNameExpression                  ; a quote
     dey                                     ; Y = $FF, X = the length's place
 
-;; Copies the name's next character as typed.
-;; Also: GTNM (BB13)
-NextCharacter:
+    ;; Copies the name's next character as typed.
+    ;; Also: GTNM (BB13)
+    NextCharacter:
     iny
     inx
     lda (TextPointer),Y
@@ -709,10 +710,10 @@ NextCharacter:
     cmp #','                                ; or a comma ends it
     bne NextCharacter
 
-;; Steps the text pointer over a name taken as typed.
-;; In: Y = the name's length
-;; Also: GOTNAM (BB13)
-EndOfName:
+    ;; Steps the text pointer over a name taken as typed.
+    ;; In: Y = the name's length
+    ;; Also: GOTNAM (BB13)
+    EndOfName:
     tya
     pha
     jsr AdvanceTextPointer
@@ -730,9 +731,9 @@ EndOfName:
 .proc SetNameLength
     ldy AssignedVariable
 
-;; Takes the place in Y.
-;; Also: GOTN22 (BB13)
-AtY:
+    ;; Takes the place in Y.
+    ;; Also: GOTN22 (BB13)
+    AtY:
     sta NameBuffer,Y
     clc
     tya
@@ -763,9 +764,9 @@ AtY:
     beq Copied
     ldy #$FF
 
-;; Copies the string's next character.
-;; Also: DFRD2 (BB13)
-CopyCharacter:
+    ;; Copies the string's next character.
+    ;; Also: DFRD2 (BB13)
+    CopyCharacter:
     iny
     inx
     lda (Pointer1),Y
@@ -773,16 +774,16 @@ CopyCharacter:
     dec AssignedVariable
     bne CopyCharacter
 
-;; Frees the string.
-;; Also: DFRD3 (BB13)
-Copied:
+    ;; Frees the string.
+    ;; Also: DFRD3 (BB13)
+    Copied:
     stx AssignedVariable
     jsr Strings::FreeFacTemporary
     ldx AssignedVariable
 
-;; Returns; <TakeFileAndRecord> branches here.
-;; Also: RTSQ7 (BB13)
-Return:
+    ;; Returns; <TakeFileAndRecord> branches here.
+    ;; Also: RTSQ7 (BB13)
+    Return:
     rts
 .endproc
 
@@ -801,7 +802,7 @@ Return:
     jsr TakeFileNumber
     bne IsOpen
     jmp NotOpenError
-IsOpen:
+    IsOpen:
     jsr GetCurrentCharacter
     cmp #','
     bne TakeNameExpression::Return          ; no record number
@@ -843,17 +844,17 @@ IsOpen:
     beq EndOfFile
     jmp ReportSosError
 
-;; Leaves an empty record at the end of the file.
-;; Also: READ25 (BB13)
-EndOfFile:
+    ;; Leaves an empty record at the end of the file.
+    ;; Also: READ25 (BB13)
+    EndOfFile:
     jsr PointAtItem
     lda #DATA_ITEM_END_OF_RECORD
     ldy #0
     sta (DataBufferPointer),Y
 
-;; Returns.
-;; Also: RDGE (BB13)
-Done:
+    ;; Returns.
+    ;; Also: RDGE (BB13)
+    Done:
     rts
 .endproc
 

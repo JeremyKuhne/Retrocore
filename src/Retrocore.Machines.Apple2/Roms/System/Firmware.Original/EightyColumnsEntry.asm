@@ -64,7 +64,7 @@ PASCAL10_READ_X = $C3
 ;; 1.0; the original IIe has them at the same addresses.
 ;; Also: C8ENTRY (UNKN)
 .proc Init10Entry
-.assert * = $C800, "Pascal::Init10Entry must stay at $C800."
+    .assert * = $C800, "Pascal::Init10Entry must stay at $C800."
     jmp Init10
 .endproc
 
@@ -94,16 +94,16 @@ PASCAL10_READ_X = $C3
     beq SetHooks
     sei
 
-;; Loops forever: the Monitor is not the IIe's. Interrupts are off when the code above falls in, and as the caller
-;; had them when <CharacterIo::InputOrOutput> jumps here.
-;; Also: HANG (IIEROM82)
-Hang:
+    ;; Loops forever: the Monitor is not the IIe's. Interrupts are off when the code above falls in, and as the caller
+    ;; had them when <CharacterIo::InputOrOutput> jumps here.
+    ;; Also: HANG (IIEROM82)
+    Hang:
     jmp Hang
 
-;; Points the output hook at <BasicOutput at BASICOUT> and the input hook at <BasicInput at BASICIN>, and sets the
-;; 40-column window.
-;; Also: BINIT1 (IIEROM82)
-SetHooks:
+    ;; Points the output hook at <BasicOutput at BASICOUT> and the input hook at <BasicInput at BASICIN>, and sets the
+    ;; 40-column window.
+    ;; Also: BINIT1 (IIEROM82)
+    SetHooks:
     ; BasicInput and BasicOutput share page $C3.
     lda #>BasicInput
     sta OutputHookHigh
@@ -121,9 +121,9 @@ SetHooks:
     bmi SetTop
     lda #GRAPHICS_TEXT_TOP
 
-;; Stores the window's top and the rest of the 40-column window.
-;; Also: BINIT1A (IIEROM82)
-SetTop:
+    ;; Stores the window's top and the rest of the 40-column window.
+    ;; Also: BINIT1A (IIEROM82)
+    SetTop:
     sta WindowTop
     lda #TEXT_LINES
     sta WindowBottom
@@ -152,7 +152,7 @@ SetTop:
 ;; At $C84D, which Apple's Enhanced IIe listing labels Pascal 1.0's input hook. Nothing in this ROM jumps here.
 ;; Also: C8PASREAD (UNKN)
 .proc Read10Entry
-.assert * = $C84D, "Pascal::Read10Entry must stay at $C84D."
+    .assert * = $C84D, "Pascal::Read10Entry must stay at $C84D."
     jmp ReadEntry
 .endproc
 
@@ -173,9 +173,9 @@ SetTop:
     sta Store80On
     sta Columns80On
 
-;; Turns the alternate characters on and clears the window.
-;; Also: CLEARIT (IIEROM82, IIETRM85)
-Clear:
+    ;; Turns the alternate characters on and clears the window.
+    ;; Also: CLEARIT (IIEROM82, IIETRM85)
+    Clear:
     sta AlternateCharactersOn
     jsr Control::HomeAndClear
 
@@ -201,17 +201,17 @@ Clear:
     and #EVEN_WIDTH_MASK
     sta WindowWidth
 
-;; Takes <CursorColumn> as the firmware's column unless it is the one the firmware stored last.
-;; Also: C8B2 (IIEROM82)
-AdoptColumn:
+    ;; Takes <CursorColumn> as the firmware's column unless it is the one the firmware stored last.
+    ;; Also: C8B2 (IIEROM82)
+    AdoptColumn:
     lda CursorColumn
     cmp EightyColumns::LastCursorColumn
     beq CheckVersion
     sta EightyColumns::CursorColumn
 
-;; Checks that the Monitor is the IIe's, with one try at copying the ROM's in, and hangs if it still is not.
-;; Also: C8B3 (IIEROM82)
-CheckVersion:
+    ;; Checks that the Monitor is the IIe's, with one try at copying the ROM's in, and hangs if it still is not.
+    ;; Also: C8B3 (IIEROM82)
+    CheckVersion:
     lda #MODEL_ID_IIE
     cmp ModelId
     beq ByCarry
@@ -220,9 +220,9 @@ CheckVersion:
     beq ByCarry
     jmp Initialize::Hang
 
-;; Pulls the saved status and goes to input when its carry is set, to output when it is clear.
-;; Also: C8B4 (IIEROM82)
-ByCarry:
+    ;; Pulls the saved status and goes to input when its carry is set, to output when it is clear.
+    ;; Also: C8B4 (IIEROM82)
+    ByCarry:
     plp
     bcc Output
     jmp Input
@@ -253,18 +253,18 @@ ByCarry:
     bne NoWait
     bit KeyboardStrobe
 
-;; Waits for the key after Control-S, and clears it unless it is Control-C.
-;; Also: C8_KBDWAIT (UNKN), KBDWAIT (IIEROM82, IIETRM85)
-WaitForResume:
+    ;; Waits for the key after Control-S, and clears it unless it is Control-C.
+    ;; Also: C8_KBDWAIT (UNKN), KBDWAIT (IIEROM82, IIETRM85)
+    WaitForResume:
     ldy Keyboard
     bpl WaitForResume
     cpy #KEY_CONTROL_C
     beq NoWait
     bit KeyboardStrobe
 
-;; Performs a control character, below the space, or displays any other.
-;; Also: C8_NOWAIT (UNKN), NOWAIT (IIEROM82, IIETRM85)
-NoWait:
+    ;; Performs a control character, below the space, or displays any other.
+    ;; Also: C8_NOWAIT (UNKN), NOWAIT (IIEROM82, IIETRM85)
+    NoWait:
     and #ASCII_BITS
     cmp #' ' & ASCII_BITS
     bcs Display
@@ -322,9 +322,9 @@ NoWait:
     ldy CursorColumn
     sta (TextBase),y
 
-;; Reads a key, with the character at the firmware's cursor inverted while it waits.
-;; Also: B_INPUT (IIEROM82, IIETRM85)
-NextKey:
+    ;; Reads a key, with the character at the firmware's cursor inverted while it waits.
+    ;; Also: B_INPUT (IIEROM82, IIETRM85)
+    NextKey:
     jsr Screen::InvertCursor
     jsr WaitForKey
     sta EightyColumns::CurrentCharacter
@@ -349,27 +349,27 @@ NextKey:
     bcc Lookup
     and #UPPERCASE_MASK
 
-;; Looks the key up in <CharacterIo::EscapeKeys>, from the end.
-;;
-;; The search starts one past the last key, at <CharacterIo::EscapeCodes>' first byte, Control-L's code: so an
-;; escape Control-L matches it, and performs the byte after the codes ($AA, <Pascal::Status>' first) as code $2A,
-;; for which <Control::Perform> reads past its tables.
-;; Also: C8_ESC1 (UNKN), ESC1 (IIEROM82)
-Lookup:
+    ;; Looks the key up in <CharacterIo::EscapeKeys>, from the end.
+    ;;
+    ;; The search starts one past the last key, at <CharacterIo::EscapeCodes>' first byte, Control-L's code: so an
+    ;; escape Control-L matches it, and performs the byte after the codes ($AA, <Pascal::Status>' first) as code $2A,
+    ;; for which <Control::Perform> reads past its tables.
+    ;; Also: C8_ESC1 (UNKN), ESC1 (IIEROM82)
+    Lookup:
     ldy #ESCAPE_COUNT
 
-;; Compares the key with one entry.
-;; Also: ESC2 (IIEROM82, IIETRM85)
-Compare:
+    ;; Compares the key with one entry.
+    ;; Also: ESC2 (IIEROM82, IIETRM85)
+    Compare:
     cmp EscapeKeys,y
     beq Perform
     dey
     bpl Compare
     bmi Special
 
-;; Performs the entry's code, then stays in escape mode or reads the next key.
-;; Also: ESC3 (IIEROM82, IIETRM85)
-Perform:
+    ;; Performs the entry's code, then stays in escape mode or reads the next key.
+    ;; Also: ESC3 (IIEROM82, IIETRM85)
+    Perform:
     lda EscapeCodes,y
     and #ASCII_BITS
     jsr Control::Perform
@@ -377,9 +377,9 @@ Perform:
     bmi EscapeMode
     jmp Input::NextKey
 
-;; Control-Q: quits the firmware, and returns Control-X as the key.
-;; Also: ESCSPEC (IIEROM82, IIETRM85)
-Special:
+    ;; Control-Q: quits the firmware, and returns Control-X as the key.
+    ;; Also: ESCSPEC (IIEROM82, IIETRM85)
+    Special:
     cmp #CONTROL_Q
     bne UppercaseOn
     jsr QuitFirmware
@@ -387,23 +387,23 @@ Special:
     sta EightyColumns::CurrentCharacter
     jmp Finish
 
-;; R: sets <MODE_UPPERCASE>.
-;; Also: ESCSPEC2 (IIEROM82)
-UppercaseOn:
+    ;; R: sets <MODE_UPPERCASE>.
+    ;; Also: ESCSPEC2 (IIEROM82)
+    UppercaseOn:
     cmp #'R' & ASCII_BITS
     bne UppercaseOff
     lda EightyColumns::Mode
     ora #MODE_UPPERCASE
     sta EightyColumns::Mode
 
-;; Leaves escape mode for the next key.
-;; Also: ESCNONE (IIEROM82), ESCSP3 (IIETRM85)
-Done:
+    ;; Leaves escape mode for the next key.
+    ;; Also: ESCNONE (IIEROM82), ESCSP3 (IIETRM85)
+    Done:
     jmp Input::NextKey
 
-;; T: clears <MODE_UPPERCASE>; any other key just leaves escape mode.
-;; Also: ESCSPEC3 (IIEROM82)
-UppercaseOff:
+    ;; T: clears <MODE_UPPERCASE>; any other key just leaves escape mode.
+    ;; Also: ESCSPEC3 (IIEROM82)
+    UppercaseOff:
     cmp #'T' & ASCII_BITS
     bne Done
     lda EightyColumns::Mode
@@ -481,9 +481,9 @@ ESCAPE_COUNT = EscapeCodes - EscapeKeys
     sec
     bcs KeyStatus::Ready
 
-;; Request 1 goes to <Pascal::KeyStatus>; any other is an error, with the carry clear.
-;; Also: PSTATUS2 (IIEROM82)
-OtherRequest:
+    ;; Request 1 goes to <Pascal::KeyStatus>; any other is an error, with the carry clear.
+    ;; Also: PSTATUS2 (IIEROM82)
+    OtherRequest:
     cmp #PASCAL_STATUS_INPUT
     beq KeyStatus
     ldx #PASCAL_BAD_REQUEST
@@ -499,7 +499,7 @@ OtherRequest:
 ;; At $C9AA.
 ;; Also: C9ENTRY (UNKN)
 .proc Write10Entry
-.assert * = $C9AA, "Pascal::Write10Entry must stay at $C9AA."
+    .assert * = $C9AA, "Pascal::Write10Entry must stay at $C9AA."
     lda EightyColumns::CurrentCharacter
     jmp WriteEntry
 .endproc
@@ -513,9 +513,9 @@ OtherRequest:
     lda Keyboard
     asl a
 
-;; Returns X = 0.
-;; Also: PSTATUS4 (IIEROM82)
-Ready:
+    ;; Returns X = 0.
+    ;; Also: PSTATUS4 (IIEROM82)
+    Ready:
     ldx #0
     rts
 .endproc
@@ -541,9 +541,9 @@ Ready:
     ora #TEXT_HIGH_BIT
     sta EightyColumns::CurrentCharacter
 
-;; Outside quotes: a quote, or a backspace over one, enters them.
-;; Also: B_NOPICK (IIEROM82)
-TrackQuotes:
+    ;; Outside quotes: a quote, or a backspace over one, enters them.
+    ;; Also: B_NOPICK (IIEROM82)
+    TrackQuotes:
     lda EightyColumns::Mode
     and #MODE_QUOTES
     bne InQuotes
@@ -556,9 +556,9 @@ TrackQuotes:
     bne Upshift
     beq ToggleQuotes
 
-;; Inside quotes: a quote, Control-X, a return, or a backspace over a quote leaves them.
-;; Also: B_CHKCAN (IIEROM82)
-InQuotes:
+    ;; Inside quotes: a quote, Control-X, a return, or a backspace over a quote leaves them.
+    ;; Also: B_CHKCAN (IIEROM82)
+    InQuotes:
     lda EightyColumns::CurrentCharacter
     cmp #'"'
     beq LeaveQuotes
@@ -571,9 +571,9 @@ InQuotes:
     jsr CharacterBefore
     bne Upshift
 
-;; Flips <MODE_QUOTES>.
-;; Also: B_FLIP (IIEROM82)
-ToggleQuotes:
+    ;; Flips <MODE_QUOTES>.
+    ;; Also: B_FLIP (IIEROM82)
+    ToggleQuotes:
     lda EightyColumns::Mode
     eor #MODE_QUOTES
     sta EightyColumns::Mode

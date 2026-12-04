@@ -83,15 +83,15 @@ LAST_SECTOR_OFFSET = $FF
     ; The title and the question.
     jsr Home
     ldy #0
-;; Prints the next character, up to the zero.
-Title:
+    ;; Prints the next character, up to the zero.
+    Title:
     lda TitleText,y
     beq AskSlot
     jsr CharacterOut
     iny
     bpl Title                       ; always: the text is shorter than 128 bytes
-;; Reads the answer: Return, or a digit from 1 to 7.
-AskSlot:
+    ;; Reads the answer: Return, or a digit from 1 to 7.
+    AskSlot:
     lda #'?' | HIGH_BIT
     sta PromptCharacter
     jsr GetLine
@@ -118,11 +118,11 @@ AskSlot:
     sta DiskII::PhaseOn::PhaseOnSwitch
 
     ; Drive 1's motor on.
-;; Clears the key, selects drive 1 and starts its motor.
-StartDrive:
+    ;; Clears the key, selects drive 1 and starts its motor.
+    StartDrive:
     lda KeyboardStrobe
-;; The slot * 16 the drive starts in, this `ldx`'s operand.
-StartSlot = * + 1
+    ;; The slot * 16 the drive starts in, this `ldx`'s operand.
+    StartSlot = * + 1
     ldx #DEFAULT_SLOT * 16
     lda SelectDrive1,x
     lda MotorOn,x
@@ -172,8 +172,8 @@ BootSector = Start
     lsr a
     lsr a
     sta LastSector
-;; Reads the next sector into the next page, up to the last.
-Next:
+    ;; Reads the next sector into the next page, up to the last.
+    Next:
     jsr ReadSector
     inc SectorBuffer + 1
     inc Sector
@@ -181,8 +181,8 @@ Next:
     cmp LastSector
     beq Next
     bcc Next
-;; The slot * 16 `BOOT 2` gets, this `ldx`'s operand.
-LoadSlot = * + 1
+    ;; The slot * 16 `BOOT 2` gets, this `ldx`'s operand.
+    LoadSlot = * + 1
     ldx #DEFAULT_SLOT * 16
     jmp (BootEntry)
 .endproc
@@ -268,18 +268,18 @@ EPILOGUE_SECOND = $AA
 ;; Out: (SectorBuffer) = the sector's 256 bytes, carry = clear, X = $FF (from <DiskII::PostNibble>),
 ;;   CurrentTrack = Track
 .proc ReadSector
-;; The slot * 16 the sectors come from, this `ldx`'s operand.
-SectorSlot = * + 1
+    ;; The slot * 16 the sectors come from, this `ldx`'s operand.
+    SectorSlot = * + 1
     ldx #DEFAULT_SLOT * 16
-;; Moves the head to the track.
-Seek:
+    ;; Moves the head to the track.
+    Seek:
     lda Track
     asl a
     asl CurrentTrack
     jsr DiskII::MoveHead
     lsr CurrentTrack
-;; Reads address fields until it finds the sector.
-Address:
+    ;; Reads address fields until it finds the sector.
+    Address:
     jsr DiskII::ReadAddressField
     bcs Address
     ldy AddressField + 2
@@ -309,16 +309,16 @@ Address:
 ;; Out: (SectorBuffer) = the 256 bytes
 .proc PostNibble
 
-;; The low bits of a group's fourth byte, gathered from the group's three <LowBits> values.
-FourthBits = LowResBase
+    ;; The low bits of a group's fourth byte, gathered from the group's three <LowBits> values.
+    FourthBits = LowResBase
 
-;; The low bits of a group's fifth byte, gathered likewise.
-FifthBits = LowResBaseHigh
+    ;; The low bits of a group's fifth byte, gathered likewise.
+    FifthBits = LowResBaseHigh
 
     ldx #GROUP_COUNT - 1
     ldy #0
-;; One group of five bytes.
-Loop:
+    ;; One group of five bytes.
+    Loop:
     lda LowBits,x
     lsr a
     lsr a
@@ -391,35 +391,35 @@ Loop:
 ;; Keeps: X
 .proc ReadDataField
 
-;; The buffer index, kept here while Y holds the nibble being translated.
-BufferIndex = LowResBase
+    ;; The buffer index, kept here while Y holds the nibble being translated.
+    BufferIndex = LowResBase
 
-;; The nibbles the prologue's D5 is looked for in, plus 1.
-SEARCH_LENGTH = $20
+    ;; The nibbles the prologue's D5 is looked for in, plus 1.
+    SEARCH_LENGTH = $20
 
     ldy #SEARCH_LENGTH
-;; Counts the nibbles the prologue may take.
-Search:
+    ;; Counts the nibbles the prologue may take.
+    Search:
     dey
     beq Fail
-;; Waits for a nibble.
-WaitD5:
+    ;; Waits for a nibble.
+    WaitD5:
     lda DataLatch,x
     bpl WaitD5
-;; Is it D5? Also where a wrong second or third nibble is tested again.
-CheckD5:
+    ;; Is it D5? Also where a wrong second or third nibble is tested again.
+    CheckD5:
     eor #PROLOGUE_FIRST
     bne Search
     nop                             ; timing: too soon, the next read would see the D5 again
-;; Waits for the second nibble.
-WaitAA:
+    ;; Waits for the second nibble.
+    WaitAA:
     lda DataLatch,x
     bpl WaitAA
     cmp #PROLOGUE_SECOND
     bne CheckD5                     ; not D5 AA, but this nibble may be a D5
     ldy #LOW_BITS_SIZE
-;; Waits for the third nibble.
-WaitAD:
+    ;; Waits for the third nibble.
+    WaitAD:
     lda DataLatch,x
     bpl WaitAD
     cmp #DATA_MARK
@@ -428,12 +428,12 @@ WaitAD:
 
     ; LowBits, from its last value down. Y holds the nibble, as an index into ReadTranslate, so BufferIndex holds
     ; the place.
-;; One <LowBits> value.
-LowBitsLoop:
+    ;; One <LowBits> value.
+    LowBitsLoop:
     dey
     sty BufferIndex
-;; Waits for its nibble.
-WaitLow:
+    ;; Waits for its nibble.
+    WaitLow:
     ldy DataLatch,x
     bpl WaitLow
     eor ReadTranslate,y
@@ -442,11 +442,11 @@ WaitLow:
     bne LowBitsLoop
 
     ; HighBits, from its first value up.
-;; One <HighBits> value.
-HighBitsLoop:
+    ;; One <HighBits> value.
+    HighBitsLoop:
     sty BufferIndex
-;; Waits for its nibble.
-WaitHigh:
+    ;; Waits for its nibble.
+    WaitHigh:
     ldy DataLatch,x
     bpl WaitHigh
     eor ReadTranslate,y
@@ -456,23 +456,23 @@ WaitHigh:
     bne HighBitsLoop
 
     ; The checksum nibble's value must equal the last value read.
-;; Waits for the checksum.
-WaitChecksum:
+    ;; Waits for the checksum.
+    WaitChecksum:
     ldy DataLatch,x
     bpl WaitChecksum
     cmp ReadTranslate,y
     bne Fail
 
     ; The epilogue: DE AA.
-;; Waits for the epilogue's first nibble.
-WaitDE:
+    ;; Waits for the epilogue's first nibble.
+    WaitDE:
     lda DataLatch,x
     bpl WaitDE
     cmp #EPILOGUE_FIRST
     bne Fail
     nop
-;; Waits for its second.
-WaitEpilogueAA:
+    ;; Waits for its second.
+    WaitEpilogueAA:
     lda DataLatch,x
     bpl WaitEpilogueAA
     cmp #EPILOGUE_SECOND
@@ -501,63 +501,63 @@ WaitEpilogueAA:
 ;; Keeps: X
 .proc ReadAddressField
 
-;; The high byte of the count of nibbles left to search, counted up to 0 with Y as the low byte.
-SearchCount = LowResBase
+    ;; The high byte of the count of nibbles left to search, counted up to 0 with Y as the low byte.
+    SearchCount = LowResBase
 
-;; A byte's first, odd-bits nibble, shifted into place, while the second is read.
-OddBits = LowResBase
+    ;; A byte's first, odd-bits nibble, shifted into place, while the second is read.
+    OddBits = LowResBase
 
-;; The running exclusive-or of the address field's bytes.
-Checksum = LowResBaseHigh
+    ;; The running exclusive-or of the address field's bytes.
+    Checksum = LowResBaseHigh
 
-;; Where the count starts, high and low byte: $F8F8 counts 1,800 nibbles to 0.
-SEARCH_START = $F8
+    ;; Where the count starts, high and low byte: $F8F8 counts 1,800 nibbles to 0.
+    SEARCH_START = $F8
 
-;; The address field's last byte, the volume, stored first: the bytes go from <AddressField>+3 down.
-LAST_BYTE = 3
+    ;; The address field's last byte, the volume, stored first: the bytes go from <AddressField>+3 down.
+    LAST_BYTE = 3
 
     ldy #SEARCH_START
     sty SearchCount
-;; Counts a nibble; when the count reaches 0, the search fails.
-Search:
+    ;; Counts a nibble; when the count reaches 0, the search fails.
+    Search:
     iny
     bne WaitD5
     inc SearchCount
     beq Fail                        ; the count ran out
-;; Waits for a nibble.
-WaitD5:
+    ;; Waits for a nibble.
+    WaitD5:
     lda DataLatch,x
     bpl WaitD5
-;; Is it D5? Also where a wrong second or third nibble is tested again.
-CheckD5:
+    ;; Is it D5? Also where a wrong second or third nibble is tested again.
+    CheckD5:
     cmp #PROLOGUE_FIRST
     bne Search
     nop                             ; timing: too soon, the next read would see the D5 again
-;; Waits for the second nibble.
-WaitAA:
+    ;; Waits for the second nibble.
+    WaitAA:
     lda DataLatch,x
     bpl WaitAA
     cmp #PROLOGUE_SECOND
     bne CheckD5                     ; not D5 AA, but this nibble may be a D5
     ldy #LAST_BYTE
-;; Waits for the third nibble, the address field's mark.
-WaitAddressMark:
+    ;; Waits for the third nibble, the address field's mark.
+    WaitAddressMark:
     lda DataLatch,x
     bpl WaitAddressMark
     cmp #ADDRESS_MARK
     bne CheckD5
     lda #0                          ; the checksum so far
-;; Stores the checksum so far and reads the next byte.
-NextByte:
+    ;; Stores the checksum so far and reads the next byte.
+    NextByte:
     sta Checksum
-;; Waits for the odd bits.
-WaitOdd:
+    ;; Waits for the odd bits.
+    WaitOdd:
     lda DataLatch,x
     bpl WaitOdd
     rol a                           ; the odd bits, in place, with 1s between them
     sta OddBits
-;; Waits for the even bits.
-WaitEven:
+    ;; Waits for the even bits.
+    WaitEven:
     lda DataLatch,x
     bpl WaitEven
     and OddBits                     ; and the even bits: the byte
@@ -569,15 +569,15 @@ WaitEven:
     bne Fail
 
     ; The epilogue: DE AA.
-;; Waits for the epilogue's first nibble.
-WaitDE:
+    ;; Waits for the epilogue's first nibble.
+    WaitDE:
     lda DataLatch,x
     bpl WaitDE
     cmp #EPILOGUE_FIRST
     bne Fail
     nop                             ; timing, as after the D5
-;; Waits for its second.
-WaitEpilogueAA:
+    ;; Waits for its second.
+    WaitEpilogueAA:
     lda DataLatch,x
     bpl WaitEpilogueAA
     cmp #EPILOGUE_SECOND
@@ -606,12 +606,12 @@ PHASE_MASK = 3
 ;; Keeps: X
 .proc MoveHead
 
-;; The half-track the head is leaving, whose phase goes off once the next one is on.
-PriorHalfTrack = LowResBaseHigh
+    ;; The half-track the head is leaving, whose phase goes off once the next one is on.
+    PriorHalfTrack = LowResBaseHigh
 
     sta TargetHalfTrack
-;; One step: which way.
-NextStep:
+    ;; One step: which way.
+    NextStep:
     lda CurrentTrack
     sta PriorHalfTrack
     sec
@@ -620,24 +620,24 @@ NextStep:
     bcs Outward
     inc CurrentTrack
     bcc Pulse                       ; always
-;; Moving out, toward track 0.
-Outward:
+    ;; Moving out, toward track 0.
+    Outward:
     dec CurrentTrack
-;; The new half-track's phase on, wait, the old one's off, wait.
-Pulse:
+    ;; The new half-track's phase on, wait, the old one's off, wait.
+    Pulse:
     jsr PhaseOn
     jsr StepWait
     lda PriorHalfTrack
     and #PHASE_MASK
     asl a
     tay
-;; The low byte of the slot's <Phase0Off>, this `lda`'s operand.
-PhaseOffSwitch = * + 1
+    ;; The low byte of the slot's <Phase0Off>, this `lda`'s operand.
+    PhaseOffSwitch = * + 1
     lda Phase0Off + DEFAULT_SLOT * 16,y
     jsr StepWait
     beq NextStep                    ; always: Delay returns A = 0
-;; Arrived: one more wait, then the phase on again.
-Settle:
+    ;; Arrived: one more wait, then the phase on again.
+    Settle:
     jsr StepWait
     ; Falls into PhaseOn.
 .endproc
@@ -650,8 +650,8 @@ Settle:
     and #PHASE_MASK
     asl a
     tay
-;; The low byte of the slot's <Phase0On>, this `lda`'s operand.
-PhaseOnSwitch = * + 1
+    ;; The low byte of the slot's <Phase0On>, this `lda`'s operand.
+    PhaseOnSwitch = * + 1
     lda Phase0On + DEFAULT_SLOT * 16,y
     rts
 .endproc
@@ -661,8 +661,8 @@ PhaseOnSwitch = * + 1
 ;; Keeps: X, Y
 .proc StepWait
 
-;; The wait, as <Delay>'s count.
-STEP_TIME = $30
+    ;; The wait, as <Delay>'s count.
+    STEP_TIME = $30
 
     lda #STEP_TIME
     jmp Delay

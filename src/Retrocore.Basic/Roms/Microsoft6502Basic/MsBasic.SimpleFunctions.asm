@@ -22,20 +22,20 @@
     ;; difference is converted as a signed integer, so free space of 32768 bytes or more appears negative.
     ;; Also: FRE (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Fre
-    lda ValueType
-    beq Collect
-    jsr Strings::ReleaseFac
+        lda ValueType
+        beq Collect
+        jsr Strings::ReleaseFac
 
-;; Collects garbage and subtracts.
-;; Also: NOFREF (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Collect:
-    jsr Strings::CollectGarbage
-    sec
-    lda StringsBottom
-    sbc ArraysEnd
-    tay
-    lda StringsBottom+1
-    sbc ArraysEnd+1
+        ;; Collects garbage and subtracts.
+        ;; Also: NOFREF (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Collect:
+        jsr Strings::CollectGarbage
+        sec
+        lda StringsBottom
+        sbc ArraysEnd
+        tay
+        lda StringsBottom+1
+        sbc ArraysEnd+1
     .endproc
     .endscope
 
@@ -44,12 +44,12 @@ Collect:
     ;; Out: Fac = numeric result, ValueType = numeric
     ;; Also: GIVAYF (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ReturnSignedWord
-    ldx #$00
-    stx ValueType
-    sta FacMantissa1
-    sty FacMantissa2
-    ldx #$90
-    jmp Float::ConvertSignedWord
+        ldx #$00
+        stx ValueType
+        sta FacMantissa1
+        sty FacMantissa2
+        ldx #$90
+        jmp Float::ConvertSignedWord
     .endproc
 
     .scope Functions continued
@@ -57,12 +57,12 @@ Collect:
     ;; Returns the current text output column in <Fac>.
     ;; Also: POS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Pos
-    .ifnblank cursorRead
-        sec
-        jsr cursorRead
-    .else
-        ldy TerminalPosition
-    .endif
+        .ifnblank cursorRead
+            sec
+            jsr cursorRead
+        .else
+            ldy TerminalPosition
+        .endif
     .endproc
     .endscope
 
@@ -71,10 +71,10 @@ Collect:
     ;; Out: Fac = numeric result, ValueType = numeric
     ;; Also: SNGFLT (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ReturnByte
-    lda #$00
-    .if setCarry
-        sec
-    .endif
-    beq ReturnSignedWord             ; always taken: A is zero
+        lda #$00
+        .if setCarry
+            sec
+        .endif
+        beq ReturnSignedWord             ; always taken: A is zero
     .endproc
 .endmacro

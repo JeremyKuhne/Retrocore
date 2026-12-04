@@ -12,8 +12,8 @@
     ;; Stops the program, as `END` does, after a blank terminal INPUT line, without printing `BREAK`.
     ;; Also: INPSTP (UNKN), PATCH1 (HV1, HV1R), BUFFU1 (HV4R)
     .proc StopEmptyInput
-    clc
-    jmp Statements::StopOrEnd::SaveLine
+        clc
+        jmp Statements::StopOrEnd::SaveLine
     .endproc
 
     ;; Sends a string variable named `T` in the reserved variables' area back to <LoadVariableValue> as `TI$`.
@@ -24,16 +24,16 @@
     ;;   a reserved variable
     ;; Also: TISTR (UNKN), PATCH2 (HV1, HV1R)
     .proc CheckClockString
-    bit FacMantissa4
-    bpl NotClock
-    cmp #'T'
-    bne NotClock
-    jmp LoadVariableValue::MatchClockString
+        bit FacMantissa4
+        bpl NotClock
+        cmp #'T'
+        bne NotClock
+        jmp LoadVariableValue::MatchClockString
 
-;; Not `TI$`: returns from the variable evaluation.
-;; Also: TISTR2 (UNKN)
-NotClock:
-    rts
+        ;; Not `TI$`: returns from the variable evaluation.
+        ;; Also: TISTR2 (UNKN)
+        NotClock:
+        rts
     .endproc
 
     ;; Sends a numeric variable on: an ordinary one to <LoadVariableValue::LoadFloat>, a reserved one named `T` to
@@ -42,21 +42,21 @@ NotClock:
     ;;   a reserved variable
     ;; Also: TINUM (UNKN), PATCH3 (HV1, HV1R)
     .proc RouteNumericVariable
-    bit FacMantissa4
-    bmi Reserved
-    jmp LoadVariableValue::LoadFloat
+        bit FacMantissa4
+        bmi Reserved
+        jmp LoadVariableValue::LoadFloat
 
-;; A reserved variable: `T` is the clock, anything else goes to the status test.
-;; Also: TINUM2 (UNKN)
-Reserved:
-    cmp #'T'
-    beq ToClockNumber
-    jmp LoadVariableValue::MatchStatus
+        ;; A reserved variable: `T` is the clock, anything else goes to the status test.
+        ;; Also: TINUM2 (UNKN)
+        Reserved:
+        cmp #'T'
+        beq ToClockNumber
+        jmp LoadVariableValue::MatchStatus
 
-;; Jumps on to <LoadVariableValue::MatchClockNumber>.
-;; Also: TINUM3 (UNKN)
-ToClockNumber:
-    jmp LoadVariableValue::MatchClockNumber
+        ;; Jumps on to <LoadVariableValue::MatchClockNumber>.
+        ;; Also: TINUM3 (UNKN)
+        ToClockNumber:
+        jmp LoadVariableValue::MatchClockNumber
     .endproc
 
     ;; `GET`'s string: stores A as the string's delimiter and advances X to the character, then goes on to
@@ -65,9 +65,9 @@ ToClockNumber:
     ;;   character
     ;; Also: GETSTR (UNKN), PATCH4 (HV1, HV1R)
     .proc BeginGetString
-    sta Delimiter
-    inx
-    jmp ResumeGetString
+        sta Delimiter
+        inx
+        jmp ResumeGetString
     .endproc
 
     ;; Gives the line an input error reports: <DataLine> for `READ`, or a direct line for `GET`.
@@ -75,16 +75,16 @@ ToClockNumber:
     ;; Out: A = <DataLine>'s low byte and Y = its high byte for `READ`; Y = $FF for `GET`
     ;; Also: GETDTL (UNKN), PATCH5 (HV1, HV1R)
     .proc GetDataLine
-    bpl NotRead
-    lda DataLine
-    ldy DataLine+1
-    rts
+        bpl NotRead
+        lda DataLine
+        ldy DataLine+1
+        rts
 
-;; `GET`: Y = $FF, the high byte of a direct line.
-;; Also: GETDT1 (UNKN)
-NotRead:
-    ldy #$FF
-    rts
+        ;; `GET`: Y = $FF, the high byte of a direct line.
+        ;; Also: GETDT1 (UNKN)
+        NotRead:
+        ldy #$FF
+        rts
     .endproc
 
     ;; Advances BASIC's <TerminalPosition> for output to the screen only; when it wraps to zero, it restarts from the
@@ -92,21 +92,21 @@ NotRead:
     ;; In: zero = set when the output goes to the screen
     ;; Also: INCTRM (UNKN), PATCH6 (HV1, HV1R)
     .proc AdvanceTerminalPosition
-    bne Done
+        bne Done
 
-;; Increments the column; a wrap to zero reloads it from <EditorCursorColumn> and increments again.
-;; Also: INCTR1 (UNKN)
-Increment:
-    inc TerminalPosition
-    bne Done
-    lda EditorCursorColumn
-    sta TerminalPosition
-    bne Increment
+        ;; Increments the column; a wrap to zero reloads it from <EditorCursorColumn> and increments again.
+        ;; Also: INCTR1 (UNKN)
+        Increment:
+        inc TerminalPosition
+        bne Done
+        lda EditorCursorColumn
+        sta TerminalPosition
+        bne Increment
 
-;; Returns.
-;; Also: INCTR2 (UNKN)
-Done:
-    rts
+        ;; Returns.
+        ;; Also: INCTR2 (UNKN)
+        Done:
+        rts
     .endproc
 
     ;; Finishes <BeginGetString>: points <TextPointer> at the character, drops the return address of the `jsr` to
@@ -115,11 +115,11 @@ Done:
     ;;   for BASIC 1's page-zero buffer is 0)
     ;; Also: GETST1 (UNKN), PATCH7 (HV1, HV1R)
     .proc ResumeGetString
-    stx TextPointer
-    pla
-    pla
-    tya
-    jmp AssignVariableList::StringAtCursor
+        stx TextPointer
+        pla
+        pla
+        tya
+        jmp AssignVariableList::StringAtCursor
     .endproc
 
 ;; The address after BASIC 1's last patch in the editor ROM's spill (the array patch at $E7F3 comes later);
@@ -141,9 +141,9 @@ InterpreterEnd:
     ;; Keeps: X
     ;; Also: ARYINC (UNKN)
     .proc ArrayHeaderSize
-    asl a
-    adc #.sizeof(ArrayHeader)
-    ldy #$00
-    rts
+        asl a
+        adc #.sizeof(ArrayHeader)
+        ldy #$00
+        rts
     .endproc
 .endmacro

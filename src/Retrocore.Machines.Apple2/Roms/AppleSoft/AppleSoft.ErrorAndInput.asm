@@ -24,15 +24,15 @@
     bpl PrintMessage
     jmp TrapError
 
-;; No `ONERR` handler is active: starts a new line and prints the question mark.
-;; Also: ERROR1 (UNKN), DOERRMSG (AS82)
-PrintMessage:
+    ;; No `ONERR` handler is active: starts a new line and prints the question mark.
+    ;; Also: ERROR1 (UNKN), DOERRMSG (AS82)
+    PrintMessage:
     jsr PrintNewline
     jsr PrintQuestionMark
 
-;; Prints the message's characters until the one with bit 7 set, then falls into <ReportError::AddErrorSuffix>.
-;; Also: GETERR (M6502)
-NextCharacter:
+    ;; Prints the message's characters until the one with bit 7 set, then falls into <ReportError::AddErrorSuffix>.
+    ;; Also: GETERR (M6502)
+    NextCharacter:
     lda ErrorMessages,x
     pha
     jsr PrintCharacter
@@ -70,18 +70,18 @@ ReadyForCommand:
     jsr Tokenize
     jmp NextStatement::TraceLine
 
-;; A numbered line: resets <VariablesStart> from <ProgramEnd>, then deletes any old line of that number.
-;; Also: READY1 (UNKN)
-EditProgram:
+    ;; A numbered line: resets <VariablesStart> from <ProgramEnd>, then deletes any old line of that number.
+    ;; Also: READY1 (UNKN)
+    EditProgram:
     ldx ProgramEnd
     stx VariablesStart
     ldx ProgramEnd+1
     stx VariablesStart+1
     DeleteOldLine Pointer1
 
-;; After any deletion: an empty line relinks; otherwise opens space at the insertion point with <MoveRangeUp>.
-;; Also: NODEL (M6502)
-InsertLine:
+    ;; After any deletion: an empty line relinks; otherwise opens space at the insertion point with <MoveRangeUp>.
+    ;; Also: NODEL (M6502)
+    InsertLine:
     lda InputBuffer
     beq ClearAndRelink
     lda MemoryTop
@@ -97,9 +97,9 @@ InsertLine:
     bcc OpenGap
     iny
 
-;; Stores the high byte of the move's end and opens the gap with <MoveRangeUp>.
-;; Also: NODELC (M6502)
-OpenGap:
+    ;; Stores the high byte of the move's end and opens the gap with <MoveRangeUp>.
+    ;; Also: NODELC (M6502)
+    OpenGap:
     sty DestinationEnd+1
     jsr MoveRangeUp
     lda LineNumber
@@ -112,9 +112,9 @@ OpenGap:
     sty VariablesStart+1
     ldy Counter
 
-;; Copies the tokenized line from the input buffer into the program.
-;; Also: NODEL1 (UNKN)
-CopyLine:
+    ;; Copies the tokenized line from the input buffer into the program.
+    ;; Also: NODEL1 (UNKN)
+    CopyLine:
     lda InputBuffer-5,y
     dey
     sta (SourceStart),y
@@ -142,9 +142,9 @@ CopyLine:
     sty Pointer1+1
     clc
 
-;; Tests a line's link high byte; zero ends the program.
-;; Also: CHEAD (M6502), NXLINK (AS82)
-NextLine:
+    ;; Tests a line's link high byte; zero ends the program.
+    ;; Also: CHEAD (M6502), NXLINK (AS82)
+    NextLine:
     ldy #ProgramLine::LINK + 1
     lda (Pointer1),y
     bne StoreLink
@@ -154,9 +154,9 @@ NextLine:
     sta ProgramEnd+1
     jmp CommandLoop
 
-;; Scans the line to its zero and stores the next line's address as its link.
-;; Also: CHEAD1 (UNKN)
-StoreLink:
+    ;; Scans the line to its zero and stores the next line's address as its link.
+    ;; Also: CHEAD1 (UNKN)
+    StoreLink:
     LinkLine 0
 .endproc
 
@@ -175,35 +175,35 @@ INPUT_LINE_LIMIT = INPUT_BUFFER_LENGTH - 1
 .proc InputLine
     ldx #$80                        ; a prompt the Monitor prints as nothing
 
-;; Uses X as the Monitor's prompt character.
-;; Also: INLIN1 (UNKN)
-WithPrompt:
+    ;; Uses X as the Monitor's prompt character.
+    ;; Also: INLIN1 (UNKN)
+    WithPrompt:
     stx PromptCharacter
     jsr GetLine
     cpx #INPUT_LINE_LIMIT
     bcc Terminate
     ldx #INPUT_LINE_LIMIT
 
-;; Stores the zero after the last character.
-;; Also: GDBUFS (M6502, ASTIL)
-Terminate:
+    ;; Stores the zero after the last character.
+    ;; Also: GDBUFS (M6502, ASTIL)
+    Terminate:
     lda #$00
     sta InputBuffer,x
     txa
     beq Finish
 
-;; Clears bit 7 of each input character.
-;; Also: LOPBHT (M6502)
-ClearHighBits:
+    ;; Clears bit 7 of each input character.
+    ;; Also: LOPBHT (M6502)
+    ClearHighBits:
     lda InputBuffer-1,x
     and #$7F
     sta InputBuffer-1,x
     dex
     bne ClearHighBits
 
-;; Returns A = 0 and X/Y = the address before <InputBuffer>.
-;; Also: NOCHR (M6502)
-Finish:
+    ;; Returns A = 0 and X/Y = the address before <InputBuffer>.
+    ;; Also: NOCHR (M6502)
+    Finish:
     lda #$00
     ldx #<(InputBuffer-1)
     ldy #>(InputBuffer-1)
@@ -217,9 +217,9 @@ Finish:
     jsr ReadKey
     and #$7F
 
-;; Returns; nothing branches here, and the label is kept for its old name.
-;; Also: INCRTS (M6502)
-Return:
+    ;; Returns; nothing branches here, and the label is kept for its old name.
+    ;; Also: INCRTS (M6502)
+    Return:
     rts
 .endproc
 
@@ -251,31 +251,31 @@ INPUT_BUFFER_BASE = $0200
     jsr ResetProgramState
     jmp NextStatementSavingStack
 
-;; Steps to the next input character.
-;; Also: CRUNC1 (UNKN)
-Advance:
+    ;; Steps to the next input character.
+    ;; Also: CRUNC1 (UNKN)
+    Advance:
     inx
 
-;; Reads the next input character, folding its case on the enhanced IIe, for tokenizing.
-;; Also: KLOOP (M6502)
-NextCharacter:
-.if ENHNCD
+    ;; Reads the next input character, folding its case on the enhanced IIe, for tokenizing.
+    ;; Also: KLOOP (M6502)
+    NextCharacter:
+    .if ENHNCD
     jsr UppercaseInput
-.else
+    .else
     lda InputBuffer,x
-.endif
+    .endif
     bit TokenizeState
     bvs CheckQuote
 
-;; Skips a space outside `DATA`.
-;; Also: CMPSPC (M6502)
-CheckSpace:
+    ;; Skips a space outside `DATA`.
+    ;; Also: CMPSPC (M6502)
+    CheckSpace:
     cmp #' '
     beq Advance
 
-;; Records the character as the end delimiter, and starts a quoted copy at a quote.
-;; Also: CMPSP1 (UNKN)
-CheckQuote:
+    ;; Records the character as the end delimiter, and starts a quoted copy at a quote.
+    ;; Also: CMPSP1 (UNKN)
+    CheckQuote:
     sta EndDelimiter
     cmp #'"'
     beq StoreLiteral
@@ -285,17 +285,17 @@ CheckQuote:
     lda #TOKEN_PRINT
     bne StoreByte
 
-;; Copies digits, `:` and `;` unchanged.
-;; Also: KLOOP1 (M6502)
-CheckDigit:
+    ;; Copies digits, `:` and `;` unchanged.
+    ;; Also: KLOOP1 (M6502)
+    CheckDigit:
     cmp #'0'
     bcc SearchWords
     cmp #';' + 1
     bcc StoreByte
 
-;; Sets up the walk of <ReservedWords> from the current input position.
-;; Also: MUSTCR (M6502)
-SearchWords:
+    ;; Sets up the walk of <ReservedWords> from the current input position.
+    ;; Also: MUSTCR (M6502)
+    SearchWords:
     sty TokenizePointer
     lda #<(ReservedWords-256)
     sta Fac
@@ -307,26 +307,26 @@ SearchWords:
     stx TextPointer
     dex
 
-;; A character matched: advances in the table, with the page carry, and in the input.
-;; Also: RESER (M6502)
-CharacterMatched:
+    ;; A character matched: advances in the table, with the page carry, and in the input.
+    ;; Also: RESER (M6502)
+    CharacterMatched:
     iny
     bne AdvanceInput
     inc FacMantissa1
 
-;; Advances the input index, skipping spaces.
-;; Also: RESPUL (M6502)
-AdvanceInput:
+    ;; Advances the input index, skipping spaces.
+    ;; Also: RESPUL (M6502)
+    AdvanceInput:
     inx
 
-;; Compares the input character with the table's.
-;; Also: RESPU1 (UNKN)
-CompareCharacter:
-.if ENHNCD
+    ;; Compares the input character with the table's.
+    ;; Also: RESPU1 (UNKN)
+    CompareCharacter:
+    .if ENHNCD
     jsr UppercaseInput
-.else
+    .else
     lda InputBuffer,x
-.endif
+    .endif
     cmp #' '
     beq AdvanceInput
     sec
@@ -337,11 +337,11 @@ CompareCharacter:
     ora Counter
     cmp #TOKEN_AT
     bne StoreToken
-.if ENHNCD
+    .if ENHNCD
     jsr UppercaseNextCharacter
-.else
+    .else
     lda InputBuffer+1,x
-.endif
+    .endif
     cmp #'N'
     beq NextWord
     cmp #'O'
@@ -349,49 +349,49 @@ CompareCharacter:
     lda #TOKEN_AT
     TokenStore InputBuffer, ENHNCD
 
-;; A mismatch: restores the input index, counts the word and skips to its end.
-;; Also: NTHIS (M6502)
-NextWord:
+    ;; A mismatch: restores the input index, counts the word and skips to its end.
+    ;; Also: NTHIS (M6502)
+    NextWord:
     ldx TextPointer
     inc Counter
 
-;; Reads table bytes until the word's last character.
-;; Also: NTHIS2 (UNKN)
-SkipWord:
+    ;; Reads table bytes until the word's last character.
+    ;; Also: NTHIS2 (UNKN)
+    SkipWord:
     lda (Fac),y
 
-;; Advances the table index; nothing branches here, and the label is kept for its old name.
-;; Also: NTHIS1 (M6502)
-AdvanceTable:
+    ;; Advances the table index; nothing branches here, and the label is kept for its old name.
+    ;; Also: NTHIS1 (M6502)
+    AdvanceTable:
     iny
     bne TestWordEnd
     inc FacMantissa1
 
-;; Tests bit 7 of the table byte after any page carry.
-;; Also: NTHIS3 (UNKN)
-TestWordEnd:
+    ;; Tests bit 7 of the table byte after any page carry.
+    ;; Also: NTHIS3 (UNKN)
+    TestWordEnd:
     asl a
     bcc SkipWord
     lda (Fac),y
     bne CompareCharacter
-.if ENHNCD
+    .if ENHNCD
     jsr UppercaseBufferCharacter
-.else
+    .else
     lda InputBuffer,x
-.endif
+    .endif
     bpl StoreToken
 
-;; Stores the line's end and sets <TextPointer> to the byte before <InputBuffer>.
-;; Also: CRDONE (M6502)
-Finish:
+    ;; Stores the line's end and sets <TextPointer> to the byte before <InputBuffer>.
+    ;; Also: CRDONE (M6502)
+    Finish:
     sta InputBuffer-3,y
     dec TextPointer+1
     lda #<(InputBuffer-1)
     sta TextPointer
 
-;; Returns; nothing branches here, and the label is kept for its old name.
-;; Also: LISTRT (M6502)
-Return:
+    ;; Returns; nothing branches here, and the label is kept for its old name.
+    ;; Also: LISTRT (M6502)
+    Return:
     rts
 .endproc
 

@@ -26,70 +26,70 @@
     ;; <CommodoreMemoryProbe> emits next establishes BASIC's limit, and <CommodoreStartProgram> ends the routine.
     ;; Also: INIT (M6502, CBM4S79, K4S79, HV1, HV1R, HV2, HV4, HV4R, HVK4, BV20, BC64)
     .proc ColdStart
-    ldx #<(STACK_END-$100)
-    .if markDirect
-        stx CurrentLine+1
-    .endif
-    txs
-    lda #$4C                        ; the JMP opcode for the vectors
-    sta FunctionJump
-    sta UserVector
-    lda #<IllegalQuantityError
-    ldy #>IllegalQuantityError
-    sta UserVector+1
-    sty UserVector+2
-    .if setLineWidth
-        lda #LINE_LENGTH
-        sta LineWidth
-        lda #LAST_COMMA_COLUMN
-        sta LastCommaColumn
-    .endif
-    ldx #<(RandomValue+4-GetNextCharacter)
+        ldx #<(STACK_END-$100)
+        .if markDirect
+            stx CurrentLine+1
+        .endif
+        txs
+        lda #$4C                        ; the JMP opcode for the vectors
+        sta FunctionJump
+        sta UserVector
+        lda #<IllegalQuantityError
+        ldy #>IllegalQuantityError
+        sta UserVector+1
+        sty UserVector+2
+        .if setLineWidth
+            lda #LINE_LENGTH
+            sta LineWidth
+            lda #LAST_COMMA_COLUMN
+            sta LastCommaColumn
+        .endif
+        ldx #<(RandomValue+4-GetNextCharacter)
 
-;; Copies the character reader and the random seed to page zero.
-;; Also: MOVCHG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-CopyCharacterReader:
-    lda CharacterReaderTemplate-1,x
-    sta GetNextCharacter-1,x
-    dex
-    bne CopyCharacterReader
-    .if .not delayedSize
-        lda #DESCRIPTOR_SIZE
-        sta CollectorStep
-    .endif
-    txa
-    sta ShiftFill
-    sta CurrentChannel
-    sta LastTemporary+1
-    .if NULL_COMMAND
-        sta NullCount
-    .endif
-    .if LOCAL_TERMINAL_POSITION
-        sta TerminalPosition
-    .endif
-    .if diskStatus
-        sta DiskStatusDescriptor
-        pha
-    .else
-        pha
-        sta OutputSuppressed
-    .endif
-    .if delayedSize
-        lda #DESCRIPTOR_SIZE
-        sta CollectorStep
-    .endif
-    .if earlyBuffer
-        lda #','
-        sta LineNumber+1
-        jsr PrintNewline
-    .endif
-    .if INPUT_BUFFER_PAGE
-        inx                         ; the bytes before the buffer nonzero, for the line chaining
-        stx InputBuffer-3
-        stx InputBuffer-4
-    .endif
-    ldx #TemporaryDescriptors
-    stx NextTemporary
+        ;; Copies the character reader and the random seed to page zero.
+        ;; Also: MOVCHG (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        CopyCharacterReader:
+        lda CharacterReaderTemplate-1,x
+        sta GetNextCharacter-1,x
+        dex
+        bne CopyCharacterReader
+        .if .not delayedSize
+            lda #DESCRIPTOR_SIZE
+            sta CollectorStep
+        .endif
+        txa
+        sta ShiftFill
+        sta CurrentChannel
+        sta LastTemporary+1
+        .if NULL_COMMAND
+            sta NullCount
+        .endif
+        .if LOCAL_TERMINAL_POSITION
+            sta TerminalPosition
+        .endif
+        .if diskStatus
+            sta DiskStatusDescriptor
+            pha
+        .else
+            pha
+            sta OutputSuppressed
+        .endif
+        .if delayedSize
+            lda #DESCRIPTOR_SIZE
+            sta CollectorStep
+        .endif
+        .if earlyBuffer
+            lda #','
+            sta LineNumber+1
+            jsr PrintNewline
+        .endif
+        .if INPUT_BUFFER_PAGE
+            inx                         ; the bytes before the buffer nonzero, for the line chaining
+            stx InputBuffer-3
+            stx InputBuffer-4
+        .endif
+        ldx #TemporaryDescriptors
+        stx NextTemporary
 .endmacro
 
 ;; Emits <ColdStart>'s RAM probe, which saves the upper memory limit it finds.

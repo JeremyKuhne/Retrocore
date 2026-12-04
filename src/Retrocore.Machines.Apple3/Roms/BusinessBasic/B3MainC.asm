@@ -44,7 +44,7 @@
 ;; See: <ReportMessage>, <TrapError>, <ReportSosError>
 ;; Also: ERROR (BB13)
 .proc ReportError
-.if VERSION >= 130
+    .if VERSION >= 130
     ; 1.3: restore SOS's prefix, and print the program's name when no program has reached the prompt yet.
     txa
     pha
@@ -56,21 +56,21 @@
     ldx #ERROR_MESSAGES_X_BYTE
     jsr Output::PrintTextDirect
 
-;; Gets the error number back, after the program's name.
-;; Also: ERRORR (BB13)
-NameDone:
+    ;; Gets the error number back, after the program's name.
+    ;; Also: ERRORR (BB13)
+    NameDone:
     pla
     tax
-.endif
+    .endif
     lda #0
     sta ProgramLoading
     lda OutputFileNumber+1                  ; Output back to the OUTPUT# device
     sta OutputFileNumber
     stx ErrorCode
 
-;; Frees each string temporary in use, and its string.
-;; Also: FREALL (BB13)
-FreeTemporaries:
+    ;; Frees each string temporary in use, and its string.
+    ;; Also: FREALL (BB13)
+    FreeTemporaries:
     lda LastTemporary
     ldy LastTemporary+1
     ldx #0
@@ -92,9 +92,9 @@ FreeTemporaries:
     bpl Untrapped
     jmp TrapError                           ; ON ERR takes it
 
-;; Prints error X's message and goes back to the prompt.
-;; Also: DNTTRAP (BB13)
-Untrapped:
+    ;; Prints error X's message and goes back to the prompt.
+    ;; Also: DNTTRAP (BB13)
+    Untrapped:
     lda #CONSOLE_FILE                       ; Output to the console
     sta OutputFileNumber
     sta OutputFileNumber+1
@@ -115,36 +115,36 @@ Untrapped:
     sta Pointer1
     ldy #0
 
-;; Counts X down to the message in <ErrorMessages>.
-;; Also: FINDHERR (BB13)
-FindMessage:
+    ;; Counts X down to the message in <ErrorMessages>.
+    ;; Also: FINDHERR (BB13)
+    FindMessage:
     dex
     beq PrintMessage
 
-;; Skips one message: its last character has bit 7 set.
-;; Also: CHECKHER (BB13)
-SkipMessage:
+    ;; Skips one message: its last character has bit 7 set.
+    ;; Also: CHECKHER (BB13)
+    SkipMessage:
     lda (Pointer1),Y
     iny
     bne SkipNext
     inc Pointer1+1                          ; The table never crosses into another bank
 
-;; Tests the character just read.
-SkipNext:
+    ;; Tests the character just read.
+    SkipNext:
     cmp #$80
     bcc SkipMessage
     bcs FindMessage
 
-;; Prints the message, through its last character.
-;; Also: GOTHER (BB13)
-PrintMessage:
+    ;; Prints the message, through its last character.
+    ;; Also: GOTHER (BB13)
+    PrintMessage:
     lda (Pointer1),Y
     iny
     bne PrintMessageCharacter
     inc Pointer1+1
 
-;; Prints the character just read.
-PrintMessageCharacter:
+    ;; Prints the character just read.
+    PrintMessageCharacter:
     pha
     jsr PrintCharacter
     pla
@@ -172,8 +172,8 @@ PrintMessageCharacter:
     beq Direct
     jsr Float::PrintInLineNumber
 
-;; Ends the line, then closes any `EXEC` file.
-Direct:
+    ;; Ends the line, then closes any `EXEC` file.
+    Direct:
     jsr PrintNewline
     ldx ExecFile                            ; An EXEC file?
     beq ReadyForCommand
@@ -191,10 +191,10 @@ Direct:
 ;; See: <ReportMessage>, <CommandLoop>
 ;; Also: READY (BB13)
 .proc ReadyForCommand
-.if VERSION >= 130
+    .if VERSION >= 130
     jsr ProgramPrefix::UseSos               ; 1.3: SOS's own prefix
-.endif
-.if RUNTIME
+    .endif
+    .if RUNTIME
     lda ErrorCode                           ; Zero: the program ended
     beq Restart
     lda #<(RunTimeEndMessage)
@@ -202,24 +202,24 @@ Direct:
     ldx #ERROR_MESSAGES_X_BYTE
     jsr Output::PrintTextDirect
 
-;; Waits for the space bar.
-;; Also: READY1 (BB13)
-WaitForSpace:
+    ;; Waits for the space bar.
+    ;; Also: READY1 (BB13)
+    WaitForSpace:
     jsr Console::ReadKey
     lda LastKey
     cmp #' '                                ; The space bar?
     bne WaitForSpace
 
-;; Leaves BASIC through SOS's TERMINATE call.
-;; Also: READYGO (BB13)
-Restart:
+    ;; Leaves BASIC through SOS's TERMINATE call.
+    ;; Also: READYGO (BB13)
+    Restart:
     jmp Statements::Bye::CloseAndTerminate
-.else
+    .else
     brk
     .byte SOS_FLUSH
     .word Console::FlushAllParameters
     ; Falls into CommandLoop.
-.endif
+    .endif
 .endproc
 
 ; ---------------------------------------------------------------------------------------------------------------------
@@ -249,27 +249,27 @@ Restart:
 ;; Also: MAIN (BB13)
 .proc CommandLoop
 
-;; The prompt character.
-PROMPT = ')'
+    ;; The prompt character.
+    PROMPT = ')'
 
     lda #DIRECT_LINE                        ; Direct
     sta CurrentLine+1
     lda #1
     sta StartupDone                         ; The prompt has been reached
-.if VERSION >= 130
+    .if VERSION >= 130
     jsr ProgramPrefix::UseSos               ; 1.3: SOS's prefix, and the program's file name stripped
-.endif
-.if VERSION >= 130
+    .endif
+    .if VERSION >= 130
     jsr ProgramPrefix::StripFileName
-.endif
+    .endif
     jsr ReadCursorPosition
     lda a:Console::CursorColumn
     sta TerminalPosition
     beq AtLeft                              ; At the left already
     jsr PrintNewline
 
-;; Turns the any-key event off for the prompt, and reads the line.
-AtLeft:
+    ;; Turns the any-key event off for the prompt, and reads the line.
+    AtLeft:
     lda a:Console::AnyKeyEvent
     pha
     lda #0
@@ -295,9 +295,9 @@ AtLeft:
     jsr Tokenize
     jmp ExecuteStatement                    ; Run it
 
-;; Puts a numbered line into the program: deletes any old line with its number first.
-;; Also: MAIN1 (BB13)
-EditLine:
+    ;; Puts a numbered line into the program: deletes any old line with its number first.
+    ;; Also: MAIN1 (BB13)
+    EditLine:
     jsr ReadLineNumber
     lda #0                                  ; Tells Tokenize the line is in a program
     sta SourceStart+1
@@ -329,9 +329,9 @@ EditLine:
     sta Pointer1XByte
     jsr CloseGap
 
-;; Inserts the new line, unless it is empty.
-;; Also: NODEL (BB13)
-InsertLine:
+    ;; Inserts the new line, unless it is empty.
+    ;; Also: NODEL (BB13)
+    InsertLine:
     lda InputBuffer                         ; Nothing after the number?
     beq ResetAndPrompt
     lda #0                                  ; MoveDistance = the new line's length
@@ -346,17 +346,17 @@ InsertLine:
     sty InputBuffer-2+1
     ldy Counter
 
-;; Copies the line, from <InputBuffer>-3, into the gap, last byte first.
-;; Also: STOLOP (BB13)
-CopyLine:
+    ;; Copies the line, from <InputBuffer>-3, into the gap, last byte first.
+    ;; Also: STOLOP (BB13)
+    CopyLine:
     lda InputBuffer-4,Y
     dey
     sta (SourceStart),Y
     bne CopyLine
 
-;; Resets the program's state after an edit, then goes back to the prompt.
-;; Also: FINI (BB13)
-ResetAndPrompt:
+    ;; Resets the program's state after an edit, then goes back to the prompt.
+    ;; Also: FINI (BB13)
+    ResetAndPrompt:
     jsr RewindTextPointer
     jsr ClearVariables::RestoreData
     jmp CommandLoop
@@ -376,14 +376,14 @@ ResetAndPrompt:
 .proc InputLine
     ldx #0
 
-;; Reads a line after printing the prompt in X, or none for zero.
-;; Also: INLINB (BB13)
-WithPrompt:
+    ;; Reads a line after printing the prompt in X, or none for zero.
+    ;; Also: INLINB (BB13)
+    WithPrompt:
     jsr ReadLine
 
-;; Ends the line in <InputBuffer> with a zero at X and returns <InputBuffer>-1 for <TextPointer>.
-;; Also: GDBUFS (BB13)
-Terminate:
+    ;; Ends the line in <InputBuffer> with a zero at X and returns <InputBuffer>-1 for <TextPointer>.
+    ;; Also: GDBUFS (BB13)
+    Terminate:
     lda #0
     sta InputBuffer,X
     lda #0
@@ -434,8 +434,8 @@ Terminate:
 ;; Also: CRUNCH (BB13)
 .proc Tokenize
 
-;; Clears bit 5, which makes a lower-case letter upper case.
-UPPER_CASE_MASK = $DF
+    ;; Clears bit 5, which makes a lower-case letter upper case.
+    UPPER_CASE_MASK = $DF
 
     lda TextPointer
     sec
@@ -447,9 +447,9 @@ UPPER_CASE_MASK = $DF
     sta IntegerType
     sta InputBuffer-1,X                     ; A separator before the first word
 
-;; Starts on the next input character, at the top of the keyword list.
-;; Also: CLOOP (BB13)
-NextInput:
+    ;; Starts on the next input character, at the top of the keyword list.
+    ;; Also: CLOOP (BB13)
+    NextInput:
     ldy #0
     sty Counter+1                           ; One-byte tokens first
     lda #FIRST_TOKEN
@@ -472,60 +472,60 @@ NextInput:
     ror TokenizeState                       ; After OPEN: copy from here
     bmi Classify
 
-;; Does a comma turn tokenizing back on?
-CheckForComma:
+    ;; Does a comma turn tokenizing back on?
+    CheckForComma:
     bit TokenizeState
     bvs Classify
 
-;; Turns tokenizing back on: A, a colon or comma, has bits 7 and 6 clear.
-;; Also: ONCRNC (BB13)
-TokenizeAgain:
+    ;; Turns tokenizing back on: A, a colon or comma, has bits 7 and 6 clear.
+    ;; Also: ONCRNC (BB13)
+    TokenizeAgain:
     sta TokenizeState
 
-;; Copies the character, drops a space, or looks for a keyword.
-;; Also: CL1 (BB13)
-Classify:
+    ;; Copies the character, drops a space, or looks for a keyword.
+    ;; Also: CL1 (BB13)
+    Classify:
     bit TokenizeState
     bmi StoreToken                          ; Copying
     cmp #' '+1
     bcs NotSpace
     jmp Advance                             ; A space: drop it
 
-;; Turns `!` into `REM`, and keeps the punctuation below it.
-NotSpace:
+    ;; Turns `!` into `REM`, and keeps the punctuation below it.
+    NotSpace:
     cmp #'!'
     bcc StoreToken
     bne CheckQuestion
     lda #TOKEN_REM
     bcs StoreToken
 
-;; Turns `?` into `PRINT` and keeps other punctuation and digits.
-;; Also: SHORT1 (BB13)
-CheckQuestion:
+    ;; Turns `?` into `PRINT` and keeps other punctuation and digits.
+    ;; Also: SHORT1 (BB13)
+    CheckQuestion:
     cmp #'?'
     bcc StoreToken
     bne SearchKeywords
     lda #TOKEN_PRINT
     bcs StoreToken
 
-;; Goes to <Tokenize::NextKeyword> for the branches.
-;; Also: GNMTCH (BB13)
-ToNextKeyword:
+    ;; Goes to <Tokenize::NextKeyword> for the branches.
+    ;; Also: GNMTCH (BB13)
+    ToNextKeyword:
     jmp NextKeyword
 
-;; Compares the input from X with the keyword at <Fac>.
-;; Also: NPRNT (BB13)
-SearchKeywords:
+    ;; Compares the input from X with the keyword at <Fac>.
+    ;; Also: NPRNT (BB13)
+    SearchKeywords:
     stx Temporary                           ; Where the word starts
 
-;; Starts the comparison again, with the next keyword.
-;; Also: NPR2 (BB13)
-TryKeyword:
+    ;; Starts the comparison again, with the next keyword.
+    ;; Also: NPR2 (BB13)
+    TryKeyword:
     ldx Temporary
 
-;; Compares the next input character, skipping spaces.
-;; Also: NPR3 (BB13)
-CompareNext:
+    ;; Compares the next input character, skipping spaces.
+    ;; Also: NPR3 (BB13)
+    CompareNext:
     lda InputBuffer,X
     beq UpperCase
     and #$7F
@@ -534,18 +534,18 @@ CompareNext:
     inx
     bne CompareNext
 
-;; Makes a lower-case letter upper case.
-;; Also: NSPC (BB13)
-UpperCase:
+    ;; Makes a lower-case letter upper case.
+    ;; Also: NSPC (BB13)
+    UpperCase:
     cmp #'a'
     bcc CompareCharacter
     cmp #'z'+1
     bcs CompareCharacter
     and #UPPER_CASE_MASK
 
-;; Compares the character with the keyword's.
-;; Also: NSP2 (BB13)
-CompareCharacter:
+    ;; Compares the character with the keyword's.
+    ;; Also: NSP2 (BB13)
+    CompareCharacter:
     eor (Fac),Y
     iny
     inx
@@ -571,9 +571,9 @@ CompareCharacter:
     bit Counter+1                           ; FN is in the second list
     bpl ToNextKeyword
 
-;; Takes the keyword when a separator comes before it too.
-;; Also: YMTCH (BB13)
-CheckBefore:
+    ;; Takes the keyword when a separator comes before it too.
+    ;; Also: YMTCH (BB13)
+    CheckBefore:
     txa
     pha
     ldx Temporary
@@ -587,9 +587,9 @@ CheckBefore:
     bmi StoreToken                          ; Two bytes: TOKEN_ESCAPE first
     lda Counter
 
-;; Stores A in the tokens, with the token after <TOKEN_ESCAPE> for a two-byte token.
-;; Also: STUFIT (BB13)
-StoreToken:
+    ;; Stores A in the tokens, with the token after <TOKEN_ESCAPE> for a two-byte token.
+    ;; Also: STUFIT (BB13)
+    StoreToken:
     ldy TokenizePointer
     sta InputBuffer-3,Y
     iny
@@ -600,14 +600,14 @@ StoreToken:
     iny
     lda #0                                  ; Matches none of the tests below
 
-;; Keeps the output index.
-;; Also: NESC (BB13)
-KeepIndex:
+    ;; Keeps the output index.
+    ;; Also: NESC (BB13)
+    KeepIndex:
     sty TokenizePointer
 
-;; Steps to the next input character, after checking whether the token just stored turns tokenizing off.
-;; Also: NXCHR (BB13)
-Advance:
+    ;; Steps to the next input character, after checking whether the token just stored turns tokenizing off.
+    ;; Also: NXCHR (BB13)
+    Advance:
     inx
     cmp #TOKEN_REM
     beq CopyRemark
@@ -623,17 +623,17 @@ Advance:
     cmp #TOKEN_LAST_FILE_COMMAND+1          ; In a program, only IMAGE and CAT go on
     bcc ToNextInput
 
-;; Checks `OPEN`, `INVOKE` and the disk commands, and `IMAGE` and `CAT`.
-;; Also: ITDIR (BB13)
-CheckOpen:
+    ;; Checks `OPEN`, `INVOKE` and the disk commands, and `IMAGE` and `CAT`.
+    ;; Also: ITDIR (BB13)
+    CheckOpen:
     cmp #TOKEN_OPEN
     bne CheckDiskCommand
     ror IntegerType                         ; Copy after OPEN's first comma
     bmi ToNextInput                         ; Always
 
-;; Checks `INVOKE` and the disk commands.
-;; Also: ITDIR1 (BB13)
-CheckDiskCommand:
+    ;; Checks `INVOKE` and the disk commands.
+    ;; Also: ITDIR1 (BB13)
+    CheckDiskCommand:
     cmp #TOKEN_INVOKE
     beq CopyToColon
     cmp #TOKEN_LOAD
@@ -641,42 +641,42 @@ CheckDiskCommand:
     cmp #TOKEN_RENAME
     bne CopyToCommaOrColon
 
-;; Copies up to the colon: bits 7 and 6 of <TokenizeState> set.
-;; Also: ITDIR15 (BB13)
-CopyToColon:
+    ;; Copies up to the colon: bits 7 and 6 of <TokenizeState> set.
+    ;; Also: ITDIR15 (BB13)
+    CopyToColon:
     sec
     .byte $2C                               ; BIT abs, which skips the CMP
 
-;; Copies up to the next comma or colon after a disk command (bit 6 clear), or up to the colon after `IMAGE` and
-;; `CAT` (bit 6 set).
-;; Also: ITDIR2 (BB13)
-CopyToCommaOrColon:
+    ;; Copies up to the next comma or colon after a disk command (bit 6 clear), or up to the colon after `IMAGE` and
+    ;; `CAT` (bit 6 set).
+    ;; Also: ITDIR2 (BB13)
+    CopyToCommaOrColon:
     cmp #TOKEN_LAST_FILE_COMMAND+1
     ror TokenizeState
     sec
     ror TokenizeState
 
-;; Goes back to <Tokenize::NextInput>.
-;; Also: GCLOOP (BB13)
-ToNextInput:
+    ;; Goes back to <Tokenize::NextInput>.
+    ;; Also: GCLOOP (BB13)
+    ToNextInput:
     jmp NextInput
 
-;; Copies the rest of the line after `REM`.
-;; Also: REMIT (BB13)
-CopyRemark:
+    ;; Copies the rest of the line after `REM`.
+    ;; Also: REMIT (BB13)
+    CopyRemark:
     lda #0                                  ; Only the line's end ends it
 
-;; Copies characters unchanged up to the one in A, or the line's end.
-;; Also: DOQUOT (BB13)
-CopyUntil:
+    ;; Copies characters unchanged up to the one in A, or the line's end.
+    ;; Also: DOQUOT (BB13)
+    CopyUntil:
     dex
     sta EndDelimiter
     ldy TokenizePointer
     dey
 
-;; Copies a character.
-;; Also: DOQ2 (BB13)
-CopyCharacter:
+    ;; Copies a character.
+    ;; Also: DOQ2 (BB13)
+    CopyCharacter:
     iny
     inx
     lda InputBuffer,X
@@ -690,16 +690,16 @@ CopyCharacter:
     inx
     jmp ToNextInput
 
-;; Steps to the next keyword in the list, or stores the character as it is when there are no more.
-;; Also: NOMTCH (BB13)
-NextKeyword:
+    ;; Steps to the next keyword in the list, or stores the character as it is when there are no more.
+    ;; Also: NOMTCH (BB13)
+    NextKeyword:
     dey
     beq SkipKeyword
     dey
 
-;; Skips the rest of this keyword, then adds its length to <Fac>.
-;; Also: FNDNXT (BB13)
-SkipKeyword:
+    ;; Skips the rest of this keyword, then adds its length to <Fac>.
+    ;; Also: FNDNXT (BB13)
+    SkipKeyword:
     iny
     lda (Fac),Y
     bpl SkipKeyword                         ; A keyword ends with bit 7 set
@@ -710,8 +710,8 @@ SkipKeyword:
     bcc NextToken
     inc Fac+1                               ; The list never crosses into another bank
 
-;; Steps the token number, moving to the second list after the statements.
-NextToken:
+    ;; Steps the token number, moving to the second list after the statements.
+    NextToken:
     ldy #0
     ldx Counter
     inx
@@ -721,9 +721,9 @@ NextToken:
     stx Counter+1
     ldx #FIRST_TOKEN
 
-;; Keeps the token number and checks for the list's end.
-;; Also: FND2 (BB13)
-CheckListEnd:
+    ;; Keeps the token number and checks for the list's end.
+    ;; Also: FND2 (BB13)
+    CheckListEnd:
     stx Counter
     lda (Fac),Y
     bne ToTryKeyword
@@ -732,9 +732,9 @@ CheckListEnd:
     and #$7F
     jmp StoreToken
 
-;; Ends the tokens with two zeros and points <TextPointer> at <InputBuffer>-1.
-;; Also: CRNCHED (BB13)
-Finish:
+    ;; Ends the tokens with two zeros and points <TextPointer> at <InputBuffer>-1.
+    ;; Also: CRNCHED (BB13)
+    Finish:
     ldy TokenizePointer
     sta InputBuffer-3,Y
     sta InputBuffer-2,Y                     ; A zero length after the line: a direct line ends there
@@ -747,9 +747,9 @@ Finish:
     iny
     rts
 
-;; Goes to <Tokenize::TryKeyword> for the branch.
-;; Also: GNPR2 (BB13)
-ToTryKeyword:
+    ;; Goes to <Tokenize::TryKeyword> for the branch.
+    ;; Also: GNPR2 (BB13)
+    ToTryKeyword:
     jmp TryKeyword
 .endproc
 
@@ -772,14 +772,14 @@ ToTryKeyword:
     cmp #'.'
     beq Done
 
-;; Returns with carry clear: a separator.
-;; Also: CKRT1 (BB13)
-Separator:
+    ;; Returns with carry clear: a separator.
+    ;; Also: CKRT1 (BB13)
+    Separator:
     clc
 
-;; Returns.
-;; Also: CKRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: CKRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -806,19 +806,19 @@ Done:
     ldx ProgramStart+1
     ldy ProgramStartXByte
 
-;; Searches from the line at Y, X and A.
-;; Also: FNDLNC0 (BB13)
-FromLine:
+    ;; Searches from the line at Y, X and A.
+    ;; Also: FNDLNC0 (BB13)
+    FromLine:
     sty SourceStartXByte
 
-;; Searches from the X-byte in <SourceStartXByte>, the page in X and the low byte in A.
-;; Also: FNDLNC1 (BB13)
-FromPage:
+    ;; Searches from the X-byte in <SourceStartXByte>, the page in X and the low byte in A.
+    ;; Also: FNDLNC1 (BB13)
+    FromPage:
     stx SourceStart+1
 
-;; Searches from the line at <SourceStart>, with its low byte in A.
-;; Also: FNDLNC (BB13)
-FromAddress:
+    ;; Searches from the line at <SourceStart>, with its low byte in A.
+    ;; Also: FNDLNC (BB13)
+    FromAddress:
     sta SourceStart
     ldy #0
     lda (SourceStart),Y                     ; The line's length
@@ -835,9 +835,9 @@ FromAddress:
     bcc Done                                ; Past it: not there
     beq Done                                ; Found, with carry set
 
-;; Steps <SourceStart> to the next line, by this one's length in X.
-;; Also: AFFRTS (BB13)
-NextLine:
+    ;; Steps <SourceStart> to the next line, by this one's length in X.
+    ;; Also: AFFRTS (BB13)
+    NextLine:
     txa
     clc
     adc SourceStart
@@ -855,14 +855,14 @@ NextLine:
     bne FromPage                            ; Always
     bcs FromAddress                         ; Never reached
 
-;; Returns with carry clear: not found.
-;; Also: FLINRT (BB13)
-NotFound:
+    ;; Returns with carry clear: not found.
+    ;; Also: FLINRT (BB13)
+    NotFound:
     clc
 
-;; Returns.
-;; Also: FLNRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: FLNRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -939,9 +939,9 @@ Done:
 .proc ClearVariables
     jsr Files::CloseAll
 
-;; Clears without closing the files.
-;; Also: CLEARL (BB13)
-KeepFiles:
+    ;; Clears without closing the files.
+    ;; Also: CLEARL (BB13)
+    KeepFiles:
     lda MemoryTop
     ldx MemoryTopXByte
     ldy MemoryTop+1                         ; No strings
@@ -964,10 +964,10 @@ KeepFiles:
     sta ErrorLine+1
     sta EndOfFileNumber                     ; EOF
 
-;; Takes back all memory with <Segments::Grow>, points `DATA` at the program's start with <Statements::Restore>, and
-;; resets the stack.
-;; Also: FLOAD (BB13)
-RestoreData:
+    ;; Takes back all memory with <Segments::Grow>, points `DATA` at the program's start with <Statements::Restore>, and
+    ;; resets the stack.
+    ;; Also: FLOAD (BB13)
+    RestoreData:
     lda #0
     jsr Segments::Grow
     jsr Statements::Restore
@@ -998,9 +998,9 @@ RestoreData:
     sta OperandStackTop
     sta SubscriptMode                       ; Subscripts allowed
 
-;; Returns.
-;; Also: STKRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: STKRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -1040,9 +1040,9 @@ Done:
     lda #0
     sta PendingEvents
 
-;; Clears <EndOfFileHandlers>, from the top.
-;; Also: CLEOFS (BB13)
-ClearNext:
+    ;; Clears <EndOfFileHandlers>, from the top.
+    ;; Also: CLEOFS (BB13)
+    ClearNext:
     sta EndOfFileHandlers-1,Y
     dey
     bne ClearNext

@@ -397,7 +397,7 @@ SYNC_TIMEOUT = $01
 ;; BASIC's input entry ($Cn05), with carry set. Its BCC's offset, $18, is <BasicOutput>'s CLC.
 ;; Also: BASICINPUT (IIGSFR87)
 .proc BasicInput
-.assert * = $C405, "BasicInput must stay at $Cn05."
+    .assert * = $C405, "BasicInput must stay at $Cn05."
     sec
     .byte OPCODE_BCC                ; never taken from here; its offset is BasicOutput's CLC
 .endproc
@@ -405,7 +405,7 @@ SYNC_TIMEOUT = $01
 ;; BASIC's output entry ($Cn07), with carry clear.
 ;; Also: BASICOUTPUT (IIGSFR87)
 .proc BasicOutput
-.assert * = $C407, "BasicOutput must stay at $Cn07."
+    .assert * = $C407, "BasicOutput must stay at $Cn07."
     clc
     clv
     bvc EnterBasic
@@ -512,8 +512,8 @@ SYNC_TIMEOUT = $01
     lda PortBControl,y
     ora #SELECT_DATA
     sta PortBControl,y
-Switch:
-.assert * = $C470, "Every bank's switch must be at $Cn70."
+    Switch:
+    .assert * = $C470, "Every bank's switch must be at $Cn70."
     lda PortB,y
     and #<~PORT_B_OUTPUTS           ; a new bank, with the acknowledgment and the strobe down
     ora NextBank - SLOT_PAGE,x
@@ -532,9 +532,9 @@ Switch:
     plp
     rts
 
-Succeed:
+    Succeed:
     clc
-Return:
+    Return:
     rts
 .endproc
 
@@ -563,7 +563,7 @@ Return:
 .proc EnterBankSecond
     sta NextBank - SLOT_PAGE,x
     lda #ENTRY_SECOND
-PushCode:
+    PushCode:
     pha
     bne SwitchBank
 .endproc
@@ -723,7 +723,7 @@ PushCode:
 ;; Out:   X = 3, carry = set
 .proc PascalEntry
     ldx #PASCAL_ERROR
-Fail:
+    Fail:
     sec
     rts
 .endproc
@@ -756,14 +756,14 @@ Fail:
 
     ; The message, to its zero.
     ldy #0
-NextCharacter:
+    NextCharacter:
     lda (Pointer),y
     beq Restore
     jsr CharacterOut
     iny
     bne NextCharacter
 
-Restore:
+    Restore:
     pla
     sta Pointer + 1
     pla
@@ -787,7 +787,7 @@ CopyrightText:
 ;;
 ;; The bank's routines go back to bank 0, done, at `Done`.
 .proc Switch
-.assert * = $C470, "Every bank's switch must be at $Cn70."
+    .assert * = $C470, "Every bank's switch must be at $Cn70."
     lda PortB,y
     and #<~PORT_B_BANK
     ora NextBank - SLOT_PAGE,x
@@ -796,12 +796,12 @@ CopyrightText:
     bmi Return
     beq Show
     bne SendRequest
-Done:
+    Done:
     lda #BANK_MAIN * 2
     sta NextBank - SLOT_PAGE,x
     pha                             ; ENTRY_MAIN
     beq Switch
-Return:
+    Return:
     rts
 .endproc
 
@@ -824,26 +824,26 @@ Return:
     lda #<(CommandSent - 1)
     pha
     lda Argument - SLOT_PAGE,x
-Send:
+    Send:
     pha
     lda #BANK_BYTE * 2
     sta NextBank - SLOT_PAGE,x
     lda #ENTRY_MAIN
     pha
     beq Switch
-CommandSent:
+    CommandSent:
     lda #<(FirstSent - 1)
     pha
     lda MouseX
     clc
     bcc Send
-FirstSent:
+    FirstSent:
     lda #<(SecondSent - 1)
     pha
     lda MouseY
     clc
     bcc Send
-SecondSent:
+    SecondSent:
     lda #<(Switch::Done - 1)
     pha
     ror Argument - SLOT_PAGE,x      ; $F1 sends MouseXHigh, $F0 reads it
@@ -852,7 +852,7 @@ SecondSent:
     bcs Send
 
     ; Reads a byte through bank 6 into Argument, coming back to Received.
-Receive:
+    Receive:
     txa
     pha
     lda #<(Received - 1)
@@ -862,7 +862,7 @@ Receive:
     lda #ENTRY_SECOND
     pha
     bne Switch
-Received:
+    Received:
     lda Argument - SLOT_PAGE,x
     sta MouseXHigh
     rts                             ; to Switch::Done
@@ -900,7 +900,7 @@ Received:
     bne Send
 
     ; The answer, read through bank 6.
-ResetSent:
+    ResetSent:
     lda #<(AnswerRead - 1)
     pha
     lda #BANK_BYTE * 2
@@ -909,26 +909,26 @@ ResetSent:
     pha
     bne Switch
 
-AnswerRead:
+    AnswerRead:
     lda ModelId
     cmp #IIE_MODEL_ID
     bne ClearHiRes
 
     ; The IIe: waits out the picture, then blanking, then the picture again, so that vertical blanking starts now.
-WaitForBlanking:
+    WaitForBlanking:
     lda DrawingState
     bmi WaitForBlanking
-WaitForPicture:
+    WaitForPicture:
     lda DrawingState
     bpl WaitForPicture
-WaitForNextBlanking:
+    WaitForNextBlanking:
     lda DrawingState
     bmi WaitForNextBlanking
     lda #<(Switch::Done - 1)
     bne Send
 
     ; Sends the reset through bank 6, which comes back through the address in A.
-Send:
+    Send:
     pha
     lda #COMMAND_RESET
     pha
@@ -939,7 +939,7 @@ Send:
     beq Switch
 
     ; The II and II Plus: clears hi-res page 1.
-ClearHiRes:
+    ClearHiRes:
     lda Pointer
     pha
     lda Pointer + 1
@@ -950,9 +950,9 @@ ClearHiRes:
     sta Pointer + 1
     ldy #0
     sty Pointer
-NextPage:
+    NextPage:
     lda #0
-ClearByte:
+    ClearByte:
     sta (Pointer),y
     iny
     bne ClearByte
@@ -975,7 +975,7 @@ ClearByte:
 ;;
 ;; The bank's routines go back to bank 0, done, at `Done`.
 .proc Switch
-.assert * = $C470, "Every bank's switch must be at $Cn70."
+    .assert * = $C470, "Every bank's switch must be at $Cn70."
     lda PortB,y
     and #<~PORT_B_BANK
     ora NextBank - SLOT_PAGE,x
@@ -983,14 +983,14 @@ ClearByte:
     pla
     bmi Return
     beq Reset
-Done:
+    Done:
     lda #BANK_MAIN * 2
     sta NextBank - SLOT_PAGE,x
     pha                             ; ENTRY_MAIN
     beq Switch
-Return:
+    Return:
     rts
-ToSend:
+    ToSend:
     bne Reset::Send
 .endproc
 
@@ -1013,7 +1013,7 @@ ToSend:
     sta Pointer
     sta Pointer + 1
     sta CountTop
-Count:
+    Count:
     inc Pointer
     bne PauseLonger
     inc Pointer + 1
@@ -1023,15 +1023,15 @@ Count:
     cmp #SYNC_TIMEOUT
     bcc Sample
     bcs Synchronized                ; given up
-PauseLonger:
+    PauseLonger:
     php                             ; timing
     plp
-Pause:
+    Pause:
     php
     plp
     lda #0
     lda SlotPointer                 ; timing
-Sample:
+    Sample:
     lda ExpansionRomOff             ; the read latches the video byte's bit 0
     lda PortB,y
     lsr a
@@ -1045,7 +1045,7 @@ Sample:
     nop
     bcs Count
 
-Synchronized:
+    Synchronized:
     pla
     sta CountTop
     pla
@@ -1056,7 +1056,7 @@ Synchronized:
     bne Switch::ToSend
 
     ; After the reset, the text display again.
-ShowText:
+    ShowText:
     lda TextOn
     lda HiResOff
     clc
@@ -1086,10 +1086,10 @@ ShowText:
     lda #$7F
     adc #$01                        ; overflow set: an answer to read
     bvs WaitUntilFree
-NoAnswer:
+    NoAnswer:
     clv
 
-WaitUntilFree:
+    WaitUntilFree:
     lda PortB,y
     bmi WaitUntilFree
 
@@ -1107,7 +1107,7 @@ WaitUntilFree:
     lda PortB,y
     ora #PORT_B_STROBE
     sta PortB,y
-WaitUntilTaken:
+    WaitUntilTaken:
     lda PortB,y
     bpl WaitUntilTaken
     and #<~PORT_B_STROBE
@@ -1132,14 +1132,14 @@ WaitUntilTaken:
 ;;
 ;; The bank's routines go back to bank 0, done, at `Done`.
 .proc Switch
-.assert * = $C470, "Every bank's switch must be at $Cn70."
+    .assert * = $C470, "Every bank's switch must be at $Cn70."
     lda PortB,y
     and #<~PORT_B_BANK
     ora NextBank - SLOT_PAGE,x
     sta PortB,y
     pla
     beq Send
-Done:
+    Done:
     lda #BANK_MAIN * 2
     sta NextBank - SLOT_PAGE,x
     pha                             ; ENTRY_MAIN
@@ -1158,7 +1158,7 @@ Done:
     lda PortAControl,y
     ora #SELECT_DATA
     sta PortAControl,y
-WaitForByte:
+    WaitForByte:
     lda PortB,y
     asl a
     bpl WaitForByte                 ; until it offers a byte
@@ -1167,7 +1167,7 @@ WaitForByte:
     lda PortB,y
     ora #PORT_B_ACKNOWLEDGE
     sta PortB,y
-WaitUntilSeen:
+    WaitUntilSeen:
     lda PortB,y
     asl a
     bmi WaitUntilSeen               ; until it sees the acknowledgment
@@ -1235,7 +1235,7 @@ WaitUntilSeen:
     lda #COMMAND_BASIC_ON
     bcs SendIt
     asl a                           ; off: COMMAND_SET_MODE with mode 0
-SendIt:
+    SendIt:
     pha
     lda #BANK_BYTE * 2
     sta NextBank - SLOT_PAGE,x
@@ -1274,7 +1274,7 @@ SendIt:
     sta MouseYHigh - SLOT_PAGE,x
     beq Off
 
-Read:
+    Read:
     lda MouseMode - SLOT_PAGE,x
     and #MODE_ON
     ora #MODE_BASIC                 ; BASIC mode, which also brings bank 6 back here
@@ -1297,7 +1297,7 @@ Read:
 ;; <Output> goes back to bank 0 at `Done`, with <ENTRY_SECOND>, which puts back <EnterBasic>'s registers; <Input>
 ;; goes back through <LineBank>.
 .proc Switch
-.assert * = $C470, "Every bank's switch must be at $Cn70."
+    .assert * = $C470, "Every bank's switch must be at $Cn70."
     lda PortB,y
     and #<~PORT_B_BANK
     ora NextBank - SLOT_PAGE,x
@@ -1308,13 +1308,13 @@ Read:
     ror a
     bcs Output
     bcc Input
-Done:
+    Done:
     lda #BANK_MAIN * 2
     sta NextBank - SLOT_PAGE,x
     lda #ENTRY_SECOND
     pha
     bne Switch
-Return:
+    Return:
     rts
 .endproc
 
@@ -1366,7 +1366,7 @@ Return:
     sta PortAControl,y
 
     ; Each byte onto the stack.
-WaitForByte:
+    WaitForByte:
     lda PortB,y
     asl a
     bpl WaitForByte
@@ -1375,7 +1375,7 @@ WaitForByte:
     lda PortB,y
     ora #PORT_B_ACKNOWLEDGE
     sta PortB,y
-WaitUntilSeen:
+    WaitUntilSeen:
     lda PortB,y
     asl a
     bmi WaitUntilSeen
@@ -1436,7 +1436,7 @@ WaitUntilSeen:
     bne WriteSigned
 
     ; Y.
-XWritten:
+    XWritten:
     ldx ExpansionRomSlot
     lda #<(YWritten - 1)
     pha
@@ -1448,7 +1448,7 @@ XWritten:
     bne WriteSigned
 
     ; The button: 1 down and down, 2 pressed, 3 released, 4 up; negative when a key waits.
-YWritten:
+    YWritten:
     ldx ExpansionRomSlot
     lda #<(ButtonWritten - 1)
     pha
@@ -1469,7 +1469,7 @@ YWritten:
     bne WriteDecimal
 
     ; The return, and the registers bank 0 returns: A, Y and X.
-ButtonWritten:
+    ButtonWritten:
     lda #KEY_RETURN
     sta InputBuffer + LINE_LENGTH
     pha
@@ -1496,7 +1496,7 @@ ButtonWritten:
 ;; Bank 5's switch. Its entry codes: <ENTRY_MAIN>, <Write>; <ENTRY_RETURN>, return through the address pushed below
 ;; the code.
 .proc Switch
-.assert * = $C470, "Every bank's switch must be at $Cn70."
+    .assert * = $C470, "Every bank's switch must be at $Cn70."
     lda PortB,y
     and #<~PORT_B_BANK
     ora NextBank - SLOT_PAGE,x
@@ -1537,22 +1537,22 @@ ButtonWritten:
     lda #'+' | $80
     bcc PushSign
     lda #'-' | $80
-PushSign:
+    PushSign:
     pha
     lda #',' | $80
     sta InputBuffer + 1,y
 
     ; Divides Number by 10, the remainder in A, for each digit.
-NextDigit:
+    NextDigit:
     ldx #DIVISION_STEPS
     lda #0
     clc
-Divide:
+    Divide:
     rol a
     cmp #10
     bcc Shift
     sbc #10
-Shift:
+    Shift:
     rol Number
     rol NumberHigh
     dex
@@ -1566,10 +1566,10 @@ Shift:
     cpy #LINE_BUTTON_SIGN
     bne NextDigit
 
-PlaceSign:
+    PlaceSign:
     pla
     sta InputBuffer,y
-Return:
+    Return:
     rts
 .endproc
 
@@ -1609,7 +1609,7 @@ Return:
     sta Argument - SLOT_PAGE,x
     lda #$7F
     adc #$01                        ; overflow set: an answer to read
-Send:
+    Send:
     lda PortB,y
     bmi Send
 
@@ -1627,7 +1627,7 @@ Send:
     lda PortB,y
     ora #PORT_B_STROBE
     sta PortB,y
-WaitUntilTaken:
+    WaitUntilTaken:
     lda PortB,y
     bpl WaitUntilTaken
     and #<~PORT_B_STROBE
@@ -1647,12 +1647,12 @@ WaitUntilTaken:
     lsr a
     lsr a
     lsr a
-SetBank:
+    SetBank:
     clv
     sta NextBank - SLOT_PAGE,x
     beq PushCode
     lda #ENTRY_RETURN               ; another bank: return through the stack
-PushCode:
+    PushCode:
     pha
     bvc Switch
 .endproc
@@ -1663,7 +1663,7 @@ PushCode:
 ;;
 ;; <ReceiveBytes> goes on to <Back> through `ToBack`.
 .proc Switch
-.assert * = $C470, "Every bank's switch must be at $Cn70."
+    .assert * = $C470, "Every bank's switch must be at $Cn70."
     lda PortB,y
     and #<~PORT_B_BANK
     ora NextBank - SLOT_PAGE,x
@@ -1673,7 +1673,7 @@ PushCode:
     cmp #ENTRY_THIRD
     beq Read
     bne Receive
-ToBack:
+    ToBack:
     beq Back
 .endproc
 
@@ -1696,7 +1696,7 @@ ToBack:
     lda PortAControl,y
     ora #SELECT_DATA
     sta PortAControl,y
-WaitForByte:
+    WaitForByte:
     lda PortB,y
     asl a
     bpl WaitForByte
@@ -1704,13 +1704,13 @@ WaitForByte:
     bvs Push
     sta Argument - SLOT_PAGE,x
     bvc Acknowledge
-Push:
+    Push:
     pha
-Acknowledge:
+    Acknowledge:
     lda PortB,y
     ora #PORT_B_ACKNOWLEDGE
     sta PortB,y
-WaitUntilSeen:
+    WaitUntilSeen:
     lda PortB,y
     asl a
     bmi WaitUntilSeen
@@ -1732,7 +1732,7 @@ WaitUntilSeen:
     sta MouseXHigh - SLOT_PAGE,x
     pla
     sta MouseX - SLOT_PAGE,x
-Finished:
+    Finished:
     lda #BANK_MAIN * 2              ; for ReadMouse, with overflow set
     beq Switch::ToBack
 .endproc
@@ -1770,7 +1770,7 @@ Finished:
     lda #2
     bne SetCount
 
-Clamp:
+    Clamp:
     lda ClampMaximumHigh
     pha
     lda ClampMinimumHigh
@@ -1780,7 +1780,7 @@ Clamp:
     lda ClampMinimum
     bcs PushCommand                 ; always: the CMP matched
 
-Position:
+    Position:
     lda MouseYHigh - SLOT_PAGE,x
     pha
     lda MouseY - SLOT_PAGE,x
@@ -1788,7 +1788,7 @@ Position:
     lda MouseXHigh - SLOT_PAGE,x
     pha
     lda MouseX - SLOT_PAGE,x
-PushCommand:
+    PushCommand:
     pha
     lda Argument - SLOT_PAGE,x
     pha
@@ -1796,7 +1796,7 @@ PushCommand:
     bne SetCount
 
     ; The factory's: bit 2 set, two or three of slot 0's holes; else bit 3 set, one; else none.
-OtherCommand:
+    OtherCommand:
     and #FACTORY_PARAMETERS
     lsr a
     lsr a
@@ -1810,11 +1810,11 @@ OtherCommand:
     pha
     lda #2
     bne SetCount
-CommandOnly:
+    CommandOnly:
     lda Argument - SLOT_PAGE,x
     pha
     lda #1
-SetCount:
+    SetCount:
     sta Argument - SLOT_PAGE,x
     bne SendBytes
 .endproc
@@ -1825,14 +1825,14 @@ SetCount:
 ;;
 ;; The bank's routines go back to bank 0, done, at `Done`.
 .proc Switch
-.assert * = $C470, "Every bank's switch must be at $Cn70."
+    .assert * = $C470, "Every bank's switch must be at $Cn70."
     lda PortB,y
     and #<~PORT_B_BANK
     ora NextBank - SLOT_PAGE,x
     sta PortB,y
     pla
     bne Send
-Done:
+    Done:
     lda #BANK_MAIN * 2
     sta NextBank - SLOT_PAGE,x
     pha                             ; ENTRY_MAIN
@@ -1853,7 +1853,7 @@ Done:
     lda #3
     sta Argument - SLOT_PAGE,x
     bne SendBytes
-Three:
+    Three:
     lda MouseXHigh
     pha
     lda MouseY
@@ -1881,7 +1881,7 @@ Three:
     sta PortA,y
 
     ; Each byte.
-NextByte:
+    NextByte:
     lda PortAControl,y
     ora #SELECT_DATA
     sta PortAControl,y
@@ -1890,14 +1890,14 @@ NextByte:
     lda PortB,y
     ora #PORT_B_STROBE
     sta PortB,y
-WaitUntilTaken:
+    WaitUntilTaken:
     lda PortB,y
     bpl WaitUntilTaken
     and #<~PORT_B_STROBE
     sta PortB,y
     dec Argument - SLOT_PAGE,x
     beq Switch::Done
-WaitUntilFree:
+    WaitUntilFree:
     lda PortB,y
     bmi WaitUntilFree
     bpl NextByte

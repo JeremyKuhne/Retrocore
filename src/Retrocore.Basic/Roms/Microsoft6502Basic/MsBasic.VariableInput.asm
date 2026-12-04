@@ -58,16 +58,16 @@ INPUT_MODE_READ = $98
     ;; See: <AssignVariableList>, <AssignVariableList::SearchData>, <Statements::Restore>
     ;; Also: READ (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc Read
-    ldx DataPointer
-    ldy DataPointer+1
-    .if bufferPage
-        lda #INPUT_MODE_READ
-        .byte $2C                   ; BIT absolute skips the INPUT mode's load
-    .else
-        .assert INPUT_MODE_READ = $98, "READ's mode must be the TYA opcode its LDA immediate takes."
-        .byte $A9                   ; LDA immediate takes AssignInputList's TYA opcode as INPUT_MODE_READ
-    .endif
-    ; Falls into AssignInputList.
+        ldx DataPointer
+        ldy DataPointer+1
+        .if bufferPage
+            lda #INPUT_MODE_READ
+            .byte $2C                   ; BIT absolute skips the INPUT mode's load
+        .else
+            .assert INPUT_MODE_READ = $98, "READ's mode must be the TYA opcode its LDA immediate takes."
+            .byte $A9                   ; LDA immediate takes AssignInputList's TYA opcode as INPUT_MODE_READ
+        .endif
+        ; Falls into AssignInputList.
     .endproc
     .endscope
 
@@ -78,12 +78,12 @@ INPUT_MODE_READ = $98
     ;; In: X = cursor low byte, Y = cursor high byte (zero for a page-zero buffer)
     ;; Also: INPCON (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc AssignInputList
-    .if bufferPage
-        lda #INPUT_MODE_INPUT
-    .else
-        tya
-    .endif
-    ; Falls into AssignVariableList.
+        .if bufferPage
+            lda #INPUT_MODE_INPUT
+        .else
+            tya
+        .endif
+        ; Falls into AssignVariableList.
     .endproc
 
     ;; Assigns a `GET`, `INPUT` or `READ` value to each variable in the statement's list.
@@ -103,247 +103,247 @@ INPUT_MODE_READ = $98
     ;; See: <FindVariable>, <AssignString>, <StoreNumber>, <AssignVariableList::SearchData>
     ;; Also: INPCO1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc AssignVariableList
-    sta InputMode
-    stx InputPointer
-    sty InputPointer+1
+        sta InputMode
+        stx InputPointer
+        sty InputPointer+1
 
-;; Resolves the next variable, then switches from the variable list to the saved input cursor.
-;; Also: INLOOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-NextVariable:
-    jsr FindVariable
-    sta AssignedVariable
-    sty AssignedVariable+1
-    lda TextPointer
-    ldy TextPointer+1
-    sta VariableListPointer
-    sty VariableListPointer+1
-    ldx InputPointer
-    ldy InputPointer+1
-    stx TextPointer
-    sty TextPointer+1
-    jsr GetCurrentCharacter
-    bne NextValue
-    bit InputMode
-    bvc SourceEmpty
-    jsr GetCharacter
-    .if maskGetBit7
-        and #$7F
-    .endif
-    sta InputBuffer
-    .if getPointerYFirst
-        ldy #>(InputBuffer-1)
-        ldx #<(InputBuffer-1)
-        bne SetCursor
-    .else
-        ldx #<(InputBuffer-1)
-        ldy #>(InputBuffer-1)
-        .if bufferPage
+        ;; Resolves the next variable, then switches from the variable list to the saved input cursor.
+        ;; Also: INLOOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        NextVariable:
+        jsr FindVariable
+        sta AssignedVariable
+        sty AssignedVariable+1
+        lda TextPointer
+        ldy TextPointer+1
+        sta VariableListPointer
+        sty VariableListPointer+1
+        ldx InputPointer
+        ldy InputPointer+1
+        stx TextPointer
+        sty TextPointer+1
+        jsr GetCurrentCharacter
+        bne NextValue
+        bit InputMode
+        bvc SourceEmpty
+        jsr GetCharacter
+        .if maskGetBit7
+            and #$7F
+        .endif
+        sta InputBuffer
+        .if getPointerYFirst
+            ldy #>(InputBuffer-1)
+            ldx #<(InputBuffer-1)
             bne SetCursor
         .else
-            beq SetCursor
+            ldx #<(InputBuffer-1)
+            ldy #>(InputBuffer-1)
+            .if bufferPage
+                bne SetCursor
+            .else
+                beq SetCursor
+            .endif
         .endif
-    .endif
 
-;; Continues `READ` at the next `DATA` statement or obtains another `INPUT` line.
-;; Also: QDATA (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-SourceEmpty:
-    bmi SearchData
-    .if channelInput
-        lda CurrentChannel
-        bne ReadAnotherLine
-    .endif
-    jsr PrintQuestionMark
-;; Reads a line with <PromptAndInputLine>.
-;; Also: GETNTH (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-ReadAnotherLine:
-    jsr PromptAndInputLine
-;; Sets <TextPointer> to X/Y.
-;; Also: DATBK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-SetCursor:
-    stx TextPointer
-    sty TextPointer+1
-
-;; Starts conversion of the next string or numeric value at the input cursor.
-;; Also: DATBK1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-NextValue:
-    jsr GetNextCharacter
-    bit ValueType
-    .if blankNumericRetry
-        bpl CheckEmptyLine
-    .else
-        bpl ConvertNumber
-    .endif
-    bit InputMode
-    bvc SetDelimiters
-    .if patchedGetString
-        lda #$00
-        jsr BeginGetString
-        nop
-    .else
-        inx
+        ;; Continues `READ` at the next `DATA` statement or obtains another `INPUT` line.
+        ;; Also: QDATA (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        SourceEmpty:
+        bmi SearchData
+        .if channelInput
+            lda CurrentChannel
+            bne ReadAnotherLine
+        .endif
+        jsr PrintQuestionMark
+        ;; Reads a line with <PromptAndInputLine>.
+        ;; Also: GETNTH (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        ReadAnotherLine:
+        jsr PromptAndInputLine
+        ;; Sets <TextPointer> to X/Y.
+        ;; Also: DATBK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        SetCursor:
         stx TextPointer
-        lda #$00
+        sty TextPointer+1
+
+        ;; Starts conversion of the next string or numeric value at the input cursor.
+        ;; Also: DATBK1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        NextValue:
+        jsr GetNextCharacter
+        bit ValueType
+        .if blankNumericRetry
+            bpl CheckEmptyLine
+        .else
+            bpl ConvertNumber
+        .endif
+        bit InputMode
+        bvc SetDelimiters
+        .if patchedGetString
+            lda #$00
+            jsr BeginGetString
+            nop
+        .else
+            inx
+            stx TextPointer
+            lda #$00
+            sta Delimiter
+            beq StringAtCursor
+        .endif
+
+        ;; Sets quote delimiters, or colon and comma delimiters for an unquoted string.
+        ;; Also: SETQUT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        SetDelimiters:
         sta Delimiter
-        beq StringAtCursor
-    .endif
+        cmp #'"'
+        beq MakeString
+        lda #':'
+        sta Delimiter
+        lda #','
 
-;; Sets quote delimiters, or colon and comma delimiters for an unquoted string.
-;; Also: SETQUT (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-SetDelimiters:
-    sta Delimiter
-    cmp #'"'
-    beq MakeString
-    lda #':'
-    sta Delimiter
-    lda #','
+        ;; Uses the current text position as the start of an unquoted or single-character `GET` string.
+        ;; In: A = ending delimiter, TextPointer = first character
+        ;; Also: RESETC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        StringAtCursor:
+        clc
 
-;; Uses the current text position as the start of an unquoted or single-character `GET` string.
-;; In: A = ending delimiter, TextPointer = first character
-;; Also: RESETC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-StringAtCursor:
-    clc
+        ;; Builds and assigns a string from the input cursor.
+        ;;
+        ;; Carry set skips an opening quote; carry clear starts at the current character. <Strings::FromTextUntil> makes
+        ;; the descriptor, <SetTextPointer> advances the input cursor, and <AssignString> assigns the result.
+        ;; In: A = ending delimiter, TextPointer = text position, carry = set to skip a quote, decimal = clear
+        ;; Also: NOWGET (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        MakeString:
+        sta EndDelimiter
+        lda TextPointer
+        ldy TextPointer+1
+        adc #$00
+        bcc HaveAddress
+        iny
+        ;; Text address in A/Y: makes and assigns the string.
+        ;; Also: NOWGE1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        HaveAddress:
+        jsr Strings::FromTextUntil
+        jsr SetTextPointer
+        jsr AssignString
+        jmp CheckTerminator
 
-;; Builds and assigns a string from the input cursor.
-;;
-;; Carry set skips an opening quote; carry clear starts at the current character. <Strings::FromTextUntil> makes the
-;; descriptor, <SetTextPointer> advances the input cursor, and <AssignString> assigns the result.
-;; In: A = ending delimiter, TextPointer = text position, carry = set to skip a quote, decimal = clear
-;; Also: NOWGET (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-MakeString:
-    sta EndDelimiter
-    lda TextPointer
-    ldy TextPointer+1
-    adc #$00
-    bcc HaveAddress
-    iny
-;; Text address in A/Y: makes and assigns the string.
-;; Also: NOWGE1 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-HaveAddress:
-    jsr Strings::FromTextUntil
-    jsr SetTextPointer
-    jsr AssignString
-    jmp CheckTerminator
+        .if blankNumericRetry
+            ;; Saves the numeric character while checking whether the input line is empty.
+            CheckEmptyLine:
+            pha
+            lda InputBuffer
+            beq EmptyNumber
+            ;; Pulls the saved character back.
+            RestoreCharacter:
+            pla
+        .endif
 
-    .if blankNumericRetry
-;; Saves the numeric character while checking whether the input line is empty.
-CheckEmptyLine:
-        pha
-        lda InputBuffer
-        beq EmptyNumber
-;; Pulls the saved character back.
-RestoreCharacter:
-        pla
-    .endif
+        ;; Converts and assigns a numeric value, including integer variables.
+        ;; Also: NUMINS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        ConvertNumber:
+        jsr Float::ReadNumber
+        lda IntegerType
+        jsr StoreNumber
 
-;; Converts and assigns a numeric value, including integer variables.
-;; Also: NUMINS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-ConvertNumber:
-    jsr Float::ReadNumber
-    lda IntegerType
-    jsr StoreNumber
-
-;; Validates the input terminator and restores the variable-list cursor.
-;;
-;; A zero or colon is accepted by <GetCurrentCharacter>'s zero flag; a comma is also accepted. Otherwise the
-;; platform's malformed-input handler decides whether to retry or report an error.
-;; Also: STRDN2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-CheckTerminator:
-    jsr GetCurrentCharacter
-    beq TerminatorOk
-    cmp #','
-    beq TerminatorOk
-    jmp HandleBadInput
-;; Saves the input cursor, returns to the variable list and continues after a comma.
-;; Also: TRMOK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-TerminatorOk:
-    lda TextPointer
-    ldy TextPointer+1
-    sta InputPointer
-    sty InputPointer+1
-    lda VariableListPointer
-    ldy VariableListPointer+1
-    sta TextPointer
-    sty TextPointer+1
-    jsr GetCurrentCharacter
-    beq ListDone
-    jsr CheckComma
-    jmp NextVariable
-    .if blankNumericRetry
-
-;; Retries an empty numeric `INPUT`, or restores the saved character for `READ` and `GET`.
-;; See: <DiscardAndRetryInput>, <AssignVariableList::RestoreCharacter>
-EmptyNumber:
-        lda InputMode
-        bne RestoreCharacter
-        jmp DiscardAndRetryInput
-    .endif
-
-;; Searches forward for a `DATA` statement, remembering each new line number in <DataLine>.
-;;
-;; <FindStatementEnd> skips statements, including quoted colons. A zero high byte in the next line link reports OUT OF
-;; DATA.
-;; See: <AssignVariableList::NextValue>
-;; Also: DATLOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-SearchData:
-    jsr FindStatementEnd
-    iny
-    tax
-    bne CheckStatement
-    ldx #ERROR_OUT_OF_DATA
-    iny
-    lda (TextPointer),y
-    beq Statements::Next::ToError
-    iny
-    lda (TextPointer),y
-    sta DataLine
-    iny
-    lda (TextPointer),y
-    iny
-    sta DataLine+1
-;; Reads the statement's first token and loops until it is `DATA`.
-;; Also: NOWLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-CheckStatement:
-    .ifnblank space
-        .assert space = 1, "space is 1 when given."
-        jsr AdvanceTextPointer
+        ;; Validates the input terminator and restores the variable-list cursor.
+        ;;
+        ;; A zero or colon is accepted by <GetCurrentCharacter>'s zero flag; a comma is also accepted. Otherwise the
+        ;; platform's malformed-input handler decides whether to retry or report an error.
+        ;; Also: STRDN2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        CheckTerminator:
         jsr GetCurrentCharacter
-        tax
-    .else
-        lda (TextPointer),y
-        tax
-        jsr AdvanceTextPointer
-    .endif
-    cpx #TOKEN_DATA
-    bne SearchData
-    jmp NextValue
+        beq TerminatorOk
+        cmp #','
+        beq TerminatorOk
+        jmp HandleBadInput
+        ;; Saves the input cursor, returns to the variable list and continues after a comma.
+        ;; Also: TRMOK (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        TerminatorOk:
+        lda TextPointer
+        ldy TextPointer+1
+        sta InputPointer
+        sty InputPointer+1
+        lda VariableListPointer
+        ldy VariableListPointer+1
+        sta TextPointer
+        sty TextPointer+1
+        jsr GetCurrentCharacter
+        beq ListDone
+        jsr CheckComma
+        jmp NextVariable
+        .if blankNumericRetry
 
-;; Saves `READ`'s cursor or warns about extra terminal `INPUT` characters.
-;;
-;; Channel input suppresses the warning. A zero at the input cursor needs no warning.
-;; Also: VAREND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-ListDone:
-    lda InputPointer
-    ldy InputPointer+1
-    ldx InputMode
-    bpl CheckExtra
-    jmp Statements::Restore::SetDataPointer
-;; Prints EXTRA IGNORED when input remains, except on a PET's input channel.
-;; Also: VARY0 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-CheckExtra:
-    ldy #$00
-    lda (InputPointer),y
-    beq Done
-    .if channelInput
-        lda CurrentChannel
-        bne Done
-    .endif
-    lda #<ExtraIgnoredMessage
-    ldy #>ExtraIgnoredMessage
-    jmp PrintText
-;; Returns.
-;; Also: INPRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Done:
-    rts
+            ;; Retries an empty numeric `INPUT`, or restores the saved character for `READ` and `GET`.
+            ;; See: <DiscardAndRetryInput>, <AssignVariableList::RestoreCharacter>
+            EmptyNumber:
+            lda InputMode
+            bne RestoreCharacter
+            jmp DiscardAndRetryInput
+        .endif
+
+        ;; Searches forward for a `DATA` statement, remembering each new line number in <DataLine>.
+        ;;
+        ;; <FindStatementEnd> skips statements, including quoted colons. A zero high byte in the next line link reports
+        ;; OUT OF DATA.
+        ;; See: <AssignVariableList::NextValue>
+        ;; Also: DATLOP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        SearchData:
+        jsr FindStatementEnd
+        iny
+        tax
+        bne CheckStatement
+        ldx #ERROR_OUT_OF_DATA
+        iny
+        lda (TextPointer),y
+        beq Statements::Next::ToError
+        iny
+        lda (TextPointer),y
+        sta DataLine
+        iny
+        lda (TextPointer),y
+        iny
+        sta DataLine+1
+        ;; Reads the statement's first token and loops until it is `DATA`.
+        ;; Also: NOWLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        CheckStatement:
+        .ifnblank space
+            .assert space = 1, "space is 1 when given."
+            jsr AdvanceTextPointer
+            jsr GetCurrentCharacter
+            tax
+        .else
+            lda (TextPointer),y
+            tax
+            jsr AdvanceTextPointer
+        .endif
+        cpx #TOKEN_DATA
+        bne SearchData
+        jmp NextValue
+
+        ;; Saves `READ`'s cursor or warns about extra terminal `INPUT` characters.
+        ;;
+        ;; Channel input suppresses the warning. A zero at the input cursor needs no warning.
+        ;; Also: VAREND (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        ListDone:
+        lda InputPointer
+        ldy InputPointer+1
+        ldx InputMode
+        bpl CheckExtra
+        jmp Statements::Restore::SetDataPointer
+        ;; Prints EXTRA IGNORED when input remains, except on a PET's input channel.
+        ;; Also: VARY0 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        CheckExtra:
+        ldy #$00
+        lda (InputPointer),y
+        beq Done
+        .if channelInput
+            lda CurrentChannel
+            bne Done
+        .endif
+        lda #<ExtraIgnoredMessage
+        ldy #>ExtraIgnoredMessage
+        jmp PrintText
+        ;; Returns.
+        ;; Also: INPRTS (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Done:
+        rts
     .endproc
 .endmacro
 

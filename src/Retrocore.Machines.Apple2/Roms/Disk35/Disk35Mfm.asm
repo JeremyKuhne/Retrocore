@@ -64,16 +64,16 @@ WRITE_SETTLE_LOOPS = $78
     bra StartReading
 
     ; After a C2 mark: two more and FC, an index mark, to skip.
-IndexMark:
+    IndexMark:
     ldx #$02
     ldy #$FF
-WaitIndexMark:
+    WaitIndexMark:
     bit Ism::ReadHandshake
     bmi CheckIndexMark
     dey
     bmi WaitIndexMark
     bra StartReading
-CheckIndexMark:
+    CheckIndexMark:
     lda Ism::ReadMark
     cmp MfmIndexMark,x
     bne StartReading
@@ -81,7 +81,7 @@ CheckIndexMark:
     bpl WaitIndexMark
 
     ; Restarts the ISM reading: clears its errors and its FIFO, then sets the action bit.
-StartReading:
+    StartReading:
     bit Ism::ReadError
     lda #ISM_MODE_ACTION | ISM_MODE_WRITE
     sta Ism::ClearMode
@@ -93,7 +93,7 @@ StartReading:
     sta Ism::SetMode
 
     ; The first byte: an A1 starts an ID field, a C2 an index mark, and anything else starts again.
-WaitFirstByte:
+    WaitFirstByte:
     bit Ism::ReadHandshake
     bmi FirstByte
     dey
@@ -102,7 +102,7 @@ WaitFirstByte:
     bne WaitFirstByte
     lda #DISK_ERROR_NO_FIELD
     jmp Fail
-FirstByte:
+    FirstByte:
     lda Ism::ReadMark
     cmp #MFM_MARK
     beq IdMark
@@ -111,16 +111,16 @@ FirstByte:
     bra StartReading
 
     ; Two more A1s and FE.
-IdMark:
+    IdMark:
     ldy #$FF
     ldx #$02
-WaitIdMark:
+    WaitIdMark:
     bit Ism::ReadHandshake
     bmi CheckIdMark
     dey
     bmi WaitIdMark
     bra StartReading
-CheckIdMark:
+    CheckIdMark:
     lda Ism::ReadMark
     cmp MfmIdMark,x
     bne StartReading
@@ -128,27 +128,27 @@ CheckIdMark:
     bpl WaitIdMark
 
     ; The track, the side (0 or $20), the sector from 0, and the size code as a format byte.
-WaitTrack:
+    WaitTrack:
     bit Ism::ReadHandshake
     bpl WaitTrack
     lda Ism::ReadData
     sta AddressTrack
-WaitSide:
+    WaitSide:
     bit Ism::ReadHandshake
     bpl WaitSide
     lda #$00
     ldy Ism::ReadData
     beq StoreSide
     lda #$20
-StoreSide:
+    StoreSide:
     sta AddressSide
-WaitSector:
+    WaitSector:
     bit Ism::ReadHandshake
     bpl WaitSector
     lda Ism::ReadData
     dec a
     sta AddressSector
-WaitSize:
+    WaitSize:
     bit Ism::ReadHandshake
     bpl WaitSize
     lda #MFM_FORMAT_TWO_SIDES
@@ -156,12 +156,12 @@ WaitSize:
     sta AddressFormat
 
     ; The CRC; the handshake after it says whether it was good.
-WaitCrc1:
+    WaitCrc1:
     bit Ism::ReadHandshake
     bpl WaitCrc1
     lda Ism::ReadData
     sta HeaderChecksum
-WaitCrc2:
+    WaitCrc2:
     lda Ism::ReadHandshake
     bpl WaitCrc2
     ldy Ism::ReadData
@@ -181,7 +181,7 @@ WaitCrc2:
     lda AddressSide
     beq CheckSide
     lda #$20
-CheckSide:
+    CheckSide:
     eor Side
     bne WrongSide
     lda AddressTrack
@@ -190,9 +190,9 @@ CheckSide:
     sta CurrentTrack,x
     lda #DISK_ERROR_WRONG_TRACK
     bra Fail
-BadField:
+    BadField:
     lda #DISK_ERROR_BAD_FIELD
-Fail:
+    Fail:
     tsb DiskErrors
     lda #ISM_MODE_ACTION | ISM_MODE_WRITE
     sta Ism::ClearMode
@@ -200,10 +200,10 @@ Fail:
     jsr Swim::LeaveIsm
     sec
     rts
-Found:
+    Found:
     clc
     rts
-WrongSide:
+    WrongSide:
     lda #DISK_ERROR_WRONG_SIDE
     bra Fail
 .endproc
@@ -244,16 +244,16 @@ MfmDataMark:
 
     ; The first A1, within 128 polls.
     ldy #$80
-NextPoll:
+    NextPoll:
     dey
     bne WaitMark
-NotFound:
+    NotFound:
     lda #ISM_MODE_ACTION | ISM_MODE_WRITE
     sta Ism::ClearMode
     jsr Swim::LeaveIsm
     sec
     rts
-WaitMark:
+    WaitMark:
     bit Ism::ReadHandshake
     bpl NextPoll
     lda Ism::ReadMark
@@ -263,13 +263,13 @@ WaitMark:
     ; A1 A1 FB, all three within about 21 polls.
     ldx #$03
     ldy #$14
-WaitRestOfMark:
+    WaitRestOfMark:
     bit Ism::ReadHandshake
     bmi CheckMark
     dey
     bpl WaitRestOfMark
     bra NotFound
-CheckMark:
+    CheckMark:
     lda Ism::ReadMark
     cmp MfmDataMark,x
     bne NotFound
@@ -277,7 +277,7 @@ CheckMark:
     bne WaitRestOfMark
 
     ; The data, two bytes at a time as the FIFO fills: 256 to each page.
-FirstPage:
+    FirstPage:
     bit Ism::ReadHandshake
     bvc FirstPage
     lda Ism::ReadData
@@ -288,7 +288,7 @@ FirstPage:
     sta (BufferPointer)
     inc BufferPointer
     bne FirstPage
-SecondPage:
+    SecondPage:
     bit Ism::ReadHandshake
     bvc SecondPage
     lda Ism::ReadData
@@ -301,12 +301,12 @@ SecondPage:
     bne SecondPage
 
     ; The CRC; the handshake after it says whether it was good.
-WaitCrc1:
+    WaitCrc1:
     bit Ism::ReadHandshake
     bpl WaitCrc1
     lda Ism::ReadData
     sta HeaderChecksum
-WaitCrc2:
+    WaitCrc2:
     lda Ism::ReadHandshake
     bpl WaitCrc2
     ldy Ism::ReadData
@@ -322,7 +322,7 @@ WaitCrc2:
     jsr Swim::LeaveIsm
     clc
     rts
-BadCrc:
+    BadCrc:
     lda #ISM_MODE_ACTION | ISM_MODE_WRITE
     sta Ism::ClearMode
     jsr Swim::LeaveIsm
@@ -356,7 +356,7 @@ BadCrc:
 
     ; A pause of 36 rounds of three handshake reads.
     ldy #$24
-Pause:
+    Pause:
     lda Ism::ReadHandshake
     lda Ism::ReadHandshake
     lda Ism::ReadHandshake
@@ -369,7 +369,7 @@ Pause:
     lda #ISM_MODE_ACTION
     sta Ism::SetMode
     ldx #MFM_SYNC_LENGTH - 2
-NextSyncByte:
+    NextSyncByte:
     bit Ism::ReadHandshake
     bpl NextSyncByte
     stz Ism::WriteData
@@ -378,14 +378,14 @@ NextSyncByte:
 
     ; A1 A1 A1 FB.
     ldx #$03
-NextMark:
+    NextMark:
     bit Ism::ReadHandshake
     bpl NextMark
     lda #MFM_MARK
     sta Ism::WriteMark
     dex
     bne NextMark
-WaitDataId:
+    WaitDataId:
     bit Ism::ReadHandshake
     bpl WaitDataId
     lda #MFM_DATA_ID
@@ -393,17 +393,17 @@ WaitDataId:
 
     ; The 512 bytes.
     ldy #$00
-FirstPage:
+    FirstPage:
     lda (BufferPointer),y
-WaitFirstPage:
+    WaitFirstPage:
     bit Ism::ReadHandshake
     bpl WaitFirstPage
     sta Ism::WriteData
     iny
     bne FirstPage
-SecondPage:
+    SecondPage:
     lda (SecondBufferPointer),y
-WaitSecondPage:
+    WaitSecondPage:
     bit Ism::ReadHandshake
     bpl WaitSecondPage
     sta Ism::WriteData
@@ -411,13 +411,13 @@ WaitSecondPage:
     bne SecondPage
 
     ; The CRC, and the gap.
-WaitCrc:
+    WaitCrc:
     bit Ism::ReadHandshake
     bpl WaitCrc
     stz Ism::WriteCrc
     ldx #$04
     lda #MFM_GAP
-NextGapByte:
+    NextGapByte:
     ldy Ism::ReadHandshake
     bpl NextGapByte
     sta Ism::WriteData
@@ -425,7 +425,7 @@ NextGapByte:
     bne NextGapByte
 
     ; Waits for the FIFO to have room for two bytes, that is to be empty, then stops.
-WaitEmpty:
+    WaitEmpty:
     bit Ism::ReadHandshake
     bvc WaitEmpty
     lda #ISM_MODE_ACTION | ISM_MODE_WRITE
@@ -438,12 +438,12 @@ WaitEmpty:
     beq Settle
     lda Ism::ReadError
     sta Checksum1
-Settle:
+    Settle:
     php
     ldx #WRITE_SETTLE_LOOPS
-SettleLoop:
+    SettleLoop:
     bne Next
-Next:
+    Next:
     nop
     dex
     bne SettleLoop

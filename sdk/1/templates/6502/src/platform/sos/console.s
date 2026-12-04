@@ -84,7 +84,7 @@ NewLineEnd:
     sta WriteReference
     sta NewLineReference
     rts
-Failed:
+    Failed:
     jmp Failed
 .endproc
 

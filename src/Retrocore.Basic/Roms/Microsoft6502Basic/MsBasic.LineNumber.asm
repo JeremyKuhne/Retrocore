@@ -22,9 +22,9 @@
     stx LineNumber
     stx LineNumber+1
 
-;; A non-digit exits through <Statements::On::Done>; otherwise multiplies by 10 and adds the digit.
-;; Also: MORLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-NextDigit:
+    ;; A non-digit exits through <Statements::On::Done>; otherwise multiplies by 10 and adds the digit.
+    ;; Also: MORLIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+    NextDigit:
     bcs Statements::On::Done
     sbc #('0'-1)
     sta Delimiter
@@ -50,9 +50,9 @@ NextDigit:
     bcc NextCharacter
     inc LineNumber+1
 
-;; <GetNextCharacter> and loop.
-;; Also: NXTLGC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-NextCharacter:
+    ;; <GetNextCharacter> and loop.
+    ;; Also: NXTLGC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+    NextCharacter:
     jsr GetNextCharacter
     jmp NextDigit
 .endproc

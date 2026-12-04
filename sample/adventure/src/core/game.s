@@ -114,7 +114,7 @@ TableAddress:
 
     ; Each table is at the game's address plus its offset.
     ldx #0
-NextTable:
+    NextTable:
     clc
     lda Game + Header::DICTIONARY,x
     adc #<Game
@@ -128,7 +128,7 @@ NextTable:
     bne NextTable
     clc
     rts
-NotAGame:
+    NotAGame:
     sec
     rts
 .endproc

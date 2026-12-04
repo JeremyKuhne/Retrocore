@@ -67,7 +67,7 @@
     ldx DataItemLength                      ; a length of 0 is 256
     bne AddCarry
     sec
-AddCarry:
+    AddCarry:
     adc #0
     sta VariableNamePointer+1
     lda FileControlBlocks+FileControlBlock::RECORD_LENGTH,Y ; the record length against the item's end
@@ -93,7 +93,7 @@ AddCarry:
     ldx DataItemLength
     bne AddCarry
     sec
-AddCarry:
+    AddCarry:
     adc #0
     sta FileControlBlocks+FileControlBlock::BUFFER_OFFSET+1,Y
     rts
@@ -119,32 +119,32 @@ AddCarry:
     sta Product+3
     ldy #16                                 ; 16 bits
 
-;; Adds the multiplicand into the high word when the multiplier's low bit is 1.
-;; Also: MUL2 (BB13)
-NextBit:
+    ;; Adds the multiplicand into the high word when the multiplier's low bit is 1.
+    ;; Also: MUL2 (BB13)
+    NextBit:
     lda Multiplier                          ; the multiplier's low bit
     lsr
     bcc Shift                               ; 0: nothing to add
     clc
     ldx #$FE
 
-;; Adds one byte of the multiplicand.
-;; Also: MUL3 (BB13)
-AddByte:
+    ;; Adds one byte of the multiplicand.
+    ;; Also: MUL3 (BB13)
+    AddByte:
     lda Multiplicand,X                      ; Multiplicand-2, by zero page wrapping: Remainder
     adc Multiplicand+2,X
     sta Multiplicand,X
     inx
     bne AddByte
 
-;; Shifts the 32-bit product right.
-;; Also: MUL4 (BB13)
-Shift:
+    ;; Shifts the 32-bit product right.
+    ;; Also: MUL4 (BB13)
+    Shift:
     ldx #3
 
-;; Shifts one byte of the product.
-;; Also: MUL5 (BB13)
-ShiftByte:
+    ;; Shifts one byte of the product.
+    ;; Also: MUL5 (BB13)
+    ShiftByte:
     ror Product,X
     dex
     bpl ShiftByte
@@ -170,9 +170,9 @@ ShiftByte:
 .proc Divide
     ldy #16
 
-;; Shifts the dividend left and takes the divisor off when it fits.
-;; Also: DIV2 (BB13)
-NextBit:
+    ;; Shifts the dividend left and takes the divisor off when it fits.
+    ;; Also: DIV2 (BB13)
+    NextBit:
     asl Quotient
     rol Quotient+1
     rol Remainder
@@ -191,9 +191,9 @@ NextBit:
     sta Remainder+1
     inc Quotient                            ; a 1 in the quotient
 
-;; Counts the step.
-;; Also: DIV3 (BB13)
-Count:
+    ;; Counts the step.
+    ;; Also: DIV3 (BB13)
+    Count:
     dey
     bne NextBit
     rts
@@ -358,7 +358,7 @@ DescriptorTypNumbers:
     ora LineNumber+1
     beq Run
     jsr Statements::GoTo::SearchFromStart
-Run:
+    Run:
     jmp NextStatement
 .endproc
 
@@ -381,9 +381,9 @@ Run:
     jsr CheckComma
     jmp ReadLineNumber
 
-;; Sets the line to start at to 0, for the program's beginning.
-;; Also: DATSALL (BB13)
-NoLine:
+    ;; Sets the line to start at to 0, for the program's beginning.
+    ;; Also: DATSALL (BB13)
+    NoLine:
     lda #0
     sta LineNumber
     sta LineNumber+1
@@ -421,46 +421,46 @@ NoLine:
     jsr GetNextCharacter
     bne ReadItem                            ; always
 
-;; Returns.
-;; Also: RDRTS (BB13)
-Return:
+    ;; Returns.
+    ;; Also: RDRTS (BB13)
+    Return:
     rts
 
-;; Takes the comma before the next variable, or ends at the statement's end.
-;; Also: DRD1 (BB13)
-NextItem:
+    ;; Takes the comma before the next variable, or ends at the statement's end.
+    ;; Also: DRD1 (BB13)
+    NextItem:
     jsr GetCurrentCharacter
     beq Return
     jsr CheckComma
 
-;; Reads the item at the buffer's offset, moving to the next record at an end-of-record mark.
-;; Also: DRD2 (BB13)
-ReadItem:
+    ;; Reads the item at the buffer's offset, moving to the next record at an end-of-record mark.
+    ;; Also: DRD2 (BB13)
+    ReadItem:
     jsr Files::PointAtItem
     lda (DataBufferPointer),Y               ; the item's descriptor
     bne TakeItem
     jsr NextRecordOrEnd                     ; the end of the record
     jmp ReadItem
 
-;; Ends the data: goes to the end-of-file handling in <Handlers::EndOfFile>.
-;; Also: ODERR (BB13)
-ToEndOfData:
+    ;; Ends the data: goes to the end-of-file handling in <Handlers::EndOfFile>.
+    ;; Also: ODERR (BB13)
+    ToEndOfData:
     jmp Handlers::EndOfFile
 
-;; At an end-of-record mark, moves to the next record, unless the mark is the record's first byte, which ends the
-;; data.
-;; See: <Files::NextRecord>, <ToEndOfData>
-;; Also: DRDNXT (BB13)
-NextRecordOrEnd:
+    ;; At an end-of-record mark, moves to the next record, unless the mark is the record's first byte, which ends the
+    ;; data.
+    ;; See: <Files::NextRecord>, <ToEndOfData>
+    ;; Also: DRDNXT (BB13)
+    NextRecordOrEnd:
     ldy FileControlBlockIndex
     lda FileControlBlocks+FileControlBlock::BUFFER_OFFSET,Y
     ora FileControlBlocks+FileControlBlock::BUFFER_OFFSET+1,Y
     beq ToEndOfData
     jmp Files::NextRecord
 
-;; Takes a numeric item into the numeric variable next in the statement; a string item goes to <ReadFileString>.
-;; Also: DRD3 (BB13)
-TakeItem:
+    ;; Takes a numeric item into the numeric variable next in the statement; a string item goes to <ReadFileString>.
+    ;; Also: DRD3 (BB13)
+    TakeItem:
     jsr Files::DescriptorType
     sta ValueType
     bmi ReadFileString                      ; a string
@@ -475,7 +475,7 @@ TakeItem:
     clc
     bne SetInteger
     sec
-SetInteger:
+    SetInteger:
     ror IntegerType
     sta ValueType
     tya
@@ -487,7 +487,7 @@ SetInteger:
     adc #1
     bcc LoadValue
     iny
-LoadValue:
+    LoadValue:
     jsr EvaluateVariable::AtAddress         ; into the Fac
     pla
     pha
@@ -495,9 +495,9 @@ LoadValue:
     bne ToReal
     jsr Functions::ConvLong
 
-;; Assigns the value to the variable, as the variable's type.
-;; Also: DRD5 (BB13)
-Assign:
+    ;; Assigns the value to the variable, as the variable's type.
+    ;; Also: DRD5 (BB13)
+    Assign:
     pla
     jsr Files::DescriptorType
     sta ValueType
@@ -508,9 +508,9 @@ Assign:
     ror IntegerType
     jsr AssignFac
 
-;; Moves past the item just read, and to the next record when the item ends this one.
-;; Also: DRD6 (BB13)
-StepOver:
+    ;; Moves past the item just read, and to the next record when the item ends this one.
+    ;; Also: DRD6 (BB13)
+    StepOver:
     jsr Files::PointAtItem
     lda (DataBufferPointer),Y
     sta DataItemDescriptor
@@ -523,14 +523,14 @@ StepOver:
     bcc ToNextItem
     jsr NextRecordOrEnd
 
-;; Goes on to the next variable.
-;; Also: DRD7 (BB13)
-ToNextItem:
+    ;; Goes on to the next variable.
+    ;; Also: DRD7 (BB13)
+    ToNextItem:
     jmp NextItem
 
-;; Converts the value to a real for a real or integer variable.
-;; Also: NTLNT (BB13)
-ToReal:
+    ;; Converts the value to a real for a real or integer variable.
+    ;; Also: NTLNT (BB13)
+    ToReal:
     jsr Functions::Conv
     jmp Assign
 .endproc
@@ -573,8 +573,8 @@ ToReal:
 ;; See: <ReadFile>
 ;; Also: RDSTRI (BB13)
 .proc ReadFileString
-;; The length of a string whose descriptor is <DATA_ITEM_LONGEST_STRING>.
-MAX_STRING_LENGTH = 255
+    ;; The length of a string whose descriptor is <DATA_ITEM_LONGEST_STRING>.
+    MAX_STRING_LENGTH = 255
 
     jsr FindVariableToAssign
     bit ValueType                           ; a string needs a string variable
@@ -588,9 +588,9 @@ MAX_STRING_LENGTH = 255
     dey
     .byte $2C                               ; BIT absolute skips the length byte's LDA
 
-;; Takes the string's length from the byte after its descriptor.
-;; Also: NTMXSTR (BB13)
-TakeLength:
+    ;; Takes the string's length from the byte after its descriptor.
+    ;; Also: NTMXSTR (BB13)
+    TakeLength:
     lda (DataBufferPointer),Y               ; the length
     pha
     iny                                     ; the characters follow
@@ -632,26 +632,26 @@ TakeLength:
     jsr GetNextCharacter
     bne TakeItem                            ; always
 
-;; Returns.
-;; Also: WRRTS (BB13)
-Return:
+    ;; Returns.
+    ;; Also: WRRTS (BB13)
+    Return:
     rts
 
-;; Takes the comma before the next expression, or ends at the statement's end.
-;; Also: DWR1 (BB13)
-NextItem:
+    ;; Takes the comma before the next expression, or ends at the statement's end.
+    ;; Also: DWR1 (BB13)
+    NextItem:
     jsr GetCurrentCharacter
     beq Return
     jsr CheckComma
 
-;; Evaluates the next expression.
-;; Also: DWR2 (BB13)
-TakeItem:
+    ;; Evaluates the next expression.
+    ;; Also: DWR2 (BB13)
+    TakeItem:
     jsr Files::EvaluateItem
 
-;; Starts a record by writing it whole, when the item is the first in it.
-;; Also: DWR3 (BB13)
-Place:
+    ;; Starts a record by writing it whole, when the item is the first in it.
+    ;; Also: DWR3 (BB13)
+    Place:
     ldx FileControlBlockIndex
     lda FileControlBlocks+FileControlBlock::BUFFER_OFFSET,X ; at the record's start?
     ora FileControlBlocks+FileControlBlock::BUFFER_OFFSET+1,X
@@ -662,9 +662,9 @@ Place:
     jsr SosCalls::MakeFileCall
     jsr Files::SeekRecord
 
-;; Moves to the next record when the item doesn't fit in this one, unless it would fit in none.
-;; Also: DWR4 (BB13)
-CheckFit:
+    ;; Moves to the next record when the item doesn't fit in this one, unless it would fit in none.
+    ;; Also: DWR4 (BB13)
+    CheckFit:
     jsr Files::PointAtItem
     jsr Files::ItemLength
     jsr Files::ItemFits
@@ -678,20 +678,20 @@ CheckFit:
     cmp DataItemLength
     bcc TooLong
 
-;; Writes the record back and moves to the next.
-;; Also: NXREC (BB13)
-ToNextRecord:
+    ;; Writes the record back and moves to the next.
+    ;; Also: NXREC (BB13)
+    ToNextRecord:
     jsr Files::NextRecord
     jmp Place
 
-;; Goes to the end-of-file handling for an item too long for any record.
-;; Also: DNTFIT (BB13)
-TooLong:
+    ;; Goes to the end-of-file handling for an item too long for any record.
+    ;; Also: DNTFIT (BB13)
+    TooLong:
     jmp ReadFile::ToEndOfData
 
-;; Stores the descriptor and the value's bytes in the buffer.
-;; Also: ITFITS (BB13)
-Store:
+    ;; Stores the descriptor and the value's bytes in the buffer.
+    ;; Also: ITFITS (BB13)
+    Store:
     ldy #0
     ldx DataItemLength
     dex
@@ -708,9 +708,9 @@ Store:
     beq Stored                              ; an empty string
     iny
 
-;; Copies the value's next byte.
-;; Also: ITF1 (BB13)
-CopyValue:
+    ;; Copies the value's next byte.
+    ;; Also: ITF1 (BB13)
+    CopyValue:
     ldx #0
     lda (VariablePointer,X)
     sta (DataBufferPointer),Y
@@ -718,13 +718,13 @@ CopyValue:
     inc VariablePointer
     bne Counted
     inc VariablePointer+1
-Counted:
+    Counted:
     dec SavedX
     bne CopyValue
 
-;; Moves past the item and marks the buffer changed, with the end-of-record mark after it when it fits.
-;; Also: DATDON (BB13)
-Stored:
+    ;; Moves past the item and marks the buffer changed, with the end-of-record mark after it when it fits.
+    ;; Also: DATDON (BB13)
+    Stored:
     jsr Files::AdvanceOffset
     jsr Files::MarkChanged
     jsr Files::EndMarkFits                  ; room for the end-of-record mark?
@@ -733,13 +733,13 @@ Stored:
     lda #DATA_ITEM_END_OF_RECORD
     sta (DataBufferPointer),Y               ; the offset stays before it
 
-;; Frees a string's temporary, and goes on to the next expression.
-;; Also: GODWR1 (BB13)
-FreeString:
+    ;; Frees a string's temporary, and goes on to the next expression.
+    ;; Also: GODWR1 (BB13)
+    FreeString:
     bit ValueType
     bpl Next
     jsr Strings::FreeFacTemporary           ; free a string's temporary
-Next:
+    Next:
     jmp NextItem
 .endproc
 
@@ -783,21 +783,21 @@ Next:
     sec
     bcs AddOne                              ; always; with AddOne's add, the length plus 2
 
-;; Takes a number's length from its descriptor.
-;; Also: CANUM (BB13)
-Number:
+    ;; Takes a number's length from its descriptor.
+    ;; Also: CANUM (BB13)
+    Number:
     lda DataItemDescriptor
     and #DESCRIPTOR_SIZE_MASK               ; a number's length
     clc
 
-;; Adds the descriptor's byte.
-;; Also: ADJLEN (BB13)
-AddOne:
+    ;; Adds the descriptor's byte.
+    ;; Also: ADJLEN (BB13)
+    AddOne:
     adc #1
 
-;; Keeps the length.
-;; Also: GOTLEN (BB13)
-Done:
+    ;; Keeps the length.
+    ;; Also: GOTLEN (BB13)
+    Done:
     sta DataItemLength
     rts
 .endproc
@@ -811,8 +811,8 @@ Done:
 ;; See: <ItemDescriptor>, <ItemLength>
 ;; Also: GETXPR (BB13)
 .proc EvaluateItem
-;; The mantissa's bits below the sign.
-MANTISSA_MASK = $7F
+    ;; The mantissa's bits below the sign.
+    MANTISSA_MASK = $7F
 
     jsr GetCurrentCharacter
     bcc Evaluate                            ; a digit: not a variable
@@ -827,14 +827,14 @@ MANTISSA_MASK = $7F
     cmp #','
     beq ItemDescriptor
 
-;; Goes back to the expression's start, to evaluate it.
-;; Also: NOTINT (BB13)
-NotInteger:
+    ;; Goes back to the expression's start, to evaluate it.
+    ;; Also: NOTINT (BB13)
+    NotInteger:
     jsr RestoreTextPointer                  ; no: evaluate the expression
 
-;; Evaluates the expression and points <VariablePointer> at its bytes.
-;; Also: GETX2 (BB13)
-Evaluate:
+    ;; Evaluates the expression and points <VariablePointer> at its bytes.
+    ;; Also: GETX2 (BB13)
+    Evaluate:
     lda #VALUE_TYPE_ANY
     sta ValueType
     jsr EvaluateExpression
@@ -848,9 +848,9 @@ Evaluate:
     ldy Pointer1
     ldx Pointer1XByte
 
-;; Points <VariablePointer> at the bytes, then packs a real.
-;; Also: GTX3 (BB13)
-SetPointer:
+    ;; Points <VariablePointer> at the bytes, then packs a real.
+    ;; Also: GTX3 (BB13)
+    SetPointer:
     sta VariablePointer+1
     sty VariablePointer
     stx VariablePointerXByte
@@ -863,9 +863,9 @@ SetPointer:
     and FacMantissa1
     sta FacMantissa1
 
-;; Clears <IntegerType>: the item is no integer.
-;; Also: NTINT2 (BB13)
-NotIntegerItem:
+    ;; Clears <IntegerType>: the item is no integer.
+    ;; Also: NTINT2 (BB13)
+    NotIntegerItem:
     lsr IntegerType                         ; not an integer
     ; Falls into ItemDescriptor.
 .endproc
@@ -885,18 +885,18 @@ NotIntegerItem:
     bmi Found                               ; an integer
     ldx #DESCRIPTOR_LAST
 
-;; Looks the type up in <DescriptorValueTypes>, from the end.
-;; Also: GTDSC1 (BB13)
-Search:
+    ;; Looks the type up in <DescriptorValueTypes>, from the end.
+    ;; Also: GTDSC1 (BB13)
+    Search:
     cmp DescriptorValueTypes,X
     beq Matched
     dex
     bpl Search
     bmi ToTypeMismatchError                 ; always
 
-;; Gives a string shorter than 255 characters <DATA_ITEM_STRING>, the descriptor before.
-;; Also: NTDONE (BB13)
-Matched:
+    ;; Gives a string shorter than 255 characters <DATA_ITEM_STRING>, the descriptor before.
+    ;; Also: NTDONE (BB13)
+    Matched:
     cpx #MAX_STRING_INDEX                   ; a string?
     bne Found
     ldy #0
@@ -905,16 +905,16 @@ Matched:
     beq Found
     dex                                     ; shorter: DATA_ITEM_STRING, with a length byte
 
-;; Takes the descriptor at the index.
-;; Also: GOTDSC (BB13)
-Found:
+    ;; Takes the descriptor at the index.
+    ;; Also: GOTDSC (BB13)
+    Found:
     lda Descriptors,X
     sta DataItemDescriptor
     rts
 
-;; Ends the statement with a type mismatch.
-;; Also: ERRMIS (BB13)
-ToTypeMismatchError:
+    ;; Ends the statement with a type mismatch.
+    ;; Also: ERRMIS (BB13)
+    ToTypeMismatchError:
     jmp ReportTypeMismatch
 .endproc
 
@@ -950,9 +950,9 @@ ToTypeMismatchError:
     and Temporary
     beq DescriptorType::ToTypeMismatchError
 
-;; Returns.
-;; Also: TSTRTS (BB13)
-Return:
+    ;; Returns.
+    ;; Also: TSTRTS (BB13)
+    Return:
     rts
 .endproc
 
@@ -968,22 +968,22 @@ Return:
 .proc DescriptorType
     ldy #DESCRIPTOR_LAST
 
-;; Compares the descriptor with the next entry, from the end.
-;; Also: GTVAL1 (BB13)
-Search:
+    ;; Compares the descriptor with the next entry, from the end.
+    ;; Also: GTVAL1 (BB13)
+    Search:
     cmp Descriptors,Y
     beq Found
     dey
     bpl Search
 
-;; Ends the statement with a type mismatch.
-;; Also: BADMD (BB13)
-ToTypeMismatchError:
+    ;; Ends the statement with a type mismatch.
+    ;; Also: BADMD (BB13)
+    ToTypeMismatchError:
     jmp ReportTypeMismatch
 
-;; Gives the descriptor's type.
-;; Also: GOTVAL (BB13)
-Found:
+    ;; Gives the descriptor's type.
+    ;; Also: GOTVAL (BB13)
+    Found:
     lda DescriptorValueTypes,Y
     rts
 .endproc
@@ -1010,7 +1010,7 @@ Found:
     cpx #FILE_COUNT+1
     bcc InRange
     jmp IllegalQuantityError
-InRange:
+    InRange:
     dex
     txa
     sta OutputFileNumber
@@ -1019,9 +1019,9 @@ InRange:
     jsr Files::TakeFileNumber::FromIndex
     jsr Files::PrepareTextFile              ; a text file only
 
-;; Returns.
-;; Also: OUTRTS (BB13)
-Return:
+    ;; Returns.
+    ;; Also: OUTRTS (BB13)
+    Return:
     rts
 .endproc
 
@@ -1038,9 +1038,9 @@ Return:
     sta SosCalls::Reference                 ; close the one before
     jsr Files::CloseSosFile
 
-;; Opens the named file.
-;; Also: EXEC2 (BB13)
-OpenFile:
+    ;; Opens the named file.
+    ;; Also: EXEC2 (BB13)
+    OpenFile:
     lda #Files::OPEN_READ                   ; read only
     jsr Files::OpenNamed
     sta ExecFile
@@ -1095,8 +1095,8 @@ OpenFile:
 ;; See: <ReadTextLine::CatalogLine>, <Console::ReadKey>
 ;; Also: DSKLIN (BB13)
 .proc ReadTextLine
-;; How many bytes of <CatalogBuffer> a catalog line copies to <InputBuffer>: the line, its 0 and what follows it.
-CATALOG_LINE_COPY = 79
+    ;; How many bytes of <CatalogBuffer> a catalog line copies to <InputBuffer>: the line, its 0 and what follows it.
+    CATALOG_LINE_COPY = 79
 
     ldx OutputFileNumber
     jsr TakeFileNumber::FromIndex
@@ -1113,41 +1113,42 @@ CATALOG_LINE_COPY = 79
     stx Console::LineParameters+1           ; the console's reference number back
     beq DropReturn
 
-;; Takes a failed read: the end of the file goes to `ON EOF#`'s handling in <Handlers::EndOfFile>; any other error ends
-;; the statement.
-;; In: A = the SOS error code
-;; Also: DSKEOF (BB13)
-ReadFailed:
+    ;; Takes a failed read: the end of the file goes to `ON EOF#`'s handling in <Handlers::EndOfFile>; any other error
+    ;; ends the statement.
+    ;; In: A = the SOS error code
+    ;; Also: DSKEOF (BB13)
+    ReadFailed:
     cmp #SOS_ERROR_END_OF_FILE
     beq ToEndOfFile
     jmp ReportSosError
 
-;; Goes to the end-of-file handling in <Handlers::EndOfFile>.
-;; Also: NMOR (BB13)
-ToEndOfFile:
+    ;; Goes to the end-of-file handling in <Handlers::EndOfFile>.
+    ;; Also: NMOR (BB13)
+    ToEndOfFile:
     jmp Handlers::EndOfFile
 
-;; Drops the carriage return that ends the line.
-;; Also: DSKLRT (BB13)
-DropReturn:
+    ;; Drops the carriage return that ends the line.
+    ;; Also: DSKLRT (BB13)
+    DropReturn:
     ldx Console::LineLength
     lda InputBuffer-1,X                     ; does a carriage return end the line?
     cmp #CHARACTER_RETURN
     beq Finish
     inx
 
-;; Ends the line in <InputBuffer>.
-;; Also: DSKLRT1 (BB13)
-Finish:
+    ;; Ends the line in <InputBuffer>.
+    ;; Also: DSKLRT1 (BB13)
+    Finish:
     dex
     jmp InputLine::Terminate
 
-;; Makes the next catalog line with <Directory::NextLine> and copies it to <InputBuffer>, as `INPUT#` reads from a
-;; directory.
-;;
-;; At the catalog's end, <ValueType> is left on the stack; <Handlers::EndOfFile> resets the stack, which discards it.
-;; Also: LINCAT (BB13)
-CatalogLine:
+    ;; Makes the next catalog line with <Directory::NextLine> and copies it to <InputBuffer>, as `INPUT#` reads from a
+    ;; directory.
+    ;;
+    ;; At the catalog's end, <ValueType> is left on the stack; <Handlers::EndOfFile> resets the stack, which discards
+    ;; it.
+    ;; Also: LINCAT (BB13)
+    CatalogLine:
     lda ValueType
     pha
     jsr Directory::NextLine
@@ -1156,9 +1157,9 @@ CatalogLine:
     sta ValueType
     ldx #0
 
-;; Copies the line's next byte.
-;; Also: MVCATL (BB13)
-CopyLine:
+    ;; Copies the line's next byte.
+    ;; Also: MVCATL (BB13)
+    CopyLine:
     lda CatalogBuffer,X
     sta InputBuffer,X
     inx

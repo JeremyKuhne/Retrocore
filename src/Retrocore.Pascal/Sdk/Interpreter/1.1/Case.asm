@@ -23,11 +23,11 @@ XJP_TABLE = 7
 ;; Also: XJP (A2POSRM, UCSD20, WK11)
 .proc CaseJump
 
-;; The value.
-Value = Work4
+    ;; The value.
+    Value = Work4
 
-;; The value's jump table word.
-Entry = Work4
+    ;; The value's jump table word.
+    Entry = Work4
 
     ; Make InstructionPointer odd, stepping over the pad byte when there is one, and pop the value.
     lda #1
@@ -51,12 +51,12 @@ Entry = Work4
     cmp (InstructionPointer),y
     bcs CheckMaximum
     bcc OutOfRange
-MinimumSign:
+    MinimumSign:
     lda Value+1
     bmi OutOfRange
 
     ; Is it at most the maximum? Different signs: only when the value is negative.
-CheckMaximum:
+    CheckMaximum:
     ldy #XJP_MAXIMUM + 1
     lda (InstructionPointer),y
     eor Value+1
@@ -70,12 +70,12 @@ CheckMaximum:
     cmp Value
     bcs InRange
     bcc OutOfRange
-MaximumSign:
+    MaximumSign:
     lda Value+1
     bpl OutOfRange
 
     ; In range: find the value's word in the jump table, at XJP_TABLE plus twice the value less the minimum.
-InRange:
+    InRange:
     sec
     ldy #XJP_MINIMUM
     lda Value
@@ -102,7 +102,7 @@ InRange:
     inc Entry+1
 
     ; Jump to the code the word gives.
-Jump:
+    Jump:
     ldy #0
     sec
     lda Entry
@@ -114,16 +114,16 @@ Jump:
     sta InstructionPointer+1
     jmp Fetch::Next
 
-;; Runs the <UJP> after the bounds: the index is out of their range.
-;; Also: OUTBND (WK11)
-OutOfRange:
+    ;; Runs the <UJP> after the bounds: the index is out of their range.
+    ;; Also: OUTBND (WK11)
+    OutOfRange:
     lda InstructionPointer
     clc
     adc #XJP_DEFAULT
     sta InstructionPointer
     bcc Default
     inc InstructionPointer+1
-Default:
+    Default:
     jmp Fetch::Next
 .endproc
 .endscope

@@ -48,7 +48,7 @@ public sealed class StyleLintTests
             ;; Prints a character.
             ;; In: A = the character
             .proc Print
-            Loop:
+                Loop:
                 rts
             .endproc
 
@@ -291,18 +291,179 @@ public sealed class StyleLintTests
 
             ;; Counts X down to zero.
             .proc CountDown
-            @loop:
+                @loop:
                 dex
                 bne @loop
-            :
+                :
                 dex
                 bne :-
-            @again: dex
+                @again: dex
                 rts
             .endproc
             """;
 
         Problems(text).Should().BeEquivalentTo("13: Put the label @again on its own line.");
+    }
+
+    /// <summary>
+    ///  A routine's lines, labels and definitions included, are one level in from its <c>.proc</c>, and a nested
+    ///  routine's one more; a <c>.scope</c> doesn't indent, and in a macro a routine's body is one level in from its
+    ///  <c>.proc</c> too. A <c>.proc</c> after a label opens a level as well.
+    /// </summary>
+    [TestMethod]
+    public void RoutineBodiesAreIndented()
+    {
+        string text = Pragma + """
+            .cpu Mos6502
+            .org $0300
+
+            ;; A family.
+            .scope Family
+
+            ;; Counts down.
+            .proc Outer
+                ;; A count.
+                COUNT = 3
+
+                ldx #COUNT
+
+                ;; Loops.
+                Loop:
+                dex
+                bne Loop
+
+                ;; An inner routine.
+                .proc Inner
+                    Again:
+                    rts
+                .endproc
+            .endproc
+
+            .endscope
+
+            ;; Emits a routine.
+            .macro Emit
+                ;; The routine.
+                .proc Emitted
+                    Done:
+                    rts
+                .endproc
+            .endmacro
+
+            ;; Unindented.
+            .proc Flat
+            Start:
+                lda #0
+                ;; A nested one.
+                .proc Inner
+                rts
+                .endproc
+            .endproc
+
+            ;; Unindented, in a macro.
+            .macro Flatter
+                ;; The routine.
+                .proc Inside
+                Done:
+                    rts
+                .endproc
+            .endmacro
+
+            ;; A routine after a label.
+            Before: .proc After
+            Here:
+                rts
+            .endproc
+
+                Emit
+                Flatter
+            """;
+
+        Problems(text).Should().BeEquivalentTo(
+            "40: Indent this line 4 columns: a routine's lines are one level in from its .proc.",
+            "44: Indent instructions and data 8 columns.",
+            "52: Indent this line of the macro 8 columns.",
+            "58: Put the label Before on its own line.",
+            "59: Indent this line 4 columns: a routine's lines are one level in from its .proc.");
+
+        Assemble(text).Diagnostics.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  A macro defined inside a routine has its body one level in from its <c>.macro</c> line, which is at the
+    ///  routine's level; and a file that closes a routine another file opened (one <c>.proc</c> spanning an include)
+    ///  indents that routine's lines, up to its <c>.endproc</c>, as inside it.
+    /// </summary>
+    [TestMethod]
+    public void MacrosInRoutinesAndContinuedRoutinesAreIndented()
+    {
+        string macro = Pragma + """
+            .cpu Mos6502
+            .org $0300
+
+            ;; A routine with a macro of its own.
+            .proc Outer
+                ;; Emits a return.
+                .macro Return
+                    rts
+                .endmacro
+
+                ;; Emits a return, unindented.
+                .macro Flat
+                rts
+                .endmacro
+
+                Return
+            .endproc
+            """;
+
+        Problems(macro).Should().BeEquivalentTo("14: Indent this line of the macro 8 columns.");
+
+        string continued = Pragma + """
+                lda #0
+
+                ;; Where the routine's second half starts.
+                SecondHalf:
+                rts
+            .endproc
+
+            ;; Then a routine of the file's own.
+            .proc Next
+            Flat:
+                rts
+            .endproc
+            """;
+
+        Problems(continued).Should().BeEquivalentTo(
+            "11: Indent this line 4 columns: a routine's lines are one level in from its .proc.");
+    }
+
+    /// <summary>
+    ///  A <c>.proc</c> after a cheap-local or anonymous label opens a routine level too.
+    /// </summary>
+    [TestMethod]
+    public void RoutinesAfterLocalLabelsAreIndented()
+    {
+        string text = Pragma + """
+            .cpu Mos6502
+            .org $0300
+
+            ;; A routine with routines inside.
+            .proc Outer
+                @Alias: .proc Inner
+                rts
+                .endproc
+                : .proc Other
+                rts
+                .endproc
+            .endproc
+            """;
+
+        Problems(text).Should().BeEquivalentTo(
+            "7: Put the label @Alias on its own line.",
+            "8: Indent instructions and data 8 columns.",
+            "10: Put the label : on its own line.",
+            "11: Indent instructions and data 8 columns.");
     }
 
     /// <summary>

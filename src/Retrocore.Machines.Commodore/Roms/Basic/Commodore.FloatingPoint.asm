@@ -85,14 +85,14 @@ UNSPACED_LINE_NUMBERS = 0
     lda #$80
     sta PokeAddress+1
 
-;; Starts the ten-character message again.
-;; Also: MRCHKR (M6502, HV2)
-Repeat:
+    ;; Starts the ten-character message again.
+    ;; Also: MRCHKR (M6502, HV2)
+    Repeat:
     ldx #HIDDEN_MESSAGE_LENGTH
 
-;; Stores one character, masked to a screen code, and advances the screen address.
-;; Also: MRCHR (M6502, HV2)
-NextCharacter:
+    ;; Stores one character, masked to a screen code, and advances the screen address.
+    ;; Also: MRCHR (M6502, HV2)
+    NextCharacter:
     lda HiddenMessageText-1,x
     and #SCREEN_CODE_MASK
     sta (PokeAddress),y
@@ -100,9 +100,9 @@ NextCharacter:
     bne Count
     inc PokeAddress+1
 
-;; Counts the characters, then the repetitions in <WaitAndMask>.
-;; Also: PKINC (M6502, HV2)
-Count:
+    ;; Counts the characters, then the repetitions in <WaitAndMask>.
+    ;; Also: PKINC (M6502, HV2)
+    Count:
     dex
     bne NextCharacter
     dec WaitAndMask

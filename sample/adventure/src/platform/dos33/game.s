@@ -33,14 +33,14 @@ Game:
 ;; program at DOS's error, in BASIC.
 .proc LoadGame
     ldx #0
-NextCharacter:
+    NextCharacter:
     lda Command,x
     beq Address
     ora #SCREEN_BIT
     jsr CharacterOut
     inx
     bne NextCharacter
-Address:
+    Address:
     lda #>Game
     jsr PrintHexByte
     lda #<Game

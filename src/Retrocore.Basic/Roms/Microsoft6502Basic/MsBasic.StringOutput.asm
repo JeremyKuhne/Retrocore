@@ -12,7 +12,7 @@
 ;; Also: STROUT (M6502, ASTIL, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 .proc PrintText
     jsr Strings::FromText
-; Falls into PrintString.
+    ; Falls into PrintString.
 .endproc
 
 ;; Prints the string whose descriptor is addressed by <FacMantissa3>, releasing the temporary if applicable.
@@ -27,9 +27,9 @@
     tax
     ldy #$00
     inx
-;; Prints the next character until the count runs out.
-;; Also: STRPR2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-NextCharacter:
+    ;; Prints the next character until the count runs out.
+    ;; Also: STRPR2 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+    NextCharacter:
     dex
     beq PrintNewline::Return
     lda (Pointer1),y

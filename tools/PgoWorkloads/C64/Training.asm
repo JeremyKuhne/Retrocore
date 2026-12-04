@@ -418,7 +418,7 @@ LOW_NIBBLE = $0F
     cli
 
     ; Shows the sprites for a while, then loads the file, over and over.
-Loop:
+    Loop:
     jsr ShowSprites
     jsr LoadFile
     jmp Loop
@@ -433,9 +433,9 @@ Loop:
     lda #>Bitmap
     sta FillPointer + 1
     ldx #BITMAP_PAGES
-NextPage:
+    NextPage:
     ldy #0
-NextByte:
+    NextByte:
     tya
     eor FillPointer + 1
     sta (FillPointer),y
@@ -447,7 +447,7 @@ NextByte:
 
     ; The screen and the colour RAM: each byte its offset, through all four pages of each.
     ldx #0
-NextScreenByte:
+    NextScreenByte:
     txa
     sta Screen,x
     sta Screen + $0100,x
@@ -459,7 +459,7 @@ NextScreenByte:
     cpx #<(SCREEN_SIZE - $0300)
     bcs SkipLastPage
     sta Screen + $0300,x
-SkipLastPage:
+    SkipLastPage:
     inx
     bne NextScreenByte
     rts
@@ -469,7 +469,7 @@ SkipLastPage:
 ;; Keeps: Y
 .proc SetUpSprites
     ldx #SPRITE_COUNT - 1
-NextSprite:
+    NextSprite:
     lda #SPRITE_DATA
     sta SpritePointers,x
     txa
@@ -526,7 +526,7 @@ NextSprite:
     jmp KernalIrq
 
     ; Clears the raster interrupt, sets the next split's line, and does this one's work.
-Raster:
+    Raster:
     sta InterruptFlags
     ldx Split
     ldy NextSplits,x
@@ -539,11 +539,11 @@ Raster:
     beq Bottom
     jsr EndFrame
     jmp KernalIrqReturn
-Top:
+    Top:
     ldx TopMode
     jsr SetMode
     jmp KernalIrqReturn
-Bottom:
+    Bottom:
     ldx BottomMode
     jsr SetMode
     jmp KernalIrqReturn
@@ -615,7 +615,7 @@ ModeMemory:
     ldx BottomMode
     jsr NextMode
     stx BottomMode
-Done:
+    Done:
     rts
 .endproc
 
@@ -628,7 +628,7 @@ Done:
     cpx #MODE_COUNT
     bcc Done
     ldx #0
-Done:
+    Done:
     rts
 .endproc
 
@@ -637,7 +637,7 @@ Done:
 .proc MoveSprites
     ldx #0
     ldy #0
-NextSprite:
+    NextSprite:
     tya
     sec
     adc SpritePositions,x
@@ -658,7 +658,7 @@ NextSprite:
     lda SpriteXHigh
     eor #$FF
     sta SpriteXHigh
-Done:
+    Done:
     rts
 .endproc
 
@@ -680,18 +680,18 @@ Done:
     sta Voice2 + VOICE_CONTROL
     lda #TRIANGLE | RING
     sta Voice3 + VOICE_CONTROL
-Done:
+    Done:
     rts
 
     ; The next note's pitches, the second voice an octave below the first and the third an octave above, and the
     ; gates on.
-NextNote:
+    NextNote:
     ldx Note
     inx
     cpx #NOTE_COUNT
     bcc Play
     ldx #0
-Play:
+    Play:
     stx Note
     lda Notes,x
     sta Voice1 + VOICE_FREQUENCY_HIGH
@@ -728,7 +728,7 @@ NOTE_COUNT = * - Notes
     clc
     adc #SHOW_FRAMES
     sta ShowUntil
-Wait:
+    Wait:
     lda Frame
     cmp ShowUntil
     bne Wait
@@ -760,11 +760,11 @@ Wait:
     bcs Failed
     inc Loads
     jmp Show
-Failed:
+    Failed:
     inc Failures
 
     ; The counts, in the screen's top left corner.
-Show:
+    Show:
     lda Loads
     ldx #COUNT_COLUMN
     jsr ShowHex

@@ -98,7 +98,7 @@ RuleStarts:
     lda LowMemory+1
 
     ; Stop at the first variable that is not below Auxiliary; the one before it is the one.
-NextVariable:
+    NextVariable:
     pha
     cpy Auxiliary
     sbc Auxiliary+1
@@ -109,7 +109,7 @@ NextVariable:
 
     ; Skip its name, then take the next variable's address.
     ldy #$FF
-SkipName:
+    SkipName:
     iny
     lda (SearchPointer),y
     bmi SkipName
@@ -125,25 +125,25 @@ SkipName:
     pla
     bne NextVariable                ; always: no variable is in page zero
 
-;; Prints the name of the variable at <SearchPointer>, up to its display flag.
-;; Also: PRSRCHNAME (UNKN)
-PrintName:
+    ;; Prints the name of the variable at <SearchPointer>, up to its display flag.
+    ;; Also: PRSRCHNAME (UNKN)
+    PrintName:
     pla
     ldy #0
 
-NextCharacter:
+    NextCharacter:
     lda (SearchPointer),y
     bmi Print
     lsr a
     beq PrintEquals                 ; the display flag, 0 or 1, ends the name
     lda #'$'
 
-Print:
+    Print:
     jsr CharacterOut
     iny
     bne NextCharacter
 
-PrintEquals:
+    PrintEquals:
     lda #'='
     jmp CharacterOut
 .endproc
@@ -180,7 +180,7 @@ PrintEquals:
     ldy CurrentLine+1
     jsr TraceLine::PrintLineNumber
 
-PrintName:
+    PrintName:
     jsr PrintVariableName
     ldx SavedX
     jmp PrintNumberAndBlank
@@ -212,7 +212,7 @@ PrintName:
     ldy CurrentLine+1
     jsr TraceLine::PrintLineNumber
 
-PrintName:
+    PrintName:
     jsr PrintVariableName
     ldx SavedX
     jmp PrintStringAt
@@ -220,7 +220,7 @@ PrintName:
     ; An unused byte (an INX).
     .byte $E8
 
-Return:
+    Return:
     rts
 .endproc
 
@@ -241,7 +241,7 @@ Return:
     bne Done
     inc Accumulator+1
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -298,15 +298,15 @@ Done:
 .proc GreaterOrEqual
     jsr Operators::Subtract
 
-;; Turns the difference on the noun stack into the result; <LessOrEqual> branches here.
-Sign:
+    ;; Turns the difference on the noun stack into the result; <LessOrEqual> branches here.
+    Sign:
     jsr Functions::Sgn
     lsr NounStackLow,x
 
-;; Replaces the top number with NOT of it (<Operators::Not>); <Operators::Less> and <Operators::Greater> branch
-;; here, and AND and OR reach it through <Operators::Or::Store>.
-;; Also: JmpNOT (IBSM)
-ToNot:
+    ;; Replaces the top number with NOT of it (<Operators::Not>); <Operators::Less> and <Operators::Greater> branch
+    ;; here, and AND and OR reach it through <Operators::Or::Store>.
+    ;; Also: JmpNOT (IBSM)
+    ToNot:
     jmp Operators::Not
 .endproc
 
@@ -334,8 +334,8 @@ ToNot:
     jsr InvertBoth
     and NounStackLow-1,x
 
-;; Stores A as the number, then replaces it with NOT of it; <And> branches here.
-Store:
+    ;; Stores A as the number, then replaces it with NOT of it; <And> branches here.
+    Store:
     sta NounStackLow,x
     bpl GreaterOrEqual::ToNot       ; always: A is 0 or 1
     jmp InvertBoth                  ; unused: the branch before it is always taken
@@ -376,7 +376,7 @@ Store:
     sta ForVariableHigh,y
 
     ; Look down the older loops for the same variable.
-FindOlder:
+    FindOlder:
     dey
     bmi Done
     lda ForVariableLow,y
@@ -388,7 +388,7 @@ FindOlder:
 
     ; One loop fewer: move each loop above it down one place.
     dec ForIndex
-MoveDown:
+    MoveDown:
     lda ForVariableLow+1,y
     sta ForVariableLow,y
     lda ForVariableHigh+1,y
@@ -407,20 +407,20 @@ MoveDown:
     sta ForLineHigh,y
     lda ForTokenLow+1,y
     sta ForTokenLow,y
-.if FORFIX
+    .if FORFIX
     ; The 1983 System Master's INTBASIC copies the token addresses' high bytes.
     lda ForTokenHigh+1,y
     sta ForTokenHigh,y
-.else
+    .else
     ; The ROMs copy the token addresses' low bytes a second time instead.
     lda ForTokenLow+1,y
     sta ForTokenLow,y
-.endif
+    .endif
     iny
     cpy ForIndex
     bcc MoveDown
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -489,7 +489,7 @@ Done:
     bcs Reserved
     jmp Tokenizer::PutTokenAndNext
 
-Reserved:
+    Reserved:
     ldy #2
     jmp Tokenizer::ItemFailed
 .endproc
@@ -570,7 +570,7 @@ Reserved:
     jmp RangeError
 
     ; Read the first character, and push it as a number.
-ReadCharacter:
+    ReadCharacter:
     tay
     lda NounStackLow+1,x
     sta Accumulator
@@ -634,13 +634,13 @@ ReadCharacter:
     txa
     pha
 
-NextCharacter:
+    NextCharacter:
     lda InputBuffer,x
     cmp #CONTROL_C | $80
     bne NotControlC
     jmp WarmEntry
 
-NotControlC:
+    NotControlC:
     dex
     bpl NextCharacter
     pla
@@ -687,11 +687,11 @@ NotControlC:
     jsr PushNoun
     sty NounStackNumberHigh,x
 
-Done:
+    Done:
     rts
 
     ; SearchPointer = the exponent, SearchPointer2 = the base, and the result starts as 1.
-Positive:
+    Positive:
     sta SearchPointer+1
     lda Accumulator
     sta SearchPointer
@@ -705,12 +705,12 @@ Positive:
     sty NounStackNumberHigh,x
 
     ; Count the exponent down, multiplying by the base each time.
-Multiply:
+    Multiply:
     lda SearchPointer
     bne CountDown
     dec SearchPointer+1
     bmi Done
-CountDown:
+    CountDown:
     dec SearchPointer
     lda SearchPointer2
     ldy #0
@@ -735,7 +735,7 @@ CountDown:
     clc
     adc #$FF
 
-Return:
+    Return:
     rts
 .endproc
 
@@ -876,11 +876,11 @@ Return:
     ldy #0
     beq Next                        ; always
 
-Print:
+    Print:
     jsr CharacterOut
     iny
 
-Next:
+    Next:
     lda (Auxiliary),y
     bmi Print
     lda #$FF

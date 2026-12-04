@@ -211,12 +211,12 @@ internal sealed partial class MediaHistory
             }
         }
 
-        // A version taken in the same millisecond as the newest still sorts after it, as a fresh build after the last
-        // run's disk kept again as rebuilt.
+        // A version taken in the same millisecond as the newest (as a fresh build after the last run's disk kept again
+        // as rebuilt), or after the clock went back, still sorts after it.
         string id = HistoryVersion.NewId(now);
-        while (newest is not null && string.CompareOrdinal(id, newest.Id) <= 0)
+        if (newest is not null && string.CompareOrdinal(id, newest.Id) <= 0)
         {
-            now = now.AddMilliseconds(1);
+            now = newest.When.AddMilliseconds(1);
             id = HistoryVersion.NewId(now);
         }
 

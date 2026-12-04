@@ -720,13 +720,14 @@ public sealed class MediaHistoryTests
         List<HistoryVersion> told = [];
         next.Rebuilt = (_, _, version) => told.Add(version);
         drive.Unmount();
-        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 2)), "inserted", "PO");
+        drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 2)), "put in later", "PO");
         next.Look([drive]);
         next.Flush();
         store.Versions(history).Select(version => version.Why).Should().Equal("built", "stopped", "built");
         told.Should().BeEmpty();
 
-        // The launch's own build keeps the last run's disk, which is newest again once that build changed it.
+        // Another disk, changed and kept at a checkpoint, is now the drive's newest; a launch's own build after it keeps
+        // that disk as rebuilt and says so.
         drive.Unmount();
         drive.Mount(Disk35Disk.Load(Bytes(1600 * 512, 3)), "built", "PO");
         Write(drive, block: 3, 0x78);

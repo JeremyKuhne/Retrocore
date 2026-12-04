@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
+using Retrocore.Debug;
 using Retrocore.Debug.Language;
 
 namespace Retrocore.Tests;
@@ -132,6 +133,9 @@ public sealed partial class LanguageAnalysisTests
             string[] lines = text.Split('\n');
             string path = Path.GetFullPath(Path.Join(folder, "Probe.asm"));
             File.WriteAllText(path, text);
+
+            // The SDK's index finishing reanalyzes every root; once it has, only edits do.
+            await SdkIndex.For(SdkModules.RomDirectory).Completion;
             RecordingLanguageClient client = new();
             LanguageWorkspace workspace = new(client);
             workspace.Update(path, text);
@@ -147,7 +151,20 @@ public sealed partial class LanguageAnalysisTests
                 return hover?.Contents.Value ?? "";
             }
 
-            string compare = await HoverAt("cmp #$41");
+            // The analysis is stored before its attempt ends, so the hover describes the instance once the root is
+            // idle, and the SDK index's own reanalysis may still be coming.
+            async Task<string> SettledHoverAt(string statement, string expected)
+            {
+                for (int attempt = 0; ; attempt++)
+                {
+                    await workspace.IdleAsync(path, CancellationToken.None);
+                    string found = await HoverAt(statement);
+                    if (found.Contains(expected, StringComparison.Ordinal) || attempt == 100) { return found; }
+                    await Task.Delay(100);
+                }
+            }
+
+            string compare = await SettledHoverAt("cmp #$41", "**CMP** `#$41`");
             compare.Should().StartWith("**CMP** `#$41` · immediate")
                 .And.Contain("Value: `$41` = 65 = `'A'`")
                 .And.Contain("- **C**: set if A ≥ `$41` (unsigned)")
@@ -189,8 +206,7 @@ public sealed partial class LanguageAnalysisTests
             // the last analysis, as before), and does at the new one after it.
             workspace.Update(path, text.Replace(".org $0300", ".org $0400", StringComparison.Ordinal));
             (await HoverAt("inc TextPointer")).Should().NotContain("At `$0314`");
-            await workspace.IdleAsync(path, CancellationToken.None);
-            (await HoverAt("inc TextPointer")).Should().Contain("At `$0414` in Probe.asm");
+            (await SettledHoverAt("inc TextPointer", "At `$0414`")).Should().Contain("At `$0414` in Probe.asm");
 
             // An edit that does not assemble leaves the last good analysis, whose lines are not the text's now.
             workspace.Update(path, $"    lda Undefined\n{text}");
@@ -198,6 +214,62 @@ public sealed partial class LanguageAnalysisTests
             lines = $"    lda Undefined\n{text}".Split('\n');
             (await HoverAt("cmp #$41")).Should().StartWith("**CMP**: ", "the mnemonic's forms, not another line's instance")
                 .And.NotContain("Value:");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  An edit to an include two roots share reanalyzes only the root that owns it, so the other root's analysis is of
+    ///  the old text: neither root's hover describes the instruction from the old text.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task HoverDoesNotDescribeFromAnOldSharedInclude()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-shared").FullName;
+        try
+        {
+            string defs = Path.GetFullPath(Path.Join(folder, "defs.inc"));
+            string first = Path.GetFullPath(Path.Join(folder, "first.asm"));
+            string second = Path.GetFullPath(Path.Join(folder, "second.asm"));
+            static string Root(int origin) => $".cpu Mos6502\n.org ${origin:X4}\n.include \"defs.inc\"\n    lda Buffer\n    rts\n";
+            File.WriteAllText(defs, "Buffer = $0300\n");
+            File.WriteAllText(first, Root(0x1000));
+            File.WriteAllText(second, Root(0x2000));
+
+            await SdkIndex.For(SdkModules.RomDirectory).Completion;
+            RecordingLanguageClient client = new();
+            LanguageWorkspace workspace = new(client);
+            HoverHandler handler = new(workspace, new BasicDocuments(client));
+            async Task<string> HoverLoad(string root) =>
+                (await handler.Handle(Request(DocumentUri.FromFileSystemPath(root), 3, 5)))?.Contents.Value ?? "";
+
+            async Task<string> Settled(string root, string expected)
+            {
+                for (int attempt = 0; ; attempt++)
+                {
+                    await workspace.IdleAsync(root, CancellationToken.None);
+                    string found = await HoverLoad(root);
+                    if (found.Contains(expected, StringComparison.Ordinal) || attempt == 100) { return found; }
+                    await Task.Delay(100);
+                }
+            }
+
+            foreach (string root in new[] { first, second })
+            {
+                workspace.Update(root, File.ReadAllText(root));
+                (await Settled(root, "Address: `Buffer` = `$0300`")).Should().Contain("Address: `Buffer` = `$0300`");
+            }
+
+            workspace.Update(defs, "Buffer = $0400\n");
+            await workspace.IdleAsync(defs, CancellationToken.None);
+            foreach (string root in new[] { first, second })
+            {
+                (await HoverLoad(root)).Should().NotContain("= `$0300`", $"{Path.GetFileName(root)} was assembled before the edit");
+            }
         }
         finally
         {

@@ -294,7 +294,9 @@ internal sealed partial class LanguageWorkspace
     }
 
     /// <summary>
-    ///  Gets whether an analysis is of a file's root as it is now: the latest, with no newer one scheduled or running.
+    ///  Gets whether an analysis is of a file's root as it is now: the latest, with no newer one scheduled or running,
+    ///  and assembled from the text each of its open files has now, which an edit to a file another root owns (an
+    ///  include several roots share) changes without scheduling this one.
     /// </summary>
     /// <param name="analysis">The analysis, as <see cref="AnalysisOf"/> gave it.</param>
     /// <param name="path">The full path.</param>
@@ -304,9 +306,22 @@ internal sealed partial class LanguageWorkspace
         string root = RootOf(path);
         lock (_scheduling)
         {
-            return !_inFlight.ContainsKey(root)
-                && _analyses.TryGetValue(root, out SourceAnalysis? latest)
-                && ReferenceEquals(latest, analysis);
+            if (_inFlight.ContainsKey(root)
+                || !_analyses.TryGetValue(root, out SourceAnalysis? latest)
+                || !ReferenceEquals(latest, analysis))
+            {
+                return false;
+            }
+
+            foreach (string member in analysis.Members)
+            {
+                if (OpenText(member) is { } text && !analysis.LinesOf(member).AsSpan().SequenceEqual(SourceText.Lines(text)))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
     }
 

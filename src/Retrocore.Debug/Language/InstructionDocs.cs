@@ -274,23 +274,34 @@ internal static partial class InstructionDocs
         return $"**{mnemonic.ToUpperInvariant()}**: {summary}\n\nFlags: {MnemonicFlags(mnemonic, set)}{table}";
     }
 
+    // Each 6502 family opcode's cycles in the modes table, which depend only on the CPU and the opcode, so that a hover
+    // does not run the CPU again for each form.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(ProcessorVariant Variant, byte Code), (string Text, bool Across)> s_tableCycles = new();
+
     // An opcode's cycles, run with operands of zero: taken/not for a branch, as the Z80's table gives them, with a +
     // where crossing a page costs one more.
     private static string TableCycles(ProcessorVariant variant, byte code, out bool across)
     {
-        across = false;
+        (string text, across) = s_tableCycles.GetOrAdd((variant, code), static key => RunTableCycles(key.Variant, key.Code));
+        return text;
+    }
+
+    private static (string Text, bool Across) RunTableCycles(ProcessorVariant variant, byte code)
+    {
         if (!Disassembler.TryDecode([code, 0, 0], 0x0200, variant, out DisassembledInstruction instruction)
             || InstructionCycles.Of(instruction) is not { } cycles)
         {
-            return "";
+            return ("", false);
         }
 
         bool branch = instruction.Flow == DisassemblyFlow.ConditionalBranch || instruction.Form.RelativeField >= 0;
-        across = branch || InstructionCycles.AcrossPage(instruction) is not null;
+        bool across = branch || InstructionCycles.AcrossPage(instruction) is not null;
         string plus = across ? "+" : "";
-        return cycles.Cycles == cycles.Taken
+        string text = cycles.Cycles == cycles.Taken
             ? $"{cycles.Cycles}{plus}"
             : $"{cycles.Taken}{plus}/{cycles.Cycles}";
+
+        return (text, across);
     }
 
     /// <summary>

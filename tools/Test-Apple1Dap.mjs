@@ -196,8 +196,9 @@ try {
 
     // Reading it back restores the bytes. The tape plays from the moment it goes in, as the Apple-1's has no motor
     // control, and a read that starts after the leader's first eight emulated seconds misses it, which at max speed is
-    // under half a second of wall time spent typing (a run here measured about 20 million cycles a second). The read waits for the tape's first change of level, so the tape
-    // goes in right after the read command, and only the keys the Monitor has still to read take part of the leader.
+    // under half a second of wall time spent typing (a run here measured about 20 million cycles a second). The read
+    // waits for the tape's first change of level, so the tape goes in right after the read command, and only the keys
+    // the Monitor has still to read take part of the leader.
     await request("apple1/clearScreen");
     await type("300: 0 0 0 0\r");
     await type("C100R\r");

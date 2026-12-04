@@ -171,6 +171,7 @@ internal static partial class InstructionInstance
             return "bit operation";
         }
 
+        if (instruction.InstructionName == "PCHL") { return "register-indirect target"; }
         if (instruction.InstructionName is "IN" or "OUT") { return "I/O port"; }
         string name = form.Name;
         if (ReferenceEquals(instruction.InstructionSet.Description, Z80Isa.Description))
@@ -223,6 +224,13 @@ internal static partial class InstructionInstance
         if (ReferenceEquals(set.Description, M6809Isa.Description))
         {
             return M6809OperandLine(instruction, operand, expression, form);
+        }
+
+        if (instruction.InstructionName == "PCHL") { return "Target: the address in `HL`."; }
+        if ((form.Fields.Contains(OperandFieldKind.Restart) || form.Fields.Contains(OperandFieldKind.RestartNumber))
+            && instruction.DirectTarget is { } restart)
+        {
+            return $"Target: {Code(Hex(restart, 4))}";
         }
 
         if (ReferenceEquals(set.Description, Z80Isa.Description)
@@ -694,13 +702,12 @@ internal static partial class InstructionInstance
         List<string> operands = OperandParts(sourceOperand);
         string operand = m6809 ? sourceOperand.Trim() : operands.Count == 0 ? "" : operands[^1];
         string expression = operand.Length == 0 ? "memory" : Phrase(setter, setter.Form, operand);
-        bool intel = ReferenceEquals(setter.InstructionSet.Description, I8080Isa.Description);
         return name switch
         {
             "BCC" or "BHS" or "LBCC" or "LBHS" or "JNC" or "CNC" or "RNC" =>
-                $"{register} ≥ {expression}{(intel || !m6809 ? " (unsigned)" : "")}",
+                $"{register} ≥ {expression} (unsigned)",
             "BCS" or "BLO" or "LBCS" or "LBLO" or "JC" or "CC" or "RC" =>
-                $"{register} < {expression}{(intel || !m6809 ? " (unsigned)" : "")}",
+                $"{register} < {expression} (unsigned)",
             "BHI" or "LBHI" => $"{register} > {expression} (unsigned)",
             "BLS" or "LBLS" => $"{register} ≤ {expression} (unsigned)",
             "BGE" or "LBGE" when m6809 => $"{register} ≥ {expression} (signed)",

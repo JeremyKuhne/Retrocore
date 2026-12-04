@@ -265,6 +265,7 @@ public sealed partial class LanguageAnalysisTests
                     in a,[$20]
                     out [$20],a
                     jp [hl]
+                    rst 8
                     cp 7
                 ZEntry:
                     jr nz,ZEntry
@@ -295,6 +296,8 @@ public sealed partial class LanguageAnalysisTests
                     jpo I8080Done
                     in 5
                     out 6
+                    pchl
+                    rst 1
                     cpi ','
                     jnz IChar
                 IChar:
@@ -307,6 +310,8 @@ public sealed partial class LanguageAnalysisTests
                     cpi 6
                     jnz I8085Done
                     rstv
+                    PCHL
+                    RST 2
                 I8085Done:
                     nop
 
@@ -330,6 +335,8 @@ public sealed partial class LanguageAnalysisTests
                     lda #5
                     cmpa #6
                     bhs MDone
+                    cmpa #7
+                    blo MDone
                     lsla
                     andcc #$FE
                     orcc #$01
@@ -384,6 +391,7 @@ public sealed partial class LanguageAnalysisTests
             (await HoverAt("in a,[$20]")).Should().Contain("I/O port").And.NotContain("absolute memory");
             (await HoverAt("out [$20],a")).Should().Contain("I/O port").And.NotContain("absolute memory");
             (await HoverAt("jp [hl]")).Should().Contain("register-indirect").And.NotContain("memory operand");
+            (await HoverAt("rst 8")).Should().Contain("Target: `$0008`");
             (await HoverAt("jr condition,ZDone")).Should().Contain("2 expansions")
                 .And.NotContain("taken when", "the expansions have opposite branch conditions")
                 .And.NotContain("offset", "the expansions have different offsets");
@@ -424,6 +432,8 @@ public sealed partial class LanguageAnalysisTests
             (await HoverAt("jpo I8080Done")).Should().Contain("Taken when P is clear.");
             (await HoverAt("in 5")).Should().Contain("I/O port");
             (await HoverAt("out 6")).Should().Contain("I/O port");
+            (await HoverAt("pchl")).Should().Contain("register-indirect").And.Contain("Target: the address in `HL`.");
+            (await HoverAt("rst 1")).Should().Contain("Target: `$0008`");
             (await HoverAt("jnz IChar")).Should().Contain("A ≠ `','`");
             (await HoverAt("jnz I8085Done")).Should().Contain("After `CPI 6`, taken when A ≠ `6`.")
                 .And.Contain("Target: `I8085Done`");
@@ -444,6 +454,8 @@ public sealed partial class LanguageAnalysisTests
             (await HoverAt("jsr $4100,pcr")).Should().Contain("Target: `$4100`");
             (await HoverAt("lda [$4100,pcr]")).Should().Contain("Pointer address").And.NotContain("Target:");
             (await HoverAt("rstv")).Should().Contain("Taken when V is set.").And.Contain("Target: `$0040`");
+            (await HoverAt("PCHL")).Should().Contain("register-indirect").And.Contain("Target: the address in `HL`.");
+            (await HoverAt("RST 2")).Should().Contain("Target: `$0010`");
 
             (await HoverAt("bne MDone")).Should().Contain("X ≠ the word at `>$9000`");
             (await HoverAt("beq MDone")).Should().Contain("A = the byte addressed by `5,y`");
@@ -452,7 +464,8 @@ public sealed partial class LanguageAnalysisTests
 
             (await HoverAt("lda #5")).Should().Contain("Loads A from the operand.").And.NotContain("from memory");
             (await HoverAt("cmpa #6")).Should().Contain("Compares A with the operand").And.NotContain("with memory");
-            (await HoverAt("bhs MDone")).Should().StartWith("**BHS**").And.Contain("taken when A ≥ `6`");
+            (await HoverAt("bhs MDone")).Should().StartWith("**BHS**").And.Contain("taken when A ≥ `6` (unsigned)");
+            (await HoverAt("blo MDone")).Should().StartWith("**BLO**").And.Contain("taken when A < `7` (unsigned)");
             (await HoverAt("lsla")).Should().StartWith("**LSLA**");
             (await HoverAt("andcc #$FE")).Should().Contain("- **C**: cleared").And.Contain("- **Z**: unchanged");
             (await HoverAt("orcc #$01")).Should().Contain("- **C**: set").And.Contain("- **Z**: unchanged");

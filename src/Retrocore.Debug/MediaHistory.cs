@@ -267,10 +267,18 @@ internal sealed partial class MediaHistory
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     internal HistoryVersion? AddAgain(HistoryVersion version, string why)
     {
+        // After the version it takes again, which is the newest, even if the clock went back since.
         DateTime now = Now;
+        string id = HistoryVersion.NewId(now);
+        if (string.CompareOrdinal(id, version.Id) <= 0)
+        {
+            now = version.When.AddMilliseconds(1);
+            id = HistoryVersion.NewId(now);
+        }
+
         HistoryVersion again = version with
         {
-            Id = HistoryVersion.NewId(now),
+            Id = id,
             When = now,
             Why = why,
             Pinned = false,

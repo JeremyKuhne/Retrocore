@@ -288,6 +288,10 @@ export async function testLanguageServer(root: string): Promise<void> {
     });
     assert.ok(overlaySymbols.length > 0, "The server outlines a MACRO-10 source.");
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+
+    // Last, once the SDK is indexed, as indexing analyzes every root again, which would find the change without the
+    // watcher.
+    await testWatchedInclude(root);
 }
 
 async function testBibliographyPreview(folder: string): Promise<void> {
@@ -343,6 +347,37 @@ async function testBibliographyPreview(folder: string): Promise<void> {
         assert.equal(editor?.selection.active.line, 5);
     } finally {
         await config.update(setting, previous, vscode.ConfigurationTarget.Global);
+    }
+}
+
+/**
+ * An include no editor has open, changed on disk: the watcher reports it and the root is analyzed again, so the hover
+ * gives the include's new value, which only a new analysis has. Its files are in the extension's gitignored output,
+ * as the repository's settings keep VS Code from watching artifacts.
+ */
+async function testWatchedInclude(root: string): Promise<void> {
+    const folder = path.join(root, "extension", "out", "test-watched-include");
+    fs.rmSync(folder, { recursive: true, force: true });
+    fs.mkdirSync(folder, { recursive: true });
+    try {
+        const include = path.join(folder, "shared.inc");
+        fs.writeFileSync(include, "Watched = $1234\n");
+        const main = path.join(folder, "main.retrocore.asm");
+        fs.writeFileSync(main, ".include \"shared.inc\"\n.org $6000\n    lda Watched\n    rts\n");
+        const document = await vscode.workspace.openTextDocument(vscode.Uri.file(main));
+        await vscode.window.showTextDocument(document);
+        const watched = new vscode.Position(2, document.lineAt(2).text.indexOf("Watched") + 1);
+        const hoverWith = (value: RegExp) => until(`hover with ${value.source}`, async () => {
+            const found = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", document.uri, watched);
+            return found.length > 0 && value.test(text(found[0])) ? found : undefined;
+        });
+
+        await hoverWith(/\$1234/);
+        fs.writeFileSync(include, "Watched = $5678\n");
+        await hoverWith(/\$5678/);
+    } finally {
+        await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+        fs.rmSync(folder, { recursive: true, force: true });
     }
 }
 

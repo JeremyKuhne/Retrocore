@@ -424,6 +424,27 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
+    ///  After a disk's history is cleared, it is kept again at the next checkpoint, as a checkpoint: it went in only once.
+    /// </summary>
+    [TestMethod]
+    public void AClearedDiskIsKeptAgainAsACheckpoint()
+    {
+        (Apple2Disk35Drive drive, _) = Drive("cleared.po");
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe");
+        keeper.Look([drive]);
+        keeper.Flush();
+        MediaActions.Device(drive, "clearHistory", Speaking())?.Int("cleared").Should().Be(1);
+
+        keeper.Look([drive]);
+        keeper.Flush();
+        MediaActions.History(drive, []).Array("versions").Should().BeEmpty("a look keeps only a disk seen for the first time");
+
+        keeper.Look([drive], why: "checkpoint");
+        keeper.Flush();
+        (MediaActions.History(drive, []).Array("versions") ?? []).Select(version => version.String("why")).Should().Equal("checkpoint");
+    }
+
+    /// <summary>
     ///  With its history off, a disk keeps no versions, while the journal still keeps it and a save still keeps one
     ///  backup.
     /// </summary>

@@ -1160,8 +1160,9 @@ After the reviews:
      pinned versions over the target reported; two hosts adding, pinning, thinning and clearing at once; a running disk
      restored to any version, compared, pinned, labelled and deleted, with Undo; a version saved as another image and
      over its own, which is then the image's `saved` version; a disk changed while its history was off kept before a
-     restore drops it; history off still journalling and backing up; an off machine listing the running machine's
-     history and restoring a TRS-80 disk to each version, adding none), and the extension's `history.test.ts`.
+     restore drops it; a cleared disk kept again at the next checkpoint, as a checkpoint; history off still journalling
+     and backing up; an off machine listing the running machine's history and restoring a TRS-80 disk to each version,
+     adding none), and the extension's `history.test.ts`.
    - **Left for later.** The built disk's notice as a launch rebuilds a disk the last run changed (**Save Disk As...**,
      with a `rebuilt` version); the history keeps that disk's versions under its drive meanwhile. A revision of an image
      written outside Retrocore that a save replaces is kept only as the save's one backup, not as a version. Chunks are

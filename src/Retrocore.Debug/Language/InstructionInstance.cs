@@ -174,6 +174,13 @@ internal static partial class InstructionInstance
         if (instruction.InstructionName == "PCHL") { return "register-indirect target"; }
         if (instruction.InstructionName is "IN" or "OUT") { return "I/O port"; }
         string name = form.Name;
+        if (ReferenceEquals(instruction.InstructionSet.Description, I8080Isa.Description)
+            && name is "B" or "D"
+            && instruction.InstructionName is "LDAX" or "STAX")
+        {
+            return "register-indirect memory";
+        }
+
         if (ReferenceEquals(instruction.InstructionSet.Description, Z80Isa.Description))
         {
             if (instruction.InstructionName == "JP" && name is "[HL]" or "[IX]" or "[IY]")
@@ -428,6 +435,18 @@ internal static partial class InstructionInstance
     private static string OtherFlagMeaning(in DisassembledInstruction instruction, IsaFlag flag)
     {
         string name = instruction.InstructionName;
+        if (ReferenceEquals(instruction.InstructionSet.Description, Z80Isa.Description)
+            && name is "INI" or "IND" or "INIR" or "INDR" or "OUTI" or "OUTD" or "OTIR" or "OTDR")
+        {
+            return flag.Name switch
+            {
+                "S" => "the sign bit of B after decrement",
+                "Z" => "set if B is zero after decrement",
+                "N" => "bit 7 of the transferred byte",
+                _ => "derived from the transferred byte and register state"
+            };
+        }
+
         if (flag.Name == "N" && ReferenceEquals(instruction.InstructionSet.Description, Z80Isa.Description))
         {
             return "set for subtraction";
@@ -563,6 +582,7 @@ internal static partial class InstructionInstance
         if (previous is null
             || Decode(analysis, previous) is not { } setter
             || setter.InstructionSet.Name != branch.InstructionSet.Name
+            || (branch.Effects.ConditionFlags & ~setter.Effects.FlagsWritten) != 0
             || Skipped(analysis, previous, setter))
         {
             return directCondition;
@@ -693,7 +713,9 @@ internal static partial class InstructionInstance
         }
         else
         {
-            register = compare is "CMP" or "CPI" or "CP" ? "A" : "";
+            register = ReferenceEquals(setter.InstructionSet.Description, Z80Isa.Description)
+                ? compare is "CP" or "CPI" ? "A" : ""
+                : compare is "CMP" or "CPI" ? "A" : "";
         }
 
         if (register.Length == 0) { return null; }
@@ -839,7 +861,7 @@ internal static partial class InstructionInstance
     {
         ".BYTE" or ".BYT" => true,
         ".WORD" or ".ADDR" or ".DWORD" or ".FARADDR" or ".DBYT" => true,
-        ".RES" or ".ALIGN" or ".HIASCII" or ".ASCII" or ".ASCIIZ" or ".LOBYTES" or ".HIBYTES" or ".INCBIN" => true,
+        ".RES" or ".ALIGN" or ".CHECKSUM" or ".HIASCII" or ".ASCII" or ".ASCIIZ" or ".LOBYTES" or ".HIBYTES" or ".INCBIN" => true,
         "DB" or "DW" or "DFB" or "DEFB" or "DEFW" or "DEFM" or "DS" => true,
         _ => false
     };

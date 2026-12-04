@@ -231,6 +231,11 @@ public sealed partial class LanguageAnalysisTests
             lines = $"    lda Undefined\n{text}".Split('\n');
             (await HoverAt("cmp #$41")).Should().StartWith("**CMP**: ", "the mnemonic's forms, not another line's instance")
                 .And.NotContain("Value:");
+
+            string checksum = ".cpu Mos6502\n.org $0300\n.byte $2C\nChecksumSkip:\n.checksum\ncmp #5\nbne ChecksumSkip\n";
+            workspace.Update(path, checksum);
+            lines = checksum.Split('\n');
+            (await SettledHoverAt("bne ChecksumSkip", "Target:")).Should().NotContain("taken when", "the checksum byte hides CMP");
         }
         finally
         {
@@ -278,6 +283,17 @@ public sealed partial class LanguageAnalysisTests
                     .byte $DD,$CB,$00
                     cp 8
                     jr nz,ZDone
+                    scf
+                    cpi
+                    jr c,ZBlock
+                ZBlock:
+                    ini
+                    outd
+                    inir
+                    otir
+                    cpi
+                    jr nz,ZBlockDone
+                ZBlockDone:
                 ZDone:
                     nop
 
@@ -301,6 +317,10 @@ public sealed partial class LanguageAnalysisTests
                     cpi ','
                     jnz IChar
                 IChar:
+                    nop
+                    cp IChar
+                    jnz ICallDone
+                ICallDone:
                     nop
                 I8080Done:
                     nop
@@ -399,10 +419,23 @@ public sealed partial class LanguageAnalysisTests
             (await HoverAt("jr nz,ZDone")).Should().Contain("Taken when Z is clear.")
                 .And.NotContain("After `CP 8`", "a four-byte Z80 instruction can hide the compare");
 
+            (await HoverAt("jr c,ZBlock")).Should().Contain("Taken when C is set.")
+                .And.NotContain("After `CPI`", "CPI leaves carry unchanged");
+
+            (await HoverAt("ini")).Should().Contain("- **N**: bit 7 of the transferred byte")
+                .And.Contain("- **PV**: derived from the transferred byte and register state");
+
+            (await HoverAt("outd")).Should().Contain("- **N**: bit 7 of the transferred byte");
+            (await HoverAt("inir")).Should().Contain("- **PV**: derived from the transferred byte and register state");
+            (await HoverAt("otir")).Should().Contain("- **N**: bit 7 of the transferred byte");
+            (await HoverAt("jr nz,ZBlockDone")).Should().Contain("After `CPI`, taken when A ≠ memory.");
+
             (await HoverAt("jr nz,ZEntry")).Should().Contain("Taken when Z is clear.")
                 .And.NotContain("After `CP 7`");
 
-            (await HoverAt("ldax b")).Should().Contain("Memory operand: `B` (the byte at BC).");
+            (await HoverAt("ldax b")).Should().Contain("register-indirect memory")
+                .And.Contain("Memory operand: `B` (the byte at BC).");
+
             (await HoverAt("ldax d")).Should().Contain("Memory operand: `D` (the byte at DE).");
             (await HoverAt("stax b")).Should().Contain("Memory operand: `B` (the byte at BC).");
             (await HoverAt("mvi a,5")).Should().Contain("Value: `$05` = 5")
@@ -435,6 +468,9 @@ public sealed partial class LanguageAnalysisTests
             (await HoverAt("pchl")).Should().Contain("register-indirect").And.Contain("Target: the address in `HL`.");
             (await HoverAt("rst 1")).Should().Contain("Target: `$0008`");
             (await HoverAt("jnz IChar")).Should().Contain("A ≠ `','`");
+            (await HoverAt("jnz ICallDone")).Should().Contain("Taken when Z is clear.")
+                .And.NotContain("After `CP IChar`", "CP is a conditional call on the 8080");
+
             (await HoverAt("jnz I8085Done")).Should().Contain("After `CPI 6`, taken when A ≠ `6`.")
                 .And.Contain("Target: `I8085Done`");
 

@@ -357,6 +357,13 @@ public class PetTapeTests
             Assert.Inconclusive("MAME or the PET ROM sets are missing.");
         }
 
+        if (format == "TAP" && MameRelease(mame) <= 289)
+        {
+            Assert.Inconclusive(
+                "MAME 0.289 and older read a PET's TAP at the 64's clock, in 8-cycle units at 44.1 kHz, and lose the saved pulses; "
+                    + "MAME's cycle-exact TAP reader (2026-10-14) comes after 0.289.");
+        }
+
         PetMachine machine = PetMachineTests.Machine();
         PetMachineTests.RunToReady(machine);
         CommodoreTape tape = Save(machine, machine.Bus.Cassette1);
@@ -437,6 +444,23 @@ public class PetTapeTests
         using MemoryStream stream = new();
         using (Stream entry = archive.Entries[0].Open()) { entry.CopyTo(stream); }
         return stream.ToArray();
+    }
+
+    // MAME's release, such as 289 for 0.289, from the first line of its -version: "0.289 (mame0289)". A version it
+    // cannot read counts as a new release, so the test runs.
+    private static int MameRelease(string mame)
+    {
+        ProcessStartInfo start = new(mame, "-version")
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true
+        };
+
+        using Process process = Process.Start(start) ?? throw new InvalidOperationException("MAME did not start.");
+        string version = process.StandardOutput.ReadLine() ?? "";
+        process.WaitForExit();
+        string release = version.Split(' ')[0].Split('.')[^1];
+        return int.TryParse(release, NumberStyles.None, CultureInfo.InvariantCulture, out int number) ? number : int.MaxValue;
     }
 
     private static string FindTool(string name)

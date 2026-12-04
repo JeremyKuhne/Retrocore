@@ -183,7 +183,7 @@ public class Vic20DiskOracleTests
             main.Add(interrupts == 0 ? row : row with { P = (byte)(row.P | Pet4040OracleTests.Loose) });
         }
 
-        return (Collapse(LooseFromTheFirstPortRead(main, peek)), handlers);
+        return (Collapse(LooseFromTheFirstPortRead(main, peek), peek), handlers);
     }
 
     // The controller's passes agree by address. Where they part, up to 100 passes (1.5 seconds) are skipped on either
@@ -246,13 +246,26 @@ public class Vic20DiskOracleTests
     // Like the PET drive oracle's Collapse, which takes loops of up to 8 rows, but for up to 64: the DOS's idle loop is
     // longer than 8, and the
     // VIC-20's ATN or a job's end comes in one pass of it or the next, as the two computers race. A pass whose
-    // addresses repeat the pass before it replaces it, its first row marked loose.
-    private static List<Row> Collapse(List<Row> rows)
+    // addresses repeat the pass before it replaces it, its first row marked loose. Given the drive's memory, a pass
+    // that ends in a taken backward branch or JMP is dropped too, even when the next pass leaves the loop part way: so
+    // a wait such as $E902's for ATN to go, which one side polls once more than the other, keeps only its last pass.
+    private static List<Row> Collapse(List<Row> rows, Func<ushort, byte>? peek = null)
     {
         const int Longest = 64;
         List<Row> collapsed = [];
         foreach (Row row in rows)
         {
+            if (peek is not null && collapsed.Count != 0 && row.Pc < collapsed[^1].Pc && IsBranchOrJump(peek(collapsed[^1].Pc)))
+            {
+                int start = collapsed.FindLastIndex(collapsed.Count - 1, Math.Min(Longest, collapsed.Count), r => r.Pc == row.Pc);
+                if (start >= 0)
+                {
+                    collapsed.RemoveRange(start, collapsed.Count - start);
+                    collapsed.Add(row with { P = (byte)(row.P | Pet4040OracleTests.Loose) });
+                    continue;
+                }
+            }
+
             collapsed.Add(row);
             for (int length = 1; length <= Longest && collapsed.Count >= 2 * length; length++)
             {
@@ -279,6 +292,9 @@ public class Vic20DiskOracleTests
 
         return collapsed;
     }
+
+    // A relative branch (BPL, BMI, BVC, BVS, BCC, BCS, BNE, BEQ) or JMP absolute.
+    private static bool IsBranchOrJump(byte opcode) => (opcode & 0x1F) == 0x10 || opcode == 0x4C;
 
     private static List<Row> Run(Vic20Machine machine, Cbm1541 unit, int seconds, string? text, int typeAt)
     {

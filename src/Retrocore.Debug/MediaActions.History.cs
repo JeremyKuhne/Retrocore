@@ -317,7 +317,11 @@ internal static partial class MediaActions
     private static bool? OwnChoice(Guid history)
     {
         long now = Environment.TickCount64;
-        if (s_ownChoices.TryGetValue(history, out (bool? Own, long At) known) && now - known.At < 2000) { return known.Own; }
+        if (s_ownChoices.TryGetValue(history, out (bool? Own, long At) known) && now - known.At < 2000)
+        {
+            return known.Own;
+        }
+
         bool? own = new MediaHistory().OwnChoice(history);
         s_ownChoices[history] = (own, now);
         return own;

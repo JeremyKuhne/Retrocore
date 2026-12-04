@@ -169,13 +169,14 @@ try {
     assert.equal(reset.line, lineOf("RESET"));
     await request("continue", { threadId: 1 });
     await request("setExceptionBreakpoints", { filters: [] });
-    // The Monitor shows its backslash after the reset, before or after the screen is cleared, and again for an Escape
-    // still to be read: after the clear, each is above what is typed, as the Monitor reads keys only after its prompt.
+    // The Monitor shows its backslash and a Return after the reset, and again for an Escape still to be read, each
+    // before or after the screen is cleared: what lands after the clear, a backslash line or only the Return's blank
+    // line, is above what is typed, as the Monitor reads keys only after its prompt.
 
     // CLEAR SCREEN blanks the screen and puts the cursor at the top left.
     await request("apple1/clearScreen");
     await type("300: 11 22 33 44\r");
-    await screen(screen => /^(\\\n)*300: 11 22 33 44\n\n0300: /.test(screen), "the store after CLEAR SCREEN");
+    await screen(screen => /^(\\?\n)*300: 11 22 33 44\n\n0300: /.test(screen), "the store after CLEAR SCREEN");
 
     // The cassette interface writes the bytes to a tape whose WAV file is written blank as the recording starts. The
     // recording is a changed tape, which an eject holds back until it is saved. It starts at the interface's prompt,

@@ -2280,7 +2280,7 @@ internal sealed partial class DebugSession
 
             // A wait can end at a boundary with neither an instruction nor an interrupt's response, as a masked
             // interrupt ends SYNC; the caller checks the breakpoints there before the next instruction starts. A device
-            // hold that ends goes on into the held instruction, as before.
+            // hold that ends goes on into the held instruction, whose breakpoint was checked before the hold began.
             if (wasWaiting && !cpu.IsWaiting && cpu.IsInstructionBoundary && !responding)
             {
                 return _dataHits.Count == 0 || DataStop(cpu);

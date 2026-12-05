@@ -48,13 +48,13 @@ new wording, not a wrong stop.
 2. **Holds (3).** Held cycles do not count toward the budget; a hold that lasts five seconds of machine time pauses
    with "The CPU is still held by a device". A step that started at a held opcode fetch completes only after that
    instruction ends (`Execute` reports *own instruction completed* rather than *returned*). Files: `DebugSession.cs`.
-3. **Fetched bytes and interrupt responses (4).** Each stepper records the opcode (and Z80 `DD`/`FD`/`ED` prefix
-   and 6809 page byte) from the opcode-fetch cycles it already sees, plus the device's IM 0 byte, and ORs the core's
+3. **Fetched bytes and interrupt responses (4).** Each stepper records the opcode (and Z80 `DD`/`FD`/`ED` prefix and
+   6809 page byte) from the opcode-fetch cycles it already sees, plus the device's IM 0 byte, and ORs the core's
    `IsTakingInterrupt` over the instruction; the trackers classify from those instead of `Peek(pc)`. The cores
    already have `IsTakingInterrupt`; only `IZ80Core` and `IM6809Core` and their forwarding structs gain it and
-   `LastCycle`. The 6800's stepper and tracker change the same way. Files: `Z80Stepper.cs`, `M6809Stepper.cs`,
-   `M6800Stepper.cs`, `I8080Stepper.cs`, their four `*CallStack.cs`, `IZ80Core.cs`, `IM6809Core.cs`, a small
-   `Z80InstructionFetch` struct, and the `*DebugTarget.Core.cs` forwarding.
+   `LastCycle`. The 6800 moves from its stepper's no-fetch flag to the same fetched bytes and `IsTakingInterrupt`.
+   Files: `Z80Stepper.cs`, `M6809Stepper.cs`, `M6800Stepper.cs`, `I8080Stepper.cs`, their four `*CallStack.cs`,
+   `IZ80Core.cs`, `IM6809Core.cs`, a small `Z80InstructionFetch` struct, and the `*DebugTarget.Core.cs` forwarding.
 4. **CWAI (5).** `M6809CallStack` records `CWAI`'s twelve-byte push as an interrupt frame returning to `pc + 2`; the
    waking IRQ, which moves no stack, uses it. Files: `M6809CallStack.cs`, `M6809Stepper.cs`.
 5. **Lost callers (6).** Part of the contract below: step out stops with an explicit message when its frame is lost.

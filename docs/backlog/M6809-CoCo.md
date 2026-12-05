@@ -105,9 +105,11 @@ Known gaps in what is built:
 
 - **GIME video.** Palette, border and compatible color-set writes show from the beam's dot; `$FF98`, the other VDG
   mode bits and the GIME's resolution and offset take effect at the next line, a simplification of MAME's timing for
-  each ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are drawn in two-color graphics of 256 and 320 dots,
-  not in the GIME's 512 and 640-dot two-color modes, whose dots are a quarter of a color cycle: neither MAME nor a
-  measurement read here gives their colors.
+  each ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are drawn in two-color graphics: MAME's artifacter
+  at 256 and 320 dots, and at 512 and 640, whose dots are a quarter of a color cycle, Retrocore's NTSC decode,
+  anchored to the 256-dot colors but not checked against a capture of a real CoCo 3. The GIME's four-color 512 and
+  640-dot modes, which artifact on a real CoCo 3 too (John Kowalski's composite artifact slideshow uses them), show
+  their dots.
 - **GIME interrupts.** Tested against MAME's `gime.cpp` (`CocoGimeTests`), with the 1986 and 1987 timers as the
   `gime` option; the MAME comparison, `Coco3GimeTimerAndBordersMatchMame`, has not yet been run, for want of MAME
   here. The slow timer counts lines as they start where MAME times line lengths from the write, and the keyboard

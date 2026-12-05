@@ -106,7 +106,22 @@ and the GIME's 256 and 320, show artifact colors on composite, each pair of dots
 neighbors between the mode's dark and lit palette entries by MAME's MC6847 artifacter. MAME artifacts only the
 compatible mode, and on RGB too; the GIME's modes, the burst phase swap, the monochrome cutoff and composite alone
 are Retrocore's. `artifacts` sets their order; `$FF98`'s burst phase bit, which the ROM sets as the alternate color
-set when F1 is held at reset, swaps it, and the monochrome bit turns them off. When the SAM's and the VDG's modes
+set when F1 is held at reset, swaps it, and the monochrome bit turns them off.
+
+The GIME's 512 and 640-dot two-color graphics, whose dots are a quarter of a color cycle (14.318 MHz, four times the
+burst), show 16 artifact colors on composite, one for each pattern of four dots, as the Apple II's double hi-res
+does; each dot takes the color of the four from the dot before it to the two after. Neither MAME nor a capture of a
+real CoCo 3 gives these colors, so they are Retrocore's NTSC decode: each lit dot adds a quarter of the lit luma and
+a chroma vector a quarter turn behind the dot before's, anchored so that lit, lit, dark, dark, the same signal as a
+256-dot lit then dark, takes the 256-dot blue, and its complement the red. That a real CoCo 3 shows colors here
+rests on its circuit: the [service manual](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Color%20Computer%203%20Service%20Manual%20(Tandy).pdf)
+(Tandy, the Color Computer Archive; SHA-256 `5c4c82d1...3c29`) has the GIME make the composite signal itself
+(section 1.2) and, in the NTSC schematic (page 103), drive the jack through a 10 Ω resistor and an emitter follower
+(Q3, 2SC945) with only 39 pF to ground (C37), no trap or chroma filter, so a pattern repeating every four dots
+reaches the monitor at the burst's frequency. Programs use it: John Kowalski's
+[Coco 3 Composite Artifact Color Slideshow](https://colorcomputerarchive.com/repo/Disks/Demos/Coco%203%20Composite%20Artifact%20Color%20Slideshow%20%28John%20Kowalski%29%20%28Coco%203%29.zip)
+(SHA-256 `6597e159...84bd6`) shows its pictures in the 640-dot four-color mode with four grays (its `LOADER.BAS`
+sets `$FF99` to `$3D` and the palette to 0, 16, 32 and 63), which Retrocore does not yet artifact. When the SAM's and the VDG's modes
 disagree, the SAM sets the row's bytes and the VDG how they are drawn, as the GIME does.
 
 Scanned video captures each line as the beam starts it: its border, and in the body its registers, bytes and

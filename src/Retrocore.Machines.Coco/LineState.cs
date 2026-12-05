@@ -5,8 +5,9 @@
 namespace Retrocore.Machines.Coco;
 
 /// <summary>
-///  What a CoCo 3 scanline showed, captured as its picture started; for a border line, or a body line whose picture
-///  has not yet started, only the registers its border needs, as the line started.
+///  What a CoCo 3 scanline showed, captured as its picture started but for the border, color set and burst phase and
+///  monochrome bits, kept from the line's start; for a border line, or a body line whose picture has not yet started,
+///  only the registers its border needs, as the line started.
 /// </summary>
 internal readonly record struct LineState
 {

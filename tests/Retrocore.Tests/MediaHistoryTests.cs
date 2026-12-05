@@ -172,8 +172,8 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
-    ///  A manifest that is JSON but not an object names no chunks: it is told as unreadable, and thinning and clearing
-    ///  pass it by rather than fail.
+    ///  A manifest that is JSON but not an object names no chunks: it is told as unreadable, thinning leaves it rather
+    ///  than fail, and clearing removes it with the version.
     /// </summary>
     [TestMethod]
     public void AManifestThatIsNotAnObjectNamesNothing()

@@ -545,8 +545,9 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         return _sound.Take(_machine, out block);
     }
 
-    // A Disk II in slot six reads a floppy image; a .po, .hdv or .2mg image goes to the slot seven block device unless
-    // the launch asks for the Disk II. Its ROMs are the given dumps, or the SDK's 16- or 13-sector sources.
+    // A Disk II in slot six reads a floppy image; a .po, .hdv or .2mg image goes to the Retrocore Block Controller in
+    // slot seven unless the launch asks for the Disk II. Its ROMs are the given dumps, or the SDK's 16- or 13-sector
+    // sources.
     private static DiskIIFirmware? DiskFirmware(JsonObject args, string? diskImage, string? sdk)
     {
         bool blockImage = diskImage is not null
@@ -983,8 +984,8 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
             banks.Add(Bank("rom", "System ROM", [(0xD000, 0x3000)], Apple2MemoryArea.SystemRom));
         }
 
-        // Each slot whose card has a ROM page: a Disk II's boot ROM, the mouse or ProFile card's firmware, or slot
-        // seven's Retrocore Block Controller.
+        // Each slot whose card has a ROM page: a Disk II's boot ROM, the mouse, ProFile or 3.5 controller card's
+        // firmware, or slot seven's Retrocore Block Controller.
         for (int slot = 1; slot <= 7; slot++)
         {
             Apple2MemoryArea area = Apple2MemoryArea.Slot1Rom + (slot - 1);
@@ -994,7 +995,9 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
                 ? "mouse card"
                 : _machine.Bus.ProFileIn(slot) is not null
                     ? "ProFile card"
-                    : _machine.Bus.DiskIIIn(slot) is not null ? "Disk II boot" : "Retrocore Block Controller";
+                    : _machine.Bus.DiskIIIn(slot) is not null
+                        ? "Disk II boot"
+                        : slot == _machine.Bus.Disk35Slot ? "3.5 controller" : "Retrocore Block Controller";
 
             banks.Add(Bank($"slot{slot}", $"Slot {slot} ROM ({card})", [(page, 0x100)], area));
         }

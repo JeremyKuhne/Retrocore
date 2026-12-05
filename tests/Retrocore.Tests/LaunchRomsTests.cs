@@ -199,4 +199,76 @@ public sealed class LaunchRomsTests
 
         static string Rom(IReadOnlyList<HardwareRow> rows) => rows.Single(row => row.Id == "rom").Value;
     }
+
+    /// <summary>
+    ///  <c>roms</c> <c>sdk</c> builds each TRS-80's ROMs from the SDK's sources, even with a <c>romDirectory</c> that,
+    ///  holding no chips, refuses the launch without it, and the Machine view's ROM row says so. A folder holding some
+    ///  of the TRS-80s' sets and not the one a launch needs refuses it with the <see cref="ArgumentException"/> that
+    ///  <c>auto</c> falls back from in the cache's folder.
+    /// </summary>
+    [TestMethod]
+    public void SdkForcesTheBuildOnEachTrs80()
+    {
+        string empty = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(empty);
+        try
+        {
+            Action modelI = () => Trs80DebugTarget.Launch(Args(sdk: false));
+            modelI.Should().Throw<ArgumentException>().WithMessage("rom-a_alt.z1 is missing; romDirectory needs*");
+            Trs80DebugTarget level2 = Trs80DebugTarget.Launch(Args(sdk: true));
+            level2.SdkRoms.Should().BeTrue();
+            Rom(level2.Hardware()).Should().Be("Level II BASIC 1.3, from the SDK's sources");
+
+            Action level1 = () => Trs80DebugTarget.Launch(Args(sdk: false, ("rom", "level1")));
+            level1.Should().Throw<ArgumentException>().WithMessage("level1.rom is missing*");
+            Rom(Trs80DebugTarget.Launch(Args(sdk: true, ("rom", "level1"))).Hardware())
+                .Should().Be("Level I BASIC, from the SDK's sources");
+
+            Action model3 = () => Trs80Model3DebugTarget.Launch(Args(sdk: false));
+            model3.Should().Throw<ArgumentException>().WithMessage("8040316c.u106 (or 8040316b.u106) is missing*");
+            Trs80Model3DebugTarget modelIII = Trs80Model3DebugTarget.Launch(Args(sdk: true));
+            modelIII.SdkRoms.Should().BeTrue();
+            Rom(modelIII.Hardware()).Should().Be("Model III ROM (14K), from the SDK's sources");
+            Action model4P = () => Trs80Model3DebugTarget.Launch(Args(sdk: false, ("model", "4p")));
+            model4P.Should().Throw<ArgumentException>().WithMessage("8075332.u69 is missing*");
+
+            Action model2 = () => Trs80Model2DebugTarget.Launch(Args(sdk: false));
+            model2.Should().Throw<ArgumentException>().WithMessage("The boot ROM is missing*");
+            Trs80Model2DebugTarget modelII = Trs80Model2DebugTarget.Launch(Args(sdk: true));
+            modelII.SdkRoms.Should().BeTrue();
+            Rom(modelII.Hardware()).Should().Be("Boot ROM (2K), from the SDK's sources");
+            Action named = () => Trs80Model2DebugTarget.Launch(Args(sdk: true, ("bootRom", "u54.u11")));
+            named.Should().Throw<ArgumentException>().WithMessage("bootRom names a dump, u54.u11, but the ROMs are the SDK's build: *");
+
+            // A Model III set only: the Model I's ROM and the Model II's boot ROM are still missing.
+            File.WriteAllBytes(Path.Join(empty, "trs80m3.rom"), new byte[0x3800]);
+            modelI.Should().Throw<ArgumentException>().WithMessage("rom-a_alt.z1 is missing*");
+            model2.Should().Throw<ArgumentException>().WithMessage("The boot ROM is missing*");
+            Trs80Model3DebugTarget dumps = Trs80Model3DebugTarget.Launch(Args(sdk: false));
+            dumps.SdkRoms.Should().BeFalse();
+            Rom(dumps.Hardware()).Should().Be("Model III ROM (14K)");
+
+            // A chip of the wrong size cannot be read.
+            File.WriteAllBytes(Path.Join(empty, "rom-a_alt.z1"), new byte[0x2000]);
+            File.WriteAllBytes(Path.Join(empty, "rom-b_alt.z2"), new byte[0x0800]);
+            File.WriteAllBytes(Path.Join(empty, "rom-c_alt.z3"), new byte[0x0400]);
+            modelI.Should().Throw<ArgumentException>().WithMessage("romDirectory's chips cannot be read: *");
+            File.WriteAllBytes(Path.Join(empty, "u54.u11"), new byte[0x0400]);
+            model2.Should().Throw<ArgumentException>().WithMessage("*u54.u11 is 1024 bytes; it should be 2048.");
+        }
+        finally
+        {
+            Directory.Delete(empty, recursive: true);
+        }
+
+        JsonObject Args(bool sdk, (string Name, string Value)? option = null)
+        {
+            JsonObject args = new() { ["romDirectory"] = empty, ["diskController"] = false };
+            if (sdk) { args["roms"] = "sdk"; }
+            if (option is { } given) { args[given.Name] = given.Value; }
+            return args;
+        }
+
+        static string Rom(IReadOnlyList<HardwareRow> rows) => rows.Single(row => row.Id == "rom").Value;
+    }
 }

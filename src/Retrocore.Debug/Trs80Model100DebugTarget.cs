@@ -327,7 +327,7 @@ internal sealed partial class Trs80Model100DebugTarget
                 Trs80Model100Roms.Identify(_machine.Roms.Main.Span) is { } known
                     ? $"32 KB, {(known == Trs80Model100Variant.Tandy102 ? "the US Tandy 102's" : "the US Model 100's")}"
                     : "32 KB, not a dump known here",
-                "BASIC, TEXT, TELCOM, ADDRSS and SCHEDL; the user's, from rom or romDirectory."),
+                "BASIC, TEXT, TELCOM, ADDRSS and SCHEDL; the user's, from rom, romDirectory, RETROCORE_TRS80M100_ROMS or the cache's trs80m100-roms folder."),
             new(
                 "optionRom",
                 "Option ROM",

@@ -39,7 +39,7 @@ async function session(model) {
     const stopped = async reason => assert.equal((await event("stopped")).reason, reason);
     try {
         await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
-        await request("launch", { machine: "trs80-model100", model, romDirectory: roms, sdkRoms, basic: file, stopOnEntry: true, speed: "max" });
+        await request("launch", { machine: "trs80-model100", model, roms: "dumps", sdkRoms, basic: file, stopOnEntry: true, speed: "max" });
         await request("configurationDone");
 
         // The BASIC thread, stopped on the first statement, in the file's own line.

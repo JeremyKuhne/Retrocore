@@ -24,13 +24,15 @@ internal sealed partial class Trs80Model2DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are dumps under MAME's names, in <c>romDirectory</c> (or <c>RETROCORE_TRS80_ROMS</c>) or its
-    ///   <c>trs80m2</c> or <c>trs80m16</c> folder: the boot ROM, the newest of <c>u54.u11</c>, <c>cpu_fc86.u11</c>,
-    ///   <c>cpu_2119.u11</c>, <c>cpu_11be.u11</c>, <c>8047316.u11</c> and <c>8043216.u11</c> found (or the one
-    ///   <c>bootRom</c> names), and the character generator, <c>8043316.u9</c>. Without a ROM directory the machine
-    ///   runs ROMs built from the SDK's sources (<c>sdkRoms</c>, or the copy beside the debug host), byte-identical
-    ///   to <c>u54.u11</c> and the character generator; a character generator missing from the ROM directory is
-    ///   built from its source too.
+    ///   The ROMs are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule:
+    ///   <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_TRS80_ROMS</c> or the cache's <c>trs80-roms/extract</c>,
+    ///   each holding the dumps under MAME's names in the folder or its <c>trs80m2</c> or <c>trs80m16</c> folder:
+    ///   the boot ROM, the newest of <c>u54.u11</c>, <c>cpu_fc86.u11</c>, <c>cpu_2119.u11</c>, <c>cpu_11be.u11</c>,
+    ///   <c>8047316.u11</c> and <c>8043216.u11</c> found (or the one <c>bootRom</c> names, which only the dumps
+    ///   have), and the character generator, <c>8043316.u9</c>. The SDK's build is from its sources
+    ///   (<c>sdkRoms</c>, or the copy beside the debug host), byte-identical to <c>u54.u11</c> and the character
+    ///   generator; a cache folder without a boot ROM gives it under <c>auto</c>, and a character generator missing
+    ///   from the dumps' folder is built from its source too.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -52,11 +54,16 @@ internal sealed partial class Trs80Model2DebugTarget
             RamKilobytes = args.Int("ramKilobytes") ?? 64
         };
 
-        string? directory = args.String("romDirectory") ?? Environment.GetEnvironmentVariable("RETROCORE_TRS80_ROMS");
         string sdk = Trs80DebugTarget.SdkDirectory(args.String("sdkRoms") is { } roms ? Path.GetFullPath(roms) : null);
-        byte[] bootRom = directory is null
-            ? Trs80SdkModules.AssembleModel2Boot(Path.Join(sdk, "Model2Boot.asm"), 5).Sections[0].Bytes.ToArray()
-            : DumpBoot(directory, args.String("bootRom"));
+        string? named = args.String("bootRom");
+        (byte[] bootRom, string? directory) = LaunchRoms.Choose(
+            args,
+            Trs80DebugTarget.RomVariable,
+            Trs80DebugTarget.RomFolder,
+            folder => LaunchRoms.Load(() => DumpBoot(folder, named), Trs80Model3DebugTarget.RomsNeeded),
+            () => named is null
+                ? Trs80SdkModules.AssembleModel2Boot(Path.Join(sdk, "Model2Boot.asm"), 5).Sections[0].Bytes.ToArray()
+                : throw new ArgumentException($"bootRom names a dump, {named}, but the ROMs are the SDK's build: roms is sdk, or no dumps hold it."));
 
         byte[] characters = directory is not null && Trs80Model3DebugTarget.Find(directory, s_folders, CharacterGeneratorDump) is not null
             ? Trs80Model3DebugTarget.Dump(directory, s_folders, CharacterGeneratorDump, Trs80Model2Roms.CharacterGeneratorSize)
@@ -67,6 +74,7 @@ internal sealed partial class Trs80Model2DebugTarget
         Trs80Model2DebugTarget target = new(machine)
         {
             BootRomImage = bootRom,
+            SdkRoms = directory is null,
             FastDisk = args.Bool("fastDisk") ?? true
         };
 
@@ -91,7 +99,10 @@ internal sealed partial class Trs80Model2DebugTarget
             ?? throw new ArgumentException(
                 $"The boot ROM is missing from {directory}; romDirectory needs one of {string.Join(", ", boots)}.");
 
-        return File.ReadAllBytes(boot);
+        byte[] bytes = File.ReadAllBytes(boot);
+        return bytes.Length == Trs80Model2Roms.BootSize
+            ? bytes
+            : throw new ArgumentException($"{boot} is {bytes.Length} bytes; it should be {Trs80Model2Roms.BootSize}.");
     }
 
     /// <summary>

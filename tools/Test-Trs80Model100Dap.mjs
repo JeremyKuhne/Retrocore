@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// TRS-80 Model 100 DAP integration. A launch with no ROM says which ROM it needs. With the US Model 100's ROM in the
+// TRS-80 Model 100 DAP integration. A launch with no ROM says which ROM it needs, and roms sdk is refused, as the ROM
+// has no SDK source. The launches with the ROM pass roms dumps, and the host finds it. With the US Model 100's ROM in the
 // external test data (RETROCORE_TRS80M100_ROMS, or the cache's trs80m100-roms folder), the ROM boots to its menu, and
 // an 8085 source loaded at $E000 prints through the ROM's RST 4 onto the LCD; it stops at a breakpoint in its Print
 // routine with the 80C85's call stack and registers, stops in the ROM's LCD routine in the SDK's source for the ROM,
@@ -109,13 +110,18 @@ try {
         request("launch", { machine: "trs80-model100", model: "102", romDirectory: empty }),
         error => /Tandy 102's ROM is missing/.test(error.message) && /m102rom\.m12/.test(error.message));
 
+    // The ROM has no source in the SDK to build it from, so roms is only dumps.
+    await assert.rejects(
+        request("launch", { machine: "trs80-model100", roms: "sdk" }),
+        error => /roms is dumps for the Model 100/.test(error.message));
+
     if (!existsSync(model100)) {
         skipped.push(`everything that needs the Model 100's ROM (${model100} is missing)`);
     } else {
         // The ROM boots, then the source loads at $E000 and stops on entry.
         phase("launching the source");
         events.length = 0;
-        await request("launch", { machine: "trs80-model100", romDirectory: roms, sdkRoms, source, stopOnEntry: true, speed: "max" });
+        await request("launch", { machine: "trs80-model100", roms: "dumps", sdkRoms, source, stopOnEntry: true, speed: "max" });
         await request("setExceptionBreakpoints", { filters: [] });
         const print = lineOf("Print");
         const set = await request("setBreakpoints", { source: { path: source }, breakpoints: [{ line: print }] });
@@ -178,7 +184,7 @@ try {
         phase("counting through interrupts");
         writeFileSync(source, counting.join("\n"));
         events.length = 0;
-        await request("launch", { machine: "trs80-model100", romDirectory: roms, source, stopOnEntry: true, speed: "max", logpointLimit: 0 });
+        await request("launch", { machine: "trs80-model100", roms: "dumps", source, stopOnEntry: true, speed: "max", logpointLimit: 0 });
         await request("setExceptionBreakpoints", { filters: [] });
         await request("setBreakpoints", { source: { path: source }, breakpoints: [
             { line: countingLine("Tick"), logMessage: "tick" }, { line: countingLine("Done") }
@@ -205,7 +211,7 @@ try {
         phase("launching to the menu");
         events.length = 0;
         await request("launch", {
-            machine: "trs80-model100", romDirectory: roms, ramImage, stopOnEntry: false, speed: "max", time: "2026-11-26T09:30:00"
+            machine: "trs80-model100", roms: "dumps", ramImage, stopOnEntry: false, speed: "max", time: "2026-11-26T09:30:00"
         });
         await request("setExceptionBreakpoints", { filters: [] });
         await request("configurationDone");
@@ -236,7 +242,7 @@ try {
         await type("\ra=42\rpower off,resume\r");
         await screen((_, running) => running.poweredOff === true, "the power to go off again");
         events.length = 0;
-        await request("launch", { machine: "trs80-model100", romDirectory: roms, ramImage, stopOnEntry: false, speed: "max" });
+        await request("launch", { machine: "trs80-model100", roms: "dumps", ramImage, stopOnEntry: false, speed: "max" });
         assert.equal(statSync(ramImage).size, 32768, "the relaunch saved the RAM");
         await request("setExceptionBreakpoints", { filters: [] });
         await request("configurationDone");
@@ -253,7 +259,7 @@ try {
         writeFileSync(join(files, "notes.txt"), "a note\n");
         events.length = 0;
         await request("launch", {
-            machine: "trs80-model100", romDirectory: roms, stopOnEntry: false, speed: "max",
+            machine: "trs80-model100", roms: "dumps", stopOnEntry: false, speed: "max",
             files: [join(files, "hello.model100.bas"), join(files, "notes.txt")]
         });
         await request("setExceptionBreakpoints", { filters: [] });
@@ -289,7 +295,7 @@ try {
         assert.equal(ejected.cassette.path, null);
         assert.ok(statSync(tape).size > 100000, "the WAV file holds the recording");
         events.length = 0;
-        await request("launch", { machine: "trs80-model100", romDirectory: roms, stopOnEntry: false, speed: "max", cassette: tape });
+        await request("launch", { machine: "trs80-model100", roms: "dumps", stopOnEntry: false, speed: "max", cassette: tape });
         await request("setExceptionBreakpoints", { filters: [] });
         await request("configurationDone");
         const tapeMenu = await screen(screenText => screenText.includes("Select:"), "the menu with a tape in");
@@ -306,7 +312,7 @@ try {
         if (existsSync(tandy102)) {
             phase("launching the Tandy 102");
             events.length = 0;
-            await request("launch", { machine: "trs80-model100", model: "102", romDirectory: roms, stopOnEntry: false, speed: "max" });
+            await request("launch", { machine: "trs80-model100", model: "102", roms: "dumps", stopOnEntry: false, speed: "max" });
             await request("setExceptionBreakpoints", { filters: [] });
             await request("configurationDone");
             await screen(screenText => screenText.includes("29638 Bytes free"), "the 102's menu");

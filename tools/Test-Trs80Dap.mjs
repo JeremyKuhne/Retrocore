@@ -5,7 +5,8 @@
 // Model I DAP integration: boots Level II to READY, stops at a breakpoint in the SDK's Level II source with the
 // Z80 call stack, saves and loads a program on tape, stops where RUN and CONT start and where the machine resets,
 // boots NEWDOS/80 from a JV1 image when one is present, and debugs a Level I program on the BASIC thread.
-// The ROMs are assembled from the SDK's sources unless RETROCORE_TRS80_ROMS names the dumps.
+// The ROMs are the host's choice: MAME's dumps from RETROCORE_TRS80_ROMS or the cache's trs80-roms/extract, or the
+// SDK's build of the same chips, which the checks share; the last checks launch on stand-in dumps of their own.
 
 import { resolve, join, relative, isAbsolute, sep } from "node:path";
 import { readFileSync, existsSync, unlinkSync, statSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
@@ -129,7 +130,7 @@ try {
     assert.equal((await request("threads")).threads[0].name, "Model I Z80");
     let hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
     assert.deepEqual(Object.keys(hardware), ["model", "rom", "memory", "cassette", "expansion", "disk", "lowercase"]);
-    assert.equal(hardware.rom.value, "Level II BASIC 1.3");
+    assert.match(hardware.rom.value, /^Level II BASIC 1\.3(, from the SDK's sources)?$/);
     assert.equal(hardware.memory.value, "48 KB");
     assert.equal(hardware.expansion.value, "installed");
     assert.equal(hardware.disk.value, "none", "no disks, so no controller");

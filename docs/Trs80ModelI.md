@@ -81,9 +81,14 @@ precompensation (`$C0`, `$E0`) values change nothing that the emulated disk sees
 
 ## ROMs
 
-Without dumps, the debugger assembles the ROMs from the SDK's sources, which are byte-identical to them. A
-launch can supply ROM dumps instead, in `romDirectory` or `RETROCORE_TRS80_ROMS` (default
-`%USERPROFILE%\Retrocore\trs80-roms\extract`, or under `RETROCORE_CACHE`), named as MAME names them:
+The ROMs are MAME's dumps or the debugger's build of the same chips from the SDK's sources, which are
+byte-identical to them, by the rule every machine whose ROMs the SDK builds follows. The launch's `roms` is `auto`
+(the default), `sdk` or `dumps`: `sdk` builds them whatever dumps there are; otherwise `romDirectory`, else
+`RETROCORE_TRS80_ROMS`, names a folder that must hold the dumps, and without either they are looked for in the
+cache's `trs80-roms\extract` (`%USERPROFILE%\Retrocore`, or `RETROCORE_CACHE`). `auto` uses the SDK's build when
+the cache's folder lacks the ROM the launch asks for, Level I or Level II's revision, as a folder holding the
+Model III's or Model II's sets and not the Model I's does, and `dumps` refuses the launch. The Machine view's ROM row
+ends with "from the SDK's sources" on the SDK's build. The dumps are named as MAME names them:
 
 | File | ROM |
 | --- | --- |
@@ -204,7 +209,7 @@ The other options are:
 
 - `rom`: `level2` or `level1`;
 - `revision`: `1.2` or `1.3`;
-- `romDirectory`: the dumps;
+- `roms` and `romDirectory`: the SDK's build or the dumps, as in [ROMs](#roms);
 - `ramKilobytes`, `expansionInterface`, `diskController`, `lowercase` and `doubler` (`none`, `percom`, `tandy`
   or `both`);
 - `characterGenerator`: `stock` or `kit` (the default with `lowercase`);

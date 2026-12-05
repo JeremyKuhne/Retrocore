@@ -13,13 +13,13 @@ internal static partial class InstructionDocs
     private static readonly Dictionary<string, string> s_m6809 = new(StringComparer.OrdinalIgnoreCase)
     {
         ["ABX"] = "Adds unsigned B to X.",
-        ["ADCA"] = "Adds memory and the carry to A.",
-        ["ADCB"] = "Adds memory and the carry to B.",
-        ["ADDA"] = "Adds memory to A.",
-        ["ADDB"] = "Adds memory to B.",
+        ["ADCA"] = "Adds the operand and the carry to A.",
+        ["ADCB"] = "Adds the operand and the carry to B.",
+        ["ADDA"] = "Adds the operand to A.",
+        ["ADDB"] = "Adds the operand to B.",
         ["ADDD"] = "Adds a 16-bit value to D.",
-        ["ANDA"] = "ANDs memory into A.",
-        ["ANDB"] = "ANDs memory into B.",
+        ["ANDA"] = "ANDs the operand into A.",
+        ["ANDB"] = "ANDs the operand into B.",
         ["ANDCC"] = "ANDs an immediate mask into CC, clearing flags.",
         ["ASL"] = "Shifts memory left one bit; bit 7 goes to C.",
         ["ASLA"] = "Shifts A left one bit; bit 7 goes to C.",
@@ -34,8 +34,8 @@ internal static partial class InstructionDocs
         ["BGT"] = "Branches when Z is clear and N equals V (greater, signed).",
         ["BHI"] = "Branches when C and Z are clear (higher, unsigned).",
         ["BHS"] = "Branches when C is clear (synonym of BCC).",
-        ["BITA"] = "Tests memory against A (A AND memory, result discarded).",
-        ["BITB"] = "Tests memory against B (B AND memory, result discarded).",
+        ["BITA"] = "Tests the operand against A (A AND operand, result discarded).",
+        ["BITB"] = "Tests the operand against B (B AND operand, result discarded).",
         ["BLE"] = "Branches when Z is set or N differs from V (less or equal, signed).",
         ["BLO"] = "Branches when C is set (synonym of BCS).",
         ["BLS"] = "Branches when C or Z is set (lower or same, unsigned).",
@@ -51,8 +51,8 @@ internal static partial class InstructionDocs
         ["CLR"] = "Clears memory to zero.",
         ["CLRA"] = "Clears A to zero.",
         ["CLRB"] = "Clears B to zero.",
-        ["CMPA"] = "Compares A with memory (A - memory).",
-        ["CMPB"] = "Compares B with memory (B - memory).",
+        ["CMPA"] = "Compares A with the operand (A - operand).",
+        ["CMPB"] = "Compares B with the operand (B - operand).",
         ["CMPD"] = "Compares D with a 16-bit value.",
         ["CMPS"] = "Compares S with a 16-bit value.",
         ["CMPU"] = "Compares U with a 16-bit value.",
@@ -66,8 +66,8 @@ internal static partial class InstructionDocs
         ["DEC"] = "Decrements memory.",
         ["DECA"] = "Decrements A.",
         ["DECB"] = "Decrements B.",
-        ["EORA"] = "Exclusive-ORs memory into A.",
-        ["EORB"] = "Exclusive-ORs memory into B.",
+        ["EORA"] = "Exclusive-ORs the operand into A.",
+        ["EORB"] = "Exclusive-ORs the operand into B.",
         ["EXG"] = "Exchanges two registers of equal width.",
         ["INC"] = "Increments memory.",
         ["INCA"] = "Increments A.",
@@ -93,13 +93,13 @@ internal static partial class InstructionDocs
         ["LBSR"] = "Pushes PC onto S and branches to a subroutine (16-bit displacement).",
         ["LBVC"] = "Long branch when V is clear.",
         ["LBVS"] = "Long branch when V is set.",
-        ["LDA"] = "Loads A from memory.",
-        ["LDB"] = "Loads B from memory.",
-        ["LDD"] = "Loads D (A:B) from memory.",
-        ["LDS"] = "Loads S from memory and arms NMI.",
-        ["LDU"] = "Loads U from memory.",
-        ["LDX"] = "Loads X from memory.",
-        ["LDY"] = "Loads Y from memory.",
+        ["LDA"] = "Loads A from the operand.",
+        ["LDB"] = "Loads B from the operand.",
+        ["LDD"] = "Loads D (A:B) from the operand.",
+        ["LDS"] = "Loads S from the operand and arms NMI.",
+        ["LDU"] = "Loads U from the operand.",
+        ["LDX"] = "Loads X from the operand.",
+        ["LDY"] = "Loads Y from the operand.",
         ["LEAS"] = "Loads S with the indexed effective address and arms NMI.",
         ["LEAU"] = "Loads U with the indexed effective address.",
         ["LEAX"] = "Loads X with the indexed effective address.",
@@ -115,8 +115,8 @@ internal static partial class InstructionDocs
         ["NEGA"] = "Two's-complements A.",
         ["NEGB"] = "Two's-complements B.",
         ["NOP"] = "Does nothing.",
-        ["ORA"] = "ORs memory into A.",
-        ["ORB"] = "ORs memory into B.",
+        ["ORA"] = "ORs the operand into A.",
+        ["ORB"] = "ORs the operand into B.",
         ["ORCC"] = "ORs an immediate mask into CC, setting flags.",
         ["PSHS"] = "Pushes selected registers onto the system stack S.",
         ["PSHU"] = "Pushes selected registers onto the user stack U.",
@@ -130,8 +130,8 @@ internal static partial class InstructionDocs
         ["RORB"] = "Rotates B right through C.",
         ["RTI"] = "Returns from an interrupt: pulls CC, then all registers if E is set, then PC.",
         ["RTS"] = "Returns from a subroutine: pulls PC from S.",
-        ["SBCA"] = "Subtracts memory and borrow C from A.",
-        ["SBCB"] = "Subtracts memory and borrow C from B.",
+        ["SBCA"] = "Subtracts the operand and borrow C from A.",
+        ["SBCB"] = "Subtracts the operand and borrow C from B.",
         ["SEX"] = "Sign-extends B into D. V is unchanged, though the datasheet says cleared.",
         ["STA"] = "Stores A to memory.",
         ["STB"] = "Stores B to memory.",
@@ -140,8 +140,8 @@ internal static partial class InstructionDocs
         ["STU"] = "Stores U to memory.",
         ["STX"] = "Stores X to memory.",
         ["STY"] = "Stores Y to memory.",
-        ["SUBA"] = "Subtracts memory from A.",
-        ["SUBB"] = "Subtracts memory from B.",
+        ["SUBA"] = "Subtracts the operand from A.",
+        ["SUBB"] = "Subtracts the operand from B.",
         ["SUBD"] = "Subtracts a 16-bit value from D.",
         ["SWI"] = "Software interrupt: sets E, stacks all registers on S, sets I and F, and vectors via $FFFA.",
         ["SWI2"] = "Software interrupt 2: sets E, stacks all registers on S, and vectors via $FFF4.",
@@ -188,6 +188,7 @@ internal static partial class InstructionDocs
                 continue;
             }
 
+
             OperandForm form = set.GetForm(value.Form);
             string mode = M6809ModeText(form);
             string cycles = value.Cycles == value.CyclesTaken
@@ -206,7 +207,12 @@ internal static partial class InstructionDocs
         return $"**{mnemonic.ToUpperInvariant()}**: {summary}\n\nFlags: {MnemonicFlags(mnemonic, set)}{table}";
     }
 
-    private static string M6809ModeText(OperandForm form) => form.Name switch
+    /// <summary>
+    ///  Gets the addressing mode of an MC6809 instruction form.
+    /// </summary>
+    /// <param name="form">The instruction's operand form.</param>
+    /// <returns>The mode and a representative operand syntax.</returns>
+    internal static string M6809ModeText(OperandForm form) => form.Name switch
     {
         "Implied" => "inherent",
         "Immediate8" => "immediate `#n`",

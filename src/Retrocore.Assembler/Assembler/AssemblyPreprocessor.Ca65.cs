@@ -23,6 +23,7 @@ internal sealed partial class AssemblyPreprocessor
             _ when string.Equals(name, "Rockwell65C02", StringComparison.OrdinalIgnoreCase) => 50,
             _ when string.Equals(name, "Wdc65C02", StringComparison.OrdinalIgnoreCase) => 4146,
             _ when string.Equals(name, "Z80", StringComparison.OrdinalIgnoreCase) => 0,
+            _ when string.Equals(name, "M6800", StringComparison.OrdinalIgnoreCase) => 0,
             _ when string.Equals(name, "M6809", StringComparison.OrdinalIgnoreCase) => 0,
             _ when string.Equals(name, "I8080", StringComparison.OrdinalIgnoreCase) => 0,
             _ when string.Equals(name, "I8085", StringComparison.OrdinalIgnoreCase) => 0,

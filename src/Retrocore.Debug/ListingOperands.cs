@@ -41,6 +41,7 @@ internal static class ListingOperands
             target = instruction.PostbyteReference == PostbyteReference.None ? null : instruction.Field(0);
         }
         else if (instruction.RelativeTarget is { } relative) { target = relative; }
+        else if (form.IsRegisterRelative) { return (null, null); }
         else if (form.Role == OperandRole.None)
         {
             // A restart's text gives its number or its address, as RST 1 and RST $08 do.

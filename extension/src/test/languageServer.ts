@@ -410,6 +410,25 @@ async function testInstructionModes(folder: string): Promise<void> {
         .find(tab => tab.input instanceof vscode.TabInputWebview && tab.label.includes("CMP (Mos6502)")));
     await vscode.window.tabGroups.close(preview);
     await assert.rejects(Promise.resolve(vscode.commands.executeCommand(link[1], "LDA)", "Mos6502")), /expected a mnemonic/);
+
+    // The selected CPU determines the instruction's hover and the operation completions.
+    const m6800 = path.join(fixture, "m6800.retrocore.asm");
+    fs.writeFileSync(m6800, ".cpu M6800\n.org $0300\n    ldaa 1,x\n    rts\n    \n");
+    const motorola = await vscode.workspace.openTextDocument(m6800);
+    await vscode.window.showTextDocument(motorola);
+    const motorolaHover = await until("MC6800 instruction hover", async () => {
+        const found = await vscode.commands.executeCommand<vscode.Hover[]>(
+            "vscode.executeHoverProvider", motorola.uri, new vscode.Position(2, 5));
+        return found.find(hover => text(hover).includes("Loads A from memory or an immediate value"));
+    });
+    assert.match(text(motorolaHover), /\*\*LDAA\*\*: Loads A from memory or an immediate value/);
+    assert.match(text(motorolaHover), /indexed `offset,X`/);
+    const motorolaCompletions = await vscode.commands.executeCommand<vscode.CompletionList>(
+        "vscode.executeCompletionItemProvider", motorola.uri, new vscode.Position(4, 4));
+    assert.ok(motorolaCompletions.items.some(item => item.label === "ldaa"));
+    assert.ok(!motorolaCompletions.items.some(item => item.label === "lda"));
+    assert.ok(!vscode.languages.getDiagnostics(motorola.uri)
+        .some(diagnostic => diagnostic.severity === vscode.DiagnosticSeverity.Error));
 }
 
 async function testProcedureFixtures(configured: string, broken: string, diskFolder: string): Promise<void> {

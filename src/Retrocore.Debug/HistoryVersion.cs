@@ -15,7 +15,8 @@ namespace Retrocore.Debug;
 /// <param name="When">When it was taken, in UTC.</param>
 /// <param name="Why">
 ///  What took it: <c>inserted</c>, <c>built</c>, <c>recovered</c>, <c>saved</c>, <c>checkpoint</c>, <c>stopped</c>,
-///  <c>reverted</c>, <c>restored</c>, <c>discarded</c> or <c>ejected</c>.
+///  <c>reverted</c>, <c>restored</c>, <c>discarded</c>, <c>ejected</c> or <c>rebuilt</c> (the last run's disk, as a launch built
+///  its disk afresh).
 /// </param>
 /// <param name="Type">What kind of medium it is, such as <c>WozDisk</c>, to read it back as.</param>
 /// <param name="Kind">The kind of lossless image its snapshot is, such as <c>woz2</c>.</param>

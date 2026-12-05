@@ -58,6 +58,11 @@ internal sealed record AnalysisRoutineSummary
     public bool WritesThroughPointers { get; init; }
 
     /// <summary>
+    ///  Gets whether the routine may change assembled bytes that its caller could later execute.
+    /// </summary>
+    public bool MayChangeCode { get; init; }
+
+    /// <summary>
     ///  Gets, for each register and flag some path to a return surely changes, the address of an instruction that
     ///  changes it: registers by bit, then flags at 32 plus their bit; one missing is changed where the paths disagree.
     /// </summary>
@@ -100,6 +105,11 @@ internal sealed record AnalysisRoutineSummary
     ///  Gets the addresses of the instructions the analysis reached.
     /// </summary>
     internal IReadOnlySet<ushort> Visited { get; init; } = new HashSet<ushort>();
+
+    /// <summary>
+    ///  Gets the known targets whose assembled status affected indexed-write analysis.
+    /// </summary>
+    internal IReadOnlyCollection<ushort> IndexedWriteTargets { get; init; } = [];
 
     /// <summary>
     ///  Gets the conditional branches, calls and returns that always go one way, by address: true for always taken,

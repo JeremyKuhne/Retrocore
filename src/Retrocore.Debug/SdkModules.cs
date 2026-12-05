@@ -182,8 +182,11 @@ internal static class SdkModules
         monitorImage = firmwareImage = null;
         string roms = directory ?? RomDirectory;
         if (launchSources?.Matches(roms, model, autostart, basicSource) != true) { launchSources = null; }
-        string slot7 = Path.Join(roms, "Slot7.rom.asm");
-        if (File.Exists(slot7)) { debug.Add(new SourceMapModule(AssembleRom(slot7), Apple2MemoryArea.Slot7Rom)); }
+        string controller = Path.Join(roms, "BlockController.rom.asm");
+        if (File.Exists(controller))
+        {
+            debug.Add(new SourceMapModule(AssembleRom(controller), Apple2MemoryArea.Slot7Rom));
+        }
 
         // The mouse, ProFile and 3.5 controller cards' firmware reaches nothing inside itself by an absolute address, so
         // it works in any slot: one assembly maps each slot's page, wherever the card's whole ROM is the one installed (a

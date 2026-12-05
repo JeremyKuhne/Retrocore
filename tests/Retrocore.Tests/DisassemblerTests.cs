@@ -610,8 +610,8 @@ public class DisassemblerTests
     [TestMethod]
     public void ActualFirmwareRoundTripsThroughBothAnalysisModes()
     {
-        ReadOnlySpan<byte> image = Slot7Rom.Bytes;
-        AnalysisProject project = new(image, Slot7Rom.Origin, ProcessorVariant.Mos6502);
+        ReadOnlySpan<byte> image = BlockControllerRom.Bytes;
+        AnalysisProject project = new(image, BlockControllerRom.Origin, ProcessorVariant.Mos6502);
         AssertRoundTrip(Disassembler.Analyze(project));
         project.Mode = DisassemblyMode.Linear;
         AssertRoundTrip(Disassembler.Analyze(project));

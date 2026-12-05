@@ -1107,7 +1107,7 @@ internal sealed partial class SourceAnalysis
 
     /// <summary>
     ///  Gets the module name documentation links use for a root file: the first part of its name, such as
-    ///  <c>Monitor</c>, <c>Firmware</c> or <c>Slot7</c>, and <c>AppleSoft</c> for the overlay.
+    ///  <c>Monitor</c>, <c>Firmware</c> or <c>BlockController</c>, and <c>AppleSoft</c> for the overlay.
     /// </summary>
     /// <param name="path">The root's path.</param>
     /// <returns>The module name.</returns>

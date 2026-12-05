@@ -87,12 +87,12 @@ internal static class Apple2Loader
     }
 
     /// <summary>
-    ///  Inserts a ProDOS-order image (<c>.po</c>, <c>.hdv</c>, or a <c>.2mg</c> of them) in slot 7's block device, in
-    ///  place of any disk there, while the machine runs or before it starts; as for a Disk II, the image is read and
-    ///  checked before that disk comes out. It loads with its default lock: locked from a read-only image, else with a
-    ///  2MG's locked flag, else unlocked.
+    ///  Inserts a ProDOS-order image (<c>.po</c>, <c>.hdv</c>, or a <c>.2mg</c> of them) in the Retrocore Block
+    ///  Controller, in place of any disk there, while the machine runs or before it starts; as for a Disk II, the image
+    ///  is read and checked before that disk comes out. It loads with its default lock: locked from a read-only image,
+    ///  else with a 2MG's locked flag, else unlocked.
     /// </summary>
-    /// <param name="storage">Slot 7's block device.</param>
+    /// <param name="storage">The Retrocore Block Controller.</param>
     /// <param name="path">The image's path.</param>
     /// <exception cref="InvalidDataException">The file is not a whole number of blocks, or holds too many.</exception>
     internal static void Insert(RetrocoreBlockController storage, string path)

@@ -8,7 +8,7 @@ public sealed partial class Apple2Bus
 {
     /// <summary>
     ///  Captures the bus's state: memory, the soft switches and language card, the keyboard, the speaker, the cycle
-    ///  count, the slot 7 block device's status, and its video, game port, Disk II cards and Mockingboard.
+    ///  count, the Retrocore Block Controller's status, and its video, game port, Disk II cards and Mockingboard.
     /// </summary>
     /// <returns>The snapshot.</returns>
     /// <remarks>
@@ -42,7 +42,7 @@ public sealed partial class Apple2Bus
         [.. _auxiliary],
         [.. _mainBank1],
         [.. _auxiliaryBank1],
-        [.. _slot7],
+        [.. _blockControllerRom],
         [.. _keys],
         [.. _buttons],
         [.. _heldAtReset],
@@ -101,7 +101,7 @@ public sealed partial class Apple2Bus
         snapshot.Auxiliary.CopyTo(_auxiliary, 0);
         snapshot.MainBank1.CopyTo(_mainBank1, 0);
         snapshot.AuxiliaryBank1.CopyTo(_auxiliaryBank1, 0);
-        snapshot.Slot7.CopyTo(_slot7, 0);
+        snapshot.BlockControllerRom.CopyTo(_blockControllerRom, 0);
         _keys.Clear();
         foreach (byte key in snapshot.Keys)
         {

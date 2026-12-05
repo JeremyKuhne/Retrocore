@@ -264,7 +264,7 @@ public class AssemblerTests
     [TestMethod]
     public void RuntimeEngineMatchesTheSelfHostedSlotSevenImage()
     {
-        string path = Path.Join(AppContext.BaseDirectory, "Inputs", "Slot7.rom.asm");
+        string path = Path.Join(AppContext.BaseDirectory, "Inputs", "BlockController.rom.asm");
         string original = File.ReadAllText(path);
         string body = string.Join("\n", original.Split('\n').Select(line =>
             line.TrimStart().StartsWith(".rom ", StringComparison.Ordinal) ? "" : line));
@@ -279,8 +279,9 @@ public class AssemblerTests
             });
 
         result.Success.Should().BeTrue();
-        result.Sections[0].Bytes.ToArray().Should().Equal(Retrocore.Machines.Apple2.Slot7Rom.Bytes.ToArray());
-        result.Exports["Slot7Driver"].Should().Be(Retrocore.Machines.Apple2.Slot7Rom.Slot7Driver);
-        result.Exports["DeviceInfo"].Should().Be(Retrocore.Machines.Apple2.Slot7Rom.DeviceInfo);
+        result.Sections[0].Bytes.ToArray().Should().Equal(Retrocore.Machines.Apple2.BlockControllerRom.Bytes.ToArray());
+        int driver = Retrocore.Machines.Apple2.BlockControllerRom.BlockControllerDriver;
+        result.Exports["BlockControllerDriver"].Should().Be(driver);
+        result.Exports["DeviceInfo"].Should().Be(Retrocore.Machines.Apple2.BlockControllerRom.DeviceInfo);
     }
 }

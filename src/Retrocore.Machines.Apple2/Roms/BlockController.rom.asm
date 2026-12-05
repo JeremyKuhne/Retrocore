@@ -38,7 +38,7 @@
 ; machine and searches for a bootable card. It recognizes our virtual card by
 ; particular bytes in its slot ROM, then executes the beginning of this program.
 ; Our 256-byte ROM appears at CPU memory addresses $C700-$C7FF; its disk-command
-; routine, Slot7Driver, starts at $C740. Numbers prefixed with $ are hexadecimal.
+; routine, BlockControllerDriver, starts at $C740. Numbers prefixed with $ are hexadecimal.
 ;
 ; HOW BOOTING WORKS
 ;
@@ -56,7 +56,7 @@
 ; HOW A DISK REQUEST CROSSES INTO C#
 ;
 ; The caller places the command, disk unit, RAM-buffer address, and block number
-; in agreed memory locations, called a mailbox, then calls Slot7Driver. The routine
+; in agreed memory locations, called a mailbox, then calls BlockControllerDriver. The routine
 ; reads the special address $C0F0. Unlike a normal RAM read, that access invokes
 ; Apple2Bus.DiskCommand in C#, which performs the transfer through IBlockDevice
 ; and returns an error code. A read copies a block into the caller's RAM buffer;
@@ -78,9 +78,9 @@
 ;
 ; The source generator assembles this file with Retrocore's own assembler when the
 ; machine library is built (docs/NativeAssembly.md describes the dialect; the .rom
-; line names the generated C# type, its origin and its size). Slot7Rom.Bytes
+; line names the generated C# type, its origin and its size). BlockControllerRom.Bytes
 ; contains the complete image, including zero padding and the identification
-; trailer, and .export makes Slot7Driver, DeviceInfo and CAPABILITY_WRITE constants of
+; trailer, and .export makes BlockControllerDriver, DeviceInfo and CAPABILITY_WRITE constants of
 ; that type. C# copies that image into the card's ROM storage as the machine is
 ; made, and again whenever a disk goes in or comes out, its lock changes or the
 ; machine resets, adding the write-capability bit only while the disk in it is
@@ -98,7 +98,7 @@
 ;   Reading $C0F0 performs the mailbox command and returns its error code.
 ;   $C0F1/$C0F2 report the device's 16-bit block count, at most 65535, ProDOS's limit.
 ;
-; Slot7Driver return ABI:
+; BlockControllerDriver return ABI:
 ;   A=0 and carry clear on success; A=error and carry set on failure.
 ;   Status returns block count in X/Y. Read/write preserve X/Y.
 ;   A, status flags and the mailbox/buffer contents are not preserved.
@@ -107,9 +107,9 @@
 ;   goes on with the Monitor's startup scan from slot 6. The command entry itself
 ;   always reports errors.
 
-.rom Retrocore.Machines.Apple2.Slot7Rom, $C700, $100
+.rom Retrocore.Machines.Apple2.BlockControllerRom, $C700, $100
 .cpu Mos6502
-.export Slot7Driver, DeviceInfo, CAPABILITY_WRITE
+.export BlockControllerDriver, DeviceInfo, CAPABILITY_WRITE
 
 .include "ProDosBlockDevice.asm"
 
@@ -151,8 +151,8 @@ OPCODE_LDY_IMMEDIATE = $A0
 
 ; Memory the boot uses.
 
-;; Three bytes below the boot buffer where the boot writes a JMP to <Slot7Driver>: a jump in RAM to the ROM's driver
-;; for the disk's bootstrap.
+;; Three bytes below the boot buffer where the boot writes a JMP to <BlockControllerDriver>: a jump in RAM to the ROM's
+;; driver for the disk's bootstrap.
 BootTrampoline = $07FD
 
 ;; The opcode of JMP absolute, for <BootTrampoline>.
@@ -199,8 +199,8 @@ SIGNATURE_05 = $03
 ;; check.
 SIGNATURE_07 = $3C
 
-;; Boots the disk in the controller: reads blocks 0 and 1 to $0800-$0BFF through <Slot7Driver>, then runs the disk's
-;; bootstrap at $0801.
+;; Boots the disk in the controller: reads blocks 0 and 1 to $0800-$0BFF through <BlockControllerDriver>, then runs the
+;; disk's bootstrap at $0801.
 ;;
 ;; Only the first read's carry is checked: it fails only when the slot is empty, as the host checks an image as it goes
 ;; in, and the boot then goes on with the Monitor's scan (<BootFailed>). The second read's is not, so a one-block image
@@ -213,12 +213,12 @@ SIGNATURE_07 = $3C
     lda #SIGNATURE_05
     lda #SIGNATURE_07
 
-    ; JMP Slot7Driver at $07FD-$07FF, outside the boot buffer, for the disk's bootstrap.
+    ; JMP BlockControllerDriver at $07FD-$07FF, outside the boot buffer, for the disk's bootstrap.
     lda #OPCODE_JMP
     sta BootTrampoline
-    lda #<Slot7Driver
+    lda #<BlockControllerDriver
     sta BootTrampoline + 1
-    lda #>Slot7Driver
+    lda #>BlockControllerDriver
     sta BootTrampoline + 2
 
     ; Block 0 to $0800-$09FF. The unit number stays in the mailbox for the disk's bootstrap.
@@ -232,14 +232,14 @@ SIGNATURE_07 = $3C
     sta ProDos::BlockHigh
     lda #BOOT_PAGE
     sta ProDos::BufferHigh
-    jsr Slot7Driver
+    jsr BlockControllerDriver
     bcs BootFailed                  ; no disk in the slot
 
     ; Block 1 to $0A00-$0BFF; the command is still a read.
     lda #BOOT_SECOND_PAGE
     sta ProDos::BufferHigh
     inc ProDos::Block
-    jsr Slot7Driver
+    jsr BlockControllerDriver
 
     ; The disk's bootstrap, with its unit number in X.
     ldx ProDos::UnitNumber
@@ -260,7 +260,7 @@ SIGNATURE_07 = $3C
 ;;          ProDos::Block/ProDos::BlockHigh = the block number
 ;; Out:   A = 0 or a ProDOS error code, carry = clear on success, set on error; X/Y = the block count, for status
 ;; See:   <DeviceInfo>
-.proc Slot7Driver
+.proc BlockControllerDriver
     ; Status: the size from the emulator's ports.
     lda ProDos::Command
     bne Perform
@@ -299,12 +299,12 @@ SIGNATURE_07 = $3C
 ; Unused bytes between the driver and the identification trailer are zero padded.
 .org $C7FE
 
-;; The ProDOS device-capability byte at $CnFE, followed by the low byte of <Slot7Driver> at $CnFF.
+;; The ProDOS device-capability byte at $CnFE, followed by the low byte of <BlockControllerDriver> at $CnFF.
 ;;
 ;; One volume that reads and returns its status ($03), without interrupts; the C# card adds <CAPABILITY_WRITE> only
 ;; while the disk in it is unlocked. Its disk goes in and comes out while the machine runs, but the removable bit stays
 ;; clear, as on the ProFile card: ProDOS 8 reads the byte only to install the driver, from its read and status bits.
 DeviceInfo:
     .byte ProDos::ONE_VOLUME | ProDos::CAPABILITY_READ | ProDos::CAPABILITY_STATUS
-    .byte <Slot7Driver
+    .byte <BlockControllerDriver
 .assert * == $C800                  ; the image ends exactly after 256 bytes

@@ -11,10 +11,10 @@
 ; It makes Apple's ProFile hard disk a ProDOS block device: it boots from it, and
 ; ProDOS reads, writes and asks the status of its blocks through it. It is our own
 ; firmware, not a copy of Apple's card's ROM, so its names are its own. Unlike the
-; slot 7 block device, it does the card's work itself: it talks to the ProFile over
-; the card's ports with the same handshakes as Apple's SOS driver for the Apple
-; III's ProFile card (Apple3/Roms/Sos/Drivers/Profile), a byte at a time, and
-; ProFileDrive in C# plays the ProFile's part.
+; Retrocore Block Controller, it does the card's work itself: it talks to the
+; ProFile over the card's ports with the same handshakes as Apple's SOS driver for
+; the Apple III's ProFile card (Apple3/Roms/Sos/Drivers/Profile), a byte at a time,
+; and ProFileDrive in C# plays the ProFile's part.
 ;
 ; THE CARD
 ;

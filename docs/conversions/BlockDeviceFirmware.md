@@ -1,12 +1,12 @@
 # The ProFile card and the Retrocore Block Controller firmware: conversion log
 
 `src/Retrocore.Machines.Apple2/Roms/ProFile.rom.asm` (the emulated ProFile interface card's ROM, in any slot,
-assembled at $C500) and `src/Retrocore.Machines.Apple2/Roms/Slot7.rom.asm` (the ROM of the
-Retrocore Block Controller, formerly slot 7's block device, at $C700): two 256-byte ProDOS block-device ROMs the SDK
+assembled at $C500) and `src/Retrocore.Machines.Apple2/Roms/BlockController.rom.asm` (`Slot7.rom.asm` before; the
+ROM of the Retrocore Block Controller, formerly slot 7's block device, at $C700): two 256-byte ProDOS block-device ROMs the SDK
 wrote. Each is one build, with no switches. Documents cited:
 none for the firmwares' own names; the Monitor's names the ProFile defines cite the Monitor's documents (A2RM78,
 A2RM79, IIEROM82, IIETRM85; B11). `Apple2ProFileTests.FirmwareBytesAreUnchanged` (added before the conversion, from
-the old source) and `Slot7RomTests` pin their bytes.
+the old source) and `BlockControllerRomTests` pin their bytes.
 
 ## Decisions
 
@@ -26,7 +26,8 @@ the old source) and `Slot7RomTests` pin their bytes.
   bytes directly, and there is no copy of the layout to tie to one.
 - B5. Codes are prefixed constants: `COMMAND_*`, `ERROR_*`, the ProFile's `RESPONSE_*` (named as ProFileDrive's C#
   constants name the same responses) and `ANSWER_*`, and the capability bits `CAPABILITY_*` (with `ONE_VOLUME` for
-  the volume-count field). Slot 7's exported write bit is `CAPABILITY_WRITE` in C# too (`Slot7Rom.CAPABILITY_WRITE`).
+  the volume-count field). Slot 7's exported write bit is `CAPABILITY_WRITE` in C# too
+  (`BlockControllerRom.CAPABILITY_WRITE`).
 - B6. The signature bytes the boot's first loads carry are named by their offset in the page (`SIGNATURE_01` ...
   `SIGNATURE_07`), and the constants a value stands for are named (`OPCODE_LDY_IMMEDIATE`, `OPCODE_JMP`, `BOOT_PAGE`,
   `UNIT_SLOT_7_DRIVE_1`); the slot mask `$70` stays a number in the code, with the unit number's layout on
@@ -50,13 +51,15 @@ the old source) and `Slot7RomTests` pin their bytes.
 
 - Slot 7's disk can go in and come out while the machine runs (media persistence, phase 4), so the slot can be empty
   as it boots. Its boot ran whatever its failed reads left at $0801; it now checks the first read's carry (block 0's,
-  so a one-block image still runs) and, on failure, goes on with the Monitor's startup scan from slot 6 (`BootFailed`), as the ProFile's `FinishBoot` does,
-  pointing `SlotPointer`/`LOC1` at $C700 first, and stops with the II's original Monitor. It defines the Monitor's
-  names it uses as the ProFile does (`SlotPointer`, `LOC1`, `Startup::PowerUp::NextSlot`, `OPCODE_LDY_IMMEDIATE`, with
-  the same `Inherit:` and `Also:`). The driver at $C740 and the trailer are unchanged; `Slot7RomTests` pins the new
-  bytes. The card is now named the Retrocore Block Controller, in the header and the docs; its symbols (`Slot7Driver`,
-  `Slot7Rom`, the `Slot7` module) keep their names, which say where it sits and which the C# card and the editor's
-  `Slot7:` references use.
+  so a one-block image still runs) and, on failure, goes on with the Monitor's startup scan from slot 6
+  (`BootFailed`), as the ProFile's `FinishBoot` does, pointing `SlotPointer`/`LOC1` at $C700 first, and stops with
+  the II's original Monitor. It defines the Monitor's names it uses as the ProFile does (`SlotPointer`, `LOC1`,
+  `Startup::PowerUp::NextSlot`, `OPCODE_LDY_IMMEDIATE`, with the same `Inherit:` and `Also:`). The driver at $C740
+  and the trailer are unchanged; `BlockControllerRomTests` pins the new bytes.
+- The card is now named the Retrocore Block Controller: its file is `BlockController.rom.asm` (the `BlockController`
+  SDK module), its generated C# type `BlockControllerRom` and its driver `BlockControllerDriver`, all named for the
+  card rather than its slot (the table below). They are the SDK's own names from before Retrocore shipped, so no
+  `Also:` keeps the old ones (B1).
 
 ## Renames
 
@@ -86,8 +89,10 @@ the old source) and `Slot7RomTests` pin their bytes.
 | Result, Result_Status, Result_Done | ReadResult, ReadResult::OtherStatus, ReadResult::Done | ProFile |
 | Refused | Refuse | ProFile |
 | BootRead, BootRead_Failed, BootRead_Stop | FinishBoot, FinishBoot::Failed, FinishBoot::Stop | ProFile |
-| DriverEntry, ExecuteCommand, Success | Driver, Driver::Perform, Driver::Succeed (now `Slot7Driver`, B10) | Slot 7 |
+| DriverEntry, ExecuteCommand, Success | Driver, Driver::Perform, Driver::Succeed (`Slot7Driver` from B10, now `BlockControllerDriver`) | Slot 7 |
 | WriteCapabilityMask | CAPABILITY_WRITE | Slot 7 |
+| Slot7Driver | BlockControllerDriver | Slot 7 |
+| Slot7Rom (the C# type), Slot7 (the module, Slot7.rom.asm) | BlockControllerRom, BlockController (BlockController.rom.asm) | Slot 7 |
 
 ## The open questions, settled by the owner
 
@@ -99,12 +104,12 @@ the old source) and `Slot7RomTests` pin their bytes.
   does the 3.5 controller's EPROM (Disk35Host.asm, whose `ProDosCommand` ... `ProDosBlock` it replaces): the scope keeps
   its names apart from the EPROM's SmartPort `COMMAND_*` and `ERROR_*`, where `COMMAND_READ` is $08. The mouse's ROM
   has none of these. The ProFile, which uses the names throughout, writes `.using ProDos`; slot 7 qualifies them, since
-  its exported `CAPABILITY_WRITE` stays a top-level alias for the C# card (`Slot7Rom.CAPABILITY_WRITE`). The source
-  generator takes the include as an `AdditionalFiles` item of Retrocore.Machines.Apple2.csproj, and the tests and the
+  its exported `CAPABILITY_WRITE` stays a top-level alias for the C# card (`BlockControllerRom.CAPABILITY_WRITE`).
+  The source generator takes the include as an `AdditionalFiles` item of Retrocore.Machines.Apple2.csproj, and the tests and the
   debug host copy it beside the card ROMs. This replaces B4's equates in each file.
 - B10 (was Q2). Each card's ProDOS driver has its own name, so a typed name reaches the card meant: `ProFileDriver`,
-  `Slot7Driver` (`Slot7Rom.Slot7Driver`) and the 3.5 card's `Disk35Driver` (`Disk35Rom.Disk35Driver`, and the EPROM's
-  slot-page entry too, by Disk35.md's C3). No document gives the old names, so none has an `Also:`.
+  `BlockControllerDriver` (`BlockControllerRom.BlockControllerDriver`, `Slot7Driver` before) and the 3.5 card's
+  `Disk35Driver` (`Disk35Rom.Disk35Driver`, and the EPROM's slot-page entry too, by Disk35.md's C3). No document gives the old names, so none has an `Also:`.
 - B11 (was Q3). Same job, same name across the card ROMs: the Monitor's SLOOP is `Startup::PowerUp::NextSlot`, the
   Monitor's own path, in the ProFile, the 3.5 slot ROM and the EPROM's host code (whose card start-up, `Startup`
   before, is `CardStartup`, beside `CardReset`, to leave the name to the Monitor's scope); $0801, where a boot block

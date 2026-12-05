@@ -1096,7 +1096,8 @@ internal sealed partial class DebugSession
     }
 
     // The cards a launch's media options put in, which a saved machine and a target's cards leave to the launch.
-    private static bool LaunchOwned(string card) => card.StartsWith("diskII", StringComparison.Ordinal) || card == "blockStorage";
+    private static bool LaunchOwned(string card) =>
+        card.StartsWith("diskII", StringComparison.Ordinal) || card == "blockController";
 
     // A launch that fails before taking the journal it looked at lets it go.
     private JsonObject LaunchHolding(JsonObject args, out bool configured)

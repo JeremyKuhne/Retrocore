@@ -103,17 +103,18 @@ extension. [Coco.md](../Coco.md) describes what they emulate. Phase 7 followed:
 
 Known gaps in what is built:
 
-- **GIME video.** Palette, border and compatible color-set writes show from the beam's dot; `$FF98`, the other VDG
-  mode bits and the GIME's resolution and offset take effect at the next line, a simplification of MAME's timing for
-  each ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are MAME's artifacter in two-color graphics at 256
-  and 320 dots, and at 512 and 640 dots in two and four colors, whose dots are a quarter of a color cycle,
-  Retrocore's NTSC decode, anchored to the 256-dot colors but not checked against a capture of a real CoCo 3; colored
-  palette entries there mix channel by channel. Four colors at 256 and 320 dots show their dots.
-- **GIME interrupts.** Tested against MAME's `gime.cpp` (`CocoGimeTests`), with the 1986 and 1987 timers as the
-  `gime` option; the MAME comparison, `Coco3GimeTimerAndBordersMatchMame`, has not yet been run, for want of MAME
-  here. The slow timer counts lines as they start where MAME times line lengths from the write, and the keyboard
-  interrupt follows the strobed rows' falling edge where MAME fires as the first key goes down and as
-  the last comes up.
+- **GIME video.** Palette, border and compatible color-set writes show from the beam's dot; `$FF98`, `$FF99`, `$FF9F`
+  and the VDG's other mode bits take effect at the line's picture start, where MAME's `gime.cpp` latches them, but for
+  `$FF98`'s burst phase and monochrome bits, taken as the line starts, where MAME applies them to the whole frame
+  ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are MAME's artifacter in two-color graphics at 256 and 320
+  dots, and at 512 and 640 dots in two and four colors, whose dots are a quarter of a color cycle, Retrocore's NTSC
+  decode, anchored to the 256-dot colors but not checked against a capture of a real CoCo 3; colored palette entries
+  there mix channel by channel. Four colors at 256 and 320 dots show their dots.
+- **GIME interrupts.** Tested against MAME's `gime.cpp` (`CocoGimeTests`), with the 1986 and 1987 timers as the `gime`
+  option; the MAME comparison, `Coco3GimeTimerAndBordersMatchMame`, has not yet been run, for want of MAME here. The
+  slow timer counts lines as they start, the horizontal sync Tandy's service manual names as its input, where MAME
+  times line lengths from the write, and the keyboard interrupt follows the strobed rows' falling edge where MAME
+  fires as the first key goes down and as the last comes up.
 - **Super Extended BASIC.** It has the BASIC thread and `basic` launches, as Color BASIC has on the CoCo 1 and 2
   ([debugging BASIC programs](BasicDebugging.md#color-basic)). A missing ON ERR line's ?UL ERROR, raised past ERROR's
   hook, does not stop as an error.

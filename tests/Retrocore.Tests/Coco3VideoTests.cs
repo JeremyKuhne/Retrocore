@@ -48,7 +48,9 @@ public class Coco3VideoTests
         bus.Ram.Slice(start, 8).Fill(0x11);
         bus.Ram[..8].Fill(0x22);
         bus.RequireCoco3Video().Reset();
-        bus.Tick(25 * CocoTiming.UnitsPerLine);
+
+        // Past line 25's picture start, where its picture is captured.
+        bus.Tick((25 * CocoTiming.UnitsPerLine) + 24);
         foreach (bool scanned in new[] { false, true })
         {
             uint[] frame = Render(machine, scanned);
@@ -126,7 +128,9 @@ public class Coco3VideoTests
         gime.Write(0xFFB0, 0);
         Coco3Video video = bus.RequireCoco3Video();
         video.Reset();
-        bus.Tick(25 * CocoTiming.UnitsPerLine);
+
+        // Past line 25's picture start, where its picture is captured.
+        bus.Tick((25 * CocoTiming.UnitsPerLine) + 24);
         int x = 64;
         uint first = Pixel(Render(machine), x, 0);
         first.Should().Be(0xFF000000);
@@ -572,7 +576,7 @@ public class Coco3VideoTests
         Video(machine).Reset();
         bus.Tick(26 * CocoTiming.UnitsPerLine);
         gime.Write(0xFF98, 0x82);
-        bus.Tick(CocoTiming.UnitsPerLine);
+        bus.Tick(CocoTiming.UnitsPerLine + 24);
         uint[] frame = Render(machine);
         int row = Video(machine).FirstActiveRow;
         At(frame, 64, row + 1).Should().Be(Rgb(0));
@@ -1055,11 +1059,15 @@ public class Coco3VideoTests
     }
 
     /// <summary>
-    ///  A $FF98 write within a line, such as the burst phase bit on composite, takes effect at the next line: MAME's
-    ///  gime.cpp applies the burst phase to the whole frame, and this records it with each line.
+    ///  The burst phase bit ($FF98 bit 5) takes effect at the next line, even written before the line's picture
+    ///  starts: the line's color burst, at its start, sets the phase its colors are decoded against. MAME's gime.cpp
+    ///  applies the bit to the whole frame; this records it with each line's start.
     /// </summary>
+    /// <param name="unit">The unit the write's slow cycle starts at.</param>
     [TestMethod]
-    public void ABurstPhaseWriteTakesEffectAtTheNextLine()
+    [DataRow(5)]
+    [DataRow(60)]
+    public void ABurstPhaseWriteTakesEffectAtTheNextLine(int unit)
     {
         CocoMachine machine = Machine(rgb: false);
         CocoGime gime = Gime(machine);
@@ -1069,10 +1077,11 @@ public class Coco3VideoTests
         SetPalette(gime, 0, 0x01);
         bus.Ram.Fill(0x00);
         Video(machine).Reset();
-        bus.Tick((30 * CocoTiming.UnitsPerLine) + 60);
+        bus.Tick((30 * CocoTiming.UnitsPerLine) + unit);
         bus.Write(0xFF98, 0xA0);
-        bus.Tick(CocoTiming.UnitsPerLine);
+        bus.Tick((CocoTiming.UnitsPerLine * 2) - unit);
         uint[] frame = Render(machine);
+        At(frame, 64, 34).Should().Be(Abgr(0x004C00));
         At(frame, 575, 34).Should().Be(Abgr(0x004C00));
         At(frame, 64, 35).Should().Be(Abgr(0x5A0E5A));
     }
@@ -1104,11 +1113,18 @@ public class Coco3VideoTests
     }
 
     /// <summary>
-    ///  In the compatible mode, only the color set changes at the beam's dot; the VDG's other mode bits take effect at
-    ///  the next line.
+    ///  In the compatible mode, the VDG's mode bits other than the color set take effect at the line's picture, 33 VDG
+    ///  clocks (16.5 units) after HS rises: a write whose cycle ends by then changes the line, its border too, and a
+    ///  later one the next line. Here PMODE 4 turns to text, whose border is black.
     /// </summary>
+    /// <param name="unit">The unit the write's slow cycle starts at.</param>
+    /// <param name="thisLine">Whether the write is in time for the line's picture.</param>
     [TestMethod]
-    public void CompatibleModeBitsOtherThanTheColorSetTakeEffectAtTheNextLine()
+    [DataRow(10, true)]
+    [DataRow(14, true)]
+    [DataRow(15, false)]
+    [DataRow(40, false)]
+    public void CompatibleModeBitsTakeEffectAtThePicturesStart(int unit, bool thisLine)
     {
         CocoMachine machine = Machine();
         CocoGime gime = Gime(machine);
@@ -1120,13 +1136,178 @@ public class Coco3VideoTests
         SetSamMode(bus, 6);
         bus.Ram.Fill(0x00);
         Video(machine).Reset();
-        bus.Tick((30 * CocoTiming.UnitsPerLine) + 40);
+        bus.Tick((30 * CocoTiming.UnitsPerLine) + unit);
         bus.Write(0xFF22, 0x00);
-        bus.Tick(CocoTiming.UnitsPerLine);
+        bus.Tick((CocoTiming.UnitsPerLine * 2) - unit);
         uint[] frame = Render(machine);
-        At(frame, 575, 34).Should().Be(Rgb(0x12), "still PMODE 4's dark color");
-        At(frame, 640, 34).Should().Be(Rgb(0x12), "still the graphics border");
+        if (thisLine)
+        {
+            At(frame, 64, 34).Should().NotBe(Rgb(0x12), "text from the picture's start");
+            At(frame, -1, 34).Should().Be(Rgb(0x00), "the text border, black");
+            At(frame, 640, 34).Should().Be(Rgb(0x00), "the text border, black");
+        }
+        else
+        {
+            At(frame, 64, 34).Should().Be(Rgb(0x12), "still PMODE 4's dark color");
+            At(frame, 575, 34).Should().Be(Rgb(0x12), "still PMODE 4's dark color");
+            At(frame, 640, 34).Should().Be(Rgb(0x12), "still the graphics border");
+        }
+
         At(frame, 640, 35).Should().Be(Rgb(0x00), "the text border, black, on the next line");
+    }
+
+    /// <summary>
+    ///  $FF99's resolution takes effect at the line's picture, as gime.cpp latches it at the start of the line's
+    ///  active video: 46 VDG clocks (23 units) after HS rises in the narrow modes, 30 (15 units) in the wide ones. A
+    ///  write whose cycle ends by then changes the line; a later one, the next line. The narrow 2-color mode leaves
+    ///  the picture's first 64 dots to the border, where the wide one shows its dots.
+    /// </summary>
+    /// <param name="from">$FF99 as the line starts.</param>
+    /// <param name="to">$FF99 written.</param>
+    /// <param name="unit">The unit the write's slow cycle starts at.</param>
+    /// <param name="thisLine">Whether the write is in time for the line's picture.</param>
+    [TestMethod]
+    [DataRow(0x00, 0x04, 20, true)]
+    [DataRow(0x00, 0x04, 21, true)]
+    [DataRow(0x00, 0x04, 22, false)]
+    [DataRow(0x04, 0x00, 12, true)]
+    [DataRow(0x04, 0x00, 13, true)]
+    [DataRow(0x04, 0x00, 14, false)]
+    public void AResolutionWriteTakesEffectAtThePicturesStart(int from, int to, int unit, bool thisLine)
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, (byte)from);
+        gime.Write(0xFF9A, 0x09);
+        SetPalette(gime, 0, 0x00, 0x3F);
+        bus.Ram.Fill(0xFF);
+        Video(machine).Reset();
+        bus.Tick((30 * CocoTiming.UnitsPerLine) + unit);
+        bus.Write(0xFF99, (byte)to);
+        bus.Tick((CocoTiming.UnitsPerLine * 2) - unit);
+        uint[] frame = Render(machine);
+        uint Edge(int resolution) => (resolution & 0x04) != 0 ? Rgb(0x3F) : Rgb(0x09);
+        At(frame, 10, 34).Should().Be(Edge(thisLine ? to : from));
+        At(frame, 10, 35).Should().Be(Edge(to), "the next line");
+    }
+
+    /// <summary>
+    ///  $FF9F's horizontal offset takes effect at the line's picture, 23 units after HS rises in the narrow modes, as
+    ///  gime.cpp latches it there; a later write shows from the next line.
+    /// </summary>
+    /// <param name="unit">The unit the write's slow cycle starts at.</param>
+    /// <param name="thisLine">Whether the write is in time for the line's picture.</param>
+    [TestMethod]
+    [DataRow(5, true)]
+    [DataRow(21, true)]
+    [DataRow(22, false)]
+    [DataRow(60, false)]
+    public void AHorizontalOffsetWriteTakesEffectAtThePicturesStart(int unit, bool thisLine)
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x00);
+        SetPalette(gime, 0, 0x00, 0x3F);
+        bus.Ram.Fill(0x00);
+        for (int row = 0; row < 192; row++) { bus.Ram[(row * 16) + 2] = 0xFF; }
+        Video(machine).Reset();
+        bus.Tick((30 * CocoTiming.UnitsPerLine) + unit);
+        bus.Write(0xFF9F, 0x01);
+        bus.Tick((CocoTiming.UnitsPerLine * 2) - unit);
+        uint[] frame = Render(machine);
+        At(frame, 64, 33).Should().Be(Rgb(0x00), "the line before");
+        At(frame, 64, 34).Should().Be(thisLine ? Rgb(0x3F) : Rgb(0x00));
+        At(frame, 64, 35).Should().Be(Rgb(0x3F), "the next line");
+    }
+
+    /// <summary>
+    ///  $FF98's lines per row take effect at the line's picture, when the row advances: eight-line rows cut to one
+    ///  before the picture start the second row on this line and the third on the next; after it, the second row on
+    ///  the next line.
+    /// </summary>
+    /// <param name="unit">The unit the write's slow cycle starts at.</param>
+    /// <param name="thisLine">Whether the write is in time for the line's picture.</param>
+    [TestMethod]
+    [DataRow(19, true)]
+    [DataRow(21, true)]
+    [DataRow(22, false)]
+    public void ALinesPerRowWriteTakesEffectAtThePicturesStart(int unit, bool thisLine)
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF98, 0x83);
+        gime.Write(0xFF99, 0x00);
+        SetPalette(gime, 0, 0x00, 0x3F);
+        bus.Ram.Fill(0x00);
+        bus.Ram.Slice(16, 16).Fill(0xFF);
+        Video(machine).Reset();
+        bus.Tick((27 * CocoTiming.UnitsPerLine) + unit);
+        bus.Write(0xFF98, 0x80);
+        bus.Tick((CocoTiming.UnitsPerLine * 2) - unit);
+        uint[] frame = Render(machine);
+        int row = Video(machine).FirstActiveRow + 2;
+        At(frame, 64, row - 1).Should().Be(Rgb(0x00), "the first row's second line");
+        At(frame, 64, row).Should().Be(thisLine ? Rgb(0x3F) : Rgb(0x00));
+        At(frame, 64, row + 1).Should().Be(thisLine ? Rgb(0x00) : Rgb(0x3F), "the third row, or the second");
+    }
+
+    /// <summary>
+    ///  $FF98's graphics bit takes effect at the line's picture too: text written before it changes the line.
+    /// </summary>
+    /// <param name="unit">The unit the write's slow cycle starts at.</param>
+    /// <param name="thisLine">Whether the write is in time for the line's picture.</param>
+    [TestMethod]
+    [DataRow(21, true)]
+    [DataRow(22, false)]
+    public void AGraphicsBitWriteTakesEffectAtThePicturesStart(int unit, bool thisLine)
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x00);
+        SetPalette(gime, 0, 0x09, 0x3F);
+
+        // Spaces in text, the background; in two-color graphics, the third dot of each byte lit.
+        bus.Ram.Fill(0x20);
+        Video(machine).Reset();
+        bus.Tick((30 * CocoTiming.UnitsPerLine) + unit);
+        bus.Write(0xFF98, 0x00);
+        bus.Tick((CocoTiming.UnitsPerLine * 2) - unit);
+        uint[] frame = Render(machine);
+        int x = 64 + (2 * 4) + 1;
+        At(frame, x, 33).Should().Be(Rgb(0x3F), "graphics, the line before");
+        At(frame, x, 34).Should().Be(thisLine ? Rgb(0x09) : Rgb(0x3F));
+        At(frame, x, 35).Should().Be(Rgb(0x09), "text, the next line");
+    }
+
+    /// <summary>
+    ///  $FF9D-$FF9E's video base is latched as each field starts, as gime.cpp's new_frame latches it: a write within a
+    ///  field moves the picture at the next field.
+    /// </summary>
+    [TestMethod]
+    public void AVideoBaseWriteTakesEffectAtTheNextField()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x00);
+        SetPalette(gime, 0, 0x00, 0x3F);
+        bus.Ram.Fill(0x00);
+        bus.Ram.Slice(0x800, 0x1000).Fill(0xFF);
+        Video(machine).Reset();
+        bus.Tick(30 * CocoTiming.UnitsPerLine);
+        bus.Write(0xFF9D, 0x01);
+        bus.Tick(10 * CocoTiming.UnitsPerLine);
+        At(Render(machine), 64, 43).Should().Be(Rgb(0x00), "the field the write is in");
+        bus.Tick((CocoTiming.Coco3LinesPerField - 10) * CocoTiming.UnitsPerLine);
+        At(Render(machine), 64, 33).Should().Be(Rgb(0x3F), "the next field");
     }
 
     private static CocoMachine Machine(bool rgb = true, CocoArtifactColors artifacts = CocoArtifactColors.BlueRed) =>

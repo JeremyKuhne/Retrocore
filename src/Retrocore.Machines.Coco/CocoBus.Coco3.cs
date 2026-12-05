@@ -56,6 +56,7 @@ public sealed partial class CocoBus
 
     private void WriteCoco3(ushort address, byte value)
     {
+        Coco3Video?.Writing(CycleUnits());
         if (address < 0xFF00)
         {
             int ram = MapRam(address);

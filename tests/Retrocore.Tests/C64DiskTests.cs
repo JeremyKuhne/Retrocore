@@ -306,6 +306,34 @@ public class C64DiskTests
     }
 
     /// <summary>
+    ///  Rambo III, Taito's NTSC release (V-MAX! v3), loads to its attract mode's score table. Its loader counts bits
+    ///  from a sync across track 20's join, an 11-zero run that reads as 12 at the zone the boot selects; only the read
+    ///  amplifier's noise, which frames the run differently on each turn, gets it past.
+    /// </summary>
+    [TestMethod]
+    public void RamboIiiNtscLoadsPastItsTrackJoin()
+    {
+        (C64Machine machine, Cbm1541 drive) = Machine(VicIIModel.Mos6567R8);
+        const bool writeProtected = true;
+        const bool startsItself = true;
+        const int seconds = 90;
+        const string table = "1.  MOI  500000";
+        const string disk = "rambo3n/rambo_iii[taito_1989](vmax3)(!).g64";
+        bool ranInDrive = LoadAndRun(
+            machine,
+            drive,
+            "rambo3",
+            writeProtected,
+            startsItself,
+            seconds,
+            until: table,
+            entry: disk);
+
+        Shows(machine, drive, table);
+        ranInDrive.Should().BeTrue("the loader ran code it put in the drive's RAM");
+    }
+
+    /// <summary>
     ///  Bounty Bob Strikes Back's loader sets the drive's port B directions from the write protect sensor, so that
     ///  on a disk with a notch, a copy, ATNA becomes an input: it floats high into the 1541's XOR gate, which then
     ///  pulls DATA whenever the 64 lets ATN go, corrupting the bytes the loader sends. The original, protected, passes

@@ -981,8 +981,15 @@ answer only from its next cycle.
 - The VIC-20's drives change too: the VIC-20 doesn't set the bus's times, so its reads see the lines as they are, and
   a drive's answer is now on the bus as soon as the VIC-20's VIA changes ATN, not from the drive's next microsecond.
   The kernal waits a millisecond after pulling ATN before it looks at DATA, so it sees no difference.
-- RESULTS
-- PGO: PGO_NOTE
+- Still passing: `C64DiskTests` (19, Defender of the Crown, both Rambo III releases, Bounty Bob and two drives
+  among them), `SerialBusTests`, `Cbm1541GateArrayTests` and `C64MachineTests`. The VIC-20's disk tests weren't run:
+  their fixtures weren't fetched for this.
+- Speed, timed by hand as before, NTSC, three rounds, the branch and `main` interleaved, medians: no drive 11.71
+  against 12.16 times real time, a 1541 idle at `READY.` 7.41 against 7.72, and loading MAME's 1541 demo disk 5.49
+  against 5.45. The no-drive runs, which don't reach the changed code, spread as widely, so all three are within the
+  container's noise (round by round the idle drive was 4%, 0.3% and 1% slower).
+- PGO: not refreshed. The profile's corpus includes the 64's 1541 loads, which run the changed code; training needs
+  Windows x64, which wasn't available, so the profile stays as it was.
 
 #### C3. ROM sources
 

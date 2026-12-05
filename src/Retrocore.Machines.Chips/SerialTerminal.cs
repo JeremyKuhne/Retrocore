@@ -45,10 +45,8 @@ public class SerialTerminal : IVideoSource
     private const int BlinkFrames = 30;
 
     private readonly byte[] _screen = new byte[Columns * Rows];
-    private readonly Queue<byte> _keys = new();
-    private readonly ISerialLine _line;
+    private readonly SerialSender _keys;
     private readonly int _cyclesPerFrame;
-    private int _lineCycles;
 
     // The ESC = sequence in progress: 0 none, 1 after ESC, 2 after '=', 3 after the row.
     private int _escape;
@@ -63,9 +61,9 @@ public class SerialTerminal : IVideoSource
     {
         ArgumentNullException.ThrowIfNull(line);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cyclesPerFrame);
-        _line = line;
+        _keys = new(line);
         _cyclesPerFrame = cyclesPerFrame;
-        _line.Transmitted = Print;
+        line.Transmitted = Print;
         ClearScreen();
     }
 
@@ -92,7 +90,7 @@ public class SerialTerminal : IVideoSource
     /// <summary>
     ///  Gets the number of keys typed but not yet sent.
     /// </summary>
-    public int PendingKeys => _keys.Count;
+    public int PendingKeys => _keys.Pending;
 
     /// <inheritdoc/>
     public int Width => Columns * PixelsPerCharacter;
@@ -130,7 +128,7 @@ public class SerialTerminal : IVideoSource
     public void Type(byte code)
     {
         bool letter = code is >= (byte)'a' and <= (byte)'z';
-        _keys.Enqueue(UpperCase && letter ? (byte)(code - 0x20) : code);
+        _keys.Send(UpperCase && letter ? (byte)(code - 0x20) : code);
     }
 
     /// <summary>
@@ -149,15 +147,7 @@ public class SerialTerminal : IVideoSource
     /// </summary>
     public void Tick()
     {
-        if (_lineCycles > 0)
-        {
-            _lineCycles--;
-        }
-        else if (_keys.Count != 0 && _line.CanReceive)
-        {
-            _line.Receive(_keys.Dequeue());
-            _lineCycles = _line.CyclesPerCharacter;
-        }
+        _keys.Advance(1);
 
         if (++CycleInFrame >= _cyclesPerFrame)
         {
@@ -173,7 +163,6 @@ public class SerialTerminal : IVideoSource
     public void Reset()
     {
         _keys.Clear();
-        _lineCycles = 0;
         _escape = 0;
     }
 

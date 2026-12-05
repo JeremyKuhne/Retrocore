@@ -5,7 +5,8 @@
 namespace Retrocore.Machines.Coco;
 
 /// <summary>
-///  What a CoCo 3 scanline showed, captured as it started; for a border line, only the registers its border needs.
+///  What a CoCo 3 scanline showed, captured as its picture started; for a border line, or a body line whose picture
+///  has not yet started, only the registers its border needs, as the line started.
 /// </summary>
 internal readonly record struct LineState
 {

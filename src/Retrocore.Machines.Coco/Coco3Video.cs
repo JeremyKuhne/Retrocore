@@ -317,8 +317,9 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Scanned, each line shows what was captured as the beam last started it; unscanned, a field is built from
-    ///   the registers, palette and memory as they are now.
+    ///   Scanned, each line shows what was captured as the beam last scanned it, its picture as the picture started;
+    ///   a body line the beam has started but whose picture has not yet started shows as border. Unscanned, a field
+    ///   is built from the registers, palette and memory as they are now.
     ///  </para>
     /// </remarks>
     public void Render(Span<byte> pixels, bool scanned)

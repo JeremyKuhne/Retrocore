@@ -8,14 +8,15 @@ using Retrocore.Assembler;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the native sources for Ohio Scientific's PROMs: the 6502's 65A serial monitor and H/D/M boot PROM, and the
-///  6800's 68A2 serial monitor and the 68A 8K it was moved from.
+///  Verifies the native sources for Ohio Scientific's PROMs: the 6502's 65A serial monitor, 65V video monitor and H/D/M
+///  boot PROM, and the 6800's 68A2 serial monitor and the 68A 8K it was moved from.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   Digests pin each build, so no PROM image is needed. With the images in <c>RETROCORE_OSI_ROMS</c> or the external
-///   test data's <c>osi-roms</c> folder (<c>65A_FE00.bin</c>, <c>65A_boot_FF00.bin</c> and <c>68A2.bin</c>, 256 bytes
-///   each), each also compares byte for byte, which names the first difference.
+///   test data's <c>osi-roms</c> folder (<c>65A_FE00.bin</c>, <c>65V_FE00.bin</c>, <c>65V_mod2_FE00.bin</c>,
+///   <c>65A_boot_FF00.bin</c> and <c>68A2.bin</c>, 256 bytes each), each also compares byte for byte, which names the
+///   first difference.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -51,6 +52,43 @@ public sealed class OsiRomSourceTests
         boot.AsSpan(0x9A, 6).ToArray().Should().Equal("H/D/M?"u8.ToArray());
         boot.AsSpan(0xFA).ToArray().Should().Equal(0x30, 0x01, 0xA0, 0xFF, 0xC0, 0x01);
         CompareWithImage("65A_boot_FF00.bin", boot);
+    }
+
+    /// <summary>
+    ///  The 65V video monitor for the 440 board's ASCII keyboard builds byte-identically at $FE00, the first page of
+    ///  OSI's SYNMON1 ROM, with its keyboard read at $FEED.
+    /// </summary>
+    [TestMethod]
+    public void VideoMonitorMatchesThePromImage()
+    {
+        byte[] monitor = Build("Monitor65V.asm", "Mos6502", 0xFE00);
+        Hash(monitor).Should().Be("512DEB76E9F1818CCA93CB1266A4CA975A83EBFFADAB88BA0462F5875346AD6A");
+
+        // LDA $DF01 at $FEED; then NMI at $0130, RESET at $FE00 and IRQ at $01C0.
+        monitor.AsSpan(0xED, 3).ToArray().Should().Equal(0xAD, 0x01, 0xDF);
+        monitor.AsSpan(0xFA).ToArray().Should().Equal(0x30, 0x01, 0x00, 0xFE, 0xC0, 0x01);
+        CompareWithImage("65V_FE00.bin", monitor);
+    }
+
+    /// <summary>
+    ///  With <c>POLLED_KEYBOARD</c> 1, the same source builds the 65V Mod 2, whose keyboard routine is at $FD00, which
+    ///  matches the listing in OSI's 65V operator's manual (OSI65V in the bibliography), appendix H.
+    /// </summary>
+    [TestMethod]
+    public void VideoMonitorMod2MatchesThePromImage()
+    {
+        Dictionary<string, long> symbols = new()
+        {
+            ["POLLED_KEYBOARD"] = 1
+        };
+
+        byte[] monitor = Build("Monitor65V.asm", "Mos6502", 0xFE00, symbols);
+        Hash(monitor).Should().Be("384DB19126D1D48AAB1A276ED3B6024A65FB2E7911D4CCA0CFF73967BC9F310B");
+
+        // JMP $FD00 at $FEED, then KBTEST at $FEF0.
+        monitor.AsSpan(0xED, 3).ToArray().Should().Equal(0x4C, 0x00, 0xFD);
+        monitor.AsSpan(0xF0, 2).ToArray().Should().Equal(0xA9, 0xFF);
+        CompareWithImage("65V_mod2_FE00.bin", monitor);
     }
 
     /// <summary>

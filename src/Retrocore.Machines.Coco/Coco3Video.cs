@@ -19,14 +19,13 @@ namespace Retrocore.Machines.Coco;
 ///   body and the horizontal one each line.
 ///  </para>
 ///  <para>
-///   The compatible mode (INIT0 bit 7) is latched as each field starts. Each line is captured as it starts: its
-///   border, and in the body the GIME's video registers, PIA 1's VDG mode
-///   bits, the SAM's mode, the line within its character row, the bytes it shows, and the palette. Changes within a
-///   line take effect at the next line's capture, not at individual dots. Colors are the palette's 6-bit values,
-///   shown as a composite or an RGB monitor would show them. The frame shows lines -4 to 244, the last four lines of
-///   the field before and the 225-line body's top border above; its width is 640 dots inside a 32-dot border. Wide
-///   modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) fill the 640 dots, and the others, like the
-///   compatible modes, the middle 512.
+///   The compatible mode (INIT0 bit 7) is latched as each field starts. Each line is captured as it starts: its border,
+///   and in the body the GIME's video registers, PIA 1's VDG mode bits, the SAM's mode, the line within its character
+///   row, the bytes it shows, and the palette. Changes within a line take effect at the next line's capture, not at
+///   individual dots. Colors are the palette's 6-bit values, shown as a composite or an RGB monitor would show them.
+///   The frame shows lines -4 to 244, the field before's last four and this field's to field sync; its width is 640
+///   dots inside a 32-dot border. Wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) fill the 640 dots, and
+///   the others, like the compatible modes, the middle 512.
 ///  </para>
 ///  <para>
 ///   The behavior is MAME's <c>gime.cpp</c> (BSD-3-Clause, copyright holders Nathan Woods; mamedev/mame master at
@@ -190,7 +189,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         int columns = Columns(_gime.VideoResolution);
         bool attributes = (_gime.VideoResolution & 1) != 0;
         int linesPerRow = LinesPerRow(_gime.VideoMode, legacy: false, 0, 0, 0);
-        int active = ActiveLines == 0 ? 225 : ActiveLines;
+        int active = ActiveLines == 0 ? 192 : ActiveLines;
         int rowCount = linesPerRow > 225 ? 1 : Math.Max(1, active / linesPerRow);
         string[] text = new string[rowCount];
         char[] buffer = new char[columns];
@@ -398,8 +397,9 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         for (int index = 0; index < 16; index++) { palette[index] = Color(_gime.Palette(index), mode); }
     }
 
-    // The border: $FF9A in the GIME's modes. In the compatible mode, as the field latched it, as gime.cpp's update_border has it, green or
-    // white in graphics as CSS selects, green or orange in text with GM2 set and GM1 clear, and black otherwise.
+    // The border: $FF9A in the GIME's modes. In the compatible mode, as the field latched it and as gime.cpp's
+    // update_border has it, green or white in graphics as CSS selects, green or orange in text with GM2 set and GM1
+    // clear, and black otherwise.
     private uint BorderColor(bool legacy)
     {
         byte color;

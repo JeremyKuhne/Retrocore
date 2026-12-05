@@ -8,8 +8,9 @@ using Retrocore.Machines.Coco;
 namespace Retrocore.Perf;
 
 /// <summary>
-///  Measures the CoCo 3's video: scanning a field, which captures each line as the beam starts it, and drawing a
-///  scanned frame, in 320 x 225 at 16 colors and in the compatible mode's 32-column text.
+///  Measures the CoCo 3's video: scanning a field, which captures each line as the beam starts it, through the
+///  bus's tick, which also steps the keyboard, cassette and sound; and drawing a scanned frame. The GIME shows
+///  320 x 225 at 16 colors, or the compatible mode's 32-column text.
 /// </summary>
 [MemoryDiagnoser]
 public class Coco3VideoBenchmarks
@@ -48,7 +49,7 @@ public class Coco3VideoBenchmarks
     }
 
     /// <summary>
-    ///  Scans a field's 262 lines, a time unit at a time as a fast CPU would.
+    ///  Scans a field's 262 lines through the bus, a time unit at a time, the units of a fast CPU's cycles.
     /// </summary>
     [Benchmark]
     public void ScanField()

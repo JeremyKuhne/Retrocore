@@ -501,7 +501,10 @@ public class Coco3VideoTests
         SetPalette(gime, 0, 0x01);
         machine.Bus.Ram.Fill(0x00);
         uint[] frame = Field(machine, 30);
-        uint color = 0xFF000000 | (uint)((expected & 0xFF) << 16) | (uint)(expected & 0xFF00) | (uint)((expected >> 16) & 0xFF);
+        uint color = 0xFF000000
+            | (uint)((expected & 0xFF) << 16)
+            | (uint)(expected & 0xFF00)
+            | (uint)((expected >> 16) & 0xFF);
         At(frame, 64, Video(machine).FirstActiveRow).Should().Be(color);
         At(frame, -1, Video(machine).FirstActiveRow - 1).Should().Be(color, "the border too");
     }

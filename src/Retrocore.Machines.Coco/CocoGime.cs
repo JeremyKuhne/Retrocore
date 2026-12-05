@@ -23,8 +23,8 @@ namespace Retrocore.Machines.Coco;
 ///   it, whatever INIT0 says; INIT0's IEN and FEN only let the pending ones reach IRQ and FIRQ. Reading <c>$FF92</c>
 ///   or <c>$FF93</c> returns its pending sources and clears them, and writing one clears those it no longer enables.
 ///   The sources: the timer's underflow; the horizontal border as each line starts (HS rises); the vertical border
-///   a little into the first line of the bottom border; the serial input; the keyboard, as a row of PIA 0's port A
-///   first goes low; and CART.
+///   a little into the first line of the bottom border; the serial input; the keyboard, as PIA 0's port A rows, seen
+///   as one line, first go low; and CART.
 ///  </para>
 ///  <para>
 ///   The timer counts down from the 12-bit value at <c>$FF94-$FF95</c>, which a write to <c>$FF94</c> (or changing

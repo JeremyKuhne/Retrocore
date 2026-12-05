@@ -46,28 +46,28 @@ journal as the Model I's is ([Trs80ModelI.md](Trs80ModelI.md)); the recorder add
 
 ### The CoCo 3
 
-The GIME replaces the SAM and VDG. Its MMU maps 128 or 512 KB in 8 KB blocks, with two task registers, and the
-32 KB ROM holds Color BASIC, Extended Color BASIC 2.0 and the CoCo 3's additions. The GIME's registers at
-`$FF90-$FFBF` set the MMU, ROM map, constant RAM page, palette, timer and its IRQ and FIRQ sources (timer,
-borders, keyboard and cartridge). Its field is 263 lines, one more than the VDG's, before field sync, which falls
-in line 245 and rises in line 249, each at the vertical border interrupt's point. Its video draws the CoCo 1 and 2's modes in compatible mode, and 32, 40 and
-80-column text with attributes and 16-color graphics up to 640 dots in its own, on a composite monitor or the
-CM-8 RGB monitor (`RgbMonitor`).
+The GIME replaces the SAM and VDG. Its MMU maps 128 or 512 KB in 8 KB blocks, with two task registers, and the 32 KB ROM
+holds Color BASIC, Extended Color BASIC 2.0 and the CoCo 3's additions. The GIME's registers at `$FF90-$FFBF` set the
+MMU, ROM map, constant RAM page, palette, timer and its IRQ and FIRQ sources (timer, borders, keyboard and cartridge).
+Its field is 263 lines, one more than the VDG's, before field sync, which falls in line 245 and rises in line 249, each
+at the vertical border interrupt's point. Its video draws the CoCo 1 and 2's modes in compatible mode, and 32, 40 and
+80-column text with attributes and 16-color graphics up to 640 dots in its own, on a composite monitor or the CM-8 RGB
+monitor (`RgbMonitor`).
 
 **The GIME's interrupts and timer** follow MAME's `gime.cpp` and `coco3.cpp`. Each source pends in `$FF92` (IRQ),
-`$FF93` (FIRQ) or both as they enable it, whatever INIT0 says; INIT0's IEN and FEN only let the pending ones reach
-the CPU, beside PIA 0's IRQ and PIA 1's FIRQ. Reading `$FF92` or `$FF93` returns its pending sources and clears them,
-and writing one clears those it no longer enables. The horizontal border interrupt fires as each line starts, when
-HS rises; the vertical border 21 units (about 12 µs) into the first line of the bottom border, or 13 in the 40 and
-80-column widths; the keyboard as PIA 0's seven rows, seen as one line, first go low (a key in a column port B
-strobes, or a joystick button), as the GIME's pins see them, where MAME fires as the first key goes down and as the last
-comes up, whatever is strobed; the cartridge on each rising CART edge a ROM pack gives; and the serial bit when a serial device raises
-it. The timer loads its 12-bit value when `$FF94` is written or INIT1's input select changes, and
-counts from the next cycle: lines (63.7 µs) or 279 ns ticks, two each fast cycle. It underflows after the value plus
-two counts on the 1986 GIME and plus one on the 1987 GIME (`GimeRevision`, the `gime` option; MAME has only the
-1986 GIME, its 1987 count in a branch it never takes), interrupts, toggles
-the blink and reloads; zero stops it, and then changing its enable in `$FF92` or `$FF93` raises it. Unlike MAME,
-whose slow timer runs in line lengths from the write, the slow input counts the lines as they start.
+`$FF93` (FIRQ) or both as they enable it, whatever INIT0 says; INIT0's IEN and FEN only let the pending ones reach the
+CPU, beside PIA 0's IRQ and PIA 1's FIRQ. Reading `$FF92` or `$FF93` returns its pending sources and clears them, and
+writing one clears those it no longer enables. The horizontal border interrupt fires as each line starts, when HS rises;
+the vertical border 21 units (about 12 µs) into the first line of the bottom border, or 13 in the 40 and 80-column
+widths; the keyboard as PIA 0's seven rows, seen as one line, first go low (a key in a column port B strobes, or a
+joystick button), as the GIME's pins see them, where MAME fires as the first key goes down and as the last comes up,
+whatever is strobed; the cartridge on each rising CART edge a ROM pack gives; and the serial bit when a serial device
+raises it. The timer loads its 12-bit value when `$FF94` is written or INIT1's input select changes, and counts from the
+next cycle: lines (63.7 µs) or 279 ns ticks, two each fast cycle. It underflows after the value plus two counts on the
+1986 GIME and plus one on the 1987 GIME (`GimeRevision`, the `gime` option; MAME has only the 1986 GIME, its 1987 count
+in a branch it never takes), interrupts, toggles the blink and reloads; zero stops it, and then changing its enable in
+`$FF92` or `$FF93` raises it. Unlike MAME, whose slow timer runs in line lengths from the write, the slow input counts
+the lines as they start.
 
 Scanned video captures the active line's registers, bytes and palette at its start. Later palette writes do
 not recolor captured lines; a write within a line appears at the next line's capture. This is scanline fidelity,

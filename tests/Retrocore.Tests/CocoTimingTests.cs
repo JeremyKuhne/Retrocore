@@ -48,7 +48,8 @@ public class CocoTimingTests
 
         // The GIME's field is a line longer than the VDG's.
         int lines = model == CocoModel.Coco3 ? 263 : 262;
-        ((double)target.MachineTicks / (114 * lines)).Should().BeApproximately(model == CocoModel.Coco3 ? 59.695 : 59.923, 0.001);
+        double rate = model == CocoModel.Coco3 ? 59.695 : 59.923;
+        ((double)target.MachineTicks / (114 * lines)).Should().BeApproximately(rate, 0.001);
         target.ClockHertz.Should().Be(894_886);
         machine.Bus.Audio.Flush();
         // 1,789,772 time units fall 0.725 of a unit short of a second (143,181,818 every 80 s): 47,999.98 frames.

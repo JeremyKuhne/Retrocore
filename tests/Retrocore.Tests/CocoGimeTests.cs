@@ -9,8 +9,9 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The CoCo 3's GIME: its timer, its interrupt sources and when each fires, how <c>$FF92</c> and <c>$FF93</c>
 ///  acknowledge them, and its registers' unreadable bits, against MAME's <c>gime.cpp</c> and <c>coco3.cpp</c>, but
-///  for the keyboard interrupt, which follows PIA 0's strobed rows as the GIME's input pins see them, and the 1987
-///  GIME's timer, which MAME has only in a branch it never takes.
+///  for the keyboard interrupt, which follows PIA 0's strobed rows as the GIME's input pins see them; the slow timer,
+///  which counts lines as they start where MAME times line lengths from the write; and the 1987 GIME's timer, which
+///  MAME has only in a branch it never takes.
 /// </summary>
 [TestClass]
 public class CocoGimeTests

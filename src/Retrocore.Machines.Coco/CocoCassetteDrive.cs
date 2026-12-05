@@ -9,13 +9,21 @@ using Retrocore.Media.Trs80;
 namespace Retrocore.Machines.Coco;
 
 /// <summary>
-///  The Color Computer's cassette recorder as a device: a <c>.cas</c> tape played or recorded at 1500 baud.
+///  The Color Computer's cassette recorder as a device: a <c>.cas</c> tape played or recorded at 1500 baud, or a
+///  <c>.wav</c> recording played.
 /// </summary>
+/// <remarks>
+///  <para>
+///   A tape saves as <c>.cas</c> or as <c>.wav</c>, the sound it plays (<see cref="CocoTapeCodec"/>); a recording saves
+///   as the file it is, or as <c>.cas</c>, the blocks Color BASIC reads from it.
+///  </para>
+/// </remarks>
 public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
 {
     private readonly CocoCassette _cassette;
     private readonly CocoBus _bus;
     private CassetteImage? _tape;
+    private WaveTape? _wave;
     private string _label = "";
 
     /// <summary>
@@ -31,8 +39,8 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
             Name = "Cassette",
             Description = "Cassette recorder, 1500 baud",
             Controller = "PIA 1: PA0 reads the tape, the DAC writes it, and CA2 runs the motor",
-            Formats = ["cas"],
-            SaveFormats = ["cas"],
+            Formats = ["cas", "wav"],
+            SaveFormats = ["cas", "wav"],
             Operations = MediaOperations.Insert | MediaOperations.Eject | MediaOperations.Record | MediaOperations.Save
         };
     }
@@ -51,11 +59,17 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
     /// </summary>
     public CassetteImage? Tape => _cassette.Mode == TapeMode.Stopped ? null : _tape;
 
+    /// <summary>
+    ///  Gets the recording in the recorder, or null.
+    /// </summary>
+    public WaveTape? Recording => _cassette.Mode == TapeMode.Stopped ? null : _wave;
+
     /// <inheritdoc/>
     public MediaState? Media
     {
         get
         {
+            if (Recording is { } wave) { return new(_label, "WAV", WriteProtected: true, Changed: wave.IsDirty); }
             if (Tape is not { } tape) { return null; }
             bool recording = _cassette.Mode == TapeMode.Recording;
             return new(_label, "CAS", WriteProtected: !recording, Changed: tape.IsDirty);
@@ -72,10 +86,10 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
         _bus.CassetteMotor,
         _cassette.Mode,
         _cassette.Position,
-        _tape?.Bytes.Count ?? 0);
+        _cassette.Length);
 
     /// <inheritdoc/>
-    IMedium? IMediumSlot.Medium => Tape;
+    IMedium? IMediumSlot.Medium => (IMedium?)Recording ?? Tape;
 
     /// <inheritdoc/>
     public int MountGeneration { get; private set; } = MountGenerations.Next();
@@ -89,6 +103,21 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
     {
         _cassette.Play(tape);
         _tape = tape;
+        _wave = null;
+        _label = label;
+        MountGeneration = MountGenerations.Next();
+    }
+
+    /// <summary>
+    ///  Puts a recording in and presses PLAY.
+    /// </summary>
+    /// <param name="recording">The recording.</param>
+    /// <param name="label">Its name, for display.</param>
+    public void Play(WaveTape recording, string label)
+    {
+        _cassette.Play(recording);
+        _tape = null;
+        _wave = recording;
         _label = label;
         MountGeneration = MountGenerations.Next();
     }
@@ -102,19 +131,21 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
     {
         _cassette.Record(tape);
         _tape = tape;
+        _wave = null;
         _label = label;
         MountGeneration = MountGenerations.Next();
     }
 
     /// <summary>
-    ///  Takes the tape out.
+    ///  Takes the tape or recording out.
     /// </summary>
-    /// <returns>The tape, or null.</returns>
-    public CassetteImage? Eject()
+    /// <returns>The tape or recording, or null.</returns>
+    public IMedium? Eject()
     {
-        CassetteImage? tape = Tape;
+        IMedium? tape = ((IMediumSlot)this).Medium;
         _cassette.Stop();
         _tape = null;
+        _wave = null;
         _label = "";
         MountGeneration = MountGenerations.Next();
         return tape;
@@ -123,7 +154,11 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
     /// <inheritdoc/>
     public void Saved(string label, string format, bool whole)
     {
-        if (Tape is not { } tape) { throw new InvalidOperationException("There is no tape in the recorder."); }
+        if (((IMediumSlot)this).Medium is not { } tape)
+        {
+            throw new InvalidOperationException("There is no tape in the recorder.");
+        }
+
         _label = label;
         if (whole) { tape.MarkSaved(); } else { tape.MarkChanged(); }
     }
@@ -135,8 +170,20 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
     ///   <c>CLOAD</c>; it keeps its changes until it is saved.
     ///  </para>
     /// </remarks>
-    public void Mount(IMedium medium, string label, string format) =>
-        Play(medium as CassetteImage ?? throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium)), label);
+    public void Mount(IMedium medium, string label, string format)
+    {
+        switch (medium)
+        {
+            case CassetteImage tape:
+                Play(tape, label);
+                break;
+            case WaveTape recording:
+                Play(recording, label);
+                break;
+            default:
+                throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium));
+        }
+    }
 
     /// <inheritdoc/>
     public IMedium? Unmount() => Eject();

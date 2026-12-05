@@ -108,7 +108,8 @@ Known gaps in what is built:
 - **Super Extended BASIC.** Color BASIC has the BASIC thread and `basic` launches on the CoCo 1 and 2
   ([debugging BASIC programs](BasicDebugging.md#color-basic)); the CoCo 3's Super Extended BASIC has none yet, though
   its ROM is now a source, `Coco3.asm` with the CoCo 3's build of the others.
-- **Cassette** reads and writes `.cas`; `.wav` is not read.
+- **Cassette.** `.wav` recordings play as sound through the comparator and save as `.cas` or `.wav`; recordings
+  through the DAC still record as `.cas` bytes, written as `.wav` from them, not as the DAC's samples.
 
 OS-9 and the 6309 come after.
 

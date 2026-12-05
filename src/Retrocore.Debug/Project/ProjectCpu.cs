@@ -70,10 +70,15 @@ internal sealed class ProjectCpu
     internal static ProjectCpu M6809 { get; } = new("6809", "M6809");
 
     /// <summary>
+    ///  Gets the Motorola 6800, whose code the 6809 does not run: their encodings differ.
+    /// </summary>
+    internal static ProjectCpu M6800 { get; } = new("6800", "M6800");
+
+    /// <summary>
     ///  Gets every CPU a project can name.
     /// </summary>
     internal static IReadOnlyList<ProjectCpu> All { get; } =
-        [Mos6502, Cmos65C02, Rockwell65C02, Wdc65C02, I8080, I8085, Z80, M6809];
+        [Mos6502, Cmos65C02, Rockwell65C02, Wdc65C02, I8080, I8085, Z80, M6809, M6800];
 
     /// <summary>
     ///  Gets the name a project gives it, such as <c>6502</c> or <c>z80</c>.

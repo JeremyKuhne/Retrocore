@@ -939,6 +939,62 @@ export const machines: readonly Machine[] = [
             }
         ]
     },
+    // The Model 400 is a bare board with a serial terminal: reset starts OSI's monitor, its PROM a dump from
+    // romDirectory (or RETROCORE_OSI_ROMS) or the SDK's build, and a launched source or program runs from its 1 KB.
+    {
+        id: "osi400-6502",
+        label: "OSI Model 400 (6502)",
+        detail: "6502, the 65A serial monitor, an ACIA terminal and 1 KB",
+        configuration: { machine: "osi400", model: "6502" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [
+            {
+                option: "bootProm",
+                label: "Second PROM",
+                values: [
+                    { label: "None", detail: "The 65A answers $FF00 too", value: false },
+                    { label: "H/D/M boot", detail: "At $FF00: H jumps to $FD00, D boots the floppy, any other key starts the monitor", value: true }
+                ],
+                default: false
+            },
+            {
+                option: "pia",
+                label: "PIA",
+                values: [{ label: "None", value: false }, { label: "MC6821 at $FD00", value: true }],
+                default: false
+            }
+        ]
+    },
+    {
+        id: "osi400-6800",
+        label: "OSI Model 400 (6800)",
+        detail: "6800, the 68A serial monitor, an ACIA terminal and 1 KB",
+        configuration: { machine: "osi400", model: "6800" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [
+            {
+                option: "monitor",
+                label: "Monitor",
+                values: [
+                    { label: "68A 8K", detail: "At $FE00", value: "68a" },
+                    { label: "68A2", detail: "The same monitor at $FF00", value: "68a2" }
+                ],
+                default: "68a"
+            },
+            {
+                option: "pia",
+                label: "PIA",
+                values: [{ label: "None", value: false }, { label: "MC6821 at $FD00", value: true }],
+                default: false
+            }
+        ]
+    },
     // The Kaypro II boots CP/M 2.2 from drive A, with its monitor ROM a dump from romDirectory (or
     // RETROCORE_KAYPRO_ROMS) or the SDK's build.
     {
@@ -976,6 +1032,7 @@ const models: Record<string, Record<string, string>> = {
     pet: { "": "pet2001-basic2" },
     bbc: { "": "bbcb" },
     atari800: { "": "atari800" },
+    osi400: { "": "6502" },
     "trs80-model3": { "": "3", III: "3", model3: "3", model4: "4", "4P": "4p", model4p: "4p" },
     "trs80-model2": { "": "2", II: "2", model2: "2", model12: "12", "16b": "16", "6000": "16", model16: "16" },
     "trs80-model100": { "": "100", m100: "100", model100: "100", t102: "102", tandy102: "102" }

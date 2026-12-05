@@ -700,6 +700,11 @@ internal sealed class MainWindow : Window
                 Reset("Reset", "The front panel's RESET (or Ctrl+F12 or Ctrl+Break): the 8080 starts again at $0000, keeping memory");
                 Clear();
                 break;
+            case "osi400":
+                Code("Esc", 27, "ESC (or Esc)");
+                Reset("Reset", "The board's RESET (or Ctrl+F12 or Ctrl+Break): the monitor starts again, keeping memory");
+                Clear();
+                break;
             case "pet":
                 Code("Stop", 3, "STOP (or Esc)");
                 Code("Clr", 147, "CLR, the shifted HOME: clears the screen");
@@ -764,7 +769,7 @@ internal sealed class MainWindow : Window
                 "trs80-model100" => "Ctrl+letter: CTRL (but Ctrl+H, I and M: DEL, TAB, ENTER) · Esc: ESC · arrows: the arrow keys · F1-F8: the function keys · Pause: PAUSE · Ctrl+F12: RESET",
                 "apple3" => "Ctrl+letter: control character · arrows and Esc: the arrow and ESCAPE keys · Ctrl+F12: CONTROL-RESET · left/right Alt: Open/Solid Apple",
                 "apple1" => "Backspace: the back arrow (_) · Esc: ESC · Ctrl+F12: RESET · letters arrive as capitals",
-                "altair" => "Ctrl+letter: control character · arrows: ^H ^J ^K ^L, as the ADM-3A sends them · Ctrl+F12: RESET",
+                "altair" or "osi400" => "Ctrl+letter: control character · arrows: ^H ^J ^K ^L, as the ADM-3A sends them · Ctrl+F12: RESET",
                 "vic20" => "Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · F1-F8: f1-f8 · Ctrl+F12: reset",
                 "c64" => "Esc: RUN/STOP · Home: HOME · arrows: the cursor keys · Backspace: DEL · Insert: INST · F1-F8: f1-f8 · Joystick: the numeric keypad · Ctrl+F12: reset",
                 "bbc" => "Esc: ESCAPE · End: COPY · arrows: the cursor keys · F1-F9 and F10: f1-f9 and f0 · Ctrl+F12: BREAK",

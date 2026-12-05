@@ -21,7 +21,7 @@ internal static class MachineIcon
     internal const string Frame = "Retrocore.MachineIconFrame";
 
     // What each machine's screen shows, by the launch's machine option, as the extension's icons draw them: the
-    // Model III, 4 and the Altair's terminal glow white like the Model I, and the Model II and the Kaypro II green like
+    // Model III, 4 and the Altair's and Model 400's terminals glow white like the Model I, and the Model II and the Kaypro II green like
     // the IIe.
     private static readonly Dictionary<string, (string Glass, string Text, bool Cursor)> s_screens = new()
     {
@@ -39,6 +39,7 @@ internal static class MachineIcon
         ["trs80-model1"] = ("#2C2C2A", "#E6F1FB", false),
         ["trs80-model3"] = ("#2C2C2A", "#E6F1FB", false),
         ["altair"] = ("#2C2C2A", "#E6F1FB", false),
+        ["osi400"] = ("#2C2C2A", "#E6F1FB", false),
 
         // The Model 100's LCD: dark dots on a gray-green panel.
         ["trs80-model100"] = ("#A8B498", "#283028", false),

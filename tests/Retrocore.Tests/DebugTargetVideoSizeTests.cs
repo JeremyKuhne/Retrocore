@@ -29,6 +29,7 @@ public class DebugTargetVideoSizeTests
     [DataRow("coco")]
     [DataRow("coco3")]
     [DataRow("kaypro")]
+    [DataRow("osi400")]
     [DataRow("pet")]
     [DataRow("softcard")]
     [DataRow("trs80")]
@@ -70,6 +71,7 @@ public class DebugTargetVideoSizeTests
         "coco" => CocoDebugTarget.Launch([]),
         "coco3" => CocoDebugTarget.Launch(new() { ["model"] = "coco3" }),
         "kaypro" => KayproDebugTarget.Launch([]),
+        "osi400" => Osi400Launch.Launch([]),
         "pet" => PetDebugTarget.Launch([]),
         "softcard" => Apple2DebugTarget.Launch(new() { ["sound"] = "off", ["softCard"] = 4 }),
         "trs80" => Trs80DebugTarget.Launch([]),

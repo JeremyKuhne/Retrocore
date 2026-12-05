@@ -522,6 +522,8 @@
                   "atari800",
                   "atari400",
                   "altair",
+                  "osi400-6502",
+                  "osi400-6800",
                   "kaypro2"
                 ],
                 "description": "The machine, as Start Machine lists it."
@@ -1929,6 +1931,7 @@
                   "vic20",
                   "c64",
                   "altair",
+                  "osi400",
                   "kaypro2",
                   "bbc",
                   "atari800",
@@ -1948,13 +1951,14 @@
                   "The Commodore VIC-20: a 6502, BASIC 2, the VIC's colour screen and sound, and 5 KB; video picks NTSC or PAL, and ramExpansion the RAM in the expansion port.",
                   "The Commodore 64: a 6510, BASIC 2, 64 KB, the VIC-II and the SID, on MAME's c64 set when it is found (see roms), else the SDK's build of the same chips; video picks NTSC or PAL.",
                   "The MITS Altair 8800: an 8080 with RAM and a terminal on the 88-2SIO; it has no ROM.",
+                  "The Ohio Scientific Model 400 Superboard: a 6502 or 6800, 1 KB, OSI's serial monitor in PROM and a terminal on the ACIA; model says which CPU (6502 by default).",
                   "The Kaypro II: a 2.5 MHz Z80, 64 KB, 80x24 and two drives, running CP/M 2.2.",
                   "The BBC Micro, Model B or A; model says which (bbcb by default).",
                   "The Atari 800 or 400; model says which (atari800 by default).",
                   "The older name for apple2, from when only the IIe was emulated."
                 ],
                 "default": "apple2",
-                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), altair a MITS Altair 8800, kaypro2 a Kaypro II, bbc a BBC Micro (model picks the Model B or A), and atari800 an Atari 800 or 400 (model picks which)."
+                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), altair a MITS Altair 8800, osi400 an Ohio Scientific Model 400 (model picks the 6502 or 6800), kaypro2 a Kaypro II, bbc a BBC Micro (model picks the Model B or A), and atari800 an Atari 800 or 400 (model picks which)."
               },
               "roms": {
                 "type": "string",
@@ -1969,7 +1973,7 @@
               },
               "romDirectory": {
                 "type": "string",
-                "description": "Directory of externally supplied ROM dumps; defaults to RETROCORE_IIE_ROMS for the IIe, RETROCORE_IIPLUS_ROMS for the II Plus, RETROCORE_II_ROMS for the II, RETROCORE_APPLE3_ROMS for the Apple III (MAME's apple3 set), RETROCORE_TRS80_ROMS for the Model I, III, 4, 4P, II, 12 and 16 (the Model III, 4 and II families' dumps are under MAME's names, in the directory or its trs80m3, trs80m4, trs80m4p, trs80m2 or trs80m16 folder), RETROCORE_APPLE1_ROMS for the Apple-1 (wozmon.bin and aci.bin), RETROCORE_COCO_ROMS for the Color Computer, RETROCORE_PET_ROMS for the PET (MAME's pet2001, pet2001n, pet4016 and pet4032b chips, in the directory or its folder for the set), RETROCORE_VIC20_ROMS for the VIC-20 (MAME's vic20 or vic20p chips, 901486-01, 901486-06 or -07 and 901460-03, in the directory or its vic20 or vic20p folder), RETROCORE_C64_ROMS for the 64 (MAME's c64 set, 901226-01, 901227-01, -02 or -03 and 901225-01, in the directory or its c64 folder; for these three, see roms) and RETROCORE_KAYPRO_ROMS for the Kaypro II (81-149c.u47 or 81-149c.rom, and 81-146.u43 or 81-146a.bin, in the directory or its kayproii folder), RETROCORE_BBC_ROMS for the BBC Micro and RETROCORE_ATARI_ROMS for the Atari 400 and 800. Without dumps the ROMs are assembled from the SDK's sources, which are byte-identical to them; the Color Computer's dumps are under MAME's names (such as bas12.rom, extbas11.rom, coco3.rom and disk11.rom), in the directory or its coco, coco2b, coco3, coco_fdc and coco_rs232 folders (the RS-232 Pak's ROM, deluxe_rs-232_program_pak_1983_26-2226_tandy.rom, is otherwise built from Rs232Pak.asm), and the BBC Micro's too (os12.rom, basic2.rom, dnfs120.rom and saa5050), in the directory or its bbcb, bbc_acorn8271 and saa5050 folders, and the Atari's too (MAME's a800 and a800pal chips, such as co12399b.rom, co12499b.rom and co14599b.rom), with the 810's firmware in an atari810 folder beside them and Atari BASIC as basic-revc.rom (or -reva or -revb) in the directory or its basic folder. The Model 100 and Tandy 102 default to RETROCORE_TRS80M100_ROMS, and need m100rom.m12 or m102rom.m12 (or m100.bin, m100rom.bin, t102.bin, t102_rom.bin or m102rom.bin) there or in its trs80m100, tandy102 or trs80m100-roms folder."
+                "description": "Directory of externally supplied ROM dumps; defaults to RETROCORE_IIE_ROMS for the IIe, RETROCORE_IIPLUS_ROMS for the II Plus, RETROCORE_II_ROMS for the II, RETROCORE_APPLE3_ROMS for the Apple III (MAME's apple3 set), RETROCORE_TRS80_ROMS for the Model I, III, 4, 4P, II, 12 and 16 (the Model III, 4 and II families' dumps are under MAME's names, in the directory or its trs80m3, trs80m4, trs80m4p, trs80m2 or trs80m16 folder), RETROCORE_APPLE1_ROMS for the Apple-1 (wozmon.bin and aci.bin), RETROCORE_COCO_ROMS for the Color Computer, RETROCORE_PET_ROMS for the PET (MAME's pet2001, pet2001n, pet4016 and pet4032b chips, in the directory or its folder for the set), RETROCORE_VIC20_ROMS for the VIC-20 (MAME's vic20 or vic20p chips, 901486-01, 901486-06 or -07 and 901460-03, in the directory or its vic20 or vic20p folder), RETROCORE_C64_ROMS for the 64 (MAME's c64 set, 901226-01, 901227-01, -02 or -03 and 901225-01, in the directory or its c64 folder; for these three, see roms) and RETROCORE_KAYPRO_ROMS for the Kaypro II (81-149c.u47 or 81-149c.rom, and 81-146.u43 or 81-146a.bin, in the directory or its kayproii folder), RETROCORE_BBC_ROMS for the BBC Micro and RETROCORE_ATARI_ROMS for the Atari 400 and 800. Without dumps the ROMs are assembled from the SDK's sources, which are byte-identical to them; the Color Computer's dumps are under MAME's names (such as bas12.rom, extbas11.rom, coco3.rom and disk11.rom), in the directory or its coco, coco2b, coco3, coco_fdc and coco_rs232 folders (the RS-232 Pak's ROM, deluxe_rs-232_program_pak_1983_26-2226_tandy.rom, is otherwise built from Rs232Pak.asm), and the BBC Micro's too (os12.rom, basic2.rom, dnfs120.rom and saa5050), in the directory or its bbcb, bbc_acorn8271 and saa5050 folders, and the Atari's too (MAME's a800 and a800pal chips, such as co12399b.rom, co12499b.rom and co14599b.rom), with the 810's firmware in an atari810 folder beside them and Atari BASIC as basic-revc.rom (or -reva or -revb) in the directory or its basic folder. The Model 100 and Tandy 102 default to RETROCORE_TRS80M100_ROMS, and need m100rom.m12 or m102rom.m12 (or m100.bin, m100rom.bin, t102.bin, t102_rom.bin or m102rom.bin) there or in its trs80m100, tandy102 or trs80m100-roms folder. The Model 400 defaults to RETROCORE_OSI_ROMS, and takes 65A_FE00.bin, 65A_boot_FF00.bin and 68A2.bin from it where they are there, else the SDK's build."
               },
               "highRam": {
                 "type": "boolean",
@@ -2082,7 +2086,9 @@
               },
               "baudRate": {
                 "type": "number",
-                "enum": [
+                "minimum": 1,
+                "maximum": 9600,
+                "examples": [
                   110,
                   150,
                   300,
@@ -2093,7 +2099,7 @@
                   9600
                 ],
                 "default": 9600,
-                "description": "Altair 8800: the terminal's baud rate, on the 88-2SIO and the 88-SIO, which sets how fast characters reach the terminal and keys reach the program."
+                "description": "Altair 8800: the terminal's baud rate, on the 88-2SIO and the 88-SIO, one of 110, 150, 300, 600, 1200, 2400, 4800 or 9600, which sets how fast characters reach the terminal and keys reach the program. Model 400: the ACIA's, from its 555 timer, any rate from 1 to 9600."
               },
               "console": {
                 "type": "string",
@@ -2109,6 +2115,16 @@
                 "type": "boolean",
                 "default": false,
                 "description": "Altair 8800: caps lock, so typed letters go out as capitals, as Altair BASIC needs."
+              },
+              "pia": {
+                "type": "boolean",
+                "default": false,
+                "description": "Model 400: the optional MC6821 PIA at IC-A, at $FD00-$FDFF, with nothing connected to its ports."
+              },
+              "bootProm": {
+                "type": "boolean",
+                "default": false,
+                "description": "Model 400 with a 6502: OSI's H/D/M boot PROM at $FF00, which asks H/D/M? and starts the monitor on any key but H or D."
               },
               "expansionInterface": {
                 "type": "boolean",
@@ -2225,7 +2241,7 @@
               },
               "bootSeconds": {
                 "type": "number",
-                "description": "Model I, III, 4 and Color Computer: emulated seconds the ROM runs before a program loads, to set up its RAM; defaults to 1 on a Model I, III or 4 and 2 on a Color Computer or an Atari when loading a program. Model 100 and Tandy 102: 3 when loading a program, else 0. PET: 3 when loading a program; VIC-20: 4, as its RAM test takes over two seconds with 32K; 64: 4, as its RAM test takes about two. Model II and Kaypro II: 0 by default. Apple II project launches: 0.25 by default, so the Monitor is set up for a bare program."
+                "description": "Model I, III, 4 and Color Computer: emulated seconds the ROM runs before a program loads, to set up its RAM; defaults to 1 on a Model I, III or 4 and 2 on a Color Computer or an Atari when loading a program. Model 100 and Tandy 102: 3 when loading a program, else 0. PET: 3 when loading a program; VIC-20: 4, as its RAM test takes over two seconds with 32K; 64: 4, as its RAM test takes about two. Model II and Kaypro II: 0 by default. Model 400: 0.05 when loading a program, so the monitor has set up the ACIA, else 0. Apple II project launches: 0.25 by default, so the Monitor is set up for a bare program."
               },
               "command": {
                 "type": "string",
@@ -2443,7 +2459,9 @@
                   "12",
                   "16",
                   "100",
-                  "102"
+                  "102",
+                  "6502",
+                  "6800"
                 ],
                 "enumDescriptions": [
                   "The enhanced Apple IIe: a 65C02, MouseText and the enhanced firmware.",
@@ -2470,10 +2488,12 @@
                   "TRS-80 Model 12: the Model II's successor.",
                   "TRS-80 Model 16, 16B or Tandy 6000, its Z80 side only: the 68000 board is not emulated.",
                   "TRS-80 Model 100: the 1983 laptop's ROM, m100rom.m12.",
-                  "Tandy 102: the Model 100 with its revised ROM, m102rom.m12."
+                  "Tandy 102: the Model 100 with its revised ROM, m102rom.m12.",
+                  "Model 400: a 6502, OSI's 414A kit, with the 65A serial monitor.",
+                  "Model 400: a 6800, OSI's 415A kit, with the 68A serial monitor."
                 ],
                 "default": "iie-enhanced",
-                "description": "Apple II: which model of the family. Color Computer: coco1, coco2 or coco3. PET: pet2001-basic2 (the default), pet2001, pet4032 or pet4032-business. BBC Micro: bbcb or bbca. Atari: atari800 or atari400. trs80-model3: 3, 4 or 4p. trs80-model2: 2, 12 or 16. trs80-model100: 100 or 102."
+                "description": "Apple II: which model of the family. Color Computer: coco1, coco2 or coco3. PET: pet2001-basic2 (the default), pet2001, pet4032 or pet4032-business. BBC Micro: bbcb or bbca. Atari: atari800 or atari400. trs80-model3: 3, 4 or 4p. trs80-model2: 2, 12 or 16. trs80-model100: 100 or 102. osi400: 6502 or 6800, 6502 when left out; the default shown is the Apple II's."
               },
               "basicRevision": {
                 "enum": [
@@ -2505,16 +2525,22 @@
                   "original",
                   "autostart",
                   "composite",
-                  "rgb"
+                  "rgb",
+                  "65a",
+                  "68a",
+                  "68a2"
                 ],
                 "enumDescriptions": [
                   "The original Monitor: reset goes to the Monitor's * prompt; CONTROL-B starts Integer BASIC.",
                   "The Autostart Monitor of later IIs: power-on boots a disk or starts BASIC, and reset returns to BASIC.",
                   "Color Computer 3: a composite monitor or TV, the default.",
-                  "Color Computer 3: the CM-8 RGB monitor, with the GIME's 64 colors as they are."
+                  "Color Computer 3: the CM-8 RGB monitor, with the GIME's 64 colors as they are.",
+                  "Model 400 with a 6502: OSI's 65A serial monitor at $FE00, the only one.",
+                  "Model 400 with a 6800: OSI's 68A 8K at $FE00, the default.",
+                  "Model 400 with a 6800: OSI's 68A2, the same monitor at $FF00."
                 ],
                 "default": "original",
-                "description": "Apple II: its Monitor ROM. Color Computer 3: the monitor the GIME drives."
+                "description": "Apple II: its Monitor ROM. Color Computer 3: the monitor the GIME drives. Model 400: OSI's monitor PROM, which answers both pages, $FE00 and $FF00, unless the boot PROM takes $FF00, so it supplies the vectors; 65a on the 6502 and 68a on the 6800 when left out, whatever the default shown, which is the Apple II's."
               },
               "gime": {
                 "enum": [
@@ -2834,7 +2860,7 @@
               },
               "sdkRoms": {
                 "type": "string",
-                "description": "Directory of the SDK's ROM sources to debug instead of the copy beside the debug host, so breakpoints set in those files bind: the Apple II's Roms directory (BlockController.rom.asm, AppleSoft, Microsoft6502Basic, System, IntegerBasic, DiskII, Dos), the TRS-80's (Level2.asm, Level1.asm, CharacterGenerator.asm, Model3.asm, Model4PBoot.asm, Model2Boot.asm and their character generators), the Color Computer's (ColorBasic.asm, ExtendedBasic.asm, DiskBasic.asm and Coco3.asm), the PET's (Basic/Basic1.asm, Basic2.asm and Basic4.asm, Basic1/Editor1.asm and Kernal1.asm, Basic2/Editor2.asm and Kernal2.asm, Basic4/Editor4.asm and Kernal4.asm, CharacterGenerator.asm and PetEquates.asm, with Microsoft6502Basic beside it as in the SDK), the VIC-20's (Vic20/Basic.asm, Kernal.asm and CharacterGenerator.asm, in the PET's directory or given as that folder), the Kaypro II's (Kaypro2.asm, Kaypro2CharacterGenerator.asm and MBASIC's modules in Mbasic), the Altair 8800's (Dbl.asm and Mbl.asm, which the PROMs are also built from), the BBC Micro's (Mos.asm, BbcBasic.asm, Dnfs.asm and Saa5050.asm, with their Mos, Basic and Dnfs folders), or the Atari's (its OS, floating point package, Atari BASIC and the 810's firmware)."
+                "description": "Directory of the SDK's ROM sources to debug instead of the copy beside the debug host, so breakpoints set in those files bind: the Apple II's Roms directory (BlockController.rom.asm, AppleSoft, Microsoft6502Basic, System, IntegerBasic, DiskII, Dos), the TRS-80's (Level2.asm, Level1.asm, CharacterGenerator.asm, Model3.asm, Model4PBoot.asm, Model2Boot.asm and their character generators), the Color Computer's (ColorBasic.asm, ExtendedBasic.asm, DiskBasic.asm and Coco3.asm), the PET's (Basic/Basic1.asm, Basic2.asm and Basic4.asm, Basic1/Editor1.asm and Kernal1.asm, Basic2/Editor2.asm and Kernal2.asm, Basic4/Editor4.asm and Kernal4.asm, CharacterGenerator.asm and PetEquates.asm, with Microsoft6502Basic beside it as in the SDK), the VIC-20's (Vic20/Basic.asm, Kernal.asm and CharacterGenerator.asm, in the PET's directory or given as that folder), the Kaypro II's (Kaypro2.asm, Kaypro2CharacterGenerator.asm and MBASIC's modules in Mbasic), the Altair 8800's (Dbl.asm and Mbl.asm, which the PROMs are also built from), the BBC Micro's (Mos.asm, BbcBasic.asm, Dnfs.asm and Saa5050.asm, with their Mos, Basic and Dnfs folders), the Atari's (its OS, floating point package, Atari BASIC and the 810's firmware), or the Model 400's (Monitor65A.asm, Boot.asm and Monitor68A2.asm, which the PROMs are built from where romDirectory has no image)."
               },
               "breakpoints": {
                 "type": "array",

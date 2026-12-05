@@ -305,11 +305,13 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 : machine === "c64" ? (standard === "pal" ? "Commodore 64 (PAL)" : "Commodore 64")
                                     : machine === "bbc" ? `BBC Micro ${model ?? "Model B"}`
                                         : machine === "atari800" ? model ?? "Atari 800"
-                                            : machine === "altair" ? "Altair 8800" : model ?? "Apple IIe";
+                                            : machine === "altair" ? "Altair 8800"
+                                                : machine === "osi400" ? `OSI Model 400 (${model ?? "6502"})` : model ?? "Apple IIe";
                     // The Model III and 4 have white phosphor like the Model I, as the Altair's ADM-3A terminal and the
                     // PET 2001's screen do; the Model II's and the Kaypro II's are green, like the IIe's. The Kaypro II's model is
                     // its title.
-                    const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "pet" ? "trs80-model1"
+                    const phosphor = machine === "trs80-model1" || machine === "trs80-model3" || machine === "altair" || machine === "osi400"
+                        || machine === "pet" ? "trs80-model1"
                         : machine === "apple1" || machine === "coco" ? machine
                             : machine === "bbc" || machine === "atari800" || machine === "vic20" || machine === "c64" ? "coco" : "apple2";
                     // The screen glows in the machine's phosphor while it runs, and goes dark when it stops.
@@ -385,8 +387,9 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                                 }
                             } else if (typeof input === "object" && input !== null && "command" in input && input.command === "clearScreen") {
                                 if (displaySession !== undefined) {
-                                    // The Apple-1's CLEAR SCREEN button, or the Altair terminal's.
-                                    const clear = displaySession.configuration.machine === "altair" ? "altair" : "apple1";
+                                    // The Apple-1's CLEAR SCREEN button, or the Altair's or Model 400's terminal's.
+                                    const machine = displaySession.configuration.machine;
+                                    const clear = machine === "altair" || machine === "osi400" ? machine : "apple1";
                                     void displaySession.customRequest(`${clear}/clearScreen`).then(undefined, showError);
                                 }
                             } else if (typeof input === "object" && input !== null && "command" in input && input.command === "sound"

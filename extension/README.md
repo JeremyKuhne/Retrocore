@@ -1,7 +1,7 @@
 # Retrocore Assembly and Debugger
 
 Native Retrocore assembly highlighting, language features and source debugging on
-the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, and the MITS Altair 8800 in one extension. Highlighting is declarative and needs no C# process,
+the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800 and the Ohio Scientific Model 400 in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
 which starts when a `retrocore-asm` document opens; see
@@ -117,7 +117,7 @@ The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists eac
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102 (from your ROM), Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, and the Kaypro II. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the OSI Model 400 (6502) and (6800), and the Kaypro II. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -1191,6 +1191,29 @@ settings for each version, and covers the hardware.
 A launch with `disks` starts at DBL's `$FF00`, which boots the disk in drive 0, such as
 CP/M 2.2 (with `"upperCase": true`). The drives are in Retro Devices, where disks go in
 and out and a disk CP/M has changed is saved back to its image.
+
+## Debugging on the Ohio Scientific Model 400
+
+`"machine": "osi400"` debugs an Ohio Scientific Model 400 Superboard, a single board with 1 KB of RAM, an ACIA with a
+terminal, and OSI's serial monitor in a 1702A PROM, with the same source debugging, cycle counts and `Keeps:` checks.
+The machine is configured by:
+
+- `model`: the CPU, `6502` (the default, OSI's 414A kit) or `6800` (the 415A kit);
+- `monitor`: the monitor PROM, the 6502's `65a`, or the 6800's `68a` (the 68A 8K at `$FE00`, the default) or `68a2`
+  (the same monitor at `$FF00`);
+- `bootProm`: on the 6502, OSI's H/D/M boot PROM at `$FF00`;
+- `pia`: the optional PIA at `$FD00`;
+- `baudRate`: the ACIA's, 1 to 9600 (the default);
+- `romDirectory`: PROM images in place of the SDK's builds (`65A_FE00.bin`, `65A_boot_FF00.bin` and `68A2.bin`),
+  `RETROCORE_OSI_ROMS` by default.
+
+A launch stops at the reset entry, the monitor's or with `bootProm` the boot PROM's, in its SDK source. A program (`source` or `program`, loaded at `$0200`
+by default) starts there once the monitor has set up the ACIA, and must fit in `$0000`-`$03FF` or a mirror of it; it can print through the
+monitor's `WriteCharacter` (`$FE0B` on the 6502, `$FE88` in the 68A 8K). The 6800's call stack follows `JSR`, `BSR`,
+`SWI` and interrupts; a step over `WAI` goes on through the wait for now, and a later change makes it stop there. The exception filters stop at the 6502's `BRK` or
+the 6800's `SWI`. The panel shows the 80x24 terminal with the ADM-3A's controls, as the Altair's does, and the key bar
+has **Esc**, **Reset** and **Clear Screen**. [The Model 400 guide](../docs/Osi400.md) has the hardware and the
+monitors' commands.
 
 ## Debugging on the TRS-80 Color Computer
 

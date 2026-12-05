@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.M6800;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -73,11 +74,15 @@ internal sealed partial class DebugSession
     ///  On the Model III family, whether the launched machine has a BASIC thread: the Model III's and Model 4's BASIC
     ///  does when its ROM is one the SDK's source builds; the 4P's boot ROM has none.
     /// </param>
+    /// <param name="cpu">
+    ///  On the Model 400, the launched machine's CPU, whose break instruction the filter stops at.
+    /// </param>
     /// <returns>The filters.</returns>
     internal static (string Filter, string Label, string Description, bool Default)[] ExceptionFilters(
         string? machine,
         bool contracts = true,
-        bool basic = true)
+        bool basic = true,
+        string? cpu = null)
     {
         (string, string, string, bool) reset = (
             MachineResetFilter,
@@ -103,6 +108,12 @@ internal sealed partial class DebugSession
             BrkFilter,
             "BRK instructions",
             "Stops before a 6502 BRK runs that is not an SOS call, and at SOS's debug call, BRK $FE.",
+            true);
+
+        (string, string, string, bool) swi = (
+            BrkFilter,
+            "SWI instructions",
+            "Stops before a 6800 SWI runs.",
             true);
 
         (string, string, string, bool) scanline = (
@@ -147,6 +158,9 @@ internal sealed partial class DebugSession
 
             // The Altair has no ROM, BASIC or break instruction to stop in.
             DebugMachines.Altair => [reset, .. checks],
+
+            // The Model 400's monitors have no BASIC; its 6502 breaks with BRK and its 6800 with SWI.
+            DebugMachines.Osi400 => cpu == M6800Isa.Name ? [reset, swi, .. checks] : [reset, brk, .. checks],
 
             // BASIC and the MOS raise their errors with BRK.
             DebugMachines.Bbc => [reset, bbcBrk, .. checks, .. BasicFilters],

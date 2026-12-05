@@ -199,4 +199,44 @@ public sealed class LaunchRomsTests
 
         static string Rom(IReadOnlyList<HardwareRow> rows) => rows.Single(row => row.Id == "rom").Value;
     }
+
+    /// <summary>
+    ///  <c>roms</c> <c>sdk</c> builds the Color Computer's and the Kaypro II's ROMs from the SDK's sources, even with a
+    ///  <c>romDirectory</c> that, holding no chips, refuses the launch without it, and the Machine view's ROM row says
+    ///  so. The CoCo's disk controller builds Disk BASIC when its dump is not beside the machine's.
+    /// </summary>
+    [TestMethod]
+    public void SdkForcesTheBuildOnTheCocoAndKaypro()
+    {
+        string empty = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(empty);
+        try
+        {
+            Action coco = () => CocoDebugTarget.Launch(Args(sdk: false));
+            coco.Should().Throw<ArgumentException>().WithMessage("bas12.rom is missing; romDirectory needs*");
+            CocoDebugTarget target = CocoDebugTarget.Launch(Args(sdk: true));
+            target.SdkRoms.Should().BeTrue();
+            Rom(target.Hardware()).Should().Be("Color BASIC 1.2, Extended Color BASIC 1.1, from the SDK's sources");
+            target.Machine.Bus.DiskController.Should().NotBeNull("Disk BASIC is built when its dump is not there");
+
+            Action kaypro = () => KayproDebugTarget.Launch(Args(sdk: false));
+            kaypro.Should().Throw<ArgumentException>().WithMessage("81-149c.u47 is missing; romDirectory*");
+            KayproDebugTarget kayproTarget = KayproDebugTarget.Launch(Args(sdk: true));
+            kayproTarget.SdkRoms.Should().BeTrue();
+            Rom(kayproTarget.Hardware()).Should().Be("Monitor ROM 81-149C (2K), from the SDK's sources");
+        }
+        finally
+        {
+            Directory.Delete(empty);
+        }
+
+        JsonObject Args(bool sdk)
+        {
+            JsonObject args = new() { ["romDirectory"] = empty, ["diskController"] = true };
+            if (sdk) { args["roms"] = "sdk"; }
+            return args;
+        }
+
+        static string Rom(IReadOnlyList<HardwareRow> rows) => rows.Single(row => row.Id == "rom").Value;
+    }
 }

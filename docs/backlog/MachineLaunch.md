@@ -27,9 +27,11 @@ one its tests use (such as `c64-roms/extract`), used when the dumps load from it
 refuses. A chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's build under `auto`,
 so a folder holding some of a machine's sets and not others serves the ones it holds.
 
-- **Done:** the PET, the VIC-20 and the 64 (phase C4f of the [Commodore plan](Commodore.md)).
-- **To follow:** the Apple II family, the Apple III, the Apple-1, the TRS-80 Model I, III, 4 and II families, the Color
-  Computer, the Kaypro II, the BBC Micro, the Atari 400 and 800, and the Altair 8800's PROMs, each with its tests and DAP
+- **Done:** the PET, the VIC-20 and the 64 (phase C4f of the [Commodore plan](Commodore.md)); the Color Computer, from
+  `coco-roms/extract`, with its disk controller's and RS-232 Pak's ROMs found beside the machine's whatever `roms` says,
+  as the Commodores' drives are; and the Kaypro II, from the `kaypro` folder its tests use.
+- **To follow:** the Apple II family, the Apple III, the Apple-1, the TRS-80 Model I, III, 4 and II families, the BBC
+  Micro, the Atari 400 and 800, and the Altair 8800's PROMs, each with its tests and DAP
   scripts passing no `romDirectory` of their own and `roms` where they need one kind. Each machine keeps its own variable
   and folder; the Model 100, whose ROM has no SDK source, takes `roms` only as `dumps`.
 

@@ -995,8 +995,8 @@ export const machines: readonly Machine[] = [
             }
         ]
     },
-    // The Kaypro II boots CP/M 2.2 from drive A, with its monitor ROM a dump from romDirectory (or
-    // RETROCORE_KAYPRO_ROMS) or the SDK's build.
+    // The Kaypro II boots CP/M 2.2 from drive A, with its monitor ROM a dump or the SDK's build, as the launch's
+    // roms option chooses.
     {
         id: "kaypro2",
         label: "Kaypro II",

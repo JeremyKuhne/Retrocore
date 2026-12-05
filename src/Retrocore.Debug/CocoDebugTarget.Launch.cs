@@ -13,17 +13,23 @@ namespace Retrocore.Debug;
 
 internal sealed partial class CocoDebugTarget
 {
+    // The machine's variable and its folder in the cache, as its tests use them.
+    private const string RomVariable = "RETROCORE_COCO_ROMS";
+    private const string RomFolder = "coco-roms/extract";
+
     /// <summary>
     ///  Launches a Color Computer from a launch request's arguments.
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are the dumps in <c>romDirectory</c> (or <c>RETROCORE_COCO_ROMS</c>) under MAME's names, such as
-    ///   <c>bas12.rom</c>, <c>extbas11.rom</c>, <c>coco3.rom</c> and <c>disk11.rom</c>, in the directory or its
-    ///   <c>coco</c>, <c>coco2b</c>, <c>coco3</c>, <c>coco_fdc</c> and <c>coco_rs232</c> folders. Without either, or
-    ///   with either blank, every model's ROMs are built from the SDK's sources. With <c>rs232Pak</c>, the pak's
-    ///   terminal ROM is its dump, <c>deluxe_rs-232_program_pak_1983_26-2226_tandy.rom</c>, when it is with the other
-    ///   dumps, and otherwise built from <c>Rs232Pak.asm</c>.
+    ///   The ROMs are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule:
+    ///   <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_COCO_ROMS</c> or the cache's <c>coco-roms/extract</c>,
+    ///   each holding the dumps under MAME's names, such as <c>bas12.rom</c>, <c>extbas11.rom</c> and
+    ///   <c>coco3.rom</c>, in the folder or its <c>coco</c>, <c>coco2b</c>, <c>coco3</c>, <c>coco_fdc</c> and
+    ///   <c>coco_rs232</c> folders. The cartridges' ROMs, Disk BASIC's (<c>disk10.rom</c> or <c>disk11.rom</c>) and
+    ///   with <c>rs232Pak</c> the pak's (<c>deluxe_rs-232_program_pak_1983_26-2226_tandy.rom</c>), are their dumps
+    ///   when they are in the folder the dumps are looked for in (<see cref="LaunchRoms.Folder"/>), whatever
+    ///   <c>roms</c> says, and otherwise built from <c>DiskBasic.asm</c> and <c>Rs232Pak.asm</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -78,72 +84,71 @@ internal sealed partial class CocoDebugTarget
             GimeRevision = gime
         };
 
-        // A blank romDirectory, as ${env:RETROCORE_COCO_ROMS} gives when it is not set, names no dumps.
-        string? directory = args.String("romDirectory");
-        if (string.IsNullOrWhiteSpace(directory))
-        {
-            directory = Environment.GetEnvironmentVariable("RETROCORE_COCO_ROMS");
-        }
+        string? sdkRoms = args.String("sdkRoms");
+        string sdk = CocoSdkModules.SdkDirectory(sdkRoms is null ? null : Path.GetFullPath(sdkRoms));
+        (CocoRoms roms, string? directory) = LaunchRoms.Choose(
+            args,
+            RomVariable,
+            RomFolder,
+            dumps => LaunchRoms.Load(() => CocoRoms.Load(model, dumps, color, extended), "the Color Computer ROM dumps"),
+            () => BuildRoms(model, sdk, color, extended));
 
-        if (string.IsNullOrWhiteSpace(directory)) { directory = null; }
-        CocoRoms roms;
+        // The cartridges' ROMs, Disk BASIC's and the RS-232 Pak's, are the dumps beside the machine's when they are
+        // there, whichever ROMs the machine runs, and otherwise built from their sources like the other ROMs.
+        string? cartridges = directory ?? LaunchRoms.Folder(args, RomVariable, RomFolder);
         CocoDiskController? disk = null;
         string?[] disks = args.ImagePaths("disks", "game.dsk");
-        if (directory is null)
+        if (args.Bool("diskController") ?? disks.Length != 0)
         {
-            // Without dumps, the ROMs are built from the SDK's sources: Color, Extended and Disk BASIC, or the
-            // CoCo 3's ROM.
-            string? sdkRoms = args.String("sdkRoms");
-            string sdk = CocoSdkModules.SdkDirectory(sdkRoms is null ? null : Path.GetFullPath(sdkRoms));
-            if (model == CocoModel.Coco3)
-            {
-                roms = CocoRoms.ForCoco3(CocoSdkModules.AssembleCoco3(sdk).Image);
-            }
-            else
-            {
-                AssemblyResult colorBasic = CocoSdkModules.AssembleColorBasic(Path.Join(sdk, "ColorBasic.asm"), color);
-                ReadOnlySpan<byte> extendedBasic = extended == 0
-                    ? []
-                    : CocoSdkModules.AssembleExtendedBasic(Path.Join(sdk, "ExtendedBasic.asm"), extended).Sections[0].Bytes.Span;
-
-                roms = CocoRoms.ForCoco12(colorBasic.Sections[0].Bytes.Span, extendedBasic);
-            }
-
-            if (args.Bool("diskController") ?? disks.Length != 0)
-            {
-                int version = Version(args.String("diskBasic") ?? "1.1", "diskBasic", "1.0", "1.1");
-                disk = new(CocoSdkModules.AssembleDiskBasic(Path.Join(sdk, "DiskBasic.asm"), version).Sections[0].Bytes.Span);
-            }
-
-            CocoDebugTarget sdkTarget = Finish(args, configuration, roms, disk, disks, Rs232PakRom(args, sdk));
-            sdkTarget.SdkRoms = true;
-            return sdkTarget;
+            int version = Version(args.String("diskBasic") ?? "1.1", "diskBasic", "1.0", "1.1");
+            disk = new(DiskBasicRom(cartridges, version, sdk));
         }
 
-        try
+        byte[]? rs232Rom = null;
+        if (args.Bool("rs232Pak") ?? false)
         {
-            roms = CocoRoms.Load(model, directory, color, extended);
-            if (args.Bool("diskController") ?? disks.Length != 0)
+            if (cartridges is not null)
             {
-                int version = Version(args.String("diskBasic") ?? "1.1", "diskBasic", "1.0", "1.1");
-                disk = new(CocoRoms.LoadDiskBasic(directory, version));
+                rs232Rom = LaunchRoms.Load(() => CocoRoms.LoadRs232Pak(cartridges), "the RS-232 Pak's ROM dump");
+            }
+
+            rs232Rom ??= Rs232PakRom(args, sdk);
+        }
+
+        CocoDebugTarget target = Finish(args, configuration, roms, disk, disks, rs232Rom);
+        target.SdkRoms = directory is null;
+        return target;
+    }
+
+    // The machine's own ROMs built from the SDK's sources: Color and Extended BASIC, or the CoCo 3's ROM.
+    private static CocoRoms BuildRoms(CocoModel model, string sdk, int color, int extended)
+    {
+        if (model == CocoModel.Coco3) { return CocoRoms.ForCoco3(CocoSdkModules.AssembleCoco3(sdk).Image); }
+
+        AssemblyResult colorBasic = CocoSdkModules.AssembleColorBasic(Path.Join(sdk, "ColorBasic.asm"), color);
+        ReadOnlySpan<byte> extendedBasic = extended == 0
+            ? []
+            : CocoSdkModules.AssembleExtendedBasic(Path.Join(sdk, "ExtendedBasic.asm"), extended).Sections[0].Bytes.Span;
+
+        return CocoRoms.ForCoco12(colorBasic.Sections[0].Bytes.Span, extendedBasic);
+    }
+
+    // Disk BASIC's ROM: its dump in a folder when it is there, else built from DiskBasic.asm.
+    private static byte[] DiskBasicRom(string? folder, int version, string sdk)
+    {
+        if (folder is not null)
+        {
+            try
+            {
+                return LaunchRoms.Load(() => CocoRoms.LoadDiskBasic(folder, version), "the Color Computer ROM dumps");
+            }
+            catch (ArgumentException exception) when (exception.InnerException is FileNotFoundException)
+            {
+                // Not there: built from its source, as with no folder.
             }
         }
-        catch (FileNotFoundException exception)
-        {
-            throw new ArgumentException($"{exception.FileName} is missing; romDirectory needs the Color Computer ROM dumps.");
-        }
 
-        // The pak's ROM is the dump when it is there, and otherwise built from its source like the other ROMs.
-        byte[]? rs232Rom = args.Bool("rs232Pak") ?? false ? CocoRoms.LoadRs232Pak(directory) : null;
-        if (rs232Rom is null && (args.Bool("rs232Pak") ?? false))
-        {
-            string? sdkRoms = args.String("sdkRoms");
-            string sdk = CocoSdkModules.SdkDirectory(sdkRoms is null ? null : Path.GetFullPath(sdkRoms));
-            rs232Rom = Rs232PakRom(args, sdk);
-        }
-
-        return Finish(args, configuration, roms, disk, disks, rs232Rom);
+        return CocoSdkModules.AssembleDiskBasic(Path.Join(sdk, "DiskBasic.asm"), version).Sections[0].Bytes.ToArray();
     }
 
     // The RS-232 Pak's ROM built from Rs232Pak.asm when the launch fits the pak, or null.

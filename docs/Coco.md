@@ -274,9 +274,14 @@ the patches' source.
 
 Debugging steps into these sources wherever the BASICs run, and into `Rs232Pak.asm` while the pak's ROM has the
 slot—whether every model's ROMs (disk controller and pak included) are
-built from the SDK sources by default or loaded from matching dumps under MAME's names: `romDirectory`, or `RETROCORE_COCO_ROMS`, in the directory itself or its `coco`, `coco2b`, `coco3`,
-`coco_fdc` and `coco_rs232` folders. A blank `romDirectory`, as `${env:RETROCORE_COCO_ROMS}` gives when the variable is not set,
-names no dumps.
+built from the SDK sources or loaded from matching dumps under MAME's names. The launch's `roms` option chooses, by the
+rule every machine follows: `sdk` builds them; otherwise `romDirectory`, else `RETROCORE_COCO_ROMS`, names a folder
+that must hold the dumps, in the folder itself or its `coco`, `coco2b`, `coco3`, `coco_fdc` and `coco_rs232` folders;
+without either, the cache's `coco-roms/extract` (under `RETROCORE_CACHE` or `~/Retrocore`) is used when the model's
+dumps load from it, and otherwise `auto` (the default) builds them and `dumps` refuses the launch. A blank
+`romDirectory`, as `${env:RETROCORE_COCO_ROMS}` gives when the variable is not set, names no dumps. The disk
+controller's Disk BASIC and the pak's terminal ROM are cartridges: each is its dump when it is in the folder the dumps
+are looked for in, whatever `roms` says, and otherwise built from its source.
 
 | Model | Files |
 | --- | --- |

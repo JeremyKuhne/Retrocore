@@ -1239,9 +1239,9 @@ Color, Extended and Disk BASIC are the SDK sources `ColorBasic.asm`, `ExtendedBa
 and `DiskBasic.asm`, the CoCo 3's ROM is those with its patches and `Coco3.asm`, and the RS-232 Pak's terminal
 ROM is `Rs232Pak.asm`, so every model needs nothing else, disk controller and pak included, and debugging steps into the
 sources, on a CoCo 3 in the copy of its ROM it runs from RAM. Every model runs `.colorbasic.bas`
-files on the BASIC thread with `basic`, the CoCo 3 on Super Extended Color BASIC. Dumps from `romDirectory`
-or `RETROCORE_COCO_ROMS`, under MAME's names (such as `coco3.rom`), replace the sources'
-ROMs when given. A program
+files on the BASIC thread with `basic`, the CoCo 3 on Super Extended Color BASIC. `roms` chooses between
+the SDK's build and MAME's dumps (such as `coco3.rom`), from `romDirectory`, `RETROCORE_COCO_ROMS` or the
+cache's `coco-roms/extract`; by default the dumps when they are there. A program
 (`source` or `program`, loaded at `$3000` by default) runs after BASIC has started for
 `bootSeconds` (2 by default); [the sample](../sample/coco/hello.asm) prints through
 Color BASIC's `CHROUT` vector.
@@ -1534,9 +1534,10 @@ the [Model III, 4 and II guide](../docs/Trs80Model3And2.md) for what is emulated
 with the same source debugging, cycle counts, `Keeps:` checks and I/O port watchpoints as
 the other Z80 machines. Without dumps it runs the SDK's builds of its monitor ROM and
 character generator (`Kaypro2.asm` and `Kaypro2CharacterGenerator.asm`; `sdkRoms` names
-another copy's directory); `romDirectory` or `RETROCORE_KAYPRO_ROMS` can hold MAME's dumps instead,
-`81-149c.u47` (or `81-149c.rom`) and `81-146.u43` (or `81-146a.bin`), in the directory
-or its `kayproii` folder, and `rom` names another monitor dump there. The options are:
+another copy's directory); `roms` chooses between that build and MAME's dumps,
+`81-149c.u47` (or `81-149c.rom`) and `81-146.u43` (or `81-146a.bin`), from `romDirectory`,
+`RETROCORE_KAYPRO_ROMS` or the cache's `kaypro` folder, in the folder or its `kayproii`
+folder; by default the dumps when they are there. `rom` names another monitor dump there. The options are:
 
 - `disks`: images for drive A, then drive B: raw `.img` (or `.dsk`), IMD or DMK images
   of single-sided double-density 5.25-inch disks; changes save as `.img` or DMK;

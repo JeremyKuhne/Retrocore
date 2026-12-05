@@ -9,9 +9,9 @@
 // BASIC file on the BASIC thread, and one on the CoCo 3's Super Extended BASIC, with ON ERR; then boots a
 // CoCo 2 with the disk controller to Disk Extended Color BASIC, saves and lists a program on a disk, stops in the
 // sample with its call stack, sends text into the RS-232 Pak's terminal and into a 6809 loop on the serial I/O port,
-// and boots a CoCo 3 to its 80-column screen. Those last parts run on the ROM dumps in
-// RETROCORE_COCO_ROMS, or %USERPROFILE%\Retrocore\coco-roms\extract, when they are there, and otherwise on the
-// sources, launched with a blank romDirectory as ${env:RETROCORE_COCO_ROMS} gives when it is not set.
+// and boots a CoCo 3 to its 80-column screen. The first parts ask for the SDK's build (roms sdk); the last parts run
+// on the ROMs the debug host chooses, MAME's dumps from RETROCORE_COCO_ROMS or the cache's coco-roms/extract when they
+// are there, else the SDK's build, and check only what the two share.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync, rmSync } from "node:fs";
@@ -21,12 +21,6 @@ import assert from "node:assert/strict";
 import { startDap } from "./DapClient.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-const romDirectory = process.env.RETROCORE_COCO_ROMS
-    ?? join(process.env.RETROCORE_CACHE ?? join(process.env.USERPROFILE ?? "", "Retrocore"), "coco-roms", "extract");
-
-const dumps = existsSync(romDirectory);
-const roms = dumps ? romDirectory : "";                         // the last parts' romDirectory: blank for the sources
-const fromSources = dumps ? "" : ", from the SDK's sources";
 const sdkRoms = join(root, "src", "Retrocore.Machines.Coco", "Roms");
 const colorBasic = join(sdkRoms, "ColorBasic.asm");
 const extendedBasic = join(sdkRoms, "ExtendedBasic.asm");
@@ -39,8 +33,6 @@ const recoveryId = `test-coco-${randomUUID()}`;
 const journal = join(process.env.RETROCORE_LOCAL_DATA
     ?? join(process.env.LOCALAPPDATA ?? join(process.env.HOME ?? "", ".local", "share"), "Retrocore"), "Recovery", recoveryId);
 
-// The host takes RETROCORE_COCO_ROMS when a launch names no dumps, so the source's part must not see it.
-delete process.env.RETROCORE_COCO_ROMS;
 const { request, event, events, fail, close, failure } = startDap(root);
 let last = "";
 const timeout = setTimeout(() => fail(new Error(`Color Computer DAP integration timed out; the screen was:
@@ -90,7 +82,7 @@ async function launch(args, filters) {
     events.length = 0;
     phase("launching");
     await request("setExceptionBreakpoints", { filters: filters ?? [] });
-    await request("launch", { machine: "coco", romDirectory: roms, stopOnEntry: false, speed: "max", sound: "off", ...args });
+    await request("launch", { machine: "coco", stopOnEntry: false, speed: "max", sound: "off", ...args });
     await request("configurationDone");
     phase("configured");
 }
@@ -165,7 +157,7 @@ try {
     const chrout = sampleLines.findIndex(line => line.trim() === "jsr [CHROUT]") + 1;
     events.length = 0;
     await request("launch", {
-        machine: "coco", model: "coco2", sdkRoms, source: hello, stopOnEntry: true, speed: "max", sound: "off"
+        machine: "coco", model: "coco2", sdkRoms, roms: "sdk", source: hello, stopOnEntry: true, speed: "max", sound: "off"
     });
     assert.equal((await request("setBreakpoints", { source: { path: hello }, breakpoints: [{ line: chrout }] })).breakpoints[0].verified, true);
     await request("setExceptionBreakpoints", { filters: [] });
@@ -226,7 +218,7 @@ try {
     // goes into DVEC3 in DiskBasic.asm.
     events.length = 0;
     await request("launch", {
-        machine: "coco", model: "coco2", sdkRoms, source: hello, disks: [disk], stopOnEntry: true, speed: "max", sound: "off"
+        machine: "coco", model: "coco2", sdkRoms, roms: "sdk", source: hello, disks: [disk], stopOnEntry: true, speed: "max", sound: "off"
     });
     assert.equal((await request("setBreakpoints", { source: { path: hello }, breakpoints: [{ line: chrout }] })).breakpoints[0].verified, true);
     await request("setExceptionBreakpoints", { filters: [] });
@@ -252,7 +244,7 @@ try {
     // JSR [CHROUT] steps into PUTCHR in the CoCo 3's build of ColorBasic.asm, and stepping out comes back.
     events.length = 0;
     await request("launch", {
-        machine: "coco", model: "coco3", sdkRoms, source: hello, stopOnEntry: true, speed: "max", sound: "off"
+        machine: "coco", model: "coco3", sdkRoms, roms: "sdk", source: hello, stopOnEntry: true, speed: "max", sound: "off"
     });
     assert.equal((await request("setBreakpoints", { source: { path: hello }, breakpoints: [{ line: chrout }] })).breakpoints[0].verified, true);
     await request("setExceptionBreakpoints", { filters: [] });
@@ -304,7 +296,7 @@ try {
     // The CoCo 3 on the SDK's ROM switches to 80 columns.
     events.length = 0;
     await request("setExceptionBreakpoints", { filters: [] });
-    await request("launch", { machine: "coco", model: "coco3", sdkRoms, stopOnEntry: false, speed: "max", sound: "off" });
+    await request("launch", { machine: "coco", model: "coco3", sdkRoms, roms: "sdk", stopOnEntry: false, speed: "max", sound: "off" });
     await request("configurationDone");
     await prompt(text => text.includes("EXTENDED COLOR BASIC 2.0") && /\nOK/.test(text), "the CoCo 3's OK from the SDK's ROM");
     await type("WIDTH 80\r");
@@ -314,7 +306,7 @@ try {
     // A Color BASIC file launched on the BASIC thread: it stops on the first statement, steps through colons, stops in
     // a GOSUB with the GOSUB's frame below it, shows the variables and the FOR loop, and stops at STOP.
     events.length = 0;
-    await request("launch", { machine: "coco", model: "coco2", sdkRoms, basic: program, stopOnEntry: true, speed: "max", sound: "off" });
+    await request("launch", { machine: "coco", model: "coco2", sdkRoms, roms: "sdk", basic: program, stopOnEntry: true, speed: "max", sound: "off" });
     await request("setExceptionBreakpoints", { filters: [] });
     await request("configurationDone");
     await stopped("entry");
@@ -376,7 +368,7 @@ try {
     // A false IF steps to its ELSE, which IF runs without the statement loop; ABS ($FF $82) is no REM, so STOP is a
     // statement of its own; and Set Next Statement to line 256, whose number's low byte is zero, runs B=1 first.
     events.length = 0;
-    await request("launch", { machine: "coco", model: "coco2", sdkRoms, basic: branches, stopOnEntry: true, speed: "max", sound: "off" });
+    await request("launch", { machine: "coco", model: "coco2", sdkRoms, roms: "sdk", basic: branches, stopOnEntry: true, speed: "max", sound: "off" });
     await request("setExceptionBreakpoints", { filters: [] });
     await request("configurationDone");
     await stopped("entry");
@@ -406,7 +398,7 @@ try {
     // The CoCo 3 runs its BASIC from its ROM's copy in RAM: a Super Extended BASIC file stops on WIDTH, steps, stops
     // in a GOSUB with its frame, and stops on an error ON ERR takes, and on one it does not, on the 40-column screen.
     events.length = 0;
-    await request("launch", { machine: "coco", model: "coco3", sdkRoms, basic: superBasic, stopOnEntry: true, speed: "max", sound: "off" });
+    await request("launch", { machine: "coco", model: "coco3", sdkRoms, roms: "sdk", basic: superBasic, stopOnEntry: true, speed: "max", sound: "off" });
     await request("setExceptionBreakpoints", { filters: [] });
     await request("configurationDone");
     await stopped("entry");
@@ -445,7 +437,9 @@ try {
     assert.deepEqual(Object.keys(hardware), ["model", "cpu", "rom", "memory", "video", "cassette", "cartridge", "disk", "serial"]);
     assert.equal(hardware.serial.value, "Serial I/O to a printer at 600 baud");
     assert.deepEqual(hardware.serial.devices, ["serial"]);
-    assert.equal(hardware.rom.value, `Color BASIC 1.2, Extended Color BASIC 1.1${fromSources}`);
+    // The dumps and the SDK's build are the same chips; only the row's end says which.
+    assert.match(hardware.rom.value, /^Color BASIC 1\.2, Extended Color BASIC 1\.1(, from the SDK's sources)?$/);
+    const fromSdk = hardware.rom.value.endsWith(", from the SDK's sources");
     assert.equal(hardware.model.value, "Color Computer 2");
     assert.equal(hardware.memory.value, "64 KB");
     assert.equal(hardware.disk.value, "WD1793, Disk Extended Color BASIC 1.1");
@@ -519,7 +513,7 @@ try {
     const jsr = lines.findIndex(line => line.trim() === "jsr [CHROUT]") + 1;
     const bsr = lines.findIndex(line => line.trim() === "bsr SHOW") + 1;
     events.length = 0;
-    await request("launch", { machine: "coco", romDirectory: roms, model: "coco2", source: hello, stopOnEntry: true, speed: "max", sound: "off" });
+    await request("launch", { machine: "coco", model: "coco2", source: hello, stopOnEntry: true, speed: "max", sound: "off" });
     assert.equal((await request("setBreakpoints", { source: { path: hello }, breakpoints: [{ line: jsr }] })).breakpoints[0].verified, true);
     await request("setExceptionBreakpoints", { filters: [] });
     await request("configurationDone");
@@ -603,7 +597,7 @@ try {
     await request("disconnect");
     console.log("Color Computer DAP passed: stepping from the 6809 sample into ColorBasic.asm, ExtendedBasic.asm, DiskBasic.asm and "
         + "Coco3.asm and out, a Color BASIC program on the BASIC thread and a Super Extended BASIC one with ON ERR on the CoCo 3's, Disk Extended Color BASIC saving and listing a program on a disk that says what changed, reverts and undoes, is kept for the next launch, and saves to its image and as DMK, a breakpoint in the sample "
-        + `with its call stack and step out, text sent into the RS-232 Pak's terminal and what it sends watched, text sent into a 6809 loop on the serial I/O port, and a CoCo 3 at 80 columns, ${dumps ? `the last parts on the dumps in ${romDirectory}` : "all from the SDK's sources"}.`);
+        + `with its call stack and step out, text sent into the RS-232 Pak's terminal and what it sends watched, text sent into a 6809 loop on the serial I/O port, and a CoCo 3 at 80 columns, ${fromSdk ? "all from the SDK's sources" : "the last parts on MAME's dumps"}.`);
 } finally {
     clearTimeout(timeout);
     close();

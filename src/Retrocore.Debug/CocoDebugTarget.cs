@@ -271,6 +271,16 @@ internal sealed partial class CocoDebugTarget
             // BASIC's hooks where the CoCo 3's build puts them, which its start-up copies into RAM at the same places.
             _basicRom = ColorBasicRom(rom.ColorBasic.Symbols);
             SetCassetteStarts(rom.ExtendedBasic.Symbols);
+
+            // A missing ON ERR or ON BRK line raises ?UL ERROR past ERROR's hook, the patch to ERROR20.
+            if (_basicRom is { } basic && rom.Coco3.Symbols.TryGetValue("ONTRAP_UL_RAISE", out long raise))
+            {
+                _unhookedError = (ushort)raise;
+                _basicRom = basic with
+                {
+                    Stops = new Dictionary<ushort, string>(basic.Stops) { [_unhookedError] = BasicRom.UnhookedError }
+                };
+            }
         }
 
         string source = Path.Join(sdk, "ColorBasic.asm");

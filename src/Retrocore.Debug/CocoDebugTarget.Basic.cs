@@ -55,6 +55,10 @@ internal sealed partial class CocoDebugTarget
     // XVEC20_RUN, where Extended BASIC's loop fetches a statement's first character and runs it.
     private ushort _cassetteRun;
 
+    // ONTRAP_UL_RAISE, where the CoCo 3 raises ?UL ERROR for a missing ON ERR or ON BRK line past ERROR's hook; none
+    // on a CoCo 1 or 2.
+    private ushort _unhookedError;
+
     /// <inheritdoc/>
     public BasicDialect? Basic => Coco3
         ? BasicDialect.SuperExtendedColorBasicWith(DiskBasicVersion)
@@ -137,14 +141,16 @@ internal sealed partial class CocoDebugTarget
     /// <remarks>
     ///  <para>
     ///   Color BASIC has no error handler. The CoCo 3's ERROR goes first to <c>ERROR20</c>, which, with ON ERR set and
-    ///   a program running, goes on at ON ERR's line instead.
+    ///   a program running, goes on at ON ERR's line instead. When that line, or ON BRK's, is missing,
+    ///   <c>ONTRAP_UL</c> raises ?UL ERROR in the line that set the trap past ERROR's hook, so ON ERR does not take it.
     ///  </para>
     /// </remarks>
     public (int Code, string Message, bool Handled) BasicError()
     {
         int code = _machine.Processor.Registers.B;
         string message = code / 2 < s_errors.Length ? $"?{s_errors[code / 2]} ERROR" : $"error {code}";
-        bool handled = Coco3 && Word(CurrentLine) != 0xFFFF && Word(OnErrorLine) != 0;
+        bool unhooked = _machine.Processor.Registers.PC == _unhookedError;
+        bool handled = Coco3 && !unhooked && Word(CurrentLine) != 0xFFFF && Word(OnErrorLine) != 0;
         return (code, message, handled);
     }
 

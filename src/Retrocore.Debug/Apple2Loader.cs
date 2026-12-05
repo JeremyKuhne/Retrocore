@@ -24,8 +24,16 @@ internal static class Apple2Loader
     /// <param name="diskFirmware">
     ///  External P5/P6 firmware to select native Disk II rather than the Retrocore Block Controller.
     /// </param>
+    /// <param name="blockController">
+    ///  Whether slot 7 holds the Retrocore Block Controller with no <paramref name="diskPath"/>, its slot empty.
+    /// </param>
     /// <returns>The initialized machine.</returns>
-    internal static Apple2Machine Load(Apple2Model model, Apple2Roms roms, string? diskPath, DiskIIFirmware? diskFirmware = null)
+    internal static Apple2Machine Load(
+        Apple2Model model,
+        Apple2Roms roms,
+        string? diskPath,
+        DiskIIFirmware? diskFirmware = null,
+        bool blockController = false)
     {
         if (diskPath is not null && diskFirmware is null && Path.GetExtension(diskPath).ToLowerInvariant() is not (".po" or ".hdv" or ".2mg"))
         {
@@ -34,7 +42,7 @@ internal static class Apple2Loader
 
         string? blockPath = diskPath is null || diskFirmware is not null ? null : Path.GetFullPath(diskPath);
         (MemoryBlockDevice Disk, BlockImageCodec? Codec, byte[] Bytes)? block = blockPath is null ? null : ReadBlockImage(blockPath);
-        Apple2Machine machine = new(model, roms, block?.Disk);
+        Apple2Machine machine = new(model, roms, blockController: block is not null || (blockController && diskFirmware is null));
 
         if (diskFirmware is not null)
         {
@@ -44,7 +52,6 @@ internal static class Apple2Loader
         else if (machine.BlockController is { } storage && blockPath is not null && block is { } image)
         {
             // The launch's disk goes in as any other would, so it has its source and its default lock.
-            storage.Eject();
             Mount(storage, blockPath, image);
         }
 

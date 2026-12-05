@@ -231,7 +231,10 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
 
         if (programmersAid) { roms = WithProgrammersAid(roms, dumps, sdk); }
 
-        Apple2Machine machine = Apple2Loader.Load(model, roms, diskImage, firmware);
+        // diskController blockController with no diskImage installs the card with its slot empty, for a disk to go in
+        // later: from the Drives view, a saved machine or the recovery journal.
+        bool emptyBlockController = dos is null && diskImage is null && args.String("diskController") == "blockController";
+        Apple2Machine machine = Apple2Loader.Load(model, roms, diskImage, firmware, emptyBlockController);
         int revision = args.Int("boardRevision") ?? 1;
         if (revision is not (0 or 1) || (revision == 0 && model != Apple2Model.II))
         {
@@ -546,8 +549,8 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     }
 
     // A Disk II in slot six reads a floppy image; a .po, .hdv or .2mg image goes to the Retrocore Block Controller in
-    // slot seven unless the launch asks for the Disk II. Its ROMs are the given dumps, or the SDK's 16- or 13-sector
-    // sources.
+    // slot seven unless the launch asks for the Disk II, and with no image diskController blockController installs that
+    // card empty. The Disk II's ROMs are the given dumps, or the SDK's 16- or 13-sector sources.
     private static DiskIIFirmware? DiskFirmware(JsonObject args, string? diskImage, string? sdk)
     {
         bool blockImage = diskImage is not null
@@ -1741,7 +1744,8 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
                 "Slot 7",
                 "Retrocore Block Controller",
                 "Retrocore's own ProDOS block device, for a .po, .hdv or .2mg diskImage, the default controller for that "
-                    + "image. Its disk can be inserted and ejected while the machine runs.",
+                    + "image, or empty with diskController blockController and no image. Its disk can be inserted and "
+                    + "ejected while the machine runs.",
                 [storage.Id]);
         }
 
@@ -1749,7 +1753,8 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         {
             4 => " A launch installs the Mockingboard with mockingboard true.",
             6 => " A launch installs one with diskController diskII, or a .dsk, .do, .nib or .woz diskImage.",
-            7 => " A .po, .hdv or .2mg diskImage installs the Retrocore Block Controller here instead.",
+            7 => " A .po, .hdv or .2mg diskImage, or diskController blockController with no image, installs the "
+                + "Retrocore Block Controller here instead.",
             _ => ""
         };
 

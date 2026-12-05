@@ -1140,11 +1140,19 @@ After the reviews:
      port, and Undo), and `Test-BlockMediaDap.mjs` (a locked 2MG's write refused with `$2B` and the ROM saying it does
      not write; ejected mid-run, the guest's write answered `$2F`; a bare `.po` inserted mid-run taking the next write,
      the ROM saying at once that it writes, saved and pinned by digest; the saved machine's launch booting the 2MG).
+   - **An empty Retrocore Block Controller (built).** `diskController: "blockController"` with no `diskImage`
+     installs the card with its slot empty, as `diskII` does the Disk II, for a disk to go in from the Drives view, a
+     saved machine or the journal (`Apple2Machine`'s and `Apple2Bus`'s `blockController`). With it, a launch whose
+     block `diskImage` is gone, of a disk the journal kept, no longer fails: the off machine and the launch leave the
+     image out and ask for the card, as they do a floppy's with the Disk II (`OffMachine.WithoutGoneImages`), and the
+     kept disk goes in, showing its image as deleted. An empty card's device lists insert, as one whose disk was
+     ejected does. Tests: `BlockMediaSaveTests` (`ALaunchCanInstallAnEmptyBlockController`: the card empty, off-line,
+     taking a disk and saved as `blockController`; no card without the option or with `dos`), `RecoveryJournalTests`
+     (`ABlockControllerDiskWhoseImageIsGoneShowsWhileOff`, and the gone image's card in
+     `AGoneImageIsLeftOutOnlyWhereThatEmptiesADrive`).
    - **Left for the next parts.** Built disks (kept in the history once it is built, with a notice; until
      then a built disk still loads locked) and a library's lock (with [machine files](MachineFiles.md#libraries)).
-     Slot 7: a launch whose block `diskImage` is gone still fails, though the journal keeps its disk, as the image is
-     what installs slot 7's card; a launch option for an empty card would let the off machine and the launch leave the
-     image out, as they do a floppy's. In Retrocore Desktop: a recovery id per machine once it keeps more
+     In Retrocore Desktop: a recovery id per machine once it keeps more
      than one (favorites, or machine files' ids, which replace `desktop.recoveryId` and `desktop.setAside`); and a
      crash test that ends the app's process rather than letting go of the journal in process, which needs a way to run
      the app without a display.

@@ -70,9 +70,12 @@ public sealed partial class Apple2Bus : IProcessorBus
     ///  Constructs a IIe's bus with externally supplied firmware and an optional Retrocore Block Controller disk.
     /// </summary>
     /// <param name="roms">The firmware.</param>
-    /// <param name="disk">The disk for slot 7's Retrocore Block Controller, or null for no controller.</param>
-    public Apple2Bus(Apple2Roms roms, IBlockDevice? disk = null)
-        : this(Apple2Model.IIeEnhanced, roms, disk)
+    /// <param name="disk">The disk for slot 7's Retrocore Block Controller, or null for none.</param>
+    /// <param name="blockController">
+    ///  Whether slot 7 holds the Retrocore Block Controller when <paramref name="disk"/> is null, with its slot empty.
+    /// </param>
+    public Apple2Bus(Apple2Roms roms, IBlockDevice? disk = null, bool blockController = false)
+        : this(Apple2Model.IIeEnhanced, roms, disk, blockController)
     {
     }
 
@@ -81,8 +84,11 @@ public sealed partial class Apple2Bus : IProcessorBus
     /// </summary>
     /// <param name="model">The model, whose hardware the bus has.</param>
     /// <param name="roms">The firmware.</param>
-    /// <param name="disk">The disk for slot 7's Retrocore Block Controller, or null for no controller.</param>
-    public Apple2Bus(Apple2Model model, Apple2Roms roms, IBlockDevice? disk = null)
+    /// <param name="disk">The disk for slot 7's Retrocore Block Controller, or null for none.</param>
+    /// <param name="blockController">
+    ///  Whether slot 7 holds the Retrocore Block Controller when <paramref name="disk"/> is null, with its slot empty.
+    /// </param>
+    public Apple2Bus(Apple2Model model, Apple2Roms roms, IBlockDevice? disk = null, bool blockController = false)
     {
         ArgumentNullException.ThrowIfNull(roms);
         Model = model;
@@ -90,7 +96,7 @@ public sealed partial class Apple2Bus : IProcessorBus
         LanguageCardInstalled = _iie;
         _roms = roms;
         _disk = disk;
-        _blockControllerCard = disk is not null;
+        _blockControllerCard = disk is not null || blockController;
         Video = new(this, roms);
         Mouse = new(this);
         Disk35 = new(this);

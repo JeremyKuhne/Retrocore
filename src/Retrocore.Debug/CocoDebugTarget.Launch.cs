@@ -53,13 +53,26 @@ internal sealed partial class CocoDebugTarget
             _ => throw new ArgumentException("monitor must be composite or rgb.")
         };
 
+        CocoGimeRevision gime = (args.String("gime") ?? "1986") switch
+        {
+            "1986" => CocoGimeRevision.Gime1986,
+            "1987" => CocoGimeRevision.Gime1987,
+            _ => throw new ArgumentException("gime must be 1986 or 1987.")
+        };
+
+        if (gime != CocoGimeRevision.Gime1986 && model != CocoModel.Coco3)
+        {
+            throw new ArgumentException("gime is a CoCo 3 option.");
+        }
+
         CocoConfiguration configuration = new()
         {
             Model = model,
             RamKilobytes = args.Int("ramKilobytes"),
             LowercaseVdg = args.Bool("lowercase") ?? false,
             ArtifactColors = artifacts,
-            RgbMonitor = rgb
+            RgbMonitor = rgb,
+            GimeRevision = gime
         };
 
         // A blank romDirectory, as ${env:RETROCORE_COCO_ROMS} gives when it is not set, names no dumps.

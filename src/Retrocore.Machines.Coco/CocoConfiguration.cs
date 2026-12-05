@@ -36,6 +36,11 @@ public sealed record CocoConfiguration
     public bool RgbMonitor { get; init; }
 
     /// <summary>
+    ///  Gets which GIME a CoCo 3 has: the 1986 one, the default, or the 1987 one, whose timer counts one less.
+    /// </summary>
+    public CocoGimeRevision GimeRevision { get; init; }
+
+    /// <summary>
     ///  Gets the RAM in bytes, the default applied.
     /// </summary>
     public int RamBytes => (RamKilobytes ?? DefaultRamKilobytes(Model)) * 1024;
@@ -79,6 +84,11 @@ public sealed record CocoConfiguration
         if (LowercaseVdg && Model == CocoModel.Coco3)
         {
             throw new ArgumentException("The CoCo 3's GIME has its own character set; the MC6847T1 is a CoCo 1 or 2 option.");
+        }
+
+        if (GimeRevision != CocoGimeRevision.Gime1986 && Model != CocoModel.Coco3)
+        {
+            throw new ArgumentException("Only the CoCo 3 has a GIME.");
         }
     }
 }

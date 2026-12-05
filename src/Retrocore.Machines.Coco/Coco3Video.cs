@@ -14,8 +14,10 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   A field is 262 lines of 114 time units. The active area is 192, 200 or 225 lines (<c>$FF99</c> bits 6-5),
 ///   after 25, 23 or 8 lines of top border. HS goes low for the last 8 units of each line; FS falls at line 244,
-///   in the bottom border, and rises when the field ends. The vertical border interrupt marks the end of the active
-///   area and the horizontal one each line.
+///   in the bottom border, and rises when the field ends. The horizontal border interrupt fires as each line starts,
+///   when HS rises, and the vertical border interrupt 21 units into the first line of the bottom border, 13 in the
+///   40 and 80-column widths: MAME's 1986 GIME raises it 225 or 161 dots (of eight a unit) after HS falls, eight
+///   units before the line starts, and the CPU sees it at the end of the unit it falls in.
 ///  </para>
 ///  <para>
 ///   Each active line is captured as it starts: the GIME's video registers, PIA 1's VDG mode bits, the SAM's mode,
@@ -33,6 +35,8 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private const int BorderY = 12;
     private const int FieldSyncLine = 244;
     private const int HsyncLowUnit = CocoTiming.UnitsPerLine - 8;
+    private const int VerticalBorderUnit = 21;
+    private const int WideVerticalBorderUnit = 13;
 
     private static readonly uint[] s_composite =
     [
@@ -57,6 +61,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private int _line;
     private int _position;
     private int _lineInRow;
+    private int _verticalBorderUnit = -1;
 
     /// <summary>
     ///  Builds the video for a bus.
@@ -187,11 +192,16 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
                 _unit = 0;
                 NextLine();
                 lineStarted = true;
+                _gime.Raise(CocoGime.HorizontalBorderInterrupt);
             }
             else if (_unit == HsyncLowUnit)
             {
                 HorizontalSync = false;
-                _gime.Raise(CocoGime.HorizontalBorderInterrupt);
+            }
+            else if (_unit == _verticalBorderUnit)
+            {
+                _verticalBorderUnit = -1;
+                _gime.Raise(CocoGime.VerticalBorderInterrupt);
             }
         }
 
@@ -206,6 +216,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         _unit = 0;
         _line = 0;
         _lineInRow = 0;
+        _verticalBorderUnit = -1;
         _position = _gime.VideoBase(_bus.Sam.DisplayOffset);
         HorizontalSync = true;
         FieldSync = true;
@@ -276,7 +287,9 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         int active = _line - FirstActiveLine;
         if (active == ActiveLines)
         {
-            _gime.Raise(CocoGime.VerticalBorderInterrupt);
+            // The 40 and 80-column widths ($FF99 bit 2) start the border sooner.
+            bool wide = !_gime.CompatibleVideo && (_gime.VideoResolution & 0x04) != 0;
+            _verticalBorderUnit = wide ? WideVerticalBorderUnit : VerticalBorderUnit;
         }
 
         if ((uint)active < (uint)ActiveLines && active < MaximumLines)

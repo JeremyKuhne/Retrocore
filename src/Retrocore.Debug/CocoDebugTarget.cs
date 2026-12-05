@@ -338,8 +338,9 @@ internal sealed partial class CocoDebugTarget
     {
         CocoConfiguration configuration = _machine.Configuration;
         bool coco3 = configuration.Model == CocoModel.Coco3;
+        string gime = configuration.GimeRevision == CocoGimeRevision.Gime1987 ? "1987 GIME" : "1986 GIME";
         string video = coco3
-            ? configuration.RgbMonitor ? "GIME, RGB monitor" : "GIME, composite monitor"
+            ? configuration.RgbMonitor ? $"{gime}, RGB monitor" : $"{gime}, composite monitor"
             : configuration.LowercaseVdg ? "MC6847T1 VDG, with lowercase" : "MC6847 VDG";
 
         CocoDiskController? disk = _machine.Bus.DiskController;
@@ -357,7 +358,7 @@ internal sealed partial class CocoDebugTarget
                 "Memory",
                 $"{configuration.RamBytes / 1024} KB",
                 "The launch's ramKilobytes option: 4, 16, 32 or 64 KB on a CoCo 1 or 2, 128 or 512 KB on a CoCo 3."),
-            new("video", "Video", video, "The launch's lowercase option on a CoCo 2, or monitor on a CoCo 3."),
+            new("video", "Video", video, "The launch's lowercase option on a CoCo 2, or gime and monitor on a CoCo 3."),
             new(
                 "cassette",
                 "Cassette",

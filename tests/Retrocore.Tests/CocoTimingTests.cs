@@ -65,9 +65,11 @@ public class CocoTimingTests
         CocoMachine machine = Create(model);
         IDebugTarget target = new CocoDebugTarget(machine);
         CocoGime? gime = machine.Bus.Gime;
-        gime?.Write(0xFF92, CocoGime.TimerInterrupt);
-        gime?.Write(0xFF95, 5);
+        // $104 lines, plus the 1986 GIME's two, are a field. The timer is loaded first: enabling a stopped timer's
+        // interrupt raises it.
+        gime?.Write(0xFF95, 4);
         gime?.Write(0xFF94, 1);
+        gime?.Write(0xFF92, CocoGime.TimerInterrupt);
         int half = 114 * 262 / 2;
         target.RunCycles(half / 2);
         machine.Bus.Sam.Write(0xFFD9);

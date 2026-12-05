@@ -2468,6 +2468,18 @@
                 "default": "original",
                 "description": "Apple II: its Monitor ROM. Color Computer 3: the monitor the GIME drives."
               },
+              "gime": {
+                "enum": [
+                  "1986",
+                  "1987"
+                ],
+                "enumDescriptions": [
+                  "The 1986 GIME of the first CoCo 3s, as MAME has it: the timer underflows after its value plus two counts.",
+                  "The 1987 GIME of later CoCo 3s: the timer underflows after its value plus one count."
+                ],
+                "default": "1986",
+                "description": "Color Computer 3: which GIME it has."
+              },
               "colorBasic": {
                 "enum": [
                   "1.0",

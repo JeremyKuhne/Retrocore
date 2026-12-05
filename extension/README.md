@@ -1209,7 +1209,7 @@ interrupts on the 6809's S stack. The machine is configured by:
 - `cassette`, `fastCassette` and `sound` (`speaker` or `off`);
 - `serialCable` (`printer`, the default, or `line`) and `serialBaud` (600 by default) for the serial I/O port,
   and `rs232Pak`, the Deluxe RS-232 Program Pak at `$FF68`, with its terminal ROM (`EXEC &HC000`) when its dump is
-  in `romDirectory`; what each sends goes to the file Record names in
+  in `romDirectory` (or `RETROCORE_COCO_ROMS`); what each sends goes to the file Record names in
   Retro Devices.
 
 Color, Extended and Disk BASIC are the SDK sources `ColorBasic.asm`, `ExtendedBasic.asm`

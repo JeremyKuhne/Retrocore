@@ -624,12 +624,16 @@ public class Coco3VideoTests
     }
 
     /// <summary>
-    ///  A single lit dot colors the pairs its six-dot windows reach, as MAME's tables give them: in the blue-red
-    ///  order, windows $02, $08 and $20 take mixed colors 0 and 6, 8 and 6, and 14 and 0, which are the dark color,
-    ///  (0, 50, 120), (70, 200, 255) and (0, 0, 60) between black and white.
+    ///  A single lit dot colors the pairs its six-dot windows reach, as MAME's tables give them, between black and
+    ///  white in the blue-red order: lit at dot 128, windows $02, $08 and $20 take mixed colors 0 and 6, 8 and 6, and
+    ///  14 and 0; lit at dot 129, windows $01, $04 and $10 take 0 and 0, 5 and 7, and 5 and 13.
     /// </summary>
+    /// <param name="value">Byte 16, holding dots 128-135.</param>
+    /// <param name="expected">Dots 126-133, 0xRRGGBB.</param>
     [TestMethod]
-    public void ALitDotColorsTheWindowsItReaches()
+    [DataRow(0x80, new[] { 0x000000, 0x003278, 0x46C8FF, 0x003278, 0x00003C, 0x000000, 0x000000, 0x000000 })]
+    [DataRow(0x40, new[] { 0x000000, 0x000000, 0xB43C1E, 0xFF8C64, 0xB43C1E, 0x3C0000, 0x000000, 0x000000 })]
+    public void ALitDotColorsTheWindowsItReaches(int value, int[] expected)
     {
         CocoMachine machine = Machine(rgb: false);
         CocoGime gime = Gime(machine);
@@ -638,16 +642,39 @@ public class Coco3VideoTests
         SetVdgMode(machine.Bus, 0xF8);
         SetSamMode(machine.Bus, 6);
         machine.Bus.Ram.Fill(0x00);
-        machine.Bus.Ram[16] = 0x80;
+        machine.Bus.Ram[16] = (byte)value;
         uint[] frame = Field(machine, 30);
         int row = Video(machine).FirstActiveRow;
-        int[] expected = [0x000000, 0x003278, 0x46C8FF, 0x003278, 0x00003C, 0x000000, 0x000000, 0x000000];
-        for (int pixel = 0; pixel < expected.Length; pixel++)
+        for (int dot = 0; dot < expected.Length; dot++)
         {
-            int x = 64 + 252 + (pixel * 2);
-            At(frame, x, row).Should().Be(Abgr(expected[pixel]), $"x {x}");
-            At(frame, x + 1, row).Should().Be(Abgr(expected[pixel]), $"x {x + 1}");
+            int x = 64 + 252 + (dot * 2);
+            At(frame, x, row).Should().Be(Abgr(expected[dot]), $"x {x}");
+            At(frame, x + 1, row).Should().Be(Abgr(expected[dot]), $"x {x + 1}");
         }
+    }
+
+    /// <summary>
+    ///  Past either end of the row the window sees the border, lit where it is the lit color, as MAME reads the border
+    ///  pixels there: in color set 1 the compatible border is white, so a dark row's first pair takes window $30 (mixed
+    ///  colors 2 and 13) and its last window $03 (0 and 2).
+    /// </summary>
+    [TestMethod]
+    public void TheWindowSeesTheBorderPastTheRow()
+    {
+        CocoMachine machine = Machine(rgb: false);
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF90, 0x80);
+        SetPalette(gime, 10, 0x00, 0x3F);
+        SetVdgMode(machine.Bus, 0xF8);
+        SetSamMode(machine.Bus, 6);
+        machine.Bus.Ram.Fill(0x00);
+        uint[] frame = Field(machine, 30);
+        int row = Video(machine).FirstActiveRow;
+        At(frame, -1, row).Should().Be(Abgr(0xFFFFFF), "the border");
+        At(frame, 64, row).Should().Be(Abgr(0x002800));
+        At(frame, 66, row).Should().Be(Abgr(0x3C0000));
+        At(frame, 64 + 508, row).Should().Be(Abgr(0x000000));
+        At(frame, 64 + 510, row).Should().Be(Abgr(0x002800));
     }
 
     /// <summary>

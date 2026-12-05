@@ -156,7 +156,7 @@ internal sealed partial class MediaHistory
 
     // Removes, under the store lock, each chunk no manifest names that is more than an hour old, and each file left
     // half written that long ago. A manifest that cannot be opened now stops the collection, as it may name chunks;
-    // one that is not JSON at all, as one torn by a crash, names none.
+    // one that is not a JSON object at all, as one torn by a crash, names none.
     private void Collect(FileStream held)
     {
         _ = held;
@@ -168,7 +168,7 @@ internal sealed partial class MediaHistory
                 if (!HistoryVersion.IsId(Path.GetFileNameWithoutExtension(file))) { continue; }
                 try
                 {
-                    if (JsonNode.Parse(ReadShared(file))?["chunks"] is JsonArray chunks)
+                    if (JsonNode.Parse(ReadShared(file)) is JsonObject manifest && manifest["chunks"] is JsonArray chunks)
                     {
                         foreach (JsonNode? chunk in chunks)
                         {

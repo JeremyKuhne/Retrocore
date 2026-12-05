@@ -147,7 +147,8 @@ They follow the Model 400 PRs, which do not depend on them (neither OSI monitor 
 Each is independently mergeable on main, under about 3,000 changed lines, and in this order. Sizes are estimates
 from #465's diff, tests included.
 
-1. **Stop instruction steps at CPU waits** (fixes 1; rows 1, 2, 9; about 900 lines). PGO: `DebugSession` and target properties only; no profiled method changes, no retraining.
+1. **Stop instruction steps at CPU waits** (fixes 1; rows 1, 2, 9; about 900 lines). PGO: `DebugSession` and target
+   properties only; no profiled method changes, no retraining.
 2. **Let device holds finish the held instruction** (fix 2; row 3; about 900 lines). PGO: `DebugSession.Execute`
    only, which the Desktop does not run; no retraining.
 3. **Classify instructions by their fetched bytes and the core's interrupt response** (fixes 3, 4; rows 4, 5; about

@@ -332,7 +332,12 @@ public class CocoSerialTests
         // On a cycle where the pack leaves CART high, so that an interrupting pak's fall shows.
         for (int cycle = 0; cycle < 8 && machine.Bus.Pia1.CB1 != interrupting; cycle++) { machine.StepCycle(); }
         machine.Bus.Pia1.CB1.Should().Be(interrupting);
-        if (machine.Bus.Gime is { } gime) { machine.Bus.Write(0xFF92, CocoGime.CartridgeInterrupt); }
+        if (machine.Bus.Gime is not null)
+        {
+            // The pack's own rises are acknowledged, so only the pak's fall can raise it again.
+            machine.Bus.Write(0xFF92, 0);
+            machine.Bus.Write(0xFF92, CocoGime.CartridgeInterrupt);
+        }
 
         machine.Bus.Cartridge = null;
         machine.StepCycle();

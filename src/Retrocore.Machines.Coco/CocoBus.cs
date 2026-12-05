@@ -501,7 +501,7 @@ public sealed partial class CocoBus : IProcessorBus
     internal void Reset()
     {
         // RESET clears the RS-232 Pak's ACIA, which lets CART rise to the pak's pull-up on the next cycle, after
-        // PIA 1's reset has set CB1 for the falling edge, so the rise sets no flag.
+        // PIA 1's reset has selected CB1's falling edge, so the rise sets no flag.
         Rs232Pak?.Acia.Reset();
 
         Sam.Reset();

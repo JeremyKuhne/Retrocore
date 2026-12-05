@@ -10,7 +10,7 @@ namespace Retrocore.Machines.Osi;
 /// <remarks>
 ///  <para>
 ///   The CPU clock is an assumption at 1 MHz, the rate the OSI 400 manual designs the board for: the 1702A PROM's
-///   700 ns access time "implies approximately 1MHz clock operation" (page A-3), the 6800 "is rated at 1MHz typical"
+///   700 ns access time "implies approximately 1MHz clock operation" (page A-4), the 6800 "is rated at 1MHz typical"
 ///   (page A-4), and the 6502's clock is trimmed for 700 kHz to 1 MHz at final test (page B-10). Neither the 6502's
 ///   resistor-and-capacitor clock nor the 6800's 74123 is crystal controlled, so a real board's rate varies. The 6800's
 ///   clock can stretch phase 2 for the PROMs (page A-4); that is not modeled, and every cycle is 1 µs.

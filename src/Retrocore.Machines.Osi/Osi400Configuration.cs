@@ -16,13 +16,21 @@ public sealed record Osi400Configuration
 
     /// <summary>
     ///  Gets the serial port's baud rate, from 1 to <see cref="MaximumBaudRate"/>: a 555 timer clocks the ACIA at 16
-    ///  times it, and both the 20 mA and RS-232C interfaces are usable to 9600 baud (OSI 400 manual, page A-11).
+    ///  times it.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   9600 baud is the documented range of the board's terminal interfaces: both the 20 mA and RS-232C interfaces
+    ///   "are usable from 0 to 9600 baud" (OSI 400 manual, page A-11). The ACIA itself goes faster: the manual says
+    ///   rates above 40,000 are possible on the same page, and the <i>Comprehensive Information Package II</i>'s
+    ///   specifications claim up to 100,000, for a link other than a terminal's.
+    ///  </para>
+    /// </remarks>
     public int BaudRate { get; init; } = MaximumBaudRate;
 
     /// <summary>
-    ///  Gets whether a PIA (a 6820 or 6821) is fitted at IC-A and decoded at <c>$FD00-$FDFF</c>, as the manual's PIA
-    ///  decoder (Diagram 1) places it.
+    ///  Gets whether a PIA (a 6820 or 6821) is fitted at IC-A and decoded at <c>$FD00-$FDFF</c>, with A0 and A1 its
+    ///  register selects, as the manual's PIA addressing (Diagram 1) wires it.
     /// </summary>
     public bool Pia { get; init; }
 

@@ -129,21 +129,14 @@ public sealed class Osi400MachineTests
     }
 
     /// <summary>
-    ///  Neither the ACIA's nor the PIA's interrupt request reaches the CPU, whose IRQ only the bus drives.
+    ///  A guard that the machine never drives the CPU's IRQ, for either CPU, even while the ACIA and the PIA assert
+    ///  theirs: the board leaves both outputs unconnected.
     /// </summary>
     [TestMethod]
-    public void InterfacesDoNotInterruptTheCpu()
+    public void MachineNeverDrivesTheCpuIrq()
     {
         Osi400Machine machine = Blank6502(new() { Pia = true });
-        machine.Bus.Write(0xFC00, 0x95);
-        machine.Bus.Acia.Receive((byte)'K');
-        machine.Bus.Write(0xFD01, 0x01);
-        Pia6821 pia = machine.Bus.Pia ?? throw new InvalidOperationException("The PIA isn't fitted.");
-        pia.CA1 = true;
-        pia.CA1 = false;
-
-        machine.Bus.Acia.Interrupt.Should().BeTrue();
-        (pia.InterruptA || pia.InterruptB).Should().BeTrue();
+        AssertInterfaceInterrupts(machine.Bus);
         machine.Run(10);
         machine.Processor.Signals.Should().NotHaveFlag(ProcessorSignals.InterruptRequest);
 
@@ -152,9 +145,8 @@ public sealed class Osi400MachineTests
         nops.AsSpan().Fill(0x01);
         nops[0xFE] = 0xFE;
         nops[0xFF] = 0x00;
-        Osi400M6800Machine m6800 = new(new(), new(nops));
-        m6800.Bus.Write(0xFC00, 0x95);
-        m6800.Bus.Acia.Receive((byte)'K');
+        Osi400M6800Machine m6800 = new(new() { Pia = true }, new(nops));
+        AssertInterfaceInterrupts(m6800.Bus);
         m6800.Run(10);
         m6800.Processor.Signals.Should().NotHaveFlag(M6800Signals.InterruptRequest);
     }
@@ -209,9 +201,9 @@ public sealed class Osi400MachineTests
         machine.Bus.Peek(0x0300).Should().Be(0);
         machine.Bus.Peek(0x0301).Should().Be(0);
 
-        // LDAA #$5A; STAA $10; BRA *. Then CC, B, A, X and the address for G, in page $1F, which is RAM's last 1 KB.
-        // The R that ends a load restarts the monitor, whose master reset of the ACIA drops both the echo still
-        // shifting out and R's, waiting behind it.
+        // LDAA #$5A; STAA $10; BRA *. Then CC, B, A, X and the address for G, in page $1F, which on a 400 mirrors
+        // $0300-$03FF, the last page of its only 1 KB. The R that ends a load restarts the monitor, whose master reset
+        // of the ACIA drops both the echo still shifting out and R's, waiting behind it.
         Type(machine, "L0200 86 5A 97 10 20 FER");
         Type(machine, "L1F29 D0 00 00 0000 0200R");
         Type(machine, "P0200");
@@ -254,8 +246,47 @@ public sealed class Osi400MachineTests
         machine.Bus.Write(0xFC00, 0xB1);
         machine.Run(100);
         keyboard.Pending.Should().Be(1, "the key is in the ACIA");
+        machine.Terminal.PendingKeys.Should().Be(0);
+        (machine.Bus.Acia.Status & Acia6850.ReceiveFull).Should().Be(Acia6850.ReceiveFull);
         machine.Bus.Read(0xFC01).Should().Be((byte)'x');
         keyboard.Pending.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  RESET drops the keys the terminal hasn't sent, but not one already in the ACIA, nor the screen.
+    /// </summary>
+    [TestMethod]
+    public void ResetDropsTheKeysTheTerminalHasNotSent()
+    {
+        Osi400M6800Machine machine = new(new(), new(new byte[Osi400Roms.PromSize]));
+        machine.Bus.Write(0xFC00, 0xB1);
+        machine.Bus.Write(0xFC01, (byte)'Z');
+        machine.Terminal.Type((byte)'a');
+        machine.Terminal.Type((byte)'b');
+        for (int cycle = 0; cycle < Osi400Timing.CyclesPerCharacter(Osi400Configuration.MaximumBaudRate) + 10; cycle++)
+        {
+            machine.Bus.Tick();
+        }
+
+        machine.Terminal.PendingKeys.Should().Be(1, "the first key is in the ACIA");
+        machine.Reset();
+        machine.Terminal.PendingKeys.Should().Be(0);
+        ((IKeyboard)machine).Pending.Should().Be(1);
+        machine.Bus.Peek(0xFC01).Should().Be((byte)'a');
+        machine.Terminal.Line(0)[0].Should().Be('Z');
+    }
+
+    // Has the ACIA's receiver and the PIA's CA1 assert their interrupt requests.
+    private static void AssertInterfaceInterrupts(Osi400Bus bus)
+    {
+        Pia6821 pia = bus.Pia ?? throw new InvalidOperationException("The PIA isn't fitted.");
+        bus.Write(0xFC00, 0x95);
+        bus.Acia.Receive((byte)'K');
+        bus.Write(0xFD01, 0x01);
+        pia.CA1 = true;
+        pia.CA1 = false;
+        bus.Acia.Interrupt.Should().BeTrue();
+        pia.InterruptA.Should().BeTrue();
     }
 
     private static Osi400Machine Blank6502(Osi400Configuration? configuration = null) =>
@@ -267,7 +298,8 @@ public sealed class Osi400MachineTests
         for (int cycle = 0; cycle < 20_000; cycle++) { machine.StepCycle(); }
     }
 
-    // Types text, then runs until the terminal has sent it and the monitor has echoed the last key.
+    // Types text, runs until the terminal has handed the last key to the ACIA, then runs 10,000 cycles more, which is
+    // enough for the monitors to take the key and echo it at 9600 baud.
     private static void Type(IMachine machine, string text)
     {
         SerialTerminal terminal = Terminal(machine);

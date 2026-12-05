@@ -21,8 +21,9 @@ namespace Retrocore.Machines.Osi;
 ///   PIA at power-on.
 ///  </para>
 ///  <para>
-///   That A0 and A1 are the PIA's register selects is an assumption: the manual leaves IC-A's wiring to each part's
-///   applications note (page A-12), and A0 and A1 are a 6820's usual wiring.
+///   Diagram 1's PIA addressing wires A0 and A1 to the PIA's register selects RS0 and RS1, the <c>$Fxxx</c> select to
+///   CS0, +5 V to CS1, phase 2 and VMA to E, and the <c>$xDxx</c> decode to CS2. That the PIA's RESET is the CPU's is
+///   an assumption: the diagram doesn't show it.
 ///  </para>
 ///  <para>
 ///   A read that nothing answers sees <c>$FF</c>: the schematic pulls the data lines up through 4.7K resistors, and
@@ -31,7 +32,8 @@ namespace Retrocore.Machines.Osi;
 ///  </para>
 ///  <para>
 ///   Neither interface interrupts the CPU. The schematic leaves the ACIA's IRQ output (pin 7) on an unconnected
-///   pad, and the CPU's IRQ and NMI are pulled up and go only to the bus. That the PIA's IRQ outputs reach nothing is
+///   pad, as does the manual's ACIA implementation (Diagram 3, revision 3.0, page A-10), which grounds CTS and DCD;
+///   the CPU's IRQ and NMI are pulled up and go only to the bus. That the PIA's IRQ outputs reach nothing is
 ///   an inference: the manual commits only the ten lines the 6820 and 6530 share to the board's foil, leaving the
 ///   others uncommitted (page A-12).
 ///  </para>
@@ -132,8 +134,9 @@ public sealed class Osi400Bus : IProcessorBus
     };
 
     /// <summary>
-    ///  RESET: the PIA, if fitted, resets with the CPU. The 6850 has no reset input, so the ACIA keeps its state
-    ///  until a program writes a master reset.
+    ///  RESET: the PIA, if fitted, resets with the CPU, and the terminal forgets the keys typed that it hasn't sent,
+    ///  though its screen stays. The 6850 has no reset input, so the ACIA keeps its state until a program writes a master
+    ///  reset.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -141,7 +144,11 @@ public sealed class Osi400Bus : IProcessorBus
     ///   commits.
     ///  </para>
     /// </remarks>
-    internal void Reset() => Pia?.Reset();
+    internal void Reset()
+    {
+        Pia?.Reset();
+        Terminal.Reset();
+    }
 
     /// <summary>
     ///  Advances the ACIA and the terminal one CPU cycle.

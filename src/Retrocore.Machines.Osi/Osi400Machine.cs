@@ -69,8 +69,8 @@ public sealed class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle, 
     public ProcessorCycle LastCycle => Processor.LastCycle;
 
     /// <summary>
-    ///  RESET, the board's only control: resets the CPU and a fitted PIA. RAM, the ACIA and the terminal keep their
-    ///  state.
+    ///  RESET, the board's only control: resets the CPU and a fitted PIA, and drops the keys typed that the terminal
+    ///  hasn't sent. RAM, the ACIA and the terminal's screen keep their state.
     /// </summary>
     public void Reset()
     {

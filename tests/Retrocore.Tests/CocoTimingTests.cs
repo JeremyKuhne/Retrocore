@@ -45,7 +45,10 @@ public class CocoTimingTests
         seconds.Should().BeApproximately(1, 0.000002);
         long fields = model == CocoModel.Coco3 ? machine.Bus.RequireCoco3Video().Fields : machine.Bus.RequireVideo().Fields;
         fields.Should().Be(59);
-        ((double)target.MachineTicks / (114 * 262)).Should().BeApproximately(59.923, 0.001);
+
+        // The GIME's field is a line longer than the VDG's.
+        int lines = model == CocoModel.Coco3 ? 263 : 262;
+        ((double)target.MachineTicks / (114 * lines)).Should().BeApproximately(model == CocoModel.Coco3 ? 59.695 : 59.923, 0.001);
         target.ClockHertz.Should().Be(894_886);
         machine.Bus.Audio.Flush();
         // 1,789,772 time units fall 0.725 of a unit short of a second (143,181,818 every 80 s): 47,999.98 frames.
@@ -53,7 +56,7 @@ public class CocoTimingTests
     }
 
     /// <summary>
-    ///  A field with half slow and half fast execution ends at the same time, including the GIME's line timer.
+    ///  A field run partly slow and partly fast ends at the same time, including the GIME's line timer.
     /// </summary>
     /// <param name="model">The board.</param>
     [TestMethod]
@@ -65,22 +68,26 @@ public class CocoTimingTests
         CocoMachine machine = Create(model);
         IDebugTarget target = new CocoDebugTarget(machine);
         CocoGime? gime = machine.Bus.Gime;
-        // $104 lines, plus the 1986 GIME's two, are a field. The timer is loaded first: enabling a stopped timer's
-        // interrupt raises it.
-        gime?.Write(0xFF95, 4);
+        // $105 lines, plus the 1986 GIME's two, are the GIME's 263-line field. The timer is loaded first: enabling a
+        // stopped timer's interrupt raises it.
+        gime?.Write(0xFF95, 5);
         gime?.Write(0xFF94, 1);
         gime?.Write(0xFF92, CocoGime.TimerInterrupt);
-        int half = 114 * 262 / 2;
-        target.RunCycles(half / 2);
+
+        // A quarter of the field in slow cycles, half its units, and the rest in fast cycles.
+        int field = 114 * (model == CocoModel.Coco3 ? 263 : 262);
+        int slow = field / 4;
+        int fast = field - (2 * slow);
+        target.RunCycles(slow);
         machine.Bus.Sam.Write(0xFFD9);
-        target.RunCycles(half - 1);
+        target.RunCycles(fast - 1);
         long Fields() => model == CocoModel.Coco3 ? machine.Bus.RequireCoco3Video().Fields : machine.Bus.RequireVideo().Fields;
         Fields().Should().Be(0);
         gime?.PendingIrq.Should().Be(0);
         target.StepCycle();
         Fields().Should().Be(1);
-        target.MachineTicks.Should().Be(114UL * 262);
-        target.CycleCount.Should().Be((ulong)(half / 2 + half));
+        target.MachineTicks.Should().Be((ulong)field);
+        target.CycleCount.Should().Be((ulong)(slow + fast));
         gime?.PendingIrq.Should().Be(CocoGime.TimerInterrupt);
     }
 

@@ -8,7 +8,9 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  The CoCo 3's GIME: its timer, its interrupt sources and when each fires, how <c>$FF92</c> and <c>$FF93</c>
-///  acknowledge them, and its registers' unreadable bits, against MAME's <c>gime.cpp</c> and <c>coco3.cpp</c>.
+///  acknowledge them, and its registers' unreadable bits, against MAME's <c>gime.cpp</c> and <c>coco3.cpp</c>, but
+///  for the keyboard interrupt, which follows PIA 0's strobed rows as the GIME's input pins see them, and the 1987
+///  GIME's timer, which MAME has only in a branch it compiles out.
 /// </summary>
 [TestClass]
 public class CocoGimeTests
@@ -109,13 +111,15 @@ public class CocoGimeTests
         gime.TimerCount.Should().Be(11, "the task select does not load it");
         gime.Write(0xFF91, 0x21);
         gime.TimerCount.Should().Be(5, "changing the input select loads it");
+        gime.Tick(1, lineStarted: false);
+        gime.Tick(1, lineStarted: false);
+        gime.TimerCount.Should().Be(3);
         gime.Write(0xFF91, 0x21);
-        gime.Tick(1, lineStarted: false);
-        gime.Tick(1, lineStarted: false);
         gime.TimerCount.Should().Be(3, "writing the same input select does not");
+        gime.Tick(1, lineStarted: false);
+        gime.TimerCount.Should().Be(1, "nor holds the next cycle as a load does");
 
         gime.Write(0xFF95, 7);
-        gime.Tick(1, lineStarted: false);
         gime.Tick(1, lineStarted: false);
         gime.TimerCount.Should().Be(8, "it reloads with the registers as they are at the underflow, 9, and counts on");
         gime.Write(0xFF94, 0xF1);
@@ -248,7 +252,7 @@ public class CocoGimeTests
         Coco3Video video = bus.RequireCoco3Video();
         video.Reset();
         gime.Write(0xFF92, CocoGime.HorizontalBorderInterrupt);
-        for (int line = 0; line < CocoTiming.LinesPerField + 2; line++)
+        for (int line = 0; line < CocoTiming.Coco3LinesPerField + 2; line++)
         {
             for (int unit = 1; unit < CocoTiming.UnitsPerLine; unit++)
             {
@@ -296,9 +300,57 @@ public class CocoGimeTests
             gime.Read(0xFF92, Floating).Should().Be(0, $"field {field}: one unit before");
             bus.Tick(1);
             gime.Read(0xFF92, Floating).Should().Be(CocoGime.VerticalBorderInterrupt, $"field {field}");
-            bus.Tick((CocoTiming.LinesPerField * CocoTiming.UnitsPerLine) - at);
+            bus.Tick((CocoTiming.Coco3LinesPerField * CocoTiming.UnitsPerLine) - at);
             gime.PendingIrq.Should().Be(0, "once a field");
         }
+    }
+
+    /// <summary>
+    ///  The GIME's field is 263 lines, one more than the VDG's 262, added before field sync, which falls at line 245
+    ///  and rises as the field ends; the CoCo 2's VDG keeps 262 lines, with field sync falling at line 216.
+    /// </summary>
+    /// <param name="model">The board.</param>
+    /// <param name="lines">The field's lines.</param>
+    /// <param name="fieldSync">The line field sync falls at.</param>
+    [TestMethod]
+    [DataRow(CocoModel.Coco3, 263, 245)]
+    [DataRow(CocoModel.Coco2, 262, 216)]
+    public void FieldLengthAndFieldSync(CocoModel model, int lines, int fieldSync)
+    {
+        CocoConfiguration configuration = new() { Model = model };
+        CocoRoms roms = CocoRoms.ForCoco12(new byte[0x2000], []);
+        if (model == CocoModel.Coco3) { roms = CocoRoms.ForCoco3(new byte[CocoRoms.Coco3Size]); }
+        CocoMachine machine = new(configuration, roms);
+        CocoBus bus = machine.Bus;
+        Func<bool> sync;
+        Func<long> fields;
+        if (model == CocoModel.Coco3)
+        {
+            Coco3Video video = bus.RequireCoco3Video();
+            video.Reset();
+            sync = () => video.FieldSync;
+            fields = () => video.Fields;
+            video.CyclesPerFrame.Should().Be(lines * CocoTiming.CyclesPerLine);
+        }
+        else
+        {
+            CocoVideo video = bus.RequireVideo();
+            video.Reset();
+            sync = () => video.FieldSync;
+            fields = () => video.Fields;
+            video.CyclesPerFrame.Should().Be(lines * CocoTiming.CyclesPerLine);
+        }
+
+        bus.Tick((fieldSync * CocoTiming.UnitsPerLine) - 1);
+        sync().Should().BeTrue();
+        bus.Tick(1);
+        sync().Should().BeFalse($"field sync falls as line {fieldSync} starts");
+        bus.Tick(((lines - fieldSync) * CocoTiming.UnitsPerLine) - 1);
+        sync().Should().BeFalse();
+        fields().Should().Be(0);
+        bus.Tick(1);
+        sync().Should().BeTrue("field sync rises as the field ends");
+        fields().Should().Be(1);
     }
 
     /// <summary>
@@ -443,7 +495,7 @@ public class CocoGimeTests
         gime.Write(0xFFA8, 0x32);
         gime.Write(0xFFA4, 0x3E);
         bus.Read(0x0000).Should().Be(0x31, "task 0's first register");
-        bus.Read(0x8000).Should().Be(0xC0, "block $3E is ROM; its page picks the ROM's 8 KB");
+        bus.Read(0x8000).Should().Be(0xC0, "block $3E is ROM; the address's page, not the block, picks its 8 KB");
         gime.Write(0xFF91, 0x01);
         bus.Read(0x0000).Should().Be(0x32, "task 1's");
         gime.Write(0xFF91, 0x00);

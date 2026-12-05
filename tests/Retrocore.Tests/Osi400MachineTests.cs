@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.M6800;
 using Retrocore.Debug;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
@@ -98,6 +99,27 @@ public sealed class Osi400MachineTests
     }
 
     /// <summary>
+    ///  A multi-section load validates every section atomically, while separate loads remain independent.
+    /// </summary>
+    [TestMethod]
+    public void LoadingSectionsRejectsAliasesWithoutWriting()
+    {
+        Osi400Bus bus = NewMachine().Bus;
+        bus.Load(0x0200, [0xA5]);
+        Action alias = () => bus.LoadSections([(0x0200, new byte[] { 0x11 }), (0x0600, new byte[] { 0x22 })]);
+        Action device = () => bus.LoadSections([(0x0200, new byte[] { 0x11 }), (0xFC00, new byte[] { 0x22 })]);
+        alias.Should().Throw<ArgumentException>().WithMessage("*physical RAM*");
+        device.Should().Throw<ArgumentException>().WithMessage("*not RAM*");
+        bus.Peek(0x0200).Should().Be(0xA5);
+
+        bus.Load(0x0600, [0x33]);
+        bus.Peek(0x0200).Should().Be(0x33);
+        bus.LoadSections([(0x03FF, new byte[] { 0x44 }), (0x0400, new byte[] { 0x55 })]);
+        bus.Peek(0x03FF).Should().Be(0x44);
+        bus.Peek(0x0000).Should().Be(0x55);
+    }
+
+    /// <summary>
     ///  A fitted PIA answers its mirrored registers and can request an interrupt.
     /// </summary>
     [TestMethod]
@@ -131,6 +153,40 @@ public sealed class Osi400MachineTests
         pia.CA2Output.Should().BeFalse();
         machine.StepCycle();
         pia.CA2Output.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  The 6800 board reports reset, interrupt, instruction and wait boundaries as distinct stops.
+    /// </summary>
+    [TestMethod]
+    public void M6800InstructionStepsNameTheCompletedSequence()
+    {
+        byte[] prom = new byte[256];
+        prom[0] = 0x01;
+        prom[1] = 0x01;
+        prom[0x20] = 0x01;
+        prom[0x21] = 0x3E;
+        prom[0xFC] = 0xFE;
+        prom[0xFD] = 0x20;
+        prom[0xFE] = 0xFE;
+        prom[0xFF] = 0x00;
+        Osi400M6800Machine machine = new(new(), new(prom));
+
+        ProcessorExecutionResult partialReset = machine.StepInstruction(1);
+        partialReset.Stop.Should().Be(StepStop.BudgetExhausted);
+        ProcessorExecutionResult reset = machine.StepInstruction();
+        reset.Stop.Should().Be(StepStop.ResetCompleted);
+        (partialReset.Cycles + reset.Cycles).Should().Be(5);
+        machine.Processor.Registers = machine.Processor.Registers with { S = 0x03FF };
+        machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
+        machine.Processor.Signals |= M6800Signals.NonMaskableInterrupt;
+        machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
+        ProcessorExecutionResult interrupt = machine.StepInstruction();
+        interrupt.Stop.Should().Be(StepStop.InterruptEntered);
+        interrupt.Cycles.Should().Be(12);
+        machine.Processor.Signals &= ~M6800Signals.NonMaskableInterrupt;
+        machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
+        machine.StepInstruction().Stop.Should().Be(StepStop.Waiting);
     }
 
     /// <summary>

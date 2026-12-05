@@ -1310,10 +1310,19 @@ internal sealed partial class DebugSession
             else
             {
                 int? first = null;
-                foreach ((int address, ReadOnlyMemory<byte> bytes) in SourceBuild.Emitted(result))
+                if (loader is IOsi400DebugTarget osi400)
                 {
-                    loader.Load(address, bytes.Span);
-                    first ??= address;
+                    (int Address, ReadOnlyMemory<byte> Bytes)[] sections = [.. SourceBuild.Emitted(result)];
+                    osi400.LoadSections(sections);
+                    if (sections.Length != 0) { first = sections[0].Address; }
+                }
+                else
+                {
+                    foreach ((int address, ReadOnlyMemory<byte> bytes) in SourceBuild.Emitted(result))
+                    {
+                        loader.Load(address, bytes.Span);
+                        first ??= address;
+                    }
                 }
 
                 z80?.Card.TakeBus();

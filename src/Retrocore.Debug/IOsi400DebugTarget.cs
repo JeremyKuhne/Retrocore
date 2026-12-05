@@ -10,6 +10,12 @@ namespace Retrocore.Debug;
 internal interface IOsi400DebugTarget : IDebugTarget, IDisposable
 {
     /// <summary>
+    ///  Loads all sections of one program, rejecting physical RAM aliases before writing anything.
+    /// </summary>
+    /// <param name="sections">The sections and their load addresses.</param>
+    void LoadSections(IReadOnlyList<(int Address, ReadOnlyMemory<byte> Bytes)> sections);
+
+    /// <summary>
     ///  Runs the machine for a duration.
     /// </summary>
     /// <param name="seconds">The number of seconds to run.</param>

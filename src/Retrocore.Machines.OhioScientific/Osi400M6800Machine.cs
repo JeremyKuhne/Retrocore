@@ -94,10 +94,14 @@ public sealed class Osi400M6800Machine : IMachine, IMachineClock, IMachineLifecy
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
         ulong start = Processor.CycleCount;
         bool started = !Processor.IsInstructionBoundary;
+        bool interrupt = Processor.IsTakingInterrupt;
+        bool reset = Processor.IsResetting;
         for (int index = 0; index < maximumCycles; index++)
         {
             StepCycle();
             started |= Processor.LastCycle.IsOpcodeFetch || !Processor.IsInstructionBoundary;
+            interrupt |= Processor.IsTakingInterrupt;
+            reset |= Processor.IsResetting;
             if (Processor.IsWaiting)
             {
                 return new()
@@ -109,7 +113,11 @@ public sealed class Osi400M6800Machine : IMachine, IMachineClock, IMachineLifecy
 
             if (started && Processor.IsInstructionBoundary)
             {
-                return new() { Stop = StepStop.InstructionRetired, Cycles = Processor.CycleCount - start };
+                return new()
+                {
+                    Stop = ProcessorExecutionResult.SequenceStop(interrupt, reset),
+                    Cycles = Processor.CycleCount - start
+                };
             }
         }
 

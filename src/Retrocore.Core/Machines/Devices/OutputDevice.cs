@@ -119,6 +119,12 @@ public sealed class OutputDevice : IOutputDevice
     public long Written { get; private set; }
 
     /// <summary>
+    ///  Gets or sets the far end of a serial port's line, which the host sends characters into, or null for a printer
+    ///  or a port that takes none from the host.
+    /// </summary>
+    public ISerialInput? Input { get; set; }
+
+    /// <summary>
     ///  Takes a byte the machine sends.
     /// </summary>
     /// <param name="value">The byte.</param>

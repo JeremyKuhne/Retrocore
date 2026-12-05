@@ -49,6 +49,11 @@ internal sealed partial class MediaHistory
     private const string MediumFile = "medium.json";
     private const string Manifest = ".json";
 
+    // The most a manifest or medium.json read back may hold. The largest manifest the store writes, of a snapshot of
+    // 2 GiB less a byte, names 524,288 chunks in under 40 MB; a file larger than this is damaged, and is not read
+    // whole.
+    private const int MostJsonBytes = 64 * 1024 * 1024;
+
     // How long a writer waits for the store lock, and how often it looks meanwhile.
     private const int LockWaitMilliseconds = 10_000;
     private const int LockLookMilliseconds = 15;
@@ -127,7 +132,7 @@ internal sealed partial class MediaHistory
         foreach (string medium in SafeEnumerate(() => Directory.EnumerateDirectories(folder)))
         {
             if (!Guid.TryParseExact(Path.GetFileName(medium), "N", out Guid id)) { continue; }
-            if (TryReadJson(Path.Join(medium, MediumFile)) is not { } described || described.String("path") is not { } named)
+            if (TryReadJson(Path.Join(medium, MediumFile)) is not { } described || Text(described, "path") is not { } named)
             {
                 continue;
             }
@@ -149,7 +154,8 @@ internal sealed partial class MediaHistory
     /// </summary>
     /// <param name="medium">The history's id.</param>
     /// <returns>The choice.</returns>
-    internal bool? OwnChoice(Guid medium) => TryReadJson(MediumPath(medium))?.Bool("history");
+    internal bool? OwnChoice(Guid medium) =>
+        TryReadJson(MediumPath(medium))?["history"] is JsonValue value && value.TryGetValue(out bool own) ? own : null;
 
     /// <summary>
     ///  Records what image a history follows, and the disk's own choice of whether it is on.
@@ -222,9 +228,11 @@ internal sealed partial class MediaHistory
         }
 
         // A version taken in the same millisecond as the newest (as a fresh build after the last run's disk kept again
-        // as rebuilt), or after the clock went back, still sorts after it.
+        // as rebuilt), or after the clock went back, still sorts after it. A newest in the last millisecond before
+        // Latest, which only a hostile file or a clock wildly ahead leaves, cannot be followed: the version is taken at
+        // its own time and sorts before it, so that one stays the newest the next version is compared with.
         string id = HistoryVersion.NewId(now);
-        if (newest is not null && string.CompareOrdinal(id, newest.Id) <= 0)
+        if (newest is not null && string.CompareOrdinal(id, newest.Id) <= 0 && HistoryVersion.CanFollow(newest))
         {
             now = newest.When.AddMilliseconds(1);
             id = HistoryVersion.NewId(now);
@@ -277,10 +285,11 @@ internal sealed partial class MediaHistory
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     internal HistoryVersion? AddAgain(HistoryVersion version, string why)
     {
-        // After the version it takes again, which is the newest, even if the clock went back since.
+        // After the version it takes again, the newest a keeper found, even if the clock went back since; unless it is
+        // in the last millisecond before Latest, when it is taken at its own time.
         DateTime now = Now;
         string id = HistoryVersion.NewId(now);
-        if (string.CompareOrdinal(id, version.Id) <= 0)
+        if (string.CompareOrdinal(id, version.Id) <= 0 && HistoryVersion.CanFollow(version))
         {
             now = version.When.AddMilliseconds(1);
             id = HistoryVersion.NewId(now);
@@ -385,8 +394,8 @@ internal sealed partial class MediaHistory
     ///  Gets whether the store has a chunk.
     /// </summary>
     /// <param name="chunk">The chunk's SHA-256.</param>
-    /// <returns>True when it does.</returns>
-    internal bool HasChunk(string chunk) => File.Exists(ChunkPath(chunk));
+    /// <returns>True when it does; false for a name that is no SHA-256, which names no file.</returns>
+    internal bool HasChunk(string chunk) => HistoryVersion.IsHash(chunk) && File.Exists(ChunkPath(chunk));
 
     /// <summary>
     ///  Reads a version's snapshot back from its chunks.
@@ -517,6 +526,21 @@ internal sealed partial class MediaHistory
             }
 
             ChunkStaged?.Invoke(temporary);
+
+            // A folder where the chunk should be, as damage left, is no chunk: the chunk takes its place. A link to a
+            // folder is removed as a link, leaving what it links to; one another host removed first is gone already.
+            if (Directory.Exists(path))
+            {
+                try
+                {
+                    Directory.Delete(path, recursive: new DirectoryInfo(path).LinkTarget is null);
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    // Gone already.
+                }
+            }
+
             File.Move(temporary, path, overwrite: false);
         }
         catch (IOException) when (File.Exists(path))
@@ -549,24 +573,14 @@ internal sealed partial class MediaHistory
                 continue;
             }
 
-            byte[] read;
-            try
-            {
-                read = File.ReadAllBytes(ChunkPath(chunk));
-            }
-            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+            // A name that is no SHA-256 names no file in the store, and a chunk of another length, or a folder where it
+            // should be, is not the chunk; none is read past the length it should have.
+            Span<byte> into = bytes.AsSpan(offset, length);
+            if (!HistoryVersion.IsHash(chunk) || !ReadChunk(ChunkPath(chunk), into) || Convert.ToHexStringLower(SHA256.HashData(into)) != chunk)
             {
                 missing++;
                 continue;
             }
-
-            if (read.Length != length || Convert.ToHexStringLower(SHA256.HashData(read)) != chunk)
-            {
-                missing++;
-                continue;
-            }
-
-            read.CopyTo(bytes.AsSpan(offset));
         }
 
         if ((long)version.Chunks.Count * ChunkSize < version.Length)
@@ -581,6 +595,26 @@ internal sealed partial class MediaHistory
         }
 
         return bytes;
+    }
+
+    // Reads a chunk into the bytes it should fill: false when it is gone, a folder or of another length.
+    private static bool ReadChunk(string path, Span<byte> into)
+    {
+        try
+        {
+            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (stream.Length != into.Length) { return false; }
+            stream.ReadExactly(into);
+            return true;
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException or EndOfStreamException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException) when (Directory.Exists(path))
+        {
+            return false;
+        }
     }
 
     // Takes the store lock, waiting while another process has it.
@@ -606,7 +640,10 @@ internal sealed partial class MediaHistory
 
     private string MediumPath(Guid medium) => Path.Join(MediumFolder(medium), MediumFile);
 
-    private string ChunkPath(string chunk) => Path.Join(Root, ChunksFolder, chunk[..2], chunk);
+    // A chunk's file. Only a SHA-256 names one, so a name read from a manifest never leads out of the Chunks folder.
+    private string ChunkPath(string chunk) => HistoryVersion.IsHash(chunk)
+        ? Path.Join(Root, ChunksFolder, chunk[..2], chunk)
+        : throw new InvalidDataException($"{chunk} is not a chunk's name.");
 
     // Whether two paths name one image: without case where the file system ignores it.
     private static bool SamePath(string first, string second) => string.Equals(
@@ -614,13 +651,17 @@ internal sealed partial class MediaHistory
         second,
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
-    // A JSON file, or null for none or one that is not JSON. It is read sharing every access, so a writer in another
-    // process can replace or delete it meanwhile, as a manifest is replaced by a pin.
+    // A JSON object from a file of the store, or null for none or one that is damaged: not JSON, not an object, larger
+    // than any the store writes, or holding what cannot be read back as text, such as bytes that are not UTF-8, an
+    // escaped lone surrogate or a name given twice. What it returns reads throughout without throwing for how the file
+    // was written; only its values' JSON types are left to the reader to check. It is read sharing every access, so a
+    // writer in another process can replace or delete it meanwhile, as a manifest is replaced by a pin; a file that
+    // cannot be read now throws IOException or UnauthorizedAccessException.
     private static JsonObject? ReadJson(string path)
     {
         try
         {
-            return JsonNode.Parse(ReadShared(path)) as JsonObject;
+            return ReadShared(path, MostJsonBytes) is { } bytes && JsonNode.Parse(bytes) is JsonObject json && Readable(json) ? json : null;
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException or JsonException)
         {
@@ -628,18 +669,56 @@ internal sealed partial class MediaHistory
         }
     }
 
-    /// <summary>
-    ///  Reads a file sharing every access, so a writer's replace or delete of it is never refused by this read.
-    /// </summary>
-    /// <param name="path">The file.</param>
-    /// <returns>Its bytes.</returns>
-    internal static byte[] ReadShared(string path)
+    // Reads a file sharing every access, so a writer's replace or delete of it is never refused by this read; null when
+    // it is larger than most, which is not read.
+    private static byte[]? ReadShared(string path, int most)
     {
         using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (stream.Length > most) { return null; }
         byte[] bytes = new byte[stream.Length];
         stream.ReadExactly(bytes);
         return bytes;
     }
+
+    // Whether every name and string in a parsed document can be read: System.Text.Json decodes them only when they are
+    // first read, and throws then for bytes that are not UTF-8 or an escaped lone surrogate, and for a name given twice
+    // in an object. Its reader allows 64 levels, so the walk goes no deeper.
+    private static bool Readable(JsonNode? node)
+    {
+        try
+        {
+            switch (node)
+            {
+                case JsonObject json:
+                    foreach (KeyValuePair<string, JsonNode?> property in json)
+                    {
+                        if (!Readable(property.Value)) { return false; }
+                    }
+
+                    return true;
+                case JsonArray array:
+                    foreach (JsonNode? item in array)
+                    {
+                        if (!Readable(item)) { return false; }
+                    }
+
+                    return true;
+                case JsonValue value when value.GetValueKind() == JsonValueKind.String:
+                    _ = value.GetValue<string>();
+                    return true;
+                default:
+                    return true;
+            }
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    // A text value of a JSON object, or null when it is missing or not text.
+    private static string? Text(JsonObject json, string name) =>
+        json[name] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 
     // A file a host reads only to show, such as medium.json, or null when it cannot be read now.
     private static JsonObject? TryReadJson(string path)

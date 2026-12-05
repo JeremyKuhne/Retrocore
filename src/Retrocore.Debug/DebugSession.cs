@@ -2040,32 +2040,39 @@ internal sealed partial class DebugSession
 
         int depth = cpu.CallStack.Depth();
         ulong? heldSince = null;
+        IDebugTarget? previouslyHeld = null;
         for (int count = 0; count < 1_000_000;)
         {
             IDebugTarget ran = Cpu;
-            bool held = ran.IsHeld || (ran.IsIdle && !ran.IsWaiting);
-            if (held) { heldSince ??= Target.MachineTicks; }
+            IDebugTarget? held = Held(cpu) ? cpu : Held(ran) ? ran : null;
+            if (held is not null)
+            {
+                if (!ReferenceEquals(held, previouslyHeld)) { heldSince = Target.MachineTicks; }
+                previouslyHeld = held;
+            }
             else
             {
                 count++;
                 heldSince = null;
+                previouslyHeld = null;
             }
 
-            if (!Execute() || StopOnCaptureOverflow()) { return; }
+            if (!Execute(out bool released) || StopOnCaptureOverflow()) { return; }
             if (heldSince is { } startHeld
                 && Target.MachineTicks - startHeld >= Target.MachineHertz * 5
-                && (ran.IsHeld || (ran.IsIdle && !ran.IsWaiting)))
+                && held is not null
+                && Held(held))
             {
                 Stopped("pause", description: "The CPU is still held by a device; step again to continue.",
-                    threadId: ThreadOf(ran));
+                    threadId: ThreadOf(held));
 
                 return;
             }
 
-            // The other CPU's instruction: only its breakpoints can stop the step. A wait ends a step without
-            // checking the instruction after it; a device hold must release and a halted Z80 must finish its refresh.
+            // The other CPU's instruction: only its breakpoints can stop the step. A wait on the requested CPU ends
+            // the step; a device hold must release, and release alone is not an instruction.
             bool idleWait = ReferenceEquals(Cpu, ran) && ran.IsWaiting && !ran.InInstruction;
-            if (!ReferenceEquals(ran, cpu) || !cpu.IsInstructionBoundary || idleWait)
+            if (!ReferenceEquals(ran, cpu) || !cpu.IsInstructionBoundary || idleWait || released)
             {
                 if (Cpu.IsInstructionBoundary
                     && !Cpu.IsWaiting
@@ -2075,7 +2082,7 @@ internal sealed partial class DebugSession
                     return;
                 }
 
-                if (idleWait)
+                if (idleWait && ReferenceEquals(ran, cpu))
                 {
                     Stopped("step", threadId: ThreadOf(ran));
                     return;
@@ -2119,6 +2126,8 @@ internal sealed partial class DebugSession
         throw new InvalidOperationException("Source stepping exceeded its explicit instruction budget.");
     }
 
+    private static bool Held(IDebugTarget cpu) => cpu.IsHeld || (cpu.IsIdle && !cpu.IsWaiting);
+
     /// <summary>
     ///  Gets the levels shown on arriving at a position: from the line making the calls that start there.
     /// </summary>
@@ -2150,8 +2159,9 @@ internal sealed partial class DebugSession
     // response, which counts as an instruction, and an indexed bit instruction together stay under 64.
     private const int InstructionCycleBudget = 64;
 
-    private bool Execute(bool allowMediaSkip = false)
+    private bool Execute(out bool released, bool allowMediaSkip = false)
     {
+        released = false;
         Invalidate();
 
         // Pasted keys go in as the machine runs, whether continuing or stepping.
@@ -2270,6 +2280,7 @@ internal sealed partial class DebugSession
             // A wait or device hold may end at a boundary without taking an interrupt or fetching an opcode.
             if (wasIdle && !cpu.IsIdle && cpu.IsInstructionBoundary && !instruction && !responding)
             {
+                released = true;
                 return _dataHits.Count == 0 || DataStop(cpu);
             }
 
@@ -2513,7 +2524,7 @@ internal sealed partial class DebugSession
 
                             if (!canAdvance) { break; }
                             first = false;
-                            if (!Execute(allowMediaSkip)) { return; }
+                            if (!Execute(out _, allowMediaSkip)) { return; }
                         }
 
                         if (token.IsCancellationRequested) { return; }

@@ -24,6 +24,7 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
     private bool _instruction;
     private bool _fetched;
     private bool _interrupt;
+    private bool _waiting;
 
     /// <summary>
     ///  Creates the stepper.
@@ -66,6 +67,7 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
             _instruction = true;
             _fetched = false;
             _interrupt = false;
+            _waiting = _core.IsWaiting;
         }
 
         _core.StepCycle();
@@ -77,7 +79,7 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
             _instruction = false;
             if (_fetched || _interrupt)
             {
-                Calls.Complete(CocoDebugTarget.FrameOf(_before), CocoDebugTarget.FrameOf(_core.Registers), _interrupt);
+                Calls.Complete(CocoDebugTarget.FrameOf(_before), CocoDebugTarget.FrameOf(_core.Registers), _interrupt, _waiting);
             }
         }
 

@@ -20,6 +20,7 @@ internal sealed class M6809CallStack : IDebugCallStack
 
     // The frame's S and PC entries, in the instruction set's register order A B D X Y U S DP CC PC.
     private const int RegisterS = 6;
+    private const int RegisterPc = 9;
 
     private readonly IDebugMemory _memory;
     private readonly List<(DebugFrame Caller, ushort Return, int Stack, bool Interrupt)> _calls = [];
@@ -46,7 +47,8 @@ internal sealed class M6809CallStack : IDebugCallStack
     /// <param name="interrupt">
     ///  Whether an interrupt response ran in place of the instruction at the program counter.
     /// </param>
-    internal void Complete(in DebugFrame before, in DebugFrame after, bool interrupt = false)
+    /// <param name="waiting">Whether the response began while SYNC or CWAI was waiting.</param>
+    internal void Complete(in DebugFrame before, in DebugFrame after, bool interrupt = false, bool waiting = false)
     {
         _stack = after.StackPointer;
         ushort pc = before.ProgramCounter;
@@ -64,6 +66,20 @@ internal sealed class M6809CallStack : IDebugCallStack
         int lowered = (before.StackPointer - after.StackPointer) & 0xFFFF;
         switch (lowered)
         {
+            case 0 when interrupt && waiting:
+                // CWAI stacked the entire frame before the interrupt; SYNC's response stacks it on entry.
+                ushort prestacked = Word(after.StackPointer + 10);
+                if (prestacked == pc)
+                {
+                    DebugFrame caller = before;
+                    caller.ProgramCounter = (ushort)(pc - 2);
+                    caller.StackPointer = (before.StackPointer + 12) & 0xFFFF;
+                    caller[RegisterS] = (ushort)caller.StackPointer;
+                    caller[RegisterPc] = caller.ProgramCounter;
+                    Push(caller, prestacked, after.StackPointer + 10, interrupt: true);
+                }
+
+                break;
             case 2 when CallLength(pc) is int length && length != 0:
                 ushort stored = Word(after.StackPointer);
                 if (stored == (ushort)(pc + length)) { Push(before, stored, after.StackPointer, interrupt: false); }

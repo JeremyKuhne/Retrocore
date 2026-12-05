@@ -98,6 +98,90 @@ public sealed class C64DebugTargetTests
     }
 
     /// <summary>
+    ///  Stepping an opcode fetch held by VIC-II DMA waits for the instruction, and still checks its successor.
+    /// </summary>
+    /// <param name="step">The instruction step request.</param>
+    /// <param name="breakpoint">Whether a breakpoint is set at the following instruction.</param>
+    [TestMethod]
+    [DataRow("stepIn", false)]
+    [DataRow("next", false)]
+    [DataRow("stepIn", true)]
+    [Timeout(30000)]
+    public void SteppingAHeldOpcodeFetchExecutesTheInstruction(string step, bool breakpoint)
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(program, [0xEA]);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "c64",
+                ["program"] = program,
+                ["loadAddress"] = 0x2000,
+                ["bootSeconds"] = 0,
+                ["controllers"] = false,
+                ["sound"] = "off",
+                ["stopOnEntry"] = true
+            });
+
+            // Enable the display, then loop over a NOP until its opcode fetch coincides with a bad-line hold.
+            byte[] code = [0xA9, 0x1B, 0x8D, 0x11, 0xD0, 0xEA, 0x4C, 0x05, 0x20];
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "0x2000", ["data"] = Convert.ToBase64String(code)
+            });
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject
+                {
+                    ["instructionReference"] = "0x2005", ["hitCondition"] = "759"
+                })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+            client.Request("evaluate", new() { ["expression"] = "PC" })
+                .String("memoryReference").Should().Be("0x2005");
+
+            JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = 1 });
+            int frame = trace["stackFrames"]?[0]?["id"]?.GetValue<int>() ?? throw new AssertFailedException("No frame.");
+            JsonObject scopes = client.Request("scopes", new() { ["frameId"] = frame });
+            JsonArray scopeList = scopes["scopes"] as JsonArray ?? throw new AssertFailedException("No scopes.");
+            JsonObject chipScope = scopeList.OfType<JsonObject>().Single(scope => scope.String("name") == "Chips");
+            JsonObject chips = client.Request("variables", new()
+            {
+                ["variablesReference"] = chipScope.Int("variablesReference")
+            });
+
+            JsonArray chipList = chips["variables"] as JsonArray ?? throw new AssertFailedException("No chips.");
+            JsonObject vic = chipList.OfType<JsonObject>().Single(chip => chip.String("name") == "VIC-II");
+            vic.String("value").Should().StartWith("line 59, cycle 11;");
+
+            if (breakpoint)
+            {
+                client.Request("setInstructionBreakpoints", new()
+                {
+                    ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x2006" })
+                });
+            }
+
+            client.Request(step, new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            client.Event("stopped").String("reason").Should().Be(breakpoint ? "instruction breakpoint" : "step");
+            client.Request("evaluate", new() { ["expression"] = "PC" })
+                .String("memoryReference").Should().Be("0x2006");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
     ///  If a bad line holds the IRQ vector read, the handler's first instruction still sees its breakpoint.
     /// </summary>
     [TestMethod]

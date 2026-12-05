@@ -1172,7 +1172,11 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD;
 - `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `disks` are given);
 - `proms`: the boot PROMs, `dbl` (MITS's disk boot loader at `$FF00`, fitted with the
-  controller) and `mbl` (the multi-boot loader at `$FE00`).
+  controller) and `mbl` (the multi-boot loader at `$FE00`);
+- `roms` and `romDirectory`: where the PROMs come from. MITS's dumps, `dbl.bin` and
+  `mbl.bin`, from `romDirectory` or `RETROCORE_ALTAIR_ROMS`, and without either, those
+  in the cache's `altair-disk` folder when they load; otherwise the SDK's build of the
+  same PROMs. `roms` chooses, as on the PET: `auto` (the default), `sdk` or `dumps`.
 
 The Altair has no ROM of its own. A program (`source` or `program`, loaded at `$0100` by default)
 starts there; on the 88-2SIO it sets up the first ACIA (`$03`, then `$15`, to port

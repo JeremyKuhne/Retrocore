@@ -22,6 +22,8 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
     private readonly TCore _core;
     private M6809Registers _before;
     private bool _instruction;
+    private bool _fetched;
+    private bool _interrupt;
 
     /// <summary>
     ///  Creates the stepper.
@@ -58,20 +60,28 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Step()
     {
-        if (_core.IsInstructionBoundary)
+        if (_core.IsInstructionBoundary && !_instruction)
         {
             _before = _core.Registers;
             _instruction = true;
+            _fetched = false;
+            _interrupt = false;
         }
 
         _core.StepCycle();
+        bool fetched = _core.FetchedOpcode;
+        _fetched |= fetched;
+        _interrupt |= _core.IsTakingInterrupt;
         if (_core.IsInstructionBoundary && _instruction)
         {
             _instruction = false;
-            Calls.Complete(CocoDebugTarget.FrameOf(_before), CocoDebugTarget.FrameOf(_core.Registers));
+            if (_fetched || _interrupt)
+            {
+                Calls.Complete(CocoDebugTarget.FrameOf(_before), CocoDebugTarget.FrameOf(_core.Registers), _interrupt);
+            }
         }
 
-        return _core.FetchedOpcode;
+        return fetched;
     }
 
     /// <inheritdoc/>

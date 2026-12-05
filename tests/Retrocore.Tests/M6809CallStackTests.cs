@@ -70,6 +70,30 @@ public class M6809CallStackTests
     }
 
     /// <summary>
+    ///  An interrupt before <c>LDS</c> keeps the caller until the instruction actually runs.
+    /// </summary>
+    [TestMethod]
+    public void InterruptBeforeLdsKeepsTheCaller()
+    {
+        DebugTestMemory memory = new();
+        memory.Set(0x1000, 0xBD, 0x20, 0x00);
+        memory.Set(0x2000, 0x10, 0xCE, 0x60, 0x00);
+        memory.Set(0x7EFE, 0x10, 0x03);
+        M6809CallStack calls = new(memory);
+        calls.Complete(Frame(0x1000, 0x7F00), Frame(0x2000, 0x7EFE));
+
+        memory.Set(0x7EFC, 0x20, 0x00);
+        calls.Complete(Frame(0x2000, 0x7EFE), Frame(0x3000, 0x7EF2), interrupt: true);
+        calls.Depth().Should().Be(2);
+        calls.ReturnTarget().Should().Be(((ushort)0x2000, 0x7EFE));
+
+        calls.Complete(Frame(0x3000, 0x7EF2), Frame(0x2000, 0x7EFE));
+        calls.Depth().Should().Be(1);
+        calls.Complete(Frame(0x2000, 0x7EFE), Frame(0x2004, 0x6000));
+        calls.Depth().Should().Be(0);
+    }
+
+    /// <summary>
     ///  Calls report their target and length, so step over runs to the instruction after them.
     /// </summary>
     /// <param name="bytes">The instruction.</param>

@@ -28,6 +28,11 @@ internal interface IM6809Core
     bool IsIdle { get; }
 
     /// <summary>
+    ///  Gets whether an interrupt response is in progress.
+    /// </summary>
+    bool IsTakingInterrupt { get; }
+
+    /// <summary>
     ///  Gets whether the last cycle fetched an opcode.
     /// </summary>
     bool FetchedOpcode { get; }

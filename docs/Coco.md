@@ -19,6 +19,7 @@ emulates, its ROMs, and how to debug on it.
 | PIA 0 | `$FF00-$FF1F` | Keyboard rows and columns, the joystick comparator, HS and FS, and IRQ. |
 | PIA 1 | `$FF20-$FF3F` | The 6-bit DAC, cassette in and motor, single-bit sound, RAM size strap, VDG mode, the cartridge's CART line, and FIRQ. |
 | Disk controller | `$FF40-$FF5F` | The drive control register and the WD1793. |
+| RS-232 Pak | `$FF68-$FF6B` | The 6551 ACIA, when `rs232Pak` fits it. |
 | SAM | `$FFC0-$FFDF` | Video mode and offset, page, rate (0.89 or 1.79 MHz), memory size and map type. |
 | Vectors | `$FFE0-$FFFF` | Color BASIC's last 32 bytes. |
 
@@ -66,6 +67,8 @@ already reads back everything Color BASIC writes, and the sound written from tho
 
 **Cartridges.** A ROM pack starts itself through CART, as games do, unless `autostart` is false.
 
+**Serial ports.** See [Serial ports](#serial-ports) below.
+
 ### The CoCo 3
 
 The GIME replaces the SAM and VDG. Its MMU maps 128 or 512 KB in 8 KB blocks, with two task registers, and the 32 KB ROM
@@ -83,13 +86,13 @@ writing one clears those it no longer enables. The horizontal border interrupt f
 the vertical border 21 units (about 12 µs) into the first line of the bottom border, or 13 in the 40 and 80-column
 widths; the keyboard as PIA 0's seven rows, seen as one line, first go low (a key in a column port B strobes, or a
 joystick button), as the GIME's pins see them, where MAME fires as the first key goes down and as the last comes up,
-whatever is strobed; the cartridge on each rising CART edge a ROM pack gives; and the serial bit when a serial device
-raises it. The timer loads its 12-bit value when `$FF94` is written or INIT1's input select changes, and counts from the
-next cycle: lines (63.7 µs) or 279 ns ticks, two each fast cycle. It underflows after the value plus two counts on the
-1986 GIME and plus one on the 1987 GIME (`GimeRevision`, the `gime` option; MAME has only the 1986 GIME, its 1987 count
-in a branch it never takes), interrupts, toggles the blink and reloads; zero stops it, and then changing its enable in
-`$FF92` or `$FF93` raises it. Unlike MAME, whose slow timer runs in line lengths from the write, the slow input counts
-the lines as they start.
+whatever is strobed; the cartridge on each rising CART edge a ROM pack or the RS-232 Pak gives; and the serial bit as
+the serial I/O port's input falls, at each start bit ([Serial ports](#serial-ports)). The timer loads its 12-bit value
+when `$FF94` is written or INIT1's input select changes, and counts from the next cycle: lines (63.7 µs) or 279 ns
+ticks, two each fast cycle. It underflows after the value plus two counts on the 1986 GIME and plus one on the 1987 GIME
+(`GimeRevision`, the `gime` option; MAME has only the 1986 GIME, its 1987 count in a branch it never takes), interrupts,
+toggles the blink and reloads; zero stops it, and then changing its enable in `$FF92` or `$FF93` raises it. Unlike MAME,
+whose slow timer runs in line lengths from the write, the slow input counts the lines as they start.
 
 The GIME's video follows MAME's `gime.cpp`. Its wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) are
 640 dots across and the others 512, centered like the compatible modes; two colors at 128 or 160 bytes a row show as
@@ -138,6 +141,39 @@ rotation approximations are unchanged: for example, MAME forces READY true, wher
 a mounted disk and a running motor. These checks establish the chip-family distinction, not complete board
 fidelity. [`CocoDiskTests`](../tests/Retrocore.Tests/CocoDiskTests.cs) checks the density-dependent transfers,
 record marks, step-rate command boundaries and fifth-index timeout without external ROMs.
+
+### Serial ports
+
+**The serial I/O port** (the four-pin DIN, [`CocoSerialPort`](../src/Retrocore.Machines.Coco/CocoSerialPort.cs)) is
+driven bit by bit, as [MAME's `coco.cpp`](https://github.com/mamedev/mame/blob/master/src/mame/trs/coco.cpp) wires it:
+PIA 1's PA1 sends and PB0 receives, at TTL levels where 1 is the idle mark. Color BASIC's `PRINT #-2` and `LLIST` time
+each bit in a loop at the rate in `LPTBTD` (`$95-$96`): 600 baud from power on (88, or 87 in Color BASIC 1.0 and 1.1),
+1200 with 41 poked into `$96`. What PA1 sends is read as a receiver at the other end would read it, at the launch's
+`serialBaud` (600 by default): a fall starts a character, each bit is sampled in its middle, and a character whose stop
+bit is a 0 is dropped. Color BASIC 1.0 sends seven data bits, so a receiver of eight sees bit 7 set. The characters go
+to the `serial` device's file (Record).
+
+What PB0 reads is the cable's (`serialCable`). `printer`, the default, is a serial printer's busy line, always ready
+(0): Color BASIC waits for it after each character (1.2 and later before each one too), so with nothing there BASIC
+would wait for ever, as the real machine does. `line` is another computer's or a modem's data, idle at a mark:
+characters given to the port's `Receive` (its `ISerialLine`) arrive as start, data and stop bits at `serialBaud`, for a
+6809 loop that samples PB0 to read. On the CoCo 3, each fall of PB0 (a start bit) raises the GIME's serial interrupt
+(EI2, bit 2 of `$FF92` and `$FF93`). The carrier detect pin, PIA 1's CA1, is not driven.
+
+**The Deluxe RS-232 Program Pak** (26-2226, [`CocoRs232Pak`](../src/Retrocore.Machines.Coco/CocoRs232Pak.cs)), with
+`rs232Pak`, is a 6551 ACIA (the shared [`Acia6551`](../src/Retrocore.Machines.Chips/Acia6551.cs)) with a 1.8432 MHz
+crystal at `$FF68-$FF6B`, as [MAME's
+`coco_rs232.cpp`](https://github.com/mamedev/mame/blob/master/src/devices/bus/coco/coco_rs232.cpp) has it. It clocks
+characters at its programmed baud rate, and its interrupt drives CART high, as MAME has it: PIA 1's CB1 (an FIRQ when
+enabled, on the rising edge Color BASIC sets) and, on a CoCo 3, the GIME's cartridge interrupt. Its modem inputs are
+held active, and its 4 KB terminal ROM is not fitted. RESET resets the ACIA: its command and control registers clear,
+and a character it was sending or had received unread is dropped. The pak decodes its own addresses rather than the
+cartridge port's SCS (`$FF40-$FF5F`), which is how it works in a Multi-Pak beside the disk controller; Retrocore has no
+Multi-Pak, so the pak sits beside the disk controller and a ROM pack as if in one, and the ROM space stays theirs. What
+it sends goes to the `rs232` device's file.
+
+Neither port takes characters from the host yet: the port's and the pak's `Receive` deliver them, as the tests do, but
+the debug protocol has no way to send them.
 
 ## ROMs
 

@@ -403,7 +403,9 @@ try {
     await prompt(text => text.includes("DISK EXTENDED COLOR BASIC") && /\nOK/.test(text), "Disk BASIC's OK");
     assert.equal((await request("threads")).threads[0].name, "CoCo 2 6809");
     const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
-    assert.deepEqual(Object.keys(hardware), ["model", "cpu", "rom", "memory", "video", "cassette", "cartridge", "disk"]);
+    assert.deepEqual(Object.keys(hardware), ["model", "cpu", "rom", "memory", "video", "cassette", "cartridge", "disk", "serial"]);
+    assert.equal(hardware.serial.value, "Serial I/O to a printer at 600 baud");
+    assert.deepEqual(hardware.serial.devices, ["serial"]);
     assert.equal(hardware.rom.value, `Color BASIC 1.2, Extended Color BASIC 1.1${fromSources}`);
     assert.equal(hardware.model.value, "Color Computer 2");
     assert.equal(hardware.memory.value, "64 KB");

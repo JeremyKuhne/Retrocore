@@ -31,6 +31,10 @@ namespace Retrocore.Machines.Coco;
 ///   3-7 set the VDG's CSS, GM0-GM2 and A/G; CA2 runs the cassette motor and CB2 enables sound; both IRQ outputs
 ///   drive FIRQ; CB1 is the cartridge's CART line.
 ///  </para>
+///  <para>
+///   PA1 and PB0 are the serial I/O port's (<see cref="CocoSerialPort"/>), and the RS-232 Pak, when fitted, answers at
+///   <c>$FF68-$FF6B</c>, its interrupt on CART.
+///  </para>
 /// </remarks>
 public sealed partial class CocoBus : IProcessorBus
 {
@@ -48,6 +52,10 @@ public sealed partial class CocoBus : IProcessorBus
     // Whether this cycle's access, on a CoCo 1 or 2, is to RAM or PIA 0, which the address-dependent rate runs slow.
     private bool _slowAccess;
     private bool _cartLine = true;
+
+    // Whether the RS-232 Pak drove CART high, while its ACIA interrupted, the last cycle it drove CART: it is not
+    // refreshed while a ROM pack that starts itself drives CART instead.
+    private bool _pakCart;
 
     /// <summary>
     ///  Builds the bus for a configuration and its ROMs.
@@ -169,6 +177,16 @@ public sealed partial class CocoBus : IProcessorBus
     ///  retains responsibility for that controller and its media.
     /// </remarks>
     public CocoDiskController? DiskController { get; set; }
+
+    /// <summary>
+    ///  Gets the serial I/O port, on PIA 1's PA1 and PB0.
+    /// </summary>
+    public CocoSerialPort SerialPort { get; } = new();
+
+    /// <summary>
+    ///  Gets or sets the RS-232 Pak, or null; it sits beside the disk controller and a ROM pack, as in a Multi-Pak.
+    /// </summary>
+    public CocoRs232Pak? Rs232Pak { get; set; }
 
     // The ROM in the cartridge slot.
     private CocoCartridge? Slot => Cartridge ?? DiskController?.Rom;
@@ -303,6 +321,7 @@ public sealed partial class CocoBus : IProcessorBus
             < 0xFF20 => ReadPia0(address),
             < 0xFF40 => Pia1.Read(address & 3),
             < 0xFF60 => DiskController is { } disk ? disk.Read(address, _floating) : _floating,
+            < 0xFF70 when Rs232Pak is { } pak && CocoRs232Pak.Decodes(address) => pak.Acia.Read(address),
             < 0xFFE0 => _floating,
             _ => _colorBasic[0x1FE0 + (address & 0x1F)]
         };
@@ -346,6 +365,10 @@ public sealed partial class CocoBus : IProcessorBus
         {
             DiskController?.Write(address, value);
         }
+        else if (CocoRs232Pak.Decodes(address))
+        {
+            Rs232Pak?.Acia.Write(address, value);
+        }
         else if (address is >= 0xFFC0 and < 0xFFE0)
         {
             Sam.Write(address);
@@ -367,6 +390,7 @@ public sealed partial class CocoBus : IProcessorBus
             < 0xFF20 => Pia0.Peek(address & 3),
             < 0xFF40 => Pia1.Peek(address & 3),
             < 0xFF60 => DiskController is { } disk ? disk.Peek(address, _floating) : _floating,
+            < 0xFF70 when Rs232Pak is { } pak && CocoRs232Pak.Decodes(address) => pak.Acia.Peek(address),
             < 0xFFE0 => _floating,
             _ => _colorBasic[0x1FE0 + (address & 0x1F)]
         };
@@ -386,6 +410,7 @@ public sealed partial class CocoBus : IProcessorBus
         < 0xFF00 => Slot is null ? CocoMemoryArea.None : CocoMemoryArea.Cartridge,
         < 0xFF40 => CocoMemoryArea.Io,
         < 0xFF60 when DiskController is not null => CocoMemoryArea.Io,
+        < 0xFF70 when Rs232Pak is not null && CocoRs232Pak.Decodes(address) => CocoMemoryArea.Io,
         < 0xFFC0 => CocoMemoryArea.None,
         < 0xFFE0 => CocoMemoryArea.Io,
         _ => CocoMemoryArea.ColorBasic
@@ -433,12 +458,28 @@ public sealed partial class CocoBus : IProcessorBus
         Cassette.Tick(units, CassetteMotor, DacValue);
         Pia1.PortAInput = (byte)(Cassette.Input ? 0xFF : 0xFE);
 
-        // A ROM pack ties CART to the Q clock, so CB1 sees an edge every cycle.
+        // The serial input reaches the GIME too, which interrupts as it falls, at a start bit.
+        if (SerialPort.Tick(TimeUnits, (Pia1.PortAOutput & 0x02) != 0)) { Gime?.Raise(CocoGime.SerialInterrupt); }
+
+        // A ROM pack ties CART to the Q clock, so CB1 sees an edge every cycle; otherwise the RS-232 Pak's ACIA holds
+        // it high while it interrupts, as MAME's coco_rs232 has it, and the GIME sees it rise.
+        Rs232Pak?.Acia.Advance(units);
         if (Cartridge is { Autostart: true })
         {
             _cartLine = !_cartLine;
             Pia1.CB1 = _cartLine;
             if (_cartLine) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
+        }
+        else if (Rs232Pak is not null || _pakCart)
+        {
+            // The pak drives CART from wherever it is, so a pack taken out or a pak let go of hands it over cleanly.
+            bool cart = Rs232Pak is { Acia.Interrupt: true };
+            _pakCart = cart;
+            if (cart != Pia1.CB1)
+            {
+                Pia1.CB1 = cart;
+                if (cart) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
+            }
         }
 
         DiskController?.Tick(units);
@@ -450,6 +491,14 @@ public sealed partial class CocoBus : IProcessorBus
     /// </summary>
     internal void Reset()
     {
+        // RESET clears the RS-232 Pak's ACIA, which lets CART fall, before PIA 1 resets, so the fall sets no flag.
+        Rs232Pak?.Acia.Reset();
+        if (_pakCart && Cartridge is not { Autostart: true })
+        {
+            _pakCart = false;
+            Pia1.CB1 = false;
+        }
+
         Sam.Reset();
         Pia0.Reset();
         Pia1.Reset();
@@ -514,8 +563,8 @@ public sealed partial class CocoBus : IProcessorBus
         Pia0.PortBInput = columns;
     }
 
-    // RAMSZ (PIA 1 PB2) is strapped for the RAM chips: low for 4 KB chips, high for 16 KB, and PIA 0's PB6 for
-    // 64 KB chips, which Color BASIC reads to choose the SAM's memory size.
+    // PB0 reads the serial port's input. RAMSZ (PIA 1 PB2) is strapped for the RAM chips: low for 4 KB chips, high
+    // for 16 KB, and PIA 0's PB6 for 64 KB chips, which Color BASIC reads to choose the SAM's memory size.
     private void UpdatePia1Inputs()
     {
         bool sense = _ram.Length switch
@@ -525,7 +574,7 @@ public sealed partial class CocoBus : IProcessorBus
             _ => (Pia0.PortBOutput & 0x40) != 0
         };
 
-        Pia1.PortBInput = (byte)(sense ? 0xFF : 0xFB);
+        Pia1.PortBInput = (byte)((sense ? 0xFF : 0xFB) & (SerialPort.Input ? 0xFF : 0xFE));
     }
 
     /// <summary>

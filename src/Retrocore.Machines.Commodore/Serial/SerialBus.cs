@@ -91,17 +91,17 @@ public sealed class SerialBus
     ///  Gets or sets when the device now running makes its access, which stamps the changes it makes to the lines, on
     ///  a clock the machine keeps for all the processors on the bus.
     /// </summary>
-    /// <remarks>
-    ///  <para>
-    ///   A machine that leaves it alone, as the VIC-20 does, has every read see the lines as they are now.
-    ///  </para>
-    /// </remarks>
     public long Time { get; set; }
 
     /// <summary>
     ///  Gets or sets when the device now running samples the lines through its port, on the same clock: a 6502 family
     ///  chip samples its pins in the middle of its cycle, half a cycle before the end, when a write lands.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A machine that leaves it alone, as the VIC-20 does, has every read see the lines as they are now.
+    ///  </para>
+    /// </remarks>
     public long ReadTime { get; set; } = long.MaxValue;
 
     /// <summary>

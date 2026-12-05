@@ -916,7 +916,7 @@ up to a cycle early, and both read the bus as it stood at the end of their cycle
 it. About a quarter of the loader's first bytes came through wrong (125 of 514), and it never got past its V-MAX!
 screen.
 - Now a drive's cycle runs before the 64's when its access lands at or before the 64's, each access landing at the end
-  of its processor's cycle on a clock the bus keeps for both, and CIA 2's port A and VIA 1's port B read the lines as
+  of its processor's cycle on a clock the 64 keeps for both, and CIA 2's port A and VIA 1's port B read the lines as
   they were half a cycle before their access (`SerialBus.SampledBy`), as a 6502 family chip samples its pins, going back
   past each later change the bus keeps (its last four), with the reader's own pulls, which its pins drive, as they are.
   The drive's ATN acknowledge (the XOR gate) isn't clocked, so it follows the bus as it is. The VIC-20 never sets the

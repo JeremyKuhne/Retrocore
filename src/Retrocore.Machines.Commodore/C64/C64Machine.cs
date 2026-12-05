@@ -27,7 +27,8 @@ namespace Retrocore.Machines.Commodore.C64;
 ///  </para>
 ///  <para>
 ///   1541s join the serial bus as devices 8-11 (<see cref="AddDisk"/>), each running at its own 1 MHz against the
-///   64's clock, after the 64's cycle.
+///   64's clock: a drive's cycle runs before the 64's when its access lands at or before the 64's, and each side's
+///   port reads the bus as it was half its cycle before its access.
 ///  </para>
 ///  <para>
 ///   The 64 stays internal, seen only by its friends (the tests, the debugger, which offers it, and the benchmarks),
@@ -130,6 +131,13 @@ internal sealed class C64Machine
         if (_disks.Any(unit => unit.Address == address))
         {
             throw new ArgumentException($"Device {address} is already on the bus.", nameof(address));
+        }
+
+        // The first drive starts its cycles afresh, so its first sample comes after every change the bus has kept,
+        // which came while no drive ran, the shared clock stopped.
+        if (_disks.Length == 0)
+        {
+            _driveTime = 0;
         }
 
         Cbm1541 added = new(roms, Bus.Serial, address);

@@ -120,11 +120,13 @@ public class SerialBusTests
         bus.ReadTime = long.MaxValue;
         bus.SampledBy(listener).Should().Be(bus.Low);
 
-        // Pulls that change nothing take no room in the bus's history, which keeps the last few changes.
+        // Another device pulling and letting go of CLK while the drive holds it changes nothing on the bus, so takes
+        // no room in the bus's history, which keeps the last few changes.
+        SerialPort other = bus.Attach();
         for (int time = 300; time < 310; time++)
         {
             bus.Time = time;
-            drive.Pull(SerialLines.Clock, low: true);
+            other.Pull(SerialLines.Clock, low: time % 2 == 0);
         }
 
         bus.ReadTime = 150;

@@ -15,8 +15,9 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   The pak decodes its own addresses rather than using the port's SCS select (<c>$FF40-$FF5F</c>, the disk
 ///   controller's), which is how it works in a Multi-Pak's slot beside the disk controller; here it sits beside the
-///   disk controller and a ROM pack as if in one. Its 4 KB ROM, the terminal program, is fitted when its dump is
-///   given (<see cref="RomFileName"/>, MAME's name). The ROM answers the port's CTS select and takes twelve address
+///   disk controller and a ROM pack as if in one. Its 4 KB ROM, the terminal program, is given to the constructor:
+///   the debug host fits its dump (<see cref="RomFileName"/>, MAME's name) or builds it from the SDK's
+///   <c>Rs232Pak.asm</c>. The ROM answers the port's CTS select and takes twelve address
 ///   lines, so it repeats across <c>$C000-$FEFF</c>, and it is in the slot only when no ROM pack or disk controller
 ///   is. The pak does not start itself; as its manual says, <c>EXEC &amp;HC000</c> brings up its Protocol Menu.
 ///  </para>

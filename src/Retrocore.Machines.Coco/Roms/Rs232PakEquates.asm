@@ -64,8 +64,8 @@ CONTROL_SEVEN_BITS = $20
 ; Color BASIC's RAM the terminal takes over
 ; ----------------------------------------------------------------------------------------------------------------
 
-;; Where the terminal keeps its work area's address, which Y holds: the address in <RVEC24>, the hook Extended
-;; BASIC's listing of a line goes through.
+;; Where the terminal keeps its work area's address, which Y holds: the address in <RVEC24>, the hook Color BASIC's
+;; listing of a line goes through (<DETOK>).
 WorkPointer = RVEC24+1
 
 ;; Whether the terminal's interrupt handler owns the ACIA: <TERMINAL_ACTIVE> in the high byte of <SW2VEC>'s
@@ -270,7 +270,8 @@ CHECKSUM = 0
 ;; The communications mode, the menu's Z: a MODE_ code.
 MODE = $01
 
-;; The duplex: 0, half, which shows what is typed, or $FF, full, which leaves it to the host's echo.
+;; The duplex: 0, half, which shows what is typed, or nonzero ($FF from the menu), full, which leaves it to the host's
+;; echo.
 DUPLEX = $02
 
 ;; The parity, as the ACIA's command register's parity bits: the menu's P.

@@ -688,7 +688,8 @@ PlaceCallText:
 
 ;; Starts the ACIA with the menu's settings and the terminal's interrupt handler.
 ;;
-;; FIRQ and SWI go to <InterruptHandler>, PIA 1 lets CART interrupt, and the ACIA is reset and set to the baud rate,
+;; FIRQ and SWI go to <InterruptHandler>, PIA 1 lets CART interrupt on its falling edge, as the ACIA's active-low IRQ
+;; pulls it down, and the ACIA is reset and set to the baud rate,
 ;; word length, stop bits and parity, with DTR on and its receiver interrupting. <TerminalActive> then lets the
 ;; handler take characters, a SWI takes one already waiting, and FIRQ is allowed; IRQ stays off.
 ;; Out: A = $34, B = <TERMINAL_ACTIVE>, X = <InterruptHandler>
@@ -701,7 +702,7 @@ PlaceCallText:
     lda #JMP_OPCODE
     sta FRQVEC
     sta SWIVEC
-    ldd #$3435                      ; PIA 1's controls: CA1's interrupt off, CB1's on
+    ldd #$3435                      ; PIA 1's controls: CA1's interrupt off, CB1's on, on a falling edge
     sta PIA1+1
     stb PIA1+3
     sta AciaStatus                  ; a write resets the ACIA

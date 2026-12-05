@@ -330,6 +330,7 @@ public sealed class CocoRomSourceTests
             return;
         }
 
+        expected.Length.Should().Be(CocoRs232Pak.RomSize);
         ReadOnlySpan<byte> actual = CocoSdkModules.AssembleRs232Pak(Source("Rs232Pak.asm")).Sections[0].Bytes.Span;
         int first = actual.CommonPrefixLength(expected);
         first.Should().Be(actual.Length, $"the first difference is at ${CocoSdkModules.Rs232PakOrigin + first:X4}");

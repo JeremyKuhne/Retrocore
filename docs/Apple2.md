@@ -295,7 +295,7 @@ rest, in the [extension README](../extension/README.md)):
 | `proFiles` | all | ProFile cards, each `{ "slot": 5, "image": "hd.po" }`; the image is optional (none by default) |
 | `screen` | all | The monitor: `color` (the default), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
 | `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv` and `.2mg` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |
-| `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | all | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)) |
+| `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | all | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)); a `dos` launch's Disk II has the SDK's, whatever is given |
 | `dos`, `dosYear` | all | Boot a program from a fresh DOS `3.3` (`1983` or `1980`) or `3.2` disk ([Dos.md](Dos.md)) |
 | `diskSpeed` | all | [Normal, Fast or Skip](Devices.md#media-speed) in the display's **Disk speed** control. Fast is the default; Skip falls back to Fast. The older `fastDisk` boolean is still accepted. |
 | `controllers` | all | Game controllers on the game port (`true` by default), or `false` for none |

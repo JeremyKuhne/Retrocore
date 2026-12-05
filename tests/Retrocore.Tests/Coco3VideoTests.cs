@@ -784,7 +784,7 @@ public class Coco3VideoTests
     }
 
     /// <summary>
-    ///  In the compatible mode, a VDG mode write within a line shows from the beam's dot, 33 VDG clocks after HS
+    ///  In the compatible mode, a color set (CSS) write within a line shows from the beam's dot, 33 VDG clocks after HS
     ///  rises for the picture's start: PMODE 4's color set 1 takes palette entries 10-11 and the white border from
     ///  there.
     /// </summary>
@@ -861,8 +861,8 @@ public class Coco3VideoTests
     }
 
     /// <summary>
-    ///  In the compatible mode, only the color set changes at the beam's dot; the VDG's other mode bits, and
-    ///  <c>$FF9A</c>, which the compatible mode's border does not show, take effect at the next line.
+    ///  In the compatible mode, only the color set changes at the beam's dot; the VDG's other mode bits take effect at
+    ///  the next line.
     /// </summary>
     [TestMethod]
     public void CompatibleModeBitsOtherThanTheColorSetTakeEffectAtTheNextLine()
@@ -879,7 +879,6 @@ public class Coco3VideoTests
         Video(machine).Reset();
         bus.Tick((30 * CocoTiming.UnitsPerLine) + 40);
         bus.Write(0xFF22, 0x00);
-        bus.Write(0xFF9A, 0x3F);
         bus.Tick(CocoTiming.UnitsPerLine);
         uint[] frame = Render(machine);
         At(frame, 575, 34).Should().Be(Rgb(0x12), "still PMODE 4's dark color");

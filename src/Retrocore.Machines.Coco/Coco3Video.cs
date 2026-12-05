@@ -28,14 +28,15 @@ namespace Retrocore.Machines.Coco;
 ///   and in the body the GIME's video registers, PIA 1's VDG mode bits, the SAM's mode, the line within its character
 ///   row, the bytes it shows, and the palette. Writes through the bus within a line that change a palette entry, the
 ///   border ($FF9A) in the GIME's modes, or the color set (PIA 1's CSS bit) in the compatible mode, the writes gime.cpp
-///   records the line up to, are kept with the dot the beam reached, up to 32 a line, and show from there. Other
-///   registers, and changes past the 32nd, take effect at the next line's capture. That is this class's simplification:
-///   gime.cpp applies the GIME's mode, resolution and offset up to the start of the line's picture, the VDG's other
-///   mode bits back to the line's last recorded write, and $FF98's burst phase and monochrome bits to the whole frame.
-///   Colors are the palette's 6-bit values, shown as a composite or an RGB monitor would show them. The frame shows
-///   lines -4 to 244, the field before's last four and this field's to the retrace; its width is 640 dots inside a
-///   32-dot border. Wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) fill the 640 dots, and the others,
-///   like the compatible modes, the middle 512.
+///   records the line up to, are kept with the dot the beam reached, up to 32 a line, and show from there; gime.cpp
+///   places the border and the color set at the dot too, but a palette change at the start of the byte being fetched.
+///   Other registers, and changes past the 32nd, take effect at the next line's capture. That is this class's
+///   simplification: gime.cpp applies the GIME's mode, resolution and offset up to the start of the line's picture, the
+///   VDG's other mode bits back to the line's last recorded write, and $FF98's burst phase and monochrome bits to the
+///   whole frame. Colors are the palette's 6-bit values, shown as a composite or an RGB monitor would show them. The
+///   frame shows lines -4 to 244, the field before's last four and this field's to the retrace; its width is 640 dots
+///   inside a 32-dot border. Wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) fill the 640 dots, and the
+///   others, like the compatible modes, the middle 512.
 ///  </para>
 ///  <para>
 ///   The behavior is MAME's <c>gime.cpp</c> (BSD-3-Clause, copyright holders Nathan Woods; mamedev/mame master at
@@ -389,7 +390,8 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     ///  Records a write that changes what the rest of the line shows, at the dot the beam reaches as the write's cycle
     ///  ends: a palette entry, the border (<c>$FF9A</c>) in the GIME's modes, or the color set (PIA 1's CSS bit) in
     ///  the compatible mode. These are the writes gime.cpp flushes its record of the line for, and like it, a write
-    ///  that leaves the value as it was is not kept.
+    ///  that leaves the value as it was is not kept; it places a palette change at the start of the byte being
+    ///  fetched rather than at the dot.
     /// </summary>
     /// <param name="address">The register's address.</param>
     /// <param name="units">The write cycle's time units.</param>

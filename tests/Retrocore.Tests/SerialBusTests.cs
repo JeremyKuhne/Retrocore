@@ -221,7 +221,7 @@ public class SerialBusTests
         SerialPort listener = bus.Attach();
         Cbm1541 drive = new(AtnaRoms(), bus, address);
         bool atna = address == 9;
-        DriveClock clock = new(bus, drive);
+        SerialDriveClock clock = new(bus, drive);
         clock.Settle();
         bus.Low.Should().Be(atna ? SerialLines.Data : SerialLines.None, "drive 9's gate answers ATN released");
 
@@ -259,7 +259,7 @@ public class SerialBusTests
         Cbm1541Roms roms = AtnaRoms();
         Cbm1541 eight = new(roms, bus, 8);
         Cbm1541 ten = new(roms, bus, 10);
-        DriveClock clock = new(bus, eightFirst ? [eight, ten] : [ten, eight]);
+        SerialDriveClock clock = new(bus, eightFirst ? [eight, ten] : [ten, eight]);
         clock.Settle();
         bus.Low.Should().Be(SerialLines.None, "with ATN released and both ATNAs clear, nothing holds DATA");
 
@@ -278,27 +278,6 @@ public class SerialBusTests
         clock.Step();
         (eight.Via1.PortBInput & 0x81).Should().Be(0, "both see ATN let go and DATA released together");
         (ten.Via1.PortBInput & 0x81).Should().Be(0);
-    }
-
-    // Runs drives as C64Machine.StepDisks does, a microsecond being 1,000 on the bus's clock: each drive's access lands
-    // at the end of its microsecond, and its port samples the bus 500 before.
-    private sealed class DriveClock(SerialBus bus, params Cbm1541[] drives)
-    {
-        public long Access { get; private set; }
-
-        public void Step()
-        {
-            Access += 1_000;
-            bus.Time = Access;
-            bus.ReadTime = Access - 500;
-            foreach (Cbm1541 drive in drives) { drive.StepCycle(); }
-        }
-
-        // The reset's 7 cycles and the ROM's 18 come to 25; past them each drive waits with ATNA set or clear.
-        public void Settle()
-        {
-            for (int cycle = 0; cycle < 40; cycle++) { Step(); }
-        }
     }
 
     // A drive ROM that sets VIA 1's port B's directions, ATNA from the device number's low jumper (set on drives 9 and

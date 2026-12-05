@@ -525,8 +525,8 @@ public class CocoSerialTests
             ["diskController"] = true
         });
 
-        disk.Hardware().Single(row => row.Id == "serial").Value
-            .Should().EndWith("RS-232 Pak (its ROM not in the slot)");
+        string diskSerial = disk.Hardware().Single(row => row.Id == "serial").Value;
+        diskSerial.Should().EndWith("RS-232 Pak (its ROM not in the slot)");
         disk.Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("disk controller");
         disk.Machine.Bus.Peek(0xC000).Should().Be((byte)'D');
 

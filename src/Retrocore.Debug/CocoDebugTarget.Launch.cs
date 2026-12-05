@@ -20,7 +20,7 @@ internal sealed partial class CocoDebugTarget
     ///  <para>
     ///   The ROMs are the dumps in <c>romDirectory</c> (or <c>RETROCORE_COCO_ROMS</c>) under MAME's names, such as
     ///   <c>bas12.rom</c>, <c>extbas11.rom</c>, <c>coco3.rom</c> and <c>disk11.rom</c>, in the directory or its
-    ///   <c>coco</c>, <c>coco2b</c>, <c>coco3</c> and <c>coco_fdc</c> folders. Without either, or with either blank,
+    ///   <c>coco</c>, <c>coco2b</c>, <c>coco3</c>, <c>coco_fdc</c> and <c>coco_rs232</c> folders. Without either, or with either blank,
     ///   every model's ROMs are built from the SDK's sources. With <c>rs232Pak</c>, the pak's terminal ROM is fitted
     ///   when its dump, <c>deluxe_rs-232_program_pak_1983_26-2226_tandy.rom</c>, is there too (or in a
     ///   <c>coco_rs232</c> folder); the SDK has no source for it, so without the dump the pak has no ROM.

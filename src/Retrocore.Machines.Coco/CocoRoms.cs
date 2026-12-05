@@ -110,8 +110,8 @@ public sealed class CocoRoms
 
     /// <summary>
     ///  Loads Disk Extended Color BASIC's 8 KB ROM, <c>disk10.rom</c> or <c>disk11.rom</c>, for the disk controller
-    ///  cartridge, from a directory or its <c>coco_fdc</c>, <c>coco</c>, <c>coco2b</c> and <c>coco3</c>
-    ///  subdirectories.
+    ///  cartridge, from a directory or its <c>coco_fdc</c>, <c>coco</c>, <c>coco2b</c>, <c>coco3</c> and
+    ///  <c>coco_rs232</c> subdirectories.
     /// </summary>
     /// <param name="directory">The directory.</param>
     /// <param name="version">The version, 10 or 11.</param>

@@ -516,6 +516,19 @@ public class CocoSerialTests
         target.Hardware().Single(row => row.Id == "serial").Value.Should().EndWith("RS-232 Pak with its ROM");
         target.Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("RS-232 Pak's terminal ROM, 4 KB");
 
+        // Beside a disk controller, Disk BASIC has the slot.
+        CocoDebugTarget disk = CocoDebugTarget.Launch(new()
+        {
+            ["model"] = "coco2",
+            ["romDirectory"] = directory,
+            ["rs232Pak"] = true,
+            ["diskController"] = true
+        });
+
+        disk.Hardware().Single(row => row.Id == "serial").Value.Should().EndWith("RS-232 Pak (its ROM's slot taken)");
+        disk.Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("disk controller");
+        disk.Machine.Bus.Peek(0xC000).Should().Be((byte)'D');
+
         // It does not start itself: BASIC comes up.
         machine.Run((ulong)(3 * CocoTiming.ClockHertz));
         CocoMachineTests.Screen(machine).Should().Contain("OK").And.NotContain("PROGRAM PAK");

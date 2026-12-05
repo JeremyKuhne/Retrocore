@@ -17,8 +17,7 @@ namespace Retrocore.Machines.Coco;
 ///   controller's), which is how it works in a Multi-Pak's slot beside the disk controller; here it sits beside the
 ///   disk controller and a ROM pack as if in one. Its 4 KB ROM, the terminal program, is fitted when its dump is
 ///   given (<see cref="RomFileName"/>, MAME's name). The ROM answers the port's CTS select, so it repeats across
-///   <c>$C000-$FEFF</c>, and it is in the slot only when no ROM pack or disk controller is: in a Multi-Pak, the
-///   switch on the pak's slot. The pak does not start itself; as its manual says, <c>EXEC &amp;HC000</c> brings up
+///   <c>$C000-$FEFF</c>, and it is in the slot only when no ROM pack or disk controller is. The pak does not start itself; as its manual says, <c>EXEC &amp;HC000</c> brings up
 ///   its Protocol Menu.
 ///  </para>
 ///  <para>
@@ -58,7 +57,13 @@ public sealed class CocoRs232Pak : ISerialLine
     {
         if (!rom.IsEmpty)
         {
-            if (rom.Length != RomSize) { throw new ArgumentException("The RS-232 Pak's ROM is 4 KB.", nameof(rom)); }
+            if (rom.Length != RomSize)
+            {
+                throw new ArgumentException(
+                    $"The RS-232 Pak's ROM ({RomFileName}) is 4 KB, not {rom.Length} bytes.",
+                    nameof(rom));
+            }
+
             Rom = new(rom, autostart: false);
         }
 

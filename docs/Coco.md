@@ -175,17 +175,21 @@ enabled, on the rising edge Color BASIC sets) and, on a CoCo 3, the GIME's cartr
 held active. RESET resets the ACIA: its command and control registers clear,
 and a character it was sending or had received unread is dropped. The pak decodes its own addresses rather than the
 cartridge port's SCS (`$FF40-$FF5F`), which is how it works in a Multi-Pak beside the disk controller; Retrocore has no
-Multi-Pak, so the pak sits beside the disk controller and a ROM pack as if in one, and the ROM space stays theirs. What
+Multi-Pak, so the pak sits beside the disk controller and a ROM pack as if in one, and the ROM space stays theirs when they are there. What
 it sends goes to the `rs232` device's file.
 
 The pak's 4 KB terminal ROM is fitted when its dump is with the other dumps (see [ROMs](#roms)); the SDK has no source
-for it, so without the dump the pak is the ACIA alone. The ROM answers the port's CTS select and has twelve address
-lines, so it repeats across `$C000-$FEFF`, as on the pak, whose ROM's A12 is tied high, and in MAME. It does not start
-itself: CART is the ACIA's interrupt, not Q, so BASIC comes up and, as the [pak's
+for it, so without the dump the pak is the ACIA alone. The ROM is selected by the port's CTS alone and takes twelve
+address lines (on the pak, its 4 KB chip's A12 pin is tied high), so it repeats across `$C000-$FEFF`, as in MAME. It
+does not start itself: CART is the ACIA's interrupt, not Q, and the ACIA comes out of reset with its interrupts off,
+so nothing raises CART and BASIC comes up. (Once a program turns the ACIA's interrupts on, a CART rise with CB1's
+interrupt enabled sends BASIC's FIRQ handler to `$C000`, the ROM's start.) As the [pak's
 manual](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Deluxe%20RS-232%20Operation%20Manual%20%28Tandy%29.pdf)
-says, `EXEC &HC000` brings up its Protocol Menu, from which BREAK starts the terminal; its GO TO "BASIC" mode resets
-back to BASIC. A ROM pack or the disk controller has the slot's ROM space before it, as a Multi-Pak's switch on their
-slot would; the pak's ROM is in the slot only when neither is there.
+says, `EXEC &HC000` brings up its Protocol Menu, from which BREAK starts the terminal. A ROM pack or the disk controller
+has the slot's ROM space before it, and the pak's ROM is in the slot only when neither is there. That is not quite a
+Multi-Pak's switch, which would route CART from the selected slot alone: the pak's interrupt still drives CART beside
+the disk controller. The pak's ROM needs the other dumps too, since a launch without `romDirectory` builds every ROM
+from the sources.
 
 Neither port takes characters from the host yet: the port's and the pak's `Receive` deliver them, as the tests do, but
 the debug protocol has no way to send them.

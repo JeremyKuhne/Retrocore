@@ -20,8 +20,10 @@ internal sealed partial class CocoDebugTarget
     ///  <para>
     ///   The ROMs are the dumps in <c>romDirectory</c> (or <c>RETROCORE_COCO_ROMS</c>) under MAME's names, such as
     ///   <c>bas12.rom</c>, <c>extbas11.rom</c>, <c>coco3.rom</c> and <c>disk11.rom</c>, in the directory or its
-    ///   <c>coco</c>, <c>coco2b</c>, <c>coco3</c> and <c>coco_fdc</c> folders. Without either, or with either blank,
-    ///   every model's ROMs are built from the SDK's sources.
+    ///   <c>coco</c>, <c>coco2b</c>, <c>coco3</c>, <c>coco_fdc</c> and <c>coco_rs232</c> folders. Without either, or with either blank,
+    ///   every model's ROMs are built from the SDK's sources. With <c>rs232Pak</c>, the pak's terminal ROM is fitted
+    ///   when its dump, <c>deluxe_rs-232_program_pak_1983_26-2226_tandy.rom</c>, is there too (or in a
+    ///   <c>coco_rs232</c> folder); the SDK has no source for it, so without the dump the pak has no ROM.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -113,7 +115,7 @@ internal sealed partial class CocoDebugTarget
                 disk = new(CocoSdkModules.AssembleDiskBasic(Path.Join(sdk, "DiskBasic.asm"), version).Sections[0].Bytes.Span);
             }
 
-            CocoDebugTarget sdkTarget = Finish(args, configuration, roms, disk, disks);
+            CocoDebugTarget sdkTarget = Finish(args, configuration, roms, disk, disks, rs232Rom: null);
             sdkTarget.SdkRoms = true;
             return sdkTarget;
         }
@@ -132,7 +134,8 @@ internal sealed partial class CocoDebugTarget
             throw new ArgumentException($"{exception.FileName} is missing; romDirectory needs the Color Computer ROM dumps.");
         }
 
-        return Finish(args, configuration, roms, disk, disks);
+        byte[]? rs232Rom = args.Bool("rs232Pak") ?? false ? CocoRoms.LoadRs232Pak(directory) : null;
+        return Finish(args, configuration, roms, disk, disks, rs232Rom);
     }
 
     // Builds the machine and puts in the media the launch names.
@@ -141,7 +144,8 @@ internal sealed partial class CocoDebugTarget
         CocoConfiguration configuration,
         CocoRoms roms,
         CocoDiskController? disk,
-        string?[] disks)
+        string?[] disks,
+        byte[]? rs232Rom)
     {
         CocoMachine machine = new(configuration, roms, disk);
         CocoDebugTarget target = new(machine) { FastCassette = args.Bool("fastCassette") ?? true };
@@ -161,7 +165,7 @@ internal sealed partial class CocoDebugTarget
         int baud = args.Int("serialBaud") ?? CocoSerialPort.DefaultBaudRate;
         if (baud is < 50 or > 19_200) { throw new ArgumentException("serialBaud must be 50 to 19200."); }
         machine.Bus.SerialPort.BaudRate = baud;
-        if (args.Bool("rs232Pak") ?? false) { machine.Bus.Rs232Pak = new(); }
+        if (args.Bool("rs232Pak") ?? false) { machine.Bus.Rs232Pak = new(rs232Rom); }
         if (args.String("cassette") is { } cassette) { target.Insert(cassette); }
         if (disks.Length > WesternDigitalFloppyDiskController.DriveCount)
         {

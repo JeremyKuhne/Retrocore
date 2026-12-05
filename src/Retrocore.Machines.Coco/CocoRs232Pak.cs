@@ -15,8 +15,10 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   The pak decodes its own addresses rather than using the port's SCS select (<c>$FF40-$FF5F</c>, the disk
 ///   controller's), which is how it works in a Multi-Pak's slot beside the disk controller; here it sits beside the
-///   disk controller and a ROM pack as if in one. Its 4 KB ROM, the terminal program, is not fitted: the ROM space
-///   stays the disk controller's or the ROM pack's.
+///   disk controller and a ROM pack as if in one. Its 4 KB ROM, the terminal program, is fitted when its dump is
+///   given (<see cref="RomFileName"/>, MAME's name). The ROM answers the port's CTS select and takes twelve address
+///   lines, so it repeats across <c>$C000-$FEFF</c>, and it is in the slot only when no ROM pack or disk controller
+///   is. The pak does not start itself; as its manual says, <c>EXEC &amp;HC000</c> brings up its Protocol Menu.
 ///  </para>
 ///  <para>
 ///   The ACIA's interrupt drives CART high, as MAME's <c>coco_rs232</c> has it: PIA 1's CB1 sees it rise (an FIRQ when
@@ -37,9 +39,41 @@ public sealed class CocoRs232Pak : ISerialLine
     public const ushort Base = 0xFF68;
 
     /// <summary>
-    ///  Creates the pak.
+    ///  The size of the pak's ROM.
     /// </summary>
-    public CocoRs232Pak() => Acia.Transmitted = Send;
+    public const int RomSize = 0x1000;
+
+    /// <summary>
+    ///  MAME's file name for the dump of the pak's ROM, in its <c>coco_rs232</c> set.
+    /// </summary>
+    public const string RomFileName = "deluxe_rs-232_program_pak_1983_26-2226_tandy.rom";
+
+    /// <summary>
+    ///  Creates the pak, with its terminal ROM or without it.
+    /// </summary>
+    /// <param name="rom">The 4 KB ROM, or empty for none.</param>
+    /// <exception cref="ArgumentException">The ROM is not 4 KB.</exception>
+    public CocoRs232Pak(ReadOnlySpan<byte> rom = default)
+    {
+        if (!rom.IsEmpty)
+        {
+            if (rom.Length != RomSize)
+            {
+                throw new ArgumentException(
+                    $"The RS-232 Pak's ROM ({RomFileName}) is 4 KB, not {rom.Length} bytes.",
+                    nameof(rom));
+            }
+
+            Rom = new(rom, autostart: false);
+        }
+
+        Acia.Transmitted = Send;
+    }
+
+    /// <summary>
+    ///  Gets the pak's terminal ROM, which does not start itself, or null when it is not fitted.
+    /// </summary>
+    public CocoCartridge? Rom { get; }
 
     /// <summary>
     ///  Gets the ACIA, which the machine clocks in its time units.

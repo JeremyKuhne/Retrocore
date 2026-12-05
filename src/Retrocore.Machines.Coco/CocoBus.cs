@@ -185,11 +185,13 @@ public sealed partial class CocoBus : IProcessorBus
 
     /// <summary>
     ///  Gets or sets the RS-232 Pak, or null; it sits beside the disk controller and a ROM pack, as in a Multi-Pak.
+    ///  Its ROM, when fitted, has the slot's ROM space only when neither of them does.
     /// </summary>
     public CocoRs232Pak? Rs232Pak { get; set; }
 
-    // The ROM in the cartridge slot.
-    private CocoCartridge? Slot => Cartridge ?? DiskController?.Rom;
+    // The ROM in the cartridge slot: a ROM pack's, the disk controller's, or the RS-232 Pak's. Unlike a Multi-Pak's
+    // switch, this leaves CART to the pak unless a pack that starts itself is in (see Tick).
+    private CocoCartridge? Slot => Cartridge ?? DiskController?.Rom ?? Rs232Pak?.Rom;
 
     /// <summary>
     ///  Gets the analog multiplexer's selection, PIA 0's CA2 in bit 0 and CB2 in bit 1: the joystick axis the

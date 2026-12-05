@@ -20,6 +20,15 @@ public sealed class SerialBus
     private readonly List<SerialPort> _ports = [];
     private SerialLines _low;
 
+    // The last few changes, newest at _newest: when each came, and the lines just before it, so a read made before
+    // them sees the lines as they were (SampledBy). Within half a cycle of either processor at most one change from
+    // the 64 and one from the drives' access come, so four is room to spare; a read older than all four would see
+    // the lines as they were before the oldest.
+    private const int History = 4;
+    private readonly long[] _changedAt = [long.MinValue, long.MinValue, long.MinValue, long.MinValue];
+    private readonly SerialLines[] _before = new SerialLines[History];
+    private int _newest;
+
     /// <summary>
     ///  Connects a device.
     /// </summary>
@@ -62,7 +71,77 @@ public sealed class SerialBus
     {
         SerialLines low = SerialLines.None;
         foreach (SerialPort port in _ports) { low |= port.Low; }
+        if (low == _low)
+        {
+            return;
+        }
+
+        // Several pulls in one access are one change, from the lines as they were before it.
+        if (_changedAt[_newest] != Time)
+        {
+            _newest = (_newest + 1) % History;
+            _before[_newest] = _low;
+            _changedAt[_newest] = Time;
+        }
+
         _low = low;
+    }
+
+    /// <summary>
+    ///  Gets or sets when the device now running makes its access, which stamps the changes it makes to the lines, on
+    ///  a clock the machine keeps for all the processors on the bus.
+    /// </summary>
+    public long Time { get; set; }
+
+    /// <summary>
+    ///  Gets or sets when the device now running samples the lines through its port, on the same clock: a 6502 family
+    ///  chip samples its pins in the middle of its cycle, half a cycle before the end, when a write lands.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A machine that leaves it alone, as the VIC-20 does, has every read see the lines as they are now.
+    ///  </para>
+    /// </remarks>
+    public long ReadTime { get; set; } = long.MaxValue;
+
+    /// <summary>
+    ///  Gets the lines some device pulls low as a device samples them through its port at <see cref="ReadTime"/>: as
+    ///  they were before the changes stamped after it, with its own port's pulls, which its pins drive, as they are.
+    /// </summary>
+    /// <param name="port">The sampling device's port.</param>
+    /// <returns>The lines low.</returns>
+    public SerialLines SampledBy(SerialPort port)
+    {
+        SerialLines lines = _low;
+        int change = _newest;
+        for (int count = 0; count < History && _changedAt[change] > ReadTime; count++)
+        {
+            lines = _before[change];
+            change = (change + History - 1) % History;
+        }
+
+        return lines | port.Low;
+    }
+
+    /// <summary>
+    ///  Moves the clock back, keeping the times it stamped in step, before its count grows too large.
+    /// </summary>
+    /// <param name="amount">How far.</param>
+    public void Rebase(long amount)
+    {
+        Time -= amount;
+        if (ReadTime != long.MaxValue)
+        {
+            ReadTime -= amount;
+        }
+
+        // Changes too old to matter stay as old as can be.
+        for (int change = 0; change < History; change++)
+        {
+            _changedAt[change] = _changedAt[change] < long.MinValue + amount
+                ? long.MinValue
+                : _changedAt[change] - amount;
+        }
     }
 
     /// <summary>

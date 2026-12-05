@@ -227,7 +227,8 @@ public sealed class Cbm1541
     /// </summary>
     internal void UpdateInputs()
     {
-        SerialLines low = _bus.Low;
+        // VIA 1 samples its pins half a cycle before the drive's access, so it reads the lines as they were then.
+        SerialLines low = _bus.SampledBy(Port);
         bool atn = (low & SerialLines.Atn) != 0;
         int data = (low & SerialLines.Data) != 0 ? 0x01 : 0;
         int clock = (low & SerialLines.Clock) != 0 ? 0x04 : 0;
@@ -236,7 +237,11 @@ public sealed class Cbm1541
         if (Via1.PortBInput != portB) { Via1.PortBInput = portB; }
         if (Via1.CA1 != atn) { Via1.CA1 = atn; }
         LookAtVias();
-        UpdateBusOutputs(atn);
+
+        // The XOR gate isn't clocked: it follows ATN on the bus as it is now. Its pull is stamped with this cycle's
+        // access, though, so another drive running in the same microsecond, which samples before that, sees this one's
+        // answer to a change of ATN a cycle late; each drive sees its own at once.
+        UpdateBusOutputs((_bus.Low & SerialLines.Atn) != 0);
     }
 
     /// <summary>

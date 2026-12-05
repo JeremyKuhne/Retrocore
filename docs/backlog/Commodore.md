@@ -794,8 +794,9 @@ of its sources and hashes.
 **C2a built 2026-12-02.** `C64Machine.AddDisk` and `RemoveDisk` put the VIC-20's `Cbm1541` on the 64's serial bus as
 devices 8-11, unchanged: the bus already pulled ATN, CLK and DATA from CIA 2's PA3-PA5 and read CLK and DATA on PA6 and
 PA7 at each of its reads. Each drive runs at its 1 MHz against the 64's 14.318 MHz / 14 or 17.734 MHz / 18, counted
-without drift, after the 64's cycle, and the 64's reset resets the drives, as the bus's RESET line does. `Devices`
-lists the drives.
+without drift, after the 64's cycle (changed by "After C2: the serial bus's timing", below: a drive's cycle now runs
+before the 64's when its access lands at or before the 64's), and the 64's reset resets the drives, as the bus's RESET
+line does. `Devices` lists the drives.
 
 - `C64DiskTests`: `LOAD"$",8` lists the 1541 demo disk on the 6567R8, 6567R56A and 6569; its HOW TO USE runs, and
   C-64 WEDGE loads DOS 5.1, whose `@$` lists the disk. On a blank disk, `N` formats, SAVE, LOAD and VERIFY work and
@@ -810,8 +811,9 @@ lists the drives.
   checksum error; on the original, protected, the drive's check of track 12 passes and the load goes on. The list's
   disks go in write protected for this, as MAME mounts its originals.
 - Run by hand over the whole `c64_flop` list, not as a test (`LOAD"*",8,1` and RUN, 40 emulated seconds each, the
-  screens read): most disks reach their menus or title screens. Not loading yet: Defender of the Crown (V-MAX!) and
-  Rambo III, whose protected loaders run on in the drive without finishing. Expected failures: the 1660 and 1670
+  screens read): most disks reach their menus or title screens. Not loading then: Defender of the Crown (V-MAX!) and
+  Rambo III, whose protected loaders run on in the drive without finishing; see the serial bus's timing, after C2,
+  below. Expected failures: the 1660 and 1670
   demos and Bionic Commando on PAL (NTSC loaders), the Finnish school programs and the Magic Voice demo (they need the
   Magic Voice module), and disks whose first file is not a program (`1764demo`, `geckos`).
 - Speed, timed once by hand (`C64Machine.Run` over 10 emulated seconds after `READY.`, three runs each of NTSC and
@@ -906,6 +908,41 @@ when the processor then reads the NMI vector at `$FFFA`, so the interrupted prog
 runs, a sample of disk fast loaders (C2a) and the `c64_cass` list's turbo tape (C2b) load, and a sample of each
 cartridge type the section lists starts (C2c, C2d). The debugger's launch options for disks are C4e's, and for
 tapes and cartridges C4h's.
+
+**After C2: the serial bus's timing (2026-12-05).** Defender of the Crown's V-MAX! loader moves two bits at a time
+over CLK and DATA with no handshake for each pair: the drive puts them out 6 cycles after its poll sees DATA let go,
+and the 64 reads them 17 of its cycles after it let go, so a pair arrives only if the drive's write lands by the 64's
+read. The 64 used to run each of its cycles before the drive cycles due by its end, so the drive saw the 64's writes
+up to a cycle early, and both read the bus as it stood at the end of their cycles rather than when their ports sample
+it. About a quarter of the loader's first bytes came through wrong (125 of 514), and it never got past its V-MAX!
+screen.
+- Now a drive's cycle runs before the 64's when its access lands at or before the 64's, each access landing at the end
+  of its processor's cycle on a clock the 64 keeps for both, and CIA 2's port A and VIA 1's port B read the lines as
+  they were half a cycle before their access (`SerialBus.SampledBy`), as a 6502 family chip samples its pins, going back
+  past each later change the bus keeps (its last four), with the reader's own pulls, which its pins drive, as they are.
+  The drive's ATN acknowledge (the XOR gate) isn't clocked, so it follows the bus as it is. The VIC-20 never sets the
+  read time, so its reads are unchanged.
+- Left: the XOR gate's pull is stamped with its drive's access, so with two drives, one running in the same microsecond
+  sees the other's answer to a change of ATN a cycle late, when nothing else, its own pulls included, holds DATA low
+  then. The bus working out the gates itself from ATN as it changes would fix it, and would change the VIC-20's drives
+  too.
+- Defender of the Crown loads to Cinemaware's title (`DefenderOfTheCrownLoads`), and Rambo III's PAL first side to its
+  attract mode with its score table whole (`RamboIiiLoadsItsScoreTable`), whose first rank came through lost before.
+  Both fail on the old timing. The earlier survey ran Rambo III's NTSC disk on PAL.
+- Rambo III's NTSC release (Taito, V-MAX! v3, the zip's first file) still stops at its first track. Its boot, hidden in
+  the directory sector and run with `M-E`, writes `$EE` to `$1C00` (A, `$45` from the DOS's parse of `M-E`, XOR `$AB`),
+  which selects zone 3 for track 20, recorded at speed 2. The loader looks for its sector with no sync, counting bits
+  from a 10-one sync 26,728 bits back, past an 11-zero run where the image's track was joined; at zone 3 those 11
+  zeros take 13 cells, one more zero, and the framing slips a bit on every turn. VICE 3.7.1 loads the image after
+  20 to 40 seconds there: it, MAME and a real drive turn up the read amplifier's gain when no flux comes for about
+  18 µs, until noise passes for flux, so the framing differs from turn to turn until it lines up. With such noise
+  added by hand, as an experiment, the disk loads to its attract mode. The next step models it (`Cbm1541GateArray`),
+  as V3's note on weak bits asks.
+- Speed, timed by hand as for C2c, NTSC only, three runs of three each, the branch and `main` interleaved: no drive
+  11.33 against 11.35 times real time, a 1541 idle at `READY.` 7.47 against 7.42, and loading MAME's 1541 demo disk
+  5.44 against 5.52, within the container's noise (a first run had the idle drive 3% slower).
+- PGO: not refreshed. The profile's corpus now includes the 64's 1541 loads, which run the changed code; training needs
+  Windows x64, which wasn't available, so the profile stays as it was.
 
 #### C3. ROM sources
 

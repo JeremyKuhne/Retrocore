@@ -1116,7 +1116,7 @@ public class Coco3VideoTests
     ///  In the compatible mode, the VDG's mode bits other than the color set take effect at the line's picture, 33 VDG
     ///  clocks (16.5 units) after HS rises: a write whose cycle ends by then changes the line, its border too, and a
     ///  later one the next line. Here PMODE 4 turns to text, whose border is black. MAME's gime.cpp takes these bits
-    ///  as the line's last recording finds them; taking them at the picture's start is Retrocore's simplification.
+    ///  as each recording of the line finds them; taking them at the picture's start is Retrocore's simplification.
     /// </summary>
     /// <param name="unit">The unit the write's slow cycle starts at.</param>
     /// <param name="thisLine">Whether the write is in time for the line's picture.</param>
@@ -1158,8 +1158,8 @@ public class Coco3VideoTests
     }
 
     /// <summary>
-    ///  $FF99's resolution takes effect at the line's picture, as gime.cpp latches it at the start of the line's
-    ///  active video: 46 VDG clocks (23 units) after HS rises in the narrow modes, 30 (15 units) in the wide ones. A
+    ///  $FF99's resolution takes effect at the line's picture, as in gime.cpp, which records the line before a later
+    ///  change to it: 46 VDG clocks (23 units) after HS rises in the narrow modes, 30 (15 units) in the wide ones. A
     ///  write whose cycle ends by then changes the line; a later one, the next line. The narrow 2-color mode leaves
     ///  the picture's first 64 dots to the border, where the wide one shows its dots.
     /// </summary>
@@ -1196,7 +1196,7 @@ public class Coco3VideoTests
 
     /// <summary>
     ///  $FF9F's horizontal offset takes effect at the line's picture, 23 units after HS rises in the narrow modes, as
-    ///  gime.cpp latches it there; a later write shows from the next line.
+    ///  gime.cpp, recording the line before a later change, takes it there; a later write shows from the next line.
     /// </summary>
     /// <param name="unit">The unit the write's slow cycle starts at.</param>
     /// <param name="thisLine">Whether the write is in time for the line's picture.</param>
@@ -1228,7 +1228,7 @@ public class Coco3VideoTests
     /// <summary>
     ///  $FF98's lines per row take effect at the line's picture, when the row advances: eight-line rows cut to one
     ///  before the picture start the second row on this line and the third on the next; after it, the second row on
-    ///  the next line. MAME's gime.cpp takes them as the line's last recording finds them; this is Retrocore's
+    ///  the next line. MAME's gime.cpp takes them as its first recording of the line's picture finds them; this is Retrocore's
     ///  simplification.
     /// </summary>
     /// <param name="unit">The unit the write's slow cycle starts at.</param>

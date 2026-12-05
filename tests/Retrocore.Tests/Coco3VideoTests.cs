@@ -99,7 +99,8 @@ public class Coco3VideoTests
     }
 
     /// <summary>
-    ///  Palette writes affect the next captured line, never dots or lines already captured.
+    ///  Palette writes made straight to the GIME, not through the bus, so the beam does not see them, affect the next
+    ///  captured line, never dots or lines already captured.
     /// </summary>
     /// <param name="rgb">The monitor's color decoding.</param>
     /// <param name="mode">Native graphics, native text or compatible semigraphics.</param>
@@ -719,6 +720,170 @@ public class Coco3VideoTests
         machine.Bus.Ram.Fill((resolution & 3) == 0 ? (byte)0xAA : (byte)0x44);
         uint[] frame = Field(machine, 30);
         At(frame, x, Video(machine).FirstActiveRow).Should().Be(Abgr(expected));
+    }
+
+    /// <summary>
+    ///  A palette write through the bus within a line shows from the dot the beam reaches as the write's cycle ends,
+    ///  eight dots a time unit from the picture's start 23 units into the line in the GIME's narrow modes: before it
+    ///  the line keeps its color, after it, and on the next line, the new one.
+    /// </summary>
+    /// <param name="unit">The unit the write's slow cycle starts at.</param>
+    [TestMethod]
+    [DataRow(40)]
+    [DataRow(60)]
+    [DataRow(80)]
+    public void APaletteWriteShowsFromTheBeamsDot(int unit)
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x02);
+        gime.Write(0xFF9A, 0x09);
+        SetPalette(gime, 0, 0x00);
+        bus.Ram.Fill(0x00);
+        Video(machine).Reset();
+        bus.Tick((30 * CocoTiming.UnitsPerLine) + unit);
+        bus.Write(0xFFB0, 0x3F);
+        bus.Tick((CocoTiming.UnitsPerLine * 2) - unit);
+        uint[] frame = Render(machine);
+
+        // The slow cycle ends two units on; the frame's picture starts 32 dots into the row.
+        int x = ((unit + 2) * 8) - 88 - 32;
+        int row = 30 + 4;
+        At(frame, x - 1, row).Should().Be(Rgb(0x00));
+        At(frame, x, row).Should().Be(Rgb(0x3F));
+        At(frame, 575, row).Should().Be(Rgb(0x3F));
+        At(frame, 64, row - 1).Should().Be(Rgb(0x00), "the line before");
+        At(frame, 64, row + 1).Should().Be(Rgb(0x3F), "the line after");
+    }
+
+    /// <summary>
+    ///  A border write within a line shows from the beam's dot too: the line's left border keeps its color and its
+    ///  right border takes the new one.
+    /// </summary>
+    [TestMethod]
+    public void ABorderWriteShowsFromTheBeamsDot()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x02);
+        gime.Write(0xFF9A, 0x09);
+        bus.Ram.Fill(0x00);
+        Video(machine).Reset();
+        bus.Tick((10 * CocoTiming.UnitsPerLine) + 50);
+        bus.Write(0xFF9A, 0x24);
+        bus.Tick(CocoTiming.UnitsPerLine);
+        uint[] frame = Render(machine);
+        int x = (52 * 8) - 88 - 32;
+        At(frame, x - 1, 14).Should().Be(Rgb(0x09));
+        At(frame, x, 14).Should().Be(Rgb(0x24));
+        At(frame, 30 * 8, 15).Should().Be(Rgb(0x24), "the next line");
+    }
+
+    /// <summary>
+    ///  In the compatible mode, a color set (CSS) write within a line shows from the beam's dot, 33 VDG clocks after HS
+    ///  rises for the picture's start: PMODE 4's color set 1 takes palette entries 10-11 and the white border from
+    ///  there.
+    /// </summary>
+    [TestMethod]
+    public void ACompatibleColorSetWriteShowsFromTheBeamsDot()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF90, 0x80);
+        SetPalette(gime, 8, 0x12, 0x00, 0x24, 0x00);
+        SetVdgMode(bus, 0xF0);
+        SetSamMode(bus, 6);
+        bus.Ram.Fill(0x00);
+        Video(machine).Reset();
+        bus.Tick((30 * CocoTiming.UnitsPerLine) + 40);
+        bus.Write(0xFF22, 0xF8);
+        bus.Tick(CocoTiming.UnitsPerLine);
+        uint[] frame = Render(machine);
+        int x = (42 * 8) - 36 - 32;
+        At(frame, x - 1, 34).Should().Be(Rgb(0x12));
+        At(frame, x, 34).Should().Be(Rgb(0x24));
+        At(frame, -1, 34).Should().Be(Rgb(0x12), "the left border, green");
+        At(frame, 640, 34).Should().Be(Rgb(0x3F), "the right border, white");
+    }
+
+    /// <summary>
+    ///  A $FF98 write within a line, such as the burst phase bit on composite, takes effect at the next line: MAME's
+    ///  gime.cpp applies the burst phase to the whole frame, and this records it with each line.
+    /// </summary>
+    [TestMethod]
+    public void ABurstPhaseWriteTakesEffectAtTheNextLine()
+    {
+        CocoMachine machine = Machine(rgb: false);
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x02);
+        SetPalette(gime, 0, 0x01);
+        bus.Ram.Fill(0x00);
+        Video(machine).Reset();
+        bus.Tick((30 * CocoTiming.UnitsPerLine) + 60);
+        bus.Write(0xFF98, 0xA0);
+        bus.Tick(CocoTiming.UnitsPerLine);
+        uint[] frame = Render(machine);
+        At(frame, 575, 34).Should().Be(Abgr(0x004C00));
+        At(frame, 64, 35).Should().Be(Abgr(0x5A0E5A));
+    }
+
+    /// <summary>
+    ///  A write that leaves its value as it was is not kept, as gime.cpp flushes only for a change, so a line that
+    ///  rewrites a palette entry many times still shows a later change at its dot.
+    /// </summary>
+    [TestMethod]
+    public void WritesThatChangeNothingAreNotKept()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x02);
+        SetPalette(gime, 0, 0x00);
+        bus.Ram.Fill(0x00);
+        Video(machine).Reset();
+        bus.Tick(30 * CocoTiming.UnitsPerLine);
+        for (int write = 0; write < 40; write++) { bus.Write(0xFFB0, 0x00); }
+        bus.Tick(60);
+        bus.Write(0xFFB0, 0x3F);
+        bus.Tick(CocoTiming.UnitsPerLine);
+        uint[] frame = Render(machine);
+        int x = (62 * 8) - 88 - 32;
+        At(frame, x - 1, 34).Should().Be(Rgb(0x00));
+        At(frame, x, 34).Should().Be(Rgb(0x3F));
+    }
+
+    /// <summary>
+    ///  In the compatible mode, only the color set changes at the beam's dot; the VDG's other mode bits take effect at
+    ///  the next line.
+    /// </summary>
+    [TestMethod]
+    public void CompatibleModeBitsOtherThanTheColorSetTakeEffectAtTheNextLine()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF90, 0x80);
+        SetPalette(gime, 8, 0x12, 0x00);
+        SetPalette(gime, 12, 0x24, 0x09);
+        SetVdgMode(bus, 0xF0);
+        SetSamMode(bus, 6);
+        bus.Ram.Fill(0x00);
+        Video(machine).Reset();
+        bus.Tick((30 * CocoTiming.UnitsPerLine) + 40);
+        bus.Write(0xFF22, 0x00);
+        bus.Tick(CocoTiming.UnitsPerLine);
+        uint[] frame = Render(machine);
+        At(frame, 575, 34).Should().Be(Rgb(0x12), "still PMODE 4's dark color");
+        At(frame, 640, 34).Should().Be(Rgb(0x12), "still the graphics border");
+        At(frame, 640, 35).Should().Be(Rgb(0x00), "the text border, black, on the next line");
     }
 
     private static CocoMachine Machine(bool rgb = true, CocoArtifactColors artifacts = CocoArtifactColors.BlueRed) =>

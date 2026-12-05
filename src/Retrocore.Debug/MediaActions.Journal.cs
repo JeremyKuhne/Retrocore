@@ -296,7 +296,7 @@ internal static partial class MediaActions
     private static readonly HashSet<string> s_tapes =
     [
         nameof(CassetteImage), nameof(AltairTape), nameof(Apple1Tape), nameof(Trs80Model100Tape),
-        nameof(AcornTape), nameof(CommodoreTape), nameof(AtariTape),
+        nameof(AcornTape), nameof(CommodoreTape), nameof(AtariTape), nameof(WaveTape),
     ];
 
     // Reads a kept disk's snapshot as the medium it was.
@@ -318,6 +318,7 @@ internal static partial class MediaActions
             (nameof(AltairTape), AltairTape.SnapshotKind) => new AltairTape(image),
             (nameof(Apple1Tape), Apple1Tape.SnapshotKind) => Apple1Tape.FromSnapshot(image),
             (nameof(Trs80Model100Tape), Trs80Model100Tape.SnapshotKind) => Trs80Model100Tape.FromSnapshot(image),
+            (nameof(WaveTape), WaveTape.SnapshotKind) => new WaveTape(image),
             _ => throw new InvalidDataException($"A {type} kept as {kind} cannot be read back."),
         };
 
@@ -366,6 +367,7 @@ internal static partial class MediaActions
         AltairTapeCodec => new() { ["kind"] = "altairTape" },
         Apple1TapeCodec => new() { ["kind"] = "apple1Tape" },
         Trs80Model100TapeCodec => new() { ["kind"] = "model100Tape" },
+        WaveTapeCodec => new() { ["kind"] = "waveTape" },
         _ => null,
     };
 
@@ -391,6 +393,7 @@ internal static partial class MediaActions
             "altairTape" => new AltairTapeCodec(),
             "apple1Tape" => new Apple1TapeCodec(),
             "model100Tape" => new Trs80Model100TapeCodec(),
+            "waveTape" => new WaveTapeCodec(),
             _ => null,
         };
     }

@@ -528,8 +528,8 @@ internal static partial class MediaActions
     // The codec that writes a drive's medium as an extension says, among the formats the drive saves: a Disk II disk
     // as WOZ or sectors, a TRS-80, Color Computer or Kaypro floppy as JV1, JV3, JVC, DMK, IMD or a raw Kaypro image, a
     // Commodore tape as TAP or WAV, a block device as bare blocks or 2MG, a Commodore disk as G64, D64 or D67, an Atari
-    // disk as ATR or XFD and its tape as CAS, a TRS-80 or Color Computer tape as CAS, an Altair tape as TAP, and an
-    // Apple-1 or Model 100 tape as WAV.
+    // disk as ATR or XFD and its tape as CAS, a TRS-80 or Color Computer tape as CAS, an Altair tape as TAP, an
+    // Apple-1 or Model 100 tape as WAV, and a tape that is a recording as the WAV file it is.
     private static IImageCodec? CodecFor(IDevice device, IMedium medium, string extension)
     {
         bool saves = device.Info.SaveFormats.Contains(extension.TrimStart('.'), StringComparer.OrdinalIgnoreCase);
@@ -552,6 +552,8 @@ internal static partial class MediaActions
             AltairTape => new AltairTapeCodec(),
             Apple1Tape => new Apple1TapeCodec(),
             Trs80Model100Tape => new Trs80Model100TapeCodec(),
+            WaveTape when extension.TrimStart('.').Equals(WaveTapeCodec.Name, StringComparison.OrdinalIgnoreCase) => new WaveTapeCodec(),
+            WaveTape => null,
             _ => BlockImageCodec.For(extension),
         };
     }

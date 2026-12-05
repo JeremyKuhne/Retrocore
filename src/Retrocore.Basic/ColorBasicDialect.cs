@@ -8,7 +8,7 @@ namespace Retrocore.Basic;
 
 /// <summary>
 ///  Color BASIC, the TRS-80 Color Computer's Microsoft BASIC, with the words Extended and Disk Extended Color BASIC
-///  add when their ROMs are fitted.
+///  add when their ROMs are fitted, and the CoCo 3's Super Extended Color BASIC.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -18,6 +18,11 @@ namespace Retrocore.Basic;
 ///   gives it: words match only in capitals; a letter starts a name, whose letters and digits are not searched for
 ///   words; spaces are kept; <c>?</c> is <c>PRINT</c>; and <c>ELSE</c> and the apostrophe get a colon before them.
 ///   <c>GOTO</c> and <c>GOSUB</c> are the words <c>GO</c> and <c>TO</c> or <c>SUB</c>.
+///  </para>
+///  <para>
+///   The CoCo 3's ROM patches <c>CRUNCH</c> (<c>CRUNCH20</c> in <c>Coco3.asm</c>) to search Super Extended BASIC's
+///   table after Disk BASIC's, or after Extended BASIC's without it, always from <c>$E2</c> for commands and
+///   <c>$FF $A9</c> for functions; the tokens between are empty here, and match no word.
 ///  </para>
 ///  <para>
 ///   The 6809 keeps words high byte first: line links, line numbers, pointers and string addresses.
@@ -57,14 +62,44 @@ internal sealed class ColorBasicDialect : BasicDialect
         "CVN", "FREE", "LOC", "LOF", "MKN$", "AS"
     ];
 
+    // Super Extended Color BASIC's commands, from $E2 after Disk BASIC 1.1's, and its functions, from $FF $A9, one
+    // past Disk BASIC's: CRUNCH20 in Coco3.asm puts them there whether or not Disk BASIC is fitted.
+    private static readonly string[] s_superCommands =
+    [
+        "WIDTH", "PALETTE", "HSCREEN", "LPOKE", "HCLS", "HCOLOR", "HPAINT", "HCIRCLE", "HLINE", "HGET", "HPUT",
+        "HBUFF", "HPRINT", "ERR", "BRK", "LOCATE", "HSTAT", "HSET", "HRESET", "HDRAW", "CMP", "RGB", "ATTR"
+    ];
+
+    private static readonly string[] s_superFunctions = ["LPEEK", "BUTTON", "HPOINT", "ERNO", "ERLIN"];
+
+    // Where Super Extended BASIC's words start: commands at $E2 and functions at $FF $A9.
+    private const int SuperCommandIndex = 0x62;
+    private const int SuperFunctionIndex = 0x29;
+
+    private const string SuperDiskName = "Super Extended Color BASIC with Disk BASIC";
+
     private readonly string[] _commands;
     private readonly string[] _functions;
 
     private ColorBasicDialect(string displayName, int commands, int functions)
+        : this(displayName, s_commands[..commands], s_functions[..functions])
+    {
+    }
+
+    private ColorBasicDialect(string displayName, string[] commands, string[] functions)
     {
         DisplayName = displayName;
-        _commands = s_commands[..commands];
-        _functions = s_functions[..functions];
+        _commands = commands;
+        _functions = functions;
+    }
+
+    // The CoCo 3's BASIC: Color and Extended BASIC's words, Disk BASIC's first ones when fitted, and Super Extended
+    // BASIC's at their fixed tokens, with the tokens between left empty.
+    private static ColorBasicDialect Super(string displayName, int commands, int functions)
+    {
+        string[] commandWords = [.. s_commands[..commands], .. Enumerable.Repeat("", SuperCommandIndex - commands), .. s_superCommands];
+        string[] functionWords = [.. s_functions[..functions], .. Enumerable.Repeat("", SuperFunctionIndex - functions), .. s_superFunctions];
+        return new(displayName, commandWords, functionWords);
     }
 
     /// <summary>
@@ -86,6 +121,22 @@ internal sealed class ColorBasicDialect : BasicDialect
     ///  Gets Color and Extended BASIC with Disk Extended Color BASIC 1.1, every word.
     /// </summary>
     internal static ColorBasicDialect Disk { get; } = new("Disk Extended Color BASIC", 98, 40);
+
+    /// <summary>
+    ///  Gets the CoCo 3's Super Extended Color BASIC, without Disk BASIC.
+    /// </summary>
+    internal static ColorBasicDialect SuperExtended { get; } = Super("Super Extended Color BASIC", 78, 34);
+
+    /// <summary>
+    ///  Gets the CoCo 3's Super Extended Color BASIC with Disk Extended Color BASIC 1.0, which shows itself as 2.0.
+    /// </summary>
+    internal static ColorBasicDialect SuperDisk10 { get; } = Super(SuperDiskName, 97, 40);
+
+    /// <summary>
+    ///  Gets the CoCo 3's Super Extended Color BASIC with Disk Extended Color BASIC 1.1, which shows itself as 2.1:
+    ///  every word the Color Computers' ROMs know.
+    /// </summary>
+    internal static ColorBasicDialect SuperDisk { get; } = Super(SuperDiskName, 98, 40);
 
     /// <inheritdoc/>
     public override string Name => "colorbasic";
@@ -355,6 +406,7 @@ internal sealed class ColorBasicDialect : BasicDialect
         for (index = 0; index < words.Length; index++)
         {
             string word = words[index];
+            if (word.Length == 0) { continue; }
             int matched = 0;
             while (matched < word.Length && At(line, at + matched) == word[matched]) { matched++; }
             if (matched == word.Length)

@@ -237,7 +237,8 @@ public sealed class BasicTokenizerTests
 
     /// <summary>
     ///  Color BASIC's reserved words are Color, Extended and Disk BASIC's tables, in token order, from the SDK's
-    ///  sources: the commands from $80 and the functions from $FF $80.
+    ///  sources: the commands from $80 and the functions from $FF $80; then the CoCo 3's Super Extended BASIC's, its
+    ///  commands from $E2 and its functions from $FF $A9, one past Disk BASIC's last.
     /// </summary>
     [TestMethod]
     public void ColorBasicKeywordsMatchTheRoms()
@@ -246,10 +247,22 @@ public sealed class BasicTokenizerTests
         AssemblyResult color = CocoSdkModules.AssembleColorBasic(Path.Join(roms, "ColorBasic.asm"), 12);
         AssemblyResult extended = CocoSdkModules.AssembleExtendedBasic(Path.Join(roms, "ExtendedBasic.asm"), 11);
         AssemblyResult disk = CocoSdkModules.AssembleDiskBasic(Path.Join(roms, "DiskBasic.asm"), 11);
+        AssemblyResult coco3 = CocoSdkModules.AssembleCoco3(roms).Coco3;
         List<string> commands = [.. Table(color, "COMWRD", 53), .. Table(extended, "XCOMWRD", 25), .. Table(disk, "DCOMWRD", 20)];
         List<string> functions = [.. Table(color, "FUNWRD", 20), .. Table(extended, "XFUNWRD", 14), .. Table(disk, "DFUNWRD", 6)];
-        commands.Should().Equal(BasicDialect.ColorBasic.Keywords);
-        functions.Should().Equal(BasicDialect.ColorBasic.Functions);
+        BasicDialect.ColorBasicWith(extended: true, disk: 11).Keywords.Should().Equal(commands);
+        BasicDialect.ColorBasicWith(extended: true, disk: 11).Functions.Should().Equal(functions);
+
+        List<string> superCommands = Table(coco3, "COMDIC20", 23);
+        List<string> superFunctions = Table(coco3, "FUNDIC20", 5);
+        BasicDialect.ColorBasic.Keywords.Should().Equal([.. commands, .. superCommands]);
+        BasicDialect.ColorBasic.Functions.Should().Equal([.. functions, "", .. superFunctions]);
+
+        // Without Disk BASIC, its tokens are left empty: Super Extended BASIC's stay where they are.
+        BasicDialect alone = BasicDialect.SuperExtendedColorBasicWith(disk: 0);
+        alone.Keywords.Should().Equal([.. commands[..78], .. Enumerable.Repeat("", 20), .. superCommands]);
+        alone.Functions.Should().Equal([.. functions[..34], .. Enumerable.Repeat("", 7), .. superFunctions]);
+        BasicDialect.SuperExtendedColorBasicWith(disk: 10).Keywords[0xE1 - 0x80].Should().BeEmpty("Disk BASIC 1.0 has no DOS");
 
         // A ROM's words, counted: the tables run on into their routines' addresses.
         static List<string> Table(AssemblyResult rom, string label, int count)

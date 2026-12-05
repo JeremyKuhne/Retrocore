@@ -33,7 +33,7 @@ public abstract partial class BasicDialect
         IntegerBasicDialect.Instance,
         IntegerBasicDialect.Apple1Basic,
         BusinessBasicDialect.Instance,
-        ColorBasicDialect.Disk,
+        ColorBasicDialect.SuperDisk,
         MbasicDialect.Instance,
         PetBasicDialect.Basic4,
         BbcBasicDialect.Instance,
@@ -88,9 +88,9 @@ public abstract partial class BasicDialect
 
     /// <summary>
     ///  Gets the TRS-80 Color Computer's BASIC with every word its ROMs add: Color, Extended and Disk Extended Color
-    ///  BASIC 1.1.
+    ///  BASIC 1.1, and the CoCo 3's Super Extended Color BASIC.
     /// </summary>
-    public static BasicDialect ColorBasic => ColorBasicDialect.Disk;
+    public static BasicDialect ColorBasic => ColorBasicDialect.SuperDisk;
 
     /// <summary>
     ///  Gets MBASIC, Microsoft's BASIC-80 5.21 for CP/M.
@@ -114,6 +114,19 @@ public abstract partial class BasicDialect
         (true, 0) => ColorBasicDialect.Extended,
         (true, 10) => ColorBasicDialect.Disk10,
         _ => ColorBasicDialect.Disk
+    };
+
+    /// <summary>
+    ///  Gets the CoCo 3's Super Extended Color BASIC as its ROM knows it, with Disk BASIC's words when the disk
+    ///  controller is fitted. Its own words have the same tokens either way, past Disk BASIC's.
+    /// </summary>
+    /// <param name="disk">Disk Extended Color BASIC's version, 10 or 11, or 0 for none.</param>
+    /// <returns>The dialect.</returns>
+    public static BasicDialect SuperExtendedColorBasicWith(int disk) => disk switch
+    {
+        0 => ColorBasicDialect.SuperExtended,
+        10 => ColorBasicDialect.SuperDisk10,
+        _ => ColorBasicDialect.SuperDisk
     };
 
     /// <summary>

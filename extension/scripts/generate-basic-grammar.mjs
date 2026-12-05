@@ -32,7 +32,7 @@ const operators = new Set(["+", "-", "*", "/", "^", "[", "AND", "OR", "NOT", ">"
 const functions = new Set(["SGN", "INT", "ABS", "USR", "FRE", "PDL", "POS", "SQR", "RND", "LOG", "EXP", "COS", "SIN",
     "TAN", "ATN", "PEEK", "LEN", "VAL", "ASC", "INP", "CVI", "CVS", "CVD", "EOF", "LOC", "LOF", "CINT", "CSNG", "CDBL",
     "FIX", "ERL", "ERR", "MEM", "POINT", "VARPTR", "INSTR", "FN", "SCRN", "RNDX", "HPOS", "VPOS", "ERRLIN", "KBD",
-    "EXFN.", "EXFN%.", "LPOS"]);
+    "EXFN.", "EXFN%.", "LPOS", "LPEEK", "BUTTON", "HPOINT", "ERNO", "ERLIN"]);
 
 const escape = text => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 
@@ -355,7 +355,9 @@ const integer = keywords("IntegerBasicDialect.cs");
 const business = [...keywords("BusinessBasicDialect.cs", "s_statements"), ...keywords("BusinessBasicDialect.cs", "s_functions")];
 const mbasic = [...keywords("MbasicDialect.cs"), ...keywords("MbasicDialect.cs", "s_functions")];
 const model100 = keywords("Model100Dialect.cs");
-const colorBasic = [...keywords("ColorBasicDialect.cs", "s_commands"), ...keywords("ColorBasicDialect.cs", "s_functions")];
+// In CRUNCH's order: the commands, the CoCo 3's last, then the functions, so LOCATE is found before LOC.
+const colorBasic = [...keywords("ColorBasicDialect.cs", "s_commands"), ...keywords("ColorBasicDialect.cs", "s_superCommands"),
+    ...keywords("ColorBasicDialect.cs", "s_functions"), ...keywords("ColorBasicDialect.cs", "s_superFunctions")];
 const bbcBasic = bbcKeywords();
 const petBasic = keywords("PetBasicDialect.cs");
 const atari = keywords("AtariBasicDialect.cs");

@@ -129,7 +129,8 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     public long Fields { get; private set; }
 
     /// <summary>
-    ///  Gets whether the screen shows text: the compatible mode's alphanumerics or the GIME's text modes.
+    ///  Gets whether the screen shows text, as the registers are now: the compatible mode's alphanumerics or the
+    ///  GIME's text modes.
     /// </summary>
     public bool IsText => _gime.CompatibleVideo
         ? (_bus.VideoMode & 0x80) == 0
@@ -189,8 +190,10 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         int columns = Columns(_gime.VideoResolution);
         bool attributes = (_gime.VideoResolution & 1) != 0;
         int linesPerRow = LinesPerRow(_gime.VideoMode, legacy: false, 0, 0, 0);
+        // The setting that never ends the body has no line count; read the rows a 192-line body would show. Rows
+        // that never advance are one row.
         int active = ActiveLines == 0 ? 192 : ActiveLines;
-        int rowCount = linesPerRow > 225 ? 1 : Math.Max(1, active / linesPerRow);
+        int rowCount = linesPerRow == Never ? 1 : Math.Max(1, active / linesPerRow);
         string[] text = new string[rowCount];
         char[] buffer = new char[columns];
         int stride = columns * (attributes ? 2 : 1);

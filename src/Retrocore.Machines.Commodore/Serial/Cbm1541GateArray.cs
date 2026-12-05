@@ -25,11 +25,12 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///   bit to the head as the quarters' counter's bit 1 falls; a 1 is a flux change.
 ///  </para>
 ///  <para>
-///   The read amplifier turns its gain up while no flux comes, until it takes noise for flux: about 19 µs with none
-///   brings a change from nowhere, and with the gain up more follow at random, 2 to 25 µs apart, until the disk's flux
-///   comes back. GCR never leaves more than two zeros between ones, under 13 µs even at zone 0, so recorded data never
-///   meets the noise; a longer gap, on a track nothing was recorded on or where a track's ends were joined, reads
-///   differently on each turn. The noise comes from a generator seeded as the logic resets, so a run repeats.
+///   The read amplifier turns its gain up while no flux comes, until it takes noise for flux (<see cref="ReadNoise"/>):
+///   about 19 µs with none brings a change from nowhere, and with the gain up more follow at random, 2 to 25 µs apart,
+///   until the disk's flux comes back. GCR never leaves more than two zeros between ones, under 13 µs even at zone 0,
+///   so recorded data never meets the noise; a longer gap, on a track nothing was recorded on or where a track's ends
+///   were joined, reads differently on each turn. The noise comes from a generator seeded as the logic resets, so a
+///   run repeats.
 ///  </para>
 /// </remarks>
 public sealed class Cbm1541GateArray
@@ -43,19 +44,8 @@ public sealed class Cbm1541GateArray
     private int _bitCounter;
     private bool _motor;
 
-    // In ticks, how long the noise waits after a flux change from the disk, 18-20 µs, and after one of its own,
-    // 2-25 µs: the shortest wait and how many more ticks it can take.
-    private const int NoiseAfterFlux = 289;
-    private const int NoiseAfterFluxSpread = 31;
-    private const int NoiseAfterNoise = 33;
-    private const int NoiseAfterNoiseSpread = 367;
-    private const uint NoiseSeed = 0x1234ABCD;
-
-    // Ticks since the last flux change, from the disk or the noise; how many the next noise comes after; the noise
-    // generator's state.
-    private long _sinceFlux;
-    private long _noiseAfter;
-    private uint _noise;
+    // The read amplifier's noise.
+    private ReadNoise _noise;
 
     // The flux the head passes next, as a tick of the disk's turn; past a turn's end once it wraps.
     private long _fluxTick = long.MaxValue;
@@ -125,8 +115,7 @@ public sealed class Cbm1541GateArray
             if (value)
             {
                 // Reading again, the amplifier starts from no flux.
-                _sinceFlux = 0;
-                _noiseAfter = NoiseAfterFlux + NextNoise(NoiseAfterFluxSpread);
+                _noise.Restart();
             }
         }
     }
@@ -177,9 +166,7 @@ public sealed class Cbm1541GateArray
         ByteReady = true;
         _fluxDirty = true;
         _writeCell = -1;
-        _noise = NoiseSeed;
-        _sinceFlux = 0;
-        _noiseAfter = NoiseAfterFlux + NextNoise(NoiseAfterFluxSpread);
+        _noise.Reset();
     }
 
     /// <summary>
@@ -218,7 +205,7 @@ public sealed class Cbm1541GateArray
             {
                 // The flux on the disk, or the noise if it comes first.
                 toFlux = _fluxTick - _drive.Angle;
-                long toNoise = Math.Max(0, _noiseAfter - _sinceFlux - 1);
+                long toNoise = Math.Max(0, _noise.Remaining - 1);
                 noise = toNoise < toFlux;
                 if (noise) { toFlux = toNoise; }
             }
@@ -231,10 +218,7 @@ public sealed class Cbm1541GateArray
                 ticks -= step;
                 _cycleCounter = Zone;
                 _cellCounter = 0;
-                _sinceFlux = 0;
-                _noiseAfter = noise
-                    ? NoiseAfterNoise + NextNoise(NoiseAfterNoiseSpread)
-                    : NoiseAfterFlux + NextNoise(NoiseAfterFluxSpread);
+                _noise.Flux(fromDisk: !noise);
 
                 // The next clock sees the counter's bit 1 low, and BYTE READY with it.
                 SetByte(!((_bitCounter & 7) == 7 && ByteReadyEnabled));
@@ -262,7 +246,7 @@ public sealed class Cbm1541GateArray
     private void Spin(int ticks)
     {
         long before = _drive.Angle;
-        _sinceFlux += ticks;
+        _noise.Elapse(ticks);
         _drive.Turn(ticks);
         if (_drive.Angle < before && _fluxTick != long.MaxValue) { _fluxTick -= CommodoreFloppyDrive.TicksPerTurn; }
     }
@@ -299,15 +283,6 @@ public sealed class Cbm1541GateArray
 
         SetByte(!(eighth && ByteReadyEnabled && (cell & 2) == 0));
         Sync = sync;
-    }
-
-    // The next of the noise generator's numbers, a xorshift, below a limit.
-    private int NextNoise(int limit)
-    {
-        _noise ^= _noise << 13;
-        _noise ^= _noise >> 17;
-        _noise ^= _noise << 5;
-        return (int)(_noise % (uint)limit);
     }
 
     private void SetByte(bool high)

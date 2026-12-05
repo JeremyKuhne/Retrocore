@@ -43,6 +43,7 @@ public sealed partial class CocoBus : IProcessorBus
     private readonly CocoVideo? _video;
     private readonly Coco3Video? _video3;
     private int _keyboardVersion = -1;
+    private byte _keyboardButtons;
 
     // Whether this cycle's access, on a CoCo 1 or 2, is to RAM or PIA 0, which the address-dependent rate runs slow.
     private bool _slowAccess;
@@ -68,7 +69,7 @@ public sealed partial class CocoBus : IProcessorBus
         {
             _rom3 = roms.Coco3.ToArray();
             _floating = _rom3[0x7FFF];
-            Gime = new();
+            Gime = new(configuration.GimeRevision);
             _video3 = new(this, Gime, configuration.RgbMonitor);
             VideoOutput = _video3;
         }
@@ -492,15 +493,23 @@ public sealed partial class CocoBus : IProcessorBus
     // joystick buttons pull rows low too, and PA7 reads the comparator.
     private void RefreshKeyboard(bool force)
     {
-        if (!force && _keyboardVersion == Keyboard.Version) { return; }
-        _keyboardVersion = Keyboard.Version;
+        // A joystick button pulls a row low as a key does, so a change of either rescans.
         byte buttons = Joysticks.Buttons;
+        if (!force && _keyboardVersion == Keyboard.Version && _keyboardButtons == buttons) { return; }
+        _keyboardVersion = Keyboard.Version;
+        _keyboardButtons = buttons;
         Keyboard.Scan(Pia0.PortBOutput, (byte)(Pia0.PortAOutput & ~buttons), out byte rows, out byte columns);
         bool comparator = Joysticks.Axis(MultiplexerSelection) >= DacValue;
         byte input = (byte)(rows & ~buttons & 0x7F);
 
-        // The GIME's keyboard interrupt fires as a row goes low.
-        if (Gime is not null && (Pia0.PortAInput & ~input & 0x7F) != 0) { Gime.Raise(CocoGime.KeyboardInterrupt); }
+        // The GIME sees the seven rows as one line, low while any row is, and its keyboard interrupt fires as that
+        // line falls: a key in a strobed column, or a joystick button, going down while no other row is low. MAME
+        // instead fires as the first key or button goes down and as the last comes up, whatever port B strobes.
+        if (Gime is not null && (Pia0.PortAInput & 0x7F) == 0x7F && input != 0x7F)
+        {
+            Gime.Raise(CocoGime.KeyboardInterrupt);
+        }
+
         Pia0.PortAInput = (byte)((comparator ? 0x80 : 0) | input);
         Pia0.PortBInput = columns;
     }

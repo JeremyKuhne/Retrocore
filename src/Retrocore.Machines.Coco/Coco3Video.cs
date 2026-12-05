@@ -12,18 +12,23 @@ namespace Retrocore.Machines.Coco;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A field is 262 lines of 114 time units. The lines-per-field bits (<c>$FF99</c> bits 6-5) end the top border
-///   after 25, 23 or 8 lines and the body after 192, 200 or 225; at 10 neither ends, so a field set to it at its
-///   start is all border, and a body it is set in runs on to field sync. HS goes low for the last 8 units of each
-///   line; FS falls at line 244 and rises when the field ends. The vertical border interrupt marks the end of the
-///   body and the horizontal one each line.
+///   A field is 263 lines of 114 time units, one more than the VDG's 262, added to the bottom border before field
+///   sync. The lines-per-field bits (<c>$FF99</c> bits 6-5) end the top border after 25, 23 or 8 lines and the body
+///   after 192, 200 or 225; at 10 neither ends, so a field set to it at its start is all border, and a body it is set
+///   in runs on to the retrace at line 244. HS goes low for the last 8 units of each line. FS falls in line 245,
+///   whatever the active area, and rises in line 249, the last of vertical retrace, each at the vertical border
+///   interrupt's point in its line, as MAME's GIME has it. The horizontal border interrupt fires as each line starts,
+///   when HS rises, and the vertical border interrupt 21 units into the first line of the bottom border, 13 in the
+///   40 and 80-column widths: MAME's 1986 GIME raises it 225 or 161 dots (of eight a unit; two more at high
+///   resolution) after HS falls, eight units before the line starts, and the CPU sees it at the end of the unit it
+///   falls in.
 ///  </para>
 ///  <para>
 ///   The compatible mode (INIT0 bit 7) is latched as each field starts. Each line is captured as it starts: its border,
 ///   and in the body the GIME's video registers, PIA 1's VDG mode bits, the SAM's mode, the line within its character
 ///   row, the bytes it shows, and the palette. Changes within a line take effect at the next line's capture, not at
 ///   individual dots. Colors are the palette's 6-bit values, shown as a composite or an RGB monitor would show them.
-///   The frame shows lines -4 to 244, the field before's last four and this field's to field sync; its width is 640
+///   The frame shows lines -4 to 244, the field before's last four and this field's to the retrace; its width is 640
 ///   dots inside a 32-dot border. Wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) fill the 640 dots, and
 ///   the others, like the compatible modes, the middle 512.
 ///  </para>
@@ -38,9 +43,13 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private const int MaximumBytes = 160;
     private const int BorderX = 32;
     private const int FirstRowLine = -4;
-    private const int Rows = FieldSyncLine - FirstRowLine + 1;
-    private const int FieldSyncLine = 244;
+    private const int Rows = RetraceLine - FirstRowLine + 1;
+    private const int RetraceLine = 244;
+    private const int FieldSyncLine = 245;
+    private const int FieldSyncRiseLine = 249;
     private const int HsyncLowUnit = CocoTiming.UnitsPerLine - 8;
+    private const int VerticalBorderUnit = 21;
+    private const int WideVerticalBorderUnit = 13;
     private const int Never = int.MaxValue;
 
     // The composite monitor's colors for the 64 values, 0xRRGGBB, from gime.cpp's get_composite_color.
@@ -72,14 +81,16 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private readonly CocoBus _bus;
     private readonly CocoGime _gime;
     private readonly bool _rgb;
-    private readonly LineState[] _lines = new LineState[CocoTiming.LinesPerField];
-    private readonly bool[] _body = new bool[CocoTiming.LinesPerField];
-    private readonly byte[] _lineBytes = new byte[CocoTiming.LinesPerField * MaximumBytes];
-    private readonly uint[] _linePalettes = new uint[CocoTiming.LinesPerField * 16];
-    private readonly uint[] _lineBorders = new uint[CocoTiming.LinesPerField];
+    private readonly LineState[] _lines = new LineState[CocoTiming.Coco3LinesPerField];
+    private readonly bool[] _body = new bool[CocoTiming.Coco3LinesPerField];
+    private readonly byte[] _lineBytes = new byte[CocoTiming.Coco3LinesPerField * MaximumBytes];
+    private readonly uint[] _linePalettes = new uint[CocoTiming.Coco3LinesPerField * 16];
+    private readonly uint[] _lineBorders = new uint[CocoTiming.Coco3LinesPerField];
     private int _unit;
     private int _line;
     private Coco3Scan _scan;
+    private int _verticalBorderUnit = -1;
+    private int _fieldSyncUnit = -1;
 
     /// <summary>
     ///  Builds the video for a bus.
@@ -106,7 +117,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     public int Height => Rows;
 
     /// <inheritdoc/>
-    public int CyclesPerFrame => CocoTiming.CyclesPerFrame;
+    public int CyclesPerFrame => CocoTiming.Coco3CyclesPerFrame;
 
     /// <summary>
     ///  Gets the HS level; low during horizontal sync.
@@ -114,12 +125,12 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     public bool HorizontalSync { get; private set; }
 
     /// <summary>
-    ///  Gets the FS level; low from line 244 until the field ends.
+    ///  Gets the FS level; low from line 245 to line 249, each edge at the vertical border interrupt's point.
     /// </summary>
     public bool FieldSync { get; private set; }
 
     /// <summary>
-    ///  Gets the line the beam is on, 0-261.
+    ///  Gets the line the beam is on, 0-262.
     /// </summary>
     public int Line => _line;
 
@@ -226,11 +237,22 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
                 _unit = 0;
                 NextLine();
                 lineStarted = true;
+                _gime.Raise(CocoGime.HorizontalBorderInterrupt);
             }
             else if (_unit == HsyncLowUnit)
             {
                 HorizontalSync = false;
-                _gime.Raise(CocoGime.HorizontalBorderInterrupt);
+            }
+            else if (_unit == _verticalBorderUnit)
+            {
+                _verticalBorderUnit = -1;
+                _gime.Raise(CocoGime.VerticalBorderInterrupt);
+            }
+
+            if (_unit == _fieldSyncUnit)
+            {
+                _fieldSyncUnit = -1;
+                FieldSync = !FieldSync;
             }
         }
 
@@ -244,6 +266,8 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     {
         _unit = 0;
         _line = 0;
+        _verticalBorderUnit = -1;
+        _fieldSyncUnit = -1;
         _scan = StartField();
         CaptureLine();
         HorizontalSync = true;
@@ -268,7 +292,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         for (int rowIndex = 0; rowIndex < Rows; rowIndex++)
         {
             int line = rowIndex + FirstRowLine;
-            if (line < 0) { line += CocoTiming.LinesPerField; }
+            if (line < 0) { line += CocoTiming.Coco3LinesPerField; }
             Span<uint> row = output.Slice(rowIndex * width, width);
             LineState state;
             uint border;
@@ -302,7 +326,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private void NextLine()
     {
         HorizontalSync = true;
-        if (++_line == CocoTiming.LinesPerField)
+        if (++_line == CocoTiming.Coco3LinesPerField)
         {
             _line = 0;
             Fields++;
@@ -310,12 +334,12 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
 
         if (_line == 0)
         {
-            FieldSync = true;
             _scan = StartField();
         }
-        else if (_line == FieldSyncLine)
+        else if (_line is FieldSyncLine or FieldSyncRiseLine)
         {
-            FieldSync = false;
+            // FS changes at the vertical border interrupt's point in its line.
+            _fieldSyncUnit = BorderUnit;
         }
 
         CaptureLine();
@@ -325,7 +349,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private void CaptureLine()
     {
         bool body = Step(ref _scan, _line);
-        if (_scan.BodyEnded) { _gime.Raise(CocoGime.VerticalBorderInterrupt); }
+        if (_scan.BodyEnded) { _verticalBorderUnit = BorderUnit; }
         _body[_line] = body;
         _lineBorders[_line] = BorderColor(_scan.Legacy);
         if (!body) { return; }
@@ -343,13 +367,13 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         Geometry(_gime.VideoResolution, out int top, out int body);
         if (!scan.InBody)
         {
-            if (!scan.Started && top != Never && line >= top && line < FieldSyncLine)
+            if (!scan.Started && top != Never && line >= top && line < RetraceLine)
             {
                 scan.InBody = true;
                 scan.Started = true;
             }
         }
-        else if (line >= FieldSyncLine)
+        else if (line >= RetraceLine)
         {
             scan.InBody = false;
         }
@@ -393,6 +417,12 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
 
         return scan;
     }
+
+    // The unit the vertical border interrupt and FS's edges come at: sooner in the 40 and 80-column widths
+    // ($FF99 bit 2).
+    private int BorderUnit => !_scan.Legacy && (_gime.VideoResolution & 0x04) != 0
+        ? WideVerticalBorderUnit
+        : VerticalBorderUnit;
 
     private void CapturePalette(Span<uint> palette)
     {

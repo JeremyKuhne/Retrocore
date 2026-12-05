@@ -46,18 +46,34 @@ journal as the Model I's is ([Trs80ModelI.md](Trs80ModelI.md)); the recorder add
 
 ### The CoCo 3
 
-The GIME replaces the SAM and VDG. Its MMU maps 128 or 512 KB in 8 KB blocks, with two task registers, and the
-32 KB ROM holds Color BASIC, Extended Color BASIC 2.0 and the CoCo 3's additions. The GIME's registers at
-`$FF90-$FFBF` set the MMU, ROM map, constant RAM page, palette, timer and its IRQ and FIRQ sources (timer,
-borders, keyboard and cartridge). Its video draws the CoCo 1 and 2's modes in compatible mode, and 32, 40 and
-80-column text with attributes and 16-color graphics up to 640 dots in its own, on a composite monitor or the
-CM-8 RGB monitor (`RgbMonitor`).
+The GIME replaces the SAM and VDG. Its MMU maps 128 or 512 KB in 8 KB blocks, with two task registers, and the 32 KB ROM
+holds Color BASIC, Extended Color BASIC 2.0 and the CoCo 3's additions. The GIME's registers at `$FF90-$FFBF` set the
+MMU, ROM map, constant RAM page, palette, timer and its IRQ and FIRQ sources (timer, borders, keyboard and cartridge).
+Its field is 263 lines, one more than the VDG's, before field sync, which falls in line 245 and rises in line 249, each
+at the vertical border interrupt's point. Its video draws the CoCo 1 and 2's modes in compatible mode, and 32, 40 and
+80-column text with attributes and 16-color graphics up to 640 dots in its own, on a composite monitor or the CM-8 RGB
+monitor (`RgbMonitor`).
+
+**The GIME's interrupts and timer** follow MAME's `gime.cpp` and `coco3.cpp`. Each source pends in `$FF92` (IRQ),
+`$FF93` (FIRQ) or both as they enable it, whatever INIT0 says; INIT0's IEN and FEN only let the pending ones reach the
+CPU, beside PIA 0's IRQ and PIA 1's FIRQ. Reading `$FF92` or `$FF93` returns its pending sources and clears them, and
+writing one clears those it no longer enables. The horizontal border interrupt fires as each line starts, when HS rises;
+the vertical border 21 units (about 12 µs) into the first line of the bottom border, or 13 in the 40 and 80-column
+widths; the keyboard as PIA 0's seven rows, seen as one line, first go low (a key in a column port B strobes, or a
+joystick button), as the GIME's pins see them, where MAME fires as the first key goes down and as the last comes up,
+whatever is strobed; the cartridge on each rising CART edge a ROM pack gives; and the serial bit when a serial device
+raises it. The timer loads its 12-bit value when `$FF94` is written or INIT1's input select changes, and counts from the
+next cycle: lines (63.7 µs) or 279 ns ticks, two each fast cycle. It underflows after the value plus two counts on the
+1986 GIME and plus one on the 1987 GIME (`GimeRevision`, the `gime` option; MAME has only the 1986 GIME, its 1987 count
+in a branch it never takes), interrupts, toggles the blink and reloads; zero stops it, and then changing its enable in
+`$FF92` or `$FF93` raises it. Unlike MAME, whose slow timer runs in line lengths from the write, the slow input counts
+the lines as they start.
 
 The GIME's video follows MAME's `gime.cpp`. Its wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) are
 640 dots across and the others 512, centered like the compatible modes; two colors at 128 or 160 bytes a row show
 as four. The lines-per-field bits start the body after 25, 23 or 8 lines of border and end it after 192, 200 or
 225; their fourth setting ends neither, so a field begun in it is all border and a body it is set in runs on to
-field sync. `$FF9C` starts the GIME's own modes' first row at its line; `$FF9F`'s offset wraps within each row's
+the vertical retrace at line 244. `$FF9C` starts the GIME's own modes' first row at its line; `$FF9F`'s offset wraps within each row's
 256 bytes. A blinking character's blank half hides its underline. The compatible mode's border is green or white
 in graphics, as the color set selects. On composite, `$FF98`'s burst phase bit shifts every hue and its
 monochrome bit shows grays. When the SAM's and the VDG's modes disagree, the SAM sets the row's bytes and the VDG
@@ -66,7 +82,7 @@ how they are drawn, as the GIME does.
 Scanned video captures each line as the beam starts it: its border, and in the body its registers, bytes and
 palette. Later writes do not recolor captured lines; a write within a line appears at the next line's capture.
 This is scanline fidelity, not dot-by-dot timing. The frame shows the beam's lines from four before the field's
-first to field sync. Unscanned rendering builds a field from the current registers, memory and palette. Captured
+first to the retrace at line 244. Unscanned rendering builds a field from the current registers, memory and palette. Captured
 lines are replaced as the next field scans them.
 
 ### The disk controller
@@ -160,6 +176,7 @@ The options are:
 - `lowercase`: the MC6847T1 VDG on a CoCo 1 or 2;
 - `artifacts`: `blue-red` (the default), `red-blue` or `none`;
 - `monitor`: `composite` (the default) or `rgb` on a CoCo 3;
+- `gime`: `1986` (the default, MAME's) or `1987` on a CoCo 3, whose timers differ by one count;
 - `cartridge` and `autostart`: a ROM pack image, which takes the slot from the disk controller;
 - `diskController` (on by default when disks are given), `diskBasic` (`1.0` or `1.1`, `1.1` by default; without
   dumps, built from the source) and `disks`, JVC or DMK images for drives 0-3;
@@ -198,13 +215,14 @@ RETURN returns through. The CoCo 3's BASIC has no BASIC thread yet.
 | --- | --- |
 | `CocoMachineTests` | Each Color BASIC and Extended Color BASIC pairing boots, runs typed lines and counts TIMER; the CoCo 3 boots and changes width. |
 | `CocoVideoTests`, `Coco3VideoTests` | The VDG's and GIME's modes, pixel by pixel. |
+| `CocoGimeTests` | The GIME's timer on both revisions count by count at each input, what loads and stops it; each interrupt source's line and unit; acknowledging by reading and by disabling; INIT0's gates and the PIAs' lines; the unreadable bits; the MMU, constant page and ROM map; and a 6809 program taking the timer on IRQ and the border on FIRQ. |
 | `CocoTimingTests` | Slow, fast and address-dependent machine time, mixed-speed field boundaries, audio rate, and debugger pacing without changing CPU cycle counts. |
 | `CocoPeripheralTests` | A cassette round trip, joysticks, sound and a ROM pack. |
 | `CocoDiskTests` | DSKINI, SAVE, DIR and LOAD on a CoCo 2 and 3, and JVC images. |
 | `FloppyMediaSaveTests` | Floppy writes counted; DMK holding every kind of sector; what JV1, JV3 and JVC list as lost; a JVC header kept; saving through the host; and Disk BASIC's SAVE saved as JVC and DMK, pinned by digest, loading and running again. |
 | `BasicConformanceTests`, `BasicTokenizerTests` | Color BASIC lines typed on a CoCo 2 from the SDK's sources are stored as the library tokenizes them, with and without Disk BASIC; the keyword tables match the three ROMs'. |
 | `CocoRomSourceTests` | The Color, Extended and Disk BASIC sources and the CoCo 3's ROM, by digest for each version and against the dumps, and machines booting from them, saving and loading a program on disk, and the CoCo 3 drawing on its hi-res screen. |
-| `CocoOracleTests` (Conformance) | The same keystrokes on our machine and on MAME, through [`tools/Trs80Oracle.lua`](../tools/Trs80Oracle.lua): screens and programs on the CoCo 2, 2B and 3, and a Disk BASIC SAVE's disk image byte for byte. |
+| `CocoOracleTests` (Conformance) | The same keystrokes on our machine and on MAME, through [`tools/Trs80Oracle.lua`](../tools/Trs80Oracle.lua): screens and programs on the CoCo 2, 2B and 3, the CoCo 3's timer and border interrupts counted in a field, and a Disk BASIC SAVE's disk image byte for byte. |
 | [`tools/Test-CocoDap.mjs`](../tools/Test-CocoDap.mjs) | The debugger end to end: stepping from the sample into `ColorBasic.asm` and through the console out hook into `ExtendedBasic.asm`, or with a disk into `DiskBasic.asm`, and on a CoCo 3 into its `ColorBasic.asm` and on into a patch in `Coco3.asm`, which then switches to 80 columns, and Color BASIC files on the BASIC thread (stepping, a GOSUB's frame, variables and loops, STOP and CONT, the program as text, stepping to an ELSE and Set Next Statement); then Disk BASIC saving and listing a program, a breakpoint in the sample with its call stack and step out, and the CoCo 3 at 80 columns, on the dumps when they are there and otherwise on the sources. |
 
 The machine, disk, video and peripheral tests and the DAP script run on the dumps when they are there and otherwise

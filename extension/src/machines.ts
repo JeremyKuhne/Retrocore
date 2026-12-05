@@ -723,6 +723,15 @@ export const machines: readonly Machine[] = [
                 ],
                 default: "composite"
             },
+            {
+                option: "gime",
+                label: "GIME",
+                values: [
+                    { label: "1986", detail: "The first CoCo 3s' and MAME's: the timer counts its value plus two", value: "1986" },
+                    { label: "1987", detail: "Later CoCo 3s': the timer counts its value plus one", value: "1987" }
+                ],
+                default: "1986"
+            },
             cocoDisk,
             cocoSound
         ]

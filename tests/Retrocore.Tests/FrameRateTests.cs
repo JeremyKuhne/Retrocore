@@ -232,8 +232,10 @@ public class FrameRateTests
             ? () => (ulong)machine.Bus.RequireCoco3Video().Fields
             : () => (ulong)machine.Bus.RequireVideo().Fields;
 
-        // A field is 262 lines of 114 time units, two to a slow cycle, at either speed.
-        return (machine, CocoTiming.ClockHertz / CocoTiming.CyclesPerFrame, fields, mixed ? speedUp : null);
+        // A field is 262 lines of 114 time units on the VDG and 263 on the GIME, two units to a slow cycle, at either
+        // speed.
+        int frame = model == CocoModel.Coco3 ? CocoTiming.Coco3CyclesPerFrame : CocoTiming.CyclesPerFrame;
+        return (machine, CocoTiming.ClockHertz / frame, fields, mixed ? speedUp : null);
     }
 
     private static Case Model3(Trs80Model3Variant variant, bool fast)

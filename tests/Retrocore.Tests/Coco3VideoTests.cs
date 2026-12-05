@@ -140,7 +140,7 @@ public class Coco3VideoTests
         Pixel(changed, x, 1).Should().Be(0xFFFFFFFF);
 
         // Finish the field; a late palette write must not change either captured line.
-        bus.Tick((262 - 26) * CocoTiming.UnitsPerLine);
+        bus.Tick((CocoTiming.Coco3LinesPerField - 26) * CocoTiming.UnitsPerLine);
         video.Fields.Should().Be(1);
         gime.Write(0xFFB0, 0);
         uint[] boundary = Render(machine);
@@ -240,9 +240,10 @@ public class Coco3VideoTests
         video.ActiveLines.Should().Be(lines);
         video.FirstActiveRow.Should().Be(first + 4);
         video.Reset();
-        machine.Bus.Tick((first + lines - 1) * CocoTiming.UnitsPerLine);
+        // The interrupt comes 21 units into the bottom border's first line.
+        machine.Bus.Tick(((first + lines) * CocoTiming.UnitsPerLine) + 20);
         gime.PendingIrq.Should().Be(0);
-        machine.Bus.Tick(CocoTiming.UnitsPerLine);
+        machine.Bus.Tick(1);
         gime.PendingIrq.Should().Be(CocoGime.VerticalBorderInterrupt);
         uint[] frame = Render(machine);
         At(frame, 64, first + 3).Should().Be(Rgb(0x09));
@@ -268,7 +269,7 @@ public class Coco3VideoTests
         machine.Bus.Ram.Fill(0x00);
         video.ActiveLines.Should().Be(0);
         video.FirstActiveRow.Should().Be(-1);
-        uint[] frame = Field(machine, 261);
+        uint[] frame = Field(machine, 262);
         Enumerable.Range(0, video.Height).Select(row => At(frame, 320, row)).Should().AllBeEquivalentTo(Rgb(0x09));
         gime.PendingIrq.Should().Be(0);
 
@@ -298,7 +299,7 @@ public class Coco3VideoTests
         gime.Write(0xFF9A, 0x09);
         machine.Bus.Ram.Fill(0x00);
         Video(machine).Reset();
-        machine.Bus.Tick(258 * CocoTiming.UnitsPerLine);
+        machine.Bus.Tick(259 * CocoTiming.UnitsPerLine);
         gime.Write(0xFF99, 0x00);
         machine.Bus.Tick(3 * CocoTiming.UnitsPerLine);
         uint[] frame = Render(machine);
@@ -329,7 +330,7 @@ public class Coco3VideoTests
         uint[] frame = Render(machine);
         At(frame, 64, 140 + 4).Should().Be(Rgb(0x3F), "still the GIME's graphics");
         At(frame, -1, 140 + 4).Should().Be(Rgb(0x09), "still $FF9A's border");
-        machine.Bus.Tick((262 - 150 + 30) * CocoTiming.UnitsPerLine);
+        machine.Bus.Tick((CocoTiming.Coco3LinesPerField - 150 + 30) * CocoTiming.UnitsPerLine);
         frame = Render(machine);
         At(frame, 64, 29 + 4).Should().Be(Rgb(0x24), "the compatible mode's two-color graphics");
         At(frame, -1, 29 + 4).Should().Be(Rgb(0x12), "its green border");

@@ -105,8 +105,12 @@ Known gaps in what is built:
 
 - **GIME video.** Palette, border and register changes take effect at the next line, not the dot the beam has
   reached ([Coco.md](../Coco.md#the-coco-3)); the CoCo 3's composite artifact colors in two-color graphics are not
-  drawn; the GIME timer and keyboard interrupt have no tests of their own. MAME's `gime.cpp` gives the NTSC GIME's
-  field 263 lines, one more than the 262 here.
+  drawn.
+- **GIME interrupts.** Tested against MAME's `gime.cpp` (`CocoGimeTests`), with the 1986 and 1987 timers as the
+  `gime` option; the MAME comparison, `Coco3GimeTimerAndBordersMatchMame`, has not yet been run, for want of MAME
+  here. The slow timer counts lines as they start where MAME times line lengths from the write, and the keyboard
+  interrupt follows the strobed rows' falling edge where MAME fires as the first key goes down and as
+  the last comes up.
 - **Super Extended BASIC.** Color BASIC has the BASIC thread and `basic` launches on the CoCo 1 and 2
   ([debugging BASIC programs](BasicDebugging.md#color-basic)); the CoCo 3's Super Extended BASIC has none yet, though
   its ROM is now a source, `Coco3.asm` with the CoCo 3's build of the others.

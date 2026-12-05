@@ -1201,7 +1201,8 @@ interrupts on the 6809's S stack. The machine is configured by:
 - `ramKilobytes`: 4, 16, 32 or 64 on a CoCo 1 or 2, 128 or 512 on a CoCo 3;
 - `colorBasic` and `extendedBasic`, the CoCo 1 and 2's ROM versions;
 - `lowercase` (the MC6847T1 VDG), `artifacts` (`blue-red`, `red-blue` or `none`)
-  and, on a CoCo 3, `monitor` (`composite` or `rgb`);
+  and, on a CoCo 3, `monitor` (`composite` or `rgb`) and `gime` (`1986`, the default, or `1987`,
+  whose timer counts one less);
 - `cartridge` and `autostart`, a ROM pack;
 - `diskController`, `diskBasic` and `disks` (JVC `.dsk` images for drives 0-3);
 - `cassette`, `fastCassette` and `sound` (`speaker` or `off`).

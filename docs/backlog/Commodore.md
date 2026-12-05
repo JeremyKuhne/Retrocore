@@ -409,7 +409,7 @@ plan (#239).
   - Add Card and the drives in the Machine view come with the debug target in V6; the drives are `IMediumSlot`s
     already.
   - MAME's random flux on unformatted tracks (weak bits) is not modelled: a run of zeros past the counter's wrap
-    reads as ones there.
+    reads as ones there (modelled since, in "After C2: read noise", in C2 below).
   - SRQ is wired, but no device drives it until the 128's fast bus.
 - **Speed:** about 35× real time with no drive and 14.5× with a 1541, measured over 20 emulated seconds. Most of the
   cost is the drive's 6502, VIAs and gate array.
@@ -937,12 +937,29 @@ screen.
   20 to 40 seconds there: it, MAME and a real drive turn up the read amplifier's gain when no flux comes for about
   18 µs, until noise passes for flux, so the framing differs from turn to turn until it lines up. With such noise
   added by hand, as an experiment, the disk loads to its attract mode. The next step models it (`Cbm1541GateArray`),
-  as V3's note on weak bits asks.
+  as V3's note on weak bits asks (done: "After C2: read noise", below).
 - Speed, timed by hand as for C2c, NTSC only, three runs of three each, the branch and `main` interleaved: no drive
   11.33 against 11.35 times real time, a 1541 idle at `READY.` 7.47 against 7.42, and loading MAME's 1541 demo disk
   5.44 against 5.52, within the container's noise (a first run had the idle drive 3% slower).
 - PGO: not refreshed. The profile's corpus now includes the 64's 1541 loads, which run the changed code; training needs
   Windows x64, which wasn't available, so the profile stays as it was.
+
+**After C2: read noise (2026-12-05).** The 1541's read amplifier turns its gain up while no flux comes, until it takes
+noise for flux. The gate array now has a change come from nowhere after 18 to 20 µs with no flux, and, with the gain
+up, more at random 2 to 25 µs apart, until the disk's flux comes back (`Cbm1541GateArray`). GCR never leaves more than
+two zeros between ones, a gap of 12 µs at zone 0, the slowest, so recorded data never meets the noise; a longer run, on
+a track nothing was recorded on or where an image's track was joined, reads differently on each turn, as on a real
+drive, VICE and MAME. The noise is a xorshift generator seeded as the logic resets (the drive's reset, and the motor
+coming on), so a run repeats.
+- Rambo III's NTSC release now loads past track 20's join to its attract mode's score table
+  (`RamboIiiNtscLoadsPastItsTrackJoin`), at about 50 emulated seconds, as VICE takes 20 to 40 there; it fails without
+  the noise.
+- `Cbm1541GateArrayTests`: data with GCR's longest gaps reads whole at zone 0 on every turn; a 16-byte run of zeros
+  reads differently on different turns, with the data before it whole; and a reset reads the same turns again. The
+  first fails with the noise coming after 9 µs, the second with no noise or with an unseeded generator.
+- Left: the 2040's and 4040's drives (`Cbm4040Fdc`) read the same way and have no noise yet.
+- Speed: SPEED.
+- PGO: PGOTEXT
 
 #### C3. ROM sources
 

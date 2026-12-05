@@ -183,8 +183,8 @@ internal sealed record HistoryVersion(
                 throw new InvalidDataException("Its length is not that of its chunks.");
             }
 
-            // The time is the one its id was made for, so a manifest sorts as its time does, and before Latest, so a
-            // millisecond added to it cannot overflow.
+            // The time is the one its id was made for, so a manifest sorts as its time does, and before Latest, past any
+            // time the store takes a version at; CanFollow, not this, decides whether one is taken a millisecond after.
             DateTime when = DateTime.Parse(
                 json.String("when") ?? "",
                 CultureInfo.InvariantCulture,

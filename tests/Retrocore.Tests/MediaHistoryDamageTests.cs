@@ -352,7 +352,8 @@ public sealed class MediaHistoryDamageTests
     /// <summary>
     ///  A version far ahead, as a clock far ahead or a hostile file leaves, does not stop versions being added: after
     ///  one a version can follow, as in 2999, it is taken a millisecond later; after one in the last millisecond a
-    ///  version can be, it is taken at its own time, and the late one stays the newest. Every one lists and reads back.
+    ///  version can be, it is taken at its own time, and the late one stays the newest. Every one lists, and the
+    ///  version taken again reads back.
     /// </summary>
     /// <param name="id">The late version's id.</param>
     /// <param name="when">Its time.</param>

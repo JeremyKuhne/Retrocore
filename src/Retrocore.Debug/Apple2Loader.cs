@@ -39,7 +39,7 @@ internal static class Apple2Loader
             machine.Bus.InstallDiskII(slot: 6, diskFirmware);
             if (diskPath is not null) { Insert(machine.Drives[0], Path.GetFullPath(diskPath)); }
         }
-        else if (machine.BlockStorage is { } storage && blockPath is not null && block is { } image)
+        else if (machine.BlockController is { } storage && blockPath is not null && block is { } image)
         {
             // The launch's disk goes in as any other would, so it has its source and its default lock.
             storage.Eject();
@@ -95,7 +95,7 @@ internal static class Apple2Loader
     /// <param name="storage">Slot 7's block device.</param>
     /// <param name="path">The image's path.</param>
     /// <exception cref="InvalidDataException">The file is not a whole number of blocks, or holds too many.</exception>
-    internal static void Insert(Apple2BlockStorage storage, string path)
+    internal static void Insert(RetrocoreBlockController storage, string path)
     {
         path = Path.GetFullPath(path);
         (MemoryBlockDevice, BlockImageCodec?, byte[]) image = ReadBlockImage(path);
@@ -111,7 +111,7 @@ internal static class Apple2Loader
         return (MemoryBlockDevice.Load(bytes), BlockImageCodec.ForImage(bytes, Path.GetExtension(path)), bytes);
     }
 
-    private static void Mount(Apple2BlockStorage storage, string path, (MemoryBlockDevice Disk, BlockImageCodec? Codec, byte[] Bytes) image)
+    private static void Mount(RetrocoreBlockController storage, string path, (MemoryBlockDevice Disk, BlockImageCodec? Codec, byte[] Bytes) image)
     {
         MediaActions.Register(image.Disk, path, image.Codec, image.Bytes);
         storage.Insert(image.Disk, path, image.Codec?.Format ?? Path.GetExtension(path).TrimStart('.').ToUpperInvariant());

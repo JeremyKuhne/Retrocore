@@ -54,7 +54,7 @@ floating bus and writes go nowhere, so BASIC finds the top of memory where the R
 | 3 | A Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard | The 80-column firmware |
 | 4 | The Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard | The same as the II Plus |
 | 6 | The Disk II (`diskImage`, `dos`), a ProFile card or the 3.5 disk controller | The same as the II Plus |
-| 7 | Block storage (a `.po`, `.hdv` or `.2mg` `diskImage`), a Disk II, a ProFile card or the 3.5 disk controller | The same as the II Plus |
+| 7 | The Retrocore Block Controller (a `.po`, `.hdv` or `.2mg` `diskImage`), a Disk II, a ProFile card or the 3.5 disk controller | The same as the II Plus |
 
 **The language card** is 16 KB of RAM at $D000-$FFFF, its first 4 KB in two banks, switched at $C080-$C08F. The II
 Plus has one unless `slot0` says otherwise; DOS 3.3's System Master loads the other BASIC into it.
@@ -99,7 +99,7 @@ Datasoft's 2.23B (63K) all reach `A>`.
 is the SDK's own, not Apple's: it has the AppleMouse II's identification bytes ($38 at $Cn05, $18 at $Cn07, $01 and
 $20 at $Cn0B-$Cn0C, $D6 at $CnFB) and its routines at the offsets in $Cn12-$Cn19 (`SetMouse`, `ServeMouse`, `ReadMouse`,
 `ClearMouse`, `PositionMouse`, `ClampMouse`, `HomeMouse` and `InitializeMouse`: Apple's SETMOUSE ... INITMOUSE), which use the slot's screen holes as Apple documents. Each
-routine hands the call to the card through its ports at $C080 plus 16 times the slot, as slot 7's block storage does,
+routine hands the call to the card through its ports at $C080 plus 16 times the slot, as the Retrocore Block Controller does,
 so it runs in any slot. Position starts clamped to 0-1023. Interrupts come as vertical blanking starts: every frame
 with mode bit 3, and when the mouse moved or its button changed with bits 1 and 2. After `IN#n`, BASIC's `INPUT X,Y,B`
 reads the position and the button (B 1 held, 2 pressed, 3 released, 4 up; negative when a key is waiting); after
@@ -154,8 +154,9 @@ Autostart Monitor's startup scan from the next lower slot, as an empty Disk II d
 Monitor, which has no scan, it stops. The emulated ProFile answers at once, with no seek or rotation time, and
 keeps no block tags.
 
-**Slot 7's block storage** is Retrocore's own ProDOS block device, which a launch's `.po`, `.hdv` or `.2mg`
-`diskImage` installs (unless `diskController: "diskII"` asks for the Disk II). Its 256-byte firmware (`Slot7.rom.asm`)
+**The Retrocore Block Controller** (slot 7's block storage, before) is Retrocore's own ProDOS block device card,
+which a launch's `.po`, `.hdv` or `.2mg` `diskImage` installs in slot 7 (unless `diskController: "diskII"` asks for
+the Disk II; `slot7` is still its `diskController` value and its device's id). Its 256-byte firmware (`Slot7.rom.asm`)
 is a ProDOS block device ($20, $00, $03 and $3C at $C701-$C707, its driver's offset at $C7FF) that reads and writes
 whole blocks through three ports: reading $C0F0 performs the command in ProDOS's mailbox at $42-$47 and returns its
 error, and $C0F1-$C0F2 give the disk's size in blocks, at most 65535. Its disk goes in and comes out while the machine
@@ -163,12 +164,13 @@ runs, from the Drives view, Retrocore Desktop, a saved machine, the recovery jou
 does: each command finds the slot as it is then. With no disk, every command for drive 1 answers $2F, device off-line
 (ProDOS Technical Note #21's error for a drive with no disk in it), and the block count is 0; drive 2 is never there
 ($28). A boot with no disk goes on with the Monitor's startup scan from slot 6, as a ProFile's does, rather than run what
-its failed reads left at $0801. A write to a locked disk answers $2B, write protected, at once. The capability byte at
+its failed read left at $0801: it checks the first read, of block 0. A write to a locked disk answers $2B, write protected, at once. The capability byte at
 $C7FE says whether the device writes and follows the lock at once too. ProDOS reads that byte as it starts, to install
 the driver from its read and status bits; neither its Technical Reference Manual (6.3.1) nor Technical Note #21 has it
 read the byte again or use the write bit, so a lock changed while ProDOS runs takes effect at its next write, not its
 next start. STATUS reports only the size, as before: the manual does not say that STATUS reports write protection, and
-ProDOS learns of it from the write's error.
+ProDOS learns of it from the write's error. The byte's removable bit stays clear, as the ProFile card's does, for the
+same reason.
 
 **The 3.5 disk controller** goes in any free slot (`disk35`, or Add Card), one per machine, and emulates the host-side
 SmartPort and ProDOS behavior of Apple's Apple II 3.5 Disk Controller Card (1991, the "SuperDrive card") with two

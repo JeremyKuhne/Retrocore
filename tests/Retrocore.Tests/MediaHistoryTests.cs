@@ -365,7 +365,7 @@ public sealed class MediaHistoryTests
         string image = Path.Join(s_root, $"slot7-{Guid.NewGuid():N}.po");
         File.WriteAllBytes(image, bytes);
         Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, image);
-        Apple2BlockStorage storage = machine.BlockStorage ?? throw new InvalidOperationException("Slot 7 is empty.");
+        RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
         using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe");
         keeper.Look([storage]);
         machine.Run(1000);

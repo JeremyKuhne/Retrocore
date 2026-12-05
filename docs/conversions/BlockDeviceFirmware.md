@@ -48,12 +48,14 @@ the old source) and `Slot7RomTests` pin their bytes.
 ## Changed since
 
 - Slot 7's disk can go in and come out while the machine runs (media persistence, phase 4), so the slot can be empty
-  as it boots. Its boot ran whatever its failed reads left at $0801; it now checks the second read's carry and, on
-  failure, goes on with the Monitor's startup scan from slot 6 (`BootFailed`), as the ProFile's `FinishBoot` does,
+  as it boots. Its boot ran whatever its failed reads left at $0801; it now checks the first read's carry (block 0's,
+  so a one-block image still runs) and, on failure, goes on with the Monitor's startup scan from slot 6 (`BootFailed`), as the ProFile's `FinishBoot` does,
   pointing `SlotPointer`/`LOC1` at $C700 first, and stops with the II's original Monitor. It defines the Monitor's
   names it uses as the ProFile does (`SlotPointer`, `LOC1`, `Startup::PowerUp::NextSlot`, `OPCODE_LDY_IMMEDIATE`, with
   the same `Inherit:` and `Also:`). The driver at $C740 and the trailer are unchanged; `Slot7RomTests` pins the new
-  bytes.
+  bytes. The card is now named the Retrocore Block Controller, in the header and the docs; its symbols (`Slot7Driver`,
+  `Slot7Rom`, the `Slot7` module) keep their names, which say where it sits and which the C# card and the editor's
+  `Slot7:` references use.
 
 ## Renames
 

@@ -27,7 +27,7 @@ dirty tracking and save on eject; then the Model I's disk write-back"), and foll
 | Apple II, Apple III | Disk II drives (`Apple2FloppyDrive`) | `.woz`; `.dsk`, `.do`, `.po`, `.d13` converted to WOZ (every `.dsk` as DOS order) | `WozDisk` bit tracks, with `IsDirty` and `Version`; `IsReadOnly` is a plain property, so a lock change is not counted | `save` to `.woz`, or `.dsk`/`.do`/`.po` decoded back to sectors; atomic, through a temporary file; asks first in the Drives view |
 | Apple II | 3.5 drives (`Apple2Disk35Drive`) | `.po`, `.2mg`, `.hdv`, `.img`, 3.5-inch `.dsk` | `Disk35Disk` blocks, with `IsDirty` and `Version`; the 2MG header is dropped on load | no |
 | Apple II, Apple III | ProFile (`ProFileDrive`) | `.po`, `.hdv` | a writable `MemoryBlockDevice`, a `_changed` flag | no |
-| Apple II | Slot 7 block storage (`Apple2BlockStorage`) | `.po` | a `MemoryBlockDevice` that is read-only (its default), a `BlockWritten` flag; the ROM's write capability is set once, when the machine is built | no; its media is fixed |
+| Apple II | Slot 7 block storage (`Apple2BlockStorage`, now the Retrocore Block Controller) | `.po` | a `MemoryBlockDevice` that is read-only (its default), a `BlockWritten` flag; the ROM's write capability is set once, when the machine is built | no; its media is fixed (before phase 4) |
 | Model I, III, 4, II | Floppy drives (`FloppyDrive`) | JV1 (`.dsk`), JV3, DMK, IMD | `FloppySector` data changed in place by the controller; a per-drive `Changed` | no; JV1 and JV3 writers exist, DMK and IMD have none (before phase 2) |
 | Model I, III, 4 | Cassette (`Trs80CassetteDrive`) | `.cas` | `CassetteImage` bytes, and bits buffered in the recorder until it stops | a recording is written on eject, after the tape is detached, with `File.WriteAllBytes`; stopping the session first loses it (before phase 4) |
 | CoCo | Cassette | `.cas` | `CassetteImage` | as the TRS-80's |
@@ -472,8 +472,8 @@ DRIVES   History on                                                         [�
 ▾ Slot 6 · Disk II controller · 2 drives
     ▣🔓 Drive 1        work.woz · image changed on disk                 ⚠   [🔓] [save] [eject]
     ▣🔒 Drive 2        dos33.dsk · track 0                                  [🔒] [eject]
-▾ Slot 7 · block storage
-    ▫ Slot 7 disk      empty
+▾ Slot 7 · Retrocore Block Controller
+    ▫ Retrocore Block Controller      empty
 ```
 
 - `(3)` is the badge: three media changed and not saved. Its tooltip names them.
@@ -1105,13 +1105,17 @@ After the reviews:
      about every changed disk, and a later switch still emptying it; a journal that cannot be written, with a folder
      where its file goes, marking the row behind, and a stop whose last commit fails, which says so, `KeptAll` false,
      keeping the disk as of the last checkpoint).
-   - **Slot 7's device (built).** Slot 7's block storage (`Apple2BlockStorage`) takes a disk while the machine runs:
+   - **Slot 7's device (built).** Slot 7's block storage, now named the Retrocore Block Controller
+     (`RetrocoreBlockController`, `Apple2BlockStorage` before; `slot7` stays its device id and `diskController`
+     value, and `blockStorage` its saved card), takes a disk while the machine runs:
      insert, eject and replace go through `IMediumSlot` as the ProFile's and the 3.5 drive's do, each a new mount
      generation, so `retro/devices` lists `insert` and `eject` for it and Retrocore Desktop and the Drives view offer
      them. The bus keeps the card (installed by a launch's block `diskImage`) apart from the disk in it. The launch's
-     disk goes in through the same insert (`Apple2Loader.Insert`), so it has its source and the
+     disk goes in as an insert's does (`Apple2Loader.Load` and `Insert` share the mount), so it has its source and the
      [default lock](#a-medium): a bare image unlocked, a 2MG with its flag, a read-only file or the cache locked; slot
-     7's session lock (`KeepLockOutOfImage`) is gone, and a 2MG's lock is a change to save, as on the ProFile. The
+     7's session lock (`KeepLockOutOfImage`) is gone, and a 2MG's lock is a change to save, as on the ProFile. A saved
+     machine from before that left slot 7 locked saved no choice, as locked was its default, and cannot be told from
+     one now, so it restores with the default lock; its writes stay in memory and the journal until saved. The
      rule that a built disk loads locked is left as it is. With that, the journal keeps slot 7's disk and puts it back
      at crash recovery and in the off machine, Stop and switching machines no longer ask about it when the journal
      keeps it, a saved machine keeps it as any drive's (an empty slot as null, which the restore ejects), and the
@@ -1124,7 +1128,7 @@ After the reviews:
      write protection, so it was not changed on a guess. An empty slot answers `$2F`, device off-line (Technical Note
      #21's error for a drive with no disk, where `$28` is a drive that does not exist, which drive 2 still answers),
      with a block count of 0. The ROM changed only where it had to: a boot from an empty slot ran what its failed reads
-     left at `$0801`, so it now checks the second read's carry and goes on with the Monitor's startup scan from slot 6,
+     left at `$0801`, so it now checks the first read's carry and goes on with the Monitor's startup scan from slot 6,
      as the ProFile's does (`BootFailed`, in the padding after the driver; the driver at `$C740` and the trailer are
      unchanged). Tests: `BlockMediaSaveTests` (the default lock and the capability byte following it while running, a
      2MG's lock saved, a read-only file locked; a disk ejected and another inserted while running, an empty slot

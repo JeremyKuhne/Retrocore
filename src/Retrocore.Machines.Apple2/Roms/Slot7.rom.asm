@@ -3,13 +3,15 @@
 ; SPDX-License-Identifier: MIT
 ; See LICENSE file in the project root for full license information
 ;
-; EMULATED SLOT-7 PRODOS BLOCK DEVICE FIRMWARE
+; THE RETROCORE BLOCK CONTROLLER'S FIRMWARE
 ;
 ; WHAT THIS FILE IS
 ;
 ; This is a small program that lets the emulated Apple IIe start an operating
-; system from a disk image and subsequently access that disk. It belongs to an
-; invented, emulated storage device, not a reproduction of a historical card.
+; system from a disk image and subsequently access that disk. It belongs to the
+; Retrocore Block Controller, an invented, emulated storage card in slot 7 (the
+; slot 7 block device or block storage, before), not a reproduction of a
+; historical card.
 ; This is our firmware, not an Apple ROM dump or the ProDOS operating system, so
 ; its names are its own.
 ;
@@ -19,8 +21,8 @@
 ; A block is a fixed-size chunk of 512 bytes. ProDOS turns file operations into
 ; requests to read or write those blocks.
 ;
-; The mounted .po file is a disk image: a host-computer file whose contents are
-; arranged in ProDOS block order. The emulator supplies its blocks through the
+; The disk in the controller is a disk image (.po, .hdv or a .2mg of them): a
+; host-computer file whose contents are arranged in ProDOS block order. The emulator supplies its blocks through the
 ; IBlockDevice interface. Neither this assembly program nor the emulated CPU
 ; opens host files directly. The emulator's C# code reads the image.
 ;
@@ -79,9 +81,10 @@
 ; line names the generated C# type, its origin and its size). Slot7Rom.Bytes
 ; contains the complete image, including zero padding and the identification
 ; trailer, and .export makes Slot7Driver, DeviceInfo and CAPABILITY_WRITE constants of
-; that type. At machine creation, C# copies that image into the card's ROM storage
-; and adds the write-capability bit only if the mounted device permits writes. The
-; CPU then executes these bytes normally; no assembler runs inside the emulator.
+; that type. C# copies that image into the card's ROM storage as the machine is
+; made, and again whenever a disk goes in or comes out, its lock changes or the
+; machine resets, adding the write-capability bit only while the disk in it is
+; unlocked. The CPU then executes these bytes normally; no assembler runs inside the emulator.
 ; The same firmware works with both original and enhanced IIe CPU configurations.
 ;
 ; ProDOS mailbox ABI:
@@ -100,7 +103,7 @@
 ;   Status returns block count in X/Y. Read/write preserve X/Y.
 ;   A, status flags and the mailbox/buffer contents are not preserved.
 ;   The host validates image mounts. The boot reads the first two blocks and runs
-;   the disk's bootstrap when the second read succeeds; with no disk in the slot it
+;   the disk's bootstrap when the first read succeeds; with no disk in the slot it
 ;   goes on with the Monitor's startup scan from slot 6. The command entry itself
 ;   always reports errors.
 
@@ -196,11 +199,12 @@ SIGNATURE_05 = $03
 ;; check.
 SIGNATURE_07 = $3C
 
-;; Boots the mounted disk: reads blocks 0 and 1 to $0800-$0BFF through <Slot7Driver>, then runs the disk's bootstrap at
-;; $0801.
+;; Boots the disk in the controller: reads blocks 0 and 1 to $0800-$0BFF through <Slot7Driver>, then runs the disk's
+;; bootstrap at $0801.
 ;;
-;; Only the second read's carry is checked: the host checks an image as it goes in, so the reads fail together, when
-;; the slot is empty, and the boot then goes on with the Monitor's scan (<BootFailed>).
+;; Only the first read's carry is checked: it fails only when the slot is empty, as the host checks an image as it goes
+;; in, and the boot then goes on with the Monitor's scan (<BootFailed>). The second read's is not, so a one-block image
+;; still runs its block 0, as before.
 ;; Out:   X = the unit number, as ProDOS's bootstrap expects
 .proc Boot
     ; The signature: these loads are executed, but only their operands matter.
@@ -229,13 +233,13 @@ SIGNATURE_07 = $3C
     lda #BOOT_PAGE
     sta ProDos::BufferHigh
     jsr Slot7Driver
+    bcs BootFailed                  ; no disk in the slot
 
     ; Block 1 to $0A00-$0BFF; the command is still a read.
     lda #BOOT_SECOND_PAGE
     sta ProDos::BufferHigh
     inc ProDos::Block
     jsr Slot7Driver
-    bcs BootFailed                  ; no disk in the slot
 
     ; The disk's bootstrap, with its unit number in X.
     ldx ProDos::UnitNumber
@@ -297,8 +301,9 @@ SIGNATURE_07 = $3C
 
 ;; The ProDOS device-capability byte at $CnFE, followed by the low byte of <Slot7Driver> at $CnFF.
 ;;
-;; One volume that reads and returns its status ($03), not removable and without interrupts; the C# card adds
-;; <CAPABILITY_WRITE> only for a writable mounted device.
+;; One volume that reads and returns its status ($03), without interrupts; the C# card adds <CAPABILITY_WRITE> only
+;; while the disk in it is unlocked. Its disk goes in and comes out while the machine runs, but the removable bit stays
+;; clear, as on the ProFile card: ProDOS 8 reads the byte only to install the driver, from its read and status bits.
 DeviceInfo:
     .byte ProDos::ONE_VOLUME | ProDos::CAPABILITY_READ | ProDos::CAPABILITY_STATUS
     .byte <Slot7Driver

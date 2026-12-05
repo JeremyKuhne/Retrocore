@@ -203,7 +203,7 @@ public sealed class BlockMediaSaveTests
     {
         (string path, _) = Image("slot7.po", blocks: 280);
         Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
-        Apple2BlockStorage storage = machine.BlockStorage ?? throw new InvalidOperationException("Slot 7 is empty.");
+        RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
         storage.Media?.WriteProtected.Should().BeFalse("a bare image keeps no lock, so it loads unlocked");
         storage.WritesAnnounced.Should().BeTrue();
         storage.Info.Operations.Should().Be(
@@ -257,7 +257,7 @@ public sealed class BlockMediaSaveTests
     {
         (string first, _) = Image("first.po", blocks: 280);
         Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, first);
-        Apple2BlockStorage storage = machine.BlockStorage ?? throw new InvalidOperationException("Slot 7 is empty.");
+        RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
         machine.Run(1000);
         Command(machine, command: 0, block: 0, buffer: 0x2000).Should().Be(0);
         int generation = storage.MountGeneration;
@@ -302,7 +302,7 @@ public sealed class BlockMediaSaveTests
     {
         (string path, _) = Image("boot.po", blocks: 280);
         Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
-        Apple2BlockStorage storage = machine.BlockStorage ?? throw new InvalidOperationException("Slot 7 is empty.");
+        RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
         storage.Eject();
         for (int i = 0; i < 4; i++) { machine.Bus.SetRam(auxiliary: false, (ushort)(0x0801 + i), value: 0x00); }
 
@@ -320,6 +320,31 @@ public sealed class BlockMediaSaveTests
         booted.Should().BeTrue("the scan starts at slot 7");
         scanned.Should().BeTrue("the failed boot goes back to the scan");
         machine.Bus.Peek(0x01).Should().Be(0xC7, "the scan goes on below slot 7");
+    }
+
+    /// <summary>
+    ///  The boot checks only its first read, of block 0, so a one-block image, whose block 1 cannot be read, still runs
+    ///  its block 0, as it always has.
+    /// </summary>
+    [TestMethod]
+    public void AOneBlockImageStillBoots()
+    {
+        byte[] bytes = new byte[512];
+        bytes[0] = 1;
+        bytes[1] = 0x4C;                                    // JMP $0801: the boot block loops where it starts
+        bytes[2] = 0x01;
+        bytes[3] = 0x08;
+        string path = Path.Join(s_root, $"one-{Guid.NewGuid():N}.po");
+        File.WriteAllBytes(path, bytes);
+        Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
+        bool ran = false;
+        for (int i = 0; i < 2_000_000 && !ran; i++)
+        {
+            ran = machine.Processor.Registers.ProgramCounter == 0x0801;
+            machine.StepInstruction();
+        }
+
+        ran.Should().BeTrue("block 0 read, so the boot runs it");
     }
 
     // Performs a ProDOS command through the slot 7 port, as its driver does, for drive 1; returns the error.
@@ -462,10 +487,10 @@ public sealed class BlockMediaSaveTests
         Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
         MachineConfiguration.Capture(target).Object("media")?.Object("slot7")?.String("path").Should().Be(path);
         MachineConfiguration.Restore(target, Saved(copy)).Should().BeEmpty();
-        machine.BlockStorage?.Media?.Label.Should().Be(copy, "a saved disk goes in as any drive's");
+        machine.BlockController?.Media?.Label.Should().Be(copy, "a saved disk goes in as any drive's");
         JsonObject empty = new() { ["media"] = new JsonObject { ["slot7"] = null } };
         MachineConfiguration.Restore(target, empty).Should().BeEmpty();
-        machine.BlockStorage?.Media.Should().BeNull();
+        machine.BlockController?.Media.Should().BeNull();
         MachineConfiguration.Capture(target).Object("media")?.ContainsKey("slot7").Should().BeTrue();
     }
 

@@ -35,7 +35,7 @@ public class Slot7RomTests
         Array.Clear(bytes);
         Allocations.During(Read).Should().Be(0);
         length.Should().Be(256);
-        Convert.ToHexString(SHA256.HashData(bytes)).Should().Be("7426AF0F3CCDC4C6396040A6672F57149237D4CB5CBB396C0E6369E14C12C38F");
+        Convert.ToHexString(SHA256.HashData(bytes)).Should().Be("3643DE2BF367B2B797CB694F793B252FB22FC413E0A1BFA89F28E6C0B12B2C86");
         Slot7Rom.Slot7Driver.Should().Be(0xC740);
         Slot7Rom.DeviceInfo.Should().Be(0xC7FE);
         typeof(Slot7Rom).TypeInitializer.Should().BeNull();
@@ -100,8 +100,8 @@ public class Slot7RomTests
 
         byte[] firmware = Enumerable.Range(0, 256).Select(offset => machine.Bus.Peek((ushort)(0xC700 + offset))).ToArray();
         Convert.ToHexString(SHA256.HashData(firmware)).Should().Be(readOnly
-            ? "7426AF0F3CCDC4C6396040A6672F57149237D4CB5CBB396C0E6369E14C12C38F"
-            : "8F4B9158D9C68B207FF14260071EB9E95D7C6D77142E52E90B52E2060AE37716");
+            ? "3643DE2BF367B2B797CB694F793B252FB22FC413E0A1BFA89F28E6C0B12B2C86"
+            : "A61B37AACF41F0B5E4ABE54518879C68F4399E0A113445D8B428EDE9C7CF37BB");
     }
 
     /// <summary>
@@ -136,7 +136,7 @@ public class Slot7RomTests
     {
         MemoryBlockDevice disk = new(new byte[1536], isReadOnly: false);
         Apple2Machine machine = new(Apple2Model.IIe, new Apple2Roms(new byte[16384], new byte[4096]), disk);
-        Apple2BlockStorage storage = machine.BlockStorage ?? throw new AssertFailedException("Slot 7 is empty.");
+        RetrocoreBlockController storage = machine.BlockController ?? throw new AssertFailedException("Slot 7 is empty.");
         storage.Eject();
         machine.Run(cycles: 7);
         machine.Processor.Registers = new()

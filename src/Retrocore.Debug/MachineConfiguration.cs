@@ -22,7 +22,9 @@ namespace Retrocore.Debug;
 ///   choice except for a Disk II disk's lock, which every one loaded with. Media the
 ///   host cannot insert again, such as a disk a DOS launch built, is left out, so the launch's own stays; a tape being
 ///   recorded is its file, which goes back in to play. Slot 7's image is kept as any drive's; a launch also builds the
-///   machine with it in place of its own <c>diskImage</c> (<see cref="LaunchMedia"/>).
+///   machine with it in place of its own <c>diskImage</c> (<see cref="LaunchMedia"/>). Slot 7's disk loaded locked
+///   before it took the default lock, so a configuration from then with no <c>lock</c> for it, which cannot be told
+///   from one now, restores with the default lock, unlocked for an image that keeps none.
 ///  </para>
 ///  <para>
 ///   Hardware with switches adds <c>"settings": { "slot4": { "translation": true, "refresh": false } }</c>, by

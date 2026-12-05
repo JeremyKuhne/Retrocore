@@ -1348,13 +1348,13 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
             case (ProFileDrive drive, "writeProtect"):
                 drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
                 break;
-            case (Apple2BlockStorage storage, "insert"):
+            case (RetrocoreBlockController storage, "insert"):
                 Apple2Loader.Insert(storage, args.String("path") ?? throw new ArgumentException("path is required."));
                 break;
-            case (Apple2BlockStorage storage, "eject"):
+            case (RetrocoreBlockController storage, "eject"):
                 storage.Eject();
                 break;
-            case (Apple2BlockStorage storage, "writeProtect"):
+            case (RetrocoreBlockController storage, "writeProtect"):
                 storage.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
                 break;
             default:
@@ -1625,8 +1625,8 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
             free: true);
     }
 
-    // A slot that can hold a card: its Disk II card and drives, slot 4's Mockingboard, slot 7's block storage, or
-    // empty.
+    // A slot that can hold a card: its Disk II card and drives, slot 4's Mockingboard, slot 7's Retrocore Block
+    // Controller, or empty.
     private HardwareRow Slot(int slot)
     {
         string addCard = slot == 4
@@ -1731,14 +1731,14 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
                 ["removeCard"]);
         }
 
-        if (slot == 7 && _machine.BlockStorage is { } storage)
+        if (slot == 7 && _machine.BlockController is { } storage)
         {
             return new(
                 "slot7",
                 "Slot 7",
-                "Block storage",
-                "A ProDOS block device for a .po, .hdv or .2mg diskImage, the default controller for that image. "
-                    + "Its disk can be inserted and ejected while the machine runs.",
+                "Retrocore Block Controller",
+                "Retrocore's own ProDOS block device, for a .po, .hdv or .2mg diskImage, the default controller for that "
+                    + "image. Its disk can be inserted and ejected while the machine runs.",
                 [storage.Id]);
         }
 
@@ -1746,7 +1746,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         {
             4 => " A launch installs the Mockingboard with mockingboard true.",
             6 => " A launch installs one with diskController diskII, or a .dsk, .do, .nib or .woz diskImage.",
-            7 => " A .po diskImage installs block storage here instead.",
+            7 => " A .po, .hdv or .2mg diskImage installs the Retrocore Block Controller here instead.",
             _ => ""
         };
 
@@ -1988,7 +1988,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
             return _diskSectors.TryGetValue(slot, out int sectors) ? $"diskII{sectors}" : "diskII";
         }
 
-        return slot == 7 && _machine.BlockStorage is not null ? "blockStorage" : "empty";
+        return slot == 7 && _machine.BlockController is not null ? "blockStorage" : "empty";
     }
 
     /// <inheritdoc/>

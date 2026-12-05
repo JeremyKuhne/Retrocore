@@ -966,7 +966,7 @@ public sealed class RecoveryJournalTests
         string path = Path.Join(s_root, $"slot7-{Guid.NewGuid():N}.po");
         File.WriteAllBytes(path, bytes);
         Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
-        Apple2BlockStorage storage = machine.BlockStorage ?? throw new InvalidOperationException("Slot 7 is empty.");
+        RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
         machine.Run(1000);
         SlotCommand(machine, command: 2, block: 5, fill: 0x55).Should().Be(0);
         storage.Media?.Changed.Should().BeTrue();
@@ -978,7 +978,7 @@ public sealed class RecoveryJournalTests
         Offered(id)?["disks"]?.AsArray().Select(disk => disk?.GetValue<string>()).Should().Equal(path);
 
         Apple2Machine next = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
-        Apple2BlockStorage again = next.BlockStorage ?? throw new InvalidOperationException("Slot 7 is empty.");
+        RetrocoreBlockController again = next.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
         RecoveryJournal journal = Open(id);
         MediaActions.Recover([again], journal).Should().BeEmpty();
         again.Media?.Changed.Should().BeTrue("the disk is still changed against its image");

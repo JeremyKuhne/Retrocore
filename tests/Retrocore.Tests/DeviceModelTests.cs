@@ -256,7 +256,7 @@ public class DeviceModelTests
         MemoryBlockDevice image = new(new byte[280 * 512], isReadOnly: false);
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, new(system, new byte[4096]), image);
         machine.Devices.Select(device => device.Id).Should().Equal("slot7");
-        Apple2BlockStorage storage = machine.BlockStorage ?? throw new AssertFailedException("slot 7 is empty");
+        RetrocoreBlockController storage = machine.BlockController ?? throw new AssertFailedException("slot 7 is empty");
         MediaSpeedPolicy speed = new(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced));
         storage.Label = "boot.po";
         storage.Media.Should().Be(new MediaState("boot.po", "PO", WriteProtected: false, Changed: false));

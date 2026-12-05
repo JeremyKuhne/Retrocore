@@ -36,7 +36,7 @@ public sealed partial class Apple2Bus : IProcessorBus
     private readonly byte[] _auxiliaryBank1 = new byte[4096];
     private readonly byte[] _slot7 = new byte[256];
     private readonly Queue<byte> _keys = new();
-    // Slot 7's block device card, installed when the machine is built with a disk, and the disk in it, if any.
+    // Slot 7's Retrocore Block Controller, installed when the machine is built with a disk, and the disk in it, if any.
     private readonly bool _slot7Card;
     private IBlockDevice? _disk;
     private bool _prewrite;
@@ -1275,11 +1275,6 @@ public sealed partial class Apple2Bus : IProcessorBus
         int page = Has(Apple2Switches.Page2) && !Has(Apple2Switches.Store80) ? 0x800 : 0x400;
         return page + (row & 7) * 128 + (row >> 3) * 40 + column;
     }
-
-    /// <summary>
-    ///  Gets whether slot 7 holds the block device card, with or without a disk in it.
-    /// </summary>
-    internal bool HasBlockCard => _slot7Card;
 
     /// <summary>
     ///  Gets the disk in slot 7's block device, or null when there is none.

@@ -952,8 +952,8 @@ a track nothing was recorded on or where an image's track was joined, reads diff
 drive, VICE and MAME. The noise is a xorshift generator seeded as the logic resets (the drive's reset, and the motor
 coming on), so a run repeats.
 - Rambo III's NTSC release now loads past track 20's join to its attract mode's score table
-  (`RamboIiiNtscLoadsPastItsTrackJoin`), at about 50 emulated seconds, as VICE takes 20 to 40 there; it fails without
-  the noise.
+  (`RamboIiiNtscLoadsPastItsTrackJoin`), within the test's 90 emulated seconds, as VICE takes 20 to 40 there; it fails
+  on `main`'s code.
 - `Cbm1541GateArrayTests`: data with GCR's longest gaps reads whole at zone 0 on every turn; a 16-byte run of zeros
   reads differently on different turns, with the data before it whole; and a new gate array reads the same turns. The
   first fails with the noise coming after 9 µs, the second with no noise or with an unseeded generator.

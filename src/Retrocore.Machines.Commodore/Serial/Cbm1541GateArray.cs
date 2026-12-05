@@ -121,9 +121,13 @@ public sealed class Cbm1541GateArray
             field = value;
             _fluxDirty = true;
             _writeCell = -1;
-            _sinceFlux = 0;
-            _noiseAfter = NoiseAfterFlux + NextNoise(NoiseAfterFluxSpread);
             _drive.Writing = !value;
+            if (value)
+            {
+                // Reading again, the amplifier starts from no flux.
+                _sinceFlux = 0;
+                _noiseAfter = NoiseAfterFlux + NextNoise(NoiseAfterFluxSpread);
+            }
         }
     }
 
@@ -235,7 +239,7 @@ public sealed class Cbm1541GateArray
                 // The next clock sees the counter's bit 1 low, and BYTE READY with it.
                 SetByte(!((_bitCounter & 7) == 7 && ByteReadyEnabled));
 
-                // Noise comes before the disk's next flux change, which stays the next.
+                // Noise comes strictly before the disk's next flux change (toNoise < toFlux), so that stays the next.
                 if (!noise) { FindFlux(from: _drive.Angle); }
             }
             else if (toCell <= ticks)

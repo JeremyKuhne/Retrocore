@@ -957,7 +957,7 @@ coming on), so a run repeats.
 - `Cbm1541GateArrayTests`: data with GCR's longest gaps reads whole at zone 0 on every turn; a 16-byte run of zeros
   reads differently on different turns, with the data before it whole; and a new gate array reads the same turns. The
   first fails with the noise coming after 9 µs, the second with no noise or with an unseeded generator.
-- Left: the 2040's and 4040's drives (`Cbm4040Fdc`) read the same way and have no noise yet.
+- Left: the 2040's and 4040's read electronics (`Cbm4040Fdc`) work the same way and have no noise yet.
 - Speed, timed by hand as before, NTSC, three runs of three each, the branch and `main` interleaved: no drive 11.62
   against 11.66 times real time, a 1541 idle at `READY.` 7.44 against 7.47, and loading MAME's 1541 demo disk 5.14
   against 5.29, 3% slower but within the container's noise (the loading runs spread from 4.42 to 5.56).

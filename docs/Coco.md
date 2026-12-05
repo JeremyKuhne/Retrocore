@@ -221,7 +221,7 @@ ejects media, as on the Model I; `retro/media` takes the same requests.
 - While the disk controller holds HALT, or the 6809 waits in `SYNC` or `CWAI`, it is between instructions;
   breakpoints are checked when it goes on.
 
-On the CoCo 1 and 2, Color BASIC programs have the BASIC thread, the program document and `basic` launches, as
+Color BASIC programs have the BASIC thread, the program document and `basic` launches on every model, as
 AppleSoft and Level II do; the [extension's README](../extension/README.md#basic-programs) describes them. Statements
 start at `GONE2`, which Color BASIC's loop calls, and so do the loops Extended BASIC and Disk BASIC 1.1 put in its
 place, so a statement breakpoint there holds whichever BASICs are fitted. IF jumps there too, to run what follows
@@ -229,7 +229,16 @@ THEN, which is part of the IF statement, or ELSE, which starts the statement CRU
 BASIC's loop runs CLOAD and CSAVE without it, so those start at `XVEC20_CLOAD` and `XVEC20_CSAVE`. The program is
 tokenized as the fitted ROMs crunch it: a word only Extended or Disk BASIC knows stays as letters without that ROM. A
 GOSUB takes seven bytes of BASIC's stack: its token, line and text pointer over the statement loop's return, which
-RETURN returns through. The CoCo 3's BASIC has no BASIC thread yet.
+RETURN returns through.
+
+The CoCo 3 copies its ROM into the RAM under it at start-up, patches the copy and switches the ROM out, so its BASIC
+thread uses the CoCo 3 build's addresses of `ColorBasic.asm` and `ExtendedBasic.asm`, which the copy keeps; while
+BASIC's own memory map is in place, that RAM is the interpreter. Super Extended BASIC's patch to CRUNCH puts its
+commands at `$E2` to `$F8` and its functions at `$FF $A9` to `$FF $AD`, after Disk BASIC's tokens whether or not Disk
+BASIC is fitted, and the tokenizer does the same. Its patch to ERROR sends an error in a running program to ON ERR's
+line, so that error is handled; ?HR and ?HP are its own errors. Putting BASIC at its prompt, as writing a program
+does, turns ON ERR and ON BRK off, as its `RSTSTK20` does. A missing ON ERR line raises ?UL ERROR past ERROR's hook,
+so that one does not stop as an error; the program stops at the prompt after it.
 
 ## Testing
 
@@ -243,10 +252,11 @@ RETURN returns through. The CoCo 3's BASIC has no BASIC thread yet.
 | `CocoWaveTapeTests` | Recordings made from known `.cas` tapes, as sine waves at 11-48 kHz, 8 and 16 bits, mono and stereo, loading through CLOADM and CLOAD on a CoCo 2 and 3; speed, wander, DC offset, noise, inversion and low volume; the motor; converting both ways; and the debug host inserting, saving and recording `.wav`. |
 | `CocoDiskTests` | DSKINI, SAVE, DIR and LOAD on a CoCo 2 and 3, and JVC images. |
 | `FloppyMediaSaveTests` | Floppy writes counted; DMK holding every kind of sector; what JV1, JV3 and JVC list as lost; a JVC header kept; saving through the host; and Disk BASIC's SAVE saved as JVC and DMK, pinned by digest, loading and running again. |
-| `BasicConformanceTests`, `BasicTokenizerTests` | Color BASIC lines typed on a CoCo 2 from the SDK's sources are stored as the library tokenizes them, with and without Disk BASIC; the keyword tables match the three ROMs'. |
+| `BasicConformanceTests`, `BasicTokenizerTests` | Color BASIC lines typed on a CoCo 2, and Super Extended BASIC lines on a CoCo 3, from the SDK's sources are stored as the library tokenizes them, with and without Disk BASIC; the keyword tables match the three ROMs' and `Coco3.asm`'s. |
+| `CocoBasicThreadTests` | The CoCo 3's BASIC thread: statement starts in its ROM's copy in RAM, errors ON ERR takes, ON ERR and ON BRK turned off at the prompt, and ?HR ERROR. |
 | `CocoRomSourceTests` | The Color, Extended and Disk BASIC sources and the CoCo 3's ROM, by digest for each version and against the dumps, and machines booting from them, saving and loading a program on disk, and the CoCo 3 drawing on its hi-res screen. |
 | `CocoOracleTests` (Conformance) | The same keystrokes on our machine and on MAME, through [`tools/Trs80Oracle.lua`](../tools/Trs80Oracle.lua): screens and programs on the CoCo 2, 2B and 3, the CoCo 3's timer and border interrupts counted in a field, and a Disk BASIC SAVE's disk image byte for byte. |
-| [`tools/Test-CocoDap.mjs`](../tools/Test-CocoDap.mjs) | The debugger end to end: stepping from the sample into `ColorBasic.asm` and through the console out hook into `ExtendedBasic.asm`, or with a disk into `DiskBasic.asm`, and on a CoCo 3 into its `ColorBasic.asm` and on into a patch in `Coco3.asm`, which then switches to 80 columns, and Color BASIC files on the BASIC thread (stepping, a GOSUB's frame, variables and loops, STOP and CONT, the program as text, stepping to an ELSE and Set Next Statement); then Disk BASIC saving and listing a program, a breakpoint in the sample with its call stack and step out, and the CoCo 3 at 80 columns, on the dumps when they are there and otherwise on the sources. |
+| [`tools/Test-CocoDap.mjs`](../tools/Test-CocoDap.mjs) | The debugger end to end: stepping from the sample into `ColorBasic.asm` and through the console out hook into `ExtendedBasic.asm`, or with a disk into `DiskBasic.asm`, and on a CoCo 3 into its `ColorBasic.asm` and on into a patch in `Coco3.asm`, which then switches to 80 columns, and Color BASIC files on the BASIC thread (stepping, a GOSUB's frame, variables and loops, STOP and CONT, the program as text, stepping to an ELSE and Set Next Statement), and on a CoCo 3's Super Extended BASIC (WIDTH 40, stepping, a GOSUB's frame, variables, and errors ON ERR takes and does not); then Disk BASIC saving and listing a program, a breakpoint in the sample with its call stack and step out, and the CoCo 3 at 80 columns, on the dumps when they are there and otherwise on the sources. |
 
 The machine, disk, video and peripheral tests and the DAP script run on the dumps when they are there and otherwise
 on the ROMs built from the sources, so they need nothing external. Only the comparisons with the dumps and with MAME

@@ -67,6 +67,7 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.deepEqual(restorable(tape, altair), tape.configuration);
     assert.equal(restorable(tape, { ...altair, cassetteInterface: false }), undefined, "without the 88-ACR it starts afresh");
     assert.equal(restorable(tape, { ...altair, console: "sio" }), undefined, "so it does on the other terminal board");
+    assert.equal(restorable(tape, { ...altair, baudRate: 1200 }), undefined, "a different serial rate starts afresh");
 
     // Options added since saved machines began leave a launch without them with the fingerprint it always had: the
     // first 45 options, one by one.
@@ -103,6 +104,7 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(restorable(saved400, { ...model400, monitorRom: "other.bin" }), undefined);
     assert.equal(restorable(saved400, { ...model400, upperRom: "upper.bin" }), undefined);
     assert.equal(restorable(saved400, { ...model400, pia: true }), undefined);
+    assert.equal(restorable(saved400, { ...model400, baudRate: 1200 }), undefined);
 
     // A Color Computer's belongs to its serial ports: the cable, the rate and whether the RS-232 Pak is fitted.
     const coco = { machine: "coco" };

@@ -362,7 +362,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         if (state.Legacy) { RenderLegacy(picture.Slice(64, 512), state, bytes, palette); }
         else if ((state.Mode & 0x80) != 0) { RenderGraphics(Active(picture, state), state, bytes, palette); }
         else { RenderText(Active(picture, state), state, bytes, palette); }
-        if (!_rgb && _artifacts != CocoArtifactColors.None) { RenderArtifacts(picture, state, palette, border); }
+        if (!_rgb && _artifacts != CocoArtifactColors.None) { RenderArtifacts(picture, state, bytes, palette, border); }
     }
 
     // Draws, from each write's dot to the line's end, the line as the writes so far leave it: a palette entry, the
@@ -981,7 +981,12 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     // artifacts option sets the order with $FF98's burst phase bit clear; the bit, which the ROM sets as "the
     // alternate color set" when F1 is held at reset, swaps it. The monochrome bit removes the burst, and with it the
     // artifacts.
-    private void RenderArtifacts(Span<uint> picture, LineState state, ReadOnlySpan<uint> palette, uint border)
+    private void RenderArtifacts(
+        Span<uint> picture,
+        LineState state,
+        ReadOnlySpan<byte> bytes,
+        ReadOnlySpan<uint> palette,
+        uint border)
     {
         if ((state.Mode & 0x10) != 0) { return; }
         Span<uint> row;
@@ -1003,7 +1008,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
             if (bytesPerRow >= 128 || ((state.Resolution & 0x03) == 0 && bytesPerRow >= 64))
             {
                 // 512 or 640 dots, in two colors or four (RenderGraphics' 2 bits a dot at 128 and 160 bytes).
-                RenderQuarterArtifacts(row, palette, bytesPerRow >= 128 ? 4 : 2, Reverse(state), border);
+                RenderQuarterArtifacts(row, bytes, bytesPerRow >= 128 ? 2 : 1, palette, Reverse(state), border);
                 return;
             }
 
@@ -1057,32 +1062,35 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     // border matches, or entry 0.
     private void RenderQuarterArtifacts(
         Span<uint> row,
+        ReadOnlySpan<byte> bytes,
+        int bits,
         ReadOnlySpan<uint> palette,
-        int entries,
         bool reverse,
         uint border)
     {
         ReadOnlySpan<uint> colors = QuarterArtifactColors(palette, reverse);
         int dots = row.Length;
+        int edge = 0;
+        for (int entry = (1 << bits) - 1; entry > 0 && edge == 0; entry--)
+        {
+            if (border == palette[entry]) { edge = entry; }
+        }
 
-        // With two entries, 2 and 3 are entry 1's color, which Entry tries first: a dot that is not entry 1 is entry 0.
-        uint one = palette[1];
-        uint two = entries > 2 ? palette[2] : one;
-        uint three = entries > 2 ? palette[3] : one;
-        int edge = Entry(border, one, two, three);
-
-        // The last four dots, two bits each, the oldest in bits 7-6; the colors are kept for each phase it starts on.
-        int window = (edge << 4) | (Entry(row[0], one, two, three) << 2) | Entry(row[1], one, two, three);
+        // The last four dots' palette entries, read from the row's bytes as RenderGraphics reads them, two bits
+        // each, the oldest in bits 7-6; the colors are kept for each phase it starts on.
+        int window = (edge << 4) | (Dot(bytes, 0, bits) << 2) | Dot(bytes, 1, bits);
         for (int dot = 0; dot < dots; dot++)
         {
             int next = dot + 2;
-            int entry = next < dots ? Entry(row[next], one, two, three) : edge;
-            window = ((window << 2) | entry) & 0xFF;
+            window = ((window << 2) | (next < dots ? Dot(bytes, next, bits) : edge)) & 0xFF;
             row[dot] = colors[(((dot + 3) & 3) << 8) | window];
         }
 
-        static int Entry(uint color, uint one, uint two, uint three) =>
-            color == one ? 1 : color == two ? 2 : color == three ? 3 : 0;
+        static int Dot(ReadOnlySpan<byte> bytes, int dot, int bits)
+        {
+            int bit = dot * bits;
+            return (bytes[bit >> 3] >> (8 - bits - (bit & 7))) & ((1 << bits) - 1);
+        }
     }
 
     // The colors of four quarter-cycle dots, each one of palette entries 0-3, two bits each, the first in bits 7-6, for

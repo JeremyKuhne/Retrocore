@@ -3,14 +3,16 @@
 // See LICENSE file in the project root for full license information
 
 using BenchmarkDotNet.Attributes;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coco;
 
 namespace Retrocore.Perf;
 
 /// <summary>
 ///  Measures the CoCo 3's video: scanning a field, which captures each line as the beam starts it, through the
-///  bus's tick, which also steps the keyboard, cassette and sound; and drawing a scanned frame. The GIME shows
-///  320 x 225 at 16 colors, or the compatible mode's 32-column text.
+///  bus's tick, which also steps the keyboard, cassette and sound; and drawing a scanned frame on composite. The
+///  GIME shows 320 x 225 at 16 colors, the compatible mode's 32-column text, or its 256-dot two-color graphics
+///  (PMODE 4), with and without artifact colors, which only PMODE 4 shows.
 /// </summary>
 [MemoryDiagnoser]
 public class Coco3VideoBenchmarks
@@ -20,10 +22,16 @@ public class Coco3VideoBenchmarks
     private byte[] _frame = [];
 
     /// <summary>
-    ///  Gets or sets whether the compatible mode's text is shown rather than the GIME's graphics.
+    ///  Gets or sets what is shown: <c>gime</c>, <c>text</c> or <c>pmode4</c>.
     /// </summary>
-    [Params(false, true)]
-    public bool Compatible { get; set; }
+    [Params("gime", "text", "pmode4")]
+    public string Mode { get; set; } = "gime";
+
+    /// <summary>
+    ///  Gets or sets the composite monitor's artifact colors.
+    /// </summary>
+    [Params(CocoArtifactColors.BlueRed, CocoArtifactColors.None)]
+    public CocoArtifactColors Artifacts { get; set; }
 
     /// <summary>
     ///  Builds a CoCo 3 with blank ROMs and pseudo-random RAM, in the mode, and scans a field.
@@ -32,12 +40,23 @@ public class Coco3VideoBenchmarks
     public void Setup()
     {
         CocoMachine machine = new(
-            new CocoConfiguration { Model = CocoModel.Coco3, RgbMonitor = false },
+            new CocoConfiguration { Model = CocoModel.Coco3, RgbMonitor = false, ArtifactColors = Artifacts },
             CocoRoms.ForCoco3(new byte[CocoRoms.Coco3Size]));
 
         new Random(3).NextBytes(machine.Bus.Ram);
         CocoGime gime = machine.Bus.Gime ?? throw new InvalidOperationException("A CoCo 3 has a GIME.");
-        gime.Write(0xFF90, Compatible ? (byte)0x80 : (byte)0);
+        gime.Write(0xFF90, Mode == "gime" ? (byte)0 : (byte)0x80);
+        Pia6821 pia = machine.Bus.Pia1;
+        pia.Write(3, 0);
+        pia.Write(2, 0xF8);
+        pia.Write(3, 4);
+        pia.Write(2, Mode == "pmode4" ? (byte)0xF8 : (byte)0x00);
+        if (Mode == "pmode4")
+        {
+            machine.Bus.Sam.Write(0xFFC3);
+            machine.Bus.Sam.Write(0xFFC5);
+        }
+
         gime.Write(0xFF98, 0x80);
         gime.Write(0xFF99, 0x7E);
         for (int index = 0; index < 16; index++) { gime.Write((ushort)(0xFFB0 + index), (byte)(index * 4)); }

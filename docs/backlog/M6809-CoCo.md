@@ -104,8 +104,9 @@ extension. [Coco.md](../Coco.md) describes what they emulate. Phase 7 followed:
 Known gaps in what is built:
 
 - **GIME video.** Palette, border and register changes take effect at the next line, not the dot the beam has
-  reached ([Coco.md](../Coco.md#the-coco-3)); the CoCo 3's composite artifact colors in two-color graphics are not
-  drawn.
+  reached ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are drawn in two-color graphics of 256 and 320
+  dots, not in the GIME's 512 and 640-dot two-color modes, whose dots are a quarter of a color cycle: neither MAME
+  nor a measurement read here gives their colors.
 - **GIME interrupts.** Tested against MAME's `gime.cpp` (`CocoGimeTests`), with the 1986 and 1987 timers as the
   `gime` option; the MAME comparison, `Coco3GimeTimerAndBordersMatchMame`, has not yet been run, for want of MAME
   here. The slow timer counts lines as they start where MAME times line lengths from the write, and the keyboard

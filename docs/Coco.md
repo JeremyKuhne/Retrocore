@@ -60,12 +60,12 @@ the CPU, beside PIA 0's IRQ and PIA 1's FIRQ. Reading `$FF92` or `$FF93` returns
 and writing one clears those it no longer enables. The horizontal border interrupt fires as each line starts, when
 HS rises; the vertical border 21 units (about 12 µs) into the first line of the bottom border, or 13 in the 40 and
 80-column widths; the keyboard as PIA 0's seven rows, seen as one line, first go low (a key in a column port B
-strobes, or a joystick button), as the GIME's pins see them, where MAME fires on any key going down or up whatever
-is strobed; the cartridge on each rising CART edge a ROM pack gives; and the serial bit when a serial device raises
+strobes, or a joystick button), as the GIME's pins see them, where MAME fires as the first key goes down and as the last
+comes up, whatever is strobed; the cartridge on each rising CART edge a ROM pack gives; and the serial bit when a serial device raises
 it. The timer loads its 12-bit value when `$FF94` is written or INIT1's input select changes, and
 counts from the next cycle: lines (63.7 µs) or 279 ns ticks, two each fast cycle. It underflows after the value plus
-two counts on the 1986 GIME and plus one on the 1987 GIME (`GimeRevision`, the `gime` option; MAME builds only the
-1986 GIME, keeping the 1987 count in a branch it compiles out), interrupts, toggles
+two counts on the 1986 GIME and plus one on the 1987 GIME (`GimeRevision`, the `gime` option; MAME has only the
+1986 GIME, its 1987 count in a branch it never takes), interrupts, toggles
 the blink and reloads; zero stops it, and then changing its enable in `$FF92` or `$FF93` raises it. Unlike MAME,
 whose slow timer runs in line lengths from the write, the slow input counts the lines as they start.
 

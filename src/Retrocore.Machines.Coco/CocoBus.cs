@@ -504,7 +504,7 @@ public sealed partial class CocoBus : IProcessorBus
 
         // The GIME sees the seven rows as one line, low while any row is, and its keyboard interrupt fires as that
         // line falls: a key in a strobed column, or a joystick button, going down while no other row is low. MAME
-        // instead fires on any key or button going down or up, whatever port B strobes.
+        // instead fires as the first key or button goes down and as the last comes up, whatever port B strobes.
         if (Gime is not null && (Pia0.PortAInput & 0x7F) == 0x7F && input != 0x7F)
         {
             Gime.Raise(CocoGime.KeyboardInterrupt);

@@ -15,7 +15,7 @@ namespace Retrocore.Machines.Coco;
 ///   A field is 263 lines of 114 time units, one more than the VDG's 262, added to the bottom border before field
 ///   sync. The active area is 192, 200 or 225 lines (<c>$FF99</c> bits 6-5),
 ///   after 25, 23 or 8 lines of top border. HS goes low for the last 8 units of each line. FS falls in line 245,
-///   after the bottom border, and rises in line 249, the last of vertical retrace, each at the vertical border
+///   whatever the active area, and rises in line 249, the last of vertical retrace, each at the vertical border
 ///   interrupt's point in its line, as MAME's GIME has it. The horizontal border interrupt fires as each line starts,
 ///   when HS rises, and the vertical border interrupt 21 units into the first line of the bottom border, 13 in the
 ///   40 and 80-column widths: MAME's 1986 GIME raises it 225 or 161 dots (of eight a unit; two more at high

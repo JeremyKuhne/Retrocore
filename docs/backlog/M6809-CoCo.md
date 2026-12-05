@@ -108,7 +108,8 @@ Known gaps in what is built:
 - **GIME interrupts.** Tested against MAME's `gime.cpp` (`CocoGimeTests`), with the 1986 and 1987 timers as the
   `gime` option; the MAME comparison, `Coco3GimeTimerAndBordersMatchMame`, has not yet been run, for want of MAME
   here. The slow timer counts lines as they start where MAME times line lengths from the write, and the keyboard
-  interrupt follows the strobed rows' falling edge where MAME fires on any key going down or up.
+  interrupt follows the strobed rows' falling edge where MAME fires as the first key goes down and as
+  the last comes up.
 - **Super Extended BASIC.** Color BASIC has the BASIC thread and `basic` launches on the CoCo 1 and 2
   ([debugging BASIC programs](BasicDebugging.md#color-basic)); the CoCo 3's Super Extended BASIC has none yet, though
   its ROM is now a source, `Coco3.asm` with the CoCo 3's build of the others.

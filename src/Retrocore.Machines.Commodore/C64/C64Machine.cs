@@ -134,7 +134,7 @@ internal sealed class C64Machine
         }
 
         // The first drive starts its cycles afresh, so its first sample comes after every change the bus has kept,
-        // all stamped no later than when the shared clock stopped with the last drive.
+        // all stamped no later than the shared clock, which stands still while no drive runs.
         if (_disks.Length == 0)
         {
             _driveTime = 0;

@@ -286,8 +286,8 @@ public class Coco3VideoTests
     }
 
     /// <summary>
-    ///  No body starts once the vertical retrace has begun at line 244, even if the lines-per-field bits leave the never-ending
-    ///  top border for one that has ended.
+    ///  No body starts once the vertical retrace has begun at line 244, even if the lines-per-field bits leave the
+    ///  never-ending top border for one that has ended.
     /// </summary>
     [TestMethod]
     public void NoBodyStartsAfterFieldSync()

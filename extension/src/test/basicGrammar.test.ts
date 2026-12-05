@@ -126,7 +126,10 @@ test("Color BASIC finds words only in capitals and never inside a name", () => {
     assert.ok(has(scopes("colorbasic", "70 A=1 'NOTE", "NOTE"), "comment.line"));
     // The CoCo 3's Super Extended BASIC: its commands before every function, so LOCATE is not LOC and ATE.
     assert.ok(has(scopes("colorbasic", "80 LOCATE 1,2:WIDTH 80", "LOCATE"), "keyword.other"));
-    assert.ok(has(scopes("colorbasic", "90 ON ERR GOTO 100", "ERR"), "support.function"));
+    // ERR and BRK are commands here, the second word of ON ERR GOTO and ON BRK GOTO, not MBASIC's ERR function.
+    assert.ok(has(scopes("colorbasic", "90 ON ERR GOTO 100", "ERR"), "keyword.control"));
+    assert.ok(has(scopes("colorbasic", "95 ON BRK GOTO 100", "BRK"), "keyword.control"));
+    assert.ok(has(scopes("mbasic", "10 PRINT ERR", "ERR"), "support.function"), "MBASIC's ERR is still a function");
     assert.ok(has(scopes("colorbasic", "100 PRINT ERNO;ERLIN", "ERLIN"), "support.function"));
 });
 

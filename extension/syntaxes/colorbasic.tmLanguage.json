@@ -373,10 +373,10 @@
               "name": "keyword.other.retrocore-colorbasic"
             },
             "109": {
-              "name": "support.function.retrocore-colorbasic"
+              "name": "keyword.control.retrocore-colorbasic"
             },
             "110": {
-              "name": "keyword.other.retrocore-colorbasic"
+              "name": "keyword.control.retrocore-colorbasic"
             },
             "111": {
               "name": "keyword.other.retrocore-colorbasic"

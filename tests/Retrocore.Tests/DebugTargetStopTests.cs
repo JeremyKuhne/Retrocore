@@ -5,6 +5,7 @@
 using Retrocore.Debug;
 using Retrocore.Machines.Apple1;
 using Retrocore.Machines.Trs80;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -34,6 +35,76 @@ public class DebugTargetStopTests
         target.RunCycles(10_000);
         target.IsIdle.Should().BeTrue();
         target.IsInstructionBoundary.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Stepping a 6809 SYNC stops when it waits, without hitting the following instruction's breakpoint. Step out
+    ///  stops in a waiting subroutine as well, even though its caller has not resumed.
+    /// </summary>
+    /// <param name="command">The instruction step request.</param>
+    /// <param name="outOf">Whether the wait is in a subroutine.</param>
+    [TestMethod]
+    [DataRow("stepIn", false)]
+    [DataRow("next", false)]
+    [DataRow("stepOut", true)]
+    [Timeout(30000)]
+    public void SteppingWaitingSixtyEightOhNineStops(string command, bool outOf)
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            byte[] code = outOf ? new byte[0x12] : [0x13, 0x12]; // SYNC; NOP
+            if (outOf)
+            {
+                byte[] setup = [0x10, 0xCE, 0x03, 0xFF, 0xBD, 0x02, 0x10]; // LDS #$03FF; JSR $0210
+                setup.CopyTo(code, 0);
+                code[0x10] = 0x13; // SYNC
+                code[0x11] = 0x39; // RTS
+            }
+
+            File.WriteAllBytes(program, code);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "coco",
+                ["program"] = program,
+                ["loadAddress"] = 0x0200,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject
+                {
+                    ["instructionReference"] = outOf ? "0x0211" : "0x0201"
+                })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            if (outOf)
+            {
+                for (int step = 0; step < 2; step++)
+                {
+                    client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+                    client.Event("stopped").String("reason").Should().Be("step");
+                }
+            }
+
+            for (int step = 0; step < 2; step++)
+            {
+                client.Request(command, new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+                client.Event("stopped").String("reason").Should().Be("step");
+                client.Request("evaluate", new() { ["expression"] = "PC" })
+                    .String("memoryReference").Should().Be(outOf ? "0x0211" : "0x0201");
+            }
+        }
+        finally
+        {
+            File.Delete(program);
+        }
     }
 
     /// <summary>

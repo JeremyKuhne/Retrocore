@@ -2075,12 +2075,13 @@ internal sealed partial class DebugSession
             // boundary.
             bool own = ReferenceEquals(ran, cpu);
             bool stillHeld = own && Held(cpu);
-            bool held = stillHeld || (own && _holdReleased && startedHeld);
-            if (own && !held) { startedHeld = false; }
-            if (held)
+            bool deferred = own && !stillHeld && _holdReleased && startedHeld;
+            if (own && !stillHeld) { startedHeld = false; }
+            bool held = stillHeld || deferred;
+            if (stillHeld)
             {
                 heldSince ??= Target.MachineTicks;
-                if (stillHeld && Target.MachineTicks - heldSince.Value >= (ulong)(Target.MachineHertz * HoldSeconds))
+                if (Target.MachineTicks - heldSince.Value >= (ulong)(Target.MachineHertz * HoldSeconds))
                 {
                     Stopped(
                         "pause",
@@ -2092,8 +2093,9 @@ internal sealed partial class DebugSession
             }
             else
             {
+                // Each hold is timed from its start; ending at a boundary is the hold's last step, not an instruction.
                 heldSince = null;
-                count++;
+                if (!deferred) { count++; }
             }
 
             // A step that puts its CPU into a wait for an interrupt stops at the wait, which may never end: over HALT,

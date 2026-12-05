@@ -397,6 +397,22 @@ public class CocoSerialTests
     }
 
     /// <summary>
+    ///  A pak fitted while Color BASIC runs lifts CART with its pull-up, a rise that sets CB1's flag on the rising edge
+    ///  BASIC sets, as plugging in a cartridge would; BASIC's FIRQ then goes to <c>$C000</c>.
+    /// </summary>
+    [TestMethod]
+    public void PakFittedWhileBasicRunsRaisesCart()
+    {
+        CocoMachine machine = Boot(CocoModel.Coco2, 12, 11);
+        machine.Bus.Pia1.CB1.Should().BeFalse();
+        (machine.Bus.Pia1.ControlB & 0x02).Should().NotBe(0, "BASIC sets CB1 for the rising edge");
+        machine.Bus.Rs232Pak = new();
+        machine.StepCycle();
+        machine.Bus.Pia1.CB1.Should().BeTrue();
+        (machine.Bus.Pia1.ControlB & 0x80).Should().NotBe(0, "the rise set CB1's flag");
+    }
+
+    /// <summary>
     ///  The pak's registers decode at <c>$FF68-$FF6B</c> only, and only when it is fitted; the RESET button resets it.
     /// </summary>
     [TestMethod]

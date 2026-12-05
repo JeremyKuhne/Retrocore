@@ -700,7 +700,7 @@ public class Coco3VideoTests
     /// <summary>
     ///  The GIME's own two-color graphics show artifacts between palette entries 0 and 1: at 256 and 320 dots, half a
     ///  color cycle each, lit then dark is blue; at 512 and 640, a quarter cycle each, it is the gray of a pattern
-    ///  repeating every other quarter cycle. In four colors they show their dots.
+    ///  repeating every other quarter cycle. Four colors at 160 and 320 dots show their dots.
     /// </summary>
     /// <param name="resolution">$FF99.</param>
     /// <param name="x">A dot in the picture.</param>
@@ -887,7 +887,7 @@ public class Coco3VideoTests
     [DataRow(0x39, 0xF0, 0x0080FF)]
     [DataRow(0x1C, 0x0F, 0xFF8000)]
     [DataRow(0x15, 0xF0, 0xFFFFFF)]
-    public void FourColorQuarterCycleDotsShowColors(int resolution, int value, int expected)
+    public void TwoBitDotsShowColorsAtAQuarterCycle(int resolution, int value, int expected)
     {
         CocoMachine machine = Machine(rgb: false);
         CocoGime gime = Gime(machine);
@@ -901,7 +901,7 @@ public class Coco3VideoTests
 
     /// <summary>
     ///  Colored entries mix channel by channel: a solid run keeps its color, and dots alternating every quarter cycle
-    ///  between red ($24) and blue ($09) show the mean of the two in each channel.
+    ///  between palette entries $24 and $09 (olive and purple on composite) show the mean of the two in each channel.
     /// </summary>
     [TestMethod]
     public void QuarterCycleColoredEntriesMixByChannel()

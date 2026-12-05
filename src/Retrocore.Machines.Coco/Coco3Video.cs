@@ -122,7 +122,9 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     /// <param name="bus">The bus, for RAM, the SAM and PIA 1.</param>
     /// <param name="gime">The GIME.</param>
     /// <param name="rgb">Whether the monitor is the RGB one rather than composite.</param>
-    /// <param name="artifacts">The artifact colors a composite monitor shows in two-color graphics.</param>
+    /// <param name="artifacts">
+    ///  The artifact colors a composite monitor shows in two-color graphics, and at 512 and 640 dots in four colors.
+    /// </param>
     internal Coco3Video(CocoBus bus, CocoGime gime, bool rgb, CocoArtifactColors artifacts)
     {
         _bus = bus;
@@ -1128,12 +1130,12 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     }
 
     // How much of each channel, red, green then blue, a dot gives the decoded color by the phase it falls on, phase 0
-    // first: Retrocore's NTSC decode, not a measurement, and the one table to change should a capture of a real
-    // CoCo 3 give other colors. Each dot adds a quarter of its luma and a chroma vector a quarter turn behind the one
-    // before; dots at phases 0 and 1 lit, 2 and 3 dark, the same signal as a 256-dot lit then dark, give the 256-dot
-    // artifacts' blue (0, 0.5, 1), and 2 and 3 their red, which fixes the vectors and the luma imbalance between the
-    // halves in YUV. Each channel's four weights add to 1, so a solid run keeps its color, and opposite phases' to
-    // 0.5, so dots alternating every quarter cycle show gray.
+    // first: Retrocore's NTSC decode, not a measurement, and the one table to change should a capture of a real CoCo 3
+    // give other colors. Each dot adds a share of its luma and a chroma vector a quarter turn behind the one before;
+    // dots at phases 0 and 1 lit, 2 and 3 dark, the same signal as a 256-dot lit then dark, give the 256-dot artifacts'
+    // blue (0, 0.5, 1), and 2 and 3 their red, which fixes the vectors and, as the two differ in luma, the shares in
+    // YUV: 0.204 of Y for phases 0 and 1, 0.296 for 2 and 3. Each channel's four weights add to 1, so a solid run keeps
+    // its color, and opposite phases' to 0.5, so dots alternating every quarter cycle show gray.
     private static ReadOnlySpan<double> QuarterArtifactFactors =>
     [
         0.166, 0.095, 0.863,

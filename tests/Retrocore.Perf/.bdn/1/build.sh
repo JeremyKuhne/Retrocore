@@ -1,0 +1,3 @@
+call dotnet restore gen.csproj /p:ArtifactsPath=/home/user/Retrocore/tests/Retrocore.Perf/.bdn/1/a /p:BenchmarkDotNetGatherReferences=true --nodeReuse:false /p:UseSharedCompilation=false /p:Deterministic=true /p:Optimize=true
+call dotnet build gen.csproj -f net11.0 -c Release /p:ArtifactsPath=/home/user/Retrocore/tests/Retrocore.Perf/.bdn/1/a /p:BenchmarkDotNetGatherReferences=true --no-restore --nodeReuse:false /p:UseSharedCompilation=false /p:Deterministic=true /p:Optimize=true
+call dotnet build gen.csproj -f net11.0 -c Release /p:ArtifactsPath=/home/user/Retrocore/tests/Retrocore.Perf/.bdn/1/a --nodeReuse:false /p:UseSharedCompilation=false /p:Deterministic=true /p:Optimize=true

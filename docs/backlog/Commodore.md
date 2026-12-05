@@ -794,7 +794,8 @@ of its sources and hashes.
 **C2a built 2026-12-02.** `C64Machine.AddDisk` and `RemoveDisk` put the VIC-20's `Cbm1541` on the 64's serial bus as
 devices 8-11, unchanged: the bus already pulled ATN, CLK and DATA from CIA 2's PA3-PA5 and read CLK and DATA on PA6 and
 PA7 at each of its reads. Each drive runs at its 1 MHz against the 64's 14.318 MHz / 14 or 17.734 MHz / 18, counted
-without drift, after the 64's cycle, and the 64's reset resets the drives, as the bus's RESET line does. `Devices`
+without drift, after the 64's cycle (since the serial bus's timing, after C2, before it when the drive's access
+comes first), and the 64's reset resets the drives, as the bus's RESET line does. `Devices`
 lists the drives.
 
 - `C64DiskTests`: `LOAD"$",8` lists the 1541 demo disk on the 6567R8, 6567R56A and 6569; its HOW TO USE runs, and

@@ -105,12 +105,12 @@ Known gaps in what is built:
 
 - **GIME video.** Palette, border and compatible color-set writes show from the beam's dot; `$FF98`, `$FF99`, `$FF9F`
   and the VDG's other mode bits take effect at the line's picture start, where MAME's `gime.cpp` takes the GIME's
-  mode, resolution and offset; it takes the lines per row and the VDG's other bits at the line's last recording, and
-  applies `$FF98`'s burst phase and monochrome bits, taken here as the line starts, to the whole frame
-  ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are MAME's artifacter in two-color graphics at 256 and 320
-  dots, and at 512 and 640 dots in two and four colors, whose dots are a quarter of a color cycle, Retrocore's NTSC
-  decode, anchored to the 256-dot colors but not checked against a capture of a real CoCo 3; colored palette entries
-  there mix channel by channel. Four colors at 256 and 320 dots show their dots.
+  mode, resolution and offset; it takes the lines per row at its first recording of the line's picture and the
+  compatible mode's VDG bits at each recording, and applies `$FF98`'s burst phase and monochrome bits, taken here as
+  the line starts, to the whole frame ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are MAME's artifacter in
+  two-color graphics at 256 and 320 dots, and at 512 and 640 dots in two and four colors, whose dots are a quarter of
+  a color cycle, Retrocore's NTSC decode, anchored to the 256-dot colors but not checked against a capture of a real
+  CoCo 3; colored palette entries there mix channel by channel. Four colors at 256 and 320 dots show their dots.
 - **GIME interrupts.** Tested against MAME's `gime.cpp` (`CocoGimeTests`), with the 1986 and 1987 timers as the `gime`
   option; the MAME comparison, `Coco3GimeTimerAndBordersMatchMame`, has not yet been run, for want of MAME here. The
   slow timer counts lines as they start, the horizontal sync Tandy's service manual names as its input, where MAME

@@ -157,19 +157,24 @@ breakpoint inside the routine. A step that ends on a breakpoint stops as a break
 breakpoint's condition, hit count and log message apply. The Disassembly view steps by instruction: step over
 runs a call to its return, step into runs one instruction, and step out returns from the current routine.
 If step out encounters a stack switch that discards its tracked caller, it stops at the switch with a message rather
-than running on in search of a return on the old stack.
+than running on in search of a return on the old stack. When the debugger recognizes local stack allocation or a
+restore toward a tracked frame, it retains the caller. Discarding an inner frame leaves an intact outer caller
+available. A rewritten return hides that caller in the stack trace, but restoring its stack space still lets step out
+follow the rewritten return. Stack-derived addresses are recognized through common instructions, not every possible
+calculation; an unrecognized allocation can stop step out early, and stepping or continuing can resume it.
 
 If the stepped CPU waits for an interrupt, a step stops at the wait without executing the following instruction. A
 temporary device hold, including another CPU holding its bus, is allowed to clear before the step goes on. If the hold
 lasts five seconds of the machine's time, the step pauses with a message so you can step or continue again.
 
 Continuing or stepping from a breakpoint moves on without stopping at it again. A data breakpoint stops before the
-next instruction's breakpoints are checked; continuing from there checks them first, so a breakpoint on that
-instruction stops at once. A scanline breakpoint can stop mid-instruction; continuing finishes it before checking its
-successor.
+next instruction's breakpoints are checked; continuing or stepping from there checks them first, so a breakpoint on
+that instruction stops at once. A scanline breakpoint can stop mid-instruction; continuing finishes it before checking
+its successor.
 
 On a SoftCard handoff, the other CPU can reach its own breakpoint before a watched instruction finishes. The data
-breakpoint waits for its own CPU's instruction to finish and evaluates its condition on that CPU.
+breakpoint waits for its own CPU's instruction to finish and evaluates its condition on that CPU. It survives a host
+reset if the Z80 resumes that instruction, but is discarded if the Z80 resets or its card is replaced.
 
 ## Breakpoints in a memory bank
 

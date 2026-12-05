@@ -43,6 +43,11 @@ internal interface IM6809Core
     bool FetchedOpcode { get; }
 
     /// <summary>
+    ///  Gets the most recently completed bus cycle.
+    /// </summary>
+    ProcessorCycle LastCycle { get; }
+
+    /// <summary>
     ///  Gets the 6809's cycles since power-up.
     /// </summary>
     ulong CycleCount { get; }

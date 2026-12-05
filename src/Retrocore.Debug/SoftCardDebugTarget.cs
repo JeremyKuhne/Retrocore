@@ -106,10 +106,16 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     /// </summary>
     internal ulong Completed => _completed;
 
+    /// <summary>
+    ///  Gets how many times the Z80 was reset, abandoning its current instruction.
+    /// </summary>
+    internal ulong Abandoned { get; private set; }
+
     // Each Z80 instruction boundary, whichever CPU's view is running: the instruction that ended, for the calls. After
     // a reset there is no instruction that ended, only a new start.
     private void Boundary(Z80Card card)
     {
+        if (card.LastBoundaryWasReset) { Abandoned++; }
         Forget();
         DebugFrame after = Frame;
         bool waiting = card.Processor.IsWaiting;

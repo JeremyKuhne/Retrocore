@@ -25,6 +25,7 @@ internal struct I8080Stepper<TCore> : IStepper where TCore : struct, II8080Core
     private bool _instruction;
     private bool _fetched;
     private bool _acknowledged;
+    private byte _opcode;
 
     /// <summary>
     ///  Creates the stepper.
@@ -76,10 +77,12 @@ internal struct I8080Stepper<TCore> : IStepper where TCore : struct, II8080Core
             _instruction = true;
             _fetched = false;
             _acknowledged = false;
+            _opcode = 0;
         }
 
         _core.StepCycle();
         bool fetched = _core.FetchedOpcode;
+        if (fetched) { _opcode = _core.LastCycle.Value; }
         _fetched |= fetched;
         _acknowledged |= _core.Acknowledged;
         if (_core.IsInstructionBoundary && _instruction)
@@ -92,11 +95,11 @@ internal struct I8080Stepper<TCore> : IStepper where TCore : struct, II8080Core
             I8080Registers after = _core.Registers;
             if (_fetched)
             {
-                Calls.Complete(AltairDebugTarget.FrameOf(_before), AltairDebugTarget.FrameOf(after), _acknowledged);
+                Calls.Complete(AltairDebugTarget.FrameOf(_before), AltairDebugTarget.FrameOf(after), _opcode, _acknowledged);
             }
             else if (_core.PushesWithoutFetch && after.SP != _before.SP)
             {
-                Calls.Complete(AltairDebugTarget.FrameOf(_before), AltairDebugTarget.FrameOf(after), interrupt: true);
+                Calls.Complete(AltairDebugTarget.FrameOf(_before), AltairDebugTarget.FrameOf(after), fetchedOpcode: null, interrupt: true);
             }
         }
 

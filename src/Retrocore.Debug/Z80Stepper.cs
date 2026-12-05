@@ -9,7 +9,7 @@ namespace Retrocore.Debug;
 
 /// <summary>
 ///  Steps a Z80 machine, following its calls with a <see cref="Z80CallStack"/> from each instruction's registers before
-///  it and its stack pointer after it. Only a stopped Z80 ends a run; a halted one waits, idle.
+///  and after it. Only a stopped Z80 ends a run; a halted one waits, idle.
 /// </summary>
 /// <typeparam name="TCore">The machine's core, which holds it.</typeparam>
 internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
@@ -78,7 +78,7 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
             _instruction = false;
             if (!_startedWaiting || !_core.IsWaiting)
             {
-                Calls.Complete(_before, _core.Registers.SP, _fetch, _interrupt);
+                Calls.Complete(_before, _core.Registers, _fetch, _interrupt);
             }
         }
 
@@ -138,7 +138,7 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
             {
                 if (!startedWaiting || !_core.IsWaiting)
                 {
-                    Calls.Complete(before, _core.Registers.SP, fetch, interrupt);
+                    Calls.Complete(before, _core.Registers, fetch, interrupt);
                 }
             }
             else

@@ -12,8 +12,10 @@ namespace Retrocore.Debug;
 ///  <para>
 ///   A call is <c>CALL</c>, a conditional call, <c>RST</c>, the 8080's undocumented <c>CALL</c> aliases or the 8085's
 ///   <c>RSTV</c>, when the word pushed is the address after it. An interrupt, which the target reports, pushes the
-///   address of the instruction it comes before; the opcode there did not run, so it is not judged. <c>PUSH</c> also
-///   lowers SP by two and is neither. <c>LXI SP</c> and <c>SPHL</c> forget the calls when they change SP.
+///   address of the instruction it comes before; the opcode there did not run, so it is not judged. A device-supplied
+///   opcode does run, and its register effects are followed. <c>PUSH</c> also lowers SP by two and is neither.
+///   <c>LXI SP</c> and <c>SPHL</c> forget the calls when they change SP to a different stack, but retain tracked
+///   frames when they restore space pushed below them.
 ///  </para>
 /// </remarks>
 internal sealed class I8080CallStack : IDebugCallStack
@@ -22,8 +24,12 @@ internal sealed class I8080CallStack : IDebugCallStack
 
     private readonly IDebugMemory _memory;
     private readonly bool _is8085;
-    private readonly List<(DebugFrame Caller, ushort Return, int Stack, bool Interrupt)> _calls = [];
+    private readonly List<(DebugFrame Caller, ushort Return, int Stack, bool Interrupt, bool Visible)> _calls = [];
     private int _stack = -1;
+    private int _visibleCalls;
+    private bool _hlFromStack;
+    private bool _deFromStack;
+    private Dictionary<ushort, ushort>? _savedStackBases;
 
     /// <summary>
     ///  Tracks the calls of a CPU.
@@ -45,6 +51,10 @@ internal sealed class I8080CallStack : IDebugCallStack
         ResetCount++;
         _calls.Clear();
         _stack = -1;
+        _visibleCalls = 0;
+        _hlFromStack = false;
+        _deFromStack = false;
+        _savedStackBases?.Clear();
     }
 
     /// <summary>
@@ -52,32 +62,93 @@ internal sealed class I8080CallStack : IDebugCallStack
     /// </summary>
     /// <param name="before">The registers as the instruction started.</param>
     /// <param name="after">The registers as it ended.</param>
+    /// <param name="fetchedOpcode">
+    ///  The opcode fetched, or <see langword="null"/> for a vector that pushes without a fetch.
+    /// </param>
     /// <param name="interrupt">
     ///  Whether it was an interrupt response, such as an acknowledged <c>RST</c>, rather than the instruction at PC.
     /// </param>
-    internal void Complete(in DebugFrame before, in DebugFrame after, bool interrupt)
+    internal void Complete(in DebugFrame before, in DebugFrame after, byte? fetchedOpcode, bool interrupt)
     {
         _stack = after.StackPointer;
         ushort pc = before.ProgramCounter;
         bool pushed = ((before.StackPointer - after.StackPointer) & 0xFFFF) == 2;
-        if (interrupt)
+        if (interrupt && pushed)
         {
-            if (pushed && Word(after.StackPointer) == pc) { Push(before, pc, after.StackPointer, interrupt: true); }
+            int length = fetchedOpcode is byte supplied ? CallLength(supplied, _is8085) : 1;
+            ushort returned = (ushort)(pc + length - 1);
+            if (length != 0 && Word(after.StackPointer) == returned)
+            {
+                Push(before, returned, after.StackPointer, interrupt: true);
+            }
+        }
+
+        if (fetchedOpcode is not byte opcode)
+        {
+            if (!interrupt)
+            {
+                throw new ArgumentException("Only a vector response can complete without an opcode.", nameof(fetchedOpcode));
+            }
+
             Prune();
             return;
         }
 
-        byte opcode = _memory.Peek(pc);
+        if (opcode is 0xD5 or 0xE5 && pushed)
+        {
+            ushort slot = (ushort)after.StackPointer;
+            _savedStackBases?.Remove(slot);
+            bool fromStack = opcode == 0xD5 ? _deFromStack : _hlFromStack;
+            ushort value = opcode == 0xD5 ? before[9] : before[10];
+            if (fromStack && Word(slot) == value) { (_savedStackBases ??= [])[slot] = value; }
+        }
+
+        if (opcode == 0xEB)
+        {
+            (_hlFromStack, _deFromStack) = (_deFromStack, _hlFromStack);
+        }
+        else if (opcode == 0xE3 && before.StackPointer == after.StackPointer)
+        {
+            ushort slot = (ushort)before.StackPointer;
+            bool restoredExchange = _savedStackBases is { } exchanged
+                && exchanged.Remove(slot, out ushort savedValue)
+                && savedValue == after[10];
+
+            if (_hlFromStack && Word(slot) == before[10]) { (_savedStackBases ??= [])[slot] = before[10]; }
+            _hlFromStack = restoredExchange;
+        }
+        else
+        {
+            if (opcode == 0x39) { _hlFromStack = true; }
+            else if (before[10] != after[10] && opcode is not (0x09 or 0x19 or 0x23 or 0x2B)) { _hlFromStack = false; }
+            if (_is8085 && opcode is 0x28 or 0x38) { _deFromStack = opcode == 0x38 || _hlFromStack; }
+            else if (before[9] != after[9] && opcode is not (0x13 or 0x1B)) { _deFromStack = false; }
+        }
+
+        if (opcode is 0xD1 or 0xE1
+            && ((after.StackPointer - before.StackPointer) & 0xFFFF) == 2
+            && _savedStackBases is { } saved
+            && saved.Remove((ushort)before.StackPointer, out ushort restored))
+        {
+            if (opcode == 0xD1 && restored == after[9]) { _deFromStack = true; }
+            if (opcode == 0xE1 && restored == after[10]) { _hlFromStack = true; }
+        }
 
         // LXI SP,nn and SPHL can move to another stack.
         if (before.StackPointer != after.StackPointer && opcode is 0x31 or 0xF9)
         {
-            Reset();
-            _stack = after.StackPointer;
+            bool allocated = opcode == 0xF9 && _hlFromStack && Allocates(before.StackPointer, after.StackPointer);
+            if (!Restores(before.StackPointer, after.StackPointer) && !allocated)
+            {
+                Reset();
+                _stack = after.StackPointer;
+            }
+
+            Prune();
             return;
         }
 
-        if (pushed)
+        if (!interrupt && pushed)
         {
             ushort stored = Word(after.StackPointer);
             int length = CallLength(opcode, _is8085);
@@ -94,9 +165,14 @@ internal sealed class I8080CallStack : IDebugCallStack
     public DebugFrame[] Frames(in DebugFrame current)
     {
         Prune();
-        DebugFrame[] frames = new DebugFrame[_calls.Count + 1];
+        DebugFrame[] frames = new DebugFrame[_visibleCalls + 1];
         frames[0] = current;
-        for (int i = 0; i < _calls.Count; i++) { frames[i + 1] = _calls[_calls.Count - i - 1].Caller; }
+        int next = 1;
+        for (int i = _calls.Count - 1; i >= 0; i--)
+        {
+            if (_calls[i].Visible) { frames[next++] = _calls[i].Caller; }
+        }
+
         return frames;
     }
 
@@ -104,14 +180,31 @@ internal sealed class I8080CallStack : IDebugCallStack
     public int Depth()
     {
         Prune();
-        return _calls.Count;
+        return _visibleCalls;
     }
 
     /// <inheritdoc/>
     public (ushort Address, int StackPointer)? ReturnTarget()
     {
         Prune();
-        return _calls.Count == 0 ? null : (_calls[^1].Return, _calls[^1].Caller.StackPointer);
+        for (int i = _calls.Count - 1; i >= 0; i--)
+        {
+            if (_calls[i].Visible) { return (_calls[i].Return, _calls[i].Caller.StackPointer); }
+        }
+
+        return null;
+    }
+
+    /// <inheritdoc/>
+    public bool HasReturnTarget(ushort address, int stackPointer)
+    {
+        Prune();
+        foreach (var call in _calls)
+        {
+            if (call.Return == address && call.Caller.StackPointer == stackPointer) { return true; }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -130,21 +223,74 @@ internal sealed class I8080CallStack : IDebugCallStack
         _ => 0
     };
 
+    private bool Restores(int before, int after)
+    {
+        for (int index = _calls.Count - 1; index >= 0; index--)
+        {
+            var call = _calls[index];
+            if (!DebugStack.MovesToward(before, after, call.Stack, 0xFFFF)
+                || (call.Visible && Word(call.Stack) != call.Return))
+            {
+                continue;
+            }
+
+            if (index != _calls.Count - 1)
+            {
+                for (int removed = _calls.Count - 1; removed > index; removed--)
+                {
+                    if (_calls[removed].Visible) { _visibleCalls--; }
+                    _calls.RemoveAt(removed);
+                }
+
+                ResetCount++;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private bool Allocates(int before, int after)
+    {
+        if (_calls.Count == 0) { return false; }
+        var call = _calls[^1];
+        return DebugStack.Allocates(before, after, call.Stack, 0xFFFF)
+            && (!call.Visible || Word(call.Stack) == call.Return);
+    }
+
     private void Push(in DebugFrame caller, ushort returnAddress, int stack, bool interrupt)
     {
-        if (_calls.Count == MaximumCalls) { _calls.RemoveAt(0); }
-        _calls.Add((caller, returnAddress, stack, interrupt));
+        if (_calls.Count == MaximumCalls)
+        {
+            if (_calls[0].Visible) { _visibleCalls--; }
+            _calls.RemoveAt(0);
+        }
+
+        _calls.Add((caller, returnAddress, stack, interrupt, true));
+        _visibleCalls++;
     }
 
     private void Prune()
     {
         for (int i = _calls.Count - 1; i >= 0; i--)
         {
-            (_, ushort returnAddress, int stack, _) = _calls[i];
+            var call = _calls[i];
 
             // A stack pointer above the call's slot has unwound past it; one far below is another stack.
-            bool unwound = _stack >= 0 && ((stack - _stack) & 0xFFFF) > 0x8000;
-            if (unwound || Word(stack) != returnAddress) { _calls.RemoveAt(i); }
+            bool unwound = _stack >= 0 && ((call.Stack - _stack) & 0xFFFF) > 0x8000;
+            if (unwound)
+            {
+                if (call.Visible) { _visibleCalls--; }
+                _calls.RemoveAt(i);
+            }
+            else if (call.Visible && Word(call.Stack) != call.Return)
+            {
+                // Hide a rewritten caller, retaining its stack bounds until that frame unwinds.
+                call.Visible = false;
+                _calls[i] = call;
+                _visibleCalls--;
+            }
         }
     }
 

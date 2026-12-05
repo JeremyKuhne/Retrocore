@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.I8080;
 using Retrocore.Debug;
+using Retrocore.Machines.Altair;
 
 namespace Retrocore.Tests;
 
@@ -72,7 +73,7 @@ public class I8080CallStackTests
     public void InterruptsPushFramesAndLoadingStackPointerResets()
     {
         DebugTestMemory memory = new();
-        I8080CallStack stack = new(memory, is8085: false);
+        I8080CallStack stack = new(memory, is8085: true);
 
         // The interrupt comes before an LXI SP and a PUSH, neither of which ran.
         memory.Set(0x1000, 0x31, 0x00, 0x60);
@@ -93,6 +94,65 @@ public class I8080CallStackTests
         memory.Set(0x0038, 0x31, 0x00, 0x60);
         Step(stack, memory, Frame(0x0038, 0x7FFE), Frame(0x003B, 0x6000), push: null);
         stack.Depth().Should().Be(0);
+    }
+
+    /// <summary>
+    ///  An interrupt device can supply XCHG instead of RST; its executed exchange keeps a stack-derived register.
+    /// </summary>
+    [TestMethod]
+    public void DeviceSuppliedExchangeKeepsStackProvenance()
+    {
+        AltairMachine machine = new(new AltairConfiguration());
+        using AltairDebugTarget target = new(machine);
+        target.Load(0x8000, [0x31, 0x00, 0x90, 0xCD, 0x10, 0x80, 0x00]);
+        target.Load(0x8010,
+            [0x21, 0xFE, 0xFF, 0x39, 0xFB, 0x00, 0xEB, 0xF9, 0x21, 0x02, 0x00, 0x39, 0xF9, 0xC9]);
+
+        target.ProgramCounter = 0x8000;
+        for (int step = 0; step < 5; step++) { Advance(machine, target); }
+        target.ProgramCounter.Should().Be(0x8015);
+        ulong resets = target.CallStack.ResetCount;
+        machine.Processor.InterruptData = 0xEB;
+        Advance(machine, target, interrupt: true);
+        Advance(machine, target, interrupt: true);
+        target.ProgramCounter.Should().Be(0x8016, "the supplied opcode does not advance PC");
+        machine.Processor.Registers.DE.Should().Be(0x8FFC);
+        Advance(machine, target);
+        Advance(machine, target);
+        target.CallStack.ResetCount.Should().Be(resets);
+        target.CallStack.Depth().Should().Be(1);
+        for (int step = 0; step < 4; step++) { Advance(machine, target); }
+        target.ProgramCounter.Should().Be(0x8006);
+        target.CallStack.Depth().Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A device-supplied CALL fetches its operands at PC; a PUSH of that same PC is not an interrupt frame.
+    /// </summary>
+    [TestMethod]
+    public void DeviceSuppliedCallAndPushUseTheirExecutedReturnAddress()
+    {
+        AltairMachine machine = new(new AltairConfiguration());
+        using AltairDebugTarget target = new(machine);
+        target.Load(0x8000, [0x31, 0x00, 0x90, 0x01, 0x0C, 0x80, 0xFB, 0x00, 0x10, 0x80, 0xFB, 0x00, 0x00]);
+        target.Load(0x8010, [0xC9]);
+        target.ProgramCounter = 0x8000;
+
+        for (int step = 0; step < 4; step++) { Advance(machine, target); }
+        target.ProgramCounter.Should().Be(0x8008);
+        machine.Processor.InterruptData = 0xCD;
+        Advance(machine, target, interrupt: true);
+        target.ProgramCounter.Should().Be(0x8010);
+        target.CallStack.Depth().Should().Be(1);
+        target.CallStack.ReturnTarget().Should().Be(((ushort)0x800A, 0x9000));
+
+        for (int step = 0; step < 3; step++) { Advance(machine, target); }
+        target.ProgramCounter.Should().Be(0x800C);
+        target.CallStack.Depth().Should().Be(0);
+        machine.Processor.InterruptData = 0xC5;
+        Advance(machine, target, interrupt: true);
+        machine.Processor.Registers.SP.Should().Be(0x8FFE);
+        target.CallStack.Depth().Should().Be(0);
     }
 
     /// <summary>
@@ -126,10 +186,23 @@ public class I8080CallStackTests
 
     private static DebugFrame Frame(ushort pc, int sp) => new() { ProgramCounter = pc, StackPointer = sp };
 
+    private static void Advance(AltairMachine machine, AltairDebugTarget target, bool interrupt = false)
+    {
+        for (int cycle = 0; cycle < 64; cycle++)
+        {
+            if (interrupt) { machine.Processor.Signals |= I8080Signals.InterruptRequest; }
+            target.StepCycle();
+            if (target.IsInstructionBoundary) { return; }
+        }
+
+        throw new AssertFailedException("The instruction did not finish.");
+    }
+
     // One instruction: what it pushes lands at the new stack pointer.
     private static void Step(I8080CallStack stack, DebugTestMemory memory, DebugFrame before, DebugFrame after, ushort? push, bool interrupt = false)
     {
+        byte opcode = memory.Peek(before.ProgramCounter);
         if (push is { } value) { memory.Set((ushort)after.StackPointer, (byte)value, (byte)(value >> 8)); }
-        stack.Complete(before, after, interrupt);
+        stack.Complete(before, after, interrupt ? null : opcode, interrupt);
     }
 }

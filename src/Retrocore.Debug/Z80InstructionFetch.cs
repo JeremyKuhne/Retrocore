@@ -20,6 +20,11 @@ internal struct Z80InstructionFetch
     internal byte Opcode { get; private set; }
 
     /// <summary>
+    ///  Gets the last index prefix before the opcode, or zero when none was fetched.
+    /// </summary>
+    internal byte IndexPrefix { get; private set; }
+
+    /// <summary>
     ///  Gets the opcode following an ED prefix, if fetched.
     /// </summary>
     internal byte? ExtendedOpcode { get; private set; }
@@ -49,7 +54,12 @@ internal struct Z80InstructionFetch
         if (!HasOpcode)
         {
             if (!supplied) { MemoryBytes++; }
-            if (cycle.Value is 0xDD or 0xFD) { return; }
+            if (cycle.Value is 0xDD or 0xFD)
+            {
+                IndexPrefix = cycle.Value;
+                return;
+            }
+
             Opcode = cycle.Value;
             HasOpcode = true;
         }

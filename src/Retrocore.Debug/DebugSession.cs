@@ -2010,8 +2010,9 @@ internal sealed partial class DebugSession
         bool running = ReferenceEquals(cpu, Cpu);
         bool boundary = cpu.IsInstructionBoundary;
         ushort start = boundary || !running ? cpu.ProgramCounter : _instructionStart;
-        bool check = Resume(boundary);
-        if (check && running && !cpu.IsWaiting && Hit(start) is { } waiting)
+        IDebugTarget active = Cpu;
+        bool check = Resume(active.IsInstructionBoundary);
+        if (check && !active.IsWaiting && Hit(active.ProgramCounter) is { } waiting)
         {
             Stopped(waiting);
             return;
@@ -2049,6 +2050,13 @@ internal sealed partial class DebugSession
         {
             IDebugTarget ran = Cpu;
             bool ranOther = !ReferenceEquals(ran, cpu);
+            if (ranOther && cpu.IsWaiting)
+            {
+                if (!CompletedDataStop(cpu)) { return; }
+                Stopped("step", threadId: ThreadOf(cpu));
+                return;
+            }
+
             int? cardResets = (cpu as SoftCardDebugTarget)?.Card.Resets;
             IDebugTarget? held = Held(cpu) ? cpu : Held(ran) ? ran : null;
             if (held is not null)
@@ -2110,7 +2118,15 @@ internal sealed partial class DebugSession
             // Step over and out never stop inside a call or interrupt entered during the step. A call returns at
             // its return address, or past it when the routine skips inline data after the call.
             int level = cpu.CallStack.Depth();
-            bool lostCaller = outOf && !inMacro && cpu.CallStack.ResetCount != stackReset;
+            bool lostCaller = false;
+            if (outOf && !inMacro && cpu.CallStack.ResetCount != stackReset)
+            {
+                lostCaller = returnTarget is { } tracked
+                    && !cpu.CallStack.HasReturnTarget(tracked.Address, tracked.StackPointer);
+
+                stackReset = cpu.CallStack.ResetCount;
+            }
+
             bool complete = outOf
                 ? inMacro
                     ? level <= depth && shown is not null && !Within(now, shown[1..], shown.Length)
@@ -2271,12 +2287,17 @@ internal sealed partial class DebugSession
             ushort? hostBoundary = host is { IsInstructionBoundary: true } ? host.ProgramCounter : null;
             bool wasIdle = cpu.IsIdle;
             ulong completed = cpu is SoftCardDebugTarget z80Cpu ? z80Cpu.Completed : 0;
-            int resets = cpu is SoftCardDebugTarget cardCpu ? cardCpu.Card.Resets : 0;
-            instruction |= cpu.StepCycle();
+            ulong abandoned = cpu is SoftCardDebugTarget cardCpu ? cardCpu.Abandoned : 0;
+            bool fetched = cpu.StepCycle();
+            instruction |= fetched;
             CountZ80Tail();
+            bool hostFetched = cpu is SoftCardDebugTarget { HostCycle: { IsOpcodeFetch: true, IsStalled: false } };
+            if (ReferenceEquals(stopAt, host) && hostFetched) { otherStarted = true; }
             if (stopAt is { IsInstructionBoundary: false, IsIdle: false }) { otherStarted = true; }
             else if (otherStarted && stopAt is { IsInstructionBoundary: true }) { completedOther = true; }
-            if (host is { IsInstructionBoundary: false, IsIdle: false } && hostBoundary is { } hostAddress)
+            if (hostBoundary is { } hostAddress
+                && host is not null
+                && (hostFetched || host is { IsInstructionBoundary: false, IsIdle: false }))
             {
                 // The 6502's stack has not moved on its response's first cycle, which pushes nothing.
                 LeaveFor(host, hostAddress, host.Frame.StackPointer, host.IsTakingInterrupt, met: null);
@@ -2285,7 +2306,7 @@ internal sealed partial class DebugSession
             // It latches on the response's first cycle, as IsTakingInterrupt asks; it is not read after an opcode
             // fetch, where an 8080 RST instruction's internal cycle looks like the 8085's vectored response.
             responding |= !instruction && cpu.IsTakingInterrupt;
-            if (atBoundary && !left && !cpu.IsInstructionBoundary && !cpu.IsIdle)
+            if (atBoundary && !left && (fetched || !cpu.IsInstructionBoundary && !cpu.IsIdle))
             {
                 left = true;
                 LeaveFor(cpu, _instructionStart, _instructionStack, cpu.IsTakingInterrupt, met);
@@ -2304,7 +2325,7 @@ internal sealed partial class DebugSession
                         {
                             _coprocessorHitOwner = z80;
                             _coprocessorHitCompletion = completed;
-                            _coprocessorHitReset = resets;
+                            _coprocessorHitAbandonment = abandoned;
                         }
                     }
 

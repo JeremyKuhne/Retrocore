@@ -64,7 +64,8 @@ public class Cbm1541GateArrayTests
 
     /// <summary>
     ///  A run of zeros longer than the noise waits for, as where a track's ends were joined, reads differently from
-    ///  turn to turn, while the data before it reads whole; and a gate array reset reads the same turns again.
+    ///  turn to turn, while the data before it reads whole; and a new gate array, its noise seeded the same, reads the
+    ///  same turns again.
     /// </summary>
     [TestMethod]
     public void LongGapReadsDifferentlyEachTurn()

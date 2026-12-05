@@ -20,7 +20,8 @@ namespace Retrocore.Debug;
 /// <param name="Run">Where the <c>RUN</c> statement's handler starts.</param>
 /// <param name="Continue">Where the <c>CONT</c> statement's handler starts.</param>
 /// <param name="Stops">
-///  Where a program stops, by what stops it: STOP, END, BREAK, or running off the end of the program.
+///  Where a program stops, by what stops it: STOP, END, BREAK, running off the end of the program, or an error raised
+///  past <paramref name="Error"/>.
 /// </param>
 internal sealed record BasicRom(
     ushort StatementStart,

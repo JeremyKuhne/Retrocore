@@ -1811,7 +1811,7 @@ OKPRMT20:
     JMP OKPRMT_OK                   ; the rest of the prompt
 
 ;; ON ERR or ON BRK's line is missing: raises ?UL ERROR in the line that set the trap. It enters <ERROR> past its
-;; hook, so the debugger stops for it at ONTRAP_UL_RAISE, the jump there, as well as at ERROR.
+;; hook, so the debugger stops for it at ONTRAP_UL_RAISE, the jump there, where other errors stop at ERROR.
 ONTRAP_UL:
     TST H_ERRBRK
     BEQ ONTRAP_ERRLINE

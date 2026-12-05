@@ -547,7 +547,8 @@ public sealed partial class CocoBus : IProcessorBus
         if (CartridgePort?.Cart(_q) is { } cart && cart != Pia1.CB1)
         {
             Pia1.CB1 = cart;
-            if (cart == (CartridgeRom is { Autostart: true })) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
+            bool qDriven = CartridgeRom is { Autostart: true };
+            if (cart == qDriven) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
         }
 
         Audio.Tick(units, Audio.Listening ? SoundLevel : 0);

@@ -172,7 +172,7 @@ public class CocoMultiPakTests
     ///  selected. Its NMI and HALT reach the CPU whichever slot is selected.
     /// </summary>
     [TestMethod]
-    public void ScsGoesToTheSelectedSlotAndHaltFromAny()
+    public void ScsGoesToTheSelectedSlotAndNmiAndHaltFromAny()
     {
         CocoMachine machine = CocoMachineTests.Create(CocoModel.Coco2, 12, 11, 64);
         CocoDiskController disk = new(CocoTestRoms.DiskBasic());
@@ -206,7 +206,7 @@ public class CocoMultiPakTests
         machine.Bus.Write(CocoMultiPak.SelectAddress, 0x00);
         disk.NonMaskableInterrupt.Should().BeTrue();
         machine.Bus.NonMaskableInterruptRequested.Should().BeTrue();
-        machine.Bus.HaltRequested.Should().BeFalse();
+        machine.Bus.HaltRequested.Should().BeFalse("bit 7, HALT's enable, is clear now");
     }
 
     /// <summary>

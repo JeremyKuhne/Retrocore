@@ -155,8 +155,8 @@ the next field scans them.
 The cartridge port ([`CocoBus.CartridgePort`](../src/Retrocore.Machines.Coco/CocoBus.cs)) holds one pak
 ([`CocoPak`](../src/Retrocore.Machines.Coco/CocoPak.cs)): a ROM pack, the disk controller, the RS-232 Pak, or a
 Multi-Pak with up to four of them. The port gives a pak the whole bus, CTS for its ROM at `$C000-$FEFF`, SCS for
-`$FF40-$FF5F`, and RESET; a pak drives CART (PIA 1's CB1, and on a CoCo 3 the GIME's cartridge interrupt as it falls),
-and the disk controller NMI and HALT. A pak that decodes its own addresses, as the RS-232 Pak does `$FF68-$FF6B`, needs
+`$FF40-$FF5F`, and RESET; a pak drives CART (PIA 1's CB1, and on a CoCo 3 the GIME's cartridge interrupt, on each rise a ROM pack's Q gives
+or as the RS-232 Pak's CART falls), and the disk controller NMI and HALT. A pak that decodes its own addresses, as the RS-232 Pak does `$FF68-$FF6B`, needs
 no SCS. The CoCo 1 and 2 pass the port `$FF40-$FF9F`, and the CoCo 3, whose GIME has `$FF90-$FFBF`, `$FF40-$FF7F`.
 CART that nothing drives, as with the disk controller or a pack that does not start itself, stays where it was.
 

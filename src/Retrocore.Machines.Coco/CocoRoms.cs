@@ -123,14 +123,29 @@ public sealed class CocoRoms
         return File.ReadAllBytes(Find(directory, $"disk{version}.rom"));
     }
 
-    private static string Find(string directory, string name)
+    /// <summary>
+    ///  Loads the Deluxe RS-232 Program Pak's 4 KB ROM, <see cref="CocoRs232Pak.RomFileName"/>, from a directory or
+    ///  its <c>coco_fdc</c>, <c>coco</c>, <c>coco2b</c>, <c>coco3</c> and <c>coco_rs232</c> subdirectories.
+    /// </summary>
+    /// <param name="directory">The directory.</param>
+    /// <returns>The ROM, or null when the dump is not there.</returns>
+    public static byte[]? LoadRs232Pak(string directory)
     {
-        foreach (string folder in (string[])["", "coco_fdc", "coco", "coco2b", "coco3"])
+        ArgumentNullException.ThrowIfNull(directory);
+        return TryFind(directory, CocoRs232Pak.RomFileName) is { } path ? File.ReadAllBytes(path) : null;
+    }
+
+    private static string Find(string directory, string name) =>
+        TryFind(directory, name) ?? throw new FileNotFoundException($"'{name}' was not found in '{directory}'.", name);
+
+    private static string? TryFind(string directory, string name)
+    {
+        foreach (string folder in (string[])["", "coco_fdc", "coco", "coco2b", "coco3", "coco_rs232"])
         {
             string path = Path.Join(directory, folder, name);
             if (File.Exists(path)) { return path; }
         }
 
-        throw new FileNotFoundException($"'{name}' was not found in '{directory}'.", name);
+        return null;
     }
 }

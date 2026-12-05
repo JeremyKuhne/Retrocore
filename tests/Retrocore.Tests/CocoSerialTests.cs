@@ -419,7 +419,8 @@ public class CocoSerialTests
         bus.SerialPort.BaudRate.Should().Be(1200);
         bus.Rs232Pak.Should().NotBeNull();
         HardwareRow serial = target.Hardware().Single(row => row.Id == "serial");
-        serial.Value.Should().Be("Serial I/O to a line at 1200 baud, RS-232 Pak");
+        // With RETROCORE_COCO_ROMS set to dumps that hold the pak's, the launch fits its ROM too.
+        serial.Value.Should().StartWith("Serial I/O to a line at 1200 baud, RS-232 Pak");
         serial.Devices.Should().Equal("serial", "rs232");
         target.Devices.Select(device => device.Id).Should().Contain(["serial", "rs232"]);
 
@@ -432,6 +433,118 @@ public class CocoSerialTests
         JsonObject fast = new() { ["serialBaud"] = 20_000 };
         FluentActions.Invoking(() => CocoDebugTarget.Launch(modem)).Should().Throw<ArgumentException>();
         FluentActions.Invoking(() => CocoDebugTarget.Launch(fast)).Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  The pak's 4 KB ROM answers the whole cartridge window, repeating, but only when no ROM pack or disk controller
+    ///  has the slot; without it the pak's ACIA still works and the window is empty.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow(CocoModel.Coco2)]
+    [DataRow(CocoModel.Coco3)]
+    public void Rs232PakRomHasTheSlotWhenNothingElseDoes(CocoModel model)
+    {
+        // The CoCo 3 is looked at as it comes out of reset, with the cartridge's ROM in the upper 16 KB, before BASIC
+        // moves to RAM.
+        CocoMachine machine = model == CocoModel.Coco3
+            ? CocoMachineTests.Create(model, 0, 0, 128)
+            : Boot(model, 12, 11);
+
+        byte floating = machine.Bus.Peek(0xC000);
+        machine.Bus.Area(0xC000).Should().Be(CocoMemoryArea.None);
+
+        // Without its ROM, the pak leaves the window empty.
+        machine.Bus.Rs232Pak = new();
+        machine.Bus.Peek(0xC000).Should().Be(floating);
+        machine.Bus.Area(0xC000).Should().Be(CocoMemoryArea.None);
+
+        byte[] rom = new byte[CocoRs232Pak.RomSize];
+        for (int index = 0; index < rom.Length; index++) { rom[index] = (byte)(index * 7 + (index >> 8)); }
+        CocoRs232Pak pak = new(rom);
+        pak.Rom.Should().BeOfType<CocoCartridge>().Which.Autostart.Should().BeFalse();
+        machine.Bus.Rs232Pak = pak;
+        foreach (ushort address in (ushort[])[0xC000, 0xC123, 0xCFFF, 0xD000, 0xDABC, 0xE456, 0xFEFF])
+        {
+            machine.Bus.Peek(address).Should().Be(rom[address & 0x0FFF], $"${address:X4} repeats the ROM");
+        }
+
+        machine.Bus.Area(0xC000).Should().Be(CocoMemoryArea.Cartridge);
+
+        // A disk controller has the slot before it, and a ROM pack before both.
+        CocoDiskController disk = new(CocoTestRoms.DiskBasic());
+        machine.Bus.DiskController = disk;
+        machine.Bus.Peek(0xC000).Should().Be((byte)'D');
+        machine.Bus.Peek(0xC001).Should().Be((byte)'K');
+        machine.Bus.Cartridge = new([0x12, 0x34], autostart: false);
+        machine.Bus.Peek(0xC001).Should().Be(0x34);
+        machine.Bus.Cartridge = null;
+        machine.Bus.DiskController = null;
+        machine.Bus.Peek(0xC001).Should().Be(rom[1]);
+
+        // Its ACIA is there as before.
+        machine.Bus.Write(0xFF6B, 0x1E);
+        machine.Bus.Peek(0xFF6B).Should().Be(0x1E);
+
+        FluentActions.Invoking(() => new CocoRs232Pak(new byte[0x800])).Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>
+    ///  With the dump of the pak's ROM, <c>EXEC &amp;HC000</c> brings up the Protocol Menu, as the manual says; BREAK
+    ///  starts the terminal at its defaults (300 baud, 8 bits, no parity, half duplex), which sends what is typed through
+    ///  the ACIA and shows what comes back. Inconclusive without the dumps.
+    /// </summary>
+    [TestMethod]
+    public void Rs232PakTerminalRunsFromItsRom()
+    {
+        if (CocoTestRoms.Dumps is not { } directory || CocoRoms.LoadRs232Pak(directory) is not { } rom)
+        {
+            Assert.Inconclusive($"The RS-232 Pak's dump ({CocoRs232Pak.RomFileName}) is missing.");
+            return;
+        }
+
+        CocoDebugTarget target = CocoDebugTarget.Launch(new()
+        {
+            ["model"] = "coco2",
+            ["romDirectory"] = directory,
+            ["rs232Pak"] = true
+        });
+
+        CocoMachine machine = target.Machine;
+        CocoRs232Pak pak = machine.Bus.Rs232Pak.Should().BeOfType<CocoRs232Pak>().Subject;
+        pak.Rom.Should().BeOfType<CocoCartridge>().Which.Bytes.ToArray().Should().Equal(rom);
+        target.Hardware().Single(row => row.Id == "serial").Value.Should().EndWith("RS-232 Pak with its ROM");
+        target.Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("RS-232 Pak's terminal ROM, 4 KB");
+
+        // It does not start itself: BASIC comes up.
+        machine.Run((ulong)(3 * CocoTiming.ClockHertz));
+        CocoMachineTests.Screen(machine).Should().Contain("OK").And.NotContain("PROGRAM PAK");
+
+        CocoMachineTests.Type(machine, "EXEC &HC000\r");
+        machine.Run((ulong)CocoTiming.ClockHertz);
+        string menu = CocoMachineTests.Screen(machine);
+        menu.Should().Contain("PROGRAM PAK").And.Contain("BAUD RATE: 300").And.Contain("WORD LENGTH: 8 BITS");
+
+        List<byte> sent = [];
+        pak.Transmitted = sent.Add;
+        CocoMachineTests.Type(machine, "\u001b");
+        machine.Run((ulong)CocoTiming.ClockHertz);
+        pak.Acia.Peek(0xFF6B).Should().NotBe(0, "the terminal has set the ACIA's format and rate");
+
+        CocoMachineTests.Type(machine, "HELLO");
+        machine.Run((ulong)CocoTiming.ClockHertz);
+        System.Text.Encoding.ASCII.GetString([.. sent.Select(value => (byte)(value & 0x7F))]).Should().Be("HELLO");
+
+        foreach (byte value in "WORLD"u8)
+        {
+            ulong limit = machine.Processor.CycleCount + (ulong)CocoTiming.ClockHertz;
+            while (!pak.CanReceive && machine.Processor.CycleCount < limit) { machine.Run(100); }
+            pak.Receive(value);
+            machine.Run((ulong)(50 * CocoTiming.CyclesPerMillisecond));
+        }
+
+        machine.Run((ulong)CocoTiming.ClockHertz);
+        CocoMachineTests.Screen(machine).Should().Contain("WORLD");
     }
 
     private static CocoMachine Boot(CocoModel model, int color, int extended)

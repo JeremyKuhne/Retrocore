@@ -335,13 +335,27 @@ internal sealed partial class CocoDebugTarget
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
+    // What has the cartridge slot's ROM space.
+    private string CartridgeText(CocoDiskController? disk) => _machine.Bus switch
+    {
+        { Cartridge: { } pack } => $"ROM pack, {pack.Size / 1024.0:0.#} KB",
+        _ when disk is not null => "disk controller",
+        { Rs232Pak.Rom: not null } => "RS-232 Pak's terminal ROM, 4 KB",
+        _ => "none"
+    };
+
     // The serial I/O port's cable and rate, and the RS-232 Pak when there is one.
     private string SerialText()
     {
         CocoSerialPort port = _machine.Bus.SerialPort;
         string cable = port.Cable == CocoSerialCable.Printer ? "printer" : "line";
         string text = $"Serial I/O to a {cable} at {port.BaudRate} baud";
-        return _machine.Bus.Rs232Pak is null ? text : text + ", RS-232 Pak";
+        return _machine.Bus.Rs232Pak switch
+        {
+            null => text,
+            { Rom: null } => text + ", RS-232 Pak",
+            _ => text + ", RS-232 Pak with its ROM"
+        };
     }
 
     /// <inheritdoc/>
@@ -379,8 +393,8 @@ internal sealed partial class CocoDebugTarget
             new(
                 "cartridge",
                 "Cartridge",
-                _machine.Bus.Cartridge is { } pack ? $"ROM pack, {pack.Size / 1024.0:0.#} KB" : disk is not null ? "disk controller" : "none",
-                "The launch's cartridge option: a ROM pack image, which takes the slot from a disk controller."),
+                CartridgeText(disk),
+                "The launch's cartridge option: a ROM pack image, which takes the slot from a disk controller, which takes it from the RS-232 Pak's ROM."),
             new(
                 "disk",
                 "Disk controller",

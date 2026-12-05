@@ -2543,7 +2543,7 @@
               "rs232Pak": {
                 "type": "boolean",
                 "default": false,
-                "description": "Color Computer: the Deluxe RS-232 Program Pak (26-2226), a 6551 ACIA at $FF68-$FF6B whose interrupt drives CART, beside the disk controller as in a Multi-Pak. What it sends goes to the file Record names in Retro Devices."
+                "description": "Color Computer: the Deluxe RS-232 Program Pak (26-2226), a 6551 ACIA at $FF68-$FF6B whose interrupt drives CART, beside the disk controller as in a Multi-Pak. Its terminal ROM is fitted when its dump is in romDirectory, and EXEC &HC000 starts it when no disk controller or ROM pack has the slot. What it sends goes to the file Record names in Retro Devices."
               },
               "cartridgeUltimax": {
                 "type": "boolean",

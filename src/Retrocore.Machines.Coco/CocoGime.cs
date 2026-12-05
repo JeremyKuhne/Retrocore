@@ -36,10 +36,10 @@ namespace Retrocore.Machines.Coco;
 ///  </para>
 ///  <para>
 ///   The slow input counts lines as they start, so the first count after a load comes at the next line's start,
-///   wherever in its line the load fell, unless the load's own cycle reaches it, when the first count comes at the line
-///   after. Tandy's service manual names that input horizontal sync ("The input clock is either 14 MHz or horizontal sync, as selected by TINS", page 12).
-///   MAME's <c>gime.cpp</c> instead times whole line lengths from the write; neither its comments nor its history
-///   cite a measurement for that phase.
+///   wherever in its line the load fell, unless the load's own cycle reaches it, and then at the line after. Tandy's
+///   service manual names that input horizontal sync ("The input clock is either 14 MHz or horizontal sync, as
+///   selected by TINS", page 12). MAME's <c>gime.cpp</c> instead times whole line lengths from the write; neither its
+///   comments nor its history cite a measurement for that phase.
 ///  </para>
 ///  <para>
 ///   With the MMU off, the 64 KB address space is blocks <c>$38-$3F</c>. Blocks <c>$3C-$3F</c> are ROM unless the

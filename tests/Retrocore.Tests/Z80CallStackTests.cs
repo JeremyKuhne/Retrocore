@@ -72,7 +72,7 @@ public class Z80CallStackTests
         memory.Set(0x7FFE, 0x00, 0x70);
         Z80CallStack stack = new(memory);
 
-        stack.Complete(Frame(0x7000, 0x8000), Frame(0x0038, 0x7FFE), interrupt: true);
+        stack.Complete(Frame(0x7000, 0x8000), Frame(0x0038, 0x7FFE), instruction: default, interrupt: true);
         stack.Depth().Should().Be(1);
         stack.ReturnTarget().Should().Be(((ushort)0x7000, 0x8000));
     }
@@ -130,7 +130,14 @@ public class Z80CallStackTests
     // One instruction: what it pushes lands at the new stack pointer.
     private static void Step(Z80CallStack stack, DebugTestMemory memory, DebugFrame before, DebugFrame after, ushort? push)
     {
+        Z80InstructionFetch instruction = new();
+        instruction.Observe(new()
+        {
+            Operation = BusOperation.Read,
+            Value = memory.Peek(before.ProgramCounter)
+        }, interrupt: false, mode: 0);
+
         if (push is { } value) { memory.Set((ushort)after.StackPointer, (byte)value, (byte)(value >> 8)); }
-        stack.Complete(before, after);
+        stack.Complete(before, after, instruction);
     }
 }

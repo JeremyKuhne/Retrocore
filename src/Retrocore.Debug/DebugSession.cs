@@ -2075,6 +2075,7 @@ internal sealed partial class DebugSession
         for (int count = 0; count < 1_000_000;)
         {
             IDebugTarget ran = Cpu;
+            bool pendingOther = !ReferenceEquals(ran, cpu) && !cpu.IsInstructionBoundary;
             IDebugTarget? held = Held(cpu) ? cpu : Held(ran) ? ran : null;
             if (held is not null)
             {
@@ -2088,7 +2089,7 @@ internal sealed partial class DebugSession
                 previouslyHeld = null;
             }
 
-            if (!Execute(out bool released) || StopOnCaptureOverflow()) { return; }
+            if (!Execute(out bool released, stopAt: pendingOther ? cpu : null) || StopOnCaptureOverflow()) { return; }
             if (heldSince is { } startHeld
                 && Target.MachineTicks - startHeld >= Target.MachineHertz * 5
                 && held is not null
@@ -2103,7 +2104,8 @@ internal sealed partial class DebugSession
             // The other CPU's instruction: only its breakpoints can stop the step. A wait on the requested CPU ends
             // the step; a device hold must release, and release alone is not an instruction.
             bool idleWait = ReferenceEquals(Cpu, ran) && ran.IsWaiting && !ran.InInstruction;
-            if (!ReferenceEquals(ran, cpu) || !cpu.IsInstructionBoundary || idleWait || released)
+            bool completedOther = pendingOther && cpu.IsInstructionBoundary;
+            if ((!ReferenceEquals(ran, cpu) && !completedOther) || !cpu.IsInstructionBoundary || idleWait || released)
             {
                 if (Cpu.IsInstructionBoundary
                     && !Cpu.IsWaiting
@@ -2190,7 +2192,7 @@ internal sealed partial class DebugSession
     // response, which counts as an instruction, and an indexed bit instruction together stay under 64.
     private const int InstructionCycleBudget = 64;
 
-    private bool Execute(out bool released, bool allowMediaSkip = false)
+    private bool Execute(out bool released, bool allowMediaSkip = false, IDebugTarget? stopAt = null)
     {
         released = false;
         Invalidate();
@@ -2320,6 +2322,9 @@ internal sealed partial class DebugSession
             // That response ends at the handler's first instruction, whose breakpoints the caller checks. The
             // watchpoints its stacking hit stop now.
             if (responding && cpu.IsInstructionBoundary) { return _dataHits.Count == 0 || DataStop(cpu); }
+
+            // The requested CPU may finish beside this one, which can still be in the middle of its instruction.
+            if (stopAt is { IsInstructionBoundary: true }) { return true; }
 
             // A Z80 that handed the bus back mid-instruction, as a 16-bit store to the switch does, waits there.
             if (cpu is SoftCardDebugTarget { Card.Running: false }) { return _dataHits.Count == 0 || DataStop(cpu); }

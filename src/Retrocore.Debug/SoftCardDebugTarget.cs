@@ -31,7 +31,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     private DebugFrame? _before;
     private bool _wasWaiting;
     private bool _interrupt;
-    private byte? _suppliedOpcode;
+    private Z80InstructionFetch _fetch;
     private int _resets;
 
     /// <summary>
@@ -49,6 +49,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
         _calls = new(this);
         card.InstructionBoundary = Boundary;
         card.InterruptCycle = InterruptCycle;
+        card.OpcodeFetched = OpcodeFetched;
 
         // The bank reads through whichever card is in, as a memory view kept open across a card's replacement does;
         // with none, it has no bytes.
@@ -108,24 +109,25 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
         bool waiting = card.Processor.IsWaiting;
         if (_before is { } before && (!_wasWaiting || !waiting))
         {
-            _calls.Complete(before, after, _interrupt, _suppliedOpcode);
+            _calls.Complete(before, after, _fetch, _interrupt);
         }
 
         _before = after;
         _wasWaiting = waiting;
         _interrupt = false;
-        _suppliedOpcode = null;
+        _fetch = default;
     }
 
     private void InterruptCycle(Z80Card card)
     {
         Forget();
         _interrupt = true;
-        if (card.Processor.Registers.InterruptMode == 0 && card.Processor.FetchedOpcode)
-        {
-            ProcessorCycle cycle = card.Processor.LastCycle;
-            if (cycle.Operation == BusOperation.InterruptAcknowledge) { _suppliedOpcode = cycle.Value; }
-        }
+    }
+
+    private void OpcodeFetched(Z80Card card)
+    {
+        Forget();
+        _fetch.Observe(card.Processor.LastCycle, _interrupt, card.Processor.Registers.InterruptMode);
     }
 
     // Forgets the Z80's calls once the card has reset it, or a reset has stopped it.
@@ -136,7 +138,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
         _calls.Reset();
         _before = null;
         _interrupt = false;
-        _suppliedOpcode = null;
+        _fetch = default;
     }
 
     /// <summary>
@@ -150,7 +152,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
         _before = Frame;
         _wasWaiting = Card.Processor.IsWaiting;
         _interrupt = false;
-        _suppliedOpcode = null;
+        _fetch = default;
     }
 
     /// <inheritdoc/>

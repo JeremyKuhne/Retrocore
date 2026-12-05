@@ -91,6 +91,11 @@ public abstract class Z80Card
     public Action<Z80Card>? InterruptCycle { get; set; }
 
     /// <summary>
+    ///  Gets or sets what to call after a Z80 opcode-fetch or interrupt-acknowledge cycle.
+    /// </summary>
+    public Action<Z80Card>? OpcodeFetched { get; set; }
+
+    /// <summary>
     ///  Gets whether WAIT holds the Z80 at the opcode fetch of its next instruction, with the 6502 running, or held it
     ///  there and the Z80, given the bus back, has not stepped since: its PC is that instruction's address, and nothing
     ///  of it has run past its fetch's first T-state.
@@ -146,7 +151,12 @@ public abstract class Z80Card
         if (!Running) { return; }
         Processor.StepCycle();
         if (InterruptCycle is { } interrupt && Processor.IsTakingInterrupt) { interrupt(this); }
-        if (Processor.FetchedOpcode) { _drained = false; }
+        if (Processor.FetchedOpcode)
+        {
+            _drained = false;
+            OpcodeFetched?.Invoke(this);
+        }
+
         // The 6502's read comes in the refresh T-state of each opcode fetch, the one after the opcode's read.
         if (RefreshesHost && OwnsBus && Processor.IsRefreshing) { HostRead(heldAddress); }
         if (!OwnsBus)

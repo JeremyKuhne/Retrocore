@@ -19,7 +19,8 @@ namespace Retrocore.Machines.Coco;
 ///   body and the horizontal one each line.
 ///  </para>
 ///  <para>
-///   Each line is captured as it starts: its border, and in the body the GIME's video registers, PIA 1's VDG mode
+///   The compatible mode (INIT0 bit 7) is latched as each field starts. Each line is captured as it starts: its
+///   border, and in the body the GIME's video registers, PIA 1's VDG mode
 ///   bits, the SAM's mode, the line within its character row, the bytes it shows, and the palette. Changes within a
 ///   line take effect at the next line's capture, not at individual dots. Colors are the palette's 6-bit values,
 ///   shown as a composite or an RGB monitor would show them. The frame shows lines -4 to 244, the last four lines of
@@ -283,7 +284,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
                 // Lines before the field's first belong to the one before, whose body has ended.
                 body = rowIndex >= -FirstRowLine && Step(ref scan, line);
                 state = body ? Capture(ref scan, bytes) : default;
-                border = BorderColor();
+                border = BorderColor(scan.Legacy);
                 CapturePalette(palette);
             }
 
@@ -324,7 +325,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         bool body = Step(ref _scan, _line);
         if (_scan.BodyEnded) { _gime.Raise(CocoGime.VerticalBorderInterrupt); }
         _body[_line] = body;
-        _lineBorders[_line] = BorderColor();
+        _lineBorders[_line] = BorderColor(_scan.Legacy);
         if (!body) { return; }
         _lines[_line] = Capture(ref _scan, _lineBytes.AsSpan(_line * MaximumBytes, MaximumBytes));
         CapturePalette(_linePalettes.AsSpan(_line * 16, 16));
@@ -332,15 +333,15 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
 
     // Moves a field's scan to a line, returning whether the line is in the body. As gime.cpp's update_geometry and
     // mc6847.cpp's next_scanline do, the body starts once the line reaches the top border's length and ends once it
-    // reaches the top border's and body's, each as the lines-per-field bits set them now, and field sync's
-    // retrace ends it too.
+    // reaches the top border's and body's, each as the lines-per-field bits set them now; field sync's retrace ends
+    // it, and no body starts after.
     private bool Step(ref Coco3Scan scan, int line)
     {
         scan.BodyEnded = false;
         Geometry(_gime.VideoResolution, out int top, out int body);
         if (!scan.InBody)
         {
-            if (!scan.Started && top != Never && line >= top)
+            if (!scan.Started && top != Never && line >= top && line < FieldSyncLine)
             {
                 scan.InBody = true;
                 scan.Started = true;
@@ -371,12 +372,18 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         };
     }
 
-    // A field's scan starts at the video base; as gime.cpp's new_frame does, the GIME's own modes start their
-    // first row at $FF9C's line, unless the row is shorter.
+    // A field's scan starts at the video base. As gime.cpp's new_frame does, it latches the compatible mode (INIT0
+    // bit 7) for the field, and the GIME's own modes start their first row at $FF9C's line, unless the row is
+    // shorter.
     private Coco3Scan StartField()
     {
-        Coco3Scan scan = new() { Position = _gime.VideoBase(_bus.Sam.DisplayOffset) };
-        if (!_gime.CompatibleVideo)
+        Coco3Scan scan = new()
+        {
+            Legacy = _gime.CompatibleVideo,
+            Position = _gime.VideoBase(_bus.Sam.DisplayOffset)
+        };
+
+        if (!scan.Legacy)
         {
             int line = _gime.VerticalScroll & 0x0F;
             scan.LineInRow = line < LinesPerRow(_gime.VideoMode, legacy: false, 0, 0, 0) ? line : 0;
@@ -391,12 +398,12 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         for (int index = 0; index < 16; index++) { palette[index] = Color(_gime.Palette(index), mode); }
     }
 
-    // The border: $FF9A in the GIME's modes. In the compatible mode, as gime.cpp's update_border has it, green or
+    // The border: $FF9A in the GIME's modes. In the compatible mode, as the field latched it, as gime.cpp's update_border has it, green or
     // white in graphics as CSS selects, green or orange in text with GM2 set and GM1 clear, and black otherwise.
-    private uint BorderColor()
+    private uint BorderColor(bool legacy)
     {
         byte color;
-        if (!_gime.CompatibleVideo)
+        if (!legacy)
         {
             color = _gime.Border;
         }
@@ -488,7 +495,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     // last line's pitch, so that a mode changed between them neither skips nor repeats the row it fetched.
     private LineState Capture(ref Coco3Scan scan, Span<byte> bytes)
     {
-        bool legacy = _gime.CompatibleVideo;
+        bool legacy = scan.Legacy;
         byte mode = _gime.VideoMode;
         byte vdgMode = _bus.VideoMode;
         byte samMode = (byte)_bus.Sam.VideoMode;

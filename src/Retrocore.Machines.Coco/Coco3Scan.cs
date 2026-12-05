@@ -11,6 +11,11 @@ namespace Retrocore.Machines.Coco;
 internal struct Coco3Scan
 {
     /// <summary>
+    ///  Whether the field shows the compatible mode, INIT0 bit 7 as the field started.
+    /// </summary>
+    public bool Legacy;
+
+    /// <summary>
     ///  Whether the body has started this field.
     /// </summary>
     public bool Started;

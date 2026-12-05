@@ -284,6 +284,57 @@ public class Coco3VideoTests
     }
 
     /// <summary>
+    ///  No body starts once field sync's retrace has begun, even if the lines-per-field bits leave the never-ending
+    ///  top border for one that has ended.
+    /// </summary>
+    [TestMethod]
+    public void NoBodyStartsAfterFieldSync()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x40);
+        gime.Write(0xFF9A, 0x09);
+        machine.Bus.Ram.Fill(0x00);
+        Video(machine).Reset();
+        machine.Bus.Tick(258 * CocoTiming.UnitsPerLine);
+        gime.Write(0xFF99, 0x00);
+        machine.Bus.Tick(3 * CocoTiming.UnitsPerLine);
+        uint[] frame = Render(machine);
+        for (int row = 0; row < 4; row++) { At(frame, 320, row).Should().Be(Rgb(0x09), $"row {row}"); }
+    }
+
+    /// <summary>
+    ///  The compatible mode is latched as each field starts, as MAME's gime.cpp has it: INIT0 written mid-field
+    ///  changes neither the mode nor the border until the next field.
+    /// </summary>
+    [TestMethod]
+    public void TheCompatibleModeIsLatchedEachField()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF90, 0x00);
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x00);
+        gime.Write(0xFF9A, 0x09);
+        SetPalette(gime, 0, 0x3F);
+        SetPalette(gime, 8, 0x24);
+        SetVdgMode(machine.Bus, 0xF0);
+        machine.Bus.Ram.Fill(0x00);
+        Video(machine).Reset();
+        machine.Bus.Tick(100 * CocoTiming.UnitsPerLine);
+        gime.Write(0xFF90, 0x80);
+        machine.Bus.Tick(50 * CocoTiming.UnitsPerLine);
+        uint[] frame = Render(machine);
+        At(frame, 64, 140 + 4).Should().Be(Rgb(0x3F), "still the GIME's graphics");
+        At(frame, -1, 140 + 4).Should().Be(Rgb(0x09), "still $FF9A's border");
+        machine.Bus.Tick((262 - 150 + 30) * CocoTiming.UnitsPerLine);
+        frame = Render(machine);
+        At(frame, 64, 29 + 4).Should().Be(Rgb(0x24), "the compatible mode's two-color graphics");
+        At(frame, -1, 29 + 4).Should().Be(Rgb(0x12), "its green border");
+    }
+
+    /// <summary>
     ///  The GIME's own modes start the field's first row at $FF9C's line, unless the row is shorter; the
     ///  compatible mode starts at its first line.
     /// </summary>
@@ -294,7 +345,7 @@ public class Coco3VideoTests
     [DataRow(5, false, 3)]
     [DataRow(0, false, 8)]
     [DataRow(9, false, 8)]
-    [DataRow(5, true, 3)]
+    [DataRow(5, true, 6)]
     public void VerticalScrollStartsTheFirstRow(int scroll, bool compatible, int linesOfFirstRow)
     {
         CocoMachine machine = Machine();
@@ -309,9 +360,9 @@ public class Coco3VideoTests
         SetVdgMode(bus, 0x00);
         bus.Ram.Fill(0x00);
 
-        // Compatible: 32-column text, whose $FF9C of 5 is six lines a row, character 0 drawing a blank first line.
+        // Compatible: 32-column text, whose $FF9C of 5 is six lines a row; the first row's @ has a blank first
+        // column, and the second row's inverse spaces are lit.
         bus.Ram.Slice(compatible ? 32 : 16, compatible ? 32 : 16).Fill(compatible ? (byte)0x60 : (byte)0xFF);
-        if (compatible) { linesOfFirstRow = 6; }
         uint[] frame = Field(machine, 30 + 10);
         int row = Video(machine).FirstActiveRow;
         At(frame, 64, row + linesOfFirstRow - 1).Should().Be(Rgb(0));

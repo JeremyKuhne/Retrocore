@@ -89,7 +89,8 @@ joystick button), as the GIME's pins see them, where MAME fires as the first key
 whatever is strobed; the cartridge on each rising CART edge a ROM pack gives, and as the RS-232 Pak pulls CART
 low; and the serial bit as the serial I/O port's input falls, at each start bit ([Serial ports](#serial-ports)). The
 timer loads its 12-bit value when `$FF94` is written or INIT1's input select changes, and counts from the next
-cycle: lines (63.7 µs) or 279 ns ticks, two each fast cycle. It underflows after the value plus two counts on the 1986 GIME and plus one on the 1987 GIME
+cycle: lines (63.7 µs) or 279 ns ticks, two each fast cycle. It underflows after the value plus two counts on the
+1986 GIME and plus one on the 1987 GIME
 (`GimeRevision`, the `gime` option; MAME has only the 1986 GIME, its 1987 count in a branch it never takes), interrupts,
 toggles the blink and reloads; zero stops it, and then changing its enable in `$FF92` or `$FF93` raises it. Unlike MAME,
 whose slow timer runs in line lengths from the write, the slow input counts the lines as they start.

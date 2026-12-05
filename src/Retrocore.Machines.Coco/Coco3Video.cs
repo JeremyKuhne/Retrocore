@@ -872,26 +872,30 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
 
         bool reverse = (_artifacts == CocoArtifactColors.BlueRed) != ((state.Mode & 0x20) != 0);
         ReadOnlySpan<uint> colors = ArtifactColors(off, on, reverse);
+        // The window holds six dots, two before the pair, the pair, and two after, the first in bit 5; dots past
+        // either end are lit where the border is the lit color, as MAME reads the border there.
         int dots = row.Length / 2;
-        Span<bool> lit = stackalloc bool[320 + 5];
-        bool edge = border == on;
-        lit[0] = edge;
-        lit[1] = edge;
-        for (int dot = 0; dot < dots; dot++) { lit[dot + 2] = row[dot * 2] == on; }
-        for (int dot = dots + 2; dot < dots + 5; dot++) { lit[dot] = edge; }
+        int edge = border == on ? 1 : 0;
+        int window = (edge << 1) | edge;
+        for (int dot = 0; dot < 4; dot++) { window = (window << 1) | Lit(row, dot, dots, on, edge); }
+
         for (int dot = 0; dot < dots; dot += 2)
         {
-            int window = (lit[dot] ? 0x20 : 0)
-                | (lit[dot + 1] ? 0x10 : 0)
-                | (lit[dot + 2] ? 0x08 : 0)
-                | (lit[dot + 3] ? 0x04 : 0)
-                | (lit[dot + 4] ? 0x02 : 0)
-                | (lit[dot + 5] ? 0x01 : 0);
-
-            Span<uint> pair = row.Slice(dot * 2, 4);
-            pair[..2].Fill(colors[window * 2]);
-            pair[2..].Fill(colors[(window * 2) + 1]);
+            uint left = colors[window * 2];
+            uint right = colors[(window * 2) + 1];
+            int next = (window << 1) & 0x3E;
+            next |= Lit(row, dot + 4, dots, on, edge);
+            next = ((next << 1) & 0x3E) | Lit(row, dot + 5, dots, on, edge);
+            int pixel = dot * 2;
+            row[pixel] = left;
+            row[pixel + 1] = left;
+            row[pixel + 2] = right;
+            row[pixel + 3] = right;
+            window = next;
         }
+
+        static int Lit(Span<uint> row, int dot, int dots, uint on, int edge) =>
+            (uint)dot < (uint)dots ? (row[dot * 2] == on ? 1 : 0) : edge;
     }
 
     // The artifacter's 128 colors for a window of six dots, two for each, from mc6847.cpp's update_colors: entries 0

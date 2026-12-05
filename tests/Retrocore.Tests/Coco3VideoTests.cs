@@ -624,6 +624,33 @@ public class Coco3VideoTests
     }
 
     /// <summary>
+    ///  A single lit dot colors the pairs its six-dot windows reach, as MAME's tables give them: in the blue-red
+    ///  order, windows $02, $08 and $20 take mixed colors 0 and 6, 8 and 6, and 14 and 0, which are the dark color,
+    ///  (0, 50, 120), (70, 200, 255) and (0, 0, 60) between black and white.
+    /// </summary>
+    [TestMethod]
+    public void ALitDotColorsTheWindowsItReaches()
+    {
+        CocoMachine machine = Machine(rgb: false);
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF90, 0x80);
+        SetPalette(gime, 10, 0x00, 0x3F);
+        SetVdgMode(machine.Bus, 0xF8);
+        SetSamMode(machine.Bus, 6);
+        machine.Bus.Ram.Fill(0x00);
+        machine.Bus.Ram[16] = 0x80;
+        uint[] frame = Field(machine, 30);
+        int row = Video(machine).FirstActiveRow;
+        int[] expected = [0x000000, 0x003278, 0x46C8FF, 0x003278, 0x00003C, 0x000000, 0x000000, 0x000000];
+        for (int pixel = 0; pixel < expected.Length; pixel++)
+        {
+            int x = 64 + 252 + (pixel * 2);
+            At(frame, x, row).Should().Be(Abgr(expected[pixel]), $"x {x}");
+            At(frame, x + 1, row).Should().Be(Abgr(expected[pixel]), $"x {x + 1}");
+        }
+    }
+
+    /// <summary>
     ///  The RGB monitor shows no artifacts: its dots are the palette's colors.
     /// </summary>
     [TestMethod]

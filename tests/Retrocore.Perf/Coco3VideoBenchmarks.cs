@@ -46,13 +46,13 @@ public class Coco3VideoBenchmarks
         new Random(3).NextBytes(machine.Bus.Ram);
         CocoGime gime = machine.Bus.Gime ?? throw new InvalidOperationException("A CoCo 3 has a GIME.");
         gime.Write(0xFF90, Mode == "gime" ? (byte)0 : (byte)0x80);
+        Pia6821 pia = machine.Bus.Pia1;
+        pia.Write(3, 0);
+        pia.Write(2, 0xF8);
+        pia.Write(3, 4);
+        pia.Write(2, Mode == "pmode4" ? (byte)0xF8 : (byte)0x00);
         if (Mode == "pmode4")
         {
-            Pia6821 pia = machine.Bus.Pia1;
-            pia.Write(3, 0);
-            pia.Write(2, 0xF8);
-            pia.Write(3, 4);
-            pia.Write(2, 0xF8);
             machine.Bus.Sam.Write(0xFFC3);
             machine.Bus.Sam.Write(0xFFC5);
         }

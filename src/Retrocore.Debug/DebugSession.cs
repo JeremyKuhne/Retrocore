@@ -47,7 +47,8 @@ internal sealed partial class DebugSession
         "retro/sound",
         "retro/joystick",
         "apple1/clearScreen",
-        "altair/clearScreen"
+        "altair/clearScreen",
+        "osi400/clearScreen"
     ];
 
     private readonly object _gate = new();
@@ -677,7 +678,8 @@ internal sealed partial class DebugSession
         if (name == "retro/media") { NotifyDevices(); }
 
         // Clearing the screen changes the picture, so a stopped machine sends the panel a frame showing it.
-        if (name is "apple1/clearScreen" or "altair/clearScreen" && _run is not { IsCancellationRequested: false })
+        if (name is "apple1/clearScreen" or "altair/clearScreen" or "osi400/clearScreen"
+            && _run is not { IsCancellationRequested: false })
         {
             NotifyFrame(running: false);
         }
@@ -1196,6 +1198,7 @@ internal sealed partial class DebugSession
             DebugMachines.Vic20 => LaunchVic20(args, loads),
             DebugMachines.C64 => LaunchC64(args, loads),
             DebugMachines.Altair => AltairDebugTarget.Launch(args),
+            DebugMachines.Osi400 => LaunchOsi400(args, loads),
             DebugMachines.Bbc => LaunchBbc(args, loads),
             DebugMachines.Kaypro2 => LaunchKaypro(args),
             DebugMachines.Trs80Model100 => LaunchModel100(args, loads),
@@ -1467,7 +1470,7 @@ internal sealed partial class DebugSession
                 ["supportsSetVariable"] = HasBasicThread,
                 ["supportsSetExpression"] = HasBasicThread,
                 ["supportsGotoTargetsRequest"] = HasBasicThread,
-                ["exceptionBreakpointFilters"] = FilterJson(ExceptionFilters(machine, _contracts is not null, HasBasicThread))
+                ["exceptionBreakpointFilters"] = FilterJson(ExceptionFilters(machine, _contracts is not null, HasBasicThread, Target.Cpu))
 }
         });
 
@@ -1502,6 +1505,15 @@ internal sealed partial class DebugSession
     {
         Apple1DebugTarget target = Apple1DebugTarget.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? (loads ? 0.05 : 0));
+        return target;
+    }
+
+    // The monitor sets up the ACIA as it starts, so a loaded program's output through it reaches the terminal: it runs
+    // briefly first when a program loads.
+    private static IDebugTarget LaunchOsi400(JsonObject args, bool loads)
+    {
+        IDebugTarget target = Osi400Launch.Launch(args);
+        ((IOsi400DebugTarget)target).Boot(args.Double("bootSeconds") ?? (loads ? 0.05 : 0));
         return target;
     }
 

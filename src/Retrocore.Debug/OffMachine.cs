@@ -473,6 +473,7 @@ internal static class OffMachine
             DebugMachines.Vic20 => Vic20DebugTarget.Launch(args),
             DebugMachines.C64 => C64DebugTarget.Launch(args),
             DebugMachines.Altair => AltairDebugTarget.Launch(args),
+            DebugMachines.Osi400 => Osi400Launch.Launch(args),
             DebugMachines.Bbc => BbcDebugTarget.Launch(args),
             DebugMachines.Atari => AtariDebugTarget.Launch(args),
             DebugMachines.Kaypro2 => KayproDebugTarget.Launch(args),

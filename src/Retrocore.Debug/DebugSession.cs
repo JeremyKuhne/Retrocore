@@ -2066,13 +2066,19 @@ internal sealed partial class DebugSession
             IDebugTarget ran = Cpu;
             if (!Execute() || StopOnCaptureOverflow()) { return; }
 
-            // The other CPU's instruction: only its breakpoints can stop the step. While the stepping CPU is idle off
-            // a boundary no instruction of its has finished, so the step neither ends nor meets a breakpoint of its own.
+            // The other CPU's instruction: only its breakpoints can stop the step. An idle CPU off a boundary has
+            // entered a wait rather than reaching its next instruction, so stop without checking that instruction.
             if (!ReferenceEquals(ran, cpu) || !cpu.IsInstructionBoundary)
             {
                 if (Cpu.IsInstructionBoundary && Hit(Cpu.ProgramCounter) is { } other)
                 {
                     Stopped(other);
+                    return;
+                }
+
+                if (ReferenceEquals(ran, cpu) && cpu.IsIdle)
+                {
+                    Stopped("step", threadId: ThreadOf(cpu));
                     return;
                 }
 

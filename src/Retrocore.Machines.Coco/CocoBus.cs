@@ -53,6 +53,9 @@ public sealed partial class CocoBus : IProcessorBus
     private bool _slowAccess;
     private bool _cartLine = true;
 
+    // CART as the RS-232 Pak drives it: high while its ACIA interrupts.
+    private bool _pakCart;
+
     /// <summary>
     ///  Builds the bus for a configuration and its ROMs.
     /// </summary>
@@ -457,23 +460,23 @@ public sealed partial class CocoBus : IProcessorBus
         // The serial input reaches the GIME too, which interrupts as it falls, at a start bit.
         if (SerialPort.Tick(TimeUnits, (Pia1.PortAOutput & 0x02) != 0)) { Gime?.Raise(CocoGime.SerialInterrupt); }
 
-        // A ROM pack ties CART to the Q clock, so CB1 sees an edge every cycle; otherwise the RS-232 Pak's ACIA pulls
-        // it low while it interrupts.
+        // A ROM pack ties CART to the Q clock, so CB1 sees an edge every cycle; otherwise the RS-232 Pak's ACIA holds
+        // it high while it interrupts, as MAME's coco_rs232 has it, and the GIME sees it rise.
+        Rs232Pak?.Acia.Advance(units);
         if (Cartridge is { Autostart: true })
         {
             _cartLine = !_cartLine;
             Pia1.CB1 = _cartLine;
             if (_cartLine) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
         }
-        else if (Rs232Pak is { } pak)
+        else
         {
-            pak.Acia.Advance(units);
-            bool cart = !pak.Acia.Interrupt;
-            if (cart != _cartLine)
+            bool cart = Rs232Pak is { Acia.Interrupt: true };
+            if (cart != _pakCart)
             {
-                _cartLine = cart;
+                _pakCart = cart;
                 Pia1.CB1 = cart;
-                if (!cart) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
+                if (cart) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
             }
         }
 
@@ -492,9 +495,6 @@ public sealed partial class CocoBus : IProcessorBus
         Gime?.Reset();
         DiskController?.Reset();
         Rs232Pak?.Acia.Reset();
-
-        // CART is pulled up while nothing pulls it low.
-        Pia1.CB1 = _cartLine;
         _video?.Reset();
         _video3?.Reset();
         UpdatePia1Inputs();
@@ -554,8 +554,8 @@ public sealed partial class CocoBus : IProcessorBus
         Pia0.PortBInput = columns;
     }
 
-    // PB0 reads the serial port's input. RAMSZ (PIA 1 PB2) is strapped for the RAM chips: low for 4 KB chips, high for 16 KB, and PIA 0's PB6 for
-    // 64 KB chips, which Color BASIC reads to choose the SAM's memory size.
+    // PB0 reads the serial port's input. RAMSZ (PIA 1 PB2) is strapped for the RAM chips: low for 4 KB chips, high
+    // for 16 KB, and PIA 0's PB6 for 64 KB chips, which Color BASIC reads to choose the SAM's memory size.
     private void UpdatePia1Inputs()
     {
         bool sense = _ram.Length switch

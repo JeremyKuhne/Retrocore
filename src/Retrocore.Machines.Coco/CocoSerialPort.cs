@@ -23,14 +23,20 @@ namespace Retrocore.Machines.Coco;
 ///  </para>
 ///  <para>
 ///   What PB0 reads depends on the cable. A serial printer's cable (<see cref="CocoSerialCable.Printer"/>) connects
-///   the printer's busy line, which Color BASIC 1.2 and later wait on before each character and after the last one;
-///   this printer is always ready, so PB0 reads 0. A line's cable (<see cref="CocoSerialCable.Line"/>) connects the
+///   the printer's busy line, which Color BASIC waits on after each character (and 1.2 and later before each one
+///   too); this printer is always ready, so PB0 reads 0. A line's cable (<see cref="CocoSerialCable.Line"/>) connects the
 ///   other end's data: idle at 1, and each character from <see cref="Receive"/> as a start bit, eight data bits and
 ///   a stop bit at <see cref="BaudRate"/>, one after another. The carrier detect pin, on PIA 1's CA1, is not driven.
 ///  </para>
 ///  <para>
 ///   On the CoCo 3 the serial input also reaches the GIME, whose serial interrupt (bit 2 of <c>$FF92</c> and
 ///   <c>$FF93</c>) the bus raises as PB0 falls, at each start bit.
+///  </para>
+///  <para>
+///   The port is the cable and what is at its other end, so the RESET button leaves it: a character being sent
+///   either way goes on, as PA1 returns to a mark. Changing <see cref="BaudRate"/> or <see cref="Cable"/> while a
+///   character is on the line garbles it, as changing the other end's settings would; characters waiting to be
+///   sent stay waiting.
 ///  </para>
 /// </remarks>
 public sealed class CocoSerialPort : ISerialLine

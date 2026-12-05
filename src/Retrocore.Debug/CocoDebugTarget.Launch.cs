@@ -161,7 +161,7 @@ internal sealed partial class CocoDebugTarget
         if (baud is < 50 or > 19_200) { throw new ArgumentException("serialBaud must be 50 to 19200."); }
         machine.Bus.SerialPort.BaudRate = baud;
         if (args.Bool("rs232Pak") ?? false) { machine.Bus.Rs232Pak = new(); }
-                if (args.String("cassette") is { } cassette) { target.Insert(cassette); }
+        if (args.String("cassette") is { } cassette) { target.Insert(cassette); }
         if (disks.Length > WesternDigitalFloppyDiskController.DriveCount)
         {
             throw new ArgumentException("The disk controller has four drives.");

@@ -106,10 +106,10 @@ public class CocoSerialTests
         port.Input.Should().BeTrue("a line idles at a mark");
 
         // The loop's own instructions take 34 cycles a bit, and 8 cycles a turn of the delay; the first sample waits a
-        // bit and a half after the start bit is seen.
+        // bit and a half after the start bit is seen, less the 27 cycles from that read to the first sample's.
         double cyclesPerBit = CocoTiming.ClockHertz / baud;
         int turns = (int)Math.Round((cyclesPerBit - 34) / 8);
-        int firstTurns = (int)Math.Round(((1.5 * cyclesPerBit) - 25) / 8);
+        int firstTurns = (int)Math.Round(((1.5 * cyclesPerBit) - 27) / 8);
         Load(machine, $"""
                     ORCC #$50
                     LDU #${Buffer:X4}
@@ -135,7 +135,7 @@ public class CocoSerialTests
             Value:  .byte 0
             """);
 
-        if (machine.Bus.Gime is { } gime) { machine.Bus.Write(0xFF92, CocoGime.SerialInterrupt); }
+        if (machine.Bus.Gime is not null) { machine.Bus.Write(0xFF92, CocoGime.SerialInterrupt); }
 
         byte[] message = [.. "Hi!"u8, 0x00, 0xFF, 0xA5];
         CocoSerialPort line = port;
@@ -167,6 +167,12 @@ public class CocoSerialTests
         machine.Run(4000);
         port.Input.Should().BeFalse();
         (machine.Bus.Pia1.PortBInput & 0x01).Should().Be(0);
+
+        // Nothing was kept to send once a line is connected.
+        port.Cable = CocoSerialCable.Line;
+        port.CanReceive.Should().BeTrue();
+        machine.Run((ulong)port.CyclesPerCharacter);
+        port.Input.Should().BeTrue();
     }
 
     /// <summary>
@@ -174,10 +180,12 @@ public class CocoSerialTests
     ///  through a loopback, waiting on RDRF; the round trip takes the characters' time at the programmed rate.
     /// </summary>
     /// <param name="model">The model.</param>
+    /// <param name="romPack">Whether a ROM pack that starts itself is in the cartridge slot too.</param>
     [TestMethod]
-    [DataRow(CocoModel.Coco2)]
-    [DataRow(CocoModel.Coco3)]
-    public void Rs232PakRoundTrip(CocoModel model)
+    [DataRow(CocoModel.Coco2, false)]
+    [DataRow(CocoModel.Coco3, false)]
+    [DataRow(CocoModel.Coco2, true)]
+    public void Rs232PakRoundTrip(CocoModel model, bool romPack)
     {
         CocoMachine machine = Boot(model, 12, 11);
         CocoRs232Pak pak = new();
@@ -218,23 +226,29 @@ public class CocoSerialTests
                     STA ,U+
                     DECB
                     BNE Send
+                    INC $3300               ; done
             Done:   BRA Done
             """);
 
+        machine.Bus.Write(0x3300, 0);
+        if (romPack) { machine.Bus.Cartridge = new([0x12], autostart: true); }
         ulong start = machine.Bus.TimeUnits;
-        machine.Run((ulong)(message.Length + 1) * (ulong)CocoTiming.ClockHertz * 10 / 1200);
+        double character = 10 / 1200.0;
+        ulong limit = start + (ulong)(2 * message.Length * character * CocoTiming.TimeRate.Hertz);
+        while (machine.Bus.Peek(0x3300) == 0 && machine.Bus.TimeUnits < limit) { machine.StepCycle(); }
+
+        // Each character waits for the last to come back, so the time is the characters' time on the line, and a
+        // little more for the loop.
+        double seconds = (machine.Bus.TimeUnits - start) / CocoTiming.TimeRate.Hertz;
+        seconds.Should().BeInRange(message.Length * character, message.Length * character * 1.05);
         sent.Should().Equal(message);
         Received(machine, message.Length).Should().Equal(message);
         pak.Device.Held.ToArray().Should().Equal(message);
-
-        // Each character waits for the last to come back, so the time is at least the characters' time on the line.
-        double seconds = (machine.Bus.TimeUnits - start) / CocoTiming.TimeRate.Hertz;
-        seconds.Should().BeGreaterThan(message.Length * 10 / 1200.0);
     }
 
     /// <summary>
-    ///  The pak's interrupt pulls CART low: PIA 1's CB1 flags it on a falling edge, and on a CoCo 3 the GIME's
-    ///  cartridge interrupt is raised. Reading the status lets it go.
+    ///  The pak's interrupt drives CART high: PIA 1's CB1 flags it on the rising edge Color BASIC sets, and on a CoCo 3
+    ///  the GIME's cartridge interrupt is raised. Reading the status lets it go.
     /// </summary>
     /// <param name="model">The model.</param>
     [TestMethod]
@@ -245,7 +259,7 @@ public class CocoSerialTests
         CocoMachine machine = Boot(model, 12, 11);
         CocoRs232Pak pak = new();
         machine.Bus.Rs232Pak = pak;
-        machine.Bus.Write(0xFF23, 0x34);
+        machine.Bus.Write(0xFF23, 0x36);
         machine.Bus.Read(0xFF22);
         if (machine.Bus.Gime is not null) { machine.Bus.Write(0xFF92, CocoGime.CartridgeInterrupt); }
 
@@ -256,13 +270,14 @@ public class CocoSerialTests
 
         pak.Receive(0x41);
         machine.Run(4);
-        (machine.Bus.Pia1.ControlB & 0x80).Should().NotBe(0, "CART fell");
+        (machine.Bus.Pia1.ControlB & 0x80).Should().NotBe(0, "CART rose");
         if (machine.Bus.Gime is { } gime) { (gime.PendingIrq & CocoGime.CartridgeInterrupt).Should().NotBe(0); }
 
         (machine.Bus.Read(0xFF69) & Acia6551.InterruptRequest).Should().NotBe(0);
         machine.Bus.Read(0xFF68).Should().Be(0x41);
         machine.Run(4);
         pak.Acia.Interrupt.Should().BeFalse();
+        machine.Bus.Pia1.CB1.Should().BeFalse("CART fell back");
     }
 
     /// <summary>
@@ -348,6 +363,6 @@ public class CocoSerialTests
         }
 
         while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
-        machine.Processor.Registers = machine.Processor.Registers with { PC = ProgramOrigin };
+        machine.Processor.Registers = machine.Processor.Registers with { PC = ProgramOrigin, CC = 0x50 };
     }
 }

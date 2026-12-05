@@ -109,15 +109,15 @@ record marks, step-rate command boundaries and fifth-index timeout without exter
 **The serial I/O port** (the four-pin DIN, [`CocoSerialPort`](../src/Retrocore.Machines.Coco/CocoSerialPort.cs)) is
 driven bit by bit, as [MAME's `coco.cpp`](https://github.com/mamedev/mame/blob/master/src/mame/trs/coco.cpp) wires
 it: PIA 1's PA1 sends and PB0 receives, at TTL levels where 1 is the idle mark. Color BASIC's `PRINT #-2` and
-`LLIST` time each bit in a loop at the rate in `LPTBTD` (`$95-$96`): 600 baud from power on (88), 1200 with 41 poked
-into `$96`. What PA1 sends is read as a receiver at the other end would read it, at the launch's `serialBaud`
+`LLIST` time each bit in a loop at the rate in `LPTBTD` (`$95-$96`): 600 baud from power on (88, or 87 in Color
+BASIC 1.0 and 1.1), 1200 with 41 poked into `$96`. What PA1 sends is read as a receiver at the other end would read it, at the launch's `serialBaud`
 (600 by default): a fall starts a character, each bit is sampled in its middle, and a character whose stop bit is a
 0 is dropped. Color BASIC 1.0 sends seven data bits, so a receiver of eight sees bit 7 set. The characters go to
 the `serial` device's file (Record).
 
 What PB0 reads is the cable's (`serialCable`). `printer`, the default, is a serial printer's busy line, always
-ready (0): Color BASIC 1.2 and later wait for it before each character, so with nothing there BASIC would wait
-for ever, as the real machine does. `line` is another computer's or a modem's data, idle at a mark: characters
+ready (0): Color BASIC waits for it after each character (1.2 and later before each one too), so with nothing
+there BASIC would wait for ever, as the real machine does. `line` is another computer's or a modem's data, idle at a mark: characters
 given to the port's `Receive` (its `ISerialLine`) arrive as start, data and stop bits at `serialBaud`, for a 6809
 loop that samples PB0 to read. On the CoCo 3, each fall of PB0 (a start
 bit) raises the GIME's serial interrupt (EI2, bit 2 of `$FF92` and `$FF93`). The carrier detect pin, PIA 1's CA1,
@@ -127,8 +127,8 @@ is not driven.
 with `rs232Pak`, is a 6551 ACIA (the shared [`Acia6551`](../src/Retrocore.Machines.Chips/Acia6551.cs)) with a
 1.8432 MHz crystal at `$FF68-$FF6B`, as
 [MAME's `coco_rs232.cpp`](https://github.com/mamedev/mame/blob/master/src/devices/bus/coco/coco_rs232.cpp) has it.
-It clocks characters at its programmed baud rate, and its IRQ pulls CART low: PIA 1's CB1 (an FIRQ when enabled)
-and, on a CoCo 3, the GIME's cartridge interrupt. Its modem inputs are held active, and its 4 KB terminal ROM is not
+It clocks characters at its programmed baud rate, and its interrupt drives CART high, as MAME has it: PIA 1's CB1
+(an FIRQ when enabled, on the rising edge Color BASIC sets) and, on a CoCo 3, the GIME's cartridge interrupt. Its modem inputs are held active, and its 4 KB terminal ROM is not
 fitted. The pak decodes its own addresses rather than the cartridge port's SCS (`$FF40-$FF5F`), which is how it
 works in a Multi-Pak beside the disk controller; Retrocore has no Multi-Pak, so the pak sits beside the disk
 controller and a ROM pack as if in one, and the ROM space stays theirs. What it sends goes to the `rs232` device's

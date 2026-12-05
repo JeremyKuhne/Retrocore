@@ -99,11 +99,12 @@ vertical retrace at line 244. `$FF9C` starts the GIME's own modes' first row at 
 within each row's 256 bytes. A blinking character's blank half hides its underline. The compatible mode's border is
 green or white in graphics, as the color set selects. On composite, `$FF98`'s burst phase bit shifts every hue and
 its monochrome bit shows grays. Two-color graphics whose dots are half a color cycle, the compatible mode's 256 dots
-and the GIME's 256 and 320, show artifact colors on composite, as MAME's MC6847 artifacter mixes them from each pair
-of dots and its neighbors, between the mode's dark and lit palette entries. `artifacts` sets their order; `$FF98`'s
-burst phase bit, which the ROM sets as the alternate color set when F1 is held at reset, swaps it, and the
-monochrome bit turns them off. When the SAM's and the VDG's modes disagree, the SAM sets the row's bytes and the VDG
-how they are drawn, as the GIME does.
+and the GIME's 256 and 320, show artifact colors on composite, each pair of dots colored from itself and its
+neighbors between the mode's dark and lit palette entries by MAME's MC6847 artifacter. MAME artifacts only the
+compatible mode; the GIME's modes, the burst phase swap and the monochrome cutoff are Retrocore's. `artifacts` sets
+their order; `$FF98`'s burst phase bit, which the ROM sets as the alternate color set when F1 is held at reset,
+swaps it, and the monochrome bit turns them off. When the SAM's and the VDG's modes disagree, the SAM sets the row's
+bytes and the VDG how they are drawn, as the GIME does.
 
 Scanned video captures each line as the beam starts it: its border, and in the body its registers, bytes and
 palette. Later writes do not recolor captured lines; a write within a line appears at the next line's capture. This
@@ -200,8 +201,8 @@ The options are:
   without dumps, both are built from the sources;
 - `sdkRoms`: the folder of the ROM sources, such as the repository's, so breakpoints set there bind;
 - `lowercase`: the MC6847T1 VDG on a CoCo 1 or 2;
-- `artifacts`: `blue-red` (the default), `red-blue` or `none`, on a CoCo 3 on the composite monitor, as `$FF98`'s
-  burst phase bit leaves them;
+- `artifacts`: `blue-red` (the default), `red-blue` or `none`; on a CoCo 3, on the composite monitor, with
+  `$FF98`'s burst phase bit clear;
 - `monitor`: `composite` (the default) or `rgb` on a CoCo 3;
 - `gime`: `1986` (the default, MAME's) or `1987` on a CoCo 3, whose timers differ by one count;
 - `cartridge` and `autostart`: a ROM pack image, which takes the slot from the disk controller;

@@ -841,8 +841,9 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     // On composite, two-color graphics whose dots are half a color cycle wide, the compatible mode's 256 dots and the
     // GIME's own 256 and 320 (32 and 40 bytes a row, $FF99 bits 1-0 clear), show artifact colors: as MAME's
     // mc6847.cpp artifacter does it, each pair of dots takes a color from its own and its neighbors' dots, six in
-    // all, mixed between the mode's dark and lit colors. The GIME's 128, 160, 512 and 640-dot modes are left as
-    // their dots are. The artifacts option sets the order with $FF98's burst phase bit clear; the bit, which the
+    // all, mixed between the mode's dark and lit colors. MAME artifacts only the compatible mode; the GIME's 256 and
+    // 320-dot modes have the same dots to a color cycle, so take the same colors. Its 128, 160, 512 and 640-dot modes
+    // are left as their dots are. The artifacts option sets the order with $FF98's burst phase bit clear; the bit, which the
     // CoCo 3's ROM sets as "the alternate color set" when F1 is held at reset, swaps it. The monochrome bit removes
     // the burst, and with it the artifacts.
     private void RenderArtifacts(Span<uint> picture, LineState state, ReadOnlySpan<uint> palette, uint border)

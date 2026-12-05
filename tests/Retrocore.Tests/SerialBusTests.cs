@@ -223,7 +223,7 @@ public class SerialBusTests
         bool atna = address == 9;
         SerialDriveClock clock = new(bus, drive);
         clock.Settle();
-        bus.Low.Should().Be(atna ? SerialLines.Data : SerialLines.None, "drive 9's gate answers ATN released");
+        bus.Low.Should().Be(atna ? SerialLines.Data : SerialLines.None, "only a gate with ATNA set answers ATN released");
 
         // Each change lands between one access and the next sample, so the next microsecond sees it.
         for (int change = 0; change < 2; change++)

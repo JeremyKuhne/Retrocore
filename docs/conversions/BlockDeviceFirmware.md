@@ -49,7 +49,8 @@ ProFile defines cite the Monitor's documents (A2RM78, A2RM79, IIEROM82, IIETRM85
 
 ## Changed since
 
-- Slot 7's disk can go in and come out while the machine runs (media persistence, phase 4), so the slot can be empty
+- The Block Controller's disk can go in and come out while the machine runs (media persistence, phase 4), so the slot
+  can be empty
   as it boots. Its boot ran whatever its failed reads left at $0801; it now checks the first read's carry (block 0's,
   so a one-block image still runs) and, on failure, goes on with the Monitor's startup scan from slot 6
   (`BootFailed`), as the ProFile's `FinishBoot` does, pointing `SlotPointer`/`LOC1` at $C700 first, and stops with

@@ -23,7 +23,7 @@ public sealed class MediaHistoryDamageTests
     // A version id for the damaged manifest, older than any the store makes now.
     private const string DamagedId = "20200101T000000000-0000dead";
 
-    // A file too large to be one of the store's: past 2 GB off Windows, where its file systems keep it sparse; on
+    // A file too large to be one of the store's: past 2 GB off Windows, where its usual file systems keep it sparse; on
     // Windows, where it would take the space, just past the 64 MB the store reads of a manifest.
     private static readonly long Huge = OperatingSystem.IsWindows() ? 64 * 1024 * 1024 + 1 : 3L * 1024 * 1024 * 1024;
 

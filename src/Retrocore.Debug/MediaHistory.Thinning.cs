@@ -157,8 +157,9 @@ internal sealed partial class MediaHistory
     // Removes, under the store lock, each chunk no manifest names that is more than an hour old, and each file left
     // half written that long ago. A manifest that is there but cannot be read now stops the collection, as it may name
     // chunks; one gone since it was listed names none, as does one that is not a JSON object, as one torn by a crash,
-    // is larger than any the store writes, or has a name that cannot be read or is given twice. Any other keeps each chunk its chunks name that can be read, however
-    // damaged its other values, so what a repair could still read back stays.
+    // is larger than any the store writes, or has a name that cannot be read or is given twice. Any other keeps each
+    // chunk its chunks name that can be read, however damaged its other values, so what a repair could still read back
+    // stays.
     private void Collect(FileStream held)
     {
         _ = held;
@@ -215,9 +216,10 @@ internal sealed partial class MediaHistory
         }
     }
 
-    // The chunks a manifest names, read as leniently as they can be: each that is text that can be read, whatever else
-    // in the file is damaged. One name in the manifest given twice, or that cannot be read as text, leaves the whole
-    // object, and so its chunks, unknown: it names none.
+    // The chunks a manifest names, read as leniently as they can be: each that is text that can be read, however
+    // damaged the manifest's other values. A file that is not a JSON object, or larger than any the store writes, names
+    // none. One name in the manifest given twice, or that cannot be read as text, leaves the whole object, and so its
+    // chunks, unknown: it names none.
     private static List<string> Named(string file)
     {
         List<string> named = [];

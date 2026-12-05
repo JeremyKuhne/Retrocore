@@ -1115,7 +1115,8 @@ public class Coco3VideoTests
     /// <summary>
     ///  In the compatible mode, the VDG's mode bits other than the color set take effect at the line's picture, 33 VDG
     ///  clocks (16.5 units) after HS rises: a write whose cycle ends by then changes the line, its border too, and a
-    ///  later one the next line. Here PMODE 4 turns to text, whose border is black.
+    ///  later one the next line. Here PMODE 4 turns to text, whose border is black. MAME's gime.cpp takes these bits
+    ///  as the line's last recording finds them; taking them at the picture's start is Retrocore's simplification.
     /// </summary>
     /// <param name="unit">The unit the write's slow cycle starts at.</param>
     /// <param name="thisLine">Whether the write is in time for the line's picture.</param>
@@ -1227,7 +1228,8 @@ public class Coco3VideoTests
     /// <summary>
     ///  $FF98's lines per row take effect at the line's picture, when the row advances: eight-line rows cut to one
     ///  before the picture start the second row on this line and the third on the next; after it, the second row on
-    ///  the next line.
+    ///  the next line. MAME's gime.cpp takes them as the line's last recording finds them; this is Retrocore's
+    ///  simplification.
     /// </summary>
     /// <param name="unit">The unit the write's slow cycle starts at.</param>
     /// <param name="thisLine">Whether the write is in time for the line's picture.</param>

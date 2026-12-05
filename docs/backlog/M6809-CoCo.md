@@ -104,8 +104,9 @@ extension. [Coco.md](../Coco.md) describes what they emulate. Phase 7 followed:
 Known gaps in what is built:
 
 - **GIME video.** Palette, border and compatible color-set writes show from the beam's dot; `$FF98`, `$FF99`, `$FF9F`
-  and the VDG's other mode bits take effect at the line's picture start, where MAME's `gime.cpp` latches them, but for
-  `$FF98`'s burst phase and monochrome bits, taken as the line starts, where MAME applies them to the whole frame
+  and the VDG's other mode bits take effect at the line's picture start, where MAME's `gime.cpp` takes the GIME's
+  mode, resolution and offset; it takes the lines per row and the VDG's other bits at the line's last recording, and
+  applies `$FF98`'s burst phase and monochrome bits, taken here as the line starts, to the whole frame
   ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are MAME's artifacter in two-color graphics at 256 and 320
   dots, and at 512 and 640 dots in two and four colors, whose dots are a quarter of a color cycle, Retrocore's NTSC
   decode, anchored to the 256-dot colors but not checked against a capture of a real CoCo 3; colored palette entries

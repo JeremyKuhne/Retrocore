@@ -867,7 +867,7 @@ try {
     } else {
         at = "launching the IIe";
         await request("launch", {
-            machine: "apple2", romDirectory: roms, model: "iie-enhanced", stopOnEntry: true,
+            machine: "apple2", model: "iie-enhanced", stopOnEntry: true,
             program: join(root, "artifacts", "iie-sample", "main.bin"),
             debugFile: join(root, "artifacts", "iie-sample", "main.dbg"),
             loadAddress: 0x6000

@@ -7,7 +7,8 @@
 // lowercase arrives in capitals and lists back. From its ROM dumps it also runs a line, lists its own hardware (the
 // language card in slot 0, slot 3 free, no auxiliary memory), debugs AppleSoft on its BASIC thread, and boots a
 // program from a DOS 3.3 disk as the IIe does. The dumps are RETROCORE_IIPLUS_ROMS, or apple2-roms\APPLE II+ under
-// the external-files folder (RETROCORE_CACHE, or %USERPROFILE%\Retrocore).
+// the external-files folder (RETROCORE_CACHE, or %USERPROFILE%\Retrocore), where the debug host finds them itself:
+// the launches ask for them with roms: "dumps", and for the SDK's build with roms: "sdk".
 
 import { startDap } from "./DapClient.mjs";
 import { resolve, join } from "node:path";
@@ -19,10 +20,6 @@ const root = resolve(import.meta.dirname, "..");
 const roms = process.env.RETROCORE_IIPLUS_ROMS
     || join(process.env.RETROCORE_CACHE || join(homedir(), "Retrocore"), "apple2-roms", "APPLE II+");
 const dumps = existsSync(join(roms, "APPLE II+ - 341-0020 - APPLESOFT BASIC AUTOSTART MONITOR F800 - 2716.bin"));
-
-// The launches on the dumps name them; one without romDirectory must run the SDK's ROMs, not the dumps the adapter
-// would otherwise find through this variable.
-delete process.env.RETROCORE_IIPLUS_ROMS;
 
 const { request, event, events, fail, close, failure: failed } = startDap(root);
 const timeout = setTimeout(() => fail(new Error("II Plus DAP integration timed out.")), 60000);
@@ -47,7 +44,7 @@ try {
 
     // Without dumps, the II Plus runs ROMs built from the SDK's sources. A program typed in lowercase through the
     // keyboard's queue arrives in capitals, and LIST shows it and ends at the prompt.
-    await request("launch", { machine: "apple2", model: "iiplus", stopOnEntry: false });
+    await request("launch", { machine: "apple2", model: "iiplus", roms: "sdk", stopOnEntry: false });
     await request("configurationDone");
     await waitFor("APPLE ][", "the II Plus from the SDK's ROMs");
     await waitFor(prompt, "AppleSoft's prompt from the SDK's ROMs");
@@ -61,7 +58,7 @@ try {
         console.log("II Plus DAP passed on the SDK's ROMs: AppleSoft's prompt and a typed program listed back. The rest was skipped: set RETROCORE_IIPLUS_ROMS to the II Plus's chip dumps.");
     } else {
         events.length = 0;
-        await request("launch", { machine: "apple2", model: "iiplus", romDirectory: roms, stopOnEntry: false });
+        await request("launch", { machine: "apple2", model: "iiplus", roms: "dumps", stopOnEntry: false });
         await request("configurationDone");
         await waitFor("APPLE ][", "the II Plus powers on");
         await waitFor(prompt, "AppleSoft's prompt");
@@ -100,7 +97,7 @@ try {
         writeFileSync(basicFile, "REM retrocore applesoft\n    HOME\nagain:\n    PRINT \"HELLO\": GOTO again\n");
         try {
             events.length = 0;
-            await request("launch", { machine: "apple2", model: "iiplus", romDirectory: roms, basic: basicFile, stopOnEntry: true });
+            await request("launch", { machine: "apple2", model: "iiplus", roms: "dumps", basic: basicFile, stopOnEntry: true });
             await request("configurationDone");
             assert.equal((await event("stopped")).reason, "entry");
             assert.equal((await request("stackTrace", { threadId: 2 })).stackFrames[0].name, "10: HOME");
@@ -117,7 +114,7 @@ try {
         writeFileSync(dosSource, ".cpu Mos6502\nStart:\n    lda #$5A\n    sta $07\n    rts\n");
         try {
             events.length = 0;
-            await request("launch", { machine: "apple2", model: "iiplus", romDirectory: roms, stopOnEntry: false,
+            await request("launch", { machine: "apple2", model: "iiplus", roms: "dumps", stopOnEntry: false,
                 speed: "max", sound: "off", source: dosSource, loadAddress: 0x6000, dos: "3.3" });
             const breakpoints = await request("setBreakpoints", { source: { path: dosSource }, breakpoints: [{ line: 4 }] });
             assert.equal(breakpoints.breakpoints[0].verified, true);

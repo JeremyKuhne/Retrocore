@@ -5,7 +5,8 @@
 // The Apple II through the debug adapter: the original Monitor's * prompt and CONTROL-B into Integer BASIC, an
 // Integer BASIC file launched and run, the AppleSoft firmware card in slot 0, and revision 0's board. The dumps are
 // RETROCORE_II_ROMS and RETROCORE_IIPLUS_ROMS, or apple2-roms\APPLE II and apple2-roms\APPLE II+ under the
-// external-files folder (RETROCORE_CACHE, or %USERPROFILE%\Retrocore).
+// external-files folder (RETROCORE_CACHE, or %USERPROFILE%\Retrocore), where the debug host finds them itself: the
+// launches ask for them with roms: "dumps", and for the SDK's build with roms: "sdk".
 
 import { startDap } from "./DapClient.mjs";
 import { resolve, join } from "node:path";
@@ -39,7 +40,7 @@ try {
     await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
 
     // The original Monitor: reset lands at its * prompt, and CONTROL-B starts Integer BASIC.
-    await request("launch", { machine: "apple2", model: "ii", romDirectory: roms, stopOnEntry: false, firmwareCardRoms: plusRoms });
+    await request("launch", { machine: "apple2", model: "ii", roms: "dumps", stopOnEntry: false });
     const document = async () => (await request("retro/basic/document", { base: "retrocore-basic://ii/" })).uri;
     assert.equal(await document(), "retrocore-basic://ii/Program.integer.bas");
     await request("configurationDone");
@@ -71,7 +72,7 @@ try {
     const file = join(root, "artifacts", `ii-${process.pid}.integer.bas`);
     writeFileSync(file, "REM retrocore integer\n10 FOR I=1 TO 3\n20 PRINT I*11\n30 NEXT I\n");
     try {
-        await request("launch", { machine: "apple2", model: "ii", romDirectory: roms, basic: file, stopOnEntry: false });
+        await request("launch", { machine: "apple2", model: "ii", roms: "dumps", basic: file, stopOnEntry: false });
         await request("configurationDone");
         await waitFor("33", "the Integer BASIC program runs");
         await stop();
@@ -79,7 +80,7 @@ try {
         // A line Integer BASIC refuses fails the launch with its message.
         writeFileSync(file, "10 PRINT (\n");
         await assert.rejects(
-            request("launch", { machine: "apple2", model: "ii", romDirectory: roms, basic: file, stopOnEntry: true }),
+            request("launch", { machine: "apple2", model: "ii", roms: "dumps", basic: file, stopOnEntry: true }),
             /ERR/);
     } finally {
         unlinkSync(file);
@@ -88,7 +89,7 @@ try {
     // With the firmware card in from the start, its AppleSoft and Autostart Monitor start the II like a II Plus.
     events.length = 0;
     await request("launch", {
-        machine: "apple2", model: "ii", romDirectory: roms, stopOnEntry: false, slot0: "firmwareCard", firmwareCardRoms: plusRoms
+        machine: "apple2", model: "ii", roms: "dumps", stopOnEntry: false, slot0: "firmwareCard"
     });
     await request("configurationDone");
     await waitFor("]", "AppleSoft from the firmware card");
@@ -96,16 +97,16 @@ try {
 
     // Without dumps, the II runs ROMs built from the SDK's sources: the Autostart Monitor starts Integer BASIC.
     events.length = 0;
-    await request("launch", { machine: "apple2", model: "ii", stopOnEntry: false, monitor: "autostart" });
+    await request("launch", { machine: "apple2", model: "ii", roms: "sdk", stopOnEntry: false, monitor: "autostart" });
     await request("configurationDone");
     await waitFor(">", "Integer BASIC from the SDK's ROMs");
     await stop();
 
     // Programmer's Aid #1 in the D0 socket, from the dump and from the SDK's source: CALL -12288 starts its hi-res
     // graphics, which picks page 1 in HPAG ($0326).
-    for (const romDirectory of [roms, undefined]) {
+    for (const kind of ["dumps", "sdk"]) {
         events.length = 0;
-        await request("launch", { machine: "apple2", model: "ii", romDirectory, stopOnEntry: false, monitor: "autostart", programmersAid: true });
+        await request("launch", { machine: "apple2", model: "ii", roms: kind, stopOnEntry: false, monitor: "autostart", programmersAid: true });
         await request("configurationDone");
         await waitFor(">", "Integer BASIC with Programmer's Aid");
         rows = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
@@ -129,11 +130,11 @@ try {
 
     // The D0 socket is the II's: other models refuse it.
     await assert.rejects(
-        request("launch", { machine: "apple2", model: "iiplus", romDirectory: plusRoms, programmersAid: true }),
+        request("launch", { machine: "apple2", model: "iiplus", programmersAid: true }),
         /programmersAid/);
 
     // Revision 0 and the Autostart Monitor say so in the board's row.
-    await request("launch", { machine: "apple2", model: "ii", romDirectory: roms, stopOnEntry: true, monitor: "autostart", boardRevision: 0 });
+    await request("launch", { machine: "apple2", model: "ii", roms: "dumps", stopOnEntry: true, monitor: "autostart", boardRevision: 0 });
     await request("configurationDone");
     await event("stopped");
     rows = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));

@@ -156,8 +156,8 @@ Code, and normal terminals.
 | Variable | Holds |
 | --- | --- |
 | `RETROCORE_CACHE` | Base folder for cached external files (default `%USERPROFILE%\Retrocore`, shown as `<cache>` below). |
-| `RETROCORE_IIE_ROMS` | Apple IIe CD, EF, and video ROM dumps. Optional for debugging (which otherwise builds from the SDK); required by `AppleSharp` and the IIe chip/oracle tests; `extension`'s full `npm test` uses them when set and otherwise ROMs built from the SDK. |
-| `RETROCORE_IIPLUS_ROMS`, `RETROCORE_II_ROMS` | Apple II Plus and Apple II 2716 chip dumps (defaults `<cache>\apple2-roms\APPLE II+` and `<cache>\apple2-roms\APPLE II`); optional for debugging. |
+| `RETROCORE_IIE_ROMS` | Apple IIe CD, EF, and video ROM dumps (default `<cache>\apple2-roms\APPLE IIe` for the debug host, which also looks there). Optional for debugging, which otherwise builds from the SDK (`roms` chooses); required by `AppleSharp` and the IIe chip/oracle tests; `extension`'s full `npm test` uses the dumps the debug host finds and otherwise ROMs built from the SDK. |
+| `RETROCORE_IIPLUS_ROMS`, `RETROCORE_II_ROMS` | Apple II Plus and Apple II 2716 chip dumps (defaults `<cache>\apple2-roms\APPLE II+` and `<cache>\apple2-roms\APPLE II`, where the debug host also looks); optional for debugging, which otherwise builds from the SDK (`roms` chooses). |
 | `RETROCORE_DISKII_ROMS` | Disk II P5/P6 chip dumps under their `apple2.org.za` names (default `<cache>\disk2-roms`). |
 | `RETROCORE_SUPERDRIVE_ROMS`, `RETROCORE_MOUSE_ROMS` | Apple II 3.5 Disk Controller EPROM and AppleMouse II EPROM dumps for source comparison tests (defaults `<cache>\superdrive-roms` and `<cache>\mouse-roms`). |
 | `RETROCORE_SOFTCARD_DISKS`, `RETROCORE_SOFTCARD3` | SoftCard CP/M disks for the Apple II (default `<cache>\softcard-disks`), and SoftCard /// CP/M Master disk and `softcard3.rom` for the Apple III (default `<cache>\softcard3`). |

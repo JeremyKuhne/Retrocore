@@ -1,9 +1,9 @@
 # Backlog: debugger stepping through waits, holds and stack changes
 
-Status: **designed 2026-12-05; PR 1 (waits) built, PRs 2-5 not yet.** Closed PR #465 ("debugger: stop stepping when a CPU waits", branch
-`agents/debug-idle-stepping`, 7,120 added lines in 40 files) began as one fix and grew, Copilot round by round, into
-caller tracking for every CPU. This plan separates what it fixed into real bugs, each with its smallest fix on main,
-and replaces its step-out heuristics with a stated contract.
+Status: **designed 2026-12-05; PR 1 (waits) built, PRs 2-5 not yet.** Closed PR #465 ("debugger: stop stepping when a
+CPU waits", branch `agents/debug-idle-stepping`, 7,120 added lines in 40 files) began as one fix and grew, Copilot round
+by round, into caller tracking for every CPU. This plan separates what it fixed into real bugs, each with its smallest
+fix on main, and replaces its step-out heuristics with a stated contract.
 
 #465's tests are the evidence. Its 79 added test methods were run against main `c8df533` with its test files copied
 in and no product code: 46 fail on main, 20 pass, 13 need APIs #465 added and could not be compiled, none was skipped,

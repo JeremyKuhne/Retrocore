@@ -9,6 +9,7 @@ using Retrocore.Isa;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -2119,7 +2120,8 @@ internal sealed partial class DebugSession
         // The step pauses where it is, between instructions, as a pause request would; stepping or continuing goes on.
         Stopped(
             "pause",
-            description: "The step did not finish within 1,000,000 instructions and waiting cycles; step or continue to go on.",
+            description: $"The step did not finish within {StepInstructionBudget.ToString("N0", CultureInfo.InvariantCulture)} "
+                + "instructions, waiting or held cycles; step or continue to go on.",
             threadId: ThreadOf(cpu));
     }
 

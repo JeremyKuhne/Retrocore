@@ -158,10 +158,11 @@ breakpoint's condition, hit count and log message apply. The Disassembly view st
 runs a call to its return, step into runs one instruction, and step out returns from the current routine.
 
 A step that puts the CPU into a wait for an interrupt, in `HALT`, `HLT`, `WAI`, `SYNC` or `CWAI` or a routine that
-waits, stops at the wait without running the instruction after it, as the wait may never end. A step that starts in
-a wait runs until an interrupt ends it, and then as it would have; a breakpoint on the instruction after the wait is
-checked once the CPU goes on to it, not while it waits. A step that has not finished within 1,000,000 instructions
-and waiting cycles pauses where it is; stepping or continuing goes on.
+waits, stops at the wait without running the instruction after it, as the wait may never end; so does one on a Model
+100 that switches itself off, which waits for power. A step that starts in a wait runs until the wait ends, and then
+as it would have; a breakpoint on the instruction after the wait is checked once the CPU goes on to it, not while it
+waits. A step that has not finished within 1,000,000 instructions, waiting or held cycles pauses where it is;
+stepping or continuing goes on.
 
 Continuing or stepping from a breakpoint moves on without stopping at it again. A data breakpoint, or a scanline
 breakpoint, stops between instructions, before the next instruction's breakpoints are checked; continuing

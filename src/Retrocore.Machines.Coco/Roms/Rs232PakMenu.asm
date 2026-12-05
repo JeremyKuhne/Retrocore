@@ -164,7 +164,8 @@ PlaceCallText:
     puls a,b,x,pc
 .endproc
 
-;; Prints a character once the printer is ready (<PrintReceived::Send>), or stops when a key is pressed.
+;; Prints a character once the printer is ready (<PrintReceived::Send>), or stops when a key is pressed. A key with no
+;; code (<KEY_NONE>) does not stop it but takes the character's place, so $7F, a DEL, is printed.
 ;; In: A = the character
 ;; Out: zero = clear when a key stopped it, with A = the key
 ;; Keeps: B, X, Y, U
@@ -177,7 +178,7 @@ PlaceCallText:
     bra PrintReceived::Send
 .endproc
 
-;; Checks that the printer is ready: its busy line, PIA 1's PB0, must read ready four times in a row, two bit times
+;; Checks that the printer is ready: its busy line, PIA 1's PB0, must read ready four times in a row, a bit time
 ;; apart.
 ;; Out: carry = set when it is busy
 ;; Keeps: A, B, X, Y, U

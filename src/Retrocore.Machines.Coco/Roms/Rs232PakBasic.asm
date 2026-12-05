@@ -100,10 +100,11 @@
     lbra ResetToBasic
 .endproc
 
-;; BASIC's console output while LLIST sends a program: sends the character and shows it, and leaves BASIC's printer
-;; column at 0 after a carriage return. BASIC's own output of the character is skipped.
+;; BASIC's console output while LLIST sends a program: sends the character and shows it, and sets BASIC's printer
+;; column to the character less 13, 0 after a carriage return. BASIC's own output of the character is skipped.
 ;; In: A = the character
-;; Keeps: A, B, X, Y, U
+;; Out: A = the character less 13
+;; Keeps: B, X, Y, U
 .proc SendBasicOutput
     sty ,s                          ; in place of the return into BASIC's output, which is skipped
     ldy WorkPointer
@@ -243,9 +244,10 @@ LlistText:
 
 ;; Dials the phone number on a Modem II, in eight bits without parity.
 ;;
-;; It sends * until the modem echoes it, with a C between tries, then D, the number with each * as P, a pause, and
-;; X. A key pressed while it waits stops it. The duplex is set from the word length meanwhile, a slip that leaves the
-;; menu's D full after seven bits and half after eight; the word length and parity come back afterwards.
+;; It sends * until the modem echoes it, with a C between tries, then D, the number with each * as P, and X, each
+;; followed by a wait. A key pressed while it waits for the echo stops it. The word length and parity come back
+;; afterwards, but the duplex is set from the word length, a slip: after eight bits it is half, and after seven it is
+;; $20, which the terminal takes as full but the menu neither shows nor steps with D until the terminal starts again.
 ;; Keeps: A, B, X, Y, U
 .proc Dial
     pshs a,b,x,u

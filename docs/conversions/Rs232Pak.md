@@ -24,7 +24,7 @@ the menu's keys and modes and the program's start, in prose only.
   packets and pages, the menu with the review and the printer, the BASIC and machine code transfers with the Modem
   II's dialing, and the keyboard, buffer and terminal loop.
 - D2. The work area, which Y points into past its first 17 bytes, is the scope `Work` of offset constants (UPPER_SNAKE, as
-  values), not a `.struct`: its fields run from -$10 to $4E, and a structure cannot start below zero. Each file
+  values), not a `.struct`: its fields run from -$10 to $53, and a structure cannot start below zero. Each file
   that uses it has `.using Work`.
 - D3. The BASIC RAM and hardware it uses are Color BASIC's names from `ColorBasicEquates.asm`, which the root
   includes with `ColorBasicEntries.asm`, so their links resolve as in Disk BASIC. The bytes of page 1 it takes over
@@ -33,9 +33,9 @@ the menu's keys and modes and the program's start, in prose only.
   `ClearPage::Fill`, `PrintReceived::Send`, `SelectPage::AtAddress`, `SkipToPacketEnd::Check`,
   `ReceiveBasic::Reset`, `Terminal::CheckMode`). `PrintCharacter` returns through `ScreenToAscii::Done`, an RTS,
   as the original does.
-- D5. Quirks are documented, not fixed: `ParseNumber` misses some overflows; the menu's graphics picture ended by a
+- D5. Quirks are documented, not fixed: `ParseNumber` misses some overflows; a host's ESC G M picture ended by a
   control character other than ESC leaves semigraphics on, through the '4' `StartAcia` leaves in A; `Dial` sets the
-  duplex from the word length; after the control key with BREAK the receiver's interrupt stays off; and two bytes at
+  duplex from the word length, which after seven bits the menu neither shows nor steps; after the control key with BREAK the receiver's interrupt stays off; and two bytes at
   `$CFFE` are unused.
 - D6. The menu's option records are written with an `Option` macro and `LabelOffset` for the labels, whose offsets
   count from `Labels`, the second character of `BasicProgramLabel`, as the program's `LEAX` does.

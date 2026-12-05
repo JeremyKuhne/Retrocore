@@ -20,7 +20,7 @@ AciaData = $FF68
 AciaStatus = $FF69
 
 ;; The ACIA's command register: bits 5 to 7 the parity, bit 3 and 2 the transmitter's interrupt and RTS (or a break),
-;; bit 1 the receiver's interrupt off, and bit 0 DTR, without which the ACIA neither sends nor interrupts.
+;; bit 1 the receiver's interrupt off, and bit 0 DTR, without which the ACIA neither receives nor interrupts.
 AciaCommand = $FF6A
 
 ;; The ACIA's control register: bit 7 two stop bits, bits 5 and 6 the word length, bit 4 the baud rate from its own
@@ -270,8 +270,8 @@ CHECKSUM = 0
 ;; The communications mode, the menu's Z: a MODE_ code.
 MODE = $01
 
-;; The duplex: 0, half, which shows what is typed, or nonzero ($FF from the menu), full, which leaves it to the host's
-;; echo.
+;; The duplex: 0, half, which shows what is typed, or nonzero ($FF from the menu, $20 after <Dial>), full, which leaves
+;; it to the host's echo.
 DUPLEX = $02
 
 ;; The parity, as the ACIA's command register's parity bits: the menu's P.
@@ -351,7 +351,7 @@ PHONE_NUMBER = $26
 ;; Nonzero to show PLACE CALL once the page to forward is stored.
 PLACE_CALL = $3F
 
-;; The byte after the receive buffer: the bottom of the string space below the work area.
+;; The byte after the receive buffer: the work area's first byte, where BASIC's string space now ends.
 BUFFER_END = $40
 
 ;; The starting address of machine code to send or receive, as up to five digits and a zero.

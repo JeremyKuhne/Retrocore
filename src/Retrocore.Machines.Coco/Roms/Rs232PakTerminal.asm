@@ -37,7 +37,8 @@
 ;; and the control key with BREAK sends a break while BREAK and the down arrow are held, after which the receiver's
 ;; interrupt stays off until the ACIA is started again; none of these gives a key. Letters are made upper case unless
 ;; <Work::LOWERCASE> allows lower case. When no key is pressed, the cursor blinks every 256 scans.
-;; Out: A = the code and zero = clear for a key; zero = set and A kept for none
+;; Out: A = the code and zero = clear for a key; zero = set for none, with A kept, or A = <KEY_NONE> for a key with no
+;;   code
 ;; Keeps: B, X, Y, U
 .proc ReadKey
     pshs a,b,x,u
@@ -79,7 +80,7 @@
     ldb #3
     mul
     cmpd #KEY_TABLE_SIZE
-    bge None                        ; SHIFT's own row
+    bge None                        ; SHIFT and the keys after BREAK
     addb MODIFIERS,y
     leau d,x
     pulu a

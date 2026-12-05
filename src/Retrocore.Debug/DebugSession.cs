@@ -579,8 +579,10 @@ internal sealed partial class DebugSession
             CancelPhysicalInput();
             // A reset abandons every call in progress, even where it keeps the stack pointer and RAM, as the 8080's does.
             // The BBC Micro's shifted BREAK boots its disk or tape.
+            bool keepsInstruction = Target.ResetKeepsInstruction;
             if (args.Bool("shift") == true && Target is BbcDebugTarget bbc) { bbc.ShiftReset(); }
             else { Target.Reset(); }
+            if (!keepsInstruction) { _dataHits.Clear(); }
             Target.CallStack.Reset();
             Pascal?.Reset();
             _pascalFrames = null;
@@ -2045,7 +2047,7 @@ internal sealed partial class DebugSession
         for (int count = 0; count < 1_000_000;)
         {
             IDebugTarget ran = Cpu;
-            bool pendingOther = !ReferenceEquals(ran, cpu) && !cpu.IsInstructionBoundary;
+            bool ranOther = !ReferenceEquals(ran, cpu);
             int? cardResets = (cpu as SoftCardDebugTarget)?.Card.Resets;
             IDebugTarget? held = Held(cpu) ? cpu : Held(ran) ? ran : null;
             if (held is not null)
@@ -2060,7 +2062,11 @@ internal sealed partial class DebugSession
                 previouslyHeld = null;
             }
 
-            if (!Execute(out bool released, stopAt: pendingOther ? cpu : null) || StopOnCaptureOverflow()) { return; }
+            if (!Execute(out bool released, out bool completedOther, stopAt: ranOther ? cpu : null) || StopOnCaptureOverflow())
+            {
+                return;
+            }
+
             if (heldSince is { } startHeld
                 && Target.MachineTicks - startHeld >= Target.MachineHertz * 5
                 && held is not null
@@ -2076,8 +2082,7 @@ internal sealed partial class DebugSession
             // the step; a device hold must release, and release alone is not an instruction.
             bool idleWait = ReferenceEquals(Cpu, ran) && ran.IsWaiting && !ran.InInstruction;
             bool reset = cpu is SoftCardDebugTarget card && card.Card.Resets != cardResets;
-            bool completedOther = pendingOther && cpu.IsInstructionBoundary && !reset;
-            if (reset || (!ReferenceEquals(ran, cpu) && !completedOther) || !cpu.IsInstructionBoundary || idleWait || released)
+            if (reset || (ranOther && !completedOther) || !cpu.IsInstructionBoundary || idleWait || released)
             {
                 if (Cpu.IsInstructionBoundary
                     && !Cpu.IsWaiting
@@ -2164,9 +2169,10 @@ internal sealed partial class DebugSession
     // response, which counts as an instruction, and an indexed bit instruction together stay under 64.
     private const int InstructionCycleBudget = 64;
 
-    private bool Execute(out bool released, bool allowMediaSkip = false, IDebugTarget? stopAt = null)
+    private bool Execute(out bool released, out bool completedOther, bool allowMediaSkip = false, IDebugTarget? stopAt = null)
     {
         released = false;
+        completedOther = false;
         Invalidate();
 
         // Pasted keys go in as the machine runs, whether continuing or stepping.
@@ -2192,6 +2198,7 @@ internal sealed partial class DebugSession
         // Once the 6502 starts an instruction beside the Z80, its line counts the Apple's cycles from there, each as it
         // ends, as the 6502's own steps do; the Z80's line counts the rest of its instruction's T-states (_z80Tail).
         bool hostLine = false;
+        bool otherStarted = stopAt is { IsInstructionBoundary: false, IsIdle: false };
         List<(BreakpointState Breakpoint, string Description)> dataHits = DataHits(cpu);
 
         for (int count = 0; count < InstructionCycleBudget; count++)
@@ -2257,6 +2264,8 @@ internal sealed partial class DebugSession
             int resets = cpu is SoftCardDebugTarget cardCpu ? cardCpu.Card.Resets : 0;
             instruction |= cpu.StepCycle();
             CountZ80Tail();
+            if (stopAt is { IsInstructionBoundary: false, IsIdle: false }) { otherStarted = true; }
+            else if (otherStarted && stopAt is { IsInstructionBoundary: true }) { completedOther = true; }
             if (host is { IsInstructionBoundary: false, IsIdle: false } && hostBoundary is { } hostAddress)
             {
                 // The 6502's stack has not moved on its response's first cycle, which pushes nothing.
@@ -2321,7 +2330,7 @@ internal sealed partial class DebugSession
             if (responding && cpu.IsInstructionBoundary) { return true; }
 
             // The requested CPU may finish beside this one, which can still be in the middle of its instruction.
-            if (stopAt is { IsInstructionBoundary: true }) { return true; }
+            if (completedOther) { return true; }
 
             // A Z80 that handed the bus back mid-instruction, as a 16-bit store to the switch does, waits there.
             if (cpu is SoftCardDebugTarget { Card.Running: false }) { return true; }
@@ -2561,7 +2570,7 @@ internal sealed partial class DebugSession
 
                             if (!canAdvance) { break; }
                             first = false;
-                            if (!Execute(out _, allowMediaSkip)) { return; }
+                            if (!Execute(out _, out _, allowMediaSkip)) { return; }
                         }
 
                         if (token.IsCancellationRequested) { return; }

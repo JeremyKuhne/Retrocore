@@ -264,17 +264,18 @@ try {
     const resume = (await top(1)).instructionPointerReference;
     await request("setInstructionBreakpoints", { breakpoints: [{ instructionReference: resume }] });
 
-    // A data breakpoint on the Z80's switch write stops the Z80's thread first, as the write is the Z80's; the 6502's
-    // breakpoint is next.
+    // The Z80's watch waits for its instruction to finish. If the 6502 reaches its breakpoint during the handoff,
+    // that stop comes first; continuing then reports the pending Z80 watch at the Z80's instruction boundary.
     const handBackWatch = await request("dataBreakpointInfo", { name: "z80:$E400", asAddress: true });
     await request("setDataBreakpoints", { breakpoints: [{ dataId: handBackWatch.dataId, accessType: "write" }] });
     await request("continue", { threadId: 4 });
-    await stoppedOn("data breakpoint", 4);
-    await request("setDataBreakpoints", { breakpoints: [] });
-    await request("continue", { threadId: 1 });
     frame = await stoppedOn("instruction breakpoint", 1);
     assert.equal(frame.instructionPointerReference, resume);
     await request("setInstructionBreakpoints", { breakpoints: [] });
+    await request("continue", { threadId: 1 });
+    frame = await stoppedOn("data breakpoint", 4);
+    assert.equal(frame.instructionPointerReference, "z80:0x0103");
+    await request("setDataBreakpoints", { breakpoints: [] });
 
     // A Z80 call counts the Z80's T-states, which stop while the 6502 has the bus, and a 6502 call the Apple's cycles,
     // the Z80's time among them, each on its own CPU's stack. The Z80's call hands the bus to the 6502, which the

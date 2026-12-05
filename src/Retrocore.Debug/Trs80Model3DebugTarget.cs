@@ -108,6 +108,9 @@ internal sealed partial class Trs80Model3DebugTarget
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
+    public bool ResetKeepsInstruction => true;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   Drive select's wait bit holds the Z80 until the disk controller asks for data or finishes, which can take

@@ -112,6 +112,9 @@ internal sealed partial class Trs80DebugTarget
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
+    public bool ResetKeepsInstruction => true;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  The machine runs as fast as it can while the cassette plays or records, unless the launch asks not to.
     /// </remarks>

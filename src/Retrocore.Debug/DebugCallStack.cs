@@ -20,7 +20,8 @@ internal sealed class DebugCallStack : IDebugCallStack
 {
     private readonly Func<int> _currentStack;
     private readonly Func<int, byte, byte> _readStack;
-    private readonly List<(ProcessorRegisters Caller, ushort Return, byte Stack, int Depth, bool Interrupt, int Page, bool Visible)> _calls = [];
+    private readonly List<(ProcessorRegisters Caller, ushort Return, byte Stack, int Depth, bool Interrupt, int Page, bool Visible, ulong Identity)> _calls = [];
+    private ulong _nextIdentity;
     private ProcessorRegisters _beforeInstruction;
     private ProcessorRegisters? _beforeInterrupt;
     private byte _opcode;
@@ -168,24 +169,28 @@ internal sealed class DebugCallStack : IDebugCallStack
     }
 
     /// <inheritdoc/>
-    public (ushort Address, int StackPointer)? ReturnTarget()
+    public (ushort Address, int StackPointer)? ReturnTarget() =>
+        TrackedReturnTarget() is { } target ? (target.Address, target.StackPointer) : null;
+
+    /// <inheritdoc/>
+    public (ushort Address, int StackPointer, ulong Identity)? TrackedReturnTarget()
     {
         Prune();
         for (int i = _calls.Count - 1; i >= 0; i--)
         {
-            if (_calls[i].Visible) { return (_calls[i].Return, _calls[i].Caller.StackPointer); }
+            if (_calls[i].Visible) { return (_calls[i].Return, _calls[i].Caller.StackPointer, _calls[i].Identity); }
         }
 
         return null;
     }
 
     /// <inheritdoc/>
-    public bool HasReturnTarget(ushort address, int stackPointer)
+    public bool HasReturnTarget(ulong identity)
     {
         Prune();
         foreach (var call in _calls)
         {
-            if (call.Return == address && call.Caller.StackPointer == stackPointer) { return true; }
+            if (call.Identity == identity) { return true; }
         }
 
         return false;
@@ -369,7 +374,7 @@ internal sealed class DebugCallStack : IDebugCallStack
     private void Push(ProcessorRegisters caller, byte stack, ushort returnAddress, bool interrupt)
     {
         _depth += interrupt ? 3 : 2;
-        _calls.Add((caller, returnAddress, stack, _depth, interrupt, _page, true));
+        _calls.Add((caller, returnAddress, stack, _depth, interrupt, _page, true, _nextIdentity++));
         _visibleCalls++;
     }
 
@@ -381,9 +386,11 @@ internal sealed class DebugCallStack : IDebugCallStack
 
             // A call deeper than the stack has returned; reading the stack, which has no side effects, waits for one
             // that may still be there.
-            bool returned = call.Depth > _depth || _depth - call.Depth >= 256;
+            bool overwritten = _depth - call.Depth >= 256;
+            bool returned = call.Depth > _depth || overwritten;
             if (returned)
             {
+                if (overwritten) { ResetCount++; }
                 if (call.Visible) { _visibleCalls--; }
                 _calls.RemoveAt(i);
             }

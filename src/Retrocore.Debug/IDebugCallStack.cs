@@ -39,10 +39,15 @@ internal interface IDebugCallStack
     (ushort Address, int StackPointer)? ReturnTarget();
 
     /// <summary>
-    ///  Tests whether a previously observed caller is still tracked, even if its return address was rewritten.
+    ///  Gets the innermost return target and an identity that distinguishes its frame from later calls.
     /// </summary>
-    /// <param name="address">The original return address.</param>
-    /// <param name="stackPointer">The caller's stack pointer.</param>
+    /// <returns>The target and frame identity, or null when no call is tracked.</returns>
+    (ushort Address, int StackPointer, ulong Identity)? TrackedReturnTarget();
+
+    /// <summary>
+    ///  Tests whether a caller's frame is still tracked, even if its return address was rewritten.
+    /// </summary>
+    /// <param name="identity">The frame identity returned by <see cref="TrackedReturnTarget"/>.</param>
     /// <returns>Whether the frame's bounds are still tracked.</returns>
-    bool HasReturnTarget(ushort address, int stackPointer);
+    bool HasReturnTarget(ulong identity);
 }

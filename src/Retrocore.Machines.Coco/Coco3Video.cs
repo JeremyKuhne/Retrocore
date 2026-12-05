@@ -26,13 +26,15 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   The compatible mode (INIT0 bit 7) is latched as each field starts. Each line is captured as it starts: its border,
 ///   and in the body the GIME's video registers, PIA 1's VDG mode bits, the SAM's mode, the line within its character
-///   row, the bytes it shows, and the palette. Writes through the bus within a line to the palette, the border or
-///   $FF98, and in the compatible mode to PIA 1's VDG mode bits, are kept with the dot the beam reached, up to 32 a
-///   line, and show from there; other registers, and writes past the 32nd, take effect at the next line's capture.
-///   Colors are the palette's 6-bit values, shown as a composite or an RGB monitor would show them. The frame shows
-///   lines -4 to 244, the field before's last four and this field's to the retrace; its width is 640 dots inside a
-///   32-dot border. Wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) fill the 640 dots, and the others,
-///   like the compatible modes, the middle 512.
+///   row, the bytes it shows, and the palette. Writes through the bus within a line that change a palette entry, the
+///   border ($FF9A) in the GIME's modes, or the color set (PIA 1's CSS bit) in the compatible mode, the writes gime.cpp
+///   records the line up to, are kept with the dot the beam reached, up to 32 a line, and show from there. Other
+///   registers, and changes past the 32nd, take effect at the next line's capture; gime.cpp applies the GIME's mode,
+///   resolution and offset up to the start of the line's picture, and $FF98's burst phase and monochrome bits to the
+///   whole frame. Colors are the palette's 6-bit values, shown as a composite or an RGB monitor would show them. The
+///   frame shows lines -4 to 244, the field before's last four and this field's to the retrace; its width is 640 dots
+///   inside a 32-dot border. Wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) fill the 640 dots, and the
+///   others, like the compatible modes, the middle 512.
 ///  </para>
 ///  <para>
 ///   The behavior is MAME's <c>gime.cpp</c> (BSD-3-Clause, copyright holders Nathan Woods; mamedev/mame master at
@@ -55,8 +57,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private const int Never = int.MaxValue;
     private const int MaximumWrites = 32;
     private const int BorderWrite = 16;
-    private const int ModeWrite = 17;
-    private const int VdgWrite = 18;
+    private const int ColorSetWrite = 17;
 
     // The composite monitor's colors for the 64 values, 0xRRGGBB, from gime.cpp's get_composite_color.
     private static readonly uint[] s_composite =
@@ -101,6 +102,9 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private readonly int[] _writes = new int[CocoTiming.Coco3LinesPerField * MaximumWrites];
     private readonly byte[] _writeCounts = new byte[CocoTiming.Coco3LinesPerField];
     private readonly uint[] _segment = new uint[640 + (2 * BorderX)];
+    private readonly byte[] _beamPalette = new byte[16];
+    private byte _beamBorder;
+    private bool _beamColorSet;
     private int _unit;
     private int _line;
     private Coco3Scan _scan;
@@ -354,10 +358,8 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         if (!_rgb && _artifacts != CocoArtifactColors.None) { RenderArtifacts(picture, state, palette, border); }
     }
 
-    // Draws, from each write's dot to the line's end, the line as the writes so far leave it. As gime.cpp records
-    // them, palette entries, the border and the burst phase and monochrome bits change at the dot; in the
-    // compatible mode, so do the VDG's mode bits, as the MC6847 draws each sample in its mode. The GIME's own modes
-    // keep the format and bytes the line started with, as gime.cpp keeps a line's fetch.
+    // Draws, from each write's dot to the line's end, the line as the writes so far leave it: a palette entry, the
+    // border, or in the compatible mode the VDG's color set, as gime.cpp flushes its record of the line before each.
     private void DrawWrites(Span<uint> row, int line, LineState state, ReadOnlySpan<byte> bytes, bool body)
     {
         Span<byte> raw = stackalloc byte[16];
@@ -373,8 +375,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
             byte value = (byte)(write >> 16);
             if (kind < 16) { raw[kind] = value; }
             else if (kind == BorderWrite) { state = state with { Border = value }; }
-            else if (kind == ModeWrite) { state = state with { Mode = (byte)((state.Mode & 0xCF) | (value & 0x30)) }; }
-            else if (state.Legacy) { state = state with { VdgMode = value }; }
+            else { state = state with { VdgMode = (byte)((state.VdgMode & 0xF7) | value) }; }
 
             for (int entry = 0; entry < 16; entry++) { palette[entry] = Color(raw[entry], state.Mode); }
             uint border = BorderColor(state.Legacy, state.VdgMode, state.Border, state.Mode);
@@ -384,8 +385,10 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     }
 
     /// <summary>
-    ///  Records a write to a register the picture shows, at the dot the beam reaches as the write's cycle ends:
-    ///  the palette, the border, <c>$FF98</c>, or PIA 1's VDG mode bits.
+    ///  Records a write that changes what the rest of the line shows, at the dot the beam reaches as the write's cycle
+    ///  ends: a palette entry, the border (<c>$FF9A</c>) in the GIME's modes, or the color set (PIA 1's CSS bit) in
+    ///  the compatible mode. These are the writes gime.cpp flushes its record of the line for, and like it, a write
+    ///  that leaves the value as it was is not kept.
     /// </summary>
     /// <param name="address">The register's address.</param>
     /// <param name="units">The write cycle's time units.</param>
@@ -397,45 +400,36 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         {
             kind = address & 0x0F;
             value = _gime.Palette(kind);
+            if (value == _beamPalette[kind]) { return; }
+            _beamPalette[kind] = value;
         }
         else if (address == 0xFF9A)
         {
+            if (_scan.Legacy) { return; }
             kind = BorderWrite;
             value = _gime.Border;
-        }
-        else if (address == 0xFF98)
-        {
-            kind = ModeWrite;
-            value = _gime.VideoMode;
+            if (value == _beamBorder) { return; }
+            _beamBorder = value;
         }
         else
         {
-            kind = VdgWrite;
-            value = _bus.VideoMode;
-            if (!_scan.Legacy || value == LastVdgMode()) { return; }
+            if (!_scan.Legacy) { return; }
+            bool colorSet = (_bus.VideoMode & 0x08) != 0;
+            if (colorSet == _beamColorSet) { return; }
+            _beamColorSet = colorSet;
+            kind = ColorSetWrite;
+            value = colorSet ? (byte)0x08 : (byte)0;
         }
 
         // Dots from the line's start, as gime.cpp's update_border places them: the picture starts 46 VDG clocks
-        // (23 units) after HS rises in the GIME's narrow modes, 33 in the compatible mode, at the frame's dot 96;
-        // a unit is eight dots.
+        // (23 units) after HS rises in the GIME's narrow modes, and 33 (16.5 units) in the compatible mode, at the
+        // frame's dot 96; a unit is eight dots.
         int x = ((_unit + units) * 8) - (_scan.Legacy ? 36 : 88);
         if (x >= _segment.Length) { return; }
         int count = _writeCounts[_line];
         if (count == MaximumWrites) { return; }
         _writes[(_line * MaximumWrites) + count] = Math.Max(x, 0) | (kind << 10) | (value << 16);
         _writeCounts[_line] = (byte)(count + 1);
-    }
-
-    // PIA 1's VDG mode bits as the line's writes so far leave them.
-    private byte LastVdgMode()
-    {
-        for (int index = _writeCounts[_line] - 1; index >= 0; index--)
-        {
-            int write = _writes[(_line * MaximumWrites) + index];
-            if (((write >> 10) & 0x1F) == VdgWrite) { return (byte)(write >> 16); }
-        }
-
-        return _lines[_line].VdgMode;
     }
 
     private void NextLine()
@@ -468,7 +462,15 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         _body[_line] = body;
         _lineBorders[_line] = BorderColor(_scan.Legacy);
         _writeCounts[_line] = 0;
-        for (int index = 0; index < 16; index++) { _lineRawPalettes[(_line * 16) + index] = _gime.Palette(index); }
+        for (int index = 0; index < 16; index++)
+        {
+            byte color = _gime.Palette(index);
+            _lineRawPalettes[(_line * 16) + index] = color;
+            _beamPalette[index] = color;
+        }
+
+        _beamBorder = _gime.Border;
+        _beamColorSet = (_bus.VideoMode & 0x08) != 0;
         if (!body)
         {
             _lines[_line] = new LineState

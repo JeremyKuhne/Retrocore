@@ -107,13 +107,14 @@ set when F1 is held at reset, swaps it, and the monochrome bit turns them off. W
 disagree, the SAM sets the row's bytes and the VDG how they are drawn, as the GIME does.
 
 Scanned video captures each line as the beam starts it: its border, and in the body its registers, bytes and
-palette. A write within a line to the palette, the border or `$FF98`'s burst phase and monochrome bits, and in the
-compatible mode to the VDG's mode bits, shows from the dot the beam has reached as the write's cycle ends, as MAME's
-`gime.cpp` records them, so mid-line palette splits show where they happen; a line keeps up to 32. Other registers,
-such as the GIME's mode, resolution and offset, take effect at the next line, as the GIME keeps a line's fetch. The
-frame shows the beam's lines from four before the field's first to the retrace at line 244. Unscanned rendering
-builds a field from the current registers, memory and palette. Captured lines are replaced as the next field scans
-them.
+palette. A write within a line that changes a palette entry, the border (`$FF9A`) in the GIME's modes, or the color
+set (CSS) in the compatible mode shows from the dot the beam has reached as the write's cycle ends, as MAME's
+`gime.cpp` records them, so mid-line palette splits show where they happen; a line keeps up to 32. Other registers
+take effect at the next line: `$FF98`, the VDG's other mode bits, and the GIME's resolution and offset, which MAME
+applies up to the start of the line's picture, and `$FF98`'s burst phase and monochrome bits, which it applies to
+the whole frame. The frame shows the beam's lines from four before the field's first to the retrace at line 244.
+Unscanned rendering builds a field from the current registers, memory and palette. Captured lines are replaced as
+the next field scans them.
 
 ### The disk controller
 

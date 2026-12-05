@@ -77,7 +77,7 @@ public sealed partial class CocoBus
         else if (address is >= 0xFF90 and < 0xFFC0)
         {
             Gime3.Write(address, value);
-            if (address is >= 0xFFB0 or 0xFF98 or 0xFF9A) { Coco3Video?.Written(address, CycleUnits()); }
+            if (address is >= 0xFFB0 or 0xFF9A) { Coco3Video?.Written(address, CycleUnits()); }
         }
         else if (address is >= 0xFFC0 and < 0xFFE0)
         {

@@ -11,8 +11,9 @@ namespace Retrocore.Perf;
 /// <summary>
 ///  Measures the CoCo 3's video: scanning a field, which captures each line as the beam starts it, through the
 ///  bus's tick, which also steps the keyboard, cassette and sound; and drawing a scanned frame on composite. The
-///  GIME shows 320 x 225 at 16 colors, the compatible mode's 32-column text, or its 256-dot two-color graphics
-///  (PMODE 4), with and without artifact colors, which only PMODE 4 shows.
+///  GIME shows 320 x 225 at 16 colors, alone or with a palette split in every line but the field's first, which
+///  only drawing sees; the compatible mode's 32-column text; or its 256-dot two-color graphics (PMODE 4), with and
+///  without artifact colors, which only PMODE 4 shows.
 /// </summary>
 [MemoryDiagnoser]
 public class Coco3VideoBenchmarks
@@ -23,7 +24,7 @@ public class Coco3VideoBenchmarks
 
     /// <summary>
     ///  Gets or sets what is shown: <c>gime</c>, <c>text</c> or <c>pmode4</c>, or <c>splits</c>, the GIME's
-    ///  graphics with a palette write in the middle of every line.
+    ///  graphics with a palette write that changes entry 0 in the middle of every line but the field's first.
     /// </summary>
     [Params("gime", "text", "pmode4", "splits")]
     public string Mode { get; set; } = "gime";
@@ -70,11 +71,12 @@ public class Coco3VideoBenchmarks
         ScanField();
         if (Mode == "splits")
         {
-            // A field with a palette write through the bus 60 units into each line, so every line draws twice.
+            // A palette write through the bus 60 units into each line after the first, so those lines draw twice; the
+            // field's first line is captured again as the loop ends.
             for (int line = 0; line < CocoTiming.Coco3LinesPerField; line++)
             {
                 machine.Bus.Tick(60);
-                machine.Bus.Write(0xFFB0, (byte)(line & 0x3F));
+                machine.Bus.Write(0xFFB0, (byte)(0x20 | (line & 0x1F)));
                 machine.Bus.Tick(CocoTiming.UnitsPerLine - 60);
             }
         }

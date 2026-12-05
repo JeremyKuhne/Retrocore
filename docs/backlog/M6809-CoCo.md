@@ -103,10 +103,11 @@ extension. [Coco.md](../Coco.md) describes what they emulate. Phase 7 followed:
 
 Known gaps in what is built:
 
-- **GIME video.** Palette, border, `$FF98` and compatible VDG mode writes show from the beam's dot; the GIME's
-  mode, resolution and offset registers take effect at the next line ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are drawn in two-color graphics of 256 and 320
-  dots, not in the GIME's 512 and 640-dot two-color modes, whose dots are a quarter of a color cycle: neither MAME
-  nor a measurement read here gives their colors.
+- **GIME video.** Palette, border and compatible color-set writes show from the beam's dot; `$FF98`, the other VDG
+  mode bits and the GIME's resolution and offset take effect at the next line, where MAME applies the GIME's up to
+  the start of the line's picture ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are drawn in two-color
+  graphics of 256 and 320 dots, not in the GIME's 512 and 640-dot two-color modes, whose dots are a quarter of a
+  color cycle: neither MAME nor a measurement read here gives their colors.
 - **GIME interrupts.** Tested against MAME's `gime.cpp` (`CocoGimeTests`), with the 1986 and 1987 timers as the
   `gime` option; the MAME comparison, `Coco3GimeTimerAndBordersMatchMame`, has not yet been run, for want of MAME
   here. The slow timer counts lines as they start where MAME times line lengths from the write, and the keyboard

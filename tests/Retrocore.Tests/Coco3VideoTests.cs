@@ -812,10 +812,11 @@ public class Coco3VideoTests
     }
 
     /// <summary>
-    ///  On composite, a $FF98 write within a line changes the burst phase from the beam's dot.
+    ///  A $FF98 write within a line, such as the burst phase bit on composite, takes effect at the next line: MAME's
+    ///  gime.cpp applies the burst phase to the whole frame, and this records it with each line.
     /// </summary>
     [TestMethod]
-    public void ABurstPhaseWriteShowsFromTheBeamsDot()
+    public void ABurstPhaseWriteTakesEffectAtTheNextLine()
     {
         CocoMachine machine = Machine(rgb: false);
         CocoGime gime = Gime(machine);
@@ -829,9 +830,61 @@ public class Coco3VideoTests
         bus.Write(0xFF98, 0xA0);
         bus.Tick(CocoTiming.UnitsPerLine);
         uint[] frame = Render(machine);
+        At(frame, 575, 34).Should().Be(Abgr(0x004C00));
+        At(frame, 64, 35).Should().Be(Abgr(0x5A0E5A));
+    }
+
+    /// <summary>
+    ///  A write that leaves its value as it was is not kept, as gime.cpp flushes only for a change, so a line that
+    ///  rewrites a palette entry many times still shows a later change at its dot.
+    /// </summary>
+    [TestMethod]
+    public void WritesThatChangeNothingAreNotKept()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x02);
+        SetPalette(gime, 0, 0x00);
+        bus.Ram.Fill(0x00);
+        Video(machine).Reset();
+        bus.Tick(30 * CocoTiming.UnitsPerLine);
+        for (int write = 0; write < 40; write++) { bus.Write(0xFFB0, 0x00); }
+        bus.Tick(60);
+        bus.Write(0xFFB0, 0x3F);
+        bus.Tick(CocoTiming.UnitsPerLine);
+        uint[] frame = Render(machine);
         int x = (62 * 8) - 88 - 32;
-        At(frame, x - 1, 34).Should().Be(Abgr(0x004C00));
-        At(frame, x, 34).Should().Be(Abgr(0x5A0E5A));
+        At(frame, x - 1, 34).Should().Be(Rgb(0x00));
+        At(frame, x, 34).Should().Be(Rgb(0x3F));
+    }
+
+    /// <summary>
+    ///  In the compatible mode, only the color set changes at the beam's dot; the VDG's other mode bits, and
+    ///  <c>$FF9A</c>, which the compatible mode's border does not show, take effect at the next line.
+    /// </summary>
+    [TestMethod]
+    public void CompatibleModeBitsOtherThanTheColorSetTakeEffectAtTheNextLine()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF90, 0x80);
+        SetPalette(gime, 8, 0x12, 0x00);
+        SetPalette(gime, 12, 0x24, 0x09);
+        SetVdgMode(bus, 0xF0);
+        SetSamMode(bus, 6);
+        bus.Ram.Fill(0x00);
+        Video(machine).Reset();
+        bus.Tick((30 * CocoTiming.UnitsPerLine) + 40);
+        bus.Write(0xFF22, 0x00);
+        bus.Write(0xFF9A, 0x3F);
+        bus.Tick(CocoTiming.UnitsPerLine);
+        uint[] frame = Render(machine);
+        At(frame, 575, 34).Should().Be(Rgb(0x12), "still PMODE 4's dark color");
+        At(frame, 640, 34).Should().Be(Rgb(0x12), "still the graphics border");
+        At(frame, 640, 35).Should().Be(Rgb(0x00), "the text border, black, on the next line");
     }
 
     private static CocoMachine Machine(bool rgb = true, CocoArtifactColors artifacts = CocoArtifactColors.BlueRed) =>

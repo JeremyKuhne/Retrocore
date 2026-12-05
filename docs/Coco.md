@@ -91,10 +91,21 @@ in a branch it never takes), interrupts, toggles the blink and reloads; zero sto
 `$FF92` or `$FF93` raises it. Unlike MAME, whose slow timer runs in line lengths from the write, the slow input counts
 the lines as they start.
 
-Scanned video captures the active line's registers, bytes and palette at its start. Later palette writes do
-not recolor captured lines; a write within a line appears at the next line's capture. This is scanline fidelity,
-not dot-by-dot palette timing. Unscanned rendering uses current memory and palette; the outer border still
-uses the current border register. Captured lines are replaced as the next field scans them.
+The GIME's video follows MAME's `gime.cpp`. Its wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) are
+640 dots across and the others 512, centered like the compatible modes; two colors at 128 or 160 bytes a row show
+as four. The lines-per-field bits start the body after 25, 23 or 8 lines of border and end it after 192, 200 or
+225; their fourth setting ends neither, so a field begun in it is all border and a body it is set in runs on to
+the vertical retrace at line 244. `$FF9C` starts the GIME's own modes' first row at its line; `$FF9F`'s offset wraps within each row's
+256 bytes. A blinking character's blank half hides its underline. The compatible mode's border is green or white
+in graphics, as the color set selects. On composite, `$FF98`'s burst phase bit shifts every hue and its
+monochrome bit shows grays. When the SAM's and the VDG's modes disagree, the SAM sets the row's bytes and the VDG
+how they are drawn, as the GIME does.
+
+Scanned video captures each line as the beam starts it: its border, and in the body its registers, bytes and
+palette. Later writes do not recolor captured lines; a write within a line appears at the next line's capture.
+This is scanline fidelity, not dot-by-dot timing. The frame shows the beam's lines from four before the field's
+first to the retrace at line 244. Unscanned rendering builds a field from the current registers, memory and palette. Captured
+lines are replaced as the next field scans them.
 
 ### The disk controller
 

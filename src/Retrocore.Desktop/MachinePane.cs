@@ -1094,9 +1094,53 @@ internal sealed class MachinePane : ScrollViewer
             "Which machine to start?");
 
         if (picked?.Value is not { } chosen) { return; }
+
+        // What it starts with: itself, or a file of the kind it takes, as the extension's second quick pick asks.
+        IReadOnlyList<StartChoice> choices = MachineCatalog.StartChoices(chosen);
+        StartChoice? with = choices[0];
+        if (choices.Count > 1)
+        {
+            QuickPickItem<StartChoice>? kind = await _window.Pick(
+                [.. choices.Select(choice => new QuickPickItem<StartChoice>
+                {
+                    Label = choice.Label,
+                    Description = choice.Formats.Count == 0 ? null : string.Join(" ", choice.Formats.Select(format => "." + format)),
+                    Detail = choice.Detail,
+                    Value = choice,
+                })],
+                $"Start {chosen.Label}",
+                "Start it with what?");
+
+            with = kind?.Value;
+        }
+
+        if (with is null) { return; }
+        string? path = null;
+        if (with.Kind != StartKind.Machine)
+        {
+            IReadOnlyList<IStorageFile> files = await _window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = $"Start {chosen.Label} with {with.Label.ToLowerInvariant()}",
+                AllowMultiple = false,
+                FileTypeFilter = Filters(with.Kind switch
+                {
+                    StartKind.Disk => "Disk images",
+                    StartKind.Tape => "Tape images",
+                    StartKind.Cartridge => "Cartridge images",
+                    _ => "Executables",
+                }, with.Formats),
+            });
+
+            if (files.Count == 0 || files[0].TryGetLocalPath() is not { } local) { return; }
+            path = local;
+        }
+
+        JsonObject? configuration = null;
+        Try(() => configuration = MachineCatalog.Configuration(chosen, with.Kind, path));
+        if (configuration is null) { return; }
         await Release("starting another machine", () =>
         {
-            _session.Switch(MachineCatalog.Configuration(chosen), saved: null);
+            _session.Switch(configuration, saved: null);
             _session.Start();
         });
     }

@@ -204,7 +204,7 @@ What the extension's views and panel do, the desktop app does, with the extensio
 | Extension | Retrocore Desktop |
 | --- | --- |
 | The Machine view: the machine with its model and state, its settings, its hardware slot by slot, the BASIC program's summary, and Switch to Another Machine while off | The same rows, from the same `HardwareRow`s and catalog; the machine's icon is the extension's, lit while it runs |
-| Switch Machine, the off machine's settings (changed while off, keeping the cards and media added, as `changesFrom` does), Start This Machine, Start Machine, Reset Saved Machine | The same, with the catalog ported from `machines.ts`; the machine starts and stops in the window, Restart and Stop being the machine row's actions while it runs (the debug toolbar's in VS Code) |
+| Switch Machine, the off machine's settings (changed while off, keeping the cards and media added, as `changesFrom` does), Start This Machine, Start Machine, Reset Saved Machine | The same, with the catalog ported from `machines.ts`; the machine starts and stops in the window, Restart and Stop being the machine row's actions while it runs (the debug toolbar's in VS Code); Start Machine starts it with a disk, a tape, a cartridge or an executable ([phase 3](#phase-3-machine-files-and-media)) |
 | Add Card and Remove Card, a card's switches as check boxes | The same, through `HardwareAction`, with the cards `hardware.ts` offers |
 | The Drives view: controllers, drives with their summary, details and activity colours, Insert Media, Record to, Eject, Write Protect, Allow Writes, Save to Its Image, Save Disk As | The same, through `DeviceAction`, with the system's file pickers |
 | The saved machine, restored when it starts again | Kept in `settings.json` under `desktop.machine` and `desktop.machineState` until machine files replace it; a recording is a changed tape, which switching and resetting the saved machine ask about as they do a changed disk; the Model 100's RAM image is written when it stops or the app closes, as a debug session's is when it ends |
@@ -244,10 +244,31 @@ What the views turned up:
 The app opens and writes `.machine.retrocore` files and shares settings, the recovery journal and the history, as
 those plans' phases land. This is where the two hosts are tested against each other.
 
-Starting a machine with media, as the extension's Start Machine does, is part of this phase: the machine picker offers
-no tape, cartridge or disk of the user's to start with on any machine, though the hosts run those launch options from a
-`--machine` configuration. The 64's tapes and cartridges (phase C4h of the [Commodore plan](Commodore.md)) are the
-newest to want it, beside the VIC-20's, the Atari's and the Color Computer's.
+**Starting a machine with media, built 2026-12-05.** Start Machine asks, after the machine, what to start it with, as
+the extension's second quick pick does: **Just the machine**, then **An executable**, **A cartridge**, **A disk image**
+and **A tape**, each only where the machine takes one, with the extension's details (an Atari's cartridge takes BASIC's
+slot, the 64's goes in the expansion port, a BBC Micro boots its disk as SHIFT-BREAK does). The file chooser offers the
+machine's formats for it, and a file of any other extension is refused with the ones it takes, as some systems' choosers
+let any file through. `MachineCatalog.Configuration(machine, kind, path)` makes the launch options
+`startFlow.ts`'s `setupConfiguration` does: an Apple II's disk is its `diskImage` (a `.d13` installing the 13-sector
+Disk II), any other's the first of its `disks`, which a BBC Micro `boot`s; a tape goes in `cassette`, or the PETs'
+`cassette1`; a cartridge in `cartridge`, with `basicCartridge: "none"` on the Atari; an executable in `executable`. The
+configuration is named for the machine and the file, such as `Commodore 64: game.crt`, and its settings refuse what the
+file needs gone, as the extension's do: a machine started with disks keeps its drives, and an Atari started with a
+cartridge keeps BASIC out of its slot.
+
+The formats are a second copy of `machines.ts`'s (`diskFormats`, `tapeFormats`, `tapeOption`, `cartridgeFormats` and
+`executableFormats`), as the Desktop's catalog already is of its choices: `DesktopStartMediaTests` reads that file and
+fails when the two differ, and checks `startFlow.ts` still maps them as the Desktop does. A single source both hosts
+read, a JSON file `machines.ts` imports, waits on the extension's build taking files from outside `src`.
+
+Not offered, as the Desktop's host builds machines through `OffMachine.Build`, which does not run them: a **program**
+(`program`, which the debug session loads and starts), a **source** file or a **BASIC** file, which need the debugger's
+assembly and loading. A Commodore `.prg` starts as a tape, which `LOAD` reads. Not checked here: the GUI itself, which
+the tests cannot drive (the picks and the file chooser were not opened; the configurations they make were built into
+machines); the Model 100's, the Tandy 102's and the PET 4032's drives, which need the user's ROMs (the 4040's MAME
+set) to be built. Left for later: a machine kept with a file that has since gone fails to build as the app starts,
+as a `--machine` configuration's did before; starting with `--machine` sets it aside.
 
 ### Phase 4: Linux and macOS
 

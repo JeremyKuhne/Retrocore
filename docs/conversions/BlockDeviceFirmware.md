@@ -50,13 +50,12 @@ ProFile defines cite the Monitor's documents (A2RM78, A2RM79, IIEROM82, IIETRM85
 ## Changed since
 
 - The Block Controller's disk can go in and come out while the machine runs (media persistence, phase 4), so the slot
-  can be empty
-  as it boots. Its boot ran whatever its failed reads left at $0801; it now checks the first read's carry (block 0's,
-  so a one-block image still runs) and, on failure, goes on with the Monitor's startup scan from slot 6
-  (`BootFailed`), as the ProFile's `FinishBoot` does, pointing `SlotPointer`/`LOC1` at $C700 first, and stops with
-  the II's original Monitor. It defines the Monitor's names it uses as the ProFile does (`SlotPointer`, `LOC1`,
-  `Startup::PowerUp::NextSlot`, `OPCODE_LDY_IMMEDIATE`, with the same `Inherit:` and `Also:`). The driver at $C740
-  and the trailer are unchanged; `BlockControllerRomTests` pins the new bytes.
+  can be empty as it boots. Its boot ran whatever its failed reads left at $0801; it now checks the first read's carry
+  (block 0's, so a one-block image still runs) and, on failure, goes on with the Monitor's startup scan from slot 6
+  (`BootFailed`), as the ProFile's `FinishBoot` does, pointing `SlotPointer`/`LOC1` at $C700 first, and stops with the
+  II's original Monitor. It defines the Monitor's names it uses as the ProFile does (`SlotPointer`, `LOC1`,
+  `Startup::PowerUp::NextSlot`, `OPCODE_LDY_IMMEDIATE`, with the same `Inherit:` and `Also:`). The driver at $C740 and
+  the trailer are unchanged; `BlockControllerRomTests` pins the new bytes.
 - The card is now named the Retrocore Block Controller: its file is `BlockController.rom.asm` (the `BlockController`
   SDK module), its generated C# type `BlockControllerRom` and its driver `BlockControllerDriver`, all named for the
   card rather than its slot (the table below). They are the SDK's own names from before Retrocore shipped, so no

@@ -94,7 +94,8 @@ cycle: lines (63.7 µs) or 279 ns ticks, two each fast cycle. It underflows afte
 (`GimeRevision`, the `gime` option; MAME has only the 1986 GIME, its 1987 count in a branch it never takes), interrupts,
 toggles the blink and reloads; zero stops it, and then changing its enable in `$FF92` or `$FF93` raises it. The slow
 input counts the lines as they start, so a load's first count comes at the next line's start wherever in its line the
-load fell, unless the load's own cycle reaches it, when the first count comes at the line after: Tandy's [service manual](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Color%20Computer%203%20Service%20Manual%20(Tandy).pdf)
+load fell, unless the load's own cycle reaches it, and then at the line after. Tandy's
+[service manual](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Color%20Computer%203%20Service%20Manual%20(Tandy).pdf)
 (SHA-256 `5c4c82d1b825daacf861be097d93d0a0eff78fbdf394234d4adb06df0cfd3c29`) says "The input clock is either
 14 MHz or horizontal sync, as selected by TINS" (page 12). MAME's slow timer instead runs in line lengths from the
 write; neither its comments nor its history cite a measurement for that. Which edge of horizontal sync counts, and
@@ -147,16 +148,17 @@ VDG clocks (23 time units) after HS rises in the GIME's narrow modes, 30 in its 
 mode. So the GIME's mode, lines per row, resolution and horizontal offset, the VDG's mode bits, the SAM's mode and the
 bytes the line shows change the line when a write's cycle ends by then, and the next line when later. MAME's
 `gime.cpp` takes `$FF98`'s graphics bit, `$FF99`'s resolution and `$FF9F` there too, as it records the line before any
-later change to them; it takes the lines per row as its first recording of the line's picture finds them, and in the
-compatible mode the VDG's other mode bits and the SAM's mode as each recording finds them, each at the line's end
-unless a write recorded the line sooner. Taking those at the picture's start is a simplification, as is the compatible
-mode's border taking the VDG's mode the picture does. `$FF98`'s burst phase and monochrome bits are taken as the line
-starts, with its color burst, where MAME applies them to the whole frame. The video base (`$FF9D-$FF9E`) is latched as
-each field starts, as MAME's `new_frame` latches it. A write within a line that changes a palette entry, the border
-(`$FF9A`) in the GIME's modes, or the color set (CSS) in the compatible mode shows from the dot the beam has reached
-as the write's cycle ends, so mid-line palette splits show where they happen, as in MAME, which places the border and
-color set at the dot too, but a palette change at the start of the byte being fetched; a line keeps up to 32. The
-frame shows the beam's lines from four before the field's first to the retrace at line 244.
+later change to them; in the GIME's modes it takes the lines per row as its first recording of the line's picture
+finds them, and in the compatible mode the lines per row, the VDG's other mode bits and the SAM's mode as each
+recording finds them, each at the line's end unless a write recorded the line sooner. Taking those at the picture's
+start is a simplification, as is the compatible mode's border taking the VDG's mode the picture does. `$FF98`'s burst
+phase and monochrome bits are taken as the line starts, with its color burst, where MAME applies them to the whole
+frame. The video base (`$FF9D-$FF9E`) is latched as each field starts, as MAME's `new_frame` latches it. A write
+within a line that changes a palette entry, the border (`$FF9A`) in the GIME's modes, or the color set (CSS) in the
+compatible mode shows from the dot the beam has reached as the write's cycle ends, so mid-line palette splits show
+where they happen, as in MAME, which places the border and color set at the dot too, but a palette change at the start
+of the byte being fetched; a line keeps up to 32. The frame shows the beam's lines from four before the field's first
+to the retrace at line 244.
 Unscanned rendering builds a field from the current registers, memory and palette. Captured lines are replaced as
 the next field scans them.
 

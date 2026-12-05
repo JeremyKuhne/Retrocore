@@ -1228,8 +1228,8 @@ public class Coco3VideoTests
     /// <summary>
     ///  $FF98's lines per row take effect at the line's picture, when the row advances: eight-line rows cut to one
     ///  before the picture start the second row on this line and the third on the next; after it, the second row on
-    ///  the next line. MAME's gime.cpp takes them as its first recording of the line's picture finds them; this is Retrocore's
-    ///  simplification.
+    ///  the next line. MAME's gime.cpp takes them as its first recording of the line's picture finds them; this is
+    ///  Retrocore's simplification.
     /// </summary>
     /// <param name="unit">The unit the write's slow cycle starts at.</param>
     /// <param name="thisLine">Whether the write is in time for the line's picture.</param>

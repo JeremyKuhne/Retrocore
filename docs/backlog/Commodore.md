@@ -925,7 +925,7 @@ screen.
 - Left: the XOR gate's pull is stamped with its drive's access, so with two drives, one running in the same microsecond
   sees the other's answer to a change of ATN a cycle late, when nothing else, its own pulls included, holds DATA low
   then. The bus working out the gates itself from ATN as it changes would fix it, and would change the VIC-20's drives
-  too.
+  too (done: "After C2: the ATN acknowledge on the bus", below).
 - Defender of the Crown loads to Cinemaware's title (`DefenderOfTheCrownLoads`), and Rambo III's PAL first side to its
   attract mode with its score table whole (`RamboIiiLoadsItsScoreTable`), whose first rank came through lost before.
   Both fail on the old timing. The earlier survey ran Rambo III's NTSC disk on PAL.
@@ -963,6 +963,26 @@ coming on), so a run repeats.
   against 5.29, 3% slower but within the container's noise (the loading runs spread from 4.42 to 5.56).
 - PGO: not refreshed. The profile's corpus includes the 64's 1541 loads, which run the changed loop; training needs
   Windows x64, which wasn't available, so the profile stays as it was.
+
+**After C2: the ATN acknowledge on the bus (2026-12-05).** Each drive's XOR gate of ATN and ATNA, which pulls DATA,
+was worked out by the drive as it ran, from ATN as it stood then, and its pull stamped with that drive's access. So
+with two drives, one running later in the same microsecond, which samples the bus half a cycle before that access,
+saw the other's answer to a change of ATN a cycle late, when nothing else held DATA low; and a drive saw its own
+answer only from its next cycle.
+- Now the bus works the gates out itself whenever the lines or a drive's ATNA change: a port made with
+  `SerialBus.Attach(answersAtn: true)` carries ATNA (`SerialPort.AtnAcknowledge`), and `SerialBus.Update` adds DATA
+  while ATN held and some gate's ATNA differ. A gate's answer to ATN is stamped with the access that changed ATN, and
+  to ATNA with the drive's own, so every device, the drive itself included, sees it as the lines change. The drive
+  carries VIA 1's PB1, PB3 and PB4 to its port together (`SerialPort.Drive`), only when VIA 1's outputs change, no
+  longer every cycle.
+- `SerialBusTests.DrivesSeeEachOthersAtnAcknowledgeAtOnce`: two drives on a bus, on a ROM of its own that sets ATNA on
+  drive 9 only, each running first in turn: each sees ATN pulled and drive 8's answer together, and ATN let go and
+  drive 9's answer together, in the microsecond whose sample follows the change. It fails on `main`'s code.
+- The VIC-20's drives change too: the VIC-20 doesn't set the bus's times, so its reads see the lines as they are, and
+  a drive's answer is now on the bus as soon as the VIC-20's VIA changes ATN, not from the drive's next microsecond.
+  The kernal waits a millisecond after pulling ATN before it looks at DATA, so it sees no difference.
+- RESULTS
+- PGO: PGO_NOTE
 
 #### C3. ROM sources
 

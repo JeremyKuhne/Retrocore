@@ -32,11 +32,21 @@ public sealed class SerialBus
     /// <summary>
     ///  Connects a device.
     /// </summary>
-    /// <returns>The device's port, all lines released.</returns>
-    public SerialPort Attach()
+    /// <param name="answersAtn">
+    ///  Whether the device answers ATN in hardware, through a gate the bus works out
+    ///  (<see cref="SerialPort.AnswersAtn"/>).
+    /// </param>
+    /// <returns>The device's port, all lines released and ATNA clear.</returns>
+    public SerialPort Attach(bool answersAtn = false)
     {
-        SerialPort port = new(this);
+        SerialPort port = new(this, answersAtn);
         _ports.Add(port);
+        if (answersAtn)
+        {
+            // With ATNA clear, the gate answers ATN if it is already held.
+            Update();
+        }
+
         return port;
     }
 
@@ -59,18 +69,37 @@ public sealed class SerialBus
     /// <remarks>
     ///  <para>
     ///   Devices read the lines far more often than they change them, so the bus keeps their combination, made again
-    ///   whenever a port's lines change or a port leaves.
+    ///   whenever a port's lines or ATNA change or a port leaves.
+    ///  </para>
+    ///  <para>
+    ///   It includes the pulls of the drives' ATN acknowledge gates, worked out from ATN in the same change, so a
+    ///   gate's answer to ATN is stamped with the access that changed ATN.
     ///  </para>
     /// </remarks>
     public SerialLines Low => _low;
 
     /// <summary>
-    ///  Combines the ports' lines again, after one changed or left.
+    ///  Combines the ports' lines again, with the ATN acknowledge gates' answers, after one changed or left.
     /// </summary>
     internal void Update()
     {
         SerialLines low = SerialLines.None;
         foreach (SerialPort port in _ports) { low |= port.Low; }
+
+        // The gates aren't clocked: each follows ATN as it is now, pulling DATA while ATN held and ATNA differ.
+        if ((low & SerialLines.Data) == 0)
+        {
+            bool atn = (low & SerialLines.Atn) != 0;
+            foreach (SerialPort port in _ports)
+            {
+                if (port.AnswersAtn && port.AtnAcknowledge != atn)
+                {
+                    low |= SerialLines.Data;
+                    break;
+                }
+            }
+        }
+
         if (low == _low)
         {
             return;
@@ -107,6 +136,7 @@ public sealed class SerialBus
     /// <summary>
     ///  Gets the lines some device pulls low as a device samples them through its port at <see cref="ReadTime"/>: as
     ///  they were before the changes stamped after it, with its own port's pulls, which its pins drive, as they are.
+    ///  Its ATN acknowledge gate isn't its pins: the gate's answer is on the bus from when ATN or ATNA changed.
     /// </summary>
     /// <param name="port">The sampling device's port.</param>
     /// <returns>The lines low.</returns>

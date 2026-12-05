@@ -70,7 +70,7 @@ public sealed partial class CocoBus : IProcessorBus
             _rom3 = roms.Coco3.ToArray();
             _floating = _rom3[0x7FFF];
             Gime = new(configuration.GimeRevision);
-            _video3 = new(this, Gime, configuration.RgbMonitor);
+            _video3 = new(this, Gime, configuration.RgbMonitor, configuration.ArtifactColors);
             VideoOutput = _video3;
         }
         else

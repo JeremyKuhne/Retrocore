@@ -92,19 +92,23 @@ in a branch it never takes), interrupts, toggles the blink and reloads; zero sto
 the lines as they start.
 
 The GIME's video follows MAME's `gime.cpp`. Its wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) are
-640 dots across and the others 512, centered like the compatible modes; two colors at 128 or 160 bytes a row show
-as four. The lines-per-field bits start the body after 25, 23 or 8 lines of border and end it after 192, 200 or
-225; their fourth setting ends neither, so a field begun in it is all border and a body it is set in runs on to
-the vertical retrace at line 244. `$FF9C` starts the GIME's own modes' first row at its line; `$FF9F`'s offset wraps within each row's
-256 bytes. A blinking character's blank half hides its underline. The compatible mode's border is green or white
-in graphics, as the color set selects. On composite, `$FF98`'s burst phase bit shifts every hue and its
-monochrome bit shows grays. When the SAM's and the VDG's modes disagree, the SAM sets the row's bytes and the VDG
+640 dots across and the others 512, centered like the compatible modes; two colors at 128 or 160 bytes a row show as
+four. The lines-per-field bits start the body after 25, 23 or 8 lines of border and end it after 192, 200 or 225;
+their fourth setting ends neither, so a field begun in it is all border and a body it is set in runs on to the
+vertical retrace at line 244. `$FF9C` starts the GIME's own modes' first row at its line; `$FF9F`'s offset wraps
+within each row's 256 bytes. A blinking character's blank half hides its underline. The compatible mode's border is
+green or white in graphics, as the color set selects. On composite, `$FF98`'s burst phase bit shifts every hue and
+its monochrome bit shows grays. Two-color graphics whose dots are half a color cycle, the compatible mode's 256 dots
+and the GIME's 256 and 320, show artifact colors on composite, as MAME's MC6847 artifacter mixes them from each pair
+of dots and its neighbors, between the mode's dark and lit palette entries. `artifacts` sets their order; `$FF98`'s
+burst phase bit, which the ROM sets as the alternate color set when F1 is held at reset, swaps it, and the
+monochrome bit turns them off. When the SAM's and the VDG's modes disagree, the SAM sets the row's bytes and the VDG
 how they are drawn, as the GIME does.
 
 Scanned video captures each line as the beam starts it: its border, and in the body its registers, bytes and
-palette. Later writes do not recolor captured lines; a write within a line appears at the next line's capture.
-This is scanline fidelity, not dot-by-dot timing. The frame shows the beam's lines from four before the field's
-first to the retrace at line 244. Unscanned rendering builds a field from the current registers, memory and palette. Captured
+palette. Later writes do not recolor captured lines; a write within a line appears at the next line's capture. This
+is scanline fidelity, not dot-by-dot timing. The frame shows the beam's lines from four before the field's first to
+the retrace at line 244. Unscanned rendering builds a field from the current registers, memory and palette. Captured
 lines are replaced as the next field scans them.
 
 ### The disk controller
@@ -196,7 +200,8 @@ The options are:
   without dumps, both are built from the sources;
 - `sdkRoms`: the folder of the ROM sources, such as the repository's, so breakpoints set there bind;
 - `lowercase`: the MC6847T1 VDG on a CoCo 1 or 2;
-- `artifacts`: `blue-red` (the default), `red-blue` or `none`;
+- `artifacts`: `blue-red` (the default), `red-blue` or `none`, on a CoCo 3 on the composite monitor, as `$FF98`'s
+  burst phase bit leaves them;
 - `monitor`: `composite` (the default) or `rgb` on a CoCo 3;
 - `gime`: `1986` (the default, MAME's) or `1987` on a CoCo 3, whose timers differ by one count;
 - `cartridge` and `autostart`: a ROM pack image, which takes the slot from the disk controller;

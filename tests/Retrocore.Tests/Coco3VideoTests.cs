@@ -286,7 +286,7 @@ public class Coco3VideoTests
     }
 
     /// <summary>
-    ///  No body starts once field sync's retrace has begun, even if the lines-per-field bits leave the never-ending
+    ///  No body starts once the vertical retrace has begun at line 244, even if the lines-per-field bits leave the never-ending
     ///  top border for one that has ended.
     /// </summary>
     [TestMethod]
@@ -588,8 +588,89 @@ public class Coco3VideoTests
         Render(machine).Should().AllSatisfy(pixel => (pixel >> 24).Should().Be(0xFF));
     }
 
-    private static CocoMachine Machine(bool rgb = true) =>
-        new(new() { Model = CocoModel.Coco3, RgbMonitor = rgb }, CocoRoms.ForCoco3(new byte[CocoRoms.Coco3Size]));
+    /// <summary>
+    ///  On composite, the compatible mode's 256-dot two-color graphics show artifact colors, by MAME's mc6847.cpp
+    ///  artifacter: a lit-then-dark pattern is blue in the blue-red order and red in the red-blue, $FF98's burst phase
+    ///  bit swaps them, and solid runs stay their own colors.
+    /// </summary>
+    /// <param name="artifacts">The artifacts option.</param>
+    /// <param name="mode">$FF98.</param>
+    /// <param name="value">Each byte of the row.</param>
+    /// <param name="expected">The color in the row's middle, 0xRRGGBB.</param>
+    [TestMethod]
+    [DataRow(CocoArtifactColors.BlueRed, 0x00, 0xAA, 0x0080FF)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x00, 0x55, 0xFF8000)]
+    [DataRow(CocoArtifactColors.RedBlue, 0x00, 0xAA, 0xFF8000)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x20, 0xAA, 0xFF8000)]
+    [DataRow(CocoArtifactColors.RedBlue, 0x20, 0xAA, 0x0080FF)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x00, 0xFF, 0xFFFFFF)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x00, 0x00, 0x000000)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x10, 0xAA, 0xFFFFFF)]
+    [DataRow(CocoArtifactColors.None, 0x00, 0xAA, 0xFFFFFF)]
+    public void CompatibleTwoColorGraphicsShowArtifacts(CocoArtifactColors artifacts, int mode, int value, int expected)
+    {
+        CocoMachine machine = Machine(rgb: false, artifacts);
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF90, 0x80);
+        gime.Write(0xFF98, (byte)mode);
+        SetPalette(gime, 10, 0x00, 0x3F);
+        SetVdgMode(machine.Bus, 0xF8);
+        SetSamMode(machine.Bus, 6);
+        machine.Bus.Ram.Fill((byte)value);
+        uint[] frame = Field(machine, 30);
+
+        // The monochrome bit grays the colors, white staying white; the first dot of each pair is the lit one.
+        At(frame, 64 + 256, Video(machine).FirstActiveRow).Should().Be(Abgr(expected));
+    }
+
+    /// <summary>
+    ///  The RGB monitor shows no artifacts: its dots are the palette's colors.
+    /// </summary>
+    [TestMethod]
+    public void RgbShowsNoArtifacts()
+    {
+        CocoMachine machine = Machine(rgb: true);
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF90, 0x80);
+        SetPalette(gime, 10, 0x00, 0x3F);
+        SetVdgMode(machine.Bus, 0xF8);
+        SetSamMode(machine.Bus, 6);
+        machine.Bus.Ram.Fill(0xAA);
+        uint[] frame = Field(machine, 30);
+        int row = Video(machine).FirstActiveRow;
+        At(frame, 64 + 256, row).Should().Be(Rgb(0x3F));
+        At(frame, 64 + 258, row).Should().Be(Rgb(0x00));
+    }
+
+    /// <summary>
+    ///  The GIME's own two-color graphics show artifacts where their dots are half a color cycle, at 256 and 320 dots,
+    ///  between palette entries 0 and 1; at 512 and 640 dots, and in four colors, they show their dots.
+    /// </summary>
+    /// <param name="resolution">$FF99.</param>
+    /// <param name="x">A dot in the picture.</param>
+    /// <param name="expected">Its color, 0xRRGGBB.</param>
+    [TestMethod]
+    [DataRow(0x0C, 320, 0x0080FF)]
+    [DataRow(0x08, 320, 0x0080FF)]
+    [DataRow(0x14, 320, 0xFFFFFF)]
+    [DataRow(0x10, 320, 0xFFFFFF)]
+    [DataRow(0x0D, 320, 0xFFFFFF)]
+    public void GimeTwoColorGraphicsShowArtifactsAtHalfACycle(int resolution, int x, int expected)
+    {
+        CocoMachine machine = Machine(rgb: false);
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, (byte)resolution);
+        SetPalette(gime, 0, 0x00, 0x3F, 0x00, 0x3F);
+        machine.Bus.Ram.Fill((resolution & 3) == 0 ? (byte)0xAA : (byte)0x44);
+        uint[] frame = Field(machine, 30);
+        At(frame, x, Video(machine).FirstActiveRow).Should().Be(Abgr(expected));
+    }
+
+    private static CocoMachine Machine(bool rgb = true, CocoArtifactColors artifacts = CocoArtifactColors.BlueRed) =>
+        new(
+            new() { Model = CocoModel.Coco3, RgbMonitor = rgb, ArtifactColors = artifacts },
+            CocoRoms.ForCoco3(new byte[CocoRoms.Coco3Size]));
 
     private static CocoGime Gime(CocoMachine machine) =>
         machine.Bus.Gime ?? throw new AssertFailedException("A CoCo 3 has a GIME.");
@@ -619,6 +700,18 @@ public class Coco3VideoTests
         bus.Pia1.Write(3, 4);
         bus.Pia1.Write(2, mode);
     }
+
+    private static void SetSamMode(CocoBus bus, int mode)
+    {
+        for (int bit = 0; bit < 3; bit++)
+        {
+            bus.Sam.Write((ushort)(0xFFC0 + (bit * 2) + ((mode >> bit) & 1)));
+        }
+    }
+
+    // A frame's color for 0xRRGGBB.
+    private static uint Abgr(int rgb) =>
+        0xFF000000 | (uint)((rgb & 0xFF) << 16) | (uint)(rgb & 0xFF00) | (uint)((rgb >> 16) & 0xFF);
 
     // A frame's pixel: x from the 640-dot picture's left, row from the frame's top.
     private static uint At(uint[] frame, int x, int row) => frame[(row * Width) + BorderX + x];

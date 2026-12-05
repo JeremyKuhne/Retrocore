@@ -19,7 +19,7 @@ namespace Retrocore.Machines.Coco;
 ///   whatever the active area, and rises in line 249, the last of vertical retrace, each at the vertical border
 ///   interrupt's point in its line, as MAME's GIME has it. The horizontal border interrupt fires as each line starts,
 ///   when HS rises, and the vertical border interrupt 21 units into the first line of the bottom border, 13 in the
-///   40 and 80-column widths: MAME's 1986 GIME raises it 225 or 161 dots (of eight a unit; two more at high
+///   wide modes ($FF99 bit 2): MAME's 1986 GIME raises it 225 or 161 dots (of eight a unit; two more at high
 ///   resolution) after HS falls, eight units before the line starts, and the CPU sees it at the end of the unit it
 ///   falls in.
 ///  </para>
@@ -81,6 +81,11 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private readonly CocoBus _bus;
     private readonly CocoGime _gime;
     private readonly bool _rgb;
+    private readonly CocoArtifactColors _artifacts;
+    private readonly uint[] _artifactColors = new uint[128];
+    private uint _artifactOff;
+    private uint _artifactOn;
+    private bool _artifactReverse;
     private readonly LineState[] _lines = new LineState[CocoTiming.Coco3LinesPerField];
     private readonly bool[] _body = new bool[CocoTiming.Coco3LinesPerField];
     private readonly byte[] _lineBytes = new byte[CocoTiming.Coco3LinesPerField * MaximumBytes];
@@ -98,11 +103,13 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     /// <param name="bus">The bus, for RAM, the SAM and PIA 1.</param>
     /// <param name="gime">The GIME.</param>
     /// <param name="rgb">Whether the monitor is the RGB one rather than composite.</param>
-    internal Coco3Video(CocoBus bus, CocoGime gime, bool rgb)
+    /// <param name="artifacts">The artifact colors a composite monitor shows in two-color graphics.</param>
+    internal Coco3Video(CocoBus bus, CocoGime gime, bool rgb, CocoArtifactColors artifacts)
     {
         _bus = bus;
         _gime = gime;
         _rgb = rgb;
+        _artifacts = artifacts;
         HorizontalSync = true;
         FieldSync = true;
         _lineBorders.AsSpan().Fill(0xFF000000);
@@ -320,6 +327,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
             if (state.Legacy) { RenderLegacy(picture.Slice(64, 512), state, bytes, palette); }
             else if ((state.Mode & 0x80) != 0) { RenderGraphics(Active(picture, state), state, bytes, palette); }
             else { RenderText(Active(picture, state), state, bytes, palette); }
+            if (!_rgb && _artifacts != CocoArtifactColors.None) { RenderArtifacts(picture, state, palette, border); }
         }
     }
 
@@ -359,8 +367,8 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
 
     // Moves a field's scan to a line, returning whether the line is in the body. As gime.cpp's update_geometry and
     // mc6847.cpp's next_scanline do, the body starts once the line reaches the top border's length and ends once it
-    // reaches the top border's and body's, each as the lines-per-field bits set them now; field sync's retrace ends
-    // it, and no body starts after.
+    // reaches the top border's and body's, each as the lines-per-field bits set them now; the vertical retrace at line
+    // 244 ends it, and no body starts after.
     private bool Step(ref Coco3Scan scan, int line)
     {
         scan.BodyEnded = false;
@@ -418,8 +426,8 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         return scan;
     }
 
-    // The unit the vertical border interrupt and FS's edges come at: sooner in the 40 and 80-column widths
-    // ($FF99 bit 2).
+    // The unit the vertical border interrupt and FS's edges come at: sooner in the GIME's wide modes
+    // ($FF99 bit 2: 40 and 80 columns, 20, 40, 80 and 160 bytes a row).
     private int BorderUnit => !_scan.Legacy && (_gime.VideoResolution & 0x04) != 0
         ? WideVerticalBorderUnit
         : VerticalBorderUnit;
@@ -829,6 +837,132 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
             }
         }
     }
+
+    // On composite, two-color graphics whose dots are half a color cycle wide, the compatible mode's 256 dots and the
+    // GIME's own 256 and 320 (32 and 40 bytes a row, $FF99 bits 1-0 clear), show artifact colors: as MAME's
+    // mc6847.cpp artifacter does it, each pair of dots takes a color from its own and its neighbors' dots, six in
+    // all, mixed between the mode's dark and lit colors. The GIME's 128, 160, 512 and 640-dot modes are left as
+    // their dots are. The artifacts option sets the order with $FF98's burst phase bit clear; the bit, which the
+    // CoCo 3's ROM sets as "the alternate color set" when F1 is held at reset, swaps it. The monochrome bit removes
+    // the burst, and with it the artifacts.
+    private void RenderArtifacts(Span<uint> picture, LineState state, ReadOnlySpan<uint> palette, uint border)
+    {
+        if ((state.Mode & 0x10) != 0) { return; }
+        Span<uint> row;
+        uint off;
+        uint on;
+        if (state.Legacy)
+        {
+            if ((state.VdgMode & 0xF0) != 0xF0) { return; }
+            bool css = (state.VdgMode & 0x08) != 0;
+            row = picture.Slice(64, 512);
+            off = palette[css ? 10 : 8];
+            on = palette[css ? 11 : 9];
+        }
+        else
+        {
+            if ((state.Mode & 0x80) == 0 || (state.Resolution & 0x03) != 0) { return; }
+            int bytesPerRow = BytesPerRow(state);
+            if (bytesPerRow is not (32 or 40)) { return; }
+            row = Active(picture, state);
+            off = palette[0];
+            on = palette[1];
+        }
+
+        bool reverse = (_artifacts == CocoArtifactColors.BlueRed) != ((state.Mode & 0x20) != 0);
+        ReadOnlySpan<uint> colors = ArtifactColors(off, on, reverse);
+        int dots = row.Length / 2;
+        Span<bool> lit = stackalloc bool[320 + 5];
+        bool edge = border == on;
+        lit[0] = edge;
+        lit[1] = edge;
+        for (int dot = 0; dot < dots; dot++) { lit[dot + 2] = row[dot * 2] == on; }
+        for (int dot = dots + 2; dot < dots + 5; dot++) { lit[dot] = edge; }
+        for (int dot = 0; dot < dots; dot += 2)
+        {
+            int window = (lit[dot] ? 0x20 : 0)
+                | (lit[dot + 1] ? 0x10 : 0)
+                | (lit[dot + 2] ? 0x08 : 0)
+                | (lit[dot + 3] ? 0x04 : 0)
+                | (lit[dot + 4] ? 0x02 : 0)
+                | (lit[dot + 5] ? 0x01 : 0);
+
+            Span<uint> pair = row.Slice(dot * 2, 4);
+            pair[..2].Fill(colors[window * 2]);
+            pair[2..].Fill(colors[(window * 2) + 1]);
+        }
+    }
+
+    // The artifacter's 128 colors for a window of six dots, two for each, from mc6847.cpp's update_colors: entries 0
+    // and 15 are the dark and lit colors, and 1-14 mix them channel by channel by its factors, red, green then blue;
+    // its standard setting takes each pair of factors swapped, which here is red-blue, lit then dark showing red.
+    // The colors are kept until the dark, lit or order changes.
+    private ReadOnlySpan<uint> ArtifactColors(uint off, uint on, bool reverse)
+    {
+        if (_artifactColors[127] != 0 && off == _artifactOff && on == _artifactOn && reverse == _artifactReverse)
+        {
+            return _artifactColors;
+        }
+
+        Span<uint> mixed = stackalloc uint[16];
+        mixed[0] = off;
+        mixed[15] = on;
+        ReadOnlySpan<double> factors = ArtifactFactors;
+        for (int index = 1; index <= 14; index++)
+        {
+            int factor = ((index - 1) ^ (reverse ? 0 : 1)) * 3;
+            mixed[index] = 0xFF000000
+                | Mix(factors[factor], off, on, 0)
+                | (Mix(factors[factor + 1], off, on, 8) << 8)
+                | (Mix(factors[factor + 2], off, on, 16) << 16);
+        }
+
+        ReadOnlySpan<byte> correction = ArtifactCorrection;
+        for (int index = 0; index < 128; index++) { _artifactColors[index] = mixed[correction[index]]; }
+        _artifactOff = off;
+        _artifactOn = on;
+        _artifactReverse = reverse;
+        return _artifactColors;
+
+        static uint Mix(double factor, uint off, uint on, int shift)
+        {
+            uint dark = (off >> shift) & 0xFF;
+            uint lit = (on >> shift) & 0xFF;
+            return (uint)(byte)((dark * (1.0 - factor)) + (lit * factor) + 0.5);
+        }
+    }
+
+    // mc6847.cpp's artifact_colors: how far each of the 14 mixed colors goes from dark to lit in red, green and blue.
+    private static ReadOnlySpan<double> ArtifactFactors =>
+    [
+        0.157, 0.000, 0.157,
+        0.000, 0.157, 0.000,
+        1.000, 0.824, 1.000,
+        0.824, 1.000, 0.824,
+        0.706, 0.236, 0.118,
+        0.000, 0.197, 0.471,
+        1.000, 0.550, 0.393,
+        0.275, 0.785, 1.000,
+        0.000, 0.500, 1.000,
+        1.000, 0.500, 0.000,
+        1.000, 0.942, 0.785,
+        0.393, 0.942, 1.000,
+        0.236, 0.000, 0.000,
+        0.000, 0.000, 0.236
+    ];
+
+    // mc6847.cpp's artifact_correction: the mixed color for each window of six dots, left then right of the pair.
+    private static ReadOnlySpan<byte> ArtifactCorrection =>
+    [
+        0, 0, 0, 0, 0, 6, 0, 2, 5, 7, 5, 7, 1, 3, 1, 11,
+        8, 6, 8, 14, 8, 9, 8, 9, 4, 4, 4, 15, 12, 12, 12, 15,
+        5, 13, 5, 13, 13, 0, 13, 2, 10, 10, 10, 10, 10, 15, 10, 11,
+        3, 1, 3, 1, 15, 9, 15, 9, 11, 11, 11, 11, 15, 15, 15, 15,
+        14, 0, 14, 0, 14, 6, 14, 2, 0, 7, 0, 7, 1, 3, 1, 11,
+        9, 6, 9, 14, 9, 9, 9, 9, 15, 4, 15, 15, 12, 12, 12, 15,
+        2, 13, 2, 13, 2, 0, 2, 2, 10, 10, 10, 10, 10, 15, 10, 11,
+        12, 1, 12, 1, 12, 9, 12, 9, 15, 11, 15, 11, 15, 15, 15, 15
+    ];
 
     // A 6-bit color as the monitor shows it. RGB takes bits 5 and 2 as red, 4 and 1 as green, 3 and 0 as blue.
     // Composite takes gime.cpp's colors, with the burst's phase inverted while $FF98 bit 5 is set, and as gray, the

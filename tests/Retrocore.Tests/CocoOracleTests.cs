@@ -79,10 +79,23 @@ public class CocoOracleTests
     ///  horizontal border's lines; BASIC prints the timer's counts to the nearest ten, so a phase that moves one by
     ///  one does not matter but the timer's offset and rates do, and the lines exactly, the GIME's 263.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   The 263-line field is MAME's after 0.289 (its raster timing, 2026-11-02, b2f889a0a); 0.289 and older count
+    ///   262, so with them the test is inconclusive.
+    ///  </para>
+    /// </remarks>
     [TestMethod]
     [TestCategory("Conformance")]
     public void Coco3GimeTimerAndBordersMatchMame()
     {
+        if (ExternalTestData.MameRelease(Mame(out _)) <= 289)
+        {
+            Assert.Inconclusive(
+                "MAME 0.289 and older give the GIME a 262-line field; MAME's raster timing (2026-11-02), with the 263 "
+                    + "lines Retrocore follows, comes after 0.289.");
+        }
+
         Compare("coco3", bios: null, CocoModel.Coco3, 0, 0, GimeCountScript, finish: 64, landmark: " 9  4  263");
     }
 

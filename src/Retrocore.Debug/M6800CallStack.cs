@@ -54,7 +54,8 @@ internal sealed class M6800CallStack : IDebugCallStack
     /// <param name="after">The registers after.</param>
     /// <param name="fromWait">Whether it started in <c>WAI</c>'s wait, which only an interrupt ends.</param>
     /// <param name="interrupt">
-    ///  Whether it was an interrupt's response, which fetches no opcode, rather than an instruction.
+    ///  Whether the step fetched no opcode: an interrupt's response, or a step that only entered or left a HALT hold,
+    ///  which moves no stack, rather than an instruction.
     /// </param>
     internal void Complete(in DebugFrame before, in DebugFrame after, bool fromWait = false, bool interrupt = false)
     {
@@ -78,7 +79,8 @@ internal sealed class M6800CallStack : IDebugCallStack
             return;
         }
 
-        // An interrupt stacks the instruction it comes before, whatever that instruction is, even an LDS.
+        // A step that fetched no opcode is an interrupt's response, which stacks the instruction it comes before, whatever
+        // that instruction is, even an LDS; or one that entered or left a HALT hold, which leaves S alone.
         if (interrupt)
         {
             if (lowered == InterruptFrame && Word(slot) == pc) { Push(before, pc, slot, interrupt: true); }

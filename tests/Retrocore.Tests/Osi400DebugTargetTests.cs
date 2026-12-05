@@ -146,6 +146,33 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
+    ///  A 6800 held by HALT idles; an NMI taken as it is released stacks the registers itself, unlike one that ends a
+    ///  WAI, so its caller's S is as it was.
+    /// </summary>
+    [TestMethod]
+    public void InterruptAfterAHaltHoldIsFollowedAsACall()
+    {
+        Osi400M6800DebugTarget target = Launch6800();
+        Osi400M6800Machine machine = (Osi400M6800Machine)target.Machine;
+
+        // BRA to itself; the NMI's handler at $1FE0, mirroring $03E0, is an RTI.
+        Start(target, [0x20, 0xFE]);
+        target.Load(0x03E0, [0x3B]);
+        machine.Processor.Signals |= M6800Signals.Halt;
+        StepUntil(target, () => target.IsIdle);
+        for (int cycle = 0; cycle < 100; cycle++) { target.StepCycle(); }
+        target.IsIdle.Should().BeTrue("HALT holds the 6800 for as long as it is asserted");
+
+        machine.Processor.Signals |= M6800Signals.NonMaskableInterrupt;
+        target.StepCycle();
+        machine.Processor.Signals &= ~M6800Signals.Halt;
+        for (int cycle = 0; cycle < 64 && target.ProgramCounter != 0x1FE0; cycle++) { target.StepCycle(); }
+        target.IsInstructionBoundary.Should().BeTrue();
+        target.ProgramCounter.Should().Be(0x1FE0);
+        target.CallStack.ReturnTarget().Should().Be(((ushort)0x0200, 0x01FF));
+    }
+
+    /// <summary>
     ///  A 6800 JSR is a call the debugger steps over, followed into the routine and out at its RTS.
     /// </summary>
     [TestMethod]

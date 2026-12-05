@@ -79,7 +79,8 @@ internal struct M6800Stepper<TCore> : IStepper where TCore : struct, IM6800Core
         {
             _instruction = false;
 
-            // A cycle spent waiting does nothing to follow.
+            // A cycle spent waiting does nothing to follow. A step that fetched no opcode is an interrupt's response, or
+            // one that only entered or left a HALT hold.
             if (!(_fromIdle && _core.IsIdle))
             {
                 Calls.Complete(M6800Frames.Of(_before), M6800Frames.Of(_core.Registers), _fromWait, interrupt: !_fetched);

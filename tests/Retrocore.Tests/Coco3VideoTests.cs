@@ -930,6 +930,40 @@ public class Coco3VideoTests
     }
 
     /// <summary>
+    ///  A solid run of any palette entry at a quarter cycle shows exactly the entry's own color at all four phases:
+    ///  the weights for each channel add to 1 in the same order whichever phase a dot's window starts on.
+    /// </summary>
+    /// <param name="color">Palette entry 3, a 6-bit color.</param>
+    [TestMethod]
+    [DataRow(0x01)]
+    [DataRow(0x12)]
+    [DataRow(0x24)]
+    [DataRow(0x2D)]
+    [DataRow(0x37)]
+    [DataRow(0x3E)]
+    public void ASolidQuarterCycleRunKeepsItsColorAtEveryPhase(int color)
+    {
+        CocoMachine solid = Machine(rgb: false, CocoArtifactColors.None);
+        CocoMachine shown = Machine(rgb: false);
+        foreach (CocoMachine machine in new[] { solid, shown })
+        {
+            CocoGime gime = Gime(machine);
+            gime.Write(0xFF98, 0x80);
+            gime.Write(0xFF99, 0x1D);
+            SetPalette(gime, 0, 0x00, 0x10, 0x20, (byte)color);
+            machine.Bus.Ram.Fill(0xFF);
+        }
+
+        uint[] expected = Field(solid, 30);
+        uint[] frame = Field(shown, 30);
+        int row = Video(shown).FirstActiveRow;
+        for (int x = 320; x < 324; x++)
+        {
+            At(frame, x, row).Should().Be(At(expected, x, row), $"dot {x}");
+        }
+    }
+
+    /// <summary>
     ///  A palette write through the bus within a line shows from the dot the beam reaches as the write's cycle ends,
     ///  eight dots a time unit from the picture's start 23 units into the line in the GIME's narrow modes: before it
     ///  the line keeps its color, after it, and on the next line, the new one.

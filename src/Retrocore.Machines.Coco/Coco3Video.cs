@@ -1065,7 +1065,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         ReadOnlySpan<uint> colors = QuarterArtifactColors(palette, reverse);
         int dots = row.Length;
 
-        // With two entries, 2 and 3 never match: a dot that is not entry 1 is entry 0.
+        // With two entries, 2 and 3 are entry 1's color, which Entry tries first: a dot that is not entry 1 is entry 0.
         uint one = palette[1];
         uint two = entries > 2 ? palette[2] : one;
         uint three = entries > 2 ? palette[3] : one;
@@ -1105,11 +1105,12 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
             for (int shift = 0; shift < 24; shift += 8)
             {
                 double sum = 0.5;
-                for (int dot = 0; dot < 4; dot++)
+                // Summed by phase, the same order whichever phase the first dot falls on.
+                for (int phase = 0; phase < 4; phase++)
                 {
+                    int dot = (phase - first) & 3;
                     uint entry = palette[(index >> ((3 - dot) * 2)) & 3];
-                    int phase = (first + dot + turn) & 3;
-                    sum += ((entry >> shift) & 0xFF) * factors[(phase * 3) + (shift / 8)];
+                    sum += ((entry >> shift) & 0xFF) * factors[((((phase + turn) & 3) * 3) + (shift / 8))];
                 }
 
                 color |= (uint)Math.Clamp((int)sum, 0, 255) << shift;

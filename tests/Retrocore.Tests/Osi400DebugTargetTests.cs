@@ -128,6 +128,8 @@ public sealed class Osi400DebugTargetTests
         Launch(client, new() { ["machine"] = "osi400", ["model"] = "413A", ["stopOnEntry"] = true });
         RunUntil(client, "L 0200B6", "L0200B6");
         Read(client, "0x0200", 1).Should().Equal(0xB6);
+        client.Request("retro/snapshot", new() { ["surface"] = "screen" })
+            .String("semantics").Should().Be("displayBuffer");
     }
 
     /// <summary>

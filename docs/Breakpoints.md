@@ -157,6 +157,11 @@ breakpoint inside the routine. A step that ends on a breakpoint stops as a break
 breakpoint's condition, hit count and log message apply. The Disassembly view steps by instruction: step over
 runs a call to its return, step into runs one instruction, and step out returns from the current routine.
 
+A step that leaves the CPU waiting for an interrupt, in `HALT`, `WAI`, `SYNC` or `CWAI` or a routine that waits,
+stops at the wait without running the instruction after it, as nothing may ever end the wait; a breakpoint on that
+instruction is checked once an interrupt ends the wait and returns there. Stepping again goes on once an interrupt
+ends it. A step that has not finished after 1,000,000 instructions pauses where it is; stepping or continuing goes on.
+
 Continuing or stepping from a breakpoint moves on without stopping at it again. A data breakpoint, or a scanline
 breakpoint, stops between instructions, before the next instruction's breakpoints are checked; continuing
 from there checks them first, so a breakpoint on that instruction stops at once.

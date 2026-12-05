@@ -55,6 +55,9 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
     public readonly bool IsIdle => _core.IsWaiting;
 
     /// <inheritdoc/>
+    public readonly bool IsWaiting => _core.IsWaiting;
+
+    /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Step()
     {

@@ -115,6 +115,12 @@ internal interface IDebugTarget : IDebugMemory
     bool IsIdle => false;
 
     /// <summary>
+    ///  Gets whether the CPU idles waiting for an interrupt or for power, as in <c>HALT</c>, <c>WAI</c>, <c>SYNC</c> or
+    ///  <c>CWAI</c>, rather than held by a device. An instruction step stops there, as the wait may never end.
+    /// </summary>
+    bool IsWaiting => IsIdle;
+
+    /// <summary>
     ///  Gets whether a device holds the CPU part way through an instruction, as a Z80's WAIT line does, for as long
     ///  as the device decides. The instruction finishes once the device lets go.
     /// </summary>

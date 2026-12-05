@@ -60,6 +60,9 @@ internal struct M6800Stepper<TCore> : IStepper where TCore : struct, IM6800Core
     public readonly bool IsIdle => _core.IsIdle;
 
     /// <inheritdoc/>
+    public readonly bool IsWaiting => _core.IsWaiting;
+
+    /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Step()
     {

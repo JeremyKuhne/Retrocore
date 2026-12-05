@@ -45,6 +45,12 @@ internal interface IStepper
     bool IsIdle { get; }
 
     /// <summary>
+    ///  Gets whether the CPU waits for an interrupt or power-on, rather than being held by a device, as
+    ///  <see cref="IDebugTarget.IsWaiting"/>.
+    /// </summary>
+    bool IsWaiting { get; }
+
+    /// <summary>
     ///  Runs one cycle and follows the calls it makes and returns from.
     /// </summary>
     /// <returns>Whether the cycle fetched an opcode, which starts an instruction.</returns>

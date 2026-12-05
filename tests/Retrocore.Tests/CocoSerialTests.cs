@@ -305,23 +305,19 @@ public class CocoSerialTests
     }
 
     /// <summary>
-    ///  With the pack taken out while the pak interrupts, the pak drives CART from where the pack left it.
+    ///  With the pack taken out, the pak drives CART from where the pack left it: an idle pak lets it fall.
     /// </summary>
     [TestMethod]
     public void PakDrivesCartOnceAPackIsTakenOut()
     {
         CocoMachine machine = CocoMachineTests.Create(CocoModel.Coco2, 12, 11, 64);
-        CocoRs232Pak pak = new();
-        machine.Bus.Rs232Pak = pak;
+        machine.Bus.Rs232Pak = new();
         machine.Bus.Cartridge = new([0x12], autostart: true);
-        machine.Bus.Write(0xFF6B, 0x18);
-        machine.Bus.Write(0xFF6A, 0x09);
-        pak.Receive(0x41);
-        for (int cycle = 0; cycle < 8 && machine.Bus.Pia1.CB1; cycle++) { machine.StepCycle(); }
-        machine.Bus.Pia1.CB1.Should().BeFalse("the pack's Q clock leaves CART low on some cycle");
+        for (int cycle = 0; cycle < 8 && !machine.Bus.Pia1.CB1; cycle++) { machine.StepCycle(); }
+        machine.Bus.Pia1.CB1.Should().BeTrue("the pack's Q clock leaves CART high on some cycle");
         machine.Bus.Cartridge = null;
         machine.StepCycle();
-        machine.Bus.Pia1.CB1.Should().BeTrue("the pak's interrupt holds CART high");
+        machine.Bus.Pia1.CB1.Should().BeFalse("the idle pak does not hold CART high");
     }
 
     /// <summary>

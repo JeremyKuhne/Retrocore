@@ -24,8 +24,9 @@ namespace Retrocore.Machines.Coco;
 ///   interrupt. It is clocked beside a ROM pack too, though a pack that starts itself drives CART with Q. What the
 ///   ACIA sends goes to <see cref="Device"/>, whose file the host names with Record, and to
 ///   <see cref="Transmitted"/>; the other end of the line delivers characters with <see cref="Receive"/>. The RESET
-///   button resets the ACIA, dropping a character it was sending. With nothing connected, the modem inputs are held active: carrier, data set ready and
-///   clear to send.
+///   button resets the ACIA: its command and control registers clear, and a character it was sending or had
+///   received and not yet given up is dropped. With nothing connected, the modem inputs are held active: carrier,
+///   data set ready and clear to send.
 ///  </para>
 /// </remarks>
 public sealed class CocoRs232Pak : ISerialLine

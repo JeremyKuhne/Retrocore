@@ -13,30 +13,31 @@ namespace Retrocore.Machines.Coco;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Both lines are at TTL levels inside the machine, where a 1 is a mark (the line's idle state): BASIC holds PA1 at
-///   1 and sends a character as a 0 start bit, eight data bits from bit 0, and a 1 stop bit, timing each bit in a
-///   loop (<c>PRINTR</c>, at <c>LPTBTD</c>'s rate, 600 baud from power on). What the port sends is read here as a
-///   receiver at the other end of the cable would read it, at <see cref="BaudRate"/>: a fall starts a character, the
-///   start bit is checked half way through, each bit is sampled in its middle, and a character whose stop bit is a
-///   0 is dropped and counted in <see cref="FramingErrors"/>. Whole characters go to <see cref="Device"/>, whose
-///   file the host names with Record, and to <see cref="Transmitted"/>.
+///   Both lines are at TTL levels inside the machine, where a 1 is a mark (the line's idle state): BASIC holds PA1 at 1
+///   and sends a character as a 0 start bit, eight data bits from bit 0 (seven in Color BASIC 1.0), and a 1 stop bit,
+///   timing each bit in a loop (<c>PRINTR</c>, at <c>LPTBTD</c>'s rate, 600 baud from power on). What the port sends is
+///   read here as a receiver at the other end of the cable would read it, at <see cref="BaudRate"/>: a fall starts a
+///   character, the start bit is checked half way through, each bit is sampled in its middle, and a character whose
+///   stop bit is a 0 is dropped and counted in <see cref="FramingErrors"/>. Whole characters go to
+///   <see cref="Device"/>, whose file the host names with Record, and to <see cref="Transmitted"/>, as the stop bit
+///   is sampled half way through.
 ///  </para>
 ///  <para>
-///   What PB0 reads depends on the cable. A serial printer's cable (<see cref="CocoSerialCable.Printer"/>) connects
-///   the printer's busy line, which Color BASIC waits on after each character (and 1.2 and later before each one
-///   too); this printer is always ready, so PB0 reads 0. A line's cable (<see cref="CocoSerialCable.Line"/>)
-///   connects the other end's data: idle at 1, and each character from <see cref="Receive"/> as a start bit, eight data bits and
-///   a stop bit at <see cref="BaudRate"/>, one after another. The carrier detect pin, on PIA 1's CA1, is not driven.
+///   What PB0 reads depends on the cable. A serial printer's cable (<see cref="CocoSerialCable.Printer"/>) connects the
+///   printer's busy line, which Color BASIC waits on after each character (and 1.2 and later before each one too); this
+///   printer is always ready, so PB0 reads 0. A line's cable (<see cref="CocoSerialCable.Line"/>) connects the other
+///   end's data: idle at 1, and each character from <see cref="Receive"/> as a start bit, eight data bits and a stop
+///   bit at <see cref="BaudRate"/>, one after another. The carrier detect pin, on PIA 1's CA1, is not driven.
 ///  </para>
 ///  <para>
 ///   On the CoCo 3 the serial input also reaches the GIME, whose serial interrupt (bit 2 of <c>$FF92</c> and
 ///   <c>$FF93</c>) the bus raises as PB0 falls, at each start bit.
 ///  </para>
 ///  <para>
-///   The port is the cable and what is at its other end, so the RESET button leaves it: a character coming in goes
-///   on, and one going out is cut short, as PA1 returns to a mark and the rest of its bits read as 1s. Changing <see cref="BaudRate"/> or <see cref="Cable"/> while a
-///   character is on the line garbles it, as changing the other end's settings would; characters waiting to be
-///   sent stay waiting.
+///   The port is the cable and what is at its other end, which the RESET button does not reach: a character coming in
+///   goes on. One going out is cut short, as PIA 1's reset returns PA1 to a mark and the rest of its bits read as 1s.
+///   Changing <see cref="BaudRate"/> or <see cref="Cable"/> while a character is on the line garbles it, as changing
+///   the other end's settings would; characters waiting to be sent stay waiting.
 ///  </para>
 /// </remarks>
 public sealed class CocoSerialPort : ISerialLine

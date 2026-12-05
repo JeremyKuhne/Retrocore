@@ -28,13 +28,19 @@ public class Coco3VideoBenchmarks
     public string Mode { get; set; } = "gime";
 
     /// <summary>
+    ///  Gets or sets the composite monitor's artifact colors.
+    /// </summary>
+    [Params(CocoArtifactColors.BlueRed, CocoArtifactColors.None)]
+    public CocoArtifactColors Artifacts { get; set; }
+
+    /// <summary>
     ///  Builds a CoCo 3 with blank ROMs and pseudo-random RAM, in the mode, and scans a field.
     /// </summary>
     [GlobalSetup]
     public void Setup()
     {
         CocoMachine machine = new(
-            new CocoConfiguration { Model = CocoModel.Coco3, RgbMonitor = false },
+            new CocoConfiguration { Model = CocoModel.Coco3, RgbMonitor = false, ArtifactColors = Artifacts },
             CocoRoms.ForCoco3(new byte[CocoRoms.Coco3Size]));
 
         new Random(3).NextBytes(machine.Bus.Ram);

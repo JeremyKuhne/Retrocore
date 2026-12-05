@@ -262,7 +262,7 @@ internal sealed class ScreenView : Control
     private static (double Across, double Down) SharpBase(string machine, double width, double height) => machine switch
     {
         "trs80-model1" => (768, 576),
-        "trs80-model3" or "altair" => (640, 480),
+        "trs80-model3" or "altair" or "osi400" => (640, 480),
         "trs80-model2" => (640, 576),
         "kaypro2" => (560, 480),
         "trs80-model100" => (720, 192),
@@ -282,7 +282,7 @@ internal sealed class ScreenView : Control
         "c64" => 384.0 / height,
         "bbc" => 704.0 / 576.0,
         "trs80-model100" => 240.0 / 64.0,
-        "trs80-model1" or "trs80-model3" or "trs80-model2" or "coco" or "altair" or "kaypro2" or "atari800" or "vic20" => 4.0 / 3.0,
+        "trs80-model1" or "trs80-model3" or "trs80-model2" or "coco" or "altair" or "osi400" or "kaypro2" or "atari800" or "vic20" => 4.0 / 3.0,
         "pet" => 320.0 / 200.0,
         _ => 280.0 / 192.0,
     };

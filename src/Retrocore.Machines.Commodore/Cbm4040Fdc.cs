@@ -59,8 +59,9 @@ public sealed class Cbm4040Fdc
     private int _readyChanges;
     private int _errorChanges;
 
-    // The read amplifier's noise; whether the logic was held idle, with both motors off, and whether it was reading a
-    // disk, at the end of the last run.
+    // The read amplifier's noise; whether the logic was held idle, with both motors off, at the end of the last run or
+    // since a reset; and whether it was reading a disk at the end of the last run, cleared as read select or the head
+    // changes, so reading starts afresh.
     private ReadNoise _noise;
     private bool _idle;
     private bool _wasReading;

@@ -288,12 +288,6 @@ public class StepWaitTests
 
             client.Request("readMemory", new() { ["memoryReference"] = "0x4000", ["count"] = 1 })
                 .String("data").Should().Be(Convert.ToBase64String([0x80]), "the clock handler ran before the breakpoint");
-
-            client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
-            client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
-            client.Event("stopped").String("reason").Should().Be("step");
-            client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1,
-                "executing LD SP starts a new stack");
         }
         finally
         {

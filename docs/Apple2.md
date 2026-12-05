@@ -155,8 +155,8 @@ Monitor, which has no scan, it stops. The emulated ProFile answers at once, with
 keeps no block tags.
 
 **The Retrocore Block Controller** (formerly slot 7's block storage) is Retrocore's own ProDOS block device card,
-which a launch's `.po`, `.hdv` or `.2mg` `diskImage` installs in slot 7 (unless `diskController: "diskII"` asks for
-the Disk II; `blockController` is its `diskController` value, its device's id and its saved card).
+which a launch's `.po`, `.hdv` or `.2mg` `diskImage` installs in slot 7 (unless `diskController: "diskII"`, or
+`diskBootRom` with no `diskController`, asks for the Disk II; `blockController` is its `diskController` value, its device's id and its saved card).
 `diskController: "blockController"` with no `diskImage` (and no `dos`) installs it with its slot empty, for a disk to
 go in later, as `diskII` does the Disk II. Its 256-byte
 firmware (`BlockController.rom.asm`) is a ProDOS block device ($20, $00, $03 and $3C at $C701-$C707, its driver's offset at $C7FF) that reads and writes

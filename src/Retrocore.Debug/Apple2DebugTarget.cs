@@ -231,7 +231,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
 
         if (programmersAid) { roms = WithProgrammersAid(roms, dumps, sdk); }
 
-        // diskController blockController with no diskImage installs the card with its slot empty, for a disk to go in
+        // diskController blockController with no diskImage or dos installs the card with its slot empty, for a disk to go in
         // later: from the Drives view, a saved machine or the recovery journal.
         bool emptyBlockController = dos is null && diskImage is null && args.String("diskController") == "blockController";
         Apple2Machine machine = Apple2Loader.Load(model, roms, diskImage, firmware, emptyBlockController);
@@ -1744,8 +1744,8 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
                 "Slot 7",
                 "Retrocore Block Controller",
                 "Retrocore's own ProDOS block device, for a .po, .hdv or .2mg diskImage, the default controller for that "
-                    + "image, or empty with diskController blockController and no image. Its disk can be inserted and "
-                    + "ejected while the machine runs.",
+                    + "image, or empty with diskController blockController and no image or dos. Its disk can be "
+                    + "inserted and ejected while the machine runs.",
                 [storage.Id]);
         }
 
@@ -1753,7 +1753,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         {
             4 => " A launch installs the Mockingboard with mockingboard true.",
             6 => " A launch installs one with diskController diskII, or a .dsk, .do, .nib or .woz diskImage.",
-            7 => " A .po, .hdv or .2mg diskImage, or diskController blockController with no image, installs the "
+            7 => " A .po, .hdv or .2mg diskImage, or diskController blockController with no image or dos, installs the "
                 + "Retrocore Block Controller here instead.",
             _ => ""
         };

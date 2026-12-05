@@ -15,7 +15,7 @@ Push-Location $root
 try {
     dotnet test .\tests\AppleSharp.tests\AppleSharp.tests.csproj -c Release --verbosity minimal -warnaserror
     if ($LASTEXITCODE -ne 0) { throw 'AppleSharp configuration/storage/pacing tests failed.' }
-    dotnet test .\tests\Retrocore.Tests\Retrocore.Tests.csproj -c Release --filter 'FullyQualifiedName~Apple2Video|FullyQualifiedName~Apple2MachineTests|FullyQualifiedName~Slot7RomTests' --verbosity minimal -warnaserror
+    dotnet test .\tests\Retrocore.Tests\Retrocore.Tests.csproj -c Release --filter 'FullyQualifiedName~Apple2Video|FullyQualifiedName~Apple2MachineTests|FullyQualifiedName~BlockControllerRomTests' --verbosity minimal -warnaserror
     if ($LASTEXITCODE -ne 0) { throw 'Related core video/machine/firmware tests failed.' }
     dotnet publish .\src\AppleSharp\AppleSharp.csproj -c Release -r win-x64 -o .\artifacts\AppleSharp --verbosity minimal -warnaserror
     if ($LASTEXITCODE -ne 0) { throw 'AppleSharp Native AOT publish failed.' }

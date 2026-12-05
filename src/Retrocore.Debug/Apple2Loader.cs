@@ -18,10 +18,12 @@ internal static class Apple2Loader
     /// <param name="model">The IIe model.</param>
     /// <param name="roms">The system and video ROMs.</param>
     /// <param name="diskPath">
-    ///  An optional ProDOS-order image for slot 7 (<c>.po</c>, <c>.hdv</c> or <c>.2mg</c>), or a Disk II image with
-    ///  <paramref name="diskFirmware"/>.
+    ///  An optional ProDOS-order image for the Retrocore Block Controller (<c>.po</c>, <c>.hdv</c> or <c>.2mg</c>), or
+    ///  a Disk II image with <paramref name="diskFirmware"/>.
     /// </param>
-    /// <param name="diskFirmware">External P5/P6 firmware to select native Disk II rather than slot seven.</param>
+    /// <param name="diskFirmware">
+    ///  External P5/P6 firmware to select native Disk II rather than the Retrocore Block Controller.
+    /// </param>
     /// <returns>The initialized machine.</returns>
     internal static Apple2Machine Load(Apple2Model model, Apple2Roms roms, string? diskPath, DiskIIFirmware? diskFirmware = null)
     {
@@ -87,12 +89,12 @@ internal static class Apple2Loader
     }
 
     /// <summary>
-    ///  Inserts a ProDOS-order image (<c>.po</c>, <c>.hdv</c>, or a <c>.2mg</c> of them) in slot 7's block device, in
-    ///  place of any disk there, while the machine runs or before it starts; as for a Disk II, the image is read and
-    ///  checked before that disk comes out. It loads with its default lock: locked from a read-only image, else with a
-    ///  2MG's locked flag, else unlocked.
+    ///  Inserts a ProDOS-order image (<c>.po</c>, <c>.hdv</c>, or a <c>.2mg</c> of them) in the Retrocore Block
+    ///  Controller, in place of any disk there, while the machine runs or before it starts; as for a Disk II, the image
+    ///  is read and checked before that disk comes out. It loads with its default lock: locked from a read-only image,
+    ///  else with a 2MG's locked flag, else unlocked.
     /// </summary>
-    /// <param name="storage">Slot 7's block device.</param>
+    /// <param name="storage">The Retrocore Block Controller.</param>
     /// <param name="path">The image's path.</param>
     /// <exception cref="InvalidDataException">The file is not a whole number of blocks, or holds too many.</exception>
     internal static void Insert(RetrocoreBlockController storage, string path)

@@ -37,7 +37,7 @@ public sealed partial class Apple2Machine
     /// </summary>
     /// <param name="model">The processor and ROM configuration.</param>
     /// <param name="roms">Caller-supplied firmware.</param>
-    /// <param name="disk">An optional slot-seven block device.</param>
+    /// <param name="disk">An optional disk for the Retrocore Block Controller.</param>
     public Apple2Machine(Apple2Model model, Apple2Roms roms, IBlockDevice? disk = null)
     {
         if (!Enum.IsDefined(model))

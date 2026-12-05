@@ -7,8 +7,8 @@ using Retrocore.Media;
 
 namespace Retrocore.Machines.Apple2;
 
-// A IIe or enhanced IIe is captured with its Disk II cards, its Mockingboard and its slot 7 block device. A II or
-// II Plus, a SoftCard, the mouse card, the 3.5 controller or a ProFile card is not captured yet. The speaker's and
+// A IIe or enhanced IIe is captured with its Disk II cards, its Mockingboard and its Retrocore Block Controller. A II
+// or II Plus, a SoftCard, the mouse card, the 3.5 controller or a ProFile card is not captured yet. The speaker's and
 // the Mockingboard's sound is the host's output and stays as it is, as does the external interrupt line the host
 // drives. A restore also refuses once a card has been put in or taken out since the capture, or a Disk II card's
 // firmware has changed.
@@ -58,7 +58,7 @@ public sealed partial class Apple2Machine
         return Bus.BlockDevice is { } device && device is not IMedium ? "A non-image Retrocore Block Controller device" : null;
     }
 
-    // What each drive and the slot 7 block device hold now.
+    // What each drive and the Retrocore Block Controller hold now.
     private MediumMark[] MarkMedia() =>
         [.. Devices.OfType<IMediumSlot>().Select(slot => MediumMark.Of(slot, ((IDevice)slot).Info.Name))];
 }

@@ -6,7 +6,7 @@
 // block, booted from slot 7, writes itself to block 5 through the slot's ProDOS driver, retrying while the write
 // fails; the saved image is pinned by digest, so it is the same image whichever drive wrote it:
 // - a ProFile in slot 7 saves to its .po, keeping a backup, then as a 2MG, which boots again and saves again;
-// - slot 7's own block device takes a disk while the machine runs: launched with a 2MG whose flag locks it, the
+// - the Retrocore Block Controller takes a disk while the machine runs: launched with a 2MG whose flag locks it, the
 //   guest's writes fail as write-protected ($2B) and its ROM says it does not write; ejected, they fail as off-line
 //   ($2F); a bare .po inserted mid-run takes the next write, its ROM saying at once that it writes, and saves; saved
 //   as a 2MG, the saved machine keeps it, and the next launch with that saved machine boots the 2MG;
@@ -126,11 +126,12 @@ try {
         assert.equal(sha256(blocksOf(twoImg)), pinned);
     });
 
-    // Slot 7's block device takes a disk while the machine runs. A 2MG whose flag locks it boots, and the guest's
-    // write fails as write-protected; ejected, the slot is off-line; the bare .po inserted takes the next write.
+    // The Retrocore Block Controller takes a disk while the machine runs. A 2MG whose flag locks it boots, and the
+    // guest's write fails as write-protected; ejected, the slot is off-line; the bare .po inserted takes the next
+    // write.
     const locked = join(folder, "locked.2mg");
-    const slot7 = join(folder, "slot7.po");
-    const moved = join(folder, "slot7.2mg");
+    const controller = join(folder, "controller.po");
+    const moved = join(folder, "controller.2mg");
     let machineState;
     const lockedHeader = Buffer.alloc(64);
     lockedHeader.write("2IMG", 0, "ascii");
@@ -143,40 +144,42 @@ try {
     lockedHeader.writeUInt32LE(64, 24);
     lockedHeader.writeUInt32LE(image.length, 28);
     writeFileSync(locked, Buffer.concat([lockedHeader, image]));
-    writeFileSync(slot7, image);
+    writeFileSync(controller, image);
     await session({ diskImage: locked }, async () => {
         await waitFor(6, 0x2B, "the locked write");
-        assert.equal(await zeroPage(0xC7FE) & 0x04, 0, "slot 7's ROM says the locked device does not write");
-        const drive = await device("slot7");
+        assert.equal(await zeroPage(0xC7FE) & 0x04, 0, "the controller's ROM says the locked device does not write");
+        const drive = await device("blockController");
         assert.ok(drive.operations.includes("insert") && drive.operations.includes("eject"));
         assert.equal(drive.media.writeProtected, true, "the 2MG's flag locks it");
         assert.equal(drive.media.changed, false);
 
-        await request("retro/device", { id: "slot7", action: "eject", supportsRetrocoreMedia: true });
-        assert.equal((await device("slot7")).media ?? null, null, "the slot is empty");
+        await request("retro/device", { id: "blockController", action: "eject", supportsRetrocoreMedia: true });
+        assert.equal((await device("blockController")).media ?? null, null, "the slot is empty");
         await waitFor(6, 0x2F, "the write to an empty slot");
-        await request("retro/device", { id: "slot7", action: "insert", path: slot7, supportsRetrocoreMedia: true });
+        await request("retro/device",
+            { id: "blockController", action: "insert", path: controller, supportsRetrocoreMedia: true });
         await waitFor(7, 0xA5, "the write to the disk inserted");
-        assert.equal(await zeroPage(0xC7FE) & 0x04, 0x04, "slot 7's ROM says at once that the device writes");
-        const inserted = await device("slot7");
-        assert.equal(inserted.media.label, slot7);
+        assert.equal(await zeroPage(0xC7FE) & 0x04, 0x04, "the controller's ROM says at once that the device writes");
+        const inserted = await device("blockController");
+        assert.equal(inserted.media.label, controller);
         assert.equal(inserted.media.writeProtected, false, "a bare image keeps no lock");
         assert.equal(inserted.media.changed, true);
-        await save("slot7");
-        assert.equal(sha256(readFileSync(slot7)), pinned);
+        await save("blockController");
+        assert.equal(sha256(readFileSync(controller)), pinned);
         assert.equal(sha256(blocksOf(locked)), sha256(image), "the disk ejected is as it was");
-        await save("slot7", { path: moved });
+        await save("blockController", { path: moved });
         machineState = (await request("retro/devices")).configuration;
-        assert.equal(machineState.media.slot7.path, moved, "the saved machine keeps where slot 7 now is");
+        assert.equal(machineState.media.blockController.path, moved,
+            "the saved machine keeps where the controller's disk now is");
     });
 
-    // The launch with that saved machine is built with slot 7's image from it, unlocked as it was saved, and the boot
-    // block's write goes through the first time.
+    // The launch with that saved machine is built with the controller's image from it, unlocked as it was saved, and
+    // the boot block's write goes through the first time.
     await session({ diskImage: locked, machineState }, async () => {
         await waitFor(7, 0xA5, "the restored write");
         assert.equal(await zeroPage(6), 0, "the first write succeeded");
-        assert.equal(await zeroPage(0xC7FE) & 0x04, 0x04, "slot 7's ROM says the restored device writes");
-        const drive = await device("slot7");
+        assert.equal(await zeroPage(0xC7FE) & 0x04, 0x04, "the controller's ROM says the restored device writes");
+        const drive = await device("blockController");
         assert.equal(drive.media.label, moved);
         assert.equal(drive.media.format, "2MG");
         assert.equal(drive.media.writeProtected, false);
@@ -202,7 +205,8 @@ try {
         assert.equal(sha256(readFileSync(bare)), sha256(blocks));
     });
 
-    console.log("Block media DAP passed: the ProFile, slot 7 and the 3.5 drive save, and the saved image boots again.");
+    console.log("Block media DAP passed: the ProFile, the Retrocore Block Controller and the 3.5 drive save, and the saved "
+        + "image boots again.");
 } finally {
     rmSync(folder, { recursive: true, force: true });
 }

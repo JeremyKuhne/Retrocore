@@ -14,7 +14,7 @@ namespace Retrocore.Debug;
 /// <remarks>
 ///  <para>
 ///   Each source is assembled in-process, so stepping uses its source map directly. Today the SDK has the
-///   emulated slot-seven block device's firmware, AppleSoft II, the Monitor and the internal $C100-$CFFF
+///   Retrocore Block Controller's firmware, AppleSoft II, the Monitor and the internal $C100-$CFFF
 ///   firmware, each faithful to the launched model; the manifest of ROMs and variants comes later.
 ///  </para>
 /// </remarks>
@@ -182,8 +182,11 @@ internal static class SdkModules
         monitorImage = firmwareImage = null;
         string roms = directory ?? RomDirectory;
         if (launchSources?.Matches(roms, model, autostart, basicSource) != true) { launchSources = null; }
-        string slot7 = Path.Join(roms, "Slot7.rom.asm");
-        if (File.Exists(slot7)) { debug.Add(new SourceMapModule(AssembleRom(slot7), Apple2MemoryArea.Slot7Rom)); }
+        string controller = Path.Join(roms, "BlockController.rom.asm");
+        if (File.Exists(controller))
+        {
+            debug.Add(new SourceMapModule(AssembleRom(controller), Apple2MemoryArea.Slot7Rom));
+        }
 
         // The mouse, ProFile and 3.5 controller cards' firmware reaches nothing inside itself by an absolute address, so
         // it works in any slot: one assembly maps each slot's page, wherever the card's whole ROM is the one installed (a

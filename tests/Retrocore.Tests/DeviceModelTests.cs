@@ -246,7 +246,7 @@ public class DeviceModelTests
     }
 
     /// <summary>
-    ///  A IIe lists its slot 7 block device, and the Disk II drives once the card's firmware is installed.
+    ///  A IIe lists its Retrocore Block Controller, and the Disk II drives once the card's firmware is installed.
     /// </summary>
     [TestMethod]
     public void IIeListsItsDevices()
@@ -255,7 +255,7 @@ public class DeviceModelTests
         Array.Fill(system, (byte)0xAA);
         MemoryBlockDevice image = new(new byte[280 * 512], isReadOnly: false);
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, new(system, new byte[4096]), image);
-        machine.Devices.Select(device => device.Id).Should().Equal("slot7");
+        machine.Devices.Select(device => device.Id).Should().Equal("blockController");
         RetrocoreBlockController storage = machine.BlockController ?? throw new AssertFailedException("slot 7 is empty");
         MediaSpeedPolicy speed = new(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced));
         storage.Label = "boot.po";

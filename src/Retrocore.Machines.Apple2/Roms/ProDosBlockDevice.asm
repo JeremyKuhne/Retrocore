@@ -7,9 +7,9 @@
 ;;
 ;; What a ProDOS block device's card ROM shares with ProDOS: the mailbox in page zero that the caller fills before it
 ;; calls the card's driver, the commands, the errors the drivers return, and the bits of the capability byte at $CnFE.
-;; The card ROMs that are ProDOS block devices include it: ProFile.rom.asm, Slot7.rom.asm and Disk35.rom.asm, and the
-;; 3.5 controller's host code (Disk35/Disk35Host.asm). The names are the SDK's: ProDOS's manuals describe the mailbox
-;; by address.
+;; The card ROMs that are ProDOS block devices include it: ProFile.rom.asm, BlockController.rom.asm and Disk35.rom.asm,
+;; and the 3.5 controller's host code (Disk35/Disk35Host.asm). The names are the SDK's: ProDOS's manuals describe the
+;; mailbox by address.
 ;;
 ;; A driver is called with JSR, the mailbox filled, and returns A = 0 with carry clear on success, or A = an error
 ;; with carry set. Its address is $Cn00 plus the byte at $CnFF.

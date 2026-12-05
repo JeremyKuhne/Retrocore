@@ -95,7 +95,7 @@ public sealed class Apple2SlotTests
     }
 
     /// <summary>
-    ///  Slots 3 and 4 are never free, nor slot 7 with the block device, nor a slot with a card.
+    ///  Slots 3 and 4 are never free, nor slot 7 with the Retrocore Block Controller, nor a slot with a card.
     /// </summary>
     [TestMethod]
     public void OnlyFreeSlotsTakeACard()
@@ -114,7 +114,7 @@ public sealed class Apple2SlotTests
         empty.Should().Throw<InvalidOperationException>();
 
         Apple2Machine withBlocks = new(Apple2Model.IIeEnhanced, Roms(), new MemoryBlockDevice(new byte[512 * 280]));
-        withBlocks.Bus.IsSlotFree(7).Should().BeFalse("slot 7 holds the block device");
+        withBlocks.Bus.IsSlotFree(7).Should().BeFalse("slot 7 holds the Retrocore Block Controller");
     }
 
     private static Apple2Machine Machine() => new(Apple2Model.IIeEnhanced, Roms());

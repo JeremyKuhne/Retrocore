@@ -7,8 +7,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  The media a launch itself gives: the Apple II's slot 7 block device, whose card the launch's <c>diskImage</c>
-///  installs.
+///  The media a launch itself gives: the Apple II's Retrocore Block Controller, whose card the launch's
+///  <c>diskImage</c> installs.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -19,7 +19,7 @@ namespace Retrocore.Debug;
 /// </remarks>
 internal static class LaunchMedia
 {
-    private const string Slot7 = "slot7";
+    private const string BlockController = "blockController";
 
     /// <summary>
     ///  Gets how paths compare as files do on this system: without case on Windows and macOS, by case elsewhere.
@@ -39,7 +39,7 @@ internal static class LaunchMedia
     /// </returns>
     internal static JsonObject WithSaved(JsonObject configuration, JsonNode? saved)
     {
-        if (saved?["media"]?[Slot7]?["path"] is not JsonValue value
+        if (saved?["media"]?[BlockController]?["path"] is not JsonValue value
             || !value.TryGetValue(out string? path)
             || !Path.IsPathFullyQualified(path)
             || !BlockImage(path)

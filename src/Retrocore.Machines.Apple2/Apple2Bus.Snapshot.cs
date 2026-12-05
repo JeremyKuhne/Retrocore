@@ -15,7 +15,7 @@ public sealed partial class Apple2Bus
     /// <param name="Auxiliary">A copy of auxiliary memory.</param>
     /// <param name="MainBank1">A copy of main memory's language card bank 1.</param>
     /// <param name="AuxiliaryBank1">A copy of auxiliary memory's language card bank 1.</param>
-    /// <param name="Slot7">A copy of the slot 7 block device's firmware page.</param>
+    /// <param name="BlockControllerRom">A copy of the Retrocore Block Controller's firmware page.</param>
     /// <param name="Keys">The keys still to type, in order.</param>
     /// <param name="Buttons">A copy of the buttons the keyboard holds.</param>
     /// <param name="HeldAtReset">A copy of the buttons held at the last reset.</param>
@@ -29,7 +29,7 @@ public sealed partial class Apple2Bus
         byte[] Auxiliary,
         byte[] MainBank1,
         byte[] AuxiliaryBank1,
-        byte[] Slot7,
+        byte[] BlockControllerRom,
         byte[] Keys,
         bool[] Buttons,
         bool[] HeldAtReset,

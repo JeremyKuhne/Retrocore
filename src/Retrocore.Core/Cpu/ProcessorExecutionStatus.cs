@@ -9,9 +9,9 @@ namespace Retrocore.Cpu;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A line that holds the processor for a cycle (the 6502's RDY, the Z80's and 8080's WAIT or READY, the 6809's
-///   HALT) doesn't change the status: the processor is still <see cref="Running"/>, and the core's <c>IsHeld</c>
-///   says the line held it. Why a step returned is a <see cref="StepStop"/>, not a status.
+///   A line that holds the processor for a cycle (the 6502's RDY, the Z80's and 8080's WAIT or READY, the 6800's
+///   and 6809's HALT) doesn't change the status: the processor is still <see cref="Running"/>, and the core's
+///   <c>IsHeld</c> says the line held it. Why a step returned is a <see cref="StepStop"/>, not a status.
 ///  </para>
 /// </remarks>
 public enum ProcessorExecutionStatus : byte
@@ -23,8 +23,8 @@ public enum ProcessorExecutionStatus : byte
 
     /// <summary>
     ///  Waiting for an interrupt or reset, with no instruction in progress: the 6502's WAI (65C02 and later), the
-    ///  Z80's HALT, the 8080's HLT, and the 6809's SYNC and CWAI. An interrupt the instruction waits for, or reset,
-    ///  ends it.
+    ///  Z80's HALT, the 8080's HLT, the 6800's WAI, and the 6809's SYNC and CWAI. An interrupt the instruction
+    ///  waits for, or reset, ends it.
     /// </summary>
     Waiting,
 

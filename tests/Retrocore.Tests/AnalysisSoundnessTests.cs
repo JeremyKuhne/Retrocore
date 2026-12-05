@@ -55,6 +55,1219 @@ public class AnalysisSoundnessTests
     }
 
     /// <summary>
+    ///  An MC6800 indexed store can patch code even though its operand is only an offset.
+    /// </summary>
+    [TestMethod]
+    public void M6800IndexedStoresCannotVerifyPatchedCode()
+    {
+        const string Source = """
+            ;; Replaces the following NOP with CLC.
+            ;; Keeps: carry
+            PatchCode:
+                ldx #Patch
+                ldaa #$0C
+                staa 0,x
+            Patch:
+                nop
+                rts
+            """;
+
+        foreach (MemoryMap? map in new MemoryMap?[] { MemoryMap.AllRam, null })
+        {
+            (AnalysisContracts contracts, _) = Analyze(Source, "M6800", map);
+            AnalysisRoutineSummary summary = contracts.Analyzed(0x1000) ?? throw new AssertFailedException("No analysis.");
+            summary.Incomplete.Should().NotBeNull();
+        }
+
+        (AnalysisContracts rom, _) = Analyze(Source, "M6800", MemoryMap.Uniform(MemoryKind.Rom));
+        (rom.Analyzed(0x1000) ?? throw new AssertFailedException("No analysis.")).Incomplete.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  An indexed store can patch a separately documented routine before it is called.
+    /// </summary>
+    [TestMethod]
+    public void M6800IndexedWritesCanPatchAnotherRoutine()
+    {
+        const string Source = """
+            ;; Keeps B across the call.
+            ;; Keeps: B
+            Entry:
+                ldx #Work
+                ldaa #$5F
+                staa 0,x
+                bsr Work
+                rts
+
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            """;
+
+        foreach (MemoryMap? map in new MemoryMap?[] { MemoryMap.AllRam, null })
+        {
+            (_, AnalysisContractReport report) = Analyze(Source, "M6800", map);
+            report.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+            report.Checked.Should().Be(0);
+        }
+
+        (_, AnalysisContractReport rom) = Analyze(Source, "M6800", MemoryMap.Uniform(MemoryKind.Rom));
+        rom.Checked.Should().Be(2);
+    }
+
+    /// <summary>
+    ///  Adding or removing an indexed writer invalidates cached analyses of code it may patch.
+    /// </summary>
+    /// <param name="writer">A writer with a known target or an unknown index.</param>
+    [TestMethod]
+    [DataRow("ldx #Work\n    staa 0,x")]
+    [DataRow("ldx #Work\n    .byte $A7,$00")]
+    [DataRow("ldx #(Work-1)\n    stx 1,x")]
+    [DataRow("staa 0,x")]
+    [DataRow("inc 0,x")]
+    public void M6800IndexedWriterInvalidatesOtherRoutineCache(string writer)
+    {
+        const string Source = """
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            """;
+
+        AnalysisRoutineCache cache = new();
+        cache.Begin();
+        (_, AnalysisContractReport first) = Analyze(Source, "M6800", map: null, cache);
+        cache.End();
+        first.Checked.Should().Be(1);
+
+        cache.Begin();
+        (_, AnalysisContractReport second) = Analyze(Source + $"\nWriter:\n    {writer}\n    rts\n", "M6800", map: null, cache);
+        cache.End();
+        second.Checked.Should().Be(0);
+        second.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+
+        cache.Begin();
+        (_, AnalysisContractReport third) = Analyze(Source, "M6800", map: null, cache);
+        cache.End();
+        third.Checked.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A second writer can change the instruction that was used to prove an indexed target.
+    /// </summary>
+    [TestMethod]
+    public void M6800PatchedIndexLoadCannotConstrainAnotherWrite()
+    {
+        const string Source = """
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            Writer:
+                ldx #$4000
+                staa 0,x
+                rts
+            Patcher:
+                ldx #(Writer+1)
+                staa 0,x
+                rts
+            """;
+
+        (_, AnalysisContractReport report) = Analyze(Source, "M6800", MemoryMap.AllRam);
+        report.Checked.Should().Be(0);
+        report.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  A writer in one of two overlapping code images can still patch a routine outside the overlap.
+    /// </summary>
+    [TestMethod]
+    public void M6800OverlappingIndexedWriterCannotBeIgnored()
+    {
+        const string Source = """
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            .logicalorg $2000
+            Writer:
+                staa 0,x
+            .logicalorg $2000
+            Other:
+                nop
+            """;
+
+        (_, AnalysisContractReport report) = Analyze(Source, "M6800", MemoryMap.AllRam);
+        report.Checked.Should().Be(0);
+        report.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  Identical stores in overlapping images cannot take X from the other image's different load.
+    /// </summary>
+    [TestMethod]
+    public void M6800OverlappingIndexLoadsCannotConstrainAWritingImage()
+    {
+        const string Source = """
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            .logicalorg $2000
+                ldx #$4000
+                staa 0,x
+                rts
+            .logicalorg $2000
+                ldx #Work
+                staa 0,x
+                rts
+            """;
+
+        (_, AnalysisContractReport report) = Analyze(Source, "M6800", MemoryMap.AllRam);
+        report.Checked.Should().Be(0);
+        report.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  Code can execute an indexed store assembled as bytes, but a table and an immediate operand are not stores.
+    /// </summary>
+    [TestMethod]
+    public void M6800ByteEmittedIndexedWritersAreFollowedAsCode()
+    {
+        const string Work = """
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            """;
+
+        const string Writer = """
+            Writer:
+                ldx #Work
+                ldaa #$5F
+                .byte $A7,$00
+                bsr Work
+                rts
+            """;
+
+        foreach (MemoryMap? map in new MemoryMap?[] { MemoryMap.AllRam, null })
+        {
+            (_, AnalysisContractReport report) = Analyze(Work + "\n" + Writer, "M6800", map);
+            report.Checked.Should().Be(0);
+            report.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+        }
+
+        const string Table = """
+            Table:
+                .byte $A7,$00
+            """;
+
+        (_, AnalysisContractReport table) = Analyze(Work + "\n" + Table, "M6800", MemoryMap.AllRam);
+        table.Checked.Should().Be(1);
+
+        const string Immediate = """
+            Other:
+                nop
+                .byte $86,$A7
+                rts
+            """;
+
+        (_, AnalysisContractReport immediate) = Analyze(Work + "\n" + Immediate, "M6800", MemoryMap.AllRam);
+        immediate.Checked.Should().Be(1);
+
+        const string Documented = """
+            ;; May write through X.
+            ;; Keeps: B
+            .proc RawWriter
+                .byte $A7,$00
+                rts
+            .endproc
+            """;
+
+        (_, AnalysisContractReport documented) = Analyze(Work + "\n" + Documented, "M6800", MemoryMap.AllRam);
+        documented.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+
+        const string Branch = """
+            Writer:
+                bra Raw
+            Raw:
+                .byte $A7,$00
+                rts
+            """;
+
+        (_, AnalysisContractReport branch) = Analyze(Work + "\n" + Branch, "M6800", MemoryMap.AllRam);
+        branch.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  A hardware vector can enter a handler made entirely of byte directives.
+    /// </summary>
+    /// <param name="vector">The MC6800 vector pointing to the handler.</param>
+    /// <param name="split">Whether the vector bytes are assembled by separate directives.</param>
+    [TestMethod]
+    [DataRow("$FFF8", false)]
+    [DataRow("$FFF8", true)]
+    [DataRow("$FFFA", false)]
+    [DataRow("$FFFC", false)]
+    [DataRow("$FFFE", false)]
+    public void M6800VectorsCanReachByteEmittedWriters(string vector, bool split)
+    {
+        string pointer = split ? ".byte >Handler\n    .byte <Handler" : ".dbyt Handler";
+        string source = $$"""
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            Handler:
+                .byte $CE, >Work, <Work, $86, $5F, $A7, $00, $3B
+            .logicalorg {{vector}}
+                {{pointer}}
+            """;
+
+        (_, AnalysisContractReport ram) = Analyze(source, "M6800", MemoryMap.AllRam);
+        ram.Checked.Should().Be(0);
+        ram.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+
+        MemoryMap protectedWork = MemoryMap.FromRanges([(0, 0xFFFF, MemoryKind.Ram), (0x1000, 0x1001, MemoryKind.Rom)]);
+        (_, AnalysisContractReport rom) = Analyze(source, "M6800", protectedWork);
+        rom.Checked.Should().Be(1);
+
+        (_, AnalysisContractReport table) = Analyze(source.Replace(vector, "$2000", StringComparison.Ordinal), "M6800", MemoryMap.AllRam);
+        table.Checked.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  Changing a vector may redirect an interrupt to a writer that was not previously reachable.
+    /// </summary>
+    [TestMethod]
+    public void M6800PatchedVectorsCanReachByteEmittedWriters()
+    {
+        const string Source = """
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            Patcher:
+                ldaa #$21
+                staa $FFF8
+                rts
+            .logicalorg $2000
+            SafeHandler:
+                .byte $3B
+            .logicalorg $2100
+            Writer:
+                .byte $CE, >Work, <Work, $86, $5F, $A7, $00, $3B
+            .logicalorg $FFF8
+                .dbyt SafeHandler
+            """;
+
+        (_, AnalysisContractReport report) = Analyze(Source, "M6800", MemoryMap.AllRam);
+        report.Checked.Should().Be(0);
+        report.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  A program can install an interrupt handler even when its source does not initialize the vector.
+    /// </summary>
+    /// <param name="write">The store that changes one of the hardware vector pairs.</param>
+    [TestMethod]
+    [DataRow("stx $FFF8")]
+    [DataRow("stx $FFFA")]
+    [DataRow("stx $FFFC")]
+    [DataRow("stx $FFFE")]
+    [DataRow("staa $FFF9")]
+    [DataRow("ldx #$FFF8\n    staa 0,x")]
+    public void M6800CanInstallAnUnassembledVector(string write)
+    {
+        string source = $$"""
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            Installer:
+                ldx #Handler
+                {{write}}
+                wai
+                bsr Work
+                rts
+            Handler:
+                .byte $CE, >Work, <Work, $86, $5F, $A7, $00, $3B
+            """;
+
+        (_, AnalysisContractReport ram) = Analyze(source, "M6800", MemoryMap.AllRam);
+        ram.Checked.Should().Be(0);
+        ram.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+
+        MemoryMap protectedWork = MemoryMap.FromRanges([(0, 0xFFFF, MemoryKind.Ram), (0x1000, 0x1001, MemoryKind.Rom)]);
+        (_, AnalysisContractReport rom) = Analyze(source, "M6800", protectedWork);
+        rom.Checked.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  Conflicting vector images cannot prove that the active handler is harmless.
+    /// </summary>
+    [TestMethod]
+    public void M6800OverlappingVectorsCannotHideAWriter()
+    {
+        const string Source = """
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            .logicalorg $2000
+            SafeHandler:
+                .byte $3B
+            .logicalorg $2100
+            Writer:
+                .byte $CE, >Work, <Work, $86, $5F, $A7, $00, $3B
+            .logicalorg $FFF8
+                .dbyt SafeHandler
+            .logicalorg $FFF8
+                .dbyt Writer
+            """;
+
+        (_, AnalysisContractReport report) = Analyze(Source, "M6800", MemoryMap.AllRam);
+        report.Checked.Should().Be(0);
+        report.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  Code that overlays vector data in the logical image cannot hide a different loaded vector.
+    /// </summary>
+    /// <param name="overlay">The code or data occupying the vector's logical address.</param>
+    /// <param name="first">Whether the overlay is assembled before the vector.</param>
+    [TestMethod]
+    [DataRow("bra $FFFA", false)]
+    [DataRow("bra $FFFA", true)]
+    [DataRow(".byte $20,$00", false)]
+    public void M6800CodeOverlaysCannotHideAVector(string overlay, bool first)
+    {
+        string initial = first ? overlay : ".dbyt Writer";
+        string later = first ? ".dbyt Writer" : overlay;
+        string source = $$"""
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            .logicalorg $2100
+            Writer:
+                .byte $CE, >Work, <Work, $86, $5F, $A7, $00, $3B
+            .logicalorg $FFF8
+                {{initial}}
+            .logicalorg $FFF8
+                {{later}}
+            """;
+
+        (_, AnalysisContractReport report) = Analyze(source, "M6800", MemoryMap.AllRam);
+        report.Checked.Should().Be(0);
+        report.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  A vector may reach one of several different handler images at the same logical address.
+    /// </summary>
+    /// <param name="address">The logical address overlaid by the second image.</param>
+    /// <param name="overlay">The conflicting data or instruction.</param>
+    [TestMethod]
+    [DataRow("$2100", ".byte $3B")]
+    [DataRow("$2101", ".byte $00")]
+    [DataRow("$2100", "rti")]
+    public void M6800AmbiguousVectorHandlersCannotHideAWriter(string address, string overlay)
+    {
+        string source = $$"""
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            .section HANDLER, $2100, $100
+            Handler:
+                .byte $CE, >Work, <Work, $86, $5F, $A7, $00, $3B
+            .section OVERLAY, $3000, $100
+            .logicalorg {{address}}
+                {{overlay}}
+            .logicalorg
+            .section VECTOR, $FFF8, 2
+                .dbyt Handler
+            """;
+
+        (_, AnalysisContractReport separate) = Analyze(
+            source.Replace($".logicalorg {address}", ".logicalorg $2200", StringComparison.Ordinal), "M6800", MemoryMap.AllRam);
+
+        separate.Checked.Should().Be(0);
+
+        (_, AnalysisContractReport ram) = Analyze(source, "M6800", MemoryMap.AllRam);
+        ram.Checked.Should().Be(0);
+        ram.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+
+        MemoryMap protectedWork = MemoryMap.FromRanges([(0, 0xFFFF, MemoryKind.Ram), (0x1000, 0x1001, MemoryKind.Rom)]);
+        (_, AnalysisContractReport rom) = Analyze(source, "M6800", protectedWork);
+        rom.Checked.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  An indexed call or jump can reach a writer made entirely of byte directives.
+    /// </summary>
+    /// <param name="transfer">The indexed call or jump.</param>
+    [TestMethod]
+    [DataRow("jsr 0,x")]
+    [DataRow("jmp 0,x")]
+    public void M6800IndexedTransfersCanReachByteEmittedWriters(string transfer)
+    {
+        string source = $$"""
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            Dispatch:
+                ldx #RawWriter
+                {{transfer}}
+                rts
+            RawWriter:
+                .byte $CE, >Work, <Work, $86, $5F, $A7, $00, $39
+            """;
+
+        (_, AnalysisContractReport report) = Analyze(source, "M6800", MemoryMap.AllRam);
+        report.Checked.Should().Be(0);
+        report.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+
+        string safe = source.Replace(
+            ".byte $CE, >Work, <Work, $86, $5F, $A7, $00, $39", ".byte $39", StringComparison.Ordinal);
+
+        (_, AnalysisContractReport harmless) = Analyze(safe, "M6800", MemoryMap.AllRam);
+        harmless.Checked.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A transfer can enter a store after the load used to infer its X value, even without a label there.
+    /// </summary>
+    /// <param name="transfer">The call or jump to the equated store address.</param>
+    [TestMethod]
+    [DataRow("jsr $80,x")]
+    [DataRow("jmp $80,x")]
+    [DataRow(".byte $BD\n    .byte >Store\n    .byte <Store")]
+    public void M6800TransfersCannotBypassAnIndexProof(string transfer)
+    {
+        string source = $$"""
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            Writer:
+                ldx #$4000
+            Store = *
+                staa Work-Store+$80,x
+                rts
+            Dispatch:
+                ldx #(Store-$80)
+                ldaa #$5F
+                {{transfer}}
+                rts
+            """;
+
+        (_, AnalysisContractReport report) = Analyze(source, "M6800", MemoryMap.AllRam);
+        report.Checked.Should().Be(0);
+        report.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  A later-discovered entry invalidates an indexed transfer resolved earlier in the scan.
+    /// </summary>
+    [TestMethod]
+    public void M6800IndexedTransferProofsAreRecheckedAfterDiscoveringEntries()
+    {
+        const string Source = """
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            .logicalorg $2000
+            First:
+                ldx #$4000
+            Call = *
+                jsr 0,x
+                rts
+            Second:
+                ldx #(Call-$80)
+                jmp $80,x
+            .logicalorg Call-$80
+            Writer:
+                .byte $CE, >Work, <Work, $86, $5F, $A7, $00, $39
+            """;
+
+        (_, AnalysisContractReport report) = Analyze(Source, "M6800", MemoryMap.AllRam);
+        report.Checked.Should().Be(0);
+        report.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  An unknown indexed transfer may reach code that changes writable routines, but cannot change ROM.
+    /// </summary>
+    /// <param name="transfer">The indexed call or jump.</param>
+    [TestMethod]
+    [DataRow("jsr 0,x")]
+    [DataRow("jmp 0,x")]
+    public void M6800UnknownIndexedTransfersLeaveWritableCodeUnverified(string transfer)
+    {
+        string source = $$"""
+            ;; Preserves B.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            Dispatch:
+                {{transfer}}
+                rts
+            """;
+
+        (_, AnalysisContractReport ram) = Analyze(source, "M6800", MemoryMap.AllRam);
+        ram.Checked.Should().Be(0);
+        ram.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+
+        MemoryMap protectedWork = MemoryMap.FromRanges([(0, 0xFFFF, MemoryKind.Ram), (0x1000, 0x1001, MemoryKind.Rom)]);
+        (_, AnalysisContractReport rom) = Analyze(source, "M6800", protectedWork);
+        rom.Checked.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A store that changes an instruction's opcode may create another indexed writer.
+    /// </summary>
+    /// <param name="store">An indexed or direct store to the opcode.</param>
+    [TestMethod]
+    [DataRow("staa 0,x")]
+    [DataRow("staa WriteSite")]
+    [DataRow(".byte $B7, >WriteSite, <WriteSite")]
+    public void M6800PatchedOpcodesCanCreateIndexedWriters(string store)
+    {
+        string source = $$"""
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            Patcher:
+                ldx #WriteSite
+                ldaa #$A7
+                {{store}}
+                ldx #Work
+                ldaa #$5F
+                bsr WriteSite
+                bsr Work
+                rts
+            WriteSite:
+                ldaa 0,x
+                rts
+            """;
+
+        (_, AnalysisContractReport ram) = Analyze(source, "M6800", MemoryMap.AllRam);
+        ram.Checked.Should().Be(0);
+        ram.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+
+        MemoryMap protectedWork = MemoryMap.FromRanges([(0, 0xFFFF, MemoryKind.Ram), (0x1000, 0x1001, MemoryKind.Rom)]);
+        (_, AnalysisContractReport rom) = Analyze(source, "M6800", protectedWork);
+        rom.Checked.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A byte store to data just before code leaves the code unchanged; a word store reaches it.
+    /// </summary>
+    /// <param name="store">A byte or word store to the data.</param>
+    /// <param name="checkedCount">Whether the routine remains verifiable.</param>
+    [TestMethod]
+    [DataRow("staa Data", 1)]
+    [DataRow("sts Data", 0)]
+    public void M6800DirectStoresRespectTheirWidth(string store, int checkedCount)
+    {
+        string source = $$"""
+            Data:
+                .byte 0
+            ;; Preserves B.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            Writer:
+                {{store}}
+                rts
+            """;
+
+        (_, AnalysisContractReport report) = Analyze(source, "M6800", MemoryMap.AllRam);
+        report.Checked.Should().Be(checkedCount);
+    }
+
+    /// <summary>
+    ///  A different CPU's bytes cannot supply an X-load proof to an MC6800 store.
+    /// </summary>
+    [TestMethod]
+    public void M6800IndexProofStopsAtAnotherCpu()
+    {
+        const string Source = """
+            .cpu M6800
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            .cpu Mos6502
+                dec a:$0040
+            .cpu M6800
+                staa 0,x
+                rts
+            """;
+
+        (_, AnalysisContractReport report) = Analyze(Source, "M6800", MemoryMap.AllRam);
+        report.Checked.Should().Be(0);
+        report.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  A transfer into foreign-CPU code cannot prove that the code after it leaves a routine intact.
+    /// </summary>
+    [TestMethod]
+    public void M6800ForeignCpuTransferCanReachByteEmittedWriters()
+    {
+        const string Source = """
+            .cpu M6800
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            Dispatch:
+                jsr Handler
+                rts
+            .cpu M6809
+            Handler:
+                lda #$5F
+                .byte $CE, >Work, <Work, $A7, $00, $39
+            """;
+
+        (_, AnalysisContractReport ram) = Analyze(Source, "M6800", MemoryMap.AllRam);
+        ram.Checked.Should().Be(0);
+        ram.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+
+        (_, AnalysisContractReport rom) = Analyze(Source, "M6800", MemoryMap.Uniform(MemoryKind.Rom));
+        rom.Checked.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A byte-emitted instruction may take its operands from another CPU's instructions.
+    /// </summary>
+    [TestMethod]
+    public void M6800ByteInstructionCannotCrossIntoForeignCpuCode()
+    {
+        const string Source = """
+            .cpu M6800
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            Dispatch:
+                nop
+                .byte $BD
+            .cpu M6809
+                nop
+                sync
+            .logicalorg $1213
+            Writer:
+                .byte $CE, >Work, <Work, $86, $5F, $A7, $00, $39
+            """;
+
+        (_, AnalysisContractReport report) = Analyze(Source, "M6800", MemoryMap.AllRam);
+        report.Checked.Should().Be(0);
+        report.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  A routine cannot follow another CPU's instruction, even when its bytes are unchanged between checks.
+    /// </summary>
+    /// <param name="cpu">The CPU of the routine.</param>
+    /// <param name="localInstruction">An instruction in that CPU.</param>
+    /// <param name="otherCpu">The CPU whose instruction shares its opcode.</param>
+    /// <param name="foreignInstruction">The other CPU's instruction.</param>
+    /// <param name="returnInstruction">The routine's return instruction.</param>
+    [TestMethod]
+    [DataRow("M6800", "tpa", "Z80", "rlca", "rts")]
+    [DataRow("Z80", "rlca", "M6800", "tpa", "ret")]
+    public void CpuSwitchStopsRoutineAnalysisAndInvalidatesItsCache(
+        string cpu, string localInstruction, string otherCpu, string foreignInstruction, string returnInstruction)
+    {
+        string source = $$"""
+            .cpu {{cpu}}
+            ;; Preserves B.
+            ;; Keeps: B
+            Work:
+                nop
+                {BLOCK}
+                .cpu {{cpu}}
+                {{returnInstruction}}
+            """;
+
+        string local = source.Replace("{BLOCK}", $".cpu {cpu}\n    {localInstruction}", StringComparison.Ordinal);
+        string foreign = source.Replace("{BLOCK}", $".cpu {otherCpu}\n    {foreignInstruction}", StringComparison.Ordinal);
+        AnalysisRoutineCache cache = new();
+        cache.Begin();
+        (_, AnalysisContractReport first) = Analyze(local, cpu, map: null, cache);
+        cache.End();
+        first.Checked.Should().Be(1);
+
+        cache.Begin();
+        (_, AnalysisContractReport second) = Analyze(foreign, cpu, map: null, cache);
+        cache.End();
+        second.Checked.Should().Be(0);
+        second.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+
+        cache.Begin();
+        (_, AnalysisContractReport third) = Analyze(local, cpu, map: null, cache);
+        cache.End();
+        third.Checked.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  Compatible instructions assembled under another CPU directive can still patch a routine.
+    /// </summary>
+    /// <param name="cpu">The CPU whose routine is checked.</param>
+    /// <param name="otherCpu">The CPU used to assemble the writer.</param>
+    /// <param name="register">The register the routine keeps.</param>
+    /// <param name="returnInstruction">The return for the checked CPU.</param>
+    /// <param name="writer">The compatible code that patches the routine.</param>
+    [TestMethod]
+    [DataRow("Wdc65C02", "Mos6502", "X", "rts", "lda #$AA\n    sta Work\n    rts")]
+    [DataRow("Rockwell65C02", "65SC02", "X", "rts", "lda #$AA\n    sta Work\n    rts")]
+    [DataRow("Mos6502", "Wdc65C02", "X", "rts", "lda #$AA\n    sta Work\n    rts")]
+    [DataRow("Z80", "I8080", "B", "ret", "mvi a,$04\n    sta Work\n    ret")]
+    [DataRow("I8085", "I8080", "B", "ret", "mvi a,$04\n    sta Work\n    ret")]
+    [DataRow("M6800", "M6809", "B", "rts", "lda #$5F\n    sta Work\n    rts")]
+    [DataRow("M6809", "M6800", "B", "rts", "ldaa #$5F\n    staa Work\n    rts")]
+    public void CompatibleCpuStoresCannotVerifyPatchedCode(
+        string cpu, string otherCpu, string register, string returnInstruction, string writer)
+    {
+        string source = $$"""
+            .cpu {{cpu}}
+            ;; Preserves the register unless patched.
+            ;; Keeps: {{register}}
+            Work:
+                nop
+                {{returnInstruction}}
+            .cpu {{otherCpu}}
+            Writer:
+                {{writer}}
+            """;
+
+        (_, AnalysisContractReport ram) = Analyze(source, cpu, MemoryMap.AllRam);
+        ram.Checked.Should().Be(0);
+        ram.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+
+        (_, AnalysisContractReport rom) = Analyze(source, cpu, MemoryMap.Uniform(MemoryKind.Rom));
+        rom.Checked.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  Identically encoded MC6800 and MC6809 direct stores do not necessarily use the same page.
+    /// </summary>
+    /// <param name="cpu">The CPU whose routine is checked.</param>
+    /// <param name="otherCpu">The CPU used to assemble the writer.</param>
+    /// <param name="address">The logical address of the routine to patch.</param>
+    /// <param name="writer">The compatible direct-page writer.</param>
+    [TestMethod]
+    [DataRow("M6800", "M6809", 0x1234, "lda #$12\n    tfr a,dp\n    lda #$5F\n    sta <$34\n    rts")]
+    [DataRow("M6809", "M6800", 0x0034, "ldaa #$5F\n    staa $34\n    rts")]
+    [DataRow("M6800", "M6809", 0x1300, "lda #$12\n    tfr a,dp\n    ldx #$015F\n    stx <$FF\n    rts")]
+    public void CompatibleMotorolaDirectStoresRespectTheSourcePage(
+        string cpu, string otherCpu, int address, string writer)
+    {
+        string source = $$"""
+            .cpu {{cpu}}
+            .logicalorg ${{address:X4}}
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            .logicalorg $2000
+            .cpu {{otherCpu}}
+            Writer:
+                {{writer}}
+            """;
+
+        (_, AnalysisContractReport ram) = Analyze(source, cpu, MemoryMap.AllRam);
+        ram.Checked.Should().Be(0);
+        ram.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+
+        MemoryMap protectedWork = MemoryMap.FromRanges(
+            [(0, 0xFFFF, MemoryKind.Ram), (checked((ushort)address), checked((ushort)(address + 1)), MemoryKind.Rom)]);
+
+        (_, AnalysisContractReport rom) = Analyze(source, cpu, protectedWork);
+        rom.Checked.Should().Be(1);
+
+        MemoryMap protectedVectors = MemoryMap.FromRanges([(0, 0xFFFF, MemoryKind.Ram), (0xFFF8, 0xFFFF, MemoryKind.Rom)]);
+        string nearby = source.Replace($".logicalorg ${address:X4}", $".logicalorg ${address + 1:X4}", StringComparison.Ordinal);
+        (_, AnalysisContractReport unaffected) = Analyze(nearby, cpu, protectedVectors);
+        unaffected.Checked.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A call or an alternate entry between an X load and a write can supply a different index.
+    /// </summary>
+    /// <param name="writer">The writer and the other way its index may change.</param>
+    [TestMethod]
+    [DataRow("ldx #$4000\n    bsr SetIndex\n    staa 0,x\n    rts\nSetIndex:\n    ldx #Work\n    rts")]
+    [DataRow("ldx #$4000\nStore:\n    staa 0,x\n    rts\nOther:\n    ldx #Work\n    jmp Store")]
+    public void M6800IndexProofDoesNotCrossCallsOrEntries(string writer)
+    {
+        string source = $$"""
+            ;; Preserves B unless patched.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            Writer:
+                {{writer}}
+            """;
+
+        (_, AnalysisContractReport report) = Analyze(source, "M6800", MemoryMap.AllRam);
+        report.Checked.Should().Be(0);
+        report.Skipped.Should().Contain(item => item.StartsWith("Work ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  An unknown indexed writer cannot modify ROM, and an indexed read cannot modify RAM.
+    /// </summary>
+    [TestMethod]
+    public void M6800GlobalIndexedWritesRespectReadOnlyCodeAndReads()
+    {
+        const string Source = """
+            ;; Preserves B.
+            ;; Keeps: B
+            Work:
+                nop
+                rts
+            Other:
+                staa 0,x
+                rts
+            """;
+
+        MemoryMap map = MemoryMap.FromRanges([(0, 0xFFFF, MemoryKind.Ram), (0x1000, 0x1001, MemoryKind.Rom)]);
+        (_, AnalysisContractReport protectedCode) = Analyze(Source, "M6800", map);
+        protectedCode.Checked.Should().Be(1);
+
+        (_, AnalysisContractReport readOnly) = Analyze(Source.Replace("staa", "tst"), "M6800", MemoryMap.AllRam);
+        readOnly.Checked.Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A callee, or its callee, may patch an instruction the caller executes after the call.
+    /// </summary>
+    [TestMethod]
+    public void M6800IndexedCodePatchesPropagateToCallers()
+    {
+        const string Source = """
+            ;; Saves B around a call.
+            ;; Keeps: B
+            Caller:
+                pshb
+                bsr Helper
+                pulb
+            Patch:
+                nop
+                rts
+            Helper:
+                bsr PatchCode
+                rts
+            PatchCode:
+                ldx #Patch
+                ldaa #$5F
+                staa 0,x
+                rts
+            """;
+
+        NotKept(Source, "M6800", "B");
+        NotKept(Source.Replace("PatchCode:", ";; Patches the caller.\n;; Keeps: B\nPatchCode:"), "M6800", "B");
+    }
+
+    /// <summary>
+    ///  A known indexed write outside the assembly does not prevent a caller from being checked.
+    /// </summary>
+    [TestMethod]
+    public void M6800SafeIndexedCalleeDoesNotBlockItsCaller()
+    {
+        const string Source = """
+            ;; Saves B around a call.
+            ;; Keeps: B
+            Caller:
+                pshb
+                bsr Store
+                pulb
+                rts
+            Store:
+                ldx #$4000
+                staa 0,x
+                rts
+            """;
+
+        foreach (MemoryMap? map in new MemoryMap?[] { MemoryMap.AllRam, null })
+        {
+            (AnalysisContracts contracts, _) = Analyze(Source, "M6800", map);
+            AnalysisRoutineSummary summary = contracts.Analyzed(0x1000) ?? throw new AssertFailedException("No analysis.");
+            summary.Incomplete.Should().BeNull();
+            summary.Returns.Should().BeTrue();
+            (summary.KeptRegisters & CpuCatalog.Get("M6800").Description.RegisterMask("B")).Should().NotBe(0);
+        }
+    }
+
+    /// <summary>
+    ///  Unknown callees and recursive paths cannot promise that later instructions still have their original bytes.
+    /// </summary>
+    /// <param name="call">An unknown indexed call or a recursive call.</param>
+    [TestMethod]
+    [DataRow("jsr 0,x")]
+    [DataRow("bsr Store")]
+    public void M6800UnfollowedCallsCannotVerifyTheCaller(string call)
+    {
+        string source = $$"""
+            ;; Saves B around a call.
+            ;; Keeps: B
+            Caller:
+                pshb
+                bsr Store
+                pulb
+                rts
+            Store:
+                bne Done
+                {{call}}
+            Done:
+                rts
+            """;
+
+        NotKept(source, "M6800", "B");
+    }
+
+    /// <summary>
+    ///  Read-only assembled bytes remain safe even when the indexed write or call target is unknown.
+    /// </summary>
+    /// <param name="call">A call to an indexed writer or an unknown indexed call.</param>
+    [TestMethod]
+    [DataRow("bsr Store")]
+    [DataRow("jsr 0,x")]
+    public void M6800ReadOnlyCodeRemainsAnalyzable(string call)
+    {
+        string source = $$"""
+            ;; Saves B around a call.
+            ;; Keeps: B
+            Caller:
+                pshb
+                {{call}}
+                pulb
+                rts
+            Store:
+                staa 0,x
+                rts
+            """;
+
+        (AnalysisContracts contracts, _) = Analyze(source, "M6800", MemoryMap.Uniform(MemoryKind.Rom));
+        AnalysisRoutineSummary summary = contracts.Analyzed(0x1000) ?? throw new AssertFailedException("No analysis.");
+        summary.Incomplete.Should().BeNull();
+        summary.Returns.Should().BeTrue();
+        (summary.KeptRegisters & CpuCatalog.Get("M6800").Description.RegisterMask("B")).Should().NotBe(0);
+    }
+
+    /// <summary>
+    ///  Even when code is in ROM, an unknown indexed transfer may enter a conditional instruction with different flags.
+    /// </summary>
+    /// <param name="transfer">The unknown call or jump.</param>
+    [TestMethod]
+    [DataRow("jmp 0,x")]
+    [DataRow("jsr 0,x")]
+    public void M6800UnknownIndexedTransfersCannotFixConditionsInRom(string transfer)
+    {
+        string source = $$"""
+            ;; Reaches Shared with zero set.
+            ;; Keeps: B
+            Start:
+                clra
+                bra Shared
+            Shared:
+                bne Change
+                rts
+            Change:
+                clrb
+                rts
+            Other:
+                ldaa #1
+                {{transfer}}
+            """;
+
+        MemoryMap rom = MemoryMap.Uniform(MemoryKind.Rom);
+        (_, AnalysisContractReport unknown) = Analyze(source, "M6800", rom);
+        unknown.FixedConditions.Should().NotContainKey(0x1003);
+
+        (_, AnalysisContractReport noTransfer) = Analyze(source.Replace(transfer, "rts", StringComparison.Ordinal), "M6800", rom);
+        noTransfer.FixedConditions.Should().ContainKey(0x1003);
+    }
+
+    /// <summary>
+    ///  Cached analyses are invalidated when an indexed write's known target becomes assembled code.
+    /// </summary>
+    /// <param name="store">A byte or word store to an address outside the image.</param>
+    /// <param name="target">The address later assembled.</param>
+    [TestMethod]
+    [DataRow("ldx #$4000\n    staa 0,x", "$4000")]
+    [DataRow("ldx #$4000\n    stx 0,x", "$4001")]
+    public void M6800IndexedWriteCacheTracksItsTarget(string store, string target)
+    {
+        string source = $$"""
+            ;; Saves B around a call.
+            ;; Keeps: B
+            Caller:
+                pshb
+                bsr Store
+                pulb
+                rts
+            Store:
+                {{store}}
+                rts
+            """;
+
+        AnalysisRoutineCache cache = new();
+        cache.Begin();
+        (AnalysisContracts first, _) = Analyze(source, "M6800", map: null, cache);
+        cache.End();
+        (first.Analyzed(0x1000) ?? throw new AssertFailedException("No analysis.")).Incomplete.Should().BeNull();
+
+        cache.Begin();
+        _ = Analyze(source, "M6800", map: null, cache);
+        cache.End();
+        cache.Reused.Should().BeGreaterThan(0);
+
+        cache.Begin();
+        (AnalysisContracts second, _) = Analyze(source + $"\n.logicalorg {target}\nTarget:\n    nop\n", "M6800", map: null, cache);
+        cache.End();
+        (second.Analyzed(0x1000) ?? throw new AssertFailedException("No analysis.")).Incomplete.Should().NotBeNull();
+
+        cache.Begin();
+        (AnalysisContracts third, _) = Analyze(source, "M6800", map: null, cache);
+        cache.End();
+        (third.Analyzed(0x1000) ?? throw new AssertFailedException("No analysis.")).Incomplete.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  Joined and unknown index values remain conservative, but a known write outside the image need not stop.
+    /// </summary>
+    [TestMethod]
+    public void M6800IndexedWritesAccountForJoinsAndKnownAddresses()
+    {
+        const string Joined = """
+            ;; One path points X at code.
+            ;; Keeps: carry
+            Routine:
+                bne ChangeCode
+                ldx #$4000
+                bra Store
+            ChangeCode:
+                ldx #Patch
+            Store:
+                staa 0,x
+            Patch:
+                nop
+                rts
+            """;
+
+        (AnalysisContracts joined, _) = Analyze(Joined, "M6800", MemoryMap.AllRam);
+        (joined.Analyzed(0x1000) ?? throw new AssertFailedException("No analysis.")).Incomplete.Should().NotBeNull();
+
+        const string Unknown = """
+            ;; X may point at this routine.
+            ;; Keeps: carry
+            Routine:
+                staa 0,x
+                rts
+            """;
+
+        (AnalysisContracts unknown, _) = Analyze(Unknown, "M6800", MemoryMap.AllRam);
+        (unknown.Analyzed(0x1000) ?? throw new AssertFailedException("No analysis.")).Incomplete.Should().NotBeNull();
+
+        const string Data = """
+            ;; X points outside the image.
+            ;; Keeps: carry
+            Routine:
+                ldx #$4000
+                staa 0,x
+                rts
+            """;
+
+        (AnalysisContracts data, _) = Analyze(Data, "M6800", MemoryMap.AllRam);
+        (data.Analyzed(0x1000) ?? throw new AssertFailedException("No analysis.")).Incomplete.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A wide indexed write wraps at $FFFF, so its second byte may change code at $0000.
+    /// </summary>
+    [TestMethod]
+    public void M6800IndexedWideWritesWrapAcrossTheAddressSpace()
+    {
+        const string Source = """
+            .logicalorg $0000
+            Patch:
+                nop
+                rts
+            .logicalorg $1000
+            ;; Writes across the end of memory, then jumps to the overwritten byte.
+            ;; Keeps: carry
+            Routine:
+                ldx #$FFFE
+                stx 1,x
+                jmp Patch
+            """;
+
+        MemoryMap map = MemoryMap.FromRanges([(0, 0xFFFF, MemoryKind.Ram), (0xFFFF, 0xFFFF, MemoryKind.Rom)]);
+        (AnalysisContracts contracts, _) = Analyze(Source, "M6800", map);
+        (contracts.Analyzed(0x1000) ?? throw new AssertFailedException("No analysis.")).Incomplete.Should().NotBeNull();
+
+        (AnalysisContracts byteStore, _) = Analyze(Source.Replace("stx 1,x", "staa 1,x", StringComparison.Ordinal), "M6800", map);
+        (byteStore.Analyzed(0x1000) ?? throw new AssertFailedException("No analysis.")).Incomplete.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  Interrupt instructions can resume after an unobserved handler and do not leave ordinary pushed data.
+    /// </summary>
+    /// <param name="instruction">The interrupt instruction.</param>
+    [TestMethod]
+    [DataRow("swi")]
+    [DataRow("wai")]
+    public void M6800InterruptContinuationIsIncomplete(string instruction)
+    {
+        string source = $$"""
+            ;; May change carry after an interrupt handler.
+            ;; Keeps: carry
+            Interrupt:
+                {{instruction}}
+                clc
+                rts
+            """;
+
+        (AnalysisContracts contracts, _) = Analyze(source, "M6800", MemoryMap.AllRam);
+        AnalysisRoutineSummary summary = contracts.Analyzed(0x1000) ?? throw new AssertFailedException("No analysis.");
+        summary.Incomplete.Should().NotBeNull();
+        summary.ChangesCallerStack.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  A 16-bit store writes two bytes, and a 16-bit load reads two.
     /// </summary>
     [TestMethod]
@@ -645,7 +1858,8 @@ public class AnalysisSoundnessTests
     private static IReadOnlyDictionary<ushort, bool> Fixed(AnalysisContracts contracts, ushort address) =>
         (contracts.Analyzed(address) ?? throw new AssertFailedException("No analysis.")).FixedConditions;
 
-    private static (AnalysisContracts Contracts, AnalysisContractReport Report) Analyze(string source, string cpu, MemoryMap? map)
+    private static (AnalysisContracts Contracts, AnalysisContractReport Report) Analyze(
+        string source, string cpu, MemoryMap? map, AnalysisRoutineCache? cache = null)
     {
         string path = Path.Join(AppContext.BaseDirectory, $"Soundness.{cpu}.asm");
         AssemblyResult result = new Retrocore.Assembler.Assembler().Assemble(
@@ -654,7 +1868,7 @@ public class AnalysisSoundnessTests
 
         result.Diagnostics.Should().BeEmpty();
         DocumentationSet documentation = DocumentationSet.Create([DocumentationParser.Parse(source, path)], result);
-        AnalysisContracts contracts = new(result, documentation, CpuCatalog.Get(cpu), map: map);
+        AnalysisContracts contracts = new(result, documentation, CpuCatalog.Get(cpu), map: map) { Cache = cache };
         return (contracts, contracts.Check());
     }
 }

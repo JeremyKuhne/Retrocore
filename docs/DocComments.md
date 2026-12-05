@@ -483,14 +483,22 @@ broken link.
   its Keeps: promise** exception filter in VS Code's Breakpoints view also stops; its hover explains it. The
   filter is listed only when some loaded source has a `Keeps:` section and `checkContracts` is not `off`.
 - **`Uses:`** is checked the same way when the launch option `checkUses` is true: a change to `A`, `X` or
-  `Y` (on the 6502), `A`, `B`, `C`, `D`, `E`, `H`, `L`, `IX` or `IY` (on the Z80), `A`, `B`, `X`, `Y` or `U`
-  (on the 6809), or `A`, `B`, `C`, `D`, `E`, `H` or `L` (on the 8080 and 8085) that the routine's `Uses:`,
-  `Out:` and `Keeps:` sections don't mention is reported.
+  `Y` (on the 6502), `A`, `B`, `C`, `D`, `E`, `H`, `L`, `IX` or `IY` (on the Z80), `A`, `B` or `X` (on the
+  6800), `A`, `B`, `X`, `Y` or `U` (on the 6809), or `A`, `B`, `C`, `D`, `E`, `H` or `L` (on the 8080 and 8085)
+  that the routine's `Uses:`, `Out:` and `Keeps:` sections don't mention is reported.
 - **Static contract analysis** ([`AnalysisContracts`](../src/Retrocore.Assembler/Assembler/AnalysisContracts.cs))
   also checks documented `Keeps:` and `Uses:` register contracts across an assembled program's control-flow paths
   without running the machine, using the instruction effects in each CPU's ISA description. The language server
   runs it after the other checks, off the edit path, and reports what it finds under `keeps`, `uses`,
   `never-taken` and `unreachable` below ([StaticAnalysis.md](backlog/StaticAnalysis.md#in-the-editor)).
+  An MC6800 indexed write whose X value cannot be established may change any assembled byte not mapped as ROM.
+  An unknown indexed call or jump, or a change to executable bytes or hardware vectors, may lead to a new writer,
+  so affected routines are left unverified. Hardware vectors are sensitive even when their initial bytes are absent;
+  the scan follows defined targets, including byte-emitted handlers, and treats conflicting vector or reachable
+  instruction overlays as ambiguous. Unobserved transfers do not establish fixed branch conditions or limit an
+  entry to its known callers. A path into code assembled for a different CPU is not followed, but compatible stores
+  there can still mark a routine as patched; shared MC6800/MC6809 direct encodings account for the 6809's direct
+  page. For MC6800 code, reaching a foreign-CPU path leaves writable code unverified.
 - **The lint** (language server) checks:
   - section names and entries against section 2.1, and registers and flags against the routine's CPU
     (section 2.2);

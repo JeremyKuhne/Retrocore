@@ -225,6 +225,8 @@ warning.
 - From a `.cpu Z80` line to the next `.cpu` of another CPU, the Z80's mnemonics
   (including `SLL`), its registers anywhere in an operand (`AF'` included) and
   the condition after a jump, call or return.
+- From a `.cpu M6800` or `.cpu M6809` line to the next `.cpu`, the selected
+  Motorola CPU's mnemonics and registers.
 - From a `.cpu I8080` or `.cpu I8085` line to the next `.cpu` of another CPU,
   Intel's mnemonics and registers, `M` and `PSW` included.
 - Instructions only at the start of a statement or after its label. A label
@@ -373,7 +375,7 @@ The native dialect, Retrocore's own, is specified in
 
 - Labels end with a colon, constants are `Name = value`, and data is `.byte`, `.word`, `.res` and the like.
 - Expressions use `$hex`, `%binary` and `'c'` with C's operator precedence, and `*` is the current address.
-- `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6809`, `I8080` or `I8085`; one
+- `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6809`, `I8080` or `I8085`; one
   source may switch between families.
 - 8080 and 8085 operands are Intel's: `MOV A,M`, `LXI H,Table`, `PUSH PSW`, and `RST` with its number 0-7.
 - The 6502 chooses zero page by value, with `a:`, `!`, `.w` and `z:` to force a width.
@@ -847,7 +849,10 @@ The `retrocore` debugger steps through source in every dialect. A launch
 configuration with `source` assembles a native, ca65 or Merlin file with retrocore
 (`dialect` selects the front end, `linkerConfiguration` an ld65-style config),
 loads each section at its address, and starts at `entryAddress` or the first
-section; the debugger reads the assembly's source map directly. `program` and
+section; the debugger reads the assembly's source map directly. A source may select
+a CPU the machine has, including an installed SoftCard, but a `.cpu` naming an
+unsupported CPU fails the launch. A source starting with `.cpu Z80` or `.cpu I8080`
+uses the SoftCard's address map and starts on its Z80 thread. Macro-only sets such as `Pcode` remain allowed. `program` and
 `debugFile` instead load a prebuilt binary with a cc65 `.dbg` file or VICE labels.
 
 SDK ROM sources shipped with the debugger are assembled at launch, each for the

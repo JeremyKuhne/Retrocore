@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.M6800;
 using Retrocore.Isa;
 using Retrocore.Machines;
 
@@ -48,6 +49,7 @@ internal sealed class AnalysisRoutineEngine
     private readonly InstructionSet _set;
     private readonly byte[] _memory;
     private readonly bool[] _defined;
+    private readonly bool[]? _foreignCode;
     private readonly Func<ushort, AnalysisRoutineSummary?> _callee;
     private readonly Func<ushort, AnalysisRoutineSummary?> _routineAt;
     private readonly uint _leaves;
@@ -69,6 +71,7 @@ internal sealed class AnalysisRoutineEngine
     private readonly int _directPage;
     private readonly Func<ushort, int> _knownByte;
     private AnalysisRoutineState? _evaluating;
+    private bool? _hasWritableDefinedBytes;
 
     /// <summary>
     ///  Creates an engine over a 64 KiB image.
@@ -99,6 +102,7 @@ internal sealed class AnalysisRoutineEngine
     ///  Which bytes of the image a store may change, as code that patches another's operand or opcode does; the
     ///  analysis does not follow code with such a byte. Null for none.
     /// </param>
+    /// <param name="foreignCode">Which bytes belong to instructions for another CPU; null for none.</param>
     internal AnalysisRoutineEngine(
         InstructionSet set,
         byte[] memory,
@@ -108,10 +112,12 @@ internal sealed class AnalysisRoutineEngine
         AnalysisEvaluator? evaluator = null,
         MemoryMap? map = null,
         bool[]? data = null,
-        bool[]? patched = null)
+        bool[]? patched = null,
+        bool[]? foreignCode = null)
     {
         _data = data;
         _patched = patched;
+        _foreignCode = foreignCode;
         _fixedForms = FixedForms(set.Description);
         _spans = Spans(set.Description);
         _evaluator = evaluator;
@@ -228,6 +234,7 @@ internal sealed class AnalysisRoutineEngine
         bool changesCallerStack = false;
         bool breaks = false;
         int steps = 0;
+        HashSet<ushort>? indexedWriteTargets = null;
 
         // Each conditional instruction's outcomes over every visit: bit 0 not taken, bit 1 taken.
         Dictionary<ushort, int> outcomes = [];
@@ -244,7 +251,7 @@ internal sealed class AnalysisRoutineEngine
             AnalysisRoutineState state = states[pc].Copy();
             if (!TryDecode(pc, out DisassembledInstruction instruction))
             {
-                Stop("it runs into bytes the source does not assemble", pc);
+                Stop(_foreignCode?[pc] == true ? "it enters code for another CPU" : "it runs into bytes the source does not assemble", pc);
                 continue;
             }
 
@@ -258,16 +265,39 @@ internal sealed class AnalysisRoutineEngine
             Step(state, instruction, pc);
         }
 
+        // An unfollowed path can also change the caller's code unless every assembled byte is read-only.
+        bool mayChangeCode = _set.Name == M6800Isa.Name && incomplete is not null && HasWritableDefinedBytes();
         return Summarize(exit, incomplete, incompleteAt, changesCallerStack) with
         {
             Breaks = breaks,
             Conditions = outcomes,
-            Visited = new HashSet<ushort>(states.Keys)
+            Visited = new HashSet<ushort>(states.Keys),
+            IndexedWriteTargets = indexedWriteTargets is null ? [] : indexedWriteTargets,
+            MayChangeCode = mayChangeCode
         };
 
         void Step(AnalysisRoutineState state, DisassembledInstruction instruction, ushort pc)
         {
             InstructionEffects effects = instruction.Effects;
+            if (!effects.IsKnown)
+            {
+                Stop("its instruction effects are unavailable", pc);
+                return;
+            }
+
+            if (_set.Name == M6800Isa.Name && instruction.InstructionName is "SWI" or "WAI")
+            {
+                breaks |= instruction.InstructionName == "SWI";
+                Stop("it resumes through an interrupt handler the analysis cannot follow", pc);
+                return;
+            }
+
+            if (IndexedWriteMayChangeCode(state, instruction, ref indexedWriteTargets))
+            {
+                Stop("an indexed store may change assembled bytes", pc);
+                return;
+            }
+
             ushort next = (ushort)(pc + instruction.Size);
             DisassemblyFlow flow = instruction.Flow;
             switch (flow)
@@ -278,6 +308,10 @@ internal sealed class AnalysisRoutineEngine
                 case DisassemblyFlow.Return:
                     if (state.StackLost) { Stop("it changes the stack pointer", pc, stack: true); }
                     else if (HasFrames(state)) { Stop("it returns through data it pushed", pc, stack: true); }
+                    else if (((effects.RegistersWritten | effects.RegistersMayWrite) & _leaves & ~_stackRegisters) != 0)
+                    {
+                        Stop("it restores registers from an interrupt frame", pc);
+                    }
                     else { Return(state); }
                     return;
                 case DisassemblyFlow.Jump or DisassemblyFlow.ConditionalBranch:
@@ -381,6 +415,15 @@ internal sealed class AnalysisRoutineEngine
                 return;
             }
 
+            if (_set.Name == M6800Isa.Name
+                && (callee is null || callee.MayChangeCode)
+                && HasWritableDefinedBytes())
+            {
+                string named = target is { } called ? $"${called:X4}" : "a routine it cannot see";
+                Stop($"it calls {named}, which may change assembled bytes", pc);
+                return;
+            }
+
             // A callee that may write through a pointer may write through an address in this routine's stack it is
             // given, as after TSX; one the analysis cannot see may do anything.
             AnalysisRoutineSummary? seen = callee is { Incomplete: not null, Documented: false } ? null : callee;
@@ -442,6 +485,12 @@ internal sealed class AnalysisRoutineEngine
                     return;
                 }
 
+                if (_set.Name == M6800Isa.Name && tail.MayChangeCode && HasWritableDefinedBytes())
+                {
+                    Stop($"it goes on into ${target:X4}, which may change assembled bytes", from);
+                    return;
+                }
+
                 if (state.StackAddresses != 0 && tail.WritesThroughPointers)
                 {
                     Stop($"it goes on into ${target:X4} with an address in its stack, which may be written through", from, stack: true);
@@ -480,6 +529,67 @@ internal sealed class AnalysisRoutineEngine
         return false;
     }
 
+    private bool IndexedWriteMayChangeCode(
+        AnalysisRoutineState state,
+        DisassembledInstruction instruction,
+        ref HashSet<ushort>? targets)
+    {
+        int width = IndexedWriteWidth(instruction);
+        if (width == 0) { return false; }
+        int index = Bit(_set.Description, "X");
+        AnalysisValue value = state.Slots[index];
+        if (value.IsConstant(0xFFFF))
+        {
+            for (int offset = 0; offset < width; offset++)
+            {
+                ushort address = (ushort)(value.Bits + instruction.Operand + offset);
+                (targets ??= []).Add(address);
+                if (_defined[address] && _map?[address] != MemoryKind.Rom) { return true; }
+            }
+
+            return false;
+        }
+
+        return HasWritableDefinedBytes();
+    }
+
+    /// <summary>
+    ///  Gets the width of an MC6800 indexed write, or zero for another instruction.
+    /// </summary>
+    /// <param name="instruction">The decoded instruction.</param>
+    /// <returns>The number of bytes written.</returns>
+    internal int IndexedWriteWidth(DisassembledInstruction instruction)
+    {
+        if (_set.Name != M6800Isa.Name
+            || !instruction.Form.IsRegisterRelative
+            || _set.EncodingAccess(instruction.EncodingId) is not (MemoryAccess.Write or MemoryAccess.ReadWrite))
+        {
+            return 0;
+        }
+
+        return instruction.InstructionName is "STS" or "STX" ? 2 : 1;
+    }
+
+    private bool HasWritableDefinedBytes()
+    {
+        if (_hasWritableDefinedBytes is not { } found)
+        {
+            found = false;
+            for (int address = 0; address < _defined.Length; address++)
+            {
+                if (_defined[address] && _map?[(ushort)address] != MemoryKind.Rom)
+                {
+                    found = true;
+                    break;
+                }
+            }
+
+            _hasWritableDefinedBytes = found;
+        }
+
+        return found;
+    }
+
     /// <summary>
     ///  Gets the bytes a store may write, from its operand alone: a fixed address and the byte after, as STA Patch+1
     ///  may patch an operand's two bytes, or every byte an index can reach from a base, as STA Patch,Y, within the
@@ -502,7 +612,11 @@ internal sealed class AnalysisRoutineEngine
         int[] spans = new int[description.Forms.Count];
         foreach (OperandForm form in description.Forms)
         {
-            if (form.Role != OperandRole.Memory || form.FieldCount < 1 || form.HasPostbyte || form.Patterns.Count == 0)
+            if (form.Role != OperandRole.Memory
+                || form.FieldCount < 1
+                || form.HasPostbyte
+                || form.IsRegisterRelative
+                || form.Patterns.Count == 0)
             {
                 continue;
             }
@@ -636,7 +750,7 @@ internal sealed class AnalysisRoutineEngine
     {
         Span<byte> bytes = stackalloc byte[8];
         int count = 0;
-        for (; count < bytes.Length && _defined[(ushort)(pc + count)]; count++)
+        for (; count < bytes.Length && _defined[(ushort)(pc + count)] && _foreignCode?[(ushort)(pc + count)] != true; count++)
         {
             bytes[count] = _memory[(ushort)(pc + count)];
         }

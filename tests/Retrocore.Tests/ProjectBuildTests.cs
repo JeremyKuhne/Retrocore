@@ -156,6 +156,26 @@ public sealed class ProjectBuildTests
     }
 
     /// <summary>
+    ///  A real assembler CPU is checked even when no project machine uses it; macro-only CPUs remain allowed.
+    /// </summary>
+    [TestMethod]
+    public void SourceCpuWithoutAMachineIsStillChecked()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "t": { "machine": "apple2-iiplus", "environment": "bare" } } }
+            """);
+
+        RetrocoreProject project = RetrocoreProject.Load(_folder);
+        Write("main.s", ".cpu M6800\nldaa #$42");
+        Error(() => ProjectBuild.Build(project.Target("t"))).Should().Contain(
+            ".cpu M6800 names a CPU target t lacks: its machine, apple2-iiplus, runs 6502 code.");
+
+        Write("main.s", ".cpu Pcode\n.cpu Mos6502\nrts");
+        File.ReadAllBytes(ProjectBuild.Build(project.Target("t")).Binary).Should().Equal(0x60);
+    }
+
+    /// <summary>
     ///  A <c>.cpu</c> in code a conditional turns off is not checked.
     /// </summary>
     [TestMethod]

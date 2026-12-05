@@ -297,7 +297,7 @@ internal sealed partial class SourceMapModule : IDebugModule
             return instruction.PostbyteReference == PostbyteReference.None ? null : instruction.Field(0);
         }
 
-        return form.Role == OperandRole.None ? null : instruction.Operand;
+        return form.Role == OperandRole.None || form.IsRegisterRelative ? null : instruction.Operand;
     }
 
     // The constants an operand's names can mean.

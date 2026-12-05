@@ -37,8 +37,11 @@ public sealed partial class Apple2Machine
     /// </summary>
     /// <param name="model">The processor and ROM configuration.</param>
     /// <param name="roms">Caller-supplied firmware.</param>
-    /// <param name="disk">An optional disk for the Retrocore Block Controller.</param>
-    public Apple2Machine(Apple2Model model, Apple2Roms roms, IBlockDevice? disk = null)
+    /// <param name="disk">An optional disk for the Retrocore Block Controller, which installs it in slot 7.</param>
+    /// <param name="blockController">
+    ///  Whether slot 7 holds the Retrocore Block Controller when <paramref name="disk"/> is null, with its slot empty.
+    /// </param>
+    public Apple2Machine(Apple2Model model, Apple2Roms roms, IBlockDevice? disk = null, bool blockController = false)
     {
         if (!Enum.IsDefined(model))
         {
@@ -46,12 +49,12 @@ public sealed partial class Apple2Machine
         }
 
         Model = model;
-        Bus = new Apple2Bus(model, roms, disk);
+        Bus = new Apple2Bus(model, roms, disk, blockController);
         Processor = new(Bus, model.Processor());
         Processor.Reset();
         Drives = [new(Bus.DiskII, drive: 1), new(Bus.DiskII, drive: 2)];
         _slotDrives.Add(Bus.DiskII, [.. Drives]);
-        BlockController = disk is null ? null : new(Bus);
+        BlockController = disk is null && !blockController ? null : new(Bus);
     }
 
     /// <summary>

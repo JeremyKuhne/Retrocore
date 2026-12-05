@@ -9,7 +9,7 @@ namespace Retrocore.Machines.Apple2;
 
 /// <summary>
 ///  The Retrocore Block Controller: Retrocore's own ProDOS block device card in slot 7, installed when the machine is
-///  made with a disk.
+///  made with a disk for it, or asked to have it empty.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -34,8 +34,9 @@ public sealed class RetrocoreBlockController : IBlockStorage, IMediumSlot
     {
         _bus = bus;
 
-        // A device that is not an image, as a test's, stays as it was given; an image's disk goes in and out.
-        bool media = bus.BlockDevice is MemoryBlockDevice;
+        // A device that is not an image, as a test's, stays as it was given; an image's disk goes in and out, as
+        // one goes into an empty slot.
+        bool media = bus.BlockDevice is null or MemoryBlockDevice;
         Info = new()
         {
             Name = "Retrocore Block Controller",

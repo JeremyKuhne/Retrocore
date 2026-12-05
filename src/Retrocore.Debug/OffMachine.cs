@@ -138,9 +138,9 @@ internal static class OffMachine
             IDebugTarget? target = null;
             try
             {
-                // Slot 7's card comes from the launch's image: one the saved machine moved builds it, while the
-                // launch stays its own. A launch image that is gone, of a disk the journal kept, leaves its drive for
-                // the kept disk, except slot 7's, whose image installs its card, so the launch still fails without it.
+                // Slot 7's card comes from the launch, with its image or empty: an image the saved machine moved
+                // builds it, while the launch stays its own. A launch image that is gone, of a disk the journal kept,
+                // leaves its drive for the kept disk; for slot 7's, the card goes in empty.
                 JsonObject launch = LaunchMedia.WithSaved(configuration, parameters["machineState"]);
                 target = Build(journal is null ? launch : WithoutGoneImages(launch, journal, problems));
                 if (parameters["machineState"] is JsonObject saved)
@@ -266,15 +266,16 @@ internal static class OffMachine
     /// <param name="problems">Where to say which images are gone.</param>
     /// <returns>
     ///  The configuration, or a copy with each such image left out: as null in a list of images (an empty drive), or
-    ///  with the property gone. An Apple II's floppy <c>diskImage</c> also installs the Disk II, which the copy then
-    ///  asks for with <c>diskController</c>, and a <c>.d13</c> its 13-sector card, with <c>diskSectors</c>.
+    ///  with the property gone. An Apple II's <c>diskImage</c> also installs its card, which the copy then asks for
+    ///  with <c>diskController</c>: the Disk II for a floppy, and a <c>.d13</c> its 13-sector card, with
+    ///  <c>diskSectors</c>; the Retrocore Block Controller, empty, for a block image, unless the launch names the Disk
+    ///  II, or gives its ROM dumps with no controller named.
     /// </returns>
     /// <remarks>
     ///  <para>
     ///   Only an image a kept disk came from is left out, and only where leaving it out empties a drive: any other
     ///   file a launch needs that is gone, such as a ROM, still fails it, as do an Atari's <c>executable</c>, which
-    ///   makes its drive, an Apple II's block <c>diskImage</c>, which makes slot 7, and a ProFile's <c>image</c>,
-    ///   as the machine would not be the one that ran.
+    ///   makes its drive, and a ProFile's <c>image</c>, as the machine would not be the one that ran.
     ///  </para>
     /// </remarks>
     internal static JsonObject WithoutGoneImages(JsonObject configuration, IEnumerable<string> kept, List<string> problems)
@@ -337,12 +338,20 @@ internal static class OffMachine
             bool block = Path.GetExtension(gonePath).ToLowerInvariant() is ".po" or ".hdv" or ".2mg";
             if (apple2 && name == "diskImage")
             {
-                // A block image makes slot 7, which goes with it; a floppy installs the Disk II, which stays. A
-                // controller the launch names is its own, so slot 7 with a floppy is still the build's to refuse.
+                // The image's card stays, empty: the Retrocore Block Controller for a block image, the Disk II for a
+                // floppy or with the launch's ROM dumps. A controller the launch names is its own, so slot 7 with a
+                // floppy, or a controller that is neither, is still the build's to refuse.
                 string? controller = configuration.String("diskController");
-                if (controller is not (null or "diskII") || (controller is null && block)) { continue; }
-                without["diskController"] = "diskII";
-                if (Path.GetExtension(gonePath).Equals(".d13", StringComparison.OrdinalIgnoreCase) && configuration["diskSectors"] is null)
+                bool blockController = controller == "blockController" || (controller is null && block && configuration["diskBootRom"] is null);
+                if (controller is not (null or "diskII" or "blockController") || (blockController && !block))
+                {
+                    continue;
+                }
+
+                without["diskController"] = blockController ? "blockController" : "diskII";
+                if (!blockController
+                    && Path.GetExtension(gonePath).Equals(".d13", StringComparison.OrdinalIgnoreCase)
+                    && configuration["diskSectors"] is null)
                 {
                     without["diskSectors"] = 13;
                 }

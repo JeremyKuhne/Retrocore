@@ -53,8 +53,8 @@ floating bus and writes go nowhere, so BASIC finds the top of memory where the R
 | 1, 2, 5 | Disk II controllers, the mouse card, ProFile cards, the 3.5 disk controller or the Z80 SoftCard | The same as the II Plus |
 | 3 | A Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard | The 80-column firmware |
 | 4 | The Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard | The same as the II Plus |
-| 6 | The Disk II (`diskImage`, `dos`), a ProFile card or the 3.5 disk controller | The same as the II Plus |
-| 7 | The Retrocore Block Controller (a `.po`, `.hdv` or `.2mg` `diskImage`), a Disk II, a ProFile card or the 3.5 disk controller | The same as the II Plus |
+| 6 | The Disk II (`dos`, `diskController: "diskII"`, or with no `diskController`, `diskBootRom` or a floppy `diskImage`), a ProFile card or the 3.5 disk controller | The same as the II Plus |
+| 7 | The Retrocore Block Controller (with no `dos`: `diskController: "blockController"`, or, with no `diskController` or `diskBootRom`, a `.po`, `.hdv` or `.2mg` `diskImage`), a Disk II, a ProFile card or the 3.5 disk controller | The same as the II Plus |
 
 **The language card** is 16 KB of RAM at $D000-$FFFF, its first 4 KB in two banks, switched at $C080-$C08F. The II
 Plus has one unless `slot0` says otherwise; DOS 3.3's System Master loads the other BASIC into it.
@@ -155,8 +155,10 @@ Monitor, which has no scan, it stops. The emulated ProFile answers at once, with
 keeps no block tags.
 
 **The Retrocore Block Controller** (formerly slot 7's block storage) is Retrocore's own ProDOS block device card,
-which a launch's `.po`, `.hdv` or `.2mg` `diskImage` installs in slot 7 (unless `diskController: "diskII"` asks for
-the Disk II; `blockController` is its `diskController` value, its device's id and its saved card). Its 256-byte
+which a launch's `.po`, `.hdv` or `.2mg` `diskImage` installs in slot 7 (unless `diskController: "diskII"`, or
+`diskBootRom` with no `diskController`, asks for the Disk II; `blockController` is its `diskController` value, its
+device's id and its saved card). `diskController: "blockController"` with no `diskImage` (and no `dos`) installs it
+with its slot empty, for a disk to go in later, as `diskII` does the Disk II. Its 256-byte
 firmware (`BlockController.rom.asm`) is a ProDOS block device ($20, $00, $03 and $3C at $C701-$C707, its driver's offset at $C7FF) that reads and writes
 whole blocks through three ports: reading $C0F0 performs the command in ProDOS's mailbox at $42-$47 and returns its
 error, and $C0F1-$C0F2 give the disk's size in blocks, at most 65535. Its disk goes in and comes out while the machine
@@ -292,7 +294,7 @@ rest, in the [extension README](../extension/README.md)):
 | `disk35`, `disk35Images` | all | The 3.5 disk controller in that slot, 1 to 7 (none by default), and the disks in its drives 1 and 2 |
 | `proFiles` | all | ProFile cards, each `{ "slot": 5, "image": "hd.po" }`; the image is optional (none by default) |
 | `screen` | all | The monitor: `color` (the default), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
-| `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv` and `.2mg`), and 16- or 13-sector Disk II firmware |
+| `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv` and `.2mg` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware |
 | `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | all | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)) |
 | `dos`, `dosYear` | all | Boot a program from a fresh DOS `3.3` (`1983` or `1980`) or `3.2` disk ([Dos.md](Dos.md)) |
 | `diskSpeed` | all | [Normal, Fast or Skip](Devices.md#media-speed) in the display's **Disk speed** control. Fast is the default; Skip falls back to Fast. The older `fastDisk` boolean is still accepted. |

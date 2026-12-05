@@ -55,7 +55,7 @@ public sealed partial class Apple2Machine
         if (Enumerable.Range(1, 7).Any(slot => Bus.ProFileIn(slot) is not null)) { return "The ProFile card"; }
 
         // A block device that is not an image has no version for a mark to watch.
-        return Bus.BlockDevice is { } device && device is not IMedium ? "A Retrocore Block Controller given a device that is not an image" : null;
+        return Bus.BlockDevice is { } device && device is not IMedium ? "A non-image Retrocore Block Controller device" : null;
     }
 
     // What each drive and the slot 7 block device hold now.

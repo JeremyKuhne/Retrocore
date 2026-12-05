@@ -1302,7 +1302,7 @@ public sealed partial class Apple2Bus : IProcessorBus
     ///  finds the slot empty.
     /// </summary>
     /// <param name="disk">The disk, or null to empty the slot.</param>
-    /// <exception cref="InvalidOperationException">Slot 7 holds no block device card.</exception>
+    /// <exception cref="InvalidOperationException">Slot 7 holds no Retrocore Block Controller.</exception>
     internal void SetBlockDevice(IBlockDevice? disk)
     {
         if (!_slot7Card) { throw new InvalidOperationException("Slot 7 holds no Retrocore Block Controller."); }

@@ -543,7 +543,7 @@ internal sealed class C64Bus : IProcessorBus, IVicIIMemory
         SerialPort.Pull(SerialLines.Atn, (serial & 0x08) != 0);
         SerialPort.Pull(SerialLines.Clock, (serial & 0x10) != 0);
         SerialPort.Pull(SerialLines.Data, (serial & 0x20) != 0);
-        SerialLines sampled = Serial.Sampled;
+        SerialLines sampled = Serial.SampledBy(SerialPort);
         int clock = (sampled & SerialLines.Clock) == 0 ? 0x40 : 0;
         int data = (sampled & SerialLines.Data) == 0 ? 0x80 : 0;
         Cia2.PortAInput = (byte)(0x3F | clock | data);

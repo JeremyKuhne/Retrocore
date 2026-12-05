@@ -293,9 +293,9 @@ internal sealed class C64Machine
             _stall = stall;
         }
 
-        // A drive's cycle whose bus access falls before the 64's in this cycle runs first, so neither sees the other's
-        // access before it happens: each drive access lands at the end of its microsecond, the 64's at the end of its
-        // cycle, and the drive cycles due by this cycle's end are those whose access comes first.
+        // A drive's cycle whose bus access falls at or before the 64's in this cycle runs first, so neither sees the
+        // other's access before it happens: each drive access lands at the end of its microsecond, the 64's at the end
+        // of its cycle, and the drive cycles due by this cycle's end are those whose access comes first.
         if (_disks.Length != 0)
         {
             StepDisks();

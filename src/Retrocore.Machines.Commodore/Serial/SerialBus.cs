@@ -20,9 +20,13 @@ public sealed class SerialBus
     private readonly List<SerialPort> _ports = [];
     private SerialLines _low;
 
-    // The lines before their last change, and when that change came, for a read made before it (Sampled).
-    private SerialLines _before;
-    private long _changedAt = long.MinValue;
+    // The last few changes, newest at _newest: when each came, and the lines just before it, so a read made before
+    // them sees the lines as they were (SampledBy). Within half a cycle of either processor at most one change from
+    // the 64 and one from the drives' access come, so four is room to spare.
+    private const int History = 4;
+    private readonly long[] _changedAt = [long.MinValue, long.MinValue, long.MinValue, long.MinValue];
+    private readonly SerialLines[] _before = new SerialLines[History];
+    private int _newest;
 
     /// <summary>
     ///  Connects a device.
@@ -72,10 +76,11 @@ public sealed class SerialBus
         }
 
         // Several pulls in one access are one change, from the lines as they were before it.
-        if (_changedAt != Time)
+        if (_changedAt[_newest] != Time)
         {
-            _before = _low;
-            _changedAt = Time;
+            _newest = (_newest + 1) % History;
+            _before[_newest] = _low;
+            _changedAt[_newest] = Time;
         }
 
         _low = low;
@@ -99,10 +104,23 @@ public sealed class SerialBus
     public long ReadTime { get; set; } = long.MaxValue;
 
     /// <summary>
-    ///  Gets the lines some device pulls low as the device now running samples them at <see cref="ReadTime"/>: as
-    ///  they were before their last change, if that came later.
+    ///  Gets the lines some device pulls low as a device samples them through its port at <see cref="ReadTime"/>: as
+    ///  they were before the changes stamped after it, with its own port's pulls, which its pins drive, as they are.
     /// </summary>
-    public SerialLines Sampled => ReadTime >= _changedAt ? _low : _before;
+    /// <param name="port">The sampling device's port.</param>
+    /// <returns>The lines low.</returns>
+    public SerialLines SampledBy(SerialPort port)
+    {
+        SerialLines lines = _low;
+        int change = _newest;
+        for (int count = 0; count < History && _changedAt[change] > ReadTime; count++)
+        {
+            lines = _before[change];
+            change = (change + History - 1) % History;
+        }
+
+        return lines | port.Low;
+    }
 
     /// <summary>
     ///  Moves the clock back, keeping the times it stamped in step, before its count grows too large.
@@ -116,9 +134,12 @@ public sealed class SerialBus
             ReadTime -= amount;
         }
 
-        if (_changedAt != long.MinValue)
+        // Changes too old to matter stay as old as can be.
+        for (int change = 0; change < History; change++)
         {
-            _changedAt -= amount;
+            _changedAt[change] = _changedAt[change] < long.MinValue + amount
+                ? long.MinValue
+                : _changedAt[change] - amount;
         }
     }
 

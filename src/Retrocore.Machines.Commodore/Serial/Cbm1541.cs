@@ -228,7 +228,7 @@ public sealed class Cbm1541
     internal void UpdateInputs()
     {
         // VIA 1 samples its pins half a cycle before the drive's access, so it reads the lines as they were then.
-        SerialLines low = _bus.Sampled;
+        SerialLines low = _bus.SampledBy(Port);
         bool atn = (low & SerialLines.Atn) != 0;
         int data = (low & SerialLines.Data) != 0 ? 0x01 : 0;
         int clock = (low & SerialLines.Clock) != 0 ? 0x04 : 0;

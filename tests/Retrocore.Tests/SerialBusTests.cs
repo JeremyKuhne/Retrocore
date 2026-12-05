@@ -103,7 +103,8 @@ public class SerialBusTests
         SerialBus bus = new();
         SerialPort computer = bus.Attach();
         SerialPort drive = bus.Attach();
-        bus.Sampled.Should().Be(SerialLines.None, "with no read time a read sees the lines as they are");
+        SerialPort listener = bus.Attach();
+        bus.SampledBy(listener).Should().Be(SerialLines.None, "with no read time a read sees the lines as they are");
 
         bus.Time = 100;
         computer.Pull(SerialLines.Atn, low: true);
@@ -113,16 +114,57 @@ public class SerialBusTests
         bus.Low.Should().Be(SerialLines.Atn | SerialLines.Data | SerialLines.Clock);
 
         bus.ReadTime = 150;
-        bus.Sampled.Should().Be(SerialLines.Atn, "the drive's pulls at 200 came after the read");
+        bus.SampledBy(listener).Should().Be(SerialLines.Atn, "the drive's pulls at 200 came after the read");
         bus.ReadTime = 200;
-        bus.Sampled.Should().Be(bus.Low, "a read at the change's time sees it");
+        bus.SampledBy(listener).Should().Be(bus.Low, "a read at the change's time sees it");
         bus.ReadTime = long.MaxValue;
-        bus.Sampled.Should().Be(bus.Low);
+        bus.SampledBy(listener).Should().Be(bus.Low);
 
         bus.Time = 300;
         drive.Pull(SerialLines.Clock, low: true);
         bus.ReadTime = 250;
-        bus.Sampled.Should().Be(bus.Low, "a pull that changes nothing is no change, so the read comes after the last");
+        bus.SampledBy(listener).Should().Be(bus.Low, "a pull that changes nothing is no change");
+    }
+
+    /// <summary>
+    ///  A read made before two changes sees the lines as they were before both, not just before the later one.
+    /// </summary>
+    [TestMethod]
+    public void SampledGoesBackPastEveryLaterChange()
+    {
+        SerialBus bus = new();
+        SerialPort computer = bus.Attach();
+        SerialPort drive = bus.Attach();
+        SerialPort other = bus.Attach();
+
+        bus.Time = 100;
+        computer.Pull(SerialLines.Atn, low: true);
+        bus.Time = 120;
+        drive.Pull(SerialLines.Data, low: true);
+
+        bus.ReadTime = 90;
+        bus.SampledBy(other).Should().Be(SerialLines.None, "both changes came after the read");
+        bus.ReadTime = 110;
+        bus.SampledBy(other).Should().Be(SerialLines.Atn, "only the drive's change came after the read");
+    }
+
+    /// <summary>
+    ///  A device sees its own pulls at once, as its pins drive the line, even one stamped after its read time, while
+    ///  another device's later change stays unseen.
+    /// </summary>
+    [TestMethod]
+    public void SampledIncludesTheReadersOwnPulls()
+    {
+        SerialBus bus = new();
+        SerialPort computer = bus.Attach();
+        SerialPort drive = bus.Attach();
+
+        bus.Time = 100;
+        computer.Pull(SerialLines.Atn, low: true);
+        drive.Pull(SerialLines.Data, low: true);
+        bus.ReadTime = 50;
+        bus.SampledBy(drive).Should().Be(SerialLines.Data, "the drive's own DATA, but not the 64's ATN");
+        bus.SampledBy(computer).Should().Be(SerialLines.Atn, "the 64's own ATN, but not the drive's DATA");
     }
 
     /// <summary>
@@ -133,18 +175,22 @@ public class SerialBusTests
     {
         SerialBus bus = new();
         SerialPort computer = bus.Attach();
+        SerialPort listener = bus.Attach();
         bus.Time = 1_000;
         computer.Pull(SerialLines.Atn, low: true);
         bus.ReadTime = 999;
         bus.Rebase(900);
         bus.Time.Should().Be(100);
         bus.ReadTime.Should().Be(99);
-        bus.Sampled.Should().Be(SerialLines.None, "the read still comes before the change");
+        bus.SampledBy(listener).Should().Be(SerialLines.None, "the read still comes before the change");
         bus.ReadTime = 100;
-        bus.Sampled.Should().Be(SerialLines.Atn);
+        bus.SampledBy(listener).Should().Be(SerialLines.Atn);
 
         bus.ReadTime = long.MaxValue;
-        bus.Rebase(50);
+        bus.Rebase(long.MaxValue);
         bus.ReadTime.Should().Be(long.MaxValue, "no read time stays none");
+        bus.ReadTime = long.MinValue + 1;
+        const string because = "the change moved back with the clock, still after the read";
+        bus.SampledBy(listener).Should().Be(SerialLines.None, because);
     }
 }

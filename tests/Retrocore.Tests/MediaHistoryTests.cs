@@ -283,6 +283,46 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
+    ///  Another host thinning or clearing, with every chunk past the grace window, between each chunk's temporary file
+    ///  and its move to its name takes the temporary file and the chunks placed before it; the version is still added,
+    ///  and reads back whole, as the pass under the store lock writes them again.
+    /// </summary>
+    [TestMethod]
+    public void AChunkTakenAsItIsWrittenIsWrittenAgain()
+    {
+        _ = Store(out string root);
+        DateTime Later() => DateTime.UtcNow + TimeSpan.FromHours(2);
+        MediaHistory other = new(root, Later);
+        Guid elsewhere = Guid.NewGuid();
+        byte[] bytes = Bytes(5 * MediaHistory.ChunkSize, seed: 40);
+        other.Add(elsewhere, "Test", Snapshot(bytes), "inserted").Should().NotBeNull();
+
+        int staged = 0;
+        List<string> taken = [];
+        MediaHistory store = new(root, Later)
+        {
+            ChunkStaged = temporary =>
+            {
+                // Only the writes outside the lock; the other host cannot take the lock while this one holds it.
+                if (staged++ >= 5) { return; }
+                if (staged % 2 == 1) { other.Thin(long.MaxValue); } else { other.Clear(elsewhere); }
+                if (!File.Exists(temporary)) { taken.Add(temporary); }
+            }
+        };
+
+        Guid medium = Guid.NewGuid();
+        byte[] changed = (byte[])bytes.Clone();
+        for (int index = 0; index < changed.Length; index += MediaHistory.ChunkSize) { changed[index] ^= 0xFF; }
+        HistoryVersion version = store.Add(medium, "Test", Snapshot(changed), "checkpoint") ?? throw new InvalidOperationException("No version.");
+
+        taken.Should().HaveCount(5, "the other host took each temporary file as it was written");
+        store.Missing(version).Should().Be(0);
+        store.Read(version).Image.ToArray().Should().Equal(changed);
+        new MediaHistory(root, Later).Thin(long.MaxValue);
+        store.Read(version).Image.ToArray().Should().Equal(changed, "once published, its chunks are named and kept");
+    }
+
+    /// <summary>
     ///  A running disk's history: kept as it went in and at each checkpoint that changed it, compared by block,
     ///  restored to any version with the disk it replaces kept for Undo, pinned, labelled and deleted.
     /// </summary>

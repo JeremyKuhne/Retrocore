@@ -24,8 +24,8 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   What PB0 reads depends on the cable. A serial printer's cable (<see cref="CocoSerialCable.Printer"/>) connects
 ///   the printer's busy line, which Color BASIC waits on after each character (and 1.2 and later before each one
-///   too); this printer is always ready, so PB0 reads 0. A line's cable (<see cref="CocoSerialCable.Line"/>) connects the
-///   other end's data: idle at 1, and each character from <see cref="Receive"/> as a start bit, eight data bits and
+///   too); this printer is always ready, so PB0 reads 0. A line's cable (<see cref="CocoSerialCable.Line"/>)
+///   connects the other end's data: idle at 1, and each character from <see cref="Receive"/> as a start bit, eight data bits and
 ///   a stop bit at <see cref="BaudRate"/>, one after another. The carrier detect pin, on PIA 1's CA1, is not driven.
 ///  </para>
 ///  <para>
@@ -33,8 +33,8 @@ namespace Retrocore.Machines.Coco;
 ///   <c>$FF93</c>) the bus raises as PB0 falls, at each start bit.
 ///  </para>
 ///  <para>
-///   The port is the cable and what is at its other end, so the RESET button leaves it: a character being sent
-///   either way goes on, as PA1 returns to a mark. Changing <see cref="BaudRate"/> or <see cref="Cable"/> while a
+///   The port is the cable and what is at its other end, so the RESET button leaves it: a character coming in goes
+///   on, and one going out is cut short, as PA1 returns to a mark and the rest of its bits read as 1s. Changing <see cref="BaudRate"/> or <see cref="Cable"/> while a
 ///   character is on the line garbles it, as changing the other end's settings would; characters waiting to be
 ///   sent stay waiting.
 ///  </para>

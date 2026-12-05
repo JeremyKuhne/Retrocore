@@ -468,6 +468,9 @@ public sealed partial class CocoBus : IProcessorBus
             _cartLine = !_cartLine;
             Pia1.CB1 = _cartLine;
             if (_cartLine) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
+
+            // Where the pack leaves CART, so that the pak drives it from there once the pack is gone.
+            _pakCart = _cartLine;
         }
         else
         {
@@ -489,12 +492,19 @@ public sealed partial class CocoBus : IProcessorBus
     /// </summary>
     internal void Reset()
     {
+        // RESET clears the RS-232 Pak's ACIA, which lets CART fall, before PIA 1 resets, so the fall sets no flag.
+        Rs232Pak?.Acia.Reset();
+        if (_pakCart)
+        {
+            _pakCart = false;
+            Pia1.CB1 = false;
+        }
+
         Sam.Reset();
         Pia0.Reset();
         Pia1.Reset();
         Gime?.Reset();
         DiskController?.Reset();
-        Rs232Pak?.Acia.Reset();
         _video?.Reset();
         _video3?.Reset();
         UpdatePia1Inputs();

@@ -281,6 +281,50 @@ public class CocoSerialTests
     }
 
     /// <summary>
+    ///  RESET while the pak interrupts lets CART fall without setting CB1's flag, so Color BASIC takes no FIRQ to a
+    ///  ROM pack that is not there.
+    /// </summary>
+    [TestMethod]
+    public void ResetWhileThePakInterruptsSetsNoFlag()
+    {
+        CocoMachine machine = Boot(CocoModel.Coco2, 12, 11);
+        CocoRs232Pak pak = new();
+        machine.Bus.Rs232Pak = pak;
+        machine.Bus.Write(0xFF6B, 0x18);
+        machine.Bus.Write(0xFF6A, 0x09);
+        pak.Receive(0x41);
+        machine.Run(4);
+        machine.Bus.Pia1.CB1.Should().BeTrue();
+
+        machine.Reset();
+        machine.Run(4);
+        machine.Bus.Pia1.CB1.Should().BeFalse();
+        (machine.Bus.Pia1.ControlB & 0x80).Should().Be(0);
+        machine.Run((ulong)(2 * CocoTiming.ClockHertz));
+        CocoMachineTests.Screen(machine).Should().Contain("OK", "BASIC warm started rather than jumping to $C000");
+    }
+
+    /// <summary>
+    ///  With the pack taken out while the pak interrupts, the pak drives CART from where the pack left it.
+    /// </summary>
+    [TestMethod]
+    public void PakDrivesCartOnceAPackIsTakenOut()
+    {
+        CocoMachine machine = CocoMachineTests.Create(CocoModel.Coco2, 12, 11, 64);
+        CocoRs232Pak pak = new();
+        machine.Bus.Rs232Pak = pak;
+        machine.Bus.Cartridge = new([0x12], autostart: true);
+        machine.Bus.Write(0xFF6B, 0x18);
+        machine.Bus.Write(0xFF6A, 0x09);
+        pak.Receive(0x41);
+        for (int cycle = 0; cycle < 8 && machine.Bus.Pia1.CB1; cycle++) { machine.StepCycle(); }
+        machine.Bus.Pia1.CB1.Should().BeFalse("the pack's Q clock leaves CART low on some cycle");
+        machine.Bus.Cartridge = null;
+        machine.StepCycle();
+        machine.Bus.Pia1.CB1.Should().BeTrue("the pak's interrupt holds CART high");
+    }
+
+    /// <summary>
     ///  The pak's registers decode at <c>$FF68-$FF6B</c> only, and only when it is fitted; the RESET button resets it.
     /// </summary>
     [TestMethod]

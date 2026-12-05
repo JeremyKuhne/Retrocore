@@ -21,13 +21,13 @@ that runs *after* sees that access.
 | [BBC Micro](BbcMicro.md) | 6502, 2 MHz, with a 1 MHz bus | One CPU cycle, and one, two or three 2 MHz device ticks. | NMI and IRQ set, then the CPU, then `Bus.Tick`: the video, and on the 1 MHz phase the VIAs, light pen, keyboard and ADC, then the serial ULA, the 8271 and the sound chip. | Clock stretching: an access to the 1 MHz bus (FRED, JIM, and SHEILA's 6845, ACIA, serial ULA, VIAs and ADC) calls `Tick` from inside `Read` or `Write`, once or twice so the access ends on a 1 MHz cycle. The CPU's own cycle count does not grow. Nothing asserts RDY. |
 | [Color Computer 1, 2, 3](Coco.md) | 6809E, 0.894886 MHz or 1.789773 MHz | One CPU bus cycle. The devices then advance one or two time units, a unit being a fast cycle. | IRQ, FIRQ, NMI and HALT set, then the CPU, then `Bus.Tick`: the video (the VDG or the GIME), keyboard, cassette, cartridge, the disk controller and audio, then the PIA's inputs and the signals again. | Clock rate: the SAM's rate picks how many units a cycle takes. Rate 0 is slow, and the others are fast, except that on a CoCo 1 or 2 rate 1 is slow for RAM and PIA 0 (a dead cycle stays fast). A CoCo 3's GIME is slow only at rate 0. The VDG reads each line's 32 bytes through its own read and takes no CPU cycle. The disk controller's HALT stops the 6809 between instructions, with the bus idle. |
 | [Commodore PET](Pet.md) | 6502, 1 MHz | One CPU cycle. | IRQ set, then the CPU, then `Bus.Tick` (the VIA, keyboard, audio, cassettes, the PIAs' control lines and the video's line start), then each 4040 drive. | None. On the 2001's board, a CPU access to video RAM while the beam is drawing shows as snow on the screen; it does not delay the CPU. |
+| [Ohio Scientific Model 400](backlog/Osi400.md) | 6502 or 6800, 1 MHz | One CPU cycle. | The CPU, then `Bus.Tick`: the ACIA, then the terminal. | None. With a 6800 or 6501, the 74123 clock doubles phase 2 while A15 is high, so cycles above `$7FFF` take 1.5 µs; that isn't modeled. No wait input is used. The ACIA's IRQ is unconnected on the schematic, and the PIA's is taken to be (`Osi400Bus`). |
 | [VIC-20](Vic20.md) | 6502, 1.022727 MHz NTSC, 1.108405 MHz PAL | One CPU cycle. | IRQ and NMI set, then the CPU, then `Bus.Tick` (both VIAs, cassette, the VIC, keyboard), then the 1541s by their own clock and the serial bus's inputs. | None: the VIC fetches in the half of each cycle the CPU doesn't use. |
 | [TRS-80 Model I](Trs80ModelI.md) | Z80, 1.77408 MHz | One T-state. | INT and NMI set, then the CPU, then `Bus.Tick`: video, keyboard, cassette, and with an Expansion Interface its 40 Hz clock and the FD1771. | None. WAIT is never asserted. With snow turned on, a video RAM access shows as snow, without a wait state. |
 | [TRS-80 Model III, 4, 4P](Trs80Model3And2.md) | Z80, 2.02752 MHz, or a Model 4's 4.05504 MHz | One T-state. At 4 MHz the devices advance every other T-state. | INT, WAIT and NMI set, then the CPU, then `Bus.Tick`: video, keyboard, the reset latch, cassette, the frame interrupt, the FD1793 and its motor timeout. | WAIT: an `OUT $F4` with bit 6 set holds WAIT until the FD1793 raises DRQ or INTRQ. Port `$EC` bit 6 switches a Model 4 to 4 MHz. No video wait state. |
 | [TRS-80 Model II](Trs80Model3And2.md) | Z80, 4 MHz | One T-state. | INT (from the daisy chain) and NMI set, the board's WAIT added, then the CPU, then the interrupt acknowledge and RETI, then `Bus.Tick`: video, keyboard, the CTC, the FD1791, the DMA and the PIO. | Wait states: the board adds one to every M1 fetch, and to every memory access while the boot ROM is enabled. DMA isn't arbitrated: in a tick the DMA reads and writes a byte at once, at most one tick in four, while the CPU keeps the bus. The Z80 has no BUSREQ or BUSACK. |
 | [Kaypro II](Kaypro.md) | Z80, 2.5 MHz | One T-state. | INT (from the daisy chain) and NMI set, then the CPU, then the interrupt acknowledge and RETI, then `Bus.Tick`: video, keyboard, the FD1793 and both PIOs. | None. WAIT isn't used: the FD1793 raises NMI while the Z80 is halted and the controller wants a byte or has finished, so HALT then INI moves each byte. |
 | [TRS-80 Model 100](Trs80Model100.md) | 80C85, 2.4576 MHz | One 8085 state. While the machine is off, the devices still advance. | The CPU, then `Bus.Tick` (the 81C55, the clock chip, keyboard, audio), then the cassette, then RST 7.5 and SID, which the CPU sees next state. | None. READY isn't used. |
-| Ohio Scientific Model 400 | 6502 or 6800, 1 MHz | One CPU cycle. | The CPU, then `Bus.Tick`: the ACIA, then the terminal. | None. The 6800 board's 74123 clock can stretch phase 2 for the PROMs, which isn't modeled. No wait input is used. The ACIA's IRQ is unconnected on the schematic, and the PIA's is taken to be (`Osi400Bus`). |
 | [Altair 8800](Altair8800.md) | 8080, 2 MHz | One 8080 state. | The CPU, then `Bus.Tick` (the serial boards, terminal, cassette, disk), then INT, which the CPU sees next state. | None. READY isn't used. |
 
 ## Held 6502 cycles
@@ -46,17 +46,18 @@ it holds the CPU, so a held read's side effects run once, on the cycle that comp
 
 Every core reports its state with `ProcessorExecutionStatus`, in the same terms:
 
-| Status | Meaning | 6502 | Z80, 8080 | 6809 |
-| --- | --- | --- | --- | --- |
-| `Running` | Running an instruction, or an interrupt's or reset's sequence. A line that holds it for a cycle leaves it running. | RDY held: `IsHeld` | WAIT or READY held: `IsHeld` | HALT holding it between instructions: `IsHeld` |
-| `Waiting` | Waiting for an interrupt or reset, with no instruction in progress: `IsWaiting`. | WAI (65C02 and later) | HALT (the 8080's HLT) | SYNC, CWAI |
-| `Stopped` | Stopped until reset. | STP (65C02 and later), or an NMOS JAM, which `IsJammed` tells apart | never | never |
+| Status | Meaning | 6502 | Z80, 8080 | 6800 | 6809 |
+| --- | --- | --- | --- | --- | --- |
+| `Running` | Running an instruction, or an interrupt's or reset's sequence. A line that holds it for a cycle leaves it running. | RDY held: `IsHeld` | WAIT or READY held: `IsHeld` | HALT holding it: `IsHeld` | HALT holding it between instructions: `IsHeld` |
+| `Waiting` | Waiting for an interrupt or reset, with no instruction in progress: `IsWaiting`. | WAI (65C02 and later) | HALT (the 8080's HLT) | WAI | SYNC, CWAI |
+| `Stopped` | Stopped until reset. | STP (65C02 and later), or an NMOS JAM, which `IsJammed` tells apart | never | never | never |
 
 `Reset()` on each core, and its RESET line:
 
 | CPU | `Reset()` | The RESET line |
 | --- | --- | --- |
 | 6502 | A pulse: starts the seven-cycle sequence, which loads the program counter from `$FFFC` in its last two cycles. Until the clock runs, the program counter keeps its value. `IsResetting` is set while it runs. | Starts the sequence on its asserting edge; held, it holds the sequence before the vector's high byte. |
+| 6800 | A pulse: starts the reset sequence, which loads the program counter from `$FFFE`. `IsResetting` is set while it runs. | Starts the sequence. |
 | 6809 | A pulse: starts the seven-cycle sequence, which loads the program counter from `$FFFE`. `IsResetting` is set while it runs. | Starts the sequence; held, it holds the sequence before the vector's read. |
 | Z80, 8080 | Takes effect at once: the program counter is 0 and the next cycle fetches from it. | Resets on its asserting edge; holding it doesn't hold the processor. |
 

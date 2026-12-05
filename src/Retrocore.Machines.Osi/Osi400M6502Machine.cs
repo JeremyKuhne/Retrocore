@@ -13,8 +13,8 @@ namespace Retrocore.Machines.Osi;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The 6502 takes its reset vector from <c>$FFFC</c>, low byte first, which the PROM at <c>$FE00</c> supplies from
-///   its last six bytes when it answers <c>$FF00</c> too.
+///   The 6502 takes its reset vector from <c>$FFFC</c>, low byte first, which the PROM at <c>$FE00</c> supplies,
+///   with the other vectors in its last six bytes, when it answers <c>$FF00</c> too.
 ///  </para>
 /// </remarks>
 public sealed class Osi400M6502Machine : Osi400Machine

@@ -199,7 +199,7 @@ public sealed class Osi400MachineTests
         Settle(machine);
         machine.Bus.Acia.Control.Should().Be(0xB1);
         machine.Terminal.CursorRow.Should().Be(1);
-        machine.Bus.Peek(0x0300).Should().Be(0);
+        // Power-on writes 4 to the 500's PIA at $F701, which would land in $0301 if $F700 mirrored RAM.
         machine.Bus.Peek(0x0301).Should().Be(0);
 
         // LDAA #$5A; STAA $10; BRA *. Then CC, B, A, X and the address for G, in page $1F, which on a 400 mirrors

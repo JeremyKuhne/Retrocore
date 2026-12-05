@@ -525,9 +525,10 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
 
     // Captures a body line's mode, resolution, offset and bytes as its picture starts, where gime.cpp takes $FF98's
     // graphics bit, $FF99's resolution and $FF9F (it takes the lines per row at its first recording of the line's
-    // picture in the GIME's modes, and the compatible mode's bits at each recording). The
-    // burst phase and monochrome bits ($FF98 bits 5-4) stay as the line started, with its burst; its border, color
-    // set and palette stay as the line started too, as the writes kept since then change them at their dots.
+    // picture in the GIME's modes, and the lines per row, the VDG's other mode bits and the SAM's mode at each
+    // recording in the compatible mode). The burst phase and monochrome bits ($FF98 bits 5-4) stay as the line
+    // started, with its burst; its border, color set and palette stay as the line started too, as the writes since
+    // then change them at their dots.
     private void CapturePicture()
     {
         _picturePending = false;

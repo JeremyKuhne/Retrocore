@@ -404,6 +404,36 @@ public class Apple3BusTests
     }
 
     /// <summary>
+    ///  With nothing attached the ACIA never interrupts, even with its transmit interrupt enabled and a character
+    ///  written, so its status reads the transmitter empty and nothing more.
+    /// </summary>
+    [TestMethod]
+    public void AciaWithNothingAttachedNeverInterrupts()
+    {
+        Apple3Bus bus = Bus();
+        bus.Write(0xC0F3, 0x1E);
+        bus.Write(0xC0F2, 0x05);
+        bus.Write(0xC0F0, 0x41);
+        bus.Read(0xC0F1).Should().Be(0x10);
+        bus.Read(0xC0F1).Should().Be(0x10);
+    }
+
+    /// <summary>
+    ///  The CPU's reads of the ACIA have their side effects: reading the data clears RDRF.
+    /// </summary>
+    [TestMethod]
+    public void AciaDataReadClearsReceiveFull()
+    {
+        Apple3Bus bus = Bus();
+        bus.Write(0xC0F3, 0x18);
+        bus.Write(0xC0F2, 0x09);
+        bus.Acia.Receive(0x41);
+        (bus.Read(0xC0F1) & 0x08).Should().Be(0x08);
+        bus.Read(0xC0F0).Should().Be(0x41);
+        (bus.Read(0xC0F1) & 0x08).Should().Be(0);
+    }
+
+    /// <summary>
     ///  A slot's card answers its I/O at <c>$C080 + slot * 16</c> and its ROM page while I/O is on; a read of the page
     ///  selects its expansion ROM at <c>$C800</c>, and <c>$CFFF</c> deselects it. With I/O off, RAM is there.
     /// </summary>

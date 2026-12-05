@@ -9,8 +9,9 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 1541's gate array on its own, with no disk and no ROMs: its bit counter still runs while the motor does, so
-///  BYTE READY pulses each eighth bit while SOE lets it.
+///  The 1541's gate array on its own, with no ROMs: with no disk its bit counter still runs while the motor does, so
+///  BYTE READY pulses each eighth bit while SOE lets it; with a track written for the test, it reads the track's
+///  bytes, and noise where the track has no flux for a while.
 /// </summary>
 [TestClass]
 public class Cbm1541GateArrayTests

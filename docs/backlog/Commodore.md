@@ -408,8 +408,8 @@ plan (#239).
 - **Not done here:**
   - Add Card and the drives in the Machine view come with the debug target in V6; the drives are `IMediumSlot`s
     already.
-  - MAME's random flux on unformatted tracks (weak bits) is not modelled: a run of zeros past the counter's wrap
-    reads as ones there (modelled since, in "After C2: read noise", in C2 below).
+  - MAME's random flux on unformatted tracks (weak bits) wasn't modelled: a run of zeros past the counter's wrap read
+    as ones there. It is now; see "After C2: read noise", in C2 below.
   - SRQ is wired, but no device drives it until the 128's fast bus.
 - **Speed:** about 35× real time with no drive and 14.5× with a 1541, measured over 20 emulated seconds. Most of the
   cost is the drive's 6502, VIAs and gate array.

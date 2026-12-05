@@ -833,6 +833,25 @@ The controls are within the 3% limit; the result is a disk workload gain, not an
 Future profile refreshes should be staged first and evaluated independently from the source patch, with
 sustained active-device controls rather than idle BASIC alone.
 
+#### Debugger handoffs and Model 400: profile retained (2026-12-05)
+
+The shared debugger changes trigger a refresh assessment. A full corpus candidate trained on the earlier
+`14436205` source, SHA-256 `AB8E509BD03AAA739C4354630ECCEF29284A56FD7A00E31BB96568763302F90B`, predates the
+handoff fixes and was not promoted. The bundled profile and provenance remain unchanged; its SHA-256 is
+`0F85912BAC4792BDB60E5957481CBA8EFAA0106C0A954EF036778D439D1E12C7`.
+
+Native AOT builds of `14436205` and the integrated code at `52f900cb` both used the bundled profile,
+`--Ot`, and `x86-64-v3`. In three interleaved eight-second Apple IIe speaker/input smoke runs pinned to
+`0x50` where available, typing reached the screen every time. The old build ran at 1.000, 0.942 and 0.943
+times normal speed, with 0, 1 and 1 audio underruns; the new build ran at 1.000, 1.000 and 0.949, with 0,
+0 and 1 underruns. Earlier unpinned new-build runs also had underruns. The shared machine's variation means
+these smoke runs do not establish normal-speed audio acceptance or a performance difference.
+
+The Release suite and the separately enabled 67 ZEXDOC cases passed, but the NEWDOS/80 disk fixture was
+missing. A final-source candidate, the required same-source old/new product matrix, and the remaining native
+graphics, disk and active-audio acceptance checks were not completed. Repeat those gates on a suitable
+machine before accepting a refreshed profile.
+
 #### Media-speed change: staged PGO refresh
 
 The media-speed and Desktop execution changes triggered a refresh assessment. An initial 13.17/13.78 MHz

@@ -136,49 +136,63 @@ public sealed class Osi400Bus : IProcessorBus
     }
 
     /// <summary>
-    ///  Loads all sections of one program after checking that they use distinct physical RAM bytes.
+    ///  Loads one program after checking its sections and reserved storage use distinct physical RAM bytes.
     /// </summary>
     /// <param name="sections">The sections and the addresses at which they load.</param>
-    /// <exception cref="ArgumentException">A section is outside RAM or aliases another section.</exception>
-    public void LoadSections(IReadOnlyList<(int Address, ReadOnlyMemory<byte> Bytes)> sections)
+    /// <param name="reserved">No-output storage and the addresses it occupies.</param>
+    /// <exception cref="ArgumentException">A range is outside RAM or aliases another range.</exception>
+    public void LoadSections(
+        IReadOnlyList<(int Address, ReadOnlyMemory<byte> Bytes)> sections,
+        IReadOnlyList<(int Address, int Size)> reserved)
     {
         ArgumentNullException.ThrowIfNull(sections);
+        ArgumentNullException.ThrowIfNull(reserved);
         Span<bool> used = stackalloc bool[_ram.Length];
         used.Clear();
         foreach ((int address, ReadOnlyMemory<byte> bytes) in sections)
         {
-            if (address is < 0 or > ushort.MaxValue || bytes.Length > 0x10000 - address)
-            {
-                throw new ArgumentException("Program sections must fit in the address space.", nameof(sections));
-            }
+            ValidateSection(address, bytes.Length, used, nameof(sections));
+        }
 
-            if (bytes.Length > _ram.Length)
-            {
-                throw new ArgumentException("A program must fit in the 1 KB of physical RAM.", nameof(sections));
-            }
-
-            for (int index = 0; index < bytes.Length; index++)
-            {
-                int target = address + index;
-                if (Area((ushort)target) != Osi400MemoryArea.Ram)
-                {
-                    throw new ArgumentException($"${target:X4} is not RAM.", nameof(sections));
-                }
-
-                int physical = target & 0x03FF;
-                if (used[physical])
-                {
-                    throw new ArgumentException(
-                        $"Program sections write physical RAM ${physical:X4} more than once (at ${target:X4}).", nameof(sections));
-                }
-
-                used[physical] = true;
-            }
+        foreach ((int address, int size) in reserved)
+        {
+            ValidateSection(address, size, used, nameof(reserved));
         }
 
         foreach ((int address, ReadOnlyMemory<byte> bytes) in sections)
         {
             Load((ushort)address, bytes.Span);
+        }
+    }
+
+    private void ValidateSection(int address, int size, Span<bool> used, string parameter)
+    {
+        if (address is < 0 or > ushort.MaxValue || size < 0 || size > 0x10000 - address)
+        {
+            throw new ArgumentException("Program sections must fit in the address space.", parameter);
+        }
+
+        if (size > _ram.Length)
+        {
+            throw new ArgumentException("A program must fit in the 1 KB of physical RAM.", parameter);
+        }
+
+        for (int index = 0; index < size; index++)
+        {
+            int target = address + index;
+            if (Area((ushort)target) != Osi400MemoryArea.Ram)
+            {
+                throw new ArgumentException($"${target:X4} is not RAM.", parameter);
+            }
+
+            int physical = target & 0x03FF;
+            if (used[physical])
+            {
+                throw new ArgumentException(
+                    $"Program sections occupy physical RAM ${physical:X4} more than once (at ${target:X4}).", parameter);
+            }
+
+            used[physical] = true;
         }
     }
 

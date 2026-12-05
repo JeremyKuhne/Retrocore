@@ -106,17 +106,23 @@ public sealed class Osi400MachineTests
     {
         Osi400Bus bus = NewMachine().Bus;
         bus.Load(0x0200, [0xA5]);
-        Action alias = () => bus.LoadSections([(0x0200, new byte[] { 0x11 }), (0x0600, new byte[] { 0x22 })]);
-        Action device = () => bus.LoadSections([(0x0200, new byte[] { 0x11 }), (0xFC00, new byte[] { 0x22 })]);
+        Action alias = () => bus.LoadSections([(0x0200, new byte[] { 0x11 }), (0x0600, new byte[] { 0x22 })], []);
+        Action device = () => bus.LoadSections([(0x0200, new byte[] { 0x11 }), (0xFC00, new byte[] { 0x22 })], []);
+        Action reservedAlias = () => bus.LoadSections([(0x0200, new byte[] { 0x11 })], [(0x0600, 1)]);
+        Action reservedAliases = () => bus.LoadSections([], [(0x0200, 1), (0x0600, 1)]);
         alias.Should().Throw<ArgumentException>().WithMessage("*physical RAM*");
         device.Should().Throw<ArgumentException>().WithMessage("*not RAM*");
+        reservedAlias.Should().Throw<ArgumentException>().WithMessage("*physical RAM*");
+        reservedAliases.Should().Throw<ArgumentException>().WithMessage("*physical RAM*");
         bus.Peek(0x0200).Should().Be(0xA5);
 
         bus.Load(0x0600, [0x33]);
         bus.Peek(0x0200).Should().Be(0x33);
-        bus.LoadSections([(0x03FF, new byte[] { 0x44 }), (0x0400, new byte[] { 0x55 })]);
+        bus.Load(0x0201, [0xA6]);
+        bus.LoadSections([(0x03FF, new byte[] { 0x44 }), (0x0400, new byte[] { 0x55 })], [(0x0201, 1)]);
         bus.Peek(0x03FF).Should().Be(0x44);
         bus.Peek(0x0000).Should().Be(0x55);
+        bus.Peek(0x0201).Should().Be(0xA6);
     }
 
     /// <summary>

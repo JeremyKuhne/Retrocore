@@ -690,6 +690,49 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
+    ///  No-output storage must also occupy distinct physical RAM, without being initialized by the loader.
+    /// </summary>
+    /// <param name="model">The processor board to launch.</param>
+    [TestMethod]
+    [DataRow("412A")]
+    [DataRow("413A")]
+    public void SourceLaunchRejectsAliasedOrNonRamBss(string model)
+    {
+        string source = Path.Join(_folder, "main.s");
+        string linker = Path.Join(_folder, "link.cfg");
+        File.WriteAllText(source, ".section CODE\n    .byte $11\n.section BSS\n    .res 1\n");
+        JsonObject launch = new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = model,
+            ["source"] = source,
+            ["linkerConfiguration"] = linker,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        };
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        foreach (string address in new[] { "$0600", "$FC00" })
+        {
+            File.WriteAllText(linker, $$"""
+                MEMORY { FIRST: start=$0200, size=1, file=%O; SECOND: start={{address}}, size=1, file=""; }
+                SEGMENTS { CODE: load=FIRST, type=ro; BSS: load=SECOND, type=bss; }
+                """);
+
+            client.Fails("launch", launch).Should().Contain(address == "$0600" ? "physical RAM" : "not RAM");
+        }
+
+        File.WriteAllText(linker, """
+            MEMORY { FIRST: start=$0200, size=1, file=%O; SECOND: start=$0201, size=1, file=""; }
+            SEGMENTS { CODE: load=FIRST, type=ro; BSS: load=SECOND, type=bss; }
+            """);
+
+        Launch(client, launch);
+        Read(client, "0x0200", 2).Should().Equal(0x11, 0x00);
+    }
+
+    /// <summary>
     ///  A project's overridden memory map cannot make mirrored addresses into additional physical RAM.
     /// </summary>
     /// <param name="machine">The project machine variant.</param>
@@ -711,6 +754,41 @@ public sealed class Osi400DebugTargetTests
         File.WriteAllText(Path.Join(_folder, "link.cfg"), """
             MEMORY { FIRST: start=$0200, size=$0400, file=%O; SECOND: start=$0600, size=1, file=%O; }
             SEGMENTS { CODE: load=FIRST, type=ro; DATA: load=SECOND, type=rw; }
+            """);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Fails("launch", new()
+        {
+            ["project"] = project,
+            ["target"] = "t",
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        }).Should().Contain("physical RAM");
+    }
+
+    /// <summary>
+    ///  Project launches reject no-output storage that aliases another section through a RAM mirror.
+    /// </summary>
+    /// <param name="machine">The project machine variant.</param>
+    /// <param name="cpu">The project CPU.</param>
+    [TestMethod]
+    [DataRow("osi400", "6502")]
+    [DataRow("osi400-413a", "6800")]
+    public void ProjectLaunchRejectsAliasedBss(string machine, string cpu)
+    {
+        string project = Path.Join(_folder, "retrocore.json");
+        File.WriteAllText(project, $$"""
+            { "sdk": "1", "cpu": "{{cpu}}", "sources": ["main.s"],
+              "targets": { "t": { "machine": "{{machine}}", "environment": "bare",
+                "linkerConfiguration": "link.cfg",
+                "memoryMap": { "free": [{ "start": "$0200", "end": "$0600" }] } } } }
+            """);
+
+        File.WriteAllText(Path.Join(_folder, "main.s"), ".section CODE\n    .byte $11\n.section BSS\n    .res 1\n");
+        File.WriteAllText(Path.Join(_folder, "link.cfg"), """
+            MEMORY { FIRST: start=$0200, size=1, file=%O; SECOND: start=$0600, size=1, file=""; }
+            SEGMENTS { CODE: load=FIRST, type=ro; BSS: load=SECOND, type=bss; }
             """);
 
         using DapTestClient client = new();

@@ -1313,7 +1313,11 @@ internal sealed partial class DebugSession
                 if (loader is IOsi400DebugTarget osi400)
                 {
                     (int Address, ReadOnlyMemory<byte> Bytes)[] sections = [.. SourceBuild.Emitted(result)];
-                    osi400.LoadSections(sections);
+                    (int Address, int Size)[] reserved = [.. result.Sections
+                        .Where(section => section.Size != 0 && section.Bytes.IsEmpty)
+                        .Select(section => (section.RunOrigin, section.Size))];
+
+                    osi400.LoadSections(sections, reserved);
                     if (sections.Length != 0) { first = sections[0].Address; }
                 }
                 else

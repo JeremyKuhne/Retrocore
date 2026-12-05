@@ -160,7 +160,9 @@ internal abstract class Osi400DebugTargetBase<TStepper> : MachineDebugTarget<TSt
     }
 
     /// <inheritdoc/>
-    public void LoadSections(IReadOnlyList<(int Address, ReadOnlyMemory<byte> Bytes)> sections) => _bus.LoadSections(sections);
+    public void LoadSections(
+        IReadOnlyList<(int Address, ReadOnlyMemory<byte> Bytes)> sections,
+        IReadOnlyList<(int Address, int Size)> reserved) => _bus.LoadSections(sections, reserved);
 
     /// <summary>
     ///  Runs the machine for a duration.

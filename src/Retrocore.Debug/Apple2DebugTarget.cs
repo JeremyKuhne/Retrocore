@@ -548,9 +548,10 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         return _sound.Take(_machine, out block);
     }
 
-    // A Disk II in slot six reads a floppy image; a .po, .hdv or .2mg image goes to the Retrocore Block Controller in
-    // slot seven unless the launch asks for the Disk II, and with no image diskController blockController installs that
-    // card empty. The Disk II's ROMs are the given dumps, or the SDK's 16- or 13-sector sources.
+    // The launch's controller, when it has no dos: the one diskController names, else the Disk II in slot six for
+    // diskBootRom or a floppy image, else the Retrocore Block Controller in slot seven for a .po, .hdv or .2mg image.
+    // With no image, the named controller goes in empty. The Disk II's ROMs are the given dumps, or the SDK's 16- or
+    // 13-sector sources.
     private static DiskIIFirmware? DiskFirmware(JsonObject args, string? diskImage, string? sdk)
     {
         bool blockImage = diskImage is not null
@@ -1752,11 +1753,10 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         string hint = slot switch
         {
             4 => " A launch installs the Mockingboard with mockingboard true.",
-            6 => " A launch installs one with diskController diskII, diskBootRom, or a .dsk, .do, .nib or .woz "
-                + "diskImage.",
-            7 => " A .po, .hdv or .2mg diskImage, unless diskController diskII, or diskBootRom with no diskController, "
-                + "gives it to the Disk II, or diskController blockController with no image or dos, installs the "
-                + "Retrocore Block Controller here instead.",
+            6 => " A launch installs one with dos, diskController diskII, or, with no diskController, diskBootRom or a "
+                + "floppy diskImage.",
+            7 => " A launch with no dos installs the Retrocore Block Controller here with diskController "
+                + "blockController, or, with no diskController or diskBootRom, a .po, .hdv or .2mg diskImage.",
             _ => ""
         };
 

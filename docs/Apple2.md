@@ -53,8 +53,8 @@ floating bus and writes go nowhere, so BASIC finds the top of memory where the R
 | 1, 2, 5 | Disk II controllers, the mouse card, ProFile cards, the 3.5 disk controller or the Z80 SoftCard | The same as the II Plus |
 | 3 | A Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard | The 80-column firmware |
 | 4 | The Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard | The same as the II Plus |
-| 6 | The Disk II (`diskImage`, `dos`, `diskController: "diskII"` or `diskBootRom`), a ProFile card or the 3.5 disk controller | The same as the II Plus |
-| 7 | The Retrocore Block Controller (a `.po`, `.hdv` or `.2mg` `diskImage` not given to the Disk II, or `diskController: "blockController"` with no image and no `dos`), a Disk II, a ProFile card or the 3.5 disk controller | The same as the II Plus |
+| 6 | The Disk II (`dos`, `diskController: "diskII"`, or with no `diskController`, `diskBootRom` or a floppy `diskImage`), a ProFile card or the 3.5 disk controller | The same as the II Plus |
+| 7 | The Retrocore Block Controller (with no `dos`: `diskController: "blockController"`, or, with no `diskController` or `diskBootRom`, a `.po`, `.hdv` or `.2mg` `diskImage`), a Disk II, a ProFile card or the 3.5 disk controller | The same as the II Plus |
 
 **The language card** is 16 KB of RAM at $D000-$FFFF, its first 4 KB in two banks, switched at $C080-$C08F. The II
 Plus has one unless `slot0` says otherwise; DOS 3.3's System Master loads the other BASIC into it.

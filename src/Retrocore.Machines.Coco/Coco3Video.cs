@@ -1077,8 +1077,8 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         }
 
         // A window of four dots' palette entries, read from the row's bytes as RenderGraphics reads them, two bits
-        // each, the oldest in bits 7-6, starting with the edge and dots 0 and 1; each dot takes the colors for the
-        // phase its window's oldest dot falls on.
+        // each, the oldest in bits 7-6 once each dot's entry is shifted in; it starts with the edge and dots 0 and 1.
+        // Each dot takes the colors for the phase its window's oldest dot falls on.
         int window = (edge << 4) | (Dot(bytes, 0, bits) << 2) | Dot(bytes, 1, bits);
         for (int dot = 0; dot < dots; dot++)
         {

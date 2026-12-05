@@ -932,8 +932,9 @@ public class Coco3VideoTests
     /// <summary>
     ///  A pattern repeating every four quarter-cycle dots puts the same entry at each phase in every dot's window, so
     ///  all four dots show one color: each color's weighted terms are added in phase order whichever phase its window
-    ///  starts on. Entries $00, $00, $03 and $3F in $BC's pattern are a case where adding them in the window's own
-    ///  order instead gives 44 rather than 45 in red for windows starting on phase 2; a solid run keeps its color.
+    ///  starts on. With the palette $00, $00, $03 and $3F, $BC's entries 2, 3, 3 and 0 are a case where adding them
+    ///  in the window's own order instead gives 44 rather than 45 in red for windows starting on phase 2, in the
+    ///  blue-red order (the red-blue order shares the code); a solid run keeps its color.
     /// </summary>
     /// <param name="entry2">Palette entry 2, a 6-bit color.</param>
     /// <param name="value">Each byte of the row.</param>
@@ -943,7 +944,7 @@ public class Coco3VideoTests
     [DataRow(0x37, 0xAA)]
     public void APatternRepeatingEveryCycleShowsOneColor(int entry2, int value)
     {
-        CocoMachine machine = Machine(rgb: false);
+        CocoMachine machine = Machine(rgb: false, CocoArtifactColors.BlueRed);
         CocoGime gime = Gime(machine);
         gime.Write(0xFF98, 0x80);
         gime.Write(0xFF99, 0x1D);

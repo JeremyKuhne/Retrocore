@@ -1,4 +1,4 @@
-; retrocore: style=strict
+; retrocore: style=strict ignore=unlinked-name:EXEC|LLIST|Menu -- keys, BASIC's commands and the menu's words
 ;; TRS-80 COLOR COMPUTER DELUXE RS-232 PROGRAM PAK ($C000-$CFFF), VERSION 1.00.00
 ;;
 ;; The Deluxe RS-232 Program Pak (26-2226, 1983) is a 6551 ACIA at <AciaData> and this 4K ROM, a terminal program
@@ -27,6 +27,7 @@
 .include <ascii.inc>
 
 .include "ColorBasicEquates.asm"
+.include "ColorBasicEntries.asm"
 .include "Rs232PakEquates.asm"
 
 .org $C000

@@ -183,7 +183,7 @@
 
 ;; Reads a character of a packet, waiting for it, adds it to the checksum and makes it upper case unless
 ;; <Work::LOWERCASE> allows lower case.
-;; Out: A = the character, Z = set for ETX
+;; Out: A = the character, zero = set for ETX
 ;; Keeps: B, X, Y, U
 .proc ReadPacketCharacter
     lbsr ReadPacketByte
@@ -287,7 +287,7 @@
 .endproc
 
 ;; Shows a page the host names: D, a page number, ETX and the checksum.
-;; Out: Z = set when the checksum is right
+;; Out: zero = set when the checksum is right
 .proc DisplayPagePacket
     lbsr ReadPageNumber
     sta PAGE,y
@@ -299,7 +299,7 @@
 
 ;; Takes a page of text from the host: P, a page number, the text, ETX and the checksum. The page is cleared, and the
 ;; text is written on it with its escape codes, without being shown.
-;; Out: Z = set when the checksum is right
+;; Out: zero = set when the checksum is right
 .proc ReceivePagePacket
     lbsr ReadPageNumber
     bsr SelectPage
@@ -345,7 +345,7 @@
 ;; Skips the rest of a packet to its ETX, then checks its checksum.
 ;; Entry:
 ;;   Check = checks the checksum, the ETX read
-;; Out: Z = set when the checksum is right
+;; Out: zero = set when the checksum is right
 ;; Keeps: B, X, Y, U
 .proc SkipToPacketEnd
     lbsr ReadPacketCharacter

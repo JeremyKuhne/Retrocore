@@ -1,4 +1,4 @@
-; retrocore: style=strict
+; retrocore: style=strict ignore=unlinked-name:CLEAR|GO|Menu -- keys, BASIC's commands and the menu's words
 ;; DELUXE RS-232 PROGRAM PAK: THE KEYBOARD, THE RECEIVE BUFFER AND THE TERMINAL
 ;;
 ;; Runs at $CD9E-$CFFF: the terminal's own keyboard scan, the receive buffer the interrupt handler fills, sending
@@ -37,7 +37,7 @@
 ;; and the control key with BREAK sends a break while BREAK and the down arrow are held, after which the receiver's
 ;; interrupt stays off until the ACIA is started again; none of these gives a key. Letters are made upper case unless
 ;; <Work::LOWERCASE> allows lower case. When no key is pressed, the cursor blinks every 256 scans.
-;; Out: A = the code and Z = clear for a key; Z = set and A kept for none
+;; Out: A = the code and zero = clear for a key; zero = set and A kept for none
 ;; Keeps: B, X, Y, U
 .proc ReadKey
     pshs a,b,x,u
@@ -184,8 +184,8 @@
 
 ;; Takes the next character from the receive buffer, masked with <Work::RECEIVE_MASK>. While <Work::WAITING> is
 ;; nonzero it waits a while for one; a character clears it.
-;; Out: A = the character, Z and carry = clear; Z = set when there is none and it did not wait; carry = set when none
-;;      came while it waited
+;; Out: A = the character, zero and carry = clear; zero = set when there is none and it did not wait; carry = set
+;;   when none came while it waited
 ;; Keeps: B, X, Y, U
 .proc ReadReceived
     pshs b,x,u
@@ -277,7 +277,7 @@
 ;; Answers a host's enquiry, ENQ, with DLE and the sequence digit, and notes that it came
 ;; (<Work::ENQUIRY_ANSWERED>).
 ;; In: A = the character received
-;; Out: Z = set and A = 0 when it was ENQ
+;; Out: zero = set and A = 0 when it was ENQ
 ;; Keeps: B, X, Y, U
 .proc AnswerEnquiry
     cmpa #ENQUIRY

@@ -419,8 +419,7 @@ public class CocoSerialTests
         bus.SerialPort.BaudRate.Should().Be(1200);
         bus.Rs232Pak.Should().NotBeNull();
         HardwareRow serial = target.Hardware().Single(row => row.Id == "serial");
-        // With RETROCORE_COCO_ROMS set to dumps that hold the pak's, the launch fits its ROM too.
-        serial.Value.Should().StartWith("Serial I/O to a line at 1200 baud, RS-232 Pak");
+        serial.Value.Should().Be("Serial I/O to a line at 1200 baud, RS-232 Pak with its ROM");
         serial.Devices.Should().Equal("serial", "rs232");
         target.Devices.Select(device => device.Id).Should().Contain(["serial", "rs232"]);
 
@@ -490,29 +489,22 @@ public class CocoSerialTests
     }
 
     /// <summary>
-    ///  With the dump of the pak's ROM, <c>EXEC &amp;HC000</c> brings up the Protocol Menu, as the manual says; BREAK
-    ///  starts the terminal at its defaults (300 baud, 8 bits, no parity, half duplex), which sends what is typed through
-    ///  the ACIA and shows what comes back. Inconclusive without the dumps.
+    ///  The pak's ROM, the dump when it is there and otherwise built from <c>Rs232Pak.asm</c>: <c>EXEC &amp;HC000</c>
+    ///  brings up the Protocol Menu, as the manual says; BREAK starts the terminal at its defaults (300 baud, 8 bits,
+    ///  no parity, half duplex), which sends what is typed through the ACIA and shows what comes back.
     /// </summary>
     [TestMethod]
     public void Rs232PakTerminalRunsFromItsRom()
     {
-        if (CocoTestRoms.Dumps is not { } directory || CocoRoms.LoadRs232Pak(directory) is not { } rom)
-        {
-            Assert.Inconclusive($"The RS-232 Pak's dump ({CocoRs232Pak.RomFileName}) is missing.");
-            return;
-        }
-
         CocoDebugTarget target = CocoDebugTarget.Launch(new()
         {
             ["model"] = "coco2",
-            ["romDirectory"] = directory,
             ["rs232Pak"] = true
         });
 
         CocoMachine machine = target.Machine;
         CocoRs232Pak pak = machine.Bus.Rs232Pak.Should().BeOfType<CocoRs232Pak>().Subject;
-        pak.Rom.Should().BeOfType<CocoCartridge>().Which.Bytes.ToArray().Should().Equal(rom);
+        pak.Rom.Should().BeOfType<CocoCartridge>().Which.Bytes.ToArray().Should().Equal(CocoTestRoms.Rs232Pak());
         target.Hardware().Single(row => row.Id == "serial").Value.Should().EndWith("RS-232 Pak with its ROM");
         target.Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("RS-232 Pak's terminal ROM, 4 KB");
 
@@ -520,7 +512,6 @@ public class CocoSerialTests
         CocoDebugTarget disk = CocoDebugTarget.Launch(new()
         {
             ["model"] = "coco2",
-            ["romDirectory"] = directory,
             ["rs232Pak"] = true,
             ["diskController"] = true
         });
@@ -559,6 +550,60 @@ public class CocoSerialTests
 
         machine.Run((ulong)CocoTiming.ClockHertz);
         CocoMachineTests.Screen(machine).Should().Contain("WORLD");
+    }
+
+    /// <summary>
+    ///  A ROM directory without the pak's dump still fits its ROM, built from <c>Rs232Pak.asm</c>, beside the BASIC
+    ///  dumps there.
+    /// </summary>
+    [TestMethod]
+    public void Rs232PakRomIsBuiltWhenItsDumpIsMissing()
+    {
+        string directory = Path.Join(Path.GetTempPath(), $"coco-roms-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            CocoRoms roms = CocoTestRoms.Load(CocoModel.Coco2);
+            File.WriteAllBytes(Path.Join(directory, "bas12.rom"), roms.ColorBasic.ToArray());
+            File.WriteAllBytes(Path.Join(directory, "extbas11.rom"), roms.ExtendedBasic.ToArray());
+            CocoDebugTarget target = CocoDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = directory,
+                ["rs232Pak"] = true
+            });
+
+            CocoRs232Pak pak = target.Machine.Bus.Rs232Pak.Should().BeOfType<CocoRs232Pak>().Subject;
+            byte[] built = CocoSdkModules.AssembleRs232Pak(
+                Path.Join(AppContext.BaseDirectory, "Inputs", "Coco", "Rs232Pak.asm")).Sections[0].Bytes.ToArray();
+
+            pak.Rom.Should().BeOfType<CocoCartridge>().Which.Bytes.ToArray().Should().Equal(built);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The debugger maps the pak's ROM, when it is in the slot, to <c>Rs232Pak.asm</c>: its routines resolve by name
+    ///  and its code shows its source. With the disk controller in the slot, it does not.
+    /// </summary>
+    [TestMethod]
+    public void Rs232PakRomDebugsAgainstItsSource()
+    {
+        string roms = Path.Join(AppContext.BaseDirectory, "Inputs", "Coco");
+        CocoDebugTarget target = CocoDebugTarget.Launch(new() { ["rs232Pak"] = true });
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, roms);
+        debug.Resolve("InterruptHandler", target).Should().Be(0xC003);
+        DebugPosition position = debug.Position(target, 0xC003).Should().BeOfType<DebugPosition>().Subject;
+        position.Chain[^1].Path.Should().EndWith("Rs232Pak.asm");
+
+        CocoDebugTarget disk = CocoDebugTarget.Launch(new() { ["rs232Pak"] = true, ["diskController"] = true });
+        DebugInfo diskDebug = new();
+        disk.AddSdkModules(diskDebug, roms);
+        DebugPosition? diskPosition = diskDebug.Position(disk, 0xC003);
+        (diskPosition?.Chain ?? []).Should().NotContain(line => line.Path.EndsWith("Rs232Pak.asm", StringComparison.Ordinal));
     }
 
     private static CocoMachine Boot(CocoModel model, int color, int extended)

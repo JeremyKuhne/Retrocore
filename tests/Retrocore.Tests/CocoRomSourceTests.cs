@@ -12,7 +12,8 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Verifies the SDK's native sources for the Color Computer's Color BASIC, versions 1.0 to 1.3, Extended Color
-///  BASIC, versions 1.0 and 1.1, Disk Extended Color BASIC, versions 1.0 and 1.1, and the CoCo 3's ROM.
+///  BASIC, versions 1.0 and 1.1, Disk Extended Color BASIC, versions 1.0 and 1.1, the CoCo 3's ROM, and the Deluxe
+///  RS-232 Program Pak's terminal ROM.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -299,6 +300,39 @@ public sealed class CocoRomSourceTests
         CocoMachineTests.Type(machine, "WIDTH 40\rPRINT 6*7\r");
         machine.Bus.Gime?.CompatibleVideo.Should().BeFalse();
         CocoMachineTests.Screen(machine).Should().Contain("42");
+    }
+
+    /// <summary>
+    ///  The Deluxe RS-232 Program Pak's 4 KB terminal ROM builds byte-identically from <c>Rs232Pak.asm</c>.
+    /// </summary>
+    [TestMethod]
+    public void Rs232PakMatchesTheRom()
+    {
+        AssemblyResult result = CocoSdkModules.AssembleRs232Pak(Source("Rs232Pak.asm"));
+        result.Diagnostics.Should().BeEmpty();
+        result.Sections[0].Bytes.Length.Should().Be(CocoRs232Pak.RomSize);
+        Convert.ToHexString(SHA256.HashData(result.Sections[0].Bytes.Span))
+            .Should().Be("25F3B915E0CF0B08FB30BC9F2D0CFB8A628CD70C5456A9EB2E65579DCFD4262F");
+    }
+
+    /// <summary>
+    ///  With the dump, the RS-232 Pak's ROM compares byte for byte.
+    /// </summary>
+    [TestMethod]
+    public void Rs232PakMatchesTheDump()
+    {
+        string directory = Environment.GetEnvironmentVariable("RETROCORE_COCO_ROMS")
+            ?? Path.Join(ExternalTestData.Root, "coco-roms", "extract");
+
+        if (!Directory.Exists(directory) || CocoRoms.LoadRs232Pak(directory) is not { } expected)
+        {
+            Assert.Inconclusive($"The RS-232 Pak's dump ({CocoRs232Pak.RomFileName}) is missing from '{directory}'.");
+            return;
+        }
+
+        ReadOnlySpan<byte> actual = CocoSdkModules.AssembleRs232Pak(Source("Rs232Pak.asm")).Sections[0].Bytes.Span;
+        int first = actual.CommonPrefixLength(expected);
+        first.Should().Be(actual.Length, $"the first difference is at ${CocoSdkModules.Rs232PakOrigin + first:X4}");
     }
 
     private static string Source(string name) => Path.Join(AppContext.BaseDirectory, "Inputs", "Coco", name);

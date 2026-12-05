@@ -20,10 +20,10 @@ internal sealed partial class CocoDebugTarget
     ///  <para>
     ///   The ROMs are the dumps in <c>romDirectory</c> (or <c>RETROCORE_COCO_ROMS</c>) under MAME's names, such as
     ///   <c>bas12.rom</c>, <c>extbas11.rom</c>, <c>coco3.rom</c> and <c>disk11.rom</c>, in the directory or its
-    ///   <c>coco</c>, <c>coco2b</c>, <c>coco3</c>, <c>coco_fdc</c> and <c>coco_rs232</c> folders. Without either, or with either blank,
-    ///   every model's ROMs are built from the SDK's sources. With <c>rs232Pak</c>, the pak's terminal ROM is fitted
-    ///   when its dump, <c>deluxe_rs-232_program_pak_1983_26-2226_tandy.rom</c>, is there too (or in a
-    ///   <c>coco_rs232</c> folder); the SDK has no source for it, so without the dump the pak has no ROM.
+    ///   <c>coco</c>, <c>coco2b</c>, <c>coco3</c>, <c>coco_fdc</c> and <c>coco_rs232</c> folders. Without either, or
+    ///   with either blank, every model's ROMs are built from the SDK's sources. With <c>rs232Pak</c>, the pak's
+    ///   terminal ROM is its dump, <c>deluxe_rs-232_program_pak_1983_26-2226_tandy.rom</c>, when it is with the other
+    ///   dumps, and otherwise built from <c>Rs232Pak.asm</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -115,7 +115,7 @@ internal sealed partial class CocoDebugTarget
                 disk = new(CocoSdkModules.AssembleDiskBasic(Path.Join(sdk, "DiskBasic.asm"), version).Sections[0].Bytes.Span);
             }
 
-            CocoDebugTarget sdkTarget = Finish(args, configuration, roms, disk, disks, rs232Rom: null);
+            CocoDebugTarget sdkTarget = Finish(args, configuration, roms, disk, disks, Rs232PakRom(args, sdk));
             sdkTarget.SdkRoms = true;
             return sdkTarget;
         }
@@ -134,9 +134,21 @@ internal sealed partial class CocoDebugTarget
             throw new ArgumentException($"{exception.FileName} is missing; romDirectory needs the Color Computer ROM dumps.");
         }
 
+        // The pak's ROM is the dump when it is there, and otherwise built from its source like the other ROMs.
         byte[]? rs232Rom = args.Bool("rs232Pak") ?? false ? CocoRoms.LoadRs232Pak(directory) : null;
+        if (rs232Rom is null && (args.Bool("rs232Pak") ?? false))
+        {
+            string? sdkRoms = args.String("sdkRoms");
+            rs232Rom = Rs232PakRom(args, CocoSdkModules.SdkDirectory(sdkRoms is null ? null : Path.GetFullPath(sdkRoms)));
+        }
+
         return Finish(args, configuration, roms, disk, disks, rs232Rom);
     }
+
+    // The RS-232 Pak's ROM built from Rs232Pak.asm when the launch fits the pak, or null.
+    private static byte[]? Rs232PakRom(JsonObject args, string sdk) => args.Bool("rs232Pak") ?? false
+        ? CocoSdkModules.AssembleRs232Pak(Path.Join(sdk, "Rs232Pak.asm")).Sections[0].Bytes.ToArray()
+        : null;
 
     // Builds the machine and puts in the media the launch names.
     private static CocoDebugTarget Finish(

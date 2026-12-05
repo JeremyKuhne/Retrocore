@@ -1,4 +1,4 @@
-; retrocore: style=strict
+; retrocore: style=strict ignore=unlinked-name:CLEAR|Menu -- keys, BASIC's commands and the menu's words
 ;; DELUXE RS-232 PROGRAM PAK: THE MENU'S OPTIONS AND MESSAGES, AND THE KEYBOARD
 ;;
 ;; Runs at $C028-$C3E3. Rs232Pak.asm describes the program as a whole.
@@ -274,7 +274,7 @@ TerminalId:
 KeyTable:
     Key '@', KEY_NONE, Ascii::ESC
     .repeat 26, letter
-        Key 'a'+letter, 'A'+letter, 1+letter
+    Key 'a'+letter, 'A'+letter, 1+letter
     .endrepeat
     Key Ascii::SUB, Ascii::SUB, KEY_NONE                ; the up arrow
     Key Ascii::LF, Ascii::LF, KEY_NONE                  ; the down arrow

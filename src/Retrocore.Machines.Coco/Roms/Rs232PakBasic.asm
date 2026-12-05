@@ -1,4 +1,4 @@
-; retrocore: style=strict
+; retrocore: style=strict ignore=unlinked-name:LLIST -- keys, BASIC's commands and the menu's words
 ;; DELUXE RS-232 PROGRAM PAK: PROGRAMS SENT AND RECEIVED, AND THE MODEM II'S DIALING
 ;;
 ;; Runs at $CBF7-$CD9D. A BASIC program goes through BASIC itself: the terminal points BASIC's console hooks at its
@@ -294,7 +294,7 @@ LlistText:
 
 ;; Sends the modem a character, dropping anything received before, and waits a while for its answer.
 ;; In: A = the character
-;; Out: Z = set when the modem echoed it
+;; Out: zero = set when the modem echoed it
 ;; Keeps: A, B, X, Y, U
 .proc SendToModem
     pshs a,x

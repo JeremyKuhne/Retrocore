@@ -1,4 +1,4 @@
-; retrocore: style=strict
+; retrocore: style=strict ignore=unlinked-name:SCREEN -- keys, BASIC's commands and the menu's words
 ;; DELUXE RS-232 PROGRAM PAK: THE SCREEN AND THE HOST'S ESCAPE CODES
 ;;
 ;; Runs at $C3E4-$C633. Writes characters on the page in <Work::SCREEN_START> at the cursor, and carries out the
@@ -32,7 +32,7 @@
 ;; ignored. Others are written in the VDG's codes: lower case as the inverted letters, and bytes from $80 as they
 ;; are, semigraphics.
 ;; In: A = the character
-;; Out: Work::CURSOR and Work::COLUMN = after it
+;; Out: Work::CURSOR = after it, Work::COLUMN = its column
 ;; Keeps: A, B, X, Y, U
 .proc ShowCharacter
     pshs a,b,u
@@ -235,7 +235,7 @@
 ;; bytes in turn. Two spaces end a row: the byte being built is stored as it is, its marker bit with it, and drawing
 ;; goes on at the next row's start. Form feed clears the picture and starts again at the top. Any other control
 ;; character ends the picture.
-;; Out: Z = set when ESC ended it
+;; Out: zero = set when ESC ended it
 ;; Keeps: A, B, X, Y, U
 .proc ShowGraphics
     pshs a,b,u
@@ -340,9 +340,9 @@ ESCAPE_KEYS = (* - EscapeKeys) / 2
 ;; The characters read are not made upper case, and the cursor does not blink meanwhile. Each character read also
 ;; goes into the packet checksum, and is cleared from the receive buffer.
 ;; Entry:
-;;   ReadCharacter = reads a character of the code (In: none; Out: A = the character; Keeps: B, X, Y, U)
+;;   ReadCharacter = reads a character of the code into A; keeps B, X, Y, U
 ;;   Next = carries out the next code; B, X and U are on the stack and <Work::LOWERCASE> is lowered
-;; Keeps: A, B, X, Y, U
+;; Keeps: B, X, Y, U
 .proc Escape
     pshs b,x,u
     dec LOWERCASE,y

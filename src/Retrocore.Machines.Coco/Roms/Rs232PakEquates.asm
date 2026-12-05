@@ -1,4 +1,4 @@
-; retrocore: style=strict
+; retrocore: style=strict ignore=unlinked-name:CLEAR|LLIST|Menu|ON -- keys, BASIC's commands and the menu's words
 ;; DELUXE RS-232 PROGRAM PAK: THE ACIA, THE TERMINAL'S WORK AREA AND ITS CODES
 ;;
 ;; The 6551's registers, what the terminal keeps in its work area, the bytes of Color BASIC's page 1 it takes over,
@@ -221,145 +221,145 @@ WORK_BASE = $11
 ;; rest: the other settings come back half duplex, no parity, one stop bit, upper case only and MODEM I.
 .scope Work
 
-    ;; Whether a carriage return also moves down a line: $FF, ON, or 0, OFF, the menu's L.
-    AUTO_LINE_FEED = -$10
+;; Whether a carriage return also moves down a line: $FF, ON, or 0, OFF, the menu's L.
+AUTO_LINE_FEED = -$10
 
-    ;; What a cleared screen is filled with: <SCREEN_BLANK>, or <GRAPHICS_BLANK> in semigraphics.
-    BLANK = -$0F
+;; What a cleared screen is filled with: <SCREEN_BLANK>, or <GRAPHICS_BLANK> in semigraphics.
+BLANK = -$0F
 
-    ;; The baud rate, as the ACIA's control register's rate bits: the menu's B.
-    BAUD_RATE = -$0E
+;; The baud rate, as the ACIA's control register's rate bits: the menu's B.
+BAUD_RATE = -$0E
 
-    ;; What a character received is masked with: <MASK_SEVEN_BITS>, or $FF for eight bits.
-    RECEIVE_MASK = -$0D
+;; What a character received is masked with: <MASK_SEVEN_BITS>, or $FF for eight bits.
+RECEIVE_MASK = -$0D
 
-    ;; The word length, as the ACIA's control register's bits: 0 for eight bits or <CONTROL_SEVEN_BITS>, the menu's
-    ;; W.
-    WORD_LENGTH = -$0C
+;; The word length, as the ACIA's control register's bits: 0 for eight bits or <CONTROL_SEVEN_BITS>, the menu's
+;; W.
+WORD_LENGTH = -$0C
 
-    ;; The first byte of the page being written to.
-    SCREEN_START = -$0B
+;; The first byte of the page being written to.
+SCREEN_START = -$0B
 
-    ;; The byte after the page being written to.
-    SCREEN_END = -$09
+;; The byte after the page being written to.
+SCREEN_END = -$09
 
-    ;; Where the next character goes.
-    CURSOR = -$07
+;; Where the next character goes.
+CURSOR = -$07
 
-    ;; The cursor's low byte.
-    CURSOR_LOW = -$06
+;; The cursor's low byte.
+CURSOR_LOW = -$06
 
-    ;; The screen byte the cursor covers while it shows.
-    UNDER_CURSOR = -$05
+;; The screen byte the cursor covers while it shows.
+UNDER_CURSOR = -$05
 
-    ;; Counts keyboard scans down to the cursor's next blink.
-    BLINK_COUNT = -$04
+;; Counts keyboard scans down to the cursor's next blink.
+BLINK_COUNT = -$04
 
-    ;; Nonzero while the cursor does not blink.
-    CURSOR_HELD = -$03
+;; Nonzero while the cursor does not blink.
+CURSOR_HELD = -$03
 
-    ;; The keys held with the one pressed: 1 SHIFT, 2 the down arrow, which is the terminal's control key.
-    MODIFIERS = -$02
+;; The keys held with the one pressed: 1 SHIFT, 2 the down arrow, which is the terminal's control key.
+MODIFIERS = -$02
 
-    ;; Nonzero for upper and lower case; 0 for upper case only, the menu's U.
-    LOWERCASE = -$01
+;; Nonzero for upper and lower case; 0 for upper case only, the menu's U.
+LOWERCASE = -$01
 
-    ;; The sum of the machine code sent or received; $FF after a receive whose sum is wrong.
-    CHECKSUM = 0
+;; The sum of the machine code sent or received; $FF after a receive whose sum is wrong.
+CHECKSUM = 0
 
-    ;; The communications mode, the menu's Z: a MODE_ code.
-    MODE = $01
+;; The communications mode, the menu's Z: a MODE_ code.
+MODE = $01
 
-    ;; The duplex: 0, half, which shows what is typed, or $FF, full, which leaves it to the host's echo.
-    DUPLEX = $02
+;; The duplex: 0, half, which shows what is typed, or $FF, full, which leaves it to the host's echo.
+DUPLEX = $02
 
-    ;; The parity, as the ACIA's command register's parity bits: the menu's P.
-    PARITY = $03
+;; The parity, as the ACIA's command register's parity bits: the menu's P.
+PARITY = $03
 
-    ;; Where the line is: the column after the last character written, 0 at a line's start; negative after a
-    ;; carriage return without a line feed, its column before it.
-    COLUMN = $04
+;; Where the line is: the column after the last character written, 0 at a line's start; negative after a
+;; carriage return without a line feed, its column before it.
+COLUMN = $04
 
-    ;; Where the interrupt handler puts the next character received.
-    BUFFER_IN = $05
+;; Where the interrupt handler puts the next character received.
+BUFFER_IN = $05
 
-    ;; Where the last character taken from the buffer was.
-    LAST_READ = $07
+;; Where the last character taken from the buffer was.
+LAST_READ = $07
 
-    ;; Where the next character is taken from the buffer.
-    BUFFER_OUT = $09
+;; Where the next character is taken from the buffer.
+BUFFER_OUT = $09
 
-    ;; The next character received to print.
-    PRINT_NEXT = $0B
+;; The next character received to print.
+PRINT_NEXT = $0B
 
-    ;; The stop bits, as the ACIA's control register's bit: 0 or $80, the menu's S.
-    STOP_BITS = $0D
+;; The stop bits, as the ACIA's control register's bit: 0 or $80, the menu's S.
+STOP_BITS = $0D
 
-    ;; Nonzero while <ReadReceived> waits a while for a character.
-    WAITING = $0E
+;; Nonzero while <ReadReceived> waits a while for a character.
+WAITING = $0E
 
-    ;; The receive buffer's first byte: the stack's top when the terminal started.
-    BUFFER_START = $0F
+;; The receive buffer's first byte: the stack's top when the terminal started.
+BUFFER_START = $0F
 
-    ;; Nonzero once the host has sent <ENQUIRY>: from then a key pressed while the carrier is lost starts the review
-    ;; of the pages rather than being sent.
-    ENQUIRY_ANSWERED = $11
+;; Nonzero once the host has sent <ENQUIRY>: from then a key pressed while the carrier is lost starts the review
+;; of the pages rather than being sent.
+ENQUIRY_ANSWERED = $11
 
-    ;; The keyboard column being scanned.
-    SCAN_COLUMN = $12
+;; The keyboard column being scanned.
+SCAN_COLUMN = $12
 
-    ;; The rows of the key that changed in the column.
-    SCAN_CHANGED = $13
+;; The rows of the key that changed in the column.
+SCAN_CHANGED = $13
 
-    ;; The rows each column read last, column 0 at the last byte.
-    KEY_ROWS = $14
+;; The rows each column read last, column 0 at the last byte.
+KEY_ROWS = $14
 
-    ;; The first byte after <Work::KEY_ROWS>, which the menu borrows while it cycles a setting.
-    MENU_CYCLE = $1C
+;; The first byte after <Work::KEY_ROWS>, which the menu borrows while it cycles a setting.
+MENU_CYCLE = $1C
 
-    ;; Nonzero while what is received is also printed.
-    PRINTING = $1D
+;; Nonzero while what is received is also printed.
+PRINTING = $1D
 
-    ;; Nonzero while the pages are reviewed.
-    REVIEWING = $1E
+;; Nonzero while the pages are reviewed.
+REVIEWING = $1E
 
-    ;; Nonzero while a field takes a *, a dial's pause.
-    STAR_ALLOWED = $1F
+;; Nonzero while a field takes a *, a dial's pause.
+STAR_ALLOWED = $1F
 
-    ;; The packet sequence digit, '0' to '9'.
-    SEQUENCE = $20
+;; The packet sequence digit, '0' to '9'.
+SEQUENCE = $20
 
-    ;; A packet's checksum.
-    PACKET_CHECKSUM = $21
+;; A packet's checksum.
+PACKET_CHECKSUM = $21
 
-    ;; A page number; also where the LLIST being typed has got to.
-    PAGE = $22
+;; A page number; also where the LLIST being typed has got to.
+PAGE = $22
 
-    ;; Nonzero when the Modem II is to dial once the menu is left.
-    DIAL_PENDING = $23
+;; Nonzero when the Modem II is to dial once the menu is left.
+DIAL_PENDING = $23
 
-    ;; The modem, the menu's M: 0 MODEM I, which the user dials, or 1 MODEM II, which dials itself.
-    MODEM = $24
+;; The modem, the menu's M: 0 MODEM I, which the user dials, or 1 MODEM II, which dials itself.
+MODEM = $24
 
-    ;; Where the phone number is: 0 not asked for, 1 being typed, 2 typed, or $FE left out.
-    PHONE_STATE = $25
+;; Where the phone number is: 0 not asked for, 1 being typed, 2 typed, or $FE left out.
+PHONE_STATE = $25
 
-    ;; The phone number, up to 19 digits and a zero.
-    PHONE_NUMBER = $26
+;; The phone number, up to 19 digits and a zero.
+PHONE_NUMBER = $26
 
-    ;; Nonzero to show PLACE CALL once the page to forward is stored.
-    PLACE_CALL = $3F
+;; Nonzero to show PLACE CALL once the page to forward is stored.
+PLACE_CALL = $3F
 
-    ;; The byte after the receive buffer: the bottom of the string space below the work area.
-    BUFFER_END = $40
+;; The byte after the receive buffer: the bottom of the string space below the work area.
+BUFFER_END = $40
 
-    ;; The starting address of machine code to send or receive, as up to five digits and a zero.
-    START_ADDRESS = $42
+;; The starting address of machine code to send or receive, as up to five digits and a zero.
+START_ADDRESS = $42
 
-    ;; The ending address of machine code to send, as up to five digits and a zero.
-    END_ADDRESS = $48
+;; The ending address of machine code to send, as up to five digits and a zero.
+END_ADDRESS = $48
 
-    ;; BASIC's console output and input hooks, <RVEC3> and <RVEC4>, as they were before a BASIC program's transfer.
-    SAVED_HOOKS = $4E
+;; BASIC's console output and input hooks, <RVEC3> and <RVEC4>, as they were before a BASIC program's transfer.
+SAVED_HOOKS = $4E
 
 .endscope

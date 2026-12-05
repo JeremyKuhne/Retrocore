@@ -1208,13 +1208,12 @@ interrupts on the 6809's S stack. The machine is configured by:
 - `diskController`, `diskBasic` and `disks` (JVC `.dsk` images for drives 0-3);
 - `cassette`, `fastCassette` and `sound` (`speaker` or `off`);
 - `serialCable` (`printer`, the default, or `line`) and `serialBaud` (600 by default) for the serial I/O port,
-  and `rs232Pak`, the Deluxe RS-232 Program Pak at `$FF68`, with its terminal ROM (`EXEC &HC000`) when its dump is
-  in `romDirectory` (or `RETROCORE_COCO_ROMS`); what each sends goes to the file Record names in
-  Retro Devices.
+  and `rs232Pak`, the Deluxe RS-232 Program Pak at `$FF68`, with its terminal ROM (`EXEC &HC000`); what each
+  sends goes to the file Record names in Retro Devices.
 
 Color, Extended and Disk BASIC are the SDK sources `ColorBasic.asm`, `ExtendedBasic.asm`
-and `DiskBasic.asm`, and the CoCo 3's ROM is those with its patches and `Coco3.asm`, so
-every model needs nothing else, disk controller included, and debugging steps into the
+and `DiskBasic.asm`, the CoCo 3's ROM is those with its patches and `Coco3.asm`, and the RS-232 Pak's terminal
+ROM is `Rs232Pak.asm`, so every model needs nothing else, disk controller and pak included, and debugging steps into the
 sources, on a CoCo 3 in the copy of its ROM it runs from RAM. Every model runs `.colorbasic.bas`
 files on the BASIC thread with `basic`, the CoCo 3 on Super Extended Color BASIC. Dumps from `romDirectory`
 or `RETROCORE_COCO_ROMS`, under MAME's names (such as `coco3.rom`), replace the sources'

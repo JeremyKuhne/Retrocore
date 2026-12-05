@@ -1,4 +1,4 @@
-; retrocore: style=strict
+; retrocore: style=strict ignore=unlinked-name:CLEAR|MODEM|Menu -- keys, BASIC's commands and the menu's words
 ;; DELUXE RS-232 PROGRAM PAK: THE PROTOCOL MENU, THE REVIEW AND THE PRINTER
 ;;
 ;; Runs at $C801-$CBF6: the page put aside to forward, the review of the pages, printing through the serial I/O
@@ -166,7 +166,7 @@ PlaceCallText:
 
 ;; Prints a character once the printer is ready (<PrintReceived::Send>), or stops when a key is pressed.
 ;; In: A = the character
-;; Out: Z = clear when a key stopped it, with A = the key
+;; Out: zero = clear when a key stopped it, with A = the key
 ;; Keeps: B, X, Y, U
 .proc PrintCharacter
     lbsr ReadKey

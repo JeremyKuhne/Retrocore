@@ -150,7 +150,18 @@ internal sealed partial class CocoDebugTarget
             machine.Bus.Cartridge = new(File.ReadAllBytes(Path.GetFullPath(cartridge)), args.Bool("autostart") ?? true);
         }
 
-        if (args.String("cassette") is { } cassette) { target.Insert(cassette); }
+        machine.Bus.SerialPort.Cable = (args.String("serialCable") ?? "printer") switch
+        {
+            "printer" => CocoSerialCable.Printer,
+            "line" => CocoSerialCable.Line,
+            _ => throw new ArgumentException("serialCable must be printer or line.")
+        };
+
+        int baud = args.Int("serialBaud") ?? CocoSerialPort.DefaultBaudRate;
+        if (baud is < 50 or > 19_200) { throw new ArgumentException("serialBaud must be 50 to 19200."); }
+        machine.Bus.SerialPort.BaudRate = baud;
+        if (args.Bool("rs232Pak") ?? false) { machine.Bus.Rs232Pak = new(); }
+                if (args.String("cassette") is { } cassette) { target.Insert(cassette); }
         if (disks.Length > WesternDigitalFloppyDiskController.DriveCount)
         {
             throw new ArgumentException("The disk controller has four drives.");

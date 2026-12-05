@@ -333,6 +333,15 @@ internal sealed partial class CocoDebugTarget
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
+    // The serial I/O port's cable and rate, and the RS-232 Pak when there is one.
+    private string SerialText()
+    {
+        CocoSerialPort port = _machine.Bus.SerialPort;
+        string cable = port.Cable == CocoSerialCable.Printer ? "printer" : "line";
+        string text = $"Serial I/O to a {cable} at {port.BaudRate} baud";
+        return _machine.Bus.Rs232Pak is null ? text : text + ", RS-232 Pak";
+    }
+
     /// <inheritdoc/>
     public IReadOnlyList<HardwareRow> Hardware()
     {
@@ -375,7 +384,15 @@ internal sealed partial class CocoDebugTarget
                 "Disk controller",
                 disk is not null ? DiskText(disk) : "none",
                 "The launch's diskController option, on by default when disks are given.",
-                disk is not null ? [.. disk.Drives.Select(drive => drive.Id)] : null)
+                disk is not null ? [.. disk.Drives.Select(drive => drive.Id)] : null),
+            new(
+                "serial",
+                "Serial",
+                SerialText(),
+                "The serial I/O port (the launch's serialCable and serialBaud) and the RS-232 Pak (rs232Pak) send to a file named with Record, and hold what they get until there is one.",
+                _machine.Bus.Rs232Pak is { } rs232
+                    ? [_machine.Bus.SerialPort.Device.Id, rs232.Device.Id]
+                    : [_machine.Bus.SerialPort.Device.Id])
         ];
     }
 

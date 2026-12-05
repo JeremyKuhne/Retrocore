@@ -114,6 +114,9 @@ Known gaps in what is built:
   ([debugging BASIC programs](BasicDebugging.md#color-basic)); the CoCo 3's Super Extended BASIC has none yet, though
   its ROM is now a source, `Coco3.asm` with the CoCo 3's build of the others.
 - **Cassette** reads and writes `.cas`; `.wav` is not read.
+- **Serial.** The serial I/O port and the RS-232 Pak send to files and receive through `ISerialLine`
+  ([Coco.md](../Coco.md#serial-ports)), but the host cannot send them characters yet; the port's carrier detect
+  (PIA 1's CA1) is not driven, the pak's terminal ROM is not fitted, and there is no Multi-Pak.
 
 OS-9 and the 6309 come after.
 

@@ -25,6 +25,7 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
     private CassetteImage? _tape;
     private WaveTape? _wave;
     private string _label = "";
+    private string _format = "CAS";
 
     /// <summary>
     ///  Builds the device over the bus's cassette.
@@ -69,10 +70,10 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
     {
         get
         {
-            if (Recording is { } wave) { return new(_label, "WAV", WriteProtected: true, Changed: wave.IsDirty); }
+            if (Recording is { } wave) { return new(_label, _format, WriteProtected: true, Changed: wave.IsDirty); }
             if (Tape is not { } tape) { return null; }
             bool recording = _cassette.Mode == TapeMode.Recording;
-            return new(_label, "CAS", WriteProtected: !recording, Changed: tape.IsDirty);
+            return new(_label, _format, WriteProtected: !recording, Changed: tape.IsDirty);
         }
     }
 
@@ -99,12 +100,14 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
     /// </summary>
     /// <param name="tape">The tape.</param>
     /// <param name="label">Its name, for display.</param>
-    public void Play(CassetteImage tape, string label)
+    /// <param name="format">Its image's format, <c>CAS</c> or <c>WAV</c>, for display.</param>
+    public void Play(CassetteImage tape, string label, string format = "CAS")
     {
         _cassette.Play(tape);
         _tape = tape;
         _wave = null;
         _label = label;
+        _format = format;
         MountGeneration = MountGenerations.Next();
     }
 
@@ -113,12 +116,14 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
     /// </summary>
     /// <param name="recording">The recording.</param>
     /// <param name="label">Its name, for display.</param>
-    public void Play(WaveTape recording, string label)
+    /// <param name="format">The format of the file it comes from, <c>WAV</c> or <c>CAS</c>, for display.</param>
+    public void Play(WaveTape recording, string label, string format = "WAV")
     {
         _cassette.Play(recording);
         _tape = null;
         _wave = recording;
         _label = label;
+        _format = format;
         MountGeneration = MountGenerations.Next();
     }
 
@@ -127,12 +132,14 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
     /// </summary>
     /// <param name="tape">The tape, which recording appends to.</param>
     /// <param name="label">Its name, for display.</param>
-    public void Record(CassetteImage tape, string label)
+    /// <param name="format">The format its file is written in, <c>CAS</c> or <c>WAV</c>, for display.</param>
+    public void Record(CassetteImage tape, string label, string format = "CAS")
     {
         _cassette.Record(tape);
         _tape = tape;
         _wave = null;
         _label = label;
+        _format = format;
         MountGeneration = MountGenerations.Next();
     }
 
@@ -160,6 +167,7 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
         }
 
         _label = label;
+        _format = format;
         if (whole) { tape.MarkSaved(); } else { tape.MarkChanged(); }
     }
 
@@ -175,10 +183,10 @@ public sealed class CocoCassetteDrive : ITapeDrive, IMediumSlot
         switch (medium)
         {
             case CassetteImage tape:
-                Play(tape, label);
+                Play(tape, label, format);
                 break;
             case WaveTape recording:
-                Play(recording, label);
+                Play(recording, label, format);
                 break;
             default:
                 throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium));

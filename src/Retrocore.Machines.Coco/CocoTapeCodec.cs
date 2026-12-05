@@ -80,13 +80,17 @@ public sealed class CocoTapeCodec : IImageCodec
         ArgumentNullException.ThrowIfNull(tape);
         CocoCassette cassette = new();
         cassette.Play(tape);
+
+        // The tape starts in the silence before its first leader, which playing finds on the first tick.
+        cassette.Tick(0, motor: true, dac: 0);
         List<short> samples = [];
         double due = 0;
         double done = 0;
         int tail = (int)(TailSeconds * SampleRate);
 
         // After the last cycle, half a cycle of 2400 Hz high, so the last bit's cycle ends on a rising edge, as the
-        // next byte's would end it: Color BASIC waits for that edge, and a tape recorded here ends without a trailer.
+        // next byte's would end it: Color BASIC waits for that edge, and a tape CSAVE recorded here ends without its
+        // last trailer, since the motor stops before the trailer's last cycle ends.
         int closing = tape.Bytes.Count > 0 ? (int)Math.Round(SampleRate / 4800.0) : 0;
         while (tail > 0)
         {

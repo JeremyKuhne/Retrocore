@@ -52,17 +52,17 @@ about 1% of full scale) against noise. Color BASIC times the cycles itself, as o
 noise, an offset, an upside-down signal, a quiet one and speed wander; the ROM's own limits allow about 10% fast or
 slow, past which the first bit of a byte, timed after the ROM's work between bytes, misreads. The recording moves only
 while PIA 1's CA2 closes the motor relay, and stays where CLOAD stopped it. `fastCassette` runs the machine as fast as
-it can while the recording plays, as with a `.cas`, so there is no block decoding to fall back on: the ROM reads the
-sound at its own speed in emulated time.
+it can while the recording plays, as with a `.cas`: the ROM reads the sound at its own speed in emulated time, so a
+recording loads fast without decoding its blocks.
 
-A recording is never changed. A tape saves as `.cas` or as `.wav`, and a recording saves as the WAV file it is or as
-`.cas` ([`CocoTapeCodec`](../src/Retrocore.Machines.Coco/CocoTapeCodec.cs)). A `.cas` written as `.wav` is the square
+Playing never changes a recording. A tape saves as `.cas` or as `.wav`, and a recording saves as the WAV file it is or
+as `.cas` ([`CocoTapeCodec`](../src/Retrocore.Machines.Coco/CocoTapeCodec.cs)). A `.cas` written as `.wav` is the square
 wave PA0 reads, at 44.1 kHz, with silence where the motor stops and an edge that ends the last cycle, which loads on a
 real CoCo or another emulator. A recording written as `.cas` is the blocks the recorder reads from it through the same
-comparator, so that save lists a loss (the sound, and anything between the blocks), which Save As asks to accept.
-Recording into a `.wav` path records the tape as a `.cas` does and writes it as that sound; recording the DAC's raw
-samples was not added, since the recorder already reads back everything Color BASIC writes, and the sound written from
-those bytes loads the same.
+comparator, so that save lists a loss (the sound, and anything between the blocks), which Save As asks to accept, and
+leaves the recording changed against the `.cas`, which the recovery journal keeps. Recording into a `.wav` path records
+the tape as a `.cas` does and writes it as that sound; recording the DAC's raw samples was not added, since the recorder
+already reads back everything Color BASIC writes, and the sound written from those bytes loads the same.
 
 **Cartridges.** A ROM pack starts itself through CART, as games do, unless `autostart` is false.
 

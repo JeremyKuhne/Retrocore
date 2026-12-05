@@ -30,7 +30,7 @@ dirty tracking and save on eject; then the Model I's disk write-back"), and foll
 | Apple II | Slot 7 block storage (`Apple2BlockStorage`, now the Retrocore Block Controller) | `.po` | a `MemoryBlockDevice` that is read-only (its default), a `BlockWritten` flag; the ROM's write capability is set once, when the machine is built | no; its media is fixed (before phase 4) |
 | Model I, III, 4, II | Floppy drives (`FloppyDrive`) | JV1 (`.dsk`), JV3, DMK, IMD | `FloppySector` data changed in place by the controller; a per-drive `Changed` | no; JV1 and JV3 writers exist, DMK and IMD have none (before phase 2) |
 | Model I, III, 4 | Cassette (`Trs80CassetteDrive`) | `.cas` | `CassetteImage` bytes, and bits buffered in the recorder until it stops | a recording is written on eject, after the tape is detached, with `File.WriteAllBytes`; stopping the session first loses it (before phase 4) |
-| CoCo | Cassette | `.cas` | `CassetteImage` | as the TRS-80's |
+| CoCo | Cassette | `.cas`, and `.wav` recordings played as sound | `CassetteImage`, or a read-only `WaveTape` | as the TRS-80's |
 | CoCo | Floppy drives (`FloppyDrive` on `CocoDiskController`) | JVC only (`.dsk`, `.jvc`) | `FloppyDisk` | no; `JvcFormat.Write` writes only 18 sectors of 256 bytes (before phase 2) |
 | CoCo | ROM pack (`cartridge`) | ROM image | ROM; not a device | never: read-only |
 | Apple-1 | Cassette (`Apple1CassetteDrive`) | `.wav` | `Apple1Tape` half-cycle lengths | a recording is written on eject, as `ToWave()` at 44.1 kHz, which is not cycle-exact (before phase 4) |
@@ -224,7 +224,7 @@ including the Disk II's loading every disk locked ([phase 4](#phases)).
 | ProFile, slot 7 | `.po`, `.hdv` | the same, and `.2mg` |
 | TRS-80 floppies | JV1 when the disk fits, JV3, DMK, IMD | DMK always; JV3, IMD and JV1 when the disk fits (the Model II: DMK, IMD and JV3) |
 | CoCo floppies | JVC when the disk fits, DMK | DMK always; JVC when the disk fits |
-| Cassettes | the recording | `.cas` (TRS-80, CoCo), `.tap` (Altair) or `.wav` (Apple-1, and generated for the CAS machines' supported baud rates) |
+| Cassettes | the recording | `.cas` (TRS-80, CoCo), `.tap` (Altair) or `.wav` (Apple-1, the CoCo's tapes and recordings, and generated for the CAS machines' supported baud rates) |
 | CoCo ROM pack | never | never |
 
 ## The recovery journal

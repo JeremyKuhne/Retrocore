@@ -245,6 +245,7 @@ public class CocoWaveTapeTests
         accepted["acceptLosses"] = true;
         (Act(target, drive, "save", accepted)?.String("outcome")).Should().Be("saved");
         File.ReadAllBytes(cas).Should().Equal(Program().Bytes);
+        (drive.Media?.Format).Should().Be("CAS", "the recording now comes from the .cas");
 
         // A lossy save leaves the recording changed against the .cas, so eject holds it back.
         (drive.Media?.Changed).Should().BeTrue("the .cas does not hold all of the recording");
@@ -265,6 +266,7 @@ public class CocoWaveTapeTests
         string recorded = Path.Join(s_root, $"recorded-{Guid.NewGuid():N}.wav");
         Act(target, drive, "record", At(recorded));
         WaveFile.IsWave(File.ReadAllBytes(recorded)).Should().BeTrue("the blank recording is written as a WAV");
+        (drive.Media?.Format).Should().Be("WAV");
         CocoMachineTests.Type(target.Machine, "csavem \"m\",&h3000,&h3010,&h3000\r");
         RunSeconds(target.Machine, 8);
         (Act(target, drive, "save", Speaking())?.String("outcome")).Should().Be("saved");
@@ -304,6 +306,7 @@ public class CocoWaveTapeTests
         (back.Recording ?? throw new AssertFailedException("No recording.")).Snapshot().Image.ToArray().Should().Equal(wave);
         (back.Media?.Changed).Should().BeTrue();
         (back.Media?.Label).Should().Be(cas);
+        (back.Media?.Format).Should().Be("CAS");
         (Act(next, back, "save", accepted)?.String("outcome")).Should().Be("saved");
         File.ReadAllBytes(cas).Should().Equal(Program().Bytes);
         again.Commit(MediaActions.Journal(next.Devices, again), close: true);
@@ -367,7 +370,7 @@ public class CocoWaveTapeTests
         List<(int Level, int Length)> runs = [];
         for (int frame = 0; frame < source.Frames; frame++)
         {
-            int level = Math.Sign(WaveFile.Read(square).Sample(frame));
+            int level = Math.Sign(source.Sample(frame));
             if (runs.Count > 0 && runs[^1].Level == level)
             {
                 runs[^1] = (level, runs[^1].Length + 1);

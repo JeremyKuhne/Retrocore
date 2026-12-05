@@ -260,10 +260,13 @@ public sealed class CocoCassette
     // Where a tape's leaders start: walking it block by block, as Color BASIC reads it (the $55s before a block, its
     // $3C sync byte, its type and length, then its data and checksum, which are passed over), each run of at least
     // LeaderRun $55 bytes between blocks, and one at the tape's start. The $55 straight after a block's checksum is its
-    // trailer, which CSAVE writes before it stops the motor, so the silence goes after it: the checksum's last cycle
-    // ends on the trailer's first edge, which Color BASIC waits for. Where a run is not followed by a whole block's
-    // sync byte, the run and the one byte after it are passed over, and the walk goes on from there. A $55 inside a
-    // block is never one.
+    // trailer, which CSAVE writes before it stops the motor, so the silence goes after it, as on a real tape: the
+    // checksum's last cycle then ends on the trailer's edges, whichever edge Color BASIC times cycles from (CBTPHA),
+    // not half a second later. A trailer is passed over only where a whole leader still follows it, so a leader of just
+    // LeaderRun $55 bytes with no trailer before it keeps its silence; on a tape without trailers, which the bytes
+    // cannot tell from one with them, the silence comes one $55 into each longer leader, which still leaves it long.
+    // Where a run is not followed by a whole block's sync byte, the run and the one byte after it are passed over, and
+    // the walk goes on from there. A $55 inside a block is never one.
     private static HashSet<int> Leaders(IReadOnlyList<byte> bytes)
     {
         HashSet<int> leaders = [];
@@ -282,10 +285,18 @@ public sealed class CocoCassette
 
             // The sync byte, the type, the length, the data and the checksum, then the trailer.
             at = run + 3 + bytes[run + 2] + 1;
-            if (at < bytes.Count && bytes[at] == 0x55) { at++; }
+            if (at < bytes.Count && bytes[at] == 0x55 && LeaderFollows(bytes, at + 1)) { at++; }
         }
 
         return leaders;
+    }
+
+    // Whether a leader's run of $55 bytes starts at an index.
+    private static bool LeaderFollows(IReadOnlyList<byte> bytes, int at)
+    {
+        int run = at;
+        while (run < bytes.Count && run - at < LeaderRun && bytes[run] == 0x55) { run++; }
+        return run - at >= LeaderRun;
     }
 
     private void Play(CassetteImage tape, int units)
@@ -413,8 +424,10 @@ public sealed class CocoCassette
     }
 
     // A cycle runs from one rising crossing of the DAC's midpoint to the next; a long one is a 0. A block's trailer
-    // that runs into a silence, as the last one on a tape does, ends there: its last bit is a 0, whose cycle the
-    // silence leaves without a closing edge.
+    // that runs into a silence while the motor runs ends there: its last bit is a 0, whose cycle the silence leaves
+    // without a closing edge. So a trailer is recorded when silence follows it with the motor running, as during
+    // MOTORON's delay and in a recording read as CAS; the last trailer CSAVE writes is not, as the motor stops before
+    // its cycle ends.
     private void Listen(CassetteImage tape, int units, int dac)
     {
         _sinceCrossing += units;

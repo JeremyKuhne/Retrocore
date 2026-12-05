@@ -8,7 +8,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The rule the PET, the VIC-20 and the 64 choose their ROMs by: <c>roms</c>, then <c>romDirectory</c>, the machine's
+///  The rule machines choose their ROMs by: <c>roms</c>, then <c>romDirectory</c>, the machine's
 ///  variable and the cache's folder for the dumps, else the SDK's build.
 /// </summary>
 [TestClass]
@@ -77,12 +77,57 @@ public sealed class LaunchRomsTests
         (string Roms, string? Directory) Choose(JsonObject args, string root) => LaunchRoms.Choose(
             args,
             variable,
-            "test-roms",
+            "test-roms/extract",
             directory => File.Exists(Path.Join(directory, "chip"))
                 ? "dumps"
                 : throw new ArgumentException("chip is missing"),
             () => "sdk",
             Path.Join(root, "cache"));
+    }
+
+    /// <summary>
+    ///  The cache's folder is any path under the cache, such as a machine's set's folder, and a chip there that is
+    ///  missing or cannot be read falls back to the SDK's build under <c>auto</c>, through <see cref="LaunchRoms.Load"/>.
+    /// </summary>
+    [TestMethod]
+    public void FallsBackFromAChipTheCacheCannotLoad()
+    {
+        string root = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        string variable = $"RETROCORE_TEST_ROMS_{Guid.NewGuid():N}";
+        string cached = Path.Join(root, "test-roms", "mame", "set");
+        Directory.CreateDirectory(cached);
+        try
+        {
+            string chip = Path.Join(cached, "chip.bin");
+            Choose("auto").Should().Be(("sdk", null), "the chip is missing");
+            Action missing = () => Choose("dumps");
+            missing.Should().Throw<ArgumentException>().WithMessage("chip.bin is missing; romDirectory needs the test set.");
+
+            File.WriteAllBytes(chip, new byte[3]);
+            Choose("auto").Should().Be(("sdk", null), "the chip is the wrong size");
+            Action wrong = () => Choose("dumps");
+            wrong.Should().Throw<ArgumentException>().WithMessage("romDirectory's chips cannot be read: chip.bin is 3 bytes.");
+
+            File.WriteAllBytes(chip, new byte[2]);
+            Choose("auto").Should().Be(("dumps", cached));
+            LaunchRoms.Folder([], variable, "test-roms/mame/set", root).Should().Be(cached);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+
+        (string Roms, string? Directory) Choose(string roms) => LaunchRoms.Choose(
+            new() { ["roms"] = roms },
+            variable,
+            "test-roms/mame/set",
+            directory => LaunchRoms.Load(
+                () => File.ReadAllBytes(Path.Join(directory, "chip.bin")) is { Length: 2 }
+                    ? "dumps"
+                    : throw new InvalidDataException("chip.bin is 3 bytes."),
+                "the test set"),
+            () => "sdk",
+            root);
     }
 
     /// <summary>

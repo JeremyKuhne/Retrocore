@@ -93,7 +93,7 @@ internal sealed partial class C64DebugTarget
         (C64Roms roms, string? directory) = LaunchRoms.Choose(
             args,
             "RETROCORE_C64_ROMS",
-            "c64-roms",
+            "c64-roms/extract",
             dumps => LoadRoms(DumpFolder(dumps), revision),
             () => BuildRoms(sdk, revision));
 
@@ -116,7 +116,7 @@ internal sealed partial class C64DebugTarget
         // The drives' DOS source beside the 64's, as the SDK and the repository lay them out.
         string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
         target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
-        string? drives = directory ?? LaunchRoms.Folder(args, "RETROCORE_C64_ROMS", "c64-roms");
+        string? drives = directory ?? LaunchRoms.Folder(args, "RETROCORE_C64_ROMS", "c64-roms/extract");
         target.LaunchDisks(args, drives, drives is null ? null : DumpFolder(drives));
         if (args.String("cassette") is { } tape) { CommodoreTapeMedia.Insert(machine.Cassette, tape); }
 
@@ -260,25 +260,9 @@ internal sealed partial class C64DebugTarget
     }
 
     // MAME's dumps, in a folder of the set.
-    private static C64Roms LoadRoms(string folder, int revision)
-    {
-        try
-        {
-            return C64Roms.LoadFromDirectory(folder, revision);
-        }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-        {
-            string chip = exception is FileNotFoundException missing
-                ? Path.GetFileName(missing.FileName) ?? "A chip"
-                : folder;
-
-            throw new ArgumentException($"{chip} is missing; romDirectory needs MAME's c64 ROM set.");
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            throw new ArgumentException($"romDirectory's chips cannot be read: {exception.Message}");
-        }
-    }
+    private static C64Roms LoadRoms(string folder, int revision) => LaunchRoms.Load(
+        () => C64Roms.LoadFromDirectory(folder, revision),
+        "MAME's c64 ROM set");
 
     // The SDK's build of the chips, for the kernal's revision, from the sources in a directory.
     private static C64Roms BuildRoms(string sdk, int revision)

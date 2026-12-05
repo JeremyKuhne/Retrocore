@@ -9,16 +9,17 @@ namespace Retrocore.Debug;
 
 /// <summary>
 ///  Chooses a launch's ROMs between MAME's dumps and the SDK's build of the same chips, by one rule for every machine
-///  that follows it: the PET, the VIC-20 and the 64.
+///  that follows it.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   The launch's <c>roms</c> option is <c>auto</c> (the default), <c>sdk</c> or <c>dumps</c>. <c>sdk</c> builds the
 ///   chips from the SDK's sources. Otherwise a non-blank <c>romDirectory</c>, else the machine's variable (such as
 ///   <c>RETROCORE_C64_ROMS</c>), names the dumps' folder, which must hold them. Without either, the dumps are looked
-///   for in the machine's folder in the cache, <c>&lt;cache&gt;/&lt;machine&gt;-roms/extract</c>, where the cache is
-///   <c>RETROCORE_CACHE</c> or <c>~/Retrocore</c>: <c>auto</c> uses them when they load from it and the SDK's build
-///   when they do not, and <c>dumps</c> refuses the launch without them.
+///   for in the machine's folder in the cache, the one its tests use, such as <c>&lt;cache&gt;/c64-roms/extract</c>,
+///   where the cache is <c>RETROCORE_CACHE</c> or <c>~/Retrocore</c>: <c>auto</c> uses them when they load from it
+///   and the SDK's build when they do not, as with a folder holding only some of a machine's sets, and <c>dumps</c>
+///   refuses the launch without them.
 ///  </para>
 ///  <para>
 ///   A machine's drives, whose ROMs are not the machine's, look for theirs in <see cref="Folder"/>, the same folders
@@ -33,9 +34,10 @@ internal static class LaunchRoms
     /// <typeparam name="TRoms">The machine's ROMs.</typeparam>
     /// <param name="args">The launch's arguments.</param>
     /// <param name="variable">The machine's variable, such as <c>RETROCORE_C64_ROMS</c>.</param>
-    /// <param name="folder">The machine's folder in the cache, such as <c>c64-roms</c>.</param>
+    /// <param name="folder">The machine's folder in the cache, a path under it such as <c>c64-roms/extract</c>.</param>
     /// <param name="load">
-    ///  Loads the dumps from a folder, as a full path, throwing <see cref="ArgumentException"/> when a chip is missing.
+    ///  Loads the dumps from a folder, as a full path, throwing <see cref="ArgumentException"/> when a chip is missing or
+    ///  cannot be read, as <see cref="Load"/> does.
     /// </param>
     /// <param name="build">Builds the chips from the SDK's sources.</param>
     /// <param name="cache">The cache, or null for <see cref="BootMedia.CacheDirectory"/>.</param>
@@ -67,7 +69,7 @@ internal static class LaunchRoms
             return (load(full), full);
         }
 
-        string cached = Path.Join(cache ?? BootMedia.CacheDirectory, folder, "extract");
+        string cached = Cached(folder, cache);
         if (Directory.Exists(cached))
         {
             if (mode == "dumps") { return (load(cached), cached); }
@@ -93,7 +95,7 @@ internal static class LaunchRoms
     /// </summary>
     /// <param name="args">The launch's arguments.</param>
     /// <param name="variable">The machine's variable, such as <c>RETROCORE_PET_ROMS</c>.</param>
-    /// <param name="folder">The machine's folder in the cache, such as <c>pet-roms</c>.</param>
+    /// <param name="folder">The machine's folder in the cache, a path under it such as <c>pet-roms/extract</c>.</param>
     /// <param name="cache">The cache, or null for <see cref="BootMedia.CacheDirectory"/>.</param>
     /// <returns>
     ///  A non-blank <c>romDirectory</c>, else the variable, else the cache's folder when it is there, as a full path;
@@ -103,9 +105,42 @@ internal static class LaunchRoms
     {
         string? named = NonBlank(args.String("romDirectory")) ?? NonBlank(Environment.GetEnvironmentVariable(variable));
         if (named is not null) { return Path.GetFullPath(named); }
-        string cached = Path.Join(cache ?? BootMedia.CacheDirectory, folder, "extract");
+        string cached = Cached(folder, cache);
         return Directory.Exists(cached) ? cached : null;
     }
+
+    /// <summary>
+    ///  Loads dumps, turning a chip that is missing or cannot be read into the <see cref="ArgumentException"/> that
+    ///  <see cref="Choose"/> falls back from.
+    /// </summary>
+    /// <typeparam name="TRoms">The machine's ROMs.</typeparam>
+    /// <param name="load">Loads the dumps.</param>
+    /// <param name="needs">What the folder needs, for the message, such as <c>MAME's c64 ROM set</c>.</param>
+    /// <returns>The ROMs.</returns>
+    /// <exception cref="ArgumentException">
+    ///  A chip is missing (<c>... is missing; romDirectory needs ...</c>) or cannot be read.
+    /// </exception>
+    internal static TRoms Load<TRoms>(Func<TRoms> load, string needs)
+    {
+        try
+        {
+            return load();
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            string chip = exception is FileNotFoundException { FileName: { } file } ? Path.GetFileName(file) : "A chip";
+            throw new ArgumentException($"{chip} is missing; romDirectory needs {needs}.", exception);
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new ArgumentException($"romDirectory's chips cannot be read: {exception.Message}", exception);
+        }
+    }
+
+    // A path under the cache, such as c64-roms/extract, with the platform's separators.
+    private static string Cached(string folder, string? cache) =>
+        Path.GetFullPath(Path.Join(cache ?? BootMedia.CacheDirectory, folder));
 
     private static string? NonBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 }

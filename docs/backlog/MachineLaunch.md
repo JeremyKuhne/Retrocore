@@ -22,8 +22,10 @@ the next round:
 Every machine whose ROMs the SDK can build is to choose between MAME's dumps and that build by one rule,
 [`LaunchRoms`](../../src/Retrocore.Debug/LaunchRoms.cs), so the debug host, the Desktop, the tests and the DAP scripts
 never decide for themselves: the launch's `roms` option, `auto` (the default), `sdk` or `dumps`; then `romDirectory`,
-else the machine's `RETROCORE_*_ROMS` variable, which must hold the dumps; else the cache's `<machine>-roms/extract`
-folder, used when the dumps load from it; else the SDK's build, which `dumps` refuses.
+else the machine's `RETROCORE_*_ROMS` variable, which must hold the dumps; else the machine's folder in the cache, the
+one its tests use (such as `c64-roms/extract`), used when the dumps load from it; else the SDK's build, which `dumps`
+refuses. A chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's build under `auto`,
+so a folder holding some of a machine's sets and not others serves the ones it holds.
 
 - **Done:** the PET, the VIC-20 and the 64 (phase C4f of the [Commodore plan](Commodore.md)).
 - **To follow:** the Apple II family, the Apple III, the Apple-1, the TRS-80 Model I, III, 4 and II families, the Color

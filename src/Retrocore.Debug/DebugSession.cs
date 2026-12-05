@@ -2140,7 +2140,8 @@ internal sealed partial class DebugSession
                 previouslyHeld = null;
             }
 
-            if (!Execute(out bool released, out bool completedOther, stopAt: ranOther ? cpu : null) || StopOnCaptureOverflow())
+            if (!Execute(out bool released, out bool completedOther, out bool completedOwn, stopAt: ranOther ? cpu : null)
+                || StopOnCaptureOverflow())
             {
                 return;
             }
@@ -2157,10 +2158,11 @@ internal sealed partial class DebugSession
             }
 
             // The other CPU's instruction: only its breakpoints can stop the step. A wait on the requested CPU ends
-            // the step; a device hold must release, and release alone is not an instruction.
+            // the step; a device hold may leave it at a boundary without starting an instruction.
             bool idleWait = ReferenceEquals(Cpu, ran) && ran.IsWaiting && !ran.InInstruction;
             bool reset = cpu is SoftCardDebugTarget card && card.Card.Resets != cardResets;
-            if (reset || (ranOther && !completedOther) || !cpu.IsInstructionBoundary || idleWait || released)
+            bool completed = ranOther ? completedOther : completedOwn;
+            if (reset || !completed || !cpu.IsInstructionBoundary || idleWait || released)
             {
                 if (Cpu.IsInstructionBoundary
                     && !Cpu.IsWaiting
@@ -2252,10 +2254,12 @@ internal sealed partial class DebugSession
     // response, which counts as an instruction, and an indexed bit instruction together stay under 64.
     private const int InstructionCycleBudget = 64;
 
-    private bool Execute(out bool released, out bool completedOther, bool allowMediaSkip = false, IDebugTarget? stopAt = null)
+    private bool Execute(
+        out bool released, out bool completedOther, out bool completedOwn, bool allowMediaSkip = false, IDebugTarget? stopAt = null)
     {
         released = false;
         completedOther = false;
+        completedOwn = false;
         Invalidate();
 
         // Pasted keys go in as the machine runs, whether continuing or stepping.
@@ -2406,11 +2410,19 @@ internal sealed partial class DebugSession
                 return true;
             }
 
-            if (instruction && cpu.IsInstructionBoundary) { return true; }
+            if (instruction && cpu.IsInstructionBoundary)
+            {
+                completedOwn = true;
+                return true;
+            }
 
             // That response ends at the handler's first instruction, whose breakpoints the caller checks. The
             // watchpoints its stacking hit stop now.
-            if (responding && cpu.IsInstructionBoundary) { return true; }
+            if (responding && cpu.IsInstructionBoundary)
+            {
+                completedOwn = true;
+                return true;
+            }
 
             // The requested CPU may finish beside this one, which can still be in the middle of its instruction.
             if (completedOther) { return true; }
@@ -2653,7 +2665,7 @@ internal sealed partial class DebugSession
 
                             if (!canAdvance) { break; }
                             first = false;
-                            if (!Execute(out _, out _, allowMediaSkip)) { return; }
+                            if (!Execute(out _, out _, out _, allowMediaSkip)) { return; }
                         }
 
                         if (token.IsCancellationRequested) { return; }

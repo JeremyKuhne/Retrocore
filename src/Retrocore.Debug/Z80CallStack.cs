@@ -15,7 +15,7 @@ namespace Retrocore.Debug;
 ///   pushes the address of the instruction it interrupted. A call stays in progress while the stack has not
 ///   unwound past it and its return address is still where the call put it, so a <c>RET</c>, a routine that
 ///   drops its return address, or one that returns elsewhere (as BASIC's <c>RST $08</c> skips its inline byte)
-///   ends it. Loading SP starts over.
+///   ends it. Loading a different SP starts over.
 ///  </para>
 /// </remarks>
 internal sealed class Z80CallStack : IDebugCallStack
@@ -87,8 +87,9 @@ internal sealed class Z80CallStack : IDebugCallStack
         bool executesOpcode = instruction.HasOpcode;
         byte opcode = instruction.Opcode;
 
-        // LD SP,nn / LD SP,(nn) / LD SP,HL / LD SP,IX / LD SP,IY move to another stack.
+        // LD SP,nn / LD SP,(nn) / LD SP,HL / LD SP,IX / LD SP,IY can move to another stack.
         if (executesOpcode
+            && before != after
             && (opcode is 0x31 or 0xF9 || (opcode == 0xED && instruction.ExtendedOpcode == 0x7B)))
         {
             Reset();

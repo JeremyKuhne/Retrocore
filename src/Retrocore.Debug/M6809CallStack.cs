@@ -11,7 +11,8 @@ namespace Retrocore.Debug;
 ///  <para>
 ///   A call is an instruction that lowers S by two and leaves its return address there, big-endian. An interrupt or
 ///   <c>SWI</c> stacks the whole register set, twelve bytes with PC on top of the rest, or FIRQ three bytes, CC and
-///   PC. A call is dropped once S rises past it or its return address is overwritten; <c>LDS</c> starts a new stack.
+///   PC. A call is dropped once S rises past it or its return address is overwritten; <c>LDS</c> starts a new stack
+///   when it changes S.
 ///  </para>
 /// </remarks>
 internal sealed class M6809CallStack : IDebugCallStack
@@ -59,8 +60,11 @@ internal sealed class M6809CallStack : IDebugCallStack
         byte opcode = _memory.Peek(pc);
         byte next = _memory.Peek((ushort)(pc + 1));
 
-        // LDS in any mode moves to another stack.
-        if (!interrupt && opcode == 0x10 && next is 0xCE or 0xDE or 0xEE or 0xFE)
+        // LDS in any mode can move to another stack.
+        if (!interrupt
+            && before.StackPointer != after.StackPointer
+            && opcode == 0x10
+            && next is 0xCE or 0xDE or 0xEE or 0xFE)
         {
             Reset();
             _stack = after.StackPointer;

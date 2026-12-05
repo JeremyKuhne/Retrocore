@@ -139,6 +139,73 @@ public class DebugTargetStopTests
     }
 
     /// <summary>
+    ///  Reloading the current stack pointer keeps the caller and lets step out return normally.
+    /// </summary>
+    /// <param name="machine">The CPU and machine.</param>
+    /// <param name="fromRegister">Whether to load the Z80 or 8080 stack pointer from HL.</param>
+    [TestMethod]
+    [DataRow("coco", false)]
+    [DataRow("trs80-model1", false)]
+    [DataRow("trs80-model1", true)]
+    [DataRow("altair", false)]
+    [DataRow("altair", true)]
+    [Timeout(30000)]
+    public void SteppingOutKeepsTheCallerWhenTheStackPointerIsUnchanged(string machine, bool fromRegister)
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            bool coco = machine == "coco";
+            int address = coco ? 0x0200 : 0x8000;
+            byte[] setup = coco
+                ? [0x10, 0xCE, 0x03, 0xFF, 0xBD, 0x02, 0x10, 0x12]
+                : [0x31, 0x00, 0x90, 0xCD, 0x10, 0x80, 0x00];
+
+            byte[] routine = coco
+                ? [0x10, 0xCE, 0x03, 0xFD, 0x39]
+                : fromRegister ? [0x21, 0xFE, 0x8F, 0xF9, 0xC9] : [0x31, 0xFE, 0x8F, 0xC9];
+
+            byte[] code = new byte[0x15];
+            setup.CopyTo(code, 0);
+            routine.CopyTo(code, 0x10);
+            File.WriteAllBytes(program, code);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = machine,
+                ["program"] = program,
+                ["loadAddress"] = address,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            for (int step = 0; step < 2; step++)
+            {
+                client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+                client.Event("stopped").String("reason").Should().Be("step");
+            }
+
+            client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
+            client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("step");
+            stop.String("description").Should().BeNull();
+            client.Request("evaluate", new() { ["expression"] = "PC" })
+                .String("memoryReference").Should().Be(coco ? "0x0207" : "0x8006");
+
+            client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
     ///  Step out follows a rewritten return address, rather than stopping when the stack's saved word changes.
     /// </summary>
     [TestMethod]
@@ -2565,8 +2632,8 @@ public class DebugTargetStopTests
         bus.Memory[2] = 0x01;
         byte[] code = [0xDD, 0xFD, 0xED, 0x7B, 0x00, 0x04];
         code.CopyTo(bus.Memory, 0x0179);
-        bus.Memory[0x0400] = 0xFE;
-        bus.Memory[0x0401] = 0x7F;
+        bus.Memory[0x0400] = 0x00;
+        bus.Memory[0x0401] = 0x70;
         Z80Processor<Z80TestBus> cpu = new(bus);
         cpu.Registers = cpu.Registers with { SP = 0x8000 };
         Z80Stepper<Z80TestCore> stepper = new(new(cpu), bus);
@@ -2576,7 +2643,7 @@ public class DebugTargetStopTests
         do { stepper.Step(); } while (cpu.Registers.PC != 0x017D);
         bus.Memory[0x017B] = 0x00;
         do { stepper.Step(); } while (!cpu.IsInstructionBoundary);
-        cpu.Registers.SP.Should().Be(0x7FFE);
+        cpu.Registers.SP.Should().Be(0x7000);
         stepper.CallStack.Depth().Should().Be(0);
     }
 

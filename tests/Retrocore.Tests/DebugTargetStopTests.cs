@@ -229,6 +229,78 @@ public class DebugTargetStopTests
     }
 
     /// <summary>
+    ///  Arithmetic on a stack-derived accumulator can allocate and restore most of the 6502 stack page.
+    /// </summary>
+    /// <param name="amount">The number of local stack bytes.</param>
+    /// <param name="nested">Whether the selected call has an outer caller.</param>
+    /// <param name="complement">Whether to use two's-complement addition and subtraction.</param>
+    [TestMethod]
+    [DataRow(127, false, false)]
+    [DataRow(128, false, false)]
+    [DataRow(129, false, false)]
+    [DataRow(254, false, false)]
+    [DataRow(255, false, false)]
+    [DataRow(128, true, false)]
+    [DataRow(255, true, false)]
+    [DataRow(1, false, true)]
+    [Timeout(30000)]
+    public void SteppingOutKeepsLargeArithmeticStackAllocations(int amount, bool nested, bool complement)
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            byte[] code = new byte[nested ? 0x2E : 0x1E];
+            byte[] start = [0xA2, 0xFF, 0x9A, 0x20, 0x10, 0x02, 0xEA];
+            byte operand = (byte)(complement ? 256 - amount : amount);
+            byte[] routine =
+            [
+                0xBA, 0x8A, complement ? (byte)0x18 : (byte)0x38, complement ? (byte)0x69 : (byte)0xE9,
+                operand, 0xAA, 0x9A,
+                0x8A, complement ? (byte)0x38 : (byte)0x18, complement ? (byte)0xE9 : (byte)0x69,
+                operand, 0xAA, 0x9A, 0x60
+            ];
+
+            start.CopyTo(code, 0);
+            if (nested) { new byte[] { 0x20, 0x20, 0x02, 0x60 }.CopyTo(code, 0x10); }
+            routine.CopyTo(code, nested ? 0x20 : 0x10);
+            File.WriteAllBytes(program, code);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "apple2",
+                ["model"] = "iiplus",
+                ["controllers"] = false,
+                ["sound"] = "off",
+                ["program"] = program,
+                ["loadAddress"] = 0x0200,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            for (int step = 0; step < (nested ? 4 : 3); step++)
+            {
+                client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+                client.Event("stopped").String("reason").Should().Be("step");
+            }
+
+            client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("step");
+            stop.String("description").Should().BeNull();
+            client.Request("evaluate", new() { ["expression"] = "PC" })
+                .String("memoryReference").Should().Be(nested ? "0x0213" : "0x0206");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
     ///  Replacing a stack-derived register with an unrelated value still starts a new stack.
     /// </summary>
     /// <param name="machine">The CPU and register used for the stack switch.</param>

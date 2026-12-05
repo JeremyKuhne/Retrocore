@@ -183,11 +183,11 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     const openFile = async (title: string, filters: Record<string, string[]>): Promise<string | undefined> =>
         (await vscode.window.showOpenDialog({ title, canSelectMany: false, filters }))?.[0]?.fsPath;
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.insertCassette", async () => {
-        const path = await openFile("Insert cassette", { "Cassette images": ["cas"] });
+        const path = await openFile("Insert cassette", { "Cassette images": ["cas", "wav"] });
         if (path !== undefined) await media({ device: "cassette", action: "insert", path });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.recordCassette", async () => {
-        const path = (await vscode.window.showSaveDialog({ title: "Record cassette to", filters: { "Cassette images": ["cas"] } }))?.fsPath;
+        const path = (await vscode.window.showSaveDialog({ title: "Record cassette to", filters: { "Cassette images": ["cas", "wav"] } }))?.fsPath;
         if (path !== undefined) await media({ device: "cassette", action: "record", path });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.ejectCassette", () => media({ device: "cassette", action: "eject" })));

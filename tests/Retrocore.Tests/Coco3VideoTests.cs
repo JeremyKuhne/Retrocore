@@ -139,7 +139,7 @@ public class Coco3VideoTests
         Pixel(changed, x, 1).Should().Be(0xFFFFFFFF);
 
         // Finish the field; a late palette write must not change either captured line.
-        bus.Tick((262 - 26) * CocoTiming.UnitsPerLine);
+        bus.Tick((CocoTiming.Coco3LinesPerField - 26) * CocoTiming.UnitsPerLine);
         video.Fields.Should().Be(1);
         gime.Write(0xFFB0, 0);
         uint[] boundary = Render(machine);

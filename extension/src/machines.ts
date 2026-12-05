@@ -653,7 +653,7 @@ export const machines: readonly Machine[] = [
         detail: "6809, Extended Color BASIC 1.1 and 16 KB",
         configuration: { machine: "coco", model: "coco1" },
         diskFormats: ["dsk"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["colorbasic"],
         dos: false,
         choices: [
@@ -678,7 +678,7 @@ export const machines: readonly Machine[] = [
         detail: "6809, Extended Color BASIC 1.1 and 64 KB",
         configuration: { machine: "coco", model: "coco2" },
         diskFormats: ["dsk"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["colorbasic"],
         dos: false,
         choices: [
@@ -701,7 +701,7 @@ export const machines: readonly Machine[] = [
         detail: "6809, Extended Color BASIC 2.0, the GIME and 128 KB",
         configuration: { machine: "coco", model: "coco3" },
         diskFormats: ["dsk"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: [],
         dos: false,
         choices: [
@@ -722,6 +722,15 @@ export const machines: readonly Machine[] = [
                     { label: "RGB", detail: "The CM-8 RGB monitor", value: "rgb" }
                 ],
                 default: "composite"
+            },
+            {
+                option: "gime",
+                label: "GIME",
+                values: [
+                    { label: "1986", detail: "The first CoCo 3s' and MAME's: the timer counts its value plus two", value: "1986" },
+                    { label: "1987", detail: "Later CoCo 3s': the timer counts its value plus one", value: "1987" }
+                ],
+                default: "1986"
             },
             cocoDisk,
             cocoSound

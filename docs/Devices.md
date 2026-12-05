@@ -43,7 +43,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 
 | Machine | Device | Id | Notes |
 | --- | --- | --- | --- |
-| Apple-1, Model I/III/4, Model 100/Tandy 102, CoCo, BBC Micro, Atari, Altair | Cassette | `cassette` | Plays and records tape images in the machine's format (`.wav` on the Apple-1 and Model 100, `.cas` on the TRS-80s, CoCo, and Atari 410, `.uef` on the BBC Micro, `.tap` on the Altair 88-ACR). The Atari 410 has deck controls and independent write-protect toggling; on the others a playing tape shows as write-protected. A recording is a changed tape, saved like a disk (below). |
+| Apple-1, Model I/III/4, Model 100/Tandy 102, CoCo, BBC Micro, Atari, Altair | Cassette | `cassette` | Plays and records tape images in the machine's format (`.wav` on the Apple-1 and Model 100, `.cas` on the TRS-80s and Atari 410, `.cas` or a `.wav` recording on the CoCo, which plays it through the cassette input's comparator, `.uef` on the BBC Micro, `.tap` on the Altair 88-ACR). The Atari 410 has deck controls and independent write-protect toggling; on the others a playing tape shows as write-protected. A recording is a changed tape, saved like a disk (below). |
 | PET, VIC-20 | Datasette | `cassette1`, `cassette2` (PET); `cassette` (VIC-20) | Plays `.tap`, `.wav`, `.prg`, and `.t64` tapes with deck keys (PLAY, RECORD, STOP, rewind); recordings save as `.tap` or `.wav`. |
 | Model I, III, 4, II, CoCo, Altair, BBC Micro, Kaypro II | Floppy drives | `disk0`-`disk3` (`disk0`-`disk1` on BBC Micro and Kaypro II) | Present when the machine's disk controller is fitted. Supports write-protect toggling and saving changed disks to their image or as supported formats (`.jv3`/`.dmk`/`.imd`/`.dsk`/`.jv1` on the Model I, III, 4, and 4P; `.imd`/`.dmk`/`.jv3` on the Model II family; `.dsk`/`.jvc`/`.dmk` on CoCo; `.dsk` on Altair; `.ssd`/`.dsd` on BBC Micro; `.img`/`.imd`/`.dmk` on Kaypro II, with an inserted `.dsk` also saving in place). On the Model I, drive 3 is single-sided since its select line is the other drives' side select. |
 | PET | Dual drives (4040, 2040) | `disk8-0`, `disk8-1` ... `disk15-1` | Two mechanisms per IEEE-488 unit (devices 8-15). Takes `.d64`, `.d67`, and `.g64` images; changed disks save back to their image or as `.g64` / `.d64` (4040) / `.d67` (2040). |
@@ -239,14 +239,15 @@ restarting, switching or changing a setting); closing the window closes the file
 printer cannot be given a file, as there is nothing to send to it.
 
 A recording is a changed tape. The recorders without keys (the Apple-1's, the TRS-80s', the Model 100's, the Color
-Computer's and the Altair's) write the recording's file blank when `record` starts, so the file is the tape's image:
-the tape is `changed` once the recorder hears anything, `save` writes it there (CAS on the TRS-80s and the Color
-Computer, TAP on the Altair, WAV on the Apple-1 and Model 100) with the answers a disk's save gives, a file written at
-the path since the recording started is a `conflict`, and an eject, an insert or another `record` over a changed
-recording answers `changed` first. Nothing but a save writes it, not an eject and not the session's end; the recovery
-journal keeps it (below). A WAV save moves each change of level to its sample, which the machines read the same,
-and says so in `notes`. The TRS-80's recorder holds the bits it hears until the motor stops, to find where bytes
-start; a save or a snapshot while it records takes the bytes those bits make so far, without stopping it.
+Computer's and the Altair's) write the recording's file blank when `record` starts, so the file is the tape's image: the
+tape is `changed` once the recorder hears anything, `save` writes it there (CAS on the TRS-80s, CAS or WAV on the Color
+Computer as the path's extension says, TAP on the Altair, WAV on the Apple-1 and Model 100) with the answers a disk's
+save gives, a file written at the path since the recording started is a `conflict`, and an eject, an insert or another
+`record` over a changed recording answers `changed` first. Nothing but a save writes it, not an eject and not the
+session's end; the recovery journal keeps it (below). A WAV save moves each change of level to its sample, which the
+machines read the same, and says so in `notes`. The TRS-80's recorder holds the bits it hears until the motor stops, to
+find where bytes start; a save or a snapshot while it records takes the bytes those bits make so far, without stopping
+it.
 
 ### The default lock
 

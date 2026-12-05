@@ -259,6 +259,11 @@ internal static class MachineCatalog
                     new("Composite", "composite", "A TV or composite monitor"),
                     new("RGB", "rgb", "The CM-8 RGB monitor"),
                 ], "composite"),
+                new("gime", "GIME",
+                [
+                    new("1986", "1986", "The first CoCo 3s' and MAME's: the timer counts its value plus two"),
+                    new("1987", "1987", "Later CoCo 3s': the timer counts its value plus one"),
+                ], "1986"),
                 s_cocoDisk,
                 s_cocoSound,
             ]),

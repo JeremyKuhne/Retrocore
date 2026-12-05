@@ -91,6 +91,12 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(restorable(saved64, { ...c64, cartridge: "b.crt" }), undefined, "another cartridge starts afresh");
     assert.equal(restorable(saved64, { ...c64, cartridgeUltimax: true }), undefined);
 
+    const coco3 = { machine: "coco", model: "coco3", gime: "1986" };
+    const savedCoco3 = { fingerprint: fingerprint(coco3), configuration: {} };
+    assert.deepEqual(restorable(savedCoco3, coco3), savedCoco3.configuration);
+    assert.equal(restorable(savedCoco3, { ...coco3, gime: "1987" }), undefined, "another GIME starts afresh");
+    assert.equal(restorable(savedCoco3, { machine: "coco", model: "coco3" }), undefined);
+
     const model400 = { machine: "osi400", monitorRom: "monitor.bin" };
     const saved400 = { fingerprint: fingerprint(model400), configuration: {} };
     assert.deepEqual(restorable(saved400, model400), saved400.configuration);

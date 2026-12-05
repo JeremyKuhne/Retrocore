@@ -152,9 +152,9 @@ bytes, a `$7F`, then bytes of eight bits, most significant first, each with a ni
 block (`$D3`, the six-character name, the length and a checksum) and a data block (`$8D`, the program and a
 checksum).
 
-Retrocore keeps a tape as its level changes, timed in the 80C85's cycles while the motor runs, and reads and writes
-WAV files (8 or 16-bit PCM in, 16-bit 44.1 kHz out). The tape moves only while the motor runs. SID reads the tape's
-level inverted, as MAME's driver has it, and is high with no tape playing.
+Retrocore keeps a tape as its level changes, timed in the 80C85's cycles while the motor runs, and reads and writes WAV
+files (8, 16, 24 or 32-bit PCM or 32-bit float in, 16-bit 44.1 kHz out). The tape moves only while the motor runs. SID
+reads the tape's level inverted, as MAME's driver has it, and is high with no tape playing.
 
 - **Playing:** `cassette` in the launch, or **Insert** on the cassette in the **Drives** view, puts a WAV file's tape in.
   It plays from its start once the ROM runs the motor, as `CLOAD` does.

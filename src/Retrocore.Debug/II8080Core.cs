@@ -38,6 +38,11 @@ internal interface II8080Core
     bool FetchedOpcode { get; }
 
     /// <summary>
+    ///  Gets the most recently completed bus cycle.
+    /// </summary>
+    ProcessorCycle LastCycle { get; }
+
+    /// <summary>
     ///  Gets whether the last cycle acknowledged an interrupt.
     /// </summary>
     bool Acknowledged { get; }

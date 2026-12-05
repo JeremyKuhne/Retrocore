@@ -10,7 +10,7 @@ namespace Retrocore.Debug;
 internal interface IDebugCallStack
 {
     /// <summary>
-    ///  Gets how many times the tracker has forgotten its calls, not counting individual frames pruned on return.
+    ///  Gets how many times the tracker has forgotten calls without their returning normally.
     /// </summary>
     ulong ResetCount { get; }
 
@@ -37,4 +37,12 @@ internal interface IDebugCallStack
     /// </summary>
     /// <returns>The target, or null when no call is tracked.</returns>
     (ushort Address, int StackPointer)? ReturnTarget();
+
+    /// <summary>
+    ///  Tests whether a previously observed caller is still tracked, even if its return address was rewritten.
+    /// </summary>
+    /// <param name="address">The original return address.</param>
+    /// <param name="stackPointer">The caller's stack pointer.</param>
+    /// <returns>Whether the frame's bounds are still tracked.</returns>
+    bool HasReturnTarget(ushort address, int stackPointer);
 }

@@ -35,6 +35,9 @@ internal sealed partial class CocoDebugTarget
         public bool FetchedOpcode => machine.Processor.FetchedOpcode;
 
         /// <inheritdoc/>
+        public ProcessorCycle LastCycle => machine.LastCycle;
+
+        /// <inheritdoc/>
         public ulong CycleCount => machine.Processor.CycleCount;
 
         /// <inheritdoc/>

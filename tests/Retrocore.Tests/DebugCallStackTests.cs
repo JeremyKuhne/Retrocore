@@ -93,6 +93,114 @@ public class DebugCallStackTests
     }
 
     /// <summary>
+    ///  Restoring S inside an interrupt handler retains the interrupt and its enclosing call across stack wrap.
+    /// </summary>
+    [TestMethod]
+    public void RestoredInterruptStackRetainsNestedCallerAcrossWrap()
+    {
+        Apple2Machine machine = Create();
+        machine.Processor.Registers = machine.Processor.Registers with { StackPointer = 0x02 };
+        Load(machine, address: 0x2000, [0x20, 0x00, 0x21]);
+        Load(machine, address: 0x2100, [0xEA, 0xEA, 0x60]);
+        Load(machine, address: 0x3000, [0xBA, 0x48, 0x9A, 0x40]); // TSX; PHA; TXS; RTI
+        DebugCallStack stack = new(machine.Bus);
+        Advance(machine, stack);
+        machine.Processor.Signals = ProcessorSignals.InterruptRequest;
+        Advance(machine, stack);
+        Advance(machine, stack);
+        stack.ReturnTarget().Should().Be(((ushort)0x2101, 0x00));
+        Advance(machine, stack);
+        Advance(machine, stack);
+        stack.ReturnTarget().Should().Be(((ushort)0x2101, 0x00));
+        stack.Frames(M6502Frames.Of(machine.Processor.Registers)).Should().HaveCount(3);
+        machine.Processor.Signals = ProcessorSignals.None;
+        Advance(machine, stack);
+        stack.ReturnTarget().Should().Be(((ushort)0x2003, 0x02));
+        Advance(machine, stack);
+        Advance(machine, stack);
+        stack.Depth().Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The tracked depth permits a restoration of 128 bytes, including stack wrap.
+    /// </summary>
+    /// <param name="pushes">The number of local bytes to discard.</param>
+    /// <param name="derived">Whether X was copied from the stack pointer.</param>
+    [TestMethod]
+    [DataRow(127, true)]
+    [DataRow(128, true)]
+    [DataRow(128, false)]
+    public void RestoringLargeLocalStackKeepsTheCaller(int pushes, bool derived)
+    {
+        Apple2Machine machine = Create();
+        Load(machine, address: 0x2000, [0x20, 0x00, 0x21]);
+        int start = derived ? 1 : 2;
+        byte[] routine = new byte[pushes + start + 2];
+        routine[0] = derived ? (byte)0xBA : (byte)0xA2;
+        if (!derived) { routine[1] = 0xFB; }
+        Array.Fill(routine, (byte)0x48, start, pushes);
+        routine[^2] = 0x9A;
+        routine[^1] = 0x60;
+        Load(machine, address: 0x2100, routine);
+        DebugCallStack stack = new(machine.Bus);
+        Advance(machine, stack);
+        Advance(machine, stack);
+        for (int index = 0; index < pushes; index++) { Advance(machine, stack); }
+        ulong resets = stack.ResetCount;
+        Advance(machine, stack);
+        stack.ResetCount.Should().Be(resets);
+        stack.ReturnTarget().Should().Be(((ushort)0x2003, 0xFD));
+        Advance(machine, stack);
+        machine.Processor.Registers.ProgramCounter.Should().Be(0x2003);
+        stack.Depth().Should().Be(0);
+    }
+
+    /// <summary>
+    ///  Arithmetic on a stack-derived accumulator retains its depth for both NMOS and CMOS addressing modes.
+    /// </summary>
+    /// <param name="model">The processor variant.</param>
+    /// <param name="operation">The arithmetic to use.</param>
+    [TestMethod]
+    [DataRow(Apple2Model.IIe, "zero-page")]
+    [DataRow(Apple2Model.IIeEnhanced, "indirect")]
+    [DataRow(Apple2Model.IIeEnhanced, "increment")]
+    public void AccumulatorArithmeticRetainsStackDepth(Apple2Model model, string operation)
+    {
+        Apple2Machine machine = Create(model);
+        machine.Processor.Registers = machine.Processor.Registers with { StackPointer = 0xE0 };
+        Load(machine, address: 0x2000, [0x20, 0x00, 0x21, 0xEA]);
+        byte[] routine = operation switch
+        {
+            "zero-page" => [0xBA, 0x8A, 0x38, 0xE5, 0x40, 0xAA, 0x9A, 0x8A, 0x18, 0x65, 0x40, 0xAA, 0x9A, 0x60],
+            "indirect" => [0xBA, 0x8A, 0x38, 0xF2, 0x40, 0xAA, 0x9A, 0x8A, 0x18, 0x72, 0x40, 0xAA, 0x9A, 0x60],
+            _ => [0xBA, 0x8A, 0x3A, 0x3A, 0xAA, 0x9A, 0x8A, 0x1A, 0x1A, 0xAA, 0x9A, 0x60]
+        };
+
+        Load(machine, address: 0x2100, routine);
+        if (operation == "indirect")
+        {
+            Load(machine, address: 0x0040, [0, 0x22]);
+            Load(machine, address: 0x2200, [0x10]);
+        }
+        else
+        {
+            Load(machine, address: 0x0040, [0x10]);
+        }
+
+        DebugCallStack stack = new(machine.Bus);
+        Advance(machine, stack);
+        ulong resets = stack.ResetCount;
+        for (int step = 0; step < 16 && machine.Processor.Registers.ProgramCounter != 0x2003; step++)
+        {
+            Advance(machine, stack);
+        }
+
+        stack.ResetCount.Should().Be(resets);
+        machine.Processor.Registers.ProgramCounter.Should().Be(0x2003);
+        stack.Depth().Should().Be(0);
+    }
+
+    /// <summary>
     ///  Verifies stale frames are removed when their return bytes are overwritten.
     /// </summary>
     [TestMethod]
@@ -248,12 +356,12 @@ public class DebugCallStackTests
         }
     }
 
-    private static Apple2Machine Create()
+    private static Apple2Machine Create(Apple2Model model = Apple2Model.IIe)
     {
         byte[] rom = new byte[16384];
         rom[0x3FFE] = 0;
         rom[0x3FFF] = 0x30;
-        Apple2Machine machine = new(Apple2Model.IIe, new Apple2Roms(rom, new byte[4096]));
+        Apple2Machine machine = new(model, new Apple2Roms(rom, new byte[4096]));
         machine.Run(cycles: 7);
         machine.Processor.Registers = new()
         {

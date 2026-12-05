@@ -25,6 +25,9 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
     private bool _fetched;
     private bool _interrupt;
     private bool _waiting;
+    private byte _opcode;
+    private byte _postbyte;
+    private bool _postbytePending;
 
     /// <summary>
     ///  Creates the stepper.
@@ -68,10 +71,28 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
             _fetched = false;
             _interrupt = false;
             _waiting = _core.IsWaiting;
+            _opcode = 0;
+            _postbyte = 0;
+            _postbytePending = false;
         }
 
         _core.StepCycle();
         bool fetched = _core.FetchedOpcode;
+        if (fetched)
+        {
+            _opcode = _core.LastCycle.Value;
+            _postbytePending = _opcode is 0x10 or 0x11 or 0x1E or 0x1F or 0x30 or 0x31 or 0x32 or 0x33 or 0x34 or 0x35 or 0x36 or 0x37;
+        }
+        else if (_postbytePending)
+        {
+            ProcessorCycle cycle = _core.LastCycle;
+            if (cycle.Operation == BusOperation.Read && cycle.Address == (ushort)(_before.PC + 1))
+            {
+                _postbyte = cycle.Value;
+                _postbytePending = false;
+            }
+        }
+
         _fetched |= fetched;
         _interrupt |= _core.IsTakingInterrupt;
         if (_core.IsInstructionBoundary && _instruction)
@@ -79,7 +100,18 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
             _instruction = false;
             if (_fetched || _interrupt)
             {
-                Calls.Complete(CocoDebugTarget.FrameOf(_before), CocoDebugTarget.FrameOf(_core.Registers), _interrupt, _waiting);
+                ProcessorCycle? memoryCycle = !_interrupt && M6809CallStack.MemoryRegister(_opcode, _postbyte) != 0
+                    ? _core.LastCycle
+                    : null;
+
+                Calls.Complete(
+                    CocoDebugTarget.FrameOf(_before),
+                    CocoDebugTarget.FrameOf(_core.Registers),
+                    _opcode,
+                    _postbyte,
+                    _interrupt,
+                    _waiting,
+                    memoryCycle);
             }
         }
 

@@ -42,7 +42,7 @@ internal sealed partial class DebugSession
     private readonly List<(BreakpointState Breakpoint, string Description)> _coprocessorDataHits = [];
     private SoftCardDebugTarget? _coprocessorHitOwner;
     private ulong _coprocessorHitCompletion;
-    private int _coprocessorHitReset;
+    private ulong _coprocessorHitAbandonment;
     private JsonObject? _functionRequest;
     private JsonObject? _instructionRequest;
     private JsonObject? _dataRequest;
@@ -1099,7 +1099,7 @@ internal sealed partial class DebugSession
         if (hits.Count == 0) { return true; }
         if (cpu is SoftCardDebugTarget card)
         {
-            if (!ReferenceEquals(card, _coprocessorHitOwner) || card.Card.Resets != _coprocessorHitReset)
+            if (!ReferenceEquals(card, _coprocessorHitOwner) || card.Abandoned != _coprocessorHitAbandonment)
             {
                 ClearCoprocessorDataHits();
                 return true;

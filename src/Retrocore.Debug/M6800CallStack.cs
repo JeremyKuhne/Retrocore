@@ -68,8 +68,8 @@ internal sealed class M6800CallStack : IDebugCallStack
             return;
         }
 
-        if (opcode is 0x8E or 0x9E or 0xAE or 0xBE
-            || (opcode == 0x35 && before.StackPointer != after.StackPointer))
+        if (before.StackPointer != after.StackPointer
+            && opcode is 0x8E or 0x9E or 0xAE or 0xBE or 0x35)
         {
             Reset();
             _stack = after.StackPointer;

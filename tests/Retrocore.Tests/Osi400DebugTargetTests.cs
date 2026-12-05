@@ -593,6 +593,40 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
+    ///  Loading the current S does not discard the caller during step out.
+    /// </summary>
+    [TestMethod]
+    public void M6800StepOutKeepsTheCallerWhenLdsLeavesTheStackUnchanged()
+    {
+        string program = Path.Join(_folder, "same-lds-stack.bin");
+        byte[] code = new byte[0x14];
+        byte[] start = [0x8E, 0x03, 0xFF, 0xBD, 0x02, 0x10, 0x01]; // LDS #$03FF; JSR $0210; NOP
+        start.CopyTo(code, 0);
+        byte[] routine = [0x8E, 0x03, 0xFD, 0x39]; // LDS #$03FD; RTS
+        routine.CopyTo(code, 0x10);
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        Step(client, "stepIn").String("reason").Should().Be("step");
+        Step(client, "stepIn").String("reason").Should().Be("step");
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
+        JsonObject stopped = Step(client, "stepOut");
+        stopped.String("reason").Should().Be("step");
+        stopped.String("description").Should().BeNull();
+        Pc(client).Should().Be("0x0206");
+    }
+
+    /// <summary>
     ///  Rewriting a return address to skip inline data does not turn a step out into a stack-switch stop.
     /// </summary>
     [TestMethod]

@@ -282,8 +282,8 @@ public class CocoSerialTests
     }
 
     /// <summary>
-    ///  RESET while the pak interrupts lets CART rise before PIA 1 resets, so CB1's flag is clear after it and Color
-    ///  BASIC takes no FIRQ to a ROM pack that is not there.
+    ///  RESET while the pak interrupts lets CART rise after PIA 1 resets, on the falling edge it resets to, so CB1's
+    ///  flag is clear and Color BASIC takes no FIRQ to a ROM pack that is not there.
     /// </summary>
     [TestMethod]
     public void ResetWhileThePakInterruptsSetsNoFlag()
@@ -306,13 +306,15 @@ public class CocoSerialTests
 
     /// <summary>
     ///  With the pack taken out, the pak drives CART from where the pack left it: an idle pak's pull-up holds it high,
-    ///  and an interrupting one pulls it low, raising the GIME's cartridge interrupt on a CoCo 3.
+    ///  and an interrupting one pulls it low, raising the GIME's cartridge interrupt on a CoCo 3 only then. Taken out
+    ///  too, the pak leaves CART low.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="interrupting">Whether the pak interrupts as the pack comes out.</param>
     [TestMethod]
     [DataRow(CocoModel.Coco2, false)]
     [DataRow(CocoModel.Coco2, true)]
+    [DataRow(CocoModel.Coco3, false)]
     [DataRow(CocoModel.Coco3, true)]
     public void PakDrivesCartOnceAPackIsTakenOut(CocoModel model, bool interrupting)
     {
@@ -337,8 +339,15 @@ public class CocoSerialTests
         machine.Bus.Pia1.CB1.Should().Be(!interrupting);
         if (machine.Bus.Gime is { } coco3)
         {
-            (coco3.PendingIrq & CocoGime.CartridgeInterrupt).Should().NotBe(0, "CART fell with the pak's interrupt");
+            (coco3.PendingIrq & CocoGime.CartridgeInterrupt).Should().Be(
+                interrupting ? CocoGime.CartridgeInterrupt : 0,
+                interrupting ? "CART fell with the pak's interrupt" : "an idle pak's pull-up raises nothing");
         }
+
+        // Taken out, the pak leaves CART low.
+        machine.Bus.Rs232Pak = null;
+        machine.StepCycle();
+        machine.Bus.Pia1.CB1.Should().BeFalse();
     }
 
     /// <summary>

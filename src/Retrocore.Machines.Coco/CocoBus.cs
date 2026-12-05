@@ -53,7 +53,7 @@ public sealed partial class CocoBus : IProcessorBus
     private bool _slowAccess;
     private bool _cartLine = true;
 
-    // Whether the RS-232 Pak drove CART the last cycle it could: it is not refreshed while a ROM pack that starts
+    // Whether the RS-232 Pak was fitted the last cycle it drove CART: it is not refreshed while a ROM pack that starts
     // itself drives CART instead.
     private bool _pakCart;
 
@@ -187,6 +187,11 @@ public sealed partial class CocoBus : IProcessorBus
     ///  Gets or sets the RS-232 Pak, or null; it sits beside the disk controller and a ROM pack, as in a Multi-Pak.
     ///  Its ROM, when fitted, has the slot's ROM space only when neither of them does.
     /// </summary>
+    /// <remarks>
+    ///  Its pull-up holds CART high from the next cycle. Fitted at power on, as a launch fits it, that sets no flag;
+    ///  fitted while Color BASIC runs, CB1 is set for the rising edge, so the rise takes BASIC's FIRQ to
+    ///  <c>$C000</c>, as plugging in a cartridge would. Taken out, it leaves CART low, a fall CB1 may flag.
+    /// </remarks>
     public CocoRs232Pak? Rs232Pak { get; set; }
 
     // The ROM in the cartridge slot: a ROM pack's, the disk controller's, or the RS-232 Pak's. Unlike a Multi-Pak's
@@ -495,14 +500,9 @@ public sealed partial class CocoBus : IProcessorBus
     /// </summary>
     internal void Reset()
     {
-        // RESET clears the RS-232 Pak's ACIA, which lets CART rise to the pak's pull-up, before PIA 1 resets, so any
-        // flag the rise sets is cleared.
+        // RESET clears the RS-232 Pak's ACIA, which lets CART rise to the pak's pull-up on the next cycle, after
+        // PIA 1's reset has set CB1 for the falling edge, so the rise sets no flag.
         Rs232Pak?.Acia.Reset();
-        if (Rs232Pak is not null && Cartridge is not { Autostart: true })
-        {
-            _pakCart = true;
-            Pia1.CB1 = true;
-        }
 
         Sam.Reset();
         Pia0.Reset();

@@ -86,9 +86,9 @@ writing one clears those it no longer enables. The horizontal border interrupt f
 the vertical border 21 units (about 12 µs) into the first line of the bottom border, or 13 in the 40 and 80-column
 widths; the keyboard as PIA 0's seven rows, seen as one line, first go low (a key in a column port B strobes, or a
 joystick button), as the GIME's pins see them, where MAME fires as the first key goes down and as the last comes up,
-whatever is strobed; the cartridge on each rising CART edge a ROM pack gives, or as the RS-232 Pak pulls CART low;
-and the serial bit as
-the serial I/O port's input falls, at each start bit ([Serial ports](#serial-ports)). The timer loads its 12-bit value
+whatever is strobed; the cartridge on each rising edge of the Q clock a ROM pack ties CART to, and as the RS-232 Pak
+pulls CART low; and the serial bit as the serial I/O port's input falls, at each start bit
+([Serial ports](#serial-ports)). The timer loads its 12-bit value
 when `$FF94` is written or INIT1's input select changes, and counts from the next cycle: lines (63.7 µs) or 279 ns
 ticks, two each fast cycle. It underflows after the value plus two counts on the 1986 GIME and plus one on the 1987 GIME
 (`GimeRevision`, the `gime` option; MAME has only the 1986 GIME, its 1987 count in a branch it never takes), interrupts,
@@ -203,7 +203,9 @@ pull-up on the pak: CART is high while the pak is fitted and low while the ACIA 
 on the falling edge the terminal ROM sets (`$35`), so its FIRQ comes as the interrupt starts, and on a CoCo 3 the GIME's
 cartridge interrupt is raised as CART falls. MAME's `coco_rs232` differs: it drives CART high while the ACIA
 interrupts, so there the ROM's FIRQ comes only as the interrupt ends, and the terminal gets characters from its SWI
-calls instead, losing some at high rates. Its modem inputs are held active.
+calls instead; Retrocore's model of that lost characters of a burst at 19200 baud. The pak is fitted from power on;
+fitted while BASIC runs, its pull-up's rise takes BASIC's FIRQ to `$C000`, as plugging in a cartridge would. Its modem
+inputs are held active.
 RESET resets the ACIA: its command and control registers clear, and a character it was sending or had received unread
 is dropped. The pak decodes its own addresses rather than the
 cartridge port's SCS (`$FF40-$FF5F`), which is how it works in a Multi-Pak beside the disk controller; Retrocore has no

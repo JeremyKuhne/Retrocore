@@ -106,8 +106,8 @@ Known gaps in what is built:
 - **GIME video.** Palette, border and compatible color-set writes show from the beam's dot; `$FF98`, `$FF99`,
   `$FF9F` and the VDG's other mode bits take effect at the line's picture start, where MAME's `gime.cpp` takes the
   GIME's mode, resolution and offset; it takes the lines per row at its first recording of the line's picture in the
-  GIME's modes and at each recording in the compatible mode, as it does the compatible mode's VDG bits, and applies
-  `$FF98`'s burst phase and monochrome bits, taken here as the line starts, to the whole frame
+  GIME's modes, and the lines per row, the VDG's other bits and the SAM's mode at each recording in the compatible
+  mode, and applies `$FF98`'s burst phase and monochrome bits, taken here as the line starts, to the whole frame
   ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are MAME's artifacter in two-color graphics at 256 and 320
   dots, and at 512 and 640 dots in two and four colors, whose dots are a quarter of a color cycle, Retrocore's NTSC
   decode, anchored to the 256-dot colors but not checked against a capture of a real CoCo 3; colored palette entries

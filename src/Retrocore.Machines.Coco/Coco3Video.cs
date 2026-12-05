@@ -524,7 +524,8 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         : (_gime.VideoResolution & 0x04) != 0 ? WidePictureUnit : PictureUnit;
 
     // Captures a body line's mode, resolution, offset and bytes as its picture starts, where gime.cpp takes $FF98's
-    // graphics bit, $FF99's resolution and $FF9F (it takes the rest at its recordings of the line). The
+    // graphics bit, $FF99's resolution and $FF9F (it takes the lines per row at its first recording of the line's
+    // picture in the GIME's modes, and the compatible mode's bits at each recording). The
     // burst phase and monochrome bits ($FF98 bits 5-4) stay as the line started, with its burst; its border, color
     // set and palette stay as the line started too, as the writes kept since then change them at their dots.
     private void CapturePicture()
@@ -539,7 +540,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
             Border = start.Border
         };
 
-        // In the compatible mode the border follows the VDG's mode; where gime.cpp draws it with the mode each
+        // In the compatible mode the border follows the VDG's mode; whereas gime.cpp draws it with the mode each
         // recording of the line finds, the line's border takes the mode its picture does.
         if (state.Legacy)
         {

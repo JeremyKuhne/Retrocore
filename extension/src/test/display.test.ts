@@ -96,7 +96,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model100-reset", "kaypro-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "joystick", "altair-reset", "altair-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model100-reset", "kaypro-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     const buttons = [new Element({ button: "0" }), new Element({ button: "1" })];

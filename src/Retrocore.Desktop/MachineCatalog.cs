@@ -337,6 +337,26 @@ internal static class MachineCatalog
                     new("88-DCDD", Value: true, "Four 8-inch drives, with DBL at $FF00 to boot drive 0"),
                 ], Default: false),
             ]),
+        new("osi400-6502", "OSI Model 400 (6502)", "6502, the 65A serial monitor, an ACIA terminal and 1 KB",
+            Options(("machine", "osi400"), ("model", "6502")),
+            [
+                new("bootProm", "Second PROM",
+                [
+                    new("None", Value: false, "The 65A answers $FF00 too"),
+                    new("H/D/M boot", Value: true, "At $FF00: H jumps to $FD00, D boots the floppy, any other key starts the monitor"),
+                ], Default: false),
+                new("pia", "PIA", [new("None", Value: false), new("MC6821 at $FD00", Value: true)], Default: false),
+            ]),
+        new("osi400-6800", "OSI Model 400 (6800)", "6800, the 68A serial monitor, an ACIA terminal and 1 KB",
+            Options(("machine", "osi400"), ("model", "6800")),
+            [
+                new("monitor", "Monitor",
+                [
+                    new("68A 8K", "68a", "At $FE00"),
+                    new("68A2", "68a2", "The same monitor at $FF00"),
+                ], "68a"),
+                new("pia", "PIA", [new("None", Value: false), new("MC6821 at $FD00", Value: true)], Default: false),
+            ]),
         new("kaypro2", "Kaypro II", "Z80 at 2.5 MHz, 64 KB, 80x24 and two drives, running CP/M 2.2",
             Options(("machine", "kaypro2")), []),
     ];
@@ -349,6 +369,7 @@ internal static class MachineCatalog
         ["pet"] = new() { [""] = "pet2001-basic2" },
         ["bbc"] = new() { [""] = "bbcb" },
         ["atari800"] = new() { [""] = "atari800" },
+        ["osi400"] = new() { [""] = "6502" },
         ["trs80-model3"] = new()
         {
             [""] = "3",

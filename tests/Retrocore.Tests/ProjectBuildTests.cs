@@ -94,6 +94,8 @@ public sealed class ProjectBuildTests
     [DataRow("bbcb", "6502", "rts", 0x2000)]
     [DataRow("kaypro2", "z80", "ret", 0x0100)]
     [DataRow("altair", "8080", "ret", 0x0100)]
+    [DataRow("osi400-6502", "6502", "rts", 0x0200)]
+    [DataRow("osi400-6800", "6800", "rts", 0x0200)]
     [DataRow("trs80-model3", "z80", "ret", 0x7000)]
     [DataRow("coco2", "6809", "rts", 0x3000)]
     public void BareProgramsLoadAtTheMachinesAddress(string machine, string cpu, string source, int address)

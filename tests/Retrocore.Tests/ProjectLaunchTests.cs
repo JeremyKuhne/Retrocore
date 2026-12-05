@@ -182,6 +182,7 @@ public sealed class ProjectLaunchTests
     [DataRow("trs80-model1-level2", "I8080", "nop")]
     [DataRow("altair", "I8080", "nop")]
     [DataRow("coco2", "M6809", "nop")]
+    [DataRow("osi400-6800", "M6800", "nop")]
     public void StandaloneSourceAcceptsCompatibleCpu(string machine, string cpu, string instruction)
     {
         CatalogMachine catalog = CatalogMachine.Find(machine) ?? throw new AssertFailedException(machine);
@@ -223,6 +224,8 @@ public sealed class ProjectLaunchTests
     [DataRow("trs80-model1-level2", "z80", "ret")]
     [DataRow("trs80-model4", "z80", "ret")]
     [DataRow("altair", "8080", "ret")]
+    [DataRow("osi400-6502", "6502", "rts")]
+    [DataRow("osi400-6800", "6800", "rts")]
     public void EachMachineLoadsWhereTheBuildPlacedIt(string machine, string cpu, string instruction)
     {
         Write("retrocore.json", $$"""

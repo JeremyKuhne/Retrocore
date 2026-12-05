@@ -1,0 +1,312 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using Retrocore.Assembler;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
+using Retrocore.Machines.Osi;
+using System.Text.Json.Nodes;
+
+namespace Retrocore.Debug;
+
+/// <summary>
+///  An Ohio Scientific Model 400 under the debugger: the CPU, the 1 KB of RAM and its mirrors, the PROMs, the ACIA's
+///  serial terminal and the optional PIA. <see cref="Osi400M6502DebugTarget"/> and <see cref="Osi400M6800DebugTarget"/>
+///  add the CPU's part.
+/// </summary>
+/// <typeparam name="TStepper">The stepper for the machine's CPU.</typeparam>
+internal abstract class Osi400DebugTarget<TStepper>
+    : MachineDebugTarget<TStepper>, IDebugTarget, IOsi400DebugTarget where TStepper : struct, IStepper
+{
+    private readonly Osi400Machine _machine;
+    private readonly byte[] _pixels;
+
+    // The terminal is white on black; a monitor of another phosphor shows it in that color.
+    private string _screen = DebugScreens.White;
+
+    /// <summary>
+    ///  Wraps a machine; the CPU's class creates the stepper.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    private protected Osi400DebugTarget(Osi400Machine machine)
+        : base(machine)
+    {
+        _machine = machine;
+        _pixels = new byte[machine.Terminal.Width * machine.Terminal.Height * 4];
+        Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
+        {
+            ["retro/video"] = _ => VideoFrame(),
+            ["osi400/clearScreen"] = _ =>
+            {
+                _machine.Terminal.ClearScreen();
+                return [];
+            }
+        };
+    }
+
+    /// <inheritdoc/>
+    public Osi400Machine Machine => _machine;
+
+    /// <inheritdoc/>
+    public abstract string ThreadName { get; }
+
+    /// <inheritdoc/>
+    public abstract string Cpu { get; }
+
+    /// <inheritdoc/>
+    public abstract Isa.InstructionSet InstructionSet { get; }
+
+    /// <inheritdoc/>
+    public abstract DebugRegisters Registers { get; }
+
+    /// <inheritdoc/>
+    public ProcessorCycle LastCycle => _machine.LastCycle;
+
+    /// <inheritdoc/>
+    public abstract DebugFrame Frame { get; }
+
+    /// <inheritdoc/>
+    public abstract ushort ProgramCounter { get; set; }
+
+    /// <inheritdoc/>
+    public abstract bool IsTakingInterrupt { get; }
+
+    /// <inheritdoc/>
+    public bool Accelerated => false;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Page 2: the 65A keeps its addresses in page 0 (<c>$FC-$FF</c>) and its stack and registers in page 1, and the
+    ///   68A its registers and stack in page 3, which its <c>$1Fxx</c> image mirrors.
+    ///  </para>
+    /// </remarks>
+    public int DefaultLoadAddress => 0x0200;
+
+    /// <inheritdoc/>
+    public Enum ProgramArea => Osi400MemoryArea.Ram;
+
+    /// <inheritdoc/>
+    public string ContractModel => "Osi400";
+
+    /// <inheritdoc/>
+    public abstract IReadOnlyList<string> UsedRegisters { get; }
+
+    /// <inheritdoc/>
+    public (string Name, ushort Start, int Length) MemoryScope => ("RAM", 0x0000, Osi400Bus.RamSize);
+
+    /// <inheritdoc/>
+    public IReadOnlyDictionary<string, Func<JsonObject, JsonObject>> Requests { get; }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<IDevice> Devices => _machine.Devices;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> Screens => DebugScreens.Monochrome;
+
+    /// <inheritdoc/>
+    public string Screen
+    {
+        get => _screen;
+        set => _screen = DebugScreens.Require(value, Screens);
+    }
+
+    /// <inheritdoc/>
+    public (int Width, int Height) VideoSize => (_machine.Terminal.Width, _machine.Terminal.Height);
+
+    /// <inheritdoc/>
+    public virtual int StackMask => 0xFFFF;
+
+    /// <inheritdoc/>
+    public virtual int? PointsTo(Isa.IsaRegister register, long value) => register.Bits >= 16 ? (int)(value & 0xFFFF) : null;
+
+    /// <inheritdoc/>
+    public bool InRom(ushort address) => _machine.Bus.Area(address) is Osi400MemoryArea.Prom or Osi400MemoryArea.SecondProm;
+
+    /// <inheritdoc/>
+    public abstract (ushort Target, int Length)? CallAt(ushort address);
+
+    /// <inheritdoc/>
+    public abstract string? Trap(ushort address);
+
+    /// <inheritdoc/>
+    public void Boot(double seconds)
+    {
+        _machine.Run((ulong)(seconds * Osi400Timing.ClockHertz));
+        for (int cycle = 0; cycle < 64 && !IsInstructionBoundary; cycle++) { StepCycle(); }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The 1 KB of RAM answers every 1 KB through <c>$EFFF</c>, so a program must fit within <c>$0000-$03FF</c>, or
+    ///   one of its mirrors: one that ran past the end would wrap through a mirror and write over the start of RAM.
+    ///  </para>
+    /// </remarks>
+    public void Load(int address, ReadOnlySpan<byte> bytes)
+    {
+        if (address is < 0 or > 0xFFFF || address + bytes.Length > 0x10000)
+        {
+            throw new ArgumentException("Program must fit in the address space.");
+        }
+
+        // RAM answers whole 1 KB blocks, so a program within one block that starts in RAM is all in RAM.
+        int end = address + bytes.Length - 1;
+        if (bytes.Length > 0 && _machine.Bus.Area((ushort)address) != Osi400MemoryArea.Ram)
+        {
+            throw new ArgumentException($"Program must fit in RAM; ${address:X4} is not RAM.");
+        }
+
+        if ((address & (Osi400Bus.RamSize - 1)) + bytes.Length > Osi400Bus.RamSize)
+        {
+            throw new ArgumentException(
+                $"Program must fit in the 1 KB of RAM, $0000-$03FF or a mirror of it; ${address:X4}-${end:X4} wraps.");
+        }
+
+        for (int index = 0; index < bytes.Length; index++)
+        {
+            _machine.Bus.Write((ushort)(address + index), bytes[index]);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void AddSdkModules(DebugInfo debug, string? directory)
+    {
+        string folder = Osi400SdkModules.SdkDirectory(directory);
+        foreach ((Func<string, AssemblyResult> assemble, string source, Osi400MemoryArea area, ReadOnlyMemory<byte> prom)
+            in Proms())
+        {
+            string path = Path.Join(folder, source);
+            if (prom.IsEmpty || !File.Exists(path)) { continue; }
+
+            // A source maps a PROM only where it builds the bytes the machine has, so an image of another version
+            // steps by its disassembly.
+            AssemblyResult result = assemble(path);
+            if (result.Sections[0].Bytes.Span.SequenceEqual(prom.Span))
+            {
+                debug.Add(new SourceMapModule(result, area));
+            }
+        }
+    }
+
+    /// <summary>
+    ///  Gets the sources that build the PROMs the machine has, with the areas they answer in and their bytes.
+    /// </summary>
+    /// <returns>Each PROM's build, source, area and bytes.</returns>
+    private protected abstract IEnumerable<(Func<string, AssemblyResult> Assemble, string Source, Osi400MemoryArea Area, ReadOnlyMemory<byte> Prom)> Proms();
+
+    /// <summary>
+    ///  Reads a PROM's bytes from the machine.
+    /// </summary>
+    /// <param name="origin">Where it starts.</param>
+    /// <returns>Its 256 bytes.</returns>
+    private protected byte[] Prom(int origin)
+    {
+        byte[] prom = new byte[Osi400Roms.PromSize];
+        for (int index = 0; index < prom.Length; index++) { prom[index] = _machine.Bus.Peek((ushort)(origin + index)); }
+        return prom;
+    }
+
+    /// <summary>
+    ///  Gets the launch's model, the CPU: <c>6502</c> or <c>6800</c>.
+    /// </summary>
+    private protected abstract string Model { get; }
+
+    /// <summary>
+    ///  Gets the hardware row for the model and its CPU.
+    /// </summary>
+    private protected abstract HardwareRow ModelRow { get; }
+
+    /// <summary>
+    ///  Gets the PROMs the machine has, as the hardware's PROMs row shows them.
+    /// </summary>
+    private protected abstract string PromsValue { get; }
+
+    /// <inheritdoc/>
+    public IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
+
+    /// <inheritdoc/>
+    public JsonObject DisplayState(bool running)
+    {
+        SerialTerminal terminal = _machine.Terminal;
+        string[] rows = new string[SerialTerminal.Rows];
+        for (int row = 0; row < rows.Length; row++) { rows[row] = terminal.Line(row); }
+        return new JsonObject
+        {
+            ["machine"] = DebugMachines.Osi400,
+            ["model"] = Model,
+            ["columns"] = SerialTerminal.Columns,
+            ["rows"] = rows.ToJsonArray(),
+            ["cursor"] = new JsonObject { ["row"] = terminal.CursorRow, ["column"] = terminal.CursorColumn },
+            ["cycles"] = CycleCount,
+            ["video"] = VideoState(),
+            ["screen"] = _screen,
+            ["screens"] = Screens.ToJsonArray(),
+            ["running"] = running
+        };
+    }
+
+    /// <inheritdoc/>
+    public ReadOnlySpan<byte> RenderVideo()
+    {
+        _machine.Terminal.Render(_pixels, scanned: true);
+        DebugScreens.Show(_pixels, _screen);
+        return _pixels;
+    }
+
+    /// <inheritdoc/>
+    public JsonObject VideoState() => new JsonObject
+    {
+        ["width"] = _machine.Terminal.Width,
+        ["height"] = _machine.Terminal.Height,
+        ["pixelFormat"] = "rgba",
+        ["cycles"] = CycleCount
+    };
+
+    /// <inheritdoc/>
+    public IReadOnlyList<HardwareRow> Hardware()
+    {
+        Osi400Configuration configuration = _machine.Configuration;
+        return
+        [
+            ModelRow,
+            new(
+                "memory",
+                "Memory",
+                "1 KB at $0000",
+                "Eight 2102s, IC-C to IC-J; the partial decoding answers every 1 KB through $EFFF."),
+            new(
+                "serial",
+                "ACIA",
+                $"MC6850 at $FC00, {configuration.BaudRate} baud",
+                "The terminal's serial port: A0 selects control and status, or data. The launch's baudRate option, 1 to 9600."),
+            new(
+                "pia",
+                "PIA",
+                configuration.Pia ? "MC6821 at $FD00" : "none",
+                "The launch's pia option: the optional PIA at IC-A, with nothing connected to its ports."),
+            new(
+                "proms",
+                "PROMs",
+                PromsValue,
+                "The launch's monitor and bootProm options: 1702As, each the SDK's source or an image in romDirectory."),
+            new(
+                "terminal",
+                "Terminal",
+                "80x24, ADM-3A controls",
+                "A glass teletype on the ACIA: ^H ^J ^K ^L move the cursor, ^Z clears, ESC = row column places it.")
+        ];
+    }
+
+    /// <inheritdoc/>
+    public void DeviceAction(IDevice device, string action, JsonObject args) =>
+        throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+
+    private JsonObject VideoFrame()
+    {
+        JsonObject frame = VideoState();
+        frame["pixels"] = Convert.ToBase64String(RenderVideo());
+        return frame;
+    }
+}

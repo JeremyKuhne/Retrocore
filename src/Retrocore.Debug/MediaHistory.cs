@@ -211,7 +211,16 @@ internal sealed partial class MediaHistory
             }
         }
 
-        HistoryVersion version = new(HistoryVersion.NewId(now), medium, now, why, type, snapshot.Kind, snapshot.WriteProtected, image.Length, chunks)
+        // A version taken in the same millisecond as the newest (as a fresh build after the last run's disk kept again
+        // as rebuilt), or after the clock went back, still sorts after it.
+        string id = HistoryVersion.NewId(now);
+        if (newest is not null && string.CompareOrdinal(id, newest.Id) <= 0)
+        {
+            now = newest.When.AddMilliseconds(1);
+            id = HistoryVersion.NewId(now);
+        }
+
+        HistoryVersion version = new(id, medium, now, why, type, snapshot.Kind, snapshot.WriteProtected, image.Length, chunks)
         {
             Machine = facts?.Machine,
             Drive = facts?.Drive,
@@ -245,6 +254,46 @@ internal sealed partial class MediaHistory
         }
 
         return version;
+    }
+
+    /// <summary>
+    ///  Takes one of a medium's versions again, as a new version for another reason, such as the last run's disk as a
+    ///  launch rebuilds it: a manifest naming the same chunks, so nothing is written but the manifest.
+    /// </summary>
+    /// <param name="version">The version to take again.</param>
+    /// <param name="why">What takes it now, such as <c>rebuilt</c>.</param>
+    /// <returns>The new version; or null when a chunk of it is gone, as it then cannot be read back.</returns>
+    /// <exception cref="IOException">The store could not be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal HistoryVersion? AddAgain(HistoryVersion version, string why)
+    {
+        // After the version it takes again, which is the newest, even if the clock went back since.
+        DateTime now = Now;
+        string id = HistoryVersion.NewId(now);
+        if (string.CompareOrdinal(id, version.Id) <= 0)
+        {
+            now = version.When.AddMilliseconds(1);
+            id = HistoryVersion.NewId(now);
+        }
+
+        HistoryVersion again = version with
+        {
+            Id = id,
+            When = now,
+            Why = why,
+            Pinned = false,
+            Label = null,
+            Image = null,
+            Differences = null,
+        };
+
+        // Under the lock, so thinning cannot take a chunk no other manifest names between the look and the write.
+        using FileStream held = TakeLock();
+        if (version.Chunks.Any(chunk => !HasChunk(chunk))) { return null; }
+        string folder = MediumFolder(version.Medium);
+        Directory.CreateDirectory(folder);
+        WriteAtomically(Path.Join(folder, again.Id + Manifest), Utf8(again.ToManifest()));
+        return again;
     }
 
     /// <summary>

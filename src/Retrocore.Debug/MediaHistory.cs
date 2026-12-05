@@ -228,8 +228,9 @@ internal sealed partial class MediaHistory
         }
 
         // A version taken in the same millisecond as the newest (as a fresh build after the last run's disk kept again
-        // as rebuilt), or after the clock went back, still sorts after it; unless the newest is as late as a version
-        // can be, as only a hostile file or a clock wildly ahead makes, when it is taken at its own time.
+        // as rebuilt), or after the clock went back, still sorts after it. A newest in the last millisecond before
+        // Latest, which only a hostile file or a clock wildly ahead leaves, cannot be followed: the version is taken at
+        // its own time and sorts before it, so that one stays the newest the next version is compared with.
         string id = HistoryVersion.NewId(now);
         if (newest is not null && string.CompareOrdinal(id, newest.Id) <= 0 && HistoryVersion.CanFollow(newest))
         {
@@ -284,8 +285,8 @@ internal sealed partial class MediaHistory
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     internal HistoryVersion? AddAgain(HistoryVersion version, string why)
     {
-        // After the version it takes again, which is the newest, even if the clock went back since; unless it is as late
-        // as a version can be.
+        // After the version it takes again, the newest a keeper found, even if the clock went back since; unless it is
+        // in the last millisecond before Latest, when it is taken at its own time.
         DateTime now = Now;
         string id = HistoryVersion.NewId(now);
         if (string.CompareOrdinal(id, version.Id) <= 0 && HistoryVersion.CanFollow(version))

@@ -319,8 +319,8 @@ public sealed class MediaHistoryDamageTests
     }
 
     /// <summary>
-    ///  A manifest whose time is not its id's, or is too late for a version to be taken after it, is unreadable: it
-    ///  is not taken for the newest, so versions are still added after the good ones and taken again.
+    ///  A manifest whose time is not its id's, or is not before the latest a version can be, is unreadable: it is not
+    ///  taken for the newest, so versions are still added after the good ones and taken again.
     /// </summary>
     /// <param name="id">The manifest's id, which is also its file's name.</param>
     /// <param name="when">Its time.</param>
@@ -350,9 +350,9 @@ public sealed class MediaHistoryDamageTests
     }
 
     /// <summary>
-    ///  A version as late as one can be read, as a clock far ahead or a hostile file leaves, does not stop versions
-    ///  being added: one that cannot be taken a millisecond after it is taken at its own time, and every one lists and
-    ///  reads back.
+    ///  A version far ahead, as a clock far ahead or a hostile file leaves, does not stop versions being added: after
+    ///  one a version can follow, as in 2999, it is taken a millisecond later; after one in the last millisecond a
+    ///  version can be, it is taken at its own time, and the late one stays the newest. Every one lists and reads back.
     /// </summary>
     /// <param name="id">The late version's id.</param>
     /// <param name="when">Its time.</param>
@@ -378,6 +378,8 @@ public sealed class MediaHistoryDamageTests
         store.Versions(medium, unreadable).Select(version => version.Id).Should().Contain([newer.Id, again.Id]).And.HaveCount(4);
         unreadable.Should().BeEmpty();
         store.Read(store.Version(medium, again.Id)).Image.ToArray().Should().Equal(bytes);
+        string newest = id.StartsWith("9998", StringComparison.Ordinal) ? id : again.Id;
+        store.Versions(medium)[0].Id.Should().Be(newest, "a version that can be followed is, and one that cannot stays the newest");
     }
 
     /// <summary>

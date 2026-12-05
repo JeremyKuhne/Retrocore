@@ -102,8 +102,8 @@ internal sealed record HistoryVersion(
         $"{IdTime(when)}-{Convert.ToHexStringLower(Guid.NewGuid().ToByteArray().AsSpan(0, 4))}";
 
     /// <summary>
-    ///  Gets the time past every version's: a manifest's time is before it, so one a millisecond after the newest can
-    ///  be taken and read back, as long as that is before it too.
+    ///  Gets the time past every version's: a manifest whose time is not before it is unreadable, and a version is
+    ///  taken a millisecond after the newest only while that is before it (<see cref="CanFollow"/>).
     /// </summary>
     internal static DateTime Latest { get; } = new(9999, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
@@ -183,8 +183,8 @@ internal sealed record HistoryVersion(
                 throw new InvalidDataException("Its length is not that of its chunks.");
             }
 
-            // The time is the one its id was made for, so a manifest sorts as its time does, and before Latest, so
-            // the time a version is taken after it can be read back.
+            // The time is the one its id was made for, so a manifest sorts as its time does, and before Latest, so a
+            // millisecond added to it cannot overflow.
             DateTime when = DateTime.Parse(
                 json.String("when") ?? "",
                 CultureInfo.InvariantCulture,

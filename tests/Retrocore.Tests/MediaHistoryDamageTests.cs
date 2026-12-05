@@ -13,9 +13,10 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The media history with damaged or hostile files in its store: a manifest or <c>medium.json</c> of the wrong JSON
 ///  types, missing fields, torn, empty, not UTF-8, naming chunks that are not SHA-256s or that would lead out of the
-///  store, or too large. Each is told as unreadable, or ignored, and listing, sizing, adding, thinning, clearing and
-///  reading back the good versions go on; a chunk a good version names is never collected. A number or boolean where
-///  text belongs, as in <c>why</c>, is read as its JSON text, as <see cref="JsonArgs.String"/> reads one.
+///  store, with a time that is not its id's, or too large. Each is told as unreadable, or ignored, and listing,
+///  sizing, adding, thinning, clearing and reading back the good versions go on; a chunk a good version names is never
+///  collected. A number or boolean where text belongs, as in <c>why</c>, is read as its JSON text, as
+///  <see cref="JsonArgs.String"/> reads one.
 /// </summary>
 [TestClass]
 public sealed class MediaHistoryDamageTests
@@ -48,7 +49,7 @@ public sealed class MediaHistoryDamageTests
     public static void Cleanup() => Directory.Delete(s_root, recursive: true);
 
     /// <summary>
-    ///  Gets the damaged manifests' names, each a key of the cases, which make the damaged file from a good manifest.
+    ///  Gets the damaged manifests' names: the keys of the cases, each of which makes its file from a good manifest.
     /// </summary>
     public static IEnumerable<object[]> DamagedManifests => Manifests.Select(entry => new object[] { entry.Key });
 
@@ -329,6 +330,7 @@ public sealed class MediaHistoryDamageTests
     [DataRow("99991231T235959999-ffffffff", "2020-01-01T00:00:00.0000000Z")]
     [DataRow("20200101T000000000-0000dead", "9999-12-31T23:59:59.9999999Z")]
     [DataRow("20200101T000000000-0000dead", "2020-01-01T00:00:00.0010000Z")]
+    [DataRow("20200101T000000000-0000dead", "2020-01-01T00:00:00.0000000+01:00")]
     public void AManifestWhoseTimeIsNotItsIdsIsUnreadable(string id, string when)
     {
         MediaHistory store = Store(out string root);
@@ -345,6 +347,67 @@ public sealed class MediaHistoryDamageTests
         HistoryVersion newer = store.Add(medium, "Test", Snapshot(Bytes(100, seed: 10)), "checkpoint") ?? throw new InvalidOperationException("No version.");
         store.AddAgain(newer, "rebuilt").Should().NotBeNull();
         store.Versions(medium).Should().HaveCount(3);
+    }
+
+    /// <summary>
+    ///  A version as late as one can be read, as a clock far ahead or a hostile file leaves, does not stop versions
+    ///  being added: one that cannot be taken a millisecond after it is taken at its own time, and every one lists and
+    ///  reads back.
+    /// </summary>
+    /// <param name="id">The late version's id.</param>
+    /// <param name="when">Its time.</param>
+    [TestMethod]
+    [DataRow("99981231T235959999-ffffffff", "9998-12-31T23:59:59.9990000Z")]
+    [DataRow("99981231T235959999-ffffffff", "9998-12-31T23:59:59.9999999Z")]
+    [DataRow("29990101T000000000-ffffffff", "2999-01-01T00:00:00.0000000Z")]
+    public void AVersionTooLateToFollowDoesNotStopAdding(string id, string when)
+    {
+        MediaHistory store = Store(out string root);
+        Guid medium = Guid.NewGuid();
+        byte[] bytes = Bytes(100, seed: 12);
+        _ = store.Add(medium, "Test", Snapshot(Bytes(100, seed: 13)), "inserted") ?? throw new InvalidOperationException("No version.");
+        JsonObject manifest = Template(medium);
+        manifest["id"] = id;
+        manifest["when"] = when;
+        File.WriteAllBytes(Path.Join(root, "Media", $"{medium:N}", id + ".json"), Text(manifest));
+        store.Versions(medium).Should().HaveCount(2);
+
+        HistoryVersion newer = store.Add(medium, "Test", Snapshot(bytes), "checkpoint") ?? throw new InvalidOperationException("No version.");
+        HistoryVersion again = store.AddAgain(newer, "rebuilt") ?? throw new InvalidOperationException("No version.");
+        List<string> unreadable = [];
+        store.Versions(medium, unreadable).Select(version => version.Id).Should().Contain([newer.Id, again.Id]).And.HaveCount(4);
+        unreadable.Should().BeEmpty();
+        store.Read(store.Version(medium, again.Id)).Image.ToArray().Should().Equal(bytes);
+    }
+
+    /// <summary>
+    ///  A link where a chunk should be, to a folder outside the store, is taken away as a folder is, and what it links to
+    ///  is left as it was.
+    /// </summary>
+    [TestMethod]
+    public void ALinkWhereAChunkShouldBeLeavesWhatItLinksTo()
+    {
+        MediaHistory store = Store(out string root);
+        Guid medium = Guid.NewGuid();
+        byte[] bytes = Bytes(2 * MediaHistory.ChunkSize, seed: 14);
+        HistoryVersion version = store.Add(medium, "Test", Snapshot(bytes), "inserted") ?? throw new InvalidOperationException("No version.");
+        string chunk = Path.Join(root, "Chunks", version.Chunks[1][..2], version.Chunks[1]);
+        string outside = Path.Join(s_root, $"outside-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(outside);
+        File.WriteAllText(Path.Join(outside, "keep.txt"), "keep");
+        File.Delete(chunk);
+        try
+        {
+            Directory.CreateSymbolicLink(chunk, outside);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Assert.Inconclusive($"This system will not make a link: {exception.Message}");
+        }
+
+        _ = store.Add(Guid.NewGuid(), "Test", Snapshot(bytes), "inserted") ?? throw new InvalidOperationException("No version.");
+        store.Read(version).Image.ToArray().Should().Equal(bytes);
+        File.ReadAllText(Path.Join(outside, "keep.txt")).Should().Be("keep");
     }
 
     /// <summary>

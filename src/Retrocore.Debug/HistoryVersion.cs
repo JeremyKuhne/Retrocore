@@ -99,7 +99,23 @@ internal sealed record HistoryVersion(
     /// <param name="when">The time, in UTC.</param>
     /// <returns>The id.</returns>
     internal static string NewId(DateTime when) =>
-        $"{when.ToString("yyyyMMdd'T'HHmmssfff", CultureInfo.InvariantCulture)}-{Convert.ToHexStringLower(Guid.NewGuid().ToByteArray().AsSpan(0, 4))}";
+        $"{IdTime(when)}-{Convert.ToHexStringLower(Guid.NewGuid().ToByteArray().AsSpan(0, 4))}";
+
+    /// <summary>
+    ///  Gets the time past every version's: a manifest's time is before it, so one a millisecond after the newest can
+    ///  be taken and read back, as long as that is before it too.
+    /// </summary>
+    internal static DateTime Latest { get; } = new(9999, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>
+    ///  Gets whether a version can be taken a millisecond after one, at a time still before <see cref="Latest"/>.
+    /// </summary>
+    /// <param name="version">The version.</param>
+    /// <returns>True when it can.</returns>
+    internal static bool CanFollow(HistoryVersion version) => version.When < Latest.AddMilliseconds(-1);
+
+    // The part of an id its time makes: the time to the millisecond.
+    private static string IdTime(DateTime when) => when.ToString("yyyyMMdd'T'HHmmssfff", CultureInfo.InvariantCulture);
 
     /// <summary>
     ///  Writes the manifest as it is kept in the store.
@@ -167,10 +183,14 @@ internal sealed record HistoryVersion(
                 throw new InvalidDataException("Its length is not that of its chunks.");
             }
 
-            // The time is the one its id was made for, and one a version can still be taken a millisecond after, so a
-            // manifest cannot sort as the newest out of its turn, or stop a version being added after it.
-            DateTime when = DateTime.Parse(json.String("when") ?? "", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ToUniversalTime();
-            if (when.Year >= 9999 || !NewId(when).AsSpan(0, 18).SequenceEqual(id.AsSpan(0, 18)))
+            // The time is the one its id was made for, so a manifest sorts as its time does, and before Latest, so
+            // the time a version is taken after it can be read back.
+            DateTime when = DateTime.Parse(
+                json.String("when") ?? "",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
+
+            if (when >= Latest || IdTime(when) != id[..18])
             {
                 throw new InvalidDataException("Its time is not its id's.");
             }

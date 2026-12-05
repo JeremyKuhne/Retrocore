@@ -228,9 +228,10 @@ internal sealed partial class MediaHistory
         }
 
         // A version taken in the same millisecond as the newest (as a fresh build after the last run's disk kept again
-        // as rebuilt), or after the clock went back, still sorts after it.
+        // as rebuilt), or after the clock went back, still sorts after it; unless the newest is as late as a version
+        // can be, as only a hostile file or a clock wildly ahead makes, when it is taken at its own time.
         string id = HistoryVersion.NewId(now);
-        if (newest is not null && string.CompareOrdinal(id, newest.Id) <= 0)
+        if (newest is not null && string.CompareOrdinal(id, newest.Id) <= 0 && HistoryVersion.CanFollow(newest))
         {
             now = newest.When.AddMilliseconds(1);
             id = HistoryVersion.NewId(now);
@@ -283,10 +284,11 @@ internal sealed partial class MediaHistory
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
     internal HistoryVersion? AddAgain(HistoryVersion version, string why)
     {
-        // After the version it takes again, which is the newest, even if the clock went back since.
+        // After the version it takes again, which is the newest, even if the clock went back since; unless it is as late
+        // as a version can be.
         DateTime now = Now;
         string id = HistoryVersion.NewId(now);
-        if (string.CompareOrdinal(id, version.Id) <= 0)
+        if (string.CompareOrdinal(id, version.Id) <= 0 && HistoryVersion.CanFollow(version))
         {
             now = version.When.AddMilliseconds(1);
             id = HistoryVersion.NewId(now);
@@ -524,8 +526,20 @@ internal sealed partial class MediaHistory
 
             ChunkStaged?.Invoke(temporary);
 
-            // A folder where the chunk should be, as damage left, is no chunk: the chunk takes its place.
-            if (Directory.Exists(path)) { Directory.Delete(path, recursive: true); }
+            // A folder where the chunk should be, as damage left, is no chunk: the chunk takes its place. A link to a
+            // folder is removed as a link, leaving what it links to; one another host removed first is gone already.
+            if (Directory.Exists(path))
+            {
+                try
+                {
+                    Directory.Delete(path, recursive: new DirectoryInfo(path).LinkTarget is null);
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    // Gone already.
+                }
+            }
+
             File.Move(temporary, path, overwrite: false);
         }
         catch (IOException) when (File.Exists(path))

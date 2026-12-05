@@ -423,12 +423,13 @@ internal interface IDebugTarget : IDebugMemory
     void SetBasicStatement(int line, int textPointer) => throw new NotSupportedException("This machine has no BASIC.");
 
     /// <summary>
-    ///  Tests whether an address holds the machine's own code now, which a BASIC step into machine code steps over:
-    ///  its ROM, rather than RAM, or the system code it runs from RAM, as the CoCo 3's copy of its ROM, or MBASIC and
-    ///  CP/M on the Kaypro.
+    ///  Tests whether an address is one a BASIC step into machine code steps over now: the machine's ROM, a
+    ///  cartridge's included, rather than RAM, and on some targets more, each saying which: the BBC Micro's I/O pages,
+    ///  the CoCo 3's copy of its ROM in RAM while its map is in place, or MBASIC and CP/M from the BDOS up on the Kaypro
+    ///  while MBASIC runs.
     /// </summary>
     /// <param name="address">The address.</param>
-    /// <returns>Whether it is the machine's ROM or system code.</returns>
+    /// <returns>Whether it is ROM, or what the target counts with it.</returns>
     bool InRom(ushort address) => false;
 
     /// <summary>

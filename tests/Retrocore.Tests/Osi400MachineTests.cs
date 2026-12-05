@@ -130,7 +130,8 @@ public sealed class Osi400MachineTests
 
     /// <summary>
     ///  A guard that the machine never drives the CPU's IRQ, for either CPU, even while the ACIA and the PIA assert
-    ///  theirs: the board leaves both outputs unconnected.
+    ///  theirs: the schematic leaves the ACIA's IRQ unconnected, and the PIA's is taken to be (see
+    ///  <see cref="Osi400Bus"/>).
     /// </summary>
     [TestMethod]
     public void MachineNeverDrivesTheCpuIrq()

@@ -79,8 +79,9 @@ public abstract class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle
     private protected abstract string Id { get; }
 
     /// <summary>
-    ///  RESET, the board's only control: resets the CPU and a fitted PIA, and drops the keys typed that the terminal
-    ///  hasn't sent. RAM, the ACIA and the terminal's screen keep their state.
+    ///  RESET, the board's only control: resets the CPU and a fitted PIA. As on Retrocore's other serial machines, it
+    ///  also drops the keys typed that the terminal hasn't sent, a modeling choice: the terminal is a separate device
+    ///  the reset line doesn't reach. RAM, the ACIA and the terminal's screen keep their state.
     /// </summary>
     public void Reset()
     {

@@ -134,8 +134,8 @@ public sealed class Osi400Bus : IProcessorBus
     };
 
     /// <summary>
-    ///  RESET: the PIA, if fitted, resets with the CPU, and the terminal forgets the keys typed that it hasn't sent,
-    ///  though its screen stays. The 6850 has no reset input, so the ACIA keeps its state until a program writes a master
+    ///  RESET: the PIA, if fitted, resets with the CPU. As a modeling choice shared with Retrocore's other serial
+    ///  machines, the terminal forgets the keys typed that it hasn't sent, though its screen stays. The 6850 has no reset input, so the ACIA keeps its state until a program writes a master
     ///  reset.
     /// </summary>
     /// <remarks>

@@ -23,7 +23,8 @@ public sealed record Osi400Configuration
     ///   9600 baud is the documented range of the board's terminal interfaces: both the 20 mA and RS-232C interfaces
     ///   "are usable from 0 to 9600 baud" (OSI 400 manual, page A-11). The ACIA itself goes faster: the manual says
     ///   rates above 40,000 are possible on the same page, and the <i>Comprehensive Information Package II</i>'s
-    ///   specifications claim up to 100,000, for a link other than a terminal's.
+    ///   specifications claim up to 100,000; the manual's "allowing direct communications with floppy disks, etc." suggests
+    ///   those rates are for links other than a terminal.
     ///  </para>
     /// </remarks>
     public int BaudRate { get; init; } = MaximumBaudRate;

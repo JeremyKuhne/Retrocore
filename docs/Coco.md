@@ -86,7 +86,8 @@ writing one clears those it no longer enables. The horizontal border interrupt f
 the vertical border 21 units (about 12 µs) into the first line of the bottom border, or 13 in the 40 and 80-column
 widths; the keyboard as PIA 0's seven rows, seen as one line, first go low (a key in a column port B strobes, or a
 joystick button), as the GIME's pins see them, where MAME fires as the first key goes down and as the last comes up,
-whatever is strobed; the cartridge on each rising CART edge a ROM pack or the RS-232 Pak gives; and the serial bit as
+whatever is strobed; the cartridge on each rising CART edge a ROM pack gives, or as the RS-232 Pak pulls CART low;
+and the serial bit as
 the serial I/O port's input falls, at each start bit ([Serial ports](#serial-ports)). The timer loads its 12-bit value
 when `$FF94` is written or INIT1's input select changes, and counts from the next cycle: lines (63.7 µs) or 279 ns
 ticks, two each fast cycle. It underflows after the value plus two counts on the 1986 GIME and plus one on the 1987 GIME
@@ -197,11 +198,12 @@ characters given to the port's `Receive` (its `ISerialLine`) arrive as start, da
 `rs232Pak`, is a 6551 ACIA (the shared [`Acia6551`](../src/Retrocore.Machines.Chips/Acia6551.cs)) with a 1.8432 MHz
 crystal at `$FF68-$FF6B`, as [MAME's
 `coco_rs232.cpp`](https://github.com/mamedev/mame/blob/master/src/devices/bus/coco/coco_rs232.cpp) has it. It clocks
-characters at its programmed baud rate, and its interrupt drives CART high, as MAME has it: PIA 1's CB1 (an FIRQ when
-enabled, on the rising edge Color BASIC sets) and, on a CoCo 3, the GIME's cartridge interrupt. The terminal ROM sets
-CB1 for the falling edge instead (`$35`), as the pak's active-low IRQ pulls the CART pin down on the real machine. With
-CART rising here, its FIRQ comes only as the ACIA's interrupt ends; the terminal still gets each character, because
-it also calls its interrupt handler with SWI while it waits for keys and to send. Its modem inputs are held active.
+characters at its programmed baud rate. As the pak's schematic has it, CART is the ACIA's IRQ, active low, with a
+pull-up on the pak: CART is high while the pak is fitted and low while the ACIA interrupts. PIA 1's CB1 sees the fall
+on the falling edge the terminal ROM sets (`$35`), so its FIRQ comes as the interrupt starts, and on a CoCo 3 the GIME's
+cartridge interrupt is raised as CART falls. MAME's `coco_rs232` differs: it drives CART high while the ACIA
+interrupts, so there the ROM's FIRQ comes only as the interrupt ends, and the terminal gets characters from its SWI
+calls instead, losing some at high rates. Its modem inputs are held active.
 RESET resets the ACIA: its command and control registers clear, and a character it was sending or had received unread
 is dropped. The pak decodes its own addresses rather than the
 cartridge port's SCS (`$FF40-$FF5F`), which is how it works in a Multi-Pak beside the disk controller; Retrocore has no
@@ -212,8 +214,9 @@ The pak's 4 KB terminal ROM is the SDK source [`Rs232Pak.asm`](../src/Retrocore.
 or its dump when that is with the other dumps (see [ROMs](#roms)). The ROM is selected by the port's CTS alone and
 takes twelve address lines, the CPU's higher ones not decoded, so it repeats across `$C000-$FEFF`, as in MAME. It
 does not start itself: CART is the ACIA's interrupt, not Q, and the ACIA comes out of reset with its interrupts off,
-so nothing raises CART and BASIC comes up. (Once a program turns the ACIA's interrupts on, a CART rise with CB1's
-interrupt enabled sends BASIC's FIRQ handler through `CARTST` to `$C000`, the ROM's start.) As the [pak's
+so nothing pulls CART low and BASIC comes up. (Once a program turns the ACIA's interrupts on under BASIC, which sets
+CB1 for the rising edge, CART's rise as an interrupt ends sends BASIC's FIRQ handler through `CARTST` to `$C000`, the
+ROM's start.) As the [pak's
 manual](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Deluxe%20RS-232%20Operation%20Manual%20%28Tandy%29.pdf)
 says, `EXEC &HC000` brings up its Protocol Menu, from which BREAK starts the terminal. A ROM pack or the disk controller
 has the slot's ROM space before it, and the pak's ROM is in the slot only when neither is there. That is not quite a

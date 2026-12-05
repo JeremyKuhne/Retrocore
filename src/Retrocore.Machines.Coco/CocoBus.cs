@@ -53,8 +53,8 @@ public sealed partial class CocoBus : IProcessorBus
     private bool _slowAccess;
     private bool _cartLine = true;
 
-    // Whether the RS-232 Pak drove CART high, while its ACIA interrupted, the last cycle it drove CART: it is not
-    // refreshed while a ROM pack that starts itself drives CART instead.
+    // Whether the RS-232 Pak drove CART the last cycle it could: it is not refreshed while a ROM pack that starts
+    // itself drives CART instead.
     private bool _pakCart;
 
     /// <summary>
@@ -463,8 +463,9 @@ public sealed partial class CocoBus : IProcessorBus
         // The serial input reaches the GIME too, which interrupts as it falls, at a start bit.
         if (SerialPort.Tick(TimeUnits, (Pia1.PortAOutput & 0x02) != 0)) { Gime?.Raise(CocoGime.SerialInterrupt); }
 
-        // A ROM pack ties CART to the Q clock, so CB1 sees an edge every cycle; otherwise the RS-232 Pak's ACIA holds
-        // it high while it interrupts, as MAME's coco_rs232 has it, and the GIME sees it rise.
+        // A ROM pack ties CART to the Q clock, so CB1 sees an edge every cycle. The RS-232 Pak's pull-up holds CART
+        // high and its ACIA's IRQ, active low, pulls it down while it interrupts, as the pak's schematic has it: the
+        // pak's ROM sets CB1 for the falling edge, and the GIME sees the fall. (MAME's coco_rs232 drives CART high.)
         Rs232Pak?.Acia.Advance(units);
         if (Cartridge is { Autostart: true })
         {
@@ -474,13 +475,14 @@ public sealed partial class CocoBus : IProcessorBus
         }
         else if (Rs232Pak is not null || _pakCart)
         {
-            // The pak drives CART from wherever it is, so a pack taken out or a pak let go of hands it over cleanly.
-            bool cart = Rs232Pak is { Acia.Interrupt: true };
-            _pakCart = cart;
+            // The pak drives CART from wherever it is, so a pack taken out hands it over cleanly; a pak let go of
+            // leaves it low, as before there was one.
+            bool cart = Rs232Pak is { Acia.Interrupt: false };
+            _pakCart = Rs232Pak is not null;
             if (cart != Pia1.CB1)
             {
                 Pia1.CB1 = cart;
-                if (cart) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
+                if (!cart && _pakCart) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
             }
         }
 
@@ -493,12 +495,13 @@ public sealed partial class CocoBus : IProcessorBus
     /// </summary>
     internal void Reset()
     {
-        // RESET clears the RS-232 Pak's ACIA, which lets CART fall, before PIA 1 resets, so the fall sets no flag.
+        // RESET clears the RS-232 Pak's ACIA, which lets CART rise to the pak's pull-up, before PIA 1 resets, so any
+        // flag the rise sets is cleared.
         Rs232Pak?.Acia.Reset();
-        if (_pakCart && Cartridge is not { Autostart: true })
+        if (Rs232Pak is not null && Cartridge is not { Autostart: true })
         {
-            _pakCart = false;
-            Pia1.CB1 = false;
+            _pakCart = true;
+            Pia1.CB1 = true;
         }
 
         Sam.Reset();

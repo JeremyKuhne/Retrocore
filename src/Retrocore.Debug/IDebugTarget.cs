@@ -423,11 +423,11 @@ internal interface IDebugTarget : IDebugMemory
     void SetBasicStatement(int line, int textPointer) => throw new NotSupportedException("This machine has no BASIC.");
 
     /// <summary>
-    ///  Tests whether an address holds the BASIC interpreter's code now: the machine's ROM, rather than RAM, or a copy
-    ///  of the ROM that the machine runs from RAM, as the CoCo 3 does.
+    ///  Tests whether an address is in the machine's ROM now, rather than RAM, or in the copy of that ROM the machine
+    ///  runs from RAM, as the CoCo 3 does.
     /// </summary>
     /// <param name="address">The address.</param>
-    /// <returns>Whether it is ROM.</returns>
+    /// <returns>Whether it is in the ROM or its copy in RAM.</returns>
     bool InRom(ushort address) => false;
 
     /// <summary>

@@ -86,8 +86,8 @@ variables and `basic` launches of `.colorbasic.bas` files.
    place (blocks `$3C-$3F` at `$8000`), that RAM counts as the interpreter's, for Step Into's machine-code check.
 8. **The tokens.** `CRUNCH20` searches Super Extended BASIC's table after Disk BASIC's, or after Extended BASIC's
    without it, always from `$E2` for its 23 commands and `$FF $A9` for its 5 functions, after Disk BASIC's last
-   function, `$FF $A7`, leaving `$FF $A8` empty. `colorbasic` names every word, the CoCo 3's too; a CoCo 3 crunches its own words, with Disk BASIC's only
-   when the controller is fitted, and the tokens between are empty.
+   function, `$FF $A7`, leaving `$FF $A8` empty. `colorbasic` names every word, the CoCo 3's too; a CoCo 3 crunches
+   its own words, with Disk BASIC's only when the controller is fitted, and the tokens between are empty.
 9. **ON ERR and ON BRK.** `ERROR20` sends an error in a running program to ON ERR's line, so the error is handled.
    ?HR and ?HP are Super Extended BASIC's errors, codes 76 and 78. ON BRK takes BREAK before `STOP`, so the program
    does not stop. Putting BASIC at its prompt turns both off and clears ERNO and ERLIN, as `RSTSTK20` does.

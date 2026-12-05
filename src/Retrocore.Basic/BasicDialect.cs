@@ -297,7 +297,9 @@ public abstract partial class BasicDialect
     ///  the high byte and the token in the low.
     /// </summary>
     /// <param name="token">The token.</param>
-    /// <returns>The word, or null when it is not one of this dialect's tokens.</returns>
+    /// <returns>
+    ///  The word, or null when it is not one of this dialect's tokens, as an empty place in its tables is not.
+    /// </returns>
     public string? Word(int token)
     {
         if (token <= 0xFF) { return Keyword((byte)token); }

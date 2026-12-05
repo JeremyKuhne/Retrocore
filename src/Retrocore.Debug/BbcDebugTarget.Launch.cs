@@ -21,10 +21,12 @@ internal sealed partial class BbcDebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are the dumps in <c>romDirectory</c> (or <c>RETROCORE_BBC_ROMS</c>) under MAME's names:
-    ///   <c>os12.rom</c>, <c>basic2.rom</c>, <c>dnfs120.rom</c> and <c>saa5050</c>, in the directory or its
-    ///   <c>bbcb</c>, <c>bbc_acorn8271</c> and <c>saa5050</c> folders. Without either, or with either blank, the ROMs
-    ///   are built from the SDK's sources; so is any one the directory lacks.
+    ///   The ROMs are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule:
+    ///   <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_BBC_ROMS</c> or the cache's <c>bbc-roms/extract</c>, each
+    ///   holding the dumps under MAME's names: <c>os12.rom</c>, <c>basic2.rom</c>, <c>saa5050</c> and, with the disk
+    ///   interface, <c>dnfs120.rom</c>, in the folder or its <c>bbcb</c> folder, or in their own MAME sets'
+    ///   <c>saa5050</c> and <c>bbc_acorn8271</c> folders. The dumps are a whole set: a folder that lacks one of them
+    ///   runs none of them.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -48,52 +50,20 @@ internal sealed partial class BbcDebugTarget
 
         if (disks.Length > 2) { throw new ArgumentException("The disk interface has two drives, 0 and 1."); }
 
-        // A blank romDirectory, as ${env:RETROCORE_BBC_ROMS} gives when it is not set, names no dumps.
-        string? directory = args.String("romDirectory");
-        if (string.IsNullOrWhiteSpace(directory))
-        {
-            directory = Environment.GetEnvironmentVariable("RETROCORE_BBC_ROMS");
-        }
-
-        if (string.IsNullOrWhiteSpace(directory)) { directory = null; }
-
         string? sdkRoms = args.String("sdkRoms");
         string sdk = BbcSdkModules.SdkDirectory(sdkRoms is null ? null : Path.GetFullPath(sdkRoms));
-        bool built = false;
-        byte[] Dump(string name, string folder, Func<string, Assembler.AssemblyResult> assemble)
-        {
-            if (directory is not null)
-            {
-                foreach (string candidate in (string[])[Path.Join(directory, name), Path.Join(directory, folder, name)])
-                {
-                    if (File.Exists(candidate)) { return File.ReadAllBytes(candidate); }
-                }
-            }
-
-            built = true;
-            return assemble(sdk).Sections[0].Bytes.ToArray();
-        }
-
-        BbcRoms roms;
-        try
-        {
-            roms = new(
-                Dump(MosDump, "bbcb", BbcSdkModules.AssembleMos),
-                Dump(CharacterDump, "saa5050", BbcSdkModules.AssembleCharacters));
-
-            roms.Fit(3, Dump(BasicDump, "bbcb", BbcSdkModules.AssembleBasic));
-            if (diskInterface) { roms.Fit(0, Dump(DnfsDump, "bbc_acorn8271", BbcSdkModules.AssembleDnfs)); }
-        }
-        catch (ArgumentException exception)
-        {
-            throw new ArgumentException($"A ROM in {directory} is the wrong size: {exception.Message}");
-        }
+        (BbcRoms roms, string? directory) = LaunchRoms.Choose(
+            args,
+            "RETROCORE_BBC_ROMS",
+            "bbc-roms/extract",
+            dumps => LoadRoms(dumps, diskInterface),
+            () => BuildRoms(sdk, diskInterface));
 
         BbcMachine machine = new(roms, model, diskInterface);
         BbcDebugTarget target = new(machine)
         {
             FastCassette = args.Bool("fastCassette") ?? true,
-            SdkRoms = built
+            SdkRoms = directory is null
         };
 
         // boot holds SHIFT as the machine starts, as SHIFT-BREAK does, so the filing system boots its disk or tape.
@@ -109,6 +79,50 @@ internal sealed partial class BbcDebugTarget
         }
 
         return target;
+    }
+
+    // MAME's dumps from a folder: the MOS, the character ROM, BASIC in socket 3 and, with the disk interface, the DFS
+    // in socket 0.
+    private static BbcRoms LoadRoms(string directory, bool diskInterface) => LaunchRoms.Load(
+        () =>
+        {
+            try
+            {
+                BbcRoms roms = new(Dump(directory, MosDump, "bbcb"), Dump(directory, CharacterDump, "saa5050"));
+                roms.Fit(3, Dump(directory, BasicDump, "bbcb"));
+                if (diskInterface) { roms.Fit(0, Dump(directory, DnfsDump, "bbc_acorn8271")); }
+                return roms;
+            }
+            catch (ArgumentException exception)
+            {
+                // A chip of the wrong size cannot be read as the chip, so auto falls back from it.
+                throw new InvalidDataException($"A ROM in {directory} is the wrong size: {exception.Message}", exception);
+            }
+        },
+        "MAME's bbcb set");
+
+    // The SDK's build of the same chips.
+    private static BbcRoms BuildRoms(string sdk, bool diskInterface)
+    {
+        BbcRoms roms = new(Built(BbcSdkModules.AssembleMos), Built(BbcSdkModules.AssembleCharacters));
+        roms.Fit(3, Built(BbcSdkModules.AssembleBasic));
+        if (diskInterface) { roms.Fit(0, Built(BbcSdkModules.AssembleDnfs)); }
+        return roms;
+
+        byte[] Built(Func<string, Assembler.AssemblyResult> assemble) => assemble(sdk).Sections[0].Bytes.ToArray();
+    }
+
+    // A chip's dump in the folder, its bbcb folder (MAME's bbcb set, which the tests keep there, holds all four), or
+    // its own set's folder, such as bbc_acorn8271.
+    private static byte[] Dump(string directory, string name, string set)
+    {
+        foreach (string folder in (string[])[directory, Path.Join(directory, "bbcb"), Path.Join(directory, set)])
+        {
+            string candidate = Path.Join(folder, name);
+            if (File.Exists(candidate)) { return File.ReadAllBytes(candidate); }
+        }
+
+        throw new FileNotFoundException($"{name} is missing.", name);
     }
 
     /// <summary>

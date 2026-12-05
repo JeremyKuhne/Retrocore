@@ -409,7 +409,12 @@ internal sealed partial class AtariDebugTarget
         [
             new("model", "Atari", ModelName, "The launch's model: atari800 or atari400."),
             new("cpu", "Processor", pal ? "6502 at 1.77 MHz" : "6502 at 1.79 MHz", "ANTIC takes cycles for its display DMA."),
-            new("rom", "ROMs", RomText(), "The dumps in romDirectory or RETROCORE_ATARI_ROMS; without them, built from the SDK's sources."),
+            new(
+                "rom",
+                "ROMs",
+                RomText(),
+                "MAME's dumps, from romDirectory, RETROCORE_ATARI_ROMS or the cache's atari8-roms folder, or the SDK's "
+                    + "build of the same chips; the launch's roms option chooses."),
             new("memory", "Memory", $"{_machine.Bus.RamSize / 1024} KB", "The launch's ramKilobytes option: 8 to 48 KB."),
             new(
                 "video",

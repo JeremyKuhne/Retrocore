@@ -141,6 +141,121 @@ public sealed class LaunchRomsTests
     }
 
     /// <summary>
+    ///  <c>roms</c> <c>sdk</c> builds the BBC Micro's and the Atari's ROMs from the SDK's sources, even with a
+    ///  <c>romDirectory</c> that, holding no chips, refuses the launch without it, and the Machine view's ROM row says
+    ///  so.
+    /// </summary>
+    [TestMethod]
+    public void SdkForcesTheBuildOnTheBbcAndTheAtari()
+    {
+        string empty = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(empty);
+        try
+        {
+            Action bbc = () => BbcDebugTarget.Launch(Args(empty)).Dispose();
+            bbc.Should().Throw<ArgumentException>().WithMessage("os12.rom is missing; romDirectory needs MAME's bbcb set.");
+            using (BbcDebugTarget target = BbcDebugTarget.Launch(Args(empty, ("roms", "sdk"))))
+            {
+                target.SdkRoms.Should().BeTrue();
+                Value(target.Hardware(), "rom").Should().Be("MOS 1.20, BASIC II, DNFS 1.20, from the SDK's sources");
+            }
+
+            Action atari = () => AtariDebugTarget.Launch(Args(empty)).Dispose();
+            atari.Should().Throw<ArgumentException>().WithMessage("co12399b.rom is missing; romDirectory needs MAME's a800 set.");
+            using (AtariDebugTarget target = AtariDebugTarget.Launch(Args(empty, ("roms", "sdk"))))
+            {
+                target.SdkRoms.Should().BeTrue();
+                Value(target.Hardware(), "rom").Should().Be(
+                    "OS rev. B, floating point, Atari BASIC rev. C, from the SDK's sources");
+            }
+        }
+        finally
+        {
+            Directory.Delete(empty);
+        }
+    }
+
+    /// <summary>
+    ///  The BBC Micro's and the Atari's dumps are a whole set, which a named folder must hold: a chip it lacks, or one
+    ///  of the wrong size, refuses the launch rather than mixing in the SDK's build. The 810's firmware, the drive's,
+    ///  is found beside the dumps whatever <c>roms</c> says.
+    /// </summary>
+    [TestMethod]
+    public void TakesWholeSetsOnTheBbcAndTheAtari()
+    {
+        string root = Path.Join(Path.GetTempPath(), $"retrocore-roms-{Guid.NewGuid():N}");
+        string bbc = Path.Join(root, "bbc");
+        string atari = Path.Join(root, "atari");
+        string a800 = Path.Join(atari, "a800");
+        Directory.CreateDirectory(Path.Join(bbc, "bbcb"));
+        Directory.CreateDirectory(Path.Join(bbc, "saa5050"));
+        Directory.CreateDirectory(a800);
+        Directory.CreateDirectory(Path.Join(atari, "atari810"));
+        try
+        {
+            // MAME's layout: the bbcb set's MOS and BASIC, and the SAA5050's own set; no DFS.
+            File.WriteAllBytes(Path.Join(bbc, "bbcb", "os12.rom"), new byte[16384]);
+            File.WriteAllBytes(Path.Join(bbc, "bbcb", "basic2.rom"), new byte[16384]);
+            File.WriteAllBytes(Path.Join(bbc, "saa5050", "saa5050"), new byte[960]);
+            Action dfs = () => BbcDebugTarget.Launch(Args(bbc)).Dispose();
+            dfs.Should().Throw<ArgumentException>().WithMessage("dnfs120.rom is missing; romDirectory needs MAME's bbcb set.");
+            using (BbcDebugTarget target = BbcDebugTarget.Launch(Args(bbc, ("diskInterface", false))))
+            {
+                target.SdkRoms.Should().BeFalse("the folder holds the set without the DFS");
+            }
+
+            File.WriteAllBytes(Path.Join(bbc, "bbcb", "os12.rom"), new byte[100]);
+            Action wrong = () => BbcDebugTarget.Launch(Args(bbc, ("diskInterface", false))).Dispose();
+            wrong.Should().Throw<ArgumentException>()
+                .WithMessage("romDirectory's chips cannot be read: A ROM in * is the wrong size: *");
+
+            File.WriteAllBytes(Path.Join(a800, "co12399b.rom"), new byte[2048]);
+            File.WriteAllBytes(Path.Join(a800, "co12499b.rom"), new byte[4096]);
+            File.WriteAllBytes(Path.Join(a800, "co14599b.rom"), new byte[4096]);
+            File.WriteAllBytes(Path.Join(atari, "atari810", "810rom_b.bin"), new byte[2048]);
+            using (AtariDebugTarget target = AtariDebugTarget.Launch(
+                Args(atari, ("basicCartridge", "none"), ("diskDrives", 1))))
+            {
+                target.SdkRoms.Should().BeFalse();
+                Value(target.Hardware(), "disk").Should().Be("1 × 810, firmware rev. ?", "the 810's firmware is beside a800");
+            }
+
+            // roms sdk builds the machine's chips; the drive still finds its own.
+            using (AtariDebugTarget target = AtariDebugTarget.Launch(Args(atari, ("roms", "sdk"), ("diskDrives", 1))))
+            {
+                target.SdkRoms.Should().BeTrue();
+                Value(target.Hardware(), "disk").Should().Be("1 × 810, firmware rev. ?");
+            }
+
+            Action pal = () => AtariDebugTarget.Launch(Args(atari, ("video", "pal"))).Dispose();
+            pal.Should().Throw<ArgumentException>().WithMessage("* is missing; romDirectory needs MAME's a800pal set.");
+            File.WriteAllBytes(Path.Join(a800, "co14599b.rom"), new byte[100]);
+            Action truncated = () => AtariDebugTarget.Launch(Args(atari)).Dispose();
+            truncated.Should().Throw<ArgumentException>()
+                .WithMessage("romDirectory's chips cannot be read: co14599b.rom is 100 bytes, not 4096.");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    // A launch's arguments with the sound off, on the dumps in a folder.
+    private static JsonObject Args(string romDirectory, params (string Name, JsonNode Value)[] more)
+    {
+        JsonObject args = new()
+        {
+            ["romDirectory"] = romDirectory,
+            ["sound"] = "off"
+        };
+
+        foreach ((string name, JsonNode value) in more) { args[name] = value; }
+        return args;
+    }
+
+    private static string Value(IReadOnlyList<HardwareRow> rows, string id) => rows.Single(row => row.Id == id).Value;
+
+    /// <summary>
     ///  <c>roms</c> <c>sdk</c> builds each Commodore's ROMs from the SDK's sources, even with a <c>romDirectory</c> that,
     ///  holding no chips, refuses the launch without it, and the Machine view's ROM row says so.
     /// </summary>

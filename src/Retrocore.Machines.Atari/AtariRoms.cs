@@ -67,6 +67,7 @@ public sealed class AtariRoms
     /// </param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="FileNotFoundException">A chip is missing.</exception>
+    /// <exception cref="InvalidDataException">A chip is the wrong size.</exception>
     public static AtariRoms LoadFromDirectory(string directory, char revision = 'B', string? diskDriveDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(directory);
@@ -79,14 +80,22 @@ public sealed class AtariRoms
                 : [Path.Join(directory, "co12499b.rom"), Path.Join(directory, "co14599b.rom")];
 
         byte[] image = new byte[Size];
-        File.ReadAllBytes(fp).CopyTo(image, 0);
-        File.ReadAllBytes(os[0]).CopyTo(image, 0x0800);
-        File.ReadAllBytes(os[1]).CopyTo(image, 0x1800);
+        Chip(fp, 0x0800).CopyTo(image, 0);
+        Chip(os[0], 0x1000).CopyTo(image, 0x0800);
+        Chip(os[1], 0x1000).CopyTo(image, 0x1800);
 
         string beside = Path.Join(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory))), "atari810");
         byte[]? drive = Atari810Firmware.LoadFromDirectory(diskDriveDirectory ?? beside)
             ?? Atari810Firmware.LoadFromDirectory(directory);
 
         return new(image, drive);
+
+        static byte[] Chip(string path, int size)
+        {
+            byte[] chip = File.ReadAllBytes(path);
+            return chip.Length == size
+                ? chip
+                : throw new InvalidDataException($"{Path.GetFileName(path)} is {chip.Length} bytes, not {size}.");
+        }
     }
 }

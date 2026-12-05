@@ -915,12 +915,15 @@ read. The 64 used to run each of its cycles before the drive cycles due by its e
 up to a cycle early, and both read the bus as it stood at the end of their cycles rather than when their ports sample
 it. About a quarter of the loader's first bytes came through wrong (125 of 514), and it never got past its V-MAX!
 screen.
-- Now a drive's cycle runs before the 64's when its access lands first, each access landing at the end of its
-  processor's cycle on a clock the bus keeps for both, and CIA 2's port A and VIA 1's port B read the lines as they
-  were half a cycle before their access (`SerialBus.SampledBy`), as a 6502 family chip samples its pins, going back
-  past each later change the bus keeps (its last four), with the reader's own pulls, which its pins drive, as they
-  are. The drive's ATN acknowledge (the XOR gate) isn't clocked, so it follows the bus as it is. The VIC-20 never
-  sets the read time, so its reads are unchanged.
+- Now a drive's cycle runs before the 64's when its access lands at or before the 64's, each access landing at the end
+  of its processor's cycle on a clock the bus keeps for both, and CIA 2's port A and VIA 1's port B read the lines as
+  they were half a cycle before their access (`SerialBus.SampledBy`), as a 6502 family chip samples its pins, going back
+  past each later change the bus keeps (its last four), with the reader's own pulls, which its pins drive, as they are.
+  The drive's ATN acknowledge (the XOR gate) isn't clocked, so it follows the bus as it is. The VIC-20 never sets the
+  read time, so its reads are unchanged.
+- Left: the XOR gate's pull is stamped with its drive's access, so with two drives, one running in the same
+  microsecond sees the other's answer to a change of ATN a cycle late. It matters only when their ATNA differ. The
+  bus working out the gates itself from ATN as it changes would fix it, and would change the VIC-20's drives too.
 - Defender of the Crown loads to Cinemaware's title (`DefenderOfTheCrownLoads`), and Rambo III's PAL first side to its
   attract mode with its score table whole (`RamboIiiLoadsItsScoreTable`), whose first rank came through lost before.
   Both fail on the old timing. The earlier survey ran Rambo III's NTSC disk on PAL.

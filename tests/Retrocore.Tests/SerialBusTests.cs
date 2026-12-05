@@ -154,6 +154,36 @@ public class SerialBusTests
     }
 
     /// <summary>
+    ///  The bus keeps its last four changes: a read before all four sees the lines as they were before the oldest,
+    ///  and a read older still sees no further back.
+    /// </summary>
+    [TestMethod]
+    public void SampledGoesBackFourChanges()
+    {
+        SerialBus bus = new();
+        SerialPort computer = bus.Attach();
+        SerialPort listener = bus.Attach();
+        SerialLines[] lines = [SerialLines.Atn, SerialLines.Clock, SerialLines.Data, SerialLines.Srq, SerialLines.Atn];
+        for (int change = 0; change < lines.Length; change++)
+        {
+            bus.Time = 100 * (change + 1);
+            computer.Low = lines[change];
+        }
+
+        // The changes at 200, 300, 400 and 500 are kept; the one at 100, to ATN, is not.
+        bus.ReadTime = 450;
+        bus.SampledBy(listener).Should().Be(SerialLines.Srq, "one change came after the read");
+        bus.ReadTime = 350;
+        bus.SampledBy(listener).Should().Be(SerialLines.Data, "two changes came after the read");
+        bus.ReadTime = 250;
+        bus.SampledBy(listener).Should().Be(SerialLines.Clock, "three changes came after the read");
+        bus.ReadTime = 150;
+        bus.SampledBy(listener).Should().Be(SerialLines.Atn, "four changes came after the read");
+        bus.ReadTime = 50;
+        bus.SampledBy(listener).Should().Be(SerialLines.Atn, "the change at 100 is past what the bus keeps");
+    }
+
+    /// <summary>
     ///  A device sees its own pulls at once, as its pins drive the line, even one stamped after its read time, while
     ///  another device's later change stays unseen.
     /// </summary>
@@ -191,7 +221,7 @@ public class SerialBusTests
         bus.ReadTime = 100;
         bus.SampledBy(listener).Should().Be(SerialLines.Atn);
 
-        // As far back as the clock goes, the change moves with it, and the slots it never used don't wrap round.
+        // As far back as the clock goes, the change moves with it.
         bus.ReadTime = long.MaxValue;
         bus.Rebase(long.MaxValue);
         bus.ReadTime.Should().Be(long.MaxValue, "no read time stays none");

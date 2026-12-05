@@ -238,7 +238,9 @@ public sealed class Cbm1541
         if (Via1.CA1 != atn) { Via1.CA1 = atn; }
         LookAtVias();
 
-        // The XOR gate isn't clocked: it follows ATN on the bus as it is now.
+        // The XOR gate isn't clocked: it follows ATN on the bus as it is now. Its pull is stamped with this cycle's
+        // access, though, so another drive running in the same microsecond, which samples before that, sees this one's
+        // answer to a change of ATN a cycle late; each drive sees its own at once.
         UpdateBusOutputs((_bus.Low & SerialLines.Atn) != 0);
     }
 

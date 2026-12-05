@@ -22,7 +22,8 @@ public sealed class SerialBus
 
     // The last few changes, newest at _newest: when each came, and the lines just before it, so a read made before
     // them sees the lines as they were (SampledBy). Within half a cycle of either processor at most one change from
-    // the 64 and one from the drives' access come, so four is room to spare.
+    // the 64 and one from the drives' access come, so four is room to spare; a read older than all four would see
+    // the lines as they were before the oldest.
     private const int History = 4;
     private readonly long[] _changedAt = [long.MinValue, long.MinValue, long.MinValue, long.MinValue];
     private readonly SerialLines[] _before = new SerialLines[History];

@@ -235,7 +235,7 @@ their respective copyright holders and are not distributed in this repository.
 
    Character glyph patterns in src/Retrocore.Machines.Coco/CocoCharacterSet.cs (MC6847/MC6847T1),
    src/Retrocore.Machines.Coco/GimeCharacterSet.cs (CoCo 3 GIME), and
-   src/Retrocore.Machines.Altair/AltairTerminalFont.cs follow MAME 0.289's mc6847.cpp and gime.cpp.
+   src/Retrocore.Machines.Chips/SerialTerminalFont.cs follow MAME 0.289's mc6847.cpp and gime.cpp.
 
    BSD-3-Clause License
 

@@ -170,6 +170,7 @@ public sealed class Osi400DebugTargetTests
         target.IsInstructionBoundary.Should().BeTrue();
         target.ProgramCounter.Should().Be(0x1FE0);
         target.CallStack.ReturnTarget().Should().Be(((ushort)0x0200, 0x01FF));
+        target.CallStack.Depth().Should().Be(1, "the HALT hold moves no stack, so the NMI is the only call");
     }
 
     /// <summary>

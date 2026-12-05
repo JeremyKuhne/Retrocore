@@ -50,7 +50,8 @@ internal sealed partial class MediaHistory
     private const string Manifest = ".json";
 
     // The most a manifest or medium.json read back may hold. The largest manifest the store writes, of a snapshot of
-    // 2 GB, names 524,288 chunks in under 40 MB; a file larger than this is damaged, and is not read whole.
+    // 2 GiB less a byte, names 524,288 chunks in under 40 MB; a file larger than this is damaged, and is not read
+    // whole.
     private const int MostJsonBytes = 64 * 1024 * 1024;
 
     // How long a writer waits for the store lock, and how often it looks meanwhile.
@@ -522,6 +523,9 @@ internal sealed partial class MediaHistory
             }
 
             ChunkStaged?.Invoke(temporary);
+
+            // A folder where the chunk should be, as damage left, is no chunk: the chunk takes its place.
+            if (Directory.Exists(path)) { Directory.Delete(path, recursive: true); }
             File.Move(temporary, path, overwrite: false);
         }
         catch (IOException) when (File.Exists(path))
@@ -621,7 +625,7 @@ internal sealed partial class MediaHistory
 
     private string MediumPath(Guid medium) => Path.Join(MediumFolder(medium), MediumFile);
 
-    // A chunk's file. Only a SHA-256 names one, so a name read from a manifest never leads out of Chunks\.
+    // A chunk's file. Only a SHA-256 names one, so a name read from a manifest never leads out of the Chunks folder.
     private string ChunkPath(string chunk) => HistoryVersion.IsHash(chunk)
         ? Path.Join(Root, ChunksFolder, chunk[..2], chunk)
         : throw new InvalidDataException($"{chunk} is not a chunk's name.");

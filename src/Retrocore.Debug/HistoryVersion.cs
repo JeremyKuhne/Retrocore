@@ -167,11 +167,19 @@ internal sealed record HistoryVersion(
                 throw new InvalidDataException("Its length is not that of its chunks.");
             }
 
+            // The time is the one its id was made for, and one a version can still be taken a millisecond after, so a
+            // manifest cannot sort as the newest out of its turn, or stop a version being added after it.
+            DateTime when = DateTime.Parse(json.String("when") ?? "", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ToUniversalTime();
+            if (when.Year >= 9999 || !NewId(when).AsSpan(0, 18).SequenceEqual(id.AsSpan(0, 18)))
+            {
+                throw new InvalidDataException("Its time is not its id's.");
+            }
+
             JsonObject? image = json["image"] as JsonObject;
             return new(
                 id,
                 Guid.ParseExact(json.String("medium") ?? "", "N"),
-                DateTime.Parse(json.String("when") ?? "", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ToUniversalTime(),
+                when,
                 json.String("why") ?? "",
                 json.String("type") ?? throw new InvalidDataException("It names no type."),
                 json.String("kind") ?? throw new InvalidDataException("It names no kind."),

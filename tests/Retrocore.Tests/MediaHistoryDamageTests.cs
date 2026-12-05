@@ -48,7 +48,7 @@ public sealed class MediaHistoryDamageTests
     public static void Cleanup() => Directory.Delete(s_root, recursive: true);
 
     /// <summary>
-    ///  Gets the damaged manifests: each a name and how to make it from a good one's JSON, as UTF-8 bytes.
+    ///  Gets the damaged manifests' names, each a key of the cases, which make the damaged file from a good manifest.
     /// </summary>
     public static IEnumerable<object[]> DamagedManifests => Manifests.Select(entry => new object[] { entry.Key });
 
@@ -140,8 +140,8 @@ public sealed class MediaHistoryDamageTests
 
     /// <summary>
     ///  A damaged manifest is told as unreadable, not taken for a version and not a failure: the good version beside it
-    ///  lists, sizes, reads back and is restored, a new version is added, thinning and clearing go on, and the good
-    ///  version's chunks are never collected while it names them.
+    ///  lists, sizes and reads back as a restore reads it, a new version is added, thinning and clearing go on, and
+    ///  the good version's chunks are never collected while it names them.
     /// </summary>
     /// <param name="damage">The damage, by name.</param>
     [TestMethod]
@@ -315,6 +315,56 @@ public sealed class MediaHistoryDamageTests
         Action read = () => store.Read(version);
         read.Should().Throw<InvalidDataException>().WithMessage("1 of the 2 parts*");
         store.Versions(medium).Should().ContainSingle();
+    }
+
+    /// <summary>
+    ///  A manifest whose time is not its id's, or is too late for a version to be taken after it, is unreadable: it
+    ///  is not taken for the newest, so versions are still added after the good ones and taken again.
+    /// </summary>
+    /// <param name="id">The manifest's id, which is also its file's name.</param>
+    /// <param name="when">Its time.</param>
+    [TestMethod]
+    [DataRow("99991231T235959999-ffffffff", "9999-12-31T23:59:59.9990000Z")]
+    [DataRow("99991231T235959999-ffffffff", "9999-12-31T23:59:59.9999999Z")]
+    [DataRow("99991231T235959999-ffffffff", "2020-01-01T00:00:00.0000000Z")]
+    [DataRow("20200101T000000000-0000dead", "9999-12-31T23:59:59.9999999Z")]
+    [DataRow("20200101T000000000-0000dead", "2020-01-01T00:00:00.0010000Z")]
+    public void AManifestWhoseTimeIsNotItsIdsIsUnreadable(string id, string when)
+    {
+        MediaHistory store = Store(out string root);
+        Guid medium = Guid.NewGuid();
+        HistoryVersion good = store.Add(medium, "Test", Snapshot(Bytes(100, seed: 9)), "inserted") ?? throw new InvalidOperationException("No version.");
+        JsonObject manifest = Template(medium);
+        manifest["id"] = id;
+        manifest["when"] = when;
+        File.WriteAllBytes(Path.Join(root, "Media", $"{medium:N}", id + ".json"), Text(manifest));
+
+        List<string> unreadable = [];
+        store.Versions(medium, unreadable).Select(version => version.Id).Should().Equal(good.Id);
+        unreadable.Should().ContainSingle();
+        HistoryVersion newer = store.Add(medium, "Test", Snapshot(Bytes(100, seed: 10)), "checkpoint") ?? throw new InvalidOperationException("No version.");
+        store.AddAgain(newer, "rebuilt").Should().NotBeNull();
+        store.Versions(medium).Should().HaveCount(3);
+    }
+
+    /// <summary>
+    ///  A folder where a chunk should be is taken away when a version that has the chunk is added, so the version is
+    ///  kept, and the one it was gone from reads back again.
+    /// </summary>
+    [TestMethod]
+    public void AFolderWhereAChunkShouldBeIsReplacedByTheChunk()
+    {
+        MediaHistory store = Store(out string root);
+        Guid medium = Guid.NewGuid();
+        byte[] bytes = Bytes(2 * MediaHistory.ChunkSize, seed: 11);
+        HistoryVersion version = store.Add(medium, "Test", Snapshot(bytes), "inserted") ?? throw new InvalidOperationException("No version.");
+        string chunk = Path.Join(root, "Chunks", version.Chunks[1][..2], version.Chunks[1]);
+        File.Delete(chunk);
+        Directory.CreateDirectory(Path.Join(chunk, "inside"));
+
+        HistoryVersion again = store.Add(Guid.NewGuid(), "Test", Snapshot(bytes), "inserted") ?? throw new InvalidOperationException("No version.");
+        store.Read(again).Image.ToArray().Should().Equal(bytes);
+        store.Read(version).Image.ToArray().Should().Equal(bytes);
     }
 
     /// <summary>

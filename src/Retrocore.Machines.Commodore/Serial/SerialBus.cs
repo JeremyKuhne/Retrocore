@@ -86,7 +86,8 @@ public sealed class SerialBus
         SerialLines low = SerialLines.None;
         foreach (SerialPort port in _ports) { low |= port.Low; }
 
-        // The gates aren't clocked: each follows ATN as it is now, pulling DATA while ATN held and ATNA differ.
+        // The gates aren't clocked: each follows ATN as it is now, pulling DATA while its ATNA differs from whether ATN
+        // is held.
         if ((low & SerialLines.Data) == 0)
         {
             bool atn = (low & SerialLines.Atn) != 0;

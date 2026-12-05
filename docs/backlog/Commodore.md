@@ -971,13 +971,15 @@ saw the other's answer to a change of ATN a cycle late, when nothing else held D
 answer only from its next cycle.
 - Now the bus works the gates out itself whenever the lines or a drive's ATNA change: a port made with
   `SerialBus.Attach(answersAtn: true)` carries ATNA (`SerialPort.AtnAcknowledge`), and `SerialBus.Update` adds DATA
-  while ATN held and some gate's ATNA differ. A gate's answer to ATN is stamped with the access that changed ATN, and
-  to ATNA with the drive's own, so every device, the drive itself included, sees it as the lines change. The drive
-  carries VIA 1's PB1, PB3 and PB4 to its port together (`SerialPort.Drive`), only when VIA 1's outputs change, no
-  longer every cycle.
-- `SerialBusTests.DrivesSeeEachOthersAtnAcknowledgeAtOnce`: two drives on a bus, on a ROM of its own that sets ATNA on
-  drive 9 only, each running first in turn: each sees ATN pulled and drive 8's answer together, and ATN let go and
-  drive 9's answer together, in the microsecond whose sample follows the change. It fails on `main`'s code.
+  while some gate's ATNA differs from whether ATN is held. A gate's answer to ATN is stamped with the access that
+  changed ATN, and to ATNA with the drive's own, so every device, the drive itself included, sees it as the lines
+  change. The drive carries VIA 1's PB1, PB3 and PB4 to its port together (`SerialPort.Drive`), only when VIA 1's
+  outputs change, no longer every cycle.
+- `SerialBusTests`, on a drive ROM of their own that sets ATNA from the device number:
+  `AtnAcknowledgeAnswersAsAtnChanges` has a port without a gate sample the bus at the drive's read time, in the
+  microsecond after ATN changes, and see the gate's answer with ATN, both ways (drive 8, ATNA clear, answers ATN pulled;
+  drive 9, ATNA set, answers it let go); `DrivesSeeAtnAndItsAcknowledgeTogether` has two drives with ATNA clear, each
+  running first in turn, see ATN pulled and DATA held together. Both fail on `main`'s code.
 - The VIC-20's drives change too: the VIC-20 doesn't set the bus's times, so its reads see the lines as they are, and
   a drive's answer is now on the bus as soon as the VIC-20's VIA changes ATN, not from the drive's next microsecond.
   The kernal waits a millisecond after pulling ATN before it looks at DATA, so it sees no difference.

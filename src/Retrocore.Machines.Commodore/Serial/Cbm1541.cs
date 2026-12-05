@@ -19,9 +19,9 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///  <para>
 ///   VIA 1 (<c>$1800</c>) is the bus: PB0 reads DATA, PB1 pulls it, PB2 reads CLK, PB3 pulls it, PB4 is ATNA, PB5
 ///   and PB6 read the device number's jumpers, and PB7 and CA1 read ATN, whose rise (the line falling) interrupts.
-///   The bus's inputs are inverted, so a 1 is a line held low. While ATN is held and ATNA has not followed it, an
-///   XOR gate pulls DATA, so every device answers ATN in hardware; the bus works the gate out from ATN and ATNA as
-///   either changes (<see cref="SerialPort.AnswersAtn"/>).
+///   The bus's inputs are inverted, so a 1 is a line held low. While ATNA differs from whether ATN is held, set with
+///   ATN let go or clear with it held, an XOR gate pulls DATA, so every device answers ATN in hardware; the bus works
+///   the gate out from ATN and ATNA as either changes (<see cref="SerialPort.AnswersAtn"/>).
 ///  </para>
 ///  <para>
 ///   VIA 2 (<c>$1C00</c>) is the disk: port A is the gate array's byte, PB0 and PB1 the stepper's phases, PB2 the

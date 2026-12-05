@@ -39,15 +39,18 @@ IrqHandler = $01C0
 HardDiskBoot = $FD00
 
 ;; The serial monitor's routine that waits for a key from the terminal, echoes it, and returns with carry set.
+;; Also: INCH (OSIPM)
 ReadCharacter = $FE00
 
 ;; The PROM monitor's second byte: 0 for the serial monitor, whose first instruction reads <AciaControl>.
 MonitorSecondByte = $FE01
 
 ;; The serial monitor's routine that sends A to the terminal.
+;; Also: OUTCH (OSIPM)
 WriteCharacter = $FE0B
 
-;; A video system's monitor's routine that waits for a key from the keyboard.
+;; A video system's monitor's (the 65V's) routine that waits for a key from the keyboard.
+;; Also: INPUT (OSIPM)
 ReadKeyboard = $FEED
 
 ;; The PROM monitor's copy of the reset vector, the address it starts at.

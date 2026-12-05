@@ -9,7 +9,7 @@ namespace Retrocore.Tests;
 
 /// <summary>
 ///  Verifies the native sources for Ohio Scientific's PROMs: the 6502's 65A serial monitor and H/D/M boot PROM, and the
-///  6800's 68A2 serial monitor.
+///  6800's 68A2 serial monitor and the 68A 8K it was moved from.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -68,12 +68,34 @@ public sealed class OsiRomSourceTests
         CompareWithImage("68A2.bin", monitor);
     }
 
-    private static byte[] Build(string name, string cpu, int origin)
+    /// <summary>
+    ///  With <c>MONITOR_PAGE</c> $FE, the same source builds the 68A 8K at $FE00, which the 68A2 moves to $FF00. The
+    ///  digest is of the build that matches, byte for byte, the listing in OSI's <i>OSI 68A 8K PROM Monitor</i>
+    ///  (OSI68A in the bibliography), page 4.
+    /// </summary>
+    [TestMethod]
+    public void M6800MonitorAtFE00MatchesOsisListing()
+    {
+        Dictionary<string, long> symbols = new()
+        {
+            ["MONITOR_PAGE"] = 0xFE
+        };
+
+        byte[] monitor = Build("Monitor68A2.asm", "M6800", 0xFE00, symbols);
+        Hash(monitor).Should().Be("068C3DFE70EDD31CEE80844066A72B37C0098298FCDCB552EBC19E326B7B4E29");
+
+        // The listing's first and last rows.
+        monitor.AsSpan(0, 8).ToArray().Should().Equal(0x7E, 0xFE, 0xD3, 0x47, 0x24, 0xFA, 0xB6, 0xFC);
+        monitor.AsSpan(0xF8).ToArray().Should().Equal(0xFE, 0xA8, 0xFE, 0xA8, 0x1F, 0xE0, 0xFE, 0xE7);
+    }
+
+    private static byte[] Build(string name, string cpu, int origin, IReadOnlyDictionary<string, long>? symbols = null)
     {
         string path = Path.GetFullPath(Path.Join(Inputs, name));
         AssemblyOptions options = new(cpu, origin, PromSize)
         {
-            SourceResolver = new FileAssemblySourceResolver()
+            SourceResolver = new FileAssemblySourceResolver(),
+            PredefinedSymbols = symbols ?? new Dictionary<string, long>()
         };
 
         AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(path), path), options);

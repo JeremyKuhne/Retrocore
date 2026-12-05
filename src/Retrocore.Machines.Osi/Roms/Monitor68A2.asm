@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; OHIO SCIENTIFIC 68A2 SERIAL MONITOR ($FF00-$FFFF)
+;; OHIO SCIENTIFIC 68A2 SERIAL MONITOR ($FF00-$FFFF), AND THE 68A 8K ($FE00-$FEFF)
 ;;
 ;; The PROM monitor of Ohio Scientific's serial systems with a Motorola 6800 CPU, the 6800's counterpart of the 65A
 ;; (Monitor65A.asm), with the same terminal ACIA at $FC00 and the same commands. Reset sets up the ACIA, sends a
@@ -14,13 +14,29 @@
 ;; dump is taken as the next command. Rubout ($7F), which paper tape uses as padding, is ignored.
 ;;
 ;; A program can take over the monitor's input: with <InputHookOn> not zero, <InputCharacter> jumps to <InputHook>
-;; in RAM instead of reading the ACIA. Power-on turns the hook off.
+;; in RAM instead of reading the ACIA, such as OSI's paper tape reader routine. Power-on turns the hook off.
 ;;
-;; IRQ and SWI start the monitor again, and NMI goes to <NmiHandler> in RAM. The jump at $FFF7, which only power-on
-;; reaches, shares its address with the IRQ vector.
+;; G leaves the program's stack pointer at $1F2F, the top of the register image, so a program that runs an SWI with its
+;; stack as G left it pushes its registers back into the image, and SWI's vector starts the monitor again: OSI calls it
+;; a breakpoint. IRQ starts the monitor too, and NMI goes to <NmiHandler> in RAM. The jump at $FFF7 ($FEF7 in the
+;; 68A 8K), which only power-on reaches, shares its address with the IRQ vector.
+;;
+;; The 68A2 is the 68A 8K monitor moved from $FE00 to $FF00. OSI's manual
+;; ([OSI68A](https://osi.marks-lab.com/reference/files/OSI%2068A%208K%20PROM%20Monitor.pdf)) describes the 68A 8K and
+;; lists it, and says only the addresses differ. On a Model 400 Superboard the one PROM socket answers at both $FE00
+;; and $FF00, so either build works there. Its names for the routines, the ones MIKBUG's routines have, are each
+;; definition's Also. Two of its statements don't match the PROM: it lists $1F30-$1F31 as the stack pointer G
+;; loads, which no code reads, and gives IRQ's vector as $1FD0, where its own listing has $FEA8.
+;;
+;; MONITOR_PAGE selects the build: $FF, the default, for the 68A2, or $FE for the 68A 8K.
 ;;
 ;; Maintained by hand, with names for what the code does. OsiRomSourceTests check that it assembles byte-identically
-;; to the PROM image 68A2.bin.
+;; to the PROM image 68A2.bin, and pin the 68A 8K build, which matches the listing in OSI's manual.
+
+.ifndef MONITOR_PAGE
+MONITOR_PAGE = $FF
+.endif
+.assert (MONITOR_PAGE = $FE) | (MONITOR_PAGE = $FF), "MONITOR_PAGE is $FE (68A 8K) or $FF (68A2)."
 
 .cpu M6800
 .include <ascii.inc>
@@ -30,7 +46,8 @@
 ; Hardware
 
 ;; The PIA at $F700's port A (or its direction register), which power-on makes all inputs. The monitor does not
-;; read it.
+;; read it; OSI's paper tape reader routine for <InputHook> does, with bits 0-6 the character and bit 7 the sprocket
+;; hole. On a Model 500 board the same PIA's other port drives address lines A16 and A17.
 ;; See: <PiaControlA>
 PiaPortA = $F700
 
@@ -62,8 +79,10 @@ ProgramCounter = $1F2E
 ;; The address a load or dump starts at, high byte first.
 Address = $1F34
 
-;; Where <InputCharacter> goes while <InputHookOn> is not zero. It must return the character in A and keep B and X,
-;; as <ReadHexByte> and <Load> rely on <InputCharacter> doing.
+;; Where <InputCharacter> goes while <InputHookOn> is not zero, by a JMP, so the return address is
+;; <InputCharacter>'s caller's. The routine gets a character into A, then jumps to <EchoKey::Mask> to have it checked
+;; and echoed, or returns it itself. Either way it must keep B and X, as <ReadHexByte> and <Load> rely on
+;; <InputCharacter> doing.
 InputHook = $1FB0
 
 ;; Not zero to send <InputCharacter> to <InputHook>.
@@ -90,14 +109,15 @@ COMMAND_RESTART = 'R'
 ;; The characters between '9' and 'A', which a hex letter is moved across: down when read, up when printed.
 LETTER_GAP = 'A' - '9' - 1
 
-    .org $FF00
+    .org MONITOR_PAGE * $100
 
 ;; Waits for a character from the terminal, or the input hook, and echoes it.
 ;; Out: A = the character, with bit 7 clear
+;; Also: INCH (OSI68A), INEEE (OSI68A)
 .proc InputCharacter
     jmp ChooseInput
 
-    ; Three bytes no code reaches: they read as asra and a bcc back to $FF00.
+    ; Three bytes no code reaches: they read as asra and a bcc back to the PROM's first byte.
     .byte $47, $24, $FA
 .endproc
 
@@ -106,6 +126,10 @@ LETTER_GAP = 'A' - '9' - 1
 ;; Keeps: B, X
 .proc EchoKey
     ldaa AciaData
+
+    ;; Where an input hook's routine sends the character it has in A, to have bit 7 cleared, rubout skipped and the
+    ;; character echoed.
+    Mask:
     anda #$7F
     cmpa #Ascii::DEL
     beq InputCharacter
@@ -115,6 +139,7 @@ LETTER_GAP = 'A' - '9' - 1
 ;; Reads keys until a hex digit comes, starting the monitor again for an R.
 ;; Out: A = the digit, its low four bits the value: '0' to '9', or 'A' to 'F' moved down to follow '9'
 ;; Keeps: B, X
+;; Also: INHEX (OSI68A)
 .proc ReadHexDigit
     bsr InputCharacter
     cmpa #COMMAND_RESTART
@@ -149,6 +174,7 @@ LETTER_GAP = 'A' - '9' - 1
 
 ;; Reads four hex digits into <Address> and X.
 ;; Out: X = the address, A = its low byte
+;; Also: BADDR (OSI68A)
 .proc ReadAddress
     bsr ReadHexByte
     staa Address
@@ -213,6 +239,7 @@ LETTER_GAP = 'A' - '9' - 1
 ;; Sends the high digit of a byte to the terminal in hex.
 ;; In: A = the byte
 ;; Keeps: B, X
+;; Also: OUTHL (OSI68A)
 .proc PrintHighDigit
     lsra
     lsra
@@ -224,6 +251,7 @@ LETTER_GAP = 'A' - '9' - 1
 ;; Sends the low digit of a byte to the terminal in hex.
 ;; In: A = the byte
 ;; Keeps: B, X
+;; Also: OUTHR (OSI68A)
 .proc PrintDigit
     anda #$0F
     adda #'0'
@@ -238,6 +266,7 @@ LETTER_GAP = 'A' - '9' - 1
 ;; Waits for the terminal's ACIA to be ready, then sends a character.
 ;; In: A = the character
 ;; Keeps: A, B, X
+;; Also: OUTCH (OSI68A), OUTEEE (OSI68A)
 .proc WriteCharacter
     pshb
     Wait:
@@ -274,6 +303,7 @@ LETTER_GAP = 'A' - '9' - 1
 
 ;; Sends a space to the terminal.
 ;; Keeps: B, X
+;; Also: OUTS (OSI68A)
 .proc PrintSpace
     ldaa #Ascii::SP
     bra WriteCharacter
@@ -283,6 +313,7 @@ LETTER_GAP = 'A' - '9' - 1
     .byte $00, $00, $00
 
 ;; Starts the monitor: sets up the terminal's ACIA and the stack, starts a line and takes a command.
+;; Also: CONTROL (OSI68A)
 .proc Reset
     ldaa #ACIA_MASTER_RESET
     staa AciaControl
@@ -308,7 +339,7 @@ LETTER_GAP = 'A' - '9' - 1
     cmpb #COMMAND_GO
     bne NextCommand
 
-    ; G: RTI pulls the registers from the image above the stack.
+    ; G: RTI pulls the registers from the image above the stack, which leaves the program's stack at its top.
     rti
 .endproc
 
@@ -340,11 +371,12 @@ LETTER_GAP = 'A' - '9' - 1
     ; The jump's address is also the IRQ vector.
     jmp Reset
 .endproc
-.assert * = $FFFA, "The jump's address, at $FFF8, is the IRQ vector."
+.assert * = MONITOR_PAGE * $100 + $FA, "The jump's address, 8 bytes from the end, is the IRQ vector."
 
-;; The SWI, NMI and RESET vectors, after the IRQ vector at $FFF8, high bytes first as the 6800 reads them.
+;; The SWI, NMI and RESET vectors, after the IRQ vector, high bytes first as the 6800 reads them. The 68A 8K's reach
+;; the 6800 at $FFFA-$FFFF only where its PROM answers at $FF00 too, as on the Model 400.
 Vectors:
     .dbyt Reset
     .dbyt NmiHandler
     .dbyt PowerOn
-.assert Vectors = $FFFA, "The vectors are the PROM's last six bytes."
+.assert Vectors = MONITOR_PAGE * $100 + $FA, "The vectors are the PROM's last six bytes."

@@ -15,6 +15,11 @@
 ;; The last six bytes are the 6502's vectors, as they would be in the top page; the boot PROM jumps through the
 ;; reset vector here, at $FEFC, to start this monitor.
 ;;
+;; On the Model 400 Superboard the PROM socket answers at both $FE00 and $FF00, so these vectors are the 6502's. OSI's
+;; instructions for the monitor list the entry points, the register image and the vectors
+;; ([OSIPM](https://osi.marks-lab.com/reference/files/OSI_PROM_Monitor.pdf), pages B-14 to B-16); its names are each
+;; definition's Also.
+;;
 ;; Maintained by hand, with names for what the code does. OsiRomSourceTests check that it assembles byte-identically
 ;; to the PROM image 65A_FE00.bin.
 
@@ -99,6 +104,7 @@ LETTER_GAP = 'A' - '9' - 1
 ;; Waits for a character from the terminal and echoes it.
 ;; Out: A = the character, with bit 7 clear, carry = set
 ;; Keeps: X, Y
+;; Also: INCH (OSIPM)
 .proc ReadCharacter
     lda AciaControl
     lsr a
@@ -112,6 +118,7 @@ LETTER_GAP = 'A' - '9' - 1
 ;; In: A = the character
 ;; Out: carry = set
 ;; Keeps: A, X, Y
+;; Also: OUTCH (OSIPM)
 .proc WriteCharacter
     pha
     Wait:
@@ -151,6 +158,7 @@ LETTER_GAP = 'A' - '9' - 1
 .endproc
 
 ;; Starts the monitor: sets up the terminal's ACIA and the stack, starts a line and takes a command.
+;; Also: CONTROL (OSIPM)
 .proc Reset
     lda #ACIA_MASTER_RESET
     sta AciaControl
@@ -193,6 +201,7 @@ LETTER_GAP = 'A' - '9' - 1
 .endproc
 
 ;; The L command: reads an address, then stores each hex byte that follows, until an R.
+;; Also: LOAD (OSIPM)
 .proc Load
     jsr ReadAddress
     ldx #VALUE_OFFSET
@@ -211,6 +220,7 @@ LETTER_GAP = 'A' - '9' - 1
 .endproc
 
 ;; The P command: reads an address, then prints the bytes from there on until a key is pressed.
+;; Also: PRINT (OSIPM)
 .proc Print
     jsr ReadAddress
     ldy #0
@@ -258,7 +268,7 @@ LETTER_GAP = 'A' - '9' - 1
     rts
 .endproc
 
-;; Reads four hex digits into <Address>, high byte first.
+;; Reads four hex digits into <Address>, high byte first. OSI's instructions call it BUILD ADDRESS.
 ;; Out: X = 0
 ;; Keeps: Y
 .proc ReadAddress

@@ -139,6 +139,22 @@ internal static class SourceBuild
         AssemblyResult result,
         bool includeDeclaredTails = false)
     {
+        foreach ((AssemblySection section, int length) in EmittedSections(result, includeDeclaredTails))
+        {
+            yield return (section.Origin, section.Bytes[..length]);
+        }
+    }
+
+    /// <summary>
+    ///  Gets each loadable section and the length of its emitted bytes.
+    /// </summary>
+    /// <param name="result">The assembly output.</param>
+    /// <param name="includeDeclaredTails">Whether explicitly untrimmed section padding is included.</param>
+    /// <returns>The sections and lengths, in output order.</returns>
+    internal static IEnumerable<(AssemblySection Section, int Length)> EmittedSections(
+        AssemblyResult result,
+        bool includeDeclaredTails = false)
+    {
         int[] used = new int[result.Sections.Count];
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
@@ -151,7 +167,7 @@ internal static class SourceBuild
             int length = includeDeclaredTails && section.HasDeclaredTail ? section.Bytes.Length : used[index];
             if (length != 0)
             {
-                yield return (section.Origin, section.Bytes[..length]);
+                yield return (section, length);
             }
         }
     }

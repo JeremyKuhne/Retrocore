@@ -121,7 +121,9 @@ internal static partial class ProjectBuild
         CheckReservedNames(target, result, sources);
         map?.Check(target, result);
 
-        List<(int Address, ReadOnlyMemory<byte> Bytes)> segments = [.. SourceBuild.Emitted(result)];
+        List<(int Address, ReadOnlyMemory<byte> Bytes)> segments =
+            [.. SourceBuild.Emitted(result, IncludeDeclaredTails(target))];
+
         if (segments.Count == 0)
         {
             throw new ProjectException($"{target.Project.File}: target {target.Name}: the sources emit no bytes.");
@@ -265,9 +267,9 @@ internal static partial class ProjectBuild
         map.WriteFormatted($"{target.Machine.Id}, {target.Environment}, {target.Cpu}\n");
         map.WriteFormatted($"load ${start:X4}-${start + bytes.Length - 1:X4} ({bytes.Length} {(bytes.Length == 1 ? "byte" : "bytes")})\n");
         map.WriteFormatted($"entry ${build.Entry:X4}\n\nsections\n");
-        foreach ((string name, int origin, int length) in Sections(build.Result))
+        foreach ((AssemblySection section, int length) in SourceBuild.EmittedSections(build.Result, IncludeDeclaredTails(target)))
         {
-            map.WriteFormatted($"  {name,-16} ${origin:X4}-${origin + length - 1:X4} {length,6}\n");
+            map.WriteFormatted($"  {section.Name,-16} ${section.Origin:X4}-${section.Origin + length - 1:X4} {length,6}\n");
         }
 
         map.Write("\nsymbols\n");
@@ -283,23 +285,7 @@ internal static partial class ProjectBuild
         return map.ToString();
     }
 
-    // Each section that emitted code or data, with what it emitted: up to its last byte, as SourceBuild.Emitted loads.
-    private static IEnumerable<(string Name, int Origin, int Length)> Sections(AssemblyResult result)
-    {
-        int[] used = new int[result.Sections.Count];
-        foreach (AssemblySourceMapEntry entry in result.SourceMap)
-        {
-            if (entry.Size != 0) { used[entry.Section] = Math.Max(used[entry.Section], entry.Offset + entry.Size); }
-        }
-
-        for (int index = 0; index < used.Length; index++)
-        {
-            if (used[index] != 0)
-            {
-                yield return (result.Sections[index].Name, result.Sections[index].Origin, used[index]);
-            }
-        }
-    }
+    private static bool IncludeDeclaredTails(ProjectTarget target) => target.Machine.Machine == "osi400";
 
     // Where the build writes the linker configuration it made from the memory map.
     private static string MadeConfigurationPath(ProjectTarget target) =>

@@ -1359,9 +1359,11 @@ internal sealed partial class DebugSession
                 int? first = null;
                 if (loader is IOsi400DebugTarget osi400)
                 {
-                    (int Address, ReadOnlyMemory<byte> Bytes)[] sections = [.. SourceBuild.Emitted(result, includeDeclaredTails: true)];
+                    IReadOnlyList<(int Address, ReadOnlyMemory<byte> Bytes)> sections =
+                        built?.Segments ?? [.. SourceBuild.Emitted(result, includeDeclaredTails: true)];
+
                     osi400.LoadSections(sections, NoOutputStorage(result));
-                    if (sections.Length != 0) { first = sections[0].Address; }
+                    if (sections.Count != 0) { first = sections[0].Address; }
                 }
                 else
                 {

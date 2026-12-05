@@ -1105,6 +1105,67 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
+    ///  A project binary, map and launch agree on explicitly retained section padding.
+    /// </summary>
+    /// <param name="machine">The project machine variant.</param>
+    /// <param name="cpu">The project CPU.</param>
+    /// <param name="layout">A single, adjacent, empty, or trimmed section layout.</param>
+    [TestMethod]
+    [DataRow("osi400", "6502", 0)]
+    [DataRow("osi400", "6502", 1)]
+    [DataRow("osi400", "6502", 2)]
+    [DataRow("osi400", "6502", 3)]
+    [DataRow("osi400-413a", "6800", 0)]
+    [DataRow("osi400-413a", "6800", 1)]
+    [DataRow("osi400-413a", "6800", 2)]
+    [DataRow("osi400-413a", "6800", 3)]
+    public void ProjectBuildAndLaunchUseTheSameSectionPadding(string machine, string cpu, int layout)
+    {
+        string project = Path.Join(_folder, "retrocore.json");
+        File.WriteAllText(project, $$"""
+            { "sdk": "1", "cpu": "{{cpu}}", "sources": ["main.s"],
+              "targets": { "t": { "machine": "{{machine}}", "environment": "bare" } } }
+            """);
+
+        string source = layout switch
+        {
+            0 => ".section Part1, $0200, 4, $AA\n    .byte $22\n",
+            1 => ".section Part1, $0200, 4, $AA\n    .byte $22\n.section Part2, $0204, 1\n    .byte $33\n",
+            2 => ".section Part1, $0200, 4, $AA\n",
+            3 => ".section Part1, $0200, 4, $AA, 1\n    .byte $22\n.section Part2, $0201, 1\n    .byte $33\n",
+            _ => throw new ArgumentOutOfRangeException(nameof(layout))
+        };
+
+        byte[] expected = layout switch
+        {
+            0 => [0x22, 0xAA, 0xAA, 0xAA],
+            1 => [0x22, 0xAA, 0xAA, 0xAA, 0x33],
+            2 => [0xAA, 0xAA, 0xAA, 0xAA],
+            3 => [0x22, 0x33],
+            _ => throw new ArgumentOutOfRangeException(nameof(layout))
+        };
+
+        File.WriteAllText(Path.Join(_folder, "main.s"), source);
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));
+        File.ReadAllBytes(build.Binary).Should().Equal(expected);
+        string span = layout == 3 ? "$0200-$0200" : "$0200-$0203";
+        File.ReadAllLines(build.MapFile).Should().Contain(
+            line => line.Contains("Part1", StringComparison.Ordinal) && line.Contains(span, StringComparison.Ordinal));
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["project"] = project,
+            ["target"] = "t",
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        Read(client, "0x0200", expected.Length).Should().Equal(expected);
+    }
+
+    /// <summary>
     ///  A bare project gets the 6502 header and a map that keeps the monitor's zero page and mirrored RAM out of use.
     /// </summary>
     [TestMethod]

@@ -12,7 +12,7 @@ namespace Retrocore.Debug.Project;
 /// <param name="Target">The target.</param>
 /// <param name="Result">The assembly, with its source map.</param>
 /// <param name="Sources">The files assembled, in order.</param>
-/// <param name="Segments">The address and bytes of each section that emitted code or data, in output order.</param>
+/// <param name="Segments">The address and bytes of each loadable section, in output order.</param>
 /// <param name="Entry">The program's entry: the project's <c>entry</c> label, or the first segment's address.</param>
 internal sealed record TargetBuild(
     ProjectTarget Target,

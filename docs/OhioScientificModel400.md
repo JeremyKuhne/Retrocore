@@ -77,8 +77,8 @@ including zero to skip it. If a custom 6800 monitor waits for an interrupt durin
 but a direct load must skip the monitor with `bootSeconds: 0`. The 1 KB of physical RAM is not increased by its
 mirrors: a single load cannot exceed it or cross into non-RAM, and a source or project's sections, including reserved
 BSS and explicitly untrimmed section padding, cannot occupy the same physical byte through different mirrors. Declared
-padding is loaded with its fill byte. Relocated BSS must also respect a project's memory-map reservations; `.dum`
-address definitions do not allocate RAM.
+padding is included in project binaries and loaded with its fill byte. Relocated BSS must also respect a project's
+memory-map reservations; `.dum` address definitions do not allocate RAM.
 The `bare` project's
 [6502 memory map](../sdk/1/environments/bare/osi400.map.json) reserves the 65A's workspace; the
 [6800 memory map](../sdk/1/environments/bare/osi400-413a.map.json) reserves the mirrored 68A workspace. A different

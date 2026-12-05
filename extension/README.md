@@ -1206,7 +1206,10 @@ interrupts on the 6809's S stack. The machine is configured by:
   whose timer counts one less);
 - `cartridge` and `autostart`, a ROM pack;
 - `diskController`, `diskBasic` and `disks` (JVC `.dsk` images for drives 0-3);
-- `cassette`, `fastCassette` and `sound` (`speaker` or `off`).
+- `cassette`, `fastCassette` and `sound` (`speaker` or `off`);
+- `serialCable` (`printer`, the default, or `line`) and `serialBaud` (600 by default) for the serial I/O port,
+  and `rs232Pak`, the Deluxe RS-232 Program Pak at `$FF68`; what each sends goes to the file Record names in
+  Retro Devices.
 
 Color, Extended and Disk BASIC are the SDK sources `ColorBasic.asm`, `ExtendedBasic.asm`
 and `DiskBasic.asm`, and the CoCo 3's ROM is those with its patches and `Coco3.asm`, so

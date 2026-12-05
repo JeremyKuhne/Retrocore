@@ -90,6 +90,14 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.deepEqual(restorable(saved64, c64), saved64.configuration);
     assert.equal(restorable(saved64, { ...c64, cartridge: "b.crt" }), undefined, "another cartridge starts afresh");
     assert.equal(restorable(saved64, { ...c64, cartridgeUltimax: true }), undefined);
+
+    // A Color Computer's belongs to its serial ports: the cable, the rate and whether the RS-232 Pak is fitted.
+    const coco = { machine: "coco" };
+    const savedCoco = { fingerprint: fingerprint(coco), configuration: { media: {} } };
+    assert.deepEqual(restorable(savedCoco, coco), savedCoco.configuration);
+    assert.equal(restorable(savedCoco, { ...coco, rs232Pak: true }), undefined, "the pak starts afresh");
+    assert.equal(restorable(savedCoco, { ...coco, serialCable: "line" }), undefined);
+    assert.equal(restorable(savedCoco, { ...coco, serialBaud: 1200 }), undefined);
 });
 
 test("a saved machine's changes are what differs from the launch's own machine", () => {

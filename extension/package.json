@@ -2521,6 +2521,30 @@
                 "default": "blue-red",
                 "description": "Color Computer: the artifact colors a composite monitor shows in two-color graphics; on a CoCo 3, the order with $FF98's burst phase bit clear, which the bit swaps."
               },
+              "serialCable": {
+                "enum": [
+                  "printer",
+                  "line"
+                ],
+                "enumDescriptions": [
+                  "A serial printer, always ready: its busy line holds the input low, as PRINT #-2 waits for.",
+                  "Another computer's or a modem's data, idle at a mark."
+                ],
+                "default": "printer",
+                "description": "Color Computer: what the serial I/O port's cable connects its input (PIA 1's PB0) to. What the port sends goes to the file Record names in Retro Devices."
+              },
+              "serialBaud": {
+                "type": "integer",
+                "minimum": 50,
+                "maximum": 19200,
+                "default": 600,
+                "description": "Color Computer: the baud rate of the other end of the serial I/O port's cable; 600 is the rate PRINT #-2 starts at, and POKE 150,41 makes it 1200."
+              },
+              "rs232Pak": {
+                "type": "boolean",
+                "default": false,
+                "description": "Color Computer: the Deluxe RS-232 Program Pak (26-2226), a 6551 ACIA at $FF68-$FF6B whose interrupt drives CART, beside the disk controller as in a Multi-Pak. What it sends goes to the file Record names in Retro Devices."
+              },
               "cartridgeUltimax": {
                 "type": "boolean",
                 "description": "64: whether a raw 4K or 8K cartridge (not a .crt) is an Ultimax one, its ROM at $E000 in the kernal's place, rather than 8K at $8000."

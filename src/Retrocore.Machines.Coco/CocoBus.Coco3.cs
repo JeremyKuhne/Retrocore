@@ -6,6 +6,7 @@ namespace Retrocore.Machines.Coco;
 
 // The CoCo 3's memory map: the GIME's MMU over 128 or 512 KB, the 32 KB ROM and the cartridge, and the I/O page.
 // $FF00-$FF0F is PIA 0 and $FF20-$FF2F PIA 1 (each mirrored every 4 bytes), $FF40-$FF5F the cartridge's I/O,
+// $FF68-$FF6B the RS-232 Pak's ACIA when one is fitted,
 // $FF90-$FFBF the GIME, $FFC0-$FFDF the SAM's switches, and $FFE0-$FFFF the internal ROM's vectors; the rest of
 // the page reads the floating bus.
 public sealed partial class CocoBus
@@ -27,6 +28,7 @@ public sealed partial class CocoBus
             < 0xFF30 => Pia1.Read(address & 3),
             < 0xFF40 => _floating,
             < 0xFF60 => DiskController is { } disk ? disk.Read(address, _floating) : _floating,
+            < 0xFF70 when Rs232Pak is { } pak && CocoRs232Pak.Decodes(address) => pak.Acia.Read(address),
             < 0xFF90 => _floating,
             < 0xFFC0 => Gime3.Read(address, _floating),
             < 0xFFE0 => _floating,
@@ -44,6 +46,7 @@ public sealed partial class CocoBus
             < 0xFF30 => Pia1.Peek(address & 3),
             < 0xFF40 => _floating,
             < 0xFF60 => DiskController is { } disk ? disk.Peek(address, _floating) : _floating,
+            < 0xFF70 when Rs232Pak is { } pak && CocoRs232Pak.Decodes(address) => pak.Acia.Peek(address),
             < 0xFF90 => _floating,
             < 0xFFC0 => Gime3.Peek(address, _floating),
             < 0xFFE0 => _floating,
@@ -73,6 +76,10 @@ public sealed partial class CocoBus
         else if (address is >= 0xFF40 and < 0xFF60)
         {
             DiskController?.Write(address, value);
+        }
+        else if (CocoRs232Pak.Decodes(address))
+        {
+            Rs232Pak?.Acia.Write(address, value);
         }
         else if (address is >= 0xFF90 and < 0xFFC0)
         {

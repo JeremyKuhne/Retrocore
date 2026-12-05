@@ -182,7 +182,8 @@ Multi-Pak, so the pak sits beside the disk controller and a ROM pack as if in on
 it sends goes to the `rs232` device's file.
 
 The pak's 4 KB terminal ROM is the SDK source [`Rs232Pak.asm`](../src/Retrocore.Machines.Coco/Roms/Rs232Pak.asm),
-or its dump when that is with the other dumps (see [ROMs](#roms)). The ROM is selected by the port's CTS alone and takes twelve
+or its dump when that is with the other dumps (see [ROMs](#roms)). The ROM is selected by the port's CTS alone and
+takes twelve
 address lines, the CPU's higher ones not decoded, so it repeats across `$C000-$FEFF`, as in MAME. It
 does not start itself: CART is the ACIA's interrupt, not Q, and the ACIA comes out of reset with its interrupts off,
 so nothing raises CART and BASIC comes up. (Once a program turns the ACIA's interrupts on, a CART rise with CB1's
@@ -194,7 +195,7 @@ Multi-Pak's switch, which would route CART from the selected slot alone: the pak
 the disk controller.
 
 The terminal is a VIDTEX-style terminal for CompuServe and the like. It takes a work area and a receive buffer of at
-least 512 bytes from the top of BASIC's string space, keeps eight text pages of 512 bytes from `$0400` to review
+least 512 bytes from BASIC's string space, keeps eight text pages of 512 bytes from `$0400` to review
 (the down arrow is its control key, with `;` the review), takes a host's escape codes and its DLE B packets, which
 can ask for, send or show a page, and prints what it receives through the serial I/O port. Its BASIC transfers go
 through BASIC's console hooks and a reset, so BASIC starts warm and types LLIST, or takes what arrives as typing.
@@ -211,7 +212,8 @@ Extended Color BASIC 1.0 and 1.1, Disk Extended Color BASIC 1.0 and 1.1, the CoC
 [`DiskBasic.asm`](../src/Retrocore.Machines.Coco/Roms/DiskBasic.asm),
 [`Coco3.asm`](../src/Retrocore.Machines.Coco/Roms/Coco3.asm) and
 [`Rs232Pak.asm`](../src/Retrocore.Machines.Coco/Roms/Rs232Pak.asm). The pak's source is in the maintained style
-([conversion log](conversions/Rs232Pak.md)); the BASICs' are not yet. They share the RAM, hardware, token and error names in
+([conversion log](conversions/Rs232Pak.md)); the BASICs' are not yet.
+They share the RAM, hardware, token and error names in
 `ColorBasicEquates.asm`, `ExtendedBasicEquates.asm`, `DiskBasicEquates.asm` and `Coco3Equates.asm`, and each names
 the routines it calls in the others through `ColorBasicEntries.asm`, `ExtendedBasicEntries.asm` and
 `Coco3Entries.asm`.
@@ -226,7 +228,8 @@ listing, the command loop, errors, BREAK and the screen's output reach Super Ext
 RAM. The debugger follows: on a CoCo 3 the three sources apply wherever their bytes are, and the patched places show
 the patches' source.
 
-Debugging steps into these sources wherever the BASICs run, and into `Rs232Pak.asm` while the pak's ROM has the slot—whether every model's ROMs (disk controller and pak included) are
+Debugging steps into these sources wherever the BASICs run, and into `Rs232Pak.asm` while the pak's ROM has the
+slot—whether every model's ROMs (disk controller and pak included) are
 built from the SDK sources by default or loaded from matching dumps under MAME's names: `romDirectory`, or `RETROCORE_COCO_ROMS`, in the directory itself or its `coco`, `coco2b`, `coco3`,
 `coco_fdc` and `coco_rs232` folders. A blank `romDirectory`, as `${env:RETROCORE_COCO_ROMS}` gives when the variable is not set,
 names no dumps.

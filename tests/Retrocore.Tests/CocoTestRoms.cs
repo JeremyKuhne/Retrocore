@@ -59,8 +59,8 @@ internal static class CocoTestRoms
         Dumps is { } directory ? CocoRoms.LoadDiskBasic(directory, version) : Built("DiskBasic.asm", version);
 
     /// <summary>
-    ///  Gets the Deluxe RS-232 Program Pak's terminal ROM: the dump when it is with the others, and otherwise built from
-    ///  <c>Rs232Pak.asm</c>.
+    ///  Gets the Deluxe RS-232 Program Pak's terminal ROM: the dump when it is with the others, and otherwise built
+    ///  from <c>Rs232Pak.asm</c>.
     /// </summary>
     /// <returns>The 4 KB ROM.</returns>
     internal static byte[] Rs232Pak() =>

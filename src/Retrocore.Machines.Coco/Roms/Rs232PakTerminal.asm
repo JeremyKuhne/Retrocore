@@ -293,8 +293,8 @@
     rts
 .endproc
 
-;; Starts the terminal: takes its work area and receive buffer from the top of BASIC's string space, the first time,
-;; then shows the Protocol Menu and runs the mode chosen.
+;; Starts the terminal: takes its work area and receive buffer from BASIC's string space, the first time, then
+;; shows the Protocol Menu and runs the mode chosen.
 ;;
 ;; The receive buffer is the string space below the work area, made at least 512 bytes by moving <FRETOP> down, with
 ;; the stack below it; the work area is <WORK_SIZE> bytes below the strings in use, which <MEMSIZ> then leaves out.

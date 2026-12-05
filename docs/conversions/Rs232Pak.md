@@ -48,7 +48,8 @@ the menu's keys and modes and the program's start, in prose only.
 - `CocoRomSourceTests.Rs232PakMatchesTheRom` pins the digest, and `Rs232PakMatchesTheDump` compares byte for byte
   when the dump is there.
 - The editor's lint is clean (`CocoDocumentationIsCleanInTheEditor`, `EveryRepositorySourceIsCleanInTheEditor`).
-- The machine runs the terminal from the source with no dump (`CocoSerialTests.Rs232PakTerminalRunsFromItsRom`),
+- The machine runs the terminal from the source, or the dump when `RETROCORE_COCO_ROMS` names it
+  (`CocoSerialTests.Rs232PakTerminalRunsFromItsRom`),
   and the debugger maps the ROM to the source (`Rs232PakRomDebugsAgainstItsSource`).
 - A debugger run (a launch with `rs232Pak`, `checkContracts: "stop"` and the `contracts` exception filter, driven by
   `retro/key`) went through EXEC &HC000, each of the menu's settings, store and forward and the terminal with no

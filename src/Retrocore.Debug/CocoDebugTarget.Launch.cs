@@ -139,7 +139,8 @@ internal sealed partial class CocoDebugTarget
         if (rs232Rom is null && (args.Bool("rs232Pak") ?? false))
         {
             string? sdkRoms = args.String("sdkRoms");
-            rs232Rom = Rs232PakRom(args, CocoSdkModules.SdkDirectory(sdkRoms is null ? null : Path.GetFullPath(sdkRoms)));
+            string sdk = CocoSdkModules.SdkDirectory(sdkRoms is null ? null : Path.GetFullPath(sdkRoms));
+            rs232Rom = Rs232PakRom(args, sdk);
         }
 
         return Finish(args, configuration, roms, disk, disks, rs232Rom);

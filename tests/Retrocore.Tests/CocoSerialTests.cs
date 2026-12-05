@@ -603,7 +603,8 @@ public class CocoSerialTests
         DebugInfo diskDebug = new();
         disk.AddSdkModules(diskDebug, roms);
         DebugPosition? diskPosition = diskDebug.Position(disk, 0xC003);
-        (diskPosition?.Chain ?? []).Should().NotContain(line => line.Path.EndsWith("Rs232Pak.asm", StringComparison.Ordinal));
+        (diskPosition?.Chain ?? []).Should()
+            .NotContain(line => line.Path.EndsWith("Rs232Pak.asm", StringComparison.Ordinal));
     }
 
     private static CocoMachine Boot(CocoModel model, int color, int extended)

@@ -64,8 +64,8 @@ CONTROL_SEVEN_BITS = $20
 ; Color BASIC's RAM the terminal takes over
 ; ----------------------------------------------------------------------------------------------------------------
 
-;; Where the terminal keeps its work area's address, which Y holds: the address in <RVEC24>, the hook Color BASIC's
-;; listing of a line goes through (<DETOK>).
+;; Where the terminal keeps the address Y holds, <WORK_BASE> bytes into its work area: the address in <RVEC24>, the
+;; hook Color BASIC's listing of a line goes through (<DETOK>).
 WorkPointer = RVEC24+1
 
 ;; Whether the terminal's interrupt handler owns the ACIA: <TERMINAL_ACTIVE> in the high byte of the address in
@@ -210,7 +210,7 @@ MODE_BASIC = 8
 ; The work area
 ; ----------------------------------------------------------------------------------------------------------------
 
-;; The size of the work area, which <Initialize> takes from the top of BASIC's string space.
+;; The size of the work area, which <Initialize> takes just below BASIC's strings in use.
 WORK_SIZE = $66
 
 ;; Where Y points in the work area: past its first 17 bytes, so most of it is reached with short offsets.
@@ -303,8 +303,8 @@ WAITING = $0E
 ;; The receive buffer's first byte: the stack's top when the terminal started.
 BUFFER_START = $0F
 
-;; Nonzero once the host has sent <ENQUIRY>: from then a key pressed while the carrier is lost starts the review
-;; of the pages rather than being sent.
+;; Counted down by each <ENQUIRY> the host sends, so nonzero once one has come (until the 256th): from then a key
+;; pressed while the carrier is lost starts the review of the pages rather than being sent.
 ENQUIRY_ANSWERED = $11
 
 ;; The keyboard column being scanned.

@@ -23,6 +23,15 @@
 .include "Hardware.asm"
 
 ; ---------------------------------------------------------------------------------------------------------------------
+; Interrupts
+
+;; Where NMI goes: RAM in page 1, for a program to fill.
+NmiHandler = $0130
+
+;; Where IRQ and BRK go: RAM in page 1, for a program to fill.
+IrqHandler = $01C0
+
+; ---------------------------------------------------------------------------------------------------------------------
 ; Page zero and page 1
 
 ;; The address a load or dump is at, low byte first.

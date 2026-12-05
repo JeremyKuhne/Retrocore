@@ -8,14 +8,14 @@ using Retrocore.Assembler;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the native sources for Ohio Scientific's 6502 PROMs: the 65A serial monitor and the H/D/M boot PROM.
+///  Verifies the native sources for Ohio Scientific's PROMs: the 6502's 65A serial monitor and H/D/M boot PROM, and the
+///  6800's 68A2 serial monitor.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   Digests pin each build, so no PROM image is needed. With the images in <c>RETROCORE_OSI_ROMS</c> or the external
-///   test data's <c>osi-roms</c> folder (<c>65A_FE00.bin</c> and <c>65A_boot_FF00.bin</c>, 256 bytes each), each also
-///   compares byte for byte, which names the first difference. The folder's third image, <c>68A2.bin</c>, is a 6800
-///   monitor, which Retrocore does not assemble.
+///   test data's <c>osi-roms</c> folder (<c>65A_FE00.bin</c>, <c>65A_boot_FF00.bin</c> and <c>68A2.bin</c>, 256 bytes
+///   each), each also compares byte for byte, which names the first difference.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -31,7 +31,7 @@ public sealed class OsiRomSourceTests
     [TestMethod]
     public void SerialMonitorMatchesThePromImage()
     {
-        byte[] monitor = Build("Monitor65A.asm", 0xFE00);
+        byte[] monitor = Build("Monitor65A.asm", "Mos6502", 0xFE00);
         Hash(monitor).Should().Be("A582C2B17CF0CA915F6F048551FA881273B37816DB92373D6C2EE34A12F75F1F");
 
         // NMI at $0130, RESET at $FE35 and IRQ at $01C0; the boot PROM jumps through the copy of RESET at $FEFC.
@@ -45,7 +45,7 @@ public sealed class OsiRomSourceTests
     [TestMethod]
     public void BootPromMatchesThePromImage()
     {
-        byte[] boot = Build("Boot.asm", 0xFF00);
+        byte[] boot = Build("Boot.asm", "Mos6502", 0xFF00);
         Hash(boot).Should().Be("4692348893DBE65EAB7E17A7A4CC8E37A4DDDBD8F8C313A56BB701946221C3B5");
 
         boot.AsSpan(0x9A, 6).ToArray().Should().Equal("H/D/M?"u8.ToArray());
@@ -53,10 +53,25 @@ public sealed class OsiRomSourceTests
         CompareWithImage("65A_boot_FF00.bin", boot);
     }
 
-    private static byte[] Build(string name, int origin)
+    /// <summary>
+    ///  The 6800's 68A2 monitor builds byte-identically at $FF00, with its vectors high byte first and the IRQ vector
+    ///  shared with the address of the jump before it.
+    /// </summary>
+    [TestMethod]
+    public void M6800MonitorMatchesThePromImage()
+    {
+        byte[] monitor = Build("Monitor68A2.asm", "M6800", 0xFF00);
+        Hash(monitor).Should().Be("8F72DBD51987BCC68AF3E249F612C47CEEE9887AAA9BAD2E27963DFAF6EE49FA");
+
+        // JMP $FFA8 at $FFF7, whose address is IRQ; then SWI at $FFA8, NMI at $1FE0 and RESET at $FFE7.
+        monitor.AsSpan(0xF7).ToArray().Should().Equal(0x7E, 0xFF, 0xA8, 0xFF, 0xA8, 0x1F, 0xE0, 0xFF, 0xE7);
+        CompareWithImage("68A2.bin", monitor);
+    }
+
+    private static byte[] Build(string name, string cpu, int origin)
     {
         string path = Path.GetFullPath(Path.Join(Inputs, name));
-        AssemblyOptions options = new("Mos6502", origin, PromSize)
+        AssemblyOptions options = new(cpu, origin, PromSize)
         {
             SourceResolver = new FileAssemblySourceResolver()
         };

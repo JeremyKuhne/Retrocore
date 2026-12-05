@@ -24,6 +24,15 @@
 .include "Hardware.asm"
 
 ; ---------------------------------------------------------------------------------------------------------------------
+; Interrupts
+
+;; Where NMI goes: RAM in page 1, for a program to fill.
+NmiHandler = $0130
+
+;; Where IRQ and BRK go: RAM in page 1, for a program to fill.
+IrqHandler = $01C0
+
+; ---------------------------------------------------------------------------------------------------------------------
 ; The PROMs at $FD00 and $FE00
 
 ;; Where a system with a hard disk has its boot code.

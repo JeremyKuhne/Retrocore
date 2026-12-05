@@ -1,10 +1,9 @@
 ; retrocore: style=strict
-;; Hardware: the Ohio Scientific addresses the 65A monitor and the boot PROM use
+;; Hardware: the Ohio Scientific addresses the PROM sources share
 ;;
-;; Ohio Scientific's 6502 systems talk to a serial terminal through a Motorola 6850 ACIA at $FC00, and to a floppy
-;; drive through a 6821 PIA at $C000 and a second 6850 at $C010. A video system has 2 KB of screen memory at $D000
-;; instead of the terminal. The interrupt vectors at the top of each PROM point into page 1, so a program can put its
-;; own handlers there.
+;; Ohio Scientific's serial systems, with a 6502 or a 6800, talk to the terminal through a Motorola 6850 ACIA at
+;; $FC00. The 6502 systems reach a floppy drive through a 6821 PIA at $C000 and a second 6850 at $C010, and a video
+;; system has 2 KB of screen memory at $D000 instead of the terminal.
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; The terminal's ACIA (6850)
@@ -88,9 +87,3 @@ Screen = $D000
 
 ;; The page after <Screen>'s last.
 SCREEN_END_PAGE = $D8
-
-;; Where NMI goes: RAM in page 1, for a program to fill.
-NmiHandler = $0130
-
-;; Where IRQ and BRK go: RAM in page 1, for a program to fill.
-IrqHandler = $01C0

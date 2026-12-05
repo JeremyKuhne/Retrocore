@@ -116,7 +116,8 @@ internal interface IDebugTarget : IDebugMemory
 
     /// <summary>
     ///  Gets whether the CPU idles waiting for an interrupt or for power, as in <c>HALT</c>, <c>WAI</c>, <c>SYNC</c> or
-    ///  <c>CWAI</c>, rather than held by a device. An instruction step stops there, as the wait may never end.
+    ///  <c>CWAI</c>, rather than held by a device. A step that enters the wait stops there, as the wait may never end,
+    ///  and the debugger checks no breakpoint at the PC while the CPU waits, even a halted Z80's at its boundary.
     /// </summary>
     bool IsWaiting => IsIdle;
 

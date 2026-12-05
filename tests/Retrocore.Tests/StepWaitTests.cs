@@ -187,6 +187,8 @@ public class StepWaitTests
                 client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
                 client.Event("stopped").String("reason").Should().Be(step == 0 ? "step" : "pause",
                     "a step into a wait stops there; one that starts in it runs until its budget, as nothing ends it");
+                client.Request("evaluate", new() { ["expression"] = "PC" })
+                    .String("memoryReference").Should().Be("0x8001", "a halted Z80 waits at the instruction after its HALT");
             }
 
             client.Request("retro/runUntil", new()
@@ -363,8 +365,7 @@ public class StepWaitTests
     }
 
     /// <summary>
-    ///  A step that does not finish within its budget pauses where it is, between instructions, rather than failing;
-    ///  continuing from there goes on.
+    ///  A step that does not finish within its budget pauses where it is, between instructions, rather than failing.
     /// </summary>
     [TestMethod]
     [Timeout(60000)]

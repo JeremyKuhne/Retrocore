@@ -246,7 +246,7 @@ the tests pin every build by digest.
 | [`AppleSoft.asm`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft.asm) and its modules | AppleSoft II, fully documented in Retrocore's native assembly; shared interpreter and floating-point routines are in [`Microsoft6502Basic`](../src/Retrocore.Basic/Roms/Microsoft6502Basic). `APLPLS` 1 selects the II Plus (341-0011 to 341-0015), whose AppleSoft differs from the original IIe only in its last byte; `ENHNCD` selects the enhanced IIe. The launch option `basicSource: "macro10"` selects the retained [`applesoft.mac`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/applesoft.mac) overlay and Microsoft's original source for ROM assembly and debugger mapping. |
 | [`CharacterGenerator.asm`](../src/Retrocore.Machines.Apple2/Roms/System/CharacterGenerator.asm) | `IIBOARD` 1: the II and II Plus's 7341-0036; else the IIe's video ROM, with `ENHANCED` |
 | [`Firmware.Original.asm`, `Firmware.Enhanced.asm`](../src/Retrocore.Machines.Apple2/Roms/System) | The IIe's internal firmware, $C100-$CFFF |
-| [`Slot7.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Slot7.rom.asm) | The emulated slot-7 ProDOS block device's firmware, $C700-$C7FF |
+| [`Slot7.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Slot7.rom.asm) | The Retrocore Block Controller's firmware, $C700-$C7FF |
 | [`Mouse.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Mouse.rom.asm) | The emulated mouse card's firmware, $Cn00-$CnFF in any slot |
 | [`ProFile.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/ProFile.rom.asm) | The emulated ProFile card's firmware, $Cn00-$CnFF in any slot |
 | [`Disk35.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Disk35.rom.asm) | The emulated 3.5 disk controller's firmware, $Cn00-$CnFF in any slot |
@@ -292,7 +292,7 @@ rest, in the [extension README](../extension/README.md)):
 | `disk35`, `disk35Images` | all | The 3.5 disk controller in that slot, 1 to 7 (none by default), and the disks in its drives 1 and 2 |
 | `proFiles` | all | ProFile cards, each `{ "slot": 5, "image": "hd.po" }`; the image is optional (none by default) |
 | `screen` | all | The monitor: `color` (the default), `rgb` on a IIe (an RGB card's color monitor, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
-| `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`slot7`, the default for `.po`), and 16- or 13-sector Disk II firmware |
+| `diskImage`, `diskController`, `diskSectors` | all | A disk in slot 6 (`diskII`) or slot 7 (`slot7`, the Retrocore Block Controller, the default for `.po`, `.hdv` and `.2mg`), and 16- or 13-sector Disk II firmware |
 | `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | all | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)) |
 | `dos`, `dosYear` | all | Boot a program from a fresh DOS `3.3` (`1983` or `1980`) or `3.2` disk ([Dos.md](Dos.md)) |
 | `diskSpeed` | all | [Normal, Fast or Skip](Devices.md#media-speed) in the display's **Disk speed** control. Fast is the default; Skip falls back to Fast. The older `fastDisk` boolean is still accepted. |

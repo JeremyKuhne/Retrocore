@@ -70,7 +70,7 @@ public sealed partial class Apple2Bus : IProcessorBus
     ///  Constructs a IIe's bus with externally supplied firmware and an optional slot-seven disk.
     /// </summary>
     /// <param name="roms">The firmware.</param>
-    /// <param name="disk">The block device, or null for an empty slot.</param>
+    /// <param name="disk">The disk for slot 7's Retrocore Block Controller, or null for no controller.</param>
     public Apple2Bus(Apple2Roms roms, IBlockDevice? disk = null)
         : this(Apple2Model.IIeEnhanced, roms, disk)
     {
@@ -81,7 +81,7 @@ public sealed partial class Apple2Bus : IProcessorBus
     /// </summary>
     /// <param name="model">The model, whose hardware the bus has.</param>
     /// <param name="roms">The firmware.</param>
-    /// <param name="disk">The block device, or null for an empty slot.</param>
+    /// <param name="disk">The disk for slot 7's Retrocore Block Controller, or null for no controller.</param>
     public Apple2Bus(Apple2Model model, Apple2Roms roms, IBlockDevice? disk = null)
     {
         ArgumentNullException.ThrowIfNull(roms);
@@ -1305,7 +1305,7 @@ public sealed partial class Apple2Bus : IProcessorBus
     /// <exception cref="InvalidOperationException">Slot 7 holds no block device card.</exception>
     internal void SetBlockDevice(IBlockDevice? disk)
     {
-        if (!_slot7Card) { throw new InvalidOperationException("Slot 7 holds no block device."); }
+        if (!_slot7Card) { throw new InvalidOperationException("Slot 7 holds no Retrocore Block Controller."); }
         _disk = disk;
         _lastBlock = null;
         _lastBlockWrite = false;

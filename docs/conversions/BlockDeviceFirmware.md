@@ -1,7 +1,7 @@
-# The ProFile card and slot 7 block device firmware: conversion log
+# The ProFile card and the Retrocore Block Controller firmware: conversion log
 
 `src/Retrocore.Machines.Apple2/Roms/ProFile.rom.asm` (the emulated ProFile interface card's ROM, in any slot,
-assembled at $C500) and `src/Retrocore.Machines.Apple2/Roms/Slot7.rom.asm` (the emulated slot 7 block device's ROM,
+assembled at $C500) and `src/Retrocore.Machines.Apple2/Roms/Slot7.rom.asm` (the Retrocore Block Controller's ROM, slot 7's block device before,
 $C700): two 256-byte ProDOS block-device ROMs the SDK wrote. Each is one build, with no switches. Documents cited:
 none for the firmwares' own names; the Monitor's names the ProFile defines cite the Monitor's documents (A2RM78,
 A2RM79, IIEROM82, IIETRM85; B11). `Apple2ProFileTests.FirmwareBytesAreUnchanged` (added before the conversion, from

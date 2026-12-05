@@ -41,6 +41,153 @@ public class DebugTargetStopTests
     }
 
     /// <summary>
+    ///  Step out stops at a stack switch instead of searching for a caller on the abandoned stack.
+    /// </summary>
+    /// <param name="machine">The CPU and machine.</param>
+    /// <param name="breakpoint">Whether a breakpoint is at the stack switch's successor.</param>
+    [TestMethod]
+    [DataRow("apple2", false)]
+    [DataRow("apple2", true)]
+    [DataRow("coco", false)]
+    [DataRow("coco", true)]
+    [DataRow("trs80-model1", false)]
+    [DataRow("trs80-model1", true)]
+    [DataRow("altair", false)]
+    [DataRow("altair", true)]
+    [Timeout(30000)]
+    public void SteppingOutStopsWhenTheStackIsReplaced(string machine, bool breakpoint)
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            bool apple = machine == "apple2";
+            bool coco = machine == "coco";
+            int address = apple || coco ? 0x0200 : 0x8000;
+            byte[] setup = apple
+                ? [0xA2, 0xFF, 0x9A, 0x20, 0x10, 0x02, 0xEA, 0xEA]
+                : coco
+                    ? [0x10, 0xCE, 0x03, 0xFF, 0xBD, 0x02, 0x10, 0x12, 0x12]
+                    : [0x31, 0x00, 0x90, 0xCD, 0x10, 0x80, 0x00, 0x00];
+
+            byte[] routine = apple
+                ? [0xA2, 0xE0, 0x9A, 0x60]
+                : coco ? [0x10, 0xCE, 0x04, 0x00, 0x39] : [0x31, 0x00, 0x91, 0xC9];
+
+            int stack = apple ? 0x01E1 : coco ? 0x0400 : 0x9100;
+            byte[] returnAddress = apple ? [0x05, 0x02] : coco ? [0x02, 0x07] : [0x06, 0x80];
+            int switchEnd = address + 0x10 + (apple ? 3 : coco ? 4 : 3);
+            int later = address + (coco ? 8 : 7);
+            byte[] code = new byte[0x15];
+            setup.CopyTo(code, 0);
+            routine.CopyTo(code, 0x10);
+            File.WriteAllBytes(program, code);
+
+            JsonObject launch = new()
+            {
+                ["machine"] = machine,
+                ["program"] = program,
+                ["loadAddress"] = address,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            };
+
+            if (apple)
+            {
+                launch["model"] = "iiplus";
+                launch["controllers"] = false;
+                launch["sound"] = "off";
+            }
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", launch);
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = $"0x{stack:X4}", ["data"] = Convert.ToBase64String(returnAddress)
+            });
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject
+                {
+                    ["instructionReference"] = $"0x{(breakpoint ? switchEnd : later):X4}"
+                })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            for (int step = 0; step < (apple ? 3 : 2); step++)
+            {
+                client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+                client.Event("stopped").String("reason").Should().Be("step");
+            }
+
+            client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
+            client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be(breakpoint ? "instruction breakpoint" : "step");
+            if (!breakpoint) { stop.String("description").Should().Contain("call stack"); }
+            client.Request("evaluate", new() { ["expression"] = "PC" })
+                .String("memoryReference").Should().Be($"0x{switchEnd:X4}");
+
+            client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
+    ///  Step out follows a rewritten return address, rather than stopping when the stack's saved word changes.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void SteppingOutFollowsARewrittenReturn()
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            byte[] code = new byte[0x16];
+            byte[] start = [0x10, 0xCE, 0x03, 0xFF, 0xBD, 0x02, 0x10, 0x12, 0x12];
+            start.CopyTo(code, 0); // LDS #$03FF; JSR $0210; NOPs
+            byte[] routine = [0xC6, 0x08, 0xF7, 0x03, 0xFE, 0x39]; // LDB #$08; STB $03FE; RTS
+            routine.CopyTo(code, 0x10);
+            File.WriteAllBytes(program, code);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "coco",
+                ["program"] = program,
+                ["loadAddress"] = 0x0200,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            for (int step = 0; step < 2; step++)
+            {
+                client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+                client.Event("stopped").String("reason").Should().Be("step");
+            }
+
+            client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("step");
+            stop.String("description").Should().BeNull();
+            client.Request("evaluate", new() { ["expression"] = "PC" })
+                .String("memoryReference").Should().Be("0x0208");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
     ///  Stepping a 6809 SYNC stops when it waits, without hitting the following instruction's breakpoint. Step out
     ///  stops in a waiting subroutine as well, even though its caller has not resumed.
     /// </summary>

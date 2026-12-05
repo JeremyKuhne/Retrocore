@@ -37,8 +37,12 @@ internal sealed class I8080CallStack : IDebugCallStack
     }
 
     /// <inheritdoc/>
+    public ulong ResetCount { get; private set; }
+
+    /// <inheritdoc/>
     public void Reset()
     {
+        ResetCount++;
         _calls.Clear();
         _stack = -1;
     }

@@ -156,6 +156,8 @@ Stepping stops at breakpoints that are hit in the code it runs, so stepping over
 breakpoint inside the routine. A step that ends on a breakpoint stops as a breakpoint: the hit counts, and the
 breakpoint's condition, hit count and log message apply. The Disassembly view steps by instruction: step over
 runs a call to its return, step into runs one instruction, and step out returns from the current routine.
+If step out encounters a stack switch that discards its tracked caller, it stops at the switch with a message rather
+than running on in search of a return on the old stack.
 
 If the stepped CPU waits for an interrupt, a step stops at the wait without executing the following instruction. A
 temporary device hold, including another CPU holding its bus, is allowed to clear before the step goes on. If the hold

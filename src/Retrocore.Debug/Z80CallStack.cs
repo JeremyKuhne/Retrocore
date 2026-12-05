@@ -33,8 +33,12 @@ internal sealed class Z80CallStack : IDebugCallStack
     internal Z80CallStack(IDebugMemory memory) => _memory = memory;
 
     /// <inheritdoc/>
+    public ulong ResetCount { get; private set; }
+
+    /// <inheritdoc/>
     public void Reset()
     {
+        ResetCount++;
         _calls.Clear();
         _stack = -1;
     }

@@ -231,8 +231,8 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
 
         if (programmersAid) { roms = WithProgrammersAid(roms, dumps, sdk); }
 
-        // diskController blockController with no diskImage or dos installs the card with its slot empty, for a disk to go in
-        // later: from the Drives view, a saved machine or the recovery journal.
+        // diskController blockController with no diskImage and no dos installs the card with its slot empty, for a disk
+        // to go in later: from the Drives view, a saved machine or the recovery journal.
         bool emptyBlockController = dos is null && diskImage is null && args.String("diskController") == "blockController";
         Apple2Machine machine = Apple2Loader.Load(model, roms, diskImage, firmware, emptyBlockController);
         int revision = args.Int("boardRevision") ?? 1;
@@ -550,8 +550,8 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
 
     // The launch's controller, when it has no dos: the one diskController names, else the Disk II in slot six for
     // diskBootRom or a floppy image, else the Retrocore Block Controller in slot seven for a .po, .hdv or .2mg image.
-    // With no image, the named controller goes in empty. The Disk II's ROMs are the given dumps, or the SDK's 16- or
-    // 13-sector sources.
+    // With no image, the Disk II goes in empty; the launch installs the empty Block Controller itself. The Disk II's
+    // ROMs are the given dumps, or the SDK's 16- or 13-sector sources.
     private static DiskIIFirmware? DiskFirmware(JsonObject args, string? diskImage, string? sdk)
     {
         bool blockImage = diskImage is not null

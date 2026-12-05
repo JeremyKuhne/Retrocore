@@ -1113,8 +1113,9 @@ After the reviews:
      value and saved card, `slot7` and `blockStorage` before), takes a disk while the machine runs:
      insert, eject and replace go through `IMediumSlot` as the ProFile's and the 3.5 drive's do, each a new mount
      generation, so `retro/devices` lists `insert` and `eject` for it and Retrocore Desktop and the Drives view offer
-     them. The bus keeps the card (installed by the launch, with its disk or, since the empty card, without) apart from the disk in it. The launch's
-     disk goes in as an insert's does (`Apple2Loader.Load` and `Insert` share the mount), so it has its source and the
+     them. The bus keeps the card (installed by the launch, with its disk or, since the empty card, without) apart
+     from the disk in it. The launch's disk goes in as an insert's does (`Apple2Loader.Load` and `Insert` share the
+     mount), so it has its source and the
      [default lock](#a-medium): a bare image unlocked, a 2MG with its flag, a read-only file or the cache locked; slot
      7's session lock (`KeepLockOutOfImage`) is gone, and a 2MG's lock is a change to save, as on the ProFile. A saved
      machine from before that left slot 7 locked saved no choice, as locked was its default, and cannot be told from

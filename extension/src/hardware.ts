@@ -153,7 +153,9 @@ export function fingerprint(configuration: Record<string, unknown>): string {
         resolved && (option === "project" || option === "target") ? null : configuration[option] ?? null);
 
     // An added option a launch gives follows, by name, so a launch without one keeps the fingerprint it always had.
-    const added = addedHardwareOptions.filter(option => configuration[option] !== undefined && configuration[option] !== null);
+    // Altair accepted baudRate before saved fingerprints tracked it; changing that would discard saved machines.
+    const added = addedHardwareOptions.filter(option => (option !== "baudRate" || configuration.machine === "osi400")
+        && configuration[option] !== undefined && configuration[option] !== null);
     return JSON.stringify(added.length === 0 ? listed : [...listed, Object.fromEntries(added.map(option => [option, configuration[option]]))]);
 }
 

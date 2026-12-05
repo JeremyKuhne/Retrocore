@@ -10,7 +10,6 @@ namespace Retrocore.Debug;
 internal sealed class M6800CallStack : IDebugCallStack
 {
     private const int MaximumCalls = 256;
-    private const int RegisterX = 2;
     private const int RegisterS = 3;
     private const int RegisterPc = 5;
     private readonly IDebugMemory _memory;
@@ -35,9 +34,10 @@ internal sealed class M6800CallStack : IDebugCallStack
     /// </summary>
     /// <param name="before">The registers before.</param>
     /// <param name="after">The registers after.</param>
+    /// <param name="opcode">The fetched opcode, or null when no opcode was fetched.</param>
     /// <param name="interrupt">Whether an interrupt response ran rather than an instruction.</param>
     /// <param name="waiting">Whether the response began while WAI was waiting.</param>
-    internal void Complete(in DebugFrame before, in DebugFrame after, bool interrupt, bool waiting)
+    internal void Complete(in DebugFrame before, in DebugFrame after, byte? opcode, bool interrupt, bool waiting)
     {
         _stack = after.StackPointer;
         ushort pc = before.ProgramCounter;
@@ -64,8 +64,6 @@ internal sealed class M6800CallStack : IDebugCallStack
             return;
         }
 
-        byte opcode = _memory.Peek(pc);
-
         if (opcode is 0x8E or 0x9E or 0xAE or 0xBE)
         {
             Reset();
@@ -73,18 +71,22 @@ internal sealed class M6800CallStack : IDebugCallStack
             return;
         }
 
-        if (lowered == 2 && CallAt(_memory, pc, before[RegisterX]) is { Length: not 0 } call)
+        int callLength = opcode switch
+        {
+            0x8D or 0xAD => 2,
+            0xBD => 3,
+            _ => 0
+        };
+
+        if (lowered == 2 && callLength != 0)
         {
             ushort stored = Word(after.StackPointer + 1);
-            if (stored == (ushort)(pc + call.Length)) { Push(before, stored, after.StackPointer + 1); }
+            if (stored == (ushort)(pc + callLength)) { Push(before, stored, after.StackPointer + 1); }
         }
-        else if (lowered == 7)
+        else if (lowered == 7 && opcode == 0x3F)
         {
             ushort stored = Word(after.StackPointer + 6);
-            bool software = CallAt(_memory, pc, before[RegisterX]) is { Length: not 0 } swi
-                && stored == (ushort)(pc + swi.Length);
-
-            if (software) { Push(before, stored, after.StackPointer + 6); }
+            if (stored == (ushort)(pc + 1)) { Push(before, stored, after.StackPointer + 6); }
         }
 
         Prune();
@@ -132,7 +134,6 @@ internal sealed class M6800CallStack : IDebugCallStack
         return opcode switch
         {
             0x8D => ((ushort)(address + 2 + (sbyte)operand), 2),
-            0x9D => (operand, 2),
             0xAD => ((ushort)(index + operand), 2),
             0xBD => ((ushort)((operand << 8) | memory.Peek((ushort)(address + 2))), 3),
             0x3F => (0xFFFA, 1),

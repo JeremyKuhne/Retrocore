@@ -15,6 +15,7 @@ internal struct M6800Stepper<TCore> : IStepper where TCore : struct, IM6800Core
 {
     private readonly TCore _core;
     private M6800Registers _before;
+    private byte? _opcode;
     private bool _instruction;
     private bool _started;
     private bool _interrupt;
@@ -60,19 +61,22 @@ internal struct M6800Stepper<TCore> : IStepper where TCore : struct, IM6800Core
             _before = _core.Registers;
             _instruction = true;
             _waiting = _core.IsWaiting;
+            _opcode = null;
         }
 
         _core.StepCycle();
+        ProcessorCycle cycle = _core.LastCycle;
+        if (cycle.IsOpcodeFetch) { _opcode = cycle.Value; }
         _interrupt |= _core.IsTakingInterrupt;
         _started |= !_core.IsInstructionBoundary
-            || _core.LastCycle.IsOpcodeFetch
-            || _core.LastCycle.Operation != BusOperation.None;
+            || cycle.IsOpcodeFetch
+            || cycle.Operation != BusOperation.None;
 
         if (_core.IsInstructionBoundary && _instruction)
         {
             if (_started)
             {
-                Calls.Complete(M6800Frames.Of(_before), M6800Frames.Of(_core.Registers), _interrupt, _waiting);
+                Calls.Complete(M6800Frames.Of(_before), M6800Frames.Of(_core.Registers), _opcode, _interrupt, _waiting);
             }
 
             _instruction = false;
@@ -81,7 +85,7 @@ internal struct M6800Stepper<TCore> : IStepper where TCore : struct, IM6800Core
             _waiting = false;
         }
 
-        return _core.LastCycle.IsOpcodeFetch;
+        return cycle.IsOpcodeFetch;
     }
 
     /// <inheritdoc/>

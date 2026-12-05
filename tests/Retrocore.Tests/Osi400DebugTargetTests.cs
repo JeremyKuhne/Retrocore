@@ -464,6 +464,8 @@ public sealed class Osi400DebugTargetTests
 
         target.IsInstructionBoundary.Should().BeTrue();
         target.CallAt(0x0203).Should().Be(((ushort)0x007F, 2));
+        target.Load(0x0210, [0x9D, 0x50]);
+        target.CallAt(0x0210).Should().BeNull("direct JSR is not an MC6800 instruction");
     }
 
     /// <summary>
@@ -505,6 +507,88 @@ public sealed class Osi400DebugTargetTests
 
             throw new AssertFailedException("The instruction did not finish.");
         }
+    }
+
+    /// <summary>
+    ///  A call whose stack writes overwrite its opcode is still tracked for step-over and step-out.
+    /// </summary>
+    /// <param name="over">Whether to step over the call rather than into and out of it.</param>
+    [TestMethod]
+    [DataRow(data: true)]
+    [DataRow(data: false)]
+    [Timeout(30000)]
+    public void M6800StepsThroughSelfOverwritingCall(bool over)
+    {
+        string program = Path.Join(_folder, "overwritten-call.bin");
+        byte[] code = new byte[0x11];
+        byte[] start = [0x8E, 0x02, 0x03, 0xBD, 0x02, 0x10, 0x01]; // LDS #$0203; JSR $0210; NOP
+        start.CopyTo(code, 0);
+        code[0x10] = 0x39; // RTS
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        Step(client, "stepIn").String("reason").Should().Be("step");
+        if (over)
+        {
+            Step(client, "next").String("reason").Should().Be("step");
+        }
+        else
+        {
+            Step(client, "stepIn").String("reason").Should().Be("step");
+            Pc(client).Should().Be("0x0210");
+            client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
+            Step(client, "stepOut").String("reason").Should().Be("step");
+        }
+
+        Pc(client).Should().Be("0x0206");
+    }
+
+    /// <summary>
+    ///  Each MC6800 call form is identified from the fetched opcode, even when its stack frame overwrites that byte.
+    /// </summary>
+    /// <param name="code">The call instruction.</param>
+    /// <param name="destination">The entry address.</param>
+    [TestMethod]
+    [DataRow(new byte[] { 0x8D, 0x0E }, 0x0210)]       // BSR
+    [DataRow(new byte[] { 0xAD, 0x10 }, 0x0210)]       // JSR indexed
+    [DataRow(new byte[] { 0xBD, 0x02, 0x10 }, 0x0210)] // JSR extended
+    [DataRow(new byte[] { 0x3F }, 0x0210)]             // SWI
+    public void M6800TracksSelfOverwritingCallForms(byte[] code, int destination)
+    {
+        byte[] prom = new byte[256];
+        prom[0xFA] = 0x02;
+        prom[0xFB] = 0x10;
+        prom[0xFE] = 0x02;
+        Osi400M6800Machine machine = new(new(), new(prom));
+        while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
+        M6800Registers registers = machine.Processor.Registers;
+        registers.S = 0x0200;
+        registers.X = 0x0200;
+        machine.Processor.Registers = registers;
+        machine.Bus.Load(0x0200, code);
+        using Osi400M6800DebugTarget target = new(machine, "", "", 0xFF00, new Dictionary<string, long>());
+
+        for (int cycle = 0; cycle < 64; cycle++)
+        {
+            target.StepCycle();
+            if (target.IsInstructionBoundary) { break; }
+        }
+
+        target.ProgramCounter.Should().Be((ushort)destination);
+        target.Peek(0x0200).Should().NotBe(code[0], "the pushed return address overwrote the opcode");
+        target.CallStack.ReturnTarget().Should().Be(((ushort)(0x0200 + code.Length), 0x0200));
+        target.CallStack.Frames(target.Frame).Select(frame => frame.ProgramCounter)
+            .Should().Equal((ushort)destination, (ushort)0x0200);
     }
 
     /// <summary>

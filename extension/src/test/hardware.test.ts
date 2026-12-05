@@ -67,7 +67,13 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.deepEqual(restorable(tape, altair), tape.configuration);
     assert.equal(restorable(tape, { ...altair, cassetteInterface: false }), undefined, "without the 88-ACR it starts afresh");
     assert.equal(restorable(tape, { ...altair, console: "sio" }), undefined, "so it does on the other terminal board");
-    assert.equal(restorable(tape, { ...altair, baudRate: 1200 }), undefined, "a different serial rate starts afresh");
+    assert.deepEqual(restorable(tape, { ...altair, baudRate: 1200 }), tape.configuration,
+        "Altair's previously unfingerprinted baud rate keeps an existing saved machine");
+    const altairWithRate = { ...altair, baudRate: 1200, roms: "sdk" };
+    const legacy = { fingerprint: fingerprint({ ...altair, roms: "sdk" }), configuration: tape.configuration };
+    assert.deepEqual(restorable(legacy, altairWithRate), legacy.configuration,
+        "the old fingerprint is preserved when other added options are present too");
+    assert.equal(restorable(legacy, { ...altairWithRate, roms: "other" }), undefined);
 
     // Options added since saved machines began leave a launch without them with the fingerprint it always had: the
     // first 45 options, one by one.

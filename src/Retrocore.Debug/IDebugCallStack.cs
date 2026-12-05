@@ -10,6 +10,11 @@ namespace Retrocore.Debug;
 internal interface IDebugCallStack
 {
     /// <summary>
+    ///  Gets how many times the tracker has forgotten its calls, not counting individual frames pruned on return.
+    /// </summary>
+    ulong ResetCount { get; }
+
+    /// <summary>
     ///  Forgets every call.
     /// </summary>
     void Reset();

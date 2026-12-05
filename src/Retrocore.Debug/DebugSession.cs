@@ -2119,6 +2119,7 @@ internal sealed partial class DebugSession
         }
 
         int depth = cpu.CallStack.Depth();
+        ulong stackReset = cpu.CallStack.ResetCount;
         ulong? heldSince = null;
         IDebugTarget? previouslyHeld = null;
         for (int count = 0; count < 1_000_000;)
@@ -2184,6 +2185,7 @@ internal sealed partial class DebugSession
             // Step over and out never stop inside a call or interrupt entered during the step. A call returns at
             // its return address, or past it when the routine skips inline data after the call.
             int level = cpu.CallStack.Depth();
+            bool lostCaller = outOf && !inMacro && cpu.CallStack.ResetCount != stackReset;
             bool complete = outOf
                 ? inMacro
                     ? level <= depth && shown is not null && !Within(now, shown[1..], shown.Length)
@@ -2203,9 +2205,13 @@ internal sealed partial class DebugSession
                 return;
             }
 
-            if (complete)
+            if (complete || lostCaller)
             {
-                Stopped("step", threadId: ThreadOf(cpu));
+                string? description = lostCaller
+                    ? "The call stack was reset before the caller returned; step or continue from here."
+                    : null;
+
+                Stopped("step", description: description, threadId: ThreadOf(cpu));
                 return;
             }
         }

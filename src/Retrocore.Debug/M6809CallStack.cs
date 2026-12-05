@@ -33,8 +33,12 @@ internal sealed class M6809CallStack : IDebugCallStack
     internal M6809CallStack(IDebugMemory memory) => _memory = memory;
 
     /// <inheritdoc/>
+    public ulong ResetCount { get; private set; }
+
+    /// <inheritdoc/>
     public void Reset()
     {
+        ResetCount++;
         _calls.Clear();
         _stack = -1;
     }

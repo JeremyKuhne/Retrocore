@@ -27,14 +27,16 @@ namespace Retrocore.Machines.Coco;
 ///   The compatible mode (INIT0 bit 7) and the video base ($FF9D-$FF9E) are latched as each field starts. Each line's
 ///   border, palette and $FF98's burst phase and monochrome bits are captured as it starts, the bits with its color
 ///   burst. A body line's picture is captured as it starts, 46 VDG clocks (23 units) after HS rises in the GIME's
-///   narrow modes, 30 in its wide ones and 33 in the compatible mode, as gime.cpp latches $FF98, $FF99 and $FF9F at the
-///   start of the line's active video: the GIME's mode, lines per row, resolution and horizontal offset, PIA 1's VDG
-///   mode bits, the SAM's mode, the line within its character row and the bytes it shows. A write through the bus
-///   whose cycle ends by then changes the line's picture, and a later one the next line's. In the compatible mode the
-///   line's border takes the VDG's mode its picture does, where gime.cpp takes the mode back to the line's last
-///   recorded write, and gime.cpp applies the burst phase and monochrome bits to the whole frame. Writes within a line
-///   that change a palette entry, the border ($FF9A) in the GIME's modes, or the color set (PIA 1's CSS bit) in the
-///   compatible mode, the writes gime.cpp records the line up to, are kept with the dot the beam reached, up to 32 a
+///   narrow modes, 30 in its wide ones and 33 in the compatible mode: the GIME's mode, lines per row, resolution and
+///   horizontal offset, PIA 1's VDG mode bits, the SAM's mode, the line within its character row and the bytes it
+///   shows. A write through the bus whose cycle ends by then changes the line's picture, and a later one the next
+///   line's. gime.cpp takes $FF98's graphics bit, $FF99's resolution and $FF9F there, as it records the line before
+///   any later change to them, but the lines per row, the VDG's other mode bits and the SAM's mode as the line's last
+///   recording finds them, at its end unless a write recorded it sooner; taking those at the picture's start too is
+///   this class's simplification, as is the compatible mode's border taking the VDG's mode the picture does. gime.cpp
+///   applies the burst phase and monochrome bits to the whole frame. Writes within a line that change a palette
+///   entry, the border ($FF9A) in the GIME's modes, or the color set (PIA 1's CSS bit) in the compatible mode, which
+///   gime.cpp shows from where they fall, are kept with the dot the beam reached, up to 32 a
 ///   line, and show from there; gime.cpp places the border and the color set at the dot too, but a palette change at
 ///   the start of the byte being fetched. Changes past the 32nd take effect at the next line. Colors are the palette's
 ///   6-bit values, shown as a composite or an RGB monitor would show them. The
@@ -519,10 +521,10 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         ? CompatiblePictureUnit
         : (_gime.VideoResolution & 0x04) != 0 ? WidePictureUnit : PictureUnit;
 
-    // Captures a body line's mode, resolution, offset and bytes as its picture starts, as gime.cpp latches $FF98,
-    // $FF99 and $FF9F at the start of the line's active video. The burst phase and monochrome bits ($FF98 bits 5-4)
-    // stay as the line started, with its burst; its border, color set and palette stay as the line started too, as
-    // the writes kept since then change them at their dots.
+    // Captures a body line's mode, resolution, offset and bytes as its picture starts, where gime.cpp takes $FF98's
+    // graphics bit, $FF99's resolution and $FF9F (it takes the rest as the line's last recording finds them). The
+    // burst phase and monochrome bits ($FF98 bits 5-4) stay as the line started, with its burst; its border, color
+    // set and palette stay as the line started too, as the writes kept since then change them at their dots.
     private void CapturePicture()
     {
         _picturePending = false;

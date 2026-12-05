@@ -1,8 +1,8 @@
 # The Deluxe RS-232 Program Pak's terminal ROM: conversion log
 
-`src/Retrocore.Machines.Coco/Roms/Rs232Pak.asm` and its seven `Rs232Pak*.asm` files: the Deluxe RS-232 Program Pak's
-(26-2226) 4 KB terminal ROM, version 1.00.00, which assembles byte-identically to MAME's `coco_rs232` dump,
-`deluxe_rs-232_program_pak_1983_26-2226_tandy.rom` (SHA-256 `25F3B915...4262F`). It was written in the maintained
+`src/Retrocore.Machines.Coco/Roms/Rs232Pak.asm` and the seven `Rs232Pak*.asm` files it includes: the Deluxe RS-232
+Program Pak's (26-2226) 4 KB terminal ROM, version 1.00.00, which assembles byte-identically to MAME's `coco_rs232`
+dump, `deluxe_rs-232_program_pak_1983_26-2226_tandy.rom` (SHA-256 `25F3B915...4262F`). It was written in the maintained
 style from the start, from a disassembly of the dump; no earlier source existed. Document cited: RS232PAK83, for
 the menu's keys and modes and the program's start, in prose only.
 
@@ -23,20 +23,20 @@ the menu's keys and modes and the program's start, in prose only.
   in address order, each a subject: the equates, the menu's tables and the keyboard, the screen and escape codes, the
   packets and pages, the menu with the review and the printer, the BASIC and machine code transfers with the Modem
   II's dialing, and the keyboard, buffer and terminal loop.
-- D2. The work area, which Y points into past its first 17 bytes, is the scope `Work` of offset constants (UPPER_SNAKE, as
-  values), not a `.struct`: its fields run from -$10 to $53, and a structure cannot start below zero. Each file
-  that uses it has `.using Work`.
+- D2. The work area, which Y points into past its first 17 bytes, is the scope `Work` of offset constants
+  (UPPER_SNAKE, as values), not a `.struct`: its fields run from -$10 to $53, and a structure cannot start below zero.
+  Each file that uses it has `.using Work`.
 - D3. The BASIC RAM and hardware it uses are Color BASIC's names from `ColorBasicEquates.asm`, which the root
   includes with `ColorBasicEntries.asm`, so their links resolve as in Disk BASIC. The bytes of page 1 it takes over
-  are named for its use: `WorkPointer` (RVEC24's address) and `TerminalActive` (SW2VEC's high byte).
+  are named for its use: `WorkPointer` (RVEC24's address) and `TerminalActive` (the high byte of SW2VEC's JMP address).
 - D4. Routines entered part way are one `.proc` with the entries listed (`Escape::ReadCharacter` and `Next`,
   `ClearPage::Fill`, `PrintReceived::Send`, `SelectPage::AtAddress`, `SkipToPacketEnd::Check`,
   `ReceiveBasic::Reset`, `Terminal::CheckMode`). `PrintCharacter` returns through `ScreenToAscii::Done`, an RTS,
   as the original does.
 - D5. Quirks are documented, not fixed: `ParseNumber` misses some overflows; a host's ESC G M picture ended by a
   control character other than ESC leaves semigraphics on, through the '4' `StartAcia` leaves in A; `Dial` sets the
-  duplex from the word length, which after seven bits the menu neither shows nor steps; after the control key with BREAK the receiver's interrupt stays off; and two bytes at
-  `$CFFE` are unused.
+  duplex from the word length, which after seven bits the menu neither shows nor steps; after the control key with
+  BREAK the receiver's interrupt stays off; and two bytes at `$CFFE` are unused.
 - D6. The menu's option records are written with an `Option` macro and `LabelOffset` for the labels, whose offsets
   count from `Labels`, the second character of `BasicProgramLabel`, as the program's `LEAX` does.
 - D7. Words that are keys, BASIC's commands or the menu's text (CLEAR, EXEC, GO, LLIST, MODEM, ON, SCREEN, and Menu

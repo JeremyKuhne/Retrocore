@@ -172,11 +172,11 @@ crystal at `$FF68-$FF6B`, as [MAME's
 `coco_rs232.cpp`](https://github.com/mamedev/mame/blob/master/src/devices/bus/coco/coco_rs232.cpp) has it. It clocks
 characters at its programmed baud rate, and its interrupt drives CART high, as MAME has it: PIA 1's CB1 (an FIRQ when
 enabled, on the rising edge Color BASIC sets) and, on a CoCo 3, the GIME's cartridge interrupt. The terminal ROM sets
-CB1 for the falling edge instead (`$35`), as the pak's active-low IRQ pulls the CART pin down on the real machine; with
-CART rising here, its FIRQ comes only as the ACIA's interrupt ends, and the terminal takes its characters by polling
-with SWI, which it does as well. Its modem inputs are
-held active. RESET resets the ACIA: its command and control registers clear,
-and a character it was sending or had received unread is dropped. The pak decodes its own addresses rather than the
+CB1 for the falling edge instead (`$35`), as the pak's active-low IRQ pulls the CART pin down on the real machine. With
+CART rising here, its FIRQ comes only as the ACIA's interrupt ends; the terminal still gets each character, because
+it also calls its interrupt handler with SWI while it waits for keys and to send. Its modem inputs are held active.
+RESET resets the ACIA: its command and control registers clear, and a character it was sending or had received unread
+is dropped. The pak decodes its own addresses rather than the
 cartridge port's SCS (`$FF40-$FF5F`), which is how it works in a Multi-Pak beside the disk controller; Retrocore has no
 Multi-Pak, so the pak sits beside the disk controller and a ROM pack as if in one, and the ROM space stays theirs when they are there. What
 it sends goes to the `rs232` device's file.

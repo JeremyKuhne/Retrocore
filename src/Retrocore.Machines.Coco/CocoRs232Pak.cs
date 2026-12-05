@@ -24,9 +24,10 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   The ACIA's interrupt drives CART high, as MAME's <c>coco_rs232</c> has it: PIA 1's CB1 sees it rise (an FIRQ when
 ///   its interrupt is enabled, on the rising edge Color BASIC sets), and on a CoCo 3 so does the GIME's cartridge
-///   interrupt. It is clocked beside a ROM pack too, though a pack that starts itself drives CART with Q. What the
-///   ACIA sends goes to <see cref="Device"/>, whose file the host names with Record, and to
-///   <see cref="Transmitted"/>; the other end of the line delivers characters with <see cref="Receive"/>. The RESET
+///   interrupt. The terminal ROM itself sets CB1 for the falling edge, so its FIRQ comes as the interrupt ends, and it
+///   takes characters by calling its handler with SWI. It is clocked beside a ROM pack too, though a pack that starts
+///   itself drives CART with Q. What the ACIA sends goes to <see cref="Device"/>, whose file the host names with
+///   Record, and to <see cref="Transmitted"/>; the other end of the line delivers characters with <see cref="Receive"/>. The RESET
 ///   button resets the ACIA: its command and control registers clear, and a character it was sending or had
 ///   received unread is dropped. With nothing connected, the modem inputs are held active: carrier,
 ///   data set ready and clear to send.

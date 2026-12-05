@@ -357,8 +357,8 @@
     rts
 .endproc
 
-;; Reads a byte of a packet, waiting for it, and takes a DLE's quoted control character. The byte after a DLE is not
-;; waited for again: when none comes, A is the DLE less 64.
+;; Reads a byte of a packet, waiting for it, and takes a DLE's quoted control character. The byte after a DLE is
+;; waited for a while only: when none comes, A is the DLE less 64 and the carry is set.
 ;; Out: A = the byte
 ;; Keeps: B, X, Y, U
 .proc ReadPacketByte

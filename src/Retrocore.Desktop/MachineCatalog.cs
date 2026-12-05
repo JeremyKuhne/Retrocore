@@ -343,7 +343,7 @@ internal static class MachineCatalog
                 new("bootProm", "Second PROM",
                 [
                     new("None", Value: false, "The 65A answers $FF00 too"),
-                    new("H/D/M boot", Value: true, "At $FF00: H, D or any key for the monitor"),
+                    new("H/D/M boot", Value: true, "At $FF00: H jumps to $FD00, D boots the floppy, any other key starts the monitor"),
                 ], Default: false),
                 new("pia", "PIA", [new("None", Value: false), new("MC6821 at $FD00", Value: true)], Default: false),
             ]),
@@ -352,7 +352,7 @@ internal static class MachineCatalog
             [
                 new("monitor", "Monitor",
                 [
-                    new("68A 8K", "68a", "At $FE00, as the 415A kit shipped it"),
+                    new("68A 8K", "68a", "At $FE00"),
                     new("68A2", "68a2", "The same monitor at $FF00"),
                 ], "68a"),
                 new("pia", "PIA", [new("None", Value: false), new("MC6821 at $FD00", Value: true)], Default: false),

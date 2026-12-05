@@ -1207,10 +1207,10 @@ The machine is configured by:
 - `romDirectory`: PROM images in place of the SDK's builds (`65A_FE00.bin`, `65A_boot_FF00.bin` and `68A2.bin`),
   `RETROCORE_OSI_ROMS` by default.
 
-A launch stops at the monitor's reset entry, in its SDK source. A program (`source` or `program`, loaded at `$0200`
-by default) starts there once the monitor has set up the ACIA, and must fit in the 1 KB; it can print through the
+A launch stops at the reset entry, the monitor's or with `bootProm` the boot PROM's, in its SDK source. A program (`source` or `program`, loaded at `$0200`
+by default) starts there once the monitor has set up the ACIA, and must fit in `$0000`-`$03FF` or a mirror of it; it can print through the
 monitor's `WriteCharacter` (`$FE0B` on the 6502, `$FE88` in the 68A 8K). The 6800's call stack follows `JSR`, `BSR`,
-`SWI` and interrupts, and stepping over `WAI` stops at the wait. The exception filters stop at the 6502's `BRK` or
+`SWI` and interrupts; a step over `WAI` goes on through the wait for now, and a later change makes it stop there. The exception filters stop at the 6502's `BRK` or
 the 6800's `SWI`. The panel shows the 80x24 terminal with the ADM-3A's controls, as the Altair's does, and the key bar
 has **Esc**, **Reset** and **Clear Screen**. [The Model 400 guide](../docs/Osi400.md) has the hardware and the
 monitors' commands.

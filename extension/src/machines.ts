@@ -956,7 +956,7 @@ export const machines: readonly Machine[] = [
                 label: "Second PROM",
                 values: [
                     { label: "None", detail: "The 65A answers $FF00 too", value: false },
-                    { label: "H/D/M boot", detail: "At $FF00: H, D or any key for the monitor", value: true }
+                    { label: "H/D/M boot", detail: "At $FF00: H jumps to $FD00, D boots the floppy, any other key starts the monitor", value: true }
                 ],
                 default: false
             },
@@ -982,7 +982,7 @@ export const machines: readonly Machine[] = [
                 option: "monitor",
                 label: "Monitor",
                 values: [
-                    { label: "68A 8K", detail: "At $FE00, as the 415A kit shipped it", value: "68a" },
+                    { label: "68A 8K", detail: "At $FE00", value: "68a" },
                     { label: "68A2", detail: "The same monitor at $FF00", value: "68a2" }
                 ],
                 default: "68a"

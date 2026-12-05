@@ -42,7 +42,7 @@ internal sealed record DeviceState(
 
     /// <summary>
     ///  Gets how the recovery journal keeps the drive's changed disk or tape while the machine runs, or null when it
-    ///  keeps none: no journal, or a disk in a drive that takes no inserts.
+    ///  keeps none: no journal, a disk no image gave, as a DOS launch's, or a disk in a drive that takes no inserts.
     /// </summary>
     internal MediumRecovery? Recovery { get; init; }
 

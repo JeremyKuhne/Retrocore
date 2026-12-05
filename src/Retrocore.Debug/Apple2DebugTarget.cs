@@ -1879,7 +1879,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
 
             string current = CardIn(slot);
 
-            // Block storage, and a Disk II with the launch's own ROM dumps, are the launch's to give.
+            // The Retrocore Block Controller, and a Disk II with the launch's own ROM dumps, are the launch's to give.
             bool launchOwned = current is "blockStorage" or "diskII" || card is "blockStorage" or "diskII";
             if (card == current || launchOwned) { continue; }
             string id = $"slot{slot}";

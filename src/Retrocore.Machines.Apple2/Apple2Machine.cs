@@ -100,7 +100,8 @@ public sealed partial class Apple2Machine
     /// <remarks>
     ///  <para>
     ///   The drives of each slot's Disk II card or the 3.5 controller, and the ProFile on each slot's ProFile card, in
-    ///   slot order, then slot seven's Retrocore Block Controller. The list is made again only when a card goes in or comes out.
+    ///   slot order, then slot seven's Retrocore Block Controller. The list is made again only when a card goes in or
+    ///   comes out.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices

@@ -456,9 +456,9 @@ public sealed class BlockMediaSaveTests
     }
 
     /// <summary>
-    ///  A saved machine whose slot 7 a Save As moved gives the launch that image, so the machine is built with the disk
-    ///  where it now is; one that did not move it, a Disk II launch, and an image no longer there leave the launch as it
-    ///  is. A saved machine keeps slot 7's disk as any drive's, an empty slot as null, which the restore ejects.
+    ///  A saved machine whose slot 7 a Save As moved gives the launch that image, so the machine is built with the
+    ///  disk where it now is; one that did not move it, a Disk II launch, and an image no longer there leave the launch
+    ///  as it is. A saved machine keeps slot 7's disk as any drive's, an empty slot as null, which the restore ejects.
     /// </summary>
     [TestMethod]
     public void Slot7SaveAsMovesItsLaunch()

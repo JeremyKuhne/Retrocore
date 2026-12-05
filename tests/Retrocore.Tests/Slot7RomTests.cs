@@ -128,8 +128,8 @@ public class Slot7RomTests
     }
 
     /// <summary>
-    ///  With its disk ejected, the compiled driver's status answers $2F, device off-line, with the carry set and a block
-    ///  count of 0 in X and Y.
+    ///  With its disk ejected, the compiled driver's status answers $2F, device off-line, with the carry set and a
+    ///  block count of 0 in X and Y.
     /// </summary>
     [TestMethod]
     public void CompiledDriverAnswersOffLineWhenTheSlotIsEmpty()

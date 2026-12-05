@@ -175,8 +175,8 @@ internal static partial class MediaActions
     /// <param name="journal">The machine's journal.</param>
     /// <param name="interval">How often checkpoints are taken; one twice as late as that is behind.</param>
     /// <returns>
-    ///  How it is kept; or null when the drive holds no changed disk a checkpoint keeps, as one in a drive that takes no
-    ///  inserts.
+    ///  How it is kept; or null when the drive holds no changed disk a checkpoint keeps: one no image gave, as a DOS
+    ///  launch's, or one in a drive that takes no inserts.
     /// </returns>
     internal static MediumRecovery? RecoveryOf(IDevice device, RecoveryJournal journal, TimeSpan interval)
     {

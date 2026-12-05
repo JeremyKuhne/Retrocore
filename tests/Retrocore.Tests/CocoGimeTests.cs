@@ -438,6 +438,9 @@ public class CocoGimeTests
         bus.Tick(2);
         gime.PendingFirq.Should().Be(0, "this pack leaves CART alone");
         bus.Cartridge = new([0x12]);
+
+        // Q falls within three cycles, wherever its phase starts.
+        bus.Tick(2);
         bus.Tick(2);
         bus.Tick(2);
         gime.Read(0xFF93, Floating).Should().Be(CocoGime.CartridgeInterrupt);

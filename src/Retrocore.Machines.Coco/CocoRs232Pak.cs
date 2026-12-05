@@ -14,18 +14,18 @@ namespace Retrocore.Machines.Coco;
 /// <remarks>
 ///  <para>
 ///   The pak decodes its own addresses rather than using the port's SCS select (<c>$FF40-$FF5F</c>, the disk
-///   controller's), which is how it works in a Multi-Pak's slot beside the disk controller; here it sits beside the
-///   disk controller and a ROM pack as if in one. Its 4 KB ROM, the terminal program, is given to the constructor:
-///   the debug host fits its dump (<see cref="RomFileName"/>, MAME's name) or builds it from the SDK's
-///   <c>Rs232Pak.asm</c>. The ROM answers the port's CTS select and takes twelve address
-///   lines, so it repeats across <c>$C000-$FEFF</c>, and it is in the slot only when no ROM pack or disk controller
-///   is. The pak does not start itself; as its manual says, <c>EXEC &amp;HC000</c> brings up its Protocol Menu.
+///   controller's), which is how it works in a Multi-Pak's slot beside the disk controller (<see cref="CocoMultiPak"/>):
+///   its ACIA answers from any slot. Its 4 KB ROM, the terminal program, is given to the constructor: the debug host
+///   fits its dump (<see cref="RomFileName"/>, MAME's name) or builds it from the SDK's <c>Rs232Pak.asm</c>. The ROM
+///   answers the port's CTS select and takes twelve address lines, so it repeats across <c>$C000-$FEFF</c>; in a
+///   Multi-Pak it is there while the pak's slot is the CTS slot. The pak does not start itself; as its manual says,
+///   <c>EXEC &amp;HC000</c> brings up its Protocol Menu.
 ///  </para>
 ///  <para>
 ///   CART is the ACIA's IRQ, active low, with the pak's pull-up, as its schematic has it: high while the pak is fitted,
 ///   and low while the ACIA interrupts. PIA 1's CB1 sees the fall on the falling edge the terminal ROM sets, an FIRQ as
 ///   the interrupt starts, and on a CoCo 3 the GIME's cartridge interrupt is raised. MAME's <c>coco_rs232</c> drives
-///   CART high instead. It is clocked beside a ROM pack too, though a pack that starts itself drives CART with Q.
+///   CART high instead. In a Multi-Pak its CART reaches PIA 1 only while its slot is the CTS slot.
 ///   What the ACIA sends goes to <see cref="Device"/>, whose file the host names with Record, and to
 ///   <see cref="Transmitted"/>; the other end of the line delivers characters with <see cref="Receive"/>, as
 ///   <see cref="Sender"/> does with the host's, which the RESET button does not reach. The RESET button resets the
@@ -34,7 +34,7 @@ namespace Retrocore.Machines.Coco;
 ///   and clear to send.
 ///  </para>
 /// </remarks>
-public sealed class CocoRs232Pak : ISerialLine
+public sealed class CocoRs232Pak : CocoPak, ISerialLine
 {
     /// <summary>
     ///  The address of the first of the ACIA's four registers.
@@ -122,15 +122,54 @@ public sealed class CocoRs232Pak : ISerialLine
     /// <returns>Whether it is.</returns>
     internal static bool Decodes(ushort address) => (address & 0xFFFC) == Base;
 
+    /// <inheritdoc/>
+    internal override CocoCartridge? CtsRom => Rom;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   CART is the ACIA's IRQ, active low, over the pak's pull-up.
+    ///  </para>
+    /// </remarks>
+    internal override bool? Cart(bool q) => !Acia.Interrupt;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The pak decodes <c>$FF68-$FF6B</c> itself, whatever SCS does.
+    ///  </para>
+    /// </remarks>
+    internal override byte? Read(ushort address, bool scs, byte floating) =>
+        Decodes(address) ? Acia.Read(address) : null;
+
+    /// <inheritdoc/>
+    internal override byte? Peek(ushort address, bool scs, byte floating) =>
+        Decodes(address) ? Acia.Peek(address) : null;
+
+    /// <inheritdoc/>
+    internal override void Write(ushort address, byte value, bool scs)
+    {
+        if (Decodes(address)) { Acia.Write(address, value); }
+    }
+
     /// <summary>
     ///  Advances the ACIA and the far end of its line.
     /// </summary>
     /// <param name="units">The cycle's time units.</param>
-    internal void Advance(int units)
+    internal override void Tick(int units)
     {
         Sender.Advance(units);
         Acia.Advance(units);
     }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   RESET clears the ACIA: its command and control registers, and a character it was sending or had received
+    ///   unread. The far end of the line keeps what waits there.
+    ///  </para>
+    /// </remarks>
+    internal override void Reset() => Acia.Reset();
 
     private void Send(byte value)
     {

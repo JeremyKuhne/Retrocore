@@ -190,11 +190,8 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
         M6809Signals signals = current & ~Driven;
         if (Bus.InterruptRequested) { signals |= M6809Signals.InterruptRequest; }
         if (Bus.FastInterruptRequested) { signals |= M6809Signals.FastInterruptRequest; }
-        if (Bus.DiskController is { } disk)
-        {
-            if (disk.NonMaskableInterrupt) { signals |= M6809Signals.NonMaskableInterrupt; }
-            if (disk.Halt) { signals |= M6809Signals.Halt; }
-        }
+        if (Bus.NonMaskableInterruptRequested) { signals |= M6809Signals.NonMaskableInterrupt; }
+        if (Bus.HaltRequested) { signals |= M6809Signals.Halt; }
 
         if (signals != current) { Processor.Signals = signals; }
     }

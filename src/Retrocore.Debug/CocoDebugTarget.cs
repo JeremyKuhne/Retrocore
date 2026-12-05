@@ -299,22 +299,22 @@ internal sealed partial class CocoDebugTarget
             SetCassetteStarts(extendedBasic.Symbols);
         }
 
-        // The disk controller's ROM is in the cartridge slot when no cartridge is; a CoCo 3 runs a copy in RAM.
+        // The disk controller's ROM when CTS selects it, as it does with the controller alone in the port or in a
+        // Multi-Pak's CTS slot; a CoCo 3 runs a copy in RAM.
         source = Path.Join(sdk, "DiskBasic.asm");
-        if (_machine.Bus.Cartridge is null
-            && _machine.Bus.DiskController is { } controller
+        CocoCartridge? slotRom = _machine.Bus.CartridgeRom;
+        if (_machine.Bus.DiskController is { } controller
+            && ReferenceEquals(slotRom, controller.Rom)
             && CocoSdkModules.DiskVersionOf(controller.Rom.Bytes) is { } disk
             && File.Exists(source))
         {
             debug.Add(new SourceMapModule(CocoSdkModules.AssembleDiskBasic(source, disk), coco3 ? null : CocoMemoryArea.Cartridge));
         }
 
-        // The RS-232 Pak's ROM is in the slot when neither a ROM pack nor the disk controller is, and maps to its
-        // source when it is the ROM the source builds.
+        // The RS-232 Pak's ROM when CTS selects it, which maps to its source when it is the ROM the source builds.
         source = Path.Join(sdk, "Rs232Pak.asm");
-        if (_machine.Bus.Cartridge is null
-            && _machine.Bus.DiskController is null
-            && _machine.Bus.Rs232Pak?.Rom is { } pak
+        if (_machine.Bus.Rs232Pak?.Rom is { } pak
+            && ReferenceEquals(slotRom, pak)
             && File.Exists(source))
         {
             Assembler.AssemblyResult terminal = CocoSdkModules.AssembleRs232Pak(source);
@@ -361,13 +361,13 @@ internal sealed partial class CocoDebugTarget
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
-    // What has the cartridge slot's ROM space.
-    private string CartridgeText(CocoDiskController? disk) => _machine.Bus switch
+    // What has the cartridge slot's ROM space: the ROM CTS selects.
+    private string CartridgeText(CocoDiskController? disk) => _machine.Bus.CartridgeRom switch
     {
-        { Cartridge: { } pack } => $"ROM pack, {pack.Size / 1024.0:0.#} KB",
-        _ when disk is not null => "disk controller",
-        { Rs232Pak.Rom: not null } => "RS-232 Pak's terminal ROM, 4 KB",
-        _ => "none"
+        null => "none",
+        { } rom when ReferenceEquals(rom, disk?.Rom) => "disk controller",
+        { } rom when ReferenceEquals(rom, _machine.Bus.Rs232Pak?.Rom) => "RS-232 Pak's terminal ROM, 4 KB",
+        { } pack => $"ROM pack, {pack.Size / 1024.0:0.#} KB"
     };
 
     // The serial I/O port's cable and rate, and the RS-232 Pak when there is one.
@@ -380,7 +380,7 @@ internal sealed partial class CocoDebugTarget
         {
             null => text,
             { Rom: null } => text + ", RS-232 Pak",
-            _ when _machine.Bus.Cartridge is not null || _machine.Bus.DiskController is not null =>
+            { Rom: { } rom } when !ReferenceEquals(rom, _machine.Bus.CartridgeRom) =>
                 text + ", RS-232 Pak (its ROM not in the slot)",
             _ => text + ", RS-232 Pak with its ROM"
         };

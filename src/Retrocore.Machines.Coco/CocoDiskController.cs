@@ -23,7 +23,7 @@ namespace Retrocore.Machines.Coco;
 ///   moves the data, and INTRQ at the command's end clears bit 7 and interrupts the loop through NMI.
 ///  </para>
 /// </remarks>
-public sealed class CocoDiskController
+public sealed class CocoDiskController : CocoPak
 {
     private const byte HaltEnable = 0x80;
     private const byte DriveThreeOrSide = 0x40;
@@ -58,6 +58,9 @@ public sealed class CocoDiskController
     ///  Gets the cartridge's ROM.
     /// </summary>
     public CocoCartridge Rom { get; }
+
+    /// <inheritdoc/>
+    internal override CocoCartridge CtsRom => Rom;
 
     /// <summary>
     ///  Gets the WD1793.
@@ -128,11 +131,34 @@ public sealed class CocoDiskController
         Update();
     }
 
+    /// <inheritdoc/>
+    internal override bool DrivesNonMaskableInterrupt => NonMaskableInterrupt;
+
+    /// <inheritdoc/>
+    internal override bool DrivesHalt => Halt;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   The controller answers SCS alone.
+    ///  </para>
+    /// </remarks>
+    internal override byte? Read(ushort address, bool scs, byte floating) => scs ? Read(address, floating) : null;
+
+    /// <inheritdoc/>
+    internal override byte? Peek(ushort address, bool scs, byte floating) => scs ? Peek(address, floating) : null;
+
+    /// <inheritdoc/>
+    internal override void Write(ushort address, byte value, bool scs)
+    {
+        if (scs) { Write(address, value); }
+    }
+
     /// <summary>
     ///  Advances the WD1793 and the disks.
     /// </summary>
     /// <param name="units">Time units.</param>
-    internal void Tick(int units)
+    internal override void Tick(int units)
     {
         for (int unit = 0; unit < units; unit++) { Chip.Tick(); }
         Update();
@@ -141,7 +167,7 @@ public sealed class CocoDiskController
     /// <summary>
     ///  Clears the control register, stopping the motors.
     /// </summary>
-    internal void Reset()
+    internal override void Reset()
     {
         _control = 0;
         Select();

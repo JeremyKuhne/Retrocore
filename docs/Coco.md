@@ -180,16 +180,16 @@ it sends goes to the `rs232` device's file.
 
 The pak's 4 KB terminal ROM is fitted when its dump is with the other dumps (see [ROMs](#roms)); the SDK has no source
 for it, so without the dump the pak is the ACIA alone. The ROM is selected by the port's CTS alone and takes twelve
-address lines (on the pak, its 4 KB chip's A12 pin is tied high), so it repeats across `$C000-$FEFF`, as in MAME. It
+address lines, the CPU's higher ones not decoded, so it repeats across `$C000-$FEFF`, as in MAME. It
 does not start itself: CART is the ACIA's interrupt, not Q, and the ACIA comes out of reset with its interrupts off,
 so nothing raises CART and BASIC comes up. (Once a program turns the ACIA's interrupts on, a CART rise with CB1's
-interrupt enabled sends BASIC's FIRQ handler to `$C000`, the ROM's start.) As the [pak's
+interrupt enabled sends BASIC's FIRQ handler through `CARTST` to `$C000`, the ROM's start.) As the [pak's
 manual](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Deluxe%20RS-232%20Operation%20Manual%20%28Tandy%29.pdf)
 says, `EXEC &HC000` brings up its Protocol Menu, from which BREAK starts the terminal. A ROM pack or the disk controller
 has the slot's ROM space before it, and the pak's ROM is in the slot only when neither is there. That is not quite a
 Multi-Pak's switch, which would route CART from the selected slot alone: the pak's interrupt still drives CART beside
-the disk controller. The pak's ROM needs the other dumps too, since a launch without `romDirectory` builds every ROM
-from the sources.
+the disk controller. The pak's ROM is loaded only with `romDirectory` (or `RETROCORE_COCO_ROMS`), and that
+directory needs the BASIC dumps too: a launch without it builds every ROM from the sources and fits no pak ROM.
 
 Neither port takes characters from the host yet: the port's and the pak's `Receive` deliver them, as the tests do, but
 the debug protocol has no way to send them.

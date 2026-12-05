@@ -355,7 +355,7 @@ internal sealed partial class CocoDebugTarget
             null => text,
             { Rom: null } => text + ", RS-232 Pak",
             _ when _machine.Bus.Cartridge is not null || _machine.Bus.DiskController is not null =>
-                text + ", RS-232 Pak (its ROM's slot taken)",
+                text + ", RS-232 Pak (its ROM not in the slot)",
             _ => text + ", RS-232 Pak with its ROM"
         };
     }

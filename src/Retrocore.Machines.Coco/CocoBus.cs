@@ -190,7 +190,7 @@ public sealed partial class CocoBus : IProcessorBus
     public CocoRs232Pak? Rs232Pak { get; set; }
 
     // The ROM in the cartridge slot: a ROM pack's, the disk controller's, or the RS-232 Pak's. Unlike a Multi-Pak's
-    // switch, this leaves CART to the pak (see Tick).
+    // switch, this leaves CART to the pak unless a pack that starts itself is in (see Tick).
     private CocoCartridge? Slot => Cartridge ?? DiskController?.Rom ?? Rs232Pak?.Rom;
 
     /// <summary>

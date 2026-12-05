@@ -12,7 +12,9 @@ namespace Retrocore.Machines.Coco;
 /// <remarks>
 ///  <para>
 ///   On the CoCo 3, the order with <c>$FF98</c>'s burst phase bit clear, in the compatible mode's 256-dot and the
-///   GIME's 256 and 320-dot two-color graphics; the bit swaps it.
+///   GIME's 256 and 320-dot two-color graphics; the bit swaps it. In the GIME's 512 and 640-dot two and four-color
+///   graphics it orders the same way: two lit dots then two dark, starting a multiple of four dots into the 640,
+///   show as lit then dark does at 256 dots.
 ///  </para>
 /// </remarks>
 public enum CocoArtifactColors : byte

@@ -2519,7 +2519,7 @@
                   "Black and white dots, as on a monochrome monitor."
                 ],
                 "default": "blue-red",
-                "description": "Color Computer: the artifact colors a composite monitor shows in two-color graphics; on a CoCo 3, the order with $FF98's burst phase bit clear, which the bit swaps."
+                "description": "Color Computer: the artifact colors a composite monitor shows in two-color graphics; on a CoCo 3, also in four-color graphics of 512 and 640 dots, in the order with $FF98's burst phase bit clear, which the bit swaps."
               },
               "serialCable": {
                 "enum": [

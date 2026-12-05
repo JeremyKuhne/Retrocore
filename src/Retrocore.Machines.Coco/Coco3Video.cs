@@ -95,6 +95,9 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private uint _artifactOff;
     private uint _artifactOn;
     private bool _artifactReverse;
+    private readonly uint[] _quarterColors = new uint[1024];
+    private readonly uint[] _quarterPalette = new uint[4];
+    private bool _quarterReverse;
     private readonly LineState[] _lines = new LineState[CocoTiming.Coco3LinesPerField];
     private readonly bool[] _body = new bool[CocoTiming.Coco3LinesPerField];
     private readonly byte[] _lineBytes = new byte[CocoTiming.Coco3LinesPerField * MaximumBytes];
@@ -119,7 +122,9 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     /// <param name="bus">The bus, for RAM, the SAM and PIA 1.</param>
     /// <param name="gime">The GIME.</param>
     /// <param name="rgb">Whether the monitor is the RGB one rather than composite.</param>
-    /// <param name="artifacts">The artifact colors a composite monitor shows in two-color graphics.</param>
+    /// <param name="artifacts">
+    ///  The artifact colors a composite monitor shows in two-color graphics, and at 512 and 640 dots in four colors.
+    /// </param>
     internal Coco3Video(CocoBus bus, CocoGime gime, bool rgb, CocoArtifactColors artifacts)
     {
         _bus = bus;
@@ -357,7 +362,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         if (state.Legacy) { RenderLegacy(picture.Slice(64, 512), state, bytes, palette); }
         else if ((state.Mode & 0x80) != 0) { RenderGraphics(Active(picture, state), state, bytes, palette); }
         else { RenderText(Active(picture, state), state, bytes, palette); }
-        if (!_rgb && _artifacts != CocoArtifactColors.None) { RenderArtifacts(picture, state, palette, border); }
+        if (!_rgb && _artifacts != CocoArtifactColors.None) { RenderArtifacts(picture, state, bytes, palette, border); }
     }
 
     // Draws, from each write's dot to the line's end, the line as the writes so far leave it: a palette entry, the
@@ -970,11 +975,18 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     // GIME's own 256 and 320 (32 and 40 bytes a row, $FF99 bits 1-0 clear), show artifact colors: as MAME's mc6847.cpp
     // artifacter does it, each pair of dots takes a color from its own and its neighbors' dots, six in all, mixed
     // between the mode's dark and lit colors. MAME artifacts only the compatible mode, on RGB too; the GIME's 256 and
-    // 320-dot modes have the same dots to a color cycle, so take the same colors, and RGB shows none. Its 128, 160, 512
-    // and 640-dot modes are left as their dots are. The artifacts option sets the order with $FF98's burst phase bit
-    // clear; the bit, which the ROM sets as "the alternate color set" when F1 is held at reset, swaps it. The
-    // monochrome bit removes the burst, and with it the artifacts.
-    private void RenderArtifacts(Span<uint> picture, LineState state, ReadOnlySpan<uint> palette, uint border)
+    // 320-dot modes have the same dots to a color cycle, so take the same colors, and RGB shows none. Its 512 and
+    // 640-dot modes in two or four colors, whose dots are a quarter of a cycle, take RenderQuarterArtifacts' colors;
+    // its 128 and 160-dot modes, four colors at 256 and 320 dots, and 16 colors are left as their dots are. The
+    // artifacts option sets the order with $FF98's burst phase bit clear; the bit, which the ROM sets as "the
+    // alternate color set" when F1 is held at reset, swaps it. The monochrome bit removes the burst, and with it the
+    // artifacts.
+    private void RenderArtifacts(
+        Span<uint> picture,
+        LineState state,
+        ReadOnlySpan<byte> bytes,
+        ReadOnlySpan<uint> palette,
+        uint border)
     {
         if ((state.Mode & 0x10) != 0) { return; }
         Span<uint> row;
@@ -990,15 +1002,22 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         }
         else
         {
-            if ((state.Mode & 0x80) == 0 || (state.Resolution & 0x03) != 0) { return; }
+            if ((state.Mode & 0x80) == 0 || (state.Resolution & 0x03) > 1) { return; }
             int bytesPerRow = BytesPerRow(state);
-            if (bytesPerRow is not (32 or 40)) { return; }
             row = Active(picture, state);
+            if (bytesPerRow >= 128 || ((state.Resolution & 0x03) == 0 && bytesPerRow >= 64))
+            {
+                // 512 or 640 dots, in two colors or four (RenderGraphics' 2 bits a dot at 128 and 160 bytes).
+                RenderQuarterArtifacts(row, bytes, bytesPerRow >= 128 ? 2 : 1, palette, Reverse(state), border);
+                return;
+            }
+
+            if ((state.Resolution & 0x03) != 0 || bytesPerRow is not (32 or 40)) { return; }
             off = palette[0];
             on = palette[1];
         }
 
-        bool reverse = (_artifacts == CocoArtifactColors.BlueRed) != ((state.Mode & 0x20) != 0);
+        bool reverse = Reverse(state);
         ReadOnlySpan<uint> colors = ArtifactColors(off, on, reverse);
         // The window holds six dots, two before the pair, the pair, and two after, the first in bit 5; dots past
         // either end are lit where the border is the lit color, as MAME reads the border there.
@@ -1025,6 +1044,109 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         static int Lit(Span<uint> row, int dot, int dots, uint on, int edge) =>
             (uint)dot < (uint)dots ? (row[dot * 2] == on ? 1 : 0) : edge;
     }
+
+    // The artifacts option's order, which $FF98's burst phase bit swaps: true where lit then dark shows blue.
+    private bool Reverse(LineState state) =>
+        (_artifacts == CocoArtifactColors.BlueRed) != ((state.Mode & 0x20) != 0);
+
+    // The GIME's 512 and 640-dot graphics in two or four colors, whose dots are a quarter of a color cycle (14.318 MHz,
+    // four times the 3.58 MHz burst). The GIME makes the composite signal itself and drives the jack through a buffer
+    // with no luma trap or chroma filter (the service manual's NTSC schematic), so a pattern repeating every four dots
+    // reaches the monitor at the burst's frequency and shows as a color, as on the Apple II's double hi-res. Each dot
+    // shows the decode of four, from the one before it to the two after, so a lone dot smears across four as the
+    // monitor's chroma filter blurs it: each of the four adds its color weighted, channel by channel, by the
+    // QuarterArtifactFactors row for the phase it falls on. Grays, which carry no chroma of their own, decode as the
+    // NTSC signal they make; colored entries mix channel by channel, as the half-cycle artifacter mixes its dark and
+    // lit colors, and a solid run of any entry keeps its own color. A dot's phase is its place in the 640 dots; the
+    // 512 start 64 dots in, a whole number of cycles, so show the same colors. Dots past either end are the entry the
+    // border matches, or entry 0.
+    private void RenderQuarterArtifacts(
+        Span<uint> row,
+        ReadOnlySpan<byte> bytes,
+        int bits,
+        ReadOnlySpan<uint> palette,
+        bool reverse,
+        uint border)
+    {
+        ReadOnlySpan<uint> colors = QuarterArtifactColors(palette, reverse);
+        int dots = row.Length;
+        int edge = 0;
+        for (int entry = (1 << bits) - 1; entry > 0 && edge == 0; entry--)
+        {
+            if (border == palette[entry]) { edge = entry; }
+        }
+
+        // A window of four dots' palette entries, read from the row's bytes as RenderGraphics reads them, two bits
+        // each, the oldest in bits 7-6 once each dot's entry is shifted in; it starts with the edge and dots 0 and 1.
+        // Each dot takes the colors for the phase its window's oldest dot falls on.
+        int window = (edge << 4) | (Dot(bytes, 0, bits) << 2) | Dot(bytes, 1, bits);
+        for (int dot = 0; dot < dots; dot++)
+        {
+            int next = dot + 2;
+            window = ((window << 2) | (next < dots ? Dot(bytes, next, bits) : edge)) & 0xFF;
+            row[dot] = colors[(((dot + 3) & 3) << 8) | window];
+        }
+
+        static int Dot(ReadOnlySpan<byte> bytes, int dot, int bits)
+        {
+            int bit = dot * bits;
+            return (bytes[bit >> 3] >> (8 - bits - (bit & 7))) & ((1 << bits) - 1);
+        }
+    }
+
+    // The colors of four quarter-cycle dots, each one of palette entries 0-3, two bits each, the first in bits 7-6, for
+    // each phase the first falls on, 256 to a phase: each channel the sum of the dots' channels weighted by
+    // QuarterArtifactFactors for their phases, clipped. The other order takes each dot's weights from half a cycle on.
+    // Kept until entries 0-3 or the order change.
+    private ReadOnlySpan<uint> QuarterArtifactColors(ReadOnlySpan<uint> palette, bool reverse)
+    {
+        if (_quarterColors[0] != 0 && reverse == _quarterReverse && palette[..4].SequenceEqual(_quarterPalette))
+        {
+            return _quarterColors;
+        }
+
+        ReadOnlySpan<double> factors = QuarterArtifactFactors;
+        int turn = reverse ? 0 : 2;
+        for (int index = 0; index < 1024; index++)
+        {
+            int first = index >> 8;
+            uint color = 0xFF000000;
+            for (int shift = 0; shift < 24; shift += 8)
+            {
+                double sum = 0.5;
+                // Summed by phase, the same order whichever phase the first dot falls on.
+                for (int phase = 0; phase < 4; phase++)
+                {
+                    int dot = (phase - first) & 3;
+                    uint entry = palette[(index >> ((3 - dot) * 2)) & 3];
+                    sum += ((entry >> shift) & 0xFF) * factors[((((phase + turn) & 3) * 3) + (shift / 8))];
+                }
+
+                color |= (uint)Math.Clamp((int)sum, 0, 255) << shift;
+            }
+
+            _quarterColors[index] = color;
+        }
+
+        palette[..4].CopyTo(_quarterPalette);
+        _quarterReverse = reverse;
+        return _quarterColors;
+    }
+
+    // How much of each channel, red, green then blue, a dot gives the decoded color by the phase it falls on in the
+    // blue-red order, phase 0 first: Retrocore's NTSC decode, not a measurement, and the one table to change should a
+    // capture of a real CoCo 3 give other colors. Each dot adds a share of its luma and a chroma vector a quarter turn
+    // behind the one before; dots at phases 0 and 1 lit, 2 and 3 dark, the same signal as a 256-dot lit then dark, give
+    // the 256-dot artifacts' blue (0, 0.5, 1), and 2 and 3 their red, which fixes the vectors and, as the two differ in
+    // luma, the shares in YUV: 0.204 of Y for phases 0 and 1, 0.296 for 2 and 3. Each channel's four weights add to 1,
+    // so a solid run keeps its color, and opposite phases' to 0.5, so dots alternating every quarter cycle show gray.
+    private static ReadOnlySpan<double> QuarterArtifactFactors =>
+    [
+        0.166, 0.095, 0.863,
+        -0.166, 0.405, 0.137,
+        0.334, 0.405, -0.363,
+        0.666, 0.095, 0.363
+    ];
 
     // The artifacter's 128 colors for a window of six dots, two for each, from mc6847.cpp's update_colors: entries 0
     // and 15 are the dark and lit colors, and 1-14 mix them channel by channel by its factors, red, green then blue;
@@ -1056,13 +1178,14 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         _artifactOn = on;
         _artifactReverse = reverse;
         return _artifactColors;
+    }
 
-        static uint Mix(double factor, uint off, uint on, int shift)
-        {
-            uint dark = (off >> shift) & 0xFF;
-            uint lit = (on >> shift) & 0xFF;
-            return (uint)(byte)((dark * (1.0 - factor)) + (lit * factor) + 0.5);
-        }
+    // A channel of a color between the dark and lit colors, a factor of the way to lit.
+    private static uint Mix(double factor, uint off, uint on, int shift)
+    {
+        uint dark = (off >> shift) & 0xFF;
+        uint lit = (on >> shift) & 0xFF;
+        return (uint)(byte)((dark * (1.0 - factor)) + (lit * factor) + 0.5);
     }
 
     // mc6847.cpp's artifact_colors: how far each of the 14 mixed colors goes from dark to lit in red, green and blue.

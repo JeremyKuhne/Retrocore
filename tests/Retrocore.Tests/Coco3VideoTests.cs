@@ -698,8 +698,9 @@ public class Coco3VideoTests
     }
 
     /// <summary>
-    ///  The GIME's own two-color graphics show artifacts where their dots are half a color cycle, at 256 and 320 dots,
-    ///  between palette entries 0 and 1; at 512 and 640 dots, and in four colors, they show their dots.
+    ///  The GIME's own two-color graphics show artifacts between palette entries 0 and 1: at 256 and 320 dots, half a
+    ///  color cycle each, lit then dark is blue; at 512 and 640, a quarter cycle each, it is the gray of a pattern
+    ///  repeating every other quarter cycle. Four colors at 160 and 320 dots show their dots.
     /// </summary>
     /// <param name="resolution">$FF99.</param>
     /// <param name="x">A dot in the picture.</param>
@@ -707,10 +708,11 @@ public class Coco3VideoTests
     [TestMethod]
     [DataRow(0x0C, 320, 0x0080FF)]
     [DataRow(0x08, 320, 0x0080FF)]
-    [DataRow(0x14, 320, 0xFFFFFF)]
-    [DataRow(0x10, 320, 0xFFFFFF)]
+    [DataRow(0x14, 320, 0x808080)]
+    [DataRow(0x10, 320, 0x808080)]
     [DataRow(0x0D, 320, 0xFFFFFF)]
-    public void GimeTwoColorGraphicsShowArtifactsAtHalfACycle(int resolution, int x, int expected)
+    [DataRow(0x15, 320, 0xFFFFFF)]
+    public void GimeGraphicsShowArtifactsByTheirDotsWidth(int resolution, int x, int expected)
     {
         CocoMachine machine = Machine(rgb: false);
         CocoGime gime = Gime(machine);
@@ -720,6 +722,247 @@ public class Coco3VideoTests
         machine.Bus.Ram.Fill((resolution & 3) == 0 ? (byte)0xAA : (byte)0x44);
         uint[] frame = Field(machine, 30);
         At(frame, x, Video(machine).FirstActiveRow).Should().Be(Abgr(expected));
+    }
+
+    /// <summary>
+    ///  The GIME's 512 and 640-dot two-color graphics, whose dots are a quarter of a color cycle, show one of 16 colors
+    ///  for each pattern of four dots: lit, lit, dark, dark is the 256-dot artifacts' blue, its complement their red,
+    ///  the other order and $FF98's burst phase bit swap them, a pattern repeating every other dot is gray, and the
+    ///  monochrome bit and the none option show the dots.
+    /// </summary>
+    /// <param name="artifacts">The artifacts option.</param>
+    /// <param name="mode">$FF98.</param>
+    /// <param name="resolution">$FF99.</param>
+    /// <param name="value">Each byte of the row.</param>
+    /// <param name="expected">The color at dot 321 of the 640, 0xRRGGBB.</param>
+    [TestMethod]
+    [DataRow(CocoArtifactColors.BlueRed, 0x80, 0x14, 0xCC, 0x0080FF)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x80, 0x14, 0x33, 0xFF8000)]
+    [DataRow(CocoArtifactColors.RedBlue, 0x80, 0x14, 0xCC, 0xFF8000)]
+    [DataRow(CocoArtifactColors.BlueRed, 0xA0, 0x14, 0xCC, 0xFF8000)]
+    [DataRow(CocoArtifactColors.RedBlue, 0xA0, 0x14, 0xCC, 0x0080FF)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x80, 0x14, 0x66, 0x2BCF00)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x80, 0x14, 0x99, 0xD430FF)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x80, 0x14, 0xEE, 0x55E7A2)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x80, 0x14, 0x55, 0x808080)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x80, 0x14, 0xFF, 0xFFFFFF)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x80, 0x14, 0x00, 0x000000)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x80, 0x10, 0xCC, 0x0080FF)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x80, 0x10, 0x33, 0xFF8000)]
+    [DataRow(CocoArtifactColors.BlueRed, 0x90, 0x14, 0xCC, 0xFFFFFF)]
+    [DataRow(CocoArtifactColors.None, 0x80, 0x14, 0xCC, 0xFFFFFF)]
+    public void GimeTwoColorGraphicsShowArtifactsAtAQuarterCycle(
+        CocoArtifactColors artifacts,
+        int mode,
+        int resolution,
+        int value,
+        int expected)
+    {
+        CocoMachine machine = Machine(rgb: false, artifacts);
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF98, (byte)mode);
+        gime.Write(0xFF99, (byte)resolution);
+        SetPalette(gime, 0, 0x00, 0x3F);
+        machine.Bus.Ram.Fill((byte)value);
+        uint[] frame = Field(machine, 30);
+
+        // Dot 321 is lit in $CC and $FF; with no burst, or no artifacts, it shows as it is.
+        At(frame, 321, Video(machine).FirstActiveRow).Should().Be(Abgr(expected));
+    }
+
+    /// <summary>
+    ///  At a quarter cycle a dot shows the color of the four from the dot before it to the two after: a lit dot at
+    ///  phase 0, alone in its byte, colors the two dots before it, itself and the one after the dark blue of its
+    ///  pattern, and leaves the others dark; the 512 dots start 64 into the 640, a whole number of cycles, so take
+    ///  the same colors. The RGB monitor shows the dots.
+    /// </summary>
+    /// <param name="resolution">$FF99.</param>
+    /// <param name="rgb">Whether the monitor is RGB.</param>
+    /// <param name="expected">Dots 7-11 of the active picture, 0xRRGGBB.</param>
+    [TestMethod]
+    [DataRow(0x14, false, new[] { 0x2A18DC, 0x2A18DC, 0x2A18DC, 0x000000, 0x000000 })]
+    [DataRow(0x10, false, new[] { 0x2A18DC, 0x2A18DC, 0x2A18DC, 0x000000, 0x000000 })]
+    [DataRow(0x14, true, new[] { 0x000000, 0xFFFFFF, 0x000000, 0x000000, 0x000000 })]
+    public void AQuarterCycleDotColorsTheDotsAroundIt(int resolution, bool rgb, int[] expected)
+    {
+        CocoMachine machine = Machine(rgb);
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, (byte)resolution);
+        SetPalette(gime, 0, 0x00, 0x3F);
+        machine.Bus.Ram.Fill(0x80);
+        uint[] frame = Field(machine, 30);
+        int start = resolution == 0x10 ? 64 : 0;
+        int row = Video(machine).FirstActiveRow;
+        for (int index = 0; index < expected.Length; index++)
+        {
+            At(frame, start + 7 + index, row).Should().Be(Abgr(expected[index]), $"dot {7 + index}");
+        }
+    }
+
+    /// <summary>
+    ///  The quarter-cycle colors mix channel by channel between palette entries 0 and 1, as the half-cycle colors do: a
+    ///  pattern repeating every other dot goes half way from a gray ($10) to white in each channel.
+    /// </summary>
+    [TestMethod]
+    public void QuarterCycleColorsMixThePalettesEntries()
+    {
+        uint dark = QuarterCycleDot(0x00);
+        uint lit = QuarterCycleDot(0xFF);
+        uint mixed = QuarterCycleDot(0x55);
+        dark.Should().NotBe(lit);
+        for (int shift = 0; shift < 24; shift += 8)
+        {
+            uint expected = (uint)((((dark >> shift) & 0xFF) * 0.5) + (((lit >> shift) & 0xFF) * 0.5) + 0.5);
+            ((mixed >> shift) & 0xFF).Should().Be(expected, $"the channel at bit {shift}");
+        }
+
+        static uint QuarterCycleDot(byte value)
+        {
+            CocoMachine machine = Machine(rgb: false);
+            CocoGime gime = Gime(machine);
+            gime.Write(0xFF98, 0x80);
+            gime.Write(0xFF99, 0x14);
+            SetPalette(gime, 0, 0x10, 0x3F);
+            machine.Bus.Ram.Fill(value);
+            return At(Field(machine, 30), 321, Video(machine).FirstActiveRow);
+        }
+    }
+
+    /// <summary>
+    ///  John Kowalski's Coco 3 Composite Artifact Color Slideshow shows its pictures in the GIME's 640-dot four-color
+    ///  graphics with four grays, set up as its LOADER.BAS does ($FF9A 0, $FF90 $4C, $FF98 $80, $FF99 $3D, $FF9D 192,
+    ///  palette 0, 16, 32 and 63): each gray adds its share by the phase each dot falls on, so white, white, black,
+    ///  black is the two-color blue, and a gray in its place a darker blue; a solid gray keeps its own color.
+    /// </summary>
+    /// <param name="value">Each byte of the row, four dots of two bits.</param>
+    /// <param name="solid">The byte whose solid gray scales the colors.</param>
+    /// <param name="red">The share of that gray in red, out of 1000.</param>
+    /// <param name="green">The share in green.</param>
+    /// <param name="blue">The share in blue.</param>
+    [TestMethod]
+    [DataRow(0xF0, 0xFF, 0, 500, 1000)]
+    [DataRow(0x0F, 0xFF, 1000, 500, 0)]
+    [DataRow(0xA0, 0xAA, 0, 500, 1000)]
+    [DataRow(0x50, 0x55, 0, 500, 1000)]
+    [DataRow(0x05, 0x55, 1000, 500, 0)]
+    [DataRow(0xCC, 0xFF, 500, 500, 500)]
+    [DataRow(0x55, 0x55, 1000, 1000, 1000)]
+    [DataRow(0xAA, 0xAA, 1000, 1000, 1000)]
+    public void TheArtifactSlideshowsGraysShowColors(int value, int solid, int red, int green, int blue)
+    {
+        uint gray = SlideshowDot((byte)solid, CocoArtifactColors.None);
+        uint shown = SlideshowDot((byte)value, CocoArtifactColors.BlueRed);
+        int[] shares = [red, green, blue];
+        for (int channel = 0; channel < 3; channel++)
+        {
+            int shift = channel * 8;
+            int expected = (int)((((gray >> shift) & 0xFF) * shares[channel] / 1000.0) + 0.5);
+            ((int)((shown >> shift) & 0xFF)).Should().Be(expected, $"channel {channel}");
+        }
+
+        static uint SlideshowDot(byte value, CocoArtifactColors artifacts)
+        {
+            CocoMachine machine = Machine(rgb: false, artifacts);
+            CocoGime gime = Gime(machine);
+            gime.Write(0xFF9A, 0x00);
+            gime.Write(0xFF90, 0x4C);
+            gime.Write(0xFF98, 0x80);
+            gime.Write(0xFF99, 0x3D);
+            gime.Write(0xFF9D, 192);
+            SetPalette(gime, 0, 0, 16, 32, 63);
+            machine.Bus.Ram.Fill(value);
+            return At(Field(machine, 30), 320, Video(machine).FirstActiveRow);
+        }
+    }
+
+    /// <summary>
+    ///  Four colors at 512 dots ($FF99 $39, 128 bytes a row) and two colors read two bits a dot at 160 bytes ($FF99
+    ///  $1C) are quarter-cycle dots too, so show the colors; four colors at 320 dots, half a cycle, show their dots.
+    /// </summary>
+    /// <param name="resolution">$FF99.</param>
+    /// <param name="value">Each byte of the row.</param>
+    /// <param name="expected">The color at dot 321 of the 640, 0xRRGGBB.</param>
+    [TestMethod]
+    [DataRow(0x39, 0xF0, 0x0080FF)]
+    [DataRow(0x1C, 0x0F, 0xFF8000)]
+    [DataRow(0x15, 0xF0, 0xFFFFFF)]
+    public void TwoBitDotsShowColorsOnlyAtAQuarterCycle(int resolution, int value, int expected)
+    {
+        CocoMachine machine = Machine(rgb: false);
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, (byte)resolution);
+        SetPalette(gime, 0, 0x00, 0x00, 0x00, 0x3F);
+        machine.Bus.Ram.Fill((byte)value);
+        uint[] frame = Field(machine, 30);
+        At(frame, 321, Video(machine).FirstActiveRow).Should().Be(Abgr(expected));
+    }
+
+    /// <summary>
+    ///  Colored entries mix channel by channel: dots alternating every quarter cycle between palette entries $24 and
+    ///  $09 (dark yellow and purple on composite) show the mean of the two in each channel.
+    /// </summary>
+    [TestMethod]
+    public void QuarterCycleColoredEntriesMixByChannel()
+    {
+        uint yellow = Dot(0xFF);
+        uint purple = Dot(0x00);
+        uint mixed = Dot(0x55);
+        yellow.Should().NotBe(purple);
+        for (int shift = 0; shift < 24; shift += 8)
+        {
+            int expected = (int)((((yellow >> shift) & 0xFF) * 0.5) + (((purple >> shift) & 0xFF) * 0.5) + 0.5);
+            ((int)((mixed >> shift) & 0xFF)).Should().Be(expected, $"the channel at bit {shift}");
+        }
+
+        static uint Dot(byte value)
+        {
+            CocoMachine machine = Machine(rgb: false);
+            CocoGime gime = Gime(machine);
+            gime.Write(0xFF98, 0x80);
+            gime.Write(0xFF99, 0x14);
+            SetPalette(gime, 0, 0x09, 0x24);
+            machine.Bus.Ram.Fill(value);
+            return At(Field(machine, 30), 321, Video(machine).FirstActiveRow);
+        }
+    }
+
+    /// <summary>
+    ///  A pattern repeating every four quarter-cycle dots puts the same entry at each phase in every dot's window, so
+    ///  all four dots show one color: each color's weighted terms are added in phase order whichever phase its window
+    ///  starts on. With the palette $00, $00, $03 and $3F, $BC's entries 2, 3, 3 and 0 are a case where adding them
+    ///  in the window's own order instead gives 44 rather than 45 in red for windows starting on phase 2, in the
+    ///  blue-red order (the red-blue order shares the code); a solid run keeps its color.
+    /// </summary>
+    /// <param name="entry2">Palette entry 2, a 6-bit color.</param>
+    /// <param name="value">Each byte of the row.</param>
+    [TestMethod]
+    [DataRow(0x03, 0xBC)]
+    [DataRow(0x2D, 0xAA)]
+    [DataRow(0x37, 0xAA)]
+    public void APatternRepeatingEveryCycleShowsOneColor(int entry2, int value)
+    {
+        CocoMachine machine = Machine(rgb: false, CocoArtifactColors.BlueRed);
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x1D);
+        SetPalette(gime, 0, 0x00, 0x00, (byte)entry2, 0x3F);
+        machine.Bus.Ram.Fill((byte)value);
+        uint[] frame = Field(machine, 30);
+        int row = Video(machine).FirstActiveRow;
+        uint first = At(frame, 320, row);
+        for (int x = 321; x < 324; x++) { At(frame, x, row).Should().Be(first, $"dot {x}"); }
+        if (value == 0xAA)
+        {
+            CocoMachine plain = Machine(rgb: false, CocoArtifactColors.None);
+            CocoGime plainGime = Gime(plain);
+            plainGime.Write(0xFF98, 0x80);
+            plainGime.Write(0xFF99, 0x1D);
+            SetPalette(plainGime, 0, 0x00, 0x00, (byte)entry2, 0x3F);
+            plain.Bus.Ram.Fill((byte)value);
+            first.Should().Be(At(Field(plain, 30), 320, row), "a solid run keeps its color");
+        }
     }
 
     /// <summary>

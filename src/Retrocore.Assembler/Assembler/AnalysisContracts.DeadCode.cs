@@ -102,7 +102,8 @@ internal sealed partial class AnalysisContracts
         ushort next = (ushort)(at + instruction.Size);
         bool goesOn = instruction.Flow switch
         {
-            DisassemblyFlow.Jump or DisassemblyFlow.IndirectJump or DisassemblyFlow.Break or DisassemblyFlow.Stop => false,
+            DisassemblyFlow.Jump or DisassemblyFlow.IndirectJump or DisassemblyFlow.Stop => false,
+            DisassemblyFlow.Break => MayResumeAfterBreak(instruction),
             DisassemblyFlow.Return => false,
             DisassemblyFlow.ConditionalBranch => decided != true,
             _ => !ConditionalReturn(instruction) || decided != true

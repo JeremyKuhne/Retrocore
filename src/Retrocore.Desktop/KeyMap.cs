@@ -255,6 +255,7 @@ internal static class KeyMap
             return key - Key.A + 1;
         }
 
+        if (machine == "osi400") { machine = "altair"; }
         return s_maps.TryGetValue(machine, out Dictionary<Key, int>? map) && map.TryGetValue(key, out int code) ? code : null;
     }
 }

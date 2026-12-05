@@ -20,6 +20,9 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | IIETRM85 | Apple IIe Technical Reference Manual | 1985 | Addison-Wesley | <https://archive.org/details/a2etrm> |
 | LDOS51 | LDOS Version 5.1 Operating System Reference Manual | 1981 | Logical Systems | |
 | M100TR | TRS-80 Model 100 Technical Reference Manual | 1984 | Tandy Corporation | <https://archive.org/details/trs-80-model-100-technical-reference-manual> |
+| OSIPM | PROM monitor instructions for the 65V and 65A, with checkout with the 65A (manual pages B-11 to B-16) | | Ohio Scientific | <https://osi.marks-lab.com/reference/files/OSI_PROM_Monitor.pdf> |
+| OSI68A | OSI 68A 8K PROM Monitor, with the 68A2 note and the PROM's listing | 1976 | Ohio Scientific Instruments | <https://osi.marks-lab.com/reference/files/OSI%2068A%208K%20PROM%20Monitor.pdf> |
+| OSI65V | Ohio Scientific's 65V monitor operator's manual, with the 65V Mod 2 listing (appendix H) | 1980 | Ohio Scientific | <https://osi.marks-lab.com/reference/files/OSI-65V.pdf> |
 | P8TRM | ProDOS 8 Technical Reference Manual | 1987 | Addison-Wesley | |
 | TRSDOS6 | The Programmer's Guide to TRSDOS Version 6 | 1983 | Tandy Corporation | |
 | CPM22OSM | CP/M 2.2 Operating System Manual, with its Interface Guide | 1982 | Digital Research | |

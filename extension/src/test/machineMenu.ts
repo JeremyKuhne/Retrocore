@@ -42,7 +42,7 @@ async function start(workspace: vscode.WorkspaceFolder, configuration: vscode.De
     return session;
 }
 
-/** Each machine is in the Run and Debug dropdown without a launch.json, and two of them boot from it. */
+/** Each machine is in the Run and Debug dropdown without a launch.json, and representative machines boot from it. */
 export async function testMachineMenu(workspace: vscode.WorkspaceFolder): Promise<void> {
     const configurations = await vscode.commands.executeCommand<vscode.DebugConfiguration[]>("retrocore.machine.configurations");
     assert.deepEqual(configurations.map(configuration => configuration.name), [
@@ -56,7 +56,8 @@ export async function testMachineMenu(workspace: vscode.WorkspaceFolder): Promis
         "Commodore PET 4032 (Retrocore)", "Commodore PET 4032 (business keyboard) (Retrocore)", "Commodore VIC-20 (Retrocore)",
         "Commodore 64 (Retrocore)",
         "BBC Micro Model B (Retrocore)", "BBC Micro Model A (Retrocore)", "Atari 800 (Retrocore)", "Atari 400 (Retrocore)",
-        "MITS Altair 8800 (Retrocore)", "Kaypro II (Retrocore)"
+        "MITS Altair 8800 (Retrocore)", "Ohio Scientific Model 400 (412A) (Retrocore)",
+        "Ohio Scientific Model 400 (413A) (Retrocore)", "Kaypro II (Retrocore)"
     ]);
     assert.ok(configurations.every(configuration => configuration.debugHost === undefined), "the packaged host runs them");
 
@@ -70,6 +71,8 @@ export async function testMachineMenu(workspace: vscode.WorkspaceFolder): Promis
     } finally {
         await vscode.debug.stopDebugging(session);
     }
+
+    await testModel400(workspace);
 
     // The Model I with Level II asks for its memory size: MEM SIZE? in revision 1.3, the default.
     const model1 = configurations.find(configuration => configuration.machine === "trs80-model1" && configuration.rom === undefined);
@@ -136,5 +139,30 @@ export async function testMachineMenu(workspace: vscode.WorkspaceFolder): Promis
         else fs.writeFileSync(launchFile, before);
     }
 
-    console.log("Machine menu passed: every machine is in the Run and Debug dropdown, the II Plus and Model I boot from it, and Start Machine, Start Last Machine and Save as Launch Configuration work.");
+    console.log("Machine menu passed: every machine is in the Run and Debug dropdown, the II Plus, Model 400 and Model I boot, and Start Machine, Start Last Machine and Save as Launch Configuration work.");
+}
+
+/** The Model 400's replacement monitor remains launchable and accepts serial commands through a VS Code debug session. */
+export async function testModel400(workspace: vscode.WorkspaceFolder): Promise<void> {
+    const configurations = await vscode.commands.executeCommand<vscode.DebugConfiguration[]>("retrocore.machine.configurations");
+    const model400 = configurations.find(configuration => configuration.machine === "osi400" && configuration.model === undefined);
+    assert.ok(model400);
+    const session = await start(workspace, { ...model400, monitor: "replacement" });
+    try {
+        await waitForScreen(session, screen => (screen.rows ?? []).some(row => row.includes(">")), "the Model 400's prompt");
+        for (const character of "W0200A5\rR0200\r") {
+            await session.customRequest("retro/key", { code: character.charCodeAt(0) });
+        }
+        await waitForScreen(session, screen => (screen.rows ?? []).some(row => row.includes("R0200A5")), "the Model 400's read result");
+        await session.customRequest("osi400/clearScreen");
+        await waitForScreen(session, screen => screen.rows?.length === 24 && screen.rows.every(row => row.trim() === ""), "the cleared terminal");
+        await session.customRequest("retro/reset");
+        await waitForScreen(session, screen => (screen.rows ?? []).some(row => row.includes(">")), "the reset Model 400");
+        for (const character of "R0200\r") {
+            await session.customRequest("retro/key", { code: character.charCodeAt(0) });
+        }
+        await waitForScreen(session, screen => (screen.rows ?? []).some(row => row.includes("R0200A5")), "RAM after reset");
+    } finally {
+        await vscode.debug.stopDebugging(session);
+    }
 }

@@ -1,0 +1,16 @@
+{
+  "description": "The 6502 Model 400 with 1 KB, using OSI's 65A monitor.",
+  "load": "$0200",
+  "free": [
+    { "start": "$0200", "end": "$03FF" }
+  ],
+  "zeroPage": ["$04-$FB"],
+  "reserved": [
+    { "start": "$0100", "end": "$01FF", "why": "the 6502 stack" },
+    { "start": "$0400", "end": "$EFFF", "why": "mirrors of the 1 KB RAM, not additional storage" },
+    { "start": "$F000", "end": "$FBFF", "why": "unassigned on the basic board" },
+    { "start": "$FC00", "end": "$FCFF", "why": "the 6850 serial interface" },
+    { "start": "$FD00", "end": "$FDFF", "why": "unassigned, or the optional emulated PIA" },
+    { "start": "$FE00", "end": "$FFFF", "why": "the monitor PROM and its mirror or a second PROM" }
+  ]
+}

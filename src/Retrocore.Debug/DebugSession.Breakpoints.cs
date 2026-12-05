@@ -73,11 +73,13 @@ internal sealed partial class DebugSession
     ///  On the Model III family, whether the launched machine has a BASIC thread: the Model III's and Model 4's BASIC
     ///  does when its ROM is one the SDK's source builds; the 4P's boot ROM has none.
     /// </param>
+    /// <param name="m6800">Whether the Model 400 target uses its MC6800's software-interrupt instruction.</param>
     /// <returns>The filters.</returns>
     internal static (string Filter, string Label, string Description, bool Default)[] ExceptionFilters(
         string? machine,
         bool contracts = true,
-        bool basic = true)
+        bool basic = true,
+        bool m6800 = false)
     {
         (string, string, string, bool) reset = (
             MachineResetFilter,
@@ -87,8 +89,8 @@ internal sealed partial class DebugSession
 
         (string, string, string, bool) brk = (
             BrkFilter,
-            "BRK instructions",
-            "Stops before a 6502 BRK runs.",
+            m6800 ? "SWI instructions" : "BRK instructions",
+            m6800 ? "Stops before an MC6800 SWI runs." : "Stops before a 6502 BRK runs.",
             true);
 
         (string, string, string, bool) bbcBrk = (
@@ -131,6 +133,7 @@ internal sealed partial class DebugSession
             // The Apple III has no BASIC in ROM to stop in, nor a beam position to stop at yet.
             DebugMachines.Apple3 => [reset, sosBrk, .. checks],
             DebugMachines.Apple1 => [reset, brk, .. checks, .. BasicFilters],
+            DebugMachines.Osi400 => [reset, brk, .. checks],
             DebugMachines.Coco => [reset, .. checks],
 
             // A BRK on BASIC 2 enters its machine-language monitor.

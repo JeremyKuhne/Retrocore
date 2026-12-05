@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
+using Retrocore.Cpu.M6800;
 using Retrocore.Cpu.M6809;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
@@ -11,7 +12,7 @@ using Retrocore.Isa;
 namespace Retrocore.Debug.Language;
 
 /// <summary>
-///  What each 6502, 65C02, Z80, MC6809, 8080 and 8085 instruction does, and its encodings for a CPU.
+///  What each 6502, 65C02, Z80, MC6800, MC6809, 8080 and 8085 instruction does, and its encodings for a CPU.
 /// </summary>
 internal static partial class InstructionDocs
 {
@@ -100,7 +101,8 @@ internal static partial class InstructionDocs
     internal static IEnumerable<string> Mnemonics =>
         s_docs.Keys.Union(s_z80.Keys, StringComparer.OrdinalIgnoreCase)
             .Union(s_m6809.Keys, StringComparer.OrdinalIgnoreCase)
-            .Union(s_i8080.Keys, StringComparer.OrdinalIgnoreCase);
+            .Union(s_i8080.Keys, StringComparer.OrdinalIgnoreCase)
+            .Union(MnemonicsFor(M6800Isa.InstructionSet), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     ///  Gets whether a name is a mnemonic of some CPU, including numbered bit instructions such as BBR3.
@@ -111,7 +113,8 @@ internal static partial class InstructionDocs
         s_docs.ContainsKey(name.Length == 4 && char.IsAsciiDigit(name[3]) ? name[..3] : name)
             || s_z80.ContainsKey(name)
             || s_m6809.ContainsKey(name)
-            || s_i8080.ContainsKey(name);
+            || s_i8080.ContainsKey(name)
+            || M6800Isa.InstructionSet.GetMnemonic(name) != InstructionSet.UnknownMnemonic;
 
     /// <summary>
     ///  Gets an instruction's description, or null when the name is not a mnemonic.
@@ -135,6 +138,7 @@ internal static partial class InstructionDocs
         _ when ReferenceEquals(set.Description, Z80Isa.Description) => DescribeZ80(mnemonic, set),
         _ when ReferenceEquals(set.Description, M6809Isa.Description) => DescribeM6809(mnemonic, set),
         _ when ReferenceEquals(set.Description, I8080Isa.Description) => DescribeI8080(mnemonic, set),
+        _ when ReferenceEquals(set.Description, M6800Isa.Description) => DescribeM6800(mnemonic, set),
         _ => DescribeM6502(mnemonic, M6502Isa.VariantOf(set))
     };
 
@@ -147,6 +151,12 @@ internal static partial class InstructionDocs
     internal static (string Summary, string Flags)? Brief(string mnemonic, InstructionSet set)
     {
         if (set.IsMacroOnly) { return null; }
+        if (ReferenceEquals(set.Description, M6800Isa.Description))
+        {
+            string? m6800Summary = M6800Summary(mnemonic, set);
+            return m6800Summary is null ? null : (m6800Summary, MnemonicFlags(mnemonic, set));
+        }
+
         Dictionary<string, string> docs = s_docs;
         string key = mnemonic;
         if (ReferenceEquals(set.Description, Z80Isa.Description)) { docs = s_z80; }
@@ -319,8 +329,12 @@ internal static partial class InstructionDocs
     internal static IEnumerable<string> MnemonicsFor(InstructionSet set) => set switch
     {
         { IsMacroOnly: true } => [],
-        _ when ReferenceEquals(set.Description, Z80Isa.Description) || ReferenceEquals(set.Description, I8080Isa.Description) =>
+        _ when ReferenceEquals(set.Description, Z80Isa.Description)
+            || ReferenceEquals(set.Description, I8080Isa.Description) =>
             Enumerable.Range(0, set.MnemonicCount).Select(set.MnemonicName),
+        _ when ReferenceEquals(set.Description, M6800Isa.Description) => Enumerable.Range(0, set.MnemonicCount)
+            .Select(set.MnemonicName)
+            .Concat(["LSL", "LSLA", "LSLB", "BHS", "BLO"]),
         _ when ReferenceEquals(set.Description, M6809Isa.Description) => Enumerable.Range(0, set.MnemonicCount)
             .Select(set.MnemonicName)
             .Concat(["LSL", "LSLA", "LSLB", "BHS", "BLO", "LBHS", "LBLO"]),

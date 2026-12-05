@@ -137,14 +137,19 @@ public sealed class OperandForm
     public int Narrow { get; internal set; } = -1;
 
     /// <summary>
-    ///  Gets what the first field means: an address the instruction accesses, or a pointer's address.
+    ///  Gets what the operand refers to: memory or a pointer. A register-relative form uses its field as an offset.
     /// </summary>
     public OperandRole Role { get; init; }
 
     /// <summary>
-    ///  Gets whether an index register is added to the first field's address.
+    ///  Gets whether an index register participates in the address.
     /// </summary>
     public bool IsIndexed { get; init; }
+
+    /// <summary>
+    ///  Gets whether the encoded field is an offset from a register, rather than a static base address.
+    /// </summary>
+    public bool IsRegisterRelative { get; init; }
 
     /// <summary>
     ///  Gets the diagnostic for an operand with the wrong number of fields, for a form with several.

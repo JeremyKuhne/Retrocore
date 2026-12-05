@@ -20,6 +20,7 @@ public class DebugTargetVideoSizeTests
     /// <param name="machine">The target to launch.</param>
     [TestMethod]
     [DataRow("altair")]
+    [DataRow("osi400")]
     [DataRow("apple1")]
     [DataRow("apple2")]
     [DataRow("apple3")]
@@ -61,6 +62,7 @@ public class DebugTargetVideoSizeTests
     private static IDebugTarget Launch(string machine) => machine switch
     {
         "altair" => AltairDebugTarget.Launch([]),
+        "osi400" => Osi400DebugTarget.Launch([]),
         "apple1" => Apple1DebugTarget.Launch([]),
         "apple2" => Apple2DebugTarget.Launch(new() { ["sound"] = "off" }),
         "apple3" => Apple3DebugTarget.Launch(new() { ["sound"] = "off" }),

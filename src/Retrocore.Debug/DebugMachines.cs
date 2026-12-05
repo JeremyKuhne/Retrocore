@@ -75,6 +75,11 @@ internal static class DebugMachines
     internal const string Altair = "altair";
 
     /// <summary>
+    ///  The 6502-based Ohio Scientific Model 400.
+    /// </summary>
+    internal const string Osi400 = "osi400";
+
+    /// <summary>
     ///  The BBC Micro, Model B or A; the launch's <c>model</c> says which.
     /// </summary>
     internal const string Bbc = "bbc";
@@ -113,6 +118,7 @@ internal static class DebugMachines
         Vic20 => Vic20,
         C64 => C64,
         Altair => Altair,
+        Osi400 => Osi400,
         Kaypro2 => Kaypro2,
         Trs80Model100 => Trs80Model100,
         Bbc => Bbc,
@@ -121,6 +127,6 @@ internal static class DebugMachines
         _ => throw new ArgumentException(
             $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
                 + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", "
-                + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{Altair}\", \"{Kaypro2}\", \"{Bbc}\" and \"{Atari}\".")
+                + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{Altair}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\" and \"{Atari}\".")
     };
 }

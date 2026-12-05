@@ -46,7 +46,8 @@ internal sealed partial class DebugSession
         "retro/sound",
         "retro/joystick",
         "apple1/clearScreen",
-        "altair/clearScreen"
+        "altair/clearScreen",
+        "osi400/clearScreen"
     ];
 
     private readonly object _gate = new();
@@ -670,7 +671,8 @@ internal sealed partial class DebugSession
         if (name == "retro/media") { NotifyDevices(); }
 
         // Clearing the screen changes the picture, so a stopped machine sends the panel a frame showing it.
-        if (name is "apple1/clearScreen" or "altair/clearScreen" && _run is not { IsCancellationRequested: false })
+        if (name is "apple1/clearScreen" or "altair/clearScreen" or "osi400/clearScreen"
+            && _run is not { IsCancellationRequested: false })
         {
             NotifyFrame(running: false);
         }
@@ -1149,6 +1151,7 @@ internal sealed partial class DebugSession
             DebugMachines.Vic20 => LaunchVic20(args, loads),
             DebugMachines.C64 => LaunchC64(args, loads),
             DebugMachines.Altair => AltairDebugTarget.Launch(args),
+            DebugMachines.Osi400 => LaunchOsi400(args, loads),
             DebugMachines.Bbc => LaunchBbc(args, loads),
             DebugMachines.Kaypro2 => LaunchKaypro(args),
             DebugMachines.Trs80Model100 => LaunchModel100(args, loads),
@@ -1223,8 +1226,8 @@ internal sealed partial class DebugSession
             // A project's target is already built, each of its sources in its own dialect.
             AssemblyDialect? dialect = built is null ? SourceBuild.Dialect(args.String("dialect")) : null;
 
-            // A .cpu Z80 source on a machine with the SoftCard is the Z80's: it loads where the Z80's addresses reach,
-            // and the Z80 takes the bus at its entry. A bare project target is the machine's own CPU's.
+            // A .cpu Z80 or I8080 source on a machine with the SoftCard is the Z80's: it loads where the Z80's
+            // addresses reach, and the Z80 takes the bus at its entry. A bare project target is the machine's own CPU's.
             SoftCardDebugTarget? z80 = null;
             if (sourceFile is not null
                 && Target.Coprocessor is SoftCardDebugTarget softCard
@@ -1241,7 +1244,8 @@ internal sealed partial class DebugSession
                 dialect,
                 Target.Cpu,
                 args.Int("loadAddress") ?? loader.DefaultLoadAddress,
-                args.String("linkerConfiguration"));
+                args.String("linkerConfiguration"),
+                supportedCpus: Target.Coprocessor is { } coprocessor ? [Target.Cpu, coprocessor.Cpu] : [Target.Cpu]);
 
             if (sourceFile is not null && z80 is null && Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
@@ -1399,7 +1403,11 @@ internal sealed partial class DebugSession
                 ["supportsSetVariable"] = HasBasicThread,
                 ["supportsSetExpression"] = HasBasicThread,
                 ["supportsGotoTargetsRequest"] = HasBasicThread,
-                ["exceptionBreakpointFilters"] = FilterJson(ExceptionFilters(machine, _contracts is not null, HasBasicThread))
+                ["exceptionBreakpointFilters"] = FilterJson(ExceptionFilters(
+                    machine,
+                    _contracts is not null,
+                    HasBasicThread,
+                    m6800: Target.Cpu == "M6800"))
 }
         });
 
@@ -1433,6 +1441,14 @@ internal sealed partial class DebugSession
     private static Apple1DebugTarget LaunchApple1(JsonObject args, bool loads)
     {
         Apple1DebugTarget target = Apple1DebugTarget.Launch(args);
+        target.Boot(args.Double("bootSeconds") ?? (loads ? 0.05 : 0));
+        return target;
+    }
+
+    // Let the monitor initialize the ACIA before a directly loaded program uses it.
+    private static IOsi400DebugTarget LaunchOsi400(JsonObject args, bool loads)
+    {
+        IOsi400DebugTarget target = Osi400DebugTargetFactory.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? (loads ? 0.05 : 0));
         return target;
     }

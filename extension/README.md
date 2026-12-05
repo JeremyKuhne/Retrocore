@@ -1,7 +1,7 @@
 # Retrocore Assembly and Debugger
 
 Native Retrocore assembly highlighting, language features and source debugging on
-the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, and the MITS Altair 8800 in one extension. Highlighting is declarative and needs no C# process,
+the Apple II family, the Apple-1, the TRS-80 Model I, III, 4, II, 12 and 16, the TRS-80 Color Computer, the Commodore PET 2001 and 4032, the Commodore VIC-20, the Commodore 64, the BBC Micro, the Atari 400 and 800, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, and the Ohio Scientific Model 400 in one extension. Highlighting is declarative and needs no C# process,
 ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host,
 which starts when a `retrocore-asm` document opens; see
@@ -117,7 +117,7 @@ The quickest way is the **Run and Debug** dropdown. Under Retrocore it lists eac
 machine: Apple IIe (enhanced), Apple IIe, Apple II Plus, Apple II, Apple III, TRS-80
 Model I (Level II), TRS-80 Model I (Level I), TRS-80 Model III, Model III (Level I), Model 4, Model 4P,
 Model II, Model 12 and Model 16 (Z80 side), the TRS-80 Model 100 and Tandy 102 (from your ROM), Apple-1, the TRS-80 Color Computer,
-Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, and the Kaypro II. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
+Color Computer 2 and Color Computer 3, the Commodore PET 2001 (BASIC 2), PET 2001, PET 4032 and PET 4032 (business keyboard), the Commodore VIC-20, the Commodore 64, the BBC Micro Model B and Model A, the Atari 800 and Atari 400, the MITS Altair 8800, the Ohio Scientific Model 400, and the Kaypro II. Pick one and press F5, and it boots as it is. **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
 the Command Palette and on the **Machine** view's **...** menu. It asks three things:
@@ -225,6 +225,8 @@ warning.
 - From a `.cpu Z80` line to the next `.cpu` of another CPU, the Z80's mnemonics
   (including `SLL`), its registers anywhere in an operand (`AF'` included) and
   the condition after a jump, call or return.
+- From a `.cpu M6800` or `.cpu M6809` line to the next `.cpu`, the selected
+  Motorola CPU's mnemonics and registers.
 - From a `.cpu I8080` or `.cpu I8085` line to the next `.cpu` of another CPU,
   Intel's mnemonics and registers, `M` and `PSW` included.
 - Instructions only at the start of a statement or after its label. A label
@@ -373,7 +375,7 @@ The native dialect, Retrocore's own, is specified in
 
 - Labels end with a colon, constants are `Name = value`, and data is `.byte`, `.word`, `.res` and the like.
 - Expressions use `$hex`, `%binary` and `'c'` with C's operator precedence, and `*` is the current address.
-- `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6809`, `I8080` or `I8085`; one
+- `.cpu` selects `Mos6502`, `Wdc65C02`, `Rockwell65C02`, `65SC02`, `Z80`, `M6800`, `M6809`, `I8080` or `I8085`; one
   source may switch between families.
 - 8080 and 8085 operands are Intel's: `MOV A,M`, `LXI H,Table`, `PUSH PSW`, and `RST` with its number 0-7.
 - The 6502 chooses zero page by value, with `a:`, `!`, `.w` and `z:` to force a width.
@@ -846,7 +848,10 @@ The `retrocore` debugger steps through source in every dialect. A launch
 configuration with `source` assembles a native, ca65 or Merlin file with retrocore
 (`dialect` selects the front end, `linkerConfiguration` an ld65-style config),
 loads each section at its address, and starts at `entryAddress` or the first
-section; the debugger reads the assembly's source map directly. `program` and
+section; the debugger reads the assembly's source map directly. A source may select
+a CPU the machine has, including an installed SoftCard, but a `.cpu` naming an
+unsupported CPU fails the launch. A source starting with `.cpu Z80` or `.cpu I8080`
+uses the SoftCard's address map and starts on its Z80 thread. Macro-only sets such as `Pcode` remain allowed. `program` and
 `debugFile` instead load a prebuilt binary with a cc65 `.dbg` file or VICE labels.
 
 SDK ROM sources shipped with the debugger are assembled at launch, each for the
@@ -1184,6 +1189,17 @@ settings for each version, and covers the hardware.
 A launch with `disks` starts at DBL's `$FF00`, which boots the disk in drive 0, such as
 CP/M 2.2 (with `"upperCase": true`). The drives are in Retro Devices, where disks go in
 and out and a disk CP/M has changed is saved back to its image.
+
+## Debugging on the Ohio Scientific Model 400
+
+`"machine": "osi400"` starts the 6502-based 412A/414A board with 1 KB RAM, a 6850 serial terminal and OSI's 65A
+monitor. Set `"model": "413A"` to start the MC6800-based 413A/415A board with the 68A2 monitor. Both original
+monitors load with `L`, print with `P` and run the register image with `G`; the independently written 6502 monitor
+is available with `"monitor": "replacement"` and uses `Rhhhh`, `Whhhhvv` and `Ghhhh`. `monitorRom` supplies your own
+256-byte PROM; `upperRom` supplies a second instead of mirroring it. `baudRate` sets the terminal's character
+timing, and `pia` enables an experimental 6821 whose register mirroring and wiring have not been independently
+verified. A `source` or `program` loads at `$0200` by default. See the
+[Model 400 guide](../docs/OhioScientificModel400.md) for the map, commands and limitations.
 
 ## Debugging on the TRS-80 Color Computer
 

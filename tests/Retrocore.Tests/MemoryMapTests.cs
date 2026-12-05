@@ -254,8 +254,9 @@ public sealed class MemoryMapTests
     {
         Dictionary<string, int> counts = new()
         {
-            // The Apple II at 3 sizes, the Apple-1 at 4, the Apple III, the PET at 4 and the BBC Micro at 2.
-            ["bare"] = 14,
+            // The Apple II at 3 sizes, the Apple-1 at 4, the Apple III, the PET at 4, the BBC Micro at 2, and both
+            // Model 400 CPU variants.
+            ["bare"] = 16,
 
             // The Apple-1 at 4 sizes.
             ["wozmon"] = 4,
@@ -304,7 +305,17 @@ public sealed class MemoryMapTests
                 map.Description.Should().NotBeNullOrWhiteSpace(file);
                 // A map gives the bytes of zero page a program may use where the CPU has one, the 6502 family's.
                 string name = Path.GetFileName(file)[..^".map.json".Length];
-                bool zeroPage = CatalogMachine.All.Any(machine => machine.Cpu.Runs(ProjectCpu.Mos6502) && (name == machine.Id || name.StartsWith(machine.Id + "-", StringComparison.Ordinal) || name.StartsWith(machine.Family + "-", StringComparison.Ordinal) || name == machine.Family));
+                CatalogMachine? idMatch = CatalogMachine.All
+                    .Where(machine => name == machine.Id || name.StartsWith(machine.Id + "-", StringComparison.Ordinal))
+                    .OrderByDescending(machine => machine.Id.Length)
+                    .FirstOrDefault();
+
+                bool FamilyMatch(CatalogMachine machine) => name == machine.Family || name.StartsWith(machine.Family + "-", StringComparison.Ordinal);
+
+                bool zeroPage = idMatch is not null
+                    ? idMatch.Cpu.Runs(ProjectCpu.Mos6502)
+                    : CatalogMachine.All.Any(machine => machine.Cpu.Runs(ProjectCpu.Mos6502) && FamilyMatch(machine));
+
                 if (zeroPage) { map.ZeroPage.Should().NotBeEmpty(file); }
                 else { map.ZeroPage.Should().BeEmpty(file); }
 

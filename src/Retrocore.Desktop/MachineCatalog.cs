@@ -332,6 +332,24 @@ internal static class MachineCatalog
                     new("88-DCDD", Value: true, "Four 8-inch drives, with DBL at $FF00 to boot drive 0"),
                 ], Default: false),
             ]),
+        new("osi400", "Ohio Scientific Model 400 (412A)", "6502, 1 KB RAM, a 6850 serial terminal and the 65A monitor",
+            Options(("machine", "osi400")),
+            [
+                new("pia", "Parallel interface",
+                [
+                    new("None", Value: false),
+                    new("Experimental 6821", Value: true, "Emulated at $FD00; register mirroring and wiring are not verified"),
+                ], Default: false),
+            ]),
+        new("osi400-413a", "Ohio Scientific Model 400 (413A)", "MC6800, 1 KB RAM, a 6850 serial terminal and the 68A2 monitor",
+            Options(("machine", "osi400"), ("model", "413A")),
+            [
+                new("pia", "Parallel interface",
+                [
+                    new("None", Value: false),
+                    new("Experimental 6821", Value: true, "Emulated at $FD00; register mirroring and wiring are not verified"),
+                ], Default: false),
+            ]),
         new("kaypro2", "Kaypro II", "Z80 at 2.5 MHz, 64 KB, 80x24 and two drives, running CP/M 2.2",
             Options(("machine", "kaypro2")), []),
     ];

@@ -96,7 +96,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model100-reset", "kaypro-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "joystick", "altair-reset", "altair-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
+    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model100-reset", "kaypro-reset", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "joystick", "altair-reset", "altair-clear", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     const buttons = [new Element({ button: "0" }), new Element({ button: "1" })];
@@ -927,6 +927,23 @@ test("the BBC Micro types £ and SHIFT LOCK, and Shift with BREAK is SHIFT-BREAK
     byId.get("bbc-reset")?.dispatch("click", { shiftKey: true });
     byId.get("bbc-reset")?.dispatch("click", { shiftKey: false });
     assert.deepEqual(posted.splice(0), [{ command: "reset", shift: true }, { command: "reset", shift: true }, { command: "reset" }]);
+});
+
+test("the Model 400's serial terminal sends ASCII keys and its reset and clear buttons", () => {
+    const { posted, screen, byId, window, sharpSize } = loadPanel();
+    window.dispatch("message", { data: {
+        machine: "osi400", model: "Model 400", rows: [""], cycles: 1, running: true,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    } });
+    posted.splice(0);
+    for (const key of ["Enter", "Backspace", "ArrowRight", "a"]) {
+        screen.dispatch("keydown", { key, code: "", ctrlKey: false, altKey: false });
+    }
+    byId.get("osi400-reset")?.dispatch("click", {});
+    byId.get("osi400-clear")?.dispatch("click", {});
+    assert.deepEqual(posted, [{ code: 13 }, { code: 8 }, { code: 12 }, { code: 97 },
+        { command: "reset" }, { command: "clearScreen" }]);
+    assert.deepEqual(JSON.parse(JSON.stringify(sharpSize("osi400", 1280, 960, 1))), { width: 1280, height: 960, scale: 2 });
 });
 
 test("the Atari's keys are ATASCII, its BREAK and console keys are above 127, and Ctrl+F12 turns it off and on", () => {

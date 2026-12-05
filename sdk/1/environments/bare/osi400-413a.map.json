@@ -1,0 +1,15 @@
+{
+  "description": "The MC6800 Model 400 with 1 KB, using OSI's 68A2 monitor.",
+  "load": "$0200",
+  "free": [
+    { "start": "$0000", "end": "$02FF" }
+  ],
+  "reserved": [
+    { "start": "$0300", "end": "$03FF", "why": "the 68A monitor's stack, registers and workspace, mirrored at $1F00" },
+    { "start": "$0400", "end": "$EFFF", "why": "mirrors of the 1 KB RAM, not additional storage" },
+    { "start": "$F000", "end": "$FBFF", "why": "unassigned on the basic board" },
+    { "start": "$FC00", "end": "$FCFF", "why": "the 6850 serial interface" },
+    { "start": "$FD00", "end": "$FDFF", "why": "unassigned, or the optional emulated PIA" },
+    { "start": "$FE00", "end": "$FFFF", "why": "the monitor PROM and its mirror or a second PROM" }
+  ]
+}

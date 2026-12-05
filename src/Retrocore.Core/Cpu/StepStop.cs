@@ -29,7 +29,7 @@ public enum StepStop : byte
 
     /// <summary>
     ///  A reset sequence reached the boundary: the vector is loaded, and its first instruction is next. Only the
-    ///  6502 and 6809 have one; the Z80's and 8080's reset takes effect at once.
+    ///  6502, 6800 and 6809 have one; the Z80's and 8080's reset takes effect at once.
     /// </summary>
     ResetCompleted,
 

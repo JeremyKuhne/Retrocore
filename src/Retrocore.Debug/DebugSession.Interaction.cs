@@ -113,7 +113,7 @@ internal sealed partial class DebugSession
                 video["pixels"] = Convert.ToBase64String(Target.RenderVideo());
                 snapshot["video"] = video;
                 snapshot["monitor"] = Target.Screen;
-                snapshot["semantics"] = Target is Apple1DebugTarget or AltairDebugTarget or Trs80Model100DebugTarget
+                snapshot["semantics"] = Target is Apple1DebugTarget or AltairDebugTarget or Osi400DebugTarget or Trs80Model100DebugTarget
                     ? "displayBuffer" : "scanned";
             }
 

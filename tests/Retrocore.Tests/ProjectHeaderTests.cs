@@ -224,6 +224,7 @@ public sealed partial class ProjectHeaderTests
     /// <param name="cpu">The target's CPU.</param>
     [TestMethod]
     [DataRow("apple1", "6502")]
+    [DataRow("osi400", "6502")]
     [DataRow("apple2-iiplus", "6502")]
     [DataRow("apple2-iie-enhanced", "65c02")]
     [DataRow("apple3", "6502")]

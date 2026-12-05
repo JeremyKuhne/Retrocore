@@ -58,9 +58,12 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "TRS-80 Model II", "TRS-80 Model 12", "TRS-80 Model 16 (Z80 side)", "TRS-80 Model 100", "Tandy 102", "Apple-1", "TRS-80 Color Computer",
         "TRS-80 Color Computer 2", "TRS-80 Color Computer 3", "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "BBC Micro Model B", "BBC Micro Model A",
-        "Atari 800", "Atari 400", "MITS Altair 8800", "Kaypro II"
+        "Atari 800", "Atari 400", "MITS Altair 8800", "Ohio Scientific Model 400 (412A)",
+        "Ohio Scientific Model 400 (413A)", "Kaypro II"
     ]);
     assert.deepEqual(machineById("altair")?.configuration, { machine: "altair" });
+    assert.deepEqual(machineById("osi400")?.configuration, { machine: "osi400" });
+    assert.deepEqual(machineById("osi400-413a")?.configuration, { machine: "osi400", model: "413A" });
     assert.deepEqual(machineById("trs80-model100")?.configuration, { machine: "trs80-model100", model: "100" });
     assert.deepEqual(machineById("tandy102")?.configuration, { machine: "trs80-model100", model: "102" });
     assert.deepEqual(machineById("tandy102")?.diskFormats, [], "the Model 100 has no disk drive of its own");
@@ -73,6 +76,7 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.equal(machineById("apple3")?.basicDisk, "The Business BASIC disk");
     assert.equal(new Set(machines.map(machine => machine.id)).size, machines.length);
     assert.equal(machineById("apple2-iiplus")?.configuration.model, "iiplus");
+    assert.equal(catalogMachine({ machine: "osi400", model: "413A" })?.id, "osi400-413a");
     assert.equal(machineById("nothing"), undefined);
 });
 

@@ -930,6 +930,48 @@ export const machines: readonly Machine[] = [
             }
         ]
     },
+    {
+        id: "osi400",
+        label: "Ohio Scientific Model 400 (412A)",
+        detail: "6502, 1 KB RAM, a 6850 serial terminal and the 65A monitor",
+        configuration: { machine: "osi400" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [
+            {
+                option: "pia",
+                label: "Parallel interface",
+                values: [
+                    { label: "None", value: false },
+                    { label: "Experimental 6821", detail: "Emulated at $FD00; register mirroring and wiring are not verified", value: true }
+                ],
+                default: false
+            }
+        ]
+    },
+    {
+        id: "osi400-413a",
+        label: "Ohio Scientific Model 400 (413A)",
+        detail: "MC6800, 1 KB RAM, a 6850 serial terminal and the 68A2 monitor",
+        configuration: { machine: "osi400", model: "413A" },
+        diskFormats: [],
+        tapeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [
+            {
+                option: "pia",
+                label: "Parallel interface",
+                values: [
+                    { label: "None", value: false },
+                    { label: "Experimental 6821", detail: "Emulated at $FD00; register mirroring and wiring are not verified", value: true }
+                ],
+                default: false
+            }
+        ]
+    },
     // The Kaypro II boots CP/M 2.2 from drive A, with its monitor ROM a dump from romDirectory (or
     // RETROCORE_KAYPRO_ROMS) or the SDK's build.
     {

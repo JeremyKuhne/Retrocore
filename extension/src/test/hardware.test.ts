@@ -89,6 +89,13 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.deepEqual(restorable(saved64, c64), saved64.configuration);
     assert.equal(restorable(saved64, { ...c64, cartridge: "b.crt" }), undefined, "another cartridge starts afresh");
     assert.equal(restorable(saved64, { ...c64, cartridgeUltimax: true }), undefined);
+
+    const model400 = { machine: "osi400", monitorRom: "monitor.bin" };
+    const saved400 = { fingerprint: fingerprint(model400), configuration: {} };
+    assert.deepEqual(restorable(saved400, model400), saved400.configuration);
+    assert.equal(restorable(saved400, { ...model400, monitorRom: "other.bin" }), undefined);
+    assert.equal(restorable(saved400, { ...model400, upperRom: "upper.bin" }), undefined);
+    assert.equal(restorable(saved400, { ...model400, pia: true }), undefined);
 });
 
 test("a saved machine's changes are what differs from the launch's own machine", () => {

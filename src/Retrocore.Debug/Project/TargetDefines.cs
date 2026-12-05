@@ -75,6 +75,8 @@ internal static class TargetDefines
         ["atari800"] = 48,
         ["atari400"] = 16,
         ["altair"] = 64,
+        ["osi400"] = 1,
+        ["osi400-413a"] = 1,
         ["kaypro2"] = 64
     };
 
@@ -94,6 +96,7 @@ internal static class TargetDefines
         ["bbc"] = (40, 25),
         ["atari"] = (40, 24),
         ["altair"] = (80, 24),
+        ["osi400"] = (80, 24),
         ["kaypro"] = (80, 24),
         ["trs80-model100"] = (40, 8)
     };

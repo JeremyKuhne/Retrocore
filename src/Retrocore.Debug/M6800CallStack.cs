@@ -10,6 +10,9 @@ namespace Retrocore.Debug;
 internal sealed class M6800CallStack : IDebugCallStack
 {
     private const int MaximumCalls = 256;
+    private const int RegisterX = 2;
+    private const int RegisterS = 3;
+    private const int RegisterPc = 5;
     private readonly IDebugMemory _memory;
     private readonly List<(DebugFrame Caller, ushort Return, int Stack)> _calls = [];
     private int _stack = -1;
@@ -32,10 +35,35 @@ internal sealed class M6800CallStack : IDebugCallStack
     /// </summary>
     /// <param name="before">The registers before.</param>
     /// <param name="after">The registers after.</param>
-    internal void Complete(in DebugFrame before, in DebugFrame after)
+    /// <param name="interrupt">Whether an interrupt response ran rather than an instruction.</param>
+    /// <param name="waiting">Whether the response began while WAI was waiting.</param>
+    internal void Complete(in DebugFrame before, in DebugFrame after, bool interrupt, bool waiting)
     {
         _stack = after.StackPointer;
         ushort pc = before.ProgramCounter;
+        int lowered = (before.StackPointer - after.StackPointer) & 0xFFFF;
+        if (interrupt)
+        {
+            ushort stored = Word(after.StackPointer + 6);
+            if (waiting && lowered == 0 && stored == pc)
+            {
+                // WAI already stacked the return PC and registers before the interrupt arrived.
+                DebugFrame caller = before;
+                caller.ProgramCounter = (ushort)(pc - 1);
+                caller.StackPointer = (before.StackPointer + 7) & 0xFFFF;
+                caller[RegisterS] = (ushort)caller.StackPointer;
+                caller[RegisterPc] = caller.ProgramCounter;
+                Push(caller, stored, after.StackPointer + 6);
+            }
+            else if (!waiting && lowered == 7 && stored == pc)
+            {
+                Push(before, stored, after.StackPointer + 6);
+            }
+
+            Prune();
+            return;
+        }
+
         byte opcode = _memory.Peek(pc);
 
         if (opcode is 0x8E or 0x9E or 0xAE or 0xBE)
@@ -45,8 +73,7 @@ internal sealed class M6800CallStack : IDebugCallStack
             return;
         }
 
-        int lowered = (before.StackPointer - after.StackPointer) & 0xFFFF;
-        if (lowered == 2 && CallAt(_memory, pc) is { Length: not 0 } call)
+        if (lowered == 2 && CallAt(_memory, pc, before[RegisterX]) is { Length: not 0 } call)
         {
             ushort stored = Word(after.StackPointer + 1);
             if (stored == (ushort)(pc + call.Length)) { Push(before, stored, after.StackPointer + 1); }
@@ -54,13 +81,10 @@ internal sealed class M6800CallStack : IDebugCallStack
         else if (lowered == 7)
         {
             ushort stored = Word(after.StackPointer + 6);
-            bool software = CallAt(_memory, pc) is { Length: not 0 } swi
+            bool software = CallAt(_memory, pc, before[RegisterX]) is { Length: not 0 } swi
                 && stored == (ushort)(pc + swi.Length);
 
-            if (software || stored == pc)
-            {
-                Push(before, stored, after.StackPointer + 6);
-            }
+            if (software) { Push(before, stored, after.StackPointer + 6); }
         }
 
         Prune();
@@ -99,8 +123,9 @@ internal sealed class M6800CallStack : IDebugCallStack
     /// </summary>
     /// <param name="memory">The memory.</param>
     /// <param name="address">The instruction's address.</param>
+    /// <param name="index">The MC6800's X register, used by an indexed JSR.</param>
     /// <returns>The target and length, or null when the instruction is not a call.</returns>
-    internal static (ushort Target, int Length)? CallAt(IDebugMemory memory, ushort address)
+    internal static (ushort Target, int Length)? CallAt(IDebugMemory memory, ushort address, ushort index)
     {
         byte opcode = memory.Peek(address);
         byte operand = memory.Peek((ushort)(address + 1));
@@ -108,7 +133,7 @@ internal sealed class M6800CallStack : IDebugCallStack
         {
             0x8D => ((ushort)(address + 2 + (sbyte)operand), 2),
             0x9D => (operand, 2),
-            0xAD => (0, 2),
+            0xAD => ((ushort)(index + operand), 2),
             0xBD => ((ushort)((operand << 8) | memory.Peek((ushort)(address + 2))), 3),
             0x3F => (0xFFFA, 1),
             _ => null

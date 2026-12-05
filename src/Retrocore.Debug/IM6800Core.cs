@@ -27,6 +27,11 @@ internal interface IM6800Core
     bool IsInstructionBoundary { get; }
 
     /// <summary>
+    ///  Gets whether the processor is entering an interrupt handler.
+    /// </summary>
+    bool IsTakingInterrupt { get; }
+
+    /// <summary>
     ///  Gets whether the processor is waiting for an interrupt.
     /// </summary>
     bool IsWaiting { get; }

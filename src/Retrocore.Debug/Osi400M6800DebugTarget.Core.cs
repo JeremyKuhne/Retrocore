@@ -25,6 +25,9 @@ internal sealed partial class Osi400M6800DebugTarget
         public bool IsInstructionBoundary => machine.Processor.IsInstructionBoundary;
 
         /// <inheritdoc/>
+        public bool IsTakingInterrupt => machine.Processor.IsTakingInterrupt;
+
+        /// <inheritdoc/>
         public bool IsWaiting => machine.Processor.IsWaiting;
 
         /// <inheritdoc/>

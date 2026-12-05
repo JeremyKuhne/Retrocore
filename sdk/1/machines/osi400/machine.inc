@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The 6502 Model 400's serial interface
+;; The Model 400's serial interface
 ;;
 ;; The 6850 is mirrored through $FC00-$FCFF. An external terminal receives its output and supplies input.
 

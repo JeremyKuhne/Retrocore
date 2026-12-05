@@ -85,7 +85,8 @@ internal sealed partial class Osi400M6800DebugTarget
         : null;
 
     /// <inheritdoc/>
-    public override (ushort Target, int Length)? CallAt(ushort address) => M6800CallStack.CallAt(this, address);
+    public override (ushort Target, int Length)? CallAt(ushort address) =>
+        M6800CallStack.CallAt(this, address, _machine.Processor.Registers.X);
 
     /// <inheritdoc/>
     public override string? Trap(ushort address) => Peek(address) == 0x3F ? $"SWI at ${address:X4}." : null;

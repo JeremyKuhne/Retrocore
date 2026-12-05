@@ -4,6 +4,7 @@
 
 using Retrocore.Debug;
 using Retrocore.Debug.Project;
+using Retrocore.Cpu.M6800;
 using Retrocore.Machines.OhioScientific;
 using System.Text.Json.Nodes;
 
@@ -118,6 +119,7 @@ public sealed class Osi400DebugTargetTests
             DebugInfo debug = new();
             target.AddSdkModules(debug, directory: null);
             debug.Modules.Should().ContainSingle("the assembled monitor bytes match the 68A2 at $FF00");
+            debug.Position(target, target.ProgramCounter).Should().NotBeNull("the monitor is mirrored into the upper page");
         }
 
         DebugSession.ExceptionFilters("osi400", m6800: true)
@@ -189,6 +191,272 @@ public sealed class Osi400DebugTargetTests
         });
 
         Read(client, "0x0200", 1).Should().Equal(0x01);
+    }
+
+    /// <summary>
+    ///  Stepping WAI stops at the wait without hitting a breakpoint on the instruction it has not executed.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void M6800StepStopsAtWaitWithoutHittingTheNextInstruction()
+    {
+        string program = Path.Join(_folder, "wait-program.bin");
+        File.WriteAllBytes(program, [0x8E, 0x03, 0xFF, 0x3E, 0x01]);
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        Step(client, "stepIn").String("reason").Should().Be("step");
+        client.Request("setInstructionBreakpoints", new()
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0204" })
+        });
+
+        ulong before = client.Request("retro/cycles", [])["cycles"]?.GetValue<ulong>()
+            ?? throw new AssertFailedException("No cycle count.");
+
+        Step(client, "stepIn").String("reason").Should().Be("step");
+        Pc(client).Should().Be("0x0204");
+        Step(client, "stepIn").String("reason").Should().Be("step");
+        Pc(client).Should().Be("0x0204");
+        ulong after = client.Request("retro/cycles", [])["cycles"]?.GetValue<ulong>()
+            ?? throw new AssertFailedException("No cycle count.");
+
+        (after - before).Should().BeLessThan(64, "waiting does not consume an instruction budget");
+    }
+
+    /// <summary>
+    ///  An IRQ waking a traced WAI retains both the interrupted caller and the enclosing JSR for step out.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void M6800InterruptAfterWaitRetainsCallers()
+    {
+        string monitor = Path.Join(_folder, "irq-monitor.bin");
+        byte[] prom = new byte[256];
+        prom[0xF8] = 0x02;
+        prom[0xF9] = 0x20;
+        prom[0xFE] = 0x02;
+        File.WriteAllBytes(monitor, prom);
+
+        string program = Path.Join(_folder, "irq-program.bin");
+        byte[] code = new byte[0x24];
+        byte[] start =
+        [
+            0x8E, 0x03, 0xFF,             // LDS #$03FF
+            0x86, 0x95, 0xB7, 0xFC, 0x00, // Enable receive IRQ
+            0x0E,                         // CLI
+            0xBD, 0x02, 0x10,             // JSR $0210
+            0x01, 0x20, 0xFD              // NOP; BRA $020C
+        ];
+
+        start.CopyTo(code, 0);
+        code[0x10] = 0x3E; // WAI
+        code[0x11] = 0x39; // RTS
+        code[0x20] = 0xB6; // LDAA $FC01
+        code[0x21] = 0xFC;
+        code[0x22] = 0x01;
+        code[0x23] = 0x3B; // RTI
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["monitorRom"] = monitor,
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        RunUntilAddress(client, 0x0210);
+        Step(client, "stepIn").String("reason").Should().Be("step");
+        RunUntilAddress(client, 0x0220, "K");
+        JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = 1 });
+        trace.Int("totalFrames").Should().Be(3);
+        (trace["stackFrames"]?[1]?["instructionPointerReference"]?.GetValue<string>()).Should().Be("0x0210");
+        (trace["stackFrames"]?[2]?["instructionPointerReference"]?.GetValue<string>()).Should().Be("0x0209");
+        int waitingFrame = trace["stackFrames"]?[1]?["id"]?.GetValue<int>()
+            ?? throw new AssertFailedException("No interrupted WAI frame.");
+
+        client.Request("evaluate", new() { ["expression"] = "S", ["frameId"] = waitingFrame })
+            .String("memoryReference").Should().Be("0x03FD");
+
+        Step(client, "stepOut").String("reason").Should().Be("step");
+        Pc(client).Should().Be("0x0211");
+        Step(client, "stepOut").String("reason").Should().Be("step");
+        Pc(client).Should().Be("0x020C");
+    }
+
+    /// <summary>
+    ///  An interrupt after an untraced boot can reconstruct the WAI frame, even when the next opcode is LDS.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void M6800InterruptAfterUntracedWaitRetainsCaller()
+    {
+        string monitor = Path.Join(_folder, "boot-wait.bin");
+        byte[] prom = new byte[256];
+        byte[] start =
+        [
+            0x8E, 0x03, 0xFF,             // LDS #$03FF
+            0x86, 0x95, 0xB7, 0xFC, 0x00, // Enable receive IRQ
+            0x0E, 0x3E,                   // CLI; WAI
+            0x8E, 0x03, 0xFF              // LDS #$03FF
+        ];
+
+        start.CopyTo(prom, 0);
+        prom[0x40] = 0xB6;
+        prom[0x41] = 0xFC;
+        prom[0x42] = 0x01;
+        prom[0x43] = 0x3B; // LDAA $FC01; RTI
+        prom[0xF8] = 0xFE;
+        prom[0xF9] = 0x40;
+        prom[0xFE] = 0xFE;
+        File.WriteAllBytes(monitor, prom);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["monitorRom"] = monitor,
+            ["bootSeconds"] = 0.001,
+            ["stopOnEntry"] = true
+        });
+
+        RunUntilAddress(client, 0xFE40, "K");
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
+        Step(client, "stepOut").String("reason").Should().Be("step");
+        Pc(client).Should().Be("0xFE0A");
+    }
+
+    /// <summary>
+    ///  Both NMI and SWI retain the interrupted caller; an NMI does not execute or interpret the LDS it interrupts.
+    /// </summary>
+    /// <param name="software">Whether to enter the handler with SWI instead of NMI.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void M6800InterruptsTrackTheFrameBeforeTheNextOpcode(bool software)
+    {
+        byte[] prom = new byte[256];
+        prom[0xFA] = 0x02;
+        prom[0xFB] = 0x20;
+        prom[0xFC] = 0x02;
+        prom[0xFD] = 0x20;
+        prom[0xFE] = 0x02;
+        Osi400M6800Machine machine = new(new(), new(prom));
+        while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
+        machine.Bus.Load(0x0200, [0x8E, 0x03, 0xFF, software ? (byte)0x3F : (byte)0x8E, 0x03, 0x00]);
+        machine.Bus.Load(0x0220, [0x3B]);
+        using Osi400M6800DebugTarget target = new(machine, "", "", 0xFF00, new Dictionary<string, long>());
+
+        if (!software)
+        {
+            target.StepCycle();
+            machine.Processor.Signals |= M6800Signals.NonMaskableInterrupt;
+        }
+
+        Advance();
+        Advance();
+        target.ProgramCounter.Should().Be(0x0220);
+        target.CallStack.Frames(target.Frame).Select(frame => frame.ProgramCounter)
+            .Should().Equal((ushort)0x0220, (ushort)0x0203);
+
+        ushort returnAddress = software ? (ushort)0x0204 : (ushort)0x0203;
+        target.CallStack.ReturnTarget().Should().Be((returnAddress, 0x03FF));
+        machine.Processor.Signals &= ~M6800Signals.NonMaskableInterrupt;
+        Advance();
+        target.ProgramCounter.Should().Be(returnAddress);
+        target.CallStack.Depth().Should().Be(0);
+
+        void Advance()
+        {
+            for (int cycle = 0; cycle < 64; cycle++)
+            {
+                target.StepCycle();
+                if (target.IsInstructionBoundary) { return; }
+            }
+
+            throw new AssertFailedException("The instruction or interrupt did not finish.");
+        }
+    }
+
+    /// <summary>
+    ///  Indexed and extended calls both check the documented contract of the routine they actually enter.
+    /// </summary>
+    /// <param name="call">The call instruction.</param>
+    [TestMethod]
+    [DataRow("jsr 1,X")]
+    [DataRow("jsr Keeper")]
+    public void M6800CallChecksTheEnteredRoutinesContract(string call)
+    {
+        string source = Path.Join(_folder, "contract.s");
+        File.WriteAllText(source, $$"""
+                lds #$03FF
+                ldaa #$11
+                ldx #Keeper - 1
+                {{call}}
+            Loop:
+                bra Loop
+            ;; Changes A despite its promise.
+            ;; Keeps: A
+            .proc Keeper
+                ldaa #$42
+                rts
+            .endproc
+            """);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["source"] = source,
+            ["bootSeconds"] = 0,
+            ["checkContracts"] = "stop",
+            ["stopOnEntry"] = true
+        });
+
+        for (int instruction = 0; instruction < 6; instruction++)
+        {
+            Step(client, "stepIn").String("reason").Should().Be("step");
+        }
+
+        JsonObject stopped = Step(client, "stepIn");
+        stopped.String("reason").Should().Be("exception");
+        stopped.String("description").Should().Contain("Keeper returned with A changed");
+    }
+
+    /// <summary>
+    ///  Indexed JSR adds its unsigned offset to X, wrapping at the end of the address space.
+    /// </summary>
+    [TestMethod]
+    public void M6800IndexedCallTargetWraps()
+    {
+        using IOsi400DebugTarget target = Osi400DebugTargetFactory.Launch(new() { ["model"] = "413A" });
+        target.Load(0x0200, [0xCE, 0xFF, 0x80, 0xAD, 0xFF]); // LDX #$FF80; JSR $FF,X
+        target.ProgramCounter = 0x0200;
+        for (int cycle = 0; cycle < 64; cycle++)
+        {
+            target.StepCycle();
+            if (target.IsInstructionBoundary) { break; }
+        }
+
+        target.IsInstructionBoundary.Should().BeTrue();
+        target.CallAt(0x0203).Should().Be(((ushort)0x007F, 2));
     }
 
     /// <summary>
@@ -287,6 +555,59 @@ public sealed class Osi400DebugTargetTests
         DebugInfo source = new();
         matching.AddSdkModules(source, directory: null);
         source.Modules.Should().ContainSingle("the supplied bytes match the replacement source");
+    }
+
+    /// <summary>
+    ///  A matching 68A2 in a separate upper PROM has active source positions and source breakpoints.
+    /// </summary>
+    [TestMethod]
+    public void M6800SourceMapFollowsTheMatchingUpperProm()
+    {
+        string source = Path.Join(Osi400SdkModules.OsiRomDirectory, Osi400SdkModules.Monitor68ASource);
+        byte[] image = Osi400SdkModules.AssembleMonitor(source, "M6800", 0xFF00, new Dictionary<string, long>())
+            .Sections[0].Bytes.ToArray();
+
+        string lower = Path.Join(_folder, "lower-6800.bin");
+        string upper = Path.Join(_folder, "upper-6800.bin");
+        File.WriteAllBytes(lower, new byte[256]);
+        File.WriteAllBytes(upper, image);
+        JsonObject options = new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["monitorRom"] = lower,
+            ["upperRom"] = upper,
+            ["stopOnEntry"] = true
+        };
+
+        using IOsi400DebugTarget target = Osi400DebugTargetFactory.Launch(options);
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, directory: null);
+        DebugPosition position = debug.Position(target, target.ProgramCounter)
+            ?? throw new AssertFailedException("The upper PROM's monitor source is not active.");
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", options);
+        JsonObject set = client.Request("setBreakpoints", new()
+        {
+            ["source"] = new JsonObject { ["path"] = position.Chain[0].Path },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = position.Chain[0].Line })
+        });
+
+        (set["breakpoints"]?[0]?["verified"]?.GetValue<bool>()).Should().BeTrue();
+        client.Request("configurationDone", []);
+        client.Event("stopped");
+        JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = 1 });
+        (trace["stackFrames"]?[0]?["source"]?["path"]?.GetValue<string>()).Should().Be(position.Chain[0].Path);
+
+        File.WriteAllBytes(lower, image);
+        image[0] ^= 0x01;
+        File.WriteAllBytes(upper, image);
+        using IOsi400DebugTarget mismatched = Osi400DebugTargetFactory.Launch(options);
+        DebugInfo noSource = new();
+        mismatched.AddSdkModules(noSource, directory: null);
+        noSource.Modules.Should().BeEmpty("the selected upper PROM no longer matches the source");
     }
 
     /// <summary>
@@ -414,6 +735,30 @@ public sealed class Osi400DebugTargetTests
 
         client.Event("stopped").String("reason").Should().Be("pause");
     }
+
+    private static void RunUntilAddress(DapTestClient client, int address, string? input = null)
+    {
+        JsonObject request = new()
+        {
+            ["stopOn"] = new JsonObject { ["kind"] = "instruction", ["address"] = address },
+            ["maxCycles"] = 100_000
+        };
+
+        if (input is not null) { request["input"] = new JsonObject { ["text"] = input, ["backend"] = "physical" }; }
+        client.Request("retro/runUntil", request);
+        client.Event("retro/run/result").String("outcome").Should().Be("matched");
+        client.Event("stopped").String("reason").Should().Be("pause");
+    }
+
+    private static JsonObject Step(DapTestClient client, string command)
+    {
+        client.Request(command, new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+        return client.Event("stopped");
+    }
+
+    private static string Pc(DapTestClient client) =>
+        client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference")
+            ?? throw new AssertFailedException("PC has no memory reference.");
 
     private static byte[] Read(DapTestClient client, string address, int count)
     {

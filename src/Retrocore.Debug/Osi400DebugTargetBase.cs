@@ -182,7 +182,7 @@ internal abstract class Osi400DebugTargetBase<TStepper> : MachineDebugTarget<TSt
         ReadOnlySpan<byte> bytes = InputFirmware.Bytes(result, _monitorOrigin, Osi400Roms.PromSize);
         if (InputFirmware.Matches(this, (ushort)_monitorOrigin, bytes))
         {
-            debug.Add(new SourceMapModule(result, Osi400MemoryArea.Monitor));
+            debug.Add(new SourceMapModule(result, _bus.Area((ushort)_monitorOrigin)));
         }
     }
 

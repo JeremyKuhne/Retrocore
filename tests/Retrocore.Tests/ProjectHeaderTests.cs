@@ -254,6 +254,33 @@ public sealed partial class ProjectHeaderTests
     }
 
     /// <summary>
+    ///  The MC6800 Model 400 target resolves all three standard headers and the 6800's four vectors.
+    /// </summary>
+    [TestMethod]
+    public void M6800Model400HeadersResolve()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "cpu": "6800", "sources": ["main.s"],
+              "targets": { "t": { "machine": "osi400-413a", "environment": "bare" } } }
+            """);
+
+        Write("main.s", """
+            .include <cpu.inc>
+            .include <machine.inc>
+            .include <environment.inc>
+                ldaa IrqVector
+                ldaa SwiVector
+                ldaa NmiVector
+                ldaa ResetVector
+                staa SerialData
+                rts
+            """);
+
+        File.ReadAllBytes(ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t")).Binary)
+            .Should().Equal(0xB6, 0xFF, 0xF8, 0xB6, 0xFF, 0xFA, 0xB6, 0xFF, 0xFC, 0xB6, 0xFF, 0xFE, 0xB7, 0xFC, 0x01, 0x39);
+    }
+
+    /// <summary>
     ///  A header included for a target it is not for fails at once, naming what it is for.
     /// </summary>
     [TestMethod]
@@ -266,6 +293,10 @@ public sealed partial class ProjectHeaderTests
         Write("main.s", ".include <machines/apple2/machine.inc>\nrts");
         Error(() => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t")))
             .Should().Contain("machine.inc for the Apple II is for targets whose machine is an Apple II.");
+
+        Write("main.s", ".include <cpus/6800/cpu.inc>\nrts");
+        Error(() => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t")))
+            .Should().Contain("cpu.inc for the 6800 is for targets whose CPU is a 6800.");
 
         Write("main.s", ".include <environments/bare/environment.inc>\n.include <cpus/6502/cpu.inc>\nrts");
         File.ReadAllBytes(ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t")).Binary).Should().Equal(0x60);
@@ -321,6 +352,8 @@ public sealed partial class ProjectHeaderTests
     /// <param name="modules">The ROM sources the headers link to.</param>
     [TestMethod]
     [DataRow("apple1", "bare", "WozMonitor")]
+    [DataRow("osi400", "bare", "")]
+    [DataRow("osi400-413a", "bare", "")]
     [DataRow("apple1", "wozmon", "WozMonitor")]
     [DataRow("apple2-iie-enhanced", "bare", "Monitor")]
     [DataRow("apple2-iiplus", "dos33", "Monitor,Dos33")]

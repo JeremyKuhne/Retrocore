@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The OSI Model 400's 6502-based 412A configuration. -->
+  <!-- The OSI Model 400's 6502 and 6800 configurations. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>

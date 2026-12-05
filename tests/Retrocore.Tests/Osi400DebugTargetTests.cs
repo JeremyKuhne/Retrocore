@@ -510,6 +510,166 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
+    ///  A stack transfer or load abandons the tracked caller, whether stepped into or out of.
+    /// </summary>
+    /// <param name="transfer">Whether the stack is changed by TXS rather than LDS.</param>
+    /// <param name="outOf">Whether to step out of the call rather than into the stack switch.</param>
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [Timeout(30000)]
+    public void M6800StackSwitchForgetsTheCaller(bool transfer, bool outOf)
+    {
+        string program = Path.Join(_folder, "stack-switch.bin");
+        byte[] code = new byte[0x14];
+        byte[] start = [0x8E, 0x03, 0xFF, 0xCE, 0x02, 0x51, 0xBD, 0x02, 0x10, 0x01, 0x01];
+        start.CopyTo(code, 0); // LDS #$03FF; LDX #$0251; JSR $0210; NOP; NOP
+        byte[] routine = transfer ? [0x35, 0x39] : [0x8E, 0x02, 0x50, 0x39]; // TXS or LDS #$0250; RTS
+        routine.CopyTo(code, 0x10);
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        client.Request("writeMemory", new()
+        {
+            ["memoryReference"] = "0x0251", ["data"] = Convert.ToBase64String([0x02, 0x09])
+        });
+
+        client.Request("setInstructionBreakpoints", new()
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x020A" })
+        });
+
+        for (int step = 0; step < 3; step++) { Step(client, "stepIn").String("reason").Should().Be("step"); }
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
+        JsonObject stopped = Step(client, outOf ? "stepOut" : "stepIn");
+        stopped.String("reason").Should().Be("step");
+        if (outOf) { stopped.String("description").Should().Contain("call stack"); }
+        Pc(client).Should().Be(transfer ? "0x0211" : "0x0213");
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A TSX/TXS pair that leaves S unchanged keeps the caller for a subsequent step out.
+    /// </summary>
+    [TestMethod]
+    public void M6800TransferToTheSameStackKeepsTheCaller()
+    {
+        string program = Path.Join(_folder, "same-stack.bin");
+        byte[] code = new byte[0x13];
+        byte[] start = [0x8E, 0x03, 0xFF, 0xBD, 0x02, 0x10, 0x01]; // LDS #$03FF; JSR $0210; NOP
+        start.CopyTo(code, 0);
+        code[0x10] = 0x30; // TSX
+        code[0x11] = 0x35; // TXS
+        code[0x12] = 0x39; // RTS
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        for (int step = 0; step < 4; step++) { Step(client, "stepIn").String("reason").Should().Be("step"); }
+        Pc(client).Should().Be("0x0212");
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
+        Step(client, "stepOut").String("reason").Should().Be("step");
+        Pc(client).Should().Be("0x0206");
+    }
+
+    /// <summary>
+    ///  Rewriting a return address to skip inline data does not turn a step out into a stack-switch stop.
+    /// </summary>
+    [TestMethod]
+    public void M6800StepOutFollowsARewrittenReturnAddress()
+    {
+        string program = Path.Join(_folder, "rewritten-return.bin");
+        byte[] code = new byte[0x16];
+        byte[] start = [0x8E, 0x03, 0xFF, 0xBD, 0x02, 0x10, 0x01, 0x01]; // LDS #$03FF; JSR $0210; NOPs
+        start.CopyTo(code, 0);
+        byte[] routine = [0xC6, 0x07, 0xF7, 0x03, 0xFF, 0x39]; // LDAB #$07; STAB $03FF; RTS
+        routine.CopyTo(code, 0x10);
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        Step(client, "stepIn").String("reason").Should().Be("step");
+        Step(client, "stepIn").String("reason").Should().Be("step");
+        JsonObject stopped = Step(client, "stepOut");
+        stopped.String("reason").Should().Be("step");
+        stopped.String("description").Should().BeNull();
+        Pc(client).Should().Be("0x0207");
+    }
+
+    /// <summary>
+    ///  The shared step-out behavior also stops at a 6502 stack switch.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void M6502StepOutStopsAtAStackSwitch()
+    {
+        string program = Path.Join(_folder, "6502-stack-switch.bin");
+        byte[] code = new byte[0x14];
+        byte[] start = [0xA2, 0xFF, 0x9A, 0x20, 0x10, 0x02, 0xEA, 0xEA]; // LDX #$FF; TXS; JSR $0210; NOPs
+        start.CopyTo(code, 0);
+        byte[] routine = [0xA2, 0xE0, 0x9A, 0x60]; // LDX #$E0; TXS; RTS
+        routine.CopyTo(code, 0x10);
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        client.Request("writeMemory", new()
+        {
+            ["memoryReference"] = "0x01E1", ["data"] = Convert.ToBase64String([0x05, 0x02])
+        });
+
+        client.Request("setInstructionBreakpoints", new()
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0207" })
+        });
+
+        for (int step = 0; step < 3; step++) { Step(client, "stepIn").String("reason").Should().Be("step"); }
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
+        JsonObject stopped = Step(client, "stepOut");
+        stopped.String("reason").Should().Be("step");
+        stopped.String("description").Should().Contain("call stack");
+        Pc(client).Should().Be("0x0213");
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+    }
+
+    /// <summary>
     ///  A call whose stack writes overwrite its opcode is still tracked for step-over and step-out.
     /// </summary>
     /// <param name="over">Whether to step over the call rather than into and out of it.</param>

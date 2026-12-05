@@ -23,8 +23,12 @@ internal sealed class M6800CallStack : IDebugCallStack
     internal M6800CallStack(IDebugMemory memory) => _memory = memory;
 
     /// <inheritdoc/>
+    public ulong ResetCount { get; private set; }
+
+    /// <inheritdoc/>
     public void Reset()
     {
+        ResetCount++;
         _calls.Clear();
         _stack = -1;
     }
@@ -64,7 +68,8 @@ internal sealed class M6800CallStack : IDebugCallStack
             return;
         }
 
-        if (opcode is 0x8E or 0x9E or 0xAE or 0xBE)
+        if (opcode is 0x8E or 0x9E or 0xAE or 0xBE
+            || (opcode == 0x35 && before.StackPointer != after.StackPointer))
         {
             Reset();
             _stack = after.StackPointer;

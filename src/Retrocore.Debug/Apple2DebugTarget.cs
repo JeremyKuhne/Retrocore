@@ -1752,10 +1752,10 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         string hint = slot switch
         {
             4 => " A launch installs the Mockingboard with mockingboard true.",
-            6 => " A launch installs one with diskController diskII, or a .dsk, .do, .nib or .woz diskImage.",
-            7 => " A .po, .hdv or .2mg diskImage, unless diskController diskII or diskBootRom gives it to the Disk II, "
-                + "or diskController blockController with no image or dos, installs the Retrocore Block Controller "
-                + "here instead.",
+            6 => " A launch installs one with diskController diskII, diskBootRom, or a .dsk, .do, .nib or .woz diskImage.",
+            7 => " A .po, .hdv or .2mg diskImage, unless diskController diskII, or diskBootRom with no diskController, "
+                + "gives it to the Disk II, or diskController blockController with no image or dos, installs the "
+                + "Retrocore Block Controller here instead.",
             _ => ""
         };
 

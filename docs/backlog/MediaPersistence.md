@@ -1113,7 +1113,7 @@ After the reviews:
      value and saved card, `slot7` and `blockStorage` before), takes a disk while the machine runs:
      insert, eject and replace go through `IMediumSlot` as the ProFile's and the 3.5 drive's do, each a new mount
      generation, so `retro/devices` lists `insert` and `eject` for it and Retrocore Desktop and the Drives view offer
-     them. The bus keeps the card (installed by a launch's block `diskImage`, or, since the empty card, by `diskController: "blockController"`) apart from the disk in it. The launch's
+     them. The bus keeps the card (installed by a launch's block `diskImage`, or, since the empty card, by `diskController: "blockController"` with no image and no `dos`) apart from the disk in it. The launch's
      disk goes in as an insert's does (`Apple2Loader.Load` and `Insert` share the mount), so it has its source and the
      [default lock](#a-medium): a bare image unlocked, a 2MG with its flag, a read-only file or the cache locked; slot
      7's session lock (`KeepLockOutOfImage`) is gone, and a 2MG's lock is a change to save, as on the ProFile. A saved
@@ -1144,7 +1144,7 @@ After the reviews:
      not write; ejected mid-run, the guest's write answered `$2F`; a bare `.po` inserted mid-run taking the next write,
      the ROM saying at once that it writes, saved and pinned by digest; the saved machine's launch booting the 2MG).
    - **An empty Retrocore Block Controller (built).** `diskController: "blockController"` with no `diskImage`
-     or `dos` installs the card with its slot empty, as `diskII` does the Disk II, for a disk to go in from the Drives view, a
+     and no `dos` installs the card with its slot empty, as `diskII` does the Disk II, for a disk to go in from the Drives view, a
      saved machine or the journal (`Apple2Machine`'s and `Apple2Bus`'s `blockController`). With it, a launch whose
      block `diskImage` is gone, of a disk the journal kept, no longer fails: the off machine and the launch leave the
      image out and ask for the card, as they do a floppy's with the Disk II (`OffMachine.WithoutGoneImages`), and the

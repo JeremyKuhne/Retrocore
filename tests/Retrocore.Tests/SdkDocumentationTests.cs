@@ -644,8 +644,8 @@ public class SdkDocumentationTests
             sets.Add(Set(result, module, modelName));
         }
 
-        // Slot 7's ROM, without the source generator's .rom declaration; its exports are the C# card's API. It includes
-        // the ProDOS block-device names, beside it.
+        // The Retrocore Block Controller's ROM, without the source generator's .rom declaration; its exports are the C#
+        // card's API. It includes the ProDOS block-device names, beside it.
         string blockController = Path.GetFullPath(Path.Join(s_inputs, "BlockController.rom.asm"));
         string proDos = Path.GetFullPath(Path.Join(s_inputs, "ProDosBlockDevice.asm"));
         string[] lines = File.ReadAllLines(blockController);

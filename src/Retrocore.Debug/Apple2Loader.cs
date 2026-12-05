@@ -18,10 +18,12 @@ internal static class Apple2Loader
     /// <param name="model">The IIe model.</param>
     /// <param name="roms">The system and video ROMs.</param>
     /// <param name="diskPath">
-    ///  An optional ProDOS-order image for slot 7 (<c>.po</c>, <c>.hdv</c> or <c>.2mg</c>), or a Disk II image with
-    ///  <paramref name="diskFirmware"/>.
+    ///  An optional ProDOS-order image for the Retrocore Block Controller (<c>.po</c>, <c>.hdv</c> or <c>.2mg</c>), or
+    ///  a Disk II image with <paramref name="diskFirmware"/>.
     /// </param>
-    /// <param name="diskFirmware">External P5/P6 firmware to select native Disk II rather than slot seven.</param>
+    /// <param name="diskFirmware">
+    ///  External P5/P6 firmware to select native Disk II rather than the Retrocore Block Controller.
+    /// </param>
     /// <returns>The initialized machine.</returns>
     internal static Apple2Machine Load(Apple2Model model, Apple2Roms roms, string? diskPath, DiskIIFirmware? diskFirmware = null)
     {

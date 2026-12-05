@@ -262,7 +262,7 @@ public class AssemblerTests
     ///  Checks runtime compilation of the actual annotated firmware body matches generated ROM bytes.
     /// </summary>
     [TestMethod]
-    public void RuntimeEngineMatchesTheSelfHostedSlotSevenImage()
+    public void RuntimeEngineMatchesTheBlockControllerImage()
     {
         string path = Path.Join(AppContext.BaseDirectory, "Inputs", "BlockController.rom.asm");
         string original = File.ReadAllText(path);

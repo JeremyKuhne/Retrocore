@@ -237,7 +237,7 @@ public sealed partial class DebugModuleTests
     ///  internal ROM.
     /// </summary>
     [TestMethod]
-    public void SlotSevenSourceDescribesTheSlotRom()
+    public void BlockControllerSourceDescribesTheSlotRom()
     {
         string source = Path.Join(AppContext.BaseDirectory, "Inputs", "BlockController.rom.asm");
         Apple2Bus bus = new(new Apple2Roms(new byte[16384], new byte[4096]), new BlockDevice());

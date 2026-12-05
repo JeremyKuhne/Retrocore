@@ -206,7 +206,7 @@ public class CocoMultiPakTests
         machine.Bus.Write(CocoMultiPak.SelectAddress, 0x00);
         disk.NonMaskableInterrupt.Should().BeTrue();
         machine.Bus.NonMaskableInterruptRequested.Should().BeTrue();
-        machine.Bus.HaltRequested.Should().BeFalse("bit 7, HALT's enable, is clear now");
+        machine.Bus.HaltRequested.Should().BeFalse("$FF40 was written without bit 7, HALT's enable");
     }
 
     /// <summary>

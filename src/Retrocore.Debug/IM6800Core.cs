@@ -28,6 +28,11 @@ internal interface IM6800Core
     bool IsIdle { get; }
 
     /// <summary>
+    ///  Gets whether the 6800 waits in <c>WAI</c>, its registers stacked for the interrupt that ends the wait.
+    /// </summary>
+    bool IsWaiting { get; }
+
+    /// <summary>
     ///  Gets whether the last cycle fetched an opcode.
     /// </summary>
     bool FetchedOpcode { get; }

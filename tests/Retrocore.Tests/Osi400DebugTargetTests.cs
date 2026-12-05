@@ -126,6 +126,26 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
+    ///  An interrupt taken while the 6800 runs, which fetches no opcode, is followed as a call from the instruction it
+    ///  comes before.
+    /// </summary>
+    [TestMethod]
+    public void InterruptWhileRunningIsFollowedAsACall()
+    {
+        Osi400M6800DebugTarget target = Launch6800();
+        Osi400M6800Machine machine = (Osi400M6800Machine)target.Machine;
+
+        // BRA to itself; the NMI's handler at $1FE0, mirroring $03E0, is an RTI.
+        Start(target, [0x20, 0xFE]);
+        target.Load(0x03E0, [0x3B]);
+        machine.Processor.Signals |= M6800Signals.NonMaskableInterrupt;
+        for (int cycle = 0; cycle < 64 && target.ProgramCounter != 0x1FE0; cycle++) { target.StepCycle(); }
+        target.IsInstructionBoundary.Should().BeTrue();
+        target.ProgramCounter.Should().Be(0x1FE0);
+        target.CallStack.ReturnTarget().Should().Be(((ushort)0x0200, 0x01FF));
+    }
+
+    /// <summary>
     ///  A 6800 JSR is a call the debugger steps over, followed into the routine and out at its RTS.
     /// </summary>
     [TestMethod]
@@ -217,7 +237,13 @@ public sealed class Osi400DebugTargetTests
     {
         IDebugTarget target = Launch(new() { ["model"] = "6502" });
         target.DefaultLoadAddress.Should().Be(0x0200);
-        target.Load(0x0200, new byte[0x200]);
+        target.Load(0x0200, [0xA9, 0x5A]);
+        target.Peek(0x0201).Should().Be(0x5A);
+        target.Peek(0x0600).Should().Be(0xA9, "the RAM answers every 1 KB");
+        target.Load(0x0601, [0x3C]);
+        target.Peek(0x0201).Should().Be(0x3C, "a load through a mirror writes the RAM");
+        target.Load(0x03FF, [0x77]);
+        target.Peek(0x03FF).Should().Be(0x77, "a program may end at the last byte");
 
         Action past = () => target.Load(0xF000, [0xEA]);
         past.Should().Throw<ArgumentException>().WithMessage("*$F000 is not RAM*");

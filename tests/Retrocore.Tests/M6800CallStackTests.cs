@@ -74,7 +74,7 @@ public class M6800CallStackTests
         memory.Set(InterruptStack + 6, 0x10, 0x00);
         M6800CallStack calls = new(memory);
 
-        calls.Complete(Frame(0x1000, Top), Frame(0x3000, InterruptStack));
+        calls.Complete(Frame(0x1000, Top), Frame(0x3000, InterruptStack), interrupt: true);
         calls.ReturnTarget().Should().Be(((ushort)0x1000, Top));
 
         calls.Complete(Frame(0x3000, InterruptStack), Frame(0x1000, Top));
@@ -94,6 +94,10 @@ public class M6800CallStackTests
 
         calls.Complete(Frame(0x1001, InterruptStack), Frame(0x3000, InterruptStack), fromWait: true);
         calls.ReturnTarget().Should().Be(((ushort)0x1001, Top));
+
+        // The caller's frame shows S as the debugger shows its registers: its S entry, third in A B X S CC PC.
+        DebugFrame caller = calls.Frames(Frame(0x3000, InterruptStack))[1];
+        caller[3].Should().Be((ushort)Top);
     }
 
     /// <summary>
@@ -110,6 +114,20 @@ public class M6800CallStackTests
         M6800CallStack calls = Called(out DebugTestMemory memory);
         memory.Set(0x2000, (byte)opcode);
         calls.Complete(Frame(0x2000, CallStack), Frame(0x2003, 0x6000));
+        calls.Depth().Should().Be(0);
+    }
+
+    /// <summary>
+    ///  An <c>LDS</c> that lowers S by seven, the size of an interrupt's frame, onto its own address is still a new
+    ///  stack, not an interrupt.
+    /// </summary>
+    [TestMethod]
+    public void LdsLoweringTheStackBySevenIsNotAnInterrupt()
+    {
+        M6800CallStack calls = Called(out DebugTestMemory memory);
+        memory.Set(0x2000, 0x8E);
+        memory.Set(CallStack - 7 + 6, 0x20, 0x00);
+        calls.Complete(Frame(0x2000, CallStack), Frame(0x2003, CallStack - 7));
         calls.Depth().Should().Be(0);
     }
 
@@ -159,21 +177,32 @@ public class M6800CallStackTests
     }
 
     /// <summary>
-    ///  The stack keeps the innermost 256 calls of a deeper recursion.
+    ///  The stack keeps the innermost 256 calls of a deeper nest of them, and lets the oldest go.
     /// </summary>
     [TestMethod]
     public void CallsAreCappedAt256()
     {
+        // 300 calls, each a JSR from its own address to the next one's.
         DebugTestMemory memory = new();
-        memory.Set(0x1000, 0xBD, 0x10, 0x00);
         M6800CallStack calls = new(memory);
-        for (int stack = Top; stack > Top - 600; stack -= 2)
+        const int Count = 300;
+        for (int index = 0; index < Count; index++)
         {
-            memory.Set((ushort)(stack - 1), 0x10, 0x03);
-            calls.Complete(Frame(0x1000, stack), Frame(0x1000, stack - 2));
+            ushort pc = (ushort)(0x1000 + (3 * index));
+            ushort back = (ushort)(pc + 3);
+            int stack = Top - (2 * index);
+            memory.Set(pc, 0xBD, (byte)(back >> 8), (byte)back);
+            memory.Set((ushort)(stack - 1), (byte)(back >> 8), (byte)back);
+            calls.Complete(Frame(pc, stack), Frame(back, stack - 2));
         }
 
         calls.Depth().Should().Be(256);
+        int innermost = Count - 1;
+        calls.ReturnTarget().Should().Be(((ushort)(0x1000 + (3 * innermost) + 3), Top - (2 * innermost)));
+
+        // The outermost kept is the 45th call; the 44 before it went.
+        DebugFrame[] frames = calls.Frames(Frame(0x2000, Top - (2 * Count)));
+        frames[^1].ProgramCounter.Should().Be((ushort)(0x1000 + (3 * (Count - 256))));
     }
 
     /// <summary>

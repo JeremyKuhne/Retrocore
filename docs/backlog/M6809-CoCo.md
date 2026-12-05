@@ -103,8 +103,10 @@ extension. [Coco.md](../Coco.md) describes what they emulate. Phase 7 followed:
 
 Known gaps in what is built:
 
-- **GIME video.** Palette changes mid-frame apply to the whole frame; the CoCo 3's composite artifact colors in
-  two-color graphics are not drawn; the GIME timer and keyboard interrupt have no tests of their own.
+- **GIME video.** Palette, border and register changes take effect at the next line, not the dot the beam has
+  reached ([Coco.md](../Coco.md#the-coco-3)); the CoCo 3's composite artifact colors in two-color graphics are not
+  drawn; the GIME timer and keyboard interrupt have no tests of their own. MAME's `gime.cpp` gives the NTSC GIME's
+  field 263 lines, one more than the 262 here.
 - **Super Extended BASIC.** Color BASIC has the BASIC thread and `basic` launches on the CoCo 1 and 2
   ([debugging BASIC programs](BasicDebugging.md#color-basic)); the CoCo 3's Super Extended BASIC has none yet, though
   its ROM is now a source, `Coco3.asm` with the CoCo 3's build of the others.

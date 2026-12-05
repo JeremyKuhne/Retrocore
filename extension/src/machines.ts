@@ -702,7 +702,7 @@ export const machines: readonly Machine[] = [
         configuration: { machine: "coco", model: "coco3" },
         diskFormats: ["dsk"],
         tapeFormats: ["cas", "wav"],
-        basicDialects: [],
+        basicDialects: ["colorbasic"],
         dos: false,
         choices: [
             {

@@ -99,6 +99,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     }
     assert.deepEqual(machineById("apple2-ii")?.basicDialects, ["integer"]);
     assert.deepEqual(machineById("coco2")?.basicDialects, ["colorbasic"]);
+    assert.deepEqual(machineById("coco3")?.basicDialects, ["colorbasic"], "Super Extended BASIC is Color BASIC's dialect");
     assert.deepEqual(machineById("trs80-model1-level2")?.tapeFormats, ["cas"]);
     assert.deepEqual(machineById("trs80-model1-level1")?.diskFormats, [], "Level I has no disks");
     assert.deepEqual(machineById("trs80-model4p")?.tapeFormats, [], "the 4P has no cassette port");

@@ -13,35 +13,46 @@ namespace Retrocore.Machines.Coco;
 /// <remarks>
 ///  <para>
 ///   A field is 263 lines of 114 time units, one more than the VDG's 262, added to the bottom border before field
-///   sync. The active area is 192, 200 or 225 lines (<c>$FF99</c> bits 6-5),
-///   after 25, 23 or 8 lines of top border. HS goes low for the last 8 units of each line. FS falls in line 245,
+///   sync. The lines-per-field bits (<c>$FF99</c> bits 6-5) end the top border after 25, 23 or 8 lines and the body
+///   after 192, 200 or 225; at 10 neither ends, so a field set to it at its start is all border, and a body it is set
+///   in runs on to the retrace at line 244. HS goes low for the last 8 units of each line. FS falls in line 245,
 ///   whatever the active area, and rises in line 249, the last of vertical retrace, each at the vertical border
 ///   interrupt's point in its line, as MAME's GIME has it. The horizontal border interrupt fires as each line starts,
 ///   when HS rises, and the vertical border interrupt 21 units into the first line of the bottom border, 13 in the
-///   40 and 80-column widths: MAME's 1986 GIME raises it 225 or 161 dots (of eight a unit; two more at high
+///   wide modes ($FF99 bit 2): MAME's 1986 GIME raises it 225 or 161 dots (of eight a unit; two more at high
 ///   resolution) after HS falls, eight units before the line starts, and the CPU sees it at the end of the unit it
 ///   falls in.
 ///  </para>
 ///  <para>
-///   Each active line is captured as it starts: the GIME's video registers, PIA 1's VDG mode bits, the SAM's mode,
-///   the line within its character row, the bytes it shows, and the palette. Changes within a line take effect at
-///   the next line's capture, not at individual dots. Colors are the palette's 6-bit values, shown as a
-///   composite or an RGB monitor would show them. The frame is 640 dots wide inside a border; the compatible modes'
-///   256 dots are doubled.
+///   The compatible mode (INIT0 bit 7) is latched as each field starts. Each line is captured as it starts: its border,
+///   and in the body the GIME's video registers, PIA 1's VDG mode bits, the SAM's mode, the line within its character
+///   row, the bytes it shows, and the palette. Changes within a line take effect at the next line's capture, not at
+///   individual dots. Colors are the palette's 6-bit values, shown as a composite or an RGB monitor would show them.
+///   The frame shows lines -4 to 244, the field before's last four and this field's to the retrace; its width is 640
+///   dots inside a 32-dot border. Wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) fill the 640 dots, and
+///   the others, like the compatible modes, the middle 512.
+///  </para>
+///  <para>
+///   The behavior is MAME's <c>gime.cpp</c> (BSD-3-Clause, copyright holders Nathan Woods; mamedev/mame master at
+///   <c>caca3844</c>), which records John Kowalski's (SockMaster's), Tepolt's and others' measurements; each method
+///   says what it takes from there.
 ///  </para>
 /// </remarks>
 public sealed class Coco3Video : IVideoSource, ICharacterSet
 {
-    private const int MaximumLines = 225;
     private const int MaximumBytes = 160;
     private const int BorderX = 32;
-    private const int BorderY = 12;
+    private const int FirstRowLine = -4;
+    private const int Rows = RetraceLine - FirstRowLine + 1;
+    private const int RetraceLine = 244;
     private const int FieldSyncLine = 245;
     private const int FieldSyncRiseLine = 249;
     private const int HsyncLowUnit = CocoTiming.UnitsPerLine - 8;
     private const int VerticalBorderUnit = 21;
     private const int WideVerticalBorderUnit = 13;
+    private const int Never = int.MaxValue;
 
+    // The composite monitor's colors for the 64 values, 0xRRGGBB, from gime.cpp's get_composite_color.
     private static readonly uint[] s_composite =
     [
         0x000000, 0x004c00, 0x004300, 0x0a3100, 0x2f1b00, 0x550100, 0x6c0000, 0x770006,
@@ -54,17 +65,35 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         0xfd8ef1, 0xef8eff, 0xd895ff, 0xb9a1ff, 0x86c4ff, 0x78d4f2, 0x71e2b6, 0xffffff
     ];
 
+    // The same with the color burst's phase inverted ($FF98 bit 5), from get_composite_color's composite_palette_180.
+    private static readonly uint[] s_compositeInverted =
+    [
+        0x000000, 0x5a0e5a, 0x4f0c4f, 0x360f40, 0x0d213c, 0x003334, 0x004141, 0x004943,
+        0x005409, 0x005600, 0x114c00, 0x263700, 0x392500, 0x491d00, 0x4f0f3e, 0x590e59,
+        0x2d2d2d, 0xb11fb7, 0x9932c1, 0x7248c5, 0x4a5bc2, 0x1a6eba, 0x0077a9, 0x008c62,
+        0x009619, 0x039700, 0x238f00, 0x467800, 0x9c4e00, 0xb23c00, 0xb92e59, 0xb6209e,
+        0x747474, 0xe852ff, 0xcd60ff, 0xa677ff, 0x7d8aff, 0x4d9eff, 0x32b4ed, 0x29c7a2,
+        0x2ad459, 0x39d223, 0x50c11a, 0x72a911, 0xcf831e, 0xf47733, 0xff5f85, 0xfe54d1,
+        0xfdfdfc, 0xef8fff, 0xd697ff, 0xb8a4ff, 0x9eb3ff, 0x86c6ff, 0x76d4e7, 0x74ddb3,
+        0x77e683, 0x80e170, 0x92d56b, 0xacc466, 0xeaac71, 0xffa385, 0xff95c1, 0xffffff
+    ];
+
     private readonly CocoBus _bus;
     private readonly CocoGime _gime;
     private readonly bool _rgb;
-    private readonly LineState[] _lines = new LineState[MaximumLines];
-    private readonly byte[] _lineBytes = new byte[MaximumLines * MaximumBytes];
-    private readonly uint[] _linePalettes = new uint[MaximumLines * 16];
-    private readonly bool[] _captured = new bool[MaximumLines];
+    private readonly CocoArtifactColors _artifacts;
+    private readonly uint[] _artifactColors = new uint[128];
+    private uint _artifactOff;
+    private uint _artifactOn;
+    private bool _artifactReverse;
+    private readonly LineState[] _lines = new LineState[CocoTiming.Coco3LinesPerField];
+    private readonly bool[] _body = new bool[CocoTiming.Coco3LinesPerField];
+    private readonly byte[] _lineBytes = new byte[CocoTiming.Coco3LinesPerField * MaximumBytes];
+    private readonly uint[] _linePalettes = new uint[CocoTiming.Coco3LinesPerField * 16];
+    private readonly uint[] _lineBorders = new uint[CocoTiming.Coco3LinesPerField];
     private int _unit;
     private int _line;
-    private int _position;
-    private int _lineInRow;
+    private Coco3Scan _scan;
     private int _verticalBorderUnit = -1;
     private int _fieldSyncUnit = -1;
 
@@ -74,20 +103,25 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     /// <param name="bus">The bus, for RAM, the SAM and PIA 1.</param>
     /// <param name="gime">The GIME.</param>
     /// <param name="rgb">Whether the monitor is the RGB one rather than composite.</param>
-    internal Coco3Video(CocoBus bus, CocoGime gime, bool rgb)
+    /// <param name="artifacts">The artifact colors a composite monitor shows in two-color graphics.</param>
+    internal Coco3Video(CocoBus bus, CocoGime gime, bool rgb, CocoArtifactColors artifacts)
     {
         _bus = bus;
         _gime = gime;
         _rgb = rgb;
+        _artifacts = artifacts;
         HorizontalSync = true;
         FieldSync = true;
+        _lineBorders.AsSpan().Fill(0xFF000000);
+        _linePalettes.AsSpan().Fill(0xFF000000);
+        _scan = StartField();
     }
 
     /// <inheritdoc/>
     public int Width => 640 + (2 * BorderX);
 
     /// <inheritdoc/>
-    public int Height => MaximumLines + (2 * BorderY);
+    public int Height => Rows;
 
     /// <inheritdoc/>
     public int CyclesPerFrame => CocoTiming.Coco3CyclesPerFrame;
@@ -103,7 +137,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     public bool FieldSync { get; private set; }
 
     /// <summary>
-    ///  Gets the line the beam is on, 0-261.
+    ///  Gets the line the beam is on, 0-262.
     /// </summary>
     public int Line => _line;
 
@@ -113,28 +147,38 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     public long Fields { get; private set; }
 
     /// <summary>
-    ///  Gets whether the screen shows text: the compatible mode's alphanumerics or the GIME's text modes.
+    ///  Gets whether the screen shows text, as the registers are now: the compatible mode's alphanumerics or the
+    ///  GIME's text modes.
     /// </summary>
     public bool IsText => _gime.CompatibleVideo
         ? (_bus.VideoMode & 0x80) == 0
         : (_gime.VideoMode & 0x80) == 0;
 
     /// <summary>
-    ///  Gets the active lines: 192, 200 or 225.
+    ///  Gets the body's lines as the lines-per-field bits set it: 192, 200 or 225, or 0 for the setting that never
+    ///  ends the top border or the body.
     /// </summary>
-    public int ActiveLines => (_gime.VideoResolution & 0x60) switch
+    public int ActiveLines
     {
-        0x20 => 200,
-        0x60 => 225,
-        _ => 192
-    };
+        get
+        {
+            Geometry(_gime.VideoResolution, out _, out int body);
+            return body == Never ? 0 : body;
+        }
+    }
 
-    private int FirstActiveLine => ActiveLines switch
+    /// <summary>
+    ///  Gets the frame's row the body starts on as the lines-per-field bits set it, or -1 for the setting that never
+    ///  ends the top border.
+    /// </summary>
+    public int FirstActiveRow
     {
-        200 => 23,
-        225 => 8,
-        _ => 25
-    };
+        get
+        {
+            Geometry(_gime.VideoResolution, out int top, out _);
+            return top == Never ? -1 : top - FirstRowLine;
+        }
+    }
 
     /// <summary>
     ///  Reads the text screen as characters, for the debugger: the compatible mode's 32 x 16, or the GIME's 32, 40,
@@ -164,7 +208,10 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         int columns = Columns(_gime.VideoResolution);
         bool attributes = (_gime.VideoResolution & 1) != 0;
         int linesPerRow = LinesPerRow(_gime.VideoMode, legacy: false, 0, 0, 0);
-        int rowCount = linesPerRow is 0 or > 225 ? 1 : Math.Max(1, ActiveLines / linesPerRow);
+        // The setting that never ends the body has no line count; read the rows a 192-line body would show. Rows
+        // that never advance are one row.
+        int active = ActiveLines == 0 ? 192 : ActiveLines;
+        int rowCount = linesPerRow == Never ? 1 : Math.Max(1, active / linesPerRow);
         string[] text = new string[rowCount];
         char[] buffer = new char[columns];
         int stride = columns * (attributes ? 2 : 1);
@@ -226,53 +273,61 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     {
         _unit = 0;
         _line = 0;
-        _lineInRow = 0;
         _verticalBorderUnit = -1;
         _fieldSyncUnit = -1;
-        _position = _gime.VideoBase(_bus.Sam.DisplayOffset);
+        _scan = StartField();
+        CaptureLine();
         HorizontalSync = true;
         FieldSync = true;
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Scanned, each line shows what was captured as the beam last started it; unscanned, a field is built from
+    ///   the registers, palette and memory as they are now.
+    ///  </para>
+    /// </remarks>
     public void Render(Span<byte> pixels, bool scanned)
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
         Span<uint> output = MemoryMarshal.Cast<byte, uint>(pixels);
         Span<uint> palette = stackalloc uint[16];
-        CapturePalette(palette);
-
-        uint border = Color(_gime.CompatibleVideo ? (byte)0 : _gime.Border);
-        output.Fill(border);
-
-        int active = ActiveLines;
-        int top = BorderY + ((MaximumLines - active) / 2);
         Span<byte> bytes = stackalloc byte[MaximumBytes];
-        LineState live = default;
-        int position = _gime.VideoBase(_bus.Sam.DisplayOffset);
-        int lineInRow = 0;
-        for (int line = 0; line < active; line++)
+        Coco3Scan scan = StartField();
+        int width = Width;
+        for (int rowIndex = 0; rowIndex < Rows; rowIndex++)
         {
+            int line = rowIndex + FirstRowLine;
+            if (line < 0) { line += CocoTiming.Coco3LinesPerField; }
+            Span<uint> row = output.Slice(rowIndex * width, width);
             LineState state;
+            uint border;
+            bool body;
             if (scanned)
             {
                 state = _lines[line];
+                body = _body[line];
+                border = _lineBorders[line];
                 _lineBytes.AsSpan(line * MaximumBytes, MaximumBytes).CopyTo(bytes);
-                if (_captured[line]) { _linePalettes.AsSpan(line * 16, 16).CopyTo(palette); }
-                else { CapturePalette(palette); }
+                _linePalettes.AsSpan(line * 16, 16).CopyTo(palette);
             }
             else
             {
-                live = Capture(position, lineInRow);
-                state = live;
-                Fetch(state, bytes);
-                Advance(state, ref position, ref lineInRow);
+                // Lines before the field's first belong to the one before, whose body has ended.
+                body = rowIndex >= -FirstRowLine && Step(ref scan, line);
+                state = body ? Capture(ref scan, bytes) : default;
+                border = BorderColor(scan.Legacy);
+                CapturePalette(palette);
             }
 
-            Span<uint> row = output.Slice(((top + line) * Width) + BorderX, 640);
-            if (state.Legacy) { RenderLegacy(row, state, bytes, palette); }
-            else if ((state.Mode & 0x80) != 0) { RenderGraphics(row, state, bytes, palette); }
-            else { RenderText(row, state, bytes, palette); }
+            row.Fill(border);
+            if (!body) { continue; }
+            Span<uint> picture = row.Slice(BorderX, 640);
+            if (state.Legacy) { RenderLegacy(picture.Slice(64, 512), state, bytes, palette); }
+            else if ((state.Mode & 0x80) != 0) { RenderGraphics(Active(picture, state), state, bytes, palette); }
+            else { RenderText(Active(picture, state), state, bytes, palette); }
+            if (!_rgb && _artifacts != CocoArtifactColors.None) { RenderArtifacts(picture, state, palette, border); }
         }
     }
 
@@ -287,8 +342,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
 
         if (_line == 0)
         {
-            _position = _gime.VideoBase(_bus.Sam.DisplayOffset);
-            _lineInRow = 0;
+            _scan = StartField();
         }
         else if (_line is FieldSyncLine or FieldSyncRiseLine)
         {
@@ -296,32 +350,114 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
             _fieldSyncUnit = BorderUnit;
         }
 
-        int active = _line - FirstActiveLine;
-        if (active == ActiveLines)
-        {
-            _verticalBorderUnit = BorderUnit;
-        }
-
-        if ((uint)active < (uint)ActiveLines && active < MaximumLines)
-        {
-            LineState state = Capture(_position, _lineInRow);
-            _lines[active] = state;
-            Fetch(state, _lineBytes.AsSpan(active * MaximumBytes, MaximumBytes));
-            CapturePalette(_linePalettes.AsSpan(active * 16, 16));
-            _captured[active] = true;
-            Advance(state, ref _position, ref _lineInRow);
-        }
+        CaptureLine();
     }
 
-    // The unit the vertical border interrupt and FS's edges come at: sooner in the 40 and 80-column widths
-    // ($FF99 bit 2).
-    private int BorderUnit => !_gime.CompatibleVideo && (_gime.VideoResolution & 0x04) != 0
+    // Records the line the beam starts: its border, and in the body its registers, bytes and palette.
+    private void CaptureLine()
+    {
+        bool body = Step(ref _scan, _line);
+        if (_scan.BodyEnded) { _verticalBorderUnit = BorderUnit; }
+        _body[_line] = body;
+        _lineBorders[_line] = BorderColor(_scan.Legacy);
+        if (!body) { return; }
+        _lines[_line] = Capture(ref _scan, _lineBytes.AsSpan(_line * MaximumBytes, MaximumBytes));
+        CapturePalette(_linePalettes.AsSpan(_line * 16, 16));
+    }
+
+    // Moves a field's scan to a line, returning whether the line is in the body. As gime.cpp's update_geometry and
+    // mc6847.cpp's next_scanline do, the body starts once the line reaches the top border's length and ends once it
+    // reaches the top border's and body's, each as the lines-per-field bits set them now; the vertical retrace at line
+    // 244 ends it, and no body starts after.
+    private bool Step(ref Coco3Scan scan, int line)
+    {
+        scan.BodyEnded = false;
+        Geometry(_gime.VideoResolution, out int top, out int body);
+        if (!scan.InBody)
+        {
+            if (!scan.Started && top != Never && line >= top && line < RetraceLine)
+            {
+                scan.InBody = true;
+                scan.Started = true;
+            }
+        }
+        else if (line >= RetraceLine)
+        {
+            scan.InBody = false;
+        }
+        else if (top != Never && body != Never && line >= top + body)
+        {
+            scan.InBody = false;
+            scan.BodyEnded = true;
+        }
+
+        return scan.InBody;
+    }
+
+    // The top border's and body's lines for $FF99's lines-per-field bits, from gime.cpp's update_geometry.
+    private static void Geometry(byte resolution, out int top, out int body)
+    {
+        (top, body) = (resolution & 0x60) switch
+        {
+            0x20 => (23, 200),
+            0x40 => (Never, Never),
+            0x60 => (8, 225),
+            _ => (25, 192)
+        };
+    }
+
+    // A field's scan starts at the video base. As gime.cpp's new_frame does, it latches the compatible mode (INIT0
+    // bit 7) for the field, and the GIME's own modes start their first row at $FF9C's line, unless the row is
+    // shorter.
+    private Coco3Scan StartField()
+    {
+        Coco3Scan scan = new()
+        {
+            Legacy = _gime.CompatibleVideo,
+            Position = _gime.VideoBase(_bus.Sam.DisplayOffset)
+        };
+
+        if (!scan.Legacy)
+        {
+            int line = _gime.VerticalScroll & 0x0F;
+            scan.LineInRow = line < LinesPerRow(_gime.VideoMode, legacy: false, 0, 0, 0) ? line : 0;
+        }
+
+        return scan;
+    }
+
+    // The unit the vertical border interrupt and FS's edges come at: sooner in the GIME's wide modes
+    // ($FF99 bit 2: 40 and 80 columns, 20, 40, 80 and 160 bytes a row).
+    private int BorderUnit => !_scan.Legacy && (_gime.VideoResolution & 0x04) != 0
         ? WideVerticalBorderUnit
         : VerticalBorderUnit;
 
     private void CapturePalette(Span<uint> palette)
     {
-        for (int index = 0; index < 16; index++) { palette[index] = Color(_gime.Palette(index)); }
+        byte mode = _gime.VideoMode;
+        for (int index = 0; index < 16; index++) { palette[index] = Color(_gime.Palette(index), mode); }
+    }
+
+    // The border: $FF9A in the GIME's modes. In the compatible mode, as the field latched it and as gime.cpp's
+    // update_border has it, green or white in graphics as CSS selects, green or orange in text with GM2 set and GM1
+    // clear, and black otherwise.
+    private uint BorderColor(bool legacy)
+    {
+        byte color;
+        if (!legacy)
+        {
+            color = _gime.Border;
+        }
+        else
+        {
+            byte vdg = _bus.VideoMode;
+            bool css = (vdg & 0x08) != 0;
+            if ((vdg & 0x80) != 0) { color = css ? (byte)0x3F : (byte)0x12; }
+            else if ((vdg & 0x60) == 0x40) { color = css ? (byte)0x26 : (byte)0x12; }
+            else { color = 0; }
+        }
+
+        return Color(color, _gime.VideoMode);
     }
 
     /// <inheritdoc/>
@@ -395,43 +531,61 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         return lowercase ? CocoVideo.LowercaseCharacter(character) : upper;
     }
 
-    private LineState Capture(int position, int lineInRow) => new()
+    // Captures a body line's registers and fetches its bytes. As gime.cpp's record_body_scanline does, the row
+    // advances when the line within it reaches the shorter of the last line's and this line's lines per row, by the
+    // last line's pitch, so that a mode changed between them neither skips nor repeats the row it fetched.
+    private LineState Capture(ref Coco3Scan scan, Span<byte> bytes)
     {
-        Legacy = _gime.CompatibleVideo,
-        Mode = _gime.VideoMode,
-        Resolution = _gime.VideoResolution,
-        VdgMode = _bus.VideoMode,
-        SamMode = (byte)_bus.Sam.VideoMode,
-        VerticalScroll = _gime.VerticalScroll,
-        HorizontalOffset = _gime.HorizontalOffset,
-        Position = position,
-        LineInRow = (byte)lineInRow,
-        Blink = _gime.Blink
-    };
-
-    // The bytes the line shows, at the row's address plus the horizontal offset, wrapping within 256 bytes.
-    private void Fetch(LineState state, Span<byte> bytes)
-    {
-        int count = BytesPerRow(state);
-        int offset = state.Legacy ? 0 : (state.HorizontalOffset & 0x7F) * 2;
-        for (int index = 0; index < count && index < bytes.Length; index++)
+        bool legacy = scan.Legacy;
+        byte mode = _gime.VideoMode;
+        byte vdgMode = _bus.VideoMode;
+        byte samMode = (byte)_bus.Sam.VideoMode;
+        byte scroll = _gime.VerticalScroll;
+        int linesPerRow = LinesPerRow(mode, legacy, vdgMode, samMode, scroll);
+        if (scan.Pitch != 0
+            && ++scan.LineInRow >= Math.Min(scan.LinesPerRow, linesPerRow)
+            && linesPerRow != Never)
         {
-            int address = offset == 0
-                ? state.Position + index
-                : (state.Position & ~0xFF) | ((state.Position + offset + index) & 0xFF);
-
-            bytes[index] = _bus.PhysicalRead(address);
+            scan.LineInRow = 0;
+            scan.Position += scan.Pitch;
         }
+
+        LineState state = new()
+        {
+            Legacy = legacy,
+            Mode = mode,
+            Resolution = _gime.VideoResolution,
+            VdgMode = vdgMode,
+            SamMode = samMode,
+            VerticalScroll = scroll,
+            HorizontalOffset = _gime.HorizontalOffset,
+            Position = scan.Position,
+            LineInRow = (byte)Math.Min(scan.LineInRow, 255),
+            Blink = _gime.Blink
+        };
+
+        Fetch(state, bytes);
+        scan.Pitch = !legacy && (state.HorizontalOffset & 0x80) != 0 ? 256 : BytesPerRow(state);
+        scan.LinesPerRow = linesPerRow;
+        return state;
     }
 
-    private static void Advance(LineState state, ref int position, ref int lineInRow)
+    // The bytes the line shows. In the GIME's modes, as gime.cpp's record_scanline_res does, the horizontal offset
+    // ($FF9F bits 6-0, in pairs of bytes) is added to each byte's place in the row, wrapping within 256 bytes, and
+    // the sum to the row's address.
+    private void Fetch(LineState state, Span<byte> bytes)
     {
-        int linesPerRow = LinesPerRow(state.Mode, state.Legacy, state.VdgMode, state.SamMode, state.VerticalScroll);
-        if (linesPerRow == 0) { return; }
-        if (++lineInRow >= linesPerRow)
+        int count = Math.Min(BytesPerRow(state), bytes.Length);
+        if (state.Legacy)
         {
-            lineInRow = 0;
-            position += !state.Legacy && (state.HorizontalOffset & 0x80) != 0 ? 256 : BytesPerRow(state);
+            for (int index = 0; index < count; index++) { bytes[index] = _bus.PhysicalRead(state.Position + index); }
+            return;
+        }
+
+        int offset = (state.HorizontalOffset & 0x7F) * 2;
+        for (int index = 0; index < count; index++)
+        {
+            bytes[index] = _bus.PhysicalRead(state.Position + ((offset + index) & 0xFF));
         }
     }
 
@@ -468,15 +622,21 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         _ => 32
     };
 
-    // Lines per character row: the compatible graphics modes repeat rows as the SAM's mode says, compatible text
-    // takes $FF9C's count, and the GIME's own modes take $FF98's. Zero means rows never advance.
+    // The GIME's wide modes ($FF99 bit 2: 40 and 80 columns, 20, 40, 80 and 160 bytes a row) are 640 dots; the
+    // rest are 512, centered, as gime.cpp's render_scanline borders them.
+    private static Span<uint> Active(Span<uint> picture, LineState state) =>
+        (state.Resolution & 0x04) != 0 ? picture : picture.Slice(64, 512);
+
+    // Lines per character row, from gime.cpp's get_lines_per_row: the compatible graphics modes repeat rows as the
+    // SAM's mode says, compatible text takes $FF9C's count, and the GIME's own modes take $FF98's. Never means rows
+    // never advance.
     private static int LinesPerRow(byte mode, bool legacy, byte vdgMode, byte samMode, byte scroll)
     {
         if (legacy)
         {
             if ((vdgMode & 0x80) != 0)
             {
-                return samMode switch
+                return (samMode & 7) switch
                 {
                     0 or 1 or 2 => 3,
                     3 or 4 => 2,
@@ -513,40 +673,62 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
             4 => 9,
             5 => 10,
             6 => 11,
-            _ => 0
+            _ => Never
         };
     }
 
     // The VDG modes through the palette: 4-color graphics use entries 0-3 or 4-7, 2-color 8-9 or 10-11, text
-    // 12-13 or 14-15, and semigraphics 0-7 on entry 8; the GIME's lowercase acts as the MC6847T1's.
+    // 12-13 or 14-15, and semigraphics 0-7 on entry 8; the GIME's lowercase acts as the MC6847T1's. As gime.cpp's
+    // emit_mc6847_samples has it, the SAM's mode sets the row's bytes, 16 or 32, across the 512 dots, and the VDG's
+    // mode how each is drawn; when they disagree, four-color modes from 16 bytes shift one bit a dot (bits 7-6,
+    // 6-5 ... 0 and a zero), and two-color modes from 32 bytes show bits 6, 4, 2 and 0 twice.
     private static void RenderLegacy(Span<uint> row, LineState state, ReadOnlySpan<byte> bytes, ReadOnlySpan<uint> palette)
     {
         bool css = (state.VdgMode & 0x08) != 0;
         if ((state.VdgMode & 0x80) != 0)
         {
             int graphicsMode = (state.VdgMode >> 4) & 7;
-            bool color = (graphicsMode & 1) == 0;
-            int bytesPerLine = graphicsMode is 0 or 1 or 3 or 5 ? 16 : 32;
-            int pixels = color ? bytesPerLine * 4 : bytesPerLine * 8;
-            int width = 512 / pixels;
-            int x = 64;
-            for (int index = 0; index < bytesPerLine; index++)
+            int samples = BytesPerRow(state);
+            int width = 512 / samples;
+            int x = 0;
+            for (int index = 0; index < samples; index++)
             {
                 byte value = bytes[index];
-                if (color)
+                if ((graphicsMode & 1) == 0)
                 {
-                    for (int shift = 6; shift >= 0; shift -= 2)
+                    int colors = css ? 4 : 0;
+                    if (samples == 16 && graphicsMode != 0)
                     {
-                        row.Slice(x, width).Fill(palette[(css ? 4 : 0) + ((value >> shift) & 3)]);
-                        x += width;
+                        int dot = width / 8;
+                        for (int bit = 0; bit < 8; bit++)
+                        {
+                            row.Slice(x, dot).Fill(palette[colors + (((value << bit) >> 6) & 3)]);
+                            x += dot;
+                        }
+                    }
+                    else
+                    {
+                        int dot = width / 4;
+                        for (int shift = 6; shift >= 0; shift -= 2)
+                        {
+                            row.Slice(x, dot).Fill(palette[colors + ((value >> shift) & 3)]);
+                            x += dot;
+                        }
                     }
                 }
                 else
                 {
+                    if (samples == 32 && graphicsMode != 7)
+                    {
+                        int even = value & 0x55;
+                        value = (byte)(even | (even << 1));
+                    }
+
+                    int dot = width / 8;
                     for (int bit = 7; bit >= 0; bit--)
                     {
-                        row.Slice(x, width).Fill(palette[(css ? 10 : 8) + ((value >> bit) & 1)]);
-                        x += width;
+                        row.Slice(x, dot).Fill(palette[(css ? 10 : 8) + ((value >> bit) & 1)]);
+                        x += dot;
                     }
                 }
             }
@@ -559,7 +741,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         for (int column = 0; column < 32; column++)
         {
             byte value = bytes[column];
-            Span<uint> cell = row.Slice(64 + (column * 16), 16);
+            Span<uint> cell = row.Slice(column * 16, 16);
             if ((value & 0x80) != 0)
             {
                 int element = cellRow < 6 ? 3 : 1;
@@ -591,12 +773,13 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     }
 
     // Text: a character byte, then with attributes an attribute byte (bit 7 blink, 6 underline, 5-3 the
-    // foreground's entry 8-15, 2-0 the background's entry 0-7).
+    // foreground's entry 8-15, 2-0 the background's entry 0-7). As gime.cpp's get_data_with_attributes has it, a
+    // blinking character in its blank half is a space without its underline.
     private static void RenderText(Span<uint> row, LineState state, ReadOnlySpan<byte> bytes, ReadOnlySpan<uint> palette)
     {
         int columns = Columns(state.Resolution);
         bool attributes = (state.Resolution & 1) != 0;
-        int width = 640 / columns / 8;
+        int width = row.Length / columns / 8;
         int underlineLine = (state.Mode & 7) switch
         {
             3 => 7,
@@ -610,7 +793,12 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         {
             byte character = bytes[column * (attributes ? 2 : 1)];
             byte attribute = attributes ? bytes[(column * 2) + 1] : (byte)0x08;
-            if ((attribute & 0x80) != 0 && state.Blink) { character = 0x20; }
+            if ((attribute & 0x80) != 0 && state.Blink)
+            {
+                character = 0x20;
+                attribute &= 0xBF;
+            }
+
             uint background = palette[attributes ? attribute & 7 : 0];
             uint foreground = palette[attributes ? 8 + ((attribute >> 3) & 7) : 1];
             int line = state.LineInRow;
@@ -624,40 +812,185 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         }
     }
 
-    // Graphics: 1, 2 or 4 bits a dot ($FF99 bits 1-0), most significant first, each a palette entry.
+    // Graphics: 1, 2 or 4 bits a dot ($FF99 bits 1-0), most significant first, each a palette entry. As gime.cpp's
+    // update_screen has it, 128- and 160-byte rows, which two colors would make too wide, take 2 bits a dot then.
     private static void RenderGraphics(Span<uint> row, LineState state, ReadOnlySpan<byte> bytes, ReadOnlySpan<uint> palette)
     {
+        int bytesPerRow = BytesPerRow(state);
         int bits = (state.Resolution & 3) switch
         {
-            0 => 1,
+            0 => bytesPerRow >= 128 ? 2 : 1,
             1 => 2,
             _ => 4
         };
 
-        int bytesPerRow = BytesPerRow(state);
-        int dots = bytesPerRow * 8 / bits;
-        int width = Math.Max(1, 640 / dots);
+        int width = row.Length / (bytesPerRow * 8 / bits);
         int mask = (1 << bits) - 1;
         int x = 0;
-        for (int index = 0; index < bytesPerRow && x < 640; index++)
+        for (int index = 0; index < bytesPerRow; index++)
         {
             byte value = bytes[index];
-            for (int shift = 8 - bits; shift >= 0 && x < 640; shift -= bits)
+            for (int shift = 8 - bits; shift >= 0; shift -= bits)
             {
-                row.Slice(x, Math.Min(width, 640 - x)).Fill(palette[(value >> shift) & mask]);
+                row.Slice(x, width).Fill(palette[(value >> shift) & mask]);
                 x += width;
             }
         }
     }
 
-    // A 6-bit color as the monitor shows it: RGB takes bits 5 and 2 as red, 4 and 1 as green, 3 and 0 as blue.
-    private uint Color(byte color)
+    // On composite, two-color graphics whose dots are half a color cycle wide, the compatible mode's 256 dots and the
+    // GIME's own 256 and 320 (32 and 40 bytes a row, $FF99 bits 1-0 clear), show artifact colors: as MAME's mc6847.cpp
+    // artifacter does it, each pair of dots takes a color from its own and its neighbors' dots, six in all, mixed
+    // between the mode's dark and lit colors. MAME artifacts only the compatible mode, on RGB too; the GIME's 256 and
+    // 320-dot modes have the same dots to a color cycle, so take the same colors, and RGB shows none. Its 128, 160, 512
+    // and 640-dot modes are left as their dots are. The artifacts option sets the order with $FF98's burst phase bit
+    // clear; the bit, which the ROM sets as "the alternate color set" when F1 is held at reset, swaps it. The
+    // monochrome bit removes the burst, and with it the artifacts.
+    private void RenderArtifacts(Span<uint> picture, LineState state, ReadOnlySpan<uint> palette, uint border)
     {
-        uint rgb = _rgb
-            ? (uint)((((((color >> 4) & 2) | ((color >> 2) & 1)) * 0x55) << 16)
-                | (((((color >> 3) & 2) | ((color >> 1) & 1)) * 0x55) << 8)
-                | ((((color >> 2) & 2) | (color & 1)) * 0x55))
-            : s_composite[color & 0x3F];
+        if ((state.Mode & 0x10) != 0) { return; }
+        Span<uint> row;
+        uint off;
+        uint on;
+        if (state.Legacy)
+        {
+            if ((state.VdgMode & 0xF0) != 0xF0) { return; }
+            bool css = (state.VdgMode & 0x08) != 0;
+            row = picture.Slice(64, 512);
+            off = palette[css ? 10 : 8];
+            on = palette[css ? 11 : 9];
+        }
+        else
+        {
+            if ((state.Mode & 0x80) == 0 || (state.Resolution & 0x03) != 0) { return; }
+            int bytesPerRow = BytesPerRow(state);
+            if (bytesPerRow is not (32 or 40)) { return; }
+            row = Active(picture, state);
+            off = palette[0];
+            on = palette[1];
+        }
+
+        bool reverse = (_artifacts == CocoArtifactColors.BlueRed) != ((state.Mode & 0x20) != 0);
+        ReadOnlySpan<uint> colors = ArtifactColors(off, on, reverse);
+        // The window holds six dots, two before the pair, the pair, and two after, the first in bit 5; dots past
+        // either end are lit where the border is the lit color, as MAME reads the border there.
+        int dots = row.Length / 2;
+        int edge = border == on ? 1 : 0;
+        int window = (edge << 1) | edge;
+        for (int dot = 0; dot < 4; dot++) { window = (window << 1) | Lit(row, dot, dots, on, edge); }
+
+        for (int dot = 0; dot < dots; dot += 2)
+        {
+            uint left = colors[window * 2];
+            uint right = colors[(window * 2) + 1];
+            int next = (window << 1) & 0x3E;
+            next |= Lit(row, dot + 4, dots, on, edge);
+            next = ((next << 1) & 0x3E) | Lit(row, dot + 5, dots, on, edge);
+            int pixel = dot * 2;
+            row[pixel] = left;
+            row[pixel + 1] = left;
+            row[pixel + 2] = right;
+            row[pixel + 3] = right;
+            window = next;
+        }
+
+        static int Lit(Span<uint> row, int dot, int dots, uint on, int edge) =>
+            (uint)dot < (uint)dots ? (row[dot * 2] == on ? 1 : 0) : edge;
+    }
+
+    // The artifacter's 128 colors for a window of six dots, two for each, from mc6847.cpp's update_colors: entries 0
+    // and 15 are the dark and lit colors, and 1-14 mix them channel by channel by its factors, red, green then blue;
+    // its standard setting takes each pair of factors swapped, which here is red-blue, lit then dark showing red.
+    // The colors are kept until the dark, lit or order changes.
+    private ReadOnlySpan<uint> ArtifactColors(uint off, uint on, bool reverse)
+    {
+        if (_artifactColors[127] != 0 && off == _artifactOff && on == _artifactOn && reverse == _artifactReverse)
+        {
+            return _artifactColors;
+        }
+
+        Span<uint> mixed = stackalloc uint[16];
+        mixed[0] = off;
+        mixed[15] = on;
+        ReadOnlySpan<double> factors = ArtifactFactors;
+        for (int index = 1; index <= 14; index++)
+        {
+            int factor = ((index - 1) ^ (reverse ? 0 : 1)) * 3;
+            mixed[index] = 0xFF000000
+                | Mix(factors[factor], off, on, 0)
+                | (Mix(factors[factor + 1], off, on, 8) << 8)
+                | (Mix(factors[factor + 2], off, on, 16) << 16);
+        }
+
+        ReadOnlySpan<byte> correction = ArtifactCorrection;
+        for (int index = 0; index < 128; index++) { _artifactColors[index] = mixed[correction[index]]; }
+        _artifactOff = off;
+        _artifactOn = on;
+        _artifactReverse = reverse;
+        return _artifactColors;
+
+        static uint Mix(double factor, uint off, uint on, int shift)
+        {
+            uint dark = (off >> shift) & 0xFF;
+            uint lit = (on >> shift) & 0xFF;
+            return (uint)(byte)((dark * (1.0 - factor)) + (lit * factor) + 0.5);
+        }
+    }
+
+    // mc6847.cpp's artifact_colors: how far each of the 14 mixed colors goes from dark to lit in red, green and blue.
+    private static ReadOnlySpan<double> ArtifactFactors =>
+    [
+        0.157, 0.000, 0.157,
+        0.000, 0.157, 0.000,
+        1.000, 0.824, 1.000,
+        0.824, 1.000, 0.824,
+        0.706, 0.236, 0.118,
+        0.000, 0.197, 0.471,
+        1.000, 0.550, 0.393,
+        0.275, 0.785, 1.000,
+        0.000, 0.500, 1.000,
+        1.000, 0.500, 0.000,
+        1.000, 0.942, 0.785,
+        0.393, 0.942, 1.000,
+        0.236, 0.000, 0.000,
+        0.000, 0.000, 0.236
+    ];
+
+    // mc6847.cpp's artifact_correction: the mixed color for each window of six dots, left then right of the pair.
+    private static ReadOnlySpan<byte> ArtifactCorrection =>
+    [
+        0, 0, 0, 0, 0, 6, 0, 2, 5, 7, 5, 7, 1, 3, 1, 11,
+        8, 6, 8, 14, 8, 9, 8, 9, 4, 4, 4, 15, 12, 12, 12, 15,
+        5, 13, 5, 13, 13, 0, 13, 2, 10, 10, 10, 10, 10, 15, 10, 11,
+        3, 1, 3, 1, 15, 9, 15, 9, 11, 11, 11, 11, 15, 15, 15, 15,
+        14, 0, 14, 0, 14, 6, 14, 2, 0, 7, 0, 7, 1, 3, 1, 11,
+        9, 6, 9, 14, 9, 9, 9, 9, 15, 4, 15, 15, 12, 12, 12, 15,
+        2, 13, 2, 13, 2, 0, 2, 2, 10, 10, 10, 10, 10, 15, 10, 11,
+        12, 1, 12, 1, 12, 9, 12, 9, 15, 11, 15, 11, 15, 15, 15, 15
+    ];
+
+    // A 6-bit color as the monitor shows it. RGB takes bits 5 and 2 as red, 4 and 1 as green, 3 and 0 as blue.
+    // Composite takes gime.cpp's colors, with the burst's phase inverted while $FF98 bit 5 is set, and as gray, the
+    // average of the three, while bit 4 is.
+    private uint Color(byte color, byte mode)
+    {
+        uint rgb;
+        if (_rgb)
+        {
+            int red = (((color >> 4) & 2) | ((color >> 2) & 1)) * 0x55;
+            int green = (((color >> 3) & 2) | ((color >> 1) & 1)) * 0x55;
+            int blue = (((color >> 2) & 2) | (color & 1)) * 0x55;
+            rgb = (uint)((red << 16) | (green << 8) | blue);
+        }
+        else
+        {
+            rgb = ((mode & 0x20) != 0 ? s_compositeInverted : s_composite)[color & 0x3F];
+            if ((mode & 0x10) != 0)
+            {
+                uint gray = (((rgb >> 16) & 0xFF) + ((rgb >> 8) & 0xFF) + (rgb & 0xFF)) / 3;
+                rgb = (gray << 16) | (gray << 8) | gray;
+            }
+        }
 
         return 0xFF000000 | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF);
     }

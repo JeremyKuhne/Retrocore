@@ -24,8 +24,11 @@ namespace Retrocore.Debug;
 ///   Several processes use it at once (the debug host, the language server and Retrocore Desktop), so a version writes
 ///   its chunks, then publishes its manifest in one step under a short store lock, <c>store.lock</c>. Thinning and
 ///   clearing take the same lock and delete only chunks no manifest names that are more than an hour old, so a version
-///   still being written keeps its chunks; a version that finds one of its chunks gone as it publishes writes it again.
-///   A version whose chunks are gone is told as such, not a failure of the history.
+///   still being written keeps its chunks. As one host's clock or a slow write can put a chunk, or its temporary file,
+///   past that hour as another thins, the writes outside the lock are only a head start: a version that finds one of
+///   its chunks gone as it publishes writes it again under the lock, where nothing can take it. So another host's
+///   thinning or clearing never takes a chunk a version names, and fails a version being added only by holding the
+///   lock longer than it waits for it. A version whose chunks are gone is told as such, not a failure of the history.
 ///  </para>
 /// </remarks>
 internal sealed partial class MediaHistory
@@ -87,6 +90,12 @@ internal sealed partial class MediaHistory
         Root = root ?? DefaultRoot;
         _clock = clock ?? (() => DateTime.UtcNow);
     }
+
+    /// <summary>
+    ///  Gets or initializes what is called with a chunk's temporary file once it is written, before it is moved to its
+    ///  name; for the tests, to put another host's work between the two.
+    /// </summary>
+    internal Action<string>? ChunkStaged { get; init; }
 
     /// <summary>
     ///  Gets the history's folder in local data.
@@ -193,7 +202,8 @@ internal sealed partial class MediaHistory
         // The same snapshot again needs no version, unless it now matches an image the newest did not.
         if (same && (facts?.Image is null || facts.Image == newest?.Image)) { return null; }
 
-        // The chunks, outside the lock: one already there is touched, so thinning's grace keeps it for this version.
+        // The chunks, outside the lock: one already there is touched, so thinning's grace keeps it for this version, and
+        // what is taken meanwhile is written again under the lock.
         WriteChunks(chunks, image);
 
         DateTime now = Now;
@@ -324,6 +334,9 @@ internal sealed partial class MediaHistory
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
             {
+                // One deleted since it was listed, as another host's thinning or clearing does, or being deleted as it is
+                // read, which Windows can refuse rather than not find, is gone, not unreadable.
+                if (!File.Exists(file)) { continue; }
                 unreadable?.Add($"{name}: {exception.Message}");
             }
         }
@@ -451,7 +464,8 @@ internal sealed partial class MediaHistory
         return cleared;
     }
 
-    // Writes each chunk not in the store yet, and touches each that is, so thinning's grace window keeps it.
+    // Writes each chunk not in the store yet, and touches each that is, so thinning's grace window keeps it; a head start
+    // for the pass under the lock, which writes again what another host's clock or a slow write let thinning take.
     private void WriteChunks(List<string> chunks, ReadOnlySpan<byte> image)
     {
         HashSet<string> done = [];
@@ -474,7 +488,17 @@ internal sealed partial class MediaHistory
             }
 
             int offset = index * ChunkSize;
-            WriteChunk(chunk, image.Slice(offset, Math.Min(ChunkSize, image.Length - offset)));
+            ReadOnlySpan<byte> bytes = image.Slice(offset, Math.Min(ChunkSize, image.Length - offset));
+            try
+            {
+                WriteChunk(chunk, bytes);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Outside the lock another host's thinning may take the chunk, or its temporary file, as one more than
+                // an hour old that no manifest names, as it is written. The pass under the lock writes what is missing
+                // again, where nothing can take it, and there a failure of the store is told.
+            }
         }
     }
 
@@ -484,20 +508,25 @@ internal sealed partial class MediaHistory
         string path = ChunkPath(chunk);
         Directory.CreateDirectory(Path.Join(Root, ChunksFolder, chunk[..2]));
         string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
-        using (FileStream stream = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-        {
-            stream.Write(bytes);
-            stream.Flush(flushToDisk: true);
-        }
-
         try
         {
+            using (FileStream stream = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes);
+                stream.Flush(flushToDisk: true);
+            }
+
+            ChunkStaged?.Invoke(temporary);
             File.Move(temporary, path, overwrite: false);
         }
         catch (IOException) when (File.Exists(path))
         {
             // Another process wrote the same chunk first; it has the same bytes.
-            TryDelete(temporary);
+        }
+        finally
+        {
+            // Left by a move that did not happen, or gone with it.
+            if (File.Exists(temporary)) { TryDelete(temporary); }
         }
     }
 

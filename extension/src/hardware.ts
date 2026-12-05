@@ -128,7 +128,9 @@ const fingerprintedOptions = [
 ] as const;
 
 /** The hardware options added since, which a fingerprint names only when a launch gives them. */
-const addedHardwareOptions = ["roms", "cartridge", "cartridgeUltimax", "gime", "monitorRom", "upperRom", "pia"] as const;
+const addedHardwareOptions = [
+    "roms", "cartridge", "cartridgeUltimax", "gime", "serialCable", "serialBaud", "rs232Pak", "monitorRom", "upperRom", "pia"
+] as const;
 
 /**
  * The launch options that decide a machine's hardware and media. A change to any of them starts it afresh. A project

@@ -103,18 +103,23 @@ extension. [Coco.md](../Coco.md) describes what they emulate. Phase 7 followed:
 
 Known gaps in what is built:
 
-- **GIME video.** Palette changes mid-frame apply to the whole frame; the CoCo 3's composite artifact colors in
-  two-color graphics are not drawn.
+- **GIME video.** Palette, border and register changes take effect at the next line, not the dot the beam has
+  reached ([Coco.md](../Coco.md#the-coco-3)). Composite artifacts are drawn in two-color graphics of 256 and 320
+  dots, not in the GIME's 512 and 640-dot two-color modes, whose dots are a quarter of a color cycle: neither MAME
+  nor a measurement read here gives their colors.
 - **GIME interrupts.** Tested against MAME's `gime.cpp` (`CocoGimeTests`), with the 1986 and 1987 timers as the
   `gime` option; the MAME comparison, `Coco3GimeTimerAndBordersMatchMame`, has not yet been run, for want of MAME
   here. The slow timer counts lines as they start where MAME times line lengths from the write, and the keyboard
   interrupt follows the strobed rows' falling edge where MAME fires as the first key goes down and as
   the last comes up.
-- **Super Extended BASIC.** Color BASIC has the BASIC thread and `basic` launches on the CoCo 1 and 2
-  ([debugging BASIC programs](BasicDebugging.md#color-basic)); the CoCo 3's Super Extended BASIC has none yet, though
-  its ROM is now a source, `Coco3.asm` with the CoCo 3's build of the others.
+- **Super Extended BASIC.** It has the BASIC thread and `basic` launches, as Color BASIC has on the CoCo 1 and 2
+  ([debugging BASIC programs](BasicDebugging.md#color-basic)). A missing ON ERR line's ?UL ERROR, raised past ERROR's
+  hook, does not stop as an error.
 - **Cassette.** `.wav` recordings play as sound through the comparator and save as `.cas` or `.wav`; recordings
   through the DAC still record as `.cas` bytes, written as `.wav` from them, not as the DAC's samples.
+- **Serial.** The serial I/O port and the RS-232 Pak send to files and receive through `ISerialLine`
+  ([Coco.md](../Coco.md#serial-ports)), but the host cannot send them characters yet; the port's carrier detect
+  (PIA 1's CA1) is not driven, the pak's terminal ROM is not fitted, and there is no Multi-Pak.
 
 OS-9 and the 6309 come after.
 

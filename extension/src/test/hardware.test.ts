@@ -103,6 +103,14 @@ test("a saved machine comes back only while the launch's hardware options are th
     assert.equal(restorable(saved400, { ...model400, monitorRom: "other.bin" }), undefined);
     assert.equal(restorable(saved400, { ...model400, upperRom: "upper.bin" }), undefined);
     assert.equal(restorable(saved400, { ...model400, pia: true }), undefined);
+
+    // A Color Computer's belongs to its serial ports: the cable, the rate and whether the RS-232 Pak is fitted.
+    const coco = { machine: "coco" };
+    const savedCoco = { fingerprint: fingerprint(coco), configuration: { media: {} } };
+    assert.deepEqual(restorable(savedCoco, coco), savedCoco.configuration);
+    assert.equal(restorable(savedCoco, { ...coco, rs232Pak: true }), undefined, "the pak starts afresh");
+    assert.equal(restorable(savedCoco, { ...coco, serialCable: "line" }), undefined);
+    assert.equal(restorable(savedCoco, { ...coco, serialBaud: 1200 }), undefined);
 });
 
 test("a saved machine's changes are what differs from the launch's own machine", () => {

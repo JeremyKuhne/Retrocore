@@ -1333,9 +1333,9 @@ SELTASK1:
     LDD V40
     RTS
 
-;; Crunching a line, after Extended BASIC's words and before Disk BASIC's: the patch at <CRUNCH_FUNCTIONS> comes
-;; here, so Super Extended BASIC's words, from <EBCOMTAB>, crunch to their tokens, $E2 and up for commands and
-;; $A8 and up for functions.
+;; Crunching a line, once every ROM's table has been searched, Disk BASIC's included when it is there: the patch at
+;; <CRUNCH_FUNCTIONS> comes here, so Super Extended BASIC's words, from <EBCOMTAB>, crunch to their tokens, $E2 and
+;; up for commands and $A9 and up for functions, and then the functions' tables are searched.
 ;;
 ;; In:   U = the table being searched, V41 = nonzero while functions are searched, V42 = the tokens so far
 CRUNCH20:
@@ -1411,7 +1411,7 @@ XCOMMAND20_OURS:
     LDX #COMDIS20
     JMP GONE_DISPATCH
 
-;; Extended BASIC's function dispatch: the patch at <XFUNCTION_DISK> comes here, so function tokens $A8 to $AC run
+;; Extended BASIC's function dispatch: the patch at <XFUNCTION_DISK> comes here, so function tokens $A9 to $AD run
 ;; Super Extended BASIC's functions, through <FUNDIS20>, and the rest go to Disk BASIC's. LPEEK, BUTTON and HPOINT
 ;; take an argument in parentheses first.
 ;;
@@ -1486,7 +1486,7 @@ COMDIS20:
     .dbyt RGB
     .dbyt ATTR
 
-;; Super Extended BASIC's function words, the tokens $FF then $A8 on.
+;; Super Extended BASIC's function words, the tokens $FF then $A9 on.
 FUNDIC20:
     KEYWORD "LPEEK"
     KEYWORD "BUTTON"

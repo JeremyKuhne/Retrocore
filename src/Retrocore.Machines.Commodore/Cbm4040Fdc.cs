@@ -122,6 +122,7 @@ public sealed class Cbm4040Fdc
             field = value;
             _fluxDirty = true;
             _writeCell = -1;
+            _wasReading = false;
             ShowWriting();
         }
     }
@@ -236,8 +237,8 @@ public sealed class Cbm4040Fdc
 
         if (reading && !_wasReading)
         {
-            // Reading begins or resumes (read select, a motor, a disk or the other head), and the amplifier starts
-            // from no flux.
+            // Reading begins or resumes (read select, a motor, a disk where there was none, or the other head), and
+            // the amplifier starts from no flux.
             _noise.Restart();
         }
 

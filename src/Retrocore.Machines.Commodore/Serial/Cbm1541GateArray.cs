@@ -27,7 +27,7 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///  <para>
 ///   The read amplifier turns its gain up while no flux comes, until it takes noise for flux (<see cref="ReadNoise"/>):
 ///   about 19 µs with none brings a change from nowhere, and with the gain up more follow at random, 2 to 25 µs apart,
-///   until the disk's flux comes back. GCR never leaves more than two zeros between ones, under 13 µs even at zone 0,
+///   until the disk's flux comes back. GCR never leaves more than two zeros between ones, 12 µs even at zone 0,
 ///   so recorded data never meets the noise; a longer gap, on a track nothing was recorded on or where a track's ends
 ///   were joined, reads differently on each turn. The noise comes from a generator seeded as the logic resets, so a
 ///   run repeats.

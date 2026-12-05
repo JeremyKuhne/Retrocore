@@ -971,14 +971,15 @@ GCR's longest gap is again 12 µs at zone 0. MAME gives these drives the same no
 emulates (its floppy device's 16 µs threshold, which its 2040 controller reads through), while VICE runs their DOS
 jobs a sector at a time with no flux at all. The noise now comes to them as it does to the 1541: one generator, a
 `ReadNoise` both share, seeded as the logic resets and as a motor brings it out of idle, and waiting from no flux
-again whenever reading starts (read select, a motor, a disk or the other head). It comes only for the selected
-drive, while reading a disk. No PET software is known to need it; it is there for the hardware's behaviour and to
-match the 1541.
+again whenever reading starts (read select, a motor, a disk where there was none, or the other head). It comes only
+for the selected drive, while reading a disk. No PET software is known to need it; it is there for the hardware's
+behaviour and to match the 1541.
 - `Cbm4040FdcTests`: data with GCR's longest gaps reads whole at zone 0 on every turn (`RecordedDataReadsWhole`), a
   16-byte run of zeros reads differently on different turns with the data before it whole
   (`LongGapReadsDifferentlyEachTurn`), and new electronics read the same turns (`SeededNoiseRepeats`). The first fails
-  with the noise after 9 µs, the second with no noise, the third with an unseeded generator. With no flux the clock
-  recovery reads a 1 every fourth bit by itself, so ones in the gap prove nothing; the tests don't count on them.
+  with the noise after 9 µs, the second with no noise, the third with a seed that differs between runs. With no flux
+  the clock recovery reads a 1 every fourth bit by itself, so ones in the gap prove nothing; the tests don't count on
+  them.
 - The 4040's MAME oracle tests (`Pet4040OracleTests`) and the PET disk tests still pass. The 2040's
   (`Pet2040DiskTests`, and the oracle's DOS 1.2 cases) need DOS 1.2's chips from zimmers.net, which the container
   couldn't reach, so they were skipped.

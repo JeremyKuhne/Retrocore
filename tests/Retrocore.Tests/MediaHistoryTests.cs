@@ -322,8 +322,8 @@ public sealed class MediaHistoryTests
         other.Add(elsewhere, "Test", Snapshot(bytes), "inserted").Should().NotBeNull();
 
         // The second and fourth of the five writes outside the lock: each takes its own temporary file and the chunk
-        // placed before it. The writes again under the lock (calls 6 to 9) are let be, as the other host's thinning
-        // would only wait there for the lock.
+        // placed before it. The writes again under the lock (calls 6 to 9) are left alone, as the other host's thinning
+        // would wait the 10 seconds for the lock there, then fail.
         int staged = 0;
         List<string> taken = [];
         MediaHistory store = new(root, Later)

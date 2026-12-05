@@ -107,8 +107,12 @@ public class Cbm1541GateArrayTests
         List<byte[]> read = [];
         List<byte> bytes = [];
         bool wasSync = false;
-        while (read.Count < turns)
+
+        // A turn is 200,000 microseconds; a reader that never finds its bytes fails rather than running on.
+        for (int microsecond = 0; read.Count < turns; microsecond++)
         {
+            if (microsecond > (turns + 2) * 220_000) { Assert.Fail($"Only {read.Count} of {turns} turns read."); }
+
             gate.Advance(ticks: 16);
             if (wasSync && gate.Sync)
             {

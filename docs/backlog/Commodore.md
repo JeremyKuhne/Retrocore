@@ -922,7 +922,7 @@ screen.
   The drive's ATN acknowledge (the XOR gate) isn't clocked, so it follows the bus as it is. The VIC-20 never sets the
   read time, so its reads are unchanged.
 - Left: the XOR gate's pull is stamped with its drive's access, so with two drives, one running in the same
-  microsecond sees the other's answer to a change of ATN a cycle late, whenever it isn't pulling DATA itself then.
+  microsecond sees the other's answer to a change of ATN a cycle late, when nothing else holds DATA low then.
   The bus working out the gates itself from ATN as it changes would fix it, and would change the VIC-20's drives too.
 - Defender of the Crown loads to Cinemaware's title (`DefenderOfTheCrownLoads`), and Rambo III's PAL first side to its
   attract mode with its score table whole (`RamboIiiLoadsItsScoreTable`), whose first rank came through lost before.

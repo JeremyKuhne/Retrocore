@@ -2068,7 +2068,7 @@ internal sealed partial class DebugSession
             // A device that holds the CPU, as a disk controller's HALT or the VIC-II's RDY does, lets it go in its own
             // time, so the step waits it out without counting its cycles; a hold that lasts five seconds of the
             // machine's time pauses the step. A hold that ends at a boundary goes on into the held instruction.
-            bool held = _holdReleased || (ReferenceEquals(ran, cpu) && Held(cpu));
+            bool held = ReferenceEquals(ran, cpu) && (_holdReleased || Held(cpu));
             if (held)
             {
                 heldSince ??= Target.MachineTicks;

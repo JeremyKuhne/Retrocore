@@ -567,7 +567,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         {
             return blockImage || diskImage is null
                 ? null
-                : throw new ArgumentException("The slot seven block device takes a ProDOS-order .po, .hdv or .2mg image.");
+                : throw new ArgumentException("The Retrocore Block Controller takes a ProDOS-order .po, .hdv or .2mg image.");
         }
 
         if (p5 is not null)
@@ -984,7 +984,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         }
 
         // Each slot whose card has a ROM page: a Disk II's boot ROM, the mouse or ProFile card's firmware, or slot
-        // seven's block device.
+        // seven's Retrocore Block Controller.
         for (int slot = 1; slot <= 7; slot++)
         {
             Apple2MemoryArea area = Apple2MemoryArea.Slot1Rom + (slot - 1);
@@ -994,7 +994,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
                 ? "mouse card"
                 : _machine.Bus.ProFileIn(slot) is not null
                     ? "ProFile card"
-                    : _machine.Bus.DiskIIIn(slot) is not null ? "Disk II boot" : "block device";
+                    : _machine.Bus.DiskIIIn(slot) is not null ? "Disk II boot" : "Retrocore Block Controller";
 
             banks.Add(Bank($"slot{slot}", $"Slot {slot} ROM ({card})", [(page, 0x100)], area));
         }

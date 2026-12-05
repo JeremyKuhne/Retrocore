@@ -143,11 +143,11 @@ wrap-loses-frames test), `InnerAllocationUsesOuterBaseAcrossStackWrap`, `Interru
 
 ## Pull requests
 
+They follow the Model 400 PRs, which do not depend on them (neither OSI monitor runs `WAI`).
 Each is independently mergeable on main, under about 3,000 changed lines, and in this order. Sizes are estimates
 from #465's diff, tests included.
 
-1. **Stop instruction steps at CPU waits** (fixes 1; rows 1, 2, 9; about 900 lines). The piece the Model 400's
-   6800 `WAI` needs. PGO: `DebugSession` and target properties only; no profiled method changes, no retraining.
+1. **Stop instruction steps at CPU waits** (fixes 1; rows 1, 2, 9; about 900 lines). PGO: `DebugSession` and target properties only; no profiled method changes, no retraining.
 2. **Let device holds finish the held instruction** (fix 2; row 3; about 900 lines). PGO: `DebugSession.Execute`
    only, which the Desktop does not run; no retraining.
 3. **Classify instructions by their fetched bytes and the core's interrupt response** (fixes 3, 4; rows 4, 5; about
@@ -181,9 +181,7 @@ unprofiled.
 3. **The budget.** Keep a bounded synchronous step that pauses at 1,000,000 instructions, or run step over and out
    asynchronously and cancellably like continue, so stepping over a keyboard wait works?
 4. **Inline-data routines.** Is stopping at the pop of the return address acceptable for step out?
-5. **Model 400 overlap.** #462 carried #465's prerequisite. Should PR 1 land first and #462 rebase onto it, or does
-   the Model 400 work keep a smaller wait fix that PR 1 then extends?
-6. **Overwrite checks.** Keep main's lazy peek of the return word, which a bank switch can fool (CoCo 3, Model 4),
+5. **Overwrite checks.** Keep main's lazy peek of the return word, which a bank switch can fool (CoCo 3, Model 4),
    or watch stack writes per cycle, which costs the per-cycle path?
-7. **SoftCard data hits.** Confirm the policy in fix 6: a watch hit is reported on its own CPU's thread once that
+6. **SoftCard data hits.** Confirm the policy in fix 6: a watch hit is reported on its own CPU's thread once that
    CPU's instruction finishes, and is discarded if the instruction is abandoned.

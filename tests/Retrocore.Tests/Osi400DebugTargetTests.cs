@@ -558,6 +558,58 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
+    ///  Step out stops when deep recursion evicts its tracked caller.
+    /// </summary>
+    /// <param name="recursive">Whether the selected caller is itself a recursive call.</param>
+    /// <param name="breakpoint">Whether a breakpoint also fires as the caller is evicted.</param>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    [Timeout(30000)]
+    public void M6800StepOutStopsWhenRecursionEvictsTheCaller(bool recursive, bool breakpoint)
+    {
+        string program = Path.Join(_folder, "recursive.bin");
+        byte[] code = new byte[0x13];
+        byte[] start = [0x8E, 0x03, 0xFF, 0xBD, 0x00, 0x10, 0x01];
+        byte[] call = [0xBD, 0x00, 0x10];
+        start.CopyTo(code, 0);
+        call.CopyTo(code, 0x10);
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["program"] = program,
+            ["loadAddress"] = 0,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        Step(client, "stepIn").String("reason").Should().Be("step");
+        Step(client, "stepIn").String("reason").Should().Be("step");
+        if (recursive) { Step(client, "stepIn").String("reason").Should().Be("step"); }
+        client.Request("setInstructionBreakpoints", new()
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject
+            {
+                ["instructionReference"] = "0x0010",
+                ["hitCondition"] = breakpoint ? "256" : "260"
+            })
+        });
+
+        JsonObject stopped = Step(client, "stepOut");
+        stopped.String("reason").Should().Be(breakpoint ? "instruction breakpoint" : "step");
+        if (!breakpoint) { stopped.String("description").Should().Contain("call stack"); }
+        int stack = 0x01FD - (recursive ? 2 : 0);
+        client.Request("evaluate", new() { ["expression"] = "S" })
+            .String("memoryReference").Should().Be($"0x{stack:X4}");
+    }
+
+    /// <summary>
     ///  Restoring S after temporary pushes keeps a call or interrupt frame for step out.
     /// </summary>
     /// <param name="frame">The frame and restoration instruction.</param>

@@ -13,7 +13,8 @@ internal sealed class M6800CallStack : IDebugCallStack
     private const int RegisterS = 3;
     private const int RegisterPc = 5;
     private readonly IDebugMemory _memory;
-    private readonly List<(DebugFrame Caller, ushort Return, int Stack, int Base, bool Visible, ushort? SavedIndex)> _calls = [];
+    private readonly List<(DebugFrame Caller, ushort Return, int Stack, int Base, bool Visible, ushort? SavedIndex, ulong Identity)> _calls = [];
+    private ulong _nextIdentity;
     private int _stack = -1;
     private int _visibleCalls;
     private bool _xFromStack;
@@ -151,29 +152,31 @@ internal sealed class M6800CallStack : IDebugCallStack
     }
 
     /// <inheritdoc/>
-    public (ushort Address, int StackPointer)? ReturnTarget()
+    public (ushort Address, int StackPointer)? ReturnTarget() =>
+        TrackedReturnTarget() is { } target ? (target.Address, target.StackPointer) : null;
+
+    /// <inheritdoc/>
+    public (ushort Address, int StackPointer, ulong Identity)? TrackedReturnTarget()
     {
         Prune();
         for (int index = _calls.Count - 1; index >= 0; index--)
         {
-            if (_calls[index].Visible) { return (_calls[index].Return, _calls[index].Caller.StackPointer); }
+            if (_calls[index].Visible)
+            {
+                return (_calls[index].Return, _calls[index].Caller.StackPointer, _calls[index].Identity);
+            }
         }
 
         return null;
     }
 
-    /// <summary>
-    ///  Tests whether a previously observed caller's frame bounds are still tracked.
-    /// </summary>
-    /// <param name="address">The original return address.</param>
-    /// <param name="stackPointer">The caller's stack pointer.</param>
-    /// <returns>Whether the frame is still tracked.</returns>
-    public bool HasReturnTarget(ushort address, int stackPointer)
+    /// <inheritdoc/>
+    public bool HasReturnTarget(ulong identity)
     {
         Prune();
         foreach (var call in _calls)
         {
-            if (call.Return == address && call.Caller.StackPointer == stackPointer) { return true; }
+            if (call.Identity == identity) { return true; }
         }
 
         return false;
@@ -261,11 +264,12 @@ internal sealed class M6800CallStack : IDebugCallStack
     {
         if (_calls.Count == MaximumCalls)
         {
+            ResetCount++;
             if (_calls[0].Visible) { _visibleCalls--; }
             _calls.RemoveAt(0);
         }
 
-        _calls.Add((caller, returnAddress, stack, stackBase, true, savedIndex));
+        _calls.Add((caller, returnAddress, stack, stackBase, true, savedIndex, _nextIdentity++));
         _visibleCalls++;
     }
 

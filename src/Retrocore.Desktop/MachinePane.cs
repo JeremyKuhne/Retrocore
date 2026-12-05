@@ -535,7 +535,8 @@ internal sealed class MachinePane : ScrollViewer
 
     /// <summary>
     ///  Gets whether stopping or closing would lose a disk's or tape's changes: one the recovery journal cannot keep,
-    ///  as slot 7's, or one the machine ejected that came from no image, or any when the machine keeps no journal.
+    ///  as one no image gave, or one the machine ejected that came from no image, or any when the machine keeps no
+    ///  journal.
     /// </summary>
     internal bool HasUnsavedToLose => _session.KeepsChanges
         ? Unsaved.Any(device => !_session.Host.Keeps(device.Id)) || _session.Host.UnsavedEjected(unkept: true).Count != 0

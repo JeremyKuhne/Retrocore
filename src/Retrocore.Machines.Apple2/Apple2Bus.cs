@@ -36,7 +36,9 @@ public sealed partial class Apple2Bus : IProcessorBus
     private readonly byte[] _auxiliaryBank1 = new byte[4096];
     private readonly byte[] _slot7 = new byte[256];
     private readonly Queue<byte> _keys = new();
-    private readonly IBlockDevice? _disk;
+    // Slot 7's block device card, installed when the machine is built with a disk, and the disk in it, if any.
+    private readonly bool _slot7Card;
+    private IBlockDevice? _disk;
     private bool _prewrite;
     private bool _internalC8;
     private byte _keyboard;
@@ -88,12 +90,13 @@ public sealed partial class Apple2Bus : IProcessorBus
         LanguageCardInstalled = _iie;
         _roms = roms;
         _disk = disk;
+        _slot7Card = disk is not null;
         Video = new(this, roms);
         Mouse = new(this);
         Disk35 = new(this);
         _diskCards[6] = DiskII;
         ResetSwitches();
-        if (disk is not null) { CreateSlot7Rom(); }
+        if (_slot7Card) { CreateSlot7Rom(); }
     }
 
     /// <summary>
@@ -148,7 +151,7 @@ public sealed partial class Apple2Bus : IProcessorBus
         1 or 2 or 5 or 6 => Card(slot) is null,
         3 => !_iie && Card(3) is null,
         4 => !MockingboardInstalled && Card(4) is null,
-        7 => _disk is null && Card(7) is null,
+        7 => !_slot7Card && Card(7) is null,
         _ => false
     };
 
@@ -659,9 +662,7 @@ public sealed partial class Apple2Bus : IProcessorBus
         Disk35.Reset();
         foreach (Apple2ProFileCard? card in _proFiles) { card?.Reset(); }
 
-        // The slot 7 ROM says whether its device writes as the machine starts, from its lock then: a running ProDOS has
-        // already read it, so a lock changed since shows there from the next reset.
-        if (_disk is not null) { CreateSlot7Rom(); }
+        if (_slot7Card) { CreateSlot7Rom(); }
         Audio.Reset();
         Speaker = false;
     }
@@ -777,7 +778,7 @@ public sealed partial class Apple2Bus : IProcessorBus
         bool driven = slot == MouseSlot || slot == Disk35Slot || _proFiles[slot] is not null || slot switch
         {
             4 => MockingboardInstalled || Card(4) is not null,
-            7 => _disk is not null || Card(7) is not null,
+            7 => _slot7Card || Card(7) is not null,
             _ => Card(slot) is not null
         };
 
@@ -857,7 +858,7 @@ public sealed partial class Apple2Bus : IProcessorBus
                 return true;
             }
 
-            if (page && slot == 7 && _disk is not null)
+            if (page && slot == 7 && _slot7Card)
             {
                 value = _slot7[address & 255];
                 return true;
@@ -1038,15 +1039,15 @@ public sealed partial class Apple2Bus : IProcessorBus
                 return (byte)((FloatingBus() & 127) | (GamePort.Timing(address - 0xC064, CycleCount) ? 128 : 0));
             }
 
-            if (address == 0xC0F0 && _disk is not null)
+            if (address == 0xC0F0 && _slot7Card)
             {
                 if (sideEffects) { DiskCommand(); }
                 return _diskError;
             }
 
-            return address == 0xC0F1 && _disk is not null
+            return address == 0xC0F1 && _slot7Card
                 ? (byte)ReportedBlockCount
-                : address == 0xC0F2 && _disk is not null ? (byte)(ReportedBlockCount >> 8) : FloatingBus();
+                : address == 0xC0F2 && _slot7Card ? (byte)(ReportedBlockCount >> 8) : FloatingBus();
         }
 
         if (address >= 0xD000)
@@ -1087,7 +1088,7 @@ public sealed partial class Apple2Bus : IProcessorBus
         }
         else
         {
-            result = address is >= 0xC700 and < 0xC800 && _disk is not null ? _slot7[address & 255] : (byte)0xFF;
+            result = address is >= 0xC700 and < 0xC800 && _slot7Card ? _slot7[address & 255] : (byte)0xFF;
         }
 
         if (sideEffects && address == 0xCFFF) { _internalC8 = false; }
@@ -1276,7 +1277,12 @@ public sealed partial class Apple2Bus : IProcessorBus
     }
 
     /// <summary>
-    ///  Gets the slot 7 block device, or null when slot 7 is empty.
+    ///  Gets whether slot 7 holds the block device card, with or without a disk in it.
+    /// </summary>
+    internal bool HasBlockCard => _slot7Card;
+
+    /// <summary>
+    ///  Gets the disk in slot 7's block device, or null when there is none.
     /// </summary>
     internal IBlockDevice? BlockDevice => _disk;
 
@@ -1291,17 +1297,40 @@ public sealed partial class Apple2Bus : IProcessorBus
     internal bool BlockWritten => _blockWritten;
 
     /// <summary>
-    ///  Gets whether the slot 7 ROM says its device writes, as it said when the machine last started or reset.
+    ///  Gets whether the slot 7 ROM's capability byte says its device writes: it follows the disk's lock at once.
     /// </summary>
     internal bool BlockWritesAnnounced =>
         (_slot7[Slot7Rom.DeviceInfo - Slot7Rom.Origin] & Slot7Rom.CAPABILITY_WRITE) != 0;
 
     /// <summary>
-    ///  Builds the slot 7 ROM again for the device as it is now, as power-on builds it.
+    ///  Puts a disk in slot 7's block device, or takes it out, while the machine runs: the next command finds it, or
+    ///  finds the slot empty.
     /// </summary>
+    /// <param name="disk">The disk, or null to empty the slot.</param>
+    /// <exception cref="InvalidOperationException">Slot 7 holds no block device card.</exception>
+    internal void SetBlockDevice(IBlockDevice? disk)
+    {
+        if (!_slot7Card) { throw new InvalidOperationException("Slot 7 holds no block device."); }
+        _disk = disk;
+        _lastBlock = null;
+        _lastBlockWrite = false;
+        _blockWritten = false;
+        CreateSlot7Rom();
+    }
+
+    /// <summary>
+    ///  Builds the slot 7 ROM's capability byte again for the disk's lock as it is now.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   ProDOS reads the byte only as it starts, to install the driver, and does not use its write bit; a write to
+    ///   a locked disk answers $2B, write protected, at once. The byte follows the lock at once for any program that
+    ///   reads it later.
+    ///  </para>
+    /// </remarks>
     internal void RefreshSlot7Rom()
     {
-        if (_disk is not null) { CreateSlot7Rom(); }
+        if (_slot7Card) { CreateSlot7Rom(); }
     }
 
     // The block count the slot 7 device reports: ProDOS counts blocks in 16 bits, so a 32 MiB image's 65536 is
@@ -1314,16 +1343,19 @@ public sealed partial class Apple2Bus : IProcessorBus
         ushort buffer = (ushort)(Peek(0x44) | (Peek(0x45) << 8));
         byte command = Peek(0x42);
         _diskError = 0;
-        if (_disk is null)
-        {
-            _diskError = 0x28;
-            return;
-        }
 
         // The device is one volume, drive one; drive two is not there.
         if ((Peek(0x43) & 0x80) != 0)
         {
             _diskError = 0x28;
+            return;
+        }
+
+        // An empty slot is a drive with no disk in it: device off-line, as ProDOS Technical Note #21 gives it, which
+        // a status, a read and a write all answer.
+        if (_disk is null)
+        {
+            _diskError = 0x2F;
             return;
         }
 

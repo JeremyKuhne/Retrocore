@@ -88,6 +88,9 @@
 ;   $42 command: 0=status, 1=read, 2=write.
 ;   $43 unit: drive bit 7 and slot bits 6..4 ($70 is slot seven, drive one). The
 ;   device is one volume, drive one; drive two answers $28, no device connected.
+;   With no disk in the slot, drive one answers $2F, device off-line (ProDOS
+;   Technical Note #21), and its block count is 0. A disk can go in or come out
+;   while the machine runs: each command finds the slot as it is then.
 ;   $44/$45 buffer address, $46/$47 block number, both little endian.
 ;   Reading $C0F0 performs the mailbox command and returns its error code.
 ;   $C0F1/$C0F2 report the device's 16-bit block count, at most 65535, ProDOS's limit.
@@ -96,9 +99,10 @@
 ;   A=0 and carry clear on success; A=error and carry set on failure.
 ;   Status returns block count in X/Y. Read/write preserve X/Y.
 ;   A, status flags and the mailbox/buffer contents are not preserved.
-;   The host validates image mounts. This bootstrap preserves the existing behavior:
-;   it reads the first two blocks and transfers to the disk bootstrap without checking
-;   their returned carry flag. The command entry itself always reports errors.
+;   The host validates image mounts. The boot reads the first two blocks and runs
+;   the disk's bootstrap when the second read succeeds; with no disk in the slot it
+;   goes on with the Monitor's startup scan from slot 6. The command entry itself
+;   always reports errors.
 
 .rom Retrocore.Machines.Apple2.Slot7Rom, $C700, $100
 .cpu Mos6502
@@ -108,6 +112,39 @@
 
 ;; The ProDOS unit number of slot 7, drive 1.
 UNIT_SLOT_7_DRIVE_1 = $70
+
+;; The page of this slot's ROM, $C7.
+SLOT_7_PAGE = $C7
+
+; The Monitor's locations and entries the boot uses.
+
+;; Inherit: <Monitor:SlotPointer>
+;; Also: LOC0 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+SlotPointer = $00
+
+;; Inherit: <Monitor:LOC1>
+LOC1 = $01
+
+;; The Autostart and IIe Monitors' power-up, whose scan for a disk controller the boot goes back to when the slot is
+;; empty.
+.scope Startup
+
+;; The power-up routine that holds the scan.
+.scope PowerUp
+
+;; Tries the next slot down; past slot 1, starts BASIC. It points <SlotPointer>/<LOC1> at the slot it tries.
+;;
+;; The Apple II's original Monitor has no scan: it has a JSR at $FABA, not this LDY #.
+;; Inherit: <Monitor:Startup::PowerUp::NextSlot>
+;; Also: SLOOP (A2RM79, IIEROM82, IIETRM85)
+NextSlot = $FABA
+
+.endscope
+
+.endscope
+
+;; The opcode of LDY #, the first instruction of <Startup::PowerUp::NextSlot> in the Monitors that scan the slots.
+OPCODE_LDY_IMMEDIATE = $A0
 
 ; Memory the boot uses.
 
@@ -162,7 +199,8 @@ SIGNATURE_07 = $3C
 ;; Boots the mounted disk: reads blocks 0 and 1 to $0800-$0BFF through <Slot7Driver>, then runs the disk's bootstrap at
 ;; $0801.
 ;;
-;; It doesn't check the reads' carry: the host checks the image when it is mounted.
+;; Only the second read's carry is checked: the host checks an image as it goes in, so the reads fail together, when
+;; the slot is empty, and the boot then goes on with the Monitor's scan (<BootFailed>).
 ;; Out:   X = the unit number, as ProDOS's bootstrap expects
 .proc Boot
     ; The signature: these loads are executed, but only their operands matter.
@@ -197,6 +235,7 @@ SIGNATURE_07 = $3C
     sta ProDos::BufferHigh
     inc ProDos::Block
     jsr Slot7Driver
+    bcs BootFailed                  ; no disk in the slot
 
     ; The disk's bootstrap, with its unit number in X.
     ldx ProDos::UnitNumber
@@ -236,6 +275,21 @@ SIGNATURE_07 = $3C
     Succeed:
     clc
     rts
+.endproc
+
+;; Where <Boot> goes when the slot has no disk: as when the scan finds no disk controller in a slot, it goes on with
+;; the Monitor's startup scan from slot 6, or stops here with the II's original Monitor, which has no scan to go back
+;; to. It points <SlotPointer>/<LOC1> at this slot first, as the scan does, however the boot was started.
+.proc BootFailed
+    lda #SLOT_7_PAGE
+    sta LOC1
+    lda #0
+    sta SlotPointer
+    lda Startup::PowerUp::NextSlot
+    cmp #OPCODE_LDY_IMMEDIATE
+    Stop:
+    bne Stop                        ; the original Monitor
+    jmp Startup::PowerUp::NextSlot
 .endproc
 
 ; Unused bytes between the driver and the identification trailer are zero padded.

@@ -45,6 +45,16 @@ the old source) and `Slot7RomTests` pin their bytes.
   (`BufferHigh` is stepped and restored), which its `Keeps:` now says.
 - Slot 7's status reads `CommandPort` twice, once through the read and write path; kept, as before.
 
+## Changed since
+
+- Slot 7's disk can go in and come out while the machine runs (media persistence, phase 4), so the slot can be empty
+  as it boots. Its boot ran whatever its failed reads left at $0801; it now checks the second read's carry and, on
+  failure, goes on with the Monitor's startup scan from slot 6 (`BootFailed`), as the ProFile's `FinishBoot` does,
+  pointing `SlotPointer`/`LOC1` at $C700 first, and stops with the II's original Monitor. It defines the Monitor's
+  names it uses as the ProFile does (`SlotPointer`, `LOC1`, `Startup::PowerUp::NextSlot`, `OPCODE_LDY_IMMEDIATE`, with
+  the same `Inherit:` and `Also:`). The driver at $C740 and the trailer are unchanged; `Slot7RomTests` pins the new
+  bytes.
+
 ## Renames
 
 | Old | New | File |

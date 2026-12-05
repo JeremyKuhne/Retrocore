@@ -264,7 +264,9 @@ public class DeviceModelTests
         storage.LastBlock.Should().BeNull();
         storage.Activity.Should().Be(DeviceActivity.Idle);
         speed.Accelerated.Should().BeFalse();
-        storage.Info.Operations.Should().Be(MediaOperations.WriteProtect | MediaOperations.Save, "its image stays, and saves");
+        storage.Info.Operations.Should().Be(
+            MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
+            "its disk goes in and out, and saves");
 
         machine.Bus.SetRam(auxiliary: false, address: 0x42, value: 1);
         machine.Bus.SetRam(auxiliary: false, address: 0x45, value: 8);

@@ -1348,9 +1348,14 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
             case (ProFileDrive drive, "writeProtect"):
                 drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
                 break;
+            case (Apple2BlockStorage storage, "insert"):
+                Apple2Loader.Insert(storage, args.String("path") ?? throw new ArgumentException("path is required."));
+                break;
+            case (Apple2BlockStorage storage, "eject"):
+                storage.Eject();
+                break;
             case (Apple2BlockStorage storage, "writeProtect"):
-                bool locked = args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required.");
-                storage.SetWriteProtected(locked, powerOn: args.Bool("powerOn") ?? false);
+                storage.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
                 break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
@@ -1732,7 +1737,8 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
                 "slot7",
                 "Slot 7",
                 "Block storage",
-                "A ProDOS block device for a .po diskImage, the default controller for that image.",
+                "A ProDOS block device for a .po, .hdv or .2mg diskImage, the default controller for that image. "
+                    + "Its disk can be inserted and ejected while the machine runs.",
                 [storage.Id]);
         }
 

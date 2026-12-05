@@ -52,7 +52,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Apple III | Built-in and external drives | `disk1`-`disk4` | Built-in `.D1` and three external Disk III 5¼-inch drives (`.D2`-`.D4`), taking WOZ, DOS-order, and ProDOS-order images with write protection and saving as on the Apple II. |
 | Apple II | 3.5 drive 1-2 | `disk35d1`, `disk35d2` | Present while the 3.5 disk controller is in a slot (`disk35`, or **Add Card**). SuperDrives: 400K and 800K Apple disks and 720K and 1440K MFM disks, from `.po`, `.2mg`, `.hdv`, `.img` and 3.5-inch `.dsk` images; write protection can be changed, and a changed disk saves to its image (a 2MG keeps its header, comment and creator data, and its locked flag is the lock) or as `.po`, `.2mg`, `.hdv` or `.img`. The head is where the last block was, its track, side and sector by the disk's layout; a block shows as reading or writing for a thirtieth of a second. A program's CONTROL eject takes the disk out. |
 | Apple II, Apple III | ProFile (slot N) | `slotNprofile` | Apple's ProFile hard disk on a ProFile card (`proFiles`, or **Add Card**). Takes ProDOS-order images (`.po`, `.hdv`, or a `.2mg` of them) of up to 65535 blocks, which the machine can write unless locked; inserting, ejecting, locking and saving (to its image, or as `.po`, `.hdv` or `.2mg`) are allowed. A ProFile has no write-protect tab, so a write to a locked image fails as a failed write does: an I/O error to ProDOS and SOS, which cannot be told why. A block it reads or writes shows as reading or writing for a thirtieth of a second. |
-| Apple II | Slot 7 disk | `slot7` | The ProDOS block device given at launch (a `.po`, `.hdv` or `.2mg` `diskImage`, unless `diskController: "diskII"` asks for the Disk II). Its media is fixed and loads locked, as it always has; unlocked, the machine writes it and it saves (to its image, or as `.po`, `.hdv` or `.2mg`). The lock refuses writes at once (ProDOS's write-protected error, $2B); the slot's ROM, which ProDOS reads as it starts, says whether the device writes from the next reset. A block command shows as reading or writing for a thirtieth of a second. |
+| Apple II | Slot 7 disk | `slot7` | The ProDOS block device a launch installs with a `.po`, `.hdv` or `.2mg` `diskImage` (unless `diskController: "diskII"` asks for the Disk II). Its disk can be inserted (`.po`, `.hdv` or `.2mg`, up to 65535 blocks) and ejected while the machine runs, and loads with its lock as the [default lock](#the-default-lock) says; the machine writes it in memory and it saves (to its image, or as `.po`, `.hdv` or `.2mg`). The lock refuses writes at once (ProDOS's write-protected error, $2B), and the slot ROM's capability byte follows it at once. An empty slot answers $2F, device off-line, and a boot from it goes on with the startup scan ([Apple2.md](Apple2.md)). A block command shows as reading or writing for a thirtieth of a second. |
 | Model I (with the Expansion Interface), III, 4, II, Kaypro II | Printer | `printer` | The parallel printer port: the bytes the machine prints go to the file **Record** names (`.txt` or `.prn`), as they come. With no file they are held, none dropped, and go into the next file named first. A reset leaves them; ejecting closes the file. |
 | Model II, Kaypro II | Serial ports | `serialA`, `serialB` (Model II); `serial` (Kaypro II, channel A) | What the SIO's channels send, to a file as the printer's are (`.txt` or `.bin`). The Kaypro's channel B is its keyboard, not a port. Nothing is received yet. |
 
@@ -253,12 +253,11 @@ start; a save or a snapshot while it records takes the bytes those bits make so 
 A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only, or any
 image under `RETROCORE_CACHE` (by default `%USERPROFILE%\Retrocore`), where the SDK's boot media are kept as they came,
 which saves only as another file. Any other disk loads with the lock its image stores (a WOZ's write-protection flag, a
-2MG's locked flag, a JV3's or DMK's, bit 0 of an ATR's header flags), and unlocked when its format stores none. Slot 7's
-device, and a disk a launch builds, still load locked. The machine's saved state keeps a drive's choice, where it
-differs from that, and the choice wins; a disk put back from the recovery journal has the lock it had. For an image that
-keeps its lock, locking or unlocking the disk is a change to save, as a write is, except slot 7's, whose lock is the
-session's; a format that keeps none forgets it, though the machine's state keeps the drive's choice; restoring that
-choice is no change to the disk. A tape keeps its own lock, as its deck plays or records it.
+2MG's locked flag, a JV3's or DMK's, bit 0 of an ATR's header flags), and unlocked when its format stores none. A disk
+a launch builds still loads locked. The machine's saved state keeps a drive's choice, where it differs from that, and the
+choice wins; a disk put back from the recovery journal has the lock it had. For an image that keeps its lock, locking or
+unlocking the disk is a change to save, as a write is; a format that keeps none forgets it, though the machine's state
+keeps the drive's choice; restoring that choice is no change to the disk. A tape keeps its own lock, as its deck plays or records it.
 
 ### Saving
 
@@ -345,7 +344,7 @@ a recorder recording, a block device just after it wrote a block), letting the m
 then, or at once when the machine is stopped, it takes the disk as it is and marks it `midWrite` in the journal. The
 disks that can be kept meanwhile are committed without waiting. A disk the machine ejects, as a program ejects a 3.5
 disk, is kept at once rather than at the next checkpoint. While a session keeps a journal, the `media` of each changed
-disk a checkpoint keeps (not slot 7's, which only a launch can put in its drive) has `recovery`: `{ lastCheckpoint, behind, midWrite, problem }`, when the journal last kept it (null before it
+disk a checkpoint keeps has `recovery`: `{ lastCheckpoint, behind, midWrite, problem }`, when the journal last kept it (null before it
 has), whether that snapshot was caught mid-write, and `behind` when the journal does not hold its changes and its
 checkpoints are failing (with the `problem`, such as a full disk) or more than two intervals late. The Drives view
 marks such a disk with a warning and says in its tooltip what is kept. A journal that cannot be written leaves its last
@@ -459,7 +458,7 @@ leaves its drive empty for the kept disk where leaving it out does (an image in 
 an Apple II's floppy `diskImage`, which keeps its Disk II); the disk shows its image as deleted and saves as another
 image or, once asked, over where it was, and `problems` says the image is gone. A launch does the same, saying in the
 Debug Console that the image is gone, unless another running session has the journal. Any other gone image still
-fails the machine, as would a gone ROM: one the journal keeps nothing of, an Apple II's block `diskImage` (slot 7's),
+fails the machine, as would a gone ROM: one the journal keeps nothing of, an Apple II's block `diskImage` (which installs slot 7's card),
 an Atari's `executable`, or a ProFile's. A disk let go of off has no Undo, as the
 machine is built for each request. Game controllers are not opened while off; the game port's row says they are read
 while it runs. `tools/Test-OffMachine.mjs` checks that each machine lists the same hardware and devices off as

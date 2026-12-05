@@ -8,13 +8,14 @@ using Retrocore.Media;
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
-///  The ProDOS block device in slot 7, given when the machine is made.
+///  The ProDOS block device in slot 7, installed when the machine is made with a disk.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Its image stays in it while the machine runs. Its lock refuses writes at once, as ProDOS's write-protected
-///   error ($2B); the slot's ROM also says whether the device writes, which ProDOS reads as it starts, so that part
-///   of a lock changed while it runs shows from the next reset.
+///   A disk goes in or comes out while the machine runs, as a ProFile's does: the next block command finds it, or
+///   finds the slot empty and answers $2F, device off-line. Its lock refuses writes at once, as ProDOS's
+///   write-protected error ($2B), and the slot ROM's capability byte follows it at once; ProDOS reads that byte only
+///   as it starts, and does not use its write bit.
 ///  </para>
 /// </remarks>
 public sealed class Apple2BlockStorage : IBlockStorage, IMediumSlot
@@ -31,17 +32,26 @@ public sealed class Apple2BlockStorage : IBlockStorage, IMediumSlot
     internal Apple2BlockStorage(Apple2Bus bus)
     {
         _bus = bus;
-        bool saves = bus.BlockDevice is MemoryBlockDevice;
+
+        // A device that is not an image, as a test's, stays as it was given; an image's disk goes in and out.
+        bool media = bus.BlockDevice is MemoryBlockDevice;
         Info = new()
         {
             Name = "Slot 7 disk",
             Description = "ProDOS block device",
             Controller = "Retrocore's slot 7 ProDOS driver",
-            Formats = ["po"],
-            SaveFormats = saves ? ["po", "hdv", "2mg"] : [],
-            Operations = saves ? MediaOperations.WriteProtect | MediaOperations.Save : MediaOperations.None
+            Formats = ["po", "hdv", "2mg"],
+            SaveFormats = media ? ["po", "hdv", "2mg"] : [],
+            Operations = media
+                ? MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save
+                : MediaOperations.None
         };
     }
+
+    /// <summary>
+    ///  The most blocks a disk can have: ProDOS counts blocks in 16 bits.
+    /// </summary>
+    public const int MaximumBlocks = 65535;
 
     /// <summary>
     ///  Gets or sets what the host calls the device's image, such as its path.
@@ -71,12 +81,10 @@ public sealed class Apple2BlockStorage : IBlockStorage, IMediumSlot
     public IMedium? Medium => _bus.BlockDevice as IMedium;
 
     /// <inheritdoc/>
-    /// <remarks>The image never leaves the slot, so its one mount has one generation.</remarks>
-    public int MountGeneration { get; } = MountGenerations.Next();
+    public int MountGeneration { get; private set; } = MountGenerations.Next();
 
     /// <summary>
-    ///  Gets whether the slot's ROM says the device writes, as it did when the machine last started or reset; it
-    ///  differs from the lock after the lock changes, until the next reset.
+    ///  Gets whether the slot's ROM says the device writes: its capability byte follows the disk's lock at once.
     /// </summary>
     public bool WritesAnnounced => _bus.BlockWritesAnnounced;
 
@@ -98,19 +106,58 @@ public sealed class Apple2BlockStorage : IBlockStorage, IMediumSlot
     public long? LastBlock => _bus.LastBlockAccess.Block;
 
     /// <summary>
-    ///  Locks or unlocks the image: writes are refused or allowed at once, and the ROM says so from the next reset, or
-    ///  at once for a lock set before the machine has run, which is the lock it starts with.
+    ///  Locks or unlocks the image: writes are refused or allowed at once, and the ROM's capability byte says so.
     /// </summary>
     /// <param name="writeProtected">Whether the image is locked.</param>
-    /// <param name="powerOn">
-    ///  Whether the lock is the one the machine starts with, as a saved machine restores it, so the ROM says so now.
-    /// </param>
-    /// <exception cref="InvalidOperationException">The image cannot be unlocked.</exception>
-    public void SetWriteProtected(bool writeProtected, bool powerOn = false)
+    /// <exception cref="InvalidOperationException">The slot is empty, or its image cannot be unlocked.</exception>
+    public void SetWriteProtected(bool writeProtected)
     {
-        IMedium medium = Medium ?? throw new InvalidOperationException($"{Info.Name}'s image cannot be unlocked.");
+        if (Medium is not { } medium)
+        {
+            throw new InvalidOperationException(_bus.BlockDevice is null ? $"{Info.Name} is empty." : $"{Info.Name}'s image cannot be unlocked.");
+        }
+
         medium.IsWriteProtected = writeProtected;
-        if (powerOn || _bus.CycleCount == 0) { _bus.RefreshSlot7Rom(); }
+        _bus.RefreshSlot7Rom();
+    }
+
+    /// <summary>
+    ///  Puts an image in the slot, in place of any there, while the machine runs or before it starts.
+    /// </summary>
+    /// <param name="image">The blocks, at most <see cref="MaximumBlocks"/>.</param>
+    /// <param name="label">What the host calls the image, such as its path.</param>
+    /// <param name="format">The image's format, such as <c>PO</c>.</param>
+    /// <exception cref="ArgumentException">The image is too large.</exception>
+    /// <exception cref="InvalidOperationException">
+    ///  The device takes no images: it was given one that is not.
+    /// </exception>
+    public void Insert(MemoryBlockDevice image, string label, string format)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        ThrowIfFixed();
+        if (image.BlockCount > MaximumBlocks)
+        {
+            throw new ArgumentException($"{Info.Name} holds at most {MaximumBlocks} blocks.", nameof(image));
+        }
+
+        _bus.SetBlockDevice(image);
+        MountGeneration = MountGenerations.Next();
+        Label = label ?? "";
+        Format = format ?? "";
+    }
+
+    /// <summary>
+    ///  Takes the image out, leaving the slot empty: a block command then answers $2F, device off-line.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    ///  The device takes no images: it was given one that is not.
+    /// </exception>
+    public void Eject()
+    {
+        ThrowIfFixed();
+        if (_bus.BlockDevice is not null) { MountGeneration = MountGenerations.Next(); }
+        _bus.SetBlockDevice(disk: null);
+        Label = Format = "";
     }
 
     /// <inheritdoc/>
@@ -131,19 +178,23 @@ public sealed class Apple2BlockStorage : IBlockStorage, IMediumSlot
     }
 
     /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   Slot 7's device is the machine's, fixed when it is built, so it cannot be changed.
-    ///  </para>
-    /// </remarks>
     public void Mount(IMedium medium, string label, string format) =>
-        throw new NotSupportedException($"{Info.Name}'s device is fixed when the machine is built.");
+        Insert(medium as MemoryBlockDevice ?? throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium)), label, format);
 
     /// <inheritdoc/>
-    /// <remarks>
-    ///  <para>
-    ///   Slot 7's device is the machine's, fixed when it is built, so it cannot be taken out.
-    ///  </para>
-    /// </remarks>
-    public IMedium? Unmount() => throw new NotSupportedException($"{Info.Name}'s device is fixed when the machine is built.");
+    public IMedium? Unmount()
+    {
+        IMedium? medium = Medium;
+        Eject();
+        return medium;
+    }
+
+    // A device given that is not an image is the machine's, as built, as before disks could go in and out.
+    private void ThrowIfFixed()
+    {
+        if (!Info.Operations.HasFlag(MediaOperations.Insert))
+        {
+            throw new InvalidOperationException($"{Info.Name}'s device is fixed when the machine is built.");
+        }
+    }
 }

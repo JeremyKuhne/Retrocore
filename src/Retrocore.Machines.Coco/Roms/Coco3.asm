@@ -1810,7 +1810,8 @@ OKPRMT20:
     ANDCC #$AF
     JMP OKPRMT_OK                   ; the rest of the prompt
 
-;; ON ERR or ON BRK's line is missing: raises ?UL ERROR in the line that set the trap.
+;; ON ERR or ON BRK's line is missing: raises ?UL ERROR in the line that set the trap. It enters <ERROR> past its
+;; hook, so the debugger stops for it at ONTRAP_UL_RAISE, the jump there, as well as at ERROR.
 ONTRAP_UL:
     TST H_ERRBRK
     BEQ ONTRAP_ERRLINE
@@ -1821,6 +1822,7 @@ ONTRAP_ERRLINE:
 ONTRAP_LINE:
     STD CURLIN
     LDB #ERR_UL
+ONTRAP_UL_RAISE:
     JMP ERROR_HOOKED                ; ERROR past its hook, so ON ERR cannot catch it
 
 ;; BREAK during INPUT: the patch in <INPLIN_BREAK> comes here, so with ON BRK set the program goes on at that line,

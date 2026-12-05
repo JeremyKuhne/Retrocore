@@ -115,8 +115,8 @@ Known gaps in what is built:
   interrupt follows the strobed rows' falling edge where MAME fires as the first key goes down and as
   the last comes up.
 - **Super Extended BASIC.** It has the BASIC thread and `basic` launches, as Color BASIC has on the CoCo 1 and 2
-  ([debugging BASIC programs](BasicDebugging.md#color-basic)). A missing ON ERR line's ?UL ERROR, raised past ERROR's
-  hook, does not stop as an error.
+  ([debugging BASIC programs](BasicDebugging.md#color-basic)), and stops on the ?UL ERROR a missing ON ERR or ON BRK
+  line raises past ERROR's hook.
 - **Cassette.** `.wav` recordings play as sound through the comparator and save as `.cas` or `.wav`; recordings
   through the DAC still record as `.cas` bytes, written as `.wav` from them, not as the DAC's samples.
 - **Serial.** The serial I/O port and the RS-232 Pak send to files and receive through `ISerialLine`

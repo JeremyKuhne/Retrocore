@@ -356,8 +356,11 @@ BASIC's own memory map is in place, that RAM is the interpreter. Super Extended 
 commands at `$E2` to `$F8` and its functions at `$FF $A9` to `$FF $AD`, after Disk BASIC's tokens whether or not Disk
 BASIC is fitted, and the tokenizer does the same. Its patch to ERROR sends an error in a running program to ON ERR's
 line, so that error is handled; ?HR and ?HP are its own errors. Putting BASIC at its prompt, as writing a program
-does, turns ON ERR and ON BRK off, as its `RSTSTK20` does. A missing ON ERR line raises ?UL ERROR past ERROR's hook,
-so that one does not stop as an error; the program stops at the prompt after it.
+does, turns ON ERR and ON BRK off, as its `RSTSTK20` does. A missing ON ERR or ON BRK line raises ?UL ERROR in the line
+that set it, from `ONTRAP_UL` past ERROR's hook, so ON ERR cannot take it; the BASIC thread stops for it there, at
+`ONTRAP_UL_RAISE`, as an error no handler takes. No other path in Color, Extended, Disk or Super Extended BASIC
+raises an error past ERROR's entry: the others that jump into it, from Extended and Disk BASIC's error hooks and from
+`ERROR20`, run after the entry the debugger stops at.
 
 ## Testing
 

@@ -54,6 +54,12 @@ internal sealed record BasicRom(
     internal const string IntegerRanOff = "INTRANOFF";
 
     /// <summary>
+    ///  Where a ROM raises an error by jumping into its error routine past the entry the debugger watches, as the
+    ///  CoCo 3's <c>ONTRAP_UL</c> does for a missing ON ERR or ON BRK line: an error, which no handler takes.
+    /// </summary>
+    internal const string UnhookedError = "UNHOOKEDERROR";
+
+    /// <summary>
     ///  The stop the Color Computer's STOP statement and BREAK key share, which runs on into the program's end.
     /// </summary>
     internal const string StopOrBreak = "STOPBREAK";

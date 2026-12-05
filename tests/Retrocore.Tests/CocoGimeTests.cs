@@ -306,51 +306,64 @@ public class CocoGimeTests
     }
 
     /// <summary>
-    ///  The GIME's field is 263 lines, one more than the VDG's 262, added before field sync, which falls at line 245
-    ///  and rises as the field ends; the CoCo 2's VDG keeps 262 lines, with field sync falling at line 216.
+    ///  The GIME's field is 263 lines, one more than the VDG's 262; FS falls in line 245 and rises in line 249, each at
+    ///  the vertical border interrupt's unit, 21 or 13 in the wide widths.
     /// </summary>
-    /// <param name="model">The board.</param>
-    /// <param name="lines">The field's lines.</param>
-    /// <param name="fieldSync">The line field sync falls at.</param>
+    /// <param name="resolution"><c>$FF99</c>.</param>
+    /// <param name="unit">The unit FS changes at.</param>
     [TestMethod]
-    [DataRow(CocoModel.Coco3, 263, 245)]
-    [DataRow(CocoModel.Coco2, 262, 216)]
-    public void FieldLengthAndFieldSync(CocoModel model, int lines, int fieldSync)
+    [DataRow(0x00, 21)]
+    [DataRow(0x15, 13)]
+    public void GimeFieldIs263LinesWithFieldSyncAtTheBorderPoint(int resolution, int unit)
     {
-        CocoConfiguration configuration = new() { Model = model };
-        CocoRoms roms = CocoRoms.ForCoco12(new byte[0x2000], []);
-        if (model == CocoModel.Coco3) { roms = CocoRoms.ForCoco3(new byte[CocoRoms.Coco3Size]); }
-        CocoMachine machine = new(configuration, roms);
+        CocoMachine machine = Blank();
         CocoBus bus = machine.Bus;
-        Func<bool> sync;
-        Func<long> fields;
-        if (model == CocoModel.Coco3)
+        Gime(bus).Write(0xFF99, (byte)resolution);
+        Coco3Video video = bus.RequireCoco3Video();
+        video.Reset();
+        video.CyclesPerFrame.Should().Be(263 * CocoTiming.CyclesPerLine);
+        for (int field = 0; field < 2; field++)
         {
-            Coco3Video video = bus.RequireCoco3Video();
-            video.Reset();
-            sync = () => video.FieldSync;
-            fields = () => video.Fields;
-            video.CyclesPerFrame.Should().Be(lines * CocoTiming.CyclesPerLine);
+            int fall = (245 * CocoTiming.UnitsPerLine) + unit;
+            int rise = (249 * CocoTiming.UnitsPerLine) + unit;
+            bus.Tick(fall - 1);
+            video.FieldSync.Should().BeTrue();
+            bus.Tick(1);
+            video.FieldSync.Should().BeFalse($"FS falls at line 245 unit {unit}");
+            bus.Tick(rise - fall - 1);
+            video.FieldSync.Should().BeFalse();
+            bus.Tick(1);
+            video.FieldSync.Should().BeTrue($"FS rises at line 249 unit {unit}");
+            video.Fields.Should().Be(field);
+            bus.Tick((263 * CocoTiming.UnitsPerLine) - rise - 1);
+            video.Fields.Should().Be(field);
+            bus.Tick(1);
+            video.Fields.Should().Be(field + 1, "the field is 263 lines");
+            video.FieldSync.Should().BeTrue();
         }
-        else
-        {
-            CocoVideo video = bus.RequireVideo();
-            video.Reset();
-            sync = () => video.FieldSync;
-            fields = () => video.Fields;
-            video.CyclesPerFrame.Should().Be(lines * CocoTiming.CyclesPerLine);
-        }
+    }
 
-        bus.Tick((fieldSync * CocoTiming.UnitsPerLine) - 1);
-        sync().Should().BeTrue();
+    /// <summary>
+    ///  The CoCo 2's VDG keeps its 262-line field, with FS falling as line 216 starts and rising as the field ends.
+    /// </summary>
+    [TestMethod]
+    public void VdgFieldStays262Lines()
+    {
+        CocoMachine machine = new(new() { Model = CocoModel.Coco2 }, CocoRoms.ForCoco12(new byte[0x2000], []));
+        CocoBus bus = machine.Bus;
+        CocoVideo video = bus.RequireVideo();
+        video.Reset();
+        video.CyclesPerFrame.Should().Be(262 * CocoTiming.CyclesPerLine);
+        bus.Tick((216 * CocoTiming.UnitsPerLine) - 1);
+        video.FieldSync.Should().BeTrue();
         bus.Tick(1);
-        sync().Should().BeFalse($"field sync falls as line {fieldSync} starts");
-        bus.Tick(((lines - fieldSync) * CocoTiming.UnitsPerLine) - 1);
-        sync().Should().BeFalse();
-        fields().Should().Be(0);
+        video.FieldSync.Should().BeFalse();
+        bus.Tick((46 * CocoTiming.UnitsPerLine) - 1);
+        video.FieldSync.Should().BeFalse();
+        video.Fields.Should().Be(0);
         bus.Tick(1);
-        sync().Should().BeTrue("field sync rises as the field ends");
-        fields().Should().Be(1);
+        video.FieldSync.Should().BeTrue();
+        video.Fields.Should().Be(1);
     }
 
     /// <summary>

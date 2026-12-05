@@ -50,7 +50,7 @@ The GIME replaces the SAM and VDG. Its MMU maps 128 or 512 KB in 8 KB blocks, wi
 32 KB ROM holds Color BASIC, Extended Color BASIC 2.0 and the CoCo 3's additions. The GIME's registers at
 `$FF90-$FFBF` set the MMU, ROM map, constant RAM page, palette, timer and its IRQ and FIRQ sources (timer,
 borders, keyboard and cartridge). Its field is 263 lines, one more than the VDG's, before field sync, which falls
-at line 245. Its video draws the CoCo 1 and 2's modes in compatible mode, and 32, 40 and
+in line 245 and rises in line 249, each at the vertical border interrupt's point. Its video draws the CoCo 1 and 2's modes in compatible mode, and 32, 40 and
 80-column text with attributes and 16-color graphics up to 640 dots in its own, on a composite monitor or the
 CM-8 RGB monitor (`RgbMonitor`).
 

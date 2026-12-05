@@ -438,6 +438,9 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     public void Reset() => _host.Reset();
 
     /// <inheritdoc/>
+    public bool ResetKeepsInstruction => _host.ResetKeepsInstruction;
+
+    /// <inheritdoc/>
     public bool TakeResetStop() => _host.TakeResetStop();
 
     /// <inheritdoc/>

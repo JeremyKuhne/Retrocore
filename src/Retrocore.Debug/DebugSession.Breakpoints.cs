@@ -598,55 +598,71 @@ internal sealed partial class DebugSession
         _watches.Clear();
         _basicWatches.Clear();
         _basicWatchValues.Clear();
-        _dataHits.Clear();
-        ClearCoprocessorDataHits();
         HashSet<string> kept = [];
         List<JsonObject> responses = [];
-        foreach (JsonObject breakpoint in (args["breakpoints"] as JsonArray ?? []).OfType<JsonObject>())
+        try
         {
-            string id = breakpoint.String("dataId") ?? throw new ArgumentException("dataId is required.");
-            string access = breakpoint.String("accessType") ?? "write";
-            BreakpointState state = State(DataGroup, $"{id}\n{access}", breakpoint, kept);
-            state.Kind = "data breakpoint";
-            if (id.StartsWith(BasicDataPrefix, StringComparison.Ordinal))
+            foreach (JsonObject breakpoint in (args["breakpoints"] as JsonArray ?? []).OfType<JsonObject>())
             {
-                WatchBasic(state, id);
-            }
-            else if (DataId().Match(id) is not { Success: true } match)
-            {
-                state.Problem ??= $"'{id}' is not a Retrocore data breakpoint.";
-            }
-            else
-            {
-                bool port = match.Groups["kind"].Value == "port";
-                string? name = match.Groups["bank"].Success ? match.Groups["bank"].Value : null;
-                DebugMemoryBank? bank = name is null ? null
-                    : _target?.Banks.FirstOrDefault(bank => string.Equals(bank.Name, name, StringComparison.OrdinalIgnoreCase));
+                string id = breakpoint.String("dataId") ?? throw new ArgumentException("dataId is required.");
+                string access = breakpoint.String("accessType") ?? "write";
+                BreakpointState state = State(DataGroup, $"{id}\n{access}", breakpoint, kept);
+                state.Kind = "data breakpoint";
+                if (id.StartsWith(BasicDataPrefix, StringComparison.Ordinal))
+                {
+                    WatchBasic(state, id);
+                }
+                else if (DataId().Match(id) is not { Success: true } match)
+                {
+                    state.Problem ??= $"'{id}' is not a Retrocore data breakpoint.";
+                }
+                else
+                {
+                    bool port = match.Groups["kind"].Value == "port";
+                    string? name = match.Groups["bank"].Success ? match.Groups["bank"].Value : null;
+                    DebugMemoryBank? bank = name is null ? null
+                        : _target?.Banks.FirstOrDefault(bank => string.Equals(bank.Name, name, StringComparison.OrdinalIgnoreCase));
 
-                int start = int.Parse(match.Groups["start"].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-                int length = int.Parse(match.Groups["length"].Value, NumberStyles.None, CultureInfo.InvariantCulture);
-                state.Location = $"{Describe(port, start, length, bank?.Name ?? name)} ({Access(access)})";
-                if (port && _target is { HasPorts: false })
-                {
-                    state.Problem ??= "This CPU has no I/O ports.";
+                    int start = int.Parse(match.Groups["start"].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                    int length = int.Parse(match.Groups["length"].Value, NumberStyles.None, CultureInfo.InvariantCulture);
+                    state.Location = $"{Describe(port, start, length, bank?.Name ?? name)} ({Access(access)})";
+                    if (port && _target is { HasPorts: false })
+                    {
+                        state.Problem ??= "This CPU has no I/O ports.";
+                    }
+                    else if (name is not null && bank is null)
+                    {
+                        // Before launch there is no machine to name the bank; launch sets the breakpoints again.
+                        if (_target is not null) { state.Problem ??= $"This machine has no memory bank '{name}'."; }
+                    }
+                    else if (state.Problem is null)
+                    {
+                        _watches.Add(new(start, length, port, access != "write", access != "read", state, bank));
+                    }
                 }
-                else if (name is not null && bank is null)
-                {
-                    // Before launch there is no machine to name the bank; launch sets the breakpoints again.
-                    if (_target is not null) { state.Problem ??= $"This machine has no memory bank '{name}'."; }
-                }
-                else if (state.Problem is null)
-                {
-                    _watches.Add(new(start, length, port, access != "write", access != "read", state, bank));
-                }
-            }
 
-            state.Response = new JsonObject { ["id"] = state.Id, ["verified"] = state.Problem is null };
-            responses.Add(Describe(state, changed: false));
+                state.Response = new JsonObject { ["id"] = state.Id, ["verified"] = state.Problem is null };
+                responses.Add(Describe(state, changed: false));
+            }
+        }
+        finally
+        {
+            RetainDataHits();
         }
 
         Forget(DataGroup, kept);
         return new JsonObject { ["breakpoints"] = responses.ToJsonArray() };
+    }
+
+    private void RetainDataHits()
+    {
+        HashSet<BreakpointState> active = [.. _watches
+            .Select(watch => watch.Breakpoint)
+            .Where(state => state.Problem is null)];
+
+        _dataHits.RemoveAll(hit => !active.Contains(hit.Breakpoint));
+        _coprocessorDataHits.RemoveAll(hit => !active.Contains(hit.Breakpoint));
+        if (_coprocessorDataHits.Count == 0) { ClearCoprocessorDataHits(); }
     }
 
     private static string Access(string access) => access switch

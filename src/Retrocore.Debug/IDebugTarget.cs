@@ -742,6 +742,11 @@ internal interface IDebugTarget : IDebugMemory
     void Reset();
 
     /// <summary>
+    ///  Gets whether pressing reset leaves an instruction in flight, as an NMI or a disabled reset key does.
+    /// </summary>
+    bool ResetKeepsInstruction => false;
+
+    /// <summary>
     ///  Gets whether a reset pressed since has just reached its handler's first instruction, once: the IIe's reset
     ///  vector, or the Model I's non-maskable interrupt at <c>$0066</c>.
     /// </summary>

@@ -161,9 +161,13 @@ If the stepped CPU waits for an interrupt, a step stops at the wait without exec
 temporary device hold, including another CPU holding its bus, is allowed to clear before the step goes on. If the hold
 lasts five seconds of the machine's time, the step pauses with a message so you can step or continue again.
 
-Continuing or stepping from a breakpoint moves on without stopping at it again. A data breakpoint, or a scanline
-breakpoint, stops between instructions, before the next instruction's breakpoints are checked; continuing
-from there checks them first, so a breakpoint on that instruction stops at once.
+Continuing or stepping from a breakpoint moves on without stopping at it again. A data breakpoint stops before the
+next instruction's breakpoints are checked; continuing from there checks them first, so a breakpoint on that
+instruction stops at once. A scanline breakpoint can stop mid-instruction; continuing finishes it before checking its
+successor.
+
+On a SoftCard handoff, the other CPU can reach its own breakpoint before a watched instruction finishes. The data
+breakpoint waits for its own CPU's instruction to finish and evaluates its condition on that CPU.
 
 ## Breakpoints in a memory bank
 

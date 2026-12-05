@@ -597,6 +597,9 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     }
 
     /// <inheritdoc/>
+    public bool ResetKeepsInstruction => _machine.Bus.AppleIIMode;
+
+    /// <inheritdoc/>
     public bool TakeResetStop()
     {
         if (!_resetPending || !IsInstructionBoundary || !((IMachineLifecycle)_machine).AtResetEntry) { return false; }

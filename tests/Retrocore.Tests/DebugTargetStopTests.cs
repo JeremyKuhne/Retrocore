@@ -846,13 +846,20 @@ public class DebugTargetStopTests
 
     /// <summary>
     ///  A Z80 watchpoint evaluates at its instruction's boundary, even when the host resumes before that boundary.
+    ///  Updating the watches retains an enabled pending hit but discards a removed or invalid one.
     /// </summary>
     /// <param name="thread">The CPU stepped after the host breakpoint.</param>
+    /// <param name="update">How the data breakpoints change while stopped.</param>
     [TestMethod]
-    [DataRow(1)]
-    [DataRow(4)]
+    [DataRow(1, "none")]
+    [DataRow(4, "none")]
+    [DataRow(1, "add")]
+    [DataRow(4, "add")]
+    [DataRow(1, "remove")]
+    [DataRow(1, "invalid")]
+    [DataRow(1, "condition")]
     [Timeout(30000)]
-    public void SoftCardWatchWaitsForInstructionCompletion(int thread)
+    public void SoftCardWatchWaitsForInstructionCompletion(int thread, string update)
     {
         string program = Path.GetTempFileName();
         try
@@ -910,6 +917,9 @@ public class DebugTargetStopTests
             });
 
             watch["breakpoints"]?[0]?["verified"]?.GetValue<bool>().Should().BeTrue();
+            int watchId = watch["breakpoints"]?[0]?["id"]?.GetValue<int>()
+                ?? throw new AssertFailedException("No watchpoint ID.");
+
             client.Request("setInstructionBreakpoints", new()
             {
                 ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0205" })
@@ -922,13 +932,385 @@ public class DebugTargetStopTests
             client.Request("evaluate", new() { ["expression"] = "BC", ["frameId"] = 1001 })
                 .String("result").Should().StartWith("$1");
 
+            if (update != "none")
+            {
+                JsonArray breakpoints = [];
+                if (update != "remove")
+                {
+                    breakpoints.Add(new JsonObject
+                    {
+                        ["dataId"] = "bank:z80:E400:1",
+                        ["accessType"] = "write",
+                        ["condition"] = update == "condition" ? "BC == $0001" : "BC == $0000",
+                        ["hitCondition"] = update == "invalid" ? "invalid" : null
+                    });
+                }
+
+                breakpoints.Add(new JsonObject { ["dataId"] = "mem:0300:1", ["accessType"] = "write" });
+                JsonObject changed = client.Request("setDataBreakpoints", new() { ["breakpoints"] = breakpoints });
+                if (update != "remove")
+                {
+                    changed["breakpoints"]?[0]?["id"]?.GetValue<int>().Should().Be(watchId);
+                    changed["breakpoints"]?[0]?["verified"]?.GetValue<bool>().Should().Be(update != "invalid");
+                }
+            }
+
             client.Request("setInstructionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
             client.Request("stepIn", new() { ["threadId"] = thread, ["granularity"] = "instruction" });
             JsonObject dataStop = client.Event("stopped");
-            dataStop.String("reason").Should().Be("data breakpoint");
-            dataStop.Int("threadId").Should().Be(4);
-            dataStop["hitBreakpointIds"]?.AsArray().Should().ContainSingle();
+            if (update is "remove" or "invalid" or "condition")
+            {
+                dataStop.String("reason").Should().Be("step");
+                dataStop.Int("threadId").Should().Be(thread);
+            }
+            else
+            {
+                dataStop.String("reason").Should().Be("data breakpoint");
+                dataStop.Int("threadId").Should().Be(4);
+                dataStop["hitBreakpointIds"]?.AsArray().Select(id => id?.GetValue<int>()).Should().ContainSingle().Which
+                    .Should().Be(watchId);
+            }
+
             client.Request("evaluate", new() { ["expression"] = "BC", ["frameId"] = 1001 })
+                .String("result").Should().StartWith("$0");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
+    ///  An interrupted host watch survives changes to other watches, but not removal, invalidation, a malformed update
+    ///  that removes it, or a CPU reset. A reset's own vector reads are still watched.
+    /// </summary>
+    /// <param name="action">The action taken while the instruction is interrupted.</param>
+    [TestMethod]
+    [DataRow("add")]
+    [DataRow("remove")]
+    [DataRow("invalid")]
+    [DataRow("condition")]
+    [DataRow("malformed")]
+    [DataRow("reset")]
+    [DataRow("resetVector")]
+    [Timeout(30000)]
+    public void InterruptedHostWatchFollowsUpdatesAndReset(string action)
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(program, [0xAD, 0x00, 0x03, 0xEA]);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "apple2",
+                ["model"] = "iiplus",
+                ["controllers"] = false,
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["program"] = program,
+                ["loadAddress"] = 0x0200,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "0x0300", ["data"] = Convert.ToBase64String([0x5A])
+            });
+
+            JsonArray initial = [new JsonObject { ["dataId"] = "mem:0201:1", ["accessType"] = "read" }];
+            if (action == "resetVector")
+            {
+                initial.Add(new JsonObject { ["dataId"] = "mem:FFFC:1", ["accessType"] = "read" });
+            }
+
+            JsonObject watch = client.Request("setDataBreakpoints", new() { ["breakpoints"] = initial });
+            int watchId = watch["breakpoints"]?[0]?["id"]?.GetValue<int>()
+                ?? throw new AssertFailedException("No host watchpoint ID.");
+
+            int? vectorId = action == "resetVector" ? watch["breakpoints"]?[1]?["id"]?.GetValue<int>() : null;
+            client.Request("setExceptionBreakpoints", new() { ["filters"] = new JsonArray("machineReset") });
+            client.Request("setFunctionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["name"] = "scanline 0:9" })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("function breakpoint");
+            client.Request("setFunctionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
+
+            if (action is "reset" or "resetVector")
+            {
+                client.Request("retro/reset", []);
+            }
+            else
+            {
+                JsonArray changed = [];
+                if (action is not ("remove" or "malformed"))
+                {
+                    changed.Add(new JsonObject
+                    {
+                        ["dataId"] = "mem:0201:1",
+                        ["accessType"] = "read",
+                        ["condition"] = action == "condition" ? "A == $FF" : null,
+                        ["hitCondition"] = action == "invalid" ? "invalid" : null
+                    });
+                }
+
+                if (action == "malformed")
+                {
+                    changed.Add(new JsonObject());
+                    JsonObject request = new() { ["breakpoints"] = changed };
+                    client.Fails("setDataBreakpoints", request).Should().Contain("dataId is required");
+                }
+                else
+                {
+                    changed.Add(new JsonObject { ["dataId"] = "mem:0400:1", ["accessType"] = "read" });
+                    JsonObject result = client.Request("setDataBreakpoints", new() { ["breakpoints"] = changed });
+                    if (action != "remove")
+                    {
+                        result["breakpoints"]?[0]?["id"]?.GetValue<int>().Should().Be(watchId);
+                        result["breakpoints"]?[0]?["verified"]?.GetValue<bool>().Should().Be(action != "invalid");
+                    }
+                }
+
+                client.Request("setInstructionBreakpoints", new()
+                {
+                    ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0203" })
+                });
+            }
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            JsonObject stop = client.Event("stopped");
+            if (action == "reset")
+            {
+                stop.String("reason").Should().Be("breakpoint");
+                stop.String("description").Should().Be("The machine reset.");
+            }
+            else if (action is "add" or "resetVector")
+            {
+                stop.String("reason").Should().Be("data breakpoint");
+                stop["hitBreakpointIds"]?.AsArray().Select(id => id?.GetValue<int>()).Should().ContainSingle().Which
+                    .Should().Be(action == "add" ? watchId : vectorId);
+            }
+            else
+            {
+                stop.String("reason").Should().Be("instruction breakpoint");
+            }
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
+    ///  On the Model I and III, reset is an NMI: an interrupted instruction and its watch finish before the handler.
+    /// </summary>
+    /// <param name="machine">The TRS-80 model.</param>
+    [TestMethod]
+    [DataRow("trs80-model1")]
+    [DataRow("trs80-model3")]
+    [Timeout(30000)]
+    public void NmiResetKeepsAnInterruptedWatch(string machine)
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(program, [0x21, 0x00, 0x81, 0x34, 0x00]); // LD HL,$8100; INC (HL); NOP
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = machine,
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["program"] = program,
+                ["loadAddress"] = 0x8000,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "0x8100", ["data"] = Convert.ToBase64String([0x5A])
+            });
+
+            JsonObject watch = client.Request("setDataBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["dataId"] = "mem:8100:1", ["accessType"] = "read" })
+            });
+
+            int watchId = watch["breakpoints"]?[0]?["id"]?.GetValue<int>()
+                ?? throw new AssertFailedException("No memory watchpoint ID.");
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            client.Event("stopped").String("reason").Should().Be("step");
+
+            const System.Reflection.BindingFlags flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+
+            object session = typeof(DapTestClient).GetField("_session", flags)?.GetValue(client)
+                ?? throw new AssertFailedException("No debug session.");
+
+            IDebugTarget target = typeof(DebugSession).GetField("_target", flags)?.GetValue(session) as IDebugTarget
+                ?? throw new AssertFailedException("No debug target.");
+
+            NoteReadWhileStopped(session, target, 0x8100);
+            client.Request("retro/reset", []);
+            client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("data breakpoint");
+            stop["hitBreakpointIds"]?.AsArray().Select(id => id?.GetValue<int>()).Should().ContainSingle().Which.Should().Be(watchId);
+            client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference").Should().Be("0x8004");
+            JsonObject memory = client.Request("readMemory", new() { ["memoryReference"] = "0x8100", ["count"] = 1 });
+            Convert.FromBase64String(memory.String("data") ?? "").Should().Equal(0x5B);
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
+    ///  CONTROL-RESET in Apple II emulation is an NMI or does nothing, so it leaves an interrupted watch in place.
+    /// </summary>
+    /// <param name="enabled">Whether the Apple III environment lets the NMI through.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    [Timeout(30000)]
+    public void AppleThreeEmulationResetKeepsAnInterruptedWatch(bool enabled)
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(program, [0xAD, 0x00, 0x03, 0xEA]); // LDA $0300; NOP
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "apple3",
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["program"] = program,
+                ["loadAddress"] = 0x0200,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            const System.Reflection.BindingFlags flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+
+            object session = typeof(DapTestClient).GetField("_session", flags)?.GetValue(client)
+                ?? throw new AssertFailedException("No debug session.");
+
+            Apple3DebugTarget target = typeof(DebugSession).GetField("_target", flags)?.GetValue(session) as Apple3DebugTarget
+                ?? throw new AssertFailedException("No Apple III target.");
+
+            Apple3Bus bus = target.Machine.Bus;
+            bus.Write(0xFFDF, (byte)(Apple3Bus.IoEnable | Apple3Bus.RomEnable | 0x02 | (enabled ? Apple3Bus.NmiEnable : 0)));
+            bus.Write(0xFFD3, 0xFF);
+            bus.Write(0xFFEF, 0x40);
+            bus.Write(0xFFE3, 0xFF);
+            bus.Write(0xFFEF, 0x00);
+            bus.AppleIIMode.Should().BeTrue();
+            target.Load(0x0200, [0xAD, 0x00, 0x03, 0xEA]);
+            target.Load(0x0300, [0x5A]);
+            target.ProgramCounter = 0x0200;
+
+            JsonObject watch = client.Request("setDataBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["dataId"] = "mem:0201:1", ["accessType"] = "read" })
+            });
+
+            int watchId = watch["breakpoints"]?[0]?["id"]?.GetValue<int>()
+                ?? throw new AssertFailedException("No memory watchpoint ID.");
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            NoteReadWhileStopped(session, target, 0x0201);
+            client.Request("retro/reset", []);
+            client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("data breakpoint");
+            stop["hitBreakpointIds"]?.AsArray().Select(id => id?.GetValue<int>()).Should().ContainSingle().Which.Should().Be(watchId);
+            client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference").Should().Be("0x0203");
+            client.Request("evaluate", new() { ["expression"] = "A" }).String("result").Should().StartWith("$5A");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
+    ///  Stepping the held Apple stops at its first instruction's end, even if it runs beside an LDIR handoff.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void SteppingHeldAppleStopsAfterItsFirstInstruction()
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(program, [0xA9, 0x00, 0x8D, 0x00, 0xC4, 0xEA, 0xA9, 0x5A, 0x4C, 0x08, 0x02]);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "apple2",
+                ["model"] = "iiplus",
+                ["controllers"] = false,
+                ["softCard"] = 4,
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["program"] = program,
+                ["loadAddress"] = 0x0200,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            // LD HL,$2000; LD DE,$E400; LD BC,2; LDIR; HALT
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "z80:0x0000",
+                ["data"] = Convert.ToBase64String([0x21, 0x00, 0x20, 0x11, 0x00, 0xE4, 0x01, 0x02, 0x00, 0xED, 0xB0, 0x76])
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "z80:0x2000", ["data"] = Convert.ToBase64String([0x42, 0x43])
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            for (int step = 0; step < 2; step++)
+            {
+                client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+                client.Event("stopped").String("reason").Should().Be("step");
+            }
+
+            for (int step = 0; step < 3; step++)
+            {
+                client.Request("stepIn", new() { ["threadId"] = 4, ["granularity"] = "instruction" });
+                client.Event("stopped").String("reason").Should().Be("step");
+            }
+
+            client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("step");
+            stop.Int("threadId").Should().Be(1);
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1 })
+                .String("memoryReference").Should().Be("0x0206");
+
+            client.Request("evaluate", new() { ["expression"] = "A", ["frameId"] = 1 })
                 .String("result").Should().StartWith("$0");
         }
         finally
@@ -2575,6 +2957,31 @@ public class DebugTargetStopTests
         untraced.Bus.Write(0x0000, 0x02);
         Action run = () => new Apple1DebugTarget(untraced).RunCycles(100);
         run.Should().Throw<InvalidOperationException>().WithMessage("CPU stopped: Jammed.");
+    }
+
+    // These machines have no beam breakpoint. Stop just after a read and record the actual bus cycle.
+    private static void NoteReadWhileStopped(object session, IDebugTarget target, ushort address)
+    {
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+
+        object hits = typeof(DebugSession).GetField("_dataHits", flags)?.GetValue(session)
+            ?? throw new AssertFailedException("No data hit list.");
+
+        System.Reflection.MethodInfo note = typeof(DebugSession).GetMethod("Watch", flags)
+            ?? throw new AssertFailedException("No data watch method.");
+
+        bool read = false;
+        for (int cycle = 0; cycle < 100 && !read; cycle++)
+        {
+            target.StepCycle();
+            ProcessorCycle last = target.LastCycle;
+            read = last.Operation == BusOperation.Read && last.Address == address && !last.IsStalled && !last.IsOpcodeFetch;
+            if (read) { note.Invoke(session, [last, null, hits]); }
+        }
+
+        read.Should().BeTrue();
+        target.IsInstructionBoundary.Should().BeFalse();
     }
 
     // An Apple-1 with blank ROMs, whose reset vector is $0000.

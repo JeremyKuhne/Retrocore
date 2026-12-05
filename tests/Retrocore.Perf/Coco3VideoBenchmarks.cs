@@ -22,9 +22,10 @@ public class Coco3VideoBenchmarks
     private byte[] _frame = [];
 
     /// <summary>
-    ///  Gets or sets what is shown: <c>gime</c>, <c>text</c> or <c>pmode4</c>.
+    ///  Gets or sets what is shown: <c>gime</c>, <c>text</c> or <c>pmode4</c>, or <c>splits</c>, the GIME's
+    ///  graphics with a palette write in the middle of every line.
     /// </summary>
-    [Params("gime", "text", "pmode4")]
+    [Params("gime", "text", "pmode4", "splits")]
     public string Mode { get; set; } = "gime";
 
     /// <summary>
@@ -45,7 +46,8 @@ public class Coco3VideoBenchmarks
 
         new Random(3).NextBytes(machine.Bus.Ram);
         CocoGime gime = machine.Bus.Gime ?? throw new InvalidOperationException("A CoCo 3 has a GIME.");
-        gime.Write(0xFF90, Mode == "gime" ? (byte)0 : (byte)0x80);
+        bool compatible = Mode is "text" or "pmode4";
+        gime.Write(0xFF90, compatible ? (byte)0x80 : (byte)0);
         Pia6821 pia = machine.Bus.Pia1;
         pia.Write(3, 0);
         pia.Write(2, 0xF8);
@@ -66,16 +68,26 @@ public class Coco3VideoBenchmarks
         _video = video;
         video.Reset();
         ScanField();
+        if (Mode == "splits")
+        {
+            // A field with a palette write through the bus 60 units into each line, so every line draws twice.
+            for (int line = 0; line < CocoTiming.Coco3LinesPerField; line++)
+            {
+                machine.Bus.Tick(60);
+                machine.Bus.Write(0xFFB0, (byte)(line & 0x3F));
+                machine.Bus.Tick(CocoTiming.UnitsPerLine - 60);
+            }
+        }
     }
 
     /// <summary>
-    ///  Scans a field's 262 lines through the bus, a time unit at a time, the units of a fast CPU's cycles.
+    ///  Scans a field's 263 lines through the bus, a time unit at a time, the units of a fast CPU's cycles.
     /// </summary>
     [Benchmark]
     public void ScanField()
     {
         CocoBus bus = _bus ?? throw new InvalidOperationException("Not set up.");
-        for (int unit = 0; unit < CocoTiming.UnitsPerLine * CocoTiming.LinesPerField; unit++) { bus.Tick(1); }
+        for (int unit = 0; unit < CocoTiming.UnitsPerLine * CocoTiming.Coco3LinesPerField; unit++) { bus.Tick(1); }
     }
 
     /// <summary>

@@ -2113,7 +2113,7 @@ internal sealed partial class DebugSession
 
         // Stepping out of a macro body leaves its invocation; anywhere else it returns from the current call.
         bool inMacro = shown is { Length: > 1 };
-        var returnTarget = outOf && !inMacro ? cpu.CallStack.ReturnTarget() : null;
+        var returnTarget = outOf && !inMacro ? cpu.CallStack.TrackedReturnTarget() : null;
         if (outOf && !inMacro && returnTarget is null)
         {
             throw new InvalidOperationException("No tracked caller is available for step out.");
@@ -2199,7 +2199,7 @@ internal sealed partial class DebugSession
             if (outOf && !inMacro && cpu.CallStack.ResetCount != stackReset)
             {
                 lostCaller = returnTarget is { } tracked
-                    && !cpu.CallStack.HasReturnTarget(tracked.Address, tracked.StackPointer);
+                    && !cpu.CallStack.HasReturnTarget(tracked.Identity);
 
                 stackReset = cpu.CallStack.ResetCount;
             }

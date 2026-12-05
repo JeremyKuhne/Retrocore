@@ -140,6 +140,95 @@ public class DebugTargetStopTests
     }
 
     /// <summary>
+    ///  Step out stops when deep recursion evicts its tracked caller rather than running to an unrelated breakpoint.
+    /// </summary>
+    /// <param name="machine">The CPU and machine.</param>
+    /// <param name="recursive">Whether the selected caller is itself a recursive call.</param>
+    /// <param name="breakpoint">Whether a breakpoint also fires as the caller is evicted.</param>
+    [TestMethod]
+    [DataRow("apple2", false, false)]
+    [DataRow("apple2", true, false)]
+    [DataRow("apple2", true, true)]
+    [DataRow("coco", false, false)]
+    [DataRow("coco", true, false)]
+    [DataRow("trs80-model1", false, false)]
+    [DataRow("trs80-model1", true, false)]
+    [DataRow("trs80-model1", true, true)]
+    [DataRow("altair", false, false)]
+    [DataRow("altair", true, false)]
+    [Timeout(30000)]
+    public void SteppingOutStopsWhenRecursionEvictsTheCaller(string machine, bool recursive, bool breakpoint)
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            bool apple = machine == "apple2";
+            bool coco = machine == "coco";
+            int address = apple || coco ? 0x0200 : 0x8000;
+            byte[] setup = apple
+                ? [0xA2, 0xFF, 0x9A, 0x20, 0x10, 0x02, 0xEA]
+                : coco
+                    ? [0x10, 0xCE, 0x3F, 0xFF, 0xBD, 0x02, 0x10, 0x12]
+                    : [0x31, 0x00, 0x90, 0xCD, 0x10, 0x80, 0x00];
+
+            byte[] call = apple ? [0x20, 0x10, 0x02] : coco ? [0xBD, 0x02, 0x10] : [0xCD, 0x10, 0x80];
+            byte[] code = new byte[0x13];
+            setup.CopyTo(code, 0);
+            call.CopyTo(code, 0x10);
+            File.WriteAllBytes(program, code);
+
+            JsonObject launch = new()
+            {
+                ["machine"] = machine,
+                ["program"] = program,
+                ["loadAddress"] = address,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            };
+
+            if (apple)
+            {
+                launch["model"] = "iiplus";
+                launch["controllers"] = false;
+                launch["sound"] = "off";
+            }
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", launch);
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            int steps = (apple ? 3 : 2) + (recursive ? 1 : 0);
+            for (int step = 0; step < steps; step++)
+            {
+                client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+                client.Event("stopped").String("reason").Should().Be("step");
+            }
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject
+                {
+                    ["instructionReference"] = $"0x{address + 0x10:X4}",
+                    ["hitCondition"] = breakpoint ? apple ? "128" : "256" : apple ? "140" : "260"
+                })
+            });
+
+            client.Request("stepOut", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be(breakpoint ? "instruction breakpoint" : "step");
+            if (!breakpoint) { stop.String("description").Should().Contain("call stack"); }
+            int stack = (apple ? 0xFD : coco ? 0x3DFD : 0x8DFE) - (recursive ? 2 : 0);
+            client.Request("evaluate", new() { ["expression"] = apple || coco ? "S" : "SP" })
+                .String("result").Should().StartWith($"${stack:X} ");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
     ///  Replacing a stack-derived register with an unrelated value still starts a new stack.
     /// </summary>
     /// <param name="machine">The CPU and register used for the stack switch.</param>

@@ -24,7 +24,8 @@ internal sealed class M6809CallStack : IDebugCallStack
     private const int RegisterPc = 9;
 
     private readonly IDebugMemory _memory;
-    private readonly List<(DebugFrame Caller, ushort Return, int Stack, int Base, bool Interrupt, bool Visible)> _calls = [];
+    private readonly List<(DebugFrame Caller, ushort Return, int Stack, int Base, bool Interrupt, bool Visible, ulong Identity)> _calls = [];
+    private ulong _nextIdentity;
     private int _stack = -1;
     private int _visibleCalls;
     private int _stackBases;
@@ -165,24 +166,28 @@ internal sealed class M6809CallStack : IDebugCallStack
     }
 
     /// <inheritdoc/>
-    public (ushort Address, int StackPointer)? ReturnTarget()
+    public (ushort Address, int StackPointer)? ReturnTarget() =>
+        TrackedReturnTarget() is { } target ? (target.Address, target.StackPointer) : null;
+
+    /// <inheritdoc/>
+    public (ushort Address, int StackPointer, ulong Identity)? TrackedReturnTarget()
     {
         Prune();
         for (int i = _calls.Count - 1; i >= 0; i--)
         {
-            if (_calls[i].Visible) { return (_calls[i].Return, _calls[i].Caller.StackPointer); }
+            if (_calls[i].Visible) { return (_calls[i].Return, _calls[i].Caller.StackPointer, _calls[i].Identity); }
         }
 
         return null;
     }
 
     /// <inheritdoc/>
-    public bool HasReturnTarget(ushort address, int stackPointer)
+    public bool HasReturnTarget(ulong identity)
     {
         Prune();
         foreach (var call in _calls)
         {
-            if (call.Return == address && call.Caller.StackPointer == stackPointer) { return true; }
+            if (call.Identity == identity) { return true; }
         }
 
         return false;
@@ -438,11 +443,12 @@ internal sealed class M6809CallStack : IDebugCallStack
     {
         if (_calls.Count == MaximumCalls)
         {
+            ResetCount++;
             if (_calls[0].Visible) { _visibleCalls--; }
             _calls.RemoveAt(0);
         }
 
-        _calls.Add((caller, returnAddress, stack, stackBase, interrupt, true));
+        _calls.Add((caller, returnAddress, stack, stackBase, interrupt, true, _nextIdentity++));
         _visibleCalls++;
     }
 

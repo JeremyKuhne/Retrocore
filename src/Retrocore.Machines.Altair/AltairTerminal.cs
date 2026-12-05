@@ -11,6 +11,18 @@ namespace Retrocore.Machines.Altair;
 /// </summary>
 public sealed class AltairTerminal : SerialTerminal
 {
+    /// <inheritdoc cref="SerialTerminal.Columns"/>
+    public new const int Columns = SerialTerminal.Columns;
+
+    /// <inheritdoc cref="SerialTerminal.Rows"/>
+    public new const int Rows = SerialTerminal.Rows;
+
+    /// <inheritdoc cref="SerialTerminal.LinesPerRow"/>
+    public new const int LinesPerRow = SerialTerminal.LinesPerRow;
+
+    /// <inheritdoc cref="SerialTerminal.PixelsPerCharacter"/>
+    public new const int PixelsPerCharacter = SerialTerminal.PixelsPerCharacter;
+
     /// <summary>
     ///  Connects the terminal to the serial board.
     /// </summary>

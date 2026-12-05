@@ -401,6 +401,54 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
+    ///  An NMI restores a stack-derived X after its handler has changed it.
+    /// </summary>
+    [TestMethod]
+    public void M6800NmiRestoresStackDerivedIndex()
+    {
+        byte[] prom = new byte[256];
+        prom[0xFC] = 0x02;
+        prom[0xFD] = 0x20;
+        prom[0xFE] = 0x02;
+        Osi400M6800Machine machine = new(new(), new(prom));
+        while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
+        machine.Bus.Load(0x0200, [0x8E, 0x03, 0xFF, 0xBD, 0x02, 0x10, 0x01]);
+        machine.Bus.Load(0x0210, [0x30, 0x09, 0x09, 0x35, 0x08, 0x08, 0x35, 0x39]);
+        machine.Bus.Load(0x0220, [0xCE, 0x02, 0x50, 0x3B]);
+        using Osi400M6800DebugTarget target = new(machine, "", "", 0xFF00, new Dictionary<string, long>());
+
+        for (int step = 0; step < 4; step++) { Advance(); }
+        target.StepCycle();
+        machine.Processor.Signals |= M6800Signals.NonMaskableInterrupt;
+        Advance();
+        Advance();
+        target.ProgramCounter.Should().Be(0x0220);
+        machine.Processor.Signals &= ~M6800Signals.NonMaskableInterrupt;
+        Advance();
+        Advance();
+        target.ProgramCounter.Should().Be(0x0213);
+        target.CallStack.Depth().Should().Be(1);
+        ulong reset = target.CallStack.ResetCount;
+        Advance();
+        target.CallStack.ResetCount.Should().Be(reset);
+        target.CallStack.Depth().Should().Be(1);
+        for (int step = 0; step < 4; step++) { Advance(); }
+        target.ProgramCounter.Should().Be(0x0206);
+        target.CallStack.Depth().Should().Be(0);
+
+        void Advance()
+        {
+            for (int cycle = 0; cycle < 64; cycle++)
+            {
+                target.StepCycle();
+                if (target.IsInstructionBoundary) { return; }
+            }
+
+            throw new AssertFailedException("The instruction or interrupt did not finish.");
+        }
+    }
+
+    /// <summary>
     ///  Indexed and extended calls both check the documented contract of the routine they actually enter.
     /// </summary>
     /// <param name="call">The call instruction.</param>
@@ -510,6 +558,346 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
+    ///  Restoring S after temporary pushes keeps a call or interrupt frame for step out.
+    /// </summary>
+    /// <param name="frame">The frame and restoration instruction.</param>
+    [TestMethod]
+    [DataRow("jsr-transfer")]
+    [DataRow("jsr-partial")]
+    [DataRow("jsr-lds")]
+    [DataRow("jsr-allocate")]
+    [DataRow("jsr-spill")]
+    [DataRow("swi-transfer")]
+    [DataRow("swi-lds")]
+    [Timeout(30000)]
+    public void M6800StepOutKeepsRestoredFrame(string frame)
+    {
+        bool interrupt = frame.StartsWith("swi", StringComparison.Ordinal);
+        string monitor = Path.Join(_folder, "stack-restore-monitor.bin");
+        byte[] prom = new byte[256];
+        prom[0xFA] = 0x02;
+        prom[0xFB] = 0x10;
+        prom[0xFE] = 0x02;
+        File.WriteAllBytes(monitor, prom);
+
+        string program = Path.Join(_folder, "stack-restore.bin");
+        byte[] start = interrupt
+            ? [0x8E, 0x03, 0xFF, 0x3F, 0x01]
+            : [0x8E, 0x03, 0xFF, 0xBD, 0x02, 0x10, 0x01];
+
+        byte[] routine = frame switch
+        {
+            "jsr-transfer" => [0x30, 0x36, 0x35, 0x39], // TSX; PSHA; TXS; RTS
+            "jsr-partial" => [0x36, 0x30, 0x36, 0x35, 0x32, 0x39], // PSHA; TSX; PSHA; TXS; PULA; RTS
+            "jsr-lds" => [0x36, 0x36, 0x8E, 0x03, 0xFD, 0x39],
+            "jsr-allocate" => [0x30, 0x09, 0x35, 0x08, 0x35, 0x39],
+            "jsr-spill" => [0x34, 0x34, 0x30, 0x09, 0x09, 0xFF, 0x03, 0xFC, 0xCE, 0, 0, 0xFE, 0x03, 0xFC,
+                0x35, 0x08, 0x08, 0x35, 0x31, 0x31, 0x39],
+            "swi-transfer" => [0x30, 0x36, 0x35, 0x3B],
+            "swi-lds" => [0x36, 0x36, 0x8E, 0x03, 0xF8, 0x3B],
+            _ => throw new AssertFailedException("Unexpected frame.")
+        };
+
+        byte[] code = new byte[0x10 + routine.Length];
+        start.CopyTo(code, 0);
+        routine.CopyTo(code, 0x10);
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["monitorRom"] = monitor,
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        Step(client, "stepIn").String("reason").Should().Be("step");
+        Step(client, "stepIn").String("reason").Should().Be("step");
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
+        JsonObject stopped = Step(client, "stepOut");
+        stopped.String("reason").Should().Be("step");
+        stopped.String("description").Should().BeNull();
+        Pc(client).Should().Be(interrupt ? "0x0204" : "0x0206");
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+    }
+
+    /// <summary>
+    ///  An interrupt handler may change X, but RTI restores the stack-derived X saved by SWI or WAI.
+    /// </summary>
+    /// <param name="wait">Whether an IRQ wakes WAI instead of entering through SWI.</param>
+    /// <param name="replace">Whether the handler replaces the saved X value.</param>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    [Timeout(30000)]
+    public void M6800InterruptRestoresStackDerivedIndex(bool wait, bool replace)
+    {
+        string monitor = Path.Join(_folder, "index-interrupt-monitor.bin");
+        byte[] prom = new byte[256];
+        prom[0xF8] = 0x02;
+        prom[0xF9] = 0x20;
+        prom[0xFA] = 0x02;
+        prom[0xFB] = 0x20;
+        prom[0xFE] = 0x02;
+        File.WriteAllBytes(monitor, prom);
+
+        string program = Path.Join(_folder, "index-interrupt.bin");
+        byte[] code = new byte[0x2A];
+        byte[] start =
+        [
+            0x8E, 0x03, 0xFF,             // LDS #$03FF
+            0x86, 0x95, 0xB7, 0xFC, 0x00, // Enable receive IRQ
+            0x0E,                         // CLI
+            0xBD, 0x02, 0x10,             // JSR $0210
+            0x01                          // NOP
+        ];
+
+        byte[] routine =
+        [
+            0x30, 0x09, 0x09,                // TSX; DEX; DEX
+            wait ? (byte)0x3E : (byte)0x3F, // WAI or SWI
+            0x35, 0x08, 0x08, 0x35, 0x39   // TXS; INX; INX; TXS; RTS
+        ];
+
+        byte[] handler = replace
+            ? [0xCE, 0x02, 0x50, 0xFF, 0x03, 0xFA, 0xB6, 0xFC, 0x01, 0x3B] // LDX #$0250; STX $03FA; LDAA $FC01; RTI
+            : [0xCE, 0x02, 0x50, 0xB6, 0xFC, 0x01, 0x3B];                   // LDX #$0250; LDAA $FC01; RTI
+
+        start.CopyTo(code, 0);
+        routine.CopyTo(code, 0x10);
+        handler.CopyTo(code, 0x20);
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["monitorRom"] = monitor,
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        RunUntilAddress(client, 0x0210);
+        for (int step = 0; step < 4; step++) { Step(client, "stepIn").String("reason").Should().Be("step"); }
+        if (wait) { RunUntilAddress(client, 0x0220, "K"); }
+        else { Pc(client).Should().Be("0x0220"); }
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(3);
+
+        Step(client, "stepOut").String("description").Should().BeNull();
+        Pc(client).Should().Be("0x0214");
+        JsonObject stopped = Step(client, "stepOut");
+        if (replace)
+        {
+            stopped.String("description").Should().Contain("call stack");
+            Pc(client).Should().Be("0x0215");
+        }
+        else
+        {
+            stopped.String("description").Should().BeNull();
+            Pc(client).Should().Be("0x020C");
+        }
+
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+    }
+
+    /// <summary>
+    ///  Loading S inside an interrupt's frame is not a restoration, even if its return word is still intact.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void M6800StackRestoreMustNotPassInterruptFrameBase()
+    {
+        string monitor = Path.Join(_folder, "stack-overshoot-monitor.bin");
+        byte[] prom = new byte[256];
+        prom[0xFA] = 0x02;
+        prom[0xFB] = 0x10;
+        prom[0xFE] = 0x02;
+        File.WriteAllBytes(monitor, prom);
+
+        string program = Path.Join(_folder, "stack-overshoot.bin");
+        byte[] code = new byte[0x16];
+        byte[] start = [0x8E, 0x03, 0xFF, 0x3F, 0x01];
+        byte[] handler = [0x36, 0x36, 0x8E, 0x03, 0xFA, 0x01];
+        start.CopyTo(code, 0);
+        handler.CopyTo(code, 0x10);
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["monitorRom"] = monitor,
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        Step(client, "stepIn");
+        Step(client, "stepIn");
+        JsonObject stopped = Step(client, "stepOut");
+        stopped.String("reason").Should().Be("step");
+        stopped.String("description").Should().Contain("call stack");
+        Pc(client).Should().Be("0x0215");
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+    }
+
+    /// <summary>
+    ///  Restoring an inner call's stack preserves its outer caller as each routine returns.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void M6800RestoredInnerFrameKeepsTheOuterCaller()
+    {
+        string program = Path.Join(_folder, "nested-stack-restore.bin");
+        byte[] code = new byte[0x24];
+        byte[] start = [0x8E, 0x03, 0xFF, 0xBD, 0x02, 0x10, 0x01];
+        byte[] outer = [0xBD, 0x02, 0x20, 0x39];
+        byte[] inner = [0x30, 0x36, 0x35, 0x39];
+        start.CopyTo(code, 0);
+        outer.CopyTo(code, 0x10);
+        inner.CopyTo(code, 0x20);
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        for (int step = 0; step < 3; step++) { Step(client, "stepIn"); }
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(3);
+        Step(client, "stepOut").String("description").Should().BeNull();
+        Pc(client).Should().Be("0x0213");
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
+        Step(client, "stepOut").String("description").Should().BeNull();
+        Pc(client).Should().Be("0x0206");
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+    }
+
+    /// <summary>
+    ///  Discarding an inner call's return retains the outer caller and does not interrupt an outer step out.
+    /// </summary>
+    /// <param name="fromOuter">Whether step out starts before the inner call.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    [Timeout(30000)]
+    public void M6800DiscardedInnerFrameKeepsTheOuterCaller(bool fromOuter)
+    {
+        string program = Path.Join(_folder, "nested-stack-discard.bin");
+        byte[] code = new byte[0x22];
+        byte[] start = [0x8E, 0x03, 0xFF, 0xBD, 0x02, 0x10, 0x01];
+        byte[] outer = [0x30, 0xBD, 0x02, 0x20, 0x39];
+        byte[] inner = [0x35, 0x39];
+        start.CopyTo(code, 0);
+        outer.CopyTo(code, 0x10);
+        inner.CopyTo(code, 0x20);
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        for (int step = 0; step < (fromOuter ? 3 : 4); step++) { Step(client, "stepIn"); }
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(fromOuter ? 2 : 3);
+        JsonObject stopped = Step(client, "stepOut");
+        stopped.String("reason").Should().Be("step");
+        if (!fromOuter)
+        {
+            stopped.String("description").Should().Contain("call stack");
+            Pc(client).Should().Be("0x0221");
+            client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(2);
+            stopped = Step(client, "stepOut");
+        }
+
+        stopped.String("reason").Should().Be("step");
+        stopped.String("description").Should().BeNull();
+        Pc(client).Should().Be("0x0206");
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A rewritten return may still restore local stack space, but an actual stack replacement stops the step.
+    /// </summary>
+    /// <param name="nested">Whether an outer caller remains.</param>
+    /// <param name="replace">Whether to switch stacks instead of restoring the saved one.</param>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [Timeout(30000)]
+    public void M6800StepOutAfterRewritingAndRestoringTheStack(bool nested, bool replace)
+    {
+        string program = Path.Join(_folder, "rewritten-stack.bin");
+        byte[] code = new byte[0x30];
+        byte[] start = [0x8E, 0x03, 0xFF, 0xBD, 0x02, 0x10, 0x01, 0x01];
+        byte[] outer = [0xBD, 0x02, 0x20, 0x01, 0x01, 0x39];
+        byte[] inner = replace
+            ? [0x30, 0x36, 0x86, 0x07, 0xB7, 0x03, 0xFF, 0xCE, 0x03, 0x01, 0x35, 0x39]
+            : [0x30, 0x36, 0x86, nested ? (byte)0x14 : (byte)0x07, 0xB7, 0x03, nested ? (byte)0xFD : (byte)0xFF, 0x35, 0x39];
+
+        start.CopyTo(code, 0);
+        if (nested) { outer.CopyTo(code, 0x10); }
+        inner.CopyTo(code, nested ? 0x20 : 0x10);
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        for (int step = 0; step < (nested ? 3 : 2); step++) { Step(client, "stepIn"); }
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(nested ? 3 : 2);
+        JsonObject stopped = Step(client, "stepOut");
+        stopped.String("reason").Should().Be("step");
+        if (replace)
+        {
+            stopped.String("description").Should().Contain("call stack");
+            Pc(client).Should().Be("0x021B");
+            return;
+        }
+
+        stopped.String("description").Should().BeNull();
+        Pc(client).Should().Be(nested ? "0x0214" : "0x0207");
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(nested ? 2 : 1);
+        if (nested)
+        {
+            Step(client, "stepOut").String("description").Should().BeNull();
+            Pc(client).Should().Be("0x0206");
+            client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+        }
+    }
+
+    /// <summary>
     ///  A stack transfer or load abandons the tracked caller, whether stepped into or out of.
     /// </summary>
     /// <param name="transfer">Whether the stack is changed by TXS rather than LDS.</param>
@@ -556,6 +944,47 @@ public sealed class Osi400DebugTargetTests
         stopped.String("reason").Should().Be("step");
         if (outOf) { stopped.String("description").Should().Contain("call stack"); }
         Pc(client).Should().Be(transfer ? "0x0211" : "0x0213");
+        client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
+    }
+
+    /// <summary>
+    ///  Replacing X or its saved memory value makes a later TXS a stack switch, not a local allocation.
+    /// </summary>
+    /// <param name="spill">Whether the replacement is made in a spilled word.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    [Timeout(30000)]
+    public void M6800ReplacedStackIndexStartsANewStack(bool spill)
+    {
+        string program = Path.Join(_folder, "replaced-stack-index.bin");
+        byte[] start = [0x8E, 0x03, 0xFF, 0xBD, 0x02, 0x10, 0x01];
+        byte[] routine = spill
+            ? [0x34, 0x34, 0x30, 0x09, 0x09, 0xFF, 0x03, 0xFC, 0xCE, 0x03, 0xE0, 0xFF, 0x03, 0xFC,
+                0xCE, 0, 0, 0xFE, 0x03, 0xFC, 0x35, 0x39]
+            : [0x30, 0xCE, 0x03, 0xE0, 0x35, 0x39];
+
+        byte[] code = new byte[0x10 + routine.Length];
+        start.CopyTo(code, 0);
+        routine.CopyTo(code, 0x10);
+        File.WriteAllBytes(program, code);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        Step(client, "stepIn");
+        Step(client, "stepIn");
+        JsonObject stopped = Step(client, "stepOut");
+        stopped.String("description").Should().Contain("call stack");
+        Pc(client).Should().Be(spill ? "0x0225" : "0x0215");
         client.Request("stackTrace", new() { ["threadId"] = 1 }).Int("totalFrames").Should().Be(1);
     }
 

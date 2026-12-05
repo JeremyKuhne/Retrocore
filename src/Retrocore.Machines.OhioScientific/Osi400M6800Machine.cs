@@ -15,7 +15,6 @@ namespace Retrocore.Machines.OhioScientific;
 public sealed class Osi400M6800Machine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<Osi400MemoryArea>();
-    private bool _irq;
 
     /// <summary>
     ///  Constructs a machine and starts its reset sequence.
@@ -69,13 +68,12 @@ public sealed class Osi400M6800Machine : IMachine, IMachineClock, IMachineLifecy
     public void StepCycle()
     {
         bool irq = Bus.Interrupt;
-        if (irq != _irq)
+        M6800Signals signals = Processor.Signals;
+        if (irq != ((signals & M6800Signals.InterruptRequest) != 0))
         {
             Processor.Signals = irq
-                ? Processor.Signals | M6800Signals.InterruptRequest
-                : Processor.Signals & ~M6800Signals.InterruptRequest;
-
-            _irq = irq;
+                ? signals | M6800Signals.InterruptRequest
+                : signals & ~M6800Signals.InterruptRequest;
         }
 
         Processor.StepCycle();

@@ -837,8 +837,10 @@ sustained active-device controls rather than idle BASIC alone.
 
 The shared debugger changes trigger a refresh assessment. A full corpus candidate trained on the earlier
 `14436205` source, SHA-256 `AB8E509BD03AAA739C4354630ECCEF29284A56FD7A00E31BB96568763302F90B`, predates the
-handoff fixes and was not promoted. The later LDIR handoff and pending-watch fixes in `ebe390ba`, and the
-subsequent step-out stack-reset and held-fetch handling, changed the debug host again; no final-source candidate was accepted.
+handoff fixes and was not promoted. The later LDIR handoff and pending-watch fixes in `ebe390ba`, subsequent
+step-out stack restoration, tracked local allocation and nested-frame handling, held-fetch handling, SoftCard
+reset and wait fixes, one-cycle handoffs, and register-provenance and boundary checks changed the debug host
+again; no final-source candidate was accepted.
 The bundled profile and provenance remain unchanged; its SHA-256 is
 `0F85912BAC4792BDB60E5957481CBA8EFAA0106C0A954EF036778D439D1E12C7`.
 
@@ -849,10 +851,12 @@ times normal speed, with 0, 1 and 1 audio underruns; the new build ran at 1.000,
 0 and 1 underruns. Earlier unpinned new-build runs also had underruns. The shared machine's variation means
 these smoke runs do not establish normal-speed audio acceptance or a performance difference.
 
-The Release suite and the separately enabled 67 ZEXDOC cases passed, but the NEWDOS/80 disk fixture was
-missing. A final-source candidate, the required same-source old/new product matrix, and the remaining native
-graphics, disk and active-audio acceptance checks were not completed. Repeat those gates on a suitable
-machine before accepting a refreshed profile.
+The earlier Release suite and the separately enabled 67 ZEXDOC cases passed, but the NEWDOS/80 disk fixture was
+missing. A later debugger-branch run passed all 67 enabled ZEXDOC cases, the NEWDOS/80 JV1 and JV3 boot tests,
+and the TRS-80 DAP boot using external fixtures; the independent MAME comparison was skipped because MAME was
+unavailable. A final-source candidate, the required same-source old/new product matrix, and the remaining native
+graphics, disk and active-audio acceptance checks were not completed. Repeat those gates on a suitable machine
+before accepting a refreshed profile.
 
 #### Media-speed change: staged PGO refresh
 

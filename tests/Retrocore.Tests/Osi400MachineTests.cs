@@ -198,8 +198,11 @@ public sealed class Osi400MachineTests
     /// <summary>
     ///  A real 6502 interrupt handler receives an ACIA character and clears the request by reading the data.
     /// </summary>
+    /// <param name="restore">Whether to restore CPU state after the ACIA has asserted IRQ.</param>
     [TestMethod]
-    public void SerialReceiveInterruptReachesThe6502()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void SerialReceiveInterruptReachesThe6502(bool restore)
     {
         byte[] prom = new byte[256];
         byte[] start =
@@ -219,7 +222,17 @@ public sealed class Osi400MachineTests
         prom[0xFF] = 0xFE;
         Osi400Machine machine = new(new(), new(prom));
         machine.Run(100);
+        var snapshot = machine.Processor.CaptureState();
         machine.Terminal.Type((byte)'K');
+        if (restore)
+        {
+            for (int cycle = 0; cycle < 5_000 && !machine.Bus.Interrupt; cycle++) { machine.StepCycle(); }
+            machine.Bus.Interrupt.Should().BeTrue();
+            machine.StepCycle();
+            machine.Processor.Signals.Should().HaveFlag(ProcessorSignals.InterruptRequest);
+            machine.Processor.RestoreState(snapshot);
+        }
+
         machine.Run(5_000);
         machine.Bus.Peek(0x0200).Should().Be((byte)'K');
         machine.Bus.Interrupt.Should().BeFalse();
@@ -228,8 +241,11 @@ public sealed class Osi400MachineTests
     /// <summary>
     ///  The MC6800 also services an ACIA receive interrupt through its own vector and stack.
     /// </summary>
+    /// <param name="restore">Whether to restore CPU state after the ACIA has asserted IRQ.</param>
     [TestMethod]
-    public void SerialReceiveInterruptReachesTheM6800()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void SerialReceiveInterruptReachesTheM6800(bool restore)
     {
         byte[] prom = new byte[256];
         byte[] start =
@@ -249,10 +265,60 @@ public sealed class Osi400MachineTests
         prom[0xFF] = 0x00;
         Osi400M6800Machine machine = new(new(), new(prom));
         machine.Run(100);
+        var snapshot = machine.Processor.CaptureState();
         machine.Terminal.Type((byte)'K');
+        if (restore)
+        {
+            for (int cycle = 0; cycle < 5_000 && !machine.Bus.Interrupt; cycle++) { machine.StepCycle(); }
+            machine.Bus.Interrupt.Should().BeTrue();
+            machine.StepCycle();
+            machine.Processor.Signals.Should().HaveFlag(M6800Signals.InterruptRequest);
+            machine.Processor.RestoreState(snapshot);
+        }
+
         machine.Run(5_000);
         machine.Bus.Peek(0x0200).Should().Be((byte)'K');
         machine.Bus.Interrupt.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  Restoring an asserted CPU IRQ does not keep it high after the peripheral releases it.
+    /// </summary>
+    [TestMethod]
+    public void Restored6502IrqFollowsThePeripheral()
+    {
+        Osi400Machine machine = NewMachine();
+        machine.Bus.Write(0xFC00, 0x95);
+        machine.Bus.Acia.Receive((byte)'K');
+        machine.Processor.Signals |= ProcessorSignals.NonMaskableInterrupt;
+        machine.StepCycle();
+        var snapshot = machine.Processor.CaptureState();
+        machine.Bus.Read(0xFC01);
+        machine.StepCycle();
+        machine.Processor.RestoreState(snapshot);
+        machine.StepCycle();
+        machine.Processor.Signals.Should().NotHaveFlag(ProcessorSignals.InterruptRequest);
+        machine.Processor.Signals.Should().HaveFlag(ProcessorSignals.NonMaskableInterrupt);
+    }
+
+    /// <summary>
+    ///  The 6800 IRQ line likewise follows the peripheral after a CPU-state restore.
+    /// </summary>
+    [TestMethod]
+    public void RestoredM6800IrqFollowsThePeripheral()
+    {
+        Osi400M6800Machine machine = new(new(), new(new byte[256]));
+        machine.Bus.Write(0xFC00, 0x95);
+        machine.Bus.Acia.Receive((byte)'K');
+        machine.Processor.Signals |= M6800Signals.NonMaskableInterrupt;
+        machine.StepCycle();
+        var snapshot = machine.Processor.CaptureState();
+        machine.Bus.Read(0xFC01);
+        machine.StepCycle();
+        machine.Processor.RestoreState(snapshot);
+        machine.StepCycle();
+        machine.Processor.Signals.Should().NotHaveFlag(M6800Signals.InterruptRequest);
+        machine.Processor.Signals.Should().HaveFlag(M6800Signals.NonMaskableInterrupt);
     }
 
     /// <summary>

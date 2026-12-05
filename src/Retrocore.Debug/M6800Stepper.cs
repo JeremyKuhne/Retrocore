@@ -76,7 +76,7 @@ internal struct M6800Stepper<TCore> : IStepper where TCore : struct, IM6800Core
         {
             if (_started)
             {
-                Calls.Complete(M6800Frames.Of(_before), M6800Frames.Of(_core.Registers), _opcode, _interrupt, _waiting);
+                Calls.Complete(M6800Frames.Of(_before), M6800Frames.Of(_core.Registers), _opcode, _interrupt, _waiting, cycle);
             }
 
             _instruction = false;

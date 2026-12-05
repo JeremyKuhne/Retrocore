@@ -9,7 +9,7 @@ using Retrocore.Machines.Coco;
 namespace Retrocore.Perf;
 
 /// <summary>
-///  Measures the CoCo 3's video: scanning a field, which captures each line as the beam starts it, through the
+///  Measures the CoCo 3's video: scanning a field, which captures each line's picture as the beam reaches it, through the
 ///  bus's tick, which also steps the keyboard, cassette and sound; and drawing a scanned frame on composite. The
 ///  GIME shows 320 x 225 at 16 colors, alone or with a palette split in every line but the field's first, which
 ///  only drawing sees; the compatible mode's 32-column text; its 256-dot two-color graphics (PMODE 4); or the GIME's

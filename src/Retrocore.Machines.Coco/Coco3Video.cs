@@ -24,16 +24,20 @@ namespace Retrocore.Machines.Coco;
 ///   falls in.
 ///  </para>
 ///  <para>
-///   The compatible mode (INIT0 bit 7) is latched as each field starts. Each line is captured as it starts: its border,
-///   and in the body the GIME's video registers, PIA 1's VDG mode bits, the SAM's mode, the line within its character
-///   row, the bytes it shows, and the palette. Writes through the bus within a line that change a palette entry, the
-///   border ($FF9A) in the GIME's modes, or the color set (PIA 1's CSS bit) in the compatible mode, the writes gime.cpp
-///   records the line up to, are kept with the dot the beam reached, up to 32 a line, and show from there; gime.cpp
-///   places the border and the color set at the dot too, but a palette change at the start of the byte being fetched.
-///   Other registers, and changes past the 32nd, take effect at the next line's capture. That is this class's
-///   simplification: gime.cpp applies the GIME's mode, resolution and offset up to the start of the line's picture, the
-///   VDG's other mode bits back to the line's last recorded write, and $FF98's burst phase and monochrome bits to the
-///   whole frame. Colors are the palette's 6-bit values, shown as a composite or an RGB monitor would show them. The
+///   The compatible mode (INIT0 bit 7) and the video base ($FF9D-$FF9E) are latched as each field starts. Each line's
+///   border, palette and $FF98's burst phase and monochrome bits are captured as it starts, the bits with its color
+///   burst. A body line's picture is captured as it starts, 46 VDG clocks (23 units) after HS rises in the GIME's
+///   narrow modes, 30 in its wide ones and 33 in the compatible mode, as gime.cpp latches $FF98, $FF99 and $FF9F at the
+///   start of the line's active video: the GIME's mode, lines per row, resolution and horizontal offset, PIA 1's VDG
+///   mode bits, the SAM's mode, the line within its character row and the bytes it shows. A write through the bus
+///   whose cycle ends by then changes the line's picture, and a later one the next line's. In the compatible mode the
+///   line's border takes the VDG's mode its picture does, where gime.cpp takes the mode back to the line's last
+///   recorded write, and gime.cpp applies the burst phase and monochrome bits to the whole frame. Writes within a line
+///   that change a palette entry, the border ($FF9A) in the GIME's modes, or the color set (PIA 1's CSS bit) in the
+///   compatible mode, the writes gime.cpp records the line up to, are kept with the dot the beam reached, up to 32 a
+///   line, and show from there; gime.cpp places the border and the color set at the dot too, but a palette change at
+///   the start of the byte being fetched. Changes past the 32nd take effect at the next line. Colors are the palette's
+///   6-bit values, shown as a composite or an RGB monitor would show them. The
 ///   frame shows lines -4 to 244, the field before's last four and this field's to the retrace; its width is 640 dots
 ///   inside a 32-dot border. Wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) fill the 640 dots, and the
 ///   others, like the compatible modes, the middle 512.
@@ -60,6 +64,9 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private const int MaximumWrites = 32;
     private const int BorderWrite = 16;
     private const int ColorSetWrite = 17;
+    private const int PictureUnit = 23;
+    private const int WidePictureUnit = 15;
+    private const int CompatiblePictureUnit = 16;
 
     // The composite monitor's colors for the 64 values, 0xRRGGBB, from gime.cpp's get_composite_color.
     private static readonly uint[] s_composite =
@@ -110,6 +117,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private readonly byte[] _beamPalette = new byte[16];
     private byte _beamBorder;
     private bool _beamColorSet;
+    private bool _picturePending;
     private int _unit;
     private int _line;
     private Coco3Scan _scan;
@@ -282,6 +290,8 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
                 _fieldSyncUnit = -1;
                 FieldSync = !FieldSync;
             }
+
+            if (_picturePending && _unit >= PictureStartUnit) { CapturePicture(); }
         }
 
         _gime.Tick(units, lineStarted);
@@ -440,6 +450,16 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         _writeCounts[_line] = (byte)(count + 1);
     }
 
+    /// <summary>
+    ///  Captures the line's picture before a write through the bus whose cycle ends past the picture's start, so the
+    ///  write takes effect at the next line.
+    /// </summary>
+    /// <param name="units">The write cycle's time units.</param>
+    internal void Writing(int units)
+    {
+        if (_picturePending && _unit + units > PictureStartUnit) { CapturePicture(); }
+    }
+
     private void NextLine()
     {
         HorizontalSync = true;
@@ -462,12 +482,11 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         CaptureLine();
     }
 
-    // Records the line the beam starts: its border, and in the body its registers, bytes and palette.
+    // Records the line the beam starts: its border and palette, and in the body that its picture is to be captured.
     private void CaptureLine()
     {
         bool body = Step(ref _scan, _line);
         if (_scan.BodyEnded) { _verticalBorderUnit = BorderUnit; }
-        _body[_line] = body;
         _lineBorders[_line] = BorderColor(_scan.Legacy);
         _writeCounts[_line] = 0;
         for (int index = 0; index < 16; index++)
@@ -479,21 +498,51 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
 
         _beamBorder = _gime.Border;
         _beamColorSet = (_bus.VideoMode & 0x08) != 0;
-        if (!body)
-        {
-            _lines[_line] = new LineState
-            {
-                Legacy = _scan.Legacy,
-                Mode = _gime.VideoMode,
-                VdgMode = _bus.VideoMode,
-                Border = _gime.Border
-            };
+        if (body) { CapturePalette(_linePalettes.AsSpan(_line * 16, 16)); }
 
-            return;
+        // Until its picture starts, a body line shows as border.
+        _body[_line] = false;
+        _picturePending = body;
+        _lines[_line] = new LineState
+        {
+            Legacy = _scan.Legacy,
+            Mode = _gime.VideoMode,
+            VdgMode = _bus.VideoMode,
+            Border = _gime.Border
+        };
+    }
+
+    // The unit a body line's picture starts at, from HS rising: 46 VDG clocks in the GIME's narrow modes, 30 in its
+    // wide ones, and 33 in the compatible mode, gime.cpp's active video clocks; a write whose cycle ends by then is in
+    // the line's picture.
+    private int PictureStartUnit => _scan.Legacy
+        ? CompatiblePictureUnit
+        : (_gime.VideoResolution & 0x04) != 0 ? WidePictureUnit : PictureUnit;
+
+    // Captures a body line's mode, resolution, offset and bytes as its picture starts, as gime.cpp latches $FF98,
+    // $FF99 and $FF9F at the start of the line's active video. The burst phase and monochrome bits ($FF98 bits 5-4)
+    // stay as the line started, with its burst; its border, color set and palette stay as the line started too, as
+    // the writes kept since then change them at their dots.
+    private void CapturePicture()
+    {
+        _picturePending = false;
+        LineState start = _lines[_line];
+        LineState state = Capture(ref _scan, _lineBytes.AsSpan(_line * MaximumBytes, MaximumBytes));
+        _lines[_line] = state with
+        {
+            Mode = (byte)((state.Mode & ~0x30) | (start.Mode & 0x30)),
+            VdgMode = (byte)((state.VdgMode & ~0x08) | (start.VdgMode & 0x08)),
+            Border = start.Border
+        };
+
+        // In the compatible mode the border follows the VDG's mode; as gime.cpp draws the border with the mode back to
+        // the line's last recorded write, the line's border takes the mode its picture does.
+        if (state.Legacy)
+        {
+            _lineBorders[_line] = BorderColor(legacy: true, _lines[_line].VdgMode, start.Border, start.Mode);
         }
 
-        _lines[_line] = Capture(ref _scan, _lineBytes.AsSpan(_line * MaximumBytes, MaximumBytes));
-        CapturePalette(_linePalettes.AsSpan(_line * 16, 16));
+        _body[_line] = true;
     }
 
     // Moves a field's scan to a line, returning whether the line is in the body. As gime.cpp's update_geometry and

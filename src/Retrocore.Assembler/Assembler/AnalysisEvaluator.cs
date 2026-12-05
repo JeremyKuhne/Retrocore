@@ -5,6 +5,7 @@
 using Retrocore.Cpu;
 using Retrocore.Cpu.I8080;
 using Retrocore.Cpu.M6502;
+using Retrocore.Cpu.M6800;
 using Retrocore.Cpu.M6809;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
@@ -99,6 +100,10 @@ internal sealed class AnalysisEvaluator
                 Z80Processor<AnalysisEvaluationBus> z80 = new(bus);
                 Z80Snapshot z80Start = z80.CaptureState();
                 return new(z80, () => z80.StepInstruction(), () => z80.RestoreState(z80Start), bus, set.Description);
+            case "M6800":
+                M6800Processor<AnalysisEvaluationBus> m6800 = new(bus);
+                M6800Snapshot m6800Start = m6800.CaptureState();
+                return new(m6800, () => m6800.StepInstruction(), () => m6800.RestoreState(m6800Start), bus, set.Description);
             case "M6809":
                 M6809Processor<AnalysisEvaluationBus> m6809 = new(bus);
                 M6809Snapshot m6809Start = m6809.CaptureState();

@@ -1,0 +1,338 @@
+# Copyright (c) 2025 Jeremy W Kuhne
+# SPDX-License-Identifier: MIT
+# See LICENSE file in the project root for full license information
+#
+# Motorola MC6800 documented instruction encodings and nominal cycles. Indexed operands use an unsigned
+# byte added to X; they are not MC6809 indexed postbytes.
+# Reference: Motorola M6800 Programming Reference Manual (1976),
+# https://archive.org/details/MotorolaM6800ProgrammingReferenceManual1976.
+# The encodings and cycles were also compared with MAME's m6800 table; undefined encodings are left out.
+
+[isa]
+endian big
+address-bits 16
+angle-widths
+registers A:8 B:8 X:16 S:16 CC:8 PC:16
+flags CC H=5 I=4 N=3 Z=2 V=1 C=0
+flag H half-carry "Set when an 8-bit addition carries out of bit 3; DAA uses it."
+flag I interrupt "Set to mask IRQ; NMI and SWI are not masked."
+flag N negative "Set when the result's most significant bit is 1."
+flag Z zero "Set when a result is zero or a comparison finds equality."
+flag V overflow "Set when signed arithmetic overflows."
+flag C carry "Set when an addition carries out or a subtraction borrows."
+alias LSL=ASL LSLA=ASLA LSLB=ASLB BHS=BCC BLO=BCS
+vectors FFF8 FFFA FFFC FFFE
+stack S
+
+flow branch BHI BLS BCC BCS BNE BEQ BVC BVS BPL BMI BGE BLT BGT BLE
+flow jump BRA JMP
+flow indirect-jump JMP:Indexed
+flow call BSR JSR
+flow return RTS RTI
+flow wait WAI
+flow break SWI
+access write STAA STAB STS STX
+access read-write NEG COM LSR ROR ASR ASL ROL DEC INC CLR
+
+effects :Indexed reads X
+effects ADDA reads A writes A half-carry negative zero overflow carry
+effects ADDB reads B writes B half-carry negative zero overflow carry
+effects ADCA reads A carry writes A half-carry negative zero overflow carry
+effects ADCB reads B carry writes B half-carry negative zero overflow carry
+effects SUBA reads A writes A negative zero overflow carry
+effects SUBB reads B writes B negative zero overflow carry
+effects SBCA reads A carry writes A negative zero overflow carry
+effects SBCB reads B carry writes B negative zero overflow carry
+effects CMPA reads A writes negative zero overflow carry
+effects CMPB reads B writes negative zero overflow carry
+effects ANDA EORA ORAA reads A writes A negative zero overflow=0
+effects ANDB EORB ORAB reads B writes B negative zero overflow=0
+effects BITA STAA reads A writes negative zero overflow=0
+effects BITB STAB reads B writes negative zero overflow=0
+effects LDAA writes A negative zero overflow=0
+effects LDAB writes B negative zero overflow=0
+effects CPX reads X writes negative zero overflow
+effects LDX writes X negative zero overflow=0
+effects LDS writes S negative zero overflow=0
+effects STX reads X writes negative zero overflow=0
+effects STS reads S writes negative zero overflow=0
+effects NEG writes negative zero overflow carry
+effects COM writes negative zero overflow=0 carry=1
+effects LSR writes negative=0 zero overflow carry
+effects ASR writes negative zero overflow carry
+effects ROR reads carry writes negative zero overflow carry
+effects ASL writes negative zero overflow carry
+effects ROL reads carry writes negative zero overflow carry
+effects DEC INC writes negative zero overflow
+effects TST writes negative zero overflow=0 carry=0
+effects CLR writes negative=0 zero=1 overflow=0 carry=0
+effects NEGA reads A writes A negative zero overflow carry
+effects NEGB reads B writes B negative zero overflow carry
+effects COMA reads A writes A negative zero overflow=0 carry=1
+effects COMB reads B writes B negative zero overflow=0 carry=1
+effects LSRA reads A writes A negative=0 zero overflow carry
+effects LSRB reads B writes B negative=0 zero overflow carry
+effects ASRA reads A writes A negative zero overflow carry
+effects ASRB reads B writes B negative zero overflow carry
+effects RORA reads A carry writes A negative zero overflow carry
+effects RORB reads B carry writes B negative zero overflow carry
+effects ASLA reads A writes A negative zero overflow carry
+effects ASLB reads B writes B negative zero overflow carry
+effects ROLA reads A carry writes A negative zero overflow carry
+effects ROLB reads B carry writes B negative zero overflow carry
+effects DECA INCA reads A writes A negative zero overflow
+effects DECB INCB reads B writes B negative zero overflow
+effects TSTA reads A writes negative zero overflow=0 carry=0
+effects TSTB reads B writes negative zero overflow=0 carry=0
+effects CLRA writes A negative=0 zero=1 overflow=0 carry=0
+effects CLRB writes B negative=0 zero=1 overflow=0 carry=0
+effects SBA reads A B writes A negative zero overflow carry
+effects CBA reads A B writes negative zero overflow carry
+effects ABA reads A B writes A half-carry negative zero overflow carry
+effects TAB reads A writes B negative zero overflow=0 copies B=A
+effects TBA reads B writes A negative zero overflow=0 copies A=B
+effects DAA reads A half-carry carry writes A negative zero overflow carry
+effects TAP reads A writes CC
+effects TPA reads CC writes A
+effects INX DEX reads X writes X zero
+effects TSX reads S writes X
+effects TXS reads X writes S
+effects INS DES reads S writes S
+effects PSHA reads A S writes S push 1
+effects PSHB reads B S writes S push 1
+effects PULA reads S writes A S pull 1
+effects PULB reads S writes B S pull 1
+effects BSR JSR reads S writes S push 2
+effects RTS reads S writes S pull 2
+effects RTI reads S writes A B X CC S pull 7
+effects WAI reads A B X CC S writes S push 7
+effects SWI reads A B X CC S writes S interrupt=1 push 7
+effects CLC writes carry=0
+effects SEC writes carry=1
+effects CLV writes overflow=0
+effects SEV writes overflow=1
+effects CLI writes interrupt=0
+effects SEI writes interrupt=1
+effects BCC reads carry taken carry=0
+effects BCS reads carry taken carry=1
+effects BEQ reads zero taken zero=1
+effects BNE reads zero taken zero=0
+effects BMI reads negative taken negative=1
+effects BPL reads negative taken negative=0
+effects BVC reads overflow taken overflow=0
+effects BVS reads overflow taken overflow=1
+effects BHI reads carry zero taken carry=0&zero=0
+effects BLS reads carry zero taken carry=1|zero=1
+effects BGE reads negative overflow taken negative=overflow
+effects BLT reads negative overflow taken negative!=overflow
+effects BGT reads negative overflow zero taken zero=0&negative=overflow
+effects BLE reads negative overflow zero taken zero=1|negative!=overflow
+effects BRA JMP NOP none
+
+[forms]
+Implied     ""
+Immediate8  "#{}"   fields=byte
+Immediate16 "#{}"   fields=word
+Relative8   "{}"    fields=rel8 exclusive
+Indexed     "{},X"  fields=byte memory indexed register-relative
+Extended    "{}"    fields=word memory
+Direct      "{}"    fields=byte narrow-of=Extended memory
+
+[M6800]
+01 NOP Implied t=2
+06 TAP Implied t=2
+07 TPA Implied t=2
+08 INX Implied t=4
+09 DEX Implied t=4
+0A CLV Implied t=2
+0B SEV Implied t=2
+0C CLC Implied t=2
+0D SEC Implied t=2
+0E CLI Implied t=2
+0F SEI Implied t=2
+10 SBA Implied t=2
+11 CBA Implied t=2
+16 TAB Implied t=2
+17 TBA Implied t=2
+19 DAA Implied t=2
+1B ABA Implied t=2
+20 BRA Relative8 t=4
+22 BHI Relative8 t=4
+23 BLS Relative8 t=4
+24 BCC Relative8 t=4
+25 BCS Relative8 t=4
+26 BNE Relative8 t=4
+27 BEQ Relative8 t=4
+28 BVC Relative8 t=4
+29 BVS Relative8 t=4
+2A BPL Relative8 t=4
+2B BMI Relative8 t=4
+2C BGE Relative8 t=4
+2D BLT Relative8 t=4
+2E BGT Relative8 t=4
+2F BLE Relative8 t=4
+30 TSX Implied t=4
+31 INS Implied t=4
+32 PULA Implied t=4
+33 PULB Implied t=4
+34 DES Implied t=4
+35 TXS Implied t=4
+36 PSHA Implied t=4
+37 PSHB Implied t=4
+39 RTS Implied t=5
+3B RTI Implied t=10
+3E WAI Implied t=9
+3F SWI Implied t=12
+40 NEGA Implied t=2
+43 COMA Implied t=2
+44 LSRA Implied t=2
+46 RORA Implied t=2
+47 ASRA Implied t=2
+48 ASLA Implied t=2
+49 ROLA Implied t=2
+4A DECA Implied t=2
+4C INCA Implied t=2
+4D TSTA Implied t=2
+4F CLRA Implied t=2
+50 NEGB Implied t=2
+53 COMB Implied t=2
+54 LSRB Implied t=2
+56 RORB Implied t=2
+57 ASRB Implied t=2
+58 ASLB Implied t=2
+59 ROLB Implied t=2
+5A DECB Implied t=2
+5C INCB Implied t=2
+5D TSTB Implied t=2
+5F CLRB Implied t=2
+60 NEG Indexed t=7
+63 COM Indexed t=7
+64 LSR Indexed t=7
+66 ROR Indexed t=7
+67 ASR Indexed t=7
+68 ASL Indexed t=7
+69 ROL Indexed t=7
+6A DEC Indexed t=7
+6C INC Indexed t=7
+6D TST Indexed t=7
+6E JMP Indexed t=4
+6F CLR Indexed t=7
+70 NEG Extended t=6
+73 COM Extended t=6
+74 LSR Extended t=6
+76 ROR Extended t=6
+77 ASR Extended t=6
+78 ASL Extended t=6
+79 ROL Extended t=6
+7A DEC Extended t=6
+7C INC Extended t=6
+7D TST Extended t=6
+7E JMP Extended t=3
+7F CLR Extended t=6
+80 SUBA Immediate8 t=2
+81 CMPA Immediate8 t=2
+82 SBCA Immediate8 t=2
+84 ANDA Immediate8 t=2
+85 BITA Immediate8 t=2
+86 LDAA Immediate8 t=2
+88 EORA Immediate8 t=2
+89 ADCA Immediate8 t=2
+8A ORAA Immediate8 t=2
+8B ADDA Immediate8 t=2
+8C CPX Immediate16 t=3
+8D BSR Relative8 t=8
+8E LDS Immediate16 t=3
+90 SUBA Direct t=3
+91 CMPA Direct t=3
+92 SBCA Direct t=3
+94 ANDA Direct t=3
+95 BITA Direct t=3
+96 LDAA Direct t=3
+97 STAA Direct t=4
+98 EORA Direct t=3
+99 ADCA Direct t=3
+9A ORAA Direct t=3
+9B ADDA Direct t=3
+9C CPX Direct t=4
+9E LDS Direct t=4
+9F STS Direct t=5
+A0 SUBA Indexed t=5
+A1 CMPA Indexed t=5
+A2 SBCA Indexed t=5
+A4 ANDA Indexed t=5
+A5 BITA Indexed t=5
+A6 LDAA Indexed t=5
+A7 STAA Indexed t=6
+A8 EORA Indexed t=5
+A9 ADCA Indexed t=5
+AA ORAA Indexed t=5
+AB ADDA Indexed t=5
+AC CPX Indexed t=6
+AD JSR Indexed t=8
+AE LDS Indexed t=6
+AF STS Indexed t=7
+B0 SUBA Extended t=4
+B1 CMPA Extended t=4
+B2 SBCA Extended t=4
+B4 ANDA Extended t=4
+B5 BITA Extended t=4
+B6 LDAA Extended t=4
+B7 STAA Extended t=5
+B8 EORA Extended t=4
+B9 ADCA Extended t=4
+BA ORAA Extended t=4
+BB ADDA Extended t=4
+BC CPX Extended t=5
+BD JSR Extended t=9
+BE LDS Extended t=5
+BF STS Extended t=6
+C0 SUBB Immediate8 t=2
+C1 CMPB Immediate8 t=2
+C2 SBCB Immediate8 t=2
+C4 ANDB Immediate8 t=2
+C5 BITB Immediate8 t=2
+C6 LDAB Immediate8 t=2
+C8 EORB Immediate8 t=2
+C9 ADCB Immediate8 t=2
+CA ORAB Immediate8 t=2
+CB ADDB Immediate8 t=2
+CE LDX Immediate16 t=3
+D0 SUBB Direct t=3
+D1 CMPB Direct t=3
+D2 SBCB Direct t=3
+D4 ANDB Direct t=3
+D5 BITB Direct t=3
+D6 LDAB Direct t=3
+D7 STAB Direct t=4
+D8 EORB Direct t=3
+D9 ADCB Direct t=3
+DA ORAB Direct t=3
+DB ADDB Direct t=3
+DE LDX Direct t=4
+DF STX Direct t=5
+E0 SUBB Indexed t=5
+E1 CMPB Indexed t=5
+E2 SBCB Indexed t=5
+E4 ANDB Indexed t=5
+E5 BITB Indexed t=5
+E6 LDAB Indexed t=5
+E7 STAB Indexed t=6
+E8 EORB Indexed t=5
+E9 ADCB Indexed t=5
+EA ORAB Indexed t=5
+EB ADDB Indexed t=5
+EE LDX Indexed t=6
+EF STX Indexed t=7
+F0 SUBB Extended t=4
+F1 CMPB Extended t=4
+F2 SBCB Extended t=4
+F4 ANDB Extended t=4
+F5 BITB Extended t=4
+F6 LDAB Extended t=4
+F7 STAB Extended t=5
+F8 EORB Extended t=4
+F9 ADCB Extended t=4
+FA ORAB Extended t=4
+FB ADDB Extended t=4
+FE LDX Extended t=5
+FF STX Extended t=6

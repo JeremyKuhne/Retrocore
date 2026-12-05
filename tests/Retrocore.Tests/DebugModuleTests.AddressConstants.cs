@@ -80,6 +80,25 @@ public sealed partial class DebugModuleTests
     }
 
     /// <summary>
+    ///  An MC6800 direct operand names an address; its indexed byte is only an offset from X.
+    /// </summary>
+    [TestMethod]
+    public void AddressConstantsDistinguishM6800Offsets()
+    {
+        Dictionary<string, long> named = AddressConstants("""
+            .cpu M6800
+            Offset = $34
+            Port = $35
+            start:
+              ldaa Offset,x
+              ldaa Port
+              rts
+            """);
+
+        named.Should().BeEquivalentTo(new Dictionary<string, long> { ["Port"] = 0x35 });
+    }
+
+    /// <summary>
     ///  An equate an instruction accesses by one of its historical names, from its Also: section, is named by its own
     ///  name, and once when code uses both names.
     /// </summary>

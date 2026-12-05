@@ -43,7 +43,7 @@ and every ROM they run is an SDK source, except the PET's 4040 and 2040 disk dri
 | [`AssemblyProject`](../../src/Retrocore.Assembler/Assembler/AssemblyProject.cs) and ld65-style linker configurations | Several sources, sections placed by memory region, BSS. |
 | A launch's `source`, `dialect`, `linkerConfiguration`, `loadAddress` | Assembles one source in the debug host for one `machine` and debugs it from its source map. |
 | [`AssembleCommand`](../../src/Retrocore.Debug/AssembleCommand.cs) | `Retrocore.Debug --assemble` writes a binary and a cc65 `.dbg` outside a debug session, with `--dialect`, `--cpu`, `--origin`, `--config` and `--define NAME=value`. It knows no machine or target. |
-| `.cpu` and ca65's `.setcpu` | A 65C02-only opcode under `.cpu Mos6502` is an error. A source's own `.cpu` replaces the launch's CPU without a check. |
+| `.cpu` and ca65's `.setcpu` | A 65C02-only opcode under `.cpu Mos6502` is an error. A source launch rejects CPUs its machine lacks, while allowing macro-only sets and installed coprocessors. |
 | The linker | ld65's `MEMORY`, `SEGMENTS`, `SYMBOLS` and `FEATURES`, with `define` and `fill`. A segment that overflows its region and sections that overlap are errors. Nothing knows a machine's reserved areas. |
 | `.incbin` | Inserts a file's bytes, from a resolver that reads binary files. |
 | The SDK's ROM sources | Every ROM of every machine except the PET's disk drives: the Apple-1's, the Apple II's and IIe's, the Apple III's boot ROM and SOS 1.3, the PET's BASIC, editor and Kernal, the BBC Micro's MOS, BASIC II and DNFS, the TRS-80s', the Color Computer's, the Atari's, all with labels and `;;` contracts in the [maintained style](../AssemblyStyle.md). |

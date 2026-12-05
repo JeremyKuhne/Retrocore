@@ -355,6 +355,7 @@ internal sealed partial class DebugSession
             return references;
         }
 
+        if (form.IsRegisterRelative) { return references; }
         if (instruction.Flow == DisassemblyFlow.IndirectJump)
         {
             if (form.FieldCount != 0) { references.Add((instruction.Operand, DisassemblyReferenceKind.IndirectJump)); }

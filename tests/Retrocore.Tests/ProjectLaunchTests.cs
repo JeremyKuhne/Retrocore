@@ -85,6 +85,126 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  A standalone source may name only the machine's CPUs, while macro-only dialects and a SoftCard remain usable.
+    /// </summary>
+    [TestMethod]
+    public void StandaloneSourceChecksMachineCpus()
+    {
+        string source = Write("main.s", ".cpu M6800\nldaa #$42");
+        JsonObject launch = new()
+        {
+            ["machine"] = "apple2",
+            ["model"] = "iiplus",
+            ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+            ["controllers"] = false,
+            ["sound"] = "off",
+            ["source"] = source
+        };
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Fails("launch", launch).Should().Contain(".cpu M6800").And.Contain("CPU");
+
+        Write("switch.inc", ".cpu M6800");
+        Write("main.s", ".include \"switch.inc\"\nldaa #$42");
+        client.Fails("launch", launch).Should().Contain("switch.inc").And.Contain(".cpu M6800");
+
+        Write("main.s", ".cpu Z80\nret");
+        client.Fails("launch", launch).Should().Contain(".cpu Z80").And.Contain("CPU");
+        launch["softCard"] = 4;
+        client.Request("launch", launch);
+        Write("main.s", ".cpu I8085\nnop");
+        client.Fails("launch", launch).Should().Contain(".cpu I8085");
+        Write("main.s", ".cpu Mos6502\nnop\n.cpu Z80\nret");
+        client.Request("launch", launch);
+
+        launch.Remove("softCard");
+        Write("main.s", ".cpu Pcode\n.cpu Mos6502\nrts");
+        client.Request("launch", launch);
+        Write("main.s", ".if 0\n.cpu M6800\n.endif\nrts");
+        client.Request("launch", launch);
+        Write("main.s", ".cpu NoSuchCpu\nnop");
+        client.Fails("launch", launch).Should().Contain("Expected '.cpu'");
+
+        launch["dialect"] = "ca65";
+        Write("main.s", ".setcpu \"65C02\"\nnop");
+        client.Fails("launch", launch).Should().Contain("Rockwell65C02");
+        launch["model"] = "iie-enhanced";
+        client.Request("launch", launch);
+    }
+
+    /// <summary>
+    ///  An 8080 source runs on the Z80 SoftCard, including addresses translated into the Apple's main RAM.
+    /// </summary>
+    [TestMethod]
+    public void Standalone8080SourceRunsOnSoftCard()
+    {
+        string source = Write("main.s", ".cpu I8080\n.org $FE00\nmvi a,$42\nnop");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", new JsonObject
+        {
+            ["machine"] = "apple2",
+            ["model"] = "iiplus",
+            ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+            ["controllers"] = false,
+            ["sound"] = "off",
+            ["softCard"] = 4,
+            ["loadAddress"] = 0xFE00,
+            ["source"] = source
+        });
+
+        client.Request("configurationDone", []);
+        client.Event("stopped").Int("threadId").Should().Be(4);
+        Register("PC").Should().StartWith("$FE00");
+        client.Request("next", new JsonObject { ["threadId"] = 4, ["granularity"] = "instruction" });
+        client.Event("stopped").Int("threadId").Should().Be(4);
+        Register("A").Should().StartWith("$42");
+
+        string Register(string name)
+        {
+            JsonObject trace = client.Request("stackTrace", new JsonObject { ["threadId"] = 4 });
+            int frame = trace["stackFrames"]?[0]?["id"]?.GetValue<int>() ?? throw new AssertFailedException("No SoftCard frame.");
+            JsonObject arguments = new() { ["expression"] = name, ["frameId"] = frame };
+            return client.Request("evaluate", arguments).String("result") ?? throw new AssertFailedException($"No value for {name}.");
+        }
+    }
+
+    /// <summary>
+    ///  Standalone launches accept native and compatible subset CPUs on the supported machine families.
+    /// </summary>
+    /// <param name="machine">The catalog machine.</param>
+    /// <param name="cpu">The source's CPU.</param>
+    /// <param name="instruction">An instruction for that CPU.</param>
+    [TestMethod]
+    [DataRow("apple2-iiplus", "Mos6502", "nop")]
+    [DataRow("apple2-iie-enhanced", "65SC02", "stz $00")]
+    [DataRow("trs80-model1-level2", "I8080", "nop")]
+    [DataRow("altair", "I8080", "nop")]
+    [DataRow("coco2", "M6809", "nop")]
+    public void StandaloneSourceAcceptsCompatibleCpu(string machine, string cpu, string instruction)
+    {
+        CatalogMachine catalog = CatalogMachine.Find(machine) ?? throw new AssertFailedException(machine);
+        string source = Write("main.s", $".cpu {cpu}\n{instruction}");
+        JsonObject launch = new()
+        {
+            ["machine"] = catalog.Machine,
+            ["model"] = catalog.Model,
+            ["rom"] = catalog.Rom,
+            ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+            ["controllers"] = false,
+            ["sound"] = "off",
+            ["source"] = source
+        };
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Request("launch", launch);
+        client.Request("evaluate", new JsonObject { ["expression"] = "PC" }).String("result")
+            .Should().StartWith($"${catalog.LoadAddress:X}");
+    }
+
+    /// <summary>
     ///  A bare target launches on a machine of each family at the address the build loaded it, and the launch says
     ///  which machine it started.
     /// </summary>

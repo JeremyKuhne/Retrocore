@@ -1223,8 +1223,8 @@ internal sealed partial class DebugSession
             // A project's target is already built, each of its sources in its own dialect.
             AssemblyDialect? dialect = built is null ? SourceBuild.Dialect(args.String("dialect")) : null;
 
-            // A .cpu Z80 source on a machine with the SoftCard is the Z80's: it loads where the Z80's addresses reach,
-            // and the Z80 takes the bus at its entry. A bare project target is the machine's own CPU's.
+            // A .cpu Z80 or I8080 source on a machine with the SoftCard is the Z80's: it loads where the Z80's
+            // addresses reach, and the Z80 takes the bus at its entry. A bare project target is the machine's own CPU's.
             SoftCardDebugTarget? z80 = null;
             if (sourceFile is not null
                 && Target.Coprocessor is SoftCardDebugTarget softCard
@@ -1241,7 +1241,8 @@ internal sealed partial class DebugSession
                 dialect,
                 Target.Cpu,
                 args.Int("loadAddress") ?? loader.DefaultLoadAddress,
-                args.String("linkerConfiguration"));
+                args.String("linkerConfiguration"),
+                supportedCpus: Target.Coprocessor is { } coprocessor ? [Target.Cpu, coprocessor.Cpu] : [Target.Cpu]);
 
             if (sourceFile is not null && z80 is null && Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {

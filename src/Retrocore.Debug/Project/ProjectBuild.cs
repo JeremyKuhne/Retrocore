@@ -354,8 +354,8 @@ internal static partial class ProjectBuild
         }
     }
 
-    // Every .cpu left after preprocessing that names one of the project CPUs must name one the machine has. The
-    // assembler judges the rest, such as Pcode, whose macros write p-code under the 6502.
+    // Every real CPU named by a .cpu left after preprocessing must be one the machine has. The assembler judges
+    // unknown names and macro-only sets such as Pcode, whose macros write p-code under the 6502.
     private static void CheckCpus(ProjectTarget target, AssemblyProject project)
     {
         List<string> errors = [];
@@ -364,7 +364,8 @@ internal static partial class ProjectBuild
             if (statement.Kind != AssemblyStatementKind.Cpu) { continue; }
             string name = statement.Operand.Text.Trim();
             ProjectCpu machine = ProjectTarget.MachineCpu(target.Machine, target.Environment);
-            if (ProjectCpu.Find(name) is not { } cpu || machine.Runs(cpu)) { continue; }
+            if (ProjectCpu.Allows(name, [machine.AssemblerName])) { continue; }
+
             string where = statement.Location is { } location ? $"{location.Path}({location.Line + 1}): " : "";
             errors.Add(
                 $"{where}.cpu {name} names a CPU target {target.Name} lacks: its machine, {target.Machine.Id}, runs {machine} code.");

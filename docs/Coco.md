@@ -127,14 +127,14 @@ four-color mode in four grays (its `LOADER.BAS` sets `$FF99` to `$3D` and the pa
 Neither MAME nor a capture of a real CoCo 3 gives the colors, so they are Retrocore's NTSC decode, not a
 measurement: each dot adds a share of its luma and a chroma vector a quarter turn behind the dot before's, anchored
 so that two lit dots then two dark, starting a multiple of four dots into the 640, the same signal as a 256-dot lit
-then dark, take the 256-dot blue, and two dark then two lit the red; as those two differ in luma, the dots in the
-second half of a cycle carry more of it (0.296 in YUV's Y) than those in the first (0.204). The four weights are
-`Coco3Video`'s `QuarterArtifactFactors`, the one table to change should a capture show other colors. Grays carry no
-chroma of their own, so decode as the signal they make; colored entries, whose own chroma the decode does not
-separate, mix channel by channel as the 256-dot artifacter mixes its dark and lit colors, and a solid run of any
-entry keeps its color. The 512 dots are as wide as the 640 and start 64 dots, a whole number of cycles, into them,
-so take the same colors. The burst phase bit and the artifacts option swap the order, and the monochrome bit turns
-them off, as at 256 dots.
+then dark, take the 256-dot blue, and two dark then two lit the red; as those two differ in luma, in that order the
+dots in the second half of a cycle carry more of it (0.296 in YUV's Y) than those in the first (0.204). The four
+weights are `Coco3Video`'s `QuarterArtifactFactors`, the one table to change should a capture show other colors.
+Grays carry no chroma of their own, so decode as the signal they make; colored entries, whose own chroma the decode
+does not separate, mix channel by channel as the 256-dot artifacter mixes its dark and lit colors, and a solid run
+of any entry keeps its color. The 512 dots are as wide as the 640 and start 64 dots, a whole number of cycles, into
+them, so take the same colors. The burst phase bit and the artifacts option swap the order, and the monochrome bit
+turns them off, as at 256 dots.
 
 Scanned video captures each line as the beam starts it: its border, and in the body its registers, bytes and
 palette. A write within a line that changes a palette entry, the border (`$FF9A`) in the GIME's modes, or the color

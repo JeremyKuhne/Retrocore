@@ -887,7 +887,7 @@ public class Coco3VideoTests
     [DataRow(0x39, 0xF0, 0x0080FF)]
     [DataRow(0x1C, 0x0F, 0xFF8000)]
     [DataRow(0x15, 0xF0, 0xFFFFFF)]
-    public void TwoBitDotsShowColorsAtAQuarterCycle(int resolution, int value, int expected)
+    public void TwoBitDotsShowColorsOnlyAtAQuarterCycle(int resolution, int value, int expected)
     {
         CocoMachine machine = Machine(rgb: false);
         CocoGime gime = Gime(machine);
@@ -901,7 +901,8 @@ public class Coco3VideoTests
 
     /// <summary>
     ///  Colored entries mix channel by channel: a solid run keeps its color, and dots alternating every quarter cycle
-    ///  between palette entries $24 and $09 (olive and purple on composite) show the mean of the two in each channel.
+    ///  between palette entries $24 and $09 (dark yellow and purple on composite) show the mean of the two in each
+    ///  channel.
     /// </summary>
     [TestMethod]
     public void QuarterCycleColoredEntriesMixByChannel()

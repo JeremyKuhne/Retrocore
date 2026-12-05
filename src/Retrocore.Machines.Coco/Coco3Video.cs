@@ -95,7 +95,7 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     private uint _artifactOff;
     private uint _artifactOn;
     private bool _artifactReverse;
-    private readonly uint[] _quarterColors = new uint[256];
+    private readonly uint[] _quarterColors = new uint[1024];
     private readonly uint[] _quarterPalette = new uint[4];
     private bool _quarterReverse;
     private readonly LineState[] _lines = new LineState[CocoTiming.Coco3LinesPerField];
@@ -1064,39 +1064,31 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
     {
         ReadOnlySpan<uint> colors = QuarterArtifactColors(palette, reverse);
         int dots = row.Length;
-        int edge = Entry(border, palette, entries);
 
-        // Two bits for the last dot at each phase, phase 0 in bits 7-6.
-        int window = edge;
-        window = Add(window, 0, Entry(row[0], palette, entries));
-        window = Add(window, 1, Entry(row[1], palette, entries));
+        // With two entries, 2 and 3 never match: a dot that is not entry 1 is entry 0.
+        uint one = palette[1];
+        uint two = entries > 2 ? palette[2] : one;
+        uint three = entries > 2 ? palette[3] : one;
+        int edge = Entry(border, one, two, three);
+
+        // The last four dots, two bits each, the oldest in bits 7-6; the colors are kept for each phase it starts on.
+        int window = (edge << 4) | (Entry(row[0], one, two, three) << 2) | Entry(row[1], one, two, three);
         for (int dot = 0; dot < dots; dot++)
         {
             int next = dot + 2;
-            window = Add(window, next, next < dots ? Entry(row[next], palette, entries) : edge);
-            row[dot] = colors[window];
+            int entry = next < dots ? Entry(row[next], one, two, three) : edge;
+            window = ((window << 2) | entry) & 0xFF;
+            row[dot] = colors[(((dot + 3) & 3) << 8) | window];
         }
 
-        static int Add(int window, int dot, int entry)
-        {
-            int shift = (3 - (dot & 3)) * 2;
-            return (window & ~(3 << shift)) | (entry << shift);
-        }
-
-        static int Entry(uint color, ReadOnlySpan<uint> palette, int entries)
-        {
-            for (int entry = entries - 1; entry > 0; entry--)
-            {
-                if (color == palette[entry]) { return entry; }
-            }
-
-            return 0;
-        }
+        static int Entry(uint color, uint one, uint two, uint three) =>
+            color == one ? 1 : color == two ? 2 : color == three ? 3 : 0;
     }
 
-    // The 256 colors of four quarter-cycle dots, each one of palette entries 0-3, two bits each, phase 0 first: each
-    // channel the sum of the dots' channels weighted by QuarterArtifactFactors, clipped. The other order takes each
-    // dot's weights from half a cycle on. Kept until entries 0-3 or the order change.
+    // The colors of four quarter-cycle dots, each one of palette entries 0-3, two bits each, the first in bits 7-6, for
+    // each phase the first falls on, 256 to a phase: each channel the sum of the dots' channels weighted by
+    // QuarterArtifactFactors for their phases, clipped. The other order takes each dot's weights from half a cycle on.
+    // Kept until entries 0-3 or the order change.
     private ReadOnlySpan<uint> QuarterArtifactColors(ReadOnlySpan<uint> palette, bool reverse)
     {
         if (_quarterColors[0] != 0 && reverse == _quarterReverse && palette[..4].SequenceEqual(_quarterPalette))
@@ -1106,16 +1098,18 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
 
         ReadOnlySpan<double> factors = QuarterArtifactFactors;
         int turn = reverse ? 0 : 2;
-        for (int index = 0; index < 256; index++)
+        for (int index = 0; index < 1024; index++)
         {
+            int first = index >> 8;
             uint color = 0xFF000000;
             for (int shift = 0; shift < 24; shift += 8)
             {
                 double sum = 0.5;
-                for (int phase = 0; phase < 4; phase++)
+                for (int dot = 0; dot < 4; dot++)
                 {
-                    uint entry = palette[(index >> ((3 - phase) * 2)) & 3];
-                    sum += ((entry >> shift) & 0xFF) * factors[((((phase + turn) & 3) * 3) + (shift / 8))];
+                    uint entry = palette[(index >> ((3 - dot) * 2)) & 3];
+                    int phase = (first + dot + turn) & 3;
+                    sum += ((entry >> shift) & 0xFF) * factors[(phase * 3) + (shift / 8)];
                 }
 
                 color |= (uint)Math.Clamp((int)sum, 0, 255) << shift;
@@ -1129,13 +1123,13 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
         return _quarterColors;
     }
 
-    // How much of each channel, red, green then blue, a dot gives the decoded color by the phase it falls on, phase 0
-    // first: Retrocore's NTSC decode, not a measurement, and the one table to change should a capture of a real CoCo 3
-    // give other colors. Each dot adds a share of its luma and a chroma vector a quarter turn behind the one before;
-    // dots at phases 0 and 1 lit, 2 and 3 dark, the same signal as a 256-dot lit then dark, give the 256-dot artifacts'
-    // blue (0, 0.5, 1), and 2 and 3 their red, which fixes the vectors and, as the two differ in luma, the shares in
-    // YUV: 0.204 of Y for phases 0 and 1, 0.296 for 2 and 3. Each channel's four weights add to 1, so a solid run keeps
-    // its color, and opposite phases' to 0.5, so dots alternating every quarter cycle show gray.
+    // How much of each channel, red, green then blue, a dot gives the decoded color by the phase it falls on in the
+    // blue-red order, phase 0 first: Retrocore's NTSC decode, not a measurement, and the one table to change should a
+    // capture of a real CoCo 3 give other colors. Each dot adds a share of its luma and a chroma vector a quarter turn
+    // behind the one before; dots at phases 0 and 1 lit, 2 and 3 dark, the same signal as a 256-dot lit then dark, give
+    // the 256-dot artifacts' blue (0, 0.5, 1), and 2 and 3 their red, which fixes the vectors and, as the two differ in
+    // luma, the shares in YUV: 0.204 of Y for phases 0 and 1, 0.296 for 2 and 3. Each channel's four weights add to 1,
+    // so a solid run keeps its color, and opposite phases' to 0.5, so dots alternating every quarter cycle show gray.
     private static ReadOnlySpan<double> QuarterArtifactFactors =>
     [
         0.166, 0.095, 0.863,

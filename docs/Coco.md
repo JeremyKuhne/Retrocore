@@ -20,7 +20,7 @@ emulates, its ROMs, and how to debug on it.
 | PIA 1 | `$FF20-$FF3F` | The 6-bit DAC, cassette in and motor, single-bit sound, RAM size strap, VDG mode, the cartridge's CART line, and FIRQ. |
 | Disk controller | `$FF40-$FF5F` | The drive control register and the WD1793, through the port's SCS. |
 | RS-232 Pak | `$FF68-$FF6B` | The 6551 ACIA, when `rs232Pak` fits it. |
-| Multi-Pak | `$FF7F`, `$FF9F` | Its slot-select register, when two or more paks put one in the port. |
+| Multi-Pak | `$FF7F`, `$FF9F` | Its slot-select register, when a Multi-Pak is in the port (`$FF9F` on a CoCo 1 or 2 only). |
 | SAM | `$FFC0-$FFDF` | Video mode and offset, page, rate (0.89 or 1.79 MHz), memory size and map type. |
 | Vectors | `$FFE0-$FFFF` | Color BASIC's last 32 bytes. |
 
@@ -162,16 +162,16 @@ CART that nothing drives, as with the disk controller or a pack that does not st
 
 **The Multi-Pak Interface** (26-3024, [`CocoMultiPak`](../src/Retrocore.Machines.Coco/CocoMultiPak.cs)) has four
 slots, numbered 1 to 4 from the front as its owner's manual numbers them. As its service manual's theory of operation
-has it, every line of the port goes to all four slots but SCS, CTS and CART: a 74LS139 sends SCS to the slot bits 0-1
-of the slot-select register name and CTS to the slot bits 4-5 name, and a 74LS153 passes CART from that CTS slot
-alone. NMI and HALT come from every slot, and so does a pak that decodes its own addresses, since the data buffer
+has it, every line of the port goes to all four slots but SCS, CTS and CART: a 74LS139 sends SCS to the slot named by
+bits 0-1 of the slot-select register and CTS to the slot named by bits 4-5, and a 74LS153 passes CART from that CTS
+slot alone. NMI and HALT come from every slot, and so does a pak that decodes its own addresses, since the data buffer
 passes `$FF40-$FF9F` from all of them: the RS-232 Pak answers `$FF68` from any slot.
 
 | Behaviour | Source |
 | --- | --- |
 | SCS, CTS and CART switched; every other line to all slots; CART from the CTS slot alone. | Service manual, *Slot selection*; MAME's `coco_multi.cpp`. |
 | Bits 0-1 select SCS's slot and bits 4-5 CTS's and CART's; bits 2, 3, 6 and 7 do nothing. | Service manual, *Slot selection*; MAME. |
-| The switch (S2) selects at power-on and RESET; `$FF7F` then reads 204, 221, 238 or 255 for slots 1-4. | Service manual, *Preliminary/final logic checkout*; MAME. |
+| The switch (S2) selects at power-on and RESET; `$FF7F` then reads 204, 221, 238 or 255 for slots 1-4. | Service manual, *Preliminary/final logic checkout*, which numbers the slots 0-3; MAME. |
 | The first write latches all eight bits and disables the switch until RESET; the latch reads back all eight. | Service manual, *Slot selection* and the checkout's POKE/PEEK of 0, 255, 85 and 170. MAME reads back bits 2, 3, 6 and 7 set. |
 | A switch moved before software writes the register selects at once. | MAME; the owner's manual, which says to press RESET when the selection does not change at once. |
 | `POKE 65407` 0, 17, 34 and 51 select slots 1 to 4 for both. | Owner's manual, *Selecting a Program Pak slot via software*; service manual. |
@@ -182,13 +182,15 @@ passes `$FF40-$FF9F` from all of them: the RS-232 Pak answers `$FF68` from any s
 On a CoCo 3 the bus passes the port `$FF40-$FF7F` only, as a Multi-Pak with the PAL Tandy fitted for the CoCo 3 does;
 a 26-3024 with its original PAL would also latch the GIME's `$FF9F` writes, which is not emulated (nor in MAME). The
 Multi-Pak takes one disk controller and one RS-232 Pak, since two paks would both answer `$FF68` and the machine's
-drives are one controller's, and up to four ROM packs. Its own power, which ROM packs draw on, and the original PAL's
-`$FF9F` on a CoCo 3 are not emulated.
+drives are one controller's, and up to four ROM packs. Its own power, which ROM packs draw on, is not emulated.
 
 A ROM pack that starts itself does so through the switch: when the switch has its slot at power-on or RESET, or when
 software selects it, as Color BASIC takes CART's edges on FIRQ and starts the pack. The disk controller and the RS-232
-Pak do not drive CART, so, as the service manual says, a program in their ROMs needs `EXEC &HC000` when another slot was
-selected at power-on.
+Pak do not tie CART to Q to start themselves, so, as the service manual says, a program in their ROMs needs
+`EXEC &HC000` when another slot was selected at power-on. Since the switch selects one slot for both SCS and CTS, a
+disk controller beside a selected ROM pack has no SCS, and its registers do not answer, until software selects its
+slot for SCS: with the pack in slot 3 and the controller in slot 4, `POKE 65407,35` (`$23`) keeps CTS on slot 3 and
+gives SCS to slot 4.
 
 The references, downloaded on 2026-12-05 and not committed:
 
@@ -369,7 +371,8 @@ The options are:
 - `diskController` (on by default when disks are given), `diskBasic` (`1.0` or `1.1`, `1.1` by default; without
   dumps, built from the source) and `disks`, JVC or DMK images for drives 0-3;
 - two or more of `cartridge`, `diskController` and `rs232Pak` go in a Multi-Pak: the RS-232 Pak in slot 1, the ROM pack
-  in slot 3 and the disk controller in slot 4, with the switch on the ROM pack's slot, or else the disk controller's;
+  in slot 3 and the disk controller in slot 4, with the switch on the ROM pack's slot, or else the disk controller's
+  (beside a ROM pack, the controller's registers answer once software gives its slot SCS);
 - `cassette`, a `.cas` tape or a `.wav` recording, and `fastCassette` (on by default);
 - `sound`: `speaker` (the default) or `off`;
 - `speed`: `1` (the default) runs at real machine speed (0.895 or 1.79 MHz as the guest selects), `2`, `4` or `8` that many times as fast, and `"max"` as fast as

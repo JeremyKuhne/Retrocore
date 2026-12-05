@@ -28,8 +28,8 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   MAME's <c>coco_multi.cpp</c> has the same routing and switch, decodes <c>$FF7F</c> alone, and reads back the
 ///   register with bits 2, 3, 6 and 7 set. The owner's manual numbers the slots 1 to 4, slot 1 at the front, and
-///   suggests the disk controller in slot 4. A slot holds at most one disk controller and one RS-232 Pak between
-///   them all: two paks would both answer <c>$FF68</c>, and the machine's drives are one controller's.
+///   suggests the disk controller in slot 4. Its slots hold at most one disk controller and one RS-232 Pak: two paks
+///   would both answer <c>$FF68</c>, and the machine's drives are one controller's.
 ///  </para>
 /// </remarks>
 public sealed class CocoMultiPak : CocoPak

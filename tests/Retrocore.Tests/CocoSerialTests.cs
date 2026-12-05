@@ -432,7 +432,7 @@ public class CocoSerialTests
     [TestMethod]
     [DataRow(CocoModel.Coco2)]
     [DataRow(CocoModel.Coco3)]
-    public void Rs232PakRomHasTheSlotWhenNothingElseDoes(CocoModel model)
+    public void Rs232PakRomHasTheSlotWhenSelected(CocoModel model)
     {
         // The CoCo 3 is looked at as it comes out of reset, with the cartridge's ROM in the upper 16 KB, before BASIC
         // moves to RAM.
@@ -460,7 +460,7 @@ public class CocoSerialTests
 
         machine.Bus.Area(0xC000).Should().Be(CocoMemoryArea.Cartridge);
 
-        // Beside a disk controller and a ROM pack, without a Multi-Pak, there is no room.
+        // Without a Multi-Pak, a disk controller has no room beside the pak.
         CocoDiskController disk = new(CocoTestRoms.DiskBasic());
         FluentActions.Invoking(() => machine.Bus.DiskController = disk).Should().Throw<InvalidOperationException>();
 

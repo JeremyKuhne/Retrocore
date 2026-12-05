@@ -33,7 +33,8 @@ namespace Retrocore.Machines.Coco;
 ///  </para>
 ///  <para>
 ///   PA1 and PB0 are the serial I/O port's (<see cref="CocoSerialPort"/>). The cartridge port (<see cref="CartridgePort"/>)
-///   holds one pak, or a Multi-Pak with four: it sees <c>$FF40-$FF9F</c>, with SCS for <c>$FF40-$FF5F</c>, and the
+///   holds one pak, or a Multi-Pak with four: it sees <c>$FF40-$FF9F</c> (<c>$FF40-$FF7F</c> on a CoCo 3), with SCS
+///   for <c>$FF40-$FF5F</c>, and the
 ///   RS-232 Pak answers at <c>$FF68-$FF6B</c>, its interrupt on CART.
 ///  </para>
 /// </remarks>
@@ -183,6 +184,7 @@ public sealed partial class CocoBus : IProcessorBus
     /// <exception cref="InvalidOperationException">
     ///  Another pak is in the cartridge port, without a Multi-Pak, or the Multi-Pak has no free slot.
     /// </exception>
+    /// <exception cref="ArgumentException">The pak is in another of the Multi-Pak's slots already.</exception>
     /// <remarks>
     ///  <para>
     ///   Setting it replaces the ROM pack where it is: in the port, or in its Multi-Pak slot; a Multi-Pak takes a new one
@@ -201,6 +203,7 @@ public sealed partial class CocoBus : IProcessorBus
     /// <exception cref="InvalidOperationException">
     ///  Another pak is in the cartridge port, without a Multi-Pak, or the Multi-Pak has no free slot.
     /// </exception>
+    /// <exception cref="ArgumentException">The pak is in another of the Multi-Pak's slots already.</exception>
     /// <remarks>
     ///  <para>
     ///   Setting it replaces the controller where it is; a Multi-Pak takes a new one in slot 4, as its owner's manual
@@ -228,6 +231,7 @@ public sealed partial class CocoBus : IProcessorBus
     /// <exception cref="InvalidOperationException">
     ///  Another pak is in the cartridge port, without a Multi-Pak, or the Multi-Pak has no free slot.
     /// </exception>
+    /// <exception cref="ArgumentException">The pak is in another of the Multi-Pak's slots already.</exception>
     /// <remarks>
     ///  <para>
     ///   Setting it replaces the pak where it is; a Multi-Pak takes a new one in slot 1, or the first free slot.
@@ -536,13 +540,14 @@ public sealed partial class CocoBus : IProcessorBus
         // A ROM pack that starts itself ties CART to the Q clock, so CB1 sees an edge every cycle. The RS-232 Pak's
         // pull-up holds CART high and its ACIA's IRQ, active low, pulls it down while it interrupts, as the pak's
         // schematic has it. (MAME's coco_rs232 drives CART high.) A Multi-Pak passes the CTS slot's CART alone. CART
-        // nothing drives stays where it was. The GIME's cartridge interrupt is raised as CART falls.
+        // nothing drives stays where it was. The GIME's cartridge interrupt is raised on each of Q's rises, and as the
+        // pak's CART falls.
         _q = !_q;
         CartridgePort?.Tick(units);
         if (CartridgePort?.Cart(_q) is { } cart && cart != Pia1.CB1)
         {
             Pia1.CB1 = cart;
-            if (!cart) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
+            if (cart == (CartridgeRom is { Autostart: true })) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
         }
 
         Audio.Tick(units, Audio.Listening ? SoundLevel : 0);

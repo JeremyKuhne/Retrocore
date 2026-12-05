@@ -113,8 +113,8 @@ public class CocoMultiPakTests
     }
 
     /// <summary>
-    ///  CART reaches PIA 1 from the CTS slot alone: an RS-232 Pak in slot 1 interrupting while the switch has the disk
-    ///  controller's slot 4 pulls nothing low, sets no flag and raises no GIME interrupt, until software selects slot 1.
+    ///  CART reaches PIA 1 from the CTS slot alone: an RS-232 Pak in slot 1 interrupting while the disk controller's
+    ///  slot 4 is selected pulls nothing low, sets no flag and raises no GIME interrupt, until software selects slot 1.
     ///  Without a Multi-Pak the pak's interrupt reached CART beside the disk controller, which a real Multi-Pak does not
     ///  let it.
     /// </summary>
@@ -145,7 +145,7 @@ public class CocoMultiPakTests
         machine.Bus.Read(0xFF22);
         if (machine.Bus.Gime is not null) { machine.Bus.Write(0xFF92, CocoGime.CartridgeInterrupt); }
 
-        // The ACIA's receiver interrupts, from slot 1, while the switch has slot 4.
+        // The ACIA's receiver interrupts, from slot 1, while slot 4 is selected.
         machine.Bus.Write(0xFF6B, 0x18);
         machine.Bus.Write(0xFF6A, 0x09);
         pak.Receive(0x41);
@@ -169,7 +169,7 @@ public class CocoMultiPakTests
 
     /// <summary>
     ///  SCS reaches the SCS slot alone: the disk controller in slot 4 answers <c>$FF40-$FF5F</c> only while it is
-    ///  selected. Its NMI and HALT reach the CPU from whichever slot it is in.
+    ///  selected. Its NMI and HALT reach the CPU whichever slot is selected.
     /// </summary>
     [TestMethod]
     public void ScsGoesToTheSelectedSlotAndHaltFromAny()
@@ -198,6 +198,61 @@ public class CocoMultiPakTests
         machine.Bus.Write(CocoMultiPak.SelectAddress, 0x00);
         disk.Halt.Should().BeTrue();
         machine.Bus.HaltRequested.Should().BeTrue();
+
+        // NMI from slot 4: a forced interrupt's INTRQ, with bit 5 letting it through.
+        machine.Bus.Write(CocoMultiPak.SelectAddress, 0x33);
+        machine.Bus.Write(0xFF40, 0x20);
+        machine.Bus.Write(0xFF48, 0xD8);
+        machine.Bus.Write(CocoMultiPak.SelectAddress, 0x00);
+        disk.NonMaskableInterrupt.Should().BeTrue();
+        machine.Bus.NonMaskableInterruptRequested.Should().BeTrue();
+        machine.Bus.HaltRequested.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A launch with two or more paks puts them in a Multi-Pak: the RS-232 Pak in slot 1, the ROM pack in slot 3 and the
+    ///  disk controller in slot 4, its switch on the ROM pack's slot, or else the disk controller's; one pak alone goes
+    ///  in the port.
+    /// </summary>
+    [TestMethod]
+    public void LaunchFitsPaksToSlots()
+    {
+        string pack = Path.Join(Path.GetTempPath(), $"retrocore-multipak-{Guid.NewGuid():N}.rom");
+        File.WriteAllBytes(pack, [0x12, 0x34]);
+        try
+        {
+            CocoBus all = CocoDebugTarget.Launch(new()
+            {
+                ["cartridge"] = pack,
+                ["diskController"] = true,
+                ["rs232Pak"] = true
+            }).Machine.Bus;
+
+            CocoMultiPak multiPak = all.MultiPak ?? throw new AssertFailedException("No Multi-Pak.");
+            multiPak.Slots[0].Should().BeSameAs(all.Rs232Pak);
+            multiPak.Slots[1].Should().BeNull();
+            multiPak.Slots[2].Should().BeSameAs(all.Cartridge);
+            multiPak.Slots[3].Should().BeSameAs(all.DiskController);
+            multiPak.Switch.Should().Be(3);
+            all.CartridgeRom.Should().BeSameAs(all.Cartridge);
+
+            CocoBus diskAndPak = CocoDebugTarget.Launch(new()
+            {
+                ["diskController"] = true,
+                ["rs232Pak"] = true
+            }).Machine.Bus;
+
+            (diskAndPak.MultiPak ?? throw new AssertFailedException("No Multi-Pak.")).Switch.Should().Be(4);
+            diskAndPak.CartridgeRom.Should().BeSameAs(diskAndPak.DiskController?.Rom);
+
+            CocoBus packAlone = CocoDebugTarget.Launch(new() { ["cartridge"] = pack }).Machine.Bus;
+            packAlone.MultiPak.Should().BeNull();
+            packAlone.CartridgePort.Should().BeSameAs(packAlone.Cartridge);
+        }
+        finally
+        {
+            File.Delete(pack);
+        }
     }
 
     /// <summary>

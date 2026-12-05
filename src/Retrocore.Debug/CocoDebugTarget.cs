@@ -299,23 +299,19 @@ internal sealed partial class CocoDebugTarget
             SetCassetteStarts(extendedBasic.Symbols);
         }
 
-        // The disk controller's ROM when CTS selects it, as it does with the controller alone in the port or in a
-        // Multi-Pak's CTS slot; a CoCo 3 runs a copy in RAM.
+        // The disk controller's and the RS-232 Pak's ROMs, whichever CTS selects, then or later in a Multi-Pak: a
+        // statement applies only while memory holds its bytes. A CoCo 3 runs a copy of Disk BASIC in RAM.
         source = Path.Join(sdk, "DiskBasic.asm");
-        CocoCartridge? slotRom = _machine.Bus.CartridgeRom;
         if (_machine.Bus.DiskController is { } controller
-            && ReferenceEquals(slotRom, controller.Rom)
             && CocoSdkModules.DiskVersionOf(controller.Rom.Bytes) is { } disk
             && File.Exists(source))
         {
             debug.Add(new SourceMapModule(CocoSdkModules.AssembleDiskBasic(source, disk), coco3 ? null : CocoMemoryArea.Cartridge));
         }
 
-        // The RS-232 Pak's ROM when CTS selects it, which maps to its source when it is the ROM the source builds.
+        // The pak's ROM maps to its source when it is the ROM the source builds.
         source = Path.Join(sdk, "Rs232Pak.asm");
-        if (_machine.Bus.Rs232Pak?.Rom is { } pak
-            && ReferenceEquals(slotRom, pak)
-            && File.Exists(source))
+        if (_machine.Bus.Rs232Pak?.Rom is { } pak && File.Exists(source))
         {
             Assembler.AssemblyResult terminal = CocoSdkModules.AssembleRs232Pak(source);
             if (terminal.Sections[0].Bytes.Span.SequenceEqual(pak.Bytes))
@@ -422,7 +418,7 @@ internal sealed partial class CocoDebugTarget
                 "cartridge",
                 "Cartridge",
                 CartridgeText(disk),
-                "The launch's cartridge option: a ROM pack image, which takes the slot from a disk controller, which takes it from the RS-232 Pak's ROM."),
+                "The ROM CTS selects: the launch's cartridge (a ROM pack image), diskController or rs232Pak; with two or more in a Multi-Pak, the one in the slot its switch or $FF7F selects."),
             new(
                 "disk",
                 "Disk controller",

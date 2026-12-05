@@ -91,4 +91,60 @@ public class SerialBusTests
             }
         }
     }
+
+    /// <summary>
+    ///  A device that samples the lines before another's change on the shared clock reads them as they were, one that
+    ///  samples at or after it reads the change, and the bus's levels are the new ones throughout. Several pulls in one
+    ///  access are one change, from the lines before the access.
+    /// </summary>
+    [TestMethod]
+    public void SampledSeesTheLinesAsTheyWereAtTheReadTime()
+    {
+        SerialBus bus = new();
+        SerialPort computer = bus.Attach();
+        SerialPort drive = bus.Attach();
+        bus.Sampled.Should().Be(SerialLines.None, "with no read time a read sees the lines as they are");
+
+        bus.Time = 100;
+        computer.Pull(SerialLines.Atn, low: true);
+        bus.Time = 200;
+        drive.Pull(SerialLines.Data, low: true);
+        drive.Pull(SerialLines.Clock, low: true);
+        bus.Low.Should().Be(SerialLines.Atn | SerialLines.Data | SerialLines.Clock);
+
+        bus.ReadTime = 150;
+        bus.Sampled.Should().Be(SerialLines.Atn, "the drive's pulls at 200 came after the read");
+        bus.ReadTime = 200;
+        bus.Sampled.Should().Be(bus.Low, "a read at the change's time sees it");
+        bus.ReadTime = long.MaxValue;
+        bus.Sampled.Should().Be(bus.Low);
+
+        bus.Time = 300;
+        drive.Pull(SerialLines.Clock, low: true);
+        bus.ReadTime = 250;
+        bus.Sampled.Should().Be(bus.Low, "a pull that changes nothing is no change, so the read comes after the last");
+    }
+
+    /// <summary>
+    ///  Moving the clock back keeps the reads ordered against the changes as they were.
+    /// </summary>
+    [TestMethod]
+    public void RebaseKeepsTheOrder()
+    {
+        SerialBus bus = new();
+        SerialPort computer = bus.Attach();
+        bus.Time = 1_000;
+        computer.Pull(SerialLines.Atn, low: true);
+        bus.ReadTime = 999;
+        bus.Rebase(900);
+        bus.Time.Should().Be(100);
+        bus.ReadTime.Should().Be(99);
+        bus.Sampled.Should().Be(SerialLines.None, "the read still comes before the change");
+        bus.ReadTime = 100;
+        bus.Sampled.Should().Be(SerialLines.Atn);
+
+        bus.ReadTime = long.MaxValue;
+        bus.Rebase(50);
+        bus.ReadTime.Should().Be(long.MaxValue, "no read time stays none");
+    }
 }

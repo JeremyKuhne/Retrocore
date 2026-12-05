@@ -258,6 +258,54 @@ public class C64DiskTests
     }
 
     /// <summary>
+    ///  Defender of the Crown's V-MAX! loader, on NTSC, moves two bits at a time over CLK and DATA with no handshake
+    ///  for each pair: the drive puts them out a few cycles after it sees the 64's signal, and the 64 reads them 17 of
+    ///  its cycles after it gave it, a margin of a few microseconds that holds only if each side samples the lines in
+    ///  the middle of its cycle and the drives' cycles and the 64's interleave in time. Loaded, it shows Cinemaware's
+    ///  title.
+    /// </summary>
+    [TestMethod]
+    public void DefenderOfTheCrownLoads()
+    {
+        (C64Machine machine, Cbm1541 drive) = Machine();
+        const bool writeProtected = true;
+        const bool startsItself = true;
+        const int seconds = 60;
+        const string title = "C  I  N  E  M  A  W  A  R  E";
+        bool ranInDrive = LoadAndRun(machine, drive, "dotc", writeProtected, startsItself, seconds, until: title);
+        Shows(machine, drive, title);
+        ranInDrive.Should().BeTrue("the loader ran code it put in the drive's RAM");
+    }
+
+    /// <summary>
+    ///  Rambo III, Ocean's PAL release, loads its first side with its own fast loader to its attract mode, whose score
+    ///  table comes through whole only if every byte does: a loader that misses its timing loads it with the table's
+    ///  first rank lost.
+    /// </summary>
+    [TestMethod]
+    public void RamboIiiLoadsItsScoreTable()
+    {
+        (C64Machine machine, Cbm1541 drive) = Machine(VicIIModel.Mos6569);
+        const bool writeProtected = true;
+        const bool startsItself = true;
+        const int seconds = 90;
+        const string table = "1.  MOI  500000";
+        const string side = "rambo_iii_s1[ocean_1988](pal).g64";
+        bool ranInDrive = LoadAndRun(
+            machine,
+            drive,
+            "rambo3",
+            writeProtected,
+            startsItself,
+            seconds,
+            until: table,
+            entry: side);
+
+        Shows(machine, drive, table);
+        ranInDrive.Should().BeTrue("the loader ran code it put in the drive's RAM");
+    }
+
+    /// <summary>
     ///  Bounty Bob Strikes Back's loader sets the drive's port B directions from the write protect sensor, so that
     ///  on a disk with a notch, a copy, ATNA becomes an input: it floats high into the 1541's XOR gate, which then
     ///  pulls DATA whenever the 64 lets ATN go, corrupting the bytes the loader sends. The original, protected, passes
@@ -300,9 +348,10 @@ public class C64DiskTests
         bool writeProtected,
         bool startsItself,
         int seconds,
-        string? until)
+        string? until,
+        string? entry = null)
     {
-        (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(Image(software));
+        (CommodoreDisk disk, CommodoreDiskCodec codec) = CommodoreDiskCodec.Load(Image(software, entry));
         drive.Drive.Insert(disk, software, codec.Format);
         drive.Drive.SetWriteProtected(writeProtected);
         C64MachineTests.RunToReady(machine);

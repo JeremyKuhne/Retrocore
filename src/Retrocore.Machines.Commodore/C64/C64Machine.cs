@@ -305,8 +305,8 @@ internal sealed class C64Machine
         Bus.Tick();
     }
 
-    // Runs the drives' cycles due by this one of the 64's. CIA 2 reads the bus's levels as each read of it finds them,
-    // so it needs nothing from them here.
+    // Runs the drives' cycles due by this one of the 64's, telling the bus when each drive's access lands and when its
+    // port samples the lines, then sets the bus to the 64's own cycle, whose CIA 2 reads the lines as it reads them.
     private void StepDisks()
     {
         SerialBus serial = Bus.Serial;

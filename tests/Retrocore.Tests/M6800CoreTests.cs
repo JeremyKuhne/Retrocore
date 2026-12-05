@@ -273,6 +273,41 @@ public class M6800CoreTests
     }
 
     /// <summary>
+    ///  TAP defers a pending IRQ only when it clears a previously set interrupt mask.
+    /// </summary>
+    [TestMethod]
+    public void TapDefersPendingIrqOnlyWhenItClearsMask()
+    {
+        M6800Processor<RamBus> cpu = Create(0x06, 0x01, 0x01);
+        cpu.Registers = new() { A = 0, S = 0x2000, CC = 0xD0 };
+        cpu.Bus.Memory[0xFFF8] = 0x20;
+        cpu.Bus.Memory[0xFFF9] = 0x00;
+        cpu.StepCycle();
+        cpu.Signals = M6800Signals.InterruptRequest;
+        cpu.StepCycle();
+
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
+    }
+
+    /// <summary>
+    ///  TAP accepts a pending IRQ at the next boundary when the interrupt mask was already clear.
+    /// </summary>
+    [TestMethod]
+    public void TapDoesNotDeferPendingIrqWhenMaskWasAlreadyClear()
+    {
+        M6800Processor<RamBus> cpu = Create(0x06, 0x01, 0x01);
+        cpu.Registers = new() { A = 0, S = 0x2000, CC = 0xC0 };
+        cpu.Bus.Memory[0xFFF8] = 0x20;
+        cpu.Bus.Memory[0xFFF9] = 0x00;
+        cpu.StepCycle();
+        cpu.Signals = M6800Signals.InterruptRequest;
+        cpu.StepCycle();
+
+        cpu.StepInstruction().Stop.Should().Be(StepStop.InterruptEntered);
+    }
+
+    /// <summary>
     ///  An unmasked IRQ sampled while HALT is asserted remains pending after the line is released.
     /// </summary>
     [TestMethod]

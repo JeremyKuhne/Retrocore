@@ -168,8 +168,8 @@ public sealed partial class M6800Processor<TBus>
         {
             case 0x01: break;
             case 0x06:
+                if ((r.CC & InterruptMask) != 0 && (r.A & InterruptMask) == 0) { _state.IrqDelay = 1; }
                 r.CC = (byte)(r.A | Reserved);
-                _state.IrqDelay = 1;
                 break;
             case 0x07: r.A = r.CC; break;
             case 0x08: r.X++; SetFlag(Zero, r.X == 0); break;

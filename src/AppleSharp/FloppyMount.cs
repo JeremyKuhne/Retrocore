@@ -9,8 +9,8 @@ using Touki;
 namespace AppleSharp;
 
 /// <summary>
-///  App-owned native floppy media. Dirty WOZ data is explicitly persisted on motor-off/eject/exit.
-///  Raw .dsk/.do/.po floppy conversion is read-only; slot-seven .po writes remain supported separately.
+///  App-owned native floppy media. Dirty WOZ data is explicitly persisted on motor-off/eject/exit. Raw .dsk/.do/.po
+///  floppy conversion is read-only; the Retrocore Block Controller's .po writes remain supported separately.
 /// </summary>
 internal sealed class FloppyMount : DisposableBase
 {

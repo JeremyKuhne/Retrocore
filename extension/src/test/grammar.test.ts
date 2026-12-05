@@ -318,7 +318,7 @@ test("unfinished strings and comments cannot leak highlighting to the next physi
     }
 });
 
-test("the actual slot-seven native firmware tokenizes across lines without losing instruction positions", () => {
+test("the Retrocore Block Controller's firmware tokenizes across lines without losing instruction positions", () => {
     const source = readFileSync(
         path.join(root, "src", "Retrocore.Machines.Apple2", "Roms", "BlockController.rom.asm"), "utf8");
     let state = INITIAL;

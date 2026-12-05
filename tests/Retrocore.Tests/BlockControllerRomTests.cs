@@ -9,7 +9,7 @@ using System.Security.Cryptography;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the generated slot-seven firmware's complete byte stream and ABI.
+///  Verifies the generated Retrocore Block Controller firmware's complete byte stream and ABI.
 /// </summary>
 [TestClass]
 public class BlockControllerRomTests

@@ -5,7 +5,7 @@
 namespace Retrocore.Media;
 
 /// <summary>
-///  Supplies 512-byte blocks to the IIe's development-oriented slot-seven disk card.
+///  Supplies 512-byte blocks to the IIe's Retrocore Block Controller and the other block drives.
 ///  Image parsing and stream ownership remain the caller's responsibility.
 /// </summary>
 public interface IBlockDevice

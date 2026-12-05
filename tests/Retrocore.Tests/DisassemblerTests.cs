@@ -605,7 +605,7 @@ public class DisassemblerTests
     }
 
     /// <summary>
-    ///  Checks the real self-hosted slot-seven firmware round-trips through linear and flow analysis.
+    ///  Checks the Retrocore Block Controller's firmware round-trips through linear and flow analysis.
     /// </summary>
     [TestMethod]
     public void ActualFirmwareRoundTripsThroughBothAnalysisModes()

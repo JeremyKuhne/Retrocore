@@ -14,7 +14,7 @@ namespace Retrocore.Debug;
 /// <remarks>
 ///  <para>
 ///   Each source is assembled in-process, so stepping uses its source map directly. Today the SDK has the
-///   emulated slot-seven block device's firmware, AppleSoft II, the Monitor and the internal $C100-$CFFF
+///   Retrocore Block Controller's firmware, AppleSoft II, the Monitor and the internal $C100-$CFFF
 ///   firmware, each faithful to the launched model; the manifest of ROMs and variants comes later.
 ///  </para>
 /// </remarks>

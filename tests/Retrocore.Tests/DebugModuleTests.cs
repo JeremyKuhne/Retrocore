@@ -233,7 +233,8 @@ public sealed partial class DebugModuleTests
     }
 
     /// <summary>
-    ///  The SDK's slot-seven firmware source describes the slot's ROM while it is mapped, and not internal ROM.
+    ///  The SDK's Retrocore Block Controller firmware source describes the slot's ROM while it is mapped, and not
+    ///  internal ROM.
     /// </summary>
     [TestMethod]
     public void SlotSevenSourceDescribesTheSlotRom()

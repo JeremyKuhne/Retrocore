@@ -67,7 +67,7 @@ public sealed partial class Apple2Bus : IProcessorBus
     private readonly Apple2ProFileCard?[] _proFiles = new Apple2ProFileCard?[8];
 
     /// <summary>
-    ///  Constructs a IIe's bus with externally supplied firmware and an optional slot-seven disk.
+    ///  Constructs a IIe's bus with externally supplied firmware and an optional Retrocore Block Controller disk.
     /// </summary>
     /// <param name="roms">The firmware.</param>
     /// <param name="disk">The disk for slot 7's Retrocore Block Controller, or null for no controller.</param>
@@ -77,7 +77,7 @@ public sealed partial class Apple2Bus : IProcessorBus
     }
 
     /// <summary>
-    ///  Constructs a model's bus with externally supplied firmware and an optional slot-seven disk.
+    ///  Constructs a model's bus with externally supplied firmware and an optional Retrocore Block Controller disk.
     /// </summary>
     /// <param name="model">The model, whose hardware the bus has.</param>
     /// <param name="roms">The firmware.</param>

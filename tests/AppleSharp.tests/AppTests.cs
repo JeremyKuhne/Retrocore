@@ -335,7 +335,8 @@ public class AppTests
     }
 
     /// <summary>
-    ///  Checks native floppy firmware, layout and mute overrides are distinct from slot-seven media.
+    ///  Checks native floppy firmware, layout and mute overrides are distinct from the Retrocore Block Controller's
+    ///  media.
     /// </summary>
     [TestMethod]
     public void M3NativeOptionsAreExplicit()

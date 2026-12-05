@@ -1648,8 +1648,9 @@ statement that called it; it shows **BASIC: ready** at the prompt.
   END, the end of the program and Ctrl-C or BREAK. Integer BASIC and the CoCo 1 and 2's
   Color BASIC have no error handler, so their errors, such as `*** BAD BRANCH ERR` or
   `?UL ERROR`, always stop; the CoCo 3's ON ERR GOTO takes errors in a running program,
-  which then count as handled. Level I has none either: its HOW?, WHAT? and SORRY stop as BASIC errors,
-  except a mistyped answer to INPUT, which INPUT asks for again, so it counts as handled. An
+  which then count as handled. Level I has no error handler either: its HOW?, WHAT? and
+  SORRY stop as BASIC errors, except a mistyped answer to INPUT, which INPUT asks for
+  again, so it counts as handled. An
   error in a DATA item READ takes stops in the READ's line, though Level I reports it with no line.
 - **Variables:** a BASIC frame has **Variables**, **Arrays** (each expanding to its
   elements), **Functions** (AppleSoft's DEF FN), **Loops** (the FOR loops in

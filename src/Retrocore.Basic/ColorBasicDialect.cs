@@ -119,7 +119,7 @@ internal sealed class ColorBasicDialect : BasicDialect
     internal static ColorBasicDialect Disk10 { get; } = new("Disk Extended Color BASIC", 97, 40);
 
     /// <summary>
-    ///  Gets Color and Extended BASIC with Disk Extended Color BASIC 1.1, every word.
+    ///  Gets Color and Extended BASIC with Disk Extended Color BASIC 1.1, every word of the CoCo 1 and 2's ROMs.
     /// </summary>
     internal static ColorBasicDialect Disk { get; } = new("Disk Extended Color BASIC", 98, 40);
 

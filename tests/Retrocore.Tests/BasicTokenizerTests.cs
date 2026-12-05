@@ -238,7 +238,7 @@ public sealed class BasicTokenizerTests
     /// <summary>
     ///  Color BASIC's reserved words are Color, Extended and Disk BASIC's tables, in token order, from the SDK's
     ///  sources: the commands from $80 and the functions from $FF $80; then the CoCo 3's Super Extended BASIC's, its
-    ///  commands from $E2 and its functions from $FF $A9, one past Disk BASIC's last.
+    ///  commands from $E2 and its functions from $FF $A9, after Disk BASIC's last, $FF $A7, leaving $FF $A8 empty.
     /// </summary>
     [TestMethod]
     public void ColorBasicKeywordsMatchTheRoms()
@@ -263,6 +263,12 @@ public sealed class BasicTokenizerTests
         alone.Keywords.Should().Equal([.. commands[..78], .. Enumerable.Repeat("", 20), .. superCommands]);
         alone.Functions.Should().Equal([.. functions[..34], .. Enumerable.Repeat("", 7), .. superFunctions]);
         BasicDialect.SuperExtendedColorBasicWith(disk: 10).Keywords[0xE1 - 0x80].Should().BeEmpty("Disk BASIC 1.0 has no DOS");
+
+        // An empty place stands for no word, so a byte the ROMs fitted give no word is not taken for one.
+        alone.Keyword(0xCE).Should().BeNull("DIR is Disk BASIC's");
+        alone.Word(0xFFA8).Should().BeNull();
+        BasicDialect.ColorBasic.Word(0xFFA8).Should().BeNull("no ROM has a function at $FF $A8");
+        BasicDialect.ColorBasic.Word(0xFFA9).Should().Be("LPEEK");
 
         // A ROM's words, counted: the tables run on into their routines' addresses.
         static List<string> Table(AssemblyResult rom, string label, int count)

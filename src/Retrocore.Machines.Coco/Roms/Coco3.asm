@@ -1333,9 +1333,9 @@ SELTASK1:
     LDD V40
     RTS
 
-;; Crunching a line, after Extended BASIC's words and before Disk BASIC's: the patch at <CRUNCH_FUNCTIONS> comes
-;; here, so Super Extended BASIC's words, from <EBCOMTAB>, crunch to their tokens, $E2 and up for commands and
-;; $A9 and up for functions.
+;; Crunching a line, once every ROM's table has been searched, Disk BASIC's included when it is there: the patch at
+;; <CRUNCH_FUNCTIONS> comes here, so Super Extended BASIC's words, from <EBCOMTAB>, crunch to their tokens, $E2 and
+;; up for commands and $A9 and up for functions, and then the functions' tables are searched.
 ;;
 ;; In:   U = the table being searched, V41 = nonzero while functions are searched, V42 = the tokens so far
 CRUNCH20:

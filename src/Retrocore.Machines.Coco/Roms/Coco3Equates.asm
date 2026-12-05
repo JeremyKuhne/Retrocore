@@ -312,8 +312,8 @@ TK_CMP = $F6                        ;; CMP
 TK_RGB = $F7                        ;; RGB
 TK_ATTR = $F8                       ;; ATTR
 
-; Function tokens: $FF, then Super Extended BASIC's functions, from $A9, in the order of <FUNDIC20>: one past
-; Disk BASIC's last, $A7, as <CRUNCH20> starts them at $29.
+; Function tokens: $FF, then Super Extended BASIC's functions, from $A9, in the order of <FUNDIC20>, as
+; <CRUNCH20> starts them at $29: after Disk BASIC's last, $A7, leaving $A8 empty.
 TK_LPEEK = $A9                      ;; LPEEK
 TK_BUTTON = $AA                     ;; BUTTON
 TK_HPOINT = $AB                     ;; HPOINT

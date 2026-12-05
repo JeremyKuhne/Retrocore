@@ -285,8 +285,12 @@ public abstract partial class BasicDialect
     ///  Gets the reserved word a token stands for.
     /// </summary>
     /// <param name="token">The token.</param>
-    /// <returns>The word, or null when the byte is not one of this dialect's tokens.</returns>
-    public string? Keyword(byte token) => token >= FirstToken && token - FirstToken < Keywords.Count ? Keywords[token - FirstToken] : null;
+    /// <returns>
+    ///  The word, or null when the byte is not one of this dialect's tokens, as an empty place in its table is not.
+    /// </returns>
+    public string? Keyword(byte token) => token >= FirstToken && token - FirstToken < Keywords.Count
+        ? NullIfEmpty(Keywords[token - FirstToken])
+        : null;
 
     /// <summary>
     ///  Gets the reserved word a whole token stands for: a byte, or a <see cref="Functions"/> token as the prefix in
@@ -298,8 +302,11 @@ public abstract partial class BasicDialect
     {
         if (token <= 0xFF) { return Keyword((byte)token); }
         int function = (token & 0xFF) - FirstToken;
-        return token >> 8 == FunctionPrefix && function >= 0 && function < Functions.Count ? Functions[function] : null;
+        return token >> 8 == FunctionPrefix && function >= 0 && function < Functions.Count ? NullIfEmpty(Functions[function]) : null;
     }
+
+    // An empty place in a table, a token no ROM gives, stands for no word.
+    private static string? NullIfEmpty(string word) => word.Length == 0 ? null : word;
 
     /// <summary>
     ///  Reads the reserved word at a place in a crunched line, one byte or a function's two.

@@ -1590,9 +1590,9 @@ protocol.
 
 **Retrocore: Open BASIC Program** opens the BASIC program in the running machine as
 text: AppleSoft on the Apple II Plus and IIe, Integer BASIC on the II, Level II on the
-Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1 and 2, with
-Extended and Disk Extended Color BASIC's words when their ROMs are fitted, BBC BASIC II on the BBC Micro, and Atari BASIC
-on the Atari. The CoCo 3's BASIC is not supported yet. It is in three places besides the Command Palette:
+Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1, 2 and 3, with
+Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
+BBC BASIC II on the BBC Micro, and Atari BASIC on the Atari. It is in three places besides the Command Palette:
 
 - the **BASIC program** button on the machine panel's key bar;
 - the **BASIC program** row under the machine in the Machine view, which shows the

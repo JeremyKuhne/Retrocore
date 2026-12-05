@@ -61,7 +61,11 @@ public sealed class CocoBasicThreadTests
         CocoMachineTests.Screen(machine).Should().Contain("CAUGHT 10  20");
 
         // Typing a line clears ON ERR, as RSTSTK20 does: the same error is not handled.
+        Press(machine, "ON ERR GOTO 100\r");
+        Until(machine, () => machine.Processor.Registers.PC == rom.Prompt);
+        Word(machine, 0xFE0E).Should().Be(100, "ON ERR is set in direct mode too");
         CocoMachineTests.Type(machine, "10 REM\r");
+        Word(machine, 0xFE0E).Should().Be(0, "typing a line runs RSTSTK");
         Press(machine, "RUN\r");
         Until(machine, () => machine.Processor.Registers.PC == rom.Error);
         target.BasicError().Should().Be((20, "?/0 ERROR", false));

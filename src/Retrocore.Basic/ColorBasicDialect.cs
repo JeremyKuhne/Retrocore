@@ -62,8 +62,9 @@ internal sealed class ColorBasicDialect : BasicDialect
         "CVN", "FREE", "LOC", "LOF", "MKN$", "AS"
     ];
 
-    // Super Extended Color BASIC's commands, from $E2 after Disk BASIC 1.1's, and its functions, from $FF $A9, one
-    // past Disk BASIC's: CRUNCH20 in Coco3.asm puts them there whether or not Disk BASIC is fitted.
+    // Super Extended Color BASIC's commands, from $E2 after Disk BASIC 1.1's, and its functions, from $FF $A9, after
+    // Disk BASIC's last, $FF $A7, leaving $FF $A8 empty: CRUNCH20 in Coco3.asm puts them there whether or not Disk
+    // BASIC is fitted.
     private static readonly string[] s_superCommands =
     [
         "WIDTH", "PALETTE", "HSCREEN", "LPOKE", "HCLS", "HCOLOR", "HPAINT", "HCIRCLE", "HLINE", "HGET", "HPUT",

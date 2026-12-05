@@ -326,7 +326,8 @@ public sealed class ProjectLaunchTests
 
         File.WriteAllBytes(Path.Join(_folder, "boot.po"), new byte[143360]);
         Write("retrocore.json", File.ReadAllText(Path.Join(_folder, "retrocore.json")).Replace("BOOT", Path.Join(_folder, "boot.po").Replace('\\', '/'), StringComparison.Ordinal));
-        client.Fails("launch", Launch("held")).Should().EndWith("target held: slot 7 holds the blockStorage its options give, so it cannot take mouse.");
+        string held = "target held: slot 7 holds the blockController its options give, so it cannot take mouse.";
+        client.Fails("launch", Launch("held")).Should().EndWith(held);
         client.Fails("launch", Launch("held6")).Should().MatchRegex("target held6: slot 6 holds the diskII(16)? its options give, so it cannot take mockingboard\\.$");
 
         JsonObject longBoot = Launch("iiplus");

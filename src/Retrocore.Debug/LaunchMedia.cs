@@ -2,27 +2,24 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Machines.Devices;
-using Retrocore.Media;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
 
 /// <summary>
-///  The media a launch itself gives, which no insert can change: the Apple II's slot 7 block device, which comes
-///  from the launch's <c>diskImage</c>.
+///  The media a launch itself gives: the Apple II's Retrocore Block Controller, whose card the launch's
+///  <c>diskImage</c> installs.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A save to another image moves such media to that image, as Save As moves a Disk II's disk. A saved machine
-///   keeps it under <c>media</c> as it keeps any drive's, and the launch built from that saved machine takes its
-///   <c>diskImage</c> from there, before the machine is built, so a restart or the next launch has the image where
-///   it now is.
+///   A saved machine keeps slot 7's disk under <c>media</c> as it keeps any drive's, and the launch built from that
+///   saved machine takes its <c>diskImage</c> from there, before the machine is built, so a restart or the next launch
+///   reads the image the disk is now in rather than the launch's own, which may be gone.
 ///  </para>
 /// </remarks>
 internal static class LaunchMedia
 {
-    private const string Slot7 = "slot7";
+    private const string BlockController = "blockController";
 
     /// <summary>
     ///  Gets how paths compare as files do on this system: without case on Windows and macOS, by case elsewhere.
@@ -30,14 +27,6 @@ internal static class LaunchMedia
     internal static StringComparison PathComparison { get; } = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
         ? StringComparison.OrdinalIgnoreCase
         : StringComparison.Ordinal;
-
-    /// <summary>
-    ///  Gets whether a device's media come from the launch, so a saved machine keeps them for the launch to take.
-    /// </summary>
-    /// <param name="device">The device.</param>
-    /// <returns>True for slot 7's block device.</returns>
-    internal static bool FromLaunch(IDevice device) =>
-        device.Id == Slot7 && device is IMediumSlot && !device.Info.Operations.HasFlag(MediaOperations.Insert);
 
     /// <summary>
     ///  Gets a launch configuration with the media a saved machine gives in place of its own.
@@ -50,7 +39,7 @@ internal static class LaunchMedia
     /// </returns>
     internal static JsonObject WithSaved(JsonObject configuration, JsonNode? saved)
     {
-        if (saved?["media"]?[Slot7]?["path"] is not JsonValue value
+        if (saved?["media"]?[BlockController]?["path"] is not JsonValue value
             || !value.TryGetValue(out string? path)
             || !Path.IsPathFullyQualified(path)
             || !BlockImage(path)

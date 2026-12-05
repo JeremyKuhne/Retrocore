@@ -38,6 +38,10 @@ internal sealed class HistoryKeeper : DisposableBase
     // Each medium the keeper has seen, which a clear does not forget, so a disk is kept as it went in only once.
     private readonly ConditionalWeakTable<IMedium, object> _seen = [];
 
+    // Each disk the launch built afresh, as a dos launch's or a project target's booted image, whose drive's last run
+    // is kept as rebuilt when it changed; any other disk or tape with no image, as one inserted later, is not.
+    private readonly ConditionalWeakTable<IMedium, object> _launchBuilt = [];
+
     // Each history's own choice, as last read or set, so the store is not read for every look.
     private readonly ConcurrentDictionary<Guid, bool?> _own = [];
     private long _thinnedAt = Environment.TickCount64;
@@ -71,6 +75,19 @@ internal sealed class HistoryKeeper : DisposableBase
     ///  Gets the store the versions go to.
     /// </summary>
     internal MediaHistory Store { get; } = new();
+
+    /// <summary>
+    ///  Gets or sets what is told, on the keeper's thread, when a launch rebuilt a built disk the last run changed: its
+    ///  drive, the label of the fresh build, and the last run's disk as the history now keeps it, as <c>rebuilt</c>.
+    /// </summary>
+    internal Action<IDevice, string, HistoryVersion>? Rebuilt { get; set; }
+
+    /// <summary>
+    ///  Records a disk the launch built afresh, before the keeper first looks at it, so that as it is kept as
+    ///  <c>built</c> its drive's last run's disk, if that run changed it, is kept as <c>rebuilt</c>.
+    /// </summary>
+    /// <param name="medium">The disk.</param>
+    internal void LaunchBuilt(IMedium medium) => _launchBuilt.AddOrUpdate(medium, medium);
 
     /// <summary>
     ///  Gets why the last version could not be written, or null when it was.
@@ -165,9 +182,25 @@ internal sealed class HistoryKeeper : DisposableBase
                     : MediaActions.Source(medium) is null ? "built" : "inserted";
 
             MediumSnapshot snapshot = disk?.Snapshot is { } journal && journal.Version == medium.Version ? journal : medium.Snapshot();
+
+            // A disk the launch built afresh is kept after its drive's last run's, if that run changed it.
+            if (reason == "built" && _launchBuilt.TryGetValue(medium, out _))
+            {
+                LastRun(device, label, MediaActions.HistoryId(medium, device, RecoveryId));
+            }
+
             Take(device, medium, label, snapshot, reason);
         }
     }
+
+    // Keeps the last run's disk of a drive whose launch just built its disk afresh, on the keeper's thread before the
+    // build is kept: when the drive's history's newest version is one the last run changed (a checkpoint, or as it
+    // stopped), it is taken again as rebuilt, so the history lists it beside the fresh build, and Rebuilt is told.
+    private void LastRun(IDevice device, string label, Guid history) => Enqueue(() =>
+    {
+        if (Store.Versions(history).FirstOrDefault() is not { Why: "checkpoint" or "stopped" } changed) { return; }
+        if (Store.AddAgain(changed, "rebuilt") is { } rebuilt) { Rebuilt?.Invoke(device, label, rebuilt); }
+    });
 
     /// <summary>
     ///  Keeps a disk about to be dropped by a revert, a restore or a discard, under the machine's lock, so Undo and the

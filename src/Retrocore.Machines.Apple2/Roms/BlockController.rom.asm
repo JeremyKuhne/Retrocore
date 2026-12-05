@@ -3,13 +3,15 @@
 ; SPDX-License-Identifier: MIT
 ; See LICENSE file in the project root for full license information
 ;
-; EMULATED SLOT-7 PRODOS BLOCK DEVICE FIRMWARE
+; THE RETROCORE BLOCK CONTROLLER'S FIRMWARE
 ;
 ; WHAT THIS FILE IS
 ;
 ; This is a small program that lets the emulated Apple IIe start an operating
-; system from a disk image and subsequently access that disk. It belongs to an
-; invented, emulated storage device, not a reproduction of a historical card.
+; system from a disk image and subsequently access that disk. It belongs to the
+; Retrocore Block Controller, an invented, emulated storage card in slot 7 (the
+; slot 7 block device or block storage, before), not a reproduction of a
+; historical card.
 ; This is our firmware, not an Apple ROM dump or the ProDOS operating system, so
 ; its names are its own.
 ;
@@ -19,8 +21,8 @@
 ; A block is a fixed-size chunk of 512 bytes. ProDOS turns file operations into
 ; requests to read or write those blocks.
 ;
-; The mounted .po file is a disk image: a host-computer file whose contents are
-; arranged in ProDOS block order. The emulator supplies its blocks through the
+; The disk in the controller is a disk image (.po, .hdv or a .2mg of them): a
+; host-computer file whose contents are arranged in ProDOS block order. The emulator supplies its blocks through the
 ; IBlockDevice interface. Neither this assembly program nor the emulated CPU
 ; opens host files directly. The emulator's C# code reads the image.
 ;
@@ -36,7 +38,7 @@
 ; machine and searches for a bootable card. It recognizes our virtual card by
 ; particular bytes in its slot ROM, then executes the beginning of this program.
 ; Our 256-byte ROM appears at CPU memory addresses $C700-$C7FF; its disk-command
-; routine, Slot7Driver, starts at $C740. Numbers prefixed with $ are hexadecimal.
+; routine, BlockControllerDriver, starts at $C740. Numbers prefixed with $ are hexadecimal.
 ;
 ; HOW BOOTING WORKS
 ;
@@ -54,7 +56,7 @@
 ; HOW A DISK REQUEST CROSSES INTO C#
 ;
 ; The caller places the command, disk unit, RAM-buffer address, and block number
-; in agreed memory locations, called a mailbox, then calls Slot7Driver. The routine
+; in agreed memory locations, called a mailbox, then calls BlockControllerDriver. The routine
 ; reads the special address $C0F0. Unlike a normal RAM read, that access invokes
 ; Apple2Bus.DiskCommand in C#, which performs the transfer through IBlockDevice
 ; and returns an error code. A read copies a block into the caller's RAM buffer;
@@ -76,43 +78,81 @@
 ;
 ; The source generator assembles this file with Retrocore's own assembler when the
 ; machine library is built (docs/NativeAssembly.md describes the dialect; the .rom
-; line names the generated C# type, its origin and its size). Slot7Rom.Bytes
+; line names the generated C# type, its origin and its size). BlockControllerRom.Bytes
 ; contains the complete image, including zero padding and the identification
-; trailer, and .export makes Slot7Driver, DeviceInfo and CAPABILITY_WRITE constants of
-; that type. At machine creation, C# copies that image into the card's ROM storage
-; and adds the write-capability bit only if the mounted device permits writes. The
-; CPU then executes these bytes normally; no assembler runs inside the emulator.
+; trailer, and .export makes BlockControllerDriver, DeviceInfo and CAPABILITY_WRITE constants of
+; that type. C# copies that image into the card's ROM storage as the machine is
+; made, and again whenever a disk goes in or comes out, its lock changes or the
+; machine resets, adding the write-capability bit only while the disk in it is
+; unlocked. The CPU then executes these bytes normally; no assembler runs inside the emulator.
 ; The same firmware works with both original and enhanced IIe CPU configurations.
 ;
 ; ProDOS mailbox ABI:
 ;   $42 command: 0=status, 1=read, 2=write.
 ;   $43 unit: drive bit 7 and slot bits 6..4 ($70 is slot seven, drive one). The
 ;   device is one volume, drive one; drive two answers $28, no device connected.
+;   With no disk in the slot, drive one answers $2F, device off-line (ProDOS
+;   Technical Note #21), and its block count is 0. A disk can go in or come out
+;   while the machine runs: each command finds the slot as it is then.
 ;   $44/$45 buffer address, $46/$47 block number, both little endian.
 ;   Reading $C0F0 performs the mailbox command and returns its error code.
 ;   $C0F1/$C0F2 report the device's 16-bit block count, at most 65535, ProDOS's limit.
 ;
-; Slot7Driver return ABI:
+; BlockControllerDriver return ABI:
 ;   A=0 and carry clear on success; A=error and carry set on failure.
 ;   Status returns block count in X/Y. Read/write preserve X/Y.
 ;   A, status flags and the mailbox/buffer contents are not preserved.
-;   The host validates image mounts. This bootstrap preserves the existing behavior:
-;   it reads the first two blocks and transfers to the disk bootstrap without checking
-;   their returned carry flag. The command entry itself always reports errors.
+;   The host validates image mounts. The boot reads the first two blocks and runs
+;   the disk's bootstrap when the first read succeeds; with no disk in the slot it
+;   goes on with the Monitor's startup scan from slot 6. The command entry itself
+;   always reports errors.
 
-.rom Retrocore.Machines.Apple2.Slot7Rom, $C700, $100
+.rom Retrocore.Machines.Apple2.BlockControllerRom, $C700, $100
 .cpu Mos6502
-.export Slot7Driver, DeviceInfo, CAPABILITY_WRITE
+.export BlockControllerDriver, DeviceInfo, CAPABILITY_WRITE
 
 .include "ProDosBlockDevice.asm"
 
 ;; The ProDOS unit number of slot 7, drive 1.
 UNIT_SLOT_7_DRIVE_1 = $70
 
+;; The page of this slot's ROM, $C7.
+SLOT_7_PAGE = $C7
+
+; The Monitor's locations and entries the boot uses.
+
+;; Inherit: <Monitor:SlotPointer>
+;; Also: LOC0 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+SlotPointer = $00
+
+;; Inherit: <Monitor:LOC1>
+LOC1 = $01
+
+;; The Autostart and IIe Monitors' power-up, whose scan for a disk controller the boot goes back to when the slot is
+;; empty.
+.scope Startup
+
+;; The power-up routine that holds the scan.
+.scope PowerUp
+
+;; Tries the next slot down; past slot 1, starts BASIC. It points <SlotPointer>/<LOC1> at the slot it tries.
+;;
+;; The Apple II's original Monitor has no scan: it has a JSR at $FABA, not this LDY #.
+;; Inherit: <Monitor:Startup::PowerUp::NextSlot>
+;; Also: SLOOP (A2RM79, IIEROM82, IIETRM85)
+NextSlot = $FABA
+
+.endscope
+
+.endscope
+
+;; The opcode of LDY #, the first instruction of <Startup::PowerUp::NextSlot> in the Monitors that scan the slots.
+OPCODE_LDY_IMMEDIATE = $A0
+
 ; Memory the boot uses.
 
-;; Three bytes below the boot buffer where the boot writes a JMP to <Slot7Driver>: a jump in RAM to the ROM's driver
-;; for the disk's bootstrap.
+;; Three bytes below the boot buffer where the boot writes a JMP to <BlockControllerDriver>: a jump in RAM to the ROM's
+;; driver for the disk's bootstrap.
 BootTrampoline = $07FD
 
 ;; The opcode of JMP absolute, for <BootTrampoline>.
@@ -159,10 +199,12 @@ SIGNATURE_05 = $03
 ;; check.
 SIGNATURE_07 = $3C
 
-;; Boots the mounted disk: reads blocks 0 and 1 to $0800-$0BFF through <Slot7Driver>, then runs the disk's bootstrap at
-;; $0801.
+;; Boots the disk in the controller: reads blocks 0 and 1 to $0800-$0BFF through <BlockControllerDriver>, then runs the
+;; disk's bootstrap at $0801.
 ;;
-;; It doesn't check the reads' carry: the host checks the image when it is mounted.
+;; Only the first read's carry is checked: it fails only when the slot is empty, as the host checks an image as it goes
+;; in, and the boot then goes on with the Monitor's scan (<BootFailed>). The second read's is not, so a one-block image
+;; still runs its block 0, as before.
 ;; Out:   X = the unit number, as ProDOS's bootstrap expects
 .proc Boot
     ; The signature: these loads are executed, but only their operands matter.
@@ -171,12 +213,12 @@ SIGNATURE_07 = $3C
     lda #SIGNATURE_05
     lda #SIGNATURE_07
 
-    ; JMP Slot7Driver at $07FD-$07FF, outside the boot buffer, for the disk's bootstrap.
+    ; JMP BlockControllerDriver at $07FD-$07FF, outside the boot buffer, for the disk's bootstrap.
     lda #OPCODE_JMP
     sta BootTrampoline
-    lda #<Slot7Driver
+    lda #<BlockControllerDriver
     sta BootTrampoline + 1
-    lda #>Slot7Driver
+    lda #>BlockControllerDriver
     sta BootTrampoline + 2
 
     ; Block 0 to $0800-$09FF. The unit number stays in the mailbox for the disk's bootstrap.
@@ -190,13 +232,14 @@ SIGNATURE_07 = $3C
     sta ProDos::BlockHigh
     lda #BOOT_PAGE
     sta ProDos::BufferHigh
-    jsr Slot7Driver
+    jsr BlockControllerDriver
+    bcs BootFailed                  ; no disk in the slot
 
     ; Block 1 to $0A00-$0BFF; the command is still a read.
     lda #BOOT_SECOND_PAGE
     sta ProDos::BufferHigh
     inc ProDos::Block
-    jsr Slot7Driver
+    jsr BlockControllerDriver
 
     ; The disk's bootstrap, with its unit number in X.
     ldx ProDos::UnitNumber
@@ -217,7 +260,7 @@ SIGNATURE_07 = $3C
 ;;          ProDos::Block/ProDos::BlockHigh = the block number
 ;; Out:   A = 0 or a ProDOS error code, carry = clear on success, set on error; X/Y = the block count, for status
 ;; See:   <DeviceInfo>
-.proc Slot7Driver
+.proc BlockControllerDriver
     ; Status: the size from the emulator's ports.
     lda ProDos::Command
     bne Perform
@@ -238,14 +281,30 @@ SIGNATURE_07 = $3C
     rts
 .endproc
 
+;; Where <Boot> goes when the slot has no disk: as when the scan finds no disk controller in a slot, it goes on with
+;; the Monitor's startup scan from slot 6, or stops here with the II's original Monitor, which has no scan to go back
+;; to. It points <SlotPointer>/<LOC1> at this slot first, as the scan does, however the boot was started.
+.proc BootFailed
+    lda #SLOT_7_PAGE
+    sta LOC1
+    lda #0
+    sta SlotPointer
+    lda Startup::PowerUp::NextSlot
+    cmp #OPCODE_LDY_IMMEDIATE
+    Stop:
+    bne Stop                        ; the original Monitor
+    jmp Startup::PowerUp::NextSlot
+.endproc
+
 ; Unused bytes between the driver and the identification trailer are zero padded.
 .org $C7FE
 
-;; The ProDOS device-capability byte at $CnFE, followed by the low byte of <Slot7Driver> at $CnFF.
+;; The ProDOS device-capability byte at $CnFE, followed by the low byte of <BlockControllerDriver> at $CnFF.
 ;;
-;; One volume that reads and returns its status ($03), not removable and without interrupts; the C# card adds
-;; <CAPABILITY_WRITE> only for a writable mounted device.
+;; One volume that reads and returns its status ($03), without interrupts; the C# card adds <CAPABILITY_WRITE> only
+;; while the disk in it is unlocked. Its disk goes in and comes out while the machine runs, but the removable bit stays
+;; clear, as on the ProFile card: ProDOS 8 reads the byte only to install the driver, from its read and status bits.
 DeviceInfo:
     .byte ProDos::ONE_VOLUME | ProDos::CAPABILITY_READ | ProDos::CAPABILITY_STATUS
-    .byte <Slot7Driver
+    .byte <BlockControllerDriver
 .assert * == $C800                  ; the image ends exactly after 256 bytes

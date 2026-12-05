@@ -29,7 +29,7 @@ internal sealed class CliOptions
     /// </summary>
     /// <param name="romDirectory">-r|--rom-folder, External IIe ROM folder containing CD, EF and video chips.</param>
     /// <param name="model">Original or enhanced; omit to use the saved model.</param>
-    /// <param name="disk">Slot-seven .po image, or native .woz/.dsk media.</param>
+    /// <param name="disk">A .po image for the Retrocore Block Controller, or native .woz/.dsk media.</param>
     /// <param name="writable">Explicitly allow persistent writes to mounted images.</param>
     /// <param name="readOnly">Override a saved writable mount with read-only access.</param>
     /// <param name="floppy">Native Disk II drive-one image, including native .po mounting.</param>

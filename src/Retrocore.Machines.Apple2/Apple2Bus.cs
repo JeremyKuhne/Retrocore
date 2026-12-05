@@ -34,9 +34,11 @@ public sealed partial class Apple2Bus : IProcessorBus
     private readonly byte[] _auxiliary = new byte[65536];
     private readonly byte[] _mainBank1 = new byte[4096];
     private readonly byte[] _auxiliaryBank1 = new byte[4096];
-    private readonly byte[] _slot7 = new byte[256];
+    private readonly byte[] _blockControllerRom = new byte[256];
     private readonly Queue<byte> _keys = new();
-    private readonly IBlockDevice? _disk;
+    // Slot 7's Retrocore Block Controller, installed when the machine is built with a disk, and the disk in it, if any.
+    private readonly bool _blockControllerCard;
+    private IBlockDevice? _disk;
     private bool _prewrite;
     private bool _internalC8;
     private byte _keyboard;
@@ -65,21 +67,21 @@ public sealed partial class Apple2Bus : IProcessorBus
     private readonly Apple2ProFileCard?[] _proFiles = new Apple2ProFileCard?[8];
 
     /// <summary>
-    ///  Constructs a IIe's bus with externally supplied firmware and an optional slot-seven disk.
+    ///  Constructs a IIe's bus with externally supplied firmware and an optional Retrocore Block Controller disk.
     /// </summary>
     /// <param name="roms">The firmware.</param>
-    /// <param name="disk">The block device, or null for an empty slot.</param>
+    /// <param name="disk">The disk for slot 7's Retrocore Block Controller, or null for no controller.</param>
     public Apple2Bus(Apple2Roms roms, IBlockDevice? disk = null)
         : this(Apple2Model.IIeEnhanced, roms, disk)
     {
     }
 
     /// <summary>
-    ///  Constructs a model's bus with externally supplied firmware and an optional slot-seven disk.
+    ///  Constructs a model's bus with externally supplied firmware and an optional Retrocore Block Controller disk.
     /// </summary>
     /// <param name="model">The model, whose hardware the bus has.</param>
     /// <param name="roms">The firmware.</param>
-    /// <param name="disk">The block device, or null for an empty slot.</param>
+    /// <param name="disk">The disk for slot 7's Retrocore Block Controller, or null for no controller.</param>
     public Apple2Bus(Apple2Model model, Apple2Roms roms, IBlockDevice? disk = null)
     {
         ArgumentNullException.ThrowIfNull(roms);
@@ -88,12 +90,13 @@ public sealed partial class Apple2Bus : IProcessorBus
         LanguageCardInstalled = _iie;
         _roms = roms;
         _disk = disk;
+        _blockControllerCard = disk is not null;
         Video = new(this, roms);
         Mouse = new(this);
         Disk35 = new(this);
         _diskCards[6] = DiskII;
         ResetSwitches();
-        if (disk is not null) { CreateSlot7Rom(); }
+        if (_blockControllerCard) { CreateBlockControllerRom(); }
     }
 
     /// <summary>
@@ -148,7 +151,7 @@ public sealed partial class Apple2Bus : IProcessorBus
         1 or 2 or 5 or 6 => Card(slot) is null,
         3 => !_iie && Card(3) is null,
         4 => !MockingboardInstalled && Card(4) is null,
-        7 => _disk is null && Card(7) is null,
+        7 => !_blockControllerCard && Card(7) is null,
         _ => false
     };
 
@@ -659,9 +662,7 @@ public sealed partial class Apple2Bus : IProcessorBus
         Disk35.Reset();
         foreach (Apple2ProFileCard? card in _proFiles) { card?.Reset(); }
 
-        // The slot 7 ROM says whether its device writes as the machine starts, from its lock then: a running ProDOS has
-        // already read it, so a lock changed since shows there from the next reset.
-        if (_disk is not null) { CreateSlot7Rom(); }
+        if (_blockControllerCard) { CreateBlockControllerRom(); }
         Audio.Reset();
         Speaker = false;
     }
@@ -777,7 +778,7 @@ public sealed partial class Apple2Bus : IProcessorBus
         bool driven = slot == MouseSlot || slot == Disk35Slot || _proFiles[slot] is not null || slot switch
         {
             4 => MockingboardInstalled || Card(4) is not null,
-            7 => _disk is not null || Card(7) is not null,
+            7 => _blockControllerCard || Card(7) is not null,
             _ => Card(slot) is not null
         };
 
@@ -857,9 +858,9 @@ public sealed partial class Apple2Bus : IProcessorBus
                 return true;
             }
 
-            if (page && slot == 7 && _disk is not null)
+            if (page && slot == 7 && _blockControllerCard)
             {
-                value = _slot7[address & 255];
+                value = _blockControllerRom[address & 255];
                 return true;
             }
 
@@ -1038,15 +1039,15 @@ public sealed partial class Apple2Bus : IProcessorBus
                 return (byte)((FloatingBus() & 127) | (GamePort.Timing(address - 0xC064, CycleCount) ? 128 : 0));
             }
 
-            if (address == 0xC0F0 && _disk is not null)
+            if (address == 0xC0F0 && _blockControllerCard)
             {
                 if (sideEffects) { DiskCommand(); }
                 return _diskError;
             }
 
-            return address == 0xC0F1 && _disk is not null
+            return address == 0xC0F1 && _blockControllerCard
                 ? (byte)ReportedBlockCount
-                : address == 0xC0F2 && _disk is not null ? (byte)(ReportedBlockCount >> 8) : FloatingBus();
+                : address == 0xC0F2 && _blockControllerCard ? (byte)(ReportedBlockCount >> 8) : FloatingBus();
         }
 
         if (address >= 0xD000)
@@ -1087,7 +1088,9 @@ public sealed partial class Apple2Bus : IProcessorBus
         }
         else
         {
-            result = address is >= 0xC700 and < 0xC800 && _disk is not null ? _slot7[address & 255] : (byte)0xFF;
+            result = address is >= 0xC700 and < 0xC800 && _blockControllerCard
+                ? _blockControllerRom[address & 255]
+                : (byte)0xFF;
         }
 
         if (sideEffects && address == 0xCFFF) { _internalC8 = false; }
@@ -1276,36 +1279,64 @@ public sealed partial class Apple2Bus : IProcessorBus
     }
 
     /// <summary>
-    ///  Gets the slot 7 block device, or null when slot 7 is empty.
+    ///  Gets the disk in the Retrocore Block Controller, or null when there is none.
     /// </summary>
     internal IBlockDevice? BlockDevice => _disk;
 
     /// <summary>
-    ///  Gets the slot 7 device's last block command: the block, whether it wrote, and the cycle it ran.
+    ///  Gets the Retrocore Block Controller's last block command: the block, whether it wrote, and the cycle it ran.
     /// </summary>
     internal (uint? Block, bool Write, ulong Cycle) LastBlockAccess => (_lastBlock, _lastBlockWrite, _lastBlockCycle);
 
     /// <summary>
-    ///  Gets whether a block command has written to the slot 7 device.
+    ///  Gets whether a block command has written to the Retrocore Block Controller.
     /// </summary>
     internal bool BlockWritten => _blockWritten;
 
     /// <summary>
-    ///  Gets whether the slot 7 ROM says its device writes, as it said when the machine last started or reset.
+    ///  Gets whether the Retrocore Block Controller's capability byte says it writes: it follows the disk's lock at
+    ///  once.
     /// </summary>
     internal bool BlockWritesAnnounced =>
-        (_slot7[Slot7Rom.DeviceInfo - Slot7Rom.Origin] & Slot7Rom.CAPABILITY_WRITE) != 0;
+        (_blockControllerRom[CapabilityByte] & BlockControllerRom.CAPABILITY_WRITE) != 0;
 
     /// <summary>
-    ///  Builds the slot 7 ROM again for the device as it is now, as power-on builds it.
+    ///  Puts a disk in the Retrocore Block Controller, or takes it out, while the machine runs: the next command finds
+    ///  it, or finds the slot empty.
     /// </summary>
-    internal void RefreshSlot7Rom()
+    /// <param name="disk">The disk, or null to empty the slot.</param>
+    /// <exception cref="InvalidOperationException">Slot 7 holds no Retrocore Block Controller.</exception>
+    internal void SetBlockDevice(IBlockDevice? disk)
     {
-        if (_disk is not null) { CreateSlot7Rom(); }
+        if (!_blockControllerCard)
+        {
+            throw new InvalidOperationException("Slot 7 holds no Retrocore Block Controller.");
+        }
+
+        _disk = disk;
+        _lastBlock = null;
+        _lastBlockWrite = false;
+        _blockWritten = false;
+        CreateBlockControllerRom();
     }
 
-    // The block count the slot 7 device reports: ProDOS counts blocks in 16 bits, so a 32 MiB image's 65536 is
-    // 65535, its last block unused, as on real 32 MiB hard disks.
+    /// <summary>
+    ///  Builds the slot 7 ROM's capability byte again for the disk's lock as it is now.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   ProDOS reads the byte only as it starts, to install the driver, and does not use its write bit; a write to
+    ///   a locked disk answers $2B, write protected, at once. The byte follows the lock at once for any program that
+    ///   reads it later.
+    ///  </para>
+    /// </remarks>
+    internal void RefreshBlockControllerRom()
+    {
+        if (_blockControllerCard) { CreateBlockControllerRom(); }
+    }
+
+    // The block count the Retrocore Block Controller reports: ProDOS counts blocks in 16 bits, so a 32 MiB image's
+    // 65536 is 65535, its last block unused, as on real 32 MiB hard disks.
     private uint ReportedBlockCount => Math.Min(_disk?.BlockCount ?? 0, 0xFFFF);
 
     private void DiskCommand()
@@ -1314,16 +1345,19 @@ public sealed partial class Apple2Bus : IProcessorBus
         ushort buffer = (ushort)(Peek(0x44) | (Peek(0x45) << 8));
         byte command = Peek(0x42);
         _diskError = 0;
-        if (_disk is null)
-        {
-            _diskError = 0x28;
-            return;
-        }
 
         // The device is one volume, drive one; drive two is not there.
         if ((Peek(0x43) & 0x80) != 0)
         {
             _diskError = 0x28;
+            return;
+        }
+
+        // An empty slot is a drive with no disk in it: device off-line, as ProDOS Technical Note #21 gives it, which
+        // a status, a read and a write all answer.
+        if (_disk is null)
+        {
+            _diskError = 0x2F;
             return;
         }
 
@@ -1363,12 +1397,15 @@ public sealed partial class Apple2Bus : IProcessorBus
         }
     }
 
-    private void CreateSlot7Rom()
+    // The capability byte's offset in the Retrocore Block Controller's ROM page.
+    private const int CapabilityByte = BlockControllerRom.DeviceInfo - BlockControllerRom.Origin;
+
+    private void CreateBlockControllerRom()
     {
-        Slot7Rom.Bytes.CopyTo(_slot7);
+        BlockControllerRom.Bytes.CopyTo(_blockControllerRom);
         if (_disk is { IsReadOnly: false })
         {
-            _slot7[Slot7Rom.DeviceInfo - Slot7Rom.Origin] |= (byte)Slot7Rom.CAPABILITY_WRITE;
+            _blockControllerRom[CapabilityByte] |= (byte)BlockControllerRom.CAPABILITY_WRITE;
         }
     }
 }

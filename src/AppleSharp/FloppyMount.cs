@@ -9,8 +9,8 @@ using Touki;
 namespace AppleSharp;
 
 /// <summary>
-///  App-owned native floppy media. Dirty WOZ data is explicitly persisted on motor-off/eject/exit.
-///  Raw .dsk/.do/.po floppy conversion is read-only; slot-seven .po writes remain supported separately.
+///  App-owned native floppy media. Dirty WOZ data is explicitly persisted on motor-off/eject/exit. Raw .dsk/.do/.po
+///  floppy conversion is read-only; the Retrocore Block Controller's .po writes remain supported separately.
 /// </summary>
 internal sealed class FloppyMount : DisposableBase
 {
@@ -32,7 +32,7 @@ internal sealed class FloppyMount : DisposableBase
             ".woz" => WozDisk.Load(data, writable),
             ".dsk" or ".do" or ".po" or ".d13" when !writable => DiskIIImage.Load(data, extension).Disk,
             ".dsk" or ".do" or ".po" or ".d13" => throw new NotSupportedException(
-                "Writable raw floppy conversion is not supported. Export to .woz first, or use the slot-seven .po block device."),
+                "Writable raw floppy conversion is not supported. Export to .woz first, or use the Retrocore Block Controller in slot 7 for a .po."),
             _ => throw new InvalidDataException("Disk II mounts .woz, .dsk, .do, .po or .d13 floppy images.")
         };
     }

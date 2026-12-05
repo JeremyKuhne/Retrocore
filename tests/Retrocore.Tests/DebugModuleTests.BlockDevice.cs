@@ -9,7 +9,7 @@ namespace Retrocore.Tests;
 public sealed partial class DebugModuleTests
 {
     /// <summary>
-    ///  An empty block device, so the bus maps the slot-seven firmware.
+    ///  An empty block device, so the bus maps the Retrocore Block Controller's firmware.
     /// </summary>
     private sealed class BlockDevice : IBlockDevice
     {

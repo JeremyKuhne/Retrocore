@@ -52,7 +52,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Apple III | Built-in and external drives | `disk1`-`disk4` | Built-in `.D1` and three external Disk III 5¼-inch drives (`.D2`-`.D4`), taking WOZ, DOS-order, and ProDOS-order images with write protection and saving as on the Apple II. |
 | Apple II | 3.5 drive 1-2 | `disk35d1`, `disk35d2` | Present while the 3.5 disk controller is in a slot (`disk35`, or **Add Card**). SuperDrives: 400K and 800K Apple disks and 720K and 1440K MFM disks, from `.po`, `.2mg`, `.hdv`, `.img` and 3.5-inch `.dsk` images; write protection can be changed, and a changed disk saves to its image (a 2MG keeps its header, comment and creator data, and its locked flag is the lock) or as `.po`, `.2mg`, `.hdv` or `.img`. The head is where the last block was, its track, side and sector by the disk's layout; a block shows as reading or writing for a thirtieth of a second. A program's CONTROL eject takes the disk out. |
 | Apple II, Apple III | ProFile (slot N) | `slotNprofile` | Apple's ProFile hard disk on a ProFile card (`proFiles`, or **Add Card**). Takes ProDOS-order images (`.po`, `.hdv`, or a `.2mg` of them) of up to 65535 blocks, which the machine can write unless locked; inserting, ejecting, locking and saving (to its image, or as `.po`, `.hdv` or `.2mg`) are allowed. A ProFile has no write-protect tab, so a write to a locked image fails as a failed write does: an I/O error to ProDOS and SOS, which cannot be told why. A block it reads or writes shows as reading or writing for a thirtieth of a second. |
-| Apple II | Slot 7 disk | `slot7` | The ProDOS block device given at launch (a `.po`, `.hdv` or `.2mg` `diskImage`, unless `diskController: "diskII"` asks for the Disk II). Its media is fixed and loads locked, as it always has; unlocked, the machine writes it and it saves (to its image, or as `.po`, `.hdv` or `.2mg`). The lock refuses writes at once (ProDOS's write-protected error, $2B); the slot's ROM, which ProDOS reads as it starts, says whether the device writes from the next reset. A block command shows as reading or writing for a thirtieth of a second. |
+| Apple II | Retrocore Block Controller | `blockController` | Retrocore's own ProDOS block device card, which a launch installs in slot 7 with a `.po`, `.hdv` or `.2mg` `diskImage` (unless `diskController: "diskII"` asks for the Disk II). Its disk can be inserted (`.po`, `.hdv` or `.2mg`, up to 65535 blocks) and ejected while the machine runs, and loads with its lock as the [default lock](#the-default-lock) says; the machine writes it in memory and it saves (to its image, or as `.po`, `.hdv` or `.2mg`). The lock refuses writes at once (ProDOS's write-protected error, $2B), and the slot ROM's capability byte follows it at once. An empty slot answers $2F, device off-line, and a boot from it goes on with the startup scan ([Apple2.md](Apple2.md)). A block command shows as reading or writing for a thirtieth of a second. |
 | Model I (with the Expansion Interface), III, 4, II, Kaypro II | Printer | `printer` | The parallel printer port: the bytes the machine prints go to the file **Record** names (`.txt` or `.prn`), as they come. With no file they are held, none dropped, and go into the next file named first. A reset leaves them; ejecting closes the file. |
 | Model II, Kaypro II | Serial ports | `serialA`, `serialB` (Model II); `serial` (Kaypro II, channel A) | What the SIO's channels send, to a file as the printer's are (`.txt` or `.bin`). The Kaypro's channel B is its keyboard, not a port. Nothing is received yet. |
 
@@ -149,14 +149,14 @@ option, empty ones included. Each row names the devices on it, by id:
 
 | Machine | Rows |
 | --- | --- |
-| IIe | `model`, `memory`, `builtIn`, `gamePort` (the game controllers driving it), `auxiliary` (the extended 80-column card, always installed), `slot1` to `slot7` (4 the Mockingboard, 6 the Disk II and 7 block storage when the launch or Add Card installs them, and any of them the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard) |
+| IIe | `model`, `memory`, `builtIn`, `gamePort` (the game controllers driving it), `auxiliary` (the extended 80-column card, always installed), `slot1` to `slot7` (4 the Mockingboard, 6 the Disk II and 7 the Retrocore Block Controller when the launch or Add Card installs them, and any of them the mouse card, a ProFile card, the 3.5 disk controller or the Z80 SoftCard) |
 | II, II Plus | `model`, `memory`, `builtIn`, `gamePort`, `d0Socket` (the II only: Programmer's Aid #1 or empty, as the launch's `programmersAid` says), `slot0` (the language card, a firmware card with the other BASIC, or empty, as the launch's `slot0` says), `slot1` to `slot7` (as the IIe's, and slot 3 takes a card too) |
 | Apple III | `model`, `memory`, `rom`, `disk` (the built-in controller with its four drives), `environment`, `slot1` to `slot4` (a ProFile card, the SoftCard ///, or empty) |
 | Model I | `model`, `rom`, `memory`, `cassette`, `expansion` (with the printer port when installed), `disk` (the controller and its doubler, with its drives), `lowercase` |
 
 An empty slot's `value` is `empty`, and its `description` says what installs something there. A row's `actions`
 say what `retro/hardware` can do to it: `addCard` on a free IIe slot (1, 2, 4 and 5, 6 without a Disk II, and 7
-without block storage) or II and II Plus slot (those, 3, and an empty 0) or Apple III slot (1 to 4), `removeCard` on a Disk II card, the
+without the Retrocore Block Controller) or II and II Plus slot (those, 3, and an empty 0) or Apple III slot (1 to 4), `removeCard` on a Disk II card, the
 Mockingboard, the mouse card, a ProFile card, the 3.5 disk controller, the Z80 SoftCard, the SoftCard ///, or the language or firmware card in slot 0. A
 ProFile card goes in any of them; the Apple III's slots also take the SoftCard ///, one at a time (`addSoftCard3`), and no
 other card yet.
@@ -190,7 +190,7 @@ for the session; the launch configuration is unchanged. The session sends the sa
 state changes: on each stop, and with the running frames while the machine runs.
 
 The body's `configuration` is what a later launch can restore: each slot's card (`languageCard` or `firmwareCard` in
-slot 0 of a II or II Plus, `mockingboard`, `softCard`, `softCard3` (the Apple III's), `mouse`, `proFile`, `disk35`, `diskII16` or `diskII13`; `diskII` for one with the launch's ROM dumps, `blockStorage`, or
+slot 0 of a II or II Plus, `mockingboard`, `softCard`, `softCard3` (the Apple III's), `mouse`, `proFile`, `disk35`, `diskII16` or `diskII13`; `diskII` for one with the launch's ROM dumps, `blockController` (the Retrocore Block Controller), or
 `empty`), and the media in each drive
 that takes media, null when it is empty. Media the host cannot insert again, such as a disk a `dos` launch built, is
 left out; a tape being recorded is its file, written blank as the recording starts, and goes back in to play. Rows with switches add `settings`, each row's by its id, such as
@@ -203,7 +203,7 @@ left out; a tape being recorded is its file, written blank as the recording star
 
 The extension saves it for each launch configuration and gives it back as the launch's `machineState`, which the
 host applies after building the machine from the other options: cards first, then media. A card that only the launch
-can install (block storage, or a Disk II with ROM dumps) stays as the launch made it, and a disk image that no longer
+can install (the Retrocore Block Controller, or a Disk II with ROM dumps) stays as the launch made it, and a disk image that no longer
 exists is reported in the Debug Console and skipped.
 
 `retro/device` acts on one device and returns the new list:
@@ -253,12 +253,12 @@ start; a save or a snapshot while it records takes the bytes those bits make so 
 A disk's lock depends on where it came from. A disk from a read-only image loads locked: a file marked read-only, or any
 image under `RETROCORE_CACHE` (by default `%USERPROFILE%\Retrocore`), where the SDK's boot media are kept as they came,
 which saves only as another file. Any other disk loads with the lock its image stores (a WOZ's write-protection flag, a
-2MG's locked flag, a JV3's or DMK's, bit 0 of an ATR's header flags), and unlocked when its format stores none. Slot 7's
-device, and a disk a launch builds, still load locked. The machine's saved state keeps a drive's choice, where it
-differs from that, and the choice wins; a disk put back from the recovery journal has the lock it had. For an image that
-keeps its lock, locking or unlocking the disk is a change to save, as a write is, except slot 7's, whose lock is the
-session's; a format that keeps none forgets it, though the machine's state keeps the drive's choice; restoring that
-choice is no change to the disk. A tape keeps its own lock, as its deck plays or records it.
+2MG's locked flag, a JV3's or DMK's, bit 0 of an ATR's header flags), and unlocked when its format stores none. A disk
+a launch builds still loads locked. The machine's saved state keeps a drive's choice, where it differs from that, and the
+choice wins; a disk put back from the recovery journal has the lock it had. For an image that keeps its lock, locking or
+unlocking the disk is a change to save, as a write is; a format that keeps none forgets it, though the machine's state
+keeps the drive's choice; restoring that choice is no change to the disk. Slot 7's disk loaded locked before it took the
+default lock, so a saved machine from then that left it locked has no choice saved and now gives it its default lock. A tape keeps its own lock, as its deck plays or records it.
 
 ### Saving
 
@@ -345,7 +345,7 @@ a recorder recording, a block device just after it wrote a block), letting the m
 then, or at once when the machine is stopped, it takes the disk as it is and marks it `midWrite` in the journal. The
 disks that can be kept meanwhile are committed without waiting. A disk the machine ejects, as a program ejects a 3.5
 disk, is kept at once rather than at the next checkpoint. While a session keeps a journal, the `media` of each changed
-disk a checkpoint keeps (not slot 7's, which only a launch can put in its drive) has `recovery`: `{ lastCheckpoint, behind, midWrite, problem }`, when the journal last kept it (null before it
+disk a checkpoint keeps has `recovery`: `{ lastCheckpoint, behind, midWrite, problem }`, when the journal last kept it (null before it
 has), whether that snapshot was caught mid-write, and `behind` when the journal does not hold its changes and its
 checkpoints are failing (with the `problem`, such as a full disk) or more than two intervals late. The Drives view
 marks such a disk with a warning and says in its tooltip what is kept. A journal that cannot be written leaves its last
@@ -366,14 +366,34 @@ changed since, as when the machine ran again.
 Every disk and tape keeps a history of versions in local data, under `History\`, as Time Machine keeps a file's. A
 session that keeps a recovery journal adds a version of each medium as it goes in (`inserted`, or `built` for a disk the
 launch built), at each checkpoint that changed it (`checkpoint`), as the session stops (`stopped`), before a revert, a
-restore or a discard drops it (`reverted`, `restored`, `discarded`), as the machine ejects it (`ejected`), and after
-each save (`saved`); a disk put back from the journal is first kept as `recovered`. A version is a manifest of 4 KB
+restore or a discard drops it (`reverted`, `restored`, `discarded`), as the machine ejects it (`ejected`), after
+each save (`saved`), and as a launch rebuilds a disk the last run changed (`rebuilt`, below); a disk put back from the
+journal is first kept as `recovered`. A version is a manifest of 4 KB
 chunks of the medium's lossless snapshot, each chunk named by its SHA-256 and stored once, however many versions and
 media share it; a manifest is published in one step under a short store lock, which thinning and clearing take too, and
 a chunk no manifest names is removed only once it is an hour old. A version whose chunks are gone is listed with
 `missing`, the count gone, and refused when read; the history is not failed by it. The history of an image follows its
 path, so a disk inserted again goes on with it; Save As starts a new one. The off machine reads the history and never
 adds to it.
+
+A disk a launch built (a `dos` launch's, or a project target's booted image) has the history of its drive in that
+machine, named by the launch's `recoveryId` and the drive's id; a `dos` launch's goes in locked. When a launch builds it
+afresh and that history's newest version is one the last run changed (`checkpoint` or `stopped`), the last run's disk is
+kept again as `rebuilt` before the fresh build's `built`, so it stays beside the build rather than going back in the
+drive. The Debug Console says so, and the client is told by `retro/rebuilt`:
+
+```json
+{ "id": "disk1", "drive": "Drive 1", "built": "hello.s", "source": "C:\\work\\hello.s",
+  "version": "20261204T101530123-3f9c1a2b", "history": "0a2d58d5ab87da65119d8ddabc22dac6" }
+```
+
+`built` and `source` are the file it was built from: a `dos` launch's source or program, or a project target's image.
+Only the disks the launch built count; a disk or tape with no image put in later, or a tape a project target boots,
+is kept as `built` without this. The extension's notice says "Drive 1 has a fresh build of hello.s. The last run's
+disk had changes; it is in History.", with **Save Disk As...**, which saves that `version` as `saveVersion` with a
+`path` does (by default beside the source, named for the last run, in the drive's first save format: for a Disk II,
+`hello-last-run.woz`), and **Show**, which reveals the drive's History row. Retrocore Desktop builds no
+disks for its machines, so it has no such notice.
 
 Thinning keeps every version from the last hour, the newest of each hour for the last day, of each day for the last
 month and of each week before that; then, while the history is larger than its target (1 GB, or the `size` setting
@@ -439,7 +459,7 @@ leaves its drive empty for the kept disk where leaving it out does (an image in 
 an Apple II's floppy `diskImage`, which keeps its Disk II); the disk shows its image as deleted and saves as another
 image or, once asked, over where it was, and `problems` says the image is gone. A launch does the same, saying in the
 Debug Console that the image is gone, unless another running session has the journal. Any other gone image still
-fails the machine, as would a gone ROM: one the journal keeps nothing of, an Apple II's block `diskImage` (slot 7's),
+fails the machine, as would a gone ROM: one the journal keeps nothing of, an Apple II's block `diskImage` (which installs the Retrocore Block Controller),
 an Atari's `executable`, or a ProFile's. A disk let go of off has no Undo, as the
 machine is built for each request. Game controllers are not opened while off; the game port's row says they are read
 while it runs. `tools/Test-OffMachine.mjs` checks that each machine lists the same hardware and devices off as

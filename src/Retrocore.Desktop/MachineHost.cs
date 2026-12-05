@@ -89,8 +89,9 @@ internal sealed class MachineHost : DisposableBase
     /// </summary>
     /// <param name="configuration">The launch arguments, such as <c>{ "machine": "apple2" }</c>.</param>
     /// <param name="saved">
-    ///  The saved machine it will be restored to, or null: slot 7's image comes from the launch, so one a Save As moved
-    ///  builds the machine, while <see cref="Configuration"/> stays the launch's own, the base the saved changes are on.
+    ///  The saved machine it will be restored to, or null: slot 7's card comes from the launch's image, so one a Save
+    ///  As moved builds the machine, while <see cref="Configuration"/> stays the launch's own, the base the saved
+    ///  changes are on.
     /// </param>
     /// <param name="recoveryId">
     ///  The recovery journal's id, or null to keep none: the journal is held from here until the host lets it go
@@ -659,8 +660,8 @@ internal sealed class MachineHost : DisposableBase
 
     /// <summary>
     ///  Gets whether the recovery journal keeps the changed medium in a drive: one read from an image, in a drive the
-    ///  machine can put it back in, which slot 7's cannot. A disk the machine ejected is kept when it was read from an
-    ///  image (<see cref="UnsavedEjected"/>).
+    ///  machine can put it back in. A disk the machine ejected is kept when it was read from an image
+    ///  (<see cref="UnsavedEjected"/>).
     /// </summary>
     /// <param name="id">The drive's id.</param>
     /// <returns>True when the journal keeps it.</returns>

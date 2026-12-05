@@ -336,7 +336,7 @@ public sealed class Apple2MachineStateTests
         string named = change switch
         {
             "insert" => "*Drive 2*",
-            "blocks" => "*Slot 7*",
+            "blocks" => "*Retrocore Block Controller*",
             "card" or "firmware" or "mockingboard" => "*card*",
             _ => "*Drive 1*"
         };

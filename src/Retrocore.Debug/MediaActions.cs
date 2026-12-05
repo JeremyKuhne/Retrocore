@@ -45,9 +45,6 @@ internal static partial class MediaActions
     // The lock each disk read from an image loaded with, which the machine's state records a drive's choice against.
     private static readonly ConditionalWeakTable<IMedium, StrongBox<bool>> s_defaultLocks = [];
 
-    // The disks whose lock is the session's, not their image's, as slot 7's.
-    private static readonly ConditionalWeakTable<IMedium, object> s_sessionLocks = [];
-
     // Held while an image is checked, so checks run one at a time.
     private static readonly Lock s_rechecking = new();
 
@@ -72,20 +69,8 @@ internal static partial class MediaActions
     }
 
     /// <summary>
-    ///  Makes a disk's lock the session's rather than its image's, though its image could keep one, so changing it is
-    ///  never a change to save: slot 7's device, which loads locked whatever its image says.
-    /// </summary>
-    /// <param name="medium">The disk.</param>
-    internal static void KeepLockOutOfImage(IMedium medium)
-    {
-        s_sessionLocks.AddOrUpdate(medium, medium);
-        if (medium is IImageLock image) { image.LockInImage = false; }
-    }
-
-    /// <summary>
     ///  Gets the lock a disk loads with from its image: the one it loaded with, or since a save or a recovery gave it
-    ///  its image, the one it would load with from there, by the lock the disk has (except for a disk whose lock is
-    ///  the session's, which loads as it did); or null for one no image gave.
+    ///  its image, the one it would load with from there, by the lock the disk has; or null for one no image gave.
     /// </summary>
     /// <param name="medium">The disk.</param>
     /// <returns>Whether it loads locked, or null.</returns>
@@ -167,24 +152,17 @@ internal static partial class MediaActions
     // Keeps where a disk came from, and watches its image, which is checked once its watch settles, as the file may
     // have changed between being read and being watched; a check that cannot read it is tried again.
     // The lock the disk loads with from there is the one it loaded with, or, when a save or a recovery gives it the
-    // image, the one it would: locked for a read-only image, else the lock the image keeps, else unlocked. A disk
-    // whose lock is the session's keeps the one it loaded with.
+    // image, the one it would: locked for a read-only image, else the lock the image keeps, else unlocked.
     private static void Keep(IMedium medium, DiskSource source, bool? loaded = null)
     {
         s_sources.AddOrUpdate(medium, source);
-
-        // A disk whose lock is the session's loads as it did, whatever a save writes to its image.
-        bool session = s_sessionLocks.TryGetValue(medium, out _);
-        if (loaded is not null || !session)
-        {
-            bool defaultLock = loaded ?? (IsReadOnlyImage(source.Path) || (source.Codec?.KeepsLock == true && medium.IsWriteProtected));
-            s_defaultLocks.AddOrUpdate(medium, new StrongBox<bool>(defaultLock));
-        }
+        bool defaultLock = loaded ?? (IsReadOnlyImage(source.Path) || (source.Codec?.KeepsLock == true && medium.IsWriteProtected));
+        s_defaultLocks.AddOrUpdate(medium, new StrongBox<bool>(defaultLock));
 
         // A lock the image keeps is the medium's to save, so changing it is a change; one the image cannot keep is not.
         if (medium is IImageLock image)
         {
-            image.LockInImage = source.Codec?.KeepsLock == true && !session;
+            image.LockInImage = source.Codec?.KeepsLock == true;
         }
 
         ImageWatcher.Watch(source.Path, path => s_sources.Any(pair => SameFile(path, pair.Value.Path)), Recheck);

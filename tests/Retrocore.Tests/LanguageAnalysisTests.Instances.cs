@@ -114,6 +114,20 @@ public sealed partial class LanguageAnalysisTests
         Corrected:
             sbc #2
             rts
+
+        .cpu Mos6502
+        .org $0451
+        AlignSkip:
+            lda #0
+            .align 4,$2C
+            cmp #5
+            bne AlignSkip
+        CrossCpuSkip:
+        .cpu Wdc65C02
+            .byte $2C
+        .cpu Mos6502
+            cmp #6
+            bne CrossCpuSkip
         """;
 
     /// <summary>
@@ -150,6 +164,7 @@ public sealed partial class LanguageAnalysisTests
                 Hover? hover = await handler.Handle(Request(uri, line, column + 1));
                 return hover?.Contents.Value ?? "";
             }
+
 
             // The analysis is stored before its attempt ends, so the hover describes the instance once the root is
             // idle, and the SDK index's own reanalysis may still be coming.
@@ -191,6 +206,8 @@ public sealed partial class LanguageAnalysisTests
 
             (await HoverAt("bne Entered")).Should().NotContain("taken when", "Check starts at the branch, so callers reach it");
             (await HoverAt("bne Skip")).Should().NotContain("taken when", "falling through runs CMP #5 as BIT's operand");
+            (await HoverAt("bne AlignSkip")).Should().NotContain("taken when", "alignment padding can also hide the compare");
+            (await HoverAt("bne CrossCpuSkip")).Should().NotContain("taken when", "data can be written under a different CPU");
             (await HoverAt("lda (Row)*2+(Col)")).Should().Contain("Address: `(Row)*2+(Col)` = `$40`");
             (await HoverAt("sbc #1")).Should().Contain("- **C**: set if the subtraction did not borrow\n")
                 .And.Contain("- **N**: bit 7 of the result, in binary mode")
@@ -214,6 +231,283 @@ public sealed partial class LanguageAnalysisTests
             lines = $"    lda Undefined\n{text}".Split('\n');
             (await HoverAt("cmp #$41")).Should().StartWith("**CMP**: ", "the mnemonic's forms, not another line's instance")
                 .And.NotContain("Value:");
+
+            string checksum = ".cpu Mos6502\n.org $0300\n.byte $2C\nChecksumSkip:\n.checksum\ncmp #5\nbne ChecksumSkip\n";
+            workspace.Update(path, checksum);
+            lines = checksum.Split('\n');
+            (await SettledHoverAt("bne ChecksumSkip", "Target:")).Should().NotContain("taken when", "the checksum byte hides CMP");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  Hovers for the other supported processors use their own operand forms, conditions, and effective-address
+    ///  limits while the 8080 and 8085 remain distinguishable.
+    /// </summary>
+    /// <returns>The test.</returns>
+    [TestMethod]
+    public async Task HoverDescribesZ80IntelAndM6809Instructions()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-other-instances").FullName;
+        try
+        {
+            string text = """
+                .cpu Z80
+                .org $1000
+                    cp 5
+                    jr nz, ZDone
+                    ld a,[ix+5]
+                    ret nz
+                    ld a,5
+                    ld a,[ZDone]
+                    ld [ZDone],a
+                    pop af
+                    inc a
+                    dec b
+                    in a,[$20]
+                    out [$20],a
+                    jp [hl]
+                    rst 8
+                    cp 7
+                ZEntry:
+                    jr nz,ZEntry
+                .macro BranchWhen condition
+                    cp 5
+                    jr condition,ZDone
+                .endmacro
+                    BranchWhen nz
+                    BranchWhen z
+                    .byte $DD,$CB,$00
+                    cp 8
+                    jr nz,ZDone
+                    scf
+                    cpi
+                    jr c,ZBlock
+                ZBlock:
+                    ini
+                    outd
+                    inir
+                    otir
+                    cpi
+                    jr nz,ZBlockDone
+                ZBlockDone:
+                ZDone:
+                    nop
+
+                .cpu I8080
+                .org $2000
+                    ldax b
+                    ldax d
+                    stax b
+                    mvi a,5
+                    pop psw
+                    cpi 5
+                    jnz I8080Done
+                    cpi 7
+                IEntry:
+                    jnz IEntry
+                    jpo I8080Done
+                    in 5
+                    out 6
+                    pchl
+                    rst 1
+                    cpi ','
+                    jnz IChar
+                IChar:
+                    nop
+                    cp IChar
+                    jnz ICallDone
+                ICallDone:
+                    nop
+                I8080Done:
+                    nop
+
+                .cpu I8085
+                .org $3000
+                    cpi 6
+                    jnz I8085Done
+                    rstv
+                    PCHL
+                    RST 2
+                I8085Done:
+                    nop
+
+                .cpu M6809
+                .org $4000
+                    cmpa #5
+                    bhi MDone
+                    lda <$12
+                    lda [5,y]
+                    lda $4100,pcr
+                    jmp $4100,pcr
+                    jsr $4100,pcr
+                    lda [$4100,pcr]
+                    cmpx >$9000
+                    bne MDone
+                    cmpa 5,y
+                    beq MDone
+                    cmpx <$12
+                    beq MDirectDone
+                MDirectDone:
+                    lda #5
+                    cmpa #6
+                    bhs MDone
+                    cmpa #7
+                    blo MDone
+                    lsla
+                    andcc #$FE
+                    orcc #$01
+                    tfr a,cc
+                    puls cc
+                MDone:
+                    nop
+                """.ReplaceLineEndings("\n");
+
+            string[] lines = text.Split('\n');
+            string path = Path.GetFullPath(Path.Join(folder, "OtherCpus.asm"));
+            File.WriteAllText(path, text);
+
+            await SdkIndex.For(SdkModules.RomDirectory).Completion;
+            RecordingLanguageClient client = new();
+            LanguageWorkspace workspace = new(client);
+            workspace.Update(path, text);
+            (await workspace.AnalysisOfAsync(path, CancellationToken.None)).Should().NotBeNull();
+            await workspace.IdleAsync(path, CancellationToken.None);
+            DocumentUri uri = DocumentUri.FromFileSystemPath(path);
+            HoverHandler handler = new(workspace, new BasicDocuments(client));
+
+            async Task<string> HoverAt(string statement)
+            {
+                int line = Array.FindIndex(lines, each => each.Trim() == statement);
+                line.Should().BeGreaterThanOrEqualTo(0);
+                int column = lines[line].IndexOf(statement[..3], StringComparison.Ordinal);
+                Hover? hover = await handler.Handle(Request(uri, line, column + 1));
+                return hover?.Contents.Value ?? "";
+            }
+
+            (await HoverAt("jr nz, ZDone")).Should().Contain("After `CP 5`, taken when A ≠ `5`.")
+                .And.Contain("Target: `ZDone`")
+                .And.Contain("[All JR modes](command:retrocore.instructionModes?");
+
+            (await HoverAt("ld a,[ix+5]")).Should().Contain("indexed memory")
+                .And.Contain("Displacement: +5");
+
+            (await HoverAt("ret nz")).Should().Contain("Taken when Z is clear.")
+                .And.NotContain("Target:");
+
+            (await HoverAt("ld a,5")).Should().Contain("Value: `$05` = 5")
+                .And.NotContain("`a,5` =");
+
+            (await HoverAt("ld a,[ZDone]")).Should().Contain("Address: `ZDone` =");
+            (await HoverAt("ld [ZDone],a")).Should().Contain("Address: `ZDone` =");
+            (await HoverAt("pop af")).Should().Contain("- **S**: restored from the stack")
+                .And.Contain("- **N**: restored from the stack");
+
+            (await HoverAt("inc a")).Should().Contain("- **PV**: signed overflow");
+            (await HoverAt("dec b")).Should().Contain("- **PV**: signed overflow");
+            (await HoverAt("in a,[$20]")).Should().Contain("I/O port").And.NotContain("absolute memory");
+            (await HoverAt("out [$20],a")).Should().Contain("I/O port").And.NotContain("absolute memory");
+            (await HoverAt("jp [hl]")).Should().Contain("register-indirect").And.NotContain("memory operand");
+            (await HoverAt("rst 8")).Should().Contain("Target: `$0008`");
+            (await HoverAt("jr condition,ZDone")).Should().Contain("2 expansions")
+                .And.NotContain("taken when", "the expansions have opposite branch conditions")
+                .And.NotContain("offset", "the expansions have different offsets");
+
+            (await HoverAt("jr nz,ZDone")).Should().Contain("Taken when Z is clear.")
+                .And.NotContain("After `CP 8`", "a four-byte Z80 instruction can hide the compare");
+
+            (await HoverAt("jr c,ZBlock")).Should().Contain("Taken when C is set.")
+                .And.NotContain("After `CPI`", "CPI leaves carry unchanged");
+
+            (await HoverAt("ini")).Should().Contain("- **N**: bit 7 of the transferred byte")
+                .And.Contain("- **PV**: derived from the transferred byte and register state");
+
+            (await HoverAt("outd")).Should().Contain("- **N**: bit 7 of the transferred byte");
+            (await HoverAt("inir")).Should().Contain("- **PV**: derived from the transferred byte and register state");
+            (await HoverAt("otir")).Should().Contain("- **N**: bit 7 of the transferred byte");
+            (await HoverAt("jr nz,ZBlockDone")).Should().Contain("After `CPI`, taken when A ≠ memory.");
+
+            (await HoverAt("jr nz,ZEntry")).Should().Contain("Taken when Z is clear.")
+                .And.NotContain("After `CP 7`");
+
+            (await HoverAt("ldax b")).Should().Contain("register-indirect memory")
+                .And.Contain("Memory operand: `B` (the byte at BC).");
+
+            (await HoverAt("ldax d")).Should().Contain("Memory operand: `D` (the byte at DE).");
+            (await HoverAt("stax b")).Should().Contain("Memory operand: `B` (the byte at BC).");
+            (await HoverAt("mvi a,5")).Should().Contain("Value: `$05` = 5")
+                .And.NotContain("`a,5` =");
+
+            (await HoverAt("pop psw")).Should().Contain("- **S**: restored from the stack")
+                .And.Contain("- **CY**: restored from the stack");
+
+            string i8080 = await HoverAt("cpi 5");
+            string i8085 = await HoverAt("cpi 6");
+            i8080.Should().Contain("[All CPI modes](command:retrocore.instructionModes?")
+                .And.Contain("%22I8080%22")
+                .And.Contain("- **Z**")
+                .And.Contain("- **CY**")
+                .And.Contain("· 2 bytes · 7 cycles");
+
+            i8085.Should().Contain("[All CPI modes](command:retrocore.instructionModes?")
+                .And.Contain("%22I8085%22")
+                .And.Contain("· 2 bytes · 7 cycles");
+
+            (await HoverAt("jnz I8080Done")).Should().Contain("After `CPI 5`, taken when A ≠ `5`.")
+                .And.Contain("Target: `I8080Done`");
+
+            (await HoverAt("jnz IEntry")).Should().Contain("Taken when Z is clear.")
+                .And.NotContain("After `CPI 7`");
+
+            (await HoverAt("jpo I8080Done")).Should().Contain("Taken when P is clear.");
+            (await HoverAt("in 5")).Should().Contain("I/O port");
+            (await HoverAt("out 6")).Should().Contain("I/O port");
+            (await HoverAt("pchl")).Should().Contain("register-indirect").And.Contain("Target: the address in `HL`.");
+            (await HoverAt("rst 1")).Should().Contain("Target: `$0008`");
+            (await HoverAt("jnz IChar")).Should().Contain("A ≠ `','`");
+            (await HoverAt("jnz ICallDone")).Should().Contain("Taken when Z is clear.")
+                .And.NotContain("After `CP IChar`", "CP is a conditional call on the 8080");
+
+            (await HoverAt("jnz I8085Done")).Should().Contain("After `CPI 6`, taken when A ≠ `6`.")
+                .And.Contain("Target: `I8085Done`");
+
+            (await HoverAt("bhi MDone")).Should().Contain(
+                    "After `CMPA #5`, taken when A > `5` (unsigned).")
+                .And.Contain("Target: `MDone`");
+
+            (await HoverAt("lda <$12")).Should().Contain("direct `<dp`")
+                .And.Contain("Direct-page offset:")
+                .And.Contain("effective address depends on DP");
+
+            (await HoverAt("lda [5,y]")).Should().Contain("indexed `,R` / `[...]`")
+                .And.Contain("Effective address depends on the indexed operand");
+
+            (await HoverAt("lda $4100,pcr")).Should().Contain("Effective address: `$4100`").And.NotContain("Target:");
+            (await HoverAt("jmp $4100,pcr")).Should().Contain("Target: `$4100`");
+            (await HoverAt("jsr $4100,pcr")).Should().Contain("Target: `$4100`");
+            (await HoverAt("lda [$4100,pcr]")).Should().Contain("Pointer address").And.NotContain("Target:");
+            (await HoverAt("rstv")).Should().Contain("Taken when V is set.").And.Contain("Target: `$0040`");
+            (await HoverAt("PCHL")).Should().Contain("register-indirect").And.Contain("Target: the address in `HL`.");
+            (await HoverAt("RST 2")).Should().Contain("Target: `$0010`");
+
+            (await HoverAt("bne MDone")).Should().Contain("X ≠ the word at `>$9000`");
+            (await HoverAt("beq MDone")).Should().Contain("A = the byte addressed by `5,y`");
+            (await HoverAt("beq MDirectDone")).Should().Contain("the word at direct-page offset `<$12`")
+                .And.Contain("address depends on DP");
+
+            (await HoverAt("lda #5")).Should().Contain("Loads A from the operand.").And.NotContain("from memory");
+            (await HoverAt("cmpa #6")).Should().Contain("Compares A with the operand").And.NotContain("with memory");
+            (await HoverAt("bhs MDone")).Should().StartWith("**BHS**").And.Contain("taken when A ≥ `6` (unsigned)");
+            (await HoverAt("blo MDone")).Should().StartWith("**BLO**").And.Contain("taken when A < `7` (unsigned)");
+            (await HoverAt("lsla")).Should().StartWith("**LSLA**");
+            (await HoverAt("andcc #$FE")).Should().Contain("- **C**: cleared").And.Contain("- **Z**: unchanged");
+            (await HoverAt("orcc #$01")).Should().Contain("- **C**: set").And.Contain("- **Z**: unchanged");
+            (await HoverAt("tfr a,cc")).Should().Contain("- **Z**: copied from a register");
+            (await HoverAt("puls cc")).Should().Contain("- **N**: restored from the stack")
+                .And.Contain("- **Z**: restored from the stack");
         }
         finally
         {

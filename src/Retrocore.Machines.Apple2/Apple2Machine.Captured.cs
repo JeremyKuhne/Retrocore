@@ -50,7 +50,7 @@ public sealed partial class Apple2Machine
         public bool Held { get; }
 
         /// <summary>
-        ///  Gets the media in the drives and slot 7 block device when the state was captured.
+        ///  Gets the media in the drives and the Retrocore Block Controller when the state was captured.
         /// </summary>
         public MediumMark[] Media { get; }
 

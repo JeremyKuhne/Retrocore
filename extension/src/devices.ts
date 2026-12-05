@@ -21,8 +21,8 @@ import type { SavedMachines } from "./savedMachine";
 import { bankDetail, type MemoryBank } from "./memory";
 import { languageRequest } from "./languageClient";
 import {
-    historyChoices, historyContext, historyDescription, totalWords, versionContext, versionDescription, versionLabel, versionTooltip,
-    type HistoryList, type MediaVersion
+    historyChoices, historyContext, historyDescription, rebuiltButtons, rebuiltMessage, rebuiltSavePath, totalWords, versionContext,
+    versionDescription, versionLabel, versionTooltip, type HistoryList, type MediaVersion, type RebuiltDisk
 } from "./history";
 import {
     changeWords, conflictQuestion, contextWords, discardedMessage, iconName, iconSvg, isOutput, keptSummary, leaveQuestion,
@@ -1277,10 +1277,10 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
             : await languageRequest<Record<string, unknown>>("retrocore/machine/history", { arguments: { settings: historySettings(), ...args } });
     };
     // A version written to another image: Save As... from its menu, or from a question about writing it over the image.
-    const saveVersionAs = async (on: Target | undefined, id: string, version: string, format?: string): Promise<boolean> => {
+    const saveVersionAs = async (on: Target | undefined, id: string, version: string, format?: string, suggested?: string): Promise<boolean> => {
         const device = on?.devices().find(candidate => candidate.id === id) ?? tree.devices.find(candidate => candidate.id === id);
         if (device === undefined) return false;
-        const own = device.media?.source?.path ?? device.media?.label ?? "";
+        const own = suggested ?? device.media?.source?.path ?? device.media?.label ?? "";
         const file = await vscode.window.showSaveDialog({
             title: `Save this version of the ${mediumOf(device)} in ${device.name} as`,
             defaultUri: vscode.Uri.file(format === undefined ? own : path.join(path.dirname(own), `${path.parse(own).name}.${format}`)),
@@ -1380,6 +1380,21 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.history", async (node?: Node) => {
         if (node === undefined || !("device" in node)) return;
         await drivesView.reveal({ history: node.device }, { expand: true, focus: true }).then(undefined, () => undefined);
+    }));
+    // A launch that built its disk afresh while the last run's had changes, which the history keeps as rebuilt: Save
+    // Disk As... writes that version to an image, beside the source it was built from; Show reveals its drive's History.
+    context.subscriptions.push(vscode.debug.onDidReceiveDebugSessionCustomEvent(event => {
+        if (event.event !== "retro/rebuilt" || event.session.type !== "retrocore") return;
+        const rebuilt = event.body as RebuiltDisk;
+        const session = event.session;
+        void vscode.window.showInformationMessage(rebuiltMessage(rebuilt), ...rebuiltButtons).then(async choice => {
+            if (choice === undefined || !still(session)) return;
+            const on = onSession(session);
+            const device = on.devices().find(candidate => candidate.id === rebuilt.id);
+            if (device === undefined) return;
+            if (choice === "Save Disk As...") await saveVersionAs(on, rebuilt.id, rebuilt.version, undefined, rebuiltSavePath(rebuilt, device.saveFormats));
+            else await vscode.commands.executeCommand("retrocore.device.history", { device });
+        });
     }));
     // The media history for all media: the clock in the Drives view's title, written at the scope its value comes from;
     // turning it off asks once whether to keep or clear the versions already there.

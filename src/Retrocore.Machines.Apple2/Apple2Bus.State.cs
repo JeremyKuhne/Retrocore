@@ -8,8 +8,8 @@ public sealed partial class Apple2Bus
 {
     /// <summary>
     ///  The bus's captured scalars: the soft switches, the language card, the keyboard latch, the speaker, the cycle
-    ///  count, when the reset's hold of the buttons ends, the slot 7 block device's status, and its count of card
-    ///  changes.
+    ///  count, when the reset's hold of the buttons ends, the Retrocore Block Controller's status, and its count of
+    ///  card changes.
     /// </summary>
     internal struct State
     {
@@ -64,7 +64,7 @@ public sealed partial class Apple2Bus
         internal ulong ResetHoldEnd;
 
         /// <summary>
-        ///  The slot 7 block device's last status.
+        ///  The Retrocore Block Controller's last status.
         /// </summary>
         internal byte DiskError;
 

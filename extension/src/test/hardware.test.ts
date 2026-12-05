@@ -9,10 +9,11 @@ import { cardsFor, changesFrom, fingerprint, fitting, group, restorable, type Ha
 const row = (id: string, devices: string[] = []): HardwareRow => ({ id, name: id, value: "", description: "", devices });
 
 test("each device sits under the row that claims it, in the rows' order, empty slots included", () => {
-    const devices = [{ id: "disk1" }, { id: "disk2" }, { id: "slot7" }];
-    const grouped = group([row("model"), row("slot5"), row("slot6", ["disk1", "disk2"]), row("slot7", ["slot7"])], devices);
+    const devices = [{ id: "disk1" }, { id: "disk2" }, { id: "blockController" }];
+    const grouped = group(
+        [row("model"), row("slot5"), row("slot6", ["disk1", "disk2"]), row("slot7", ["blockController"])], devices);
     assert.deepEqual(grouped.rows.map(entry => [entry.row.id, entry.devices.map(device => device.id)]), [
-        ["model", []], ["slot5", []], ["slot6", ["disk1", "disk2"]], ["slot7", ["slot7"]]
+        ["model", []], ["slot5", []], ["slot6", ["disk1", "disk2"]], ["slot7", ["blockController"]]
     ]);
     assert.deepEqual(grouped.loose, []);
 });

@@ -361,7 +361,21 @@ internal sealed class MemoryMap
                 .Select(section => (section.Name, section.Origin, Math.Min(0xFFFF, section.Origin + section.Size - 1)))
         ];
 
-        foreach ((string name, int start, int end) in sections)
+        // Model 400 no-output storage can also be relocated away from its section's load extent.
+        List<(string Name, int Start, int End)> occupied = [.. sections];
+        if (target.Machine.Machine == "osi400")
+        {
+            foreach (AssemblySourceMapEntry entry in result.SourceMap)
+            {
+                if (entry.Size != 0 || entry.OccupiedSize == 0 || entry.IsDummy) { continue; }
+                AssemblySection section = result.Sections[entry.Section];
+                long end = (long)entry.Address + entry.OccupiedSize - 1;
+                if (entry.Address >= section.Origin && end < (long)section.Origin + section.Size) { continue; }
+                occupied.Add((section.Name, entry.Address, (int)Math.Min(end, ushort.MaxValue)));
+            }
+        }
+
+        foreach ((string name, int start, int end) in occupied)
         {
             string span = new MemoryArea(start, end).ToString();
 

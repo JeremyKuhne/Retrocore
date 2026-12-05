@@ -31,6 +31,7 @@ public sealed class AssemblySourceMapEntry
         Address = statement.Address;
         Size = statement.NoOutput ? 0 : statement.Size;
         OccupiedSize = statement.Size;
+        IsDummy = statement.IsDummy;
         Offset = statement.Offset;
         Section = statement.Section;
         Location = statement.Location;
@@ -79,6 +80,11 @@ public sealed class AssemblySourceMapEntry
     ///  Gets the memory the statement occupies, including reserved space such as BSS that emits no bytes.
     /// </summary>
     internal int OccupiedSize { get; }
+
+    /// <summary>
+    ///  Gets whether the statement only defines addresses in a dummy region without allocating storage.
+    /// </summary>
+    internal bool IsDummy { get; }
 
     /// <summary>
     ///  Gets the section-relative file offset, independent of the logical CPU address.

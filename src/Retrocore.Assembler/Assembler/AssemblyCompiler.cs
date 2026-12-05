@@ -505,7 +505,11 @@ internal static partial class AssemblyCompiler
                 sections[index].Origin,
                 sections[index].RunOrigin,
                 sections[index].Size,
-                images[index]);
+                images[index])
+            {
+                HasDeclaredTail = !sections[index].Trim
+                    && (sections[index].Definition is not null || sections[index].NativeStatement >= 0)
+            };
         }
 
         return new(output, exported, symbols.Snapshot(), declared, statements, statementCount, project)

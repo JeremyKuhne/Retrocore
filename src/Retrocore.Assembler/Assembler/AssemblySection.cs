@@ -61,4 +61,9 @@ public sealed class AssemblySection
     ///  Gets emitted bytes, including declared padding; empty for a no-output section.
     /// </summary>
     public ReadOnlyMemory<byte> Bytes { get; }
+
+    /// <summary>
+    ///  Gets whether an explicit section declaration retains its unused tail as part of the output.
+    /// </summary>
+    internal bool HasDeclaredTail { get; init; }
 }

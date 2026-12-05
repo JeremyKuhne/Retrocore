@@ -1018,6 +1018,50 @@ internal sealed partial class DebugSession
         return name.Length == 0 || !char.IsAsciiLetter(name[0]) ? "PROGRAM" : name[..Math.Min(name.Length, 30)];
     }
 
+    // Include each no-output section's declared extent and relocated statements. A logical overlay within
+    // one section is one reservation, but different logical addresses must still be checked for physical aliases.
+    private static (int Address, int Size)[] NoOutputStorage(AssemblyResult result)
+    {
+        List<(int Section, int Address, int Size)> ranges = [];
+        for (int index = 0; index < result.Sections.Count; index++)
+        {
+            AssemblySection section = result.Sections[index];
+            if (section.Bytes.IsEmpty && section.Size > 0) { ranges.Add((index, section.RunOrigin, section.Size)); }
+        }
+
+        foreach (AssemblySourceMapEntry entry in result.SourceMap)
+        {
+            if (entry.Size == 0 && entry.OccupiedSize != 0 && !entry.IsDummy)
+            {
+                ranges.Add((entry.Section, entry.Address, entry.OccupiedSize));
+            }
+        }
+
+        List<(int Address, int Size)> storage = [];
+        int sectionIndex = -1;
+        int start = 0;
+        long end = 0;
+        bool haveRange = false;
+        foreach ((int section, int address, int size) in ranges.OrderBy(range => range.Section).ThenBy(range => range.Address))
+        {
+            if (!haveRange || section != sectionIndex || address > end)
+            {
+                if (haveRange) { storage.Add((start, checked((int)(end - start)))); }
+                sectionIndex = section;
+                start = address;
+                end = (long)address + size;
+                haveRange = true;
+            }
+            else
+            {
+                end = Math.Max(end, (long)address + size);
+            }
+        }
+
+        if (haveRange) { storage.Add((start, checked((int)(end - start)))); }
+        return [.. storage];
+    }
+
     // Runs the machine for a time with nothing tracked, then to the end of its instruction, so a program loaded after
     // starts from an instruction boundary.
     private void Boot(double seconds)
@@ -1312,12 +1356,8 @@ internal sealed partial class DebugSession
                 int? first = null;
                 if (loader is IOsi400DebugTarget osi400)
                 {
-                    (int Address, ReadOnlyMemory<byte> Bytes)[] sections = [.. SourceBuild.Emitted(result)];
-                    (int Address, int Size)[] reserved = [.. result.Sections
-                        .Where(section => section.Size != 0 && section.Bytes.IsEmpty)
-                        .Select(section => (section.RunOrigin, section.Size))];
-
-                    osi400.LoadSections(sections, reserved);
+                    (int Address, ReadOnlyMemory<byte> Bytes)[] sections = [.. SourceBuild.Emitted(result, includeDeclaredTails: true)];
+                    osi400.LoadSections(sections, NoOutputStorage(result));
                     if (sections.Length != 0) { first = sections[0].Address; }
                 }
                 else

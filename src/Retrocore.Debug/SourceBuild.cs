@@ -133,8 +133,11 @@ internal static class SourceBuild
     ///  Gets each section's emitted bytes and load address, without the unused rest of a native image.
     /// </summary>
     /// <param name="result">The assembly output.</param>
+    /// <param name="includeDeclaredTails">Whether explicitly untrimmed section padding is loaded as well.</param>
     /// <returns>The address and bytes of each section that emitted code or data, in output order.</returns>
-    internal static IEnumerable<(int Address, ReadOnlyMemory<byte> Bytes)> Emitted(AssemblyResult result)
+    internal static IEnumerable<(int Address, ReadOnlyMemory<byte> Bytes)> Emitted(
+        AssemblyResult result,
+        bool includeDeclaredTails = false)
     {
         int[] used = new int[result.Sections.Count];
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
@@ -144,9 +147,11 @@ internal static class SourceBuild
 
         for (int index = 0; index < used.Length; index++)
         {
-            if (used[index] != 0)
+            AssemblySection section = result.Sections[index];
+            int length = includeDeclaredTails && section.HasDeclaredTail ? section.Bytes.Length : used[index];
+            if (length != 0)
             {
-                yield return (result.Sections[index].Origin, result.Sections[index].Bytes[..used[index]]);
+                yield return (section.Origin, section.Bytes[..length]);
             }
         }
     }

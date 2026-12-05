@@ -690,6 +690,66 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
+    ///  An explicitly fixed output section reserves its padding, unlike a trimmed section.
+    /// </summary>
+    /// <param name="model">The processor board to launch.</param>
+    [TestMethod]
+    [DataRow("412A")]
+    [DataRow("413A")]
+    public void SourceLaunchChecksFixedSectionPaddingForAliases(string model)
+    {
+        string source = Path.Join(_folder, "main.s");
+        JsonObject launch = new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = model,
+            ["source"] = source,
+            ["loadAddress"] = 0x8000,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        };
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        File.WriteAllText(source, """
+            .section CODE, $0300, 4, $AA
+                .byte $22
+            .section DATA, $0701, 1
+                .byte $33
+            """);
+
+        client.Fails("launch", launch).Should().Contain("physical RAM");
+
+        File.WriteAllText(source, """
+            .section CODE, $0300, 4, $AA
+            .section DATA, $0703, 1
+                .byte $33
+            """);
+
+        client.Fails("launch", launch).Should().Contain("physical RAM");
+
+        File.WriteAllText(source, """
+            .section CODE, $0300, 4, $AA, 1
+                .byte $22
+            .section DATA, $0701, 1
+                .byte $33
+            """);
+
+        Launch(client, launch);
+        Read(client, "0x0300", 2).Should().Equal(0x22, 0x33);
+
+        File.WriteAllText(source, """
+            .section CODE, $0300, 4, $AA
+                .byte $22
+            .section DATA, $0704, 1
+                .byte $33
+            """);
+
+        Launch(client, launch);
+        Read(client, "0x0300", 5).Should().Equal(0x22, 0xAA, 0xAA, 0xAA, 0x33);
+    }
+
+    /// <summary>
     ///  No-output storage must also occupy distinct physical RAM, without being initialized by the loader.
     /// </summary>
     /// <param name="model">The processor board to launch.</param>
@@ -730,6 +790,113 @@ public sealed class Osi400DebugTargetTests
 
         Launch(client, launch);
         Read(client, "0x0200", 2).Should().Equal(0x11, 0x00);
+
+        File.WriteAllText(linker, """
+            MEMORY { FIRST: start=$0200, size=1, file=%O; SECOND: start=$0208, size=1, file=""; }
+            SEGMENTS { CODE: load=FIRST, type=ro; BSS: load=SECOND, type=bss; }
+            """);
+
+        foreach (string address in new[] { "$0600", "$FC00" })
+        {
+            File.WriteAllText(source, $".section CODE\n    .byte $11\n.section BSS\n    .logicalorg {address}\n    .res 1\n");
+            client.Fails("launch", launch).Should().Contain(address == "$0600" ? "physical RAM" : "not RAM");
+        }
+
+        File.WriteAllText(source, """
+            .section CODE
+                .byte $11
+            .section BSS
+                .dum $FC00
+                .res 1
+                .dend
+                .logicalorg $0210
+                .res 1
+            """);
+
+        Launch(client, launch);
+        Read(client, "0x0200", 1).Should().Equal(0x11);
+
+        File.WriteAllText(source, ".section CODE\n    .byte $11\n.section ZP\n    .res 1\n");
+        File.WriteAllText(linker, """
+            MEMORY { FIRST: start=$0400, size=1, file=%O; ZERO: start=$0000, size=1, file=""; }
+            SEGMENTS { CODE: load=FIRST, type=ro; ZP: load=ZERO, type=zp; }
+            """);
+
+        client.Fails("launch", launch).Should().Contain("physical RAM");
+    }
+
+    /// <summary>
+    ///  A relocated BSS retains its declared section extent as well as its logical storage addresses.
+    /// </summary>
+    /// <param name="model">The processor board to launch.</param>
+    [TestMethod]
+    [DataRow("412A")]
+    [DataRow("413A")]
+    public void SourceLaunchChecksRelocatedBssSectionExtent(string model)
+    {
+        string source = Path.Join(_folder, "main.s");
+        string linker = Path.Join(_folder, "link.cfg");
+        File.WriteAllText(source, """
+            .section CODE
+                .byte $11
+            .section BSS
+                .res 1
+                .logicalorg $0300
+                .res 1
+            """);
+
+        File.WriteAllText(linker, """
+            MEMORY { FIRST: start=$0601, size=1, file=%O; SECOND: start=$0200, size=2, file=""; }
+            SEGMENTS { CODE: load=FIRST, type=ro; BSS: load=SECOND, type=bss; }
+            """);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Fails("launch", new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = model,
+            ["source"] = source,
+            ["linkerConfiguration"] = linker,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        }).Should().Contain("physical RAM");
+    }
+
+    /// <summary>
+    ///  Reusing a logical BSS address is allowed, but a second address mirroring it is not.
+    /// </summary>
+    /// <param name="model">The processor board to launch.</param>
+    [TestMethod]
+    [DataRow("412A")]
+    [DataRow("413A")]
+    public void SourceLaunchDistinguishesBssOverlaysFromMirrors(string model)
+    {
+        string source = Path.Join(_folder, "main.s");
+        string linker = Path.Join(_folder, "link.cfg");
+        File.WriteAllText(linker, """
+            MEMORY { FIRST: start=$0200, size=1, file=%O; SECOND: start=$0300, size=2, file=""; }
+            SEGMENTS { CODE: load=FIRST, type=ro; BSS: load=SECOND, type=bss; }
+            """);
+
+        JsonObject launch = new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = model,
+            ["source"] = source,
+            ["linkerConfiguration"] = linker,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        };
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        File.WriteAllText(source, ".section CODE\n    .byte $11\n.section BSS\n    .res 1\n    .logicalorg $0300\n    .res 1\n");
+        Launch(client, launch);
+        Read(client, "0x0200", 1).Should().Equal(0x11);
+
+        File.WriteAllText(source, ".section CODE\n    .byte $11\n.section BSS\n    .res 1\n    .logicalorg $0700\n    .res 1\n");
+        client.Fails("launch", launch).Should().Contain("physical RAM");
     }
 
     /// <summary>
@@ -785,21 +952,72 @@ public sealed class Osi400DebugTargetTests
                 "memoryMap": { "free": [{ "start": "$0200", "end": "$0600" }] } } } }
             """);
 
-        File.WriteAllText(Path.Join(_folder, "main.s"), ".section CODE\n    .byte $11\n.section BSS\n    .res 1\n");
-        File.WriteAllText(Path.Join(_folder, "link.cfg"), """
-            MEMORY { FIRST: start=$0200, size=1, file=%O; SECOND: start=$0600, size=1, file=""; }
-            SEGMENTS { CODE: load=FIRST, type=ro; BSS: load=SECOND, type=bss; }
-            """);
-
         using DapTestClient client = new();
         client.Request("initialize", []);
-        client.Fails("launch", new()
+        foreach (bool relocated in new[] { false, true })
+        {
+            string logical = relocated ? "    .logicalorg $0600\n" : "";
+            string address = relocated ? "$0208" : "$0600";
+            File.WriteAllText(Path.Join(_folder, "main.s"), $".section CODE\n    .byte $11\n.section BSS\n{logical}    .res 1\n");
+            File.WriteAllText(Path.Join(_folder, "link.cfg"), $$"""
+                MEMORY { FIRST: start=$0200, size=1, file=%O; SECOND: start={{address}}, size=1, file=""; }
+                SEGMENTS { CODE: load=FIRST, type=ro; BSS: load=SECOND, type=bss; }
+                """);
+
+            client.Fails("launch", new()
+            {
+                ["project"] = project,
+                ["target"] = "t",
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            }).Should().Contain("physical RAM");
+        }
+    }
+
+    /// <summary>
+    ///  Relocated storage must respect the project's reserved map, while dummy definitions and overrides remain usable.
+    /// </summary>
+    /// <param name="machine">The project machine variant.</param>
+    /// <param name="cpu">The project CPU.</param>
+    /// <param name="reserved">An address the board's default map reserves.</param>
+    [TestMethod]
+    [DataRow("osi400", "6502", "$01FE")]
+    [DataRow("osi400-413a", "6800", "$03FF")]
+    public void ProjectChecksRelocatedBssAgainstItsMemoryMap(string machine, string cpu, string reserved)
+    {
+        string project = Path.Join(_folder, "retrocore.json");
+        string source = Path.Join(_folder, "main.s");
+        File.WriteAllText(project, $$"""
+            { "sdk": "1", "cpu": "{{cpu}}", "sources": ["main.s"],
+              "targets": { "t": { "machine": "{{machine}}", "environment": "bare" } } }
+            """);
+
+        File.WriteAllText(source, $".section CODE\n    .byte $11\n.section BSS\n    .logicalorg {reserved}\n    .res 1\n");
+        Action build = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("t"));
+        build.Should().Throw<ProjectException>().WithMessage("*overlaps*");
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        JsonObject launch = new()
         {
             ["project"] = project,
             ["target"] = "t",
             ["bootSeconds"] = 0,
             ["stopOnEntry"] = true
-        }).Should().Contain("physical RAM");
+        };
+
+        client.Fails("launch", launch).Should().Contain("overlaps");
+
+        File.WriteAllText(source, $".section CODE\n    .byte $11\n.section BSS\n    .dum {reserved}\n    .res 1\n    .dend\n    .res 1\n");
+        Launch(client, launch);
+
+        File.WriteAllText(source, $".section CODE\n    .byte $11\n.section BSS\n    .logicalorg {reserved}\n    .res 1\n");
+        File.WriteAllText(project, $$"""
+            { "sdk": "1", "cpu": "{{cpu}}", "sources": ["main.s"],
+              "targets": { "t": { "machine": "{{machine}}", "environment": "bare",
+                "memoryMap": { "free": [{ "start": "{{reserved}}", "end": "{{reserved}}" }] } } } }
+            """);
+
+        Launch(client, launch);
     }
 
     /// <summary>

@@ -35,6 +35,7 @@
   <Project Path="src/Retrocore.Machines.Coco/Retrocore.Machines.Coco.csproj" />
   <Project Path="src/Retrocore.Machines.Commodore/Retrocore.Machines.Commodore.csproj" />
   <Project Path="src/Retrocore.Machines.Kaypro/Retrocore.Machines.Kaypro.csproj" />
+  <Project Path="src/Retrocore.Machines.Osi/Retrocore.Machines.Osi.csproj" />
   <Project Path="src/Retrocore.Machines.Trs80/Retrocore.Machines.Trs80.csproj" />
   <Project Path="tests/Retrocore.Tests/Retrocore.Tests.csproj" />
 </Solution>

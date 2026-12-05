@@ -362,7 +362,7 @@ so that one does not stop as an error; the program stops at the prompt after it.
 | `BasicConformanceTests`, `BasicTokenizerTests` | Color BASIC lines typed on a CoCo 2, and Super Extended BASIC lines on a CoCo 3, from the SDK's sources are stored as the library tokenizes them, with and without Disk BASIC; the keyword tables match the three ROMs' and `Coco3.asm`'s. |
 | `CocoBasicThreadTests` | The CoCo 3's BASIC thread: statement starts in its ROM's copy in RAM, errors ON ERR takes, ON ERR and ON BRK turned off at the prompt, and ?HR ERROR. |
 | `CocoRomSourceTests` | The Color, Extended and Disk BASIC sources, the CoCo 3's ROM and the RS-232 Pak's, by digest for each version and against the dumps, and machines booting from them, saving and loading a program on disk, and the CoCo 3 drawing on its hi-res screen. |
-| `CocoOracleTests` (Conformance) | The same keystrokes on our machine and on MAME, through [`tools/Trs80Oracle.lua`](../tools/Trs80Oracle.lua): screens and programs on the CoCo 2, 2B and 3, the CoCo 3's timer and border interrupts counted in a field, and a Disk BASIC SAVE's disk image byte for byte. |
+| `CocoOracleTests` (Conformance) | The same keystrokes on our machine and on MAME, through [`tools/Trs80Oracle.lua`](../tools/Trs80Oracle.lua): screens and programs on the CoCo 2, 2B and 3, the CoCo 3's timer and border interrupts counted in a field (inconclusive with MAME 0.289 and older, whose GIME field is 262 lines), and a Disk BASIC SAVE's disk image byte for byte. |
 | [`tools/Test-CocoDap.mjs`](../tools/Test-CocoDap.mjs) | The debugger end to end: stepping from the sample into `ColorBasic.asm` and through the console out hook into `ExtendedBasic.asm`, or with a disk into `DiskBasic.asm`, and on a CoCo 3 into its `ColorBasic.asm` and on into a patch in `Coco3.asm`, which then switches to 80 columns, and Color BASIC files on the BASIC thread (stepping, a GOSUB's frame, variables and loops, STOP and CONT, the program as text, stepping to an ELSE and Set Next Statement), and on a CoCo 3's Super Extended BASIC (WIDTH 40, stepping, a GOSUB's frame, variables, and errors ON ERR takes and does not); then Disk BASIC saving and listing a program, a breakpoint in the sample with its call stack and step out, and the CoCo 3 at 80 columns, on the dumps when they are there and otherwise on the sources. |
 
 The machine, disk, video and peripheral tests and the DAP script run on the dumps when they are there and otherwise
@@ -370,4 +370,6 @@ on the ROMs built from the sources, so they need nothing external. Only the comp
 are inconclusive without them.
 
 The [MAME 0.264 ROM sets on archive.org](https://archive.org/download/mame-0.264-roms-non-merged/) hold the
-dumps under these names, in `coco.zip`, `coco2b.zip`, `coco3.zip`, `coco_fdc.zip` and `coco_rs232.zip`; MAME 0.289 is the oracle.
+dumps under these names, in `coco.zip`, `coco2b.zip`, `coco3.zip`, `coco_fdc.zip` and `coco_rs232.zip`; MAME 0.289 is the oracle. The GIME's 263-line field
+follows MAME's raster timing (2026-11-02), which comes after 0.289, so the CoCo 3's timer and border count waits for
+the next release.

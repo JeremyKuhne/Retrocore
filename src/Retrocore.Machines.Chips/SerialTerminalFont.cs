@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-namespace Retrocore.Machines.Altair;
+namespace Retrocore.Machines.Chips;
 
 /// <summary>
 ///  The terminal's characters: printable ASCII, $20 to $7F, 8 rows each, bit 7 leftmost.
@@ -14,7 +14,7 @@ namespace Retrocore.Machines.Altair;
 ///   an 8-by-8 ASCII set with lowercase descenders, much as the glass terminals of the Altair's day drew.
 ///  </para>
 /// </remarks>
-internal static class AltairTerminalFont
+internal static class SerialTerminalFont
 {
     /// <summary>
     ///  The first character the font holds.

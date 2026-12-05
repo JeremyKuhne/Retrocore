@@ -46,12 +46,12 @@
 ;; Keeps: X, Y
 ;; Also: CPATCH (K64R2, K64R3)
 .proc ClearCharacterColour
-.if REVISION = 2
+    .if REVISION = 2
     lda VicBackgroundColour
-.endif
-.if REVISION = 3
+    .endif
+    .if REVISION = 3
     lda TextColour
-.endif
+    .endif
     sta (ColourLine),y
     rts
 .endproc
@@ -76,18 +76,18 @@
 .proc WaitForKeyOrTimeout
     adc #2
 
-;; Until a key or the time.
-;; Also: FPAT00 (K64R2, K64R3)
-Wait:
+    ;; Until a key or the time.
+    ;; Also: FPAT00 (K64R2, K64R3)
+    Wait:
     ldy StopKeyRow
     iny
     bne Done                        ; StopKeyRow is $FF while no key in the column is down
     cmp JiffyClock + 1
     bne Wait
 
-;; Returns.
-;; Also: FPAT01 (K64R2, K64R3)
-Done:
+    ;; Returns.
+    ;; Also: FPAT01 (K64R2, K64R3)
+    Done:
     rts
 .endproc
 

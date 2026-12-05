@@ -24,6 +24,14 @@ A target's angle-bracket includes search, in order:
 
 A `source` launch and `--assemble` search only `Sdk/`.
 
+## ASCII characters
+
+Include `<ascii.inc>` at file scope to use `Ascii::CR`, `Ascii::LF`, `Ascii::ESC`, and the other standard
+ASCII control character names, including `Ascii::SP` and `Ascii::DEL`. The header emits no bytes and can be
+included more than once. Its constants are raw 7-bit codes and do not follow `.charmap`. Use character and
+string literals for printable text, and keep machine-specific encodings such as PETSCII under their own names.
+For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii::CR` reads from memory.
+
 ## The headers
 
 | Header | Targets | What it gives |
@@ -219,7 +227,7 @@ image beside them. `retrocore build` prints a line for each, and `obj/<target>/b
 | `bare` | the binary | none | loads the binary into RAM and starts at its entry |
 | `wozmon` | `<name>.hex`, the Woz Monitor's hex: lines that store the bytes from `load`, then `<entry>R` | `<name>.wav`, an ACI tape of the bytes, which `C100R` and then `start.endR` read | loads the binary as if its hex had been typed, and starts at its entry as `R` would |
 | `dos33` | the binary, as the B file it is on the disk | `<name>.dsk`, a DOS 3.3 disk (DOS order) with DOS, `HELLO`, the program as a B file named for the project in capitals, and the target's `files` | boots the disk from slot 6, and `HELLO` starts the program: `BRUN` when its entry is its first byte, else `BLOAD` and `CALL` |
-| `basic` | `<name>.prg`, loading at `$0401`: the line `10 SYS<entry>`, zeros to `$0410`, then the program | `<name>.tap`, a TAP tape of the PRG, and `<name>.d64`, a 4040 disk (CBM DOS 2) with it as a program file, each under the project's name in capitals, its letters, digits, `-` and `.`, cut to 16 | puts the tape in cassette 1 with PLAY down, types `LOAD` at BASIC's prompt and `RUN` once the program is in; with `"image": { "boot": "disk" }`, boots the disk in unit 8 with `LOAD"<NAME>",8` instead, which needs the 4040's ROMs (below) |
+| `basic` | `<name>.prg`, loading at `$0401`: the line `10 SYS<entry>`, zeros to `$0410`, then the program | `<name>.tap`, a TAP tape of the PRG, and `<name>.d64`, a 4040 disk (CBM DOS 2) with it as a program file, each under the project's name in capitals, its letters, digits, `-` and `.`, cut to 16 | puts the tape in cassette 1 with PLAY down and no disk unit on the bus, not even a BASIC 4 PET's 4040, types `LOAD` at BASIC's prompt and `RUN` once the program is in; with `"image": { "boot": "disk" }`, boots the disk in unit 8 with `LOAD"<NAME>",8` instead, which needs the 4040's ROMs (below) |
 | `sos` | `<name>.interp`, the program as SOS.INTERP, placed at the top of its bank, ending at or below `$9FFF`: SOS starts it at its first byte, which is its entry or a `JMP` on to it | `<name>.dsk`, a SOS 1.3 boot disk from the SDK's sources (the boot loader, SOS.KERNEL, a SOS.DRIVER with the console's driver), the interpreter and the target's `files` as BIN files whose aux type is their `address` | boots the disk in `.D1`; SOS loads and starts the interpreter, and the launch maps its lines in the memory SOS runs it in: the switched bank SOS gives it below `$A000`, and the fixed system RAM above |
 | `prodos` | the binary, as the system file `<NAME>.SYSTEM` it is on the disk (the project's name in capitals, its letters, digits and periods, cut to 8) | `<name>.po`, a ProDOS disk (ProDOS order) named for the project, with ProDOS 2.4.3's boot blocks and `PRODOS`, from its disk found by hash (below), then the program as a SYS file at `$2000`, and the target's `files` as BIN files whose aux type is their `address`; without ProDOS 2.4.3 the build writes the binary alone and says what it needs | boots the disk from slot 6; ProDOS runs the volume's first system file whose name ends `.SYSTEM`, the program, at its first byte, which is its entry or a `JMP` on to it, with the boot volume as its prefix |
 | `level2` | the binary | `<name>.cas`, a 500 baud SYSTEM tape (CAS) of the bytes from `load`, in blocks of 256, under the project's name in capitals, its letters and digits from a letter, cut to 6, and the entry address | puts the tape in the cassette recorder and boots with no disk, answering the Model III's `Cass?` with `L` and `MEMORY SIZE?` with Return, then types `SYSTEM`, the tape's name at the `*?` prompt, and `/` once the program has loaded, which starts it at its entry |

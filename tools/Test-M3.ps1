@@ -13,7 +13,7 @@ $env:RETROCORE_IIE_ROMS = $RomDirectory
 $root = Split-Path $PSScriptRoot
 Push-Location $root
 try {
-    dotnet test .\tests\Retrocore.Tests\Retrocore.Tests.csproj -c Release --filter 'FullyQualifiedName~Disk|FullyQualifiedName~PeripheralIntegrationTests|FullyQualifiedName~Audio|FullyQualifiedName~Via|FullyQualifiedName~Ay|FullyQualifiedName~Mockingboard|FullyQualifiedName~Apple2Video|FullyQualifiedName~Apple2MachineTests|FullyQualifiedName~Slot7RomTests|FullyQualifiedName~DebugCallStackTests' --verbosity minimal -warnaserror
+    dotnet test .\tests\Retrocore.Tests\Retrocore.Tests.csproj -c Release --filter 'FullyQualifiedName~Disk|FullyQualifiedName~PeripheralIntegrationTests|FullyQualifiedName~Audio|FullyQualifiedName~Via|FullyQualifiedName~Ay|FullyQualifiedName~Mockingboard|FullyQualifiedName~Apple2Video|FullyQualifiedName~Apple2MachineTests|FullyQualifiedName~BlockControllerRomTests|FullyQualifiedName~DebugCallStackTests' --verbosity minimal -warnaserror
     if ($LASTEXITCODE -ne 0) { throw 'M3 device or related regression tests failed.' }
     & .\tools\Test-AppleSharp.ps1 -RomDirectory $RomDirectory
     dotnet build .\src\Retrocore.Debug\Retrocore.Debug.csproj -c Release --verbosity minimal -warnaserror

@@ -38,13 +38,13 @@
 .proc PrintNumber
     jsr GetNumber
 
-; retrocore: ignore=keeps:X -- Negate's PushNoun DEX, then PrintNumber's GetNumber INX, leave X as it was
-;; Prints the number in <Accumulator>.
-;; In: Accumulator = the number, Y = 0
-;; Errors: >32767 for -32768, after the minus sign
-;; Keeps: X
-;; Also: PRINTACC (UNKN)
-FromAccumulator:
+    ; retrocore: ignore=keeps:X -- Negate's PushNoun DEX, then PrintNumber's GetNumber INX, leave X as it was
+    ;; Prints the number in <Accumulator>.
+    ;; In: Accumulator = the number, Y = 0
+    ;; Errors: >32767 for -32768, after the minus sign
+    ;; Keeps: X
+    ;; Also: PRINTACC (UNKN)
+    FromAccumulator:
     lda Accumulator+1
     bpl NotNegative
     lda #'-'
@@ -53,7 +53,7 @@ FromAccumulator:
     bvc PrintNumber                 ; always: an overflow was the error
 
     ; Not negative: the line owes a return (Y is 0, so $FF), and the number is printed, keeping X.
-NotNegative:
+    NotNegative:
     dey
     sty ReturnPending
     stx Accumulator+1
@@ -73,8 +73,8 @@ NotNegative:
 ;; Also: AUTO (IBSM)
 .proc Auto
 
-;; The step between line numbers unless `AUTO` gives one.
-DEFAULT_STEP = 10
+    ;; The step between line numbers unless `AUTO` gives one.
+    DEFAULT_STEP = 10
 
     jsr GetNumber
     lda Accumulator
@@ -88,10 +88,10 @@ DEFAULT_STEP = 10
     iny
     lda #DEFAULT_STEP
 
-;; Sets the step between line numbers to A (low) and Y (high).
-;; Keeps: X
-;; Also: SETAUTOINC (UNKN)
-SetStep:
+    ;; Sets the step between line numbers to A (low) and Y (high).
+    ;; Keeps: X
+    ;; Also: SETAUTOINC (UNKN)
+    SetStep:
     sta AutoIncrement
     sty AutoIncrement+1
     rts
@@ -174,7 +174,7 @@ SetStep:
 ;; Also: SEMI_END (UNKN)
 .proc PrintSemicolonEnd
     lsr ReturnPending
-Done:
+    Done:
     rts
 .endproc
 
@@ -230,7 +230,7 @@ Done:
     sty SkippingStatement
 
     ; Pops the condition.
-Pop:
+    Pop:
     inx
     rts
 .endproc
@@ -250,7 +250,7 @@ Pop:
 ;; See: <Statements::Run>
 ;; Also: RUNWARM (IBSM)
 .proc RunFromStart
-.assert * = $E836, "Lines::RunFromStart must stay at $E836, where DOS's CHAIN jumps."
+    .assert * = $E836, "Lines::RunFromStart must stay at $E836, where DOS's CHAIN jumps."
     lda ProgramStart
     ldy ProgramStart+1
     bne RunLoop::TryLine            ; always: the program is not in page 0
@@ -301,7 +301,7 @@ Pop:
     bne Lines::RunLoop::ToReportError   ; always
 
     ; Runs the program from the line found.
-Found:
+    Found:
     lda Pointer2
     ldy Pointer2+1
     ; Falls into Lines::RunFrom.
@@ -376,23 +376,23 @@ Found:
     bcc TryLine
     iny
 
-;; Runs the line at A (low) and Y (high), unless it is <HighMemory>, the end of the program.
-;; Also: TRYLINE (UNKN)
-TryLine:
+    ;; Runs the line at A (low) and Y (high), unless it is <HighMemory>, the end of the program.
+    ;; Also: TRYLINE (UNKN)
+    TryLine:
     cmp HighMemory
     bne RunFrom
     cpy HighMemory+1
     bne RunFrom
     ldy #<Messages::NoEnd
 
-;; The program has run past its last line: no longer running, it reports NO END.
-;; Also: TRYLINE_END (UNKN)
-RanOff:
+    ;; The program has run past its last line: no longer running, it reports NO END.
+    ;; Also: TRYLINE_END (UNKN)
+    RanOff:
     lsr Running
 
-;; Reports the error whose message is at offset Y (<ReportError>).
-;; Also: JmpERRMESS1 (IBSM)
-ToReportError:
+    ;; Reports the error whose message is at offset Y (<ReportError>).
+    ;; Also: JmpERRMESS1 (IBSM)
+    ToReportError:
     jmp ReportError
 .endproc
 
@@ -420,9 +420,9 @@ ToReportError:
     ldx a:GoSubTokenLow-1,y         ; absolute: page zero,Y would wrap within page zero
     lda GoSubTokenHigh-1,y
 
-;; Runs from the token at X (low) and A (high), in the line at <CurrentLine>.
-;; Also: GETNEXTXA (UNKN)
-ContinueAt:
+    ;; Runs from the token at X (low) and A (high), in the line at <CurrentLine>.
+    ;; Also: GETNEXTXA (UNKN)
+    ContinueAt:
     tay
     txa
     jmp Lines::RunFromToken
@@ -489,10 +489,10 @@ ContinueAt:
     ldy #<Messages::BadNext
     lda ForIndex
 
-;; Reports the error whose message is at offset Y when zero is set: no loops left (BAD NEXT), or
-;; <FOR_STACK_DEPTH> loops already (16 FORS).
-;; Also: JmpERRMESS2 (IBSM)
-ErrorIfZero:
+    ;; Reports the error whose message is at offset Y when zero is set: no loops left (BAD NEXT), or
+    ;; <FOR_STACK_DEPTH> loops already (16 FORS).
+    ;; Also: JmpERRMESS2 (IBSM)
+    ErrorIfZero:
     beq Lines::RunLoop::ToReportError
 
     ; The innermost loop must be this variable's.
@@ -534,7 +534,7 @@ ErrorIfZero:
     bpl Done
 
     ; Loops back: runs from the token after the FOR statement.
-LoopBack:
+    LoopBack:
     lda ForLineLow-1,y
     sta CurrentLine
     lda ForLineHigh-1,y
@@ -544,7 +544,7 @@ LoopBack:
     bne Return::ContinueAt          ; always: the address is not in page 0
 
     ; The loop is done: drops it.
-Done:
+    Done:
     dec ForIndex
     rts
 .endproc
@@ -596,11 +596,11 @@ Done:
     sta ForStepLow-1,y
     lda #0
 
-;; Stores A as the step's high byte, then the place to loop back to.
-;; In: A = the step's high byte, Y = <ForIndex>
-;; Keeps: X, Y
-;; Also: SETFORPLACE (UNKN)
-SetPlace:
+    ;; Stores A as the step's high byte, then the place to loop back to.
+    ;; In: A = the step's high byte, Y = <ForIndex>
+    ;; Keeps: X, Y
+    ;; Also: SETFORPLACE (UNKN)
+    SetPlace:
     sta ForStepHigh-1,y
     lda CurrentLine
     sta ForLineLow-1,y

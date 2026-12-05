@@ -58,6 +58,7 @@
 ;; Maintained by hand; SOS driver tests check it assembles byte-identically to Apple's .SILENTYPE.
 
 .cpu Mos6502
+.include <ascii.inc>
 
 ;; Performs an N-way branch on a switch index, through a table of addresses less one.
 ;;
@@ -299,7 +300,7 @@ HOMESTEPS = 36
 ;; Both motors' phase patterns at first: two adjacent phases on.
 PHASE_START = $03
 
-ASC_BS = $08                            ;; Backspace
+ASC_BS = Ascii::BS                       ;; Backspace
 
 IN_TEXT = 0                             ;; <STATE>: text
 IN_COMMAND = 1                          ;; <STATE>: the command character came; a letter is next

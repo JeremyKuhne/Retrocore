@@ -6,14 +6,15 @@
 ;; LS-DOS 6.3 on the Model 4. A launch boots the disk, gives the DOS its date and time, and types the name at the DOS's
 ;; prompt. The DOS loads the program at its addresses and jumps to its entry, on the DOS's own stack.
 ;;
-;; On the Model III, under LDOS 5, the ROM is there, so the program has the ROM's calls, which the TRS-80's
-;; <machine.inc> names, and the DOS's at fixed addresses, and it goes back to the DOS's prompt by jumping to
-;; LDOS's exit. On the Model 4, under TRSDOS 6, the 64K are all RAM and the ROM is gone: the program calls the DOS
+;; On the Model III under LDOS 5, the ROM calls from <machine.inc at doc:../../machines/trs80/machine.inc> and
+;; the DOS calls are at fixed addresses. The program goes back by jumping to LDOS's exit. On the Model 4
+;; under TRSDOS 6, the 64K are all RAM and the ROM is gone: the program calls the DOS
 ;; through its SVCs, the SVC's number in A and then RST $28, which the macro below makes, its arguments in the other
 ;; registers, and goes back with the exit SVC. An SVC sets the zero flag when it succeeds. The DOSes' manuals write
 ;; their routines' and SVCs' names with an @ before them, as @DSPLY, which their historical names here leave out.
 
 .assert .defined(RC_ENV_TRSDOS), "environment.inc for trsdos is for targets whose environment is trsdos."
+.include <ascii.inc>
 
 .if .defined(RC_MODEL_TRS80_MODEL4)
 
@@ -76,4 +77,4 @@ DisplayLine = $4467
 ; Characters, with <machine.inc>'s RETURN.
 
 ;; The end of a text the DOS writes without a new line.
-ETX = $03
+ETX = Ascii::ETX

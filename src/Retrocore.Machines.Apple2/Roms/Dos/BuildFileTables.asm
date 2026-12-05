@@ -58,7 +58,7 @@ FILE_BUFFER_HEADER_SIZE = .sizeof(FileBuffer)
 ;; Uses:  A, X, Y, InterpreterScratch
 ;; Also: BLDFTB (DOS33, DOS31)
 .proc Build
-.assert MASTER || * = $A7D4, "FileBuffers::Build is at $A7D4 where DOS runs."
+    .assert MASTER || * = $A7D4, "FileBuffers::Build is at $A7D4 where DOS runs."
 
     ; The first header, and the number of buffers still to build.
     sec
@@ -69,9 +69,9 @@ FILE_BUFFER_HEADER_SIZE = .sizeof(FileBuffer)
     lda a:FileBufferCount
     sta a:InterpreterScratch
 
-;; Marks the buffer free, by a first name byte of 0, and stores its three addresses.
-;; Also: BFT1 (DOS33, DOS31)
-NextBuffer:
+    ;; Marks the buffer free, by a first name byte of 0, and stores its three addresses.
+    ;; Also: BFT1 (DOS33, DOS31)
+    NextBuffer:
     ldy #FileBuffer::NAME
     tya
     sta (WorkPointer),y
@@ -130,10 +130,10 @@ NextBuffer:
     sta WorkPointer
     jmp NextBuffer
 
-;; The last buffer: its link is $0000, and its data buffer, whose address is on the stack (the high byte on top),
-;; becomes BASIC's HIMEM.
-;; Also: BFT2 (DOS33, DOS31)
-Last:
+    ;; The last buffer: its link is $0000, and its data buffer, whose address is on the stack (the high byte on top),
+    ;; becomes BASIC's HIMEM.
+    ;; Also: BFT2 (DOS33, DOS31)
+    Last:
     pha
     lda #0
     iny
@@ -152,9 +152,9 @@ Last:
     sta ASHM2
     rts
 
-;; Integer BASIC's HIMEM, and its program's start, which grows down from HIMEM: no program.
-;; Also: BFTIB (DOS33, DOS31)
-Integer:
+    ;; Integer BASIC's HIMEM, and its program's start, which grows down from HIMEM: no program.
+    ;; Also: BFTIB (DOS33, DOS31)
+    Integer:
     pla
     sta IBHMEM+1
     sta IBSOP+1
@@ -178,7 +178,7 @@ Integer:
 ;; Entry: Output = the output hook only
 ;; Also: MVCSW (DOS33, DOS31)
 .proc ConnectDos
-.assert MASTER || * = $A851, "ConnectDos is at $A851 where DOS runs."
+    .assert MASTER || * = $A851, "ConnectDos is at $A851 where DOS runs."
     lda InputHook+1
     cmp InputHandlerAddress+1
     beq Output
@@ -190,10 +190,10 @@ Integer:
     lda InputHandlerAddress+1
     sta InputHook+1
 
-;; The output hook, the same way.
-;; Also: MVOSW (DOS33, DOS31)
-Output:
-.assert MASTER || * = $A86A, "ConnectDos::Output is at $A86A where DOS runs."
+    ;; The output hook, the same way.
+    ;; Also: MVOSW (DOS33, DOS31)
+    Output:
+    .assert MASTER || * = $A86A, "ConnectDos::Output is at $A86A where DOS runs."
     lda OutputHook+1
     cmp OutputHandlerAddress+1
     beq Done
@@ -205,7 +205,7 @@ Output:
     lda OutputHandlerAddress+1
     sta OutputHook+1
 
-;; Also: MVSRTN (DOS33, DOS31)
-Done:
+    ;; Also: MVSRTN (DOS33, DOS31)
+    Done:
     rts
 .endproc

@@ -171,8 +171,9 @@ On Windows x64, from the repository root, build the converter if it is not alrea
 ```
 
 Train to a new output directory and **stage the profile outside the shipping path**. The scripts use pinned
-official runtime sources, train JIT builds on equal-cycle math/string, graphics, active stereo Mockingboard, and
-motor-on Disk II workloads, and merge their profiles. Keep this corpus representative rather than tuning it to
+official runtime sources, train JIT builds on equal-cycle IIe math/string, graphics, active stereo Mockingboard, and
+motor-on Disk II workloads, the 64's cartridge workload (raster splits, sprites, the SID and 1541 loads) and the other
+cores idling at their prompts, and merge their profiles. Keep this corpus representative rather than tuning it to
 one favorable benchmark. Promote the generated binary and provenance together into `src/Retrocore.Desktop/Profiles`
 only after the product checks pass. Do not hand-edit either file.
 

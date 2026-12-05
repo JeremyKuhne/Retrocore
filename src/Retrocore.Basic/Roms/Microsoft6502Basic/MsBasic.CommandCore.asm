@@ -32,12 +32,12 @@ AddErrorSuffix:
     ;; See: <ReportError>, <Statements::Stop>, <PrintText>, <Float::PrintInLineNumber>, <ReadyForCommand>
     ;; Also: ERRFIN (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc ReportMessage
-    jsr PrintText
-    ldy CurrentLine+1
-    iny
-    beq ReadyForCommand
-    jsr Float::PrintInLineNumber
-    ; Falls into ReadyForCommand.
+        jsr PrintText
+        ldy CurrentLine+1
+        iny
+        beq ReadyForCommand
+        jsr Float::PrintInLineNumber
+        ; Falls into ReadyForCommand.
     .endproc
 .endmacro
 

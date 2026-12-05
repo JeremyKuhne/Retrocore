@@ -48,9 +48,11 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   6567R8's display check too, in cycle 59, as VICE's spritesteal and spritex programs measure.
 ///  </para>
 ///  <para>
-///   The raster counter reads the line, and in the first cycle of line 0 still the frame's last line. A raster
-///   interrupt is raised when the line becomes the compare value, which is checked from cycle 1 (cycle 2 on line 0),
-///   and also when the compare value is written to the line being drawn.
+///   The raster counter reads the line, and in the first cycle of line 0 still the frame's last line. It is compared
+///   with the compare value once a cycle, before the processor's access, and a raster interrupt is raised as they start
+///   to match: in the compare line's first cycle (the second of line 0), or in the cycle after the line being drawn is
+///   written as the compare value, while that line lasts. So a compare value written as the next line in a line's last
+///   cycle never stops matching and raises none, as VICE's rasterirq_hold measures.
 ///  </para>
 ///  <para>
 ///   Each cycle draws its eight dots, at the chip's X coordinates: X is the frame's column less 8, and cycle c draws X
@@ -228,6 +230,11 @@ public sealed class VicII : IVideoSource
     private int _graphicsMode;
     private bool _multicolourColours;
     private bool _multicolourPixels;
+
+    // The colours of the four pixel values, a byte each, for the mode, matrix byte and colour byte in the key, which
+    // change at most a few times a cycle where the pixel changes every dot.
+    private uint _pixelColours;
+    private int _pixelColoursKey = -1;
 
     // $D011 as the last cycle had it: a g-access takes BMM set at once and cleared a cycle late.
     private byte _lastMode;
@@ -469,11 +476,9 @@ public sealed class VicII : IVideoSource
             case 0x11:
                 _registers[0x11] = value;
                 _rasterCompare = (_rasterCompare & 0xFF) | ((value & 0x80) << 1);
-                CompareRaster();
                 break;
             case 0x12:
                 _rasterCompare = (_rasterCompare & 0x100) | value;
-                CompareRaster();
                 break;
             case 0x19:
                 _irqFlags &= (byte)(~value & 0x0F);
@@ -516,6 +521,13 @@ public sealed class VicII : IVideoSource
                 break;
         }
     }
+
+    /// <summary>
+    ///  Gets or sets whether a cycle with no sprite active, waiting or about to start, all its dots inside the frame, no
+    ///  border edge among them and a settled mode is drawn as a span of the graphics sequencer's dots alone, rather
+    ///  than by the dot loop; tests turn it off to compare the two.
+    /// </summary>
+    internal bool DrawsSpans { get; set; } = true;
 
     /// <summary>
     ///  Runs the next cycle: its BA and AEC, the chip's reads in both halves, its counters, and the drawing of its
@@ -772,13 +784,11 @@ public sealed class VicII : IVideoSource
         {
             _badLinesEnabled = false;
         }
-
-        _rasterMatched = false;
     }
 
     private void CompareRaster()
     {
-        bool match = (_line != 0 || _cycle != 0) && _line == _rasterCompare;
+        bool match = Raster == _rasterCompare;
         if (match && !_rasterMatched)
         {
             _irqFlags |= 1;
@@ -986,6 +996,14 @@ public sealed class VicII : IVideoSource
             {
                 GraphicsAtOnce(cycle);
                 DrawBorder(start);
+                return;
+            }
+
+            // Inside the frame, with no border edge among its dots and the mode as the last cycle left it, only the
+            // graphics sequencer's shift, loads and pixels change from dot to dot.
+            if (DrawsSpans && start >= 0 && start + 8 <= Width && ModeSettled() && !BorderEdgeIn(start))
+            {
+                DrawSpan(cycle, start);
                 return;
             }
         }
@@ -1228,6 +1246,52 @@ public sealed class VicII : IVideoSource
         }
     }
 
+    // Whether the mode bits the graphics sequencer takes at a cycle's dots are the ones it holds, so that taking them
+    // changes nothing: the processor's writes reach the registers only between cycles.
+    private bool ModeSettled()
+    {
+        bool multicolour = (_registers[0x16] & 0x10) != 0;
+        return _graphicsMode == ((_registers[0x11] >> 4) & 6)
+            && _multicolourColours == multicolour
+            && _multicolourPixels == multicolour;
+    }
+
+    // Whether the left or right border edge falls on one of the cycle's dots, X 8 × cycle - 116 on.
+    private bool BorderEdgeIn(int start)
+    {
+        bool columns40 = (_registers[0x16] & 8) != 0;
+        int first = start - 8;
+        return (uint)((columns40 ? 24 : 31) - first) < 8 || (uint)((columns40 ? 344 : 335) - first) < 8;
+    }
+
+    // Draws a cycle of the graphics sequencer's dots alone, the main border's colour over them where it is closed, as
+    // DrawCycle's loop does for a cycle with no sprite, no border edge and the mode as the last cycle left it.
+    private void DrawSpan(int cycle, int start)
+    {
+        int row = _frameRow;
+        bool border = _mainBorder;
+        for (int dot = 0; dot < 8; dot++)
+        {
+            if (dot == 4)
+            {
+                NextGraphics(cycle);
+            }
+
+            byte colour = GraphicsPixel(cycle, dot);
+            if (row >= 0)
+            {
+                byte shown = border ? BorderColour : colour;
+                int index = row + start + dot;
+                _frame[index] = shown >= BorderColour ? (byte)(_registers[shown] & 15) : shown;
+                if (dot >= 5)
+                {
+                    _lateDots[dot - 5] = index;
+                    _lateColours[dot - 5] = shown;
+                }
+            }
+        }
+    }
+
     // The graphics sequencer's dot, as a colour or the colour register it comes from, and whether it is foreground,
     // which sprites behind the graphics hide behind and which collides with sprites. The chip's cycle for it begins at
     // a cycle's fifth dot here, as the sprite sequencer's does. Counting the chip's cycle's dots: at the first the
@@ -1260,6 +1324,15 @@ public sealed class VicII : IVideoSource
                 break;
         }
 
+        byte shown = GraphicsPixel(cycle, dot);
+        return (shown, (_pixel & 2) != 0);
+    }
+
+    // The graphics sequencer's dot after its mode events: the load the dot may bring, the pixel shifted out, and its
+    // colour, or the colour register it comes from.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private byte GraphicsPixel(int cycle, int dot)
+    {
         if (dot == _loadDot && cycle == _loadCycle)
         {
             _shifter = _nextGraphics;
@@ -1287,31 +1360,50 @@ public sealed class VicII : IVideoSource
 
         _shifter = (byte)(_shifter << 1);
         _pairFlop = !_pairFlop;
-        byte character = _shifterCharacter;
-        byte colour = _shifterColour;
-        byte shown = (_graphicsMode | (_multicolourColours ? 1 : 0)) switch
+        int mode = _graphicsMode | (_multicolourColours ? 1 : 0);
+        int key = mode | (_shifterCharacter << 3) | (_shifterColour << 11);
+        if (key != _pixelColoursKey)
         {
-            0 => _pixel < 2 ? Background : colour,
-            1 => _pixel switch
-            {
-                0 => Background,
-                1 => 0x22,
-                2 => 0x23,
-                _ => (byte)(colour & 7)
-            },
-            2 => _pixel < 2 ? (byte)(character & 15) : (byte)(character >> 4),
-            3 => _pixel switch
-            {
-                0 => Background,
-                1 => (byte)(character >> 4),
-                2 => (byte)(character & 15),
-                _ => colour
-            },
-            4 => _pixel < 2 ? (byte)(Background + (character >> 6)) : colour,
-            _ => 0
-        };
+            _pixelColoursKey = key;
+            _pixelColours = PixelColours(mode, _shifterCharacter, _shifterColour);
+        }
 
-        return (shown, (_pixel & 2) != 0);
+        return (byte)(_pixelColours >> (_pixel << 3));
+    }
+
+    // The colour, or the colour register it comes from, of each pixel value 0-3 in a mode (ECM 4, BMM 2, MCM 1), a
+    // byte each from the lowest.
+    private static uint PixelColours(int mode, byte character, byte colour)
+    {
+        uint colours = 0;
+        for (int pixel = 3; pixel >= 0; pixel--)
+        {
+            byte shown = mode switch
+            {
+                0 => pixel < 2 ? Background : colour,
+                1 => pixel switch
+                {
+                    0 => Background,
+                    1 => 0x22,
+                    2 => 0x23,
+                    _ => (byte)(colour & 7)
+                },
+                2 => pixel < 2 ? (byte)(character & 15) : (byte)(character >> 4),
+                3 => pixel switch
+                {
+                    0 => Background,
+                    1 => (byte)(character >> 4),
+                    2 => (byte)(character & 15),
+                    _ => colour
+                },
+                4 => pixel < 2 ? (byte)(Background + (character >> 6)) : colour,
+                _ => 0
+            };
+
+            colours = (colours << 8) | shown;
+        }
+
+        return colours;
     }
 
     // A cycle of the graphics sequencer's, for one under the vertical border with its shift register empty and

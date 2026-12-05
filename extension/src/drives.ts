@@ -7,6 +7,7 @@
 // questions a save asks. The media persistence plan's "UI workflow" draws each of them.
 
 import * as path from "node:path";
+import type { MediaHistoryState } from "./history";
 
 /** A revision of an image file, as the debug host gives it. */
 export interface Revision { length: number; written: string; sha256: string }
@@ -45,6 +46,8 @@ export interface Media {
     contents?: string;
     /** Why the machine cannot read the media, such as a tape for the other Level's ROM. */
     warning?: string;
+    /** How the disk keeps its history of versions. */
+    history?: MediaHistoryState;
 }
 
 /** How the recovery journal keeps a changed disk, as retro/devices gives it. */
@@ -321,6 +324,7 @@ export function contextWords(device: Device, running: boolean): string[] {
     if (running && device.operations.includes("record")) words.push(keys ? "recordKey" : "record");
     if (running && keys && device.media) words.push("play", "stop", "rewind");
     if (device.media && device.operations.includes("eject")) words.push("eject");
+    if (device.media?.history) words.push("hasHistory");
     if (device.media && device.operations.includes("writeProtect")) words.push(device.media.writeProtected ? "locked" : "unlocked");
     // Revert reads the image again, through the drive's insert.
     if (live && device.media?.source?.kind === "image" && device.operations.includes("insert")) words.push("revert");
@@ -454,7 +458,7 @@ export function unsavedDisks(devices: readonly Device[], recovery = false): { ke
     for (const device of devices) {
         if (device.media?.changed && device.operations.includes("save")) {
             const name = path.basename(device.media.label) || device.media.format;
-            // The journal keeps a disk from an image in a drive it can go back in, which slot 7's cannot.
+            // The journal keeps a disk from an image in a drive it can go back in, one that takes inserts.
             (recovery && device.media.source?.kind === "image" && device.operations.includes("insert") ? kept : lost).push(name);
         }
         // A disk the machine ejected is one it read from an image.

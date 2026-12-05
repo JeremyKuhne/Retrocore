@@ -420,7 +420,10 @@ internal sealed class AnalysisEngine
                 }
             }
 
-            if (!linear && instruction.Flow == DisassemblyFlow.Break && !_project.StopOnBreak)
+            if (!linear
+                && instruction.Flow == DisassemblyFlow.Break
+                && !_project.StopOnBreak
+                && instruction.Mnemonic == "BRK")
             {
                 // Native BRK encodes one byte, but an interrupt return resumes after the signature byte too.
                 offset++;
@@ -585,6 +588,7 @@ internal sealed class AnalysisEngine
             return;
         }
 
+        if (form.IsRegisterRelative) { return; }
         if (instruction.Flow == DisassemblyFlow.IndirectJump)
         {
             // A jump through a register, such as the Z80's JP [HL], encodes no address.

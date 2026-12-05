@@ -14,6 +14,14 @@ public sealed class AtariDiskCodec : IImageCodec
     /// <inheritdoc/>
     public string Format { get; }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   An ATR keeps the lock in its header's flags; an XFD has no header.
+    ///  </para>
+    /// </remarks>
+    public bool KeepsLock => Format == "ATR";
+
     /// <summary>
     ///  Gets the codec for an extension.
     /// </summary>

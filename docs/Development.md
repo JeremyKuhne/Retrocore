@@ -34,6 +34,8 @@ node tools/Test-PetDap.mjs
 node tools/Test-PetBasicDap.mjs
 node tools/Test-Vic20Dap.mjs
 node tools/Test-Vic20BasicDap.mjs
+node tools/Test-C64Dap.mjs
+node tools/Test-C64BasicDap.mjs
 node tools/Test-IntegerBasicDap.mjs
 node tools/Test-Breakpoints.mjs
 node tools/Test-InterruptHitsDap.mjs
@@ -60,10 +62,6 @@ node tools/Test-FreshClone.mjs
 # Additional local debug-adapter scripts (need nothing external)
 node tools/Test-CycleEvents.mjs
 node tools/Test-RecoveryDap.mjs
-
-# The 64's debug-adapter scripts, not in CI: they need MAME's c64 set (RETROCORE_C64_ROMS)
-node tools/Test-C64Dap.mjs
-node tools/Test-C64BasicDap.mjs
 
 # VS Code extension grammar, language-server, and full editor + debugger suites
 npm --prefix extension ci
@@ -124,22 +122,26 @@ $env:RETROCORE_DAP_HOST = "$PWD\artifacts\aot\Retrocore.Debug.exe"; node tools/T
 dotnet publish src\Retrocore.Desktop -c Release -r win-x64 -o artifacts\desktop
 ```
 
-The Windows x64 Desktop AOT publish consumes its checked-in instrumented Apple IIe profile
+The Windows x64 Desktop AOT publish consumes its checked-in instrumented profile of the IIe, the 64 and the other cores
 ([`Apple2-win-x64-net11.mibc`](../src/Retrocore.Desktop/Profiles/Apple2-win-x64-net11.mibc)). Set
 `-p:RetrocorePgoProfile=` to measure or publish without it, or set that property to an absolute `.mibc` path to use a
-different profile. Other runtime identifiers do not implicitly consume this Windows profile. To refresh it after
-changes to hot code (Windows, .NET 11, PowerShell 7, Git, and `dotnet-trace` required):
+different profile. Other runtime identifiers do not implicitly consume this Windows profile. To refresh it after changes
+to hot code (Windows, .NET 11, PowerShell 7.6 or later, Git, and `dotnet-trace` required):
 
 ```powershell
 .\tools\Build-PgoTool.ps1
 .\tools\Update-DesktopPgoCorpus.ps1 -PgoTool .\artifacts\pgo-tool\bin\dotnet-pgo.exe -OutputDirectory .\artifacts\pgo-training-new
 ```
 
-The converter is built from pinned official runtime sources. Training generates fresh SDK DOS disks for math/string,
-graphics, and active stereo Mockingboard workloads, runs the JIT application with instrumented PGO, and validates
-nonempty edge/block counts before replacing the profile. The adjacent JSON records provenance.
-`tools\Update-DesktopPgo.ps1` can also train one custom disk independently. Recheck normal-speed behavior before
-accepting a refreshed profile; training throughput alone is not the acceptance test.
+The converter is built from pinned official runtime sources. Training generates fresh SDK DOS disks for the IIe's
+math/string, graphics, active stereo Mockingboard and active Disk II workloads, and assembles the 64's workload
+([`tools\PgoWorkloads\C64\Training.asm`](../tools/PgoWorkloads/C64/Training.asm), a cartridge with a disk it loads),
+adds the PET, VIC-20, Atari 800, BBC Micro, Model I and CoCo 2 idling at their prompts, runs the JIT application with
+instrumented PGO, and validates nonempty edge/block counts before replacing the profile. The 64 and the 1541 use the ROM
+dumps when they are present and the SDK's builds otherwise, as their launches do; the 64's disk step needs PowerShell
+7.6 or later. The adjacent JSON records provenance. `tools\Update-DesktopPgo.ps1` can also train one custom disk, or any
+launch configuration, independently. Recheck normal-speed behavior before accepting a refreshed profile; training
+throughput alone is not the acceptance test.
 
 ## External files
 
@@ -167,9 +169,9 @@ Code, and normal terminals.
 | `RETROCORE_TRS80M100_ROMS` | Model 100 and Tandy 102 ROMs (`m100rom.m12` and `m102rom.m12`, or `m100.bin` and `t102.bin`; default `<cache>\trs80m100-roms` for tests); required to run either; the ROM's source tests need them only to name a first difference. |
 | `RETROCORE_COCO_ROMS` | Color Computer ROM dumps under MAME's names (default `<cache>\coco-roms\extract`); optional for debugging. |
 | `RETROCORE_BBC_ROMS` | BBC Micro ROM dumps: MAME's `bbcb` set unzipped (default `<cache>\bbc-roms\extract\bbcb` for tests); optional for debugging. |
-| `RETROCORE_PET_ROMS` | MAME's `pet2001`, `pet2001n`, `pet4016`, `pet4032b`, `c4040`, and `c2040` sets unzipped, each in its folder (default `<cache>\pet-roms\extract`); optional for PET machines themselves, while the 4040 and 2040 drives use `c4040` and `c2040`. |
-| `RETROCORE_VIC20_ROMS` | MAME's `vic20`, `vic20p`, `c1541`, and `c1540` sets unzipped, each in its folder (default `<cache>\vic20-roms\extract`); optional for the VIC-20 itself, whose ROMs are built from the SDK's sources without them, while the 1541 and 1540 drives use `c1541` and `c1540`. |
-| `RETROCORE_C64_ROMS` | MAME's `c64` set unzipped as `c64` (default `<cache>\c64-roms\extract`); required to run the 64, whose kernal has no SDK source yet, and by `tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`, which are not in CI. |
+| `RETROCORE_PET_ROMS` | MAME's `pet2001`, `pet2001n`, `pet4016`, `pet4032b`, `c4040`, and `c2040` sets unzipped, each in its folder (default `<cache>\pet-roms\extract`, where the debug host also looks); optional for PET machines themselves, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 4040 and 2040 drives use `c4040` and `c2040`. |
+| `RETROCORE_VIC20_ROMS` | MAME's `vic20`, `vic20p`, `c1541`, and `c1540` sets unzipped, each in its folder (default `<cache>\vic20-roms\extract`, where the debug host also looks); optional for the VIC-20 itself, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 1541 and 1540 drives use `c1541` and `c1540`. |
+| `RETROCORE_C64_ROMS` | MAME's `c64` set unzipped as `c64` (default `<cache>\c64-roms\extract`, where the debug host also looks); needed by the 64's machine tests, and optional for the 64 and its DAP scripts, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
 | `RETROCORE_VICE_T64` | Folder with `autostart-{pet,vic20}-none.t64` and the matching `.prg` files from [VICE's autostart tests](https://github.com/libsidplayfp/VICE-testprogs/tree/e7aa2aab2e5ac4208fcd53acd4bb237902149e4f/testbench/autostart). The tests load each tape through the machine's kernal and compare memory with the PRG. |
 | `RETROCORE_ATARI_ROMS` | MAME's `a800` set unzipped (default `<cache>\atari8-roms\extract\a800`), with the 810's firmware in an `atari810` folder beside it (a PAL launch takes the folder holding `a800` and `a800pal`); optional for debugging. |
 | `RETROCORE_ALTAIR_BASIC`, `RETROCORE_ALTAIR_DISK` | SIMH Altair BASIC memory/tape images and 8-inch CP/M, Disk BASIC, and Altair DOS disks plus PROM dumps for Altair tests and `Test-AltairDap.mjs` (defaults `<cache>\altair-basic` and `<cache>\altair-disk`). |
@@ -194,6 +196,7 @@ C++ tools), ProDOS 2.4.3, Microsoft's 6502 BASIC source and `msbasic` reference 
 | [`Retrocore.Core`](../src/Retrocore.Core) | Shared instruction-set (`Isa`), CPU, bus, machine/device abstractions. |
 | [`Retrocore.Cpu.I8080`](../src/Retrocore.Cpu.I8080) | State-exact Intel 8080 and 8085, with the 8085's interrupts, `RIM`/`SIM`, and undocumented instructions and flags ([instruction set](../src/Retrocore.Cpu.I8080/I8080Isa.txt)). |
 | [`Retrocore.Cpu.M6502`](../src/Retrocore.Cpu.M6502) | Cycle-exact 6502 family: NMOS 6502, WDC 65C02, and Rockwell 65C02 ([opcode tables](../src/Retrocore.Cpu.M6502/OpcodeTables.txt)). |
+| [`Retrocore.Cpu.M6800`](../src/Retrocore.Cpu.M6800) | Caller-clocked Motorola MC6800 with documented instructions, interrupts, and `WAI` ([instruction set](../src/Retrocore.Cpu.M6800/M6800Isa.txt)). Instruction cycle counts and representative bus accesses are checked against Motorola's tables, but bus timing has not been verified against hardware traces; no machine currently uses this core. |
 | [`Retrocore.Cpu.M6809`](../src/Retrocore.Cpu.M6809) | Cycle-exact Motorola MC6809 with indexed postbytes, interrupts, and `SYNC`/`CWAI` ([instruction set](../src/Retrocore.Cpu.M6809/M6809Isa.txt)). |
 | [`Retrocore.Cpu.Z80`](../src/Retrocore.Cpu.Z80) | T-state-exact Z80 with undocumented flags and MEMPTR ([instruction set](../src/Retrocore.Cpu.Z80/Z80Isa.txt)). |
 | [`Retrocore.Assembler`](../src/Retrocore.Assembler) | Multi-dialect assembler (native, ca65, Merlin, MACRO-10), ld65-style linker, disassembler, flow analysis, and `;;` documentation parser. |
@@ -232,7 +235,7 @@ are configured.
 | Apple-1 | [`WozMonitor.asm`](../src/Retrocore.Machines.Apple1/Roms/WozMonitor.asm), [`Aci.asm`](../src/Retrocore.Machines.Apple1/Roms/Aci.asm), [`CharacterGenerator.asm`](../src/Retrocore.Machines.Apple1/Roms/CharacterGenerator.asm), [`Basic/Basic.asm`](../src/Retrocore.Machines.Apple1/Roms/Basic/Basic.asm) | Woz Monitor (`$FF00`–`$FFFF`), Apple Cassette Interface PROM (`$C100`–`$C1FF`), Signetics 2513 character generator, and Apple-1 BASIC (`$E000`–`$EFFF`). |
 | Apple II family | [`Monitor.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Monitor.asm), [`Firmware.Original.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Firmware.Original.asm), [`Firmware.Enhanced.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Firmware.Enhanced.asm), [`CharacterGenerator.asm`](../src/Retrocore.Machines.Apple2/Roms/System/CharacterGenerator.asm), [`IIeEquates.asm`](../src/Retrocore.Machines.Apple2/Roms/System/IIeEquates.asm), [`MonitorEntries.asm`](../src/Retrocore.Machines.Apple2/Roms/System/MonitorEntries.asm) | Original, Autostart, and IIe Monitors (`$F800`–`$FFFF`), IIe `$C100`–`$CFFF` firmware, character/video ROMs (including MouseText), and shared equates/entry headers. |
 | Apple II BASICs & utilities | [`AppleSoft.asm`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft.asm) / [`applesoft.mac`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/applesoft.mac), [`IntegerBasic.asm`](../src/Retrocore.Machines.Apple2/Roms/IntegerBasic/IntegerBasic.asm), [`ProgrammersAid.asm`](../src/Retrocore.Machines.Apple2/Roms/ProgrammersAid/ProgrammersAid.asm) | AppleSoft II (native modules sharing [`Microsoft6502Basic/`](../src/Retrocore.Basic/Roms/Microsoft6502Basic), plus the MACRO-10 overlay over `m6502.asm`), Integer BASIC (with floating-point, Mini-Assembler, and SWEET16), and Programmer's Aid #1. |
-| Apple II storage & cards | [`Boot16.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Boot16.asm), [`Sequencer16.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Sequencer16.asm), [`Boot13.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Boot13.asm), [`Sequencer13.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Sequencer13.asm), [`Dos33.asm`](../src/Retrocore.Machines.Apple2/Roms/Dos/Dos33.asm), [`Dos32.asm`](../src/Retrocore.Machines.Apple2/Roms/Dos/Dos32.asm), [`Slot7.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Slot7.rom.asm), [`Disk35.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Disk35.rom.asm), [`Disk35Controller.asm`](../src/Retrocore.Machines.Apple2/Roms/Disk35/Disk35Controller.asm), [`ProFile.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/ProFile.rom.asm), [`Mouse.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Mouse.rom.asm) | Disk II 16- and 13-sector boot ROMs and state sequencers ([DiskII.md](DiskII.md)), Apple DOS 3.3 and 3.2 ([Dos.md](Dos.md)), slot-7 ProDOS block ROM, Apple II 3.5 Disk Controller slot ROM and 341-0438-A EPROM, ProFile card ROM, and Mouse card ROM. |
+| Apple II storage & cards | [`Boot16.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Boot16.asm), [`Sequencer16.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Sequencer16.asm), [`Boot13.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Boot13.asm), [`Sequencer13.asm`](../src/Retrocore.Machines.Apple2/Roms/DiskII/Sequencer13.asm), [`Dos33.asm`](../src/Retrocore.Machines.Apple2/Roms/Dos/Dos33.asm), [`Dos32.asm`](../src/Retrocore.Machines.Apple2/Roms/Dos/Dos32.asm), [`BlockController.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/BlockController.rom.asm), [`Disk35.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Disk35.rom.asm), [`Disk35Controller.asm`](../src/Retrocore.Machines.Apple2/Roms/Disk35/Disk35Controller.asm), [`ProFile.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/ProFile.rom.asm), [`Mouse.rom.asm`](../src/Retrocore.Machines.Apple2/Roms/Mouse.rom.asm) | Disk II 16- and 13-sector boot ROMs and state sequencers ([DiskII.md](DiskII.md)), Apple DOS 3.3 and 3.2 ([Dos.md](Dos.md)), the Retrocore Block Controller's slot 7 ROM, Apple II 3.5 Disk Controller slot ROM and 341-0438-A EPROM, ProFile card ROM, and Mouse card ROM. |
 | Apple III | [`BootRom.asm`](../src/Retrocore.Machines.Apple3/Roms/BootRom.asm), [`SosKernel.asm`](../src/Retrocore.Machines.Apple3/Roms/Sos/SosKernel.asm), [`SosBoot.asm`](../src/Retrocore.Machines.Apple3/Roms/Sos/SosBoot.asm), [`Sos/Drivers/`](../src/Retrocore.Machines.Apple3/Roms/Sos/Drivers), [`BusinessBasic.asm`](../src/Retrocore.Machines.Apple3/Roms/BusinessBasic/BusinessBasic.asm), [`SoftCard3Prom.asm`](../src/Retrocore.Machines.Apple3/Roms/SoftCard3Prom.asm) | Apple III `$F000`–`$FFFF` boot ROM, SOS 1.3 kernel, boot loader, and drivers ([Sos.md](Sos.md)), Business BASIC 1.23/1.3 ([BusinessBasic.md](BusinessBasic.md)), and SoftCard III PROM. |
 | Apple Pascal | [`src/Retrocore.Pascal/Sdk/`](../src/Retrocore.Pascal/Sdk) | Apple Pascal p-machine interpreter, system, and 1.3 compiler SDK sources ([Pascal.md](Pascal.md)). |
 | TRS-80 Models I, III, 4, and II | [`Level2.asm`](../src/Retrocore.Machines.Trs80/Roms/Level2.asm), [`Level1.asm`](../src/Retrocore.Machines.Trs80/Roms/Level1.asm), [`CharacterGenerator.asm`](../src/Retrocore.Machines.Trs80/Roms/CharacterGenerator.asm), [`CharacterGeneratorKit.asm`](../src/Retrocore.Machines.Trs80/Roms/CharacterGeneratorKit.asm), [`Model3.asm`](../src/Retrocore.Machines.Trs80/Roms/Model3.asm), [`Model4PBoot.asm`](../src/Retrocore.Machines.Trs80/Roms/Model4PBoot.asm), [`Model2Boot.asm`](../src/Retrocore.Machines.Trs80/Roms/Model2Boot.asm), [`Model3CharacterGenerator.asm`](../src/Retrocore.Machines.Trs80/Roms/Model3CharacterGenerator.asm), [`Model2CharacterGenerator.asm`](../src/Retrocore.Machines.Trs80/Roms/Model2CharacterGenerator.asm) | Model I Level II (1.2/1.3) and Level I BASIC and fonts (stock and lowercase kit), Model III/4 ROMs and Level I, Model 4P boot ROM, Model II boot ROMs (versions 1, 2, 3, and 5), and character generators. |
@@ -241,5 +244,6 @@ are configured.
 | Commodore PET | [`Basic1.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic/Basic1.asm), [`Basic2.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic/Basic2.asm), [`Basic4.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic/Basic4.asm), [`Editor1.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic1/Editor1.asm)–[`Kernal4.asm`](../src/Retrocore.Machines.Commodore/Roms/Basic4/Kernal4.asm), [`CharacterGenerator.asm`](../src/Retrocore.Machines.Commodore/Roms/CharacterGenerator.asm) | PET BASIC 1, 2, and 4 (sharing Microsoft 6502 BASIC modules with AppleSoft; MACRO-10 overlays remain selectable), screen editors, kernals, machine-language monitor, and 901447-08/-10 character ROMs (plus [`Vic20/`](../src/Retrocore.Machines.Commodore/Roms/Vic20) BASIC, Kernal, and character ROM sources). |
 | Atari 400 and 800 | [`Os.asm`](../src/Retrocore.Machines.Atari/Roms/Os.asm), [`FloatingPoint.asm`](../src/Retrocore.Machines.Atari/Roms/FloatingPoint.asm), [`AtariBasic.asm`](../src/Retrocore.Machines.Atari/Roms/AtariBasic.asm), [`Atari810.asm`](../src/Retrocore.Machines.Atari/Roms/Atari810.asm), [`ExecutableLoader.rom.asm`](../src/Retrocore.Machines.Atari/Roms/ExecutableLoader.rom.asm) | Atari OS (rev. A, rev. B, and PAL), floating-point package, Atari BASIC (rev. A, B, and C), 810 disk drive firmware (rev. B and C), and `.xex` loader. |
 | MITS Altair 8800 | [`Dbl.asm`](../src/Retrocore.Machines.Altair/Roms/Dbl.asm), [`Mbl.asm`](../src/Retrocore.Machines.Altair/Roms/Mbl.asm) | Disk Boot Loader (DBL) and Multi-Boot Loader (MBL) PROMs. |
+| Ohio Scientific | [`Monitor65A.asm`](../src/Retrocore.Machines.Osi/Roms/Monitor65A.asm), [`Monitor65V.asm`](../src/Retrocore.Machines.Osi/Roms/Monitor65V.asm), [`Boot.asm`](../src/Retrocore.Machines.Osi/Roms/Boot.asm), [`Monitor68A2.asm`](../src/Retrocore.Machines.Osi/Roms/Monitor68A2.asm), [`Hardware.asm`](../src/Retrocore.Machines.Osi/Roms/Hardware.asm) | The 6502's 65A serial monitor PROM (`$FE00`), its 65V video monitor (`$FE00`, for the 440 board's keyboard, or the Mod 2 with `POLLED_KEYBOARD = 1`) and the 510 CPU board's H/D/M boot PROM (`$FF00`), and the 6800's 68A2 serial monitor PROM (`$FF00`) or 68A 8K (`$FE00`, `MONITOR_PAGE = $FE`), the monitors for the Model 400 Superboard ([plan](backlog/Osi400.md)) and the boot PROM for the 510 board, with the ACIA, disk PIA and screen addresses they share. No machine runs them yet. |
 | Kaypro II | [`Kaypro2.asm`](../src/Retrocore.Machines.Kaypro/Roms/Kaypro2.asm), [`Kaypro2CharacterGenerator.asm`](../src/Retrocore.Machines.Kaypro/Roms/Kaypro2CharacterGenerator.asm), [`Mbasic.asm`](../src/Retrocore.Machines.Kaypro/Roms/Mbasic/Mbasic.asm) | Monitor ROM 81-149C, character generator 81-146A, and CP/M MBASIC 5.21 (`MBASIC.COM`). |
 | TRS-80 Model 100 | [`Model100.asm`](../src/Retrocore.Machines.Trs80Model100/Roms/Model100.asm) | The Model 100's and Tandy 102's ROM (`MODEL` 100 or 102), named in part ([naming log](conversions/Model100.md)). |

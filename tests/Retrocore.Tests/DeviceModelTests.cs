@@ -246,7 +246,7 @@ public class DeviceModelTests
     }
 
     /// <summary>
-    ///  A IIe lists its slot 7 block device, and the Disk II drives once the card's firmware is installed.
+    ///  A IIe lists its Retrocore Block Controller, and the Disk II drives once the card's firmware is installed.
     /// </summary>
     [TestMethod]
     public void IIeListsItsDevices()
@@ -255,8 +255,8 @@ public class DeviceModelTests
         Array.Fill(system, (byte)0xAA);
         MemoryBlockDevice image = new(new byte[280 * 512], isReadOnly: false);
         Apple2Machine machine = new(Apple2Model.IIeEnhanced, new(system, new byte[4096]), image);
-        machine.Devices.Select(device => device.Id).Should().Equal("slot7");
-        Apple2BlockStorage storage = machine.BlockStorage ?? throw new AssertFailedException("slot 7 is empty");
+        machine.Devices.Select(device => device.Id).Should().Equal("blockController");
+        RetrocoreBlockController storage = machine.BlockController ?? throw new AssertFailedException("slot 7 is empty");
         MediaSpeedPolicy speed = new(new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced));
         storage.Label = "boot.po";
         storage.Media.Should().Be(new MediaState("boot.po", "PO", WriteProtected: false, Changed: false));
@@ -264,7 +264,9 @@ public class DeviceModelTests
         storage.LastBlock.Should().BeNull();
         storage.Activity.Should().Be(DeviceActivity.Idle);
         speed.Accelerated.Should().BeFalse();
-        storage.Info.Operations.Should().Be(MediaOperations.WriteProtect | MediaOperations.Save, "its image stays, and saves");
+        storage.Info.Operations.Should().Be(
+            MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save,
+            "its disk goes in and out, and saves");
 
         machine.Bus.SetRam(auxiliary: false, address: 0x42, value: 1);
         machine.Bus.SetRam(auxiliary: false, address: 0x45, value: 8);

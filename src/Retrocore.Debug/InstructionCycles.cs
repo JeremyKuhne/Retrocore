@@ -96,10 +96,37 @@ internal static class InstructionCycles
         return (Math.Min(clear, flagged), Math.Max(clear, flagged));
     }
 
-    // Memory of zeros holding the instruction at its address.
-    private static FlatBus Holding(byte[] bytes, ushort address)
+    /// <summary>
+    ///  Gets a 6502 family instruction's cycles when its index crosses a page, where that costs more: the
+    ///  absolute,X, absolute,Y and (zp),Y reads.
+    /// </summary>
+    /// <param name="instruction">The instruction.</param>
+    /// <returns>The cycles, or null where crossing a page costs nothing more or the instruction is no 6502's.</returns>
+    public static int? AcrossPage(in DisassembledInstruction instruction)
+    {
+        InstructionSet set = instruction.InstructionSet;
+        if (!ReferenceEquals(set.Description, M6502Isa.Description)
+            || instruction.OpCode.AddressMode is not (AddressMode.AbsoluteIndexedX or AddressMode.AbsoluteIndexedY or AddressMode.ZeroPageIndirectIndexedY))
+        {
+            return null;
+        }
+
+        // With every operand byte, every byte of memory and both index registers $FF, the address and the pointer
+        // are $FFFF and $FF more crosses into the next page.
+        byte[] bytes = new byte[instruction.Size];
+        bytes[0] = instruction.GetByte(0);
+        bytes.AsSpan(1).Fill(0xFF);
+        ProcessorVariant variant = M6502Isa.VariantOf(set);
+        int? straight = Run6502(bytes, instruction.Address, variant, flags: false, tested: null);
+        int? crossed = Run6502(bytes, instruction.Address, variant, flags: false, tested: null, across: true);
+        return crossed > straight ? crossed : null;
+    }
+
+    // Memory of zeros, or of $FF, holding the instruction at its address.
+    private static FlatBus Holding(byte[] bytes, ushort address, byte fill = 0)
     {
         FlatBus bus = new(new byte[0x10000]);
+        if (fill != 0) { bus.Memory.AsSpan().Fill(fill); }
         for (int index = 0; index < bytes.Length; index++)
         {
             bus.Memory[(ushort)(address + index)] = bytes[index];
@@ -108,14 +135,16 @@ internal static class InstructionCycles
         return bus;
     }
 
-    // Runs a 6502 instruction once, giving its cycles, or null where it does not finish, as STP does not.
-    private static int? Run6502(byte[] bytes, ushort address, ProcessorVariant variant, bool flags, int? tested)
+    // Runs a 6502 instruction once, giving its cycles, or null where it does not finish, as STP does not; across, in
+    // memory of $FF with both index registers $FF.
+    private static int? Run6502(byte[] bytes, ushort address, ProcessorVariant variant, bool flags, int? tested, bool across = false)
     {
-        FlatBus bus = Holding(bytes, address);
+        FlatBus bus = Holding(bytes, address, across ? (byte)0xFF : (byte)0);
         if (tested is { } zeroPage) { bus.Memory[zeroPage] = 0xFF; }
         Processor<FlatBus> processor = new(bus, variant);
         ProcessorRegisters registers = processor.Registers;
         registers.ProgramCounter = address;
+        if (across) { (registers.X, registers.Y) = (0xFF, 0xFF); }
         StatusRegister status = StatusRegister.Unused | StatusRegister.IRQBDisable;
         if (flags) { status |= Flags6502; }
         registers.Status = status;

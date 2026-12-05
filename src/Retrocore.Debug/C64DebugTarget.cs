@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
@@ -24,8 +25,9 @@ namespace Retrocore.Debug;
 ///   breakpoint at <c>basic:$A7AE</c> stops only while BASIC is mapped, and one at <c>ram:$A7AE</c> only while RAM is.
 ///  </para>
 ///  <para>
-///   The Datasette's keys and tape work through the device actions, and the session's media speed runs it Fast; its
-///   launch options and Machine view row, the 1541s and cartridges come to the debugger with phase C4e.
+///   1541s join the serial bus as devices 8-11, from the launch or the Machine view's Add Card. The Datasette's keys
+///   and tape work through the device actions and the launch's cassette option, and the session's media speed runs it
+///   Fast. The launch's cartridge goes in the expansion port, and a freezer's button is a key.
 ///  </para>
 /// </remarks>
 internal sealed partial class C64DebugTarget
@@ -39,6 +41,11 @@ internal sealed partial class C64DebugTarget
 
     /// <inheritdoc cref="C64Machine.CommodoreShiftKey"/>
     internal const int CommodoreShiftKey = C64Machine.CommodoreShiftKey;
+
+    /// <summary>
+    ///  The key code for a freezer cartridge's button, which <see cref="C64Machine.FreezeCartridge"/> presses.
+    /// </summary>
+    internal const int FreezeKey = 259;
 
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
@@ -69,6 +76,7 @@ internal sealed partial class C64DebugTarget
         Chips = CreateChips();
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
+            ["retro/media"] = Media,
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? true),
             ["retro/sound"] = args =>
             {
@@ -88,6 +96,16 @@ internal sealed partial class C64DebugTarget
     ///  Gets or sets the kernal's revision, 1-3, for the Machine view.
     /// </summary>
     internal int KernalRevision { get; set; } = 3;
+
+    /// <summary>
+    ///  Gets or sets whether the ROMs were built from the SDK's sources rather than loaded from dumps.
+    /// </summary>
+    internal bool SdkRoms { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the cartridge's file name, for the Machine view when the cartridge carries no name.
+    /// </summary>
+    internal string? CartridgeName { get; set; }
 
     /// <inheritdoc/>
     public string ThreadName => _machine.Model == VicIIModel.Mos6569 ? "C64 (PAL) 6510" : "C64 6510";
@@ -131,6 +149,14 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
+    ///   Bad lines and sprite DMA can stretch one instruction past the debugger's cycle budget.
+    ///  </para>
+    /// </remarks>
+    public bool IsHeld => _machine.Processor.IsHeld;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
     ///   S is a byte: the stack is page one.
     ///  </para>
     /// </remarks>
@@ -141,7 +167,7 @@ internal sealed partial class C64DebugTarget
     ///  <para>
     ///   Never from the 64 itself: the session's media speed runs the machine unthrottled while the Datasette plays at
     ///   its default Fast speed, as for the other machines' tapes; Skip has no transfer to skip on the 64 and runs at
-    ///   Fast.
+    ///   Fast. A busy 1541 runs it unthrottled too, at the default Fast disk speed, as other machines' disks do.
     ///  </para>
     /// </remarks>
     public bool Accelerated => false;
@@ -262,19 +288,55 @@ internal sealed partial class C64DebugTarget
     ///   BASIC, as two modules over the one assembly: its chip at <c>$A000-$BFFF</c>, which applies while the PLA maps
     ///   BASIC there, and its part of the kernal's chip from <c>$E000</c>, which applies while the PLA maps the kernal.
     ///   So a breakpoint on a line of BASIC's source stops only while the chip that holds the line is mapped, not in a
-    ///   copy of BASIC a program has made in the RAM under it. The kernal has no source until phase C3b.
+    ///   copy of BASIC a program has made in the RAM under it.
+    ///  </para>
+    ///  <para>
+    ///   The kernal debugs against <c>C64/Kernal.asm</c> likewise, from where BASIC's part of its chip ends to
+    ///   <c>$FFFF</c>, when its build for the revision is the machine's kernal, dumps included, and applies while the
+    ///   PLA maps the kernal.
     ///  </para>
     /// </remarks>
     public void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = SdkDirectory(directory);
         if (sdk != _basicSdk) { SetBasicSymbols(sdk); }
-        if (_basicAssembly is not { } basic) { return; }
-        SourceMapModule whole = new(basic, area: null, collapseSingleStatementMacros: true);
-        int chipEnd = C64SdkModules.BasicOrigin + C64SdkModules.ChipSize;
-        debug.Add(new RangeModule(whole, basic, C64MemoryArea.Basic, C64SdkModules.BasicOrigin, chipEnd));
-        int partEnd = C64SdkModules.BasicEnd(KernalRevision);
-        debug.Add(new RangeModule(whole, basic, C64MemoryArea.Kernal, C64SdkModules.KernalChipOrigin, partEnd));
+        if (_basicAssembly is { } basic)
+        {
+            SourceMapModule whole = new(basic, area: null, collapseSingleStatementMacros: true);
+            int chipEnd = C64SdkModules.BasicOrigin + C64SdkModules.ChipSize;
+            debug.Add(new RangeModule(whole, basic, C64MemoryArea.Basic, C64SdkModules.BasicOrigin, chipEnd));
+            int partEnd = C64SdkModules.BasicEnd(KernalRevision);
+            debug.Add(new RangeModule(whole, basic, C64MemoryArea.Kernal, C64SdkModules.KernalChipOrigin, partEnd));
+        }
+
+        if (AssembleKernal(sdk) is { } kernal) { debug.Add(new SourceMapModule(kernal, C64MemoryArea.Kernal)); }
+    }
+
+    // The kernal's source, built for the machine's revision, when it builds the machine's kernal byte for byte; null
+    // when there is no source, it has errors, or it builds another kernal.
+    private AssemblyResult? AssembleKernal(string sdk)
+    {
+        if (!File.Exists(Path.Join(sdk, "Kernal.asm"))) { return null; }
+        AssemblyResult kernal;
+        try
+        {
+            kernal = C64SdkModules.AssembleKernal(sdk, KernalRevision);
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
+
+        AssemblySection section = kernal.Sections[0];
+        ReadOnlySpan<byte> bytes = section.Bytes.Span;
+        for (int offset = 0; offset < bytes.Length; offset++)
+        {
+            ushort address = (ushort)(section.Origin + offset);
+            if (_machine.Bus.PeekRom(C64Bank.Kernal, address) != bytes[offset]) { return null; }
+        }
+
+        return kernal;
     }
 
     /// <summary>
@@ -298,12 +360,13 @@ internal sealed partial class C64DebugTarget
     ///   PETSCII, as <see cref="CommodoreKeyboard.Type(byte)"/> takes it: a letter of either case types its key
     ///   unshifted; 3 is RUN/STOP, 19 HOME, 147 CLR and 133-140 f1-f8. Above them, <see cref="RestoreKey"/>,
     ///   <see cref="StopRestoreKey"/> and <see cref="CommodoreShiftKey"/> hold keys that type nothing for a tenth of a
-    ///   second.
+    ///   second, and <see cref="FreezeKey"/> presses a freezer cartridge's button, false without one.
     ///  </para>
     /// </remarks>
     public override bool Key(int code)
     {
         if (code is >= 0 and <= 0xFF) { return _machine.Keyboard.Type((byte)code); }
+        if (code == FreezeKey) { return _machine.FreezeCartridge(); }
         if (code is < RestoreKey or > CommodoreShiftKey) { return false; }
         Release();
         _held = code;
@@ -313,7 +376,7 @@ internal sealed partial class C64DebugTarget
     }
 
     /// <inheritdoc/>
-    public override int MaximumKey => CommodoreShiftKey;
+    public override int MaximumKey => FreezeKey;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -330,7 +393,10 @@ internal sealed partial class C64DebugTarget
     }
 
     /// <inheritdoc/>
-    public IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
+    public IEnumerable<(string Event, JsonObject Body)> StatusEvents()
+    {
+        yield return ("retro/media", MediaState());
+    }
 
     /// <inheritdoc/>
     public JsonObject DisplayState(bool running) => new JsonObject
@@ -343,6 +409,7 @@ internal sealed partial class C64DebugTarget
         ["video"] = VideoState(),
         ["sound"] = SoundMode,
         ["joysticks"] = JoystickState(),
+        ["media"] = MediaState(),
         ["screen"] = _screen,
         ["screens"] = Screens.ToJsonArray(),
         ["running"] = running
@@ -389,9 +456,9 @@ internal sealed partial class C64DebugTarget
             new(
                 "rom",
                 "ROM",
-                $"BASIC 2 901226-01 and kernal 901227-0{KernalRevision}",
-                "The dumps in romDirectory or RETROCORE_C64_ROMS, under MAME's names; the launch's kernal option "
-                    + "chooses the revision."),
+                $"BASIC 2 901226-01 and kernal 901227-0{KernalRevision}" + (SdkRoms ? ", from the SDK's sources" : ""),
+                "MAME's dumps, from romDirectory, RETROCORE_C64_ROMS or the cache's c64-roms folder, or the SDK's "
+                    + "build of the same chips; the launch's roms option chooses, and its kernal option the revision."),
             new(
                 "memory",
                 "Memory",
@@ -413,7 +480,20 @@ internal sealed partial class C64DebugTarget
                 "Joysticks",
                 JoysticksText(),
                 "Game controllers drive control port 2, or the port the launch's joystickPort names; the second "
-                    + "controller the other port. The display's keys can drive them too.")
+                    + "controller the other port. The display's keys can drive them too."),
+            new(
+                "cassette",
+                "Cassette",
+                "C2N Datasette",
+                "The Datasette on the cassette port; the launch's cassette option puts a tape in it with PLAY down.",
+                [_machine.Cassette.Id]),
+            new(
+                "cartridge",
+                "Cartridge",
+                CartridgeText(),
+                "The launch's cartridge option: a VICE .crt, or a raw 8K or 16K ROM (4K or 8K Ultimax with "
+                    + "cartridgeUltimax); the display's Freeze presses a freezer's button."),
+            .. DiskRows()
         ];
     }
 
@@ -445,6 +525,29 @@ internal sealed partial class C64DebugTarget
     };
 
     private static string SidText(SidModel model) => model == SidModel.Mos8580 ? "SID 8580" : "SID 6581";
+
+    // The cartridge in the expansion port: its name and hardware, and whether it freezes.
+    private string CartridgeText()
+    {
+        if (_machine.Cartridge is not { } cartridge) { return "empty"; }
+        string name = cartridge.Name.Length != 0 ? cartridge.Name : CartridgeName ?? "a cartridge";
+        string type = cartridge.Type switch
+        {
+            C64CartridgeType.Normal => "",
+            C64CartridgeType.ActionReplay => ", Action Replay",
+            C64CartridgeType.FinalCartridge => ", the Final Cartridge",
+            C64CartridgeType.FinalCartridgeIII => ", the Final Cartridge III",
+            C64CartridgeType.EasyFlash => ", EasyFlash",
+            C64CartridgeType.Ocean => ", Ocean's banks",
+            C64CartridgeType.FunPlay => ", Fun Play's banks",
+            C64CartridgeType.System3 => ", System 3's banks",
+            C64CartridgeType.Dinamic => ", Dinamic's banks",
+            C64CartridgeType.MagicDesk => ", Magic Desk's banks",
+            _ => $", {cartridge.Type}"
+        };
+
+        return name + type + (cartridge.CanFreeze ? ", which Freeze stops" : "");
+    }
 
     // What the PLA maps over RAM now.
     private string MemoryText()

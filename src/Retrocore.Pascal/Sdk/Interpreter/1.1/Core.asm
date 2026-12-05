@@ -28,7 +28,7 @@
     inc InstructionPointer+1
 
     ; Double the operand; doubling drops the first byte's bit 7.
-LowByte:
+    LowByte:
     lda (InstructionPointer),y
     asl a
     sta Offset
@@ -36,7 +36,7 @@ LowByte:
     rts
 
     ; One: double it.
-OneByte:
+    OneByte:
     asl a
     sta Offset
     lda #0
@@ -50,8 +50,8 @@ OneByte:
 ;; Out: Frame = that procedure's frame
 .proc FindFrame
 
-;; The static link's low byte, kept while <Frame>'s high byte changes.
-LinkLow = Pointer
+    ;; The static link's low byte, kept while <Frame>'s high byte changes.
+    LinkLow = Pointer
 
     ; Start at the current procedure.
     lda LocalFrame
@@ -62,7 +62,7 @@ LinkLow = Pointer
     beq Done
 
     ; Follow one static link a level.
-NextLevel:
+    NextLevel:
     ldy #MarkStack::STATIC_LINK
     lda (Frame),y
     sta LinkLow
@@ -74,7 +74,7 @@ NextLevel:
     dex
     bne NextLevel
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -91,7 +91,7 @@ Done:
     rts
 
     ; Put HeapTop back where the directory starts, and forget it.
-Free:
+    Free:
     sta HeapTop
     lda Syscom::Directory+1
     sta HeapTop+1

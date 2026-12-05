@@ -5,10 +5,10 @@ without losing what the machine wrote.
 
 **Status:** proposed 2026-11-14 and revised the same day after two reviews. Phase 1 is built for the Disk II
 ([phases](#phases)); phase 2, every drive saving, is built: the Apple II's block drives and the TRS-80's and Color
-Computer's floppies save. Phase 3, the UI, is built: the Drives view's rows, Save in each state, Revert and Discard
-with Undo, the eject prompt, and the disks the machine ejects. The
-[decisions](#decisions-agreed-2026-11-14) were agreed with the review's findings in mind. Where machines and their
-unsaved disks are kept is [machine files, data folders and libraries](MachineFiles.md).
+Computer's floppies save. Phase 3, the UI, is built: the Drives view's rows, Save in each state, Revert and Discard with
+Undo, the eject prompt, and the disks the machine ejects. Phase 4, the recovery journal, and phase 5, the history, are
+built. The [decisions](#decisions-agreed-2026-11-14) were agreed with the review's findings in mind. Where machines and
+their unsaved disks are kept is [machine files, data folders and libraries](MachineFiles.md).
 
 Today one drive saves: the Disk II's `save` ([Devices.md](../Devices.md#the-debug-protocol)), on the Apple II and
 the Apple III. Every other disk keeps its changes in memory until the session ends, and then they are gone, and so
@@ -27,10 +27,10 @@ dirty tracking and save on eject; then the Model I's disk write-back"), and foll
 | Apple II, Apple III | Disk II drives (`Apple2FloppyDrive`) | `.woz`; `.dsk`, `.do`, `.po`, `.d13` converted to WOZ (every `.dsk` as DOS order) | `WozDisk` bit tracks, with `IsDirty` and `Version`; `IsReadOnly` is a plain property, so a lock change is not counted | `save` to `.woz`, or `.dsk`/`.do`/`.po` decoded back to sectors; atomic, through a temporary file; asks first in the Drives view |
 | Apple II | 3.5 drives (`Apple2Disk35Drive`) | `.po`, `.2mg`, `.hdv`, `.img`, 3.5-inch `.dsk` | `Disk35Disk` blocks, with `IsDirty` and `Version`; the 2MG header is dropped on load | no |
 | Apple II, Apple III | ProFile (`ProFileDrive`) | `.po`, `.hdv` | a writable `MemoryBlockDevice`, a `_changed` flag | no |
-| Apple II | Slot 7 block storage (`Apple2BlockStorage`) | `.po` | a `MemoryBlockDevice` that is read-only (its default), a `BlockWritten` flag; the ROM's write capability is set once, when the machine is built | no; its media is fixed |
+| Apple II | Slot 7 block storage (`Apple2BlockStorage`, now the Retrocore Block Controller) | `.po` | a `MemoryBlockDevice` that is read-only (its default), a `BlockWritten` flag; the ROM's write capability is set once, when the machine is built | no; its media is fixed (before phase 4) |
 | Model I, III, 4, II | Floppy drives (`FloppyDrive`) | JV1 (`.dsk`), JV3, DMK, IMD | `FloppySector` data changed in place by the controller; a per-drive `Changed` | no; JV1 and JV3 writers exist, DMK and IMD have none (before phase 2) |
 | Model I, III, 4 | Cassette (`Trs80CassetteDrive`) | `.cas` | `CassetteImage` bytes, and bits buffered in the recorder until it stops | a recording is written on eject, after the tape is detached, with `File.WriteAllBytes`; stopping the session first loses it (before phase 4) |
-| CoCo | Cassette | `.cas` | `CassetteImage` | as the TRS-80's |
+| CoCo | Cassette | `.cas`, and `.wav` recordings played as sound | `CassetteImage`, or a read-only `WaveTape` | as the TRS-80's |
 | CoCo | Floppy drives (`FloppyDrive` on `CocoDiskController`) | JVC only (`.dsk`, `.jvc`) | `FloppyDisk` | no; `JvcFormat.Write` writes only 18 sectors of 256 bytes (before phase 2) |
 | CoCo | ROM pack (`cartridge`) | ROM image | ROM; not a device | never: read-only |
 | Apple-1 | Cassette (`Apple1CassetteDrive`) | `.wav` | `Apple1Tape` half-cycle lengths | a recording is written on eject, as `ToWave()` at 44.1 kHz, which is not cycle-exact (before phase 4) |
@@ -135,6 +135,7 @@ as a format that holds it, save anyway, or cancel.
 | **WOZ** | physical: tracks, lengths, the quarter-track map, unknown chunks, and the write-protect flag, now kept in step with the lock | a WOZ1 image is written as WOZ2, and the save says so |
 | **`.dsk`, `.do`, `.po` (5.25)** | guest-equivalent while every track is standard | the reader grows to 35-40 tracks, as the converter reads; a quarter track, a track that no longer decodes as 16 sectors, and a DOS volume other than 254 are reported. On load, a `.dsk`'s order is found from its filesystem, not assumed, and saved back the same |
 | **`.d13`** | reads only | no writer from WOZ yet: save as `.woz` |
+| **ATR** | guest-equivalent: the sectors, and the lock in bit 0 of the header's flags | the header's other bytes, such as APE's CRC, are not kept; a double-density image whose boot sectors were padded to 256 bytes is written with them at 128 |
 | **2MG** | physical, once the header is kept: creator, version, comment, creator data, flags and unknown bytes | today `Disk35Disk` drops the header; it keeps it and rewraps on export. Its locked flag is the lock |
 | **`.po`, `.hdv`, `.img`, 3.5 `.dsk`** | physical: raw blocks | nothing |
 | **JV1** | guest-equivalent for one side, single density, sectors 0-9 of 256 bytes on every track, `$FA` marks on track 17 and `$FB` elsewhere, no CRC errors, IDs matching the track | the writer lists each of these it finds otherwise, and does not keep a track's sector order |
@@ -151,8 +152,8 @@ as a format that holds it, save anyway, or cancel.
 Two things are kept apart:
 
 - **The lock** says whether the machine can write the disk, as a real disk's write-protect tab does. It belongs to
-  the medium: WOZ, 2MG and JV3 store it, saving writes it back, and changing it is a change to save. Formats without
-  one forget it, though the machine's state keeps it.
+  the medium: WOZ, 2MG, JV3, DMK and ATR store it, saving writes it back, and changing it is a change to save.
+  Formats without one forget it, though the machine's state keeps it.
 - **A read-only image** is one the host cannot write: a read-only file or folder, an image under
   `RETROCORE_CACHE`, or one in a read-only library ([machine files](MachineFiles.md#libraries)). It saves only with
   save as.
@@ -167,9 +168,10 @@ including the Disk II's loading every disk locked ([phase 4](#phases)).
 - A locked **ProFile** fails writes as the drive does when a write fails: the operation-failed bit in its status. That
   is `$27`, an I/O error, through the Apple II's ProFile ROM, and an I/O error through the Apple III's SOS driver;
   neither can report write protection, and the docs say so.
-- **Slot 7** gets a writable block device. Its ROM announces whether it can write when the machine starts, and a
-  running ProDOS has already read that, so its lock takes effect at the next power-on, and the drive says so until
-  then.
+- **Slot 7** gets a writable block device, whose disk goes in and out while the machine runs. A write to a locked disk
+  answers `$2B`, write protected, at once, and its ROM's capability byte follows the lock at once: ProDOS reads that
+  byte only to install the driver as it starts and does not use its write bit, so no lock waits for a power-on
+  ([phase 4](#phases)).
 
 ## Saving
 
@@ -222,7 +224,7 @@ including the Disk II's loading every disk locked ([phase 4](#phases)).
 | ProFile, slot 7 | `.po`, `.hdv` | the same, and `.2mg` |
 | TRS-80 floppies | JV1 when the disk fits, JV3, DMK, IMD | DMK always; JV3, IMD and JV1 when the disk fits (the Model II: DMK, IMD and JV3) |
 | CoCo floppies | JVC when the disk fits, DMK | DMK always; JVC when the disk fits |
-| Cassettes | the recording | `.cas` (TRS-80, CoCo), `.tap` (Altair) or `.wav` (Apple-1, and generated for the CAS machines' supported baud rates) |
+| Cassettes | the recording | `.cas` (TRS-80, CoCo), `.tap` (Altair) or `.wav` (Apple-1, the CoCo's tapes and recordings, and generated for the CAS machines' supported baud rates) |
 | CoCo ROM pack | never | never |
 
 ## The recovery journal
@@ -470,8 +472,8 @@ DRIVES   History on                                                         [�
 ▾ Slot 6 · Disk II controller · 2 drives
     ▣🔓 Drive 1        work.woz · image changed on disk                 ⚠   [🔓] [save] [eject]
     ▣🔒 Drive 2        dos33.dsk · track 0                                  [🔒] [eject]
-▾ Slot 7 · block storage
-    ▫ Slot 7 disk      empty
+▾ Slot 7 · Retrocore Block Controller
+    ▫ Retrocore Block Controller      empty
 ```
 
 - `(3)` is the badge: three media changed and not saved. Its tooltip names them.
@@ -793,7 +795,7 @@ After the reviews:
 | Crash and failure | The host killed at every chunk, snapshot, `journal.json`, image-replace and cleanup step, then started fresh: the previous committed state survives and is offered. Disk full, access denied, an offline folder, and a corrupt or missing snapshot are reported, never dropped. |
 | Concurrent saves | Barriers around snapshot, confirmation, the revision check and the replace; two drives and two processes on one image; eject and reinsert during a save; completions out of order; an outside write. No unauthorized revision is overwritten, and no completion marks the wrong disk. |
 | Baselines | Load A, save B, edit C, revert gives the file as it is; Save As then a later write stays changed; after a lossy save the disk stays changed and restarts whole. |
-| Locks | A lock-only change saves and reloads in WOZ, 2MG and JV3; read-only files apart from locks; the ProFile's failure on the Apple II and the Apple III; slot 7's lock at the next power-on. |
+| Locks | A lock-only change saves and reloads in WOZ, 2MG and JV3; read-only files apart from locks; the ProFile's failure on the Apple II and the Apple III; slot 7's lock at once, and its disk in and out while it runs. |
 | Tapes | Stop and crash mid-recording with bits buffered; a failed write keeps the recording; a file created at its path meanwhile is a conflict. |
 | History | Two hosts adding, saving, thinning and clearing at once; interrupted chunk and manifest writes; pinned versions over the target; history off still journals and backs up. |
 | Machines, by digest | DOS `SAVE`, ProDOS `SAVE`, TRSDOS `SAVE` and Disk BASIC write a file, the disk is saved and its SHA-256 pinned, and the machine boots it again and reads the file. |
@@ -1011,13 +1013,14 @@ After the reviews:
      unlocked (`DiskIIImage.Load`'s `writable`), where every one loaded locked; the 3.5 drive's, the ProFile's and the
      TRS-80's, Color Computer's and Kaypro's floppies already took their image's lock. An image under the cache saves
      only as another file (`readOnly`, reason `cache`, worded in the Drives view and Retrocore Desktop). A codec says
-     whether its format keeps a lock (`IImageCodec.KeepsLock`: WOZ, 2MG, JV3, DMK), and a medium from such an image
-     (`IImageLock`) counts a change of lock as a change to save, so the lock joins `changed` as phase 1 left for here.
+     whether its format keeps a lock (`IImageCodec.KeepsLock`: WOZ, 2MG, JV3, DMK and ATR), and a medium from
+     such an image (`IImageLock`) counts a change of lock as a change to save, so the lock joins `changed` as phase 1
+     left for here.
      The machine's saved state keeps a drive's `lock` only where it differs from the lock the disk loads with (which a
      save or a recovery that gives the disk another image updates), and wins, and restoring it is no change to the
      disk; a state from before gives `writeProtected`, a choice except for a Disk II's locked disk, which every one
-     loaded as. Slot 7's lock stays the session's, as it loads locked whatever its image says. A tape keeps its own
-     lock. Tests: `DefaultLockTests` (a `.dsk` unlocked, a WOZ with its flag, a read-only file locked; the cache
+     loaded as. Slot 7's lock stays the session's, as it loads locked whatever its image says (until slot 7's device,
+     below, gives it the default lock too). A tape keeps its own lock. Tests: `DefaultLockTests` (a `.dsk` unlocked, a WOZ with its flag, a read-only file locked; the cache
      read-only, refused in place and saved as another file; a WOZ's and a JV3's lock-only change saved to the image, a
      2MG's a change and bare blocks' and a `.dsk`'s none; a restored choice no change, and saved only while it
      differs; a state from before), `Test-IIeDap.mjs`'s WOZ with its flag set, and `drives.test.ts`'s cache wording.
@@ -1048,12 +1051,176 @@ After the reviews:
      the next launch puts it back among the drive's ejected disks, changed, with the drive's image as it was. Tests:
      `RecoveryJournalTests` (`ADiskTheProgramEjectsIsKeptAsTheMachineRuns`, which fails if the host waits for the
      checkpoint).
+   - **Retrocore Desktop's journal (built).** The checkpoints are shared: `JournalCheckpoints` keeps a running machine's
+     changed media every 30 seconds and as the machine ejects a disk, one checkpoint at a time, waiting for a drive that
+     is writing, given a look at the machine under its host's lock, and the debug host and Retrocore Desktop each run
+     one. Until machine files give machines ids, the app's one machine, kept in its settings, has a recovery id kept
+     beside it (`desktop.recoveryId`, `desktop-` and a GUID), made with the settings' first machine and kept as the
+     machine shown changes; a `--machine` start of another machine takes a new one, or, as below, its own back from a
+     machine set aside, and sets the last one aside. Each `MachineHost` holds the journal from building the machine to
+     disposing it, so the machine while off opens it only to look, as the language server's off machine does (gone
+     launch images left out, the kept media put back over the saved machine, marked kept), claims it as it starts,
+     checkpoints it while it runs, and closes it as cleanly ended as it stops or the app closes; the machine replaced
+     lets it go before the next is built, and one that then fails to build is left without it. A change while off (a
+     kept disk saved, or ejected and let go) commits at once. Stop, Restart and closing hold the machine still and take
+     a checkpoint, then ask only about media the journal cannot keep (an ejected disk from no image, and slot 7's until
+     its device, below), or
+     every one when the machine keeps no journal or that checkpoint failed; Stop's notice says what was kept, with
+     **Save All**, **Review** and **Discard** (asked once, and refused if the journal committed since the question).
+     Switching machines and Reset Saved Machine, which ask about every changed disk first, empty the journal the app
+     held (`resolve`'s discard), as another machine must not get its disks. As the app starts it looks for its machine's
+     session that did not end cleanly (`RecoveryJournal.Crashed`); found, the machine waits, off, with the kept media in
+     its drives, and a warning offers **Recover**, **Review** (both `resolve`'s recover) and **Discard** (asked once,
+     with the revision it was asked about); starting the machine instead adopts them. A drive's row says `kept from the
+     last run` and `recovery behind`, and its details say when the journal kept the disk, caught mid-write, or why it is
+     behind (`MediaActions.RecoveryOf`, which `media.recovery` now comes from too). A journal another process has, a
+     second copy of the app's or a debug session's with the same id, leaves the app keeping none and asking as before.
+     Smoke runs and the tour keep no journal. Tests: `DesktopRecoveryTests` (a machine stopped keeps its changed WOZ,
+     which is back, changed, off, after the app starts again and running, and saves; a run ended without stopping, after
+     a checkpoint, offered off and recovered, discarded, or adopted by starting; switching empties the journal; the app
+     and an in-process debug session never both take one id; the drive row's recovery line; the shared checkpoints with
+     a host whose machine is gone).
+   - **The ATR's lock (built).** An Atari disk loads with its `.atr`'s lock, bit 0 of the header's flags at offset 15
+     (APE's read-only flag, which atari800 reads as any bit set there; checked against atari800's `AFILE_ATR_Header`
+     and `SIO_Mount`, and the ATR format notes APE's flag comes from). `AtariDisk` is an `IImageLock`, its ATR writes
+     the flag, and `AtariDiskCodec.KeepsLock` is true for an ATR, so a lock-only change is a change to save, as for
+     WOZ, 2MG, JV3 and DMK; an `.xfd` has no header, so its disk loads unlocked and its lock is not saved. Tests:
+     `DefaultLockTests` (an ATR's flag set and clear through the Atari's insert, a lock-only change saved to the flag,
+     an XFD's none, and only bit 0 locking).
+   - **Retrocore Desktop: the behind mark, a `--machine` start's journal and failed journal writes (built).** A
+     drive's row whose changed disk's recovery is behind says `⚠ recovery behind`, in the row's own style for a
+     warning (an output device's row says `⚠ the file could not be written`), as the Drives view marks it. A
+     `--machine` start of another machine sets the machine kept until then aside with its recovery id, its
+     configuration and its cards and media (`desktop.setAside`, `DesktopSettings.ShowNamed`); a `--machine` start that
+     names a machine set aside takes its id back. Nothing empties a set-aside journal unasked: as the app starts, each
+     one that keeps disks or tapes, cleanly ended or not, is offered with **Show It**, which puts that machine back,
+     off, with them in its drives, setting the machine shown aside in turn while its own journal keeps anything (asking
+     first only about what its journal cannot keep, as Stop does, and offering a set-aside run that did not end
+     cleanly as one found starting is), and **Discard** (asked once, with the revision it was asked about); a notice
+     closed leaves it for the next start, and one whose journal is known to keep nothing is no longer set aside
+     (`RecoveryJournal.Keeps`). Tests: `DesktopRecoveryTests` (the saved machine set aside by a `--machine` start,
+     offered with its disk, and shown again with it, changed; a discard by a stale revision letting nothing go; a
+     machine named again taking its id back, kept as the app starts again; a journal that cannot be taken as the
+     machine starts, with a folder where its session file goes, leaving the machine keeping nothing, so Stop asks
+     about every changed disk, and a later switch still emptying it; a journal that cannot be written, with a folder
+     where its file goes, marking the row behind, and a stop whose last commit fails, which says so, `KeptAll` false,
+     keeping the disk as of the last checkpoint).
+   - **Slot 7's device (built).** Slot 7's block storage, now named the Retrocore Block Controller
+     (`RetrocoreBlockController`, `Apple2BlockStorage` before; `blockController` is its device id, `diskController`
+     value and saved card, `slot7` and `blockStorage` before), takes a disk while the machine runs:
+     insert, eject and replace go through `IMediumSlot` as the ProFile's and the 3.5 drive's do, each a new mount
+     generation, so `retro/devices` lists `insert` and `eject` for it and Retrocore Desktop and the Drives view offer
+     them. The bus keeps the card (installed by a launch's block `diskImage`) apart from the disk in it. The launch's
+     disk goes in as an insert's does (`Apple2Loader.Load` and `Insert` share the mount), so it has its source and the
+     [default lock](#a-medium): a bare image unlocked, a 2MG with its flag, a read-only file or the cache locked; slot
+     7's session lock (`KeepLockOutOfImage`) is gone, and a 2MG's lock is a change to save, as on the ProFile. A saved
+     machine from before that left slot 7 locked saved no choice, as locked was its default, and cannot be told from
+     one now, so it restores with the default lock; its writes stay in memory and the journal until saved. The
+     rule that a built disk loads locked is left as it is. With that, the journal keeps slot 7's disk and puts it back
+     at crash recovery and in the off machine, Stop and switching machines no longer ask about it when the journal
+     keeps it, a saved machine keeps it as any drive's (an empty slot as null, which the restore ejects), and the
+     history's Restore to Drive and Undo work for it; `LaunchMedia.FromLaunch` and `SetWriteProtected`'s `powerOn` are
+     gone. The firmware question was settled from the firmware source and ProDOS's block-device contract (ProDOS 8
+     Technical Reference Manual 6.3.1 and Technical Note #21): ProDOS reads `$CnFE` as it starts, to install a driver
+     from its read and status bits, and neither document has it read the byte again or use the write bit, so the
+     capability byte now follows the lock at once and the next-reset limit is gone; a write to a locked disk already
+     answered `$2B` at once. STATUS stays as it was, reporting the size: the manual does not say that STATUS reports
+     write protection, so it was not changed on a guess. An empty slot answers `$2F`, device off-line (Technical Note
+     #21's error for a drive with no disk, where `$28` is a drive that does not exist, which drive 2 still answers),
+     with a block count of 0. The ROM changed only where it had to: a boot from an empty slot ran what its failed reads
+     left at `$0801`, so it now checks the first read's carry and goes on with the Monitor's startup scan from slot 6,
+     as the ProFile's does (`BootFailed`, in the padding after the driver; the driver at `$C740` and the trailer are
+     unchanged). Tests: `BlockMediaSaveTests` (the default lock and the capability byte following it while running, a
+     2MG's lock saved, a read-only file locked; a disk ejected and another inserted while running, an empty slot
+     off-line with a count of 0, drive 2 absent; an empty slot's boot going on with the scan; a saved machine's slot 7
+     inserted and emptied), `BlockControllerRomTests` (the new bytes pinned; the compiled driver's status off-line with X and Y 0),
+     `RecoveryJournalTests` (`ARunningBlockControllerDiskIsKeptAcrossACrash`: a disk the machine wrote through the port, kept by a
+     checkpoint, offered after a crash, back in the next machine changed and read through the port, then saved),
+     `MediaHistoryTests` (`ABlockControllerDiskRestoresToAVersionAndUndoes`: a version restored while running, read through the
+     port, and Undo), and `Test-BlockMediaDap.mjs` (a locked 2MG's write refused with `$2B` and the ROM saying it does
+     not write; ejected mid-run, the guest's write answered `$2F`; a bare `.po` inserted mid-run taking the next write,
+     the ROM saying at once that it writes, saved and pinned by digest; the saved machine's launch booting the 2MG).
    - **Left for the next parts.** Built disks (kept in the history once it is built, with a notice; until
-     then a built disk still loads locked), slot 7's device (which cannot be mounted again in a running machine, so it
-     still loads locked, as the journal cannot keep it), Retrocore Desktop's journal, a library's lock (with
-     [machine files](MachineFiles.md#libraries)), and the ATR's lock flag, which the Atari's disks do not read yet.
-5. **The history.** The chunk store with its lock and grace window, thinning to a target, the History rows, Compare,
-   the clocks and gears. Done when the *History* tests pass and a disk restores to any version, running or off.
+     then a built disk still loads locked) and a library's lock (with [machine files](MachineFiles.md#libraries)).
+     Slot 7: a launch whose block `diskImage` is gone still fails, though the journal keeps its disk, as the image is
+     what installs slot 7's card; a launch option for an empty card would let the off machine and the launch leave the
+     image out, as they do a floppy's. In Retrocore Desktop: a recovery id per machine once it keeps more
+     than one (favorites, or machine files' ids, which replace `desktop.recoveryId` and `desktop.setAside`); and a
+     crash test that ends the app's process rather than letting go of the journal in process, which needs a way to run
+     the app without a display.
+5. **The history.** The chunk store with its lock and grace window, thinning to a target, the History rows, Compare, the
+   clocks and gears. Done when the *History* tests pass and a disk restores to any version, running or off. *(built)*
+   - **The store (built).** `MediaHistory` keeps `History\` in local data: each version's snapshot in 4 KB chunks named
+     by their SHA-256 under `Chunks\`, stored once however many versions and media share them, and a manifest per
+     version under `Media\<history>\`, beside the medium's `medium.json` (the image it follows and the disk's own
+     choice). A version writes its chunks, touching any already there, then publishes its manifest in one step under
+     `store.lock`, writing again any chunk thinning took meanwhile; thinning and clearing take the same lock and remove
+     a chunk no manifest names only once it is an hour old, and leftover temporary files likewise. A manifest that
+     cannot be read is listed as unreadable, and a version with chunks gone is listed with `missing` and refused when
+     read. The same snapshot twice is one version. Thinning (`Thin`) keeps the last hour, the newest of each hour for a
+     day, of each day for a month and of each week before, then drops the oldest it may toward the target, never a
+     pinned version, a medium's newest or its newest that is its image as loaded or saved, and reports how far over what
+     it keeps is. `HistoryDifferences` says what changed between two snapshots by track (WOZ2's quarter tracks, DMK's
+     tracks and sides), block (2MG) or byte, and whether the lock did.
+   - **Taking versions (built).** `JournalCheckpoints` has a `HistoryKeeper`, so the debug host and Retrocore Desktop
+     both keep the history from the looks they take for the journal: a medium as it first goes in (`inserted`, or
+     `built`), each checkpoint that changed it, reusing the journal's snapshot (`checkpoint`), the session's last
+     (`stopped`), what a revert, restore or discard drops (`reverted`, `restored`, `discarded`), a disk the machine
+     ejected (`ejected`) and what each save wrote (`saved`). Snapshots are taken under the machine's lock and written on
+     the keeper's own thread; the stop waits up to ten seconds for them and thins. Only a session that claims its
+     journal has a keeper, so the off machine never adds a version. A disk's history follows its image's path
+     (`HistoryId`), so a disk inserted again, in any session, goes on with it, and the journal keeps a kept disk's
+     history id; Save As starts a new history, and a built disk's history is its drive's in that machine.
+   - **A built disk the last run changed (built).** When a launch builds a drive's disk afresh (a `dos` launch's, or a
+     project target's booted image) and that drive's history's newest version is one the last run changed (a
+     `checkpoint`, or `stopped`), the keeper takes that version again as `rebuilt` (`MediaHistory.AddAgain`, a manifest
+     naming the same chunks) before the fresh build's `built`. The debug host says so in the Debug Console and sends
+     `retro/rebuilt` (`{ id, drive, built, source, version, history }`), and the extension shows [the
+     notice](#a-built-disk-the-last-run-changed): **Save Disk As...** saves the version through `saveVersion` with a
+     path, beside the source as `hello-last-run.woz` by default for a Disk II, and **Show** reveals the drive's History
+     row. Retrocore Desktop builds no disks for its machines, so it has no notice. A built disk still goes in locked, so
+     the last run changed it only when the person unlocked it. A project target's image is first looked at once its boot
+     is done, so one its boot already changed is kept as a `checkpoint`, with no notice.
+   - **Using a version (built).** `retro/device`'s `restoreVersion` (Restore to Drive, the disk changed against its
+     image unless the version is the image, the disk replaced kept in the history and for Undo, which puts it back
+     without asking while the restored disk is unchanged, or, where the session keeps no history of it, as on the
+     machine while off, a changed disk asked about first), `saveVersion` (Restore to Image without a path, Save As...
+     with one, through `save`'s steps and answers), `pinVersion` (pin and label), `deleteVersion`, `history` (the disk's
+     own choice, with `clear`) and `clearHistory`; `retro/mediaHistory` lists a drive's versions with their differences
+     and sizes, compares a version with the disk, the one before or another, and takes the settings (`enabled`, `size`)
+     and `clearAll`; the language server answers it for a machine while off as `retrocore/machine/history`. A drive's
+     `media` has `history: { enabled, own, id }`. [Devices.md](../Devices.md#the-media-history) has the protocol.
+   - **The UI (built).** In the Drives view each drive with a disk has a **History** row, its clock lit or crossed out,
+     listing its versions (time, what took it, its label and what changed) with **Restore to Drive** and **Compare with
+     Disk** inline, and in the menu **Restore to Image**, **Save As...**, **Compare with Previous**, **Pin** or
+     **Unpin**, **Label...** and **Delete**; Compare opens a read-only document. The row's clock turns the disk's
+     history off (asking whether to keep or clear its versions) or on, and its gear lists the disk's choices, **Clear
+     This Disk's History...** with its count and size, and **Media Settings...** with the whole history's size against
+     its target. The view's title has the clock for all media (written at the scope its value comes from, asking once
+     whether to keep or clear) and the gear; the Command Palette has **Turn On Media History**, **Turn Off Media
+     History**, **Media Settings** and **Clear Media History...**. `retrocore.media.history.enabled` and
+     `retrocore.media.history.size` go with each launch and to a running session as they change. Retrocore Desktop's
+     menu of a drive that saves has **Show History...**: a version restored to the drive, with Undo, pinned or
+     unpinned, or deleted.
+   - **Tests.** `MediaHistoryTests` (shared chunks and the same snapshot once; a WOZ disk's versions differing by whole
+     track; a manifest whose length is not its chunks' unreadable; a chunk gone reported, not failed; interrupted chunk
+     and manifest writes cleaned after the grace window, and a new version keeping unnamed chunks; thinning by period;
+     pinned versions over the target reported; two hosts adding, pinning, thinning and clearing at once; a running disk
+     restored to any version, compared, pinned, labelled and deleted, with Undo; a version saved as another image and
+     over its own, which is then the image's `saved` version; a disk changed while its history was off kept before a
+     restore drops it; a cleared disk kept again at the next checkpoint, as a checkpoint; history off still journalling
+     and backing up; an off machine listing the running machine's history and restoring a TRS-80 disk to each version,
+     adding none; a `dos` launch whose program writes its unlocked disk, stopped and launched again with a new build,
+     running the build and keeping the last run's disk as `rebuilt`, said in the console and by `retro/rebuilt`), and
+     the extension's `history.test.ts` (with the notice's wording, buttons and save path).
+   - **Left for later.** A revision of an image
+     written outside Retrocore that a save replaces is kept only as the save's one backup, not as a version. Chunks are
+     4 KB of the lossless snapshot rather than a Disk II's or floppy's own tracks, and the differences are by track or
+     block, not sector; by file waits for the media library's filesystems. A disk's own choice is kept in the history's
+     `medium.json`, not in the machine's state, until machine files give media ids there. The clock's tooltip cannot
+     carry the history's size (a view title's tooltip is fixed), so the gear and **Clear Media History...** say it.
+     Retrocore Desktop has no history setting of its own yet (on, 1 GB), no per-disk toggle, and no Save As, Restore to
+     Image or Compare from its list. The costs with four 32 MB ProFiles and two sessions are still to be measured.
 6. **Machine files.** The `Unsaved\` mirror and machine ids, with [machine files](MachineFiles.md#phases)' fourth
    phase.
 7. **New media.** `new` for blank disks and tapes. Done when a blank 800K disk formatted under ProDOS saves as `.po`.

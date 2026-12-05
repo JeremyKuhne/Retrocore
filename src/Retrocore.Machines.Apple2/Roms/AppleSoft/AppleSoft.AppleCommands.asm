@@ -98,9 +98,9 @@ FLASH_MASK_FLASH = $40
     sta VerticalLineEnd
     stx LowResFirst
 
-;; Requires the `AT` token and reads the line's row or column, below <LOW_RES_ROWS>, into X.
-;; Also: LINFN1 (UNKN)
-ReadAt:
+    ;; Requires the `AT` token and reads the line's row or column, below <LOW_RES_ROWS>, into X.
+    ;; Also: LINFN1 (UNKN)
+    ReadAt:
     lda #<TOKEN_AT
     jsr CheckCharacter
     jsr EvaluateByte
@@ -256,14 +256,14 @@ ReadAt:
     sbc ArraysEnd+1
     bcs SetMemoryTop
 
-;; Jumps on to <ReportOutOfMemory>.
-;; Also: HIMEM1 (UNKN)
-ToOutOfMemory:
+    ;; Jumps on to <ReportOutOfMemory>.
+    ;; Also: HIMEM1 (UNKN)
+    ToOutOfMemory:
     jmp ReportOutOfMemory
 
-;; Stores <LineNumber> in <MemoryTop> and <StringsBottom>.
-;; Also: HIMEM2 (UNKN)
-SetMemoryTop:
+    ;; Stores <LineNumber> in <MemoryTop> and <StringsBottom>.
+    ;; Also: HIMEM2 (UNKN)
+    SetMemoryTop:
     lda LineNumber
     sta MemoryTop
     sta StringsBottom
@@ -399,9 +399,9 @@ SetMemoryTop:
     bne FindEnd
     inc LineNumber+1
 
-;; Finds the first line at or after the upper bound plus one, and returns if it is before the first line's position.
-;; Also: DEL1 (UNKN)
-FindEnd:
+    ;; Finds the first line at or after the upper bound plus one, and returns if it is before the first line's position.
+    ;; Also: DEL1 (UNKN)
+    FindEnd:
     jsr FindLine
     lda SourceStart
     cmp Pointer2
@@ -410,30 +410,30 @@ FindEnd:
     bcs Move
     rts
 
-;; Starts the move with Y = 0.
-;; Also: DEL11 (UNKN)
-Move:
+    ;; Starts the move with Y = 0.
+    ;; Also: DEL11 (UNKN)
+    Move:
     ldy #0
 
-;; Copies a byte from <SourceStart> to <Pointer2> and advances <SourceStart>.
-;; Also: DEL111 (UNKN)
-MoveByte:
+    ;; Copies a byte from <SourceStart> to <Pointer2> and advances <SourceStart>.
+    ;; Also: DEL111 (UNKN)
+    MoveByte:
     lda (SourceStart),y
     sta (Pointer2),y
     inc SourceStart
     bne StepDestination
     inc SourceStart+1
 
-;; Advances <Pointer2>.
-;; Also: DEL112 (UNKN)
-StepDestination:
+    ;; Advances <Pointer2>.
+    ;; Also: DEL112 (UNKN)
+    StepDestination:
     inc Pointer2
     bne TestEnd
     inc Pointer2+1
 
-;; Loops while <SourceStart> has not passed <VariablesStart>.
-;; Also: DEL113 (UNKN)
-TestEnd:
+    ;; Loops while <SourceStart> has not passed <VariablesStart>.
+    ;; Also: DEL113 (UNKN)
+    TestEnd:
     lda VariablesStart
     cmp SourceStart
     lda VariablesStart+1
@@ -444,9 +444,9 @@ TestEnd:
     bne SetVariablesStart
     dex
 
-;; Sets <VariablesStart> to <Pointer2> less one and relinks the program.
-;; Also: DEL114 (UNKN)
-SetVariablesStart:
+    ;; Sets <VariablesStart> to <Pointer2> less one and relinks the program.
+    ;; Also: DEL114 (UNKN)
+    SetVariablesStart:
     dey
     stx VariablesStart+1
     sty VariablesStart
@@ -485,17 +485,17 @@ SetVariablesStart:
     bcs WriteLength
     dex
 
-;; Stores the length less one in <LineNumber> and writes the header.
-;; Also: STORE1 (UNKN)
-WriteLength:
+    ;; Stores the length less one in <LineNumber> and writes the header.
+    ;; Also: STORE1 (UNKN)
+    WriteLength:
     sta LineNumber
     stx LineNumber+1
     jsr WriteCassette
-.if ENHNCD
+    .if ENHNCD
     jsr CallAppleSoftCassette
-.else
+    .else
     jsr SetArrayBlock
-.endif
+    .endif
     jmp WriteCassette
 .endproc
 
@@ -516,14 +516,14 @@ WriteLength:
     bcs ReadData
     jmp ReportOutOfMemory
 
-;; Sets the cassette range to the array's data and reads it.
-;; Also: RECAL1 (UNKN)
-ReadData:
-.if ENHNCD
+    ;; Sets the cassette range to the array's data and reads it.
+    ;; Also: RECAL1 (UNKN)
+    ReadData:
+    .if ENHNCD
     jsr CallAppleSoftCassette
-.else
+    .else
     jsr SetArrayBlock
-.endif
+    .endif
     jmp ReadCassette
 .endproc
 

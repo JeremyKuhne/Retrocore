@@ -63,43 +63,43 @@ BREAK_FLAG = %00010000
     tya
     pha
 
-;; CIA 2's interrupts off, and its flags read into Y.
-;; Also: NNMI10 (K64R1, K64R2, K64R3)
-ReadFlags:
+    ;; CIA 2's interrupts off, and its flags read into Y.
+    ;; Also: NNMI10 (K64R1, K64R2, K64R3)
+    ReadFlags:
     lda #CIA_INTERRUPTS_ALL
     sta Cia2InterruptControl
     ldy Cia2InterruptControl
     bmi Rs232Bits
 
-;; RESTORE: a cartridge's warm start, if there is one.
-;; Also: NNMI18 (K64R1, K64R2, K64R3)
-RestoreKey:
+    ;; RESTORE: a cartridge's warm start, if there is one.
+    ;; Also: NNMI18 (K64R1, K64R2, K64R3)
+    RestoreKey:
     jsr Startup::FindCartridge
     bne StopKey
     jmp (CartridgeWarmStart)
 
-;; RESTORE without a cartridge: only with STOP down does the warm start follow. <Clock::Tick::ReadStopRow> reads the
-;; STOP key's column without counting a jiffy, and neither it nor STOP changes Y.
-;; Also: NNMI19 (K64R1, K64R2, K64R3)
-StopKey:
+    ;; RESTORE without a cartridge: only with STOP down does the warm start follow. <Clock::Tick::ReadStopRow> reads the
+    ;; STOP key's column without counting a jiffy, and neither it nor STOP changes Y.
+    ;; Also: NNMI19 (K64R1, K64R2, K64R3)
+    StopKey:
     jsr Clock::Tick::ReadStopRow
     jsr KernalTestStopKey
     bne Rs232Bits
 
-;; The default of <BreakVector>, and RESTORE with STOP: restores the RAM vectors, the I/O and the screen, and
-;; warm-starts BASIC. The screen is set up by <Editor::Initialize>, so it does not find the television standard again;
-;; in -02 and -03, `PalSystem` keeps it.
-;; Also: TIMB (K64R1, K64R2, K64R3)
-Break:
+    ;; The default of <BreakVector>, and RESTORE with STOP: restores the RAM vectors, the I/O and the screen, and
+    ;; warm-starts BASIC. The screen is set up by <Editor::Initialize>, so it does not find the television standard
+    ;; again; in -02 and -03, `PalSystem` keeps it.
+    ;; Also: TIMB (K64R1, K64R2, K64R3)
+    Break:
     jsr Startup::RestoreVectors
     jsr Startup::InitializeIo
     jsr Editor::Initialize
     jmp (BasicWarmStart)
 
-;; RS-232's NMIs: the flags of the interrupts <Rs232::EnabledInterrupts> has on go to X; then timer A's, sending. (Named
-;; so as not to shadow the Rs232 scope.)
-;; Also: NNMI20 (K64R1, K64R2, K64R3)
-Rs232Bits:
+    ;; RS-232's NMIs: the flags of the interrupts <Rs232::EnabledInterrupts> has on go to X; then timer A's, sending.
+    ;; (Named so as not to shadow the Rs232 scope.)
+    ;; Also: NNMI20 (K64R1, K64R2, K64R3)
+    Rs232Bits:
     tya
     and Rs232::EnabledInterrupts
     tax
@@ -124,44 +124,44 @@ Rs232Bits:
     jsr SampleBit
     jmp NextBit
 
-;; FLAG with timer A: a start bit.
-;; Also: NNMI22 (K64R1, K64R2, K64R3)
-StartBit:
+    ;; FLAG with timer A: a start bit.
+    ;; Also: NNMI22 (K64R1, K64R2, K64R3)
+    StartBit:
     jsr StartBitTimer
 
-;; Works out the bit to send at timer A's next interrupt.
-;; Also: NNMI25 (K64R1, K64R2, K64R3)
-NextBit:
+    ;; Works out the bit to send at timer A's next interrupt.
+    ;; Also: NNMI25 (K64R1, K64R2, K64R3)
+    NextBit:
     jsr Rs232::SendNextBit
     jmp EnableAndReturn
 
-;; Timer B without timer A: samples the received bit.
-;; Also: NNMI30 (K64R1, K64R2, K64R3)
-ReceiveTimer:
+    ;; Timer B without timer A: samples the received bit.
+    ;; Also: NNMI30 (K64R1, K64R2, K64R3)
+    ReceiveTimer:
     txa
     and #CIA_INTERRUPT_TIMER_B
     beq StartBitEdge
     jsr SampleBit
     jmp EnableAndReturn
 
-;; FLAG alone: a start bit's edge.
-;; Also: NNMI40 (K64R1, K64R2, K64R3)
-StartBitEdge:
+    ;; FLAG alone: a start bit's edge.
+    ;; Also: NNMI40 (K64R1, K64R2, K64R3)
+    StartBitEdge:
     txa
     and #CIA_INTERRUPT_FLAG
     beq EnableAndReturn
     jsr StartBitTimer
 
-;; Turns CIA 2's interrupts on again, those <Rs232::EnabledInterrupts> has on, and returns.
-;; Also: NMIRTI (K64R1, K64R2, K64R3)
-EnableAndReturn:
+    ;; Turns CIA 2's interrupts on again, those <Rs232::EnabledInterrupts> has on, and returns.
+    ;; Also: NMIRTI (K64R1, K64R2, K64R3)
+    EnableAndReturn:
     lda Rs232::EnabledInterrupts
     sta Cia2InterruptControl
 
-;; Restores Y, X and A, as the NMI handler or the kernal's IRQ entry pushed them, and returns from the interrupt.
-;; The tape's interrupt routines end here too.
-;; Also: PREND (K64R1, K64R2, K64R3)
-Return:
+    ;; Restores Y, X and A, as the NMI handler or the kernal's IRQ entry pushed them, and returns from the interrupt.
+    ;; The tape's interrupt routines end here too.
+    ;; Also: PREND (K64R1, K64R2, K64R3)
+    Return:
     pla
     tay
     pla
@@ -259,31 +259,31 @@ BaudRates:
 ;; Keeps: Y
 ;; Also: FLNMI (K64R1, K64R2, K64R3)
 .proc StartBitTimer
-.if REVISION = 1
+    .if REVISION = 1
     lda Rs232::Control
     and #Rs232::CONTROL_BAUD_RATE
     bne SetBaudTimer
-.endif
+    .endif
     lda Rs232::HalfBitTime
     sta Cia2TimerB
     lda Rs232::HalfBitTime + 1
-.if REVISION = 1
+    .if REVISION = 1
     jmp SetTimerHigh
 
-;; A baud rate code of 1 to 15: half a bit's time from <Rs232::BaudRates>. A code of 11 to 15 reads the code after
-;; the table.
-;; Also: NNMI42 (K64R1)
-SetBaudTimer:
+    ;; A baud rate code of 1 to 15: half a bit's time from <Rs232::BaudRates>. A code of 11 to 15 reads the code after
+    ;; the table.
+    ;; Also: NNMI42 (K64R1)
+    SetBaudTimer:
     asl a
     tax
     lda Rs232::BaudRates - 2,x
     sta Cia2TimerB
     lda Rs232::BaudRates - 1,x
 
-;; The half bit's time's high byte.
-;; Also: NNMI50 (K64R1)
-SetTimerHigh:
-.endif
+    ;; The half bit's time's high byte.
+    ;; Also: NNMI50 (K64R1)
+    SetTimerHigh:
+    .endif
     sta Cia2TimerBHigh
     lda #CIA_TIMER_LOAD | CIA_TIMER_START
     sta Cia2ControlB
@@ -370,9 +370,9 @@ SetTimerHigh:
     beq NotBreak
     jmp (BreakVector)
 
-;; An IRQ: through <IrqVector>.
-;; Also: PULS1 (K64R1, K64R2, K64R3)
-NotBreak:
+    ;; An IRQ: through <IrqVector>.
+    ;; Also: PULS1 (K64R1, K64R2, K64R3)
+    NotBreak:
     jmp (IrqVector)
 .endproc
 
@@ -399,9 +399,9 @@ PAL_ONLY_LINE = 311
 .proc InitializeEditor
     jsr Editor::Initialize
 
-;; Waits for line 0 or 256.
-;; Also: P0010 (K64R2, K64R3)
-WaitForLine:
+    ;; Waits for line 0 or 256.
+    ;; Also: P0010 (K64R2, K64R3)
+    WaitForLine:
     lda VicRaster                   ; the raster line's low byte
     bne WaitForLine
     lda VicInterruptFlags

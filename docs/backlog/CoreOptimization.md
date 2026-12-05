@@ -325,6 +325,67 @@ these before choosing.
 | --- | --- | --- | --- |
 | Answer "is there a breakpoint here?" from a 64K-bit map (8 KB per address space), falling back to the set only on a hit | Yes | Unknown; likely more than any runtime upgrade | Small; the map must follow every breakpoint, BASIC stop and filter change. |
 
+### A 64 demo with nothing configured (2026-12-03): nothing exact pays
+
+The question was whether the 64 runs faster under the debugger, with no breakpoints, watches or hooks, if the 6502
+stepper follows calls only on the cycles that can change the call stack. Measured on main 59bd7f5b, Native AOT
+win-x64 Release, affinity `0x50`, Ryzen 7 9700X, in a scratch harness that drives a real `DebugSession` over pipes,
+as the tests' `DapTestClient` does: a PAL 64 with *Edge of Disgrace* (`speed: "max"`, `textOnly`, sound off), timed
+from 200 to 220 seconds of machine time after power-on, by polling `retro/cycles`, while the demo runs disk 1A.
+
+**The run must be the same every time.** With media skipping on, and still with it off while keys were typed and
+the disk swapped as it ran, main measured 4.15-4.19 or 4.42-4.48 MHz from run to run, as the demo was at a
+different place by second 200. The harness launches with `diskSpeed: "normal"` and `stopOnEntry`, types
+`LOAD"*",8,1` while stopped, inserts disk 1A and types `RUN` at a function breakpoint on `basic:$A480` (BASIC's
+main loop, after the load), then clears it. Main then measured 4.04-4.14 MHz across batches, and up to 1.5% apart
+within one, so each figure below is three or four interleaved runs against main in the same batch, min-max; a row
+measured in two batches gives both batches' runs together.
+
+**A probe must delete the code it removes.** The first probes switched code off behind an `Environment.TickCount` test,
+which costs a call of its own; per cycle, it hid 3-4%. Every ceiling below deletes the code outright, except
+the last two, gated once per instruction, which therefore understate theirs by an amount not measured.
+
+| Removed (a ceiling, not exact; the last two understate theirs) | Against main |
+| --- | --- |
+| The stepper's call tracking: `DebugCallStack.Observe` is never called | +4.2% (4.29-4.30 against 4.11-4.12) |
+| The stepper's register snapshots and call tracking: `Step` steps, runs the core's `Stepped` with no registers, checks for a stop and returns the opcode fetch | +5% (4.32-4.33 against 4.12) |
+| `Prune` alone, which reads each tracked call's return from the stack at every boundary | +1% (4.15-4.18 against 4.11-4.12) |
+| `Execute` asking the target for a beam break each cycle (`CycleBreak`), on top of the boundary-once candidate below | +1.3% (4.17-4.20 against 4.12; that candidate alone 4.09-4.12) |
+| `Execute` returning to `Continue` on each cycle the VIC-II holds the 6502, likewise (its cycle budget raised to fit) | +3% (4.21-4.25 against 4.12) |
+| All of `DebugSession.Observe` per instruction (gated) | +6% (4.28-4.31 against 4.04-4.07) |
+| Its source position and line cycles (gated likewise) | +2% (4.13-4.15 against 4.04-4.07) |
+
+Exact candidates, each against main as above. Each is exact by the argument given or by inspection; the
+call-stack test below was not run for the first, as it measured slower:
+
+| Candidate | Result |
+| --- | --- |
+| The stepper observes only cycles that start or end at a boundary, or that fall in an interrupt's pushes, and reads the registers before a cycle only at a boundary (an opcode fetch always starts at one: a cycle RDY holds restores the 6502's state) | 1% slower (4.04-4.08 against 4.11-4.14). |
+| `Execute` asks for a beam break only when the target `HasBeam` (the Apple II and the SoftCard through it; the rest keep the default null) | Level (4.12-4.13 against 4.11-4.14). |
+| Both | 1% slower (4.07-4.10 against 4.11-4.14). |
+| `Execute` reads the boundary once per cycle, resolves the SoftCard view once per call, and counts the Z80's tail only while there is one | Level (4.09-4.12 and one run of 3.90, against 4.05-4.12). |
+| Each statement keeps its `DebugPosition` at its first byte, rather than allocating one per instruction | 1% slower (4.08-4.10 against 4.12-4.13). |
+| That, and the 64's `ReadArea` returning kept boxes rather than boxing the area per lookup | Level (4.10-4.12 against 4.12-4.13). |
+
+Leaving the held cycles in `Execute`, +3%, is not exact as it stands: `Continue` observes
+scripted input and console capture at every return from `Execute`, held cycles included, so they would be seen at
+other cycles.
+
+Why nothing exact pays: at this size the work removed is not what moves the speed. `DebugCallStack.Observe` still
+called but returning at once measured 3.3% *slower* than main by medians (3.95-3.98 against 4.11-4.12), where removing
+the call measured 4.2% faster. The likeliest cause is how Native AOT compiles and places the code around the inlined
+machine step, which a change of a few percent in this loop moves; it is not isolated. Either way, the ceilings
+above are not budgets that an exact change can claim piece by piece, and a 1-2% result from one build may not hold
+across builds. An EventPipe profile of the same run under JIT pointed at contracts and the list of pending contract
+calls; contracts off (`checkContracts: "off"`) measured level, so trust only interleaved AOT runs.
+
+What could pay is a different shape rather than less work per cycle: running more than one instruction per
+`Execute`, or the held cycles within it, with the checks `Continue` makes at every return hoisted, which changes
+when scripted input, console capture and requests are seen and needs its own exactness case. For any change to the
+stepper, the exactness check is a test that compares the call stack at every boundary with a tracker observing
+every cycle, over each 6502 machine's boot; one was written for the stepper candidate above but not run, as the
+candidate measured slower.
+
 ### Debug targets on `MachineDebugTarget` and per-CPU steppers (D1, 2026-11-30)
 
 D1 moved the machines' debug targets onto one base, `MachineDebugTarget<TStepper>`, with a stepper struct per kind of
@@ -1127,3 +1188,167 @@ the debugger, and the user accepted it.
 
 To save credits, these wait: A5.3 and A5.4; D4 PRs 6–8; P-H2c and P-H2d; D5's capture for the remaining families; A9;
 feeding the P-H5 integrator in runs; the crystal-ratio clocks; and P-E2.
+
+## The 64 at Max speed (2026-12-02)
+
+The workload is *Edge of Disgrace*'s second disk on a PAL 64 with an emulated 1541 and the Speaker attached: `LOAD"*",8,1`
+at cycle 4,000,000, `RUN` at 89,000,000, side 1a inserted at 103,778,720 without a reset, and the Booze Design logo
+at cycle 130,748,984. Two windows from there are timed, each checked by the hashes of its first and last frames:
+
+| Window | Cycles from the logo | Scenes |
+| --- | --- | --- |
+| A | 0-30 emulated seconds | logo, checkerboard, star; also the C64 PGO training window |
+| B | 90-150 emulated seconds | plasma, then the eyes; held out of training |
+
+A session-only harness replaces Desktop's `--benchmark` with that script and runs the Release Native AOT build
+headless on its run thread (no window or SDL playback; the SID still renders into the Speaker's sink), pinned to
+`0x50`. Timings are on a Ryzen 7 9700X, with builds alternating
+round by round; medians, with each build's range.
+
+Stock: A 5.99 MHz, B 6.51 MHz (6.08x and 6.61x PAL). VICE 3.10's x64sc ran the same scene at 26-27 MHz with Sound
+Off; it catches the 1541 up in batches where Retrocore steps it every cycle. An ETW profile of the stock build put
+37% of samples under the VIC-II, 23% under 1541 stepping and 16% under the SID (inclusive, overlapping).
+
+### Kept
+
+| Change | A | B | Gain |
+| --- | ---: | ---: | ---: |
+| SID: envelopes count through the cycles between rate-counter events; sync and combined-noise passes skipped when no voice needs them | 5.99 → 6.46 MHz | 6.51 → 6.97 MHz | 7.9%, 7.1% |
+| IEC: the serial bus keeps its ports' combined lines, made again when one changes | 6.40 → 6.47 MHz | 6.98 → 7.04 MHz | 1.0%, 0.9% |
+| VIC-II: the colours of the four pixel values kept for the current mode, matrix byte and colour byte | 6.47 → 6.64 MHz | 7.04 → 7.25 MHz | 2.7%, 3.0% |
+
+Each row is against the build before it, and its gain is from the unrounded medians. The SID row is three rounds against main:
+
+| Build | A | B |
+| --- | --- | --- |
+| main | 5.99 (5.88-6.01) | 6.51 (6.50-6.52) |
+| SID | 6.46 (6.43-6.48) | 6.97 (6.94-6.99) |
+
+The IEC and VIC-II rows are one batch of four rounds rotating three builds, so the SID build's figures there differ
+from its own batch's; with four runs, the median given is the upper middle one:
+
+| Build | A | B |
+| --- | --- | --- |
+| SID | 6.40 (6.39-6.42) | 6.98 (6.89-6.98) |
+| SID and IEC | 6.47 (6.42-6.48) | 7.04 (7.00-7.04) |
+| SID, IEC and VIC-II | 6.64 (6.50-6.66) | 7.25 (7.22-7.27) |
+
+Rounded, the IEC change's ranges meet in A (6.4224 and 6.4246 MHz), and an earlier three-round batch of the SID and
+IEC builds alone gave A 6.38 (6.29-6.45) against 6.37 (6.35-6.43) and B 6.95 (6.93-6.99) against 7.03 (6.99-7.04): a
+small gain in B, none shown in A.
+
+`SidTests.SkippedEnvelopeCyclesMatchFullSteps` compares a skipping voice with one forced through every cycle for
+4,000,000 cycles of random writes; the netlist traces and the existing sync and combined-noise tests still pass.
+`SerialBusTests` compares the bus with its ports combined afresh over 200,000 random attaches, detaches and line
+changes. The VIC-II change is checked by the frames of `C64TestProgramTests.ScreenshotMatchesVice`, `VicIITests` and
+`VicIISpriteTests`, and by the demo's frame hashes; no test targets the cache itself.
+
+### The Desktop's profile trained on the 64 and the other cores (2026-12-03)
+
+The corpus adds a 64 workload, a cartridge that starts itself (`tools/PgoWorkloads/C64/Training.asm`: raster splits
+through each graphics mode, eight sprites shown between loads, three SID voices, and repeated loads from a 1541), and
+the PET, VIC-20, Atari 800, BBC Micro, Model I and CoCo 2 idling at their prompts. The demo is not in the training,
+so both windows are held out. Same code (the VIC-II row's build), shipped profile against the new one, Release Native
+AOT, `x86-64-v3`, alternating rounds:
+
+| Workload | Shipped | New | Change |
+| --- | ---: | ---: | ---: |
+| 64, window A (4 rounds) | 6.63 (6.63-6.64) | 7.20 (7.18-7.22) | +8.6% |
+| 64, window B (4 rounds) | 7.28 (7.25-7.28) | 8.18 (8.18-8.19) | +12.4% |
+| IIe math (3 rounds) | 65.09 (64.55-65.24) | 65.35 (65.12-65.44) | +0.4% |
+| IIe Graphics | 62.46 (61.79-62.67) | 62.30 (61.76-62.51) | -0.3% |
+| IIe ActiveDisk | 37.86 (37.83-37.96) | 38.00 (35.05-38.06) | +0.4% |
+| IIe Mockingboard | 36.35 (36.19-36.35) | 36.54 (36.04-36.55) | +0.5% |
+| PET, idle | 36.79 (36.61-37.25) | 56.41 (54.38-57.21) | +53% |
+| VIC-20, idle | 24.98 (24.88-25.09) | 38.04 (37.85-38.36) | +52% |
+| Atari 800, idle | 10.54 (10.50-10.54) | 13.65 (13.46-13.65) | +30% |
+| BBC Micro, idle | 18.04 (17.99-18.04) | 26.91 (26.89-26.92) | +49% |
+| Model I, idle | 73.84 (72.81-73.93) | 162.24 (161.16-162.42) | +120% |
+| CoCo 2, idle | 31.27 (31.23-31.40) | 57.55 (56.92-57.72) | +84% |
+
+The IIe and idle rows are the Desktop's own `--benchmark` host figure (MHz); the IIe disks are the corpus's. The IIe's
+ranges all overlap; ActiveDisk's new range includes one slow run. Two earlier corpora, each measured in its own batch
+against the shipped profile (whose 64 medians there were 6.57-6.62 and 7.24-7.27), show what each part does. With the
+64 but not the other cores, the 64 gained 12.0% and 14.3% but the PET lost 3.7% and the BBC Micro and Atari 1.6% each.
+With the other cores too, but the cartridge's sprites showing only for a few lines between loads, the 64 gained 11.3%
+and 15.8% and IIe Mockingboard lost 3.7%. Showing the sprites for 200 frames between loads cost the 64 about 3 points
+of that gain, and Mockingboard's loss went; that the sprites made the difference is inferred from one batch each. With
+the sprites on through its loads, the kernal's serial transfer misses bits and waits for the drive forever, in VICE
+3.10 as here, so the cartridge turns them off while loading.
+
+### VIC-II spans (2026-12-03)
+
+A cycle inside the frame with no sprite active, waiting or about to start, no border edge among its dots and the mode
+bits as the last cycle left them now runs the graphics sequencer's per-dot step alone (`VicII.DrawSpan`), skipping the
+dot loop's sprite, border, bounds and mode-event checks. In VICE's mode, border, scroll and bad-line test programs
+about one drawn cycle in five qualifies. `C64TestProgramTests.SpansDrawAsTheDotLoopDoes` runs 14 of them with and
+without spans and compares every scanned frame for 250 frames; drawing a span's last dot wrong fails all 14.
+
+Against main (all of the above and the refreshed profile), four rounds, medians the upper middle run:
+
+| Window (as above) | Main, MHz | Spans, MHz | Gain |
+| --- | ---: | ---: | ---: |
+| A | 7.20 (7.11-7.22) | 7.83 (7.81-7.83) | +8.8% |
+| B | 8.16 (8.10-8.22) | 8.79 (8.75-8.82) | +7.7% |
+
+Identical end frames. The shipped profile was trained before `DrawSpan` existed.
+
+### Screened in an earlier session
+
+Measured on the visible Desktop at Max against adjacent controls, mostly one pair each, where noise is about ±2%:
+VIC-II sprite-free interior cycle (−1.1%), forced `GraphicsDot` inlining (−4.2%), deferred colour resolution (−0.2%),
+four-dot batching (−1.3%), late-dot packing (+0.3%), direct RAM fetch (−4.6%); SID rate-counter wrap without modulo
+(−1.3%), mixer specialization (+0.9%), exact-zero filter shortcut (−0.9%); 1541 CPU bus as a value type (+0.7%),
+separate CPU read path (+2.4%), IEC output masks (no gain against fresh stock), single-drive scheduler (+0.2%); 6510
+bus as a value type (−1.5%); idle Datasette skip (+2.8%, one pair); the Desktop built without the bundled PGO profile
+(−0.1%). Disconnecting the 1541 at the logo ran 40% faster but changed the demo, so it is no bound. Two screens there
+are kept above, where the rows, from a different harness, are the figures to use: the VIC-II packed palette, the
+VIC-II row, at +2.6% over stock, and the cached IEC line state at +2.4% with Sound Off and +3.4% with the Speaker over
+the SID change.
+
+### Against VICE, and the headroom left (2026-12-03)
+
+Main (with the SID, IEC, VIC-II colour cache, profile and spans above) against VICE x64sc 3.10 at Warp, both on the
+demo's two windows, 3-4 runs a cell, medians in MHz:
+
+| Window, sound | Retrocore | VICE | VICE / Retrocore |
+| --- | ---: | ---: | ---: |
+| A, on | 7.83 (7.82-7.88) | 15.56 (15.54-15.57) | 1.99 |
+| B, on | 8.79 (8.78-8.81) | 16.82 (16.76-16.84) | 1.91 |
+| A, off | 8.45 (8.44-8.47) | 26.57 (26.50-26.62) | 3.14 |
+| B, off | 9.59 (9.51-9.60) | 30.00 (29.85-30.19) | 3.13 |
+
+Retrocore ran the harness above, with sound on the Speaker or off. VICE ran from its own snapshots at the logo and
+about 90 guest seconds later, through its remote monitor, for 29.4-29.7 and 57.5-59.3 guest seconds: the same scenes
+but not cycle-identical windows. VICE had its window up; Retrocore ran headless. Turning sound off speeds Retrocore up
+8-9% and VICE about 75%: VICE's sound costs it far more than Retrocore's does, so the 3.1x with sound off is the gap
+in the processors, the VIC-II, the 1541, the CIAs and the rest of the SID, with the mixer removed. Like Retrocore,
+x64sc clocks its processor and VIC-II every cycle; it catches the 1541 up in batches and runs the CIAs from alarms.
+x64sc 3.10 crashed (access violation) restoring a snapshot saved with sound off after sound was switched on at run
+time, and at times restoring the +90 s snapshot, so each sound setting had snapshots of its own, window B ran in fresh
+processes, and only finished runs count.
+
+A WPR CPU profile of main over the demo after the logo (17,424 samples on the emulation thread, Speaker on) gives
+these shares; inclusive ones nest, so they don't add. The VIC-II's tick is 42% inclusive and its own code 7%; within
+it the cycle's drawing (`DrawCycle`, which takes its shortcuts, among them the span, where it can and otherwise runs
+the per-dot loop) is 21.5% inclusive, with `DrawSpan` 8% of all samples inside it, and the sprite sequencer's methods
+about 8% self. The SID's tick is 25% inclusive and its mixer 15.5% self, against the 8-9% that sound off, which skips
+only the mixer, saves, so sampling likely charges the mixer more than it costs. `C64Machine.StepCycle`, with the
+1541's step apparently inlined, is 7% self and the bus's tick 2%. The processors' shared generic body has its largest
+entry, `AdvanceContinuation`, at 5.8% inclusive. Interface dispatch is 2.3% self, from the processors' calls to their
+buses and the VIC-II's fetches, both through interfaces. The 1541's gate array is 3.8% inclusive and its bus's reads
+1.9%. A profile needs WPR (`wpr -start CPU`, elevated) and a filtrace build that applies local native PDBs to the
+Native AOT image; `filtrace collect` and the 0.6.3 tool left its frames unnamed.
+
+Parked, each exact unless marked, with rough estimates on this workload:
+
+| Work | Estimate | Notes |
+| --- | ---: | --- |
+| VIC-II spans through cycles with sprites | 3-6% | Cycles whose sprites only wait for their X could split a span at the sequencer's events; the estimate is for those; while sprites shift out each dot still needs priority and collisions, and that case is unestimated. `SpansDrawAsTheDotLoopDoes` would need sprite programs (spritegap, spritevssprite) and to compare collision registers and interrupt flags too. |
+| The VIC-II's tick from tables | 2-4% | It already tables sprite fetch cycles; a bad line can start or end within a line by a write to $D011, so any table must follow those writes. |
+| SID mixer | 2-5% | Skip voices that cannot be heard and work that changes only on writes; the PCM must stay bit-identical. |
+| The profile retrained with spans | 1-3% | The shipped profile predates `DrawSpan`. |
+| The processors' buses specialized | 2-4% | Earlier screens were single noisy pairs; measure over rounds. |
+| 1541 caught up in batches | 2-5%, unmeasured | Before each CIA 2 access, media change and debugger look; the profile cannot split its processor's share from the 64's. |
+| Stepping by events | 20-50% | Run the processor to the next chip event instead of ticking every chip; touches every timing contract. |
+| Skipping the 1541's idle loop, not exact | 20-30% | As VICE's trap idle; it would have to be an option a user turns on. |

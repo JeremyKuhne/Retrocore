@@ -14,9 +14,10 @@ namespace Retrocore.Machines.Chips;
 ///   <c>_started</c> and <c>_counting</c>, and so does a change between counting φ2 and the other input, through
 ///   <c>_cycles1</c> and <c>_cycles2</c>. A load requested in one cycle reaches the counter in the next, and the
 ///   cycle after loads the latch again rather than counting. The counter at 0 after a cycle's count is the underflow
-///   when the timer counts in the next cycle, through <c>_counting</c> and the input's two-cycle delay
-///   (<c>_event1</c>, <c>_event2</c>): it reloads the latch in place of showing 0, so a latch of N underflows every
-///   N + 1 cycles, and a timer that will not count next rests at 0.
+///   when the timer counts in the next cycle, through <c>_counting</c> and the input a cycle ahead (<c>_cycles1</c>,
+///   <c>_event1</c>), while the count takes the input from two cycles before (<c>_cycles2</c>, <c>_event2</c>): it
+///   reloads the latch in place of showing 0, so a latch of N underflows every N + 1 cycles, and a timer that will
+///   not count next rests at 0.
 ///  </para>
 /// </remarks>
 internal sealed class Cia6526Timer

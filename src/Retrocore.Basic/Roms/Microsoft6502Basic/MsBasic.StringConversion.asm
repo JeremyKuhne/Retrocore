@@ -25,12 +25,12 @@
     ;; Errors: TYPE MISMATCH for a string, OUT OF MEMORY or FORMULA TOO COMPLEX while making the result
     ;; Also: STR (M6502)
     .proc Str
-    jsr RequireNumber
-    ldy #$00
-    jsr Float::FormatFacAtOffset
-    pla
-    pla
-    ; Falls into Strings::FromNumberBuffer.
+        jsr RequireNumber
+        ldy #$00
+        jsr Float::FormatFacAtOffset
+        pla
+        pla
+        ; Falls into Strings::FromNumberBuffer.
     .endproc
     .endscope
 
@@ -43,10 +43,10 @@
     ;; Errors: OUT OF MEMORY or FORMULA TOO COMPLEX while making the result
     ;; Also: TIMSTR (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc FromNumberBuffer
-    lda #<NumberBufferPrefix
-    ldy #>NumberBufferPrefix
-    ; The prefix is in page zero, so Y is 0 and this always branches.
-    beq FromText
+        lda #<NumberBufferPrefix
+        ldy #>NumberBufferPrefix
+        ; The prefix is in page zero, so Y is 0 and this always branches.
+        beq FromText
     .endproc
     .endscope
 

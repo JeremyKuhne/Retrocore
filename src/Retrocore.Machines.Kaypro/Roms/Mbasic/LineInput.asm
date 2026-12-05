@@ -118,11 +118,11 @@ INLCHR_1:
     CALL Z,CTRLPT
     SCF
     RET Z
-    CP $0D                          ; Return: the end
+    CP Ascii::CR                          ; Return: the end
     JP Z,INLEND
-    CP $09                          ; tab: stored
+    CP Ascii::HT                          ; tab: stored
     JP Z,GOODCH
-    CP $0A                          ; line feed
+    CP Ascii::LF                          ; line feed
     JP NZ,INLCHR_2
     DEC B
     JP Z,INLIN                      ; ignored first
@@ -132,7 +132,7 @@ INLCHR_2:
     CP $15                          ; Control-U: echo "^U" and start again
     CALL Z,CTRLPT
     JP Z,INLIN
-    CP $08                          ; backspace
+    CP Ascii::BS                          ; backspace
     JP NZ,INLCHR_3
     DEC B
     JP Z,SINLIN                     ; nothing to erase
@@ -161,7 +161,7 @@ INLCHR_4:
     POP BC
     JP INLINC
 INLCHR_5:
-    CP $20                          ; other control characters are ignored
+    CP Ascii::SP                          ; other control characters are ignored
     JP C,INLINC
 
 ;; Stores and echoes a character of the line INLIN is reading, or rings the bell if the buffer is full.
@@ -191,16 +191,16 @@ GOODCH_1:
     INC B
 GOODCH_2:
     CALL OUTDO
-    SUB $0A                         ; a line feed?
+    SUB Ascii::LF                         ; a line feed?
     JP NZ,INLINC
     LD [TTYPOS],A                   ; the column is 0
-    LD A,$0D                        ; and a carriage return to go with it
+    LD A,Ascii::CR                        ; and a carriage return to go with it
     CALL OUTDO
 GOODCH_3:
     CALL INCHR                      ; skip nulls
     OR A
     JP Z,GOODCH_3
-    CP $0D                          ; and the Return that follows the line feed
+    CP Ascii::CR                          ; and the Return that follows the line feed
     JP Z,INLINC
     JP INLCHR
 

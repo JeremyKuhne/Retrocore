@@ -12,7 +12,7 @@
 ;; In: Y = the function number; the other registers as the function takes them
 ;; Also: B_FUNC (IIEROM82, IIETRM85)
 .proc DispatchFunction
-.assert * = $C100, "DispatchFunction must stay at $C100."
+    .assert * = $C100, "DispatchFunction must stay at $C100."
     jmp Functions::Dispatch
 .endproc
 
@@ -121,9 +121,9 @@ PassedOpcode = ScrollBase
     ldy CursorColumn
     lda CV
 
-;; Clears from column Y of line A to the end of the window.
-;; Also: CLEOP1 (IIEROM82, IIETRM85)
-FromLine:
+    ;; Clears from column Y of line A to the end of the window.
+    ;; Also: CLEOP1 (IIEROM82, IIETRM85)
+    FromLine:
     pha
     jsr LineBase::Row
     jsr ClearColumns40
@@ -156,9 +156,9 @@ FromLine:
     pha
     jsr LineBase::Row
 
-;; Makes the line just copied the destination, and the next line the source.
-;; Also: SCRL1 (IIEROM82, IIETRM85)
-NextLine:
+    ;; Makes the line just copied the destination, and the next line the source.
+    ;; Also: SCRL1 (IIEROM82, IIETRM85)
+    NextLine:
     lda TextBase
     sta ScrollBase
     lda TextBaseHigh
@@ -173,18 +173,18 @@ NextLine:
     pha
     jsr LineBase::Row
 
-;; Copies the line, right to left.
-;; Also: SCRL2 (IIEROM82, IIETRM85)
-CopyByte:
+    ;; Copies the line, right to left.
+    ;; Also: SCRL2 (IIEROM82, IIETRM85)
+    CopyByte:
     lda (TextBase),y
     sta (ScrollBase),y
     dey
     bpl CopyByte
     bmi NextLine
 
-;; Clears the bottom line.
-;; Also: SCRL3 (IIEROM82, IIETRM85)
-ClearBottom:
+    ;; Clears the bottom line.
+    ;; Also: SCRL3 (IIEROM82, IIETRM85)
+    ClearBottom:
     ldy #0
     jsr ClearColumns40
     ; Falls into CursorLineBase.
@@ -309,15 +309,15 @@ RowLineBase:
     ldy SlotPointer,x
     beq Done
 
-;; Gives the hook the page of the Monitor's <KeyboardIn> and <ScreenOut>.
-;; Also: F8HOOK (IIETRM85)
-MonitorPage:
+    ;; Gives the hook the page of the Monitor's <KeyboardIn> and <ScreenOut>.
+    ;; Also: F8HOOK (IIETRM85)
+    MonitorPage:
     lda #>KeyboardIn
     sta LOC1,x
 
-;; Loads the hook's high byte.
-;; Also: NOT0 (IIETRM85)
-Done:
+    ;; Loads the hook's high byte.
+    ;; Also: NOT0 (IIETRM85)
+    Done:
     lda LOC1,x
     rts
 .endproc
@@ -372,16 +372,16 @@ Done:
     jsr Upshift
     ldy #ARROW_COUNT - 1            ; B.ESCFIX1 in Apple's listing
 
-;; Compares the key with an arrow key, and takes its letter when they match.
-;; Also: B_ESCFIX2 (IIEROM82, IIETRM85)
-Compare:
+    ;; Compares the key with an arrow key, and takes its letter when they match.
+    ;; Also: B_ESCFIX2 (IIEROM82, IIETRM85)
+    Compare:
     cmp ArrowKeys,y
     bne Next
     lda ArrowLetters,y
 
-;; The next arrow key, down to the first.
-;; Also: B_ESCFIX3 (IIEROM82, IIETRM85)
-Next:
+    ;; The next arrow key, down to the first.
+    ;; Also: B_ESCFIX3 (IIEROM82, IIETRM85)
+    Next:
     dey
     bpl Compare
     bmi Return
@@ -415,9 +415,9 @@ Next:
 ;; Also: CXMINIASM (UNKN), GOMINI (IIETRM85)
 .proc RunMiniAssembler
 
-;; The Monitor's <ReadLine at Monitor:MiniAssembler::ReadLine>, which prompts with "!", reads a line and assembles
-;; it; MonitorEntries.asm does not have it.
-ReadLine = $FCF0
+    ;; The Monitor's <ReadLine at Monitor:MiniAssembler::ReadLine>, which prompts with "!", reads a line and assembles
+    ;; it; MonitorEntries.asm does not have it.
+    ReadLine = $FCF0
 
     jsr ReadLine
     txa
@@ -457,9 +457,9 @@ ReadLine = $FCF0
     bmi Store
     lda #INVERSE_SPACE
 
-;; Stores the blank in each column, in the 40-column clearing's loop.
-;; Also: X_CLREOL2 (IIETRM85)
-Store:
+    ;; Stores the blank in each column, in the 40-column clearing's loop.
+    ;; Also: X_CLREOL2 (IIETRM85)
+    Store:
     jmp Control::ClearLineFrom::Store40
 .endproc
 
@@ -531,9 +531,9 @@ ReturnInternal:
     pla
     tay
 
-;; Runs the handler: the table holds its address minus one, so the RTS lands on it.
-;; Also: GETFUNC (IIETRM85)
-ByTable:
+    ;; Runs the handler: the table holds its address minus one, so the RTS lands on it.
+    ;; Also: GETFUNC (IIETRM85)
+    ByTable:
     lda #HANDLER_PAGE
     pha
     lda Handlers,y
@@ -607,9 +607,9 @@ HANDLER_COUNT = * - Handlers
     bpl GetKey40
     jsr CharacterIo::InputKey
 
-;; Returns; <GetKey40> branches here.
-;; Also: GOF_RET (IIETRM85)
-ToReturn:
+    ;; Returns; <GetKey40> branches here.
+    ;; Also: GOF_RET (IIETRM85)
+    ToReturn:
     jmp Return
 .endproc
 
@@ -631,31 +631,31 @@ ToReturn:
     pha
     pha
 
-;; Picks what to show next: the block after the character, the character after the block.
-;; Also: NEW_CUR (IIETRM85)
-NextBlink:
+    ;; Picks what to show next: the block after the character, the character after the block.
+    ;; Also: NEW_CUR (IIETRM85)
+    NextBlink:
     pla
     cmp #CURSOR_BLOCK
     beq Character
     lda #CURSOR_BLOCK
     bne Show
 
-;; The character, from under the shown one on the stack.
-;; Also: NEW_CUR1 (IIETRM85)
-Character:
+    ;; The character, from under the shown one on the stack.
+    ;; Also: NEW_CUR1 (IIETRM85)
+    Character:
     pla
     pha
 
-;; Shows it, keeping it on the stack.
-;; Also: NEW_CUR2 (IIETRM85)
-Show:
+    ;; Shows it, keeping it on the stack.
+    ;; Also: NEW_CUR2 (IIETRM85)
+    Show:
     pha
     ldy CursorColumn
     sta (TextBase),y
 
-;; Counts the random seed, blinking each time its blink bit changes.
-;; Also: WAITKEY1 (IIETRM85)
-Wait:
+    ;; Counts the random seed, blinking each time its blink bit changes.
+    ;; Also: WAITKEY1 (IIETRM85)
+    Wait:
     inc RandomSeed
     bne CheckKey
     lda RandomSeedHigh
@@ -664,9 +664,9 @@ Wait:
     and #BLINK_BIT
     bne NextBlink
 
-;; Reads the keyboard; with a key, puts the character back, restores X, and reads the key and clears the strobe.
-;; Also: WAITKEY4 (IIETRM85)
-CheckKey:
+    ;; Reads the keyboard; with a key, puts the character back, restores X, and reads the key and clears the strobe.
+    ;; Also: WAITKEY4 (IIETRM85)
+    CheckKey:
     lda Keyboard
     bpl Wait
     pla
@@ -693,9 +693,9 @@ CheckKey:
     ; Twice 40.
     asl WindowWidth
 
-;; Gives the firmware the cursor line.
-;; Also: SKPSHFT (IIETRM85)
-CopyLine:
+    ;; Gives the firmware the cursor line.
+    ;; Also: SKPSHFT (IIETRM85)
+    CopyLine:
     lda CV
     sta EightyColumns::CursorLine
     rts
@@ -720,9 +720,9 @@ CopyLine:
     bpl CheckOpenApple
     jmp SelfTest::Run
 
-;; Solid-Apple is not held: spoils memory when Open-Apple is.
-;; Also: NODIAGS (IIETRM85)
-CheckOpenApple:
+    ;; Solid-Apple is not held: spoils memory when Open-Apple is.
+    ;; Also: NODIAGS (IIETRM85)
+    CheckOpenApple:
     lda Button0
     bpl ChooseSlot3Rom
 
@@ -733,9 +733,9 @@ CheckOpenApple:
     lda #SPOIL_FIRST_PAGE
     sec
 
-;; Stores a space in two bytes of the page, the second one lower.
-;; Also: BLAST (IIEROM82, IIETRM85)
-SpoilPage:
+    ;; Stores a space in two bytes of the page, the second one lower.
+    ;; Also: BLAST (IIEROM82, IIETRM85)
+    SpoilPage:
     sta Address1High
     pha
     lda #' '
@@ -747,17 +747,17 @@ SpoilPage:
     cmp #SPOIL_END_PAGE
     bne SpoilPage
 
-;; Switches slot 3's ROM in, then the internal one instead when <TestSlot3Card> says to.
-;; Also: RESETRET (IIEROM82, IIETRM85)
-ChooseSlot3Rom:
+    ;; Switches slot 3's ROM in, then the internal one instead when <TestSlot3Card> says to.
+    ;; Also: RESETRET (IIEROM82, IIETRM85)
+    ChooseSlot3Rom:
     sta SlotC3RomOn
     jsr TestSlot3Card
     bne Done
     sta SlotC3RomOff
 
-;; Returns; <ShowCursorWhen40> branches here.
-;; Also: GORETN1 (IIETRM85)
-Done:
+    ;; Returns; <ShowCursorWhen40> branches here.
+    ;; Also: GORETN1 (IIETRM85)
+    Done:
     rts
 .endproc
 

@@ -180,6 +180,7 @@ public sealed class DosSourceTests
         line.Path.Should().Be(Path.GetFullPath(SdkModules.DosPath(file, s_inputs)));
         File.ReadAllLines(line.Path)
             .Take(line.Line)
+            .Select(text => text.Trim())
             .Last(text => text.Length > 1 && (text[^1] == ':' && text[..^1].All(char.IsAsciiLetterOrDigit)
                 || text.StartsWith(".proc ", StringComparison.Ordinal)))
             .Should()

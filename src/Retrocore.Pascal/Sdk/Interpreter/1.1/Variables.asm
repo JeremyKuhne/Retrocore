@@ -107,7 +107,7 @@ VARIABLE_BIAS = .sizeof(MarkStack) - 2
     inc Address+1
 
     ; Push it.
-Push:
+    Push:
     lda Address+1
     pha
     lda Address
@@ -201,7 +201,7 @@ Push:
     inc Address+1
 
     ; Push it.
-Push:
+    Push:
     lda Address+1
     pha
     lda Address
@@ -287,7 +287,7 @@ Push:
     inc Address+1
 
     ; Push it.
-Push:
+    Push:
     lda Address+1
     pha
     lda Address
@@ -329,8 +329,8 @@ Push:
 ;; Also: LDE (A2POSRM, WK11)
 .proc LoadExtended
 
-;; The word's address.
-Word = Pointer
+    ;; The word's address.
+    Word = Pointer
 
     ; Find the word.
     ldy #1
@@ -362,8 +362,8 @@ Word = Pointer
 ;; Also: STE (A2POSRM, WK11)
 .proc StoreExtended
 
-;; The word's address.
-Word = Pointer
+    ;; The word's address.
+    Word = Pointer
 
     ; Find the word.
     ldy #1
@@ -422,10 +422,10 @@ Word = Pointer
     sbc #<(2 * OPCODE_SIND0)
     tay
 
-;; <SIND at Pcodes::ShortLoadIndirect> 0, which <Fetch> reaches with Y = 0: the word at the address itself.
-;; In: Y = the offset in bytes
-;; Also: SIND0 (WK11)
-Zero:
+    ;; <SIND at Pcodes::ShortLoadIndirect> 0, which <Fetch> reaches with Y = 0: the word at the address itself.
+    ;; In: Y = the offset in bytes
+    ;; Also: SIND0 (WK11)
+    Zero:
     ; Pop the address, and push the word.
     pla
     sta Pointer
@@ -444,11 +444,11 @@ Zero:
 ;; Also: STO (A2POSRM, UCSD20, WK11)
 .proc StoreIndirect
 
-;; The word.
-Value = Pointer
+    ;; The word.
+    Value = Pointer
 
-;; The address.
-Destination = Pointer2
+    ;; The address.
+    Destination = Pointer2
 
     ; Pop them.
     pla

@@ -12,7 +12,7 @@ export async function testAssemblyLanguage(root: string): Promise<void> {
     const extension = vscode.extensions.getExtension("retrocore.retrocore");
     assert.ok(extension, "The development extension must be registered.");
     const firmware = await vscode.workspace.openTextDocument(
-        vscode.Uri.file(path.join(root, "src", "Retrocore.Machines.Apple2", "Roms", "Slot7.rom.asm")));
+        vscode.Uri.file(path.join(root, "src", "Retrocore.Machines.Apple2", "Roms", "BlockController.rom.asm")));
     assert.equal(firmware.languageId, language, "Native ROM sources should be recognized automatically.");
     // The SDK's sources beside the debug host open in their language too.
     const sdk = path.join(root, "artifacts", "AnyCPU", "Release", "Retrocore.Debug", "net11.0", "Sdk", "Roms");

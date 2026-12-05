@@ -88,7 +88,7 @@ FIRMWARE_STATUS = $10
 ;; Keeps: X, Y
 ;; Also: GINIT (WK11), GRAFINIT (A2PBIOS)
 .proc GraphicsInit
-    lda TXTSET
+    lda TextOn
     rts
 .endproc
 
@@ -111,17 +111,17 @@ FIRMWARE_STATUS = $10
 ;; Also: ICOM (A2PBIOS, WK11)
 .proc SerialInit
 
-;; The ACIA's control register, at the slot's address with Y = the slot times 16.
-AciaControl = DiskReadMode
+    ;; The ACIA's control register, at the slot's address with Y = the slot times 16.
+    AciaControl = DiskReadMode
 
     lda #ACIA_RESET
     sta AciaControl,y
     lda #ACIA_MODE
     sta AciaControl,y
 
-;; Returns I/O result 0.
-;; Also: CLRIO1 (A2PBIOS, WK11)
-Done:
+    ;; Returns I/O result 0.
+    ;; Also: CLRIO1 (A2PBIOS, WK11)
+    Done:
     ldx #IO_OK
     rts
 .endproc
@@ -195,9 +195,9 @@ Done:
     jsr ScreenWrite
     jsr FlipCursor
 
-;; Returns I/O result 0.
-;; Also: CLRIO (A2PBIOS)
-Done:
+    ;; Returns I/O result 0.
+    ;; Also: CLRIO (A2PBIOS)
+    Done:
     ldx #IO_OK
     rts
 .endproc
@@ -267,11 +267,11 @@ Done:
 ;; Also: WCOM (A2PBIOS, WK11)
 .proc SerialWrite
 
-;; The ACIA's status register, at the slot's address with Y = the slot times 16.
-AciaStatus = DiskReadMode
+    ;; The ACIA's status register, at the slot's address with Y = the slot times 16.
+    AciaStatus = DiskReadMode
 
-;; The ACIA's data register, at the slot's address with Y = the slot times 16.
-AciaData = DiskWriteMode
+    ;; The ACIA's data register, at the slot's address with Y = the slot times 16.
+    AciaData = DiskWriteMode
 
     jsr ConsoleCheck
     lda AciaStatus,y
@@ -297,9 +297,9 @@ AciaData = DiskWriteMode
     cpx #ASCII_LF
     beq ConsoleWrite::Done
 
-;; Sends the character by the card's type.
-;; Also: LFPASS (A2PBIOS)
-Send:
+    ;; Sends the character by the card's type.
+    ;; Also: LFPASS (A2PBIOS)
+    Send:
     ldy #PRINTER_SLOT * 16
     lda SlotTypes + PRINTER_SLOT - 1
     cmp #CARD_PARALLEL
@@ -319,9 +319,9 @@ Send:
     cmp #CARD_PASCAL_FIRMWARE
     beq FirmwareWrite
 
-;; Returns no device: the slot has no card the BIOS can write to.
-;; Also: OFFLINE (A2PBIOS)
-NoCard:
+    ;; Returns no device: the slot has no card the BIOS can write to.
+    ;; Also: OFFLINE (A2PBIOS)
+    NoCard:
     ldx #IO_NO_DEVICE
     rts
 .endproc
@@ -351,11 +351,11 @@ NoCard:
 ;; Also: RCOM (A2PBIOS, WK11)
 .proc SerialRead
 
-;; The ACIA's status register, at the slot's address with Y = the slot times 16.
-AciaStatus = DiskReadMode
+    ;; The ACIA's status register, at the slot's address with Y = the slot times 16.
+    AciaStatus = DiskReadMode
 
-;; The ACIA's data register, at the slot's address with Y = the slot times 16.
-AciaData = DiskWriteMode
+    ;; The ACIA's data register, at the slot's address with Y = the slot times 16.
+    AciaData = DiskWriteMode
 
     .assert ACIA_RECEIVED = $01, "SerialRead shifts the ACIA's received bit into carry."
     jsr ConsoleCheck

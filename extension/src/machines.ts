@@ -653,7 +653,7 @@ export const machines: readonly Machine[] = [
         detail: "6809, Extended Color BASIC 1.1 and 16 KB",
         configuration: { machine: "coco", model: "coco1" },
         diskFormats: ["dsk"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["colorbasic"],
         dos: false,
         choices: [
@@ -678,7 +678,7 @@ export const machines: readonly Machine[] = [
         detail: "6809, Extended Color BASIC 1.1 and 64 KB",
         configuration: { machine: "coco", model: "coco2" },
         diskFormats: ["dsk"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["colorbasic"],
         dos: false,
         choices: [
@@ -701,8 +701,8 @@ export const machines: readonly Machine[] = [
         detail: "6809, Extended Color BASIC 2.0, the GIME and 128 KB",
         configuration: { machine: "coco", model: "coco3" },
         diskFormats: ["dsk"],
-        tapeFormats: ["cas"],
-        basicDialects: [],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: ["colorbasic"],
         dos: false,
         choices: [
             {
@@ -722,6 +722,15 @@ export const machines: readonly Machine[] = [
                     { label: "RGB", detail: "The CM-8 RGB monitor", value: "rgb" }
                 ],
                 default: "composite"
+            },
+            {
+                option: "gime",
+                label: "GIME",
+                values: [
+                    { label: "1986", detail: "The first CoCo 3s' and MAME's: the timer counts its value plus two", value: "1986" },
+                    { label: "1987", detail: "Later CoCo 3s': the timer counts its value plus one", value: "1987" }
+                ],
+                default: "1986"
             },
             cocoDisk,
             cocoSound
@@ -797,16 +806,17 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [vic20Video, vic20Ram, vic20Sound]
     },
-    // The 64 runs MAME's c64 set, from romDirectory (or RETROCORE_C64_ROMS), until the SDK has its sources. Tapes,
-    // cartridges and disks join Start Machine in phase C4e, once phase C2 brings them.
+    // The 64 runs MAME's c64 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
+    // 1541 as device 8, a tape in the Datasette and a cartridge in the expansion port.
     {
         id: "c64",
         label: "Commodore 64",
         detail: "6510, BASIC 2, 64 KB, the VIC-II's 40x25 colour screen and sprites, and the SID",
         configuration: { machine: "c64" },
-        diskFormats: [],
-        tapeFormats: [],
+        diskFormats: ["d64", "g64"],
+        tapeFormats: ["tap", "wav", "prg", "t64"],
         programFormats: ["prg", "bin"],
+        cartridgeFormats: ["crt", "bin"],
         basicDialects: ["cbmbasic"],
         dos: false,
         choices: [c64Video, c64Sid, c64Sound]

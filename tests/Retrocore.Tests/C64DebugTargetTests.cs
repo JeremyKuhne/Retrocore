@@ -14,13 +14,13 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 64 under the debugger, on MAME's <c>c64</c> set (in <c>RETROCORE_C64_ROMS</c>): its launch options, the keys
-///  that type nothing, its BASIC's addresses taken from the VIC-20's, its errors and screen, the banks the PLA maps,
-///  the chips' registers, the joysticks and what the Machine view says.
+///  The 64 under the debugger, on the ROMs the host chooses (MAME's <c>c64</c> set, or the SDK's build of the same
+///  chips): its launch options, the keys that type nothing, its BASIC's source, its errors and screen, the banks the
+///  PLA maps, the chips' registers, the joysticks, the 1541s on its serial bus and what the Machine view says.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Without the dumps, the tests that run the machine are inconclusive. <c>tools/Test-C64Dap.mjs</c> and
+///   Sources that build another BASIC are checked only against the dumps. <c>tools/Test-C64Dap.mjs</c> and
 ///   <c>tools/Test-C64BasicDap.mjs</c> run the target through the debug adapter.
 ///  </para>
 /// </remarks>
@@ -65,9 +65,147 @@ public sealed class C64DebugTargetTests
     }
 
     /// <summary>
+    ///  Sprite DMA overlapping a bad line can stretch one instruction past 64 cycles. The debugger must wait for
+    ///  the VIC-II to release the bus rather than stopping the program on its instruction budget.
+    /// </summary>
+    /// <param name="video">The video standard.</param>
+    /// <param name="vicModel">The VIC-II.</param>
+    [TestMethod]
+    [DataRow("pal", "6569")]
+    [DataRow("ntsc", "6567r8")]
+    [DataRow("ntsc", "6567r56a")]
+    public void VideoDmaDoesNotExhaustInstructionBudget(string video, string vicModel)
+    {
+        List<byte> program = [0x00, 0xC0, 0x78];
+        Store(0xDC0D, 0x7F);
+        Store(0xDD0D, 0x7F);
+        Store(0xD011, 0x1B);
+        Store(0xD015, 0xFF);
+        for (ushort address = 0xD001; address <= 0xD00F; address += 2)
+        {
+            Store(address, 0x32);
+        }
+
+        // Run 32 batches of 256 indexed INCs across several frames with all eight sprites active on bad lines.
+        Store(0x2000, 32);
+        program.AddRange([0xA2, 0x00, 0xA0, 0x00, 0xFE, 0x00, 0x21, 0x88, 0xD0, 0xFA, 0xCE, 0x00, 0x20, 0xD0, 0xF5]);
+        ushort done = (ushort)(0xC000 + program.Count - 2);
+        program.AddRange([0x4C, (byte)done, (byte)(done >> 8)]);
+        StopAtProgramBreakpoint([.. program], video, vicModel, done);
+
+        void Store(ushort address, byte value) =>
+            program.AddRange([0xA9, value, 0x8D, (byte)address, (byte)(address >> 8)]);
+    }
+
+    /// <summary>
+    ///  If a bad line holds the IRQ vector read, the handler's first instruction still sees its breakpoint.
+    /// </summary>
+    [TestMethod]
+    public void VideoDmaPreservesIrqEntryBreakpoint()
+    {
+        List<byte> program = [0x00, 0xC0, 0x78];
+        Store(0xDC0D, 0x7F);
+        Store(0xDD0D, 0x7F);
+        Store(0xD01A, 0);
+        Store(0xD011, 0x1B);
+        Store(0x0000, 0x2F);
+        Store(0x0001, 0x35);
+        Store(0xFFFE, 0x80);
+        Store(0xFFFF, 0xC0);
+        Store(0xDC0E, 0);
+        Store(0xDC04, 44);
+        Store(0xDC05, 0);
+        program.AddRange([0xAD, 0x0D, 0xDC]);
+        Store(0xDC0D, 0x81);
+
+        // Start CIA 1's one-shot on line $32 so the IRQ vector fetch overlaps the bad line at $33.
+        program.AddRange([0xAD, 0x12, 0xD0, 0xC9, 0x32, 0xD0, 0xF9]);
+        Store(0xDC0E, 0x19);
+        program.Add(0x58);
+        ushort wait = (ushort)(0xC000 + program.Count - 2);
+        program.AddRange([0x4C, (byte)wait, (byte)(wait >> 8)]);
+        while (program.Count < 0x82) { program.Add(0xEA); }
+        program.AddRange([0xEA, 0x4C, 0x81, 0xC0]);
+        StopAtProgramBreakpoint([.. program], "pal", "6569", 0xC080, bootSeconds: 0, fallback: 0xC081);
+
+        void Store(ushort address, byte value) =>
+            program.AddRange([0xA9, value, 0x8D, (byte)address, (byte)(address >> 8)]);
+    }
+
+    /// <summary>
+    ///  VIC-II DMA holds reads but does not stop the 6510 from completing writes.
+    /// </summary>
+    [TestMethod]
+    public void VideoDmaReportsHeldReadsButNotWrites()
+    {
+        using C64DebugTarget target = Launch(new() { ["video"] = "pal", ["sound"] = "off" });
+        target.Load(0xC000, [0x78, 0xA9, 0x1B, 0x8D, 0x11, 0xD0, 0xEE, 0x00, 0x20, 0x4C, 0x06, 0xC0]);
+        target.ProgramCounter = 0xC000;
+
+        bool heldRead = false;
+        bool dmaWrite = false;
+        for (int cycle = 0; cycle < 20_000 && !(heldRead && dmaWrite); cycle++)
+        {
+            target.StepCycle();
+            if (target.Machine.Vic.BusUnavailable && target.LastCycle.Operation == BusOperation.Write)
+            {
+                target.IsHeld.Should().BeFalse();
+                dmaWrite = true;
+            }
+            else if (target.LastCycle.IsStalled)
+            {
+                target.IsHeld.Should().BeTrue();
+                heldRead = true;
+            }
+        }
+
+        (heldRead && dmaWrite).Should().BeTrue("the loop must exercise both a stalled read and a write during DMA");
+    }
+
+    private static void StopAtProgramBreakpoint(
+        byte[] program, string video, string vicModel, ushort address, int bootSeconds = 4, ushort? fallback = null)
+    {
+        string path = Path.Join(Path.GetTempPath(), $"c64-dma-{Guid.NewGuid():N}.prg");
+        try
+        {
+            File.WriteAllBytes(path, program);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "c64",
+                ["video"] = video,
+                ["vicModel"] = vicModel,
+                ["program"] = path,
+                ["bootSeconds"] = bootSeconds,
+                ["controllers"] = false,
+                ["sound"] = "off",
+                ["speed"] = "max",
+                ["textOnly"] = true,
+                ["stopOnEntry"] = true
+            });
+
+            JsonArray breakpoints = [new JsonObject { ["name"] = $"ram:${address:X4}" }];
+            if (fallback is ushort missed) { breakpoints.Add(new JsonObject { ["name"] = $"ram:${missed:X4}" }); }
+            client.Request("setFunctionBreakpoints", new() { ["breakpoints"] = breakpoints });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            JsonObject stopped = client.Event("stopped");
+            stopped.String("reason").Should().Be("function breakpoint", stopped.ToJsonString());
+            client.Request("evaluate", new() { ["expression"] = "PC" }).String("result")
+                .Should().StartWith($"${address:X4}");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
     ///  The 64's BASIC's dialect is the VIC-20's, with programs from <c>$0801</c>, and the BASIC thread's addresses
-    ///  come from the SDK's source of the 64's BASIC, which builds the machine's ROM; sources that do not build it give
-    ///  no BASIC thread.
+    ///  come from the SDK's source of the 64's BASIC, which builds the machine's ROM, for each kernal revision.
     /// </summary>
     [TestMethod]
     public void BasicComesFromItsOwnSource()
@@ -87,27 +225,35 @@ public sealed class C64DebugTargetTests
             target.HasBasicSource.Should().BeTrue($"C64/Basic.asm builds BASIC with kernal 901227-0{revision}");
             (target.BasicRom?.Gone ?? 0).Should().Be(0xA7E1, "GONE, where the 64's BASIC starts a statement");
         }
+    }
+
+    /// <summary>
+    ///  On MAME's dumps, sources that do not build the machine's BASIC give no BASIC thread: another BASIC's, the
+    ///  VIC-20's, or none. Without the dumps, which only they can run beside such sources, the test is inconclusive.
+    /// </summary>
+    [TestMethod]
+    public void OtherSourcesGiveNoBasicThread()
+    {
+        DumpsLaunch(new() { ["sdkRoms"] = Vic20SdkModules.RomDirectory })
+            .HasBasicSource.Should().BeFalse("the VIC-20's BASIC, another BASIC, is not the 64's ROM");
 
         string empty = Path.Join(Path.GetTempPath(), $"retrocore-c64-{Guid.NewGuid():N}");
         Directory.CreateDirectory(empty);
         try
         {
-            Launch(new() { ["sdkRoms"] = empty }).HasBasicSource.Should().BeFalse("no source, no BASIC thread");
+            DumpsLaunch(new() { ["sdkRoms"] = empty }).HasBasicSource.Should().BeFalse("no source, no BASIC thread");
         }
         finally
         {
             Directory.Delete(empty);
         }
-
-        // A Basic.asm that is another BASIC, the VIC-20's, does not build the 64's ROM.
-        bool other = Launch(new() { ["sdkRoms"] = Vic20SdkModules.RomDirectory }).HasBasicSource;
-        other.Should().BeFalse("the VIC-20's BASIC is not the 64's ROM");
     }
 
     /// <summary>
     ///  BASIC's source debugs as two modules over its one assembly: its chip at <c>$A000</c> while the PLA maps BASIC,
     ///  and its part of the kernal's chip from <c>$E000</c> to its end for the kernal's revision while the PLA maps the
-    ///  kernal, so a copy of BASIC in the RAM under either has no source.
+    ///  kernal. The kernal's source goes on from there while the PLA maps the kernal, so a copy of either ROM in the
+    ///  RAM under it has no source.
     /// </summary>
     [TestMethod]
     public void BasicSourceFollowsTheChipsMapped()
@@ -116,21 +262,31 @@ public sealed class C64DebugTargetTests
         C64DebugTarget first = Launch(new() { ["kernal"] = 1 });
         DebugInfo early = new();
         first.AddSdkModules(early, directory: null);
-        early.Position(first, 0xE4AC).Should().NotBeNull("BASIC's last byte with kernal 901227-01");
-        early.Position(first, 0xE4AD).Should().BeNull("the kernal's own code");
+        IDebugModule earlyPart = early.Modules[1];
+        IDebugModule earlyKernal = early.Modules[2];
+        earlyPart.Position(first, 0xE4AC).Should().NotBeNull("BASIC's last byte with kernal 901227-01");
+        earlyPart.Position(first, 0xE4AD).Should().BeNull("the kernal's own code");
+        earlyKernal.Position(first, 0xE4AC).Should().BeNull("BASIC's code");
+        earlyKernal.Position(first, 0xE4AD).Should().NotBeNull("the kernal's own part of the chip, from its source");
+        earlyPart.DocumentsAt(0xE4AC).Should().BeTrue("BASIC's part documents its own frames");
+        earlyPart.DocumentsAt(0xE4AD).Should().BeFalse("but not the kernal's, past its range");
 
         C64DebugTarget target = Launch([]);
         target.Boot(3);
         DebugInfo debug = new();
         target.AddSdkModules(debug, directory: null);
-        debug.Modules.Select(module => module.Area).Should().Equal(C64MemoryArea.Basic, C64MemoryArea.Kernal);
+        debug.Modules.Select(module => module.Area)
+            .Should().Equal(C64MemoryArea.Basic, C64MemoryArea.Kernal, C64MemoryArea.Kernal);
 
         ushort gone = (ushort)(target.BasicRom?.Gone ?? 0);
         debug.Position(target, gone).Should().NotBeNull("BASIC is mapped");
         debug.Position(target, 0xE000).Should().NotBeNull("BASIC goes on in the kernal's chip, which is mapped");
         const string patchEnd = "BASIC's last byte with kernal 901227-03, after its PRINT# patch";
-        debug.Position(target, 0xE4B6).Should().NotBeNull(patchEnd);
-        debug.Position(target, 0xE4B7).Should().BeNull("the kernal's own code has no source yet");
+        debug.Modules[1].Position(target, 0xE4B6).Should().NotBeNull(patchEnd);
+        debug.Modules[1].Position(target, 0xE4B7).Should().BeNull("the kernal's own code");
+        const string kernalStart = "the kernal's source, from where BASIC's part ends";
+        debug.Modules[2].Position(target, 0xE4B7).Should().NotBeNull(kernalStart);
+        debug.Position(target, 0xFF48).Should().NotBeNull("the kernal's IRQ entry, in its source");
 
         // BASIC copied into the RAM under it, and both ROMs mapped out: the same bytes, but no source.
         C64Bus bus = target.Machine.Bus;
@@ -147,6 +303,7 @@ public sealed class C64DebugTargetTests
         target.Peek(gone).Should().Be(bus.PeekRom(C64Bank.Basic, gone) ?? 0, "RAM holds BASIC's bytes");
         debug.Position(target, gone).Should().BeNull("RAM is mapped, not BASIC");
         debug.Position(target, 0xE000).Should().BeNull("RAM is mapped, not the kernal");
+        debug.Position(target, 0xFF48).Should().BeNull("RAM is mapped, not the kernal");
     }
 
     /// <summary>
@@ -314,8 +471,8 @@ public sealed class C64DebugTargetTests
     public void KeysThatTypeNothingAreHeldBriefly()
     {
         C64DebugTarget target = Launch([]);
-        target.MaximumKey.Should().Be(C64DebugTarget.CommodoreShiftKey);
-        target.Key(C64DebugTarget.CommodoreShiftKey + 1).Should().BeFalse();
+        target.MaximumKey.Should().Be(C64DebugTarget.FreezeKey);
+        target.Key(C64DebugTarget.FreezeKey + 1).Should().BeFalse("past the keys the 64 has");
         target.Key(C64DebugTarget.StopRestoreKey).Should().BeTrue();
         CommodoreKeyboard keyboard = target.Machine.Keyboard;
         keyboard.IsPressed(CommodoreKey.Stop).Should().BeTrue();
@@ -358,10 +515,12 @@ public sealed class C64DebugTargetTests
     {
         C64DebugTarget pal = Launch(new() { ["video"] = "pal", ["sid"] = "8580", ["cia"] = "8521", ["kernal"] = 2 });
         Dictionary<string, string> rows = pal.Hardware().ToDictionary(row => row.Id, row => row.Value);
-        rows.Keys.Should().Equal("video", "cpu", "rom", "memory", "sound", "cia", "joysticks");
+        string[] serial = ["serial8", "serial9", "serial10", "serial11"];
+        string[] media = ["cassette", "cartridge"];
+        rows.Keys.Should().Equal(["video", "cpu", "rom", "memory", "sound", "cia", "joysticks", .. media, .. serial]);
         rows["video"].Should().Be("PAL, the 6569");
         rows["cpu"].Should().Be("6510 at 0.99 MHz");
-        rows["rom"].Should().Be("BASIC 2 901226-01 and kernal 901227-02");
+        rows["rom"].Should().StartWith("BASIC 2 901226-01 and kernal 901227-02", "from the dumps or the SDK's build");
         rows["sound"].Should().Be("SID 8580");
         rows["cia"].Should().Be("Two 8521s");
         rows["joysticks"].Should().Be("controllers off; port 1 centred, port 2 centred");
@@ -378,11 +537,9 @@ public sealed class C64DebugTargetTests
     [TestMethod]
     public void OffMachineSaysControllersAreReadWhileItRuns()
     {
-        C64MachineTests.Machine();
-        string roms = C64MachineTests.RomRoot;
-        string? on = Joysticks(new() { ["machine"] = "c64", ["romDirectory"] = roms });
+        string? on = Joysticks(new() { ["machine"] = "c64" });
         on.Should().Be("Controllers, read while it runs");
-        string? off = Joysticks(new() { ["machine"] = "c64", ["romDirectory"] = roms, ["controllers"] = false });
+        string? off = Joysticks(new() { ["machine"] = "c64", ["controllers"] = false });
         off.Should().StartWith("controllers off");
 
         static string? Joysticks(JsonObject configuration) =>
@@ -390,6 +547,103 @@ public sealed class C64DebugTargetTests
                 .OfType<JsonObject>()
                 .Single(row => row.String("id") == "joysticks")
                 .String("value");
+    }
+
+    /// <summary>
+    ///  The launch's <c>diskUnits</c> and <c>disks</c> put 1541s on the serial bus; the Machine view adds and removes
+    ///  them, a saved machine's cards come back, and <c>retro/media</c> puts disks in them, protects them and takes
+    ///  them out, and works the Datasette beside them.
+    /// </summary>
+    [TestMethod]
+    public void DrivesJoinTheSerialBus()
+    {
+        string image = Path.Join(Path.GetTempPath(), $"retrocore-c64-{Guid.NewGuid():N}.d64");
+        File.WriteAllBytes(image, new byte[174848]);
+        try
+        {
+            JsonObject args = new() { ["diskUnits"] = new JsonArray(8, 10), ["disks"] = new JsonArray(image) };
+            C64DebugTarget target = Launch(args);
+            target.Machine.Disks.Select(unit => unit.Address).Should().Equal(8, 10);
+            target.Machine.Disks.Select(unit => unit.Model).Should().Equal("1541", "1541");
+            Rows(target).Should().Equal("1541 disk drive", "empty", "1541 disk drive", "empty");
+            Disks(target).Single(disk => disk.String("device") == "disk8").Bool("mounted").Should().BeTrue();
+            Disks(target).Single(disk => disk.String("device") == "disk10").Bool("mounted").Should().BeFalse();
+            JsonArray? shown = target.DisplayState(running: false)["media"]?["disks"] as JsonArray;
+            (shown?.Count ?? 0).Should().Be(2, "the panel's frame lists each drive");
+
+            JsonObject media = target.Requests["retro/media"](new()
+            {
+                ["action"] = "writeProtect",
+                ["device"] = "disk8",
+                ["writeProtected"] = true
+            });
+
+            JsonObject? eight = (media["disks"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault();
+            eight?.String("device").Should().Be("disk8");
+            (eight?.Bool("writeProtected") ?? false).Should().BeTrue("device 8's disk is protected");
+            target.Requests["retro/media"](new() { ["action"] = "eject", ["device"] = "disk8" });
+            Disks(target).Should().OnlyContain(disk => disk.Bool("mounted") == false);
+            target.Requests["retro/media"](new() { ["action"] = "insert", ["device"] = "disk10", ["path"] = image });
+            Disks(target).Single(disk => disk.String("device") == "disk10").Bool("mounted").Should().BeTrue();
+            target.Requests["retro/media"](new() { ["action"] = "eject", ["device"] = "disk10" });
+            target.StatusEvents().Single().Event.Should().Be("retro/media");
+
+            // Without a device, retro/media works the Datasette, as on the VIC-20, and reports its tape.
+            JsonObject recording = target.Requests["retro/media"](new() { ["action"] = "record" });
+            (recording["cassette"] as JsonObject)?.Bool("recording").Should().BeTrue("RECORD over a blank tape");
+            target.Requests["retro/media"](new() { ["action"] = "stop", ["device"] = "cassette" });
+            target.Machine.Bus.Cassette.Mode.Should().Be(TapeMode.Stopped);
+            target.Requests["retro/media"](new() { ["action"] = "eject", ["device"] = "cassette", ["discard"] = true });
+            target.Machine.Bus.Cassette.Tape.Should().BeNull("the blank tape, discarded");
+
+            target.HardwareAction("serial9", "add1541", []);
+            target.HardwareAction("serial10", "removeCard", []);
+            Rows(target).Should().Equal("1541 disk drive", "1541 disk drive", "empty", "empty");
+            Action vic20 = () => target.HardwareAction("serial11", "add1540", []);
+            vic20.Should().Throw<ArgumentException>().WithMessage("The serial11 hardware does not support add1540.");
+            Action twice = () => target.HardwareAction("serial9", "add1541", []);
+            twice.Should().Throw<ArgumentException>();
+
+            target.Cards()?.ToJsonString().Should().Be("""{"8":"1541","9":"1541","10":"empty","11":"empty"}""");
+            JsonObject saved = new() { ["8"] = "empty", ["11"] = "1541", ["12"] = "1541", ["10"] = "1540" };
+            target.RestoreCards(saved).Should().Equal(
+                "Device 12 cannot take the saved '1541'.",
+                "Device 10 cannot take the saved '1540'.");
+
+            target.Machine.Disks.Select(unit => unit.Address).Should().Equal(9, 11);
+        }
+        finally
+        {
+            File.Delete(image);
+        }
+
+        static IEnumerable<string> Rows(C64DebugTarget target) =>
+            target.Hardware()
+                .Where(row => row.Id.StartsWith("serial", StringComparison.Ordinal))
+                .Select(row => row.Value);
+
+        static IEnumerable<JsonObject> Disks(C64DebugTarget target) =>
+            (target.StatusEvents().Single().Body["disks"] as JsonArray ?? []).OfType<JsonObject>();
+    }
+
+    /// <summary>
+    ///  A launch refuses drives the 64 cannot have: a 1540, a device number outside 8-11 and more disks than drives.
+    /// </summary>
+    [TestMethod]
+    public void LaunchRefusesDrivesItCannotHave()
+    {
+        Refuses(new() { ["diskModel"] = "1540", ["diskUnits"] = new JsonArray(8) }, "diskModel is 1541 on the 64.");
+        Refuses(new() { ["diskUnits"] = new JsonArray(7) }, "diskUnits holds different device numbers, 8 to 11.");
+        Refuses(new() { ["diskUnits"] = 8 }, "diskUnits must be a list of device numbers, 8 to 11, such as [8].");
+        Refuses(
+            new() { ["diskUnits"] = new JsonArray(8), ["disks"] = new JsonArray("a.d64", "b.d64") },
+            "disks names 2 images for 1 drives.");
+
+        static void Refuses(JsonObject args, string message)
+        {
+            Action launch = () => Launch(args).Dispose();
+            launch.Should().Throw<ArgumentException>().WithMessage(message);
+        }
     }
 
     /// <summary>
@@ -435,12 +689,95 @@ public sealed class C64DebugTargetTests
         FluentActions.Invoking(() => target.DeviceAction(deck, "fly", [])).Should().Throw<ArgumentException>();
     }
 
+    /// <summary>
+    ///  The launch's <c>cartridge</c> goes in the expansion port, and one that signs itself starts at power-on, which
+    ///  the Machine view names; its <c>cassette</c> goes in the Datasette with PLAY down; Freeze presses only a
+    ///  freezer's button; and a cartridge that cannot be read, or <c>cartridgeUltimax</c> without one, refuses.
+    /// </summary>
+    [TestMethod]
+    public void CartridgeAndTapeComeFromTheLaunch()
+    {
+        // An 8K cartridge at $8000 that signs itself (CBM80 at $8004) and counts in a loop from its cold start, $8009.
+        byte[] rom = new byte[0x2000];
+        rom[0] = 0x09;
+        rom[1] = 0x80;
+        rom[2] = 0x09;
+        rom[3] = 0x80;
+        byte[] signature = [0xC3, 0xC2, 0xCD, 0x38, 0x30];
+        signature.CopyTo(rom, 4);
+        byte[] loop = [0xEE, 0x20, 0xD0, 0x4C, 0x09, 0x80];
+        loop.CopyTo(rom, 9);
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-c64-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        string cartridge = Path.Join(folder, "counter.bin");
+        string tape = Path.Join(folder, "tape.tap");
+        File.WriteAllBytes(cartridge, rom);
+        int[] pulses = [.. Enumerable.Repeat(400, 1000)];
+        File.WriteAllBytes(tape, TapFormat.Write(pulses, TapFormat.C64Machine, TapFormat.Ntsc));
+        try
+        {
+            C64DebugTarget target = Launch(new() { ["cartridge"] = cartridge, ["cassette"] = tape });
+            target.Boot(0.5);
+            target.ProgramCounter.Should().BeInRange(0x8009, 0x800E, "the cartridge started at power-on");
+            Dictionary<string, HardwareRow> rows = target.Hardware().ToDictionary(row => row.Id);
+            rows["cartridge"].Value.Should().Be("counter.bin");
+            rows["cassette"].Devices.Should().Equal(target.Machine.Cassette.Id);
+            target.Machine.Cassette.Mode.Should().Be(TapeMode.Playing, "the launch's tape goes in with PLAY down");
+            target.Key(C64DebugTarget.FreezeKey).Should().BeFalse("a plain cartridge has no freeze button");
+            Launch([]).Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("empty");
+
+            // A freezer's button: an Action Replay, as a .crt, which Freeze presses.
+            string freezer = Path.Join(folder, "replay.crt");
+            byte[] replay = C64Cartridge.FromImages(
+                C64CartridgeType.ActionReplay,
+                exrom: false,
+                game: false,
+                new byte[0x8000],
+                romH: null,
+                "ACTION REPLAY").ToCrt();
+
+            File.WriteAllBytes(freezer, replay);
+            using C64DebugTarget frozen = Launch(new() { ["cartridge"] = freezer });
+            string replayRow = frozen.Hardware().Single(row => row.Id == "cartridge").Value;
+            replayRow.Should().Be("ACTION REPLAY, Action Replay, which Freeze stops");
+            frozen.Key(C64DebugTarget.FreezeKey).Should().BeTrue("an Action Replay has the button");
+
+            Launch(new() { ["cartridgeUltimax"] = false }).Dispose();
+            Action ultimax = () => Launch(new() { ["cartridgeUltimax"] = true }).Dispose();
+            ultimax.Should().Throw<ArgumentException>().WithMessage("cartridgeUltimax needs a cartridge.");
+            File.WriteAllBytes(cartridge, new byte[100]);
+            Action unread = () => Launch(new() { ["cartridge"] = cartridge }).Dispose();
+            unread.Should().Throw<ArgumentException>().WithMessage("The cartridge cannot be loaded: *");
+            Action list = () => Launch(new() { ["cartridge"] = new JsonArray(cartridge) }).Dispose();
+            list.Should().Throw<ArgumentException>().WithMessage("cartridge is one file's path on the 64.");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     private static C64DebugTarget Launch(JsonObject args)
     {
-        // The tests' ROMs, and no controller thread.
-        C64MachineTests.Machine();
-        args["romDirectory"] ??= C64MachineTests.RomRoot;
+        // The ROMs the host chooses, MAME's dumps or the SDK's build, and no controller thread.
         args["controllers"] = false;
         return C64DebugTarget.Launch(args);
+    }
+
+    // A launch on MAME's dumps, or the test inconclusive without a whole set where the host looks for them.
+    private static C64DebugTarget DumpsLaunch(JsonObject args)
+    {
+        args["roms"] = "dumps";
+        try
+        {
+            return Launch(args);
+        }
+        catch (ArgumentException exception)
+            when (exception.Message.StartsWith("roms is dumps, but there are none")
+                || exception.Message.Contains("is missing; romDirectory needs"))
+        {
+            Assert.Inconclusive($"MAME's c64 set, where the debug host looks for it: {exception.Message}");
+            throw;
+        }
     }
 }

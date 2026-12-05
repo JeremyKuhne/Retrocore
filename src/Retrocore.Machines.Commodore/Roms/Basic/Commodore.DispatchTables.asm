@@ -97,49 +97,49 @@ StatementTable:
     ;; Function entry addresses, in token order from `SGN` through `MID$`.
     ;; Also: FUNDSP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
     .proc FunctionTable
-    .word Functions::Sgn
-    .word Functions::Int
-    .word Functions::Abs
+        .word Functions::Sgn
+        .word Functions::Int
+        .word Functions::Abs
 
-;; `USR`'s entry: the writable jump at <UserVector>.
-;; Also: USRLOC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Usr:
-    .word UserVector
-    .word Functions::Fre
-    .word Functions::Pos
-    .word Functions::Sqr
-    .word Functions::Rnd
-    .word Functions::Log
-    .word Functions::Exp
+        ;; `USR`'s entry: the writable jump at <UserVector>.
+        ;; Also: USRLOC (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        Usr:
+        .word UserVector
+        .word Functions::Fre
+        .word Functions::Pos
+        .word Functions::Sqr
+        .word Functions::Rnd
+        .word Functions::Log
+        .word Functions::Exp
 
-;; `COS`'s entry, Microsoft's patch point; nothing refers to it, and the label is kept for its old name.
-;; Also: COSFIX (M6502)
-Cos:
-    .word Functions::Cos
+        ;; `COS`'s entry, Microsoft's patch point; nothing refers to it, and the label is kept for its old name.
+        ;; Also: COSFIX (M6502)
+        Cos:
+        .word Functions::Cos
 
-;; `SIN`'s entry, Microsoft's patch point; kept for its old name.
-;; Also: SINFIX (M6502)
-Sin:
-    .word Functions::Sin
+        ;; `SIN`'s entry, Microsoft's patch point; kept for its old name.
+        ;; Also: SINFIX (M6502)
+        Sin:
+        .word Functions::Sin
 
-;; `TAN`'s entry, Microsoft's patch point; kept for its old name.
-;; Also: TANFIX (M6502)
-Tan:
-    .word Functions::Tan
+        ;; `TAN`'s entry, Microsoft's patch point; kept for its old name.
+        ;; Also: TANFIX (M6502)
+        Tan:
+        .word Functions::Tan
 
-;; `ATN`'s entry, Microsoft's patch point; kept for its old name.
-;; Also: ATNFIX (M6502)
-Atn:
-    .word Functions::Atn
-    .word Functions::Peek
-    .word Functions::Len
-    .word Functions::Str
-    .word Functions::Val
-    .word Functions::Asc
-    .word Functions::Chr
-    .word Functions::Left
-    .word Functions::Right
-    .word Functions::Mid
+        ;; `ATN`'s entry, Microsoft's patch point; kept for its old name.
+        ;; Also: ATNFIX (M6502)
+        Atn:
+        .word Functions::Atn
+        .word Functions::Peek
+        .word Functions::Len
+        .word Functions::Str
+        .word Functions::Val
+        .word Functions::Asc
+        .word Functions::Chr
+        .word Functions::Left
+        .word Functions::Right
+        .word Functions::Mid
     .endproc
 
     OperatorEntries 0, 0, Operators::And

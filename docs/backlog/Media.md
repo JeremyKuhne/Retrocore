@@ -8,7 +8,7 @@ it.
 
 | Type | For |
 | --- | --- |
-| `IBlockDevice`, `MemoryBlockDevice` | The Apple II's slot-7 ProDOS block device. |
+| `IBlockDevice`, `MemoryBlockDevice` | The Apple II's slot 7 ProDOS block device, the Retrocore Block Controller. |
 | `WozDisk`, `DiskTrack`, `DiskBitWriter`, `SectorDiskConverter` | Disk II bit-level tracks, from WOZ or from DOS-order, ProDOS-order and 13-sector (`.d13`) sector images. |
 | `DosDisk`, `DosFile`, `DosFileType` | Building bootable DOS 3.3 and 3.2 disk images and files. |
 | `FloppyDisk`, `FloppySector`, `Jv1Format`, `Jv3Format` | Model I floppies as sectors with their IDs, density and marks. |

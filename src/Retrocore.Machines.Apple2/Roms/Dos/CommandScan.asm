@@ -52,21 +52,21 @@ MOST_FILE_BUFFERS = 16
 ;; In: InputBuffer = the line, ending in a return; it may start with Control-D (<CommandCharacter>)
 ;; Also: SCNCMD (DOS33, DOS31)
 .proc Scan
-.assert MASTER || * = $9FCD, "Scanner::Scan is at $9FCD where DOS runs."
-.if LOWERCASE_INPUT
+    .assert MASTER || * = $9FCD, "Scanner::Scan is at $9FCD where DOS runs."
+    .if LOWERCASE_INPUT
     ; The lowercase build: Uppercase (BootLoader.asm) raises letters outside quotes to capitals and returns with
     ; Y = CommandOffset = $FF.
     ldx #0
     jsr Uppercase
-.else
+    .else
     ldy #$FF
     sty a:CommandOffset                     ; incremented to 0 for the first command
-.endif
+    .endif
     iny                             ; Y = 0, the index into CommandNames
     sty a:PendingCommand                     ; no command saved for FinishStart to resume
 
-;; Also: SC0 (DOS33, DOS31)
-NextName:
+    ;; Also: SC0 (DOS33, DOS31)
+    NextName:
     inc a:CommandOffset
     ldx #0                          ; sets the zero flag: matches so far
     php
@@ -75,12 +75,12 @@ NextName:
     bne StartLine
     inx                             ; skip the Control-D
 
-;; Also: SC0A (DOS33, DOS31)
-StartLine:
+    ;; Also: SC0A (DOS33, DOS31)
+    StartLine:
     stx a:LineIndex
 
-;; Also: SC1X (DOS33, DOS31)
-CompareCharacter:
+    ;; Also: SC1X (DOS33, DOS31)
+    CompareCharacter:
     jsr Scanner::NextNonBlank
     and #$7F
     eor a:CommandNames,y
@@ -90,8 +90,8 @@ CompareCharacter:
     pla
     php                             ; a mismatch: replace the saved status with this one, zero flag clear
 
-;; Also: SC1A (DOS33, DOS31)
-CheckLast:
+    ;; Also: SC1A (DOS33, DOS31)
+    CheckLast:
     bcc CompareCharacter
     plp
     beq ReadOperands                ; every character matched
@@ -111,16 +111,16 @@ CheckLast:
     beq BareControlD
     jmp EchoExit::Always            ; typed: print the return and let BASIC have the line
 
-;; Also: CNF1 (DOS33, DOS31)
-BareControlD:
+    ;; Also: CNF1 (DOS33, DOS31)
+    BareControlD:
     lda InputBuffer+1
     cmp #KEY_RETURN
     bne BadLine
     jsr ClearStates
     jmp EchoExit
 
-;; Also: CSERR (DOS33, DOS31)
-BadLine:
+    ;; Also: CSERR (DOS33, DOS31)
+    BadLine:
     jmp Errors::Syntax
 .endproc
 
@@ -143,15 +143,15 @@ BadLine:
     lda #ERROR_NOT_DIRECT           ; a program-only command typed in direct mode
     jmp Errors::Report
 
-;; For RUN, makes the prompt not "]", so that <TestProgramRunning> sees the program as running.
-;; Also: SYN1 (DOS33)
-CheckRun:
+    ;; For RUN, makes the prompt not "]", so that <TestProgramRunning> sees the program as running.
+    ;; Also: SYN1 (DOS33)
+    CheckRun:
     cpy #COMMAND_RUN*2
     bne CheckFileName
     sty PromptCharacter
 
-;; Also: SYN1A (DOS33)
-CheckFileName:
+    ;; Also: SYN1A (DOS33)
+    CheckFileName:
     lda #SYNTAX_FILE_NAME
     and a:CommandSyntax+CommandSyntaxEntry::OPERANDS,y
     beq ReadNumber                  ; no file name: maybe a number
@@ -161,8 +161,8 @@ CheckFileName:
     ; A name's first character: $C0-$FF (a letter, lowercase, or one of @[\]^_{|}~ and DEL) or one with bit 7
     ; clear. $80-$BF (a digit, a blank, punctuation) can't start a name: RUN 100 is BASIC's.
 
-;; Also: SN2 (DOS33, DOS31)
-StartName:
+    ;; Also: SN2 (DOS33, DOS31)
+    StartName:
     jsr Scanner::NextNonBlank
     beq NameDone                    ; a comma or the return: no name
     asl a                           ; carry = bit 7, negative = bit 6 of the character
@@ -170,30 +170,30 @@ StartName:
     bmi RestoreCharacter
     jmp NotCommand
 
-;; Also: SN2A (DOS33, DOS31)
-RestoreCharacter:
+    ;; Also: SN2A (DOS33, DOS31)
+    RestoreCharacter:
     ror a
     jmp StoreCharacter
 
-;; Also: SN3 (DOS33, DOS31)
-NextCharacter:
+    ;; Also: SN3 (DOS33, DOS31)
+    NextCharacter:
     jsr Scanner::NextCharacter                       ; inside the name, blanks count
     beq NameDone
 
-;; Also: SN4 (DOS33, DOS31)
-StoreCharacter:
+    ;; Also: SN4 (DOS33, DOS31)
+    StoreCharacter:
     sta a:FileName,y
     iny
     cpy #2*CATALOG_NAME_LENGTH      ; SecondFileName follows FileName
     bcc NextCharacter
 
-;; Also: SN5 (DOS33, DOS31)
-SkipRest:
+    ;; Also: SN5 (DOS33, DOS31)
+    SkipRest:
     jsr Scanner::NextCharacter                       ; at the limit: skip the rest of the name
     bne SkipRest
 
-;; Also: SN6 (DOS33, DOS31)
-NameDone:
+    ;; Also: SN6 (DOS33, DOS31)
+    NameDone:
     plp
     bne CheckSecondName             ; that was the second name
     ldy a:CommandOffset
@@ -204,14 +204,14 @@ NameDone:
     php                             ; the zero flag clear: reading the second name
     bne StartName                   ; always
 
-;; Also: SN7 (DOS33, DOS31)
-CheckSecondName:
+    ;; Also: SN7 (DOS33, DOS31)
+    CheckSecondName:
     lda a:SecondFileName
     cmp #BLANK
     beq Reject                      ; the second name is missing
 
-;; Also: SN8 (DOS33, DOS31)
-CheckFirstName:
+    ;; Also: SN8 (DOS33, DOS31)
+    CheckFirstName:
     lda a:FileName
     cmp #BLANK
     bne ReadOptions
@@ -242,12 +242,12 @@ Reject:
 .proc ClearFileNames
     ldy #2*CATALOG_NAME_LENGTH
 
-;; Also: CLRFNA (DOS33, DOS31)
-FromY:
+    ;; Also: CLRFNA (DOS33, DOS31)
+    FromY:
     lda #BLANK
 
-;; Also: SN1 (DOS33, DOS31)
-Fill:
+    ;; Also: SN1 (DOS33, DOS31)
+    Fill:
     sta a:FileName-1,y
     dey
     bne Fill
@@ -281,8 +281,8 @@ Fill:
     bcs Reject                      ; a slot of 8 or more: not a DOS command
     bcc ReadOptions                 ; always
 
-;; Also: SN11 (DOS33, DOS31)
-CheckCount:
+    ;; Also: SN11 (DOS33, DOS31)
+    CheckCount:
     txa
     bne ReadOptions                 ; MAXFILES 0 is a range error
     ; Falls into RangeError.
@@ -323,8 +323,8 @@ SyntaxError:
     jsr ClearByteOption             ; InterpreterScratch = 0 and KeywordByte = 0 (DosPatches.asm)
     lda a:LineIndex                     ; not used: InterpreterScratch stays 0
 
-;; Also: SP1 (DOS33, DOS31)
-NextOption:
+    ;; Also: SP1 (DOS33, DOS31)
+    NextOption:
     jsr Scanner::NextNonBlank
     bne FindLetter                  ; an option letter
     cmp #KEY_RETURN
@@ -342,23 +342,23 @@ NextOption:
     stx a:LineIndex
     bne NextOption
 
-;; Also: SP2 (DOS33, DOS31)
-FindLetter:
+    ;; Also: SP2 (DOS33, DOS31)
+    FindLetter:
     ldx #OPTION_LETTER_COUNT
 
-;; Also: SP3 (DOS33, DOS31)
-CompareLetter:
+    ;; Also: SP3 (DOS33, DOS31)
+    CompareLetter:
     cmp a:OptionLetters-1,x
     beq FoundLetter
     dex
     bne CompareLetter
 
-;; Also: SERR2A (DOS33)
-NotLetter:
+    ;; Also: SERR2A (DOS33)
+    NotLetter:
     beq SyntaxError                 ; not an option letter
 
-;; Also: SP4 (DOS33, DOS31)
-FoundLetter:
+    ;; Also: SP4 (DOS33, DOS31)
+    FoundLetter:
     lda a:OptionBits-1,x
     bmi EchoOption                  ; C, I or O
     ora a:GivenKeywords
@@ -381,21 +381,21 @@ FoundLetter:
     bcc RangeError
     lda ParsedNumber+1
 
-;; Also: SP5 (DOS33, DOS31)
-CompareHigh:
+    ;; Also: SP5 (DOS33, DOS31)
+    CompareHigh:
     cmp a:OptionRanges+OptionRange::HIGH+1,y
     bcc StoreValue
 
-;; Also: SERR3A (DOS33)
-ToRangeError:
+    ;; Also: SERR3A (DOS33)
+    ToRangeError:
     bne RangeError
     lda ParsedNumber
     cmp a:OptionRanges+OptionRange::HIGH,y
     bcc StoreValue
     bne ToRangeError
 
-;; Also: SP6 (DOS33, DOS31)
-StoreValue:
+    ;; Also: SP6 (DOS33, DOS31)
+    StoreValue:
     lda a:InterpreterScratch
     bne NextOption                  ; first pass: don't store (never taken)
     tya
@@ -406,14 +406,14 @@ StoreValue:
     lda ParsedNumber
     sta a:KeywordValues,y
 
-;; Also: SP7 (DOS33, DOS31)
-ToNextOption:
+    ;; Also: SP7 (DOS33, DOS31)
+    ToNextOption:
     jmp NextOption
 
     ; C, I or O: OPTION_ECHO into GivenKeywords, and the rest of its OptionBits byte, its ECHO_ bit, into EchoOptions.
 
-;; Also: SP8 (DOS33, DOS31)
-EchoOption:
+    ;; Also: SP8 (DOS33, DOS31)
+    EchoOption:
     pha
     lda #OPTION_ECHO
     ora a:GivenKeywords
@@ -449,8 +449,8 @@ EchoOption:
     jsr ClearStates
     jsr Scanner::ClearParameterList
 
-;; Also: ECMD (DOS33, DOS31)
-CallHandler:
+    ;; Also: ECMD (DOS33, DOS31)
+    CallHandler:
     lda a:CommandOffset
     tax
     lda CommandHandlers+1,x

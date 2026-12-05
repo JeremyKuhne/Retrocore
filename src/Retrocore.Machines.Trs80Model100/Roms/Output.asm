@@ -28,7 +28,7 @@ L_4B5B:
     RET
 
 L_4B6A:
-    SUI $0D
+    SUI Ascii::CR
     JZ L_4B76
     JC L_4B79
     LDA LPTPOS
@@ -41,12 +41,12 @@ L_4B79:
     POP PSW
 
 L_4B7A:
-    CPI $0A
+    CPI Ascii::LF
     JNZ L_4B88
     PUSH B
     MOV B,A
     LDA D_FAAC
-    CPI $0D
+    CPI Ascii::CR
     MOV A,B
     POP B
 
@@ -68,7 +68,7 @@ FINLPT:
     RZ
 
 L_4BA0:
-    MVI A,$0D
+    MVI A,Ascii::CR
     CALL L_4B7A
     XRA A
     STA LPTPOS
@@ -97,9 +97,9 @@ L_4BC0:
     JNZ L_4BD1
 
 CRDO:
-    MVI A,$0D
+    MVI A,Ascii::CR
     RST 4
-    MVI A,$0A
+    MVI A,Ascii::LF
     RST 4
 
 L_4BD1:

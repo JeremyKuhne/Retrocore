@@ -22,6 +22,7 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<CocoMemoryArea>();
     private CocoDiskController? _devicesController;
+    private CocoRs232Pak? _devicesPak;
     private IDevice[]? _devices;
 
     /// <summary>
@@ -77,17 +78,24 @@ public sealed class CocoMachine : IMachine, IMachineClock, IMachineLifecycle, IA
     public CocoCassetteDrive Cassette { get; }
 
     /// <summary>
-    ///  Gets the devices: the cassette recorder and the current disk controller's drives.
+    ///  Gets the devices: the cassette recorder, the current disk controller's drives, the serial I/O port's output and
+    ///  the RS-232 Pak's.
     /// </summary>
     public IReadOnlyList<IDevice> Devices
     {
         get
         {
             CocoDiskController? controller = Bus.DiskController;
-            if (_devices is null || controller != _devicesController)
+            CocoRs232Pak? pak = Bus.Rs232Pak;
+            if (_devices is null || controller != _devicesController || pak != _devicesPak)
             {
-                _devices = controller is null ? [Cassette] : [Cassette, .. controller.Drives];
+                List<IDevice> devices = [Cassette];
+                if (controller is not null) { devices.AddRange(controller.Drives); }
+                devices.Add(Bus.SerialPort.Device);
+                if (pak is not null) { devices.Add(pak.Device); }
+                _devices = [.. devices];
                 _devicesController = controller;
+                _devicesPak = pak;
             }
 
             return _devices;

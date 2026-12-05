@@ -6,9 +6,10 @@
 ;; so their targets leave `LOWERCASE` 0; the IIe's set it to 1.
 
 .include <machine.inc>
+.include <ascii.inc>
 
 ;; A Return, with its high bit set, as the screen takes it.
-RETURN = $8D
+RETURN = Ascii::CR | $80
 
 ;; The high bit the screen takes characters with.
 HIGH_BIT = $80

@@ -295,6 +295,22 @@ export class OffMachine {
         });
     }
 
+    /**
+     * Asks the language server about the media history of the machine shown, as retro/mediaHistory does for a running
+     * one: a drive's disk's versions or a comparison, by the drive's id. The off machine reads the history and never
+     * adds to it, so the saved machine does not change.
+     */
+    async history(args: Record<string, unknown>): Promise<Record<string, unknown>> {
+        return await this.serially(async () => {
+            await this.reread();
+            const target = this.target;
+            if (target === undefined) throw new Error("No machine is set up.");
+            return await languageRequest<Record<string, unknown>>("retrocore/machine/history", {
+                configuration: this.withRecovery(target), machineState: this.saved.get(target.configuration), arguments: args
+            });
+        });
+    }
+
     /** The catalog machine the off machine is, whose choices are its settings. */
     get machine(): Machine | undefined {
         const target = this.target;

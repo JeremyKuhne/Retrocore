@@ -24,10 +24,10 @@
 ;; Also: MYSEEK (DOS33)
 .proc SeekTrack
     pha
-.if DIAGNOSTIC_RWTS
+    .if DIAGNOSTIC_RWTS
     lda #Rwts::LETTER_SEEK
     sta Rwts::SeekAt
-.endif
+    .endif
     ldy #DeviceTable::WHOLE_TRACKS
     lda (DctPointer),y
     ror a                           ; bit 0 into the carry
@@ -36,10 +36,10 @@
     asl a                           ; the track's half-track
     jsr SeekHalfTrack
     lsr CurrentTrack                ; back to a track
-.if DIAGNOSTIC_RWTS
+    .if DIAGNOSTIC_RWTS
     lda #Rwts::DIAG_BLANK
     sta Rwts::SeekAt
-.endif
+    .endif
     rts
 .endproc
 
@@ -53,47 +53,47 @@
 ;; Keeps: X
 ;; Also: MYSEEK2 (DOS33)
 .proc SeekHalfTrack
-.if DOS32
+    .if DOS32
 
-;; The half-track to seek to, held in <FoundTrack>'s byte while the phases go off and the record is read: DOS 3.2's.
-Target = FoundTrack
+    ;; The half-track to seek to, held in <FoundTrack>'s byte while the phases go off and the record is read: DOS 3.2's.
+    Target = FoundTrack
 
     sta Target
     lda Phase0Off,x                 ; the four phases off
     lda Phase0Off + 2,x
     lda Phase0Off + 4,x
     lda Phase0Off + 6,x
-.else
+    .else
     sta TargetHalfTrack
-.endif
+    .endif
     jsr SlotNumber
     lda Drive1HalfTracks,y
     bit SelectedDrive
     bmi HavePosition                ; drive 1
     lda Drive2HalfTracks,y
 
-;; Notes where the head is now.
-;; Also: WASD0 (DOS33)
-HavePosition:
+    ;; Notes where the head is now.
+    ;; Also: WASD0 (DOS33)
+    HavePosition:
     sta CurrentTrack
-.if DOS32
+    .if DOS32
     lda Target
-.else
+    .else
     lda TargetHalfTrack
-.endif
+    .endif
     bit SelectedDrive
     bmi RecordDrive1
     sta Drive2HalfTracks,y          ; where it will be
     bpl Move                        ; always
 
-;; Records drive 1's new position.
-;; Also: ISDRV1 (DOS33)
-RecordDrive1:
+    ;; Records drive 1's new position.
+    ;; Also: ISDRV1 (DOS33)
+    RecordDrive1:
     sta Drive1HalfTracks,y
 
-;; Moves the head.
-;; Also: GOSEEK (DOS33)
-Move:
+    ;; Moves the head.
+    ;; Also: GOSEEK (DOS33)
+    Move:
     jmp DiskII::MoveHead
 .endproc
 
@@ -132,20 +132,20 @@ Move:
     pla
     asl a                           ; the half-track
 
-;; Stores half-track A for the drive in <SelectedDrive>. Nothing calls it.
-;; Also: SETTRK2 (DOS33)
-SetHalfTrack:
+    ;; Stores half-track A for the drive in <SelectedDrive>. Nothing calls it.
+    ;; Also: SETTRK2 (DOS33)
+    SetHalfTrack:
     bit SelectedDrive
     bmi Drive1
     sta Drive2HalfTracks,y
     bpl Return                      ; always
 
-;; Stores it for drive 1.
-;; Also: ONDRV1 (DOS33)
-Drive1:
+    ;; Stores it for drive 1.
+    ;; Also: ONDRV1 (DOS33)
+    Drive1:
     sta Drive1HalfTracks,y
 
-;; Also: SETRTS (DOS33)
-Return:
+    ;; Also: SETRTS (DOS33)
+    Return:
     rts
 .endproc

@@ -11,5 +11,6 @@ internal static partial class LanguageHost
     {
         server.OnRequest("retrocore/machine/describe", parameters => OffMachine.Describe(parameters ?? []));
         server.OnRequest("retrocore/machine/change", parameters => OffMachine.Change(parameters ?? []));
+        server.OnRequest("retrocore/machine/history", parameters => OffMachine.History(parameters ?? []));
     }
 }

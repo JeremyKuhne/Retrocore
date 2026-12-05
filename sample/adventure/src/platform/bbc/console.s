@@ -100,9 +100,9 @@ LineBlock:
     bne Character
     jsr OSNEWL
     jmp Restore
-Character:
+    Character:
     jsr OSWRCH
-Restore:
+    Restore:
     lda SavedA
     ldx SavedX
     ldy SavedY
@@ -123,11 +123,11 @@ Restore:
     jsr OSBYTE
     jsr OSNEWL
     ldy #0
-Typed:
+    Typed:
     ; Y is the line's length, with its Return after it.
     lda #0
     sta InputLine,y
-NextCharacter:
+    NextCharacter:
     dey
     bmi Done
     lda InputLine,y
@@ -138,7 +138,7 @@ NextCharacter:
     and #$FF - LOWERCASE_BIT
     sta InputLine,y
     bcc NextCharacter
-Done:
+    Done:
     rts
 .endproc
 
@@ -152,7 +152,7 @@ Done:
 .proc Pause
     lda #PAUSE_FRAMES
     sta Frames
-NextFrame:
+    NextFrame:
     lda #OSBYTE_WAIT_FOR_VSYNC
     jsr OSBYTE
     dec Frames

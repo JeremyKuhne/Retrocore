@@ -95,6 +95,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     }
     assert.deepEqual(machineById("apple2-ii")?.basicDialects, ["integer"]);
     assert.deepEqual(machineById("coco2")?.basicDialects, ["colorbasic"]);
+    assert.deepEqual(machineById("coco3")?.basicDialects, ["colorbasic"], "Super Extended BASIC is Color BASIC's dialect");
     assert.deepEqual(machineById("trs80-model1-level2")?.tapeFormats, ["cas"]);
     assert.deepEqual(machineById("trs80-model1-level1")?.diskFormats, [], "Level I has no disks");
     assert.deepEqual(machineById("trs80-model4p")?.tapeFormats, [], "the 4P has no cassette port");
@@ -115,7 +116,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.equal(coco?.configuration.machine, "coco");
         assert.equal(coco?.configuration.model, id);
         assert.deepEqual(coco?.diskFormats, ["dsk"]);
-        assert.deepEqual(coco?.tapeFormats, ["cas"]);
+        assert.deepEqual(coco?.tapeFormats, ["cas", "wav"], "a CoCo plays a .wav recording as sound");
     }
     for (const id of ["pet2001-basic2", "pet2001"]) {
         const pet = machineById(id);
@@ -151,7 +152,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(vic20?.choices.map(choice => choice.default), ["ntsc", "none", "speaker"], "as the launch defaults them");
     const c64 = machineById("c64");
     assert.deepEqual(c64?.configuration, { machine: "c64" }, "no model: NTSC or PAL is the video choice");
-    assert.deepEqual([c64?.diskFormats, c64?.tapeFormats, c64?.cartridgeFormats], [[], [], undefined], "tapes, cartridges and disks wait for C4e, after C2");
+    assert.deepEqual([c64?.diskFormats, c64?.tapeFormats, c64?.cartridgeFormats], [["d64", "g64"], ["tap", "wav", "prg", "t64"], ["crt", "bin"]]);
     assert.deepEqual(c64?.programFormats, ["prg", "bin"]);
     assert.deepEqual(c64?.basicDialects, ["cbmbasic"]);
     assert.deepEqual(c64?.choices.map(choice => choice.option), ["video", "sid", "sound"]);

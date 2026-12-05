@@ -183,54 +183,16 @@ public sealed class Apple1Tape : IMedium
     }
 
     /// <summary>
-    ///  Reads a recording from a WAV file: PCM, 8 or 16 bits, the first channel of any number.
+    ///  Reads a recording from a WAV file: PCM of 8, 16, 24 or 32 bits or 32-bit float (<see cref="WaveFile"/>), the
+    ///  first channel of any number.
     /// </summary>
     /// <param name="wave">The file's bytes.</param>
     /// <returns>The tape.</returns>
-    /// <exception cref="InvalidDataException">The file is not a PCM WAV file.</exception>
+    /// <exception cref="InvalidDataException">The file is not a PCM or float WAV file.</exception>
     public static Apple1Tape FromWave(ReadOnlySpan<byte> wave)
     {
-        if (wave.Length < 12 || !wave[..4].SequenceEqual("RIFF"u8) || !wave.Slice(8, 4).SequenceEqual("WAVE"u8))
-        {
-            throw new InvalidDataException("The file is not a WAV file.");
-        }
-
-        int channels = 0;
-        int rate = 0;
-        int bits = 0;
-        ReadOnlySpan<byte> samples = default;
-        int offset = 12;
-        while (offset + 8 <= wave.Length)
-        {
-            ReadOnlySpan<byte> id = wave.Slice(offset, 4);
-            int size = (int)Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(wave[(offset + 4)..]), (uint)(wave.Length - offset - 8));
-            ReadOnlySpan<byte> body = wave.Slice(offset + 8, size);
-            if (id.SequenceEqual("fmt "u8) && size >= 16)
-            {
-                if (BinaryPrimitives.ReadUInt16LittleEndian(body) != 1)
-                {
-                    throw new InvalidDataException("Only PCM WAV files are supported.");
-                }
-
-                channels = BinaryPrimitives.ReadUInt16LittleEndian(body[2..]);
-                rate = BinaryPrimitives.ReadInt32LittleEndian(body[4..]);
-                bits = BinaryPrimitives.ReadUInt16LittleEndian(body[14..]);
-            }
-            else if (id.SequenceEqual("data"u8))
-            {
-                samples = body;
-            }
-
-            offset += 8 + size + (size & 1);
-        }
-
-        if (channels < 1 || rate <= 0 || bits is not (8 or 16))
-        {
-            throw new InvalidDataException("The WAV file must be 8 or 16-bit PCM.");
-        }
-
-        int frame = channels * bits / 8;
-        int count = samples.Length / frame;
+        WaveFile file = WaveFile.Read(wave);
+        int count = file.Frames;
 
         // A recording with no samples is an empty tape.
         if (count == 0) { return new(); }
@@ -238,14 +200,14 @@ public sealed class Apple1Tape : IMedium
         // The level changes where the signal crosses its middle, with some hysteresis against noise.
         const int Hysteresis = 1024;
         List<int> halves = [];
-        bool high = Sample(samples, 0, bits) >= 0;
+        bool high = file.Sample(0) >= 0;
         long last = 0;
         for (int index = 1; index < count; index++)
         {
-            int value = Sample(samples, index * frame, bits);
+            int value = file.Sample(index);
             if (high ? value > -Hysteresis : value < Hysteresis) { continue; }
             high = !high;
-            long cycle = (long)index * Apple1Timing.ClockHertz / rate;
+            long cycle = (long)index * Apple1Timing.ClockHertz / file.SampleRate;
             halves.Add((int)Math.Max(1, cycle - last));
             last = cycle;
         }
@@ -263,20 +225,7 @@ public sealed class Apple1Tape : IMedium
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(rate);
         const short Amplitude = 16000;
         long samples = (Cycles * rate / Apple1Timing.ClockHertz) + 1;
-        byte[] wave = new byte[44 + (samples * 2)];
-        Span<byte> span = wave;
-        "RIFF"u8.CopyTo(span);
-        BinaryPrimitives.WriteInt32LittleEndian(span[4..], wave.Length - 8);
-        "WAVEfmt "u8.CopyTo(span[8..]);
-        BinaryPrimitives.WriteInt32LittleEndian(span[16..], 16);
-        BinaryPrimitives.WriteInt16LittleEndian(span[20..], 1);
-        BinaryPrimitives.WriteInt16LittleEndian(span[22..], 1);
-        BinaryPrimitives.WriteInt32LittleEndian(span[24..], rate);
-        BinaryPrimitives.WriteInt32LittleEndian(span[28..], rate * 2);
-        BinaryPrimitives.WriteInt16LittleEndian(span[32..], 2);
-        BinaryPrimitives.WriteInt16LittleEndian(span[34..], 16);
-        "data"u8.CopyTo(span[36..]);
-        BinaryPrimitives.WriteInt32LittleEndian(span[40..], (int)(samples * 2));
+        byte[] wave = WaveFile.Create(samples, rate);
 
         // Each change lands on the sample its cycle falls in, so lengths do not drift.
         long sample = 0;
@@ -288,7 +237,7 @@ public sealed class Apple1Tape : IMedium
             long end = cycle * rate / Apple1Timing.ClockHertz;
             for (; sample < end; sample++)
             {
-                BinaryPrimitives.WriteInt16LittleEndian(span[(int)(44 + (sample * 2))..], high ? Amplitude : (short)-Amplitude);
+                WaveFile.Put(wave, sample, high ? Amplitude : (short)-Amplitude);
             }
 
             high = !high;
@@ -296,14 +245,9 @@ public sealed class Apple1Tape : IMedium
 
         for (; sample < samples; sample++)
         {
-            BinaryPrimitives.WriteInt16LittleEndian(span[(int)(44 + (sample * 2))..], high ? Amplitude : (short)-Amplitude);
+            WaveFile.Put(wave, sample, high ? Amplitude : (short)-Amplitude);
         }
 
         return wave;
     }
-
-    // A sample as a signed 16-bit value.
-    private static int Sample(ReadOnlySpan<byte> samples, int offset, int bits) => bits == 8
-        ? (samples[offset] - 128) << 8
-        : BinaryPrimitives.ReadInt16LittleEndian(samples[offset..]);
 }

@@ -1473,9 +1473,9 @@ OVFLS_1:
     LD HL,[OVERRI]                  ; print the message
     CALL STRPRN
     LD [TTYPOS],A
-    LD A,$0D                        ; carriage return
+    LD A,Ascii::CR                        ; carriage return
     CALL CALTTY
-    LD A,$0A                        ; line feed
+    LD A,Ascii::LF                        ; line feed
     CALL CALTTY
 OVFLS_2:
     POP AF                          ; carry = the sign

@@ -36,6 +36,7 @@ public class NativeExtensionTests
         new byte[] { 0, 0, 0, 3 })]
     [DataRow(".charmap 'A', $C1\n.byte \"AB\", 'A'", new byte[] { 0xC1, 0x42, 0xC1 })]
     [DataRow(".asciiz \"Hi\"", new byte[] { 0x48, 0x69, 0 })]
+    [DataRow(""".ascii "A\r", "B" """, new byte[] { 0x41, 0x5C, 0x72, 0x42 })]
     [DataRow(".lobytes $1234, $5678\n.hibytes $1234, $5678", new byte[] { 0x34, 0x78, 0x12, 0x56 })]
     [DataRow(".byte .strlen(\"abc\"), .strat(\"abc\", 1)", new byte[] { 3, 0x62 })]
     [DataRow("M_3 = 7\n.byte .ident(.concat(\"M_\", .string(1 + 2)))", new byte[] { 7 })]
@@ -62,6 +63,71 @@ public class NativeExtensionTests
         AssemblyResult result = Assemble(text);
         result.Diagnostics.Should().BeEmpty();
         result.Sections[0].Bytes.Span[..expected.Length].ToArray().Should().Equal(expected);
+    }
+
+    /// <summary>
+    ///  The feature is source ordered, respects inactive branches, and decodes before applying the character map.
+    /// </summary>
+    [TestMethod]
+    public void DataStringEscapesAreOptIn()
+    {
+        AssemblyResult result = Assemble("""
+            .if 0
+                .feature string_escapes
+            .endif
+            .byte "\r"
+            .feature string_escapes
+            .charmap $0D, $8D
+            .charmap 0, $80
+            .byte "\r\0", '\', $0D
+            .ascii "a\";,", "\\\xFF"
+            .asciiz "x\n", "y"
+            .byte $42
+            """);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Sections[0].Bytes.Span[..16].ToArray().Should().Equal(
+            0x5C, 0x72, 0x8D, 0x80, 0x5C, 0x0D, 0x61, 0x22, 0x3B, 0x2C, 0x5C, 0xFF, 0x78, 0x0A, 0x79, 0);
+
+        result.Sections[0].Bytes.Span[16].Should().Be(0x42);
+    }
+
+    /// <summary>
+    ///  Macro arguments can carry escaped quotes and commas without splitting the string.
+    /// </summary>
+    [TestMethod]
+    public void EscapedStringsCanBePassedToMacros()
+    {
+        AssemblyResult result = Assemble("""
+            .feature string_escapes
+            .macro Message value, tail
+                .byte value, tail
+            .endmacro
+            Message "A\",;B", $55
+            """);
+
+        result.Diagnostics.Should().BeEmpty();
+        result.Sections[0].Bytes.Span[..6].ToArray().Should().Equal(0x41, 0x22, 0x2C, 0x3B, 0x42, 0x55);
+    }
+
+    /// <summary>
+    ///  Invalid string operands report the physical source line.
+    /// </summary>
+    /// <param name="line">An invalid data directive.</param>
+    /// <param name="message">The expected diagnostic text.</param>
+    /// <param name="escapes">Whether to enable string escapes.</param>
+    [TestMethod]
+    [DataRow(""".byte "\q" """, "Unknown string escape", true)]
+    [DataRow(""".ascii "\x0" """, "requires two hexadecimal digits", true)]
+    [DataRow(""".asciiz "a\" """, "Unterminated string literal", true)]
+    [DataRow(""".ascii "A" "B" """, "Expected one string literal per operand", false)]
+    [DataRow(".ascii $0D", "requires strings", false)]
+    public void InvalidDataStringsAreReported(string line, string message, bool escapes)
+    {
+        AssemblyResult result = Assemble($"{(escapes ? ".feature string_escapes" : "")}\n{line}");
+        AssemblyDiagnostic diagnostic = result.Diagnostics.Should().ContainSingle().Which;
+        diagnostic.Message.Should().Contain(message);
+        diagnostic.Location?.Line.Should().Be(1);
     }
 
     /// <summary>
@@ -517,6 +583,7 @@ public class NativeExtensionTests
         ".cpu 65sc02\n.ifpsc02\n.byte 1\n.endif\n.cpu Rockwell65C02\n.ifpc02\n.byte 2\n.endif",
         new byte[] { 1, 2 })]
     [DataRow(".cpu Z80\n.ifp02\n.byte 1\n.endif\n.byte 2", new byte[] { 2 })]
+    [DataRow(".cpu M6800\n.ifp02\n.byte 1\n.endif\n.byte 2", new byte[] { 2 })]
     [DataRow(".cpu M6809\n.ifp02\n.byte 1\n.endif\n.byte 2", new byte[] { 2 })]
     [DataRow(".cpu I8080\n.ifp02\n.byte 1\n.endif\n.byte 2", new byte[] { 2 })]
     [DataRow(".cpu I8085\n.ifp02\n.byte 1\n.endif\n.byte 2", new byte[] { 2 })]

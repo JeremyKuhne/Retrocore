@@ -9,7 +9,9 @@
 ;; to $F1.
 
 ; Characters, without bit 7. The code adds $80 to them, as the keyboard sets bit 7.
-CR = $0D                            ;; carriage return
+.include <ascii.inc>
+
+CR = Ascii::CR                       ;; carriage return
 BLANK = $20                         ;; space
 DQT = $22                           ;; double quote
 

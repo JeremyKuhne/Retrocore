@@ -76,9 +76,9 @@
     lda LoadAddress+1
     sta EndAddressHigh
 
-;; LOADING or VERIFYING.
-;; Also: PATCH4 (KV20)
-Print:
+    ;; LOADING or VERIFYING.
+    ;; Also: PATCH4 (KV20)
+    Print:
     jmp PrintLoading
 .endproc
 
@@ -98,8 +98,8 @@ Print:
     pla
     lda #0
 
-;; Goes back to <Close>, carry as <Tape::WriteBuffer> left it.
-Return:
+    ;; Goes back to <Close>, carry as <Tape::WriteBuffer> left it.
+    Return:
     jmp Close::LastBlockWritten
 .endproc
 

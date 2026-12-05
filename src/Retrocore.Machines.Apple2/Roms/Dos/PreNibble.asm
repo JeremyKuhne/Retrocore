@@ -107,20 +107,20 @@ VALUE_MASK = $3F
 ;; Also: PRENIB16 (DOS33), PRENIBL (DOS31)
 .proc PreNibble
 
-;; The low three bits of a group's first byte, with two more bits shifted in below them, while the group is split.
-FirstBits = LowResBase
+    ;; The low three bits of a group's first byte, with two more bits shifted in below them, while the group is split.
+    FirstBits = LowResBase
 
-;; The same for the group's second byte.
-SecondBits = LowResBaseHigh
+    ;; The same for the group's second byte.
+    SecondBits = LowResBaseHigh
 
-;; The same for the group's third byte.
-ThirdBits = ScrollBase
+    ;; The same for the group's third byte.
+    ThirdBits = ScrollBase
 
     ldx #GROUP_COUNT - 1
     ldy #0
-;; One group of five bytes, from the buffer's start up, into place X of each run.
-;; Also: PRENIB1 (DOS33), PNIB1 (DOS31)
-Split:
+    ;; One group of five bytes, from the buffer's start up, into place X of each run.
+    ;; Also: PRENIB1 (DOS33), PNIB1 (DOS31)
+    Split:
 
     ; The first three bytes: the top five bits to their runs of HighBits, the whole byte kept for its low bits.
     lda (SectorBuffer),y
@@ -211,13 +211,13 @@ Split:
 ;; Uses:  A
 ;; Also: PRENIB16 (DOS33), PRENIBL (DOS31)
 .proc PreNibble
-.assert MASTER || * = $B800, "PreNibble is at $B800 where DOS runs."
+    .assert MASTER || * = $B800, "PreNibble is at $B800 where DOS runs."
     ldx #0                          ; X: the LowBits index, counting up
     ldy #2                          ; Y: the buffer index, counting down from byte 1
 
-;; Moves the next byte's low two bits into <LowBits> and its top six into <HighBits>.
-;; Also: PRENIB1 (DOS33), PNIB1 (DOS31)
-Split:
+    ;; Moves the next byte's low two bits into <LowBits> and its top six into <HighBits>.
+    ;; Also: PRENIB1 (DOS33), PNIB1 (DOS31)
+    Split:
     dey
     lda (SectorBuffer),y
     lsr a                           ; bit 0 into LowBits' entry...
@@ -235,9 +235,9 @@ Split:
     ; Clear the bits above the six in each LowBits value.
     ldx #LOW_BITS_SIZE - 1
 
-;; Clears the top two bits of the next <LowBits> value.
-;; Also: PRENIB2 (DOS33)
-Mask:
+    ;; Clears the top two bits of the next <LowBits> value.
+    ;; Also: PRENIB2 (DOS33)
+    Mask:
     lda a:LowBits,x
     and #VALUE_MASK
     sta a:LowBits,x

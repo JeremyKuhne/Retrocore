@@ -63,23 +63,23 @@ PROCESSOR_PORT_DIRECTIONS = %00101111
     bne NoCartridge
     jmp (CartridgeColdStart)
 
-;; No cartridge: the 64's own start-up, at $FCEF, which a program can jump to to start again without the cartridge
-;; test.
-;;
-;; X is the place of the signature's byte that differed, 1 to 5, and goes to <VicControl2>, so that its bit 5 is clear:
-;; set, it stops the VIC-II, which refreshes the RAM, on the first VIC-IIs.
-;; Also: START1 (K64R1, K64R2, K64R3)
-NoCartridge:
+    ;; No cartridge: the 64's own start-up, at $FCEF, which a program can jump to to start again without the cartridge
+    ;; test.
+    ;;
+    ;; X is the place of the signature's byte that differed, 1 to 5, and goes to <VicControl2>, so that its bit 5 is
+    ;; clear: set, it stops the VIC-II, which refreshes the RAM, on the first VIC-IIs.
+    ;; Also: START1 (K64R1, K64R2, K64R3)
+    NoCartridge:
     stx VicControl2
     jsr InitializeIo
     jsr TestMemory
     jsr RestoreVectors
-.if REVISION = 1
+    .if REVISION = 1
     jsr Editor::Initialize
-.endif
-.if REVISION >= 2
+    .endif
+    .if REVISION >= 2
     jsr InitializeEditor
-.endif
+    .endif
     cli
     jmp (BasicColdStart)
 .endproc
@@ -95,18 +95,18 @@ NoCartridge:
 .proc FindCartridge
     ldx #CARTRIDGE_SIGNATURE_LENGTH
 
-;; Compares each byte, from the last.
-;; Also: A0IN1 (K64R1, K64R2, K64R3)
-Next:
+    ;; Compares each byte, from the last.
+    ;; Also: A0IN1 (K64R1, K64R2, K64R3)
+    Next:
     lda CartridgeSignature - 1,x
     cmp CartridgeSignatureArea - 1,x
     bne Done
     dex
     bne Next
 
-;; Returns: zero set if every byte matched, clear at the first that differs.
-;; Also: A0IN2 (K64R1, K64R2, K64R3)
-Done:
+    ;; Returns: zero set if every byte matched, clear at the first that differs.
+    ;; Also: A0IN2 (K64R1, K64R2, K64R3)
+    Done:
     rts
 .endproc
 
@@ -135,30 +135,30 @@ CARTRIDGE_SIGNATURE_LENGTH = * - CartridgeSignature
     ldy #>DefaultVectors
     clc
 
-;; VECTOR's target: copies the 16 RAM vectors, <IrqVector> to <SaveVector>, to or from the 32 bytes at X/Y.
-;;
-;; With carry set the vectors are read into the bytes at X/Y, and written back to themselves unchanged; with carry
-;; clear the bytes at X/Y are written into the vectors, and back to themselves. A program changes a vector by reading
-;; them all, changing its copy, and setting them all from it. Interrupts are not held off: with them on, an IRQ that
-;; comes between the writes of <IrqVector>'s two bytes goes through a vector half changed.
-;; In: carry = set to read the vectors, clear to set them, X/Y = the address of the 32 bytes
-;; Keeps: X, carry
-;; Also: VECTOR (K64R1, K64R2, K64R3)
-Copy:
+    ;; VECTOR's target: copies the 16 RAM vectors, <IrqVector> to <SaveVector>, to or from the 32 bytes at X/Y.
+    ;;
+    ;; With carry set the vectors are read into the bytes at X/Y, and written back to themselves unchanged; with carry
+    ;; clear the bytes at X/Y are written into the vectors, and back to themselves. A program changes a vector by
+    ;; reading them all, changing its copy, and setting them all from it. Interrupts are not held off: with them on, an
+    ;; IRQ that comes between the writes of <IrqVector>'s two bytes goes through a vector half changed.
+    ;; In: carry = set to read the vectors, clear to set them, X/Y = the address of the 32 bytes
+    ;; Keeps: X, carry
+    ;; Also: VECTOR (K64R1, K64R2, K64R3)
+    Copy:
     stx Temporary
     sty Temporary + 1
     ldy #RAM_VECTORS_SIZE - 1
 
-;; Each byte, from the last: from the RAM vectors with carry set, from the bytes at X/Y with carry clear.
-;; Also: MOVOS1 (K64R1, K64R2, K64R3)
-Next:
+    ;; Each byte, from the last: from the RAM vectors with carry set, from the bytes at X/Y with carry clear.
+    ;; Also: MOVOS1 (K64R1, K64R2, K64R3)
+    Next:
     lda IrqVector,y
     bcs Store
     lda (Temporary),y
 
-;; Stores the byte both at X/Y and in the RAM vectors.
-;; Also: MOVOS2 (K64R1, K64R2, K64R3)
-Store:
+    ;; Stores the byte both at X/Y and in the RAM vectors.
+    ;; Also: MOVOS2 (K64R1, K64R2, K64R3)
+    Store:
     sta (Temporary),y
     sta IrqVector,y
     dey
@@ -208,9 +208,9 @@ RAM_VECTORS_SIZE = * - DefaultVectors
     lda #0
     tay
 
-;; Zeroes $0002-$0101, page 2 and page 3.
-;; Also: RAMTZ0 (K64R1, K64R2, K64R3)
-ClearPages:
+    ;; Zeroes $0002-$0101, page 2 and page 3.
+    ;; Also: RAMTZ0 (K64R1, K64R2, K64R3)
+    ClearPages:
     sta a:$0002,y
     sta $0200,y
     sta $0300,y
@@ -223,21 +223,21 @@ ClearPages:
     stx TapeBuffer
     sty TapeBuffer + 1
 
-;; The top of the RAM: from $0400, with Y = 0 and the pointer's low byte cleared with page 0.
-;; Also: RAMTBT (K64R1, K64R2, K64R3)
-SeekTop:
+    ;; The top of the RAM: from $0400, with Y = 0 and the pointer's low byte cleared with page 0.
+    ;; Also: RAMTBT (K64R1, K64R2, K64R3)
+    SeekTop:
     tay
     lda #RAM_TEST_START_PAGE - 1
     sta Pointer + 1
 
-;; The next page.
-;; Also: RAMTZ1 (K64R1, K64R2, K64R3)
-NextPage:
+    ;; The next page.
+    ;; Also: RAMTZ1 (K64R1, K64R2, K64R3)
+    NextPage:
     inc Pointer + 1
 
-;; Tests the byte at (<Pointer>),Y with $55 and $AB, and puts its value back if it holds them.
-;; Also: RAMTZ2 (K64R1, K64R2, K64R3)
-Check:
+    ;; Tests the byte at (<Pointer>),Y with $55 and $AB, and puts its value back if it holds them.
+    ;; Also: RAMTZ2 (K64R1, K64R2, K64R3)
+    Check:
     lda (Pointer),y
     tax
     lda #TEST_PATTERN
@@ -254,9 +254,9 @@ Check:
     bne Check
     beq NextPage
 
-;; The byte failed: it is the top of BASIC's RAM, plus one; then the bottom and the screen, which are fixed.
-;; Also: SIZE (K64R1, K64R2, K64R3)
-TopFound:
+    ;; The byte failed: it is the top of BASIC's RAM, plus one; then the bottom and the screen, which are fixed.
+    ;; Also: SIZE (K64R1, K64R2, K64R3)
+    TopFound:
     tya
     tax
     ldy Pointer + 1
@@ -333,19 +333,19 @@ InterruptHandlers:
     lda #PROCESSOR_PORT_DIRECTIONS
     sta ProcessorPortDirection
 
-;; Sets CIA 1's timer A to interrupt 60 times a second, from <JIFFY_TIMER_COUNT>, or in 901227-02 and -03 from
-;; `JIFFY_TIMER_COUNT_PAL` on a PAL 64 (`PalSystem` not 0); then turns its interrupt on, starts it and pulls the serial
-;; bus's CLK, through `StartJiffyInterrupt` in -02 and -03. The tape routines come here when they finish. 901227-01's
-;; count is a sixtieth of a second at 1 MHz, so its interrupt comes about 61.4 times a second on an NTSC 64 and 59.1 on
-;; a PAL one.
-;;
-;; Commodore's listings say the last step releases the CLK line, but it jumps to <Serial::PullClock>, which pulls it:
-;; the -03 listing jumps to <Serial::ReleaseClock> instead, which would release it, but the -03 chip, like the others,
-;; has <Serial::PullClock>'s address.
-;; Keeps: X, Y
-;; Also: IOKEYS (K64R1, K64R2, K64R3)
-StartJiffyTimer:
-.if REVISION >= 2
+    ;; Sets CIA 1's timer A to interrupt 60 times a second, from <JIFFY_TIMER_COUNT>, or in 901227-02 and -03 from
+    ;; `JIFFY_TIMER_COUNT_PAL` on a PAL 64 (`PalSystem` not 0); then turns its interrupt on, starts it and pulls the
+    ;; serial bus's CLK, through `StartJiffyInterrupt` in -02 and -03. The tape routines come here when they finish.
+    ;; 901227-01's count is a sixtieth of a second at 1 MHz, so its interrupt comes about 61.4 times a second on an NTSC
+    ;; 64 and 59.1 on a PAL one.
+    ;;
+    ;; Commodore's listings say the last step releases the CLK line, but it jumps to <Serial::PullClock>, which pulls
+    ;; it: the -03 listing jumps to <Serial::ReleaseClock> instead, which would release it, but the -03 chip, like the
+    ;; others, has <Serial::PullClock>'s address.
+    ;; Keeps: X, Y
+    ;; Also: IOKEYS (K64R1, K64R2, K64R3)
+    StartJiffyTimer:
+    .if REVISION >= 2
     lda PalSystem
     beq NtscTimer
     lda #<JIFFY_TIMER_COUNT_PAL
@@ -353,21 +353,21 @@ StartJiffyTimer:
     lda #>JIFFY_TIMER_COUNT_PAL
     jmp SetTimerHigh
 
-;; An NTSC 64's count.
-;; Also: IO010 (K64R2, K64R3)
-NtscTimer:
-.endif
+    ;; An NTSC 64's count.
+    ;; Also: IO010 (K64R2, K64R3)
+    NtscTimer:
+    .endif
     lda #<JIFFY_TIMER_COUNT
     sta Cia1TimerA
     lda #>JIFFY_TIMER_COUNT
-.if REVISION >= 2
+    .if REVISION >= 2
 
-;; The count's high byte.
-;; Also: IO020 (K64R2, K64R3)
-SetTimerHigh:
-.endif
+    ;; The count's high byte.
+    ;; Also: IO020 (K64R2, K64R3)
+    SetTimerHigh:
+    .endif
     sta Cia1TimerAHigh
-.if REVISION = 1
+    .if REVISION = 1
 
     ; Timer A's interrupt on, and the timer started, free-running, keeping the time of day clock's 50 Hz bit.
     lda #CIA_INTERRUPTS_ON | CIA_INTERRUPT_TIMER_A
@@ -377,10 +377,10 @@ SetTimerHigh:
     ora #CIA_TIMER_LOAD | CIA_TIMER_START
     sta Cia1ControlA
     jmp Serial::PullClock           ; pulls CLK, where the listing says it releases it
-.endif
-.if REVISION >= 2
+    .endif
+    .if REVISION >= 2
     jmp StartJiffyInterrupt
-.endif
+    .endif
 .endproc
 
 .endscope
@@ -437,27 +437,27 @@ SetTimerHigh:
     pla
     rts
 
-;; SETMSG's target: sets which messages the kernal prints, and falls into <ReadStatus::ReadIoStatus>.
-;; In: A = the messages: bit 7 the control messages, bit 6 the error messages
-;; Out: MessageMode = A, A = <IoStatus>
-;; Keeps: X, Y
-;; Also: SETMSG (K64R1, K64R2, K64R3)
-SetMessages:
+    ;; SETMSG's target: sets which messages the kernal prints, and falls into <ReadStatus::ReadIoStatus>.
+    ;; In: A = the messages: bit 7 the control messages, bit 6 the error messages
+    ;; Out: MessageMode = A, A = <IoStatus>
+    ;; Keeps: X, Y
+    ;; Also: SETMSG (K64R1, K64R2, K64R3)
+    SetMessages:
     sta MessageMode
 
-;; Returns <IoStatus> in A, through <ReadStatus::SetStatus> with its own bits.
-;; Out: A = <IoStatus>
-;; Keeps: X, Y
-;; Also: READST (K64R1, K64R2, K64R3)
-ReadIoStatus:
+    ;; Returns <IoStatus> in A, through <ReadStatus::SetStatus> with its own bits.
+    ;; Out: A = <IoStatus>
+    ;; Keeps: X, Y
+    ;; Also: READST (K64R1, K64R2, K64R3)
+    ReadIoStatus:
     lda IoStatus
 
-;; Adds A's bits to <IoStatus>: the serial bus, the tape and LOAD report what went wrong here.
-;; In: A = the bits to add
-;; Out: IoStatus = IoStatus or A, A = IoStatus
-;; Keeps: X, Y
-;; Also: UDST (K64R1, K64R2, K64R3)
-SetStatus:
+    ;; Adds A's bits to <IoStatus>: the serial bus, the tape and LOAD report what went wrong here.
+    ;; In: A = the bits to add
+    ;; Out: IoStatus = IoStatus or A, A = IoStatus
+    ;; Keeps: X, Y
+    ;; Also: UDST (K64R1, K64R2, K64R3)
+    SetStatus:
     ora IoStatus
     sta IoStatus
     rts
@@ -494,21 +494,21 @@ SetStatus:
 .proc MemoryTop
     bcc SetTop
 
-;; Reads <MemoryEnd> into X/Y, falling into <MemoryTop::SetTop>, which stores it back (RS-232's OPEN and CLOSE use it
-;; for its buffers).
-;; Out: X/Y = <MemoryEnd>
-;; Keeps: A, carry
-;; Also: GETTOP (K64R1, K64R2, K64R3)
-Read:
+    ;; Reads <MemoryEnd> into X/Y, falling into <MemoryTop::SetTop>, which stores it back (RS-232's OPEN and CLOSE use
+    ;; it for its buffers).
+    ;; Out: X/Y = <MemoryEnd>
+    ;; Keeps: A, carry
+    ;; Also: GETTOP (K64R1, K64R2, K64R3)
+    Read:
     ldx MemoryEnd
     ldy MemoryEnd + 1
 
-;; Sets <MemoryEnd> from X/Y.
-;; In: X/Y = the top of BASIC's RAM, plus one
-;; Out: MemoryEnd = X/Y
-;; Keeps: A, X, Y, carry
-;; Also: SETTOP (K64R1, K64R2, K64R3)
-SetTop:
+    ;; Sets <MemoryEnd> from X/Y.
+    ;; In: X/Y = the top of BASIC's RAM, plus one
+    ;; Out: MemoryEnd = X/Y
+    ;; Keeps: A, X, Y, carry
+    ;; Also: SETTOP (K64R1, K64R2, K64R3)
+    SetTop:
     stx MemoryEnd
     sty MemoryEnd + 1
     rts
@@ -524,9 +524,9 @@ SetTop:
     ldx MemoryStart
     ldy MemoryStart + 1
 
-;; Sets <MemoryStart> from X/Y.
-;; Also: SETBOT (K64R1, K64R2, K64R3)
-SetBottom:
+    ;; Sets <MemoryStart> from X/Y.
+    ;; Also: SETBOT (K64R1, K64R2, K64R3)
+    SetBottom:
     stx MemoryStart
     sty MemoryStart + 1
     rts

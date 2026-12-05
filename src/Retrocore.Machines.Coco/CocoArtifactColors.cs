@@ -9,6 +9,12 @@ namespace Retrocore.Machines.Coco;
 ///  pair of dots, one lit and one dark, shows red or blue, and which is which depends on the phase the VDG's clock
 ///  started in.
 /// </summary>
+/// <remarks>
+///  <para>
+///   On the CoCo 3, the order with <c>$FF98</c>'s burst phase bit clear, in the compatible mode's 256-dot and the
+///   GIME's 256 and 320-dot two-color graphics; the bit swaps it.
+///  </para>
+/// </remarks>
 public enum CocoArtifactColors : byte
 {
     /// <summary>

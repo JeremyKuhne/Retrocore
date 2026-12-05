@@ -610,8 +610,7 @@ internal sealed partial class AssemblyNameResolver
             int id = codes.GetMnemonic(mnemonic);
             matcher = OperandFormMatcher.Get(codes.Description);
             ReadOnlySpan<char> trimmed = text.Trim();
-            if (matcher.IsLiteral(codes, id, trimmed)) { return node.Operand; }
-            if (IsRegisterOnlyOperand(codes, id, trimmed)) { return node.Operand; }
+            if (IsSymbolFreeOperand(codes, matcher, id, trimmed)) { return node.Operand; }
             bitBranch = matcher.HasFieldList(codes, id);
         }
 
@@ -688,9 +687,7 @@ internal sealed partial class AssemblyNameResolver
             int start = references.Start;
             if (node.Kind == AssemblyStatementKind.Section && text[..start].IndexOf(',') < 0) { continue; }
             // A register in its place in some operand pattern, such as X in addr,X or IX in [IX+d], is no symbol.
-            if (instruction && (IsWidthPrefix(text, start, token.Length)
-                || codes?.Postbytes?.IsRegisterToken(text, start, token.Length) == true
-                || (!bitBranch && (matcher?.IsPatternWord(text, start, token.Length) ?? IsIndex(text, start, token.Length)))))
+            if (instruction && IsOperandSyntaxWord(codes, matcher, bitBranch, text, start, token.Length))
             {
                 continue;
             }
@@ -735,6 +732,36 @@ internal sealed partial class AssemblyNameResolver
         if (result is null) { return node.Operand; }
         result.Add(text[copied..].ToString());
         return new(string.Concat(result));
+    }
+
+    /// <summary>
+    ///  Gets whether an instruction operand token belongs to its syntax rather than an expression.
+    /// </summary>
+    /// <param name="codes">The instruction set.</param>
+    /// <param name="mnemonic">The instruction's mnemonic ID.</param>
+    /// <param name="text">The instruction's operand.</param>
+    /// <param name="start">The token's offset in the operand.</param>
+    /// <param name="length">The token's length.</param>
+    /// <returns>Whether the token cannot name a symbol.</returns>
+    internal static bool IsInstructionOperandSyntax(
+        InstructionSet codes, int mnemonic, ReadOnlySpan<char> text, int start, int length)
+    {
+        OperandFormMatcher matcher = OperandFormMatcher.Get(codes.Description);
+        return IsSymbolFreeOperand(codes, matcher, mnemonic, text.Trim())
+            || IsOperandSyntaxWord(codes, matcher, matcher.HasFieldList(codes, mnemonic), text, start, length);
+    }
+
+    private static bool IsSymbolFreeOperand(InstructionSet codes, OperandFormMatcher matcher, int mnemonic, ReadOnlySpan<char> text)
+    {
+        return matcher.IsLiteral(codes, mnemonic, text) || IsRegisterOnlyOperand(codes, mnemonic, text);
+    }
+
+    private static bool IsOperandSyntaxWord(
+        InstructionSet? codes, OperandFormMatcher? matcher, bool fieldList, ReadOnlySpan<char> text, int start, int length)
+    {
+        return IsWidthPrefix(text, start, length)
+            || codes?.Postbytes?.IsRegisterToken(text, start, length) == true
+            || (!fieldList && (matcher?.IsPatternWord(text, start, length) ?? IsIndex(text, start, length)));
     }
 
     private static bool IsIndex(ReadOnlySpan<char> text, int start, int length)

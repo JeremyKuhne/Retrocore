@@ -11,10 +11,10 @@ namespace Retrocore.Debug.Language;
 /// </summary>
 internal static class SourceBibliography
 {
-    private static readonly Lazy<string?> s_sdkBibliography = new(() =>
+    private static readonly Lazy<(string Text, string? Path)?> s_sdkBibliography = new(() =>
     {
         string path = Path.Join(SdkModules.SdkDirectory, "Bibliography.md");
-        return File.Exists(path) ? File.ReadAllText(path) : null;
+        return File.Exists(path) ? (File.ReadAllText(path), path) : null;
     });
 
     /// <summary>
@@ -35,7 +35,7 @@ internal static class SourceBibliography
     /// <returns>The documents.</returns>
     internal static DocumentationBibliography For(string root, IEnumerable<string> members)
     {
-        List<string> texts = [];
+        List<(string Text, string? Path)> texts = [];
         if (s_sdkBibliography.Value is { } sdk) { texts.Add(sdk); }
         HashSet<string> read = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string path in members.Where(member => !string.Equals(member, root, StringComparison.OrdinalIgnoreCase)).Prepend(root))
@@ -50,9 +50,9 @@ internal static class SourceBibliography
             }
 
             files.Reverse();
-            foreach (string file in files.Where(read.Add)) { texts.Add(File.ReadAllText(file)); }
+            foreach (string file in files.Where(read.Add)) { texts.Add((File.ReadAllText(file), file)); }
         }
 
-        return DocumentationBibliography.Parse(texts);
+        return DocumentationBibliography.Read(texts);
     }
 }

@@ -153,29 +153,23 @@ internal sealed partial class DebugSession
     // Target.Peek, made once rather than at every instruction the contracts observe.
     private Func<ushort, byte>? _peek;
 
-    // How often the machine's changed disks are kept in its recovery journal: every 30 seconds, or as
-    // RETROCORE_CHECKPOINT_SECONDS says, as the tests that end a host without stopping it do.
-    private static readonly int s_checkpointMilliseconds =
-        int.TryParse(Environment.GetEnvironmentVariable("RETROCORE_CHECKPOINT_SECONDS"), out int seconds) && seconds > 0
-            ? seconds * 1000
-            : 30_000;
-
-    // How long a checkpoint waits for a drive that is writing to stop, before it takes the disk as it is, marked as
-    // caught mid-write; and how often it looks meanwhile, letting the machine run.
-    private const int IdleWaitMilliseconds = 5000;
-    private const int IdleLookMilliseconds = 50;
-
-    // The machine's recovery journal, when its launch gave a recoveryId, and the timer that checkpoints it.
+    // The machine's recovery journal, when its launch gave a recoveryId, and the checkpoints that keep it.
     private RecoveryJournal? _journal;
 
     // The journal a launch looked at before building its machine, held until the launch takes it or fails.
     private RecoveryJournal? _looked;
-    private Timer? _checkpoints;
-    private readonly Lock _checkpointing = new();
+    private JournalCheckpoints? _checkpoints;
 
-    // Whether a checkpoint is asked for, as the timer or the machine's own eject asks, until one starts after it; and
-    // whether the console last said the journal cannot be written.
-    private int _checkpointWanted;
+    // The launch's recovery id, which names the history of a disk it built.
+    private string? _recoveryId;
+
+    // The file the launch built its disk from, such as hello.s, which the notice of a rebuilt disk names; or null.
+    private string? _builtFrom;
+
+    // The disks the launch built afresh, for the keeper to keep each drive's last run as rebuilt when it changed.
+    private readonly List<IMedium> _launchDisks = [];
+
+    // Whether the console last said the journal cannot be written.
     private bool _journalFailing;
 
     // The run whose worker is running the machine now, under the lock: a stop the worker makes itself, at a
@@ -473,9 +467,16 @@ internal sealed partial class DebugSession
             // The host saves disks, and holds back a changed disk that would leave its drive; the machine does the rest.
             JsonObject? answer = MediaActions.Device(device, action, args, (what, with) => Target.DeviceAction(device, what, with));
             if (answer is null) { Target.DeviceAction(device, action, args); }
+
+            // A disk or tape that went in is kept in the history as it went in.
+            _checkpoints?.History.Look(Target.Devices);
             NotifyDevices();
             return WithAnswer(DevicesBody(), answer);
         }));
+
+        // retro/mediaHistory: a drive's disk's versions, listed or compared, by its id; the history's settings,
+        // { enabled, size }, which apply at once; and clearAll, which empties every medium's history.
+        transport.On("retro/mediaHistory", args => Reply(() => MediaHistoryRequest(Target.Devices, args)));
 
         // retro/speed: the speed running keeps to, from now on: 1, 2, 4 or 8 times the machine's clock, or "max".
         transport.On("retro/speed", args => Reply(() =>
@@ -501,8 +502,12 @@ internal sealed partial class DebugSession
                 return WithAnswer(DevicesBody(), held);
             }
 
+            Action? removed = MediaActions.Removed(ids, Target.Devices, action);
             Target.HardwareAction(id, action, args);
+            removed?.Invoke();
             Invalidate();
+            MediaActions.MachineOf(Target.Devices, _recoveryId);
+            _checkpoints?.History.Look(Target.Devices);
 
             // Putting a SoftCard in or taking it out starts or ends the Z80's thread.
             bool hasCoprocessor = Target.Coprocessor is not null;
@@ -617,6 +622,38 @@ internal sealed partial class DebugSession
         return body;
     }
 
+    /// <summary>
+    ///  Answers <c>retro/mediaHistory</c>, as the debug adapter, the off machine and Retrocore Desktop take it: the
+    ///  history's <c>settings</c>, <c>{ enabled, size }</c>, applied at once; <c>clearAll</c>, which empties every
+    ///  medium's history; and with a drive's <c>id</c>, its disk's versions, or a comparison of two
+    ///  (<see cref="MediaActions.History"/>). Without an id it answers how large the whole history is.
+    /// </summary>
+    /// <param name="devices">The machine's devices.</param>
+    /// <param name="args">The request's arguments.</param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="ArgumentException">There is no such device.</exception>
+    internal static JsonObject MediaHistoryRequest(IReadOnlyList<IDevice> devices, JsonObject args)
+    {
+        MediaHistory.Configure(args.Object("settings"));
+        MediaHistory store = new();
+        JsonObject answer = [];
+        if (args.Bool("clearAll") == true)
+        {
+            answer["cleared"] = store.Clear(medium: null);
+            MediaActions.ForgetHistory(devices);
+        }
+
+        if (args.String("id") is not { } id)
+        {
+            answer["enabled"] = MediaHistory.Enabled;
+            answer["total"] = store.Size(MediaHistory.TargetBytes).ToJson();
+            return answer;
+        }
+
+        IDevice device = devices.FirstOrDefault(device => device.Id == id) ?? throw new ArgumentException($"There is no device '{id}'.");
+        return WithAnswer(answer, MediaActions.History(device, args));
+    }
+
     // The display as the panel draws it, while running or stopped.
     private JsonObject DisplayNow() => Target.DisplayFrame(running: _run is { IsCancellationRequested: false });
 
@@ -698,7 +735,12 @@ internal sealed partial class DebugSession
     private void OpenJournal(JsonObject args)
     {
         _journalFailing = false;
+        MediaHistory.Configure(args.Object("mediaHistory"));
         if (args.String("recoveryId") is not { } id) { return; }
+
+        // A built disk's history is its drive's in this machine, whether or not the session gets the journal.
+        _recoveryId = id;
+        MediaActions.MachineOf(Target.Devices, id);
         RecoveryJournal? looked = _looked;
         _looked = null;
         List<string> problems = [];
@@ -713,7 +755,13 @@ internal sealed partial class DebugSession
             else
             {
                 problems.AddRange(MediaActions.Recover(Target.Devices, _journal));
-                _checkpoints = new(_ => Checkpoint(), state: null, s_checkpointMilliseconds, s_checkpointMilliseconds);
+                RecoveryJournal journal = _journal;
+                _checkpoints = new(journal, take => UnderMachine(journal, take), Kept);
+                _checkpoints.History.Rebuilt = (device, label, version) => Rebuilt(journal, device, label, version);
+                foreach (IMedium disk in _launchDisks) { _checkpoints.History.LaunchBuilt(disk); }
+
+                // The disks and tapes as the launch put them in, the first versions of their history this session.
+                _checkpoints.History.Look(Target.Devices);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -727,84 +775,26 @@ internal sealed partial class DebugSession
         foreach (string problem in problems) { Say(problem); }
     }
 
-    // Keeps the machine's changed disks in its journal: snapshots under the lock, written off the machine's thread. One
-    // checkpoint at a time, from taking its snapshots to committing them, so an older one never commits after a newer;
-    // one asked for while another runs follows it.
-    private void Checkpoint()
+    // Runs a checkpoint's look at the machine under the lock, while the journal is still the machine's and it runs.
+    private List<JournalDisk>? UnderMachine(RecoveryJournal journal, Func<IReadOnlyList<IDevice>, bool, List<JournalDisk>> take)
     {
-        Volatile.Write(ref _checkpointWanted, 1);
-        do
+        List<JournalDisk>? disks = null;
+        Reply(() =>
         {
-            if (!_checkpointing.TryEnter()) { return; }
-            try
+            if (ReferenceEquals(journal, _journal) && _target is not null && !_ended)
             {
-                while (Interlocked.Exchange(ref _checkpointWanted, 0) == 1) { CheckpointOnce(); }
+                bool running = _running is { CanBeCanceled: true, IsCancellationRequested: false };
+                disks = take(_target.Devices, running);
             }
-            finally
-            {
-                _checkpointing.Exit();
-            }
-        }
-        while (Volatile.Read(ref _checkpointWanted) == 1);
+
+            return [];
+        });
+
+        return disks;
     }
 
     // A checkpoint soon, off the machine's thread, as the machine ejects a disk.
-    private void CheckpointSoon() => ThreadPool.QueueUserWorkItem(_ => Checkpoint());
-
-    // One checkpoint. A disk whose drive is writing waits for it to stop, while the machine runs, for up to five
-    // seconds; then, or at once when the machine is stopped, it is taken as it is, marked as caught mid-write. The
-    // disks that can be kept now are committed meanwhile, so a disk the machine ejected waits for no other drive.
-    private void CheckpointOnce()
-    {
-        long deadline = Environment.TickCount64 + IdleWaitMilliseconds;
-        for (bool first = true; ; first = false)
-        {
-            RecoveryJournal? journal = null;
-            List<JournalDisk>? disks = null;
-            try
-            {
-                Reply(() =>
-                {
-                    journal = _journal;
-                    if (journal is not null && _target is not null && !_ended)
-                    {
-                        bool running = _running is { CanBeCanceled: true, IsCancellationRequested: false };
-                        disks = MediaActions.Journal(_target.Devices, journal, idle: running && Environment.TickCount64 < deadline);
-                    }
-
-                    return [];
-                });
-
-                if (journal is null || disks is null) { return; }
-                bool waiting = disks.Any(disk => disk.Waiting);
-                if (first || disks.Any(disk => disk.Snapshot is not null))
-                {
-                    try
-                    {
-                        journal.Commit(disks);
-                    }
-                    finally
-                    {
-                        Kept(journal);
-                    }
-                }
-
-                if (!waiting) { return; }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // The previous commit stands; the next checkpoint tries again, and the drives say they are behind.
-                return;
-            }
-            catch (Exception exception) when (exception is ObjectDisposedException or InvalidOperationException)
-            {
-                // The session is ending or between machines, which keeps the journal itself.
-                return;
-            }
-
-            Thread.Sleep(IdleLookMilliseconds);
-        }
-    }
+    private void CheckpointSoon() => _checkpoints?.Soon();
 
     // After a commit, tells the client how its drives are kept, and says in the console when the journal cannot be
     // written, and when it can again. A checkpoint of a journal closed meanwhile says nothing.
@@ -835,32 +825,66 @@ internal sealed partial class DebugSession
         }
     }
 
-    // Whether the machine ejected a disk the host has not kept yet, which a checkpoint keeps at once.
-    private bool HasEjected()
-    {
-        if (_journal is null || _target is null) { return false; }
-        IReadOnlyList<IDevice> devices = _target.Devices;
-        for (int index = 0; index < devices.Count; index++)
-        {
-            if (devices[index] is IEjectingSlot { HasEjected: true }) { return true; }
-        }
+    // The media in a machine's drives.
+    private static IEnumerable<IMedium> MediaIn(IEnumerable<IDevice> devices) =>
+        devices.OfType<IMediumSlot>().Select(slot => slot.Medium).OfType<IMedium>();
 
-        return false;
-    }
+    // Says that a launch built a drive's disk afresh while the last run's had changes, which the history keeps: in the
+    // console, and to the client as retro/rebuilt, { id, drive, built, source, version, history }, for its notice
+    // with Save Disk As... and Show. The keeper tells it on its own thread, which must not wait for the session's lock
+    // (the session's end holds it while it waits for the keeper), so it is said from the thread pool.
+    private void Rebuilt(RecoveryJournal journal, IDevice device, string label, HistoryVersion version) =>
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try
+            {
+                Reply(() =>
+                {
+                    if (!ReferenceEquals(journal, _journal) || _target is null || _ended) { return []; }
+                    string built = _builtFrom is { } from ? Path.GetFileName(from) : label;
+                    Say($"{device.Info.Name} has a fresh build of {built}. The last run's disk had changes; it is in History.");
+                    Notify("retro/rebuilt", new JsonObject
+                    {
+                        ["id"] = device.Id,
+                        ["drive"] = device.Info.Name,
+                        ["built"] = built,
+                        ["source"] = _builtFrom,
+                        ["version"] = version.Id,
+                        ["history"] = $"{version.Medium:N}",
+                    });
+
+                    return [];
+                });
+            }
+            catch (Exception gone) when (gone is IOException or ObjectDisposedException or InvalidOperationException)
+            {
+                // The client has gone; the history still keeps the last run's disk.
+            }
+        });
+
+    // Whether the machine ejected a disk the host has not kept yet, which a checkpoint keeps at once.
+    private bool HasEjected() => _journal is not null && _target is not null && JournalCheckpoints.HasEjected(_target.Devices);
 
     // Keeps the machine's changed disks one last time and closes its journal as cleanly ended, as the machine stops or
     // another launch replaces it.
     private void CloseJournal()
     {
-        _checkpoints?.Dispose();
+        JournalCheckpoints? checkpoints = _checkpoints;
         _checkpoints = null;
         if (_journal is not { } journal) { return; }
         _journal = null;
         _journalFailing = false;
         try
         {
-            // Every changed disk whole: a checkpoint still being written may drop a snapshot this one would reuse.
-            journal.Commit(_target is null ? [] : MediaActions.Journal(_target.Devices, journal, whole: true), close: true);
+            if (checkpoints is not null)
+            {
+                checkpoints.Close(_target?.Devices);
+            }
+            else
+            {
+                // Every changed disk whole: a checkpoint still being written may drop a snapshot this one would reuse.
+                journal.Commit(_target is null ? [] : MediaActions.Journal(_target.Devices, journal, whole: true), close: true);
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -1035,8 +1059,8 @@ internal sealed partial class DebugSession
     }
 
     // Puts a project target's cards in the machine's slots, as a saved machine's go in: every one must, or the launch
-    // fails naming the target. A Disk II and block storage come with their media from the launch's options, which
-    // a saved machine leaves to the launch, so they cannot be cards.
+    // fails naming the target. A Disk II and the Retrocore Block Controller come with their media from the launch's
+    // options, which a saved machine leaves to the launch, so they cannot be cards.
     private void PutCards(ProjectTarget target, JsonObject cards)
     {
         if (Target.Cards() is null)
@@ -1055,8 +1079,8 @@ internal sealed partial class DebugSession
                     $"{target.Project.File}: target {target.Name}: slot {slot}'s {card} comes with its media from the target's options, such as diskImage, not from its cards.");
             }
 
-            // A slot the options filled with a Disk II or block storage keeps it: a target that wants another card
-            // there, or none, leaves that option out.
+            // A slot the options filled with a Disk II or the Retrocore Block Controller keeps it: a target that wants
+            // another card there, or none, leaves that option out.
             if (current?[slot] is JsonValue held && held.GetValueKind() == JsonValueKind.String && LaunchOwned(held.GetValue<string>()))
             {
                 throw new ProjectException(
@@ -1072,7 +1096,8 @@ internal sealed partial class DebugSession
     }
 
     // The cards a launch's media options put in, which a saved machine and a target's cards leave to the launch.
-    private static bool LaunchOwned(string card) => card.StartsWith("diskII", StringComparison.Ordinal) || card == "blockStorage";
+    private static bool LaunchOwned(string card) =>
+        card.StartsWith("diskII", StringComparison.Ordinal) || card == "blockController";
 
     // A launch that fails before taking the journal it looked at lets it go.
     private JsonObject LaunchHolding(JsonObject args, out bool configured)
@@ -1215,6 +1240,8 @@ internal sealed partial class DebugSession
         }
 
         _devices = null;
+        _builtFrom = null;
+        _launchDisks.Clear();
         _basicVersion = null;
         _basicStatement = null;
         _basicGoal = null;
@@ -1245,8 +1272,8 @@ internal sealed partial class DebugSession
             // A project's target is already built, each of its sources in its own dialect.
             AssemblyDialect? dialect = built is null ? SourceBuild.Dialect(args.String("dialect")) : null;
 
-            // A .cpu Z80 source on a machine with the SoftCard is the Z80's: it loads where the Z80's addresses reach,
-            // and the Z80 takes the bus at its entry. A bare project target is the machine's own CPU's.
+            // A .cpu Z80 or I8080 source on a machine with the SoftCard is the Z80's: it loads where the Z80's
+            // addresses reach, and the Z80 takes the bus at its entry. A bare project target is the machine's own CPU's.
             SoftCardDebugTarget? z80 = null;
             if (sourceFile is not null
                 && Target.Coprocessor is SoftCardDebugTarget softCard
@@ -1263,11 +1290,14 @@ internal sealed partial class DebugSession
                 dialect,
                 Target.Cpu,
                 args.Int("loadAddress") ?? loader.DefaultLoadAddress,
-                args.String("linkerConfiguration"));
+                args.String("linkerConfiguration"),
+                supportedCpus: Target.Coprocessor is { } coprocessor ? [Target.Cpu, coprocessor.Cpu] : [Target.Cpu]);
 
             if (sourceFile is not null && z80 is null && Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
                 LoadOnDosDisk(dosTarget, SourceBuild.Emitted(result), args.Int("entryAddress"), sourceFile);
+                _builtFrom = sourceFile;
+                if (((IMediumSlot)dosTarget.BootDrive).Medium is { } disk) { _launchDisks.Add(disk); }
             }
             else if (booted)
             {
@@ -1301,6 +1331,8 @@ internal sealed partial class DebugSession
             if (Target is Apple2DebugTarget { Dos: not null } dosTarget)
             {
                 LoadOnDosDisk(dosTarget, [(address, File.ReadAllBytes(program))], args.Int("entryAddress"), program);
+                _builtFrom = program;
+                if (((IMediumSlot)dosTarget.BootDrive).Medium is { } disk) { _launchDisks.Add(disk); }
             }
             else if (Target is PetDebugTarget pet && Path.GetExtension(program).Equals(".prg", StringComparison.OrdinalIgnoreCase))
             {
@@ -1340,8 +1372,22 @@ internal sealed partial class DebugSession
         {
             try
             {
+                _builtFrom = built.Media.Image;
+                HashSet<IMedium> before = [with(ReferenceEqualityComparer.Instance), .. MediaIn(Target.Devices)];
                 BootImage(built);
                 _transport?.ThrowIfLaunchCancelled();
+
+                // The disk it booted is kept in the history as built, after the last run's disk if that one changed; a
+                // tape it booted is not a disk the notice speaks of.
+                foreach (IMedium medium in MediaIn(Target.Devices))
+                {
+                    if (!before.Contains(medium) && MediaActions.Source(medium) is null && !MediaActions.IsTape(medium.GetType().Name))
+                    {
+                        _checkpoints?.History.LaunchBuilt(medium);
+                    }
+                }
+
+                _checkpoints?.History.Look(Target.Devices);
             }
             catch (OperationCanceledException)
             {
@@ -2098,8 +2144,8 @@ internal sealed partial class DebugSession
         if (!atBoundary && !cpu.IsIdle) { LeftBoundary(cpu); }
         IDebugTarget? host = cpu is SoftCardDebugTarget && !IsMachineCpu(cpu) ? Target : null;
 
-        // An interrupt's response that fetches no opcode, as on the 6502 and 6809, is not an instruction.
-        bool responding = false;
+        // A held CPU can resume on the last cycle of an interrupt response, which clears IsTakingInterrupt.
+        bool responding = !instruction && !atBoundary && cpu.IsTakingInterrupt;
 
         // Once the 6502 starts an instruction beside the Z80, its line counts the Apple's cycles from there, each as it
         // ends, as the 6502's own steps do; the Z80's line counts the rest of its instruction's T-states (_z80Tail).
@@ -2754,7 +2800,7 @@ internal sealed partial class DebugSession
         body["recovery"] = _journal is not null;
         if (_journal is { } journal)
         {
-            MediaActions.Recovery(body, Target.Devices, journal, TimeSpan.FromMilliseconds(s_checkpointMilliseconds));
+            MediaActions.Recovery(body, Target.Devices, journal, JournalCheckpoints.Interval);
         }
 
         return body;

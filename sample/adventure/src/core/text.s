@@ -10,8 +10,10 @@
 ;; The game's strings are compressed: a byte below <FIRST_TOKEN> is a character, and one from it up is an entry of the
 ;; game's dictionary, which <Printer::WriteEntry> expands.
 
+.include <ascii.inc>
+
 ;; The character that ends a line, in the engine's text and the game's.
-NEW_LINE = $0A
+NEW_LINE = Ascii::LF
 
 ;; The byte that ends each of the game's strings, and each of the engine's.
 STRING_END = 0
@@ -91,7 +93,7 @@ Started:
     jsr SendWord
     jmp Done
 
-NewLine:
+    NewLine:
     jsr SendWord
     lda #0
     sta Spaces
@@ -99,13 +101,13 @@ NewLine:
     jsr Send
     jmp Done
 
-Space:
+    Space:
     jsr SendWord
     lda Spaces
     cmp #LINE_WIDTH
     bcs Done
     inc Spaces
-Done:
+    Done:
     ldx SavedX
     ldy SavedY
     rts
@@ -129,12 +131,12 @@ Done:
     sta Spaces
     lda #NEW_LINE
     jsr Send
-Fits:
+    Fits:
     jsr SendSpaces
 
     ; Then its letters.
     ldy #0
-NextLetter:
+    NextLetter:
     lda Word,y
     jsr Send
     iny
@@ -142,7 +144,7 @@ NextLetter:
     bne NextLetter
     lda #0
     sta Waiting
-Done:
+    Done:
     rts
 .endproc
 
@@ -155,7 +157,7 @@ Done:
     jsr Send
     dec Spaces
     jmp SendSpaces
-Done:
+    Done:
     rts
 .endproc
 
@@ -168,7 +170,7 @@ Done:
     beq LineStart
     inc Column
     rts
-LineStart:
+    LineStart:
     pha
     lda #0
     sta Column
@@ -193,7 +195,7 @@ LineStart:
     beq Done
     lda #NEW_LINE
     jmp Send
-Done:
+    Done:
     rts
 .endproc
 
@@ -213,13 +215,13 @@ Done:
     sta WordPointer
     sty WordPointer + 1
     ldy #0
-NextCharacter:
+    NextCharacter:
     lda (WordPointer),y
     beq Done
     jsr Write
     iny
     bne NextCharacter
-Done:
+    Done:
     rts
 .endproc
 
@@ -237,24 +239,24 @@ Done:
 
     ; Pass the strings before it.
     beq NextByte
-SkipString:
+    SkipString:
     jsr ReadByte
     bne SkipString
     dex
     bne SkipString
 
     ; Then write it.
-NextByte:
+    NextByte:
     jsr ReadByte
     beq Done
     cmp #FIRST_TOKEN
     bcs Entry
     jsr Write
     jmp NextByte
-Entry:
+    Entry:
     jsr WriteEntry
     jmp NextByte
-Done:
+    Done:
     rts
 .endproc
 
@@ -267,7 +269,7 @@ Done:
     inc TextPointer
     bne Read
     inc TextPointer + 1
-Read:
+    Read:
     cmp #STRING_END
     rts
 .endproc
@@ -292,22 +294,22 @@ Read:
     ldy #0
     txa
     beq Found
-SkipEntry:
+    SkipEntry:
     lda (TablePointer),y
     sec
     adc TablePointer
     sta TablePointer
     bcc Skipped
     inc TablePointer + 1
-Skipped:
+    Skipped:
     dex
     bne SkipEntry
 
     ; Then write its characters.
-Found:
+    Found:
     lda (TablePointer),y
     tax
-NextCharacter:
+    NextCharacter:
     iny
     lda (TablePointer),y
     jsr Write
@@ -343,15 +345,15 @@ NextCharacter:
     lda #0
     sbc Number + 1
     sta Number + 1
-Positive:
+    Positive:
     lda #0
     sta Started
 
     ; Each power of ten, from the largest, gives a digit: how many times it can be taken away.
     ldx #0
-NextPower:
+    NextPower:
     ldy #'0'
-TakeAway:
+    TakeAway:
     sec
     lda Number
     sbc Powers,x
@@ -364,7 +366,7 @@ TakeAway:
     sta Number
     iny
     jmp TakeAway
-Digit:
+    Digit:
     pla
 
     ; Leading zeros are left out, but the units digit is always written.
@@ -375,26 +377,26 @@ Digit:
     bne WriteZero
     cpx #(POWER_COUNT - 1) * 2
     bne NextDigit
-WriteZero:
+    WriteZero:
     tya
-WriteDigit:
+    WriteDigit:
     jsr Write
     lda #1
     sta Started
-NextDigit:
+    NextDigit:
     inx
     inx
     cpx #POWER_COUNT * 2
     bne NextPower
     rts
 
-;; The powers of ten a 16-bit number has digits for, from the largest.
-Powers:
+    ;; The powers of ten a 16-bit number has digits for, from the largest.
+    Powers:
     .word 10000, 1000, 100, 10, 1
 
-;; The number of <Powers>.
-POWER_COUNT = 5
-.assert * - Powers = POWER_COUNT * 2, "Powers holds POWER_COUNT words."
+    ;; The number of <Powers>.
+    POWER_COUNT = 5
+    .assert * - Powers = POWER_COUNT * 2, "Powers holds POWER_COUNT words."
 .endproc
 
 .endscope

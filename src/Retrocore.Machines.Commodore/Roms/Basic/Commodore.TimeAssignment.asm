@@ -32,95 +32,97 @@ CLOCK_STRING_LENGTH = 6
     ;; Errors: ILLEGAL QUANTITY if the length is not six, a character other than a space is below `0`, or the byte
     ;;   read for a space is not a digit
     .proc AssignClockString
-    ldy AssignedVariable+1
-    cpy #>ZeroValue
-    bne StoreString
-    jsr Strings::ReleaseFac
-    cmp #CLOCK_STRING_LENGTH
-    .if longLengthError
-        beq Convert
-        jmp IllegalQuantityError
-    .else
-        bne AddClockDigit::ToIllegalQuantity
-    .endif
+        ldy AssignedVariable+1
+        cpy #>ZeroValue
+        bne StoreString
+        jsr Strings::ReleaseFac
+        cmp #CLOCK_STRING_LENGTH
+        .if longLengthError
+            beq Convert
+            jmp IllegalQuantityError
+        .else
+            bne AddClockDigit::ToIllegalQuantity
+        .endif
 
-;; Starts the conversion: a zero <Fac>, and Y = 0, the first digit's offset, which <NextPair> keeps in
-;; <NumberBufferPointer>.
-Convert:
-    ldy #$00
-    sty FacExponent
-    sty FacSign
+        ;; Starts the conversion: a zero <Fac>, and Y = 0, the first digit's offset, which <NextPair> keeps in
+        ;; <NumberBufferPointer>.
+        Convert:
+        ldy #$00
+        sty FacExponent
+        sty FacSign
 
-;; Adds the next two digits to <Fac>, as (<Fac> + first) * 10 + second, and multiplies it by 6 unless it is zero. With
-;; the last multiplication by 10, the clock gets HH * 216000 + MM * 3600 + SS * 60, the time in sixtieths of a second.
-;; Also: TIMELP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-NextPair:
-    sty NumberBufferPointer
-    jsr AddClockDigit
-    jsr Float::MultiplyByTen
-    inc NumberBufferPointer
-    ldy NumberBufferPointer
-    jsr AddClockDigit
-    jsr Float::CopyFacToArg
-    tax
-    beq SkipScale
-    inx
-    txa
-    jsr Float::AddScaledArgAndDouble
+        ;; Adds the next two digits to <Fac>, as (<Fac> + first) * 10 + second, and multiplies it by 6 unless it is
+        ;; zero. With the last multiplication by 10, the clock gets HH * 216000 + MM * 3600 + SS * 60, the time in
+        ;; sixtieths of a second.
+        ;; Also: TIMELP (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        NextPair:
+        sty NumberBufferPointer
+        jsr AddClockDigit
+        jsr Float::MultiplyByTen
+        inc NumberBufferPointer
+        ldy NumberBufferPointer
+        jsr AddClockDigit
+        jsr Float::CopyFacToArg
+        tax
+        beq SkipScale
+        inx
+        txa
+        jsr Float::AddScaledArgAndDouble
 
-;; Counts to six digits; then multiplies the whole value by 10 more, converts <Fac> to an integer and stores the clock.
-;; Also: NOML6 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-SkipScale:
-    ldy NumberBufferPointer
-    iny
-    cpy #CLOCK_STRING_LENGTH
-    bne NextPair
-    jsr Float::MultiplyByTen
-    jsr Float::ToLongInteger
-    .if STANDARD_KERNAL
-        ldx FacMantissa3
-        ldy FacMantissa2
-        lda FacMantissa4
-        jmp KernalSetClock
-    .else
-        ldx #$02
-        sei
+        ;; Counts to six digits; then multiplies the whole value by 10 more, converts <Fac> to an integer and stores the
+        ;; clock.
+        ;; Also: NOML6 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        SkipScale:
+        ldy NumberBufferPointer
+        iny
+        cpy #CLOCK_STRING_LENGTH
+        bne NextPair
+        jsr Float::MultiplyByTen
+        jsr Float::ToLongInteger
+        .if STANDARD_KERNAL
+            ldx FacMantissa3
+            ldy FacMantissa2
+            lda FacMantissa4
+            jmp KernalSetClock
+        .else
+            ldx #$02
+            sei
 
-;; Stores the integer's three low bytes in <JiffyClock>, interrupts off.
-;; Also: TIMEST (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R)
-StoreClock:
-        lda FacMantissa2,x
-        sta JiffyClock,x
-        dex
-        bpl StoreClock
-        cli
-        rts
-    .endif
+            ;; Stores the integer's three low bytes in <JiffyClock>, interrupts off.
+            ;; Also: TIMEST (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R)
+            StoreClock:
+            lda FacMantissa2,x
+            sta JiffyClock,x
+            dex
+            bpl StoreClock
+            cli
+            rts
+        .endif
 
-    ;; Adds the digit at <Pointer1>+Y to <Fac>: any byte from `0` up, counted from `0`
-    ;; (see <AssignClockString>).
-    ;; In: Pointer1 = the string's characters, Y = the digit's offset
-    ;; Errors: ILLEGAL QUANTITY if the character is below `0` and not a space
-    ;; Entry:
-    ;;   ToIllegalQuantity = jumps to <IllegalQuantityError>; the length check branches here where `longLengthError`
-    ;;     is 0
-    ;; Also: TIMNUM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-    .proc AddClockDigit
-    lda (Pointer1),y
-    jsr ClassifyCharacter
-    bcc Digit
+        ;; Adds the digit at <Pointer1>+Y to <Fac>: any byte from `0` up, counted from `0`
+        ;; (see <AssignClockString>).
+        ;; In: Pointer1 = the string's characters, Y = the digit's offset
+        ;; Errors: ILLEGAL QUANTITY if the character is below `0` and not a space
+        ;; Entry:
+        ;;   ToIllegalQuantity = jumps to <IllegalQuantityError>; the length check branches here where `longLengthError`
+        ;;     is 0
+        ;; Also: TIMNUM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+        .proc AddClockDigit
+            lda (Pointer1),y
+            jsr ClassifyCharacter
+            bcc Digit
 
-;; Jumps to <IllegalQuantityError>.
-;; Also: FCERR2 (M6502, CBM4S79, HV2, HV4, HV4R, BV20, BC64)
-ToIllegalQuantity:
-    jmp IllegalQuantityError
+            ;; Jumps to <IllegalQuantityError>.
+            ;; Also: FCERR2 (M6502, CBM4S79, HV2, HV4, HV4R, BV20, BC64)
+            ToIllegalQuantity:
+            jmp IllegalQuantityError
 
-;; A digit, or any byte above it: subtracts the character `0` (the operand is one less, since the carry is clear)
-;; and adds the value with <Float::AddSignedByte>.
-;; Also: GOTNUM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
-Digit:
-    sbc #('0'-1)
-    jmp Float::AddSignedByte
-    .endproc
+            ;; A digit, or any byte above it: subtracts the character `0` (the operand is one less, since the carry is
+            ;; clear) and adds the value with <Float::AddSignedByte>.
+            ;; Also: GOTNUM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
+            Digit:
+            sbc #('0'-1)
+            jmp Float::AddSignedByte
+        .endproc
     .endproc
 .endmacro

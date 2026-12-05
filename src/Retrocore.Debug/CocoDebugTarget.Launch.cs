@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coco;
+using Retrocore.Media;
 using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
 
@@ -19,8 +20,10 @@ internal sealed partial class CocoDebugTarget
     ///  <para>
     ///   The ROMs are the dumps in <c>romDirectory</c> (or <c>RETROCORE_COCO_ROMS</c>) under MAME's names, such as
     ///   <c>bas12.rom</c>, <c>extbas11.rom</c>, <c>coco3.rom</c> and <c>disk11.rom</c>, in the directory or its
-    ///   <c>coco</c>, <c>coco2b</c>, <c>coco3</c> and <c>coco_fdc</c> folders. Without either, or with either blank,
-    ///   every model's ROMs are built from the SDK's sources.
+    ///   <c>coco</c>, <c>coco2b</c>, <c>coco3</c>, <c>coco_fdc</c> and <c>coco_rs232</c> folders. Without either, or with either blank,
+    ///   every model's ROMs are built from the SDK's sources. With <c>rs232Pak</c>, the pak's terminal ROM is fitted
+    ///   when its dump, <c>deluxe_rs-232_program_pak_1983_26-2226_tandy.rom</c>, is there too (or in a
+    ///   <c>coco_rs232</c> folder); the SDK has no source for it, so without the dump the pak has no ROM.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -53,13 +56,26 @@ internal sealed partial class CocoDebugTarget
             _ => throw new ArgumentException("monitor must be composite or rgb.")
         };
 
+        CocoGimeRevision gime = (args.String("gime") ?? "1986") switch
+        {
+            "1986" => CocoGimeRevision.Gime1986,
+            "1987" => CocoGimeRevision.Gime1987,
+            _ => throw new ArgumentException("gime must be 1986 or 1987.")
+        };
+
+        if (gime != CocoGimeRevision.Gime1986 && model != CocoModel.Coco3)
+        {
+            throw new ArgumentException("gime is a CoCo 3 option.");
+        }
+
         CocoConfiguration configuration = new()
         {
             Model = model,
             RamKilobytes = args.Int("ramKilobytes"),
             LowercaseVdg = args.Bool("lowercase") ?? false,
             ArtifactColors = artifacts,
-            RgbMonitor = rgb
+            RgbMonitor = rgb,
+            GimeRevision = gime
         };
 
         // A blank romDirectory, as ${env:RETROCORE_COCO_ROMS} gives when it is not set, names no dumps.
@@ -99,7 +115,7 @@ internal sealed partial class CocoDebugTarget
                 disk = new(CocoSdkModules.AssembleDiskBasic(Path.Join(sdk, "DiskBasic.asm"), version).Sections[0].Bytes.Span);
             }
 
-            CocoDebugTarget sdkTarget = Finish(args, configuration, roms, disk, disks);
+            CocoDebugTarget sdkTarget = Finish(args, configuration, roms, disk, disks, rs232Rom: null);
             sdkTarget.SdkRoms = true;
             return sdkTarget;
         }
@@ -118,7 +134,8 @@ internal sealed partial class CocoDebugTarget
             throw new ArgumentException($"{exception.FileName} is missing; romDirectory needs the Color Computer ROM dumps.");
         }
 
-        return Finish(args, configuration, roms, disk, disks);
+        byte[]? rs232Rom = args.Bool("rs232Pak") ?? false ? CocoRoms.LoadRs232Pak(directory) : null;
+        return Finish(args, configuration, roms, disk, disks, rs232Rom);
     }
 
     // Builds the machine and puts in the media the launch names.
@@ -127,7 +144,8 @@ internal sealed partial class CocoDebugTarget
         CocoConfiguration configuration,
         CocoRoms roms,
         CocoDiskController? disk,
-        string?[] disks)
+        string?[] disks,
+        byte[]? rs232Rom)
     {
         CocoMachine machine = new(configuration, roms, disk);
         CocoDebugTarget target = new(machine) { FastCassette = args.Bool("fastCassette") ?? true };
@@ -137,6 +155,17 @@ internal sealed partial class CocoDebugTarget
             machine.Bus.Cartridge = new(File.ReadAllBytes(Path.GetFullPath(cartridge)), args.Bool("autostart") ?? true);
         }
 
+        machine.Bus.SerialPort.Cable = (args.String("serialCable") ?? "printer") switch
+        {
+            "printer" => CocoSerialCable.Printer,
+            "line" => CocoSerialCable.Line,
+            _ => throw new ArgumentException("serialCable must be printer or line.")
+        };
+
+        int baud = args.Int("serialBaud") ?? CocoSerialPort.DefaultBaudRate;
+        if (baud is < 50 or > 19_200) { throw new ArgumentException("serialBaud must be 50 to 19200."); }
+        machine.Bus.SerialPort.BaudRate = baud;
+        if (args.Bool("rs232Pak") ?? false) { machine.Bus.Rs232Pak = new(rs232Rom); }
         if (args.String("cassette") is { } cassette) { target.Insert(cassette); }
         if (disks.Length > WesternDigitalFloppyDiskController.DriveCount)
         {
@@ -177,11 +206,14 @@ internal sealed partial class CocoDebugTarget
                 Insert(path ?? throw new ArgumentException("path is required."));
                 break;
             case (CocoCassetteDrive cassette, "record"):
-                // The recording's file is written blank first, so a bad path leaves the tape in the recorder.
+                // The recording's file is written blank first, so a bad path leaves the tape in the recorder. A .wav
+                // path takes the recording as the sound it plays; any other as .cas.
                 CassetteImage blank = new();
-                string full = TapeMedia.Record(path, blank, new CassetteCodec());
+                bool wave = string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase);
+                IImageCodec codec = wave ? new CocoTapeCodec(WaveTapeCodec.Name) : new CassetteCodec();
+                string full = TapeMedia.Record(path, blank, codec);
                 cassette.Eject();
-                cassette.Record(blank, full);
+                cassette.Record(blank, full, codec.Format);
                 break;
             case (CocoCassetteDrive cassette, "eject"):
                 cassette.Eject();
@@ -251,10 +283,22 @@ internal sealed partial class CocoDebugTarget
 
     private IReadOnlyList<FloppyDrive> Drives => _machine.Bus.DiskController?.Drives ?? [];
 
-    // The tape is read before the one in the recorder comes out, so a file that cannot be read leaves it in.
+    // The tape is read before the one in the recorder comes out, so a file that cannot be read leaves it in. A WAV
+    // file, whatever its name, is a recording, played as sound; anything else is a .cas tape.
     private void Insert(string path)
     {
-        (CassetteImage tape, string full) = TapeMedia.ReadCassette(path);
+        string full = Path.GetFullPath(path);
+        byte[] bytes = File.ReadAllBytes(full);
+        if (WaveFile.IsWave(bytes))
+        {
+            WaveTape recording = new(bytes);
+            MediaActions.Register(recording, full, new WaveTapeCodec(), bytes);
+            _machine.Cassette.Eject();
+            _machine.Cassette.Play(recording, full);
+            return;
+        }
+
+        (CassetteImage tape, full) = TapeMedia.ReadCassette(full);
         _machine.Cassette.Eject();
         _machine.Cassette.Play(tape, full);
     }

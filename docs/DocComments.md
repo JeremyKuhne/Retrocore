@@ -269,7 +269,11 @@ CharacterOut = $FDED
   the bibliography (`COUT (A2RM78, A2RM79)`). A definition may have several names.
 - **The bibliography** is the table in [Bibliography.md](Bibliography.md), which the SDK ships. A
   `Bibliography.md` in a source's folder, or any folder above it, adds documents of its own or replaces a key.
-  Hover shows each key's title, publisher and year.
+  The citing file's nearest bibliography takes precedence.
+  Hover on a definition lists the historical names without citations. In the source comment, hover on a key
+  for an **Open bibliography** link to the cited row in VS Code's Markdown Preview. Go to Definition opens
+  the same row in the Markdown source. If Markdown Preview scroll synchronization is disabled, the link
+  also opens the Markdown source at that row.
 - **The assembler** reads `Also:` sections and resolves an old name to its definition wherever no symbol has
   that name, so a listing typed in from a book (`jsr COUT`) assembles. A definition of the same name wins. An
   old name that two definitions in the assembly give is an error where code uses it, naming both. Old names are
@@ -396,7 +400,7 @@ repository root.
 | --- | --- |
 | `NAME` | A symbol, macro or definition (4.3) |
 | `Scope::NAME`, `::NAME` | A qualified symbol, as the assembler resolves it |
-| `Module:NAME` | A symbol in a named SDK module, from its root file's name: `Monitor:COUT`, `Firmware:B_FUNC`, `AppleSoft:CHRGET`, `Slot7:Slot7Driver`, `Level2:READY` |
+| `Module:NAME` | A symbol in a named SDK module, from its root file's name: `Monitor:COUT`, `Firmware:B_FUNC`, `AppleSoft:CHRGET`, `BlockController:BlockControllerDriver`, `Level2:READY` |
 | `$F800` | The documented label at that address, in the topic's model and memory area |
 | `NAME@Original`, `NAME@Enhanced` | That model's version of a name that differs between models |
 | `NAME#Section` | A section of a topic: `<PLOT#Keeps>` |
@@ -479,21 +483,32 @@ broken link.
   its Keeps: promise** exception filter in VS Code's Breakpoints view also stops; its hover explains it. The
   filter is listed only when some loaded source has a `Keeps:` section and `checkContracts` is not `off`.
 - **`Uses:`** is checked the same way when the launch option `checkUses` is true: a change to `A`, `X` or
-  `Y` (on the 6502), `A`, `B`, `C`, `D`, `E`, `H`, `L`, `IX` or `IY` (on the Z80), `A`, `B`, `X`, `Y` or `U`
-  (on the 6809), or `A`, `B`, `C`, `D`, `E`, `H` or `L` (on the 8080 and 8085) that the routine's `Uses:`,
-  `Out:` and `Keeps:` sections don't mention is reported.
+  `Y` (on the 6502), `A`, `B`, `C`, `D`, `E`, `H`, `L`, `IX` or `IY` (on the Z80), `A`, `B` or `X` (on the
+  6800), `A`, `B`, `X`, `Y` or `U` (on the 6809), or `A`, `B`, `C`, `D`, `E`, `H` or `L` (on the 8080 and 8085)
+  that the routine's `Uses:`, `Out:` and `Keeps:` sections don't mention is reported.
 - **Static contract analysis** ([`AnalysisContracts`](../src/Retrocore.Assembler/Assembler/AnalysisContracts.cs))
   also checks documented `Keeps:` and `Uses:` register contracts across an assembled program's control-flow paths
   without running the machine, using the instruction effects in each CPU's ISA description. The language server
   runs it after the other checks, off the edit path, and reports what it finds under `keeps`, `uses`,
   `never-taken` and `unreachable` below ([StaticAnalysis.md](backlog/StaticAnalysis.md#in-the-editor)).
+  An MC6800 indexed write whose X value cannot be established may change any assembled byte not mapped as ROM.
+  An unknown indexed call or jump, or a change to executable bytes or hardware vectors, may lead to a new writer,
+  so affected routines are left unverified. Hardware vectors are sensitive even when their initial bytes are absent;
+  the scan follows defined targets, including byte-emitted handlers, and treats conflicting vector or reachable
+  instruction overlays as ambiguous. Unobserved transfers do not establish fixed branch conditions or limit an
+  entry to its known callers. A path into code assembled for a different CPU is not followed, but compatible stores
+  there can still mark a routine as patched; shared MC6800/MC6809 direct encodings account for the 6809's direct
+  page. For MC6800 code, reaching a foreign-CPU path leaves writable code unverified.
 - **The lint** (language server) checks:
   - section names and entries against section 2.1, and registers and flags against the routine's CPU
     (section 2.2);
   - `{references}`, links and `Inherit:` targets;
   - that `Entry:` labels lie inside the routine;
   - that each `;;` block sits directly above a definition it can document (section 1.2);
-  - uses of a definition with a `Deprecated:` section, at each use;
+  - uses of a definition with a `Deprecated:` section, at each use; mnemonics, register operands, and
+    section names are not symbol uses, even if a deprecated or historical name has the same spelling.
+    Name-use diagnostics also skip lines known to be inactive in the build and definition tests such as
+    `.defined(OLD_NAME)` and `.ifdef OLD_NAME`, where the spelling being tested matters;
   - `Also:` items: their form, that their keys are in the bibliography, and that an old name is not also a
     definition or another definition's old name; in a macro's body, that the build doesn't define it more than once
     and its name doesn't differ by expansion (section 2.4); and, as information with a quick fix, each use of an
@@ -513,8 +528,8 @@ broken link.
   | `trailing-doc` | A trailing `;;` comment, which goes above the definition instead (a type's member may have one). |
   | `label-alone` | A label sharing its line with code. |
   | `address-name` | A name that is only an address, such as `L_F8C2`. |
-  | `column-zero` | A definition, label or block directive not at column 0. |
-  | `indent` | Instructions and data not 4 columns in; a macro's body not one level in per block; a type's members not one level in, or a nested type's not one more. |
+  | `column-zero` | A definition, label or block directive outside a routine not at column 0. |
+  | `indent` | Instructions and data not 4 columns in; a routine's lines, labels included, not one level in from its `.proc`; a macro's body not one level in per block; a type's members not one level in, or a nested type's not one more. |
   | `comment-indent` | A comment not indented like the code it describes. |
   | `unlinked-name` | Prose naming a documented definition without a link. |
   | `link` | A link to no definition, file or address. |

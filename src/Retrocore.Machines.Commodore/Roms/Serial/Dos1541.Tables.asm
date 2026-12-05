@@ -205,9 +205,9 @@ UpperRomChecksum:
     txa
     ldx #$05
 
-;; Five counts.
-;; Also: SLOWE (D1541)
-Wait:
+    ;; Five counts.
+    ;; Also: SLOWE (D1541)
+    Wait:
     dex
     bne Wait
     tax
@@ -235,9 +235,9 @@ Wait:
     sbc #'+'
     bne Reinitialize
 
-;; <SerialNoDelay> = A.
-;; Also: NNMI10 (D1541)
-SetSpeed:
+    ;; <SerialNoDelay> = A.
+    ;; Also: NNMI10 (D1541)
+    SetSpeed:
     sta SerialNoDelay
     rts
 .endproc

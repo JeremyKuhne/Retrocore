@@ -72,18 +72,18 @@
 ;; It doesn't return: it ends at DOS's cold start, <ColdStart>, in the moved copy.
 ;; Also: DOSREL (DOS33, DOS31), DR0 (DOS33, DOS31)
 .proc RelocateDos
-.assert * = ImageStart + 3, "RelocateDos follows ImageStart's JMP, at $1B03."
+    .assert * = ImageStart + 3, "RelocateDos follows ImageStart's JMP, at $1B03."
     .using Relocator
 
-;; The relocator's copy of the byte under test while it looks for the top of RAM.
-;;
-;; It exclusive-ors the first byte of each page with each value from 0 to 255 in turn and does the same to
-;; this copy; the page is RAM only if the two always agree. Apple's listing calls it LOC1, a name the Monitor
-;; gives another byte.
-TestCopy = LowResBase
+    ;; The relocator's copy of the byte under test while it looks for the top of RAM.
+    ;;
+    ;; It exclusive-ors the first byte of each page with each value from 0 to 255 in turn and does the same to
+    ;; this copy; the page is RAM only if the two always agree. Apple's listing calls it LOC1, a name the Monitor
+    ;; gives another byte.
+    TestCopy = LowResBase
 
-;; Where the code-range pass keeps its place in <Relocator::CodeRanges> while <DecodeOpcode> uses X.
-RangeIndex = FileManager::Scratch1
+    ;; Where the code-range pass keeps its place in <Relocator::CodeRanges> while <DecodeOpcode> uses X.
+    RangeIndex = FileManager::Scratch1
 
     ; From the page at $BF00 down. X stays 0, so (WorkPointer,x) is the byte WorkPointer points at.
     lda #$BF
@@ -91,17 +91,17 @@ RangeIndex = FileManager::Scratch1
     ldx #0
     stx WorkPointer
 
-;; Also: DR0A (DOS33)
-TestPage:
+    ;; Also: DR0A (DOS33)
+    TestPage:
     ldy #0
 
-;; Also: DR1B (DOS33, DOS31)
-LoadTestByte:
+    ;; Also: DR1B (DOS33, DOS31)
+    LoadTestByte:
     lda (WorkPointer,x)
     sta TestCopy
 
-;; Also: DR1 (DOS33, DOS31)
-TestValue:
+    ;; Also: DR1 (DOS33, DOS31)
+    TestValue:
     tya
     eor TestCopy
     sta TestCopy
@@ -114,17 +114,17 @@ TestValue:
     bne TestValue
     beq CheckMirror                 ; always: all 256 passed, Y = 0
 
-;; Also: DR1A (DOS33, DOS31)
-NotRam:
+    ;; Also: DR1A (DOS33, DOS31)
+    NotRam:
     dec WorkPointer+1
     bne TestPage
 
-; Some memory answers at two addresses 8K apart, so the page found may be the same RAM as the page 8K below it (bit
-; 5 of the page number clear). The same test again, now writing below and reading at the page found: if every write
-; shows up there, the two are one, and the top of memory is the lower page. Y is 0.
+    ; Some memory answers at two addresses 8K apart, so the page found may be the same RAM as the page 8K below it (bit
+    ; 5 of the page number clear). The same test again, now writing below and reading at the page found: if every write
+    ; shows up there, the two are one, and the top of memory is the lower page. Y is 0.
 
-;; Also: DR2 (DOS33, DOS31)
-CheckMirror:
+    ;; Also: DR2 (DOS33, DOS31)
+    CheckMirror:
     lda WorkPointer+1
     and #$DF
     sta FilePointer+1
@@ -133,8 +133,8 @@ CheckMirror:
     pha                             ; the lower page's byte, to put back
     sta TestCopy
 
-;; Also: DR2A (DOS33)
-MirrorValue:
+    ;; Also: DR2A (DOS33)
+    MirrorValue:
     tya
     eor TestCopy
     sta TestCopy
@@ -149,17 +149,17 @@ MirrorValue:
     pla
     jmp SetPages
 
-;; Also: DR2B (DOS33)
-Separate:
+    ;; Also: DR2B (DOS33)
+    Separate:
     pla
     sta (FilePointer,x)
     ldy WorkPointer+1
 
-; Y is the top page of RAM. DOS ends just above it (NewEndPage), starts DosPages pages lower (NewFirstPage), and
-; moves by PageOffset pages. With RAM to $3FFF PageOffset is 0: DOS is already in place and starts where it is.
+    ; Y is the top page of RAM. DOS ends just above it (NewEndPage), starts DosPages pages lower (NewFirstPage), and
+    ; moves by PageOffset pages. With RAM to $3FFF PageOffset is 0: DOS is already in place and starts where it is.
 
-;; Also: DR2C (DOS33)
-SetPages:
+    ;; Also: DR2C (DOS33)
+    SetPages:
     iny
     sty a:NewEndPage
     sec
@@ -188,16 +188,16 @@ SetPages:
     ldx #0
     stx WorkPointer
 
-;; Also: DR3 (DOS33, DOS31)
-NextAddressRange:
+    ;; Also: DR3 (DOS33, DOS31)
+    NextAddressRange:
     lda a:AddressRanges+1+RelocationRange::START,x
     tay
     lda a:AddressRanges+1+RelocationRange::START+1,x
     sta WorkPointer+1
     jmp NextAddress                 ; step to the first address's high byte
 
-;; Also: DR4 (DOS33, DOS31)
-AdjustAddress:
+    ;; Also: DR4 (DOS33, DOS31)
+    AdjustAddress:
     clc
     lda (WorkPointer),y
     adc a:PageOffset
@@ -206,14 +206,14 @@ AdjustAddress:
     bne NextAddress
     inc WorkPointer+1
 
-;; Also: DR5 (DOS33, DOS31)
-NextAddress:
+    ;; Also: DR5 (DOS33, DOS31)
+    NextAddress:
     iny
     bne CheckRangeEnd
     inc WorkPointer+1
 
-;; Also: DR6 (DOS33, DOS31)
-CheckRangeEnd:
+    ;; Also: DR6 (DOS33, DOS31)
+    CheckRangeEnd:
     lda WorkPointer+1
     cmp a:AddressRanges+1+RelocationRange::END+1,x
     bcc AdjustAddress
@@ -233,16 +233,16 @@ CheckRangeEnd:
     ; walk falls out of step.
     ldx #0
 
-;; Also: DR7 (DOS33, DOS31)
-NextCodeRange:
+    ;; Also: DR7 (DOS33, DOS31)
+    NextCodeRange:
     stx a:RangeIndex                ; DecodeOpcode changes X
     lda a:CodeRanges+1+RelocationRange::START,x
     sta WorkPointer
     lda a:CodeRanges+1+RelocationRange::START+1,x
     sta WorkPointer+1
 
-;; Also: DR8 (DOS33, DOS31)
-NextInstruction:
+    ;; Also: DR8 (DOS33, DOS31)
+    NextInstruction:
     ldx #0
     lda (WorkPointer,x)
     jsr DecodeOpcode
@@ -257,8 +257,8 @@ NextInstruction:
     adc a:PageOffset                ; the carry is clear: the BCS wasn't taken
     sta (WorkPointer),y
 
-;; Also: DR9 (DOS33, DOS31)
-SkipInstruction:
+    ;; Also: DR9 (DOS33, DOS31)
+    SkipInstruction:
     sec                             ; past the instruction: OperandLength + 1 bytes
     lda OperandLength
     adc WorkPointer
@@ -292,8 +292,8 @@ SkipInstruction:
     sta FilePointer
     tay
 
-;; Also: DR10 (DOS33, DOS31)
-CopyByte:
+    ;; Also: DR10 (DOS33, DOS31)
+    CopyByte:
     lda (WorkPointer),y
     sta (FilePointer),y
     iny
@@ -304,11 +304,11 @@ CopyByte:
     dec FilePointer+1
     bne CopyByte
 
-; Starts DOS. The second JMP of VectorImage, a JMP to ColdStart, is still in the old copy of DOS; its address was
-; adjusted with the rest, so it goes to the cold start in the new copy.
+    ; Starts DOS. The second JMP of VectorImage, a JMP to ColdStart, is still in the old copy of DOS; its address was
+    ; adjusted with the rest, so it goes to the cold start in the new copy.
 
-;; Also: DR11 (DOS33, DOS31)
-StartDos:
+    ;; Also: DR11 (DOS33, DOS31)
+    StartDos:
     jmp VectorImage+DosColdStartJump-DosWarmStartJump
 .endproc
 

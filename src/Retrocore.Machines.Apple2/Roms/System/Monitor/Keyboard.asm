@@ -19,20 +19,20 @@ FLASHING = %01000000
 ;; Out: A = the key, with its high bit set
 ;; Also: RDKEY (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ReadKey
-.assert * = $FD0C, "ReadKey must stay at $FD0C."
-.if ENHANCED
+    .assert * = $FD0C, "ReadKey must stay at $FD0C."
+    .if ENHANCED
     ldy #FIRMWARE_READ_KEY
     bne ToFirmware
 
     ; Not reached.
     jmp Hook
 
-;; Calls the firmware function in Y.
-ToFirmware:
+    ;; Calls the firmware function in Y.
+    ToFirmware:
     jsr CallFirmware
     nop
     nop
-.else
+    .else
     ; The input routine gets the character in A and the cursor's column in Y.
     ldy CursorColumn
     lda (TextBase),y
@@ -41,11 +41,11 @@ ToFirmware:
     ora #FLASHING
     sta (TextBase),y
     pla
-.endif
+    .endif
 
-;; Reads the key through the input hook.
-;; Also: RDKEYHOOK (UNKN)
-Hook:
+    ;; Reads the key through the input hook.
+    ;; Also: RDKEYHOOK (UNKN)
+    Hook:
     jmp (InputHook)
 .endproc
 .if MONITOR = MONITOR_IIE
@@ -61,12 +61,12 @@ Hook:
 ;;     <Escape::ReadEscapeKey> branch here too
 ;; Also: KEYIN (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc KeyboardIn
-.assert * = $FD1B, "KeyboardIn must stay at $FD1B."
+    .assert * = $FD1B, "KeyboardIn must stay at $FD1B."
     ldy #FIRMWARE_KEYBOARD_IN
 
-;; Goes to the firmware function in Y; on the Enhanced IIe, <ClearLineFrom> and <Escape::ReadEscapeKey> branch here
-;; too.
-ToFirmware:
+    ;; Goes to the firmware function in Y; on the Enhanced IIe, <ClearLineFrom> and <Escape::ReadEscapeKey> branch here
+    ;; too.
+    ToFirmware:
     jmp CallFirmware
 
     ; Unused.
@@ -83,14 +83,14 @@ ToFirmware:
 ;; Out: A = the key
 ;; Also: RDESC (IIEROM82, IIETRM85)
 .proc ReadEscapeKey
-.assert * = $FD21, "Escape::ReadEscapeKey must stay at $FD21."
+    .assert * = $FD21, "Escape::ReadEscapeKey must stay at $FD21."
     jsr ReadKey
     ldy #FIRMWARE_ESCAPE_KEY
-.if ENHANCED
+    .if ENHANCED
     bne KeyboardIn::ToFirmware
-.else
+    .else
     jmp CallFirmware
-.endif
+    .endif
 .endproc
 .if ENHANCED
 
@@ -99,7 +99,7 @@ ToFirmware:
 ;; At $FD28.
 ;; Out: A = the key
 .proc ReadKeyAllowEscape
-.assert * = $FD28, "Escape::ReadKeyAllowEscape must stay at $FD28."
+    .assert * = $FD28, "Escape::ReadKeyAllowEscape must stay at $FD28."
     lsr ExpansionRomSlot
     jmp ReadKey
 
@@ -118,12 +118,12 @@ ToFirmware:
 ;;   PullStatus = returns with the saved status, the ROM left as it is; the firmware jumps here too
 ;; Also: SLOTRTN (UNKN), FUNCEXIT (IIEROM82)
 .proc SlotRomReturn
-.assert * = $FD29, "SlotRomReturn must stay at $FD29."
+    .assert * = $FD29, "SlotRomReturn must stay at $FD29."
     sta InternalCxRomOff
 
-;; Returns with the saved status, the ROM left as it is; the firmware jumps here too.
-PullStatus:
-.assert * = $FD2C, "SlotRomReturn::PullStatus must stay at $FD2C."
+    ;; Returns with the saved status, the ROM left as it is; the firmware jumps here too.
+    PullStatus:
+    .assert * = $FD2C, "SlotRomReturn::PullStatus must stay at $FD2C."
     plp
     rts
 
@@ -142,14 +142,14 @@ PullStatus:
 ;; Keeps: X, Y
 ;; Also: KEYIN (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc KeyboardIn
-.assert * = $FD1B, "KeyboardIn must stay at $FD1B."
+    .assert * = $FD1B, "KeyboardIn must stay at $FD1B."
     inc RandomSeed
     bne Check
     inc RandomSeedHigh
 
-;; Waits until a key is typed.
-;; Also: KEYIN2 (A2RM78, A2RM79)
-Check:
+    ;; Waits until a key is typed.
+    ;; Also: KEYIN2 (A2RM78, A2RM79)
+    Check:
     bit Keyboard
     bpl KeyboardIn
 
@@ -171,18 +171,18 @@ Check:
 ;; the arrow keys.
 ;; Also: ESC (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc Sequence
-.assert * = $FD2F, "Escape::Sequence must stay at $FD2F."
-.if MONITOR = MONITOR_IIE
+    .assert * = $FD2F, "Escape::Sequence must stay at $FD2F."
+    .if MONITOR = MONITOR_IIE
     jsr ReadEscapeKey
-.else
+    .else
     jsr ReadKey
-.endif
-.if MONITOR = MONITOR_II
+    .endif
+    .if MONITOR = MONITOR_II
     jsr Command
-.else
+    .else
     jsr Escape::NextKey
-.endif
-; Falls into ReadCharacter.
+    .endif
+    ; Falls into ReadCharacter.
 .endproc
 
 .endscope
@@ -194,12 +194,12 @@ Check:
 ;; Out: A = the character
 ;; Also: RDCHAR (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ReadCharacter
-.assert * = $FD35, "ReadCharacter must stay at $FD35."
-.if ENHANCED
+    .assert * = $FD35, "ReadCharacter must stay at $FD35."
+    .if ENHANCED
     jsr Escape::ReadKeyAllowEscape
-.else
+    .else
     jsr ReadKey
-.endif
+    .endif
     ; ESC: the compare, equal, leaves the carry set, as Escape::Command needs.
     cmp #KEY_ESCAPE
     beq Escape::Sequence

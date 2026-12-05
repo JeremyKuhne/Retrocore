@@ -40,7 +40,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.match(runChoices(machine("trs80-model1-level1")).find(choice => choice.kind === "basic")?.detail ?? "", /Level I BASIC/);
     assert.deepEqual(kinds("apple1"), ["machine", "source", "program", "basic", "tape"], "the Apple-1 loads BASIC, and has no disks");
     assert.deepEqual(kinds("coco2"), ["machine", "source", "program", "basic", "disk", "tape"]);
-    assert.deepEqual(kinds("coco3"), ["machine", "source", "program", "disk", "tape"], "the CoCo 3's BASIC files do not launch yet");
+    assert.deepEqual(kinds("coco3"), ["machine", "source", "program", "basic", "disk", "tape"], "the CoCo 3 runs Color BASIC files on Super Extended BASIC");
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "disk"], "an Altair disk boots through DBL; a tape needs a bootstrap keyed in first");
     assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "tape"], "the Model 100 runs its BASIC files and plays WAV tapes; its disk drive comes later");
     assert.deepEqual(kinds("pet2001-basic2"), ["machine", "source", "program", "basic", "tape"], "the PET has tapes and no disks");
@@ -61,7 +61,14 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.match(vic20.find(choice => choice.kind === "cartridge")?.detail ?? "", /expansion port/);
     assert.match(vic20.find(choice => choice.kind === "disk")?.detail ?? "", /1541/);
     assert.match(vic20.find(choice => choice.kind === "tape")?.detail ?? "", /Datasette/);
-    assert.deepEqual(kinds("c64"), ["machine", "source", "program", "basic"]);
+    assert.deepEqual(kinds("c64"), ["machine", "source", "program", "basic", "cartridge", "disk", "tape"]);
+    assert.equal(runChoices(machine("c64")).find(choice => choice.kind === "tape")?.detail, "Puts it in the Datasette, with PLAY down");
+    assert.match(runChoices(machine("c64")).find(choice => choice.kind === "cartridge")?.detail ?? "", /expansion port/);
+    const cartridge = setupConfiguration({ machineId: "c64", kind: "cartridge", path: "game.crt", options: {} });
+    assert.equal(cartridge.cartridge, "game.crt");
+    assert.equal(cartridge.basicCartridge, undefined, "the 64's BASIC stays in its own ROM beside a cartridge");
+    assert.equal(setupConfiguration({ machineId: "c64", kind: "tape", path: "game.tap", options: {} }).cassette, "game.tap");
+    assert.equal(runChoices(machine("c64")).find(choice => choice.kind === "disk")?.detail, "Puts it in a 1541 on the serial bus as device 8");
     assert.match(runChoices(machine("c64")).find(choice => choice.kind === "basic")?.detail ?? "", /Commodore BASIC 2 \(64\)/);
     assert.deepEqual(runChoices(machine("coco2")).find(choice => choice.kind === "program")?.extensions, ["bin"], "other machines load binaries");
     assert.deepEqual(kinds("kaypro2"), ["machine", "source", "program", "basic", "disk"], "the Kaypro II boots CP/M disks and runs MBASIC");

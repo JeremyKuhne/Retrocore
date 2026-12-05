@@ -183,68 +183,68 @@ TRACK_SECTOR_LIST_SIZE = .sizeof(TrackSectorList)
 ;; there.
 ;; Also: IOB (DOS33, DOS31)
 .proc DosIob
-.assert MASTER || * = $B7E8, "DOS's IOB is at $B7E8 where DOS runs."
-;; <Iob::TYPE>: 1.
-;; Also: IBTYPE (DOS33, DOS31)
-Type:
+    .assert MASTER || * = $B7E8, "DOS's IOB is at $B7E8 where DOS runs."
+    ;; <Iob::TYPE>: 1.
+    ;; Also: IBTYPE (DOS33, DOS31)
+    Type:
     .byte 1
-;; <Iob::SLOT_TIMES_16>: slot 6.
-;; Also: IBSLOT (DOS33, DOS31)
-SlotTimes16:
+    ;; <Iob::SLOT_TIMES_16>: slot 6.
+    ;; Also: IBSLOT (DOS33, DOS31)
+    SlotTimes16:
     .byte 6 * 16
-;; <Iob::DRIVE>: drive 1.
-;; Also: IBDRVN (DOS33, DOS31)
-Drive:
+    ;; <Iob::DRIVE>: drive 1.
+    ;; Also: IBDRVN (DOS33, DOS31)
+    Drive:
     .byte 1
-;; <Iob::VOLUME>: any volume.
-;; Also: IBVOL (DOS33, DOS31)
-Volume:
+    ;; <Iob::VOLUME>: any volume.
+    ;; Also: IBVOL (DOS33, DOS31)
+    Volume:
     .byte 0
-;; <Iob::TRACK>: track 0.
-;; Also: IBTRK (DOS33, DOS31)
-Track:
+    ;; <Iob::TRACK>: track 0.
+    ;; Also: IBTRK (DOS33, DOS31)
+    Track:
     .byte 0
-;; <Iob::SECTOR>.
-;; Also: IBSECT (DOS33, DOS31)
-Sector:
+    ;; <Iob::SECTOR>.
+    ;; Also: IBSECT (DOS33, DOS31)
+    Sector:
     Leftover $00, $01, $01
-;; <Iob::DEVICE_TABLE>: DOS's DCT. The relocator adjusts it.
-;; Also: IBDCTP (DOS33, DOS31)
-DeviceTable:
+    ;; <Iob::DEVICE_TABLE>: DOS's DCT. The relocator adjusts it.
+    ;; Also: IBDCTP (DOS33, DOS31)
+    DeviceTable:
     .word DosDeviceTable
-;; <Iob::BUFFER>.
-;; Also: IBBUFP (DOS33, DOS31)
-Buffer:
+    ;; <Iob::BUFFER>.
+    ;; Also: IBBUFP (DOS33, DOS31)
+    Buffer:
     Leftover $00, $00, $00
     Leftover $00, $37, $37
-;; <Iob::DATA_LENGTH>.
-;; Also: IBDLEN (DOS33, DOS31)
-DataLength:
+    ;; <Iob::DATA_LENGTH>.
+    ;; Also: IBDLEN (DOS33, DOS31)
+    DataLength:
     Leftover $00, $00, $00
     Leftover $01, $00, $00
-;; <Iob::COMMAND>.
-;; Also: IBCMD (DOS33, DOS31)
-Command:
+    ;; <Iob::COMMAND>.
+    ;; Also: IBCMD (DOS33, DOS31)
+    Command:
     Leftover $00, $02, $02
-;; <Iob::RETURN_CODE>.
-;; Also: IBSTAT (DOS33, DOS31)
-ReturnCode:
+    ;; <Iob::RETURN_CODE>.
+    ;; Also: IBSTAT (DOS33, DOS31)
+    ReturnCode:
     Leftover $00, $07, $07
-;; <Iob::VOLUME_FOUND>.
-;; Also: IBSMOD (DOS33, DOS31)
-VolumeFound:
+    ;; <Iob::VOLUME_FOUND>.
+    ;; Also: IBSMOD (DOS33, DOS31)
+    VolumeFound:
     Leftover $00, $FE, $FE
-;; <Iob::PREVIOUS_SLOT>: slot 6.
-;; Also: IBPSLT (DOS33, DOS31)
-PreviousSlot:
+    ;; <Iob::PREVIOUS_SLOT>: slot 6.
+    ;; Also: IBPSLT (DOS33, DOS31)
+    PreviousSlot:
     .byte 6 * 16
-;; <Iob::PREVIOUS_DRIVE>: drive 1.
-;; Also: IBPDRV (DOS33, DOS31)
-PreviousDrive:
+    ;; <Iob::PREVIOUS_DRIVE>: drive 1.
+    ;; Also: IBPDRV (DOS33, DOS31)
+    PreviousDrive:
     .byte 1
-;; <Iob::SPARE>.
-;; Also: IBSPAR (DOS33, DOS31)
-Spare:
+    ;; <Iob::SPARE>.
+    ;; Also: IBSPAR (DOS33, DOS31)
+    Spare:
     .res 2, 0
 .endproc
 
@@ -253,14 +253,14 @@ Spare:
 ;; At $B7FB where DOS runs, in both versions. <DosIob> points at it.
 ;; Also: DCT (DOS33, DOS31)
 .proc DosDeviceTable
-;; <DeviceTable::DEVICE_TYPE>: 0, the Disk II.
-DeviceType:
+    ;; <DeviceTable::DEVICE_TYPE>: 0, the Disk II.
+    DeviceType:
     .byte 0
-;; <DeviceTable::WHOLE_TRACKS>: 1, tracks of two half-track steps.
-WholeTracks:
+    ;; <DeviceTable::WHOLE_TRACKS>: 1, tracks of two half-track steps.
+    WholeTracks:
     .byte 1
-;; <DeviceTable::MOTOR_DELAY>: $D8EF.
-MotorDelay:
+    ;; <DeviceTable::MOTOR_DELAY>: $D8EF.
+    MotorDelay:
     .word $D8EF
 .endproc
 

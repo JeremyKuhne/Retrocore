@@ -7,6 +7,7 @@ using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
@@ -19,15 +20,25 @@ internal sealed partial class C64DebugTarget
     /// <remarks>
     ///  <para>
     ///   <c>video</c> is <c>ntsc</c> (the 6567R8, the default) or <c>pal</c> (the 6569); <c>vicModel</c>
-    ///   <c>6567r56a</c> is the first NTSC VIC-II, with 64 cycles a line. The ROMs are the dumps in
-    ///   <c>romDirectory</c> (or <c>RETROCORE_C64_ROMS</c>) under MAME's names, in the directory or in its <c>c64</c>
-    ///   folder, as the SDK has no source of the kernal until phase C3b. <c>kernal</c> is the kernal's revision, 1, 2
-    ///   or 3 (the default). <c>sid</c> is <c>6581</c> (the default) or <c>8580</c>; <c>cia</c> is <c>6526</c> (the
+    ///   <c>6567r56a</c> is the first NTSC VIC-II, with 64 cycles a line. The ROMs are MAME's dumps or the SDK's build
+    ///   of the same chips (from <c>C64/Basic.asm</c>, <c>C64/Kernal.asm</c> and <c>C64/CharacterGenerator.asm</c>,
+    ///   beside the debug host or in <c>sdkRoms</c>), by <see cref="LaunchRoms"/>' rule: <c>roms</c>, then
+    ///   <c>romDirectory</c>, <c>RETROCORE_C64_ROMS</c> or the cache's <c>c64-roms/extract</c>, each holding the dumps
+    ///   under MAME's names in the folder or its <c>c64</c> folder. <c>kernal</c> is the kernal's revision, 1, 2 or 3
+    ///   (the default). <c>sid</c> is <c>6581</c> (the default) or <c>8580</c>; <c>cia</c> is <c>6526</c> (the
     ///   default) or <c>8521</c>. <c>sound</c> is <c>speaker</c> (the default), which plays the SID, or <c>off</c>.
     ///  </para>
     ///  <para>
     ///   Game controllers drive the joysticks unless <c>controllers</c> is false: the first in control port 2, or
     ///   the port <c>joystickPort</c> names, and the second in the other.
+    ///  </para>
+    ///  <para>
+    ///   <c>diskUnits</c> and <c>disks</c> connect 1541s to the serial bus and put disks in them; see
+    ///   <see cref="LaunchDisks"/>. <c>cassette</c> puts a tape (<c>.tap</c>, <c>.wav</c>, <c>.prg</c> or
+    ///   <c>.t64</c>) in the Datasette with PLAY down. <c>cartridge</c> puts one in the expansion port: a VICE
+    ///   <c>.crt</c>, whose header says its hardware, or a raw ROM, 8K at <c>$8000</c> or 16K at <c>$8000-$BFFF</c>,
+    ///   or with <c>cartridgeUltimax</c> a 4K or 8K Ultimax one at <c>$E000</c>, which starts from its own reset
+    ///   vector; one at <c>$8000</c> that signs itself starts at power-on.
     ///  </para>
     ///  <para>
     ///   BASIC's thread takes its addresses from the SDK's source of the 64's BASIC, <c>C64/Basic.asm</c>, beside the
@@ -76,53 +87,42 @@ internal sealed partial class C64DebugTarget
         int port = args.Int("joystickPort") ?? 2;
         if (port is not (1 or 2)) { throw new ArgumentException("joystickPort must be 1 or 2."); }
 
-        // A blank romDirectory, as ${env:RETROCORE_C64_ROMS} gives when it is not set, names no dumps.
-        string? directory = args.String("romDirectory");
-        if (string.IsNullOrWhiteSpace(directory))
-        {
-            directory = Environment.GetEnvironmentVariable("RETROCORE_C64_ROMS");
-        }
+        // MAME's dumps, or the SDK's build of the same chips.
+        string? sources = args.String("sdkRoms") is { } given ? Path.GetFullPath(given) : null;
+        string sdk = SdkDirectory(sources);
+        (C64Roms roms, string? directory) = LaunchRoms.Choose(
+            args,
+            "RETROCORE_C64_ROMS",
+            "c64-roms",
+            dumps => LoadRoms(DumpFolder(dumps), revision),
+            () => BuildRoms(sdk, revision));
 
-        if (string.IsNullOrWhiteSpace(directory))
-        {
-            throw new ArgumentException(
-                "The 64 needs MAME's c64 ROM set: set romDirectory, or RETROCORE_C64_ROMS, to the folder that holds "
-                    + "it.");
-        }
-
-        string folder = DumpFolder(Path.GetFullPath(directory));
-        C64Roms roms;
-        try
-        {
-            roms = C64Roms.LoadFromDirectory(folder, revision);
-        }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-        {
-            string chip = exception is FileNotFoundException missing
-                ? Path.GetFileName(missing.FileName) ?? "A chip"
-                : folder;
-
-            throw new ArgumentException($"{chip} is missing; romDirectory needs MAME's c64 ROM set.");
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            throw new ArgumentException($"romDirectory's chips cannot be read: {exception.Message}");
-        }
-
-        C64Machine machine = new(roms, model, sid, cia);
+        (C64Cartridge? cartridge, string? cartridgeName) = LoadCartridge(args);
+        C64Machine machine = new(roms, model, sid, cia, cartridge);
         C64DebugTarget target = new(machine)
         {
             KernalRevision = revision,
-            ControllerPort = port
+            ControllerPort = port,
+            SdkRoms = directory is null,
+            CartridgeName = cartridgeName
         };
 
         target.SetSound(args.String("sound") ?? "speaker");
-        target.StartControllers(args);
 
         // BASIC's addresses, from the SDK's source of the 64's BASIC when it builds this machine's ROM; another BASIC
         // gets no thread.
-        string? sources = args.String("sdkRoms") is { } given ? Path.GetFullPath(given) : null;
-        target.SetBasicSymbols(SdkDirectory(sources));
+        target.SetBasicSymbols(sdk);
+
+        // The drives' DOS source beside the 64's, as the SDK and the repository lay them out.
+        string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
+        target.SdkDosDirectory = File.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
+        string? drives = directory ?? LaunchRoms.Folder(args, "RETROCORE_C64_ROMS", "c64-roms");
+        target.LaunchDisks(args, drives, drives is null ? null : DumpFolder(drives));
+        if (args.String("cassette") is { } tape) { CommodoreTapeMedia.Insert(machine.Cassette, tape); }
+
+        // After every step that can refuse the launch, as nothing disposes a target whose launch throws: a controller
+        // monitor started before a refused disk would be left reading the game controllers.
+        target.StartControllers(args);
 
         // Power-up's reset sequence takes seven cycles, after which the kernal's first instruction is next.
         machine.Run(7);
@@ -178,11 +178,18 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The Datasette's keys and tape, as the VIC-20's are worked; the 1541s and cartridges come with phase C4e.
+    ///   The 1541s' disks (insert, eject and writeProtect), as the VIC-20's are worked, and the Datasette's keys and
+    ///   tape. The cartridge is the launch's, fixed while the machine runs.
     ///  </para>
     /// </remarks>
     public void DeviceAction(IDevice device, string action, JsonObject args)
     {
+        if (device is CommodoreFloppyDrive drive)
+        {
+            Vic20DebugTarget.DriveAction(drive, action, args);
+            return;
+        }
+
         if (device is not CommodoreDatasette deck)
         {
             throw new ArgumentException($"{device.Info.Name} does not support {action}.");
@@ -217,6 +224,74 @@ internal sealed partial class C64DebugTarget
                 break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+    }
+
+    // The launch's cartridge, a VICE .crt or a raw ROM, and its file name for the Machine view.
+    private static (C64Cartridge? Cartridge, string? Name) LoadCartridge(JsonObject args)
+    {
+        JsonValueKind kind = args["cartridge"]?.GetValueKind() ?? JsonValueKind.Null;
+        if (kind is not (JsonValueKind.String or JsonValueKind.Null))
+        {
+            throw new ArgumentException("cartridge is one file's path on the 64.");
+        }
+
+        if (args.String("cartridge") is not { } path)
+        {
+            return args.Bool("cartridgeUltimax") == true
+                ? throw new ArgumentException("cartridgeUltimax needs a cartridge.")
+                : (null, null);
+        }
+
+        string full = Path.GetFullPath(path);
+        string name = Path.GetFileName(full);
+        try
+        {
+            bool ultimax = args.Bool("cartridgeUltimax") ?? false;
+            C64Cartridge cartridge = C64Cartridge.Load(File.ReadAllBytes(full), name, ultimax);
+
+            return (cartridge, name);
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new ArgumentException($"The cartridge cannot be loaded: {exception.Message}");
+        }
+    }
+
+    // MAME's dumps, in a folder of the set.
+    private static C64Roms LoadRoms(string folder, int revision)
+    {
+        try
+        {
+            return C64Roms.LoadFromDirectory(folder, revision);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            string chip = exception is FileNotFoundException missing
+                ? Path.GetFileName(missing.FileName) ?? "A chip"
+                : folder;
+
+            throw new ArgumentException($"{chip} is missing; romDirectory needs MAME's c64 ROM set.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            throw new ArgumentException($"romDirectory's chips cannot be read: {exception.Message}");
+        }
+    }
+
+    // The SDK's build of the chips, for the kernal's revision, from the sources in a directory.
+    private static C64Roms BuildRoms(string sdk, int revision)
+    {
+        try
+        {
+            return C64SdkModules.BuildRoms(revision, sdk);
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new ArgumentException(
+                $"The SDK's sources in {sdk} cannot build the 64's ROMs: {exception.Message}");
         }
     }
 

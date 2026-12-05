@@ -26,8 +26,9 @@ import { registerToolStatus } from "./toolStatus";
 import { panelJoystick, panelKeyCode, webviewHtml } from "./display";
 import { PictureCache } from "./pictures";
 import { groupCycleLines, type CycleLine } from "./cycles";
+import { extendMarkdownIt } from "./bibliographyPreview";
 
-export function activate(context: vscode.ExtensionContext): void {
+export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: typeof extendMarkdownIt } {
     const targets = registerActiveTarget(context);
     registerProjectLanguage(context, targets);
     // The first start, queued as a restart is, so a restart asked for during it waits for it.
@@ -182,11 +183,11 @@ export function activate(context: vscode.ExtensionContext): void {
     const openFile = async (title: string, filters: Record<string, string[]>): Promise<string | undefined> =>
         (await vscode.window.showOpenDialog({ title, canSelectMany: false, filters }))?.[0]?.fsPath;
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.insertCassette", async () => {
-        const path = await openFile("Insert cassette", { "Cassette images": ["cas"] });
+        const path = await openFile("Insert cassette", { "Cassette images": ["cas", "wav"] });
         if (path !== undefined) await media({ device: "cassette", action: "insert", path });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.recordCassette", async () => {
-        const path = (await vscode.window.showSaveDialog({ title: "Record cassette to", filters: { "Cassette images": ["cas"] } }))?.fsPath;
+        const path = (await vscode.window.showSaveDialog({ title: "Record cassette to", filters: { "Cassette images": ["cas", "wav"] } }))?.fsPath;
         if (path !== undefined) await media({ device: "cassette", action: "record", path });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.ejectCassette", () => media({ device: "cassette", action: "eject" })));
@@ -226,6 +227,9 @@ export function activate(context: vscode.ExtensionContext): void {
                 if (isMediaSpeed(mode)) defaults[kind] = mode;
             }
             if (Object.keys(defaults).length !== 0) configuration.mediaSpeedDefaults = defaults;
+            // The media history's settings, which the session takes as it starts; a change later is sent to it.
+            const history = vscode.workspace.getConfiguration("retrocore.media.history");
+            configuration.mediaHistory = { enabled: history.get<boolean>("enabled", true), size: history.get<number>("size", 1024) };
             return configuration;
         }
     }));
@@ -426,6 +430,7 @@ export function activate(context: vscode.ExtensionContext): void {
             };
         }
     }));
+    return { extendMarkdownIt };
 }
 
 /** The prefix of an Apple session's own requests: apple3 for the Apple III, apple2 for the II family. */

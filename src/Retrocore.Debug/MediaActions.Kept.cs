@@ -80,6 +80,7 @@ internal static partial class MediaActions
 
         KeptDisk kept = new(disk, media.Label, media.Format, "reverted");
         machine("insert", new JsonObject { ["path"] = source.Path });
+        KeeperOf(device)?.Dropping(device, disk, media.Label, "reverted");
         if (disk.IsDirty) { s_undo.AddOrUpdate(device, kept); }
         JsonObject answer = Answer(device, "reverted", Source(drive.Medium ?? disk));
         answer["undo"] = disk.IsDirty ? kept.Id : null;
@@ -133,6 +134,7 @@ internal static partial class MediaActions
         if (machine is null || Outgoing(device) is not { } outgoing) { return null; }
 
         machine(action, args);
+        KeeperOf(device)?.Dropping(device, outgoing.Medium, outgoing.Label, "discarded");
         s_undo.AddOrUpdate(device, outgoing);
         JsonObject answer = Answer(device, "discarded", Source(outgoing.Medium));
         answer["undo"] = outgoing.Id;
@@ -141,9 +143,9 @@ internal static partial class MediaActions
 
     // Puts a kept disk in its drive in place of the one there, which, if it was changed and let go, becomes the one
     // Undo puts back; the answer names that Undo, or none.
-    private static JsonObject Replace(IDevice device, KeptDisk kept, string outcome)
+    private static JsonObject Replace(IDevice device, KeptDisk kept, string outcome, bool keepOutgoing = true)
     {
-        KeptDisk? outgoing = Outgoing(device);
+        KeptDisk? outgoing = keepOutgoing ? Outgoing(device) : null;
         IMediumSlot drive = (IMediumSlot)device;
         drive.Unmount();
         drive.Mount(kept.Medium, kept.Label, kept.Format);
@@ -178,6 +180,8 @@ internal static partial class MediaActions
             return Answer(device, "undone", Source(kept.Medium));
         }
 
+        // A restored disk unchanged since is a version in the history, so it goes without asking.
+        if (HoldsRestored(device)) { return Replace(device, kept, "undone", keepOutgoing: false); }
         return Detach([device], args, $"put the {Medium(device)} back") ?? Replace(device, kept, "undone");
     }
 
@@ -207,6 +211,7 @@ internal static partial class MediaActions
                 ejected.Remove(kept);
                 break;
             case "discard":
+                KeeperOf(device)?.Dropping(device, kept.Medium, kept.Label, "discarded");
                 ejected.Remove(kept);
                 s_undo.AddOrUpdate(device, kept with { Why = "discardedEjected" });
                 answer = Answer(device, "discarded", Source(kept.Medium));

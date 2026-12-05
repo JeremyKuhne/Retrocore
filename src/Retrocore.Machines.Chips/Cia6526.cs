@@ -829,7 +829,9 @@ public sealed class Cia6526
 
     // A read of the interrupt control register returns the flags and bit 7 and lets the IRQ pin go. The 6526 clears
     // the flags at once and bit 7 a cycle later; the 8521 clears both a cycle later, so a read in the next cycle sees
-    // them again. A read in the cycle an interrupt is due keeps the pin from falling: the 6526 still sets bit 7 in
+    // them again, but for bit 7 in one corner: when an earlier read's acknowledgement, from the cycle before, lands
+    // in the cycle of a read that showed bit 7 of an interrupt then due, bit 7 goes a cycle early, which no program
+    // here measures. A read in the cycle an interrupt is due keeps the pin from falling: the 6526 still sets bit 7 in
     // that cycle, and the 8521 shows it in this read. These are what VICE's dd0dtest program measures, reading $DD0D
     // twice in a row with INC $DD0D,X.
     private byte ReadInterruptControl()

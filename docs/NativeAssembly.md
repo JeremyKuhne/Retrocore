@@ -1,6 +1,6 @@
 # Native assembly language reference
 
-The native dialect is Retrocore's own assembly language. It reads the same on every CPU: 6502-family, Z80, 6809,
+The native dialect is Retrocore's own assembly language. It reads the same on every CPU: 6502-family, Z80, 6800, 6809,
 8080 and 8085 sources share their directives, expressions, preprocessing and scopes, and differ only in their
 instructions. The SDK's ROM sources are written in it.
 
@@ -19,6 +19,7 @@ checks them.
 - [CPUs and instructions](#cpus-and-instructions)
 - [6502 operands](#6502-operands)
 - [Z80 operands](#z80-operands)
+- [6800 operands](#6800-operands)
 - [6809 operands](#6809-operands)
 - [8080 and 8085 operands](#8080-and-8085-operands)
 - [Macros](#macros)
@@ -93,7 +94,7 @@ Expressions are evaluated in 64-bit signed integers, and overflow is an error.
 | Hexadecimal | `$1F`, `0x1F` | |
 | Binary | `%1010` | `%` is never the remainder operator; use `.mod`. |
 | Character | `'A'` | One character, no escapes; its code goes through the [character map](#character-maps). `'AB'` is an error: strings use double quotes. |
-| String | `"text"` | Only as a whole operand of `.byte`, `.hiascii`, `.asciiz` or a function; no escapes and no embedded `"`. |
+| String | `"text"` | Used in data directives and string functions. Backslashes are literal by default; see [string escapes](#string-escapes) for data. |
 | Current address | `*` | The address of the current instruction, or of the current element in a data list. |
 
 ### Operators
@@ -343,8 +344,9 @@ to the next (named by a parameter, a `.local` name or a cheap local such as `@lo
 | Directive | Emits |
 | --- | --- |
 | `.byte e, "text", ...` | One byte per expression (0-255) or per string character (ASCII). `.byt` is a synonym. |
-| `.hiascii e, "text", ...` | As `.byte`, with bit 7 set in every byte, as Apple II text uses. |
-| `.asciiz "text", ...` | Each string's characters, then a zero byte. |
+| `.hiascii e, "text", ...` | Bytes and string characters with bit 7 set, as Apple II text uses. |
+| `.ascii "text", ...` | The strings concatenated, without a terminator. |
+| `.asciiz "text", ...` | The strings concatenated, then one zero byte. |
 | `.word e, ...` | 16-bit little-endian values, 0-$FFFF. |
 | `.dbyt e, ...` | 16-bit big-endian values. |
 | `.faraddr e, ...` | 24-bit little-endian values. |
@@ -364,6 +366,23 @@ Table:  .byte 1, 2, "AB", $0D
         .dword -1
         .lobytes Table, $1234
         .res 4, $FF
+```
+
+### String escapes
+
+`.feature string_escapes` enables escapes in subsequent double-quoted `.byte` (or `.byt`), `.ascii`, and
+`.asciiz` operands. It does not change character literals, `.hiascii`, or include paths. The character map
+applies after escape decoding, but not to numeric operands or the zero byte added by `.asciiz`.
+
+Use `\\`, `\"`, and `\'` for literal punctuation; `\0`, `\a`, `\b`, `\f`, `\n`, `\r`, `\t`, and `\v`
+for NUL, bell, backspace, form feed, line feed, carriage return, horizontal tab, and vertical tab;
+and `\xNN` for exactly two hexadecimal digits. Unknown or incomplete escapes are errors.
+
+```asm
+.feature string_escapes
+    .ascii "line one\r\n"
+    .byte "line two\r\n\0"
+    .asciiz "DONE\r"
 ```
 
 ## Layout and sections
@@ -417,6 +436,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `65SC02` | The 65SC02: the WDC set without `WAI`, `STP` and the bit instructions. |
 | `Z80` | The Z80, documented and undocumented instructions alike. |
 | `M6809` | The Motorola MC6809, with page-`$10` and page-`$11` instructions, indexed postbytes, register pairs and stack register lists. |
+| `M6800` | The documented Motorola MC6800 instruction set. Indexed operands use an unsigned byte offset from X, not a 6809 postbyte. |
 | `I8080` | The Intel 8080. Its undocumented opcodes disassemble as the `NOP`, `JMP`, `RET` and `CALL` they act as. |
 | `I8085` | The Intel 8085: the 8080's instructions with `RIM` and `SIM`, and the undocumented `DSUB`, `ARHL`, `RDEL`, `LDHI`, `LDSI`, `RSTV`, `SHLX`, `LHLX`, `JNK` and `JK`. |
 | `Pcode` | Apple Pascal's p-code, which has no instructions of its own: [`Pcode.asm`](../src/Retrocore.Pascal/Pcode.asm) writes each p-code as a macro. |
@@ -523,6 +543,32 @@ Data:   .word 0
 
 A Zilog `(HL)` in native source is an expression in parentheses, so it reports "Unresolved expression '(HL)'".
 `[HL+5]` is memory at the address `HL+5`, which needs a symbol named `HL`; only IX and IY take displacements.
+
+## 6800 operands
+
+The MC6800 uses separate A and B accumulators and one index register, X. Its 16-bit instruction operands are
+big-endian. It does not have the 6809's D, Y, U or direct-page registers.
+
+| Operand | Addressing |
+| --- | --- |
+| (none) | Inherent (`NOP`, `ASLA`, `RTS`, `RTI`, `WAI`, `SWI`). |
+| `#e` | 8-bit or 16-bit immediate (`LDAA #$A5`, `LDX #$1234`). |
+| `e`, `>e` | Direct page for `$00`–`$FF` when available, or extended (forced with `>`); branches take a relative target. |
+| `e,X` | X plus an **unsigned** byte offset, from 0 to 255 (`LDAA 0,X`, `STAA $FF,X`). |
+
+`JMP` and `JSR` use extended or indexed addressing, not direct page. `LSL`, `LSLA`, `LSLB`, `BHS` and `BLO`
+are accepted as synonyms for `ASL` and `BCC`/`BCS`.
+
+```asm
+.cpu M6800
+.org $1000
+Entry:
+    ldx #$2000
+    ldaa $FF,x
+    staa $20
+    bne Entry
+    rts
+```
 
 ## 6809 operands
 
@@ -894,7 +940,9 @@ Buffer:   .word 0
 ## Includes
 
 `.include "file"` reads another source at that point. A quoted path is looked for beside the including file,
-then in the host's include paths. `.include <file>` looks only in the host's SDK paths. A suffix
+then in the host's include paths. `.include <file>` looks in the host's SDK paths. The standard
+[ASCII header](../sdk/1/README.md#ascii-characters), `.include <ascii.inc>`, is also available to standalone
+assembly without SDK paths. A suffix
 `dialect=native|ca65|merlin|macro10` names the included file's dialect. Includes nest up to the depth limit and
 cannot form a cycle.
 
@@ -999,7 +1047,8 @@ the assembler would encode differently export as `.byte`.
 | Directive | Section |
 | --- | --- |
 | `.align` | [Layout](#layout-and-sections) |
-| `.asciiz` | [Data](#data) |
+| `.ascii`, `.asciiz` | [Data](#data) |
+| `.feature string_escapes` | [String escapes](#string-escapes) |
 | `.assert` | [Exports, assertions](#exports-assertions-and-messages) |
 | `.byte`, `.byt` | [Data](#data) |
 | `.charmap` | [Character maps](#character-maps) |

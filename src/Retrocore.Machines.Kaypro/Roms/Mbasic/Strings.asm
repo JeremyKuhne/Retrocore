@@ -266,7 +266,7 @@ STRPR2:
     RET Z
     LD A,[BC]
     CALL OUTDO
-    CP $0D                          ; after a carriage return, the column is 0
+    CP Ascii::CR                          ; after a carriage return, the column is 0
     CALL Z,CRFIN
     INC BC
     JP STRPR2

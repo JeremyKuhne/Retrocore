@@ -9,7 +9,7 @@ public static partial class DocumentationParser
     // Data directives in every dialect: native and ca65, MACRO-10 and Merlin.
     private static readonly string[] s_data =
     [
-        ".byte", ".byt", ".word", ".addr", ".dword", ".faraddr", ".dbyt", ".res", ".hiascii", ".asciiz",
+        ".byte", ".byt", ".word", ".addr", ".dword", ".faraddr", ".dbyt", ".res", ".hiascii", ".ascii", ".asciiz",
         ".lobytes", ".hibytes", ".repeat", ".tag", ".incbin", ".align",
         "adr", "dt", "dci", "exp", "block", "xwd", "dc",
         "hex", "dfb", "db", "da", "dw", "ddb", "asc", "inv", "fls", "rev", "str", "ds"

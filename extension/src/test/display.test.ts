@@ -470,7 +470,7 @@ test("the VIC-20's key bar has RUN/STOP, RESTORE alone and with RUN/STOP, CLR, H
     assert.match(bar, /id="vic20-reset"[^>]*>Reset</);
 });
 
-test("the 64's key bar has the VIC-20's keys and Joystick", () => {
+test("the 64's key bar has the VIC-20's keys, Joystick and Freeze", () => {
     const html = webviewHtml("NONCE");
     const bar = /<span class="keys" data-machine="c64">([\s\S]*?)<\/span>/.exec(html)?.[1] ?? "";
     for (const [code, label] of [[3, "Run\\/Stop"], [256, "Restore"], [257, "Stop\\+Restore"], [147, "Clr"], [19, "Home"], [258, "C= Shift"]]) {
@@ -480,6 +480,7 @@ test("the 64's key bar has the VIC-20's keys and Joystick", () => {
     const keys = [...bar.matchAll(/data-code="(\d+)"[^>]*>f(\d)</g)].map(match => [Number(match[2]), Number(match[1])]);
     assert.deepEqual(keys.sort((a, b) => a[0] - b[0]).map(key => key[1]), [133, 137, 134, 138, 135, 139, 136, 140], "f1-f8 in PETSCII");
     assert.match(bar, /id="joystick"[^>]*>Joystick: off</);
+    assert.match(bar, /data-code="259"[^>]*>Freeze</);
     assert.match(bar, /id="c64-reset"[^>]*>Reset</);
 });
 
@@ -957,12 +958,17 @@ test("the Atari's keys are ATASCII, its BREAK and console keys are above 127, an
     assert.match(html, /data-machine="apple2 apple3 coco pet vic20 c64 bbc atari800"/, "the Atari has the Sound button");
 });
 
-test("the panel's keys reach the machine up to code 258, for the BBC Micro's and Atari's keys and the VIC-20's RESTORE", () => {
-    for (const code of [0, 13, 127, 0x8B, 0x8F, 0x80, 0x89, 240, 244, 255, 256, 257, 258]) {
+test("the panel's keys reach the machine up to code 259, for the BBC Micro's and Atari's keys, RESTORE and Freeze", () => {
+    for (const code of [0, 13, 127, 0x8B, 0x8F, 0x80, 0x89, 240, 244, 255, 256, 257, 258, 259]) {
         assert.equal(panelKeyCode({ code }), code);
     }
 
-    for (const input of [{ code: 259 }, { code: -1 }, { code: 1.5 }, { code: "A" }, { button: 0 }, null, 13]) {
+    // Every key bar button's code goes through.
+    const codes = [...webviewHtml("NONCE").matchAll(/data-code="(\d+)"/g)].map(match => Number(match[1]));
+    assert.ok(codes.includes(259), "the 64's Freeze is among the key bars' codes");
+    for (const code of codes) assert.equal(panelKeyCode({ code }), code, `data-code ${code}`);
+
+    for (const input of [{ code: 260 }, { code: -1 }, { code: 1.5 }, { code: "A" }, { button: 0 }, null, 13]) {
         assert.equal(panelKeyCode(input), undefined);
     }
 });

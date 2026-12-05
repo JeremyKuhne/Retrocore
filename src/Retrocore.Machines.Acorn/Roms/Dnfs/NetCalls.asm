@@ -70,7 +70,7 @@ NFS_OSWORD_SOUND = $07              ;; OSWORD 7: SOUND
 NFS_OSWORD_ENVELOPE = $08           ;; OSWORD 8: ENVELOPE
 NFS_OSWORD_READ_PALETTE = $0B       ;; OSWORD &0B: read the physical colour of a logical colour
 NFS_BUFFER_PRINTER = $03            ;; buffer 3, the printer buffer
-NFS_RETURN = $0D                    ;; the carriage return that ends OSWORD &14's characters
+NFS_RETURN = Ascii::CR              ;; the carriage return that ends OSWORD &14's characters
 
 ; Where OS procedure call 2 counts.
 NFS_SCREEN_STATE_INDEX = OS_COMMAND_WORKSPACE + 5 ;; the logical colour, then the entry in NFS_SCREEN_STATE_OSBYTES

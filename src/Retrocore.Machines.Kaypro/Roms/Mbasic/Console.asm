@@ -286,11 +286,11 @@ CED_1:
     CALL INCHRI                     ; read the replacement
     CP ' '
     JP NC,CED_2                     ; printable
-    CP $0A                          ; line feed
+    CP Ascii::LF                          ; line feed
     JP Z,CED_2
     CP $07                          ; bell
     JP Z,CED_2
-    CP $09                          ; tab
+    CP Ascii::HT                          ; tab
     JP Z,CED_2
     LD A,$07                        ; any other control character: ring the bell
     CALL OUTDO
@@ -325,15 +325,15 @@ IED:
     CALL INCHRI
     CP $7F                          ; rubout
     JP Z,TYPARW
-    CP $08                          ; backspace
+    CP Ascii::BS                          ; backspace
     JP Z,TYPAR1
-    CP $0D
+    CP Ascii::CR
     JP Z,CRED                       ; Return ends the edit
     CP $1B
     RET Z                           ; Escape leaves insert mode
     CP $08
     JP Z,TYPAR1
-    CP $0A                          ; line feed, bell and tab are inserted
+    CP Ascii::LF                          ; line feed, bell and tab are inserted
     JP Z,NTARRW
     CP $07
     JP Z,NTARRW
@@ -946,7 +946,7 @@ FINLPT:
 ;; Out:   A = 0
 ;; Keeps: BC, DE, HL
 LPCRLF:
-    LD A,$0D
+    LD A,Ascii::CR
     CALL LPTOUT
     LD A,$0A
     CALL LPTOUT
@@ -1110,7 +1110,7 @@ FININL:
 ;; Prints Return and line feed on the current device, and resets its column.
 ;; Out:   A = 0
 CRDO:
-    LD A,$0D
+    LD A,Ascii::CR
     CALL OUTDO
     LD A,$0A
     CALL OUTDO
@@ -1218,7 +1218,7 @@ OUTCH1:
     CALL OUTDO
     CP $0A
     RET NZ
-    LD A,$0D                        ; follow a line feed with Return
+    LD A,Ascii::CR                        ; follow a line feed with Return
     CALL OUTDO
     CALL CRFIN                      ; and reset the column
     LD A,$0A

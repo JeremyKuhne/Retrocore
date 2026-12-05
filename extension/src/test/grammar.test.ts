@@ -210,7 +210,7 @@ test("ca65-tagged inputs highlight the supported directives and builtins", () =>
 
 test("ca65 SDK type, text and conditional directives have directive scopes", () => {
     for (const directive of ["define", "undefine", "struct", "endstruct", "union", "endunion", "enum", "endenum",
-        "tag", "charmap", "asciiz", "byt", "dbyt", "faraddr", "lobytes", "hibytes",
+        "tag", "charmap", "ascii", "asciiz", "byt", "dbyt", "faraddr", "lobytes", "hibytes",
         "ifconst", "ifnconst", "ifnblank", "ifpc02", "ifp02", "ifp816", "out", "warning", "error", "fatal",
         "global", "globalzp", "import", "importzp", "exportzp", "macpack", "reloc", "mac"]) {
         assertScope(`.${directive} operand`, "." + directive, scope.directive);
@@ -318,8 +318,9 @@ test("unfinished strings and comments cannot leak highlighting to the next physi
     }
 });
 
-test("the actual slot-seven native firmware tokenizes across lines without losing instruction positions", () => {
-    const source = readFileSync(path.join(root, "src", "Retrocore.Machines.Apple2", "Roms", "Slot7.rom.asm"), "utf8");
+test("the Retrocore Block Controller's firmware tokenizes across lines without losing instruction positions", () => {
+    const source = readFileSync(
+        path.join(root, "src", "Retrocore.Machines.Apple2", "Roms", "BlockController.rom.asm"), "utf8");
     let state = INITIAL;
     let instructions = 0;
     for (const line of source.split(/\r\n|\r|\n/)) {
@@ -386,6 +387,12 @@ test(";; documentation comments highlight sections, links, references and code",
     assertScope(";; Plots one block; see <SCRN> and `lda`.", "`lda`", "markup.inline.raw.retrocore");
     assertScope(";; In:    A = row, Y = {COLUMN}", "In", "keyword.other.documentation.retrocore");
     assertScope(";; In:    A = row, Y = {COLUMN}", "{COLUMN}", "variable.parameter.documentation.retrocore");
+    assertScope(";; Also: DIM3 (M6502)", "Also", "keyword.other.documentation.retrocore");
+    assertScope(";; Deprecated: use the new entry.", "Deprecated", "keyword.other.documentation.retrocore");
+    const citation = ";; Also: DIM3 (M6502)";
+    const key = citation.indexOf("M6502");
+    assert.deepEqual(tokens(citation).find(token => token.startIndex <= key && token.endIndex > key)?.scopes,
+        ["source.retrocore", documentation]);
     assertScope("KEY_CR = $8D ;; Return, A < 10", "Return", documentation);
     assertScope("    lda #1 ; $F800 ordinary", "ordinary", scope.comment);
     assert.ok(!tokens("    lda #1 ; In: x").some(token => token.scopes.includes("keyword.other.documentation.retrocore")));
@@ -480,4 +487,24 @@ test("after .cpu M6809, M6809 mnemonics, aliases and registers are highlighted u
     assert.ok(scopeAt(lines[4], result[4], "DP").includes(scope.register));
     assert.ok(scopeAt(lines[5], result[5], "LBHS").includes(scope.flow));
     assert.ok(!scopeAt(lines[7], result[7], "U").includes(scope.register));
+});
+
+test("after .cpu M6800, only its mnemonics and registers are highlighted", () => {
+    const lines = [
+        ".cpu M6800",
+        "        LDAA $FF,X",
+        "        BHS Entry",
+        "        PSHS A",
+        "        SWI",
+        ".cpu M6809",
+        "        LDA ,Y"
+    ];
+    const result = lineTokens(lines);
+    assert.ok(scopeAt(lines[0], result[0], "M6800").includes("constant.language.processor.retrocore"));
+    assert.ok(scopeAt(lines[1], result[1], "LDAA").includes(scope.opcode));
+    assert.ok(scopeAt(lines[1], result[1], "X").includes(scope.register));
+    assert.ok(scopeAt(lines[2], result[2], "BHS").includes(scope.flow));
+    assert.ok(!scopeAt(lines[3], result[3], "PSHS").includes(scope.opcode));
+    assert.ok(scopeAt(lines[4], result[4], "SWI").includes(scope.flow));
+    assert.ok(scopeAt(lines[6], result[6], "Y").includes(scope.register));
 });

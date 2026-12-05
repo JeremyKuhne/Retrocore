@@ -23,6 +23,7 @@
 ;; Color and Extended BASIC below it.
 
 .cpu M6809
+.include <ascii.inc>
 
 .include "ColorBasicEquates.asm"
 .include "ColorBasicEntries.asm"
@@ -554,7 +555,7 @@ AUTHCODED:
 
 ;; Patches the copy of Disk BASIC in RAM: its sign-on goes to <DISK20MS> or <DISK21MS>, which show Disk BASIC 2.0 or
 ;; 2.1 with Microware's copyright, and 1.1's quick keyboard check before each statement goes, as Color BASIC's
-;; <KEYCHK> went.
+;; <ColorBasic:KEYCHK> went.
 DSKPATCH:
     LDA DCNVEC                      ; DSKCON's high byte tells the versions apart
     CMPA #$D6                       ; 1.0's DSKCON is at $D6xx
@@ -1332,9 +1333,9 @@ SELTASK1:
     LDD V40
     RTS
 
-;; Crunching a line, after Extended BASIC's words and before Disk BASIC's: the patch at <CRUNCH_FUNCTIONS> comes
-;; here, so Super Extended BASIC's words, from <EBCOMTAB>, crunch to their tokens, $E2 and up for commands and
-;; $A8 and up for functions.
+;; Crunching a line, once every ROM's table has been searched, Disk BASIC's included when it is there: the patch at
+;; <CRUNCH_FUNCTIONS> comes here, so Super Extended BASIC's words, from <EBCOMTAB>, crunch to their tokens, $E2 and
+;; up for commands and $A9 and up for functions, and then the functions' tables are searched.
 ;;
 ;; In:   U = the table being searched, V41 = nonzero while functions are searched, V42 = the tokens so far
 CRUNCH20:
@@ -1410,7 +1411,7 @@ XCOMMAND20_OURS:
     LDX #COMDIS20
     JMP GONE_DISPATCH
 
-;; Extended BASIC's function dispatch: the patch at <XFUNCTION_DISK> comes here, so function tokens $A8 to $AC run
+;; Extended BASIC's function dispatch: the patch at <XFUNCTION_DISK> comes here, so function tokens $A9 to $AD run
 ;; Super Extended BASIC's functions, through <FUNDIS20>, and the rest go to Disk BASIC's. LPEEK, BUTTON and HPOINT
 ;; take an argument in parentheses first.
 ;;
@@ -1485,7 +1486,7 @@ COMDIS20:
     .dbyt RGB
     .dbyt ATTR
 
-;; Super Extended BASIC's function words, the tokens $FF then $A8 on.
+;; Super Extended BASIC's function words, the tokens $FF then $A9 on.
 FUNDIC20:
     KEYWORD "LPEEK"
     KEYWORD "BUTTON"
@@ -2550,7 +2551,7 @@ VERLINE_COUNT:
     BRA HLINEDRAW
 
 ;; Draws a line in the working color from <HORBEG>, <VERBEG> to <HOREND>, <VEREND>: a row or a column when it is
-;; straight, and otherwise stepping along the longer side, as Extended BASIC's <DLINE> does.
+;; straight, and otherwise stepping along the longer side, as <ExtendedBasic:DLINE> does.
 HDLINE:
     LDY #HINCY                      ; downward
     JSR HDIFFY
@@ -4519,7 +4520,7 @@ PUTCHR20:
     BSR HBACKSP
     BRA PUTCHR20_DONE
 PUTCHR20_CR:
-    CMPA #$0D
+    CMPA #Ascii::CR
     BNE PUTCHR20_CHAR
     BSR HNEWLINE
     BRA PUTCHR20_SCROLL
@@ -4672,8 +4673,8 @@ NEWLIN20_HIRES:
     LBNE PRNTCR                     ; no: a new line
     RTS
 
-;; PRINT @: the patch in <PRINT_AT> comes here, since PRINT @ is only for the 32-column screen; on the hi-res text
-;; screen it raises ?HP ERROR.
+;; PRINT @: the patch in <ColorBasic:PRINT_AT> comes here. PRINT @ is only for the 32-column screen; on the
+;; hi-res text screen it raises ?HP ERROR.
 ;;
 ;; In:   D = the position
 PRINTAT20:

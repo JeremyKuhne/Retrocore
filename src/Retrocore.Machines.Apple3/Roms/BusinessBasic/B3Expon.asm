@@ -62,24 +62,24 @@ ExponentialPolynomial:
     bcc CheckRange
     jsr Float::Round::Increment             ; round the product up
 
-;; Keeps the product's extra low byte, biased by $50, while the product is copied to <Arg> unrounded; an exponent of
-;; $88 or more is a y of 128 or more in size.
-;; Also: STOLD (BB13)
-CheckRange:
+    ;; Keeps the product's extra low byte, biased by $50, while the product is copied to <Arg> unrounded; an exponent of
+    ;; $88 or more is a y of 128 or more in size.
+    ;; Also: STOLD (BB13)
+    CheckRange:
     sta FunctionJumpHigh
     jsr Float::CopyFacToArgUnrounded
     lda FacExponent
     cmp #$88                                ; y of 128 or more in size
     bcc Reduce
 
-;; Gives an overflow error, or 0 for a negative <Fac>, and returns from `EXP` (<Float::ExponentOutOfRange>).
-;; Also: GOMLDV (BB13)
-OutOfRange:
+    ;; Gives an overflow error, or 0 for a negative <Fac>, and returns from `EXP` (<Float::ExponentOutOfRange>).
+    ;; Also: GOMLDV (BB13)
+    OutOfRange:
     jsr Float::ExponentOutOfRange
 
-;; Splits y into its integer part (`INT`), the scale, and its fraction, and raises 2 to the fraction.
-;; Also: EXP1 (BB13)
-Reduce:
+    ;; Splits y into its integer part (`INT`), the scale, and its fraction, and raises 2 to the fraction.
+    ;; Also: EXP1 (BB13)
+    Reduce:
     jsr Int
     lda SmallInteger                        ; the integer part's low byte
     clc
@@ -90,9 +90,9 @@ Reduce:
     pha                                     ; the scale, as an exponent byte
     ldx #FacSign - FacExponent
 
-;; Exchanges <Fac> and <Arg>, exponent to sign: <Fac> = y again, <Arg> = `INT(y)`.
-;; Also: SWAPLP (BB13)
-SwapLoop:
+    ;; Exchanges <Fac> and <Arg>, exponent to sign: <Fac> = y again, <Arg> = `INT(y)`.
+    ;; Also: SWAPLP (BB13)
+    SwapLoop:
     lda ArgExponent,X
     ldy FacExponent,X
     sta FacExponent,X
@@ -168,16 +168,16 @@ SwapLoop:
     bne SetPointer
     inc PolynomialPointer+1
 
-;; Points <PolynomialPointer> at the first coefficient.
-;; Also: POLY3 (BB13)
-SetPointer:
+    ;; Points <PolynomialPointer> at the first coefficient.
+    ;; Also: POLY3 (BB13)
+    SetPointer:
     sta PolynomialPointer
     ldy PolynomialPointer+1
 
-;; Multiplies by the coefficient at Y and A on the first pass, and by x (<FloatTemporary2>) on later ones, and steps to
-;; the next coefficient.
-;; Also: POLY2 (BB13)
-NextTerm:
+    ;; Multiplies by the coefficient at Y and A on the first pass, and by x (<FloatTemporary2>) on later ones, and steps
+    ;; to the next coefficient.
+    ;; Also: POLY2 (BB13)
+    NextTerm:
     jsr MultiplyPacked
     lda PolynomialPointer
     ldy PolynomialPointer+1
@@ -186,9 +186,9 @@ NextTerm:
     bcc AddTerm
     iny
 
-;; Adds the next coefficient, once for each degree.
-;; Also: POLY4 (BB13)
-AddTerm:
+    ;; Adds the next coefficient, once for each degree.
+    ;; Also: POLY4 (BB13)
+    AddTerm:
     sta PolynomialPointer
     sty PolynomialPointer+1
     jsr AddPacked
@@ -243,11 +243,12 @@ Scale:
 ;; Also: RND (BB13)
 .proc Rnd
 
-;; The exponent a negative argument's mantissa is given: from $90 to $9F, 2^15 to 2^31.
-SEED_EXPONENT = $90
+    ;; The exponent a negative argument's mantissa is given: from $90 to $9F, 2^15 to 2^31.
+    SEED_EXPONENT = $90
 
-;; The bits of the argument's exponent kept in <SEED_EXPONENT>'s place; bit 4 is set by <SEED_EXPONENT> whatever it was.
-SEED_EXPONENT_BITS = $1F
+    ;; The bits of the argument's exponent kept in <SEED_EXPONENT>'s place; bit 4 is set by <SEED_EXPONENT> whatever it
+    ;; was.
+    SEED_EXPONENT_BITS = $1F
 
     lda FacExponent
     beq ReturnSeed
@@ -261,14 +262,14 @@ SEED_EXPONENT_BITS = $1F
     jsr Random::AdvanceFac                  ; the argument as the seed
     jsr Random::Advance
 
-;; Takes the next number.
-;; Also: RNDMAK (BB13)
-Next:
+    ;; Takes the next number.
+    ;; Also: RNDMAK (BB13)
+    Next:
     jsr Random::Advance
 
-;; Gives the seed as a real between 0 and 1.
-;; Also: GETRND (BB13)
-ReturnSeed:
+    ;; Gives the seed as a real between 0 and 1.
+    ;; Also: GETRND (BB13)
+    ReturnSeed:
     jsr Random::LoadSeed
     jsr LongInteger::ToReal
     lda #<(Random::Scale)
@@ -375,14 +376,14 @@ ReturnSeed:
     eor #$FF
     sta TangentSign                         ; the second and third quarters
 
-;; Negates <Fac> (<Float::Negate>), the start of the fold.
-;; Also: SIN1 (BB13)
-Reflect:
+    ;; Negates <Fac> (<Float::Negate>), the start of the fold.
+    ;; Also: SIN1 (BB13)
+    Reflect:
     jsr Float::Negate
 
-;; Adds 1/4 and gives the folded fraction the quarter's sign.
-;; Also: SIN2 (BB13)
-AddQuarter:
+    ;; Adds 1/4 and gives the folded fraction the quarter's sign.
+    ;; Also: SIN2 (BB13)
+    AddQuarter:
     lda #<(Float::Quarter)
     ldy #>(Float::Quarter)
     jsr Float::AddPacked
@@ -390,9 +391,9 @@ AddQuarter:
     bpl Approximate
     jsr Float::Negate
 
-;; Evaluates the sine polynomial on the folded fraction.
-;; Also: SIN3 (BB13)
-Approximate:
+    ;; Evaluates the sine polynomial on the folded fraction.
+    ;; Also: SIN3 (BB13)
+    Approximate:
     lda #<(Float::SinePolynomial)
     ldy #>(Float::SinePolynomial)
     jmp Float::EvaluateOddPolynomial
@@ -429,10 +430,10 @@ Approximate:
     ldy #>(FloatTemporary3)
     jmp Float::DividePacked                 ; the sine over the cosine
 
-;; Finishes the cosine through <Functions::Sin>'s fold, with the sign in A.
-;; In: Fac = the folded fraction's size, A = bit 7 set to negate the result
-;; Also: COSC (BB13)
-Cosine:
+    ;; Finishes the cosine through <Functions::Sin>'s fold, with the sign in A.
+    ;; In: Fac = the folded fraction's size, A = bit 7 set to negate the result
+    ;; Also: COSC (BB13)
+    Cosine:
     pha
     jmp Sin::Reflect
 .endproc
@@ -496,9 +497,9 @@ SinePolynomial:
     bpl Positive
     jsr Float::Negate
 
-;; Takes the reciprocal of an x of 1 or more (an exponent of $81 or more).
-;; Also: ATN1 (BB13)
-Positive:
+    ;; Takes the reciprocal of an x of 1 or more (an exponent of $81 or more).
+    ;; Also: ATN1 (BB13)
+    Positive:
     lda FacExponent
     pha                                     ; the size, for the end
     cmp #$81
@@ -507,9 +508,9 @@ Positive:
     ldy #>(Float::One)
     jsr Float::DividePacked                 ; 1/x
 
-;; Evaluates the arctangent polynomial, then takes it from pi/2 if the reciprocal was taken.
-;; Also: ATN2 (BB13)
-Approximate:
+    ;; Evaluates the arctangent polynomial, then takes it from pi/2 if the reciprocal was taken.
+    ;; Also: ATN2 (BB13)
+    Approximate:
     lda #<(Float::ArctangentPolynomial)
     ldy #>(Float::ArctangentPolynomial)
     jsr Float::EvaluateOddPolynomial
@@ -520,16 +521,16 @@ Approximate:
     ldy #>(Float::HalfPi)
     jsr Float::SubtractFromPacked           ; pi/2 - the result
 
-;; Gives the result the argument's sign.
-;; Also: ATN3 (BB13)
-RestoreSign:
+    ;; Gives the result the argument's sign.
+    ;; Also: ATN3 (BB13)
+    RestoreSign:
     pla
     bpl Done
     jmp Float::Negate
 
-;; Returns.
-;; Also: ATN4 (BB13)
-Done:
+    ;; Returns.
+    ;; Also: ATN4 (BB13)
+    Done:
     rts
 .endproc
 

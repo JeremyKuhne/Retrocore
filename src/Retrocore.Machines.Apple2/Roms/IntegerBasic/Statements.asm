@@ -67,7 +67,7 @@ RANDOM_TAP = $40
     ldy NounStackLow-2,x
 
     ; Print up to the end index.
-NextCharacter:
+    NextCharacter:
     tya
     cmp NounStackHigh-2,x
     bcs SetReturnPending
@@ -76,9 +76,9 @@ NextCharacter:
     iny
     jmp NextCharacter
 
-;; Sets <ReturnPending>: the line owes a return.
-;; Also: SETCRFLAG (UNKN)
-SetReturnPending:
+    ;; Sets <ReturnPending>: the line owes a return.
+    ;; Also: SETCRFLAG (UNKN)
+    SetReturnPending:
     lda #$FF
     sta ReturnPending
     rts
@@ -190,9 +190,9 @@ FirstValueByte = TextIndex
 .proc ValueOver255Error
     ldy #<Messages::GreaterThan255
 
-;; Reports the error whose message offset is in Y (<ReportError>); <RangeError> branches here.
-;; Also: JmpERRMESS3 (IBSM)
-ToReportError:
+    ;; Reports the error whose message offset is in Y (<ReportError>); <RangeError> branches here.
+    ;; Also: JmpERRMESS3 (IBSM)
+    ToReportError:
     jmp ReportError
 .endproc
 
@@ -222,7 +222,7 @@ ToReportError:
     jmp Operators::Negate::OverflowError
 
     ; One step: the dividend and the remainder shift left together.
-NextBit:
+    NextBit:
     asl Accumulator
     rol Accumulator+1
     rol Pointer3
@@ -240,7 +240,7 @@ NextBit:
     sta Pointer3
     inc Accumulator
 
-CountBit:
+    CountBit:
     dey
     bne NextBit
     rts
@@ -318,9 +318,9 @@ CountBit:
     jsr GetByte
     cmp #LOW_RES_COLUMNS
 
-;; A RANGE error if the carry is set.
-;; Also: BcsRANGERR (IBSM)
-RangeErrorIfCarry:
+    ;; A RANGE error if the carry is set.
+    ;; Also: BcsRANGERR (IBSM)
+    RangeErrorIfCarry:
     bcs RangeError
     tay
     lda FirstValueByte
@@ -363,9 +363,9 @@ RangeErrorIfCarry:
 .proc ArraySize
     jsr GetNumberPlusOne
 
-;; Doubles <Accumulator>, and again while bit 15 is set.
-;; Also: DBLACC (UNKN)
-Double:
+    ;; Doubles <Accumulator>, and again while bit 15 is set.
+    ;; Also: DBLACC (UNKN)
+    Double:
     asl Accumulator
     rol Accumulator+1
     bmi Double
@@ -374,7 +374,7 @@ Double:
     cmp Accumulator
     bcs Statements::VLinAt::RangeErrorIfCarry
 
-Done:
+    Done:
     rts
 .endproc
 
@@ -484,7 +484,7 @@ Done:
     bcs AddSize
     dey
 
-AddSize:
+    AddSize:
     sta Auxiliary
     sty Auxiliary+1
 
@@ -533,14 +533,14 @@ AddSize:
     cmp RandomSeed
     adc #0                          ; a high byte of 0 becomes 1 if the low byte is 0 too: a state of 0 is $0100
 
-ClearTopBit:
+    ClearTopBit:
     and #RANDOM_HIGH_MASK
     sta RandomSeedHigh
     sta NounStackNumberHigh,x
 
     ; Advance the state. Bit 7 of (high byte x 2 + $40) is bits 14 and 13 exclusive-ORed.
     ldy #RANDOM_SHIFTS
-Advance:
+    Advance:
     lda RandomSeedHigh
     asl a
     clc
@@ -587,9 +587,9 @@ Advance:
     lda Accumulator+1
     sta HighMemory+1
 
-;; Erases the program (<Statements::New>).
-;; Also: JMPNEW (UNKN)
-ToNew:
+    ;; Erases the program (<Statements::New>).
+    ;; Also: JMPNEW (UNKN)
+    ToNew:
     jmp Statements::New
 .endproc
 
@@ -612,9 +612,9 @@ ToNew:
     sta LowMemory+1
     bcc SetHighMemory::ToNew        ; always
 
-;; A RANGE error if the carry is set.
-;; Also: JmpBcsRANGEERR (IBSM)
-ToRangeErrorIfCarry:
+    ;; A RANGE error if the carry is set.
+    ;; Also: JmpBcsRANGEERR (IBSM)
+    ToRangeErrorIfCarry:
     jmp Statements::VLinAt::RangeErrorIfCarry
 .endproc
 
@@ -675,9 +675,9 @@ ToRangeErrorIfCarry:
     jsr Operators::Not
     inx
 
-;; NOT of the top number only, with A = the result and zero = set for 0, without moving X; IF uses it.
-;; Also: NOTTOP (UNKN)
-TopOnly:
+    ;; NOT of the top number only, with A = the result and zero = set for 0, without moving X; IF uses it.
+    ;; Also: NOTTOP (UNKN)
+    TopOnly:
     jsr Operators::Not
     lda NounStackLow,x
     rts
@@ -716,7 +716,7 @@ TopOnly:
     bne ToCheckRange
     clc
 
-ToCheckRange:
+    ToCheckRange:
     jmp Operators::Substring::CheckRange
 .endproc
 
@@ -761,7 +761,7 @@ ToCheckRange:
     bne ToBlankIfLetter
     dey
 
-ToBlankIfLetter:
+    ToBlankIfLetter:
     jmp Lister::BlankAfterLetter
 .endproc
 

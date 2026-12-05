@@ -124,40 +124,40 @@ SIZE_FUNCTION = 6
 .proc FindVariable
     ldx #0                                  ; TokenizeState: make arrays not found
 
-;; With X nonzero, an array not found is not made: <VariablePointer> points to a zero (<ZeroValue>) instead, as the
-;; expression evaluator wants.
-;; In: X = nonzero not to make an array not found, TextPointer = the variable's name
-;; Also: PTREVL (BB13)
-ForExpression:
+    ;; With X nonzero, an array not found is not made: <VariablePointer> points to a zero (<ZeroValue>) instead, as the
+    ;; expression evaluator wants.
+    ;; In: X = nonzero not to make an array not found, TextPointer = the variable's name
+    ;; Also: PTREVL (BB13)
+    ForExpression:
     stx TokenizeState
     ldx #0                                  ; not in `DIM`
 
-;; Takes <Dimensioning> from X; <Statements::Dim> enters here.
-;; In: X = <Dimensioning>, nonzero in `DIM`, TextPointer = the variable's name
-;; Also: PTRGT1 (BB13)
-WithDimensionFlag:
+    ;; Takes <Dimensioning> from X; <Statements::Dim> enters here.
+    ;; In: X = <Dimensioning>, nonzero in `DIM`, TextPointer = the variable's name
+    ;; Also: PTRGT1 (BB13)
+    WithDimensionFlag:
     stx Dimensioning
 
-;; Takes <Dimensioning>, <TokenizeState> and <SubscriptMode> as they are; `FN`'s name and `DEF`'s argument enter here
-;; with <SubscriptMode> set.
-;; In: SubscriptMode = $80 for `DEF`'s argument (no subscripts), bits 7 and 6 for an `FN` name, TextPointer = the
-;;   variable's name
-;; See: <ReadFunctionName::AfterFn>, <Statements::Def>
-;; Also: PTRGT2 (BB13)
-KeepDimensionFlag:
+    ;; Takes <Dimensioning>, <TokenizeState> and <SubscriptMode> as they are; `FN`'s name and `DEF`'s argument enter
+    ;; here with <SubscriptMode> set.
+    ;; In: SubscriptMode = $80 for `DEF`'s argument (no subscripts), bits 7 and 6 for an `FN` name, TextPointer = the
+    ;;   variable's name
+    ;; See: <ReadFunctionName::AfterFn>, <Statements::Def>
+    ;; Also: PTRGT2 (BB13)
+    KeepDimensionFlag:
     jsr GetCurrentCharacter
     jsr IsLetter
     bcs ValidFirst
 
-;; Ends the statement with SYNTAX ERROR, for a variable name that is not one.
-;; Also: WRDERR (BB13)
-ToSyntaxError:
+    ;; Ends the statement with SYNTAX ERROR, for a variable name that is not one.
+    ;; Also: WRDERR (BB13)
+    ToSyntaxError:
     jmp SyntaxError
 
-;; Starts with a letter: notes where the name starts, in <DestinationStart> and <VariableNamePointer>, and reads to its
-;; end.
-;; Also: PTRGT3 (BB13)
-ValidFirst:
+    ;; Starts with a letter: notes where the name starts, in <DestinationStart> and <VariableNamePointer>, and reads to
+    ;; its end.
+    ;; Also: PTRGT3 (BB13)
+    ValidFirst:
     ldx #0
     stx IntegerType                         ; a real unless the name says otherwise
     stx ArrayElementFound                   ; and a simple variable
@@ -171,9 +171,9 @@ ValidFirst:
     sta DestinationStartXByte
     sta VariableNamePointerXByte
 
-;; Skips the name's letters, digits and periods.
-;; Also: EATEM (BB13)
-SkipRest:
+    ;; Skips the name's letters, digits and periods.
+    ;; Also: EATEM (BB13)
+    SkipRest:
     jsr GetNextCharacter
     bcc SkipRest                            ; a digit
     jsr IsLetter
@@ -187,23 +187,23 @@ SkipRest:
     cmp #'$'
     bcc LookUpType
 
-;; Turns the type character into an index in <Variables::ValueSizes>, refusing one on an `FN` name or `DEF`'s argument,
-;; and steps past it.
-;; Also: GOTTYP (BB13)
-TypeCharacter:
+    ;; Turns the type character into an index in <Variables::ValueSizes>, refusing one on an `FN` name or `DEF`'s
+    ;; argument, and steps past it.
+    ;; Also: GOTTYP (BB13)
+    TypeCharacter:
     adc #$100-'!'                           ; carry set: ! is 1, $ is 4, % is 5, & is 6
     tax
     bit SubscriptMode
     bmi ToSyntaxError                       ; `FN` names and `DEF`'s argument are real
     jsr GetNextCharacter
 
-;; Looks up the type's value size and type byte, and works out the name's length.
-;;
-;; A real's name has no type character, so its length gets 1 here to match the others: <CollectorStep> is the name's
-;; length plus 1 in every case. An `FN` name gets type <Variables::TYPE_FUNCTION> and a value of
-;; <Variables::SIZE_FUNCTION> bytes.
-;; Also: REAL (BB13)
-LookUpType:
+    ;; Looks up the type's value size and type byte, and works out the name's length.
+    ;;
+    ;; A real's name has no type character, so its length gets 1 here to match the others: <CollectorStep> is the name's
+    ;; length plus 1 in every case. An `FN` name gets type <Variables::TYPE_FUNCTION> and a value of
+    ;; <Variables::SIZE_FUNCTION> bytes.
+    ;; Also: REAL (BB13)
+    LookUpType:
     ldy a:Variables::ValueSizes,X
     sty VariableSizes                       ; the value's size
     pha                                     ; the character after the name
@@ -216,9 +216,9 @@ LookUpType:
     bne KeepLength
     adc #1                                  ; a real: carry is clear
 
-;; Keeps the name's length plus 1 in <CollectorStep>, and sets an `FN` name's type.
-;; Also: NTREAL (BB13)
-KeepLength:
+    ;; Keeps the name's length plus 1 in <CollectorStep>, and sets an `FN` name's type.
+    ;; Also: NTREAL (BB13)
+    KeepLength:
     sta CollectorStep
     pla
     bit SubscriptMode
@@ -228,36 +228,36 @@ KeepLength:
     sty VariableSizes
     ldy #Variables::TYPE_FUNCTION
 
-;; Keeps the type byte in <ValueType>, then goes to the array search for a name followed by `(`, unless <SubscriptMode>
-;; is set.
-;; Also: YSTORE (BB13)
-StoreType:
+    ;; Keeps the type byte in <ValueType>, then goes to the array search for a name followed by `(`, unless
+    ;; <SubscriptMode> is set.
+    ;; Also: YSTORE (BB13)
+    StoreType:
     sty ValueType
     sec
     ora SubscriptMode                       ; any SubscriptMode bit makes it a simple variable
     sbc #'('
     bne NoParenthesis
 
-;; Goes to the array search.
-;; Also: GARRAY (BB13)
-ToFindArray:
+    ;; Goes to the array search.
+    ;; Also: GARRAY (BB13)
+    ToFindArray:
     jmp Variables::FindArray
 
-;; Not followed by `(`: with <SubscriptMode> bit 6 alone, still an array; otherwise a simple variable.
-;;
-;; Nothing in this BASIC sets bit 6 without bit 7, so the branch to <FindVariable::ToFindArray> is never taken.
-;; Also: SPLVAR (BB13)
-NoParenthesis:
+    ;; Not followed by `(`: with <SubscriptMode> bit 6 alone, still an array; otherwise a simple variable.
+    ;;
+    ;; Nothing in this BASIC sets bit 6 without bit 7, so the branch to <FindVariable::ToFindArray> is never taken.
+    ;; Also: SPLVAR (BB13)
+    NoParenthesis:
     bit SubscriptMode
     bmi SearchScalars
     bvs ToFindArray
 
-;; Searches the simple variable table, from <VariablesStart> to <VariablesEnd>, for the name and type; makes the
-;; variable at <VariablesEnd> if it is not there.
-;;
-;; A `!` variable must be an array.
-;; Also: SIMVAR (BB13)
-SearchScalars:
+    ;; Searches the simple variable table, from <VariablesStart> to <VariablesEnd>, for the name and type; makes the
+    ;; variable at <VariablesEnd> if it is not there.
+    ;;
+    ;; A `!` variable must be an array.
+    ;; Also: SIMVAR (BB13)
+    SearchScalars:
     cpy #Variables::TYPE_BYTE
     beq ToSyntaxError
     ldy #0
@@ -267,14 +267,14 @@ SearchScalars:
     ldy VariablesStartXByte
     sty VariableSearchPointerXByte
 
-;; Keeps the entry's page in <VariableSearchPointer> and checks it against <VariablesEnd>, the table's end.
-;; Also: STXLOP (BB13)
-SetEntryHigh:
+    ;; Keeps the entry's page in <VariableSearchPointer> and checks it against <VariablesEnd>, the table's end.
+    ;; Also: STXLOP (BB13)
+    SetEntryHigh:
     stx VariableSearchPointer+1
 
-;; Keeps the entry's low byte in <VariableSearchPointer> and checks it against <VariablesEnd>.
-;; Also: SRCHLP (BB13)
-CheckEnd:
+    ;; Keeps the entry's low byte in <VariableSearchPointer> and checks it against <VariablesEnd>.
+    ;; Also: SRCHLP (BB13)
+    CheckEnd:
     sta VariableSearchPointer
     cmp VariablesEnd
     bne CompareEntry
@@ -284,18 +284,18 @@ CheckEnd:
     cpy VariablesEndXByte
     beq Variables::Create                   ; the end: not found
 
-;; Compares the name in the program with this entry's, upper-casing the program's letters.
-;;
-;; A character below `.` (the type character, `(` or a space) or above `z` (a token) ends the name.
-;; Also: PNTER3 (BB13)
-CompareEntry:
+    ;; Compares the name in the program with this entry's, upper-casing the program's letters.
+    ;;
+    ;; A character below `.` (the type character, `(` or a space) or above `z` (a token) ends the name.
+    ;; Also: PNTER3 (BB13)
+    CompareEntry:
     ldy #0
     lda (VariableSearchPointer),Y
     sta VariableSizes+1                     ; the entry's length, for Advance
 
-;; Compares the next character of the name.
-;; Also: COMPAR (BB13)
-CompareName:
+    ;; Compares the next character of the name.
+    ;; Also: COMPAR (BB13)
+    CompareName:
     lda (DestinationStart),Y
     iny
     cmp #'.'
@@ -306,16 +306,16 @@ CompareName:
     bcs CheckType
     sbc #'a'-'A'-1                          ; carry clear: subtracts $20
 
-;; Compares the character, in upper case, with the entry's.
-;; Also: NOT2BIG (BB13)
-CompareCharacter:
+    ;; Compares the character, in upper case, with the entry's.
+    ;; Also: NOT2BIG (BB13)
+    CompareCharacter:
     cmp (VariableSearchPointer),Y
     beq CompareName
 
-;; At the name's end, or the first difference: the entry matches when its type byte is here and the name's length
-;; agrees.
-;; Also: TYPCHK (BB13)
-CheckType:
+    ;; At the name's end, or the first difference: the entry matches when its type byte is here and the name's length
+    ;; agrees.
+    ;; Also: TYPCHK (BB13)
+    CheckType:
     lda ValueType
     cmp (VariableSearchPointer),Y
     bne Advance
@@ -323,11 +323,11 @@ CheckType:
     bne Advance
     tya                                     ; carry is set, adding one more
 
-;; Points <VariablePointer> at the value: the entry's address plus A plus carry, going on through the next X-byte past
-;; page $81.
-;; In: A = the value's offset (less the carry), carry, VariableSearchPointer = the entry, X = its page
-;; Also: FINUP (BB13)
-PointAtValue:
+    ;; Points <VariablePointer> at the value: the entry's address plus A plus carry, going on through the next X-byte
+    ;; past page $81.
+    ;; In: A = the value's offset (less the carry), carry, VariableSearchPointer = the entry, X = its page
+    ;; Also: FINUP (BB13)
+    PointAtValue:
     adc VariableSearchPointer
     bcc StoreValuePointer
     inx
@@ -336,18 +336,18 @@ PointAtValue:
     ldx #POINTER_PAGE_FIRST
     inc VariableSearchPointerXByte
 
-;; Stores <VariablePointer> and its X-byte.
-;; Also: CMPLTE (BB13)
-StoreValuePointer:
+    ;; Stores <VariablePointer> and its X-byte.
+    ;; Also: CMPLTE (BB13)
+    StoreValuePointer:
     stx VariablePointer+1
     ldy VariablePointer+1
     sta VariablePointer
     ldx VariableSearchPointerXByte
     stx VariablePointerXByte
 
-;; Turns an integer's type byte into <IntegerType> = $80 with <ValueType> = 0, as the expression evaluator wants.
-;; Also: MYMYMY (BB13)
-SetIntegerFlag:
+    ;; Turns an integer's type byte into <IntegerType> = $80 with <ValueType> = 0, as the expression evaluator wants.
+    ;; Also: MYMYMY (BB13)
+    SetIntegerFlag:
     ldx ValueType
     cpx #Variables::TYPE_INTEGER
     bne Done
@@ -355,14 +355,14 @@ SetIntegerFlag:
     ldx #VALUE_TYPE_REAL
     stx ValueType
 
-;; Returns.
-;; Also: PTRRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: PTRRTS (BB13)
+    Done:
     rts
 
-;; Steps <VariableSearchPointer> past this entry, by its length byte, and searches on.
-;; Also: GONEXT (BB13)
-Advance:
+    ;; Steps <VariableSearchPointer> past this entry, by its length byte, and searches on.
+    ;; Also: GONEXT (BB13)
+    Advance:
     clc
     lda VariableSizes+1                     ; the entry's length
     adc VariableSearchPointer
@@ -394,9 +394,9 @@ Advance:
     sec
     sbc #$100-'z'-1
 
-;; Returns.
-;; Also: ISLRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: ISLRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -430,9 +430,9 @@ Done:
     ldy #POINTER_PAGE_FIRST                 ; on at page 2 through the next X-byte
     inx
 
-;; Moves <VariablesEnd> past the new entry, if there is room, and writes the entry.
-;; Also: GOARND (BB13)
-SetNewEnd:
+    ;; Moves <VariablesEnd> past the new entry, if there is room, and writes the entry.
+    ;; Also: GOARND (BB13)
+    SetNewEnd:
     jsr CheckFreeMemory
     sty VariablesEnd+1
     stx VariablesEndXByte
@@ -445,9 +445,9 @@ SetNewEnd:
     ldx VariableSizes                       ; the value's size
     lda #0
 
-;; Zeroes the value, from its last byte down, then writes the type byte.
-;; Also: TILOOP (BB13)
-ClearValue:
+    ;; Zeroes the value, from its last byte down, then writes the type byte.
+    ;; Also: TILOOP (BB13)
+    ClearValue:
     sta (VariableSearchPointer),Y
     dey
     dex
@@ -455,9 +455,9 @@ ClearValue:
     lda ValueType
     sta (VariableSearchPointer),Y
 
-;; Copies the name from the program into the entry, from its last character down, upper-casing it.
-;; Also: TGHTLP (BB13)
-CopyName:
+    ;; Copies the name from the program into the entry, from its last character down, upper-casing it.
+    ;; Also: TGHTLP (BB13)
+    CopyName:
     dey
     dey
     bmi Finish
@@ -465,14 +465,14 @@ CopyName:
     cmp #'a'
     bcc Upper
     sbc #'a'-'A'
-Upper:
+    Upper:
     iny
     sta (VariableSearchPointer),Y
     bpl CopyName                            ; always
 
-;; Points <VariablePointer> at the new value, past the length byte, the name and the type byte.
-;; Also: ALDONE (BB13)
-Finish:
+    ;; Points <VariablePointer> at the new value, past the length byte, the name and the type byte.
+    ;; Also: ALDONE (BB13)
+    Finish:
     ldx VariableSearchPointer+1
     lda VariableSizes+1                     ; the name's length plus 1
     sec                                     ; plus 1 more
@@ -518,7 +518,7 @@ TypeBytes:
     inc Pointer1
     bne PushSign
     inc Pointer1+1
-PushSign:
+    PushSign:
     tya
     pha
     ; Falls into PushFac.
@@ -556,16 +556,16 @@ PushSign:
     lda Counter
     asl
 
-;; Points <ArrayPointer> A bytes past an array's sizes, which start one past the count of dimensions.
-;; In: A = the offset, SourceStart = the array's entry, VariableSizes+1 = the name's length plus 3
-;; Also: FMPTR1 (BB13)
-SizesPlus:
+    ;; Points <ArrayPointer> A bytes past an array's sizes, which start one past the count of dimensions.
+    ;; In: A = the offset, SourceStart = the array's entry, VariableSizes+1 = the name's length plus 3
+    ;; Also: FMPTR1 (BB13)
+    SizesPlus:
     sec
 
-;; Points <ArrayPointer> A bytes plus carry past an array's count of dimensions.
-;; In: A = the offset, carry, SourceStart = the array's entry, VariableSizes+1 = the name's length plus 3
-;; Also: FMPTR2 (BB13)
-CountPlus:
+    ;; Points <ArrayPointer> A bytes plus carry past an array's count of dimensions.
+    ;; In: A = the offset, carry, SourceStart = the array's entry, VariableSizes+1 = the name's length plus 3
+    ;; Also: FMPTR2 (BB13)
+    CountPlus:
     adc VariableSizes+1
     adc SourceStart
     ldy SourceStart+1
@@ -577,9 +577,9 @@ CountPlus:
     ldy #POINTER_PAGE_FIRST
     inx
 
-;; Stores <ArrayPointer> and its X-byte.
-;; Also: JSRGM (BB13)
-Store:
+    ;; Stores <ArrayPointer> and its X-byte.
+    ;; Also: JSRGM (BB13)
+    Store:
     sta ArrayPointer
     sty ArrayPointer+1
     stx ArrayPointerXByte
@@ -652,15 +652,15 @@ MinimumInteger:
     ldy #>(MinimumInteger)
     jsr Float::Compare                      ; or exactly -32768?
 
-;; Goes on when zero is set; otherwise an ILLEGAL QUANTITY error.
-;; Also: NONONO (BB13)
-FailUnlessEqual:
+    ;; Goes on when zero is set; otherwise an ILLEGAL QUANTITY error.
+    ;; Also: NONONO (BB13)
+    FailUnlessEqual:
     beq RoundToInteger
     jmp IllegalQuantityError
 
-;; Adds one half and makes the <Fac> an integer.
-;; Also: QINTGO (BB13)
-RoundToInteger:
+    ;; Adds one half and makes the <Fac> an integer.
+    ;; Also: QINTGO (BB13)
+    RoundToInteger:
     jsr Float::AddHalf
     jmp Float::ToLongInteger
 .endproc
@@ -694,9 +694,9 @@ RoundToInteger:
     pha                                     ; the type byte
     ldy #0                                  ; no subscripts yet
 
-;; Evaluates each subscript and slips it on the stack under the type byte and <Dimensioning>.
-;; Also: INDLOP (BB13)
-NextSubscript:
+    ;; Evaluates each subscript and slips it on the stack under the type byte and <Dimensioning>.
+    ;; Also: INDLOP (BB13)
+    NextSubscript:
     tya
     pha
     lda VariableSizes+1
@@ -732,17 +732,17 @@ NextSubscript:
     and #$7F
     sta Dimensioning
 
-;; Searches the array table, from <ArraysStart> to <VariablesStart>, for the name and type.
-;; Also: STRTSRCH (BB13)
-Search:
+    ;; Searches the array table, from <ArraysStart> to <VariablesStart>, for the name and type.
+    ;; Also: STRTSRCH (BB13)
+    Search:
     lda ArraysStart+1
     ldx ArraysStart
     ldy ArraysStartXByte
 
-;; Points <SourceStart> at the next entry, and ends the search at <VariablesStart>.
-;; In: X = the entry's low byte, A = its page, Y = its bank
-;; Also: LOPFDA (BB13)
-CheckEnd:
+    ;; Points <SourceStart> at the next entry, and ends the search at <VariablesStart>.
+    ;; In: X = the entry's low byte, A = its page, Y = its bank
+    ;; Also: LOPFDA (BB13)
+    CheckEnd:
     sta SourceStart+1
     stx SourceStart
     sty SourceStartXByte
@@ -753,17 +753,17 @@ CheckEnd:
     cpx VariablesStart
     beq ArrayNotFound                       ; the end: not found
 
-;; Compares the name in the program with this entry's, upper-casing the program's letters.
-;;
-;; Unlike the simple variable search, any character below `a` is compared, so a type character or `(` is what ends a
-;; match.
-;; Also: LOPFDV (BB13)
-CompareName:
+    ;; Compares the name in the program with this entry's, upper-casing the program's letters.
+    ;;
+    ;; Unlike the simple variable search, any character below `a` is compared, so a type character or `(` is what ends a
+    ;; match.
+    ;; Also: LOPFDV (BB13)
+    CompareName:
     ldy #1
 
-;; Compares the next character of the name.
-;; Also: NMLOOP (BB13)
-NextCharacter:
+    ;; Compares the next character of the name.
+    ;; Also: NMLOOP (BB13)
+    NextCharacter:
     dey
     lda (VariableNamePointer),Y
     iny
@@ -774,15 +774,15 @@ NextCharacter:
     bcs CheckType
     sbc #'a'-'A'-1                          ; carry clear: subtracts $20
 
-;; Compares the character, in upper case, with the entry's.
-;; Also: NOT2SML (BB13)
-CompareCharacter:
+    ;; Compares the character, in upper case, with the entry's.
+    ;; Also: NOT2SML (BB13)
+    CompareCharacter:
     cmp (SourceStart),Y
     beq NextCharacter
 
-;; The entry matches when its type byte is here and the name's length agrees.
-;; Also: CHKTYP (BB13)
-CheckType:
+    ;; The entry matches when its type byte is here and the name's length agrees.
+    ;; Also: CHKTYP (BB13)
+    CheckType:
     lda ValueType
     cmp (SourceStart),Y
     bne NextArray
@@ -790,9 +790,9 @@ CheckType:
     cpy VariableSizes+1
     beq ArrayFound
 
-;; Steps <SourceStart> past this entry, by its two-byte length, and searches on.
-;; Also: NOGOT (BB13)
-NextArray:
+    ;; Steps <SourceStart> past this entry, by its two-byte length, and searches on.
+    ;; Also: NOGOT (BB13)
+    NextArray:
     ldy #0
     lda (SourceStart),Y
     clc
@@ -825,9 +825,9 @@ NextArray:
 .proc IllegalQuantityError
     ldx #ERROR_ILLEGAL_QUANTITY
 
-;; Ends the statement with the error in X.
-;; Also: ERRGO3 (BB13)
-ToError:
+    ;; Ends the statement with the error in X.
+    ;; Also: ERRGO3 (BB13)
+    ToError:
     jmp ReportError
 .endproc
 
@@ -849,11 +849,11 @@ ToError:
     sec
     rts
 
-;; Checks that the array has as many dimensions as there are subscripts (BAD SUBSCRIPT otherwise), then finds the
-;; element.
-;; See: <Variables::ElementAddress>
-;; Also: GOGETM (BB13)
-CheckDimensions:
+    ;; Checks that the array has as many dimensions as there are subscripts (BAD SUBSCRIPT otherwise), then finds the
+    ;; element.
+    ;; See: <Variables::ElementAddress>
+    ;; Also: GOGETM (BB13)
+    CheckDimensions:
     clc
     lda #0
     jsr ElementsStart::CountPlus            ; ArrayPointer: the count of dimensions
@@ -876,9 +876,9 @@ CheckDimensions:
     sta VariablePointer
     sty VariablePointer+1
 
-;; Drops a subscript from the stack.
-;; Also: NOTFONE (BB13)
-DropSubscript:
+    ;; Drops a subscript from the stack.
+    ;; Also: NOTFONE (BB13)
+    DropSubscript:
     pla
     pla
     dec Counter
@@ -905,9 +905,9 @@ DropSubscript:
     sty LinearIndex                         ; the element's size
     tsx                                     ; reads the subscripts in place
 
-;; Multiplies <LinearIndex> by each dimension's size.
-;; Also: SIZLOP (BB13)
-NextDimension:
+    ;; Multiplies <LinearIndex> by each dimension's size.
+    ;; Also: SIZLOP (BB13)
+    NextDimension:
     lda #0
     ldy #DEFAULT_HIGHEST_SUBSCRIPT          ; not `DIM`
     bit Dimensioning
@@ -918,18 +918,18 @@ NextDimension:
     tay
     lda $0100,X                             ; and high byte
 
-;; Makes the dimension's size, one more than its highest subscript, in Y (low) and X (high).
-;; Also: NOTDIM (BB13)
-SizeFromHighest:
+    ;; Makes the dimension's size, one more than its highest subscript, in Y (low) and X (high).
+    ;; Also: NOTDIM (BB13)
+    SizeFromHighest:
     stx Pointer1
     tax
     iny
     bne Multiply
     inx
 
-;; Multiplies <LinearIndex> by the size, then takes the next dimension; past the last, adds the head's size.
-;; Also: NOVFLW (BB13)
-Multiply:
+    ;; Multiplies <LinearIndex> by the size, then takes the next dimension; past the last, adds the head's size.
+    ;; Also: NOVFLW (BB13)
+    Multiply:
     jsr MultiplyUnsigned
     stx LinearIndex
     sty LinearIndex+1
@@ -947,16 +947,16 @@ Multiply:
     bne KeepHigh
     jmp ReportOutOfMemory                   ; 64K or more
 
-;; Keeps the size's high byte.
-;; Also: ALGOOD (BB13)
-KeepHigh:
+    ;; Keeps the size's high byte.
+    ;; Also: ALGOOD (BB13)
+    KeepHigh:
     clc
     sty LinearIndex+1
 
-;; Moves the simple variable table, from <VariablesStart> to <VariablesEnd>, up by the entry's size, which moves
-;; <VariablesEnd>.
-;; Also: GOODIE (BB13)
-MoveSimpleVariables:
+    ;; Moves the simple variable table, from <VariablesStart> to <VariablesEnd>, up by the entry's size, which moves
+    ;; <VariablesEnd>.
+    ;; Also: GOODIE (BB13)
+    MoveSimpleVariables:
     lda VariablesEnd
     sta SourceEnd
     adc LinearIndex

@@ -522,7 +522,8 @@ Commodore plan"):
    before it is fetched, and the fixes they find, including the CIA's delays.
 
 **C1a built 2026-11-28.** `Cia6526` and `Cia6526Tests`. The timer delays, the revisions' differences (the 6526's
-later IRQ and its lost timer B flag) and the alarm comparing as it is written came from the data sheet, provisional
+later IRQ and its lost timer B flag; since C1e, timer B underflowing in a read's cycle still interrupts, and only the
+next read misses its flag) and the alarm comparing as it is written came from the data sheet, provisional
 until C1e's test programs checked them; they fixed the timers (see C1e). The PC handshake pin is not modelled: the 64 has it only on the
 user port, where a parallel cable for a drive would need it (Later).
 
@@ -702,7 +703,7 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   interrupt two cycles after a read takes back one due. A 6526's timer B underflowing in the cycle of a read still
   interrupts but hides its flag from the next read (cia-timer-oldcias), where it had been dropped. With these, all
   of VICE's CIA programs the list chooses pass.
-- Of the 727 tests, 632 pass, 28 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
+- Of the 727 tests, 635 pass, 25 are known failures in `C64TestProgramKnownFailures.txt` (inconclusive while they
   fail), and 67 are inconclusive for other reasons (the 8565 and 8562, or no reference image). The known failures,
   each with its reason in the list, are chiefly the VIC-II's sprite timing, light pen and raster details, which most
   of the screenshot programs show.
@@ -734,6 +735,24 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   it, in place of light grey. With it, colorfetchbug's main2, main3 and main4, flibug's blackmail-ee and
   blackmail-fixed, and fldscroll-2A-60 and -2B-60 pass; colorfetchbug's main still differs in 7 dots of line `$30`'s
   first characters.
+- The VIC-II compares the raster counter with the compare value once a cycle, before the processor's access, and raises
+  the raster interrupt only as they start to match, as VICE has it: a compare value written as the line being drawn
+  raises it in the next cycle, not at the write, and the match no longer resets at each line's start. So a compare value
+  written as the next line in a line's last cycle never stops matching and raises none, which rasterirq_hold measures,
+  holding the flag clear while it rewrites the compare value line by line; it now passes.
+- Most of the remaining videomode failures, which VICE marks unsafe, look like their references rather than the chip;
+  the list gives each one's evidence. The NTSC references of videomode-v, -x and -y, and all three of videomode-w's,
+  show multicolour text in red and white where the programs set $D023 and $D022 to green and yellow, as videomode-v's
+  and -y's PAL references and the 64 show them; videomode1's and videomode2's NTSC references lack the digit row the
+  programs write. The PAL references of videomode-z and videomode1 want MCM's clearing a dot later, and videomode-y's
+  BMM's a dot earlier, which the passing references of videomode-z_ntsc, videomode2 (PAL) and vicii_reg_timing
+  contradict; most of videomode-x's and modesplit's PAL differences go if ECM's clearing reaches the next g-access's
+  address a cycle late, which modesplit's NTSC references and the passing references of videomode-z_ntsc and
+  vicii_reg_timing contradict. Each of these changes, tried, broke the passing references named. Still open, on the
+  chip's side or not yet traced: videomode-v's PAL difference, modesplit's NTSC differences, a dot column of
+  vicii_reg_timing-a5 and -ff, and spritefetchbug's test-136-2a. colorfetchbug's main differs only in the idle g-access
+  of the cycle line $30's bad line starts, where its reference shows `$3FFF`'s byte and vsp-tester wants `$38FF`, which
+  the 64 reads: the two references disagree.
 - A sprite's multicolour flip-flop clears when its multicolour bit changes, as the bits reach the sequencer, so on a
   switch from hires to multicolour its first pair comes a shift later (two dots with X expansion), as VICE's spritesplit
   ss-hires-mc and ss-hires-mc-exp show on the 6569; with them all 17 spritesplit programs pass on the 6569. The one
@@ -741,12 +760,12 @@ fixed by what the programs measure; the rest of C1e works through the programs s
   pair before its fetch halts it as hires, the sprite fetch bug, which its readme says varies between machines.
 - The 6510's port: bit 3, the cassette's write line, which nothing pulls, keeps the level it last drove as an input,
   as bits 6 and 7 do, so Lorenz's CPUPORT passes; how long bit 3 holds it is taken from bits 6 and 7, unmeasured.
-- VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators: ef1-nmi and
-  ef2-inst2 to ef2-inst4c pass. ef2-inst1 uploads code to a 1541 at device 8, which waits for C2. ef2-inst2 reads
-  sprite collisions at a line's end in the open side border, from sprites started before their first fetch.
-  test-fuxxored chains the tests, each result the key that decrypts the next, so the first wrong one stops it: it now
-  passes ef2-inst4a to 4c, ef2-inst3's sprite crunch (key `$07`, sprite 0 keeping ef2-inst4c's Y expansion) and
-  ef2-inst2's collisions, and stops at ef2-inst1's drive test.
+- VICE's `fuxxortest` programs, the tests of Emu-Fuxx0r, a demo that hides itself from emulators, all pass. ef2-inst2
+  reads sprite collisions at a line's end in the open side border, from sprites started before their first fetch.
+  ef2-inst1 uploads code to a 1541 at device 8 and checks its answer on the serial bus, so since C2's drive the test
+  programs' harness gives the programs that use one a 1541 (the others run without, as a drive steps every cycle).
+  test-fuxxored chains the tests, each result the key that decrypts the next; its drive test takes the current device
+  from `$BA`, as the load left it, so the harness's load now leaves device 8 there, as `LOAD"",8` does.
 
 #### C2. Tape, cartridges and the 1541
 
@@ -806,8 +825,8 @@ the pin low as an input, so the motor runs from power-on until the kernal sets t
 bit 3; the tape's read line is CIA 1's FLAG, whose falling edge interrupts. TAP images it saves name the 64 (machine
 0) and its standard. `C64Machine.Cassette`, and `Devices` lists the Datasette first. The debug target works the
 Datasette's keys and tape through its device actions, as the VIC-20's does, and the session's media speed runs the 64
-unthrottled while it plays (Fast, the default); its launch options, `retro/media` and its Machine view row are left
-to C4e.
+unthrottled while it plays (Fast, the default); its launch options and Machine view row are left to C4h (first planned
+as C4e, which now covers the disks and works the Datasette through `retro/media` beside them).
 
 - `C64TapeTests`: a program saved to tape loads, runs and verifies on NTSC and PAL, and loads on the other standard;
   the kernal's interrupt runs the motor only while a key is down; the TAP header names the 64 and its standard.
@@ -846,7 +865,7 @@ Ultimax gives the VIC-II ROMH's last 4K at `$3000` of each bank. A reset shows b
 - Run by hand, not as tests: Batman, Robocop 2, Shadow of the Beast (Ocean), Last Ninja Remix (System 3), the Magic
   Desk games and Power Play start too. The Terminator 2 multicart (Ocean, 512K) has not been seen to start: it runs
   its own code in ROML with the screen blank, which is not yet looked into.
-- The debugger's launch option for a cartridge is left to C4e.
+- The debugger's launch option for a cartridge is left to C4h (first planned as C4e, which now covers the disks).
 - Speed, timed by hand as for C2b, against C2b's head (three interleaved rounds of three runs each of NTSC and PAL,
   ten emulated seconds after `READY.`): no measurable cost, the branch's medians 9.5 (NTSC) and 10.3 (PAL) times real
   time against C2b's 9.8 and 10.0. The per-cycle paths change only where the PLA maps the cartridge.
@@ -885,8 +904,8 @@ when the processor then reads the NMI vector at `$FFFA`, so the interrupted prog
 
 **C2 done 2026-12-02.** Its "Done when" holds: LOAD and SAVE work to tape (C2b) and disk (C2a), the 1541 demo disk
 runs, a sample of disk fast loaders (C2a) and the `c64_cass` list's turbo tape (C2b) load, and a sample of each
-cartridge type the section lists starts (C2c, C2d). The debugger's launch options for tapes, disks and cartridges
-are C4e's.
+cartridge type the section lists starts (C2c, C2d). The debugger's launch options for disks are C4e's, and for
+tapes and cartridges C4h's.
 
 #### C3. ROM sources
 
@@ -925,12 +944,17 @@ as V6 was:
    Desktop's PGO decision.
 4. **C4d. BASIC at source level**, from C3a's `C64/Basic.asm`, tied to BASIC's bank, and the kernal's once C3b's
    source is on `main`.
-5. **C4e. Tape, cartridges and disks**, `.tap`, `.crt`, `.d64` and `.g64` in Start Machine and the Machine view, once
-   C2's pieces are on `main`.
+5. **C4e. Disks**, `.d64` and `.g64` in Start Machine, the Machine view and the Desktop, with C2a's 1541s.
+6. **C4f. One ROM rule for the Commodores.** The PET, the VIC-20 and the 64 choose MAME's dumps or the SDK's build
+   by one rule, `roms` (`auto`, `sdk` or `dumps`), then `romDirectory`, the machine's variable and the cache's
+   folder; the 64 runs from the SDK's build without dumps. Every other machine is to follow the same rule.
+7. **C4g. The kernal at source level**, from C3b's `C64/Kernal.asm`, and the 64's DAP scripts in CI.
+8. **C4h. Tape and cartridges**, `.tap` and `.crt` in Start Machine, the Machine view and the Desktop, with C2b's
+   Datasette and C2c's and C2d's cartridges.
 
-Until C3b's kernal source is on `main`, the 64 runs MAME's `c64` set only (`romDirectory` or `RETROCORE_C64_ROMS`), so
-its DAP scripts are not in CI, which has no dumps; the kernal has no source to step through, and the debugger steps
-through C3a's BASIC source only from C4d.
+Until C3b's kernal source was on `main`, the 64 ran MAME's `c64` set only (`romDirectory` or `RETROCORE_C64_ROMS`), so
+its DAP scripts were not in CI, which has no dumps; C4f runs it from the SDK's build without them, and C4g puts the
+scripts in CI and steps through the kernal's source.
 
 **C4a built 2026-12-02.** `C64DebugTarget` (machine `c64`), `C64BasicSymbols`, `C64CharacterSet`, and the debugger's
 Chips scope (`DebugChip`), with `C64DebugTargetTests`, `tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`.
@@ -974,8 +998,8 @@ the 64's DAP scripts in `docs/Development.md`.
   the 64's switch arm, which an Apple II frame does not reach. Their changed signatures leave the profile's entries for
   those two small methods unmatched, a negligible part of a frame beside the machine's own stepping, so the Apple II
   profile needs no refresh. Revisit once C3b lands, with the 64's VIC-II and SID, the costliest chips, as the workload.
-- Still to come: C4d, BASIC at source level from C3a's source; C4e, `.tap`, `.crt`, `.d64` and `.g64` in Start
-  Machine and the Desktop once C2's pieces are on `main`; and the kernal at source level, and the DAP scripts in CI,
+- Still to come: C4d, BASIC at source level from C3a's source; C4e, `.d64` and `.g64`, and C4h, `.tap` and `.crt`,
+  in Start Machine and the Desktop once C2's pieces are on `main`; and the kernal at source level, and the DAP scripts in CI,
   once C3b's kernal lets the 64 start without dumps.
 
 **C4d built 2026-12-02.** BASIC at source level from C3a's `C64/Basic.asm`, built for the machine's kernal revision and
@@ -987,6 +1011,63 @@ thread takes its addresses from the same build; the VIC-20's, moved (`C64BasicSy
 copy in RAM. PGO: no refresh. No 6502, Apple II or emulation path changed. The shared debug host changed only where it
 looks up a paused frame's routine and documentation, which runs when the debugger stops, never while a machine runs; the
 rest is the 64's debug target; and the Desktop's training workloads run Apple II programs without stopping in it.
+
+**C4e built 2026-12-02.** The 64's 1541s in the debugger and clients, with C2a's drives: `diskUnits` and `disks` connect
+them as devices 8 to 11 and put `.d64` or `.g64` images in them, on MAME's `c1541` set or the SDK's build of its DOS;
+the Machine view's Add Card and Remove Card, saved cards, and `retro/media`'s insert, eject, write protect and save,
+with C2b's Datasette beside them, as the VIC-20's (whose launch and drive helpers the 64 shares); a disk in Start
+Machine goes in a 1541 as device 8, and the extension's and the Desktop's Add Card offer the 1541 for the 64 but not the
+1540. `tools/Test-C64Dap.mjs` formats a blank disk, saves a program and the D64 image, lists the directory, and loads
+and runs the program. PGO: no refresh; this step's own commits changed no 6502, Apple II, emulation or Desktop drawing
+path (the merged C2 steps record their own decisions), and the VIC-20's drive helpers became shared: its launch's unit
+parsing moved into DiskUnits, and DiskState gained a static overload that takes the drives, with the same checks and
+messages. Still to come: C4f, one ROM rule for the Commodores; C4g, the kernal at source level and the DAP scripts in
+CI; and C4h, `.tap` and `.crt` with C2's Datasette and cartridges, now on `main`.
+
+**C4f built 2026-12-02.** One ROM rule for the PET, the VIC-20 and the 64,
+[`LaunchRoms`](../../src/Retrocore.Debug/LaunchRoms.cs): the launch's `roms` (`auto`, the default, `sdk` or `dumps`);
+then `romDirectory`, else the machine's variable, which must hold MAME's dumps; else the cache's `pet-roms`,
+`vic20-roms` or `c64-roms` `extract` folder, used when the dumps load from it; else the SDK's build, which `dumps`
+refuses. The 64 now runs from the SDK's build of BASIC, the kernal and the characters (`C64SdkModules.BuildRoms`)
+without dumps, and the Machine view's ROM row says which. The drives look for their ROMs beside the machine's dumps. The
+64's debugger tests and DAP scripts, like the PET's and the VIC-20's, pass no `romDirectory` of their own and assert
+what the dumps and the SDK's build share, with `roms` where a check needs one kind; the Desktop already passed none. The
+other machines are to follow the same rule ([MachineLaunch.md](MachineLaunch.md#agreed-one-rom-rule-for-every-machine)).
+The drives look for their ROMs in that same folder whichever ROMs the machine runs, so with dumps in the cache a 4032
+now gets its 4040 as device 8. PGO: no refresh. The checklist's triggers are execution paths (6502, Apple II memory and
+devices, Desktop and debug-host hot paths); this step changed only how a launch chooses its ROMs, which runs once before
+a machine starts, and the Desktop's training workloads are Apple II programs.
+
+**C4g built 2026-12-02.** The kernal at source level: `C64/Kernal.asm`, built for the machine's revision, debugs from
+where BASIC's part of the chip ends (`$E4AD` with 901227-01, `$E4B7` with -02 and -03) to `$FFFF` while the PLA maps the
+kernal, when its build is the machine's kernal byte for byte, dumps included; so a stop at `READY.` is in the editor's
+keyboard wait, documented from its source, and a breakpoint on `ScanKeyboard` stops in the jiffy interrupt.
+`tools/Test-C64Dap.mjs` and `tools/Test-C64BasicDap.mjs`, which need no dumps since C4f, run in CI. PGO: no refresh,
+assessed. While the 64 runs under the debugger, the debug host now finds a source position for each kernal instruction,
+and checks the kernal's routines' contracts when contracts are on: a debug-host hot path. But only the Desktop's publish
+consumes the profile (`MibcFile` is set only in `Retrocore.Desktop.csproj`), the Desktop runs no debug session, and
+`SourceMapModule` and `DebugInfo` are unchanged, so the profile's entries are untouched; its training workloads are
+Apple II programs. The kernal's source is assembled and checked at launch, not while the machine runs. Still to come:
+C4h, `.tap` and `.crt`.
+
+**C4h built 2026-12-02.** Tapes and cartridges for the 64 in the debugger and the extension, with C2b's Datasette and
+C2c's and C2d's cartridges: the launch's `cassette` puts a `.tap`, `.wav`, `.prg` or `.t64` in the Datasette with PLAY
+down; its `cartridge` puts one in the expansion port, a `.crt` of any type `C64CartridgeType` has (normal, Ocean, Fun
+Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash; others are refused) or a raw
+8K or 16K ROM, `cartridgeUltimax` taking a raw 4K or 8K one as Ultimax; the Machine view lists the Datasette and the
+cartridge; key 259, the display's **Freeze**, presses a freezer's button; and Start Machine takes the 64's tapes and
+cartridges, as the VIC-20's, and the Drives view's Insert a `.prg` tape. A change of the `cartridge` option now starts a
+saved machine afresh, on every machine that takes it (the VIC-20, the Atari's left slot and the Color Computer too), as
+a change of tape or disk does; the Atari's `rightCartridge` and `basicCartridge` still do not. A saved machine's
+fingerprint lists the options it always did and names an added one (`roms` since C4f, `cartridge` and
+`cartridgeUltimax`) only when the launch gives it, so adding options no longer starts every saved machine afresh, as
+C4f's `roms` did; machines saved in the hour between C4f's merge and this step's start afresh once more, and those saved
+before C4f restore again, unless their launch gives `cartridge` or `cartridgeUltimax`, which now count. The Desktop runs
+these launch options from its `--machine` configuration, but its machine picker offers no tape or cartridge for any
+machine, so that is left for the Desktop's own backlog. Not done: saving EasyFlash's flash, which C2d does not model.
+PGO: no refresh, assessed against the checklist's Desktop and debug-host execution paths: the launch and the Machine
+view run once, and `Key`, which the Desktop calls on a key press, gained one comparison, far from the profiled paths
+(the 6502, the Apple II's memory and devices, and frame stepping).
 
 ### The Commodore 128
 

@@ -1,7 +1,7 @@
 # Backlog: debugging BASIC programs
 
-Status: **Disk images, Color BASIC's tapes and the CoCo 3 left.** AppleSoft, Integer BASIC,
-Apple-1 BASIC, Level II, Level I, Color BASIC on the CoCo 1 and 2, Business BASIC, PET BASIC, BBC BASIC and MBASIC are done, each with some or
+Status: **Disk images and Color BASIC's tapes left.** AppleSoft, Integer BASIC,
+Apple-1 BASIC, Level II, Level I, Color BASIC on the CoCo 1, 2 and 3, Business BASIC, PET BASIC, BBC BASIC and MBASIC are done, each with some or
 all of: the library ([`Retrocore.Basic`](../../src/Retrocore.Basic)), the command line, the machine-program editor
 with import and export, the language support, the BASIC thread, BASIC variables, and workspace files with labels and
 the `basic` launch. The [extension README](../../extension/README.md) describes them. Each dialect is a class
@@ -35,8 +35,8 @@ The Color Computer 1 and 2's Color, Extended and Disk Extended Color BASIC get w
 document behind the panel's BASIC button, import and export, the BASIC thread with its stops, steps, GOSUB frames
 and variables, the `basic` launch, and language support. Their ROMs are SDK sources
 ([`ColorBasic.asm`](../../src/Retrocore.Machines.Coco/Roms/ColorBasic.asm), `ExtendedBasic.asm` and
-`DiskBasic.asm`), so the hooks are named from them. The CoCo 3's Super Extended BASIC can follow: its ROM's
-source, `Coco3.asm`, is built ([CocoRomSources.md](CocoRomSources.md), stage 4).
+`DiskBasic.asm`), so the hooks are named from them. The CoCo 3's Super Extended BASIC has them too, from its ROM's
+sources, `Coco3.asm` and the CoCo 3's build of the others ([CocoRomSources.md](CocoRomSources.md), stage 4).
 
 **Status:** steps 1-3 built 2026-11-12, awaiting review. Two things the plan did not foresee: a string's descriptor
 has a spare byte before its address, and a string array's elements are five bytes; and a GOSUB takes seven bytes of
@@ -74,6 +74,23 @@ the stack, its entry over the statement loop's return, which RETURN returns thro
 3. **The `basic` launch and language support:** `.colorbasic.bas` files launch on a CoCo 1 or 2, with highlighting,
    diagnostics, hover and completion from `Keywords.txt`, as Level II has.
 
-## Later
+### Super Extended Color BASIC
 
-The CoCo 3's Super Extended BASIC, whose ROM's source, `Coco3.asm`, is now built.
+**Status:** built 2026-12-05. The CoCo 3 gets what the CoCo 1 and 2 have: the BASIC thread, the program document,
+variables and `basic` launches of `.colorbasic.bas` files.
+
+7. **Hooks in RAM.** The CoCo 3's start-up copies its ROM into the RAM under it, patches the copy (`PATCHTAB` in
+   `Coco3.asm`) and switches the ROM out. The copy keeps the ROM's addresses, so the hooks are the CoCo 3 build's
+   symbols of `ColorBasic.asm` and `ExtendedBasic.asm`; `GONE2`, `STOP` and `END` are not patched, and `OKPRMT` and
+   `ERROR` are patched to jumps, which a breakpoint at their first instruction still sees. While BASIC's own map is in
+   place (blocks `$3C-$3F` at `$8000`), that RAM counts as the interpreter's, for Step Into's machine-code check.
+8. **The tokens.** `CRUNCH20` searches Super Extended BASIC's table after Disk BASIC's, or after Extended BASIC's
+   without it, always from `$E2` for its 23 commands and `$FF $A9` for its 5 functions, after Disk BASIC's last
+   function, `$FF $A7`, leaving `$FF $A8` empty. `colorbasic` names every word, the CoCo 3's too; a CoCo 3 crunches
+   its own words, with Disk BASIC's only when the controller is fitted, and the tokens between are empty.
+9. **ON ERR and ON BRK.** `ERROR20` sends an error in a running program to ON ERR's line, so the error is handled.
+   ?HR and ?HP are Super Extended BASIC's errors, codes 76 and 78. ON BRK takes BREAK before `STOP`, so the program
+   does not stop. Putting BASIC at its prompt turns both off and clears ERNO and ERLIN, as `RSTSTK20` does.
+
+Left: a missing ON ERR or ON BRK line raises ?UL ERROR from `ONTRAP_UL` past ERROR's hook, so it does not stop as an
+error, and the program stops at the prompt after it.

@@ -88,6 +88,11 @@ internal sealed partial class RecoveryJournal
     internal string Id { get; }
 
     /// <summary>
+    ///  Gets the machine's name, as its launch configuration or settings call it, or null.
+    /// </summary>
+    internal string? Name => _name;
+
+    /// <summary>
     ///  Gets the disks the journal held when it was opened, which the launch puts back.
     /// </summary>
     internal IReadOnlyList<JsonObject> Kept { get; }

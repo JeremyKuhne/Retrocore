@@ -227,7 +227,7 @@ CPRMPT:
     LD HL,CASSMG
     CALL VDLINE
     CALL KBWAIT
-    CP $0D
+    CP Ascii::CR
     JR Z,CASMS1
     PUSH AF
     CALL DISPLAY_CHAR
@@ -242,7 +242,7 @@ CASMS1:
 
 ;; Shows a carriage return.
 CR:
-    LD A,$0D
+    LD A,Ascii::CR
     JP DISPLAY_CHAR
 
 ;; The cassette prompt: the cursor on, then Cass ?.
@@ -1729,7 +1729,7 @@ CPRMPT:
     LD HL,CASSMG
     CALL VDLINE
     CALL KBWAIT
-    CP $0D
+    CP Ascii::CR
     JR Z,CASMS1
     PUSH AF
     CALL DISPLAY_CHAR
@@ -1744,7 +1744,7 @@ CASMS1:
 
 ;; Shows a carriage return.
 CR:
-    LD A,$0D
+    LD A,Ascii::CR
     JP DISPLAY_CHAR
 
 ;; Points BASIC's TIME$ at DOTIME, and goes to READY.

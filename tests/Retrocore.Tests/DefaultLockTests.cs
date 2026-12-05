@@ -5,9 +5,11 @@
 using Retrocore.Debug;
 using Retrocore.Debug.Project;
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Atari;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media;
+using Retrocore.Media.Atari;
 using Retrocore.Media.Floppy;
 using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
@@ -140,6 +142,52 @@ public sealed class DefaultLockTests
     }
 
     /// <summary>
+    ///  An ATR keeps the lock in bit 0 of its header's flags (offset 15): a disk loads with it, a lock-only change is a
+    ///  change to save, which writes the flag; an XFD has no header, so its disk loads unlocked and locking it changes
+    ///  nothing to save.
+    /// </summary>
+    [TestMethod]
+    public void AnAtrKeepsTheLock()
+    {
+        AtariDiskDrive unlocked = AtariDrive(Atr("unlocked.atr", locked: false));
+        (unlocked.Media?.WriteProtected).Should().BeFalse("the ATR's flag is clear");
+
+        string path = Atr("locked.atr", locked: true);
+        File.ReadAllBytes(path)[15].Should().Be(0x01, "the flag is bit 0 of the header's flags");
+        AtariDiskDrive drive = AtariDrive(path);
+        (drive.Media?.WriteProtected).Should().BeTrue("the ATR's flag is set");
+        (drive.Media?.Changed).Should().BeFalse();
+
+        (drive.Disk ?? throw new InvalidOperationException("The drive is empty.")).IsWriteProtected = false;
+        (drive.Media?.Changed).Should().BeTrue("an ATR keeps the lock");
+        MediaActions.Save(drive, Speaking()).String("outcome").Should().Be("saved");
+        (drive.Media?.Changed).Should().BeFalse();
+        File.ReadAllBytes(path)[15].Should().Be(0, "the save cleared the flag");
+        AtariDisk.Load(File.ReadAllBytes(path)).IsWriteProtected.Should().BeFalse();
+
+        string xfd = Path.Join(s_root, $"disk-{Guid.NewGuid():N}.xfd");
+        File.WriteAllBytes(xfd, AtariDisk.Create().ToXfd());
+        AtariDiskDrive plain = AtariDrive(xfd);
+        (plain.Media?.WriteProtected).Should().BeFalse("an XFD keeps no lock");
+        (plain.Disk ?? throw new InvalidOperationException("The drive is empty.")).IsWriteProtected = true;
+        (plain.Media?.Changed).Should().BeFalse("an XFD keeps no lock");
+    }
+
+    /// <summary>
+    ///  Only bit 0 of an ATR's flags, APE's read-only flag, locks the disk: another bit, which atari800 would also take
+    ///  as read-only, as it tests the whole byte, does not.
+    /// </summary>
+    [TestMethod]
+    public void AnAtrsLockIsBitZero()
+    {
+        byte[] image = AtariDisk.Create().ToAtr();
+        image[15] = 0x02;
+        AtariDisk.Load(image).IsWriteProtected.Should().BeFalse();
+        image[15] = 0x03;
+        AtariDisk.Load(image).IsWriteProtected.Should().BeTrue();
+    }
+
+    /// <summary>
     ///  A disk from an image under <c>RETROCORE_CACHE</c> loads locked, saves over its image only as another file, and
     ///  once saved as a <c>.dsk</c> elsewhere loads unlocked from there, so a drive's lock is a choice again.
     /// </summary>
@@ -269,6 +317,24 @@ public sealed class DefaultLockTests
         string path = Path.Join(s_root, $"{Path.GetFileNameWithoutExtension(name)}-{Guid.NewGuid():N}.woz");
         File.WriteAllBytes(path, disk.Export());
         return path;
+    }
+
+    // An ATR with its lock flag set or clear.
+    private static string Atr(string name, bool locked)
+    {
+        AtariDisk disk = AtariDisk.Create();
+        disk.IsWriteProtected = locked;
+        string path = Path.Join(s_root, $"{Path.GetFileNameWithoutExtension(name)}-{Guid.NewGuid():N}.atr");
+        File.WriteAllBytes(path, disk.ToAtr());
+        return path;
+    }
+
+    // An Atari's drive 1 with an image inserted as the debug host inserts one.
+    private static AtariDiskDrive AtariDrive(string path)
+    {
+        AtariMachine machine = new(new AtariRoms(new byte[AtariRoms.Size], new byte[Atari810.RomSize]), diskDrives: 1);
+        new AtariDebugTarget(machine).DeviceAction(machine.Drives[0], "insert", new JsonObject { ["path"] = path });
+        return machine.Drives[0];
     }
 
     // A Disk II drive with an image inserted as the debug host inserts one.

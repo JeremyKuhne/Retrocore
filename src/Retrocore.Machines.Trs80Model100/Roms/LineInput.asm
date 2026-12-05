@@ -222,7 +222,7 @@ INLFIL_2:
     CALL L_4E7A                         ; A = the next character, carry at the end
     JC INLFIL_5
     MOV M,A                             ; store it
-    CPI $0D                             ; a carriage return ends the line
+    CPI Ascii::CR                             ; a carriage return ends the line
     JZ INLFIL_4
     CPI $09                             ; Tabs are kept
     JZ INLFIL_3

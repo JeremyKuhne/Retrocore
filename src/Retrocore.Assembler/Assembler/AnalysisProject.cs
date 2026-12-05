@@ -71,7 +71,8 @@ public sealed class AnalysisProject
     public DisassemblyMode Mode { get; set; } = DisassemblyMode.Flow;
 
     /// <summary>
-    ///  Gets or sets whether flow tracing stops at BRK. When false, tracing resumes after its signature byte.
+    ///  Gets or sets whether flow tracing stops at a software interrupt. When false, tracing resumes after it;
+    ///  a 6502 BRK also skips its signature byte.
     /// </summary>
     public bool StopOnBreak { get; set; } = true;
 

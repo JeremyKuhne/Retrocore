@@ -12,7 +12,7 @@
 ;; Also: DIM3 (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 .proc DimNextArray
     jsr CheckComma
-; Falls into Dim.
+    ; Falls into Dim.
 .endproc
 
 ;; Dimensions each array in a comma-separated `DIM` statement.
@@ -23,13 +23,13 @@
 ;; Also: DIM (M6502, CBM4S79, HV1, HV1R, HV2, HV4, HV4R, BV20, BC64)
 .proc Dim
     tax
-;; Calls <FindVariable::WithDimensionFlag>, which creates the array.
-;; Also: DIM1 (M6502)
-DefineArray:
+    ;; Calls <FindVariable::WithDimensionFlag>, which creates the array.
+    ;; Also: DIM1 (M6502)
+    DefineArray:
     jsr FindVariable::WithDimensionFlag
-;; Rereads the current character; a non-terminator goes back to <Statements::DimNextArray>.
-;; Also: DIMCON (M6502)
-CheckMore:
+    ;; Rereads the current character; a non-terminator goes back to <Statements::DimNextArray>.
+    ;; Also: DIMCON (M6502)
+    CheckMore:
     jsr GetCurrentCharacter
     bne DimNextArray
     rts

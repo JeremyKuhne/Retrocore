@@ -2,15 +2,18 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// Commodore 64 DAP integration, on MAME's c64 ROM set (in RETROCORE_C64_ROMS or ~/Retrocore/c64-roms/extract, never
-// committed): boots BASIC 2 to READY. with 38911 bytes free on NTSC, shows the VIC-II's picture in colour and the
-// VIC-II's, SID's and CIAs' registers in the Chips scope, stops in BASIC's source (the SDK's C64/Basic.asm and the
-// shared modules) in its chip and in its part of the kernal's chip, stops in BASIC through the basic: bank and BASIC's
-// source only while BASIC is mapped and through the ram: bank only while RAM is, stops where the machine resets, warm
-// starts with RUN/STOP and RESTORE, reads a joystick from the display's keys, and launches a .prg BASIC program and an
-// assembly source that prints through the kernal. Then PAL changes the VIC-II and the thread.
+// Commodore 64 DAP integration, on the ROMs the debug host chooses (MAME's c64 set in RETROCORE_C64_ROMS or the cache's
+// c64-roms/extract, never committed, or the SDK's build of the same chips): boots BASIC 2 to READY. with 38911 bytes
+// free on NTSC, shows the VIC-II's picture in colour and the VIC-II's, SID's and CIAs' registers in the Chips scope,
+// stops in BASIC's source (the SDK's C64/Basic.asm and the shared modules) in its chip and in its part of the kernal's
+// chip and in the kernal's source (C64/Kernal.asm), stops in BASIC through the basic: bank and BASIC's source only
+// while BASIC is mapped and through the ram: bank only while RAM is, stops where the machine resets, warm starts with
+// RUN/STOP and RESTORE, reads a joystick from the display's keys, and launches a .prg BASIC program and an assembly
+// source that prints through the kernal, and an 8K cartridge that starts itself. Then PAL changes the VIC-II and the
+// thread, and a 1541 on device 8 formats a blank disk, saves a program on it, saves the disk as a D64 image, lists it,
+// and loads and runs the program.
 
-import { resolve, join } from "node:path";
+import path, { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import assert from "node:assert/strict";
@@ -20,11 +23,10 @@ const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Commodore", "Roms");
 const coldStart = join(sdkRoms, "Basic", "Commodore.KernalStartup.asm");
 const formatFac = join(root, "src", "Retrocore.Basic", "Roms", "Microsoft6502Basic", "MsBasic.OutputCore.asm");
-const romDirectory = process.env.RETROCORE_C64_ROMS || join(homedir(), "Retrocore", "c64-roms", "extract");
-if (!existsSync(join(romDirectory, "c64", "901226-01.u3"))) {
-    console.error(`C64 DAP integration needs MAME's c64 set unzipped as c64 in ${romDirectory} (RETROCORE_C64_ROMS).`);
-    process.exit(1);
-}
+// The ROMs are the host's choice: MAME's dumps from RETROCORE_C64_ROMS or the cache's c64-roms folder, or the SDK's
+// build of the same chips.
+const cache = process.env.RETROCORE_CACHE || join(homedir(), "Retrocore");
+const dumpRoot = process.env.RETROCORE_C64_ROMS || join(cache, "c64-roms", "extract");
 
 const { request, event, events, fail, close, failure } = startDap(root);
 let last = "";
@@ -93,7 +95,7 @@ async function launch(args, filters) {
     events.length = 0;
     await request("setExceptionBreakpoints", { filters: filters ?? [] });
     await request("launch", {
-        machine: "c64", romDirectory, sdkRoms, controllers: false, stopOnEntry: false, speed: "max", ...args,
+        machine: "c64", sdkRoms, controllers: false, stopOnEntry: false, speed: "max", ...args,
     });
     await request("configurationDone");
 }
@@ -108,11 +110,15 @@ async function variables(reference) {
 }
 
 const prg = join(tmpdir(), `retrocore-c64-${process.pid}.prg`);
+const disk = join(tmpdir(), `retrocore-c64-${process.pid}.d64`);
+const cartridge = join(tmpdir(), `retrocore-c64-${process.pid}-counter.bin`);
+const driveRoms = [join(dumpRoot, "c1541"), join(dumpRoot, "c64", "c1541")]
+    .find(folder => existsSync(join(folder, "325302-01.uab4"))) ?? join(dumpRoot, "c1541");
 const hello = join(tmpdir(), `retrocore-c64-${process.pid}.asm`);
 try {
     await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
-    await assert.rejects(request("launch", { machine: "c64", romDirectory, video: "secam" }), /video must be ntsc or pal/);
-    await assert.rejects(request("launch", { machine: "c64", romDirectory, sid: "6582" }), /sid must be 6581 or 8580/);
+    await assert.rejects(request("launch", { machine: "c64", video: "secam" }), /video must be ntsc or pal/);
+    await assert.rejects(request("launch", { machine: "c64", sid: "6582" }), /sid must be 6581 or 8580/);
     await assert.rejects(request("launch", { machine: "c64", romDirectory: tmpdir() }), /901226-01\.u3 is missing/);
 
     // Boot: BASIC 2's banner, the free bytes and READY.
@@ -121,9 +127,14 @@ try {
     assert.equal((await request("threads")).threads[0].name, "C64 6510");
     assert.equal((await request("threads")).threads[1].name, "BASIC", "BASIC's thread from the SDK's C64/Basic.asm");
     const hardware = await rows();
-    assert.deepEqual(Object.keys(hardware), ["video", "cpu", "rom", "memory", "sound", "cia", "joysticks"]);
+    assert.deepEqual(Object.keys(hardware), [
+        "video", "cpu", "rom", "memory", "sound", "cia", "joysticks", "cassette", "cartridge",
+        "serial8", "serial9", "serial10", "serial11"
+    ]);
+    assert.equal(hardware.serial8.value, "empty", "no drive unless the launch asks for one");
     assert.equal(hardware.video.value, "NTSC, the 6567R8");
-    assert.equal(hardware.rom.value, "BASIC 2 901226-01 and kernal 901227-03");
+    assert.ok(hardware.rom.value.startsWith("BASIC 2 901226-01 and kernal 901227-03"), hardware.rom.value);
+    console.log(`The 64 runs ${hardware.rom.value}.`);
     assert.equal(hardware.memory.value, "64 KB, with BASIC, I/O and the kernal mapped");
 
     // A stop shows the VIC-II's picture in colour, and the chips' registers.
@@ -135,12 +146,17 @@ try {
     assert.equal(paused.columns, 40);
     assert.equal(Buffer.from(paused.video.pixels, "base64").length, paused.video.width * paused.video.height * 4);
     assert.deepEqual(paused.screens, ["color", "white", "green", "amber"]);
-    const frameId = (await request("stackTrace", { threadId: 1 })).stackFrames[0].id;
+    const pausedFrame = (await request("stackTrace", { threadId: 1 })).stackFrames[0];
+    const frameId = pausedFrame.id;
     const scopes = Object.fromEntries((await request("scopes", { frameId })).scopes.map(scope => [scope.name, scope.variablesReference]));
-    // Waiting at READY., the 6510 is in the kernal's own code, which has no source: BASIC's part of the kernal's chip
-    // lends it no routine's documentation.
+    // Waiting at READY., the 6510 is in the kernal's own code, which debugs against the SDK's C64/Kernal.asm, and the
+    // routine it waits in documents the frame.
     assert.ok(await pc() >= 0xE4B7, "paused in the kernal's own code");
-    assert.deepEqual(Object.keys(scopes), ["Registers", "Zero page", "Chips"]);
+    assert.match(pausedFrame.source?.path ?? "", /[\\/]C64[\\/]Kernal(\.\w+)?\.asm$/, "the kernal's source");
+    const scopeNames = Object.keys(scopes);
+    assert.deepEqual(scopeNames.slice(0, 3), ["Registers", "Zero page", "Chips"]);
+    assert.equal(scopeNames.length, 4, `the kernal routine's documentation: ${JSON.stringify(scopeNames)}`);
+    assert.match(scopeNames[3], /^\w+(::\w+)*(: |$)/, "a kernal routine's name, and its summary when it has one");
     const chips = await variables(scopes.Chips);
     assert.deepEqual(Object.keys(chips), ["VIC-II", "SID", "CIA 1", "CIA 2"]);
     assert.match(chips["VIC-II"].value, /^line \d+, cycle \d+; text; bank \$0000$/);
@@ -152,6 +168,18 @@ try {
     const sid = await variables(chips.SID.variablesReference);
     assert.match(sid["$D400 Voice 1 (FRELO1-SUREL1)"].value, /^frequency \$[0-9A-F]{4} \([0-9.]+ Hz\), pulse /);
     assert.match(sid["$D418 Mode and volume (SIGVOL)"].value, /^\$[0-9A-F]{2}: .*, volume \d+$/);
+    await request("continue", { threadId: 1 });
+
+    // The jiffy interrupt's keyboard scan stops in the kernal's source.
+    const scan = join(sdkRoms, "C64", "Kernal.Editor.asm");
+    const setScan = await request("setBreakpoints", {
+        source: { path: scan }, breakpoints: [{ line: lineOf(scan, "ScanKeyboard") }],
+    });
+    assert.equal(setScan.breakpoints[0].verified, true, JSON.stringify(setScan.breakpoints[0]));
+    assert.equal((await event("stopped")).reason, "breakpoint");
+    const scanFrame = (await request("stackTrace", { threadId: 1 })).stackFrames[0];
+    assert.equal(scanFrame.source.path.toLowerCase(), scan.toLowerCase());
+    await request("setBreakpoints", { source: { path: scan }, breakpoints: [] });
     await request("continue", { threadId: 1 });
 
     // A numeric PRINT stops in the shared Microsoft source, which the 64's BASIC builds at $BDDD in its own chip.
@@ -274,7 +302,7 @@ try {
         ""
     ].join("\n"));
     events.length = 0;
-    await request("launch", { machine: "c64", romDirectory, controllers: false, source: hello, stopOnEntry: true, speed: "max" });
+    await request("launch", { machine: "c64", controllers: false, source: hello, stopOnEntry: true, speed: "max" });
     await request("setExceptionBreakpoints", { filters: [] });
     await request("configurationDone");
     assert.equal((await event("stopped")).reason, "entry");
@@ -282,18 +310,90 @@ try {
     await request("continue", { threadId: 1 });
     await screen(screen => screen.includes("HELLO"), "the program's output");
 
+    // A cartridge that signs itself starts at power-on: 8K at $8000 that counts the border colour in a loop. Freeze
+    // presses nothing without a freezer.
+    {
+        const rom = Buffer.alloc(0x2000);
+        Buffer.from([0x09, 0x80, 0x09, 0x80, 0xC3, 0xC2, 0xCD, 0x38, 0x30, 0xEE, 0x20, 0xD0, 0x4C, 0x09, 0x80]).copy(rom);
+        writeFileSync(cartridge, rom);
+        await launch({ cartridge });
+        await settle(1);
+        const units = await rows();
+        assert.equal(units.cartridge.value, path.basename(cartridge));
+        assert.equal(units.cassette.devices[0], "cassette");
+        await request("pause", { threadId: 1 });
+        await event("stopped");
+        const counter = await pc();
+        assert.ok(counter >= 0x8009 && counter <= 0x800E, `the cartridge's loop, not ${counter.toString(16)}`);
+        assert.equal((await request("retro/key", { code: 259 })).delivered, 0, "no freezer, no Freeze");
+        await request("continue", { threadId: 1 });
+    }
+
     // PAL: the 6569, its thread, and the same BASIC.
     await launch({ video: "pal" });
     await screen(screen => screen.includes("38911 BASIC BYTES FREE") && ready(screen), "PAL's READY.");
     assert.equal((await request("threads")).threads[0].name, "C64 (PAL) 6510");
     assert.equal((await rows()).video.value, "PAL, the 6569");
 
+    // A 1541 on device 8: a blank disk formatted, a program saved on it, the disk saved as a D64 image and listed. The
+    // drive runs MAME's c1541 set when it is there, else the SDK's build of its DOS.
+    {
+        const dumps = ["325302-01.uab4", "901229-06 aa.uab5"].every(chip => existsSync(join(driveRoms, chip)));
+        console.log(dumps
+            ? "The 1541 runs MAME's c1541 set."
+            : `No c1541 set in ${driveRoms}: the 1541 runs one beside the 64's, or else the SDK's build of its DOS.`);
+        const drives = dumps ? { driveRomDirectory: driveRoms } : {};
+        writeFileSync(disk, Buffer.alloc(174848));
+        await launch({ ...drives, disks: [disk] });
+        await screen(ready, "READY. with a 1541");
+        const units = await rows();
+        assert.equal(units.serial8.value, "1541 disk drive");
+        assert.deepEqual(units.serial8.devices, ["disk8"]);
+        assert.deepEqual(units.serial9.actions, ["addCard"]);
+        await command("OPEN15,8,15,\"N:RETROCORE,RC\":CLOSE15", "the format's command");
+        await type("10 PRINT \"DISK\";6*7\r");
+        await command("SAVE \"PROG\",8", "the save to disk");
+        const driveState = (await request("retro/devices")).devices.find(device => device.id === "disk8");
+        assert.equal(driveState.media.changed, true, "the formatted disk is changed");
+        const written = await request("retro/device", { id: "disk8", action: "save", supportsRetrocoreMedia: true });
+        assert.equal(written.outcome, "saved", JSON.stringify(written));
+        const d64 = readFileSync(disk);
+        assert.equal(d64.length, 174848);
+        assert.equal(d64.subarray(0x165A2, 0x165A4).toString(), "RC", "the disk ID is in the BAM");
+        await command("NEW", "NEW");
+        await command("LOAD \"$\",8", "the directory's load");
+        await type("LIST\r");
+        await screen(
+            screen => joined(screen).includes("\"PROG\"") && joined(screen).includes("BLOCKS FREE"),
+            "the directory");
+
+        await command("LOAD \"PROG\",8", "the program's load");
+        await type("RUN\r");
+        await screen(screen => joined(screen).includes("DISK 42") && ready(screen), "the program from the disk");
+
+        // A second drive connects as device 9 and leaves again; the 64 takes no 1540.
+        await request("retro/hardware", { id: "serial9", action: "add1541" });
+        assert.ok((await request("retro/devices")).devices.some(device => device.id === "disk9"));
+        await request("retro/hardware", { id: "serial9", action: "removeCard" });
+        assert.ok(!(await request("retro/devices")).devices.some(device => device.id === "disk9"));
+        await assert.rejects(
+            request("retro/hardware", { id: "serial9", action: "add1540" }),
+            /does not support add1540/);
+
+        await assert.rejects(
+            request("launch", { machine: "c64", controllers: false, ...drives, diskUnits: [12] }),
+            /diskUnits holds different device numbers, 8 to 11/);
+        await assert.rejects(
+            request("launch", { machine: "c64", controllers: false, ...drives, diskModel: "1540" }),
+            /diskModel is 1541 on the 64/);
+    }
+
     await request("disconnect", {});
     console.log("C64 DAP integration passed.");
 } finally {
     clearTimeout(timeout);
     close();
-    for (const file of [prg, hello]) if (existsSync(file)) unlinkSync(file);
+    for (const file of [prg, hello, disk, cartridge]) if (existsSync(file)) unlinkSync(file);
 }
 
 if (failure()) throw failure();

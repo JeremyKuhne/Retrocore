@@ -66,14 +66,14 @@ LogOfTwo:
     beq ToIllegalQuantity
     bpl Reduce
 
-;; Ends the statement with ILLEGAL QUANTITY.
-;; Also: LOGERR (BB13)
-ToIllegalQuantity:
+    ;; Ends the statement with ILLEGAL QUANTITY.
+    ;; Also: LOGERR (BB13)
+    ToIllegalQuantity:
     jmp IllegalQuantityError
 
-;; Takes the logarithm of a positive <Fac>: keeps its exponent as n and makes it a fraction from 0.5 to 1.
-;; Also: LOG1 (BB13)
-Reduce:
+    ;; Takes the logarithm of a positive <Fac>: keeps its exponent as n and makes it a fraction from 0.5 to 1.
+    ;; Also: LOG1 (BB13)
+    Reduce:
     lda FacExponent
     sbc #Float::EXPONENT_BIAS - 1           ; the carry is clear: less the bias
     pha                                     ; n
@@ -160,16 +160,16 @@ Reduce:
     bne *+5                                 ; skip the jump for a byte that is not zero
     jmp ShiftProductByte
 
-;; Multiplies by a non-zero byte, with a marker bit above it to count the eight bits.
-;; Also: MLTPL1 (BB13)
-NonZero:
+    ;; Multiplies by a non-zero byte, with a marker bit above it to count the eight bits.
+    ;; Also: MLTPL1 (BB13)
+    NonZero:
     lsr a
     ora #$80
 
-;; Adds <Arg> to <Result1> when the bit shifted out is set.
-;; In: carry = the bit, A = the bits left
-;; Also: MLTPL2 (BB13)
-NextBit:
+    ;; Adds <Arg> to <Result1> when the bit shifted out is set.
+    ;; In: carry = the bit, A = the bits left
+    ;; Also: MLTPL2 (BB13)
+    NextBit:
     tay
     bcc Shift
     clc
@@ -186,9 +186,9 @@ NextBit:
     adc ArgMantissa1
     sta Result1
 
-;; Shifts <Result1> right a bit, into <FacExtension>, and goes on while bits are left.
-;; Also: MLTPL3 (BB13)
-Shift:
+    ;; Shifts <Result1> right a bit, into <FacExtension>, and goes on while bits are left.
+    ;; Also: MLTPL3 (BB13)
+    Shift:
     ror Result1
     ror Result2
     ror Result3
@@ -198,9 +198,9 @@ Shift:
     lsr a
     bne NextBit
 
-;; Returns.
-;; Also: MULTRT (BB13)
-Done:
+    ;; Returns.
+    ;; Also: MULTRT (BB13)
+    Done:
     rts
 .endproc
 
@@ -272,9 +272,9 @@ Done:
     clc
     .byte $2C                               ; BIT absolute, which skips NoCarry's BPL
 
-;; Takes a sum with no carry: below $80 is too small; otherwise takes off the bias.
-;; Also: TRYOFF (BB13)
-NoCarry:
+    ;; Takes a sum with no carry: below $80 is too small; otherwise takes off the bias.
+    ;; Also: TRYOFF (BB13)
+    NoCarry:
     bpl Underflow
     adc #EXPONENT_BIAS
     sta FacExponent
@@ -328,9 +328,9 @@ NoCarry:
     inc FacExponent                         ; doubled
     beq ToOverflowError
 
-;; Returns.
-;; Also: MUL10R (BB13)
-Done:
+    ;; Returns.
+    ;; Also: MUL10R (BB13)
+    Done:
     rts
 .endproc
 
@@ -386,10 +386,10 @@ Ten:
     bne NotZero
     jmp DivisionByZero
 
-;; Divides by a <Fac> that is not zero: rounds it, subtracts its exponent from <Arg>'s, and sets the marker bit that
-;; counts each quotient byte's eight bits.
-;; Also: NO0ERR (BB13)
-NotZero:
+    ;; Divides by a <Fac> that is not zero: rounds it, subtracts its exponent from <Arg>'s, and sets the marker bit that
+    ;; counts each quotient byte's eight bits.
+    ;; Also: NO0ERR (BB13)
+    NotZero:
     jsr Round
     lda #0                                  ; negate the Fac's exponent, so CombineExponents subtracts it
     sec
@@ -401,9 +401,9 @@ NotZero:
     ldx #$100-3-1                           ; Result1's bytes, from Result1
     lda #1                                  ; a marker bit, to count eight bits
 
-;; Compares <Arg>'s mantissa with <Fac>'s, the divisor.
-;; Also: DIVIDE (BB13)
-Compare:
+    ;; Compares <Arg>'s mantissa with <Fac>'s, the divisor.
+    ;; Also: DIVIDE (BB13)
+    Compare:
     ldy ArgMantissa1
     cpy FacMantissa1
     bne SaveBit
@@ -416,11 +416,11 @@ Compare:
     ldy ArgMantissa4
     cpy FacMantissa4
 
-;; Shifts the comparison's result, as the next bit of the quotient, into A; each full byte goes to <Result1>, and the
-;; last two bits to <FacExtension>.
-;; In: carry = set when the divisor goes into <Arg>
-;; Also: SAVQUO (BB13)
-SaveBit:
+    ;; Shifts the comparison's result, as the next bit of the quotient, into A; each full byte goes to <Result1>, and
+    ;; the last two bits to <FacExtension>.
+    ;; In: carry = set when the divisor goes into <Arg>
+    ;; Also: SAVQUO (BB13)
+    SaveBit:
     php
     rol a
     bcc TestSubtract                        ; the byte is not full yet
@@ -430,16 +430,16 @@ SaveBit:
     bpl Finish                              ; the two more bits are done
     lda #1
 
-;; Subtracts the divisor when it went into <Arg>, then shifts <Arg> left a bit.
-;; Also: QSHFT (BB13)
-TestSubtract:
+    ;; Subtracts the divisor when it went into <Arg>, then shifts <Arg> left a bit.
+    ;; Also: QSHFT (BB13)
+    TestSubtract:
     plp
     bcs Subtract
 
-;; Shifts <Arg> left a bit, then compares again; a bit carried out of <Arg>'s top means the divisor goes in, and a clear
-;; top bit that it does not.
-;; Also: SHFARG (BB13)
-ShiftDividend:
+    ;; Shifts <Arg> left a bit, then compares again; a bit carried out of <Arg>'s top means the divisor goes in, and a
+    ;; clear top bit that it does not.
+    ;; Also: SHFARG (BB13)
+    ShiftDividend:
     asl ArgMantissa4
     rol ArgMantissa3
     rol ArgMantissa2
@@ -448,10 +448,10 @@ ShiftDividend:
     bmi Compare
     bpl SaveBit
 
-;; Subtracts the divisor from <Arg>.
-;; In: carry = set
-;; Also: DIVSUB (BB13)
-Subtract:
+    ;; Subtracts the divisor from <Arg>.
+    ;; In: carry = set
+    ;; Also: DIVSUB (BB13)
+    Subtract:
     tay
     lda ArgMantissa4
     sbc FacMantissa4
@@ -468,15 +468,15 @@ Subtract:
     tya
     jmp ShiftDividend
 
-;; Sets the marker bit for the last two bits of the quotient.
-;; Also: LD100 (BB13)
-LastBits:
+    ;; Sets the marker bit for the last two bits of the quotient.
+    ;; Also: LD100 (BB13)
+    LastBits:
     lda #$40
     bne TestSubtract                        ; always
 
-;; Puts the last two bits of the quotient at the top of <FacExtension>, then moves the quotient into <Fac>.
-;; Also: DIVNRM (BB13)
-Finish:
+    ;; Puts the last two bits of the quotient at the top of <FacExtension>, then moves the quotient into <Fac>.
+    ;; Also: DIVNRM (BB13)
+    Finish:
     ror a
     ror a
     ror a
@@ -485,9 +485,9 @@ Finish:
     plp
     jmp NormalizeResult
 
-;; Ends the statement with DIVISION BY ZERO, through <ReportError>.
-;; Also: DV0ERR (BB13)
-DivisionByZero:
+    ;; Ends the statement with DIVISION BY ZERO, through <ReportError>.
+    ;; Also: DV0ERR (BB13)
+    DivisionByZero:
     ldx #ERROR_DIVISION_BY_ZERO
     jmp ReportError
 .endproc
@@ -592,10 +592,10 @@ DivisionByZero:
     sty Pointer1+1
     sta Pointer1XByte
 
-;; Stores <Fac>'s five or four bytes at <Pointer1>.
-;; In: A = the bank
-;; Also: FOURBYT (BB13)
-AtPointer:
+    ;; Stores <Fac>'s five or four bytes at <Pointer1>.
+    ;; In: A = the bank
+    ;; Also: FOURBYT (BB13)
+    AtPointer:
     ldy #CONSTANT_SIZE - 1
     tax
     bne ToVariable                          ; a variable
@@ -604,9 +604,9 @@ AtPointer:
     sta (Pointer1),y                        ; the fifth byte
     bne *+5                                 ; skip ToVariable's rounding (not for a fifth byte of zero)
 
-;; Rounds <Fac> to a variable's three mantissa bytes, then stores the first four bytes.
-;; Also: FURBYT (BB13)
-ToVariable:
+    ;; Rounds <Fac> to a variable's three mantissa bytes, then stores the first four bytes.
+    ;; Also: FURBYT (BB13)
+    ToVariable:
     jsr RoundForVariable
     dey
     lda FacMantissa3
@@ -645,9 +645,9 @@ ToVariable:
     sta FacMantissa4                        ; so that adding one carries into FacMantissa3
     jsr Round::Increment
 
-;; Clears <FacMantissa4>.
-;; Also: RONDRTS (BB13)
-ClearLow:
+    ;; Clears <FacMantissa4>.
+    ;; Also: RONDRTS (BB13)
+    ClearLow:
     lda #0
     sta FacMantissa4
     rts
@@ -671,9 +671,9 @@ ClearLow:
     sta FacSign
     ldx #UNPACKED_SIZE - 1                  ; the exponent and the mantissa
 
-;; Moves a byte, from the lowest.
-;; Also: MOVFAL (BB13)
-Loop:
+    ;; Moves a byte, from the lowest.
+    ;; Also: MOVFAL (BB13)
+    Loop:
     lda ArgExponent-1,x
     sta FacExponent-1,x
     dex
@@ -699,9 +699,9 @@ Loop:
 .proc CopyFacToArgUnrounded
     ldx #UNPACKED_SIZE
 
-;; Copies a byte, from the sign down.
-;; Also: MOVAFL (BB13)
-Loop:
+    ;; Copies a byte, from the sign down.
+    ;; Also: MOVAFL (BB13)
+    Loop:
     lda FacExponent-1,x
     sta ArgExponent-1,x
     dex
@@ -723,17 +723,17 @@ Loop:
     asl FacExtension
     bcc Done                                ; below a half
 
-;; Adds one to <Fac>'s mantissa, taking a carry out of the top into the exponent.
-;; See: <Float::IncrementMantissa>, <Float::ShiftInCarry>
-;; Also: INCRND (BB13)
-Increment:
+    ;; Adds one to <Fac>'s mantissa, taking a carry out of the top into the exponent.
+    ;; See: <Float::IncrementMantissa>, <Float::ShiftInCarry>
+    ;; Also: INCRND (BB13)
+    Increment:
     jsr IncrementMantissa
     bne Done
     jsr ShiftInCarry
 
-;; Returns.
-;; Also: RONRTS (BB13)
-Done:
+    ;; Returns.
+    ;; Also: RONRTS (BB13)
+    Done:
     rts
 .endproc
 
@@ -753,22 +753,22 @@ Done:
     lda FacExponent
     beq Done
 
-;; Gives the sign of <FacSign>, as a non-zero <Fac>'s.
-;; Also: FCSIGN (BB13)
-FromSignByte:
+    ;; Gives the sign of <FacSign>, as a non-zero <Fac>'s.
+    ;; Also: FCSIGN (BB13)
+    FromSignByte:
     lda FacSign
 
-;; Gives 1 or $FF by the top bit of A.
-;; Also: FCOMPS (BB13)
-FromBit7:
+    ;; Gives 1 or $FF by the top bit of A.
+    ;; Also: FCOMPS (BB13)
+    FromBit7:
     rol a
     lda #$100-1
     bcs Done
     lda #1
 
-;; Returns.
-;; Also: SIGNRT (BB13)
-Done:
+    ;; Returns.
+    ;; Also: SIGNRT (BB13)
+    Done:
     rts
 .endproc
 
@@ -886,17 +886,17 @@ PACKED_MATCH_BITS = 33
 ;; Also: FCOMPA1 (BB13)
 .proc CompareArgWithin
 
-;; The difference's exponent.
-DifferenceExponent = Temporary
+    ;; The difference's exponent.
+    DifferenceExponent = Temporary
 
     lda FacSign
     eor ArgSign
     bmi GetSign::FromSignByte               ; the signs differ: the Fac's sign is the answer
     ldx #UNPACKED_SIZE - 1
 
-;; Saves <Fac> on the stack.
-;; Also: PHFAC34 (BB13)
-SaveFac:
+    ;; Saves <Fac> on the stack.
+    ;; Also: PHFAC34 (BB13)
+    SaveFac:
     lda Fac,x
     pha
     dex
@@ -907,9 +907,9 @@ SaveFac:
     sta DifferenceExponent
     ldx #$100-UNPACKED_SIZE
 
-;; Restores <Fac> from the stack.
-;; Also: PHFAC35 (BB13)
-RestoreFac:
+    ;; Restores <Fac> from the stack.
+    ;; Also: PHFAC35 (BB13)
+    RestoreFac:
     pla
     sta Fac+UNPACKED_SIZE,x                 ; Fac to Fac+5, as zero page wraps
     inx
@@ -923,17 +923,17 @@ RestoreFac:
     cmp MatchBits
     bcs Equal                               ; so small it counts as none
 
-;; Gives the result by the difference's sign.
-;; In: Y = the difference's sign
-;; Also: NTEQU36 (BB13)
-Unequal:
+    ;; Gives the result by the difference's sign.
+    ;; In: Y = the difference's sign
+    ;; Also: NTEQU36 (BB13)
+    Unequal:
     tya
     eor #$FF
     jmp GetSign::FromBit7
 
-;; Gives 0, equal.
-;; Also: ISEQU37 (BB13)
-Equal:
+    ;; Gives 0, equal.
+    ;; Also: ISEQU37 (BB13)
+    Equal:
     lda #0
     rts
 .endproc
@@ -990,10 +990,10 @@ Equal:
     jsr ComplementMantissa
     txa
 
-;; Shifts the integer into place: eight bits or more with <Float::ShiftRightFilled>, which shifts whole bytes first,
-;; fewer with <Float::ToLongInteger::ShortShift>.
-;; Also: QISHFT (BB13)
-Shift:
+    ;; Shifts the integer into place: eight bits or more with <Float::ShiftRightFilled>, which shifts whole bytes first,
+    ;; fewer with <Float::ToLongInteger::ShortShift>.
+    ;; Also: QISHFT (BB13)
+    Shift:
     ldx #Fac
     cmp #$100-7
     bpl ShortShift

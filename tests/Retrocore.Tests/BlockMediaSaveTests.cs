@@ -194,39 +194,170 @@ public sealed class BlockMediaSaveTests
     }
 
     /// <summary>
-    ///  Slot 7's image loads locked, as it always has; unlocked, the machine writes it and it saves, and the ROM says
-    ///  the device writes from the next reset, or at once before the machine has run.
+    ///  Slot 7's image loads with its default lock, as any drive's: a bare image unlocked, a 2MG with its locked flag,
+    ///  a read-only file locked. The ROM's capability byte follows the lock at once, even while ProDOS runs, and a
+    ///  write to a locked disk answers $2B, write protected; unlocked, the machine writes it and it saves.
     /// </summary>
     [TestMethod]
-    public void Slot7SavesOnceUnlocked()
+    public void TheBlockControllerLoadsWithItsDefaultLockAndTheRomFollowsIt()
     {
-        (string path, _) = Image("slot7.po", blocks: 280);
+        (string path, _) = Image("controller.po", blocks: 280);
         Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
-        Apple2BlockStorage storage = machine.BlockStorage ?? throw new InvalidOperationException("Slot 7 is empty.");
-        storage.Media?.WriteProtected.Should().BeTrue();
-        storage.WritesAnnounced.Should().BeFalse();
-        storage.Info.Operations.Should().Be(MediaOperations.WriteProtect | MediaOperations.Save);
-
-        storage.SetWriteProtected(writeProtected: false);
-        storage.WritesAnnounced.Should().BeTrue("a lock set before the machine runs is the one it starts with");
-        storage.SetWriteProtected(writeProtected: true);
-        storage.WritesAnnounced.Should().BeFalse();
+        RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
+        storage.Media?.WriteProtected.Should().BeFalse("a bare image keeps no lock, so it loads unlocked");
+        storage.WritesAnnounced.Should().BeTrue();
+        storage.Info.Operations.Should().Be(
+            MediaOperations.Insert | MediaOperations.Eject | MediaOperations.WriteProtect | MediaOperations.Save);
 
         machine.Run(1000);
+        storage.SetWriteProtected(writeProtected: true);
+        storage.WritesAnnounced.Should().BeFalse("the capability byte follows the lock at once");
+        Command(machine, command: 2, block: 9, buffer: 0x2000).Should().Be(0x2B, "a locked disk refuses a write");
+        storage.Media?.Changed.Should().BeFalse("a lock alone is no change to a bare image");
         storage.SetWriteProtected(writeProtected: false);
-        storage.WritesAnnounced.Should().BeFalse("ProDOS read the ROM as it started");
-        machine.Reset();
-        storage.WritesAnnounced.Should().BeTrue();
-        storage.SetWriteProtected(writeProtected: true, powerOn: true);
-        storage.WritesAnnounced.Should().BeFalse("a lock the machine starts with is in the ROM at once");
-        storage.SetWriteProtected(writeProtected: false, powerOn: true);
         storage.WritesAnnounced.Should().BeTrue();
 
-        Write(machine.Bus.BlockDevice, block: 9, 0x42);
+        for (int i = 0; i < 512; i++) { machine.Bus.SetRam(auxiliary: false, (ushort)(0x2000 + i), value: 0x42); }
+        Command(machine, command: 2, block: 9, buffer: 0x2000).Should().Be(0);
         storage.Media?.Changed.Should().BeTrue();
         MediaActions.Device(storage, "save", Speaking())?.String("outcome").Should().Be("saved");
         storage.Media?.Changed.Should().BeFalse();
         File.ReadAllBytes(path).AsSpan(9 * 512, 512).ToArray().Should().AllBeEquivalentTo((byte)0x42);
+
+        // A 2MG's locked flag is its lock, which a change of lock saves to; a read-only file loads locked.
+        string locked = Path.Join(s_root, $"locked-{Guid.NewGuid():N}.2mg");
+        File.WriteAllBytes(locked, TwoImg(blocks: 280, locked: true, out _));
+        Apple2Loader.Insert(storage, locked);
+        storage.Media?.WriteProtected.Should().BeTrue("the 2MG's flag locks it");
+        storage.WritesAnnounced.Should().BeFalse();
+        storage.SetWriteProtected(writeProtected: false);
+        storage.Media?.Changed.Should().BeTrue("a 2MG keeps its lock, so unlocking it is a change to save");
+
+        (string readOnly, _) = Image("readonly.po", blocks: 280);
+        File.SetAttributes(readOnly, FileAttributes.ReadOnly);
+        try
+        {
+            MediaActions.Device(storage, "save", Speaking())?.String("outcome").Should().Be("saved");
+            Apple2Loader.Insert(storage, readOnly);
+            storage.Media?.WriteProtected.Should().BeTrue("a read-only file loads locked");
+        }
+        finally
+        {
+            File.SetAttributes(readOnly, FileAttributes.Normal);
+        }
+    }
+
+    /// <summary>
+    ///  Slot 7 takes a disk while the machine runs: an eject empties it, so each command answers $2F, device off-line,
+    ///  with a block count of 0, and an insert puts another disk in for the next command, each a new mount. Drive two
+    ///  is never there.
+    /// </summary>
+    [TestMethod]
+    public void TheBlockControllerTakesADiskWhileTheMachineRuns()
+    {
+        (string first, _) = Image("first.po", blocks: 280);
+        Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, first);
+        RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
+        machine.Run(1000);
+        Command(machine, command: 0, block: 0, buffer: 0x2000).Should().Be(0);
+        int generation = storage.MountGeneration;
+
+        storage.Unmount().Should().NotBeNull();
+        storage.Media.Should().BeNull();
+        storage.MountGeneration.Should().NotBe(generation, "a disk coming out is a new mount");
+        storage.WritesAnnounced.Should().BeFalse("an empty slot writes nothing");
+        foreach (byte command in new byte[] { 0, 1, 2 })
+        {
+            Command(machine, command, block: 0, buffer: 0x2000).Should().Be(0x2F, "an empty slot is off-line");
+        }
+
+        machine.Bus.Read(0xC0F1).Should().Be(0);
+        machine.Bus.Read(0xC0F2).Should().Be(0);
+        machine.Bus.PeekArea(Apple2MemoryArea.Slot7Rom, 0xC7FF, out byte entry).Should().BeTrue("the card stays");
+        byte driver = (byte)(BlockControllerRom.BlockControllerDriver & 255);
+        entry.Should().Be(driver, "its driver stays, for a running ProDOS");
+        FluentActions.Invoking(() => storage.SetWriteProtected(writeProtected: true)).Should().Throw<InvalidOperationException>();
+
+        string second = Path.Join(s_root, $"second-{Guid.NewGuid():N}.2mg");
+        File.WriteAllBytes(second, TwoImg(blocks: 1600, locked: false, out byte[] data));
+        generation = storage.MountGeneration;
+        Apple2Loader.Insert(storage, second);
+        storage.MountGeneration.Should().NotBe(generation);
+        storage.Media.Should().Be(new MediaState(second, "2MG", WriteProtected: false, Changed: false));
+        Command(machine, command: 0, block: 0, buffer: 0x2000).Should().Be(0);
+        machine.Bus.Read(0xC0F1).Should().Be(1600 & 255);
+        machine.Bus.Read(0xC0F2).Should().Be(1600 >> 8);
+        Command(machine, command: 1, block: 3, buffer: 0x2000).Should().Be(0);
+        Enumerable.Range(0, 512).Select(i => machine.Bus.Peek((ushort)(0x2000 + i))).Should().Equal(data.AsSpan(3 * 512, 512).ToArray());
+
+        machine.Bus.SetRam(auxiliary: false, address: 0x43, value: 0xF0);
+        machine.Bus.Read(0xC0F0).Should().Be(0x28, "drive two is not there");
+    }
+
+    /// <summary>
+    ///  With no disk in slot 7, the boot goes on with the Monitor's startup scan from slot 6 rather than running what
+    ///  its failed reads left at $0801, so a machine whose slot 7 was emptied still starts.
+    /// </summary>
+    [TestMethod]
+    public void AnEmptyBlockControllerBootGoesOnWithTheScan()
+    {
+        (string path, _) = Image("boot.po", blocks: 280);
+        Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
+        RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
+        storage.Eject();
+        for (int i = 0; i < 4; i++) { machine.Bus.SetRam(auxiliary: false, (ushort)(0x0801 + i), value: 0x00); }
+
+        bool booted = false, failed = false, scanned = false;
+        for (int i = 0; i < 2_000_000 && !scanned; i++)
+        {
+            ushort pc = machine.Processor.Registers.ProgramCounter;
+            booted |= pc == 0xC700;
+            failed |= booted && pc >> 8 == 0xC7 && pc > BlockControllerRom.BlockControllerDriver + 16;
+            scanned = failed && pc == 0xFABA;
+            pc.Should().NotBe(0x0801, "an empty slot runs nothing it read");
+            machine.StepInstruction();
+        }
+
+        booted.Should().BeTrue("the scan starts at slot 7");
+        scanned.Should().BeTrue("the failed boot goes back to the scan");
+        machine.Bus.Peek(0x01).Should().Be(0xC7, "the scan goes on below slot 7");
+    }
+
+    /// <summary>
+    ///  The boot checks only its first read, of block 0, so a one-block image, whose block 1 cannot be read, still runs
+    ///  its block 0, as it always has.
+    /// </summary>
+    [TestMethod]
+    public void AOneBlockImageStillBoots()
+    {
+        byte[] bytes = new byte[512];
+        bytes[0] = 1;
+        bytes[1] = 0x4C;                                    // JMP $0801: the boot block loops where it starts
+        bytes[2] = 0x01;
+        bytes[3] = 0x08;
+        string path = Path.Join(s_root, $"one-{Guid.NewGuid():N}.po");
+        File.WriteAllBytes(path, bytes);
+        Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
+        bool ran = false;
+        for (int i = 0; i < 2_000_000 && !ran; i++)
+        {
+            ran = machine.Processor.Registers.ProgramCounter == 0x0801;
+            machine.StepInstruction();
+        }
+
+        ran.Should().BeTrue("block 0 read, so the boot runs it");
+    }
+
+    // Performs a ProDOS command through the slot 7 port, as its driver does, for drive 1; returns the error.
+    private static byte Command(Apple2Machine machine, byte command, ushort block, ushort buffer)
+    {
+        machine.Bus.SetRam(auxiliary: false, address: 0x42, command);
+        machine.Bus.SetRam(auxiliary: false, address: 0x43, value: 0x70);
+        machine.Bus.SetRam(auxiliary: false, address: 0x44, value: (byte)buffer);
+        machine.Bus.SetRam(auxiliary: false, address: 0x45, value: (byte)(buffer >> 8));
+        machine.Bus.SetRam(auxiliary: false, address: 0x46, value: (byte)block);
+        machine.Bus.SetRam(auxiliary: false, address: 0x47, value: (byte)(block >> 8));
+        return machine.Bus.Read(0xC0F0);
     }
 
     /// <summary>
@@ -326,11 +457,12 @@ public sealed class BlockMediaSaveTests
     }
 
     /// <summary>
-    ///  A saved machine whose slot 7 a Save As moved gives the launch that image, as no insert can; one that did not
-    ///  move it, a Disk II launch, and an image no longer there leave the launch as it is.
+    ///  A saved machine whose slot 7 a Save As moved gives the launch that image, so the machine is built with the
+    ///  disk where it now is; one that did not move it, a Disk II launch, and an image no longer there leave the launch
+    ///  as it is. A saved machine keeps slot 7's disk as any drive's, an empty slot as null, which the restore ejects.
     /// </summary>
     [TestMethod]
-    public void Slot7SaveAsMovesItsLaunch()
+    public void TheBlockControllerSaveAsMovesItsLaunch()
     {
         (string path, _) = Image("launch.po", blocks: 280);
         string copy = Path.Join(s_root, $"moved-{Guid.NewGuid():N}.2mg");
@@ -338,7 +470,7 @@ public sealed class BlockMediaSaveTests
         JsonObject launch = new() { ["machine"] = "apple2", ["diskImage"] = path };
         static JsonObject Saved(string image) => new()
         {
-            ["media"] = new JsonObject { ["slot7"] = new JsonObject { ["path"] = image } },
+            ["media"] = new JsonObject { ["blockController"] = new JsonObject { ["path"] = image } },
         };
 
         LaunchMedia.WithSaved(launch, saved: null).Should().BeSameAs(launch);
@@ -349,13 +481,19 @@ public sealed class BlockMediaSaveTests
         launch.String("diskImage").Should().Be(path, "the launch it came from is not changed");
 
         JsonObject diskII = new() { ["machine"] = "apple2", ["diskImage"] = path, ["diskController"] = "diskII" };
-        LaunchMedia.WithSaved(diskII, Saved(copy)).Should().BeSameAs(diskII, "the Disk II has no slot 7 device");
+        LaunchMedia.WithSaved(diskII, Saved(copy)).Should().BeSameAs(diskII, "a Disk II launch has no Retrocore Block Controller");
         LaunchMedia.WithSaved(launch, Saved(Path.Join(s_root, "gone.po"))).Should().BeSameAs(launch);
 
         Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
-        Apple2BlockStorage storage = machine.BlockStorage ?? throw new InvalidOperationException("Slot 7 is empty.");
-        LaunchMedia.FromLaunch(storage).Should().BeTrue("a saved machine keeps slot 7's image");
-        LaunchMedia.FromLaunch(ProFile()).Should().BeFalse();
+        Apple2DebugTarget target = new(machine, Apple2Model.IIeEnhanced);
+        JsonObject? media = MachineConfiguration.Capture(target).Object("media");
+        media?.Object("blockController")?.String("path").Should().Be(path);
+        MachineConfiguration.Restore(target, Saved(copy)).Should().BeEmpty();
+        machine.BlockController?.Media?.Label.Should().Be(copy, "a saved disk goes in as any drive's");
+        JsonObject empty = new() { ["media"] = new JsonObject { ["blockController"] = null } };
+        MachineConfiguration.Restore(target, empty).Should().BeEmpty();
+        machine.BlockController?.Media.Should().BeNull();
+        MachineConfiguration.Capture(target).Object("media")?.ContainsKey("blockController").Should().BeTrue();
     }
 
     // A ProFile on no card, with a clock that never moves.

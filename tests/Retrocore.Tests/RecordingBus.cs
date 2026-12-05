@@ -24,6 +24,11 @@ internal sealed class RecordingBus : IProcessorBus
     /// </summary>
     public Action<ushort>? ReadCallback { get; set; }
 
+    /// <summary>
+    ///  Gets or sets a device callback invoked during each write.
+    /// </summary>
+    public Action<ushort, byte>? WriteCallback { get; set; }
+
     /// <inheritdoc/>
     public byte Read(ushort address)
     {
@@ -37,6 +42,7 @@ internal sealed class RecordingBus : IProcessorBus
     public void Write(ushort address, byte value)
     {
         Memory[address] = value;
+        WriteCallback?.Invoke(address, value);
         Accesses.Add((address, value, BusOperation.Write));
     }
 }

@@ -17,10 +17,11 @@ internal sealed partial class PetDebugTarget
     /// <remarks>
     ///  <para>
     ///   <c>model</c> is <c>pet2001</c> (BASIC 1), <c>pet2001-basic2</c> (the default), <c>pet4032</c> (BASIC 4 with
-    ///   the graphics keyboard) or <c>pet4032-business</c> (BASIC 4 with the business keyboard). The ROMs are the
-    ///   dumps in <c>romDirectory</c> (or <c>RETROCORE_PET_ROMS</c>) under MAME's names, in the directory or in its
-    ///   <c>pet2001</c>, <c>pet2001n</c>, <c>pet4016</c> or <c>pet4032b</c> folder; without them, they are built from
-    ///   the SDK's sources. <c>basicRevision</c> picks BASIC 1's first chip or BASIC 4's <c>$B000</c> chip,
+    ///   the graphics keyboard) or <c>pet4032-business</c> (BASIC 4 with the business keyboard). The ROMs are
+    ///   MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule: <c>roms</c>, then
+    ///   <c>romDirectory</c>, <c>RETROCORE_PET_ROMS</c> or the cache's <c>pet-roms/extract</c>, each holding the dumps
+    ///   under MAME's names in the folder or its <c>pet2001</c>, <c>pet2001n</c>, <c>pet4016</c> or <c>pet4032b</c>
+    ///   folder. <c>basicRevision</c> picks BASIC 1's first chip or BASIC 4's <c>$B000</c> chip,
     ///   <c>revised</c> (the default) or <c>original</c>. <c>basicSource</c> selects the native listing or the
     ///   MACRO-10 overlay, with native as the default.
     ///  </para>
@@ -70,32 +71,15 @@ internal sealed partial class PetDebugTarget
             throw new ArgumentException("ramKilobytes must be 4, 8, 16 or 32.");
         }
 
-        // A blank romDirectory, as ${env:RETROCORE_PET_ROMS} gives when it is not set, names no dumps.
-        string? directory = args.String("romDirectory");
-        if (string.IsNullOrWhiteSpace(directory))
-        {
-            directory = Environment.GetEnvironmentVariable("RETROCORE_PET_ROMS");
-        }
-
-        PetRoms roms;
-        bool sdkRoms = string.IsNullOrWhiteSpace(directory);
         string sdk = SdkDirectory(args.String("sdkRoms") is { } given ? Path.GetFullPath(given) : null);
-        if (directory is null || sdkRoms)
-        {
-            roms = PetSdkModules.BuildRoms(model, sdk, original, basicSource);
-        }
-        else
-        {
-            string folder = DumpFolder(Path.GetFullPath(directory), model);
-            try
-            {
-                roms = PetRoms.LoadFromDirectory(folder, model, original);
-            }
-            catch (FileNotFoundException exception)
-            {
-                throw new ArgumentException($"{exception.FileName} is missing; romDirectory needs MAME's PET ROM chips.");
-            }
-        }
+        (PetRoms roms, string? directory) = LaunchRoms.Choose(
+            args,
+            "RETROCORE_PET_ROMS",
+            "pet-roms",
+            dumps => LoadRoms(dumps, model, original),
+            () => PetSdkModules.BuildRoms(model, sdk, original, basicSource));
+
+        bool sdkRoms = directory is null;
 
         PetMachine machine = new(roms, model, ram);
         machine.Video.Snow = args.Bool("snow") ?? model == PetModel.Pet2001;
@@ -115,7 +99,7 @@ internal sealed partial class PetDebugTarget
             target.SetBasicSymbols(PetSdkModules.AssembleBasic(sdk, model, original, basicSource).SymbolsWithHistoricalNames);
         }
 
-        target.LaunchDisks(args, sdkRoms ? Environment.GetEnvironmentVariable("RETROCORE_PET_ROMS") : directory);
+        target.LaunchDisks(args, directory ?? LaunchRoms.Folder(args, "RETROCORE_PET_ROMS", "pet-roms"));
         if (args.String("cassette1") is { } first) { CommodoreTapeMedia.Insert(machine.Bus.Cassette1, first); }
         if (args.String("cassette2") is { } second) { CommodoreTapeMedia.Insert(machine.Bus.Cassette2, second); }
 
@@ -199,6 +183,24 @@ internal sealed partial class PetDebugTarget
                 break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
+        }
+    }
+
+    // MAME's dumps for a model, from a directory or its set's folder.
+    private static PetRoms LoadRoms(string directory, PetModel model, bool original)
+    {
+        try
+        {
+            return PetRoms.LoadFromDirectory(DumpFolder(directory, model), model, original);
+        }
+        catch (FileNotFoundException exception)
+        {
+            throw new ArgumentException($"{exception.FileName} is missing; romDirectory needs MAME's PET ROM chips.");
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new ArgumentException($"romDirectory's chips cannot be read: {exception.Message}");
         }
     }
 

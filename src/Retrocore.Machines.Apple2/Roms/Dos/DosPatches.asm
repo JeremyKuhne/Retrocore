@@ -30,7 +30,7 @@ TopPatchCodeStart:
 ;; revision B DOS also turns off the IIe's 80-column display (<TurnOff80Columns>). Not in DOS 3.2.
 ;; Also: RCPATCH (DOS33)
 .proc ResetScreenAndCard
-.assert MASTER || * = $BFC8, "ResetScreenAndCard is at $BFC8 where DOS runs."
+    .assert MASTER || * = $BFC8, "ResetScreenAndCard is at $BFC8 where DOS runs."
     jsr SetScreen
     lda LanguageCardRomWriteBank2   ; two reads in a row: read the ROM, write the card's RAM
     lda LanguageCardRomWriteBank2
@@ -49,7 +49,7 @@ TopPatchCodeStart:
 ;; 1980 DOS fills the space the revision B DOS uses to turn off the 80-column display with zeros. Not in DOS 3.2.
 ;; Also: RCPATCH (DOS33)
 .proc ResetScreenAndCard
-.assert MASTER || * = $BFC8, "ResetScreenAndCard is at $BFC8 where DOS runs."
+    .assert MASTER || * = $BFC8, "ResetScreenAndCard is at $BFC8 where DOS runs."
     jsr SetScreen
     lda LanguageCardRomWriteBank2   ; two reads in a row: read the ROM, write the card's RAM
     lda LanguageCardRomWriteBank2
@@ -71,7 +71,7 @@ TopPatchCodeStart:
 ;; Keeps: A, X, Y
 ;; Also: CLRBYTE (DOS33)
 .proc ClearByteOption
-.assert MASTER || * = $BFDC, "ClearByteOption is at $BFDC where DOS runs."
+    .assert MASTER || * = $BFDC, "ClearByteOption is at $BFDC where DOS runs."
     sta InterpreterScratch
     sta KeywordByte
     sta KeywordByte+1

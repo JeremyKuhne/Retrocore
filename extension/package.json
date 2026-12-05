@@ -25,7 +25,7 @@
     "generate:grammar": "node scripts/generate-grammar.mjs && node scripts/generate-basic-grammar.mjs",
     "compile": "npm run generate:grammar && node scripts/copy-schema.mjs && tsc -p .",
     "check:grammar": "node scripts/generate-grammar.mjs --check && node scripts/generate-basic-grammar.mjs --check",
-    "test:grammar": "npm run check:grammar && node --test out/test/grammar.test.js out/test/basicGrammar.test.js out/test/pascalGrammar.test.js out/test/display.test.js out/test/pictures.test.js out/test/hardware.test.js out/test/machines.test.js out/test/startFlow.test.js out/test/favorite.test.js out/test/memory.test.js out/test/drives.test.js out/test/cycles.test.js out/test/project.test.js out/test/pinnedTool.test.js",
+    "test:grammar": "npm run check:grammar && node --test out/test/grammar.test.js out/test/basicGrammar.test.js out/test/pascalGrammar.test.js out/test/display.test.js out/test/pictures.test.js out/test/hardware.test.js out/test/machines.test.js out/test/startFlow.test.js out/test/favorite.test.js out/test/memory.test.js out/test/drives.test.js out/test/history.test.js out/test/cycles.test.js out/test/project.test.js out/test/pinnedTool.test.js out/test/labelLine.test.js",
     "test:language": "node out/test/runTest.js --language-only",
     "test:memory-integration": "node out/test/runTest.js --memory-only",
     "test:editor": "node out/test/runTest.js",
@@ -45,6 +45,7 @@
     "vscode-textmate": "9.2.0"
   },
   "contributes": {
+    "markdown.markdownItPlugins": true,
     "colors": [
       {
         "id": "retrocore.inactiveCodeBackground",
@@ -402,6 +403,17 @@
     "configuration": {
       "title": "Retrocore",
       "properties": {
+        "retrocore.media.history.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Keep a history of versions for each disk and tape, in local data, any of which can be restored. A disk's own choice, from its History row, wins."
+        },
+        "retrocore.media.history.size": {
+          "type": "integer",
+          "default": 1024,
+          "minimum": 16,
+          "description": "Megabytes the media history aims to stay within. Thinning drops the oldest versions it may; pinned versions, each disk's newest and the version matching each image are always kept."
+        },
         "retrocore.languageServer.enabled": {
           "type": "boolean",
           "default": true,
@@ -696,6 +708,21 @@
       ],
       "view/title": [
         {
+          "command": "retrocore.media.history.toggle",
+          "when": "view == retrocore.drives && config.retrocore.media.history.enabled",
+          "group": "navigation@7"
+        },
+        {
+          "command": "retrocore.media.history.toggleOn",
+          "when": "view == retrocore.drives && !config.retrocore.media.history.enabled",
+          "group": "navigation@7"
+        },
+        {
+          "command": "retrocore.media.history.settings",
+          "when": "view == retrocore.drives",
+          "group": "navigation@8"
+        },
+        {
           "command": "retrocore.machine.switch",
           "when": "view == retrocore.machine && debugType != retrocore",
           "group": "navigation@1"
@@ -747,6 +774,81 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "retrocore.device.history",
+          "when": "view == retrocore.drives && viewItem =~ /\\bhasHistory\\b/",
+          "group": "1_save@4"
+        },
+        {
+          "command": "retrocore.device.historyOff",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaHistoryOn\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "retrocore.device.historyOn",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaHistoryOff\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "retrocore.device.historySettings",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaHistory(On|Off)\\b/",
+          "group": "inline@2"
+        },
+        {
+          "command": "retrocore.version.restore",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "retrocore.version.compareDisk",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "group": "inline@2"
+        },
+        {
+          "command": "retrocore.version.restore",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "group": "1_restore@1"
+        },
+        {
+          "command": "retrocore.version.restoreImage",
+          "when": "view == retrocore.drives && viewItem =~ /\\bversionToImage\\b/",
+          "group": "1_restore@2"
+        },
+        {
+          "command": "retrocore.version.saveAs",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "group": "1_restore@3"
+        },
+        {
+          "command": "retrocore.version.compareDisk",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "group": "2_compare@1"
+        },
+        {
+          "command": "retrocore.version.comparePrevious",
+          "when": "view == retrocore.drives && viewItem =~ /\\bversionPrevious\\b/",
+          "group": "2_compare@2"
+        },
+        {
+          "command": "retrocore.version.pin",
+          "when": "view == retrocore.drives && viewItem =~ /\\bversionUnpinned\\b/",
+          "group": "3_keep@1"
+        },
+        {
+          "command": "retrocore.version.unpin",
+          "when": "view == retrocore.drives && viewItem =~ /\\bversionPinned\\b/",
+          "group": "3_keep@1"
+        },
+        {
+          "command": "retrocore.version.label",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "group": "3_keep@2"
+        },
+        {
+          "command": "retrocore.version.delete",
+          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "group": "3_keep@3"
+        },
         {
           "command": "retrocore.machine.boot",
           "when": "view == retrocore.machine && viewItem =~ /\\boff\\b/ && viewItem =~ /\\bmachine\\b/",
@@ -976,6 +1078,66 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "retrocore.media.history.toggle",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.media.history.toggleOn",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.device.history",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.device.historyOff",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.device.historyOn",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.device.historySettings",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.restore",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.restoreImage",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.saveAs",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.compareDisk",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.comparePrevious",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.pin",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.unpin",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.label",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.version.delete",
+          "when": "false"
+        },
         {
           "command": "retrocore.activeTarget",
           "when": "false"
@@ -1233,6 +1395,95 @@
       ]
     },
     "commands": [
+      {
+        "command": "retrocore.media.history.toggle",
+        "title": "Turn Off Media History",
+        "icon": "$(history)"
+      },
+      {
+        "command": "retrocore.media.history.toggleOn",
+        "title": "Turn On Media History",
+        "icon": "$(circle-slash)"
+      },
+      {
+        "command": "retrocore.media.history.turnOn",
+        "title": "Turn On Media History",
+        "category": "Retrocore"
+      },
+      {
+        "command": "retrocore.media.history.turnOff",
+        "title": "Turn Off Media History",
+        "category": "Retrocore"
+      },
+      {
+        "command": "retrocore.media.history.settings",
+        "title": "Media Settings",
+        "category": "Retrocore",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "retrocore.media.history.clear",
+        "title": "Clear Media History...",
+        "category": "Retrocore"
+      },
+      {
+        "command": "retrocore.device.history",
+        "title": "Show History",
+        "icon": "$(history)"
+      },
+      {
+        "command": "retrocore.device.historyOff",
+        "title": "Turn Off History for This Disk",
+        "icon": "$(history)"
+      },
+      {
+        "command": "retrocore.device.historyOn",
+        "title": "Turn On History for This Disk",
+        "icon": "$(circle-slash)"
+      },
+      {
+        "command": "retrocore.device.historySettings",
+        "title": "History Settings for This Disk...",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "retrocore.version.restore",
+        "title": "Restore to Drive",
+        "icon": "$(history)"
+      },
+      {
+        "command": "retrocore.version.restoreImage",
+        "title": "Restore to Image"
+      },
+      {
+        "command": "retrocore.version.saveAs",
+        "title": "Save As..."
+      },
+      {
+        "command": "retrocore.version.compareDisk",
+        "title": "Compare with Disk",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "retrocore.version.comparePrevious",
+        "title": "Compare with Previous"
+      },
+      {
+        "command": "retrocore.version.pin",
+        "title": "Pin"
+      },
+      {
+        "command": "retrocore.version.unpin",
+        "title": "Unpin"
+      },
+      {
+        "command": "retrocore.version.label",
+        "title": "Label..."
+      },
+      {
+        "command": "retrocore.version.delete",
+        "title": "Delete"
+      },
       {
         "command": "retrocore.newProject",
         "title": "Retrocore: New Project..."
@@ -1647,7 +1898,7 @@
                   "The TRS-80 Color Computer 1, 2 or 3; model says which.",
                   "The Commodore PET: the 2001 with BASIC 1 or the BASIC 2 upgrade ROMs, or the 4032 with BASIC 4; model says which (pet2001-basic2 by default).",
                   "The Commodore VIC-20: a 6502, BASIC 2, the VIC's colour screen and sound, and 5 KB; video picks NTSC or PAL, and ramExpansion the RAM in the expansion port.",
-                  "The Commodore 64: a 6510, BASIC 2, 64 KB, the VIC-II and the SID, from MAME's c64 set in romDirectory or RETROCORE_C64_ROMS; video picks NTSC or PAL.",
+                  "The Commodore 64: a 6510, BASIC 2, 64 KB, the VIC-II and the SID, on MAME's c64 set when it is found (see roms), else the SDK's build of the same chips; video picks NTSC or PAL.",
                   "The MITS Altair 8800: an 8080 with RAM and a terminal on the 88-2SIO; it has no ROM.",
                   "The Kaypro II: a 2.5 MHz Z80, 64 KB, 80x24 and two drives, running CP/M 2.2.",
                   "The BBC Micro, Model B or A; model says which (bbcb by default).",
@@ -1657,9 +1908,20 @@
                 "default": "apple2",
                 "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), altair a MITS Altair 8800, kaypro2 a Kaypro II, bbc a BBC Micro (model picks the Model B or A), and atari800 an Atari 800 or 400 (model picks which)."
               },
+              "roms": {
+                "type": "string",
+                "enum": ["auto", "sdk", "dumps"],
+                "enumDescriptions": [
+                  "MAME's dumps from romDirectory, else the machine's RETROCORE_*_ROMS variable, else the cache's folder for the machine (RETROCORE_CACHE or ~/Retrocore, then pet-roms/extract, vic20-roms/extract or c64-roms/extract) when they load from it; else the SDK's build of the same chips.",
+                  "The SDK's build of the machine's chips from its sources, whatever dumps there are; its drives still find their ROMs beside the dumps, as for auto.",
+                  "MAME's dumps, found as for auto; the launch is refused without them."
+                ],
+                "default": "auto",
+                "description": "PET, VIC-20 and 64: whether the ROMs are MAME's dumps or the SDK's build of the same chips, which are byte-identical."
+              },
               "romDirectory": {
                 "type": "string",
-                "description": "Directory of externally supplied ROM dumps; defaults to RETROCORE_IIE_ROMS for the IIe, RETROCORE_IIPLUS_ROMS for the II Plus, RETROCORE_II_ROMS for the II, RETROCORE_APPLE3_ROMS for the Apple III (MAME's apple3 set), RETROCORE_TRS80_ROMS for the Model I, III, 4, 4P, II, 12 and 16 (the Model III, 4 and II families' dumps are under MAME's names, in the directory or its trs80m3, trs80m4, trs80m4p, trs80m2 or trs80m16 folder), RETROCORE_APPLE1_ROMS for the Apple-1 (wozmon.bin and aci.bin), RETROCORE_COCO_ROMS for the Color Computer, RETROCORE_PET_ROMS for the PET (MAME's pet2001, pet2001n, pet4016 and pet4032b chips, in the directory or its folder for the set), RETROCORE_VIC20_ROMS for the VIC-20 (MAME's vic20 or vic20p chips, 901486-01, 901486-06 or -07 and 901460-03, in the directory or its vic20 or vic20p folder), RETROCORE_C64_ROMS for the 64 (MAME's c64 set, 901226-01, 901227-01, -02 or -03 and 901225-01, in the directory or its c64 folder, which the 64 needs: the SDK has no source of its kernal yet) and RETROCORE_KAYPRO_ROMS for the Kaypro II (81-149c.u47 or 81-149c.rom, and 81-146.u43 or 81-146a.bin, in the directory or its kayproii folder), RETROCORE_BBC_ROMS for the BBC Micro and RETROCORE_ATARI_ROMS for the Atari 400 and 800. Without dumps the ROMs are assembled from the SDK's sources, which are byte-identical to them; the Color Computer's dumps are under MAME's names (such as bas12.rom, extbas11.rom, coco3.rom and disk11.rom), in the directory or its coco, coco2b, coco3 and coco_fdc folders, and the BBC Micro's too (os12.rom, basic2.rom, dnfs120.rom and saa5050), in the directory or its bbcb, bbc_acorn8271 and saa5050 folders, and the Atari's too (MAME's a800 and a800pal chips, such as co12399b.rom, co12499b.rom and co14599b.rom), with the 810's firmware in an atari810 folder beside them and Atari BASIC as basic-revc.rom (or -reva or -revb) in the directory or its basic folder. The Model 100 and Tandy 102 default to RETROCORE_TRS80M100_ROMS, and need m100rom.m12 or m102rom.m12 (or m100.bin, m100rom.bin, t102.bin, t102_rom.bin or m102rom.bin) there or in its trs80m100, tandy102 or trs80m100-roms folder."
+                "description": "Directory of externally supplied ROM dumps; defaults to RETROCORE_IIE_ROMS for the IIe, RETROCORE_IIPLUS_ROMS for the II Plus, RETROCORE_II_ROMS for the II, RETROCORE_APPLE3_ROMS for the Apple III (MAME's apple3 set), RETROCORE_TRS80_ROMS for the Model I, III, 4, 4P, II, 12 and 16 (the Model III, 4 and II families' dumps are under MAME's names, in the directory or its trs80m3, trs80m4, trs80m4p, trs80m2 or trs80m16 folder), RETROCORE_APPLE1_ROMS for the Apple-1 (wozmon.bin and aci.bin), RETROCORE_COCO_ROMS for the Color Computer, RETROCORE_PET_ROMS for the PET (MAME's pet2001, pet2001n, pet4016 and pet4032b chips, in the directory or its folder for the set), RETROCORE_VIC20_ROMS for the VIC-20 (MAME's vic20 or vic20p chips, 901486-01, 901486-06 or -07 and 901460-03, in the directory or its vic20 or vic20p folder), RETROCORE_C64_ROMS for the 64 (MAME's c64 set, 901226-01, 901227-01, -02 or -03 and 901225-01, in the directory or its c64 folder; for these three, see roms) and RETROCORE_KAYPRO_ROMS for the Kaypro II (81-149c.u47 or 81-149c.rom, and 81-146.u43 or 81-146a.bin, in the directory or its kayproii folder), RETROCORE_BBC_ROMS for the BBC Micro and RETROCORE_ATARI_ROMS for the Atari 400 and 800. Without dumps the ROMs are assembled from the SDK's sources, which are byte-identical to them; the Color Computer's dumps are under MAME's names (such as bas12.rom, extbas11.rom, coco3.rom and disk11.rom), in the directory or its coco, coco2b, coco3, coco_fdc and coco_rs232 folders (the RS-232 Pak's ROM, deluxe_rs-232_program_pak_1983_26-2226_tandy.rom, has no SDK source and is fitted only from its dump), and the BBC Micro's too (os12.rom, basic2.rom, dnfs120.rom and saa5050), in the directory or its bbcb, bbc_acorn8271 and saa5050 folders, and the Atari's too (MAME's a800 and a800pal chips, such as co12399b.rom, co12499b.rom and co14599b.rom), with the 810's firmware in an atari810 folder beside them and Atari BASIC as basic-revc.rom (or -reva or -revb) in the directory or its basic folder. The Model 100 and Tandy 102 default to RETROCORE_TRS80M100_ROMS, and need m100rom.m12 or m102rom.m12 (or m100.bin, m100rom.bin, t102.bin, t102_rom.bin or m102rom.bin) there or in its trs80m100, tandy102 or trs80m100-roms folder."
               },
               "highRam": {
                 "type": "boolean",
@@ -1817,15 +2079,15 @@
                   {
                     "enum": [
                       "diskII",
-                      "slot7"
+                      "blockController"
                     ],
                     "enumDescriptions": [
                       "IIe: the Disk II in slot 6, the default for WOZ and DOS-order images, and with diskBootRom.",
-                      "IIe: the slot 7 block device, the default for .po images."
+                      "IIe: the Retrocore Block Controller in slot 7, the default for .po, .hdv and .2mg images."
                     ]
                   }
                 ],
-                "description": "Model I: true or false, whether the Expansion Interface has its disk controller (on by default when disks are given). Color Computer: true or false, whether the disk controller cartridge is in the slot (on by default when disks are given). IIe: diskII or slot7, where diskImage goes (the Disk II in slot 6, or the slot 7 block device for .po images)."
+                "description": "Model I: true or false, whether the Expansion Interface has its disk controller (on by default when disks are given). Color Computer: true or false, whether the disk controller cartridge is in the slot (on by default when disks are given). IIe: diskII or blockController, where diskImage goes (the Disk II in slot 6, or the Retrocore Block Controller in slot 7 for .po, .hdv and .2mg images)."
               },
               "lowercase": {
                 "type": "boolean",
@@ -1855,7 +2117,7 @@
               },
               "cassette": {
                 "type": "string",
-                "description": "Model I, Model III and 4, and Color Computer: a .cas tape to play (500 baud on a Model III or 4). Apple-1: a .wav tape, which plays from the start of the session. Altair 8800: a .tap tape of bytes for the 88-ACR, which plays at 300 baud from the start of the session. BBC Micro: a .uef tape, or any file with a .inf file beside it, which goes on a tape as the MOS saves files. Atari 800 and 400: a .cas tape for the 410, or an .xex, which goes on a boot tape. Model 100 and Tandy 102: a .wav tape, which plays when the ROM runs the motor (CLOAD). VIC-20: a .tap, .wav, .prg or .t64 tape in the Datasette, with PLAY down. The PET's are cassette1 and cassette2."
+                "description": "Model I, Model III and 4: a .cas tape to play (500 baud on a Model III or 4). Color Computer: a .cas tape, or a .wav recording, which plays as sound through the cassette input. Apple-1: a .wav tape, which plays from the start of the session. Altair 8800: a .tap tape of bytes for the 88-ACR, which plays at 300 baud from the start of the session. BBC Micro: a .uef tape, or any file with a .inf file beside it, which goes on a tape as the MOS saves files. Atari 800 and 400: a .cas tape for the 410, or an .xex, which goes on a boot tape. Model 100 and Tandy 102: a .wav tape, which plays when the ROM runs the motor (CLOAD). VIC-20 and 64: a .tap, .wav, .prg or .t64 tape in the Datasette, with PLAY down. The PET's are cassette1 and cassette2."
               },
               "cassette1": {
                 "type": "string",
@@ -1886,7 +2148,7 @@
                   "type": "string"
                 },
                 "maxItems": 16,
-                "description": "Model I, III, 4 and 4P: JV1, JV3, DMK or IMD images for drives 0-3, chosen by extension or, for .dsk, by contents. Model II, 12 and 16: IMD, DMK or JV3 images of 8-inch disks. Apple III: DOS- or ProDOS-order (.po) or WOZ images for .D1, the built-in drive, then .D2-.D4. Color Computer: JVC (.dsk) images for drives 0-3, which put the disk controller in the slot. PET: .d64, .d67 or .g64 images for the first disk unit's drive 0, its drive 1, then the next unit's; without diskUnits, as many units as they need, from device 8. VIC-20: .d64 or .g64 images for the drives in diskUnits' order; without diskUnits, as many drives as they need, from device 8. Kaypro II: IMG, DSK, IMD or DMK images of single-sided double-density 5.25-inch disks for drive A, then B. BBC Micro: SSD or DSD images for drives 0 and 1; a DSD's second side is drive 2 or 3. Atari 800 and 400: ATR or XFD images for D1:-D4:; an .xex boots from a disk built for it. Altair 8800: SIMH .dsk images of 8-inch disks (77 tracks of 32 137-byte sectors) for the 88-DCDD's drives 0-3, which fit the controller and the DBL PROM and boot drive 0."
+                "description": "Model I, III, 4 and 4P: JV1, JV3, DMK or IMD images for drives 0-3, chosen by extension or, for .dsk, by contents. Model II, 12 and 16: IMD, DMK or JV3 images of 8-inch disks. Apple III: DOS- or ProDOS-order (.po) or WOZ images for .D1, the built-in drive, then .D2-.D4. Color Computer: JVC (.dsk) images for drives 0-3, which put the disk controller in the slot. PET: .d64, .d67 or .g64 images for the first disk unit's drive 0, its drive 1, then the next unit's; without diskUnits, as many units as they need, from device 8. VIC-20 and 64: .d64 or .g64 images for the drives in diskUnits' order; without diskUnits, as many drives as they need, from device 8. Kaypro II: IMG, DSK, IMD or DMK images of single-sided double-density 5.25-inch disks for drive A, then B. BBC Micro: SSD or DSD images for drives 0 and 1; a DSD's second side is drive 2 or 3. Atari 800 and 400: ATR or XFD images for D1:-D4:; an .xex boots from a disk built for it. Altair 8800: SIMH .dsk images of 8-inch disks (77 tracks of 32 137-byte sectors) for the 88-DCDD's drives 0-3, which fit the controller and the DBL PROM and boot drive 0."
               },
               "diskUnits": {
                 "type": "array",
@@ -1896,7 +2158,7 @@
                   "maximum": 15
                 },
                 "uniqueItems": true,
-                "description": "PET: the device numbers of the dual disk drives on the IEEE-488 bus, such as [8, 9], each the diskModel. Each needs its ROMs, MAME's c4040 or c2040 set, in driveRomDirectory or romDirectory. A 4032 has one as 8 when the ROMs are found; [] leaves it out. VIC-20: the device numbers, 8 to 11, of the drives on the serial bus, each the diskModel, with MAME's c1541 or c1540 set when it is found, else the SDK's build of the same DOS."
+                "description": "PET: the device numbers of the dual disk drives on the IEEE-488 bus, such as [8, 9], each the diskModel. Each needs its ROMs, MAME's c4040 or c2040 set, in driveRomDirectory or beside the PET's dumps (romDirectory, RETROCORE_PET_ROMS or the cache's pet-roms/extract), whatever roms says. A 4032 has one as 8 when the ROMs are found; [] leaves it out. VIC-20 and 64: the device numbers, 8 to 11, of the drives on the serial bus, each the diskModel, with MAME's c1541 or c1540 set when it is found, else the SDK's build of the same DOS."
               },
               "diskModel": {
                 "type": "string",
@@ -1904,14 +2166,14 @@
                 "enumDescriptions": [
                   "PET: the 4040, with DOS 2.0: D64 disks.",
                   "PET: the 2040, with DOS 1.2: D67 disks, each initialized with the I command before it is read.",
-                  "VIC-20: the 1541, with DOS 2.6 (901229-06): D64 and G64 disks.",
+                  "VIC-20 and 64: the 1541, with DOS 2.6 (901229-06): D64 and G64 disks.",
                   "VIC-20: the 1540, the 1541's forerunner, timed for the VIC-20's serial bus alone."
                 ],
-                "description": "PET: what the diskUnits are, a 4040 (DOS 2.0, the default) or a 2040 (DOS 1.2). VIC-20: a 1541 (the default) or a 1540."
+                "description": "PET: what the diskUnits are, a 4040 (DOS 2.0, the default) or a 2040 (DOS 1.2). VIC-20: a 1541 (the default) or a 1540. 64: a 1541, the only drive it takes."
               },
               "driveRomDirectory": {
                 "type": "string",
-                "description": "PET: a folder with the drives' ROMs under MAME's names: the 4040's c4040 set (901468-14 to -16, 901466-04 and 901467) or the 2040's c2040 set (901468-06 and -07, 901466-01 and 901467), or a folder holding c4040 and c2040 folders, or one beside them. Defaults to romDirectory, then RETROCORE_PET_ROMS. VIC-20: the 1541's c1541 set (325302-01 and 901229-06) or the 1540's c1540 set (325302-01 and 325303-01), or a folder holding c1541 and c1540 folders, or one beside them; defaults to romDirectory, then RETROCORE_VIC20_ROMS. Without them, the drives run the SDK's build of their DOS."
+                "description": "PET: a folder with the drives' ROMs under MAME's names: the 4040's c4040 set (901468-14 to -16, 901466-04 and 901467) or the 2040's c2040 set (901468-06 and -07, 901466-01 and 901467), or a folder holding c4040 and c2040 folders, or one beside them. Defaults to the folder the PET's dumps are looked for in (romDirectory, RETROCORE_PET_ROMS, then the cache's pet-roms/extract), whichever ROMs the PET runs. VIC-20: the 1541's c1541 set (325302-01 and 901229-06) or the 1540's c1540 set (325302-01 and 325303-01), or a folder holding c1541 and c1540 folders, or one beside them; defaults to the folder the VIC-20's dumps are looked for in, likewise. 64: the 1541's c1541 set, found as for the VIC-20; defaults to the folder the 64's dumps are looked for in, likewise, then its c64 folder. Without them, the drives run the SDK's build of their DOS."
               },
               "bootSeconds": {
                 "type": "number",
@@ -2057,7 +2319,7 @@
               },
               "diskImage": {
                 "type": "string",
-                "description": "Disk image for drive 1: a .po image goes to the slot 7 block device, and a WOZ, .dsk or .do image to the Disk II in slot 6."
+                "description": "Disk image for drive 1: a .po, .hdv or .2mg image goes to the Retrocore Block Controller in slot 7, and a WOZ, .dsk or .do image to the Disk II in slot 6."
               },
               "dos": {
                 "enum": [
@@ -2206,6 +2468,18 @@
                 "default": "original",
                 "description": "Apple II: its Monitor ROM. Color Computer 3: the monitor the GIME drives."
               },
+              "gime": {
+                "enum": [
+                  "1986",
+                  "1987"
+                ],
+                "enumDescriptions": [
+                  "The 1986 GIME of the first CoCo 3s, as MAME has it: the timer underflows after its value plus two counts.",
+                  "The 1987 GIME of later CoCo 3s: the timer underflows after its value plus one count."
+                ],
+                "default": "1986",
+                "description": "Color Computer 3: which GIME it has."
+              },
               "colorBasic": {
                 "enum": [
                   "1.0",
@@ -2245,7 +2519,35 @@
                   "Black and white dots, as on a monochrome monitor."
                 ],
                 "default": "blue-red",
-                "description": "Color Computer 1 and 2: the artifact colors a composite monitor shows in two-color graphics."
+                "description": "Color Computer: the artifact colors a composite monitor shows in two-color graphics; on a CoCo 3, the order with $FF98's burst phase bit clear, which the bit swaps."
+              },
+              "serialCable": {
+                "enum": [
+                  "printer",
+                  "line"
+                ],
+                "enumDescriptions": [
+                  "A serial printer, always ready: its busy line holds the input low, as PRINT #-2 waits for.",
+                  "Another computer's or a modem's data, idle at a mark."
+                ],
+                "default": "printer",
+                "description": "Color Computer: what the serial I/O port's cable connects its input (PIA 1's PB0) to. What the port sends goes to the file Record names in Retro Devices."
+              },
+              "serialBaud": {
+                "type": "integer",
+                "minimum": 50,
+                "maximum": 19200,
+                "default": 600,
+                "description": "Color Computer: the baud rate of the other end of the serial I/O port's cable; 600 is the rate PRINT #-2 starts at, and POKE 150,41 makes it 1200."
+              },
+              "rs232Pak": {
+                "type": "boolean",
+                "default": false,
+                "description": "Color Computer: the Deluxe RS-232 Program Pak (26-2226), a 6551 ACIA at $FF68-$FF6B whose interrupt drives CART, beside the disk controller as in a Multi-Pak. Its terminal ROM is fitted when its dump is with the other dumps in romDirectory (or RETROCORE_COCO_ROMS), and EXEC &HC000 starts it when no disk controller or ROM pack has the slot. What it sends goes to the file Record names in Retro Devices."
+              },
+              "cartridgeUltimax": {
+                "type": "boolean",
+                "description": "64: whether a raw 4K or 8K cartridge (not a .crt) is an Ultimax one, its ROM at $E000 in the kernal's place, rather than 8K at $8000."
               },
               "cartridge": {
                 "anyOf": [
@@ -2259,7 +2561,7 @@
                     }
                   }
                 ],
-                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot. Atari 800 and 400: a left cartridge (.rom or .car), in BASIC's place: basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on."
+                "description": "Color Computer: a ROM pack image (.ccc or .rom, up to 16 KB) in the cartridge slot. Atari 800 and 400: a left cartridge (.rom or .car), in BASIC's place: basicCartridge is none by default with one. VIC-20: a cartridge in the expansion port, or a list of its chips: MAME's chip files, named for where they go (such as game.a0 and game.20), a .prg at its address, or a VICE .crt; one that signs itself at $A000 starts at power-on. 64: a VICE .crt, whose header says its hardware (normal, Ocean, Fun Play, System 3, Dinamic, Magic Desk, the Action Replay, the Final Cartridges and EasyFlash), or a raw 8K ROM at $8000 or 16K at $8000-$BFFF (see cartridgeUltimax); one that signs itself at $8004 starts at power-on, and the display's Freeze presses a freezer's button."
               },
               "rightCartridge": {
                 "type": "string",
@@ -2484,7 +2786,7 @@
               },
               "sdkRoms": {
                 "type": "string",
-                "description": "Directory of the SDK's ROM sources to debug instead of the copy beside the debug host, so breakpoints set in those files bind: the Apple II's Roms directory (Slot7.rom.asm, AppleSoft, Microsoft6502Basic, System, IntegerBasic, DiskII, Dos), the TRS-80's (Level2.asm, Level1.asm, CharacterGenerator.asm, Model3.asm, Model4PBoot.asm, Model2Boot.asm and their character generators), the Color Computer's (ColorBasic.asm, ExtendedBasic.asm, DiskBasic.asm and Coco3.asm), the PET's (Basic/Basic1.asm, Basic2.asm and Basic4.asm, Basic1/Editor1.asm and Kernal1.asm, Basic2/Editor2.asm and Kernal2.asm, Basic4/Editor4.asm and Kernal4.asm, CharacterGenerator.asm and PetEquates.asm, with Microsoft6502Basic beside it as in the SDK), the VIC-20's (Vic20/Basic.asm, Kernal.asm and CharacterGenerator.asm, in the PET's directory or given as that folder), the Kaypro II's (Kaypro2.asm, Kaypro2CharacterGenerator.asm and MBASIC's modules in Mbasic), the Altair 8800's (Dbl.asm and Mbl.asm, which the PROMs are also built from), the BBC Micro's (Mos.asm, BbcBasic.asm, Dnfs.asm and Saa5050.asm, with their Mos, Basic and Dnfs folders), or the Atari's (its OS, floating point package, Atari BASIC and the 810's firmware)."
+                "description": "Directory of the SDK's ROM sources to debug instead of the copy beside the debug host, so breakpoints set in those files bind: the Apple II's Roms directory (BlockController.rom.asm, AppleSoft, Microsoft6502Basic, System, IntegerBasic, DiskII, Dos), the TRS-80's (Level2.asm, Level1.asm, CharacterGenerator.asm, Model3.asm, Model4PBoot.asm, Model2Boot.asm and their character generators), the Color Computer's (ColorBasic.asm, ExtendedBasic.asm, DiskBasic.asm and Coco3.asm), the PET's (Basic/Basic1.asm, Basic2.asm and Basic4.asm, Basic1/Editor1.asm and Kernal1.asm, Basic2/Editor2.asm and Kernal2.asm, Basic4/Editor4.asm and Kernal4.asm, CharacterGenerator.asm and PetEquates.asm, with Microsoft6502Basic beside it as in the SDK), the VIC-20's (Vic20/Basic.asm, Kernal.asm and CharacterGenerator.asm, in the PET's directory or given as that folder), the Kaypro II's (Kaypro2.asm, Kaypro2CharacterGenerator.asm and MBASIC's modules in Mbasic), the Altair 8800's (Dbl.asm and Mbl.asm, which the PROMs are also built from), the BBC Micro's (Mos.asm, BbcBasic.asm, Dnfs.asm and Saa5050.asm, with their Mos, Basic and Dnfs folders), or the Atari's (its OS, floating point package, Atari BASIC and the 810's firmware)."
               },
               "breakpoints": {
                 "type": "array",

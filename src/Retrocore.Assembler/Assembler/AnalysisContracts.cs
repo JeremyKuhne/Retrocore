@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.M6800;
 using Retrocore.Documentation;
 using Retrocore.Isa;
 using Retrocore.Machines;
@@ -30,8 +31,12 @@ internal sealed partial class AnalysisContracts
     private readonly byte[] _memory = new byte[0x10000];
     private readonly bool[] _defined = new bool[0x10000];
     private readonly bool[] _data = new bool[0x10000];
+    private readonly bool[] _localCode = new bool[0x10000];
+    private readonly bool[] _foreignCode = new bool[0x10000];
     private readonly List<ushort> _instructions = [];
     private readonly bool[] _patched = new bool[0x10000];
+    private readonly HashSet<ushort> _ambiguousImage = [];
+    private readonly bool _ambiguousVectors;
     private readonly HashSet<ushort> _referenced = [];
 
     // The direct calls to each address, by the call's address, and the states the analysis saw at calls to an
@@ -45,9 +50,8 @@ internal sealed partial class AnalysisContracts
     private readonly HashSet<ushort> _entered = [];
     private readonly HashSet<ushort> _instructionSet = [];
 
-    // Addresses the code writes as numbers, which a computed jump or call may go to: an operand that is no direct
-    // target, as LDX #$100B, and every word of data, each with the next address too, as an RTS goes one past what
-    // was pushed.
+    // Addresses a computed transfer may go to: non-target operands, data words (also one past each, for RTS tables),
+    // and targets or continuations discovered by following byte-emitted instructions and hardware vectors.
     private readonly HashSet<ushort> _numbers = [];
 
     // The numbers data holds, which a vector jump, as JMP (Vector), or an RTS table may go to.
@@ -61,6 +65,11 @@ internal sealed partial class AnalysisContracts
 
     // The addresses of labels (not equates).
     private readonly HashSet<ushort> _labels = [];
+
+    // Targets reached in ways the routine engine does not model, and predecessors emitted as data.
+    private readonly HashSet<ushort> _unobservedEntries = [];
+    private readonly List<(ushort Target, ushort From)> _extraPredecessors = [];
+    private bool _unknownEntries;
 
     // The jumps and branches to each address, by their addresses.
     private readonly Dictionary<ushort, List<ushort>> _jumpSites = [];
@@ -110,14 +119,22 @@ internal sealed partial class AnalysisContracts
         {
             if (entry.Size == 0 || entry.Section < 0 || entry.Section >= result.Sections.Count) { continue; }
             bool code = entry.InstructionSet?.GetMnemonic(entry.Operation) >= 0;
-            if (code) { _instructions.Add((ushort)entry.Address); }
+            bool local = code && entry.InstructionSet?.Name == set.Name;
+            if (local) { _instructions.Add((ushort)entry.Address); }
             byte kind = code ? Code : Data;
             ReadOnlySpan<byte> bytes = result.Sections[entry.Section].Bytes.Span;
             for (int offset = 0; offset < entry.Size && entry.Offset + offset < bytes.Length; offset++)
             {
                 int address = (entry.Address + offset) & 0xFFFF;
+                if (local) { _localCode[address] = true; }
+                else if (code) { _foreignCode[address] = true; }
                 byte value = bytes[entry.Offset + offset];
                 byte had = owner[address];
+                if (set.Name == M6800Isa.Name && had != None && _memory[address] != value)
+                {
+                    _ambiguousImage.Add((ushort)address);
+                }
+
                 if (had == None || (had is Data or DataBoth && kind == Code) || (had == kind && _memory[address] == value))
                 {
                     _memory[address] = value;
@@ -136,9 +153,14 @@ internal sealed partial class AnalysisContracts
         {
             _defined[address] = owner[address] is Data or Code;
             _data[address] = owner[address] == Data;
+            _foreignCode[address] &= !_localCode[address];
         }
 
-        _engine = new(set, _memory, _defined, Callee, RoutineAt, AnalysisEvaluator.For(set), map, _data, _patched)
+        _ambiguousVectors = set.Name == M6800Isa.Name
+            && set.Description.Vectors.Any(vector => _ambiguousImage.Contains(vector)
+                || _ambiguousImage.Contains((ushort)(vector + 1)));
+
+        _engine = new(set, _memory, _defined, Callee, RoutineAt, AnalysisEvaluator.For(set), map, _data, _patched, _foreignCode)
         {
             CallObserver = ObserveCall
         };
@@ -328,7 +350,9 @@ internal sealed partial class AnalysisContracts
                 jumps.Add(address);
             }
 
-            if (instruction.Form.FieldCount != 0 && instruction.DirectTarget != instruction.Operand)
+            if (instruction.Form.FieldCount != 0
+                && !instruction.Form.IsRegisterRelative
+                && instruction.DirectTarget != instruction.Operand)
             {
                 _numbers.Add(instruction.Operand);
                 _numbers.Add((ushort)(instruction.Operand + 1));
@@ -340,16 +364,7 @@ internal sealed partial class AnalysisContracts
                 sites.Add(address);
             }
 
-            // A store into RAM may patch code there: at a fixed address, the byte and the one after, as STA Patch+1
-            // does; from an indexed one's base, every byte the index reaches, as STA Patch,Y does. Stores through a
-            // pointer, a base register or the 6809's direct page are not seen.
-            if (_set.EncodingAccess(instruction.EncodingId) is MemoryAccess.Read or MemoryAccess.Address) { continue; }
-            (int first, int count, bool zeroPage) = _engine.StoredBytes(instruction);
-            for (int offset = 0; offset < count; offset++)
-            {
-                ushort at = zeroPage ? (ushort)((first + offset) & 0xFF) : (ushort)(first + offset);
-                if ((_map?[at] ?? MemoryKind.Ram) == MemoryKind.Ram) { _patched[at] = true; }
-            }
+            MarkStore(instruction);
         }
 
         // Every two bytes of one data statement, in the CPU's order, as the numbers it may hold.
@@ -399,8 +414,12 @@ internal sealed partial class AnalysisContracts
         {
             if (entry.Size == 0 || entry.Operand.Length == 0) { continue; }
             ushort? target = null;
-            if (entry.InstructionSet?.GetMnemonic(entry.Operation) >= 0 && _engine.TryDecode((ushort)entry.Address, out DisassembledInstruction instruction))
+            if (entry.InstructionSet is { } sourceSet
+                && sourceSet.Name == _set.Name
+                && sourceSet.GetMnemonic(entry.Operation) >= 0
+                && _engine.TryDecode((ushort)entry.Address, out DisassembledInstruction instruction))
             {
+                if (instruction.Form.IsRegisterRelative) { continue; }
                 target = instruction.DirectTarget;
             }
 
@@ -414,6 +433,9 @@ internal sealed partial class AnalysisContracts
             }
         }
 
+        ScanCompatibleStores(result);
+        ScanIndexedWrites(result);
+
         void Add(string name, ushort value)
         {
             if (!symbols.TryGetValue(name, out List<ushort>? list))
@@ -426,16 +448,387 @@ internal sealed partial class AnalysisContracts
         }
     }
 
+    // A store into RAM may patch code at its fixed address or within the range of its index.
+    private void MarkStore(DisassembledInstruction instruction)
+    {
+        if (_set.EncodingAccess(instruction.EncodingId) is MemoryAccess.Read or MemoryAccess.Address) { return; }
+        (int first, int count, bool zeroPage) = _engine.StoredBytes(instruction);
+        if (_set.Name == M6800Isa.Name && count == 2 && instruction.InstructionName is not ("STS" or "STX"))
+        {
+            count = 1;
+        }
+
+        for (int offset = 0; offset < count; offset++)
+        {
+            ushort at = zeroPage ? (ushort)((first + offset) & 0xFF) : (ushort)(first + offset);
+            if ((_map?[at] ?? MemoryKind.Ram) == MemoryKind.Ram) { _patched[at] = true; }
+        }
+    }
+
+    // Code assembled for another CPU may still contain a store that has the same encoding and operand on this one.
+    private void ScanCompatibleStores(AssemblyResult result)
+    {
+        foreach (AssemblySourceMapEntry entry in result.SourceMap)
+        {
+            if (entry.Size == 0
+                || entry.Section < 0
+                || entry.Section >= result.Sections.Count
+                || entry.InstructionSet is not { } sourceSet
+                || sourceSet.Name == _set.Name
+                || sourceSet.GetMnemonic(entry.Operation) < 0)
+            {
+                continue;
+            }
+
+            ReadOnlySpan<byte> bytes = result.Sections[entry.Section].Bytes.Span;
+            if (entry.Offset < 0 || entry.Offset + entry.Size > bytes.Length) { continue; }
+            ReadOnlySpan<byte> encoded = bytes.Slice(entry.Offset, entry.Size);
+            ushort address = (ushort)entry.Address;
+            if (!Disassembler.TryDecode(encoded, address, sourceSet, out DisassembledInstruction source)
+                || sourceSet.EncodingAccess(source.EncodingId) is not (MemoryAccess.Write or MemoryAccess.ReadWrite)
+                || !Disassembler.TryDecode(encoded, address, _set, out DisassembledInstruction local)
+                || local.Size != entry.Size
+                || local.Operand != source.Operand
+                || local.Form.IsRegisterRelative != source.Form.IsRegisterRelative
+                || _set.EncodingAccess(local.EncodingId) is not (MemoryAccess.Write or MemoryAccess.ReadWrite))
+            {
+                continue;
+            }
+
+            MarkStore(local);
+            if ((sourceSet.Name == M6800Isa.Name || _set.Name == M6800Isa.Name)
+                && ((source.Effects.RegistersRead & sourceSet.Description.RegisterMask("DP")) != 0
+                    || (local.Effects.RegistersRead & _set.Description.RegisterMask("DP")) != 0))
+            {
+                DisassembledInstruction motorola = sourceSet.Name == M6800Isa.Name ? source : local;
+                int width = motorola.InstructionName is "STS" or "STX" ? 2 : 1;
+                for (int page = 0; page <= 0xFF; page++)
+                {
+                    for (int offset = 0; offset < width; offset++)
+                    {
+                        ushort at = (ushort)((page << 8) + source.Operand + offset);
+                        if ((_map?[at] ?? MemoryKind.Ram) == MemoryKind.Ram) { _patched[at] = true; }
+                    }
+                }
+            }
+
+            if (_engine.IndexedWriteWidth(local) != 0)
+            {
+                PatchAllWritable();
+                return;
+            }
+        }
+    }
+
+    // An indexed writer can change another routine before that routine is checked. A straight run that loads X
+    // from an immediate value gives its target; otherwise any writable byte may be changed.
+    private void ScanIndexedWrites(AssemblyResult result)
+    {
+        if (_set.Name != M6800Isa.Name) { return; }
+        if (_ambiguousVectors)
+        {
+            PatchAllWritable();
+            return;
+        }
+
+        List<(ushort Address, int Width)> writers = [];
+        foreach (AssemblySourceMapEntry entry in result.SourceMap)
+        {
+            if (entry.Size == 0
+                || entry.Section < 0
+                || entry.Section >= result.Sections.Count
+                || entry.InstructionSet is not { Name: M6800Isa.Name } set
+                || set.GetMnemonic(entry.Operation) < 0)
+            {
+                continue;
+            }
+
+            ReadOnlySpan<byte> bytes = result.Sections[entry.Section].Bytes.Span;
+            if (entry.Offset < 0
+                || entry.Offset + entry.Size > bytes.Length
+                || !Disassembler.TryDecode(bytes.Slice(entry.Offset, entry.Size), (ushort)entry.Address, _set, out DisassembledInstruction instruction))
+            {
+                PatchAllWritable();
+                return;
+            }
+
+            MarkStore(instruction);
+            int width = _engine.IndexedWriteWidth(instruction);
+            if (width == 0) { continue; }
+            ushort address = (ushort)entry.Address;
+            if (!_engine.TryDecode(address, out DisassembledInstruction composed)
+                || composed.EncodingId != instruction.EncodingId
+                || composed.Operand != instruction.Operand)
+            {
+                PatchAllWritable();
+                return;
+            }
+
+            writers.Add((address, width));
+        }
+
+        // A data directive may hold executable instructions, reached from a source instruction or documented entry.
+        // Follow instruction boundaries rather than treating every byte of a table or operand as an opcode.
+        bool[] executable = (bool[])_localCode.Clone();
+        HashSet<ushort> reached = [];
+        Queue<ushort> work = new(_instructions);
+        foreach (ushort vector in _set.Description.Vectors)
+        {
+            ushort next = (ushort)(vector + 1);
+            executable[vector] = executable[next] = true;
+            if (!_defined[vector] || !_defined[next]) { continue; }
+            ushort target = (ushort)((_memory[vector] << 8) | _memory[next]);
+            _numbers.Add(target);
+            _unobservedEntries.Add(target);
+            Enter(target);
+        }
+
+        foreach (DocumentationTopic topic in _documentation.Topics)
+        {
+            if ((topic.Kind != DocumentationKind.Routine && !topic.HasContract(_ => true)) || topic.Value is not { } address)
+            {
+                continue;
+            }
+
+            InstructionSet? topicSet = _documentation.InstructionSetAt(topic.Path, topic.Line);
+            if (topicSet is not null && !ReferenceEquals(topicSet, _set)) { continue; }
+            Enter((ushort)address);
+            foreach (string entry in topic.EntryLabels)
+            {
+                string symbol = _documentation.EntrySymbol(topic, entry);
+                if (_documentation.Symbols.TryGetValue(symbol, out long target)) { Enter((ushort)target); }
+            }
+        }
+
+        List<(ushort Site, ushort Target)> transfers = [];
+        while (work.TryDequeue(out ushort pc))
+        {
+            if (!reached.Add(pc)) { continue; }
+            if (_foreignCode[pc] || _ambiguousImage.Contains(pc))
+            {
+                PatchAllWritable();
+                return;
+            }
+
+            if (!_data[pc] && !_localCode[pc]) { continue; }
+            if (!_engine.TryDecode(pc, out DisassembledInstruction instruction))
+            {
+                if (CrossesUncertainImage(pc))
+                {
+                    PatchAllWritable();
+                    return;
+                }
+
+                continue;
+            }
+
+            for (int offset = 0; offset < instruction.Size; offset++)
+            {
+                ushort at = (ushort)(pc + offset);
+                if (_ambiguousImage.Contains(at))
+                {
+                    PatchAllWritable();
+                    return;
+                }
+
+                executable[at] = true;
+            }
+
+            if (!_instructionSet.Contains(pc))
+            {
+                if (_engine.IndexedWriteWidth(instruction) != 0)
+                {
+                    PatchAllWritable();
+                    return;
+                }
+
+                MarkStore(instruction);
+            }
+
+            if (instruction.Form.IsRegisterRelative && instruction.Flow is DisassemblyFlow.Call or DisassemblyFlow.IndirectJump)
+            {
+                if (_instructionSet.Contains(pc) && IndexedTarget(pc) is { } indexedTarget)
+                {
+                    transfers.Add((pc, indexedTarget));
+                    _numbers.Add(indexedTarget);
+                    _unobservedEntries.Add(indexedTarget);
+                    Enter(indexedTarget);
+                }
+                else
+                {
+                    PatchAllWritable();
+                    return;
+                }
+            }
+
+            if (instruction.Flow is DisassemblyFlow.Call or DisassemblyFlow.Jump or DisassemblyFlow.ConditionalBranch
+                && instruction.DirectTarget is { } target)
+            {
+                if (!_instructionSet.Contains(pc))
+                {
+                    _numbers.Add(target);
+                    _extraPredecessors.Add((target, pc));
+                }
+
+                Enter(target);
+            }
+
+            if (instruction.Flow is DisassemblyFlow.Next or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch or DisassemblyFlow.Wait
+                || MayResumeAfterBreak(instruction))
+            {
+                ushort next = (ushort)(pc + instruction.Size);
+                if (!_instructionSet.Contains(pc))
+                {
+                    _extraPredecessors.Add((next, pc));
+                    _numbers.Add(next);
+                    _entered.Add(next);
+                }
+
+                work.Enqueue(next);
+            }
+        }
+
+        // An entry discovered later can bypass the load used to resolve an earlier indexed transfer.
+        foreach ((ushort site, ushort target) in transfers)
+        {
+            if (IndexedTarget(site) != target)
+            {
+                PatchAllWritable();
+                return;
+            }
+        }
+
+        List<(ushort Target, int Width)> targets = [];
+        foreach ((ushort address, int width) in writers)
+        {
+            if (IndexedTarget(address) is not { } target)
+            {
+                PatchAllWritable();
+                return;
+            }
+
+            targets.Add((target, width));
+        }
+
+        foreach ((ushort target, int width) in targets)
+        {
+            for (int offset = 0; offset < width; offset++)
+            {
+                ushort at = (ushort)(target + offset);
+                if (_map?[at] != MemoryKind.Rom) { _patched[at] = true; }
+            }
+        }
+
+        // Changing executable bytes can create a writer or redirect execution to one.
+        for (int address = 0; address < executable.Length; address++)
+        {
+            if (executable[address] && _patched[address])
+            {
+                PatchAllWritable();
+                return;
+            }
+        }
+
+        void Enter(ushort address)
+        {
+            _entered.Add(address);
+            _targets.Add(address);
+            work.Enqueue(address);
+        }
+    }
+
+    private bool CrossesUncertainImage(ushort pc)
+    {
+        Span<byte> bytes = stackalloc byte[MaximumInstruction];
+        int count = 0;
+        for (; count < bytes.Length; count++)
+        {
+            ushort at = (ushort)(pc + count);
+            if (!_defined[at] && !_ambiguousImage.Contains(at)) { break; }
+            bytes[count] = _memory[at];
+        }
+
+        if (!Disassembler.TryDecode(bytes[..count], pc, _set, out DisassembledInstruction instruction))
+        {
+            return false;
+        }
+
+        for (int offset = 0; offset < instruction.Size; offset++)
+        {
+            ushort at = (ushort)(pc + offset);
+            if (_foreignCode[at] || _ambiguousImage.Contains(at)) { return true; }
+        }
+
+        return false;
+    }
+
+    private void PatchAllWritable()
+    {
+        _unknownEntries = true;
+        for (int address = 0; address < _patched.Length; address++)
+        {
+            if (_map?[(ushort)address] != MemoryKind.Rom) { _patched[address] = true; }
+        }
+    }
+
+    // The target of an indexed instruction whose straight run loads X from an unpatched immediate value.
+    private ushort? IndexedTarget(ushort site)
+    {
+        if (RunStart(site) is not { } start) { return null; }
+        uint indexMask = _set.Description.RegisterMask("X");
+        ushort? index = null;
+        ushort pc = start;
+        for (int steps = 0; steps <= MaximumRunSteps; steps++)
+        {
+            if (!_instructionSet.Contains(pc) || !_engine.TryDecode(pc, out DisassembledInstruction instruction))
+            {
+                return null;
+            }
+
+            for (int offset = 0; offset < instruction.Size; offset++)
+            {
+                if (_patched[(ushort)(pc + offset)]) { return null; }
+            }
+
+            if (pc == site) { return index is { } value ? (ushort)(value + instruction.Operand) : null; }
+            if (instruction.Flow is not (DisassemblyFlow.Next or DisassemblyFlow.Call or DisassemblyFlow.Wait))
+            {
+                return null;
+            }
+
+            InstructionEffects effects = instruction.Effects;
+            if (instruction.InstructionName == "LDX" && instruction.Form.Name == "Immediate16")
+            {
+                index = instruction.Operand;
+            }
+            else if (!effects.IsKnown
+                || ((effects.RegistersWritten | effects.RegistersMayWrite) & indexMask) != 0
+                || instruction.Flow is DisassemblyFlow.Call or DisassemblyFlow.Wait)
+            {
+                index = null;
+            }
+
+            pc = (ushort)(pc + instruction.Size);
+        }
+
+        return null;
+    }
+
     [System.Text.RegularExpressions.GeneratedRegex(@"[A-Za-z_][A-Za-z0-9_:.]*")]
     private static partial System.Text.RegularExpressions.Regex Identifier();
 
     // A condition that went one way stays fixed only when the analysis reached everything that leads to it: walking
-    // back from it over fall-throughs and direct branches and jumps, through instructions the analysis reached, it
-    // meets none it did not. The walk stops at an address analyzed as a routine's start, whose analysis took any
-    // values there. Otherwise code no routine was followed through, as BBC BASIC's branch to NUMBER_TO_STRING_POINT,
-    // may arrive with other values, and the condition counts as going both ways.
+    // back over fall-throughs and transfers, through instructions the analysis reached, it meets none it did not.
+    // The walk stops at an address analyzed as a routine's start, whose analysis took any values there. Otherwise
+    // code no routine was followed through may arrive with other values, and the condition counts as going both ways.
     private void Unreached(Dictionary<ushort, int> conditions)
     {
+        if (_unknownEntries)
+        {
+            foreach (ushort address in conditions.Keys.ToArray()) { conditions[address] = 3; }
+            return;
+        }
+
         HashSet<ushort> visited = [];
         foreach (AnalysisRoutineSummary? analyzed in _analyzed.Values)
         {
@@ -455,7 +848,7 @@ internal sealed partial class AnalysisContracts
                 if (_analyzed.ContainsKey(address)) { continue; }
 
                 // Code a table or an operand names may be entered there, from code no analysis followed.
-                if (_referenced.Contains(address))
+                if (_referenced.Contains(address) || _unobservedEntries.Contains(address))
                 {
                     conditions[at] = 3;
                     break;
@@ -478,8 +871,7 @@ internal sealed partial class AnalysisContracts
         }
     }
 
-    // Each instruction's predecessors among those the source assembles: the instruction before it, where that one
-    // can go on, and the branches and jumps that target it. A call's callee is entered as a routine of its own.
+    // Fall-through and direct-transfer predecessors, including instructions emitted as data.
     private Dictionary<ushort, List<ushort>> Predecessors()
     {
         Dictionary<ushort, List<ushort>> predecessors = [];
@@ -489,14 +881,16 @@ internal sealed partial class AnalysisContracts
             ushort from = address;
             ushort next = (ushort)(address + instruction.Size);
             DisassemblyFlow flow = instruction.Flow;
-            if (GoesOn(flow)) { Add(next, from); }
+            if (GoesOn(flow) || MayResumeAfterBreak(instruction)) { Add(next, from); }
 
-            if (flow is DisassemblyFlow.Jump or DisassemblyFlow.ConditionalBranch && instruction.DirectTarget is { } target)
+            if (flow is DisassemblyFlow.Call or DisassemblyFlow.Jump or DisassemblyFlow.ConditionalBranch
+                && instruction.DirectTarget is { } target)
             {
                 Add(target, from);
             }
         }
 
+        foreach ((ushort target, ushort from) in _extraPredecessors) { Add(target, from); }
         return predecessors;
 
         static bool GoesOn(DisassemblyFlow flow) => flow switch
@@ -517,6 +911,9 @@ internal sealed partial class AnalysisContracts
             list.Add(from);
         }
     }
+
+    private bool MayResumeAfterBreak(DisassembledInstruction instruction) =>
+        _set.Name == M6800Isa.Name && instruction.InstructionName == "SWI";
 
     private static AnalysisContractFinding Finding(AnalysisContract contract, string item, AnalysisContractProblem kind, ushort? at) =>
         new(contract.Topic.Name, contract.Address, item, kind, at, contract.Topic.Path, contract.Topic.Line)
@@ -562,8 +959,11 @@ internal sealed partial class AnalysisContracts
         _analyzed[address] = summary;
         if (cache is not null)
         {
-            ushort[] visited = [.. summary.Visited.Order()];
-            cache.Keep(address, own, new(summary, visited, Snapshot(visited), callees), reused: false);
+            ushort[] inputs = summary.IndexedWriteTargets.Count == 0
+                ? [.. summary.Visited.Order()]
+                : [.. summary.Visited.Concat(summary.IndexedWriteTargets).Distinct().Order()];
+
+            cache.Keep(address, own, new(summary, inputs, Snapshot(inputs), callees), reused: false);
         }
 
         return summary;
@@ -586,7 +986,7 @@ internal sealed partial class AnalysisContracts
     // Whether an earlier analysis still holds: the same bytes where it went, and the same of each callee it took.
     private bool Unchanged(AnalysisRoutineCacheEntry earlier)
     {
-        if (!Snapshot(earlier.Visited).AsSpan().SequenceEqual(earlier.Bytes)) { return false; }
+        if (!Snapshot(earlier.Inputs).AsSpan().SequenceEqual(earlier.Bytes)) { return false; }
 
         // What the callees are now is no callee of the analysis that asked for this one.
         _callees.Push([]);
@@ -606,19 +1006,19 @@ internal sealed partial class AnalysisContracts
         return true;
     }
 
-    // The bytes an analysis read at each address it reached, with whether each is assembled and whether a store may
-    // change it.
-    private byte[] Snapshot(ushort[] visited)
+    // The bytes an analysis read or considered as indexed-write targets, with whether each is assembled and whether
+    // a store may change it.
+    private byte[] Snapshot(ushort[] inputs)
     {
-        byte[] bytes = new byte[visited.Length * AnalysisRoutineCache.Window * 2];
+        byte[] bytes = new byte[inputs.Length * AnalysisRoutineCache.Window * 2];
         int at = 0;
-        foreach (ushort address in visited)
+        foreach (ushort address in inputs)
         {
             for (int offset = 0; offset < AnalysisRoutineCache.Window; offset++)
             {
                 ushort read = (ushort)(address + offset);
                 bytes[at++] = _defined[read] ? _memory[read] : (byte)0;
-                bytes[at++] = (byte)((_defined[read] ? 1 : 0) | (_patched[read] ? 2 : 0));
+                bytes[at++] = (byte)((_defined[read] ? 1 : 0) | (_patched[read] ? 2 : 0) | (_foreignCode[read] ? 4 : 0));
             }
         }
 
@@ -701,7 +1101,8 @@ internal sealed partial class AnalysisContracts
             if (_instructionSet.Contains(at)
                 && _engine.TryDecode(at, out DisassembledInstruction instruction)
                 && instruction.Size == back
-                && instruction.Flow is DisassemblyFlow.Next or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch or DisassemblyFlow.Wait)
+                && (instruction.Flow is DisassemblyFlow.Next or DisassemblyFlow.Call or DisassemblyFlow.ConditionalBranch or DisassemblyFlow.Wait
+                    || MayResumeAfterBreak(instruction)))
             {
                 return at;
             }
@@ -758,7 +1159,8 @@ internal sealed partial class AnalysisContracts
         // it, and an exported one by programs outside the assembly; one other code jumps or branches or falls to may be called that way, after a return address pushed, as
         // a JSR would. Its own routine's jumps, branches and fall-through to it are its own code.
         IReadOnlySet<ushort> own = Analyzed(contract.Address)?.Visited ?? new HashSet<ushort>();
-        bool onlyCalled = !_referenced.Contains(address)
+        bool onlyCalled = !_unknownEntries
+            && !_referenced.Contains(address)
             && !_numbers.Contains(address)
             && !_exported.Contains(address)
             && (!_jumpSites.TryGetValue(address, out List<ushort>? jumps) || jumps.All(own.Contains))
@@ -871,7 +1273,8 @@ internal sealed partial class AnalysisContracts
             Documented = true,
             ChangesCallerStack = Analyzed(address)?.ChangesCallerStack == true,
             StackAddresses = (Analyzed(address)?.StackAddresses ?? 0) & ~kept,
-            WritesThroughPointers = Analyzed(address) is not { Incomplete: null, WritesThroughPointers: false }
+            WritesThroughPointers = Analyzed(address) is not { Incomplete: null, WritesThroughPointers: false },
+            MayChangeCode = Analyzed(address)?.MayChangeCode ?? _set.Name == M6800Isa.Name
         };
     }
 

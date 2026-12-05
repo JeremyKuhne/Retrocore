@@ -46,23 +46,23 @@ LIST_LENGTH = 20
     lda Address1High
     sta Address2High
 
-;; Starts a new line, printing its address, when A1 is at a multiple of 8.
-;; Also: MOD8CHK (A2RM79, IIEROM82, IIETRM85)
-CheckLineStart:
+    ;; Starts a new line, printing its address, when A1 is at a multiple of 8.
+    ;; Also: MOD8CHK (A2RM79, IIEROM82, IIETRM85)
+    CheckLineStart:
     lda Address1
     and #BYTES_PER_LINE - 1
     bne PrintByte
 
-;; Examines memory from A1 to A2, 8 bytes a line: a carriage return, "AAAA-" and the bytes, each after a blank.
-;; In: Address1/Address1High = the first address, Address2/Address2High = the last, Y = 0
-;; Out: Address1/Address1High = the address after A2
-;; Also: XAM (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Range:
+    ;; Examines memory from A1 to A2, 8 bytes a line: a carriage return, "AAAA-" and the bytes, each after a blank.
+    ;; In: Address1/Address1High = the first address, Address2/Address2High = the last, Y = 0
+    ;; Out: Address1/Address1High = the address after A2
+    ;; Also: XAM (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Range:
     jsr PrintAddress
 
-;; Prints the byte at A1 as " xx", then steps A1 to the next until it passes A2.
-;; Also: DATAOUT (A2RM78, A2RM79, IIEROM82, IIETRM85)
-PrintByte:
+    ;; Prints the byte at A1 as " xx", then steps A1 to the next until it passes A2.
+    ;; Also: DATAOUT (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    PrintByte:
     lda #' '
     jsr CharacterOut
     lda (Address1),y
@@ -70,9 +70,9 @@ PrintByte:
     jsr NextInRange
     bcc CheckLineStart
 
-;; The return when A1 has passed A2.
-;; Also: RTS4C (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Done:
+    ;; The return when A1 has passed A2.
+    ;; Also: RTS4C (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -97,9 +97,9 @@ Done:
     bcc Add
     eor #$FF
 
-;; Adds <Address1> to <Address2>, or to its complement for "-", and prints "=" and the result.
-;; Also: ADD (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Add:
+    ;; Adds <Address1> to <Address2>, or to its complement for "-", and prints "=" and the result.
+    ;; Also: ADD (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Add:
     adc Address1
     pha
     lda #'='
@@ -116,7 +116,7 @@ Add:
 ;; In: A = the byte
 ;; Also: PRBYTE (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc PrintHexByte
-.assert * = $FDDA, "PrintHexByte must stay at $FDDA."
+    .assert * = $FDDA, "PrintHexByte must stay at $FDDA."
     ; The high nibble first.
     pha
     lsr a
@@ -138,13 +138,13 @@ Add:
 ;;   Unmasked = prints A, 0 to 15, as a hexadecimal digit
 ;; Also: PRHEX (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc PrintHexDigit
-.assert * = $FDE3, "PrintHexDigit must stay at $FDE3."
+    .assert * = $FDE3, "PrintHexDigit must stay at $FDE3."
     and #$0F
 
-;; Prints A, 0 to 15, as a hexadecimal digit.
-;; In: A = the digit, 0 to 15
-;; Also: PRHEXZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Unmasked:
+    ;; Prints A, 0 to 15, as a hexadecimal digit.
+    ;; In: A = the digit, 0 to 15
+    ;; Also: PRHEXZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Unmasked:
     ora #'0'
     cmp #'9' + 1
     bcc CharacterOut
@@ -161,7 +161,7 @@ Unmasked:
 ;; In: A = the character, with its high bit set
 ;; Also: COUT (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc CharacterOut
-.assert * = $FDED, "CharacterOut must stay at $FDED."
+    .assert * = $FDED, "CharacterOut must stay at $FDED."
     jmp (OutputHook)
 .endproc
 .if ENHANCED
@@ -177,7 +177,7 @@ Unmasked:
 ;; Keeps: Y
 ;; Also: COUT1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ScreenOut
-.assert * = $FDF0, "ScreenOut must stay at $FDF0."
+    .assert * = $FDF0, "ScreenOut must stay at $FDF0."
     pha
     cmp #' '
     jmp ApplyInverse
@@ -193,17 +193,18 @@ Unmasked:
 ;;   Pushed = prints a character, with the one for 80 columns already pushed
 ;; Also: COUTZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ScreenOutNoInverse
-.assert * = $FDF6, "ScreenOutNoInverse must stay at $FDF6."
+    .assert * = $FDF6, "ScreenOutNoInverse must stay at $FDF6."
     pha
 
-;; Prints a character, with the one for 80 columns already pushed.
-;;
-;; <ApplyInverse at ApplyInverse> comes here with the character as given pushed and A = the character with <InverseMask>
-;; applied. <ScreenOutByWidth at ScreenOutByWidth@Enhanced> prints the pushed one in 80 columns, and A in 40.
-;; In: A = the character for 40 columns, with the one for 80 columns on the stack
-;; Out: A = the character printed: in 40 columns A as given, in 80 the pushed one
-;; Keeps: Y
-Pushed:
+    ;; Prints a character, with the one for 80 columns already pushed.
+    ;;
+    ;; <ApplyInverse at ApplyInverse> comes here with the character as given pushed and A = the character with
+    ;; <InverseMask> applied. <ScreenOutByWidth at ScreenOutByWidth@Enhanced> prints the pushed one in 80 columns, and A
+    ;; in 40.
+    ;; In: A = the character for 40 columns, with the one for 80 columns on the stack
+    ;; Out: A = the character printed: in 40 columns A as given, in 80 the pushed one
+    ;; Keeps: Y
+    Pushed:
     sty SavedOutputY
     tay
     pla
@@ -223,7 +224,7 @@ Pushed:
 ;; Keeps: Y
 ;; Also: COUT1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ScreenOut
-.assert * = $FDF0, "ScreenOut must stay at $FDF0."
+    .assert * = $FDF0, "ScreenOut must stay at $FDF0."
     cmp #' '
     bcc ScreenOutNoInverse
     and InverseMask
@@ -238,14 +239,14 @@ Pushed:
 ;; Keeps: A, Y
 ;; Also: COUTZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ScreenOutNoInverse
-.assert * = $FDF6, "ScreenOutNoInverse must stay at $FDF6."
+    .assert * = $FDF6, "ScreenOutNoInverse must stay at $FDF6."
     sty SavedOutputY
     pha
-.if MONITOR = MONITOR_II
+    .if MONITOR = MONITOR_II
     jsr ScreenOutDirect
-.else
+    .else
     jsr ScreenOutPausing
-.endif
+    .endif
     pla
     ldy SavedOutputY
     rts
@@ -262,7 +263,7 @@ Pushed:
 ;; In: A = the waiting command, or 0, X = 1 after a number, 0 when none, Y = 0
 ;; Also: BL1 (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ExamineNextOrBlank
-.assert * = $FE00, "ExamineNextOrBlank must stay at $FE00, where Integer BASIC calls it."
+    .assert * = $FE00, "ExamineNextOrBlank must stay at $FE00, where Integer BASIC calls it."
     dec CommandPosition
     beq ExamineLine
     ; Falls into Blank.
@@ -282,10 +283,10 @@ Pushed:
     cmp #':'
     bne ExamineOrCalculate
 
-;; Stores <Address2> at <Address3> and steps <Address3> to the next byte, keeping ":" waiting.
-;; In: A = ":", Address2 = the byte, Address3/Address3High = where, Y = 0
-;; Also: STOR (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Store:
+    ;; Stores <Address2> at <Address3> and steps <Address3> to the next byte, keeping ":" waiting.
+    ;; In: A = ":", Address2 = the byte, Address3/Address3High = where, Y = 0
+    ;; Also: STOR (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Store:
     sta CommandMode
     lda Address2
     sta (Address3),y
@@ -293,9 +294,9 @@ Store:
     bne Done
     inc Address3High
 
-;; The return.
-;; Also: RTS5 (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Done:
+    ;; The return.
+    ;; Also: RTS5 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Done:
     rts
 .endproc
 
@@ -310,10 +311,10 @@ Done:
     ldy CommandPosition
     lda InputBuffer - 1,y
 
-;; Sets <CommandMode> to A.
-;; In: A = the command, or 0 for none
-;; Also: SETMDZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
-FromA:
+    ;; Sets <CommandMode> to A.
+    ;; In: A = the command, or 0 for none
+    ;; Also: SETMDZ (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    FromA:
     sta CommandMode
     rts
 .endproc
@@ -326,11 +327,11 @@ FromA:
     ; Both bytes.
     ldx #1
 
-;; Copies X + 1 bytes of <Address2> to <Address4> and <Address5>.
-;; In: X = the index of the last byte, 1 for both
-;; Out: X = $FF
-;; Also: LT2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Copy:
+    ;; Copies X + 1 bytes of <Address2> to <Address4> and <Address5>.
+    ;; In: X = the index of the last byte, 1 for both
+    ;; Out: X = $FF
+    ;; Also: LT2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Copy:
     lda Address2,x
     sta Address4,x
     sta Address5,x
@@ -350,7 +351,7 @@ Copy:
 ;; Out: Address1/Address1High = the address after A2, Address4/Address4High = the address after the last copied
 ;; Also: MOVE (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc MoveMemory
-.assert * = $FE2C, "MoveMemory must stay at $FE2C."
+    .assert * = $FE2C, "MoveMemory must stay at $FE2C."
     lda (Address1),y
     sta (Address4),y
     jsr NextInRangeAndTarget
@@ -366,7 +367,7 @@ Copy:
 ;; Out: Address1/Address1High = the address after A2
 ;; Also: VFY (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc VerifyMemory
-.assert * = $FE36, "VerifyMemory must stay at $FE36."
+    .assert * = $FE36, "VerifyMemory must stay at $FE36."
     lda (Address1),y
     cmp (Address4),y
     beq Next
@@ -383,12 +384,12 @@ Copy:
     jsr PrintHexByte
     lda #')'
     jsr CharacterOut
-Next:
+    Next:
     jsr NextInRangeAndTarget
 
-;; The test for the end of the range.
-;; Also: VFYOK (A2RM78, IIEROM82, IIETRM85)
-Continue:
+    ;; The test for the end of the range.
+    ;; Also: VFYOK (A2RM78, IIEROM82, IIETRM85)
+    Continue:
     bcc VerifyMemory
     rts
 .endproc
@@ -400,13 +401,13 @@ Continue:
 ;; Out: ProgramCounter/ProgramCounterHigh = the address after the last instruction
 ;; Also: LIST (A2RM78, A2RM79, IIEROM82, IIETRM85)
 .proc ListInstructions
-.assert * = $FE5E, "ListInstructions must stay at $FE5E."
+    .assert * = $FE5E, "ListInstructions must stay at $FE5E."
     jsr SetPcFromA1
     lda #LIST_LENGTH
 
-;; Disassembles the instruction at PC and moves PC past it, counting the instructions on the stack.
-;; Also: LIST2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
-Next:
+    ;; Disassembles the instruction at PC and moves PC past it, counting the instructions on the stack.
+    ;; Also: LIST2 (A2RM78, A2RM79, IIEROM82, IIETRM85)
+    Next:
     pha
     jsr Disassembler::PrintInstruction
     jsr NextInstruction

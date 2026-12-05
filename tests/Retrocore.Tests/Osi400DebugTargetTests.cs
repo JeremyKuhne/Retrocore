@@ -131,6 +131,47 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
+    ///  Stepping the MC6800 retains callers across nested JSRs and removes them on RTS.
+    /// </summary>
+    [TestMethod]
+    public void M6800SteppingTracksNestedCalls()
+    {
+        using IOsi400DebugTarget target = Osi400DebugTargetFactory.Launch(new() { ["model"] = "413A" });
+        target.Load(0x0200, [0x8E, 0x03, 0xFF, 0xBD, 0x02, 0x10, 0x01]); // LDS; JSR $0210; NOP
+        target.Load(0x0210, [0xBD, 0x02, 0x20, 0x39]); // JSR $0220; RTS
+        target.Load(0x0220, [0x39]); // RTS
+        target.ProgramCounter = 0x0200;
+
+        Advance();
+        Advance();
+        target.CallStack.Frames(target.Frame).Select(frame => frame.ProgramCounter)
+            .Should().Equal((ushort)0x0210, (ushort)0x0203);
+
+        target.CallStack.ReturnTarget().Should().Be(((ushort)0x0206, 0x03FF));
+        Advance();
+        target.CallStack.Frames(target.Frame).Select(frame => frame.ProgramCounter)
+            .Should().Equal((ushort)0x0220, (ushort)0x0210, (ushort)0x0203);
+
+        Advance();
+        target.CallStack.Frames(target.Frame).Select(frame => frame.ProgramCounter)
+            .Should().Equal((ushort)0x0213, (ushort)0x0203);
+
+        Advance();
+        target.CallStack.Frames(target.Frame).Select(frame => frame.ProgramCounter).Should().Equal((ushort)0x0206);
+
+        void Advance()
+        {
+            for (int cycle = 0; cycle < 64; cycle++)
+            {
+                target.StepCycle();
+                if (target.IsInstructionBoundary) { return; }
+            }
+
+            throw new AssertFailedException("The instruction did not finish.");
+        }
+    }
+
+    /// <summary>
     ///  A binary launch runs the monitor first, so a program can send a byte through the initialized ACIA.
     /// </summary>
     [TestMethod]

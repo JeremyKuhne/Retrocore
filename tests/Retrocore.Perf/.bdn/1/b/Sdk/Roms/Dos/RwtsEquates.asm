@@ -1,0 +1,161 @@
+; retrocore: style=strict
+;; DOS 3.3 and 3.2 RWTS: the Disk II's switches and the names the disk routines share
+;;
+;; The names shared by RWTS, "read or write a track and sector", and its lowest layer, the routines that talk to the
+;; Disk II controller nibble by nibble: the prenibble and postnibble routines convert a 256-byte sector to and from the
+;; six-bit values written on the disk (five-bit in DOS 3.2), the write and read routines write and read a data field,
+;; the address field reader finds a sector, the seek routine moves the head and the wait routine waits. They run from
+;; $B800 where DOS runs, right after the boot loader's two pages, through the tables and buffers that end at $BC55
+;; ($BCB9 in DOS 3.2). RWTS proper, the routine DOS calls with an IOB, is in Rwts1.asm and Rwts2.asm (Rwts32.asm in DOS
+;; 3.2), and the formatter in Formatter.asm. docs/DiskII.md explains nibbles, the 6-and-2 encoding (5-and-3 in DOS 3.2),
+;; the fields of a sector and the controller's switches.
+;;
+;; The code depends on exact cycle counts. A Disk II nibble passes the head every 32 cycles (eight 4-cycle bit
+;; cells), so the write routines store a nibble exactly every 32 cycles and the read routines must take each one
+;; before the next replaces it. A branch taken across a page boundary, or an indexed access that crosses one, costs
+;; an extra cycle; so the timed loops each sit within one page, and the tables and buffers they index (in MsWait.asm,
+;; in both versions) are placed on purpose.
+;;
+;; Most of the routines' variables are zero-page bytes the Monitor also uses as working storage, under names for
+;; what RWTS keeps there. Several share one byte, because the routines that use them never run at the same time:
+;; $26 is a count, a checksum or a saved value depending on the routine. Others are in the text screen's "screen
+;; holes", the eight bytes at the end of each 128-byte block of $0400-$07FF that the display never shows; the Apple
+;; II gives slot n the hole bytes at $0478 + n, $04F8 + n and so on, and RWTS keeps per-slot values in them, using
+;; slot 0's bytes (no disk controller is ever in slot 0) for its own variables.
+;;
+;; Software/Boot13.1980.asm includes this file too, with DOS 3.2's nibble routines.
+
+;; The start of the first range of RWTS's code that the relocator adjusts, at $B800 where DOS runs: the low-level
+;; routines up to `LowLevelCodeEnd` (DOS 3.2's `DiskII::Wait::LowLevelCodeEnd`). See Relocator.asm.
+;; Also: ASC1 (DOS33, DOS31)
+LowLevelCodeStart:
+
+; The Disk II controller's switches, from <Phase0Off> to <WriteMode>.
+.include "../DiskII/Switches.asm"
+
+; The variables the disk routines share.
+
+;; The pointer to the caller's 256-byte sector buffer (2 bytes).
+;;
+;; <Rwts> copies it from the IOB's buffer address, with the DCT pointer, through <Rwts::Pointers>. The prenibble routine
+;; (<Dos33:DiskII::PreNibble>, <Dos32:DiskII::PreNibble>) reads the sector to write from it, and the postnibble routine
+;; (<Dos33:DiskII::PostNibble>, <Dos32:DiskII::PostNibble>) stores the sector it rebuilds there.
+;; See: <Rwts::Pointers>, <Rwts>
+;; Also: BUF (DOS33, DOS31)
+SectorBuffer = Address2
+
+;; The address field just read, four bytes from $2C: the checksum, the sector, the track and the volume.
+;;
+;; The address field reader (<Dos33:DiskII::ReadAddressField>, <Dos32:DiskII::ReadAddressField>) stores the bytes from
+;; the volume down. RWTS names the last three <FoundSector>, <FoundTrack> and <FoundVolume>, and compares them with what
+;; the caller asked for. Apple's DOS equates also call the track's byte, $2E, BOOTSL, a name DOS 3.1 used for the boot
+;; slot and DOS 3.3 does not use.
+;; See: <FoundSector>, <FoundTrack>, <FoundVolume>, <CSUM>
+;; Also: CSSTV (DOS33, DOS31)
+AddressField = HorizontalLineEnd
+
+;; The half-track the selected drive's head is on, while the seek routine moves it; after <SeekTrack>, the track.
+;;
+;; It is slot 0's screen-hole byte at $0478, the same byte as the start of RWTS's per-slot table <Drive1HalfTracks>.
+;; <SeekHalfTrack> loads it from the drive's entry in that table before it calls <DiskII::MoveHead>, which compares it
+;; with <TargetHalfTrack>.
+;; See: <TargetHalfTrack>, <DiskII::MoveHead>, <SeekTrack>
+;; Also: CURTRK (DOS33, DOS31)
+CurrentTrack = $0478
+
+;; The low byte of the motor-on count, which <DiskII::Wait> adds 1 to for every 100 microseconds it waits.
+;;
+;; <Rwts> starts the count at a negative value from the DCT when it turns a motor on, and waits until it reaches
+;; zero, so that the time spent seeking counts toward the motor's start-up. RWTS names the pair <Rwts::MotorCount>.
+;; See: <MotorTimeHigh>, <Rwts::MotorCount>, <DiskII::Wait>, <DeviceTable::MOTOR_DELAY>
+;; Also: MONTIMEL (DOS33, DOS31)
+MotorTime = SavedX
+
+;; The high byte of the motor-on count at <MotorTime>.
+;;
+;; <Rwts> sets it from the DCT's byte 3, $D8 for the Disk II, and waits until the count reaches zero.
+;; See: <MotorTime>, <Rwts::MotorCount>
+;; Also: MONTIMEH (DOS33, DOS31)
+MotorTimeHigh = SavedY
+
+;; The half-track the seek routine is moving the head to, and after the seek the half-track it is on.
+;;
+;; <DiskII::MoveHead> sets it and compares <CurrentTrack> with it to decide the direction and the steps left.
+;; See: <CurrentTrack>, <DiskII::MoveHead>, <SeekTrack>
+;; Also: TRKN (DOS33, DOS31)
+TargetHalfTrack = ScrollBase
+
+.if DOS32 = 0
+;; DOS 3.3: the number of bytes the postnibble routine, <Dos33:DiskII::PostNibble>, rebuilds in <SectorBuffer>, 0
+;; meaning all 256.
+;;
+;; RWTS sets it to 0 just before it calls the routine. It shares $26 with the other routines' temporaries.
+;; See: <SectorBuffer>, <Dos33:DiskII::PostNibble>
+;; Also: T0 (DOS33, DOS31)
+RebuildCount = LowResBase
+.endif
+
+; The formatter's variables, which <Dos33:DiskII::WriteAddressField> (DOS 3.2's <DiskII::WriteFourAndFour>)
+; writes into each address field. The two versions keep them in different bytes.
+
+.if DOS32
+;; The volume number the formatter writes in each address field, 1-254.
+;;
+;; RWTS stores the IOB's volume here before it calls the formatter, <Formatter::Format>. In DOS 3.2 it is
+;; <AddressField>'s last byte.
+;; See: <FormatTrack>, <FormatSector>, <Formatter::Format>
+;; Also: NVOL (DOS33)
+FormatVolume = AddressField + 3
+
+;; The track the formatter is formatting, 0-34.
+;; See: <FormatVolume>, <FormatSector>, <Formatter::Format>
+;; Also: TRK (DOS33)
+FormatTrack = Address3High
+
+;; Holds $AA while the disk is being formatted, so that <DiskII::WriteFourAndFour> can use a 3-cycle ORA where
+;; `ORA #$AA` takes 2.
+;;
+;; DOS 3.2 borrows the low byte of Integer BASIC's LOMEM, <IBLMEM>, for it.
+;; See: <DiskII::WriteFourAndFour>, <Formatter::Format>
+;; Also: AA (DOS33)
+FormatMask = IBLMEM
+
+;; The sector number the formatter writes in the next address field.
+;;
+;; <Formatter::Format> counts it through the sectors in the order it lays them down the track. DOS 3.2 borrows the high
+;; byte of Integer BASIC's LOMEM, <IBLMEM>, for it.
+;; See: <FormatVolume>, <FormatTrack>, <Formatter::Format>
+;; Also: NSECT (DOS33)
+FormatSector = IBLMEM + 1
+.else
+;; The volume number the formatter writes in each address field, 1-254.
+;;
+;; The formatter, <Formatter::Format>, copies it from the IOB's volume, and <Dos33:DiskII::WriteAddressField> writes it
+;; in each address field.
+;; See: <FormatTrack>, <FormatSector>, <Formatter::Format>
+;; Also: NVOL (DOS33)
+FormatVolume = Address3High
+
+;; The track the formatter is formatting, 0-34.
+;;
+;; <Formatter::Format> counts it up from 0, and <Dos33:DiskII::WriteAddressField> writes it in each address field.
+;; See: <FormatVolume>, <FormatSector>, <Formatter::Format>
+;; Also: TRK (DOS33)
+FormatTrack = Address5
+
+;; Holds $AA while the disk is being formatted, so that <Dos33:DiskII::WriteAddressField> can use a 3-cycle ORA where
+;; `ORA #$AA` takes 2.
+;;
+;; <Formatter::Format> sets it. It is <SectorBuffer>'s low byte, which formatting does not use.
+;; See: <Dos33:DiskII::WriteAddressField>, <Formatter::Format>
+;; Also: AA (DOS33)
+FormatMask = Address2
+
+;; The sector number the formatter writes in the next address field, 0-15.
+;;
+;; <Dos33:DiskII::WriteAddressField> writes it, and <Formatter::Format> steps it through the sectors as it writes a
+;; track. It is <SectorBuffer>'s high byte.
+;; See: <FormatVolume>, <FormatTrack>, <Formatter::Format>
+;; Also: NSECT (DOS33)
+FormatSector = Address2High
+.endif

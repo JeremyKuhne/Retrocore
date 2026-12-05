@@ -1,0 +1,999 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v11.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v11.0": {
+      "Retrocore.Perf-gen/1.0.0": {
+        "dependencies": {
+          "Retrocore.Assembler.Reference": "1.0.0.0",
+          "Retrocore.Basic.Reference": "1.0.0.0",
+          "Retrocore.Core.Reference": "1.0.0.0",
+          "Retrocore.Cpu.I8080.Reference": "1.0.0.0",
+          "Retrocore.Cpu.M6502.Reference": "1.0.0.0",
+          "Retrocore.Cpu.M6800.Reference": "1.0.0.0",
+          "Retrocore.Cpu.M6809.Reference": "1.0.0.0",
+          "Retrocore.Cpu.Z80.Reference": "1.0.0.0",
+          "Retrocore.Debug": "0.1.0.0",
+          "Retrocore.Input.Reference": "1.0.0.0",
+          "Retrocore.Machines.Acorn.Reference": "1.0.0.0",
+          "Retrocore.Machines.Altair.Reference": "1.0.0.0",
+          "Retrocore.Machines.Apple1.Reference": "1.0.0.0",
+          "Retrocore.Machines.Apple2.Reference": "1.0.0.0",
+          "Retrocore.Machines.Apple3.Reference": "1.0.0.0",
+          "Retrocore.Machines.Atari.Reference": "1.0.0.0",
+          "Retrocore.Machines.Chips.Reference": "1.0.0.0",
+          "Retrocore.Machines.Coco.Reference": "1.0.0.0",
+          "Retrocore.Machines.Commodore.Reference": "1.0.0.0",
+          "Retrocore.Machines.Kaypro.Reference": "1.0.0.0",
+          "Retrocore.Machines.Trs80.Reference": "1.0.0.0",
+          "Retrocore.Machines.Trs80Model100.Reference": "1.0.0.0",
+          "Retrocore.Media.Reference": "1.0.0.0",
+          "Retrocore.Pascal.Reference": "1.0.0.0",
+          "Retrocore.Perf.Reference": "1.0.0.0"
+        },
+        "runtime": {
+          "Retrocore.Perf-gen.dll": {}
+        }
+      },
+      "Azure.Core/1.53.0": {
+        "dependencies": {
+          "Microsoft.Bcl.AsyncInterfaces": "10.0.11",
+          "Microsoft.Identity.Client": "4.83.1",
+          "Microsoft.Identity.Client.Extensions.Msal": "4.83.1",
+          "System.ClientModel": "1.10.0",
+          "System.Memory.Data": "10.0.3"
+        },
+        "runtime": {
+          "lib/net10.0/Azure.Core.dll": {
+            "assemblyVersion": "1.53.0.0",
+            "fileVersion": "1.5300.26.21006",
+            "localPath": "Azure.Core.dll"
+          }
+        }
+      },
+      "Azure.Identity/1.21.0": {
+        "dependencies": {
+          "Azure.Core": "1.53.0"
+        },
+        "runtime": {
+          "lib/net10.0/Azure.Identity.dll": {
+            "assemblyVersion": "1.21.0.0",
+            "fileVersion": "1.2100.26.21009",
+            "localPath": "Azure.Identity.dll"
+          }
+        }
+      },
+      "BenchmarkDotNet/0.16.0-preview.2": {
+        "dependencies": {
+          "BenchmarkDotNet.Annotations": "0.16.0-preview.2",
+          "CommandLineParser": "2.9.1",
+          "Gee.External.Capstone": "2.3.0",
+          "Iced": "1.21.0",
+          "Microsoft.Bcl.AsyncInterfaces": "10.0.11",
+          "Microsoft.CodeAnalysis.CSharp": "5.6.0",
+          "Microsoft.Diagnostics.Runtime": "4.1.745802",
+          "Microsoft.Diagnostics.Tracing.TraceEvent": "3.2.5",
+          "Perfolizer": "0.7.5",
+          "deniszykov.WebSocketListener": "4.2.19"
+        },
+        "runtime": {
+          "lib/net10.0/BenchmarkDotNet.dll": {
+            "assemblyVersion": "0.16.0.0",
+            "fileVersion": "0.16.0.0",
+            "localPath": "BenchmarkDotNet.dll"
+          }
+        }
+      },
+      "BenchmarkDotNet.Annotations/0.16.0-preview.2": {
+        "runtime": {
+          "lib/netstandard2.0/BenchmarkDotNet.Annotations.dll": {
+            "assemblyVersion": "0.16.0.0",
+            "fileVersion": "0.16.0.0",
+            "localPath": "BenchmarkDotNet.Annotations.dll"
+          }
+        }
+      },
+      "BenchmarkDotNet.Diagnostics.Windows/0.16.0-preview.2": {
+        "dependencies": {
+          "BenchmarkDotNet": "0.16.0-preview.2",
+          "Microsoft.Diagnostics.Tracing.TraceEvent": "3.2.5"
+        },
+        "runtime": {
+          "lib/netstandard2.0/BenchmarkDotNet.Diagnostics.Windows.dll": {
+            "assemblyVersion": "0.16.0.0",
+            "fileVersion": "0.16.0.0",
+            "localPath": "BenchmarkDotNet.Diagnostics.Windows.dll"
+          }
+        }
+      },
+      "CommandLineParser/2.9.1": {
+        "runtime": {
+          "lib/netstandard2.0/CommandLine.dll": {
+            "assemblyVersion": "2.9.1.0",
+            "fileVersion": "2.9.1.0",
+            "localPath": "CommandLine.dll"
+          }
+        }
+      },
+      "deniszykov.WebSocketListener/4.2.19": {
+        "runtime": {
+          "lib/netstandard2.0/deniszykov.WebSocketListener.dll": {
+            "assemblyVersion": "4.2.19.0",
+            "fileVersion": "4.2.19.0",
+            "localPath": "deniszykov.WebSocketListener.dll"
+          }
+        }
+      },
+      "Gee.External.Capstone/2.3.0": {
+        "runtime": {
+          "lib/net7.0/Gee.External.Capstone.dll": {
+            "assemblyVersion": "2.3.0.0",
+            "fileVersion": "2.3.0.0",
+            "localPath": "Gee.External.Capstone.dll"
+          }
+        },
+        "runtimeTargets": {
+          "runtimes/linux-x64/native/libcapstone.so": {
+            "rid": "linux-x64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/linux-x64/native/libcapstone.so"
+          }
+        }
+      },
+      "Iced/1.21.0": {
+        "runtime": {
+          "lib/netstandard2.1/Iced.dll": {
+            "assemblyVersion": "1.21.0.0",
+            "fileVersion": "1.21.0.0",
+            "localPath": "Iced.dll"
+          }
+        }
+      },
+      "KlutzyNinja.Touki/0.10.0": {
+        "dependencies": {
+          "System.Formats.Nrbf": "10.0.9"
+        },
+        "runtime": {
+          "lib/net11.0/touki.dll": {
+            "assemblyVersion": "0.0.0.0",
+            "fileVersion": "0.10.0.0",
+            "localPath": "touki.dll"
+          }
+        }
+      },
+      "Microsoft.Bcl.AsyncInterfaces/10.0.11": {
+        "runtime": {
+          "lib/netstandard2.1/Microsoft.Bcl.AsyncInterfaces.dll": {
+            "assemblyVersion": "10.0.0.11",
+            "fileVersion": "10.0.1126.37416",
+            "localPath": "Microsoft.Bcl.AsyncInterfaces.dll"
+          }
+        }
+      },
+      "Microsoft.CodeAnalysis.Common/5.6.0": {
+        "runtime": {
+          "lib/net10.0/Microsoft.CodeAnalysis.dll": {
+            "assemblyVersion": "5.6.0.0",
+            "fileVersion": "5.600.26.26310",
+            "localPath": "Microsoft.CodeAnalysis.dll"
+          }
+        }
+      },
+      "Microsoft.CodeAnalysis.CSharp/5.6.0": {
+        "dependencies": {
+          "Microsoft.CodeAnalysis.Common": "5.6.0"
+        },
+        "runtime": {
+          "lib/net10.0/Microsoft.CodeAnalysis.CSharp.dll": {
+            "assemblyVersion": "5.6.0.0",
+            "fileVersion": "5.600.26.26310",
+            "localPath": "Microsoft.CodeAnalysis.CSharp.dll"
+          }
+        }
+      },
+      "Microsoft.Diagnostics.NETCore.Client/0.2.661903": {
+        "runtime": {
+          "lib/net8.0/Microsoft.Diagnostics.NETCore.Client.dll": {
+            "assemblyVersion": "0.2.13.11903",
+            "fileVersion": "0.2.13.11903",
+            "localPath": "Microsoft.Diagnostics.NETCore.Client.dll"
+          }
+        }
+      },
+      "Microsoft.Diagnostics.Runtime/4.1.745802": {
+        "dependencies": {
+          "Azure.Identity": "1.21.0",
+          "Microsoft.Diagnostics.NETCore.Client": "0.2.661903"
+        },
+        "runtime": {
+          "lib/net10.0/Microsoft.Diagnostics.Runtime.dll": {
+            "assemblyVersion": "4.1.14.45802",
+            "fileVersion": "4.1.14.45802",
+            "localPath": "Microsoft.Diagnostics.Runtime.dll"
+          }
+        }
+      },
+      "Microsoft.Diagnostics.Tracing.TraceEvent/3.2.5": {
+        "dependencies": {
+          "Microsoft.Diagnostics.NETCore.Client": "0.2.661903"
+        },
+        "runtime": {
+          "lib/netstandard2.0/Dia2Lib.dll": {
+            "assemblyVersion": "2.0.0.0",
+            "fileVersion": "0.0.0.0",
+            "localPath": "Dia2Lib.dll"
+          },
+          "lib/netstandard2.0/Microsoft.Diagnostics.FastSerialization.dll": {
+            "assemblyVersion": "3.2.5.0",
+            "fileVersion": "3.2.5.0",
+            "localPath": "Microsoft.Diagnostics.FastSerialization.dll"
+          },
+          "lib/netstandard2.0/Microsoft.Diagnostics.Tracing.TraceEvent.dll": {
+            "assemblyVersion": "3.2.5.0",
+            "fileVersion": "3.2.5.0",
+            "localPath": "Microsoft.Diagnostics.Tracing.TraceEvent.dll"
+          },
+          "lib/netstandard2.0/TraceReloggerLib.dll": {
+            "assemblyVersion": "0.0.0.0",
+            "fileVersion": "0.0.0.0",
+            "localPath": "TraceReloggerLib.dll"
+          }
+        }
+      },
+      "Microsoft.Identity.Client/4.83.1": {
+        "dependencies": {
+          "Microsoft.IdentityModel.Abstractions": "8.14.0"
+        },
+        "runtime": {
+          "lib/net8.0/Microsoft.Identity.Client.dll": {
+            "assemblyVersion": "4.83.1.0",
+            "fileVersion": "4.83.1.0",
+            "localPath": "Microsoft.Identity.Client.dll"
+          }
+        }
+      },
+      "Microsoft.Identity.Client.Extensions.Msal/4.83.1": {
+        "dependencies": {
+          "Microsoft.Identity.Client": "4.83.1",
+          "System.Security.Cryptography.ProtectedData": "4.5.0"
+        },
+        "runtime": {
+          "lib/net8.0/Microsoft.Identity.Client.Extensions.Msal.dll": {
+            "assemblyVersion": "4.83.1.0",
+            "fileVersion": "4.83.1.0",
+            "localPath": "Microsoft.Identity.Client.Extensions.Msal.dll"
+          }
+        }
+      },
+      "Microsoft.IdentityModel.Abstractions/8.14.0": {
+        "runtime": {
+          "lib/net9.0/Microsoft.IdentityModel.Abstractions.dll": {
+            "assemblyVersion": "8.14.0.0",
+            "fileVersion": "8.14.0.60815",
+            "localPath": "Microsoft.IdentityModel.Abstractions.dll"
+          }
+        }
+      },
+      "Perfolizer/0.7.5": {
+        "dependencies": {
+          "Pragmastat": "14.0.1"
+        },
+        "runtime": {
+          "lib/net6.0/Perfolizer.dll": {
+            "assemblyVersion": "0.7.5.0",
+            "fileVersion": "0.7.5.0",
+            "localPath": "Perfolizer.dll"
+          }
+        }
+      },
+      "Pragmastat/14.0.1": {
+        "runtime": {
+          "lib/net10.0/Pragmastat.dll": {
+            "assemblyVersion": "14.0.1.0",
+            "fileVersion": "14.0.1.0",
+            "localPath": "Pragmastat.dll"
+          }
+        }
+      },
+      "SDL3-CS/3.4.20": {
+        "runtime": {
+          "lib/net10.0/SDL3-CS.dll": {
+            "assemblyVersion": "3.4.20.0",
+            "fileVersion": "3.4.20.0",
+            "localPath": "SDL3-CS.dll"
+          }
+        }
+      },
+      "SDL3-CS.Linux/3.4.20": {
+        "runtimeTargets": {
+          "runtimes/linux-arm64/native/libSDL3.so": {
+            "rid": "linux-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/linux-arm64/native/libSDL3.so"
+          },
+          "runtimes/linux-arm64/native/libSDL3.so.0": {
+            "rid": "linux-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/linux-arm64/native/libSDL3.so.0"
+          },
+          "runtimes/linux-arm64/native/libSDL3.so.0.4.20": {
+            "rid": "linux-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/linux-arm64/native/libSDL3.so.0.4.20"
+          },
+          "runtimes/linux-x64/native/libSDL3.so": {
+            "rid": "linux-x64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/linux-x64/native/libSDL3.so"
+          },
+          "runtimes/linux-x64/native/libSDL3.so.0": {
+            "rid": "linux-x64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/linux-x64/native/libSDL3.so.0"
+          },
+          "runtimes/linux-x64/native/libSDL3.so.0.4.20": {
+            "rid": "linux-x64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/linux-x64/native/libSDL3.so.0.4.20"
+          }
+        }
+      },
+      "SDL3-CS.MacOS/3.4.20": {
+        "runtimeTargets": {
+          "runtimes/osx-arm64/native/libSDL3.0.dylib": {
+            "rid": "osx-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/osx-arm64/native/libSDL3.0.dylib"
+          },
+          "runtimes/osx-arm64/native/libSDL3.dylib": {
+            "rid": "osx-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/osx-arm64/native/libSDL3.dylib"
+          },
+          "runtimes/osx-x64/native/libSDL3.0.dylib": {
+            "rid": "osx-x64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/osx-x64/native/libSDL3.0.dylib"
+          },
+          "runtimes/osx-x64/native/libSDL3.dylib": {
+            "rid": "osx-x64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/osx-x64/native/libSDL3.dylib"
+          }
+        }
+      },
+      "SDL3-CS.Windows/3.4.20": {
+        "runtimeTargets": {
+          "runtimes/win-arm64/native/SDL3.dll": {
+            "rid": "win-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-arm64/native/SDL3.dll"
+          },
+          "runtimes/win-x64/native/SDL3.dll": {
+            "rid": "win-x64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-x64/native/SDL3.dll"
+          },
+          "runtimes/win-x86/native/SDL3.dll": {
+            "rid": "win-x86",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-x86/native/SDL3.dll"
+          }
+        }
+      },
+      "System.ClientModel/1.10.0": {
+        "dependencies": {
+          "System.Memory.Data": "10.0.3"
+        },
+        "runtime": {
+          "lib/net10.0/System.ClientModel.dll": {
+            "assemblyVersion": "1.10.0.0",
+            "fileVersion": "1.1000.26.16607",
+            "localPath": "System.ClientModel.dll"
+          }
+        }
+      },
+      "System.Formats.Nrbf/10.0.9": {
+        "runtime": {
+          "lib/net10.0/System.Formats.Nrbf.dll": {
+            "assemblyVersion": "10.0.0.0",
+            "fileVersion": "10.0.926.27113",
+            "localPath": "System.Formats.Nrbf.dll"
+          }
+        }
+      },
+      "System.Memory.Data/10.0.3": {
+        "runtime": {
+          "lib/net10.0/System.Memory.Data.dll": {
+            "assemblyVersion": "10.0.0.3",
+            "fileVersion": "10.0.326.7603",
+            "localPath": "System.Memory.Data.dll"
+          }
+        }
+      },
+      "System.Security.Cryptography.ProtectedData/4.5.0": {
+        "runtime": {
+          "lib/netstandard2.0/System.Security.Cryptography.ProtectedData.dll": {
+            "assemblyVersion": "4.0.3.0",
+            "fileVersion": "4.6.26515.6",
+            "localPath": "System.Security.Cryptography.ProtectedData.dll"
+          }
+        },
+        "runtimeTargets": {
+          "runtimes/win/lib/netstandard2.0/System.Security.Cryptography.ProtectedData.dll": {
+            "rid": "win",
+            "assetType": "runtime",
+            "assemblyVersion": "4.0.3.0",
+            "fileVersion": "4.6.26515.6",
+            "localPath": "runtimes/win/lib/netstandard2.0/System.Security.Cryptography.ProtectedData.dll"
+          }
+        }
+      },
+      "Retrocore.Assembler.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Assembler.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Basic.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Basic.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Core.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Core.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Cpu.I8080.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Cpu.I8080.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Cpu.M6502.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Cpu.M6502.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Cpu.M6800.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Cpu.M6800.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Cpu.M6809.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Cpu.M6809.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Cpu.Z80.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Cpu.Z80.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Debug/0.1.0.0": {
+        "runtime": {
+          "Retrocore.Debug.dll": {
+            "assemblyVersion": "0.1.0.0",
+            "fileVersion": "0.1.0.0"
+          }
+        }
+      },
+      "Retrocore.Input.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Input.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Acorn.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Machines.Acorn.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Altair.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Machines.Altair.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Apple1.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Machines.Apple1.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Apple2.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Machines.Apple2.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Apple3.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Machines.Apple3.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Atari.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Machines.Atari.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Chips.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Machines.Chips.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Coco.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Machines.Coco.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Commodore.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Machines.Commodore.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Kaypro.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Machines.Kaypro.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Trs80.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Machines.Trs80.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Trs80Model100.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Machines.Trs80Model100.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Media.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Media.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Pascal.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Pascal.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Perf.Reference/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Perf.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Generators/1.0.0.0": {
+        "runtime": {
+          "Retrocore.Generators.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Retrocore.Perf-gen/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Azure.Core/1.53.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-x9c/toFMOtRrlTdFuE7rlGCVAduQzWVfKmLz5juj41zJAXEhYD5hluiUyyAEzJ6OxpBnKtiaBztzwpZITAVjtg==",
+      "path": "azure.core/1.53.0",
+      "hashPath": "azure.core.1.53.0.nupkg.sha512"
+    },
+    "Azure.Identity/1.21.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-GeFv8sGwRKvDKwI2WFy8r0mhmlxEVZg24Sit2NogTjiSO8RVjllWM65OT6e1sKjOvG8V74y7hAbaELUUPjZQSw==",
+      "path": "azure.identity/1.21.0",
+      "hashPath": "azure.identity.1.21.0.nupkg.sha512"
+    },
+    "BenchmarkDotNet/0.16.0-preview.2": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-5bC59TsJDtEMgRs45rwily6iuFFCkRCFCieGZI9+9lmM+GxFlP3nXVE1/whAC36HisUPPfTnKwBVngA2ZYcTCg==",
+      "path": "benchmarkdotnet/0.16.0-preview.2",
+      "hashPath": "benchmarkdotnet.0.16.0-preview.2.nupkg.sha512"
+    },
+    "BenchmarkDotNet.Annotations/0.16.0-preview.2": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-V+D1LCrn63UbeG8qQvoJiDTujP5Cb+yE5G4tTCUDqgQq8VxM7gk82+GtZSlF1/fpzQ6Wkt44LK30+RphvUBdWQ==",
+      "path": "benchmarkdotnet.annotations/0.16.0-preview.2",
+      "hashPath": "benchmarkdotnet.annotations.0.16.0-preview.2.nupkg.sha512"
+    },
+    "BenchmarkDotNet.Diagnostics.Windows/0.16.0-preview.2": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-ITrfz26RQfFlBgkClm5zSlfri9Cf65XwzMdk9380+GhuvQtGph/EruM43Cn+JocX+G8enXJvnVp5OiTnSgTWIg==",
+      "path": "benchmarkdotnet.diagnostics.windows/0.16.0-preview.2",
+      "hashPath": "benchmarkdotnet.diagnostics.windows.0.16.0-preview.2.nupkg.sha512"
+    },
+    "CommandLineParser/2.9.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-OE0sl1/sQ37bjVsPKKtwQlWDgqaxWgtme3xZz7JssWUzg5JpMIyHgCTY9MVMxOg48fJ1AgGT3tgdH5m/kQ5xhA==",
+      "path": "commandlineparser/2.9.1",
+      "hashPath": "commandlineparser.2.9.1.nupkg.sha512"
+    },
+    "deniszykov.WebSocketListener/4.2.19": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-Mt7/Bs3kyaXIkJrboodz9N3Fe+Ricm5J9S3UNP66UpyECTqYW3a7EJHXJf1qVLjHAIqqHkhpSOJ46U5qI1sUfA==",
+      "path": "deniszykov.websocketlistener/4.2.19",
+      "hashPath": "deniszykov.websocketlistener.4.2.19.nupkg.sha512"
+    },
+    "Gee.External.Capstone/2.3.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-2ap/rYmjtzCOT8hxrnEW/QeiOt+paD8iRrIcdKX0cxVwWLFa1e+JDBNeECakmccXrSFeBQuu5AV8SNkipFMMMw==",
+      "path": "gee.external.capstone/2.3.0",
+      "hashPath": "gee.external.capstone.2.3.0.nupkg.sha512"
+    },
+    "Iced/1.21.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-dv5+81Q1TBQvVMSOOOmRcjJmvWcX3BZPZsIq31+RLc5cNft0IHAyNlkdb7ZarOWG913PyBoFDsDXoCIlKmLclg==",
+      "path": "iced/1.21.0",
+      "hashPath": "iced.1.21.0.nupkg.sha512"
+    },
+    "KlutzyNinja.Touki/0.10.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-PEFKJaUA4+ufa8cSEyoNLeVNfnrfV2wvGUvORl2wdpbDN4QouSOpbSfTQEz22gdA53tGRWRBrKWj/ORBJCoIyg==",
+      "path": "klutzyninja.touki/0.10.0",
+      "hashPath": "klutzyninja.touki.0.10.0.nupkg.sha512"
+    },
+    "Microsoft.Bcl.AsyncInterfaces/10.0.11": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-pUkYI1f99hY9giu/MRaEVN53RO7skXwR7FGtVvFJCK5ezdg5i0W+z1yj/91X5aKv07xGuSB5n1g/Zt2P4Ooq6g==",
+      "path": "microsoft.bcl.asyncinterfaces/10.0.11",
+      "hashPath": "microsoft.bcl.asyncinterfaces.10.0.11.nupkg.sha512"
+    },
+    "Microsoft.CodeAnalysis.Common/5.6.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-eWYNB5e92PSdkQ0xcmy2aLtrvBXNydnVi0Hj/VjaAely6XBqA3By+ClGAJaj4d16pzQmrXPLLK9RDVuS1Ec9xQ==",
+      "path": "microsoft.codeanalysis.common/5.6.0",
+      "hashPath": "microsoft.codeanalysis.common.5.6.0.nupkg.sha512"
+    },
+    "Microsoft.CodeAnalysis.CSharp/5.6.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-r1DrKQ/L0xTw03wJrLr36AMQNslyaeEKBFyFmQcOKa8HX3YvmhY//JEUafb6IR/m0gmaUVCfBTWitKJRNb7YAA==",
+      "path": "microsoft.codeanalysis.csharp/5.6.0",
+      "hashPath": "microsoft.codeanalysis.csharp.5.6.0.nupkg.sha512"
+    },
+    "Microsoft.Diagnostics.NETCore.Client/0.2.661903": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-3ISv5jXar4dHBt/7Rz3YdnR3VpnC94BhSdSvuq8ZuKgCOcVuTdmgRnq0hUzJyL/z8Ge4VekFjhui2aufUXPdvg==",
+      "path": "microsoft.diagnostics.netcore.client/0.2.661903",
+      "hashPath": "microsoft.diagnostics.netcore.client.0.2.661903.nupkg.sha512"
+    },
+    "Microsoft.Diagnostics.Runtime/4.1.745802": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-2rAGwsWz6eX8T9wXzkfBZH8sKOlq+YKLd7HaEIHn9iK/TL0mNn43ial6Li5VmLl8pzC2OATNPhI3q3ZS9mw9vg==",
+      "path": "microsoft.diagnostics.runtime/4.1.745802",
+      "hashPath": "microsoft.diagnostics.runtime.4.1.745802.nupkg.sha512"
+    },
+    "Microsoft.Diagnostics.Tracing.TraceEvent/3.2.5": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-dVHew6DC1WpSrG2fUKg8bLvhr5/9mug41MJtcws4fKLJ4V9Kd2610PYg0mFd837YvJwvwWTYQlGBbWvRZHs2mg==",
+      "path": "microsoft.diagnostics.tracing.traceevent/3.2.5",
+      "hashPath": "microsoft.diagnostics.tracing.traceevent.3.2.5.nupkg.sha512"
+    },
+    "Microsoft.Identity.Client/4.83.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-jOLIrZ3cynoqHLLO1cXplFFabrhrMEYs/EuKHvmCyrOm1axqiVFT6nCSnHxk7w5+d2BeQfCdM12Yf/0X7OeS1g==",
+      "path": "microsoft.identity.client/4.83.1",
+      "hashPath": "microsoft.identity.client.4.83.1.nupkg.sha512"
+    },
+    "Microsoft.Identity.Client.Extensions.Msal/4.83.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-I3k4J4Hj4KbLEFanjeUzzDOVecukETaTgEkJ7h2pP/Yazs6SLp6TVUTo/Eo+ptPXMwvc+iX7rBFtMSUrA7R+Mg==",
+      "path": "microsoft.identity.client.extensions.msal/4.83.1",
+      "hashPath": "microsoft.identity.client.extensions.msal.4.83.1.nupkg.sha512"
+    },
+    "Microsoft.IdentityModel.Abstractions/8.14.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-iwbCpSjD3ehfTwBhtSNEtKPK0ICun6ov7Ibx6ISNA9bfwIyzI2Siwyi9eJFCJBwxowK9xcA1mj+jBWiigeqgcQ==",
+      "path": "microsoft.identitymodel.abstractions/8.14.0",
+      "hashPath": "microsoft.identitymodel.abstractions.8.14.0.nupkg.sha512"
+    },
+    "Perfolizer/0.7.5": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-UQArE0sehmPulzxUVePEOZFvUwzAC0MLEOy6N1Ihb3ElMRPqBMLolnuYAkVUbldWJjtLjSnGAs/vc9gkORA+kQ==",
+      "path": "perfolizer/0.7.5",
+      "hashPath": "perfolizer.0.7.5.nupkg.sha512"
+    },
+    "Pragmastat/14.0.1": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-CllI2zw44GpE95eN09GSDZIG5pEg1WYp5NYq7eOh7JkGcdcOh9WtwLXK+1KiqQLZ8NJoZSeKd57nSZObObrALA==",
+      "path": "pragmastat/14.0.1",
+      "hashPath": "pragmastat.14.0.1.nupkg.sha512"
+    },
+    "SDL3-CS/3.4.20": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-bcFyPIxBFhik1zbw1/KDXNUwbuL8PyaT0twz6vxy94qbAoCsjYpk0r5ImaS+GTV9g6VXvj0GvvGUFrACYIt6Mw==",
+      "path": "sdl3-cs/3.4.20",
+      "hashPath": "sdl3-cs.3.4.20.nupkg.sha512"
+    },
+    "SDL3-CS.Linux/3.4.20": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-07c7CSL7FRJFDMER08F8c4+bwBQUEed0DdKETBmtf//lO82zYBkoNj/tngiHC5IMNrXG1njK4P7OQvjDL0OLZQ==",
+      "path": "sdl3-cs.linux/3.4.20",
+      "hashPath": "sdl3-cs.linux.3.4.20.nupkg.sha512"
+    },
+    "SDL3-CS.MacOS/3.4.20": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-2r7Nc8xR2JopdE2TdwofVSwrYGO1KcDnsXRyvyf5GkD68HgAiKsDUTeKoZpEL+1Tdvpd/Z5TNQ7bTcNb12Prrg==",
+      "path": "sdl3-cs.macos/3.4.20",
+      "hashPath": "sdl3-cs.macos.3.4.20.nupkg.sha512"
+    },
+    "SDL3-CS.Windows/3.4.20": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-WNO0P7qyZ0IX8QdmwHzFnnRSmoA6GK1/r+vHPwarlI+2BVmTsaES/J1Ne03OK5OTkrYawV0G8IKBjh4rXZk8fg==",
+      "path": "sdl3-cs.windows/3.4.20",
+      "hashPath": "sdl3-cs.windows.3.4.20.nupkg.sha512"
+    },
+    "System.ClientModel/1.10.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-lBEWs54F5Y5pZ9hC+8z4S/X76957ex+DPk7WecRHlbIHtrPfbRMMlOgI3iDn4Jpb3bSxvBnKaaHoD59auFjlBA==",
+      "path": "system.clientmodel/1.10.0",
+      "hashPath": "system.clientmodel.1.10.0.nupkg.sha512"
+    },
+    "System.Formats.Nrbf/10.0.9": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-5SYwGzBdCL65Ntz56LjHgiY8khvvucN89xW9TSD/KVPFKSSl/ugoyfdb1nR0yXPeGBXWd4Y+QwIW5uwOsec3Pg==",
+      "path": "system.formats.nrbf/10.0.9",
+      "hashPath": "system.formats.nrbf.10.0.9.nupkg.sha512"
+    },
+    "System.Memory.Data/10.0.3": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-MaGhRfGunmrj/nHjtsi9XkhlYJ/ERGWrbA+BiSKNtGnAjc9XlG5EhAvak6VRcX5LYzPF6pBO8nJ613dTgzabig==",
+      "path": "system.memory.data/10.0.3",
+      "hashPath": "system.memory.data.10.0.3.nupkg.sha512"
+    },
+    "System.Security.Cryptography.ProtectedData/4.5.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-wLBKzFnDCxP12VL9ANydSYhk59fC4cvOr9ypYQLPnAj48NQIhqnjdD2yhP8yEKyBJEjERWS9DisKL7rX5eU25Q==",
+      "path": "system.security.cryptography.protecteddata/4.5.0",
+      "hashPath": "system.security.cryptography.protecteddata.4.5.0.nupkg.sha512"
+    },
+    "Retrocore.Assembler.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Basic.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Core.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Cpu.I8080.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Cpu.M6502.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Cpu.M6800.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Cpu.M6809.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Cpu.Z80.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Debug/0.1.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Input.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Acorn.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Altair.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Apple1.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Apple2.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Apple3.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Atari.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Chips.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Coco.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Commodore.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Kaypro.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Trs80.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Trs80Model100.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Media.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Pascal.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Perf.Reference/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Generators/1.0.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

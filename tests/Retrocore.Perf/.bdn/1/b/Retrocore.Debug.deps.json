@@ -1,0 +1,595 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v11.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v11.0": {
+      "Retrocore.Debug/0.1.0-dev": {
+        "dependencies": {
+          "Retrocore.Assembler": "1.0.0",
+          "Retrocore.Basic": "1.0.0",
+          "Retrocore.Input": "1.0.0",
+          "Retrocore.Machines.Acorn": "1.0.0",
+          "Retrocore.Machines.Altair": "1.0.0",
+          "Retrocore.Machines.Apple1": "1.0.0",
+          "Retrocore.Machines.Apple2": "1.0.0",
+          "Retrocore.Machines.Apple3": "1.0.0",
+          "Retrocore.Machines.Atari": "1.0.0",
+          "Retrocore.Machines.Coco": "1.0.0",
+          "Retrocore.Machines.Commodore": "1.0.0",
+          "Retrocore.Machines.Kaypro": "1.0.0",
+          "Retrocore.Machines.Trs80": "1.0.0",
+          "Retrocore.Machines.Trs80Model100": "1.0.0",
+          "Retrocore.Media": "1.0.0",
+          "Retrocore.Pascal": "1.0.0",
+          "SDL3-CS.Linux": "3.4.20",
+          "SDL3-CS.MacOS": "3.4.20",
+          "SDL3-CS.Windows": "3.4.20"
+        },
+        "runtime": {
+          "Retrocore.Debug.dll": {}
+        }
+      },
+      "KlutzyNinja.Touki/0.10.0": {
+        "dependencies": {
+          "System.Formats.Nrbf": "10.0.9"
+        },
+        "runtime": {
+          "lib/net11.0/touki.dll": {
+            "assemblyVersion": "0.0.0.0",
+            "fileVersion": "0.10.0.0",
+            "localPath": "touki.dll"
+          }
+        }
+      },
+      "SDL3-CS/3.4.20": {
+        "runtime": {
+          "lib/net10.0/SDL3-CS.dll": {
+            "assemblyVersion": "3.4.20.0",
+            "fileVersion": "3.4.20.0",
+            "localPath": "SDL3-CS.dll"
+          }
+        }
+      },
+      "SDL3-CS.Linux/3.4.20": {
+        "runtimeTargets": {
+          "runtimes/linux-arm64/native/libSDL3.so": {
+            "rid": "linux-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/linux-arm64/native/libSDL3.so"
+          },
+          "runtimes/linux-x64/native/libSDL3.so": {
+            "rid": "linux-x64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/linux-x64/native/libSDL3.so"
+          }
+        }
+      },
+      "SDL3-CS.MacOS/3.4.20": {
+        "runtimeTargets": {
+          "runtimes/osx-arm64/native/libSDL3.dylib": {
+            "rid": "osx-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/osx-arm64/native/libSDL3.dylib"
+          },
+          "runtimes/osx-x64/native/libSDL3.dylib": {
+            "rid": "osx-x64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/osx-x64/native/libSDL3.dylib"
+          }
+        }
+      },
+      "SDL3-CS.Windows/3.4.20": {
+        "runtimeTargets": {
+          "runtimes/win-arm64/native/SDL3.dll": {
+            "rid": "win-arm64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-arm64/native/SDL3.dll"
+          },
+          "runtimes/win-x64/native/SDL3.dll": {
+            "rid": "win-x64",
+            "assetType": "native",
+            "fileVersion": "0.0.0.0",
+            "localPath": "runtimes/win-x64/native/SDL3.dll"
+          }
+        }
+      },
+      "System.Formats.Nrbf/10.0.9": {
+        "runtime": {
+          "lib/net10.0/System.Formats.Nrbf.dll": {
+            "assemblyVersion": "10.0.0.0",
+            "fileVersion": "10.0.926.27113",
+            "localPath": "System.Formats.Nrbf.dll"
+          }
+        }
+      },
+      "Retrocore.Assembler/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0",
+          "Retrocore.Cpu.I8080": "1.0.0",
+          "Retrocore.Cpu.M6502": "1.0.0",
+          "Retrocore.Cpu.M6800": "1.0.0",
+          "Retrocore.Cpu.M6809": "1.0.0",
+          "Retrocore.Cpu.Z80": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Assembler.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Basic/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0"
+        },
+        "runtime": {
+          "Retrocore.Basic.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Core/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0"
+        },
+        "runtime": {
+          "Retrocore.Core.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Cpu.I8080/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Cpu.I8080.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Cpu.M6502/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Cpu.M6502.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Cpu.M6800/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Cpu.M6800.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Cpu.M6809/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Cpu.M6809.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Cpu.Z80/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Cpu.Z80.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Input/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0",
+          "SDL3-CS": "3.4.20"
+        },
+        "runtime": {
+          "Retrocore.Input.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Acorn/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0",
+          "Retrocore.Cpu.M6502": "1.0.0",
+          "Retrocore.Machines.Chips": "1.0.0",
+          "Retrocore.Media": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Machines.Acorn.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Altair/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0",
+          "Retrocore.Cpu.I8080": "1.0.0",
+          "Retrocore.Machines.Chips": "1.0.0",
+          "Retrocore.Media": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Machines.Altair.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Apple1/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0",
+          "Retrocore.Cpu.M6502": "1.0.0",
+          "Retrocore.Machines.Chips": "1.0.0",
+          "Retrocore.Media": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Machines.Apple1.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Apple2/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0",
+          "Retrocore.Cpu.M6502": "1.0.0",
+          "Retrocore.Cpu.Z80": "1.0.0",
+          "Retrocore.Machines.Chips": "1.0.0",
+          "Retrocore.Media": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Machines.Apple2.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Apple3/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0",
+          "Retrocore.Cpu.M6502": "1.0.0",
+          "Retrocore.Cpu.Z80": "1.0.0",
+          "Retrocore.Machines.Apple2": "1.0.0",
+          "Retrocore.Machines.Chips": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Machines.Apple3.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Atari/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0",
+          "Retrocore.Cpu.M6502": "1.0.0",
+          "Retrocore.Machines.Chips": "1.0.0",
+          "Retrocore.Media": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Machines.Atari.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Chips/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0",
+          "Retrocore.Media": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Machines.Chips.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Coco/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0",
+          "Retrocore.Cpu.M6809": "1.0.0",
+          "Retrocore.Machines.Chips": "1.0.0",
+          "Retrocore.Media": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Machines.Coco.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Commodore/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0",
+          "Retrocore.Cpu.M6502": "1.0.0",
+          "Retrocore.Machines.Chips": "1.0.0",
+          "Retrocore.Media": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Machines.Commodore.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Kaypro/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0",
+          "Retrocore.Cpu.Z80": "1.0.0",
+          "Retrocore.Machines.Chips": "1.0.0",
+          "Retrocore.Media": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Machines.Kaypro.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Trs80/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0",
+          "Retrocore.Cpu.Z80": "1.0.0",
+          "Retrocore.Machines.Chips": "1.0.0",
+          "Retrocore.Media": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Machines.Trs80.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Machines.Trs80Model100/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Core": "1.0.0",
+          "Retrocore.Cpu.I8080": "1.0.0",
+          "Retrocore.Machines.Chips": "1.0.0",
+          "Retrocore.Media": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Machines.Trs80Model100.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Media/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0"
+        },
+        "runtime": {
+          "Retrocore.Media.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "Retrocore.Pascal/1.0.0": {
+        "dependencies": {
+          "KlutzyNinja.Touki": "0.10.0",
+          "Retrocore.Assembler": "1.0.0",
+          "Retrocore.Media": "1.0.0"
+        },
+        "runtime": {
+          "Retrocore.Pascal.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Retrocore.Debug/0.1.0-dev": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "KlutzyNinja.Touki/0.10.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-PEFKJaUA4+ufa8cSEyoNLeVNfnrfV2wvGUvORl2wdpbDN4QouSOpbSfTQEz22gdA53tGRWRBrKWj/ORBJCoIyg==",
+      "path": "klutzyninja.touki/0.10.0",
+      "hashPath": "klutzyninja.touki.0.10.0.nupkg.sha512"
+    },
+    "SDL3-CS/3.4.20": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-bcFyPIxBFhik1zbw1/KDXNUwbuL8PyaT0twz6vxy94qbAoCsjYpk0r5ImaS+GTV9g6VXvj0GvvGUFrACYIt6Mw==",
+      "path": "sdl3-cs/3.4.20",
+      "hashPath": "sdl3-cs.3.4.20.nupkg.sha512"
+    },
+    "SDL3-CS.Linux/3.4.20": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-07c7CSL7FRJFDMER08F8c4+bwBQUEed0DdKETBmtf//lO82zYBkoNj/tngiHC5IMNrXG1njK4P7OQvjDL0OLZQ==",
+      "path": "sdl3-cs.linux/3.4.20",
+      "hashPath": "sdl3-cs.linux.3.4.20.nupkg.sha512"
+    },
+    "SDL3-CS.MacOS/3.4.20": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-2r7Nc8xR2JopdE2TdwofVSwrYGO1KcDnsXRyvyf5GkD68HgAiKsDUTeKoZpEL+1Tdvpd/Z5TNQ7bTcNb12Prrg==",
+      "path": "sdl3-cs.macos/3.4.20",
+      "hashPath": "sdl3-cs.macos.3.4.20.nupkg.sha512"
+    },
+    "SDL3-CS.Windows/3.4.20": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-WNO0P7qyZ0IX8QdmwHzFnnRSmoA6GK1/r+vHPwarlI+2BVmTsaES/J1Ne03OK5OTkrYawV0G8IKBjh4rXZk8fg==",
+      "path": "sdl3-cs.windows/3.4.20",
+      "hashPath": "sdl3-cs.windows.3.4.20.nupkg.sha512"
+    },
+    "System.Formats.Nrbf/10.0.9": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-5SYwGzBdCL65Ntz56LjHgiY8khvvucN89xW9TSD/KVPFKSSl/ugoyfdb1nR0yXPeGBXWd4Y+QwIW5uwOsec3Pg==",
+      "path": "system.formats.nrbf/10.0.9",
+      "hashPath": "system.formats.nrbf.10.0.9.nupkg.sha512"
+    },
+    "Retrocore.Assembler/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Basic/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Core/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Cpu.I8080/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Cpu.M6502/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Cpu.M6800/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Cpu.M6809/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Cpu.Z80/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Input/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Acorn/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Altair/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Apple1/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Apple2/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Apple3/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Atari/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Chips/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Coco/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Commodore/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Kaypro/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Trs80/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Machines.Trs80Model100/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Media/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Retrocore.Pascal/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

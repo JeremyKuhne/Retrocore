@@ -1,0 +1,877 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Retrocore.Cpu.I8080</name>
+    </assembly>
+    <members>
+        <member name="T:Retrocore.Cpu.I8080.I8080ExecutionState">
+            <summary>
+             Everything the core needs to resume, including a machine cycle in progress, so snapshots restore exactly.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Registers">
+            <summary>
+             The registers.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.AfterEnable">
+            <summary>
+             Whether the last instruction was EI.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Variant">
+            <summary>
+             The CPU.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Signals">
+            <summary>
+             The input lines now.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.PreviousSignals">
+            <summary>
+             The input lines at the previous state, for edges.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.InterruptData">
+            <summary>
+             The opcode a device puts on the data bus to acknowledge an interrupt.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.PendingTrap">
+            <summary>
+             Whether a TRAP edge waits for the end of the instruction (8085).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.PendingRestart75">
+            <summary>
+             The RST 7.5 latch (8085).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.TrapEnable">
+            <summary>
+             IE as TRAP found it, which <c>RIM</c> reads once after a TRAP (8085).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.AfterTrap">
+            <summary>
+             Whether a TRAP was taken since the last <c>RIM</c> (8085).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Halted">
+            <summary>
+             Whether <c>HLT</c> holds the processor.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Status">
+            <summary>
+             The execution status.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.CycleCount">
+            <summary>
+             The elapsed states.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Cycle">
+            <summary>
+             The machine cycle in progress.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.T">
+            <summary>
+             The state within it.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Length">
+            <summary>
+             The states of an internal cycle.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Address">
+            <summary>
+             The address or port of the machine cycle.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Value">
+            <summary>
+             The byte the machine cycle read, or will write.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Bus">
+            <summary>
+             The address bus, which idle states hold.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Data">
+            <summary>
+             The byte the last bus transfer moved.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.OpcodeTransfer">
+            <summary>
+             Whether the last bus transfer read an opcode.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Operation">
+            <summary>
+             The instruction family in progress.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Step">
+            <summary>
+             The step within it.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Opcode">
+            <summary>
+             The opcode.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Register">
+            <summary>
+             A register index (B C D E H L - A) or pair index the instruction uses.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Selector">
+            <summary>
+             A condition or ALU operation the instruction uses.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Word">
+            <summary>
+             A word the instruction builds, such as an address being read.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080ExecutionState.Activity">
+            <summary>
+             What the last state did on the bus, at <see cref="F:Retrocore.Cpu.I8080.I8080ExecutionState.Bus"/> with <see cref="F:Retrocore.Cpu.I8080.I8080ExecutionState.Data"/>.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.I8080.I8080Flags">
+            <summary>
+             The bits of the flags register, the low byte of PSW.
+            </summary>
+            <remarks>
+             <para>
+              On the 8080 bits 5 and 3 always read 0 and bit 1 always reads 1. The 8085 keeps the undocumented K (bit 5)
+              and V (bit 1) there; bit 3 reads 0.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Flags.S">
+            <summary>
+             S, the sign: bit 7 of the result.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Flags.Z">
+            <summary>
+             Z: the result is zero.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Flags.K">
+            <summary>
+             K (also called X5 or UI), on the 8085 only and undocumented: V exclusive-or S after 8-bit arithmetic, or
+             the carry out of <c>INX</c> and <c>DCX</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Flags.AC">
+            <summary>
+             AC, the auxiliary carry out of bit 3.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Flags.P">
+            <summary>
+             P: the result has an even number of 1 bits.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Flags.V">
+            <summary>
+             V, on the 8085 only and undocumented: two's-complement overflow, the exclusive-or of the carries into and out
+             of bit 7. On the 8080 this bit always reads 1.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Flags.CY">
+            <summary>
+             CY, the carry.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Flags.Mask8080">
+            <summary>
+             The bits the 8080 keeps; <see cref="F:Retrocore.Cpu.I8080.I8080Flags.V"/> reads 1 and the others 0.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Flags.Mask8085">
+            <summary>
+             The bits the 8085 keeps.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Flags.SignZeroParity">
+            <summary>
+             Gets S, Z and P for each result.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.I8080.I8080Isa">
+            <summary>
+             The Intel 8080 and 8085 instruction-set description, read from <c>I8080Isa.txt</c>.
+            </summary>
+            <remarks>
+             <para>
+              The native syntax uses Intel's mnemonics and operands: <c>MOV A,M</c>, <c>MVI B,5</c>, <c>LXI H,Table</c>,
+              <c>PUSH PSW</c> and <c>RST 7</c>. The 8080's undocumented aliases of <c>NOP</c>, <c>JMP</c>, <c>RET</c> and
+              <c>CALL</c> and the 8085's undocumented instructions (<c>DSUB</c>, <c>ARHL</c>, <c>RDEL</c>, <c>LDHI</c>,
+              <c>LDSI</c>, <c>RSTV</c>, <c>SHLX</c>, <c>LHLX</c>, <c>JNK</c> and <c>JK</c>) are marked undocumented.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Isa.Name">
+            <summary>
+             The name <c>.cpu</c> selects the 8080 with.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Isa.Name8085">
+            <summary>
+             The name <c>.cpu</c> selects the 8085 with.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Isa.Description">
+            <summary>
+             Gets the description, parsed once on first use.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Isa.InstructionSet">
+            <summary>
+             Gets the 8080's instruction set.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Isa.InstructionSet8085">
+            <summary>
+             Gets the 8085's instruction set.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Cpu.I8080.I8080Isa.Get(Retrocore.Cpu.I8080.I8080Variant)">
+            <summary>
+             Gets the instruction set of a variant.
+            </summary>
+            <param name="variant">The CPU.</param>
+            <returns>Its instruction set.</returns>
+        </member>
+        <member name="T:Retrocore.Cpu.I8080.I8080Isa.Parsed">
+            <summary>
+             Holds the parsed description; the runtime runs its static initializer once, so every caller shares one
+             description and its sets.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Isa.Parsed.Description">
+            <summary>
+             The description.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Isa.Parsed.Set">
+            <summary>
+             The 8080's instruction set.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Isa.Parsed.Set8085">
+            <summary>
+             The 8085's instruction set.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Isa.DescriptionText">
+            <summary>
+             The instruction-set description file's text.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.I8080.I8080Latches">
+            <summary>
+             The 8080's internal latch: state no instruction names, which the next instruction still sees. Instructions set
+             it only as a side effect; a test that starts the processor in a recorded state can set it directly.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Latches.AfterEnable">
+            <summary>
+             Gets or sets whether the last instruction was <c>EI</c>, which holds off interrupts for one instruction.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.I8080.I8080MachineCycle">
+            <summary>
+             The kinds of machine cycle the core runs. A bus cycle puts its address out on T1, samples READY on T2 (a wait
+             state repeats T2) and transfers its byte on T3.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080MachineCycle.None">
+            <summary>
+             No machine cycle is in progress.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080MachineCycle.Fetch">
+            <summary>
+             M1, 4 states: the opcode read on T3 increments PC; T4 decodes. An instruction that needs the 8080's 5-state
+             or the 8085's 6-state M1 follows it with idle states.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080MachineCycle.Acknowledge">
+            <summary>
+             The interrupt acknowledge M1: as <see cref="F:Retrocore.Cpu.I8080.I8080MachineCycle.Fetch"/>, but the device puts the opcode on the bus and PC stays.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080MachineCycle.Read">
+            <summary>
+             A memory read, 3 states.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080MachineCycle.Write">
+            <summary>
+             A memory write, 3 states.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080MachineCycle.InputRead">
+            <summary>
+             An I/O read, 3 states.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080MachineCycle.OutputWrite">
+            <summary>
+             An I/O write, 3 states.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080MachineCycle.Internal">
+            <summary>
+             States with no bus access, including the halt state.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.I8080.I8080Operation">
+            <summary>
+             What the core does when the current machine cycle ends: each is one instruction family, continued by step.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.None">
+            <summary>
+             At an instruction boundary.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.Decode">
+            <summary>
+             An opcode was fetched or acknowledged.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.Delay">
+            <summary>
+             Idle states, then the instruction ends.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.Halt">
+            <summary>
+             <c>HLT</c>: idle states, then the halt.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.LoadImmediate">
+            <summary>
+             <c>MVI r,n</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.StoreImmediate">
+            <summary>
+             <c>MVI M,n</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.LoadMemory">
+            <summary>
+             <c>MOV r,M</c> and <c>LDAX</c>: a read of <see cref="F:Retrocore.Cpu.I8080.I8080ExecutionState.Word"/> into a register.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.StoreMemory">
+            <summary>
+             <c>MOV M,r</c> and <c>STAX</c>: a write of a register to <see cref="F:Retrocore.Cpu.I8080.I8080ExecutionState.Word"/>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.StepMemory">
+            <summary>
+             <c>INR M</c> and <c>DCR M</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.ArithmeticMemory">
+            <summary>
+             An ALU operation with <c>M</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.ArithmeticImmediate">
+            <summary>
+             An ALU operation with an immediate.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.LoadPairImmediate">
+            <summary>
+             <c>LXI</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.LoadAbsolute">
+            <summary>
+             <c>LDA</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.StoreAbsolute">
+            <summary>
+             <c>STA</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.LoadPair">
+            <summary>
+             <c>LHLD</c>, and the 8085's <c>LHLX</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.StorePair">
+            <summary>
+             <c>SHLD</c>, and the 8085's <c>SHLX</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.Jump">
+            <summary>
+             <c>JMP</c>, <c>Jcc</c>, and the 8085's <c>JNK</c> and <c>JK</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.Call">
+            <summary>
+             <c>CALL</c> and <c>Ccc</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.Return">
+            <summary>
+             <c>RET</c> and <c>Rcc</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.Restart">
+            <summary>
+             <c>RST</c>, the 8085's <c>RSTV</c>, and its vectored interrupts.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.Push">
+            <summary>
+             <c>PUSH</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.Pop">
+            <summary>
+             <c>POP</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.ExchangeStack">
+            <summary>
+             <c>XTHL</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.Input">
+            <summary>
+             <c>IN</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.Output">
+            <summary>
+             <c>OUT</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Operation.LoadOffset">
+            <summary>
+             The 8085's <c>LDHI</c> and <c>LDSI</c>.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.I8080.I8080Processor`1">
+            <summary>
+             A caller-clocked, state-exact Intel 8080 or 8085 with a caller-owned memory and I/O bus.
+            </summary>
+            <typeparam name="TBus">The memory and I/O bus.</typeparam>
+            <remarks>
+             <para>
+              Each <see cref="M:Retrocore.Cpu.I8080.I8080Processor`1.StepCycle"/> is one clock state and makes at most one bus access. Every machine cycle puts its
+              address out on T1, samples READY on T2, where <see cref="F:Retrocore.Cpu.I8080.I8080Signals.Wait"/> adds wait states, and moves its
+              byte on T3; M1 decodes on T4, and an instruction with the 8080's 5-state or the 8085's 6-state M1 adds idle
+              states after it. An I/O port's number is on both halves of the address bus, as the chips put it.
+             </para>
+             <para>
+              An interrupt acknowledge takes one opcode from <see cref="P:Retrocore.Cpu.I8080.I8080Processor`1.InterruptData"/>, normally <c>RST</c>; a device that
+              supplies a longer instruction, such as an 8259's <c>CALL</c>, is not modelled, so its operands would come from
+              memory. HOLD is not modelled.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Cpu.I8080.I8080Processor`1.#ctor(`0,Retrocore.Cpu.I8080.I8080Variant)">
+            <summary>
+             Constructs a processor in its reset state, at an instruction boundary with PC at zero.
+            </summary>
+            <param name="bus">The caller-owned bus. A struct bus is stored by value.</param>
+            <param name="variant">The CPU: the 8080 or the 8085.</param>
+            <exception cref="T:System.ArgumentOutOfRangeException">The variant is undefined.</exception>
+            <exception cref="T:System.ArgumentException">
+             The bus implements <see cref="T:Retrocore.Cpu.IOpcodeFetchBus"/>, which only the 6502 calls.
+            </exception>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.Variant">
+            <summary>
+             Gets the CPU.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.Bus">
+            <summary>
+             Gets a read-only reference to the live bus, through which a struct bus's state can be read without a copy.
+            </summary>
+            <remarks>
+             <para>
+              The reference is read-only so the processor cannot be detached from its machine's bus. Calling a member of a
+              struct bus that is not <see langword="readonly"/> through it acts on a copy; use <see cref="M:Retrocore.Cpu.I8080.I8080Processor`1.RestoreBus(`0)"/> to
+              replace a struct bus's state.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Cpu.I8080.I8080Processor`1.RestoreBus(`0)">
+            <summary>
+             Replaces a struct bus's state, as when restoring it alongside a snapshot. The caller must synchronize access.
+            </summary>
+            <param name="bus">The struct bus state to run against from the next cycle.</param>
+            <exception cref="T:System.InvalidOperationException">
+             <typeparamref name="TBus"/> is a class: a class bus holds its own state, and replacing it would detach the
+             processor from the machine's bus.
+            </exception>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.Registers">
+            <summary>
+             Gets or sets the registers at an instruction boundary. The flags keep only the bits the CPU has, as
+             <c>POP PSW</c> does: on the 8080 bit 1 reads 1 and bits 3 and 5 read 0, and on the 8085 bit 3 reads 0.
+            </summary>
+            <exception cref="T:System.InvalidOperationException">An instruction is in progress.</exception>
+            <exception cref="T:System.ArgumentOutOfRangeException">
+             On the 8085, an interrupt mask above 7; on the 8080, which has neither, a nonzero mask or SOD.
+            </exception>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.Latches">
+            <summary>
+             Gets or sets the internal latch the next instruction sees, which no instruction names: whether the last
+             instruction was <c>EI</c>.
+            </summary>
+            <exception cref="T:System.InvalidOperationException">An instruction is in progress.</exception>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.Signals">
+            <summary>
+             Gets or sets the input lines, sampled on the next state. The 8080 has only RESET, INT and READY.
+            </summary>
+            <exception cref="T:System.ArgumentOutOfRangeException">A line the CPU lacks is set.</exception>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.InterruptData">
+            <summary>
+             Gets or sets the opcode a device puts on the data bus when it acknowledges an INT or INTR, normally an
+             <c>RST</c>. A floating bus reads <c>$FF</c>, which is <c>RST 7</c>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.IsInstructionBoundary">
+            <summary>
+             Gets whether no instruction or interrupt sequence is in progress. A halted processor is at one between its
+             halt states.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.IsTakingInterrupt">
+            <summary>
+             Gets whether the processor has just left an instruction boundary for an interrupt's response rather than
+             the instruction there, which runs once the handler returns: the acknowledge that reads the device's opcode,
+             which then runs as an instruction would, or the 8085's TRAP or RST 5.5 to 7.5. Read it on the first cycle
+             after the boundary: an <c>RST</c> instruction's internal cycle after its fetch looks the same.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.IsWaiting">
+            <summary>
+             Gets whether the processor waits in <c>HLT</c> (also <c>HALT</c>) for an interrupt or reset.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.IsHeld">
+            <summary>
+             Gets whether READY, low (<see cref="F:Retrocore.Cpu.I8080.I8080Signals.Wait"/>), held the last state's access.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.CycleCount">
+            <summary>
+             Gets the elapsed states.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.Status">
+            <summary>
+             Gets the execution status: <see cref="F:Retrocore.Cpu.ProcessorExecutionStatus.Waiting"/> in <c>HLT</c>. The 8080 never
+             stops.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Cpu.I8080.I8080Processor`1.Reset">
+            <summary>
+             Resets the processor: PC clears, interrupts are disabled, and on the 8085 the RST 5.5, 6.5 and 7.5 masks
+             are set, the RST 7.5 latch and SOD clear. Other registers keep their values. Any instruction in progress, or
+             a halt, is abandoned. It takes effect at once, with no sequence of cycles, so the next state fetches from 0.
+            </summary>
+            <remarks>
+             <para>
+              The RESET line (<see cref="F:Retrocore.Cpu.I8080.I8080Signals.Reset"/>) resets on its asserting edge; holding it doesn't hold the
+              processor.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Cpu.I8080.I8080Processor`1.CaptureState">
+            <summary>
+             Captures the complete processor state without accessing the bus.
+            </summary>
+            <returns>The snapshot.</returns>
+        </member>
+        <member name="M:Retrocore.Cpu.I8080.I8080Processor`1.RestoreState(Retrocore.Cpu.I8080.I8080Snapshot)">
+            <summary>
+             Restores a captured state without accessing the bus.
+            </summary>
+            <param name="snapshot">A snapshot from <see cref="M:Retrocore.Cpu.I8080.I8080Processor`1.CaptureState"/> of a processor of the same CPU.</param>
+            <exception cref="T:System.ArgumentException">The snapshot is uninitialized or of the other CPU.</exception>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.LastCycle">
+            <summary>
+             Gets the bus activity of the last state, built on request so stepping costs nothing for it.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.FetchedOpcode">
+            <summary>
+             Gets whether the last state read an opcode: the T3 of an M1 or of an interrupt acknowledge. Cheaper than
+             <see cref="P:Retrocore.Cpu.I8080.I8080Processor`1.LastCycle"/> for stepping to instructions.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Cpu.I8080.I8080Processor`1.StepCycle">
+            <summary>
+             Advances one state; <see cref="P:Retrocore.Cpu.I8080.I8080Processor`1.LastCycle"/> then describes its bus activity.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Cpu.I8080.I8080Processor`1.StepInstruction(System.Int32)">
+            <summary>
+             Finishes the current instruction or interrupt response, or runs one at a boundary, within a state limit. A
+             processor waiting in <c>HLT</c> returns at once unless an interrupt will end the wait.
+            </summary>
+            <param name="maximumCycles">The most states to run.</param>
+            <returns>
+             What reached the boundary (<see cref="F:Retrocore.Cpu.StepStop.InstructionRetired"/> or
+             <see cref="F:Retrocore.Cpu.StepStop.InterruptEntered"/>, which includes the device's or the restart's opcode),
+             <see cref="F:Retrocore.Cpu.StepStop.Waiting"/>, or <see cref="F:Retrocore.Cpu.StepStop.BudgetExhausted"/>; and the states it ran.
+            </returns>
+            <exception cref="T:System.ArgumentOutOfRangeException">The limit is not positive.</exception>
+        </member>
+        <member name="M:Retrocore.Cpu.I8080.I8080Processor`1.Run(System.UInt64)">
+            <summary>
+             Runs exactly the requested states, including halted ones.
+            </summary>
+            <param name="cycleBudget">The states to run.</param>
+            <returns>
+             <see cref="F:Retrocore.Cpu.StepStop.Waiting"/> if it ends in <c>HLT</c>, otherwise <see cref="F:Retrocore.Cpu.StepStop.BudgetExhausted"/>; and
+             the states run.
+            </returns>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.Retrocore#Cpu#ICpuDebugView#InstructionSet">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.Retrocore#Cpu#ICpuDebugView#ProgramCounter">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Processor`1.Retrocore#Cpu#ICpuDebugView#StackAddress">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Cpu.I8080.I8080Processor`1.Retrocore#Cpu#ICpuDebugView#TryGetRegister(System.String,System.Int32@)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Cpu.I8080.I8080Processor`1.Retrocore#Cpu#ICpuDebugView#TrySetRegister(System.String,System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="T:Retrocore.Cpu.I8080.I8080Registers">
+            <summary>
+             The 8080's and 8085's registers, and the interrupt state instructions set and read. The internal latch, whether
+             the last instruction was <c>EI</c>, is <see cref="T:Retrocore.Cpu.I8080.I8080Latches"/>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.A">
+            <summary>
+             Gets or sets the accumulator.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.F">
+            <summary>
+             Gets or sets the flags, the low byte of PSW.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.B">
+            <summary>
+             Gets or sets B.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.C">
+            <summary>
+             Gets or sets C.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.D">
+            <summary>
+             Gets or sets D.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.E">
+            <summary>
+             Gets or sets E.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.H">
+            <summary>
+             Gets or sets H.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.L">
+            <summary>
+             Gets or sets L.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.SP">
+            <summary>
+             Gets or sets the stack pointer.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.PC">
+            <summary>
+             Gets or sets the program counter.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.InterruptEnable">
+            <summary>
+             Gets or sets INTE (the 8085's IE): whether maskable interrupts are taken.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.InterruptMask">
+            <summary>
+             Gets or sets the 8085's interrupt masks, which <c>SIM</c> sets: bit 0 masks RST 5.5, bit 1 RST 6.5 and bit 2
+             RST 7.5. Reset sets all three.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.SerialOutput">
+            <summary>
+             Gets or sets the 8085's SOD output, which <c>SIM</c> sets.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.BC">
+            <summary>
+             Gets or sets the pair B and C.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.DE">
+            <summary>
+             Gets or sets the pair D and E.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.HL">
+            <summary>
+             Gets or sets the pair H and L.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Registers.PSW">
+            <summary>
+             Gets or sets the program status word: A and the flags.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.I8080.I8080Signals">
+            <summary>
+             The 8080's and 8085's input lines, asserted when set.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Signals.None">
+            <summary>
+             No line is asserted.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Signals.Reset">
+            <summary>
+             RESET: the processor resets at the next state.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Signals.InterruptRequest">
+            <summary>
+             INT on the 8080, INTR on the 8085: a maskable interrupt request, level-sensitive, sampled at the end of
+             each instruction. The device supplies an instruction, normally <c>RST</c>, in the acknowledge cycle.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Signals.Wait">
+            <summary>
+             READY low: a memory or I/O access waits while it is asserted.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Signals.Trap">
+            <summary>
+             TRAP (8085): a non-maskable interrupt to <c>$0024</c>, taken once for each assertion.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Signals.Restart75">
+            <summary>
+             RST 7.5 (8085): a rising edge latches an interrupt to <c>$003C</c> until it is taken or <c>SIM</c> clears it.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Signals.Restart65">
+            <summary>
+             RST 6.5 (8085): a level-sensitive interrupt to <c>$0034</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Signals.Restart55">
+            <summary>
+             RST 5.5 (8085): a level-sensitive interrupt to <c>$002C</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Signals.SerialInput">
+            <summary>
+             SID (8085): the serial input bit <c>RIM</c> reads into bit 7.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.I8080.I8080Snapshot">
+            <summary>
+             A complete 8080 or 8085 state, including any machine cycle in progress.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Snapshot.State">
+            <summary>
+             The captured state.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Snapshot.IsInitialized">
+            <summary>
+             Whether the snapshot was captured rather than defaulted.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Cpu.I8080.I8080Snapshot.#ctor(Retrocore.Cpu.I8080.I8080ExecutionState)">
+            <summary>
+             Wraps a captured state.
+            </summary>
+            <param name="state">The state.</param>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Snapshot.Registers">
+            <summary>
+             Gets the registers.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Snapshot.CycleCount">
+            <summary>
+             Gets the elapsed states.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.I8080.I8080Snapshot.Signals">
+            <summary>
+             Gets the input lines.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.I8080.I8080Variant">
+            <summary>
+             The Intel CPUs the core runs.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Variant.I8080">
+            <summary>
+             The 8080A: 4 to 18 states an instruction, with the undocumented opcodes as aliases of NOP, JMP, RET and
+             CALL.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.I8080.I8080Variant.I8085">
+            <summary>
+             The 8085A: the 8080's instructions with its own timings, RIM and SIM, the TRAP and RST 5.5, 6.5 and 7.5
+             interrupts, and the undocumented instructions and the V and K flags.
+            </summary>
+        </member>
+    </members>
+</doc>

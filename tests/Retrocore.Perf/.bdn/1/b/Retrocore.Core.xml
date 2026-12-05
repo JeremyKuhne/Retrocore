@@ -1,0 +1,3432 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Retrocore.Core</name>
+    </assembly>
+    <members>
+        <member name="T:Retrocore.Cpu.BusOperation">
+            <summary>
+             The operation performed during a CPU clock cycle.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.BusOperation.None">
+            <summary>
+             The CPU did not access the bus.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.BusOperation.Read">
+            <summary>
+             The CPU read the bus.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.BusOperation.Write">
+            <summary>
+             The CPU wrote the bus.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.BusOperation.IoRead">
+            <summary>
+             The CPU read an I/O port, on a CPU with a separate I/O space.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.BusOperation.IoWrite">
+            <summary>
+             The CPU wrote an I/O port, on a CPU with a separate I/O space.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.BusOperation.Refresh">
+            <summary>
+             The CPU drove a memory refresh address, as the Z80 does after each opcode fetch.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.BusOperation.InterruptAcknowledge">
+            <summary>
+             The CPU acknowledged an interrupt and read the interrupting device's data.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.ICpuDebugView">
+            <summary>
+             What a debugger sees of any CPU: its registers by their instruction-set names, and where execution is.
+            </summary>
+            <remarks>
+             <para>
+              Cores implement this explicitly beside their concrete, struct-bus API, so only the debugger pays for
+              interface calls.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Cpu.ICpuDebugView.InstructionSet">
+            <summary>
+             Gets the instruction set the CPU decodes with.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.ICpuDebugView.CycleCount">
+            <summary>
+             Gets the number of elapsed CPU cycles.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.ICpuDebugView.IsInstructionBoundary">
+            <summary>
+             Gets whether no instruction, reset or interrupt sequence is in flight.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.ICpuDebugView.Status">
+            <summary>
+             Gets the execution or halt status.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.ICpuDebugView.ProgramCounter">
+            <summary>
+             Gets the address of the next instruction.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.ICpuDebugView.StackAddress">
+            <summary>
+             Gets the address the stack pointer refers to, such as <c>$0100 + S</c> on the 6502.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Cpu.ICpuDebugView.TryGetRegister(System.String,System.Int32@)">
+            <summary>
+             Reads a register by its instruction-set name, such as <c>A</c> or <c>PC</c>.
+            </summary>
+            <param name="name">The name, in any case.</param>
+            <param name="value">The value.</param>
+            <returns>Whether the CPU has the register.</returns>
+        </member>
+        <member name="M:Retrocore.Cpu.ICpuDebugView.TrySetRegister(System.String,System.Int32)">
+            <summary>
+             Writes a register by its instruction-set name at an instruction boundary.
+            </summary>
+            <param name="name">The name, in any case.</param>
+            <param name="value">The value, which must fit the register.</param>
+            <returns>False for unknown names, regardless of the value; otherwise true.</returns>
+            <exception cref="T:System.InvalidOperationException">Execution is not at a running instruction boundary.</exception>
+            <exception cref="T:System.ArgumentOutOfRangeException">A recognized register cannot hold the value.</exception>
+        </member>
+        <member name="T:Retrocore.Cpu.IIoBus">
+            <summary>
+             A separate I/O address space, as the Z80's <c>IN</c> and <c>OUT</c> reach; CPUs with memory-mapped I/O
+             only, such as the 6502, have none.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Cpu.IIoBus.In(System.UInt16)">
+            <summary>
+             Reads a port.
+            </summary>
+            <param name="port">The full port address the CPU drives, such as <c>BC</c> for <c>IN A,[C]</c>.</param>
+            <returns>The value.</returns>
+        </member>
+        <member name="M:Retrocore.Cpu.IIoBus.Out(System.UInt16,System.Byte)">
+            <summary>
+             Writes a port.
+            </summary>
+            <param name="port">The full port address the CPU drives.</param>
+            <param name="value">The value.</param>
+        </member>
+        <member name="T:Retrocore.Cpu.IOpcodeFetchBus">
+            <summary>
+             A 6502 bus that needs to know which reads are opcode fetches, the cycles the 6502 marks with SYNC.
+            </summary>
+            <remarks>
+             <para>
+              Most buses do not care, and a processor reads every byte through <see cref="M:Retrocore.Cpu.IProcessorBus.Read(System.UInt16)"/>. A bus whose
+              decoding follows the fetch, such as the Apple III's extended addressing, which ends at each SYNC, implements
+              this interface and the 6502 calls <see cref="M:Retrocore.Cpu.IOpcodeFetchBus.ReadOpcode(System.UInt16)"/> for each fetch instead.
+             </para>
+             <para>
+              Only the 6502 calls it, and only on a class bus: the 6502 rejects a struct bus that implements it, and the Z80,
+              8080 and 6809 reject any bus that does, rather than silently reading its fetches through
+              <see cref="M:Retrocore.Cpu.IProcessorBus.Read(System.UInt16)"/>. They mark each fetch, M1 on the Z80 and 8080, with
+              <see cref="P:Retrocore.Cpu.ProcessorCycle.IsOpcodeFetch"/> in their <c>LastCycle</c>, which a machine can read after the cycle.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Cpu.IOpcodeFetchBus.ReadOpcode(System.UInt16)">
+            <summary>
+             Performs an opcode fetch, including the fetch that an interrupt discards, which still raises SYNC.
+            </summary>
+            <param name="address">The 16-bit bus address.</param>
+            <returns>The value driven onto the data bus.</returns>
+        </member>
+        <member name="T:Retrocore.Cpu.IProcessorBus">
+            <summary>
+             Supplies memory and device side effects for CPU bus accesses, including dummy accesses.
+            </summary>
+            <remarks>
+             <para>
+              A 6502 held by RDY calls <see cref="M:Retrocore.Cpu.IProcessorBus.Read(System.UInt16)"/> (or, for a fetch, <see cref="M:Retrocore.Cpu.IOpcodeFetchBus.ReadOpcode(System.UInt16)"/>) with
+              the same address on every held cycle and on the cycle that completes the read, as the chip repeats a held read
+              on its bus. Each call is a real access: a device's read side effects run each time, as the chip's do for
+              consecutive reads, and only the last value is used. A bus that wants a held read to have no side effects, as
+              the C64's does while its VIC-II holds the 6510, knows when it holds the CPU and reads without them then.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Cpu.IProcessorBus.Read(System.UInt16)">
+            <summary>
+             Performs one bus read.
+            </summary>
+            <param name="address">The 16-bit bus address.</param>
+            <returns>The value driven onto the data bus.</returns>
+        </member>
+        <member name="M:Retrocore.Cpu.IProcessorBus.Write(System.UInt16,System.Byte)">
+            <summary>
+             Performs one bus write.
+            </summary>
+            <param name="address">The 16-bit bus address.</param>
+            <param name="value">The value driven onto the data bus.</param>
+        </member>
+        <member name="T:Retrocore.Cpu.ProcessorCycle">
+            <summary>
+             Describes a completed CPU clock cycle without allocating a trace object.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.ProcessorCycle.Number">
+            <summary>
+             Gets the one-based cycle number since construction or state restoration.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.ProcessorCycle.Operation">
+            <summary>
+             Gets the bus operation. Address and value are meaningful only for read or write operations.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.ProcessorCycle.Address">
+            <summary>
+             Gets the bus address.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.ProcessorCycle.Value">
+            <summary>
+             Gets the value read or written.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.ProcessorCycle.IsOpcodeFetch">
+            <summary>
+             Gets whether this read fetched an instruction opcode.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.ProcessorCycle.IsStalled">
+            <summary>
+             Gets whether the bus cycle was held by RDY and did not advance CPU execution.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.ProcessorExecutionResult">
+            <summary>
+             The outcome of bounded CPU execution.
+            </summary>
+            <remarks>
+             <para>
+              The two helpers are the stop policy every processor's and machine's stepping loop shares; each loop stays its
+              own, as its order of chips and lines is.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Cpu.ProcessorExecutionResult.Stop">
+            <summary>
+             Gets why execution returned.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.ProcessorExecutionResult.Cycles">
+            <summary>
+             Gets the number of cycles executed by this call.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Cpu.ProcessorExecutionResult.StopFor(Retrocore.Cpu.ProcessorExecutionStatus,Retrocore.Cpu.StepStop)">
+            <summary>
+             Names a stop from the processor's status: a waiting or stopped processor ends a step as
+             <see cref="F:Retrocore.Cpu.StepStop.Waiting"/> or <see cref="F:Retrocore.Cpu.StepStop.Stopped"/>, and a running one as the caller says.
+            </summary>
+            <param name="status">The processor's status.</param>
+            <param name="whenRunning">The stop when the processor is running.</param>
+            <returns>The stop.</returns>
+        </member>
+        <member name="M:Retrocore.Cpu.ProcessorExecutionResult.SequenceStop(System.Boolean,System.Boolean)">
+            <summary>
+             Names the stop at the first boundary a step reaches from the sequence that reached it. A loop that stops
+             there runs one sequence, and notes whether the processor reports an interrupt's response or a reset in
+             flight: before its first cycle and after each one, or, where a later cycle of an instruction looks the same
+             (the 8080's RST), only after the first cycle from a boundary. A core may report it on only some of the
+             sequence's cycles, such as an acknowledge, after which the opcode the device gave runs as part of the
+             response; a step that starts after those cycles sees an instruction.
+            </summary>
+            <param name="tookInterrupt">Whether any cycle of the sequence was an interrupt's response.</param>
+            <param name="reset">Whether any cycle of the sequence was a reset's.</param>
+            <returns>The stop that sequence ends in.</returns>
+        </member>
+        <member name="T:Retrocore.Cpu.ProcessorExecutionStatus">
+            <summary>
+             What a processor is doing, the same on every core: running, waiting for an interrupt, or stopped until reset.
+            </summary>
+            <remarks>
+             <para>
+              A line that holds the processor for a cycle (the 6502's RDY, the Z80's and 8080's WAIT or READY, the 6800's
+              and 6809's HALT) doesn't change the status: the processor is still <see cref="F:Retrocore.Cpu.ProcessorExecutionStatus.Running"/>, and the core's
+              <c>IsHeld</c> says the line held it. Why a step returned is a <see cref="T:Retrocore.Cpu.StepStop"/>, not a status.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Cpu.ProcessorExecutionStatus.Running">
+            <summary>
+             Running instructions, or an interrupt or reset sequence.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.ProcessorExecutionStatus.Waiting">
+            <summary>
+             Waiting for an interrupt or reset, with no instruction in progress: the 6502's WAI (65C02 and later), the
+             Z80's HALT, the 8080's HLT, the 6800's WAI, and the 6809's SYNC and CWAI. An interrupt the instruction
+             waits for, or reset, ends it.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.ProcessorExecutionStatus.Stopped">
+            <summary>
+             Stopped until reset: the 6502's STP (65C02 and later), or an NMOS 6502's JAM (also <c>KIL</c>,
+             <c>HLT</c>), which the 6502 core's <c>IsJammed</c> tells apart. The Z80, 8080 and 6809 never stop.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.StepStop">
+            <summary>
+             Why a step or run returned, the same for every processor and machine.
+            </summary>
+            <remarks>
+             <para>
+              The first three name what reached the instruction boundary the step stopped at. A core or machine whose
+              <c>StepInstruction</c> runs on through an interrupt's or reset's sequence to the instruction after it (the
+              6502's and its machines') reports only <see cref="F:Retrocore.Cpu.StepStop.InstructionRetired"/>.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Cpu.StepStop.InstructionRetired">
+            <summary>
+             An instruction finished: its opcode's last cycle ran, and the processor is at the next boundary.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.StepStop.InterruptEntered">
+            <summary>
+             An interrupt's response reached the boundary: the stacking and vector fetch (or the Z80's and 8080's
+             acknowledge and call) ran, and the handler's first instruction is next.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.StepStop.ResetCompleted">
+            <summary>
+             A reset sequence reached the boundary: the vector is loaded, and its first instruction is next. Only the
+             6502, 6800 and 6809 have one; the Z80's and 8080's reset takes effect at once.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.StepStop.Waiting">
+            <summary>
+             The processor waits for an interrupt (<see cref="F:Retrocore.Cpu.ProcessorExecutionStatus.Waiting"/>) and nothing in the
+             inputs wakes it.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.StepStop.Stopped">
+            <summary>
+             The processor is stopped until reset (<see cref="F:Retrocore.Cpu.ProcessorExecutionStatus.Stopped"/>).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.StepStop.BudgetExhausted">
+            <summary>
+             The cycle budget ran out first: the step reached no boundary, or a run used the cycles it was asked to.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Isa.EffectRegisterMap">
+            <summary>
+             The registers effects are kept on, as bits: the registers line's, in its order, then the parts a
+             <c>parts</c> line adds, such as the Z80's IXH. A register with parts, such as HL, has no bit of its own and
+             stands for its parts' bits.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectRegisterMap.Names">
+            <summary>
+             Gets the register names by bit.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectRegisterMap.Masks">
+            <summary>
+             Gets the bits each register name stands for.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectRegisterMap.FlagsRegister">
+            <summary>
+             Gets the bit of the register that holds the flags, or -1.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectRegisterMap.AllFlags">
+            <summary>
+             Gets every flag's bit in the flags register.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectRegisterMap.Stack">
+            <summary>
+             Gets or sets the bit of the stack register <c>push</c> and <c>pull</c> use unless they name another, or -1.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectRegisterMap.InUse">
+            <summary>
+             Gets or sets whether an effects line has used the map, after which parts may not change it.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Isa.EffectRegisterMap.Create(System.Collections.Generic.List{Retrocore.Isa.IsaRegister},System.Collections.Generic.List{Retrocore.Isa.IsaFlag})">
+            <summary>
+             Builds the map of a registers line and its flags.
+            </summary>
+            <param name="registers">The registers.</param>
+            <param name="flags">The flags, all bits of one 8-bit register.</param>
+            <returns>The map, or null when the flags are not of one register of the line.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.EffectRegisterMap.Mask(System.String)">
+            <summary>
+             Gets the bits a register name stands for.
+            </summary>
+            <param name="name">The register's name.</param>
+            <returns>The bits, or 0 when no register has the name.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.EffectRegisterMap.FlagsOf(System.UInt32)">
+            <summary>
+             Gets the flags a register mask holds: every flag when it holds the flags register.
+            </summary>
+            <param name="mask">The register bits.</param>
+            <returns>The flag bits.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.EffectRegisterMap.AddParts(System.String,System.Collections.Generic.IReadOnlyList{System.String})">
+            <summary>
+             Makes a register stand for its parts, adding a bit for each part the registers line lacks.
+            </summary>
+            <param name="whole">The register, such as <c>HL</c>.</param>
+            <param name="parts">Its parts, such as <c>H</c> and <c>L</c>.</param>
+            <returns>Why it cannot, or null.</returns>
+        </member>
+        <member name="T:Retrocore.Isa.EffectsLine">
+            <summary>
+             One instruction's, or form's, effects from an <c>effects</c> line, and whether an encoding took them.
+            </summary>
+            <param name="Effects">The effects of the registers and flags the line names.</param>
+            <param name="Line">The line that gave them.</param>
+            <remarks>
+             <para>
+              <c>$1</c> to <c>$8</c> name an encoding's operands, the comma-separated parts of its form's name: a register
+              operand is the register itself, and a bracketed one, such as <c>[HL]</c> or <c>[IX+d]</c>, is read for its
+              address wherever it is named. The slots are bits, <c>$1</c> in bit 0, and are resolved per encoding.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Isa.EffectsLine.#ctor(Retrocore.Isa.InstructionEffects,System.Int32)">
+            <summary>
+             One instruction's, or form's, effects from an <c>effects</c> line, and whether an encoding took them.
+            </summary>
+            <param name="Effects">The effects of the registers and flags the line names.</param>
+            <param name="Line">The line that gave them.</param>
+            <remarks>
+             <para>
+              <c>$1</c> to <c>$8</c> name an encoding's operands, the comma-separated parts of its form's name: a register
+              operand is the register itself, and a bracketed one, such as <c>[HL]</c> or <c>[IX+d]</c>, is read for its
+              address wherever it is named. The slots are bits, <c>$1</c> in bit 0, and are resolved per encoding.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Isa.EffectsLine.Effects">
+            <summary>The effects of the registers and flags the line names.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectsLine.Line">
+            <summary>The line that gave them.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectsLine.ReadSlots">
+            <summary>
+             Gets the operand slots read.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectsLine.WriteSlots">
+            <summary>
+             Gets the operand slots written.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectsLine.MayWriteSlots">
+            <summary>
+             Gets the operand slots that may be written.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectsLine.PushSlot">
+            <summary>
+             Gets the operand slot, 1 to 8, whose register list gives the bytes pushed, or 0.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectsLine.PullSlot">
+            <summary>
+             Gets the operand slot whose register list gives the bytes pulled, or 0.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectsLine.SlotCopies">
+            <summary>
+             Gets the copies that name an operand slot: each side a register's bit, or for a slot, minus its number.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectsLine.HasSlots">
+            <summary>
+             Gets whether the line names any operand slot.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.EffectsLine.Used">
+            <summary>
+             Gets or sets whether some encoding of some set took these effects, so a line no encoding takes, such as
+             a misspelled instruction, can be reported.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Isa.Endianness">
+            <summary>
+             The byte order of a CPU's multi-byte values.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.Endianness.Little">
+            <summary>
+             Low byte first, as on the 6502 and Z80.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.Endianness.Big">
+            <summary>
+             High byte first, as on the 6800 and 6809.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Isa.InstructionEffects">
+            <summary>
+             The registers and flags one encoding reads and writes, and what it does to the stack, from the description's
+             <c>effects</c> lines.
+            </summary>
+            <remarks>
+             <para>
+              Registers are bits by their index in <see cref="P:Retrocore.Isa.IsaDescription.EffectRegisters"/>, which
+              <see cref="M:Retrocore.Isa.IsaDescription.RegisterMask(System.String)"/> gives for a name: a register with parts, such as the Z80's HL, is
+              its parts' bits. Flags are bits by their bit in the flags register (<see cref="P:Retrocore.Isa.IsaFlag.Bit"/>). Reading or
+              writing the flags register as a whole, as the 6502's <c>PHP</c> and <c>PLP</c> do, sets its register bit and
+              every flag's bit. The program counter is left to <see cref="T:Retrocore.Isa.InstructionFlow"/>, but where a 6809 postbyte
+              names it, as <c>PULS PC</c>, <c>TFR X,PC</c> and a <c>PCR</c> offset do; a memory operand is left to
+              <see cref="T:Retrocore.Isa.MemoryAccess"/>.
+             </para>
+             <para>
+              A written register or flag is assigned on every path through the instruction, so its old value is dead
+              afterwards; one that may be written, as by a conditional call's push, changes on some paths only; the rest
+              keep their values.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.IsKnown">
+            <summary>
+             Gets whether the description says what the encoding does; when false, every other property is empty and
+             means nothing.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.DependsOnPostbyte">
+            <summary>
+             Gets whether a postbyte names some of the registers, as the MC6809's <c>PSHS</c>, <c>TFR</c> and indexed
+             modes do, and these effects, from <see cref="M:Retrocore.Isa.InstructionSet.Effects(System.Int32)"/> without it, leave them out;
+             <see cref="M:Retrocore.Isa.InstructionSet.Effects(System.Int32,System.Byte)"/> adds them.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.RegistersRead">
+            <summary>
+             Gets the registers read, as bits by register index.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.RegistersWritten">
+            <summary>
+             Gets the registers written, as bits by register index.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.RegistersMayWrite">
+            <summary>
+             Gets the registers written on some paths only, such as the stack pointer of a conditional call, as bits by
+             register index; none of them is in <see cref="P:Retrocore.Isa.InstructionEffects.RegistersWritten"/>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.FlagsRead">
+            <summary>
+             Gets the flags read, as bits of the flags register.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.FlagsWritten">
+            <summary>
+             Gets the flags written, as bits of the flags register, including those in <see cref="P:Retrocore.Isa.InstructionEffects.FlagsSet"/>,
+             <see cref="P:Retrocore.Isa.InstructionEffects.FlagsCleared"/> and <see cref="P:Retrocore.Isa.InstructionEffects.FlagsFromOperand"/>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.FlagsMayWrite">
+            <summary>
+             Gets the flags written on some paths only, as bits of the flags register; none of them is in
+             <see cref="P:Retrocore.Isa.InstructionEffects.FlagsWritten"/>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.FlagsSet">
+            <summary>
+             Gets the flags always set to 1, such as the carry after <c>SEC</c>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.FlagsCleared">
+            <summary>
+             Gets the flags always cleared to 0, such as the carry after <c>CLC</c>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.FlagsFromOperand">
+            <summary>
+             Gets the flags that become a copy of a bit of the memory operand, as <c>BIT</c> copies bits 7 and 6;
+             <see cref="M:Retrocore.Isa.InstructionEffects.OperandBit(System.Int32)"/> says which bit.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.FlagsHidden">
+            <summary>
+             Gets the flags written from state the effects leave out, such as the Z80's X and Y after <c>SCF</c>, which
+             come from its hidden Q register; running the instruction does not tell their values.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.RegistersHidden">
+            <summary>
+             Gets the registers written from state the effects leave out, such as the 8085's A after <c>RIM</c>, which
+             holds its interrupt masks; running the instruction does not tell their values.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.OperandBits">
+            <summary>
+             Gets, four bits per flag bit, one more than the operand bit each flag in <see cref="P:Retrocore.Isa.InstructionEffects.FlagsFromOperand"/>
+             copies.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.Pushed">
+            <summary>
+             Gets the number of bytes pushed onto the stack.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.Pulled">
+            <summary>
+             Gets the number of bytes pulled from the stack.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.MayPush">
+            <summary>
+             Gets the number of bytes pushed on the paths that push, as a conditional call's return address; 0 when
+             the pushes are in <see cref="P:Retrocore.Isa.InstructionEffects.Pushed"/> or there are none.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.MayPull">
+            <summary>
+             Gets the number of bytes pulled on the paths that pull, as a conditional return's address.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.StackRegister">
+            <summary>
+             Gets the register, by bit, whose stack the pushes and pulls use, or -1 when there are none.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.StackRegisterPlusOne">
+            <summary>
+             Gets one more than <see cref="P:Retrocore.Isa.InstructionEffects.StackRegister"/>, so a default value has none.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.CopyCount">
+            <summary>
+             Gets the number of register copies, at most four: registers the instruction sets to another's value, as
+             TAX sets X to A.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.Copies">
+            <summary>
+             Gets the copies, twelve bits each, the destination's register bit above the source's.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionEffects.GetCopy(System.Int32,System.Int32@,System.Int32@)">
+            <summary>
+             Gets one register copy: the register the instruction sets to the value another had before it.
+            </summary>
+            <param name="index">The copy, below <see cref="P:Retrocore.Isa.InstructionEffects.CopyCount"/>.</param>
+            <param name="destination">Receives the register set, by bit.</param>
+            <param name="source">Receives the register whose value it takes, by bit.</param>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionEffects.WithCopy(System.Int32,System.Int32)">
+            <summary>
+             Gets these effects with one more copy.
+            </summary>
+            <param name="destination">The register set, by bit.</param>
+            <param name="source">The register whose value it takes, by bit.</param>
+            <returns>The effects.</returns>
+            <exception cref="T:System.InvalidOperationException">Four copies are already given.</exception>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionEffects.WithCopies(Retrocore.Isa.InstructionEffects)">
+            <summary>
+             Gets these effects with another's copies after their own.
+            </summary>
+            <param name="other">The other effects.</param>
+            <returns>The effects.</returns>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.ConditionFlags">
+            <summary>
+             Gets the flags a conditional branch, call or return decides on, as bits of the flags register, at most
+             four; 0 when the instruction has no condition on flags.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionEffects.ConditionTable">
+            <summary>
+             Gets the condition's truth table: bit <c>n</c> is set when the instruction is taken with the condition's
+             flags, in bit order, set as the bits of <c>n</c>.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionEffects.Taken(System.Byte,System.Byte)">
+            <summary>
+             Gets whether the instruction is taken, given some flags' values.
+            </summary>
+            <param name="known">The flags whose values are known, as bits of the flags register.</param>
+            <param name="values">Their values, as bits of the flags register.</param>
+            <returns>
+             True when it is taken whatever the unknown flags are, false when it is not, and null when they decide, or
+             the instruction has no condition.
+            </returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionEffects.Implied(System.Boolean,System.Byte,System.Byte,System.Byte@,System.Byte@)">
+            <summary>
+             Gets what taking the instruction, or not, says of the condition's flags: those that have one value in
+             every case that agrees with what is known, as BNE taken says zero is clear.
+            </summary>
+            <param name="taken">Whether the instruction is taken.</param>
+            <param name="known">The flags whose values are known, as bits of the flags register.</param>
+            <param name="values">Their values, as bits of the flags register.</param>
+            <param name="implied">Receives the flags whose values the outcome fixes, as bits of the flags register.</param>
+            <param name="impliedValues">Receives their values.</param>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionEffects.Reads(System.Int32)">
+            <summary>
+             Gets whether a register is read.
+            </summary>
+            <param name="register">The register's bit in <see cref="P:Retrocore.Isa.IsaDescription.EffectRegisters"/>.</param>
+            <returns>Whether it is read.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionEffects.Writes(System.Int32)">
+            <summary>
+             Gets whether a register is written on every path.
+            </summary>
+            <param name="register">The register's bit in <see cref="P:Retrocore.Isa.IsaDescription.EffectRegisters"/>.</param>
+            <returns>Whether it is written.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionEffects.ReadsAny(System.UInt32)">
+            <summary>
+             Gets whether any of some registers is read, as any of a pair's halves.
+            </summary>
+            <param name="mask">The registers' bits, from <see cref="M:Retrocore.Isa.IsaDescription.RegisterMask(System.String)"/>.</param>
+            <returns>Whether one is read.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionEffects.ChangesAny(System.UInt32)">
+            <summary>
+             Gets whether any of some registers may change, on every path or some.
+            </summary>
+            <param name="mask">The registers' bits, from <see cref="M:Retrocore.Isa.IsaDescription.RegisterMask(System.String)"/>.</param>
+            <returns>Whether one may change.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionEffects.ReadsFlag(System.Int32)">
+            <summary>
+             Gets whether a flag is read.
+            </summary>
+            <param name="bit">The flag's bit in the flags register.</param>
+            <returns>Whether it is read.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionEffects.WritesFlag(System.Int32)">
+            <summary>
+             Gets whether a flag is written.
+            </summary>
+            <param name="bit">The flag's bit in the flags register.</param>
+            <returns>Whether it is written.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionEffects.OperandBit(System.Int32)">
+            <summary>
+             Gets the bit of the memory operand a flag becomes a copy of.
+            </summary>
+            <param name="bit">The flag's bit in the flags register.</param>
+            <returns>The operand bit, or -1 when the flag is not a copy of one.</returns>
+        </member>
+        <member name="T:Retrocore.Isa.InstructionFlow">
+            <summary>
+             How an instruction affects control flow.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.InstructionFlow.Next">
+            <summary>
+             Execution continues with the next instruction.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.InstructionFlow.ConditionalBranch">
+            <summary>
+             A conditional branch continues either at its target or with the next instruction.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.InstructionFlow.Jump">
+            <summary>
+             An unconditional jump to a target the instruction encodes.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.InstructionFlow.Call">
+            <summary>
+             A subroutine call that normally returns to the next instruction.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.InstructionFlow.IndirectJump">
+            <summary>
+             A jump through a pointer or register.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.InstructionFlow.Return">
+            <summary>
+             A subroutine or interrupt return.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.InstructionFlow.Break">
+            <summary>
+             A software interrupt.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.InstructionFlow.Wait">
+            <summary>
+             Execution waits for an interrupt.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.InstructionFlow.Stop">
+            <summary>
+             Execution stops until reset.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Isa.InstructionSet">
+            <summary>
+             A CPU's instruction set as data: registers, flags, operand forms and encodings, read from its description
+             file by <see cref="T:Retrocore.Isa.IsaParser"/>.
+            </summary>
+            <remarks>
+             <para>
+              Mnemonics get dense IDs, and encodings are found by indexing a mnemonic-by-form table, so assembly passes
+              never hash text once a statement's mnemonic is resolved.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.MacroOnly(System.String,Retrocore.Isa.IsaDescription)">
+            <summary>
+             Builds an instruction set with no instructions: a CPU a source writes only with macros, such as Apple
+             Pascal's p-code, whose <c>.cpu</c> turns its macros on.
+            </summary>
+            <param name="name">The set's name, as <c>.cpu</c> selects it.</param>
+            <param name="description">The description it shares, whose sets a source can switch between.</param>
+            <returns>The set.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.Create(System.String,Retrocore.Isa.IsaDescription,System.Collections.Generic.SortedDictionary{System.UInt64,Retrocore.Isa.IsaEntry},Retrocore.Isa.IsaRules,System.Collections.Generic.HashSet{System.String},System.String,Retrocore.Isa.PostbyteCodec,System.Collections.Generic.IReadOnlyList{System.UInt16},System.Collections.Generic.IReadOnlyList{System.String})">
+            <summary>
+             Builds an instruction set from its encodings, in opcode order.
+            </summary>
+            <param name="name">The set's name.</param>
+            <param name="description">The shared description.</param>
+            <param name="entries">The opcode lines, keyed by opcode length and bytes.</param>
+            <param name="rules">The description's settings.</param>
+            <param name="excluded">Instructions a subset leaves out, or null.</param>
+            <param name="message">The subset's diagnostic, with <c>{0}</c> for the operation, or null.</param>
+            <param name="postbytes">The codec for the set's postbyte fields, or null.</param>
+            <param name="entryPoints">The fixed entry points of the set: the description's and its own.</param>
+            <param name="scopes">
+             Where effects lines are looked for, nearest first: the set, the sets it is built on, and the description.
+            </param>
+            <returns>The set.</returns>
+        </member>
+        <member name="F:Retrocore.Isa.InstructionSet.UnknownMnemonic">
+            <summary>
+             The ID of text that names no mnemonic; every lookup through it fails.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.InstructionSet.NoSingleByteOpcode">
+            <summary>
+             The <see cref="P:Retrocore.Isa.InstructionSet.FirstByteMap"/> value of a byte that is not a whole opcode.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionSet.Name">
+            <summary>
+             Gets the instruction set's name, as <c>.cpu</c> selects it.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionSet.IsMacroOnly">
+            <summary>
+             Gets whether it has no instructions of its own, so a source writes it with macros (see <see cref="M:Retrocore.Isa.InstructionSet.MacroOnly(System.String,Retrocore.Isa.IsaDescription)"/>).
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionSet.Description">
+            <summary>
+             Gets the description shared by the instruction sets of one file: byte order, registers, flags and forms.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionSet.Forms">
+            <summary>
+             Gets the operand forms, indexed by ID.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionSet.Endianness">
+            <summary>
+             Gets the byte order.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionSet.Encodings">
+            <summary>
+             Gets the encodings, indexed by encoding ID.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionSet.IndirectPageWrap">
+            <summary>
+             Gets whether an indirect pointer at the end of a page reads its high byte from the start of that page, as
+             the NMOS 6502's <c>JMP ($xxFF)</c> does.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionSet.Postbytes">
+            <summary>
+             Gets the codec for the set's postbyte fields, or <see langword="null"/> when the set has none or its
+             description was parsed without one.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionSet.EntryPoints">
+            <summary>
+             Gets the addresses where code starts on this CPU without a vector pointing there, such as the Z80's and
+             8080's restarts and the 8085's interrupt entries: the description's, and the set's own.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionSet.Handle">
+            <summary>
+             Gets a small number that identifies this set for the life of the process, so unmanaged values such as
+             decoded instructions can refer to it; <see cref="M:Retrocore.Isa.InstructionSet.FromHandle(System.UInt16)"/> returns the set.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.FromHandle(System.UInt16)">
+            <summary>
+             Gets the set a <see cref="P:Retrocore.Isa.InstructionSet.Handle"/> identifies.
+            </summary>
+            <param name="handle">The handle.</param>
+            <returns>The set.</returns>
+            <exception cref="T:System.ArgumentOutOfRangeException">No set has the handle.</exception>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionSet.MnemonicCount">
+            <summary>
+             Gets the number of distinct mnemonics.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.GetMnemonic(System.ReadOnlySpan{System.Char})">
+            <summary>
+             Resolves mnemonic text to its dense ID.
+            </summary>
+            <param name="mnemonic">The mnemonic in any case.</param>
+            <returns>The ID, or <see cref="F:Retrocore.Isa.InstructionSet.UnknownMnemonic"/>.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.GetMnemonic(System.String)">
+            <inheritdoc cref="M:Retrocore.Isa.InstructionSet.GetMnemonic(System.ReadOnlySpan{System.Char})"/>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.MnemonicName(System.Int32)">
+            <summary>
+             Gets a mnemonic's name.
+            </summary>
+            <param name="mnemonic">The dense ID.</param>
+            <returns>The name, such as <c>BBR3</c>.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.InstructionName(System.Int32)">
+            <summary>
+             Gets a mnemonic's instruction name before any bit suffix, such as <c>BBR</c> for <c>BBR3</c>.
+            </summary>
+            <param name="mnemonic">The dense ID.</param>
+            <returns>The instruction name.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.TryGet(System.Int32,System.Int32,System.Int32@)">
+            <summary>
+             Looks up the encoding of a mnemonic in a form.
+            </summary>
+            <param name="mnemonic">The dense mnemonic ID; <see cref="F:Retrocore.Isa.InstructionSet.UnknownMnemonic"/> never matches.</param>
+            <param name="form">The form ID.</param>
+            <param name="encoding">The encoding ID.</param>
+            <returns>Whether the mnemonic has the form.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.Has(System.Int32,System.Int32)">
+            <summary>
+             Gets whether a mnemonic has a form.
+            </summary>
+            <param name="mnemonic">The dense mnemonic ID.</param>
+            <param name="form">The form ID.</param>
+            <returns>Whether it has it.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.Exclusion(System.Int32)">
+            <summary>
+             Gets why a mnemonic is excluded from this set, as a subset excludes some of its base's instructions.
+            </summary>
+            <param name="mnemonic">The dense mnemonic ID.</param>
+            <returns>The reason, or null when it is available.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.Size(System.Int32)">
+            <summary>
+             Gets the total size of an encoding: its opcode and operand bytes.
+            </summary>
+            <param name="encoding">The encoding ID.</param>
+            <returns>The size in bytes.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.GetEncoding(System.Int32)">
+            <summary>
+             Gets an encoding without an interface call, for decoding loops.
+            </summary>
+            <param name="encoding">The encoding ID.</param>
+            <returns>The encoding.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.GetForm(System.Int32)">
+            <summary>
+             Gets an operand form without an interface call, for decoding loops.
+            </summary>
+            <param name="form">The form ID.</param>
+            <returns>The form.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.Flow(System.Int32)">
+            <summary>
+             Gets an encoding's control-flow class.
+            </summary>
+            <param name="encoding">The encoding ID.</param>
+            <returns>The class.</returns>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionSet.FirstByteMap">
+            <summary>
+             Gets, for each possible first byte, the single-byte opcode it is: the encoding ID in bits 0-15 and the
+             encoding's total size in bits 16-23, or <see cref="F:Retrocore.Isa.InstructionSet.NoSingleByteOpcode"/> for a prefix or unused byte.
+            </summary>
+            <remarks>
+             <para>
+              Decoding loops hold this span in a local, so a single-byte instruction decodes with one table read.
+              <see cref="M:Retrocore.Isa.InstructionSet.TryDecode(System.ReadOnlySpan{System.Byte},System.Int32@)"/> handles prefixed opcodes.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.Access(System.Int32)">
+            <summary>
+             Gets how an instruction accesses a memory operand.
+            </summary>
+            <param name="mnemonic">The dense mnemonic ID.</param>
+            <returns>The access.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.EncodingAccess(System.Int32)">
+            <summary>
+             Gets how an encoding accesses its memory operand, which can differ between a mnemonic's forms, as the
+             Z80's <c>LD A,[nn]</c> reads and <c>LD [nn],A</c> writes.
+            </summary>
+            <param name="encoding">The encoding ID.</param>
+            <returns>The access.</returns>
+        </member>
+        <member name="P:Retrocore.Isa.InstructionSet.HasEffects">
+            <summary>
+             Gets whether the description says what every encoding reads and writes, through its <c>effects</c> lines.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.Effects(System.Int32)">
+            <summary>
+             Gets the registers and flags an encoding reads and writes, and what it does to the stack, for analysis.
+            </summary>
+            <param name="encoding">The encoding ID.</param>
+            <returns>
+             The effects, by reference into the set's table so a lookup copies nothing;
+             <see cref="P:Retrocore.Isa.InstructionEffects.IsKnown"/> is false when the set has none (see <see cref="P:Retrocore.Isa.InstructionSet.HasEffects"/>).
+            </returns>
+            <exception cref="T:System.IndexOutOfRangeException">The set has effects and no such encoding.</exception>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.Effects(System.Int32,System.Byte)">
+            <summary>
+             Gets an encoding's effects with the registers its postbyte names, as the MC6809's <c>PULS</c> list, its
+             <c>TFR</c> pair and its indexed modes' index registers, computed from tables built with the set.
+            </summary>
+            <param name="encoding">The encoding ID.</param>
+            <param name="postbyte">The byte after the opcode; ignored where the encoding has none.</param>
+            <returns>
+             The effects; the same as <see cref="M:Retrocore.Isa.InstructionSet.Effects(System.Int32)"/> unless
+             <see cref="P:Retrocore.Isa.InstructionEffects.DependsOnPostbyte"/>, which stays set to say the postbyte was taken in.
+            </returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.PostbyteTable(Retrocore.Isa.OperandFieldKind,Retrocore.Isa.PostbyteCodec)">
+            <summary>
+             Builds the table of what each postbyte of a field kind names, once per kind.
+            </summary>
+            <param name="kind">The field kind.</param>
+            <param name="codec">The set's codec.</param>
+            <returns>Whether the codec describes the kind's effects.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.TryDecode(System.ReadOnlySpan{System.Byte},System.Int32@)">
+            <summary>
+             Finds the encoding whose opcode starts some bytes.
+            </summary>
+            <param name="bytes">Bytes starting at an instruction.</param>
+            <param name="encoding">The encoding ID.</param>
+            <returns>Whether an opcode matched; its operand bytes may still be missing.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.TryDecode(System.ReadOnlySpan{System.Byte},System.Int32@,System.Int32@)">
+            <summary>
+             Finds the encoding whose opcode starts some bytes and computes its total length, including the bytes a
+             postbyte field selects.
+            </summary>
+            <param name="bytes">Bytes starting at an instruction.</param>
+            <param name="encoding">The encoding ID.</param>
+            <param name="size">The complete byte length of the instruction.</param>
+            <returns>Whether a valid opcode, and postbyte when the form has one, matched.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.ToString">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.AddAlias(System.String,System.String)">
+            <summary>
+             Registers an alternate mnemonic spelling that resolves to an existing canonical mnemonic ID.
+            </summary>
+            <param name="alias">The alternate mnemonic spelling.</param>
+            <param name="canonical">The canonical mnemonic already added to this set.</param>
+        </member>
+        <member name="M:Retrocore.Isa.InstructionSet.TryPack(System.ReadOnlySpan{System.Char},System.UInt32@)">
+            <summary>
+             Packs up to four ASCII characters, uppercased, into one lookup key.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Isa.IsaDescription">
+            <summary>
+             What one description file says about a CPU family, shared by each of its instruction sets.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaDescription.Endianness">
+            <summary>
+             Gets the byte order.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaDescription.AddressBits">
+            <summary>
+             Gets the width of an address, in bits.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaDescription.Registers">
+            <summary>
+             Gets the registers.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaDescription.Flags">
+            <summary>
+             Gets the flags.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaDescription.EffectRegisters">
+            <summary>
+             Gets the registers <see cref="T:Retrocore.Isa.InstructionEffects"/> keeps its register bits on, by bit: the registers
+             line's, in its order, then the parts a <c>parts</c> line adds, such as the Z80's IXH. Empty when the
+             description has no effects lines.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Isa.IsaDescription.RegisterMask(System.String)">
+            <summary>
+             Gets the bits of <see cref="P:Retrocore.Isa.IsaDescription.EffectRegisters"/> a register name stands for, to test an
+             <see cref="T:Retrocore.Isa.InstructionEffects"/>'s registers with: one bit for a register, its parts' bits for a register
+             with parts, such as HL's H and L.
+            </summary>
+            <param name="name">The register's name, as the registers or parts line writes it.</param>
+            <returns>The bits, or 0 when the name is no register, or the description has no effects lines.</returns>
+        </member>
+        <member name="P:Retrocore.Isa.IsaDescription.EffectMasks">
+            <summary>
+             Gets the masks <see cref="M:Retrocore.Isa.IsaDescription.RegisterMask(System.String)"/> reads.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaDescription.Forms">
+            <summary>
+             Gets the operand forms, indexed by ID; their order is the order operands are matched in.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaDescription.Vectors">
+            <summary>
+             Gets the addresses of the hardware vectors, pointers to code such as the 6502's reset vector, in the
+             order analysis follows them.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaDescription.EntryPoints">
+            <summary>
+             Gets the fixed addresses where the hardware starts code, such as the Z80's reset, restarts and NMI.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaDescription.AngleWidths">
+            <summary>
+             Gets whether leading <c>&lt;</c> and <c>&gt;</c> prefixes on address operands force narrow and wide modes.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaDescription.InstructionSets">
+            <summary>
+             Gets the instruction sets the file defines, by name.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Isa.IsaDescription.Form(System.String)">
+            <summary>
+             Finds a form by name.
+            </summary>
+            <param name="name">The name.</param>
+            <returns>The form, or null.</returns>
+        </member>
+        <member name="T:Retrocore.Isa.IsaEncoding">
+            <summary>
+             One instruction encoding: a mnemonic in an operand form, and its opcode bytes.
+            </summary>
+            <param name="Mnemonic">The dense mnemonic ID within its instruction set.</param>
+            <param name="Form">The operand form ID.</param>
+            <param name="Opcode">The opcode bytes, first byte in the low eight bits.</param>
+            <param name="OpcodeLength">The number of opcode bytes, 1-4.</param>
+            <param name="Undocumented">Whether the encoding is undocumented, such as an NMOS 6502's illegal opcodes.</param>
+            <param name="SplitAt">
+             The number of opcode bytes before the operand bytes when the rest of the opcode follows them, as in the
+             Z80's <c>DD CB d op</c>; 0 when the operand bytes follow the whole opcode.
+            </param>
+        </member>
+        <member name="M:Retrocore.Isa.IsaEncoding.#ctor(System.UInt16,System.UInt16,System.UInt32,System.Byte,System.Boolean,System.Byte)">
+            <summary>
+             One instruction encoding: a mnemonic in an operand form, and its opcode bytes.
+            </summary>
+            <param name="Mnemonic">The dense mnemonic ID within its instruction set.</param>
+            <param name="Form">The operand form ID.</param>
+            <param name="Opcode">The opcode bytes, first byte in the low eight bits.</param>
+            <param name="OpcodeLength">The number of opcode bytes, 1-4.</param>
+            <param name="Undocumented">Whether the encoding is undocumented, such as an NMOS 6502's illegal opcodes.</param>
+            <param name="SplitAt">
+             The number of opcode bytes before the operand bytes when the rest of the opcode follows them, as in the
+             Z80's <c>DD CB d op</c>; 0 when the operand bytes follow the whole opcode.
+            </param>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEncoding.Mnemonic">
+            <summary>The dense mnemonic ID within its instruction set.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEncoding.Form">
+            <summary>The operand form ID.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEncoding.Opcode">
+            <summary>The opcode bytes, first byte in the low eight bits.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEncoding.OpcodeLength">
+            <summary>The number of opcode bytes, 1-4.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEncoding.Undocumented">
+            <summary>Whether the encoding is undocumented, such as an NMOS 6502's illegal opcodes.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEncoding.SplitAt">
+            <summary>
+             The number of opcode bytes before the operand bytes when the rest of the opcode follows them, as in the
+             Z80's <c>DD CB d op</c>; 0 when the operand bytes follow the whole opcode.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEncoding.Cycles">
+            <summary>
+             Gets the nominal clock cycles, or for a conditional instruction those when it is not taken; 0 when the
+             description gives none.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEncoding.CyclesTaken">
+            <summary>
+             Gets the nominal clock cycles of a conditional instruction when it is taken; the same as
+             <see cref="P:Retrocore.Isa.IsaEncoding.Cycles"/> otherwise.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEncoding.IsConditional">
+            <summary>
+             Gets whether the description's <c>conditional</c> line marks the instruction, as it does a call or return
+             that runs only when a condition holds, such as the 8080's <c>CNZ</c>. A conditional branch is known by its
+             flow instead.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEncoding.FixedTarget">
+            <summary>
+             Gets the address a jump or call goes to that its opcode implies without an operand, such as the 8085's
+             <c>RSTV</c> to <c>$40</c>, or <see langword="null"/>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEncoding.OpcodeBytesBeforeOperands">
+            <summary>
+             Gets the number of opcode bytes before the operand bytes.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Isa.IsaEncoding.OpcodeBytePosition(System.Int32,System.Int32)">
+            <summary>
+             Gets where an opcode byte sits in the encoded instruction.
+            </summary>
+            <param name="index">The opcode byte index, below <see cref="P:Retrocore.Isa.IsaEncoding.OpcodeLength"/>.</param>
+            <param name="operandSize">The size of the operand bytes.</param>
+            <returns>The byte's offset from the start of the instruction.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.IsaEncoding.OpcodeByte(System.Int32)">
+            <summary>
+             Gets the opcode byte at an index.
+            </summary>
+            <param name="index">The byte index, below <see cref="P:Retrocore.Isa.IsaEncoding.OpcodeLength"/>.</param>
+            <returns>The byte.</returns>
+        </member>
+        <member name="T:Retrocore.Isa.IsaEntry">
+            <summary>
+             One opcode line of an instruction-set section, before its names are resolved.
+            </summary>
+            <param name="Opcode">The opcode bytes, first byte in the low eight bits.</param>
+            <param name="Length">The number of opcode bytes.</param>
+            <param name="Instruction">The instruction name, without a bit suffix.</param>
+            <param name="Form">The operand form name.</param>
+            <param name="Undocumented">Whether the encoding is undocumented.</param>
+            <param name="SplitAt">The number of opcode bytes before the operand bytes, or 0 when they follow the opcode.</param>
+        </member>
+        <member name="M:Retrocore.Isa.IsaEntry.#ctor(System.UInt32,System.Byte,System.String,System.String,System.Boolean,System.Byte)">
+            <summary>
+             One opcode line of an instruction-set section, before its names are resolved.
+            </summary>
+            <param name="Opcode">The opcode bytes, first byte in the low eight bits.</param>
+            <param name="Length">The number of opcode bytes.</param>
+            <param name="Instruction">The instruction name, without a bit suffix.</param>
+            <param name="Form">The operand form name.</param>
+            <param name="Undocumented">Whether the encoding is undocumented.</param>
+            <param name="SplitAt">The number of opcode bytes before the operand bytes, or 0 when they follow the opcode.</param>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEntry.Opcode">
+            <summary>The opcode bytes, first byte in the low eight bits.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEntry.Length">
+            <summary>The number of opcode bytes.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEntry.Instruction">
+            <summary>The instruction name, without a bit suffix.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEntry.Form">
+            <summary>The operand form name.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEntry.Undocumented">
+            <summary>Whether the encoding is undocumented.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEntry.SplitAt">
+            <summary>The number of opcode bytes before the operand bytes, or 0 when they follow the opcode.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEntry.Cycles">
+            <summary>
+             Gets the nominal clock cycles, or for a conditional instruction those when it is not taken; 0 when the
+             description gives none.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaEntry.CyclesTaken">
+            <summary>
+             Gets the nominal clock cycles of a conditional instruction when it is taken.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Isa.IsaFlag">
+            <summary>
+             A flag bit within a status register.
+            </summary>
+            <param name="Name">The flag's letter or name, such as <c>C</c>.</param>
+            <param name="Register">The register holding it.</param>
+            <param name="Bit">Its bit number.</param>
+        </member>
+        <member name="M:Retrocore.Isa.IsaFlag.#ctor(System.String,System.String,System.Int32)">
+            <summary>
+             A flag bit within a status register.
+            </summary>
+            <param name="Name">The flag's letter or name, such as <c>C</c>.</param>
+            <param name="Register">The register holding it.</param>
+            <param name="Bit">Its bit number.</param>
+        </member>
+        <member name="P:Retrocore.Isa.IsaFlag.Name">
+            <summary>The flag's letter or name, such as <c>C</c>.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaFlag.Register">
+            <summary>The register holding it.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaFlag.Bit">
+            <summary>Its bit number.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaFlag.Words">
+            <summary>
+             Gets the words documentation names the flag by, the same on every CPU, such as <c>carry</c>. A flag with
+             none, such as the Z80's undocumented bits, cannot be named in documentation.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaFlag.Description">
+            <summary>
+             Gets what the flag means, for hover text.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Isa.IsaParser">
+            <summary>
+             Reads an instruction set description file.
+            </summary>
+            <remarks>
+             <para>
+              The file has an <c>[isa]</c> section (byte order, registers, flags and the words documentation names
+              them by, mnemonic rules and subsets), a
+              <c>[forms]</c> section (operand forms in matching order), and one section per instruction set holding
+              <c>opcode Mnemonic Form</c> lines. <c>[Name : Base]</c> starts from <c>Base</c>'s encodings and replaces
+              the opcodes it lists, and inherits its entry points. <c>#</c> starts a comment outside quotes.
+             </para>
+             <para>
+              An opcode is one to four hex bytes. A <c>*</c> among them marks where the operand bytes go when the rest
+              of the opcode follows them, as in the Z80's <c>DD CB * 46</c>. With <c>literal-forms</c> set, an opcode
+              line may name an undeclared form, which becomes a literal form whose pattern is its name.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Isa.IsaParser.Parse(System.String,System.Func{System.String,Retrocore.Isa.PostbyteCodec})">
+            <summary>
+             Parses a description.
+            </summary>
+            <param name="text">The file's text.</param>
+            <param name="postbytes">
+             Supplies each instruction set's <see cref="T:Retrocore.Isa.PostbyteCodec"/> by set name, for a description whose forms
+             have postbyte fields; without one, those forms do not decode.
+            </param>
+            <returns>The description, with its instruction sets.</returns>
+            <exception cref="T:System.FormatException">The text is malformed; the message names the line.</exception>
+        </member>
+        <member name="T:Retrocore.Isa.IsaRegister">
+            <summary>
+             A CPU register.
+            </summary>
+            <param name="Name">The name, as the native syntax and debugger write it.</param>
+            <param name="Bits">The width in bits.</param>
+        </member>
+        <member name="M:Retrocore.Isa.IsaRegister.#ctor(System.String,System.Int32)">
+            <summary>
+             A CPU register.
+            </summary>
+            <param name="Name">The name, as the native syntax and debugger write it.</param>
+            <param name="Bits">The width in bits.</param>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRegister.Name">
+            <summary>The name, as the native syntax and debugger write it.</summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRegister.Bits">
+            <summary>The width in bits.</summary>
+        </member>
+        <member name="T:Retrocore.Isa.IsaRules">
+            <summary>
+             The <c>[isa]</c> settings that shape each instruction set built from a description.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.BitSuffix">
+            <summary>
+             Gets the instructions whose mnemonic ends in the bit number held in opcode bits 4-6.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.Preferred">
+            <summary>
+             Gets the opcodes that win over earlier encodings of their mnemonic and form.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.Flows">
+            <summary>
+             Gets the flow class of each instruction (<c>JSR</c>), or of one of its forms (<c>JMP:AbsoluteIndirect</c>).
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.Access">
+            <summary>
+             Gets how each instruction (<c>STA</c>), or one of its forms (<c>LD:StoreA</c>), that does not only read
+             accesses its memory operand.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.Effects">
+            <summary>
+             Gets the register and flag effects by scope, the empty name for the description's and a set's name for
+             its own, then by <c>Mnemonic</c>, <c>Mnemonic:Form</c> or <c>:Form</c>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.EffectRegisters">
+            <summary>
+             Gets or sets the registers effects are kept on, made by the first <c>parts</c>, <c>stack</c> or
+             <c>effects</c> line.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.LiteralForms">
+            <summary>
+             Gets whether an opcode line may name a form the <c>[forms]</c> section does not declare, which then
+             is a literal form whose pattern is its name, such as <c>A,[HL]</c>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.Vectors">
+            <summary>
+             Gets the addresses of the hardware vectors, pointers to code, in the order analysis follows them.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.EntryPoints">
+            <summary>
+             Gets the fixed addresses where the hardware starts code, such as the Z80's restarts.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.SetEntryPoints">
+            <summary>
+             Gets the entry points of one instruction set, by its name, beyond the description's.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.Targets">
+            <summary>
+             Gets the fixed target of an instruction whose opcode implies it, by <c>Mnemonic</c> or
+             <c>Mnemonic:Form</c>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.Conditional">
+            <summary>
+             Gets the instructions, by <c>Mnemonic</c> or <c>Mnemonic:Form</c>, that the <c>conditional</c> line marks.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.IndirectPageWrap">
+            <summary>
+             Gets the instruction sets whose indirect pointers do not carry into the high byte's page.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.AngleWidths">
+            <summary>
+             Gets whether leading <c>&lt;</c> and <c>&gt;</c> prefixes force narrow and wide addressing, as on Motorola CPUs.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.IsaRules.Aliases">
+            <summary>
+             Gets alternate mnemonic names mapped to their canonical mnemonic, such as <c>LSL</c> for <c>ASL</c>.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Isa.MemoryAccess">
+            <summary>
+             How an instruction accesses its memory operand.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.MemoryAccess.Read">
+            <summary>
+             It reads the operand.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.MemoryAccess.Write">
+            <summary>
+             It writes the operand.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.MemoryAccess.ReadWrite">
+            <summary>
+             It reads and then writes the operand.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.MemoryAccess.Address">
+            <summary>
+             It works out the operand's address without reading or writing it, as the 6809's <c>LEAX</c> does; an
+             indirect form still reads the pointer.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Isa.OperandFieldKind">
+            <summary>
+             How an operand field is encoded.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandFieldKind.Byte">
+            <summary>
+             One byte: an unsigned or signed 8-bit value.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandFieldKind.Word">
+            <summary>
+             A 16-bit value in the CPU's byte order.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandFieldKind.Relative8">
+            <summary>
+             An 8-bit signed displacement from the end of the instruction to a target address.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandFieldKind.Relative16">
+            <summary>
+             A 16-bit signed displacement from the end of the instruction to a target address.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandFieldKind.Displacement8">
+            <summary>
+             An 8-bit signed displacement added to an index register, such as the Z80's <c>[IX+d]</c>. Its operand
+             text is empty (zero) or starts with <c>+</c> or <c>-</c>, and it is formatted with its sign.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandFieldKind.BitNumber">
+            <summary>
+             A bit number, 0-7, held in bits 3-5 of the last opcode byte, as the Z80's <c>BIT</c>, <c>SET</c> and
+             <c>RES</c> hold it; it takes no operand byte.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandFieldKind.Restart">
+            <summary>
+             A restart address, a multiple of 8 from 0 to <c>$38</c>, held in bits 3-5 of the last opcode byte, as the
+             Z80's <c>RST</c> holds it; it takes no operand byte.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandFieldKind.IndexedPostbyte">
+            <summary>
+             An MC6809 indexed postbyte followed by 0, 1 or 2 offset or indirect-address bytes (1-3 bytes total).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandFieldKind.RegisterPair">
+            <summary>
+             An MC6809 <c>TFR</c> or <c>EXG</c> register-pair postbyte.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandFieldKind.SystemStackMask">
+            <summary>
+             An MC6809 <c>PSHS</c> or <c>PULS</c> register-list postbyte (bit 6 selects <c>U</c>).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandFieldKind.UserStackMask">
+            <summary>
+             An MC6809 <c>PSHU</c> or <c>PULU</c> register-list postbyte (bit 6 selects <c>S</c>).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandFieldKind.RestartNumber">
+            <summary>
+             A restart number, 0-7, held in bits 3-5 of the last opcode byte, as Intel's 8080 <c>RST</c> holds it; it
+             takes no operand byte, and its value is the restart's address, eight times the number.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Isa.OperandForm">
+            <summary>
+             An operand form: the native syntax an operand takes, and the fields its encoding carries.
+            </summary>
+            <remarks>
+             <para>
+              A pattern is literal text with <c>{}</c> where an expression goes, such as <c>#{}</c>, <c>({}),Y</c> or
+              <c>[IX{}],{}</c>; the empty pattern matches no operand. Each hole holds the next field, except that a
+              pattern with one hole and a form with several fields takes them as a comma-separated list. Forms that
+              share a pattern are alternatives, chosen by what the mnemonic has, or, for a narrow form
+              (<see cref="P:Retrocore.Isa.OperandForm.NarrowOf"/>), by whether the value fits.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Isa.OperandForm.#ctor(System.UInt16,System.String,System.Collections.Generic.IReadOnlyList{System.String},System.Collections.Generic.IReadOnlyList{Retrocore.Isa.OperandFieldKind})">
+            <summary>
+             Creates a form.
+            </summary>
+            <param name="id">The dense ID, its position in the description.</param>
+            <param name="name">The name, such as <c>ZeroPage</c>.</param>
+            <param name="patterns">The operand patterns that select it.</param>
+            <param name="fields">The encoded fields, in order.</param>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.CanonicalHoles">
+            <summary>
+             Gets where each hole of the first pattern, the canonical syntax, starts.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.Id">
+            <summary>
+             Gets the dense ID.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.Name">
+            <summary>
+             Gets the name.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.Patterns">
+            <summary>
+             Gets the operand patterns that select the form.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.Fields">
+            <summary>
+             Gets the encoded fields, in order.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.FieldCount">
+            <summary>
+             Gets the number of fields.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.RelativeField">
+            <summary>
+             Gets the index of the first relative field, or -1 when there is none.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Isa.OperandForm.Field(System.Int32)">
+            <summary>
+             Gets a field's kind without an interface call.
+            </summary>
+            <param name="index">The field index.</param>
+            <returns>The kind.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.OperandForm.FieldOffset(System.Int32)">
+            <summary>
+             Gets where a field starts among the operand bytes after the opcode.
+            </summary>
+            <param name="index">The field index.</param>
+            <returns>The byte offset.</returns>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.Size">
+            <summary>
+             Gets the operand size in bytes, after the opcode.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.Exclusive">
+            <summary>
+             Gets whether a mnemonic that has this form takes it for any operand, as relative branches do.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.NarrowOf">
+            <summary>
+             Gets the ID of the wider form this one is a narrow alternative of, such as zero page for absolute; -1
+             when it is not one.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.Narrow">
+            <summary>
+             Gets the ID of this form's narrow alternative; -1 when it has none.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.Role">
+            <summary>
+             Gets what the operand refers to: memory or a pointer. A register-relative form uses its field as an offset.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.IsIndexed">
+            <summary>
+             Gets whether an index register participates in the address.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.IsRegisterRelative">
+            <summary>
+             Gets whether the encoded field is an offset from a register, rather than a static base address.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.FieldMessage">
+            <summary>
+             Gets the diagnostic for an operand with the wrong number of fields, for a form with several.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.IsNarrow">
+            <summary>
+             Gets whether the form takes a narrow address, such as a zero-page one, alone or as the narrow
+             alternative of a wider form.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.HasVariableSize">
+            <summary>
+             Gets whether the form's length depends on its operand: an indexed postbyte and the offset bytes it selects.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.HasPostbyte">
+            <summary>
+             Gets whether the form's one field is a postbyte field, which the instruction set's
+             <see cref="T:Retrocore.Isa.PostbyteCodec"/> decodes, sizes, formats and encodes.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Isa.OperandForm.IsPostbyte(Retrocore.Isa.OperandFieldKind)">
+            <summary>
+             Gets whether a field kind is a postbyte field.
+            </summary>
+            <param name="field">The field.</param>
+            <returns>Whether a <see cref="T:Retrocore.Isa.PostbyteCodec"/> handles it.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.OperandForm.FieldSize(Retrocore.Isa.OperandFieldKind)">
+            <summary>
+             Gets the number of bytes a field encodes as (minimum size for variable-length postbytes).
+            </summary>
+            <param name="field">The field.</param>
+            <returns>Its size.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.OperandForm.IsOpcodeField(Retrocore.Isa.OperandFieldKind)">
+            <summary>
+             Gets whether a field is held in the opcode's bits rather than in operand bytes.
+            </summary>
+            <param name="field">The field.</param>
+            <returns>Whether it is.</returns>
+        </member>
+        <member name="P:Retrocore.Isa.OperandForm.OpcodeField">
+            <summary>
+             Gets the index of the field held in the opcode's bits, or -1 when there is none.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Isa.OperandForm.HoleCount(System.String)">
+            <summary>
+             Counts the expression holes in a pattern.
+            </summary>
+            <param name="pattern">The pattern.</param>
+            <returns>The number of <c>{}</c>.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.OperandForm.IsLiteral(System.String)">
+            <summary>
+             Gets whether a pattern is literal text with no expression.
+            </summary>
+            <param name="pattern">The pattern.</param>
+            <returns>Whether it has no <c>{}</c>.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.OperandForm.ToString">
+            <inheritdoc/>
+        </member>
+        <member name="T:Retrocore.Isa.OperandRole">
+            <summary>
+             What an operand form's first field means to the instruction.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandRole.None">
+            <summary>
+             A value, a branch target, or nothing.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandRole.Memory">
+            <summary>
+             An address the instruction accesses.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.OperandRole.Pointer">
+            <summary>
+             The address of a pointer the instruction reads.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Isa.PostbyteCodec">
+            <summary>
+             Reads and writes an instruction set's postbyte operand fields: the fields after the opcode whose bytes
+             encode registers, modes or a variable number of offset bytes rather than a plain value.
+            </summary>
+            <remarks>
+             <para>
+              The postbyte field kinds are <see cref="F:Retrocore.Isa.OperandFieldKind.IndexedPostbyte"/>,
+              <see cref="F:Retrocore.Isa.OperandFieldKind.RegisterPair"/>, <see cref="F:Retrocore.Isa.OperandFieldKind.SystemStackMask"/> and
+              <see cref="F:Retrocore.Isa.OperandFieldKind.UserStackMask"/>. The instruction-set description names them; the CPU's
+              project supplies the codec that knows their bytes, one per instruction set, so a variant such as the
+              HD6309 can read the same kinds differently.
+             </para>
+             <para>
+              Every member is allocation-free except for the diagnostics of an operand that does not assemble.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Isa.PostbyteCodec.TryGetSize(Retrocore.Isa.OperandFieldKind,System.ReadOnlySpan{System.Byte},System.Int32@)">
+            <summary>
+             Gets the length of a postbyte field, validating its postbyte.
+            </summary>
+            <param name="kind">The field kind.</param>
+            <param name="operand">The bytes from the postbyte to the end of the available input.</param>
+            <param name="size">Receives the field's length, postbyte included.</param>
+            <returns>Whether the postbyte is valid for this instruction set.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.PostbyteCodec.Decode(Retrocore.Isa.OperandFieldKind,System.ReadOnlySpan{System.Byte},System.UInt16)">
+            <summary>
+             Gets a decoded field's value: its target or pointer address, a constant offset, or the postbyte itself.
+            </summary>
+            <param name="kind">The field kind.</param>
+            <param name="operand">The field's bytes, postbyte first.</param>
+            <param name="nextAddress">The address after the whole instruction.</param>
+            <returns>The value.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.PostbyteCodec.GetReference(Retrocore.Isa.OperandFieldKind,System.ReadOnlySpan{System.Byte})">
+            <summary>
+             Gets what a decoded field refers to, for flow analysis and symbolic export.
+            </summary>
+            <param name="kind">The field kind.</param>
+            <param name="operand">The field's bytes, postbyte first.</param>
+            <returns>The kind of address the field holds, if any.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.PostbyteCodec.Format(Retrocore.Isa.OperandFieldKind,System.ReadOnlySpan{System.Byte},System.UInt16,System.Span{System.Char},System.Int32@)">
+            <summary>
+             Formats a decoded field in native syntax that assembles back to the same bytes.
+            </summary>
+            <param name="kind">The field kind.</param>
+            <param name="operand">The field's bytes, postbyte first.</param>
+            <param name="nextAddress">The address after the whole instruction.</param>
+            <param name="buffer">The destination.</param>
+            <param name="length">The write position, advanced past the field.</param>
+        </member>
+        <member name="M:Retrocore.Isa.PostbyteCodec.HasSyntax(Retrocore.Isa.OperandFieldKind,System.ReadOnlySpan{System.Char})">
+            <summary>
+             Gets whether operand text has a field kind's syntax, to choose between it and the other forms.
+            </summary>
+            <param name="kind">The field kind.</param>
+            <param name="text">The trimmed operand text.</param>
+            <returns>Whether the text is written as this kind of field.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.PostbyteCodec.IsRegisterToken(System.ReadOnlySpan{System.Char},System.Int32,System.Int32)">
+            <summary>
+             Gets whether a word in operand text is a register in its place in postbyte syntax, and so no symbol.
+            </summary>
+            <param name="text">The operand text.</param>
+            <param name="start">The word's start.</param>
+            <param name="length">The word's length.</param>
+            <returns>Whether the word is a register.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.PostbyteCodec.TryParse(Retrocore.Isa.OperandFieldKind,System.ReadOnlyMemory{System.Char},Retrocore.Isa.PostbyteOperand@,System.String@)">
+            <summary>
+             Parses operand text into its structure and the one expression the assembler must evaluate, if any.
+            </summary>
+            <param name="kind">The field kind.</param>
+            <param name="text">The operand text.</param>
+            <param name="operand">Receives the parsed operand.</param>
+            <param name="error">Receives the diagnostic when the text is malformed.</param>
+            <returns>Whether the text parsed.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.PostbyteCodec.LayoutSize(Retrocore.Isa.PostbyteOperand@,System.Boolean,System.Int64,System.Int32)">
+            <summary>
+             Chooses the length of a parsed field.
+            </summary>
+            <param name="operand">The parsed operand.</param>
+            <param name="known">Whether <paramref name="value"/> is known in this pass.</param>
+            <param name="value">The expression's value when known.</param>
+            <param name="fieldAddress">The address of the postbyte.</param>
+            <returns>The field's length, postbyte included; the widest form when the value is unknown.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.PostbyteCodec.TryEncode(Retrocore.Isa.PostbyteOperand@,System.Int64,System.Int32,System.Span{System.Byte},System.String@)">
+            <summary>
+             Encodes a parsed field at a length chosen by <see cref="M:Retrocore.Isa.PostbyteCodec.LayoutSize(Retrocore.Isa.PostbyteOperand@,System.Boolean,System.Int64,System.Int32)"/>.
+            </summary>
+            <param name="operand">The parsed operand.</param>
+            <param name="value">The expression's value, or 0 when there is none.</param>
+            <param name="fieldAddress">The address of the postbyte.</param>
+            <param name="destination">The field's bytes, as many as its chosen length.</param>
+            <param name="error">Receives the diagnostic when the value does not fit.</param>
+            <returns>Whether the field encoded.</returns>
+        </member>
+        <member name="M:Retrocore.Isa.PostbyteCodec.TryGetEffects(Retrocore.Isa.OperandFieldKind,System.Byte,System.Func{System.String,System.UInt32},Retrocore.Isa.PostbyteEffects@)">
+            <summary>
+             Gets the registers a postbyte names, for effects; the instruction set calls this for every postbyte of each
+             field kind its effects use, once, and keeps the results in a table.
+            </summary>
+            <param name="kind">The field kind.</param>
+            <param name="postbyte">The postbyte.</param>
+            <param name="registers">Gives a register's bits by name, 0 for none.</param>
+            <param name="effects">Receives what the postbyte names.</param>
+            <returns>Whether the codec describes the field kind's effects; false by default.</returns>
+        </member>
+        <member name="T:Retrocore.Isa.PostbyteEffects">
+            <summary>
+             The registers a postbyte names, for an instruction's effects: registers as bits from
+             <see cref="M:Retrocore.Isa.IsaDescription.RegisterMask(System.String)"/>.
+            </summary>
+            <remarks>
+             <para>
+              An effects line names them as its operand slots, as the MC6809's <c>effects TFR reads $1 writes $2</c> and
+              <c>effects PSHS reads $1 S writes S push $1</c>. The address registers of an indexed postbyte apply to every
+              instruction in an indexed form, as the index register of an address does.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteEffects.First">
+            <summary>
+             Gets the registers in the field's first slot, <c>$1</c>: a register list's, or a pair's first.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteEffects.Second">
+            <summary>
+             Gets the register in the field's second slot, <c>$2</c>: a pair's second.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteEffects.Bytes">
+            <summary>
+             Gets the bytes a register list moves through the stack, for <c>push $1</c> and <c>pull $1</c>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteEffects.AddressRead">
+            <summary>
+             Gets the registers an address is formed from, as an index register and an accumulator offset.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteEffects.AddressWritten">
+            <summary>
+             Gets the registers forming the address changes, as an auto-incremented index register.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Isa.PostbyteOperand">
+            <summary>
+             A postbyte operand parsed by a <see cref="T:Retrocore.Isa.PostbyteCodec"/>, ready for layout and encoding.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteOperand.Kind">
+            <summary>
+             Gets the field kind it was parsed as.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteOperand.Code">
+            <summary>
+             Gets a codec-defined code, such as the whole postbyte of a mode with no expression.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteOperand.Detail">
+            <summary>
+             Gets codec-defined details, such as the mode and a forced offset width.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteOperand.Expression">
+            <summary>
+             Gets the one expression the assembler evaluates for the field, or empty when there is none.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Isa.PostbyteReference">
+            <summary>
+             What a decoded postbyte field refers to.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.PostbyteReference.None">
+            <summary>
+             No static address: registers, a register list, or an offset from a register.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.PostbyteReference.Target">
+            <summary>
+             An address computed from the program counter and used directly, such as the MC6809's <c>Table,PCR</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Isa.PostbyteReference.Pointer">
+            <summary>
+             A pointer read from a static address, such as the MC6809's <c>[$FFFE]</c> or <c>[Table,PCR]</c>.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Isa.PostbyteRule">
+            <summary>
+             How an encoding's postbyte adds to its effects: the operand slots its effects lines name, which take the
+             registers the postbyte names, and where the postbyte is.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteRule.ReadSlots">
+            <summary>
+             Gets the slots read.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteRule.WriteSlots">
+            <summary>
+             Gets the slots written.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteRule.MayWriteSlots">
+            <summary>
+             Gets the slots that may be written.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteRule.PushSlot">
+            <summary>
+             Gets the slot, 1 to 8, whose register list gives the bytes pushed, or 0.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteRule.PullSlot">
+            <summary>
+             Gets the slot whose register list gives the bytes pulled, or 0.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteRule.SlotCopies">
+            <summary>
+             Gets the copies that name the postbyte's slots, as <c>$2=$1</c> for TFR: each side minus its slot number.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteRule.Kind">
+            <summary>
+             Gets the postbyte's field kind.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Isa.PostbyteRule.Slots">
+            <summary>
+             Gets any slot named, nonzero when one is.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Isa.PostbyteRule.With(Retrocore.Isa.EffectsLine)">
+            <summary>
+             Adds a line's slots.
+            </summary>
+            <param name="line">The line.</param>
+            <returns>The rule with them.</returns>
+        </member>
+        <member name="T:Retrocore.Machines.AudioSampleClock">
+            <summary>
+             Integer phase accumulator for exact input-clock-to-PCM conversion.
+            </summary>
+            <remarks>
+             The input clock is <c>clocks</c> ticks every <c>seconds</c> seconds, so a rate that is not a whole number of
+             hertz, such as the Apple III's 14.318 MHz / 14 (11,250,000 ticks every 11 seconds), is still exact. A tick
+             advances the phase by <see cref="P:Retrocore.Machines.AudioSampleClock.Step"/>, and a frame ends each time it passes <see cref="P:Retrocore.Machines.AudioSampleClock.Period"/>.
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.AudioSampleClock.#ctor(System.Int32,System.Int32,System.Int32)">
+            <summary>
+             Creates a clock with at most one PCM frame per input tick.
+            </summary>
+            <param name="sampleRate">PCM frames per second.</param>
+            <param name="clocks">Input ticks every <paramref name="seconds"/> seconds.</param>
+            <param name="seconds">The seconds that <paramref name="clocks"/> ticks take.</param>
+        </member>
+        <member name="P:Retrocore.Machines.AudioSampleClock.Phase">
+            <summary>
+             Gets the elapsed fraction of a PCM frame, in units of which <see cref="P:Retrocore.Machines.AudioSampleClock.Period"/> make a frame.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.AudioSampleClock.Step">
+            <summary>
+             Gets the phase one input tick adds.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.AudioSampleClock.Period">
+            <summary>
+             Gets the phase of a whole PCM frame, which is also the number of input ticks that leave the phase unchanged.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.AudioSampleClock.Tick">
+            <summary>
+             Advances one input tick and reports a completed PCM frame.
+            </summary>
+            <returns>Whether a frame boundary was crossed.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.AudioSampleClock.Advance(System.Int32)">
+            <summary>
+             Advances discarded ticks while retaining their exact fractional phase.
+            </summary>
+            <param name="cycles">The number of input ticks.</param>
+        </member>
+        <member name="M:Retrocore.Machines.AudioSampleClock.Reset">
+            <summary>
+             Restarts the fractional clock.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.ClockRate">
+            <summary>
+             A clock's rate as an exact ratio, ticks per second: <paramref name="Numerator"/> ticks every
+             <paramref name="Denominator"/> seconds, as the Apple III's slot clock runs 11,250,000 ticks every 11 seconds.
+            </summary>
+            <param name="Numerator">The ticks.</param>
+            <param name="Denominator">The seconds they take, at least one.</param>
+        </member>
+        <member name="M:Retrocore.Machines.ClockRate.#ctor(System.UInt64,System.UInt64)">
+            <summary>
+             A clock's rate as an exact ratio, ticks per second: <paramref name="Numerator"/> ticks every
+             <paramref name="Denominator"/> seconds, as the Apple III's slot clock runs 11,250,000 ticks every 11 seconds.
+            </summary>
+            <param name="Numerator">The ticks.</param>
+            <param name="Denominator">The seconds they take, at least one.</param>
+        </member>
+        <member name="P:Retrocore.Machines.ClockRate.Numerator">
+            <summary>The ticks.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.ClockRate.Denominator">
+            <summary>The seconds they take, at least one.</summary>
+        </member>
+        <member name="M:Retrocore.Machines.ClockRate.FromHertz(System.Int32)">
+            <summary>
+             Gets a whole number of ticks a second.
+            </summary>
+            <param name="hertz">The ticks a second.</param>
+            <returns>The rate.</returns>
+        </member>
+        <member name="P:Retrocore.Machines.ClockRate.Hertz">
+            <summary>
+             Gets the ticks a second, rounded to a <see langword="double"/>.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.ControllerButtons">
+            <summary>
+             The buttons of a modern controller, by position, so an Xbox and a PlayStation controller read alike.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.ControllerButtons.None">
+            <summary>
+             No button.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.ControllerButtons.South">
+            <summary>
+             The bottom face button: A on an Xbox controller, Cross on a PlayStation controller.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.ControllerButtons.East">
+            <summary>
+             The right face button: B on an Xbox controller, Circle on a PlayStation controller.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.ControllerButtons.West">
+            <summary>
+             The left face button: X on an Xbox controller, Square on a PlayStation controller.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.ControllerButtons.North">
+            <summary>
+             The top face button: Y on an Xbox controller, Triangle on a PlayStation controller.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.ControllerButtons.Up">
+            <summary>
+             The d-pad's up.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.ControllerButtons.Down">
+            <summary>
+             The d-pad's down.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.ControllerButtons.Left">
+            <summary>
+             The d-pad's left.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.ControllerButtons.Right">
+            <summary>
+             The d-pad's right.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.ControllerState">
+            <summary>
+             What a connected controller is doing: its left stick and its buttons. Machines map it onto their own inputs,
+             such as the Apple II's game port.
+            </summary>
+            <param name="Name">The controller's name, such as "Xbox Series X Controller".</param>
+            <param name="LeftX">The left stick's X, from -32768 (left) to 32767 (right).</param>
+            <param name="LeftY">The left stick's Y, from -32768 (up) to 32767 (down).</param>
+            <param name="Buttons">The buttons held down.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Devices.ControllerState.#ctor(System.String,System.Int16,System.Int16,Retrocore.Machines.Devices.ControllerButtons)">
+            <summary>
+             What a connected controller is doing: its left stick and its buttons. Machines map it onto their own inputs,
+             such as the Apple II's game port.
+            </summary>
+            <param name="Name">The controller's name, such as "Xbox Series X Controller".</param>
+            <param name="LeftX">The left stick's X, from -32768 (left) to 32767 (right).</param>
+            <param name="LeftY">The left stick's Y, from -32768 (up) to 32767 (down).</param>
+            <param name="Buttons">The buttons held down.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.ControllerState.Name">
+            <summary>The controller's name, such as "Xbox Series X Controller".</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.ControllerState.LeftX">
+            <summary>The left stick's X, from -32768 (left) to 32767 (right).</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.ControllerState.LeftY">
+            <summary>The left stick's Y, from -32768 (up) to 32767 (down).</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.ControllerState.Buttons">
+            <summary>The buttons held down.</summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.DeviceActivity">
+            <summary>
+             What a device is doing now.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.DeviceActivity.Idle">
+            <summary>
+             Nothing is moving data, though a motor may be turning.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.DeviceActivity.Seeking">
+            <summary>
+             The head is stepping to a track.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.DeviceActivity.Reading">
+            <summary>
+             Data is coming from the media.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.DeviceActivity.Writing">
+            <summary>
+             Data is going to the media.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.DeviceInfo">
+            <summary>
+             What a device is, which does not change while the machine runs.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.DeviceInfo.Name">
+            <summary>
+             Gets the name the machine's own documentation uses, such as <c>Drive 0</c> or <c>Cassette</c>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.DeviceInfo.Description">
+            <summary>
+             Gets what the device is, such as <c>5¼-inch single-sided floppy drive</c>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.DeviceInfo.Controller">
+            <summary>
+             Gets what drives the device, such as <c>FD1771 in the Expansion Interface</c>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.DeviceInfo.Formats">
+            <summary>
+             Gets the image file extensions the host can insert, without dots, such as <c>jv1</c> and <c>jv3</c>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.DeviceInfo.SaveFormats">
+            <summary>
+             Gets the image file extensions the host can save the device's media as, without dots; empty when it saves
+             none.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.DeviceInfo.Operations">
+            <summary>
+             Gets what the host can do to the device's media.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.DeviceInfo.Tracks">
+            <summary>
+             Gets the tracks the head can reach, or 0 when the device has none.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.DeviceInfo.Sides">
+            <summary>
+             Gets the sides the device reads, or 0 when the device has none.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.DeviceKind">
+            <summary>
+             What a device is.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.DeviceKind.FloppyDrive">
+            <summary>
+             A floppy disk drive: a head that steps between tracks over a turning disk.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.DeviceKind.TapeDrive">
+            <summary>
+             A cassette or other tape drive: media read or written in one pass.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.DeviceKind.BlockStorage">
+            <summary>
+             Storage addressed by block number, such as a hard disk or a ProDOS block device.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.DeviceKind.Printer">
+            <summary>
+             A printer: bytes the machine prints, which the host sends to a file (<see cref="T:Retrocore.Machines.Devices.IOutputDevice"/>).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.DeviceKind.SerialPort">
+            <summary>
+             A serial port's output: bytes the machine sends, which the host sends to a file (<see cref="T:Retrocore.Machines.Devices.IOutputDevice"/>).
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.DiskHead">
+            <summary>
+             A floppy drive's head and motor.
+            </summary>
+            <param name="Motor">Whether the disk is turning.</param>
+            <param name="Selected">Whether the controller has selected the drive.</param>
+            <param name="Track">The track under the head, with a fraction for a drive that steps in quarter tracks.</param>
+            <param name="Side">The side the head reads, 0 or 1.</param>
+            <param name="Sector">The sector the controller is working on, or null when it does not know one.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Devices.DiskHead.#ctor(System.Boolean,System.Boolean,System.Double,System.Int32,System.Nullable{System.Int32})">
+            <summary>
+             A floppy drive's head and motor.
+            </summary>
+            <param name="Motor">Whether the disk is turning.</param>
+            <param name="Selected">Whether the controller has selected the drive.</param>
+            <param name="Track">The track under the head, with a fraction for a drive that steps in quarter tracks.</param>
+            <param name="Side">The side the head reads, 0 or 1.</param>
+            <param name="Sector">The sector the controller is working on, or null when it does not know one.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.DiskHead.Motor">
+            <summary>Whether the disk is turning.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.DiskHead.Selected">
+            <summary>Whether the controller has selected the drive.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.DiskHead.Track">
+            <summary>The track under the head, with a fraction for a drive that steps in quarter tracks.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.DiskHead.Side">
+            <summary>The side the head reads, 0 or 1.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.DiskHead.Sector">
+            <summary>The sector the controller is working on, or null when it does not know one.</summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.IBlockStorage">
+            <summary>
+             Storage addressed by block number.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.IBlockStorage.BlockCount">
+            <summary>
+             Gets the blocks the media holds, or 0 when there is none.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.IBlockStorage.LastBlock">
+            <summary>
+             Gets the block the machine last read or wrote, or null before the first.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.IDevice">
+            <summary>
+             A device installed in a machine, such as a floppy or tape drive.
+            </summary>
+            <remarks>
+             <para>
+              Every property reads the device's state without side effects, so a debugger can show it at any time. Each
+              kind of device adds its own state: <see cref="T:Retrocore.Machines.Devices.IDiskDrive"/>, <see cref="T:Retrocore.Machines.Devices.ITapeDrive"/> and
+              <see cref="T:Retrocore.Machines.Devices.IBlockStorage"/>. Inserting media is the concrete device's job, since the image formats are
+              the machine's own.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.IDevice.Id">
+            <summary>
+             Gets the device's identifier, stable for the machine's configuration, such as <c>disk0</c>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.IDevice.Kind">
+            <summary>
+             Gets what kind of device it is.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.IDevice.Info">
+            <summary>
+             Gets what the device is.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.IDevice.Media">
+            <summary>
+             Gets the media in the device, or null when it is empty.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.IDevice.Activity">
+            <summary>
+             Gets what the device is doing now.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.IDiskDrive">
+            <summary>
+             A floppy disk drive.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.IDiskDrive.Head">
+            <summary>
+             Gets where the drive's head is and whether it is turning.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.IOutputDevice">
+            <summary>
+             A device the machine sends bytes out through, such as a printer or a serial port, whose bytes the host sends to a
+             file.
+            </summary>
+            <remarks>
+             <para>
+              Its <see cref="P:Retrocore.Machines.Devices.IDevice.Media"/> is the file it sends to, or null when there is none; until there is one, the
+              bytes are held, none lost, and go into the file first when one is named.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.IOutputDevice.Held">
+            <summary>
+             Gets the bytes the machine has sent that no file has taken yet.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.IOutputDevice.Written">
+            <summary>
+             Gets how many bytes have gone into the file it sends to, or 0 when there is none.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.ITapeDrive">
+            <summary>
+             A cassette or other tape drive.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.ITapeDrive.Transport">
+            <summary>
+             Gets the transport: its motor, mode and position.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.MediaOperations">
+            <summary>
+             What a host can do to a device's media.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.MediaOperations.None">
+            <summary>
+             The media is fixed, as when it is given at power-up.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.MediaOperations.Insert">
+            <summary>
+             Media can be inserted.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.MediaOperations.Eject">
+            <summary>
+             Media can be ejected.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.MediaOperations.Record">
+            <summary>
+             Blank media can be inserted to record onto, as a tape.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.MediaOperations.WriteProtect">
+            <summary>
+             The media's write protection can be changed, as by covering a disk's notch.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.MediaOperations.Save">
+            <summary>
+             The media, with what the machine wrote to it, can be saved to an image file.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.MediaOperations.Keys">
+            <summary>
+             The deck has keys pressed on the tape in it, PLAY, STOP and REWIND, and RECORD records onto that tape, or a
+             blank one, in place, as a Datasette's do; a recorder without them records to a file named first.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.MediaState">
+            <summary>
+             The media in a device.
+            </summary>
+            <param name="Label">What the host called the media when it inserted it, such as the image's path.</param>
+            <param name="Format">The image format, such as <c>JV3</c> or <c>WOZ</c>.</param>
+            <param name="WriteProtected">Whether the machine cannot write to it.</param>
+            <param name="Changed">Whether the machine has written to it since it was inserted.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Devices.MediaState.#ctor(System.String,System.String,System.Boolean,System.Boolean)">
+            <summary>
+             The media in a device.
+            </summary>
+            <param name="Label">What the host called the media when it inserted it, such as the image's path.</param>
+            <param name="Format">The image format, such as <c>JV3</c> or <c>WOZ</c>.</param>
+            <param name="WriteProtected">Whether the machine cannot write to it.</param>
+            <param name="Changed">Whether the machine has written to it since it was inserted.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.MediaState.Label">
+            <summary>What the host called the media when it inserted it, such as the image's path.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.MediaState.Format">
+            <summary>The image format, such as <c>JV3</c> or <c>WOZ</c>.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.MediaState.WriteProtected">
+            <summary>Whether the machine cannot write to it.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.MediaState.Changed">
+            <summary>Whether the machine has written to it since it was inserted.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.MediaState.Contents">
+            <summary>
+             Gets what the media holds, where the device can tell, such as <c>Level I tape</c>; null when it cannot.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.MediaState.Warning">
+            <summary>
+             Gets why the machine cannot read the media, such as a tape recorded for another ROM; null when nothing is
+             known to be wrong.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.OutputDevice">
+            <summary>
+             A printer or serial port's output: what the machine sends goes to a file the host names, and is held, none lost,
+             while there is none.
+            </summary>
+            <remarks>
+             <para>
+              The machine calls <see cref="M:Retrocore.Machines.Devices.OutputDevice.Send(System.Byte)"/>, on the thread that runs it. With a file, bytes wait until
+              <see cref="F:Retrocore.Machines.Devices.OutputDevice.FlushThreshold"/> of them have come or the host calls <see cref="M:Retrocore.Machines.Devices.OutputDevice.Flush"/>, so what is held stays
+              small; with none, they are held until one is named, as <see cref="M:Retrocore.Machines.Devices.OutputDevice.Attach(System.IO.Stream,System.String,System.String)"/> writes them first. A machine's reset
+              leaves them, as it leaves what a real printer printed.
+             </para>
+             <para>
+              A file that cannot be written keeps its place, with the failure as its media's
+              <see cref="P:Retrocore.Machines.Devices.MediaState.Warning"/>, and from the write that failed on the bytes are held again until another file
+              takes them; the file may already have some of them. Nothing here is thread-safe: the host calls it only while
+              the machine is not running a step.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.OutputDevice.FlushThreshold">
+            <summary>
+             How many bytes wait for a file before <see cref="M:Retrocore.Machines.Devices.OutputDevice.Send(System.Byte)"/> writes them.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Devices.OutputDevice.#ctor(System.String,Retrocore.Machines.Devices.DeviceKind,Retrocore.Machines.Devices.DeviceInfo)">
+            <summary>
+             Creates the device with no file.
+            </summary>
+            <param name="id">Its identifier, such as <c>printer</c>.</param>
+            <param name="kind">A <see cref="F:Retrocore.Machines.Devices.DeviceKind.Printer"/> or a <see cref="F:Retrocore.Machines.Devices.DeviceKind.SerialPort"/>.</param>
+            <param name="info">What it is.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Devices.OutputDevice.Printer(System.String,System.String)">
+            <summary>
+             Creates a printer, <c>printer</c>, with no file.
+            </summary>
+            <param name="description">What it is, such as <c>Centronics parallel printer</c>.</param>
+            <param name="controller">What drives it, such as <c>the PIO's port B</c>.</param>
+            <returns>The printer.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Devices.OutputDevice.SerialPort(System.String,System.String,System.String,System.String)">
+            <summary>
+             Creates a serial port's output with no file.
+            </summary>
+            <param name="id">Its identifier, such as <c>serial</c>.</param>
+            <param name="name">Its name, such as <c>Serial port A</c>.</param>
+            <param name="description">What it is, such as <c>RS-232 serial port</c>.</param>
+            <param name="controller">What drives it, such as <c>the SIO's channel A</c>.</param>
+            <returns>The serial port.</returns>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.OutputDevice.Id">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.OutputDevice.Kind">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.OutputDevice.Info">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.OutputDevice.Media">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.OutputDevice.Activity">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.OutputDevice.Held">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.OutputDevice.Written">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Devices.OutputDevice.Send(System.Byte)">
+            <summary>
+             Takes a byte the machine sends.
+            </summary>
+            <param name="value">The byte.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Devices.OutputDevice.Attach(System.IO.Stream,System.String,System.String)">
+            <summary>
+             Sends what is held, and from now on what the machine sends, to a file.
+            </summary>
+            <param name="file">The file, which the device owns from now on.</param>
+            <param name="label">What the host calls it, such as its path.</param>
+            <param name="format">What it holds, such as <c>TXT</c>.</param>
+            <exception cref="T:System.InvalidOperationException">The device already sends to a file.</exception>
+            <exception cref="T:System.IO.IOException">
+             What is held could not be written. The device is as it was, and the caller still owns the file.
+            </exception>
+        </member>
+        <member name="M:Retrocore.Machines.Devices.OutputDevice.Flush">
+            <summary>
+             Writes what is held to the file, if there is one that can be written.
+            </summary>
+            <remarks>
+             <para>
+              A failure does not throw: it closes the file, becomes the media's warning, and leaves the bytes held.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Devices.OutputDevice.Detach">
+            <summary>
+             Writes what is held to the file and closes it; from now on what the machine sends is held.
+            </summary>
+            <remarks>
+             <para>
+              A file that could not be written before, whose failure is already the media's warning, is let go without
+              another try.
+             </para>
+            </remarks>
+            <exception cref="T:System.IO.IOException">
+             The file could not take what is held. It is closed, but stays the media, with the failure as its warning, so
+             the failure shows; the bytes stay held, and another <see cref="M:Retrocore.Machines.Devices.OutputDevice.Detach"/> lets the file go.
+            </exception>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.TapeMode">
+            <summary>
+             A tape drive's transport.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.TapeMode.Stopped">
+            <summary>
+             No tape, or a tape that is not playing or recording.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.TapeMode.Playing">
+            <summary>
+             The tape plays into the machine when its motor runs.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Devices.TapeMode.Recording">
+            <summary>
+             The machine records onto the tape when its motor runs.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Devices.TapeTransport">
+            <summary>
+             A tape drive's transport.
+            </summary>
+            <param name="Motor">Whether the machine has the motor running.</param>
+            <param name="Mode">Whether the tape plays or records.</param>
+            <param name="Position">The bytes played or recorded so far.</param>
+            <param name="Length">The tape's bytes: its length when playing, what is recorded when recording.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Devices.TapeTransport.#ctor(System.Boolean,Retrocore.Machines.Devices.TapeMode,System.Int64,System.Int64)">
+            <summary>
+             A tape drive's transport.
+            </summary>
+            <param name="Motor">Whether the machine has the motor running.</param>
+            <param name="Mode">Whether the tape plays or records.</param>
+            <param name="Position">The bytes played or recorded so far.</param>
+            <param name="Length">The tape's bytes: its length when playing, what is recorded when recording.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.TapeTransport.Motor">
+            <summary>Whether the machine has the motor running.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.TapeTransport.Mode">
+            <summary>Whether the tape plays or records.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.TapeTransport.Position">
+            <summary>The bytes played or recorded so far.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Devices.TapeTransport.Length">
+            <summary>The tape's bytes: its length when playing, what is recorded when recording.</summary>
+        </member>
+        <member name="T:Retrocore.Machines.IAudioSink">
+            <summary>
+             Receives normalized floating-point PCM, ordered left, right, left, right.
+            </summary>
+            <remarks>
+             Writes are synchronous. Implementations must consume or copy the span before returning,
+             and must not retain it. The caller owns the sink and its lifetime.
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.IAudioSink.WriteSamples(System.ReadOnlySpan{System.Single})">
+            <summary>
+             Consumes a block containing complete stereo frames.
+            </summary>
+            <param name="interleavedStereo">The borrowed PCM block.</param>
+        </member>
+        <member name="T:Retrocore.Machines.IAudioSource">
+            <summary>
+             A machine's sound, sent to an <see cref="T:Retrocore.Machines.IAudioSink"/> as it is made.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.IAudioSource.Channels">
+            <summary>
+             Gets the channels the sound has now: one for a speaker or a single sound chip, two where the machine makes
+             stereo, as a Mockingboard's two sound chips do, which can change as a card goes in or out. The sink is always
+             given stereo frames.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.IAudioSource.SampleRate">
+            <summary>
+             Gets the sample frames a second the sink is given.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.IAudioSource.Attach(Retrocore.Machines.IAudioSink)">
+            <summary>
+             Sends the sound to a sink, replacing any before, or to none.
+            </summary>
+            <param name="sink">The sink, or null to stop making samples.</param>
+        </member>
+        <member name="M:Retrocore.Machines.IAudioSource.Flush">
+            <summary>
+             Sends the sink the samples made so far that a full block has not yet carried.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.ICharacterSet">
+            <summary>
+             The characters a machine's text screen shows for its bytes, so a debugger can show memory as the machine would.
+            </summary>
+            <remarks>
+             <para>
+              Each code's character is drawn from the machine's own character generator, as the screen shows it under the
+              current modes, such as the IIe's alternate character set or the Model III's inverse video.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Machines.ICharacterSet.CharacterWidth">
+            <summary>
+             Gets the width of a character in pixels, at most eight.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.ICharacterSet.CharacterHeight">
+            <summary>
+             Gets the height of a character in scanlines.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.ICharacterSet.IsLit(System.Byte,System.Int32,System.Int32,System.Boolean)">
+            <summary>
+             Gets whether a pixel of a code's character is lit.
+            </summary>
+            <param name="code">The byte in video memory.</param>
+            <param name="line">The scanline within the character.</param>
+            <param name="pixel">The pixel, from the left.</param>
+            <param name="flashed">
+             Whether to draw the other phase of a flashing character, such as the Apple II's flashing text shown normal.
+            </param>
+            <returns>Whether the pixel is lit.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.ICharacterSet.Character(System.Byte)">
+            <summary>
+             Gets the character a code shows, for copying, finding and typing.
+            </summary>
+            <param name="code">The byte in video memory.</param>
+            <returns>The character, or <c>'\0'</c> for graphics and other codes with no character.</returns>
+        </member>
+        <member name="T:Retrocore.Machines.IKeyboard">
+            <summary>
+             Typing on a machine's keyboard, in the machine's own character codes.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.IKeyboard.MaximumCode">
+            <summary>
+             Gets the largest code <see cref="M:Retrocore.Machines.IKeyboard.Type(System.Int32)"/> takes: 127, ASCII, on most machines; 255 where keys send codes with
+             bit 7 set, as the PET's graphics keys and the Kaypro's cursor keys do; 140 on the Model 100, whose codes from
+             128 are its function and command keys.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.IKeyboard.Type(System.Int32)">
+            <summary>
+             Types a key: queues it for the machine's program to take.
+            </summary>
+            <param name="code">The code, from 0 to <see cref="P:Retrocore.Machines.IKeyboard.MaximumCode"/>.</param>
+            <returns>Whether the keyboard has a key for it; one it has none for is left out.</returns>
+        </member>
+        <member name="P:Retrocore.Machines.IKeyboard.Pending">
+            <summary>
+             Gets the keys typed that the program has not yet taken, or null where the keyboard cannot tell.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.IKeyMatrix">
+            <summary>
+             Holding down keys that type no character, such as the Atari's console keys or the VIC-20's RESTORE, for as long as
+             the caller decides.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.IKeyMatrix.Press(System.Int32)">
+            <summary>
+             Holds a key down.
+            </summary>
+            <param name="key">The machine's own code for the key, above <see cref="P:Retrocore.Machines.IKeyboard.MaximumCode"/>.</param>
+            <returns>Whether the machine has the key.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.IKeyMatrix.Release(System.Int32)">
+            <summary>
+             Lets go of a key <see cref="M:Retrocore.Machines.IKeyMatrix.Press(System.Int32)"/> held.
+            </summary>
+            <param name="key">The key's code.</param>
+        </member>
+        <member name="T:Retrocore.Machines.IMachine">
+            <summary>
+             What the debugger and front ends need from any emulated machine.
+            </summary>
+            <remarks>
+             <para>
+              Machines keep their concrete, specialized API for speed; this interface is the boundary the debugger
+              and the machine-neutral tools cross.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Machines.IMachine.Id">
+            <summary>
+             Gets the machine's identifier, as a launch configuration's <c>machine</c> names it, such as <c>apple2</c>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.IMachine.Cpu">
+            <summary>
+             Gets the CPU.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.IMachine.Video">
+            <summary>
+             Gets the video output, or null for a machine without one.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.IMachine.MemoryAreas">
+            <summary>
+             Gets the names of the memory areas <see cref="M:Retrocore.Machines.IMachine.MemoryArea(System.UInt16)"/> reports, indexed by area: the names of the
+             machine's own memory-area enumeration, in order.
+            </summary>
+            <remarks>
+             <para>
+              Area 0 is whatever the enumeration's first value is, which is not always nothing: the Atari's is RAM, and the
+              Kaypro's and the TRS-80 Model I's, II's and III's are ROM. <see cref="M:Retrocore.Machines.IMachine.AreaKind(System.Int32)"/> says what each is.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Machines.IMachine.Devices">
+            <summary>
+             Gets the devices installed in the machine, such as its floppy and tape drives, in the order the machine's
+             documentation lists them.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.IMachine.LastCycle">
+            <summary>
+             Gets the CPU's bus activity in the last cycle, built on request.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.IMachine.StepCycle">
+            <summary>
+             Advances the machine by one step; <see cref="P:Retrocore.Machines.IMachine.LastCycle"/> then describes the CPU's part of it.
+            </summary>
+            <remarks>
+             <para>
+              A step is one CPU cycle on most machines; the Atari's includes the DMA cycles before its CPU cycle, a Z80
+              machine's is one T-state, and an 8080 or 8085 machine's one state. docs/MachineTiming.md lists what each
+              machine's step advances.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.IMachine.Run(System.UInt64)">
+            <summary>
+             Runs a number of the machine's cycles: on most machines its steps, as that many calls to
+             <see cref="M:Retrocore.Machines.IMachine.StepCycle"/> run, and on the Atari its machine cycles, DMA's included, of which one step can take
+             several.
+            </summary>
+            <param name="cycles">The cycles.</param>
+            <remarks>
+             <para>
+              To run for a span of emulated time, use
+              <see cref="M:Retrocore.Machines.MachineClockExtensions.RunFor``1(``0,System.TimeSpan)"/>.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.IMachine.StepInstruction(System.Int32)">
+            <summary>
+             Runs until the current or next instruction, or interrupt's or reset's sequence, reaches a boundary, within
+             a budget.
+            </summary>
+            <param name="maximumCycles">The most cycles to run.</param>
+            <returns>
+             Why it returned, a <see cref="T:Retrocore.Cpu.StepStop"/>, and the cycles run. A 6502 machine runs on through an
+             interrupt's or reset's sequence to the instruction after it, so it reports only instructions; a Z80, 8080
+             or 6809 machine stops at the first boundary and names what reached it. docs/MachineTiming.md gives each
+             machine's rules.
+            </returns>
+        </member>
+        <member name="M:Retrocore.Machines.IMachine.Peek(System.UInt16)">
+            <summary>
+             Reads what the CPU would see at an address, without side effects.
+            </summary>
+            <param name="address">The CPU address.</param>
+            <returns>The value.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.IMachine.MemoryArea(System.UInt16)">
+            <summary>
+             Gets which memory area currently backs a CPU address, such as main RAM or a bank of ROM.
+            </summary>
+            <param name="address">The CPU address.</param>
+            <returns>An index into <see cref="P:Retrocore.Machines.IMachine.MemoryAreas"/>.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.IMachine.AreaKind(System.Int32)">
+            <summary>
+             Gets what kind of memory an area of <see cref="P:Retrocore.Machines.IMachine.MemoryAreas"/> is: RAM, ROM, devices or nothing.
+            </summary>
+            <param name="area">An index into <see cref="P:Retrocore.Machines.IMachine.MemoryAreas"/>.</param>
+            <returns>The kind.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.IMachine.QueueKey(System.Byte)">
+            <summary>
+             Presses a key, in the machine's own character code.
+            </summary>
+            <param name="code">The code.</param>
+        </member>
+        <member name="T:Retrocore.Machines.IMachineClock">
+            <summary>
+             A machine's time: the clock a host paces it by in real time, and the CPU rate its budgets are counted in.
+            </summary>
+            <remarks>
+             <para>
+              On most machines both are the CPU's cycles. Where the CPU's speed changes, as the Color Computer 3's and the Apple
+              III's do, the clock is a fixed master clock and the CPU's rate is only a reference, but for the Model 4's,
+              which still counts the CPU's cycles (see <see cref="P:Retrocore.Machines.IMachineClock.TicksPerSecond"/>); where the CPU can be held, as the
+              Atari's is by its video's memory accesses, the clock counts the bus's cycles, DMA included.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Machines.IMachineClock.Ticks">
+            <summary>
+             Gets the clock's ticks since the machine was made: they only go up, and a reset keeps them; only restoring a
+             captured <see cref="T:Retrocore.Machines.IMachineState"/> takes them back, to the capture's.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.IMachineClock.TicksPerSecond">
+            <summary>
+             Gets the rate <see cref="P:Retrocore.Machines.IMachineClock.Ticks"/> counts at now, as an exact ratio.
+            </summary>
+            <remarks>
+             <para>
+              It is fixed on every machine but the Model 4, whose clock is still its CPU's cycles, so it is the rate of the
+              speed its CPU runs at now. The Apple II's, the VIC-20's and the Commodore 64's are their CPUs' rates to the
+              nearest hertz, as the debugger and Desktop have always paced them; the Apple III's and the Color Computer's
+              are the crystals' fractions.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Machines.IMachineClock.ReferenceHertz">
+            <summary>
+             Gets the CPU's cycles a second that budgets, typing paces and throughput are counted in, which is not
+             necessarily the rate time passes at.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.IMachineClock.CyclesWithin(System.UInt64,System.Int32)">
+            <summary>
+             Estimates how many CPU cycles fit in a number of <see cref="P:Retrocore.Machines.IMachineClock.Ticks"/>: at least one, as a cycle cannot be split,
+             and at most <paramref name="maximum"/>.
+            </summary>
+            <param name="ticks">The ticks left.</param>
+            <param name="maximum">The most cycles wanted.</param>
+            <returns>The cycles.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.IMachineClock.OneCycleATick(System.UInt64,System.Int32)">
+            <summary>
+             Estimates how many CPU cycles fit in some ticks of a clock that ticks once a cycle, as most machines' do.
+            </summary>
+            <param name="ticks">The ticks left.</param>
+            <param name="maximum">The most cycles wanted.</param>
+            <returns>The cycles: the ticks, but at least one and at most <paramref name="maximum"/>.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.IMachineClock.Estimate(System.UInt64,System.Int32,Retrocore.Machines.ClockRate,System.Int32)">
+            <summary>
+             Estimates how many CPU cycles fit in some ticks of a clock, assuming no cycle takes longer than the ratio of
+             the clock's rate to the CPU's: the estimate a machine without contention gives.
+            </summary>
+            <param name="ticks">The ticks left.</param>
+            <param name="maximum">The most cycles wanted.</param>
+            <param name="rate">The clock's rate.</param>
+            <param name="referenceHertz">The CPU's cycles a second.</param>
+            <returns>The cycles: at least one, and at most <paramref name="maximum"/>.</returns>
+        </member>
+        <member name="T:Retrocore.Machines.IMachineLifecycle">
+            <summary>
+             A machine's resets, and where each enters the machine's code.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.IMachineLifecycle.Supported">
+            <summary>
+             Gets the kinds of reset <see cref="M:Retrocore.Machines.IMachineLifecycle.Reset(Retrocore.Machines.ResetKind)"/> can do now.
+            </summary>
+            <remarks>
+             <para>
+              It can change as the machine runs, as the Apple III's alternate reset is there only in its Apple II
+              emulation.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.IMachineLifecycle.Reset(Retrocore.Machines.ResetKind)">
+            <summary>
+             Resets the machine.
+            </summary>
+            <param name="kind">One kind of <see cref="P:Retrocore.Machines.IMachineLifecycle.Supported"/>.</param>
+            <exception cref="T:System.NotSupportedException">The machine cannot do that kind now.</exception>
+        </member>
+        <member name="P:Retrocore.Machines.IMachineLifecycle.AtResetEntry">
+            <summary>
+             Gets whether the CPU is at the instruction boundary where the handler of the last <see cref="M:Retrocore.Machines.IMachineLifecycle.Reset(Retrocore.Machines.ResetKind)"/> starts:
+             the 6502's reset vector, the Z80's address 0, or for a reset that is a non-maskable interrupt, its handler, as
+             the Model I's and III's at <c>$0066</c> and the Apple III's NMI vector are.
+            </summary>
+            <remarks>
+             <para>
+              It is true whenever the CPU is there, whether or not a reset took it there.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.IMachineLifecycle.Check(Retrocore.Machines.ResetKind,Retrocore.Machines.ResetKind)">
+            <summary>
+             Checks that a reset is one kind a machine supports, for <see cref="M:Retrocore.Machines.IMachineLifecycle.Reset(Retrocore.Machines.ResetKind)"/>.
+            </summary>
+            <param name="supported">The kinds the machine supports now.</param>
+            <param name="kind">The kind asked for.</param>
+            <exception cref="T:System.NotSupportedException">It is not one supported kind.</exception>
+        </member>
+        <member name="M:Retrocore.Machines.IMachineLifecycle.AtEntry(Retrocore.Cpu.ICpuDebugView,System.Int32)">
+            <summary>
+             Gets whether a CPU is between instructions at a handler's first instruction, for <see cref="P:Retrocore.Machines.IMachineLifecycle.AtResetEntry"/>.
+            </summary>
+            <param name="cpu">The CPU.</param>
+            <param name="entry">The handler's address.</param>
+            <returns>Whether it is there.</returns>
+        </member>
+        <member name="T:Retrocore.Machines.IMachineState">
+            <summary>
+             A machine whose whole state can be captured and restored: its CPU, chips, memory and timing, so that running on
+             from a restore repeats, cycle for cycle, what running on from the capture did.
+            </summary>
+            <remarks>
+             <para>
+              Media are not captured. A capture notes the medium in each drive, the cassette recorder included, and its
+              version, and a restore refuses if any has changed since, by being swapped, ejected, reinserted, written or
+              write-protected. So a capture made while a tape records refuses to restore once the recording has gone on.
+             </para>
+             <para>
+              A restore takes the machine's clock back to the capture's ticks, and the keyboard back to the keys held and
+              queued to type then. What the machine sent out, such as a printer's output, stays sent, and the host's settings
+              stay as they are.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.IMachineState.Capture">
+            <summary>
+             Captures the machine's state.
+            </summary>
+            <returns>The state, which only this machine can restore.</returns>
+            <exception cref="T:System.NotSupportedException">The machine has a device whose state is not captured yet.</exception>
+        </member>
+        <member name="M:Retrocore.Machines.IMachineState.Restore(Retrocore.Machines.MachineState)">
+            <summary>
+             Restores a state captured from this machine.
+            </summary>
+            <param name="state">A state from <see cref="M:Retrocore.Machines.IMachineState.Capture"/>.</param>
+            <exception cref="T:System.ArgumentException"><paramref name="state"/> was captured from another machine.</exception>
+            <exception cref="T:System.InvalidOperationException">A medium has changed since the capture.</exception>
+        </member>
+        <member name="T:Retrocore.Machines.IMemoryInspection">
+            <summary>
+             A machine's memory as a debugger looks at and changes it: what backs each address now, and writing RAM without
+             touching a device.
+            </summary>
+            <remarks>
+             <para>
+              <see cref="M:Retrocore.Machines.IMachine.Peek(System.UInt16)"/> reads it.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.IMemoryInspection.ReadArea(System.UInt16)">
+            <summary>
+             Gets the area the CPU reads at an address now, a value of the machine's own memory-area enumeration.
+            </summary>
+            <param name="address">The CPU address.</param>
+            <returns>The area.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.IMemoryInspection.WriteArea(System.UInt16)">
+            <summary>
+             Gets the area the CPU writes at an address now, which can differ from <see cref="M:Retrocore.Machines.IMemoryInspection.ReadArea(System.UInt16)"/>, as the IIe's
+             auxiliary RAM does with RAMWRT on.
+            </summary>
+            <param name="address">The CPU address.</param>
+            <returns>The area.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.IMemoryInspection.KindAt(System.UInt16)">
+            <summary>
+             Gets what kind of memory the CPU reads at an address now, as <see cref="T:Retrocore.Machines.MemoryMap"/> records it.
+            </summary>
+            <remarks>
+             <para>
+              It is <see cref="M:Retrocore.Machines.IMemoryInspection.KindOf(System.Enum)"/> the area there, except where an area has holes, as the Kaypro's ROM window does
+              past its 2K monitor, which read nothing.
+             </para>
+            </remarks>
+            <param name="address">The CPU address.</param>
+            <returns>The kind.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.IMemoryInspection.KindOf(System.Enum)">
+            <summary>
+             Gets what kind of memory an area of <see cref="M:Retrocore.Machines.IMemoryInspection.ReadArea(System.UInt16)"/> is, wherever it is mapped.
+            </summary>
+            <param name="area">The area, a value of the machine's own memory-area enumeration.</param>
+            <returns>The kind, or <see cref="F:Retrocore.Machines.MemoryKind.None"/> for a value of another enumeration.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.IMemoryInspection.IsVideo(System.Enum)">
+            <summary>
+             Gets whether an area is the video's own memory, apart from the RAM programs run in, such as the PET's screen
+             or the VIC-20's colour RAM. Its kind can be <see cref="F:Retrocore.Machines.MemoryKind.Io"/>, where it keeps fewer bits than are
+             stored, yet <see cref="M:Retrocore.Machines.IMemoryInspection.Poke(System.UInt16,System.Byte)"/> writes it.
+            </summary>
+            <param name="area">The area.</param>
+            <returns>Whether it is video memory.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.IMemoryInspection.CanPoke(System.UInt16)">
+            <summary>
+             Gets whether <see cref="M:Retrocore.Machines.IMemoryInspection.Poke(System.UInt16,System.Byte)"/> can write an address now: whether the CPU reads RAM there, or the video's
+             own memory, rather than ROM, a device or nothing.
+            </summary>
+            <param name="address">The CPU address.</param>
+            <returns>Whether a write would succeed.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.IMemoryInspection.Poke(System.UInt16,System.Byte)">
+            <summary>
+             Writes the memory the CPU reads at an address, for a debugger: no device sees the write, and no soft switch,
+             latch or interrupt flag changes.
+            </summary>
+            <param name="address">The CPU address.</param>
+            <param name="value">The byte.</param>
+            <exception cref="T:System.ArgumentException"><see cref="M:Retrocore.Machines.IMemoryInspection.CanPoke(System.UInt16)"/> is false for the address.</exception>
+        </member>
+        <member name="T:Retrocore.Machines.IPortInspection">
+            <summary>
+             Reading a CPU's separate I/O space for a debugger, as an 8080 or Z80 machine's <c>IN</c> would, without the side
+             effects a read has.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.IPortInspection.PeekPort(System.UInt16)">
+            <summary>
+             Reads what an <c>IN</c> from a port would, without side effects: no status flag clears and no byte is taken.
+            </summary>
+            <param name="port">The port, as the CPU puts it on the address bus.</param>
+            <returns>The byte.</returns>
+        </member>
+        <member name="T:Retrocore.Machines.IVideoSource">
+            <summary>
+             A machine's display, rendered as RGBA frames.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.IVideoSource.Width">
+            <summary>
+             Gets the frame width in pixels.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.IVideoSource.Height">
+            <summary>
+             Gets the frame height in pixels.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.IVideoSource.CyclesPerFrame">
+            <summary>
+             Gets the number of CPU cycles in one frame.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.IVideoSource.Render(System.Span{System.Byte},System.Boolean)">
+            <summary>
+             Renders a frame into caller-owned storage.
+            </summary>
+            <param name="pixels">Exactly <see cref="P:Retrocore.Machines.IVideoSource.Width"/> * <see cref="P:Retrocore.Machines.IVideoSource.Height"/> * 4 bytes of opaque RGBA.</param>
+            <param name="scanned">
+             Whether to render what the beam captured during the frame, rather than current video memory.
+            </param>
+            <exception cref="T:System.ArgumentException">
+             <paramref name="pixels"/> is not exactly <see cref="P:Retrocore.Machines.IVideoSource.Width"/> * <see cref="P:Retrocore.Machines.IVideoSource.Height"/> * 4 bytes.
+            </exception>
+        </member>
+        <member name="M:Retrocore.Machines.IVideoSource.ThrowIfNotFrame(System.Span{System.Byte},System.Int32,System.Int32,System.String)">
+            <summary>
+             Throws the exception <see cref="M:Retrocore.Machines.IVideoSource.Render(System.Span{System.Byte},System.Boolean)"/> throws unless <paramref name="pixels"/> is exactly one frame.
+            </summary>
+            <param name="pixels">The destination <see cref="M:Retrocore.Machines.IVideoSource.Render(System.Span{System.Byte},System.Boolean)"/> was given.</param>
+            <param name="width">The frame width in pixels.</param>
+            <param name="height">The frame height in pixels.</param>
+            <param name="parameterName">The destination's parameter name, which the compiler fills in.</param>
+            <exception cref="T:System.ArgumentException">
+             <paramref name="pixels"/> is not exactly <paramref name="width"/> * <paramref name="height"/> * 4 bytes.
+            </exception>
+        </member>
+        <member name="T:Retrocore.Machines.MachineClockExtensions">
+            <summary>
+             Running a machine for a span of emulated time, by its clock.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.MachineClockExtensions.RunFor``1(``0,System.TimeSpan)">
+            <summary>
+             Runs a machine until its clock has advanced by a span of emulated time, converted to whole ticks at the rate
+             the clock reports.
+            </summary>
+            <typeparam name="TMachine">The machine.</typeparam>
+            <param name="machine">The machine.</param>
+            <param name="duration">The emulated time.</param>
+            <remarks>
+             <para>
+              The span is the whole ticks it holds. The machine runs in whole steps, so it ends at the last of those
+              ticks or a step past it, as long as no cycle takes more than four times the ticks the machine's
+              <see cref="M:Retrocore.Machines.IMachineClock.CyclesWithin(System.UInt64,System.Int32)"/> allows for. The rate is the clock's own: the Commodore 64's and the
+              VIC-20's are their CPUs' rates to the nearest hertz.
+             </para>
+            </remarks>
+            <exception cref="T:System.ArgumentOutOfRangeException"><paramref name="duration"/> is negative.</exception>
+        </member>
+        <member name="T:Retrocore.Machines.MachineState">
+            <summary>
+             A machine's captured state, from <see cref="M:Retrocore.Machines.IMachineState.Capture"/>. Each machine holds its own in a type of its
+             own; only the machine it came from can restore it.
+            </summary>
+            <remarks>
+             <para>
+              A state lives in memory and belongs to the machine object that captured it: it holds references to that
+              machine's drives and media, and is not serialized. Saving one to a file and loading it into another machine
+              would need a format of its own.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.MachineState.#ctor(System.Object,System.UInt64)">
+            <summary>
+             Starts a captured state.
+            </summary>
+            <param name="machine">The machine it is captured from.</param>
+            <param name="ticks">The machine clock's <see cref="P:Retrocore.Machines.IMachineClock.Ticks"/> at the capture.</param>
+        </member>
+        <member name="P:Retrocore.Machines.MachineState.Ticks">
+            <summary>
+             Gets the machine clock's ticks at the capture.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.MachineState.From``1(Retrocore.Machines.MachineState,System.Object)">
+            <summary>
+             Gets a state as the type its machine captures, checking that it came from that machine.
+            </summary>
+            <typeparam name="T">The machine's state type.</typeparam>
+            <param name="state">The state to restore.</param>
+            <param name="machine">The machine restoring it.</param>
+            <returns>The state.</returns>
+            <exception cref="T:System.ArgumentException"><paramref name="state"/> was captured from another machine.</exception>
+        </member>
+        <member name="T:Retrocore.Machines.MemoryKind">
+            <summary>
+             What kind of memory backs an address, as static analysis needs to know it.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.MemoryKind.None">
+            <summary>
+             Nothing, or what is not known: a read gets no value the analysis can rely on.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.MemoryKind.Ram">
+            <summary>
+             Memory a program writes and reads back, including video memory.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.MemoryKind.Rom">
+            <summary>
+             Memory that reads the same bytes whatever is written to it.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.MemoryKind.Io">
+            <summary>
+             Devices: a read may differ from what was written and may have side effects.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.MemoryMap">
+            <summary>
+             What kind of memory backs each of a CPU's 65,536 addresses in one state of a machine, such as at reset, for static
+             analysis: whether a byte read is the ROM's, what a program stored, or a device's.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.MemoryMap.AllRam">
+            <summary>
+             Gets a map with every address RAM, as a CP/M program's memory is: its I/O goes through ports.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.MemoryMap.Item(System.UInt16)">
+            <summary>
+             Gets the kind of memory at an address.
+            </summary>
+            <param name="address">The address.</param>
+            <returns>The kind.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.MemoryMap.Capture(Retrocore.Machines.IMachine)">
+            <summary>
+             Captures the map of a machine as it is now: the kind its <see cref="T:Retrocore.Machines.IMemoryInspection"/> gives each address, or
+             for a machine without one, the kind of the area its memory map reaches there.
+            </summary>
+            <param name="machine">The machine, in the state its programs run in, such as just after it was built.</param>
+            <returns>The map.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.MemoryMap.FromRanges(System.Collections.Generic.IEnumerable{System.ValueTuple{System.UInt16,System.UInt16,Retrocore.Machines.MemoryKind}})">
+            <summary>
+             Builds a map from ranges, inclusive; addresses no range covers are <see cref="F:Retrocore.Machines.MemoryKind.None"/>, and a later
+             range wins where two overlap.
+            </summary>
+            <param name="ranges">Each range's first and last address and kind.</param>
+            <returns>The map.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.MemoryMap.Uniform(Retrocore.Machines.MemoryKind)">
+            <summary>
+             Gets a map with every address of one kind.
+            </summary>
+            <param name="kind">The kind.</param>
+            <returns>The map.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.MemoryMap.Ranges">
+            <summary>
+             Gets the map as runs of addresses of one kind, in address order.
+            </summary>
+            <returns>Each run's first and last address and kind.</returns>
+        </member>
+        <member name="T:Retrocore.Machines.PcmIntegrator">
+            <summary>
+             Turns a machine's sound levels, one a tick of its clock, into stereo PCM at an exact rate: each level is held for
+             its tick and integrated over the exact fractional sample boundaries (a box filter), then a 20 Hz high-pass
+             removes DC and the result is clamped to ±1.
+            </summary>
+            <remarks>
+             <para>
+              The clock is <c>clocks</c> ticks every <c>seconds</c> seconds, an exact ratio, so a machine whose clock is not a
+              whole number of hertz still gets exactly <see cref="P:Retrocore.Machines.PcmIntegrator.SampleRate"/> frames for each second of its clock. Levels are
+              integrated in double precision; samples, the filter and the clamp are single precision, in that order.
+             </para>
+             <para>
+              While no sink is attached nothing is integrated or buffered, but the ticks are counted, so attaching a sink later
+              finds the phase where it would have been. Members are used on the emulation thread.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.PcmIntegrator.#ctor(System.Int32,Retrocore.Machines.ClockRate)">
+            <summary>
+             Creates an integrator for a clock of a whole number of hertz, or of an exact ratio.
+            </summary>
+            <param name="sampleRate">PCM frames a second, at most one a tick.</param>
+            <param name="ticksPerSecond">The clock's rate, as an exact ratio.</param>
+            <exception cref="T:System.ArgumentOutOfRangeException">
+             The rate's numerator is 0 or more than half of <see cref="F:System.Int32.MaxValue"/>, its denominator 0 or more than
+             <see cref="F:System.Int32.MaxValue"/>, or the sample rate is above the clock's.
+            </exception>
+        </member>
+        <member name="M:Retrocore.Machines.PcmIntegrator.#ctor(System.Int32,System.Int32,System.Int32)">
+            <summary>
+             Creates an integrator whose clock is <paramref name="clocks"/> ticks every <paramref name="seconds"/> seconds.
+            </summary>
+            <param name="sampleRate">PCM frames a second, at most one a tick.</param>
+            <param name="clocks">
+             Ticks every <paramref name="seconds"/> seconds, at most half of <see cref="F:System.Int32.MaxValue"/>.
+            </param>
+            <param name="seconds">The seconds those ticks take.</param>
+            <exception cref="T:System.ArgumentOutOfRangeException">
+             A value is out of range, or the sample rate is above the clock's.
+            </exception>
+        </member>
+        <member name="P:Retrocore.Machines.PcmIntegrator.SampleRate">
+            <summary>
+             Gets the PCM frame rate.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.PcmIntegrator.Listening">
+            <summary>
+             Gets whether a sink is attached, so levels given are heard; a machine can skip working them out otherwise.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.PcmIntegrator.Sink">
+            <summary>
+             Gets or sets the caller-owned synchronous sink, or null for none. Changing it discards PCM not yet flushed and
+             the filter's history, but keeps the clock's phase; flush first to keep the samples.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.PcmIntegrator.Tick(System.Single,System.Single)">
+            <summary>
+             Integrates one tick of the clock, for a stereo source.
+            </summary>
+            <param name="left">The left level.</param>
+            <param name="right">The right level.</param>
+        </member>
+        <member name="M:Retrocore.Machines.PcmIntegrator.Tick(System.Single)">
+            <summary>
+             Integrates one tick of a mono source's clock: the sample goes to both channels. A source uses these one-level
+             overloads or the two-level ones, not both, as each keeps only the integrals and filter it needs: mixed, the
+             right channel's would go stale.
+            </summary>
+            <param name="level">The level.</param>
+        </member>
+        <member name="M:Retrocore.Machines.PcmIntegrator.Advance(System.Int32,System.Single)">
+            <summary>
+             Integrates a run of a mono source's ticks at one level, as that many calls to <see cref="M:Retrocore.Machines.PcmIntegrator.Tick(System.Single)"/> would,
+             but for the rounding of the sums within a sample.
+            </summary>
+            <param name="ticks">The ticks, zero or more.</param>
+            <param name="level">The level.</param>
+        </member>
+        <member name="M:Retrocore.Machines.PcmIntegrator.Advance(System.Int32,System.Single,System.Single)">
+            <summary>
+             Integrates a run of a stereo source's ticks at one pair of levels, as that many calls to
+             <see cref="M:Retrocore.Machines.PcmIntegrator.Tick(System.Single,System.Single)"/> would, but for the rounding of the sums within a sample.
+            </summary>
+            <param name="ticks">The ticks, zero or more.</param>
+            <param name="left">The left level.</param>
+            <param name="right">The right level.</param>
+        </member>
+        <member name="M:Retrocore.Machines.PcmIntegrator.Flush">
+            <summary>
+             Delivers the partial block, without rounding up an incomplete sample or resetting the phase.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.PcmIntegrator.Reset">
+            <summary>
+             Discards PCM not yet flushed and resets the phase and the filter, keeping the sink.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.ResetKind">
+            <summary>
+             The ways a machine can be reset; as flags, the ones a machine supports.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.ResetKind.None">
+            <summary>
+             None.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.ResetKind.PowerOn">
+            <summary>
+             Power on, or off and on again: the devices start over as when the machine is switched on.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.ResetKind.Warm">
+            <summary>
+             The machine's reset key or button, such as the Apple II's CONTROL-RESET, the BBC Micro's BREAK or the Model I's
+             reset button, which is a non-maskable interrupt.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.ResetKind.Alternate">
+            <summary>
+             A second reset a machine has, such as the BBC Micro's SHIFT-BREAK, which boots a disk, or CONTROL-RESET in the
+             Apple III's Apple II emulation, which is a non-maskable interrupt.
+            </summary>
+        </member>
+    </members>
+</doc>

@@ -1,0 +1,434 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Retrocore.Cpu.M6800</name>
+    </assembly>
+    <members>
+        <member name="T:Retrocore.Cpu.M6800.M6800ExecutionState">
+            <summary>
+             The processor's complete execution state, excluding the bus.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.Registers">
+            <summary>
+             Architectural registers.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.CycleCount">
+            <summary>
+             Elapsed processor clocks.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.Signals">
+            <summary>
+             Current input lines.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.PreviousSignals">
+            <summary>
+             Last sampled input lines.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.BoundarySignals">
+            <summary>
+             Input lines sampled before the last cycle of an instruction or interrupt.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.Sequence">
+            <summary>
+             Active top-level sequence.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.Activity">
+            <summary>
+             Most recent bus operation.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.BusAddress">
+            <summary>
+             Most recent bus address.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.Effective">
+            <summary>
+             Current effective address.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.Temporary">
+            <summary>
+             Latched operand or vector byte.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.Vector">
+            <summary>
+             Interrupt vector address.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.BusValue">
+            <summary>
+             Most recent bus value.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.Opcode">
+            <summary>
+             Current instruction opcode.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.Cycle">
+            <summary>
+             Clock within the current sequence.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.TotalCycles">
+            <summary>
+             Instruction duration.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.IrqDelay">
+            <summary>
+             Remaining instructions before an IRQ is recognized.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.OpcodeFetch">
+            <summary>
+             Whether the last clock fetched an opcode.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.PendingNmi">
+            <summary>
+             Whether an NMI edge is pending.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.BoundaryNmi">
+            <summary>
+             Whether an NMI was pending at the last instruction boundary's recognition point.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.BoundarySampled">
+            <summary>
+             Whether the boundary has a saved input sample.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.Halted">
+            <summary>
+             Whether HALT has stopped the processor at a boundary.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.PendingHaltedIrq">
+            <summary>
+             Whether an unmasked IRQ was sampled while halted.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.Waiting">
+            <summary>
+             Whether WAI has stacked the state and is waiting.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800ExecutionState.Prestacked">
+            <summary>
+             Whether the current interrupt was prestacked by WAI.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.M6800.M6800Isa">
+            <summary>
+             The documented Motorola MC6800 instruction set.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Isa.Name">
+            <summary>
+             The name used to select the instruction set.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Isa.Description">
+            <summary>
+             Gets the parsed description.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Isa.InstructionSet">
+            <summary>
+             Gets the instruction set.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.M6800.M6800Isa.Parsed">
+            <summary>
+             Holds the parsed description and instruction set.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Isa.Parsed.Description">
+            <summary>
+             The description.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Isa.Parsed.Set">
+            <summary>
+             The instruction set.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Isa.DescriptionText">
+            <summary>
+             The instruction-set description file's text.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.M6800.M6800Processor`1">
+            <summary>
+             A caller-clocked MC6800 with a caller-owned bus.
+            </summary>
+            <remarks>
+             Instruction lengths and total cycle counts follow Motorola's documented MC6800. Each clock performs at
+             most one bus access. The placement of internal cycles has not been verified against hardware bus traces.
+             Undefined opcodes are rejected rather than assigned undocumented behavior.
+            </remarks>
+            <typeparam name="TBus">The memory bus implementation.</typeparam>
+        </member>
+        <member name="M:Retrocore.Cpu.M6800.M6800Processor`1.#ctor(`0)">
+            <summary>
+             Creates a processor at an instruction boundary with IRQ masked.
+            </summary>
+            <param name="bus">The caller-owned bus. A struct bus is stored by value.</param>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Processor`1.Bus">
+            <summary>
+             Gets a read-only reference to the bus.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Cpu.M6800.M6800Processor`1.RestoreBus(`0)">
+            <summary>
+             Replaces the state of a struct bus.
+            </summary>
+            <param name="bus">The replacement bus state.</param>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Processor`1.Registers">
+            <summary>
+             Gets or sets the registers at a running instruction boundary.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Processor`1.Signals">
+            <summary>
+             Gets or sets asserted input lines, sampled on the next clock.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Processor`1.IsInstructionBoundary">
+            <summary>
+             Gets whether no instruction, interrupt, or reset is in flight.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Processor`1.IsTakingInterrupt">
+            <summary>
+             Gets whether an interrupt response is in flight.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Processor`1.IsResetting">
+            <summary>
+             Gets whether reset is in flight.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Processor`1.IsHeld">
+            <summary>
+             Gets whether HALT holds the processor at a boundary, so its next clock remains idle.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Processor`1.IsWaiting">
+            <summary>
+             Gets whether WAI is waiting for an unmasked interrupt or reset.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Processor`1.Status">
+            <summary>
+             Gets the processor's execution status.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Processor`1.CycleCount">
+            <summary>
+             Gets elapsed clocks.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Processor`1.LastCycle">
+            <summary>
+             Gets the most recently completed clock's bus activity.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Cpu.M6800.M6800Processor`1.Reset">
+            <summary>
+             Starts reset, abandoning the current instruction or wait.
+            </summary>
+            <remarks>
+             RESET must be held for eight clocks at power-up, or three for a warm reset. Vector reads wait for both
+             RESET and HALT to be released. Calling this method starts a modeled three-clock warm reset.
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Cpu.M6800.M6800Processor`1.CaptureState">
+            <summary>
+             Captures the complete processor state without accessing the bus.
+            </summary>
+            <returns>The snapshot.</returns>
+        </member>
+        <member name="M:Retrocore.Cpu.M6800.M6800Processor`1.RestoreState(Retrocore.Cpu.M6800.M6800Snapshot)">
+            <summary>
+             Restores a captured processor state without accessing the bus.
+            </summary>
+            <param name="snapshot">A previously captured snapshot.</param>
+        </member>
+        <member name="M:Retrocore.Cpu.M6800.M6800Processor`1.StepCycle">
+            <summary>
+             Advances one clock and records its bus operation in <see cref="P:Retrocore.Cpu.M6800.M6800Processor`1.LastCycle"/>.
+            </summary>
+            <exception cref="T:System.InvalidOperationException">An undocumented opcode was fetched.</exception>
+        </member>
+        <member name="M:Retrocore.Cpu.M6800.M6800Processor`1.StepInstruction(System.Int32)">
+            <summary>
+             Runs until one instruction or sequence ends, or the budget is exhausted.
+            </summary>
+            <param name="maximumCycles">Maximum clocks to run.</param>
+            <returns>The reason for stopping and the clocks run.</returns>
+        </member>
+        <member name="M:Retrocore.Cpu.M6800.M6800Processor`1.Run(System.UInt64)">
+            <summary>
+             Runs exactly the requested number of clocks, including waiting clocks.
+            </summary>
+            <param name="cycleBudget">The number of clocks.</param>
+            <returns>The final status and number of clocks run.</returns>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Processor`1.Retrocore#Cpu#ICpuDebugView#InstructionSet">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Processor`1.Retrocore#Cpu#ICpuDebugView#ProgramCounter">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Processor`1.Retrocore#Cpu#ICpuDebugView#StackAddress">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Cpu.M6800.M6800Processor`1.Retrocore#Cpu#ICpuDebugView#TryGetRegister(System.String,System.Int32@)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Cpu.M6800.M6800Processor`1.Retrocore#Cpu#ICpuDebugView#TrySetRegister(System.String,System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="T:Retrocore.Cpu.M6800.M6800Registers">
+            <summary>
+             The MC6800's programmer-visible registers.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Registers.A">
+            <summary>
+             Gets or sets accumulator A.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Registers.B">
+            <summary>
+             Gets or sets accumulator B.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Registers.X">
+            <summary>
+             Gets or sets index register X.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Registers.S">
+            <summary>
+             Gets or sets stack pointer S.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Registers.PC">
+            <summary>
+             Gets or sets the program counter.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Registers.CC">
+            <summary>
+             Gets or sets the condition code register.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.M6800.M6800Sequence">
+            <summary>
+             The active top-level processor sequence.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Sequence.Boundary">
+            <summary>
+             No sequence is in progress.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Sequence.Instruction">
+            <summary>
+             An instruction is in progress.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Sequence.Interrupt">
+            <summary>
+             An interrupt response is in progress.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Sequence.Reset">
+            <summary>
+             Reset is in progress.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.M6800.M6800Signals">
+            <summary>
+             Asserted input lines. NMI is edge-triggered; IRQ is level-sensitive except that an unmasked request sampled
+             during HALT is retained. HALT takes effect at an instruction boundary.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Signals.None">
+            <summary>
+             No inputs are asserted.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Signals.Reset">
+            <summary>
+             RESET is asserted.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Signals.InterruptRequest">
+            <summary>
+             IRQ is asserted.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Signals.NonMaskableInterrupt">
+            <summary>
+             NMI is asserted.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Signals.Halt">
+            <summary>
+             HALT is asserted.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Cpu.M6800.M6800Snapshot">
+            <summary>
+             A captured MC6800 state, excluding the caller-owned bus.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Snapshot.State">
+            <summary>
+             The complete captured state.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Cpu.M6800.M6800Snapshot.IsInitialized">
+            <summary>
+             Whether this snapshot contains captured state.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Cpu.M6800.M6800Snapshot.#ctor(Retrocore.Cpu.M6800.M6800ExecutionState)">
+            <summary>
+             Wraps a captured state.
+            </summary>
+            <param name="state">The state to capture.</param>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Snapshot.Registers">
+            <summary>
+             Gets the architectural registers.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Snapshot.CycleCount">
+            <summary>
+             Gets elapsed processor cycles.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Cpu.M6800.M6800Snapshot.Signals">
+            <summary>
+             Gets the asserted input lines.
+            </summary>
+        </member>
+    </members>
+</doc>

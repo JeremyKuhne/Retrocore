@@ -1,0 +1,1224 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Retrocore.Machines.Altair</name>
+    </assembly>
+    <members>
+        <member name="T:Retrocore.Machines.Altair.AltairBus">
+            <summary>
+             The Altair's S-100 bus: RAM from address 0, the 88-2SIO serial board's two MC6850 ACIAs, the 88-SIO serial
+             board when the terminal is on it, the 88-ACR cassette interface, and the front panel's sense switches.
+            </summary>
+            <remarks>
+             <para>
+              Addresses past the RAM and the PROMs, and ports no board answers, read $FF, as the bus's pull-ups leave it. DBL at
+              $FF00 and MBL at $FE00, when fitted, answer their addresses in place of RAM, and writes there are lost. The
+              88-2SIO's first ACIA is at ports $10 (control and status) and $11 (data), with the terminal on its line unless it
+              is on the 88-SIO, at ports $00 and $01; the second ACIA, at $12 and $13, has nothing connected. The 88-ACR is an
+              88-SIO at ports $06 and $07, at 300 baud, with a cassette recorder. <c>IN $FF</c> reads the sense switches, the
+              front panel's high 8 switches.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairBus.SerialPort">
+            <summary>
+             The 88-2SIO's first port, as its address jumpers come.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairBus.SioPort">
+            <summary>
+             The 88-SIO's status port, as its address jumpers come.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairBus.CassettePort">
+            <summary>
+             The 88-ACR's status port, as its address jumpers come.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairBus.CassetteBaudRate">
+            <summary>
+             The 88-ACR's baud rate.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairBus.SenseSwitchPort">
+            <summary>
+             The port that reads the sense switches.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairBus.DblAddress">
+            <summary>
+             Where the DBL PROM is.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairBus.MblAddress">
+            <summary>
+             Where the MBL PROM is.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairBus.#ctor(Retrocore.Machines.Altair.AltairConfiguration,Retrocore.Machines.Altair.AltairRoms)">
+            <summary>
+             Builds the bus for a configuration.
+            </summary>
+            <param name="configuration">The boards and switches.</param>
+            <param name="roms">The boot PROMs fitted.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairBus.SerialA">
+            <summary>
+             Gets the 88-2SIO's first ACIA, which the terminal is on unless it is on the 88-SIO.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairBus.SerialB">
+            <summary>
+             Gets the 88-2SIO's second ACIA, with nothing connected.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairBus.Sio">
+            <summary>
+             Gets the 88-SIO, which the terminal is on, or null when the terminal is on the 88-2SIO.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairBus.Acr">
+            <summary>
+             Gets the 88-ACR cassette interface's 88-SIO, or null without one.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairBus.Cassette">
+            <summary>
+             Gets the 88-ACR's cassette recorder, or null without one.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairBus.Disk">
+            <summary>
+             Gets the 88-DCDD floppy controller, or null without one.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairBus.InterruptEnable">
+            <summary>
+             Gets or sets what reads the 8080's INTE, which the 88-DCDD's status shows.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairBus.Terminal">
+            <summary>
+             Gets the terminal.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairBus.FrontPanel">
+            <summary>
+             Gets the front panel.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairBus.Interrupt">
+            <summary>
+             Gets whether a serial board requests an interrupt on the bus's INT line.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairBus.Read(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairBus.Write(System.UInt16,System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairBus.Peek(System.UInt16)">
+            <summary>
+             Reads memory without side effects.
+            </summary>
+            <param name="address">The address.</param>
+            <returns>The value.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairBus.Area(System.UInt16)">
+            <summary>
+             Gets what backs an address.
+            </summary>
+            <param name="address">The address.</param>
+            <returns>The area.</returns>
+            <remarks>A PROM answers its addresses in place of RAM, as its board takes them on the bus.</remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairBus.In(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairBus.Out(System.UInt16,System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairBus.PeekPort(System.Byte)">
+            <summary>
+             Reads a port without side effects, as the debugger shows it.
+            </summary>
+            <param name="port">The port.</param>
+            <returns>The value an <c>IN</c> would read.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairBus.Tick">
+            <summary>
+             Advances the boards one CPU cycle.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairBus.Reset">
+            <summary>
+             Resets the boards, as the front panel's RESET switch does: the ACIAs master reset, and the 88-SIO's and
+             88-ACR's interrupts are disabled. A tape keeps moving.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Altair.AltairCassette">
+            <summary>
+             The cassette recorder on the 88-ACR: a tape of bytes, as the 88-ACR's modem turns the tones back into the
+             characters the 88-SIO sent.
+            </summary>
+            <remarks>
+             <para>
+              The 88-ACR has no motor control, so a tape moves from the moment it goes in. A tape that plays delivers its
+              next byte to the 88-ACR's receiver every character time, 300 baud, whether or not the program is reading: a
+              byte not read before the next arrives is lost, as on a real recorder, so a program starts reading before the
+              tape plays, or skips a leader. A tape that records takes each byte the 88-ACR sends.
+             </para>
+             <para>
+              A tape image is its bytes in order, the <c>.tap</c> files Altair emulators and the MITS tape archives use. A
+              recording is a changed tape (<see cref="T:Retrocore.Media.Altair.AltairTape"/>), saved as a disk is.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairCassette.#ctor(Retrocore.Machines.Altair.AltairSio)">
+            <summary>
+             Connects the recorder to the 88-ACR.
+            </summary>
+            <param name="acr">The 88-ACR's 88-SIO.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairCassette.Id">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairCassette.Kind">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairCassette.Info">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairCassette.Tape">
+            <summary>
+             Gets the tape in the recorder, or null.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairCassette.AtEnd">
+            <summary>
+             Gets whether a tape that plays has no bytes left.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairCassette.Media">
+            <inheritdoc/>
+            <remarks>
+             A tape that plays is protected; one that records has changed once it holds a byte, until it is saved.
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairCassette.Activity">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairCassette.Transport">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairCassette.Retrocore#Media#IMediumSlot#Medium">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairCassette.MountGeneration">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairCassette.Play(System.ReadOnlySpan{System.Byte},System.String)">
+            <summary>
+             Loads a tape and plays it from the start.
+            </summary>
+            <param name="tape">The tape's bytes.</param>
+            <param name="label">What the host calls it, such as its file's path.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairCassette.Play(Retrocore.Media.Altair.AltairTape,System.String)">
+            <summary>
+             Loads a tape and plays it from the start.
+            </summary>
+            <param name="tape">The tape, which keeps any changes it has.</param>
+            <param name="label">What the host calls it, such as its file's path.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairCassette.Record(System.String)">
+            <summary>
+             Loads a blank tape to record onto.
+            </summary>
+            <param name="label">What the host calls it, such as the path it will be saved to.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairCassette.Record(Retrocore.Media.Altair.AltairTape,System.String)">
+            <summary>
+             Loads a tape to record onto, appending what the 88-ACR sends.
+            </summary>
+            <param name="tape">The tape.</param>
+            <param name="label">What the host calls it, such as the path it will be saved to.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairCassette.Eject">
+            <summary>
+             Stops the recorder and takes the tape out.
+            </summary>
+            <returns>The tape, or null when the recorder was empty.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairCassette.Saved(System.String,System.String,System.Boolean)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairCassette.Mount(Retrocore.Media.IMedium,System.String,System.String)">
+            <inheritdoc/>
+            <remarks>
+             <para>
+              The tape plays from its start, as a recording put back from the recovery journal or for Undo is there for
+              <c>CLOAD</c>; it keeps its changes until it is saved.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairCassette.Unmount">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairCassette.Tick">
+            <summary>
+             Advances one CPU cycle: a tape that plays delivers its next byte each character time.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Altair.AltairConfiguration">
+            <summary>
+             An Altair 8800's boards and switches.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairConfiguration.BaudRates">
+            <summary>
+             The baud rates the 88-2SIO's and 88-SIO's jumpers offer.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairConfiguration.RamKilobytes">
+            <summary>
+             Gets or sets the RAM from address 0, in kilobytes: 1 to 64.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairConfiguration.Switches">
+            <summary>
+             Gets or sets the front panel's 16 switches; the high 8 are the sense switches <c>IN $FF</c> reads.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairConfiguration.BaudRate">
+            <summary>
+             Gets or sets the terminal's baud rate, on the 88-2SIO's two ports and the 88-SIO.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairConfiguration.Console">
+            <summary>
+             Gets or sets the serial board the terminal is on.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairConfiguration.CassetteInterface">
+            <summary>
+             Gets or sets whether the 88-ACR cassette interface, with its recorder, is at ports $06 and $07.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairConfiguration.UpperCase">
+            <summary>
+             Gets or sets whether the terminal types lowercase letters as capitals, as Altair BASIC needs.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairConfiguration.DiskDrives">
+            <summary>
+             Gets or sets the 88-DCDD's drives, 0 to 16; with none, the controller is not there.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairConfiguration.Validate">
+            <summary>
+             Checks the settings.
+            </summary>
+            <exception cref="T:System.ArgumentException">A setting is out of range.</exception>
+        </member>
+        <member name="T:Retrocore.Machines.Altair.AltairConsole">
+            <summary>
+             The serial board the terminal is on.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairConsole.Serial2Sio">
+            <summary>
+             The 88-2SIO's first port, at ports $10 and $11.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairConsole.Sio">
+            <summary>
+             The 88-SIO, at ports $00 and $01.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Altair.AltairDiskController">
+            <summary>
+             The MITS 88-DCDD floppy controller: three ports that select a Pertec FD-400 8-inch drive, step and load its
+             head, and pass the bytes of the hard sector under it as the disk turns.
+            </summary>
+            <remarks>
+             <para>
+              Port $08 selects a drive when written (bit 7 deselects) and reads the drive status, whose bits are low when true:
+              0 ENWD (enter new write data), 1 head movement allowed, 2 head loaded and settled, 5 the 8080's INTE, 6 track 0, 7
+              NRDA (new read data available); bits 3 and 4 read 0 while a drive is selected. Port $09 commands the drive when
+              written (bit 0 step in, 1 step out, 2 load the head, 3 unload it, 4 and 5 enable and disable interrupts, 6 lower
+              the head current, 7 start a write) and reads the sector position: bits 1-5 the sector under the head, bit 0 low
+              for Sector True, bits 6 and 7 set, or $FF until the head is loaded and settled. Port $0A reads a sector's bytes
+              and takes those to write. With no drive selected the status and position read $FF.
+             </para>
+             <para>
+              The disk turns all the time, a sector every <see cref="F:Retrocore.Machines.Altair.AltairDiskTiming.SectorCycles"/>, so the controller works
+              out where the disk is from the cycle count. A sector's 137 bytes come one each
+              <see cref="F:Retrocore.Machines.Altair.AltairDiskTiming.ByteCycles"/>, each holding the data port until the next replaces it, which MITS's
+              two-bytes-a-pass read loops rely on; NRDA is asserted as each arrives and cleared by reading the port or by the
+              sector's end, and the port keeps the last byte until another comes. An image holds a sector's 137 bytes and
+              nothing of the gap after them, so nothing more comes until the next sector. A write takes the data port's value
+              each byte time from a handshake that ENWD asserts, and keeps it as the sector's next byte, whether or not the 8080
+              has sent a new one; the first 137 are the sector. After a write, head movement stays held off until the drive's
+              trim erase ends, <see cref="F:Retrocore.Machines.Altair.AltairDiskTiming.TrimEraseCycles"/> into the next sector.
+             </para>
+             <para>
+              The controller's sector interrupts are not modeled: its interrupt enable is kept, but nothing is requested, as
+              none of the software here uses them. Nor is the wait for the index hole after a drive is selected: the sector
+              position shows once the head has settled. Writes to a write-protected disk are lost, as the drive's write gate
+              would refuse them.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskController.Port">
+            <summary>
+             The controller's first port: drive select and status.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskController.MaximumDrives">
+            <summary>
+             The drives the controller can address.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskController.#ctor(System.Int32,System.Func{System.Boolean})">
+            <summary>
+             Builds the controller with its drives.
+            </summary>
+            <param name="drives">The drives, numbered from 0; at most <see cref="F:Retrocore.Machines.Altair.AltairDiskController.MaximumDrives"/>.</param>
+            <param name="interruptEnable">Reads the 8080's INTE, which the status register shows.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskController.Drives">
+            <summary>
+             Gets the drives.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskController.Selected">
+            <summary>
+             Gets the selected drive, or null.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskController.InterruptEnabled">
+            <summary>
+             Gets whether the controller's interrupts are enabled; they request nothing, as they are not modeled. Selecting
+             or deselecting a drive disables them.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskController.Writing">
+            <summary>
+             Gets whether the selected drive is writing a sector.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskController.IsBusy">
+            <summary>
+             Gets whether the selected disk is doing I/O or was accessed during the last revolution.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskController.Sector">
+            <summary>
+             Gets the sector under the heads, 0-31.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskController.Answers(System.Byte)">
+            <summary>
+             Gets whether a port is the controller's.
+            </summary>
+            <param name="port">The port's low byte.</param>
+            <returns>True for ports $08-$0A.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskController.Read(System.Byte)">
+            <summary>
+             Reads a port.
+            </summary>
+            <param name="port">The port, $08-$0A.</param>
+            <returns>The value.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskController.Peek(System.Byte)">
+            <summary>
+             Reads a port as a read would, without taking a byte: NRDA stays as it was, and the data register too.
+            </summary>
+            <param name="port">The port, $08-$0A.</param>
+            <returns>The value a read would return.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskController.Write(System.Byte,System.Byte)">
+            <summary>
+             Writes a port.
+            </summary>
+            <param name="port">The port, $08-$0A.</param>
+            <param name="value">The value.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskController.Tick">
+            <summary>
+             Advances one CPU cycle: the disk turns, and a write ends with its sector.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskController.Reset">
+            <summary>
+             RESET: the controller is cleared and its drive deselected, as the 8080's reset line clears it.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskController.Removed(Retrocore.Machines.Altair.AltairDiskDrive)">
+            <summary>
+             Takes a disk out of a drive the controller is using: the drive is no longer ready, so the controller lets go
+             of it. A write in progress keeps the bytes it has written over the start of its sector.
+            </summary>
+            <param name="drive">The drive.</param>
+        </member>
+        <member name="T:Retrocore.Machines.Altair.AltairDiskDrive">
+            <summary>
+             A Pertec FD-400 8-inch drive on the 88-DCDD: its head's track, whether it is loaded, and its step and settle
+             times.
+            </summary>
+            <remarks>
+             <para>
+              A step moves the head at once, but the status shows the move as the drive does: head movement is held off for
+              <see cref="F:Retrocore.Machines.Altair.AltairDiskTiming.StepCycles"/>, when track 0 also changes, then allowed for
+              <see cref="F:Retrocore.Machines.Altair.AltairDiskTiming.StepWindowCycles"/> so a seek can step again, then held off for
+              <see cref="F:Retrocore.Machines.Altair.AltairDiskTiming.SettleStepCycles"/>, until 43.5 ms after the step. The head is settled for
+              reading <see cref="F:Retrocore.Machines.Altair.AltairDiskTiming.HeadLoadCycles"/>, 50 ms, after a step or a head load. Selecting a drive
+              unloads its head, as the controller drops every drive signal first.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskDrive.#ctor(Retrocore.Machines.Altair.AltairDiskController,System.Int32)">
+            <summary>
+             Builds a drive.
+            </summary>
+            <param name="controller">The controller it is on.</param>
+            <param name="number">Its number, 0-15.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskDrive.Number">
+            <summary>
+             Gets the drive's number on the controller.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskDrive.Track">
+            <summary>
+             Gets the track the head is on, 0-76.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskDrive.HeadLoaded">
+            <summary>
+             Gets whether the head is loaded against the disk.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskDrive.Settled(System.UInt64)">
+            <summary>
+             Gets whether the head is loaded and has settled.
+            </summary>
+            <param name="cycle">The cycle count now.</param>
+            <returns>True once the head may read and write.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskDrive.MayStep(System.UInt64)">
+            <summary>
+             Gets whether the status allows a step.
+            </summary>
+            <param name="cycle">The cycle count now.</param>
+            <returns>True when head movement is allowed.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskDrive.AtTrackZero(System.UInt64)">
+            <summary>
+             Gets track 0 as the status shows it, which follows a step only once the step's first period ends.
+            </summary>
+            <param name="cycle">The cycle count now.</param>
+            <returns>True when the status shows track 0.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskDrive.Step(System.UInt64,System.Boolean)">
+            <summary>
+             Steps the head a track, as far as track 0 and track 76.
+            </summary>
+            <param name="cycle">The cycle count now.</param>
+            <param name="inward">Whether to step in, toward the higher tracks.</param>
+            <returns>True when the head moved to another track.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskDrive.Load(System.UInt64)">
+            <summary>
+             Loads the head, which settles <see cref="F:Retrocore.Machines.Altair.AltairDiskTiming.HeadLoadCycles"/> later.
+            </summary>
+            <param name="cycle">The cycle count now.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskDrive.Unload">
+            <summary>
+             Unloads the head.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskDrive.Selected(System.UInt64)">
+            <summary>
+             Readies the drive as the controller selects it: the head is unloaded and may be stepped.
+            </summary>
+            <param name="cycle">The cycle count now.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskDrive.Id">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskDrive.Kind">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskDrive.Info">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskDrive.Disk">
+            <summary>
+             Gets the disk in the drive, or null.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskDrive.Media">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskDrive.Retrocore#Media#IMediumSlot#Medium">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskDrive.MountGeneration">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskDrive.Activity">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairDiskDrive.Head">
+            <inheritdoc/>
+            <remarks>The FD-400's motor turns whenever the drive has power, so a disk in it is always turning.</remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskDrive.Insert(Retrocore.Media.Altair.AltairDisk,System.String,System.String,System.Boolean)">
+            <summary>
+             Puts a disk in the drive.
+            </summary>
+            <param name="disk">The disk.</param>
+            <param name="label">What the host calls it, such as its file's path.</param>
+            <param name="format">Its image format.</param>
+            <param name="changed">Whether it has changes its image lacks.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskDrive.Mount(Retrocore.Media.IMedium,System.String,System.String)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskDrive.Unmount">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskDrive.Eject">
+            <summary>
+             Takes the disk out. The controller lets go of the drive; a write in progress keeps the bytes it has written.
+            </summary>
+            <returns>The disk, or null when the drive was empty.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskDrive.SetWriteProtected(System.Boolean)">
+            <summary>
+             Sets the disk's write protection.
+            </summary>
+            <param name="writeProtected">Whether the drive may not write it.</param>
+            <exception cref="T:System.InvalidOperationException">The drive is empty.</exception>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairDiskDrive.Saved(System.String,System.String,System.Boolean)">
+            <inheritdoc/>
+        </member>
+        <member name="T:Retrocore.Machines.Altair.AltairDiskTiming">
+            <summary>
+             The 88-DCDD's and the Pertec FD-400's timing, in CPU cycles at 2 MHz (two cycles a microsecond).
+            </summary>
+            <remarks>
+             <para>
+              The figures are those Mike Douglas's FDC+ uses to reproduce MITS's controller (its firmware's
+              <c>altair-8in.s</c>): the disk turns at 360 RPM, a revolution of 32 hard sectors in 166.67 ms, and data passes
+              a bit every 4 µs, a byte every 32 µs. His "Disk IO Timing" note on MITS's read loops agrees on the byte time.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskTiming.SectorCycles">
+            <summary>
+             The cycles one sector takes to pass the head: 5.2085 ms, so 32 make a revolution of 166.67 ms.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskTiming.RevolutionCycles">
+            <summary>
+             The cycles a revolution takes.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskTiming.SectorTrueCycles">
+            <summary>
+             How long Sector True stays asserted after a sector's pulse: 32 µs.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskTiming.ReadClearCycles">
+            <summary>
+             How far into a sector a write enable still starts writing that sector: the controller ignores read data for
+             the first 212 µs, and a write it is told of in that time writes this sector. One told of later is forgotten at
+             <see cref="F:Retrocore.Machines.Altair.AltairDiskTiming.EndOfSectorCycles"/>, so only one after that writes the next sector.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskTiming.WriteClearCycles">
+            <summary>
+             When a write's first handshake comes: 388 µs into the sector, after zeros have been written over the start.
+             The controller writes one more byte of zeros while the 8080 sends its first byte, which is taken a byte time
+             later.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskTiming.FirstByteCycles">
+            <summary>
+             When a sector's first byte is ready to read: written a byte of zeros after <see cref="F:Retrocore.Machines.Altair.AltairDiskTiming.WriteClearCycles"/>, it
+             is assembled a byte time after it begins, 452 µs into the sector.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskTiming.ByteCycles">
+            <summary>
+             The cycles a byte takes: 32 µs.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskTiming.BitCycles">
+            <summary>
+             The cycles a bit takes: 4 µs.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskTiming.EndOfSectorCycles">
+            <summary>
+             When the controller ends a sector's reading or writing: about 200 µs past its data, 5.008 ms into it, as the
+             FDC+ counts it in 4 µs ticks.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskTiming.TrimEraseCycles">
+            <summary>
+             When, in the sector after a write, the drive's trim erase ends and head movement is allowed again: 452 µs.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskTiming.StepCycles">
+            <summary>
+             How long after a step the controller holds off head movement: 10.5 ms.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskTiming.StepWindowCycles">
+            <summary>
+             How long, after <see cref="F:Retrocore.Machines.Altair.AltairDiskTiming.StepCycles"/>, a further step is allowed before the head settles: 1 ms.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskTiming.SettleStepCycles">
+            <summary>
+             How long after that window movement is held off again, while the head settles: 32 ms.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairDiskTiming.HeadLoadCycles">
+            <summary>
+             How long after a head load, or a step, the head is loaded and settled for reading and writing: 50 ms.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Altair.AltairFrontPanel">
+            <summary>
+             The Altair's front panel: 16 switches, and the EXAMINE and DEPOSIT controls an operator keyed programs in with
+             while the machine was stopped.
+            </summary>
+            <remarks>
+             <para>
+              EXAMINE shows the byte at the address the switches set; EXAMINE NEXT the byte after the one shown. DEPOSIT stores
+              the low 8 switches at the address shown; DEPOSIT NEXT moves on and stores there. RUN, STOP, SINGLE STEP and RESET
+              are the machine's and the debugger's.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairFrontPanel.#ctor(Retrocore.Machines.Altair.AltairBus)">
+            <summary>
+             Connects the panel to the bus.
+            </summary>
+            <param name="bus">The bus.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairFrontPanel.Switches">
+            <summary>
+             Gets or sets the 16 address and data switches; a set bit is a switch up.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairFrontPanel.SenseSwitches">
+            <summary>
+             Gets the sense switches, the high 8 switches, which <c>IN $FF</c> reads.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairFrontPanel.Address">
+            <summary>
+             Gets the address the panel shows, as its address lights do while the machine is stopped.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairFrontPanel.Data">
+            <summary>
+             Gets the byte at <see cref="P:Retrocore.Machines.Altair.AltairFrontPanel.Address"/>, as the data lights show it.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairFrontPanel.Examine">
+            <summary>
+             EXAMINE: shows the byte at the address the switches set.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairFrontPanel.ExamineNext">
+            <summary>
+             EXAMINE NEXT: shows the next byte.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairFrontPanel.Deposit">
+            <summary>
+             DEPOSIT: stores the low 8 switches at the address shown. RAM takes it; elsewhere it is lost.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairFrontPanel.DepositNext">
+            <summary>
+             DEPOSIT NEXT: moves to the next address and stores the low 8 switches there.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Altair.AltairMachine">
+            <summary>
+             A MITS Altair 8800: the 8080 at 2 MHz, RAM, the 88-2SIO serial board with a terminal, and the front panel.
+            </summary>
+            <remarks>
+             <para>
+              The Altair has no ROM of its own: at power-on and RESET the 8080 starts at address 0, in whatever RAM holds, and
+              programs arrive through the front panel, the serial port, a disk or a loader. Boot PROMs, when fitted
+              (<see cref="T:Retrocore.Machines.Altair.AltairRoms"/>), answer their addresses in place of RAM. The 88-2SIO's interrupt requests drive the
+              8080's INT line; with no vectored interrupt board, the acknowledge reads $FF, which is <c>RST 7</c>.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.#ctor(Retrocore.Machines.Altair.AltairConfiguration,Retrocore.Machines.Altair.AltairRoms)">
+            <summary>
+             Builds a machine.
+            </summary>
+            <param name="configuration">Its boards and switches.</param>
+            <param name="roms">The boot PROMs fitted, or null for none.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.Roms">
+            <summary>
+             Gets the boot PROMs fitted.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.Configuration">
+            <summary>
+             Gets the configuration.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.Bus">
+            <summary>
+             Gets the bus.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.Processor">
+            <summary>
+             Gets the 8080.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.Terminal">
+            <summary>
+             Gets the terminal.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.FrontPanel">
+            <summary>
+             Gets the front panel.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.Devices">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.LastCycle">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.Reset">
+            <summary>
+             RESET, as the front panel's switch: the 8080 restarts at 0 and the 88-2SIO's ACIAs master reset. RAM keeps its
+             contents.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.StepCycle">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.Run(System.UInt64)">
+            <summary>
+             Runs a number of CPU cycles.
+            </summary>
+            <param name="cycles">The cycles.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.StepInstruction(System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMachine#AreaKind(System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMachineClock#Ticks">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMachineClock#TicksPerSecond">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMachineClock#ReferenceHertz">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMachineClock#CyclesWithin(System.UInt64,System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMachineLifecycle#Supported">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMachineLifecycle#Reset(Retrocore.Machines.ResetKind)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMachineLifecycle#AtResetEntry">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IKeyboard#MaximumCode">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IKeyboard#Type(System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IKeyboard#Pending">
+            <inheritdoc/>
+            <remarks>
+             <para>
+              Unknown: the terminal counts the keys it has yet to send, but not the one the serial board holds.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMemoryInspection#ReadArea(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMemoryInspection#WriteArea(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMemoryInspection#KindAt(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMemoryInspection#KindOf(System.Enum)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMemoryInspection#IsVideo(System.Enum)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMemoryInspection#CanPoke(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IMemoryInspection#Poke(System.UInt16,System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairMachine.Retrocore#Machines#IPortInspection#PeekPort(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="T:Retrocore.Machines.Altair.AltairMemoryArea">
+            <summary>
+             What backs an Altair address.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairMemoryArea.None">
+            <summary>
+             Nothing: the S-100 bus floats, and reads return $FF.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairMemoryArea.Ram">
+            <summary>
+             RAM.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairMemoryArea.Dbl">
+            <summary>
+             The disk boot loader PROM, DBL, at $FF00.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairMemoryArea.Mbl">
+            <summary>
+             The multi-boot loader PROM, MBL, at $FE00.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Altair.AltairRoms">
+            <summary>
+             The Altair's boot PROMs: MITS's disk boot loader (DBL) on a PROM board at $FF00, and its multi-boot loader (MBL),
+             which loads tapes, at $FE00. Either may be left out, as null or empty.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairRoms.PromSize">
+            <summary>
+             The size of each PROM.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairRoms.Dbl">
+            <summary>
+             Gets the DBL PROM's 256 bytes, a copy of those it was given, or empty without it.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairRoms.Mbl">
+            <summary>
+             Gets the MBL PROM's 256 bytes, a copy of those it was given, or empty without it.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Altair.AltairSio">
+            <summary>
+             A MITS 88-SIO serial board: one port, a UART with a transmit holding register ahead of its shift register, and
+             ready bits that are low when ready. The 88-ACR cassette interface is an 88-SIO with a modem for the tape.
+            </summary>
+            <remarks>
+             <para>
+              The board takes two ports: status and control at the even one, data at the odd one. Status bit 0 is low while a
+              received character waits, bit 7 is low while the transmitter can take a character, and bit 4 is high once a
+              character arrived before the last was read, and was lost; the other bits read 0. Reading the data takes the
+              character and clears bits 0 and 4.
+             </para>
+             <para>
+              Control bit 0 enables the input interrupt, which requests while a received character waits, and bit 1 the output
+              interrupt, which requests while the transmitter can take a character. RESET clears both. Unlike the 88-2SIO's
+              ACIAs, the UART needs no setting up: its format and baud rate are jumpers.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairSio.InputNotReady">
+            <summary>
+             Status bit 0, set while no received character waits: it goes low when one arrives.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairSio.Overflow">
+            <summary>
+             Status bit 4, set when a character was lost because the last was not read; unlike the ready bits, it is high
+             when it means something.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairSio.OutputNotReady">
+            <summary>
+             Status bit 7, set while the transmitter cannot take a character: it is low while it can.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairSio.#ctor(System.Byte,System.Int32)">
+            <summary>
+             Creates a board.
+            </summary>
+            <param name="port">The status port; data is the next one.</param>
+            <param name="cyclesPerCharacter">The CPU cycles one character takes at the board's baud rate.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairSio.Port">
+            <summary>
+             Gets the status port; data is the next one.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairSio.CyclesPerCharacter">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairSio.Transmitted">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairSio.Control">
+            <summary>
+             Gets the control register: bit 0 the input interrupt, bit 1 the output interrupt.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairSio.Status">
+            <summary>
+             Gets the status register as a read would return it.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairSio.Interrupt">
+            <summary>
+             Gets whether the board requests an interrupt.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairSio.CanReceive">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairSio.Answers(System.Byte)">
+            <summary>
+             Gets whether the board answers a port.
+            </summary>
+            <param name="port">The port's low byte.</param>
+            <returns>True for the status and data ports.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairSio.Read(System.Int32)">
+            <summary>
+             Reads a register: the status, or the received character, which clears its ready and overflow bits.
+            </summary>
+            <param name="register">0 status, 1 data.</param>
+            <returns>The value.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairSio.Peek(System.Int32)">
+            <summary>
+             Reads a register without side effects.
+            </summary>
+            <param name="register">0 status, 1 data.</param>
+            <returns>The value.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairSio.Write(System.Int32,System.Byte)">
+            <summary>
+             Writes a register: the control, or a character for the transmitter. A character written while the holding
+             register is full replaces the one waiting.
+            </summary>
+            <param name="register">0 control, 1 data.</param>
+            <param name="value">The value.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairSio.Receive(System.Byte)">
+            <inheritdoc/>
+            <remarks>A character that arrives before the last was read is lost, and sets the overflow bit.</remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairSio.Tick">
+            <summary>
+             Advances one CPU cycle: the shifting character leaves, and a waiting one moves into the idle shift register.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairSio.Reset">
+            <summary>
+             RESET: the interrupt enables clear. The UART keeps its registers, and a character shifting out still leaves.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Altair.AltairTerminal">
+            <summary>
+             The terminal on the 88-2SIO's first port, or on the 88-SIO: an 80-by-24 glass teletype that understands the Lear
+             Siegler ADM-3A's controls, the most common terminal on Altairs running BASIC and CP/M.
+            </summary>
+            <remarks>
+             <para>
+              Printable characters ($20-$7E) appear at the cursor, which wraps to the next line after the 80th column and
+              scrolls the screen at the bottom. The controls are the ADM-3A's: ^H left, ^J down, ^K up, ^L right, ^M to the
+              first column, ^Z clear and home, ^^ home, and ESC <c>=</c> row column, each plus $20, to place the cursor.
+              Bit 7 is ignored; other controls, ^I among them, do nothing, as on the ADM-3A.
+             </para>
+             <para>
+              Keys go out on the line one character time apart, and only into an empty receive register, so typing ahead or
+              pasting never overruns the ACIA.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairTerminal.Columns">
+            <summary>
+             Characters per line.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairTerminal.Rows">
+            <summary>
+             Lines on the screen.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairTerminal.LinesPerRow">
+            <summary>
+             Pixel rows per character row: eight for the character and two between rows.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairTerminal.PixelsPerCharacter">
+            <summary>
+             Pixels per character.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairTerminal.#ctor(Retrocore.Machines.Chips.ISerialLine)">
+            <summary>
+             Connects a terminal to a serial port: what it sends appears, and keys are its received characters.
+            </summary>
+            <param name="line">The serial port.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairTerminal.CursorRow">
+            <summary>
+             Gets the cursor's row.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairTerminal.CursorColumn">
+            <summary>
+             Gets the cursor's column.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairTerminal.Frames">
+            <summary>
+             Gets the frames shown, for the cursor's blink.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairTerminal.CycleInFrame">
+            <summary>
+             Gets the cycles into the current frame.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairTerminal.PendingKeys">
+            <summary>
+             Gets the number of keys typed but not yet sent.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairTerminal.Width">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairTerminal.Height">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairTerminal.CyclesPerFrame">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairTerminal.Line(System.Int32)">
+            <summary>
+             Gets a screen line's text.
+            </summary>
+            <param name="row">The row, 0-23.</param>
+            <returns>Its 80 characters.</returns>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairTerminal.UpperCase">
+            <summary>
+             Gets or sets whether typed lowercase letters go out as capitals, as a terminal's caps lock does, for software
+             such as Altair BASIC that takes only capitals.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairTerminal.Type(System.Byte)">
+            <summary>
+             Types a key: an ASCII character for the line.
+            </summary>
+            <param name="code">The character.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairTerminal.ClearScreen">
+            <summary>
+             Clears the screen and homes the cursor, as ^Z does.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairTerminal.Tick">
+            <summary>
+             Advances one CPU cycle: sends the next key when the line and the receive register are free, and counts
+             frames.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairTerminal.Reset">
+            <summary>
+             Forgets typed keys and any control sequence in progress; the screen stays, as a terminal is not reset with the
+             computer.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairTerminal.Print(System.Byte)">
+            <summary>
+             Shows a character the computer sent.
+            </summary>
+            <param name="value">The character; bit 7 is ignored.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairTerminal.Render(System.Span{System.Byte},System.Boolean)">
+            <inheritdoc/>
+        </member>
+        <member name="T:Retrocore.Machines.Altair.AltairTerminalFont">
+            <summary>
+             The terminal's characters: printable ASCII, $20 to $7F, 8 rows each, bit 7 leftmost.
+            </summary>
+            <remarks>
+             <para>
+              The patterns are the CoCo 3 GIME's 40- and 80-column characters, which MAME 0.289's <c>gime.cpp</c> lists
+              (BSD-3-Clause, copyright holders Nathan Woods), as <c>GimeCharacterSet</c> in Retrocore.Machines.Coco holds them:
+              an 8-by-8 ASCII set with lowercase descenders, much as the glass terminals of the Altair's day drew.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairTerminalFont.First">
+            <summary>
+             The first character the font holds.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Altair.AltairTerminalFont.Glyphs">
+            <summary>
+             Gets the 96 characters from <see cref="F:Retrocore.Machines.Altair.AltairTerminalFont.First"/>, 8 bytes each.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Altair.AltairTiming">
+            <summary>
+             The Altair's clocks.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairTiming.ClockHertz">
+            <summary>
+             The 8080's clock: 2 MHz, a 500 ns state.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Altair.AltairTiming.CyclesPerFrame">
+            <summary>
+             The CPU cycles in one 60 Hz terminal frame.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Altair.AltairTiming.CyclesPerCharacter(System.Int32)">
+            <summary>
+             Gets the CPU cycles one serial character takes at a baud rate: ten bits, a start bit, eight data bits and a
+             stop bit.
+            </summary>
+            <param name="baud">The baud rate.</param>
+            <returns>The cycles.</returns>
+        </member>
+    </members>
+</doc>

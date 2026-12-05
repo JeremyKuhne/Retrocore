@@ -1,0 +1,2957 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Retrocore.Machines.Trs80</name>
+    </assembly>
+    <members>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Bus">
+            <summary>
+             The Model I's memory map and port <c>$FF</c>.
+            </summary>
+            <remarks>
+             <para>
+              <c>$0000</c>-<c>$2FFF</c> is BASIC (Level I fills only <c>$0FFF</c>). With the Expansion Interface,
+              <c>$37E0</c> reads the interrupt latch (bit 7 the 40 Hz clock, which the read clears, and bit 6 the disk
+              controller) and writes select drives, <c>$37E8</c> is the printer and <c>$37EC</c>-<c>$37EF</c> the
+              disk controller. <c>$3800</c> is the keyboard, <c>$3C00</c> video RAM and <c>$4000</c> RAM.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Bus.CaptureState">
+            <summary>
+             Captures the bus's state: its RAM, the Expansion Interface's clock, and each chip's state.
+            </summary>
+            <returns>The snapshot.</returns>
+            <remarks>
+             <para>
+              The ROM is fixed and the printer's output stays sent, so neither is captured.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Bus.RestoreState(Retrocore.Machines.Trs80.Trs80Bus.Snapshot)">
+            <summary>
+             Restores a state from <see cref="M:Retrocore.Machines.Trs80.Trs80Bus.CaptureState"/>.
+            </summary>
+            <param name="snapshot">The snapshot.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Bus.#ctor(Retrocore.Machines.Trs80.Trs80Configuration,Retrocore.Machines.Trs80.Trs80Roms)">
+            <summary>
+             Creates the bus.
+            </summary>
+            <param name="configuration">The machine's options.</param>
+            <param name="roms">BASIC and the character generator.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Bus.HasDiskController">
+            <summary>
+             Gets whether the Expansion Interface has its disk controller.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Bus.Keyboard">
+            <summary>
+             Gets the keyboard.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Bus.Video">
+            <summary>
+             Gets the video.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Bus.Cassette">
+            <summary>
+             Gets the cassette interface.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Bus.Disks">
+            <summary>
+             Gets the disk controller and drives.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Bus.Printer">
+            <summary>
+             Gets the printer, which takes a write to <c>$37E8</c>-<c>$37EB</c> with the Expansion Interface.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Bus.InterruptRequested">
+            <summary>
+             Gets whether the Expansion Interface requests an interrupt: its clock or the disk controller.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Bus.Read(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Bus.Write(System.UInt16,System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Bus.In(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Bus.Out(System.UInt16,System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Bus.Peek(System.UInt16)">
+            <summary>
+             Reads without side effects, for the debugger.
+            </summary>
+            <param name="address">The address.</param>
+            <returns>The byte a read would return.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Bus.Area(System.UInt16)">
+            <summary>
+             Gets the region an address is in.
+            </summary>
+            <param name="address">The address.</param>
+            <returns>The region.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Bus.Tick">
+            <summary>
+             Advances the devices one T-state.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Bus.Snapshot">
+            <summary>
+             The bus's state, a copy of its RAM, and its chips' states.
+            </summary>
+            <param name="State">The Expansion Interface's clock.</param>
+            <param name="Ram">The RAM.</param>
+            <param name="Video">The video's state.</param>
+            <param name="Keyboard">The keyboard's state.</param>
+            <param name="Cassette">The cassette interface's state.</param>
+            <param name="Disks">The disk controller's state.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Bus.Snapshot.#ctor(Retrocore.Machines.Trs80.Trs80Bus.State,System.Byte[],Retrocore.Machines.Trs80.Trs80Video.Snapshot,Retrocore.Machines.Trs80.Trs80Keyboard.Snapshot,Retrocore.Machines.Trs80.Trs80Cassette.Snapshot,Retrocore.Machines.Chips.WesternDigitalFloppyDiskController.Snapshot)">
+            <summary>
+             The bus's state, a copy of its RAM, and its chips' states.
+            </summary>
+            <param name="State">The Expansion Interface's clock.</param>
+            <param name="Ram">The RAM.</param>
+            <param name="Video">The video's state.</param>
+            <param name="Keyboard">The keyboard's state.</param>
+            <param name="Cassette">The cassette interface's state.</param>
+            <param name="Disks">The disk controller's state.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Bus.Snapshot.State">
+            <summary>The Expansion Interface's clock.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Bus.Snapshot.Ram">
+            <summary>The RAM.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Bus.Snapshot.Video">
+            <summary>The video's state.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Bus.Snapshot.Keyboard">
+            <summary>The keyboard's state.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Bus.Snapshot.Cassette">
+            <summary>The cassette interface's state.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Bus.Snapshot.Disks">
+            <summary>The disk controller's state.</summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Bus.State">
+            <summary>
+             The Expansion Interface's real-time clock.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Bus.State.Tick">
+            <summary>
+             The cycles since the clock's last tick.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Bus.State.Clock">
+            <summary>
+             Whether the clock's interrupt is latched.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Cassette">
+            <summary>
+             The cassette interface: port <c>$FF</c> drives the output, the motor relay and the input latch.
+            </summary>
+            <remarks>
+             <para>
+              Each bit is a cell starting with a clock pulse; a 1 adds a data pulse half a cell later. A cell is 2 ms at
+              Level II's 500 baud and 4 ms at Level I's 250. Playing sets the input latch at each pulse, which reading
+              port <c>$FF</c> bit 7 shows and writing the port clears. Recording times the pulses the program writes
+              (output going positive) and turns them back into bytes, aligned so the <c>$A5</c> sync byte after the
+              leader starts a byte.
+             </para>
+             <para>
+              The Model III's and 4's interface also plays and records 1500 baud tapes (<see cref="T:Retrocore.Machines.Trs80.Trs80HighSpeedTape"/>):
+              a tape that opens with the 1500 baud leader plays at that speed, and a recording holding a 1500 baud leader
+              and sync byte is saved as one.
+             </para>
+             <para>
+              A recording holds its bits until the motor stops, then packs them into bytes. Meanwhile the tape counts each bit
+              heard as a change, and its snapshot takes the bytes they make so far (<see cref="M:Retrocore.Machines.Trs80.Trs80Cassette.Buffered"/>) without stopping.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.CaptureState">
+            <summary>
+             Captures the cassette interface's state: the motor, the latch and the level written, where playback is on the
+             tape, and the bits a recording has heard but not yet written to it.
+            </summary>
+            <returns>The snapshot.</returns>
+            <exception cref="T:System.NotSupportedException">
+             The interface has a 1500 baud circuit, which it does not capture.
+            </exception>
+            <remarks>
+             <para>
+              The tape itself is the drive's medium: a restore needs the same tape, unchanged, which also means the same
+              mode, as the drive's playing, recording and ejecting each change its mount generation. The Model I's
+              interface has no 1500 baud circuit, so its capture never throws.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.RestoreState(Retrocore.Machines.Trs80.Trs80Cassette.Snapshot)">
+            <summary>
+             Restores a state from <see cref="M:Retrocore.Machines.Trs80.Trs80Cassette.CaptureState"/>.
+            </summary>
+            <param name="snapshot">The snapshot.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.#ctor(System.Int32,System.Int32,System.Boolean)">
+            <summary>
+             Creates the interface.
+            </summary>
+            <param name="baud">500 for Level II, 250 for Level I.</param>
+            <param name="clockHertz">The rate <see cref="M:Retrocore.Machines.Trs80.Trs80Cassette.Tick"/> is called at: the Model I's Z80 clock by default.</param>
+            <param name="highSpeed">
+             Whether the interface also plays and records 1500 baud tapes, as the Model III's does.
+            </param>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Cassette.Level">
+            <summary>
+             Gets the 1500 baud signal's level, which port <c>$FF</c> bit 0 reads: true while high.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Cassette.Rose">
+            <summary>
+             Gets whether the 1500 baud signal has risen since <see cref="M:Retrocore.Machines.Trs80.Trs80Cassette.TakeEdges"/>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Cassette.Fell">
+            <summary>
+             Gets whether the 1500 baud signal has fallen since <see cref="M:Retrocore.Machines.Trs80.Trs80Cassette.TakeEdges"/>.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.TakeEdges">
+            <summary>
+             Clears the 1500 baud edges seen.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Cassette.Latch">
+            <summary>
+             Gets whether the input latch holds a pulse the program has not cleared.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Cassette.MotorOn">
+            <summary>
+             Gets whether the motor relay is closed.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Cassette.CellCycles">
+            <summary>
+             Gets the T-states of one bit cell.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.Play(Retrocore.Media.Trs80.CassetteImage)">
+            <summary>
+             Loads a tape to play from the start; the motor moves it.
+            </summary>
+            <param name="tape">The tape.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.Record(Retrocore.Media.Trs80.CassetteImage)">
+            <summary>
+             Loads a tape to record onto, appending what the program writes while the motor runs.
+            </summary>
+            <param name="tape">The tape.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.Stop">
+            <summary>
+             Stops the deck, finishing a recording, and ejects the tape.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Cassette.Mode">
+            <summary>
+             Gets the transport's mode.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Cassette.Position">
+            <summary>
+             Gets the bytes played, or for a recording the whole bytes recorded so far.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Cassette.Length">
+            <summary>
+             Gets the tape's bytes: its length when playing, and when recording what is recorded, counting the bits
+             not yet saved.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Cassette.AtEnd">
+            <summary>
+             Gets whether a playing tape has run out.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.TrySkip(System.Int32,System.Int32)">
+            <summary>
+             Moves a playing 500 or 250 baud tape's head from the end of one byte to the end of a later one, keeping where it
+             is in the bit cell, as if the bytes between had played. The head must be in the last cell of the byte before
+             <paramref name="from"/> with its data pulse past and read, or between that cell and the next.
+            </summary>
+            <param name="from">The byte the head would play next.</param>
+            <param name="to">The later byte it is to play next instead, before the tape's end.</param>
+            <returns>Whether the head was moved.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.Read">
+            <summary>
+             Reads port <c>$FF</c>: bit 7 is the input latch.
+            </summary>
+            <returns>The port's value.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.Write(System.Byte)">
+            <summary>
+             Writes port <c>$FF</c>: bits 0-1 the output level, bit 2 the motor; any write clears the input latch.
+            </summary>
+            <param name="value">The value.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.SetMotor(System.Boolean)">
+            <summary>
+             Opens or closes the motor relay, which the Model III and 4 drive from port <c>$EC</c>.
+            </summary>
+            <param name="motor">Whether the motor runs.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.WriteLevel(System.Byte)">
+            <summary>
+             Writes the output level from bits 0-1, clearing the input latch, as port <c>$FF</c> does.
+            </summary>
+            <param name="value">The value.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.Tick">
+            <summary>
+             Advances the tape one T-state.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.Buffered">
+            <inheritdoc/>
+            <remarks>
+             <para>
+              The bytes are those <see cref="M:Retrocore.Machines.Trs80.Trs80Cassette.Stop"/> or the motor stopping would append now: the cell under way counts as a
+              bit, and a 1500 baud recording's leader and sync byte make it 1500 baud.
+             </para>
+            </remarks>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Cassette.Snapshot">
+            <summary>
+             The cassette interface's state, its tape and the bits recorded but not yet written.
+            </summary>
+            <param name="State">The signals and place on the tape.</param>
+            <param name="Tape">The tape, which the drive's mark keeps unchanged.</param>
+            <param name="Bits">The bits recorded but not yet written to the tape.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Cassette.Snapshot.#ctor(Retrocore.Machines.Trs80.Trs80Cassette.State,Retrocore.Media.Trs80.CassetteImage,System.Boolean[])">
+            <summary>
+             The cassette interface's state, its tape and the bits recorded but not yet written.
+            </summary>
+            <param name="State">The signals and place on the tape.</param>
+            <param name="Tape">The tape, which the drive's mark keeps unchanged.</param>
+            <param name="Bits">The bits recorded but not yet written to the tape.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Cassette.Snapshot.State">
+            <summary>The signals and place on the tape.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Cassette.Snapshot.Tape">
+            <summary>The tape, which the drive's mark keeps unchanged.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Cassette.Snapshot.Bits">
+            <summary>The bits recorded but not yet written to the tape.</summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Cassette.State">
+            <summary>
+             The cassette interface's signals and its place on the tape.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Cassette.State.MotorOn">
+            <summary>
+             Whether the motor relay is closed.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Cassette.State.Recording">
+            <summary>
+             Whether the tape is recording.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Cassette.State.Latch">
+            <summary>
+             Whether a pulse is latched for the CPU to read.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Cassette.State.OutputLevel">
+            <summary>
+             The level last written to the cassette port.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Cassette.State.Time">
+            <summary>
+             The cycles since power-on.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Cassette.State.Byte">
+            <summary>
+             The byte under the head.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Cassette.State.Bit">
+            <summary>
+             The bit under the head.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Cassette.State.CellStart">
+            <summary>
+             The cycle the current cell started, or -1 between cells.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Cassette.State.DataPending">
+            <summary>
+             Whether the current cell's data pulse is still to come.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Cassette.State.LastClock">
+            <summary>
+             The cycle of the recording's last clock pulse, or -1.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Cassette.State.CellHasData">
+            <summary>
+             Whether the recording's current cell has had its data pulse.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80CassetteDrive">
+            <summary>
+             The cassette recorder on the cassette port.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80CassetteDrive.#ctor(Retrocore.Machines.Trs80.Trs80Cassette,System.Int32,System.String,System.String,System.Boolean,System.Boolean)">
+            <summary>
+             Creates the drive.
+            </summary>
+            <param name="cassette">The cassette interface.</param>
+            <param name="baud">The ROM's rate: 500 for Level II, 250 for Level I.</param>
+            <param name="motorPort">Where the motor relay is driven.</param>
+            <param name="rom">The ROM, as a warning names it, such as <c>Level II</c> or <c>the Model 4's ROM</c>.</param>
+            <param name="romSwitches">Whether the machine's launch can switch it to the other Level's ROM.</param>
+            <param name="highSpeed">
+             Whether the ROM also plays and records 1500 baud tapes, as the Model III's and Model 4's do.
+            </param>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80CassetteDrive.Id">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80CassetteDrive.Kind">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80CassetteDrive.Info">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80CassetteDrive.Tape">
+            <summary>
+             Gets the tape, or null.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80CassetteDrive.Media">
+            <inheritdoc/>
+            <remarks>
+             A tape that plays is protected; one that records has changed once the recorder hears a bit, until it is saved.
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80CassetteDrive.Contents">
+            <summary>
+             Gets what the tape in the deck holds, as its first recording says; unknown for a recording or no tape.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80CassetteDrive.Activity">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80CassetteDrive.Transport">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80CassetteDrive.CellCycles">
+            <summary>
+             Gets the T-states of one of a 500 or 250 baud tape's bit cells.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80CassetteDrive.TrySkip(System.Int32,System.Int32)">
+            <inheritdoc cref="M:Retrocore.Machines.Trs80.Trs80Cassette.TrySkip(System.Int32,System.Int32)"/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80CassetteDrive.Play(Retrocore.Media.Trs80.CassetteImage,System.String)">
+            <summary>
+             Loads a tape to play from the start.
+            </summary>
+            <param name="tape">The tape.</param>
+            <param name="label">What the host calls it, such as its image's path.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80CassetteDrive.Record(Retrocore.Media.Trs80.CassetteImage,System.String)">
+            <summary>
+             Loads a tape to record onto, appending what the machine records.
+            </summary>
+            <param name="tape">The tape, which receives what the machine records.</param>
+            <param name="label">What the host calls it, such as the path it will be saved to.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80CassetteDrive.Eject">
+            <summary>
+             Stops the deck, finishing a recording, and ejects the tape.
+            </summary>
+            <returns>The tape, or null when the deck was empty.</returns>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80CassetteDrive.Retrocore#Media#IMediumSlot#Medium">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80CassetteDrive.MountGeneration">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80CassetteDrive.Saved(System.String,System.String,System.Boolean)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80CassetteDrive.Mount(Retrocore.Media.IMedium,System.String,System.String)">
+            <inheritdoc/>
+            <remarks>
+             <para>
+              The tape plays from its start, as a recording put back from the recovery journal or for Undo is there for
+              <c>CLOAD</c>; it keeps its changes until it is saved.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80CassetteDrive.Unmount">
+            <inheritdoc/>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Configuration">
+            <summary>
+             How a Model I is built: its ROM, memory and the options fitted to it.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Configuration.Rom">
+            <summary>
+             Gets the BASIC in ROM.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Configuration.RamKilobytes">
+            <summary>
+             Gets the RAM in kilobytes from <c>$4000</c>: 4 or 16 in the keyboard unit, 32 or 48 with the Expansion
+             Interface.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Configuration.ExpansionInterface">
+            <summary>
+             Gets whether the Expansion Interface is attached, with the 40 Hz clock, the disk controller and the
+             printer port. More than 16K of RAM needs it.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Configuration.DiskController">
+            <summary>
+             Gets whether the Expansion Interface has its disk controller. Without one, <c>$37EC</c> reads
+             <c>$FF</c> and Level II starts BASIC instead of waiting for a disk.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Configuration.LowercaseModification">
+            <summary>
+             Gets whether the lowercase modification adds the seventh video RAM bit and a lowercase character set.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Configuration.VideoSnow">
+            <summary>
+             Gets whether the scanned picture shows "snow": a character the beam draws while the CPU reads or writes
+             video RAM shows the CPU's byte for that scanline, as on a Model I without a snow fix.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Configuration.Doubler">
+            <summary>
+             Gets the double-density adapter fitted to the disk controller.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Configuration.Validate">
+            <summary>
+             Checks the configuration.
+            </summary>
+            <exception cref="T:System.ArgumentException">The RAM size is not one a Model I has, or needs the interface.</exception>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Doubler">
+            <summary>
+             A double-density adapter for the Expansion Interface's disk controller. Each adds a WD1791, hardwired to double
+             density, beside the FD1771.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Doubler.None">
+            <summary>
+             The FD1771 alone: single density only.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Doubler.Percom">
+            <summary>
+             A Percom doubler: writing <c>$FE</c> to the command register selects the FD1771 for single density, and
+             <c>$FF</c> the WD1791 for double density.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Doubler.Tandy">
+            <summary>
+             The Radio Shack doubler: writing <c>$A0</c> to the sector register selects the FD1771, and <c>$80</c> the
+             WD1791. Its side select (<c>$40</c>, <c>$60</c>) and precompensation (<c>$C0</c>, <c>$E0</c>) values change
+             nothing the disk sees.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Doubler.Both">
+            <summary>
+             Both doublers' selects, so that software written for either finds its doubler, as xtrs does by default.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80HighSpeedTape">
+            <summary>
+             The Model III's and Model 4's 1500 baud tape signal: playing a tape's bytes as the signal, and turning a recorded
+             signal back into bytes.
+            </summary>
+            <remarks>
+             <para>
+              Each bit is one cycle of a square wave, high then low: a short cycle for a 1 and a long one for a 0, as the
+              ROM's <c>BITOUT</c> writes them, about 380 and 770 T-states a half at 2.03 MHz. A recording opens with a leader of
+              <c>$55</c> bytes and a <c>$7F</c> sync byte, written without start bits; each byte after them has a 0 start bit.
+              A tape image keeps the bytes only, the start bits implied, as the usual high-speed CAS images do; a tape holding
+              more than one recording has each one's leader and sync byte in turn. Playing one
+              ends with one more short cycle, so the reader has an edge after the last bit to time it by.
+             </para>
+             <para>
+              The ROM's reader times the cycles between edges of one kind, which interrupt it, and reads the level to tell a
+              real edge from a glitch.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80HighSpeedTape.OneHalf">
+            <summary>
+             T-states of each half of a 1's cycle.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80HighSpeedTape.ZeroHalf">
+            <summary>
+             T-states of each half of a 0's cycle.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80HighSpeedTape.Leader">
+            <summary>
+             The leader's byte.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80HighSpeedTape.Sync">
+            <summary>
+             The sync byte after the leader.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80HighSpeedTape.IsHighSpeed(System.Collections.Generic.IReadOnlyList{System.Byte})">
+            <summary>
+             Gets whether a tape's bytes are a 1500 baud recording: they open with its leader, where a 500 baud one opens
+             with zeros.
+            </summary>
+            <param name="bytes">The tape's bytes.</param>
+            <returns>Whether it plays at 1500 baud.</returns>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80HighSpeedTape.Level">
+            <summary>
+             Gets the signal's level: true while high.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80HighSpeedTape.Rose">
+            <summary>
+             Gets whether the signal has risen since the last <see cref="M:Retrocore.Machines.Trs80.Trs80HighSpeedTape.TakeEdges"/>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80HighSpeedTape.Fell">
+            <summary>
+             Gets whether the signal has fallen since the last <see cref="M:Retrocore.Machines.Trs80.Trs80HighSpeedTape.TakeEdges"/>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80HighSpeedTape.Position">
+            <summary>
+             Gets the bytes played.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80HighSpeedTape.AtEnd">
+            <summary>
+             Gets whether the tape has run out.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80HighSpeedTape.Play(System.Collections.Generic.IReadOnlyList{System.Byte})">
+            <summary>
+             Starts playing a tape from its beginning.
+            </summary>
+            <param name="bytes">The tape's bytes.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80HighSpeedTape.TakeEdges">
+            <summary>
+             Clears the edges seen.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80HighSpeedTape.Tick">
+            <summary>
+             Advances the playing tape one T-state.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80HighSpeedTape.RecordRise(System.Int64)">
+            <summary>
+             Notes the recorded signal rising.
+            </summary>
+            <param name="time">The T-state.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80HighSpeedTape.RecordFall(System.Int64)">
+            <summary>
+             Notes the recorded signal falling, which ends a bit's high half.
+            </summary>
+            <param name="time">The T-state.</param>
+            <returns>Whether the high half was a bit's, which the recording holds.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80HighSpeedTape.TakeRecording">
+            <summary>
+             Turns the recorded signal into a tape's bytes, and forgets it.
+            </summary>
+            <returns>The bytes, or null when the signal holds no 1500 baud leader and sync byte.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80HighSpeedTape.Recorded">
+            <summary>
+             Gets the bytes the recorded signal makes so far, as <see cref="M:Retrocore.Machines.Trs80.Trs80HighSpeedTape.TakeRecording"/> would, keeping it.
+            </summary>
+            <returns>The bytes, or null when the signal holds no 1500 baud leader and sync byte yet.</returns>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Key">
+            <summary>
+             A Model I, III or 4 key, numbered by its place in the keyboard matrix: row times eight plus the data bit.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.At">
+            <summary>
+             @ (row 0, bit 0).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.A">
+            <summary>
+             A (row 0, bit 1).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.B">
+            <summary>
+             B (row 0, bit 2).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.C">
+            <summary>
+             C (row 0, bit 3).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.D">
+            <summary>
+             D (row 0, bit 4).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.E">
+            <summary>
+             E (row 0, bit 5).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.F">
+            <summary>
+             F (row 0, bit 6).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.G">
+            <summary>
+             G (row 0, bit 7).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.H">
+            <summary>
+             H (row 1, bit 0).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.I">
+            <summary>
+             I (row 1, bit 1).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.J">
+            <summary>
+             J (row 1, bit 2).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.K">
+            <summary>
+             K (row 1, bit 3).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.L">
+            <summary>
+             L (row 1, bit 4).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.M">
+            <summary>
+             M (row 1, bit 5).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.N">
+            <summary>
+             N (row 1, bit 6).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.O">
+            <summary>
+             O (row 1, bit 7).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.P">
+            <summary>
+             P (row 2, bit 0).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Q">
+            <summary>
+             Q (row 2, bit 1).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.R">
+            <summary>
+             R (row 2, bit 2).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.S">
+            <summary>
+             S (row 2, bit 3).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.T">
+            <summary>
+             T (row 2, bit 4).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.U">
+            <summary>
+             U (row 2, bit 5).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.V">
+            <summary>
+             V (row 2, bit 6).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.W">
+            <summary>
+             W (row 2, bit 7).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.X">
+            <summary>
+             X (row 3, bit 0).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Y">
+            <summary>
+             Y (row 3, bit 1).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Z">
+            <summary>
+             Z (row 3, bit 2).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.D0">
+            <summary>
+             0 (row 4, bit 0).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.D1">
+            <summary>
+             1 (row 4, bit 1).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.D2">
+            <summary>
+             2 (row 4, bit 2).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.D3">
+            <summary>
+             3 (row 4, bit 3).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.D4">
+            <summary>
+             4 (row 4, bit 4).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.D5">
+            <summary>
+             5 (row 4, bit 5).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.D6">
+            <summary>
+             6 (row 4, bit 6).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.D7">
+            <summary>
+             7 (row 4, bit 7).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.D8">
+            <summary>
+             8 (row 5, bit 0).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.D9">
+            <summary>
+             9 (row 5, bit 1).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Colon">
+            <summary>
+             : and * (row 5, bit 2).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Semicolon">
+            <summary>
+             ; and + (row 5, bit 3).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Comma">
+            <summary>
+             , and &lt; (row 5, bit 4).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Minus">
+            <summary>
+             - and = (row 5, bit 5).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Period">
+            <summary>
+             . and &gt; (row 5, bit 6).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Slash">
+            <summary>
+             / and ? (row 5, bit 7).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Enter">
+            <summary>
+             ENTER (row 6, bit 0).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Clear">
+            <summary>
+             CLEAR (row 6, bit 1).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Break">
+            <summary>
+             BREAK (row 6, bit 2).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Up">
+            <summary>
+             the up arrow (row 6, bit 3).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Down">
+            <summary>
+             the down arrow (row 6, bit 4).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Left">
+            <summary>
+             the left arrow (row 6, bit 5).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Right">
+            <summary>
+             the right arrow (row 6, bit 6).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Space">
+            <summary>
+             the space bar (row 6, bit 7).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Shift">
+            <summary>
+             either SHIFT (row 7, bit 0); on a Model III or 4, the left SHIFT.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.RightShift">
+            <summary>
+             the right SHIFT of a Model III or 4 (row 7, bit 1).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Control">
+            <summary>
+             CTRL, on a Model 4 (row 7, bit 2).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.Caps">
+            <summary>
+             CAPS, on a Model 4 (row 7, bit 3).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.F1">
+            <summary>
+             F1, on a Model 4 (row 7, bit 4).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.F2">
+            <summary>
+             F2, on a Model 4 (row 7, bit 5).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Key.F3">
+            <summary>
+             F3, on a Model 4 (row 7, bit 6).
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Keyboard">
+            <summary>
+             The keyboard: an 8x8 matrix read at <c>$3800</c>-<c>$3BFF</c>, where address bits 0-7 select rows and a
+             read returns the pressed keys of the selected rows ORed together.
+            </summary>
+            <remarks>
+             <para>
+              Typed characters queue as key presses held long enough for BASIC's scan and debounce, then released.
+             </para>
+             <para>
+              Letters are typed as the ROM's keyboard driver reads them (<see cref="T:Retrocore.Machines.Trs80.Trs80TypedLetters"/>). Level II on the
+              Model I reads a letter alone as uppercase and with shift as lowercase. The Model III's and Model 4's Level II
+              ROM and their DOSes read shift and a letter as uppercase whatever the state of caps lock (shift lock), and the
+              letter alone as lowercase only while caps lock is off, so there an uppercase letter is its key with shift and a
+              lowercase letter its key alone, as MAME types them; with caps lock on, a lowercase letter comes out in
+              uppercase, as no key then gives lowercase. Level I reads shift and a letter as its control code, so there every
+              letter is its key alone.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Keyboard.CaptureState">
+            <summary>
+             Captures the keyboard's state: the keys down, the typed key held or released, and the keys still to type.
+            </summary>
+            <returns>The snapshot.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Keyboard.RestoreState(Retrocore.Machines.Trs80.Trs80Keyboard.Snapshot)">
+            <summary>
+             Restores a state from <see cref="M:Retrocore.Machines.Trs80.Trs80Keyboard.CaptureState"/>.
+            </summary>
+            <param name="snapshot">The snapshot.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Keyboard.#ctor(System.Int32,Retrocore.Machines.Trs80.Trs80TypedLetters)">
+            <summary>
+             Creates the keyboard.
+            </summary>
+            <param name="clockHertz">The rate <see cref="M:Retrocore.Machines.Trs80.Trs80Keyboard.Tick"/> is called at: the Model I's Z80 clock by default.</param>
+            <param name="letters">How a letter's key is pressed: Level II on the Model I's way by default.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Keyboard.Set(Retrocore.Machines.Trs80.Trs80Key,System.Boolean)">
+            <summary>
+             Presses or releases a key.
+            </summary>
+            <param name="key">The key.</param>
+            <param name="pressed">Whether it is down.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Keyboard.IsPressed(Retrocore.Machines.Trs80.Trs80Key)">
+            <summary>
+             Gets whether a key is down.
+            </summary>
+            <param name="key">The key.</param>
+            <returns>Whether it is pressed.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Keyboard.Type(System.Byte)">
+            <summary>
+             Queues a typed character: ASCII, with 13 Enter, 8 left, 9 right, 10 down, 11 up, 31 Clear and 1 Break. A
+             letter's case decides whether shift is pressed, as the keyboard was created to type it.
+            </summary>
+            <param name="code">The character.</param>
+            <returns>Whether the keyboard has a key for it.</returns>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Keyboard.IsTyping">
+            <summary>
+             Gets whether typed characters are still being pressed.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Keyboard.Read(System.UInt16)">
+            <summary>
+             Reads the rows the address selects.
+            </summary>
+            <param name="address">The address, whose low byte selects rows.</param>
+            <returns>The pressed keys of those rows.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Keyboard.Tick">
+            <summary>
+             Advances typing by one T-state.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Keyboard.Snapshot">
+            <summary>
+             The keyboard's state and the keys still to type.
+            </summary>
+            <param name="State">The matrix and typing.</param>
+            <param name="Typed">The keys still to type, in order.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Keyboard.Snapshot.#ctor(Retrocore.Machines.Trs80.Trs80Keyboard.State,System.ValueTuple{Retrocore.Machines.Trs80.Trs80Key,System.Boolean}[])">
+            <summary>
+             The keyboard's state and the keys still to type.
+            </summary>
+            <param name="State">The matrix and typing.</param>
+            <param name="Typed">The keys still to type, in order.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Keyboard.Snapshot.State">
+            <summary>The matrix and typing.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Keyboard.Snapshot.Typed">
+            <summary>The keys still to type, in order.</summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Keyboard.State">
+            <summary>
+             The keyboard's matrix and typing.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Keyboard.State.Rows">
+            <summary>
+             The matrix's eight rows, row 0 in the low byte.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Keyboard.State.Remaining">
+            <summary>
+             The cycles left holding or releasing the typed key.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Keyboard.State.Typing">
+            <summary>
+             Whether a typed key is held.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Keyboard.State.TypingKey">
+            <summary>
+             The typed key held.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Keyboard.State.TypingShift">
+            <summary>
+             Whether SHIFT is held with it.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Machine">
+            <summary>
+             A caller-clocked TRS-80 Model I, independent of UI and debugger protocols.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Capture">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Restore(Retrocore.Machines.MachineState)">
+            <inheritdoc/>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Machine.Captured">
+            <summary>
+             A Model I's state: the Z80, the bus with its RAM and chips, the reset button, and what each drive held.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Captured.#ctor(Retrocore.Machines.Trs80.Trs80Machine)">
+            <summary>
+             Captures a Model I's state.
+            </summary>
+            <param name="machine">The machine.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Captured.Processor">
+            <summary>
+             Gets the Z80's state.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Captured.Bus">
+            <summary>
+             Gets the bus's state, with its RAM and chips.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Captured.ResetHeld">
+            <summary>
+             Gets the T-states the reset button still holds NMI low.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Captured.Media">
+            <summary>
+             Gets what each drive held: the cassette, then the floppy drives.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Captured.From(Retrocore.Machines.MachineState,Retrocore.Machines.Trs80.Trs80Machine)">
+            <summary>
+             Gets a state as a Model I's, checking that it came from this machine.
+            </summary>
+            <param name="state">The state to restore.</param>
+            <param name="machine">The machine restoring it.</param>
+            <returns>The state.</returns>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Machine.ResetHandler">
+            <summary>
+             The Z80's non-maskable interrupt handler, where the reset button sends it.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.#ctor(Retrocore.Machines.Trs80.Trs80Configuration,Retrocore.Machines.Trs80.Trs80Roms)">
+            <summary>
+             Constructs a machine and resets it.
+            </summary>
+            <param name="configuration">The ROM, memory and options.</param>
+            <param name="roms">Caller-supplied BASIC and character generator.</param>
+            <exception cref="T:System.ArgumentException">The configuration is invalid, or BASIC does not match it.</exception>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Cassette">
+            <summary>
+             Gets the cassette recorder.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Drives">
+            <summary>
+             Gets the floppy drives, or none without the disk controller.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Devices">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Configuration">
+            <summary>
+             Gets the configuration.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Bus">
+            <summary>
+             Gets the memory and devices.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Processor">
+            <summary>
+             Gets the Z80.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.StepCycle">
+            <summary>
+             Advances the machine one T-state; <see cref="P:Retrocore.Machines.Trs80.Trs80Machine.LastCycle"/> then describes the CPU's bus activity.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.LastCycle">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Reset">
+            <summary>
+             Presses the reset button, which raises the Z80's non-maskable interrupt rather than its RESET line. The
+             Level II ROM's handler at <see cref="F:Retrocore.Machines.Trs80.Trs80Machine.ResetHandler"/> boots a disk when the Expansion Interface's controller
+             answers, and otherwise restarts BASIC, keeping the program in memory.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Run(System.UInt64)">
+            <summary>
+             Runs an exact number of T-states.
+            </summary>
+            <param name="cycles">The T-states.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.StepInstruction(System.Int32)">
+            <summary>
+             Finishes the current instruction, or runs one, within a T-state limit. HALT waits unless the combined
+             input pins or a latched NMI can wake it; interrupt entry starts only at an instruction boundary.
+            </summary>
+            <param name="maximumCycles">The most T-states to run.</param>
+            <returns>Why it stopped and the T-states it ran.</returns>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachine#Id">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachine#Cpu">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachine#Video">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachine#MemoryAreas">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachine#Peek(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachine#MemoryArea(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachine#AreaKind(System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachine#QueueKey(System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachineClock#Ticks">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachineClock#TicksPerSecond">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachineClock#ReferenceHertz">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachineClock#CyclesWithin(System.UInt64,System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachineLifecycle#Supported">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachineLifecycle#Reset(Retrocore.Machines.ResetKind)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMachineLifecycle#AtResetEntry">
+            <inheritdoc/>
+            <remarks>
+             <para>
+              The reset button raises a non-maskable interrupt, which the Z80 takes at the end of the instruction it is in;
+              its handler is at <c>$0066</c>.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IKeyboard#MaximumCode">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IKeyboard#Type(System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IKeyboard#Pending">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMemoryInspection#ReadArea(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMemoryInspection#WriteArea(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMemoryInspection#KindAt(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMemoryInspection#KindOf(System.Enum)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMemoryInspection#IsVideo(System.Enum)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMemoryInspection#CanPoke(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Machine.Retrocore#Machines#IMemoryInspection#Poke(System.UInt16,System.Byte)">
+            <inheritdoc/>
+            <remarks>
+             <para>
+              Video memory is written directly, so the poke makes no snow on the screen as the CPU's write would.
+             </para>
+            </remarks>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80MemoryArea">
+            <summary>
+             The regions of the Model I's address space.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80MemoryArea.Rom">
+            <summary>
+             BASIC in ROM.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80MemoryArea.None">
+            <summary>
+             Addresses nothing answers, which read <c>$FF</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80MemoryArea.ExpansionInterface">
+            <summary>
+             The Expansion Interface's latches, printer and disk controller at <c>$37E0</c>-<c>$37FF</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80MemoryArea.Keyboard">
+            <summary>
+             The keyboard matrix at <c>$3800</c>-<c>$3BFF</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80MemoryArea.Video">
+            <summary>
+             Video RAM at <c>$3C00</c>-<c>$3FFF</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80MemoryArea.Ram">
+            <summary>
+             RAM from <c>$4000</c>.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model2Bus">
+            <summary>
+             The Model II family's memory and ports.
+            </summary>
+            <remarks>
+             <para>
+              The boot ROM reads at <c>$0000</c>-<c>$07FF</c> until port <c>$F9</c> bit 0 is cleared; RAM is under it, and the
+              first 32K of RAM is always at <c>$0000</c>-<c>$7FFF</c>. Port <c>$FF</c> bits 0-3 select the 32K bank at
+              <c>$8000</c> (bank 0 is none), bit 7 maps the 2K of video RAM over <c>$F800</c>-<c>$FFFF</c>, bit 6 blanks
+              the display, bit 5 enables the real-time clock's interrupt and bit 4 selects 40 columns. Reading it returns bit
+              7 the keyboard interrupt, 6 the display enable, 5 and 4 as written.
+             </para>
+             <para>
+              The hard disk board's ports (<c>$C0</c>-<c>$CF</c>) read zero, as with no board fitted. The other ports are the
+              PIO (<c>$E0</c>-<c>$E3</c>: port A reads the disk controller's INTRQ, a two-sided disk and disk change), the
+              FD1791 (<c>$E4</c>-<c>$E7</c>, whose inverted data bus the board inverts back), drive select (<c>$EF</c>: bits 0-3
+              drives, active low, bit 6 clear side 1, bit 7 double density), the CTC (<c>$F0</c>-<c>$F3</c>, channel 3 counting
+              keyboard interrupts), the SIO (<c>$F4</c>-<c>$F7</c>), the DMA (<c>$F8</c>, ready on the disk controller's DRQ),
+              the ROM switch (<c>$F9</c>), the keyboard and 6845 address (<c>$FC</c>), the 6845's registers (<c>$FD</c>) and the
+              clock acknowledge (<c>$FE</c>). Interrupts chain from the CTC through the SIO and DMA to the PIO, in mode 2; the
+              clock interrupts as an NMI.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Bus.#ctor(Retrocore.Machines.Trs80.Trs80Model2Configuration,Retrocore.Machines.Trs80.Trs80Model2Roms)">
+            <summary>
+             Creates the bus.
+            </summary>
+            <param name="configuration">The machine's options.</param>
+            <param name="roms">The boot ROM and the character generator.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Bus.Keyboard">
+            <summary>
+             Gets the keyboard.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Bus.Video">
+            <summary>
+             Gets the video.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Bus.Disks">
+            <summary>
+             Gets the FD1791 and its 8-inch drives.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Bus.Ctc">
+            <summary>
+             Gets the counter/timer.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Bus.Sio">
+            <summary>
+             Gets the serial ports.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Bus.Pio">
+            <summary>
+             Gets the parallel ports.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Bus.Dma">
+            <summary>
+             Gets the DMA controller.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Bus.Printer">
+            <summary>
+             Gets the printer, which takes the PIO's port B.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Bus.SerialA">
+            <summary>
+             Gets serial port A, which takes what the SIO's channel A sends.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Bus.SerialB">
+            <summary>
+             Gets serial port B, which takes what the SIO's channel B sends.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Bus.DaisyChain">
+            <summary>
+             Gets the interrupt daisy chain, highest priority first.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Bus.BootRomEnabled">
+            <summary>
+             Gets whether the boot ROM is switched in.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Bus.Bank">
+            <summary>
+             Gets the 32K bank at <c>$8000</c>, or 0 for none.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Bus.NmiRequested">
+            <summary>
+             Gets whether the real-time clock requests a non-maskable interrupt.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Bus.Read(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Bus.Write(System.UInt16,System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Bus.Peek(System.UInt16)">
+            <summary>
+             Reads without side effects, for the debugger.
+            </summary>
+            <param name="address">The address.</param>
+            <returns>The byte a read would return.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Bus.Area(System.UInt16)">
+            <summary>
+             Gets the region an address reads from.
+            </summary>
+            <param name="address">The address.</param>
+            <returns>The region.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Bus.In(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Bus.Out(System.UInt16,System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Bus.Reset">
+            <summary>
+             Resets the board, as the reset switch does: the boot ROM is switched in and video RAM out.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Bus.Tick">
+            <summary>
+             Advances the devices one T-state.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model2Configuration">
+            <summary>
+             How a Model II, 12 or 16 is built.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Configuration.Variant">
+            <summary>
+             Gets which machine of the family it is.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Configuration.RamKilobytes">
+            <summary>
+             Gets the RAM in kilobytes: 32 to 512, in 32K banks. The first 32K is always at <c>$0000</c>; port
+             <c>$FF</c> selects which further bank appears at <c>$8000</c>.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Configuration.Validate">
+            <summary>
+             Checks the configuration.
+            </summary>
+            <exception cref="T:System.ArgumentException">The RAM size is not one the machine has.</exception>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model2Keyboard">
+            <summary>
+             The Model II family's keyboard, as the main board sees it: the keyboard's own processor sends each key's code,
+             which the board latches for port <c>$FC</c>, raising the keyboard interrupt until the program reads it.
+            </summary>
+            <remarks>
+             <para>
+              Keys send ASCII, with CTRL giving <c>$01</c>-<c>$1A</c>. The other keys are BREAK <c>$03</c>, BACKSPACE
+              <c>$08</c>, TAB <c>$09</c>, ENTER <c>$0D</c>, ESC <c>$1B</c>, the arrows <c>$1C</c>-<c>$1F</c> (left, right,
+              up, down), HOLD <c>$00</c>, and F1 and F2 <c>$01</c> and <c>$02</c>. The keyboard sends a key after the program
+              has taken the one before and about 10 ms have passed.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Keyboard.Data">
+            <summary>
+             Gets the latched code.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Keyboard.Ready">
+            <summary>
+             Gets whether a code waits in the latch, which requests the keyboard interrupt.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Keyboard.IsTyping">
+            <summary>
+             Gets whether typed codes are still waiting to be sent.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Keyboard.Type(System.Byte)">
+            <summary>
+             Queues a key's code.
+            </summary>
+            <param name="code">The code.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Keyboard.Read">
+            <summary>
+             Reads the latch, which clears the keyboard interrupt.
+            </summary>
+            <returns>The code.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Keyboard.Tick">
+            <summary>
+             Advances one T-state, sending the next code when the latch is free.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model2Machine">
+            <summary>
+             A caller-clocked TRS-80 Model II, 12 or 16 (its Z80 side), independent of UI and debugger protocols.
+            </summary>
+            <remarks>
+             <para>
+              The Z80 runs at 4 MHz. Its peripherals interrupt in mode 2 through the daisy chain: the device that requests
+              puts its vector on the bus when the Z80 acknowledges, and holds off the devices after it until the routine
+              returns with <c>RETI</c>, which the machine sees in the opcodes the Z80 fetches.
+             </para>
+             <para>
+              As the CPU board's wait logic does, WAIT adds one T-state to every M1 opcode fetch, and to every memory read
+              and write while the boot ROM is enabled (Radio Shack's Model II Technical Reference Manual, 1980, Wait State
+              Generation Logic, page 20). An interrupt acknowledge, M1 without MREQ, gets only the Z80's own two.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.#ctor(Retrocore.Machines.Trs80.Trs80Model2Configuration,Retrocore.Machines.Trs80.Trs80Model2Roms)">
+            <summary>
+             Constructs a machine and resets it.
+            </summary>
+            <param name="configuration">The machine and its options.</param>
+            <param name="roms">The caller-supplied boot ROM and character generator.</param>
+            <exception cref="T:System.ArgumentException">The configuration is invalid.</exception>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Drives">
+            <summary>
+             Gets the floppy drives.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Devices">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Configuration">
+            <summary>
+             Gets the configuration.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Bus">
+            <summary>
+             Gets the memory and devices.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Processor">
+            <summary>
+             Gets the Z80.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.InterruptRequested">
+            <summary>
+             Gets whether a device on the daisy chain requests an interrupt.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.StepCycle">
+            <summary>
+             Advances the machine one T-state; <see cref="P:Retrocore.Machines.Trs80.Trs80Model2Machine.LastCycle"/> then describes the CPU's bus activity.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.LastCycle">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Reset">
+            <summary>
+             Presses the reset switch, which resets the Z80 and switches the boot ROM in.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Run(System.UInt64)">
+            <summary>
+             Runs an exact number of T-states.
+            </summary>
+            <param name="cycles">The T-states.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.StepInstruction(System.Int32)">
+            <summary>
+             Finishes the current instruction, or runs one, within a T-state limit. HALT waits unless the input pins or a
+             latched NMI can wake it; interrupt entry starts only at an instruction boundary.
+            </summary>
+            <param name="maximumCycles">The most T-states to run.</param>
+            <returns>Why it stopped and the T-states it ran.</returns>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachine#Id">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachine#Cpu">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachine#Video">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachine#MemoryAreas">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachine#Peek(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachine#MemoryArea(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachine#AreaKind(System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachine#QueueKey(System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachineClock#Ticks">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachineClock#TicksPerSecond">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachineClock#ReferenceHertz">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachineClock#CyclesWithin(System.UInt64,System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachineLifecycle#Supported">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachineLifecycle#Reset(Retrocore.Machines.ResetKind)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMachineLifecycle#AtResetEntry">
+            <inheritdoc/>
+            <remarks>
+             <para>
+              The reset switch resets the Z80, which starts the boot ROM at <c>$0000</c>.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IKeyboard#MaximumCode">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IKeyboard#Type(System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IKeyboard#Pending">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMemoryInspection#ReadArea(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMemoryInspection#WriteArea(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMemoryInspection#KindAt(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMemoryInspection#KindOf(System.Enum)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMemoryInspection#IsVideo(System.Enum)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMemoryInspection#CanPoke(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Machine.Retrocore#Machines#IMemoryInspection#Poke(System.UInt16,System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model2MemoryArea">
+            <summary>
+             The regions of the Model II family's address space.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2MemoryArea.Rom">
+            <summary>
+             The 2K boot ROM at <c>$0000</c>-<c>$07FF</c>, until port <c>$F9</c> switches it out.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2MemoryArea.None">
+            <summary>
+             Addresses nothing answers: the upper 32K with no bank selected, or a bank beyond the RAM fitted.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2MemoryArea.Video">
+            <summary>
+             The 2K of video RAM at <c>$F800</c>-<c>$FFFF</c>, while port <c>$FF</c> bit 7 maps it.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2MemoryArea.Ram">
+            <summary>
+             RAM: the first 32K at <c>$0000</c>, and at <c>$8000</c> the 32K bank port <c>$FF</c> selects.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model2Roms">
+            <summary>
+             The caller-supplied ROMs of a Model II, 12 or 16: the boot ROM and the character generator.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2Roms.BootSize">
+            <summary>
+             The boot ROM's size.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2Roms.CharacterGeneratorSize">
+            <summary>
+             The character generator's size: 128 characters of 16 rows of 8 pixels.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Roms.#ctor(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})">
+            <summary>
+             Creates the ROM set.
+            </summary>
+            <param name="boot">The 2K boot ROM, copied.</param>
+            <param name="characterGenerator">The 2K character generator, copied.</param>
+            <exception cref="T:System.ArgumentException">A ROM has the wrong size.</exception>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Roms.Boot">
+            <summary>
+             Gets the boot ROM.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Roms.CharacterGenerator">
+            <summary>
+             Gets the character generator.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model2Timing">
+            <summary>
+             The Model II family's clocks, in Z80 T-states.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2Timing.ClockHertz">
+            <summary>
+             T-states per second: the 8 MHz crystal divided by two.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2Timing.CyclesPerLine">
+            <summary>
+             T-states per scanline.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2Timing.LinesPerFrame">
+            <summary>
+             Scanlines per frame, at about 60 frames a second.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2Timing.CyclesPerFrame">
+            <summary>
+             T-states per frame.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2Timing.CyclesPerMillisecond">
+            <summary>
+             T-states per millisecond.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model2Variant">
+            <summary>
+             The machines of the Model II family, which share the Model II's Z80 board, 8-inch drives and 80x24 display.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2Variant.Model2">
+            <summary>
+             The Model II (1979).
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2Variant.Model12">
+            <summary>
+             The Model 12 (1982): a Model II with a newer board, thin-line drives and a detached keyboard.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2Variant.Model16">
+            <summary>
+             The Model 16, 16B and Tandy 6000, as their Z80 side sees them. Their 68000 board is not emulated, so they
+             run what a Model II or 12 runs, such as TRSDOS-II, and not TRS-XENIX.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model2Video">
+            <summary>
+             The Model II family's video: a 6845 showing 2K of video RAM as 80x24 (or 40x24) characters from a 2K
+             character generator of 8-pixel rows, with bit 7 of a code showing it inverse.
+            </summary>
+            <remarks>
+             <para>
+              Port <c>$FC</c> selects a 6845 register and <c>$FD</c> writes it, or reads back R12-R17 as the HD6845S does;
+              the 6845's own counters don't run, as the board's timing is fixed. The picture follows the registers the
+              display uses: the characters shown per row (R1) and rows (R6), the scanlines per row (R9), the cursor's
+              scanlines and blink (R10, R11), the start address (R12, R13) and the cursor's address (R14, R15). Port
+              <c>$FF</c> bit 4 doubles each character's width for 40 columns, and bit 6 blanks the picture. Each vertical
+              sync toggles the real-time clock, which interrupts every other frame, 30 times a second.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2Video.MaximumLinesPerRow">
+            <summary>
+             The most scanlines a character row is drawn with.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model2Video.MaximumRows">
+            <summary>
+             The most character rows drawn.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Video.#ctor(System.ReadOnlyMemory{System.Byte})">
+            <summary>
+             Creates the video, with the 6845 set up as the boot ROM sets it for 80x24.
+            </summary>
+            <param name="characterGenerator">The 2K character generator.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.WideCharacters">
+            <summary>
+             Gets or sets whether characters are twice as wide, for 40 columns (port <c>$FF</c> bit 4).
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.Blanked">
+            <summary>
+             Gets or sets whether the picture is blanked (port <c>$FF</c> bit 6).
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.CycleInFrame">
+            <summary>
+             Gets the T-state within the frame.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.Frames">
+            <summary>
+             Gets the frames completed.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.DisplayEnabled">
+            <summary>
+             Gets whether the display is in its active area rather than blanking, which port <c>$FF</c> bit 6 reads.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.Columns">
+            <summary>
+             Gets the characters per row the 6845 displays.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.Rows">
+            <summary>
+             Gets the character rows the 6845 displays.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.LinesPerRow">
+            <summary>
+             Gets the scanlines per character row.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.StartAddress">
+            <summary>
+             Gets the display's start address in video RAM.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.CursorAddress">
+            <summary>
+             Gets the cursor's address in video RAM.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.Width">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.Height">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.CyclesPerFrame">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Video.Read(System.Int32)">
+            <summary>
+             Reads video RAM.
+            </summary>
+            <param name="offset">The offset, 0-2047.</param>
+            <returns>The byte.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Video.Write(System.Int32,System.Byte)">
+            <summary>
+             Writes video RAM.
+            </summary>
+            <param name="offset">The offset, 0-2047.</param>
+            <param name="value">The byte.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Video.Displayed(System.Int32,System.Int32)">
+            <summary>
+             Gets the code shown at a character position.
+            </summary>
+            <param name="row">The row.</param>
+            <param name="column">The column.</param>
+            <returns>The code.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Video.CrtcRead">
+            <summary>
+             Reads the selected 6845 register: as on the Hitachi HD6845S, the start address, cursor and light pen
+             registers, R12-R17, read back, and the others read as 0.
+            </summary>
+            <returns>The value.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Video.CrtcWrite(System.Boolean,System.Byte)">
+            <summary>
+             Writes the 6845's address register (<paramref name="data"/> false) or the register it selects, with the bits
+             the 6845 doesn't keep cleared; the light pen registers, R16 and R17, can't be written.
+            </summary>
+            <param name="data">Whether the selected register is written.</param>
+            <param name="value">The value.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Video.Tick">
+            <summary>
+             Advances the beam one T-state.
+            </summary>
+            <returns>Whether vertical sync started on this T-state.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Video.Render(System.Span{System.Byte},System.Boolean)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.CharacterWidth">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model2Video.CharacterHeight">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Video.IsLit(System.Byte,System.Int32,System.Int32,System.Boolean)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model2Video.Character(System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model3Bus">
+            <summary>
+             The Model III family's memory maps and ports.
+            </summary>
+            <remarks>
+             <para>
+              A Model III has the ROM at <c>$0000</c>-<c>$37FF</c> (printer status at <c>$37E8</c>), the keyboard at
+              <c>$3800</c>, 1K of video RAM at <c>$3C00</c> and RAM from <c>$4000</c>. A Model 4 selects one of four maps
+              with port <c>$84</c>: map 0 is the Model III's; map 1 writes RAM under the ROM; map 2 is RAM to <c>$F3FF</c>
+              with the keyboard at <c>$F400</c> and 2K of video RAM at <c>$F800</c>; map 3 is all RAM. With 128K, port
+              <c>$84</c> bits 4-6 swap a 32K half of the second 64K into either half of the address space. The 4P's ROM is
+              a 4K boot loader that port <c>$9C</c> bit 0 switches out.
+             </para>
+             <para>
+              The ports are the interrupt mask and status (<c>$E0</c>: bit 2 the clock, 30 Hz, or 60 Hz on a Model 4 at
+              4 MHz), the disk NMI mask and
+              status (<c>$E4</c>: bit 7 the controller's INTRQ, bit 6 the motor timeout, bit 5 reset), the RS-232 board's
+              UART (<c>$E8</c>-<c>$EB</c>, reading <c>$FF</c> as with no board fitted), the options latch (<c>$EC</c>: bit 1 cassette motor, bit 2
+              wide characters, bit 3 alternate characters, bit 6 the Model 4's 4 MHz; a read acknowledges the clock), the
+              FD1793 (<c>$F0</c>-<c>$F3</c>), drive select (<c>$F4</c>: bits 0-3 drive, bit 4 side, bit 6 wait, bit 7
+              double density), the printer (<c>$F8</c>) and the cassette (<c>$FF</c>); and on a Model 4 the memory map
+              (<c>$84</c>), the 6845 (<c>$88</c>-<c>$89</c>) and the speaker (<c>$90</c>).
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Bus.#ctor(Retrocore.Machines.Trs80.Trs80Model3Configuration,Retrocore.Machines.Trs80.Trs80Model3Roms)">
+            <summary>
+             Creates the bus.
+            </summary>
+            <param name="configuration">The machine's options.</param>
+            <param name="roms">The ROM and the character generator.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Bus.HasDiskController">
+            <summary>
+             Gets whether the disk controller is fitted.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Bus.Keyboard">
+            <summary>
+             Gets the keyboard.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Bus.Video">
+            <summary>
+             Gets the video.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Bus.Cassette">
+            <summary>
+             Gets the cassette interface.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Bus.Disks">
+            <summary>
+             Gets the FD1793 and its drives.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Bus.Printer">
+            <summary>
+             Gets the printer, which takes a write to <c>$37E8</c> or ports <c>$F8</c>-<c>$FB</c>.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Bus.Fast">
+            <summary>
+             Gets whether the Model 4 runs at 4 MHz (port <c>$EC</c> bit 6).
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Bus.Speaker">
+            <summary>
+             Gets the speaker's level, which port <c>$90</c> bit 0 drives on a Model 4.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Bus.Map">
+            <summary>
+             Gets the Model 4's memory map, 0-3 (port <c>$84</c> bits 0-1); a Model III's is always 0.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Bus.BootRomEnabled">
+            <summary>
+             Gets whether the Model 4P's boot ROM is switched in (port <c>$9C</c> bit 0).
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Bus.InterruptRequested">
+            <summary>
+             Gets whether an enabled device requests a maskable interrupt.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Bus.NmiRequested">
+            <summary>
+             Gets whether an enabled disk event, or the reset button, requests a non-maskable interrupt.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Bus.WaitRequested">
+            <summary>
+             Gets whether drive select's wait holds the CPU until the controller asks for data or finishes. Either ends
+             it until drive select sets it again, so reading the status after INTRQ, which clears INTRQ, is not held.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Bus.Read(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Bus.Write(System.UInt16,System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Bus.DecodedRead(System.UInt16)">
+            <summary>
+             Reads by decoding the memory map rather than through the page table, as the printer's, the devices' and the
+             unmapped pages read.
+            </summary>
+            <param name="address">The address.</param>
+            <returns>The byte read.</returns>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Bus.Ram">
+            <summary>
+             Gets the RAM, for tests that compare the page table's decode with the map's.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Bus.DecodedWrite(System.UInt16,System.Byte)">
+            <summary>
+             Writes by decoding the memory map rather than through the page table.
+            </summary>
+            <param name="address">The address.</param>
+            <param name="value">The byte to write.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Bus.Peek(System.UInt16)">
+            <summary>
+             Reads without side effects, for the debugger.
+            </summary>
+            <param name="address">The address.</param>
+            <returns>The byte a read would return.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Bus.Area(System.UInt16)">
+            <summary>
+             Gets the region an address reads from.
+            </summary>
+            <param name="address">The address.</param>
+            <returns>The region.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Bus.In(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Bus.Out(System.UInt16,System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Bus.PressReset">
+            <summary>
+             Holds the reset button's signal until the NMI handler reads port <c>$E4</c>, or the press ends for a handler
+             that does not read it, as Level I's does not, so the next press raises the NMI again.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Bus.Tick">
+            <summary>
+             Advances the devices one device T-state.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model3Configuration">
+            <summary>
+             How a Model III, 4 or 4P is built.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Configuration.Variant">
+            <summary>
+             Gets which machine of the family it is.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Configuration.RamKilobytes">
+            <summary>
+             Gets the RAM in kilobytes: 16, 32 or 48 on a Model III, from <c>$4000</c>; 64 or 128 on a Model 4 or 4P,
+             the whole address space and, with 128, a second 64K bank.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Configuration.DiskController">
+            <summary>
+             Gets whether the floppy disk controller is fitted. Without one, its status port reads <c>$FF</c> and the
+             ROM starts BASIC instead of booting a disk.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Configuration.Rom">
+            <summary>
+             Gets the Model III's BASIC: Level II in its 14K ROM, or Level I in a 4K ROM of its own, with 250 baud tapes
+             and the ROM space above it empty. The Model 4 and 4P have Level II only.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Configuration.DefaultRam(Retrocore.Machines.Trs80.Trs80Model3Variant)">
+            <summary>
+             Gets the default RAM for a machine.
+            </summary>
+            <param name="variant">The machine.</param>
+            <returns>48K for a Model III, 128K for a Model 4 or 4P.</returns>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Configuration.IsModel4">
+            <summary>
+             Gets whether the machine is a Model 4 or 4P.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Configuration.Validate">
+            <summary>
+             Checks the configuration.
+            </summary>
+            <exception cref="T:System.ArgumentException">
+             The RAM size is not one the machine has, or Level I is asked of a Model 4.
+            </exception>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model3Machine">
+            <summary>
+             A caller-clocked TRS-80 Model III, 4 or 4P, independent of UI and debugger protocols.
+            </summary>
+            <remarks>
+             <para>
+              Each <see cref="M:Retrocore.Machines.Trs80.Trs80Model3Machine.StepCycle"/> is one Z80 T-state. The devices run at the Model III's 2.03 MHz, so a Model 4
+              at 4 MHz advances them every other T-state.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Machine.NmiHandler">
+            <summary>
+             The Z80's non-maskable interrupt handler, where the reset button and disk interrupts send it.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.#ctor(Retrocore.Machines.Trs80.Trs80Model3Configuration,Retrocore.Machines.Trs80.Trs80Model3Roms)">
+            <summary>
+             Constructs a machine and resets it.
+            </summary>
+            <param name="configuration">The machine and its options.</param>
+            <param name="roms">The caller-supplied ROM and character generator.</param>
+            <exception cref="T:System.ArgumentException">The configuration is invalid, or the ROM does not match it.</exception>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Cassette">
+            <summary>
+             Gets the cassette recorder, or null on a Model 4P, which has none.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Drives">
+            <summary>
+             Gets the floppy drives, or none without the disk controller.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Devices">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Configuration">
+            <summary>
+             Gets the configuration.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Bus">
+            <summary>
+             Gets the memory and devices.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Processor">
+            <summary>
+             Gets the Z80.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.ClockHertz">
+            <summary>
+             Gets the Z80's clock now: the Model III's 2.03 MHz, or 4.06 MHz when a Model 4 selects it.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.StepCycle">
+            <summary>
+             Advances the machine one T-state; <see cref="P:Retrocore.Machines.Trs80.Trs80Model3Machine.LastCycle"/> then describes the CPU's bus activity.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.LastCycle">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Reset">
+            <summary>
+             Presses the reset button, which raises the Z80's non-maskable interrupt with port <c>$E4</c> bit 5 showing
+             why, so the ROM restarts.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Run(System.UInt64)">
+            <summary>
+             Runs an exact number of T-states.
+            </summary>
+            <param name="cycles">The T-states.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.StepInstruction(System.Int32)">
+            <summary>
+             Finishes the current instruction, or runs one, within a T-state limit. HALT waits unless the input pins or a
+             latched NMI can wake it; interrupt entry starts only at an instruction boundary.
+            </summary>
+            <param name="maximumCycles">The most T-states to run.</param>
+            <returns>Why it stopped and the T-states it ran.</returns>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Id">
+            <summary>
+             Gets the machine's launch identifier.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMachine#Cpu">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMachine#Video">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMachine#MemoryAreas">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMachine#Peek(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMachine#MemoryArea(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMachine#AreaKind(System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMachine#QueueKey(System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMachineClock#Ticks">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMachineClock#TicksPerSecond">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMachineClock#ReferenceHertz">
+            <inheritdoc/>
+            <remarks>
+             <para>
+              A Model 4 changes speed when its program writes port <c>$EC</c> bit 6.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMachineClock#CyclesWithin(System.UInt64,System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMachineLifecycle#Supported">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMachineLifecycle#Reset(Retrocore.Machines.ResetKind)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMachineLifecycle#AtResetEntry">
+            <inheritdoc/>
+            <remarks>
+             <para>
+              The reset button raises a non-maskable interrupt, unless a disk's already holds the line, which the Z80 takes at
+              the end of the instruction it is in; its handler is at <c>$0066</c>.
+             </para>
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IKeyboard#MaximumCode">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IKeyboard#Type(System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IKeyboard#Pending">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMemoryInspection#ReadArea(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMemoryInspection#WriteArea(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMemoryInspection#KindAt(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMemoryInspection#KindOf(System.Enum)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMemoryInspection#IsVideo(System.Enum)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMemoryInspection#CanPoke(System.UInt16)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Machine.Retrocore#Machines#IMemoryInspection#Poke(System.UInt16,System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model3MemoryArea">
+            <summary>
+             The regions of the Model III family's address space, which on a Model 4 depend on the memory map selected.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3MemoryArea.Rom">
+            <summary>
+             The ROM: the Model III ROM, or the Model 4P's boot ROM.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3MemoryArea.None">
+            <summary>
+             Addresses nothing answers, which read <c>$FF</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3MemoryArea.Printer">
+            <summary>
+             The printer status at <c>$37E8</c>-<c>$37E9</c>, in memory maps 0 and 1.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3MemoryArea.Keyboard">
+            <summary>
+             The keyboard matrix: <c>$3800</c>-<c>$3BFF</c>, or <c>$F400</c>-<c>$F7FF</c> in a Model 4's map 2.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3MemoryArea.Video">
+            <summary>
+             Video RAM: <c>$3C00</c>-<c>$3FFF</c>, or <c>$F800</c>-<c>$FFFF</c> in a Model 4's map 2.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3MemoryArea.Ram">
+            <summary>
+             RAM.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model3Roms">
+            <summary>
+             The caller-supplied ROMs of a Model III, 4 or 4P: the system ROM and the character generator.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Roms.SystemSize">
+            <summary>
+             The Model III and 4's ROM size: 14K at <c>$0000</c>-<c>$37FF</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Roms.BootSize">
+            <summary>
+             The Model 4P's boot ROM's size, and the Model III's Level I ROM's: 4K at <c>$0000</c>-<c>$0FFF</c>.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Roms.CharacterGeneratorSize">
+            <summary>
+             The character generator's size: 256 characters of 8 rows of 8 pixels.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Roms.#ctor(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})">
+            <summary>
+             Creates the ROM set.
+            </summary>
+            <param name="system">The 14K Model III ROM, or the Model 4P's 4K boot ROM. It is copied.</param>
+            <param name="characterGenerator">The 2K character generator, copied.</param>
+            <exception cref="T:System.ArgumentException">A ROM has the wrong size.</exception>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Roms.System">
+            <summary>
+             Gets the system ROM.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Roms.CharacterGenerator">
+            <summary>
+             Gets the character generator.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model3Timing">
+            <summary>
+             The Model III family's clocks. The devices count in the Model III's T-states; a Model 4 running at 4 MHz
+             advances them every other T-state.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Timing.ClockHertz">
+            <summary>
+             The Model III's Z80 clock, and the Model 4's slow speed: the 20.2752 MHz crystal divided by ten.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Timing.FastClockHertz">
+            <summary>
+             The Model 4's fast speed: the crystal divided by five.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Timing.CyclesPerLine">
+            <summary>
+             Device T-states per scanline.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Timing.LinesPerFrame">
+            <summary>
+             Scanlines per frame, at 60 frames a second.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Timing.CyclesPerFrame">
+            <summary>
+             Device T-states per frame.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Timing.CyclesPerTick">
+            <summary>
+             Device T-states between real-time clock interrupts, 30 a second: every other frame. A Model 4 at 4 MHz takes
+             one every frame, 60 a second.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Timing.CyclesPerMillisecond">
+            <summary>
+             Device T-states per millisecond.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model3Variant">
+            <summary>
+             The machines of the Model III family, which share the Model III's ports and keyboard.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Variant.Model3">
+            <summary>
+             The Model III: a 2.03 MHz Z80, the 14K Model III ROM, 16 to 48K of RAM and a 64x16 display.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Variant.Model4">
+            <summary>
+             The Model 4: the Model III's ROM and ports, plus 4 MHz, 64 or 128K of banked RAM, four memory maps and an
+             80x24 display.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Variant.Model4P">
+            <summary>
+             The Model 4P: a Model 4 whose only ROM is a 4K boot loader, which loads the Model III ROM image from disk
+             when the disk asks for Model III mode. It has no cassette port.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Model3Video">
+            <summary>
+             The Model III family's video: 64x16 characters of 8x12 pixels, or on a Model 4 80x24 characters of 8x10, each
+             with a wide mode that shows every other character twice as wide.
+            </summary>
+            <remarks>
+             <para>
+              Video RAM is 1K on a Model III and 2K on a Model 4. The 64x16 display shows the first 1K; the Model 4's CPU
+              sees either 1K page at <c>$3C00</c>, chosen by port <c>$84</c> bit 7, or all 2K at <c>$F800</c> in memory map
+              2. The 80x24 display shows 1,920 bytes from the start address in its 6845's registers 12 and 13.
+             </para>
+             <para>
+              Codes <c>$80</c>-<c>$BF</c> are 2x3 block graphics. Codes <c>$C0</c>-<c>$FF</c> are the character generator's
+              special characters, or with the alternate set (port <c>$EC</c> bit 3) the ones at <c>$80</c>-<c>$BF</c>.
+              Inverse video (port <c>$84</c> bit 3) instead shows codes from <c>$80</c> as their low seven bits inverted.
+             </para>
+            </remarks>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Model3Video.PixelsPerCharacter">
+            <summary>
+             Pixels per character.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Video.#ctor(System.ReadOnlyMemory{System.Byte},System.Boolean)">
+            <summary>
+             Creates the video.
+            </summary>
+            <param name="characterGenerator">The 2K character generator.</param>
+            <param name="model4">Whether it is a Model 4's, with 2K of RAM and the 80x24 mode.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.Eighty">
+            <summary>
+             Gets or sets whether the display shows 80x24 rather than 64x16 (port <c>$84</c> bit 2, Model 4 only).
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.WideCharacters">
+            <summary>
+             Gets or sets whether the display shows every other character twice as wide (port <c>$EC</c> bit 2).
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.AlternateCharacters">
+            <summary>
+             Gets or sets whether codes <c>$C0</c>-<c>$FF</c> show the alternate characters (port <c>$EC</c> bit 3).
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.Inverse">
+            <summary>
+             Gets or sets whether codes from <c>$80</c> show inverted (port <c>$84</c> bit 3, Model 4 only).
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.Page">
+            <summary>
+             Gets or sets which 1K page the CPU sees at <c>$3C00</c> (port <c>$84</c> bit 7, Model 4 only).
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.StartAddress">
+            <summary>
+             Gets the 80x24 display's start address in video RAM, from its 6845's registers 12 and 13.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.CycleInFrame">
+            <summary>
+             Gets the device tick within the frame, at 2.02752 MHz; at 4 MHz the CPU runs two T-states per tick.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.Frames">
+            <summary>
+             Gets the frames completed.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.Columns">
+            <summary>
+             Gets the columns the display shows now.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.Rows">
+            <summary>
+             Gets the character rows the display shows now.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.Width">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.Height">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.Fast">
+            <summary>
+             Gets whether the CPU runs two T-states per device tick.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.CyclesPerFrame">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Video.Read(System.Int32)">
+            <summary>
+             Reads video RAM.
+            </summary>
+            <param name="offset">The offset into all of video RAM.</param>
+            <returns>The byte.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Video.Write(System.Int32,System.Byte)">
+            <summary>
+             Writes video RAM.
+            </summary>
+            <param name="offset">The offset into all of video RAM.</param>
+            <param name="value">The byte.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Video.Displayed(System.Int32,System.Int32)">
+            <summary>
+             Gets the byte the display shows at a character position of the current mode, before wide mode.
+            </summary>
+            <param name="row">The row.</param>
+            <param name="column">The column, 0-63 or 0-79.</param>
+            <returns>The code.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Video.CrtcWrite(System.Boolean,System.Byte)">
+            <summary>
+             Writes the 6845's address (<paramref name="data"/> false) or data register; only the start address, in
+             registers 12 and 13, changes the picture, as the rest are fixed by the Model 4's circuit.
+            </summary>
+            <param name="data">Whether the data register is written.</param>
+            <param name="value">The value.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Video.Tick">
+            <summary>
+             Advances the beam one device T-state, latching each character row as the beam reaches it.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Video.Render(System.Span{System.Byte},System.Boolean)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.CharacterWidth">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Model3Video.CharacterHeight">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Video.IsLit(System.Byte,System.Int32,System.Int32,System.Boolean)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Model3Video.Character(System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Rom">
+            <summary>
+             The BASIC in a Model I's ROM.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Rom.Level2">
+            <summary>
+             Level II BASIC: 12K at <c>$0000</c>-<c>$2FFF</c>, with 500 baud cassettes.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Rom.Level1">
+            <summary>
+             Level I BASIC: 4K at <c>$0000</c>-<c>$0FFF</c>, with 250 baud cassettes.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Roms">
+            <summary>
+             The caller-supplied ROMs: BASIC and the character generator.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Roms.CharacterGeneratorSize">
+            <summary>
+             The character generator's size: 128 characters of 8 rows, the low 6 bits of each a row of pixels.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Roms.#ctor(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})">
+            <summary>
+             Creates the ROM set.
+            </summary>
+            <param name="system">BASIC: 12K for Level II, 4K for Level I. It is copied.</param>
+            <param name="characterGenerator">The 1K character generator, copied.</param>
+            <exception cref="T:System.ArgumentException">A ROM has the wrong size.</exception>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Roms.System">
+            <summary>
+             Gets BASIC.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Roms.CharacterGenerator">
+            <summary>
+             Gets the character generator.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Timing">
+            <summary>
+             The Model I's clocks, in Z80 T-states.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Timing.ClockHertz">
+            <summary>
+             T-states per second: the 10.6445 MHz crystal divided by six.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Timing.CyclesPerLine">
+            <summary>
+             T-states per scanline.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Timing.LinesPerFrame">
+            <summary>
+             Scanlines per frame, at 60 frames a second.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Timing.CyclesPerFrame">
+            <summary>
+             T-states per frame.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Timing.CyclesPerTick">
+            <summary>
+             T-states between the Expansion Interface's 40 Hz clock interrupts.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Timing.CyclesPerMillisecond">
+            <summary>
+             T-states per millisecond.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80TypedLetters">
+            <summary>
+             How <see cref="M:Retrocore.Machines.Trs80.Trs80Keyboard.Type(System.Byte)"/> presses a letter's key, as the ROM's keyboard driver reads shift with it.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80TypedLetters.ShiftForLowercase">
+            <summary>
+             Level II on the Model I: an uppercase letter alone, a lowercase one with shift, and ` as shift and @.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80TypedLetters.ShiftForUppercase">
+            <summary>
+             Level II on the Model III and 4, and the Model III's, 4's and 4P's DOSes: an uppercase letter with shift, a
+             lowercase one alone, and ` as shift and @.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80TypedLetters.Unshifted">
+            <summary>
+             Level I, which reads shift and a letter as its control code: every letter alone, so it comes out in
+             uppercase; ` has no key.
+            </summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Video">
+            <summary>
+             The video: 1K of video RAM at <c>$3C00</c>, shown as 16 rows of 64 (or 32 wide) characters of 6x12 pixels.
+            </summary>
+            <remarks>
+             <para>
+              Codes with bit 7 set are block graphics: bits 0-5 light the six blocks of a 2x3 grid, top left first.
+              Other codes index the character generator, whose rows 0-7 fill the top of the cell. A stock Model I has
+              no RAM for bit 6, which reads as the inverse of bit 5; the lowercase modification adds it.
+             </para>
+            </remarks>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Video.CaptureState">
+            <summary>
+             Captures the video's state: where the beam is, its memory, and what it has scanned for the frame.
+            </summary>
+            <returns>The snapshot.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Video.RestoreState(Retrocore.Machines.Trs80.Trs80Video.Snapshot)">
+            <summary>
+             Restores a state from <see cref="M:Retrocore.Machines.Trs80.Trs80Video.CaptureState"/>.
+            </summary>
+            <param name="snapshot">The snapshot.</param>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Video.Columns">
+            <summary>
+             Columns in 64-character mode.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Video.Rows">
+            <summary>
+             Character rows.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Video.LinesPerRow">
+            <summary>
+             Scanlines per character row.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Video.PixelsPerCharacter">
+            <summary>
+             Pixels per character in 64-character mode.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Video.#ctor(System.ReadOnlyMemory{System.Byte},System.Boolean)">
+            <summary>
+             Creates the video.
+            </summary>
+            <param name="characterGenerator">The 1K character generator.</param>
+            <param name="lowercase">Whether the lowercase modification is fitted.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.Lowercase">
+            <summary>
+             Gets whether the lowercase modification is fitted.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.Snow">
+            <summary>
+             Gets or sets whether CPU access to video RAM shows as snow in the scanned picture.
+            </summary>
+            <remarks>
+             The video circuit and the CPU share video RAM's data bus. While the beam draws one of a line's 64
+             characters, one each T-state, a CPU access puts the CPU's byte on that bus, and the character generator
+             draws that byte's scanline in place of the stored character's.
+            </remarks>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.WideCharacters">
+            <summary>
+             Gets or sets whether port <c>$FF</c> bit 3 selects 32-character mode, which shows the even columns
+             twice as wide.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.CycleInFrame">
+            <summary>
+             Gets the T-state within the frame.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.Frames">
+            <summary>
+             Gets the frames completed.
+            </summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.Width">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.Height">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.CyclesPerFrame">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Video.Read(System.Int32)">
+            <summary>
+             Reads video RAM as the CPU sees it.
+            </summary>
+            <param name="offset">The offset, 0-1023.</param>
+            <returns>The byte, with bit 6 derived on a stock machine.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Video.Write(System.Int32,System.Byte)">
+            <summary>
+             Writes video RAM; a stock machine drops bit 6.
+            </summary>
+            <param name="offset">The offset, 0-1023.</param>
+            <param name="value">The byte.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Video.CpuRead(System.Int32)">
+            <summary>
+             Reads video RAM for the CPU, which can snow.
+            </summary>
+            <param name="offset">The offset, 0-1023.</param>
+            <returns>The byte.</returns>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Video.CpuWrite(System.Int32,System.Byte)">
+            <summary>
+             Writes video RAM for the CPU, which can snow.
+            </summary>
+            <param name="offset">The offset, 0-1023.</param>
+            <param name="value">The byte.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Video.Tick">
+            <summary>
+             Advances the beam one T-state, latching each character row as the beam reaches it.
+            </summary>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Video.Render(System.Span{System.Byte},System.Boolean)">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.CharacterWidth">
+            <inheritdoc/>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.CharacterHeight">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Video.IsLit(System.Byte,System.Int32,System.Int32,System.Boolean)">
+            <inheritdoc/>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Video.Character(System.Byte)">
+            <inheritdoc/>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Video.Snapshot">
+            <summary>
+             The video's state and copies of its memory and the frame's scan.
+            </summary>
+            <param name="State">The registers and beam position.</param>
+            <param name="Ram">The video memory.</param>
+            <param name="Scanned">The codes the beam scanned for each row.</param>
+            <param name="ScannedWide">Whether each row was scanned in 32-character mode.</param>
+            <param name="SnowBytes">The snow the CPU left on each scanline's characters, or -1.</param>
+        </member>
+        <member name="M:Retrocore.Machines.Trs80.Trs80Video.Snapshot.#ctor(Retrocore.Machines.Trs80.Trs80Video.State,System.Byte[],System.Byte[],System.Boolean[],System.Int16[])">
+            <summary>
+             The video's state and copies of its memory and the frame's scan.
+            </summary>
+            <param name="State">The registers and beam position.</param>
+            <param name="Ram">The video memory.</param>
+            <param name="Scanned">The codes the beam scanned for each row.</param>
+            <param name="ScannedWide">Whether each row was scanned in 32-character mode.</param>
+            <param name="SnowBytes">The snow the CPU left on each scanline's characters, or -1.</param>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.Snapshot.State">
+            <summary>The registers and beam position.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.Snapshot.Ram">
+            <summary>The video memory.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.Snapshot.Scanned">
+            <summary>The codes the beam scanned for each row.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.Snapshot.ScannedWide">
+            <summary>Whether each row was scanned in 32-character mode.</summary>
+        </member>
+        <member name="P:Retrocore.Machines.Trs80.Trs80Video.Snapshot.SnowBytes">
+            <summary>The snow the CPU left on each scanline's characters, or -1.</summary>
+        </member>
+        <member name="T:Retrocore.Machines.Trs80.Trs80Video.State">
+            <summary>
+             The video's registers and beam position.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Video.State.CycleInFrame">
+            <summary>
+             The cycle within the frame.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Video.State.Frames">
+            <summary>
+             The frames completed.
+            </summary>
+        </member>
+        <member name="F:Retrocore.Machines.Trs80.Trs80Video.State.WideCharacters">
+            <summary>
+             Whether 32-character mode is on.
+            </summary>
+        </member>
+    </members>
+</doc>

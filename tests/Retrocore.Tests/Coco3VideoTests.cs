@@ -930,36 +930,38 @@ public class Coco3VideoTests
     }
 
     /// <summary>
-    ///  A solid run of any palette entry at a quarter cycle shows exactly the entry's own color at all four phases:
-    ///  the weights for each channel add to 1 in the same order whichever phase a dot's window starts on.
+    ///  A pattern repeating every four quarter-cycle dots puts the same entry at each phase in every dot's window, so
+    ///  all four dots show one color: each color's weighted terms are added in phase order whichever phase its window
+    ///  starts on. Entries $00, $00, $03 and $3F in $BC's pattern are a case where adding them in the window's own
+    ///  order instead gives 44 rather than 45 in red for windows starting on phase 2; a solid run keeps its color.
     /// </summary>
-    /// <param name="color">Palette entry 3, a 6-bit color.</param>
+    /// <param name="entry2">Palette entry 2, a 6-bit color.</param>
+    /// <param name="value">Each byte of the row.</param>
     [TestMethod]
-    [DataRow(0x01)]
-    [DataRow(0x12)]
-    [DataRow(0x24)]
-    [DataRow(0x2D)]
-    [DataRow(0x37)]
-    [DataRow(0x3E)]
-    public void ASolidQuarterCycleRunKeepsItsColorAtEveryPhase(int color)
+    [DataRow(0x03, 0xBC)]
+    [DataRow(0x2D, 0xAA)]
+    [DataRow(0x37, 0xAA)]
+    public void APatternRepeatingEveryCycleShowsOneColor(int entry2, int value)
     {
-        CocoMachine solid = Machine(rgb: false, CocoArtifactColors.None);
-        CocoMachine shown = Machine(rgb: false);
-        foreach (CocoMachine machine in new[] { solid, shown })
+        CocoMachine machine = Machine(rgb: false);
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x1D);
+        SetPalette(gime, 0, 0x00, 0x00, (byte)entry2, 0x3F);
+        machine.Bus.Ram.Fill((byte)value);
+        uint[] frame = Field(machine, 30);
+        int row = Video(machine).FirstActiveRow;
+        uint first = At(frame, 320, row);
+        for (int x = 321; x < 324; x++) { At(frame, x, row).Should().Be(first, $"dot {x}"); }
+        if (value == 0xAA)
         {
-            CocoGime gime = Gime(machine);
-            gime.Write(0xFF98, 0x80);
-            gime.Write(0xFF99, 0x1D);
-            SetPalette(gime, 0, 0x00, 0x10, 0x20, (byte)color);
-            machine.Bus.Ram.Fill(0xFF);
-        }
-
-        uint[] expected = Field(solid, 30);
-        uint[] frame = Field(shown, 30);
-        int row = Video(shown).FirstActiveRow;
-        for (int x = 320; x < 324; x++)
-        {
-            At(frame, x, row).Should().Be(At(expected, x, row), $"dot {x}");
+            CocoMachine plain = Machine(rgb: false, CocoArtifactColors.None);
+            CocoGime plainGime = Gime(plain);
+            plainGime.Write(0xFF98, 0x80);
+            plainGime.Write(0xFF99, 0x1D);
+            SetPalette(plainGime, 0, 0x00, 0x00, (byte)entry2, 0x3F);
+            plain.Bus.Ram.Fill((byte)value);
+            first.Should().Be(At(Field(plain, 30), 320, row), "a solid run keeps its color");
         }
     }
 

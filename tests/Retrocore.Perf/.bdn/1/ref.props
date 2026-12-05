@@ -1,0 +1,167 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <ItemGroup>
+    <Reference Include="Azure.Core">
+      <HintPath>/root/.nuget/packages/azure.core/1.53.0/lib/net10.0/Azure.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="Azure.Identity">
+      <HintPath>/root/.nuget/packages/azure.identity/1.21.0/lib/net10.0/Azure.Identity.dll</HintPath>
+    </Reference>
+    <Reference Include="BenchmarkDotNet.Annotations">
+      <HintPath>/root/.nuget/packages/benchmarkdotnet.annotations/0.16.0-preview.2/lib/netstandard2.0/BenchmarkDotNet.Annotations.dll</HintPath>
+    </Reference>
+    <Reference Include="BenchmarkDotNet.Diagnostics.Windows">
+      <HintPath>/root/.nuget/packages/benchmarkdotnet.diagnostics.windows/0.16.0-preview.2/lib/netstandard2.0/BenchmarkDotNet.Diagnostics.Windows.dll</HintPath>
+    </Reference>
+    <Reference Include="BenchmarkDotNet">
+      <HintPath>/root/.nuget/packages/benchmarkdotnet/0.16.0-preview.2/lib/net10.0/BenchmarkDotNet.dll</HintPath>
+    </Reference>
+    <Reference Include="CommandLine">
+      <HintPath>/root/.nuget/packages/commandlineparser/2.9.1/lib/netstandard2.0/CommandLine.dll</HintPath>
+    </Reference>
+    <Reference Include="deniszykov.WebSocketListener">
+      <HintPath>/root/.nuget/packages/deniszykov.websocketlistener/4.2.19/lib/netstandard2.0/deniszykov.WebSocketListener.dll</HintPath>
+    </Reference>
+    <Reference Include="Dia2Lib">
+      <HintPath>/root/.nuget/packages/microsoft.diagnostics.tracing.traceevent/3.2.5/lib/netstandard2.0/Dia2Lib.dll</HintPath>
+    </Reference>
+    <Reference Include="Gee.External.Capstone">
+      <HintPath>/root/.nuget/packages/gee.external.capstone/2.3.0/lib/net7.0/Gee.External.Capstone.dll</HintPath>
+    </Reference>
+    <Reference Include="Iced">
+      <HintPath>/root/.nuget/packages/iced/1.21.0/lib/netstandard2.1/Iced.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Bcl.AsyncInterfaces">
+      <HintPath>/root/.nuget/packages/microsoft.bcl.asyncinterfaces/10.0.11/lib/netstandard2.1/Microsoft.Bcl.AsyncInterfaces.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.CodeAnalysis.CSharp">
+      <HintPath>/root/.nuget/packages/microsoft.codeanalysis.csharp/5.6.0/lib/net10.0/Microsoft.CodeAnalysis.CSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.CodeAnalysis">
+      <HintPath>/root/.nuget/packages/microsoft.codeanalysis.common/5.6.0/lib/net10.0/Microsoft.CodeAnalysis.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Diagnostics.FastSerialization">
+      <HintPath>/root/.nuget/packages/microsoft.diagnostics.tracing.traceevent/3.2.5/lib/netstandard2.0/Microsoft.Diagnostics.FastSerialization.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Diagnostics.NETCore.Client">
+      <HintPath>/root/.nuget/packages/microsoft.diagnostics.netcore.client/0.2.661903/lib/net8.0/Microsoft.Diagnostics.NETCore.Client.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Diagnostics.Runtime">
+      <HintPath>/root/.nuget/packages/microsoft.diagnostics.runtime/4.1.745802/lib/net10.0/Microsoft.Diagnostics.Runtime.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Diagnostics.Tracing.TraceEvent">
+      <HintPath>/root/.nuget/packages/microsoft.diagnostics.tracing.traceevent/3.2.5/lib/netstandard2.0/Microsoft.Diagnostics.Tracing.TraceEvent.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Identity.Client">
+      <HintPath>/root/.nuget/packages/microsoft.identity.client/4.83.1/lib/net8.0/Microsoft.Identity.Client.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Identity.Client.Extensions.Msal">
+      <HintPath>/root/.nuget/packages/microsoft.identity.client.extensions.msal/4.83.1/lib/net8.0/Microsoft.Identity.Client.Extensions.Msal.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.IdentityModel.Abstractions">
+      <HintPath>/root/.nuget/packages/microsoft.identitymodel.abstractions/8.14.0/lib/net9.0/Microsoft.IdentityModel.Abstractions.dll</HintPath>
+    </Reference>
+    <Reference Include="Perfolizer">
+      <HintPath>/root/.nuget/packages/perfolizer/0.7.5/lib/net6.0/Perfolizer.dll</HintPath>
+    </Reference>
+    <Reference Include="Pragmastat">
+      <HintPath>/root/.nuget/packages/pragmastat/14.0.1/lib/net10.0/Pragmastat.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Assembler">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Assembler/Retrocore.Assembler.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Basic">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Basic/Retrocore.Basic.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Core">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Core/Retrocore.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Cpu.I8080">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Cpu.I8080/Retrocore.Cpu.I8080.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Cpu.M6502">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Cpu.M6502/Retrocore.Cpu.M6502.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Cpu.M6800">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Cpu.M6800/Retrocore.Cpu.M6800.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Cpu.M6809">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Cpu.M6809/Retrocore.Cpu.M6809.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Cpu.Z80">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Cpu.Z80/Retrocore.Cpu.Z80.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Debug">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Debug/Retrocore.Debug.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Input">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Input/Retrocore.Input.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Machines.Acorn">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Machines.Acorn/Retrocore.Machines.Acorn.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Machines.Altair">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Machines.Altair/Retrocore.Machines.Altair.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Machines.Apple1">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Machines.Apple1/Retrocore.Machines.Apple1.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Machines.Apple2">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Machines.Apple2/Retrocore.Machines.Apple2.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Machines.Apple3">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Machines.Apple3/Retrocore.Machines.Apple3.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Machines.Atari">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Machines.Atari/Retrocore.Machines.Atari.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Machines.Chips">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Machines.Chips/Retrocore.Machines.Chips.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Machines.Coco">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Machines.Coco/Retrocore.Machines.Coco.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Machines.Commodore">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Machines.Commodore/Retrocore.Machines.Commodore.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Machines.Kaypro">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Machines.Kaypro/Retrocore.Machines.Kaypro.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Machines.Trs80">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Machines.Trs80/Retrocore.Machines.Trs80.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Machines.Trs80Model100">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Machines.Trs80Model100/Retrocore.Machines.Trs80Model100.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Media">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Media/Retrocore.Media.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Pascal">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Pascal/Retrocore.Pascal.dll</HintPath>
+    </Reference>
+    <Reference Include="Retrocore.Perf">
+      <HintPath>/home/user/Retrocore/artifacts/AnyCPU/Release/Retrocore.Perf/Retrocore.Perf.dll</HintPath>
+    </Reference>
+    <Reference Include="SDL3-CS">
+      <HintPath>/root/.nuget/packages/sdl3-cs/3.4.20/lib/net10.0/SDL3-CS.dll</HintPath>
+    </Reference>
+    <Reference Include="System.ClientModel">
+      <HintPath>/root/.nuget/packages/system.clientmodel/1.10.0/lib/net10.0/System.ClientModel.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Formats.Nrbf">
+      <HintPath>/root/.nuget/packages/system.formats.nrbf/10.0.9/lib/net10.0/System.Formats.Nrbf.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Memory.Data">
+      <HintPath>/root/.nuget/packages/system.memory.data/10.0.3/lib/net10.0/System.Memory.Data.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Security.Cryptography.ProtectedData">
+      <HintPath>/root/.nuget/packages/system.security.cryptography.protecteddata/4.5.0/ref/netstandard2.0/System.Security.Cryptography.ProtectedData.dll</HintPath>
+    </Reference>
+    <Reference Include="touki">
+      <HintPath>/root/.nuget/packages/klutzyninja.touki/0.10.0/lib/net11.0/touki.dll</HintPath>
+    </Reference>
+    <Reference Include="TraceReloggerLib">
+      <HintPath>/root/.nuget/packages/microsoft.diagnostics.tracing.traceevent/3.2.5/lib/netstandard2.0/TraceReloggerLib.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

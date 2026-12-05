@@ -214,11 +214,12 @@ public sealed class Osi400DebugTargetTests
         });
 
         Step(client, "stepIn").String("reason").Should().Be("step");
-        client.Request("setInstructionBreakpoints", new()
+        JsonObject breakpoints = client.Request("setInstructionBreakpoints", new()
         {
             ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0204" })
         });
 
+        (breakpoints["breakpoints"]?[0]?["verified"]?.GetValue<bool>()).Should().BeTrue();
         ulong before = client.Request("retro/cycles", [])["cycles"]?.GetValue<ulong>()
             ?? throw new AssertFailedException("No cycle count.");
 
@@ -279,6 +280,12 @@ public sealed class Osi400DebugTargetTests
         });
 
         RunUntilAddress(client, 0x0210);
+        JsonObject breakpoints = client.Request("setInstructionBreakpoints", new()
+        {
+            ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0211" })
+        });
+
+        (breakpoints["breakpoints"]?[0]?["verified"]?.GetValue<bool>()).Should().BeTrue();
         Step(client, "stepIn").String("reason").Should().Be("step");
         RunUntilAddress(client, 0x0220, "K");
         JsonObject trace = client.Request("stackTrace", new() { ["threadId"] = 1 });
@@ -291,7 +298,7 @@ public sealed class Osi400DebugTargetTests
         client.Request("evaluate", new() { ["expression"] = "S", ["frameId"] = waitingFrame })
             .String("memoryReference").Should().Be("0x03FD");
 
-        Step(client, "stepOut").String("reason").Should().Be("step");
+        Step(client, "stepOut").String("reason").Should().Be("instruction breakpoint");
         Pc(client).Should().Be("0x0211");
         Step(client, "stepOut").String("reason").Should().Be("step");
         Pc(client).Should().Be("0x020C");

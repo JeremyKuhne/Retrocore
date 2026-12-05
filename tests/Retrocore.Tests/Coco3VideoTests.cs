@@ -67,7 +67,7 @@ public class Coco3VideoTests
         CocoMachineTests.Type(machine, "width 40\r");
         CocoGime gime = machine.Bus.Gime ?? throw new AssertFailedException("A CoCo 3 has a GIME.");
         uint[] frame = Render(machine);
-        int top = 12 + ((225 - machine.Bus.RequireCoco3Video().ActiveLines) / 2);
+        int top = machine.Bus.RequireCoco3Video().FirstActiveRow;
 
         // The first row's first cell holds O of OK: its colors are the attribute's foreground and background.
         HashSet<uint> cell = [];
@@ -93,7 +93,7 @@ public class Coco3VideoTests
         CocoGime gime = machine.Bus.Gime ?? throw new AssertFailedException("A CoCo 3 has a GIME.");
         machine.Bus.RequireCoco3Video().IsText.Should().BeFalse();
         uint[] frame = Render(machine);
-        int top = 12 + ((225 - machine.Bus.RequireCoco3Video().ActiveLines) / 2);
+        int top = machine.Bus.RequireCoco3Video().FirstActiveRow;
         frame[((top + 100) * Width) + BorderX + 320].Should().Be(Rgb(36));
         gime.Palette(5).Should().Be(36);
     }
@@ -124,8 +124,9 @@ public class Coco3VideoTests
         bus.Ram.Fill(mode == 2 ? (byte)0x8F : (byte)0);
         gime.Write(0xFFB0, 0);
         Coco3Video video = bus.RequireCoco3Video();
+        video.Reset();
         bus.Tick(25 * CocoTiming.UnitsPerLine);
-        int x = mode == 2 ? 64 : 0;
+        int x = 64;
         uint first = Pixel(Render(machine), x, 0);
         first.Should().Be(0xFF000000);
 
@@ -151,7 +152,479 @@ public class Coco3VideoTests
         Pixel(Render(machine), x, 1).Should().Be(first);
     }
 
-    private static uint Pixel(uint[] frame, int x, int line) => frame[((28 + line) * Width) + BorderX + x];
+    /// <summary>
+    ///  The GIME's wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) fill 640 dots and the others the
+    ///  middle 512, as MAME's gime.cpp borders them.
+    /// </summary>
+    /// <param name="mode">$FF98.</param>
+    /// <param name="resolution">$FF99.</param>
+    /// <param name="wide">Whether the mode is 640 dots.</param>
+    [TestMethod]
+    [DataRow(0x80, 0x00, false)]
+    [DataRow(0x80, 0x04, true)]
+    [DataRow(0x80, 0x08, false)]
+    [DataRow(0x80, 0x0D, true)]
+    [DataRow(0x80, 0x12, false)]
+    [DataRow(0x80, 0x15, true)]
+    [DataRow(0x80, 0x19, false)]
+    [DataRow(0x80, 0x1E, true)]
+    [DataRow(0x03, 0x01, false)]
+    [DataRow(0x03, 0x05, true)]
+    [DataRow(0x03, 0x11, false)]
+    [DataRow(0x03, 0x15, true)]
+    public void NarrowModesShowTheMiddle512Dots(int mode, int resolution, bool wide)
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF98, (byte)mode);
+        gime.Write(0xFF99, (byte)resolution);
+        gime.Write(0xFF9A, 0x09);
+        machine.Bus.Ram.Fill(0x00);
+        uint[] frame = Field(machine, 30);
+        uint border = Rgb(0x09);
+        int row = Video(machine).FirstActiveRow;
+        At(frame, -1, row).Should().Be(border);
+        At(frame, 0, row).Should().Be(wide ? Rgb(0) : border);
+        At(frame, 63, row).Should().Be(wide ? Rgb(0) : border);
+        At(frame, 64, row).Should().Be(Rgb(0));
+        At(frame, 575, row).Should().Be(Rgb(0));
+        At(frame, 576, row).Should().Be(wide ? Rgb(0) : border);
+        At(frame, 640, row).Should().Be(border);
+    }
+
+    /// <summary>
+    ///  Two colors at 128 or 160 bytes a row would be 1,024 or 1,280 dots; the GIME shows them as 4 colors, 2 bits a
+    ///  dot, as MAME's gime.cpp has it.
+    /// </summary>
+    /// <param name="resolution">$FF99.</param>
+    /// <param name="left">The first dot's place.</param>
+    [TestMethod]
+    [DataRow(0x18, 64)]
+    [DataRow(0x1C, 0)]
+    public void TwoColorsAt128Or160BytesTakeTwoBitsADot(int resolution, int left)
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, (byte)resolution);
+        SetPalette(gime, 0, 0x00, 0x24, 0x12, 0x3F);
+        machine.Bus.Ram.Fill(0x1B);
+        uint[] frame = Field(machine, 30);
+        int row = Video(machine).FirstActiveRow;
+        for (int dot = 0; dot < 8; dot++)
+        {
+            At(frame, left + dot, row).Should().Be(Rgb(gime.Palette(dot & 3)));
+        }
+    }
+
+    /// <summary>
+    ///  The lines-per-field bits set where the body starts and ends, and the vertical border interrupt marks its end.
+    /// </summary>
+    /// <param name="resolution">$FF99.</param>
+    /// <param name="first">The body's first line.</param>
+    /// <param name="lines">The body's lines.</param>
+    [TestMethod]
+    [DataRow(0x00, 25, 192)]
+    [DataRow(0x20, 23, 200)]
+    [DataRow(0x60, 8, 225)]
+    public void LinesPerFieldSetTheBody(int resolution, int first, int lines)
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        Coco3Video video = Video(machine);
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, (byte)resolution);
+        gime.Write(0xFF9A, 0x09);
+        gime.Write(0xFF92, CocoGime.VerticalBorderInterrupt);
+        machine.Bus.Ram.Fill(0x00);
+        video.ActiveLines.Should().Be(lines);
+        video.FirstActiveRow.Should().Be(first + 4);
+        video.Reset();
+        // The interrupt comes 21 units into the bottom border's first line.
+        machine.Bus.Tick(((first + lines) * CocoTiming.UnitsPerLine) + 20);
+        gime.PendingIrq.Should().Be(0);
+        machine.Bus.Tick(1);
+        gime.PendingIrq.Should().Be(CocoGime.VerticalBorderInterrupt);
+        uint[] frame = Render(machine);
+        At(frame, 64, first + 3).Should().Be(Rgb(0x09));
+        At(frame, 64, first + 4).Should().Be(Rgb(0));
+        At(frame, 64, first + lines + 3).Should().Be(Rgb(0));
+        At(frame, 64, first + lines + 4).Should().Be(Rgb(0x09));
+    }
+
+    /// <summary>
+    ///  Lines-per-field 10 never ends the top border or the body: set at a field's start, the field is all border;
+    ///  set in the body, the body runs on to field sync. Neither raises the vertical border interrupt.
+    /// </summary>
+    [TestMethod]
+    public void LinesPerFieldTenEndsNeitherBorderNorBody()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        Coco3Video video = Video(machine);
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x40);
+        gime.Write(0xFF9A, 0x09);
+        gime.Write(0xFF92, CocoGime.VerticalBorderInterrupt);
+        machine.Bus.Ram.Fill(0x00);
+        video.ActiveLines.Should().Be(0);
+        video.FirstActiveRow.Should().Be(-1);
+        uint[] frame = Field(machine, 262);
+        Enumerable.Range(0, video.Height).Select(row => At(frame, 320, row)).Should().AllBeEquivalentTo(Rgb(0x09));
+        gime.PendingIrq.Should().Be(0);
+
+        gime.Write(0xFF99, 0x00);
+        video.Reset();
+        machine.Bus.Tick(100 * CocoTiming.UnitsPerLine);
+        gime.Write(0xFF99, 0x40);
+        machine.Bus.Tick(160 * CocoTiming.UnitsPerLine);
+        frame = Render(machine);
+        At(frame, 64, 25 + 4).Should().Be(Rgb(0));
+        At(frame, 64, 243 + 4).Should().Be(Rgb(0));
+        At(frame, 64, 244 + 4).Should().Be(Rgb(0x09));
+        gime.PendingIrq.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  No body starts once field sync's retrace has begun, even if the lines-per-field bits leave the never-ending
+    ///  top border for one that has ended.
+    /// </summary>
+    [TestMethod]
+    public void NoBodyStartsAfterFieldSync()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x40);
+        gime.Write(0xFF9A, 0x09);
+        machine.Bus.Ram.Fill(0x00);
+        Video(machine).Reset();
+        machine.Bus.Tick(259 * CocoTiming.UnitsPerLine);
+        gime.Write(0xFF99, 0x00);
+        machine.Bus.Tick(3 * CocoTiming.UnitsPerLine);
+        uint[] frame = Render(machine);
+        for (int row = 0; row < 4; row++) { At(frame, 320, row).Should().Be(Rgb(0x09), $"row {row}"); }
+    }
+
+    /// <summary>
+    ///  The compatible mode is latched as each field starts, as MAME's gime.cpp has it: INIT0 written mid-field
+    ///  changes neither the mode nor the border until the next field.
+    /// </summary>
+    [TestMethod]
+    public void TheCompatibleModeIsLatchedEachField()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF90, 0x00);
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x00);
+        gime.Write(0xFF9A, 0x09);
+        SetPalette(gime, 0, 0x3F);
+        SetPalette(gime, 8, 0x24);
+        SetVdgMode(machine.Bus, 0xF0);
+        machine.Bus.Ram.Fill(0x00);
+        Video(machine).Reset();
+        machine.Bus.Tick(100 * CocoTiming.UnitsPerLine);
+        gime.Write(0xFF90, 0x80);
+        machine.Bus.Tick(50 * CocoTiming.UnitsPerLine);
+        uint[] frame = Render(machine);
+        At(frame, 64, 140 + 4).Should().Be(Rgb(0x3F), "still the GIME's graphics");
+        At(frame, -1, 140 + 4).Should().Be(Rgb(0x09), "still $FF9A's border");
+        machine.Bus.Tick((CocoTiming.Coco3LinesPerField - 150 + 30) * CocoTiming.UnitsPerLine);
+        frame = Render(machine);
+        At(frame, 64, 29 + 4).Should().Be(Rgb(0x24), "the compatible mode's two-color graphics");
+        At(frame, -1, 29 + 4).Should().Be(Rgb(0x12), "its green border");
+    }
+
+    /// <summary>
+    ///  The GIME's own modes start the field's first row at $FF9C's line, unless the row is shorter; the
+    ///  compatible mode starts at its first line.
+    /// </summary>
+    /// <param name="scroll">$FF9C.</param>
+    /// <param name="compatible">Whether the compatible mode is on.</param>
+    /// <param name="linesOfFirstRow">How many lines the first row shows.</param>
+    [TestMethod]
+    [DataRow(5, false, 3)]
+    [DataRow(0, false, 8)]
+    [DataRow(9, false, 8)]
+    [DataRow(5, true, 6)]
+    public void VerticalScrollStartsTheFirstRow(int scroll, bool compatible, int linesOfFirstRow)
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF90, compatible ? (byte)0x80 : (byte)0);
+        gime.Write(0xFF98, 0x83);
+        gime.Write(0xFF99, 0x00);
+        gime.Write(0xFF9C, (byte)scroll);
+        SetPalette(gime, 0, 0x00, 0x3F);
+        SetPalette(gime, 12, 0x00, 0x3F);
+        SetVdgMode(bus, 0x00);
+        bus.Ram.Fill(0x00);
+
+        // Compatible: 32-column text, whose $FF9C of 5 is six lines a row; the first row's @ has a blank first
+        // column, and the second row's inverse spaces are lit.
+        bus.Ram.Slice(compatible ? 32 : 16, compatible ? 32 : 16).Fill(compatible ? (byte)0x60 : (byte)0xFF);
+        uint[] frame = Field(machine, 30 + 10);
+        int row = Video(machine).FirstActiveRow;
+        At(frame, 64, row + linesOfFirstRow - 1).Should().Be(Rgb(0));
+        At(frame, 64, row + linesOfFirstRow).Should().Be(Rgb(0x3F));
+    }
+
+    /// <summary>
+    ///  $FF9F's horizontal offset is added to each byte's place in the row, wrapping within 256 bytes, and the sum to
+    ///  the row's address, as MAME's gime.cpp has it, rather than wrapping within the address's 256-byte page.
+    /// </summary>
+    [TestMethod]
+    public void HorizontalOffsetWrapsWithinTheRow()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF99, 0x02);
+        gime.Write(0xFF9D, 0x20);
+        gime.Write(0xFF9E, 0x01);
+        gime.Write(0xFF9F, 0x7F);
+        SetPalette(gime, 0, 0x00, 0x3F, 0x24, 0x12);
+        bus.Ram.Fill(0x00);
+        int start = 0x10008;
+        bus.Ram[start + 254] = 0x11;
+        bus.Ram[start + 255] = 0x22;
+        bus.Ram[start] = 0x33;
+        uint[] frame = Field(machine, 30);
+        int row = Video(machine).FirstActiveRow;
+        At(frame, 64, row).Should().Be(Rgb(0x3F));
+        At(frame, 64 + 32, row).Should().Be(Rgb(0x24));
+        At(frame, 64 + 64, row).Should().Be(Rgb(0x12));
+    }
+
+    /// <summary>
+    ///  A blinking character in its blank half is a space without its underline, as MAME's gime.cpp has it.
+    /// </summary>
+    [TestMethod]
+    public void BlinkingHidesTheUnderline()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF98, 0x03);
+        gime.Write(0xFF99, 0x05);
+        SetPalette(gime, 0, 0x00);
+        SetPalette(gime, 9, 0x3F);
+        bus.Ram.Fill(0x00);
+        for (int column = 0; column < 40; column++)
+        {
+            bus.Ram[column * 2] = 0x20;
+            bus.Ram[(column * 2) + 1] = 0xC8;
+        }
+
+        int row = Video(machine).FirstActiveRow;
+        At(Field(machine, 40), 0, row + 7).Should().Be(Rgb(0x3F), "the underline, before blinking");
+
+        gime.Write(0xFF95, 1);
+        gime.Write(0xFF94, 0);
+        for (int line = 0; line < 10 && !gime.Blink; line++) { bus.Tick(CocoTiming.UnitsPerLine); }
+        gime.Blink.Should().BeTrue();
+        gime.Write(0xFF95, 0);
+        gime.Write(0xFF94, 0);
+        At(Field(machine, 40), 0, row + 7).Should().Be(Rgb(0x00), "the blank half");
+    }
+
+    /// <summary>
+    ///  The compatible mode's border is green or white in graphics as CSS selects, green or orange in text with GM2
+    ///  set and GM1 clear, and black otherwise, as MAME's gime.cpp has it.
+    /// </summary>
+    /// <param name="vdgMode">PIA 1's VDG mode bits.</param>
+    /// <param name="color">The border's 6-bit color.</param>
+    [TestMethod]
+    [DataRow(0xF0, 0x12)]
+    [DataRow(0xF8, 0x3F)]
+    [DataRow(0x80, 0x12)]
+    [DataRow(0x00, 0x00)]
+    [DataRow(0x08, 0x00)]
+    [DataRow(0x40, 0x12)]
+    [DataRow(0x48, 0x26)]
+    [DataRow(0x68, 0x00)]
+    public void CompatibleBorderFollowsTheVdgMode(int vdgMode, int color)
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF90, 0x80);
+        gime.Write(0xFF9A, 0x09);
+        SetVdgMode(machine.Bus, (byte)vdgMode);
+        uint[] frame = Field(machine, 30);
+        At(frame, -1, Video(machine).FirstActiveRow - 1).Should().Be(Rgb((byte)color));
+        At(frame, 63, Video(machine).FirstActiveRow).Should().Be(Rgb((byte)color));
+    }
+
+    /// <summary>
+    ///  The border is captured with each line, so a change shows from the line the beam starts next.
+    /// </summary>
+    [TestMethod]
+    public void BorderChangesFromTheNextLine()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF98, 0x80);
+        gime.Write(0xFF9A, 0x00);
+        Video(machine).Reset();
+        machine.Bus.Tick(100 * CocoTiming.UnitsPerLine);
+        gime.Write(0xFF9A, 0x3F);
+        machine.Bus.Tick(161 * CocoTiming.UnitsPerLine);
+        uint[] frame = Render(machine);
+        At(frame, -1, 100 + 4).Should().Be(Rgb(0x00));
+        At(frame, -1, 101 + 4).Should().Be(Rgb(0x3F));
+        At(frame, 0, 50 + 4).Should().Be(Rgb(0x00));
+        At(frame, 0, 150 + 4).Should().Be(Rgb(0x3F));
+    }
+
+    /// <summary>
+    ///  On composite, $FF98 bit 5 inverts the burst's phase, shifting every hue, and bit 4 shows grays, the average of
+    ///  each color's three; the RGB monitor ignores both.
+    /// </summary>
+    /// <param name="rgb">The monitor's color decoding.</param>
+    /// <param name="mode">$FF98.</param>
+    /// <param name="expected">The color 1 shows, 0xRRGGBB.</param>
+    [TestMethod]
+    [DataRow(false, 0x80, 0x004C00)]
+    [DataRow(false, 0xA0, 0x5A0E5A)]
+    [DataRow(false, 0x90, 0x191919)]
+    [DataRow(false, 0xB0, 0x404040)]
+    [DataRow(true, 0x80, 0x000055)]
+    [DataRow(true, 0xB0, 0x000055)]
+    public void CompositeFollowsThePhaseAndMonochromeBits(bool rgb, int mode, int expected)
+    {
+        CocoMachine machine = Machine(rgb);
+        CocoGime gime = Gime(machine);
+        gime.Write(0xFF98, (byte)mode);
+        gime.Write(0xFF99, 0x02);
+        gime.Write(0xFF9A, 0x01);
+        SetPalette(gime, 0, 0x01);
+        machine.Bus.Ram.Fill(0x00);
+        uint[] frame = Field(machine, 30);
+        uint red = (uint)(expected >> 16) & 0xFF;
+        uint blue = (uint)expected & 0xFF;
+        uint color = 0xFF000000 | (blue << 16) | ((uint)expected & 0xFF00) | red;
+        At(frame, 64, Video(machine).FirstActiveRow).Should().Be(color);
+        At(frame, -1, Video(machine).FirstActiveRow - 1).Should().Be(color, "the border too");
+    }
+
+    /// <summary>
+    ///  In the compatible mode the SAM's mode sets the row's bytes across the 512 dots and the VDG's how each is
+    ///  drawn; when they disagree, four-color modes from 16 bytes shift one bit a dot and two-color modes from 32
+    ///  bytes show bits 6, 4, 2 and 0 twice, as MAME's gime.cpp has it.
+    /// </summary>
+    /// <param name="vdgMode">PIA 1's VDG mode bits.</param>
+    /// <param name="samMode">The SAM's video mode.</param>
+    /// <param name="first">The first byte.</param>
+    /// <param name="entries">The palette entries of the second dot of each of the first eight 4-dot runs.</param>
+    [TestMethod]
+    [DataRow(0xF0, 6, 0x80, new[] { 9, 8, 8, 8, 8, 8, 8, 8 })]
+    [DataRow(0xF0, 1, 0x80, new[] { 9, 8, 8, 8, 8, 8, 8, 8 })]
+    [DataRow(0xE0, 6, 0x40, new[] { 1, 0, 0, 0, 0, 0, 0, 0 })]
+    [DataRow(0xE0, 1, 0x40, new[] { 1, 2, 0, 0, 0, 0, 0, 0 })]
+    [DataRow(0x90, 1, 0x80, new[] { 9, 8, 8, 8, 8, 8, 8, 8 })]
+    [DataRow(0x90, 2, 0x80, new[] { 8, 8, 8, 8, 8, 8, 8, 8 })]
+    [DataRow(0x90, 2, 0x40, new[] { 9, 8, 8, 8, 8, 8, 8, 8 })]
+    public void CompatibleGraphicsTakeTheSamsRowWidth(int vdgMode, int samMode, int first, int[] entries)
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF90, 0x80);
+        SetPalette(gime, 0, 0x00, 0x3F, 0x24, 0x12, 0x09, 0x1B, 0x2D, 0x36, 0x00, 0x3F);
+        SetVdgMode(bus, (byte)vdgMode);
+        for (int bit = 0; bit < 3; bit++)
+        {
+            bus.Sam.Write((ushort)(0xFFC0 + (bit * 2) + ((samMode >> bit) & 1)));
+        }
+
+        bus.Ram.Fill(0x00);
+        bus.Ram[0x400] = (byte)first;
+        gime.Write(0xFF9D, 0x00);
+        gime.Write(0xFF9E, 0x00);
+        bus.Sam.Write(0xFFC9);
+        uint[] frame = Field(machine, 30);
+        int row = Video(machine).FirstActiveRow;
+        for (int run = 0; run < entries.Length; run++)
+        {
+            At(frame, 64 + (run * 4) + 1, row).Should().Be(Rgb(gime.Palette(entries[run])), $"run {run}");
+        }
+    }
+
+    /// <summary>
+    ///  A row advances when the line within it reaches the shorter of the last line's and this line's lines per row,
+    ///  as MAME's gime.cpp has it, so that a shorter row set mid-row starts the next row at once.
+    /// </summary>
+    [TestMethod]
+    public void RowsAdvanceAtTheShorterLinesPerRow()
+    {
+        CocoMachine machine = Machine();
+        CocoGime gime = Gime(machine);
+        CocoBus bus = machine.Bus;
+        gime.Write(0xFF98, 0x83);
+        gime.Write(0xFF99, 0x00);
+        SetPalette(gime, 0, 0x00, 0x3F);
+        bus.Ram.Fill(0x00);
+        bus.Ram.Slice(16, 16).Fill(0xFF);
+        Video(machine).Reset();
+        bus.Tick(26 * CocoTiming.UnitsPerLine);
+        gime.Write(0xFF98, 0x82);
+        bus.Tick(CocoTiming.UnitsPerLine);
+        uint[] frame = Render(machine);
+        int row = Video(machine).FirstActiveRow;
+        At(frame, 64, row + 1).Should().Be(Rgb(0));
+        At(frame, 64, row + 2).Should().Be(Rgb(0x3F));
+    }
+
+    /// <summary>
+    ///  Lines the beam has not yet scanned show as opaque black.
+    /// </summary>
+    [TestMethod]
+    public void UnscannedLinesAreOpaque()
+    {
+        CocoMachine machine = Machine();
+        Render(machine).Should().AllSatisfy(pixel => (pixel >> 24).Should().Be(0xFF));
+    }
+
+    private static CocoMachine Machine(bool rgb = true) =>
+        new(new() { Model = CocoModel.Coco3, RgbMonitor = rgb }, CocoRoms.ForCoco3(new byte[CocoRoms.Coco3Size]));
+
+    private static CocoGime Gime(CocoMachine machine) =>
+        machine.Bus.Gime ?? throw new AssertFailedException("A CoCo 3 has a GIME.");
+
+    private static Coco3Video Video(CocoMachine machine) => machine.Bus.RequireCoco3Video();
+
+    // Scans a field from its start to a line, then renders it.
+    private static uint[] Field(CocoMachine machine, int lines)
+    {
+        Video(machine).Reset();
+        machine.Bus.Tick(lines * CocoTiming.UnitsPerLine);
+        return Render(machine);
+    }
+
+    private static void SetPalette(CocoGime gime, int first, params byte[] colors)
+    {
+        for (int index = 0; index < colors.Length; index++)
+        {
+            gime.Write((ushort)(0xFFB0 + first + index), colors[index]);
+        }
+    }
+
+    private static void SetVdgMode(CocoBus bus, byte mode)
+    {
+        bus.Pia1.Write(3, 0);
+        bus.Pia1.Write(2, 0xF8);
+        bus.Pia1.Write(3, 4);
+        bus.Pia1.Write(2, mode);
+    }
+
+    // A frame's pixel: x from the 640-dot picture's left, row from the frame's top.
+    private static uint At(uint[] frame, int x, int row) => frame[(row * Width) + BorderX + x];
+
+    // The 192-line body starts on the frame's row 29, line 25.
+    private static uint Pixel(uint[] frame, int x, int line) => frame[((29 + line) * Width) + BorderX + x];
 
     private static CocoMachine Boot()
     {

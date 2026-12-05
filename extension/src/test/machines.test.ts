@@ -95,6 +95,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     }
     assert.deepEqual(machineById("apple2-ii")?.basicDialects, ["integer"]);
     assert.deepEqual(machineById("coco2")?.basicDialects, ["colorbasic"]);
+    assert.deepEqual(machineById("coco3")?.basicDialects, ["colorbasic"], "Super Extended BASIC is Color BASIC's dialect");
     assert.deepEqual(machineById("trs80-model1-level2")?.tapeFormats, ["cas"]);
     assert.deepEqual(machineById("trs80-model1-level1")?.diskFormats, [], "Level I has no disks");
     assert.deepEqual(machineById("trs80-model4p")?.tapeFormats, [], "the 4P has no cassette port");
@@ -115,7 +116,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
         assert.equal(coco?.configuration.machine, "coco");
         assert.equal(coco?.configuration.model, id);
         assert.deepEqual(coco?.diskFormats, ["dsk"]);
-        assert.deepEqual(coco?.tapeFormats, ["cas"]);
+        assert.deepEqual(coco?.tapeFormats, ["cas", "wav"], "a CoCo plays a .wav recording as sound");
     }
     for (const id of ["pet2001-basic2", "pet2001"]) {
         const pet = machineById(id);

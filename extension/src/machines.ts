@@ -653,7 +653,7 @@ export const machines: readonly Machine[] = [
         detail: "6809, Extended Color BASIC 1.1 and 16 KB",
         configuration: { machine: "coco", model: "coco1" },
         diskFormats: ["dsk"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["colorbasic"],
         dos: false,
         choices: [
@@ -678,7 +678,7 @@ export const machines: readonly Machine[] = [
         detail: "6809, Extended Color BASIC 1.1 and 64 KB",
         configuration: { machine: "coco", model: "coco2" },
         diskFormats: ["dsk"],
-        tapeFormats: ["cas"],
+        tapeFormats: ["cas", "wav"],
         basicDialects: ["colorbasic"],
         dos: false,
         choices: [
@@ -701,8 +701,8 @@ export const machines: readonly Machine[] = [
         detail: "6809, Extended Color BASIC 2.0, the GIME and 128 KB",
         configuration: { machine: "coco", model: "coco3" },
         diskFormats: ["dsk"],
-        tapeFormats: ["cas"],
-        basicDialects: [],
+        tapeFormats: ["cas", "wav"],
+        basicDialects: ["colorbasic"],
         dos: false,
         choices: [
             {

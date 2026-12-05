@@ -39,9 +39,31 @@ border.
 **Sound.** The DAC, the cassette and the single-bit output, through the analog multiplexer as PIA 0's CA2 and
 CB2 select, while PIA 1's CB2 enables sound.
 
-**Cassette.** `.cas` tapes play and record at 1500 baud. A recording is cut into blocks at each leader so that it
-reads back as the tape it would have made. It is a changed tape, saved to its CAS file and kept in the recovery
-journal as the Model I's is ([Trs80ModelI.md](Trs80ModelI.md)); the recorder adds each byte as it completes.
+**Cassette.** `.cas` tapes play and record at 1500 baud. A recording is cut into blocks at each leader so that it reads
+back as the tape it would have made. It is a changed tape, saved to its CAS file and kept in the recovery journal as the
+Model I's is ([Trs80ModelI.md](Trs80ModelI.md)); the recorder adds each byte as it completes. A `.cas` plays half a
+second of silence before each leader, after the trailer that ends the block before it, where CSAVE stops the motor.
+
+`.wav` recordings play as sound, on every model. A WAV file is read whatever its name: PCM of 8, 16, 24 or 32 bits or
+32-bit float, mono or stereo (the channel with the most signal plays), at any rate
+([`WaveFile`](../src/Retrocore.Media/WaveFile.cs)). Its samples reach PA0 through the cassette input's circuit
+([`CocoCassette.Levels`](../src/Retrocore.Machines.Coco/CocoCassette.cs)): the coupling capacitor, a high-pass filter at
+about 40 Hz that takes away a DC offset, then the comparator, with hysteresis of an eighth of the recent peak (at least
+about 1% of full scale) against noise. Color BASIC times the cycles itself, as on a real recorder, so it reads through
+noise, an offset, an upside-down signal, a quiet one and speed wander; the ROM's own limits allow about 10% fast or
+slow, past which the first bit of a byte, timed after the ROM's work between bytes, misreads. The recording moves only
+while PIA 1's CA2 closes the motor relay, and stays where CLOAD stopped it. `fastCassette` runs the machine as fast as
+it can while the recording plays, as with a `.cas`: the ROM reads the sound at its own speed in emulated time, so a
+recording loads fast without decoding its blocks.
+
+Playing never changes a recording. A tape saves as `.cas` or as `.wav`, and a recording saves as the WAV file it is or
+as `.cas` ([`CocoTapeCodec`](../src/Retrocore.Machines.Coco/CocoTapeCodec.cs)). A `.cas` written as `.wav` is the square
+wave PA0 reads, at 44.1 kHz, with silence where the motor stops and an edge that ends the last cycle, which loads on a
+real CoCo or another emulator. A recording written as `.cas` is the blocks the recorder reads from it through the same
+comparator, so that save lists a loss (the sound, and anything between the blocks), which Save As asks to accept, and
+leaves the recording changed against the `.cas`, which the recovery journal keeps. Recording into a `.wav` path records
+the tape as a `.cas` does and writes it as that sound; recording the DAC's raw samples was not added, since the recorder
+already reads back everything Color BASIC writes, and the sound written from those bytes loads the same.
 
 **Cartridges.** A ROM pack starts itself through CART, as games do, unless `autostart` is false.
 
@@ -64,18 +86,29 @@ writing one clears those it no longer enables. The horizontal border interrupt f
 the vertical border 21 units (about 12 µs) into the first line of the bottom border, or 13 in the 40 and 80-column
 widths; the keyboard as PIA 0's seven rows, seen as one line, first go low (a key in a column port B strobes, or a
 joystick button), as the GIME's pins see them, where MAME fires as the first key goes down and as the last comes up,
-whatever is strobed; the cartridge on each rising CART edge a ROM pack gives; and the serial bit as the serial I/O
-port's input falls, at each start bit ([Serial ports](#serial-ports)). The timer loads its 12-bit value when `$FF94` is written or INIT1's input select changes, and counts from the
-next cycle: lines (63.7 µs) or 279 ns ticks, two each fast cycle. It underflows after the value plus two counts on the
-1986 GIME and plus one on the 1987 GIME (`GimeRevision`, the `gime` option; MAME has only the 1986 GIME, its 1987 count
-in a branch it never takes), interrupts, toggles the blink and reloads; zero stops it, and then changing its enable in
-`$FF92` or `$FF93` raises it. Unlike MAME, whose slow timer runs in line lengths from the write, the slow input counts
-the lines as they start.
+whatever is strobed; the cartridge on each rising CART edge a ROM pack or the RS-232 Pak gives; and the serial bit as
+the serial I/O port's input falls, at each start bit ([Serial ports](#serial-ports)). The timer loads its 12-bit value
+when `$FF94` is written or INIT1's input select changes, and counts from the next cycle: lines (63.7 µs) or 279 ns
+ticks, two each fast cycle. It underflows after the value plus two counts on the 1986 GIME and plus one on the 1987 GIME
+(`GimeRevision`, the `gime` option; MAME has only the 1986 GIME, its 1987 count in a branch it never takes), interrupts,
+toggles the blink and reloads; zero stops it, and then changing its enable in `$FF92` or `$FF93` raises it. Unlike MAME,
+whose slow timer runs in line lengths from the write, the slow input counts the lines as they start.
 
-Scanned video captures the active line's registers, bytes and palette at its start. Later palette writes do
-not recolor captured lines; a write within a line appears at the next line's capture. This is scanline fidelity,
-not dot-by-dot palette timing. Unscanned rendering uses current memory and palette; the outer border still
-uses the current border register. Captured lines are replaced as the next field scans them.
+The GIME's video follows MAME's `gime.cpp`. Its wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) are
+640 dots across and the others 512, centered like the compatible modes; two colors at 128 or 160 bytes a row show
+as four. The lines-per-field bits start the body after 25, 23 or 8 lines of border and end it after 192, 200 or
+225; their fourth setting ends neither, so a field begun in it is all border and a body it is set in runs on to
+the vertical retrace at line 244. `$FF9C` starts the GIME's own modes' first row at its line; `$FF9F`'s offset wraps within each row's
+256 bytes. A blinking character's blank half hides its underline. The compatible mode's border is green or white
+in graphics, as the color set selects. On composite, `$FF98`'s burst phase bit shifts every hue and its
+monochrome bit shows grays. When the SAM's and the VDG's modes disagree, the SAM sets the row's bytes and the VDG
+how they are drawn, as the GIME does.
+
+Scanned video captures each line as the beam starts it: its border, and in the body its registers, bytes and
+palette. Later writes do not recolor captured lines; a write within a line appears at the next line's capture.
+This is scanline fidelity, not dot-by-dot timing. The frame shows the beam's lines from four before the field's
+first to the retrace at line 244. Unscanned rendering builds a field from the current registers, memory and palette. Captured
+lines are replaced as the next field scans them.
 
 ### The disk controller
 
@@ -205,7 +238,7 @@ The options are:
 - `cartridge` and `autostart`: a ROM pack image, which takes the slot from the disk controller;
 - `diskController` (on by default when disks are given), `diskBasic` (`1.0` or `1.1`, `1.1` by default; without
   dumps, built from the source) and `disks`, JVC or DMK images for drives 0-3;
-- `cassette` and `fastCassette` (on by default);
+- `cassette`, a `.cas` tape or a `.wav` recording, and `fastCassette` (on by default);
 - `sound`: `speaker` (the default) or `off`;
 - `speed`: `1` (the default) runs at real machine speed (0.895 or 1.79 MHz as the guest selects), `2`, `4` or `8` that many times as fast, and `"max"` as fast as
   possible.
@@ -224,7 +257,7 @@ ejects media, as on the Model I; `retro/media` takes the same requests.
 - While the disk controller holds HALT, or the 6809 waits in `SYNC` or `CWAI`, it is between instructions;
   breakpoints are checked when it goes on.
 
-On the CoCo 1 and 2, Color BASIC programs have the BASIC thread, the program document and `basic` launches, as
+Color BASIC programs have the BASIC thread, the program document and `basic` launches on every model, as
 AppleSoft and Level II do; the [extension's README](../extension/README.md#basic-programs) describes them. Statements
 start at `GONE2`, which Color BASIC's loop calls, and so do the loops Extended BASIC and Disk BASIC 1.1 put in its
 place, so a statement breakpoint there holds whichever BASICs are fitted. IF jumps there too, to run what follows
@@ -232,7 +265,16 @@ THEN, which is part of the IF statement, or ELSE, which starts the statement CRU
 BASIC's loop runs CLOAD and CSAVE without it, so those start at `XVEC20_CLOAD` and `XVEC20_CSAVE`. The program is
 tokenized as the fitted ROMs crunch it: a word only Extended or Disk BASIC knows stays as letters without that ROM. A
 GOSUB takes seven bytes of BASIC's stack: its token, line and text pointer over the statement loop's return, which
-RETURN returns through. The CoCo 3's BASIC has no BASIC thread yet.
+RETURN returns through.
+
+The CoCo 3 copies its ROM into the RAM under it at start-up, patches the copy and switches the ROM out, so its BASIC
+thread uses the CoCo 3 build's addresses of `ColorBasic.asm` and `ExtendedBasic.asm`, which the copy keeps; while
+BASIC's own memory map is in place, that RAM is the interpreter. Super Extended BASIC's patch to CRUNCH puts its
+commands at `$E2` to `$F8` and its functions at `$FF $A9` to `$FF $AD`, after Disk BASIC's tokens whether or not Disk
+BASIC is fitted, and the tokenizer does the same. Its patch to ERROR sends an error in a running program to ON ERR's
+line, so that error is handled; ?HR and ?HP are its own errors. Putting BASIC at its prompt, as writing a program
+does, turns ON ERR and ON BRK off, as its `RSTSTK20` does. A missing ON ERR line raises ?UL ERROR past ERROR's hook,
+so that one does not stop as an error; the program stops at the prompt after it.
 
 ## Testing
 
@@ -243,12 +285,14 @@ RETURN returns through. The CoCo 3's BASIC has no BASIC thread yet.
 | `CocoGimeTests` | The GIME's timer on both revisions count by count at each input, what loads and stops it; each interrupt source's line and unit; acknowledging by reading and by disabling; INIT0's gates and the PIAs' lines; the unreadable bits; the MMU, constant page and ROM map; and a 6809 program taking the timer on IRQ and the border on FIRQ. |
 | `CocoTimingTests` | Slow, fast and address-dependent machine time, mixed-speed field boundaries, audio rate, and debugger pacing without changing CPU cycle counts. |
 | `CocoPeripheralTests` | A cassette round trip, joysticks, sound and a ROM pack. |
+| `CocoWaveTapeTests` | Recordings made from known `.cas` tapes, as sine waves at 11-48 kHz, 8 and 16 bits, mono and stereo, loading through CLOADM and CLOAD on a CoCo 2 and 3; speed, wander, DC offset, noise, inversion and low volume; the motor; converting both ways; and the debug host inserting, saving and recording `.wav`. |
 | `CocoDiskTests` | DSKINI, SAVE, DIR and LOAD on a CoCo 2 and 3, and JVC images. |
 | `FloppyMediaSaveTests` | Floppy writes counted; DMK holding every kind of sector; what JV1, JV3 and JVC list as lost; a JVC header kept; saving through the host; and Disk BASIC's SAVE saved as JVC and DMK, pinned by digest, loading and running again. |
-| `BasicConformanceTests`, `BasicTokenizerTests` | Color BASIC lines typed on a CoCo 2 from the SDK's sources are stored as the library tokenizes them, with and without Disk BASIC; the keyword tables match the three ROMs'. |
+| `BasicConformanceTests`, `BasicTokenizerTests` | Color BASIC lines typed on a CoCo 2, and Super Extended BASIC lines on a CoCo 3, from the SDK's sources are stored as the library tokenizes them, with and without Disk BASIC; the keyword tables match the three ROMs' and `Coco3.asm`'s. |
+| `CocoBasicThreadTests` | The CoCo 3's BASIC thread: statement starts in its ROM's copy in RAM, errors ON ERR takes, ON ERR and ON BRK turned off at the prompt, and ?HR ERROR. |
 | `CocoRomSourceTests` | The Color, Extended and Disk BASIC sources and the CoCo 3's ROM, by digest for each version and against the dumps, and machines booting from them, saving and loading a program on disk, and the CoCo 3 drawing on its hi-res screen. |
 | `CocoOracleTests` (Conformance) | The same keystrokes on our machine and on MAME, through [`tools/Trs80Oracle.lua`](../tools/Trs80Oracle.lua): screens and programs on the CoCo 2, 2B and 3, the CoCo 3's timer and border interrupts counted in a field, and a Disk BASIC SAVE's disk image byte for byte. |
-| [`tools/Test-CocoDap.mjs`](../tools/Test-CocoDap.mjs) | The debugger end to end: stepping from the sample into `ColorBasic.asm` and through the console out hook into `ExtendedBasic.asm`, or with a disk into `DiskBasic.asm`, and on a CoCo 3 into its `ColorBasic.asm` and on into a patch in `Coco3.asm`, which then switches to 80 columns, and Color BASIC files on the BASIC thread (stepping, a GOSUB's frame, variables and loops, STOP and CONT, the program as text, stepping to an ELSE and Set Next Statement); then Disk BASIC saving and listing a program, a breakpoint in the sample with its call stack and step out, and the CoCo 3 at 80 columns, on the dumps when they are there and otherwise on the sources. |
+| [`tools/Test-CocoDap.mjs`](../tools/Test-CocoDap.mjs) | The debugger end to end: stepping from the sample into `ColorBasic.asm` and through the console out hook into `ExtendedBasic.asm`, or with a disk into `DiskBasic.asm`, and on a CoCo 3 into its `ColorBasic.asm` and on into a patch in `Coco3.asm`, which then switches to 80 columns, and Color BASIC files on the BASIC thread (stepping, a GOSUB's frame, variables and loops, STOP and CONT, the program as text, stepping to an ELSE and Set Next Statement), and on a CoCo 3's Super Extended BASIC (WIDTH 40, stepping, a GOSUB's frame, variables, and errors ON ERR takes and does not); then Disk BASIC saving and listing a program, a breakpoint in the sample with its call stack and step out, and the CoCo 3 at 80 columns, on the dumps when they are there and otherwise on the sources. |
 
 The machine, disk, video and peripheral tests and the DAP script run on the dumps when they are there and otherwise
 on the ROMs built from the sources, so they need nothing external. Only the comparisons with the dumps and with MAME

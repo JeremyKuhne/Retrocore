@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coco;
+using Retrocore.Media;
 using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
 
@@ -201,11 +202,14 @@ internal sealed partial class CocoDebugTarget
                 Insert(path ?? throw new ArgumentException("path is required."));
                 break;
             case (CocoCassetteDrive cassette, "record"):
-                // The recording's file is written blank first, so a bad path leaves the tape in the recorder.
+                // The recording's file is written blank first, so a bad path leaves the tape in the recorder. A .wav
+                // path takes the recording as the sound it plays; any other as .cas.
                 CassetteImage blank = new();
-                string full = TapeMedia.Record(path, blank, new CassetteCodec());
+                bool wave = string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase);
+                IImageCodec codec = wave ? new CocoTapeCodec(WaveTapeCodec.Name) : new CassetteCodec();
+                string full = TapeMedia.Record(path, blank, codec);
                 cassette.Eject();
-                cassette.Record(blank, full);
+                cassette.Record(blank, full, codec.Format);
                 break;
             case (CocoCassetteDrive cassette, "eject"):
                 cassette.Eject();
@@ -275,10 +279,22 @@ internal sealed partial class CocoDebugTarget
 
     private IReadOnlyList<FloppyDrive> Drives => _machine.Bus.DiskController?.Drives ?? [];
 
-    // The tape is read before the one in the recorder comes out, so a file that cannot be read leaves it in.
+    // The tape is read before the one in the recorder comes out, so a file that cannot be read leaves it in. A WAV
+    // file, whatever its name, is a recording, played as sound; anything else is a .cas tape.
     private void Insert(string path)
     {
-        (CassetteImage tape, string full) = TapeMedia.ReadCassette(path);
+        string full = Path.GetFullPath(path);
+        byte[] bytes = File.ReadAllBytes(full);
+        if (WaveFile.IsWave(bytes))
+        {
+            WaveTape recording = new(bytes);
+            MediaActions.Register(recording, full, new WaveTapeCodec(), bytes);
+            _machine.Cassette.Eject();
+            _machine.Cassette.Play(recording, full);
+            return;
+        }
+
+        (CassetteImage tape, full) = TapeMedia.ReadCassette(full);
         _machine.Cassette.Eject();
         _machine.Cassette.Play(tape, full);
     }

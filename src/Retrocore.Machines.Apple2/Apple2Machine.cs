@@ -51,7 +51,7 @@ public sealed partial class Apple2Machine
         Processor.Reset();
         Drives = [new(Bus.DiskII, drive: 1), new(Bus.DiskII, drive: 2)];
         _slotDrives.Add(Bus.DiskII, [.. Drives]);
-        BlockStorage = disk is null ? null : new(Bus);
+        BlockController = disk is null ? null : new(Bus);
     }
 
     /// <summary>
@@ -92,15 +92,16 @@ public sealed partial class Apple2Machine
     public IReadOnlyList<Apple2FloppyDrive> Drives { get; }
 
     /// <summary>
-    ///  Gets the slot 7 block device, or null when slot 7 is empty.
+    ///  Gets the Retrocore Block Controller in slot 7, or null when the machine was made without it.
     /// </summary>
-    public Apple2BlockStorage? BlockStorage { get; }
+    public RetrocoreBlockController? BlockController { get; }
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The drives of each slot's Disk II card or the 3.5 controller, and the ProFile on each slot's ProFile card, in
-    ///   slot order, then slot seven's block storage. The list is made again only when a card goes in or comes out.
+    ///   slot order, then slot seven's Retrocore Block Controller. The list is made again only when a card goes in or
+    ///   comes out.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices
@@ -118,7 +119,7 @@ public sealed partial class Apple2Machine
                     if (Bus.ProFileIn(slot) is { } proFile) { devices.Add(proFile.Drive); }
                 }
 
-                if (BlockStorage is not null) { devices.Add(BlockStorage); }
+                if (BlockController is not null) { devices.Add(BlockController); }
                 _devices = [.. devices];
                 _devicesKey = key;
             }

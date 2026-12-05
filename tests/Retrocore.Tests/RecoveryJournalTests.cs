@@ -953,24 +953,58 @@ public sealed class RecoveryJournalTests
     }
 
     /// <summary>
-    ///  Slot 7's disk, which only a launch can put in its drive, is not kept, so its row says nothing of recovery
-    ///  rather than that the journal keeps it.
+    ///  Slot 7's disk, written by the running machine through its port, is kept by a checkpoint, and its row says so; the
+    ///  session ending without closing the journal, as a crash does, offers it, and the next machine gets it back in
+    ///  slot 7, changed against its image, reading as the machine left it; saved, it leaves the journal.
     /// </summary>
     [TestMethod]
-    public void ADiskOnlyTheLaunchPutsInItsDriveSaysNothingOfRecovery()
+    public void ARunningSlot7DiskIsKeptAcrossACrash()
     {
+        string id = Id();
         byte[] bytes = new byte[280 * 512];
+        new Random(7).NextBytes(bytes);
         string path = Path.Join(s_root, $"slot7-{Guid.NewGuid():N}.po");
         File.WriteAllBytes(path, bytes);
         Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
-        Apple2BlockStorage storage = machine.BlockStorage ?? throw new InvalidOperationException("Slot 7 is empty.");
-        IMedium disk = storage.Medium ?? throw new InvalidOperationException("Slot 7 is empty.");
-        MediaActions.Register(disk, path, BlockImageCodec.For(".po"), bytes);
-        disk.MarkChanged();
-        RecoveryJournal journal = Open(Id());
-        journal.Commit(MediaActions.Journal([storage], journal));
-        Recovery(storage, journal).Should().BeNull();
-        Stop(journal, storage);
+        RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
+        machine.Run(1000);
+        SlotCommand(machine, command: 2, block: 5, fill: 0x55).Should().Be(0);
+        storage.Media?.Changed.Should().BeTrue();
+
+        RecoveryJournal running = RecoveryJournal.Open(id, [], "Apple IIe with slot 7") ?? throw new InvalidOperationException("The journal is taken.");
+        running.Commit(MediaActions.Journal([storage], running));
+        Recovery(storage, running).Should().NotBeNull("the journal keeps slot 7's disk");
+        Crash(running);
+        Offered(id)?["disks"]?.AsArray().Select(disk => disk?.GetValue<string>()).Should().Equal(path);
+
+        Apple2Machine next = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
+        RetrocoreBlockController again = next.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
+        RecoveryJournal journal = Open(id);
+        MediaActions.Recover([again], journal).Should().BeEmpty();
+        again.Media?.Changed.Should().BeTrue("the disk is still changed against its image");
+        again.Media?.Label.Should().Be(path);
+        next.Run(1000);
+        SlotCommand(next, command: 1, block: 5, fill: 0).Should().Be(0);
+        Enumerable.Range(0, 512).Select(i => next.Bus.Peek((ushort)(0x2000 + i))).Should().AllBeEquivalentTo((byte)0x55);
+
+        MediaActions.Device(again, "save", Speaking())?.String("outcome").Should().Be("saved");
+        Stop(journal, again);
+        Disks(id).Should().BeEmpty();
+        File.ReadAllBytes(path).AsSpan(5 * 512, 512).ToArray().Should().AllBeEquivalentTo((byte)0x55);
+    }
+
+    // Performs a ProDOS command for slot 7's drive 1 through its port, as its driver does, with the buffer at $2000
+    // filled first; returns the error.
+    private static byte SlotCommand(Apple2Machine machine, byte command, ushort block, byte fill)
+    {
+        for (int i = 0; i < 512; i++) { machine.Bus.SetRam(auxiliary: false, (ushort)(0x2000 + i), fill); }
+        machine.Bus.SetRam(auxiliary: false, address: 0x42, command);
+        machine.Bus.SetRam(auxiliary: false, address: 0x43, value: 0x70);
+        machine.Bus.SetRam(auxiliary: false, address: 0x44, value: 0x00);
+        machine.Bus.SetRam(auxiliary: false, address: 0x45, value: 0x20);
+        machine.Bus.SetRam(auxiliary: false, address: 0x46, value: (byte)block);
+        machine.Bus.SetRam(auxiliary: false, address: 0x47, value: (byte)(block >> 8));
+        return machine.Bus.Read(0xC0F0);
     }
 
     // How the journal keeps a drive's disk, as its row in retro/devices says.

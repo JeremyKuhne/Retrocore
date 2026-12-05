@@ -458,7 +458,7 @@ export function unsavedDisks(devices: readonly Device[], recovery = false): { ke
     for (const device of devices) {
         if (device.media?.changed && device.operations.includes("save")) {
             const name = path.basename(device.media.label) || device.media.format;
-            // The journal keeps a disk from an image in a drive it can go back in, which slot 7's cannot.
+            // The journal keeps a disk from an image in a drive it can go back in, one that takes inserts.
             (recovery && device.media.source?.kind === "image" && device.operations.includes("insert") ? kept : lost).push(name);
         }
         // A disk the machine ejected is one it read from an image.

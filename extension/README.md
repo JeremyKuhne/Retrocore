@@ -731,7 +731,7 @@ A WOZ, `.dsk` or `.do`
 `diskImage` boots through the 16-sector card built from them (`diskSectors: 13` for the
 older card; a `.d13` image, 13-sector sectors in order, picks it by itself), and the boot
 ROM debugs at source level in slot 6. A `.po` image still goes
-to the slot 7 block device unless `diskController` is `diskII`. Dumps given as
+to the Retrocore Block Controller in slot 7 unless `diskController` is `diskII`. Dumps given as
 `diskBootRom` and `diskSequencerRom` replace the SDK's; the known 341-0010 dump was read
 from the boot ROM's socket, so it takes `sequencerLayout: "boot-socket"`. `DiskIISourceTests` pin
 each chip by digest, and compare against the dumps in `%USERPROFILE%\Retrocore\disk2-roms`
@@ -858,7 +858,7 @@ uses the SoftCard's address map and starts on its Z80 thread. Macro-only sets su
 SDK ROM sources shipped with the debugger are assembled at launch, each for the
 launched model. Today they are:
 
-- the slot-seven block device's firmware;
+- the Retrocore Block Controller's firmware (slot 7);
 - AppleSoft II;
 - the Monitor;
 - the internal $C100-$CFFF firmware;
@@ -1780,7 +1780,7 @@ While a Retrocore session runs, the Machine view is headed by the machine, such 
 it is stopped in the debugger. Under it is the machine's installed hardware. On the
 IIe that's memory, the extended 80-column card every launch has, and slots 1 to 7,
 empty ones included (and dimmed): the Mockingboard in slot 4, the Z80 SoftCard, the
-Disk II in slot 6, and block storage in slot 7 when the launch installs them. On the Model I it's the
+Disk II in slot 6, and the Retrocore Block Controller in slot 7 when the launch installs them. On the Model I it's the
 ROM, memory, cassette, Expansion Interface, disk controller, and the lowercase
 modification. A part with drives says how many, and hovering a row says which launch
 option installs or changes it. Its title bar opens memory and refreshes the views.

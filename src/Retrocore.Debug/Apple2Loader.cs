@@ -31,18 +31,19 @@ internal static class Apple2Loader
         }
 
         string? blockPath = diskPath is null || diskFirmware is not null ? null : Path.GetFullPath(diskPath);
-        string? blockFormat = null;
-        Apple2Machine machine = new(model, roms, blockPath is null ? null : Disk(blockPath, out blockFormat));
+        (MemoryBlockDevice Disk, BlockImageCodec? Codec, byte[] Bytes)? block = blockPath is null ? null : ReadBlockImage(blockPath);
+        Apple2Machine machine = new(model, roms, block?.Disk);
 
         if (diskFirmware is not null)
         {
             machine.Bus.InstallDiskII(slot: 6, diskFirmware);
             if (diskPath is not null) { Insert(machine.Drives[0], Path.GetFullPath(diskPath)); }
         }
-        else if (machine.BlockStorage is { } storage && blockPath is not null)
+        else if (machine.BlockController is { } storage && blockPath is not null && block is { } image)
         {
-            storage.Label = blockPath;
-            storage.Format = blockFormat ?? Path.GetExtension(blockPath).TrimStart('.').ToUpperInvariant();
+            // The launch's disk goes in as any other would, so it has its source and its default lock.
+            storage.Eject();
+            Mount(storage, blockPath, image);
         }
 
         return machine;
@@ -86,25 +87,33 @@ internal static class Apple2Loader
     }
 
     /// <summary>
-    ///  Reads a ProDOS-order image for slot 7: its 512-byte blocks in order with no header, or a 2MG of them. It loads
-    ///  locked, as slot 7 always has, and writes once unlocked.
+    ///  Inserts a ProDOS-order image (<c>.po</c>, <c>.hdv</c>, or a <c>.2mg</c> of them) in slot 7's block device, in
+    ///  place of any disk there, while the machine runs or before it starts; as for a Disk II, the image is read and
+    ///  checked before that disk comes out. It loads with its default lock: locked from a read-only image, else with a
+    ///  2MG's locked flag, else unlocked.
     /// </summary>
-    /// <param name="path">The image's full path.</param>
-    /// <param name="format">The format its content shows: 2MG, or bare blocks as the extension names them.</param>
-    /// <returns>The block device.</returns>
+    /// <param name="storage">Slot 7's block device.</param>
+    /// <param name="path">The image's path.</param>
     /// <exception cref="InvalidDataException">The file is not a whole number of blocks, or holds too many.</exception>
-    private static MemoryBlockDevice Disk(string path, out string? format)
+    internal static void Insert(RetrocoreBlockController storage, string path)
     {
-        // The slot 7 device counts blocks in 16 bits, as the ProFile does.
-        byte[] bytes = ProFileMedia.ReadImage(path);
-        MemoryBlockDevice disk = MemoryBlockDevice.Load(bytes, writeProtected: true);
-        BlockImageCodec? codec = BlockImageCodec.ForImage(bytes, Path.GetExtension(path));
-        format = codec?.Format;
-        MediaActions.Register(disk, path, codec, bytes);
+        path = Path.GetFullPath(path);
+        (MemoryBlockDevice, BlockImageCodec?, byte[]) image = ReadBlockImage(path);
+        storage.Eject();
+        Mount(storage, path, image);
+    }
 
-        // Its lock is the session's, not the image's: it loads locked whatever a 2MG says, so unlocking it is no
-        // change to save, before or after a save.
-        MediaActions.KeepLockOutOfImage(disk);
-        return disk;
+    // Reads a ProDOS-order image for slot 7: its 512-byte blocks in order with no header, or a 2MG of them, at most
+    // 65535 blocks, as the ProFile's.
+    private static (MemoryBlockDevice Disk, BlockImageCodec? Codec, byte[] Bytes) ReadBlockImage(string path)
+    {
+        byte[] bytes = ProFileMedia.ReadImage(path);
+        return (MemoryBlockDevice.Load(bytes), BlockImageCodec.ForImage(bytes, Path.GetExtension(path)), bytes);
+    }
+
+    private static void Mount(RetrocoreBlockController storage, string path, (MemoryBlockDevice Disk, BlockImageCodec? Codec, byte[] Bytes) image)
+    {
+        MediaActions.Register(image.Disk, path, image.Codec, image.Bytes);
+        storage.Insert(image.Disk, path, image.Codec?.Format ?? Path.GetExtension(path).TrimStart('.').ToUpperInvariant());
     }
 }

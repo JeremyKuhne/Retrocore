@@ -9,7 +9,7 @@ using System.Security.Cryptography;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Verifies the generated slot-seven firmware preserves the complete original byte stream and ABI.
+///  Verifies the generated slot-seven firmware's complete byte stream and ABI.
 /// </summary>
 [TestClass]
 public class Slot7RomTests
@@ -35,7 +35,7 @@ public class Slot7RomTests
         Array.Clear(bytes);
         Allocations.During(Read).Should().Be(0);
         length.Should().Be(256);
-        Convert.ToHexString(SHA256.HashData(bytes)).Should().Be("992DD39BA83D9DFDDDD2FBE0B824294D764C76FD6128C1475C3C26E42E4D059E");
+        Convert.ToHexString(SHA256.HashData(bytes)).Should().Be("3643DE2BF367B2B797CB694F793B252FB22FC413E0A1BFA89F28E6C0B12B2C86");
         Slot7Rom.Slot7Driver.Should().Be(0xC740);
         Slot7Rom.DeviceInfo.Should().Be(0xC7FE);
         typeof(Slot7Rom).TypeInitializer.Should().BeNull();
@@ -100,8 +100,8 @@ public class Slot7RomTests
 
         byte[] firmware = Enumerable.Range(0, 256).Select(offset => machine.Bus.Peek((ushort)(0xC700 + offset))).ToArray();
         Convert.ToHexString(SHA256.HashData(firmware)).Should().Be(readOnly
-            ? "992DD39BA83D9DFDDDD2FBE0B824294D764C76FD6128C1475C3C26E42E4D059E"
-            : "9ECC5E5C6E6F6D57788839ECB0133547D3B775E6704D6A129ACC149C64910459");
+            ? "3643DE2BF367B2B797CB694F793B252FB22FC413E0A1BFA89F28E6C0B12B2C86"
+            : "A61B37AACF41F0B5E4ABE54518879C68F4399E0A113445D8B428EDE9C7CF37BB");
     }
 
     /// <summary>
@@ -125,6 +125,41 @@ public class Slot7RomTests
         machine.Bus.SetRam(auxiliary: false, address: 0x43, value: 0x70);
         machine.Bus.Read(0xC0F0).Should().Be(0);
         machine.Bus.MainMemory[0x800].Should().Be(0x5A);
+    }
+
+    /// <summary>
+    ///  With its disk ejected, the compiled driver's status answers $2F, device off-line, with the carry set and a
+    ///  block count of 0 in X and Y.
+    /// </summary>
+    [TestMethod]
+    public void CompiledDriverAnswersOffLineWhenTheSlotIsEmpty()
+    {
+        MemoryBlockDevice disk = new(new byte[1536], isReadOnly: false);
+        Apple2Machine machine = new(Apple2Model.IIe, new Apple2Roms(new byte[16384], new byte[4096]), disk);
+        RetrocoreBlockController storage = machine.BlockController ?? throw new AssertFailedException("Slot 7 is empty.");
+        storage.Eject();
+        machine.Run(cycles: 7);
+        machine.Processor.Registers = new()
+        {
+            ProgramCounter = 0x2000, StackPointer = 0xFD, X = 0xAA, Y = 0xBB, Status = StatusRegister.Unused
+        };
+
+        machine.Bus.SetRam(auxiliary: false, address: 0x2000, value: 0x20);
+        machine.Bus.SetRam(auxiliary: false, address: 0x2001, value: (byte)(Slot7Rom.Slot7Driver & 255));
+        machine.Bus.SetRam(auxiliary: false, address: 0x2002, value: (byte)(Slot7Rom.Slot7Driver >> 8));
+        machine.Bus.SetRam(auxiliary: false, address: 0x42, value: 0);
+        machine.Bus.SetRam(auxiliary: false, address: 0x43, value: 0x70);
+        for (int i = 0; i < 32 && machine.Processor.Registers.ProgramCounter != 0x2003; i++)
+        {
+            machine.StepInstruction().Stop.Should().Be(StepStop.InstructionRetired);
+        }
+
+        ProcessorRegisters registers = machine.Processor.Registers;
+        registers.ProgramCounter.Should().Be(0x2003);
+        registers.Accumulator.Should().Be(0x2F);
+        registers.Status.HasFlag(StatusRegister.Carry).Should().BeTrue();
+        registers.X.Should().Be(0);
+        registers.Y.Should().Be(0);
     }
 
     /// <summary>

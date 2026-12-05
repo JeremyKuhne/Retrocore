@@ -1059,8 +1059,8 @@ internal sealed partial class DebugSession
     }
 
     // Puts a project target's cards in the machine's slots, as a saved machine's go in: every one must, or the launch
-    // fails naming the target. A Disk II and block storage come with their media from the launch's options, which
-    // a saved machine leaves to the launch, so they cannot be cards.
+    // fails naming the target. A Disk II and the Retrocore Block Controller come with their media from the launch's
+    // options, which a saved machine leaves to the launch, so they cannot be cards.
     private void PutCards(ProjectTarget target, JsonObject cards)
     {
         if (Target.Cards() is null)
@@ -1079,8 +1079,8 @@ internal sealed partial class DebugSession
                     $"{target.Project.File}: target {target.Name}: slot {slot}'s {card} comes with its media from the target's options, such as diskImage, not from its cards.");
             }
 
-            // A slot the options filled with a Disk II or block storage keeps it: a target that wants another card
-            // there, or none, leaves that option out.
+            // A slot the options filled with a Disk II or the Retrocore Block Controller keeps it: a target that wants
+            // another card there, or none, leaves that option out.
             if (current?[slot] is JsonValue held && held.GetValueKind() == JsonValueKind.String && LaunchOwned(held.GetValue<string>()))
             {
                 throw new ProjectException(

@@ -354,6 +354,72 @@ public sealed class MediaHistoryTests
     }
 
     /// <summary>
+    ///  Slot 7's running disk has a history as any drive's: a version restores to it while the machine runs, which the
+    ///  machine then reads, and Undo puts back the disk it replaced.
+    /// </summary>
+    [TestMethod]
+    public void ASlot7DiskRestoresToAVersionAndUndoes()
+    {
+        byte[] bytes = new byte[280 * 512];
+        new Random(17).NextBytes(bytes);
+        string image = Path.Join(s_root, $"slot7-{Guid.NewGuid():N}.po");
+        File.WriteAllBytes(image, bytes);
+        Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, image);
+        RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
+        using HistoryKeeper keeper = new($"test-{Guid.NewGuid():N}", "Apple IIe");
+        keeper.Look([storage]);
+        machine.Run(1000);
+        WriteThroughPort(machine, block: 4, 0x44);
+        keeper.Look([storage], why: "checkpoint");
+        WriteThroughPort(machine, block: 4, 0x45);
+        keeper.Look([storage], why: "checkpoint");
+        keeper.Flush();
+
+        JsonArray versions = MediaActions.History(storage, []).Array("versions") ?? [];
+        versions.Select(version => version.String("why")).Should().Equal("checkpoint", "checkpoint", "inserted");
+        string first = versions[1].String("id") ?? "";
+
+        IMedium before = storage.Medium ?? throw new InvalidOperationException("Slot 7 is empty.");
+        int generation = storage.MountGeneration;
+        JsonObject restored = MediaActions.Device(storage, "restoreVersion", Args(first)) ?? throw new InvalidOperationException("No answer.");
+        restored.String("outcome").Should().Be("restored");
+        storage.MountGeneration.Should().NotBe(generation, "the version goes in as a new mount");
+        storage.Media?.Changed.Should().BeTrue();
+        ReadThroughPort(machine, block: 4).Should().AllBeEquivalentTo((byte)0x44, "the machine reads the version restored");
+
+        JsonObject undo = Speaking();
+        undo["medium"] = restored.String("undo");
+        MediaActions.Device(storage, "undo", undo)?.String("outcome").Should().Be("undone");
+        storage.Medium.Should().BeSameAs(before);
+        ReadThroughPort(machine, block: 4).Should().AllBeEquivalentTo((byte)0x45);
+    }
+
+    // Writes a block of one byte through slot 7's port, as its driver does for drive 1.
+    private static void WriteThroughPort(Apple2Machine machine, ushort block, byte value)
+    {
+        for (int i = 0; i < 512; i++) { machine.Bus.SetRam(auxiliary: false, (ushort)(0x2000 + i), value); }
+        Port(machine, command: 2, block).Should().Be(0);
+    }
+
+    // Reads a block through slot 7's port to $2000.
+    private static byte[] ReadThroughPort(Apple2Machine machine, ushort block)
+    {
+        Port(machine, command: 1, block).Should().Be(0);
+        return [.. Enumerable.Range(0, 512).Select(i => machine.Bus.Peek((ushort)(0x2000 + i)))];
+    }
+
+    private static byte Port(Apple2Machine machine, byte command, ushort block)
+    {
+        machine.Bus.SetRam(auxiliary: false, address: 0x42, command);
+        machine.Bus.SetRam(auxiliary: false, address: 0x43, value: 0x70);
+        machine.Bus.SetRam(auxiliary: false, address: 0x44, value: 0x00);
+        machine.Bus.SetRam(auxiliary: false, address: 0x45, value: 0x20);
+        machine.Bus.SetRam(auxiliary: false, address: 0x46, value: (byte)block);
+        machine.Bus.SetRam(auxiliary: false, address: 0x47, value: (byte)(block >> 8));
+        return machine.Bus.Read(0xC0F0);
+    }
+
+    /// <summary>
     ///  A version saves as another image, and Restore to Image writes it over the disk's own, as a save does, leaving
     ///  the disk changed against it; Save As starts a fresh history.
     /// </summary>

@@ -545,8 +545,9 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         return _sound.Take(_machine, out block);
     }
 
-    // A Disk II in slot six reads a floppy image; a .po, .hdv or .2mg image goes to the slot seven block device unless
-    // the launch asks for the Disk II. Its ROMs are the given dumps, or the SDK's 16- or 13-sector sources.
+    // A Disk II in slot six reads a floppy image; a .po, .hdv or .2mg image goes to the Retrocore Block Controller in
+    // slot seven unless the launch asks for the Disk II. Its ROMs are the given dumps, or the SDK's 16- or 13-sector
+    // sources.
     private static DiskIIFirmware? DiskFirmware(JsonObject args, string? diskImage, string? sdk)
     {
         bool blockImage = diskImage is not null
@@ -567,7 +568,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         {
             return blockImage || diskImage is null
                 ? null
-                : throw new ArgumentException("The slot seven block device takes a ProDOS-order .po, .hdv or .2mg image.");
+                : throw new ArgumentException("The Retrocore Block Controller takes a ProDOS-order .po, .hdv or .2mg image.");
         }
 
         if (p5 is not null)
@@ -983,8 +984,8 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
             banks.Add(Bank("rom", "System ROM", [(0xD000, 0x3000)], Apple2MemoryArea.SystemRom));
         }
 
-        // Each slot whose card has a ROM page: a Disk II's boot ROM, the mouse or ProFile card's firmware, or slot
-        // seven's block device.
+        // Each slot whose card has a ROM page: a Disk II's boot ROM, the mouse, ProFile or 3.5 controller card's
+        // firmware, or slot seven's Retrocore Block Controller.
         for (int slot = 1; slot <= 7; slot++)
         {
             Apple2MemoryArea area = Apple2MemoryArea.Slot1Rom + (slot - 1);
@@ -994,7 +995,9 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
                 ? "mouse card"
                 : _machine.Bus.ProFileIn(slot) is not null
                     ? "ProFile card"
-                    : _machine.Bus.DiskIIIn(slot) is not null ? "Disk II boot" : "block device";
+                    : _machine.Bus.DiskIIIn(slot) is not null
+                        ? "Disk II boot"
+                        : slot == _machine.Bus.Disk35Slot ? "3.5 controller" : "Retrocore Block Controller";
 
             banks.Add(Bank($"slot{slot}", $"Slot {slot} ROM ({card})", [(page, 0x100)], area));
         }
@@ -1348,9 +1351,14 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
             case (ProFileDrive drive, "writeProtect"):
                 drive.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
                 break;
-            case (Apple2BlockStorage storage, "writeProtect"):
-                bool locked = args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required.");
-                storage.SetWriteProtected(locked, powerOn: args.Bool("powerOn") ?? false);
+            case (RetrocoreBlockController storage, "insert"):
+                Apple2Loader.Insert(storage, args.String("path") ?? throw new ArgumentException("path is required."));
+                break;
+            case (RetrocoreBlockController storage, "eject"):
+                storage.Eject();
+                break;
+            case (RetrocoreBlockController storage, "writeProtect"):
+                storage.SetWriteProtected(args.Bool("writeProtected") ?? throw new ArgumentException("writeProtected is required."));
                 break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
@@ -1620,8 +1628,8 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
             free: true);
     }
 
-    // A slot that can hold a card: its Disk II card and drives, slot 4's Mockingboard, slot 7's block storage, or
-    // empty.
+    // A slot that can hold a card: its Disk II card and drives, slot 4's Mockingboard, slot 7's Retrocore Block
+    // Controller, or empty.
     private HardwareRow Slot(int slot)
     {
         string addCard = slot == 4
@@ -1726,13 +1734,14 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
                 ["removeCard"]);
         }
 
-        if (slot == 7 && _machine.BlockStorage is { } storage)
+        if (slot == 7 && _machine.BlockController is { } storage)
         {
             return new(
                 "slot7",
                 "Slot 7",
-                "Block storage",
-                "A ProDOS block device for a .po diskImage, the default controller for that image.",
+                "Retrocore Block Controller",
+                "Retrocore's own ProDOS block device, for a .po, .hdv or .2mg diskImage, the default controller for that "
+                    + "image. Its disk can be inserted and ejected while the machine runs.",
                 [storage.Id]);
         }
 
@@ -1740,7 +1749,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
         {
             4 => " A launch installs the Mockingboard with mockingboard true.",
             6 => " A launch installs one with diskController diskII, or a .dsk, .do, .nib or .woz diskImage.",
-            7 => " A .po diskImage installs block storage here instead.",
+            7 => " A .po, .hdv or .2mg diskImage installs the Retrocore Block Controller here instead.",
             _ => ""
         };
 
@@ -1873,7 +1882,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
 
             string current = CardIn(slot);
 
-            // Block storage, and a Disk II with the launch's own ROM dumps, are the launch's to give.
+            // The Retrocore Block Controller, and a Disk II with the launch's own ROM dumps, are the launch's to give.
             bool launchOwned = current is "blockStorage" or "diskII" || card is "blockStorage" or "diskII";
             if (card == current || launchOwned) { continue; }
             string id = $"slot{slot}";
@@ -1982,7 +1991,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
             return _diskSectors.TryGetValue(slot, out int sectors) ? $"diskII{sectors}" : "diskII";
         }
 
-        return slot == 7 && _machine.BlockStorage is not null ? "blockStorage" : "empty";
+        return slot == 7 && _machine.BlockController is not null ? "blockStorage" : "empty";
     }
 
     /// <inheritdoc/>

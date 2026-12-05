@@ -68,8 +68,8 @@ internal static partial class MediaActions
         List<JournalDisk> disks = [];
         foreach (IDevice device in devices)
         {
-            // A disk only the launch can put in a drive, as slot 7's, cannot go back in a running machine; the next
-            // launch gives the drive its image again.
+            // A disk only the launch can put in a drive cannot go back in a running machine; the next launch gives
+            // the drive its image again.
             if (device is IMediumSlot { Medium: { IsDirty: true } disk }
                 && device.Media is { } media
                 && device.Info.Operations.HasFlag(MediaOperations.Insert))
@@ -175,8 +175,8 @@ internal static partial class MediaActions
     /// <param name="journal">The machine's journal.</param>
     /// <param name="interval">How often checkpoints are taken; one twice as late as that is behind.</param>
     /// <returns>
-    ///  How it is kept; or null when the drive holds no changed disk a checkpoint keeps, as slot 7's, which only the
-    ///  launch can put in its drive.
+    ///  How it is kept; or null when the drive holds no changed disk a checkpoint keeps: one no image gave, as a DOS
+    ///  launch's, or one in a drive that takes no inserts.
     /// </returns>
     internal static MediumRecovery? RecoveryOf(IDevice device, RecoveryJournal journal, TimeSpan interval)
     {

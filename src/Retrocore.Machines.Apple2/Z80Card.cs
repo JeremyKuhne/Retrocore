@@ -86,6 +86,11 @@ public abstract class Z80Card
     public Action<Z80Card>? InstructionBoundary { get; set; }
 
     /// <summary>
+    ///  Gets whether the most recent instruction-boundary notification was a reset rather than a completion.
+    /// </summary>
+    public bool LastBoundaryWasReset { get; private set; }
+
+    /// <summary>
     ///  Gets or sets what to call after a T-state of an interrupt response, before its ending boundary.
     /// </summary>
     public Action<Z80Card>? InterruptCycle { get; set; }
@@ -170,7 +175,11 @@ public abstract class Z80Card
             if (Processor.IsHeld) { Running = false; }
         }
 
-        if (InstructionBoundary is { } boundary && Processor.IsInstructionBoundary) { boundary(this); }
+        if (InstructionBoundary is { } boundary && Processor.IsInstructionBoundary)
+        {
+            LastBoundaryWasReset = false;
+            boundary(this);
+        }
     }
 
     /// <summary>
@@ -232,7 +241,11 @@ public abstract class Z80Card
             _drained = false;
             Processor.Reset();
             Resets++;
-            InstructionBoundary?.Invoke(this);
+            if (InstructionBoundary is { } boundary)
+            {
+                LastBoundaryWasReset = true;
+                boundary(this);
+            }
         }
     }
 

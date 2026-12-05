@@ -511,6 +511,7 @@ internal sealed partial class DebugSession
 
             // Putting a SoftCard in or taking it out starts or ends the Z80's thread.
             bool hasCoprocessor = Target.Coprocessor is not null;
+            if (!hasCoprocessor) { ClearCoprocessorDataHits(); }
             if (hasCoprocessor != hadCoprocessor)
             {
                 if (!hasCoprocessor && _stoppedThread == SoftCardThread)
@@ -2045,6 +2046,7 @@ internal sealed partial class DebugSession
         {
             IDebugTarget ran = Cpu;
             bool pendingOther = !ReferenceEquals(ran, cpu) && !cpu.IsInstructionBoundary;
+            int? cardResets = (cpu as SoftCardDebugTarget)?.Card.Resets;
             IDebugTarget? held = Held(cpu) ? cpu : Held(ran) ? ran : null;
             if (held is not null)
             {
@@ -2073,8 +2075,9 @@ internal sealed partial class DebugSession
             // The other CPU's instruction: only its breakpoints can stop the step. A wait on the requested CPU ends
             // the step; a device hold must release, and release alone is not an instruction.
             bool idleWait = ReferenceEquals(Cpu, ran) && ran.IsWaiting && !ran.InInstruction;
-            bool completedOther = pendingOther && cpu.IsInstructionBoundary;
-            if ((!ReferenceEquals(ran, cpu) && !completedOther) || !cpu.IsInstructionBoundary || idleWait || released)
+            bool reset = cpu is SoftCardDebugTarget card && card.Card.Resets != cardResets;
+            bool completedOther = pendingOther && cpu.IsInstructionBoundary && !reset;
+            if (reset || (!ReferenceEquals(ran, cpu) && !completedOther) || !cpu.IsInstructionBoundary || idleWait || released)
             {
                 if (Cpu.IsInstructionBoundary
                     && !Cpu.IsWaiting
@@ -2189,16 +2192,20 @@ internal sealed partial class DebugSession
         // Once the 6502 starts an instruction beside the Z80, its line counts the Apple's cycles from there, each as it
         // ends, as the 6502's own steps do; the Z80's line counts the rest of its instruction's T-states (_z80Tail).
         bool hostLine = false;
-
-        // What the 6502 hit beside the Z80 counts toward the 6502's instruction, which goes on here.
-        if (_hostDataHits.Count != 0 && IsMachineCpu(cpu))
-        {
-            _dataHits.AddRange(_hostDataHits);
-            _hostDataHits.Clear();
-        }
+        List<(BreakpointState Breakpoint, string Description)> dataHits = DataHits(cpu);
 
         for (int count = 0; count < InstructionCycleBudget; count++)
         {
+            if (host is not null && !CompletedDataStop(host)) { return false; }
+            if (!CompletedDataStop(cpu)) { return false; }
+            if (cpu is not SoftCardDebugTarget
+                && _coprocessorDataHits.Count != 0
+                && Target.Coprocessor is SoftCardDebugTarget completedPending
+                && !CompletedDataStop(completedPending))
+            {
+                return false;
+            }
+
             if (cpu.CycleBreak() is { } beam && BeamStop(beam) is { } stop)
             {
                 Stopped(stop);
@@ -2233,9 +2240,6 @@ internal sealed partial class DebugSession
                     _z80TailMark = z80.TStates;
                 }
 
-                // The Z80's write that gave the bus back was its last access, so its data breakpoints apply now, on
-                // its own thread, before the 6502's breakpoint can take the stop.
-                if (_dataHits.Count != 0 && !DataStop(cpu)) { return false; }
                 if (Hit(Cpu.ProgramCounter) is { } resumed)
                 {
                     Stopped(resumed);
@@ -2249,6 +2253,8 @@ internal sealed partial class DebugSession
 
             ushort? hostBoundary = host is { IsInstructionBoundary: true } ? host.ProgramCounter : null;
             bool wasIdle = cpu.IsIdle;
+            ulong completed = cpu is SoftCardDebugTarget z80Cpu ? z80Cpu.Completed : 0;
+            int resets = cpu is SoftCardDebugTarget cardCpu ? cardCpu.Card.Resets : 0;
             instruction |= cpu.StepCycle();
             CountZ80Tail();
             if (host is { IsInstructionBoundary: false, IsIdle: false } && hostBoundary is { } hostAddress)
@@ -2269,40 +2275,66 @@ internal sealed partial class DebugSession
             if (_frozen.Count is > 0 and <= FreezesChecked) { FreezeCycle(cpu); }
             if (_watches.Count != 0)
             {
-                Watch(cpu.LastCycle, cpu is SoftCardDebugTarget z80 ? z80.Card.Processor.LastCycle : null);
-                if (cpu is SoftCardDebugTarget { HostCycle: { } beside })
+                if (cpu is SoftCardDebugTarget z80)
                 {
-                    Watch(beside, ownCycle: null, _hostDataHits);
+                    if (z80.Stepped)
+                    {
+                        bool first = dataHits.Count == 0;
+                        Watch(z80.LastCycle, z80.Card.Processor.LastCycle, dataHits);
+                        if (first && dataHits.Count != 0)
+                        {
+                            _coprocessorHitOwner = z80;
+                            _coprocessorHitCompletion = completed;
+                            _coprocessorHitReset = resets;
+                        }
+                    }
+
+                    if (z80.HostCycle is { } beside) { Watch(beside, ownCycle: null, _dataHits); }
                 }
+                else if (cpu is not IZ80CardHost { Stepped: false }) { Watch(cpu.LastCycle, ownCycle: null, dataHits); }
             }
 
             bool endsHostCycle = hostLine && cpu is SoftCardDebugTarget { StartsHostCycle: true };
             if (_cycleSource is not null && (!hostLine || endsHostCycle)) { _pendingLineCycles++; }
 
+            if (host is not null && !CompletedDataStop(host)) { return false; }
+            if (!CompletedDataStop(cpu)) { return false; }
+            if (cpu is not SoftCardDebugTarget
+                && _coprocessorDataHits.Count != 0
+                && Target.Coprocessor is SoftCardDebugTarget pending
+                && !CompletedDataStop(pending))
+            {
+                return false;
+            }
+
             // A wait or device hold may end at a boundary without taking an interrupt or fetching an opcode.
             if (wasIdle && !cpu.IsIdle && cpu.IsInstructionBoundary && !instruction && !responding)
             {
                 released = true;
-                return _dataHits.Count == 0 || DataStop(cpu);
+                return true;
             }
 
-            if (instruction && cpu.IsInstructionBoundary) { return _dataHits.Count == 0 || DataStop(cpu); }
+            if (instruction && cpu.IsInstructionBoundary) { return true; }
 
             // That response ends at the handler's first instruction, whose breakpoints the caller checks. The
             // watchpoints its stacking hit stop now.
-            if (responding && cpu.IsInstructionBoundary) { return _dataHits.Count == 0 || DataStop(cpu); }
+            if (responding && cpu.IsInstructionBoundary) { return true; }
 
             // The requested CPU may finish beside this one, which can still be in the middle of its instruction.
             if (stopAt is { IsInstructionBoundary: true }) { return true; }
 
             // A Z80 that handed the bus back mid-instruction, as a 16-bit store to the switch does, waits there.
-            if (cpu is SoftCardDebugTarget { Card.Running: false }) { return _dataHits.Count == 0 || DataStop(cpu); }
+            if (cpu is SoftCardDebugTarget { Card.Running: false }) { return true; }
 
             // An idle CPU may stay so for any time, so its cycles go back to the run loop one at a time; the next
             // instruction is observed once the CPU goes on. An instruction that ends by waiting, as CWAI does, has
             // made its writes, so the watchpoints they hit stop now. A CPU idle at a boundary stays at it, with what
             // was checked there.
-            if (cpu.IsIdle) { return !instruction || _dataHits.Count == 0 || DataStop(cpu); }
+            if (cpu.IsIdle)
+            {
+                if (!instruction || dataHits.Count == 0) { return true; }
+                return cpu is SoftCardDebugTarget ? CompletedDataStop(cpu) : DataStop(cpu);
+            }
 
             // A held CPU may stay so for any time too. Its instruction has not finished, so the watchpoints it hit
             // wait for the instruction's end.

@@ -760,7 +760,7 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     public bool StepCycle()
     {
         Advance(halfCycle: false);
-        return _machine.Processor.FetchedOpcode;
+        return Stepped && _machine.Processor.FetchedOpcode;
     }
 
     /// <inheritdoc/>

@@ -320,7 +320,7 @@ internal sealed partial class Apple3DebugTarget : IZ80CardHost
     public bool StepCycle()
     {
         Advance(tState: false);
-        return _machine.Processor.FetchedOpcode;
+        return Stepped && _machine.Processor.FetchedOpcode;
     }
 
     /// <inheritdoc/>

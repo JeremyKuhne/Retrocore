@@ -82,7 +82,8 @@ public class CocoOracleTests
     /// <remarks>
     ///  <para>
     ///   The 263-line field is MAME's after 0.289 (its raster timing, 2026-11-02, b2f889a0a); 0.289 and older count
-    ///   262, so with them the test is inconclusive.
+    ///   262, so with them the test is inconclusive, as it is with a build from master, which reports 0.289 until the
+    ///   next release.
     ///  </para>
     /// </remarks>
     [TestMethod]

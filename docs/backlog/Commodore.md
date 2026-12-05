@@ -522,7 +522,8 @@ Commodore plan"):
    before it is fetched, and the fixes they find, including the CIA's delays.
 
 **C1a built 2026-11-28.** `Cia6526` and `Cia6526Tests`. The timer delays, the revisions' differences (the 6526's
-later IRQ and its lost timer B flag) and the alarm comparing as it is written came from the data sheet, provisional
+later IRQ and its lost timer B flag; since C1e, timer B underflowing in a read's cycle still interrupts, and only the
+next read misses its flag) and the alarm comparing as it is written came from the data sheet, provisional
 until C1e's test programs checked them; they fixed the timers (see C1e). The PC handshake pin is not modelled: the 64 has it only on the
 user port, where a parallel cable for a drive would need it (Later).
 

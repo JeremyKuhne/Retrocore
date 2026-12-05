@@ -22,15 +22,15 @@ namespace Retrocore.Machines.Coco;
 ///   is. The pak does not start itself; as its manual says, <c>EXEC &amp;HC000</c> brings up its Protocol Menu.
 ///  </para>
 ///  <para>
-///   The ACIA's interrupt drives CART high, as MAME's <c>coco_rs232</c> has it: PIA 1's CB1 sees it rise (an FIRQ when
-///   its interrupt is enabled, on the rising edge Color BASIC sets), and on a CoCo 3 so does the GIME's cartridge
-///   interrupt. The terminal ROM itself sets CB1 for the falling edge, so its FIRQ comes as the interrupt ends, and it
-///   takes characters by calling its handler with SWI. It is clocked beside a ROM pack too, though a pack that starts
-///   itself drives CART with Q. What the ACIA sends goes to <see cref="Device"/>, whose file the host names with
-///   Record, and to <see cref="Transmitted"/>; the other end of the line delivers characters with
-///   <see cref="Receive"/>. The RESET button resets the ACIA: its command and control registers clear, and a
-///   character it was sending or had received unread is dropped. With nothing connected, the modem inputs are held
-///   active: carrier, data set ready and clear to send.
+///   CART is the ACIA's IRQ, active low, with the pak's pull-up, as its schematic has it: high while the pak is fitted,
+///   and low while the ACIA interrupts. PIA 1's CB1 sees the fall on the falling edge the terminal ROM sets, an FIRQ as
+///   the interrupt starts, and on a CoCo 3 the GIME's cartridge interrupt is raised. MAME's <c>coco_rs232</c> drives
+///   CART high instead. It is clocked beside a ROM pack too, though a pack that starts itself drives CART with Q.
+///   What the ACIA sends goes to <see cref="Device"/>, whose file the host names with Record, and to
+///   <see cref="Transmitted"/>; the other end of the line delivers characters with <see cref="Receive"/>. The RESET
+///   button resets the ACIA: its command and control registers clear, and a character it was sending or had
+///   received unread is dropped. With nothing connected, the modem inputs are held active: carrier, data set ready
+///   and clear to send.
 ///  </para>
 /// </remarks>
 public sealed class CocoRs232Pak : ISerialLine

@@ -191,7 +191,7 @@ public sealed class MediaHistoryTests
         now += TimeSpan.FromHours(2);
         store.Thin(long.MaxValue);
         store.Read(kept).Image.Length.Should().Be(8192, "the chunks a manifest names stay");
-        store.Clear(medium).Should().Be(2);
+        store.Clear(medium).Should().Be(2, "clearing removes the unreadable manifest with the version");
         Chunks(store).Should().BeEmpty("with no manifest left, each chunk past the grace window goes");
     }
 

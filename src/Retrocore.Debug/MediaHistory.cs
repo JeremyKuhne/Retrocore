@@ -26,9 +26,9 @@ namespace Retrocore.Debug;
 ///   clearing take the same lock and delete only chunks no manifest names that are more than an hour old, so a version
 ///   still being written keeps its chunks. As one host's clock or a slow write can put a chunk, or its temporary file,
 ///   past that hour as another thins, the writes outside the lock are only a head start: a version that finds one of
-///   its chunks gone as it publishes writes it again under the lock, where nothing can take it, so another host's
-///   thinning or clearing never fails a version or takes a chunk it names. A version whose chunks are gone is told as
-///   such, not a failure of the history.
+///   its chunks gone as it publishes writes it again under the lock, where nothing can take it. So another host's
+///   thinning or clearing never takes a chunk a version names, and fails a version being added only by holding the
+///   lock longer than it waits for it. A version whose chunks are gone is told as such, not a failure of the history.
 ///  </para>
 /// </remarks>
 internal sealed partial class MediaHistory

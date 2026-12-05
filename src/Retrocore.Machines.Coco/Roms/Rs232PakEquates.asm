@@ -68,8 +68,8 @@ CONTROL_SEVEN_BITS = $20
 ;; listing of a line goes through (<DETOK>).
 WorkPointer = RVEC24+1
 
-;; Whether the terminal's interrupt handler owns the ACIA: <TERMINAL_ACTIVE> in the high byte of <SW2VEC>'s
-;; address, and anything else when BASIC runs.
+;; Whether the terminal's interrupt handler owns the ACIA: <TERMINAL_ACTIVE> in the high byte of the address in
+;; <SW2VEC>'s JMP, and anything else when BASIC runs.
 TerminalActive = SW2VEC+1
 
 ;; What <TerminalActive> holds while the terminal runs.
@@ -217,8 +217,9 @@ WORK_SIZE = $66
 WORK_BASE = $11
 
 ;; The terminal's work area, which Y points into. Its fields are offsets from Y. When the terminal starts again, the
-;; line feeds, baud rate and word length, before <Work::SCREEN_START>, keep their values, and <Initialize> clears the
-;; rest: the other settings come back half duplex, no parity, one stop bit, upper case only and MODEM I.
+;; settings before <Work::SCREEN_START> (the line feeds, the blank, the baud rate, the mask and the word length)
+;; keep their values, and <Initialize> clears the rest: the other settings come back half duplex, no parity, one
+;; stop bit, upper case only and MODEM I.
 .scope Work
 
 ;; Whether a carriage return also moves down a line: $FF, ON, or 0, OFF, the menu's L.
@@ -277,8 +278,8 @@ DUPLEX = $02
 ;; The parity, as the ACIA's command register's parity bits: the menu's P.
 PARITY = $03
 
-;; Where the line is: the column after the last character written, 0 at a line's start; negative after a
-;; carriage return without a line feed, its column before it.
+;; Where the line is: the column after the last character written, which is 0 only when that character filled its
+;; line; negated by a carriage return without a line feed. Other control characters leave it.
 COLUMN = $04
 
 ;; Where the interrupt handler puts the next character received.

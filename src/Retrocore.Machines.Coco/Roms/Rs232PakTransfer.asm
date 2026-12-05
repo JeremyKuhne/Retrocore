@@ -286,7 +286,7 @@
     puls a,b,x,pc
 .endproc
 
-;; Shows a page the host names: D, a page number, ETX and the checksum.
+;; Shows a page the host names, which becomes the page written to: D, a page number, ETX and the checksum.
 ;; Out: zero = set when the checksum is right
 .proc DisplayPagePacket
     lbsr ReadPageNumber
@@ -298,7 +298,7 @@
 .endproc
 
 ;; Takes a page of text from the host: P, a page number, the text, ETX and the checksum. The page is cleared, and the
-;; text is written on it with its escape codes, without being shown.
+;; text is written on it with its escape codes, without being shown; it stays the page written to.
 ;; Out: zero = set when the checksum is right
 .proc ReceivePagePacket
     lbsr ReadPageNumber
@@ -319,7 +319,7 @@
     rts
 .endproc
 
-;; Makes a page the one written to and shows it, when the number is one.
+;; Makes a page the one written to and shows it, when its number is 0 to 7; a higher number changes nothing.
 ;; In: A = the page
 ;; Keeps: A, X, Y, U
 .proc SelectAndShowPage
@@ -357,7 +357,8 @@
     rts
 .endproc
 
-;; Reads a byte of a packet, waiting for it, and takes a DLE's quoted control character.
+;; Reads a byte of a packet, waiting for it, and takes a DLE's quoted control character. The byte after a DLE is not
+;; waited for again: when none comes, A is the DLE less 64.
 ;; Out: A = the byte
 ;; Keeps: B, X, Y, U
 .proc ReadPacketByte

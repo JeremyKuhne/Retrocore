@@ -165,7 +165,7 @@ PlaceCallText:
 .endproc
 
 ;; Prints a character once the printer is ready (<PrintReceived::Send>), or stops when a key is pressed. A key with no
-;; code (<KEY_NONE>) does not stop it but takes the character's place, so $7F, a DEL, is printed.
+;; code (<KEY_NONE>) does not stop it but takes the character's place, so $7F is printed.
 ;; In: A = the character
 ;; Out: zero = clear when a key stopped it, with A = the key
 ;; Keeps: B, X, Y, U

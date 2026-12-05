@@ -25,14 +25,14 @@
 ;; Writes a character at the cursor, moving it on and scrolling the page up when it passes the end.
 ;;
 ;; Form feed clears the page and homes the cursor (<ClearPage>). A tab moves to the next column that is a multiple of
-;; 8, and a backspace moves back one, erasing that character with the one under the cursor; neither passes the
-;; page's start. A carriage return without <Work::AUTO_LINE_FEED> blanks the rest of the line and goes back to its
+;; 8, and a backspace moves back one, erasing that character with the one under the cursor, but not past the page's
+;; start. A carriage return without <Work::AUTO_LINE_FEED> blanks the rest of the line and goes back to its
 ;; start; with it, it also moves down a line, as a line feed does. Right after a line filled to its end, which has
 ;; moved down already, the first carriage return or line feed does not move again. Other control characters are
 ;; ignored. Others are written in the VDG's codes: lower case as the inverted letters, and bytes from $80 as they
 ;; are, semigraphics.
 ;; In: A = the character
-;; Out: Work::CURSOR = after it, Work::COLUMN = its column
+;; Out: Work::CURSOR = after it, Work::COLUMN = see <Work::COLUMN>
 ;; Keeps: A, B, X, Y, U
 .proc ShowCharacter
     pshs a,b,u
@@ -332,7 +332,8 @@ ESCAPE_KEYS = (* - EscapeKeys) / 2
 ;;
 ;; ESC I sends <TerminalId>. ESC K clears to the line's end and ESC J to the page's end; ESC H and ESC j clear the
 ;; page. ESC A, B, C and D move the cursor up, down, right and left, and ESC Y, then the row and the column each plus
-;; 32, puts it there; a place off the page is ignored. ESC G, then N, 4 or M, chooses text, semigraphics (where a
+;; 32, puts it there: the column is added to the row's start as a signed byte, so a large one reaches into the next row
+;; or back, and only a place off the page is ignored. ESC G, then N, 4 or M, chooses text, semigraphics (where a
 ;; blank is a black block, and eight bits are kept), or a run-length picture (<ShowGraphics>); any other letter is
 ;; text. A picture ended by ESC goes on with the next escape code; one ended by another control character leaves
 ;; the terminal in semigraphics, since A then holds the '4' <StartAcia> leaves in it. Other codes are ignored.

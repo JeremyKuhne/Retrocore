@@ -6,8 +6,8 @@
 
 .using Work
 
-;; Reads the keys held with the one pressed: SHIFT adds 1 to <Work::MODIFIERS>, and the down arrow, the terminal's
-;; control key, 2.
+;; Reads the keys held with the one pressed into <Work::MODIFIERS>: 1 for SHIFT, or else 2 for the down arrow, the
+;; terminal's control key; never both, so the value picks one of <KeyTable>'s three columns.
 ;; Keeps: A, B, X, Y, U
 .proc ReadModifiers
     pshs a

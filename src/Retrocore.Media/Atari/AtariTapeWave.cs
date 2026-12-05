@@ -26,6 +26,7 @@ public static class AtariTapeWave
     /// <param name="tape">The tape.</param>
     /// <param name="sampleRate">Samples a second.</param>
     /// <returns>The file.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The rate is not positive or too high.</exception>
     public static byte[] Write(AtariTape tape, int sampleRate = 44_100)
     {
         ArgumentNullException.ThrowIfNull(tape);

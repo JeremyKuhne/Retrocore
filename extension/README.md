@@ -1194,7 +1194,7 @@ and out and a disk CP/M has changed is saved back to its image.
 ## Debugging on the Ohio Scientific Model 400
 
 `"machine": "osi400"` starts the 6502-based 412A/414A board with 1 KB RAM, a 6850 serial terminal and OSI's 65A
-monitor. Set `"model": "413A"` to start the MC6800-based 413A/415A board with the 68A2 monitor. Both original
+monitor. Set `"model": "413A"` or `"415A"` to start the MC6800-based board with the 68A2 monitor. Both original
 monitors load with `L`, print with `P` and run the register image with `G`; the independently written 6502 monitor
 is available with `"monitor": "replacement"` and uses `Rhhhh`, `Whhhhvv` and `Ghhhh`. `monitorRom` supplies your own
 256-byte PROM; `upperRom` supplies a second instead of mirroring it. `baudRate` sets the terminal's character

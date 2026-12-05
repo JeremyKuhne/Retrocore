@@ -91,7 +91,10 @@ internal sealed partial class Osi400M6800DebugTarget
     public override string? Trap(ushort address) => Peek(address) == 0x3F ? $"SWI at ${address:X4}." : null;
 
     /// <inheritdoc/>
-    protected override string ModelDescription => "415A, MC6800 at 1 MHz";
+    protected override string ModelName => "413A";
+
+    /// <inheritdoc/>
+    protected override string ModelDescription => "413A/415A, MC6800 at 1 MHz";
 
     /// <inheritdoc/>
     protected override string ModelDetails => "The 6800 version of the Model 400 board.";

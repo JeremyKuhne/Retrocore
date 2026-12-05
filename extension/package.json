@@ -523,6 +523,7 @@
                   "atari400",
                   "altair",
                   "osi400",
+                  "osi400-413a",
                   "kaypro2"
                 ],
                 "description": "The machine, as Start Machine lists it."
@@ -1902,14 +1903,14 @@
                   "The Commodore VIC-20: a 6502, BASIC 2, the VIC's colour screen and sound, and 5 KB; video picks NTSC or PAL, and ramExpansion the RAM in the expansion port.",
                   "The Commodore 64: a 6510, BASIC 2, 64 KB, the VIC-II and the SID, on MAME's c64 set when it is found (see roms), else the SDK's build of the same chips; video picks NTSC or PAL.",
                   "The MITS Altair 8800: an 8080 with RAM and a terminal on the 88-2SIO; it has no ROM.",
-                  "The Ohio Scientific Model 400: the 6502-based 412A/414A by default, or model 413A for the MC6800-based 413A/415A; each runs its OSI monitor.",
+                  "The Ohio Scientific Model 400: the 6502-based 412A/414A by default, or model 413A/415A for the MC6800 board; each runs its OSI monitor.",
                   "The Kaypro II: a 2.5 MHz Z80, 64 KB, 80x24 and two drives, running CP/M 2.2.",
                   "The BBC Micro, Model B or A; model says which (bbcb by default).",
                   "The Atari 800 or 400; model says which (atari800 by default).",
                   "The older name for apple2, from when only the IIe was emulated."
                 ],
                 "default": "apple2",
-                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), altair a MITS Altair 8800, osi400 the Ohio Scientific Model 400 (model 413A selects the MC6800 board; otherwise the 6502 board), kaypro2 a Kaypro II, bbc a BBC Micro (model picks the Model B or A), and atari800 an Atari 800 or 400 (model picks which)."
+                "description": "The machine to emulate: apple2 is the Apple II family (model picks the IIe or enhanced IIe), apple3 an Apple III, trs80-model1 a TRS-80 Model I, trs80-model3 a Model III, 4 or 4P, trs80-model2 a Model II, 12 or 16, trs80-model100 a Model 100 or Tandy 102, apple1 an Apple-1, coco a TRS-80 Color Computer (model picks 1, 2 or 3), pet a Commodore PET (model picks the 2001 with BASIC 1 or 2, or the 4032), vic20 a Commodore VIC-20 (video picks NTSC or PAL), c64 a Commodore 64 (video picks NTSC or PAL), altair a MITS Altair 8800, osi400 the Ohio Scientific Model 400 (model 413A or 415A selects the MC6800 board), kaypro2 a Kaypro II, bbc a BBC Micro (model picks the Model B or A), and atari800 an Atari 800 or 400 (model picks which)."
               },
               "roms": {
                 "type": "string",
@@ -2404,7 +2405,10 @@
                   "16",
                   "100",
                   "102",
-                  "413A"
+                  "412A",
+                  "414A",
+                  "413A",
+                  "415A"
                 ],
                 "enumDescriptions": [
                   "The enhanced Apple IIe: a 65C02, MouseText and the enhanced firmware.",
@@ -2432,10 +2436,13 @@
                   "TRS-80 Model 16, 16B or Tandy 6000, its Z80 side only: the 68000 board is not emulated.",
                   "TRS-80 Model 100: the 1983 laptop's ROM, m100rom.m12.",
                   "Tandy 102: the Model 100 with its revised ROM, m102rom.m12.",
-                  "Ohio Scientific Model 400: the MC6800-based 413A/415A board with the 68A monitor."
+                  "Ohio Scientific Model 400: the 6502-based board with the 65A monitor.",
+                  "Ohio Scientific Model 400: the 6502-based 414A kit with the 65A monitor.",
+                  "Ohio Scientific Model 400: the MC6800-based board with the 68A monitor.",
+                  "Ohio Scientific Model 400: the MC6800-based 415A kit with the 68A monitor."
                 ],
                 "default": "iie-enhanced",
-                "description": "Apple II: which model of the family. Color Computer: coco1, coco2 or coco3. PET: pet2001-basic2 (the default), pet2001, pet4032 or pet4032-business. BBC Micro: bbcb or bbca. Atari: atari800 or atari400. trs80-model3: 3, 4 or 4p. trs80-model2: 2, 12 or 16. trs80-model100: 100 or 102. Ohio Scientific Model 400: 413A selects the 6800 board."
+                "description": "Apple II: which model of the family. Color Computer: coco1, coco2 or coco3. PET: pet2001-basic2 (the default), pet2001, pet4032 or pet4032-business. BBC Micro: bbcb or bbca. Atari: atari800 or atari400. trs80-model3: 3, 4 or 4p. trs80-model2: 2, 12 or 16. trs80-model100: 100 or 102. Ohio Scientific Model 400: 412A/414A select the 6502 board; 413A/415A select the 6800 board."
               },
               "basicRevision": {
                 "enum": [

@@ -19,10 +19,13 @@ internal static class Osi400DebugTargetFactory
     /// <returns>The selected CPU's target.</returns>
     internal static IOsi400DebugTarget Launch(JsonObject args)
     {
-        string? model = args.String("model")?.ToLowerInvariant();
-        return model is "413a" or "415a"
-            ? Launch6800(args)
-            : Launch6502(args);
+        string model = args.String("model")?.ToLowerInvariant() ?? "412a";
+        return model switch
+        {
+            "412a" or "414a" => Launch6502(args),
+            "413a" or "415a" => Launch6800(args),
+            _ => throw new ArgumentException("model must be 412A, 414A, 413A or 415A.")
+        };
     }
 
     /// <summary>

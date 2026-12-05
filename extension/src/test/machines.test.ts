@@ -205,6 +205,8 @@ test("a launch configuration finds its catalog machine as the host reads its mod
     assert.equal(catalogMachine({ machine: "pet", model: "pet2001" })?.id, "pet2001");
     assert.equal(catalogMachine({ machine: "pet", model: "pet4032-business" })?.id, "pet4032-business");
     assert.equal(catalogMachine({ machine: "kaypro2" })?.id, "kaypro2");
+    for (const model of ["412A", "414a"]) assert.equal(catalogMachine({ machine: "osi400", model })?.id, "osi400");
+    for (const model of ["413A", "415a"]) assert.equal(catalogMachine({ machine: "osi400", model })?.id, "osi400-413a");
     assert.equal(catalogMachine({ machine: "vic20", video: "pal" })?.id, "vic20", "PAL is an option, not a model");
     assert.equal(catalogMachine({ machine: "pdp10" }), undefined);
 });

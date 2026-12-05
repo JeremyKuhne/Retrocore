@@ -142,14 +142,15 @@ export async function testMachineMenu(workspace: vscode.WorkspaceFolder): Promis
     console.log("Machine menu passed: every machine is in the Run and Debug dropdown, the II Plus, Model 400 and Model I boot, and Start Machine, Start Last Machine and Save as Launch Configuration work.");
 }
 
-/** The Model 400's replacement monitor remains launchable and accepts serial commands through a VS Code debug session. */
+/** Both Model 400 variants accept serial commands through a VS Code debug session. */
 export async function testModel400(workspace: vscode.WorkspaceFolder): Promise<void> {
     const configurations = await vscode.commands.executeCommand<vscode.DebugConfiguration[]>("retrocore.machine.configurations");
     const model400 = configurations.find(configuration => configuration.machine === "osi400" && configuration.model === undefined);
     assert.ok(model400);
     const session = await start(workspace, { ...model400, monitor: "replacement" });
     try {
-        await waitForScreen(session, screen => (screen.rows ?? []).some(row => row.includes(">")), "the Model 400's prompt");
+        const frame = await waitForScreen(session, screen => (screen.rows ?? []).some(row => row.includes(">")), "the Model 400's prompt");
+        assert.equal(frame.model, "412A");
         for (const character of "W0200A5\rR0200\r") {
             await session.customRequest("retro/key", { code: character.charCodeAt(0) });
         }
@@ -164,5 +165,29 @@ export async function testModel400(workspace: vscode.WorkspaceFolder): Promise<v
         await waitForScreen(session, screen => (screen.rows ?? []).some(row => row.includes("R0200A5")), "RAM after reset");
     } finally {
         await vscode.debug.stopDebugging(session);
+    }
+
+    const model6800 = configurations.find(configuration => configuration.machine === "osi400" && configuration.model === "413A");
+    assert.ok(model6800);
+    const m6800 = await start(workspace, model6800);
+    try {
+        await waitForScreen(m6800, screen => screen.model === "413A", "the MC6800 display");
+        for (const end = Date.now() + 10000;
+            !vscode.window.tabGroups.all.some(group => group.tabs.some(tab => tab.label === "Ohio Scientific Model 400 (413A)"));) {
+            if (Date.now() > end) throw new Error("The MC6800 display tab never showed its model.");
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        for (const character of "L0200B6") {
+            await m6800.customRequest("retro/key", { code: character.charCodeAt(0) });
+        }
+        await waitForScreen(m6800, screen => (screen.rows ?? []).some(row => row.includes("L 0200B6")), "the 68A monitor's input");
+        for (const end = Date.now() + 10000;;) {
+            const memory = await m6800.customRequest("readMemory", { memoryReference: "0x0200", count: 1 });
+            if (Buffer.from(memory.data, "base64")[0] === 0xB6) break;
+            if (Date.now() > end) throw new Error("The 68A monitor did not store the input byte.");
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+    } finally {
+        await vscode.debug.stopDebugging(m6800);
     }
 }

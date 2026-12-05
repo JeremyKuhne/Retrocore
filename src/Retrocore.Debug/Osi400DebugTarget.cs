@@ -99,7 +99,10 @@ internal sealed partial class Osi400DebugTarget
     public override string? Trap(ushort address) => Peek(address) == 0x00 ? $"BRK at ${address:X4}." : null;
 
     /// <inheritdoc/>
-    protected override string ModelDescription => "414A, 6502 at 1 MHz";
+    protected override string ModelName => "412A";
+
+    /// <inheritdoc/>
+    protected override string ModelDescription => "412A/414A, 6502 at 1 MHz";
 
     /// <inheritdoc/>
     protected override string ModelDetails => "The 6502 version of the Model 400 board.";

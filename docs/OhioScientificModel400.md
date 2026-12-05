@@ -57,7 +57,8 @@ resets. The arrow keys send the terminal's control characters, not a monitor lin
 
 ## Launching and debugging
 
-The 6502 launch name is `osi400`; use `model: "413A"` to select the MC6800 board:
+The launch name is `osi400`. The default, `412A` or `414A` selects the 6502 board; `413A` or `415A` selects the
+MC6800 board. For example:
 
 ```json
 {

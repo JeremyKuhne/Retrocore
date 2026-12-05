@@ -124,6 +124,11 @@ internal abstract class Osi400DebugTargetBase<TStepper> : MachineDebugTarget<TSt
     public virtual (string Name, ushort Start, int Length) MemoryScope => ("Page 0", 0, 256);
 
     /// <summary>
+    ///  Gets the model name reported by the display.
+    /// </summary>
+    protected abstract string ModelName { get; }
+
+    /// <summary>
     ///  Gets the model description shown in the hardware view.
     /// </summary>
     protected abstract string ModelDescription { get; }
@@ -189,7 +194,7 @@ internal abstract class Osi400DebugTargetBase<TStepper> : MachineDebugTarget<TSt
     {
         if (surface != "visibleText") { return null; }
         SerialTerminal terminal = _bus.Terminal;
-        return new(DebugMachines.Osi400, "Model 400", "terminal", SerialTerminal.Columns, SerialTerminal.Rows, 0,
+        return new(DebugMachines.Osi400, ModelName, "terminal", SerialTerminal.Columns, SerialTerminal.Rows, 0,
             TerminalRows(), "serialTerminalAscii", (terminal.CursorRow, terminal.CursorColumn));
     }
 
@@ -200,7 +205,7 @@ internal abstract class Osi400DebugTargetBase<TStepper> : MachineDebugTarget<TSt
         return new JsonObject
         {
             ["machine"] = DebugMachines.Osi400,
-            ["model"] = "Model 400",
+            ["model"] = ModelName,
             ["columns"] = SerialTerminal.Columns,
             ["rows"] = TerminalRows().ToJsonArray(),
             ["cursor"] = new JsonObject { ["row"] = terminal.CursorRow, ["column"] = terminal.CursorColumn },

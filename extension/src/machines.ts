@@ -1009,6 +1009,7 @@ const models: Record<string, Record<string, string>> = {
     pet: { "": "pet2001-basic2" },
     bbc: { "": "bbcb" },
     atari800: { "": "atari800" },
+    osi400: { "412a": "", "414a": "", "413a": "413A", "415a": "413A" },
     "trs80-model3": { "": "3", III: "3", model3: "3", model4: "4", "4P": "4p", model4p: "4p" },
     "trs80-model2": { "": "2", II: "2", model2: "2", model12: "12", "16b": "16", "6000": "16", model16: "16" },
     "trs80-model100": { "": "100", m100: "100", model100: "100", t102: "102", tandy102: "102" }
@@ -1028,7 +1029,7 @@ export function catalogMachine(configuration: Record<string, unknown>): Machine 
     const alias = machineAliases[String(configuration.machine ?? "")];
     const kind = alias?.machine ?? String(configuration.machine ?? "");
     const named = typeof configuration.model === "string" ? configuration.model : alias?.model ?? "";
-    const model = models[kind]?.[named] ?? named;
+    const model = models[kind]?.[kind === "osi400" ? named.toLowerCase() : named] ?? named;
     // The Model I and the Model III choose Level I or Level II BASIC by their rom.
     const roms = kind === "trs80-model1" || kind === "trs80-model3";
     const rom = roms ? String(configuration.rom ?? "level2") : "";

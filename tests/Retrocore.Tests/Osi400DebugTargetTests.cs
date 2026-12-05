@@ -84,6 +84,29 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
+    ///  Each board name selects its CPU and identifies that variant in display events.
+    /// </summary>
+    /// <param name="model">The requested board name, or null for the default.</param>
+    /// <param name="cpu">The expected processor.</param>
+    /// <param name="displayModel">The model identified by the display.</param>
+    [TestMethod]
+    [DataRow(null, "Mos6502", "412A")]
+    [DataRow("412A", "Mos6502", "412A")]
+    [DataRow("414a", "Mos6502", "412A")]
+    [DataRow("413A", "M6800", "413A")]
+    [DataRow("415a", "M6800", "413A")]
+    public void BoardNameSelectsCpuAndDisplayVariant(string? model, string cpu, string displayModel)
+    {
+        JsonObject options = [];
+        if (model is not null) { options["model"] = model; }
+        using IOsi400DebugTarget target = Osi400DebugTargetFactory.Launch(options);
+        target.Cpu.Should().Be(cpu);
+        target.DisplayState(running: false).String("model").Should().Be(displayModel);
+        DebugTextSurface text = target.ReadTextSurface("visibleText") ?? throw new AssertFailedException("No terminal text.");
+        text.Model.Should().Be(displayModel);
+    }
+
+    /// <summary>
     ///  The 413A selects the MC6800 and the OSI 68A2 monitor, whose source map follows its assembled bytes.
     /// </summary>
     [TestMethod]
@@ -179,11 +202,17 @@ public sealed class Osi400DebugTargetTests
         Action shortUpper = () => Osi400DebugTarget.Launch(new() { ["upperRom"] = shortProm });
         Action emptyUpper = () => Osi400DebugTarget.Launch(new() { ["upperRom"] = emptyProm });
         Action baud = () => Osi400DebugTarget.Launch(new() { ["baudRate"] = 0 });
+        Action model = () =>
+        {
+            using IOsi400DebugTarget target = Osi400DebugTargetFactory.Launch(new() { ["model"] = "other" });
+        };
+
         missing.Should().Throw<FileNotFoundException>();
         shortMonitor.Should().Throw<ArgumentException>().WithMessage("*256*");
         shortUpper.Should().Throw<ArgumentException>().WithMessage("*256*");
         emptyUpper.Should().Throw<ArgumentException>().WithMessage("*256*");
         baud.Should().Throw<ArgumentException>().WithMessage("*baudRate*");
+        model.Should().Throw<ArgumentException>().WithMessage("*model*");
 
         using DapTestClient client = new();
         client.Request("initialize", []);

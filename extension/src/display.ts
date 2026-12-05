@@ -127,7 +127,7 @@ select{font-family:inherit;font-size:12px;padding:1px 4px;border-radius:2px;back
 </span>
 <span class="keys" data-machine="osi400">
 <button data-code="27" title="ESC (or Esc)">Esc</button>
-<button id="osi400-reset" title="Reset the 6502, keeping RAM and the terminal">Reset</button>
+<button id="osi400-reset" title="Reset the processor, keeping RAM and the terminal">Reset</button>
 <button id="osi400-clear" title="The terminal's CLEAR: blanks the screen and homes the cursor">Clear Screen</button>
 </span>
 <span class="keys" data-machine="bbc">

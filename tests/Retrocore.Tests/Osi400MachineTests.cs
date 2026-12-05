@@ -119,6 +119,21 @@ public sealed class Osi400MachineTests
     }
 
     /// <summary>
+    ///  The 6800 board ends a PIA pulse after the cycle of the port access.
+    /// </summary>
+    [TestMethod]
+    public void M6800PiaPulseEndsOnTheNextCycle()
+    {
+        Osi400M6800Machine machine = new(new() { Pia = true }, new(new byte[256]));
+        Pia6821 pia = machine.Bus.Pia ?? throw new InvalidOperationException("The PIA was not fitted.");
+        machine.Bus.Write(0xFD01, 0x2C);
+        machine.Bus.Read(0xFD00);
+        pia.CA2Output.Should().BeFalse();
+        machine.StepCycle();
+        pia.CA2Output.Should().BeTrue();
+    }
+
+    /// <summary>
     ///  A real 6502 interrupt handler receives an ACIA character and clears the request by reading the data.
     /// </summary>
     [TestMethod]
@@ -141,6 +156,36 @@ public sealed class Osi400MachineTests
         prom[0xFE] = 0x40;
         prom[0xFF] = 0xFE;
         Osi400Machine machine = new(new(), new(prom));
+        machine.Run(100);
+        machine.Terminal.Type((byte)'K');
+        machine.Run(5_000);
+        machine.Bus.Peek(0x0200).Should().Be((byte)'K');
+        machine.Bus.Interrupt.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  The MC6800 also services an ACIA receive interrupt through its own vector and stack.
+    /// </summary>
+    [TestMethod]
+    public void SerialReceiveInterruptReachesTheM6800()
+    {
+        byte[] prom = new byte[256];
+        byte[] start =
+        [
+            0x8E, 0x03, 0xFF,             // LDS #$03FF
+            0x86, 0x95, 0xB7, 0xFC, 0x00, // LDAA #$95; STAA $FC00
+            0x0E,                         // CLI
+            0x01, 0x7E, 0xFE, 0x09        // NOP; JMP $FE09
+        ];
+
+        byte[] handler = [0xB6, 0xFC, 0x01, 0xB7, 0x02, 0x00, 0x3B]; // read $FC01, store $0200, RTI
+        start.CopyTo(prom, 0);
+        handler.CopyTo(prom, 0x40);
+        prom[0xF8] = 0xFE;
+        prom[0xF9] = 0x40;
+        prom[0xFE] = 0xFE;
+        prom[0xFF] = 0x00;
+        Osi400M6800Machine machine = new(new(), new(prom));
         machine.Run(100);
         machine.Terminal.Type((byte)'K');
         machine.Run(5_000);

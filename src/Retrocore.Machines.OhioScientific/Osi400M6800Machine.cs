@@ -30,6 +30,7 @@ public sealed class Osi400M6800Machine : IMachine, IMachineClock, IMachineLifecy
         Configuration = configuration;
         Bus = new(configuration, roms);
         Processor = new(Bus);
+        if (Bus.Pia is { } pia) { pia.CycleCount = () => Processor.CycleCount; }
         Processor.Reset();
     }
 

@@ -154,7 +154,7 @@ Autostart Monitor's startup scan from the next lower slot, as an empty Disk II d
 Monitor, which has no scan, it stops. The emulated ProFile answers at once, with no seek or rotation time, and
 keeps no block tags.
 
-**The Retrocore Block Controller** (slot 7's block storage, before) is Retrocore's own ProDOS block device card,
+**The Retrocore Block Controller** (formerly slot 7's block storage) is Retrocore's own ProDOS block device card,
 which a launch's `.po`, `.hdv` or `.2mg` `diskImage` installs in slot 7 (unless `diskController: "diskII"` asks for
 the Disk II; `slot7` is still its `diskController` value and its device's id). Its 256-byte firmware (`Slot7.rom.asm`)
 is a ProDOS block device ($20, $00, $03 and $3C at $C701-$C707, its driver's offset at $C7FF) that reads and writes

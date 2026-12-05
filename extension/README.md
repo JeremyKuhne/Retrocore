@@ -730,8 +730,9 @@ the chip is wired. [DiskII.md](../docs/DiskII.md) explains the card and its sour
 A WOZ, `.dsk` or `.do`
 `diskImage` boots through the 16-sector card built from them (`diskSectors: 13` for the
 older card; a `.d13` image, 13-sector sectors in order, picks it by itself), and the boot
-ROM debugs at source level in slot 6. A `.po` image still goes
-to the Retrocore Block Controller in slot 7 unless `diskController` is `diskII`. Dumps given as
+ROM debugs at source level in slot 6. A `.po`, `.hdv` or `.2mg` image still goes
+to the Retrocore Block Controller in slot 7 unless `diskController` is `diskII`, or `diskBootRom` is given with no
+`diskController`. Dumps given as
 `diskBootRom` and `diskSequencerRom` replace the SDK's; the known 341-0010 dump was read
 from the boot ROM's socket, so it takes `sequencerLayout: "boot-socket"`. `DiskIISourceTests` pin
 each chip by digest, and compare against the dumps in `%USERPROFILE%\Retrocore\disk2-roms`

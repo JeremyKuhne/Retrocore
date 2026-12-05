@@ -138,8 +138,8 @@ internal static class OffMachine
             IDebugTarget? target = null;
             try
             {
-                // Slot 7's card comes from the launch's image: one the saved machine moved builds it, while the
-                // launch stays its own. A launch image that is gone, of a disk the journal kept, leaves its drive for
+                // Slot 7's card comes from the launch, with its image or empty: an image the saved machine moved
+                // builds it, while the launch stays its own. A launch image that is gone, of a disk the journal kept, leaves its drive for
                 // the kept disk; for slot 7's, the card goes in empty.
                 JsonObject launch = LaunchMedia.WithSaved(configuration, parameters["machineState"]);
                 target = Build(journal is null ? launch : WithoutGoneImages(launch, journal, problems));

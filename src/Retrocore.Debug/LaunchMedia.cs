@@ -7,8 +7,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  The media a launch itself gives: the Apple II's Retrocore Block Controller, whose card the launch's
-///  <c>diskImage</c> installs.
+///  The media a launch itself gives: the Apple II's Retrocore Block Controller, whose card the launch installs, with
+///  its block <c>diskImage</c> or empty.
 /// </summary>
 /// <remarks>
 ///  <para>

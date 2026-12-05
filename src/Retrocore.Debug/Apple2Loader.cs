@@ -25,7 +25,8 @@ internal static class Apple2Loader
     ///  External P5/P6 firmware to select native Disk II rather than the Retrocore Block Controller.
     /// </param>
     /// <param name="blockController">
-    ///  Whether slot 7 holds the Retrocore Block Controller with no <paramref name="diskPath"/>, its slot empty.
+    ///  Whether slot 7 holds the Retrocore Block Controller with no <paramref name="diskPath"/>, its slot empty;
+    ///  ignored with <paramref name="diskFirmware"/>.
     /// </param>
     /// <returns>The initialized machine.</returns>
     internal static Apple2Machine Load(

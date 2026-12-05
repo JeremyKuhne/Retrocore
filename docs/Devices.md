@@ -459,7 +459,7 @@ a launch puts them (unless a running session has the journal); a change goes thr
 it out, and the journal then drops a disk saved or let go. A launch image that is gone, of a disk the journal kept,
 leaves its drive empty for the kept disk where leaving it out does (an image in a list such as `disks`, a tape's, or
 an Apple II's `diskImage`, which keeps its card: the Disk II for a floppy, the Retrocore Block Controller, empty, for a
-block image the launch does not give the Disk II); the disk shows its image as deleted and saves as another
+block image the launch does not give the Disk II, which keeps the Disk II otherwise); the disk shows its image as deleted and saves as another
 image or, once asked, over where it was, and `problems` says the image is gone. A launch does the same, saying in the
 Debug Console that the image is gone, unless another running session has the journal. Any other gone image still
 fails the machine, as would a gone ROM: one the journal keeps nothing of, an Atari's `executable`, or a ProFile's. A disk let go of off has no Undo, as the

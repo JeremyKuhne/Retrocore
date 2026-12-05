@@ -98,7 +98,8 @@ the extension directly from source in an isolated development profile, see
 ### Retrocore Desktop
 
 [`Retrocore.Desktop`](src/Retrocore.Desktop) runs the full machine catalog in a standalone Avalonia and SDL3 window
-outside VS Code, with the same collapsible Machine, Drives, and Display & Sound views over the emulated screen:
+outside VS Code, with the same collapsible Machine, Drives, and Display & Sound views over the emulated screen. Its
+**Start Machine** starts a machine as it is or with a disk, tape, cartridge or executable of the machine's formats:
 
 ```powershell
 dotnet run --project src\Retrocore.Desktop -c Release

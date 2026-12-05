@@ -16,7 +16,7 @@ namespace Retrocore.Media;
 ///   channels and the bits a sample, and a <c>data</c> chunk holds the frames, each a sample of every channel in turn,
 ///   little-endian. 8-bit samples are unsigned around 128, wider ones signed. <c>WAVE_FORMAT_EXTENSIBLE</c> (0xFFFE)
 ///   names its format in the first two bytes of its subformat GUID. Other chunks, such as <c>LIST</c>, are passed
-///   over.
+///   over; of more than one <c>data</c> chunk, the last holds the samples.
 ///  </para>
 ///  <para>
 ///   <see cref="Sample"/> gives every sample on one scale, that of a signed 16-bit sample, so a tape reader's
@@ -147,7 +147,7 @@ public readonly ref struct WaveFile
                 rate = BinaryPrimitives.ReadInt32LittleEndian(body[4..]);
                 bits = BinaryPrimitives.ReadUInt16LittleEndian(body[14..]);
             }
-            else if (id.SequenceEqual("data"u8) && !found)
+            else if (id.SequenceEqual("data"u8))
             {
                 samples = body;
                 found = true;
@@ -228,13 +228,14 @@ public readonly ref struct WaveFile
     /// <param name="rate">The samples a second.</param>
     /// <returns>The file's bytes.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    ///  The rate is not positive, or the samples are negative or too many.
+    ///  The rate is not positive or too high, or the samples are negative or too many.
     /// </exception>
     public static byte[] Create(long samples, int rate)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(rate);
         ArgumentOutOfRangeException.ThrowIfNegative(samples);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(samples, (int.MaxValue - HeaderLength) / 2);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(rate, int.MaxValue / 2);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(samples, (Array.MaxLength - HeaderLength) / 2);
         byte[] wave = new byte[HeaderLength + (samples * 2)];
         Span<byte> span = wave;
         "RIFF"u8.CopyTo(span);

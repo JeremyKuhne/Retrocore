@@ -133,6 +133,25 @@ public class WaveFileTests
         Enumerable.Range(0, file.Frames).Select(i => WaveFile.Read(wave).Sample(i)).Should().Equal(s_samples.Select(s => (int)s));
         WaveFile.Create(0, 8000).Should().HaveCount(WaveFile.HeaderLength);
         ((Action)(() => WaveFile.Create(1, 0))).Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => WaveFile.Create(1, (int.MaxValue / 2) + 1))).Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => WaveFile.Create(((Array.MaxLength - WaveFile.HeaderLength) / 2) + 1, 8000))).Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => WaveFile.Create(-1, 8000))).Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    /// <summary>
+    ///  Of two <c>data</c> chunks the last holds the samples, as the tape readers always took them.
+    /// </summary>
+    [TestMethod]
+    public void TheLastDataChunkHoldsTheSamples()
+    {
+        byte[] first = Make(16, isFloat: false, 1, extensible: false, 8000, [1000, 2000]);
+        byte[] second = Make(16, isFloat: false, 1, extensible: false, 8000, [3000, 4000, 5000]);
+        byte[] wave = [.. first, .. second.AsSpan(36)];
+        BinaryPrimitives.WriteInt32LittleEndian(wave.AsSpan(4), wave.Length - 8);
+        WaveFile file = WaveFile.Read(wave);
+        file.Frames.Should().Be(3);
+        file.Sample(0).Should().Be(3000);
+        file.Sample(2).Should().Be(5000);
     }
 
     /// <summary>

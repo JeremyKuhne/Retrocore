@@ -74,7 +74,8 @@ public sealed class WaveTape : IMedium
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The tape only plays, so it is locked; the lock lasts only as long as the session.
+    ///   The tape only plays, so it starts locked; the machine never writes it, whatever the lock says, and the lock
+    ///   lasts only as long as the session.
     ///  </para>
     /// </remarks>
     public bool IsWriteProtected

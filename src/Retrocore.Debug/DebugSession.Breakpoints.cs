@@ -2,13 +2,12 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Cpu.M6800;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Touki.Text;
-
-using Retrocore.Cpu.M6800;
 
 namespace Retrocore.Debug;
 

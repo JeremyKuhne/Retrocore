@@ -175,7 +175,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     {
         string folder = Osi400SdkModules.SdkDirectory(directory);
         foreach ((Func<string, AssemblyResult> assemble, string source, Osi400MemoryArea area, ReadOnlyMemory<byte> prom)
-            in Proms(folder))
+            in Proms())
         {
             string path = Path.Join(folder, source);
             if (prom.IsEmpty || !File.Exists(path)) { continue; }
@@ -193,10 +193,20 @@ internal abstract class Osi400DebugTarget<TStepper>
     /// <summary>
     ///  Gets the sources that build the PROMs the machine has, with the areas they answer in and their bytes.
     /// </summary>
-    /// <param name="folder">The folder of the sources.</param>
     /// <returns>Each PROM's build, source, area and bytes.</returns>
-    private protected abstract IEnumerable<(Func<string, AssemblyResult> Assemble, string Source, Osi400MemoryArea Area, ReadOnlyMemory<byte> Prom)> Proms(
-        string folder);
+    private protected abstract IEnumerable<(Func<string, AssemblyResult> Assemble, string Source, Osi400MemoryArea Area, ReadOnlyMemory<byte> Prom)> Proms();
+
+    /// <summary>
+    ///  Reads a PROM's bytes from the machine.
+    /// </summary>
+    /// <param name="origin">Where it starts.</param>
+    /// <returns>Its 256 bytes.</returns>
+    private protected byte[] Prom(int origin)
+    {
+        byte[] prom = new byte[Osi400Roms.PromSize];
+        for (int index = 0; index < prom.Length; index++) { prom[index] = _machine.Bus.Peek((ushort)(origin + index)); }
+        return prom;
+    }
 
     /// <summary>
     ///  Gets the launch's model, the CPU: <c>6502</c> or <c>6800</c>.

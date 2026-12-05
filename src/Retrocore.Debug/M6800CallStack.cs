@@ -27,7 +27,10 @@ internal sealed class M6800CallStack : IDebugCallStack
     // The frame's S entry, in the instruction set's register order A B X S CC PC.
     private const int RegisterS = 3;
 
-    private const byte SwiOpcode = 0x3F;
+    /// <summary>
+    ///  The opcode of <c>SWI</c>, the 6800's software interrupt.
+    /// </summary>
+    internal const byte SwiOpcode = 0x3F;
     private const byte TxsOpcode = 0x35;
 
     private readonly IDebugMemory _memory;

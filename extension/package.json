@@ -2492,7 +2492,7 @@
                   "Model 400 with a 6800: OSI's 68A2, the same monitor at $FF00."
                 ],
                 "default": "original",
-                "description": "Apple II: its Monitor ROM. Color Computer 3: the monitor the GIME drives. Model 400: OSI's monitor PROM, which answers $FF00 too and gives the vectors; 65a on the 6502 and 68a on the 6800 when left out, whatever the default shown, which is the Apple II's."
+                "description": "Apple II: its Monitor ROM. Color Computer 3: the monitor the GIME drives. Model 400: OSI's monitor PROM, which answers both pages, $FE00 and $FF00, so its last six bytes are the vectors; 65a on the 6502 and 68a on the 6800 when left out, whatever the default shown, which is the Apple II's."
               },
               "gime": {
                 "enum": [

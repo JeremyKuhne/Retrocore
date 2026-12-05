@@ -110,8 +110,7 @@ internal sealed partial class Osi400M6502DebugTarget : Osi400DebugTarget<Mos6502
     private bool HasBootProm => _machine.Bus.Area(Osi400SdkModules.SecondPromOrigin) == Osi400MemoryArea.SecondProm;
 
     /// <inheritdoc/>
-    private protected override IEnumerable<(Func<string, AssemblyResult> Assemble, string Source, Osi400MemoryArea Area, ReadOnlyMemory<byte> Prom)> Proms(
-        string folder)
+    private protected override IEnumerable<(Func<string, AssemblyResult> Assemble, string Source, Osi400MemoryArea Area, ReadOnlyMemory<byte> Prom)> Proms()
     {
         yield return (
             Osi400SdkModules.Assemble65A,
@@ -127,12 +126,5 @@ internal sealed partial class Osi400M6502DebugTarget : Osi400DebugTarget<Mos6502
                 Osi400MemoryArea.SecondProm,
                 Prom(Osi400SdkModules.SecondPromOrigin));
         }
-    }
-
-    private byte[] Prom(int origin)
-    {
-        byte[] prom = new byte[Osi400Roms.PromSize];
-        for (int index = 0; index < prom.Length; index++) { prom[index] = _machine.Bus.Peek((ushort)(origin + index)); }
-        return prom;
     }
 }

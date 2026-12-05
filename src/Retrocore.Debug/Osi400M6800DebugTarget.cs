@@ -23,8 +23,6 @@ namespace Retrocore.Debug;
 /// </remarks>
 internal sealed partial class Osi400M6800DebugTarget : Osi400DebugTarget<M6800Stepper<Osi400M6800DebugTarget.Core>>
 {
-    private const byte SwiOpcode = 0x3F;
-
     private static readonly DebugRegisters s_registers = new(M6800Isa.Description);
 
     private readonly Osi400M6800Machine _machine;
@@ -87,7 +85,7 @@ internal sealed partial class Osi400M6800DebugTarget : Osi400DebugTarget<M6800St
     ///   The 68A's SWI vector starts the monitor again, OSI's breakpoint, so an SWI stops as the 6502's BRK does.
     ///  </para>
     /// </remarks>
-    public override string? Trap(ushort address) => Peek(address) == SwiOpcode ? $"SWI at ${address:X4}." : null;
+    public override string? Trap(ushort address) => Peek(address) == M6800CallStack.SwiOpcode ? $"SWI at ${address:X4}." : null;
 
     /// <inheritdoc/>
     private protected override string Model => Osi400Launch.M6800;
@@ -104,21 +102,14 @@ internal sealed partial class Osi400M6800DebugTarget : Osi400DebugTarget<M6800St
         _monitor == "68a2" ? "68A2 at $FF00, answering $FE00 too" : "68A 8K at $FE00 and $FF00";
 
     /// <inheritdoc/>
-    private protected override IEnumerable<(Func<string, AssemblyResult> Assemble, string Source, Osi400MemoryArea Area, ReadOnlyMemory<byte> Prom)> Proms(
-        string folder)
+    private protected override IEnumerable<(Func<string, AssemblyResult> Assemble, string Source, Osi400MemoryArea Area, ReadOnlyMemory<byte> Prom)> Proms()
     {
         int page = _monitor == "68a2" ? 0xFF : 0xFE;
-        byte[] prom = new byte[Osi400Roms.PromSize];
-        for (int index = 0; index < prom.Length; index++)
-        {
-            prom[index] = _machine.Bus.Peek((ushort)((page << 8) + index));
-        }
-
         yield return (
             path => Osi400SdkModules.Assemble68A(path, page),
             Osi400SdkModules.Monitor68ASource,
             Osi400MemoryArea.Prom,
-            prom);
+            Prom(page << 8));
     }
 
     /// <inheritdoc/>

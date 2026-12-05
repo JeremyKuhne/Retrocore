@@ -848,7 +848,7 @@
         },
         {
           "command": "retrocore.version.delete",
-          "when": "view == retrocore.drives && viewItem =~ /\\bmediaVersion\\b/",
+          "when": "view == retrocore.drives && viewItem =~ /\\b(mediaVersion|damagedVersion)\\b/",
           "group": "3_keep@3"
         },
         {

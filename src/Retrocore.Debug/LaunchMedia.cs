@@ -7,8 +7,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  The media a launch itself gives: the Apple II's Retrocore Block Controller, whose card the launch's
-///  <c>diskImage</c> installs.
+///  The media a launch itself gives: the Apple II's Retrocore Block Controller, whose card the launch installs, with
+///  its block <c>diskImage</c> or empty.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -48,11 +48,13 @@ internal static class LaunchMedia
             return configuration;
         }
 
-        // Slot 7 is there only for a block image the launch does not give the Disk II.
+        // The launch's image is slot 7's only when it is a block image the launch does not give the Disk II: by name,
+        // or by its ROM dumps with no controller named.
+        string? controller = Text(configuration, "diskController");
         if (Text(configuration, "diskImage") is not { } launched
             || !BlockImage(launched)
-            || Text(configuration, "diskController") == "diskII"
-            || configuration["diskBootRom"] is not null
+            || controller == "diskII"
+            || (controller is null && configuration["diskBootRom"] is not null)
             || string.Equals(Path.GetFullPath(launched), path, PathComparison))
         {
             return configuration;

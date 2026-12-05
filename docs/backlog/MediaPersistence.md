@@ -1027,11 +1027,14 @@ After the reviews:
    - **A kept disk whose launch image is gone (built).** The off machine builds the machine without a launch image
      that is gone where the journal keeps a disk read from it and leaving it out only empties a drive
      (`OffMachine.WithoutGoneImages`): null in a list of images, or the property left out, with `diskController:
-     "diskII"` (and `diskSectors: 13` for a `.d13`) for an Apple II's floppy `diskImage`, which installs the Disk II.
+     "diskII"` (and `diskSectors: 13` for a `.d13`) for an Apple II's floppy `diskImage`, which installs the Disk II,
+     and `diskController: "blockController"` for its block `diskImage`, which installs the Retrocore Block Controller
+     empty (since phase 4's empty card), unless the launch gives that image the Disk II (`diskController: "diskII"`, or
+     `diskBootRom` with no controller), which keeps the Disk II.
      The journal puts the kept disk back in that drive, its image told as deleted at once, and it saves there as
      another image or, once asked, over where it was, with `problems` saying the image is gone. Any other file the
      launch needs that is gone still fails it, as the machine would not be the one that ran: a ROM, an image nothing
-     is kept of, an Apple II's block `diskImage` (slot 7) or one beside a controller the launch names, an Atari's
+     is kept of, an Apple II's floppy `diskImage` beside the Retrocore Block Controller the launch names, an Atari's
      `executable` and the drive 1 it boots from, and a ProFile's `image`. Tests:
      `RecoveryJournalTests` (a Model I's kept disk whose DMK is gone, shown changed and stale while off, its save a
      `conflict` with no file and then written where it was, and the launch failing once nothing of it is kept; which
@@ -1110,8 +1113,9 @@ After the reviews:
      value and saved card, `slot7` and `blockStorage` before), takes a disk while the machine runs:
      insert, eject and replace go through `IMediumSlot` as the ProFile's and the 3.5 drive's do, each a new mount
      generation, so `retro/devices` lists `insert` and `eject` for it and Retrocore Desktop and the Drives view offer
-     them. The bus keeps the card (installed by a launch's block `diskImage`) apart from the disk in it. The launch's
-     disk goes in as an insert's does (`Apple2Loader.Load` and `Insert` share the mount), so it has its source and the
+     them. The bus keeps the card (installed by the launch, with its disk or, since the empty card, without) apart
+     from the disk in it. The launch's disk goes in as an insert's does (`Apple2Loader.Load` and `Insert` share the
+     mount), so it has its source and the
      [default lock](#a-medium): a bare image unlocked, a 2MG with its flag, a read-only file or the cache locked; slot
      7's session lock (`KeepLockOutOfImage`) is gone, and a 2MG's lock is a change to save, as on the ProFile. A saved
      machine from before that left slot 7 locked saved no choice, as locked was its default, and cannot be told from
@@ -1140,11 +1144,19 @@ After the reviews:
      port, and Undo), and `Test-BlockMediaDap.mjs` (a locked 2MG's write refused with `$2B` and the ROM saying it does
      not write; ejected mid-run, the guest's write answered `$2F`; a bare `.po` inserted mid-run taking the next write,
      the ROM saying at once that it writes, saved and pinned by digest; the saved machine's launch booting the 2MG).
-   - **Left for the next parts.** Built disks (kept in the history once it is built, with a notice; until
-     then a built disk still loads locked) and a library's lock (with [machine files](MachineFiles.md#libraries)).
-     Slot 7: a launch whose block `diskImage` is gone still fails, though the journal keeps its disk, as the image is
-     what installs slot 7's card; a launch option for an empty card would let the off machine and the launch leave the
-     image out, as they do a floppy's. In Retrocore Desktop: a recovery id per machine once it keeps more
+   - **An empty Retrocore Block Controller (built).** `diskController: "blockController"` with no `diskImage`
+     and no `dos` installs the card with its slot empty, as `diskII` does the Disk II, for a disk to go in from the Drives view, a
+     saved machine or the journal (`Apple2Machine`'s and `Apple2Bus`'s `blockController`). With it, a launch whose
+     block `diskImage` is gone, of a disk the journal kept, no longer fails: the off machine and the launch leave the
+     image out and ask for the card, as they do a floppy's with the Disk II (`OffMachine.WithoutGoneImages`), and the
+     kept disk goes in, showing its image as deleted. An empty card's device lists insert, as one whose disk was
+     ejected does. Tests: `BlockMediaSaveTests` (`ALaunchCanInstallAnEmptyBlockController`: the card empty, off-line,
+     taking a disk and saved as `blockController`; no card without the option or with `dos`), `RecoveryJournalTests`
+     (`ABlockControllerDiskWhoseImageIsGoneShowsWhileOff`, and the gone image's card in
+     `AGoneImageIsLeftOutOnlyWhereThatEmptiesADrive`).
+   - **Left for the next parts.** A library's lock (with [machine files](MachineFiles.md#libraries)). Built disks
+     are done: the history keeps what the last run changed of one, with a notice (phase 5), and a built disk still
+     loads locked. In Retrocore Desktop: a recovery id per machine once it keeps more
      than one (favorites, or machine files' ids, which replace `desktop.recoveryId` and `desktop.setAside`); and a
      crash test that ends the app's process rather than letting go of the journal in process, which needs a way to run
      the app without a display.

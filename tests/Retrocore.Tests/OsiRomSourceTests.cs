@@ -127,7 +127,15 @@ public sealed class OsiRomSourceTests
         monitor.AsSpan(0xF8).ToArray().Should().Equal(0xFE, 0xA8, 0xFE, 0xA8, 0x1F, 0xE0, 0xFE, 0xE7);
     }
 
-    private static byte[] Build(string name, string cpu, int origin, IReadOnlyDictionary<string, long>? symbols = null)
+    /// <summary>
+    ///  Assembles one of the PROM sources.
+    /// </summary>
+    /// <param name="name">The source's file name.</param>
+    /// <param name="cpu">The CPU the source is for.</param>
+    /// <param name="origin">The PROM's address.</param>
+    /// <param name="symbols">Symbols to define, such as the 68A's <c>MONITOR_PAGE</c>.</param>
+    /// <returns>The PROM's bytes.</returns>
+    internal static byte[] Build(string name, string cpu, int origin, IReadOnlyDictionary<string, long>? symbols = null)
     {
         string path = Path.GetFullPath(Path.Join(Inputs, name));
         AssemblyOptions options = new(cpu, origin, PromSize)

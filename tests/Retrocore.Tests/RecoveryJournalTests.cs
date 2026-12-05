@@ -574,8 +574,9 @@ public sealed class RecoveryJournalTests
 
     /// <summary>
     ///  A gone image is left out only where that empties a drive: null in a list; an Apple II's floppy
-    ///  <c>diskImage</c>, by either of the machine's names, keeping its Disk II and a <c>.d13</c>'s 13-sector card; not
-    ///  its block <c>diskImage</c>, which makes slot 7, nor an Atari's <c>executable</c>, nor an image still there.
+    ///  <c>diskImage</c>, by either of the machine's names, keeping its Disk II and a <c>.d13</c>'s 13-sector card; its
+    ///  block <c>diskImage</c>, keeping the Retrocore Block Controller empty, or the Disk II its ROM dumps ask for; not
+    ///  a floppy the launch gives the Block Controller, nor an Atari's <c>executable</c>, nor an image still there.
     /// </summary>
     [TestMethod]
     public void AGoneImageIsLeftOutOnlyWhereThatEmptiesADrive()
@@ -606,7 +607,15 @@ public sealed class RecoveryJournalTests
 
         JsonObject blockLaunch = Launch("apple2", "diskImage", gone + ".po");
         JsonObject block = OffMachine.WithoutGoneImages(blockLaunch, kept, []);
-        block.String("diskImage").Should().Be(gone + ".po", "slot 7 goes with its image");
+        block.ContainsKey("diskImage").Should().BeFalse();
+        block.String("diskController").Should().Be("blockController", "slot 7's card stays, empty");
+        block.ContainsKey("diskSectors").Should().BeFalse();
+
+        JsonObject dumpsLaunch = Launch("apple2e", "diskImage", gone + ".po");
+        dumpsLaunch["diskBootRom"] = here;
+        JsonObject dumps = OffMachine.WithoutGoneImages(dumpsLaunch, kept, []);
+        dumps.ContainsKey("diskImage").Should().BeFalse();
+        dumps.String("diskController").Should().Be("diskII", "the launch's ROM dumps make the Disk II");
 
         JsonObject atariLaunch = Launch("atari800", "executable", gone + ".atr");
         JsonObject atari = OffMachine.WithoutGoneImages(atariLaunch, kept, []);
@@ -991,6 +1000,43 @@ public sealed class RecoveryJournalTests
         Stop(journal, again);
         Disks(id).Should().BeEmpty();
         File.ReadAllBytes(path).AsSpan(5 * 512, 512).ToArray().Should().AllBeEquivalentTo((byte)0x55);
+    }
+
+    /// <summary>
+    ///  A launch whose block image is gone, of a disk the journal kept, is built with the Retrocore Block Controller
+    ///  empty for it, so the machine while off shows the kept disk in slot 7, changed, and says the image is gone.
+    /// </summary>
+    [TestMethod]
+    public void ABlockControllerDiskWhoseImageIsGoneShowsWhileOff()
+    {
+        string id = Id();
+        string path = Path.Join(s_root, $"gone-controller-{Guid.NewGuid():N}.po");
+        File.WriteAllBytes(path, new byte[280 * 512]);
+        Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
+        RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");
+        machine.Run(1000);
+        SlotCommand(machine, command: 2, block: 5, fill: 0x55).Should().Be(0);
+        RecoveryJournal running = RecoveryJournal.Open(id, [], "Apple IIe with slot 7") ?? throw new InvalidOperationException("The journal is taken.");
+        running.Commit(MediaActions.Journal([storage], running));
+        Crash(running);
+        File.Delete(path);
+
+        JsonObject configuration = new()
+        {
+            ["machine"] = "apple2",
+            ["model"] = "iie-enhanced",
+            ["sdkRoms"] = s_inputs,
+            ["diskImage"] = path,
+            ["recoveryId"] = id,
+        };
+
+        JsonObject off = OffMachine.Describe(new JsonObject { ["configuration"] = configuration.DeepClone() });
+        JsonObject media = Device(off, "blockController").Object("media") ?? throw new InvalidOperationException("Slot 7 is empty while off.");
+        media.Bool("changed").Should().BeTrue();
+        media.Bool("kept").Should().BeTrue();
+        (media.Object("source")?.Bool("stale")).Should().BeTrue("its image is gone");
+        string problems = string.Join(" | ", off.Array("problems")?.Select(problem => problem?.GetValue<string>()) ?? []);
+        problems.Should().Contain($"{path} is gone");
     }
 
     // Performs a ProDOS command for slot 7's drive 1 through its port, as its driver does, with the buffer at $2000

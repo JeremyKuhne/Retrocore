@@ -247,8 +247,8 @@ public class CocoSerialTests
     }
 
     /// <summary>
-    ///  The pak's interrupt drives CART high: PIA 1's CB1 flags it on the rising edge Color BASIC sets, and on a CoCo 3
-    ///  the GIME's cartridge interrupt is raised. Reading the status lets it go.
+    ///  The pak's pull-up holds CART high and its interrupt pulls it low: PIA 1's CB1 flags it on the falling edge the
+    ///  pak's ROM sets, and on a CoCo 3 the GIME's cartridge interrupt is raised. Reading the status lets it go.
     /// </summary>
     /// <param name="model">The model.</param>
     [TestMethod]
@@ -256,10 +256,10 @@ public class CocoSerialTests
     [DataRow(CocoModel.Coco3)]
     public void Rs232PakInterruptsOnCart(CocoModel model)
     {
-        CocoMachine machine = Boot(model, 12, 11);
         CocoRs232Pak pak = new();
-        machine.Bus.Rs232Pak = pak;
-        machine.Bus.Write(0xFF23, 0x36);
+        CocoMachine machine = Boot(model, 12, 11, pak);
+        machine.Bus.Pia1.CB1.Should().BeTrue("the pak's pull-up holds CART high");
+        machine.Bus.Write(0xFF23, 0x34);
         machine.Bus.Read(0xFF22);
         if (machine.Bus.Gime is not null) { machine.Bus.Write(0xFF92, CocoGime.CartridgeInterrupt); }
 
@@ -270,49 +270,51 @@ public class CocoSerialTests
 
         pak.Receive(0x41);
         machine.Run(4);
-        (machine.Bus.Pia1.ControlB & 0x80).Should().NotBe(0, "CART rose");
+        machine.Bus.Pia1.CB1.Should().BeFalse("the ACIA's IRQ pulls CART low");
+        (machine.Bus.Pia1.ControlB & 0x80).Should().NotBe(0, "CART fell");
         if (machine.Bus.Gime is { } gime) { (gime.PendingIrq & CocoGime.CartridgeInterrupt).Should().NotBe(0); }
 
         (machine.Bus.Read(0xFF69) & Acia6551.InterruptRequest).Should().NotBe(0);
         machine.Bus.Read(0xFF68).Should().Be(0x41);
         machine.Run(4);
         pak.Acia.Interrupt.Should().BeFalse();
-        machine.Bus.Pia1.CB1.Should().BeFalse("CART fell back");
+        machine.Bus.Pia1.CB1.Should().BeTrue("CART rose back");
     }
 
     /// <summary>
-    ///  RESET while the pak interrupts lets CART fall without setting CB1's flag, so Color BASIC takes no FIRQ to a
-    ///  ROM pack that is not there.
+    ///  RESET while the pak interrupts lets CART rise after PIA 1 resets, on the falling edge it resets to, so CB1's
+    ///  flag is clear and Color BASIC takes no FIRQ to a ROM pack that is not there.
     /// </summary>
     [TestMethod]
     public void ResetWhileThePakInterruptsSetsNoFlag()
     {
-        CocoMachine machine = Boot(CocoModel.Coco2, 12, 11);
         CocoRs232Pak pak = new();
-        machine.Bus.Rs232Pak = pak;
+        CocoMachine machine = Boot(CocoModel.Coco2, 12, 11, pak);
         machine.Bus.Write(0xFF6B, 0x18);
         machine.Bus.Write(0xFF6A, 0x09);
         pak.Receive(0x41);
         machine.Run(4);
-        machine.Bus.Pia1.CB1.Should().BeTrue();
+        machine.Bus.Pia1.CB1.Should().BeFalse();
 
         machine.Reset();
         machine.Run(4);
-        machine.Bus.Pia1.CB1.Should().BeFalse();
+        machine.Bus.Pia1.CB1.Should().BeTrue();
         (machine.Bus.Pia1.ControlB & 0x80).Should().Be(0);
         machine.Run((ulong)(2 * CocoTiming.ClockHertz));
         CocoMachineTests.Screen(machine).Should().Contain("OK", "BASIC warm started rather than jumping to $C000");
     }
 
     /// <summary>
-    ///  With the pack taken out, the pak drives CART from where the pack left it: an idle pak lets it fall, and an
-    ///  interrupting one holds it high, raising the GIME's cartridge interrupt on a CoCo 3.
+    ///  With the pack taken out, the pak drives CART from where the pack left it: an idle pak's pull-up holds it high,
+    ///  and an interrupting one pulls it low, raising the GIME's cartridge interrupt on a CoCo 3 only then. Taken out
+    ///  too, the pak leaves CART low.
     /// </summary>
     /// <param name="model">The model.</param>
     /// <param name="interrupting">Whether the pak interrupts as the pack comes out.</param>
     [TestMethod]
     [DataRow(CocoModel.Coco2, false)]
     [DataRow(CocoModel.Coco2, true)]
+    [DataRow(CocoModel.Coco3, false)]
     [DataRow(CocoModel.Coco3, true)]
     public void PakDrivesCartOnceAPackIsTakenOut(CocoModel model, bool interrupting)
     {
@@ -327,18 +329,30 @@ public class CocoSerialTests
         machine.Bus.Write(0xFF6A, 0x09);
         if (interrupting) { pak.Receive(0x41); }
 
-        // On a cycle where the pack leaves CART low, so that an interrupting pak's rise shows.
-        for (int cycle = 0; cycle < 8 && machine.Bus.Pia1.CB1 != !interrupting; cycle++) { machine.StepCycle(); }
-        machine.Bus.Pia1.CB1.Should().Be(!interrupting);
-        if (machine.Bus.Gime is { } gime) { machine.Bus.Write(0xFF92, CocoGime.CartridgeInterrupt); }
+        // On a cycle where the pack leaves CART high, so that an interrupting pak's fall shows.
+        for (int cycle = 0; cycle < 8 && machine.Bus.Pia1.CB1 != interrupting; cycle++) { machine.StepCycle(); }
+        machine.Bus.Pia1.CB1.Should().Be(interrupting);
+        if (machine.Bus.Gime is not null)
+        {
+            // The pack's own rises are acknowledged, so only the pak's fall can raise it again.
+            machine.Bus.Write(0xFF92, 0);
+            machine.Bus.Write(0xFF92, CocoGime.CartridgeInterrupt);
+        }
 
         machine.Bus.Cartridge = null;
         machine.StepCycle();
-        machine.Bus.Pia1.CB1.Should().Be(interrupting);
+        machine.Bus.Pia1.CB1.Should().Be(!interrupting);
         if (machine.Bus.Gime is { } coco3)
         {
-            (coco3.PendingIrq & CocoGime.CartridgeInterrupt).Should().NotBe(0, "CART rose with the pak's interrupt");
+            (coco3.PendingIrq & CocoGime.CartridgeInterrupt).Should().Be(
+                interrupting ? CocoGime.CartridgeInterrupt : 0,
+                interrupting ? "CART fell with the pak's interrupt" : "an idle pak's pull-up raises nothing");
         }
+
+        // Taken out, the pak leaves CART low.
+        machine.Bus.Rs232Pak = null;
+        machine.StepCycle();
+        machine.Bus.Pia1.CB1.Should().BeFalse();
     }
 
     /// <summary>
@@ -357,8 +371,8 @@ public class CocoSerialTests
     }
 
     /// <summary>
-    ///  A pak fitted after a pack left CART high takes CART to its own level at once, so its first interrupt is a
-    ///  rise that sets CB1's flag.
+    ///  A pak fitted after a pack left CART high holds it there with its pull-up, so its first interrupt is a fall that
+    ///  sets CB1's flag on the falling edge the pak's ROM sets.
     /// </summary>
     [TestMethod]
     public void PakFittedLaterSeesItsFirstInterrupt()
@@ -367,18 +381,36 @@ public class CocoSerialTests
         machine.Bus.Cartridge = new([0x12], autostart: true);
         for (int cycle = 0; cycle < 8 && !machine.Bus.Pia1.CB1; cycle++) { machine.StepCycle(); }
         machine.Bus.Cartridge = null;
-        machine.Bus.Write(0xFF23, 0x36);
+        machine.Bus.Write(0xFF23, 0x34);
         machine.Bus.Read(0xFF22);
 
         CocoRs232Pak pak = new();
         machine.Bus.Rs232Pak = pak;
         machine.StepCycle();
-        machine.Bus.Pia1.CB1.Should().BeFalse();
+        machine.Bus.Pia1.CB1.Should().BeTrue();
+        (machine.Bus.Pia1.ControlB & 0x80).Should().Be(0);
         machine.Bus.Write(0xFF6B, 0x18);
         machine.Bus.Write(0xFF6A, 0x09);
         pak.Receive(0x41);
         machine.StepCycle();
-        (machine.Bus.Pia1.ControlB & 0x80).Should().NotBe(0, "CART rose");
+        (machine.Bus.Pia1.ControlB & 0x80).Should().NotBe(0, "CART fell");
+    }
+
+    /// <summary>
+    ///  A pak fitted while Color BASIC runs lifts CART with its pull-up, a rise that sets CB1's flag on the rising edge
+    ///  BASIC sets, as plugging in a cartridge would; that flag is what sends BASIC's FIRQ handler to <c>$C000</c>.
+    /// </summary>
+    [TestMethod]
+    public void PakFittedWhileBasicRunsRaisesCart()
+    {
+        CocoMachine machine = Boot(CocoModel.Coco2, 12, 11);
+        machine.Bus.Pia1.CB1.Should().BeFalse();
+        (machine.Bus.Pia1.ControlB & 0x02).Should().NotBe(0, "BASIC sets CB1 for the rising edge");
+        (machine.Bus.Pia1.ControlB & 0x80).Should().Be(0);
+        machine.Bus.Rs232Pak = new();
+        machine.StepCycle();
+        machine.Bus.Pia1.CB1.Should().BeTrue();
+        (machine.Bus.Pia1.ControlB & 0x80).Should().NotBe(0, "the rise set CB1's flag");
     }
 
     /// <summary>
@@ -419,8 +451,7 @@ public class CocoSerialTests
         bus.SerialPort.BaudRate.Should().Be(1200);
         bus.Rs232Pak.Should().NotBeNull();
         HardwareRow serial = target.Hardware().Single(row => row.Id == "serial");
-        // With RETROCORE_COCO_ROMS set to dumps that hold the pak's, the launch fits its ROM too.
-        serial.Value.Should().StartWith("Serial I/O to a line at 1200 baud, RS-232 Pak");
+        serial.Value.Should().Be("Serial I/O to a line at 1200 baud, RS-232 Pak with its ROM");
         serial.Devices.Should().Equal("serial", "rs232");
         target.Devices.Select(device => device.Id).Should().Contain(["serial", "rs232"]);
 
@@ -490,29 +521,22 @@ public class CocoSerialTests
     }
 
     /// <summary>
-    ///  With the dump of the pak's ROM, <c>EXEC &amp;HC000</c> brings up the Protocol Menu, as the manual says; BREAK
-    ///  starts the terminal at its defaults (300 baud, 8 bits, no parity, half duplex), which sends what is typed through
-    ///  the ACIA and shows what comes back. Inconclusive without the dumps.
+    ///  The pak's ROM, the dump when it is there and otherwise built from <c>Rs232Pak.asm</c>: <c>EXEC &amp;HC000</c>
+    ///  brings up the Protocol Menu, as the manual says; BREAK starts the terminal at its defaults (300 baud, 8 bits,
+    ///  no parity, half duplex), which sends what is typed through the ACIA and shows what comes back.
     /// </summary>
     [TestMethod]
     public void Rs232PakTerminalRunsFromItsRom()
     {
-        if (CocoTestRoms.Dumps is not { } directory || CocoRoms.LoadRs232Pak(directory) is not { } rom)
-        {
-            Assert.Inconclusive($"The RS-232 Pak's dump ({CocoRs232Pak.RomFileName}) is missing.");
-            return;
-        }
-
         CocoDebugTarget target = CocoDebugTarget.Launch(new()
         {
             ["model"] = "coco2",
-            ["romDirectory"] = directory,
             ["rs232Pak"] = true
         });
 
         CocoMachine machine = target.Machine;
         CocoRs232Pak pak = machine.Bus.Rs232Pak.Should().BeOfType<CocoRs232Pak>().Subject;
-        pak.Rom.Should().BeOfType<CocoCartridge>().Which.Bytes.ToArray().Should().Equal(rom);
+        pak.Rom.Should().BeOfType<CocoCartridge>().Which.Bytes.ToArray().Should().Equal(CocoTestRoms.Rs232Pak());
         target.Hardware().Single(row => row.Id == "serial").Value.Should().EndWith("RS-232 Pak with its ROM");
         target.Hardware().Single(row => row.Id == "cartridge").Value.Should().Be("RS-232 Pak's terminal ROM, 4 KB");
 
@@ -520,7 +544,6 @@ public class CocoSerialTests
         CocoDebugTarget disk = CocoDebugTarget.Launch(new()
         {
             ["model"] = "coco2",
-            ["romDirectory"] = directory,
             ["rs232Pak"] = true,
             ["diskController"] = true
         });
@@ -561,11 +584,146 @@ public class CocoSerialTests
         CocoMachineTests.Screen(machine).Should().Contain("WORLD");
     }
 
-    private static CocoMachine Boot(CocoModel model, int color, int extended)
+    /// <summary>
+    ///  A ROM directory without the pak's dump still fits its ROM, built from <c>Rs232Pak.asm</c>, beside the BASIC
+    ///  dumps there.
+    /// </summary>
+    [TestMethod]
+    public void Rs232PakRomIsBuiltWhenItsDumpIsMissing()
+    {
+        string directory = Path.Join(Path.GetTempPath(), $"coco-roms-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            CocoRoms roms = CocoTestRoms.Load(CocoModel.Coco2);
+            File.WriteAllBytes(Path.Join(directory, "bas12.rom"), roms.ColorBasic.ToArray());
+            File.WriteAllBytes(Path.Join(directory, "extbas11.rom"), roms.ExtendedBasic.ToArray());
+            CocoDebugTarget target = CocoDebugTarget.Launch(new()
+            {
+                ["romDirectory"] = directory,
+                ["rs232Pak"] = true
+            });
+
+            CocoRs232Pak pak = target.Machine.Bus.Rs232Pak.Should().BeOfType<CocoRs232Pak>().Subject;
+            byte[] built = CocoSdkModules.AssembleRs232Pak(
+                Path.Join(AppContext.BaseDirectory, "Inputs", "Coco", "Rs232Pak.asm")).Sections[0].Bytes.ToArray();
+
+            pak.Rom.Should().BeOfType<CocoCartridge>().Which.Bytes.ToArray().Should().Equal(built);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  The debugger maps the pak's ROM, when it is in the slot, to <c>Rs232Pak.asm</c>: its routines resolve by name
+    ///  and its code shows its source. With the disk controller in the slot, it does not.
+    /// </summary>
+    [TestMethod]
+    public void Rs232PakRomDebugsAgainstItsSource()
+    {
+        string roms = Path.Join(AppContext.BaseDirectory, "Inputs", "Coco");
+        CocoDebugTarget target = CocoDebugTarget.Launch(new() { ["rs232Pak"] = true });
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, roms);
+        debug.Resolve("InterruptHandler", target).Should().Be(0xC003);
+        DebugPosition position = debug.Position(target, 0xC003).Should().BeOfType<DebugPosition>().Subject;
+        position.Chain[^1].Path.Should().EndWith("Rs232Pak.asm");
+
+        CocoDebugTarget disk = CocoDebugTarget.Launch(new() { ["rs232Pak"] = true, ["diskController"] = true });
+        DebugInfo diskDebug = new();
+        disk.AddSdkModules(diskDebug, roms);
+        DebugPosition? diskPosition = diskDebug.Position(disk, 0xC003);
+        (diskPosition?.Chain ?? []).Should()
+            .NotContain(line => line.Path.EndsWith("Rs232Pak.asm", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///  With CB1 set for the falling edge, as the pak's ROM sets it, the ACIA's interrupt takes the FIRQ as it starts,
+    ///  while the character it received is still waiting: the handler reads it.
+    /// </summary>
+    [TestMethod]
+    public void Rs232PakFirqComesAsItsInterruptStarts()
+    {
+        CocoRs232Pak pak = new();
+        CocoMachine machine = Boot(CocoModel.Coco2, 12, 11, pak);
+
+        // The handler counts FIRQs and keeps what it reads; the program waits with FIRQ on.
+        Load(machine, $"""
+                    ORCC #$50
+                    LDA #$7E                ; JMP Handler from FIRQ's vector
+                    STA $010F
+                    LDX #Handler
+                    STX $0110
+                    CLR $3300
+                    LDA #$35                ; CB1's interrupt on, on the falling edge
+                    STA $FF23
+                    LDA $FF22
+                    LDA #$1F                ; 19200 baud, 8 bits, 1 stop bit
+                    STA $FF6B
+                    LDA #$09                ; DTR on, the receiver's interrupt on
+                    STA $FF6A
+                    ANDCC #$BF
+            Wait:   BRA Wait
+            Handler:
+                    PSHS A
+                    LDA $FF69               ; the status lets the interrupt go
+                    LDA $FF68
+                    STA $3301
+                    INC $3300
+                    LDA $FF22               ; CB1's flag
+                    PULS A
+                    RTI
+            """);
+
+        machine.Run(200);
+        machine.Bus.Peek(0x3300).Should().Be(0);
+        pak.Receive(0x5A);
+        machine.Run(200);
+        machine.Bus.Peek(0x3300).Should().Be(1, "the FIRQ came as CART fell");
+        machine.Bus.Peek(0x3301).Should().Be(0x5A);
+        pak.Acia.Interrupt.Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  The terminal at 19200 baud keeps every character of a burst arriving at the line's rate: each interrupt takes
+    ///  the FIRQ as it starts, rather than waiting for the terminal's next SWI.
+    /// </summary>
+    [TestMethod]
+    public void Rs232PakTerminalKeepsABurstAt19200Baud()
+    {
+        CocoDebugTarget target = CocoDebugTarget.Launch(new() { ["model"] = "coco2", ["rs232Pak"] = true });
+        CocoMachine machine = target.Machine;
+        CocoRs232Pak pak = machine.Bus.Rs232Pak.Should().BeOfType<CocoRs232Pak>().Subject;
+        machine.Run((ulong)(3 * CocoTiming.ClockHertz));
+        CocoMachineTests.Type(machine, "EXEC &HC000\r");
+        machine.Run((ulong)CocoTiming.ClockHertz);
+        CocoMachineTests.Type(machine, "BBBBBB");
+        machine.Run((ulong)CocoTiming.ClockHertz);
+        CocoMachineTests.Screen(machine).Should().Contain("BAUD RATE: 19200");
+        CocoMachineTests.Type(machine, "\u001b");
+        machine.Run((ulong)CocoTiming.ClockHertz);
+
+        const string Burst = "THE QUICK BROWN FOX JUMPS OVER";
+        foreach (char character in Burst)
+        {
+            pak.Receive((byte)character);
+            machine.Run((ulong)pak.CyclesPerCharacter);
+        }
+
+        machine.Run((ulong)CocoTiming.ClockHertz);
+        CocoMachineTests.Screen(machine).Should().Contain(Burst);
+    }
+
+    // Boots BASIC, with the RS-232 Pak fitted from power on when one is given, as a launch fits it.
+    private static CocoMachine Boot(CocoModel model, int color, int extended, CocoRs232Pak? pak = null)
     {
         CocoMachine machine = model == CocoModel.Coco3
             ? CocoMachineTests.Create(model, 0, 0, 128)
             : CocoMachineTests.Create(model, color, extended, model == CocoModel.Coco1 ? 16 : 64);
+
+        machine.Bus.Rs232Pak = pak;
 
         machine.Run((ulong)(3 * CocoTiming.ClockHertz));
         CocoMachineTests.Screen(machine).Should().Contain("OK");

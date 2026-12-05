@@ -1921,7 +1921,7 @@
               },
               "romDirectory": {
                 "type": "string",
-                "description": "Directory of externally supplied ROM dumps; defaults to RETROCORE_IIE_ROMS for the IIe, RETROCORE_IIPLUS_ROMS for the II Plus, RETROCORE_II_ROMS for the II, RETROCORE_APPLE3_ROMS for the Apple III (MAME's apple3 set), RETROCORE_TRS80_ROMS for the Model I, III, 4, 4P, II, 12 and 16 (the Model III, 4 and II families' dumps are under MAME's names, in the directory or its trs80m3, trs80m4, trs80m4p, trs80m2 or trs80m16 folder), RETROCORE_APPLE1_ROMS for the Apple-1 (wozmon.bin and aci.bin), RETROCORE_COCO_ROMS for the Color Computer, RETROCORE_PET_ROMS for the PET (MAME's pet2001, pet2001n, pet4016 and pet4032b chips, in the directory or its folder for the set), RETROCORE_VIC20_ROMS for the VIC-20 (MAME's vic20 or vic20p chips, 901486-01, 901486-06 or -07 and 901460-03, in the directory or its vic20 or vic20p folder), RETROCORE_C64_ROMS for the 64 (MAME's c64 set, 901226-01, 901227-01, -02 or -03 and 901225-01, in the directory or its c64 folder; for these three, see roms) and RETROCORE_KAYPRO_ROMS for the Kaypro II (81-149c.u47 or 81-149c.rom, and 81-146.u43 or 81-146a.bin, in the directory or its kayproii folder), RETROCORE_BBC_ROMS for the BBC Micro and RETROCORE_ATARI_ROMS for the Atari 400 and 800. Without dumps the ROMs are assembled from the SDK's sources, which are byte-identical to them; the Color Computer's dumps are under MAME's names (such as bas12.rom, extbas11.rom, coco3.rom and disk11.rom), in the directory or its coco, coco2b, coco3, coco_fdc and coco_rs232 folders (the RS-232 Pak's ROM, deluxe_rs-232_program_pak_1983_26-2226_tandy.rom, has no SDK source and is fitted only from its dump), and the BBC Micro's too (os12.rom, basic2.rom, dnfs120.rom and saa5050), in the directory or its bbcb, bbc_acorn8271 and saa5050 folders, and the Atari's too (MAME's a800 and a800pal chips, such as co12399b.rom, co12499b.rom and co14599b.rom), with the 810's firmware in an atari810 folder beside them and Atari BASIC as basic-revc.rom (or -reva or -revb) in the directory or its basic folder. The Model 100 and Tandy 102 default to RETROCORE_TRS80M100_ROMS, and need m100rom.m12 or m102rom.m12 (or m100.bin, m100rom.bin, t102.bin, t102_rom.bin or m102rom.bin) there or in its trs80m100, tandy102 or trs80m100-roms folder."
+                "description": "Directory of externally supplied ROM dumps; defaults to RETROCORE_IIE_ROMS for the IIe, RETROCORE_IIPLUS_ROMS for the II Plus, RETROCORE_II_ROMS for the II, RETROCORE_APPLE3_ROMS for the Apple III (MAME's apple3 set), RETROCORE_TRS80_ROMS for the Model I, III, 4, 4P, II, 12 and 16 (the Model III, 4 and II families' dumps are under MAME's names, in the directory or its trs80m3, trs80m4, trs80m4p, trs80m2 or trs80m16 folder), RETROCORE_APPLE1_ROMS for the Apple-1 (wozmon.bin and aci.bin), RETROCORE_COCO_ROMS for the Color Computer, RETROCORE_PET_ROMS for the PET (MAME's pet2001, pet2001n, pet4016 and pet4032b chips, in the directory or its folder for the set), RETROCORE_VIC20_ROMS for the VIC-20 (MAME's vic20 or vic20p chips, 901486-01, 901486-06 or -07 and 901460-03, in the directory or its vic20 or vic20p folder), RETROCORE_C64_ROMS for the 64 (MAME's c64 set, 901226-01, 901227-01, -02 or -03 and 901225-01, in the directory or its c64 folder; for these three, see roms) and RETROCORE_KAYPRO_ROMS for the Kaypro II (81-149c.u47 or 81-149c.rom, and 81-146.u43 or 81-146a.bin, in the directory or its kayproii folder), RETROCORE_BBC_ROMS for the BBC Micro and RETROCORE_ATARI_ROMS for the Atari 400 and 800. Without dumps the ROMs are assembled from the SDK's sources, which are byte-identical to them; the Color Computer's dumps are under MAME's names (such as bas12.rom, extbas11.rom, coco3.rom and disk11.rom), in the directory or its coco, coco2b, coco3, coco_fdc and coco_rs232 folders (the RS-232 Pak's ROM, deluxe_rs-232_program_pak_1983_26-2226_tandy.rom, is otherwise built from Rs232Pak.asm), and the BBC Micro's too (os12.rom, basic2.rom, dnfs120.rom and saa5050), in the directory or its bbcb, bbc_acorn8271 and saa5050 folders, and the Atari's too (MAME's a800 and a800pal chips, such as co12399b.rom, co12499b.rom and co14599b.rom), with the 810's firmware in an atari810 folder beside them and Atari BASIC as basic-revc.rom (or -reva or -revb) in the directory or its basic folder. The Model 100 and Tandy 102 default to RETROCORE_TRS80M100_ROMS, and need m100rom.m12 or m102rom.m12 (or m100.bin, m100rom.bin, t102.bin, t102_rom.bin or m102rom.bin) there or in its trs80m100, tandy102 or trs80m100-roms folder."
               },
               "highRam": {
                 "type": "boolean",
@@ -2082,12 +2082,12 @@
                       "blockController"
                     ],
                     "enumDescriptions": [
-                      "IIe: the Disk II in slot 6, the default for WOZ and DOS-order images, and with diskBootRom.",
-                      "IIe: the Retrocore Block Controller in slot 7, the default for .po, .hdv and .2mg images."
+                      "Apple II: the Disk II in slot 6, the default for WOZ and DOS-order images, and with diskBootRom.",
+                      "Apple II: the Retrocore Block Controller in slot 7, the default for .po, .hdv and .2mg images; with no diskImage and no dos, it goes in empty."
                     ]
                   }
                 ],
-                "description": "Model I: true or false, whether the Expansion Interface has its disk controller (on by default when disks are given). Color Computer: true or false, whether the disk controller cartridge is in the slot (on by default when disks are given). IIe: diskII or blockController, where diskImage goes (the Disk II in slot 6, or the Retrocore Block Controller in slot 7 for .po, .hdv and .2mg images)."
+                "description": "Model I: true or false, whether the Expansion Interface has its disk controller (on by default when disks are given). Color Computer: true or false, whether the disk controller cartridge is in the slot (on by default when disks are given). Apple II: diskII or blockController, where diskImage goes (the Disk II in slot 6, or the Retrocore Block Controller in slot 7 for .po, .hdv and .2mg images); with no diskImage and no dos, that controller goes in empty."
               },
               "lowercase": {
                 "type": "boolean",
@@ -2519,7 +2519,7 @@
                   "Black and white dots, as on a monochrome monitor."
                 ],
                 "default": "blue-red",
-                "description": "Color Computer: the artifact colors a composite monitor shows in two-color graphics; on a CoCo 3, the order with $FF98's burst phase bit clear, which the bit swaps."
+                "description": "Color Computer: the artifact colors a composite monitor shows in two-color graphics; on a CoCo 3, also in four-color graphics of 512 and 640 dots, in the order with $FF98's burst phase bit clear, which the bit swaps."
               },
               "serialCable": {
                 "enum": [
@@ -2543,7 +2543,7 @@
               "rs232Pak": {
                 "type": "boolean",
                 "default": false,
-                "description": "Color Computer: the Deluxe RS-232 Program Pak (26-2226), a 6551 ACIA at $FF68-$FF6B whose interrupt drives CART, beside the disk controller as in a Multi-Pak. Its terminal ROM is fitted when its dump is with the other dumps in romDirectory (or RETROCORE_COCO_ROMS), and EXEC &HC000 starts it when no disk controller or ROM pack has the slot. What it sends goes to the file Record names in Retro Devices."
+                "description": "Color Computer: the Deluxe RS-232 Program Pak (26-2226), a 6551 ACIA at $FF68-$FF6B whose interrupt drives CART, beside the disk controller as in a Multi-Pak. Its terminal ROM is its dump when that is with the other dumps in romDirectory (or RETROCORE_COCO_ROMS), and otherwise built from Rs232Pak.asm; EXEC &HC000 starts it when no disk controller or ROM pack has the slot. What it sends goes to the file Record names in Retro Devices."
               },
               "cartridgeUltimax": {
                 "type": "boolean",

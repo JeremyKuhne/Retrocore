@@ -12,8 +12,8 @@ namespace Retrocore.Perf;
 ///  Measures the CoCo 3's video: scanning a field, which captures each line as the beam starts it, through the
 ///  bus's tick, which also steps the keyboard, cassette and sound; and drawing a scanned frame on composite. The
 ///  GIME shows 320 x 225 at 16 colors, alone or with a palette split in every line but the field's first, which
-///  only drawing sees; the compatible mode's 32-column text; or its 256-dot two-color graphics (PMODE 4), with and
-///  without artifact colors, which only PMODE 4 shows.
+///  only drawing sees; the compatible mode's 32-column text; its 256-dot two-color graphics (PMODE 4); or the GIME's
+///  640-dot two-color graphics; the two-color graphics with and without artifact colors, which only they show.
 /// </summary>
 [MemoryDiagnoser]
 public class Coco3VideoBenchmarks
@@ -23,10 +23,11 @@ public class Coco3VideoBenchmarks
     private byte[] _frame = [];
 
     /// <summary>
-    ///  Gets or sets what is shown: <c>gime</c>, <c>text</c> or <c>pmode4</c>, or <c>splits</c>, the GIME's
-    ///  graphics with a palette write that changes entry 0 in the middle of every line but the field's first.
+    ///  Gets or sets what is shown: <c>gime</c>, <c>text</c>, <c>pmode4</c> or <c>hires</c> (640 dots in two
+    ///  colors), or <c>splits</c>, the GIME's graphics with a palette write that changes entry 0 in the middle of
+    ///  every line but the field's first.
     /// </summary>
-    [Params("gime", "text", "pmode4", "splits")]
+    [Params("gime", "text", "pmode4", "hires", "splits")]
     public string Mode { get; set; } = "gime";
 
     /// <summary>
@@ -61,7 +62,7 @@ public class Coco3VideoBenchmarks
         }
 
         gime.Write(0xFF98, 0x80);
-        gime.Write(0xFF99, 0x7E);
+        gime.Write(0xFF99, Mode == "hires" ? (byte)0x74 : (byte)0x7E);
         for (int index = 0; index < 16; index++) { gime.Write((ushort)(0xFFB0 + index), (byte)(index * 4)); }
         Coco3Video video = machine.Bus.Coco3Video ?? throw new InvalidOperationException("A CoCo 3 has its video.");
         _frame = new byte[video.Width * video.Height * 4];

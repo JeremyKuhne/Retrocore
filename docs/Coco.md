@@ -86,10 +86,11 @@ writing one clears those it no longer enables. The horizontal border interrupt f
 the vertical border 21 units (about 12 µs) into the first line of the bottom border, or 13 in the 40 and 80-column
 widths; the keyboard as PIA 0's seven rows, seen as one line, first go low (a key in a column port B strobes, or a
 joystick button), as the GIME's pins see them, where MAME fires as the first key goes down and as the last comes up,
-whatever is strobed; the cartridge on each rising CART edge a ROM pack or the RS-232 Pak gives; and the serial bit as
-the serial I/O port's input falls, at each start bit ([Serial ports](#serial-ports)). The timer loads its 12-bit value
-when `$FF94` is written or INIT1's input select changes, and counts from the next cycle: lines (63.7 µs) or 279 ns
-ticks, two each fast cycle. It underflows after the value plus two counts on the 1986 GIME and plus one on the 1987 GIME
+whatever is strobed; the cartridge on each rising CART edge a ROM pack gives, and as the RS-232 Pak pulls CART
+low; and the serial bit as the serial I/O port's input falls, at each start bit ([Serial ports](#serial-ports)). The
+timer loads its 12-bit value when `$FF94` is written or INIT1's input select changes, and counts from the next
+cycle: lines (63.7 µs) or 279 ns ticks, two each fast cycle. It underflows after the value plus two counts on the
+1986 GIME and plus one on the 1987 GIME
 (`GimeRevision`, the `gime` option; MAME has only the 1986 GIME, its 1987 count in a branch it never takes), interrupts,
 toggles the blink and reloads; zero stops it, and then changing its enable in `$FF92` or `$FF93` raises it. Unlike MAME,
 whose slow timer runs in line lengths from the write, the slow input counts the lines as they start.
@@ -108,6 +109,33 @@ compatible mode, and on RGB too; the GIME's modes, the burst phase swap, the mon
 are Retrocore's. `artifacts` sets their order; `$FF98`'s burst phase bit, which the ROM sets as the alternate color
 set when F1 is held at reset, swaps it, and the monochrome bit turns them off. When the SAM's and the VDG's modes
 disagree, the SAM sets the row's bytes and the VDG how they are drawn, as the GIME does.
+
+The GIME's 512 and 640-dot graphics in two and four colors, whose dots are a quarter of a color cycle (14.318 MHz,
+four times the burst), show artifact colors on composite too, as the Apple II's double hi-res does: each dot shows
+the decode of four, from the dot before it to the two after, each adding its palette color weighted channel by
+channel by the phase it falls on. That a real CoCo 3 shows colors here rests on its circuit: the
+[service manual](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Color%20Computer%203%20Service%20Manual%20(Tandy).pdf)
+(Tandy, from the Color Computer Archive; SHA-256 `5c4c82d1b825daacf861be097d93d0a0eff78fbdf394234d4adb06df0cfd3c29`)
+has the GIME make the composite signal itself (section 1.2), and its NTSC schematic (page 103) drives the jack
+through a 10 Ω resistor (R68) and an emitter follower (Q3, a 2SC945) with only 39 pF (C37) to ground, no luma trap
+or chroma filter, so a pattern repeating every four dots reaches the monitor at the burst's frequency. Programs rely
+on it: John Kowalski's
+[Coco 3 Composite Artifact Color Slideshow](https://colorcomputerarchive.com/repo/Disks/Demos/Coco%203%20Composite%20Artifact%20Color%20Slideshow%20%28John%20Kowalski%29%20%28Coco%203%29.zip)
+(SHA-256 `6597e159172c7f2a70315667dadb5e1eef2652c1b8cc42960dd9b6b3b3484bd6`) shows its pictures in the 640-dot
+four-color mode in four grays (its `LOADER.BAS` sets `$FF99` to `$3D` and the palette to 0, 16, 32 and 63), which
+`Coco3VideoTests` sets up the same way.
+
+Neither MAME nor a capture of a real CoCo 3 gives the colors, so they are Retrocore's NTSC decode, not a
+measurement: each dot adds a share of its luma and a chroma vector a quarter turn behind the dot before's, anchored
+so that two lit dots then two dark, starting a multiple of four dots into the 640, the same signal as a 256-dot lit
+then dark, take the 256-dot blue, and two dark then two lit the red; as those two differ in luma, in that order the
+dots in the second half of a cycle carry more of it (0.296 in YUV's Y) than those in the first (0.204). The four
+weights are `Coco3Video`'s `QuarterArtifactFactors`, the one table to change should a capture show other colors.
+Grays carry no chroma of their own, so decode as the signal they make; colored entries, whose own chroma the decode
+does not separate, mix channel by channel as the 256-dot artifacter mixes its dark and lit colors, and a solid run
+of any entry keeps its color. The 512 dots are as wide as the 640 and start 64 dots, a whole number of cycles, into
+them, so take the same colors. The burst phase bit and the artifacts option swap the order, and the monochrome bit
+turns them off, as at 256 dots.
 
 Scanned video captures each line as the beam starts it: its border, and in the body its registers, bytes and
 palette. A write within a line that changes a palette entry, the border (`$FF9A`) in the GIME's modes, or the color
@@ -170,26 +198,38 @@ characters given to the port's `Receive` (its `ISerialLine`) arrive as start, da
 `rs232Pak`, is a 6551 ACIA (the shared [`Acia6551`](../src/Retrocore.Machines.Chips/Acia6551.cs)) with a 1.8432 MHz
 crystal at `$FF68-$FF6B`, as [MAME's
 `coco_rs232.cpp`](https://github.com/mamedev/mame/blob/master/src/devices/bus/coco/coco_rs232.cpp) has it. It clocks
-characters at its programmed baud rate, and its interrupt drives CART high, as MAME has it: PIA 1's CB1 (an FIRQ when
-enabled, on the rising edge Color BASIC sets) and, on a CoCo 3, the GIME's cartridge interrupt. Its modem inputs are
-held active. RESET resets the ACIA: its command and control registers clear,
-and a character it was sending or had received unread is dropped. The pak decodes its own addresses rather than the
+characters at its programmed baud rate. As the pak's schematic has it, CART is the ACIA's IRQ, active low, with a
+pull-up on the pak: CART is high while the pak is fitted and low while the ACIA interrupts. PIA 1's CB1 sees the fall
+on the falling edge the terminal ROM sets (`$35`), so its FIRQ comes as the interrupt starts, and on a CoCo 3 the GIME's
+cartridge interrupt is raised as CART falls. MAME's `coco_rs232` differs: it drives CART high while the ACIA
+interrupts, so there the ROM's FIRQ comes only as the interrupt ends, and the terminal gets characters from its SWI
+calls instead; Retrocore's model of that showed it losing characters of a burst at 19200 baud. The pak is fitted from
+power on; fitted while BASIC runs, its pull-up's rise sets CB1's flag on the rising edge BASIC sets, so BASIC's FIRQ
+goes to `$C000`, as plugging in a cartridge would. Its modem inputs are held active.
+RESET resets the ACIA: its command and control registers clear, and a character it was sending or had received unread
+is dropped. The pak decodes its own addresses rather than the
 cartridge port's SCS (`$FF40-$FF5F`), which is how it works in a Multi-Pak beside the disk controller; Retrocore has no
 Multi-Pak, so the pak sits beside the disk controller and a ROM pack as if in one, and the ROM space stays theirs when they are there. What
 it sends goes to the `rs232` device's file.
 
-The pak's 4 KB terminal ROM is fitted when its dump is with the other dumps (see [ROMs](#roms)); the SDK has no source
-for it, so without the dump the pak is the ACIA alone. The ROM is selected by the port's CTS alone and takes twelve
-address lines, the CPU's higher ones not decoded, so it repeats across `$C000-$FEFF`, as in MAME. It
+The pak's 4 KB terminal ROM is the SDK source [`Rs232Pak.asm`](../src/Retrocore.Machines.Coco/Roms/Rs232Pak.asm),
+or its dump when that is with the other dumps (see [ROMs](#roms)). The ROM is selected by the port's CTS alone and
+takes twelve address lines, the CPU's higher ones not decoded, so it repeats across `$C000-$FEFF`, as in MAME. It
 does not start itself: CART is the ACIA's interrupt, not Q, and the ACIA comes out of reset with its interrupts off,
-so nothing raises CART and BASIC comes up. (Once a program turns the ACIA's interrupts on, a CART rise with CB1's
-interrupt enabled sends BASIC's FIRQ handler through `CARTST` to `$C000`, the ROM's start.) As the [pak's
+so nothing pulls CART low and BASIC comes up. (Once a program turns the ACIA's interrupts on under BASIC, which sets
+CB1 for the rising edge, CART's rise as an interrupt ends sends BASIC's FIRQ handler through `CARTST` to `$C000`, the
+ROM's start.) As the [pak's
 manual](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Deluxe%20RS-232%20Operation%20Manual%20%28Tandy%29.pdf)
 says, `EXEC &HC000` brings up its Protocol Menu, from which BREAK starts the terminal. A ROM pack or the disk controller
 has the slot's ROM space before it, and the pak's ROM is in the slot only when neither is there. That is not quite a
 Multi-Pak's switch, which would route CART from the selected slot alone: the pak's interrupt still drives CART beside
-the disk controller. The pak's ROM is loaded only with `romDirectory` (or `RETROCORE_COCO_ROMS`), and that
-directory needs the BASIC dumps too: a launch without it builds every ROM from the sources and fits no pak ROM.
+the disk controller.
+
+The terminal is a VIDTEX-style terminal for CompuServe and the like. It takes a work area and a receive buffer of at
+least 512 bytes from BASIC's string space, keeps eight text pages of 512 bytes from `$0400` to review
+(the down arrow is its control key, with `;` the review), takes a host's escape codes and its DLE B packets, which
+can ask for, send or show a page, and prints what it receives through the serial I/O port. Its BASIC transfers go
+through BASIC's console hooks and a reset, so BASIC starts warm and types LLIST, or takes what arrives as typing.
 
 Neither port takes characters from the host yet: the port's and the pak's `Receive` deliver them, as the tests do, but
 the debug protocol has no way to send them.
@@ -197,11 +237,14 @@ the debug protocol has no way to send them.
 ## ROMs
 
 Every ROM the machines run is an SDK source, maintained by hand and byte-identical to the ROM: Color BASIC 1.0 to 1.3,
-Extended Color BASIC 1.0 and 1.1, Disk Extended Color BASIC 1.0 and 1.1, and the CoCo 3's 32 KB ROM,
-[`ColorBasic.asm`](../src/Retrocore.Machines.Coco/Roms/ColorBasic.asm),
+Extended Color BASIC 1.0 and 1.1, Disk Extended Color BASIC 1.0 and 1.1, the CoCo 3's 32 KB ROM, and the RS-232 Pak's
+4 KB terminal ROM, [`ColorBasic.asm`](../src/Retrocore.Machines.Coco/Roms/ColorBasic.asm),
 [`ExtendedBasic.asm`](../src/Retrocore.Machines.Coco/Roms/ExtendedBasic.asm),
-[`DiskBasic.asm`](../src/Retrocore.Machines.Coco/Roms/DiskBasic.asm) and
-[`Coco3.asm`](../src/Retrocore.Machines.Coco/Roms/Coco3.asm). They share the RAM, hardware, token and error names in
+[`DiskBasic.asm`](../src/Retrocore.Machines.Coco/Roms/DiskBasic.asm),
+[`Coco3.asm`](../src/Retrocore.Machines.Coco/Roms/Coco3.asm) and
+[`Rs232Pak.asm`](../src/Retrocore.Machines.Coco/Roms/Rs232Pak.asm). The pak's source is in the maintained style
+([conversion log](conversions/Rs232Pak.md)); the BASICs' are not yet.
+They share the RAM, hardware, token and error names in
 `ColorBasicEquates.asm`, `ExtendedBasicEquates.asm`, `DiskBasicEquates.asm` and `Coco3Equates.asm`, and each names
 the routines it calls in the others through `ColorBasicEntries.asm`, `ExtendedBasicEntries.asm` and
 `Coco3Entries.asm`.
@@ -216,7 +259,8 @@ listing, the command loop, errors, BREAK and the screen's output reach Super Ext
 RAM. The debugger follows: on a CoCo 3 the three sources apply wherever their bytes are, and the patched places show
 the patches' source.
 
-Debugging steps into these sources wherever the BASICs run—whether every model's ROMs (disk controller included) are
+Debugging steps into these sources wherever the BASICs run, and into `Rs232Pak.asm` while the pak's ROM has the
+slot—whether every model's ROMs (disk controller and pak included) are
 built from the SDK sources by default or loaded from matching dumps under MAME's names: `romDirectory`, or `RETROCORE_COCO_ROMS`, in the directory itself or its `coco`, `coco2b`, `coco3`,
 `coco_fdc` and `coco_rs232` folders. A blank `romDirectory`, as `${env:RETROCORE_COCO_ROMS}` gives when the variable is not set,
 names no dumps.
@@ -226,7 +270,7 @@ names no dumps.
 | CoCo 1 and 2 | `bas10.rom` to `bas13.rom`, `extbas10.rom` and `extbas11.rom` |
 | CoCo 3 | `coco3.rom` |
 | Disk controller | `disk10.rom` and `disk11.rom` |
-| RS-232 Pak, with `rs232Pak` | `deluxe_rs-232_program_pak_1983_26-2226_tandy.rom`, the one ROM with no SDK source; without it the pak has no ROM |
+| RS-232 Pak, with `rs232Pak` | `deluxe_rs-232_program_pak_1983_26-2226_tandy.rom`; without it the pak's ROM is built from `Rs232Pak.asm` |
 
 ## Debugging
 
@@ -312,13 +356,13 @@ so that one does not stop as an error; the program stops at the prompt after it.
 | `CocoTimingTests` | Slow, fast and address-dependent machine time, mixed-speed field boundaries, audio rate, and debugger pacing without changing CPU cycle counts. |
 | `CocoPeripheralTests` | A cassette round trip, joysticks, sound and a ROM pack. |
 | `CocoWaveTapeTests` | Recordings made from known `.cas` tapes, as sine waves at 11-48 kHz, 8 and 16 bits, mono and stereo, loading through CLOADM and CLOAD on a CoCo 2 and 3; speed, wander, DC offset, noise, inversion and low volume; the motor; converting both ways; and the debug host inserting, saving and recording `.wav`. |
-| `CocoSerialTests` | The serial I/O port bit by bit, the RS-232 Pak's ACIA, CART and RESET, its ROM's place in the cartridge slot, and, with its dump, its terminal started by `EXEC &HC000`, sending and receiving. |
+| `CocoSerialTests` | The serial I/O port bit by bit, the RS-232 Pak's ACIA, CART and RESET, its ROM's place in the cartridge slot, its terminal started by `EXEC &HC000`, sending and receiving, its ROM built from the source when the dump is missing, and the debugger mapping it to `Rs232Pak.asm`. |
 | `CocoDiskTests` | DSKINI, SAVE, DIR and LOAD on a CoCo 2 and 3, and JVC images. |
 | `FloppyMediaSaveTests` | Floppy writes counted; DMK holding every kind of sector; what JV1, JV3 and JVC list as lost; a JVC header kept; saving through the host; and Disk BASIC's SAVE saved as JVC and DMK, pinned by digest, loading and running again. |
 | `BasicConformanceTests`, `BasicTokenizerTests` | Color BASIC lines typed on a CoCo 2, and Super Extended BASIC lines on a CoCo 3, from the SDK's sources are stored as the library tokenizes them, with and without Disk BASIC; the keyword tables match the three ROMs' and `Coco3.asm`'s. |
 | `CocoBasicThreadTests` | The CoCo 3's BASIC thread: statement starts in its ROM's copy in RAM, errors ON ERR takes, ON ERR and ON BRK turned off at the prompt, and ?HR ERROR. |
-| `CocoRomSourceTests` | The Color, Extended and Disk BASIC sources and the CoCo 3's ROM, by digest for each version and against the dumps, and machines booting from them, saving and loading a program on disk, and the CoCo 3 drawing on its hi-res screen. |
-| `CocoOracleTests` (Conformance) | The same keystrokes on our machine and on MAME, through [`tools/Trs80Oracle.lua`](../tools/Trs80Oracle.lua): screens and programs on the CoCo 2, 2B and 3, the CoCo 3's timer and border interrupts counted in a field, and a Disk BASIC SAVE's disk image byte for byte. |
+| `CocoRomSourceTests` | The Color, Extended and Disk BASIC sources, the CoCo 3's ROM and the RS-232 Pak's, by digest for each version and against the dumps, and machines booting from them, saving and loading a program on disk, and the CoCo 3 drawing on its hi-res screen. |
+| `CocoOracleTests` (Conformance) | The same keystrokes on our machine and on MAME, through [`tools/Trs80Oracle.lua`](../tools/Trs80Oracle.lua): screens and programs on the CoCo 2, 2B and 3, the CoCo 3's timer and border interrupts counted in a field (inconclusive with MAME 0.289 and older, whose GIME field is 262 lines), and a Disk BASIC SAVE's disk image byte for byte. |
 | [`tools/Test-CocoDap.mjs`](../tools/Test-CocoDap.mjs) | The debugger end to end: stepping from the sample into `ColorBasic.asm` and through the console out hook into `ExtendedBasic.asm`, or with a disk into `DiskBasic.asm`, and on a CoCo 3 into its `ColorBasic.asm` and on into a patch in `Coco3.asm`, which then switches to 80 columns, and Color BASIC files on the BASIC thread (stepping, a GOSUB's frame, variables and loops, STOP and CONT, the program as text, stepping to an ELSE and Set Next Statement), and on a CoCo 3's Super Extended BASIC (WIDTH 40, stepping, a GOSUB's frame, variables, and errors ON ERR takes and does not); then Disk BASIC saving and listing a program, a breakpoint in the sample with its call stack and step out, and the CoCo 3 at 80 columns, on the dumps when they are there and otherwise on the sources. |
 
 The machine, disk, video and peripheral tests and the DAP script run on the dumps when they are there and otherwise
@@ -326,4 +370,6 @@ on the ROMs built from the sources, so they need nothing external. Only the comp
 are inconclusive without them.
 
 The [MAME 0.264 ROM sets on archive.org](https://archive.org/download/mame-0.264-roms-non-merged/) hold the
-dumps under these names, in `coco.zip`, `coco2b.zip`, `coco3.zip`, `coco_fdc.zip` and `coco_rs232.zip`; MAME 0.289 is the oracle.
+dumps under these names, in `coco.zip`, `coco2b.zip`, `coco3.zip`, `coco_fdc.zip` and `coco_rs232.zip`; MAME 0.289 is the oracle. The GIME's 263-line field
+follows MAME's raster timing (2026-11-02), which comes after 0.289, so the CoCo 3's timer and border count waits for
+the next release.

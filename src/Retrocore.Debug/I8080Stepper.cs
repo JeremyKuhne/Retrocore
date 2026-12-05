@@ -59,6 +59,14 @@ internal struct I8080Stepper<TCore> : IStepper where TCore : struct, II8080Core
     public readonly bool IsIdle => _core.IsIdle;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   An 8080 or 8085 idles only halted, waiting for an interrupt, or switched off, waiting for power.
+    ///  </para>
+    /// </remarks>
+    public readonly bool IsWaiting => _core.IsIdle;
+
+    /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Step()
     {

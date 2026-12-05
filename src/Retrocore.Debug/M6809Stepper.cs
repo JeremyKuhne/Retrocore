@@ -55,6 +55,9 @@ internal struct M6809Stepper<TCore> : IStepper where TCore : struct, IM6809Core
     public readonly bool IsIdle => _core.IsIdle;
 
     /// <inheritdoc/>
+    public readonly bool IsWaiting => _core.IsWaiting;
+
+    /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Step()
     {

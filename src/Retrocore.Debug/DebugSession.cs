@@ -9,6 +9,7 @@ using Retrocore.Isa;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -2017,8 +2018,12 @@ internal sealed partial class DebugSession
         // breakpoints stop the step.
         IDebugTarget cpu = ThreadTarget(thread);
         bool running = ReferenceEquals(cpu, Cpu);
-        bool boundary = cpu.IsInstructionBoundary;
-        ushort start = boundary || !running ? cpu.ProgramCounter : _instructionStart;
+
+        // A CPU waiting for an interrupt has not reached the instruction at its PC, as a halted Z80 waits at the one
+        // after its HALT, so its breakpoints are neither checked nor passed until it goes on.
+        bool waits = cpu.IsWaiting;
+        bool boundary = cpu.IsInstructionBoundary && !waits;
+        ushort start = boundary || waits || !running ? cpu.ProgramCounter : _instructionStart;
         bool check = Resume(boundary);
         if (check && running && Hit(start) is { } waiting)
         {
@@ -2051,16 +2056,27 @@ internal sealed partial class DebugSession
         }
 
         int depth = cpu.CallStack.Depth();
-        for (int count = 0; count < 1_000_000; count++)
+        for (int count = 0; count < StepInstructionBudget; count++)
         {
             IDebugTarget ran = Cpu;
             if (!Execute() || StopOnCaptureOverflow()) { return; }
 
-            // The other CPU's instruction: only its breakpoints can stop the step. While the stepping CPU is idle off
-            // a boundary no instruction of its has finished, so the step neither ends nor meets a breakpoint of its own.
-            if (!ReferenceEquals(ran, cpu) || !cpu.IsInstructionBoundary)
+            // A step that puts its CPU into a wait for an interrupt stops at the wait, which may never end: over HALT,
+            // HLT, WAI, SYNC or CWAI, or a routine that waits. A step that starts in a wait runs until the wait ends,
+            // and then as it would have; if nothing ends the wait, the budget pauses it.
+            if (!cpu.IsWaiting) { waits = false; }
+            else if (!waits && ReferenceEquals(ran, cpu))
             {
-                if (Cpu.IsInstructionBoundary && Hit(Cpu.ProgramCounter) is { } other)
+                Stopped("step", threadId: ThreadOf(cpu));
+                return;
+            }
+
+            // The other CPU's instruction: only its breakpoints can stop the step. While the stepping CPU is idle no
+            // instruction of its has finished, so the step neither ends nor meets a breakpoint of its own; a halted
+            // Z80 waits at a boundary, but has not reached the instruction there.
+            if (!ReferenceEquals(ran, cpu) || !cpu.IsInstructionBoundary || cpu.IsWaiting)
+            {
+                if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } other)
                 {
                     Stopped(other);
                     return;
@@ -2088,7 +2104,7 @@ internal sealed partial class DebugSession
             // A breakpoint inside what the step runs over stops it, as it would stop running; so does one where the
             // step ends, which counts the hit, applies its condition and writes its log message. The other CPU may
             // have the bus now, after an instruction that handed it over.
-            if (Cpu.IsInstructionBoundary && Hit(Cpu.ProgramCounter) is { } hit)
+            if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } hit)
             {
                 Stopped(hit);
                 return;
@@ -2101,8 +2117,17 @@ internal sealed partial class DebugSession
             }
         }
 
-        throw new InvalidOperationException("Source stepping exceeded its explicit instruction budget.");
+        // The step pauses where it is, between instructions, as a pause request would; stepping or continuing goes on.
+        Stopped(
+            "pause",
+            description: $"The step did not finish within {StepInstructionBudget.ToString("N0", CultureInfo.InvariantCulture)} "
+                + "instructions, waiting or held cycles; step or continue to go on.",
+            threadId: ThreadOf(cpu));
     }
+
+    // The instructions, idle cycles or held cycles a step runs before it pauses, as its pause message says. On the
+    // SoftCard the other CPU's instructions count too.
+    private const int StepInstructionBudget = 1_000_000;
 
     /// <summary>
     ///  Gets the levels shown on arriving at a position: from the line making the calls that start there.
@@ -2220,6 +2245,7 @@ internal sealed partial class DebugSession
             }
 
             ushort? hostBoundary = host is { IsInstructionBoundary: true } ? host.ProgramCounter : null;
+            bool wasWaiting = cpu.IsWaiting;
             instruction |= cpu.StepCycle();
             CountZ80Tail();
             if (host is { IsInstructionBoundary: false, IsIdle: false } && hostBoundary is { } hostAddress)
@@ -2251,6 +2277,14 @@ internal sealed partial class DebugSession
             if (_cycleSource is not null && (!hostLine || endsHostCycle)) { _pendingLineCycles++; }
 
             if (instruction && cpu.IsInstructionBoundary) { return _dataHits.Count == 0 || DataStop(cpu); }
+
+            // A wait can end at a boundary with neither an instruction nor an interrupt's response, as a masked
+            // interrupt ends SYNC; the caller checks the breakpoints there before the next instruction starts. A device
+            // hold that ends goes on into the held instruction, whose breakpoint was checked before the hold began.
+            if (wasWaiting && !cpu.IsWaiting && cpu.IsInstructionBoundary && !responding)
+            {
+                return _dataHits.Count == 0 || DataStop(cpu);
+            }
 
             // That response ends at the handler's first instruction, whose breakpoints the caller checks. The
             // watchpoints its stacking hit stop now.
@@ -2384,7 +2418,7 @@ internal sealed partial class DebugSession
 
     private void Continue()
     {
-        bool check = Resume(Cpu.IsInstructionBoundary);
+        bool check = Resume(Cpu.IsInstructionBoundary && !Cpu.IsWaiting);
         bool trapReported = _exception is ("brk", _);
         RetireWorker();
         CancellationTokenSource source = new();
@@ -2445,10 +2479,11 @@ internal sealed partial class DebugSession
                             }
 
                             // Each check runs once at a boundary, and not again where an interrupt taken there
-                            // returns, or while the CPU idles there. Continuing passes the boundary it starts at.
+                            // returns, or while the CPU idles there. Continuing passes the boundary it starts at. A
+                            // CPU waiting for an interrupt has not reached the instruction at its PC.
                             IDebugTarget cpu = Cpu;
                             ushort pc = cpu.ProgramCounter;
-                            bool boundary = cpu.IsInstructionBoundary;
+                            bool boundary = cpu.IsInstructionBoundary && !cpu.IsWaiting;
                             interaction?.Input?.Observe();
                             long here = boundary ? BoundaryToken(cpu, pc) : 0;
                             if (boundary && first) { PassBoundary(cpu, pc); }

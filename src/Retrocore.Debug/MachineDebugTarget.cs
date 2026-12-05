@@ -82,6 +82,9 @@ internal abstract class MachineDebugTarget<TStepper> : DisposableBase where TSte
     /// <inheritdoc cref="IDebugTarget.IsIdle"/>
     public bool IsIdle => _stepper.IsIdle;
 
+    /// <inheritdoc cref="IDebugTarget.IsWaiting"/>
+    public bool IsWaiting => _stepper.IsWaiting;
+
     /// <inheritdoc cref="IDebugTarget.InInstruction"/>
     public bool InInstruction => _stepper.InInstruction;
 

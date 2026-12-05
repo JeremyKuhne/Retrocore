@@ -73,10 +73,12 @@ MC6800 board. For example:
 
 `source` or `program` loads a program into RAM, at `$0200` by default, and starts it there or at `entryAddress`.
 The monitor runs for 0.05 emulated seconds first, so it can initialize the ACIA; `bootSeconds` overrides that time,
-including zero to skip it. The 1 KB of physical RAM is not increased by its mirrors: a single load cannot exceed it
-or cross into non-RAM. The `bare` project's [6502 memory map](../sdk/1/environments/bare/osi400.map.json) reserves
-the 65A's workspace; the [6800 memory map](../sdk/1/environments/bare/osi400-413a.map.json) reserves the mirrored
-68A workspace. A different PROM may need a different memory map.
+including zero to skip it. If a custom 6800 monitor waits for an interrupt during boot, it can launch without a program,
+but a direct load must skip the monitor with `bootSeconds: 0`. The 1 KB of physical RAM is not increased by its
+mirrors: a single load cannot exceed it or cross into non-RAM. The `bare` project's
+[6502 memory map](../sdk/1/environments/bare/osi400.map.json) reserves the 65A's workspace; the
+[6800 memory map](../sdk/1/environments/bare/osi400-413a.map.json) reserves the mirrored 68A workspace. A different
+PROM may need a different memory map.
 
 To use your own PROM files, add paths to the launch:
 

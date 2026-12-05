@@ -131,6 +131,65 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
+    ///  Boot preparation must return when the MC6800 reaches a wait-for-interrupt instruction.
+    /// </summary>
+    [TestMethod]
+    [Timeout(15000)]
+    public void M6800BootStopsAtWaitForInterrupt()
+    {
+        using IOsi400DebugTarget target = Osi400DebugTargetFactory.Launch(new()
+        {
+            ["model"] = "413A",
+            ["monitorRom"] = WaitingMonitor()
+        });
+
+        target.Boot(0.001);
+        target.IsIdle.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A waiting monitor can launch without a program; a direct load can retry without running the monitor first.
+    /// </summary>
+    [TestMethod]
+    [Timeout(15000)]
+    public void M6800WaitingMonitorSupportsLaunchAndDirectLoadRetry()
+    {
+        string monitor = WaitingMonitor();
+        string program = Path.Join(_folder, "program.bin");
+        File.WriteAllBytes(program, [0x01]);
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["monitorRom"] = monitor,
+            ["bootSeconds"] = 0.001,
+            ["stopOnEntry"] = true
+        });
+
+        client.Fails("launch", new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["monitorRom"] = monitor,
+            ["program"] = program
+        }).Should().Contain("bootSeconds");
+
+        Launch(client, new()
+        {
+            ["machine"] = "osi400",
+            ["model"] = "413A",
+            ["monitorRom"] = monitor,
+            ["program"] = program,
+            ["bootSeconds"] = 0,
+            ["stopOnEntry"] = true
+        });
+
+        Read(client, "0x0200", 1).Should().Equal(0x01);
+    }
+
+    /// <summary>
     ///  Stepping the MC6800 retains callers across nested JSRs and removes them on RTS.
     /// </summary>
     [TestMethod]
@@ -314,6 +373,16 @@ public sealed class Osi400DebugTargetTests
         launch.String("model").Should().Be("413A");
         using IOsi400DebugTarget launched = Osi400DebugTargetFactory.Launch(launch);
         launched.Cpu.Should().Be("M6800");
+    }
+
+    private string WaitingMonitor()
+    {
+        string path = Path.Join(_folder, "wait.bin");
+        byte[] image = new byte[256];
+        image[0] = 0x3E; // WAI
+        image[0xFE] = 0xFF;
+        File.WriteAllBytes(path, image);
+        return path;
     }
 
     private static void Launch(DapTestClient client, JsonObject options)

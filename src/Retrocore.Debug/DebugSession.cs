@@ -1517,6 +1517,13 @@ internal sealed partial class DebugSession
     {
         IOsi400DebugTarget target = Osi400DebugTargetFactory.Launch(args);
         target.Boot(args.Double("bootSeconds") ?? (loads ? 0.05 : 0));
+        if (loads && target.IsIdle)
+        {
+            target.Dispose();
+            throw new InvalidOperationException(
+                "The Model 400 CPU is waiting for an interrupt and cannot start a loaded program. Set bootSeconds to 0.");
+        }
+
         return target;
     }
 

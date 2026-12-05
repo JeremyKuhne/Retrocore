@@ -167,7 +167,7 @@ internal abstract class Osi400DebugTargetBase<TStepper> : MachineDebugTarget<TSt
     {
         if (!(seconds is >= 0 and <= 60)) { throw new ArgumentException("bootSeconds must be from 0 to 60."); }
         RunCycles((int)(seconds * Osi400Timing.ClockHertz));
-        while (!IsInstructionBoundary) { StepCycle(); }
+        while (!IsInstructionBoundary && !IsIdle) { StepCycle(); }
     }
 
     /// <inheritdoc/>

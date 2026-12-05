@@ -67,6 +67,40 @@ const reasons: Record<string, string> = {
     rebuilt: "the last run's disk"
 };
 
+/** A launch's disk built afresh while the last run's had changes, as retro/rebuilt tells it. */
+export interface RebuiltDisk {
+    /** The drive's id, such as disk1. */
+    id: string;
+    /** The drive's name, such as Drive 1. */
+    drive: string;
+    /** The file the disk was built from: a dos launch's source or program, such as hello.s, or a project target's image. */
+    built: string;
+    /** That file's full path, or null when the launch gave none. */
+    source?: string | null;
+    /** The last run's disk, as the history keeps it now. */
+    version: string;
+}
+
+/** The notice's buttons: the last run's disk saved as an image, or its drive's History row shown. */
+export const rebuiltButtons = ["Save Disk As...", "Show"] as const;
+
+/** The notice of a disk built afresh, as the plan's "A built disk the last run changed" draws it. */
+export function rebuiltMessage(rebuilt: RebuiltDisk): string {
+    return `${rebuilt.drive} has a fresh build of ${rebuilt.built}. The last run's disk had changes; it is in History.`;
+}
+
+/**
+ * Where Save Disk As... suggests the last run's disk go: beside the file it was built from, named for it as the last
+ * run's, in the first format the drive saves, so the build's own image is never the one suggested.
+ */
+export function rebuiltSavePath(rebuilt: RebuiltDisk, formats: readonly string[] | undefined): string | undefined {
+    if (!rebuilt.source) return undefined;
+    const slash = Math.max(rebuilt.source.lastIndexOf("/"), rebuilt.source.lastIndexOf("\\"));
+    const name = rebuilt.source.slice(slash + 1);
+    const dot = name.lastIndexOf(".");
+    return `${rebuilt.source.slice(0, slash + 1)}${dot > 0 ? name.slice(0, dot) : name}-last-run.${formats?.[0] ?? "dsk"}`;
+}
+
 /** The History row's summary: how many versions, or why there are none kept now. */
 export function historyDescription(state: MediaHistoryState | undefined, count?: number): string {
     if (state === undefined) return "";

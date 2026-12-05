@@ -384,8 +384,9 @@ The native dialect, Retrocore's own, is specified in
 - Macros, conditionals, `.repeat`, `.define`, `.struct`, `.enum`, `.charmap`, includes, `.incbin`, scopes,
   cheap `@` locals and `:` anonymous labels work as ca65's do, with native expressions.
 
-Hover help lists each instruction's opcode bytes and cycles, and each directive's syntax; for an assembled 6502
-instruction, it describes that instruction with its operand. The disassembler writes the same syntax.
+Hover help lists each instruction's opcode bytes and cycles, and each directive's syntax. For assembled instructions
+on the 6502, Z80, 8080/8085 and MC6809, it describes that instruction with its operand; 6809 direct-page and indexed
+effective addresses are identified as depending on DP or register state. The disassembler writes the same syntax.
 
 ### ca65 and single-object ld65 support
 

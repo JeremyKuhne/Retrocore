@@ -118,7 +118,8 @@ internal static class LaunchRoms
     /// <param name="needs">What the folder needs, for the message, such as <c>MAME's c64 ROM set</c>.</param>
     /// <returns>The ROMs.</returns>
     /// <exception cref="ArgumentException">
-    ///  A chip is missing (<c>... is missing; romDirectory needs ...</c>) or cannot be read.
+    ///  A chip is missing (<c>... is missing; romDirectory needs ...</c>), or cannot be read (<c>romDirectory's chips
+    ///  cannot be read: ...</c>), as a folder that is not there, or a chip of the wrong size, cannot.
     /// </exception>
     internal static TRoms Load<TRoms>(Func<TRoms> load, string needs)
     {
@@ -126,13 +127,15 @@ internal static class LaunchRoms
         {
             return load();
         }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        catch (FileNotFoundException exception)
         {
-            string chip = exception is FileNotFoundException { FileName: { } file } ? Path.GetFileName(file) : "A chip";
+            string chip = exception.FileName is { } file ? Path.GetFileName(file) : "A chip";
             throw new ArgumentException($"{chip} is missing; romDirectory needs {needs}.", exception);
         }
         catch (Exception exception)
-            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException
+                // A chip of the wrong size, as the ROMs' constructors check them.
+                || exception is ArgumentException { ParamName: not null })
         {
             throw new ArgumentException($"romDirectory's chips cannot be read: {exception.Message}", exception);
         }

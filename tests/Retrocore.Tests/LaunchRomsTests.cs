@@ -108,6 +108,14 @@ public sealed class LaunchRomsTests
             Action wrong = () => Choose("dumps");
             wrong.Should().Throw<ArgumentException>().WithMessage("romDirectory's chips cannot be read: chip.bin is 3 bytes.");
 
+            // A size the ROMs' constructor refuses, and a folder that is not there, say what is wrong.
+            Action refused = () => LaunchRoms.Load(WrongSize, "the test set");
+            string size = "romDirectory's chips cannot be read: BASIC is 8,192 bytes.*";
+            refused.Should().Throw<ArgumentException>().WithMessage(size);
+            string gone = Path.Join(root, "gone");
+            Action folder = () => LaunchRoms.Load(() => File.ReadAllBytes(Path.Join(gone, "chip.bin")), "the test set");
+            folder.Should().Throw<ArgumentException>().WithMessage($"romDirectory's chips cannot be read: *{gone}*");
+
             File.WriteAllBytes(chip, new byte[2]);
             Choose("auto").Should().Be(("dumps", cached));
             LaunchRoms.Folder([], variable, "test-roms/mame/set", root).Should().Be(cached);
@@ -116,6 +124,8 @@ public sealed class LaunchRomsTests
         {
             Directory.Delete(root, recursive: true);
         }
+
+        static string WrongSize() => throw new ArgumentException("BASIC is 8,192 bytes.", "basic");
 
         (string Roms, string? Directory) Choose(string roms) => LaunchRoms.Choose(
             new() { ["roms"] = roms },

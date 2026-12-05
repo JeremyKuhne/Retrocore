@@ -44,11 +44,11 @@ internal sealed class Z80CallStack : IDebugCallStack
     /// </summary>
     /// <param name="before">The registers before it.</param>
     /// <param name="after">The registers after it.</param>
+    /// <param name="instruction">The opcode bytes actually fetched.</param>
     /// <param name="interrupt">Whether an interrupt response ran instead of the instruction there.</param>
-    /// <param name="suppliedOpcode">The device-supplied mode 0 opcode, or null for another response.</param>
-    internal void Complete(in DebugFrame before, in DebugFrame after, bool interrupt = false, byte? suppliedOpcode = null)
+    internal void Complete(in DebugFrame before, in DebugFrame after, in Z80InstructionFetch instruction, bool interrupt = false)
     {
-        if (Pushed(before.ProgramCounter, before.StackPointer, after.StackPointer, interrupt, suppliedOpcode) is { } pushed)
+        if (Pushed(before.ProgramCounter, before.StackPointer, after.StackPointer, instruction, interrupt) is { } pushed)
         {
             Push(before, pushed.Return, after.StackPointer, pushed.Interrupt);
         }
@@ -62,11 +62,11 @@ internal sealed class Z80CallStack : IDebugCallStack
     /// </summary>
     /// <param name="before">The registers before it.</param>
     /// <param name="stackPointer">The stack pointer after it.</param>
+    /// <param name="instruction">The opcode bytes actually fetched.</param>
     /// <param name="interrupt">Whether an interrupt response ran instead of the instruction there.</param>
-    /// <param name="suppliedOpcode">The device-supplied mode 0 opcode, or null for another response.</param>
-    internal void Complete(in Z80Registers before, ushort stackPointer, bool interrupt = false, byte? suppliedOpcode = null)
+    internal void Complete(in Z80Registers before, ushort stackPointer, in Z80InstructionFetch instruction, bool interrupt = false)
     {
-        if (Pushed(before.PC, before.SP, stackPointer, interrupt, suppliedOpcode) is { } pushed)
+        if (Pushed(before.PC, before.SP, stackPointer, instruction, interrupt) is { } pushed)
         {
             Push(Trs80DebugTarget.FrameOf(before), pushed.Return, stackPointer, pushed.Interrupt);
         }
@@ -77,28 +77,15 @@ internal sealed class Z80CallStack : IDebugCallStack
     // Follows the stack pointer across an instruction at pc, starting over when it loads SP, and gives the return address
     // a call or an interrupt pushed, if it pushed one.
     private (ushort Return, bool Interrupt)? Pushed(
-        ushort pc, int before, int after, bool interrupt, byte? suppliedOpcode)
+        ushort pc, int before, int after, in Z80InstructionFetch instruction, bool interrupt)
     {
         _stack = after;
-        bool executesOpcode = !interrupt || suppliedOpcode is not null;
-        byte opcode = 0;
-        int fetched = 0;
-        if (executesOpcode)
-        {
-            opcode = suppliedOpcode ?? _memory.Peek(pc);
-            fetched = suppliedOpcode is null ? 1 : 0;
-            while (opcode is 0xDD or 0xFD && fetched < 0x10000)
-            {
-                opcode = _memory.Peek((ushort)(pc + fetched));
-                fetched++;
-            }
-
-            if (opcode is 0xDD or 0xFD) { return null; }
-        }
+        bool executesOpcode = instruction.HasOpcode;
+        byte opcode = instruction.Opcode;
 
         // LD SP,nn / LD SP,(nn) / LD SP,HL / LD SP,IX / LD SP,IY move to another stack.
         if (executesOpcode
-            && (opcode is 0x31 or 0xF9 || (opcode == 0xED && _memory.Peek((ushort)(pc + fetched)) == 0x7B)))
+            && (opcode is 0x31 or 0xF9 || (opcode == 0xED && instruction.ExtendedOpcode == 0x7B)))
         {
             Reset();
             _stack = after;
@@ -111,12 +98,12 @@ internal sealed class Z80CallStack : IDebugCallStack
             int length = CallLength(opcode);
             if (executesOpcode
                 && length != 0
-                && stored == (ushort)(pc + fetched + length - 1))
+                && stored == (ushort)(pc + instruction.MemoryBytes + length - 1))
             {
                 return (stored, interrupt);
             }
 
-            if (stored == pc && (interrupt && suppliedOpcode is null || !interrupt && !Pushes(opcode)))
+            if (stored == pc && (interrupt && !instruction.Supplied || !interrupt && !Pushes(opcode)))
             {
                 return (stored, true);
             }

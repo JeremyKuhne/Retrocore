@@ -885,6 +885,119 @@ public class DebugTargetStopTests
     }
 
     /// <summary>
+    ///  After a host breakpoint interrupts a handoff, stepping the Z80 stops when its pending instruction drains.
+    /// </summary>
+    /// <param name="apple3">Whether the host is an Apple III.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    [Timeout(30000)]
+    public void SoftCardStepResumesAnInterruptedHandoff(bool apple3)
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(program, apple3
+                ? [0xA9, 0x10, 0x8D, 0xC0, 0xC0, 0xAD, 0xFC, 0xFF, 0xEE, 0x00, 0x03, 0x4C, 0x08, 0x02]
+                : [0xA9, 0x00, 0x8D, 0x00, 0xC4, 0xEE, 0x00, 0x03, 0x4C, 0x05, 0x02]);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            JsonObject launch = new()
+            {
+                ["machine"] = apple3 ? "apple3" : "apple2",
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["program"] = program,
+                ["loadAddress"] = 0x0200,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            };
+
+            if (apple3) { launch["softCard3"] = 4; }
+            else
+            {
+                launch["model"] = "iiplus";
+                launch["controllers"] = false;
+                launch["softCard"] = 4;
+            }
+
+            client.Request("launch", launch);
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "z80:0x0000",
+                ["data"] = Convert.ToBase64String(apple3
+                    ? [0x3E, 0x5A, 0x06, 0x00, 0xD3, 0x00, 0x3C, 0x76]
+                    : [0x3E, 0x5A, 0x06, 0x00, 0x32, 0x00, 0xE4, 0x3C, 0x76])
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "0x0300",
+                ["data"] = Convert.ToBase64String([0])
+            });
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject
+                {
+                    ["instructionReference"] = apple3 ? "0x0208" : "0x0205"
+                })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            for (int step = 0; step < (apple3 ? 3 : 2); step++)
+            {
+                client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+                client.Event("stopped").String("reason").Should().Be("step");
+            }
+
+            for (int step = 0; step < 3; step++)
+            {
+                client.Request("stepIn", new() { ["threadId"] = 4, ["granularity"] = "instruction" });
+                JsonObject stop = client.Event("stopped");
+                stop.String("reason").Should().Be(step == 2 ? "instruction breakpoint" : "step");
+                stop.Int("threadId").Should().Be(step == 2 ? 1 : 4);
+            }
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject
+                {
+                    ["instructionReference"] = apple3 ? "0x020B" : "0x0208"
+                })
+            });
+
+            client.Request("setDataBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["dataId"] = "mem:0300:1", ["accessType"] = "write" })
+            });
+
+            client.Request("stepIn", new() { ["threadId"] = 4, ["granularity"] = "instruction" });
+            JsonObject resumed = client.Event("stopped");
+            resumed.String("reason").Should().Be("step");
+            resumed.Int("threadId").Should().Be(4);
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+                .String("memoryReference").Should().Be(apple3 ? "z80:0x0006" : "z80:0x0007");
+
+            client.Request("readMemory", new() { ["memoryReference"] = "0x0300", ["count"] = 1 })
+                .String("data").Should().Be(Convert.ToBase64String([0]));
+
+            client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            JsonObject hostStop = client.Event("stopped");
+            hostStop.String("reason").Should().Be("data breakpoint");
+            hostStop.Int("threadId").Should().Be(1);
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
     ///  Stepping the Z80 while the Apple has its bus waits for a handoff, or pauses if the hold persists.
     /// </summary>
     /// <param name="release">Whether the Apple gives the bus back.</param>
@@ -1334,6 +1447,235 @@ public class DebugTargetStopTests
         {
             ushort returned = (ushort)(0x0202 + (opcode == 0xCD ? 3 : 1));
             stepper.CallStack.ReturnTarget().Should().Be((returned, 0x8000));
+        }
+    }
+
+    /// <summary>
+    ///  The call tracker uses the bytes the Z80 fetched, not an instruction that rewrote its own opcode.
+    /// </summary>
+    /// <param name="prefixed">Whether the instruction begins with repeated index prefixes.</param>
+    /// <param name="tapeCycles">The number of cycles run through the tape-boot slice.</param>
+    [TestMethod]
+    [DataRow(false, 0)]
+    [DataRow(false, 5)]
+    [DataRow(true, 5)]
+    [DataRow(true, 21)]
+    public void Z80SelfModifyingOpcodeKeepsItsCaller(bool prefixed, int tapeCycles)
+    {
+        Z80TestBus bus = new();
+        bus.Memory[0] = 0xCD;
+        bus.Memory[1] = prefixed ? (byte)0x79 : (byte)0x7B;
+        bus.Memory[2] = 0x01;
+        if (prefixed)
+        {
+            bus.Memory[0x0179] = 0xDD;
+            bus.Memory[0x017A] = 0xFD;
+        }
+
+        bus.Memory[0x017B] = 0x32;
+        bus.Memory[0x017C] = 0x7B;
+        bus.Memory[0x017D] = 0x01;
+        Z80Processor<Z80TestBus> cpu = new(bus);
+        cpu.Registers = cpu.Registers with { SP = 0x8000, A = 0xED };
+        Z80Stepper<Z80TestCore> stepper = new(new(cpu), bus);
+        do { stepper.Step(); } while (!cpu.IsInstructionBoundary);
+        stepper.CallStack.Depth().Should().Be(1);
+
+        if (tapeCycles != 0) { stepper.RunTapeBoot(tapeCycles); }
+        if (tapeCycles == 0 || !cpu.IsInstructionBoundary)
+        {
+            do { stepper.Step(); } while (!cpu.IsInstructionBoundary);
+        }
+
+        bus.Memory[0x017B].Should().Be(0xED);
+        stepper.CallStack.Depth().Should().Be(1);
+        stepper.CallStack.ReturnTarget().Should().Be(((ushort)0x0003, 0x8000));
+    }
+
+    /// <summary>
+    ///  A real extended SP load still starts a new stack if the opcode's memory changes after it was fetched.
+    /// </summary>
+    [TestMethod]
+    public void Z80FetchedStackLoadForgetsItsCallerAfterMemoryChanges()
+    {
+        Z80TestBus bus = new();
+        bus.Memory[0] = 0xCD;
+        bus.Memory[1] = 0x79;
+        bus.Memory[2] = 0x01;
+        byte[] code = [0xDD, 0xFD, 0xED, 0x7B, 0x00, 0x04];
+        code.CopyTo(bus.Memory, 0x0179);
+        bus.Memory[0x0400] = 0xFE;
+        bus.Memory[0x0401] = 0x7F;
+        Z80Processor<Z80TestBus> cpu = new(bus);
+        cpu.Registers = cpu.Registers with { SP = 0x8000 };
+        Z80Stepper<Z80TestCore> stepper = new(new(cpu), bus);
+        do { stepper.Step(); } while (!cpu.IsInstructionBoundary);
+        stepper.CallStack.Depth().Should().Be(1);
+
+        do { stepper.Step(); } while (cpu.Registers.PC != 0x017D);
+        bus.Memory[0x017B] = 0x00;
+        do { stepper.Step(); } while (!cpu.IsInstructionBoundary);
+        cpu.Registers.SP.Should().Be(0x7FFE);
+        stepper.CallStack.Depth().Should().Be(0);
+    }
+
+    /// <summary>
+    ///  A mode 0 supplied prefix and memory prefixes keep the caller when their instruction rewrites its opcode.
+    /// </summary>
+    /// <param name="tapeCycles">The response cycles run by the tape-boot stepper.</param>
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(5)]
+    public void Z80ModeZeroSelfModifyingOpcodeKeepsItsCaller(int tapeCycles)
+    {
+        Z80TestBus bus = new();
+        bus.Memory[0] = 0xCD;
+        bus.Memory[1] = 0x79;
+        bus.Memory[2] = 0x01;
+        bus.Memory[0x0179] = 0x76;
+        bus.Memory[0x017A] = 0xFD;
+        bus.Memory[0x017B] = 0x32;
+        bus.Memory[0x017C] = 0x7B;
+        bus.Memory[0x017D] = 0x01;
+        Z80Processor<Z80TestBus> cpu = new(bus);
+        cpu.Registers = cpu.Registers with { SP = 0x8000, A = 0xED, Iff1 = true, Iff2 = true, InterruptMode = 0 };
+        Z80Stepper<Z80TestCore> stepper = new(new(cpu), bus);
+        do { stepper.Step(); } while (!cpu.IsInstructionBoundary);
+        do { stepper.Step(); } while (!cpu.IsInstructionBoundary);
+        stepper.CallStack.Depth().Should().Be(1);
+
+        cpu.InterruptData = 0xDD;
+        cpu.Signals = Z80Signals.InterruptRequest;
+        if (tapeCycles != 0) { stepper.RunTapeBoot(tapeCycles); }
+        do { stepper.Step(); } while (!cpu.IsInstructionBoundary);
+        bus.Memory[0x017B].Should().Be(0xED);
+        stepper.CallStack.Depth().Should().Be(1);
+    }
+
+    /// <summary>
+    ///  A mode 1 or 2 interrupt's acknowledge byte is not an executed stack-pointer opcode.
+    /// </summary>
+    /// <param name="mode">The interrupt mode.</param>
+    /// <param name="data">The acknowledge byte.</param>
+    [TestMethod]
+    [DataRow(1, 0x31)]
+    [DataRow(2, 0xF9)]
+    public void Z80InterruptAcknowledgeIsNotAStackLoad(int mode, int data)
+    {
+        Z80TestBus bus = new();
+        bus.Memory[0] = 0xCD;
+        bus.Memory[1] = 0x00;
+        bus.Memory[2] = 0x01;
+        bus.Memory[0x0100] = 0x31;
+        bus.Memory[0x20F9] = 0x00;
+        bus.Memory[0x20FA] = 0x30;
+        Z80Processor<Z80TestBus> cpu = new(bus);
+        cpu.Registers = cpu.Registers with
+        {
+            SP = 0x8000, I = 0x20, InterruptMode = (byte)mode, Iff1 = true, Iff2 = true
+        };
+
+        Z80Stepper<Z80TestCore> stepper = new(new(cpu), bus);
+        do { stepper.Step(); } while (!cpu.IsInstructionBoundary);
+        stepper.CallStack.Depth().Should().Be(1);
+
+        cpu.InterruptData = (byte)data;
+        cpu.Signals = Z80Signals.InterruptRequest;
+        do { stepper.Step(); } while (!cpu.IsInstructionBoundary);
+        stepper.CallStack.Depth().Should().Be(2);
+        stepper.CallStack.ReturnTarget().Should().Be(((ushort)0x0100, 0x7FFE));
+    }
+
+    /// <summary>
+    ///  SoftCard call tracking sees the fetched opcode even when the host advances its Z80.
+    /// </summary>
+    /// <param name="hostSteps">Whether the Apple view advances the Z80.</param>
+    /// <param name="apple3">Whether the host is an Apple III.</param>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void SoftCardSelfModifyingOpcodeKeepsItsCaller(bool hostSteps, bool apple3)
+    {
+        IZ80CardHost host;
+        Z80Card card;
+        if (apple3)
+        {
+            Apple3Machine machine = new(new Apple3Roms(new byte[0x1000], new byte[256]));
+            card = machine.Bus.InstallSoftCard(slot: 4, SoftCard3Tests.Prom());
+            host = new Apple3DebugTarget(machine);
+        }
+        else
+        {
+            Apple2Machine machine = new(Apple2Model.IIeEnhanced, new Apple2Roms(new byte[0x4000], new byte[0x1000]));
+            card = machine.Bus.InstallSoftCard(slot: 4);
+            host = new Apple2DebugTarget(machine, Apple2Model.IIeEnhanced);
+        }
+
+        using IDisposable? disposable = host as IDisposable;
+        SoftCardDebugTarget target = host.Coprocessor as SoftCardDebugTarget
+            ?? throw new AssertFailedException("No SoftCard target.");
+
+        target.Load(0xFE00, [0xCD, 0x79, 0xFE]);
+        target.Load(0xFE79, [0x3E, 0xED, 0x32, 0x7B, 0xFE, 0x76]);
+        card.TakeBus();
+        card.Processor.Registers = card.Processor.Registers with { PC = 0xFE00, SP = 0xFD00 };
+        target.Begin();
+        for (int step = 0; step < 200 && !card.Processor.IsWaiting; step++)
+        {
+            if (hostSteps) { host.StepCycle(); }
+            else { target.StepCycle(); }
+        }
+
+        card.Processor.IsWaiting.Should().BeTrue();
+        target.Peek(0xFE7B).Should().Be(0xED);
+        target.CallStack.Depth().Should().Be(1);
+        target.CallStack.ReturnTarget().Should().Be(((ushort)0xFE03, 0xFD00));
+    }
+
+    /// <summary>
+    ///  The debugger steps over a routine that rewrites an instruction to resemble an SP load.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void Z80StepOverReturnsFromSelfModifyingRoutine()
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            byte[] code = new byte[0x7F];
+            byte[] start = [0x31, 0x00, 0x7F, 0xCD, 0x79, 0x80];
+            byte[] routine = [0x3E, 0xED, 0x32, 0x7B, 0x80, 0xC9];
+            start.CopyTo(code, 0);
+            routine.CopyTo(code, 0x79);
+            File.WriteAllBytes(program, code);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "trs80-model3",
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["diskController"] = false,
+                ["sound"] = "off",
+                ["program"] = program,
+                ["loadAddress"] = 0x8000,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            client.Event("stopped").String("reason").Should().Be("step");
+            client.Request("next", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            client.Event("stopped").String("reason").Should().Be("step");
+            client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference").Should().Be("0x8006");
+            client.Request("evaluate", new() { ["expression"] = "SP" }).String("result").Should().StartWith("$7F00");
+        }
+        finally
+        {
+            File.Delete(program);
         }
     }
 

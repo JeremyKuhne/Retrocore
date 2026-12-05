@@ -19,7 +19,7 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
     private bool _instruction;
     private bool _startedWaiting;
     private bool _interrupt;
-    private byte? _suppliedOpcode;
+    private Z80InstructionFetch _fetch;
 
     /// <summary>
     ///  Creates the stepper.
@@ -67,18 +67,18 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
             _instruction = true;
             _startedWaiting = _core.IsWaiting;
             _interrupt = false;
-            _suppliedOpcode = null;
+            _fetch = default;
         }
 
         _core.StepCycle();
-        ObserveInterrupt(ref _interrupt, ref _suppliedOpcode, _before.InterruptMode);
+        ObserveCycle(ref _interrupt, ref _fetch, _before.InterruptMode);
         if (_core.Status == ProcessorExecutionStatus.Stopped) { throw new InvalidOperationException("CPU stopped."); }
         if (_core.IsInstructionBoundary && _instruction)
         {
             _instruction = false;
             if (!_startedWaiting || !_core.IsWaiting)
             {
-                Calls.Complete(_before, _core.Registers.SP, _interrupt, _suppliedOpcode);
+                Calls.Complete(_before, _core.Registers.SP, _fetch, _interrupt);
             }
         }
 
@@ -115,12 +115,12 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
             Z80Registers before = _core.Registers;
             bool startedWaiting = _core.IsWaiting;
             bool interrupt = false;
-            byte? suppliedOpcode = null;
+            Z80InstructionFetch fetch = default;
             do
             {
                 cycles--;
                 _core.StepCycle();
-                ObserveInterrupt(ref interrupt, ref suppliedOpcode, before.InterruptMode);
+                ObserveCycle(ref interrupt, ref fetch, before.InterruptMode);
                 if (_core.Status == ProcessorExecutionStatus.Stopped)
                 {
                     // Leave the instruction begun, as Step would have.
@@ -128,7 +128,7 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
                     _instruction = true;
                     _startedWaiting = startedWaiting;
                     _interrupt = interrupt;
-                    _suppliedOpcode = suppliedOpcode;
+                    _fetch = fetch;
                     throw new InvalidOperationException("CPU stopped.");
                 }
             }
@@ -138,7 +138,7 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
             {
                 if (!startedWaiting || !_core.IsWaiting)
                 {
-                    Calls.Complete(before, _core.Registers.SP, interrupt, suppliedOpcode);
+                    Calls.Complete(before, _core.Registers.SP, fetch, interrupt);
                 }
             }
             else
@@ -148,19 +148,15 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
                 _instruction = true;
                 _startedWaiting = startedWaiting;
                 _interrupt = interrupt;
-                _suppliedOpcode = suppliedOpcode;
+                _fetch = fetch;
             }
         }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private readonly void ObserveInterrupt(ref bool interrupt, ref byte? suppliedOpcode, byte mode)
+    private readonly void ObserveCycle(ref bool interrupt, ref Z80InstructionFetch fetch, byte mode)
     {
         interrupt |= _core.IsTakingInterrupt;
-        if (interrupt && mode == 0 && _core.FetchedOpcode)
-        {
-            ProcessorCycle cycle = _core.LastCycle;
-            if (cycle.Operation == BusOperation.InterruptAcknowledge) { suppliedOpcode = cycle.Value; }
-        }
+        if (_core.FetchedOpcode) { fetch.Observe(_core.LastCycle, interrupt, mode); }
     }
 }

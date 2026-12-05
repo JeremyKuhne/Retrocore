@@ -20,6 +20,10 @@ public sealed class SerialBus
     private readonly List<SerialPort> _ports = [];
     private SerialLines _low;
 
+    // The lines before their last change, and when that change came, for a read made before it (Sampled).
+    private SerialLines _before;
+    private long _changedAt = long.MinValue;
+
     /// <summary>
     ///  Connects a device.
     /// </summary>
@@ -62,7 +66,60 @@ public sealed class SerialBus
     {
         SerialLines low = SerialLines.None;
         foreach (SerialPort port in _ports) { low |= port.Low; }
+        if (low == _low)
+        {
+            return;
+        }
+
+        // Several pulls in one access are one change, from the lines as they were before it.
+        if (_changedAt != Time)
+        {
+            _before = _low;
+            _changedAt = Time;
+        }
+
         _low = low;
+    }
+
+    /// <summary>
+    ///  Gets or sets when the device now running makes its access, which stamps the changes it makes to the lines, on
+    ///  a clock the machine keeps for all the processors on the bus.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   A machine that leaves it alone, as the VIC-20 does, has every read see the lines as they are now.
+    ///  </para>
+    /// </remarks>
+    public long Time { get; set; }
+
+    /// <summary>
+    ///  Gets or sets when the device now running samples the lines through its port, on the same clock: a 6502 family
+    ///  chip samples its pins in the middle of its cycle, half a cycle before the end, when a write lands.
+    /// </summary>
+    public long ReadTime { get; set; } = long.MaxValue;
+
+    /// <summary>
+    ///  Gets the lines some device pulls low as the device now running samples them at <see cref="ReadTime"/>: as
+    ///  they were before their last change, if that came later.
+    /// </summary>
+    public SerialLines Sampled => ReadTime >= _changedAt ? _low : _before;
+
+    /// <summary>
+    ///  Moves the clock back, keeping the times it stamped in step, before its count grows too large.
+    /// </summary>
+    /// <param name="amount">How far.</param>
+    public void Rebase(long amount)
+    {
+        Time -= amount;
+        if (ReadTime != long.MaxValue)
+        {
+            ReadTime -= amount;
+        }
+
+        if (_changedAt != long.MinValue)
+        {
+            _changedAt -= amount;
+        }
     }
 
     /// <summary>

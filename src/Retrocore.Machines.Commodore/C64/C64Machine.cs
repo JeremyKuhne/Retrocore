@@ -77,6 +77,10 @@ internal sealed class C64Machine
     private readonly long _driveStep;
     private readonly long _cpuStep;
     private long _driveTime;
+
+    // The 64's access time this cycle on the clock the serial bus shares with the drives, in units of which a 64
+    // cycle takes _driveStep and a drive cycle _cpuStep.
+    private long _time;
     private Cbm1541[] _disks = [];
 
     /// <summary>
@@ -149,6 +153,13 @@ internal sealed class C64Machine
         Bus.Serial.Detach(unit.Port);
         _disks = [.. _disks.Where(other => other != unit)];
         Devices = [Bus.Cassette, .. _disks.Select(unit => unit.Drive)];
+
+        // With no drive left the 64 runs alone, and reads the bus as it is.
+        if (_disks.Length == 0)
+        {
+            Bus.Serial.ReadTime = long.MaxValue;
+        }
+
         return true;
     }
 
@@ -282,27 +293,47 @@ internal sealed class C64Machine
             _stall = stall;
         }
 
-        Processor.StepCycle();
-        Bus.Tick();
+        // A drive's cycle whose bus access falls before the 64's in this cycle runs first, so neither sees the other's
+        // access before it happens: each drive access lands at the end of its microsecond, the 64's at the end of its
+        // cycle, and the drive cycles due by this cycle's end are those whose access comes first.
         if (_disks.Length != 0)
         {
             StepDisks();
         }
+
+        Processor.StepCycle();
+        Bus.Tick();
     }
 
     // Runs the drives' cycles due by this one of the 64's. CIA 2 reads the bus's levels as each read of it finds them,
     // so it needs nothing from them here.
     private void StepDisks()
     {
+        SerialBus serial = Bus.Serial;
+        if (_time > 1L << 60)
+        {
+            serial.Rebase(_time);
+            _time = 0;
+        }
+
+        _time += _driveStep;
         _driveTime += _driveStep;
         while (_driveTime >= _cpuStep)
         {
             _driveTime -= _cpuStep;
+
+            // This drive cycle's access lands at its end, and its port samples the bus half a cycle before.
+            long access = _time - _driveTime;
+            serial.Time = access;
+            serial.ReadTime = access - (_cpuStep / 2);
             foreach (Cbm1541 unit in _disks)
             {
                 unit.StepCycle();
             }
         }
+
+        serial.Time = _time;
+        serial.ReadTime = _time - (_driveStep / 2);
     }
 
     /// <summary>

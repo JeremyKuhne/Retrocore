@@ -227,7 +227,7 @@ public sealed class Cbm1541
     /// </summary>
     internal void UpdateInputs()
     {
-        SerialLines low = _bus.Low;
+        SerialLines low = _bus.Sampled;
         bool atn = (low & SerialLines.Atn) != 0;
         int data = (low & SerialLines.Data) != 0 ? 0x01 : 0;
         int clock = (low & SerialLines.Clock) != 0 ? 0x04 : 0;

@@ -62,6 +62,22 @@ public class Z80CallStackTests
     }
 
     /// <summary>
+    ///  An interrupt waking HALT is tracked even when the interrupted instruction is a push.
+    /// </summary>
+    [TestMethod]
+    public void InterruptBeforePushHasItsOwnFrame()
+    {
+        DebugTestMemory memory = new();
+        memory.Set(0x7000, 0xE5); // PUSH HL
+        memory.Set(0x7FFE, 0x00, 0x70);
+        Z80CallStack stack = new(memory);
+
+        stack.Complete(Frame(0x7000, 0x8000), Frame(0x0038, 0x7FFE), interrupt: true);
+        stack.Depth().Should().Be(1);
+        stack.ReturnTarget().Should().Be(((ushort)0x7000, 0x8000));
+    }
+
+    /// <summary>
     ///  A Z80 Keeps: section names registers by their letters and flags by their words, so C is the register and
     ///  carry the flag.
     /// </summary>

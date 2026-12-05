@@ -29,6 +29,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     private readonly IZ80CardHost _host;
     private readonly Z80CallStack _calls;
     private DebugFrame? _before;
+    private bool _wasWaiting;
     private int _resets;
 
     /// <summary>
@@ -101,8 +102,14 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     {
         Forget();
         DebugFrame after = Frame;
-        if (_before is { } before) { _calls.Complete(before, after); }
+        bool waiting = card.Processor.IsWaiting;
+        if (_before is { } before && (!_wasWaiting || !waiting))
+        {
+            _calls.Complete(before, after, interrupt: _wasWaiting);
+        }
+
         _before = after;
+        _wasWaiting = waiting;
     }
 
     // Forgets the Z80's calls once the card has reset it, or a reset has stopped it.
@@ -123,6 +130,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
         Forget();
         _calls.Reset();
         _before = Frame;
+        _wasWaiting = Card.Processor.IsWaiting;
     }
 
     /// <inheritdoc/>

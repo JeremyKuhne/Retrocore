@@ -17,6 +17,7 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
     private readonly TCore _core;
     private Z80Registers _before;
     private bool _instruction;
+    private bool _startedWaiting;
 
     /// <summary>
     ///  Creates the stepper.
@@ -62,6 +63,7 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
         {
             _before = _core.Registers;
             _instruction = true;
+            _startedWaiting = _core.IsWaiting;
         }
 
         _core.StepCycle();
@@ -69,7 +71,10 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
         if (_core.IsInstructionBoundary && _instruction)
         {
             _instruction = false;
-            Calls.Complete(_before, _core.Registers.SP);
+            if (!_startedWaiting || !_core.IsWaiting)
+            {
+                Calls.Complete(_before, _core.Registers.SP, interrupt: _startedWaiting);
+            }
         }
 
         return _core.FetchedOpcode;
@@ -103,6 +108,7 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
             }
 
             Z80Registers before = _core.Registers;
+            bool startedWaiting = _core.IsWaiting;
             do
             {
                 cycles--;
@@ -112,6 +118,7 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
                     // Leave the instruction begun, as Step would have.
                     _before = before;
                     _instruction = true;
+                    _startedWaiting = startedWaiting;
                     throw new InvalidOperationException("CPU stopped.");
                 }
             }
@@ -119,13 +126,17 @@ internal struct Z80Stepper<TCore> : IStepper where TCore : struct, IZ80Core
 
             if (_core.IsInstructionBoundary)
             {
-                Calls.Complete(before, _core.Registers.SP);
+                if (!startedWaiting || !_core.IsWaiting)
+                {
+                    Calls.Complete(before, _core.Registers.SP, interrupt: startedWaiting);
+                }
             }
             else
             {
                 // The slice ends inside the instruction, which Step then finishes.
                 _before = before;
                 _instruction = true;
+                _startedWaiting = startedWaiting;
             }
         }
     }

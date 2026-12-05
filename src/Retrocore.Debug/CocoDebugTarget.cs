@@ -97,6 +97,9 @@ internal sealed partial class CocoDebugTarget
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>
+    public bool IsWaiting => _machine.Processor.IsWaiting;
+
+    /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The machine runs as fast as it can while the cassette plays or records, unless the launch asks not to.

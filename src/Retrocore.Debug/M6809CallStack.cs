@@ -43,7 +43,10 @@ internal sealed class M6809CallStack : IDebugCallStack
     /// </summary>
     /// <param name="before">The registers before.</param>
     /// <param name="after">The registers after.</param>
-    internal void Complete(in DebugFrame before, in DebugFrame after)
+    /// <param name="interrupt">
+    ///  Whether an interrupt response ran in place of the instruction at the program counter.
+    /// </param>
+    internal void Complete(in DebugFrame before, in DebugFrame after, bool interrupt = false)
     {
         _stack = after.StackPointer;
         ushort pc = before.ProgramCounter;
@@ -51,7 +54,7 @@ internal sealed class M6809CallStack : IDebugCallStack
         byte next = _memory.Peek((ushort)(pc + 1));
 
         // LDS in any mode moves to another stack.
-        if (opcode == 0x10 && next is 0xCE or 0xDE or 0xEE or 0xFE)
+        if (!interrupt && opcode == 0x10 && next is 0xCE or 0xDE or 0xEE or 0xFE)
         {
             Reset();
             _stack = after.StackPointer;

@@ -2087,7 +2087,7 @@
                     ]
                   }
                 ],
-                "description": "Model I: true or false, whether the Expansion Interface has its disk controller (on by default when disks are given). Color Computer: true or false, whether the disk controller cartridge is in the slot (on by default when disks are given). IIe: diskII or slot7, where diskImage goes (the Disk II in slot 6, or the Retrocore Block Controller in slot 7 for .po, .hdv and .2mg images)."
+                "description": "Model I: true or false, whether the Expansion Interface has its disk controller (on by default when disks are given). Color Computer: true or false, whether the disk controller cartridge is in the slot (on by default when disks are given). IIe: diskII or blockController, where diskImage goes (the Disk II in slot 6, or the Retrocore Block Controller in slot 7 for .po, .hdv and .2mg images)."
               },
               "lowercase": {
                 "type": "boolean",

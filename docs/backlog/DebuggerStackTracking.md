@@ -84,12 +84,13 @@ one of four ways, each observed, never inferred:
 3. **Replaced**: a new call or interrupt pushes its return word at the same slot of the same stack.
 4. **Forgotten**: reset, `RunCycles` (which follows no calls), a stack wrap, or the cap on frames.
 
-An SP load ends nothing. A frame whose slot is below SP after a load is *suspended*: kept, hidden from the stack
-trace, and visible again once SP is back below its slot. A frame that ends by 2, 3 or 4 is **lost**.
+An SP load ends nothing. A frame whose slot is below SP after a load is *suspended*: kept, shown in the stack
+trace marked "(suspended)", and active again once SP is back below its slot. A frame that ends by 2, 3 or 4 is
+**lost**.
 
 ### What steps do with it
 
-- **Step out** records the innermost visible frame's identity. It completes at the first boundary after that frame
+- **Step out** records the innermost frame's identity, suspended or not. It completes at the first boundary after that frame
   *returned*, wherever execution went: the return address, past it (BASIC's `RST $08` skipping its inline byte) or a
   rewritten address; no SP or address comparison is needed. If the frame is lost, it stops there with "The tracked
   caller was lost (overwritten, reset or overflowed)". With no caller, the request fails, as now.
@@ -172,17 +173,19 @@ to need a refresh. Each states that assessment under the
 `retrocore-desktop --benchmark`'s "debug target StepCycle" before and after, because that per-cycle path is hot and
 unprofiled.
 
-## Open questions for the owner
+## Decisions
 
-1. **Waits.** Should a step over `HALT`/`WAI`/`CWAI`/`SYNC` stop once the CPU waits (as #465 and PR 1 do), or run
-   until an interrupt wakes it and finish the step normally?
-2. **Stack switches.** The contract trades #465's "stop at the switch" for "keep the caller suspended", so step out
-   across a switch that never returns runs to reuse or the budget. Acceptable, or should step out also stop when a
-   load suspends its own caller (which would stop inside BDOS on CP/M)?
-3. **The budget.** Keep a bounded synchronous step that pauses at 1,000,000 instructions, or run step over and out
-   asynchronously and cancellably like continue, so stepping over a keyboard wait works?
-4. **Inline-data routines.** Is stopping at the pop of the return address acceptable for step out?
-5. **Overwrite checks.** Keep main's lazy peek of the return word, which a bank switch can fool (CoCo 3, Model 4),
-   or watch stack writes per cycle, which costs the per-cycle path?
-6. **SoftCard data hits.** Confirm the policy in fix 6: a watch hit is reported on its own CPU's thread once that
-   CPU's instruction finishes, and is discarded if the instruction is abandoned.
+The owner answered the design's questions on 2026-12-05:
+
+1. **Waits.** A step over `HALT`, `WAI`, `CWAI` or `SYNC` stops at the wait, as PR 1 does; the next step goes on
+   once an interrupt wakes the CPU.
+2. **Stack switches.** Across a stack switch the caller stays on the call stack, marked suspended. Step out does not
+   stop at the switch; it runs until the caller returns, is lost, or the budget pauses it.
+3. **The budget.** Steps stay bounded and synchronous; a step that exceeds its budget pauses where it is, with a
+   message, rather than throwing.
+4. **Inline-data routines.** Step out stops at the instruction that pops the caller's return address, including a
+   routine's pop to read inline data.
+5. **Overwrite checks.** Keep main's lazy peek of the return word; a bank switch that maps the stack away can make
+   its frames look lost, and that stays a stated limit.
+6. **SoftCard data hits.** A data watchpoint hit is reported on the thread of the CPU that made the access, once
+   that CPU's instruction finishes, and is discarded if that instruction is abandoned.

@@ -45,6 +45,7 @@ public class Coco3VideoBenchmarks
         _frame = new byte[video.Width * video.Height * 4];
         _bus = machine.Bus;
         _video = video;
+        video.Reset();
         ScanField();
     }
 

@@ -124,6 +124,7 @@ public class Coco3VideoTests
         bus.Ram.Fill(mode == 2 ? (byte)0x8F : (byte)0);
         gime.Write(0xFFB0, 0);
         Coco3Video video = bus.RequireCoco3Video();
+        video.Reset();
         bus.Tick(25 * CocoTiming.UnitsPerLine);
         int x = 64;
         uint first = Pixel(Render(machine), x, 0);

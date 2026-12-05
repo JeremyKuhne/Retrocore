@@ -853,7 +853,7 @@ section; the debugger reads the assembly's source map directly. `program` and
 SDK ROM sources shipped with the debugger are assembled at launch, each for the
 launched model. Today they are:
 
-- the slot-seven block device's firmware;
+- the Retrocore Block Controller's firmware (slot 7);
 - AppleSoft II;
 - the Monitor;
 - the internal $C100-$CFFF firmware;

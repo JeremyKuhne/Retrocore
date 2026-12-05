@@ -120,10 +120,15 @@ public class SerialBusTests
         bus.ReadTime = long.MaxValue;
         bus.SampledBy(listener).Should().Be(bus.Low);
 
-        bus.Time = 300;
-        drive.Pull(SerialLines.Clock, low: true);
-        bus.ReadTime = 250;
-        bus.SampledBy(listener).Should().Be(bus.Low, "a pull that changes nothing is no change");
+        // Pulls that change nothing take no room in the bus's history, which keeps the last few changes.
+        for (int time = 300; time < 310; time++)
+        {
+            bus.Time = time;
+            drive.Pull(SerialLines.Clock, low: true);
+        }
+
+        bus.ReadTime = 150;
+        bus.SampledBy(listener).Should().Be(SerialLines.Atn, "the pulls that changed nothing were no changes");
     }
 
     /// <summary>
@@ -186,11 +191,13 @@ public class SerialBusTests
         bus.ReadTime = 100;
         bus.SampledBy(listener).Should().Be(SerialLines.Atn);
 
+        // As far back as the clock goes, the change moves with it, and the slots it never used don't wrap round.
         bus.ReadTime = long.MaxValue;
         bus.Rebase(long.MaxValue);
         bus.ReadTime.Should().Be(long.MaxValue, "no read time stays none");
-        bus.ReadTime = long.MinValue + 1;
-        const string because = "the change moved back with the clock, still after the read";
-        bus.SampledBy(listener).Should().Be(SerialLines.None, because);
+        bus.ReadTime = 99 - long.MaxValue;
+        bus.SampledBy(listener).Should().Be(SerialLines.None, "the read still comes before the change");
+        bus.ReadTime = 100 - long.MaxValue;
+        bus.SampledBy(listener).Should().Be(SerialLines.Atn, "the read comes at the change, moved back with the clock");
     }
 }

@@ -28,6 +28,11 @@ internal interface IM6809Core
     bool IsIdle { get; }
 
     /// <summary>
+    ///  Gets whether the processor waits in SYNC or CWAI.
+    /// </summary>
+    bool IsWaiting { get; }
+
+    /// <summary>
     ///  Gets whether an interrupt response is in progress.
     /// </summary>
     bool IsTakingInterrupt { get; }

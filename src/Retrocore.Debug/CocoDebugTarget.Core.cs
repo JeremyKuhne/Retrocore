@@ -26,6 +26,9 @@ internal sealed partial class CocoDebugTarget
         public bool IsIdle => machine.Processor.IsHeld || machine.Processor.IsWaiting;
 
         /// <inheritdoc/>
+        public bool IsWaiting => machine.Processor.IsWaiting;
+
+        /// <inheritdoc/>
         public bool IsTakingInterrupt => machine.Processor.IsTakingInterrupt;
 
         /// <inheritdoc/>

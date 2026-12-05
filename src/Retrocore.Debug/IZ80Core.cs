@@ -34,9 +34,19 @@ internal interface IZ80Core
     bool IsWaiting { get; }
 
     /// <summary>
+    ///  Gets whether an interrupt response is in progress.
+    /// </summary>
+    bool IsTakingInterrupt { get; }
+
+    /// <summary>
     ///  Gets whether the last cycle fetched an opcode.
     /// </summary>
     bool FetchedOpcode { get; }
+
+    /// <summary>
+    ///  Gets the last bus cycle, including a device's interrupt-acknowledge byte.
+    /// </summary>
+    ProcessorCycle LastCycle { get; }
 
     /// <summary>
     ///  Gets the Z80's status.

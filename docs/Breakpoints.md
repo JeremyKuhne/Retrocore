@@ -157,9 +157,9 @@ breakpoint inside the routine. A step that ends on a breakpoint stops as a break
 breakpoint's condition, hit count and log message apply. The Disassembly view steps by instruction: step over
 runs a call to its return, step into runs one instruction, and step out returns from the current routine.
 
-If a CPU waits for an interrupt, a step stops at the wait without executing the following instruction. A temporary
-device hold is allowed to clear; if it lasts five seconds of the machine's time, the step pauses with a message so
-you can step or continue again.
+If the stepped CPU waits for an interrupt, a step stops at the wait without executing the following instruction. A
+temporary device hold, including another CPU holding its bus, is allowed to clear before the step goes on. If the hold
+lasts five seconds of the machine's time, the step pauses with a message so you can step or continue again.
 
 Continuing or stepping from a breakpoint moves on without stopping at it again. A data breakpoint, or a scanline
 breakpoint, stops between instructions, before the next instruction's breakpoints are checked; continuing

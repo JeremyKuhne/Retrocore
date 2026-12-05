@@ -640,6 +640,9 @@ internal sealed partial class Apple2DebugTarget : DisposableBase, IZ80CardHost
     public bool IsIdle => _machine.Processor.Status == ProcessorExecutionStatus.Waiting;
 
     /// <inheritdoc/>
+    public bool IsHeld => CoprocessorActive && _machine.Processor.IsInstructionBoundary;
+
+    /// <inheritdoc/>
     public bool IsTakingInterrupt => _machine.Processor.IsTakingInterrupt;
 
     /// <inheritdoc/>

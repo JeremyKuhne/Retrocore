@@ -71,6 +71,7 @@ public sealed partial class CocoBus
         else if (address is >= 0xFF20 and < 0xFF30)
         {
             Pia1.Write(address & 3, value);
+            Coco3Video?.Written(address, CycleUnits());
         }
         else if (address is >= 0xFF40 and < 0xFF60)
         {
@@ -83,6 +84,7 @@ public sealed partial class CocoBus
         else if (address is >= 0xFF90 and < 0xFFC0)
         {
             Gime3.Write(address, value);
+            if (address is >= 0xFFB0 or 0xFF9A) { Coco3Video?.Written(address, CycleUnits()); }
         }
         else if (address is >= 0xFFC0 and < 0xFFE0)
         {

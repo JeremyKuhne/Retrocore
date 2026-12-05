@@ -26,7 +26,13 @@ internal sealed partial class Trs80DebugTarget
         public bool IsWaiting => machine.Processor.IsWaiting;
 
         /// <inheritdoc/>
+        public bool IsTakingInterrupt => machine.Processor.IsTakingInterrupt;
+
+        /// <inheritdoc/>
         public bool FetchedOpcode => machine.Processor.FetchedOpcode;
+
+        /// <inheritdoc/>
+        public ProcessorCycle LastCycle => machine.Processor.LastCycle;
 
         /// <inheritdoc/>
         public ProcessorExecutionStatus Status => machine.Processor.Status;

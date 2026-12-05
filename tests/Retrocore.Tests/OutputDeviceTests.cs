@@ -41,6 +41,39 @@ public sealed class OutputDeviceTests
     }
 
     /// <summary>
+    ///  While the host watches a serial port, what the machine sends is kept for it as well as held or written, up to
+    ///  the limit; a take empties it, and not watching forgets it. A printer cannot be watched.
+    /// </summary>
+    [TestMethod]
+    public void WatchedSerialPortKeepsWhatItSendsForTheHost()
+    {
+        OutputDevice serial = OutputDevice.SerialPort("serial", "Serial port", "RS-232 serial port", "the SIO");
+        serial.Send((byte)'X');
+        serial.TakeWatched().Should().BeEmpty("nothing is kept before the host watches");
+
+        MediaActions.Device(serial, "watch", new JsonObject { ["watching"] = true });
+        serial.Watched.Should().BeTrue();
+        foreach (byte value in "HI\r"u8) { serial.Send(value); }
+        serial.TakeWatched().Should().Equal("HI\r"u8.ToArray());
+        serial.TakeWatched().Should().BeEmpty("a take empties it");
+        serial.Held.ToArray().Should().Equal("XHI\r"u8.ToArray(), "watching leaves what is held for a file");
+
+        for (int index = 0; index < OutputDevice.WatchLimit + 10; index++) { serial.Send((byte)'.'); }
+        serial.TakeWatched().Length.Should().Be(OutputDevice.WatchLimit, "bytes past the limit are left out of what is shown");
+
+        serial.Send((byte)'Y');
+        MediaActions.Device(serial, "watch", new JsonObject { ["watching"] = false });
+        serial.Watched.Should().BeFalse();
+        serial.TakeWatched().Should().BeEmpty();
+        FluentActions.Invoking(() => MediaActions.Device(serial, "watch", []))
+            .Should().Throw<ArgumentException>().WithMessage("*watching is required*");
+
+        OutputDevice printer = Printer();
+        FluentActions.Invoking(() => MediaActions.Device(printer, "watch", new JsonObject { ["watching"] = true }))
+            .Should().Throw<ArgumentException>().WithMessage("*does not support watch*");
+    }
+
+    /// <summary>
     ///  What the machine sent before there was a file goes into the file first, and its store is let go.
     /// </summary>
     [TestMethod]

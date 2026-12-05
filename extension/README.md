@@ -1807,12 +1807,25 @@ says what its tape holds, a Level I tape, a Level II BASIC program or a Level II
 tape, and a tape the machine's ROM cannot read, such as a Level I tape in Level II, is
 marked ⚠ with the reason in its tooltip, and in the debug console as it goes in.
 
-A printer or serial port (the TRS-80s' and the Kaypro's) is listed with the drives. **Record to...** names a file
+A printer or serial port (the TRS-80s', the Kaypro's and the Color Computer's) is listed with the drives. **Record to...** names a file
 for what it gets: what it held goes in first, then each byte as the machine sends it, and other programs can read
 the file meanwhile. Its row says the file, the bytes written and any held; with no file the bytes are held, none
 dropped, until one is named. A file that cannot be written is marked ⚠ and keeps the bytes for another, and
 **Eject** closes the file. When the session ends, the debug console says a file that could not be written and bytes
 held for no file.
+
+A serial port has **Open Serial Terminal** while the machine runs, on its row or as **Retrocore: Open Serial Terminal**
+in the Command Palette: a VS Code terminal for the other end of its line, which shows what the port sends (bit 7
+ignored, CR or LF a new line) and, on a port the machine receives on, sends what you type or paste into it, Enter as
+CR and Backspace as BS, at the port's line rate. The Command Palette opens the one port that takes typing, or asks,
+a card's or pak's port before the machine's own. When the debug session ends, the terminal says so and keeps what
+it showed; opening the port's terminal again, as after a restart, opens a new one.
+
+A serial port the machine receives on (the Color Computer's serial I/O port on a line's cable, and its RS-232 Pak) also
+has **Send File...** while the machine runs: the file goes into the port at its line's rate, as the far end of the line
+would send it, as text with its line endings as CR or as its bytes, as you pick (a text file's extension offers text
+first). The row says how many characters wait, and **Stop Sending** forgets them. A port that cannot take anything as
+the launch set it up, such as the serial I/O port on a printer's cable, says why in its tooltip.
 
 The machine's row has a heart, running or off. Empty, the machine is not in your
 favorites, and clicking it saves it at once, named for the machine (such as **Apple II

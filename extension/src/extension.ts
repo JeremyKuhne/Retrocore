@@ -9,6 +9,7 @@ import { restartLanguageClient, shadowCopy, stopLanguageClient } from "./languag
 import { defaultHost, isBundled } from "./host";
 import { registerLaunchBreakpoints } from "./launchBreakpoints";
 import { registerDevices } from "./devices";
+import { registerSerialTerminals } from "./serialTerminal";
 import { registerFavorites } from "./favorites";
 import { OffMachine } from "./offMachine";
 import { registerSavedMachines } from "./savedMachine";
@@ -44,6 +45,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     const saved = registerSavedMachines(context);
     const off = new OffMachine(context.workspaceState, saved);
     registerDevices(context, basic, saved, off, registerFavorites(context, off, saved));
+    registerSerialTerminals(context);
     registerMachineMenu(context);
     registerStartMachine(context);
     registerBreakpoints(context);

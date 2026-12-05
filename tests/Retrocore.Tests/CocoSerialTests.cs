@@ -716,6 +716,97 @@ public class CocoSerialTests
         CocoMachineTests.Screen(machine).Should().Contain(Burst);
     }
 
+    /// <summary>
+    ///  What the host sends into the pak, queued all at once, reaches its terminal whole, none lost to an overrun, at
+    ///  the terminal's slowest rate and its fastest.
+    /// </summary>
+    /// <param name="presses">How many times B is pressed at the Protocol Menu: 0 for 300 baud, 6 for 19200.</param>
+    /// <param name="baud">The rate the menu then shows.</param>
+    [TestMethod]
+    [DataRow(0, "300")]
+    [DataRow(6, "19200")]
+    public void Rs232PakTerminalTakesWhatTheHostSends(int presses, string baud)
+    {
+        CocoDebugTarget target = CocoDebugTarget.Launch(new() { ["model"] = "coco2", ["rs232Pak"] = true });
+        CocoMachine machine = target.Machine;
+        CocoRs232Pak pak = machine.Bus.Rs232Pak.Should().BeOfType<CocoRs232Pak>().Subject;
+        pak.Device.Input.Should().BeSameAs(pak.Sender);
+        machine.Run((ulong)(3 * CocoTiming.ClockHertz));
+        CocoMachineTests.Type(machine, "EXEC &HC000\r");
+        machine.Run((ulong)CocoTiming.ClockHertz);
+        CocoMachineTests.Type(machine, new string('B', presses));
+        machine.Run((ulong)CocoTiming.ClockHertz);
+        CocoMachineTests.Screen(machine).Should().Contain($"BAUD RATE: {baud}");
+        CocoMachineTests.Type(machine, "\u001b");
+        machine.Run((ulong)CocoTiming.ClockHertz);
+
+        const string Message = "THE QUICK BROWN FOX\rJUMPS OVER THE LAZY DOG\r";
+        pak.Sender.Send(System.Text.Encoding.ASCII.GetBytes(Message));
+        pak.Sender.Pending.Should().Be(Message.Length);
+        machine.Run((ulong)(Message.Length + 2) * (ulong)pak.CyclesPerCharacter + (ulong)CocoTiming.ClockHertz);
+        pak.Sender.Pending.Should().Be(0);
+        CocoMachineTests.Screen(machine).Should().Contain("THE QUICK BROWN FOX").And.Contain("JUMPS OVER THE LAZY DOG");
+    }
+
+    /// <summary>
+    ///  What the host sends into the serial I/O port on a line's cable goes at its baud rate, one character after
+    ///  another, for a 6809 loop to read; it is the port itself that takes it.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow(CocoModel.Coco2)]
+    [DataRow(CocoModel.Coco3)]
+    public void LineInputTakesWhatTheHostSends(CocoModel model)
+    {
+        CocoMachine machine = Boot(model, 12, 11);
+        CocoSerialPort port = machine.Bus.SerialPort;
+        port.Device.Input.Should().BeSameAs(port);
+        port.Refusal.Should().NotBeNull("a printer's cable carries no data");
+        FluentActions.Invoking(() => port.Send("A"u8)).Should().Throw<InvalidOperationException>();
+        port.Cable = CocoSerialCable.Line;
+        port.Refusal.Should().BeNull();
+
+        double cyclesPerBit = CocoTiming.ClockHertz / port.BaudRate;
+        int turns = (int)Math.Round((cyclesPerBit - 34) / 8);
+        int firstTurns = (int)Math.Round(((1.5 * cyclesPerBit) - 27) / 8);
+        Load(machine, $"""
+                    ORCC #$50
+                    LDU #${Buffer:X4}
+            Wait:   LDA $FF22
+                    LSRA
+                    BCS Wait
+                    LDX #{firstTurns}
+                    BSR Delay
+                    LDB #8
+            Bit:    LDA $FF22
+                    LSRA
+                    ROR Value
+                    LDX #{turns}
+                    BSR Delay
+                    DECB
+                    BNE Bit
+                    LDA Value
+                    STA ,U+
+                    BRA Wait
+            Delay:  LEAX -1,X
+                    BNE Delay
+                    RTS
+            Value:  .byte 0
+            """);
+
+        byte[] message = [.. "From the host\r"u8];
+        port.Send(message);
+        port.Pending.Should().Be(message.Length);
+        machine.Run((ulong)(message.Length + 2) * (ulong)port.CyclesPerCharacter);
+        port.Pending.Should().Be(0);
+        Received(machine, message.Length).Should().Equal(message);
+
+        // Clearing forgets what waits.
+        port.Send("XYZ"u8);
+        port.Clear();
+        port.Pending.Should().Be(0);
+    }
+
     // Boots BASIC, with the RS-232 Pak fitted from power on when one is given, as a launch fits it.
     private static CocoMachine Boot(CocoModel model, int color, int extended, CocoRs232Pak? pak = null)
     {

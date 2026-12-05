@@ -72,7 +72,7 @@ export interface Device {
     formats: string[];
     saveFormats?: string[];
     /** What can be done with its media; keys, that a tape deck has PLAY, STOP and REWIND to press on its tape. */
-    operations: ("insert" | "eject" | "record" | "writeProtect" | "save" | "keys")[];
+    operations: ("insert" | "eject" | "record" | "writeProtect" | "save" | "keys" | "send")[];
     tracks: number;
     sides: number;
     media: Media | null;
@@ -82,6 +82,11 @@ export interface Device {
     blocks?: { count: number; last: number | null };
     /** A printer's or serial port's bytes: held, sent while there was no file to take them; written, to its file. */
     output?: { held: number; written: number };
+    /**
+     * A serial port the host sends into: the characters waiting to go, and why it can take none as it is set up, or
+     * null when it can.
+     */
+    input?: { pending: number; refusal: string | null };
     /** The disk the drive's Undo puts back: the last one a revert or discard dropped. */
     undo?: KeptDisk;
     /** The changed disks the machine ejected from the drive, which the host keeps until they are saved or let go. */
@@ -143,8 +148,16 @@ const hasLock = (picture: string): boolean => picture !== "tape" && picture !== 
 /** Whether a device sends what the machine sends to a file: a printer or a serial port. */
 export const isOutput = (device: Device): boolean => device.kind === "printer" || device.kind === "serialPort";
 
+/** The files a serial port's Send File... offers to send as text first, by their extension. */
+const textFiles = new Set([".txt", ".text", ".bas", ".asc", ".asm", ".s", ".lst", ".csv", ".md", ".log"]);
+
+/** Whether Send File... offers a file as text first: line endings as CR, as a terminal sends them. */
+export const looksLikeText = (file: string): boolean => textFiles.has(path.extname(file).toLowerCase());
+
 /** A count of bytes, as a person reads it: 1 byte, 4,096 bytes. */
 const bytes = (count: number): string => `${count.toLocaleString()} byte${count === 1 ? "" : "s"}`;
+/** A count of characters, as a person reads it: 1 character, 20 characters. */
+const characters = (count: number): string => `${count.toLocaleString()} character${count === 1 ? "" : "s"}`;
 
 /**
  * Whether a device is a tape deck with keys, as the PET's Datasettes are: PLAY, RECORD, STOP and REWIND pressed on the
@@ -217,6 +230,7 @@ function outputSummary(device: Device): string {
     const parts = [device.media ? path.basename(device.media.label) || device.media.format : "no file"];
     if (device.media && device.output) parts.push(`${bytes(device.output.written)} written`);
     if (device.output && device.output.held > 0) parts.push(`${bytes(device.output.held)} held`);
+    if (device.input && device.input.pending > 0) parts.push(`sending ${characters(device.input.pending)}`);
     return parts.join(" · ");
 }
 
@@ -308,6 +322,8 @@ function outputTooltipLines(device: Device): string[] {
     if (media?.warning !== undefined) lines.push(`⚠ ${media.warning}`);
     if (media !== null && device.output) lines.push(`Written: ${bytes(device.output.written)}`);
     if (device.output && device.output.held > 0) lines.push(`Held: ${bytes(device.output.held)}`);
+    if (device.input?.refusal) lines.push(`Takes nothing from the host: ${device.input.refusal}`);
+    else if (device.input && device.input.pending > 0) lines.push(`Sending: ${characters(device.input.pending)} waiting`);
     return lines;
 }
 
@@ -323,6 +339,11 @@ export function contextWords(device: Device, running: boolean): string[] {
     const keys = hasTapeKeys(device);
     if (running && device.operations.includes("record")) words.push(keys ? "recordKey" : "record");
     if (running && keys && device.media) words.push("play", "stop", "rewind");
+    // A serial port the host sends into, while the machine runs and the port can take characters.
+    if (running && device.operations.includes("send") && !device.input?.refusal) words.push("send");
+    if (running && device.input && device.input.pending > 0) words.push("stopSending");
+    // A serial port's terminal, which shows what it sends and types into it when it can take what is typed.
+    if (running && device.kind === "serialPort") words.push("terminal");
     if (device.media && device.operations.includes("eject")) words.push("eject");
     if (device.media?.history) words.push("hasHistory");
     if (device.media && device.operations.includes("writeProtect")) words.push(device.media.writeProtected ? "locked" : "unlocked");

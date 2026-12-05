@@ -34,11 +34,111 @@ internal static partial class MediaActions
             case "eject":
                 device.Detach();
                 break;
+            case "send" when device.Input is { } input:
+                return Send(device, input, args);
+            case "stopSending" when device.Input is { } input:
+                input.Clear();
+                break;
+            case "watch" when device.Kind == DeviceKind.SerialPort:
+                device.Watched = args.Bool("watching") ?? throw new ArgumentException("watching is required.");
+                break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
         }
 
         return [];
+    }
+
+    /// <summary>
+    ///  The most a file sent to a serial port may hold: 1 MiB, at ten bits a character (8N1) about nine minutes of a line at
+    ///  19200 baud and nearly five hours at 600.
+    /// </summary>
+    internal const int MaximumSendFile = 1 << 20;
+
+    // A serial port's send: text, typed or pasted, whose line endings go as CR, as a terminal's RETURN sends; or a
+    // file at path, as its bytes, or with asText as text. Characters past $FF have no byte and are left out and
+    // counted. The answer says how many went into the queue, how many were left out, and how many wait.
+    private static JsonObject Send(OutputDevice device, ISerialInput input, JsonObject args)
+    {
+        if (input.Refusal is { } refusal) { throw new InvalidOperationException(refusal); }
+
+        byte[] bytes;
+        int skipped = 0;
+        if (args.String("path") is { } path)
+        {
+            string full = Path.GetFullPath(path);
+            long length = new FileInfo(full).Length;
+            if (length > MaximumSendFile)
+            {
+                throw new ArgumentException(
+                    $"{Path.GetFileName(full)} is {length:N0} bytes; {device.Info.Name} takes files of up to {MaximumSendFile:N0}.");
+            }
+
+            bytes = File.ReadAllBytes(full);
+            if (args.Bool("asText") == true)
+            {
+                bytes = SerialText(System.Text.Encoding.Latin1.GetString(bytes), out skipped);
+            }
+        }
+        else
+        {
+            bytes = SerialText(args.String("text") ?? throw new ArgumentException("text or path is required."), out skipped);
+        }
+
+        input.Send(bytes);
+        return new JsonObject { ["sent"] = bytes.Length, ["skipped"] = skipped, ["pending"] = input.Pending };
+    }
+
+    /// <summary>
+    ///  Turns text into the bytes a serial line carries: CR LF, LF and CR each become one CR, and characters past
+    ///  <c>$FF</c> are left out.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="skipped">How many characters were left out.</param>
+    /// <returns>The bytes.</returns>
+    internal static byte[] SerialText(string text, out int skipped)
+    {
+        byte[] bytes = new byte[text.Length];
+        int count = 0;
+        skipped = 0;
+        for (int index = 0; index < text.Length; index++)
+        {
+            char character = text[index];
+            if (character == '\r' && index + 1 < text.Length && text[index + 1] == '\n') { index++; }
+            if (character is '\r' or '\n')
+            {
+                bytes[count++] = 0x0D;
+            }
+            else if (character <= 0xFF)
+            {
+                bytes[count++] = (byte)character;
+            }
+            else
+            {
+                // A surrogate pair is one character.
+                if (char.IsHighSurrogate(character) && index + 1 < text.Length && char.IsLowSurrogate(text[index + 1]))
+                {
+                    index++;
+                }
+
+                skipped++;
+            }
+        }
+
+        return bytes[..count];
+    }
+
+    /// <summary>
+    ///  Takes what each watched serial port sent since the last take, for <c>retro/serial</c>.
+    /// </summary>
+    /// <param name="devices">The machine's devices.</param>
+    /// <returns>Each port with bytes, and its bytes.</returns>
+    internal static IEnumerable<(string Id, byte[] Bytes)> TakeWatched(IEnumerable<IDevice> devices)
+    {
+        foreach (OutputDevice device in devices.OfType<OutputDevice>())
+        {
+            if (device.TakeWatched() is { Length: > 0 } bytes) { yield return (device.Id, bytes); }
+        }
     }
 
     /// <summary>

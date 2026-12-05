@@ -78,10 +78,16 @@ internal static class OffMachine
 
             IDevice device = target.Devices.FirstOrDefault(device => device.Id == id) ?? throw new ArgumentException($"There is no device '{id}'.");
 
-            // The machine is built for each request, so a file it sent to would be left open.
+            // The machine is built for each request, so a file it sent to would be left open, what is sent into a
+            // serial port would go nowhere, and a terminal would show nothing.
             if (device is IOutputDevice)
             {
-                throw new ArgumentException($"{device.Info.Name} sends to a file only while the machine runs.");
+                throw new ArgumentException(action switch
+                {
+                    "send" or "stopSending" => $"{device.Info.Name} takes what is sent only while the machine runs.",
+                    "watch" => $"{device.Info.Name} shows what it sends only while the machine runs.",
+                    _ => $"{device.Info.Name} sends to a file only while the machine runs."
+                });
             }
 
             JsonObject? answer = MediaActions.Device(device, action, arguments, (what, with) => target.DeviceAction(device, what, with));

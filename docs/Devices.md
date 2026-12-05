@@ -20,6 +20,7 @@ without side effects, so a debugger can show it at any time, even mid-instructio
 | `ITapeDrive` | A tape drive. Its `Transport` gives the motor, the mode (stopped, playing or recording), and the bytes played or recorded and the tape's length. |
 | `IBlockStorage` | Storage addressed by block, with its `BlockCount` and the `LastBlock` the machine read or wrote. |
 | `IOutputDevice` | A printer or serial port, whose bytes go to a file the host names: what it holds, `Held`, sent while there was no file to take it, and the bytes `Written` to the file it has. Its `Media` is that file, null without one. |
+| `ISerialInput` | The far end of a serial port's line, which the host sends into: the characters `Pending`, a `Refusal` when the port cannot take any as it is set up, `Send` and `Clear`. An `OutputDevice` serial port the host can send into has one as its `Input`, whose `Refusal` says when the port, as set up, can take none (the Color Computer's serial I/O port always has one, refused on a printer's cable); `SerialSender` is the shared one, which paces characters at the port's rate. |
 
 Inserting media belongs to the concrete devices, since the image formats are the machine's own:
 `FloppyDrive.Insert(FloppyDisk, label, format)`, `Trs80CassetteDrive.Play` and `Record`, and
@@ -55,7 +56,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | Apple II | Retrocore Block Controller | `blockController` | Retrocore's own ProDOS block device card, which a launch installs in slot 7 with a `.po`, `.hdv` or `.2mg` `diskImage` (unless `diskController: "diskII"`, or `diskBootRom` with no `diskController`, asks for the Disk II), or empty with `diskController: "blockController"` and no `diskImage` or `dos`. Its disk can be inserted (`.po`, `.hdv` or `.2mg`, up to 65535 blocks) and ejected while the machine runs, and loads with its lock as the [default lock](#the-default-lock) says; the machine writes it in memory and it saves (to its image, or as `.po`, `.hdv` or `.2mg`). The lock refuses writes at once (ProDOS's write-protected error, $2B), and the slot ROM's capability byte follows it at once. An empty slot answers $2F, device off-line, and a boot from it goes on with the startup scan ([Apple2.md](Apple2.md)). A block command shows as reading or writing for a thirtieth of a second. |
 | Model I (with the Expansion Interface), III, 4, II, Kaypro II | Printer | `printer` | The parallel printer port: the bytes the machine prints go to the file **Record** names (`.txt` or `.prn`), as they come. With no file they are held, none dropped, and go into the next file named first. A reset leaves them; ejecting closes the file. |
 | Model II, Kaypro II | Serial ports | `serialA`, `serialB` (Model II); `serial` (Kaypro II, channel A) | What the SIO's channels send, to a file as the printer's are (`.txt` or `.bin`). The Kaypro's channel B is its keyboard, not a port. Nothing is received yet. |
-| CoCo | Serial I/O, RS-232 Pak | `serial`; `rs232` (with `rs232Pak`) | What the serial I/O port sends bit by bit on PIA 1's PA1, read at the launch's `serialBaud` (600 by default, as `PRINT #-2` starts), and what the RS-232 Pak's 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). Nothing is received from the host yet; see [Coco.md](Coco.md#serial-ports). |
+| CoCo | Serial I/O, RS-232 Pak | `serial`; `rs232` (with `rs232Pak`) | What the serial I/O port sends bit by bit on PIA 1's PA1, read at the launch's `serialBaud` (600 by default, as `PRINT #-2` starts), and what the RS-232 Pak's 6551 sends at its programmed rate, to a file as the printer's are (`.txt` or `.bin`). Both take what the host **sends**: text or a file, into PB0 on a line's cable (`serialCable` `line`) at `serialBaud`, or into the 6551 at its rate; see [Coco.md](Coco.md#serial-ports). |
 
 ## Media speed
 
@@ -127,7 +128,9 @@ An explicit new setting wins. Project boot remains unpaced unless Normal is sele
 
 A tape drive has `transport` (`motor`, `mode`, `position`, `length`) instead of `head`, and block storage has
 `blocks` (`count`, `last`). A printer (`kind` `printer`) or serial port (`serialPort`) has `output` (`held`, the bytes
-waiting for a file, and `written`, those written to the one it has); its `media` is the file, null without one.
+waiting for a file, and `written`, those written to the one it has); its `media` is the file, null without one. A
+serial port with an input also has the `send` operation and `input` (`pending`, the characters waiting to go, and
+`refusal`, why it can take none as it is set up, so a `send` is refused, or null).
 
 Where a drive can tell, its `media` also has `contents`, what the media holds, and `warning`, why the machine
 cannot read it. The TRS-80 cassettes give both, for a tape recorded for the other Level's ROM; the Drives view marks
@@ -223,6 +226,11 @@ exists is reported in the Debug Console and skipped.
 { "id": "disk2", "action": "eject", "discard": true }
 { "id": "printer", "action": "record", "path": "listing.txt" }
 { "id": "printer", "action": "eject" }
+{ "id": "rs232", "action": "send", "text": "ATDT5551234\n" }
+{ "id": "rs232", "action": "send", "path": "message.txt", "asText": true }
+{ "id": "serial", "action": "send", "path": "program.bin" }
+{ "id": "rs232", "action": "stopSending" }
+{ "id": "rs232", "action": "watch", "watching": true }
 ```
 
 An action the device does not support is an error.
@@ -238,6 +246,21 @@ console says a file that could not be written and bytes held for no file, as the
 the warning on the device's row, and says the same things in a notification when it replaces the machine (stopping,
 restarting, switching or changing a setting); closing the window closes the files without a word. Off the machine a
 printer cannot be given a file, as there is nothing to send to it.
+
+A serial port's `send` queues characters for the machine to receive, after any already waiting, and answers `sent`, how
+many were queued, `skipped`, characters left out, and `pending`, how many now wait, beside the devices. `text` is typed
+or pasted text: CR LF, LF and CR each go as one CR, as a terminal's RETURN sends, and characters past `$FF` have no
+byte and are left out. A file at `path` goes as its bytes, or with `asText` as text, Latin-1, the same way; a file of
+more than a megabyte is refused. The characters go at the port's line rate as the machine runs, as the line at the far
+end would deliver them; how a port paces them is its machine's ([Coco.md](Coco.md#serial-ports) for the Color
+Computer's). `stopSending` forgets those not yet sent. A port that cannot take characters as it is set up refuses a
+`send` with its `refusal`. Off the machine a serial port takes nothing, as there is no machine to receive it.
+
+A serial port's `watch` with `watching` true has the host send what the port sends as `retro/serial` events, as a
+terminal shows it, beside its file or what it holds: `{ "id": "rs232", "data": "UkVBRFkN" }`, the bytes in base64,
+those sent since the last, as the frames run and when the machine stops. Up to 64 KB wait between events; past that,
+bytes are left out of the events, not the file. `watching` false stops them. Any serial port can be watched, whether
+or not it has an input.
 
 A recording is a changed tape. The recorders without keys (the Apple-1's, the TRS-80s', the Model 100's, the Color
 Computer's and the Altair's) write the recording's file blank when `record` starts, so the file is the tape's image: the

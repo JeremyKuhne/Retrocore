@@ -40,7 +40,7 @@ namespace Retrocore.Machines.Coco;
 ///   the other end's settings would; characters waiting to be sent stay waiting.
 ///  </para>
 /// </remarks>
-public sealed class CocoSerialPort : ISerialLine
+public sealed class CocoSerialPort : ISerialLine, ISerialInput
 {
     /// <summary>
     ///  The baud rate the port starts at, Color BASIC's from power on.
@@ -65,7 +65,11 @@ public sealed class CocoSerialPort : ISerialLine
     /// <summary>
     ///  Creates the port with a printer's cable at 600 baud.
     /// </summary>
-    public CocoSerialPort() => BaudRate = DefaultBaudRate;
+    public CocoSerialPort()
+    {
+        BaudRate = DefaultBaudRate;
+        Device.Input = this;
+    }
 
     /// <summary>
     ///  Gets the port's output, which the host sends to a file.
@@ -129,6 +133,17 @@ public sealed class CocoSerialPort : ISerialLine
     public bool CanReceive => Cable == CocoSerialCable.Line && !_sending && _incoming.Count == 0;
 
     /// <summary>
+    ///  Gets the number of characters waiting to be sent to PB0.
+    /// </summary>
+    public int Pending => _incoming.Count;
+
+    /// <inheritdoc/>
+    public string? Refusal => Cable == CocoSerialCable.Line
+        ? null
+        : "The serial I/O port has a printer's cable, which carries no data to the machine: "
+            + "launch with serialCable \"line\".";
+
+    /// <summary>
     ///  Sends a character to PB0 on a line's cable, after any already waiting; a printer's cable has no data to
     ///  carry, so it is dropped.
     /// </summary>
@@ -137,6 +152,23 @@ public sealed class CocoSerialPort : ISerialLine
     {
         if (Cable == CocoSerialCable.Line) { _incoming.Enqueue(value); }
     }
+
+    /// <summary>
+    ///  Sends characters to PB0 on a line's cable, after any already waiting, one after another at
+    ///  <see cref="BaudRate"/>, as a line without flow control would: a program that does not keep up loses them.
+    /// </summary>
+    /// <param name="values">The characters.</param>
+    /// <exception cref="InvalidOperationException">The cable is a printer's (<see cref="Refusal"/>).</exception>
+    public void Send(ReadOnlySpan<byte> values)
+    {
+        if (Refusal is { } refusal) { throw new InvalidOperationException(refusal); }
+        foreach (byte value in values) { _incoming.Enqueue(value); }
+    }
+
+    /// <summary>
+    ///  Forgets the characters waiting to be sent to PB0; one on the line goes on.
+    /// </summary>
+    public void Clear() => _incoming.Clear();
 
     /// <summary>
     ///  Advances the port to a time: samples PA1 for the receiver, and moves PB0 through what is being sent.

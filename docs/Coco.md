@@ -231,8 +231,21 @@ least 512 bytes from BASIC's string space, keeps eight text pages of 512 bytes f
 can ask for, send or show a page, and prints what it receives through the serial I/O port. Its BASIC transfers go
 through BASIC's console hooks and a reset, so BASIC starts warm and types LLIST, or takes what arrives as typing.
 
-Neither port takes characters from the host yet: the port's and the pak's `Receive` deliver them, as the tests do, but
-the debug protocol has no way to send them.
+Both ports take characters from the host: `retro/device`'s `send`, with text or a file
+([Devices.md](Devices.md#the-debug-protocol)), queues them at the far end of the port's line. In the extension, a port's
+**Open Serial Terminal** (its row in the Drives view, or the Command Palette) opens a VS Code terminal on it: what is
+typed or pasted goes in, Enter as CR, and what the port sends shows; **Send File...** sends a file. From the Command
+Palette it opens the one port that takes typing, such as the RS-232 Pak's when the serial I/O port is on a printer's
+cable, or asks, listing the ports that take typing first, the pak first among them. The serial I/O port takes them only
+on a line's cable (`serialCable` `line`); on a printer's, which carries nothing to PB0, a send is refused. It sends them
+to PB0 one after another at `serialBaud`, as a line without flow control would, so a program that does not keep up loses
+them, as on the real machine. The pak's far end ([`SerialSender`](../src/Retrocore.Machines.Chips/SerialSender.cs),
+shared with the Altair's terminal) gives the 6551 each character a character time after the last, at the rate and format
+the ACIA is programmed for, and only once its receive register is empty, as a line with flow control would: what the
+host sends waits until a program turns the receiver on, and the terminal never overruns, even at 19200 baud. A reset
+leaves what waits at either far end, as the button does not reach the other end of a cable. Neither port's carrier
+detect needs driving: the pak's DCD and DSR are held active, and nothing in Color BASIC or the pak's ROM reads PIA 1's
+CA1.
 
 ## ROMs
 
@@ -356,14 +369,15 @@ so that one does not stop as an error; the program stops at the prompt after it.
 | `CocoTimingTests` | Slow, fast and address-dependent machine time, mixed-speed field boundaries, audio rate, and debugger pacing without changing CPU cycle counts. |
 | `CocoPeripheralTests` | A cassette round trip, joysticks, sound and a ROM pack. |
 | `CocoWaveTapeTests` | Recordings made from known `.cas` tapes, as sine waves at 11-48 kHz, 8 and 16 bits, mono and stereo, loading through CLOADM and CLOAD on a CoCo 2 and 3; speed, wander, DC offset, noise, inversion and low volume; the motor; converting both ways; and the debug host inserting, saving and recording `.wav`. |
-| `CocoSerialTests` | The serial I/O port bit by bit, the RS-232 Pak's ACIA, CART and RESET, its ROM's place in the cartridge slot, its terminal started by `EXEC &HC000`, sending and receiving, its ROM built from the source when the dump is missing, and the debugger mapping it to `Rs232Pak.asm`. |
+| `CocoSerialTests` | The serial I/O port bit by bit, the RS-232 Pak's ACIA, CART and RESET, its ROM's place in the cartridge slot, its terminal started by `EXEC &HC000`, sending and receiving, what the host sends reaching the terminal at 300 and 19200 baud and a 6809 loop on the serial I/O port, its ROM built from the source when the dump is missing, and the debugger mapping it to `Rs232Pak.asm`. |
+| `SerialInputProtocolTests` | `retro/device`'s `send`, `stopSending` and `watch` on both ports: text and its line endings, files as bytes and as text, characters left out, what waits and drains, the printer's cable refusing, and a 6809 program's output through the pak as `retro/serial` events, echoing what the host sends. |
 | `CocoDiskTests` | DSKINI, SAVE, DIR and LOAD on a CoCo 2 and 3, and JVC images. |
 | `FloppyMediaSaveTests` | Floppy writes counted; DMK holding every kind of sector; what JV1, JV3 and JVC list as lost; a JVC header kept; saving through the host; and Disk BASIC's SAVE saved as JVC and DMK, pinned by digest, loading and running again. |
 | `BasicConformanceTests`, `BasicTokenizerTests` | Color BASIC lines typed on a CoCo 2, and Super Extended BASIC lines on a CoCo 3, from the SDK's sources are stored as the library tokenizes them, with and without Disk BASIC; the keyword tables match the three ROMs' and `Coco3.asm`'s. |
 | `CocoBasicThreadTests` | The CoCo 3's BASIC thread: statement starts in its ROM's copy in RAM, errors ON ERR takes, ON ERR and ON BRK turned off at the prompt, and ?HR ERROR. |
 | `CocoRomSourceTests` | The Color, Extended and Disk BASIC sources, the CoCo 3's ROM and the RS-232 Pak's, by digest for each version and against the dumps, and machines booting from them, saving and loading a program on disk, and the CoCo 3 drawing on its hi-res screen. |
 | `CocoOracleTests` (Conformance) | The same keystrokes on our machine and on MAME, through [`tools/Trs80Oracle.lua`](../tools/Trs80Oracle.lua): screens and programs on the CoCo 2, 2B and 3, the CoCo 3's timer and border interrupts counted in a field (inconclusive with MAME 0.289 and older, whose GIME field is 262 lines), and a Disk BASIC SAVE's disk image byte for byte. |
-| [`tools/Test-CocoDap.mjs`](../tools/Test-CocoDap.mjs) | The debugger end to end: stepping from the sample into `ColorBasic.asm` and through the console out hook into `ExtendedBasic.asm`, or with a disk into `DiskBasic.asm`, and on a CoCo 3 into its `ColorBasic.asm` and on into a patch in `Coco3.asm`, which then switches to 80 columns, and Color BASIC files on the BASIC thread (stepping, a GOSUB's frame, variables and loops, STOP and CONT, the program as text, stepping to an ELSE and Set Next Statement), and on a CoCo 3's Super Extended BASIC (WIDTH 40, stepping, a GOSUB's frame, variables, and errors ON ERR takes and does not); then Disk BASIC saving and listing a program, a breakpoint in the sample with its call stack and step out, and the CoCo 3 at 80 columns, on the dumps when they are there and otherwise on the sources. |
+| [`tools/Test-CocoDap.mjs`](../tools/Test-CocoDap.mjs) | The debugger end to end: stepping from the sample into `ColorBasic.asm` and through the console out hook into `ExtendedBasic.asm`, or with a disk into `DiskBasic.asm`, and on a CoCo 3 into its `ColorBasic.asm` and on into a patch in `Coco3.asm`, which then switches to 80 columns, and Color BASIC files on the BASIC thread (stepping, a GOSUB's frame, variables and loops, STOP and CONT, the program as text, stepping to an ELSE and Set Next Statement), and on a CoCo 3's Super Extended BASIC (WIDTH 40, stepping, a GOSUB's frame, variables, and errors ON ERR takes and does not); then Disk BASIC saving and listing a program, a breakpoint in the sample with its call stack and step out, text sent into the RS-232 Pak's terminal (`EXEC &HC000`) and into a 6809 loop on the serial I/O port, and the CoCo 3 at 80 columns, on the dumps when they are there and otherwise on the sources. |
 
 The machine, disk, video and peripheral tests and the DAP script run on the dumps when they are there and otherwise
 on the ROMs built from the sources, so they need nothing external. Only the comparisons with the dumps and with MAME

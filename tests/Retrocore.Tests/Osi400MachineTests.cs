@@ -49,7 +49,7 @@ public sealed class Osi400MachineTests
     [TestMethod]
     public void AciaAnswersFCxxWithA0SelectingTheRegister()
     {
-        Osi400Machine machine = Blank6502();
+        Osi400M6502Machine machine = Blank6502();
         Osi400Bus bus = machine.Bus;
         bus.Area(0xFC00).Should().Be(Osi400MemoryArea.Acia);
         bus.Area(0xFCFF).Should().Be(Osi400MemoryArea.Acia);
@@ -83,7 +83,7 @@ public sealed class Osi400MachineTests
         second[0xFC] = 0x34;
         second[0xFD] = 0x12;
 
-        Osi400Bus one = new Osi400Machine(new(), new(first)).Bus;
+        Osi400Bus one = new Osi400M6502Machine(new(), new(first)).Bus;
         one.Area(0xFF10).Should().Be(Osi400MemoryArea.Prom);
         one.Read(0xFF10).Should().Be(0x11);
         one.Write(0xFE10, 0x00);
@@ -92,7 +92,7 @@ public sealed class Osi400MachineTests
         Osi400Roms roms = new(first, second);
         first[0x10] = 0;
         second[0x10] = 0;
-        Osi400Machine machine = new(new(), roms);
+        Osi400M6502Machine machine = new(new(), roms);
         machine.Bus.Area(0xFE10).Should().Be(Osi400MemoryArea.Prom);
         machine.Bus.Area(0xFF10).Should().Be(Osi400MemoryArea.SecondProm);
         machine.Bus.Read(0xFE10).Should().Be(0x11);
@@ -112,7 +112,7 @@ public sealed class Osi400MachineTests
     [TestMethod]
     public void OptionalPiaAnswersFDxxAndResetsWithTheCpu()
     {
-        Osi400Machine machine = Blank6502(new() { Pia = true });
+        Osi400M6502Machine machine = Blank6502(new() { Pia = true });
         Pia6821 pia = machine.Bus.Pia ?? throw new InvalidOperationException("The PIA isn't fitted.");
         machine.Bus.Area(0xFD00).Should().Be(Osi400MemoryArea.Pia);
         machine.Bus.Area(0xFDFF).Should().Be(Osi400MemoryArea.Pia);
@@ -135,7 +135,7 @@ public sealed class Osi400MachineTests
     [TestMethod]
     public void MachineNeverDrivesTheCpuIrq()
     {
-        Osi400Machine machine = Blank6502(new() { Pia = true });
+        Osi400M6502Machine machine = Blank6502(new() { Pia = true });
         AssertInterfaceInterrupts(machine.Bus);
         machine.Run(10);
         machine.Processor.Signals.Should().NotHaveFlag(ProcessorSignals.InterruptRequest);
@@ -158,7 +158,7 @@ public sealed class Osi400MachineTests
     [TestMethod]
     public void Monitor65ALoadsDumpsAndRunsThroughTheTerminal()
     {
-        Osi400Machine machine = new(new(), new(OsiRomSourceTests.Build("Monitor65A.asm", "Mos6502", 0xFE00)));
+        Osi400M6502Machine machine = new(new(), new(OsiRomSourceTests.Build("Monitor65A.asm", "Mos6502", 0xFE00)));
         Settle(machine);
         machine.Bus.Acia.Control.Should().Be(0xB1);
         machine.Terminal.CursorRow.Should().Be(1);
@@ -224,12 +224,23 @@ public sealed class Osi400MachineTests
     public void ConfigurationIsChecked()
     {
         byte[] prom = new byte[Osi400Roms.PromSize];
-        Action slow = () => _ = new Osi400Machine(new() { BaudRate = 0 }, new(prom));
+        Action slow = () => _ = new Osi400M6502Machine(new() { BaudRate = 0 }, new(prom));
         Action fast = () => _ = new Osi400M6800Machine(new() { BaudRate = 9601 }, new(prom));
         slow.Should().Throw<ArgumentOutOfRangeException>();
         fast.Should().Throw<ArgumentOutOfRangeException>();
 
-        new Osi400Machine(new() { BaudRate = 300 }, new(prom)).Bus.Acia.CyclesPerCharacter.Should().Be(36_666);
+        new Osi400M6502Machine(new() { BaudRate = 300 }, new(prom)).Bus.Acia.CyclesPerCharacter.Should().Be(36_666);
+    }
+
+    /// <summary>
+    ///  Each machine is named by its CPU.
+    /// </summary>
+    [TestMethod]
+    public void MachinesAreNamedByTheirCpu()
+    {
+        byte[] prom = new byte[Osi400Roms.PromSize];
+        ((IMachine)new Osi400M6502Machine(new(), new(prom))).Id.Should().Be("osi400-6502");
+        ((IMachine)new Osi400M6800Machine(new(), new(prom))).Id.Should().Be("osi400-6800");
     }
 
     /// <summary>
@@ -238,7 +249,7 @@ public sealed class Osi400MachineTests
     [TestMethod]
     public void KeysAreAsciiAndPendingUntilRead()
     {
-        Osi400Machine machine = Blank6502();
+        Osi400M6502Machine machine = Blank6502();
         IKeyboard keyboard = machine;
         keyboard.Type(0x80).Should().BeFalse();
         keyboard.Type('x').Should().BeTrue();
@@ -289,7 +300,7 @@ public sealed class Osi400MachineTests
         pia.InterruptA.Should().BeTrue();
     }
 
-    private static Osi400Machine Blank6502(Osi400Configuration? configuration = null) =>
+    private static Osi400M6502Machine Blank6502(Osi400Configuration? configuration = null) =>
         new(configuration ?? new(), new(new byte[Osi400Roms.PromSize]));
 
     // Runs until the monitor has set up the ACIA and is waiting for a key.

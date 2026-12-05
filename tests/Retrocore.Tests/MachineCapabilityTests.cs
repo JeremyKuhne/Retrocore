@@ -63,7 +63,7 @@ public class MachineCapabilityTests
             CocoRoms.ForCoco12(new byte[CocoRoms.BasicSize], new byte[CocoRoms.BasicSize])),
         ["kaypro2"] = () => new KayproMachine(
             new KayproRoms(new byte[KayproRoms.MonitorSize], new byte[KayproRoms.CharacterGeneratorSize])),
-        ["osi400"] = () => new Osi400Machine(new Osi400Configuration(), new Osi400Roms(new byte[Osi400Roms.PromSize])),
+        ["osi400-6502"] = () => new Osi400M6502Machine(new Osi400Configuration(), new Osi400Roms(new byte[Osi400Roms.PromSize])),
         ["osi400-6800"] = () => Osi400M6800(),
         ["pet"] = () => new PetMachine(new PetRoms(new byte[0x7000], new byte[0x800])),
         ["trs80-model1"] = () => new Trs80Machine(

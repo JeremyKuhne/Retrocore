@@ -3,43 +3,38 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu;
-using Retrocore.Cpu.M6502;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Machines.Osi;
 
 /// <summary>
-///  A caller-clocked Ohio Scientific Model 400 Superboard with a 6502: OSI's 412A, sold with the 65A serial monitor
-///  as the 414A kit.
+///  A caller-clocked Ohio Scientific Model 400 Superboard: the board both CPUs share, with its RAM, ACIA, optional PIA
+///  and PROMs, and the serial terminal on the ACIA. <see cref="Osi400M6502Machine"/> and
+///  <see cref="Osi400M6800Machine"/> add the CPU.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The 6502 takes its reset vector from <c>$FFFC</c>, which the PROM at <c>$FE00</c> supplies from its last six
-///   bytes when it answers <c>$FF00</c> too. The terminal is an ASCII serial terminal on the ACIA. See
-///   <see cref="Osi400Bus"/> for the decoding.
+///   See <see cref="Osi400Bus"/> for the decoding.
 ///  </para>
 /// </remarks>
-public sealed class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
+public abstract class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle, IKeyboard, IMemoryInspection
 {
     private static readonly string[] s_memoryAreas = Enum.GetNames<Osi400MemoryArea>();
 
     /// <summary>
-    ///  Builds a machine and starts its reset.
+    ///  Builds the board; the CPU's class then builds the CPU and calls <see cref="Start"/>.
     /// </summary>
     /// <param name="configuration">The baud rate and whether the PIA is fitted.</param>
     /// <param name="roms">The PROMs.</param>
     /// <exception cref="ArgumentException">The configuration is invalid.</exception>
-    public Osi400Machine(Osi400Configuration configuration, Osi400Roms roms)
+    private protected Osi400Machine(Osi400Configuration configuration, Osi400Roms roms)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(roms);
         configuration.Validate();
         Configuration = configuration;
         Bus = new(configuration, roms);
-        Processor = new(Bus, ProcessorVariant.Mos6502);
-        if (Bus.Pia is { } pia) { pia.CycleCount = () => Processor.CycleCount; }
-        Processor.Reset();
     }
 
     /// <summary>
@@ -53,11 +48,6 @@ public sealed class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle, 
     public Osi400Bus Bus { get; }
 
     /// <summary>
-    ///  Gets the 6502.
-    /// </summary>
-    public Processor<Osi400Bus> Processor { get; }
-
-    /// <summary>
     ///  Gets the serial terminal.
     /// </summary>
     public SerialTerminal Terminal => Bus.Terminal;
@@ -66,7 +56,27 @@ public sealed class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle, 
     public IReadOnlyList<IDevice> Devices => [];
 
     /// <inheritdoc/>
-    public ProcessorCycle LastCycle => Processor.LastCycle;
+    public abstract ProcessorCycle LastCycle { get; }
+
+    /// <summary>
+    ///  Gets the CPU cycles run.
+    /// </summary>
+    private protected abstract ulong CycleCount { get; }
+
+    /// <summary>
+    ///  Gets the CPU's view for the debugger.
+    /// </summary>
+    private protected abstract ICpuDebugView Cpu { get; }
+
+    /// <summary>
+    ///  Gets the address the CPU's reset vector holds, in the CPU's byte order.
+    /// </summary>
+    private protected abstract int ResetEntry { get; }
+
+    /// <summary>
+    ///  Gets the machine's identifier.
+    /// </summary>
+    private protected abstract string Id { get; }
 
     /// <summary>
     ///  RESET, the board's only control: resets the CPU and a fitted PIA, and drops the keys typed that the terminal
@@ -75,13 +85,13 @@ public sealed class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle, 
     public void Reset()
     {
         Bus.Reset();
-        Processor.Reset();
+        ResetProcessor();
     }
 
     /// <inheritdoc/>
     public void StepCycle()
     {
-        Processor.StepCycle();
+        StepProcessor();
         Bus.Tick();
     }
 
@@ -94,43 +104,41 @@ public sealed class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle, 
         for (ulong index = 0; index < cycles; index++) { StepCycle(); }
     }
 
+    /// <inheritdoc/>
+    public abstract ProcessorExecutionResult StepInstruction(int maximumCycles);
+
     /// <summary>
-    ///  Finishes the current instruction, or runs one, within a cycle limit.
+    ///  Connects the PIA to the CPU's cycle count and starts the CPU's reset, once the CPU's class has built it.
     /// </summary>
-    /// <param name="maximumCycles">The most cycles to run.</param>
-    /// <returns>Why it stopped and the cycles it ran.</returns>
-    public ProcessorExecutionResult StepInstruction(int maximumCycles = 32)
+    private protected void Start()
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCycles);
-        ulong start = Processor.CycleCount;
-        bool instruction = Processor.CurrentOpCode is not null;
-        for (int index = 0; index < maximumCycles; index++)
-        {
-            StepCycle();
-            instruction |= Processor.FetchedOpcode;
-            if (Processor.Status != ProcessorExecutionStatus.Running)
-            {
-                return new()
-                {
-                    Stop = ProcessorExecutionResult.StopFor(Processor.Status, StepStop.InstructionRetired),
-                    Cycles = Processor.CycleCount - start
-                };
-            }
-
-            if (instruction && Processor.IsInstructionBoundary)
-            {
-                return new() { Stop = StepStop.InstructionRetired, Cycles = Processor.CycleCount - start };
-            }
-        }
-
-        return new() { Stop = StepStop.BudgetExhausted, Cycles = Processor.CycleCount - start };
+        if (Bus.Pia is { } pia) { pia.CycleCount = () => CycleCount; }
+        ResetProcessor();
     }
 
-    /// <inheritdoc/>
-    string IMachine.Id => "osi400";
+    /// <summary>
+    ///  Runs the CPU one cycle.
+    /// </summary>
+    private protected abstract void StepProcessor();
+
+    /// <summary>
+    ///  Starts the CPU's reset.
+    /// </summary>
+    private protected abstract void ResetProcessor();
+
+    private static MemoryKind Kind(Osi400MemoryArea area) => area switch
+    {
+        Osi400MemoryArea.Ram => MemoryKind.Ram,
+        Osi400MemoryArea.Acia or Osi400MemoryArea.Pia => MemoryKind.Io,
+        Osi400MemoryArea.Prom or Osi400MemoryArea.SecondProm => MemoryKind.Rom,
+        _ => MemoryKind.None
+    };
 
     /// <inheritdoc/>
-    ICpuDebugView IMachine.Cpu => Processor;
+    string IMachine.Id => Id;
+
+    /// <inheritdoc/>
+    ICpuDebugView IMachine.Cpu => Cpu;
 
     /// <inheritdoc/>
     IVideoSource IMachine.Video => Terminal;
@@ -145,13 +153,13 @@ public sealed class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle, 
     int IMachine.MemoryArea(ushort address) => (int)Bus.Area(address);
 
     /// <inheritdoc/>
-    MemoryKind IMachine.AreaKind(int area) => Osi400Machines.Kind((Osi400MemoryArea)area);
+    MemoryKind IMachine.AreaKind(int area) => Kind((Osi400MemoryArea)area);
 
     /// <inheritdoc/>
     void IMachine.QueueKey(byte code) => Terminal.Type(code);
 
     /// <inheritdoc/>
-    ulong IMachineClock.Ticks => Processor.CycleCount;
+    ulong IMachineClock.Ticks => CycleCount;
 
     /// <inheritdoc/>
     ClockRate IMachineClock.TicksPerSecond => ClockRate.FromHertz(Osi400Timing.ClockHertz);
@@ -173,17 +181,21 @@ public sealed class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle, 
     }
 
     /// <inheritdoc/>
-    bool IMachineLifecycle.AtResetEntry =>
-        IMachineLifecycle.AtEntry(Processor, Bus.Peek(0xFFFC) | (Bus.Peek(0xFFFD) << 8));
+    bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Cpu, ResetEntry);
 
     /// <inheritdoc/>
     int IKeyboard.MaximumCode => 0x7F;
 
     /// <inheritdoc/>
-    bool IKeyboard.Type(int code) => Osi400Machines.Type(Bus, code);
+    bool IKeyboard.Type(int code)
+    {
+        if (code is < 0 or > 0x7F) { return false; }
+        Terminal.Type((byte)code);
+        return true;
+    }
 
     /// <inheritdoc/>
-    int? IKeyboard.Pending => Osi400Machines.Pending(Bus);
+    int? IKeyboard.Pending => Terminal.PendingKeys + ((Bus.Acia.Status & Acia6850.ReceiveFull) != 0 ? 1 : 0);
 
     /// <inheritdoc/>
     Enum IMemoryInspection.ReadArea(ushort address) => Bus.Area(address);
@@ -192,11 +204,10 @@ public sealed class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle, 
     Enum IMemoryInspection.WriteArea(ushort address) => Bus.Area(address);
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindAt(ushort address) => Osi400Machines.Kind(Bus.Area(address));
+    MemoryKind IMemoryInspection.KindAt(ushort address) => Kind(Bus.Area(address));
 
     /// <inheritdoc/>
-    MemoryKind IMemoryInspection.KindOf(Enum area) =>
-        area is Osi400MemoryArea typed ? Osi400Machines.Kind(typed) : MemoryKind.None;
+    MemoryKind IMemoryInspection.KindOf(Enum area) => area is Osi400MemoryArea typed ? Kind(typed) : MemoryKind.None;
 
     /// <inheritdoc/>
     bool IMemoryInspection.IsVideo(Enum area) => false;
@@ -205,5 +216,9 @@ public sealed class Osi400Machine : IMachine, IMachineClock, IMachineLifecycle, 
     bool IMemoryInspection.CanPoke(ushort address) => Bus.Area(address) == Osi400MemoryArea.Ram;
 
     /// <inheritdoc/>
-    void IMemoryInspection.Poke(ushort address, byte value) => Osi400Machines.Poke(Bus, address, value);
+    void IMemoryInspection.Poke(ushort address, byte value)
+    {
+        if (Bus.Area(address) != Osi400MemoryArea.Ram) { throw new ArgumentException($"${address:X4} is not RAM."); }
+        Bus.Write(address, value);
+    }
 }

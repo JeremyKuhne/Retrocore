@@ -99,7 +99,8 @@ The loops differ in a few ways, which the stop kinds don't hide:
   `BudgetExhausted`.
 - **Default budgets**: the 6502 core takes 16 cycles and the other cores 64. Among the machines, the Apple-1, Apple II,
   Apple III, PET, VIC-20, BBC, Altair, Model 100 and 6502 Model 400 take 32, the C64 96, the CoCo, Kaypro, TRS-80
-  Models I, II and III and 6800 Model 400 64, and the Atari 512 CPU cycles, as `WSYNC` can hold an instruction for more than a line.
+  Models I, II and III and 6800 Model 400 64, and the Atari 512 CPU cycles, as `WSYNC` can hold an instruction for
+  more than a line.
 
 Each loop is the machine's own, as its order of chips and lines is. They share only the stop policy:
 `ProcessorExecutionResult.StopFor` names a waiting or stopped status, and `ProcessorExecutionResult.SequenceStop`
@@ -131,6 +132,7 @@ Each row comes from the machine's `StepCycle` and the bus's `Tick`, `Read` and `
 - [`Apple1Machine`](../src/Retrocore.Machines.Apple1/Apple1Machine.cs) and
   [`Apple1Bus`](../src/Retrocore.Machines.Apple1/Apple1Bus.cs).
 - [`Osi400Machine`](../src/Retrocore.Machines.Osi/Osi400Machine.cs),
+  [`Osi400M6502Machine`](../src/Retrocore.Machines.Osi/Osi400M6502Machine.cs),
   [`Osi400M6800Machine`](../src/Retrocore.Machines.Osi/Osi400M6800Machine.cs) and
   [`Osi400Bus`](../src/Retrocore.Machines.Osi/Osi400Bus.cs).
 - The 6502's held cycles: [`Processor`](../src/Retrocore.Cpu.M6502/Processor.cs).

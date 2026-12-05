@@ -201,6 +201,31 @@ public class DebugCallStackTests
     }
 
     /// <summary>
+    ///  Arithmetic that unwinds past the active call still discards that call.
+    /// </summary>
+    /// <param name="nested">Whether an outer caller remains on the stack.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AccumulatorArithmeticCanDiscardTheActiveCaller(bool nested)
+    {
+        Apple2Machine machine = Create();
+        Load(machine, address: 0x2000, [0x20, 0x00, 0x21]);
+        if (nested) { Load(machine, address: 0x2100, [0x20, 0x00, 0x22]); }
+        Load(machine, address: nested ? (ushort)0x2200 : (ushort)0x2100, [0xBA, 0x8A, 0x18, 0x69, 0x02, 0xAA, 0x9A]);
+        DebugCallStack stack = new(machine.Bus);
+        Advance(machine, stack);
+        if (nested) { Advance(machine, stack); }
+        var target = stack.TrackedReturnTarget() ?? throw new AssertFailedException("Expected a tracked caller.");
+        ulong identity = target.Identity;
+        ulong resets = stack.ResetCount;
+        for (int step = 0; step < 6; step++) { Advance(machine, stack); }
+        stack.HasReturnTarget(identity).Should().BeFalse();
+        stack.ResetCount.Should().Be(resets + 1);
+        stack.Depth().Should().Be(nested ? 1 : 0);
+    }
+
+    /// <summary>
     ///  Verifies stale frames are removed when their return bytes are overwritten.
     /// </summary>
     [TestMethod]

@@ -252,7 +252,14 @@ internal sealed class DebugCallStack : IDebugCallStack
                 || _opcode is 0xE1 or 0xE5 or 0xE9 or 0xEB or 0xED or 0xF1 or 0xF2 or 0xF5 or 0xF9 or 0xFD
                 || _opcode is 0x1A or 0x3A))
         {
-            _accumulatorDepth -= unchecked((sbyte)(after.Accumulator - _beforeInstruction.Accumulator));
+            int change = unchecked((sbyte)(after.Accumulator - _beforeInstruction.Accumulator));
+            int depth = _accumulatorDepth - change;
+            bool subtraction = _opcode is 0xE1 or 0xE5 or 0xE9 or 0xEB or 0xED or 0xF1 or 0xF2 or 0xF5 or 0xF9 or 0xFD;
+            bool ambiguous = _opcode is not (0x1A or 0x3A) && (subtraction ? change > 0 : change < 0);
+            // The byte result has two possible depths; prefer the one within the current call's stack page.
+            int alternative = depth + (change < 0 ? -256 : 256);
+            if (ambiguous && !WithinTopCall(depth) && WithinTopCall(alternative)) { depth = alternative; }
+            _accumulatorDepth = depth;
         }
         else if (after.Accumulator != _beforeInstruction.Accumulator)
         {
@@ -327,6 +334,13 @@ internal sealed class DebugCallStack : IDebugCallStack
             _indexDepth = value.Depth;
             _indexPage = value.BasePage;
         }
+    }
+
+    private bool WithinTopCall(int depth)
+    {
+        if (_calls.Count == 0) { return false; }
+        var call = _calls[^1];
+        return call.Page == _accumulatorPage && depth >= call.Depth && depth - call.Depth < 256;
     }
 
     private bool MoveStack(byte after)

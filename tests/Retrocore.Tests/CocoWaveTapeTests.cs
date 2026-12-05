@@ -273,6 +273,45 @@ public class CocoWaveTapeTests
         bytes.Length.Should().BeGreaterThan(128 + 20);
     }
 
+    /// <summary>
+    ///  A recording saved as <c>.cas</c> is changed against it, so the journal keeps it; the next launch puts the
+    ///  recording back, changed and from the <c>.cas</c>, and saving it there again keeps it changed and kept, since a
+    ///  <c>.cas</c> never holds all of it.
+    /// </summary>
+    [TestMethod]
+    public void ARecordingSavedAsCasComesBackFromTheJournal()
+    {
+        string id = $"test-{Guid.NewGuid():N}";
+        CocoDebugTarget target = new(Boot(CocoModel.Coco2));
+        CocoCassetteDrive drive = target.BootDeck;
+        byte[] wave = Recording(Program(), new CocoWaveFaults());
+        string path = Path.Join(s_root, $"journal-{Guid.NewGuid():N}.wav");
+        File.WriteAllBytes(path, wave);
+        Act(target, drive, "insert", At(path));
+        string cas = Path.Join(s_root, $"journal-{Guid.NewGuid():N}.cas");
+        JsonObject accepted = Speaking(cas);
+        accepted["acceptLosses"] = true;
+        (Act(target, drive, "save", accepted)?.String("outcome")).Should().Be("saved");
+        (drive.Media?.Changed).Should().BeTrue();
+
+        RecoveryJournal journal = RecoveryJournal.Open(id, []) ?? throw new AssertFailedException("The journal is taken.");
+        journal.Commit(MediaActions.Journal(target.Devices, journal, whole: true), close: true);
+
+        CocoDebugTarget next = new(Boot(CocoModel.Coco2));
+        RecoveryJournal again = RecoveryJournal.Open(id, []) ?? throw new AssertFailedException("The journal is taken.");
+        MediaActions.Recover(next.Devices, again).Should().BeEmpty();
+        CocoCassetteDrive back = next.BootDeck;
+        (back.Recording ?? throw new AssertFailedException("No recording.")).Snapshot().Image.ToArray().Should().Equal(wave);
+        (back.Media?.Changed).Should().BeTrue();
+        (back.Media?.Label).Should().Be(cas);
+        (Act(next, back, "save", accepted)?.String("outcome")).Should().Be("saved");
+        File.ReadAllBytes(cas).Should().Equal(Program().Bytes);
+        again.Commit(MediaActions.Journal(next.Devices, again), close: true);
+        (back.Media?.Changed).Should().BeTrue();
+        (JsonNode.Parse(File.ReadAllText(Path.Join(RecoveryJournal.Root, id, "journal.json")))?["disks"]?.AsArray()).Should().ContainSingle();
+        Directory.Delete(Path.Join(RecoveryJournal.Root, id), recursive: true);
+    }
+
     private static CassetteImage Program() => new(CocoTape.Write("WAVE", 0x3000, s_program, 0x3000));
 
     private static void CloadmShouldRead(CocoMachine machine)

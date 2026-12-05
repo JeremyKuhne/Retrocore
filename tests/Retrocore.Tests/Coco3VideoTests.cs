@@ -712,7 +712,7 @@ public class Coco3VideoTests
     [DataRow(0x10, 320, 0x808080)]
     [DataRow(0x0D, 320, 0xFFFFFF)]
     [DataRow(0x15, 320, 0xFFFFFF)]
-    public void GimeTwoColorGraphicsShowArtifactsAtHalfACycle(int resolution, int x, int expected)
+    public void GimeGraphicsShowArtifactsByTheirDotsWidth(int resolution, int x, int expected)
     {
         CocoMachine machine = Machine(rgb: false);
         CocoGime gime = Gime(machine);
@@ -728,7 +728,7 @@ public class Coco3VideoTests
     ///  The GIME's 512 and 640-dot two-color graphics, whose dots are a quarter of a color cycle, show one of 16 colors
     ///  for each pattern of four dots: lit, lit, dark, dark is the 256-dot artifacts' blue, its complement their red,
     ///  the other order and $FF98's burst phase bit swap them, a pattern repeating every other dot is gray, and the
-    ///  monochrome bit, RGB and the none option show the dots.
+    ///  monochrome bit and the none option show the dots.
     /// </summary>
     /// <param name="artifacts">The artifacts option.</param>
     /// <param name="mode">$FF98.</param>
@@ -900,20 +900,19 @@ public class Coco3VideoTests
     }
 
     /// <summary>
-    ///  Colored entries mix channel by channel: a solid run keeps its color, and dots alternating every quarter cycle
-    ///  between palette entries $24 and $09 (dark yellow and purple on composite) show the mean of the two in each
-    ///  channel.
+    ///  Colored entries mix channel by channel: dots alternating every quarter cycle between palette entries $24 and
+    ///  $09 (dark yellow and purple on composite) show the mean of the two in each channel.
     /// </summary>
     [TestMethod]
     public void QuarterCycleColoredEntriesMixByChannel()
     {
-        uint red = Dot(0xFF);
-        uint blue = Dot(0x00);
+        uint yellow = Dot(0xFF);
+        uint purple = Dot(0x00);
         uint mixed = Dot(0x55);
-        red.Should().NotBe(blue);
+        yellow.Should().NotBe(purple);
         for (int shift = 0; shift < 24; shift += 8)
         {
-            int expected = (int)((((red >> shift) & 0xFF) * 0.5) + (((blue >> shift) & 0xFF) * 0.5) + 0.5);
+            int expected = (int)((((yellow >> shift) & 0xFF) * 0.5) + (((purple >> shift) & 0xFF) * 0.5) + 0.5);
             ((int)((mixed >> shift) & 0xFF)).Should().Be(expected, $"the channel at bit {shift}");
         }
 

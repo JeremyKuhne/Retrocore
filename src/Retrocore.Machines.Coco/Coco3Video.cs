@@ -29,12 +29,13 @@ namespace Retrocore.Machines.Coco;
 ///   row, the bytes it shows, and the palette. Writes through the bus within a line that change a palette entry, the
 ///   border ($FF9A) in the GIME's modes, or the color set (PIA 1's CSS bit) in the compatible mode, the writes gime.cpp
 ///   records the line up to, are kept with the dot the beam reached, up to 32 a line, and show from there. Other
-///   registers, and changes past the 32nd, take effect at the next line's capture; gime.cpp applies the GIME's mode,
-///   resolution and offset up to the start of the line's picture, and $FF98's burst phase and monochrome bits to the
-///   whole frame. Colors are the palette's 6-bit values, shown as a composite or an RGB monitor would show them. The
-///   frame shows lines -4 to 244, the field before's last four and this field's to the retrace; its width is 640 dots
-///   inside a 32-dot border. Wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) fill the 640 dots, and the
-///   others, like the compatible modes, the middle 512.
+///   registers, and changes past the 32nd, take effect at the next line's capture. That is this class's simplification:
+///   gime.cpp applies the GIME's mode, resolution and offset up to the start of the line's picture, the VDG's other
+///   mode bits back to the line's last recorded write, and $FF98's burst phase and monochrome bits to the whole frame.
+///   Colors are the palette's 6-bit values, shown as a composite or an RGB monitor would show them. The frame shows
+///   lines -4 to 244, the field before's last four and this field's to the retrace; its width is 640 dots inside a
+///   32-dot border. Wide modes (40 and 80 columns, 20, 40, 80 and 160 bytes a row) fill the 640 dots, and the others,
+///   like the compatible modes, the middle 512.
 ///  </para>
 ///  <para>
 ///   The behavior is MAME's <c>gime.cpp</c> (BSD-3-Clause, copyright holders Nathan Woods; mamedev/mame master at
@@ -421,9 +422,9 @@ public sealed class Coco3Video : IVideoSource, ICharacterSet
             value = colorSet ? (byte)0x08 : (byte)0;
         }
 
-        // Dots from the line's start, as gime.cpp's update_border places them: the picture starts 46 VDG clocks
-        // (23 units) after HS rises in the GIME's narrow modes, and 33 (16.5 units) in the compatible mode, at the
-        // frame's dot 96; a unit is eight dots.
+        // Dots from the line's start, as gime.cpp's update_border places them in every mode: 46 VDG clocks (23 units)
+        // after HS rises in the GIME's modes, and 33 (16.5 units) in the compatible mode, is the frame's dot 96, where
+        // the narrow and compatible pictures start; a unit is eight dots.
         int x = ((_unit + units) * 8) - (_scan.Legacy ? 36 : 88);
         if (x >= _segment.Length) { return; }
         int count = _writeCounts[_line];

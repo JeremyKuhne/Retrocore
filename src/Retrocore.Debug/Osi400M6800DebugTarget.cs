@@ -15,8 +15,10 @@ namespace Retrocore.Debug;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Stepping over <c>WAI</c> stops at the wait: the 6800 idles there, between instructions, until an interrupt takes
-///   it on, as on the Color Computer's 6809 in <c>CWAI</c>.
+///   In <c>WAI</c> the 6800 idles, between instructions but not at a boundary the debugger stops at, until an
+///   interrupt takes it on, as the Color Computer's 6809 does in <c>CWAI</c>. A debugger step over <c>WAI</c> goes on
+///   through the wait for now; nothing on a Model 400 interrupts the CPU, so it runs out of its cycle budget. A later
+///   change makes it stop at the wait.
 ///  </para>
 /// </remarks>
 internal sealed partial class Osi400M6800DebugTarget : Osi400DebugTarget<M6800Stepper<Osi400M6800DebugTarget.Core>>

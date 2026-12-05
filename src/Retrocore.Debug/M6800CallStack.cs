@@ -13,7 +13,7 @@ namespace Retrocore.Debug;
 ///   leaves its return address at S+1, high byte first. An interrupt or <c>SWI</c> pushes seven bytes, PC, X, A, B and
 ///   CC, so PC is at S+6. <c>WAI</c> pushes the same seven bytes before it waits; the interrupt that ends the wait
 ///   pushes nothing, and is followed from the frame <c>WAI</c> left. A call is dropped once S rises past it or its
-///   return address is overwritten; <c>LDS</c> starts a new stack.
+///   return address is overwritten; <c>LDS</c>, and <c>TXS</c> that moves S, start a new stack.
 ///  </para>
 /// </remarks>
 internal sealed class M6800CallStack : IDebugCallStack
@@ -23,6 +23,12 @@ internal sealed class M6800CallStack : IDebugCallStack
     // The bytes an interrupt pushes, and where PC is in them, from S.
     private const int InterruptFrame = 7;
     private const int StackedProgramCounter = 6;
+
+    // The frame's S entry, in the instruction set's register order A B X S CC PC.
+    private const int RegisterS = 3;
+
+    private const byte SwiOpcode = 0x3F;
+    private const byte TxsOpcode = 0x35;
 
     private readonly IDebugMemory _memory;
     private readonly List<(DebugFrame Caller, ushort Return, int Stack, bool Interrupt)> _calls = [];
@@ -51,41 +57,52 @@ internal sealed class M6800CallStack : IDebugCallStack
     {
         _stack = after.StackPointer;
         ushort pc = before.ProgramCounter;
+        int lowered = (before.StackPointer - after.StackPointer) & 0xFFFF;
+        int slot = after.StackPointer + StackedProgramCounter;
         if (fromWait)
         {
-            // WAI stacked the registers, with PC the instruction after it, where the wait was.
-            ushort waited = Word(after.StackPointer + StackedProgramCounter);
-            if (waited == pc) { Push(before, waited, after.StackPointer + StackedProgramCounter, interrupt: true); }
+            // WAI stacked the registers, with PC the instruction after it, where the wait was. The caller returns with
+            // S as it was before WAI, seven above the wait's.
+            if (Word(slot) == pc)
+            {
+                DebugFrame caller = before;
+                caller.StackPointer = (before.StackPointer + InterruptFrame) & 0xFFFF;
+                caller[RegisterS] = (ushort)caller.StackPointer;
+                Push(caller, pc, slot, interrupt: true);
+            }
+
             Prune();
             return;
         }
 
-        // LDS in any mode moves to another stack.
-        if (_memory.Peek(pc) is 0x8E or 0x9E or 0xAE or 0xBE)
+        byte opcode = _memory.Peek(pc);
+
+        // An interrupt stacks the instruction it comes before, whatever that instruction is; SWI stacks the address
+        // after it. WAI's frame waits for the interrupt that ends it.
+        if (lowered == InterruptFrame && after.ProgramCounter != pc)
+        {
+            ushort stacked = Word(slot);
+            bool software = opcode == SwiOpcode && stacked == (ushort)(pc + 1);
+            if (software || stacked == pc)
+            {
+                Push(before, stacked, slot, interrupt: !software);
+                Prune();
+                return;
+            }
+        }
+
+        // LDS in any mode, or TXS that moves S, starts another stack.
+        if (opcode is 0x8E or 0x9E or 0xAE or 0xBE || (opcode == TxsOpcode && lowered != 0))
         {
             Reset();
             _stack = after.StackPointer;
             return;
         }
 
-        int lowered = (before.StackPointer - after.StackPointer) & 0xFFFF;
-        switch (lowered)
+        if (lowered == 2 && CallLength(pc) is int length)
         {
-            case 2 when CallLength(pc) is int length:
-                ushort stored = Word(after.StackPointer + 1);
-                if (stored == (ushort)(pc + length)) { Push(before, stored, after.StackPointer + 1, interrupt: false); }
-                break;
-            case InterruptFrame:
-                // SWI stacks the address after it; an interrupt, the instruction it comes before. WAI's frame waits for
-                // the interrupt that ends it.
-                ushort entire = Word(after.StackPointer + StackedProgramCounter);
-                bool software = _memory.Peek(pc) == 0x3F && entire == (ushort)(pc + 1);
-                if (software || (entire == pc && after.ProgramCounter != pc))
-                {
-                    Push(before, entire, after.StackPointer + StackedProgramCounter, interrupt: !software);
-                }
-
-                break;
+            ushort stored = Word(after.StackPointer + 1);
+            if (stored == (ushort)(pc + length)) { Push(before, stored, after.StackPointer + 1, interrupt: false); }
         }
 
         Prune();
@@ -132,13 +149,13 @@ internal sealed class M6800CallStack : IDebugCallStack
             0xBD => ((ushort)((first << 8) | memory.Peek((ushort)(address + 2))), 3),
             0xAD => (0, 2),
             0x8D => ((ushort)(address + 2 + (sbyte)first), 2),
-            0x3F => (0xFFFA, 1),
+            SwiOpcode => (0xFFFA, 1),
             _ => null
         };
     }
 
     // JSR and BSR; SWI lowers S by seven.
-    private int? CallLength(ushort pc) => CallAt(_memory, pc) is { Length: var length } && _memory.Peek(pc) != 0x3F
+    private int? CallLength(ushort pc) => CallAt(_memory, pc) is { Length: var length } && _memory.Peek(pc) != SwiOpcode
         ? length
         : null;
 

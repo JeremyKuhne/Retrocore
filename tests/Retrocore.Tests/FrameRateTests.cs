@@ -15,6 +15,7 @@ using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Commodore.Vic20;
 using Retrocore.Machines.Kaypro;
+using Retrocore.Machines.Osi;
 using Retrocore.Machines.Trs80;
 using Case = (Retrocore.Machines.IMachine Machine, double FieldsPerSecond, System.Func<ulong> Fields, System.Action? Halfway);
 
@@ -52,6 +53,11 @@ public class FrameRateTests
         {
             AltairMachine machine = new(new AltairConfiguration());
             return (machine, (double)AltairTiming.ClockHertz / AltairTiming.CyclesPerFrame, () => machine.Terminal.Frames, null);
+        },
+        ["osi400"] = () =>
+        {
+            Osi400M6502Machine machine = new(new Osi400Configuration(), new Osi400Roms(new byte[Osi400Roms.PromSize]));
+            return (machine, (double)Osi400Timing.ClockHertz / Osi400Timing.CyclesPerFrame, () => machine.Terminal.Frames, null);
         },
         ["apple1"] = () =>
         {

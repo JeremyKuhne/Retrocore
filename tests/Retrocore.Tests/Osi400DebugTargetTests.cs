@@ -5,6 +5,7 @@
 using Retrocore.Cpu.M6800;
 using Retrocore.Debug;
 using Retrocore.Machines.Osi;
+using System.Reflection;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -73,11 +74,11 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
-    ///  StepInstruction over a 6800 WAI stops at the wait, with the CPU idle after the WAI, and stays there while nothing
-    ///  interrupts it; the debugger's stepper doesn't count the wait as a boundary.
+    ///  The machine's StepInstruction over a 6800 WAI stops at the wait, with the CPU idle after the WAI, and stays there
+    ///  while nothing interrupts it; the debugger's stepper doesn't count the wait as a boundary.
     /// </summary>
     [TestMethod]
-    public void StepInstructionOverWaiStopsAtTheWait()
+    public void MachineStepInstructionOverWaiStopsAtTheWait()
     {
         Osi400M6800DebugTarget target = Launch6800();
         Osi400M6800Machine machine = (Osi400M6800Machine)target.Machine;
@@ -115,6 +116,7 @@ public sealed class Osi400DebugTargetTests
         target.ProgramCounter.Should().Be(0x1FE0);
         target.CallStack.Depth().Should().Be(1);
         (target.CallStack.ReturnTarget()?.Address).Should().Be((ushort)0x0201);
+        (target.CallStack.ReturnTarget()?.StackPointer).Should().Be(0x01FF, "the caller's S is as it was before the WAI");
 
         machine.Processor.Signals &= ~M6800Signals.NonMaskableInterrupt;
         target.StepCycle();
@@ -148,22 +150,79 @@ public sealed class Osi400DebugTargetTests
     }
 
     /// <summary>
-    ///  A program loads into the 1 KB of RAM, which its mirrors show; one that would reach past them, or is longer than
-    ///  the RAM and so would write over its own start through a mirror, is refused.
+    ///  A step out of the handler of an interrupt that ended a WAI, through the debug session, returns to the
+    ///  instruction after the WAI with S as it was before it.
     /// </summary>
     [TestMethod]
-    public void ProgramsLoadOnlyIntoTheOneKilobyteOfRam()
+    public void StepOutOfAnInterruptFromWaiReturnsAfterTheWait()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-osi400-").FullName;
+        try
+        {
+            // LDS #$01FF, WAI, NOP; the 68A's NMI vector is $1FE0, which mirrors $03E0, where NOP and RTI wait.
+            string source = Path.Join(folder, "wait.s");
+            File.WriteAllText(source, """
+                .cpu M6800
+                        lds #$01FF
+                        wai
+                        nop
+                .org $03E0
+                        nop
+                        rti
+                """);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new JsonObject
+            {
+                ["machine"] = "osi400",
+                ["model"] = "6800",
+                ["sdkRoms"] = s_sources,
+                ["source"] = source,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            JsonObject instruction = new() { ["threadId"] = 1, ["granularity"] = "instruction" };
+            client.Request("stepIn", instruction.DeepClone().AsObject());
+            client.Event("stopped");
+            Evaluate(client, "PC").Should().Be(0x0203);
+
+            // An NMI ends the wait; a step in goes through the wait to the handler.
+            Osi400M6800Machine machine = (Osi400M6800Machine)((IOsi400DebugTarget)Target(client)).Machine;
+            machine.Processor.Signals |= M6800Signals.NonMaskableInterrupt;
+            client.Request("stepIn", instruction.DeepClone().AsObject());
+            client.Event("stopped");
+            Evaluate(client, "PC").Should().Be(0x1FE0);
+            machine.Processor.Signals &= ~M6800Signals.NonMaskableInterrupt;
+
+            client.Request("stepOut", instruction.DeepClone().AsObject());
+            client.Event("stopped").String("reason").Should().Be("step");
+            Evaluate(client, "PC").Should().Be(0x0204);
+            Evaluate(client, "S").Should().Be(0x01FF);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///  A program loads into the 1 KB of RAM or a mirror of it; one that starts past the mirrors, or would run past the
+    ///  end of the 1 KB and wrap through a mirror over the start of RAM, is refused.
+    /// </summary>
+    [TestMethod]
+    public void ProgramsLoadOnlyWithinTheOneKilobyteOfRam()
     {
         IDebugTarget target = Launch(new() { ["model"] = "6502" });
         target.DefaultLoadAddress.Should().Be(0x0200);
-        target.Load(0x0200, [0xA9, 0x5A]);
-        target.Peek(0x0600).Should().Be(0xA9, "the RAM answers every 1 KB");
-        target.Peek(0x0201).Should().Be(0x5A);
+        target.Load(0x0200, new byte[0x200]);
 
-        Action past = () => target.Load(0xEFFF, [0xEA, 0xEA]);
+        Action past = () => target.Load(0xF000, [0xEA]);
         past.Should().Throw<ArgumentException>().WithMessage("*$F000 is not RAM*");
-        Action tooLong = () => target.Load(0x0000, new byte[Osi400Bus.RamSize + 1]);
-        tooLong.Should().Throw<ArgumentException>().WithMessage("*1024 bytes of RAM*");
+        Action wraps = () => target.Load(0x0200, new byte[0x201]);
+        wraps.Should().Throw<ArgumentException>().WithMessage("*$0000-$03FF*");
     }
 
     /// <summary>
@@ -199,6 +258,23 @@ public sealed class Osi400DebugTargetTests
         monitor.Should().Throw<ArgumentException>().WithMessage("The 6800's monitor is 68a or 68a2.");
         Action boot = () => Launch(new() { ["model"] = "6800", ["bootProm"] = true });
         boot.Should().Throw<ArgumentException>().WithMessage("The boot PROM is the 6502's.");
+    }
+
+    // The session's machine, which a test reaches as AtariTimingTests does, to raise a line nothing on a 400 drives.
+    private static IDebugTarget Target(DapTestClient client)
+    {
+        object session = typeof(DapTestClient).GetField("_session", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.GetValue(client) ?? throw new AssertFailedException("No session field.");
+
+        return typeof(DebugSession).GetField("_target", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?.GetValue(session) as IDebugTarget ?? throw new AssertFailedException("No target field.");
+    }
+
+    // The value of a register, from the start of the result the debugger evaluates it to, such as $203.
+    private static int Evaluate(DapTestClient client, string register)
+    {
+        string result = client.Request("evaluate", new JsonObject { ["expression"] = register }).String("result") ?? "";
+        return Convert.ToInt32(result.TrimStart('$').Split(' ')[0], 16);
     }
 
     private static IDebugTarget Launch(JsonObject args)

@@ -98,7 +98,10 @@ internal sealed partial class Osi400M6502DebugTarget : Osi400DebugTarget<Mos6502
         "model",
         "OSI Model 400",
         "6502 at 1 MHz",
-        "Ohio Scientific's Superboard, the 414A kit: reset starts the 65A serial monitor at $FE35.");
+        HasBootProm
+            ? "Ohio Scientific's Superboard, the 414A kit: reset starts the H/D/M boot PROM at $FFA0, which starts the 65A "
+                + "serial monitor on any key but H or D."
+            : "Ohio Scientific's Superboard, the 414A kit: reset starts the 65A serial monitor at $FE35.");
 
     /// <inheritdoc/>
     private protected override string PromsValue =>

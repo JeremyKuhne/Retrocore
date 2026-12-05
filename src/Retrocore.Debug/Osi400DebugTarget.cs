@@ -78,7 +78,8 @@ internal abstract class Osi400DebugTarget<TStepper>
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   Page 2: both monitors keep their stack and registers in pages 1 and 3 of the 1 KB.
+    ///   Page 2: the 65A keeps its addresses in page 0 (<c>$FC-$FF</c>) and its stack and registers in page 1, and the
+    ///   68A its registers and stack in page 3, which its <c>$1Fxx</c> image mirrors.
     ///  </para>
     /// </remarks>
     public int DefaultLoadAddress => 0x0200;
@@ -139,23 +140,28 @@ internal abstract class Osi400DebugTarget<TStepper>
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The 1 KB of RAM answers every 1 KB through <c>$EFFF</c>, so a program must fit in it: a longer one would write
-    ///   over its own start through a mirror.
+    ///   The 1 KB of RAM answers every 1 KB through <c>$EFFF</c>, so a program must fit within <c>$0000-$03FF</c>, or
+    ///   one of its mirrors: one that ran past the end would wrap through a mirror and write over the start of RAM.
     ///  </para>
     /// </remarks>
     public void Load(int address, ReadOnlySpan<byte> bytes)
     {
-        if (bytes.Length > Osi400Bus.RamSize)
+        if (address is < 0 or > 0xFFFF || address + bytes.Length > 0x10000)
         {
-            throw new ArgumentException($"Program must fit in the {Osi400Bus.RamSize} bytes of RAM; it is {bytes.Length}.");
+            throw new ArgumentException("Program must fit in the address space.");
         }
 
-        for (int index = 0; index < bytes.Length; index++)
+        // RAM answers whole 1 KB blocks, so a program within one block that starts in RAM is all in RAM.
+        int end = address + bytes.Length - 1;
+        if (bytes.Length > 0 && _machine.Bus.Area((ushort)address) != Osi400MemoryArea.Ram)
         {
-            if (address + index is < 0 or > 0xFFFF || _machine.Bus.Area((ushort)(address + index)) != Osi400MemoryArea.Ram)
-            {
-                throw new ArgumentException($"Program must fit in RAM; ${address + index:X4} is not RAM.");
-            }
+            throw new ArgumentException($"Program must fit in RAM; ${address:X4} is not RAM.");
+        }
+
+        if ((address & (Osi400Bus.RamSize - 1)) + bytes.Length > Osi400Bus.RamSize)
+        {
+            throw new ArgumentException(
+                $"Program must fit in the 1 KB of RAM, $0000-$03FF or a mirror of it; ${address:X4}-${end:X4} wraps.");
         }
 
         for (int index = 0; index < bytes.Length; index++)
@@ -259,7 +265,7 @@ internal abstract class Osi400DebugTarget<TStepper>
                 "memory",
                 "Memory",
                 "1 KB at $0000",
-                "Four 2102 chips; the partial decoding answers every 1 KB through $EFFF."),
+                "Eight 2102s, IC-C to IC-J; the partial decoding answers every 1 KB through $EFFF."),
             new(
                 "serial",
                 "ACIA",

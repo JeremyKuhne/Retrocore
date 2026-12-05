@@ -1210,7 +1210,7 @@ The machine is configured by:
 A launch stops at the reset entry, the monitor's or with `bootProm` the boot PROM's, in its SDK source. A program (`source` or `program`, loaded at `$0200`
 by default) starts there once the monitor has set up the ACIA, and must fit in `$0000`-`$03FF` or a mirror of it; it can print through the
 monitor's `WriteCharacter` (`$FE0B` on the 6502, `$FE88` in the 68A 8K). The 6800's call stack follows `JSR`, `BSR`,
-`SWI` and interrupts; a step over `WAI` stops at the wait, as nothing on the board interrupts the CPU. The exception filters stop at the 6502's `BRK` or
+`SWI` and interrupts; a step over `WAI` stops at the wait, which nothing on the board would end. The exception filters stop at the 6502's `BRK` or
 the 6800's `SWI`. The panel shows the 80x24 terminal with the ADM-3A's controls, as the Altair's does, and the key bar
 has **Esc**, **Reset** and **Clear Screen**. [The Model 400 guide](../docs/Osi400.md) has the hardware and the
 monitors' commands.

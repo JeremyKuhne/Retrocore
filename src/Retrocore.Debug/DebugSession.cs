@@ -2245,7 +2245,7 @@ internal sealed partial class DebugSession
             }
 
             ushort? hostBoundary = host is { IsInstructionBoundary: true } ? host.ProgramCounter : null;
-            bool wasIdle = cpu.IsIdle;
+            bool wasWaiting = cpu.IsWaiting;
             instruction |= cpu.StepCycle();
             CountZ80Tail();
             if (host is { IsInstructionBoundary: false, IsIdle: false } && hostBoundary is { } hostAddress)
@@ -2278,9 +2278,10 @@ internal sealed partial class DebugSession
 
             if (instruction && cpu.IsInstructionBoundary) { return _dataHits.Count == 0 || DataStop(cpu); }
 
-            // A wait or hold can end at a boundary with neither an instruction nor an interrupt's response, as a masked
-            // interrupt ends SYNC; the caller checks the breakpoints there before the next instruction starts.
-            if (wasIdle && !cpu.IsIdle && cpu.IsInstructionBoundary && !responding)
+            // A wait can end at a boundary with neither an instruction nor an interrupt's response, as a masked
+            // interrupt ends SYNC; the caller checks the breakpoints there before the next instruction starts. A device
+            // hold that ends goes on into the held instruction, as before.
+            if (wasWaiting && !cpu.IsWaiting && cpu.IsInstructionBoundary && !responding)
             {
                 return _dataHits.Count == 0 || DataStop(cpu);
             }

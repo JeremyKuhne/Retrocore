@@ -15,19 +15,20 @@ the test reflects on a `Watch` overload main does not have (`NmiResetKeepsAnInte
 
 `DebugSession.Step` runs `Execute` (one instruction, one idle cycle or one held cycle) up to 1,000,000 times and
 ends at a boundary of the stepped CPU where the call depth says the step is done. Each tracker
-(`DebugCallStack` for the 6502, `Z80CallStack`, `I8080CallStack`, `M6809CallStack`) keeps a list of frames,
+(`DebugCallStack` for the 6502, `Z80CallStack`, `I8080CallStack`, `M6809CallStack`, and `M6800CallStack` for the
+Model 400) keeps a list of frames,
 prunes a frame once SP is above its slot or its return word changes, and forgets everything when SP is loaded.
 
 | # | Problem | Kind | Evidence (fails on main) |
 | --- | --- | --- | --- |
 | 1 | A step over or into a wait (6809 `SYNC`/`CWAI`, 8080 `HLT`, `DI; HALT`) spins on idle cycles until the budget throws | Bug | `SteppingWaitingSixtyEightOhNineStops`, `SteppingHaltedEightyEightyStops` (budget) |
-| 2 | Stepping from a breakpoint where the CPU waits hits that breakpoint again, and a wake-up skips the next one | Bug | `SteppingHaltedZ80KeepsItsBreakpointBoundary`, `HaltedZ80MeetsTheNextBreakpointAfterItsInterrupt`, `MaskedInterruptWakingSyncMeetsTheNextBreakpoint`, `SteppingYieldedHaltedSoftCardStopsBeforeTheHostRuns` |
+| 2 | Stepping from a breakpoint where the CPU waits hits that breakpoint again, and a wake-up skips the next one | Bug | `SteppingHaltedZ80KeepsItsBreakpointBoundary`, `HaltedZ80MeetsTheNextBreakpointAfterItsInterrupt`, `MaskedInterruptWakingSyncMeetsTheNextBreakpoint` |
 | 3 | A device hold (6510 RDY at an opcode fetch, CoCo disk HALT, the other SoftCard CPU owning the bus) ends the step before the held instruction runs, or uses up the budget | Bug | `SteppingAHeldOpcodeFetchExecutesTheInstruction` (C64; PC one short), `SteppingThroughCocoDiskHoldReturnsToTheCaller`, `SteppingFromCocoDiskHoldExecutesThePendingInstruction`, `IndefiniteCocoDiskHoldPausesTheStep`, `SteppingAppleWaitsForItsBus`, `SteppingSoftCardWaitsForItsBus` |
 | 4 | The trackers judge an instruction by peeking memory at the old PC afterwards, so an interrupt taken before `PUSH`, `LD SP` or `LDS` is mistaken for that instruction, IM 0's device-supplied opcode is ignored, and prefixed opcodes are misread | Bug | `Z80InterruptBeforeInstructionKeepsItsFrame`, `Z80InterruptAcknowledgeIsNotAStackLoad`, `Z80ModeZeroDistinguishesPushFromRestart`, `Z80ModeZeroPrefixedInstructionsKeepTheirCallFrames`, `Z80PrefixedInstructionsKeepTheirCallFrames`, `Z80FetchedStackLoadForgetsItsCallerAfterMemoryChanges`, `SoftCardTracksInterruptDuringEitherCpuStep`, `SoftCardDistinguishesModeZeroOpcodes`, `DeviceSuppliedCallAndPushUseTheirExecutedReturnAddress` (8080); not compiled: `InterruptBeforePushHasItsOwnFrame`, `InterruptBeforeLdsKeepsTheCaller` |
 | 5 | 6809 `CWAI` stacks the frame itself, so the IRQ that wakes it adds none and step out from the handler runs past `RTI` | Bug | `InterruptWakingSixtyEightOhNineKeepsTheCaller`, `RepeatedWaitStepsKeepTheCaller` |
 | 6 | Step out whose caller is forgotten (stack load, 6809 `LDS`, recursion past the 256-frame cap) runs on to the next breakpoint or the budget | Bug | `SteppingOutStopsWhenTheStackIsReplaced`, `SteppingOutStopsWhen6809MovesTheStack`, `SteppingOutStopsWhenRecursionEvictsTheCaller` |
 | 7 | Any SP load forgets every caller, so locals allocated through SP (6502 `TSX`...`TXS`, Z80 `ADD HL,SP`/`LD SP,HL`, 8085 `SPHL`, `LD SP,IX` epilogues) and CP/M BDOS's save-switch-restore lose step out and step over | Limitation of main's rule; #465 answered with heuristics | `StepOutRecognizesSavedStackRegister`, `StepOutRecognizesExchangedStackRegister`, `StepOutRecognizes6502SavedStackIndex`, `StepOutRecognizes6502AccumulatorStackArithmetic`, `Model100RestoredStackKeepsTheCaller`, `SteppingOutKeepsLargeArithmeticStackAllocations`, `SteppingOutAcrossAnInnerFrameKeepsTheOuterCaller`, `SteppingOutFollowsARewrittenReturnAfterStackRestore`, `SteppingOutStopsWhenTheSavedStackRegisterIsReplaced` |
-| 8 | The SoftCard's two CPUs: an Apple step during a Z80 `LDIR` handoff runs an extra instruction; data breakpoints are reported on the wrong thread, too early, or after a card replacement or reset discarded their instruction | Bug | `SteppingHeldAppleStopsAfterItsFirstInstruction`, `SoftCardStepResumesAnInterruptedHandoff`, `SoftCardStepDoesNotRepeatAnOldFetchWhileTheAppleFinishes`, `InterruptedAppleHandoffReportsItsWatchpoint`, `SoftCardWatchWaitsForInstructionCompletion`, `InterruptedHostWatchFollowsUpdatesAndReset`, `PendingSoftCardWatchSurvivesOnlyAResumedInstruction`, `ReplacingSoftCardDiscardsPendingWatch`, `ContinuingBeamStopReportsPendingSoftCardWatch`, `ResumingSoftCardWatchChecksTheHostBreakpoint` |
+| 8 | The SoftCard's two CPUs: an Apple step during a Z80 `LDIR` handoff runs an extra instruction; data breakpoints are reported on the wrong thread, too early, or after a card replacement or reset discarded their instruction | Bug | `SteppingHeldAppleStopsAfterItsFirstInstruction`, `SoftCardStepResumesAnInterruptedHandoff`, `SoftCardStepDoesNotRepeatAnOldFetchWhileTheAppleFinishes`, `InterruptedAppleHandoffReportsItsWatchpoint`, `SoftCardWatchWaitsForInstructionCompletion`, `InterruptedHostWatchFollowsUpdatesAndReset`, `PendingSoftCardWatchSurvivesOnlyAResumedInstruction`, `ReplacingSoftCardDiscardsPendingWatch`, `ContinuingBeamStopReportsPendingSoftCardWatch`, `ResumingSoftCardWatchChecksTheHostBreakpoint`, `SteppingYieldedHaltedSoftCardStopsBeforeTheHostRuns` (a step of the halted Z80 while the Apple has the bus) |
 | 9 | Hitting the 1,000,000 budget throws, which the adapter reports as a failed request | Limitation | the 15 budget failures above |
 | 10 | 6502 stack-page rollover and 8-bit SP arithmetic (which of two depths a byte means) | Heuristic; dropped by the contract | `RestoredInterruptStackRetainsNestedCallerAcrossWrap`; not compiled: `AccumulatorArithmetic*` |
 
@@ -51,8 +52,9 @@ new wording, not a wrong stop.
    and 6809 page byte) from the opcode-fetch cycles it already sees, plus the device's IM 0 byte, and ORs the core's
    `IsTakingInterrupt` over the instruction; the trackers classify from those instead of `Peek(pc)`. The cores
    already have `IsTakingInterrupt`; only `IZ80Core` and `IM6809Core` and their forwarding structs gain it and
-   `LastCycle`. Files: `Z80Stepper.cs`, `M6809Stepper.cs`, `I8080Stepper.cs`, the three `*CallStack.cs`, `IZ80Core.cs`,
-   `IM6809Core.cs`, a small `Z80InstructionFetch` struct, and the `*DebugTarget.Core.cs` forwarding.
+   `LastCycle`. The 6800's stepper and tracker change the same way. Files: `Z80Stepper.cs`, `M6809Stepper.cs`,
+   `M6800Stepper.cs`, `I8080Stepper.cs`, their four `*CallStack.cs`, `IZ80Core.cs`, `IM6809Core.cs`, a small
+   `Z80InstructionFetch` struct, and the `*DebugTarget.Core.cs` forwarding.
 4. **CWAI (5).** `M6809CallStack` records `CWAI`'s twelve-byte push as an interrupt frame returning to `pc + 2`; the
    waking IRQ, which moves no stack, uses it. Files: `M6809CallStack.cs`, `M6809Stepper.cs`.
 5. **Lost callers (6).** Part of the contract below: step out stops with an explicit message when its frame is lost.
@@ -123,6 +125,8 @@ trace marked "(suspended)", and active again once SP is back below its slot. A f
   with the return address they push, `PUSH` and others are not.
 - 6809: IRQ, NMI and `SWI`s stack twelve bytes, FIRQ three; `CWAI` stacks first (fix 4).
 - 8080/8085: `RST` from INTR, and TRAP/RST n.5 without a fetch, as main does; a vector opcode never run is no fetch.
+- 6800: `SWI`, IRQ and NMI push seven bytes; `WAI` stacks first and the waking interrupt uses that frame, which
+  main's `M6800CallStack` already does from the stepper's no-fetch flag. It still peeks its opcode, as the others do.
 - 6502: unchanged; it already reads its cycles.
 
 ### #465 tests to keep
@@ -155,11 +159,11 @@ from #465's diff, tests included.
 2. **Let device holds finish the held instruction** (fix 2; row 3; about 900 lines). PGO: `DebugSession.Execute`
    only, which the Desktop does not run; no retraining.
 3. **Classify instructions by their fetched bytes and the core's interrupt response** (fixes 3, 4; rows 4, 5; about
-   2,000 lines). PGO: the Z80, 6809 and 8080 steppers' `Step`, which is the debug host's per-cycle path but not the
+   2,000 lines). PGO: the Z80, 6809, 6800 and 8080 steppers' `Step`, which is the debug host's per-cycle path but not the
    Desktop's (`Run` is untouched); cores unchanged. No retraining; measure the debug path's speed.
-4. **Frame lifecycle contract** (rows 6, 7, 10; about 2,500 lines): frame identity and the four endings in all four
+4. **Frame lifecycle contract** (rows 6, 7, 10; about 2,500 lines): frame identity and the four endings in all five
    trackers, suspension, step out and over by identity, the lost-caller stop, the 4,096 cap, and `Breakpoints.md`.
-   If it runs over, split the 6502 tracker into its own PR after the other three. PGO: trackers and `Step` only;
+   If it runs over, split the 6502 tracker into its own PR after the other four. PGO: trackers and `Step` only;
    `Run` keeps calling `Reset`. No retraining; measure.
 5. **SoftCard handoffs and data-breakpoint ownership** (fix 6; row 8; about 2,500 lines). Last, because it reworks
    `Execute` after 1 and 2. PGO: `Z80Card` gains counters on its handoff path, which the IIe training workloads do

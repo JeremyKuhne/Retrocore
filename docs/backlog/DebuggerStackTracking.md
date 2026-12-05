@@ -1,6 +1,6 @@
 # Backlog: debugger stepping through waits, holds and stack changes
 
-Status: **designed 2026-12-05; nothing built.** Closed PR #465 ("debugger: stop stepping when a CPU waits", branch
+Status: **designed 2026-12-05; PR 1 (waits) built, PRs 2-5 not yet.** Closed PR #465 ("debugger: stop stepping when a CPU waits", branch
 `agents/debug-idle-stepping`, 7,120 added lines in 40 files) began as one fix and grew, Copilot round by round, into
 caller tracking for every CPU. This plan separates what it fixed into real bugs, each with its smallest fix on main,
 and replaces its step-out heuristics with a stated contract.
@@ -36,12 +36,14 @@ new wording, not a wrong stop.
 
 ## The real bugs and their smallest fixes
 
-1. **Waits (1, 2, 9).** Add `IDebugTarget.IsWaiting` (default `IsIdle`; a held CPU is idle but not waiting) and
-   forward it from the CoCo, TRS-80, Kaypro, Altair and SoftCard cores. In `Step`, end an instruction step when its
-   own CPU starts waiting, at the wait, without passing or checking the breakpoint on the instruction it has not run;
-   `Continue` and `Execute` skip `Hit` while the CPU waits. A wake-up resumes at the next boundary, whose breakpoint
-   is checked. Reaching the budget stops as a pause with "The step did not finish in 1,000,000 instructions" instead
-   of throwing. Files: `DebugSession.cs`, `IDebugTarget.cs`, the `*DebugTarget.Core.cs` files, `docs/Breakpoints.md`.
+1. **Waits (1, 2, 9).** Add `IsWaiting` to `IDebugTarget` (default `IsIdle`) and `IStepper`: a CPU waiting for an
+   interrupt or power, not one held by a device. The steppers take it from their cores (the 6809's `IM6809Core` gains
+   it for the CoCo); the Apple and SoftCard targets keep the default. In `Step`, a step that puts its CPU into a wait
+   stops at the wait, without passing or checking the breakpoint on the instruction it has not run; one that starts
+   in a wait runs until the wait ends. `Continue` and `Step` skip `Hit` while the CPU waits, and `Execute` returns
+   when a wait ends at a boundary without an interrupt, so the next breakpoint is checked. Reaching the budget pauses
+   instead of throwing. Files: `DebugSession.cs`, `IDebugTarget.cs`, `IStepper.cs`, `MachineDebugTarget.cs`, the
+   steppers, `IM6809Core.cs`, `CocoDebugTarget.Core.cs`, `docs/Breakpoints.md`, and the Model 400's docs.
 2. **Holds (3).** Held cycles do not count toward the budget; a hold that lasts five seconds of machine time pauses
    with "The CPU is still held by a device". A step that started at a held opcode fetch completes only after that
    instruction ends (`Execute` reports *own instruction completed* rather than *returned*). Files: `DebugSession.cs`.

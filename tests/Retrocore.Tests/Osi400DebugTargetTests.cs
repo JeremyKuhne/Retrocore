@@ -75,7 +75,8 @@ public sealed class Osi400DebugTargetTests
 
     /// <summary>
     ///  A debugger step over a 6800 WAI stops at the wait, with the CPU idle after the WAI, as nothing on the board
-    ///  interrupts it; stepping again stays at the wait, and the breakpoint on the instruction after it is not met.
+    ///  interrupts it; stepping again pauses at the step's budget, still at the wait, and the breakpoint on the
+    ///  instruction after it is not met.
     /// </summary>
     [TestMethod]
     public void StepOverWaiStopsAtTheWait()
@@ -113,7 +114,8 @@ public sealed class Osi400DebugTargetTests
             for (int step = 0; step < 2; step++)
             {
                 client.Request("next", instruction.DeepClone().AsObject());
-                client.Event("stopped").String("reason").Should().Be("step");
+                client.Event("stopped").String("reason").Should().Be(step == 0 ? "step" : "pause",
+                    "a step over WAI stops at the wait; one that starts in it pauses at its budget, as nothing ends it");
                 Evaluate(client, "PC").Should().Be(0x0201, "WAI stacks the address after it and waits there");
             }
 

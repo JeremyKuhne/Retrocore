@@ -2060,17 +2060,20 @@ internal sealed partial class DebugSession
             IDebugTarget ran = Cpu;
             if (!Execute() || StopOnCaptureOverflow()) { return; }
 
-            // A step that leaves its CPU waiting for an interrupt stops at the wait, as nothing may ever end it: over
-            // HALT, WAI, SYNC or CWAI, or a routine that waits. Stepping again goes on once an interrupt ends it.
-            if (ReferenceEquals(ran, cpu) && cpu.IsWaiting)
+            // A step that puts its CPU into a wait for an interrupt stops at the wait, which may never end: over HALT,
+            // HLT, WAI, SYNC or CWAI, or a routine that waits. A step that starts in a wait runs until the wait ends,
+            // and then as it would have; if nothing ends the wait, the budget pauses it.
+            if (!cpu.IsWaiting) { waits = false; }
+            else if (!waits && ReferenceEquals(ran, cpu))
             {
                 Stopped("step", threadId: ThreadOf(cpu));
                 return;
             }
 
-            // The other CPU's instruction: only its breakpoints can stop the step. While the stepping CPU is idle off
-            // a boundary no instruction of its has finished, so the step neither ends nor meets a breakpoint of its own.
-            if (!ReferenceEquals(ran, cpu) || !cpu.IsInstructionBoundary)
+            // The other CPU's instruction: only its breakpoints can stop the step. While the stepping CPU is idle no
+            // instruction of its has finished, so the step neither ends nor meets a breakpoint of its own; a halted
+            // Z80 waits at a boundary, but has not reached the instruction there.
+            if (!ReferenceEquals(ran, cpu) || !cpu.IsInstructionBoundary || cpu.IsWaiting)
             {
                 if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } other)
                 {
@@ -2116,11 +2119,12 @@ internal sealed partial class DebugSession
         // The step pauses where it is, between instructions, as a pause request would; stepping or continuing goes on.
         Stopped(
             "pause",
-            description: $"The step did not finish in {StepInstructionBudget:N0} instructions; step or continue to go on.",
+            description: "The step did not finish within 1,000,000 instructions and waiting cycles; step or continue to go on.",
             threadId: ThreadOf(cpu));
     }
 
-    // The instructions, idle cycles or held cycles a step runs before it pauses.
+    // The instructions, idle cycles or held cycles a step runs before it pauses, as its pause message says. On the
+    // SoftCard the other CPU's instructions count too.
     private const int StepInstructionBudget = 1_000_000;
 
     /// <summary>

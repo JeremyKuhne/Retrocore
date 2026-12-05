@@ -99,7 +99,23 @@ internal sealed record HistoryVersion(
     /// <param name="when">The time, in UTC.</param>
     /// <returns>The id.</returns>
     internal static string NewId(DateTime when) =>
-        $"{when.ToString("yyyyMMdd'T'HHmmssfff", CultureInfo.InvariantCulture)}-{Convert.ToHexStringLower(Guid.NewGuid().ToByteArray().AsSpan(0, 4))}";
+        $"{IdTime(when)}-{Convert.ToHexStringLower(Guid.NewGuid().ToByteArray().AsSpan(0, 4))}";
+
+    /// <summary>
+    ///  Gets the time past every version's: a manifest whose time is not before it is unreadable, and a version is
+    ///  taken a millisecond after the newest only while that is before it (<see cref="CanFollow"/>).
+    /// </summary>
+    internal static DateTime Latest { get; } = new(9999, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>
+    ///  Gets whether a version can be taken a millisecond after one, at a time still before <see cref="Latest"/>.
+    /// </summary>
+    /// <param name="version">The version.</param>
+    /// <returns>True when it can.</returns>
+    internal static bool CanFollow(HistoryVersion version) => version.When < Latest.AddMilliseconds(-1);
+
+    // The part of an id its time makes: the time to the millisecond.
+    private static string IdTime(DateTime when) => when.ToString("yyyyMMdd'T'HHmmssfff", CultureInfo.InvariantCulture);
 
     /// <summary>
     ///  Writes the manifest as it is kept in the store.
@@ -167,11 +183,23 @@ internal sealed record HistoryVersion(
                 throw new InvalidDataException("Its length is not that of its chunks.");
             }
 
+            // The time is the one its id was made for, so a manifest sorts as its time does, and before Latest, past any
+            // time the store takes a version at; CanFollow, not this, decides whether one is taken a millisecond after.
+            DateTime when = DateTime.Parse(
+                json.String("when") ?? "",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
+
+            if (when >= Latest || IdTime(when) != id[..18])
+            {
+                throw new InvalidDataException("Its time is not its id's.");
+            }
+
             JsonObject? image = json["image"] as JsonObject;
             return new(
                 id,
                 Guid.ParseExact(json.String("medium") ?? "", "N"),
-                DateTime.Parse(json.String("when") ?? "", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ToUniversalTime(),
+                when,
                 json.String("why") ?? "",
                 json.String("type") ?? throw new InvalidDataException("It names no type."),
                 json.String("kind") ?? throw new InvalidDataException("It names no kind."),

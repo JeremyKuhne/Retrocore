@@ -155,8 +155,11 @@ internal sealed partial class MediaHistory
     }
 
     // Removes, under the store lock, each chunk no manifest names that is more than an hour old, and each file left
-    // half written that long ago. A manifest that cannot be opened now stops the collection, as it may name chunks;
-    // one that is not a JSON object at all, as one torn by a crash, names none.
+    // half written that long ago. A manifest that is there but cannot be read now stops the collection, as it may name
+    // chunks; one gone since it was listed names none, as does one that is not a JSON object, as one torn by a crash,
+    // is larger than any the store writes, or has a name that cannot be read or is given twice. Any other keeps each
+    // chunk its chunks name that can be read, however damaged its other values, so what a repair could still read back
+    // stays.
     private void Collect(FileStream held)
     {
         _ = held;
@@ -168,22 +171,12 @@ internal sealed partial class MediaHistory
                 if (!HistoryVersion.IsId(Path.GetFileNameWithoutExtension(file))) { continue; }
                 try
                 {
-                    if (JsonNode.Parse(ReadShared(file)) is JsonObject manifest && manifest["chunks"] is JsonArray chunks)
-                    {
-                        foreach (JsonNode? chunk in chunks)
-                        {
-                            if (chunk is JsonValue value && value.TryGetValue(out string? hash)) { named.Add(hash); }
-                        }
-                    }
+                    foreach (string hash in Named(file)) { named.Add(hash); }
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
                     // A manifest that cannot be read now may be read later: nothing is removed this time.
                     return;
-                }
-                catch (JsonException)
-                {
-                    // Not a manifest at all, so it names nothing.
                 }
             }
         }
@@ -221,5 +214,37 @@ internal sealed partial class MediaHistory
                 }
             }
         }
+    }
+
+    // The chunks a manifest names, read as leniently as they can be: each that is text that can be read, however
+    // damaged the manifest's other values. A file that is not a JSON object, or larger than any the store writes, names
+    // none. One name in the manifest given twice, or that cannot be read as text, leaves the whole object, and so its
+    // chunks, unknown: it names none.
+    private static List<string> Named(string file)
+    {
+        List<string> named = [];
+        JsonArray? chunks;
+        try
+        {
+            chunks = ReadShared(file, MostJsonBytes) is { } bytes && JsonNode.Parse(bytes) is JsonObject manifest ? manifest["chunks"] as JsonArray : null;
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException or JsonException or ArgumentException or InvalidOperationException)
+        {
+            return named;
+        }
+
+        foreach (JsonNode? chunk in chunks ?? [])
+        {
+            try
+            {
+                if (chunk is JsonValue value && value.TryGetValue(out string? hash)) { named.Add(hash); }
+            }
+            catch (InvalidOperationException)
+            {
+                // Not UTF-8, or an escaped lone surrogate: no chunk's name.
+            }
+        }
+
+        return named;
     }
 }

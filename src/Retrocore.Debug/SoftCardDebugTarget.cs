@@ -33,6 +33,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     private bool _interrupt;
     private Z80InstructionFetch _fetch;
     private int _resets;
+    private ulong _completed;
 
     /// <summary>
     ///  Creates the view of a card.
@@ -100,6 +101,11 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     /// </summary>
     internal ulong HeldTStates => Card.HeldTStates;
 
+    /// <summary>
+    ///  Gets the number of instructions or interrupt responses completed, independent of which CPU advanced the card.
+    /// </summary>
+    internal ulong Completed => _completed;
+
     // Each Z80 instruction boundary, whichever CPU's view is running: the instruction that ended, for the calls. After
     // a reset there is no instruction that ended, only a new start.
     private void Boundary(Z80Card card)
@@ -107,6 +113,7 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
         Forget();
         DebugFrame after = Frame;
         bool waiting = card.Processor.IsWaiting;
+        if (!card.LastBoundaryWasReset && (!_wasWaiting || !waiting)) { _completed++; }
         if (_before is { } before && (!_wasWaiting || !waiting))
         {
             _calls.Complete(before, after, _fetch, _interrupt);
@@ -329,9 +336,16 @@ internal sealed class SoftCardDebugTarget : IDebugTarget
     /// </remarks>
     public bool StepCycle()
     {
+        ulong before = TStates;
         _host.StepTState();
-        return Card.Processor.FetchedOpcode;
+        Stepped = TStates != before;
+        return Stepped && Card.Processor.FetchedOpcode;
     }
+
+    /// <summary>
+    ///  Gets whether the Z80 advanced in the last step, rather than only the host finishing a cycle.
+    /// </summary>
+    internal bool Stepped { get; private set; }
 
     /// <summary>
     ///  Gets whether the next <see cref="StepCycle"/> starts an Apple cycle, in which the 6502 runs if the Z80 has given

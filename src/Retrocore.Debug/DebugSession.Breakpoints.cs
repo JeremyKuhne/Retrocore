@@ -37,12 +37,12 @@ internal sealed partial class DebugSession
     private int _logged;
     private int _dropped;
 
-    // Data breakpoints the current instruction has hit, checked when it finishes.
+    // Each CPU keeps the data breakpoints its own instruction hit until that instruction finishes.
     private readonly List<(BreakpointState Breakpoint, string Description)> _dataHits = [];
-
-    // The data breakpoints the 6502 hit while it ran beside a Z80 finishing its instruction: they belong to the 6502's
-    // instruction, so they wait for it to end on the 6502's own view.
-    private readonly List<(BreakpointState Breakpoint, string Description)> _hostDataHits = [];
+    private readonly List<(BreakpointState Breakpoint, string Description)> _coprocessorDataHits = [];
+    private SoftCardDebugTarget? _coprocessorHitOwner;
+    private ulong _coprocessorHitCompletion;
+    private int _coprocessorHitReset;
     private JsonObject? _functionRequest;
     private JsonObject? _instructionRequest;
     private JsonObject? _dataRequest;
@@ -281,7 +281,7 @@ internal sealed partial class DebugSession
         _basicSites.Clear();
         _watches.Clear();
         _dataHits.Clear();
-        _hostDataHits.Clear();
+        ClearCoprocessorDataHits();
         foreach (JsonObject request in _requested.Values.ToArray())
         {
             Breakpoints(request);
@@ -599,7 +599,7 @@ internal sealed partial class DebugSession
         _basicWatches.Clear();
         _basicWatchValues.Clear();
         _dataHits.Clear();
-        _hostDataHits.Clear();
+        ClearCoprocessorDataHits();
         HashSet<string> kept = [];
         List<JsonObject> responses = [];
         foreach (JsonObject breakpoint in (args["breakpoints"] as JsonArray ?? []).OfType<JsonObject>())
@@ -1000,8 +1000,6 @@ internal sealed partial class DebugSession
 
     // Notes the data breakpoints a bus cycle hits, for when its instruction finishes. A coprocessor's cycle comes in its
     // own addresses too: a watch on its bank, such as z80:$0100, matches those, and every other watch the machine's.
-    private void Watch(in ProcessorCycle hostCycle, ProcessorCycle? ownCycle) => Watch(hostCycle, ownCycle, _dataHits);
-
     private void Watch(in ProcessorCycle hostCycle, ProcessorCycle? ownCycle, List<(BreakpointState Breakpoint, string Description)> hits)
     {
         foreach (DataWatch watch in _watches)
@@ -1052,12 +1050,13 @@ internal sealed partial class DebugSession
     // owns the stop, though the instruction may have handed the bus to the other CPU.
     private bool DataStop(IDebugTarget cpu)
     {
+        List<(BreakpointState Breakpoint, string Description)> hits = DataHits(cpu);
         List<BreakpointState> stops = [];
         string? description = null;
         _triggering = cpu;
         try
         {
-            foreach ((BreakpointState state, string seen) in _dataHits)
+            foreach ((BreakpointState state, string seen) in hits)
             {
                 if (!Triggers(state, seen, out string? error)) { continue; }
                 stops.Add(state);
@@ -1069,12 +1068,45 @@ internal sealed partial class DebugSession
             _triggering = null;
         }
 
-        _dataHits.Clear();
+        if (cpu is SoftCardDebugTarget) { ClearCoprocessorDataHits(); }
+        else { hits.Clear(); }
         if (stops.Count == 0) { return true; }
         Stopped("data breakpoint", [.. stops.Select(state => state.Id)], description, threadId: ThreadOf(cpu));
         _unchecked = true;
         return false;
     }
+
+    // A Z80 can finish beside the host, or reset or be replaced without finishing.
+    private bool CompletedDataStop(IDebugTarget cpu)
+    {
+        List<(BreakpointState Breakpoint, string Description)> hits = DataHits(cpu);
+        if (hits.Count == 0) { return true; }
+        if (cpu is SoftCardDebugTarget card)
+        {
+            if (!ReferenceEquals(card, _coprocessorHitOwner) || card.Card.Resets != _coprocessorHitReset)
+            {
+                ClearCoprocessorDataHits();
+                return true;
+            }
+
+            if (card.Completed == _coprocessorHitCompletion) { return true; }
+        }
+        else if (!cpu.IsInstructionBoundary)
+        {
+            return true;
+        }
+
+        return DataStop(cpu);
+    }
+
+    private void ClearCoprocessorDataHits()
+    {
+        _coprocessorDataHits.Clear();
+        _coprocessorHitOwner = null;
+    }
+
+    private List<(BreakpointState Breakpoint, string Description)> DataHits(IDebugTarget cpu) =>
+        IsMachineCpu(cpu) ? _dataHits : _coprocessorDataHits;
 
     // The CPU a breakpoint's condition and message are evaluated on: the one data breakpoints are being applied for,
     // else the one with the bus.

@@ -760,6 +760,538 @@ public class DebugTargetStopTests
     }
 
     /// <summary>
+    ///  A watchpoint on an interrupted host instruction stops at its completion even after the Z80 takes the bus.
+    /// </summary>
+    /// <param name="beforePause">Whether the watch was installed before the mid-instruction pause.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    [Timeout(30000)]
+    public void InterruptedAppleHandoffReportsItsWatchpoint(bool beforePause)
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(program, [0xA9, 0x10, 0xEE, 0x00, 0xC4, 0xA9, 0x5A, 0xEA, 0x4C, 0x07, 0x02]);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "apple2",
+                ["model"] = "iiplus",
+                ["controllers"] = false,
+                ["softCard"] = 4,
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["program"] = program,
+                ["loadAddress"] = 0x0200,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "z80:0x0000", ["data"] = Convert.ToBase64String([0x00, 0x76])
+            });
+
+            void SetWatch()
+            {
+                JsonObject set = client.Request("setDataBreakpoints", new()
+                {
+                    ["breakpoints"] = new JsonArray(new JsonObject
+                    {
+                        ["dataId"] = "mem:C400:1", ["accessType"] = "write", ["condition"] = "A == $10"
+                    })
+                });
+
+                set["breakpoints"]?[0]?["verified"]?.GetValue<bool>().Should().BeTrue();
+            }
+
+            client.Request("setFunctionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["name"] = "scanline 0:14" })
+            });
+
+            if (beforePause) { SetWatch(); }
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("function breakpoint");
+            if (!beforePause) { SetWatch(); }
+            client.Request("setFunctionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
+            client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("data breakpoint");
+            stop.Int("threadId").Should().Be(1);
+            stop["hitBreakpointIds"]?.AsArray().Should().ContainSingle();
+            client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference").Should().Be("0x0205");
+            client.Request("evaluate", new() { ["expression"] = "A" }).String("result").Should().StartWith("$10");
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0207" })
+            });
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            stop = client.Event("stopped");
+            stop.String("reason").Should().Be("instruction breakpoint", "the host write is not watched a second time");
+            stop.Int("threadId").Should().Be(1);
+            client.Request("evaluate", new() { ["expression"] = "PC" }).String("memoryReference").Should().Be("0x0207");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
+    ///  A Z80 watchpoint evaluates at its instruction's boundary, even when the host resumes before that boundary.
+    /// </summary>
+    /// <param name="thread">The CPU stepped after the host breakpoint.</param>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(4)]
+    [Timeout(30000)]
+    public void SoftCardWatchWaitsForInstructionCompletion(int thread)
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(program, [0xA9, 0x00, 0x8D, 0x00, 0xC4, 0xEA, 0x4C, 0x05, 0x02]);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "apple2",
+                ["model"] = "iiplus",
+                ["controllers"] = false,
+                ["softCard"] = 4,
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["program"] = program,
+                ["loadAddress"] = 0x0200,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "z80:0x0000",
+                ["data"] = Convert.ToBase64String([0x21, 0x00, 0x20, 0x11, 0x00, 0xE4, 0x01, 0x01, 0x00, 0x3E, 0xFF, 0xED, 0xA0, 0x76])
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "z80:0x2000", ["data"] = Convert.ToBase64String([0x42])
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            for (int step = 0; step < 2; step++)
+            {
+                client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+                client.Event("stopped").String("reason").Should().Be("step");
+            }
+
+            for (int step = 0; step < 4; step++)
+            {
+                client.Request("stepIn", new() { ["threadId"] = 4, ["granularity"] = "instruction" });
+                JsonObject setup = client.Event("stopped");
+                setup.String("reason").Should().Be("step");
+                setup.Int("threadId").Should().Be(4);
+            }
+
+            JsonObject watch = client.Request("setDataBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject
+                {
+                    ["dataId"] = "bank:z80:E400:1", ["accessType"] = "write", ["condition"] = "BC == $0000"
+                })
+            });
+
+            watch["breakpoints"]?[0]?["verified"]?.GetValue<bool>().Should().BeTrue();
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0205" })
+            });
+
+            client.Request("stepIn", new() { ["threadId"] = 4, ["granularity"] = "instruction" });
+            JsonObject hostStop = client.Event("stopped");
+            hostStop.String("reason").Should().Be("instruction breakpoint");
+            hostStop.Int("threadId").Should().Be(1);
+            client.Request("evaluate", new() { ["expression"] = "BC", ["frameId"] = 1001 })
+                .String("result").Should().StartWith("$1");
+
+            client.Request("setInstructionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
+            client.Request("stepIn", new() { ["threadId"] = thread, ["granularity"] = "instruction" });
+            JsonObject dataStop = client.Event("stopped");
+            dataStop.String("reason").Should().Be("data breakpoint");
+            dataStop.Int("threadId").Should().Be(4);
+            dataStop["hitBreakpointIds"]?.AsArray().Should().ContainSingle();
+            client.Request("evaluate", new() { ["expression"] = "BC", ["frameId"] = 1001 })
+                .String("result").Should().StartWith("$0");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
+    ///  A SoftCard /// halted mid-instruction can resume without a Z80 reset; its watch stops at that completion.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void SoftCard3WatchAfterHostResetStopsAtResumedBoundary()
+    {
+        string source = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(source, ".cpu Z80\n    nop\n");
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "apple3",
+                ["softCard3"] = 4,
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["source"] = source,
+                ["loadAddress"] = 0,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            // LD A,$5A; LD ($0100),A; INC A; HALT
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "z80:0x0000",
+                ["data"] = Convert.ToBase64String([0x3E, 0x5A, 0x32, 0x00, 0x01, 0x3C, 0x76])
+            });
+
+            JsonObject watch = client.Request("setDataBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject
+                {
+                    ["dataId"] = "bank:z80:0100:1", ["accessType"] = "write", ["condition"] = "A == $5A"
+                })
+            });
+
+            watch["breakpoints"]?[0]?["verified"]?.GetValue<bool>().Should().BeTrue();
+            int watchId = watch["breakpoints"]?[0]?["id"]?.GetValue<int>()
+                ?? throw new AssertFailedException("No watchpoint ID.");
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "z80:0x0006" })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+
+            const System.Reflection.BindingFlags flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+
+            object session = typeof(DapTestClient).GetField("_session", flags)?.GetValue(client)
+                ?? throw new AssertFailedException("No debug session.");
+
+            Apple3DebugTarget host = typeof(DebugSession).GetField("_target", flags)?.GetValue(session) as Apple3DebugTarget
+                ?? throw new AssertFailedException("No Apple III target.");
+
+            SoftCardDebugTarget z80 = host.Coprocessor as SoftCardDebugTarget
+                ?? throw new AssertFailedException("No SoftCard target.");
+
+            SoftCard3 card = (SoftCard3)z80.Card;
+
+            for (int step = 0; step < 100 && card.Processor.AccessSamplingWait != Z80MemoryAccess.Write; step++)
+            {
+                card.StepTState(0);
+            }
+
+            card.Processor.AccessSamplingWait.Should().Be(Z80MemoryAccess.Write);
+            card.Processor.Registers.PC.Should().Be(0x0005);
+            z80.Completed.Should().Be(1);
+            client.Request("retro/reset", []);
+            card.Resets.Should().Be(1);
+
+            card.WriteIo(0, 0x10);
+            _ = card.ReadInhibited(0xFFFC);
+            card.Resets.Should().Be(1);
+            client.Request("continue", new() { ["threadId"] = 4 });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("data breakpoint");
+            stop.Int("threadId").Should().Be(4);
+            stop["hitBreakpointIds"]?.AsArray().Select(id => id?.GetValue<int>()).Should().Contain(watchId);
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+                .String("memoryReference").Should().Be("z80:0x0005");
+        }
+        finally
+        {
+            File.Delete(source);
+        }
+    }
+
+    /// <summary>
+    ///  Resetting the Z80 abandons its interrupted instruction rather than completing it.
+    /// </summary>
+    [TestMethod]
+    public void SoftCard3ResetDoesNotCompleteAnInterruptedInstruction()
+    {
+        Apple3Machine machine = new(new Apple3Roms(new byte[0x1000], new byte[256]));
+        SoftCard3 card = machine.Bus.InstallSoftCard(slot: 4, SoftCard3Tests.Prom());
+        Apple3DebugTarget host = new(machine);
+        SoftCardDebugTarget target = host.Coprocessor as SoftCardDebugTarget
+            ?? throw new AssertFailedException("No SoftCard target.");
+
+        target.Load(0x0000, [0x00, 0x32, 0x00, 0x01]); // NOP; LD ($0100),A
+        card.TakeBus();
+        target.Begin();
+        for (int step = 0; step < 100 && card.Processor.AccessSamplingWait != Z80MemoryAccess.Write; step++)
+        {
+            card.StepTState(0);
+        }
+
+        card.Processor.AccessSamplingWait.Should().Be(Z80MemoryAccess.Write);
+        target.Completed.Should().Be(1);
+        ((IApple3Card)card).Reset();
+        card.WriteIo(0, 0x01);
+        card.WriteIo(0, 0x10);
+        _ = card.ReadInhibited(0xFFFC);
+        target.Completed.Should().Be(1);
+
+        for (int step = 0; step < 100 && target.Completed == 1; step++) { card.StepTState(0); }
+        target.Completed.Should().Be(2);
+    }
+
+    /// <summary>
+    ///  A watchpoint pending on a removed card cannot stop on a replacement card.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void ReplacingSoftCardDiscardsPendingWatch()
+    {
+        string source = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(source, ".cpu Z80\n    nop\n");
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "apple2",
+                ["model"] = "iiplus",
+                ["controllers"] = false,
+                ["softCard"] = 4,
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["source"] = source,
+                ["loadAddress"] = 0x0100,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "z80:0x0100",
+                ["data"] = Convert.ToBase64String([0x21, 0x00, 0x20, 0x11, 0x00, 0xE4, 0x01, 0x01, 0x00, 0x3E, 0xFF, 0xED, 0xA0, 0x76])
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "z80:0x2000", ["data"] = Convert.ToBase64String([0x42])
+            });
+
+            JsonObject watch = client.Request("setDataBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject
+                {
+                    ["dataId"] = "bank:z80:E400:1", ["accessType"] = "write"
+                })
+            });
+
+            watch["breakpoints"]?[0]?["verified"]?.GetValue<bool>().Should().BeTrue();
+            string hostPc = client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1 })
+                .String("memoryReference") ?? throw new AssertFailedException("No host PC.");
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = hostPc })
+            });
+
+            client.Request("configurationDone", []);
+            JsonObject entry = client.Event("stopped");
+            entry.String("reason").Should().Be("entry");
+            entry.Int("threadId").Should().Be(4);
+            client.Request("continue", new() { ["threadId"] = 4 });
+            JsonObject hostStop = client.Event("stopped");
+            hostStop.String("reason").Should().Be("instruction breakpoint");
+            hostStop.Int("threadId").Should().Be(1);
+            client.Request("evaluate", new() { ["expression"] = "BC", ["frameId"] = 1001 })
+                .String("result").Should().StartWith("$1");
+
+            client.Request("retro/hardware", new() { ["id"] = "slot4", ["action"] = "removeCard" });
+            client.Request("retro/hardware", new() { ["id"] = "slot4", ["action"] = "addSoftCard" });
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+                .String("memoryReference").Should().Be("z80:0x0000");
+
+            client.Request("setInstructionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
+            client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("step");
+            stop.Int("threadId").Should().Be(1);
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+                .String("memoryReference").Should().Be("z80:0x0000");
+        }
+        finally
+        {
+            File.Delete(source);
+        }
+    }
+
+    /// <summary>
+    ///  Continuing a beam stop during a handoff reports the Z80's pending watch before the host's next instruction.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void ContinuingBeamStopReportsPendingSoftCardWatch()
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(program, [0xA9, 0x00, 0x8D, 0x00, 0xC4, 0xEE, 0x00, 0x03, 0x4C, 0x08, 0x02]);
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "apple2",
+                ["model"] = "iiplus",
+                ["controllers"] = false,
+                ["softCard"] = 4,
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["program"] = program,
+                ["loadAddress"] = 0x0200,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "z80:0x0000",
+                ["data"] = Convert.ToBase64String([0x06, 0x00, 0x3E, 0x5A, 0x32, 0x00, 0xE4, 0x3C, 0x76])
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "0x0300", ["data"] = Convert.ToBase64String([0])
+            });
+
+            JsonObject watch = client.Request("setDataBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject
+                {
+                    ["dataId"] = "bank:z80:E400:1", ["accessType"] = "write"
+                })
+            });
+
+            watch["breakpoints"]?[0]?["verified"]?.GetValue<bool>().Should().BeTrue();
+            int watchId = watch["breakpoints"]?[0]?["id"]?.GetValue<int>()
+                ?? throw new AssertFailedException("No data breakpoint ID.");
+
+            client.Request("setFunctionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["name"] = "scanline 0:26" })
+            });
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x0208" })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("function breakpoint");
+            client.Request("setFunctionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
+            client.Request("continue", new() { ["threadId"] = 1 });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("data breakpoint");
+            stop.Int("threadId").Should().Be(4);
+            stop["hitBreakpointIds"]?.AsArray().Select(id => id?.GetValue<int>()).Should().Contain(watchId);
+            client.Request("readMemory", new() { ["memoryReference"] = "0x0300", ["count"] = 1 })
+                .String("data").Should().Be(Convert.ToBase64String([0]));
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
+    ///  Resetting the held Z80 is not completion of the instruction being stepped.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30000)]
+    public void SteppingHeldSoftCardContinuesAfterItsReset()
+    {
+        string program = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(program,
+            [
+                0xA9, 0x01, 0x8D, 0xC0, 0xC0, 0xA9, 0x10, 0x8D, 0xC0, 0xC0, 0xAD, 0xFC, 0xFF,
+                0xA9, 0x01, 0x8D, 0xC0, 0xC0, 0xA9, 0x10, 0x8D, 0xC0, 0xC0, 0xAD, 0xFC, 0xFF, 0xEA
+            ]);
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = "apple3",
+                ["softCard3"] = 4,
+                ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs"),
+                ["sound"] = "off",
+                ["program"] = program,
+                ["loadAddress"] = 0x0200,
+                ["bootSeconds"] = 0,
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("writeMemory", new()
+            {
+                ["memoryReference"] = "z80:0x0000", ["data"] = Convert.ToBase64String([0x3E, 0x55, 0xC3, 0x00, 0x00])
+            });
+
+            client.Request("setInstructionBreakpoints", new()
+            {
+                ["breakpoints"] = new JsonArray(new JsonObject { ["instructionReference"] = "0x020F" })
+            });
+
+            client.Request("configurationDone", []);
+            client.Event("stopped").String("reason").Should().Be("entry");
+            for (int step = 0; step < 5; step++)
+            {
+                client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
+                client.Event("stopped").String("reason").Should().Be("step");
+            }
+
+            client.Request("continue", new() { ["threadId"] = 1 });
+            client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
+            client.Request("setInstructionBreakpoints", new() { ["breakpoints"] = new JsonArray() });
+            client.Request("stepIn", new() { ["threadId"] = 4, ["granularity"] = "instruction" });
+            JsonObject stop = client.Event("stopped");
+            stop.String("reason").Should().Be("step");
+            stop.Int("threadId").Should().Be(4);
+            client.Request("evaluate", new() { ["expression"] = "PC", ["frameId"] = 1001 })
+                .String("memoryReference").Should().Be("z80:0x0002");
+        }
+        finally
+        {
+            File.Delete(program);
+        }
+    }
+
+    /// <summary>
     ///  The Z80 finishes the instruction giving the Apple its bus, and its conditional watchpoint uses Z80 registers.
     /// </summary>
     /// <param name="apple3">Whether the host is an Apple III.</param>
@@ -1632,6 +2164,32 @@ public class DebugTargetStopTests
         target.Peek(0xFE7B).Should().Be(0xED);
         target.CallStack.Depth().Should().Be(1);
         target.CallStack.ReturnTarget().Should().Be(((ushort)0xFE03, 0xFD00));
+    }
+
+    /// <summary>
+    ///  The SoftCard view cannot report an old Z80 fetch while only the Apple finishes its instruction.
+    /// </summary>
+    [TestMethod]
+    public void SoftCardStepDoesNotRepeatAnOldFetchWhileTheAppleFinishes()
+    {
+        Apple2Machine machine = new(Apple2Model.IIeEnhanced, new Apple2Roms(new byte[0x4000], new byte[0x1000]));
+        Z80Card card = machine.Bus.InstallSoftCard(slot: 4);
+        using Apple2DebugTarget host = new(machine, Apple2Model.IIeEnhanced);
+        SoftCardDebugTarget target = host.Coprocessor as SoftCardDebugTarget
+            ?? throw new AssertFailedException("No SoftCard target.");
+
+        machine.Bus.Write(0x0200, 0xAD);
+        while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
+        machine.Processor.Registers = machine.Processor.Registers with { ProgramCounter = 0x0200 };
+        machine.StepCycle();
+        machine.Processor.IsInstructionBoundary.Should().BeFalse();
+        card.TakeBus();
+        target.Load(0x0000, [0x00]);
+        while (!card.Processor.FetchedOpcode) { card.Processor.StepCycle(); }
+        ulong before = card.Processor.CycleCount;
+
+        target.StepCycle().Should().BeFalse();
+        card.Processor.CycleCount.Should().Be(before);
     }
 
     /// <summary>

@@ -156,9 +156,9 @@ internal sealed partial class MediaHistory
 
     // Removes, under the store lock, each chunk no manifest names that is more than an hour old, and each file left
     // half written that long ago. A manifest that cannot be opened now stops the collection, as it may name chunks;
-    // one that is not a JSON object, as one torn by a crash, or is larger than any the store writes, names none. One
-    // that is keeps each chunk its chunks name that can be read, however damaged its other fields, so what a repair could
-    // still read back stays.
+    // one that is not a JSON object, as one torn by a crash, is larger than any the store writes, or has a name that
+    // cannot be read or is given twice, names none. Any other keeps each chunk its chunks name that can be read, however
+    // damaged its other values, so what a repair could still read back stays.
     private void Collect(FileStream held)
     {
         _ = held;
@@ -216,7 +216,8 @@ internal sealed partial class MediaHistory
     }
 
     // The chunks a manifest names, read as leniently as they can be: each that is text that can be read, whatever else
-    // in the file is damaged. A name given twice in the manifest, which leaves its chunks unknown, names none.
+    // in the file is damaged. A name in the manifest given twice, or that cannot be read as text, leaves its chunks
+    // unknown, so it names none.
     private static List<string> Named(string file)
     {
         List<string> named = [];
@@ -225,7 +226,7 @@ internal sealed partial class MediaHistory
         {
             chunks = ReadShared(file, MostJsonBytes) is { } bytes && JsonNode.Parse(bytes) is JsonObject manifest ? manifest["chunks"] as JsonArray : null;
         }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException or JsonException or ArgumentException)
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException or JsonException or ArgumentException or InvalidOperationException)
         {
             return named;
         }

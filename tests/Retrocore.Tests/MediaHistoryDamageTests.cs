@@ -13,14 +13,19 @@ namespace Retrocore.Tests;
 /// <summary>
 ///  The media history with damaged or hostile files in its store: a manifest or <c>medium.json</c> of the wrong JSON
 ///  types, missing fields, torn, empty, not UTF-8, naming chunks that are not SHA-256s or that would lead out of the
-///  store, or too large. Each is told as unreadable or ignored, and listing, sizing, adding, thinning, clearing and
-///  reading back the good versions go on; a chunk a good version names is never collected.
+///  store, or too large. Each is told as unreadable, or ignored, and listing, sizing, adding, thinning, clearing and
+///  reading back the good versions go on; a chunk a good version names is never collected. A number or boolean where
+///  text belongs is read as its JSON text, as the debug host's readers read one.
 /// </summary>
 [TestClass]
 public sealed class MediaHistoryDamageTests
 {
     // A version id for the damaged manifest, older than any the store makes now.
     private const string DamagedId = "20200101T000000000-0000dead";
+
+    // A file too large to be one of the store's: past 2 GB where Unix makes it sparse; on Windows, where it would take
+    // the space, just past the 64 MB the store reads of a manifest.
+    private static readonly long Huge = OperatingSystem.IsWindows() ? 64 * 1024 * 1024 + 1 : 3L * 1024 * 1024 * 1024;
 
     private static string s_root = "";
 
@@ -123,6 +128,8 @@ public sealed class MediaHistoryDamageTests
         ["not UTF-8 in why"] = good => Replace(good, "\"why\": \"inserted\"", "\"why\": \"in\u00FFserted\"", invalid: true),
         ["not UTF-8 in a chunk"] = good => Replace(good, $"\"{Chunk(good)}\"", $"\"{Chunk(good)[1..]}\u00FF\"", invalid: true),
         ["not UTF-8 in id"] = good => Replace(good, $"\"id\": \"{DamagedId}\"", $"\"id\": \"{DamagedId[..^1]}\u00FF\"", invalid: true),
+        ["not UTF-8 in a name"] = good => Replace(good, "\"why\": \"inserted\"", "\"wh\u00FFy\": \"inserted\"", invalid: true),
+        ["a lone surrogate escaped in a name"] = good => Replace(good, "\"why\": \"inserted\"", "\"\\udc00\": \"inserted\""),
         ["a lone surrogate escaped in a chunk"] = good => Replace(good, $"\"{Chunk(good)}\"", $"\"{Chunk(good)[1..]}\\ud800\""),
         ["a lone surrogate escaped in why"] = good => Replace(good, "\"why\": \"inserted\"", "\"why\": \"\\udc00\""),
         ["UTF-16"] = good => Encoding.Unicode.GetBytes(Encoding.UTF8.GetString(Text(good))),
@@ -161,8 +168,8 @@ public sealed class MediaHistoryDamageTests
         Action pin = () => store.Pin(medium, DamagedId, pinned: true, label: null);
         pin.Should().Throw<InvalidDataException>();
 
-        // A version is added after it, and thinning past the grace window keeps every chunk the good versions name;
-        // the first is pinned, so thinning keeps it beside the newer one taken in the same hour.
+        // A version is added after it, and thinning past the grace window keeps every chunk the good versions name.
+        // The first is pinned, so thinning keeps it; the newer one is kept as the medium's newest.
         store.Pin(medium, good.Id, pinned: true, label: null);
         byte[] changed = (byte[])bytes.Clone();
         changed[5] ^= 0xFF;
@@ -182,7 +189,7 @@ public sealed class MediaHistoryDamageTests
 
     /// <summary>
     ///  A damaged manifest in another medium's history does not stop the store's thinning or clearing, or keep this
-    ///  medium's unnamed chunks past the grace window, and a manifest naming another's chunks keeps them.
+    ///  medium's unnamed chunks past the grace window.
     /// </summary>
     /// <param name="damage">The damage, by name.</param>
     [TestMethod]
@@ -207,8 +214,8 @@ public sealed class MediaHistoryDamageTests
     }
 
     /// <summary>
-    ///  A manifest damaged only outside its chunks is unreadable as a version, but its chunks are not collected, so a
-    ///  repair can still read it back.
+    ///  A manifest damaged only outside its chunks, or beside a chunk it names, is unreadable as a version, but the
+    ///  chunks it names are not collected, so a repair can still read it back.
     /// </summary>
     /// <param name="damage">The damage, by name.</param>
     [TestMethod]
@@ -216,6 +223,7 @@ public sealed class MediaHistoryDamageTests
     [DataRow("a lone surrogate escaped in why")]
     [DataRow("when is not a time")]
     [DataRow("type missing")]
+    [DataRow("a chunk is a number beside it")]
     public void AManifestDamagedOutsideItsChunksKeepsThem(string damage)
     {
         DateTime now = DateTime.UtcNow;
@@ -225,9 +233,12 @@ public sealed class MediaHistoryDamageTests
         HistoryVersion version = store.Add(medium, "Test", Snapshot(bytes), "inserted") ?? throw new InvalidOperationException("No version.");
         string file = Path.Join(root, "Media", $"{medium:N}", version.Id + ".json");
         JsonObject manifest = Template(medium);
-        manifest["chunks"] = new JsonArray(version.Chunks[0]);
+        JsonArray chunks = [version.Chunks[0]];
+        if (damage == "a chunk is a number beside it") { chunks.Add(1); }
+        manifest["chunks"] = chunks;
         File.Delete(file);
-        File.WriteAllBytes(Path.Join(root, "Media", $"{medium:N}", DamagedId + ".json"), Manifests[damage](manifest));
+        byte[] damaged = Manifests.TryGetValue(damage, out Func<JsonObject, byte[]>? make) ? make(manifest) : Text(manifest);
+        File.WriteAllBytes(Path.Join(root, "Media", $"{medium:N}", DamagedId + ".json"), damaged);
 
         store.Versions(medium).Should().BeEmpty();
         now += TimeSpan.FromHours(2);
@@ -236,7 +247,9 @@ public sealed class MediaHistoryDamageTests
     }
 
     /// <summary>
-    ///  A manifest too large to be one, as a sparse file of gigabytes, is told as unreadable without reading it whole.
+    ///  A manifest too large to be one is told as unreadable without reading it whole: past 2 GB, which cannot be read
+    ///  into one array, where a sparse file makes one cheaply; on Windows, where it would not be sparse, just past what
+    ///  the store reads.
     /// </summary>
     [TestMethod]
     public void AManifestTooLargeToBeOneIsUnreadable()
@@ -247,7 +260,7 @@ public sealed class MediaHistoryDamageTests
         HistoryVersion good = store.Add(medium, "Test", Snapshot(Bytes(MediaHistory.ChunkSize, seed: 4)), "inserted") ?? throw new InvalidOperationException("No version.");
         using (FileStream huge = new(Path.Join(root, "Media", $"{medium:N}", DamagedId + ".json"), FileMode.CreateNew))
         {
-            huge.SetLength(3L * 1024 * 1024 * 1024);
+            huge.SetLength(Huge);
         }
 
         List<string> unreadable = [];
@@ -260,8 +273,8 @@ public sealed class MediaHistoryDamageTests
     }
 
     /// <summary>
-    ///  A chunk file damaged in the store, as one of the wrong length, one huge, or a folder where it should be, is told
-    ///  as gone from the version, never read whole or taken for the chunk.
+    ///  A chunk file damaged in the store, as one empty, of the wrong length or bytes, huge, or a folder where it should
+    ///  be, is told as gone from the version, never read whole or taken for the chunk.
     /// </summary>
     /// <param name="damage">How the chunk is damaged.</param>
     [TestMethod]
@@ -283,7 +296,7 @@ public sealed class MediaHistoryDamageTests
             case "short": File.WriteAllBytes(chunk, new byte[10]); break;
             case "long": File.WriteAllBytes(chunk, new byte[MediaHistory.ChunkSize + 1]); break;
             case "huge":
-                using (FileStream huge = new(chunk, FileMode.CreateNew)) { huge.SetLength(3L * 1024 * 1024 * 1024); }
+                using (FileStream huge = new(chunk, FileMode.CreateNew)) { huge.SetLength(Huge); }
                 break;
             case "other bytes": File.WriteAllBytes(chunk, Bytes(MediaHistory.ChunkSize, seed: 6)); break;
             case "empty": File.WriteAllBytes(chunk, []); break;

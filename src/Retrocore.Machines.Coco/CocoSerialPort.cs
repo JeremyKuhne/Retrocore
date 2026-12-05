@@ -19,8 +19,8 @@ namespace Retrocore.Machines.Coco;
 ///   read here as a receiver at the other end of the cable would read it, at <see cref="BaudRate"/>: a fall starts a
 ///   character, the start bit is checked half way through, each bit is sampled in its middle, and a character whose
 ///   stop bit is a 0 is dropped and counted in <see cref="FramingErrors"/>. Whole characters go to
-///   <see cref="Device"/>, whose file the host names with Record, and to <see cref="Transmitted"/>, as the stop bit
-///   is sampled half way through.
+///   <see cref="Device"/>, whose file the host names with Record, and to <see cref="Transmitted"/>. Each goes as its
+///   stop bit is sampled, half way through it.
 ///  </para>
 ///  <para>
 ///   What PB0 reads depends on the cable. A serial printer's cable (<see cref="CocoSerialCable.Printer"/>) connects the

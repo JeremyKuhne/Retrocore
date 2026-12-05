@@ -53,7 +53,8 @@ public sealed partial class CocoBus : IProcessorBus
     private bool _slowAccess;
     private bool _cartLine = true;
 
-    // Whether the RS-232 Pak drove CART high, while its ACIA interrupted, the last cycle.
+    // Whether the RS-232 Pak drove CART high, while its ACIA interrupted, the last cycle it drove CART: it is not
+    // refreshed while a ROM pack that starts itself drives CART instead.
     private bool _pakCart;
 
     /// <summary>
@@ -468,7 +469,6 @@ public sealed partial class CocoBus : IProcessorBus
             _cartLine = !_cartLine;
             Pia1.CB1 = _cartLine;
             if (_cartLine) { Gime?.Raise(CocoGime.CartridgeInterrupt); }
-
         }
         else if (Rs232Pak is not null || _pakCart)
         {

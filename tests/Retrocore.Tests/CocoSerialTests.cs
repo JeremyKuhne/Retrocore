@@ -305,19 +305,80 @@ public class CocoSerialTests
     }
 
     /// <summary>
-    ///  With the pack taken out, the pak drives CART from where the pack left it: an idle pak lets it fall.
+    ///  With the pack taken out, the pak drives CART from where the pack left it: an idle pak lets it fall, and an
+    ///  interrupting one holds it high, raising the GIME's cartridge interrupt on a CoCo 3.
     /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="interrupting">Whether the pak interrupts as the pack comes out.</param>
     [TestMethod]
-    public void PakDrivesCartOnceAPackIsTakenOut()
+    [DataRow(CocoModel.Coco2, false)]
+    [DataRow(CocoModel.Coco2, true)]
+    [DataRow(CocoModel.Coco3, true)]
+    public void PakDrivesCartOnceAPackIsTakenOut(CocoModel model, bool interrupting)
     {
-        CocoMachine machine = CocoMachineTests.Create(CocoModel.Coco2, 12, 11, 64);
-        machine.Bus.Rs232Pak = new();
+        CocoMachine machine = model == CocoModel.Coco3
+            ? CocoMachineTests.Create(model, 0, 0, 128)
+            : CocoMachineTests.Create(model, 12, 11, 64);
+
+        CocoRs232Pak pak = new();
+        machine.Bus.Rs232Pak = pak;
         machine.Bus.Cartridge = new([0x12], autostart: true);
-        for (int cycle = 0; cycle < 8 && !machine.Bus.Pia1.CB1; cycle++) { machine.StepCycle(); }
-        machine.Bus.Pia1.CB1.Should().BeTrue("the pack's Q clock leaves CART high on some cycle");
+        machine.Bus.Write(0xFF6B, 0x18);
+        machine.Bus.Write(0xFF6A, 0x09);
+        if (interrupting) { pak.Receive(0x41); }
+
+        // On a cycle where the pack leaves CART low, so that an interrupting pak's rise shows.
+        for (int cycle = 0; cycle < 8 && machine.Bus.Pia1.CB1 != !interrupting; cycle++) { machine.StepCycle(); }
+        machine.Bus.Pia1.CB1.Should().Be(!interrupting);
+        if (machine.Bus.Gime is { } gime) { machine.Bus.Write(0xFF92, CocoGime.CartridgeInterrupt); }
+
         machine.Bus.Cartridge = null;
         machine.StepCycle();
-        machine.Bus.Pia1.CB1.Should().BeFalse("the idle pak does not hold CART high");
+        machine.Bus.Pia1.CB1.Should().Be(interrupting);
+        if (machine.Bus.Gime is { } coco3)
+        {
+            (coco3.PendingIrq & CocoGime.CartridgeInterrupt).Should().NotBe(0, "CART rose with the pak's interrupt");
+        }
+    }
+
+    /// <summary>
+    ///  With no pak, taking a pack out leaves CART where the pack left it, as before there was a pak to drive it.
+    /// </summary>
+    [TestMethod]
+    public void PackTakenOutWithNoPakLeavesCart()
+    {
+        CocoMachine machine = CocoMachineTests.Create(CocoModel.Coco2, 12, 11, 64);
+        machine.Bus.Cartridge = new([0x12], autostart: true);
+        for (int cycle = 0; cycle < 8 && !machine.Bus.Pia1.CB1; cycle++) { machine.StepCycle(); }
+        machine.Bus.Pia1.CB1.Should().BeTrue();
+        machine.Bus.Cartridge = null;
+        machine.Run(4);
+        machine.Bus.Pia1.CB1.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A pak fitted after a pack left CART high takes CART to its own level at once, so its first interrupt is a
+    ///  rise that sets CB1's flag.
+    /// </summary>
+    [TestMethod]
+    public void PakFittedLaterSeesItsFirstInterrupt()
+    {
+        CocoMachine machine = CocoMachineTests.Create(CocoModel.Coco2, 12, 11, 64);
+        machine.Bus.Cartridge = new([0x12], autostart: true);
+        for (int cycle = 0; cycle < 8 && !machine.Bus.Pia1.CB1; cycle++) { machine.StepCycle(); }
+        machine.Bus.Cartridge = null;
+        machine.Bus.Write(0xFF23, 0x36);
+        machine.Bus.Read(0xFF22);
+
+        CocoRs232Pak pak = new();
+        machine.Bus.Rs232Pak = pak;
+        machine.StepCycle();
+        machine.Bus.Pia1.CB1.Should().BeFalse();
+        machine.Bus.Write(0xFF6B, 0x18);
+        machine.Bus.Write(0xFF6A, 0x09);
+        pak.Receive(0x41);
+        machine.StepCycle();
+        (machine.Bus.Pia1.ControlB & 0x80).Should().NotBe(0, "CART rose");
     }
 
     /// <summary>

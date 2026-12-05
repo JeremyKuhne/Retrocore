@@ -25,7 +25,7 @@ namespace Retrocore.Machines.Coco;
 ///   ACIA sends goes to <see cref="Device"/>, whose file the host names with Record, and to
 ///   <see cref="Transmitted"/>; the other end of the line delivers characters with <see cref="Receive"/>. The RESET
 ///   button resets the ACIA: its command and control registers clear, and a character it was sending or had
-///   received and not yet given up is dropped. With nothing connected, the modem inputs are held active: carrier,
+///   received unread is dropped. With nothing connected, the modem inputs are held active: carrier,
 ///   data set ready and clear to send.
 ///  </para>
 /// </remarks>

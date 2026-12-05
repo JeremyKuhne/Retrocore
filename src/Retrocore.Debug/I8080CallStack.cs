@@ -13,7 +13,7 @@ namespace Retrocore.Debug;
 ///   A call is <c>CALL</c>, a conditional call, <c>RST</c>, the 8080's undocumented <c>CALL</c> aliases or the 8085's
 ///   <c>RSTV</c>, when the word pushed is the address after it. An interrupt, which the target reports, pushes the
 ///   address of the instruction it comes before; the opcode there did not run, so it is not judged. <c>PUSH</c> also
-///   lowers SP by two and is neither. <c>LXI SP</c> and <c>SPHL</c> move to another stack, which forgets the calls.
+///   lowers SP by two and is neither. <c>LXI SP</c> and <c>SPHL</c> forget the calls when they change SP.
 ///  </para>
 /// </remarks>
 internal sealed class I8080CallStack : IDebugCallStack
@@ -69,8 +69,8 @@ internal sealed class I8080CallStack : IDebugCallStack
 
         byte opcode = _memory.Peek(pc);
 
-        // LXI SP,nn and SPHL move to another stack.
-        if (opcode is 0x31 or 0xF9)
+        // LXI SP,nn and SPHL can move to another stack.
+        if (before.StackPointer != after.StackPointer && opcode is 0x31 or 0xF9)
         {
             Reset();
             _stack = after.StackPointer;

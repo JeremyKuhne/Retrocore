@@ -26,9 +26,9 @@ namespace Retrocore.Debug;
 ///   clearing take the same lock and delete only chunks no manifest names that are more than an hour old, so a version
 ///   still being written keeps its chunks. As one host's clock or a slow write can put a chunk, or its temporary file,
 ///   past that hour as another thins, the writes outside the lock are only a head start: a version that finds one of
-///   its chunks gone as it publishes writes it again under the lock, where nothing can take it, so a host adding never
-///   fails for another's thinning or clearing. A version whose chunks are gone is told as such, not a failure of the
-///   history.
+///   its chunks gone as it publishes writes it again under the lock, where nothing can take it, so another host's
+///   thinning or clearing never fails a version or takes a chunk it names. A version whose chunks are gone is told as
+///   such, not a failure of the history.
 ///  </para>
 /// </remarks>
 internal sealed partial class MediaHistory
@@ -92,8 +92,8 @@ internal sealed partial class MediaHistory
     }
 
     /// <summary>
-    ///  Gets or sets what is told a chunk's temporary file, written and not yet moved to its name; for the tests, to
-    ///  put another host's work between the two.
+    ///  Gets or initializes what is called with a chunk's temporary file once it is written, before it is moved to its
+    ///  name; for the tests, to put another host's work between the two.
     /// </summary>
     internal Action<string>? ChunkStaged { get; init; }
 
@@ -202,7 +202,8 @@ internal sealed partial class MediaHistory
         // The same snapshot again needs no version, unless it now matches an image the newest did not.
         if (same && (facts?.Image is null || facts.Image == newest?.Image)) { return null; }
 
-        // The chunks, outside the lock: one already there is touched, so thinning's grace keeps it for this version.
+        // The chunks, outside the lock: one already there is touched, so thinning's grace keeps it for this version, and
+        // what is taken meanwhile is written again under the lock.
         WriteChunks(chunks, image);
 
         DateTime now = Now;
@@ -323,14 +324,7 @@ internal sealed partial class MediaHistory
             if (!HistoryVersion.IsId(name)) { continue; }
             try
             {
-                if (ReadJson(file) is not { } manifest)
-                {
-                    // One deleted since it was listed, as another host's thinning or clearing does, is not a version.
-                    if (!File.Exists(file)) { continue; }
-                    throw new InvalidDataException("It is not a manifest.");
-                }
-
-                HistoryVersion version = HistoryVersion.FromManifest(manifest);
+                HistoryVersion version = HistoryVersion.FromManifest(ReadJson(file) ?? throw new InvalidDataException("It is not a manifest."));
                 if (version.Id != name || version.Medium != medium)
                 {
                     throw new InvalidDataException("It names another version.");
@@ -340,6 +334,9 @@ internal sealed partial class MediaHistory
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
             {
+                // One deleted since it was listed, as another host's thinning or clearing does, or being deleted as it is
+                // read, which Windows can refuse rather than not find, is gone, not unreadable.
+                if (!File.Exists(file)) { continue; }
                 unreadable?.Add($"{name}: {exception.Message}");
             }
         }
@@ -467,7 +464,8 @@ internal sealed partial class MediaHistory
         return cleared;
     }
 
-    // Writes each chunk not in the store yet, and touches each that is, so thinning's grace window keeps it.
+    // Writes each chunk not in the store yet, and touches each that is, so thinning's grace window keeps it; a head start
+    // for the pass under the lock, which writes again what another host's clock or a slow write let thinning take.
     private void WriteChunks(List<string> chunks, ReadOnlySpan<byte> image)
     {
         HashSet<string> done = [];

@@ -958,8 +958,11 @@ coming on), so a run repeats.
   reads differently on different turns, with the data before it whole; and a reset reads the same turns again. The
   first fails with the noise coming after 9 µs, the second with no noise or with an unseeded generator.
 - Left: the 2040's and 4040's drives (`Cbm4040Fdc`) read the same way and have no noise yet.
-- Speed: SPEED.
-- PGO: PGOTEXT
+- Speed, timed by hand as before, NTSC, three runs of three each, the branch and `main` interleaved: no drive 11.62
+  against 11.66 times real time, a 1541 idle at `READY.` 7.44 against 7.47, and loading MAME's 1541 demo disk 5.14
+  against 5.29, 3% slower but within the container's noise (the loading runs spread from 4.42 to 5.56).
+- PGO: not refreshed. The profile's corpus includes the 64's 1541 loads, which run the changed loop; training needs
+  Windows x64, which wasn't available, so the profile stays as it was.
 
 #### C3. ROM sources
 

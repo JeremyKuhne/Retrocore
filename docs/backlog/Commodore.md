@@ -983,10 +983,12 @@ behaviour and to match the 1541.
 - The 4040's MAME oracle tests (`Pet4040OracleTests`) and the PET disk tests still pass. The 2040's
   (`Pet2040DiskTests`, and the oracle's DOS 1.2 cases) need DOS 1.2's chips from zimmers.net, which the container
   couldn't reach, so they were skipped.
+- The 1541's gate array reads exactly as before: over four emulated seconds of tracks with long gaps at each zone,
+  with read select and the motor toggled, its outputs hash the same on the branch and on `main`, and differently with
+  the noise seeded differently.
 - Speed, a PET 2001 with a 4040 over 10 emulated seconds, the branch and `main` interleaved, three rounds, medians:
-  idle at `READY.` 1079 against 1000 ms, and reading the demo disk's directory in a loop 1357 against 1326 ms. The idle
-  gap followed the order of the runs, not the code: six more idle rounds, `main` first in alternate ones, gave 1040
-  against 1072 ms.
+  idle at `READY.` 1018 against 1011 ms, and reading the demo disk's directory in a loop 1327 against 1359 ms, within
+  the container's noise.
 - PGO: not refreshed. Training needs Windows x64, which wasn't available, so the profile stays as it was.
 
 #### C3. ROM sources

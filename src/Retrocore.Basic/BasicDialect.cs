@@ -286,7 +286,7 @@ public abstract partial class BasicDialect
     /// </summary>
     /// <param name="token">The token.</param>
     /// <returns>
-    ///  The word, or null when the byte is not one of this dialect's tokens, as an empty place in its table is not.
+    ///  The word, or null when the byte is not one of this dialect's tokens or is an empty place in its table.
     /// </returns>
     public string? Keyword(byte token) => token >= FirstToken && token - FirstToken < Keywords.Count
         ? NullIfEmpty(Keywords[token - FirstToken])
@@ -298,7 +298,7 @@ public abstract partial class BasicDialect
     /// </summary>
     /// <param name="token">The token.</param>
     /// <returns>
-    ///  The word, or null when it is not one of this dialect's tokens, as an empty place in its tables is not.
+    ///  The word, or null when it is not one of this dialect's tokens or is an empty place in its tables.
     /// </returns>
     public string? Word(int token)
     {

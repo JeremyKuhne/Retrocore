@@ -482,6 +482,10 @@ public sealed class BlockMediaSaveTests
 
         JsonObject diskII = new() { ["machine"] = "apple2", ["diskImage"] = path, ["diskController"] = "diskII" };
         LaunchMedia.WithSaved(diskII, Saved(copy)).Should().BeSameAs(diskII, "a Disk II launch has no Retrocore Block Controller");
+        JsonObject dumps = new() { ["machine"] = "apple2", ["diskImage"] = path, ["diskBootRom"] = path };
+        LaunchMedia.WithSaved(dumps, Saved(copy)).Should().BeSameAs(dumps, "the ROM dumps make the Disk II");
+        dumps["diskController"] = "blockController";
+        LaunchMedia.WithSaved(dumps, Saved(copy)).String("diskImage").Should().Be(copy, "the launch names the Block Controller");
         LaunchMedia.WithSaved(launch, Saved(Path.Join(s_root, "gone.po"))).Should().BeSameAs(launch);
 
         Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);

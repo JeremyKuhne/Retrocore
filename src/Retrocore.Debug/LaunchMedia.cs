@@ -48,11 +48,13 @@ internal static class LaunchMedia
             return configuration;
         }
 
-        // Slot 7 is there only for a block image the launch does not give the Disk II.
+        // Slot 7 is there only for a block image the launch does not give the Disk II: by name, or by its ROM dumps
+        // with no controller named.
+        string? controller = Text(configuration, "diskController");
         if (Text(configuration, "diskImage") is not { } launched
             || !BlockImage(launched)
-            || Text(configuration, "diskController") == "diskII"
-            || configuration["diskBootRom"] is not null
+            || controller == "diskII"
+            || (controller is null && configuration["diskBootRom"] is not null)
             || string.Equals(Path.GetFullPath(launched), path, PathComparison))
         {
             return configuration;

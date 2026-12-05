@@ -9,7 +9,7 @@ namespace Retrocore.Machines.Apple2;
 
 /// <summary>
 ///  The Retrocore Block Controller: Retrocore's own ProDOS block device card in slot 7, installed when the machine is
-///  made with a disk.
+///  made with a disk for it, or asked to have it empty.
 /// </summary>
 /// <remarks>
 ///  <para>

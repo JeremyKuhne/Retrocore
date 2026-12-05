@@ -268,7 +268,8 @@ internal static class OffMachine
     ///  The configuration, or a copy with each such image left out: as null in a list of images (an empty drive), or
     ///  with the property gone. An Apple II's <c>diskImage</c> also installs its card, which the copy then asks for
     ///  with <c>diskController</c>: the Disk II for a floppy, and a <c>.d13</c> its 13-sector card, with
-    ///  <c>diskSectors</c>; the Retrocore Block Controller, empty, for a block image.
+    ///  <c>diskSectors</c>; the Retrocore Block Controller, empty, for a block image, unless the launch gives the Disk
+    ///  II its ROM dumps or names it.
     /// </returns>
     /// <remarks>
     ///  <para>

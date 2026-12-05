@@ -38,9 +38,31 @@ border.
 **Sound.** The DAC, the cassette and the single-bit output, through the analog multiplexer as PIA 0's CA2 and
 CB2 select, while PIA 1's CB2 enables sound.
 
-**Cassette.** `.cas` tapes play and record at 1500 baud. A recording is cut into blocks at each leader so that it
-reads back as the tape it would have made. It is a changed tape, saved to its CAS file and kept in the recovery
-journal as the Model I's is ([Trs80ModelI.md](Trs80ModelI.md)); the recorder adds each byte as it completes.
+**Cassette.** `.cas` tapes play and record at 1500 baud. A recording is cut into blocks at each leader so that it reads
+back as the tape it would have made. It is a changed tape, saved to its CAS file and kept in the recovery journal as the
+Model I's is ([Trs80ModelI.md](Trs80ModelI.md)); the recorder adds each byte as it completes. A `.cas` plays half a
+second of silence before each leader, after the trailer that ends the block before it, where CSAVE stops the motor.
+
+`.wav` recordings play as sound, on every model. A WAV file is read whatever its name: PCM of 8, 16, 24 or 32 bits or
+32-bit float, mono or stereo (the channel with the most signal plays), at any rate
+([`WaveFile`](../src/Retrocore.Media/WaveFile.cs)). Its samples reach PA0 through the cassette input's circuit
+([`CocoCassette.Levels`](../src/Retrocore.Machines.Coco/CocoCassette.cs)): the coupling capacitor, a high-pass filter at
+about 40 Hz that takes away a DC offset, then the comparator, with hysteresis of an eighth of the recent peak (at least
+about 1% of full scale) against noise. Color BASIC times the cycles itself, as on a real recorder, so it reads through
+noise, an offset, an upside-down signal, a quiet one and speed wander; the ROM's own limits allow about 10% fast or
+slow, past which the first bit of a byte, timed after the ROM's work between bytes, misreads. The recording moves only
+while PIA 1's CA2 closes the motor relay, and stays where CLOAD stopped it. `fastCassette` runs the machine as fast as
+it can while the recording plays, as with a `.cas`: the ROM reads the sound at its own speed in emulated time, so a
+recording loads fast without decoding its blocks.
+
+Playing never changes a recording. A tape saves as `.cas` or as `.wav`, and a recording saves as the WAV file it is or
+as `.cas` ([`CocoTapeCodec`](../src/Retrocore.Machines.Coco/CocoTapeCodec.cs)). A `.cas` written as `.wav` is the square
+wave PA0 reads, at 44.1 kHz, with silence where the motor stops and an edge that ends the last cycle, which loads on a
+real CoCo or another emulator. A recording written as `.cas` is the blocks the recorder reads from it through the same
+comparator, so that save lists a loss (the sound, and anything between the blocks), which Save As asks to accept, and
+leaves the recording changed against the `.cas`, which the recovery journal keeps. Recording into a `.wav` path records
+the tape as a `.cas` does and writes it as that sound; recording the DAC's raw samples was not added, since the recorder
+already reads back everything Color BASIC writes, and the sound written from those bytes loads the same.
 
 **Cartridges.** A ROM pack starts itself through CART, as games do, unless `autostart` is false.
 
@@ -169,7 +191,7 @@ The options are:
 - `cartridge` and `autostart`: a ROM pack image, which takes the slot from the disk controller;
 - `diskController` (on by default when disks are given), `diskBasic` (`1.0` or `1.1`, `1.1` by default; without
   dumps, built from the source) and `disks`, JVC or DMK images for drives 0-3;
-- `cassette` and `fastCassette` (on by default);
+- `cassette`, a `.cas` tape or a `.wav` recording, and `fastCassette` (on by default);
 - `sound`: `speaker` (the default) or `off`;
 - `speed`: `1` (the default) runs at real machine speed (0.895 or 1.79 MHz as the guest selects), `2`, `4` or `8` that many times as fast, and `"max"` as fast as
   possible.
@@ -207,6 +229,7 @@ RETURN returns through. The CoCo 3's BASIC has no BASIC thread yet.
 | `CocoGimeTests` | The GIME's timer on both revisions count by count at each input, what loads and stops it; each interrupt source's line and unit; acknowledging by reading and by disabling; INIT0's gates and the PIAs' lines; the unreadable bits; the MMU, constant page and ROM map; and a 6809 program taking the timer on IRQ and the border on FIRQ. |
 | `CocoTimingTests` | Slow, fast and address-dependent machine time, mixed-speed field boundaries, audio rate, and debugger pacing without changing CPU cycle counts. |
 | `CocoPeripheralTests` | A cassette round trip, joysticks, sound and a ROM pack. |
+| `CocoWaveTapeTests` | Recordings made from known `.cas` tapes, as sine waves at 11-48 kHz, 8 and 16 bits, mono and stereo, loading through CLOADM and CLOAD on a CoCo 2 and 3; speed, wander, DC offset, noise, inversion and low volume; the motor; converting both ways; and the debug host inserting, saving and recording `.wav`. |
 | `CocoDiskTests` | DSKINI, SAVE, DIR and LOAD on a CoCo 2 and 3, and JVC images. |
 | `FloppyMediaSaveTests` | Floppy writes counted; DMK holding every kind of sector; what JV1, JV3 and JVC list as lost; a JVC header kept; saving through the host; and Disk BASIC's SAVE saved as JVC and DMK, pinned by digest, loading and running again. |
 | `BasicConformanceTests`, `BasicTokenizerTests` | Color BASIC lines typed on a CoCo 2 from the SDK's sources are stored as the library tokenizes them, with and without Disk BASIC; the keyword tables match the three ROMs'. |

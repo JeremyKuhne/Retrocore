@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Apple1;
+using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
 using Retrocore.Media;
@@ -368,6 +369,7 @@ internal static partial class MediaActions
         Apple1TapeCodec => new() { ["kind"] = "apple1Tape" },
         Trs80Model100TapeCodec => new() { ["kind"] = "model100Tape" },
         WaveTapeCodec => new() { ["kind"] = "waveTape" },
+        CocoTapeCodec coco => new() { ["kind"] = "cocoTape", ["format"] = coco.Format },
         _ => null,
     };
 
@@ -394,6 +396,7 @@ internal static partial class MediaActions
             "apple1Tape" => new Apple1TapeCodec(),
             "model100Tape" => new Trs80Model100TapeCodec(),
             "waveTape" => new WaveTapeCodec(),
+            "cocoTape" => new CocoTapeCodec(format),
             _ => null,
         };
     }

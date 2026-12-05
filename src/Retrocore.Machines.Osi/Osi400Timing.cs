@@ -14,7 +14,8 @@ namespace Retrocore.Machines.Osi;
 ///   (page A-4), and the 6502's clock is trimmed for 700 kHz to 1 MHz at final test (page B-10). Neither the 6502's
 ///   resistor-and-capacitor clock nor the 6800's 74123 is crystal controlled as built (a crystal on the 6502's pin 37
 ///   is an option, page A-3), so a real board's rate varies. With a 6800 or 6501, the 74123 doubles phase 2 while A15
-///   is high, so the monitor's cycles take 1.5 µs (page B-10); that is not modeled, and every cycle is 1 µs.
+///   is high, so cycles above <c>$7FFF</c>, such as the monitor's, take 1.5 µs (page B-10); that is not modeled,
+///   and every cycle is 1 µs.
 ///  </para>
 /// </remarks>
 public static class Osi400Timing

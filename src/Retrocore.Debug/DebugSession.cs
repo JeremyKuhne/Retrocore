@@ -2060,6 +2060,9 @@ internal sealed partial class DebugSession
 
         int depth = cpu.CallStack.Depth();
         ulong? heldSince = null;
+
+        // A step that starts held runs the held instruction once the device lets go.
+        bool startedHeld = Held(cpu);
         for (int count = 0; count < StepInstructionBudget;)
         {
             IDebugTarget ran = Cpu;
@@ -2067,12 +2070,17 @@ internal sealed partial class DebugSession
 
             // A device that holds the CPU, as a disk controller's HALT or the VIC-II's RDY does, lets it go in its own
             // time, so the step waits it out without counting its cycles; a hold that lasts five seconds of the
-            // machine's time pauses the step. A hold that ends at a boundary goes on into the held instruction.
-            bool held = ReferenceEquals(ran, cpu) && (_holdReleased || Held(cpu));
+            // machine's time pauses the step. Where a hold the step started in ends, at a boundary, the step goes on
+            // into the held instruction; where one that began during the step ends, the step is judged as at any
+            // boundary.
+            bool own = ReferenceEquals(ran, cpu);
+            bool stillHeld = own && Held(cpu);
+            bool held = stillHeld || (own && _holdReleased && startedHeld);
+            if (own && !held) { startedHeld = false; }
             if (held)
             {
                 heldSince ??= Target.MachineTicks;
-                if (Target.MachineTicks - heldSince.Value >= (ulong)(Target.MachineHertz * HoldSeconds))
+                if (stillHeld && Target.MachineTicks - heldSince.Value >= (ulong)(Target.MachineHertz * HoldSeconds))
                 {
                     Stopped(
                         "pause",

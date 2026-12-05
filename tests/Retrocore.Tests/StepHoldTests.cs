@@ -20,7 +20,7 @@ public class StepHoldTests
     /// <param name="outOf">Whether the step starts inside the subroutine.</param>
     /// <param name="watch">Whether a data breakpoint stops on the write that starts the hold.</param>
     /// <param name="longSeek">Whether the controller seeks for more than a million CPU cycles.</param>
-    /// <param name="breakAfterHold">Whether to stop at the first instruction after the hold.</param>
+    /// <param name="breakAfterHold">Whether to stop at the instruction after the held NOP.</param>
     [TestMethod]
     [DataRow(false, false, false, false)]
     [DataRow(true, false, false, false)]

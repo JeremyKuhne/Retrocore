@@ -358,11 +358,11 @@ public sealed class MediaHistoryTests
     ///  machine then reads, and Undo puts back the disk it replaced.
     /// </summary>
     [TestMethod]
-    public void ASlot7DiskRestoresToAVersionAndUndoes()
+    public void ABlockControllerDiskRestoresToAVersionAndUndoes()
     {
         byte[] bytes = new byte[280 * 512];
         new Random(17).NextBytes(bytes);
-        string image = Path.Join(s_root, $"slot7-{Guid.NewGuid():N}.po");
+        string image = Path.Join(s_root, $"controller-{Guid.NewGuid():N}.po");
         File.WriteAllBytes(image, bytes);
         Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, image);
         RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");

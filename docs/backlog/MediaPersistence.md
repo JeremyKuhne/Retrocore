@@ -1106,8 +1106,8 @@ After the reviews:
      where its file goes, marking the row behind, and a stop whose last commit fails, which says so, `KeptAll` false,
      keeping the disk as of the last checkpoint).
    - **Slot 7's device (built).** Slot 7's block storage, now named the Retrocore Block Controller
-     (`RetrocoreBlockController`, `Apple2BlockStorage` before; `slot7` stays its device id and `diskController`
-     value, and `blockStorage` its saved card), takes a disk while the machine runs:
+     (`RetrocoreBlockController`, `Apple2BlockStorage` before; `blockController` is its device id, `diskController`
+     value and saved card, `slot7` and `blockStorage` before), takes a disk while the machine runs:
      insert, eject and replace go through `IMediumSlot` as the ProFile's and the 3.5 drive's do, each a new mount
      generation, so `retro/devices` lists `insert` and `eject` for it and Retrocore Desktop and the Drives view offer
      them. The bus keeps the card (installed by a launch's block `diskImage`) apart from the disk in it. The launch's
@@ -1133,10 +1133,10 @@ After the reviews:
      unchanged). Tests: `BlockMediaSaveTests` (the default lock and the capability byte following it while running, a
      2MG's lock saved, a read-only file locked; a disk ejected and another inserted while running, an empty slot
      off-line with a count of 0, drive 2 absent; an empty slot's boot going on with the scan; a saved machine's slot 7
-     inserted and emptied), `Slot7RomTests` (the new bytes pinned; the compiled driver's status off-line with X and Y 0),
-     `RecoveryJournalTests` (`ARunningSlot7DiskIsKeptAcrossACrash`: a disk the machine wrote through the port, kept by a
+     inserted and emptied), `BlockControllerRomTests` (the new bytes pinned; the compiled driver's status off-line with X and Y 0),
+     `RecoveryJournalTests` (`ARunningBlockControllerDiskIsKeptAcrossACrash`: a disk the machine wrote through the port, kept by a
      checkpoint, offered after a crash, back in the next machine changed and read through the port, then saved),
-     `MediaHistoryTests` (`ASlot7DiskRestoresToAVersionAndUndoes`: a version restored while running, read through the
+     `MediaHistoryTests` (`ABlockControllerDiskRestoresToAVersionAndUndoes`: a version restored while running, read through the
      port, and Undo), and `Test-BlockMediaDap.mjs` (a locked 2MG's write refused with `$2B` and the ROM saying it does
      not write; ejected mid-run, the guest's write answered `$2F`; a bare `.po` inserted mid-run taking the next write,
      the ROM saying at once that it writes, saved and pinned by digest; the saved machine's launch booting the 2MG).

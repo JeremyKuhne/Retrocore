@@ -15,7 +15,7 @@ internal sealed class FileBlockDevice : DisposableBase, IBlockDevice
     private readonly FileStream _stream;
 
     /// <summary>
-    ///  Opens an existing raw .po image with a capacity representable by the slot-seven firmware.
+    ///  Opens an existing raw .po image with a capacity representable by the Retrocore Block Controller's firmware.
     /// </summary>
     /// <param name="path">The image file.</param>
     /// <param name="writable">Whether persistent writes are explicitly permitted.</param>

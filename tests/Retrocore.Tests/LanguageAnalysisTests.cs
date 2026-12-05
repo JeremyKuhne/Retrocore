@@ -919,7 +919,7 @@ public sealed partial class LanguageAnalysisTests
     [DataRow("Mouse.rom.asm", "BasicInput", 0xC405)]
     [DataRow("Disk35.rom.asm", "Disk35Driver", 0xC51C)]
     [DataRow("ProFile.rom.asm", "Boot", 0xC500)]
-    [DataRow("Slot7.rom.asm", "Boot", 0xC700)]
+    [DataRow("BlockController.rom.asm", "Boot", 0xC700)]
     public void CardRomMetadataSetsEditorAddresses(string file, string symbol, int address)
     {
         string path = Path.GetFullPath(Path.Join(AppContext.BaseDirectory, "Inputs", file));

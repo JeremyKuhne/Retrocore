@@ -65,7 +65,7 @@ public sealed class RetrocoreBlockController : IBlockStorage, IMediumSlot
     public string Format { get; set; } = "PO";
 
     /// <inheritdoc/>
-    public string Id => "slot7";
+    public string Id => "blockController";
 
     /// <inheritdoc/>
     public DeviceKind Kind => DeviceKind.BlockStorage;
@@ -119,7 +119,7 @@ public sealed class RetrocoreBlockController : IBlockStorage, IMediumSlot
         }
 
         medium.IsWriteProtected = writeProtected;
-        _bus.RefreshSlot7Rom();
+        _bus.RefreshBlockControllerRom();
     }
 
     /// <summary>

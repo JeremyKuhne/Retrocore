@@ -5,8 +5,8 @@
 namespace Retrocore.Media;
 
 /// <summary>
-///  A block device backed by copied bytes, as a ProFile or the slot 7 device holds an image: a medium the machine
-///  writes in memory, which a host saves back to the image.
+///  A block device backed by copied bytes, as a ProFile or the Retrocore Block Controller holds an image: a medium the
+///  machine writes in memory, which a host saves back to the image.
 /// </summary>
 /// <remarks>
 ///  <para>

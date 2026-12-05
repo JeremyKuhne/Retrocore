@@ -129,7 +129,7 @@ public class SdkDocumentationTests
                 }
             }
 
-            File.Copy(Path.Join(s_inputs, "Slot7.rom.asm"), Path.Join(repository, "Slot7.rom.asm"));
+            File.Copy(Path.Join(s_inputs, "BlockController.rom.asm"), Path.Join(repository, "BlockController.rom.asm"));
             File.Copy(Path.Join(s_inputs, "ProDosBlockDevice.asm"), Path.Join(repository, "ProDosBlockDevice.asm"));
             foreach (string root in SdkRoots(repository))
             {
@@ -440,7 +440,7 @@ public class SdkDocumentationTests
             .Where(root => !Path.GetFileName(root).Equals("applesoft.mac", StringComparison.OrdinalIgnoreCase))
             .Where(root => !Path.GetFileName(root).StartsWith("MsBasic.", StringComparison.Ordinal))
             .Where(root => !Path.GetFileName(root).Equals("m6502.asm", StringComparison.OrdinalIgnoreCase))
-            .Append(Path.GetFullPath(Path.Join(roms, "Slot7.rom.asm")));
+            .Append(Path.GetFullPath(Path.Join(roms, "BlockController.rom.asm")));
 
     // The lint's findings for one module, its links reaching the SDK's other modules as the editor's do.
     private static IEnumerable<string> Problems(SourceAnalysis analysis, List<SourceAnalysis> sdk, string copy)
@@ -644,13 +644,14 @@ public class SdkDocumentationTests
             sets.Add(Set(result, module, modelName));
         }
 
-        // Slot 7's ROM, without the source generator's .rom declaration; its exports are the C# card's API. It includes
-        // the ProDOS block-device names, beside it.
-        string slot7 = Path.GetFullPath(Path.Join(s_inputs, "Slot7.rom.asm"));
+        // The Retrocore Block Controller's ROM, without the source generator's .rom declaration; its exports are the C#
+        // card's API. It includes the ProDOS block-device names, beside it.
+        string blockController = Path.GetFullPath(Path.Join(s_inputs, "BlockController.rom.asm"));
         string proDos = Path.GetFullPath(Path.Join(s_inputs, "ProDosBlockDevice.asm"));
-        string slot7Text = string.Join("\n", File.ReadAllLines(slot7).Where(line => !line.StartsWith(".rom", StringComparison.Ordinal)));
+        string[] lines = File.ReadAllLines(blockController);
+        string blockControllerText = string.Join("\n", lines.Where(line => !line.StartsWith(".rom", StringComparison.Ordinal)));
         AssemblyResult card = new Retrocore.Assembler.Assembler().Assemble(
-            new AssemblySource(slot7Text, slot7),
+            new AssemblySource(blockControllerText, blockController),
             new AssemblyOptions(ProcessorVariant.Mos6502, 0xC700, 0x100)
             {
                 SourceResolver = new FileAssemblySourceResolver()
@@ -658,9 +659,12 @@ public class SdkDocumentationTests
 
         card.Success.Should().BeTrue();
         sets.Add(DocumentationSet.Create(
-            [DocumentationParser.Parse(slot7Text, slot7), DocumentationParser.Parse(File.ReadAllText(proDos), proDos)],
+            [
+                DocumentationParser.Parse(blockControllerText, blockController),
+                DocumentationParser.Parse(File.ReadAllText(proDos), proDos)
+            ],
             card,
-            "Slot7"));
+            "BlockController"));
 
         string appleSoft = SdkModules.AppleSoftPath(s_inputs);
         AssemblyResult basic = SdkModules.AssembleAppleSoft(appleSoft, Apple2Model.IIeEnhanced);

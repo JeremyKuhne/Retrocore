@@ -612,11 +612,11 @@ public sealed class RecoveryJournalTests
         JsonObject atari = OffMachine.WithoutGoneImages(atariLaunch, kept, []);
         atari.String("executable").Should().Be(gone + ".atr", "the executable makes its drive");
 
-        JsonObject slot7Launch = Launch("apple2", "diskImage", gone + ".dsk");
-        slot7Launch["diskController"] = "slot7";
-        JsonObject slot7 = OffMachine.WithoutGoneImages(slot7Launch, kept, []);
-        slot7.String("diskImage").Should().Be(gone + ".dsk", "the launch names its controller");
-        slot7.String("diskController").Should().Be("slot7");
+        JsonObject controllerLaunch = Launch("apple2", "diskImage", gone + ".dsk");
+        controllerLaunch["diskController"] = "blockController";
+        JsonObject controller = OffMachine.WithoutGoneImages(controllerLaunch, kept, []);
+        controller.String("diskImage").Should().Be(gone + ".dsk", "the launch names its controller");
+        controller.String("diskController").Should().Be("blockController");
 
         JsonObject sharedLaunch = Launch("atari800", "disks", new JsonArray(gone + ".dsk"));
         sharedLaunch["executable"] = here;
@@ -958,12 +958,12 @@ public sealed class RecoveryJournalTests
     ///  slot 7, changed against its image, reading as the machine left it; saved, it leaves the journal.
     /// </summary>
     [TestMethod]
-    public void ARunningSlot7DiskIsKeptAcrossACrash()
+    public void ARunningBlockControllerDiskIsKeptAcrossACrash()
     {
         string id = Id();
         byte[] bytes = new byte[280 * 512];
         new Random(7).NextBytes(bytes);
-        string path = Path.Join(s_root, $"slot7-{Guid.NewGuid():N}.po");
+        string path = Path.Join(s_root, $"controller-{Guid.NewGuid():N}.po");
         File.WriteAllBytes(path, bytes);
         Apple2Machine machine = Apple2Loader.Load(Apple2Model.IIeEnhanced, s_roms.Value, path);
         RetrocoreBlockController storage = machine.BlockController ?? throw new InvalidOperationException("Slot 7 is empty.");

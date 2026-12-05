@@ -15,20 +15,22 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   The pak decodes its own addresses rather than using the port's SCS select (<c>$FF40-$FF5F</c>, the disk
 ///   controller's), which is how it works in a Multi-Pak's slot beside the disk controller; here it sits beside the
-///   disk controller and a ROM pack as if in one. Its 4 KB ROM, the terminal program, is fitted when its dump is
-///   given (<see cref="RomFileName"/>, MAME's name). The ROM answers the port's CTS select and takes twelve address
+///   disk controller and a ROM pack as if in one. Its 4 KB ROM, the terminal program, is given to the constructor:
+///   the debug host fits its dump (<see cref="RomFileName"/>, MAME's name) or builds it from the SDK's
+///   <c>Rs232Pak.asm</c>. The ROM answers the port's CTS select and takes twelve address
 ///   lines, so it repeats across <c>$C000-$FEFF</c>, and it is in the slot only when no ROM pack or disk controller
 ///   is. The pak does not start itself; as its manual says, <c>EXEC &amp;HC000</c> brings up its Protocol Menu.
 ///  </para>
 ///  <para>
 ///   The ACIA's interrupt drives CART high, as MAME's <c>coco_rs232</c> has it: PIA 1's CB1 sees it rise (an FIRQ when
 ///   its interrupt is enabled, on the rising edge Color BASIC sets), and on a CoCo 3 so does the GIME's cartridge
-///   interrupt. It is clocked beside a ROM pack too, though a pack that starts itself drives CART with Q. What the
-///   ACIA sends goes to <see cref="Device"/>, whose file the host names with Record, and to
-///   <see cref="Transmitted"/>; the other end of the line delivers characters with <see cref="Receive"/>. The RESET
-///   button resets the ACIA: its command and control registers clear, and a character it was sending or had
-///   received unread is dropped. With nothing connected, the modem inputs are held active: carrier,
-///   data set ready and clear to send.
+///   interrupt. The terminal ROM itself sets CB1 for the falling edge, so its FIRQ comes as the interrupt ends, and it
+///   takes characters by calling its handler with SWI. It is clocked beside a ROM pack too, though a pack that starts
+///   itself drives CART with Q. What the ACIA sends goes to <see cref="Device"/>, whose file the host names with
+///   Record, and to <see cref="Transmitted"/>; the other end of the line delivers characters with
+///   <see cref="Receive"/>. The RESET button resets the ACIA: its command and control registers clear, and a
+///   character it was sending or had received unread is dropped. With nothing connected, the modem inputs are held
+///   active: carrier, data set ready and clear to send.
 ///  </para>
 /// </remarks>
 public sealed class CocoRs232Pak : ISerialLine

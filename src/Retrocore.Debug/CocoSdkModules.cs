@@ -4,12 +4,13 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.M6809;
+using Retrocore.Machines.Coco;
 
 namespace Retrocore.Debug;
 
 /// <summary>
 ///  Assembles the SDK's Color Computer ROM sources: Color BASIC 1.0 to 1.3, Extended Color BASIC 1.0 and 1.1, Disk
-///  Extended Color BASIC 1.0 and 1.1, and the CoCo 3's ROM.
+///  Extended Color BASIC 1.0 and 1.1, the CoCo 3's ROM, and the Deluxe RS-232 Program Pak's terminal ROM.
 /// </summary>
 internal static class CocoSdkModules
 {
@@ -37,6 +38,11 @@ internal static class CocoSdkModules
     ///  Gets the address the CoCo 3's own part of its ROM, <c>Coco3.asm</c>, starts at.
     /// </summary>
     internal const int Coco3Origin = 0xC000;
+
+    /// <summary>
+    ///  Gets the address the RS-232 Pak's ROM starts at.
+    /// </summary>
+    internal const int Rs232PakOrigin = 0xC000;
 
     // The sign-on messages, "COLOR BASIC 1." and "EXTENDED COLOR BASIC 1." and then the version's digit, in every
     // version; Disk BASIC's, "DISK EXTENDED COLOR BASIC 1.", moves in 1.1.
@@ -144,6 +150,15 @@ internal static class CocoSdkModules
         byte[] image = [.. extended.Sections[0].Bytes.Span, .. color.Sections[0].Bytes.Span, .. top.Sections[0].Bytes.Span];
         return new(extended, color, top, image);
     }
+
+    /// <summary>
+    ///  Assembles the Deluxe RS-232 Program Pak's 4 KB terminal ROM, <c>Rs232Pak.asm</c>.
+    /// </summary>
+    /// <param name="path">The source's path.</param>
+    /// <returns>The assembly, byte-identical to the pak's ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleRs232Pak(string path) =>
+        Assemble(path, Rs232PakOrigin, CocoRs232Pak.RomSize, version: null, []);
 
     // The version digit after a sign-on's text, as 10 plus it.
     private static int? Version(ReadOnlySpan<byte> rom, int offset, ReadOnlySpan<byte> text, int highest)

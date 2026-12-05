@@ -198,16 +198,19 @@ characters given to the port's `Receive` (its `ISerialLine`) arrive as start, da
 crystal at `$FF68-$FF6B`, as [MAME's
 `coco_rs232.cpp`](https://github.com/mamedev/mame/blob/master/src/devices/bus/coco/coco_rs232.cpp) has it. It clocks
 characters at its programmed baud rate, and its interrupt drives CART high, as MAME has it: PIA 1's CB1 (an FIRQ when
-enabled, on the rising edge Color BASIC sets) and, on a CoCo 3, the GIME's cartridge interrupt. Its modem inputs are
-held active. RESET resets the ACIA: its command and control registers clear,
-and a character it was sending or had received unread is dropped. The pak decodes its own addresses rather than the
+enabled, on the rising edge Color BASIC sets) and, on a CoCo 3, the GIME's cartridge interrupt. The terminal ROM sets
+CB1 for the falling edge instead (`$35`), as the pak's active-low IRQ pulls the CART pin down on the real machine. With
+CART rising here, its FIRQ comes only as the ACIA's interrupt ends; the terminal still gets each character, because
+it also calls its interrupt handler with SWI while it waits for keys and to send. Its modem inputs are held active.
+RESET resets the ACIA: its command and control registers clear, and a character it was sending or had received unread
+is dropped. The pak decodes its own addresses rather than the
 cartridge port's SCS (`$FF40-$FF5F`), which is how it works in a Multi-Pak beside the disk controller; Retrocore has no
 Multi-Pak, so the pak sits beside the disk controller and a ROM pack as if in one, and the ROM space stays theirs when they are there. What
 it sends goes to the `rs232` device's file.
 
-The pak's 4 KB terminal ROM is fitted when its dump is with the other dumps (see [ROMs](#roms)); the SDK has no source
-for it, so without the dump the pak is the ACIA alone. The ROM is selected by the port's CTS alone and takes twelve
-address lines, the CPU's higher ones not decoded, so it repeats across `$C000-$FEFF`, as in MAME. It
+The pak's 4 KB terminal ROM is the SDK source [`Rs232Pak.asm`](../src/Retrocore.Machines.Coco/Roms/Rs232Pak.asm),
+or its dump when that is with the other dumps (see [ROMs](#roms)). The ROM is selected by the port's CTS alone and
+takes twelve address lines, the CPU's higher ones not decoded, so it repeats across `$C000-$FEFF`, as in MAME. It
 does not start itself: CART is the ACIA's interrupt, not Q, and the ACIA comes out of reset with its interrupts off,
 so nothing raises CART and BASIC comes up. (Once a program turns the ACIA's interrupts on, a CART rise with CB1's
 interrupt enabled sends BASIC's FIRQ handler through `CARTST` to `$C000`, the ROM's start.) As the [pak's
@@ -215,8 +218,13 @@ manual](https://colorcomputerarchive.com/repo/Documents/Manuals/Hardware/Deluxe%
 says, `EXEC &HC000` brings up its Protocol Menu, from which BREAK starts the terminal. A ROM pack or the disk controller
 has the slot's ROM space before it, and the pak's ROM is in the slot only when neither is there. That is not quite a
 Multi-Pak's switch, which would route CART from the selected slot alone: the pak's interrupt still drives CART beside
-the disk controller. The pak's ROM is loaded only with `romDirectory` (or `RETROCORE_COCO_ROMS`), and that
-directory needs the BASIC dumps too: a launch without it builds every ROM from the sources and fits no pak ROM.
+the disk controller.
+
+The terminal is a VIDTEX-style terminal for CompuServe and the like. It takes a work area and a receive buffer of at
+least 512 bytes from BASIC's string space, keeps eight text pages of 512 bytes from `$0400` to review
+(the down arrow is its control key, with `;` the review), takes a host's escape codes and its DLE B packets, which
+can ask for, send or show a page, and prints what it receives through the serial I/O port. Its BASIC transfers go
+through BASIC's console hooks and a reset, so BASIC starts warm and types LLIST, or takes what arrives as typing.
 
 Neither port takes characters from the host yet: the port's and the pak's `Receive` deliver them, as the tests do, but
 the debug protocol has no way to send them.
@@ -224,11 +232,14 @@ the debug protocol has no way to send them.
 ## ROMs
 
 Every ROM the machines run is an SDK source, maintained by hand and byte-identical to the ROM: Color BASIC 1.0 to 1.3,
-Extended Color BASIC 1.0 and 1.1, Disk Extended Color BASIC 1.0 and 1.1, and the CoCo 3's 32 KB ROM,
-[`ColorBasic.asm`](../src/Retrocore.Machines.Coco/Roms/ColorBasic.asm),
+Extended Color BASIC 1.0 and 1.1, Disk Extended Color BASIC 1.0 and 1.1, the CoCo 3's 32 KB ROM, and the RS-232 Pak's
+4 KB terminal ROM, [`ColorBasic.asm`](../src/Retrocore.Machines.Coco/Roms/ColorBasic.asm),
 [`ExtendedBasic.asm`](../src/Retrocore.Machines.Coco/Roms/ExtendedBasic.asm),
-[`DiskBasic.asm`](../src/Retrocore.Machines.Coco/Roms/DiskBasic.asm) and
-[`Coco3.asm`](../src/Retrocore.Machines.Coco/Roms/Coco3.asm). They share the RAM, hardware, token and error names in
+[`DiskBasic.asm`](../src/Retrocore.Machines.Coco/Roms/DiskBasic.asm),
+[`Coco3.asm`](../src/Retrocore.Machines.Coco/Roms/Coco3.asm) and
+[`Rs232Pak.asm`](../src/Retrocore.Machines.Coco/Roms/Rs232Pak.asm). The pak's source is in the maintained style
+([conversion log](conversions/Rs232Pak.md)); the BASICs' are not yet.
+They share the RAM, hardware, token and error names in
 `ColorBasicEquates.asm`, `ExtendedBasicEquates.asm`, `DiskBasicEquates.asm` and `Coco3Equates.asm`, and each names
 the routines it calls in the others through `ColorBasicEntries.asm`, `ExtendedBasicEntries.asm` and
 `Coco3Entries.asm`.
@@ -243,7 +254,8 @@ listing, the command loop, errors, BREAK and the screen's output reach Super Ext
 RAM. The debugger follows: on a CoCo 3 the three sources apply wherever their bytes are, and the patched places show
 the patches' source.
 
-Debugging steps into these sources wherever the BASICs run—whether every model's ROMs (disk controller included) are
+Debugging steps into these sources wherever the BASICs run, and into `Rs232Pak.asm` while the pak's ROM has the
+slot—whether every model's ROMs (disk controller and pak included) are
 built from the SDK sources by default or loaded from matching dumps under MAME's names: `romDirectory`, or `RETROCORE_COCO_ROMS`, in the directory itself or its `coco`, `coco2b`, `coco3`,
 `coco_fdc` and `coco_rs232` folders. A blank `romDirectory`, as `${env:RETROCORE_COCO_ROMS}` gives when the variable is not set,
 names no dumps.
@@ -253,7 +265,7 @@ names no dumps.
 | CoCo 1 and 2 | `bas10.rom` to `bas13.rom`, `extbas10.rom` and `extbas11.rom` |
 | CoCo 3 | `coco3.rom` |
 | Disk controller | `disk10.rom` and `disk11.rom` |
-| RS-232 Pak, with `rs232Pak` | `deluxe_rs-232_program_pak_1983_26-2226_tandy.rom`, the one ROM with no SDK source; without it the pak has no ROM |
+| RS-232 Pak, with `rs232Pak` | `deluxe_rs-232_program_pak_1983_26-2226_tandy.rom`; without it the pak's ROM is built from `Rs232Pak.asm` |
 
 ## Debugging
 
@@ -339,12 +351,12 @@ so that one does not stop as an error; the program stops at the prompt after it.
 | `CocoTimingTests` | Slow, fast and address-dependent machine time, mixed-speed field boundaries, audio rate, and debugger pacing without changing CPU cycle counts. |
 | `CocoPeripheralTests` | A cassette round trip, joysticks, sound and a ROM pack. |
 | `CocoWaveTapeTests` | Recordings made from known `.cas` tapes, as sine waves at 11-48 kHz, 8 and 16 bits, mono and stereo, loading through CLOADM and CLOAD on a CoCo 2 and 3; speed, wander, DC offset, noise, inversion and low volume; the motor; converting both ways; and the debug host inserting, saving and recording `.wav`. |
-| `CocoSerialTests` | The serial I/O port bit by bit, the RS-232 Pak's ACIA, CART and RESET, its ROM's place in the cartridge slot, and, with its dump, its terminal started by `EXEC &HC000`, sending and receiving. |
+| `CocoSerialTests` | The serial I/O port bit by bit, the RS-232 Pak's ACIA, CART and RESET, its ROM's place in the cartridge slot, its terminal started by `EXEC &HC000`, sending and receiving, its ROM built from the source when the dump is missing, and the debugger mapping it to `Rs232Pak.asm`. |
 | `CocoDiskTests` | DSKINI, SAVE, DIR and LOAD on a CoCo 2 and 3, and JVC images. |
 | `FloppyMediaSaveTests` | Floppy writes counted; DMK holding every kind of sector; what JV1, JV3 and JVC list as lost; a JVC header kept; saving through the host; and Disk BASIC's SAVE saved as JVC and DMK, pinned by digest, loading and running again. |
 | `BasicConformanceTests`, `BasicTokenizerTests` | Color BASIC lines typed on a CoCo 2, and Super Extended BASIC lines on a CoCo 3, from the SDK's sources are stored as the library tokenizes them, with and without Disk BASIC; the keyword tables match the three ROMs' and `Coco3.asm`'s. |
 | `CocoBasicThreadTests` | The CoCo 3's BASIC thread: statement starts in its ROM's copy in RAM, errors ON ERR takes, ON ERR and ON BRK turned off at the prompt, and ?HR ERROR. |
-| `CocoRomSourceTests` | The Color, Extended and Disk BASIC sources and the CoCo 3's ROM, by digest for each version and against the dumps, and machines booting from them, saving and loading a program on disk, and the CoCo 3 drawing on its hi-res screen. |
+| `CocoRomSourceTests` | The Color, Extended and Disk BASIC sources, the CoCo 3's ROM and the RS-232 Pak's, by digest for each version and against the dumps, and machines booting from them, saving and loading a program on disk, and the CoCo 3 drawing on its hi-res screen. |
 | `CocoOracleTests` (Conformance) | The same keystrokes on our machine and on MAME, through [`tools/Trs80Oracle.lua`](../tools/Trs80Oracle.lua): screens and programs on the CoCo 2, 2B and 3, the CoCo 3's timer and border interrupts counted in a field, and a Disk BASIC SAVE's disk image byte for byte. |
 | [`tools/Test-CocoDap.mjs`](../tools/Test-CocoDap.mjs) | The debugger end to end: stepping from the sample into `ColorBasic.asm` and through the console out hook into `ExtendedBasic.asm`, or with a disk into `DiskBasic.asm`, and on a CoCo 3 into its `ColorBasic.asm` and on into a patch in `Coco3.asm`, which then switches to 80 columns, and Color BASIC files on the BASIC thread (stepping, a GOSUB's frame, variables and loops, STOP and CONT, the program as text, stepping to an ELSE and Set Next Statement), and on a CoCo 3's Super Extended BASIC (WIDTH 40, stepping, a GOSUB's frame, variables, and errors ON ERR takes and does not); then Disk BASIC saving and listing a program, a breakpoint in the sample with its call stack and step out, and the CoCo 3 at 80 columns, on the dumps when they are there and otherwise on the sources. |
 

@@ -121,8 +121,8 @@ Known gaps in what is built:
   through the DAC still record as `.cas` bytes, written as `.wav` from them, not as the DAC's samples.
 - **Serial.** The serial I/O port and the RS-232 Pak send to files and receive through `ISerialLine`
   ([Coco.md](../Coco.md#serial-ports)), but the host cannot send them characters yet; the port's carrier detect
-  (PIA 1's CA1) is not driven, and there is no Multi-Pak. The pak's terminal ROM is fitted only from its dump; it has no
-  SDK source.
+  (PIA 1's CA1) is not driven, and there is no Multi-Pak. The pak's terminal ROM is the SDK source
+  `Rs232Pak.asm`, or its dump.
 
 OS-9 and the 6309 come after.
 

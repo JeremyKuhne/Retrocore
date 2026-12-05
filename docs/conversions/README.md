@@ -26,5 +26,6 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The VIC-20's BASIC, kernal and character ROM (`src/Retrocore.Machines.Commodore/Roms/Vic20/`) | BASIC, the kernal and the character ROM converted | [Vic20.md](Vic20.md), [kernal renames](Vic20KernalRenames.md) |
 | The 64's BASIC, kernal and character ROM (`src/Retrocore.Machines.Commodore/Roms/C64/`) | BASIC, the kernal and the character ROM converted | [C64.md](C64.md), [kernal renames](C64KernalRenames.md) |
 | The 1541's and 1540's DOS (`src/Retrocore.Machines.Commodore/Roms/Serial/Dos1541.*`) | Converted | [Dos1541.md](Dos1541.md), [renames](Dos1541Renames.md) |
+| The Color Computer's Deluxe RS-232 Program Pak's terminal ROM (`src/Retrocore.Machines.Coco/Roms/Rs232Pak*.asm`) | Converted | [Rs232Pak.md](Rs232Pak.md) |
 
 Each decision has an ID, which commit messages and comments may cite.

@@ -250,7 +250,8 @@ internal sealed partial class CocoDebugTarget
     ///  <para>
     ///   A CoCo 1 or 2's Color BASIC debugs against <c>ColorBasic.asm</c>, its Extended Color BASIC against
     ///   <c>ExtendedBasic.asm</c>, and the disk controller's Disk Extended Color BASIC against <c>DiskBasic.asm</c>,
-    ///   each built for its version. A CoCo 3's ROM debugs against the CoCo 3's build of <c>ExtendedBasic.asm</c> and
+    ///   each built for its version, and the RS-232 Pak's terminal ROM, when it is in the slot, against
+    ///   <c>Rs232Pak.asm</c>. A CoCo 3's ROM debugs against the CoCo 3's build of <c>ExtendedBasic.asm</c> and
     ///   <c>ColorBasic.asm</c> and against <c>Coco3.asm</c>. The CoCo 3 copies its ROM, and Disk BASIC's, into RAM
     ///   and runs it there, patched, so its modules apply wherever the memory map puts those bytes, and the patched
     ///   places show the patches' source, in <c>Coco3.asm</c>.
@@ -296,6 +297,21 @@ internal sealed partial class CocoDebugTarget
             && File.Exists(source))
         {
             debug.Add(new SourceMapModule(CocoSdkModules.AssembleDiskBasic(source, disk), coco3 ? null : CocoMemoryArea.Cartridge));
+        }
+
+        // The RS-232 Pak's ROM is in the slot when neither a ROM pack nor the disk controller is, and maps to its
+        // source when it is the ROM the source builds.
+        source = Path.Join(sdk, "Rs232Pak.asm");
+        if (_machine.Bus.Cartridge is null
+            && _machine.Bus.DiskController is null
+            && _machine.Bus.Rs232Pak?.Rom is { } pak
+            && File.Exists(source))
+        {
+            Assembler.AssemblyResult terminal = CocoSdkModules.AssembleRs232Pak(source);
+            if (terminal.Sections[0].Bytes.Span.SequenceEqual(pak.Bytes))
+            {
+                debug.Add(new SourceMapModule(terminal, coco3 ? null : CocoMemoryArea.Cartridge));
+            }
         }
     }
 

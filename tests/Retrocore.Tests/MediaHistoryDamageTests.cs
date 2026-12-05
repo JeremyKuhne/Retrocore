@@ -15,7 +15,7 @@ namespace Retrocore.Tests;
 ///  types, missing fields, torn, empty, not UTF-8, naming chunks that are not SHA-256s or that would lead out of the
 ///  store, or too large. Each is told as unreadable, or ignored, and listing, sizing, adding, thinning, clearing and
 ///  reading back the good versions go on; a chunk a good version names is never collected. A number or boolean where
-///  text belongs is read as its JSON text, as the debug host's readers read one.
+///  text belongs, as in <c>why</c>, is read as its JSON text, as <see cref="JsonArgs.String"/> reads one.
 /// </summary>
 [TestClass]
 public sealed class MediaHistoryDamageTests
@@ -23,8 +23,8 @@ public sealed class MediaHistoryDamageTests
     // A version id for the damaged manifest, older than any the store makes now.
     private const string DamagedId = "20200101T000000000-0000dead";
 
-    // A file too large to be one of the store's: past 2 GB where Unix makes it sparse; on Windows, where it would take
-    // the space, just past the 64 MB the store reads of a manifest.
+    // A file too large to be one of the store's: past 2 GB off Windows, where its file systems keep it sparse; on
+    // Windows, where it would take the space, just past the 64 MB the store reads of a manifest.
     private static readonly long Huge = OperatingSystem.IsWindows() ? 64 * 1024 * 1024 + 1 : 3L * 1024 * 1024 * 1024;
 
     private static string s_root = "";
@@ -224,6 +224,7 @@ public sealed class MediaHistoryDamageTests
     [DataRow("when is not a time")]
     [DataRow("type missing")]
     [DataRow("a chunk is a number beside it")]
+    [DataRow("a chunk is a lone surrogate beside it")]
     public void AManifestDamagedOutsideItsChunksKeepsThem(string damage)
     {
         DateTime now = DateTime.UtcNow;
@@ -233,11 +234,19 @@ public sealed class MediaHistoryDamageTests
         HistoryVersion version = store.Add(medium, "Test", Snapshot(bytes), "inserted") ?? throw new InvalidOperationException("No version.");
         string file = Path.Join(root, "Media", $"{medium:N}", version.Id + ".json");
         JsonObject manifest = Template(medium);
+        // Beside the chunk it names, one that is not text, or one that cannot be read as text.
         JsonArray chunks = [version.Chunks[0]];
         if (damage == "a chunk is a number beside it") { chunks.Add(1); }
+        if (damage == "a chunk is a lone surrogate beside it") { chunks.Add("beside"); }
         manifest["chunks"] = chunks;
         File.Delete(file);
-        byte[] damaged = Manifests.TryGetValue(damage, out Func<JsonObject, byte[]>? make) ? make(manifest) : Text(manifest);
+        byte[] damaged = Text(manifest);
+        if (Manifests.TryGetValue(damage, out Func<JsonObject, byte[]>? make)) { damaged = make(manifest); }
+        if (damage == "a chunk is a lone surrogate beside it")
+        {
+            damaged = Replace(manifest, "\"beside\"", "\"\\ud800\"");
+        }
+
         File.WriteAllBytes(Path.Join(root, "Media", $"{medium:N}", DamagedId + ".json"), damaged);
 
         store.Versions(medium).Should().BeEmpty();

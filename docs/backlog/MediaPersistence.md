@@ -1154,9 +1154,9 @@ After the reviews:
      taking a disk and saved as `blockController`; no card without the option or with `dos`), `RecoveryJournalTests`
      (`ABlockControllerDiskWhoseImageIsGoneShowsWhileOff`, and the gone image's card in
      `AGoneImageIsLeftOutOnlyWhereThatEmptiesADrive`).
-   - **Left for the next parts.** Built disks (kept in the history once it is built, with a notice; until
-     then a built disk still loads locked) and a library's lock (with [machine files](MachineFiles.md#libraries)).
-     In Retrocore Desktop: a recovery id per machine once it keeps more
+   - **Left for the next parts.** A library's lock (with [machine files](MachineFiles.md#libraries)). Built disks
+     are done: the history keeps what the last run changed of one, with a notice (phase 5), and a built disk still
+     loads locked. In Retrocore Desktop: a recovery id per machine once it keeps more
      than one (favorites, or machine files' ids, which replace `desktop.recoveryId` and `desktop.setAside`); and a
      crash test that ends the app's process rather than letting go of the journal in process, which needs a way to run
      the app without a display.

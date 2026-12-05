@@ -26,7 +26,7 @@ import {
 } from "./history";
 import {
     changeWords, conflictQuestion, contextWords, discardedMessage, iconName, iconSvg, isOutput, keptSummary, leaveQuestion,
-    lockState, lossless, lossyQuestion, mark, readOnlyQuestion, revertedMessage, savedMessage, stoppedMessage, summary,
+    lockState, looksLikeText, lossless, lossyQuestion, mark, readOnlyQuestion, revertedMessage, savedMessage, stoppedMessage, summary,
     tooltipLines, unsavedDisks, unsavedTapes, mediaKind, crashedMessage, discardKept, discardKeptQuestion, letGoQuestion, saveAllKept, type Device, type Differences, type KeptDisk, type Question
 } from "./drives";
 
@@ -567,6 +567,19 @@ function versionItem(version: MediaVersion, device: Device, previous: boolean): 
     item.tooltip = versionTooltip(version).join("\n");
     item.contextValue = versionContext(version, previous, device.media?.source?.kind === "image");
     return item;
+}
+
+/**
+ * Asks how Send File... sends a file: as text, its line endings as CR as a terminal's RETURN sends, or as its bytes,
+ * with what the file's name suggests first. Undefined when the person cancels.
+ */
+async function sendAsText(file: string): Promise<boolean | undefined> {
+    const text = { label: "As text", description: "Line endings as CR, as a terminal sends them", text: true };
+    const raw = { label: "As bytes", description: "Every byte as it is in the file", text: false };
+    const pick = await vscode.window.showQuickPick(looksLikeText(file) ? [text, raw] : [raw, text], {
+        title: `Send ${path.basename(file)}`
+    });
+    return pick?.text;
 }
 
 /** A drive's tooltip: its name and kind, then the disk, its image, the lock and the head; with what changed, once known. */
@@ -1187,6 +1200,17 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
         if (file) await act(node, "record", { path: file.fsPath });
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.eject", (node?: Node) => act(node, "eject")));
+    // Send File... sends a file into a serial port, as the line's far end would, at the port's rate: a text file with
+    // its line endings as CR, or any other as its bytes, as the person picks. Stop Sending forgets what waits.
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.sendFile", async (node?: Node) => {
+        if (node === undefined || !("device" in node)) return;
+        const name = node.device.name;
+        const file = (await vscode.window.showOpenDialog({ title: `Send to ${name}`, canSelectMany: false }))?.[0];
+        if (file === undefined) return;
+        const asText = await sendAsText(file.fsPath);
+        if (asText !== undefined) await act(node, "send", { path: file.fsPath, asText });
+    }));
+    context.subscriptions.push(vscode.commands.registerCommand("retrocore.device.stopSending", (node?: Node) => act(node, "stopSending")));
     // The lock: Lock and Unlock in the menu, and the row's toggle, which shows the lock as it is.
     const lock = (node?: Node): Promise<void> => act(node, "writeProtect", { writeProtected: true });
     const unlock = (node?: Node): Promise<void> => act(node, "writeProtect", { writeProtected: false });

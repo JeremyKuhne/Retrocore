@@ -2781,6 +2781,13 @@ internal sealed partial class DebugSession
     {
         foreach ((string name, JsonObject body) in Target.StatusEvents()) { Notify(name, body); }
         MediaActions.FlushOutput(Target.Devices);
+
+        // retro/serial: what each serial port a terminal watches sent since the last, as base64.
+        foreach ((string id, byte[] bytes) in MediaActions.TakeWatched(Target.Devices))
+        {
+            Notify("retro/serial", new JsonObject { ["id"] = id, ["data"] = Convert.ToBase64String(bytes) });
+        }
+
         NotifyDevices();
         NotifyMediaSpeed();
         NotifyHits();

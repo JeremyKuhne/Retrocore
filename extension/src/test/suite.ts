@@ -18,6 +18,7 @@ import { testOffMachine } from "./offMachine";
 import { testFavorites } from "./favorites";
 import { testProgramBreakpoints } from "./basicBreakpoints";
 import { testDrivesView } from "./drivesView";
+import { testSerialTerminal } from "./serialTerminalView";
 import type { BreakpointHits } from "../breakpoints";
 import type { HardwareRow } from "../hardware";
 import { openMemory, type MemoryBank } from "../memory";
@@ -55,6 +56,7 @@ export async function run(): Promise<void> {
     await testFavorites(workspace);
     await testProgramBreakpoints(workspace);
     await testDrivesView(workspace);
+    await testSerialTerminal(workspace);
     await testMemorySubscriptions(workspace);
     await testMemoryRestart(workspace);
     await testProjectLaunch(workspace);

@@ -471,7 +471,7 @@ public sealed partial class CocoBus : IProcessorBus
         // A ROM pack ties CART to the Q clock, so CB1 sees an edge every cycle. The RS-232 Pak's pull-up holds CART
         // high and its ACIA's IRQ, active low, pulls it down while it interrupts, as the pak's schematic has it: the
         // pak's ROM sets CB1 for the falling edge, and the GIME sees the fall. (MAME's coco_rs232 drives CART high.)
-        Rs232Pak?.Acia.Advance(units);
+        Rs232Pak?.Advance(units);
         if (Cartridge is { Autostart: true })
         {
             _cartLine = !_cartLine;

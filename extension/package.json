@@ -25,7 +25,7 @@
     "generate:grammar": "node scripts/generate-grammar.mjs && node scripts/generate-basic-grammar.mjs",
     "compile": "npm run generate:grammar && node scripts/copy-schema.mjs && tsc -p .",
     "check:grammar": "node scripts/generate-grammar.mjs --check && node scripts/generate-basic-grammar.mjs --check",
-    "test:grammar": "npm run check:grammar && node --test out/test/grammar.test.js out/test/basicGrammar.test.js out/test/pascalGrammar.test.js out/test/display.test.js out/test/pictures.test.js out/test/hardware.test.js out/test/machines.test.js out/test/startFlow.test.js out/test/favorite.test.js out/test/memory.test.js out/test/drives.test.js out/test/history.test.js out/test/cycles.test.js out/test/project.test.js out/test/pinnedTool.test.js out/test/labelLine.test.js",
+    "test:grammar": "npm run check:grammar && node --test out/test/grammar.test.js out/test/basicGrammar.test.js out/test/pascalGrammar.test.js out/test/display.test.js out/test/pictures.test.js out/test/hardware.test.js out/test/machines.test.js out/test/startFlow.test.js out/test/favorite.test.js out/test/memory.test.js out/test/drives.test.js out/test/serialText.test.js out/test/history.test.js out/test/cycles.test.js out/test/project.test.js out/test/pinnedTool.test.js out/test/labelLine.test.js",
     "test:language": "node out/test/runTest.js --language-only",
     "test:memory-integration": "node out/test/runTest.js --memory-only",
     "test:editor": "node out/test/runTest.js",
@@ -940,6 +940,11 @@
           "group": "inline@8"
         },
         {
+          "command": "retrocore.serial.openTerminal",
+          "when": "view == retrocore.drives && viewItem =~ /\\bterminal\\b/",
+          "group": "inline@9"
+        },
+        {
           "command": "retrocore.device.save",
           "when": "view == retrocore.drives && viewItem =~ /\\b(changed|changedStale|changedReadOnly)\\b/",
           "group": "1_save@1"
@@ -998,6 +1003,21 @@
           "command": "retrocore.device.eject",
           "when": "view == retrocore.drives && viewItem =~ /\\beject\\b/",
           "group": "2_media@2"
+        },
+        {
+          "command": "retrocore.serial.openTerminal",
+          "when": "view == retrocore.drives && viewItem =~ /\\bterminal\\b/",
+          "group": "2_media@3"
+        },
+        {
+          "command": "retrocore.device.sendFile",
+          "when": "view == retrocore.drives && viewItem =~ /\\bsend\\b/",
+          "group": "2_media@4"
+        },
+        {
+          "command": "retrocore.device.stopSending",
+          "when": "view == retrocore.drives && viewItem =~ /\\bstopSending\\b/",
+          "group": "2_media@5"
         },
         {
           "command": "retrocore.device.protect",
@@ -1078,6 +1098,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "retrocore.serial.openTerminal",
+          "when": "debugType == retrocore"
+        },
         {
           "command": "retrocore.media.history.toggle",
           "when": "false"
@@ -1164,6 +1188,14 @@
         },
         {
           "command": "retrocore.device.recordKey",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.device.sendFile",
+          "when": "false"
+        },
+        {
+          "command": "retrocore.device.stopSending",
           "when": "false"
         },
         {
@@ -1579,6 +1611,22 @@
         "command": "retrocore.device.recordKey",
         "title": "Record",
         "icon": "$(record)"
+      },
+      {
+        "command": "retrocore.serial.openTerminal",
+        "title": "Open Serial Terminal",
+        "category": "Retrocore",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "retrocore.device.sendFile",
+        "title": "Send File...",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "retrocore.device.stopSending",
+        "title": "Stop Sending",
+        "icon": "$(debug-stop)"
       },
       {
         "command": "retrocore.device.play",

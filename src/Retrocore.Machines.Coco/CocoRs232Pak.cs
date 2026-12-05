@@ -27,9 +27,10 @@ namespace Retrocore.Machines.Coco;
 ///   the interrupt starts, and on a CoCo 3 the GIME's cartridge interrupt is raised. MAME's <c>coco_rs232</c> drives
 ///   CART high instead. It is clocked beside a ROM pack too, though a pack that starts itself drives CART with Q.
 ///   What the ACIA sends goes to <see cref="Device"/>, whose file the host names with Record, and to
-///   <see cref="Transmitted"/>; the other end of the line delivers characters with <see cref="Receive"/>. The RESET
-///   button resets the ACIA: its command and control registers clear, and a character it was sending or had
-///   received unread is dropped. With nothing connected, the modem inputs are held active: carrier, data set ready
+///   <see cref="Transmitted"/>; the other end of the line delivers characters with <see cref="Receive"/>, as
+///   <see cref="Sender"/> does with the host's, which the RESET button does not reach. The RESET button resets the
+///   ACIA: its command and control registers clear, and a character it was sending or had received unread is
+///   dropped. With nothing connected, the modem inputs are held active: carrier, data set ready
 ///   and clear to send.
 ///  </para>
 /// </remarks>
@@ -70,6 +71,8 @@ public sealed class CocoRs232Pak : ISerialLine
         }
 
         Acia.Transmitted = Send;
+        Sender = new(this, CocoTiming.UnitsPerSlowCycle);
+        Device.Input = Sender;
     }
 
     /// <summary>
@@ -90,6 +93,12 @@ public sealed class CocoRs232Pak : ISerialLine
         "RS-232 Pak",
         "Deluxe RS-232 Program Pak (26-2226)",
         "6551 ACIA at $FF68");
+
+    /// <summary>
+    ///  Gets the far end of the line, which sends the host's characters to the ACIA at its rate, each once the last has
+    ///  been read, as a line with flow control would.
+    /// </summary>
+    public SerialSender Sender { get; }
 
     /// <inheritdoc/>
     public Action<byte>? Transmitted { get; set; }
@@ -112,6 +121,16 @@ public sealed class CocoRs232Pak : ISerialLine
     /// <param name="address">The address.</param>
     /// <returns>Whether it is.</returns>
     internal static bool Decodes(ushort address) => (address & 0xFFFC) == Base;
+
+    /// <summary>
+    ///  Advances the ACIA and the far end of its line.
+    /// </summary>
+    /// <param name="units">The cycle's time units.</param>
+    internal void Advance(int units)
+    {
+        Sender.Advance(units);
+        Acia.Advance(units);
+    }
 
     private void Send(byte value)
     {

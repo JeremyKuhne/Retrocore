@@ -8,7 +8,8 @@
 // stepping into its ColorBasic.asm, out, and on into a patch in Coco3.asm, and switches it to 80 columns; runs a Color
 // BASIC file on the BASIC thread, and one on the CoCo 3's Super Extended BASIC, with ON ERR; then boots a
 // CoCo 2 with the disk controller to Disk Extended Color BASIC, saves and lists a program on a disk, stops in the
-// sample with its call stack, and boots a CoCo 3 to its 80-column screen. Those last parts run on the ROM dumps in
+// sample with its call stack, sends text into the RS-232 Pak's terminal and into a 6809 loop on the serial I/O port,
+// and boots a CoCo 3 to its 80-column screen. Those last parts run on the ROM dumps in
 // RETROCORE_COCO_ROMS, or %USERPROFILE%\Retrocore\coco-roms\extract, when they are there, and otherwise on the
 // sources, launched with a blank romDirectory as ${env:RETROCORE_COCO_ROMS} gives when it is not set.
 
@@ -110,6 +111,44 @@ writeFileSync(program, `${programLines.join("\n")}\n`);
 // One for IF's ELSE, a function's two-byte token before a statement, and a line whose number's low byte is zero.
 const branches = join(tmpdir(), `retrocore-coco-${process.pid}-branches.colorbasic.bas`);
 writeFileSync(branches, "10 IF 0 THEN A=1 ELSE A=2\n20 A=ABS(1):STOP\n30 END\n256 B=1:STOP\n");
+
+// A 6809 loop that says it is listening, then reads the serial I/O port's PB0 bit by bit at 600 baud, as
+// CocoSerialTests' does, and puts each character it reads on the screen's ninth row. Its delays wait a bit and a half
+// after the start bit to the middle of bit 0, then a bit each, less the loop's own cycles.
+const cyclesPerBit = 14318180 / 16 / 600;
+const bitBanger = join(tmpdir(), `retrocore-coco-${process.pid}-serial.asm`);
+writeFileSync(bitBanger, `.cpu M6809
+CHROUT = $A002
+.org $3000
+START:  leax MESSAGE,pcr
+SAY:    lda ,x+
+        beq LISTEN
+        jsr [CHROUT]
+        bra SAY
+LISTEN: orcc #$50
+        ldu #$0500
+WAIT:   lda $FF22
+        lsra
+        bcs WAIT
+        ldx #${Math.round((1.5 * cyclesPerBit - 27) / 8)}
+        bsr DELAY
+        ldb #8
+BIT:    lda $FF22
+        lsra
+        ror VALUE
+        ldx #${Math.round((cyclesPerBit - 34) / 8)}
+        bsr DELAY
+        decb
+        bne BIT
+        lda VALUE
+        sta ,u+
+        bra WAIT
+DELAY:  leax -1,x
+        bne DELAY
+        rts
+VALUE:  .byte 0
+MESSAGE: .byte "LISTENING", 13, 0
+`);
 
 // One for the CoCo 3: Super Extended BASIC's words, on its 40-column screen, a GOSUB, an error ON ERR takes, and one it
 // does not once ON ERR GOTO 0 turns it off.
@@ -517,6 +556,42 @@ try {
     await request("continue", { threadId: 1 });
     await screen(text => text.includes("HELLO FROM THE 6809"), "the sample's message");
 
+    // The host sends into the RS-232 Pak's terminal: what is sent waits until the terminal turns the ACIA's receiver
+    // on, then goes at its rate.
+    await launch({ model: "coco2", rs232Pak: true, serialCable: "line" });
+    await prompt(text => /\nOK/.test(text), "BASIC's OK beside the RS-232 Pak");
+    const ports = Object.fromEntries((await request("retro/devices")).devices.map(device => [device.id, device]));
+    assert.ok(ports.rs232.operations.includes("send"));
+    assert.ok(ports.serial.operations.includes("send"));
+    assert.equal(ports.serial.input.refusal, null);
+    await type("EXEC &HC000\r");
+    await screen(text => text.includes("PROGRAM PAK"), "the RS-232 Pak's Protocol Menu");
+    await type("\u001b");
+    const sent = await request("retro/device", { id: "rs232", action: "send", text: "HELLO FROM THE HOST\n" });
+    assert.equal(sent.sent, 20);
+    await screen(text => text.includes("HELLO FROM THE HOST"), "what the host sent, on the pak's terminal");
+    // The CR goes a character time after the last letter shows, so the queue drains a frame or so later.
+    while ((await request("retro/devices")).devices.find(device => device.id === "rs232").input.pending !== 0) {
+        if (!(await event("retro/frame")).running) throw new Error("Stopped before the pak took the CR.");
+    }
+
+    // A terminal watching the pak sees what its terminal sends: keys typed on the CoCo, as retro/serial events.
+    await request("retro/device", { id: "rs232", action: "watch", watching: true });
+    await type("TYPED ON THE COCO");
+    phase("waiting for what the pak sent");
+    let watched = "";
+    while (!watched.includes("TYPED ON THE COCO")) {
+        const output = await event("retro/serial");
+        assert.equal(output.id, "rs232");
+        watched += [...Buffer.from(output.data, "base64")].map(value => String.fromCharCode(value & 0x7F)).join("");
+    }
+
+    // And into a 6809 loop reading the serial I/O port bit by bit, at serialBaud.
+    await launch({ model: "coco2", serialCable: "line", source: bitBanger });
+    await screen(text => text.includes("LISTENING"), "the loop listening");
+    await request("retro/device", { id: "serial", action: "send", text: "BITS FROM THE HOST" });
+    await screen(text => text.includes("BITS FROM THE HOST"), "what the host sent, read by the loop");
+
     // A CoCo 3 boots Extended Color BASIC 2.0 and switches to 80 columns.
     await launch({ model: "coco3" });
     await prompt(text => text.includes("EXTENDED COLOR BASIC 2.0") && /\nOK/.test(text), "the CoCo 3's OK");
@@ -528,7 +603,7 @@ try {
     await request("disconnect");
     console.log("Color Computer DAP passed: stepping from the 6809 sample into ColorBasic.asm, ExtendedBasic.asm, DiskBasic.asm and "
         + "Coco3.asm and out, a Color BASIC program on the BASIC thread and a Super Extended BASIC one with ON ERR on the CoCo 3's, Disk Extended Color BASIC saving and listing a program on a disk that says what changed, reverts and undoes, is kept for the next launch, and saves to its image and as DMK, a breakpoint in the sample "
-        + `with its call stack and step out, and a CoCo 3 at 80 columns, ${dumps ? `the last parts on the dumps in ${romDirectory}` : "all from the SDK's sources"}.`);
+        + `with its call stack and step out, text sent into the RS-232 Pak's terminal and what it sends watched, text sent into a 6809 loop on the serial I/O port, and a CoCo 3 at 80 columns, ${dumps ? `the last parts on the dumps in ${romDirectory}` : "all from the SDK's sources"}.`);
 } finally {
     clearTimeout(timeout);
     close();
@@ -538,5 +613,6 @@ try {
     if (existsSync(program)) unlinkSync(program);
     if (existsSync(branches)) unlinkSync(branches);
     if (existsSync(superBasic)) unlinkSync(superBasic);
+    if (existsSync(bitBanger)) unlinkSync(bitBanger);
 }
 if (failure()) throw failure();

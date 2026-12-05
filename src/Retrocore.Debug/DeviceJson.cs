@@ -15,14 +15,15 @@ namespace Retrocore.Debug;
 ///   Each device is an object with its <c>id</c>, <c>kind</c> (<c>floppyDrive</c>, <c>tapeDrive</c>,
 ///   <c>blockStorage</c>, <c>printer</c> or <c>serialPort</c>), <c>name</c>, <c>description</c>, <c>controller</c>,
 ///   <c>formats</c>, <c>operations</c>
-///   (<c>insert</c>, <c>eject</c>, <c>record</c>, <c>writeProtect</c>, <c>save</c>), <c>tracks</c> and <c>sides</c>; its
+///   (<c>insert</c>, <c>eject</c>, <c>record</c>, <c>writeProtect</c>, <c>save</c>, <c>keys</c>, <c>send</c>), <c>tracks</c> and <c>sides</c>; its
 ///   <c>media</c> (<c>label</c>, <c>format</c>, <c>writeProtected</c>, <c>changed</c>, and where the device can tell,
 ///   <c>contents</c> and <c>warning</c>) or null; its
 ///   <c>activity</c> (<c>idle</c>, <c>seeking</c>, <c>reading</c>, <c>writing</c>); and its kind's state:
 ///   <c>head</c> (<c>motor</c>, <c>selected</c>, <c>track</c>, <c>side</c>, <c>sector</c>), <c>transport</c>
 ///   (<c>motor</c>, <c>mode</c>, <c>position</c>, <c>length</c>), <c>blocks</c> (<c>count</c>,
 ///   <c>last</c>) or <c>output</c> (<c>held</c>, the bytes no file has taken yet, and <c>written</c>, those its file
-///   has).
+///   has). A serial port the host can send into has the <c>send</c> operation and <c>input</c> (<c>pending</c>, the
+///   characters waiting to go, and <c>refusal</c>, why it can take none as it is set up, or null).
 ///  </para>
 /// </remarks>
 internal static class DeviceJson
@@ -109,6 +110,13 @@ internal static class DeviceJson
                     ["held"] = output.Held.Length,
                     ["written"] = output.Written
                 };
+
+                // A serial port with an input the host sends into: what waits to go, and why it can take nothing.
+                if (output is OutputDevice { Input: { } input })
+                {
+                    if (result["operations"] is JsonArray operations) { operations.Add((JsonNode)"send"); }
+                    result["input"] = new JsonObject { ["pending"] = input.Pending, ["refusal"] = input.Refusal };
+                }
 
                 break;
         }

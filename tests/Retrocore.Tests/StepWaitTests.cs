@@ -74,8 +74,8 @@ public class StepWaitTests
             for (int step = 0; step < 2; step++)
             {
                 client.Request(command, new() { ["threadId"] = 1, ["granularity"] = "instruction" });
-                client.Event("stopped").String("reason").Should().Be(step == 0 ? "step" : "pause",
-                    "a step into a wait stops there; one that starts in it runs until its budget, as nothing ends it");
+                // A step into a wait stops there; one starting in it runs to its budget, as nothing ends the wait.
+                client.Event("stopped").String("reason").Should().Be(step == 0 ? "step" : "pause");
                 client.Request("evaluate", new() { ["expression"] = "PC" })
                     .String("memoryReference").Should().Be(outOf ? "0x0211" : "0x0201");
             }
@@ -129,8 +129,8 @@ public class StepWaitTests
             for (int step = 0; step < 2; step++)
             {
                 client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
-                client.Event("stopped").String("reason").Should().Be(step == 0 ? "step" : "pause",
-                    "a step into a wait stops there; one that starts in it runs until its budget, as nothing ends it");
+                // A step into a wait stops there; one starting in it runs to its budget, as nothing ends the wait.
+                client.Event("stopped").String("reason").Should().Be(step == 0 ? "step" : "pause");
                 client.Request("evaluate", new() { ["expression"] = "PC" })
                     .String("memoryReference").Should().Be("0x0001");
             }
@@ -185,10 +185,10 @@ public class StepWaitTests
             for (int step = 0; step < 2; step++)
             {
                 client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
-                client.Event("stopped").String("reason").Should().Be(step == 0 ? "step" : "pause",
-                    "a step into a wait stops there; one that starts in it runs until its budget, as nothing ends it");
+                // A step into a wait stops there; one starting in it runs to its budget, as nothing ends the wait.
+                client.Event("stopped").String("reason").Should().Be(step == 0 ? "step" : "pause");
                 client.Request("evaluate", new() { ["expression"] = "PC" })
-                    .String("memoryReference").Should().Be("0x8001", "a halted Z80 waits at the instruction after its HALT");
+                    .String("memoryReference").Should().Be("0x8001", "a halted Z80 waits after its HALT");
             }
 
             client.Request("retro/runUntil", new()
@@ -210,7 +210,8 @@ public class StepWaitTests
     }
 
     /// <summary>
-    ///  A breakpoint after HALT is met when an interrupt returns there, not during the halt's refreshes.
+    ///  A breakpoint after HALT is met when an interrupt returns there, not during the halt's refreshes; a step that
+    ///  starts in the wait runs until the interrupt ends it.
     /// </summary>
     [TestMethod]
     [Timeout(30000)]
@@ -260,7 +261,7 @@ public class StepWaitTests
             (set["breakpoints"]?[1]?["verified"]?.GetValue<bool>()).Should().BeTrue();
             client.Request("configurationDone", []);
             client.Event("stopped").String("reason").Should().Be("entry");
-            for (int step = 0; step < 6; step++)
+            for (int step = 0; step < 5; step++)
             {
                 client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
                 client.Event("stopped").String("reason").Should().Be("step");
@@ -275,14 +276,9 @@ public class StepWaitTests
 
             client.Event("retro/run/result").String("outcome").Should().Be("cycleBudgetExceeded");
             client.Event("stopped").String("reason").Should().Be("pause");
-            client.Request("retro/runUntil", new()
-            {
-                ["policy"] = "scripted",
-                ["stopOn"] = new JsonObject { ["kind"] = "instruction", ["address"] = 0x5000 },
-                ["maxCycles"] = 100_000
-            });
 
-            client.Event("retro/run/result").String("outcome").Should().Be("stopped");
+            // A step that starts in the wait runs until the clock's interrupt ends it, into the handler.
+            client.Request("stepIn", new() { ["threadId"] = 1, ["granularity"] = "instruction" });
             client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
             client.Request("evaluate", new() { ["expression"] = "PC" })
                 .String("memoryReference").Should().Be("0x0038");

@@ -114,8 +114,8 @@ public sealed class Osi400DebugTargetTests
             for (int step = 0; step < 2; step++)
             {
                 client.Request("next", instruction.DeepClone().AsObject());
-                client.Event("stopped").String("reason").Should().Be(step == 0 ? "step" : "pause",
-                    "a step over WAI stops at the wait; one that starts in it pauses at its budget, as nothing ends it");
+                // A step over WAI stops at the wait; one starting in it runs to its budget, as nothing ends the wait.
+                client.Event("stopped").String("reason").Should().Be(step == 0 ? "step" : "pause");
                 Evaluate(client, "PC").Should().Be(0x0201, "WAI stacks the address after it and waits there");
             }
 

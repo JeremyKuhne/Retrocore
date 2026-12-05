@@ -78,9 +78,6 @@ DiskProgram = $2200
 ;; The delay after a step, in <Delay>'s units of about 1.25 ms at 1 MHz.
 STEP_DELAY = $18
 
-;; The delay for the head to settle once loaded, in <Delay>'s units.
-HEAD_LOAD_DELAY = $7F
-
 ;; The count of <Delay>'s inner loop.
 DELAY_INNER = $F8
 
@@ -120,7 +117,7 @@ KEY_DISK = 'D'
     lda #DISK_TRACK_ZERO
     bit DiskPiaPortA
     beq AtTrackZero
-    lda #$FF
+    lda #DISK_IDLE
     Step:
     sta DiskPiaPortB
     jsr ShortDelay
@@ -133,7 +130,8 @@ KEY_DISK = 'D'
     jsr Delay
     beq StepOut
 
-    ; Loads the head and waits for it to settle, then for the index pulse to start and end.
+    ; Loads the head and waits for it to settle, then for the index pulse to start and end. <DISK_LOAD_HEAD> in X is
+    ; also the delay: 127 units, about 160 ms.
     AtTrackZero:
     ldx #DISK_LOAD_HEAD
     stx DiskPiaPortB
@@ -171,7 +169,7 @@ KEY_DISK = 'D'
 
     ; The start again, and the head unloaded.
     stx LoadAddressHigh
-    lda #$FF
+    lda #DISK_IDLE
     sta DiskPiaPortB
     rts
 .endproc
@@ -212,23 +210,29 @@ KEY_DISK = 'D'
 Prompt:
     .byte "H/D/M?"
 
-;; Clears the screen, sets up the terminal's ACIA, shows the prompt and runs what the key chosen.
+;; Clears the screen, sets up the terminal's ACIA, shows the prompt and runs what the key chooses.
 .proc Reset
+    ;; The screen address being cleared, in <LoadAddress> before any load.
+    ScreenPointer = LoadAddress
+
+    ;; The high byte of <ScreenPointer>.
+    ScreenPointerHigh = LoadAddressHigh
+
     cld
 
     ; Spaces in every cell of a video system's screen.
     ldx #SCREEN_END_PAGE
     lda #>Screen
-    sta LoadAddressHigh
+    sta ScreenPointerHigh
     ldy #<Screen
-    sty LoadAddress
+    sty ScreenPointer
     lda #' '
     Clear:
-    sta (LoadAddress),y
+    sta (ScreenPointer),y
     iny
     bne Clear
-    inc LoadAddressHigh
-    cpx LoadAddressHigh
+    inc ScreenPointerHigh
+    cpx ScreenPointerHigh
     bne Clear
 
     ; The terminal's ACIA.

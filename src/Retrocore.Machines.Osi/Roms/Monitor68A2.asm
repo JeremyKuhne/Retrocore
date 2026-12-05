@@ -111,8 +111,10 @@ LETTER_GAP = 'A' - '9' - 1
 
     .org MONITOR_PAGE * $100
 
-;; Waits for a character from the terminal, or the input hook, and echoes it.
+;; Waits for a character from the terminal, or the input hook, and echoes it. B and X are kept as long as the input
+;; hook keeps them too.
 ;; Out: A = the character, with bit 7 clear
+;; Keeps: B, X
 ;; Also: INCH (OSI68A), INEEE (OSI68A)
 .proc InputCharacter
     jmp ChooseInput
@@ -343,8 +345,10 @@ LETTER_GAP = 'A' - '9' - 1
     rti
 .endproc
 
-;; Sends input to the hook in RAM while it is on; otherwise waits for a key from the terminal.
+;; Sends input to the hook in RAM while it is on; otherwise waits for a key from the terminal. B and X are kept as
+;; long as the input hook keeps them too.
 ;; Out: A = the character, with bit 7 clear
+;; Keeps: B, X
 .proc ChooseInput
     ldaa InputHookOn
     beq Wait

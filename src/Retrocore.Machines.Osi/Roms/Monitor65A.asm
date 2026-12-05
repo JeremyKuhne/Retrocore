@@ -9,7 +9,8 @@
 ;;   G                  runs a program with the registers in page 1, from <ProgramY> to <ProgramCounterLow>
 ;;
 ;; Any other key starts again. Digits are read until a hex digit comes, so spaces and other keys between them are
-;; skipped, and R anywhere a digit is expected starts again: it is how a load ends. A load or dump goes on past $FFFF
+;; skipped, and R anywhere a digit is expected starts again: it is how a load ends. A key that ends a dump is taken
+;; as the next command. A load or dump goes on past $FFFF
 ;; to $0000. Keys are echoed, and the monitor writes no prompt and no addresses.
 ;;
 ;; The last six bytes are the 6502's vectors, as they would be in the top page; the boot PROM jumps through the
@@ -158,6 +159,8 @@ LETTER_GAP = 'A' - '9' - 1
 .endproc
 
 ;; Starts the monitor: sets up the terminal's ACIA and the stack, starts a line and takes a command.
+;; Entry:
+;;   Restart = starts the monitor again without setting up the ACIA; <Print> comes here when a key ends a dump
 ;; Also: CONTROL (OSIPM)
 .proc Reset
     lda #ACIA_MASTER_RESET
@@ -241,7 +244,7 @@ LETTER_GAP = 'A' - '9' - 1
     inc AddressHigh
     jmp Next
 
-    ; A key starts the monitor again; otherwise another line.
+    ; A key starts the monitor again, and is its next command; otherwise another line.
     LineDone:
     lda AciaControl
     lsr a
@@ -268,7 +271,7 @@ LETTER_GAP = 'A' - '9' - 1
     rts
 .endproc
 
-;; Reads four hex digits into <Address>, high byte first. OSI's instructions call it BUILD ADDRESS.
+;; Reads four hex digits into <Address>, high byte first. OSIPM calls it BUILD ADDRESS.
 ;; Out: X = 0
 ;; Keeps: Y
 .proc ReadAddress

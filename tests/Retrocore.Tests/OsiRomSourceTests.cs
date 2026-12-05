@@ -112,7 +112,7 @@ public sealed class OsiRomSourceTests
     ///  (OSI68A in the bibliography), page 4.
     /// </summary>
     [TestMethod]
-    public void M6800MonitorAtFE00MatchesOsisListing()
+    public void M6800MonitorAtFE00MatchesOsi68AListing()
     {
         Dictionary<string, long> symbols = new()
         {

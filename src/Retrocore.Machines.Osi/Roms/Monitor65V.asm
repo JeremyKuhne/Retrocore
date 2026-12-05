@@ -18,10 +18,10 @@
 ;; board at $FBxx is optional; the monitor resets its UART. OSI's 65V operator's manual
 ;; ([OSI65V](https://osi.marks-lab.com/reference/files/OSI-65V.pdf), appendix H) lists the later Mod 2, the same
 ;; monitor for the polled keyboard of the Challenger II, from which the routines' names come. Both read L's keys
-;; from an ACIA at $FC00, not from the 430.
+;; from an ACIA at $FC00, not from the 430, and neither sets that ACIA up: a boot PROM or a program must.
 ;;
 ;; POLLED_KEYBOARD selects the build: 0, the default, for the 440's ASCII keyboard, or 1 for the Mod 2, whose
-;; keyboard routine is in the PROM at $FD00. Only the last 13 bytes differ.
+;; keyboard routine is in the PROM at $FD00. Only the 13 bytes before the vectors ($FEED-$FEF9) differ.
 ;;
 ;; Maintained by hand, with names for what the code does. OsiRomSourceTests check that it assembles byte-identically
 ;; to the PROM images 65V_FE00.bin (the first page of OSI's SYNMON1 ROM) and 65V_mod2_FE00.bin, which matches
@@ -77,7 +77,7 @@ KeyboardPort = $DF01
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Page zero
 
-;; Nonzero once L has passed the keys to the ACIA.
+;; Nonzero once L has switched the monitor's input to the ACIA.
 ;; Also: FLAG (OSI65V)
 LoadInput = $FB
 
@@ -118,7 +118,7 @@ COMMAND_DATA = '/'
 ;; The key that runs the program at the address.
 COMMAND_GO = 'G'
 
-;; The key that passes the keys to the ACIA.
+;; The key that takes the keys from the ACIA from then on.
 COMMAND_LOAD = 'L'
 
 ;; The key that goes from data mode to address mode.
@@ -130,13 +130,16 @@ ROLL_ADDRESS = Pointer - Data
 ;; The <Data> offset of the byte <RollDigit> rolls into for data.
 ROLL_DATA = 0
 
+;; The characters between '9' and 'A', which a hex letter is moved across: down when read, up when shown.
+LETTER_GAP = 'A' - '9' - 1
+
     .org $FE00
 
 ;; Starts the monitor: sets the stack, resets the 430's UART, clears the screen and shows address $0000 in address
 ;; mode.
 ;; Entry:
 ;;   ClearScreen = starts the monitor without setting the stack, decimal mode or the UART
-;;   ShowAddress = shows <Pointer> and its byte, then takes keys in address mode
+;;   ShowAddress = with Y = 0, shows <Pointer> and its byte, then takes keys in address mode
 ;;   ShowData = shows <Pointer> and <Data>, then takes keys in data mode
 ;;   ReadLoadOrData = with zero clear, falls into <ReadAcia>; <ReadCharacter> comes here while loading
 ;; Also: VM (OSIPM, OSI65V)
@@ -185,6 +188,7 @@ ROLL_DATA = 0
     jsr RollDigit
 
     ;; Shows <Pointer> and its byte, then takes keys in address mode.
+    ;; In: Y = 0
     ;; Also: IN (OSIPM, OSI65V)
     ShowAddress:
     lda (Pointer),y
@@ -274,7 +278,7 @@ ROLL_DATA = 0
 
     ; A letter from A to F, moved down to follow '9'.
     sec
-    sbc #'A' - '9' - 1
+    sbc #LETTER_GAP
     Digit:
     and #$0F
     rts
@@ -288,7 +292,7 @@ ROLL_DATA = 0
 ;; Out: X = $FF, Y = 8, zero = clear
 ;; Also: OUTPUT (OSI65V)
 .proc ShowLine
-    ldx #Pointer + 1 - Data
+    ldx #PointerHigh - Data
     ldy #0
     ; From <PointerHigh> down to <Data>, two digits each.
     Next:
@@ -321,7 +325,7 @@ ROLL_DATA = 0
     cmp #'9' + 1
     bmi Show
     clc
-    adc #'A' - '9' - 1
+    adc #LETTER_GAP
     Show:
     sta Screen + DISPLAY_POSITION,y
     iny

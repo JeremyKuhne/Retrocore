@@ -6,7 +6,7 @@
 // sources, stepping from the 6809 sample into ColorBasic.asm, through the console out hook into ExtendedBasic.asm, and
 // out again; with a disk, into DiskBasic.asm's hook instead; boots a CoCo 3 on its ROM built from the sources,
 // stepping into its ColorBasic.asm, out, and on into a patch in Coco3.asm, and switches it to 80 columns; runs a Color
-// BASIC file on the BASIC thread; then boots a
+// BASIC file on the BASIC thread, and one on the CoCo 3's Super Extended BASIC, with ON ERR; then boots a
 // CoCo 2 with the disk controller to Disk Extended Color BASIC, saves and lists a program on a disk, stops in the
 // sample with its call stack, and boots a CoCo 3 to its 80-column screen. Those last parts run on the ROM dumps in
 // RETROCORE_COCO_ROMS, or %USERPROFILE%\Retrocore\coco-roms\extract, when they are there, and otherwise on the
@@ -110,6 +110,13 @@ writeFileSync(program, `${programLines.join("\n")}\n`);
 // One for IF's ELSE, a function's two-byte token before a statement, and a line whose number's low byte is zero.
 const branches = join(tmpdir(), `retrocore-coco-${process.pid}-branches.colorbasic.bas`);
 writeFileSync(branches, "10 IF 0 THEN A=1 ELSE A=2\n20 A=ABS(1):STOP\n30 END\n256 B=1:STOP\n");
+
+// One for the CoCo 3: Super Extended BASIC's words, on its 40-column screen, a GOSUB, an error ON ERR takes, and one it
+// does not once ON ERR GOTO 0 turns it off.
+const superLines = ["10 WIDTH 40:A=1", "20 GOSUB 100", "30 ON ERR GOTO 200", "40 A=1/0", "50 STOP", "100 A=A+1:RETURN",
+    "200 PRINT \"ERR\";ERNO;ERLIN:ON ERR GOTO 0:A=2/0"];
+const superBasic = join(tmpdir(), `retrocore-coco-${process.pid}-coco3.colorbasic.bas`);
+writeFileSync(superBasic, `${superLines.join("\n")}\n`);
 try {
     await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
 
@@ -357,6 +364,40 @@ try {
     });
     assert.deepEqual(Object.fromEntries(variables.variables.map(item => [item.name, item.value])), { A: "1", B: "1" });
 
+    // The CoCo 3 runs its BASIC from its ROM's copy in RAM: a Super Extended BASIC file stops on WIDTH, steps, stops
+    // in a GOSUB with its frame, and stops on an error ON ERR takes, and on one it does not, on the 40-column screen.
+    events.length = 0;
+    await request("launch", { machine: "coco", model: "coco3", sdkRoms, basic: superBasic, stopOnEntry: true, speed: "max", sound: "off" });
+    await request("setExceptionBreakpoints", { filters: [] });
+    await request("configurationDone");
+    await stopped("entry");
+    assert.equal((await request("threads")).threads[1].name, "BASIC");
+    assert.equal((await basicFrames())[0].name, "10: WIDTH 40");
+    await request("next", { threadId: 2 });
+    await stopped("step");
+    assert.equal((await basicFrames())[0].name, "10: A=1");
+    await request("setBreakpoints", { source: { path: superBasic }, breakpoints: [{ line: 6 }] });
+    await request("continue", { threadId: 2 });
+    await stopped("breakpoint");
+    const superInside = await basicFrames();
+    assert.deepEqual(superInside.map(frame => frame.name), ["100: A=A+1", "20: GOSUB 100 (GOSUB)"]);
+    const superScopes = Object.fromEntries((await request("scopes", { frameId: superInside[0].id })).scopes.map(scope => [scope.name, scope.variablesReference]));
+    const superValues = (await request("variables", { variablesReference: superScopes.Variables })).variables;
+    assert.deepEqual(Object.fromEntries(superValues.map(item => [item.name, item.value])), { A: "1" });
+    await request("setBreakpoints", { source: { path: superBasic }, breakpoints: [] });
+    assert.equal((await request("retro/basic/program")).text, `${superLines.join("\n")}\n`);
+    await request("setExceptionBreakpoints", { filters: ["basicErrors", "basicHandledErrors"] });
+    await request("continue", { threadId: 2 });
+    const handled = await event("stopped");
+    assert.equal(handled.description, "?/0 ERROR in 40 (code 20); the error handler will take it.");
+    await request("continue", { threadId: 2 });
+    const unhandled = await event("stopped");
+    assert.equal(unhandled.description, "?/0 ERROR in 200 (code 20).");
+    await request("setExceptionBreakpoints", { filters: [] });
+    await request("continue", { threadId: 2 });
+    const superScreen = await screen(text => /ERR 10  40[\s\S]*\?\/0 ERROR IN 200[\s\S]*OK/.test(text), "ON ERR's line and the error after it");
+    assert.equal(superScreen.columns, 40);
+
     // A CoCo 2 with a disk boots Disk Extended Color BASIC.
     await launch({ model: "coco2", disks: [disk], recoveryId });
     await prompt(text => text.includes("DISK EXTENDED COLOR BASIC") && /\nOK/.test(text), "Disk BASIC's OK");
@@ -484,7 +525,7 @@ try {
 
     await request("disconnect");
     console.log("Color Computer DAP passed: stepping from the 6809 sample into ColorBasic.asm, ExtendedBasic.asm, DiskBasic.asm and "
-        + "Coco3.asm and out, a Color BASIC program on the BASIC thread, Disk Extended Color BASIC saving and listing a program on a disk that says what changed, reverts and undoes, is kept for the next launch, and saves to its image and as DMK, a breakpoint in the sample "
+        + "Coco3.asm and out, a Color BASIC program on the BASIC thread and a Super Extended BASIC one with ON ERR on the CoCo 3's, Disk Extended Color BASIC saving and listing a program on a disk that says what changed, reverts and undoes, is kept for the next launch, and saves to its image and as DMK, a breakpoint in the sample "
         + `with its call stack and step out, and a CoCo 3 at 80 columns, ${dumps ? `the last parts on the dumps in ${romDirectory}` : "all from the SDK's sources"}.`);
 } finally {
     clearTimeout(timeout);
@@ -494,5 +535,6 @@ try {
     if (existsSync(dmk)) unlinkSync(dmk);
     if (existsSync(program)) unlinkSync(program);
     if (existsSync(branches)) unlinkSync(branches);
+    if (existsSync(superBasic)) unlinkSync(superBasic);
 }
 if (failure()) throw failure();

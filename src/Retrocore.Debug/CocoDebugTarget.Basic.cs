@@ -9,7 +9,8 @@ using Retrocore.Machines.Coco;
 namespace Retrocore.Debug;
 
 // The Color Computer's BASIC, for the BASIC thread and the program document: Color BASIC, with Extended and Disk
-// Extended Color BASIC's words when their ROMs are fitted.
+// Extended Color BASIC's words when their ROMs are fitted, and on the CoCo 3 Super Extended Color BASIC's. The CoCo 3
+// copies its ROM into the RAM under it and patches the copy, so its hooks are the CoCo 3 build's addresses, in RAM.
 // Every statement starts at Color BASIC's GONE2: its own loop calls it, and so do the loops Extended
 // BASIC's XVEC20 and Disk BASIC 1.1's DVEC20 put in its place. There the statement's first
 // character is fetched, and TINPTR holds the colon before it, or the previous line's end. The 6809 keeps
@@ -27,12 +28,20 @@ internal sealed partial class CocoDebugTarget
     private const ushort TextPointer = 0xA6;
     private const ushort StringStack = 0x01A9;
 
-    // The errors' two letters, by code / 2: Color BASIC's, then Extended BASIC's from 50 and Disk BASIC's from 54.
+    // Super Extended BASIC's ON ERR and ON BRK, from Coco3Equates.asm: the lines they go to, the last error's code
+    // and line, which ERNO and ERLIN return.
+    private const ushort OnBreakLine = 0xFE0C;
+    private const ushort OnErrorLine = 0xFE0E;
+    private const ushort LastError = 0xFE10;
+    private const ushort LastErrorLine = 0xFE13;
+
+    // The errors' two letters, by code / 2: Color BASIC's, then Extended BASIC's from 50, Disk BASIC's from 54 and
+    // Super Extended BASIC's from 76.
     private static readonly string[] s_errors =
     [
         "NF", "SN", "RG", "OD", "FC", "OV", "OM", "UL", "BS", "DD", "/0", "ID", "TM", "OS", "LS", "ST", "CN", "FD",
         "AO", "DN", "IO", "FM", "NO", "IE", "DS", "UF", "NE", "BR", "DF", "OB", "WP", "FN", "FS", "AE", "FO", "SE",
-        "VF", "ER"
+        "VF", "ER", "HR", "HP"
     ];
 
     // ELSE's token, which CRUNCH stores after a colon.
@@ -47,8 +56,8 @@ internal sealed partial class CocoDebugTarget
     private ushort _cassetteRun;
 
     /// <inheritdoc/>
-    public BasicDialect? Basic => _machine.Model == CocoModel.Coco3
-        ? null
+    public BasicDialect? Basic => Coco3
+        ? BasicDialect.SuperExtendedColorBasicWith(DiskBasicVersion)
         : BasicDialect.ColorBasicWith(_machine.Bus.HasExtendedBasic, DiskBasicVersion);
 
     /// <inheritdoc/>
@@ -125,11 +134,18 @@ internal sealed partial class CocoDebugTarget
     public int BasicGosubSize => 7;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Color BASIC has no error handler. The CoCo 3's ERROR goes first to <c>ERROR20</c>, which, with ON ERR set and
+    ///   a program running, goes on at ON ERR's line instead.
+    ///  </para>
+    /// </remarks>
     public (int Code, string Message, bool Handled) BasicError()
     {
         int code = _machine.Processor.Registers.B;
         string message = code / 2 < s_errors.Length ? $"?{s_errors[code / 2]} ERROR" : $"error {code}";
-        return (code, message, false);
+        bool handled = Coco3 && Word(CurrentLine) != 0xFFFF && Word(OnErrorLine) != 0;
+        return (code, message, handled);
     }
 
     /// <inheritdoc/>
@@ -169,15 +185,29 @@ internal sealed partial class CocoDebugTarget
     }
 
     /// <inheritdoc/>
-    public bool InRom(ushort address) => _machine.Bus.Area(address) is CocoMemoryArea.ColorBasic
-        or CocoMemoryArea.ExtendedBasic
-        or CocoMemoryArea.Cartridge;
+    /// <remarks>
+    ///  <para>
+    ///   The CoCo 3 runs its ROM's copy in RAM, in blocks <c>$3C-$3E</c> and <c>$3F</c> to <c>$FDFF</c>, which BASIC's
+    ///   own map puts at <c>$8000</c>: those are its interpreter, as long as that map is in place.
+    ///  </para>
+    /// </remarks>
+    public bool InRom(ushort address)
+    {
+        if (_machine.Bus.Area(address) is CocoMemoryArea.ColorBasic or CocoMemoryArea.ExtendedBasic or CocoMemoryArea.Cartridge)
+        {
+            return true;
+        }
+
+        int page = address >> 13;
+        return Coco3 && address is >= 0x8000 and < 0xFE00 && _machine.Bus.Gime?.Block(page) == 0x38 + page;
+    }
 
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   As <c>RSTSTK</c> does, the stack starts at the bottom of string space with a zero under it, which
-    ///   <c>FNDFOR</c> stops at, and the string stack and CONT are cleared; then the prompt shows OK.
+    ///   <c>FNDFOR</c> stops at, and the string stack and CONT are cleared; then the prompt shows OK. On the CoCo 3,
+    ///   as its <c>RSTSTK20</c> does, ON ERR and ON BRK go off and ERNO and ERLIN show no error.
     ///  </para>
     /// </remarks>
     public void EnterBasicPrompt(BasicRom rom)
@@ -189,6 +219,14 @@ internal sealed partial class CocoDebugTarget
         Poke(ArrayFlag, 0);
         Poke(Device, 0);
         PokeWord(CurrentLine, 0xFFFF);
+        if (Coco3)
+        {
+            PokeWord(OnBreakLine, 0);
+            PokeWord(OnErrorLine, 0);
+            PokeWord(LastErrorLine, 0);
+            Poke(LastError, 0xFF);
+        }
+
         M6809Registers registers = _machine.Processor.Registers;
         registers.S = stack;
         registers.PC = rom.Prompt;
@@ -220,6 +258,14 @@ internal sealed partial class CocoDebugTarget
                 [At("END")] = "END",
                 [At("ENDPRG")] = "PRGEND"
             });
+    }
+
+    // Where Extended BASIC's statement loop runs CLOAD and CSAVE itself, and where it runs a statement, from its symbols.
+    private void SetCassetteStarts(IReadOnlyDictionary<string, long> symbols)
+    {
+        string[] cassette = ["XVEC20_CLOAD", "XVEC20_CSAVE"];
+        _cassetteStarts = [.. cassette.Where(symbols.ContainsKey).Select(label => (ushort)symbols[label])];
+        _cassetteRun = symbols.TryGetValue("XVEC20_RUN", out long run) ? (ushort)run : (ushort)0;
     }
 
     private int Word(ushort address) => (Peek(address) << 8) | Peek((ushort)(address + 1));

@@ -838,7 +838,7 @@ sustained active-device controls rather than idle BASIC alone.
 The shared debugger changes trigger a refresh assessment. A full corpus candidate trained on the earlier
 `14436205` source, SHA-256 `AB8E509BD03AAA739C4354630ECCEF29284A56FD7A00E31BB96568763302F90B`, predates the
 handoff fixes and was not promoted. The later LDIR handoff and pending-watch fixes in `ebe390ba`, and the
-subsequent step-out stack-reset handling, changed the debug host again; no final-source candidate was accepted.
+subsequent step-out stack-reset and held-fetch handling, changed the debug host again; no final-source candidate was accepted.
 The bundled profile and provenance remain unchanged; its SHA-256 is
 `0F85912BAC4792BDB60E5957481CBA8EFAA0106C0A954EF036778D439D1E12C7`.
 

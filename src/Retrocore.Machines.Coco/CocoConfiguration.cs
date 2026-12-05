@@ -26,7 +26,8 @@ public sealed record CocoConfiguration
     public bool LowercaseVdg { get; init; }
 
     /// <summary>
-    ///  Gets the artifact colors a composite monitor shows in 256-dot two-color graphics.
+    ///  Gets the artifact colors a composite monitor shows in 256-dot two-color graphics; on a CoCo 3, also in the
+    ///  GIME's 256 and 320-dot two-color graphics, in the order <c>$FF98</c>'s burst phase bit leaves.
     /// </summary>
     public CocoArtifactColors ArtifactColors { get; init; }
 

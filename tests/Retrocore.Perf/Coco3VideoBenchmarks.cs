@@ -12,7 +12,7 @@ namespace Retrocore.Perf;
 ///  Measures the CoCo 3's video: scanning a field, which captures each line as the beam starts it, through the
 ///  bus's tick, which also steps the keyboard, cassette and sound; and drawing a scanned frame on composite. The
 ///  GIME shows 320 x 225 at 16 colors, the compatible mode's 32-column text, or its 256-dot two-color graphics
-///  (PMODE 4), with artifact colors.
+///  (PMODE 4), with and without artifact colors, which only PMODE 4 shows.
 /// </summary>
 [MemoryDiagnoser]
 public class Coco3VideoBenchmarks

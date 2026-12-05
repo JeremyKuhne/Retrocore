@@ -101,10 +101,10 @@ green or white in graphics, as the color set selects. On composite, `$FF98`'s bu
 its monochrome bit shows grays. Two-color graphics whose dots are half a color cycle, the compatible mode's 256 dots
 and the GIME's 256 and 320, show artifact colors on composite, each pair of dots colored from itself and its
 neighbors between the mode's dark and lit palette entries by MAME's MC6847 artifacter. MAME artifacts only the
-compatible mode; the GIME's modes, the burst phase swap and the monochrome cutoff are Retrocore's. `artifacts` sets
-their order; `$FF98`'s burst phase bit, which the ROM sets as the alternate color set when F1 is held at reset,
-swaps it, and the monochrome bit turns them off. When the SAM's and the VDG's modes disagree, the SAM sets the row's
-bytes and the VDG how they are drawn, as the GIME does.
+compatible mode, and on RGB too; the GIME's modes, the burst phase swap, the monochrome cutoff and composite alone
+are Retrocore's. `artifacts` sets their order; `$FF98`'s burst phase bit, which the ROM sets as the alternate color
+set when F1 is held at reset, swaps it, and the monochrome bit turns them off. When the SAM's and the VDG's modes
+disagree, the SAM sets the row's bytes and the VDG how they are drawn, as the GIME does.
 
 Scanned video captures each line as the beam starts it: its border, and in the body its registers, bytes and
 palette. Later writes do not recolor captured lines; a write within a line appears at the next line's capture. This

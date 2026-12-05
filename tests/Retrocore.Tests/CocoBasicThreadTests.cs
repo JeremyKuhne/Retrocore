@@ -111,7 +111,7 @@ public sealed class CocoBasicThreadTests
 
         ushort raise = UnhookedError(rom);
         Until(machine, () => machine.Processor.Registers.PC == raise || machine.Processor.Registers.PC == rom.Error);
-        machine.Processor.Registers.PC.Should().Be(raise, "BREAK goes to ON BRK's line, not to ERROR");
+        machine.Processor.Registers.PC.Should().Be(raise, "a missing ON BRK line raises ?UL ERROR past ERROR's entry");
         target.BasicError().Should().Be((14, "?UL ERROR", false));
         target.BasicCurrentLine.Should().Be(20, "the line that set ON BRK");
 

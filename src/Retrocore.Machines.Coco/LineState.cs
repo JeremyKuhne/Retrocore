@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Coco;
 
 /// <summary>
-///  What a CoCo 3 scanline showed, captured as it started.
+///  What a CoCo 3 scanline showed, captured as it started; for a border line, only the registers its border needs.
 /// </summary>
 internal readonly record struct LineState
 {
@@ -33,6 +33,11 @@ internal readonly record struct LineState
     ///  Gets the SAM's video mode.
     /// </summary>
     public byte SamMode { get; init; }
+
+    /// <summary>
+    ///  Gets <c>$FF9A</c>, the border's color.
+    /// </summary>
+    public byte Border { get; init; }
 
     /// <summary>
     ///  Gets <c>$FF9C</c>.

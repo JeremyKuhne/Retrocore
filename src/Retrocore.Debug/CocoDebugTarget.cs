@@ -269,6 +269,10 @@ internal sealed partial class CocoDebugTarget
             debug.Add(new SourceMapModule(rom.Coco3, area: null));
             debug.Add(new SourceMapModule(rom.ExtendedBasic, area: null));
             debug.Add(new SourceMapModule(rom.ColorBasic, area: null));
+
+            // BASIC's hooks where the CoCo 3's build puts them, which its start-up copies into RAM at the same places.
+            _basicRom = ColorBasicRom(rom.ColorBasic.Symbols);
+            SetCassetteStarts(rom.ExtendedBasic.Symbols);
         }
 
         string source = Path.Join(sdk, "ColorBasic.asm");
@@ -284,9 +288,7 @@ internal sealed partial class CocoDebugTarget
         {
             Assembler.AssemblyResult extendedBasic = CocoSdkModules.AssembleExtendedBasic(source, extended);
             debug.Add(new SourceMapModule(extendedBasic, CocoMemoryArea.ExtendedBasic));
-            string[] cassette = ["XVEC20_CLOAD", "XVEC20_CSAVE"];
-            _cassetteStarts = [.. cassette.Where(extendedBasic.Symbols.ContainsKey).Select(label => (ushort)extendedBasic.Symbols[label])];
-            _cassetteRun = extendedBasic.Symbols.TryGetValue("XVEC20_RUN", out long run) ? (ushort)run : (ushort)0;
+            SetCassetteStarts(extendedBasic.Symbols);
         }
 
         // The disk controller's ROM is in the cartridge slot when no cartridge is; a CoCo 3 runs a copy in RAM.
@@ -336,13 +338,23 @@ internal sealed partial class CocoDebugTarget
         set => _screen = DebugScreens.Require(value, Screens);
     }
 
+    // The serial I/O port's cable and rate, and the RS-232 Pak when there is one.
+    private string SerialText()
+    {
+        CocoSerialPort port = _machine.Bus.SerialPort;
+        string cable = port.Cable == CocoSerialCable.Printer ? "printer" : "line";
+        string text = $"Serial I/O to a {cable} at {port.BaudRate} baud";
+        return _machine.Bus.Rs232Pak is null ? text : text + ", RS-232 Pak";
+    }
+
     /// <inheritdoc/>
     public IReadOnlyList<HardwareRow> Hardware()
     {
         CocoConfiguration configuration = _machine.Configuration;
         bool coco3 = configuration.Model == CocoModel.Coco3;
+        string gime = configuration.GimeRevision == CocoGimeRevision.Gime1987 ? "1987 GIME" : "1986 GIME";
         string video = coco3
-            ? configuration.RgbMonitor ? "GIME, RGB monitor" : "GIME, composite monitor"
+            ? configuration.RgbMonitor ? $"{gime}, RGB monitor" : $"{gime}, composite monitor"
             : configuration.LowercaseVdg ? "MC6847T1 VDG, with lowercase" : "MC6847 VDG";
 
         CocoDiskController? disk = _machine.Bus.DiskController;
@@ -360,7 +372,7 @@ internal sealed partial class CocoDebugTarget
                 "Memory",
                 $"{configuration.RamBytes / 1024} KB",
                 "The launch's ramKilobytes option: 4, 16, 32 or 64 KB on a CoCo 1 or 2, 128 or 512 KB on a CoCo 3."),
-            new("video", "Video", video, "The launch's lowercase option on a CoCo 2, or monitor on a CoCo 3."),
+            new("video", "Video", video, "The launch's lowercase option on a CoCo 2, or gime and monitor on a CoCo 3."),
             new(
                 "cassette",
                 "Cassette",
@@ -377,7 +389,15 @@ internal sealed partial class CocoDebugTarget
                 "Disk controller",
                 disk is not null ? DiskText(disk) : "none",
                 "The launch's diskController option, on by default when disks are given.",
-                disk is not null ? [.. disk.Drives.Select(drive => drive.Id)] : null)
+                disk is not null ? [.. disk.Drives.Select(drive => drive.Id)] : null),
+            new(
+                "serial",
+                "Serial",
+                SerialText(),
+                "The serial I/O port (the launch's serialCable and serialBaud) and the RS-232 Pak (rs232Pak) send to a file named with Record, and hold what they get until there is one.",
+                _machine.Bus.Rs232Pak is { } rs232
+                    ? [_machine.Bus.SerialPort.Device.Id, rs232.Device.Id]
+                    : [_machine.Bus.SerialPort.Device.Id])
         ];
     }
 

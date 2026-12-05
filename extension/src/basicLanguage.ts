@@ -50,7 +50,7 @@ function sessionDialect(): string | undefined {
     if (session.configuration.machine === "trs80-model1") return session.configuration.rom === "level1" ? "level1" : "level2";
     if (session.configuration.machine === "trs80-model3" && session.configuration.rom === "level1") return "level1";
     if (session.configuration.machine === "apple1") return "apple1";
-    if (session.configuration.machine === "coco" && session.configuration.model !== "coco3") return "colorbasic";
+    if (session.configuration.machine === "coco") return "colorbasic";
     if (session.configuration.machine === "kaypro2") return "mbasic";
     if (session.configuration.machine === "trs80-model100") return "model100";
     // One dialect for the PETs, the VIC-20 and the 64: the machine picks BASIC 1 (the 2001), BASIC 2 (the upgrade

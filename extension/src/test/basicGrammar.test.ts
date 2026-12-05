@@ -124,6 +124,10 @@ test("Color BASIC finds words only in capitals and never inside a name", () => {
     assert.ok(has(scopes("colorbasic", "50 GOSUB 100", "SUB"), "keyword.control"));
     assert.ok(has(scopes("colorbasic", "60 PRINT HEX$(255);STRING$(3,\"*\")", "HEX$"), "support.function"));
     assert.ok(has(scopes("colorbasic", "70 A=1 'NOTE", "NOTE"), "comment.line"));
+    // The CoCo 3's Super Extended BASIC: its commands before every function, so LOCATE is not LOC and ATE.
+    assert.ok(has(scopes("colorbasic", "80 LOCATE 1,2:WIDTH 80", "LOCATE"), "keyword.other"));
+    assert.ok(has(scopes("colorbasic", "90 ON ERR GOTO 100", "ERR"), "support.function"));
+    assert.ok(has(scopes("colorbasic", "100 PRINT ERNO;ERLIN", "ERLIN"), "support.function"));
 });
 
 test("BBC BASIC finds words only in capitals, keeps small letters in names, and runs DATA to the line's end", () => {

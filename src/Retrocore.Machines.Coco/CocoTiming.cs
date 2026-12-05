@@ -11,7 +11,7 @@ namespace Retrocore.Machines.Coco;
 ///  <para>
 ///   Time is counted in units of eight crystal periods, one fast CPU cycle (1.79 MHz). A slow cycle (0.89 MHz),
 ///   the rate after reset, is two units. A scanline is 912 crystal periods, 228 VDG clocks: 114 units, or 57 slow
-///   cycles. An NTSC field is 262 lines.
+///   cycles. An NTSC field is 262 lines on the VDG and 263 on the GIME.
 ///  </para>
 /// </remarks>
 public static class CocoTiming
@@ -49,14 +49,25 @@ public static class CocoTiming
     public const int CyclesPerLine = UnitsPerLine / UnitsPerSlowCycle;
 
     /// <summary>
-    ///  Scanlines in an NTSC field.
+    ///  Scanlines in an NTSC field from the CoCo 1 and 2's MC6847.
     /// </summary>
     public const int LinesPerField = 262;
 
     /// <summary>
-    ///  Slow CPU cycles in a field, about 1/60 second.
+    ///  Slow CPU cycles in a CoCo 1 or 2 field, about 1/60 second.
     /// </summary>
     public const int CyclesPerFrame = CyclesPerLine * LinesPerField;
+
+    /// <summary>
+    ///  Scanlines in an NTSC field from the CoCo 3's GIME: one more than the MC6847's, in the bottom border before
+    ///  field sync (MAME's <c>gime.cpp</c>).
+    /// </summary>
+    public const int Coco3LinesPerField = LinesPerField + 1;
+
+    /// <summary>
+    ///  Slow CPU cycles in a CoCo 3 field.
+    /// </summary>
+    public const int Coco3CyclesPerFrame = CyclesPerLine * Coco3LinesPerField;
 
     /// <summary>
     ///  Slow CPU cycles in a millisecond, rounded.

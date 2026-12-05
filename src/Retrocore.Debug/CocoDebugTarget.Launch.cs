@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coco;
+using Retrocore.Media;
 using Retrocore.Media.Trs80;
 using System.Text.Json.Nodes;
 
@@ -53,13 +54,26 @@ internal sealed partial class CocoDebugTarget
             _ => throw new ArgumentException("monitor must be composite or rgb.")
         };
 
+        CocoGimeRevision gime = (args.String("gime") ?? "1986") switch
+        {
+            "1986" => CocoGimeRevision.Gime1986,
+            "1987" => CocoGimeRevision.Gime1987,
+            _ => throw new ArgumentException("gime must be 1986 or 1987.")
+        };
+
+        if (gime != CocoGimeRevision.Gime1986 && model != CocoModel.Coco3)
+        {
+            throw new ArgumentException("gime is a CoCo 3 option.");
+        }
+
         CocoConfiguration configuration = new()
         {
             Model = model,
             RamKilobytes = args.Int("ramKilobytes"),
             LowercaseVdg = args.Bool("lowercase") ?? false,
             ArtifactColors = artifacts,
-            RgbMonitor = rgb
+            RgbMonitor = rgb,
+            GimeRevision = gime
         };
 
         // A blank romDirectory, as ${env:RETROCORE_COCO_ROMS} gives when it is not set, names no dumps.
@@ -137,6 +151,17 @@ internal sealed partial class CocoDebugTarget
             machine.Bus.Cartridge = new(File.ReadAllBytes(Path.GetFullPath(cartridge)), args.Bool("autostart") ?? true);
         }
 
+        machine.Bus.SerialPort.Cable = (args.String("serialCable") ?? "printer") switch
+        {
+            "printer" => CocoSerialCable.Printer,
+            "line" => CocoSerialCable.Line,
+            _ => throw new ArgumentException("serialCable must be printer or line.")
+        };
+
+        int baud = args.Int("serialBaud") ?? CocoSerialPort.DefaultBaudRate;
+        if (baud is < 50 or > 19_200) { throw new ArgumentException("serialBaud must be 50 to 19200."); }
+        machine.Bus.SerialPort.BaudRate = baud;
+        if (args.Bool("rs232Pak") ?? false) { machine.Bus.Rs232Pak = new(); }
         if (args.String("cassette") is { } cassette) { target.Insert(cassette); }
         if (disks.Length > WesternDigitalFloppyDiskController.DriveCount)
         {
@@ -177,11 +202,14 @@ internal sealed partial class CocoDebugTarget
                 Insert(path ?? throw new ArgumentException("path is required."));
                 break;
             case (CocoCassetteDrive cassette, "record"):
-                // The recording's file is written blank first, so a bad path leaves the tape in the recorder.
+                // The recording's file is written blank first, so a bad path leaves the tape in the recorder. A .wav
+                // path takes the recording as the sound it plays; any other as .cas.
                 CassetteImage blank = new();
-                string full = TapeMedia.Record(path, blank, new CassetteCodec());
+                bool wave = string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase);
+                IImageCodec codec = wave ? new CocoTapeCodec(WaveTapeCodec.Name) : new CassetteCodec();
+                string full = TapeMedia.Record(path, blank, codec);
                 cassette.Eject();
-                cassette.Record(blank, full);
+                cassette.Record(blank, full, codec.Format);
                 break;
             case (CocoCassetteDrive cassette, "eject"):
                 cassette.Eject();
@@ -251,10 +279,22 @@ internal sealed partial class CocoDebugTarget
 
     private IReadOnlyList<FloppyDrive> Drives => _machine.Bus.DiskController?.Drives ?? [];
 
-    // The tape is read before the one in the recorder comes out, so a file that cannot be read leaves it in.
+    // The tape is read before the one in the recorder comes out, so a file that cannot be read leaves it in. A WAV
+    // file, whatever its name, is a recording, played as sound; anything else is a .cas tape.
     private void Insert(string path)
     {
-        (CassetteImage tape, string full) = TapeMedia.ReadCassette(path);
+        string full = Path.GetFullPath(path);
+        byte[] bytes = File.ReadAllBytes(full);
+        if (WaveFile.IsWave(bytes))
+        {
+            WaveTape recording = new(bytes);
+            MediaActions.Register(recording, full, new WaveTapeCodec(), bytes);
+            _machine.Cassette.Eject();
+            _machine.Cassette.Play(recording, full);
+            return;
+        }
+
+        (CassetteImage tape, full) = TapeMedia.ReadCassette(full);
         _machine.Cassette.Eject();
         _machine.Cassette.Play(tape, full);
     }

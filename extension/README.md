@@ -1200,16 +1200,22 @@ interrupts on the 6809's S stack. The machine is configured by:
 
 - `ramKilobytes`: 4, 16, 32 or 64 on a CoCo 1 or 2, 128 or 512 on a CoCo 3;
 - `colorBasic` and `extendedBasic`, the CoCo 1 and 2's ROM versions;
-- `lowercase` (the MC6847T1 VDG), `artifacts` (`blue-red`, `red-blue` or `none`)
-  and, on a CoCo 3, `monitor` (`composite` or `rgb`);
+- `lowercase` (the MC6847T1 VDG), `artifacts` (`blue-red`, `red-blue` or `none`; on a CoCo 3, on the composite
+  monitor, with `$FF98`'s burst phase bit clear)
+  and, on a CoCo 3, `monitor` (`composite` or `rgb`) and `gime` (`1986`, the default, or `1987`,
+  whose timer counts one less);
 - `cartridge` and `autostart`, a ROM pack;
 - `diskController`, `diskBasic` and `disks` (JVC `.dsk` images for drives 0-3);
-- `cassette`, `fastCassette` and `sound` (`speaker` or `off`).
+- `cassette`, `fastCassette` and `sound` (`speaker` or `off`);
+- `serialCable` (`printer`, the default, or `line`) and `serialBaud` (600 by default) for the serial I/O port,
+  and `rs232Pak`, the Deluxe RS-232 Program Pak at `$FF68`; what each sends goes to the file Record names in
+  Retro Devices.
 
 Color, Extended and Disk BASIC are the SDK sources `ColorBasic.asm`, `ExtendedBasic.asm`
 and `DiskBasic.asm`, and the CoCo 3's ROM is those with its patches and `Coco3.asm`, so
 every model needs nothing else, disk controller included, and debugging steps into the
-sources, on a CoCo 3 in the copy of its ROM it runs from RAM. Dumps from `romDirectory`
+sources, on a CoCo 3 in the copy of its ROM it runs from RAM. Every model runs `.colorbasic.bas`
+files on the BASIC thread with `basic`, the CoCo 3 on Super Extended Color BASIC. Dumps from `romDirectory`
 or `RETROCORE_COCO_ROMS`, under MAME's names (such as `coco3.rom`), replace the sources'
 ROMs when given. A program
 (`source` or `program`, loaded at `$3000` by default) runs after BASIC has started for
@@ -1588,9 +1594,9 @@ protocol.
 
 **Retrocore: Open BASIC Program** opens the BASIC program in the running machine as
 text: AppleSoft on the Apple II Plus and IIe, Integer BASIC on the II, Level II on the
-Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1 and 2, with
-Extended and Disk Extended Color BASIC's words when their ROMs are fitted, BBC BASIC II on the BBC Micro, and Atari BASIC
-on the Atari. The CoCo 3's BASIC is not supported yet. It is in three places besides the Command Palette:
+Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1, 2 and 3, with
+Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
+BBC BASIC II on the BBC Micro, and Atari BASIC on the Atari. It is in three places besides the Command Palette:
 
 - the **BASIC program** button on the machine panel's key bar;
 - the **BASIC program** row under the machine in the Machine view, which shows the
@@ -1641,12 +1647,14 @@ statement that called it; it shows **BASIC: ready** at the prompt.
   moves the program to another statement, as GOTO would.
 - **Exception filters** in the Breakpoints view: **BASIC program start** (on by
   default) stops at the first statement RUN runs and where CONT resumes; **BASIC
-  errors** (on by default) at errors no ONERR GOTO or ON ERROR GOTO will take;
+  errors** (on by default) at errors no ONERR GOTO, ON ERROR GOTO or ON ERR GOTO will take;
   **Handled BASIC errors** at those they will; and **BASIC program end** at STOP,
-  END, the end of the program and Ctrl-C or BREAK. Integer BASIC and Color BASIC
-  have no error handler, so their errors, such as `*** BAD BRANCH ERR` or `?UL ERROR`,
-  always stop. Level I has none either: its HOW?, WHAT? and SORRY stop as BASIC errors,
-  except a mistyped answer to INPUT, which INPUT asks for again, so it counts as handled. An
+  END, the end of the program and Ctrl-C or BREAK. Integer BASIC and the CoCo 1 and 2's
+  Color BASIC have no error handler, so their errors, such as `*** BAD BRANCH ERR` or
+  `?UL ERROR`, always stop; the CoCo 3's ON ERR GOTO takes errors in a running program,
+  which then count as handled. Level I has no error handler either: its HOW?, WHAT? and
+  SORRY stop as BASIC errors, except a mistyped answer to INPUT, which INPUT asks for
+  again, so it counts as handled. An
   error in a DATA item READ takes stops in the READ's line, though Level I reports it with no line.
 - **Variables:** a BASIC frame has **Variables**, **Arrays** (each expanding to its
   elements), **Functions** (AppleSoft's DEF FN), **Loops** (the FOR loops in
@@ -1663,7 +1671,10 @@ statement that called it; it shows **BASIC: ready** at the prompt.
 - **Color BASIC** finds reserved words only in capitals, and never inside a name: a
   name runs from a capital through the letters and digits after it, so `IFA=BTHEN10`
   compares A with the variable BTHEN10. GOTO and GOSUB are stored as GO and then TO or
-  SUB, and its numbers and pointers are high byte first, as the 6809 keeps them.
+  SUB, and its numbers and pointers are high byte first, as the 6809 keeps them. The CoCo 3's
+  Super Extended BASIC runs from the copy of its ROM in RAM, and its words (WIDTH, HSCREEN, LOCATE,
+  ON ERR, ERNO and the rest) take the same tokens with or without Disk BASIC; a program's
+  output shows on the 32, 40 or 80-column screen WIDTH chose.
 - **BBC BASIC** also finds reserved words only in capitals, and keeps names whole, with
   small letters and `_`. A line keeps the spaces typed after its number, so it lists as
   typed. Its call stack shows each PROC and FN beside the GOSUBs, and Step Over and Step
@@ -1687,8 +1698,8 @@ statement that called it; it shows **BASIC: ready** at the prompt.
 Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, MBASIC (BASIC-80 5.21, the Kaypro II's CP/M
 BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC and Atari BASIC. Business BASIC and MBASIC take a reserved word only
 between separators, so their highlighting leaves `PRINTER` a name, and their names count in full, dots included
-(MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC; a machine without those
-ROMs stores the words they add as letters. A plain `.bas` file takes its dialect from a first line such as
+(MBASIC's to 40 characters). A Color BASIC file may use every word of Disk Extended Color BASIC and the CoCo 3's Super Extended
+Color BASIC; a machine without those ROMs stores the words they add as letters. A plain `.bas` file takes its dialect from a first line such as
 `REM retrocore applesoft` or `' retrocore level2`, else the `retrocore.basic.dialect` setting, else the BASIC of the
 machine being debugged.
 

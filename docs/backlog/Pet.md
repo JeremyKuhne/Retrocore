@@ -175,8 +175,8 @@ MAME 0.289 is already in the cache. Its `pet` driver is the trace oracle, and VI
   - `TapFormat` reads TAP versions 0 and 1, by the header's machine and video clock, and writes version 1 for the
     PET (machine 3) in 8 µs units. MAME reads every TAP image at the C64's PAL clock, so it plays a PET image 1.5%
     slow. The loaders don't mind.
-  - `CommodoreWave` reads 8- and 16-bit PCM WAV recordings, a pulse running from one fall through the middle to the
-    next, and writes a square wave.
+  - `CommodoreWave` reads WAV recordings of 8, 16, 24 or 32-bit PCM or 32-bit float (`WaveFile`), the first channel,
+    a pulse running from one fall through the middle to the next, and writes a square wave.
   - `CommodoreTapeCodec` saves as TAP, which keeps everything, or WAV, which rounds each pulse to its samples; neither
     keeps the record tab.
   - `CommodoreTapeBuilder` makes a `.prg` file into the tape SAVE would write.

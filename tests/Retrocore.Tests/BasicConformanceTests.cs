@@ -147,6 +147,43 @@ public sealed class BasicConformanceTests
         CocoMachineTests.Screen(machine).Should().Contain("WORLDABC");
     }
 
+    /// <summary>
+    ///  The CoCo 3's Super Extended Color BASIC, built from the SDK's sources and running from its copy in RAM, stores
+    ///  typed lines as the library tokenizes them, with and without Disk BASIC: its commands from $E2 and its
+    ///  functions from $FF $A9 either way, ON ERR and ON BRK, and Disk BASIC's words only when it is fitted.
+    /// </summary>
+    /// <param name="disk">Disk BASIC's version, or 0 for none.</param>
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(10)]
+    [DataRow(11)]
+    public void SuperExtendedBasicStoresWhatTheLibraryTokenizes(int disk)
+    {
+        CocoMachine machine = BootCoco3(disk);
+        foreach (string line in s_superBasic) { CocoMachineTests.Type(machine, line + "\r"); }
+
+        BasicDialect dialect = BasicDialect.SuperExtendedColorBasicWith(disk);
+        BasicProgram stored = BasicProgram.Read(dialect, CocoMemory(machine));
+        Verify(dialect, stored, s_superBasic);
+
+        // DIR is $CE with Disk BASIC and its letters without; WIDTH is $E2 either way.
+        BasicLine last = stored.Lines[^1];
+        last.Tokens.Span.IndexOf("DIR"u8).Should().Be(disk == 0 ? 0 : -1);
+        stored.Lines[0].Tokens.Span[0].Should().Be(0xE2);
+    }
+
+    private static readonly string[] s_superBasic =
+    [
+        "10 WIDTH 40:PALETTE 0,63:HSCREEN 2:HCLS 1:HCOLOR 2,3",
+        "20 HLINE(0,0)-(10,10),PSET:HCIRCLE(50,50),10:HPAINT(50,50),2,3",
+        "30 HPRINT(1,1),\"HI\":HSET(1,2):HRESET(1,2):HDRAW\"R10\":HBUFF 1,100:HGET(0,0)-(1,1),1:HPUT(0,0)-(1,1),1,PSET",
+        "40 ON ERR GOTO 100:ON BRK GOTO 200:ON A GOSUB 10,20",
+        "50 A=LPEEK(&H7FFFF)+BUTTON(0)+HPOINT(1,1)+ERNO+ERLIN:LPOKE 0,1",
+        "60 LOCATE 1,2:ATTR 1,2,B,U:HSTAT A$,B,C,D:CMP:RGB",
+        "70 PRINT ERRNO;ERLIN;AWIDTH;LOCATED",
+        "80 DIR:A=LOC(1)+FREE(0)"
+    ];
+
     private static readonly string[] s_colorBasic =
     [
         "10 CLS",
@@ -185,6 +222,23 @@ public sealed class BasicConformanceTests
             controller);
 
         machine.Run(3 * (ulong)CocoTiming.ClockHertz);
+        return machine;
+    }
+
+    // A CoCo 3 on its ROM from the SDK's sources, with Disk BASIC when asked, at its prompt.
+    private static CocoMachine BootCoco3(int disk)
+    {
+        string roms = Path.Join(AppContext.BaseDirectory, "Inputs", "Coco");
+        CocoDiskController? controller = disk == 0
+            ? null
+            : new(CocoSdkModules.AssembleDiskBasic(Path.Join(roms, "DiskBasic.asm"), disk).Sections[0].Bytes.Span);
+
+        CocoMachine machine = new(
+            new() { Model = CocoModel.Coco3, RamKilobytes = 128 },
+            CocoRoms.ForCoco3(CocoSdkModules.AssembleCoco3(roms).Image),
+            controller);
+
+        machine.Run(4 * (ulong)CocoTiming.ClockHertz);
         return machine;
     }
 

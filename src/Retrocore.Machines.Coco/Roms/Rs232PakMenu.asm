@@ -202,8 +202,8 @@ PlaceCallText:
 ;;
 ;; The character goes as seven bits: a zero and a line feed are not printed, and other control characters print as
 ;; carriage returns. It goes through the serial I/O port's PA1 as a start bit and eight bits, each two <BitDelay>s,
-;; Color BASIC's printer rate, with interrupts off, then the stop bit, which stays until the next character. Setting
-;; the carry complements PIA 1's other bits, the DAC's, which stay so until the next character.
+;; Color BASIC's printer rate, with interrupts off, then the stop bit, which stays until the next character. The COMB
+;; that sets the carry also complements PIA 1's other bits, the DAC's, which stay so until the next character.
 ;; Entry:
 ;;   Send = prints the character in A; CC, A, B, X, Y and U are on the stack
 ;; Keeps: A, B, X, Y, U
@@ -533,8 +533,8 @@ PlaceCallText:
 ;; the first time, which it dials when the menu is left. Machine code's modes ask for their addresses on the menu;
 ;; leaving an address out moves on to the next mode, as Z would. On BREAK, store and forward is done and its page put
 ;; aside, transfers of machine code are made and the menu comes back, and a BASIC program's transfer starts BASIC.
-;; Otherwise the page comes back, and the Modem II dials; when it does not, PLACE CALL shows when a page is waiting to
-;; be forwarded.
+;; Otherwise the page comes back, and a Modem II dials a number just given; when it does not, PLACE CALL shows when a
+;; page is waiting to be forwarded.
 ;; Keeps: A, B, X, Y, U
 .proc Menu
     pshs a,b,x,u

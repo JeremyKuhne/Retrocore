@@ -160,7 +160,8 @@ LlistText:
 
 ;; Transmit machine code: sends the bytes from the starting address to the ending address the menu took, each shown at
 ;; the cursor, then the negative of their sum, so that the receiver's sum comes to 0. A key pressed stops it, without
-;; the sum. The mode goes back to the terminal.
+;; the sum. The addresses are used as <ParseNumber> leaves them, even when it stopped early. The mode goes back to the
+;; terminal.
 ;; Keeps: A, B, X, Y, U
 .proc TransmitCode
     pshs a,b,x,u

@@ -183,8 +183,7 @@ it sends goes to the `rs232` device's file.
 
 The pak's 4 KB terminal ROM is the SDK source [`Rs232Pak.asm`](../src/Retrocore.Machines.Coco/Roms/Rs232Pak.asm),
 or its dump when that is with the other dumps (see [ROMs](#roms)). The ROM is selected by the port's CTS alone and
-takes twelve
-address lines, the CPU's higher ones not decoded, so it repeats across `$C000-$FEFF`, as in MAME. It
+takes twelve address lines, the CPU's higher ones not decoded, so it repeats across `$C000-$FEFF`, as in MAME. It
 does not start itself: CART is the ACIA's interrupt, not Q, and the ACIA comes out of reset with its interrupts off,
 so nothing raises CART and BASIC comes up. (Once a program turns the ACIA's interrupts on, a CART rise with CB1's
 interrupt enabled sends BASIC's FIRQ handler through `CARTST` to `$C000`, the ROM's start.) As the [pak's

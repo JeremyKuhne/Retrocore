@@ -297,7 +297,8 @@
 ;; shows the Protocol Menu and runs the mode chosen.
 ;;
 ;; The receive buffer is the string space below the work area, made at least 512 bytes by moving <FRETOP> down, with
-;; the stack below it; the work area is <WORK_SIZE> bytes below the strings in use, which <MEMSIZ> then leaves out.
+;; the stack below it; the work area is <WORK_SIZE> bytes below the strings in use, which <MEMSIZ> then leaves out,
+;; above BASIC's string space.
 ;; With too little room above the arrays it returns to BASIC. When <WorkPointer> already points just above
 ;; <STRTAB>, the terminal is starting again and keeps its place.
 .proc Initialize

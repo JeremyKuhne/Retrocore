@@ -6,11 +6,10 @@
 ;; itself, since the pak's CART line is the ACIA's interrupt rather than the Q clock (docs/Coco.md, "Serial ports").
 ;;
 ;; <Initialize> takes a work area of <WORK_SIZE> bytes just below BASIC's strings in use, below it a receive buffer
-;; of at least 512 bytes from the string space, and keeps where Y points into the work area in <WorkPointer>; Y
-;; points into it everywhere,
-;; and its fields are in <Work>. The ACIA's interrupt drives CART, which PIA 1 turns into an FIRQ, and the program
-;; points both FIRQ and SWI at <InterruptHandler>, which puts each character received into the buffer; SWI lets the
-;; program take a character itself while it waits to send one.
+;; of at least 512 bytes from the string space, and keeps where Y points into the work area in <WorkPointer>. Y
+;; points into it everywhere, and its fields are in <Work>. The ACIA's interrupt drives CART, which PIA 1 turns into
+;; an FIRQ, and the program points both FIRQ and SWI at <InterruptHandler>, which puts each character received into
+;; the buffer; SWI lets the program take a character itself while it waits for keys and to send.
 ;;
 ;; The Protocol Menu (<Menu>) sets the baud rate, duplex, word length, parity, stop bits, line feeds, case and
 ;; modem, and chooses a communications mode: the terminal (<Terminal>), a page stored to forward, a BASIC program

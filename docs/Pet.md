@@ -127,8 +127,8 @@ The command channel takes the DOS's commands; the tests cover `N` (format), `S` 
 (validate). `INPUT#15` in a program reads the DOS's answer, such as `26, WRITE PROTECT ON` for a disk with its notch
 covered. The drive is tested with BASIC 2 and 4; BASIC 1's kernal is not.
 
-BASIC 4 has words for them, and a 4032 comes with a 4040 as device 8, from MAME's set or the SDK's build (`diskUnits: []`
-leaves it out). `HEADER` and `SCRATCH` ask ARE YOU SURE? in direct mode, and `DS` and `DS$` hold the drive's last
+BASIC 4 has words for them, and a 4032 comes with a 4040 as device 8, from MAME's set or the SDK's build
+(`diskUnits: []` leaves it out). `HEADER` and `SCRATCH` ask ARE YOU SURE? in direct mode, and `DS` and `DS$` hold the drive's last
 status:
 
 ```basic

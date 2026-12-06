@@ -139,7 +139,7 @@ ControllerTables:
 ;; then waits with interrupts off in the controller ROM's halt loop (<Controller::HaltEntry>) until the RAM test leaves
 ;; <Controller::ControllerId> 0, when the controller falls into its reset and starts afresh. <Commands::Format>'s copy
 ;; puts it at $07F8 too, where nothing runs it.
-;; Also: TABJMP (D4040)
+;; Also: TABJMP (D4040), ROM1 (D4040)
 .proc Stop
     sei
     lda #0

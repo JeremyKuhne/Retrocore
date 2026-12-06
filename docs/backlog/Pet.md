@@ -592,8 +592,8 @@ was found, so their names are the SDK's.
 - **The PRs,** one each, reviewed before the next starts:
   1. the 4040's DOS 2.0 (both revisions, one source with a switch), its controller ROM, and the GCR PROM;
   2. the 2040's DOS 1.2 and its controller ROM, sharing modules with the 4040's where the code is shared.
-- **Conversion logs:** [Dos4040.md](../conversions/Dos4040.md) with its [rename table](../conversions/Dos4040Renames.md),
-  and the 2040's when it lands.
+- **Conversion logs:** [Dos4040.md](../conversions/Dos4040.md) with its
+  [rename table](../conversions/Dos4040Renames.md), and the 2040's when it lands.
 
 ## Performance
 

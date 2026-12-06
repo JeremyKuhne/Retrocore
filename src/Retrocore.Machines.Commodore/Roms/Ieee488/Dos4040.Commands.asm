@@ -141,7 +141,7 @@ NAME_PADDING = $A0
 ;; Out: Riot2PortB = the error LED's bit clear
 ;; Keeps: X, Y
 ;; Also: ERROFF (D4040)
-.proc StopFlashing
+.proc TurnOffErrorLed
     lda Riot2PortB
     and #$FF - LED_ERROR
     sta Riot2PortB
@@ -388,7 +388,7 @@ FORMAT_OFFSET = 2
     iny
     cpy #Directory::DIRECTORY_TRACK * TRACK_ENTRY_SIZE
     beq NextTrack
-    cpy #TrackLimit * TRACK_ENTRY_SIZE
+    cpy #TRACK_LIMIT * TRACK_ENTRY_SIZE
     bne Add
     sta BlockTotal
     stx BlockTotal + 1
@@ -459,17 +459,17 @@ SHIFTED_RETURN = $8D
     jmp (Temporary)
 .endproc
 
-;; Ends a command successfully. If <ErrorFlash> holds an error that a command left pending, <Fail> ends it with that
+;; Ends a command successfully. If <PendingError> holds an error that a command left pending, <Fail> ends it with that
 ;; error instead; otherwise the message is 00, OK, with track 0 and sector 0. The error LED goes off, <LastDrive> =
 ;; <DriveNumber>, so that the next name without a drive goes to this drive, <CommandBuffer> is cleared and both internal
 ;; channels are freed.
 ;; Entry:
 ;;   Report = the scratch command ends here, with its message number in A (1, `FILES SCRATCHED`), the count in <Track>
 ;;     and Y as the sector
-;; Errors: the error in <ErrorFlash>, when there is one, through <Fail>
+;; Errors: the error in <PendingError>, when there is one, through <Fail>
 ;; Also: ENDCMD (D4040)
 .proc Finish
-    lda ErrorFlash
+    lda PendingError
     bne Fail
     ldy #0
     tya
@@ -482,7 +482,7 @@ SHIFTED_RETURN = $8D
     sty Sector
     sty CommandPointer
     jsr Errors::SetMessage
-    jsr Errors::StopFlashing
+    jsr Errors::TurnOffErrorLed
     lda DriveNumber
     sta LastDrive
     jsr ClearBuffer
@@ -561,7 +561,7 @@ SHIFTED_RETURN = $8D
 ;;   Equals = with <FileNameStart> set (<Files::LoadDirectory> comes here)
 ;; Out: X = the command's number, A = 0
 ;; Errors:
-;;   30 = SYNTAX ERROR, the shape is forbidden for the command; <ErrorFlash> holds the clashing bits until
+;;   30 = SYNTAX ERROR, the shape is forbidden for the command; <PendingError> holds the clashing bits until
 ;;     <Errors::Recover> clears it
 ;;   34 = SYNTAX ERROR, no ':' or a ',' before it
 ;; Also: TAGCMD (D4040)
@@ -654,10 +654,10 @@ SHIFTED_RETURN = $8D
     bne BadSyntax
     rts
 
-    ;; <ErrorFlash> = the clashing bits; 30 SYNTAX ERROR.
+    ;; <PendingError> = the clashing bits; 30 SYNTAX ERROR.
     ;; Also: TC80 (D4040)
     BadSyntax:
-    sta ErrorFlash
+    sta PendingError
     lda #ERROR_SYNTAX
     jmp Fail
 .endproc
@@ -743,7 +743,7 @@ SHIFTED_RETURN = $8D
 ;; with <CommandNumber> = $FF. Then falls into <Prepare::ClearTables>.
 ;; Entry:
 ;;   ClearTables = clears the buffer's count, the record size, file type and match type, the name counters,
-;;     <PatternFlag> and <ErrorFlash>, and the file name tables; <Files::LoadDirectory> enters here to search by name
+;;     <PatternFlag> and <PendingError>, and the file name tables; <Files::LoadDirectory> enters here to search by name
 ;;     alone
 ;; Out: A = 0, X = 0, Y = 0, CommandPointer = the start of <CommandBuffer> (its low byte cleared)
 ;; Errors: 32 = SYNTAX ERROR, the command is too long, through <Fail>
@@ -779,7 +779,7 @@ SHIFTED_RETURN = $8D
     jmp Fail
 
     ;; Clears the buffer's count, <RecordSize>, <FileType>, <MatchType>, <NameIndex>, <SecondStreamStart>,
-    ;; <FirstStreamEnd>, <SecondStreamEnd>, <PatternFlag> and <ErrorFlash>, and the <FILE_NAME_COUNT> entries of each
+    ;; <FirstStreamEnd>, <SecondStreamEnd>, <PatternFlag> and <PendingError>, and the <FILE_NAME_COUNT> entries of each
     ;; file name table (<FileNameStart>, <FileNameEntry>, <FileNameDrive>, <FileNameTrack> and <FileNameSector>).
     ;; <Files::LoadDirectory> enters here to search by name alone.
     ;; Also: CMDRST (D4040)
@@ -795,7 +795,7 @@ SHIFTED_RETURN = $8D
     sta FirstStreamEnd
     sta SecondStreamEnd
     sta PatternFlag
-    sta ErrorFlash
+    sta PendingError
     ldx #FILE_NAME_COUNT
 
     ;; Each table's entry X-1, from the last.
@@ -1550,9 +1550,9 @@ SearchOrder:
 ;;   Again = reads the block of the entry last found (<SearchSector>) again, and goes on after it
 ;;   Next = goes on with the entry after the last one found, in the block in the channel
 ;; In: DriveNumber = the drive, FreeEntryIndex = 0 to find entries in use, 1 to find a free one
-;; Out: zero = clear when an entry was found, with BufferPointer at it, EntryOffset = its offset in the block and
-;;   SearchSector = its block's sector (the free entry's offset in FreeEntryIndex instead, for a free one); zero set at
-;;   the directory's end. EntryFound = $FF
+;; Out: zero = clear when an entry was found, set at the directory's end; BufferPointer = the entry found, EntryOffset =
+;;   its offset in its block, SearchSector = its block's sector (for a free entry, FreeEntryIndex = its offset
+;;   instead); EntryFound = $FF
 ;; Errors: those of reading the directory
 ;; Also: SRCHST (D4040)
 .proc Search
@@ -2398,7 +2398,7 @@ COPY_ALL_END = 40
     jsr CopyTrack
     inc Track
     lda Track
-    cmp #TrackLimit
+    cmp #TRACK_LIMIT
     bne NextTrack
     jsr Bam::InitializeDrive
     jmp Finish
@@ -3337,7 +3337,7 @@ COPY_ALL_END = 40
     inx
     cpx #TRACK_ENTRY_SIZE - 1
     bcc StoreBits
-    cpy #TrackLimit * TRACK_ENTRY_SIZE
+    cpy #TRACK_LIMIT * TRACK_ENTRY_SIZE
     bcc NextTrack
     rts
 .endproc
@@ -3808,7 +3808,7 @@ PlaceValues:
 ;; B-A drive track sector: allocates a block in the drive's BAM in RAM. A free block is marked used and the command ends
 ;; well; a used one is 65, NO BLOCK, with the next free block after it in the message (the rest of its track, then the
 ;; following tracks to 35, the directory's included), not allocated, or track and sector 0 when none is left.
-;; <ErrorFlash> is used as a flag: nonzero once the block asked for was found used.
+;; <PendingError> is used as a flag: nonzero once the block asked for was found used.
 ;; Errors: 65 = NO BLOCK, the block is in use, through <Errors::Abort>; 66 = ILLEGAL TRACK OR SECTOR, through
 ;;   <CheckBlock>; 71, DIR ERROR, for a track whose count does not match its bits (<Bam::LoadTrack>)
 ;; Also: BLKALC (D4040)
@@ -3823,7 +3823,7 @@ PlaceValues:
     NextTrack:
     jsr Bam::LoadTrack
 
-    ;; The sector's bit into carry: set is free. A used one: the next sector, with <ErrorFlash> set, and after the
+    ;; The sector's bit into carry: set is free. A used one: the next sector, with <PendingError> set, and after the
     ;; track's last, sector 0 of the next track.
     ;; Also: BA20 (D4040)
     Search:
@@ -3832,7 +3832,7 @@ PlaceValues:
     ldx Sector
     inx
     stx Sector
-    stx ErrorFlash
+    stx PendingError
     cpx Work0
     bcc Search
     lda #0
@@ -3840,7 +3840,7 @@ PlaceValues:
     ldx Track
     inx
     stx Track
-    cpx #TrackLimit
+    cpx #TRACK_LIMIT
     bcs Taken
     jsr CheckBlock::CheckTrack
     jmp NextTrack
@@ -3859,7 +3859,7 @@ PlaceValues:
     ;; A free block: the one asked for is allocated; another is reported.
     ;; Also: BA40 (D4040)
     Free:
-    ldx ErrorFlash
+    ldx PendingError
     bne NoBlock
     jsr Bam::MarkUsed
     jmp Finish

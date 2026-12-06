@@ -282,10 +282,10 @@ MessagesEnd:
     .assert * = Recover, "Abort falls into Recover."
 .endproc
 
-;; Ends a failed command and goes idle: it never returns. It clears the command buffer and the command's held error
-;; (<ErrorFlash>), lights the error LED, frees the internal channels, resets the command buffer's pointer and the stack.
-;; Then, unless the command came on the command channel, it lets go of the bus handshake the drive was holding as a
-;; talker or a listener, and frees that channel unless its file is relative or direct.
+;; Ends a failed command and goes idle: it never returns. It clears the command buffer and the command's held
+;; error (<PendingError>), lights the error LED, frees the internal channels, and resets the command buffer's pointer
+;; and the stack. Then, unless the command came on the command channel, it lets go of the bus handshake the drive
+;; was holding as a talker or a listener, and frees that channel unless its file is relative or direct.
 ;;
 ;; The channel freed is the one <Files::FindReadChannel> or <Files::FindWriteChannel> finds; when it finds none,
 ;; <Channel> is left as it was, and the channel in it is freed instead.
@@ -294,7 +294,7 @@ MessagesEnd:
     ; The command and its held error are dropped; the error LED is lit, and stays lit until a command succeeds.
     jsr Commands::ClearBuffer
     lda #0
-    sta ErrorFlash
+    sta PendingError
     lda Riot2PortB
     ora #LED_ERROR
     sta Riot2PortB
@@ -408,10 +408,10 @@ MessagesEnd:
     rts
 .endproc
 
-;; Turns the error LED off (<StopFlashing>) and sets the message 00, OK,00,00, as <SetMessage> does.
+;; Turns the error LED off (<TurnOffErrorLed>) and sets the message 00, OK,00,00, as <SetMessage> does.
 ;; Also: OKERR (D4040)
 .proc SetOk
-    jsr StopFlashing
+    jsr TurnOffErrorLed
     lda #0
     ; Falls into SetMessageWithoutBlock.
     .assert * = SetMessageWithoutBlock, "SetOk falls into SetMessageWithoutBlock."

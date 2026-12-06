@@ -116,7 +116,7 @@ BLOCK_DATA_SIZE = 254
 ;; Also: DIV254 (D4040)
 .proc DivideBy254
     lda #BLOCK_DATA_SIZE
-    .byte $2C                       ; BIT absolute: skips DivideBy120's LDA #120, so the divisor stays 254
+    .byte OPCODE_BIT                ; BIT absolute: skips DivideBy120's LDA #120, so the divisor stays 254
     .assert * = DivideBy120, "DivideBy254's BIT must take DivideBy120's first instruction as its operand."
 .endproc
 
@@ -1617,7 +1617,7 @@ JOB_CODE_BITS = $F0
     bne ErrorByte
     lda #CARRIAGE_RETURN
     sta DataByte
-    jsr Errors::StopFlashing
+    jsr Errors::TurnOffErrorLed
     lda #0
     jsr Errors::SetMessageWithoutBlock
     dec CommandPointer + 2
@@ -1924,7 +1924,7 @@ BufferPages:
     sta JobCommand
     lda JobHeaders + 2,x
     beq TrackSectorError
-    cmp #TrackLimit
+    cmp #TRACK_LIMIT
     bcs TrackSectorError
     tax
 
@@ -2008,7 +2008,7 @@ BufferPages:
 .proc CheckTrackSector
     lda Track
     beq TrackSectorError::Report
-    cmp #TrackLimit
+    cmp #TRACK_LIMIT
     bcs TrackSectorError::Report
     jsr SectorsOnTrack
     cmp Sector
@@ -3018,7 +3018,6 @@ BufferPages:
     ;; The BAM of drive A, from track 1.
     ;; Also: MO10 (D4040)
     ForDrive:
-    TbdMo10 = ForDrive              ; a temporary alias, to be removed once Commands.asm uses ForDrive
     and #1
     pha
     tax
@@ -3052,7 +3051,7 @@ BufferPages:
     jsr CheckTrackCount
     inc Track
     lda Track
-    cmp #TrackLimit
+    cmp #TRACK_LIMIT
     bne CheckTrack
 
     ; The BAM buffer written to track 18, sector 0, and waited for.
@@ -3083,7 +3082,7 @@ BufferPages:
 ;; In: Channel = the channel, SecondaryAddress = its secondary address
 ;; Out: WriteChannel = the channel, SecondaryAddress = as it was, Channel, X = the secondary address's write channel,
 ;;   as <Files::FindWriteChannel> finds it again
-;; Errors: error 67, <Relative::ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR>, when a replaced file has no new chain; any a job's
+;; Errors: error 67, <ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR>, when a replaced file has no new chain; any a job's
 ;;   error gives; those of <Bam::FreeChain>
 ;; Also: CLSDIR (D4040)
 .proc CloseEntry
@@ -3139,7 +3138,7 @@ BufferPages:
     sta Track
     pla
     sta Sector
-    lda #Relative::ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR
+    lda #ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR
     jsr Errors::Abort
 
     ;; The new chain's first block into the entry, the replacement's bytes cleared, and the old chain freed.
@@ -4117,7 +4116,7 @@ BufferPages:
     ;; Takes the dirty bit off.
     ;; Also: GA1 (D4040)
     StripDirty:
-    and #$FF - Relative::BUFFER_DIRTY
+    and #$FF - BUFFER_DIRTY
     rts
 .endproc
 

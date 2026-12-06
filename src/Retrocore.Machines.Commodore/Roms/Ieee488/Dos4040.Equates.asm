@@ -145,6 +145,9 @@ CommandPointer = BufferPositions + COMMAND_BUFFER_SLOT
 ;; Each channel's buffer number, 8 entries; bit 7 set while inactive or none, bit 6 while dirty.
 ;; Also: BUF0 (D4040)
 ChannelBuffer = $49
+;; A buffer number's bit, in <ChannelBuffer> and <ChannelSecondBuffer>, for a buffer changed since it was read:
+;; <Files::Flush> writes it back.
+BUFFER_DIRTY = $40
 ;; Each channel's second buffer, for double buffering, as <ChannelBuffer>; eight bytes after it, so
 ;; <ActiveBufferSlot> indexes both.
 ;; Also: BUF1 (D4040)
@@ -271,7 +274,7 @@ ChannelEntry = $436B
 ;; bits, a relative record's overflow), and B-A's work byte; the error recovery clears it. The 4040's error LED doesn't
 ;; flash, so nothing here counts its flashes.
 ;; Also: ERWORD (D4040)
-ErrorFlash = $4373
+PendingError = $4373
 ;; The channel of the file being written.
 ;; Also: WLINDX (D4040)
 WriteChannel = $4375
@@ -522,7 +525,7 @@ COMMAND_LENGTH_MAX = 58
 CONTROLLER_TABLE_SIZE = 7
 ;; One more than the last track, 35.
 ;; Also: MAXTRK (D4040)
-TrackLimit = 36
+TRACK_LIMIT = 36
 
 ; Secondary addresses, the bus's and the DOS's own.
 
@@ -655,6 +658,9 @@ ERROR_NO_BLOCK = $65
 ;; 66 ILLEGAL TRACK OR SECTOR.
 ;; Also: BADTS (D4040)
 ERROR_ILLEGAL_TRACK_SECTOR = $66
+;; Error 67, ILLEGAL TRACK OR SECTOR as for 66, which <Relative::SideSectorError> and the relative files' set-up
+;; report when a file's side sectors or chain do not make sense.
+ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR = $67
 ;; 70 NO CHANNEL: no free channel or buffer.
 ;; Also: NOCHNL (D4040)
 ERROR_NO_CHANNEL = $70

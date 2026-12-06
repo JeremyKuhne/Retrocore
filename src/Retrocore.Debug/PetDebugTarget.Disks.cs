@@ -87,8 +87,8 @@ internal sealed partial class PetDebugTarget
     ///   its drive 1, then the next unit's, a null leaving a drive empty. Disks without units connect as many units,
     ///   from 8, as they need. With neither, a BASIC 4 PET gets one unit as 8 when it has ROMs for it, and an empty
     ///   <c>diskUnits</c> leaves it out. The ROMs are MAME's <c>c4040</c> or <c>c2040</c> set, in
-    ///   <c>driveRomDirectory</c>, else the folder its dumps are looked for in (<see cref="LaunchRoms.Folder"/>); without
-    ///   MAME's <c>c4040</c>, a 4040 runs the SDK's build of its ROMs (<see cref="Cbm4040SdkModules"/>).
+    ///   <c>driveRomDirectory</c>, else the folder its dumps are looked for in (<see cref="LaunchRoms.Folder"/>);
+    ///   without MAME's <c>c4040</c>, a 4040 runs the SDK's build of its ROMs (<see cref="Cbm4040SdkModules"/>).
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -154,7 +154,8 @@ internal sealed partial class PetDebugTarget
     }
 
     // Whether a model can be added: its dumps were found, or it is a 4040 and the SDK's sources are there.
-    private bool HasRoms(string model) => DiskRoms.ContainsKey(model) || (model == "4040" && SdkDosDirectory is not null);
+    private bool HasRoms(string model) =>
+        DiskRoms.ContainsKey(model) || (model == "4040" && SdkDosDirectory is not null);
 
     // A model's ROMs: MAME's set when the launch found it, else for a 4040 the SDK's build of DOS 2.0's second
     // revision, as MAME's default, assembled the first time a unit needs it; or why there are none.
@@ -168,7 +169,8 @@ internal sealed partial class PetDebugTarget
             return roms;
         }
 
-        throw new ArgumentException($"A {model} needs MAME's c{model} ROM set, in driveRomDirectory or beside the PET's dumps.");
+        throw new ArgumentException(
+            $"A {model} needs MAME's c{model} ROM set, in driveRomDirectory or beside the PET's dumps.");
     }
 
     // A row for each device number a disk unit can take: the unit, with its two drives, or a free number.

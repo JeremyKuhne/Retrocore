@@ -139,7 +139,8 @@ public sealed class BuildLinkTests
     }
 
     /// <summary>
-    ///  Each build of the 4040's DOS links only what that build assembles: revision 2's changes are under <c>.if</c> blocks.
+    ///  Each build of the 4040's DOS links only what that build assembles: revision 2's changes are under
+    ///  <c>.if</c> blocks.
     /// </summary>
     /// <param name="revision">The build's <c>REVISION</c>: DOS 2.0's revision.</param>
     [TestMethod]

@@ -139,9 +139,11 @@ internal static class Cbm4040SdkModules
             PredefinedSymbols = symbols
         };
 
-        AssemblyResult result = new Assembler.Assembler().Assemble(new AssemblySource(File.ReadAllText(full), full), options);
+        AssemblySource source = new(File.ReadAllText(full), full);
+        AssemblyResult result = new Assembler.Assembler().Assemble(source, options);
         return result.Success
             ? result
-            : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
+            : throw new InvalidDataException(
+                string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
     }
 }

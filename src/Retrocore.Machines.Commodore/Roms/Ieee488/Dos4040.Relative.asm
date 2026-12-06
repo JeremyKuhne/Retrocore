@@ -14,12 +14,6 @@
 ; Moving between records, and writing a relative channel's bytes.
 .scope Relative continued
 
-;; A buffer's state bit, in <ChannelBuffer>, for a buffer changed since it was read: <Files::Flush> writes it back.
-BUFFER_DIRTY = $40
-
-;; The error number <SideSectorError> reports, 67: the message is ILLEGAL TRACK OR SECTOR, as for 66, here meaning that
-;; the side sectors do not make sense.
-ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR = $67
 
 ;; Moves the channel to its next record. The record number goes up, and if the record starts in the next block the
 ;; buffers move on (<NextBuffer>). The record's first byte goes into <DataByte>, <ChannelNextRecord> is put past the
@@ -247,22 +241,22 @@ ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR = $67
     beq EndRecord
     rts
 
-    ;; EOI after an overflow: the overflow error into <ErrorFlash>, the command's held error.
+    ;; EOI after an overflow: the overflow error into <PendingError>, the command's held error.
     ;; Also: WR30 (D4040)
     CheckOverflow:
     lda #RELATIVE_OVERFLOW
     jsr Files::TestFlag
     beq EndRecord
     lda #ERROR_RECORD_OVERFLOW
-    sta ErrorFlash
+    sta PendingError
 
     ;; Fills the record's rest (<FillRecord>), moves to the next (<ReadByte::LoadNextRecord>), and reports the error in
-    ;; <ErrorFlash>, if there is one.
+    ;; <PendingError>, if there is one.
     ;; Also: WR40 (D4040)
     EndRecord:
     jsr FillRecord
     jsr ReadByte::LoadNextRecord
-    lda ErrorFlash
+    lda PendingError
     beq Done
     jmp Commands::Fail
 
@@ -326,12 +320,12 @@ ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR = $67
 ; Clearing the active buffer's dirty bit, a piece of Files.
 .scope Files continued
 
-;; Clears the active buffer's dirty bit (<Relative::BUFFER_DIRTY>).
+;; Clears the active buffer's dirty bit (<BUFFER_DIRTY>).
 ;; Out: X = the buffer's slot in <ChannelBuffer> (<ActiveBufferSlot>)
 ;; Also: CDIRTY (D4040)
 .proc MarkClean
     jsr GetActiveBufferState
-    and #$FF - Relative::BUFFER_DIRTY
+    and #$FF - BUFFER_DIRTY
     ldx ActiveBufferSlot
     sta ChannelBuffer,x
     rts
@@ -627,11 +621,11 @@ ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR = $67
     cmp ChannelRecordSize,x
     bcc SetOffset
     lda #ERROR_RECORD_OVERFLOW
-    sta ErrorFlash
+    sta PendingError
     lda #0
 
     ;; Sets the offset in the record: A, the command's byte less 1 (0 if it gave none or 1) when that is inside the
-    ;; record, else 0 after 51 RECORD OVERFLOW is held in <ErrorFlash>. Then finds the record and its side sector
+    ;; record, else 0 after 51 RECORD OVERFLOW is held in <PendingError>. Then finds the record and its side sector
     ;; (<FindRecord>, <PositionSideSector>). The listing labels this address twice, R35 (reached with an offset inside
     ;; the record) and R40 (reached with offset 0 or 1).
     ;; Also: R35 (D4040)
@@ -654,7 +648,7 @@ ERROR_ILLEGAL_SYSTEM_TRACK_SECTOR = $67
     beq Done
     jmp ReadByte::NoRecord
 
-    ;; Ends the command (<Commands::Finish>), which reports the error in <ErrorFlash> if there is one.
+    ;; Ends the command (<Commands::Finish>), which reports the error in <PendingError> if there is one.
     ;; Also: R60 (D4040)
     Done:
     jmp Commands::Finish

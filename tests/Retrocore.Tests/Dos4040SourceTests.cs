@@ -18,8 +18,8 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Digests pin each build, so no ROM is needed. With MAME's <c>c4040</c> set in <see cref="PetMachineTests.RomRoot"/>,
-///   a build that differs names its first different byte.
+///   Digests pin each build, so no ROM is needed. With MAME's <c>c4040</c> set in
+///   <see cref="PetMachineTests.RomRoot"/>, a build that differs names its first different byte.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -36,16 +36,18 @@ public sealed class Dos4040SourceTests
     ///  Each DOS build is byte-identical to its three chips, <c>$D000-$FFFF</c>.
     /// </summary>
     /// <param name="revision">The build's <c>REVISION</c>.</param>
-    /// <param name="chips">The chips' files in MAME's set, comma-separated, in address order.</param>
+    /// <param name="first">The first chip's number: 11 for 901468-11 to -13, 14 for -14 to -16.</param>
     /// <param name="expected">The build's SHA-256.</param>
     [TestMethod]
-    [DataRow(1, "901468-11.uj1,901468-12.ul1,901468-13.uh1", "168A3044E4BAE738DEE90D1648D6F601B1B7F04315799F3325A409206B12E8AF")]
-    [DataRow(2, "901468-14.uj1,901468-15.ul1,901468-16.uh1", "7B5C98F884012173E2C4450B7DD5BDE45CF5A63920119F1FFC98E6B29371C2E4")]
-    public void DosBuildsMatchTheChips(int revision, string chips, string expected)
+    [DataRow(1, "11", "168A3044E4BAE738DEE90D1648D6F601B1B7F04315799F3325A409206B12E8AF")]
+    [DataRow(2, "14", "7B5C98F884012173E2C4450B7DD5BDE45CF5A63920119F1FFC98E6B29371C2E4")]
+    public void DosBuildsMatchTheChips(int revision, string first, string expected)
     {
         ReadOnlySpan<byte> image = Cbm4040SdkModules.AssembleDos(Sources, revision).Sections[0].Bytes.Span;
         image.Length.Should().Be(Cbm4040SdkModules.DosSize);
-        Check(image, chips.Split(','), Cbm4040SdkModules.DosOrigin, expected);
+        int number = int.Parse(first, System.Globalization.CultureInfo.InvariantCulture);
+        string[] chips = [$"901468-{number}.uj1", $"901468-{number + 1}.ul1", $"901468-{number + 2}.uh1"];
+        Check(image, chips, Cbm4040SdkModules.DosOrigin, expected);
     }
 
     /// <summary>
@@ -60,7 +62,7 @@ public sealed class Dos4040SourceTests
             image,
             ["901466-04.uk3"],
             Cbm4040SdkModules.ControllerOrigin,
-            "9403129C2F33652B9E444E15D95F20EFA762EB9871C93F208D584C7484EACCF");
+            "9403129C2F33652B9E444E15D95F20EFA762EB9871C93F208D584C7484EAACCF");
     }
 
     /// <summary>
@@ -115,18 +117,24 @@ public sealed class Dos4040SourceTests
             result.HistoricalNames.ContainsKey(old).Should().BeTrue($"{old} is an old name in every build");
         }
 
-        wrong.Should().BeEmpty($"the DOS's old names cite its listing:{Environment.NewLine}{string.Join(Environment.NewLine, wrong)}");
+        string found = string.Join(Environment.NewLine, wrong);
+        wrong.Should().BeEmpty($"the DOS's old names cite its listing:{Environment.NewLine}{found}");
         count.Should().BeGreaterThan(MinimumOldNames, "the DOS keeps the listing's names");
     }
 
     /// <summary>
-    ///  Each build has its own revision's code: revision 2 waits for a buffer's job before taking the buffer.
+    ///  Each build has its own revision's code: revision 2 waits for a buffer's job before taking the buffer, and
+    ///  revision 1's <c>Relative::LoadBlocks</c> has a return of its own.
     /// </summary>
     [TestMethod]
     public void EachBuildHasItsOwnCode()
     {
-        Cbm4040SdkModules.AssembleDos(Sources, 2).Symbols.Should().ContainKey("Files::GetBuffer::WaitForJob");
-        Cbm4040SdkModules.AssembleDos(Sources, 1).Symbols.Should().NotContainKey("Files::GetBuffer::WaitForJob");
+        IReadOnlyDictionary<string, long> first = Cbm4040SdkModules.AssembleDos(Sources, 1).Symbols;
+        IReadOnlyDictionary<string, long> second = Cbm4040SdkModules.AssembleDos(Sources, 2).Symbols;
+        second.Should().ContainKey("Files::GetBuffer::WaitForJob");
+        first.Should().NotContainKey("Files::GetBuffer::WaitForJob");
+        first.Should().ContainKey("Relative::LoadBlocks::Done");
+        second.Should().NotContainKey("Relative::LoadBlocks::Done");
     }
 
     /// <summary>
@@ -159,7 +167,8 @@ public sealed class Dos4040SourceTests
         string[] screen = PetDiskTests.Command(machine, "RUN");
         screen.Should().Contain(line => line.TrimEnd() == "DISK 42", "the program came back from the disk");
 
-        CbmDosDisk.FromD64(D64Format.Write(disk).Image).ReadFile("PROG").Should().NotBeEmpty("the disk holds the program");
+        CbmDosDisk.FromD64(D64Format.Write(disk).Image).ReadFile("PROG")
+            .Should().NotBeEmpty("the disk holds the program");
     }
 
     /// <summary>

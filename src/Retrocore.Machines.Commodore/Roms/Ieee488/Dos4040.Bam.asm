@@ -66,7 +66,7 @@ SEARCH_PASSES = 3
     bcc Downward
     inc Track
     lda Track
-    cmp #TrackLimit
+    cmp #TRACK_LIMIT
     bne TestTrack
 
     ; Past the last track: on from the track before the directory's, downward, as the next pass.
@@ -360,4 +360,4 @@ SEARCH_PASSES = 3
 ;; to 30, 25 for 18 to 24 and 18 for 1 to 17.
 ;; Also: TRKNUM (D4040)
 ZoneLimits:
-    .byte TrackLimit, 31, 25, 18
+    .byte TRACK_LIMIT, 31, 25, 18

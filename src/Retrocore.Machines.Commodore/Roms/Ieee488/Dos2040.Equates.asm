@@ -1,0 +1,1 @@
+; retrocore: style=strict

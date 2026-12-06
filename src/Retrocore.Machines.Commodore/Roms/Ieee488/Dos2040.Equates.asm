@@ -430,6 +430,9 @@ JOB_HEADER_SIZE = 8
 
 ; The job codes the controller runs, as <JobQueue> holds them, with the drive in bit 0.
 
+;; A job code's bit 0, and a result's in <LastJobs>: the drive.
+JOB_DRIVE = $01
+
 ;; Reads a block.
 JOB_READ = $80
 
@@ -630,6 +633,8 @@ SECONDARY_CLOSE = $E0
 SECONDARY_OPEN = $F0
 ;; The bus's lowest disk device number: the jumpers add 0-7 to it.
 FIRST_DEVICE = 8
+;; <Riot2PortB>'s bits 0-2, the device number's jumpers.
+DEVICE_JUMPERS = %00000111
 ;; The bus's UNLISTEN command.
 UNLISTEN = $3F
 ;; The secondary address a LISTEN or TALK sets until a secondary address follows.

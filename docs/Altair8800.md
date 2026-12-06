@@ -15,8 +15,8 @@ BASIC, Altair DOS and CP/M 2.2 from images you supply. This guide covers what it
 | 88-SIO | Ports `$00`-`$01` | When the terminal is on it (`Console`). |
 | 88-ACR | Ports `$06`-`$07` | An 88-SIO at 300 baud with a cassette recorder (`CassetteInterface`, on by default). |
 | 88-DCDD | Ports `$08`-`$0A` | The floppy controller and its Pertec FD-400 8-inch drives (`DiskDrives`, 0 to 16; none by default). |
-| DBL PROM | `$FF00`-`$FFFF` | MITS's disk boot loader 4.1, from its SDK source, when fitted (`AltairRoms`). |
-| MBL PROM | `$FE00`-`$FEFF` | MITS's multi-boot loader, which loads tapes, from its SDK source, when fitted. |
+| DBL PROM | `$FF00`-`$FFFF` | MITS's disk boot loader 4.1, from its dump or its SDK source, when fitted (`AltairRoms`). |
+| MBL PROM | `$FE00`-`$FEFF` | MITS's multi-boot loader, which loads tapes, from its dump or its SDK source, when fitted. |
 | Sense switches | Port `$FF` | The front panel's high 8 switches (`Switches`). |
 
 Every other port reads `$FF` and ignores writes.
@@ -241,9 +241,15 @@ can be saved to its image, saved as another, reverted or undone, as for the othe
 CP/M.
 
 A launch with `diskController` and no disks has the drives empty; DBL waits for a disk in drive 0, so inserting one
-boots it. `proms` chooses the PROMs: `["dbl"]` by default with the controller, `["dbl", "mbl"]` to add MBL, both
-assembled from the SDK's sources, or from `sdkRoms` when the launch gives it. The launch still starts at
-DBL; to load a tape with MBL, set the program counter to `$FE00` in the debugger and continue.
+boots it. `proms` chooses the PROMs: `["dbl"]` by default with the controller, `["dbl", "mbl"]` to add MBL. They
+are MITS's dumps, `dbl.bin` and `mbl.bin` (from deramp.com's `DBL.HEX` and `MBL.HEX`), from `romDirectory` or
+`RETROCORE_ALTAIR_ROMS`, and without either, from the cache's `altair-disk` folder when every fitted PROM loads from
+it; otherwise they are assembled from the SDK's sources, or from `sdkRoms` when the launch gives it, which are
+byte-identical to the dumps. `roms` chooses, as on the other machines: `auto` (the default), `sdk` to build them
+whatever dumps there are, or `dumps` to refuse the launch without them. The PROMs' row says which. To run an edited
+`Dbl.asm` or `Mbl.asm` from `sdkRoms` while dumps are about, set `roms` to `sdk`: under `auto` the dumps run, and a
+PROM's source maps to it only while the source assembles to the dump's bytes. The launch still
+starts at DBL; to load a tape with MBL, set the program counter to `$FE00` in the debugger and continue.
 
 ## Debugging
 
@@ -252,12 +258,13 @@ DBL; to load a tape with MBL, set the program counter to `$FE00` in the debugger
 The launch options are `ramKilobytes` (1-64), `switches` (0-65535), `baudRate` (110-9600, for the 88-2SIO and
 the 88-SIO), `console` (`2sio` or `sio`), `upperCase` (caps lock), `cassetteInterface` (the 88-ACR), `cassette` (a
 `.tap` tape that plays from the start), `fastCassette` (run as fast as possible while a tape plays or records,
-on by default), `disks` (up to four `.dsk` images, for drives 0-3), `diskController` (the 88-DCDD, on with disks)
-and `proms` (`dbl` and `mbl`).
+on by default), `disks` (up to four `.dsk` images, for drives 0-3), `diskController` (the 88-DCDD, on with disks),
+`proms` (`dbl` and `mbl`), and `roms` and `romDirectory` (where the PROMs come from).
 
 A `source` or `program` loads at `$0100` by default and starts there. With neither, the machine starts at DBL's
 `$FF00` when DBL is fitted, and otherwise at `$0000` in empty RAM, which executes `NOP`s. MBL's source, and DBL's
-copy loop, map to source lines; DBL's loader runs in RAM at `$2C00` once copied, which has no source map, so
+copy loop, map to source lines, whether built from the sources or MITS's dumps, which the sources assemble to;
+a PROM the sources do not assemble to has no source map. DBL's loader runs in RAM at `$2C00` once copied, which has no source map, so
 stepping it shows disassembly.
 
 ```asm
@@ -305,7 +312,8 @@ Screen**.
   long it holds the data port, the two-bytes-a-pass read, a sector read from its first one bit, writing at ENWD's
   handshakes and a late write enable, and write protection. They check the images' sizes and trailer, the drives'
   mounts, and that DBL's and MBL's sources assemble to the PROMs' digests. With the PROM dumps and disk images in the
-  external test data's `altair-disk` folder (or `RETROCORE_ALTAIR_DISK`), the sources match the dumps byte for byte,
+  external test data's `altair-disk` folder (or `RETROCORE_ALTAIR_DISK`, and for the PROMs `RETROCORE_ALTAIR_ROMS`
+  when it is set), the sources match the dumps byte for byte,
   and CP/M 2.2b, Burcon CP/M, Disk BASIC 5.0 and Altair DOS boot through DBL; CP/M lists its disk, saves a file,
   which changes the disk, lists it with STAT and erases it. The same disks also boot on SIMH's `altairz80`, with
   its own boot ROM, which was checked by hand rather than by a test.

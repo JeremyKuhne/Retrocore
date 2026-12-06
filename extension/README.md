@@ -716,7 +716,8 @@ for using the plain file resolver on the repository's native root.
 
 With the Monitor, the internal firmware and the video ROM
 (`Roms/System/CharacterGenerator.asm`, the font for either model, MouseText included),
-the SDK builds the whole IIe: a launch without `romDirectory` or `RETROCORE_IIE_ROMS`
+the SDK builds the whole IIe: a launch with `roms` set to `sdk`, or one that finds no
+dumps (in `romDirectory`, `RETROCORE_IIE_ROMS` or the cache's `apple2-roms\APPLE IIe`),
 assembles the ROMs from `sdkRoms` (or the copy beside the debug host) and runs them, so
 the machine runs exactly the sources you debug.
 
@@ -798,9 +799,12 @@ SDK's sources of them.
 
 The II and II Plus have an NMOS 6502 and 48 KB, and no auxiliary memory, 80-column text
 or double hi-res; their keyboards type only capitals, and slot 3 takes a card like the
-others. Their ROMs are assembled from the SDK's sources unless the launch gives dumps:
-`romDirectory`, or `RETROCORE_IIPLUS_ROMS` or `RETROCORE_II_ROMS`, naming a folder of
-2716 chips. The II Plus's are its five AppleSoft chips (341-0011 to 341-0015), the
+others. Their ROMs are the dumps or the SDK's build of the same chips, by the rule
+every machine shares: `roms` is `auto` (the default), `sdk` or `dumps`; `romDirectory`,
+or `RETROCORE_IIPLUS_ROMS` or `RETROCORE_II_ROMS`, names a folder of 2716 chips that
+must hold them; without either, the debug host looks in the cache's
+`apple2-roms\APPLE II+` or `apple2-roms\APPLE II` and, under `auto`, uses the SDK's
+build when the model's whole set is not there. The II Plus's are its five AppleSoft chips (341-0011 to 341-0015), the
 Autostart Monitor (341-0020) and the 7341-0036 character generator; the II's are its
 three Integer BASIC chips (341-0001 to 341-0003) and its original Monitor (341-0004),
 with the character generator and Autostart Monitor taken from an `APPLE II+` folder
@@ -1172,7 +1176,11 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `disks`: up to four SIMH `.dsk` 8-inch disk images, for drives 0 to 3 on the 88-DCDD;
 - `diskController`: the 88-DCDD at ports `$08` to `$0A` (on when `disks` are given);
 - `proms`: the boot PROMs, `dbl` (MITS's disk boot loader at `$FF00`, fitted with the
-  controller) and `mbl` (the multi-boot loader at `$FE00`).
+  controller) and `mbl` (the multi-boot loader at `$FE00`);
+- `roms` and `romDirectory`: where the PROMs come from. MITS's dumps, `dbl.bin` and
+  `mbl.bin`, from `romDirectory` or `RETROCORE_ALTAIR_ROMS`, and without either, those
+  in the cache's `altair-disk` folder when they load; otherwise the SDK's build of the
+  same PROMs. `roms` chooses, as on the PET: `auto` (the default), `sdk` or `dumps`.
 
 The Altair has no ROM of its own. A program (`source` or `program`, loaded at `$0100` by default)
 starts there; on the 88-2SIO it sets up the first ACIA (`$03`, then `$15`, to port
@@ -1244,9 +1252,9 @@ Color, Extended and Disk BASIC are the SDK sources `ColorBasic.asm`, `ExtendedBa
 and `DiskBasic.asm`, the CoCo 3's ROM is those with its patches and `Coco3.asm`, and the RS-232 Pak's terminal
 ROM is `Rs232Pak.asm`, so every model needs nothing else, disk controller and pak included, and debugging steps into the
 sources, on a CoCo 3 in the copy of its ROM it runs from RAM. Every model runs `.colorbasic.bas`
-files on the BASIC thread with `basic`, the CoCo 3 on Super Extended Color BASIC. Dumps from `romDirectory`
-or `RETROCORE_COCO_ROMS`, under MAME's names (such as `coco3.rom`), replace the sources'
-ROMs when given. A program
+files on the BASIC thread with `basic`, the CoCo 3 on Super Extended Color BASIC. `roms` chooses between
+the SDK's build and MAME's dumps (such as `coco3.rom`), from `romDirectory`, `RETROCORE_COCO_ROMS` or the
+cache's `coco-roms/extract`; by default the dumps when they are there. A program
 (`source` or `program`, loaded at `$3000` by default) runs after BASIC has started for
 `bootSeconds` (2 by default); [the sample](../sample/coco/hello.asm) prints through
 Color BASIC's `CHROUT` vector.
@@ -1539,9 +1547,10 @@ the [Model III, 4 and II guide](../docs/Trs80Model3And2.md) for what is emulated
 with the same source debugging, cycle counts, `Keeps:` checks and I/O port watchpoints as
 the other Z80 machines. Without dumps it runs the SDK's builds of its monitor ROM and
 character generator (`Kaypro2.asm` and `Kaypro2CharacterGenerator.asm`; `sdkRoms` names
-another copy's directory); `romDirectory` or `RETROCORE_KAYPRO_ROMS` can hold MAME's dumps instead,
-`81-149c.u47` (or `81-149c.rom`) and `81-146.u43` (or `81-146a.bin`), in the directory
-or its `kayproii` folder, and `rom` names another monitor dump there. The options are:
+another copy's directory); `roms` chooses between that build and MAME's dumps,
+`81-149c.u47` (or `81-149c.rom`) and `81-146.u43` (or `81-146a.bin`), from `romDirectory`,
+`RETROCORE_KAYPRO_ROMS` or the cache's `kaypro` folder, in the folder or its `kayproii`
+folder; by default the dumps when they are there. `rom` names another monitor dump there. The options are:
 
 - `disks`: images for drive A, then drive B: raw `.img` (or `.dsk`), IMD or DMK images
   of single-sided double-density 5.25-inch disks; changes save as `.img` or DMK;
@@ -2005,7 +2014,8 @@ multiple memory-editor subscriptions; it needs the SDK ROM sources but no extern
 `npm test` builds and runs both tokenization and the full debugger integration
 tests, which include booting the Model I to Level II's READY. The full integration suite also needs
 a built Release debug host and the existing sample binary/debug metadata; it runs the IIe
-on `RETROCORE_IIE_ROMS` when that is set, and otherwise on ROMs built from the SDK. It checks source breakpoints with a `retrocore-asm` document alongside the
+on the ROMs the debug host chooses: the dumps in `RETROCORE_IIE_ROMS` or the cache's
+`apple2-roms\APPLE IIe` when they are there, and otherwise ROMs built from the SDK. It checks source breakpoints with a `retrocore-asm` document alongside the
 existing call-stack, video, cycle and beam behavior, and a function breakpoint's hit
 count on the Model I, and reads and writes memory through VS Code's debug memory file
 system. `node tools/Test-Breakpoints.mjs` checks every breakpoint kind through the

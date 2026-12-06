@@ -75,7 +75,7 @@ internal sealed partial class PetDebugTarget
         (PetRoms roms, string? directory) = LaunchRoms.Choose(
             args,
             "RETROCORE_PET_ROMS",
-            "pet-roms",
+            "pet-roms/extract",
             dumps => LoadRoms(dumps, model, original),
             () => PetSdkModules.BuildRoms(model, sdk, original, basicSource));
 
@@ -99,7 +99,7 @@ internal sealed partial class PetDebugTarget
             target.SetBasicSymbols(PetSdkModules.AssembleBasic(sdk, model, original, basicSource).SymbolsWithHistoricalNames);
         }
 
-        target.LaunchDisks(args, directory ?? LaunchRoms.Folder(args, "RETROCORE_PET_ROMS", "pet-roms"));
+        target.LaunchDisks(args, directory ?? LaunchRoms.Folder(args, "RETROCORE_PET_ROMS", "pet-roms/extract"));
         if (args.String("cassette1") is { } first) { CommodoreTapeMedia.Insert(machine.Bus.Cassette1, first); }
         if (args.String("cassette2") is { } second) { CommodoreTapeMedia.Insert(machine.Bus.Cassette2, second); }
 
@@ -187,22 +187,9 @@ internal sealed partial class PetDebugTarget
     }
 
     // MAME's dumps for a model, from a directory or its set's folder.
-    private static PetRoms LoadRoms(string directory, PetModel model, bool original)
-    {
-        try
-        {
-            return PetRoms.LoadFromDirectory(DumpFolder(directory, model), model, original);
-        }
-        catch (FileNotFoundException exception)
-        {
-            throw new ArgumentException($"{exception.FileName} is missing; romDirectory needs MAME's PET ROM chips.");
-        }
-        catch (Exception exception)
-            when (exception is IOException or UnauthorizedAccessException)
-        {
-            throw new ArgumentException($"romDirectory's chips cannot be read: {exception.Message}");
-        }
-    }
+    private static PetRoms LoadRoms(string directory, PetModel model, bool original) => LaunchRoms.Load(
+        () => PetRoms.LoadFromDirectory(DumpFolder(directory, model), model, original),
+        "MAME's PET ROM chips");
 
     // The folder of a model's chips: the directory, or its MAME set's folder.
     private static string DumpFolder(string directory, PetModel model)

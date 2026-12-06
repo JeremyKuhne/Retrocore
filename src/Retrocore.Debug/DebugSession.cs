@@ -179,6 +179,9 @@ internal sealed partial class DebugSession
     private CancellationToken _running;
     private bool _stopOnContracts;
     private ushort _instructionStart;
+
+    // Whether the last Execute returned where a device's hold on the CPU ended, before the held instruction.
+    private bool _holdReleased;
     private int _instructionStack;
 
     /// <summary>
@@ -2056,10 +2059,44 @@ internal sealed partial class DebugSession
         }
 
         int depth = cpu.CallStack.Depth();
-        for (int count = 0; count < StepInstructionBudget; count++)
+        ulong? heldSince = null;
+
+        // A step that starts held runs the held instruction once the device lets go.
+        bool startedHeld = Held(cpu);
+        for (int count = 0; count < StepInstructionBudget;)
         {
             IDebugTarget ran = Cpu;
             if (!Execute() || StopOnCaptureOverflow()) { return; }
+
+            // A device that holds the CPU, as a disk controller's HALT or the VIC-II's RDY does, lets it go in its own
+            // time, so the step waits it out without counting its cycles; a hold that lasts five seconds of the
+            // machine's time pauses the step. Where a hold the step started in ends, at a boundary, the step goes on
+            // into the held instruction; where one that began during the step ends, the step is judged as at any
+            // boundary.
+            bool own = ReferenceEquals(ran, cpu);
+            bool stillHeld = own && Held(cpu);
+            bool deferred = own && !stillHeld && _holdReleased && startedHeld;
+            if (own && !stillHeld) { startedHeld = false; }
+            bool held = stillHeld || deferred;
+            if (stillHeld)
+            {
+                heldSince ??= Target.MachineTicks;
+                if (Target.MachineTicks - heldSince.Value >= (ulong)(Target.MachineHertz * HoldSeconds))
+                {
+                    Stopped(
+                        "pause",
+                        description: "The CPU is still held by a device; step or continue to go on.",
+                        threadId: ThreadOf(cpu));
+
+                    return;
+                }
+            }
+            else
+            {
+                // Each hold is timed from its start. The release of a hold the step started in is not an instruction.
+                heldSince = null;
+                if (!deferred) { count++; }
+            }
 
             // A step that puts its CPU into a wait for an interrupt stops at the wait, which may never end: over HALT,
             // HLT, WAI, SYNC or CWAI, or a routine that waits. A step that starts in a wait runs until the wait ends,
@@ -2074,7 +2111,7 @@ internal sealed partial class DebugSession
             // The other CPU's instruction: only its breakpoints can stop the step. While the stepping CPU is idle no
             // instruction of its has finished, so the step neither ends nor meets a breakpoint of its own; a halted
             // Z80 waits at a boundary, but has not reached the instruction there.
-            if (!ReferenceEquals(ran, cpu) || !cpu.IsInstructionBoundary || cpu.IsWaiting)
+            if (!ReferenceEquals(ran, cpu) || !cpu.IsInstructionBoundary || cpu.IsWaiting || held)
             {
                 if (Cpu.IsInstructionBoundary && !Cpu.IsWaiting && Hit(Cpu.ProgramCounter) is { } other)
                 {
@@ -2121,13 +2158,19 @@ internal sealed partial class DebugSession
         Stopped(
             "pause",
             description: $"The step did not finish within {StepInstructionBudget.ToString("N0", CultureInfo.InvariantCulture)} "
-                + "instructions, waiting or held cycles; step or continue to go on.",
+                + "instructions and waiting cycles; step or continue to go on.",
             threadId: ThreadOf(cpu));
     }
 
-    // The instructions, idle cycles or held cycles a step runs before it pauses, as its pause message says. On the
-    // SoftCard the other CPU's instructions count too.
+    // The instructions and waiting cycles a step runs before it pauses, as its pause message says. On the SoftCard the
+    // other CPU's instructions count too. Cycles its own CPU is held by a device count toward HoldSeconds instead.
     private const int StepInstructionBudget = 1_000_000;
+
+    // The machine time a step waits for a device to let its CPU go before it pauses.
+    private const double HoldSeconds = 5;
+
+    // Whether a device holds the CPU: by its WAIT, RDY or HALT line, rather than waiting for an interrupt or power.
+    private static bool Held(IDebugTarget cpu) => cpu.IsHeld || (cpu.IsIdle && !cpu.IsWaiting);
 
     /// <summary>
     ///  Gets the levels shown on arriving at a position: from the line making the calls that start there.
@@ -2163,6 +2206,7 @@ internal sealed partial class DebugSession
     private bool Execute(bool allowMediaSkip = false)
     {
         Invalidate();
+        _holdReleased = false;
 
         // Pasted keys go in as the machine runs, whether continuing or stepping.
         if (_typing.Count != 0 || _interaction?.Input is { GuestDemand: false, Pending: > 0 }) { TypeNext(); }
@@ -2246,6 +2290,7 @@ internal sealed partial class DebugSession
 
             ushort? hostBoundary = host is { IsInstructionBoundary: true } ? host.ProgramCounter : null;
             bool wasWaiting = cpu.IsWaiting;
+            bool wasHeld = Held(cpu);
             instruction |= cpu.StepCycle();
             CountZ80Tail();
             if (host is { IsInstructionBoundary: false, IsIdle: false } && hostBoundary is { } hostAddress)
@@ -2278,11 +2323,14 @@ internal sealed partial class DebugSession
 
             if (instruction && cpu.IsInstructionBoundary) { return _dataHits.Count == 0 || DataStop(cpu); }
 
-            // A wait can end at a boundary with neither an instruction nor an interrupt's response, as a masked
-            // interrupt ends SYNC; the caller checks the breakpoints there before the next instruction starts. A device
-            // hold that ends goes on into the held instruction, whose breakpoint was checked before the hold began.
-            if (wasWaiting && !cpu.IsWaiting && cpu.IsInstructionBoundary && !responding)
+            // A wait or a device's hold can end at a boundary with neither an instruction nor an interrupt's response,
+            // as a masked interrupt ends SYNC or a disk controller lets HALT go; the caller checks the breakpoints there
+            // before the next instruction starts. A step goes on from a hold into the held instruction.
+            bool waitEnded = wasWaiting && !cpu.IsWaiting;
+            bool holdEnded = wasHeld && !Held(cpu);
+            if (cpu.IsInstructionBoundary && !responding && (waitEnded || holdEnded))
             {
+                _holdReleased = holdEnded;
                 return _dataHits.Count == 0 || DataStop(cpu);
             }
 

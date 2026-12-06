@@ -123,8 +123,9 @@ internal interface IDebugTarget : IDebugMemory
     bool IsWaiting => IsIdle;
 
     /// <summary>
-    ///  Gets whether a device holds the CPU part way through an instruction, as a Z80's WAIT line does, for as long
-    ///  as the device decides. The instruction finishes once the device lets go.
+    ///  Gets whether a device holds the CPU part way through an instruction or at its opcode fetch, as a Z80's WAIT
+    ///  line or the VIC-II's RDY does, for as long as the device decides. The instruction goes on once the device lets
+    ///  go.
     /// </summary>
     bool IsHeld => false;
 
